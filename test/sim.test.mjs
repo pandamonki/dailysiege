@@ -41,7 +41,7 @@ test("sim files never mention the DOM, storage, timers or the network", () => {
   const pure = SIM_FILES.filter(f => f.startsWith("js/sim/") || f.startsWith("js/config/") || f === "js/core/util.js");
   const banned = /\b(document|window|localStorage|sessionStorage|navigator|fetch|XMLHttpRequest|setTimeout|setInterval|requestAnimationFrame|performance|Math\.random|Date)\b/;
   for (const f of pure) {
-    const src = readFileSync(path.join(ROOT, f), "utf8").split("\n").map(l => l.replace(/\/\/.*$/, ""));
+    const src = readFileSync(path.join(ROOT, f), "utf8").split(/\r?\n/).map(l => l.replace(/\/\/.*$/, ""));
     src.forEach((line, n) => assert.ok(!banned.test(line), `${f}:${n + 1} uses ${(line.match(banned) || [])[0]}`));
   }
 });
@@ -50,7 +50,7 @@ test("nothing the sim can reach uses engine-dependent maths", () => {
   // these may differ in the last digit between JavaScript engines; js/core/detmath.js has the safe versions
   const banned = /Math\.(sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|asinh|acosh|atanh|exp|expm1|log|log2|log10|log1p|pow|hypot|cbrt)\b|\*\*|\.toLocale|localeCompare|\bIntl\b/;
   for (const f of [...SIM_FILES, ...GOLDEN_SCRIPTS, "js/sim/plans.js", "js/core/practice.js"]) {
-    const src = readFileSync(path.join(ROOT, f), "utf8").split("\n").map(l => l.replace(/\/\/.*$/, ""));
+    const src = readFileSync(path.join(ROOT, f), "utf8").split(/\r?\n/).map(l => l.replace(/\/\/.*$/, ""));
     src.forEach((line, n) => assert.ok(!banned.test(line), `${f}:${n + 1} uses ${(line.match(banned) || [])[0]}`));
   }
 });

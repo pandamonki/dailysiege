@@ -68,13 +68,12 @@ function spinSheet() {
     : stage === "spin" ? `<div class="reel">${loop(i)}</div>`
     : `<button class="reel pick${k === pick && stage === "done" ? " on" : ""}" data-act="spinsel" data-v="${k}" aria-label="${esc(ITEMS[k].name)}" aria-pressed="${k === pick}">${land(k, i)}</button>`).join("");
   const desc = stage === "done" || stage === "stopping" ? `<div class="spindesc"><b>${esc(ITEMS[pick].name)}</b><span class="muted">${esc(itemDesc(pick))}</span></div>`
-    : `<div class="spindesc"><b>${stage === "spin" ? "The reels are spinning…" : "Roll for your gift"}</b><span class="muted">${stage === "spin" ? "Press Stop and they slow down onto three items. You keep one." : `Three tier ${sp.tier} items are waiting. Roll the reels to see them.`}</span></div>`;
+    : `<div class="spindesc"><b>${stage === "spin" ? "Spinning…" : "Roll for your gift"}</b><span class="muted">${stage === "spin" ? "Tap Stop to reveal" : `Tier ${sp.tier} gift`}</span></div>`;
   const btn = stage === "ready" ? `<button class="btn wax" data-act="spinroll">🎲 Roll</button>` : stage === "spin" ? `<button class="btn wax" data-act="spinstop">Stop</button>`
     : `<button class="btn wax" data-act="spinpick" data-v="${pick}">Pick ${esc(ITEMS[pick].name)}</button>`;
   return `<header><div><h2>Day ${sp.day} gift</h2><div class="sub">${sp.bonus ? "Underdog bonus: " : ""}one free tier ${sp.tier} item</div></div>${close}</header><div class="body">
     <div class="spin st-${stage}${stage === "stopping" ? " go" : ""}">
       <div class="spinrow">${reels}</div>
       <div class="spinlow">${desc}<div class="spinbtns">${btn}</div></div></div>
-    ${full && (stage === "done" || stage === "stopping") ? `<p class="muted">Your item slots are full: taking an item will ask which one to swap out.</p><div class="row"><button class="btn" data-act="spingold">Take ${SPIN_GOLD} gold instead</button></div>` : ""}
-    <p class="muted">Not now? Close this: the gift waits behind the 🎁 button on the map until you claim it.</p></div>`;
+    ${full && (stage === "done" || stage === "stopping") ? `<p class="muted">Item slots full — pick one to swap.</p><div class="row"><button class="btn" data-act="spingold">Take ${SPIN_GOLD} gold instead</button></div>` : ""}</div>`;
 }

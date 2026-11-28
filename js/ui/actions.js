@@ -135,9 +135,9 @@ const A = {
   tup: (id, to) => { const t = findTrap(id); if (!t || t.type !== "tower" || S.locked) return; const up = TOWER_UP[towerKey(t)]; if (!up || !up.to.includes(to) || avail() < up.cost || ctNow() < up.tier) return; S.gold -= up.cost; t.tk = to; toast(`${UNITS[to].name} built.`); },
   wsell: id => { const k = placedAt(id); if (k) delete S.place[k]; S.walls = S.walls.filter(w => w.id !== id); S.gold += Math.floor(WALL_COST / 2); sheet = null; },
   shellat: v => { if (!S.locked) S.shellAt = Math.max(1, Math.min(10, (S.shellAt || 2) + +v)); },
-  ibuy: k => { const it = ITEMS[k]; if (!it || S.items.includes(k) || S.items.length >= ITEM_SLOTS || avail() < buyCost(k) || (it.unique && rapierTaken(k))) return; S.gold -= buyCost(k); S.items.push(k); toast(`${it.name} bought.`); },
+  ibuy: k => { if (S.locked) return; const it = ITEMS[k]; if (!it || S.items.includes(k) || S.items.length >= ITEM_SLOTS || avail() < buyCost(k) || (it.unique && rapierTaken(k))) return; S.gold -= buyCost(k); S.items.push(k); toast(`${it.name} bought.`); },
   hitem: k => { sheet.hit = sheet.hit === k ? null : k; }, // hero screen: show (or hide) an item's details
-  isell: k => { const it = ITEMS[k]; if (!it) return; S.items = S.items.filter(x => x !== k); S.gold += Math.floor(itemCost(k) / 2); },
+  isell: k => { if (S.locked) return; const it = ITEMS[k]; if (!it) return; S.items = S.items.filter(x => x !== k); S.gold += Math.floor(itemCost(k) / 2); },
   bset: (v, k) => { if (!canBanner()) { toast("Banners are designed on Day 1."); return; }
     if (v === "c1") {
       if (gameMode !== "friends") { if (takenColours()[k]) { toast("That colour belongs to " + takenColours()[k] + "."); return; } S.banner = { ...(S.banner || defaultBanner()), c1: k === YOU_COLOR ? null : k }; return; }

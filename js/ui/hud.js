@@ -31,8 +31,7 @@ function renderTop() {
     chip("open", "board", UIIMG("board"), "Board", "Leaderboard") +
     chip("rep", null, UIIMG("report"), "Report", "Last battle report") +
     chip("open", "menu", UIIMG("options"), "Settings", "Settings and menu");
-  renderCommands(); return;
-  const sb = document.getElementById("sealbtn"); sb.textContent = S.locked ? "Sealed ✓" : "Seal Orders"; sb.className = "plank " + (S.locked ? "sealed" : "wax");
+  renderCommands();
 }
 function renderCommands() {
   const o = S.phase === "orders";
@@ -70,7 +69,7 @@ function skippedNote() { if (!isLive() || !LIVE.config) return ""; const ck = li
 function renderHint() {
   renderCamp();
   const h = document.getElementById("hint");
-  if (isLive() && LIVE.readOnly) h.innerHTML = "You're watching this game. Ask the host to add you as an Editor to play.";
+  if (isLive() && LIVE.readOnly) h.innerHTML = "Read-only view of this war.";
   else if (skippedNote()) h.innerHTML = skippedNote();
   else if (battlePending()) h.innerHTML = `Last night's battle is being fought… results arrive within a few minutes.${window.DS && DS.isHost() ? ` <button data-act="dsresolve">Resolve now</button>` : ""}`;
   else if (S.locked) h.innerHTML = isLive() ? `Orders sealed. The battle is fought at ${lockLabel(LIVE.config)}.` : "Orders sealed. The battle plays out at dusk.";

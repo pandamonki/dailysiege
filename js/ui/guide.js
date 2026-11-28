@@ -28,7 +28,7 @@ const GUIDE = [
     { sel: '.topchips [data-act="opencastle"][data-v="recruit"]', t: "Placing soldiers", p: "The shield counts your soldiers on the map. New recruits wait in a strip under the map: tap one, then tap a glowing tile. Tap a soldier on the map to move it." },
   ] },
   { id: "hero", name: "Hero", pages: [
-    { sel: '#cmdbar [data-act="openhero"]', act: ["openhero", "abilities"], ring: "#sheet .tabs", t: "Your hero", p: "Your champion for the week. It levels up as enemies fall near it, and each level gives a skill point to spend. The ultimate opens at level 9." },
+    { sel: '#cmdbar [data-act="openhero"]', act: ["openhero", "abilities"], ring: "#sheet .tabs", t: "Your hero", p: "Your champion for the week. It levels up as enemies fall near it, and each level gives a skill point to spend. The ultimate opens at level 12." },
     { sel: "#shopbtn", act: ["shop"], ring: "#sheet .shopg", t: "The shop", p: "The bag of gold on the edge of the map is the shop. Your hero can carry 6 items. Tap one to read what it does, then Buy." },
   ] },
   { id: "battle", name: "Battle", pages: [

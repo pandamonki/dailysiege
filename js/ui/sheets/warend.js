@@ -49,8 +49,7 @@ function lordWeekHTML(p) {
   let body = "";
   if (tab === "stats" || !pl) body = `${worthStatsHTML(planWorth(pl), p.hasDmg ? { hero: p.dmgH, unit: p.dmgU, castle: p.dmgC } : null)}
       <div class="wgrid"><div><span>Days won</span><b>${p.wins}</b></div><div><span>Best day</span><b>${p.best} pts</b></div><div><span>Heroes slain</span><b>${p.kills}</b></div><div><span>Soldiers cut down</span><b>${p.ukills}</b></div><div><span>Castles taken</span><b>${p.castles}</b></div><div><span>Spoils</span><b>${p.gold}g</b></div>${p.survived ? `<div><span>Survived</span><b>${p.survived}×</b></div>` : ""}${p.treachery ? `<div><span>Betrayals</span><b>${p.treachery}</b></div>` : ""}</div>
-      <div class="wdays">${p.daily.map((v, k) => `<span><small>Day ${k + 1}</small><b>${v}</b></span>`).join("")}</div>
-      <p class="muted wnote">Net worth is the gold in their final army, hero items, castle and defences. Damage is the whole war's.</p>`;
+      <div class="wdays">${p.daily.map((v, k) => `<span><small>Day ${k + 1}</small><b>${v}</b></span>`).join("")}</div>`;
   else if (tab === "skills") body = kit.filter(x => !x.item).map(tile).join("") || `<p class="muted">No skills learned.</p>`;
   else if (tab === "items") body = kit.filter(x => x.item).map(tile).join("") || `<p class="muted">No items.</p>`;
   else if (tab === "army") body = armyListHTML(pl);
@@ -69,7 +68,7 @@ function warEndSheet() {
   return head(null, `War ${W.war} is won`, a ? `${esc(lordName(a))} takes the crown with ${a.pts} points` : "") + `<div class="body warend">
     <div class="podium">${step(b, 2)}${step(a, 1)}${step(c, 3)}</div>
     <div class="row wbtns"><button class="btn wax" data-act="warcrown">👑 Crowning</button><button class="btn wax" data-act="warreel">Top 5 moments</button><button class="btn wood" data-act="warfinal">Watch the final battle</button></div>
-    <div class="sec tight"><h3>Final standings</h3><p class="muted">Points each day, then the war total. Tap a lord for their week.</p>${W.rank.map(row).join("")}</div>
+    <div class="sec tight"><h3>Final standings</h3>${W.rank.map(row).join("")}</div>
     ${W.prizes.length ? `<div class="sec tight"><h3>War prizes</h3><div class="prizes">${W.prizes.map(([g, t, p, f]) => `<div class="prize"><span class="pg">${g}</span><span><b>${t}</b><small>${esc(lordName(p))} · ${esc(f(p))}</small></span></div>`).join("")}</div></div>` : ""}
     <div class="row"><button class="btn" data-act="open" data-v="hall">Hall of fame</button><button class="btn wax" data-act="close">${inLobby() ? "To the Muster Hall" : "Close"}</button></div></div>`;
 }

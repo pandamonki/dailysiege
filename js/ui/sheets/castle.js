@@ -12,11 +12,11 @@ function armySwatches() {
   const taken = takenColours(), mine = MY_COLOR, fixedC = gameMode === "friends" && !inLobby();
   return `<div class="swatches team">${SEAT_COLORS.map(c => { const who = taken[c], on = c === mine;
       return `<button class="swt${on ? " on" : ""}${who && !on ? " taken" : ""}" data-act="bset" data-v="c1" data-k="${c}" style="background:${c}" aria-label="${TEAM_COLOR_NAMES[c]}${who ? ", taken by " + esc(who) : ""}" title="${TEAM_COLOR_NAMES[c]}${who ? " · taken by " + esc(who) : ""}" ${(who && !on) || (fixedC && !on) ? "disabled" : ""}></button>`; }).join("")}</div>
-      <p class="muted">${fixedC ? `Your army colour is <b>${TEAM_COLOR_NAMES[mine] || "set"}</b> for this war.` : `Your army colour: <b>${TEAM_COLOR_NAMES[mine] || "?"}</b>. It colours your castle, hero, soldiers and coat of arms. Greyed-out colours belong to other lords${gameMode === "friends" ? ", and free up again if they switch. Colours are fixed when registration closes" : ""}.`}</p>`;
+      <p class="muted">${fixedC ? `Army colour: <b>${TEAM_COLOR_NAMES[mine] || "set"}</b>` : `<b>${TEAM_COLOR_NAMES[mine] || "?"}</b>${gameMode === "friends" ? " · locked when registration closes" : ""}`}</p>`;
 }
 const pipRow = (n, max) => `<span class="pips sm">${Array.from({ length: max }, (_, i) => `<i class="pip${i < n ? " on" : ""}"></i>`).join("")}</span>`;
 const tile = (act, v, on, img, name, o = {}) => `<button class="ucard item${on ? " on" : ""}${o.lk ? " lk" : ""}" data-act="${act}" data-v="${v}" aria-label="${name}"><span class="ib">${img && img.length < 6 ? `<em class="ico">${img}</em>` : `<img alt="" src="${img || ""}">`}${o.lk ? `<em class="lockb">🔒</em>` : o.own ? `<em class="own">✓</em>` : o.price != null ? `<span class="pb"><i class="coin"></i>${o.price}</span>` : ""}</span><b>${name}</b>${o.pips ? pipRow(o.pips[0], o.pips[1]) : ""}${o.tag ? `<small class="st st-${o.tag[0]}">${o.tag[1]}</small>` : ""}</button>`;
-const udet = (title, price, html) => `<div class="udet"><span class="dtag">Details</span><h3><span>${title}</span>${price != null ? `<span class="pr"><i class="coin"></i>${price}</span>` : ""}</h3>${html}</div>`;
+const udet = (title, price, html) => `<div class="udet"><h3><span>${title}</span>${price != null ? `<span class="pr"><i class="coin"></i>${price}</span>` : ""}</h3>${html}</div>`;
 const rows = L => L.map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join("");
 const cmpBox = (now, next, nextLabel) => `<div class="cmp"><div><span class="ilabel">Now</span>${rows(now)}</div><div><span class="ilabel">${nextLabel || "After"}</span>${next ? rows(next) : `<p class="muted">Fully upgraded</p>`}</div></div>`;
 const abar = html => `<div class="abar">${html}</div>`;
@@ -34,13 +34,13 @@ function heroItemsHTML(slots) {
   const k = S.items.includes(sheet.hit) ? sheet.hit : null, it = k && ITEMS[k];
   return `<div class="sec"><div class="spread"><h3>Items <span class="cnt">${S.items.length}/${ITEM_SLOTS}</span></h3></div>
       <div class="islots tiny">${slots.map(x => x ? `<button class="islot${x === k ? " sel" : ""}" data-act="hitem" data-v="${x}" aria-label="${esc(ITEMS[x].name)}: details"><img alt="" src="${itemURL(x)}"><b>${esc(ITEMS[x].name)}</b></button>` : `<div class="islot empty"><span>Empty</span></div>`).join("")}</div>
-      ${it ? `${udet(esc(it.name), null, `<p>${itemKindTag(it)} ${esc(itemDesc(k))}</p>`)}<div class="row"><button class="btn" data-act="isell" data-v="${k}" ${dis()}>Sell +${Math.floor(itemCost(k) / 2)}g</button><button class="btn small" data-act="shop">Shop</button></div>` : S.items.length ? `<p class="muted">Tap an item for its details.</p>` : ""}</div>`;
+      ${it ? `${udet(esc(it.name), null, `<p>${itemKindTag(it)} ${esc(itemDesc(k))}</p>`)}<div class="row"><button class="btn" data-act="isell" data-v="${k}" ${dis()}>Sell +${Math.floor(itemCost(k) / 2)}g</button><button class="btn small" data-act="shop">Shop</button></div>` : ""}</div>`;
 }
 function castleSheet() {
   const tab = sheet.lobby ? "banner" : (sheet.tab || "recruit"), full = supplyFull(), ct = ctNow();
   let body = "";
   if (tab === "recruit") { const pk = sheet.pick || "footman", pu = UNITS[pk], need = UNIT_TIER[pk], lk = ct < need, sCap = false;
-    body = `<p class="muted">Field <b>${fieldCount()}/${S.slots}</b> · ${S.owned.filter(u => placedAt(u.id)).length} placed · In waves <b>${garrisonCount()}/${garrisonCap()}</b>. ${supplyV2Now() ? `You can field ${FIELD_MAX} soldiers. More wait in the reinforcement waves you have unlocked and march out later.` : "Soldiers beyond your field supply wait in the garrison and march out in waves."}</p>
+    body = `<p class="muted">Field <b>${fieldCount()}/${S.slots}</b> · ${S.owned.filter(u => placedAt(u.id)).length} placed · Waves <b>${garrisonCount()}/${garrisonCap()}</b></p>
     <div class="ugrid shopg">${Object.entries(UNITS).filter(([, u]) => !u.merc && !u.tower).map(([k, u]) => tile("upick", k, pk === k, spriteURL(k), u.name, { price: u.cost, lk: ct < UNIT_TIER[k] })).join("")}</div>
     ${udet(pu.name, pu.cost, `<p>${pu.note}</p><p>${IC.hp(pu.hp)} ${unitPower(pk, pu.atk)}</p>${typeInfo(UNIT_TYPES[pk], "u-" + pk)}${lk ? `<p class="muted">Needs a ${tierName(need)}.</p>` : ""}`)}
     ${abar(`<button class="btn wax" data-act="buy" data-v="${pk}" ${dis(lk || full || sCap || avail() < pu.cost)}>${lk ? `Needs a ${tierName(need)}` : full ? (supplyV2Now() ? (wavesOpen() < WAVE_COUNT ? "Field full: unlock a wave" : "Field and waves full") : "Barracks and garrison full") : sCap ? `Siege limit ${SIEGE_MAX}` : `Recruit · ${pu.cost}g`}</button>`)}`; }
@@ -51,7 +51,7 @@ function castleSheet() {
     else { const st = unitStats(u), nx = u.lvl < 3 ? unitStats({ ...u, lvl: u.lvl + 1 }) : null, lk = ct < UNIT_LVL_TIER[u.lvl], dep = !!placedAt(u.id);
       det = udet(`${UNITS[u.type].name} · Lv${u.lvl}/3`, u.lvl < 3 ? upgradeCost(u) : null, `<div class="lvrow">${pipRow(u.lvl, 3)}<span class="st st-${dep ? "d" : "r"}">${dep ? "Deployed on the map" : inGarrison(u.id) ? "Waiting in a wave" : "In reserve"}</span></div>${u.cool > 0 ? `<p class="need">⏳ Recharging: ready in ${u.cool} day${u.cool > 1 ? "s" : ""}.</p>` : ""}${cmpBox([["Health", st.hp], ["Attack", st.atk]], UNITS[u.type].noUpgrade ? null : nx && [["Health", nx.hp], ["Attack", nx.atk]], nx ? `Lv${u.lvl + 1}` : "")}`);
       bar = `<button class="btn" data-act="usell" data-v="${u.id}" ${dis()}>Sell +${unitSellPrice(u)}g</button><button class="btn wax" data-act="up" data-v="${u.id}" ${dis(UNITS[u.type].noUpgrade || u.lvl >= 3 || lk || avail() < upgradeCost(u))}>${UNITS[u.type].noUpgrade ? "Can't be trained" : u.lvl >= 3 ? "Max level" : lk ? `Needs a ${tierName(UNIT_LVL_TIER[u.lvl])}` : `Train to Lv${u.lvl + 1} · ${upgradeCost(u)}g`}</button>`; }
-    body = `<p class="muted">${S.owned.length} soldier${S.owned.length === 1 ? "" : "s"}. Tap one to see its stats and what training would add.</p><div class="ugrid shopg trainl">${S.owned.map(o => tile("tsel", o.id, ts === o.id, spriteURL(o.type), UNITS[o.type].name, { pips: [o.lvl, 3] })).join("")}</div><div class="trainfoot">${det}${bar ? abar(bar) : ""}</div>`; }
+    body = `<p class="muted">${S.owned.length} soldier${S.owned.length === 1 ? "" : "s"}</p><div class="ugrid shopg trainl">${S.owned.map(o => tile("tsel", o.id, ts === o.id, spriteURL(o.type), UNITS[o.type].name, { pips: [o.lvl, 3] })).join("")}</div><div class="trainfoot">${det}${bar ? abar(bar) : ""}</div>`; }
   if (tab === "deployment") body = deploymentTab();
   if (tab === "armoury") {
     const slots = [["weapon", "Weapon", "⚔"], ["armour", "Armour", "⛨"], ["charm", "Charm", "✦"], ["walls", "Bastion", "▦"], ["tower", "Tower", "➶"]];
@@ -69,9 +69,9 @@ function castleSheet() {
     body = `<div class="abtiles five">${slots.map(([k, l, g]) => { const tt = (k === "walls" || k === "tower") ? S.defences[k] : S.gear[k], mx = (k === "walls" || k === "tower") ? 2 : 3;
       return `<button class="abt${selG === k ? " on" : ""}${tt ? "" : " off"}" data-act="gsel" data-v="${k}" aria-label="${l}"><img class="aico" alt="" src="${ART.gear[k]}"><span class="pips">${Array.from({ length: mx }, (_, i) => `<i class="pip${i < tt ? " on" : ""}"></i>`).join("")}</span><small>${l}</small></button>`; }).join("")}</div>
     <div class="abd">
-      <span class="dtag">Details</span><div class="spread"><b class="abn">${esc(cur ? cur.name : slots.find(x => x[0] === selG)[1])}</b><span class="muted">${isDef ? "Castle" : selG === "charm" ? "Hero" : "Soldiers"} · tier ${tier}/${list.length}</span></div>
+      <div class="spread"><b class="abn">${esc(cur ? cur.name : slots.find(x => x[0] === selG)[1])}</b><span class="muted">${isDef ? "Castle" : selG === "charm" ? "Hero" : "Soldiers"} · tier ${tier}/${list.length}</span></div>
       <div class="cmp"><div><span class="ilabel">Now</span>${lines(effect(selG, tier))}</div><div><span class="ilabel">${nx ? esc(nx.name) : "Next"}</span>${nx ? lines(effect(selG, tier + 1)) : `<p class="muted">Finest there is</p>`}</div></div>
-      <p class="muted">Lasts all week.${locked ? ` Needs a ${tierName(need)}.` : ""}</p></div>
+      ${locked ? `<p class="muted">Needs a ${tierName(need)}.</p>` : ""}</div>
     ${abar(nx ? `<button class="btn wax" data-act="${isDef ? "defend" : "gear"}" data-v="${selG}" ${dis(avail() < nx.cost || locked)}>${locked ? `Needs a ${tierName(need)}` : `${isDef ? "Build" : "Forge"} · ${nx.cost}g`}</button>${locked ? `<button class="btn" data-act="ctab" data-v="keep">Castle tab</button>` : ""}` : `<button class="btn wax" disabled>Fully upgraded</button>`)}`;
   }
   if (tab === "keep") {
@@ -80,7 +80,7 @@ function castleSheet() {
     if (ck === "castle") { det = udet(`${cur.name} · tier ${ct}/3`, nx ? nx.cost : null, `<div class="lvrow">${pipRow(ct, 3)}</div>${cmpBox([["Castle HP", hp(cur)], ["Income a day", baseIncome(curDayNo()) + CASTLE_INCOME[ct - 1] + "g"]], nx && [["Castle HP", hp(nx)], ["Income a day", baseIncome(curDayNo()) + CASTLE_INCOME[ct] + "g"]], nx ? nx.name : "")}${nx ? `<p class="muted">${esc(nx.note)}</p>` : ""}`);
       bar = nx ? `<button class="btn wax" data-act="castleup" ${dis(avail() < nx.cost)}>Upgrade to ${nx.name} · ${nx.cost}g</button>` : `<button class="btn wax" disabled>Fully upgraded</button>`; }
     else if (supplyV2Now()) { const wo = wavesOpen(), wc = waveUnlockCost();
-      det = udet(`Reinforcements · ${wo}/${WAVE_COUNT} waves`, wc ?? null, `<div class="lvrow">${pipRow(wo, WAVE_COUNT)}<span class="muted">${FIELD_MAX} soldiers start on the map</span></div><p>Each wave you unlock holds ${WAVE_SLOTS} more soldiers, who march out later in the battle alongside the wave's free footman. Waves unlock in order.</p>`);
+      det = udet(`Reinforcements · ${wo}/${WAVE_COUNT} waves`, wc ?? null, `<div class="lvrow">${pipRow(wo, WAVE_COUNT)}<span class="muted">${FIELD_MAX} on the field</span></div><p class="muted">+${WAVE_SLOTS} wave slots and a free Footman.</p>`);
       bar = wc != null ? `<button class="btn wax" data-act="wunlock" ${dis(avail() < wc)}>Unlock Wave ${wo + 1} · ${wc}g</button>` : `<button class="btn wax" disabled>All waves unlocked</button>`; }
     else { det = udet(`Supply · ${S.slots}/${SLOT_MAX}`, bedsFull ? null : slotCost(S.slots), `<div class="lvrow">${pipRow(S.slots, SLOT_MAX)}<span class="muted">Each point of supply lets you field one more soldier</span></div>${cmpBox([["Supply", S.slots]], bedsFull ? null : [["Supply", S.slots + 1]])}`);
       bar = `<button class="btn wax" data-act="slot" ${dis(bedsFull || avail() < slotCost(S.slots))}>${bedsFull ? `Supply maxed (${SLOT_MAX})` : `Raise supply to ${S.slots + 1} · ${slotCost(S.slots)}g`}</button>`; }
@@ -97,16 +97,16 @@ function castleSheet() {
       <div class="pg below"><button class="btn small" data-act="ipg" data-v="${pg - 1}" ${dis(pg <= 0)} aria-label="Previous items">‹</button><span>Page ${pg + 1} of ${pages}</span><button class="btn small" data-act="ipg" data-v="${pg + 1}" ${dis(pg >= pages - 1)} aria-label="More items">›</button></div>
       ${udet(esc(it.name), own ? itemCost(ik) : buyCost(ik), `<p>${itemKindTag(it)} ${esc(itemDesc(ik))}</p>`)}
       ${own && ik === "antimagic" && !shellV2Now() ? `<div class="sec tight"><h3>Shell timing</h3><div class="reach"><span class="stepper"><button class="btn small" data-act="shellat" data-v="-1" ${dis((S.shellAt || 2) <= 1 || S.locked)}>−</button><b>${S.shellAt || 2}s</b><button class="btn small" data-act="shellat" data-v="1" ${dis((S.shellAt || 2) >= 10 || S.locked)}>+</button></span><span class="muted">after you meet an enemy hero</span></div></div>` : ""}
-      ${abar(own ? `<button class="btn wax" data-act="isell" data-v="${ik}">Sell +${Math.floor(itemCost(ik) / 2)}g</button>` : `<button class="btn wax" data-act="ibuy" data-v="${ik}" ${dis(lk || fullI || avail() < buyCost(ik))}>${lk ? "Held by a rival" : fullI ? "Slots full" : `Buy · ${buyCost(ik)}g`}</button>`)}</div>`;
+      ${abar(own ? `<button class="btn wax" data-act="isell" data-v="${ik}" ${dis()}>Sell +${Math.floor(itemCost(ik) / 2)}g</button>` : `<button class="btn wax" data-act="ibuy" data-v="${ik}" ${dis(lk || fullI || avail() < buyCost(ik))}>${lk ? "Held by a rival" : fullI ? "Slots full" : `Buy · ${buyCost(ik)}g`}</button>`)}</div>`;
   }
   if (tab === "banner") {
     const b = S.banner || defaultBanner(), ok = canBanner();
     const sw = (key, cur) => `<div class="swatches">${BANNER_COLS.map(c => `<button class="swt${cur === c ? " on" : ""}" data-act="bset" data-v="${key}" data-k="${c}" style="background:${c}" aria-label="${c}"></button>`).join("")}</div>`;
-    body = `${S.ob === 3 ? `<div class="obbox"><b>Step 2 of 2 · Design your banner</b><span>Choose a pattern, an emblem and a second colour. It flies over your castle all week.</span><button class="btn wax" data-act="obdone">${inLobby() ? "Finish" : "Finish: to the battlefield →"}</button></div>` : ""}<p class="muted">${ok ? "Design your banner. It flies from your castle, and everyone sees it in the replays and on the leaderboard." : "Banners are designed on Monday and stay for the week."}</p>
+    body = `${S.ob === 3 ? `<div class="obbox"><b>Step 2 of 2 · Design your banner</b><span>Choose a pattern, an emblem and a second colour.</span><button class="btn wax" data-act="obdone">${inLobby() ? "Finish" : "Finish: to the battlefield →"}</button></div>` : ""}${ok ? "" : `<p class="muted">Banners lock after Day 1.</p>`}
       <div class="bpreview"><img alt="Your coat of arms" src="${bannerURL(gameMode === "friends" ? { ...b, c1: MY_COLOR } : b, MY_COLOR, 120, 160)}"></div>
       <div class="sec"><h3>Pattern</h3><div class="optrow">${BANNER_PATS.map(([k, n]) => `<button class="btn small${b.pat === k ? " on" : ""}" data-act="bset" data-v="pat" data-k="${k}" ${ok ? "" : "disabled"}>${n}</button>`).join("")}</div></div>
       <div class="sec"><h3>Emblem</h3><div class="optrow">${BANNER_EMS.map(([k, n]) => `<button class="btn small${b.em === k ? " on" : ""}" data-act="bset" data-v="em" data-k="${k}" ${ok ? "" : "disabled"}>${n}</button>`).join("")}</div></div>
-      <div class="sec"><h3>Second colour</h3>${sw("c2", b.c2)}<p class="muted">The main colour is your army colour, <b>${TEAM_COLOR_NAMES[MY_COLOR] || "your colour"}</b>${gameMode === "friends" && inLobby() ? ". Change it under Army colour in the Muster Hall" : ""}.</p></div>`;
+      <div class="sec"><h3>Second colour</h3>${sw("c2", b.c2)}</div>`;
   }
   if (tab === "traps") {
     // Defences: traps are bought here and then placed (move or sell them from the map); walls are built straight onto the map; Tower I and Tower II are bought, upgraded and sold here
@@ -114,17 +114,17 @@ function castleSheet() {
     const dk = sheet.dsel && (trapKeys.includes(sheet.dsel) || ["wall+", "tw1", "tw2"].includes(sheet.dsel)) ? sheet.dsel : findTrap(sheet.dsel) && findTrap(sheet.dsel).type === "tower" ? "tw" + (towers.indexOf(findTrap(sheet.dsel)) + 1) : trapKeys[0];
     let det, bar;
     if (dk === "wall+") {
-      det = udet(wt.name, WALL_COST, `<div class="statrows">${rows([["Health", `${wt.hp} HP`], ["Size", "1 block, either way round"], ["Built", `${have} of ${lim}`], ["Rebuilds", "Free every day"]])}</div><p class="muted">Enemies must chop through or walk round, and your own soldiers go round them too. A castle upgrade strengthens every wall. Walls can't be moved: sell one on the map and build it again.</p>`);
-      bar = have < lim ? `<button class="btn wax" data-act="wbuild" ${dis(avail() < WALL_COST)}>Build walls on the map · ${WALL_COST}g each</button>` : `<button class="btn wax" disabled>All ${lim} walls built</button>`; }
+      det = udet(wt.name, WALL_COST, `<div class="statrows">${rows([["Health", `${wt.hp} HP`], ["Size", "1 block"], ["Built", `${have} of ${lim}`], ["Rebuilds", "Free each day"]])}</div>`);
+      bar = have < lim ? `<button class="btn wax" data-act="wbuild" ${dis(avail() < WALL_COST)}>Build walls · ${WALL_COST}g each</button>` : `<button class="btn wax" disabled>All ${lim} walls built</button>`; }
     else if (dk === "tw1" || dk === "tw2") { const n = +dk[2], nm = `Tower ${["I", "II"][n - 1]}`, tw = towers[n - 1];
       // a tower slot works like the Train tab: its stats now beside the stats of the upgrade picked below, so nothing is bought blind
       if (tw) { const k = towerKey(tw), u = UNITS[k], up = TOWER_UP[k], where = placedAt(tw.id), to = up ? (up.to.includes(sheet.tpick) ? sheet.tpick : up.to[0]) : null, lk = up && ct < up.tier;
         const pick = up && up.to.length > 1 ? `<div class="ugrid shopg tpick">${up.to.map(x => tile("tpick", x, to === x, ART.tower[x] || spriteURL(x), UNITS[x].name.replace(/ Tower/, ""), { price: up.cost, lk })).join("")}</div>` : "";
-        det = udet(`${nm}: ${u.name}`, null, `<p>${u.note}</p>${up ? `<p class="muted">${up.to.length > 1 ? "Pick an upgrade below to compare it." : `Upgrade to ${UNITS[to].name}:`}</p>` : ""}${pick}${cmpBox(towerStats(k), to && towerStats(to), to ? UNITS[to].name : "")}${to ? `<p class="muted">${UNITS[to].note}</p>` : ""}<p class="muted">${where ? "Standing in your field." : "Waiting to be placed."} Towers can't be moved: sell it and buy it again to stand it somewhere else.</p>`);
+        det = udet(`${nm}: ${u.name}`, null, `<p>${u.note}</p>${pick}${cmpBox(towerStats(k), to && towerStats(to), to ? UNITS[to].name : "")}${to ? `<p class="muted">${UNITS[to].note}</p>` : ""}${where ? "" : `<p class="muted">Not placed yet.</p>`}`);
         bar = (where ? "" : `<button class="btn wax" data-act="move" data-v="${tw.id}" ${dis()}>Place it</button>`) + `<button class="btn" data-act="tsell" data-v="${tw.id}" ${dis()}>Sell +${Math.floor(towerSpent(k) / 2)}g</button>` + (up ? `<button class="btn wax" data-act="tup" data-v="${tw.id}" data-k="${to}" ${dis(avail() < up.cost || lk)}>${lk ? `Needs a ${CASTLE_TIERS[up.tier - 1].name}` : `Upgrade to ${UNITS[to].name} · ${up.cost}g`}</button>` : ""); }
-      else { const t = TRAPS.tower; det = udet(`${nm}: ${t.name}`, t.cost, `<p>${t.note}</p><div class="statrows">${rows(towerStats("tower"))}</div><p class="muted">Buy it, then tap a tile to stand it there. It stays put: it can't be moved, only sold.</p>`);
+      else { const t = TRAPS.tower; det = udet(`${nm}: ${t.name}`, t.cost, `<p>${t.note}</p><div class="statrows">${rows(towerStats("tower"))}</div>`);
         bar = `<button class="btn wax" data-act="trap" data-v="tower" ${dis(avail() < t.cost || !trapRoom("tower"))}>Buy · ${t.cost}g</button>`; } }
-    else { const t = TRAPS[dk]; det = udet(t.name, t.cost, `<p>${t.note}</p><div class="statrows">${rows(TRAP_STATS[dk] || [])}</div><p class="muted">Permanent. Buy once, it fires once every battle. Move or sell it from the map. You own ${trapCount(false)} of ${TRAP_CAP} traps.</p>`);
+    else { const t = TRAPS[dk]; det = udet(t.name, t.cost, `<p>${t.note}</p><div class="statrows">${rows(TRAP_STATS[dk] || [])}</div><p class="muted">Fires once per battle · permanent.</p>`);
       bar = `<button class="btn wax" data-act="trap" data-v="${dk}" ${dis(avail() < t.cost || !trapRoom(dk))}>Buy · ${t.cost}g</button>`; }
     const twTile = n => { const tw = towers[n - 1]; return tile("dsel", "tw" + n, dk === "tw" + n, tw ? defenceArt(tw) : trapImg("tower"), `Tower ${["I", "II"][n - 1]}`, tw ? { own: 1 } : { price: TRAPS.tower.cost }); };
     // the three limits at a glance: traps, towers and walls owned out of the most allowed
@@ -141,8 +141,7 @@ function wallSheet(id) {
   const ct = ctNow(), t = WALL_TIERS[ct - 1];
   return head(null, t.name, `1 block · ${t.hp} HP · ${w.dir === "h" ? "running east–west" : "running north–south"}`) + `<div class="body">
     <div class="bpreview"><img class="wide" alt="" src="${wallURL(ct)}"></div>
-    <p class="muted">Enemies stop and chop at walls that block their path, or walk around them. Your own soldiers walk round them too. A castle upgrade strengthens every wall you own. Walls rebuild free each day.</p>
-    <p class="muted">Walls can't be moved. Sell this one and build another where you want it.</p>
+    <p class="muted">Blocks movement. Rebuilds free each day.</p>
     <div class="row"><button class="btn wood" data-act="wrot" data-v="${id}" ${dis()}>Turn</button><button class="btn wax" data-act="wsell" data-v="${id}" ${dis()}>Sell +${Math.floor(WALL_COST / 2)}g</button></div></div>`;
 }
 const abilCD = (k, r) => r ? COOLDOWN[S.cls][k] * BAL.cd * (1 - .1 * (r - 1)) * (S.gear.charm >= 2 ? .8 : 1) : null;

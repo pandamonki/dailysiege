@@ -85,8 +85,7 @@ function renderLobby() {
     <div class="lbox"><h3><span class="stepn">2</span>Army colour</h3>${armySwatches()}</div>
     <div class="lbox"><h3><span class="stepn">3</span>Coat of arms</h3><div class="lrow"><span class="coat"><img alt="Your coat of arms" src="${bannerURL(S.banner || defaultBanner(), MY_COLOR, 40, 54)}">Pattern, emblem and second colour</span><button class="btn small wood" data-act="lobbyban">Design</button></div></div>
     <div class="lbox"><h3><span class="stepn">4</span>Your taunts</h3><div class="lrow nmrow"><label>Victory taunt<input id="taunt-tv" maxlength="${TAUNT_MAX}" autocomplete="off" placeholder="e.g. Kneel before the crown!" value="${esc(cleanTaunt((S.banner || {}).tv))}"></label>
-      <label>Elimination taunt<input id="taunt-te" maxlength="${TAUNT_MAX}" autocomplete="off" placeholder="e.g. Another castle falls!" value="${esc(cleanTaunt((S.banner || {}).te))}"></label></div>
-      <p class="muted">Leave a box empty and you get a random stock taunt. Your hero says the victory taunt after a little dance if you win the day. The elimination taunt pops up when your army destroys a castle, or kills a hero in sudden death.</p></div>
+      <label>Elimination taunt<input id="taunt-te" maxlength="${TAUNT_MAX}" autocomplete="off" placeholder="e.g. Another castle falls!" value="${esc(cleanTaunt((S.banner || {}).te))}"></label></div></div>
     <div class="lbox"><h3><span class="stepn">5</span>Your hero</h3><div class="lrow"><span class="coat"><img class="lhero" alt="" src="${spriteURL("c-" + S.cls)}"><b>${CLASSES[S.cls].name}</b></span><button class="btn small wood" data-act="lobbyhero">Change hero</button></div></div>
     <div class="regbar">${pending ? `<button class="btn wax big" data-act="register" ${full ? "disabled" : ""}>Register<small>${full ? `All ${seatCap()} seats are taken` : "Join the war and enter the Muster Hall"}</small></button>` : `<button class="btn wax big" data-act="register">Save changes</button><button class="btn" data-act="lobbyback">Cancel</button>`}</div>
     <div class="row"><button class="btn small" data-act="open" data-v="menu">← Menu</button></div></div>`;
@@ -96,8 +95,8 @@ function renderLobby() {
   if (own && !cfg.host && LIVE.db) { cfg.host = LIVE.uid; LIVE.db.doc("game/config").update({ host: LIVE.uid }).catch(() => {}); } // older games: record the host
   el.innerHTML = `<div class="lwrap"><h2>The Muster Hall</h2><p class="lsub">${closes} · hosted by ${esc(hostLabel() === "you" ? "you" : hostLabel())}</p>${warEndCardHTML()}
     <div class="lbox"><h3>${reg.length} of ${seatCap()} lords registered · ${open} seat${open === 1 ? "" : "s"} open</h3>${lordCards(true, isHostLobby())}
-      ${isHostLobby() && open ? `<div class="row"><button class="btn wood" data-act="dsbots" data-v="fill"${DS_BUSY() ? " disabled" : ""}>Fill all empty seats with bots</button></div>` : ""}${isHostLobby() ? `<p class="muted">Bots take a seat each and play themselves every day with their own orders. A friend who registers when the war is full takes a bot's seat.</p>` : ""}
-      <p class="muted">When registration closes the map is built, every castle is placed, and Day 1 planning begins. Battles are fought daily at ${lockLabel(cfg)} (${esc(cfg.tz)}).</p></div>
+      ${isHostLobby() && open ? `<div class="row"><button class="btn wood" data-act="dsbots" data-v="fill"${DS_BUSY() ? " disabled" : ""}>Fill all empty seats with bots</button></div>` : ""}${isHostLobby() ? `<p class="muted">Bots fill empty seats and step aside if friends join.</p>` : ""}
+      <p class="muted">Battles daily at ${lockLabel(cfg)} (${esc(cfg.tz)}).</p></div>
     <div class="lbox"><h3>You're registered</h3><div class="lrow"><span class="coat"><img alt="" src="${bannerURL(S.banner || defaultBanner(), MY_COLOR, 40, 54)}"><span><b>${esc(myLabel || MY_NAME)}</b><br><small class="muted">${TEAM_COLOR_NAMES[MY_COLOR] || ""} army · ${CLASSES[S.cls].name}</small></span></span><button class="btn small wood" data-act="lobbyedit">Change</button></div></div>
     ${own ? `<div class="lbox"><h3>Host controls</h3>
       <label class="inline">Registration closes<select id="lobbyclose"><option value="">Keep as is</option><option value="0">When I lock it in</option>${[1, 3, 6, 12, 24, 48].map(h => `<option value="${h}">In ${h < 24 ? h + " hour" + (h > 1 ? "s" : "") : h / 24 + " day" + (h > 24 ? "s" : "")}</option>`).join("")}</select></label>
@@ -176,10 +175,9 @@ function gameSheet() {
   const lines = [];
   const can = LIVE.db && LIVE.uid;
   if (!can && window.DS) return signInSheet();
-  if (!can) return head(null, "Friends Game", "Play against your friends") + `<div class="body">
-    <p>Friends games run inside this page while you're signed in to Claude.</p>
-    <p class="muted">If you're seeing this in a preview, open the published page instead. Each friend needs the page shared with them as an <b>Editor</b> (Share menu, invite by email) so they can save their orders.</p>
-    <div class="row"><button class="btn" data-act="menuback">← Back</button></div></div>`;
+  if (!can) return head(null, "Friends Game", "Not available here") + `<div class="body">
+    <p class="muted">The friends game isn't connected on this copy of the page.</p>
+    <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
   if (!LIVE.configLoaded || !LIVE.playersLoaded) return head(null, "Friends Game", "Connecting…") + `<div class="body"><p class="muted">Reaching the shared game. If this takes more than a few seconds, check your connection.</p></div>`;
   if (!LIVE.config) return head(null, "Friends Game", "No game running yet") + `<div class="body">
     ${LIVE.isOwner ? `<p>Gather your friends for a seven-day war. You'll open registration, send the invite link, and your friends choose a hero and a banner. When registration closes the map is built and Day 1 begins. Orders lock and the battle is fought every day at:</p>
@@ -228,13 +226,11 @@ function gameSheet() {
     ${LIVE.isOwner ? `<details class="sec fg-host"><summary><h3>Host settings</h3><small class="hnote">battle time, next war, time zone</small></summary>
       <label class="inline">Battle time<select id="cfghour">${[12, 13, 17, 18, 19, 20, 21, 22].map(h => `<option value="${h}"${h === cfg.lockHour ? " selected" : ""}>${hourLabel(h)}</option>`).join("")}</select></label>
       <label class="inline">After day 7<select id="cfgnext"><option value="0"${+cfg.nextClose > 0 ? "" : " selected"}>Registration waits for me to begin</option><option value="24"${+cfg.nextClose === 24 ? " selected" : ""}>Registration closes 24 hours later</option></select></label>
-      <p class="muted">When the seventh battle is fought the war ends: everyone sees the ceremony, and registration for the next war opens in the Muster Hall, where lords can change hero, banner and name.</p>
       <p class="muted">Time zone: ${esc(cfg.tz)}${cfg.tz !== (Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC") ? ` <button class="btn small" data-act="cfgtz">Use mine (${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)})</button>` : ""}</p>
       <div><button class="btn small wood" data-act="cfgsave">Save settings</button></div>
-      <div class="row"><button class="btn small ${sheet.rconfirm ? "wax" : ""}" data-act="restartgame">${sheet.rconfirm ? "Tap again: start a new war" : "Start a new war"}</button></div>
-      <p class="muted">A new war reopens registration and clears everyone's army. Changing the battle time mid-week moves tonight's lock. </p></details>` : ""}
+      <div class="row"><button class="btn small ${sheet.rconfirm ? "wax" : ""}" data-act="restartgame">${sheet.rconfirm ? "Tap again: start a new war" : "Start a new war"}</button></div></details>` : ""}
     <div class="row">${inNow ? `<button class="btn ${gameMode === "friends" ? "on" : "wood"}" data-act="mode" data-v="friends">${gameMode === "friends" ? "Playing friends game" : "Play friends game"}</button>` : ""}
-      <button class="btn" data-act="menuback">← Menu</button></div>
+      <button class="btn small" data-act="menuback">← Back</button></div>
     ${roster.length < 2 ? `<p class="muted">Battles start once at least two players are in.</p>` : ""}
     ${invitePanel()}${hostTools()}${pushLine()}${accountLine()}</div>`;
 }
@@ -252,7 +248,7 @@ function signInSheet() {
       <div class="row"><button class="btn wood" data-act="dsemail" ${d.busy ? "disabled" : ""}>${d.busy === "email" ? "Sending…" : "Email me a link"}</button></div>
       <p class="muted">No password. Open the link on this same device.${typeof PWA !== "undefined" && PWA.isIOS() && PWA.standalone() ? " In this Home Screen app, Google is the simplest: an emailed link opens in Safari instead." : ""}</p></div>
     ${d.note ? `<p class="tip">${esc(d.note)}</p>` : ""}${d.error ? `<p class="tip">${esc(d.error)}</p>` : ""}
-    <div class="row"><button class="btn" data-act="menuback">← Back</button></div></div>`;
+    <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
 }
 function pushLine() { // battle alerts on this device
   const st = window.DS && DS.pushState ? DS.pushState() : "off";
@@ -267,7 +263,7 @@ function installSheet() { // how to put the game on the home screen
     <p>Added to your Home Screen, the game opens full-screen, starts instantly and can send battle alerts.</p>
     ${ios ? `<ol><li>Open this page in <b>Safari</b> (not inside another app).</li><li>Tap the <b>Share</b> button (the square with an arrow).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open <b>Daily Siege</b> from your Home Screen and sign in there.</li></ol><p class="muted">On iPhone the Home Screen app keeps its own sign-in. Signing in with Google is the simplest there; an emailed link opens in Safari instead.</p>`
       : `<ol><li>If this page opened inside another app (a bar with an ✕ at the top), tap <b>⋮</b> and choose <b>Open in Chrome</b> first.</li><li>In Chrome, tap the menu <b>⋮</b> at the top right.</li><li>Choose <b>Add to Home screen</b>, then <b>Install</b>.</li><li>Open <b>Daily Siege</b> from your Home Screen. You stay signed in.</li></ol>`}
-    <div class="row"><button class="btn" data-act="open" data-v="settings">← Back</button></div></div>`;
+    <div class="row"><button class="btn small" data-act="open" data-v="settings">← Back</button></div></div>`;
 }
 // the war switcher: every war this account is in, a way to join another by its invite link, and (for hosts) to start another
 function warsSheet() {
@@ -277,10 +273,10 @@ function warsSheet() {
     ${W.length ? `<div class="wlist">${W.map(w => `<div class="wcard${w.current ? " on" : ""}"><div><b>${w.host === "you" ? "Your war" : `${esc(w.host)}'s war`}${w.war > 1 ? ` · war ${w.war}` : ""}</b><small>${esc(w.status)}</small></div>
       <span class="wbtns">${w.current ? `<span class="chip">Playing</span>` : `<button class="btn small wood" data-act="warswitch" data-v="${esc(w.id)}">Open</button>`}${w.host === "you" ? "" : `<button class="btn small ${LIVE.leaveArm === w.id ? "wax" : ""}" data-act="dsleave" data-v="${esc(w.id)}" ${window.DS && DS.busy ? "disabled" : ""}>${LIVE.leaveArm === w.id ? "Tap again to leave" : "Leave"}</button>`}</span></div>`).join("")}</div>
       ${W.some(w => w.host !== "you") ? `<p class="muted">Leaving takes the war off your list, and your castle is out from the next battle. You can't rejoin it. Wars you host are ended or deleted from Host tools.</p>` : ""}` : `<p class="muted">You're not in a war yet.</p>`}
-    <div class="sec"><h3>Join another war</h3><p class="muted">Paste the invite link your host sent you. Your other wars carry on; switch between them here.</p>
+    <div class="sec"><h3>Join another war</h3><p class="muted">Paste an invite link.</p>
       <div class="lrow"><input id="warlink" autocomplete="off" placeholder="https://…/join/…" value="${draft}"><button class="btn wax small" data-act="warjoin">Join</button></div></div>
-    <div class="sec"><h3>Diagnostics</h3><p class="muted">If something goes wrong, copy this report and send it to the developer. It holds no passwords.</p><button class="btn small" data-act="diagcopy">Copy diagnostics</button></div>${window.DS && DS.canHost ? `<div class="sec"><h3>Host another war</h3><p class="muted">Set up a new war with its own invite link. Your current wars keep running.</p><button class="btn wood" data-act="warnew">Set up a new war</button></div><div class="sec"><h3>Tidy up</h3><p class="muted">Removes broken leftover wars you host, such as one that came back empty after a delete. Real wars are never touched.</p><button class="btn small" data-act="warclean" ${DS.busy ? "disabled" : ""}>${DS.busy === "clean" ? "Cleaning…" : "Clean up broken wars"}</button></div>` : ""}
-    <div class="row"><button class="btn" data-act="menuback">← Back</button></div></div>`;
+    <div class="sec"><h3>Diagnostics</h3><button class="btn small" data-act="diagcopy">Copy diagnostics</button></div>${window.DS && DS.canHost ? `<div class="sec"><h3>Host another war</h3><button class="btn wood" data-act="warnew">Set up a new war</button></div><div class="sec"><h3>Tidy up</h3><button class="btn small" data-act="warclean" ${DS.busy ? "disabled" : ""}>${DS.busy === "clean" ? "Cleaning…" : "Clean up broken wars"}</button></div>` : ""}
+    <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
 }
 function accountLine() { return window.DS && DS.user ? `<p class="muted">Signed in as ${esc(DS.accountLabel())} · <button class="btn small" data-act="dssignout">Sign out</button></p>` : ""; }
 function hostTools() { // remove a lord, or replace the invite link

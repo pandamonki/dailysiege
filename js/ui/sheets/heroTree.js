@@ -43,9 +43,9 @@ function treeDetailHTML(bi, i) {
   const need = base ? { maxed: rank >= BASE_MAX, list: [] } : treeNeeds(S.tree, b, i, L), free = treeFree(S.tree, L), canL = base ? treeCanLearnBase(S.tree, L) : treeCanLearn(S.tree, b, i, L), kind = { passive: "Passive", trigger: "Trigger", synergy: "Synergy", ultimate: ultBolt() + "Ultimate" }[node.kind] || "";
   const kindName = base ? "Base skill" : (i === 2 || i === 4) ? "Side talent" : i === 3 ? "Synergy" : kind;
   const now = nodeDesc(S.cls, bi, i, Math.max(1, rank)), nxt = rank >= 1 && rank < max && node.v.length ? nodeDesc(S.cls, bi, i, rank + 1) : null;
-  const reqs = need.maxed ? [] : [...need.list, { ok: free > 0, text: free > 0 ? `A skill point to spend (${free} free)` : "A skill point to spend (none free yet: your hero gains them as it levels up)" }];
+  const reqs = need.maxed ? [] : [...need.list, { ok: free > 0, text: free > 0 ? `1 skill point (${free} free)` : "1 skill point" }];
   const unmet = reqs.filter(x => !x.ok);
-  const cd = node.kind === "trigger" && node.cd ? `<div class="cdrow"><span class="cdt big">${CLOCK_SVG}${Math.round(node.cd * BAL.cd)}s</span><span class="muted">recharge between casts</span></div>` : !base && i === 5 ? `<div class="cdrow"><span class="cdt big u">1×</span><span class="muted">once per battle, only on nights you plan it. It rests the next day.</span></div>` : "";
+  const cd = node.kind === "trigger" && node.cd ? `<div class="cdrow"><span class="cdt big">${CLOCK_SVG}${Math.round(node.cd * BAL.cd)}s</span><span class="muted">recharge</span></div>` : !base && i === 5 ? `<div class="cdrow"><span class="cdt big u">1×</span><span class="muted">once per battle · 1-day rest</span></div>` : "";
   const label = need.maxed ? "Fully learned" : canL ? (rank ? "Level up (1 point)" : `Learn ${esc(node.name)} (1 point)`) : unmet.some(x => !/skill point/.test(x.text)) ? "Locked" : "No skill point to spend";
   return `<div class="det tdet"><img class="tdico" alt="" src="${spellURL(node.ic, 96)}"><h3><span>${esc(node.name)}</span><em>${kindName} · ${rank}/${max}</em></h3>
     <p>${esc(rank ? now : `Rank 1: ${now}`)}</p>${nxt ? `<p class="muted">Next rank: ${esc(nxt)}</p>` : ""}${cd}
@@ -65,7 +65,6 @@ function champSheetV3() {
   const b = champBase(S.cls, balV5Now()), ty = heroTypes(S.cls, balV5Now());
   const sr = (ic, l, v) => `<div><span><i class="sic">${ic}</i>${l}</span><b>${v}</b></div>`;
   const stats = `<div class="xpbar" title="Experience toward the next level"><i style="width:${Math.round(xp / nd * 100)}%"></i><span>Level ${L} · ${xp}/${nd} XP</span></div>
-    <p class="muted xpnote">Every level is one skill point, up to level ${heroMaxLvl(true, lvlV2Now())}.</p>
     <div class="sgrid sgi">${sr(SI.hp, "Health", now.hp)}${sr(SI.atk, "Attack", atkSplit(now.atk, itemAtk(S.items)))}${sr(SI.atype, "Attack type", esc(ATK_TYPES[ty[0]].name))}${sr(SI.armour, "Armour type", esc(ARMOUR_TYPES[ty[1]] || "–"))}${sr(SI.block, "Damage blocked", Math.round(b.armor * 100) + "%")}${sr(SI.as, "Attack every", b.as + "s")}${sr(SI.range, "Range", b.range + " tiles")}${sr(SI.spd, "Move speed", b.spd.toFixed(1) + " tiles/s")}</div>
     ${typeInfo(ty, "hstats")}`;
   const abilities = `<div class="tcols trunked${S.tree.base > 0 ? " tr-on" : ""}">${[0, 1, 2].map(bi => treeColumnHTML(bi, sel)).join("")}</div>${treeBaseHTML(sel)}
@@ -73,7 +72,6 @@ function champSheetV3() {
     <div class="ultplan"><button class="btn ${S.ultArm && learned && !cool ? "wax" : "wood"}" data-act="ultarm" ${dis(!learned || cool)}>${ultBolt()}${!learned ? "Ultimate not learned yet" : cool ? "Ultimate recharging until tomorrow" : S.ultArm ? "Ultimate planned for tonight ✓ (tap to cancel)" : "Plan the ultimate for tonight"}</button></div>`;
   const items = `
     ${heroItemsHTML(slots)}
-    <p class="muted">Your hero fights with items, not the castle's forge: Armoury upgrades only arm your soldiers.</p>
     <div class="row"><button class="btn wax shopgo" data-act="shop"><img alt="" src="icons/ui/shop.webp">Open the shop</button><button class="btn small" data-act="open" data-v="spells">Spell book</button></div>`;
   return head(spriteURL("c-" + S.cls), `${c.name} Hero`, `Level ${L} of ${heroMaxLvl(true, lvlV2Now())}`) + `<div class="body">
     ${S.ob === 2 ? `<div class="obbox"><b>Step 1 of 2 · Choose your hero</b><span>Pick a class, then spend your first skill point in a tree.</span><button class="btn wax" data-act="obnext">Next: design your banner →</button></div>` : ""}

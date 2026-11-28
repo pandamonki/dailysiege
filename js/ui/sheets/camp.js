@@ -40,7 +40,7 @@ function campSheet() {
   const bid = myBids()[0];
   return head(null, "Mercenary Camp", "Sealed bids · one group a day") + `<div class="body">
     ${sheet.news ? `<p class="note gold"><b>New in the camp today: the ${esc(hm.name)}!</b> ${R.head === MERC_HEAD[0] ? "The mercenaries were drawn by all your bloodshed and now offer their services to the highest bidder." : "A stronger band arrives every day until the week ends."}</p>` : ""}
-    <p class="muted">Bids are sealed and you can bid on one group a day. The highest bid wins that group for tonight's battle and pays it; lose and you pay nothing. A hired group rests for ${MERC_COOL} days, for everyone. ${bid ? `Your bid: <b>${esc(MERCS[bid[0]].name)}, ${bid[1].gold}g</b>.` : ""}</p>
+    ${bid ? `<p class="muted">Your bid: <b>${esc(MERCS[bid[0]].name)}, ${bid[1].gold}g</b></p>` : ""}
     ${headCard}<div class="ugrid shopg mtiles">${tiles}</div>${det}${bidBar}</div>`;
 }
 function campSheetV1() {

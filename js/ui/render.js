@@ -22,7 +22,7 @@ function renderSheet() {
     council: councilSheet, uorder: () => uorderSheet(sheet.id), game: gameSheet, install: installSheet, orders: ordersSheet, seal: sealSheet, results: resultsSheet, lab: labSheet, balance: balanceSheet, deploy: () => deploySheet(sheet.id) }[sheet.type]();
   if (sheet.type === "spin" && p.dataset.spin === html && !sh.hidden) return; // the reels are mid-spin: a redraw with the same markup must not restart them
   p.dataset.spin = sheet.type === "spin" ? html : "";
-  p.innerHTML = html; sh.hidden = veil.hidden = false; sh.classList.toggle("splash", sheet.type === "title" && sheet.tab !== "test"); sh.classList.toggle("pop", sheet.type === "menu");
+  p.innerHTML = html; sh.hidden = veil.hidden = false; sh.classList.toggle("splash", sheet.type === "title" && sheet.tab !== "test"); sh.classList.toggle("pop", sheet.type === "menu" || sheet.type === "settings");
   decorateHelp(p);
   const b = p.querySelector(".body"); if (b && sheet.keep) b.scrollTop = scroll;
 }
@@ -51,4 +51,4 @@ function wizStartStep() { const c = wizCtx; wizCtx = null; if (!c) return 0; // 
 // signed in but in no war (say the host just deleted it): the board behind the sheets is the local practice game, which isn't a real war,
 // so closing a screen goes to the friends game screen (set up a war, or register for one) instead of showing it
 const noWarBoard = () => mode === "plan" && !PRACTICE_PICKED && !!(window.DS && DS.user) && LIVE.configLoaded && !PREVIEW && !isLive() && !inLobby();
-function close() { if (sheet && sheet.type === "title" && sheet.tab === "menu") { sheet = { type: "title" }; render(false); return; } sheet = null; if (mode === "plan") reportBack = null; if (mode === "plan" && typeof WAR_VIEW !== "undefined" && WAR_VIEW && !WAR_REEL) { endPrevView(); return; } if (noWarBoard()) { open("game"); return; } render(); }
+function close() { if (sheet && sheet.type === "title" && sheet.tab !== "test") { if (sheet.tab === "menu") { sheet = { type: "title" }; render(false); } return; } sheet = null; if (mode === "plan") reportBack = null; if (mode === "plan" && typeof WAR_VIEW !== "undefined" && WAR_VIEW && !WAR_REEL) { endPrevView(); return; } if (noWarBoard()) { open("game"); return; } render(); }

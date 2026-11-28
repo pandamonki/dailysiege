@@ -53,7 +53,7 @@ function planSrc(p) {
       const k = towerKey(w), b = UNITS[k], sim = UNIT_SIM[k] || {}, ty = UNIT_TYPES[k] || [];
       return { m: { kind: "unit", key: k, tower: true, maxhp: b.hp, hp: b.hp, atk: b.atk, atype: ty[0], armour: ty[1], armor: sim.armor || 0, as: sim.as || 1, range: sim.range || 3.5, spd: 0 }, color: MY_COLOR, who: "You", title: b.name, role: "Stationary defender", ranks: {}, cd: none };
     }
-    return { thing: true, stats: defenceStats(p.t, w), title: p.t === "wall" ? "Fence" : trapName(w), role: p.t === "wall" ? "Blocks the way" : (w.type === "tower" ? "Stationary defender" : "Fires once a battle"), color: MY_COLOR, img: p.t === "wall" ? wallPortrait(Math.min(3, S.castle || 1)) : w.type === "tower" ? spriteURL(towerKey(w)) : trapURL(w.type), note: p.t === "trap" ? (w.type === "tower" ? UNITS[towerKey(w)].note : TRAPS[w.type].note) : "Enemy soldiers cannot walk through it. They go round, or hack it down." };
+    return { thing: true, stats: defenceStats(p.t, w), title: p.t === "wall" ? WALL_TIERS[Math.min(3, S.castle || 1) - 1].name : trapName(w), role: p.t === "wall" ? "Wall · blocks the way" : (w.type === "tower" ? "Stationary defender" : "Fires once a battle"), color: MY_COLOR, img: p.t === "wall" ? wallPortrait(Math.min(3, S.castle || 1)) : w.type === "tower" ? spriteURL(towerKey(w)) : trapURL(w.type), note: p.t === "trap" ? (w.type === "tower" ? UNITS[towerKey(w)].note : TRAPS[w.type].note) : "Blocks movement. Enemies walk around or chop through." };
   }
   return null;
 }

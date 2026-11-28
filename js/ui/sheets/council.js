@@ -66,8 +66,6 @@ function inviteSheet() {
     ${list.length ? list.map(({ r, o }) => `<div class="invcard"><div class="spread"><span><i class="sw" style="background:${r.color}"></i><b>${esc(r.name)}</b> invites you to ally</span><span class="chip ${o.gold ? "ok" : ""}">${o.gold ? `<i class="coin"></i> ${o.gold} dowry` : "no dowry"}</span></div>
       ${allyV2Now() && allyGroup(r.id).length > 1 ? `<p class="muted">${esc(r.name)} is allied with ${allyGroup(r.id).filter(x => x !== r.id).map(x => esc((RIVALS.find(q => q.id === x) || {}).name || "a lord")).join(" and ")}. You join their alliance only if every member invites you and you accept them all.</p>` : ""}
       ${allyAnswersHTML(r.id)}<div class="row"><button class="btn wax" data-act="ireply" data-k="${r.id}" data-v="accept" ${dis()}>Accept</button><button class="btn" data-act="ireply" data-k="${r.id}" data-v="reject" ${dis()}>Decline</button></div></div>`).join("") : `<p class="muted">All answered.</p>`}
-    <p class="muted">Accepting forms the alliance at the start of tonight's battle, and everyone sees it on the muster screen. The dowry is paid to you if you accept.</p>
-    <p class="note"><b>Remember:</b> you can betray an ally at any point in the game. Open <b>Alliances</b> and choose <b>Betray</b>, then set when to turn on them. Allies who survive together win together.</p>
     <div><button class="btn small" data-act="idismiss">Decide later</button></div></div>`;
 }
 function targetsHTML() {
@@ -148,10 +146,9 @@ function pactHTML() {
   if (pactsEndToday()) return `<div class="sec"><h3>Final day</h3><p>${ids.map(nm).join(", ")}: your pact${ids.length > 1 ? "s dissolve" : " dissolves"} at dawn. Only one lord can win the Daily Siege.</p></div>`;
   ensureDip();
   const allBox = betrayV2Now() && ids.length >= 2 ? `<div class="pact all"><b>Betray the whole alliance</b><div class="optrow"><button class="btn small${S.pactAll ? " on" : ""}" data-act="pall" data-v="${S.pactAll ? "off" : "on"}" ${dis()}>${S.pactAll ? "Betraying all of them" : "Betray all"}</button></div>
-    ${S.pactAll ? `<label class="inline">Betray when<select data-act="pallwhen" ${dis()}>${opts(BETRAY_ALL_WHEN, S.pactAll)}</select></label>${lateBetrayNote(S.pactAll)}<p class="muted">Your hero heads for the nearest ally's keep. When it arrives, a bomb is planted in every allied keep at the same moment and they all go off together. Every one of them becomes a bitter enemy, and you win alone or not at all.</p>` : `<p class="muted">One betrayal for the whole alliance: bombs in every allied keep at once, instead of one ally at a time.</p>`}</div>` : "";
+    ${S.pactAll ? `<label class="inline">Betray when<select data-act="pallwhen" ${dis()}>${opts(BETRAY_ALL_WHEN, S.pactAll)}</select></label>${lateBetrayNote(S.pactAll)}` : ""}<p class="muted">Plants bombs in every allied keep at once.</p></div>` : "";
   return `<div class="sec"><h3>Alliances carried over</h3>${allBox}${ids.map(id => { const a = S.pactAct[id] || "keep";
-    return `<div class="pact"><b>${nm(id)}</b><div class="optrow">${[["keep", "Keep"], ["break", breakV2Now() ? "Disband" : "Break it"], ["betray", "Betray"]].map(([k, l]) => `<button class="btn small${a === k ? " on" : ""}" data-act="pact" data-v="${k}" data-k="${id}" ${dis()}>${l}</button>`).join("")}</div>${S.pactAsk === id ? `<div class="warnbox"><b class="wt">Disband the alliance with ${nm(id)}?</b><p class="muted">You still fight beside them in tonight's battle. From tomorrow's battle you are no longer allies, and they are told tomorrow. The only way to turn on them during a battle is a betrayal.</p><div class="row"><button class="btn wax" data-act="pactyes" data-k="${id}" ${dis()}>Yes, disband</button><button class="btn" data-act="pactno">Cancel</button></div></div>` : a === "break" && breakV2Now() ? `<p class="muted">Disbanding takes effect from tomorrow's battle. You still fight together tonight.</p>` : ""}${a === "betray" && !S.pactAll ? `<label class="inline">Betray when<select data-act="pwhen" data-k="${id}" ${dis()}>${opts(betrayWhenList(), S.pactWhen[id])}</select></label>` : ""}${a === "betray" && !S.pactAll ? lateBetrayNote(S.pactWhen[id]) : ""}</div>`; }).join("")}
-    <p class="muted">${breakV2Now() ? "Disbanding is clean and starts from the next battle." : "Breaking a pact is clean."} A betrayal is a surprise mid-battle. Your hero plants a bomb in their keep: it flashes red for about two seconds, then blows up for half its health. The victim will remember, and you become bitter rivals. Allies win the day together if only allies are left standing.</p></div>`;
+    return `<div class="pact"><b>${nm(id)}</b><div class="optrow">${[["keep", "Keep"], ["break", breakV2Now() ? "Disband" : "Break it"], ["betray", "Betray"]].map(([k, l]) => `<button class="btn small${a === k ? " on" : ""}" data-act="pact" data-v="${k}" data-k="${id}" ${dis()}>${l}</button>`).join("")}</div>${S.pactAsk === id ? `<div class="warnbox"><b class="wt">Disband the alliance with ${nm(id)}?</b><p class="muted">Takes effect from tomorrow's battle. You still fight together tonight.</p><div class="row"><button class="btn wax" data-act="pactyes" data-k="${id}" ${dis()}>Yes, disband</button><button class="btn" data-act="pactno">Cancel</button></div></div>` : a === "break" && breakV2Now() ? `<p class="muted">Ends after tonight's battle.</p>` : ""}${a === "betray" && !S.pactAll ? `<label class="inline">Betray when<select data-act="pwhen" data-k="${id}" ${dis()}>${opts(betrayWhenList(), S.pactWhen[id])}</select></label>` : ""}${a === "betray" && !S.pactAll ? lateBetrayNote(S.pactWhen[id]) : ""}</div>`; }).join("")}</div>`;
 }
 function diplomacySection(R) {
   const D = R.dip; if (!D) return ""; const N = q => esc((R.names && R.names[q]) || "Someone"), li = [];
@@ -166,7 +163,7 @@ function councilHTML() {
   const battles = live ? Object.keys(LIVE.battles).filter(k => LIVE.battles[k].week === ck.week).sort() : [];
   return `
     <p class="muted">Scores and battle history are in the Leaderboard and Battle report (top bar).</p>
-    <div class="sec"><h3>Rivals</h3>${lords.map(r => `<button class="lord" data-act="open" data-v="rival" data-k="${r.id}"><i style="background:${r.color}"></i><span><b>${esc(r.name)}</b> · ${seeArmies() ? clsName(r.cls) : "Class unknown"}</span><span class="trust t-${r.trust}">${bucketOf(r.id) === "ally" ? "Seeking alliance" : bucketOf(r.id) === "hostile" ? "Hostile" : "Neutral"}</span></button>`).join("") || `<p class="muted">No rivals yet. Invite friends from the Share menu.</p>`}</div>
+    <div class="sec"><h3>Rivals</h3>${lords.map(r => `<button class="lord" data-act="open" data-v="rival" data-k="${r.id}"><i style="background:${r.color}"></i><span><b>${esc(r.name)}</b> · ${seeArmies() ? clsName(r.cls) : "Class unknown"}</span><span class="trust t-${r.trust}">${bucketOf(r.id) === "ally" ? "Seeking alliance" : bucketOf(r.id) === "hostile" ? "Hostile" : "Neutral"}</span></button>`).join("") || `<p class="muted">No rivals yet.</p>`}</div>
     <div><button class="btn" data-act="open" data-v="game">${live ? "Game settings" : "Play with friends"}</button></div>`;
 }
 function councilSheet() { sheet.tab = sheet.tab || "council"; return ordersSheet(); }
@@ -223,8 +220,8 @@ function targetBoardHTML(compact) {
 function pickTab() {
   const hostile = S.lists.hostile, roles = Object.keys(PICK_ROLES).filter(k => !hostile.includes(k)), full = hostile.length >= pickMax();
   const chip = k => `<button class="chip" data-act="lmove" data-v="hostile" data-k="${k}" ${full ? "disabled" : dis()}><i class="rico">${roleIco(k)}</i>${esc(PICK_ROLES[k])}</button>`;
-  return `<div class="sec tight"><h3>1 · Today's targets <span class="cnt${hostile.length >= TARGETS_NEED() ? " ok" : ""}">${hostile.length}/${pickMax()}</span></h3>
-      <p class="muted">${zoneV1Now() ? `Pick 1 to ${PICK_MAX}, in order. Your <b style="color:${ZONE_INK.front}">Front</b> marches on the first still standing, and when its castle falls, on to the next. After them: ${fallbackLabel()}. They carry over to tomorrow.` : `Pick 1 to ${PICK_MAX}, in order. After them: ${fallbackLabel()}.`}</p>
+  return `<div class="sec tight"><h3>Today's targets <span class="cnt${hostile.length >= TARGETS_NEED() ? " ok" : ""}">${hostile.length}/${pickMax()}</span></h3>
+      <p class="muted">In order · then ${fallbackLabel()}.</p>
       ${zoneV1Now() && S.tgtOk === false && hostile.length ? `<div class="tkeep"><span>Kept from yesterday. Keep them, or change them below.</span><button class="btn small wax" data-act="tgtkeep" ${dis()}>Keep these targets</button></div>` : ""}
       ${targetSlotsHTML()}
       ${roles.length ? `<h4 class="minih">Or a role</h4><div class="chips">${roles.map(chip).join("")}</div>` : ""}
@@ -260,9 +257,9 @@ function zoneOrdersHTML(st) {
   const fr = FRONT_PLANS.includes(st.front) ? st.front : "assault", tp = TEMPERS.includes(st.temper) ? st.temper : "steady";
   const opt = (act, k, cur, [n, d], extra = "") => `<button class="opt${cur === k ? " on" : ""}" data-act="${act}" data-v="${k}"${extra} ${dis()}><b>${esc(n)}</b><span>${esc(d)}</span></button>`;
   const beats = k => { const w = FRONT_BEATS[k], l = Object.keys(FRONT_BEATS).find(q => FRONT_BEATS[q] === k); return `<span class="zvs"><em class="g">▲ beats ${esc(FRONT_INFO[w][0])}</em> <em class="b">▼ loses to ${esc(FRONT_INFO[l][0])}</em></span>`; };
-  return `<div class="sec tight"><h3>2 · Your army's jobs <small class="hnote">set by where you place them</small></h3><p class="muted">On the map, the tiles round your castle are the <b style="color:${ZONE_INK.guard}">Guard</b> and the rest of your field is the <b style="color:${ZONE_INK.front}">Front</b>. Your hero takes the job of its zone too.</p>${zoneJobsHTML()}</div>
-    <div class="sec tight"><h3>3 · The Front's plan</h3><div class="olist">${FRONT_PLANS.map(k => opt("zfront", k, fr, FRONT_INFO[k])).join("")}</div>${beats(fr)}<p class="muted">A Front fighting a Front whose plan it beats does ${Math.round((FRONT_BEAT_X - 1) * 100)}% more damage. Holding the hill longest in a battle scores ${HILL_PTS} points.</p></div>
-    <div class="sec tight"><h3>4 · Army temper</h3><div class="seg3">${TEMPERS.map(k => `<button class="btn small${tp === k ? " on" : ""}" data-act="ztemper" data-v="${k}" ${dis()}>${TEMPER_INFO[k][0]}</button>`).join("")}</div><p class="muted">${esc(TEMPER_INFO[tp][1])}. It covers the whole army, hero included.</p></div>`;
+  return `<div class="sec tight"><h3>Army zones <small class="hnote">set by placement</small></h3>${zoneJobsHTML()}</div>
+    <div class="sec tight"><h3>Front plan</h3><div class="olist">${FRONT_PLANS.map(k => opt("zfront", k, fr, FRONT_INFO[k])).join("")}</div>${beats(fr)}<p class="muted">+${Math.round((FRONT_BEAT_X - 1) * 100)}% damage vs countered plan · Hill winner: +${HILL_PTS} pts</p></div>
+    <div class="sec tight"><h3>Army temper</h3><div class="seg3">${TEMPERS.map(k => `<button class="btn small${tp === k ? " on" : ""}" data-act="ztemper" data-v="${k}" ${dis()}>${TEMPER_INFO[k][0]}</button>`).join("")}</div><p class="muted">${esc(TEMPER_INFO[tp][1])}.</p></div>`;
 }
 function strategyTabRest(st) {
   if (zoneV1Now()) return zoneOrdersHTML(st);
@@ -325,9 +322,8 @@ function knownAlliancesHTML() {
   return `<div class="sec"><h3>Alliances in the war</h3>
     ${teams.length ? `<div class="agrid">${teams.map(t => `<div class="ateam${t.lords.some(p => p.id === me) ? " mine" : ""}"><small>${t.lords.some(p => p.id === me) ? "Your alliance" : "Alliance"} · ${t.lords.length} lords</small><div>${t.lords.map(chip).join("")}</div>${t.whole ? "" : `<p class="muted anote">Not all of them are allied to each other, so some of their armies still fight.</p>`}</div>`).join("")}</div>` : `<p class="muted">No alliances stand right now. Everyone is on their own.</p>`}
     ${alone.length ? `<div class="ateam solo"><small>Standing alone${wolf ? " · lone wolf" : ""}</small><div>${alone.map(chip).join("")}</div></div>` : ""}
-    ${v2 ? `<p class="note${wolf ? " gold" : ""}">${wolf ? `<b>🐺 ${nm(alone[0])} ${alone[0].id === me ? "are" : "is"} the lone wolf.</b> Standing alone against ${foes} allied lords, ${alone[0].id === me ? "your" : "their"} army and castle deal ${Math.round(foes * LONE_WOLF_STEP * 100)}% more damage and has ${Math.round(foes * LONE_WOLF_STEP * 100)}% more health in battle. It ends if a second lord stands alone or they join an alliance.` : `Lone wolf: when only one lord is left outside every alliance, their army and castle get +${Math.round(LONE_WOLF_STEP * 100)}% damage and health in battle for each allied lord.`}</p>` : ""}
-    ${feuds.length ? `<div class="ateam solo"><small>Bad blood · +20% damage to each other, and never allies again</small><div>${feuds.map(([a, b]) => { const bt = betrayer(a, b); return `<span class="tm">${bt ? `${chip(bt[0])} betrayed ${chip(bt[1])}` : `${chip(a)} ⚔ ${chip(b)}`}</span>`; }).join("")}</div></div>` : ""}
-    <p class="muted">Pacts as they stood after the last battle. New invitations are announced when the next battle begins.</p></div>
+    ${wolf ? `<p class="note gold"><b>🐺 ${nm(alone[0])} — Lone Wolf</b> (+${Math.round(foes * LONE_WOLF_STEP * 100)}% damage & health vs ${foes} allied lords).</p>` : ""}
+    ${feuds.length ? `<div class="ateam solo"><small>Bad blood · +20% damage to each other, never allies again</small><div>${feuds.map(([a, b]) => { const bt = betrayer(a, b); return `<span class="tm">${bt ? `${chip(bt[0])} betrayed ${chip(bt[1])}` : `${chip(a)} ⚔ ${chip(b)}`}</span>`; }).join("")}</div></div>` : ""}</div>
     ${hist.length ? `<div class="sec"><h3>Alliance history</h3><div class="ahist">${hist.map(h => `<div class="ahday"><b>Day ${h.day}</b><ul>${h.ev.map(e => `<li>${line(e)}</li>`).join("")}</ul></div>`).join("")}</div></div>` : ""}`;
 }
 function alliancesTab() {
@@ -338,7 +334,7 @@ function alliancesTab() {
     return `<div class="alrow fl"><span class="who"><i class="sw" style="background:${r.color}"></i><b>${esc(r.name)}</b></span>
       ${draft ? `<span class="stepper"><button class="btn small" data-act="ogold" data-k="${r.id}" data-v="-1" ${dis()}>−</button><b>${o.gold}g</b><button class="btn small" data-act="ogold" data-k="${r.id}" data-v="1" ${dis()}>+</button></span><button class="btn small" data-act="uninvite" data-k="${r.id}" ${dis()}>Withdraw</button>`
         : `<span class="chip weak">Pending · ${o.gold}g</span>`}
-      <small class="muted alx">${draft ? "Goes out tonight. They answer in tomorrow's planning." : "Sent yesterday. They answer in today's planning, and the alliance starts at tonight's battle if they accept."}${groupNote(r.id)}</small></div>`; };
+      <small class="muted alx">${draft ? "Sent tonight." : "Awaiting reply."}${groupNote(r.id)}</small></div>`; };
   const nmI = id => esc((RIVALS.find(x => x.id === id) || {}).name || "your ally"), meId = allyLords().me;
   const groupNote = id => { if (!allyV2Now()) return ""; const theirs = allyGroup(id).filter(x => x !== id), mine = allyGroup(meId).filter(x => x !== meId);
     return (theirs.length ? ` They're allied with ${theirs.map(nmI).join(" and ")}: every member must accept you.` : "") + (mine.length ? ` Your ally ${mine.map(nmI).join(" and ")} must invite them too.` : ""); };
@@ -349,7 +345,7 @@ function alliancesTab() {
     <div class="sec"><h3>Your invitations <small class="hnote">${sent.length}/${MAX_INVITES} open</small></h3>${sent.length ? sent.map(sentRow).join("") : `<p class="muted">None open.</p>`}</div>
     ${!fin ? `<div class="sec"><h3>Invite a lord</h3>${free.map(r => { const full = allyV2Now() && allyGroup(r.id).length + allyGroup(meId).length > BLOC_MAX, theirs = allyV2Now() ? allyGroup(r.id).length : 1;
       return `<div class="alrow fl"><span class="who"><i class="sw" style="background:${r.color}"></i><b>${esc(r.name)}</b>${theirs > 1 ? `<small class="inc">in an alliance of ${theirs}</small>` : ""}</span>${full ? `<span class="chip weak">Alliance full</span>` : `<button class="btn small ally" data-act="invite" data-k="${r.id}" ${dis(sent.length >= MAX_INVITES)}>Invite</button>`}</div>`; }).join("") || `<p class="muted">Everyone is allied or invited.</p>`}
-      ${sent.length >= MAX_INVITES ? `<p class="muted">Two invitations are open. Wait for answers before sending more.</p>` : `<p class="muted">The dowry is set aside until they answer, and paid only if they accept.</p>`}</div>` : ""}`;
+      ${sent.length >= MAX_INVITES ? `<p class="muted">2 of 2 invitations open.</p>` : ""}</div>` : ""}`;
 }
 const planDayKey = () => (isLive() ? liveClock().planDay : DAY);
 const ultCooling = () => { if (!isLive()) return S.ultLast != null && S.ultLast === DAY - 1; const ck = liveClock(), b = LIVE.battles[addDays(ck.planDay, -1)]; return !!(b && b.week === ck.week && b.ults && b.ults[LIVE.uid]); };
@@ -362,13 +358,13 @@ function ultPlanHTML() {
   const u = (heroV3Now() && treeUlt()) || CLASSES[S.cls].ult, learned = ultLearned(), cd = ultCooling(), armed = planUlt();
   const img = u && u.ic ? spellURL(u.ic, 64) : spellURL(S.cls + "_ult", 64);
   return `<div class="ritcard${armed ? " on" : ""}${!learned || cd ? " off" : ""}">${artImg(img, "ritart")}<div class="ritx"><small>${ultBolt()}Ultimate</small><b>${esc(learned ? u.name : "Not learned yet")}</b>
-      <span class="muted">${!learned ? "Spend a skill point on an ultimate in the Hero screen first." : cd ? "Recharging: it was cast in the last battle and is ready again tomorrow." : "Once per battle, only on nights you plan it. It rests the next day."}</span></div></div>
+      <span class="muted">${!learned ? "Learn in Hero → Abilities." : cd ? "Recharging · ready tomorrow." : "Once per battle · 1-day rest."}</span></div></div>
     ${learned && !cd ? `<button class="btn ${armed ? "wax" : "wood"}" data-act="ultarm" ${dis()}>${ultBolt()}${armed ? "Using it tonight ✓ (tap to cancel)" : "Use the ultimate tonight"}</button>` : ""}`;
 }
 // the weekly ritual: one per war week, for a single battle
 function blessPlanHTML() {
   const used = blessLocked();
-  return `<p class="muted">${used ? "You have used this week's ritual. The next one comes with a new war week." : "One ritual per war week, for a single battle. Pick one, or none to save it."}</p>
+  return `<p class="muted">${used ? "Used this war." : "One per war."}</p>
     ${Object.entries(BLESSINGS).map(([k, [n, ds]]) => { const on = S.bless === k && !used;
       return `<button class="ritcard btnlike${on ? " on" : ""}${used ? " off" : ""}" data-act="bless" data-v="${on ? "" : k}" ${dis(used)} aria-pressed="${on}">${artImg(ART.bless[k], "ritart")}<span class="ritx"><b>${esc(n)}${on ? " ✓" : ""}</b><span class="muted">${esc(ds)}</span></span></button>`; }).join("")}`;
 }
@@ -382,11 +378,10 @@ function combatGroupsHTML() {
   const open = sheet.gopen, shorten = n => n.replace(/^Enemy /, "").replace(" soldiers", "").replace(" (nearest)", " nearest").replace(" ally (%)", "").replace(" ally", "");
   const grp = ([k, name, sub, opts]) => `<div class="grp${open === k ? " open" : ""}"><button class="gsum" data-act="gtoggle" data-k="${k}" aria-expanded="${open === k}"><span class="ico">${{ hero: "♛", melee: "⚔", ranged: "➶", heal: "✚" }[k]}</span><span class="gn"><b>${name}</b><small>${sub}</small></span><span class="cur">${S.gprio[k].map(id => esc(shorten(gprioName(opts, id)))).join(" → ")}</span><span class="chev">▾</span></button>
     ${open === k ? `<div class="gbody">${[...Array(GPRIO_SLOTS)].map((_, i) => `<label class="prow"><span>${["1st", "2nd", "3rd"][i]}</span><select data-act="gprioset" data-k="${k}" data-v="${i}" ${dis()}>${i ? `<option value=""${S.gprio[k][i] ? "" : " selected"}>None</option>` : ""}${opts.map(([id, n]) => `<option value="${id}"${S.gprio[k][i] === id ? " selected" : ""}>${n}</option>`).join("")}</select></label>`).join("")}
-      ${k === "heal" ? `<p class="muted">Healers only heal allies within reach. With nobody hurt, they stay with the army. If none of your picks is hurt, they heal whoever is most wounded.</p>` : `<p class="muted">Picks from the top slot down, among enemies within reach: 2 tiles for melee fighters, 3 for ranged. Once fighting an army, any of its fighters within 5 tiles. Anything not listed is fought last, nearest first.</p>`}</div>` : ""}</div>`;
-  return `<div class="sec tight"><h3>Who each group fights first</h3><p class="muted">Tap a group to change its priorities.</p>${COMBAT_GROUPS.map(grp).join("")}
-      <div class="grp fixed"><div class="fx"><span class="ico">⚑</span><span class="gn"><b>Raiders</b><small>fixed</small></span></div><p class="muted">Make for the castle. Struck by a melee fighter they turn and fight it; struck from range they keep going.</p></div>
-      <div class="grp fixed"><div class="fx"><span class="ico">⛫</span><span class="gn"><b>Rams and Powder Carts</b><small>fixed</small></span></div><p class="muted">Always roll on the castle. They can't be stunned, rooted, slowed or turned aside.</p></div>
-      <p class="muted">Anyone who is hit always answers back first.</p></div>`;
+      ${k === "heal" ? `<p class="muted">Heals nearest wounded ally in reach.</p>` : `<p class="muted">Reach: 2 tiles melee, 3 ranged (5 once engaged).</p>`}</div>` : ""}</div>`;
+  return `<div class="sec tight"><h3>Target priority</h3>${COMBAT_GROUPS.map(grp).join("")}
+      <div class="grp fixed"><div class="fx"><span class="ico">⚑</span><span class="gn"><b>Raiders</b><small>fixed</small></span></div><p class="muted">Head for the castle; fight back in melee.</p></div>
+      <div class="grp fixed"><div class="fx"><span class="ico">⛫</span><span class="gn"><b>Rams & Powder Carts</b><small>fixed</small></span></div><p class="muted">Roll straight for the castle. Unstoppable.</p></div></div>`;
 }
 function ordersSheet() {
   ensureDip();
@@ -394,8 +389,7 @@ function ordersSheet() {
   const tabs = [["strategy", "Strategy"], ["tactics", "Combat"], ["contracts", "Contracts"], ["alliances", "Alliances"], ["rituals", "Rituals"]];
   let body = "";
   if (tab === "strategy") body = strategyTab();
-  if (tab === "tactics") body = `<p class="muted tight">These rules only apply mid-skirmish, once your soldiers are in a fight. Strategy decides where they go.</p>
-    ${combatGroupsHTML()}
+  if (tab === "tactics") body = `${combatGroupsHTML()}
     ${ordersV2Now() ? "" : `<div class="sec tight"><h3>Battle commands</h3><p class="muted">If this happens mid-battle, do that. Each costs one order seal (${OP_MAX - opUsed()} left).</p>
       ${S.rules.map((r, i) => `<div class="rule"><label><span>If</span><select data-act="rif" data-v="${i}" ${dis()}>${opts(IFS, r.if)}</select></label><label><span>Then</span><select data-act="rthen" data-v="${i}" ${dis()}>${opts(THENS, r.then)}</select></label><button class="btn small" data-act="rdel" data-v="${i}" aria-label="Remove command" ${dis()}>✕</button></div>`).join("")}
       <div><button class="btn wood" data-act="radd" ${dis(opUsed() >= OP_MAX)}>Add command</button></div>
@@ -450,23 +444,22 @@ function testSkipHTML() {
 }
 function sealSheet() {
   if (S.locked) return head(null, "Orders Sealed", "The battle plays out at dusk") + `<div class="body">
-    ${waxSealHTML()}<p class="muted" style="text-align:center">These orders will be fought at the lock. You can draft new orders until then: the sealed ones stay in effect until you seal the new ones.</p>
+    ${waxSealHTML()}<p class="muted" style="text-align:center">Locked at dusk. Draft changes any time before lock.</p>
     <p class="muted" style="text-align:center">${ultBolt()}Ultimate: ${planUlt() ? "<b>will be used</b>" : "not planned"} · Ritual: ${planBless() ? `<b>${esc(BLESSINGS[S.bless][0])}</b>` : "none"}${mercOpen() ? ` · Mercenaries: ${bidSummary() ? `<b>${esc(bidSummary())}</b>` : "no bids"}` : ""}</p>
     <div class="row" style="justify-content:center">${isLive() ? `<button class="btn wood" data-act="battle" ${LIVE.readOnly ? "disabled" : ""}>⚔ Rehearse</button>` : `<button class="btn wax" data-act="battle">Watch tonight's battle</button>`}<button class="btn" data-act="unseal">Draft new orders</button></div>
     ${testSkipHTML()}
-    <p class="muted" style="text-align:center">${isLive() ? `The real battle is fought at ${lockLabel(LIVE.config)}. Watch it afterwards from the Battle report.` : "In this prototype the battle runs now on your phone against the example players."}</p></div>`;
+    ${isLive() ? `<p class="muted" style="text-align:center">Battle at ${lockLabel(LIVE.config)}.</p>` : ""}</div>`;
   const checks = sealChecks(), canSeal = !checks.some(c => c[0] === "need"), left = checks.filter(c => c[0] === "warn").length;
   return head(null, "Seal Your Orders", `Battle in ${countdown()}`) + `<div class="body">
-    ${isLive() && S.sealedSnap ? `<div class="warnbox"><b class="wt">Your sealed orders are still in effect</b><p class="muted">You're drafting changes. They won't be fought until you press the seal again. If you don't, the orders you already sealed are used.</p></div>` : ""}
+    ${isLive() && S.sealedSnap ? `<div class="warnbox"><b class="wt">Drafting changes</b><p class="muted">Previous sealed orders stay active until you re-seal.</p></div>` : ""}
     <div class="sec tight"><h3>Checklist ${left ? `<span class="cnt">${left} to check</span>` : `<span class="cnt ok">ready</span>`}</h3>
       <ul class="checks2">${checks.map(([st, t, go]) => `<li class="c-${st}"><i>${st === "ok" ? "✓" : st === "need" ? "!" : st === "warn" ? "!" : "·"}</i><span>${t}</span>${GO_LABEL[go] ? `<button class="btn small" data-act="sealgo" data-v="${go}">${GO_LABEL[go]}</button>` : ""}</li>`).join("")}</ul></div>
     <div class="sec tight"><h3>Who you attack</h3>${targetSlotsHTML()}<h4 class="minih">The leaderboard</h4>${targetBoardHTML(true)}<div class="row"><button class="btn small" data-act="sealgo" data-v="strategy">Roles and more orders</button></div></div>
     <div class="sec tight"><h3>${ultBolt()}Ultimate</h3>${ultPlanHTML()}</div>
     <div class="sec tight"><h3>Weekly ritual</h3>${blessPlanHTML()}</div>
-    <div class="sec tight"><h3>Rehearse</h3><p class="muted">${isLive() ? "Fight your current orders against your rivals' last known orders and see your battle report. Nothing counts." : "Run a practice battle with these orders. Nothing counts."}</p><button class="btn wood" data-act="battle" ${isLive() && LIVE.readOnly ? "disabled" : ""}>⚔ Rehearse the battle</button></div>
+    <div class="sec tight"><h3>Rehearse</h3><button class="btn wood" data-act="battle" ${isLive() && LIVE.readOnly ? "disabled" : ""}>⚔ Rehearse the battle</button></div>
     ${testSkipHTML()}
-    ${abar(`<button class="btn wax" data-act="seal" ${canSeal ? "" : "disabled"}>${canSeal ? "Press the seal" : "Fix the marked items to seal"}</button>`)}
-    <p class="muted">${isLive() ? "Orders save to the shared game as you go. If you never seal, your latest draft is used. Once you have sealed, those orders stay in effect until you seal new ones." : ""}</p></div>`;
+    ${abar(`<button class="btn wax" data-act="seal" ${canSeal ? "" : "disabled"}>${canSeal ? "Press the seal" : "Fix the marked items to seal"}</button>`)}</div>`;
 }
 // the wax seal: a pixel blob of wax in the lord's colour, stamped with their initials
 function waxSealHTML() { return `<div class="waxseal2" aria-label="Sealed with your initials"><img alt="" src="${waxSealURL(MY_COLOR || "#8a1f17", sealInitials())}"></div>`; }
