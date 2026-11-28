@@ -18,11 +18,11 @@ function renderSheet() {
   if (!sheet) { sh.hidden = veil.hidden = true; return; }
   const p = document.getElementById("paper"), scroll = p.querySelector(".body")?.scrollTop || 0;
   const html = { castle: castleSheet, champ: champSheet, unit: () => unitSheet(sheet.id), trap: () => trapSheet(sheet.id), rival: () => rivalSheet(sheet.id),
-    title: titleSheet, bcheck: bcheckSheet, patch: patchSheet, gold: goldSheet, day: daySheet, board: boardSheet, report: () => reportSheet(sheet.id), invites: inviteSheet, parted: partedSheet, apptip: appTipSheet, whatsnew: newsSheet, camp: campSheet, lineup: lineupSheet, wars: warsSheet, warend: warEndSheet, hall: hallSheet, spin: spinSheet, rhero: () => rivalHeroSheet(sheet.id), guide: guideSheet, spells: spellsSheet, wall: () => wallSheet(sheet.id),
+    title: titleSheet, menu: menuSheet, settings: settingsSheet, bcheck: bcheckSheet, patch: patchSheet, gold: goldSheet, day: daySheet, board: boardSheet, report: () => reportSheet(sheet.id), invites: inviteSheet, parted: partedSheet, apptip: appTipSheet, whatsnew: newsSheet, camp: campSheet, lineup: lineupSheet, wars: warsSheet, warend: warEndSheet, hall: hallSheet, spin: spinSheet, rhero: () => rivalHeroSheet(sheet.id), guide: guideSheet, spells: spellsSheet, wall: () => wallSheet(sheet.id),
     council: councilSheet, uorder: () => uorderSheet(sheet.id), game: gameSheet, install: installSheet, orders: ordersSheet, seal: sealSheet, results: resultsSheet, lab: labSheet, balance: balanceSheet, deploy: () => deploySheet(sheet.id) }[sheet.type]();
   if (sheet.type === "spin" && p.dataset.spin === html && !sh.hidden) return; // the reels are mid-spin: a redraw with the same markup must not restart them
   p.dataset.spin = sheet.type === "spin" ? html : "";
-  p.innerHTML = html; sh.hidden = veil.hidden = false; sh.classList.toggle("splash", sheet.type === "title" && sheet.tab !== "test");
+  p.innerHTML = html; sh.hidden = veil.hidden = false; sh.classList.toggle("splash", sheet.type === "title" && sheet.tab !== "test"); sh.classList.toggle("pop", sheet.type === "menu");
   decorateHelp(p);
   const b = p.querySelector(".body"); if (b && sheet.keep) b.scrollTop = scroll;
 }
@@ -41,8 +41,8 @@ function render(keepScroll = true) {
   renderTop(); renderHint(); renderTray(); renderPlanDock(); fitMapToStrip(); renderSheet(); save();
   try { MUSIC.sync(); } catch (e) {}
 }
-let wizCtx = null; // the screen the player was on before opening Options, so the tour can start there
-function open(type, id) { if (type === "title" && sheet && sheet.type !== "title") wizCtx = { type: sheet.type, grp: sheet.grp, tab: sheet.tab }; else if (type !== "title") wizCtx = null; sheet = { type, id }; render(false); }
+let wizCtx = null, menuOrigin = "title"; // the screen the player was on before opening Options, so the tour can start there
+function open(type, id) { if ((type === "title" || type === "menu") && sheet && sheet.type !== "title" && sheet.type !== "menu") wizCtx = { type: sheet.type, grp: sheet.grp, tab: sheet.tab }; else if (type !== "title" && type !== "menu") wizCtx = null; if (type === "title") menuOrigin = "title"; else if (type === "menu") menuOrigin = "menu"; sheet = { type, id }; render(false); }
 function wizStartStep() { const c = wizCtx; wizCtx = null; if (!c) return 0; // opened from the title screen: start at the beginning
   const k = c.type === "castle" && c.tab === "shop" ? "#shopbtn" : c.type === "castle" ? (c.grp === "army" || c.tab === "recruit" || c.tab === "train" ? '[data-act="opencastle"][data-v="recruit"]' : '[data-act="opencastle"][data-v="keep"]')
     : c.type === "champ" ? '[data-act="openhero"]' : c.type === "orders" ? (c.grp === "alli" ? '[data-act="openorders"][data-v="alli"]' : '[data-act="openorders"][data-v="ord"]')
@@ -51,4 +51,4 @@ function wizStartStep() { const c = wizCtx; wizCtx = null; if (!c) return 0; // 
 // signed in but in no war (say the host just deleted it): the board behind the sheets is the local practice game, which isn't a real war,
 // so closing a screen goes to the friends game screen (set up a war, or register for one) instead of showing it
 const noWarBoard = () => mode === "plan" && !PRACTICE_PICKED && !!(window.DS && DS.user) && LIVE.configLoaded && !PREVIEW && !isLive() && !inLobby();
-function close() { sheet = null; if (mode === "plan") reportBack = null; if (mode === "plan" && typeof WAR_VIEW !== "undefined" && WAR_VIEW && !WAR_REEL) { endPrevView(); return; } if (noWarBoard()) { open("game"); return; } render(); }
+function close() { if (sheet && sheet.type === "title" && sheet.tab === "menu") { sheet = { type: "title" }; render(false); return; } sheet = null; if (mode === "plan") reportBack = null; if (mode === "plan" && typeof WAR_VIEW !== "undefined" && WAR_VIEW && !WAR_REEL) { endPrevView(); return; } if (noWarBoard()) { open("game"); return; } render(); }

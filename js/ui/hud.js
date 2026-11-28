@@ -30,7 +30,7 @@ function renderTop() {
     chip("ulti", null, UIIMG("ultimate"), u[1], u[3], u[2]) +
     chip("open", "board", UIIMG("board"), "Board", "Leaderboard") +
     chip("rep", null, UIIMG("report"), "Report", "Last battle report") +
-    chip("open", "title", UIIMG("options"), "Menu", "Options and menu");
+    chip("open", "menu", UIIMG("options"), "Settings", "Settings and menu");
   renderCommands(); return;
   const sb = document.getElementById("sealbtn"); sb.textContent = S.locked ? "Sealed ✓" : "Seal Orders"; sb.className = "plank " + (S.locked ? "sealed" : "wax");
 }

@@ -5,7 +5,7 @@ it in the same pull request as any change to the rules** (see CLAUDE.md). When t
 is right and this file is the bug. Exact numbers live in the files named in brackets; this page gives the shape and the
 key values.
 
-Last checked against the code: 20 Nov 2026 (v1.19).
+Last checked against the code: 28 Nov 2026 (v1.33).
 
 ## Dated rules
 
@@ -356,6 +356,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - Map strip: the hero has Abilities, Items, Stats (a drawn bar-chart icon), Move and Orders; the castle has Upgrade (its hint names the next tier and cost, like the other upgrade buttons), Base and Army; a
   wall has only Sell. Tapping the castle again does nothing more.
 - Seal checklist: every line has a button to fix it; "hero on the field" shows only when the hero is missing.
+- Title screen and in-game Settings menu: the title screen shows "Tap to continue" at the bottom and opens a popup menu with Join current war, Manage wars, and Settings; tapping the Settings icon in-game opens a popup menu with those three options plus Patch notes and Tutorial wizard.
 
 ## The end of a war
 

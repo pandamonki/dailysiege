@@ -165,8 +165,18 @@ function lordSheet(d, pid, nm) {
     <div class="sec"><h3>Army</h3>${Object.keys(grp).length ? Object.entries(grp).map(([k, n]) => { const [t, l] = k.split("|"); return `<div class="irow ab"><img alt="" src="${spriteURL(t)}"><span><b>${n > 1 ? n + " × " : ""}${UNITS[t] ? UNITS[t].name : t}</b></span>${pips(+l, 3)}</div>`; }).join("") : `<p class="muted">No soldiers.</p>`}<p class="muted">${walls} wall${walls === 1 ? "" : "s"} · ${traps} trap${traps === 1 ? "" : "s"} placed</p></div>
   </div>`;
 }
+function warJoinSub() {
+  const live = isLive(), can = !!(LIVE.db && LIVE.uid), inGame = can && LIVE.config && LIVE.players && LIVE.players[LIVE.uid];
+  if (lobbyOpen(LIVE.config)) return inGame ? (LIVE.players[LIVE.uid].pending ? "Finish registering for the war" : "Muster hall · registration open") : "Registration is open. Join the war";
+  if (inGame) return live ? "Return to your war · day " + DAY + " of 7" : "Friends game · day " + liveClock().dayNo + " of 7";
+  if (LIVE.config) return "Join your friends' next war";
+  return can ? "Host a war and invite friends" : "Host a war or join one";
+}
+function manageWarsSub() {
+  return window.DS && (DS.wars || []).length > 1 ? DS.wars.length + " wars active" : "Switch, join or host a war";
+}
 function titleSheet() {
-  const live = isLive(), c = !!sheet.confirm, can = !!(LIVE.db && LIVE.uid), inGame = can && LIVE.config && LIVE.players && LIVE.players[LIVE.uid];
+  const c = !!sheet.confirm;
   if (sheet.tab === "test") return head(null, "Test mode", "A private sandbox against bots") + `<div class="body">
     <div class="menu3">
       <button class="btn wax big" data-act="testgo">Continue<small>Practice game · day ${gameMode === "practice" ? DAY : practiceDay()} of 7</small></button>
@@ -174,12 +184,39 @@ function titleSheet() {
       <button class="btn ${c ? "wax" : ""} small" data-act="newgame">${c ? "Tap again: restart the test game" : "Restart the test game from day 1"}</button>
     </div>
     <div class="sec"><h3>Testing tools</h3><div class="row"><button class="btn small" data-act="testnext">Skip to the next day</button><button class="btn small" data-act="lab">Balance lab</button><button class="btn small" data-act="reset">Reset setup</button></div></div>
-    <div class="row"><button class="btn small" data-act="open" data-v="title">← Back</button></div></div>`;
-  return `<div class="splash-art" role="img" aria-label="Daily Siege: castles and armies around a hill at sunset"></div><div class="splash-menu">
-    <div class="menu3">
-      <button class="btn wax big" data-act="playgo">Play with friends<small>${lobbyOpen(LIVE.config) ? (inGame ? (LIVE.players[LIVE.uid].pending ? "Finish registering for the war" : "Muster hall · registration open") : "Registration is open. Join the war") : inGame ? "Friends game · day " + (live ? DAY : liveClock().dayNo) + " of 7" : LIVE.config ? "Join your friends' next war" : can ? "Host a war and invite friends" : "Host a war or join one"}</small></button>
-      ${inGame ? `<button class="btn small" data-act="open" data-v="game">Game settings</button>` : ""}${window.DS && DS.user ? `<button class="btn small" data-act="open" data-v="wars">Your wars${(DS.wars || []).length > 1 ? ` (${DS.wars.length})` : ""}</button>` : ""}${typeof PWA !== "undefined" && PWA.canOffer() ? `<button class="btn small" data-act="pwainstall">Install app</button>` : ""}${alertsMenuButton()}<button class="btn small" data-act="open" data-v="patch">Patch notes</button>${typeof LIVE === "object" && LIVE.config && (LIVE.config.hall || []).length ? `<button class="btn small" data-act="open" data-v="hall">🏆 Hall of fame</button>` : ""}<button class="btn small" data-act="wizard">How to play (tour)</button>
-    </div></div>`;
+    <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
+  if (sheet.tab === "menu") return `<div class="splash-art" role="img" aria-label="Daily Siege: castles and armies around a hill at sunset"></div>
+    <div class="pop-wrap"><div class="pop-veil" data-act="titleback" aria-hidden="true"></div>
+      <div class="pop-card" role="dialog" aria-label="Daily Siege menu">
+        <div class="pop-head"><h2>Daily Siege</h2><button class="x" data-act="titleback" aria-label="Close">×</button></div>
+        <div class="pop-list">
+          <button class="btn wax big" data-act="playgo">Join current war<small>${warJoinSub()}</small></button>
+          <button class="btn wood big" data-act="open" data-v="wars">Manage wars<small>${manageWarsSub()}</small></button>
+          <button class="btn big" data-act="open" data-v="settings">Settings<small>Game settings, alerts and app options</small></button>
+        </div>
+      </div>
+    </div>`;
+  return `<button type="button" class="splash-tap" data-act="titlemenu" aria-label="Tap to continue"><span class="splash-art" role="img" aria-label="Daily Siege: castles and armies around a hill at sunset"></span><span class="splash-cta"><b>Tap to continue</b></span></button>`;
+}
+function menuSheet() {
+  return head(null, "Menu", isLive() ? "Friends war · day " + DAY + " of 7" : "Daily Siege") + `<div class="body"><div class="pop-list">
+    <button class="btn wax big" data-act="playgo">Join current war<small>${warJoinSub()}</small></button>
+    <button class="btn wood big" data-act="open" data-v="wars">Manage wars<small>${manageWarsSub()}</small></button>
+    <button class="btn big" data-act="open" data-v="settings">Settings<small>Game settings, alerts and app options</small></button>
+    <button class="btn big" data-act="open" data-v="patch">Patch notes<small>What has changed in Daily Siege</small></button>
+    <button class="btn big" data-act="wizard">Tutorial wizard<small>Guided tour of how to play</small></button>
+  </div></div>`;
+}
+function settingsSheet() {
+  const can = !!(LIVE.db && LIVE.uid), inGame = can && LIVE.config && LIVE.players && LIVE.players[LIVE.uid];
+  const st = typeof alertState === "function" ? alertState() : "off";
+  const showAlerts = st !== "off" || (window.DS && DS.user);
+  return head(null, "Settings", "Game, alerts and app options") + `<div class="body"><div class="pop-list">
+    <button class="btn wood big" data-act="open" data-v="game">${inGame ? "Game settings" : "Friends game & sign-in"}<small>${inGame ? "Battle time, host controls, invite link and war status" : "Sign in, host a war or check connection"}</small></button>
+    ${showAlerts ? `<button class="btn big" data-act="open" data-v="apptip" data-k="menu">${st === "on" ? "Battle alerts · On" : "Battle alerts"}<small>Notifications before lock and when results arrive</small></button>` : ""}
+    ${typeof PWA !== "undefined" && PWA.canOffer() ? `<button class="btn big" data-act="pwainstall">Install app<small>Add Daily Siege to your Home Screen</small></button>` : ""}
+    ${typeof LIVE === "object" && LIVE.config && (LIVE.config.hall || []).length ? `<button class="btn big" data-act="open" data-v="hall">Hall of fame<small>Past war winners</small></button>` : ""}
+  </div>${typeof accountLine === "function" ? accountLine() : ""}<div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
 }
 function spellsSheet() {
   return head(null, "Spell book", "Every ability and its recharge") + `<div class="body">${Object.entries(CLASSES).map(([ck, c]) => `<div class="sec"><h3>${c.name}</h3><div class="spellrow">${[...c.abilities.map(a => [a.key, a.name, a.desc]), ["ult", c.ult.name, c.ult.desc]].map(([k, n, d]) => `<div class="spell"><img alt="" src="${spellURL(ck + "_" + k, 64)}"><b>${esc(n)}</b><small>${PASSIVE[ck] === k ? "Passive" : (COOLDOWN[ck][k] * BAL.cd).toFixed(0) + "s recharge"}</small><span>${esc(d)}</span></div>`).join("")}</div></div>`).join("")}</div>`;
@@ -337,7 +374,7 @@ const PATCHES = [
 function patchSheet() {
   const sec = (t, a) => a && a.length ? `<div class="sec"><h3>${t}</h3><ul class="notes">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
   return head(null, "Patch notes", "What has changed in Daily Siege") + `<div class="body">${PATCHES.map(p => `<h3>${esc(p.v)} <small class="muted">· ${esc(p.date)}</small></h3>${sec("Bug fixes", p.fixes)}${sec("Balance", p.balance)}${sec("Game changes", p.changes)}`).join("")}
-    <div class="row"><button class="btn small" data-act="open" data-v="title">← Back</button></div></div>`;
+    <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
 }
 
 function goldSheet() {

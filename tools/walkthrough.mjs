@@ -38,11 +38,22 @@ for (const name of engines) {
   const freeTiles = () => js(() => [...zoneSet].filter(k => !S.place[k] && !wallRefAt(...k.split(",").map(Number))).map(k => k.split(",").map(Number)));
   const step = async (title, fn) => { const before = errors.length; try { await fn(); if (errors.length > before) throw new Error("page error: " + errors.slice(before).join(" ; ")); results.push(["ok", title]); } catch (e) { results.push(["FAIL", title + ": " + (e && e.message || e).split("\n")[0]]); } };
 
-  await step("the title screen loads", async () => { await page.goto(base); await page.waitForFunction(() => typeof runBattle === "function" && !document.getElementById("sheet").hidden, null, { timeout: 30000 }); });
+  await step("the title screen loads", async () => { await page.goto(base); await page.waitForFunction(() => typeof runBattle === "function" && !document.getElementById("sheet").hidden, null, { timeout: 30000 });
+    await tap('[data-act="titlemenu"]');
+    const r = await js(() => ({ play: !!document.querySelector('#sheet [data-act="playgo"]'), wars: !!document.querySelector('#sheet [data-act="open"][data-v="wars"]'), settings: !!document.querySelector('#sheet [data-act="open"][data-v="settings"]'), patch: !!document.querySelector('#sheet [data-v="patch"]'), wiz: !!document.querySelector('#sheet [data-act="wizard"]') }));
+    if (!r.play || !r.wars || !r.settings || r.patch || r.wiz) throw new Error("unexpected title popup menu: " + JSON.stringify(r)); });
   await step("a practice game starts", async () => { await js(() => { try { localStorage.clear(); } catch { /* storage may be blocked: start from whatever is there */ } }); await page.goto(base); await page.waitForFunction(() => typeof runBattle === "function", null, { timeout: 30000 }); await page.waitForTimeout(800);
+    if (await page.locator('[data-act="titlemenu"]').count()) await tap('[data-act="titlemenu"]');
     if (await page.locator('[data-act="testgo"]').count()) await tap('[data-act="testgo"]'); else await tap('[data-act="playgo"]'); await page.waitForTimeout(800); await closeAll();
     if (!(await js(() => mode === "plan" && !!S && typeof DAY === "number"))) throw new Error("not on the planning screen"); });
   await js(() => { S.gold = 9999; render(); }); // enough gold to try everything
+  await step("the in-game settings icon opens a popup menu with all five options", async () => { await closeAll();
+    await tap('#chips [data-act="open"][data-v="menu"]');
+    const r = await js(() => ({ play: !!document.querySelector('#sheet [data-act="playgo"]'), wars: !!document.querySelector('#sheet [data-act="open"][data-v="wars"]'), settings: !!document.querySelector('#sheet [data-act="open"][data-v="settings"]'), patch: !!document.querySelector('#sheet [data-act="open"][data-v="patch"]'), wiz: !!document.querySelector('#sheet [data-act="wizard"]') }));
+    if (!r.play || !r.wars || !r.settings || !r.patch || !r.wiz) throw new Error("in-game settings popup is missing items: " + JSON.stringify(r));
+    await tap('#sheet [data-act="open"][data-v="settings"]');
+    if (!(await js(() => sheet && sheet.type === "settings"))) throw new Error("Settings sheet did not open");
+    await closeAll(); });
   await step("every top-row chip opens and closes", async () => { for (const sel of ['#chips [data-v="day"]', '#chips [data-v="gold"]', '#chips [data-v="recruit"]', '#chips [data-v="board"]']) { await tap(sel); await closeAll(); } });
   for (const [label, sel] of [["Base", '#cmdbar [data-v="keep"]'], ["Army", '#cmdbar [data-v="recruit"]'], ["Hero", '#cmdbar [data-act="openhero"]'], ["Orders", '#cmdbar [data-act="openorders"]'], ["Allies", '#cmdbar [data-act="openorders"][data-v="alli"]']]) {
     await step(`${label}: every tab opens`, async () => { await closeAll(); await tap(sel); if (!(await sheetOpen())) throw new Error("no screen opened");

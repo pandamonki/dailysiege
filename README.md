@@ -15,11 +15,11 @@ npm run build      # copy the game into dist/ ready for hosting
 ```
 
 - `tools/load-sim.mjs` runs the battle sim in Node by loading the same script files, in the same
-  order as `index.html`, into one shared scope. The server-side battle resolver will reuse it.
-- `test/golden/hashes.json` holds the result hashes of 50 fixed battles (`js/dev/goldenCases.js`).
+  order as `index.html`, into one shared scope. The server-side battle resolver reuses it.
+- `test/golden/hashes.json` holds the result hashes of 72 fixed battles (`js/dev/goldenCases.js`).
   `npm test` fails if any battle plays out differently. If a change is *meant* to alter battles
   (a balance tweak, a sim fix), run `npm run golden:update` and commit the new hashes with it.
-- `selftest.html` fights the same 50 battles in a browser and shows Pass/Fail plus a short code.
+- `selftest.html` fights the same 72 battles in a browser and shows Pass/Fail plus a short code.
   Open it on any phone: the same code on two devices means they fight identical battles.
   `node tools/selftest-browsers.mjs chromium firefox webkit` runs it in real browser engines (CI does this).
 - **Deterministic maths:** anything a battle or the map layout depends on must use `dsin`, `dcos`,
@@ -61,6 +61,7 @@ npm run build      # copy the game into dist/ ready for hosting
   `npm run build && npm run walkthrough` has a robot player play a practice day through every screen in a real browser
   (`tools/walkthrough.mjs`; set `PW_EXECUTABLE` to use a browser already on the machine). CI runs both.
 - The hosting plan and its phases are in `daily-siege-hosting-plan.md`.
+- `docs/architecture.md` documents the full codebase architecture, Firestore/Functions layout, and change recipes; `AGENTS.md` holds coding-agent instructions. Balance lab scripts live in `tools/hero-lab.mjs`, `tools/item-lab.mjs`, and `tools/length-by-day.mjs`.
 
 | Folder | What lives there |
 |---|---|
@@ -90,5 +91,5 @@ npm run build      # copy the game into dist/ ready for hosting
 1. Convert to ES modules (`<script type="module">` with explicit imports), starting with `config/` and `sim/`,
    which have no DOM dependencies. Shared mutable state (`S`, `DAY`, `mode`, `replay`, `LIVE`) needs one owner
    module with setters first, because imported bindings are read-only.
-2. Break `sim/battle.js` (one ~750-line function) into targeting, combat, abilities and militia.
+2. Break `sim/battle.js` (one ~1,370-line file) into targeting, combat, abilities and militia.
 3. Add the planning and battle music tracks to `js/audio/tracks.js` and to `pick()` in `js/audio/music.js`.

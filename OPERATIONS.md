@@ -92,7 +92,7 @@ the request. A game that was skipped ahead keeps running its days ahead of the c
 
 ## Checking that devices agree
 
-Open https://daily-siege.firebaseapp.com/selftest.html on any phone. It fights 62 fixed battles and shows
+Open https://daily-siege.firebaseapp.com/selftest.html on any phone. It fights 72 fixed battles and shows
 **Pass** and a short code. Every device should show the same code. If one shows **Fail**, tap **Copy report**
 and send it to me.
 
@@ -127,7 +127,7 @@ Please don't edit these by hand during a war: battles are replayed from them.
 
 If a device replays a battle differently from the saved result, it adds a record under
 `games/<your game>/reports` with the day, the device and both fingerprints. It should never happen
-(every pull request checks 62 battles in Chrome, Firefox and Safari's engine), so if one appears, send me
+(every pull request checks 72 battles in Chrome, Firefox and Safari's engine), so if one appears, send me
 its contents and the device's self-test report.
 
 ## Who can host

@@ -1,6 +1,6 @@
 # Daily Siege: gameplay backlog
 
-*Refreshed 24 Nov 2026. For how the game works now, read `docs/game-rules.md`. The original design review of 11 Nov
+*Refreshed 28 Nov 2026. For how the game works now, read `docs/game-rules.md`. The original design review of 11 Nov
 (the simulated wars, the balance table and the reasoning behind each item) is in this file's git history.*
 
 ## Done since the 11 Nov review
@@ -25,6 +25,7 @@
 | W3 | A twist per day | A daily twist from day 2, shown a day ahead on the Daily Noticeboard |
 | M1 | Hall of fame (partly) | Past winners are kept; the Muster Hall shows a crown and a count for each war won |
 | — | Contracts | Three daily contracts (easy, hard, against a rival) and a Daily Target; covers part of W4 and S8 |
+| B5 | Make the hill worth a point | Landed in `zoneV1`: holding the hill longest (at least 10 seconds) scores 2 points, times the day's weight |
 
 ## Still open
 
@@ -48,7 +49,6 @@ daily planning time. "Golden" means the change alters battles, so it must be dat
 | S4 | Betrayal on a fresh pact | Allow a secret betrayal trigger when the pact is made, not only on carried pacts. | M | S | Golden |
 | S5 | Player-posted bounties ⏱ | A lord escrows gold as a public bounty on a rival, paid to whoever lands the blow. | M | M | Escrow in the client-held economy |
 | S10 | Tavern rumours | Each morning one true but vague fact about the table, never naming a lord. | M | M | Changes the secrecy rule |
-| B5 | Make the hill worth a point | +2 points to the lord or alliance that held the hill longest ("King of the Hill"). | M | S | Golden |
 | W4 | Underdog quests | Bonus targets only for the bottom half ("slay the leader's hero: +3"). | M | M | Partly covered by contracts |
 | D6 | "My battle in 60 seconds" | Open on a personal cut of highlights that involve the viewer, then offer the full replay. | M | M | |
 | O1 | Join a war in progress | Let the host admit a lord mid-war with banked and catch-up gold. | M | M | The roster is locked at registration today |
