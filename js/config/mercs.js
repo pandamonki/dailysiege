@@ -28,14 +28,14 @@ function mercRoster(dayNo, cool) {
 const MERC_UNITS = {
   trollw:  [{ name: "Troll Warlord", hp: 900, atk: 38 }, { range: 1.2, as: 1.1, spd: 1.4, armor: .15, regen: 6 }, ["blade", "heavy"], [.5, 5]],
   orc:     [{ name: "Orc Berserker", hp: 230, atk: 30 }, { range: 1.1, as: .9, spd: 2.1, armor: .05 }, ["blade", "medium"], [.36, 2.4]],
-  centaur: [{ name: "Centaur Archer", hp: 210, atk: 26 }, { range: 3.5, as: 1.1, spd: 2.2, armor: 0, shot: "#f1e6c0" }, ["pierce", "light"], [.34, 2.4]],
+  centaur: [{ name: "Centaur Archer", hp: 210, atk: 26 }, { range: 2.0, as: 1.1, spd: 2.2, armor: 0, shot: "#f1e6c0" }, ["pierce", "light"], [.34, 2.4]],
   delf:    [{ name: "Dark Elf Assassin", hp: 130, atk: 40 }, { range: 1.1, as: .7, spd: 2.6, armor: 0, hunter: 1 }, ["blade", "light"], [.3, 1.6]],
   ogre:    [{ name: "Ogre Breaker", hp: 650, atk: 110 }, { range: 1.2, as: 1.4, spd: .9, armor: .1, rammer: 1 }, ["siege", "heavy"], [.52, 5.5]],
-  necro:   [{ name: "Necromancer", hp: 160, atk: 20 }, { range: 3.2, as: 1.3, spd: 1.3, armor: 0, shot: "#7fe08a", lifesteal: .3 }, ["magic", "light"], [.3, 1.4]],
+  necro:   [{ name: "Necromancer", hp: 160, atk: 20 }, { range: 1.8, as: 1.3, spd: 1.3, armor: 0, shot: "#7fe08a", lifesteal: .3 }, ["magic", "light"], [.3, 1.4]],
   skel:    [{ name: "Skeleton Guard", hp: 60, atk: 11 }, { range: 1.1, as: .9, spd: 1.7, armor: 0 }, ["blade", "light"], [.28, 1.2]],
   // from MERC_V2_FROM (units1 holds the group as it was before): a tougher Bone Crew and a softer Ogre, so no single group decides a battle
   ogre2:   [{ name: "Ogre Breaker", hp: 600, atk: 80 }, { range: 1.2, as: 1.4, spd: .9, armor: .1, rammer: 1 }, ["siege", "heavy"], [.52, 5.5]],
-  necro2:  [{ name: "Necromancer", hp: 320, atk: 30 }, { range: 3.2, as: 1.3, spd: 1.3, armor: 0, shot: "#7fe08a", lifesteal: .3 }, ["magic", "light"], [.3, 1.4]],
+  necro2:  [{ name: "Necromancer", hp: 320, atk: 30 }, { range: 1.8, as: 1.3, spd: 1.3, armor: 0, shot: "#7fe08a", lifesteal: .3 }, ["magic", "light"], [.3, 1.4]],
   skel2:   [{ name: "Skeleton Guard", hp: 170, atk: 18 }, { range: 1.1, as: .9, spd: 1.7, armor: .1 }, ["blade", "light"], [.28, 1.2]],
 };
 Object.entries(MERC_UNITS).forEach(([k, [u, s, ty, body]]) => { UNITS[k] = Object.assign({ cost: 0, merc: true, note: "" }, u); UNIT_SIM[k] = s; UNIT_TYPES[k] = ty; BODY[k] = body; });

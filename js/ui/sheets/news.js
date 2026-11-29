@@ -4,6 +4,12 @@
 // the id is remembered on their device, so changing the id is all it takes to show it again.
 // Only major changes players will notice, in two to five items. Fixes, tidy-ups and small balance tweaks don't belong here.
 const RELEASES = [
+  { id: "1.34", title: "What's new in v1.34", sub: "Full-bleed battlefield, refined menus, and tighter battles", items: [
+    ["Full-bleed painted battlefield", "The map now fills the entire screen over a new hand-painted meadow with floating leather-and-brass controls and a daily checklist strip."],
+    ["Consistent, streamlined menus", "All five main sheets share fixed heights, dark-timber headers, pinned action bars, a two-tab Alliances screen, and collapsible target picking."],
+    ["Tighter, punchier battles", "Movement is 30% slower, ranged attacks and spells reach at most 1 to 2 tiles, high-level heroes hit soldiers and castles harder, and the Rogue's hidden execute bonus is gone."],
+    ["Real bot economies", "Bot lords now spend a real daily gold budget on castles, soldiers, waves, gear, items, and defences just like human players."],
+  ] },
   { id: "1.33", title: "What's new in v1.33", sub: "Two zones: Guard and Front", items: [
     ["No more flanks", "Your field now has just two zones: the Guard round your castle stays home, and everything else is the Front."],
     ["Same shape for everyone", "Every lord's Front is the same size and shape, wherever their castle stands."],

@@ -34,16 +34,16 @@ const TRAPS = {
 
 const UNIT_SIM = {
   footman: { range: 1.1, as: 1.0, spd: 1.4, armor: .25 },
-  bowman:  { range: 2.5, as: 1.1, spd: 1.4, armor: 0, shot: "#f1e6c0" },
+  bowman:  { range: 1.8, as: 1.1, spd: 1.4, armor: 0, shot: "#f1e6c0" },
   knight:  { range: 1.1, as: 1.2, spd: 1.05, armor: .25 },
-  healer:  { range: 2, as: 1.2, spd: 1.3, armor: .05, heal: 30, shot: "#9cf09c" },
+  healer:  { range: 1.6, as: 1.2, spd: 1.3, armor: .05, heal: 30, shot: "#9cf09c" },
   raider:  { range: 1.1, as: .9, spd: 2.2, armor: .05 },
-  mage:    { range: 3, as: 1.7, spd: 1.3, armor: 0, shot: "#9fd8ff", splash: .5 },
-  sniper:  { range: 4.5, as: 2.4, spd: 1.0, armor: .1, shot: "#ffd27a" },
+  mage:    { range: 1.8, as: 1.7, spd: 1.3, armor: 0, shot: "#9fd8ff", splash: .5 },
+  sniper:  { range: 2.0, as: 2.4, spd: 1.0, armor: .1, shot: "#ffd27a" },
   ram:     { range: 1.1, as: 1.25, spd: .8, armor: .1 },
   cart:    { range: 1.0, as: 1, spd: .45, armor: 0 },
-  tower:   { range: 3.5, as: 1.3, spd: 0, armor: .25, shot: "#c8d8ff" },
-  catapult: { range: 2, as: 3.5, spd: .5, armor: .05, rammer: 1 }, // sets up two tiles from a castle, then lobs a boulder every 3.5 seconds
+  tower:   { range: 2.0, as: 1.3, spd: 0, armor: .25, shot: "#c8d8ff" },
+  catapult: { range: 2.0, as: 3.5, spd: .5, armor: .05, rammer: 1 }, // sets up two tiles from a castle, then lobs a boulder every 3.5 seconds
 };
 
 const UNIT_TYPES = { tower: ["pierce", "heavy"], catapult: ["siege", "heavy"], footman: ["blade", "medium"], bowman: ["pierce", "light"], knight: ["blade", "heavy"], healer: ["magic", "light"], raider: ["siege", "medium"], mage: ["magic", "light"], sniper: ["precision", "medium"], ram: ["siege", "heavy"], cart: ["siege", "heavy"] };
@@ -63,12 +63,12 @@ Object.assign(UNITS, {
   towerS: { name: "Sniper Tower", cost: 400, hp: 330, atk: 81, tower: true, noUpgrade: true, note: "Very long range, very high damage, slow shots. Great against light targets and heroes, poor against heavy armour." },
 });
 Object.assign(UNIT_SIM, {
-  tower2: { range: 4, as: 1.2, spd: 0, armor: .25, shot: "#c8d8ff" },
-  towerA: { range: 4.5, as: 1.1, spd: 0, armor: .3, shot: "#c8d8ff" },
-  towerB: { range: 3.5, as: 2.0, spd: 0, armor: .3, shot: "#ff9a4a", splash: .7 },
-  towerM: { range: 4, as: 1.5, spd: 0, armor: .25, shot: "#c89aff" },
-  towerF: { range: 4, as: 1.3, spd: 0, armor: .25, shot: "#ff6a2a", vsEngine: 4 },
-  towerS: { range: 7, as: 3.0, spd: 0, armor: .25, shot: "#ffe08a" },
+  tower2: { range: 2.0, as: 1.2, spd: 0, armor: .25, shot: "#c8d8ff" },
+  towerA: { range: 2.0, as: 1.1, spd: 0, armor: .3, shot: "#c8d8ff" },
+  towerB: { range: 1.8, as: 2.0, spd: 0, armor: .3, shot: "#ff9a4a", splash: .7 },
+  towerM: { range: 2.0, as: 1.5, spd: 0, armor: .25, shot: "#c89aff" },
+  towerF: { range: 2.0, as: 1.3, spd: 0, armor: .25, shot: "#ff6a2a", vsEngine: 4 },
+  towerS: { range: 2.0, as: 3.0, spd: 0, armor: .25, shot: "#ffe08a" },
 });
 Object.assign(UNIT_TYPES, { tower2: ["pierce", "heavy"], towerA: ["pierce", "heavy"], towerB: ["pure", "heavy"], towerM: ["magic", "heavy"], towerS: ["precision", "heavy"], towerF: ["pierce", "heavy"] });
 Object.assign(UNIT_TIER, { tower2: 1, towerA: 1, towerB: 1, towerM: 1, towerS: 1, towerF: 1 });

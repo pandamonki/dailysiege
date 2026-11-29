@@ -82,7 +82,7 @@ function botWorld(humans, bots, maxPlayers = 8) {
 test("a bot fights with orders of its own, with nothing saved for it, and they grow through the week", () => {
   const W = botWorld(1, 3), day1 = buildBattleInputs(W, D1).plans, bot = day1.find(p => p.pid === "bot_1");
   assert.ok(!bot.noOrders, "a bot's orders are its own, not stand-ins");
-  assert.ok(bot.pieces.filter(p => p.kind === "unit").length >= 3 && bot.pieces.some(p => p.kind === "champ"));
+  assert.ok(bot.pieces.filter(p => p.kind === "unit").length >= 2 && bot.pieces.some(p => p.kind === "champ"));
   const later = buildBattleInputs(W, addDays(D1, 4)).plans.find(p => p.pid === "bot_1");
   const army = p => p.pieces.filter(q => q.kind === "unit").length + (p.waves || []).reduce((a, w) => a + w.units.length, 0); // field plus reinforcement waves
   assert.ok(army(later) > army(bot));

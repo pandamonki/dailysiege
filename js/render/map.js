@@ -68,24 +68,41 @@ const centreSprite = () => terrainSprite("centre", 46, 46, px => {
   for (let k = -2; k <= 2; k++) { px(C + k, C + k, "#d5bd88"); px(C + k, C - k, "#d5bd88"); }
   px(C, C, "#f0e2b8");
 }, null);
+const MAP_ART = new Image();
+MAP_ART.onload = () => { try { bg = paintBackground(); } catch (e) {} };
+MAP_ART.src = "icons/ui/map_painted.jpg?v=2";
+
 function paintBackground() {
   const res = Math.min(dpr, 2), b = document.createElement("canvas"); b.width = b.height = Math.round(W * res);
-  const c = b.getContext("2d"); c.scale(res, res); c.imageSmoothingEnabled = false;
-  // ground: the original grass, a slightly varied green square per tile with blades of grass and the odd flower
-  for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) {
-    const v = hash(r, q); c.fillStyle = `hsl(${92 + v * 10}, ${36 + v * 8}%, ${32 + v * 6}%)`; c.fillRect(q * ts, r * ts, ts + 1, ts + 1);
-  }
-  c.imageSmoothingEnabled = true;
-  for (let i = 0; i < N * N * 9; i++) {
-    const x = hash(i, 1, 3) * W, y = hash(i, 2, 5) * W, v = hash(i, 3, 7);
-    c.strokeStyle = v > .5 ? "rgba(30,60,20,.45)" : "rgba(150,190,90,.35)"; c.lineWidth = ts * .03;
-    c.beginPath(); c.moveTo(x, y); c.lineTo(x + ts * .04, y - ts * .1); c.stroke();
-    if (v > .985) { c.fillStyle = v > .993 ? "#f2e7a0" : "#f4f0f0"; c.beginPath(); c.arc(x, y, ts * .04, 0, 7); c.fill(); }
+  const c = b.getContext("2d"); c.scale(res, res);
+  const hasArt = MAP_ART.complete && MAP_ART.naturalWidth > 0;
+  if (hasArt) {
+    // painted tabletop battlefield terrain, softened slightly so sprites, roads, and deployment zones read clearly
+    c.imageSmoothingEnabled = true;
+    c.drawImage(MAP_ART, 0, 0, W, W);
+    c.fillStyle = "rgba(38, 62, 24, .18)";
+    c.fillRect(0, 0, W, W);
+  } else {
+    c.imageSmoothingEnabled = false;
+    // fallback: procedural grass tiles
+    for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) {
+      const v = hash(r, q); c.fillStyle = `hsl(${92 + v * 10}, ${36 + v * 8}%, ${32 + v * 6}%)`; c.fillRect(q * ts, r * ts, ts + 1, ts + 1);
+    }
+    c.imageSmoothingEnabled = true;
+    for (let i = 0; i < N * N * 9; i++) {
+      const x = hash(i, 1, 3) * W, y = hash(i, 2, 5) * W, v = hash(i, 3, 7);
+      c.strokeStyle = v > .5 ? "rgba(30,60,20,.45)" : "rgba(150,190,90,.35)"; c.lineWidth = ts * .03;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + ts * .04, y - ts * .1); c.stroke();
+      if (v > .985) { c.fillStyle = v > .993 ? "#f2e7a0" : "#f4f0f0"; c.beginPath(); c.arc(x, y, ts * .04, 0, 7); c.fill(); }
+    }
   }
   c.imageSmoothingEnabled = false;
   const u = ts / 16;
-  // roads: a dark edge, a dirt body, and a lighter worn middle, with pebbles
-  [["#6a5330", .5], ["#a8895a", .4], ["#b99a68", .3]].forEach(([col, w]) => {
+  // roads: softer blended stone-and-earth paths over the painted terrain
+  (hasArt
+    ? [["rgba(58, 42, 22, .45)", .48], ["rgba(182, 152, 102, .68)", .36], ["rgba(216, 190, 140, .58)", .24]]
+    : [["#6a5330", .5], ["#a8895a", .4], ["#b99a68", .3]]
+  ).forEach(([col, w]) => {
     c.strokeStyle = col; c.lineWidth = ts * w; c.lineCap = "round";
     castleTiles.forEach(([r, q]) => { c.beginPath(); c.moveTo((q + .5) * ts, (r + .5) * ts); c.lineTo(MID, MID); c.stroke(); });
   });

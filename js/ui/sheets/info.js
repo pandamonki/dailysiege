@@ -20,7 +20,7 @@ function typesHTML() {
   ${Object.entries(TYPE_TABLE).map(([k, row]) => `<tr><td>${ATK_TYPES[k].name}</td>${Object.keys(ARMOUR_TYPES).map(r => cell(row[r])).join("")}</tr>`).join("")}</tbody></table></div>
   <div class="sec"><h3>Who uses what</h3>${Object.keys(ATK_TYPES).map(k => `<p><b>${ATK_TYPES[k].name}:</b> ${uses(k) || "–"}. <span class="muted">${ATK_TYPES[k].note}</span></p>`).join("")}
   ${Object.keys(ARMOUR_TYPES).map(k => `<p><b>${ARMOUR_TYPES[k]} armour:</b> ${who(k)}.</p>`).join("")}</div>
-  <div class="sec"><h3>Two extra rules</h3><p>Heroes take ${Math.round((1 - HERO_GUARD) * 100)}% less damage from soldiers, so a crowd of bowmen can't melt a hero.</p><p>The Rogue deals ${Math.round((FINISH_BONUS - 1) * 100)}% more to anything below half health.</p></div>`;
+  <div class="sec"><h3>Extra rule</h3><p>Heroes take ${Math.round((1 - HERO_GUARD) * 100)}% less damage from soldiers, so a crowd of bowmen can't melt a hero.</p></div>`;
 }
 
 // ----- leaderboard, battle report, guide, spell book -----
@@ -247,6 +247,13 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.34: UI redesign, closer combat and bot economy", date: "29 Nov", fixes: [], balance: [
+    "All ranged attacks and spells capped at 1 to 2 tiles; all movement speeds slowed by 30%.",
+    "High-level hero attack scaling and damage to soldiers and castles buffed; Rogue's 60% below-half-health execute bonus removed.",
+  ], changes: [
+    "Full-bleed painted battlefield with floating HUD islands, guided Today checklist, and consistent fixed-height menus with pinned action bars.",
+    "Bot lords now progress from a real daily gold budget across castles, armies, waves, gear, items, and defences.",
+  ] },
   { v: "v1.33: Guard and Front only", date: "28 Nov", fixes: [], balance: [], changes: [
     "The left and right flanks are gone: the tiles round your castle are the Guard, and the rest of your field is the Front.",
     "Flank plans (Screen and Raid) are gone, and bot heroes always lead the Front.",
@@ -389,6 +396,18 @@ function goldSheet() {
 
 function daySheet() {
   const ck = isLive() ? liveClock() : null, m = ck ? ck.minsToLock : null, left = m != null ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : countdown();
-  return head(null, `Day ${DAY} of 7`, "The war runs for seven daily battles") + `<div class="body"><div class="stats"><div class="stat"><b>⏳ ${left}</b><span>until orders lock${isLive() ? ` (${lockLabel(LIVE.config)})` : ""}</span></div><div class="stat"><b>${S.locked ? "✓ Sealed" : "Not sealed"}</b><span>${S.locked ? "orders locked in" : "seal before lock"}</span></div></div>
-    ${testSkipHTML()}</div>`;
+  const lastId = isLive() ? latestBattleKey() : (LASTP ? "practice" : null), lastD = lastId && reportData(lastId);
+  const me = isLive() ? LIVE.uid : "you", mine = lastD && lastD.results ? lastD.results.find(r => r.pid === me) : null;
+  const ord = n => n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th");
+  const track = `<div class="daytrack">${[1, 2, 3, 4, 5, 6, 7].map(d => `<span class="dt${d < DAY ? " done" : d === DAY ? " now" : ""}"><b>${d}</b><small>${d === 7 ? "Final" : "Day"}</small></span>`).join("")}</div>`;
+  const repCard = lastD && mine
+    ? `<div class="sec tight"><h3>Last battle · Day ${lastD.day}</h3><div class="rsum"><b>${mine.place === 1 ? (lastD.team ? "Victory, together" : "Victory") : ord(mine.place) + " of " + lastD.results.length}</b><span>${mine.points} pts · +${lastD.gold[me] != null ? lastD.gold[me] : (mine.gold || 0)}g</span></div><div class="row"><button class="btn small wood" data-act="rep">Open full report</button><button class="btn small" data-act="rwatch" data-v="${lastId}">Watch replay</button></div></div>`
+    : `<div class="sec tight"><h3>Battle chronicle</h3><p class="muted">${isLive() ? "No battle has been fought yet. The first battle plays at " + lockLabel(LIVE.config) + "." : "No practice battle fought yet. Seal your orders to fight tonight's battle."}</p></div>`;
+  const tw = typeof twistStripHTML === "function" && contractsOn() ? `<div class="sec tight"><h3>Today's twist</h3>${twistStripHTML()}</div>` : "";
+  return head(null, `Day ${DAY} of 7`, "War chronicle & battle countdown") + `<div class="body">
+    <div class="sec tight"><h3>War progress</h3>${track}<div class="stats"><div class="stat"><b>⏳ ${left}</b><span>until orders lock${isLive() ? ` (${lockLabel(LIVE.config)})` : ""}</span></div><div class="stat"><b>${S.locked ? "✓ Sealed" : "Not sealed"}</b><span>${S.locked ? "orders locked in" : "seal before lock"}</span></div></div></div>
+    ${tw}
+    ${repCard}
+    ${testSkipHTML()}
+    ${abar(`<button class="btn ${S.locked ? "wood" : "wax"}" data-act="open" data-v="seal">${S.locked ? "Review sealed orders" : "Review & Seal Orders"}</button>`)}</div>`;
 }

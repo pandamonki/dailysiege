@@ -63,18 +63,18 @@ const TYPE_TABLE = {
   precision: { light: 1.5,  medium: .75,  heavy: .5,  fortified: .45, hero: .9 },
   siege:     { light: .9,   medium: .75,  heavy: 1,   fortified: 1.6, hero: .8 },
   pure:      { light: 1,    medium: 1,    heavy: 1,   fortified: 1,   hero: 1 },
-  hero:      { light: 1.2,  medium: 1.2,  heavy: 1.2, fortified: .5,  hero: 1 },
+  hero:      { light: 1.45, medium: 1.45, heavy: 1.45, fortified: .85, hero: .85 },
 };
 // Hero class (plans stamped balV5, from BAL_V5_FROM): every hero attacks with the Hero type and wears Hero armour, whatever its class, so no
 // soldier is a hard counter. Ability hits that name their own type (pure poison, siege blasts) keep it. Before then CLASS_TYPES applied.
 const heroTypes = (cls, v5) => (v5 ? ["hero", "hero"] : CLASS_TYPES[cls]);
 
 const HERO_GUARD = .9;     // heroes take 10% less from soldiers, so massed bowmen can't melt them
-const FINISH_AT = .5, FINISH_BONUS = 1.6; // Rogue: +60% against anything below half health
+const FINISH_AT = .5, FINISH_BONUS = 1; // Rogue execute bonus removed
 // castles send out militia waves through the battle (keeps fights going after the armies trade)
 const MILITIA = { first: 35, every: 25, count: 2, hp: 150, atk: 11 };
 // global balance knobs: movement speed, time between attacks, ability cooldowns, castle health
-const BAL = { move: .85, swing: 1.15, cd: 1.1, castleHp: 600 };
+const BAL = { move: .60, swing: 1.15, cd: 1.1, castleHp: 600 };
 // Sudden death (battles on or after SUDDEN_V1_FROM): at SD_AT every surviving hero and soldier is carried to the centre arena, a SD_COUNT second countdown runs, then it is a fight to the death for up to SD_LEN seconds
 const SD_AT = 180, SD_COUNT = 5, SD_LEN = 60;
 let SUDDEN_V1_FROM = "2026-11-15"; const suddenV1For = d => String(d) >= SUDDEN_V1_FROM;

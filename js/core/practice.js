@@ -26,17 +26,20 @@ const BOT_BANNERS = [{ pat: "halves", c1: null, c2: "#ecdcb4", em: "crown" }, { 
 
 function setupPractice() {
   const L = seatLayout(8, true); // practice always uses the bigger fields
-  BOTS.forEach((b, i) => { b.pos = L.castles[i + 1]; });
+  BOTS.forEach((b, i) => { b.pos = L.castles[i + 1]; b.banner = BOT_BANNERS[i % BOT_BANNERS.length]; });
   RIVALS = BOTS; RARMY = []; RWALLS = [];
-  BOTS.forEach((b, i) => { b.banner = BOT_BANNERS[i % BOT_BANNERS.length]; b.ctier = 1 + (hash(i, 7, 41) > .6 ? 1 : 0); });
-  { const ctr0 = (L.N - 1) / 2;
-    BOTS.forEach((b, i) => { if (i % 2) return; const dy = ctr0 - b.pos[0], dx = ctr0 - b.pos[1], LL = hyp(dx, dy) || 1, uy = dy / LL, ux = dx / LL;
-      const r = Math.round(b.pos[0] + uy * 3), c = Math.round(b.pos[1] + ux * 3), dir = Math.abs(uy) >= Math.abs(ux) ? "h" : "v", z = zoneFor(b.pos, L.N, L.castles, true);
-      const sp = armySpots(b.pos, L.N), held = new Set([sp.champ, ...sp.units.slice(0, 2)].map(q => q.join(","))); // never build over where the army stands
-      (dir === "h" ? [[r, c - 1], [r, c], [r, c + 1]] : [[r - 1, c], [r, c], [r + 1, c]]).forEach(([a, bb]) => { if (z.has(`${a},${bb}`) && !held.has(`${a},${bb}`)) RWALLS.push({ rid: b.id, r: a, c: bb, dir }); }); }); }
-  // zones v1: each rival stands its soldiers by its shape (BOT_SHAPES), like the bots in a real war
-  RIVALS.forEach((rv, i) => { const sp = zoneV1Now() ? zoneSpots(rv.pos, L.N, new Set([...zoneFor(rv.pos, L.N, L.castles, true)].filter(k => !RWALLS.some(w => w.rid === rv.id && `${w.r},${w.c}` === k))), botShape(rv.id).jobs.slice(0, 2)) : armySpots(rv.pos, L.N);
-    RARMY.push({ rid: rv.id, r: sp.champ[0], c: sp.champ[1], champ: true, key: "c-" + rv.cls, hp: .55 + hash(i, 1, 9) * .45 });
-    sp.units.slice(0, 2).forEach((p, j) => RARMY.push({ rid: rv.id, r: p[0], c: p[1], champ: false, key: UTYPES[(i + j * 2) % UTYPES.length], lvl: 1 + (hash(p[0], p[1], 8) > .5 ? 1 : 0), hp: .35 + hash(i, j, 4) * .65 })); });
+  const ids = ["you", ...BOTS.map(b => b.id)], lvl = Math.min(heroMaxLvl(heroV3Now(), true), pracLvl(DAY));
+  const board0 = rankMap(PRACTICE_BOARD, ids);
+  RIVALS.forEach((rv, i) => {
+    const zone = zoneFor(rv.pos, L.N, L.castles, true);
+    const pl = lordBotPlan({ uid: rv.id, cls: rv.cls, i: i + 1, ids, L, zone, dayNo: DAY, lvl, v2: true, v3: heroV3Now(), fair: true, pick: pickV1Now(), ranks: board0, sup: true, defV2: true, zv: zoneV1Now(), prev: S && S.lastPlans });
+    rv.ctier = pl.castleTier || 1;
+    rv._plan = pl;
+    pl.pieces.forEach(pc => {
+      if (pc.kind === "champ") RARMY.push({ rid: rv.id, r: pc.r, c: pc.c, champ: true, key: "c-" + rv.cls, hp: 1 });
+      else if (pc.kind === "unit") RARMY.push({ rid: rv.id, r: pc.r, c: pc.c, champ: false, key: pc.type, lvl: pc.lvl || 1, hp: 1 });
+      else if (pc.kind === "wall") RWALLS.push({ rid: rv.id, r: pc.r, c: pc.c, dir: pc.dir || "h" });
+    });
+  });
   applyLayout(L.N, L.castles[0], RIVALS.map(r => r.pos), true);
 }

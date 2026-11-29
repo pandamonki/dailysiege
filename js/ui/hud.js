@@ -21,23 +21,47 @@ function ultChip() {
 }
 const UIIMG = (n, alt = "") => `<img class="ui" alt="${alt}" src="icons/ui/${n}.webp">`;
 function renderTop() {
-  const un = typeof unplaced === "function" ? unplaced().length : 0, u = ultChip(), pts = freePts();
-  const chip = (act, v, ico, val, title, cls = "") => `<button class="chip2 ${cls}" data-act="${act}" ${v != null ? `data-v="${v}"` : ""} aria-label="${title}" title="${title}"><span class="ci">${ico}</span><b${/^[A-Za-z]+$/.test(val) ? ' class="lbl"' : ""}>${val}</b></button>`; // a word under the icon where there's no number, so every chip says what it is
+  const un = typeof unplaced === "function" ? unplaced().length : 0, u = ultChip();
+  const stat = (act, v, ico, val, title, cls = "") => `<button class="hud-btn ${cls}" data-act="${act}" ${v != null ? `data-v="${v}"` : ""} aria-label="${title}" title="${title}"><span class="ci">${ico}</span><b>${val}</b></button>`;
+  const util = (act, v, ico, label, title) => `<button class="hud-ico" data-act="${act}" ${v != null ? `data-v="${v}"` : ""} aria-label="${title}" title="${title}">${ico}<span>${label}</span></button>`;
   document.getElementById("chips").innerHTML =
-    chip("open", "day", UIIMG("day"), `${DAY}/7`, "Day of the war and battle countdown") +
-    chip("open", "gold", UIIMG("gold"), avail(), "Gold and tomorrow's income") +
-    chip("opencastle", "recruit", UIIMG("units"), `${armyCount()}/${armyRoom()}${un ? `<sup class="dot">${un}</sup>` : ""}`, un ? `${un} soldier${un === 1 ? "" : "s"} still to place` : "Soldiers, out of the room on the field and in unlocked waves", un ? "hot" : "") +
-    chip("ulti", null, UIIMG("ultimate"), u[1], u[3], u[2]) +
-    chip("open", "board", UIIMG("board"), "Board", "Leaderboard") +
-    chip("rep", null, UIIMG("report"), "Report", "Last battle report") +
-    chip("open", "menu", UIIMG("options"), "Settings", "Settings and menu");
+    `<div class="hud-group hud-status">` +
+      stat("open", "day", UIIMG("day"), `${DAY}/7`, "Day of the war and battle countdown") +
+      stat("open", "gold", UIIMG("gold"), avail(), "Gold and tomorrow's income", "gold") +
+      stat("opencastle", "recruit", UIIMG("units"), `${armyCount()}/${armyRoom()}${un ? `<sup class="dot">${un}</sup>` : ""}`, un ? `${un} soldier${un === 1 ? "" : "s"} still to place` : "Soldiers, out of the room on the field and in unlocked waves", un ? "hot" : "") +
+      stat("ulti", null, UIIMG("ultimate"), u[1], u[3], "ult " + u[2]) +
+    `</div>` +
+    `<div class="hud-group hud-utils">` +
+      util("open", "board", UIIMG("board"), "Rank", "Leaderboard") +
+      util("rep", null, UIIMG("report"), "Log", "Last battle report") +
+      util("open", "menu", UIIMG("options"), "Menu", "Settings and menu") +
+    `</div>`;
   renderCommands();
 }
+function dailyPlanStrip() {
+  if (!S || (isLive() && LIVE.readOnly)) return "";
+  if (S.locked) return `<div class="plan-strip locked"><span class="ps-ok">✓ Orders sealed · battle in ${countdown()}</span></div>`;
+  const pills = [];
+  const un = typeof unplaced === "function" ? unplaced().length : 0;
+  const fp = freePts();
+  if (un) pills.push(`<button class="ps-pill hot" data-act="opencastle" data-v="recruit">Place ${un}</button>`);
+  if (fp) pills.push(`<button class="ps-pill gold" data-act="openhero">${fp} skill pt${fp === 1 ? "" : "s"}</button>`);
+  try { if (cxOpen()) pills.push(`<button class="ps-pill gold" data-act="opentoday">Contract</button>`); } catch (e) {}
+  try { if (!targetsReady()) pills.push(`<button class="ps-pill hot" data-act="sealgo" data-v="strategy">Targets</button>`); } catch (e) {}
+  if (!pills.length) return `<div class="plan-strip ready"><span class="ps-ok">✓ Ready for tonight's siege</span></div>`;
+  return `<div class="plan-strip"><span class="ps-lbl">Today</span><div class="ps-list">${pills.join("")}</div></div>`;
+}
 function renderCommands() {
-  const o = S.phase === "orders";
-  const seal = `<button class="sealbar ${S.locked ? "sealed" : "wax"}" data-act="open" data-v="seal"><b>${S.locked ? "ORDERS SEALED ✓" : S.sealedSnap && isLive() ? "SEAL NEW ORDERS" : "SEAL ORDERS"}</b><small>${S.locked ? "battle in " + countdown() + " · tap to review" : S.sealedSnap && isLive() ? "sealed orders stand until then" : "battle in " + countdown()}</small></button>`;
+  const seal = `<button class="sealbar ${S.locked ? "sealed" : "wax"}" data-act="open" data-v="seal"><b>${S.locked ? "ORDERS SEALED ✓" : S.sealedSnap && isLive() ? "SEAL NEW ORDERS" : "SEAL ORDERS"}</b><small>${S.locked ? "tap to review" : S.sealedSnap && isLive() ? "sealed stand until lock" : countdown()}</small></button>`;
   const nb = (act, v, ico, label, extra = "") => `<button class="nb2" data-act="${act}" ${v != null ? `data-v="${v}"` : ""}><span class="ni">${ico}</span><span>${label}${extra}</span></button>`;
-  document.getElementById("cmdbar").innerHTML = nb("opencastle", "keep", UIIMG("base"), "Base") + nb("opencastle", "recruit", UIIMG("army"), "Army") + nb("openhero", null, S.cls ? UIIMG("hero_" + S.cls) : "🧙", "Hero", freePts() ? `<sup class="dot">${freePts()}</sup>` : "") + nb("openorders", "ord", UIIMG("orders"), "Orders", cxOpen() ? `<sup class="dot">!</sup>` : "") + nb("openorders", "alli", UIIMG("allies"), "Allies") + seal;
+  document.getElementById("cmdbar").innerHTML =
+    `<div class="dock-shell">${dailyPlanStrip()}<div class="dock-nav">` +
+      nb("opencastle", "keep", UIIMG("base"), "Base") +
+      nb("opencastle", "recruit", UIIMG("army"), "Army") +
+      nb("openhero", null, S.cls ? UIIMG("hero_" + S.cls) : "🧙", "Hero", freePts() ? `<sup class="dot">${freePts()}</sup>` : "") +
+      nb("openorders", "ord", UIIMG("orders"), "Orders", cxOpen() ? `<sup class="dot">!</sup>` : "") +
+      nb("openorders", "alli", UIIMG("allies"), "Allies") +
+    `</div>${seal}</div>`;
 }
 function renderCamp() {
   const b = document.getElementById("campbtn"); if (!b) return;

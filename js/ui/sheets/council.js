@@ -220,12 +220,15 @@ function targetBoardHTML(compact) {
 function pickTab() {
   const hostile = S.lists.hostile, roles = Object.keys(PICK_ROLES).filter(k => !hostile.includes(k)), full = hostile.length >= pickMax();
   const chip = k => `<button class="chip" data-act="lmove" data-v="hostile" data-k="${k}" ${full ? "disabled" : dis()}><i class="rico">${roleIco(k)}</i>${esc(PICK_ROLES[k])}</button>`;
+  const openFold = hostile.length < TARGETS_NEED() || (zoneV1Now() && S.tgtOk === false);
   return `<div class="sec tight"><h3>Today's targets <span class="cnt${hostile.length >= TARGETS_NEED() ? " ok" : ""}">${hostile.length}/${pickMax()}</span></h3>
       <p class="muted">In order · then ${fallbackLabel()}.</p>
       ${zoneV1Now() && S.tgtOk === false && hostile.length ? `<div class="tkeep"><span>Kept from yesterday. Keep them, or change them below.</span><button class="btn small wax" data-act="tgtkeep" ${dis()}>Keep these targets</button></div>` : ""}
       ${targetSlotsHTML()}
-      ${roles.length ? `<h4 class="minih">Or a role</h4><div class="chips">${roles.map(chip).join("")}</div>` : ""}
-      <h4 class="minih">Lords${Object.keys(bountyMap()).length ? " · ♛ bounty gold" : ""}</h4>${targetBoardHTML()}</div>
+      <details class="tgtfold"${openFold ? " open" : ""}><summary>${hostile.length ? "Change or add targets" : "Choose targets &amp; roles"}</summary>
+        ${roles.length ? `<h4 class="minih">By role</h4><div class="chips">${roles.map(chip).join("")}</div>` : ""}
+        <h4 class="minih">Lords${Object.keys(bountyMap()).length ? " · ♛ bounty gold" : ""}</h4>${targetBoardHTML()}
+      </details></div>
     ${strategyTabRest(S.strategy)}`;
 }
 function fallbackLabel() {
@@ -254,12 +257,15 @@ function zoneJobsHTML() {
   return `<div class="zjobs">${ZONES.map(cell).join("")}</div>${warn ? `<p class="zwarn">⚠ ${warn}</p>` : ""}`;
 }
 function zoneOrdersHTML(st) {
-  const fr = FRONT_PLANS.includes(st.front) ? st.front : "assault", tp = TEMPERS.includes(st.temper) ? st.temper : "steady";
+  const fr = FRONT_PLANS.includes(st.front) ? st.front : "assault";
   const opt = (act, k, cur, [n, d], extra = "") => `<button class="opt${cur === k ? " on" : ""}" data-act="${act}" data-v="${k}"${extra} ${dis()}><b>${esc(n)}</b><span>${esc(d)}</span></button>`;
   const beats = k => { const w = FRONT_BEATS[k], l = Object.keys(FRONT_BEATS).find(q => FRONT_BEATS[q] === k); return `<span class="zvs"><em class="g">▲ beats ${esc(FRONT_INFO[w][0])}</em> <em class="b">▼ loses to ${esc(FRONT_INFO[l][0])}</em></span>`; };
-  return `<div class="sec tight"><h3>Army zones <small class="hnote">set by placement</small></h3>${zoneJobsHTML()}</div>
-    <div class="sec tight"><h3>Front plan</h3><div class="olist">${FRONT_PLANS.map(k => opt("zfront", k, fr, FRONT_INFO[k])).join("")}</div>${beats(fr)}<p class="muted">+${Math.round((FRONT_BEAT_X - 1) * 100)}% damage vs countered plan · Hill winner: +${HILL_PTS} pts</p></div>
-    <div class="sec tight"><h3>Army temper</h3><div class="seg3">${TEMPERS.map(k => `<button class="btn small${tp === k ? " on" : ""}" data-act="ztemper" data-v="${k}" ${dis()}>${TEMPER_INFO[k][0]}</button>`).join("")}</div><p class="muted">${esc(TEMPER_INFO[tp][1])}.</p></div>`;
+  return `<div class="sec tight"><h3>Front plan</h3><div class="olist grid2">${FRONT_PLANS.map(k => opt("zfront", k, fr, FRONT_INFO[k])).join("")}</div>${beats(fr)}<p class="muted">+${Math.round((FRONT_BEAT_X - 1) * 100)}% vs countered · Hill: +${HILL_PTS} pts</p>${zoneJobsHTML()}</div>`;
+}
+function temperCardHTML() {
+  if (!zoneV1Now()) return "";
+  const st = S.strategy || {}, tp = TEMPERS.includes(st.temper) ? st.temper : "steady";
+  return `<div class="sec tight"><h3>Army temper</h3><div class="olist grid3">${TEMPERS.map(k => `<button class="opt${tp === k ? " on" : ""}" data-act="ztemper" data-v="${k}" ${dis()}><b>${esc(TEMPER_INFO[k][0])}</b></button>`).join("")}</div><p class="muted">${esc(TEMPER_INFO[tp][1])}.</p></div>`;
 }
 function strategyTabRest(st) {
   if (zoneV1Now()) return zoneOrdersHTML(st);
@@ -326,27 +332,31 @@ function knownAlliancesHTML() {
     ${feuds.length ? `<div class="ateam solo"><small>Bad blood · +20% damage to each other, never allies again</small><div>${feuds.map(([a, b]) => { const bt = betrayer(a, b); return `<span class="tm">${bt ? `${chip(bt[0])} betrayed ${chip(bt[1])}` : `${chip(a)} ⚔ ${chip(b)}`}</span>`; }).join("")}</div></div>` : ""}</div>
     ${hist.length ? `<div class="sec"><h3>Alliance history</h3><div class="ahist">${hist.map(h => `<div class="ahday"><b>Day ${h.day}</b><ul>${h.ev.map(e => `<li>${line(e)}</li>`).join("")}</ul></div>`).join("")}</div></div>` : ""}`;
 }
-function alliancesTab() {
+function alliancesDiplomacyTab() {
   const fin = pactsEndToday(), today = planDayKey(), inc = RIVALS.map(r => ({ r, o: incomingOffer(r) })).filter(x => x.o);
   const sent = Object.keys(S.offers).map(id => RIVALS.find(r => r.id === id)).filter(Boolean), carried = carriedPartners();
   const free = RIVALS.filter(r => !S.offers[r.id] && !carried.includes(r.id));
+  const nmI = id => esc((RIVALS.find(x => x.id === id) || {}).name || "your ally"), meId = allyLords().me;
+  const groupNote = id => { if (!allyV2Now()) return ""; const theirs = allyGroup(id).filter(x => x !== id), mine = allyGroup(meId).filter(x => x !== meId);
+    return (theirs.length ? ` They're allied with ${theirs.map(nmI).join(" and ")}: every member must accept you.` : "") + (mine.length ? ` Your ally ${mine.map(nmI).join(" and ")} must invite them too.` : ""); };
   const sentRow = r => { const o = S.offers[r.id], draft = o.day === today;
     return `<div class="alrow fl"><span class="who"><i class="sw" style="background:${r.color}"></i><b>${esc(r.name)}</b></span>
       ${draft ? `<span class="stepper"><button class="btn small" data-act="ogold" data-k="${r.id}" data-v="-1" ${dis()}>−</button><b>${o.gold}g</b><button class="btn small" data-act="ogold" data-k="${r.id}" data-v="1" ${dis()}>+</button></span><button class="btn small" data-act="uninvite" data-k="${r.id}" ${dis()}>Withdraw</button>`
         : `<span class="chip weak">Pending · ${o.gold}g</span>`}
       <small class="muted alx">${draft ? "Sent tonight." : "Awaiting reply."}${groupNote(r.id)}</small></div>`; };
-  const nmI = id => esc((RIVALS.find(x => x.id === id) || {}).name || "your ally"), meId = allyLords().me;
-  const groupNote = id => { if (!allyV2Now()) return ""; const theirs = allyGroup(id).filter(x => x !== id), mine = allyGroup(meId).filter(x => x !== meId);
-    return (theirs.length ? ` They're allied with ${theirs.map(nmI).join(" and ")}: every member must accept you.` : "") + (mine.length ? ` Your ally ${mine.map(nmI).join(" and ")} must invite them too.` : ""); };
-  return `${fin ? `<p class="muted">Final day: every pact has ended. Only one banner can win.</p>` : (finalToday() ? `<p class="twistnote">Final day: pacts hold into tonight's battle, but the moment your alliance is the last one standing it breaks and you fight each other for the war. Betray before you are betrayed.</p>` : "") + knownAlliancesHTML()}
-    ${inc.length ? `<div class="sec"><h3>Invitations to you</h3>${inc.map(({ r, o }) => `<div class="alrow fl"><span class="who"><i class="sw" style="background:${r.color}"></i><b>${esc(r.name)}</b><small class="inc">${o.gold ? o.gold + "g dowry" : "no dowry"}</small></span>
+  if (fin) return `<p class="muted">Final day: every pact has ended. Only one banner can win.</p>`;
+  return `${finalToday() ? `<p class="twistnote">Final day: pacts hold into tonight's battle, then break when your alliance is the last standing.</p>` : ""}
+    ${inc.length ? `<div class="sec tight"><h3>Invitations to you <span class="cnt">${inc.length}</span></h3>${inc.map(({ r, o }) => `<div class="alrow fl"><span class="who"><i class="sw" style="background:${r.color}"></i><b>${esc(r.name)}</b><small class="inc">${o.gold ? o.gold + "g dowry" : "no dowry"}</small></span>
       ${o.reply ? `<span class="chip ${o.reply === "accept" ? "ok" : "weak"}">${o.reply === "accept" ? "Accepted" : "Declined"}</span><button class="btn small" data-act="ireply" data-k="${r.id}" data-v="${o.reply === "accept" ? "reject" : "accept"}" ${dis()}>Change</button>` : `<button class="btn small wax" data-act="ireply" data-k="${r.id}" data-v="accept" ${dis()}>Accept</button><button class="btn small" data-act="ireply" data-k="${r.id}" data-v="reject" ${dis()}>Decline</button>`}${allyAnswersHTML(r.id)}</div>`).join("")}</div>` : ""}
-    ${carried.length && !fin ? pactHTML() : ""}
-    <div class="sec"><h3>Your invitations <small class="hnote">${sent.length}/${MAX_INVITES} open</small></h3>${sent.length ? sent.map(sentRow).join("") : `<p class="muted">None open.</p>`}</div>
-    ${!fin ? `<div class="sec"><h3>Invite a lord</h3>${free.map(r => { const full = allyV2Now() && allyGroup(r.id).length + allyGroup(meId).length > BLOC_MAX, theirs = allyV2Now() ? allyGroup(r.id).length : 1;
-      return `<div class="alrow fl"><span class="who"><i class="sw" style="background:${r.color}"></i><b>${esc(r.name)}</b>${theirs > 1 ? `<small class="inc">in an alliance of ${theirs}</small>` : ""}</span>${full ? `<span class="chip weak">Alliance full</span>` : `<button class="btn small ally" data-act="invite" data-k="${r.id}" ${dis(sent.length >= MAX_INVITES)}>Invite</button>`}</div>`; }).join("") || `<p class="muted">Everyone is allied or invited.</p>`}
-      ${sent.length >= MAX_INVITES ? `<p class="muted">2 of 2 invitations open.</p>` : ""}</div>` : ""}`;
+    ${carried.length ? pactHTML() : ""}
+    ${sent.length ? `<div class="sec tight"><h3>Your open invitations <span class="cnt">${sent.length}/${MAX_INVITES}</span></h3>${sent.map(sentRow).join("")}</div>` : ""}
+    <div class="sec tight"><h3>Invite a lord <span class="cnt${sent.length >= MAX_INVITES ? "" : " ok"}">${sent.length}/${MAX_INVITES}</span></h3>${free.map(r => { const full = allyV2Now() && allyGroup(r.id).length + allyGroup(meId).length > BLOC_MAX, theirs = allyV2Now() ? allyGroup(r.id).length : 1;
+      return `<div class="alrow fl"><span class="who"><i class="sw" style="background:${r.color}"></i><b>${esc(r.name)}</b>${theirs > 1 ? `<small class="inc">alliance of ${theirs}</small>` : ""}</span>${full ? `<span class="chip weak">Full</span>` : `<button class="btn small ally" data-act="invite" data-k="${r.id}" ${dis(sent.length >= MAX_INVITES)}>Invite</button>`}</div>`; }).join("") || `<p class="muted">Everyone is allied or invited.</p>`}</div>`;
 }
+function alliancesOverviewTab() {
+  return pactsEndToday() ? `<p class="muted">Final day: every pact has ended.</p>` : knownAlliancesHTML();
+}
+function alliancesTab() { return alliancesDiplomacyTab(); }
 const planDayKey = () => (isLive() ? liveClock().planDay : DAY);
 const ultCooling = () => { if (!isLive()) return S.ultLast != null && S.ultLast === DAY - 1; const ck = liveClock(), b = LIVE.battles[addDays(ck.planDay, -1)]; return !!(b && b.week === ck.week && b.ults && b.ults[LIVE.uid]); };
 const blessLocked = () => { if (!isLive()) return S.blessDone != null && S.blessDone < DAY; const ck = liveClock(); return Object.keys(LIVE.battles).some(k => { const b = LIVE.battles[k]; return b.week === ck.week && k < ck.planDay && b.inputs && (b.inputs.plans || []).some(p => p.pid === LIVE.uid && p.blessing); }); };
@@ -358,15 +368,15 @@ function ultPlanHTML() {
   const u = (heroV3Now() && treeUlt()) || CLASSES[S.cls].ult, learned = ultLearned(), cd = ultCooling(), armed = planUlt();
   const img = u && u.ic ? spellURL(u.ic, 64) : spellURL(S.cls + "_ult", 64);
   return `<div class="ritcard${armed ? " on" : ""}${!learned || cd ? " off" : ""}">${artImg(img, "ritart")}<div class="ritx"><small>${ultBolt()}Ultimate</small><b>${esc(learned ? u.name : "Not learned yet")}</b>
-      <span class="muted">${!learned ? "Learn in Hero → Abilities." : cd ? "Recharging · ready tomorrow." : "Once per battle · 1-day rest."}</span></div></div>
-    ${learned && !cd ? `<button class="btn ${armed ? "wax" : "wood"}" data-act="ultarm" ${dis()}>${ultBolt()}${armed ? "Using it tonight ✓ (tap to cancel)" : "Use the ultimate tonight"}</button>` : ""}`;
+      <span class="muted">${!learned ? "Unlock at Level 12 with 10 points in one branch." : cd ? "Recharging · ready tomorrow." : "Once per battle · 1-day rest."}</span></div></div>
+    ${learned && !cd ? `<button class="btn ${armed ? "wax" : "wood"}" data-act="ultarm" ${dis()}>${ultBolt()}${armed ? "Using it tonight ✓ (tap to cancel)" : "Use the ultimate tonight"}</button>` : !learned ? `<button class="btn small wood" data-act="openhero" data-v="abilities">Go to Hero Abilities →</button>` : ""}`;
 }
 // the weekly ritual: one per war week, for a single battle
 function blessPlanHTML() {
   const used = blessLocked();
-  return `<p class="muted">${used ? "Used this war." : "One per war."}</p>
+  return `<p class="muted">${used ? "Used this war." : "Choose one for tonight (once per war)."}</p>
     ${Object.entries(BLESSINGS).map(([k, [n, ds]]) => { const on = S.bless === k && !used;
-      return `<button class="ritcard btnlike${on ? " on" : ""}${used ? " off" : ""}" data-act="bless" data-v="${on ? "" : k}" ${dis(used)} aria-pressed="${on}">${artImg(ART.bless[k], "ritart")}<span class="ritx"><b>${esc(n)}${on ? " ✓" : ""}</b><span class="muted">${esc(ds)}</span></span></button>`; }).join("")}`;
+      return `<button class="ritcard btnlike pickable${on ? " on" : ""}${used ? " off" : ""}" data-act="bless" data-v="${on ? "" : k}" ${dis(used)} aria-pressed="${on}">${artImg(ART.bless[k], "ritart")}<span class="ritx"><b>${esc(n)}</b><span class="muted">${esc(ds)}</span></span><span class="cxtick">${on ? "✓" : ""}</span></button>`; }).join("")}`;
 }
 function ritualsTab() {
   return `<div class="sec tight"><h3>${ultBolt()}Ultimate</h3>${ultPlanHTML()}</div>
@@ -385,20 +395,33 @@ function combatGroupsHTML() {
 }
 function ordersSheet() {
   ensureDip();
-  const tab = ["strategy", "tactics", "contracts", "alliances", "rituals"].includes(sheet.tab) ? sheet.tab : (sheet.grp === "alli" ? "alliances" : "strategy");
-  const tabs = [["strategy", "Strategy"], ["tactics", "Combat"], ["contracts", "Contracts"], ["alliances", "Alliances"], ["rituals", "Rituals"]];
+  if (sheet.grp === "alli") {
+    const atab = sheet.tab === "overview" ? "overview" : "alliances";
+    const pend = pendingInvites().length;
+    const atabs = [["alliances", `Diplomacy${pend ? `<sup class="dot">${pend}</sup>` : ""}`], ["overview", "War Alliances"]];
+    const abody = atab === "overview" ? alliancesOverviewTab() : alliancesDiplomacyTab();
+    return head(null, "Alliances", `${avail()} gold free${reserved() ? `, ${reserved()} offered` : ""}`) + `<div class="body">
+      <div class="tabs">${atabs.map(([k, l]) => `<button class="${atab === k ? "on" : ""}" data-act="ctab" data-v="${k}">${l}</button>`).join("")}</div>${abody}</div>`;
+  }
+  const tab = ["strategy", "tactics", "contracts", "rituals"].includes(sheet.tab) ? sheet.tab : "strategy";
+  const needTgt = !S.locked && !targetsReady(), needCx = !S.locked && cxOpen();
+  const tabs = [
+    ["strategy", `Strategy${needTgt ? `<sup class="dot">!</sup>` : ""}`],
+    ["tactics", "Combat"],
+    ["contracts", `Contracts${needCx ? `<sup class="dot">!</sup>` : ""}`],
+    ["rituals", "Rituals"],
+  ];
   let body = "";
   if (tab === "strategy") body = strategyTab();
-  if (tab === "tactics") body = `${combatGroupsHTML()}
+  if (tab === "tactics") body = `${temperCardHTML()}${combatGroupsHTML()}
     ${ordersV2Now() ? "" : `<div class="sec tight"><h3>Battle commands</h3><p class="muted">If this happens mid-battle, do that. Each costs one order seal (${OP_MAX - opUsed()} left).</p>
       ${S.rules.map((r, i) => `<div class="rule"><label><span>If</span><select data-act="rif" data-v="${i}" ${dis()}>${opts(IFS, r.if)}</select></label><label><span>Then</span><select data-act="rthen" data-v="${i}" ${dis()}>${opts(THENS, r.then)}</select></label><button class="btn small" data-act="rdel" data-v="${i}" aria-label="Remove command" ${dis()}>✕</button></div>`).join("")}
       <div><button class="btn wood" data-act="radd" ${dis(opUsed() >= OP_MAX)}>Add command</button></div>
       <p class="muted">Tap a soldier or your hero on the map to give it its own job.</p></div>`}`;
   if (tab === "contracts") body = contractsTab();
-  if (tab === "alliances") body = alliancesTab();
   if (tab === "rituals") body = ritualsTab();
-  return head(null, sheet.grp === "alli" ? "Alliances" : "Orders", `${avail()} gold free${reserved() ? `, ${reserved()} offered` : ""}`) + `<div class="body">
-    <div class="tabs" ${sheet.grp === "alli" ? "hidden" : ""}>${tabs.filter(t => sheet.grp === "alli" || t[0] !== "alliances").map(([k, l]) => `<button class="${tab === k ? "on" : ""}" data-act="ctab" data-v="${k}">${l}</button>`).join("")}</div>${body}</div>`;
+  return head(null, "Orders", `${avail()} gold free${reserved() ? `, ${reserved()} offered` : ""}`) + `<div class="body">
+    <div class="tabs">${tabs.map(([k, l]) => `<button class="${tab === k ? "on" : ""}" data-act="ctab" data-v="${k}">${l}</button>`).join("")}</div>${body}</div>`;
 }
 function planJSON() {
   const place = {};

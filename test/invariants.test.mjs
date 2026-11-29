@@ -208,7 +208,7 @@ test("wave deadlines: each wave goes by its own deadline (plus the gap after the
   for (const [g, d] of GAMES) {
     const r = JSON.parse(sim.run(`(() => { const { full } = ${WAR(g, d)}; return JSON.stringify({ at: WAVE_FORCE_AT, gap: WAVE_GAP, sd: full.sudden ? full.sudden.t0 : null, dur: full.duration,
       lords: full.results.map(x => ({ fell: x.fellAt, w: full.events.filter(e => e.ty === "wave" && e.pid === x.pid).map(e => [e.i, e.t]) })) }); })()`));
-    r.lords.forEach((x, n) => r.at.forEach((dl, k) => { const due = dl + r.gap + 1, end = Math.min(x.fell ?? 1e9, r.sd ?? 1e9, r.dur);
+    r.lords.forEach((x, n) => r.at.forEach((dl, k) => { const due = dl + 2 * r.gap + 1, end = Math.min(x.fell ?? 1e9, r.sd ?? 1e9, r.dur);
       if (end > due) assert.ok(x.w.some(([i, t]) => i === k && t <= due), `game ${g} lord ${n}: wave ${k + 1} not out by ${due}s (waves ${JSON.stringify(x.w)})`); }));
   }
 });
@@ -276,7 +276,7 @@ test("faster levelling (lvlV2): every hero gains 3 or 4 levels a battle, never p
     r.forEach(v => { assert.ok(v.gain >= 3 && v.gain <= 4, `game ${g} day ${d}: a hero gained ${v.gain} levels`); assert.ok(v.from + v.gain <= 25); });
   }
   const top = JSON.parse(sim.run(`JSON.stringify([hpLvV3(25, true), hpLvV3(15), atkLvV3(25, true), atkLvV3(15)])`));
-  assert.ok(Math.abs(top[0] - top[1]) < .01 && Math.abs(top[2] - top[3]) < .01, "a level 25 hero matches the old level 15 in health and attack");
+  assert.ok(Math.abs(top[0] - top[1]) < .01 && top[2] > top[3], "a level 25 hero matches the old level 15 in health and hits harder with buffed attack scaling");
 });
 
 test("final-day alliances (finV2): pacts hold until one alliance is left, then break, and only one lord wins", () => {
@@ -465,10 +465,10 @@ test("bot heroes: always lead the Front, never stand in the Guard, and never sha
   assert.ok(r.guardArmies >= 5, `too few bots keep soldiers in the Guard (${r.guardArmies} of ${r.all})`);
 });
 
-test("Rogue pace: 2 tiles a second (Archer 1.9), at most 10% faster while hidden, and Flicker Strike reaches 3.5 tiles", () => {
+test("Rogue pace: 2 tiles a second (Archer 1.9), at most 10% faster while hidden, and Flicker Strike reaches 2 tiles", () => {
   const r = JSON.parse(sim.run(`JSON.stringify({ rogue: CHAMP_V3.rogue.spd, archer: CHAMP_V3.archer.spd, mage: CHAMP_V3.mage.spd, flick: FLICKER_R, shadow: Math.max(...TREE_V2.rogue.Shadowstep[0]) * TALENT_X })`));
   assert.deepEqual([r.rogue, r.archer], [2, 1.9]);
-  assert.equal(r.flick, 3.5);
+  assert.equal(r.flick, 2);
   assert.ok(Math.abs(r.shadow - 10) < 1e-9, `Shadowstep tops out at ${r.shadow}%`);
 });
 

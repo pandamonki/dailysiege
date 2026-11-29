@@ -16,24 +16,20 @@ function buildPlans() {
     formation: S.formation !== false, stance: S.stance, prio: S.prio, gprio: S.gprio, waves: garrisonPlan(), rules: S.rules, pieces: youPieces,
     targets: S.lists.hostile.slice(), tmode: S.strategy.mode, heading: S.strategy.heading, armyPlan: S.strategy.plan || "conquest", fallback: S.strategy.fallback || "none", front: S.strategy.front || "assault", temper: S.strategy.temper || "steady", offers: Object.assign({}, S.offers), replies: Object.assign({}, S.replies), terms: S.terms, bids: Object.assign({}, S.bids),
   }];
-  const board0 = rankMap(PRACTICE_BOARD, ["you", ...RIVALS.map(r => r.id)]);
+  const L = seatLayout(RIVALS.length + 1, true), ids = ["you", ...RIVALS.map(r => r.id)], board0 = rankMap(PRACTICE_BOARD, ids);
+  const botLvl = Math.min(heroMaxLvl(heroV3Now(), true), pracLvl(DAY));
   RIVALS.forEach((rv, i) => {
-    const ai = RIVAL_AI[rv.id], c = CLASSES[rv.cls];
-    const picks = {}; c.abilities.forEach((a, j) => picks[a.key] = a.choice[hash(i, j, 77) > .5 ? 1 : 0][0]);
-    const rot = Math.floor(hash(i, 5, 3) * PRIORITIES.length);
+    const ai = RIVAL_AI[rv.id], zone = zoneFor(rv.pos, L.N, L.castles, true);
+    const bp = lordBotPlan({ uid: rv.id, cls: rv.cls, i: i + 1, ids, L, zone, dayNo: DAY, lvl: botLvl, v2: true, v3: heroV3Now(), fair: true, pick: pickV1Now(), ranks: board0, sup: true, defV2: true, zv: zoneV1Now(), prev: S && S.lastPlans });
+    rv.ctier = bp.castleTier || 1;
     plans.push({
-      pid: rv.id, name: rv.name, color: rv.color, cls: rv.cls, castle: rv.pos, leader: rv.id === LEADER, level: Math.min(heroMaxLvl(heroV3Now(), true), pracLvl(DAY)), ranks: autoRanks(Math.min(MAX_HERO_LVL, 2 * DAY - 1), i + 3), ...(heroV3Now() ? { tree: autoTree(pracLvl(DAY), i + 3, rv.cls) } : {}), picks, items: pracBotItems(i, DAY), castleTier: rv.ctier || 1, banner: rv.banner || null,
-      triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] },
-      gear: { weapon: Math.floor(hash(i, 1, 21) * 3), armour: Math.floor(hash(i, 2, 22) * 3), charm: Math.floor(hash(i, 3, 23) * 2) },
-      defences: { walls: hash(i, 4, 24) > .6 ? 1 : 0, tower: hash(i, 5, 25) > .6 ? 1 : 0 },
-      stance: ai.stance, prio: PRIORITIES.slice(rot).concat(PRIORITIES.slice(0, rot)),
-      rules: [{ if: IFS[0], then: THENS[0] }],
-      pieces: RARMY.filter(u => u.rid === rv.id).map(u => u.champ ? { kind: "champ", r: u.r, c: u.c } : { kind: "unit", type: u.key, lvl: u.lvl, hp: u.hp, r: u.r, c: u.c }).concat(RWALLS.filter(w => w.rid === rv.id).map(w => ({ kind: "wall", r: w.r, c: w.c, dir: w.dir }))).concat(pracDefences(rv, i)),
-      targets: (t => pickV1Now() ? (ai.hostile || []).concat(botPicks(rv.id, botSeed(rv.id), t.filter(q => !(ai.hostile || []).includes(q)), board0)).slice(0, PICK_MAX) : t)((ai.hostile || []).concat(["you", ...RIVALS.map(r => r.id)].filter(q => q !== rv.id && !(ai.hostile || []).includes(q) && !Object.keys(ai.offers || {}).includes(q))
-        .sort((x, y) => { const px = x === "you" ? CASTLE : RIVALS.find(r => r.id === x).pos, py = y === "you" ? CASTLE : RIVALS.find(r => r.id === y).pos; return (Math.round(hyp(px[0] - rv.pos[0], px[1] - rv.pos[1]) * 1e6) - Math.round(hyp(py[0] - rv.pos[0], py[1] - rv.pos[1]) * 1e6)) || (hash(botSeed(rv.id), botSeed(x), DAY) - hash(botSeed(rv.id), botSeed(y), DAY)); }))), // equally near rivals: a draw for this rival and day, not list order
-      ...botCombat(botSeed(rv.id)), ...(o => ({ armyPlan: o[0], fallback: o[1] }))(BOT_ORDERS[botBuild(i, botSeed(RIVALS.map(r => r.id).join("|")) % 4)]), ...(z => { const RE = tuneV1Now() ? botReact(rv.id, ["you", ...RIVALS.map(r => r.id)], S.lastPlans) : null; // agency pass: answer yesterday's attacker
-        return { front: RE ? RE.front : z.front, ...(RE ? { react: RE.from } : {}), temper: BOT_TEMPER[ai.stance] || "steady" }; })(BOT_ZONES[botBuild(i, botSeed(RIVALS.map(r => r.id).join("|")) % 4)]), auto: true, offers: Object.fromEntries(Object.entries(ai.offers || {}).map(([k, v]) => [k, Object.assign({}, v, { day: DAY - 1 })])), terms: ai.terms || {},
-      bids: DAY >= MERC_DAY && hash(i, DAY, 91) > .35 ? (() => { const ids = mercV2Now() ? mercRoster(DAY, mercWait).open : MERC_V1_IDS, id = ids[Math.floor(hash(i, DAY, 92) * ids.length)]; return { [id]: { gold: mercMin(id, mercV2Now()) + 10 * Math.floor(hash(i, DAY, 93) * 7), day: DAY } }; })() : {},
+      ...bp,
+      pid: rv.id, name: rv.name, color: rv.color, cls: rv.cls, castle: rv.pos, leader: rv.id === LEADER, level: botLvl, banner: rv.banner || null,
+      stance: ai.stance, temper: BOT_TEMPER[ai.stance] || bp.temper || "steady",
+      targets: (t => pickV1Now() ? (ai.hostile || []).concat(botPicks(rv.id, botSeed(rv.id), t.filter(q => !(ai.hostile || []).includes(q)), board0)).slice(0, PICK_MAX) : t)((ai.hostile || []).concat(ids.filter(q => q !== rv.id && !(ai.hostile || []).includes(q) && !Object.keys(ai.offers || {}).includes(q))
+        .sort((x, y) => { const px = x === "you" ? CASTLE : RIVALS.find(r => r.id === x).pos, py = y === "you" ? CASTLE : RIVALS.find(r => r.id === y).pos; return (Math.round(hyp(px[0] - rv.pos[0], px[1] - rv.pos[1]) * 1e6) - Math.round(hyp(py[0] - rv.pos[0], py[1] - rv.pos[1]) * 1e6)) || (hash(botSeed(rv.id), botSeed(x), DAY) - hash(botSeed(rv.id), botSeed(y), DAY)); }))),
+      auto: true, offers: Object.fromEntries(Object.entries(ai.offers || {}).map(([k, v]) => [k, Object.assign({}, v, { day: DAY - 1 })])), terms: ai.terms || {},
+      bids: DAY >= MERC_DAY && hash(i, DAY, 91) > .35 ? (() => { const mids = mercV2Now() ? mercRoster(DAY, mercWait).open : MERC_V1_IDS, id = mids[Math.floor(hash(i, DAY, 92) * mids.length)]; return { [id]: { gold: mercMin(id, mercV2Now()) + 10 * Math.floor(hash(i, DAY, 93) * 7), day: DAY } }; })() : {},
     });
   });
   { const rm = rankMap(PRACTICE_BOARD, plans.map(q => q.pid)); plans.forEach(q => { q.rank = rm[q.pid]; }); }

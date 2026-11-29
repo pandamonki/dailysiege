@@ -22,7 +22,7 @@ const CLASSES = {
     { key: "a2", name: "Lightning Bolt", desc: "Chains between enemies.", choice: [["Overload", "More chain jumps"], ["Stun", "First target stunned 1s"]] },
     { key: "a3", name: "Bloodlust", desc: "Your units attack faster.", choice: [["Frenzy", "Bigger speed boost"], ["Lifesteal", "Units heal on hit"]] } ],
     ult: { name: "Spirit Wolves", desc: "Once per fight: stuns foes and summons 3-4 powerful wolves." } },
-  rogue: { name: "Rogue", role: "Hit and run", trait: "Precision daggers shred light armour but struggle against heavy. Hits anything below half health 60% harder and heals 12% of the damage dealt. Fights on through hits, and only slips away when outnumbered 3 to 1.", abilities: [
+  rogue: { name: "Rogue", role: "Hit and run", trait: "Swift, evasive assassin who strikes from stealth, poisons foes, and heals 12% of the damage dealt. Fights on through hits, and only slips away when outnumbered 3 to 1.", abilities: [
     { key: "a1", name: "Backstab", desc: "Big damage from behind.", choice: [["Execute", "Bonus against low-HP targets"], ["Cripple", "Target is slowed"]] },
     { key: "a2", name: "Smoke Bomb", desc: "Enemies lose track of you.", choice: [["Vanish", "Untargetable for 2s"], ["Choke", "Smoke also silences"]] },
     { key: "a3", name: "Poison Blade", desc: "Damage over time on hit.", choice: [["Venom", "Poison stacks"], ["Weaken", "Poisoned enemies deal less"]] } ],

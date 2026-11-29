@@ -46,11 +46,13 @@ function treeDetailHTML(bi, i) {
   const reqs = need.maxed ? [] : [...need.list, { ok: free > 0, text: free > 0 ? `1 skill point (${free} free)` : "1 skill point" }];
   const unmet = reqs.filter(x => !x.ok);
   const cd = node.kind === "trigger" && node.cd ? `<div class="cdrow"><span class="cdt big">${CLOCK_SVG}${Math.round(node.cd * BAL.cd)}s</span><span class="muted">recharge</span></div>` : !base && i === 5 ? `<div class="cdrow"><span class="cdt big u">1×</span><span class="muted">once per battle · 1-day rest</span></div>` : "";
-  const label = need.maxed ? "Fully learned" : canL ? (rank ? "Level up (1 point)" : `Learn ${esc(node.name)} (1 point)`) : unmet.some(x => !/skill point/.test(x.text)) ? "Locked" : "No skill point to spend";
-  return `<div class="det tdet"><img class="tdico" alt="" src="${spellURL(node.ic, 96)}"><h3><span>${esc(node.name)}</span><em>${kindName} · ${rank}/${max}</em></h3>
+  const label = need.maxed ? "Fully learned" : canL ? (rank ? `Level up · 1 pt (${free} left)` : `Learn ${esc(node.name)} · 1 pt`) : unmet.some(x => !/skill point/.test(x.text)) ? "Locked" : "No skill point to spend";
+  return {
+    det: `<div class="det tdet"><img class="tdico" alt="" src="${spellURL(node.ic, 96)}"><h3><span>${esc(node.name)}</span><em>${kindName} · ${rank}/${max}</em></h3>
     <p>${esc(rank ? now : `Rank 1: ${now}`)}</p>${nxt ? `<p class="muted">Next rank: ${esc(nxt)}</p>` : ""}${cd}
-    ${reqs.length ? `<div class="req">${reqs.map(x => `<div class="${x.ok ? "ok" : "no"}"><i>${x.ok ? "✓" : "✕"}</i>${esc(x.text)}</div>`).join("")}</div>` : ""}</div>
-    <button class="btn ${canL ? "wax" : "wood"} tlearn${canL ? "" : " off"}" data-act="tlearn" data-v="${nodeKey(bi, i)}" ${canL && !S.locked ? "" : "disabled"}>${S.locked && canL ? "Orders are sealed" : label}</button>`;
+    ${reqs.length ? `<div class="req">${reqs.map(x => `<div class="${x.ok ? "ok" : "no"}"><i>${x.ok ? "✓" : "✕"}</i>${esc(x.text)}</div>`).join("")}</div>` : ""}</div>`,
+    bar: `<button class="btn ${canL ? "wax" : "wood"} tlearn${canL ? "" : " off"}" data-act="tlearn" data-v="${nodeKey(bi, i)}" ${canL && !S.locked ? "" : "disabled"}>${S.locked && canL ? "Orders are sealed" : label}</button>`,
+  };
 }
 // the two tabs at the top of a hero screen (yours or a rival's), styled like the Army and Base tabs
 function heroTabs(tab, free) {
@@ -67,12 +69,12 @@ function champSheetV3() {
   const stats = `<div class="xpbar" title="Experience toward the next level"><i style="width:${Math.round(xp / nd * 100)}%"></i><span>Level ${L} · ${xp}/${nd} XP</span></div>
     <div class="sgrid sgi">${sr(SI.hp, "Health", now.hp)}${sr(SI.atk, "Attack", atkSplit(now.atk, itemAtk(S.items)))}${sr(SI.atype, "Attack type", esc(ATK_TYPES[ty[0]].name))}${sr(SI.armour, "Armour type", esc(ARMOUR_TYPES[ty[1]] || "–"))}${sr(SI.block, "Damage blocked", Math.round(b.armor * 100) + "%")}${sr(SI.as, "Attack every", b.as + "s")}${sr(SI.range, "Range", b.range + " tiles")}${sr(SI.spd, "Move speed", b.spd.toFixed(1) + " tiles/s")}</div>
     ${typeInfo(ty, "hstats")}`;
+  const td = treeDetailHTML(sel[0], sel[1]);
   const abilities = `<div class="tcols trunked${S.tree.base > 0 ? " tr-on" : ""}">${[0, 1, 2].map(bi => treeColumnHTML(bi, sel)).join("")}</div>${treeBaseHTML(sel)}
-    ${treeDetailHTML(sel[0], sel[1])}
-    <div class="ultplan"><button class="btn ${S.ultArm && learned && !cool ? "wax" : "wood"}" data-act="ultarm" ${dis(!learned || cool)}>${ultBolt()}${!learned ? "Ultimate not learned yet" : cool ? "Ultimate recharging until tomorrow" : S.ultArm ? "Ultimate planned for tonight ✓ (tap to cancel)" : "Plan the ultimate for tonight"}</button></div>`;
-  const items = `
-    ${heroItemsHTML(slots)}
-    <div class="row"><button class="btn wax shopgo" data-act="shop"><img alt="" src="icons/ui/shop.webp">Open the shop</button><button class="btn small" data-act="open" data-v="spells">Spell book</button></div>`;
+    ${td.det}
+    ${learned ? `<div class="ultplan"><button class="btn ${S.ultArm && !cool ? "wax" : "wood"}" data-act="ultarm" ${dis(cool)}>${ultBolt()}${cool ? "Ultimate recharging until tomorrow" : S.ultArm ? "Ultimate planned for tonight ✓ (tap to cancel)" : "Plan the ultimate for tonight"}</button></div>` : ""}
+    ${abar(td.bar)}`;
+  const items = `${heroItemsHTML(slots)}${abar(`<button class="btn wax shopgo" data-act="shop"><img alt="" src="icons/ui/shop.webp">Open Item Shop</button>`)}`;
   return head(spriteURL("c-" + S.cls), `${c.name} Hero`, `Level ${L} of ${heroMaxLvl(true, lvlV2Now())}`) + `<div class="body">
     ${S.ob === 2 ? `<div class="obbox"><b>Step 1 of 2 · Choose your hero</b><span>Pick a class, then spend your first skill point in a tree.</span><button class="btn wax" data-act="obnext">Next: design your banner →</button></div>` : ""}
     ${heroTabs(tab, free)}${tab === "items" ? items : tab === "stats" ? stats : abilities}</div>`;
@@ -81,7 +83,9 @@ function champSheetV3() {
 function rivalHeroData(r) {
   if (!r || !seeArmies()) return null;
   if (isLive()) { const p = r.seen; return p && p.cls ? { cls: p.cls, level: p.level || 1, tree: p.tree || null, ranks: p.ranks || {}, items: (p.items || []).filter(Boolean), gear: p.gear || {} } : null; }
-  const i = RIVALS.indexOf(r), lv = Math.max(1, 2 * (DAY - 1) - 1), v3 = heroV3Now(); // practice bots: rebuilt the way their orders were made
+  const pl = r._plan;
+  if (pl) return { cls: r.cls, level: Math.min(heroMaxLvl(heroV3Now(), true), pracLvl(DAY)), tree: pl.tree || null, ranks: pl.ranks || {}, items: (pl.items || []).filter(Boolean), gear: pl.gear || {} };
+  const i = RIVALS.indexOf(r), lv = Math.max(1, 2 * (DAY - 1) - 1), v3 = heroV3Now(); // fallback if no plan cached
   return { cls: r.cls, level: Math.min(heroMaxLvl(v3), lv), tree: v3 ? autoTree(lv, i + 3, r.cls) : null, ranks: autoRanks(Math.min(MAX_HERO_LVL, lv), i + 3), items: pracBotItems(i, Math.max(1, DAY - 1)), gear: { weapon: Math.floor(hash(i, 1, 21) * 3), armour: Math.floor(hash(i, 2, 22) * 3), charm: Math.floor(hash(i, 3, 23) * 2) } };
 }
 function rTreeNode(cls, tree, bi, i, on) {

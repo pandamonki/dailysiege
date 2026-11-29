@@ -129,35 +129,213 @@ function botReact(uid, ids, prev) {
   return { front: beat, from: foe.pid };
 }
 const botShape = uid => BOT_SHAPES[Math.floor(hash(botSeed(uid), 9, 57) * BOT_SHAPES.length)];
-function lordBotPlan({ uid, cls, i, ids, L, zone, dayNo, lvl, v2, v3, fair, pick, ranks, sup, defV2, zv, prev }) { // prev: the last battle's plans, for bots that answer their attacker (agency pass) // defV2: from TRAPS_V2_FROM bots buy traps, towers and walls by their build, at the cost of soldiers or items // sup: the supply rules from SUPPLY_V2_FROM (at most FIELD_MAX soldiers on the map)
+// Gold-budgeted bot progression: simulates day 1..dayNo using the exact same gold income, costs, caps and castle-tier gates as a human player.
+function botBudgetBuild({ seed, build, dayNo, sup, defV2 }) {
+  let gold = 300, tier = 1, wavesOpen = 0, wallsCount = 0;
+  const gear = { weapon: 0, armour: 0, charm: 0 }, defences = { walls: 0, tower: 0 };
+  const items = [], fieldUnits = [], waveUnits = [], traps = [], towers = [];
+  const spend = cost => (cost > 0 && gold >= cost ? (gold -= cost, true) : false);
+  const pick = (arr, s1, s2) => arr[Math.floor(hash(seed, s1, s2) * arr.length)];
+  let step = 0;
+
+  const buyCastle = () => {
+    if (tier >= 3) return false;
+    const cost = CASTLE_TIERS[tier].cost;
+    if (spend(cost)) { tier++; return true; }
+    return false;
+  };
+  const buyFieldUnit = d => {
+    if (fieldUnits.length >= (sup ? FIELD_MAX : 8)) return false;
+    const kinds = UTYPES.filter(k => !UNITS[k].cool && (UNIT_TIER[k] || 1) <= tier);
+    const engPool = ENGINES.filter(k => (UNIT_TIER[k] || 1) <= tier);
+    const haveEng = fieldUnits.filter(u => UNITS[u.type].engine).length;
+    const wantEng = engPool.length && ((d >= 6 && haveEng < 2 && build !== "fortress") || (d >= 4 && haveEng < 1));
+    const pool = (wantEng ? engPool : kinds).filter(k => UNITS[k].cost <= gold);
+    if (!pool.length) return false;
+    const type = pick(pool, ++step, 11 + d);
+    if (!spend(UNITS[type].cost)) return false;
+    fieldUnits.push({ type, lvl: 1 });
+    return true;
+  };
+  const buyWaveUnlock = () => {
+    if (!sup || wavesOpen >= WAVE_COUNT) return false;
+    const cost = WAVE_UNLOCK_COSTS[wavesOpen];
+    if (!spend(cost)) return false;
+    wavesOpen++;
+    waveUnits.push({ type: "footman", lvl: 1 }); // same free Footman a player gets on unlock
+    return true;
+  };
+  const buyWaveUnit = d => {
+    const cap = sup ? wavesOpen * WAVE_SLOTS : GARRISON_SOLDIERS;
+    if (waveUnits.length >= cap) return false;
+    const kinds = UTYPES.filter(k => !UNITS[k].cool && !UNITS[k].engine && (UNIT_TIER[k] || 1) <= tier && UNITS[k].cost <= gold);
+    if (!kinds.length) return false;
+    const type = pick(kinds, ++step, 41 + d);
+    if (!spend(UNITS[type].cost)) return false;
+    waveUnits.push({ type, lvl: 1 });
+    return true;
+  };
+  const trainUnit = () => {
+    const all = fieldUnits.concat(waveUnits).filter(u => u.lvl < 3 && !UNITS[u.type].noUpgrade && trainCost(u.type, u.lvl) <= gold).sort((a, b) => a.lvl - b.lvl);
+    if (!all.length) return false;
+    const u = all[0];
+    if (!spend(trainCost(u.type, u.lvl))) return false;
+    u.lvl++;
+    return true;
+  };
+  const buyGear = k => {
+    const lv = gear[k], list = GEAR[k];
+    if (lv >= list.length || tier < UPGRADE_NEEDS[k][lv]) return false;
+    if (!spend(list[lv].cost)) return false;
+    gear[k]++;
+    return true;
+  };
+  const buyDef = k => {
+    const lv = defences[k], list = DEFENCES[k];
+    if (lv >= list.length || tier < UPGRADE_NEEDS[k][lv]) return false;
+    if (!spend(list[lv].cost)) return false;
+    defences[k]++;
+    return true;
+  };
+  const buyItem = d => {
+    if (items.length >= ITEM_SLOTS) return false;
+    const pool = botItemPool(d).filter(k => !items.includes(k) && itemCost(k) <= gold);
+    if (!pool.length) return false;
+    const k = pick(pool, ++step, 32 + d);
+    if (!spend(itemCost(k))) return false;
+    items.push(k);
+    return true;
+  };
+  const buyWall = () => {
+    if (!defV2 || wallsCount >= wallLimit(tier)) return false;
+    if (!spend(WALL_COST)) return false;
+    wallsCount++;
+    return true;
+  };
+  const buyTrap = d => {
+    if (!defV2 || traps.length >= TRAP_CAP) return false;
+    const kinds = (d >= 5 ? ["spike", "bomb", "blade", "snare", "sand"] : d >= 3 ? ["spike", "snare", "blade"] : ["spike", "snare"]).filter(k => TRAPS[k].cost <= gold);
+    if (!kinds.length) return false;
+    const tk = traps.length === 0 && wallsCount > 0 && TRAPS.spike.cost <= gold ? "spike" : pick(kinds, ++step, 71 + d);
+    if (!spend(TRAPS[tk].cost)) return false;
+    traps.push(tk);
+    return true;
+  };
+  const buyTower = () => {
+    if (!defV2) return false;
+    for (let i = 0; i < towers.length; i++) {
+      const up = TOWER_UP[towers[i]];
+      if (up && tier >= up.tier && spend(up.cost)) {
+        towers[i] = up.to.length > 1 ? pick(up.to, i, 63) : up.to[0];
+        return true;
+      }
+    }
+    if (towers.length < TOWER_CAP && spend(TRAPS.tower.cost)) {
+      towers.push("tower");
+      return true;
+    }
+    return false;
+  };
+
+  for (let d = 1; d <= dayNo; d++) {
+    if (d > 1) gold += baseIncome(d - 1) + CASTLE_INCOME[tier - 1] + 35; // real daily pay + earned castle tier income + modest battle spoils
+    // Every smart lord upgrades Castle -> Fortress on day 2, and -> Citadel on day 3-4
+    if (d >= 2 && tier === 1) buyCastle();
+    if (d >= 3 && tier === 2) buyCastle();
+
+    for (let turn = 0; turn < 24; turn++) {
+      let did = false;
+      // Ensure a baseline field force first
+      if (fieldUnits.length < Math.min(sup ? FIELD_MAX : 4, d === 1 ? 2 : 4)) did = buyFieldUnit(d);
+      if (!did) {
+        if (build === "fortress") {
+          did = (towers.length < (d >= 4 ? 2 : 1) && buyTower())
+            || (wallsCount < Math.min(4, d) && buyWall())
+            || (traps.length < Math.min(TRAP_CAP, d) && buyTrap(d))
+            || (towers.some(t => TOWER_UP[t] && tier >= TOWER_UP[t].tier) && buyTower())
+            || buyDef("walls") || buyDef("tower")
+            || (wavesOpen < botWavesOpen(d) && buyWaveUnlock())
+            || buyWaveUnit(d) || trainUnit()
+            || buyGear("armour") || buyGear("weapon") || buyItem(d);
+        } else if (build === "champion") {
+          did = (items.length < Math.min(ITEM_SLOTS, Math.ceil(d * .9)) && buyItem(d))
+            || buyGear("charm") || buyGear("weapon") || buyGear("armour")
+            || trainUnit()
+            || (wavesOpen < botWavesOpen(d) && buyWaveUnlock())
+            || buyWaveUnit(d)
+            || (traps.length < 1 && d >= 4 && buyTrap(d))
+            || buyDef("walls") || buyItem(d);
+        } else if (build === "warband") {
+          did = (wavesOpen < botWavesOpen(d) && buyWaveUnlock())
+            || (waveUnits.length < Math.min(wavesOpen * WAVE_SLOTS, d + 1) && buyWaveUnit(d))
+            || (gear.weapon < tier && buyGear("weapon"))
+            || (gear.armour < tier && buyGear("armour"))
+            || (items.length < Math.min(3, Math.floor(d / 2)) && buyItem(d))
+            || trainUnit()
+            || buyWaveUnit(d) || buyDef("walls")
+            || (traps.length < 1 && d >= 3 && buyTrap(d));
+        } else { // mixed
+          did = (towers.length < (d >= 3 ? 1 : 0) && buyTower())
+            || (wallsCount < (d >= 2 ? 2 : 0) && buyWall())
+            || (traps.length < Math.min(2, Math.floor(d / 2)) && buyTrap(d))
+            || (items.length < Math.min(4, Math.floor((d + 1) / 2)) && buyItem(d))
+            || (wavesOpen < botWavesOpen(d) && buyWaveUnlock())
+            || buyWaveUnit(d) || trainUnit()
+            || buyGear("weapon") || buyGear("armour") || buyGear("charm")
+            || buyDef("walls") || buyDef("tower");
+        }
+      }
+      // Fallback: spend leftover gold cleanly on real upgrades
+      if (!did) {
+        did = buyFieldUnit(d) || trainUnit() || buyWaveUnlock() || buyWaveUnit(d)
+          || buyItem(d) || buyGear("weapon") || buyGear("armour") || buyGear("charm")
+          || buyDef("walls") || buyDef("tower") || buyTower() || buyTrap(d) || buyWall();
+      }
+      if (!did) break;
+    }
+  }
+  return { tier, gear, defences, items, fieldUnits, waveUnits, wavesOpen, wallsCount, traps, towers, gold };
+}
+
+function botDefencePiecesFromBudget({ seed, wallsCount, traps, towers, me, N, zone, taken, lords }) {
+  const out = [], ctr = (N - 1) / 2, dy = ctr - me[0], dx = ctr - me[1], len = hyp(dx, dy) || 1, uy = dy / len, ux = dx / len, py = -ux, px = uy;
+  const at = (d, o) => [Math.round(me[0] + uy * d + py * o), Math.round(me[1] + ux * d + px * o)];
+  const free = ([r, c]) => zone.has(`${r},${c}`) && !taken.has(`${r},${c}`) && !(lords && treeTile(r, c, lords, N)), use = ([r, c], pc) => { taken.add(`${r},${c}`); out.push({ ...pc, r, c }); };
+  const dir = Math.abs(dy) >= Math.abs(dx) ? "h" : "v";
+  [[3, -1], [3, 1], [3, -2], [3, 2], [2, -2]].slice(0, wallsCount).forEach(([d, o]) => { const t = at(d, o); if (free(t)) use(t, { kind: "wall", dir }); });
+  [[3, 0], [2, 0], [4, 0], [2, 1], [2, -1], [4, 1]].filter(t => free(at(...t))).slice(0, traps.length).forEach(([d, o], k) => use(at(d, o), { kind: "trap", type: traps[k] }));
+  [[1, 1], [1, -1], [2, 2], [2, -2], [1, 2], [1, -2]].filter(t => free(at(...t))).slice(0, towers.length).forEach(([d, o], k) => use(at(d, o), { kind: "trap", type: "tower", tk: towers[k] }));
+  return out;
+}
+
+function lordBotPlan({ uid, cls, i, ids, L, zone, dayNo, lvl, v2, v3, fair, pick, ranks, sup, defV2, zv, prev }) {
   const seed = botSeed(uid), me = L.castles[i], c = CLASSES[cls] || CLASSES.warrior, sp = armySpots(me, L.N);
   const picks = {}; c.abilities.forEach((a, j) => { picks[a.key] = a.choice[hash(seed, j, 77) > .5 ? 1 : 0][0]; });
-  const rot = Math.floor(hash(seed, 5, 3) * PRIORITIES.length), tier = botTier(dayNo);
-  const kinds = UTYPES.filter(k => !UNITS[k].cool && (UNIT_TIER[k] || 1) <= tier);
-  // soldiers: the three spots just in front of the castle first, then whatever else of the deployment field is nearest
+  const rot = Math.floor(hash(seed, 5, 3) * PRIORITIES.length);
+  const build = botBuild(i, botSeed(ids.join("|")) % 4);
+  const bg = botBudgetBuild({ seed, build, dayNo, sup: !!sup, defV2: !!defV2 });
+  const tier = bg.tier;
   const taken = new Set([`${sp.champ[0]},${sp.champ[1]}`, `${me[0]},${me[1]}`]);
   const field = Array.from(zone).map(k => k.split(",").map(Number)).filter(([r, q]) => !taken.has(`${r},${q}`)).sort((a, b) => (hyp(a[0] - sp.champ[0], a[1] - sp.champ[1]) - hyp(b[0] - sp.champ[0], b[1] - sp.champ[1])) || (a[0] - b[0]) || (a[1] - b[1]));
   const spots = sp.units.filter(([r, q]) => zone.has(`${r},${q}`) && !taken.has(`${r},${q}`)).concat(field.filter(([r, q]) => !sp.units.some(([a, b]) => a === r && b === q)));
-  const build = botBuild(i, botSeed(ids.join("|")) % 4), B = BOT_BUILDS[build], AR = defV2 ? botArmy(B, dayNo) : { waves: 0, lvl: 0 }, defs = defV2 ? botDefencePieces({ seed, build, dayNo, me, N: L.N, zone, taken, tier, lords: ids.length }) : []; // defences first, so soldiers stand round them
+  const defs = defV2 ? botDefencePiecesFromBudget({ seed, wallsCount: bg.wallsCount, traps: bg.traps, towers: bg.towers, me, N: L.N, zone, taken, lords: ids.length }) : [];
   const spotsLeft = spots.filter(([r, q]) => !taken.has(`${r},${q}`));
-  const n = Math.max(1, Math.min(spotsLeft.length, 2 + dayNo + (seed % 2) + (defV2 ? B.units : 0), sup ? FIELD_MAX : 99)), ulvl = Math.min(3, 1 + Math.floor((dayNo - 1) / 2) + AR.lvl);
   const pieces = [{ kind: "champ", r: sp.champ[0], c: sp.champ[1] }, ...defs];
-  // siege engines are what bring castles down, so bots bring them on purpose: one from day 4, two from day 6 (they take the place of ordinary soldiers)
-  const pool = ENGINES.filter(k => (UNIT_TIER[k] || 1) <= tier), engines = pool.length ? Math.min(n, dayNo >= 6 ? 2 : dayNo >= 4 ? 1 : 0) : 0; // engines follow the same tier rule as any soldier
-  const BZ = zv ? BOT_ZONES[build] || BOT_ZONES.mixed : null, SH = zv ? botShape(uid) : null, RE = zv ? botReact(uid, ids, prev) : null, used = new Set(); // RE: answering yesterday's attacker
+  const BZ = zv ? BOT_ZONES[build] || BOT_ZONES.mixed : null, SH = zv ? botShape(uid) : null, RE = zv ? botReact(uid, ids, prev) : null, used = new Set();
   const JOBS = SH ? SH.jobs : null;
-  const spotFor = k => { // zones v1: a spot in the zone this soldier is meant for (by the bot's shape), else the next free one
-    const want = JOBS ? JOBS[k % JOBS.length] : null, i2 = spotsLeft.findIndex(([r, q], j) => !used.has(j) && (!want || zoneOfTile(me[0], me[1], r, q) === want)), j = i2 >= 0 ? i2 : spotsLeft.findIndex((_, j2) => !used.has(j2)); used.add(j); return spotsLeft[j]; };
-  for (let k = 0; k < n; k++) { const at = spotFor(k); pieces.push({ kind: "unit", type: k < engines ? pool[Math.floor(hash(seed, k, 31 + dayNo) * pool.length)] : kinds[Math.floor(hash(seed, k, 11 + dayNo) * kinds.length)], lvl: ulvl, hp: 1, r: at[0], c: at[1] }); }
-  if (!defV2 && dayNo >= 2 && seed % 3) { // a short barrier across the way to the middle, where it fits
-    const ctr = (L.N - 1) / 2, dy = ctr - me[0], dx = ctr - me[1], len = hyp(dx, dy) || 1, r = Math.round(me[0] + dy / len * 3), q = Math.round(me[1] + dx / len * 3);
-    if (zone.has(`${r},${q}`) && !pieces.some(p => p.r === r && p.c === q)) pieces.push({ kind: "wall", r, c: q, dir: Math.abs(dy) >= Math.abs(dx) ? "h" : "v" });
-  }
-  const near = ids.map((id, k) => ({ id, d: id === uid ? 1e9 : hyp(L.castles[k][0] - me[0], L.castles[k][1] - me[1]) })).filter(x => x.id !== uid).sort((a, b) => fair || pick ? (Math.round(a.d * 1e6) - Math.round(b.d * 1e6)) || (hash(seed, botSeed(a.id), dayNo) - hash(seed, botSeed(b.id), dayNo)) || (a.id < b.id ? -1 : 1) : (a.d - b.d) || (a.id < b.id ? -1 : 1)).map(x => x.id); // fair: equally near rivals are put in order by a draw for this bot and day, not by name
+  const spotFor = k => {
+    const want = JOBS ? JOBS[k % JOBS.length] : null, i2 = spotsLeft.findIndex(([r, q], j) => !used.has(j) && (!want || zoneOfTile(me[0], me[1], r, q) === want)), j = i2 >= 0 ? i2 : spotsLeft.findIndex((_, j2) => !used.has(j2));
+    if (j < 0) return null;
+    used.add(j); return spotsLeft[j];
+  };
+  bg.fieldUnits.forEach((u, k) => { const at = spotFor(k); if (at) pieces.push({ kind: "unit", type: u.type, lvl: u.lvl, hp: 1, r: at[0], c: at[1] }); });
+  const stName = BOT_STYLES[(seed >> 1) % BOT_STYLES.length].name;
+  const waves = BOT_WAVES[stName].map(([when, at, order], wi) => ({ when, at: at || 60, order, units: bg.waveUnits.slice(wi * WAVE_SLOTS, (wi + 1) * WAVE_SLOTS).map(u => ({ type: u.type, lvl: u.lvl, id: null, hp: 1 })) }));
+  const near = ids.map((id, k) => ({ id, d: id === uid ? 1e9 : hyp(L.castles[k][0] - me[0], L.castles[k][1] - me[1]) })).filter(x => x.id !== uid).sort((a, b) => fair || pick ? (Math.round(a.d * 1e6) - Math.round(b.d * 1e6)) || (hash(seed, botSeed(a.id), dayNo) - hash(seed, botSeed(b.id), dayNo)) || (a.id < b.id ? -1 : 1) : (a.d - b.d) || (a.id < b.id ? -1 : 1)).map(x => x.id);
   const out = { cls, sealed: true, ...(v3 ? { ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: autoTree(lvl, seed, cls, i) } : { ranks: autoRanks(lvl, seed) }), picks, triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] },
-    gear: { weapon: Math.min(2, Math.floor(dayNo / 3)), armour: Math.min(2, Math.floor((dayNo + 1) / 3)), charm: dayNo >= 5 ? 1 : 0 }, defences: { walls: dayNo >= 3 ? 1 : 0, tower: dayNo >= 5 && seed % 2 ? 1 : 0 },
-    items: defV2 ? botItemsN(seed, Math.max(0, Math.min(ITEM_SLOTS, Math.floor(dayNo / 2) + B.items)), dayNo) : botItems(seed, dayNo).slice(0, Math.floor(dayNo / 2)), build: defV2 ? build : undefined, armyPlan: BOT_ORDERS[build][0], fallback: BOT_ORDERS[build][1], castleTier: tier, stance: BOT_STANCES[seed % BOT_STANCES.length], prio: PRIORITIES.slice(rot).concat(PRIORITIES.slice(0, rot)), rules: [{ if: IFS[0], then: THENS[0] }],
-    pieces, targets: pick ? botPicks(uid, seed, near, ranks) : near, tmode: "list", heading: "near", offers: {}, replies: {}, terms: {}, bids: {}, pacts: [], hostile: [], betray: {}, bot: true, ...(v2 ? { ...botCombat(seed), waves: botWaves(seed, kinds, dayNo, sup, AR.waves, AR.lvl) } : {}),
+    gear: bg.gear, defences: bg.defences,
+    items: bg.items, build: defV2 ? build : undefined, armyPlan: BOT_ORDERS[build][0], fallback: BOT_ORDERS[build][1], castleTier: tier, stance: BOT_STANCES[seed % BOT_STANCES.length], prio: PRIORITIES.slice(rot).concat(PRIORITIES.slice(0, rot)), rules: [{ if: IFS[0], then: THENS[0] }],
+    pieces, targets: pick ? botPicks(uid, seed, near, ranks) : near, tmode: "list", heading: "near", offers: {}, replies: {}, terms: {}, bids: {}, pacts: [], hostile: [], betray: {}, bot: true, ...(v2 ? { ...botCombat(seed), waves } : {}),
     ...(BZ ? { front: RE ? RE.front : BZ.front, ...(RE ? { react: RE.from } : {}), temper: BOT_TEMPER[BOT_STANCES[seed % BOT_STANCES.length]] || "steady" } : {}) };
   return out;
 }
