@@ -50,7 +50,7 @@ GitHub Actions minutes are limited (2,000 a month on the free plan), and every p
 ## Commands and project docs
 
 - `npm run dev` — local Vite dev server (`http://localhost:5173`)
-- `npm test` — syntax, sim purity, determinism, golden hashes, invariants, and CSS clash checks
+- `npm test` — syntax, sim purity, determinism, golden hashes, invariants, and CSS clash checks. On Windows, run `node --test test/*.test.mjs` directly instead of `npm.cmd test` (the npm batch wrapper can hang after tests finish), and run targeted test files (e.g. `node --test test/syntax.test.mjs test/cssClash.test.mjs`) while iterating.
 - `npm run lint` — ESLint on tooling, tests, functions, and `sw.src.js`
 - `npm run build` — build `dist/` and generate `dist/sw.js`
 - `npm run golden:update` — regenerate `test/golden/hashes.json` after intentional sim changes
