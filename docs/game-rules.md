@@ -88,7 +88,7 @@ practice games always stamp all of them (`js/sim/plans.js`).
   `ATK_STEP_V4`; before it 12% and 9%), so a level 25 hero matches the old level 15. The ultimate needs level 12 (see Base skill and ultimate below).
 - **Base skill:** every class has one, shown above its three trees (`BASE_NODE` in `js/config/trees.js`): Warrior Ground Slam (a shockwave in a
   line toward the nearest enemy: damage and a short slow), Shaman Healing Wave (a chain of light that heals the most wounded ally, then bounces to more), Rogue Flicker Strike (steps behind a hero or backline
-  target 2 to 3.5 tiles away and strikes, keeping stealth; `FLICKER_R`), Mage Teleport (3 tiles toward the castle with a short shield when a melee enemy closes in) and
+  target within 1.5 tiles and strikes, keeping stealth; `FLICKER_R`), Mage Teleport (1.5 tiles toward the castle with a short shield when overwhelmed; `TELEPORT_R`) and
   Ranger Piercing Shot (an arrow through a line of enemies). It has 3 ranks and a short recharge (8 to 14 seconds). **One point in it is
   needed before any tree node can be learned.** Its points count as spent points but not towards a tree's gates.
 - **Ultimate:** needs hero level 12 and ten points in its own tree (the base skill does not count), so it is the 12th point at the
@@ -190,6 +190,13 @@ practice games always stamp all of them (`js/sim/plans.js`).
 - Before 20 Nov: a "heading", up to 5 if-then battle commands, and per-soldier orders (escort, attack a lord). These
   only apply to replays of older battles.
 
+- **Weekly rituals** (once per war week, lasting one battle; `BLESSINGS` in `js/config/orders.js`):
+  - **Siegebreaker:** +40% damage to castles, walls and towers.
+  - **Warhorn of Fury:** +20% movement speed and +15% attack speed for the whole army.
+  - **Bastion's Oath:** +35% castle max health, and +25% damage for towers and Guard.
+  - **Arcane Surge:** +20% hero max health and 30% faster hero ability recharges.
+  - **Undying Resolve:** +25% damage for the whole army while below half health.
+
 ## Zones (`zoneV1`)
 
 Practice and real wars use these rules from the 26 Nov battle (`ZONE_V1_FROM` in `js/config/orders.js`). They replace the army plan, the fall-back list, the hero stance and the three target slots.
@@ -245,7 +252,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   type has its own creature sprite, drawn in `js/render/mercSprites.js`: Swamp Troll, Skull Warlord orc, one-eyed Ogre, Centaur (a
   human archer on a horse), purple Dark Elf, hooded Necromancer and Skeleton Guard. Only a small accent shows the lord's colour.
 - **Slower Rogue and Archer:** the Rogue moves 2 tiles a second (was 2.4) and the Archer 1.9 (was 2); the Warrior moves 1.7, the Shaman and Mage 1.6; Shadowstep makes it at most 10% faster
-  while hidden (4, 6, 8, 10% by rank, as it fights; was up to about 39%); Flicker Strike reaches 3.5 tiles (was 5).
+  while hidden (4, 6, 8, 10% by rank, as it fights; was up to about 39%); Flicker Strike reaches 1.5 tiles.
 - **The Rogue fights like every hero:** it no longer has its own 7-tile hunt for Mages and Archers (or the backline hunt while hidden);
   like every hero it picks targets by its lord's Combat settings: the hero's target order (heroes, melee, ranged, lowest health and
   so on) and the fixed reach (2 tiles for melee). Its finishing blows on weakened enemies stay.

@@ -465,10 +465,14 @@ test("bot heroes: always lead the Front, never stand in the Guard, and never sha
   assert.ok(r.guardArmies >= 5, `too few bots keep soldiers in the Guard (${r.guardArmies} of ${r.all})`);
 });
 
-test("Rogue pace: 2 tiles a second (Archer 1.9), at most 10% faster while hidden, and Flicker Strike reaches 2 tiles", () => {
-  const r = JSON.parse(sim.run(`JSON.stringify({ rogue: CHAMP_V3.rogue.spd, archer: CHAMP_V3.archer.spd, mage: CHAMP_V3.mage.spd, flick: FLICKER_R, shadow: Math.max(...TREE_V2.rogue.Shadowstep[0]) * TALENT_X })`));
+test("Rogue pace: 2 tiles a second (Archer 1.9), at most 10% faster while hidden, and mobility spells match reduced ranges", () => {
+  const r = JSON.parse(sim.run(`JSON.stringify({ rogue: CHAMP_V3.rogue.spd, archer: CHAMP_V3.archer.spd, mage: CHAMP_V3.mage.spd, flick: FLICKER_R, tp: TELEPORT_R, roll: EVASIVE_ROLL_R, fleetR: FLEET_STEP_R, fleetCd: FLEET_STEP_CD, shadow: Math.max(...TREE_V2.rogue.Shadowstep[0]) * TALENT_X })`));
   assert.deepEqual([r.rogue, r.archer], [2, 1.9]);
-  assert.equal(r.flick, 2);
+  assert.equal(r.flick, 1.5);
+  assert.equal(r.tp, 1.5);
+  assert.equal(r.roll, 1.5);
+  assert.equal(r.fleetR, .5);
+  assert.equal(r.fleetCd, 2.5);
   assert.ok(Math.abs(r.shadow - 10) < 1e-9, `Shadowstep tops out at ${r.shadow}%`);
 });
 
@@ -508,4 +512,24 @@ test("bot items follow the week: tier 1 on days 1 and 2, tier 2 from day 3, late
   [1, 2].forEach(d => assert.equal(r[d], 1, `day ${d}: a tier ${r[d]} item`));
   [3, 4].forEach(d => assert.equal(r[d], 2, `day ${d}: top tier ${r[d]}`));
   [5, 6, 7].forEach(d => assert.equal(r[d], 3, `day ${d}: top tier ${r[d]}`));
+});
+
+test("weekly rituals: all five rituals exist and apply their battle effects", () => {
+  const r = JSON.parse(sim.run(`(() => {
+    const keys = Object.keys(BLESSINGS);
+    const L = seatLayout(8), m = Math.floor(L.N / 2), F = { skV2: true, balV5: true, lvlV2: true, tuneV1: true };
+    const mk = (pid, cls, bless, c) => ({ pid, me: pid === "a", name: pid, color: "#2f5fa8", cls, level: 10, blessing: bless, castle: L.castles[pid === "a" ? 0 : 4], ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: emptyTree(), picks: {}, triggers: {},
+      gear: {}, defences: {}, stance: "aggressive", noRetreat: true, prio: PRIORITIES.slice(), rules: [], items: [], pacts: [], hostile: [], betray: {}, ...F,
+      pieces: [{ kind: "champ", r: m, c }] });
+    const run = b => runBattle([mk("a", "warrior", b, m - 1), mk("b", "warrior", null, m + 1)], 19, { fast: false, duel: {}, N: L.N, ultV2: true, balV2: true, balV3: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 4 });
+    const base = run(null), bast = run("bastion"), arc = run("arcane"), sieg = run("siege"), fur = run("fury"), und = run("undying");
+    const cHp = res => res.meta.find(e => e.kind === "castle" && e.pid === "a").maxhp;
+    const hHp = res => res.meta.find(e => e.kind === "champ" && e.pid === "a").maxhp;
+    return JSON.stringify({ keys, baseCastle: cHp(base), bastCastle: cHp(bast), baseHero: hHp(base), arcHero: hHp(arc),
+      logs: [bast, arc, sieg, fur, und].every(x => x.logs.some(l => JSON.stringify(l).includes("invokes"))) });
+  })()`));
+  assert.deepEqual(r.keys, ["siege", "fury", "bastion", "arcane", "undying"]);
+  assert.ok(Math.abs(r.bastCastle / r.baseCastle - 1.35) < 1e-6, `Bastion castle HP ratio ${r.bastCastle / r.baseCastle}`);
+  assert.ok(Math.abs(r.arcHero / r.baseHero - 1.2) < 1e-6, `Arcane hero HP ratio ${r.arcHero / r.baseHero}`);
+  assert.equal(r.logs, true, "each ritual announces itself in the battle log");
 });

@@ -99,7 +99,7 @@ const TREES = {
       TN("Riposte", "trigger", "rogue_a1", "On a dodge, counter-attacks for attack x{0} and slows the attacker's attacks 30% for 4s.", [[1, 1.25, 1.5]], ["#d34a4a", "dagger", "arc", 1, "t"]),
       TN("Backstab", "passive", "rogue_a1", "Deal +{0}% damage to a target that is attacking someone else.", [[15, 25]]),
       TN("Flurry", "synergy", "rogue_a1", "Each dodge gives +{0}% attack speed for 5s, up to 5 stacks.", [[5, 8]]),
-      TN("Evasive Roll", "passive", "rogue_a2", "Once per life, below 30% health, vanish for 1.5s and step 2 tiles away."),
+      TN("Evasive Roll", "passive", "rogue_a2", "Once per life, below 30% health, vanish for 1.5s and step 1.5 tiles away."),
       TN("Blade Fury", "ultimate", "rogue_ult", "For 5s dodge every direct attack and deliver 8 armour-ignoring strikes to the nearest enemy hero (or else enemy). Casts itself when an enemy hero is within 1.8 tiles, 4+ enemies are, or any enemy is in sudden death.", [], ["#b02a5a", "dagger", "streak", 1, "t"]),
     ] },
   ],
@@ -139,7 +139,7 @@ const TREES = {
       TN("Rain of Feathered Death", "ultimate", "archer_ult", "A huge arrow storm (radius 3.4, 14 waves) that also cuts enemies' attack speed by 40%. Casts itself on your target when an enemy hero is within range, 4+ enemies are, or any enemy is in sudden death.", [], ["#ffd36a", "rain", "rain", 2.5, "t"]),
     ] },
     { id: "trapper", name: "Trapper", role: "Kiting", nodes: [
-      TN("Fleet Footed", "passive", "archer_a3", "+{0}% move speed and +{1}% dodge against melee. After a dodge, step away.", [[6, 10, 15], [8, 12, 15]]),
+      TN("Fleet Footed", "passive", "archer_a3", "+{0}% move speed and +{1}% dodge against melee. After a dodge, step 0.5 tiles away (2.5s cooldown).", [[6, 10, 15], [8, 12, 15]]),
       TN("Spike Trap", "trigger", "archer_a1", "Drops a trap (8s) that deals {0} + attack and roots for {1}s (half on heroes). Casts itself when an enemy comes within 2.5 tiles.", [[40, 60, 80], [1.5, 2, 2.5]], ["#c7ccd1", "dagger", "burst", 1], 10),
       TN("Net Shot", "trigger", "archer_a1", "Roots an enemy hero for {0}s. Casts itself when an enemy hero is in range.", [[1, 1.5]], ["#c9a46a", "feather", "ring", 1, "t"], 14),
       TN("Entangling Wire", "synergy", "archer_a3", "When a Spike Trap goes off, enemies within {0} tiles are slowed {1}% for 4s.", [[1, 1.4], [35, 50]]),
@@ -162,8 +162,8 @@ const TREES = {
 const BASE_NODE = {
   warrior: TN("Ground Slam", "trigger", "", "Slams the ground and sends a shockwave 2.5 tiles toward the nearest enemy, hitting everything in the line for {0} + attack x.6 and slowing it 25% for 2s. Casts itself when the line would hit 2+ enemies or an enemy hero.", [[30, 48, 66]], ["#e2a33c", "slash", "arc", 1.6], 10),
   shaman: TN("Healing Wave", "trigger", "", "A chain of light heals the most wounded ally within 3.2 tiles for {0} + attack x.6, then bounces to up to {1} more wounded allies within 2.5 tiles, each healed 20% less than the last. The chain also heals you. Casts itself when you or an ally nearby is below 70% health.", [[45, 70, 95], [2, 3, 3]], ["#ffe96a", "bolt", "bolt", 1, "t"], 9),
-  rogue: TN("Flicker Strike", "trigger", "", "Steps behind the nearest enemy hero (else backline unit, else any enemy) within 2.8 tiles and strikes it for attack x{0}. Stealth is kept. Casts itself when one is more than 1.5 tiles away.", [[.8, 1.1, 1.4]], ["#9a6bd6", "dagger", "arc", 1, "t"], 10),
-  mage: TN("Teleport", "trigger", "", "Teleports 3 tiles toward your castle and shields you for {0}% max health for 3s. Casts itself when you are overwhelmed: 3+ enemies within 2 tiles, 20% of your health lost in 2s, or below 40% health with an enemy close.", [[6, 10, 14]], ["#b48cff", "blink", "burst", 1.2], 14),
+  rogue: TN("Flicker Strike", "trigger", "", "Steps behind the nearest enemy hero (else backline unit, else any enemy) within 1.5 tiles and strikes it for attack x{0}. Stealth is kept.", [[.8, 1.1, 1.4]], ["#9a6bd6", "dagger", "arc", 1, "t"], 10),
+  mage: TN("Teleport", "trigger", "", "Teleports 1.5 tiles toward your castle and shields you for {0}% max health for 3s. Casts itself when you are overwhelmed: 3+ enemies within 2 tiles, 20% of your health lost in 2s, or below 40% health with an enemy close.", [[6, 10, 14]], ["#b48cff", "blink", "burst", 1.2], 14),
   archer: TN("Piercing Shot", "trigger", "", "Fires an arrow through every enemy in a line for {0} + attack x.5 pierce damage. Casts itself when the arrow would hit 2+ enemies or an enemy hero.", [[20, 34, 48]], ["#e6e6c8", "arrow", "streak", 1, "t"], 8),
 };
 Object.keys(BASE_NODE).forEach(cls => { BASE_NODE[cls].ic = `${cls}_base`; });
@@ -177,7 +177,7 @@ const treeMaxOf = (bi, i) => (bi === BASE_BI ? BASE_MAX : TREE_MAX[i]);
 let SKILLS_V2_FROM = "2026-11-20"; const skillsV2For = d => String(d) >= SKILLS_V2_FROM;
 // Shadowstep (rogue): the values are 0.8 of what fights, because the agency pass makes every talent TALENT_X (1.25) stronger: 4, 6, 8 and 10% faster while hidden.
 const ULT_CROWD = 4; // free casting: an ultimate also fires with this many enemies in its reach (or any enemy hero, or any enemy in sudden death)
-const FLICKER_R = 2.0; // Flicker Strike reach in tiles
+const FLICKER_R = 1.5, TELEPORT_R = 1.5, EVASIVE_ROLL_R = 1.5, FLEET_STEP_R = .5, FLEET_STEP_CD = 2.5; // mobility distances (tiles) and Fleet Footed step cooldown (s)
 const TREE_V2 = {
   warrior: { "Iron Clad": [[5, 10, 15, 20], [3, 6, 9, 12]], "Taunting Shout": [[6, 10, 14, 18]], "Shield Bash": [[30, 55]], "Unyielding Stance": [[7, 14], [10, 20]],
     "Cleave": [[15, 25, 35, 45]], "Executioner's Whirlwind": [[20, 30, 40, 50]], "Bloodthirst": [[3, 5]], "Blood Rage": [[4, 7]],

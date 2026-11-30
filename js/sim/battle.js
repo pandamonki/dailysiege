@@ -237,7 +237,7 @@ function runBattle(plans, seed, opts = {}) {
   const loneMul = pid => (pid && pid === loneId ? 1 + LONE_WOLF_STEP * loneN : 1);
   plans.forEach(pl => {
     const p = P[pl.pid], [cr, cc] = pl.castle, def = pl.defences || {};
-    p.castle = add({ pid: pl.pid, kind: "castle", x: cc + .5, y: cr + .5, maxhp: BAL.castleHp * (1 + .25 * (def.walls || 0)) * CASTLE_TIERS[Math.max(0, Math.min(2, (pl.castleTier || 1) - 1))].hp * (TW === "iron" ? TWIST_IRON : 1), atk: 20 * [1, 1.5, 2][def.tower || 0], range: (def.tower || 0) >= 2 ? 3.6 : 3, as: 1.5, spd: 0, armor: .25, shot: "#e8e2d0" });
+    p.castle = add({ pid: pl.pid, kind: "castle", x: cc + .5, y: cr + .5, maxhp: BAL.castleHp * (1 + .25 * (def.walls || 0)) * CASTLE_TIERS[Math.max(0, Math.min(2, (pl.castleTier || 1) - 1))].hp * (TW === "iron" ? TWIST_IRON : 1) * (pl.blessing === "bastion" ? BLESS_BASTION_HP : 1), atk: 20 * [1, 1.5, 2][def.tower || 0], range: (def.tower || 0) >= 2 ? 3.6 : 3, as: 1.5, spd: 0, armor: .25, shot: "#e8e2d0" });
     p.castle.hp = p.castle.maxhp; p.castle.atype = "pierce"; p.castle.armour = "fortified";
     const lvl = pl.level || 1, g = pl.gear || {};
     pl.pieces.forEach(pc => {
@@ -245,7 +245,7 @@ function runBattle(plans, seed, opts = {}) {
         const b = HV3 ? champBase(pl.cls, !!pl.balV5) : CHAMP[pl.cls], hpMul = HV3 ? hpLvX(lvl) : (1 + .08 * (lvl - 1)) * vigMul(pl.ranks.a4), atkMul = HV3 ? atkLvX(lvl) : (1 + .06 * (lvl - 1)) * vigMul(pl.ranks.a4);
         const e = add({ order: pl.ordV2 ? "army" : pc.order || "army", pid: pl.pid, kind: "champ", cls: pl.cls, key: "c-" + pl.cls, x: pc.c + .5, y: pc.r + .5, maxhp: b.hp * hpMul, atk: b.atk * atkMul, range: b.range, as: b.as,
           spd: b.spd * ((g.charm || 0) >= 1 ? 1.15 : 1), armor: b.armor,
-          cdMul: (g.charm || 0) >= 2 ? .8 : 1, phoenix: (g.charm || 0) >= 3, respawns: opts.duel ? 0 : 2, shot: b.shot, ranks: { ...pl.ranks }, ranks0: { ...pl.ranks }, picks: pl.picks, triggers: pl.triggers, cds: {} });
+          cdMul: ((g.charm || 0) >= 2 ? .8 : 1) * (pl.blessing === "arcane" ? BLESS_ARCANE_CD : 1), phoenix: (g.charm || 0) >= 3, respawns: opts.duel ? 0 : 2, shot: b.shot, ranks: { ...pl.ranks }, ranks0: { ...pl.ranks }, picks: pl.picks, triggers: pl.triggers, cds: {} });
         e.hp = e.maxhp; if (!HV3) { ["a1", "a2", "a3"].forEach((k, j) => e.cds[k] = 2 + (TV1 ? fixedFrac(e.slot * 4 + j) : rng()) * 3); e.cds.ult = 10 + (TV1 ? fixedFrac(e.slot * 4 + 3) : rng()) * 8; }
         e.ultArm = pl.ultArm !== false; e.heroLvl = lvl; e.lvl0 = lvl; e.xp = pl.xp0 || 0; e.xp0 = e.xp; e.gains = 0;
         const its = new Set(pl.items || []); e.itemSet = its; if (its.has("rapier")) { e.rapier = true; rapierOwner = rapierHolder = pl.pid; }
@@ -279,6 +279,7 @@ function runBattle(plans, seed, opts = {}) {
         [e.atype, e.armour] = CLASS_TYPES[pl.cls];
         if (its.has("evasion")) e.evade = 1 - (1 - (e.evade || 0)) * .8;
         if (HV3) { kit.setup(e, pl); e.hp = e.maxhp; }
+        if (pl.blessing === "arcane") { e.maxhp *= BLESS_ARCANE_HP; e.hp = e.maxhp; }
         p.champ = e;
       } else if (pc.kind === "unit") {
         if (pl.tuneV1 && pc.merc && UNITS[pc.type] && UNITS[pc.type].merc) { (p.mercLater = p.mercLater || []).push(pc); return; } // agency pass: mercenaries arrive MERC_ARRIVE seconds in
@@ -304,6 +305,7 @@ function runBattle(plans, seed, opts = {}) {
     ents.filter(e => e.pid === pl.pid).forEach(e => { e.hx = e.x; e.hy = e.y; e.spd *= BAL.move; e.as *= BAL.swing; if (pl.noRetreat) e.noRetreat = true; });
   });
   if (HV3) kit.postSetup();
+  order.forEach(pid => { const b = P[pid].blessing; if (b && BLESSINGS[b]) log(`${nm(pid)} invokes ${BLESSINGS[b][0]}!`, pid === mePid ? "you" : ""); });
   const meta = () => ents.map(e => ({ kind: e.kind, pid: e.pid, key: e.key, merc: !!e.merc, champ: e.kind === "champ", maxhp: e.maxhp, tile: e.kind === "castle" ? [Math.floor(e.y), Math.floor(e.x)] : null,
     atk: e.atk, fatk: e.kind === "champ" ? (e.flatAtk || 0) : 0, range: e.range, as: e.as, spd: e.spd, armor: Math.min(.8, (e.armor || 0) + (e.dmgRed || 0)), atype: BV5 && e.kind === "champ" ? "hero" : e.atype || null, armour: BV5 && e.kind === "champ" ? "hero" : e.armour || null,
     lvl: e.kind === "champ" ? (e.lvl0 || 1) : (e.lvl || null), xp0: e.kind === "champ" ? (e.xp0 || 0) : null, lvlTo: e.kind === "champ" ? e.heroLvl : null, items: e.itemSet ? [...e.itemSet] : null, cls: e.cls || null, ranks: e.ranks0 || e.ranks || null, tree: e.tr0 || null, picks: e.picks || null, evade: e.evade || 0,
@@ -435,7 +437,7 @@ function runBattle(plans, seed, opts = {}) {
     return best || pth[Math.min(1, pth.length - 1)];
   }
   function hitWall(e, w) {
-    const wx = w.x0 + .5, wy = w.y0 + .5, wd = e.atk * (1 + fxv(e, "atkbuf")) * (BV5 && e.kind === "champ" ? TYPE_TABLE.hero.fortified : V4 && e.atype === "magic" ? MAGIC_VS_FORT : TYPE_TABLE[e.atype || "blade"].fortified) * (e.key === "raider" ? 1.4 : 1) * (HV3 ? kit.wallMul(e) : 1); st(w.pid).wallHit += Math.min(wd, Math.max(0, w.hp)); w.hp -= wd;
+    const wx = w.x0 + .5, wy = w.y0 + .5, wd = e.atk * (1 + fxv(e, "atkbuf")) * (BV5 && e.kind === "champ" ? TYPE_TABLE.hero.fortified : V4 && e.atype === "magic" ? MAGIC_VS_FORT : TYPE_TABLE[e.atype || "blade"].fortified) * (e.key === "raider" ? 1.4 : 1) * (HV3 ? kit.wallMul(e) : 1) * (P[e.pid] && P[e.pid].blessing === "siege" ? BLESS_SIEGE : 1); st(w.pid).wallHit += Math.min(wd, Math.max(0, w.hp)); w.hp -= wd;
     ev({ ty: "slash", x: wx, y: wy, c: "#d9c9a0" });
     if (w.hp <= 0) { w.hp = 0; aoe(wx, wy, .9, "#a08050", .6); }
   }
@@ -449,7 +451,6 @@ function runBattle(plans, seed, opts = {}) {
     if (sdOn() && tgt.kind === "castle") return 0; // in sudden death the castles are out of the fight
     if (fxv(tgt, "invuln")) { if (o.big) txt(tgt, "Immune", "#ffe082"); return 0; }
     if (HV3 && kit.blocked(src, tgt, o)) return 0;
-    if (src && src.range > 1.5 && P[tgt.pid].blessing === "ward" && t < 45 && tgt.kind !== "castle") { if (o.big) txt(tgt, "Warded", "#bfe3ff"); return 0; } // Ward of Arrows blessing: no missile touches the army for 45s
     if (!o.aoe) {
       if (tgt.evade && rng() < tgt.evade) {
         txt(tgt, "Dodge", "#f1e6c0");
@@ -464,7 +465,10 @@ function runBattle(plans, seed, opts = {}) {
     if (src && src.key === "bowman" && tgt.kind === "champ") m *= 1.3; // bowmen are hero-hunters
     if (src) {
       if (src.rapier) { if (RAPIER_V2) { if (src.kind === "champ" && !(o.ab || curAb) && !o.dot && !o.reflected) amt += ITEM_V6.rapier; } else m *= 2; } // Divine Rapier: v6 adds 100 to each weapon hit, abilities untouched; before, it doubled all hero damage
-      if (P[src.pid].frenzy && src.kind !== "castle") m *= 1.2; // Desperation Frenzy // Divine Rapier: double hero damage
+      if (P[src.pid].frenzy && src.kind !== "castle") m *= 1.2; // Desperation Frenzy
+      if (P[src.pid].blessing === "undying" && src.kind !== "castle" && src.hp < src.maxhp * .5) m *= BLESS_UNDYING_DMG;
+      if (P[src.pid].blessing === "bastion" && (src.kind === "castle" || (UNITS[src.key] && UNITS[src.key].tower) || src.order === "guard" || src.job === "guard")) m *= BLESS_BASTION_DMG;
+      if (P[src.pid].blessing === "siege" && (tgt.kind === "castle" || (UNITS[tgt.key] && UNITS[tgt.key].tower))) m *= BLESS_SIEGE;
       m *= 1 + fxv(src, "atkbuf");
       if (fxv(src, "weaken")) m *= .8;
       if (P[src.pid].feud.has(tgt.pid)) m *= 1.2;
@@ -525,7 +529,7 @@ function runBattle(plans, seed, opts = {}) {
       src.dealT = t; // for home healing: any hit given counts as combat
       tgt.lastBy = src.pid;
       if (tgt.kind === "castle") { tp.castleHitT = t; tp.castleHitBy = src.pid; }
-      const ls = (src.lifesteal || 0) + (P[src.pid].blessing === "vamp" && src.kind !== "castle" ? .15 : 0) + fxv(src, "lsbuf") + (src.cls === "rogue" && src.kind === "champ" ? .12 : 0); if (ls) heal(src, dmg * ls, true, src, "Lifesteal");
+      const ls = (src.lifesteal || 0) + fxv(src, "lsbuf") + (src.cls === "rogue" && src.kind === "champ" ? .12 : 0); if (ls) heal(src, dmg * ls, true, src, "Lifesteal");
       // betrayal trigger: an ally hitting the target I'm fighting
       order.forEach(pid => { const b = P[pid].betray && P[pid].betray[src.pid]; if (b === "When they attack my target" && P[pid].pacts.has(src.pid) && ents.some(e => !e.dead && e.pid === pid && e.tgt === tgt)) P[pid].stolenT = t; });
     }
@@ -777,7 +781,7 @@ function runBattle(plans, seed, opts = {}) {
     if (TG && e.kind !== "totem") { const g = treeHit(x, y); if (g) { x += g.nx * (g.d + .05); y += g.ny * (g.d + .05); } } // a spot inside the trees can never be reached: aim just outside them instead of circling the trunk
     if (WV2 && walls.length && e.kind !== "totem" && hyp(x - e.x, y - e.y) > stop) { const wp = wallWaypoint(e, x, y); if (wp) { x = wp[0]; y = wp[1]; stop = Math.min(stop, .05); } }
     const dx = x - e.x, dy = y - e.y, dd = hyp(dx, dy); if (dd <= stop) return;
-    const sp = e.kind === "unit" && !e.cart && !e.ram && P[e.pid] && P[e.pid].hold && (e.order || "army") === "army" ? Math.min(e.spd, P[e.pid].slow) : e.spd, step = Math.min(dd - stop, sp * (1 - fxv(e, "slow")) * (1 + (e.v3ms || 0)) * DT), nx = e.x + dx / dd * step, ny = e.y + dy / dd * step;
+    const sp = e.kind === "unit" && !e.cart && !e.ram && P[e.pid] && P[e.pid].hold && (e.order || "army") === "army" ? Math.min(e.spd, P[e.pid].slow) : e.spd, step = Math.min(dd - stop, sp * (1 - fxv(e, "slow")) * (1 + (e.v3ms || 0) + (P[e.pid] && P[e.pid].blessing === "fury" ? BLESS_FURY_MS : 0)) * DT), nx = e.x + dx / dd * step, ny = e.y + dy / dd * step;
     if (TG && e.kind !== "totem") { const vx = dx / dd, vy = dy / dd, L = Math.min(TREE_LOOK, dd);
       if (treeHit(nx, ny) || !treeRayClear(e.x, e.y, vx, vy, L)) { // trees ahead: steer round them early, rather than walking into the trunks
         // turn the fewest degrees that give a clear way ahead, then keep turning that same way until past the trees (while the goal stays roughly the same way), so a soldier never dithers in front of them
@@ -898,7 +902,7 @@ function runBattle(plans, seed, opts = {}) {
         log(`${poss(e.pid)} Rogue assassinates a target.`); if (prey.kind === "champ") H({ kind: "ult", ab: "Assassinate", pid: e.pid, other: prey.pid, x: prey.x, y: prey.y, score: 60 }); return true; },
     },
   };
-  function blink(e, x, y) { const dx = x - e.x, dy = y - e.y, L = hyp(dx, dy) || 1, s = Math.min(3, L); aoe(e.x, e.y, .7, "#b48cff", .5); e.x += dx / L * s; e.y += dy / L * s; aoe(e.x, e.y, .7, "#b48cff", .5); }
+  function blink(e, x, y) { const dx = x - e.x, dy = y - e.y, L = hyp(dx, dy) || 1, s = Math.min(TELEPORT_R, L); aoe(e.x, e.y, .7, "#b48cff", .5); e.x += dx / L * s; e.y += dy / L * s; aoe(e.x, e.y, .7, "#b48cff", .5); }
   function tryAbilities(e) {
     if (HV3) return kit.cast(e);
     if (fxv(e, "silence") || (e.castLock || 0) > t) return;
@@ -1031,7 +1035,7 @@ function runBattle(plans, seed, opts = {}) {
           if (t >= e.setAt) { e.atkT -= DT * (1 + fxv(e, "asbuf")); if (e.atkT <= 0) { e.atkT = e.as; atkEv(e, e.tgt, "m"); shot(e, e.tgt, "#8a8478", 1, "rock"); deal(e, e.tgt, e.atk, { big: 1 }); } }
         } else { e.setAt = null; moveToward(e, e.tgt.x, e.tgt.y, e.range); }
         return; }
-      if (e.ram) { if (d(e, e.tgt) <= 1.1) { e.atkT -= DT * (1 + fxv(e, "asbuf")); if (e.atkT <= 0) { e.atkT = e.as; atkEv(e, e.tgt, "m"); slash(e.tgt); deal(e, e.tgt, e.atk, { big: 1 }); } } else moveToward(e, e.tgt.x, e.tgt.y, .9); return; }
+      if (e.ram) { if (d(e, e.tgt) <= 1.1) { e.atkT -= DT * (1 + fxv(e, "asbuf") + (P[e.pid].blessing === "fury" ? BLESS_FURY_AS : 0)); if (e.atkT <= 0) { e.atkT = e.as; atkEv(e, e.tgt, "m"); slash(e.tgt); deal(e, e.tgt, e.atk, { big: 1 }); } } else moveToward(e, e.tgt.x, e.tgt.y, .9); return; }
       if (e.fuseAt != null) { if (t >= e.fuseAt) { e.hp = 0; kill(e, null); } return; } // lit: it sits still and ticks down
       if (d(e, e.tgt) <= 1.05) { e.fuseAt = +(t + 3).toFixed(2); ev({ ty: "fuse", x: e.x, y: e.y - .2, dur: 3, sc: .55, cart: 1 }); log(`${poss(e.pid)} powder cart is lit. Three seconds!`); } else moveToward(e, e.tgt.x, e.tgt.y, .9);
       return;
@@ -1069,7 +1073,7 @@ function runBattle(plans, seed, opts = {}) {
       const hurtList = friendsNear(e.pid, e.x, e.y, 5).filter(o => o !== e && o.hp / o.maxhp < .95 && o.kind !== "totem"), hurt = hurtList.length ? healPick(e, hurtList) : null;
       if (hurt) {
         if (d(e, hurt) > e.range) moveToward(e, hurt.x, hurt.y, e.range * .9);
-        else { e.atkT -= DT * (1 + fxv(e, "asbuf")); if (e.atkT <= 0) { shot(e, hurt, e.shot, 1, "heal"); heal(hurt, e.healer, false, e); e.atkT = e.as; } }
+        else { e.atkT -= DT * (1 + fxv(e, "asbuf") + (P[e.pid].blessing === "fury" ? BLESS_FURY_AS : 0)); if (e.atkT <= 0) { shot(e, hurt, e.shot, 1, "heal"); heal(hurt, e.healer, false, e); e.atkT = e.as; } }
         return;
       }
     }
@@ -1123,7 +1127,7 @@ function runBattle(plans, seed, opts = {}) {
       return;
     }
     if (fxv(e, "aim")) return; // a Sniper lining up a Headshot holds fire
-    e.atkT -= DT * Math.max(.2, 1 + fxv(e, "asbuf") + (P[e.pid].frenzy ? .3 : 0) + (e.v3as || 0) - fxv(e, "asdown"));
+    e.atkT -= DT * Math.max(.2, 1 + fxv(e, "asbuf") + (P[e.pid].frenzy ? .3 : 0) + (P[e.pid].blessing === "fury" ? BLESS_FURY_AS : 0) + (e.v3as || 0) - fxv(e, "asdown"));
     if (e.atkT <= 0) {
       e.atkT = e.as; atkEv(e, o, e.range > 1.5 ? "r" : "m");
       if (e.range > 1.5) shot(e, o, e.shot || "#fff", 1, SHOT_STYLE[e.kind === "champ" ? e.cls : e.key]); else slash(o);

@@ -225,7 +225,7 @@ function makeTreeKit(X) {
         X.abRec(tgt, "Riposte").casts++; slash(src, "#ffd54a");
       }
     }
-    if (tgt.cls === "archer" && rk(tgt, 1, 0) && src) { const dd = d(tgt, src) || 1; tgt.x += (tgt.x - src.x) / dd * .7; tgt.y += (tgt.y - src.y) / dd * .7; }
+    if (tgt.cls === "archer" && rk(tgt, 1, 0) && src && !(tgt.icd.fleet > T())) { tgt.icd.fleet = T() + FLEET_STEP_CD; const dd = d(tgt, src) || 1; tgt.x += (tgt.x - src.x) / dd * FLEET_STEP_R; tgt.y += (tgt.y - src.y) / dd * FLEET_STEP_R; }
   }
   // ----- what a hit does afterwards -----
   function onDamaged(tgt, src, dmg, o) {
@@ -235,7 +235,7 @@ function makeTreeKit(X) {
     if (tgt.cls === "mage" && dmg > 0) { const now = T(); tgt.hurt2 = (tgt.hurt2 || []).filter(h => h[0] > now - 2); tgt.hurt2.push([now, dmg]); } // the last 2s of damage, for Teleport
     if (tgt.cls === "warrior" && rk(tgt, 0, 4) && shieldAmt(tgt) > 0 && src && (src.range || 1.1) < 1.5 && !o.reflected && live(src) && src.kind !== "castle") deal(tgt, src, dmg * .15, { aoe: 1, reflected: 1, ab: "Spiked Bulwark" });
     if (tgt.cls === "rogue" && rk(tgt, 2, 4) && !tgt.rolled && tgt.hp > 0 && tgt.hp / tgt.maxhp < .3 && src) {
-      tgt.rolled = true; hide(tgt, 1.5, false); const dd = d(tgt, src) || 1; tgt.x += (tgt.x - src.x) / dd * 2; tgt.y += (tgt.y - src.y) / dd * 2; txt(tgt, "Evasive Roll", "#d6c2ff"); X.abRec(tgt, "Evasive Roll").casts++; }
+      tgt.rolled = true; hide(tgt, 1.5, false); const dd = d(tgt, src) || 1; tgt.x += (tgt.x - src.x) / dd * EVASIVE_ROLL_R; tgt.y += (tgt.y - src.y) / dd * EVASIVE_ROLL_R; txt(tgt, "Evasive Roll", "#d6c2ff"); X.abRec(tgt, "Evasive Roll").casts++; }
     if (tgt.cls === "mage" && rk(tgt, 1, 4) && !tgt.snapUsed && tgt.hp > 0 && tgt.hp / tgt.maxhp < .35) { tgt.snapUsed = true; tgt.cds["1.1"] = 0; txt(tgt, "Cold Snap", "#9fd8ff"); }
   }
   function onDealt(src, tgt, dmg, o) {
@@ -565,7 +565,7 @@ function makeTreeKit(X) {
     hit.forEach(q => { deal(e, q, dm, { aoe: 1, big: 1 }); if (live(q) && !siege(q)) setFx(q, "slow", 2, .25); }); return { x: e.x + ux * 1.5, y: e.y + uy * 1.5 };
   };
   FN["rogue.3.0"] = e => { // Flicker Strike
-    const c = ents.filter(o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && !siege(o) && hostile(e.pid, o.pid) && X.fighting(o.pid) && X.vis(o, e) && d(o, e) > 1.5 && d(o, e) <= FLICKER_R);
+    const c = ents.filter(o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && !siege(o) && hostile(e.pid, o.pid) && X.fighting(o.pid) && X.vis(o, e) && d(o, e) <= FLICKER_R);
     const hs = c.filter(o => o.kind === "champ"), bl = c.filter(backline), t = minBy(hs.length ? hs : bl.length ? bl : c, o => d(o, e)); if (!t) return false;
     const L = d(e, t) || 1, nx = t.x + (t.x - e.x) / L * .5, ny = t.y + (t.y - e.y) / L * .5; if (X.wallAt(e, nx, ny)) return false;
     ev({ ty: "ultfx", k: "assassin", x0: e.x, y0: e.y, x: t.x, y: t.y, r: 1, dur: .5 }); e.x = nx; e.y = ny; slash(t, "#9a6bd6");

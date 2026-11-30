@@ -360,9 +360,8 @@ function alliancesTab() { return alliancesDiplomacyTab(); }
 const planDayKey = () => (isLive() ? liveClock().planDay : DAY);
 const ultCooling = () => { if (!isLive()) return S.ultLast != null && S.ultLast === DAY - 1; const ck = liveClock(), b = LIVE.battles[addDays(ck.planDay, -1)]; return !!(b && b.week === ck.week && b.ults && b.ults[LIVE.uid]); };
 const blessLocked = () => { if (!isLive()) return S.blessDone != null && S.blessDone < DAY; const ck = liveClock(); return Object.keys(LIVE.battles).some(k => { const b = LIVE.battles[k]; return b.week === ck.week && k < ck.planDay && b.inputs && (b.inputs.plans || []).some(p => p.pid === LIVE.uid && p.blessing); }); };
-const BLESSINGS = { vamp: ["Blood Rite", "Your whole army heals for 15% of the damage it deals, for the entire battle."], ward: ["Ward of Arrows", "Missiles cannot hurt your army for the first 45 seconds of the battle."] };
 const planUlt = () => !!S.ultArm && !ultCooling() && ultLearned();
-const planBless = () => (blessLocked() ? null : S.bless || null);
+const planBless = () => (blessLocked() || !BLESSINGS[S.bless] ? null : S.bless);
 // the ultimate: plan it for tonight and say when to cast it (used on the Rituals tab and the seal screen)
 function ultPlanHTML() {
   const u = (heroV3Now() && treeUlt()) || CLASSES[S.cls].ult, learned = ultLearned(), cd = ultCooling(), armed = planUlt();
