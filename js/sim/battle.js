@@ -136,7 +136,7 @@ function runBattle(plans, seed, opts = {}) {
   const quip = (pid, k, who) => { if (fast || !P[pid]) return; if (t - (P[pid].quipT ?? -9) < 4) return; const sp = (who && !who.dead && who.pid === pid ? who : null) || (champOf(pid) && !champOf(pid).dead ? champOf(pid) : null) || who; if (!sp) return; P[pid].quipT = t; ev({ ty: "quip", pid, k, id: sp.id }); };
   let firstBlood = false;
   let rapierOwner = null, rapierHolder = null, rapierDrop = null; // the Divine Rapier: who started with it, who carries it now, and where it lies when its bearer falls
-  const respawnTime = lv => Math.min(60, 10 + 2.5 * lv); // a fallen hero is gone longer the higher their level
+  const respawnTime = lv => Math.min(20, 8 + .5 * lv); // a fallen hero is gone longer the higher their level, capped at 20s
   const nm = pid => (pid === mePid ? "You" : P[pid].name);
   const poss = pid => (pid === mePid ? "Your" : P[pid].name + "'s");
   const obj = pid => (pid === mePid ? "you" : P[pid].name);

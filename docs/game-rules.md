@@ -103,7 +103,7 @@ practice games always stamp all of them (`js/sim/plans.js`).
   Arrow Volley, Caltrop Bomb, Frost Nova, Executioner's Whirlwind, Ground Slam, Piercing Shot) cast only on 2+ enemies or an enemy hero (`worth`),
   or at a castle with no enemies about. Healing Wave waits for an ally below 70% health. Teleport waits until the Mage is overwhelmed: 3+ enemies
   within 2 tiles, 20% of its health lost in 2 seconds, or below 40% health with an enemy close. There is no "Cast when" choice for skill-tree heroes (removed 26 Nov). The ultimate is still planned for a night with "Plan the ultimate for tonight".
-- A fallen hero respawns at its castle (up to twice a battle, waiting longer at higher levels), except in sudden death.
+- A fallen hero respawns at its castle (up to twice a battle, scaling from 8.5s at level 1 up to a maximum of 20s), except in sudden death.
 - From 20 Nov (`skV2`) every skill rank adds an even step worth at least about two thirds of rank 1 (`TREE_V2` in
   `js/config/trees.js`); older battles keep the old values.
 - Up to 6 items; gear upgrades (weapon, armour, charm) last the week.
@@ -367,8 +367,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 
 ## The end of a war
 
-- After the war's last battle the day 7 report opens first (`warReportFirst` in `js/ui/sheets/warend.js`); closing it opens the war
-  results.
+- After the war's last battle a spoiler-free **Final battle** screen opens first (`warCurtainSheet` in `js/ui/sheets/warend.js`) so you can watch Day 7 or its highlights unspoiled, or skip straight to results; finishing or closing it plays the **Crowning** ceremony first and then opens the war results (with a **Share the war** card for group chat). Practice mode plays the same ceremony and war results after Day 7.
 - The crowning plays over the war results the first time they open, and again from the Crowning button: the other lords bow in a line
   under a podium, trumpets, a bronze crown on 3rd, silver on 2nd, then a drum roll and the gold crown on 1st with confetti and the
   winner's victory taunt. Each cheers when crowned; then the winner dances while 2nd and 3rd shake their heads.

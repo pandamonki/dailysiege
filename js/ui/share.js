@@ -126,3 +126,74 @@ async function shareDay(id) {
   if (file) { const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); }
   try { await navigator.clipboard.writeText(txt); toast(file ? "Picture saved and text copied. Paste it into your chat." : "Copied. Paste it into your chat."); } catch (e) { toast(file ? "Picture saved." : "Couldn't share here."); }
 }
+
+// Share the war: final podium, war prizes and standings for the group chat
+function warShareText(W, mePid) {
+  const nm = p => (p.pid === mePid ? (MY_NAME && MY_NAME !== "You" ? MY_NAME : "Me") : lordName(p));
+  const L = [`Daily Siege · ${W.practice ? "Practice War" : "War " + W.war} Final Results`];
+  if (W.rank[0]) L.push(`Champion: ${nm(W.rank[0])} (${W.rank[0].pts} pts${W.rank[0].cls && CLASSES[W.rank[0].cls] ? ", " + CLASSES[W.rank[0].cls].name : ""})`);
+  if (W.rank.length >= 2) L.push(`Podium: ${W.rank.slice(0, 3).map((p, i) => `${shareOrd(i + 1)} ${nm(p)} (${p.pts})`).join(" · ")}`);
+  W.prizes.slice(0, 3).forEach(([, t, p, f]) => L.push(`${t}: ${nm(p)} (${f(p)})`));
+  const mi = W.rank.findIndex(p => p.pid === mePid);
+  if (mi >= 0) L.push(`Me: ${shareOrd(mi + 1)} of ${W.rank.length}, ${W.rank[mi].pts} pts`);
+  return L.join("\n");
+}
+async function warShareCanvas(W, mePid) {
+  try { await Promise.all([document.fonts.load('60px "IM Fell English SC"'), document.fonts.load('700 40px "Alegreya"'), document.fonts.load('40px "Alegreya"')]); } catch (e) {}
+  const W0 = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W0; cv.height = H; const c = cv.getContext("2d");
+  const DISP = '"IM Fell English SC", "Palatino Linotype", Georgia, serif', BODY = '"Alegreya", Georgia, serif';
+  const INK = "#3a2614", SOFT = "#6e5538", WAX = "#8e2a20", GOLD = "#c9962f", PARCH = "#ecdcb4";
+  const nm = p => (p.pid === mePid ? (MY_NAME && MY_NAME !== "You" ? MY_NAME : "You") : lordName(p));
+  c.fillStyle = "#231810"; c.fillRect(0, 0, W0, H);
+  const rr = (x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
+  rr(40, 40, W0 - 80, H - 80, 28); c.fillStyle = PARCH; c.fill(); c.lineWidth = 6; c.strokeStyle = GOLD; c.stroke();
+  rr(58, 58, W0 - 116, H - 116, 20); c.lineWidth = 2; c.strokeStyle = "rgba(62,39,20,.35)"; c.stroke();
+  const fit = (txt, font, size, max) => { let z = size; c.font = font.replace("@", z + "px"); while (c.measureText(txt).width > max && z > 18) { z -= 2; c.font = font.replace("@", z + "px"); } return z; };
+  const text = (txt, x, y, font, size, col, align = "left", max = W0 - 200) => { fit(txt, font, size, max); c.fillStyle = col; c.textAlign = align; c.textBaseline = "alphabetic"; c.fillText(txt, x, y); };
+  const swatch = (x, y, col, r = 14) => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = col || "#888"; c.fill(); c.lineWidth = 3; c.strokeStyle = "#3e2714"; c.stroke(); };
+  text("Daily Siege", W0 / 2, 150, "@ " + DISP, 84, WAX, "center");
+  text(W.practice ? "Practice War · Final Results" : `War ${W.war} · Final Results`, W0 / 2, 205, "@ " + BODY, 40, SOFT, "center");
+  let y = 250;
+  const champ = W.rank[0];
+  if (champ) {
+    const sp = champ.cls && typeof spr === "function" ? (() => { try { return spr("c-" + champ.cls, champ.color); } catch (e) { return null; } })() : null;
+    rr(100, y, W0 - 200, 270, 18); c.fillStyle = "rgba(201,150,47,.25)"; c.fill(); c.lineWidth = 3; c.strokeStyle = GOLD; c.stroke();
+    if (sp) { c.imageSmoothingEnabled = false; const k = Math.floor(210 / Math.max(sp.width, sp.height)); c.drawImage(sp, 130 + (210 - sp.width * k) / 2, y + 30 + (210 - sp.height * k) / 2, sp.width * k, sp.height * k); }
+    const tx = sp ? 370 : 140, tw = W0 - 100 - tx - 30;
+    text("👑 War Champion", tx, y + 70, "@ " + BODY, 38, SOFT, "left", tw);
+    text(nm(champ), tx, y + 150, "@ " + DISP, 72, INK, "left", tw);
+    swatch(tx + 16, y + 205, champ.color);
+    text(`${champ.pts} pts${champ.cls && CLASSES[champ.cls] ? " · " + CLASSES[champ.cls].name : ""}`, tx + 44, y + 218, "@ " + BODY, 36, SOFT, "left", tw - 44);
+    y += 330;
+  }
+  W.prizes.slice(0, 3).forEach(([ic, title, p, f]) => { text(ic, 110, y, "@ " + BODY, 40, INK); text(title, 170, y, "700 @ " + BODY, 36, WAX, "left", 240); text(`${nm(p)} · ${f(p)}`, 420, y, "@ " + BODY, 34, INK, "left", W0 - 530); y += 60; });
+  if (W.prizes.length) y += 16;
+  c.strokeStyle = "rgba(62,39,20,.35)"; c.lineWidth = 2; c.beginPath(); c.moveTo(110, y - 20); c.lineTo(W0 - 110, y - 20); c.stroke();
+  text("Final standings", 110, y + 30, "@ " + DISP, 46, INK);
+  y += 90;
+  const rows = W.rank.slice(0, 6), meRow = W.rank.find(p => p.pid === mePid); if (meRow && !rows.includes(meRow)) rows.push(meRow);
+  const rowH = Math.min(70, Math.floor((H - 120 - y) / Math.max(1, rows.length)));
+  rows.forEach(p => {
+    const rk = W.rank.indexOf(p) + 1, isMe = p.pid === mePid;
+    if (isMe) { rr(96, y - rowH * .68, W0 - 192, rowH - 6, 10); c.fillStyle = "rgba(201,150,47,.28)"; c.fill(); }
+    text(String(rk), 150, y, "700 @ " + BODY, 38, INK, "center");
+    swatch(210, y - 12, p.color, 15);
+    text(nm(p), 245, y, (isMe ? "700 " : "") + "@ " + BODY, 38, INK, "left", 520);
+    text(`${p.pts} pts`, W0 - 120, y, "700 @ " + BODY, 38, INK, "right");
+    y += rowH;
+  });
+  return cv;
+}
+async function shareWar() {
+  const pw = typeof prevWar === "function" && prevWar(); if (!pw) { toast("Nothing to share yet."); return; }
+  const W = Object.assign(warSummary(pw), { practice: !!pw.practice }), mePid = pw.practice ? "you" : LIVE.uid;
+  const txt = warShareText(W, mePid); let blob = null;
+  try { const cv = await warShareCanvas(W, mePid); blob = await new Promise(ok => cv.toBlob(ok, "image/png")); } catch (e) { blob = null; }
+  const file = blob ? new File([blob], `daily-siege-war-${W.war}.png`, { type: "image/png" }) : null;
+  try {
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: txt }); return; }
+    if (navigator.share) { await navigator.share({ text: txt }); return; }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  if (file) { const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); }
+  try { await navigator.clipboard.writeText(txt); toast(file ? "Picture saved and text copied. Paste it into your chat." : "Copied. Paste it into your chat."); } catch (e) { toast(file ? "Picture saved." : "Couldn't share here."); }
+}

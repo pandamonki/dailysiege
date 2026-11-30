@@ -533,3 +533,19 @@ test("weekly rituals: all five rituals exist and apply their battle effects", ()
   assert.ok(Math.abs(r.arcHero / r.baseHero - 1.2) < 1e-6, `Arcane hero HP ratio ${r.arcHero / r.baseHero}`);
   assert.equal(r.logs, true, "each ritual announces itself in the battle log");
 });
+
+test("hero base damage is within 20% across all classes and respawn timer never exceeds 20s", () => {
+  const r = JSON.parse(sim.run(`(() => {
+    const atks = Object.keys(CHAMP_V3).map(c => champBase(c, true).atk);
+    const L = seatLayout(8), m = Math.floor(L.N / 2), F = { skV2: true, balV5: true, lvlV2: true, tuneV1: true };
+    const mk = (pid, cls, c, extra) => ({ pid, me: pid === "a", name: pid, color: "#2f5fa8", cls, level: 25, castle: L.castles[pid === "a" ? 0 : 4], ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: emptyTree(), picks: {}, triggers: {},
+      gear: {}, defences: {}, stance: "aggressive", noRetreat: true, prio: PRIORITIES.slice(), rules: [], items: [], pacts: [], hostile: [], betray: {}, ...F,
+      pieces: [{ kind: "champ", r: m, c }, ...extra] });
+    const res = runBattle([mk("a", "mage", m - 1, []), mk("b", "warrior", m + 1, [{ kind: "unit", type: "knight", lvl: 3, hp: 1, r: m, c: m }, { kind: "unit", type: "knight", lvl: 3, hp: 1, r: m + 1, c: m }])], 11, { fast: false, N: L.N, ultV2: true, balV2: true, balV3: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 7 });
+    const rts = res.events.filter(e => e.ty === "respawn").map(e => e.t1 - e.t0);
+    return JSON.stringify({ min: Math.min(...atks), max: Math.max(...atks), rts });
+  })()`));
+  assert.ok(r.max <= r.min * 1.2 + 1e-9, `base hero damage spread too wide: ${r.min} to ${r.max}`);
+  assert.ok(r.rts.length >= 1, "expected at least one hero respawn at level 25");
+  r.rts.forEach(rt => assert.ok(rt <= 20 + 1e-6, `respawn timer was ${rt}s (max 20s)`));
+});

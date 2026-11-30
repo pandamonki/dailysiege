@@ -3,16 +3,37 @@
 // When a war's 7th battle is fought the server opens registration for the next war (functions/lib/resolve.js endWar),
 // so the finished war's battles arrive as LIVE.prevWar ({ war, battles }) from the backend.
 
-const prevWar = () => (typeof LIVE === "object" && LIVE.prevWar && Object.keys(LIVE.prevWar.battles || {}).length ? LIVE.prevWar : null);
+const prevWar = () => {
+  if (typeof LIVE === "object" && LIVE.prevWar && Object.keys(LIVE.prevWar.battles || {}).length) return LIVE.prevWar;
+  if (!isLive() && typeof S === "object" && S && S.pWarEnd && S.pHist && Object.keys(S.pHist).length) return { war: 1, battles: S.pHist, practice: true };
+  return null;
+};
 const WAREND_SEEN = () => `ds.warend.${(window.DS && DS.gameId) || "local"}.${(prevWar() || {}).war || 0}`;
-const warEndDue = () => { if (!prevWar() || (sheet && sheet.type === "warend") || mode !== "plan") return false; try { return !localStorage.getItem(WAREND_SEEN()); } catch (e) { return false; } };
-// After the war's last battle the day 7 report opens first (inside the finished war's view, so Watch and the day chips work),
-// and closing it goes on to the war results. Returns true when it opened the report.
+const warEndDue = () => { if (!prevWar() || (prevWar() || {}).practice || (sheet && (sheet.type === "warend" || sheet.type === "warcurtain")) || document.querySelector(".crowning") || mode !== "plan") return false; try { return !localStorage.getItem(WAREND_SEEN()); } catch (e) { return false; } };
+// After the war's last battle a spoiler-free curtain opens first so the player can watch Day 7 unspoiled (or skip straight to results),
+// and then the Crowning Ceremony plays before revealing the War Results.
 function warReportFirst() {
-  const pw = prevWar(), k = WAREND_SEEN() + ".r"; if (!pw) return false;
+  const pw = prevWar(), k = WAREND_SEEN() + ".r"; if (!pw || pw.practice) return false;
   try { if (localStorage.getItem(k)) return false; localStorage.setItem(k, "1"); } catch (e) { return false; }
   const last = Object.keys(pw.battles).sort().pop(); if (!last || !pw.battles[last].results) return false;
-  viewPrevWar(true); layoutFor(last); reportBack = last; sheet = { type: "report", id: last, warEnd: true }; return true;
+  viewPrevWar(true); layoutFor(last); reportBack = last; sheet = { type: "warcurtain", id: last }; return true;
+}
+function warCurtainSheet() {
+  const pw = prevWar();
+  return head(null, "The final battle", pw ? `War ${pw.war} · Day 7 is fought` : "Day 7 is fought") + `<div class="body">
+    <p>The seventh and final battle of the war has been fought. Watch the finale unspoiled before the crown is awarded, or skip straight to the results.</p>
+    <div class="row" style="flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px">
+      <button class="btn wax" data-act="warfinal">▶ Watch the final battle</button>
+      <button class="btn wood" data-act="warfinalreel">Highlights</button>
+      <button class="btn" data-act="warfinalrep">Skip to results</button>
+    </div></div>`;
+}
+function openWarEnd(forceCrowning = false) {
+  const pw = prevWar(); if (!pw) { sheet = { type: "warend" }; render(); return; }
+  let first = forceCrowning; if (!first && !pw.practice) { try { first = !localStorage.getItem(WAREND_SEEN()); } catch (e) {} }
+  if (!pw.practice) markWarEndSeen();
+  if (first) { sheet = null; render(); warCrowning(pw, () => { sheet = { type: "warend" }; render(); }); return; }
+  sheet = { type: "warend" }; render();
 }
 function markWarEndSeen() { try { localStorage.setItem(WAREND_SEEN(), "1"); } catch (e) {} }
 
@@ -39,7 +60,7 @@ function warSummary(pw) {
     ["💰", "Treasurer", top(p => p.gold, 50), p => `${p.gold} gold of spoils`], ["📈", "Most improved", top(p => moved[p.pid]), p => `up ${moved[p.pid]} place${moved[p.pid] === 1 ? "" : "s"} since day 3`]].filter(x => x[2]);
   return { days, rank, prizes, war: pw.war };
 }
-const lordName = p => (typeof LIVE === "object" && LIVE.uid === p.pid) ? "You" : (typeof nameOf === "function" && LIVE.names && LIVE.names[p.pid] ? nameOf(p.pid) : p.name || "A lord");
+const lordName = p => (p.pid === "you" || (typeof LIVE === "object" && LIVE.uid === p.pid)) ? "You" : (typeof nameOf === "function" && LIVE.names && LIVE.names[p.pid] ? nameOf(p.pid) : p.name || "A lord");
 // a lord's week, opened from the final standings: tabs for their numbers, and their final build (skills, items, army, upgrades)
 const WL_TABS = [["stats", "Stats"], ["skills", "Skills"], ["items", "Items"], ["army", "Army"], ["ups", "Upgrades"]];
 function lordWeekHTML(p) {
@@ -58,19 +79,18 @@ function lordWeekHTML(p) {
 }
 function warEndSheet() {
   const pw = prevWar(); if (!pw) return head(null, "The war", "") + `<div class="body"><p class="muted">No finished war to show yet.</p></div>`;
-  let first = false; try { first = !localStorage.getItem(WAREND_SEEN()); } catch (e) {}
-  markWarEndSeen(); if (first) setTimeout(() => warCrowning(pw)); // the crowning plays over the war results the first time they open
+  if (!pw.practice) markWarEndSeen();
   const W = warSummary(pw), [a, b, c] = W.rank, open = sheet.lord, max = Math.max(1, ...W.rank.flatMap(p => p.daily));
   const step = (p, place) => p ? `<div class="pod pod${place}"><img class="pdh" alt="" src="${spriteURL("c-" + (p.cls || "warrior"), p.color)}"><b>${esc(lordName(p))}</b><small>${p.pts} pts</small><div class="pdb" style="--c:${p.color || "#888"}"><span>${place}</span></div></div>` : `<div class="pod pod${place} empty"></div>`;
-  const row = (p, i) => `<button class="wrow${open === p.pid ? " on" : ""}${p.pid === LIVE.uid ? " me" : ""}" data-act="wlord" data-v="${esc(p.pid)}"><span class="rk">${i + 1}</span><i class="sw" style="background:${p.color || "#888"}"></i><span class="nm"><b>${esc(lordName(p))}</b><small>${p.cls ? esc(CLASSES[p.cls].name) : ""}</small></span>
+  const row = (p, i) => `<button class="wrow${open === p.pid ? " on" : ""}${p.pid === LIVE.uid || p.pid === "you" ? " me" : ""}" data-act="wlord" data-v="${esc(p.pid)}"><span class="rk">${i + 1}</span><i class="sw" style="background:${p.color || "#888"}"></i><span class="nm"><b>${esc(lordName(p))}</b><small>${p.cls ? esc(CLASSES[p.cls].name) : ""}</small></span>
       <span class="spark">${p.daily.map(v => `<i style="height:${Math.max(6, Math.round(v / max * 100))}%" title="${v}"></i>`).join("")}</span><span class="pt">${p.pts}</span></button>
     ${open === p.pid ? lordWeekHTML(p) : ""}`;
-  return head(null, `War ${W.war} is won`, a ? `${esc(lordName(a))} takes the crown with ${a.pts} points` : "") + `<div class="body warend">
+  return head(null, pw.practice ? "Practice war is won" : `War ${W.war} is won`, a ? `${esc(lordName(a))} takes the crown with ${a.pts} points` : "") + `<div class="body warend">
     <div class="podium">${step(b, 2)}${step(a, 1)}${step(c, 3)}</div>
-    <div class="row wbtns"><button class="btn wax" data-act="warcrown">👑 Crowning</button><button class="btn wax" data-act="warreel">Top 5 moments</button><button class="btn wood" data-act="warfinal">Watch the final battle</button></div>
+    <div class="row wbtns"><button class="btn wax" data-act="warcrown">👑 Crowning</button><button class="btn wood" data-act="sharewar">Share the war</button>${pw.practice ? "" : `<button class="btn wax" data-act="warreel">Top 5 moments</button><button class="btn wood" data-act="warfinal">Watch the final battle</button>`}</div>
     <div class="sec tight"><h3>Final standings</h3>${W.rank.map(row).join("")}</div>
     ${W.prizes.length ? `<div class="sec tight"><h3>War prizes</h3><div class="prizes">${W.prizes.map(([g, t, p, f]) => `<div class="prize"><span class="pg">${g}</span><span><b>${t}</b><small>${esc(lordName(p))} · ${esc(f(p))}</small></span></div>`).join("")}</div></div>` : ""}
-    <div class="row"><button class="btn" data-act="open" data-v="hall">Hall of fame</button><button class="btn wax" data-act="close">${inLobby() ? "To the Muster Hall" : "Close"}</button></div></div>`;
+    <div class="row">${pw.practice ? `<button class="btn wax" data-act="warnew">Start a new war</button><button class="btn" data-act="close">Close</button>` : `<button class="btn" data-act="open" data-v="hall">Hall of fame</button><button class="btn wax" data-act="close">${inLobby() ? "To the Muster Hall" : "Close"}</button>`}</div></div>`;
 }
 // The crowning: the war's grand finale, played once when the war results first open (and again from the Crowning button).
 // Every other lord bows in a line below a podium; trumpets; a bronze crown lands on 3rd, silver on 2nd, then after a drum roll
@@ -186,5 +206,9 @@ Object.assign(A, {
   wltab: v => { sheet.ltab = v; },
   warreel: () => startWarReel(),
   warcrown: () => warCrowning(),
-  warfinal: () => { const pw = prevWar(); if (!pw) return; const d = Object.keys(pw.battles).sort().pop(); sheet = null; watchPrevBattle(d, "play"); },
+  warfinal: () => { const pw = prevWar(); if (!pw || pw.practice) return; const d = Object.keys(pw.battles).sort().pop(); sheet = null; watchPrevBattle(d, "play"); },
+  warfinalreel: () => { const pw = prevWar(); if (!pw || pw.practice) return; const d = Object.keys(pw.battles).sort().pop(); sheet = null; watchPrevBattle(d, "reel"); },
+  warfinalrep: () => { const pw = prevWar(); if (!pw || pw.practice) return; const d = Object.keys(pw.battles).sort().pop(); sheet = { type: "report", id: d, warEnd: true }; },
+  sharewar: () => { if (typeof shareWar === "function") shareWar(); },
+  warnew: () => { sheet = { type: "warend", confirm: true }; A.newgame(); },
 });
