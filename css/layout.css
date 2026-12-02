@@ -50,13 +50,13 @@ body.inreplay .action-rail, body.inreplay .hud-float { display: none; }
   display: flex;
   align-items: center;
   gap: 3px;
-  padding: 4px;
-  border-radius: 14px;
-  background: rgba(22, 14, 8, .86);
-  border: 1.5px solid rgba(214, 164, 60, .38);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 226, 170, .18);
+  padding: 4px 5px;
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, rgba(20, 12, 6, .54), rgba(14, 9, 4, .74)),
+    url(../icons/ui/wc3/hud_bar.webp) center / 100% 100% no-repeat;
+  border: 1.5px solid rgba(214, 164, 60, .62);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .58), inset 0 1px 0 rgba(255, 226, 170, .28);
   min-width: 0;
 }
 .hud-status { flex: 1 1 auto; justify-content: space-between; }
@@ -334,13 +334,13 @@ body.inreplay .zoom { position: absolute; top: 8px; right: 8px; left: auto; }
   pointer-events: auto;
   display: grid;
   gap: 6px;
-  padding: 7px;
-  border-radius: 18px;
-  background: rgba(22, 14, 8, .9);
-  border: 1.5px solid rgba(214, 164, 60, .4);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .62), inset 0 1px 0 rgba(255, 226, 170, .2);
+  padding: 8px;
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, rgba(20, 12, 6, .52), rgba(12, 7, 3, .78)),
+    url(../icons/ui/wc3/hud_bar.webp) center / 100% 100% no-repeat;
+  border: 1.5px solid rgba(214, 164, 60, .64);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .66), inset 0 1px 0 rgba(255, 226, 170, .3);
 }
 
 /* Guided Daily Plan Strip inside the dock */
