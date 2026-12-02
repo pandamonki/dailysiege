@@ -536,13 +536,13 @@ body.inreplay .zoom { position: absolute; top: 8px; right: 8px; left: auto; }
 
 .abar {
   position: sticky;
-  bottom: 0;
+  bottom: -20px;
   z-index: 5;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin: 8px -14px -20px;
-  padding: 10px 14px 16px;
+  padding: 10px 14px 18px;
   background: var(--parchment);
   border-top: 1.5px solid var(--line-strong);
   box-shadow: 0 -6px 16px rgba(53, 32, 16, .12);
@@ -619,7 +619,7 @@ body.inreplay .zoom { position: absolute; top: 8px; right: 8px; left: auto; }
 .ugrid.trainl .ucard { padding: 4px 2px 3px; }
 .ugrid.trainl .ib, .ugrid.trainl .ib img { width: 40px; height: 40px; }
 .ugrid.trainl .ucard b { font-size: 11px; }
-.trainfoot { position: sticky; bottom: 0; background: var(--parchment); padding-bottom: 2px; z-index: 1; }
+.trainfoot { position: sticky; bottom: -20px; background: var(--parchment); margin: 0 -14px -20px; padding: 8px 14px 18px; z-index: 5; }
 .trainfoot .abar { position: static; margin-top: 8px; }
 
 /* Daily Noticeboard popover */

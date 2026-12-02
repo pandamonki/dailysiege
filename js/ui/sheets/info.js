@@ -191,7 +191,7 @@ function titleSheet() {
         <div class="pop-head"><h2>Daily Siege</h2><button class="x" data-act="titleback" aria-label="Close">✕</button></div>
         <div class="pop-list">
           <button class="btn wax big" data-act="playgo">Join current war<small>${warJoinSub()}</small></button>
-          <button class="btn wood big" data-act="open" data-v="wars">Manage wars${mw ? `<small>${mw}</small>` : ""}</button>
+          <button class="btn big" data-act="open" data-v="wars">Manage wars${mw ? `<small>${mw}</small>` : ""}</button>
           <button class="btn big" data-act="open" data-v="settings">Settings</button>
         </div>
       </div>
@@ -202,7 +202,7 @@ function menuSheet() {
   const mw = manageWarsSub();
   return head(null, "Menu", isLive() ? "Day " + DAY + " of 7" : "") + `<div class="body"><div class="pop-list">
     <button class="btn wax big" data-act="playgo">Join current war<small>${warJoinSub()}</small></button>
-    <button class="btn wood big" data-act="open" data-v="wars">Manage wars${mw ? `<small>${mw}</small>` : ""}</button>
+    <button class="btn big" data-act="open" data-v="wars">Manage wars${mw ? `<small>${mw}</small>` : ""}</button>
     <button class="btn big" data-act="open" data-v="settings">Settings</button>
     <button class="btn big" data-act="open" data-v="patch">Patch notes</button>
     <button class="btn big" data-act="wizard">Tutorial wizard</button>
