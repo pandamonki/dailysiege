@@ -30,6 +30,7 @@
   const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const randomId = n => { const abc = "abcdefghjkmnpqrstuvwxyz23456789", a = new Uint32Array(n); crypto.getRandomValues(a); return Array.from(a, x => abc[x % abc.length]).join(""); };
+  const randomCode = (n = 8) => { const abc = "abcdefghjkmnpqrstuvwxyz", a = new Uint32Array(n); crypto.getRandomValues(a); return Array.from(a, x => abc[x % abc.length]).join(""); };
   // the game's code expects error codes spelt with underscores
   const legacyErr = e => { const code = e && e.code ? String(e.code).replace(/^.*\//, "").replace(/-/g, "_") : null; return Object.assign(new Error((e && e.message) || "error"), { code, cause: e }); };
   const redraw = () => { try { if (typeof render === "function") render(); } catch (e) {} };
@@ -279,7 +280,7 @@
     if (Object.keys(patch).length) await gameRef().update(patch);
   }
   async function createGame(cfg) { // a new game, its invite code, and the host as its first member
-    const uid = DS.user.uid, gid = randomId(20), code = randomId(12), gr = fs.collection("games").doc(gid), b = fs.batch(), doc = { war: 1, inviteCode: code, maxPlayers: DEFAULT_LORDS, host: uid };
+    const uid = DS.user.uid, gid = randomId(20), code = randomCode(8), gr = fs.collection("games").doc(gid), b = fs.batch(), doc = { war: 1, inviteCode: code, maxPlayers: DEFAULT_LORDS, host: uid };
     CONFIG_KEYS.forEach(k => { if (cfg[k] !== undefined && cfg[k] !== null) doc[k] = cfg[k]; });
     b.set(gr, doc); b.set(fs.collection("invites").doc(code), { gameId: gid, createdAt: Date.now() }); b.set(gr.collection("members").doc(uid), { invite: code, at: Date.now() });
     b.set(fs.collection("users").doc(uid), { gameId: gid, games: fb.firestore.FieldValue.arrayUnion(gid) }, { merge: true });
@@ -325,6 +326,7 @@
   } };
 
   // ---------- invites and host tools ----------
+  DS.inviteCode = () => (G && G.game && G.game.inviteCode ? G.game.inviteCode : "");
   DS.inviteUrl = () => (G && G.game && G.game.inviteCode ? location.origin + "/join/" + G.game.inviteCode : location.origin + "/");
   DS.isHost = () => !!(G && G.game && DS.user && G.game.host === DS.user.uid);
   DS.removeLord = async seat => { // the host removes a lord: every account that plays that castle loses access and cannot rejoin
@@ -339,7 +341,7 @@
   };
   DS.newInvite = async () => { // replace the invite link, so an old link that got around stops working
     if (!DS.isHost()) return;
-    const old = G.game.inviteCode, code = randomId(12), b = fs.batch();
+    const old = G.game.inviteCode, code = randomCode(8), b = fs.batch();
     b.update(gameRef(), { inviteCode: code }); b.set(fs.collection("invites").doc(code), { gameId: G.id, createdAt: Date.now() }); if (old) b.delete(fs.collection("invites").doc(old));
     try { await b.commit(); say("New invite link made. The old one no longer works."); } catch (e) { say("Couldn't make a new link (" + (legacyErr(e).code || "error") + ")."); }
   };
@@ -471,10 +473,12 @@
     try { await fs.collection("users").doc(DS.user.uid).set({ gameId: gid }, { merge: true }); } catch (e) { say("Couldn't switch wars. Check your connection."); return; }
     reopen();
   };
-  DS.joinWar = link => { // paste an invite link (or its code) to join another war
-    const m = String(link || "").trim().match(/(?:\/join\/|[?&]join=|^)([A-Za-z0-9_-]{8,64})\/?$/);
-    if (!m) { say("That doesn't look like an invite link. It looks like …/join/abc123."); return; }
-    LS.set("ds.invite", m[1]); DS.wantNew = false; reopen();
+  DS.joinWar = link => { // enter an 8-letter war code (spaces/dashes ok) or paste an invite link
+    const raw = String(link || "").trim();
+    const urlM = raw.match(/(?:\/join\/|[?&]join=)([A-Za-z0-9_-]{8,64})/);
+    const clean = urlM ? urlM[1] : raw.replace(/[\s-]+/g, "").toLowerCase();
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(clean)) { say("Enter an 8-letter war code (like ABCD-EFGH) or paste an invite link."); return; }
+    LS.set("ds.invite", clean); DS.wantNew = false; reopen();
   };
   // ending, deleting and leaving (functions/lib/wars.js): each button needs a second tap, set up in the actions below
   const errMsg = e => (e && e.message) || "error";
@@ -485,7 +489,7 @@
   };
   DS.deleteWar = async () => { // the host deletes the whole game for everyone
     if (!DS.isHost() || DS.busy) return; DS.busy = "delwar"; const g = G; g.deleting = true; redraw(); // stop all saving into this war while it goes
-    try { await callServer("deleteGame", { gameId: g.id, confirm: "DELETE" }); DS.busy = null; say("The war was deleted."); DS.leaveGame(); return; } catch (e) { say("Couldn't delete the war: " + errMsg(e)); }
+    try { await callServer("deleteGame", { gameId: g.id, confirm: "DELETE" }); DS.busy = null; say("The war was deleted."); try { sheet = { type: "title" }; } catch (e) {} DS.leaveGame(); return; } catch (e) { say("Couldn't delete the war: " + errMsg(e)); }
     g.deleting = false; DS.busy = null; redraw();
   };
   DS.cleanWars = async () => { // a host removes broken leftover wars (and dead entries on their list)

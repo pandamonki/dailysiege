@@ -190,9 +190,9 @@ function titleSheet() {
       <div class="pop-card" role="dialog" aria-label="Daily Siege menu">
         <div class="pop-head"><h2>Daily Siege</h2><button class="x" data-act="titleback" aria-label="Close">✕</button></div>
         <div class="pop-list">
-          <button class="btn wax big" data-act="playgo">Join current war<small>${warJoinSub()}</small></button>
-          <button class="btn big" data-act="open" data-v="wars">Manage wars${mw ? `<small>${mw}</small>` : ""}</button>
-          <button class="btn big" data-act="open" data-v="settings">Settings</button>
+          <button class="btn wax big" data-act="playgo">${LIVE.config ? "Join current war" : "Join or create war"}<small>${warJoinSub()}</small></button>
+          <button class="btn wax big" data-act="open" data-v="wars">Manage wars${mw ? `<small>${mw}</small>` : ""}</button>
+          <button class="btn wax big" data-act="open" data-v="settings">Settings</button>
         </div>
       </div>
     </div>`;
@@ -201,11 +201,11 @@ function titleSheet() {
 function menuSheet() {
   const mw = manageWarsSub();
   return head(null, "Menu", isLive() ? "Day " + DAY + " of 7" : "") + `<div class="body"><div class="pop-list">
-    <button class="btn wax big" data-act="playgo">Join current war<small>${warJoinSub()}</small></button>
-    <button class="btn big" data-act="open" data-v="wars">Manage wars${mw ? `<small>${mw}</small>` : ""}</button>
-    <button class="btn big" data-act="open" data-v="settings">Settings</button>
-    <button class="btn big" data-act="open" data-v="patch">Patch notes</button>
-    <button class="btn big" data-act="wizard">Tutorial wizard</button>
+    <button class="btn wax big" data-act="playgo">${LIVE.config ? "Join current war" : "Join or create war"}<small>${warJoinSub()}</small></button>
+    <button class="btn wax big" data-act="open" data-v="wars">Manage wars${mw ? `<small>${mw}</small>` : ""}</button>
+    <button class="btn wax big" data-act="open" data-v="settings">Settings</button>
+    <button class="btn wax big" data-act="open" data-v="patch">Patch notes</button>
+    <button class="btn wax big" data-act="wizard">Tutorial wizard</button>
   </div></div>`;
 }
 function settingsSheet() {

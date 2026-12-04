@@ -166,10 +166,12 @@ async function watchLiveBattle(dayKey, how) {
 }
 function openReportFor(k) { try { localStorage.setItem(seenKey(), k); } catch (e) {} reportBack = k; sheet = { type: "report", id: k }; render(); queueBattlePrep(k); }
 const GAME_URL = () => { if (window.DS && DS.inviteUrl) return DS.inviteUrl(); let u = "https://claude.ai/artifact/7WwWgy4irntRjE6ep653Am"; try { if (/claude\.ai/.test(location.href)) u = location.href.split("#")[0]; } catch (e) {} return u; };
+const GAME_CODE = () => { const c = window.DS && DS.inviteCode ? DS.inviteCode() : ""; return c ? c.toUpperCase().replace(/^(.{4})(.{4})$/, "$1-$2") : ""; };
 function invitePanel(open) {
+  const code = GAME_CODE();
   return `<div class="sec lbox"><h3>Invite friends${open ? ` · ${open} seat${open === 1 ? "" : "s"} open` : ""}</h3>
-    ${window.DS ? `<ol class="muted" style="margin:0 0 8px;padding-left:20px"><li>Send your friends the link below. It's the same link for every war.</li><li>They open it on their phone and sign in once with Google or an emailed link.</li><li>They tap <b>Register</b>.</li></ol>` : `<ol class="muted" style="margin:0 0 8px;padding-left:20px"><li>${LIVE.isOwner ? "Open this page's <b>Share</b> menu and add each friend by email as an <b>Editor</b>, so they can save their orders." : "Ask the host to add your friend as an <b>Editor</b> in the page's Share menu, so they can save their orders."}</li><li>Send them the link below.</li><li>They tap <b>Play with friends</b>, see who's registered, then tap <b>Register</b>.</li></ol>`}
-    <div class="row"><button class="btn wood" data-act="copyinvite">Copy invite link</button></div></div>`;
+    ${window.DS ? `${code ? `<p>War code: <b style="letter-spacing:.08em;font-size:17px">${esc(code)}</b></p>` : ""}<ol class="muted" style="margin:0 0 8px;padding-left:20px"><li>Send your friends the war code or invite link below.</li><li>They sign in once and enter the code or open the link.</li><li>They tap <b>Register</b>.</li></ol>` : `<ol class="muted" style="margin:0 0 8px;padding-left:20px"><li>${LIVE.isOwner ? "Open this page's <b>Share</b> menu and add each friend by email as an <b>Editor</b>, so they can save their orders." : "Ask the host to add your friend as an <b>Editor</b> in the page's Share menu, so they can save their orders."}</li><li>Send them the link below.</li><li>They tap <b>Play with friends</b>, see who's registered, then tap <b>Register</b>.</li></ol>`}
+    <div class="row">${code ? `<button class="btn wood" data-act="copycode">Copy war code</button>` : ""}<button class="btn" data-act="copyinvite">Copy invite link</button></div></div>`;
 }
 function gameSheet() {
   const lines = [];
@@ -179,15 +181,16 @@ function gameSheet() {
     <p class="muted">The friends game isn't connected on this copy of the page.</p>
     <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
   if (!LIVE.configLoaded || !LIVE.playersLoaded) return head(null, "Friends Game", "Connecting…") + `<div class="body"><p class="muted">Reaching the shared game. If this takes more than a few seconds, check your connection.</p></div>`;
-  if (!LIVE.config) return head(null, "Friends Game", "No game running yet") + `<div class="body">
-    ${LIVE.isOwner ? `<p>Gather your friends for a seven-day war. You'll open registration, send the invite link, and your friends choose a hero and a banner. When registration closes the map is built and Day 1 begins. Orders lock and the battle is fought every day at:</p>
+  if (!LIVE.config) return head(null, "Join or create a war", "No active war yet") + `<div class="body">
+    ${window.DS ? `<div class="sec"><h3>Join a war</h3><p class="muted">Enter an 8-letter war code or paste an invite link from your host.</p>
+      <div class="lrow"><input id="warlink" autocomplete="off" placeholder="ABCD-EFGH or invite link" value="${esc(LIVE.warLink || "")}"><button class="btn wax small" data-act="warjoin">Join war</button></div></div>` : ""}
+    ${LIVE.isOwner ? `<div class="sec"><h3>Create a war</h3><p class="muted">Gather your friends for a seven-day war. Open registration, share the war code or invite link, and Day 1 begins when registration closes.</p>
       <label class="inline">Battle time<select id="lockhour">${[17, 18, 19, 20, 21, 22].map(h => `<option value="${h}"${h === 20 ? " selected" : ""}>${hourLabel(h)}</option>`).join("")}</select></label>
       <label class="inline">Registration closes<select id="lobbyclose">${[["0", "When I lock it in"], ["1", "In 1 hour"], ["6", "In 6 hours"], ["12", "In 12 hours"], ["24", "In 24 hours"], ["48", "In 2 days"]].map(([v, t]) => `<option value="${v}"${v === "24" ? " selected" : ""}>${t}</option>`).join("")}</select></label>
-      <p class="muted">Up to ${window.DS ? DEFAULT_LORDS : 8} lords can register${window.DS ? " (you can change the number of seats in the Muster Hall)" : ""}. Times use your time zone (${esc(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC")}). You can lock in early or change the closing time later.</p>
-      <div><button class="btn wax" data-act="startgame">Open registration</button></div>
-      <p class="muted">You'll register first, then you can invite friends from the Muster Hall.</p>`
-      : window.DS ? `<p>You're signed in, but this account isn't in a game yet.</p><p class="muted">Open the invite link your host sent you on this device and you'll be taken straight to the war.</p>` : `<p>The host hasn't started a game on this page yet.</p>`}
-    ${window.DS && DS.user ? `<div class="row"><button class="btn wood" data-act="open" data-v="wars">🏰 Your wars${(DS.wars || []).length ? ` (${DS.wars.length})` : ""}</button></div>` : ""}
+      <p class="muted">Up to ${window.DS ? DEFAULT_LORDS : 8} lords (${esc(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC")}). You can adjust seats or lock in early from the Muster Hall.</p>
+      <div><button class="btn wax" data-act="startgame">Create war</button></div></div>`
+      : !window.DS ? `<p>The host hasn't started a game on this page yet.</p>` : ""}
+    ${window.DS && DS.user && (DS.wars || []).length ? `<div class="row"><button class="btn wood" data-act="open" data-v="wars">🏰 Your wars (${DS.wars.length})</button></div>` : ""}
     <div class="row"><button class="btn" data-act="menuback">← Back</button></div>${accountLine()}</div>`;
   if (lobbyOpen(LIVE.config)) { const mineL = LIVE.players[LIVE.uid], n = lobbyLords().length, open = Math.max(0, seatCap() - n), hl = hostLabel();
     return head(null, "You're summoned to war", hl === "you" ? "You called the banners" : `${esc(hl)} has called the banners`) + `<div class="body">
@@ -273,8 +276,9 @@ function warsSheet() {
     ${W.length ? `<div class="wlist">${W.map(w => `<div class="wcard${w.current ? " on" : ""}"><div><b>${w.host === "you" ? "Your war" : `${esc(w.host)}'s war`}${w.war > 1 ? ` · war ${w.war}` : ""}</b><small>${esc(w.status)}</small></div>
       <span class="wbtns">${w.current ? `<span class="chip">Playing</span>` : `<button class="btn small wood" data-act="warswitch" data-v="${esc(w.id)}">Open</button>`}${w.host === "you" ? "" : `<button class="btn small ${LIVE.leaveArm === w.id ? "wax" : ""}" data-act="dsleave" data-v="${esc(w.id)}" ${window.DS && DS.busy ? "disabled" : ""}>${LIVE.leaveArm === w.id ? "Tap again to leave" : "Leave"}</button>`}</span></div>`).join("")}</div>
       ${W.some(w => w.host !== "you") ? `<p class="muted">Leaving takes the war off your list, and your castle is out from the next battle. You can't rejoin it. Wars you host are ended or deleted from Host tools.</p>` : ""}` : `<p class="muted">You're not in a war yet.</p>`}
-    <div class="sec"><h3>Join another war</h3><p class="muted">Paste an invite link.</p>
-      <div class="lrow"><input id="warlink" autocomplete="off" placeholder="https://…/join/…" value="${draft}"><button class="btn wax small" data-act="warjoin">Join</button></div></div>
+    <div class="sec"><h3>Join another war</h3><p class="muted">Enter an 8-letter war code or paste an invite link.</p>
+      <div class="lrow"><input id="warlink" autocomplete="off" placeholder="ABCD-EFGH or invite link" value="${draft}"><button class="btn wax small" data-act="warjoin">Join</button></div></div>
+    ${window.DS && DS.isHost() ? endTools() : ""}
     <div class="sec"><h3>Diagnostics</h3><button class="btn small" data-act="diagcopy">Copy diagnostics</button></div>${window.DS && DS.canHost ? `<div class="sec"><h3>Host another war</h3><button class="btn wood" data-act="warnew">Set up a new war</button></div><div class="sec"><h3>Tidy up</h3><button class="btn small" data-act="warclean" ${DS.busy ? "disabled" : ""}>${DS.busy === "clean" ? "Cleaning…" : "Clean up broken wars"}</button></div>` : ""}
     <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
 }

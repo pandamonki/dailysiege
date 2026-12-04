@@ -15,6 +15,7 @@ const A = {
   testnext: () => { if (gameMode !== "practice") setMode("practice"); A.nextday(); sheet = null; render(); },
   playgo: () => { if (LIVE.db && LIVE.uid && LIVE.players && LIVE.players[LIVE.uid] && LIVE.config) { if (gameMode !== "friends") setMode("friends"); if (isLive() || inLobby()) { menuOrigin = "menu"; sheet = null; render(); return; } } open("game"); },
   copyinvite: () => { const u = GAME_URL(); const fb = () => toast("Copy this link: " + u); try { navigator.clipboard.writeText(u).then(() => toast("Invite link copied."), fb); } catch (e) { fb(); } },
+  copycode: () => { const c = GAME_CODE(); if (!c) return; const fb = () => toast("War code: " + c); try { navigator.clipboard.writeText(c).then(() => toast("War code copied: " + c), fb); } catch (e) { fb(); } },
   mode: v => { setMode(v); sheet = null; },
   startgame: () => { const h = +(document.getElementById("lockhour") || {}).value || 20, n = +(document.getElementById("lobbyclose") || {}).value || 0; createGame(h, n); },
   lobbyhero: () => { showHeroPick(() => { save(); renderLobby(); }); },
