@@ -68,7 +68,8 @@
 .lcard.me { border: 2px solid var(--azure); background: rgba(43, 95, 168, .12); }
 .lcard span { display: grid; min-width: 0; } .lcard b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lcard small { color: var(--ink-soft); font-size: 12px; }
 .lban { width: 30px; height: 40px; image-rendering: pixelated; } .lhero { width: 36px; height: 36px; image-rendering: pixelated; }
-.lrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--line); }
+.lrow { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--line); }
+.lrow input { flex: 1 1 180px; min-width: 180px; }
 .hlist { display: grid; gap: 9px; }
 .hcard { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 11px; align-items: center; text-align: left; padding: 10px 12px; border: 2px solid var(--wood-dark); border-radius: 14px; background: linear-gradient(180deg, var(--parchment), var(--parchment-2)); color: var(--ink); cursor: pointer; font: inherit; box-shadow: var(--shadow-sm); }
 .hcard.on { background: linear-gradient(180deg, #fff7df, var(--parchment)); border-color: var(--gold); box-shadow: 0 0 0 2.5px var(--gold-hi), 0 8px 20px rgba(0, 0, 0, .42); }
