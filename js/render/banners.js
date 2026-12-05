@@ -36,6 +36,22 @@ function bannerURL(b, color, w = 72, h = 96) {
   const id = JSON.stringify(b || {}) + color + w; if (BAN_URL[id]) return BAN_URL[id];
   const cv = document.createElement("canvas"); cv.width = w; cv.height = h; paintBanner(cv.getContext("2d"), b, color, 3, 3, w - 6, h - 6); return (BAN_URL[id] = cv.toDataURL());
 }
+function lordBanner(pid) {
+  if (typeof isLive === "function" && isLive()) {
+    const b = typeof bannerOfUid === "function" ? bannerOfUid(pid) : null;
+    if (b) return b;
+    const rv = typeof RIVALS !== "undefined" && RIVALS.find(x => x.id === pid);
+    return (rv && rv.banner) || null;
+  }
+  if (pid === "you") return (typeof S !== "undefined" && S && S.banner) || null;
+  const rv = typeof RIVALS !== "undefined" && RIVALS.find(x => x.id === pid);
+  return (rv && rv.banner) || null;
+}
+function crestMark(pid, color, cls = "bcrest", b = null) {
+  const ban = b || lordBanner(pid);
+  const col = color || (typeof isLive === "function" && isLive() ? teamColour(pid) : pid === "you" ? MY_COLOR : (((typeof RIVALS !== "undefined" && RIVALS.find(x => x.id === pid)) || {}).color || "#888"));
+  return `<img class="${cls}" alt="" src="${bannerURL(ban, col, 36, 48)}">`;
+}
 
 // The wax seal on sealed orders, as pixel art: a blob of wax in the lord's colour with two drips, a pressed ring and their initials (one or two letters)
 const SEAL_FONT = { A: "01110100011000111111100011000110001", B: "11110100011111010001100011000111110", C: "01110100011000010000100001000101110", D: "11110100011000110001100011000111110", E: "11111100001111010000100001000011111", F: "11111100001111010000100001000010000", G: "01110100011000010111100011000101111", H: "10001100011111110001100011000110001", I: "01110001000010000100001000010001110", J: "00111000100001000010100101001001100", K: "10001100101110010010100101000110001", L: "10000100001000010000100001000011111", M: "10001110111010110001100011000110001", N: "10001110011010110011100011000110001", O: "01110100011000110001100011000101110", P: "11110100011000111110100001000010000", Q: "01110100011000110001101011001001101", R: "11110100011000111110101001001010001", S: "01111100001000001110000010000111110", T: "11111001000010000100001000010000100", U: "10001100011000110001100011000101110", V: "10001100011000110001100010101000100", W: "10001100011000110101101011101110001", X: "10001100010101000100010101000110001", Y: "10001100010101000100001000010000100", Z: "11111000010001000100010001000011111" };

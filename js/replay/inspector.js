@@ -99,7 +99,7 @@ function dockHTML(src, opts = {}) {
     bot = `<div class="ud-note">${esc(note)}<br><span>Soldiers fight on their own, so there are no skills or items to watch.</span></div>`;
   }
   return `<div class="ud-top"><div class="ud-por" style="--c:${color}">${por}${m.lvl ? `<div class="ud-lv" id="udlv">${m.lvl}</div>` : ""}</div>
-    <div class="ud-id"><div class="ud-nm"><b>${esc(title)}</b><small>${role}</small>${src.follow != null && m.kind === "champ" ? (followIdx() === src.follow && replay.auto ? `<span class="ud-fol on">🎥 Following</span>` : `<button class="btn small ud-fol" data-act="rfollow" data-v="${src.follow}">🎥 Follow</button>`) : ""}</div><div class="ud-sub"><i style="background:${color}"></i>${esc(who)}<span class="ud-st" id="udst"></span></div>
+    <div class="ud-id"><div class="ud-nm"><b>${esc(title)}</b><small>${role}</small>${src.follow != null && m.kind === "champ" ? (followIdx() === src.follow && replay.auto ? `<span class="ud-fol on">🎥 Following</span>` : `<button class="btn small ud-fol" data-act="rfollow" data-v="${src.follow}">🎥 Follow</button>`) : ""}</div><div class="ud-sub">${crestMark(m.pid, color, "bcrest", m.banner)}${esc(who)}<span class="ud-st" id="udst"></span></div>
     <div class="ud-bar" id="udbar"><i></i><span></span></div>${opts.actions || (src.xp && m.kind === "champ" ? `<div class="ud-xp" id="udxp" data-act="dtip" data-v="s:xp"><i></i><span></span></div>` : "")}</div></div>
     <div class="ud-stats">${dockStats(m)}</div>${bot}`;
 }

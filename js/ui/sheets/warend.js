@@ -82,7 +82,7 @@ function warEndSheet() {
   if (!pw.practice) markWarEndSeen();
   const W = warSummary(pw), [a, b, c] = W.rank, open = sheet.lord, max = Math.max(1, ...W.rank.flatMap(p => p.daily));
   const step = (p, place) => p ? `<div class="pod pod${place}"><img class="pdh" alt="" src="${spriteURL("c-" + (p.cls || "warrior"), p.color)}"><b>${esc(lordName(p))}</b><small>${p.pts} pts</small><div class="pdb" style="--c:${p.color || "#888"}"><span>${place}</span></div></div>` : `<div class="pod pod${place} empty"></div>`;
-  const row = (p, i) => `<button class="wrow${open === p.pid ? " on" : ""}${p.pid === LIVE.uid || p.pid === "you" ? " me" : ""}" data-act="wlord" data-v="${esc(p.pid)}"><span class="rk">${i + 1}</span><i class="sw" style="background:${p.color || "#888"}"></i><span class="nm"><b>${esc(lordName(p))}</b><small>${p.cls ? esc(CLASSES[p.cls].name) : ""}</small></span>
+  const row = (p, i) => `<button class="wrow${open === p.pid ? " on" : ""}${p.pid === LIVE.uid || p.pid === "you" ? " me" : ""}" data-act="wlord" data-v="${esc(p.pid)}"><span class="rk">${i + 1}</span>${crestMark(p.pid, p.color || "#888", "bcrest", p.plan && p.plan.banner)}<span class="nm"><b>${esc(lordName(p))}</b><small>${p.cls ? esc(CLASSES[p.cls].name) : ""}</small></span>
       <span class="spark">${p.daily.map(v => `<i style="height:${Math.max(6, Math.round(v / max * 100))}%" title="${v}"></i>`).join("")}</span><span class="pt">${p.pts}</span></button>
     ${open === p.pid ? lordWeekHTML(p) : ""}`;
   return head(null, pw.practice ? "Practice war is won" : `War ${W.war} is won`, a ? `${esc(lordName(a))} takes the crown with ${a.pts} points` : "") + `<div class="body warend">

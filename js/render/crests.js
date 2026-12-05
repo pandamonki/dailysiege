@@ -2,6 +2,8 @@
 // and a ring to hang it from. It sits above allied castles and heroes in the replay and heads each alliance on the muster screen. When
 // the alliance breaks, the crest cracks along the lines between lords and the pieces fall away.
 const CREST_ANIMALS = ["wolf", "eagle", "lion", "bear", "stag", "boar"];
+const CREST_LABELS = { wolf: "Wolf", eagle: "Eagle", lion: "Lion", bear: "Bear", stag: "Stag", boar: "Boar" };
+const crestName = animal => "Alliance of the " + (CREST_LABELS[animal] || "Wolf");
 const crestMir = pts => pts.concat(pts.slice().reverse().map(([x, y]) => [24 - x, y])); // a head is drawn as one half and mirrored, so it is symmetrical
 const crestPoly = pts => "M" + pts.map(p => p.join(" ")).join("L") + "Z";
 const CREST_PATHS = {

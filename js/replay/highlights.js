@@ -260,8 +260,9 @@ function standingsAnim(R, done) {
   const rows = R.order.map(pid => { const r = R.results.find(x => x.pid === pid) || {}, b = R.board[pid] || 0; return { pid, color: r.color || (R.colors || {})[pid] || "#888", before: b, gain: r.points || 0, after: b + (r.points || 0) }; });
   const was = rows.slice().sort((a, b) => b.before - a.before || (a.pid < b.pid ? -1 : 1)), now = rows.slice().sort((a, b) => b.after - a.after || (was.indexOf(a) - was.indexOf(b)));
   const H = 46, el = document.createElement("div"); el.className = "standfx";
+  const banOf = pid => ((R.meta || []).find(m => m.kind === "castle" && m.pid === pid) || {}).banner || null;
   el.innerHTML = `<div class="sbox"><div class="st-t">The week's standings</div><div class="st-s">Today's points join each lord's total</div>
-    <div class="st-list" style="height:${rows.length * H}px">${was.map((x, i) => `<div class="st-row${x.pid === R.me ? " me" : ""}" data-p="${esc(x.pid)}" style="top:${i * H}px"><span class="st-rk">${i + 1}</span><i style="background:${x.color}"></i><b class="st-n">${esc(x.pid === R.me ? "You" : N(x.pid))}</b><span class="st-g">${x.gain ? "+" + x.gain : "+0"}</span><span class="st-p">${x.before}</span><span class="st-m"></span></div>`).join("")}</div>
+    <div class="st-list" style="height:${rows.length * H}px">${was.map((x, i) => `<div class="st-row${x.pid === R.me ? " me" : ""}" data-p="${esc(x.pid)}" style="top:${i * H}px"><span class="st-rk">${i + 1}</span>${crestMark(x.pid, x.color, "bcrest", banOf(x.pid))}<b class="st-n">${esc(x.pid === R.me ? "You" : N(x.pid))}</b><span class="st-g">${x.gain ? "+" + x.gain : "+0"}</span><span class="st-p">${x.before}</span><span class="st-m"></span></div>`).join("")}</div>
     <button class="btn wax" id="stgo">Continue →</button></div>`;
   document.body.appendChild(el);
   const rowEl = pid => el.querySelector(`.st-row[data-p="${CSS.escape(pid)}"]`), fast = matchMedia("(prefers-reduced-motion: reduce)").matches;

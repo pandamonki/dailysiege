@@ -17,9 +17,9 @@ function warFinale(R, N) {
   const moved = {}; rank.forEach((pid, i) => { if (through3[pid]) moved[pid] = through3[pid] - (i + 1); });
   const prizes = [["Kingslayer", top(sum(r => r.castles)), n => `${n} castle${n === 1 ? "" : "s"} taken`], ["Oathbreaker", top(sum(r => r.treachery)), n => `${n} betrayal${n === 1 ? "" : "s"}`], ["Hero hunter", top(sum(r => r.kills)), n => `${n} heroes slain`],
     ["Best day", top(best), n => `${n} points in one battle`], ["Day winner", top(wins), n => `${n} day${n === 1 ? "" : "s"} won`], ["Most improved", top(moved), n => `up ${n} place${n === 1 ? "" : "s"} since day 3`]].filter(x => x[1]);
-  const medal = ["🥇", "🥈", "🥉"], col = pid => (R.results.find(r => r.pid === pid) || {}).color || "#888";
+  const medal = ["🥇", "🥈", "🥉"], col = pid => (R.results.find(r => r.pid === pid) || {}).color || "#888", ban = pid => ((R.meta || []).find(m => m.kind === "castle" && m.pid === pid) || {}).banner || null;
   return `<div class="sec finale"><h3>⚔ The war is won</h3>
-    ${rank.slice(0, 3).map((pid, i) => `<div class="place${pid === R.me ? " me" : ""}"><span class="ord">${medal[i]}</span><i style="background:${col(pid)}"></i><span><b>${esc(N(pid))}</b>${i === 0 ? `<br><span class="muted">Winner of the war</span>` : ""}</span><span class="pts">${tot[pid] || 0}<small>points</small></span></div>`).join("")}
+    ${rank.slice(0, 3).map((pid, i) => `<div class="place${pid === R.me ? " me" : ""}"><span class="ord">${medal[i]}</span>${crestMark(pid, col(pid), "bcrest", ban(pid))}<span><b>${esc(N(pid))}</b>${i === 0 ? `<br><span class="muted">Winner of the war</span>` : ""}</span><span class="pts">${tot[pid] || 0}<small>points</small></span></div>`).join("")}
     ${prizes.length ? `<h3 style="margin-top:10px">War prizes</h3><ul class="pacts">${prizes.map(([t, [pid, n], f]) => `<li><b>${t}</b> · ${esc(N(pid))}${pid === R.me ? " (you)" : ""} <span class="muted">· ${f(n)}</span></li>`).join("")}</ul>` : ""}</div>`;
 }
 function resultsSheet() {
@@ -45,9 +45,10 @@ function resultsSheet() {
     goldLine += `<div class="stat"><b>${tot >= 0 ? "+" : ""}${tot}</b><span>gold tomorrow (${bi} base${cb ? `, ${cb} from your castle` : ""}${cu ? `, ${cu} catch-up` : ""}${dow ? `, ${dow > 0 ? "+" : ""}${dow} dowries` : ""} and spoils)</span></div>`;
   }
   const v2 = replay.day ? balV2For(replay.day) : true, wt = (replay.day ? pickV1For(replay.day) : pickV1Now()) ? (DAY_WEIGHT_PICK[dayNo] || 1) : dayWeight(v2, dayNo), finale = isLive() && replay.day && dayNo === 7 && R.week ? warFinale(R, N) : "";
+  const banOf = pid => ((R.meta || []).find(m => m.kind === "castle" && m.pid === pid) || {}).banner || null;
   const board = R.board ? (() => { const after = { ...R.board }; R.results.forEach(r => after[r.pid] = (after[r.pid] || 0) + r.points);
     return R.order.slice().sort((a, b) => after[b] - after[a]).map((pid, i) => { const r = R.results.find(x => x.pid === pid), was = rankMap(R.board, R.order)[pid], move = was ? was - (i + 1) : 0;
-      return `<div class="place${pid === R.me ? " me" : ""}"><span class="ord">${i + 1}</span><i style="background:${r.color}"></i><span><b>${esc(N(pid))}</b>${move ? ` <span class="${move > 0 ? "up" : "down"}">${move > 0 ? "▲" : "▼"}${Math.abs(move)}</span>` : ""}<br><span class="muted">+${r.points} today</span></span><span class="pts">${after[pid]}<small>points</small></span></div>`; }).join(""); })() : "";
+      return `<div class="place${pid === R.me ? " me" : ""}"><span class="ord">${i + 1}</span>${crestMark(pid, r.color, "bcrest", banOf(pid))}<span><b>${esc(N(pid))}</b>${move ? ` <span class="${move > 0 ? "up" : "down"}">${move > 0 ? "▲" : "▼"}${Math.abs(move)}</span>` : ""}<br><span class="muted">+${r.points} today</span></span><span class="pts">${after[pid]}<small>points</small></span></div>`; }).join(""); })() : "";
   return head(null, R.rehearsal ? `Day ${dayNo} Rehearsal` : `Day ${dayNo} Recap`, `The fighting lasted ${fmt(R.duration)}`) + `<div class="body">
     ${R.rehearsal ? `<p class="twistnote">A rehearsal: your current orders against what you know of your rivals. Nothing here counts toward the war.</p>` : ""}
     <div class="verdict"><b>${me.place === 1 ? (R.team ? "Victory, together" : "Victory") : ord(me.place) + " of " + R.results.length}</b><span class="muted">${R.team ? "Allies won the Daily Siege together. " : ""}${R.rehearsal ? `Would score ${me.points} point${me.points === 1 ? "" : "s"}` : `${me.points} point${me.points === 1 ? "" : "s"} toward this week's leaderboard`}</span></div>
@@ -58,14 +59,14 @@ function resultsSheet() {
       ${goldLine}
     </div>
     ${personalReport(R)}
-    <div class="sec mvp"><h3>Hero of the day</h3><div class="spread"><span><i class="sw" style="background:${R.colors[mvp]}"></i><b>${esc(N(mvp))}</b> · ${CLASSES[R.results.find(r => r.pid === mvp).cls].name}</span>
+    <div class="sec mvp"><h3>Hero of the day</h3><div class="spread"><span>${crestMark(mvp, R.colors[mvp], "bcrest", banOf(mvp))}<b>${esc(N(mvp))}</b> · ${CLASSES[R.results.find(r => r.pid === mvp).cls].name}</span>
       <span class="muted">${Math.round(mv.dealt).toLocaleString()} damage · ${mv.kills} kills${mv.healed > 200 ? ` · ${Math.round(mv.healed)} healed` : ""}</span></div></div>
     ${moments.length ? `<div class="sec"><h3>Key moments</h3><ol class="moments">${moments.map(m => `<li><button data-act="rjump" data-v="${m.a.toFixed(1)}"><span class="mt">${fmt(m.h.t)}</span><span><b>${esc(m.title)}</b><br><span class="muted">${esc(m.sub)}</span></span></button></li>`).join("")}</ol></div>` : ""}
     ${finale}
     ${diplomacySection(R)}
     ${pactLines.length ? `<div class="sec"><h3>Pacts</h3><ul class="pacts">${pactLines.join("")}</ul></div>` : ""}
     ${board ? `<div class="sec"><h3>${isLive() ? "This week's leaderboard" : "Test leaderboard"}</h3>${board}</div>` : ""}
-    <div class="sec"><h3>Final placings</h3>${R.results.map(r => `<div class="place${r.pid === R.me ? " me" : ""}"><span class="ord">${ord(r.place)}</span><i style="background:${r.color}"></i><span><b>${esc(N(r.pid))}</b> · ${CLASSES[r.cls].name}<br><span class="muted">${r.fellAt != null ? `Castle fell at ${fmt(r.fellAt)}` : "Still standing"}${r.survivor ? " · hero survived +1" : ""}</span></span><span class="pts">${r.points}<small>${r.kills} kills · ${r.castles} castles</small></span></div>`).join("")}
+    <div class="sec"><h3>Final placings</h3>${R.results.map(r => `<div class="place${r.pid === R.me ? " me" : ""}"><span class="ord">${ord(r.place)}</span>${crestMark(r.pid, r.color, "bcrest", banOf(r.pid))}<span><b>${esc(N(r.pid))}</b> · ${CLASSES[r.cls].name}<br><span class="muted">${r.fellAt != null ? `Castle fell at ${fmt(r.fellAt)}` : "Still standing"}${r.survivor ? " · hero survived +1" : ""}</span></span><span class="pts">${r.points}<small>${r.kills} kills · ${r.castles} castles</small></span></div>`).join("")}
     ${wt > 1 ? `<p class="muted"><b>Points ×${wt} today</b></p>` : ""}</div>
     <div class="row"><button class="btn wood" data-act="rrestart">Watch full replay</button>${isLive() ? "" : `<button class="btn" data-act="lab">Battle stats</button>`}<button class="btn wax" data-act="rexit">Back to planning</button></div></div>`;
 }

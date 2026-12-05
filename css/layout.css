@@ -564,6 +564,7 @@ body.inreplay .zoom { position: absolute; top: 8px; right: 8px; left: auto; }
 .alrow .alx { grid-column: 1 / -1; }
 .alrow.fl { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; justify-content: space-between; }
 .alrow.fl .alx { flex-basis: 100%; }
+.alacts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-left: auto; }
 
 .sheet .gshot img { max-height: 72vh; }
 #wiz .wiz-card { max-height: calc(100vh - 90px); overflow-y: auto; }
