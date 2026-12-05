@@ -17,9 +17,9 @@ function warFinale(R, N) {
   const moved = {}; rank.forEach((pid, i) => { if (through3[pid]) moved[pid] = through3[pid] - (i + 1); });
   const prizes = [["Kingslayer", top(sum(r => r.castles)), n => `${n} castle${n === 1 ? "" : "s"} taken`], ["Oathbreaker", top(sum(r => r.treachery)), n => `${n} betrayal${n === 1 ? "" : "s"}`], ["Hero hunter", top(sum(r => r.kills)), n => `${n} heroes slain`],
     ["Best day", top(best), n => `${n} points in one battle`], ["Day winner", top(wins), n => `${n} day${n === 1 ? "" : "s"} won`], ["Most improved", top(moved), n => `up ${n} place${n === 1 ? "" : "s"} since day 3`]].filter(x => x[1]);
-  const medal = ["🥇", "🥈", "🥉"], col = pid => (R.results.find(r => r.pid === pid) || {}).color || "#888", ban = pid => ((R.meta || []).find(m => m.kind === "castle" && m.pid === pid) || {}).banner || null;
+  const ord3 = ["1st", "2nd", "3rd"], col = pid => (R.results.find(r => r.pid === pid) || {}).color || "#888", ban = pid => ((R.meta || []).find(m => m.kind === "castle" && m.pid === pid) || {}).banner || null;
   return `<div class="sec finale"><h3>⚔ The war is won</h3>
-    ${rank.slice(0, 3).map((pid, i) => `<div class="place${pid === R.me ? " me" : ""}"><span class="ord">${medal[i]}</span>${crestMark(pid, col(pid), "bcrest", ban(pid))}<span><b>${esc(N(pid))}</b>${i === 0 ? `<br><span class="muted">Winner of the war</span>` : ""}</span><span class="pts">${tot[pid] || 0}<small>points</small></span></div>`).join("")}
+    ${rank.slice(0, 3).map((pid, i) => `<div class="place${pid === R.me ? " me" : ""}"><span class="ord"><span class="rk-c r${i + 1}">${ord3[i]}${rankCrownSVG(i + 1)}</span></span>${crestMark(pid, col(pid), "bcrest", ban(pid))}<span><b>${esc(N(pid))}</b>${i === 0 ? `<br><span class="muted">Winner of the war</span>` : ""}</span><span class="pts">${tot[pid] || 0}<small>points</small></span></div>`).join("")}
     ${prizes.length ? `<h3 style="margin-top:10px">War prizes</h3><ul class="pacts">${prizes.map(([t, [pid, n], f]) => `<li><b>${t}</b> · ${esc(N(pid))}${pid === R.me ? " (you)" : ""} <span class="muted">· ${f(n)}</span></li>`).join("")}</ul>` : ""}</div>`;
 }
 function resultsSheet() {

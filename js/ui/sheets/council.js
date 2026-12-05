@@ -309,15 +309,20 @@ function allyHistory() {
     if (ev.length) out.push({ day: r.day, ev }); prevEnd = r.end; prevFeuds = prevFeuds.concat(r.feuds); });
   return out.reverse();
 }
+// consistent outlined alliance card: crest + leader-based name + optional right action + member crest chips underneath
+function allianceCardHTML(title, sub, lords, animal, me, rightHTML = "", noteHTML = "") {
+  const nm = p => esc(p.id === me ? "You" : p.name), chip = p => `<span class="tm">${crestMark(p.id, p.color, "bcrest", p.banner)}${nm(p)}</span>`;
+  const mine = lords.some(p => p.id === me);
+  return `<div class="ateam${mine ? " mine" : ""}"><div class="ateam-hd">${crestSVG(lords.map(p => p.color || "#888"), animal, 28, null, true)}<div class="ateam-tx"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ""}</div>${rightHTML ? `<span class="ateam-act">${rightHTML}</span>` : ""}</div><div class="ateam-mems">${lords.map(chip).join("")}</div>${noteHTML}</div>`;
+}
 // one line of the alliance history, with each lord as a crest chip (the Allies screen and the Daily Noticeboard)
 function allyLineFn(byId, me) {
   const nm = p => esc(p.id === me ? "You" : p.name), chip = p => `<span class="tm">${crestMark(p.id, p.color, "bcrest", p.banner)}${nm(p)}</span>`;
   const who = id => byId[id] ? chip(byId[id]) : `<span class="tm">A lord</span>`;
   const list = ids => ids.length > 1 ? ids.slice(0, -1).map(who).join(", ") + " and " + who(ids[ids.length - 1]) : ids.map(who).join("");
-  const allyLine = e => { const an = e.animal || crestAnimals([{ ids: e.ids }])[0].animal;
-    const cr = crestSVG(e.ids.map(id => (byId[id] && byId[id].color) || "#888"), an, 20, null, true);
-    return `${cr} ${list(e.ids)} formed the <b>${esc(crestName(an))}</b>`; };
-  return e => e.kind === "ally" ? allyLine(e) : e.kind === "part" ? `✋ ${who(e.ids[0])} and ${who(e.ids[1])} parted ways` : e.kind === "final" ? "⚑ Every pact ended for the final day" : e.kind === "wolf" ? `🐺 ${list(e.ids)} fought as the lone wolf` : e.known ? `💣 ${who(e.ids[0])} betrayed ${who(e.ids[1])}` : `💣 ${who(e.ids[0])} and ${who(e.ids[1])} fell out in a betrayal`;
+  const allyCard = e => { const an = e.animal || crestAnimals([{ ids: e.ids }])[0].animal, lords = e.ids.map(id => byId[id] || { id, name: "A lord", color: "#888" });
+    return allianceCardHTML(allianceTitle(lords[0].name), "New alliance", lords, an, me); };
+  return e => e.kind === "ally" ? allyCard(e) : e.kind === "part" ? `✋ ${who(e.ids[0])} and ${who(e.ids[1])} parted ways` : e.kind === "final" ? "⚑ Every pact ended for the final day" : e.kind === "wolf" ? `🐺 ${list(e.ids)} fought as the lone wolf` : e.known ? `💣 ${who(e.ids[0])} betrayed ${who(e.ids[1])}` : `💣 ${who(e.ids[0])} and ${who(e.ids[1])} fell out in a betrayal`;
 }
 // the alliance changes at the last battle fought: [] when nothing changed, null before the first battle
 function lastAllyChanges() {
@@ -331,7 +336,7 @@ function knownAlliancesHTML() {
   const betrayer = (a, b) => { const e = hist.flatMap(h => h.ev).find(x => x.kind === "betray" && x.known && x.ids.includes(a.id) && x.ids.includes(b.id)); return e ? [byId[e.ids[0]], byId[e.ids[1]]] : null; };
   const v2 = allyV2Now(), wolf = v2 && alone.length === 1 && teams.length > 0, foes = teams.reduce((n, t) => n + t.lords.length, 0);
   return `<div class="sec"><h3>Alliances in the war</h3>
-    ${teams.length ? `<div class="agrid">${teams.map(t => `<div class="ateam${t.lords.some(p => p.id === me) ? " mine" : ""}"><div class="ateam-hd">${crestSVG(t.lords.map(p => p.color || "#888"), t.animal, 28, null, true)}<div><b>${esc(crestName(t.animal))}</b><small>${t.lords.some(p => p.id === me) ? "Your alliance · " : ""}${t.lords.length} lords</small></div></div><div>${t.lords.map(chip).join("")}</div>${t.whole ? "" : `<p class="muted anote">Not all of them are allied to each other, so some of their armies still fight.</p>`}</div>`).join("")}</div>` : `<p class="muted">No alliances stand right now. Everyone is on their own.</p>`}
+    ${teams.length ? `<div class="agrid">${teams.map(t => allianceCardHTML(allianceTitle(t.lords[0].name), `${t.lords.some(p => p.id === me) ? "Your alliance · " : ""}${t.lords.length} lords`, t.lords, t.animal, me, "", t.whole ? "" : `<p class="muted anote">Not all of them are allied to each other, so some of their armies still fight.</p>`)).join("")}</div>` : `<p class="muted">No alliances stand right now. Everyone is on their own.</p>`}
     ${alone.length ? `<div class="ateam solo"><small>Standing alone${wolf ? " · lone wolf" : ""}</small><div>${alone.map(chip).join("")}</div></div>` : ""}
     ${wolf ? `<p class="note gold"><b>🐺 ${nm(alone[0])} — Lone Wolf</b> (+${Math.round(foes * LONE_WOLF_STEP * 100)}% damage & health vs ${foes} allied lords).</p>` : ""}
     ${feuds.length ? `<div class="ateam solo"><small>Bad blood · +20% damage to each other, never allies again</small><div>${feuds.map(([a, b]) => { const bt = betrayer(a, b); return `<span class="tm">${bt ? `${chip(bt[0])} betrayed ${chip(bt[1])}` : `${chip(a)} ⚔ ${chip(b)}`}</span>`; }).join("")}</div></div>` : ""}</div>
@@ -340,9 +345,12 @@ function knownAlliancesHTML() {
 function alliancesDiplomacyTab() {
   const fin = pactsEndToday(), today = planDayKey(), inc = RIVALS.map(r => ({ r, o: incomingOffer(r) })).filter(x => x.o);
   const sent = Object.keys(S.offers).map(id => RIVALS.find(r => r.id === id)).filter(Boolean), carried = carriedPartners();
-  const free = RIVALS.filter(r => !S.offers[r.id] && !carried.includes(r.id));
-  const { teams } = knownAlliances(), teamOf = id => teams.find(t => t.lords.some(p => p.id === id));
-  const nmI = id => esc((RIVALS.find(x => x.id === id) || {}).name || "your ally"), meId = allyLords().me;
+  const free = RIVALS.filter(r => !S.offers[r.id] && !carried.includes(r.id)), freeIds = new Set(free.map(r => r.id));
+  const { teams } = knownAlliances(), meId = allyLords().me;
+  const joinTeams = allyV2Now() ? teams.filter(t => !t.lords.some(p => p.id === meId) && t.lords.some(p => freeIds.has(p.id))) : [];
+  const inJoinTeam = new Set(joinTeams.flatMap(t => t.lords.map(p => p.id)));
+  const soloFree = free.filter(r => !inJoinTeam.has(r.id));
+  const nmI = id => esc((RIVALS.find(x => x.id === id) || {}).name || "your ally");
   const groupNote = id => { if (!allyV2Now()) return ""; const theirs = allyGroup(id).filter(x => x !== id), mine = allyGroup(meId).filter(x => x !== meId);
     return (theirs.length ? ` They're allied with ${theirs.map(nmI).join(" and ")}: every member must accept you.` : "") + (mine.length ? ` Your ally ${mine.map(nmI).join(" and ")} must invite them too.` : ""); };
   const sentRow = r => { const o = S.offers[r.id], draft = o.day === today;
@@ -350,14 +358,19 @@ function alliancesDiplomacyTab() {
       <span class="alacts">${draft ? `<span class="stepper"><button class="btn small" data-act="ogold" data-k="${r.id}" data-v="-1" ${dis()}>−</button><b>${o.gold}g</b><button class="btn small" data-act="ogold" data-k="${r.id}" data-v="1" ${dis()}>+</button></span><button class="btn small" data-act="uninvite" data-k="${r.id}" ${dis()}>Withdraw</button>`
         : `<span class="chip weak">Pending · ${o.gold}g</span>`}</span>
       <small class="muted alx">${draft ? "Sent tonight." : "Awaiting reply."}${groupNote(r.id)}</small></div>`; };
+  const joinCard = t => { const full = t.lords.length + allyGroup(meId).length > BLOC_MAX, need = t.lords.filter(p => !S.offers[p.id]).length;
+    const act = full ? `<span class="chip weak">Full</span>` : `<button class="btn small ally" data-act="invite" data-k="${t.lords[0].id}" ${dis(sent.length + need > MAX_INVITES)}>Request to join</button>`;
+    return allianceCardHTML(allianceTitle(t.lords[0].name), `${t.lords.length} lords`, t.lords, t.animal, meId, act); };
   if (fin) return `<p class="muted">Final day: every pact has ended. Only one banner can win.</p>`;
   return `${finalToday() ? `<p class="twistnote">Final day: pacts hold into tonight's battle, then break when your alliance is the last standing.</p>` : ""}
     ${inc.length ? `<div class="sec tight"><h3>Invitations to you <span class="cnt">${inc.length}</span></h3>${inc.map(({ r, o }) => `<div class="alrow fl"><span class="who">${crestMark(r.id, r.color)}<b>${esc(r.name)}</b><small class="inc">${o.gold ? o.gold + "g dowry" : "no dowry"}</small></span>
       <span class="alacts">${o.reply ? `<span class="chip ${o.reply === "accept" ? "ok" : "weak"}">${o.reply === "accept" ? "Accepted" : "Declined"}</span><button class="btn small" data-act="ireply" data-k="${r.id}" data-v="${o.reply === "accept" ? "reject" : "accept"}" ${dis()}>Change</button>` : `<button class="btn small wax" data-act="ireply" data-k="${r.id}" data-v="accept" ${dis()}>Accept</button><button class="btn small" data-act="ireply" data-k="${r.id}" data-v="reject" ${dis()}>Decline</button>`}</span>${allyAnswersHTML(r.id)}</div>`).join("")}</div>` : ""}
     ${carried.length ? pactHTML() : ""}
     ${sent.length ? `<div class="sec tight"><h3>Your open invitations <span class="cnt">${sent.length}/${MAX_INVITES}</span></h3>${sent.map(sentRow).join("")}</div>` : ""}
-    <div class="sec tight"><h3>Invite a lord <span class="cnt${sent.length >= MAX_INVITES ? "" : " ok"}">${sent.length}/${MAX_INVITES}</span></h3>${free.map(r => { const full = allyV2Now() && allyGroup(r.id).length + allyGroup(meId).length > BLOC_MAX, tm = allyV2Now() ? teamOf(r.id) : null;
-      return `<div class="alrow fl"><span class="who">${crestMark(r.id, r.color)}<b>${esc(r.name)}</b>${tm ? `<small class="inc">${esc(crestName(tm.animal))}</small>` : ""}</span>${full ? `<span class="chip weak">Full</span>` : `<button class="btn small ally" data-act="invite" data-k="${r.id}" ${dis(sent.length >= MAX_INVITES)}>Invite</button>`}</div>`; }).join("") || `<p class="muted">Everyone is allied or invited.</p>`}</div>`;
+    <div class="sec tight"><h3>Invite a lord <span class="cnt${sent.length >= MAX_INVITES ? "" : " ok"}">${sent.length}/${MAX_INVITES}</span></h3>
+      ${joinTeams.length ? `<div class="agrid alteams">${joinTeams.map(joinCard).join("")}</div>` : ""}
+      ${soloFree.map(r => `<div class="alrow fl"><span class="who">${crestMark(r.id, r.color)}<b>${esc(r.name)}</b></span><button class="btn small ally" data-act="invite" data-k="${r.id}" ${dis(sent.length >= MAX_INVITES)}>Invite</button></div>`).join("")}
+      ${!joinTeams.length && !soloFree.length ? `<p class="muted">Everyone is allied or invited.</p>` : ""}</div>`;
 }
 function alliancesOverviewTab() {
   return pactsEndToday() ? `<p class="muted">Final day: every pact has ended.</p>` : knownAlliancesHTML();

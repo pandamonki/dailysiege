@@ -2,8 +2,15 @@
 // and a ring to hang it from. It sits above allied castles and heroes in the replay and heads each alliance on the muster screen. When
 // the alliance breaks, the crest cracks along the lines between lords and the pieces fall away.
 const CREST_ANIMALS = ["wolf", "eagle", "lion", "bear", "stag", "boar"];
-const CREST_LABELS = { wolf: "Wolf", eagle: "Eagle", lion: "Lion", bear: "Bear", stag: "Stag", boar: "Boar" };
-const crestName = animal => "Alliance of the " + (CREST_LABELS[animal] || "Wolf");
+function allianceTitle(leaderName) {
+  const clean = String(leaderName || "a lord").replace(/\s*\(Bot\)\s*$/i, "").trim();
+  return !clean || clean === "You" ? "Your Alliance" : "Alliance of " + clean;
+}
+const RANK_CROWN_TONE = { 1: ["#ffd34d", "#a87a10"], 2: ["#e4e8ec", "#7d858c"], 3: ["#d98b4a", "#7a4418"] };
+function rankCrownSVG(rank) {
+  const t = RANK_CROWN_TONE[rank]; if (!t) return "";
+  return `<svg class="rk-crown" viewBox="0 0 24 18" width="18" height="14" aria-hidden="true"><path d="M2 15.5 L2 5.5 L7 10.5 L12 2.5 L17 10.5 L22 5.5 L22 15.5 Z" fill="${t[0]}" stroke="#2a1a0c" stroke-width="1.8" stroke-linejoin="round"/><rect x="2.8" y="12.6" width="18.4" height="2.4" fill="${t[1]}"/><circle cx="12" cy="10.2" r="1.6" fill="#c0392b"/></svg>`;
+}
 const crestMir = pts => pts.concat(pts.slice().reverse().map(([x, y]) => [24 - x, y])); // a head is drawn as one half and mirrored, so it is symmetrical
 const crestPoly = pts => "M" + pts.map(p => p.join(" ")).join("L") + "Z";
 const CREST_PATHS = {
