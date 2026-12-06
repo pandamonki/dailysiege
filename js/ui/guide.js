@@ -13,49 +13,49 @@
 // keys: one line per numbered box in the shot. mode: "tour" or "book" to show the page in only one of them.
 const GUIDE = [
   { id: "basics", name: "Basics", pages: [
-    { t: "Welcome, m'lord", p: "I am Aldric, your steward. Your friends have declared war. Every evening all the armies march out and fight at once, by themselves. You don't steer the battle: you prepare for it. The war lasts seven days." },
-    { t: "Each day", p: "Plan: spend gold, place your army, level your hero and pick your targets. Then seal your orders. The battle is fought at the set time, and you watch it next time you open the game." },
-    { mode: "book", t: "Your screen", p: "Everything you plan with is on one screen.", shot: "plan",
-      keys: ["The top row: day, gold, your army, the leaderboard and options", "The map: your castle, your army and your rivals", "The unit strip: details of whatever you tap", "The menus: Base, Army, Hero, Orders and Allies", "Seal your orders when you're ready"] },
-    { mode: "tour", sel: ".topchips", t: "The top row", p: "Day and countdown, gold, your army, the leaderboard, last night's report and options. Every page has a small i in its corner that says what it's for." },
-    { mode: "tour", sel: "#map", t: "The map", p: "Drag to move, pinch to zoom. The home button brings you back to your castle. Your army stands on the glowing ground round it. Nothing can walk through trees." },
-    { mode: "tour", sel: ".pdock", t: "The unit strip", p: "Tap a soldier, a castle or a rival to see it here. Tap the strip for full details." },
-    { sel: ".sealbar", t: "Seal your orders", p: "When you're ready, seal. The seal screen checks your plan and lets you rehearse the battle. You can change your orders and seal again until the timer runs out." },
+    { t: "Welcome, m'lord", p: "I am Aldric, your steward. Over seven days, every evening all armies march out and fight automatically. You don't steer the battle — you plan for it." },
+    { t: "Each day", p: "Spend gold, place your army, level your hero, and pick your targets before sealing orders. Watch the replay next time you open the game." },
+    { mode: "book", t: "Your screen", p: "Everything you need is on one screen.", shot: "plan",
+      keys: ["Top bar: day, gold, army, ultimate, Rank, Log, and Menu", "Map: your castle, Guard and Front zones, and rivals", "Unit strip: stats and actions for whatever you tap", "Today checklist and menus: Base, Army, Hero, Orders, Allies", "Seal your orders when ready"] },
+    { mode: "tour", sel: ".topchips", t: "The top bar", p: "Day, gold, army count, ultimate status, Rank, Log, and Menu. Every menu page has an i button in its header for exact rules." },
+    { mode: "tour", sel: "#map", t: "The map", p: "Drag to pan, pinch to zoom, and tap Home to return. Guard tiles round your castle defend home; Front tiles march on your targets." },
+    { mode: "tour", sel: ".pdock", t: "The unit strip", p: "Tap any soldier, hero, castle, defence, or rival to see its stats and quick actions here." },
+    { sel: ".sealbar", t: "Seal your orders", p: "Check the Today strip and seal checklist, rehearse if you like, then press the seal. You can edit and re-seal until lock." },
   ] },
   { id: "army", name: "Army", pages: [
-    { sel: '#cmdbar [data-act="opencastle"][data-v="keep"]', act: ["opencastle", "keep"], ring: "#sheet .tabs", t: "Base", p: "Upgrade your castle for more health, more gold each day and stronger soldiers. Unlock reinforcement waves that march out later in the battle. Under Defences, build walls, traps and towers." },
-    { sel: '#cmdbar [data-act="opencastle"][data-v="recruit"]', act: ["opencastle", "recruit"], ring: "#sheet .tabs", t: "Army", p: "Recruit soldiers and train them to make them stronger. Four start on the map, and more join in the waves you unlock." },
-    { sel: '.topchips [data-act="opencastle"][data-v="recruit"]', t: "Placing soldiers", p: "The shield counts your soldiers on the map. New recruits wait in a strip under the map: tap one, then tap a glowing tile. Tap a soldier on the map to move it." },
+    { sel: '#cmdbar [data-act="opencastle"][data-v="keep"]', act: ["opencastle", "keep"], ring: "#sheet .tabs", t: "Base", p: "Upgrade your castle for more health, daily gold, and stronger units. Unlock reinforcement waves here, and build walls, traps, and towers under Defences." },
+    { sel: '#cmdbar [data-act="opencastle"][data-v="recruit"]', act: ["opencastle", "recruit"], ring: "#sheet .tabs", t: "Army", p: "Recruit soldiers, train them to level 3, and manage your field guard and reinforcement waves in Deploy." },
+    { sel: '.topchips [data-act="opencastle"][data-v="recruit"]', t: "Placing soldiers", p: "Up to 4 soldiers start on the map — Guard tiles defend your castle, Front tiles attack your targets. Tap a waiting recruit, then a glowing tile, or tap any unit to move it." },
   ] },
   { id: "hero", name: "Hero", pages: [
-    { sel: '#cmdbar [data-act="openhero"]', act: ["openhero", "abilities"], ring: "#sheet .tabs", t: "Your hero", p: "Your champion for the week. It levels up as enemies fall near it, and each level gives a skill point to spend. The ultimate opens at level 12." },
-    { sel: "#shopbtn", act: ["shop"], ring: "#sheet .shopg", t: "The shop", p: "The bag of gold on the edge of the map is the shop. Your hero can carry 6 items. Tap one to read what it does, then Buy." },
+    { sel: '#cmdbar [data-act="openhero"]', act: ["openhero", "abilities"], ring: "#sheet .tabs", t: "Your hero", p: "Gains 3–4 levels per battle (1 skill point each). Spend 1 point in your base skill to unlock all three trees; ultimates open at level 12. Skills cast automatically." },
+    { sel: "#shopbtn", act: ["shop"], ring: "#sheet .shopg", t: "The shop", p: "Tap Shop on the map edge to buy up to 6 hero items. Tap any item to inspect it, or sell owned items for half price." },
   ] },
   { id: "battle", name: "Battle", pages: [
-    { sel: '#cmdbar [data-act="openorders"][data-v="ord"]', act: ["openorders", "ord"], ring: "#sheet .tabs", t: "Orders", p: "Strategy: pick one to three targets in order and your army's plan. Combat: who each group fights first. Rituals: when your ultimate fires." },
-    { t: "The battleground", p: "The hill in the middle of the map is worth fighting for.", shot: "hill", keys: ["Heroes standing on the hill earn extra experience and gold, so expect company"] },
-    { t: "Scoring", p: "Each battle ranks every lord, and the higher you finish the more points you get. Slaying heroes and taking castles add more. The most points after seven days wins the war." },
-    { t: "The morning report", p: "Next time you open the game, last night's report is waiting.", shot: "report",
-      keys: ["Where you finished, with the points, gold and levels you won", "Watch the whole battle, or just the highlights", "How every lord did. Tap one to look closer"] },
-    { t: "Watching the battle", p: "The replay plays the battle back.", shot: "replay",
-      keys: ["The camera follows your hero. Tap any soldier or hero to see it", "Play, pause and change speed, or open the report and stats"] },
+    { sel: '#cmdbar [data-act="openorders"][data-v="ord"]', act: ["openorders", "ord"], ring: "#sheet .tabs", t: "Orders", p: "Strategy: pick 1–3 targets and your Front plan (each beats another for +25% damage). Combat: set Army temper and target priorities. Rituals: arm your ultimate and weekly blessing." },
+    { t: "The battleground", p: "The central hill is worth fighting for.", shot: "hill", keys: ["Heroes on the hill earn +25% gold and XP; holding it longest scores +2 points"] },
+    { t: "Scoring", p: "Score points for placement, hero kills, castles razed, hill control, survival, and contracts. Days 5–7 count 1.5×. Most points after seven days wins." },
+    { t: "The morning report", p: "Last night's results wait when you next open the game.", shot: "report",
+      keys: ["Your finish, points, gold, and hero levels gained", "Watch the replay, highlights, or share the day", "Every lord's results — tap one for details"] },
+    { t: "Watching the battle", p: "Replay the battle or jump straight to highlights.", shot: "replay",
+      keys: ["Camera follows your hero; tap any fighter or castle to inspect", "Play, pause, speed, or open stats and report"] },
   ] },
   { id: "rivals", name: "Allies", pages: [
-    { t: "Contracts and twists", p: "Each day you can take one contract for bonus points and gold. Each day also has a twist. Tap the ! above the map for the Daily Noticeboard: the twist, alliance news, and buttons to pick your contract and targets.", shot: "contracts",
-      keys: ["Today's three contracts: easy, hard and one aimed at a rival", "Today's twist"] },
-    { sel: '#cmdbar [data-act="openorders"][data-v="alli"]', act: ["openorders", "alli"], ring: "#sheet .sec", t: "Allies", p: "Nobody is allied at the start. You invite a lord, they answer the next day, and the alliance starts at the next battle. Up to 3 lords can ally, and everyone must agree. Allies left standing share the top places." },
+    { t: "Contracts and twists", p: "Take one daily contract for bonus points and gold. Tap the ! Today button on the map for the twist, alliance news, and quick links.", shot: "contracts",
+      keys: ["Three daily contracts: easy, hard, and rival", "Today's twist"] },
+    { sel: '#cmdbar [data-act="openorders"][data-v="alli"]', act: ["openorders", "alli"], ring: "#sheet .sec", t: "Allies", p: "No one starts allied. Up to 3 lords can ally if everyone agrees; winning allies share top places (on Day 7, the last alliance breaks so one lord wins)." },
     { t: "Sending an invitation", p: "Open Allies and tap Invite next to a lord.", shot: "invite",
-      keys: ["Your invitation, with an optional gold dowry. It's only paid if they accept", "Change your mind before the battle with Withdraw", "Invite another lord"] },
-    { t: "Answering an invitation", p: "When a lord invites you, it pops up when you next plan.", shot: "answer",
-      keys: ["Accept or decline. Any dowry is paid to you if you accept", "Or decide later, in Allies"] },
-    { t: "Joining an alliance", p: "Up to 3 lords can ally, and a new lord joins only if everyone in the alliance accepts.", shot: "group",
-      keys: ["Each member of your alliance, whether they've accepted, and whether the new lord joins tonight", "Your own answer"] },
-    { t: "Breaking and betrayal", p: "Each day you choose what happens to an alliance.", shot: "betray",
-      keys: ["Keep it, break it cleanly, or betray them", "Choose the moment. Your hero blows up half their keep, and they will remember"] },
-    { t: "The lone wolf", p: "When only one lord is left outside every alliance, they fight on alone with a boost.", shot: "wolf",
-      keys: ["Every alliance in the war", "The lords standing alone", "The lone wolf gets 10% more damage and health for each allied lord"] },
-    { t: "Mercenary camp", p: "From day 4 you can bid for mercenaries. Bids are secret, and the highest bidder gets the group for one battle.", shot: "camp",
-      keys: ["A new, stronger group arrives every day", "The other groups for hire", "Your bid. You only pay if you win"] },
+      keys: ["Optional gold dowry, paid only if they accept", "Withdraw before the battle if you change your mind", "Invite another lord (up to 2 open invites)"] },
+    { t: "Answering an invitation", p: "Incoming offers pop up when you next plan.", shot: "answer",
+      keys: ["Accept or decline (any dowry is paid on accept)", "Or decide later in Allies"] },
+    { t: "Joining an alliance", p: "Up to 3 lords can ally, and everyone in the alliance must accept.", shot: "group",
+      keys: ["Each member's vote — all must accept", "Your own answer"] },
+    { t: "Disbanding and betrayal", p: "Decide each day whether to keep, disband, or betray an alliance.", shot: "betray",
+      keys: ["Keep, Disband (takes effect next battle), or Betray one or all allies", "Pick when your hero bombs their keep for half its health"] },
+    { t: "The lone wolf", p: "If only one lord stands outside all alliances, they gain a battle boost.", shot: "wolf",
+      keys: ["Every active alliance", "Lords standing alone", "Lone Wolf bonus: +10% damage and health per allied lord"] },
+    { t: "Mercenary camp", p: "From Day 4, place a sealed bid on one mercenary band per day. Hired bands march out 10 seconds into battle.", shot: "camp",
+      keys: ["Today's new, stronger headliner group", "Regular groups for hire", "Your sealed bid (paid only if you win)"] },
   ] },
 ];
 const guidePages = mode => GUIDE.flatMap(c => c.pages.filter(p => !p.mode || p.mode === mode).map(p => Object.assign({ ch: c.id }, p)));
@@ -116,6 +116,6 @@ function guideSheet() {
   return head(null, "How to play", first ? `Basics · page ${k + 1} of ${n}` : `${ch.name} · page ${k + 1} of ${n}`) + `<div class="body">
     ${first ? "" : guideTabsHTML(ch.id, true)}<h3>${esc(pg.t)}</h3><p>${esc(pg.p)}</p>${guideShotHTML(pg)}
     <div class="dots">${dots}</div>
-    ${first && !next ? `<p class="muted">The rest of the guide is in Options, under How to play.</p>` : ""}
+    ${first && !next ? `<p class="muted">The rest of the guide is in Menu → Tutorial wizard.</p>` : ""}
     <div class="row"><button class="btn" data-act="gpage" data-v="-1" ${i === 0 ? "disabled" : ""}>← Back</button>${next ? `<button class="btn wood" data-act="gpage" data-v="1">${next}</button>` : `<button class="btn wax" data-act="gdone">${first ? "Choose my hero →" : "Got it"}</button>`}${first ? `<button class="btn small" data-act="gdone">Skip</button>` : ""}</div></div>`;
 }

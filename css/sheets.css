@@ -614,7 +614,11 @@ body.pdx .ud-tip { bottom: calc(308px + env(safe-area-inset-bottom, 0px) + 8px);
 .sheet header .hbtn { margin-left: auto; flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid rgba(214, 164, 60, .45); background: rgba(255, 232, 184, .09); color: var(--gold-hi); font: italic 700 14px/1 var(--f-body, serif); opacity: .9; cursor: pointer; padding: 0; } .sheet header .hbtn:hover, .sheet header .hbtn.on { opacity: 1; background: rgba(214, 164, 60, .25); border-color: var(--gold-hi); }
 .sheet header .hbtn + .x { margin-left: 4px; } .sheet header .gchip + .hbtn { margin-left: 8px; }
 .helpwrap { position: relative; height: 0; z-index: 5; }
-.helpbox { position: absolute; left: 10px; right: 10px; top: 6px; display: block; text-align: left; padding: 8px 12px; border: 1px solid rgba(90,58,32,.5); border-left: 4px solid var(--gold, #c9962f); border-radius: 6px; background: #f6ecc9; box-shadow: 0 6px 16px rgba(0,0,0,.35); font: inherit; font-size: 14px; line-height: 1.35; color: var(--ink); cursor: pointer; } .helpbox b { display: block; font-family: var(--f-display); font-weight: 400; font-size: 16px; color: var(--wax); } .helpbox span { display: block; margin-top: 2px; }
+.helpbox { position: absolute; left: 10px; right: 10px; top: 6px; display: block; width: calc(100% - 20px); max-height: 62vh; overflow-y: auto; text-align: left; padding: 10px 12px; border: 1px solid rgba(90,58,32,.5); border-left: 4px solid var(--gold, #c9962f); border-radius: 6px; background: #f6ecc9; box-shadow: 0 6px 16px rgba(0,0,0,.35); font: inherit; font-size: 13.5px; line-height: 1.38; color: var(--ink); cursor: pointer; }
+.helpbox > b { display: block; font-family: var(--f-display); font-weight: 400; font-size: 16px; color: var(--wax); margin-bottom: 2px; }
+.helpbox .hh { display: block; margin-top: 7px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--wax); }
+.helpbox .hp { display: block; margin-top: 2px; }
+.helpbox .hclose { display: block; margin-top: 7px; font-size: 11px; color: var(--ink-soft); text-align: right; }
 .tabs.scrolltabs.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .sgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 14px; } .sgrid > div { display: flex; justify-content: space-between; gap: 8px; padding: 5px 2px; border-bottom: 1px dashed rgba(90,58,32,.35); font-size: 15px; } .sgrid span { color: var(--ink-soft); } .sgrid b { font-variant-numeric: tabular-nums; }
 /* Today: twist, contracts, rehearsal */
