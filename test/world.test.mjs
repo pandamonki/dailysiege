@@ -199,7 +199,7 @@ test("from HERO_V3_FROM the day is fought with skill trees: plans carry the tree
   } finally { sim.run('HERO_V3_FROM = "2099-01-01"'); }
 });
 
-test("from the new supply rules, a bot fields at most 4 soldiers and fills only the waves a player could have unlocked", () => {
+test("from the new supply rules, a bot fields at most 6 soldiers and fills only the waves a player could have unlocked", () => {
   const W = botWorld(1, 3);
   for (let n = 0; n < 7; n++) {
     const day = addDays(D1, n), bot = buildBattleInputs(W, day).plans.find(p => p.pid === "bot_1");

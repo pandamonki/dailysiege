@@ -63,7 +63,7 @@ practice games always stamp all of them (`js/sim/plans.js`).
 
 ## Soldiers
 
-- Bought with gold, trained up to level 3 (each level +30% health and attack). Up to 4 start on the field; up to 3
+- Bought with gold, trained up to level 3 (each level +30% health and attack). Up to 6 start on the field; up to 3
   reinforcement waves (unlocked for 60, 100 and 150 gold) hold 3 more each and march out later in the battle.
 - **Every soldier starts every battle at full health.** (Older text that says fallen soldiers come back at half health
   is out of date.)
@@ -295,7 +295,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   wave is due and will rush out as soon as the wait ends.
 - The castle guard you pick on the Deploy tab is extra: every castle still keeps its own free guard. The picked guard
   gets no bonus stats; it just stays near the castle and defends instead of attacking.
-- The top soldier chip counts every soldier you own (field and waves) out of all your room: 4 on the field plus 3 for
+- The top soldier chip counts every soldier you own (field and waves) out of all your room: 6 on the field plus 3 for
   each unlocked wave.
 - A lord is knocked out when their castle falls; their army fights on without a base.
 - **Sudden death** at 3 minutes if more than one side is left (from 19 Nov, `sdV2`):

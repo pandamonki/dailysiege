@@ -11,7 +11,7 @@ const slotCost = n => SLOT_COSTS[Math.min(n, SLOT_COSTS.length - 1)];
 const TEST_MODE = true;
 const DAY_MS = 864e5;
 let SUPPLY_V2_FROM = "2026-11-16"; const supplyV2For = d => String(d) >= SUPPLY_V2_FROM;
-const FIELD_MAX = 4, WAVE_UNLOCK_COSTS = [60, 100, 150];
+const FIELD_MAX = 6, WAVE_UNLOCK_COSTS = [60, 100, 150];
 
 // ---- castle tiers, walls, shop items, hero levelling, gold ----
 const CASTLE_TIERS = [

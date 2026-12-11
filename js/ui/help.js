@@ -2,13 +2,13 @@
 // right at the top of the page body. One place for all the wording, so the pages stay consistent.
 
 const HELP = {
-  recruit: ["Recruit", "Buy soldiers with gold. Higher castle tiers unlock stronger types. Up to 4 start on the map; extras fill your unlocked reinforcement waves."],
+  recruit: ["Recruit", "Buy soldiers with gold. Higher castle tiers unlock stronger types. Up to 6 start on the map; extras fill your unlocked reinforcement waves."],
   garrison: ["Train", [
     ["Training", "Train soldiers up to level 3 (+30% health and attack per level). Level 2 costs 30% of their price; level 3 costs 40%."],
     ["Selling", "Tap any soldier to compare stats, train it, or sell it for part of its cost."],
   ]],
   deployment: ["Deployment", [
-    ["Field & guard", "Up to 4 soldiers start on the map. The first slot is your castle guard, who stays home alongside the castle's free guard."],
+    ["Field & guard", "Up to 6 soldiers start on the map. The first slot is your castle guard, who stays home alongside the castle's free guard."],
     ["Waves", "Unlock up to 3 waves (60, 100, 150 gold), each adding 3 slots and a free Footman. Each wave leaves on its trigger or deadline (0:45, 1:30, 2:15), clears nearby enemies, then joins your Front."],
     ["Emergency rush", "Ticked waves rush out when your castle drops below 75%, 50%, or 25% health. Every wave waits at least 20 seconds after the last."],
   ]],
