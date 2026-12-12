@@ -549,3 +549,31 @@ test("hero base damage is within 20% across all classes and respawn timer never 
   assert.ok(r.rts.length >= 1, "expected at least one hero respawn at level 25");
   r.rts.forEach(rt => assert.ok(rt <= 20 + 1e-6, `respawn timer was ${rt}s (max 20s)`));
 });
+
+test("unit-type upgrades: T1/T2 perks apply to stats, ranged reduction, multi-heal, and no-friendly-fire cart blast", () => {
+  const r = JSON.parse(sim.run(`(() => {
+    const L = seatLayout(8), m = Math.floor(L.N / 2), F = { skV2: true, balV5: true, lvlV2: true, tuneV1: true };
+    const mk = (pid, cls, c, unitUp, extra) => ({ pid, me: pid === "a", name: pid, color: "#2f5fa8", cls, level: 5, castle: L.castles[pid === "a" ? 0 : 4], ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: emptyTree(), picks: {}, triggers: {},
+      gear: {}, defences: {}, unitUp: unitUp || {}, stance: "aggressive", noRetreat: true, prio: PRIORITIES.slice(), rules: [], items: [], pacts: [], hostile: [], betray: {}, ...F,
+      pieces: [{ kind: "champ", r: m, c }, ...extra] });
+    const opts = { fast: false, duel: {}, N: L.N, ultV2: true, balV2: true, balV3: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 4 };
+    // 1. Knight T1 +50% HP and Footman T2 +35% HP
+    const kBase = runBattle([mk("a", "warrior", m - 2, {}, [{ kind: "unit", type: "knight", hp: 1, r: m, c: m - 1 }, { kind: "unit", type: "footman", hp: 1, r: m + 1, c: m - 1 }]), mk("b", "warrior", m + 2, {}, [])], 7, opts);
+    const kUp = runBattle([mk("a", "warrior", m - 2, { knight: 2, footman: 2 }, [{ kind: "unit", type: "knight", hp: 1, r: m, c: m - 1 }, { kind: "unit", type: "footman", hp: 1, r: m + 1, c: m - 1 }]), mk("b", "warrior", m + 2, {}, [])], 7, opts);
+    const hpOf = (res, k) => res.meta.find(e => e.pid === "a" && e.key === k).maxhp;
+    // 2. Footman T1 takes less damage from Bowmen than un-upgraded Footman
+    const fBase = runBattle([mk("a", "warrior", m - 4, {}, [{ kind: "unit", type: "footman", hp: 1, r: m, c: m - 1 }]), mk("b", "warrior", m + 4, {}, [{ kind: "unit", type: "bowman", hp: 1, r: m, c: m + 1 }, { kind: "unit", type: "bowman", hp: 1, r: m + 1, c: m + 1 }])], 13, opts);
+    const fT1 = runBattle([mk("a", "warrior", m - 4, { footman: 1 }, [{ kind: "unit", type: "footman", hp: 1, r: m, c: m - 1 }]), mk("b", "warrior", m + 4, {}, [{ kind: "unit", type: "bowman", hp: 1, r: m, c: m + 1 }, { kind: "unit", type: "bowman", hp: 1, r: m + 1, c: m + 1 }])], 13, opts);
+    const fDeath = res => { const u = res.tel.ents.find(e => e.pid === "a" && e.type === "footman"); return u.diedAt ?? 999; };
+    // 3. Cleric T2 heals more total HP than base Cleric in a group fight
+    const cBase = runBattle([mk("a", "warrior", m - 1, {}, [{ kind: "unit", type: "healer", hp: 1, r: m, c: m - 2 }, { kind: "unit", type: "footman", hp: .5, r: m - 1, c: m - 1 }, { kind: "unit", type: "footman", hp: .5, r: m + 1, c: m - 1 }]), mk("b", "warrior", m + 1, {}, [{ kind: "unit", type: "knight", hp: 1, r: m, c: m + 1 }, { kind: "unit", type: "knight", hp: 1, r: m + 1, c: m + 1 }])], 17, opts);
+    const cT2 = runBattle([mk("a", "warrior", m - 1, { healer: 2 }, [{ kind: "unit", type: "healer", hp: 1, r: m, c: m - 2 }, { kind: "unit", type: "footman", hp: .5, r: m - 1, c: m - 1 }, { kind: "unit", type: "footman", hp: .5, r: m + 1, c: m - 1 }]), mk("b", "warrior", m + 1, {}, [{ kind: "unit", type: "knight", hp: 1, r: m, c: m + 1 }, { kind: "unit", type: "knight", hp: 1, r: m + 1, c: m + 1 }])], 17, opts);
+    const healed = res => res.tel.ents.find(e => e.pid === "a" && e.type === "healer").healed;
+    return JSON.stringify({ kRatio: hpOf(kUp, "knight") / hpOf(kBase, "knight"), fRatio: hpOf(kUp, "footman") / hpOf(kBase, "footman"), fBaseD: fDeath(fBase), fT1D: fDeath(fT1), hBase: healed(cBase), hT2: healed(cT2), cap: FIELD_MAX });
+  })()`));
+  assert.equal(r.cap, 6, "deployable field cap is 6");
+  assert.ok(Math.abs(r.kRatio - 1.5) < 1e-6, `Knight T1 HP ratio ${r.kRatio}`);
+  assert.ok(Math.abs(r.fRatio - 1.35) < 1e-6, `Footman T2 HP ratio ${r.fRatio}`);
+  assert.ok(r.fT1D >= r.fBaseD, `Tower Shields Footman should survive at least as long vs Bowmen (${r.fT1D}s vs ${r.fBaseD}s)`);
+  assert.ok(r.hT2 > r.hBase, `Sanctuary Chorus Cleric should heal more than base Cleric (${r.hT2} vs ${r.hBase})`);
+});

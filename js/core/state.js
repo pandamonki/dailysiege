@@ -10,20 +10,20 @@ function freshState() {
     gold: 420, cls: "mage",
     ranks: { a1: 1, a2: 1, a3: 0, ult: 0 }, tree: emptyTree(), picks: {},
     triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[3], ult: TRIGGERS[0] },
-    owned: [{ id: "u1", type: "footman", lvl: 2, hp: .6 }, { id: "u2", type: "bowman", lvl: 1, hp: 1 }],
+    owned: [{ id: "u1", type: "footman", hp: .6 }, { id: "u2", type: "bowman", hp: 1 }],
     slots: SLOT_START, traps: [],
     place: defaultPlace(["u1", "u2"]),
     stance: "opportunist", prio: PRIORITIES.slice(), rules: [],
     diplo: Object.fromEntries(RIVALS.map(r => [r.id, { rel: r.id === "p1" ? "ally" : "neutral", betray: "Never", clues: [] }])),
     locked: false,
-    gear: { weapon: 1, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 },
+    gear: { weapon: 1, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, unitUp: {},
     castle: 1, items: [], walls: [], banner: defaultBanner(), pairs: [], pactAct: {}, pactWhen: {}, xp: 0,
   };
 }
 function newPlayerState() {
   return { gold: 300, cls: "warrior", ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: emptyTree(), picks: {}, triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] },
     owned: [], slots: SLOT_START, traps: [], place: defaultPlace([]), stance: "skirmish", prio: PRIORITIES.slice(), rules: [],
-    diplo: {}, locked: false, phase: "muster", gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 },
+    diplo: {}, locked: false, phase: "muster", gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, unitUp: {},
     castle: 1, items: [], walls: [], banner: defaultBanner(), pairs: [], pactAct: {}, pactWhen: {}, xp: 0, lvl: 1, gain: 0, ob: 1 };
 }
 function defaultPlace(ids) {
@@ -49,6 +49,6 @@ function save() { if (typeof inLobby === "function" && inLobby()) { queueSave(fa
 function initState() {
   try { S = JSON.parse(localStorage.getItem(STORE)) || freshState(); } catch (e) { S = freshState(); }
   migrateS(S);
-  S.gear = S.gear || { weapon: 0, armour: 0, charm: 0 }; S.defences = S.defences || { walls: 0, tower: 0 };
+  S.gear = S.gear || { weapon: 0, armour: 0, charm: 0 }; S.defences = S.defences || { walls: 0, tower: 0 }; S.unitUp = S.unitUp || {};
   sanitizePlace(); ensureDip(); window.__stateReady = true;
 }

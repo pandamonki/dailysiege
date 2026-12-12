@@ -1,23 +1,68 @@
 // Soldiers and traps: shop data, battle stats, body sizes
 
 const UNITS = {
-  footman: { name: "Footman", cost: 100, hp: 380, atk: 13, note: "Tough blocker. Slows whatever it fights, and is hard to push past." },
-  bowman:  { name: "Bowman",  cost: 120, hp: 150,  atk: 16, note: "Ranged hero-hunter: +30% damage to heroes." },
-  knight:  { name: "Knight",  cost: 240, hp: 420, atk: 30, note: "Heavy armour. Slow." },
-  healer:  { name: "Cleric",  cost: 140, hp: 200,  atk: 10,  note: "Heals nearby units." },
-  raider:  { name: "Raider",  cost: 140, hp: 230, atk: 30, note: "Fast. Hits castles hard." },
-  mage:    { name: "Battle Mage", cost: 180, hp: 170, atk: 27, note: "Casts from a distance. Each bolt also splashes half its damage on enemies next to the target." },
-  sniper:  { name: "Dwarven Sniper", cost: 220, hp: 170, atk: 48, note: "Slow, deadly shots from very far away. Great against light targets and heroes, poor against heavy armour." },
-  ram:     { name: "Battering Ram", cost: 300, hp: 750, atk: 125, note: "Pushes slowly at castles and ignores soldiers. Hits castles hard, taking about 5 seconds to bring down a tier 1 castle, then moves on to the next one. Very tough.", engine: true },
-  cart:    { name: "Powder Cart", cost: 300, hp: 240, atk: 0, note: "Rolls very slowly at a castle and blows up, enough to flatten a tier 1 castle. The blast hurts every soldier nearby, friend or foe, and also goes off if the cart is destroyed. Can't be trained.", noUpgrade: true, engine: true },
+  footman: { name: "Footman", cost: 120, hp: 380, atk: 13, note: "Tough blocker. Slows whatever it fights, and is hard to push past." },
+  bowman:  { name: "Bowman",  cost: 150, hp: 150,  atk: 16, note: "Ranged hero-hunter: +30% damage to heroes." },
+  knight:  { name: "Knight",  cost: 340, hp: 420, atk: 30, note: "Heavy armour. Slow." },
+  healer:  { name: "Cleric",  cost: 180, hp: 200,  atk: 10,  note: "Heals nearby units." },
+  raider:  { name: "Raider",  cost: 190, hp: 230, atk: 30, note: "Fast. Hits castles hard." },
+  mage:    { name: "Battle Mage", cost: 240, hp: 170, atk: 27, note: "Casts from a distance. Each bolt also splashes half its damage on enemies next to the target." },
+  sniper:  { name: "Dwarven Sniper", cost: 300, hp: 170, atk: 48, note: "Slow, deadly shots from very far away. Great against light targets and heroes, poor against heavy armour." },
+  ram:     { name: "Battering Ram", cost: 360, hp: 750, atk: 125, note: "Pushes slowly at castles and ignores soldiers. Hits castles hard, taking about 5 seconds to bring down a tier 1 castle, then moves on to the next one. Very tough.", engine: true },
+  cart:    { name: "Powder Cart", cost: 340, hp: 240, atk: 0, note: "Rolls very slowly at a castle and blows up, enough to flatten a tier 1 castle. The blast hurts every soldier nearby, friend or foe, and also goes off if the cart is destroyed.", engine: true },
   tower:   { name: "Archer Tower Lv1", cost: 150, hp: 270, atk: 15, note: "A stationary defender. Upgrade it to Archer Tower Lv2.", tower: true, noUpgrade: true },
-  catapult: { name: "Catapult", cost: 300, hp: 450, atk: 110, note: "Very slow. Sets up two tiles from a castle, then hurls boulders at it. Hits castles hard from a distance, but cannot fight soldiers, so guard it.", engine: true },
+  catapult: { name: "Catapult", cost: 360, hp: 450, atk: 110, note: "Very slow. Sets up two tiles from a castle, then hurls boulders at it. Hits castles hard from a distance, but cannot fight soldiers, so guard it.", engine: true },
 };
-const UNIT_LVL_GAIN = .3; // each soldier level adds this share of base health and attack
-const UNIT_TRAIN_COST = [.3, .4]; // training to level 2 and to level 3 costs this share of the soldier's price
-const trainCost = (type, lvl) => Math.round(UNITS[type].cost * (UNIT_TRAIN_COST[lvl - 1] || 0)); // gold to train a level-lvl soldier one level up
 const UNIT_TIER = { tower: 1, footman: 1, bowman: 1, knight: 3, raider: 2, healer: 2, mage: 2, sniper: 3, ram: 3, cart: 3, catapult: 3 }; // castle tier that unlocks each soldier
-const UNIT_LVL_TIER = [1, 1, 1]; // soldiers can be trained to any level at any castle tier; only weapon and armour upgrades are gated
+// Unit-type upgrades: two tactical tiers per recruitable unit type, applying to every soldier of that type (field, waves, and free wave Footmen).
+const UNIT_UPGRADES = {
+  footman:  {
+    t1: { name: "Tower Shields", cost: 140, tier: 1, desc: "Take 30% less damage from ranged attacks." },
+    t2: { name: "Phalanx Pin", cost: 220, tier: 2, desc: "+35% max health and slow aura rises from 35% to 50%." },
+  },
+  bowman:   {
+    t1: { name: "Bodkin Arrows", cost: 160, tier: 1, desc: "Attacks ignore 50% of target armour." },
+    t2: { name: "Double Shot", cost: 250, tier: 2, desc: "Every 3rd attack fires a bonus arrow for 75% damage." },
+  },
+  healer:   {
+    t1: { name: "Twin Prayer", cost: 180, tier: 2, desc: "Heals 2 wounded allies per pulse instead of 1." },
+    t2: { name: "Sanctuary Chorus", cost: 280, tier: 3, desc: "Heals 3 wounded allies and grants 15% damage reduction for 2s." },
+  },
+  raider:   {
+    t1: { name: "Torch & Plunder", cost: 180, tier: 2, desc: "+40% bonus damage to castles, walls, and towers." },
+    t2: { name: "Pillager's Rush", cost: 280, tier: 3, desc: "+25% attack speed and 20% lifesteal." },
+  },
+  mage:     {
+    t1: { name: "Arcane Blast", cost: 220, tier: 2, desc: "Splash radius grows to 1.6 tiles and splash rises to 75%." },
+    t2: { name: "Frostfire Bolts", cost: 320, tier: 3, desc: "Hits slow enemies 25% and deal +15% magic damage taken for 2s." },
+  },
+  sniper:   {
+    t1: { name: "High-Calibre Shot", cost: 240, tier: 3, desc: "+0.6 tile attack range and +40% bonus damage to heroes." },
+    t2: { name: "Headhunter", cost: 360, tier: 3, desc: "25% chance to crit for 2x damage, and +50% damage below 40% HP." },
+  },
+  knight:   {
+    t1: { name: "Plate Barding", cost: 260, tier: 3, desc: "+50% max health." },
+    t2: { name: "Heavy Lance", cost: 380, tier: 3, desc: "+50% attack damage and melee hits cleave 35% nearby." },
+  },
+  ram:      {
+    t1: { name: "Ironclad Roof", cost: 240, tier: 3, desc: "Take 35% less damage from towers and ranged attacks." },
+    t2: { name: "Siegebreaker Head", cost: 360, tier: 3, desc: "+50% bonus damage to castles and walls." },
+  },
+  catapult: {
+    t1: { name: "Flaming Boulders", cost: 240, tier: 3, desc: "Boulders splash 50% damage to defenders within 1.5 tiles." },
+    t2: { name: "Counterweight Arm", cost: 360, tier: 3, desc: "+0.6 tile range and fires 25% faster." },
+  },
+  cart:     {
+    t1: { name: "Reinforced Kegs", cost: 220, tier: 3, desc: "+60% max health and +25% movement speed." },
+    t2: { name: "Black Powder Payload", cost: 340, tier: 3, desc: "+40% castle blast damage, wider blast, and no friendly fire." },
+  },
+};
+const UNIT_UP_KEYS = Object.keys(UNIT_UPGRADES);
+const unitUpTier = (map, type) => Math.max(0, Math.min(2, (map && map[type]) || 0));
+const unitUpDef = (type, tier) => (UNIT_UPGRADES[type] && UNIT_UPGRADES[type][tier === 1 ? "t1" : "t2"]) || null;
+const unitUpCost = (type, tier) => (unitUpDef(type, tier) || {}).cost || 0;
+const unitUpSpent = map => Object.entries(map || {}).reduce((s, [k, v]) => s + (v >= 1 ? unitUpCost(k, 1) : 0) + (v >= 2 ? unitUpCost(k, 2) : 0), 0);
+const unitUpStars = n => (n === 2 ? " ★★" : n === 1 ? " ★" : "");
 // Traps are permanent from TRAPS_V2_FROM: you buy one once, it stays where you put it and fires once in every battle. At most TRAP_CAP per lord.
 // Plans fought from that day are stamped trapV2 and use the stronger damage; older battles replay with the old numbers.
 let TRAPS_V2_FROM = "2026-11-17"; const trapsV2For = d => String(d) >= TRAPS_V2_FROM;

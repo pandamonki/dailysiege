@@ -132,7 +132,7 @@ const botShape = uid => BOT_SHAPES[Math.floor(hash(botSeed(uid), 9, 57) * BOT_SH
 // Gold-budgeted bot progression: simulates day 1..dayNo using the exact same gold income, costs, caps and castle-tier gates as a human player.
 function botBudgetBuild({ seed, build, dayNo, sup, defV2 }) {
   let gold = 300, tier = 1, wavesOpen = 0, wallsCount = 0;
-  const gear = { weapon: 0, armour: 0, charm: 0 }, defences = { walls: 0, tower: 0 };
+  const gear = { weapon: 0, armour: 0, charm: 0 }, defences = { walls: 0, tower: 0 }, unitUp = {};
   const items = [], fieldUnits = [], waveUnits = [], traps = [], towers = [];
   const spend = cost => (cost > 0 && gold >= cost ? (gold -= cost, true) : false);
   const pick = (arr, s1, s2) => arr[Math.floor(hash(seed, s1, s2) * arr.length)];
@@ -176,11 +176,14 @@ function botBudgetBuild({ seed, build, dayNo, sup, defV2 }) {
     return true;
   };
   const trainUnit = () => {
-    const all = fieldUnits.concat(waveUnits).filter(u => u.lvl < 3 && !UNITS[u.type].noUpgrade && trainCost(u.type, u.lvl) <= gold).sort((a, b) => a.lvl - b.lvl);
-    if (!all.length) return false;
-    const u = all[0];
-    if (!spend(trainCost(u.type, u.lvl))) return false;
-    u.lvl++;
+    const cnt = {};
+    fieldUnits.concat(waveUnits).forEach(u => { cnt[u.type] = (cnt[u.type] || 0) + 1; });
+    const cand = Object.keys(cnt).map(k => { const cur = unitUpTier(unitUp, k), def = cur < 2 ? unitUpDef(k, cur + 1) : null; return def && tier >= def.tier && def.cost <= gold ? { k, cur, def, n: cnt[k] } : null; }).filter(Boolean);
+    if (!cand.length) return false;
+    cand.sort((a, b) => (b.n - a.n) || (a.cur - b.cur) || (a.k < b.k ? -1 : 1));
+    const best = cand[0];
+    if (!spend(best.def.cost)) return false;
+    unitUp[best.k] = best.cur + 1;
     return true;
   };
   const buyGear = k => {
@@ -294,7 +297,7 @@ function botBudgetBuild({ seed, build, dayNo, sup, defV2 }) {
       if (!did) break;
     }
   }
-  return { tier, gear, defences, items, fieldUnits, waveUnits, wavesOpen, wallsCount, traps, towers, gold };
+  return { tier, gear, defences, unitUp, items, fieldUnits, waveUnits, wavesOpen, wallsCount, traps, towers, gold };
 }
 
 function botDefencePiecesFromBudget({ seed, wallsCount, traps, towers, me, N, zone, taken, lords }) {
@@ -333,7 +336,7 @@ function lordBotPlan({ uid, cls, i, ids, L, zone, dayNo, lvl, v2, v3, fair, pick
   const waves = BOT_WAVES[stName].map(([when, at, order], wi) => ({ when, at: at || 60, order, units: bg.waveUnits.slice(wi * WAVE_SLOTS, (wi + 1) * WAVE_SLOTS).map(u => ({ type: u.type, lvl: u.lvl, id: null, hp: 1 })) }));
   const near = ids.map((id, k) => ({ id, d: id === uid ? 1e9 : hyp(L.castles[k][0] - me[0], L.castles[k][1] - me[1]) })).filter(x => x.id !== uid).sort((a, b) => fair || pick ? (Math.round(a.d * 1e6) - Math.round(b.d * 1e6)) || (hash(seed, botSeed(a.id), dayNo) - hash(seed, botSeed(b.id), dayNo)) || (a.id < b.id ? -1 : 1) : (a.d - b.d) || (a.id < b.id ? -1 : 1)).map(x => x.id);
   const out = { cls, sealed: true, ...(v3 ? { ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: autoTree(lvl, seed, cls, i) } : { ranks: autoRanks(lvl, seed) }), picks, triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] },
-    gear: bg.gear, defences: bg.defences,
+    gear: bg.gear, defences: bg.defences, unitUp: bg.unitUp,
     items: bg.items, build: defV2 ? build : undefined, armyPlan: BOT_ORDERS[build][0], fallback: BOT_ORDERS[build][1], castleTier: tier, stance: BOT_STANCES[seed % BOT_STANCES.length], prio: PRIORITIES.slice(rot).concat(PRIORITIES.slice(0, rot)), rules: [{ if: IFS[0], then: THENS[0] }],
     pieces, targets: pick ? botPicks(uid, seed, near, ranks) : near, tmode: "list", heading: "near", offers: {}, replies: {}, terms: {}, bids: {}, pacts: [], hostile: [], betray: {}, bot: true, ...(v2 ? { ...botCombat(seed), waves } : {}),
     ...(BZ ? { front: RE ? RE.front : BZ.front, ...(RE ? { react: RE.from } : {}), temper: BOT_TEMPER[BOT_STANCES[seed % BOT_STANCES.length]] || "steady" } : {}) };

@@ -15,14 +15,14 @@ const wars = +process.argv[2] || 12, nLords = +process.argv[3] || 10;
 sim.run(`globalThis.__lab = (function () {
   const mk = (seed, pids, wars) => {};
   return {
-    unitCost: t => UNITS[t].cost, upCost: (t, l) => trainCost(t, l),
+    unitCost: t => UNITS[t].cost, upCost: (t, l) => unitUpCost(t, l),
     play(seed, n, V2, doctrine, engage, WAVES) {
       const WHENS = WAVE_WHEN.map(o => o[0]).filter(k => k !== "timer").concat(["timer", "timer"]);
       const DOC2 = { hunter: { hero: ["hero", "ranged", "melee"], melee: ["ranged", "hero", "melee"], ranged: ["hero", "melee"] }, raider: { hero: ["melee", "hero"], melee: ["melee"], ranged: ["melee"] }, brawler: { hero: ["melee", "hero"], melee: ["melee", "ranged", "hero"], ranged: ["ranged", "melee"] }, sniper: { hero: ["ranged", "hero"], melee: ["ranged"], ranged: ["hero", "ranged"] }, balanced: { hero: ["hero"], melee: ["melee"], ranged: ["hero", "ranged"] } };
       const DOC = { hunter: { hero: ["hero", "ranged", "melee", "castle"], melee: ["ranged", "hero", "melee", "castle"], ranged: ["hero", "melee", "castle"] }, raider: { hero: ["castle", "hero"], melee: ["castle"], ranged: ["castle"] },
         brawler: { hero: ["melee", "hero", "castle"], melee: ["melee", "ranged", "hero", "castle"], ranged: ["ranged", "melee", "castle"] }, sniper: { hero: ["ranged", "hero", "castle"], melee: ["ranged", "castle"], ranged: ["hero", "ranged", "castle"] }, balanced: { hero: ["hero", "castle"], melee: ["melee", "castle"], ranged: ["hero", "ranged", "castle"] } };
       const rnd = mulberry(seed), pick = a => a[Math.floor(rnd() * a.length)], L = seatLayout(n), clsKeys = Object.keys(CLASSES);
-      const lords = L.castles.map((castle, i) => ({ pid: "s" + i, castle, cls: pick(clsKeys), style: pick(["soldiers", "siege", "hero", "balanced"]), gold: 300, tier: 1, beds: SLOT_START, units: [], gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, items: [], pts: 0,
+      const lords = L.castles.map((castle, i) => ({ pid: "s" + i, castle, cls: pick(clsKeys), style: pick(["soldiers", "siege", "hero", "balanced"]), gold: 300, tier: 1, beds: SLOT_START, units: [], unitUp: {}, gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, items: [], pts: 0,
         tmode: pick(["closest", "weakcastle", "list", "list", "toplevel", "lowest"]), heading: pick(["near", "castle", "castle", "hero"]), stance: pick(["aggressive", "skirmish", "cautious"]), seedR: Math.floor(rnd() * 1e4), uid: 0, wh: [pick(WHENS), pick(WHENS), pick(WHENS)], doc: pick(["hunter", "raider", "brawler", "sniper", "balanced"]) }));
       const days = [];
       for (let day = 1; day <= 7; day++) {
@@ -33,7 +33,7 @@ sim.run(`globalThis.__lab = (function () {
             castle: () => l.tier < 3 && buy(CASTLE_TIERS[l.tier].cost) && (l.tier++, true),
             bed: () => l.beds < SLOT_MAX && buy(slotCost(l.beds)) && (l.beds++, true),
             soldier: types => { const fieldN = l.units.filter(x => !x.g).length, garN = l.units.filter(x => x.g).length; if (WAVES && fieldN >= l.beds && garN >= GARRISON_SOLDIERS) return false; if (!WAVES && l.units.length >= l.beds) return false; const ok = types.filter(t => UNIT_TIER[t] <= l.tier && (!UNITS[t].castleOnly || l.units.filter(u => UNITS[u.type].castleOnly).length < SIEGE_MAX)); if (!ok.length) return false; const t = pick(ok); if (!buy(UNITS[t].cost)) return false; l.units.push({ id: "u" + (l.uid++), type: t, lvl: 1, cool: 0, g: WAVES && fieldN >= l.beds && !UNITS[t].castleOnly }); return true; },
-            train: () => { const u = l.units.filter(x => x.lvl < 3).sort((a, b) => a.lvl - b.lvl)[0]; return !!u && buy(trainCost(u.type, u.lvl)) && (u.lvl++, true); },
+            train: () => { const ks = [...new Set(l.units.map(x => x.type))]; for (const k of ks) { const cur = unitUpTier(l.unitUp, k), def = cur < 2 ? unitUpDef(k, cur + 1) : null; if (def && l.tier >= def.tier && buy(def.cost)) { l.unitUp[k] = cur + 1; return true; } } return false; },
             gear: () => { const k = pick(["weapon", "armour", "charm"]), v = l.gear[k]; return v < 3 && UPGRADE_NEEDS[k][v] <= l.tier && buy(GEAR[k][v].cost) && (l.gear[k]++, true); },
             defence: () => { const k = pick(["walls", "tower"]), v = l.defences[k]; return v < 2 && UPGRADE_NEEDS[k][v] <= l.tier && buy(DEFENCES[k][v].cost) && (l.defences[k]++, true); },
             item: () => { if (l.items.length >= ITEM_SLOTS) return false; const ks = Object.keys(ITEMS).filter(k => !l.items.includes(k) && !ITEMS[k].unique && ITEMS[k].tier <= l.tier); const k = ks.length && pick(ks); return !!k && buy(itemCost(k)) && (l.items.push(k), true); },

@@ -112,9 +112,10 @@ function heroKit(pl) {
 // A lord's net worth: the gold their plan has put into soldiers (with training), hero items, castle tiers, gear, traps, towers and walls
 function planWorth(pl) {
   if (!pl) return 0; let g = 0; const pcs = pl.pieces || [];
-  pcs.forEach(pc => { if (pc.kind === "unit" && UNITS[pc.type]) { if (pc.merc) { g += pc.bid || 0; return; } g += UNITS[pc.type].cost; for (let l = 1; l < (pc.lvl || 1); l++) g += trainCost(pc.type, l); }
+  pcs.forEach(pc => { if (pc.kind === "unit" && UNITS[pc.type]) { if (pc.merc) { g += pc.bid || 0; return; } g += UNITS[pc.type].cost; }
     else if (pc.kind === "trap") g += pc.type === "tower" ? towerSpent(pc.tk && UNITS[pc.tk] ? pc.tk : "tower") : ((TRAPS[pc.type] || {}).cost || 0);
     else if (pc.kind === "wall") g += WALL_COST; });
+  g += unitUpSpent(pl.unitUp);
   (pl.items || []).forEach(k => { if (ITEMS[k]) g += itemCost(k); });
   for (let t = 1; t < (pl.castleTier || 1); t++) g += (CASTLE_TIERS[t] || {}).cost || 0;
   Object.entries(pl.gear || {}).forEach(([k, n]) => { for (let i = 0; i < (n || 0); i++) g += ((GEAR[k] || [])[i] || {}).cost || 0; });
@@ -129,8 +130,8 @@ function worthStatsHTML(worth, dm) {
 // a lord's soldiers, grouped by type and level, and their upgrades (castle tier, gear, towers, traps, walls)
 function armyListHTML(pl) {
   const pips = (n, m) => `<span class="pips sm">${Array.from({ length: m }, (_, i) => `<i class="pip${i < n ? " on" : ""}"></i>`).join("")}</span>`;
-  const grp = {}; (pl.pieces || []).filter(pc => pc.kind === "unit" && UNITS[pc.type]).forEach(u => { const k = u.type + "|" + (u.lvl || 1); grp[k] = (grp[k] || 0) + 1; });
-  return Object.keys(grp).length ? Object.entries(grp).map(([k, n]) => { const [t, l] = k.split("|"); return `<div class="irow ab"><img alt="" src="${spriteURL(t)}"><span><b>${n > 1 ? n + " × " : ""}${UNITS[t].name}</b></span>${pips(+l, 3)}</div>`; }).join("") : `<p class="muted">No soldiers.</p>`;
+  const grp = {}; (pl.pieces || []).filter(pc => pc.kind === "unit" && UNITS[pc.type]).forEach(u => { grp[u.type] = (grp[u.type] || 0) + 1; });
+  return Object.keys(grp).length ? Object.entries(grp).map(([t, n]) => `<div class="irow ab"><img alt="" src="${spriteURL(t)}"><span><b>${n > 1 ? n + " × " : ""}${UNITS[t].name}</b></span>${pips(unitUpTier(pl.unitUp, t), 2)}</div>`).join("") : `<p class="muted">No soldiers.</p>`;
 }
 function upgradesListHTML(pl) {
   const pips = (n, m) => `<span class="pips sm">${Array.from({ length: m }, (_, i) => `<i class="pip${i < n ? " on" : ""}"></i>`).join("")}</span>`, gear = pl.gear || {}, pcs = pl.pieces || [];
@@ -152,7 +153,7 @@ function lordSheet(d, pid, nm) {
   const abil = [...C.abilities.map(a => [a.key, a.name, a.desc, 4]), ["ult", C.ult.name, C.ult.desc, 3]];
   const art = k => { const f = typeof ART_FILES !== "undefined" && ART_FILES[pl.cls + "_" + k]; return f ? `icons/${f}.webp` : ""; };
   const units = (pl.pieces || []).filter(pc => pc.kind === "unit"), walls = (pl.pieces || []).filter(pc => pc.kind === "wall").length, traps = (pl.pieces || []).filter(pc => pc.kind === "trap").length;
-  const grp = {}; units.forEach(u => { const k = u.type + "|" + u.lvl; grp[k] = (grp[k] || 0) + 1; });
+  const grp = {}; units.forEach(u => { grp[u.type] = (grp[u.type] || 0) + 1; });
   const gearRows = [["weapon", "Weapon"], ["armour", "Armour"], ["charm", "Charm"]].map(([k, l]) => `<div class="irow"><span>${l}</span><b>${gear[k] ? esc(GEAR[k][gear[k] - 1].name) : "None"}</b>${pips(gear[k] || 0, 3)}</div>`).join("")
     + [["walls", "Bastion"], ["tower", "Tower"]].map(([k, l]) => `<div class="irow"><span>${l}</span><b>${def[k] ? esc(DEFENCES[k][def[k] - 1].name) : "None"}</b>${pips(def[k] || 0, 2)}</div>`).join("");
   return head(`icons/ui/hero_${pl.cls}.webp`, nm(pid), `${C.name} · level ${pl.level} · ${tierName(pl.castleTier || 1)}`) + `<div class="body insp">
@@ -161,7 +162,7 @@ function lordSheet(d, pid, nm) {
     <div class="sec"><h3>Hero abilities</h3>${pl.tree ? heroKit(pl).filter(x => !x.item).map(x => `<div class="irow ab"><img alt="" src="${x.img}"><span><b>${esc(x.name)}</b><small class="muted">${esc(x.desc)}</small></span><small>${esc(x.sub)}</small></div>`).join("") || `<p class="muted">No skills learned.</p>` : abil.map(([k, n, ds, m]) => `<div class="irow ab">${art(k) ? `<img alt="" src="${art(k)}">` : ""}<span><b>${esc(n)}</b><small class="muted">${esc(ds)}</small></span>${pips(rk[k] || 0, m)}</div>`).join("")}${pl.tree ? "" : `<div class="irow ab"><span><b>Vigour</b><small class="muted">+2% health and damage per rank</small></span>${pips(rk.a4 || 0, 6)}</div>`}</div>
     <div class="sec"><h3>Items</h3>${(pl.items || []).length ? `<div class="islots tiny">${pl.items.map(k => ITEMS[k] ? `<div class="islot" title="${esc(ITEMS[k].name)}"><img alt="" src="${itemURL(k)}"><small>${esc(ITEMS[k].name)}</small></div>` : "").join("")}</div>` : `<p class="muted">No items.</p>`}</div>
     <div class="sec"><h3>Upgrades</h3>${pl.pieces && pl.pieces.some(pc => pc.kind === "trap") || !def.walls && !def.tower ? upgradesListHTML(pl) : gearRows}</div>
-    <div class="sec"><h3>Army</h3>${Object.keys(grp).length ? Object.entries(grp).map(([k, n]) => { const [t, l] = k.split("|"); return `<div class="irow ab"><img alt="" src="${spriteURL(t)}"><span><b>${n > 1 ? n + " × " : ""}${UNITS[t] ? UNITS[t].name : t}</b></span>${pips(+l, 3)}</div>`; }).join("") : `<p class="muted">No soldiers.</p>`}<p class="muted">${walls} wall${walls === 1 ? "" : "s"} · ${traps} trap${traps === 1 ? "" : "s"} placed</p></div>
+    <div class="sec"><h3>Army</h3>${Object.keys(grp).length ? Object.entries(grp).map(([t, n]) => `<div class="irow ab"><img alt="" src="${spriteURL(t)}"><span><b>${n > 1 ? n + " × " : ""}${UNITS[t] ? UNITS[t].name : t}</b></span>${pips(unitUpTier(pl.unitUp, t), 2)}</div>`).join("") : `<p class="muted">No soldiers.</p>`}<p class="muted">${walls} wall${walls === 1 ? "" : "s"} · ${traps} trap${traps === 1 ? "" : "s"} placed</p></div>
   </div>`;
 }
 function warJoinSub() {
@@ -247,6 +248,12 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.35: six-unit field cap and unit-type upgrades", date: "11 Dec", fixes: [], balance: [
+    "Deployable field unit cap raised from 4 to 6, with higher recruitment prices for elite units.",
+    "Individual soldier levels replaced by two-tier tactical upgrades per unit type that apply to all soldiers of that type across field and waves.",
+  ], changes: [
+    "Army Train tab replaced by Upgrades; selling individual soldiers moved to Deploy and the map unit strip with a confirmation popup.",
+  ] },
   { v: "v1.34: UI redesign, closer combat and bot economy", date: "29 Nov", fixes: [], balance: [
     "All ranged attacks and spells capped at 1 to 2 tiles; all movement speeds slowed by 30%.",
     "High-level hero attack scaling and damage to soldiers and castles buffed; Rogue's 60% below-half-health execute bonus removed.",

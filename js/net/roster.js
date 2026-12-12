@@ -42,13 +42,13 @@ function freshLiveState(ck) {
   return { week: ck.week, day: ck.planDay, gold: startGold(ck.dayNo), cls: "warrior", ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {},
     triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] }, owned: [], slots: SLOT_START, traps: [], place: defaultPlace([]),
     stance: "skirmish", prio: PRIORITIES.slice(), rules: [], diplo: {}, locked: false, phase: "muster",
-    gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, lvl: 1, xp: 0,
+    gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, unitUp: {}, lvl: 1, xp: 0,
     castle: 1, items: [], walls: [], banner: defaultBanner(), pairs: [], pactAct: {}, pactWhen: {}, ob: 1,
     paid: (() => { const o = {}; for (let d = ck.week; d < ck.planDay; d = addDays(d, 1)) o[d] = 1; return o; })() };
 }
 function mySnapshot() {
   const pieces = myPieces();
   ensureDip();
-  return { formation: S.formation !== false, ultArm: planUlt(), shellAt: S.shellAt, blessing: planBless(), items: (S.items || []).slice(), castleTier: S.castle || 1, banner: S.banner, ...pactPlan(), cls: S.cls, ranks: S.ranks, tree: S.tree, picks: S.picks, triggers: S.triggers, gear: S.gear, defences: S.defences, stance: S.stance, prio: S.prio, gprio: S.gprio, waves: garrisonPlan(), rules: S.rules, pieces,
+  return { formation: S.formation !== false, ultArm: planUlt(), shellAt: S.shellAt, blessing: planBless(), items: (S.items || []).slice(), castleTier: S.castle || 1, banner: S.banner, ...pactPlan(), cls: S.cls, ranks: S.ranks, tree: S.tree, picks: S.picks, triggers: S.triggers, gear: S.gear, defences: S.defences, unitUp: Object.assign({}, S.unitUp || {}), stance: S.stance, prio: S.prio, gprio: S.gprio, waves: garrisonPlan(), rules: S.rules, pieces,
     targets: S.lists.hostile.slice(), offers: Object.assign({}, S.offers), replies: Object.assign({}, S.replies), terms: S.terms, bids: Object.assign({}, S.bids), tmode: S.strategy.mode, heading: S.strategy.heading, armyPlan: S.strategy.plan || "conquest", fallback: S.strategy.fallback || "none", front: S.strategy.front || "assault", temper: S.strategy.temper || "steady", ...(S.contract ? { contract: S.contract } : {}), sealed: !!S.locked, ...(!S.locked && S.sealedSnap ? { sealedPlan: S.sealedSnap } : {}) };
 }

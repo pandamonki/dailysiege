@@ -4,6 +4,11 @@
 // the id is remembered on their device, so changing the id is all it takes to show it again.
 // Only major changes players will notice, in two to five items. Fixes, tidy-ups and small balance tweaks don't belong here.
 const RELEASES = [
+  { id: "1.35", title: "What's new in v1.35", sub: "Six-unit field cap and tactical unit-type upgrades", items: [
+    ["Six soldiers on the field", "You can now deploy up to 6 soldiers on the battlefield at the start, up from 4."],
+    ["Tactical unit-type upgrades", "Individual soldier levels are gone. Unlock Tier 1 and Tier 2 perks per unit type — like multi-target Cleric heals, ranged-resistant Footmen, and cleaving Knights — that buff every soldier of that type across field and waves."],
+    ["Repriced elite armies", "Higher-tier soldiers cost more to recruit, making a full 6-slot elite army a real economic choice against hero items, defences, and upgrades."],
+  ] },
   { id: "1.34", title: "What's new in v1.34", sub: "Full-bleed battlefield, refined menus, and tighter battles", items: [
     ["Full-bleed painted battlefield", "The map now fills the entire screen over a new hand-painted meadow with floating leather-and-brass controls and a daily checklist strip."],
     ["Consistent, streamlined menus", "All five main sheets share fixed heights, dark-timber headers, pinned action bars, a two-tab Alliances screen, and collapsible target picking."],

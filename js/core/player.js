@@ -15,10 +15,15 @@ const ultLearned = () => (heroV3Now() ? treeHasUlt(S.tree) : (S.ranks.ult || 0) 
 const opUsed = () => S.rules.length;
 const inZone = (r, c) => zoneSet.has(`${r},${c}`);
 const placedAt = ref => Object.keys(S.place).find(k => S.place[k] === ref);
-const unitValue = u => { const c = UNITS[u.type].cost; let g = c; for (let l = 1; l < u.lvl; l++) g += trainCost(u.type, l); return g; };
+const unitValue = u => UNITS[u.type].cost;
 const unitSellPrice = u => Math.floor(unitValue(u) * .25);
-const upgradeCost = u => trainCost(u.type, u.lvl);
-const unitStats = u => { const b = UNITS[u.type], m = 1 + UNIT_LVL_GAIN * (u.lvl - 1), g = (S && S.gear) || {}; return { hp: Math.round(b.hp * m * (1 + .15 * (g.armour || 0))), atk: Math.round(b.atk * m * (1 + .15 * (g.weapon || 0))) }; };
+const unitStats = (u, upMap) => {
+  const b = UNITS[u.type], g = (S && S.gear) || {}, ut = unitUpTier(upMap !== undefined ? upMap : (S && S.unitUp), u.type);
+  const hpM = (u.type === "footman" && ut >= 2 ? 1.35 : 1) * (u.type === "knight" && ut >= 1 ? 1.5 : 1) * (u.type === "cart" && ut >= 1 ? 1.6 : 1);
+  const atkM = u.type === "knight" && ut >= 2 ? 1.5 : 1;
+  const fixed = u.type === "cart" || !!b.merc || !!b.tower;
+  return { hp: Math.round(b.hp * hpM * (fixed ? 1 : 1 + .15 * (g.armour || 0))), atk: Math.round(b.atk * atkM * (fixed ? 1 : 1 + .15 * (g.weapon || 0))) };
+};
 // the garrison: S.garrison = three waves { when, at, slots: [unit id | null, x3] }. A soldier is on the field (placed on the map) or in a wave, never both.
 const garrisonIds = () => (S.garrison || []).flatMap(w => w.slots).filter(Boolean);
 const inGarrison = id => garrisonIds().includes(id);
@@ -102,7 +107,7 @@ function reserveUnit(id) {
   if (!findUnit(id)) return "No such soldier."; if (inGarrison(id) && fieldCount() >= S.slots) return "Your field supply is full.";
   unGarrison(id); const k = placedAt(id); if (k) delete S.place[k]; return null;
 }
-const garrisonPlan = () => (S.garrison || []).map((w, i) => !waveOpen(i) ? { when: w.when, at: w.at, order: w.order, rush: w.rush, slots: [] } : w).map(w => ({ when: w.when, at: w.at, order: w.order, rush: w.rush !== false, units: w.slots.map(id => id && S.owned.find(u => u.id === id)).filter(Boolean).map(u => ({ type: u.type, lvl: u.lvl, id: u.id, hp: u.hp ?? 1 })) }));
+const garrisonPlan = () => (S.garrison || []).map((w, i) => !waveOpen(i) ? { when: w.when, at: w.at, order: w.order, rush: w.rush, slots: [] } : w).map(w => ({ when: w.when, at: w.at, order: w.order, rush: w.rush !== false, units: w.slots.map(id => id && S.owned.find(u => u.id === id)).filter(Boolean).map(u => ({ type: u.type, id: u.id, hp: u.hp ?? 1 })) }));
 const pieces = () => ["champ", ...S.owned.filter(u => !inGarrison(u.id)).map(u => u.id), ...(S.walls || []).map(w => w.id), ...S.traps.map(t => t.id)];
 const unplaced = () => pieces().filter(p => !placedAt(p));
 const findUnit = id => S.owned.find(u => u.id === id);
@@ -112,7 +117,7 @@ const findTrap = id => S.traps.find(t => t.id === id);
 const findWall = id => (S.walls || []).find(w => w.id === id);
 function pieceName(ref) {
   if (ref === "champ") return `${cls().name} (your hero)`;
-  const u = findUnit(ref); if (u) return `${UNITS[u.type].name} Lv${u.lvl}`;
+  const u = findUnit(ref); if (u) return `${UNITS[u.type].name}${unitUpStars(unitUpTier(S.unitUp, u.type))}`;
   if (findWall(ref)) return WALL_TIERS[Math.min(2, (S.castle || 1) - 1)].name + " (1 block)";
   const t = findTrap(ref); return t ? trapName(t) : "";
 }
@@ -138,7 +143,7 @@ function myPieces() {
   return Object.entries(S.place).map(([k, ref]) => {
     const [r, c] = k.split(",").map(Number);
     if (ref === "champ") return { kind: "champ", r, c, order: S.uorders.champ || "army" };
-    const u = findUnit(ref); if (u) return { kind: "unit", id: u.id, type: u.type, lvl: u.lvl, hp: u.hp ?? 1, r, c, order: S.uorders[u.id] || "army" };
+    const u = findUnit(ref); if (u) return { kind: "unit", id: u.id, type: u.type, hp: u.hp ?? 1, r, c, order: S.uorders[u.id] || "army" };
     const w = findWall(ref); if (w) return { kind: "wall", r, c, dir: w.dir };
     const tr = findTrap(ref); return tr ? { kind: "trap", type: tr.type, r, c, ...(tr.type === "tower" ? { tk: towerKey(tr) } : {}) } : null;
   }).filter(Boolean);

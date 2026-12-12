@@ -3,9 +3,9 @@
 
 const HELP = {
   recruit: ["Recruit", "Buy soldiers with gold. Higher castle tiers unlock stronger types. Up to 6 start on the map; extras fill your unlocked reinforcement waves."],
-  garrison: ["Train", [
-    ["Training", "Train soldiers up to level 3 (+30% health and attack per level). Level 2 costs 30% of their price; level 3 costs 40%."],
-    ["Selling", "Tap any soldier to compare stats, train it, or sell it for part of its cost."],
+  garrison: ["Upgrades", [
+    ["Unit upgrades", "Unlock Tier 1 and Tier 2 tactical perks for each unit type. Every upgrade applies to all soldiers of that type on the field and in reinforcement waves (including free wave Footmen)."],
+    ["Selling", "Sell individual soldiers from the Deploy tab or the map unit strip (with confirmation). Your unit-type upgrades are kept."],
   ]],
   deployment: ["Deployment", [
     ["Field & guard", "Up to 6 soldiers start on the map. The first slot is your castle guard, who stays home alongside the castle's free guard."],

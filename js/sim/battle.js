@@ -163,8 +163,19 @@ function runBattle(plans, seed, opts = {}) {
     poss: pid => poss(pid), isBounty: pid => !!RANKS[pid] && RANKS[pid] <= 3, onUlt: (e, name) => { P[e.pid].ultCast = true; anyUlt = true; if (!hl.some(h => h.kind === "ult" && h.pid === e.pid && h.t === t)) H({ kind: "ult", ab: name, gen: 1, pid: e.pid, x: e.x, y: e.y, score: 50 }); } }) : null;
   // one soldier of a lord's, from a plan piece: used for the army at the start and for reinforcement waves
   function makeUnit(pl, pc, x, y) {
-    const g = pl.gear || {}, base = UNITS[pc.type], s = UNIT_SIM[pc.type], isCart = pc.type === "cart", isTower = !!base.tower, tm = 1, fixed = isCart || !!base.merc || isTower, m = fixed ? 1 : 1 + UNIT_LVL_GAIN * (pc.lvl - 1), gm = fixed ? 1 : 1 + .15 * (g.armour || 0), ga = fixed ? 1 : 1 + .15 * (g.weapon || 0);
-    const e = add({ order: pl.ordV2 && pc.order !== "guard" ? "army" : pc.order || "army", pid: pl.pid, kind: "unit", key: pc.type, lvl: pc.lvl, ref: pc.id || null, x, y, maxhp: base.hp * m * gm * tm, atk: base.atk * m * ga * tm, cart: isCart, ram: pc.type === "ram" || !!s.rammer, cat: pc.type === "catapult", merc: !!base.merc, regen: s.regen || 0, hunter: !!s.hunter, dmgRed: fixed ? 0 : [0, 0, .1, .2][g.armour || 0], lifesteal: s.lifesteal || (!fixed && (g.weapon || 0) >= 3 ? .1 : 0), range: s.range, as: s.as, spd: s.spd, armor: s.armor, shot: s.shot, siege: s.siege, splash: s.splash || 0, healer: s.heal ? s.heal * m : 0 });
+    const g = pl.gear || {}, base = UNITS[pc.type], s = UNIT_SIM[pc.type], isCart = pc.type === "cart", isTower = !!base.tower, tm = 1, fixed = isCart || !!base.merc || isTower;
+    const ut = (!!base.merc || isTower) ? 0 : unitUpTier(pl.unitUp, pc.type);
+    const hpM = (pc.type === "footman" && ut >= 2 ? 1.35 : 1) * (pc.type === "knight" && ut >= 1 ? 1.5 : 1) * (pc.type === "cart" && ut >= 1 ? 1.6 : 1);
+    const atkM = pc.type === "knight" && ut >= 2 ? 1.5 : 1;
+    const spdM = pc.type === "cart" && ut >= 1 ? 1.25 : 1;
+    const asM = (pc.type === "raider" && ut >= 2 ? .8 : 1) * (pc.type === "catapult" && ut >= 2 ? .75 : 1);
+    const rangeAdd = ((pc.type === "sniper" && ut >= 1) || (pc.type === "catapult" && ut >= 2)) ? .6 : 0;
+    const splash = (pc.type === "mage" && ut >= 1) ? .75 : (pc.type === "catapult" && ut >= 1) ? .5 : (s.splash || 0);
+    const splashR = (pc.type === "mage" && ut >= 1) ? 1.6 : (pc.type === "catapult" && ut >= 1) ? 1.5 : 1.3;
+    const rangedRed = (pc.type === "footman" && ut >= 1) ? .3 : (pc.type === "ram" && ut >= 1) ? .35 : 0;
+    const gm = fixed ? 1 : 1 + .15 * (g.armour || 0), ga = fixed ? 1 : 1 + .15 * (g.weapon || 0);
+    const ls = (s.lifesteal || 0) + (!fixed && (g.weapon || 0) >= 3 ? .1 : 0) + (pc.type === "raider" && ut >= 2 ? .2 : 0);
+    const e = add({ order: pl.ordV2 && pc.order !== "guard" ? "army" : pc.order || "army", pid: pl.pid, kind: "unit", key: pc.type, ut, ref: pc.id || null, x, y, maxhp: base.hp * hpM * gm * tm, atk: base.atk * atkM * ga * tm, cart: isCart, ram: pc.type === "ram" || !!s.rammer, cat: pc.type === "catapult", merc: !!base.merc, regen: s.regen || 0, hunter: !!s.hunter, dmgRed: fixed ? 0 : [0, 0, .1, .2][g.armour || 0], rangedRed, lifesteal: ls, range: s.range + rangeAdd, as: s.as * asM, spd: s.spd * spdM, armor: s.armor, shot: s.shot, siege: s.siege, splash, splashR, healer: s.heal || 0 });
     if (isTower && pl.wallV2) e.anchor = [x, y]; // towers v2: pinned where they were placed (from 19 Nov battles)
     e.hp = e.maxhp * (pc.hp ?? 1); [e.atype, e.armour] = UNIT_TYPES[pc.type]; if (pl.siegeV1 && e.ram) e.breaker = true; // rams, catapults and the Ogre Breaker smash walls in their way
     return e;
@@ -437,7 +448,7 @@ function runBattle(plans, seed, opts = {}) {
     return best || pth[Math.min(1, pth.length - 1)];
   }
   function hitWall(e, w) {
-    const wx = w.x0 + .5, wy = w.y0 + .5, wd = e.atk * (1 + fxv(e, "atkbuf")) * (BV5 && e.kind === "champ" ? TYPE_TABLE.hero.fortified : V4 && e.atype === "magic" ? MAGIC_VS_FORT : TYPE_TABLE[e.atype || "blade"].fortified) * (e.key === "raider" ? 1.4 : 1) * (HV3 ? kit.wallMul(e) : 1) * (P[e.pid] && P[e.pid].blessing === "siege" ? BLESS_SIEGE : 1); st(w.pid).wallHit += Math.min(wd, Math.max(0, w.hp)); w.hp -= wd;
+    const wx = w.x0 + .5, wy = w.y0 + .5, wd = e.atk * (1 + fxv(e, "atkbuf")) * (BV5 && e.kind === "champ" ? TYPE_TABLE.hero.fortified : V4 && e.atype === "magic" ? MAGIC_VS_FORT : TYPE_TABLE[e.atype || "blade"].fortified) * (e.key === "raider" ? (e.ut >= 1 ? 1.96 : 1.4) : 1) * (e.key === "ram" && e.ut >= 2 ? 1.5 : 1) * (HV3 ? kit.wallMul(e) : 1) * (P[e.pid] && P[e.pid].blessing === "siege" ? BLESS_SIEGE : 1); st(w.pid).wallHit += Math.min(wd, Math.max(0, w.hp)); w.hp -= wd;
     ev({ ty: "slash", x: wx, y: wy, c: "#d9c9a0" });
     if (w.hp <= 0) { w.hp = 0; aoe(wx, wy, .9, "#a08050", .6); }
   }
@@ -463,6 +474,13 @@ function runBattle(plans, seed, opts = {}) {
     }
     let m = 1;
     if (src && src.key === "bowman" && tgt.kind === "champ") m *= 1.3; // bowmen are hero-hunters
+    if (src && src.key === "bowman" && src.ut >= 1 && !o.pierce) o = { ...o, pierce: .5 }; // Bodkin Arrows
+    if (src && src.key === "raider" && src.ut >= 1 && (tgt.kind === "castle" || (UNITS[tgt.key] && UNITS[tgt.key].tower))) m *= 1.4; // Torch & Plunder
+    if (src && src.key === "ram" && src.ut >= 2 && tgt.kind === "castle") m *= 1.5; // Siegebreaker Head
+    if (src && src.key === "sniper" && src.ut >= 1 && tgt.kind === "champ") m *= 1.4; // High-Calibre Shot
+    if (src && src.key === "sniper" && src.ut >= 2 && tgt.kind !== "castle" && tgt.hp / tgt.maxhp < .4) m *= 1.5; // Headhunter execute
+    if (tgt.rangedRed && src && src.range >= 1.5) m *= 1 - tgt.rangedRed; // Footman Tower Shields / Ram Ironclad Roof
+    if (fxv(tgt, "mvuln") && (o.atype || (src && src.atype)) === "magic") m *= 1 + fxv(tgt, "mvuln"); // Battle Mage Frostfire Bolts
     if (src) {
       if (src.rapier) { if (RAPIER_V2) { if (src.kind === "champ" && !(o.ab || curAb) && !o.dot && !o.reflected) amt += ITEM_V6.rapier; } else m *= 2; } // Divine Rapier: v6 adds 100 to each weapon hit, abilities untouched; before, it doubled all hero damage
       if (P[src.pid].frenzy && src.kind !== "castle") m *= 1.2; // Desperation Frenzy
@@ -543,14 +561,15 @@ function runBattle(plans, seed, opts = {}) {
     if (same.length && !(src && src.poison && src.poison.venom && same.length < 3)) { same[0].until = t + dur; return; }
     tgt.dots.push({ dps, until: t + dur, src, key, ab: curAb || DOT_AB[key] });
   }
-  function boom(e) { // the cart's blast: flattens a tier 1 castle and hurts every soldier in the area, friend or foe
+  function boom(e) { // the cart's blast: flattens a tier 1 castle and hurts every soldier in the area, friend or foe (no friendly fire at T2)
     if (e.boomed) return; e.boomed = true;
-    aoe(e.x, e.y, 2.6, "#ff7a2a", 1.1); aoe(e.x, e.y, 1.5, "#ffd27a", .8); log(`${poss(e.pid)} powder cart explodes!`, "big");
-    const near = ents.filter(o => !o.dead && o !== e && hyp(o.x - e.x, o.y - e.y) <= (o.kind === "castle" ? 2.8 : 2.6));
+    const rad = e.ut >= 2 ? 3.2 : 2.6, cDmg = e.ut >= 2 ? 756 : 540, noFF = e.ut >= 2;
+    aoe(e.x, e.y, rad, "#ff7a2a", 1.1); aoe(e.x, e.y, 1.5, "#ffd27a", .8); log(`${poss(e.pid)} powder cart explodes!`, "big");
+    const near = ents.filter(o => !o.dead && o !== e && hyp(o.x - e.x, o.y - e.y) <= (o.kind === "castle" ? rad + .2 : rad));
     H({ kind: "cart", pid: e.pid, x: e.x, y: e.y, n: near.filter(o => o.kind !== "castle" && o.kind !== "totem").length, castle: near.some(o => o.kind === "castle" && hostile(e.pid, o.pid)), score: 97 }); // always makes the highlight reel
     near.forEach(o => {
-      if (o.kind === "castle") { if (hostile(e.pid, o.pid)) { o.lastBy = e.pid; deal(e, o, 540, { aoe: 1, big: 1, atype: "siege" }); } }
-      else if (o.kind !== "totem") deal(e, o, 300, { aoe: 1, big: 1, atype: "pure" }); });
+      if (o.kind === "castle") { if (hostile(e.pid, o.pid)) { o.lastBy = e.pid; deal(e, o, cDmg, { aoe: 1, big: 1, atype: "siege" }); } }
+      else if (o.kind !== "totem" && (!noFF || hostile(e.pid, o.pid))) deal(e, o, 300, { aoe: 1, big: 1, atype: "pure" }); });
   }
   function kill(e, src) {
     e.dead = true; e.hp = 0; e.tgt = null; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: src && src.x != null ? Math.sign(e.x - src.x) : 0 }); if (e.cart) boom(e);
@@ -1068,17 +1087,22 @@ function runBattle(plans, seed, opts = {}) {
         }
       }
     }
-    // healer support
+    // healer support (Cleric T1 heals 2 allies, T2 heals 3 and grants 15% damage reduction for 2s)
     if (e.healer) {
       const hurtList = friendsNear(e.pid, e.x, e.y, 5).filter(o => o !== e && o.hp / o.maxhp < .95 && o.kind !== "totem"), hurt = hurtList.length ? healPick(e, hurtList) : null;
       if (hurt) {
         if (d(e, hurt) > e.range) moveToward(e, hurt.x, hurt.y, e.range * .9);
-        else { e.atkT -= DT * (1 + fxv(e, "asbuf") + (P[e.pid].blessing === "fury" ? BLESS_FURY_AS : 0)); if (e.atkT <= 0) { shot(e, hurt, e.shot, 1, "heal"); heal(hurt, e.healer, false, e); e.atkT = e.as; } }
+        else { e.atkT -= DT * (1 + fxv(e, "asbuf") + (P[e.pid].blessing === "fury" ? BLESS_FURY_AS : 0)); if (e.atkT <= 0) {
+          const maxT = e.ut >= 2 ? 3 : e.ut >= 1 ? 2 : 1;
+          const extras = maxT > 1 ? hurtList.filter(o => o !== hurt && d(e, o) <= e.range + 1.2).sort((a, b) => (a.hp / a.maxhp - b.hp / b.maxhp) || (a.id - b.id)).slice(0, maxT - 1) : [];
+          [hurt, ...extras].forEach(x => { shot(e, x, e.shot, 1, "heal"); heal(x, e.healer, false, e); if (e.ut >= 2) setFx(x, "guard", 2, .15); });
+          e.atkT = e.as;
+        } }
         return;
       }
     }
-    // footmen pin down anything they engage
-    if (e.key === "footman") enemiesNear(e, e.x, e.y, .95).forEach(x => { if (x.kind !== "castle") setFx(x, "slow", .3, .35); });
+    // footmen pin down anything they engage (Phalanx Pin T2 raises slow to 50%)
+    if (e.key === "footman") enemiesNear(e, e.x, e.y, .95).forEach(x => { if (x.kind !== "castle") setFx(x, "slow", .3, e.ut >= 2 ? .5 : .35); });
     // champion fighting styles
     if (e.kind === "champ") {
       const near = r => minBy(enemiesNear(e, e.x, e.y, r).filter(x => x.kind !== "totem"), x => d(x, e));
@@ -1133,8 +1157,18 @@ function runBattle(plans, seed, opts = {}) {
       if (e.range > 1.5) shot(e, o, e.shot || "#fff", 1, SHOT_STYLE[e.kind === "champ" ? e.cls : e.key]); else slash(o);
       if (e.orbCols) ev({ ty: "orbfx", id: e.id, x: o.x, y: o.y - .35, cs: e.orbCols });
       if (e.itemCrit && rng() < e.itemCrit[0]) e.icm = e.itemCrit[1];
-      const dealt = HV3 && e.tr ? kit.basic(e, o) : deal(e, o, e.atk); if (e.itemCrit) e.icm = 0;
-      if (e.splash && live(o)) enemiesNear(e, o.x, o.y, 1.3).filter(x => x !== o).forEach(x => deal(e, x, e.atk * e.splash, { aoe: 1 }));
+      if (e.key === "sniper" && e.ut >= 2 && rng() < .25) e.icm = Math.max(e.icm || 0, 2); // Headhunter 25% crit
+      const dealt = HV3 && e.tr ? kit.basic(e, o) : deal(e, o, e.atk); if (e.itemCrit || e.icm) e.icm = 0;
+      if (e.key === "mage" && e.ut >= 2 && live(o)) { setFx(o, "slow", 2, .25); setFx(o, "mvuln", 2, .15); }
+      if (e.splash) enemiesNear(e, o.x, o.y, e.splashR || 1.3).filter(x => x !== o && (!e.cat || x.kind !== "castle")).forEach(x => { deal(e, x, e.atk * e.splash, { aoe: 1 }); if (e.key === "mage" && e.ut >= 2 && live(x)) { setFx(x, "slow", 2, .25); setFx(x, "mvuln", 2, .15); } });
+      if (e.key === "knight" && e.ut >= 2) enemiesNear(e, o.x, o.y, 1.1).filter(x => x !== o && x.kind !== "castle").forEach(x => deal(e, x, e.atk * .35, { aoe: 1 }));
+      if (e.key === "bowman" && e.ut >= 2) {
+        e.bshots = (e.bshots || 0) + 1;
+        if (e.bshots % 3 === 0) {
+          const alt = minBy(enemiesNear(e, e.x, e.y, e.range + .45).filter(x => x !== o), x => d(e, x)) || (live(o) ? o : null);
+          if (alt) { shot(e, alt, e.shot || "#fff", 1, "arrow"); deal(e, alt, e.atk * .75); }
+        }
+      }
       if (e.cls === "rogue") e.hits = (e.hits || 0) + 1;
       if (e.cls === "archer" && (!V4 || t - e.hitT < 1)) { const th = minBy(enemiesNear(e, e.x, e.y, 2.6).filter(x => x.range < 2.5), x => d(x, e)); if (th) e.fleeUntil = t + .6; } // from BAL_V4 only while being hit
       if (dealt && e.itemSet && e.itemSet.size && live(o)) { if (e.itemSet.has("frostdagger")) setFx(o, "slow", 1.5, .3); if (e.itemSet.has("venomorb")) addDot(o, e, 7, 3, "orb");

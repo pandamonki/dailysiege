@@ -14,7 +14,7 @@ function garrisonPopHTML(i) {
 }
 function garrisonWaveHTML(w, i) {
   const slot = (id, j) => { const u = id && findUnit(id);
-    return u ? `<div class="gr-s fill" data-drop="w:${i}:${j}" data-drag="${u.id}" data-act="wslot" data-k="${i}" data-v="${j}" role="button" aria-label="${UNITS[u.type].name} level ${u.lvl}, wave ${i + 1}"><span class="gr-x" data-act="wunslot" data-k="${i}" data-v="${j}" role="button" aria-label="Send back to reserve">✕</span><img alt="" src="${spriteURL(u.type)}"><b>${UNITS[u.type].name}</b><small>Lv ${u.lvl}</small></div>`
+    return u ? `<div class="gr-s fill" data-drop="w:${i}:${j}" data-drag="${u.id}" data-act="wslot" data-k="${i}" data-v="${j}" role="button" aria-label="${UNITS[u.type].name}, wave ${i + 1}"><span class="gr-x" data-act="wunslot" data-k="${i}" data-v="${j}" role="button" aria-label="Send back to reserve">✕</span><img alt="" src="${spriteURL(u.type)}"><b>${UNITS[u.type].name}</b><small>${unitUpStars(unitUpTier(S.unitUp, u.type)).trim() || "ready"}</small></div>`
       : `<div class="gr-s" data-drop="w:${i}:${j}" data-act="wslot" data-k="${i}" data-v="${j}" role="button" aria-label="Empty slot, wave ${i + 1}"><span>${sheet.tsel && findUnit(sheet.tsel) && !UNITS[findUnit(sheet.tsel).type].castleOnly ? "tap to place" : "empty"}</span></div>`; };
   return `<div class="gr-wrow" data-drop="w:${i}"><div class="gr-wh"><span class="gr-wn" aria-hidden="true"><i></i></span><b>Wave ${i + 1}</b>
       <button class="gr-chip" data-act="wpop" data-k="${i}" data-v="${w.when === "timer" && sheet.wpop && sheet.wpop.w === i && sheet.wpop.kind === "time" ? "time" : "when"}" ${dis()}>${whenLabelAt(w, i)}</button>${waveDeadline(i) != null && !(w.when === "timer" && w.at >= waveDeadline(i)) ? `<span class="gr-dl" title="If its trigger hasn't happened by then, Wave ${i + 1} goes at ${timeLabel(waveDeadline(i)).slice(3)}"><em>or</em><i class="sw" aria-hidden="true"></i>${timeLabel(waveDeadline(i)).slice(3)}</span>` : ""}
@@ -37,14 +37,16 @@ const unguard = id => { if (S.uorders && S.uorders[id] === "guard") delete S.uor
 function deploymentTab() {
   ensureGarrison();
   const sel = sheet.tsel && findUnit(sheet.tsel) ? sheet.tsel : null, placed = S.owned.filter(o => placedAt(o.id)), reserve = S.owned.filter(o => !placedAt(o.id) && !inGarrison(o.id)), freeField = Math.max(0, S.slots - fieldCount());
-  const tile = o => `<button class="gr-t${sel === o.id ? " sel" : ""}" data-drag="${o.id}" data-act="tsel" data-v="${o.id}" aria-label="${UNITS[o.type].name} level ${o.lvl}, ${waveStatus(o.id)[1]}"><img alt="" src="${spriteURL(o.type)}"><b>${UNITS[o.type].name}</b><span class="gr-pp">${[1, 2, 3].map(x => `<i class="${x <= o.lvl ? "on" : ""}"></i>`).join("")}</span></button>`;
+  const tile = o => { const ut = unitUpTier(S.unitUp, o.type); return `<button class="gr-t${sel === o.id ? " sel" : ""}" data-drag="${o.id}" data-act="tsel" data-v="${o.id}" aria-label="${UNITS[o.type].name}, ${waveStatus(o.id)[1]}"><img alt="" src="${spriteURL(o.type)}"><b>${UNITS[o.type].name}</b>${ut ? `<span class="gr-pp">${[1, 2].map(x => `<i class="${x <= ut ? "on" : ""}"></i>`).join("")}</span>` : ""}</button>`; };
   const ph = (act, text) => `<button class="gr-t gr-ph" data-act="${act}" ${dis()}><span>${text}</span></button>`;
   const row = (title, count, drop, body) => `<div class="gr-row" data-drop="${drop}"><div class="gr-rh"><b>${title}</b><small>${count}</small></div><div class="gr-r5">${body}</div></div>`;
   const guard = guardOf(), attackers = placed.filter(o => o.id !== guard);
   const gslot = guard ? tile(findUnit(guard)).replace('class="gr-t', 'class="gr-t guard').replace('"><img', '" data-drop="guard"><span class="gtag">🏰 Guard</span><img')
     : `<button class="gr-t gr-ph guard empty" data-act="wguard" data-drop="guard" ${dis()} aria-label="Castle guard slot"><span>🏰<br>guard</span></button>`;
+  const su = sel ? findUnit(sel) : null;
   return `<div class="gr-sum"><span><b>${fieldCount()}/${S.slots}</b>field</span><span class="y"><b>${garrisonCount()}/${garrisonCap()}</b>waves</span><span><b>${reserve.length}</b>reserve</span></div>
     ${S.locked ? `<p class="muted gr-tip">Orders are sealed.</p>` : ""}
+    ${su ? `<div class="row" style="margin-bottom:8px"><button class="btn small" data-act="trainunit" data-v="${su.id}">Upgrades (${UNITS[su.type].name})</button><button class="btn small" data-act="usellask" data-v="${su.id}" ${dis()}>Sell ${UNITS[su.type].name} · +${unitSellPrice(su)}g</button></div>` : ""}
     <div class="gr-waves">
       ${row("On the field", `${guard ? "1 guard · " : ""}${attackers.length} attack${attackers.length === 1 ? "s" : ""}`, "dep", gslot + attackers.map(tile).join("") + (freeField ? [...Array(freeField)].map(() => ph("wdep", "free")).join("") : ph("wdep", "deploy")))}
       ${row("Reserve", `${reserve.length} waiting`, "res", reserve.map(tile).join("") + ph("wres", reserve.length ? "bench" : "empty"))}

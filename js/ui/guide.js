@@ -24,7 +24,7 @@ const GUIDE = [
   ] },
   { id: "army", name: "Army", pages: [
     { sel: '#cmdbar [data-act="opencastle"][data-v="keep"]', act: ["opencastle", "keep"], ring: "#sheet .tabs", t: "Base", p: "Upgrade your castle for more health, daily gold, and stronger units. Unlock reinforcement waves here, and build walls, traps, and towers under Defences." },
-    { sel: '#cmdbar [data-act="opencastle"][data-v="recruit"]', act: ["opencastle", "recruit"], ring: "#sheet .tabs", t: "Army", p: "Recruit soldiers, train them to level 3, and manage your field guard and reinforcement waves in Deploy." },
+    { sel: '#cmdbar [data-act="opencastle"][data-v="recruit"]', act: ["opencastle", "recruit"], ring: "#sheet .tabs", t: "Army", p: "Recruit soldiers, unlock Tier 1 and Tier 2 unit-type perks in Upgrades, and manage your field guard and reinforcement waves in Deploy." },
     { sel: '.topchips [data-act="opencastle"][data-v="recruit"]', t: "Placing soldiers", p: "Up to 6 soldiers start on the map — Guard tiles defend your castle, Front tiles attack your targets. Tap a waiting recruit, then a glowing tile, or tap any unit to move it." },
   ] },
   { id: "hero", name: "Hero", pages: [

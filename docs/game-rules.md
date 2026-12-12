@@ -63,8 +63,18 @@ practice games always stamp all of them (`js/sim/plans.js`).
 
 ## Soldiers
 
-- Bought with gold, trained up to level 3 (each level +30% health and attack). Up to 6 start on the field; up to 3
-  reinforcement waves (unlocked for 60, 100 and 150 gold) hold 3 more each and march out later in the battle.
+- Bought with gold. Up to 6 start on the field; up to 3 reinforcement waves (unlocked for 60, 100 and 150 gold) hold 3 more each and march out later in the battle.
+- **Unit-type upgrades (Tier 1 and Tier 2):** Instead of individual soldier levels, each of the 10 recruitable unit types has two army-wide tactical upgrades (bought in Army → Upgrades, gated by Castle Tier). Upgrades apply to every soldier of that type on the field and in reinforcement waves, including free wave Footmen (`UNIT_UPGRADES` in `js/config/units.js`).
+  - Footman (120g): T1 Tower Shields (140g, -30% ranged damage taken); T2 Phalanx Pin (220g, +35% HP, 50% slow aura).
+  - Bowman (150g): T1 Bodkin Arrows (160g, ignores 50% armour); T2 Double Shot (250g, every 3rd attack fires a bonus arrow for 75% damage).
+  - Cleric (180g): T1 Twin Prayer (180g, heals 2 allies); T2 Sanctuary Chorus (280g, heals 3 allies and grants 15% damage reduction for 2s).
+  - Raider (190g): T1 Torch & Plunder (180g, +40% damage to castles, walls, and towers); T2 Pillager's Rush (280g, +25% attack speed and 20% lifesteal).
+  - Battle Mage (240g): T1 Arcane Blast (220g, 1.6-tile splash radius, 75% splash); T2 Frostfire Bolts (320g, hits slow 25% and add +15% magic damage taken for 2s).
+  - Dwarven Sniper (300g): T1 High-Calibre Shot (240g, +0.6 range, +40% vs heroes); T2 Headhunter (360g, 25% 2x crit, +50% below 40% HP).
+  - Knight (340g): T1 Plate Barding (260g, +50% HP); T2 Heavy Lance (380g, +50% ATK, 35% melee cleave within 1.1 tiles).
+  - Battering Ram (360g): T1 Ironclad Roof (240g, -35% tower/ranged damage taken); T2 Siegebreaker Head (360g, +50% damage to castles and walls).
+  - Catapult (360g): T1 Flaming Boulders (240g, 50% splash to defenders within 1.5 tiles); T2 Counterweight Arm (360g, +0.6 range, 25% faster firing).
+  - Powder Cart (340g): T1 Reinforced Kegs (220g, +60% HP, +25% move speed); T2 Black Powder Payload (340g, +40% castle blast, 3.2-tile radius, no friendly fire).
 - **Every soldier starts every battle at full health.** (Older text that says fallen soldiers come back at half health
   is out of date.)
 - One soldier on the Deploy tab's first field square is the castle guard and stays home.
