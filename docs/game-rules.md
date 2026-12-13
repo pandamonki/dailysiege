@@ -134,6 +134,12 @@ practice games always stamp all of them (`js/sim/plans.js`).
 - **Weak trees buffed (27 Nov):** Totemic (a Grounding Totem every 10s, was 14; stronger War Drum Pulse), Shadow (Smoke Bomb longer, Shadow Dance
   80% of Ambush, was 60%), Trapper (Spike Trap hits harder, Net Shot recharges in 14s, was 20), Berserker (Cleave and Bloodthirst stronger) and
   Tactician (Sapper Coordination stronger, Rallying Charge +30% damage, was 20%).
+- **Skill tree identities:** Each of the 15 skill trees fits a distinct strategic archetype with clear strengths, weaknesses, and counters (`js/config/trees.js`, `js/sim/heroTrees.js`):
+  - Warrior: **Vanguard** (Protector — Shield Bash also grants a 4s self-shield to keep shield synergies active), **Berserker** (Reckless carry — Blood Rage increases damage taken by 3% per stack, and Avatar of War no longer heals on cast), **Tactician** (Siege commander — Inspiring Presence replaces Fortify, boosting nearby soldiers' damage).
+  - Shaman: **Storm** (Swarm-breaker — Stormcharged replaces Thunderclap, dealing bonus damage to slowed enemies with no close-range peel), **Totemic** (Zone anchor — War Drum Pulse grants magic resist inside Grounding Totem instead of melee siege damage), **Ancestral** (Life-drain bruiser — Spirit Leech heals from basic attacks as well as abilities).
+  - Rogue: **Shadow** (Glass-cannon assassin), **Venom** (Anti-sustain saboteur), **Duelist** (Skirmisher — En Garde replaces Backstab, granting bonus damage and dodge against enemies attacking the Rogue).
+  - Mage: **Pyromancy** (Glass-cannon artillery — Searing Flames replaces Melt Armour, amplifying magic damage on burning targets and refreshing Ignite on basic attacks), **Frost** (Anti-dive warden), **Arcane** (Anti-magic support — Arcane Mastery focuses on spell reach and team magic resist, Disrupt fires a damaging silence pulse at spell range, and Arcane Siphon replaces Arcane Missiles to freeze enemy hero cooldowns and speed allied attacks every 3rd hit).
+  - Ranger: **Marksman** (Backline carry), **Trapper** (Area-denial kiter — Entangling Wire also grants bonus damage to rooted enemies), **Sniper** (Giant-slayer).
 - Resting at home (from 22 Nov, `HOME_HEAL` in `js/sim/battle.js`): a hero within 2.5 tiles of its own castle that has neither hit nor
   been hit for 2 seconds heals 8% of its health a second, until full or until a hit stops it. Not in sudden death or once its castle
   has fallen. A hero that falls back to heal (its stance) still heals 10% a second at home as before, whatever the fighting.

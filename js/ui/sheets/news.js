@@ -4,6 +4,11 @@
 // the id is remembered on their device, so changing the id is all it takes to show it again.
 // Only major changes players will notice, in two to five items. Fixes, tidy-ups and small balance tweaks don't belong here.
 const RELEASES = [
+  { id: "1.36", title: "What's new in v1.36", sub: "Sharper skill tree identities and counterplay", items: [
+    ["Distinct tree playstyles", "Every hero tree now leans into a clear strategy with real strengths and weaknesses, from reckless carries and glass-cannon nukers to defensive anchors and anti-magic supports."],
+    ["New talents across all five classes", "Inspiring Presence, Stormcharged, En Garde, Searing Flames, and Arcane Siphon replace overlapping talents to sharpen each tree's identity."],
+    ["Cleaner counters", "Berserker trades defence for speed and drops its free ultimate heal, Ancestral Shaman drains on basic attacks, Arcane Mage disrupts from range, and Trapper hits rooted foes harder."],
+  ] },
   { id: "1.35", title: "What's new in v1.35", sub: "Six-unit field cap and tactical unit-type upgrades", items: [
     ["Six soldiers on the field", "You can now deploy up to 6 soldiers on the battlefield at the start, up from 4."],
     ["Tactical unit-type upgrades", "Individual soldier levels are gone. Unlock Tier 1 and Tier 2 perks per unit type — like multi-target Cleric heals, ranged-resistant Footmen, and cleaving Knights — that buff every soldier of that type across field and waves."],

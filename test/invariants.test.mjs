@@ -322,8 +322,8 @@ test("zones v1: soldiers placed in the Guard zone stay at home until sudden deat
   // lord 0 puts every soldier on the Guard tiles round its castle
   const tweak = `{ const p = plans[0], [cr, cc] = p.castle, used = new Set(); const tiles = [...p.zoneSet].map(k => k.split(",").map(Number)).filter(([r, c]) => zoneOfTile(cr, cc, r, c) === "guard" && !(r === cr && c === cc));
     p.pieces = p.pieces.filter(pc => pc.kind === "champ" || pc.kind === "unit").filter(pc => { if (pc.kind === "champ") return true; const t = tiles.find(([r, c]) => !used.has(r + "," + c)); if (!t) return false; used.add(t.join(",")); pc.r = t[0]; pc.c = t[1]; return true; }); p.waves = null; }`;
-  const r = JSON.parse(sim.run(`(() => { const { full, plans } = ${ZWAR(3, 4, tweak)}; const p = plans[0], cx = p.castle[1] + .5, cy = p.castle[0] + .5, sd = full.sudden ? full.sudden.t0 : 1e9; let far = 0, seen = 0;
-    full.frames.forEach(f => { if (f.t >= sd) return; full.meta.forEach((m, j) => { if (m.pid !== p.pid || m.kind !== "unit" || m.militia || m.free) return; const i = j * 4; if (f.d.length <= i + 3 || (f.d[i + 3] & 1)) return; seen++; far = Math.max(far, Math.hypot(f.d[i] - cx, f.d[i + 1] - cy)); }); });
+  const r = JSON.parse(sim.run(`(() => { const { full, plans } = ${ZWAR(3, 4, tweak)}; const p = plans[0], cx = p.castle[1] + .5, cy = p.castle[0] + .5, sd = full.sudden ? full.sudden.t0 : 1e9, n0 = full.frames[0].d.length / 4; let far = 0, seen = 0;
+    full.frames.forEach(f => { if (f.t >= sd) return; full.meta.forEach((m, j) => { if (j >= n0 || m.pid !== p.pid || m.kind !== "unit" || m.key === "guard") return; const i = j * 4; if (f.d.length <= i + 3 || (f.d[i + 3] & 1)) return; seen++; far = Math.max(far, Math.hypot(f.d[i] - cx, f.d[i + 1] - cy)); }); });
     return JSON.stringify({ far, seen, n: p.pieces.filter(pc => pc.kind === "unit").length }); })()`));
   assert.ok(r.n >= 1, "no guard soldiers placed");
   assert.ok(r.seen > 0, "no guard soldier was seen on the field");
@@ -576,4 +576,38 @@ test("unit-type upgrades: T1/T2 perks apply to stats, ranged reduction, multi-he
   assert.ok(Math.abs(r.fRatio - 1.35) < 1e-6, `Footman T2 HP ratio ${r.fRatio}`);
   assert.ok(r.fT1D >= r.fBaseD, `Tower Shields Footman should survive at least as long vs Bowmen (${r.fT1D}s vs ${r.fBaseD}s)`);
   assert.ok(r.hT2 > r.hBase, `Sanctuary Chorus Cleric should heal more than base Cleric (${r.hT2} vs ${r.hBase})`);
+});
+
+test("skill tree identities: reworked talents exist and apply cleanly in battle", () => {
+  const r = JSON.parse(sim.run(`(() => {
+    const names = {
+      tact: TREES.warrior[2].nodes[2].name,
+      storm: TREES.shaman[0].nodes[2].name,
+      duel: TREES.rogue[2].nodes[2].name,
+      pyro: TREES.mage[0].nodes[3].name,
+      arc: TREES.mage[2].nodes[4].name,
+    };
+    const L = seatLayout(8), m = Math.floor(L.N / 2), F = { skV2: true, balV5: true, lvlV2: true, tuneV1: true };
+    const mk = (pid, cls, c, tree, extra) => ({ pid, me: pid === "a", name: pid, color: "#2f5fa8", cls, level: 15, castle: L.castles[pid === "a" ? 0 : 4], ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree, picks: {}, triggers: {},
+      gear: {}, defences: {}, stance: "aggressive", noRetreat: true, prio: PRIORITIES.slice(), rules: [], items: [], pacts: [], hostile: [], betray: {}, ...F,
+      pieces: [{ kind: "champ", r: m, c }, ...(extra || [])] });
+    const opts = { fast: false, duel: {}, N: L.N, ultV2: true, balV2: true, balV3: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 5 };
+    // 1. Ancestral Shaman heals from basic attacks via Spirit Leech (no damaging abilities learned)
+    const ancTree = { b1: [0,0,0,0,0,0], b2: [0,0,0,0,0,0], b3: [4,0,0,0,0,0], base: 1 };
+    const ancRes = runBattle([mk("a", "shaman", m - 1, ancTree), mk("b", "warrior", m + 1, emptyTree())], 21, opts);
+    const ancHealed = (ancRes.tel.ents.find(e => e.pid === "a" && e.kind === "champ") || {}).healed || 0;
+    // 2. Arcane Mage Disrupt casts at spell range and deals magic damage + silence
+    const arcTree = { b1: [0,0,0,0,0,0], b2: [0,0,0,0,0,0], b3: [4,4,0,2,1,0], base: 1 };
+    const arcRes = runBattle([mk("a", "mage", m - 2, arcTree), mk("b", "warrior", m + 1, emptyTree())], 23, opts);
+    const disruptCasts = (((arcRes.tel.ents.find(e => e.pid === "a" && e.kind === "champ") || {}).ab || {}).Disrupt || {}).casts || 0;
+    return JSON.stringify({ names, ancHealed, disruptCasts, avatarHeal: AVATAR_V5.heal });
+  })()`));
+  assert.equal(r.names.tact, "Inspiring Presence");
+  assert.equal(r.names.storm, "Stormcharged");
+  assert.equal(r.names.duel, "En Garde");
+  assert.equal(r.names.pyro, "Searing Flames");
+  assert.equal(r.names.arc, "Arcane Siphon");
+  assert.equal(r.avatarHeal, 0, "Avatar of War no longer grants a free heal on cast");
+  assert.ok(r.ancHealed > 0, `Ancestral Spirit Leech should heal from basic attacks (${r.ancHealed})`);
+  assert.ok(r.disruptCasts > 0, `Arcane Disrupt should cast at spell range (${r.disruptCasts})`);
 });
