@@ -138,16 +138,25 @@ test("the last days of the week score more", () => {
   assert.ok(pts(d7) > pts(d1) * 1.2, `day 7 (${pts(d7)}) is worth about 1.5 times day 1 (${pts(d1)})`); // 1.5x from 16 Nov 2026 (2x before)
 });
 
-test("a betrayer who sets off the bomb is paid: points and a share of the victim's spoils", () => {
-  const run = (balV2, seed) => { const b = buildBattleInputs(world(ids), D1), [a, c] = b.plans; a.pacts = [c.pid]; c.pacts = [a.pid]; a.betray = { [c.pid]: "At the 2-minute mark" };
+test("a betrayer who sets off the bomb is paid: 2 points per ally betrayed and a share of each victim's spoils", () => {
+  const run = (balV2, seed, trio) => { const b = buildBattleInputs(world(ids), D1), [a, c, d] = b.plans;
+    if (trio) { a.pacts = [c.pid, d.pid]; c.pacts = [a.pid, d.pid]; d.pacts = [a.pid, c.pid]; a.betray = { [c.pid]: "At 0:00", [d.pid]: "At 0:00" }; a.betrayAll = true; }
+    else { a.pacts = [c.pid]; c.pacts = [a.pid]; a.betray = { [c.pid]: "At the 2-minute mark" }; }
     return sim.get("runBattle")(b.plans, seed, { fast: true, N: b.N, balV2, dayNo: 1 }); };
-  const seed = [1, 2, 3, 4, 5, 6].find(s => { const on = run(true, s), off = run(false, s), r = on.results.find(x => x.pid === "a"), r0 = off.results.find(x => x.pid === "a"); return r.treachery === 1 && r.gold > r0.gold; });
+  const seed = [1, 2, 3, 4, 5, 6].find(s => { const on = run(true, s, false), off = run(false, s, false), r = on.results.find(x => x.pid === "a"), r0 = off.results.find(x => x.pid === "a"); return r.treachery === 1 && r.gold > r0.gold; });
   assert.ok(seed, "found a battle where the betrayal bomb went off and paid out spoils");
-  const on = run(true, seed), off = run(false, seed), r = on.results.find(x => x.pid === "a"), r0 = off.results.find(x => x.pid === "a");
+  const on = run(true, seed, false), off = run(false, seed, false), r = on.results.find(x => x.pid === "a"), r0 = off.results.find(x => x.pid === "a");
   assert.equal(r.treachery, 1, "the bomb went off and was counted");
   assert.ok(!off.results.some(x => x.treachery), "the old rules pay nothing");
-  assert.ok(on.feudsNew.includes("a|b") && r.points >= 3, "the feud remains the price, the prize is at least 3 points");
+  assert.ok(on.feudsNew.includes("a|b") && r.points >= 2, "the feud remains the price, the prize is 2 points per ally betrayed");
   assert.ok(r.gold > r0.gold, `a keeps a share of b's spoils (${r.gold} against ${r0.gold})`);
+  // alliance of 3: betraying both allies awards 2 points each (+4 total)
+  const trioSeed = [1, 2, 3, 4, 5, 6].find(s => run(true, s, true).results.find(x => x.pid === "a").treachery === 2);
+  assert.ok(trioSeed, "found a battle where both bombs in a 3-lord alliance went off");
+  const trioOn = run(true, trioSeed, true);
+  const tr = trioOn.results.find(x => x.pid === "a");
+  assert.equal(tr.treachery, 2, "both betrayed allies are counted");
+  assert.equal(tr.points, sim.get("placePts")(false, tr.place, ids.length) + 4, "betraying 2 allies in an alliance of 3 grants +4 points");
 });
 
 // ----- sealed orders stay in effect until new ones are sealed -----

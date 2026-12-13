@@ -23,10 +23,10 @@ test("the Iron Standard aura gives 18% with flat items", () => {
   assert.equal(sim.get("STANDARD_V5"), .18);
 });
 
-test("survivor: a lord whose hero lives to the end scores 1 more point, only with the stamp", () => {
+test("survivor: records whether the hero lived to the end without adding extra leaderboard points", () => {
   const r = sim.run(`(() => { const c = goldenCase(2), run = st => { const pl = JSON.parse(JSON.stringify(c.plans)); if (st) pl.forEach(p => { p.survV1 = true; }); return runBattle(pl, c.seed, Object.assign({}, c.opts, { fast: true })).results; };
     const a = run(false), b = run(true); return a.map(x => ({ d: b.find(y => y.pid === x.pid).points - x.points, s: !!b.find(y => y.pid === x.pid).survivor })); })()`);
-  assert.ok(r.some(x => x.s), "someone survives in this battle"); assert.ok(r.every(x => x.d === (x.s ? 1 : 0)), JSON.stringify(r));
+  assert.ok(r.some(x => x.s), "someone survives in this battle"); assert.ok(r.every(x => x.d === 0), JSON.stringify(r));
 });
 
 test("bigger fields (MAP_V2): the map is 4 tiles larger and the field grows; earlier wars keep the old layout", () => {

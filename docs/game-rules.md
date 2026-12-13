@@ -246,7 +246,7 @@ Practice and real wars use these rules from the 26 Nov battle (`ZONE_V1_FROM` in
   anchored (one soldier in the Guard) or turtle (two soldiers in the Guard). The shape sets where its
   soldiers stand; its build still sets the Front's plan. Bot heroes always lead the Front. Practice rivals stand
   their two soldiers by the same shapes.
-- **Hill points:** the lord who held the hill longest (at least 10 seconds) scores 2 points, times the day's weight; a tie shares them.
+- **Hill points:** the lord who held the hill longest (at least 10 seconds) scores 1 point, times the day's weight; a tie shares it.
 - **Sudden death time-out:** the winner is the side with the best health left plus damage dealt all battle (each as a share of
   the sides still standing), not health alone.
 - Bots: each build has a Front plan (the shape, above, sets where soldiers stand); their temper follows their old stance.
@@ -317,17 +317,11 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 
 ## Points
 
-- Placing, from the 21 Nov battle (`placeV2`, `placePts` in `js/sim/battle.js`): one point per place, so last scores 1 and first
-  scores one per lord, plus 2 for winning (`PLACE_WIN_BONUS`); with 8 lords that is 10, 7, 6, 5, 4, 3, 2, 1. Before then: 10, 7, 5,
-  4, 3, 2, 1 for 1st to 7th and nothing below.
-- Plus 1 per enemy hero killed and 3 per castle destroyed. From 22 Nov (`balV5`) a castle razed by the lord who betrayed
-  its owner in the same battle scores 3 times as much (9; `BETRAY_CASTLE_X`). Placing, kills and castles count 1.5 times on days 5, 6 and 7
-  (`DAY_WEIGHT_PICK`). Then 1 for surviving with your hero alive, 3 for a betrayal whose bomb goes off, and contracts
-  (2 easy, 3 hard, 5 against a rival; doubled on a Glory day).
-- Contracts add points and gold. Take one from Orders > Contracts, or from the Daily Noticeboard (the ! above the map): it
-  shows the day's effect (the twist; day 1 shows a welcome to the war instead), the alliance changes at the last battle, any
-  new mercenary headliner, and the Daily Contract and Daily Target buttons.
-  It pulses each new day, and until a contract and a target are picked. The contract board no longer pops up by itself.
+- Placing (`placePts` in `js/sim/battle.js`): one point per place, so last scores 1 and first scores one per lord, plus 1 for winning (`PLACE_WIN_BONUS`); with 10 lords that is 11, 9, 8, 7, 6, 5, 4, 3, 2, 1.
+- Longest hill hold (at least 10 seconds): +1 point (`HILL_PTS`). Placement and hill points count 1.5 times on days 5, 6 and 7 (`DAY_WEIGHT_PICK`).
+- Betrayal: +2 points per ally betrayed whose bomb goes off (`TREACHERY_PTS`, e.g. +4 for betraying both allies in an alliance of 3), plus 25% of each victim's battle spoils.
+- Contracts (`CONTRACT_PAY` in `js/config/contracts.js`): +1 easy, +2 hard, +3 against a rival (doubled on a Glory day), plus 60/100/150 gold. Take one from Orders > Contracts, or from the Daily Noticeboard (the ! above the map): it shows the day's effect (the twist; day 1 shows a welcome to the war instead), the alliance changes at the last battle, any new mercenary headliner, and the Daily Contract and Daily Target buttons. It pulses each new day, and until a contract and a target are picked. The contract board no longer pops up by itself.
+- Hero kills and castles razed do not award leaderboard points; instead they pay bonus gold (`20 + 7 × hero level` per hero slain, `100g` per castle razed, plus top-3 bounty gold) to strengthen your army for later battles.
 
 ## Screens
 

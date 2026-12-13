@@ -33,7 +33,7 @@ const HELP = {
   strategyZones: ["Strategy", [
     ["Zones", "Placement sets each fighter's job: Guard tiles around your castle defend home; the Front marches on your targets. Your hero follows its zone, and waves join the Front."],
     ["Targets", "Pick 1 to 3 targets in order (confirm or update each day). After them, your Front targets the lord above you. ♛ marks bounty gold on the top three."],
-    ["Front plan", "Choose Assault, Siege, Hero hunt, or Hold the hill. Each counters one other plan for +25% damage. Holding the hill longest scores 2 points. Side neighbours are attacked directly; others through the middle."],
+    ["Front plan", "Choose Assault, Siege, Hero hunt, or Hold the hill. Each counters one other plan for +25% damage. Holding the hill longest scores 1 point. Side neighbours are attacked directly; others through the middle."],
   ]],
   strategy: ["Strategy", [
     ["Targets", "Pick 1 to 3 targets in order. After them, your army targets the lord above you. ♛ marks bounty gold on the top three."],
@@ -45,7 +45,7 @@ const HELP = {
   ]],
   alliances: ["Alliances", [
     ["Forming pacts", "Invite a lord with an optional dowry (paid only if accepted; max 2 open invites). Pacts start at the next battle. Up to 3 lords per alliance, and every member must agree."],
-    ["Disband or betray", "Disbanding takes effect after tonight's battle. Betraying plants a bomb (half keep HP) in one or all allied keeps, scores +3 pts (and 9 pts if you raze that castle), and starts a permanent feud (+20% damage to each other). You can only target an ally if set to Betray."],
+    ["Disband or betray", "Disbanding takes effect after tonight's battle. Betraying plants a bomb (half keep HP) in one or all allied keeps, scores +2 pts per ally whose bomb goes off, steals 25% of their spoils, and starts a permanent feud (+20% damage to each other). You can only target an ally if set to Betray."],
     ["Winning & lone wolf", "Winning allies share top places by castle health (on Day 7, the last alliance breaks so one lord wins). A single lord outside all alliances becomes the Lone Wolf: +10% damage and health per allied lord."],
   ]],
   contracts: ["Contracts", [
@@ -75,8 +75,8 @@ const HELP = {
   ]],
   day: ["The war", "Seven daily battles. Each day you spend gold, place your army, and seal your orders before the countdown ends."],
   board: ["Leaderboard", [
-    ["Placement", "1 point per place (last scores 1, 1st scores one per lord) plus 2 for winning."],
-    ["Bonuses", "+1 per hero slain, +3 per castle razed (+9 if betrayed that battle), +2 for longest hill hold, +1 if your hero survives, plus contracts and betrayals (+3). Days 5–7 count 1.5×."],
+    ["Placement", "1 point per place (last scores 1, 1st scores one per lord) plus 1 for winning."],
+    ["Bonuses", "+1 for longest hill hold, +2 per ally betrayed whose bomb goes off, plus contracts (+1, +2, or +3). Days 5–7 count 1.5× on placement and hill. Hero kills and castles razed pay bonus gold instead of points."],
   ]],
   report: ["Battle report", "Last battle's standings, kills, damage, and builds. Watch the full replay or highlights, or tap any lord for details."],
   results: ["Recap", "Your result from the battle. Watch the replay, check standings, then return to plan tomorrow."],
