@@ -65,7 +65,7 @@ function makeTreeKit(X) {
     if (c === "warrior") { if (rk(e, 0, 0)) { const f = 1 + V(e, 0, 0, 0) / 100; e.maxhp *= f; e.physRed = V(e, 0, 0, 1) / 100; } if (rk(e, 1, 4)) e.ccShort = .4; }
     if (c === "archer") { if (rk(e, 0, 0)) { e.range += V(e, 0, 0, 0); e.dmgV3 = 1 + V(e, 0, 0, 1) / 100; } if (rk(e, 1, 0)) { e.spd *= 1 + V(e, 1, 0, 0) / 100; e.dodge.melee = V(e, 1, 0, 1) / 100; } }
     if (c === "rogue") { if (rk(e, 2, 0)) e.dodge.all = V(e, 2, 0, 0) / 100; }
-    if (c === "mage") { if (rk(e, 2, 0)) { e.range += V(e, 2, 0, 0); e.reachBonus = V(e, 2, 0, 0); if (V2(e) === 5) e.dmgV3 = 1 + V(e, 2, 0, 2) / 100; } if (rk(e, 2, 3)) e.cdScale = 1 - V(e, 2, 3, 1) / 100; }
+    if (c === "mage") { if (rk(e, 2, 0)) { e.range += V(e, 2, 0, 0); e.reachBonus = V(e, 2, 0, 0); } if (rk(e, 2, 3)) e.cdScale = 1 - V(e, 2, 3, 1) / 100; }
     e.kc = [];
     for (let bi = 0; bi < 3; bi++) if (rk(e, bi, 5)) e.kc.push([bi, 5]);
     for (let bi = 0; bi < 3; bi++) [1, 2].forEach(i => { if (rk(e, bi, i) && TREES[c][bi].nodes[i].kind === "trigger") e.kc.push([bi, i]); });
@@ -79,7 +79,6 @@ function makeTreeKit(X) {
     order.forEach(pid => {
       const h = heroes(pid)[0]; if (!h || h.cls !== "warrior") return;
       if (rk(h, 2, 0)) { const v = V(h, 2, 0, 0) / 100; ents.forEach(u => { if (u.pid === pid && u.kind === "unit" && !siege(u)) u.cad = v; }); }
-      if (rk(h, 2, 2)) { const f = 1 + V(h, 2, 2, 0) / 100; walls.forEach(w => { if (w.pid === pid) { w.hp *= f; w.maxhp *= f; } }); ents.forEach(u => { if (u.pid === pid && u.key === "guard") { u.maxhp *= f; u.hp *= f; } }); }
     });
   }
   function onRespawn(e) { if (!e.tr) return; e.rolled = false; e.snapUsed = false; e.flurry = null; e.br = null; e.sh = []; e.nextTotem = T() + 6; if (e.cls === "rogue" && rk(e, 0, 0)) hide(e, 1e6, true); }
@@ -126,7 +125,7 @@ function makeTreeKit(X) {
     if (c === "shaman") {
       if (rk(e, 2, 3)) { const lowC = P[e.pid].castle.hp / P[e.pid].castle.maxhp < .35 || e.hp / e.maxhp < .35; e.offering = lowC; if (lowC) as += V(e, 2, 3, 1) / 100; }
       if (rk(e, 1, 0) && now >= e.nextTotem && foes(e, e.x, e.y, 5).length) { plantTotem(e); e.nextTotem = now + 10; }
-      if (rk(e, 1, 3) && X.tickN(40)) { const up = totems.some(o => o.owner === e && o.gt && !o.dead); if (up) { const v = V(e, 1, 3, 0) / 100, w = V(e, 1, 3, 1) / 100; friendsNear(e.pid, e.x, e.y, 4).filter(o => o.pid === e.pid && soldier(o)).forEach(o => { setFx(o, "asbuf", 4, v); if (o.range < 1.5) setFx(o, "siegebuf", 4, w); }); } }
+      if (rk(e, 1, 3) && X.tickN(40)) { const up = totems.some(o => o.owner === e && o.gt && !o.dead); if (up) { const v = V(e, 1, 3, 0) / 100; friendsNear(e.pid, e.x, e.y, 4).filter(o => o.pid === e.pid && soldier(o)).forEach(o => setFx(o, "asbuf", 4, v)); } }
     }
     e.v3as = as; e.v3ms = ms;
   }
@@ -184,12 +183,16 @@ function makeTreeKit(X) {
     if (src) {
       if (src.dmgV3) m *= src.dmgV3;
       if (src.cls === "warrior" && src.tr && rk(src, 1, 4) && src.hp / src.maxhp < .3) m *= 1.15;
-      if (src.cls === "rogue" && src.tr && rk(src, 2, 2) && tgt.tgt && tgt.tgt !== src && live(tgt.tgt)) m *= 1 + V(src, 2, 2, 0) / 100;
+      if (src.pid != null && soldier(src)) { const w = heroOf(src.pid, "warrior", 2, 2); if (w && d(w, src) <= 3) m *= 1 + V(w, 2, 2, 0) / 100; }
+      if (src.cls === "shaman" && src.tr && rk(src, 0, 2) && (fxv(tgt, "slow") || fxv(tgt, "asdown"))) m *= 1 + V(src, 0, 2, 0) / 100;
+      if (src.cls === "rogue" && src.tr && rk(src, 2, 2) && tgt.tgt === src) m *= 1 + V(src, 2, 2, 0) / 100;
+      if (src.cls === "archer" && src.tr && rk(src, 1, 3) && fxv(tgt, "root")) m *= 1 + V(src, 1, 3, 2) / 100;
       for (const b of banners) { if (!allied(src.pid, b.pid) || hyp(src.x - b.x, src.y - b.y) > b.r) continue;
         if (b.focus === tgt && tgt.kind !== "castle") m *= 1 + b.dmg;
         if (tgt.kind === "castle" && b.sap) m *= 1 + b.sap; }
       const sb = fxv(src, "siegebuf"); if (sb && tgt.kind === "castle") m *= 1 + sb;
     }
+    if (tgt.cls === "warrior" && tgt.tr && tgt.br && tgt.br.until > now) m *= 1 + tgt.br.n * .03;
     if (tgt.physRed && ph) m *= 1 - tgt.physRed;
     if (ph && fxv(tgt, "physred")) m *= 1 - fxv(tgt, "physred");
     if (ph && totems.length && tgt.kind !== "totem") for (const tt of totems) if (!tt.dead && tt.gt && allied(tt.pid, tgt.pid) && d(tt, tgt) <= 2.5) { m *= 1 - tt.red; break; }
@@ -197,14 +200,15 @@ function makeTreeKit(X) {
     if (src && src.range >= 2 && !o.aoe && domes.length) for (const dm of domes) if (allied(dm.pid, tgt.pid) && hyp(tgt.x - dm.x, tgt.y - dm.y) <= dm.r) { m *= .4; break; }
     if (!ph) {
       let mr = (tgt.mres || 0) + fxv(tgt, "mresbuf");
-      if (tgt.pid != null && tgt.kind !== "castle") { const am = heroOf(tgt.pid, "mage", 2, 0); if (am && d(am, tgt) <= 3) mr += V(am, 2, 0, 1) / 100; }
+      if (tgt.pid != null && tgt.kind !== "castle") { const am = heroOf(tgt.pid, "mage", 2, 0); if (am && d(am, tgt) <= 3.5) mr += V(am, 2, 0, 1) / 100; }
+      if (totems.length && tgt.kind !== "totem") for (const tt of totems) if (!tt.dead && tt.gt && allied(tt.pid, tgt.pid) && d(tt, tgt) <= 2.5 && tt.owner && rk(tt.owner, 1, 3)) { mr += V(tt.owner, 1, 3, 1) / 100; break; }
       if (src && src.cls === "mage" && src.tr && rk(src, 2, 3) && isAb) mr *= 1 - V(src, 2, 3, 0) / 100;
       m *= 1 - mr;
     }
     if (src && src.cls === "mage" && src.tr && rk(src, 2, 3) && isAb && tgt.dmgRed) { const v = V(src, 2, 3, 0) / 100, a0 = Math.min(.8, tgt.armor + tgt.dmgRed), b0 = Math.min(.8, tgt.armor + tgt.dmgRed * (1 - v)); m *= (1 - b0) / (1 - a0); } // spells ignore part of damage reduction
     // what the target is suffering
     if (ph && tgt.pz && tgt.pz.until > now && tgt.pz.by && rk(tgt.pz.by, 1, 3)) m *= 1 + V(tgt.pz.by, 1, 3, 0) / 100;
-    if (ph && tgt.dots.length) { const bd = tgt.dots.find(x => x.key === "burn" && x.until > now && x.src && x.src.tr && rk(x.src, 0, 3)); if (bd) m *= 1 + V(bd.src, 0, 3, 0) / 100; }
+    if (!ph && tgt.dots.length) { const bd = tgt.dots.find(x => x.key === "burn" && x.until > now && x.src && x.src.tr && rk(x.src, 0, 3)); if (bd) m *= 1 + V(bd.src, 0, 3, 0) / 100; }
     if ((fxv(tgt, "root") || fxv(tgt, "frozen")) && tgt.shatter) m *= 1 + tgt.shatter;
     if (atype === "pierce" && fxv(tgt, "vulnpierce")) m *= 1 + fxv(tgt, "vulnpierce");
     if (src && fxv(tgt, "vulnrng") && (src.key === "bowman" || src.key === "sniper" || src.key === "centaur" || src.key === "mage" || src.cls === "mage" || src.cls === "archer")) m *= 1 + fxv(tgt, "vulnrng");
@@ -213,7 +217,7 @@ function makeTreeKit(X) {
   // frost mages' Shatter works on the enemy, so it is kept on a lookup of who is rooted by whom
   function dodgeChance(tgt, src, o) {
     if (!src || !tgt.tr) return 0; if (fxv(tgt, "bladefury")) return 1;
-    let c = 0; if (phys(src, o)) c += tgt.dodge.all; if ((src.range || 1.1) < 1.5) c += tgt.dodge.melee; return Math.min(.3, c);
+    let c = 0; if (phys(src, o)) { c += tgt.dodge.all; if (tgt.cls === "rogue" && rk(tgt, 2, 2) && tgt.tgt === src) c += V(tgt, 2, 2, 1) / 100; } if ((src.range || 1.1) < 1.5) c += tgt.dodge.melee; return Math.min(.3, c);
   }
   function onDodge(tgt, src) {
     if (!tgt.tr || tgt.kind !== "champ") return;
@@ -246,7 +250,7 @@ function makeTreeKit(X) {
     if (soldier(src) && src.kind === "unit") { const sh = heroOf(src.pid, "shaman", 2, 4); if (sh && d(sh, src) <= 4) heal(src, dmg * .1, true, sh, "Blood Pact"); }
     if (src.kind !== "champ" || !src.tr) return;
     const isAb = !!(o.ab || X.getAb()) && !o.dot;
-    if (src.cls === "shaman" && rk(src, 2, 0) && isAb && o.ab !== "Spirit Leech") { let f = V(src, 2, 0, 0) / 100; if (src.offering) f *= V(src, 2, 3, 0); heal(src, dmg * f, true, src, "Spirit Leech"); }
+    if (src.cls === "shaman" && rk(src, 2, 0) && !o.dot && o.ab !== "Spirit Leech") { let f = V(src, 2, 0, 0) / 100; if (src.offering) f *= V(src, 2, 3, 0); heal(src, dmg * f, true, src, "Spirit Leech"); }
     if (src.cls === "mage" && rk(src, 0, 0) && isAb && live(tgt) && tgt.kind !== "castle") {
       const dps = dmg * V(src, 0, 0, 0) / 100 / 4, old = tgt.dots.find(x => x.key === "burn" && x.src === src);
       if (old) { old.until = T() + 4; old.dps = Math.max(old.dps, dps); } else tgt.dots.push({ dps, until: T() + 4, src, key: "burn", ab: "Ignite" }); }
@@ -289,8 +293,9 @@ function makeTreeKit(X) {
     }
     if (c === "shaman" && rk(e, 0, 0)) { const x = minBy(foes(e, o.x, o.y, 2).filter(q => q !== o), q => d(q, o)); if (x) { shot(o, x, "#8fd3ff", 1); deal(e, x, e.atk * V(e, 0, 0, 1) / 100, { aoe: 1 }); } }
     if (c === "mage") {
+      if (rk(e, 0, 3) && o.dots) { const bd = o.dots.find(x => x.key === "burn" && x.src === e && x.until > T()); if (bd) bd.until = T() + 4; }
       if (rk(e, 1, 0)) { const v = V(e, 1, 0, 0) / 100; setFx(o, "slow", 3, v); setFx(o, "asdown", 3, v); }
-      if (rk(e, 2, 4)) { e.msl = (e.msl || 0) + 1; if (e.msl % 3 === 0) { const xs = foes(e, o.x, o.y, 3).filter(x => x !== o && x.kind !== "castle").sort((a, b) => d(a, o) - d(b, o) || a.id - b.id).slice(0, 3); while (xs.length < 3 && live(o)) xs.push(o); xs.forEach(x => { shot(e, x, "#c9a0ff", 1); deal(e, x, e.atk * .75, { aoe: 1 }); }); } }
+      if (rk(e, 2, 4)) { e.msl = (e.msl || 0) + 1; if (e.msl % 3 === 0) { const h = o.kind === "champ" ? o : minBy(foes(e, o.x, o.y, 3).filter(x => x.kind === "champ"), x => d(x, o)); if (h) { shot(e, h, "#c9a0ff", 1); deal(e, h, e.atk * .75, { aoe: 1 }); setFx(h, "cdfreeze", 1.5); } friendsNear(e.pid, e.x, e.y, 3.5).forEach(u => setFx(u, "asbuf", 3.5, .25)); aoe(e.x, e.y, 2.5, "#c9a0ff", .35); } }
     }
     if (c === "rogue" && rk(e, 1, 0)) { addPoison(e, o, 1); e.psn = (e.psn || 0) + 1; // every 2nd hit the poison spreads a stack to the nearest other enemy within 1.5 tiles
       if (e.psn % 2 === 0) { const n = minBy(foes(e, o.x, o.y, 1.5).filter(x => x !== o && x.kind !== "castle" && live(x)), x => d(x, o) * 1e3 + x.id); if (n) { shot(o, n, "#7ad84a", 1); addPoison(e, n, 1); } } }
@@ -345,7 +350,7 @@ function makeTreeKit(X) {
   };
   FN["warrior.0.2"] = (e, r) => {
     const near = fighters(e, e.x, e.y, 1.8), h = minBy(near.filter(o => o.kind === "champ"), o => d(o, e)) || minBy(near, o => d(o, e)); if (!h) return false;
-    slash(h, "#7fb2ff"); deal(e, h, V(e, 0, 2, 0) + e.atk * .5, { aoe: 1, big: 1 }); cc(h, "stun", .5); return { x: h.x, y: h.y };
+    slash(h, "#7fb2ff"); deal(e, h, V(e, 0, 2, 0) + e.atk * .5, { aoe: 1, big: 1 }); cc(h, "stun", .5); addShield(e, e.maxhp * V(e, 0, 2, 1) / 100, 4); return { x: h.x, y: h.y };
   };
   FN["warrior.0.5"] = e => {
     if (!ultGo(e, 2)) return false;
@@ -361,7 +366,7 @@ function makeTreeKit(X) {
   };
   FN["warrior.1.5"] = e => {
     if (!ultGo(e, 2)) return false;
-    const now = T(), v5 = !!(P[e.pid] && P[e.pid].balV5), dur = v5 ? AVATAR_V5.dur : 7; e.avatar = now + dur; setFx(e, "undying", dur); setFx(e, "ccimm", dur); setFx(e, "asbuf", dur, .5); heal(e, e.maxhp * (v5 ? AVATAR_V5.heal : .25), false, e, "Avatar of War"); return true;
+    const now = T(), dur = AVATAR_V5.dur; e.avatar = now + dur; setFx(e, "undying", dur); setFx(e, "ccimm", dur); setFx(e, "asbuf", dur, .5); return true;
   };
   FN["warrior.2.1"] = (e, r) => {
     if (!fighters(e, e.x, e.y, 2).length && !forts(e, e.x, e.y, 2).length) return false;
@@ -387,10 +392,6 @@ function makeTreeKit(X) {
   FN["shaman.0.1"] = (e, r) => {
     const inR = fighters(e, e.x, e.y, 2), f = minBy(inR.filter(o => o.kind === "champ" || fighters(e, o.x, o.y, 2).length >= 2), o => -foes(e, o.x, o.y, 2).length * 10 + d(o, e)) || (!inR.length && (fortSpot(e, 2) || {}).o); if (!f) return false;
     chain(e, f, ext([3, 4, 4], r) + (rk(e, 0, 4) ? 2 : 0), V(e, 0, 1, 1) + e.atk * .5, true, rk(e, 0, 3) ? V(e, 0, 3, 0) / 100 : 0); return true;
-  };
-  FN["shaman.0.2"] = (e, r) => {
-    const n = foes(e, e.x, e.y, 1.5), fc = forts(e, e.x, e.y, 1.5); if (!worth(n) && !(!n.length && fc.length)) return false;
-    aoe(e.x, e.y, 1.5, "#9fd0ff", .5); fc.forEach(c => deal(e, c, V(e, 0, 2, 0) + e.atk * .4, { aoe: 1, big: 1 })); n.forEach(o => { deal(e, o, V(e, 0, 2, 0) + e.atk * .4, { aoe: 1, big: 1 }); if (live(o)) setFx(o, "slow", 2, .25); }); return true;
   };
   FN["shaman.0.5"] = e => {
     if (!ultGo(e, 2)) return false; const p = densest(e, 2, 3, 1); if (!p) return false;
@@ -493,9 +494,11 @@ function makeTreeKit(X) {
     addZone(e, { x: p.x, y: p.y, r: 4, dur: 8, every: .5, c: "#8fd8ff", k: "blizzard", fn: z => { foes(e, z.x, z.y, z.r).forEach(o => { deal(e, o, dps, { aoe: 1 }); setFx(o, "slow", .6, .5); setFx(o, "asdown", .6, .3); }); forts(e, z.x, z.y, z.r).forEach(c => deal(e, c, dps, { aoe: 1 })); } });
     return { x: p.x, y: p.y };
   };
-  FN["mage.2.1"] = (e, r) => { // Disrupt
-    const near = fighters(e, e.x, e.y, 2); if (!near.length) return false;
-    aoe(e.x, e.y, 2, "#b48cff", .6); near.forEach(o => setFx(o, "silence", V(e, 2, 1, 0))); e.lastHurt = null; return { x: e.x, y: e.y };
+  FN["mage.2.1"] = (e, r) => { // Disrupt: ranged silence pulse on an enemy hero or clump
+    const rg = e.range + 1, tgt = heroAt(e, rg) || densest(e, rg, 1.8, 2); if (!tgt) return false;
+    const hit = fighters(e, tgt.x, tgt.y, 1.8); if (!hit.length) return false;
+    const dm = V(e, 2, 1, 1) + e.atk * .4;
+    shot(e, tgt.o, "#b48cff", 2); aoe(tgt.x, tgt.y, 1.8, "#b48cff", .6); hit.forEach(o => { deal(e, o, dm, { aoe: 1, big: 1 }); if (live(o)) setFx(o, "silence", V(e, 2, 1, 0)); }); e.lastHurt = null; return { x: tgt.x, y: tgt.y };
   };
   FN["mage.2.2"] = (e, r) => { if (!fighters(e, e.x, e.y, 2).length || shieldAmt(e) > 0) return false; addShield(e, e.maxhp * V(e, 2, 2, 0) / 100, 6); return true; };
   FN["mage.2.5"] = e => {

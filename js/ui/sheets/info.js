@@ -248,6 +248,13 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.36: sharper skill tree identities", date: "13 Dec", fixes: [], balance: [
+    "Warrior: Shield Bash grants a short self-shield; Berserker's Blood Rage increases damage taken per stack and Avatar of War no longer heals on cast; Tactician's Inspiring Presence replaces Fortify to boost nearby soldiers' damage.",
+    "Shaman: Stormcharged replaces Thunderclap for bonus damage to slowed targets; Totemic's War Drum Pulse grants magic resist inside Grounding Totem; Ancestral's Spirit Leech heals on basic attacks as well as abilities.",
+    "Rogue, Mage & Ranger: En Garde replaces Backstab for Duelist; Searing Flames replaces Melt Armour for Pyromancy; Arcane's Disrupt casts at spell range and Arcane Siphon replaces Arcane Missiles; Trapper's Entangling Wire boosts damage to rooted foes.",
+  ], changes: [
+    "Every hero skill tree is aligned to a distinct strategic style with clearer strengths, weaknesses, and counterplay.",
+  ] },
   { v: "v1.35: six-unit field cap and unit-type upgrades", date: "11 Dec", fixes: [], balance: [
     "Deployable field unit cap raised from 4 to 6, with higher recruitment prices for elite units.",
     "Individual soldier levels replaced by two-tier tactical upgrades per unit type that apply to all soldiers of that type across field and waves.",
