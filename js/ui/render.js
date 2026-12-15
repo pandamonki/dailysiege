@@ -42,7 +42,12 @@ function render(keepScroll = true) {
   try { MUSIC.sync(); } catch (e) {}
 }
 let wizCtx = null, menuOrigin = "title"; // the screen the player was on before opening Options, so the tour can start there
-function open(type, id) { if ((type === "title" || type === "menu") && sheet && sheet.type !== "title" && sheet.type !== "menu") wizCtx = { type: sheet.type, grp: sheet.grp, tab: sheet.tab }; else if (type !== "title" && type !== "menu") wizCtx = null; if (type === "title") menuOrigin = "title"; else if (type === "menu") menuOrigin = "menu"; sheet = { type, id }; render(false); }
+// Save the browser's native window.open before assigning our sheet opener (Firebase signInWithPopup calls window.open).
+const _browserOpen = typeof window !== "undefined" && typeof window.open === "function" ? window.open.bind(window) : null;
+window.open = function (type, id) {
+  if (_browserOpen && (arguments.length > 2 || typeof type !== "string" || !/^[a-z]+$/.test(type))) return _browserOpen.apply(window, arguments);
+  if ((type === "title" || type === "menu") && sheet && sheet.type !== "title" && sheet.type !== "menu") wizCtx = { type: sheet.type, grp: sheet.grp, tab: sheet.tab }; else if (type !== "title" && type !== "menu") wizCtx = null; if (type === "title") menuOrigin = "title"; else if (type === "menu") menuOrigin = "menu"; sheet = { type, id }; render(false);
+};
 function wizStartStep() { const c = wizCtx; wizCtx = null; if (!c) return 0; // opened from the title screen: start at the beginning
   const k = c.type === "castle" && c.tab === "shop" ? "#shopbtn" : c.type === "castle" ? (c.grp === "army" || c.tab === "recruit" || c.tab === "train" ? '[data-act="opencastle"][data-v="recruit"]' : '[data-act="opencastle"][data-v="keep"]')
     : c.type === "champ" ? '[data-act="openhero"]' : c.type === "orders" ? (c.grp === "alli" ? '[data-act="openorders"][data-v="alli"]' : '[data-act="openorders"][data-v="ord"]')
