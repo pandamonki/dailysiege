@@ -5,6 +5,8 @@ let idc = Date.now(), PLACE_Q = [], TWIST_POP = false; // PLACE_Q: more pieces t
 const A = {
   open: (v, k) => open(v, k),
   close: () => close(),
+  audiomute: () => { if (typeof MUSIC !== "undefined" && MUSIC.toggleMute) MUSIC.toggleMute(); },
+  audiosfx: () => { if (typeof MUSIC !== "undefined" && MUSIC.toggleSfx) MUSIC.toggleSfx(); },
   diagcopy: () => { diagCopy(); },
   battle: () => { if (isLive() && (LIVE.readOnly || !S)) return; sheet = null; startBattle(); }, // in the friends game this is a rehearsal: my orders against what I know of my rivals
   titlemenu: () => { menuOrigin = "title"; sheet = { type: "title", tab: "menu" }; },
@@ -273,4 +275,10 @@ document.addEventListener("pointerdown", e => {
   const up = () => { document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); document.removeEventListener("pointercancel", up); S.lists.hostile = [...ol.children].map(x => x.dataset.k).filter(Boolean); render(); };
   document.addEventListener("pointermove", move); document.addEventListener("pointerup", up); document.addEventListener("pointercancel", up);
 });
-document.addEventListener("input", e => { if (e.target.id === "rscrub" && replay) { replay.time = +e.target.value; updateReplayUI(); } });
+document.addEventListener("input", e => {
+  if (e.target.id === "rscrub" && replay) { replay.time = +e.target.value; updateReplayUI(); }
+  if (e.target.id === "mvol" && typeof MUSIC !== "undefined" && MUSIC.setVol) {
+    MUSIC.setVol(e.target.value);
+    const v = document.getElementById("mvol-val"); if (v) v.textContent = e.target.value + "%";
+  }
+});

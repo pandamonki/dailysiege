@@ -20,8 +20,14 @@ function ultChip() {
   return S.ultArm ? ["⚡", "Set", "ok", "Ultimate planned for tonight"] : ["⚡", "Ready", "ok", "Ultimate ready. Plan it in Orders"];
 }
 const UIIMG = (n, alt = "") => `<img class="ui" alt="${alt}" src="icons/ui/${n}.webp">`;
+function soundIcon(muted) {
+  return muted
+    ? `<svg class="snd-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3z"/><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M16 9l5 6m0-6l-5 6"/></svg>`
+    : `<svg class="snd-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>`;
+}
 function renderTop() {
   const un = typeof unplaced === "function" ? unplaced().length : 0, u = ultChip();
+  const muted = typeof MUSIC !== "undefined" && MUSIC.get ? MUSIC.get().muted : false;
   const stat = (act, v, ico, val, title, cls = "") => `<button class="hud-btn ${cls}" data-act="${act}" ${v != null ? `data-v="${v}"` : ""} aria-label="${title}" title="${title}"><span class="ci">${ico}</span><b>${val}</b></button>`;
   const util = (act, v, ico, label, title) => `<button class="hud-ico" data-act="${act}" ${v != null ? `data-v="${v}"` : ""} aria-label="${title}" title="${title}">${ico}<span>${label}</span></button>`;
   document.getElementById("chips").innerHTML =
@@ -34,6 +40,7 @@ function renderTop() {
     `<div class="hud-group hud-utils">` +
       util("open", "board", UIIMG("board"), "Rank", "Leaderboard") +
       util("rep", null, UIIMG("report"), "Log", "Last battle report") +
+      util("audiomute", null, soundIcon(muted), muted ? "Muted" : "Sound", muted ? "Unmute sound" : "Mute sound") +
       util("open", "menu", UIIMG("options"), "Menu", "Settings and menu") +
     `</div>`;
   renderCommands();

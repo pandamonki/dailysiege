@@ -197,7 +197,8 @@ function titleSheet() {
         </div>
       </div>
     </div>`;
-  return `<button type="button" class="splash-tap" data-act="titlemenu" aria-label="Tap to continue"><span class="splash-art" role="img" aria-label="Daily Siege: castles and armies around a hill at sunset"></span><span class="splash-cta"><b>Tap to continue</b></span></button>`;
+  const muted = typeof MUSIC !== "undefined" && MUSIC.get ? MUSIC.get().muted : false;
+  return `<button type="button" class="splash-tap" data-act="titlemenu" aria-label="Tap to continue"><span class="splash-art" role="img" aria-label="Daily Siege: castles and armies around a hill at sunset"></span><span class="splash-cta"><b>Tap to continue</b></span></button><button type="button" class="splash-mute${muted ? " muted" : ""}" data-act="audiomute" aria-label="${muted ? "Unmute sound" : "Mute sound"}" title="${muted ? "Unmute sound" : "Mute sound"}">${soundIcon(muted)}</button>`;
 }
 function menuSheet() {
   const mw = manageWarsSub();
@@ -213,12 +214,18 @@ function settingsSheet() {
   const can = !!(LIVE.db && LIVE.uid), inGame = can && LIVE.config && LIVE.players && LIVE.players[LIVE.uid];
   const st = typeof alertState === "function" ? alertState() : "off";
   const showAlerts = st !== "off" || (window.DS && DS.user);
+  const au = typeof MUSIC !== "undefined" && MUSIC.get ? MUSIC.get() : { vol: 45, muted: false, sfx: true };
   return head(null, "Settings", "") + `<div class="body"><div class="pop-list">
     <button class="btn wood big" data-act="open" data-v="game">${inGame ? "Game settings" : "Friends game & sign-in"}</button>
     ${showAlerts ? `<button class="btn big" data-act="open" data-v="apptip" data-k="menu">${st === "on" ? "Battle alerts · On" : "Battle alerts"}</button>` : ""}
     ${typeof PWA !== "undefined" && PWA.canOffer() ? `<button class="btn big" data-act="pwainstall">Install app</button>` : ""}
     ${typeof LIVE === "object" && LIVE.config && (LIVE.config.hall || []).length ? `<button class="btn big" data-act="open" data-v="hall">Hall of fame</button>` : ""}
-  </div>${typeof accountLine === "function" ? accountLine() : ""}<div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
+  </div>
+  <div class="sec sndbox"><h3>Sound</h3>
+    <label class="sndrow"><span>Music</span><input id="mvol" type="range" min="0" max="100" step="5" value="${au.muted ? 0 : au.vol}" aria-label="Music volume"><b id="mvol-val">${au.muted ? "Muted" : au.vol + "%"}</b></label>
+    <div class="row"><button class="btn small${au.muted ? " wax" : ""}" data-act="audiomute">${au.muted ? "Unmute all" : "Mute all"}</button><button class="btn small${au.sfx && !au.muted ? " on" : ""}" data-act="audiosfx">Sound effects: ${au.sfx && !au.muted ? "On" : "Off"}</button></div>
+  </div>
+  ${typeof accountLine === "function" ? accountLine() : ""}<div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
 }
 function spellsSheet() {
   return head(null, "Spell book", "Every ability and its recharge") + `<div class="body">${Object.entries(CLASSES).map(([ck, c]) => `<div class="sec"><h3>${c.name}</h3><div class="spellrow">${[...c.abilities.map(a => [a.key, a.name, a.desc]), ["ult", c.ult.name, c.ult.desc]].map(([k, n, d]) => `<div class="spell"><img alt="" src="${spellURL(ck + "_" + k, 64)}"><b>${esc(n)}</b><small>${PASSIVE[ck] === k ? "Passive" : (COOLDOWN[ck][k] * BAL.cd).toFixed(0) + "s recharge"}</small><span>${esc(d)}</span></div>`).join("")}</div></div>`).join("")}</div>`;
