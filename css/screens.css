@@ -61,7 +61,7 @@
 .lwrap > .sec, .lbox { display: grid; gap: 10px; padding: 15px; border: 2px solid var(--wood-dark); border-top-color: rgba(214, 164, 60, .6); border-radius: 14px; color: var(--ink); background: radial-gradient(ellipse at 20% 10%, rgba(255, 255, 255, .36), transparent 52%), var(--parchment); box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255, 252, 238, .65); }
 .lbox h3, .lwrap > .sec h3 { margin: 0; font-family: var(--f-display); font-weight: 400; font-size: 20px; color: var(--wax); }
 .lbox p, .lwrap > .sec p { margin: 0; }
-.lbox .inline, .lbox select { color: var(--ink); }
+.lbox .inline, .lbox select { color: var(--ink); color-scheme: light; }
 .lwrap > .row { justify-content: center; }
 .lcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
 .lcard { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--parchment-card); }
@@ -178,7 +178,7 @@
 .wcard { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 2px solid var(--wood-dark); border-radius: 8px; background: rgba(255,250,230,.5); }
 .wcard.on { border-color: #8a6418; background: #ffe9a8; }
 .wcard div { display: flex; flex-direction: column; min-width: 0; } .wcard small { opacity: .75; }
-#warlink { flex: 1; min-width: 0; font: inherit; padding: 6px 8px; border: 2px solid var(--wood-dark); border-radius: 6px; background: #fffaf0; }
+#warlink { flex: 1; min-width: 0; font: inherit; font-size: 16px; color: var(--ink); color-scheme: light; padding: 6px 8px; border: 2px solid var(--wood-dark); border-radius: 6px; background: #fffaf0; }
 /* the week's standings after a battle: points join the totals, then the rows reorder */
 .standfx { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(12,7,3,.82); padding: 16px; }
 .standfx .sbox { width: min(380px, 100%); background: var(--parchment); border: 3px solid var(--wood-dark); border-radius: 14px; padding: 14px 12px; box-shadow: 0 10px 30px rgba(0,0,0,.6); display: grid; gap: 8px; }

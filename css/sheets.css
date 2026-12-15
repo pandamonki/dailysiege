@@ -13,6 +13,7 @@
     radial-gradient(ellipse at 88% 85%, rgba(160, 108, 42, .16), transparent 58%),
     var(--parchment);
   color: var(--ink);
+  color-scheme: light;
   border: 12px solid var(--wood-dark);
   border-bottom: 0;
   border-image-source: url(../icons/ui/wc3/frame.webp);
@@ -163,12 +164,15 @@
 .btn.ally.on { border: 1.5px solid #19345e; border-image: none; background: linear-gradient(180deg, #4074be, #274f8a); }
 select {
   color: var(--ink);
+  color-scheme: light;
   background: #faf0d4;
   border: 1.5px solid var(--line-strong);
   border-radius: 8px;
   padding: 6px 8px;
   max-width: 100%;
 }
+select option { color: var(--ink); background: #faf0d4; }
+.sheet .paper input::placeholder, .sheet .paper textarea::placeholder, .lbox input::placeholder { color: var(--ink-soft); opacity: .8; }
 
 .tabs {
   display: grid;
@@ -358,7 +362,7 @@ label.inline { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-i
 .invcard .bcrest, .mvp .bcrest, .chip .bcrest { margin-right: 6px; }
 .abl { display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; }
 .abl span { border: 1px solid rgba(62,39,20,.35); border-radius: 999px; padding: 1px 8px; background: rgba(255,250,230,.4); }
-textarea.plan { width: 100%; min-height: 120px; resize: vertical; }
+textarea.plan { width: 100%; min-height: 120px; resize: vertical; color: var(--ink); background: #fffaf0; border: 1.5px solid var(--line-strong); border-radius: 6px; padding: 6px 8px; color-scheme: light; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(98px, 1fr)); gap: 8px; }
 .stat { border: 1px solid rgba(62,39,20,.35); border-radius: 6px; background: rgba(255,250,230,.4); padding: 8px 10px; display: grid; gap: 2px; min-width: 0; }
 .stat b { font-family: var(--f-display); font-weight: 400; font-size: 24px; color: var(--wax); line-height: 1.1; font-variant-numeric: tabular-nums; }

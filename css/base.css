@@ -62,7 +62,7 @@ body::before {
 button, select { font: inherit; -webkit-tap-highlight-color: transparent; }
 button { transition: transform .12s var(--ease), filter .14s ease, background-color .14s ease, border-color .14s ease, box-shadow .14s ease; }
 button:active:not(:disabled) { transform: translateY(1px) scale(.985); }
-button:focus-visible, select:focus-visible, canvas:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, canvas:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
 .wrap {
   max-width: 600px;
   margin: 0 auto;
