@@ -91,6 +91,8 @@
   }
   function onAuthChange() { // signed in or out after start-up: reconnect the game to the new account
     stopGame();
+    if (DS.stopFeedback) DS.stopFeedback();
+    if (DS.feedback) { DS.feedback.items = []; DS.feedback.loaded = false; DS.feedback.loading = false; DS.feedback.error = null; }
     try {
       clearTimeout(saveTimer); saveTimer = null; // drop any autosave still waiting from the game we are leaving
       LIVE.uid = null; LIVE.config = null; LIVE.configLoaded = false; LIVE.players = {}; LIVE.playersLoaded = false; LIVE.battles = {}; LIVE.names = {}; LIVE.stateLoaded = false; LIVE.isOwner = false; LIVE_S = null;
@@ -573,4 +575,98 @@
   // hosts: set up another war; the others carry on. Once reconnected, go straight to the set-up screen (it used to reconnect
   // quietly behind the war list, so the button seemed to do nothing)
   DS.newWar = () => { DS.wantNew = true; DS.autoEnter = true; try { sheet = null; } catch (e) {} say("Setting up a new war…"); onAuthChange(); };
+
+  // ---------- ideas & fixes boards ----------
+  const FB_ADMINS = ["pandamonkidluffy@gmail.com", "joshuadeacon1993@gmail.com"];
+  DS.isFeedbackAdmin = () => !!(DS.user && DS.user.email && DS.user.emailVerified && FB_ADMINS.includes(DS.user.email.toLowerCase()));
+  DS.feedback = { items: [], loaded: false, loading: false, error: null, unsub: null };
+  DS.watchFeedback = () => {
+    if (!fs || !DS.user) return;
+    if (DS.feedback.unsub) return;
+    DS.feedback.loading = true; DS.feedback.error = null;
+    DS.feedback.unsub = fs.collection("feedback").onSnapshot(snap => {
+      DS.feedback.items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      DS.feedback.loaded = true; DS.feedback.loading = false; DS.feedback.error = null;
+      redraw();
+    }, err => {
+      DS.feedback.loading = false; DS.feedback.error = "Couldn't load the board. Check your connection.";
+      console.warn("feedback snapshot", err); redraw();
+    });
+  };
+  DS.stopFeedback = () => {
+    if (DS.feedback.unsub) { try { DS.feedback.unsub(); } catch (e) {} DS.feedback.unsub = null; }
+  };
+  DS.addFeedback = async (kind, title, body) => {
+    if (!fs || !DS.user) { say("Sign in first to post."); return false; }
+    title = String(title || "").trim().slice(0, 120);
+    body = String(body || "").trim().slice(0, 1000);
+    if (!title) { say(kind === "bug" ? "Enter a short summary of the bug first." : "Enter an idea title first."); return false; }
+    const uid = DS.user.uid;
+    const authorName = String((typeof MY_NAME === "string" && MY_NAME && MY_NAME !== "You" ? MY_NAME : "") || DS.user.displayName || (DS.user.email ? DS.user.email.split("@")[0] : "") || "Player").trim().slice(0, 40) || "Player";
+    DS.busy = "fbadd"; redraw();
+    try {
+      await fs.collection("feedback").add({
+        kind: kind === "bug" ? "bug" : "idea",
+        title,
+        body,
+        status: "open",
+        adminNote: "",
+        authorUid: uid,
+        authorName,
+        createdAt: Date.now(),
+        votes: { [uid]: true },
+      });
+      DS.busy = null; redraw();
+      say(kind === "bug" ? "Bug submitted. Thanks!" : "Idea added to the board!");
+      return true;
+    } catch (e) {
+      DS.busy = null; redraw();
+      say("Couldn't submit: " + errMsg(e));
+      return false;
+    }
+  };
+  DS.voteFeedback = async id => {
+    if (!fs || !DS.user || !id) { say("Sign in first to vote."); return; }
+    const uid = DS.user.uid;
+    const item = DS.feedback.items.find(x => x.id === id);
+    const voted = !!(item && item.votes && item.votes[uid]);
+    try {
+      await fs.collection("feedback").doc(id).update({
+        ["votes." + uid]: voted ? fb.firestore.FieldValue.delete() : true,
+      });
+    } catch (e) {
+      say("Couldn't update vote: " + errMsg(e));
+    }
+  };
+  DS.updateFeedback = async (id, patch) => {
+    if (!fs || !DS.isFeedbackAdmin() || !id) return false;
+    const clean = {};
+    if (patch && typeof patch.status === "string" && ["open", "planned", "done"].includes(patch.status)) clean.status = patch.status;
+    if (patch && typeof patch.adminNote === "string") clean.adminNote = patch.adminNote.trim().slice(0, 500);
+    if (!Object.keys(clean).length) return false;
+    DS.busy = "fbupd"; redraw();
+    try {
+      await fs.collection("feedback").doc(id).update(clean);
+      DS.busy = null; redraw();
+      return true;
+    } catch (e) {
+      DS.busy = null; redraw();
+      say("Couldn't update item: " + errMsg(e));
+      return false;
+    }
+  };
+  DS.deleteFeedback = async id => {
+    if (!fs || !DS.isFeedbackAdmin() || !id) return false;
+    DS.busy = "fbdel"; redraw();
+    try {
+      await fs.collection("feedback").doc(id).delete();
+      DS.busy = null; redraw();
+      say("Deleted.");
+      return true;
+    } catch (e) {
+      DS.busy = null; redraw();
+      say("Couldn't delete: " + errMsg(e));
+      return false;
+    }
+  };
 })();

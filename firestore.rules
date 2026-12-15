@@ -14,6 +14,7 @@ rules_version = '2';
 //   games/{g}/players/{uid}/private/state    gold, army, items...        owner only
 //   games/{g}/players/{uid}/orders/{day}     that day's orders           owner only, until the lock
 //   games/{g}/battles/{day}                  results                     server writes, members read
+//   feedback/{id}                            Ideas & Fixes board         signed-in read/create/vote, admins triage/delete
 //
 // Cloud Functions use the Admin SDK, which bypasses these rules.
 
@@ -185,6 +186,71 @@ service cloud.firestore {
       match /battles/{day} {
         allow read: if isMember(g);
         allow write: if false;
+      }
+    }
+
+    // ---- feedback (Ideas & Fixes boards) ----
+    // Assumed data model for feedback/{id}:
+    //   kind       string  ('idea' | 'bug'), required, immutable
+    //   title      string  (trimmed 1..120 chars), required
+    //   body       string  (0..1000 chars), required
+    //   status     string  ('open' | 'planned' | 'done'), required ('open' on create)
+    //   adminNote  string  (0..500 chars), optional ('' or omitted on create; admin-only)
+    //   authorUid  string  (1..128 chars, == auth.uid on create), required, immutable
+    //   authorName string  (trimmed 1..40 chars), required, immutable
+    //   createdAt  number  (positive ms timestamp), required, immutable
+    //   votes      map     ({ [uid]: true }, <= 5000 entries), required
+    function isFeedbackAdmin() {
+      return signedIn()
+        && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('email', '') is string
+        && request.auth.token.get('email', '').lower() in ['pandamonkidluffy@gmail.com', 'joshuadeacon1993@gmail.com'];
+    }
+
+    match /feedback/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && validFeedback(request.resource.data)
+        && request.resource.data.status == 'open'
+        && request.resource.data.authorUid == me()
+        && request.resource.data.get('adminNote', '') == ''
+        && validInitialVotes(request.resource.data.votes);
+      allow update: if validFeedback(request.resource.data)
+        && (
+          (signedIn() && onlyChanges(['votes']) && validVoteToggle())
+          || (isFeedbackAdmin()
+            && unchanged(['kind', 'authorUid', 'authorName', 'createdAt'])
+            && onlyChanges(['status', 'adminNote', 'title', 'body', 'votes'])
+            && (unchanged(['votes']) || validVoteToggle()))
+        );
+      allow delete: if isFeedbackAdmin();
+
+      function validFeedback(d) {
+        return d.keys().hasOnly(['kind', 'title', 'body', 'status', 'adminNote', 'authorUid', 'authorName', 'createdAt', 'votes'])
+          && d.keys().hasAll(['kind', 'title', 'body', 'status', 'authorUid', 'authorName', 'createdAt', 'votes'])
+          && d.kind is string && d.kind in ['idea', 'bug']
+          && d.title is string && d.title.trim().size() >= 1 && d.title.size() <= 120
+          && d.body is string && d.body.size() <= 1000
+          && d.status is string && d.status in ['open', 'planned', 'done']
+          && (!('adminNote' in d) || (d.adminNote is string && d.adminNote.size() <= 500))
+          && d.authorUid is string && d.authorUid.size() >= 1 && d.authorUid.size() <= 128
+          && d.authorName is string && d.authorName.trim().size() >= 1 && d.authorName.size() <= 40
+          && d.createdAt is number && d.createdAt > 0
+          && d.votes is map && d.votes.size() <= 5000;
+      }
+
+      function validInitialVotes(votes) {
+        return votes.size() == 0
+          || (votes.size() == 1 && votes.keys().hasOnly([me()]) && votes[me()] == true);
+      }
+
+      function validVoteToggle() {
+        let newVotes = request.resource.data.votes;
+        let oldVotes = resource.data.votes;
+        return newVotes is map && oldVotes is map
+          && newVotes.size() <= 5000
+          && newVotes.diff(oldVotes).affectedKeys().hasOnly([me()])
+          && (!(me() in newVotes) || newVotes[me()] == true);
       }
     }
   }

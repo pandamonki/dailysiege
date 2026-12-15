@@ -2,7 +2,7 @@
 import { test, before, after, beforeEach } from "node:test";
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, getDocs, collection, writeBatch, Timestamp } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, getDocs, collection, writeBatch, Timestamp } from "firebase/firestore";
 
 let env;
 const G = "game1", CODE = "invite-code-1", HOST = "host", A = "alice", B = "bob", OUT = "mallory";
@@ -268,5 +268,48 @@ test("users/{uid} is private to that person", async () => {
 });
 
 test("signed-out visitors can read nothing at all", async () => {
-  for (const p of [["config", "app"], ["games", G], ["games", G, "battles", "2026-11-11"], ["users", A]]) await assertFails(getDoc(doc(anon(), ...p)));
+  for (const p of [["config", "app"], ["games", G], ["games", G, "battles", "2026-11-11"], ["users", A], ["feedback", "f1"]]) await assertFails(getDoc(doc(anon(), ...p)));
+});
+
+// ---------- ideas & fixes boards ----------
+const dbWithEmail = (uid, email, email_verified = true) => env.authenticatedContext(uid, { email, email_verified }).firestore();
+const fbDoc = (uid, extra = {}) => ({
+  kind: "idea", title: "Castle skins", body: "Cosmetic towers", status: "open", adminNote: "",
+  authorUid: uid, authorName: "Alice", createdAt: 1000, votes: { [uid]: true }, ...extra,
+});
+
+test("any signed-in player can submit ideas/bugs, read them, and toggle only their own vote", async () => {
+  await assertSucceeds(setDoc(doc(db(A), "feedback", "f1"), fbDoc(A)));
+  await assertSucceeds(setDoc(doc(db(B), "feedback", "f2"), fbDoc(B, { kind: "bug", title: "Wall bug", authorName: "Bob" })));
+  await assertSucceeds(getDocs(collection(db(OUT), "feedback")));
+  // B votes and unvotes on A's idea
+  await assertSucceeds(updateDoc(doc(db(B), "feedback", "f1"), { [`votes.${B}`]: true }));
+  await assertSucceeds(updateDoc(doc(db(B), "feedback", "f1"), { [`votes.${B}`]: deleteField() }));
+  // B cannot forge A's vote or remove A's vote
+  await assertFails(updateDoc(doc(db(B), "feedback", "f1"), { [`votes.${A}`]: deleteField() }));
+  await assertFails(updateDoc(doc(db(B), "feedback", "f1"), { [`votes.${OUT}`]: true }));
+  // Cannot create with fake author, non-open status, adminNote, or extra votes
+  await assertFails(setDoc(doc(db(B), "feedback", "bad1"), fbDoc(A)));
+  await assertFails(setDoc(doc(db(B), "feedback", "bad2"), fbDoc(B, { status: "done" })));
+  await assertFails(setDoc(doc(db(B), "feedback", "bad3"), fbDoc(B, { adminNote: "fake" })));
+  await assertFails(setDoc(doc(db(B), "feedback", "bad4"), fbDoc(B, { votes: { [B]: true, [A]: true } })));
+});
+
+test("only verified admin emails can manage or delete feedback items", async () => {
+  await assertSucceeds(setDoc(doc(db(A), "feedback", "f1"), fbDoc(A)));
+  const admin1 = dbWithEmail("adm1", "pandamonkidluffy@gmail.com", true);
+  const admin2 = dbWithEmail("adm2", "Joshuadeacon1993@gmail.com", true);
+  const unverified = dbWithEmail("adm3", "joshuadeacon1993@gmail.com", false);
+  // Regular users (including the author and host) and unverified admin email cannot manage or delete
+  for (const d of [db(A), db(B), db(HOST), unverified]) {
+    await assertFails(updateDoc(doc(d, "feedback", "f1"), { status: "planned" }));
+    await assertFails(updateDoc(doc(d, "feedback", "f1"), { adminNote: "Soon" }));
+    await assertFails(deleteDoc(doc(d, "feedback", "f1")));
+  }
+  // Both verified admins can update status/adminNote and delete
+  await assertSucceeds(updateDoc(doc(admin1, "feedback", "f1"), { status: "planned", adminNote: "On the roadmap" }));
+  await assertSucceeds(updateDoc(doc(admin2, "feedback", "f1"), { status: "done" }));
+  // Even admins cannot mutate authorUid/kind/createdAt
+  await assertFails(updateDoc(doc(admin1, "feedback", "f1"), { authorUid: "adm1" }));
+  await assertSucceeds(deleteDoc(doc(admin2, "feedback", "f1")));
 });

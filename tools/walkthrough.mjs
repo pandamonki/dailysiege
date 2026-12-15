@@ -54,6 +54,44 @@ for (const name of engines) {
     await tap('#sheet [data-act="open"][data-v="settings"]');
     if (!(await js(() => sheet && sheet.type === "settings"))) throw new Error("Settings sheet did not open");
     await closeAll(); });
+  await step("Settings opens Ideas and Fixes boards; voting raises top ideas and only admins can manage", async () => { await closeAll();
+    await tap('#chips [data-act="open"][data-v="menu"]');
+    await tap('#sheet [data-act="open"][data-v="settings"]');
+    if (!(await page.locator('#sheet [data-act="open"][data-v="feedback"][data-k="ideas"]').count())) throw new Error("Ideas board button missing from Settings");
+    if (!(await page.locator('#sheet [data-act="open"][data-v="feedback"][data-k="fixes"]').count())) throw new Error("Fixes board button missing from Settings");
+    await js(() => {
+      window.__fbBackup = { available: DS.available, user: DS.user, feedback: DS.feedback, watch: DS.watchFeedback, add: DS.addFeedback, vote: DS.voteFeedback, upd: DS.updateFeedback, del: DS.deleteFeedback };
+      DS.available = true;
+      DS.user = { uid: "u1", email: "player@example.com", displayName: "Player" };
+      DS.feedback = { loaded: true, loading: false, error: null, unsub: () => {}, items: [
+        { id: "i1", kind: "idea", title: "Castle skins", body: "Cosmetic towers", status: "open", adminNote: "", authorUid: "u2", authorName: "Mira", createdAt: 1000, votes: { u2: true } },
+        { id: "i2", kind: "idea", title: "Night mode", body: "", status: "open", adminNote: "", authorUid: "u3", authorName: "Sable", createdAt: 2000, votes: { u2: true, u3: true } },
+        { id: "b1", kind: "bug", title: "Wall overlap", body: "Corner tile", status: "open", adminNote: "", authorUid: "u2", authorName: "Mira", createdAt: 1500, votes: { u2: true } },
+      ] };
+      DS.watchFeedback = () => {};
+      DS.voteFeedback = id => { const it = DS.feedback.items.find(x => x.id === id); if (!it) return; if (it.votes[DS.user.uid]) delete it.votes[DS.user.uid]; else it.votes[DS.user.uid] = true; render(); };
+      DS.addFeedback = async (kind, title, body) => { DS.feedback.items.push({ id: "n" + Date.now(), kind, title: title.trim(), body: body.trim(), status: "open", adminNote: "", authorUid: DS.user.uid, authorName: "Player", createdAt: 3000, votes: { [DS.user.uid]: true } }); render(); return true; };
+      DS.updateFeedback = async (id, patch) => { const it = DS.feedback.items.find(x => x.id === id); if (it) Object.assign(it, patch); render(); return true; };
+      DS.deleteFeedback = async id => { DS.feedback.items = DS.feedback.items.filter(x => x.id !== id); render(); return true; };
+    });
+    await tap('#sheet [data-act="open"][data-v="feedback"][data-k="ideas"]');
+    const first = await page.locator("#sheet .fb-title").first().innerText();
+    if (first !== "Night mode") throw new Error(`expected top idea "Night mode", got "${first}"`);
+    if (await page.locator('#sheet [data-act="fbmanage"]').count()) throw new Error("non-admin saw Manage button");
+    await tap('#sheet [data-act="fbvote"][data-v="i1"]');
+    await tap('#sheet [data-act="fbvote"][data-v="i2"]'); // vote i1 to 2, i2 to 3 -> still i2 on top; unvote i2 not yet, let's check vote count
+    const i1Votes = await page.locator('#sheet [data-act="fbvote"][data-v="i1"] b').innerText();
+    if (i1Votes !== "2") throw new Error(`expected 2 votes on i1, got ${i1Votes}`);
+    await tap('#sheet [data-act="ctab"][data-v="fixes"]');
+    const bugTitle = await page.locator("#sheet .fb-title").first().innerText();
+    if (bugTitle !== "Wall overlap") throw new Error(`expected bug "Wall overlap", got "${bugTitle}"`);
+    await js(() => { DS.user = { uid: "adm", email: "joshuadeacon1993@gmail.com", emailVerified: true, displayName: "Josh" }; render(); });
+    if (!(await page.locator('#sheet [data-act="fbmanage"][data-v="b1"]').count())) throw new Error("admin did not see Manage button");
+    await tap('#sheet [data-act="fbmanage"][data-v="b1"]');
+    await tap('#sheet [data-act="fbstatus"][data-v="b1"][data-k="done"]');
+    if (!(await page.locator("#sheet .fb-st.st-done").count())) throw new Error("admin status change did not mark bug Fixed");
+    await js(() => { const b = window.__fbBackup; if (b) { DS.available = b.available; DS.user = b.user; DS.feedback = b.feedback; DS.watchFeedback = b.watch; DS.addFeedback = b.add; DS.voteFeedback = b.vote; DS.updateFeedback = b.upd; DS.deleteFeedback = b.del; delete window.__fbBackup; } });
+    await closeAll(); });
   await step("every top-row chip opens and closes", async () => { for (const sel of ['#chips [data-v="day"]', '#chips [data-v="gold"]', '#chips [data-v="recruit"]', '#chips [data-v="board"]']) { await tap(sel); await closeAll(); } });
   for (const [label, sel] of [["Base", '#cmdbar [data-v="keep"]'], ["Army", '#cmdbar [data-v="recruit"]'], ["Hero", '#cmdbar [data-act="openhero"]'], ["Orders", '#cmdbar [data-act="openorders"]'], ["Allies", '#cmdbar [data-act="openorders"][data-v="alli"]']]) {
     await step(`${label}: every tab opens`, async () => { await closeAll(); await tap(sel); if (!(await sheetOpen())) throw new Error("no screen opened");

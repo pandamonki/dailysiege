@@ -237,6 +237,42 @@ const A = {
   unseal: () => { S.locked = false; },
   copy: () => { const txt = planJSON(); try { navigator.clipboard.writeText(txt).then(() => toast("Plan copied."), selectPlan); } catch (e) { selectPlan(); } },
   reset: () => { if (isLive()) return; S = freshState(); ensureDip(); sel = null; sheet = null; toast("Back to the example setup."); },
+  fbcompose: () => { if (!sheet || sheet.type !== "feedback") return; sheet.compose = !sheet.compose; },
+  fbsubmit: async () => {
+    if (!sheet || sheet.type !== "feedback" || !window.DS || typeof DS.addFeedback !== "function") return;
+    const tEl = document.getElementById("fb-title"), bEl = document.getElementById("fb-body");
+    const title = tEl ? tEl.value : FB_DRAFT.title, body = bEl ? bEl.value : FB_DRAFT.body;
+    if (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.fbInput) document.activeElement.blur();
+    const ok = await DS.addFeedback(fbKind(), title, body);
+    if (ok) { FB_DRAFT.title = ""; FB_DRAFT.body = ""; if (sheet && sheet.type === "feedback") { sheet.compose = false; render(); } }
+  },
+  fbvote: v => { if (window.DS && typeof DS.voteFeedback === "function") DS.voteFeedback(v); },
+  fbmanage: v => {
+    if (!sheet || sheet.type !== "feedback") return;
+    sheet.delConfirm = null;
+    if (sheet.manage === v) { sheet.manage = null; FB_DRAFT.noteId = null; FB_DRAFT.noteText = ""; }
+    else {
+      sheet.manage = v;
+      const it = window.DS && DS.feedback && (DS.feedback.items || []).find(x => x.id === v);
+      FB_DRAFT.noteId = v; FB_DRAFT.noteText = (it && it.adminNote) || "";
+    }
+  },
+  fbstatus: (v, k) => { if (window.DS && typeof DS.updateFeedback === "function") DS.updateFeedback(v, { status: k }); },
+  fbnotesave: async v => {
+    if (!window.DS || typeof DS.updateFeedback !== "function") return;
+    const nEl = document.getElementById("fb-note");
+    const note = nEl ? nEl.value : FB_DRAFT.noteText;
+    if (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.fbInput) document.activeElement.blur();
+    const ok = await DS.updateFeedback(v, { adminNote: note });
+    if (ok) { toast("Note saved."); render(); }
+  },
+  fbdel: async v => {
+    if (!sheet || sheet.type !== "feedback" || !window.DS || typeof DS.deleteFeedback !== "function") return;
+    if (sheet.delConfirm !== v) { sheet.delConfirm = v; return; }
+    sheet.delConfirm = null;
+    const ok = await DS.deleteFeedback(v);
+    if (ok && sheet && sheet.type === "feedback" && sheet.manage === v) { sheet.manage = null; render(); }
+  },
 };
 function selectPlan() { const el = document.getElementById("plan"); if (!el) return; const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Plan selected. Copy it from here."); }
 
@@ -281,4 +317,7 @@ document.addEventListener("input", e => {
     MUSIC.setVol(e.target.value);
     const v = document.getElementById("mvol-val"); if (v) v.textContent = e.target.value + "%";
   }
+  if (e.target.id === "fb-title" && typeof FB_DRAFT !== "undefined") FB_DRAFT.title = e.target.value;
+  if (e.target.id === "fb-body" && typeof FB_DRAFT !== "undefined") FB_DRAFT.body = e.target.value;
+  if (e.target.id === "fb-note" && typeof FB_DRAFT !== "undefined") FB_DRAFT.noteText = e.target.value;
 });
