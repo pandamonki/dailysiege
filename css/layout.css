@@ -199,10 +199,16 @@ body.inreplay .action-rail, body.inreplay .hud-float { display: none; }
   text-align: center;
 }
 #giftbtn {
-  background: linear-gradient(180deg, rgba(124, 86, 22, .92), rgba(74, 48, 12, .92));
   border-color: var(--gold-hi);
   animation: campPulse 1.6s ease-in-out infinite;
 }
+#giftbtn .ar-ic {
+  background: radial-gradient(circle at 38% 32%, #ffecaa, var(--gold) 72%, #a5731a);
+  color: #2b1706;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
+}
+#giftbtn .ar-ic svg { width: 17px; height: 17px; display: block; }
 @keyframes campPulse { 50% { box-shadow: 0 0 0 4px rgba(242, 207, 117, .52), 0 6px 16px rgba(0, 0, 0, .5); } }
 
 /* Left-edge Camera Pill */
