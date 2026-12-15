@@ -8,12 +8,19 @@
 // made by tools/guide-shots.mjs: run it again whenever one of those screens changes.
 // Exact numbers (prices, pay, limits) belong in the page "i" notes (js/ui/help.js), not here: the guide teaches the ideas.
 //
-// A page: { sel, act, ring, t, p, shot, keys, mode }. sel: what to ring on the planning screen in the tour. act: in the tour, the action that
-// opens the screen the page is about (it opens behind the card, which moves to the bottom), and ring: what to ring on it. shot: a file in guide/.
+// A page: { sel, act, ring, t, p, hl, shot, keys, mode }. sel: what to ring on the planning screen in the tour. act: in the tour, the action that
+// opens the screen the page is about (it opens behind the card, which moves to the bottom), and ring: what to ring on it. hl: [[title, text], ...]
+// highlighted core rules shown in a gold callout box. shot: a file in guide/.
 // keys: one line per numbered box in the shot. mode: "tour" or "book" to show the page in only one of them.
 const GUIDE = [
   { id: "basics", name: "Basics", pages: [
     { t: "Welcome, m'lord", p: "I am Aldric, your steward. Over seven days, every evening all armies march out and fight automatically. You don't steer the battle — you plan for it." },
+    { t: "How to win", p: "Every battle is a fight to knock out rival castles. Last lord standing wins the day, and most points after seven days wins the war.",
+      hl: [
+        ["Destroy enemy castles", "When a castle falls, that lord is knocked out (their remaining army keeps fighting without a base)."],
+        ["Points by knock-out order", "First knocked out finishes last (1 pt). The longer your castle stands, the higher your place and points, plus a bonus for 1st."],
+        ["3-minute Sudden Death", "If more than one side still stands at 3:00, castles and towers sit out and all remaining armies are drawn into the centre ring to fight to the death (no hero respawns)."],
+      ] },
     { t: "Each day", p: "Spend gold, place your army, level your hero, and pick your targets before sealing orders. Watch the replay next time you open the game." },
     { mode: "book", t: "Your screen", p: "Everything you need is on one screen.", shot: "plan",
       keys: ["Top bar: day, gold, army, ultimate, Rank, Log, and Menu", "Map: your castle, Guard and Front zones, and rivals", "Unit strip: stats and actions for whatever you tap", "Today checklist and menus: Base, Army, Hero, Orders, Allies", "Seal your orders when ready"] },
@@ -33,8 +40,8 @@ const GUIDE = [
   ] },
   { id: "battle", name: "Battle", pages: [
     { sel: '#cmdbar [data-act="openorders"][data-v="ord"]', act: ["openorders", "ord"], ring: "#sheet .tabs", t: "Orders", p: "Strategy: pick 1–3 targets and your Front plan (each beats another for +25% damage). Combat: set Army temper and target priorities. Rituals: arm your ultimate and weekly blessing." },
-    { t: "The battleground", p: "The central hill is worth fighting for.", shot: "hill", keys: ["Heroes on the hill earn +25% gold and XP; holding it longest scores +2 points"] },
-    { t: "Scoring", p: "Score points for placement, hero kills, castles razed, hill control, survival, and contracts. Days 5–7 count 1.5×. Most points after seven days wins." },
+    { t: "The battleground", p: "The central hill is worth fighting for.", shot: "hill", keys: ["Heroes on the hill earn +25% gold and XP; holding it longest scores +1 point"] },
+    { t: "Scoring", p: "Score points from knock-out placement, longest hill hold, betrayals, and daily contracts. Hero kills and castles razed pay bonus gold instead of points. Days 5–7 count 1.5× on placement and hill. Most points after seven days wins." },
     { t: "The morning report", p: "Last night's results wait when you next open the game.", shot: "report",
       keys: ["Your finish, points, gold, and hero levels gained", "Watch the replay, highlights, or share the day", "Every lord's results — tap one for details"] },
     { t: "Watching the battle", p: "Replay the battle or jump straight to highlights.", shot: "replay",
@@ -72,6 +79,10 @@ function guideShotHTML(pg) {
   return `<figure class="gshot"><img src="guide/${pg.shot}.webp" alt="${esc(pg.t)}: ${esc((pg.keys || []).join(". "))}" loading="lazy">
     ${pg.keys && pg.keys.length ? `<ol class="gkeys">${pg.keys.map(k => `<li>${esc(k)}</li>`).join("")}</ol>` : ""}</figure>`;
 }
+function guideCalloutHTML(pg) {
+  if (!pg.hl || !pg.hl.length) return "";
+  return `<div class="gcall" role="note">${pg.hl.map(([hd, tx]) => `<div class="gcall-item"><b>${esc(hd)}</b><span>${esc(tx)}</span></div>`).join("")}</div>`;
+}
 // where a page sits in its chapter, and the label for the Next button
 function guidePos(list, i) {
   const pg = list[i], inCh = list.filter(p => p.ch === pg.ch), k = inCh.indexOf(pg), nxt = list[i + 1];
@@ -94,7 +105,7 @@ function startWizard(force, at) {
   const paint = () => { const { pg, k, n, ch, next } = guidePos(list, i);
     if (k === n - 1) guideMarkRead(ch.id);
     const dots = Array.from({ length: n }, (_, j) => `<i class="${j === k ? "on" : j < k ? "done" : ""}"></i>`).join("");
-    el.innerHTML = `<div class="wiz-card${pg.shot ? " wide" : ""}">${guideTabsHTML(ch.id, false)}<div class="wiz-main"><div class="wiz-face"><img alt="" src="${spriteURL("c-mage")}"></div><div class="wiz-msg"><h3>${esc(pg.t)}</h3><p>${esc(pg.p)}</p></div></div>${guideShotHTML(pg)}<div class="wiz-dots">${dots}</div><div class="wiz-row"><small>${k + 1} of ${n}</small><button class="btn small" id="wskip">${next ? "Skip" : "Close"}</button><button class="btn small" id="wback"${i ? "" : " disabled"}>← Back</button><button class="btn wax small" id="wnext">${next || "Done"}</button></div></div>`;
+    el.innerHTML = `<div class="wiz-card${pg.shot ? " wide" : ""}${pg.hl ? " key" : ""}">${guideTabsHTML(ch.id, false)}<div class="wiz-main"><div class="wiz-face"><img alt="" src="${spriteURL("c-mage")}"></div><div class="wiz-msg"><h3>${esc(pg.t)}</h3><p>${esc(pg.p)}</p></div></div>${guideCalloutHTML(pg)}${guideShotHTML(pg)}<div class="wiz-dots">${dots}</div><div class="wiz-row"><small>${k + 1} of ${n}</small><button class="btn small" id="wskip">${next ? "Skip" : "Close"}</button><button class="btn small" id="wback"${i ? "" : " disabled"}>← Back</button><button class="btn wax small" id="wnext">${next || "Done"}</button></div></div>`;
     // pages about a screen open it behind the card, so the player sees the real thing; the others show the planning screen
     if (pg.act && typeof A === "object" && A[pg.act[0]]) { A[pg.act[0]](pg.act[1]); render(false); } else if (sheet) { sheet = null; render(); }
     place(); const tg0 = pg.sel && document.querySelector(pg.sel), r0 = tg0 && tg0.getBoundingClientRect();
@@ -114,7 +125,7 @@ function guideSheet() {
   if (k === n - 1) guideMarkRead(ch.id);
   const dots = Array.from({ length: n }, (_, j) => `<i class="${j === k ? "on" : ""}"></i>`).join("");
   return head(null, "How to play", first ? `Basics · page ${k + 1} of ${n}` : `${ch.name} · page ${k + 1} of ${n}`) + `<div class="body">
-    ${first ? "" : guideTabsHTML(ch.id, true)}<h3>${esc(pg.t)}</h3><p>${esc(pg.p)}</p>${guideShotHTML(pg)}
+    ${first ? "" : guideTabsHTML(ch.id, true)}<h3>${esc(pg.t)}</h3><p>${esc(pg.p)}</p>${guideCalloutHTML(pg)}${guideShotHTML(pg)}
     <div class="dots">${dots}</div>
     ${first && !next ? `<p class="muted">The rest of the guide is in Menu → Tutorial wizard.</p>` : ""}
     <div class="row"><button class="btn" data-act="gpage" data-v="-1" ${i === 0 ? "disabled" : ""}>← Back</button>${next ? `<button class="btn wood" data-act="gpage" data-v="1">${next}</button>` : `<button class="btn wax" data-act="gdone">${first ? "Choose my hero →" : "Got it"}</button>`}${first ? `<button class="btn small" data-act="gdone">Skip</button>` : ""}</div></div>`;

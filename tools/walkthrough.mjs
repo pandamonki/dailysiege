@@ -193,6 +193,7 @@ for (const name of engines) {
     if (await js(() => (S.allyLog || []).length && !document.querySelector("#sheet .ahist") && allyHistory().length)) throw new Error("the alliance history is missing"); await closeAll(); });
   await step("the How to play guide: chapter tabs, the tour's ring and every picture", async () => { await closeAll();
     await js(() => { if (mode === "replay") leaveBattle(); sheet = null; render(); }); await closeAll(); await js(() => startWizard(true, 0)); await page.waitForTimeout(200);
+    await tap("#wnext"); if (!(await js(() => /How to win/i.test(document.querySelector("#wiz").innerText) && document.querySelectorAll("#wiz .gcall-item").length >= 3))) throw new Error("the How to win callout page did not open");
     for (const ch of await js(() => GUIDE.map(c => c.id))) { await tap(`#wiz [data-gch="${ch}"]`); if (!(await js(c => document.querySelector("#wiz .gtabs .on").dataset.gch === c, ch))) throw new Error("the " + ch + " tab did not open"); }
     await tap('#wiz [data-gch="army"]'); await page.waitForTimeout(300); const rg = await js(() => [document.getElementById("wizring").style.display, mode, !!document.querySelector('#cmdbar [data-act="opencastle"][data-v="keep"]'), document.getElementById("commands").hidden]); if (rg[0] !== "block") throw new Error("the tour did not ring the Base button " + JSON.stringify(rg));
     await tap("#wskip"); if (await js(() => !!document.getElementById("wiz"))) throw new Error("Skip did not close the tour");
