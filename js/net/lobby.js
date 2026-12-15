@@ -244,12 +244,14 @@ function signInSheet() {
   if (d.available === false) return head(null, "Friends Game", "Not available here") + `<div class="body"><p>${esc(d.error || "The friends game isn't set up on this copy of the page. You can still practise against bots.")}</p><div class="row"><button class="btn" data-act="menuback">← Back</button></div></div>`;
   return head(null, "Friends Game", "Sign in to play") + `<div class="body">
     <p>Sign in once on this device and you'll stay signed in. It's only used to know which castle is yours.</p>
-    ${d.inAppBrowser && d.inAppBrowser() ? `<p class="tip">You've opened this inside another app, where Google sign-in doesn't work. Tap the ⋮ or share button and choose <b>Open in Chrome</b> (or Safari), or use an emailed link below.</p>` : ""}
+    ${d.inAppBrowser && d.inAppBrowser() ? `<p class="tip">You've opened this inside another app, where Google sign-in doesn't work. Tap the ⋮ or share button and choose <b>Open in Chrome</b> (or Safari), or sign in with email and password below.</p>` : ""}
     <div class="row"><button class="btn wax big" data-act="dsgoogle" ${d.busy ? "disabled" : ""}>${d.busy === "google" ? "Opening Google…" : "Continue with Google"}</button></div>
-    <div class="sec"><h3>Or get a sign-in link by email</h3>
+    <div class="sec"><h3>Or sign in with email &amp; password</h3>
       <label class="inline">Email<input id="dsemail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" value="${esc(d.emailDraft || "")}"></label>
-      <div class="row"><button class="btn wood" data-act="dsemail" ${d.busy ? "disabled" : ""}>${d.busy === "email" ? "Sending…" : "Email me a link"}</button></div>
-      <p class="muted">No password. Open the link on this same device.${typeof PWA !== "undefined" && PWA.isIOS() && PWA.standalone() ? " In this Home Screen app, Google is the simplest: an emailed link opens in Safari instead." : ""}</p></div>
+      <label class="inline">Password<input id="dspass" type="password" autocomplete="current-password" placeholder="At least 6 characters" value="${esc(d.passDraft || "")}"></label>
+      <div class="row"><button class="btn wood" data-act="dspass" ${d.busy ? "disabled" : ""}>${d.busy === "pass" ? "Signing in…" : "Sign in / Create account"}</button></div>
+      <div class="row"><button class="btn small" data-act="dsreset" ${d.busy ? "disabled" : ""}>${d.busy === "reset" ? "Sending…" : "Reset password"}</button><button class="btn small" data-act="dsemail" ${d.busy ? "disabled" : ""}>${d.busy === "email" ? "Sending…" : "Email me a link instead"}</button></div>
+      <p class="muted">New here? Just enter your email and choose a password — your account is created right away, with no email wait.</p></div>
     ${d.note ? `<p class="tip">${esc(d.note)}</p>` : ""}${d.error ? `<p class="tip">${esc(d.error)}</p>` : ""}
     <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
 }

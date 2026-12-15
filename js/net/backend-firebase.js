@@ -78,9 +78,13 @@
         if (DS.emulator) { auth.useEmulator("http://" + location.hostname + ":9099", { disableWarnings: true }); fs.useEmulator(location.hostname, 8080); }
         await finishEmailLink();
         try { await auth.getRedirectResult(); } catch (e) { DS.error = signInError(e); }
+        await new Promise(ok => { let first = true; auth.onAuthStateChanged(u => { DS.user = u; if (u) DS.passDraft = ""; if (first) { first = false; ok(); } else onAuthChange(); }); });
         // back from Google's sign-in page: carry on to the friends game, or show what went wrong
-        if (LS.get("ds.redirect")) { LS.set("ds.redirect", null); setTimeout(() => { try { if (auth.currentUser) A.playgo(); else open("game"); render(); } catch (e) {} }, 50); }
-        await new Promise(ok => { let first = true; auth.onAuthStateChanged(u => { DS.user = u; if (first) { first = false; ok(); } else onAuthChange(); }); });
+        if (LS.get("ds.redirect")) {
+          LS.set("ds.redirect", null);
+          if (!DS.user && !DS.error) { DS.redirectFailed = true; DS.error = "Google sign-in didn't finish — Firefox and some private browsers block the redirect. Tap Continue with Google again to try a pop-up, or sign in with email and password below."; }
+          setTimeout(() => { try { if (DS.user) A.playgo(); else open("game"); render(); } catch (e) {} }, 50);
+        }
         DS.available = true; return true;
       } catch (e) { console.warn("Daily Siege: Firebase did not start", e); DS.available = false; DS.error = "The friends game could not be reached. Check your connection and reload."; return false; }
     })());
@@ -98,7 +102,20 @@
   }
 
   // ---------- signing in ----------
-  const signInError = e => { const c = (e && e.code) || ""; return /popup-closed|cancelled-popup|user-cancelled/.test(c) ? null : /network/.test(c) ? "No connection. Try again." : /invalid-email/.test(c) ? "That email address doesn't look right." : /unauthorized-domain/.test(c) ? "This web address isn't approved for sign-in yet. Tell the host." : /expired|invalid-action-code/.test(c) ? "That sign-in link has expired or was already used. Ask for a new one." : "Couldn't sign in (" + (c || (e && e.message) || "error") + ")."; };
+  const signInError = e => {
+    const c = (e && e.code) || "";
+    return /popup-closed|cancelled-popup|user-cancelled/.test(c) ? null
+      : /network/.test(c) ? "No connection. Try again."
+      : /invalid-email/.test(c) ? "That email address doesn't look right."
+      : /weak-password/.test(c) ? "Choose a password of at least 6 characters."
+      : /wrong-password|invalid-credential/.test(c) ? "Wrong email or password."
+      : /email-already-in-use/.test(c) ? "That email already has an account. Check your password, tap Reset password, or use Continue with Google."
+      : /too-many-requests/.test(c) ? "Too many attempts. Wait a minute and try again."
+      : /operation-not-allowed/.test(c) ? "This sign-in method isn't switched on yet. Tell the host."
+      : /unauthorized-domain/.test(c) ? "This web address isn't approved for sign-in yet. Tell the host."
+      : /expired|invalid-action-code/.test(c) ? "That sign-in link has expired or was already used. Ask for a new one."
+      : "Couldn't sign in (" + (c || (e && e.message) || "error") + ").";
+  };
   async function finishEmailLink() {
     if (!auth.isSignInWithEmailLink(location.href)) return;
     let email = LS.get("ds.email");
@@ -107,20 +124,62 @@
     catch (e) { DS.error = signInError(e); }
     try { history.replaceState(null, "", location.pathname + (DS.emulator ? "?emulator=1" : "")); } catch (e) {}
   }
-  // Some apps (Facebook, Instagram, Messenger...) open links in their own cut-down browser, where Google refuses to sign anyone in.
-  DS.inAppBrowser = () => /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|; wv\)/i.test(navigator.userAgent);
+  // If the user hits Back from Google's page and the browser restores this page from cache, unstick the button.
+  try { window.addEventListener("pageshow", () => { if (DS.busy === "google") { DS.busy = null; redraw(); } }); } catch (e) {}
+  // Some apps (Facebook, Instagram, Messenger, WhatsApp...) open links in their own cut-down browser, where Google refuses to sign anyone in.
+  DS.inAppBrowser = () => /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|WhatsApp|Snapchat|LinkedInApp|; wv\)/i.test(navigator.userAgent);
   const onPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (typeof PWA !== "undefined" && (PWA.isIOS() || PWA.standalone()));
+  const isFirefox = () => /Firefox|FxiOS/i.test(navigator.userAgent);
   DS.signInGoogle = async () => {
-    DS.error = null; DS.busy = "google"; redraw();
+    DS.error = null; DS.note = null; DS.busy = "google"; redraw();
     const p = new fb.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" });
-    // Phones block or lose pop-up windows, often without saying so, which left this button waiting forever.
-    // So on a phone go to Google's page and come back; on a computer use the pop-up, falling back to the same.
-    const away = async () => { LS.set("ds.redirect", "1"); await auth.signInWithRedirect(p); };
+    // Phones often block pop-up windows, so use a full-page redirect there — EXCEPT on Firefox (whose tracking
+    // protection drops redirect sessions) or after a redirect already failed, where a pop-up works better.
+    const away = async () => {
+      LS.set("ds.redirect", "1");
+      const stall = setTimeout(() => {
+        if (DS.busy === "google") { LS.set("ds.redirect", null); DS.busy = null; DS.redirectFailed = true; DS.error = "Google sign-in didn't open in this browser. Tap Continue with Google again, or sign in with email and password below."; redraw(); }
+      }, 15000);
+      try { await auth.signInWithRedirect(p); } catch (e) { clearTimeout(stall); LS.set("ds.redirect", null); throw e; }
+    };
     try {
-      if (onPhone()) { await away(); return; }
-      const giveUp = setTimeout(() => { if (DS.busy === "google") { DS.busy = null; DS.error = "The Google window didn't open. Tap the button again, or use an emailed link."; redraw(); } }, 60000);
+      if (onPhone() && !isFirefox() && !DS.redirectFailed) { await away(); return; }
+      const giveUp = setTimeout(() => { if (DS.busy === "google") { DS.busy = null; DS.error = "The Google window didn't open. Tap the button again, or sign in with email and password below."; redraw(); } }, 25000);
       try { await auth.signInWithPopup(p); } finally { clearTimeout(giveUp); }
-    } catch (e) { if (/popup-blocked|operation-not-supported|web-storage-unsupported/.test((e && e.code) || "")) { try { await away(); return; } catch (e2) { DS.error = signInError(e2); } } else DS.error = signInError(e); }
+    } catch (e) {
+      if (!DS.redirectFailed && /popup-blocked|operation-not-supported|web-storage-unsupported/.test((e && e.code) || "")) {
+        try { await away(); return; } catch (e2) { DS.error = signInError(e2); }
+      } else DS.error = signInError(e);
+    }
+    DS.busy = null; redraw();
+  };
+  DS.signInPassword = async (email, pass) => {
+    email = String(email || "").trim(); pass = String(pass || ""); DS.error = null; DS.note = null;
+    if (!/^\S+@\S+\.\S+$/.test(email)) { DS.error = "Enter your email address first."; redraw(); return; }
+    if (pass.length < 6) { DS.error = "Enter a password of at least 6 characters."; redraw(); return; }
+    DS.busy = "pass"; redraw();
+    try {
+      await auth.signInWithEmailAndPassword(email, pass);
+      DS.passDraft = "";
+    } catch (e) {
+      const c = (e && e.code) || "";
+      if (/user-not-found|invalid-credential/.test(c)) {
+        try { await auth.createUserWithEmailAndPassword(email, pass); DS.passDraft = ""; }
+        catch (e2) {
+          DS.error = /email-already-in-use/.test((e2 && e2.code) || "")
+            ? "Wrong password for that email (or it uses Google sign-in). Try again, tap Reset password, or use Continue with Google."
+            : signInError(e2);
+        }
+      } else DS.error = signInError(e);
+    }
+    DS.busy = null; redraw();
+  };
+  DS.resetPassword = async email => {
+    email = String(email || "").trim(); DS.error = null; DS.note = null;
+    if (!/^\S+@\S+\.\S+$/.test(email)) { DS.error = "Enter your email address first, then tap Reset password."; redraw(); return; }
+    DS.busy = "reset"; redraw();
+    try { await auth.sendPasswordResetEmail(email); DS.note = `Password reset sent to ${email}. Check your inbox and spam folder.`; }
+    catch (e) { DS.error = signInError(e); }
     DS.busy = null; redraw();
   };
   DS.signInEmail = async email => {
@@ -347,9 +406,16 @@
   };
   // ---------- buttons ----------
   DS.emailDraft = "";
-  document.addEventListener("input", e => { if (e.target && e.target.id === "dsemail") DS.emailDraft = e.target.value; if (e.target && e.target.id === "warlink") LIVE.warLink = e.target.value; });
+  DS.passDraft = "";
+  document.addEventListener("input", e => {
+    if (e.target && e.target.id === "dsemail") DS.emailDraft = e.target.value;
+    if (e.target && e.target.id === "dspass") DS.passDraft = e.target.value;
+    if (e.target && e.target.id === "warlink") LIVE.warLink = e.target.value;
+  });
   if (typeof A === "object") Object.assign(A, {
     dsgoogle: () => { DS.signInGoogle(); },
+    dspass: () => { DS.signInPassword((document.getElementById("dsemail") || {}).value || DS.emailDraft, (document.getElementById("dspass") || {}).value || DS.passDraft); },
+    dsreset: () => { DS.resetPassword((document.getElementById("dsemail") || {}).value || DS.emailDraft); },
     dsemail: () => { DS.signInEmail((document.getElementById("dsemail") || {}).value || DS.emailDraft); },
     dssignout: () => { DS.signOut(); },
     dskick: uid => { if (LIVE.kick !== uid) { LIVE.kick = uid; } else { LIVE.kick = null; DS.removeLord(uid); } if (typeof renderLobby === "function") renderLobby(); },
