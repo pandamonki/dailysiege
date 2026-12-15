@@ -576,8 +576,9 @@ function runBattle(plans, seed, opts = {}) {
     e.tel.deaths++; if (e.tel.diedAt == null) e.tel.diedAt = t;
     if (HV3) kit.onKill(e, src);
     if (e.kind === "champ" && V3) order.forEach(q => { if (q === e.pid) P[q].heroDied = true; else if (hostile(q, e.pid)) P[q].enemyHeroDied = true; });
-    if (sdOn() && e.kind === "champ" && src && (src.owner || src).pid !== e.pid) quip((src.owner || src).pid, "te", src.owner || src);
-    const kc = src && (src.owner || src); if (kc && kc.pid !== e.pid && e.kind !== "totem" && e.kind !== "castle") { kc.tel.kills++; if (e.kind !== "champ" && P[kc.pid]) P[kc.pid].ukills++; }
+    const kc = src && (src.owner || src);
+    if (e.kind === "champ" && kc && kc.pid !== e.pid && (sdOn() || kc.kind === "champ")) quip(kc.pid, "te", kc);
+    if (kc && kc.pid !== e.pid && e.kind !== "totem" && e.kind !== "castle") { kc.tel.kills++; if (e.kind !== "champ" && P[kc.pid]) P[kc.pid].ukills++; }
     if (!opts.duel) { awardXp(e); awardGold(e, kc); if ((e.kind === "champ" || e.kind === "castle") && kc && kc.pid !== e.pid && RANKS[e.pid] && RANKS[e.pid] <= 3 && hostile(kc.pid, e.pid)) { const kh = champOf(kc.pid); if (kh) giveXp(kh, bountyGold(RANKS[e.pid], e.kind === "champ" ? e.heroLvl : (champOf(e.pid) || {}).heroLvl) * .8); } }
     if (e.kind === "champ") { const kp = kc && kc.pid; Object.keys(e.hitBy || {}).forEach(q => { if (q !== kp && t - e.hitBy[q] <= ASSIST_SECS && P[q]) P[q].assists = (P[q].assists || 0) + 1; }); e.hitBy = {}; } // an assist: hurt an enemy hero in the last few seconds before someone else slew it
     if (src && src.pid !== e.pid && e.kind === "champ") { P[src.pid].kills++; { const a = st(e.pid).heroBy, b = st(src.pid).heroSlain; a[src.pid] = (a[src.pid] || 0) + 1; b[e.pid] = (b[e.pid] || 0) + 1; } log(`${nm(src.pid)} slew ${lposs(e.pid)} hero.`);
