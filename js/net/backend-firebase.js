@@ -28,7 +28,9 @@
   const HIDDEN_KEYS = ["nextLockAt", "lockAfter", "resolvedAt", "remindedFor"];                                       // timestamps the game has no use for
   const CONFIG_KEYS = ["tz", "lockHour", "lobby", "lobbyEnds", "createdAt", "maxPlayers", "capFrom", "capPrev", "nextClose"]; // what the host's settings screen may change
   const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // Firestore returns map keys sorted alphabetically; canonicalize keys before comparing so unchanged docs aren't rewritten as no-ops.
+  const canon = v => (v && typeof v === "object" ? (typeof v.toJSON === "function" ? v.toJSON() : Array.isArray(v) ? v.map(x => (x === undefined ? null : canon(x))) : Object.fromEntries(Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => [k, canon(v[k])]))) : v);
+  const same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
   const randomId = n => { const abc = "abcdefghjkmnpqrstuvwxyz23456789", a = new Uint32Array(n); crypto.getRandomValues(a); return Array.from(a, x => abc[x % abc.length]).join(""); };
   const randomCode = (n = 8) => { const abc = "abcdefghjkmnpqrstuvwxyz", a = new Uint32Array(n); crypto.getRandomValues(a); return Array.from(a, x => abc[x % abc.length]).join(""); };
   // the game's code expects error codes spelt with underscores
@@ -494,25 +496,26 @@
     if (!("Notification" in window) || !("PushManager" in window) || !("serviceWorker" in navigator)) return "off";
     return Notification.permission === "denied" ? "blocked" : Notification.permission === "granted" && LS.get("ds.push") && !LS.get("ds.pushOff") ? "on" : "ask";
   };
-  async function savePushToken() { // (re)register this device with the server; tokens can change, so this runs at each start too
+  async function savePushToken(force) { // (re)register this device with the server; tokens can change, so this runs at each start too
     await loadScript("js/vendor/firebase/firebase-messaging-compat.js").catch(() => {});
     const reg = await PWA.ready(), token = await fb.messaging().getToken({ vapidKey: pushKey(), serviceWorkerRegistration: reg });
     if (!token) return false;
+    if (!force && token === LS.get("ds.push") && DS.user.uid === LS.get("ds.pushUid")) return true;
     await fs.collection("users").doc(DS.user.uid).set({ fcmTokens: fb.firestore.FieldValue.arrayUnion(token) }, { merge: true });
-    LS.set("ds.push", token); return true;
+    LS.set("ds.push", token); LS.set("ds.pushUid", DS.user.uid); return true;
   }
   DS.enablePush = async () => {
     LS.set("ds.pushOff", null); // switching on again after a "turn off"
     try { const perm = await Notification.requestPermission(); if (perm !== "granted") { say(perm === "denied" ? "Notifications are blocked for this site." : "No problem. You can turn alerts on later."); redraw(); return; }
-      say((await savePushToken()) ? "Battle alerts are on for this device." : "Couldn't turn alerts on. Try again later."); }
+      say((await savePushToken(true)) ? "Battle alerts are on for this device." : "Couldn't turn alerts on. Try again later."); }
     catch (e) { console.warn("push", e); say("Couldn't turn alerts on (" + ((e && (e.code || e.message)) || "error") + ")."); }
     redraw();
   };
-  const refreshPush = () => { try { if (!LS.get("ds.pushOff") && DS.pushState() !== "off" && DS.pushState() !== "install" && "Notification" in window && Notification.permission === "granted") savePushToken().catch(() => {}); } catch (e) {} };
+  const refreshPush = () => { try { if (!LS.get("ds.pushOff") && DS.pushState() !== "off" && DS.pushState() !== "install" && "Notification" in window && Notification.permission === "granted") savePushToken(false).catch(() => {}); } catch (e) {} };
   // Turn alerts off on this device: the server forgets this device's address and the game stops re-registering it at each start.
   // (A website can't take back the phone's permission itself; switching on again needs no new permission prompt.)
   DS.disablePush = async () => {
-    const token = LS.get("ds.push"); LS.set("ds.pushOff", "1"); LS.set("ds.push", null);
+    const token = LS.get("ds.push"); LS.set("ds.pushOff", "1"); LS.set("ds.push", null); LS.set("ds.pushUid", null);
     try { if (token) await fs.collection("users").doc(DS.user.uid).set({ fcmTokens: fb.firestore.FieldValue.arrayRemove(token) }, { merge: true }); } catch (e) { console.warn("push off", e); }
     try { await loadScript("js/vendor/firebase/firebase-messaging-compat.js"); await fb.messaging().deleteToken(); } catch (e) {}
     try { if (navigator.clearAppBadge) navigator.clearAppBadge(); } catch (e) {}
