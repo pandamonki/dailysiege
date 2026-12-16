@@ -218,6 +218,7 @@ function settingsSheet() {
   return head(null, "Settings", "") + `<div class="body"><div class="pop-list">
     <button class="btn wood big" data-act="open" data-v="game">${inGame ? "Game settings" : "Friends game & sign-in"}</button>
     <button class="btn big" data-act="open" data-v="feedback" data-k="ideas">Ideas board<small>Suggest & vote on new features</small></button>
+    <button class="btn big" data-act="open" data-v="feedback" data-k="feedback">Feedback board<small>Share general thoughts & suggestions</small></button>
     <button class="btn big" data-act="open" data-v="feedback" data-k="fixes">Fixes board<small>Report bugs & track fixes</small></button>
     ${showAlerts ? `<button class="btn big" data-act="open" data-v="apptip" data-k="menu">${st === "on" ? "Battle alerts · On" : "Battle alerts"}</button>` : ""}
     ${typeof PWA !== "undefined" && PWA.canOffer() ? `<button class="btn big" data-act="pwainstall">Install app</button>` : ""}

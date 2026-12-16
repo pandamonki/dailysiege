@@ -12,5 +12,5 @@ resize();
 render();
 requestAnimationFrame(loop);
 connectLive();
-open("title");
+{ const b = typeof fbInitialBoard === "function" ? fbInitialBoard() : null; if (b) open("feedback", b); else open("title"); }
 appBootDone();

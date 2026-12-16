@@ -79,11 +79,13 @@
         await finishEmailLink();
         try { await auth.getRedirectResult(); } catch (e) { DS.error = signInError(e); }
         await new Promise(ok => { let first = true; auth.onAuthStateChanged(u => { DS.user = u; if (u) DS.passDraft = ""; if (first) { first = false; ok(); } else onAuthChange(); }); });
-        // back from Google's sign-in page: carry on to the friends game, or show what went wrong
+        // back from Google's sign-in page: carry on to the friends game (or a shared board), or show what went wrong
         if (LS.get("ds.redirect")) {
           LS.set("ds.redirect", null);
           if (!DS.user && !DS.error) { DS.redirectFailed = true; DS.error = "Google sign-in didn't finish — Firefox and some private browsers block the redirect. Tap Continue with Google again to try a pop-up, or sign in with email and password below."; }
-          setTimeout(() => { try { if (DS.user) A.playgo(); else open("game"); render(); } catch (e) {} }, 50);
+          const retBoard = LS.get("ds.board");
+          if (DS.user && retBoard) LS.set("ds.board", null);
+          setTimeout(() => { try { if (DS.user) { if (retBoard) open("feedback", retBoard); else A.playgo(); } else open("game"); render(); } catch (e) {} }, 50);
         }
         DS.available = true; return true;
       } catch (e) { console.warn("Daily Siege: Firebase did not start", e); DS.available = false; DS.error = "The friends game could not be reached. Check your connection and reload."; return false; }
@@ -98,6 +100,8 @@
       LIVE.uid = null; LIVE.config = null; LIVE.configLoaded = false; LIVE.players = {}; LIVE.playersLoaded = false; LIVE.battles = {}; LIVE.names = {}; LIVE.stateLoaded = false; LIVE.isOwner = false; LIVE_S = null;
       if (gameMode === "friends") { gameMode = "practice"; enterPractice(); } PRACTICE_PICKED = false; // reconnecting: no war on screen until one loads
       const lob = document.getElementById("lobby"); if (lob) lob.remove();
+      const retBoard = DS.user && LS.get("ds.board");
+      if (retBoard) { LS.set("ds.board", null); try { open("feedback", retBoard); } catch (e) {} }
       connectLive().then(redraw);
     } catch (e) { console.warn(e); }
     redraw();
@@ -598,15 +602,16 @@
   };
   DS.addFeedback = async (kind, title, body) => {
     if (!fs || !DS.user) { say("Sign in first to post."); return false; }
+    const k = kind === "bug" ? "bug" : kind === "feedback" ? "feedback" : "idea";
     title = String(title || "").trim().slice(0, 120);
     body = String(body || "").trim().slice(0, 1000);
-    if (!title) { say(kind === "bug" ? "Enter a short summary of the bug first." : "Enter an idea title first."); return false; }
+    if (!title) { say(k === "bug" ? "Enter a short summary of the bug first." : k === "feedback" ? "Enter a short summary of your feedback first." : "Enter an idea title first."); return false; }
     const uid = DS.user.uid;
     const authorName = String((typeof MY_NAME === "string" && MY_NAME && MY_NAME !== "You" ? MY_NAME : "") || DS.user.displayName || (DS.user.email ? DS.user.email.split("@")[0] : "") || "Player").trim().slice(0, 40) || "Player";
     DS.busy = "fbadd"; redraw();
     try {
       await fs.collection("feedback").add({
-        kind: kind === "bug" ? "bug" : "idea",
+        kind: k,
         title,
         body,
         status: "open",
@@ -617,7 +622,7 @@
         votes: { [uid]: true },
       });
       DS.busy = null; redraw();
-      say(kind === "bug" ? "Bug submitted. Thanks!" : "Idea added to the board!");
+      say(k === "bug" ? "Bug submitted. Thanks!" : k === "feedback" ? "Feedback submitted. Thanks!" : "Idea added to the board!");
       return true;
     } catch (e) {
       DS.busy = null; redraw();

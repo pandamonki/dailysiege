@@ -273,6 +273,22 @@ const A = {
     const ok = await DS.deleteFeedback(v);
     if (ok && sheet && sheet.type === "feedback" && sheet.manage === v) { sheet.manage = null; render(); }
   },
+  fbshare: () => {
+    if (!sheet || sheet.type !== "feedback") return;
+    const kind = fbKind(), meta = FB_META[kind], url = fbShareURL(kind);
+    const copy = () => {
+      const fb = () => toast("Copy this link: " + url);
+      try { navigator.clipboard.writeText(url).then(() => toast(`${meta.title} link copied.`), fb); } catch (e) { fb(); }
+    };
+    if (navigator.share) {
+      navigator.share({ title: `Daily Siege — ${meta.title}`, url }).catch(e => { if (!e || e.name !== "AbortError") copy(); });
+    } else copy();
+    return false;
+  },
+  fbsignin: () => {
+    try { localStorage.setItem("ds.board", (FB_META[fbKind()] || FB_META.idea).tab); } catch (e) {}
+    open("game");
+  },
 };
 function selectPlan() { const el = document.getElementById("plan"); if (!el) return; const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Plan selected. Copy it from here."); }
 

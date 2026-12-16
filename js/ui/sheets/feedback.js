@@ -1,12 +1,52 @@
-// Ideas board & Fixes (bug reports) board, accessible from Settings.
-// Anyone signed in can view, submit, and thumbs-up ideas or bugs (most popular rise to the top).
+// Ideas, Feedback & Fixes (bug reports) boards, accessible from Settings or via shareable /?board=... links.
+// Anyone signed in can view, submit, and thumbs-up entries (most popular rise to the top).
 // Only admin accounts can change status, add admin notes, or delete entries.
 
 const FB_DRAFT = { title: "", body: "", noteId: null, noteText: "" };
 
-const FB_STATUS_LABEL = {
-  idea: { open: "Open", planned: "Planned", done: "Done" },
-  bug: { open: "Open", planned: "In progress", done: "Fixed" },
+const FB_META = {
+  idea: {
+    tab: "ideas",
+    title: "Ideas board",
+    sub: "Suggest & vote on new features",
+    intro: "Share ideas and thumbs-up your favourites. Top ideas rise to the top.",
+    addBtn: "+ Add idea",
+    submitBtn: "Submit idea",
+    titlePh: "Short title for your idea…",
+    bodyPh: "Extra details (optional)…",
+    empty: "No ideas yet. Tap Add idea above to suggest the first one!",
+    doneHeading: "Completed",
+    noun: "ideas",
+    statuses: { open: "Open", planned: "Planned", done: "Done" },
+  },
+  feedback: {
+    tab: "feedback",
+    title: "Feedback board",
+    sub: "Share general thoughts & suggestions",
+    intro: "Share feedback and thumbs-up points you agree with.",
+    addBtn: "+ Add feedback",
+    submitBtn: "Submit feedback",
+    titlePh: "Short summary of your feedback…",
+    bodyPh: "Extra details (optional)…",
+    empty: "No feedback yet. Tap Add feedback above to share your thoughts!",
+    doneHeading: "Resolved",
+    noun: "feedback",
+    statuses: { open: "Open", planned: "Reviewed", done: "Done" },
+  },
+  bug: {
+    tab: "fixes",
+    title: "Fixes board",
+    sub: "Report bugs & track fixes",
+    intro: "Report bugs and upvote ones you've hit.",
+    addBtn: "+ Report bug",
+    submitBtn: "Submit bug",
+    titlePh: "Short summary of the bug…",
+    bodyPh: "What happened and how can we reproduce it? (optional)",
+    empty: "No bugs reported yet. Tap Report bug above if you spot something.",
+    doneHeading: "Fixed",
+    noun: "bug reports",
+    statuses: { open: "Open", planned: "In progress", done: "Fixed" },
+  },
 };
 
 const fbThumbSVG = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M2 21h4V9H2v12zm20-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L13.17 1 7.59 6.59C7.22 6.95 7 7.45 7 8v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-1z"/></svg>`;
@@ -26,7 +66,34 @@ function fbDateLabel(ms) {
 
 function fbKind() {
   const t = (sheet && (sheet.tab || sheet.id)) || "ideas";
-  return t === "fixes" || t === "bug" ? "bug" : "idea";
+  if (t === "fixes" || t === "bug" || t === "bugs") return "bug";
+  if (t === "feedback") return "feedback";
+  return "idea";
+}
+
+function fbShareURL(kind) {
+  const tab = (FB_META[kind] || FB_META.idea).tab;
+  const base = typeof location !== "undefined" && location.origin && location.origin !== "null" ? location.origin : "https://daily-siege.web.app";
+  return `${base}/?board=${tab}`;
+}
+
+function fbInitialBoard() {
+  try {
+    const m = location.search.match(/[?&]board=(ideas|feedback|fixes|bugs)\b/i);
+    if (!m) return null;
+    const raw = m[1].toLowerCase();
+    const tab = raw === "bugs" ? "fixes" : raw;
+    try { history.replaceState(null, "", location.pathname + (window.DS && DS.emulator ? "?emulator=1" : "")); } catch (e) {}
+    return tab;
+  } catch (e) {
+    return null;
+  }
+}
+
+function fbItemKind(item) {
+  if (item && item.kind === "bug") return "bug";
+  if (item && item.kind === "feedback") return "feedback";
+  return "idea";
 }
 
 function fbSortItems(items) {
@@ -44,7 +111,7 @@ function fbCardHTML(item, kind, uid, isAdmin) {
   const votes = fbVoteCount(item);
   const voted = !!(uid && item.votes && item.votes[uid]);
   const st = ["open", "planned", "done"].includes(item.status) ? item.status : "open";
-  const labels = FB_STATUS_LABEL[kind];
+  const labels = FB_META[kind].statuses;
   const managing = isAdmin && sheet && sheet.manage === item.id;
   const delConfirm = managing && sheet.delConfirm === item.id;
   const noteVal = managing && FB_DRAFT.noteId === item.id ? FB_DRAFT.noteText : (item.adminNote || "");
@@ -86,7 +153,7 @@ function fbCardHTML(item, kind, uid, isAdmin) {
 
 function feedbackSheet() {
   const kind = fbKind();
-  const isBug = kind === "bug";
+  const meta = FB_META[kind];
   const ds = window.DS;
   const hasDb = !!(ds && ds.available !== false && typeof ds.watchFeedback === "function");
   const user = ds && ds.user;
@@ -99,54 +166,56 @@ function feedbackSheet() {
   }
 
   const all = fb.items || [];
-  const ideaCount = all.filter(x => x.kind !== "bug").length;
-  const bugCount = all.filter(x => x.kind === "bug").length;
+  const ideaCount = all.filter(x => fbItemKind(x) === "idea").length;
+  const fbCount = all.filter(x => fbItemKind(x) === "feedback").length;
+  const bugCount = all.filter(x => fbItemKind(x) === "bug").length;
 
   const tabs = `<div class="tabs">
-    <button class="${!isBug ? "on" : ""}" data-act="ctab" data-v="ideas">Ideas${fb.loaded ? ` (${ideaCount})` : ""}</button>
-    <button class="${isBug ? "on" : ""}" data-act="ctab" data-v="fixes">Fixes${fb.loaded ? ` (${bugCount})` : ""}</button>
+    <button class="${kind === "idea" ? "on" : ""}" data-act="ctab" data-v="ideas">Ideas${fb.loaded ? ` (${ideaCount})` : ""}</button>
+    <button class="${kind === "feedback" ? "on" : ""}" data-act="ctab" data-v="feedback">Feedback${fb.loaded ? ` (${fbCount})` : ""}</button>
+    <button class="${kind === "bug" ? "on" : ""}" data-act="ctab" data-v="fixes">Fixes${fb.loaded ? ` (${bugCount})` : ""}</button>
   </div>`;
 
   let content = "";
   if (!hasDb) {
-    content = `<div class="sec"><p class="muted">The Ideas and Fixes boards are available in the live Daily Siege app. Sign in to submit ideas, report bugs, and vote on favourites.</p></div>`;
+    content = `<div class="sec"><p class="muted">The Ideas, Feedback and Fixes boards are available in the live Daily Siege app. Sign in to submit posts and vote on favourites.</p></div>`;
   } else if (!user) {
-    content = `<div class="sec"><p>Sign in to view submitted ${isBug ? "bug reports" : "ideas"}, add your own, and vote for the ones you want most.</p>
-      <div class="row"><button class="btn wax" data-act="open" data-v="game">Sign in</button></div></div>`;
+    content = `<div class="sec"><p>Sign in to view submitted ${meta.noun}, add your own, and vote for the ones you want most.</p>
+      <div class="row"><button class="btn wax" data-act="fbsignin">Sign in</button></div></div>`;
   } else {
-    const items = fbSortItems(all.filter(x => (isBug ? x.kind === "bug" : x.kind !== "bug")));
+    const items = fbSortItems(all.filter(x => fbItemKind(x) === kind));
     const openItems = items.filter(x => x.status !== "done");
     const doneItems = items.filter(x => x.status === "done");
     const compose = !!(sheet && sheet.compose);
     const busy = ds.busy === "fbadd";
 
     const bar = `<div class="fb-bar">
-      <p class="muted">${isBug ? "Report bugs and upvote ones you've hit." : "Share ideas and thumbs-up your favourites. Top ideas rise to the top."}</p>
-      <button type="button" class="btn ${compose ? "" : "wax"} small" data-act="fbcompose">${compose ? "Cancel" : (isBug ? "+ Report bug" : "+ Add idea")}</button>
+      <p class="muted">${meta.intro}</p>
+      <button type="button" class="btn ${compose ? "" : "wax"} small" data-act="fbcompose">${compose ? "Cancel" : meta.addBtn}</button>
     </div>`;
 
     const form = compose ? `<div class="sec fb-form">
-      <input id="fb-title" class="fb-in" type="text" maxlength="120" data-fb-input="1" placeholder="${isBug ? "Short summary of the bug…" : "Short title for your idea…"}" value="${esc(FB_DRAFT.title)}">
-      <textarea id="fb-body" class="fb-in fb-ta" rows="3" maxlength="1000" data-fb-input="1" placeholder="${isBug ? "What happened and how can we reproduce it? (optional)" : "Extra details (optional)…"}">${esc(FB_DRAFT.body)}</textarea>
-      <div class="row"><button type="button" class="btn wax small" data-act="fbsubmit"${busy ? " disabled" : ""}>${busy ? "Submitting…" : (isBug ? "Submit bug" : "Submit idea")}</button></div>
+      <input id="fb-title" class="fb-in" type="text" maxlength="120" data-fb-input="1" placeholder="${meta.titlePh}" value="${esc(FB_DRAFT.title)}">
+      <textarea id="fb-body" class="fb-in fb-ta" rows="3" maxlength="1000" data-fb-input="1" placeholder="${meta.bodyPh}">${esc(FB_DRAFT.body)}</textarea>
+      <div class="row"><button type="button" class="btn wax small" data-act="fbsubmit"${busy ? " disabled" : ""}>${busy ? "Submitting…" : meta.submitBtn}</button></div>
     </div>` : "";
 
     let listHTML = "";
     if (fb.error) {
       listHTML = `<div class="sec"><p class="muted">${esc(fb.error)}</p></div>`;
     } else if (!fb.loaded && fb.loading) {
-      listHTML = `<div class="sec"><p class="muted">Loading ${isBug ? "fixes" : "ideas"}…</p></div>`;
+      listHTML = `<div class="sec"><p class="muted">Loading ${meta.noun}…</p></div>`;
     } else if (!items.length) {
-      listHTML = `<div class="sec fb-empty"><p class="muted">${isBug ? "No bugs reported yet. Tap Report bug above if you spot something." : "No ideas yet. Tap Add idea above to suggest the first one!"}</p></div>`;
+      listHTML = `<div class="sec fb-empty"><p class="muted">${meta.empty}</p></div>`;
     } else {
       listHTML = (openItems.length ? `<div class="fb-list">${openItems.map(it => fbCardHTML(it, kind, uid, isAdmin)).join("")}</div>` : "")
-        + (doneItems.length ? `<div class="fb-sec"><h3>${isBug ? "Fixed" : "Completed"}</h3><div class="fb-list">${doneItems.map(it => fbCardHTML(it, kind, uid, isAdmin)).join("")}</div></div>` : "");
+        + (doneItems.length ? `<div class="fb-sec"><h3>${meta.doneHeading}</h3><div class="fb-list">${doneItems.map(it => fbCardHTML(it, kind, uid, isAdmin)).join("")}</div></div>` : "");
     }
 
     content = bar + form + listHTML;
   }
 
-  return head(null, isBug ? "Fixes board" : "Ideas board", isBug ? "Report bugs & track fixes" : "Suggest & vote on new features")
+  return head(null, meta.title, meta.sub)
     + tabs
-    + `<div class="body">${content}<div class="row"><button class="btn small" data-act="open" data-v="settings">← Settings</button></div></div>`;
+    + `<div class="body">${content}<div class="spread"><button class="btn small" data-act="open" data-v="settings">← Settings</button><button type="button" class="btn small" data-act="fbshare">Share board link</button></div></div>`;
 }

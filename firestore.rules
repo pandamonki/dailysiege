@@ -228,7 +228,7 @@ service cloud.firestore {
       function validFeedback(d) {
         return d.keys().hasOnly(['kind', 'title', 'body', 'status', 'adminNote', 'authorUid', 'authorName', 'createdAt', 'votes'])
           && d.keys().hasAll(['kind', 'title', 'body', 'status', 'authorUid', 'authorName', 'createdAt', 'votes'])
-          && d.kind is string && d.kind in ['idea', 'bug']
+          && d.kind is string && d.kind in ['idea', 'feedback', 'bug']
           && d.title is string && d.title.trim().size() >= 1 && d.title.size() <= 120
           && d.body is string && d.body.size() <= 1000
           && d.status is string && d.status in ['open', 'planned', 'done']

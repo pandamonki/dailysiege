@@ -278,9 +278,11 @@ const fbDoc = (uid, extra = {}) => ({
   authorUid: uid, authorName: "Alice", createdAt: 1000, votes: { [uid]: true }, ...extra,
 });
 
-test("any signed-in player can submit ideas/bugs, read them, and toggle only their own vote", async () => {
+test("any signed-in player can submit ideas/feedback/bugs, read them, and toggle only their own vote", async () => {
   await assertSucceeds(setDoc(doc(db(A), "feedback", "f1"), fbDoc(A)));
   await assertSucceeds(setDoc(doc(db(B), "feedback", "f2"), fbDoc(B, { kind: "bug", title: "Wall bug", authorName: "Bob" })));
+  await assertSucceeds(setDoc(doc(db(A), "feedback", "f3"), fbDoc(A, { kind: "feedback", title: "Love the map", authorName: "Alice" })));
+  await assertFails(setDoc(doc(db(A), "feedback", "badkind"), fbDoc(A, { kind: "other" })));
   await assertSucceeds(getDocs(collection(db(OUT), "feedback")));
   // B votes and unvotes on A's idea
   await assertSucceeds(updateDoc(doc(db(B), "feedback", "f1"), { [`votes.${B}`]: true }));
