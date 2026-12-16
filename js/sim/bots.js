@@ -131,7 +131,7 @@ function botReact(uid, ids, prev) {
 const botShape = uid => BOT_SHAPES[Math.floor(hash(botSeed(uid), 9, 57) * BOT_SHAPES.length)];
 // Gold-budgeted bot progression: simulates day 1..dayNo using the exact same gold income, costs, caps and castle-tier gates as a human player.
 function botBudgetBuild({ seed, build, dayNo, sup, defV2 }) {
-  let gold = 300, tier = 1, wavesOpen = 0, wallsCount = 0;
+  let gold = START_GOLD, tier = 1, wavesOpen = 0, wallsCount = 0;
   const gear = { weapon: 0, armour: 0, charm: 0 }, defences = { walls: 0, tower: 0 }, unitUp = {};
   const items = [], fieldUnits = [], waveUnits = [], traps = [], towers = [];
   const spend = cost => (cost > 0 && gold >= cost ? (gold -= cost, true) : false);
@@ -241,7 +241,7 @@ function botBudgetBuild({ seed, build, dayNo, sup, defV2 }) {
   };
 
   for (let d = 1; d <= dayNo; d++) {
-    if (d > 1) gold += baseIncome(d - 1) + CASTLE_INCOME[tier - 1] + 35; // real daily pay + earned castle tier income + modest battle spoils
+    if (d > 1) gold += baseIncome(d - 1) + CASTLE_INCOME[tier - 1] + 45; // real daily pay + earned castle tier income + modest battle spoils
     // Every smart lord upgrades Castle -> Fortress on day 2, and -> Citadel on day 3-4
     if (d >= 2 && tier === 1) buyCastle();
     if (d >= 3 && tier === 2) buyCastle();

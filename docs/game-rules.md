@@ -56,8 +56,8 @@ practice games always stamp all of them (`js/sim/plans.js`).
 
 ## Gold
 
-- Base pay of 225 gold after day 1, growing 30 a day; castle tiers add 70 (Fortress) or 130 (Citadel) a day
-  (`js/config/balance.js`). Kill spoils, contracts, dowries and the bottom-of-the-board catch-up come on top.
+- Starting gold of 400 on day 1; base pay of 280 gold after day 1, growing 40 a day (280, 320, 360, 400, 440, 480); castle tiers add 90 (Fortress) or 170 (Citadel) a day
+  (`js/config/balance.js`). Kill spoils, contracts, dowries and the bottom-of-the-board catch-up (175–375 gold) come on top.
 - Castle tiers: Castle, Fortress (100 gold), Citadel (200 gold). Higher tiers give more castle health and unlock
   stronger soldiers, gear and tower upgrades.
 
@@ -326,8 +326,8 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - Placing (`placePts` in `js/sim/battle.js`): one point per place, so last scores 1 and first scores one per lord, plus 1 for winning (`PLACE_WIN_BONUS`); with 10 lords that is 11, 9, 8, 7, 6, 5, 4, 3, 2, 1.
 - Longest hill hold (at least 10 seconds): +1 point (`HILL_PTS`). Placement and hill points count 1.5 times on days 5, 6 and 7 (`DAY_WEIGHT_PICK`).
 - Betrayal: +2 points per ally betrayed whose bomb goes off (`TREACHERY_PTS`, e.g. +4 for betraying both allies in an alliance of 3), plus 25% of each victim's battle spoils.
-- Contracts (`CONTRACT_PAY` in `js/config/contracts.js`): +1 easy, +2 hard, +3 against a rival (doubled on a Glory day), plus 60/100/150 gold. Take one from Orders > Contracts, or from the Daily Noticeboard (the ! above the map): it shows the day's effect (the twist; day 1 shows a welcome to the war instead), the alliance changes at the last battle, any new mercenary headliner, and the Daily Contract and Daily Target buttons. It pulses each new day, and until a contract and a target are picked. The contract board no longer pops up by itself.
-- Hero kills and castles razed do not award leaderboard points; instead they pay bonus gold (`20 + 7 × hero level` per hero slain, `100g` per castle razed, plus top-3 bounty gold) to strengthen your army for later battles.
+- Contracts (`CONTRACT_PAY` in `js/config/contracts.js`): +1 easy, +2 hard, +3 against a rival (doubled on a Glory day), plus 80/130/200 gold. Take one from Orders > Contracts, or from the Daily Noticeboard (the ! above the map): it shows the day's effect (the twist; day 1 shows a welcome to the war instead), the alliance changes at the last battle, any new mercenary headliner, and the Daily Contract and Daily Target buttons. It pulses each new day, and until a contract and a target are picked. The contract board no longer pops up by itself.
+- Hero kills and castles razed do not award leaderboard points; instead they pay bonus gold (`25 + 9 × hero level` per hero slain, `125g` per castle razed, plus top-3 bounty gold) to strengthen your army for later battles.
 
 ## Screens
 
