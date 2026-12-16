@@ -437,17 +437,13 @@ test("zones v1: soldiers never stay stuck behind their own walls", () => {
   assert.deepEqual(bad, [], "stuck soldiers");
 });
 
-test("agency pass (tuneV1): bots answer yesterday's attacker", () => {
+test("front plans have no counter bonus: bots keep their build's Front plan", () => {
   const r = JSON.parse(sim.run(`(() => { const L = seatLayout(8, true), ids = [...Array(8)].map((_, k) => "a" + k);
-    // yesterday a1 sent a Siege Front at a0: today a0 takes the plan that beats Siege
-    const prev = ids.map((pid, k) => ({ pid, front: k === 1 ? "siege" : "assault", targets: k === 1 ? ["a0"] : [] }));
-    const zone = zoneFor(L.castles[0], L.N, L.castles, L.v2), p = lordBotPlan({ uid: "a0", cls: "warrior", i: 0, ids, L, zone, dayNo: 4, lvl: 10, v2: true, v3: true, fair: true, pick: true, ranks: {}, sup: true, defV2: true, zv: true, prev });
-    const q = lordBotPlan({ uid: "a2", cls: "warrior", i: 2, ids, L, zone: zoneFor(L.castles[2], L.N, L.castles, L.v2), dayNo: 4, lvl: 10, v2: true, v3: true, fair: true, pick: true, ranks: {}, sup: true, defV2: true, zv: true, prev });
-    return JSON.stringify({ front: p.front, beatsSiege: FRONT_BEATS[p.front] === "siege", react: p.react, untouched: q.react || null, qfront: q.front, qbuild: BOT_ZONES[q.build].front }); })()`));
-  assert.ok(r.beatsSiege, `a bot hit by a Siege Front took ${r.front}, which doesn't beat Siege`);
-  assert.equal(r.react, "a1");
-  assert.equal(r.untouched, null, "a bot nobody attacked keeps its own plan");
-  assert.equal(r.qfront, r.qbuild);
+    const zone = zoneFor(L.castles[0], L.N, L.castles, L.v2), p = lordBotPlan({ uid: "a0", cls: "warrior", i: 0, ids, L, zone, dayNo: 4, lvl: 10, v2: true, v3: true, fair: true, pick: true, ranks: {}, sup: true, defV2: true, zv: true });
+    return JSON.stringify({ hasBeats: typeof FRONT_BEATS !== "undefined", hasBeatX: typeof FRONT_BEAT_X !== "undefined", front: p.front, buildFront: BOT_ZONES[p.build].front }); })()`));
+  assert.equal(r.hasBeats, false, "FRONT_BEATS should be removed");
+  assert.equal(r.hasBeatX, false, "FRONT_BEAT_X should be removed");
+  assert.equal(r.front, r.buildFront, "bot keeps its build's Front plan");
 });
 
 test("agency pass (tuneV1): battles with it end, place every lord once and play the same fast and full", () => {

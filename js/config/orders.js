@@ -99,8 +99,8 @@ const CASTLE_ALERT_N = 3, TERRITORY_R = 5, FALLBACK_LINGER = 4, SIEGE_REACH = 1.
 // the same rivals give (nearly) the same battle, and only the real percentage chances (dodges, crits, misses, procs) stay random.
 let TIME_V1_FROM = "2026-11-26"; const timeV1For = d => String(d) >= TIME_V1_FROM;
 const fixedFrac = k => { const x = k * .6180339887498949; return x - Math.floor(x); }; // an even spread in [0, 1) by place, the same on every device
-// Agency pass (plans stamped tuneV1, battles from TUNE_V1_FROM; practice always): talents and items count for more, and bots answer whoever
-// attacked them the day before. In real wars from the 26 Nov battle.
+// Agency pass (plans stamped tuneV1, battles from TUNE_V1_FROM; practice always): talents and items count for more.
+// In real wars from the 26 Nov battle.
 let TUNE_V1_FROM = "2026-11-26"; const tuneV1For = d => String(d) >= TUNE_V1_FROM;
 const TALENT_X = 1.25, ITEM_X = 1.15, MERC_ARRIVE = 10; // MERC_ARRIVE: hired mercenaries march out of the castle this many seconds into the battle, not at the start; // every talent value, and the stats items add (health, attack, block, speed, lifesteal, thorns), are this much stronger
 let ZONE_V1_FROM = "2026-11-26"; const zoneV1For = d => String(d) >= ZONE_V1_FROM;
@@ -109,8 +109,7 @@ const ZONE_COL = { guard: "#8a5cf0", front: "#29c6e8" }; // purple, cyan: easy t
 const ZONE_INK = { guard: "#6a3fd0", front: "#127a91" }; // the same, dark enough for words on parchment
 const ZONE_GUARD_R = 1.5; // tiles from the castle that count as Guard; the rest of the field is the Front
 const FRONT_PLANS = ["assault", "siege", "hunt", "hill"], FRONT_INFO = { assault: ["Assault", "Fights whatever it meets on the way to your target"], siege: ["Siege", "Slips past armies and goes for the castle"], hunt: ["Hero hunt", "Goes for heroes first"], hill: ["Hold the hill", "Takes the hill and holds it until 2:00, then marches on your target"] };
-const FRONT_BEATS = { hill: "assault", assault: "hunt", hunt: "siege", siege: "hill" }; // the loop: a Front fighting a Front its plan beats deals FRONT_BEAT_X damage
-const FRONT_BEAT_X = 1.25, FRONT_ARMY = { assault: "conquest", siege: "siege", hunt: "hunt", hill: "conquest" }; // which orders-v2 army plan each Front plan fights by
+const FRONT_ARMY = { assault: "conquest", siege: "siege", hunt: "hunt", hill: "conquest" }; // which orders-v2 army plan each Front plan fights by
 const TEMPERS = ["reckless", "steady", "wary"], TEMPER_INFO = { reckless: ["Reckless", "+15% damage, 15% more damage taken, never falls back"], steady: ["Steady", "No change; the army falls back if the castle is attacked"], wary: ["Wary", "10% less damage, 20% less damage taken, falls back early"] };
 const TEMPER_DMG = { reckless: 1.15, steady: 1, wary: .9 }, TEMPER_TAKEN = { reckless: 1.15, steady: 1, wary: .8 }, TEMPER_STANCE = { reckless: "aggressive", steady: "skirmish", wary: "cautious" }, TEMPER_FALLBACK = { reckless: "none", steady: "castle", wary: "castle" }, TEMPER_ALERT = { reckless: 99, steady: 3, wary: 2 };
 const RING_GAP = .8, STUCK_SECS = 2; // RING_GAP: how far inside the tree clumps between bases the gates stand. A soldier that has tried to walk for STUCK_SECS without getting anywhere may step through its own side's fence

@@ -496,10 +496,9 @@ function runBattle(plans, seed, opts = {}) {
       if (leaderPid && tgt.pid === leaderPid && src.pid !== leaderPid) m *= 1.1;
     }
     if (t >= SUDDEN) m *= 1.25;
-    if (ZV) { const ps = src && P[src.pid], pt = P[tgt.pid]; // zones v1: the army temper, and the Front plan that beats the other's
+    if (ZV) { const ps = src && P[src.pid], pt = P[tgt.pid]; // zones v1: the army temper
       if (ps && ps.zv && src.kind !== "castle") m *= TEMPER_DMG[ps.temper];
-      if (pt && pt.zv && tgt.kind !== "castle") m *= TEMPER_TAKEN[pt.temper];
-      if (ps && pt && ps.zv && pt.zv && src.job === "front" && tgt.job === "front" && FRONT_BEATS[ps.front] === pt.front) m *= FRONT_BEAT_X;} 
+      if (pt && pt.zv && tgt.kind !== "castle") m *= TEMPER_TAKEN[pt.temper]; }
     // attack type against armour type (the only matchup rule)
     { let at = o.atype || (src && src.atype) || "pure", ar = tgt.armour || "medium"; if (BV5) { if (src && src.kind === "champ" && !o.atype) at = "hero"; if (tgt.kind === "champ") ar = "hero"; } m *= V4 && at === "magic" && ar === "fortified" ? MAGIC_VS_FORT : TYPE_TABLE[at][ar]; }
     if (src && src.vsEngine && (tgt.cart || tgt.ram || tgt.cat)) m *= src.vsEngine; // a Fire Tower's burning arrows against siege engines

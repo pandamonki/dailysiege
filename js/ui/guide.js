@@ -39,7 +39,7 @@ const GUIDE = [
     { sel: "#shopbtn", act: ["shop"], ring: "#sheet .shopg", t: "The shop", p: "Tap Shop on the map edge to buy up to 6 hero items (tap an item to inspect or sell for half price). Watch for free item Gifts on Days 2 and 5." },
   ] },
   { id: "battle", name: "Battle", pages: [
-    { sel: '#cmdbar [data-act="openorders"][data-v="ord"]', act: ["openorders", "ord"], ring: "#sheet .tabs", t: "Orders", p: "Strategy: pick 1–3 targets (after they fall, your Front marches on the lord above you) and a Front plan (+25% damage against the plan it counters). Combat: set Army temper and priorities. Rituals: arm your ultimate and weekly blessing." },
+    { sel: '#cmdbar [data-act="openorders"][data-v="ord"]', act: ["openorders", "ord"], ring: "#sheet .tabs", t: "Orders", p: "Strategy: pick 1–3 targets (after they fall, your Front marches on the lord above you) and a Front plan for how your army marches and fights. Combat: set Army temper and priorities. Rituals: arm your ultimate and weekly blessing." },
     { t: "The battleground", p: "The central hill is worth fighting for.", shot: "hill", keys: ["Heroes on the hill earn +25% gold and XP; holding it longest scores +1 point"] },
     { t: "Scoring", p: "Score points from knock-out placement, longest hill hold, betrayals, and daily contracts. Hero kills and castles razed pay bonus gold instead of points. Days 5–7 count 1.5× on placement and hill. Most points after seven days wins." },
     { t: "The morning report", p: "Last night's results wait when you next open the game.", shot: "report",

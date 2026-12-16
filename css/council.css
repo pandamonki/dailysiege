@@ -164,11 +164,9 @@
 .gr-rush:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 /* Phones: the wave trigger chips get taller touch areas (their look stays the same); the Rush box sits above them (z-index) */
 .gr-chip::before { content: ''; position: absolute; inset: -9px -2px; }
-/* Zones v1: what each zone holds, the Front plan's matchups, the flank pickers and each wave's zone */
+/* Zones v1: what each zone holds and the empty-Front warning */
 .zjobs { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0; font-size: 15px; }
 .zjobs .zj { display: inline-flex; align-items: center; gap: 5px; }
 .zjobs .zj i { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
 .zwarn { color: var(--wax); font-size: 14px; margin: 4px 0 0; }
-.zvs { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; margin: 6px 0 2px; }
-.zvs em { font-style: normal; } .zvs .g { color: var(--verdant); } .zvs .b { color: var(--wax); }
 .tkeep { display: flex; align-items: center; gap: 10px; justify-content: space-between; border: 1px dashed var(--wax); border-radius: 8px; padding: 6px 10px; margin: 6px 0; font-size: 14px; }

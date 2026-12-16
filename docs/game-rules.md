@@ -227,9 +227,8 @@ Practice and real wars use these rules from the 26 Nov battle (`ZONE_V1_FROM` in
   must be confirmed before sealing: the Strategy tab says they were kept from yesterday with a Keep these targets button, and any
   change to them counts as confirming. The map draws the route to the first target, then fainter lines on to the second and third.
 - **The Front's plan:** Assault (fights what it meets), Siege (slips past armies to the castle), Hero hunt (heroes first) or Hold
-  the hill (takes the hill and holds it until 2:00, then marches on the target). They form a loop: Hold the hill beats Assault,
-  Assault beats Hero hunt, Hero hunt beats Siege, Siege beats Hold the hill. A Front hitting a Front whose plan it beats does 25%
-  more damage (`FRONT_BEATS`, `FRONT_BEAT_X`).
+  the hill (takes the hill and holds it until 2:00, then marches on the target). Front plans only guide movement and target choice;
+  there is no counter damage bonus between plans.
 - **Army temper** (whole army, hero included): Reckless (+15% damage, 15% more damage taken, never falls back, aggressive hero),
   Steady (falls back when 3 enemies reach the castle) or Wary (10% less damage, 20% less taken, falls back when 2 enemies reach the
   castle, cautious hero).
@@ -273,9 +272,6 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - **The Rogue fights like every hero:** it no longer has its own 7-tile hunt for Mages and Archers (or the backline hunt while hidden);
   like every hero it picks targets by its lord's Combat settings: the hero's target order (heroes, melee, ranged, lowest health and
   so on) and the fixed reach (2 tiles for melee). Its finishing blows on weakened enemies stay.
-- **Bots answer their attacker:** a bot whose castle was some lord's #1 target in the last battle takes the Front plan that beats that
-  lord's Front plan (`botReact` in `js/sim/bots.js`).
-  Practice rivals do the same with the player's orders from the last practice battle.
 
 ## The battle
 

@@ -32,7 +32,7 @@ function setupPractice() {
   const board0 = rankMap(PRACTICE_BOARD, ids);
   RIVALS.forEach((rv, i) => {
     const zone = zoneFor(rv.pos, L.N, L.castles, true);
-    const pl = lordBotPlan({ uid: rv.id, cls: rv.cls, i: i + 1, ids, L, zone, dayNo: DAY, lvl, v2: true, v3: heroV3Now(), fair: true, pick: pickV1Now(), ranks: board0, sup: true, defV2: true, zv: zoneV1Now(), prev: S && S.lastPlans });
+    const pl = lordBotPlan({ uid: rv.id, cls: rv.cls, i: i + 1, ids, L, zone, dayNo: DAY, lvl, v2: true, v3: heroV3Now(), fair: true, pick: pickV1Now(), ranks: board0, sup: true, defV2: true, zv: zoneV1Now() });
     rv.ctier = pl.castleTier || 1;
     rv._plan = pl;
     pl.pieces.forEach(pc => {

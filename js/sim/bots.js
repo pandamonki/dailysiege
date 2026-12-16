@@ -121,13 +121,6 @@ const BOT_SHAPES = [
   { name: "anchored", jobs: ["front", "front", "guard", "front", "front"] },
   { name: "turtle", jobs: ["front", "guard", "front", "guard", "front"] },
 ];
-// agency pass: a bot answers the lord whose army came for it in the last battle (prev: that battle's plans): it takes the Front plan that beats
-// theirs. Returns { front, from } or null.
-function botReact(uid, ids, prev) {
-  if (!prev || !prev.length) return null; const foe = prev.find(q => q.pid !== uid && (q.targets || [])[0] === uid && ids.includes(q.pid)); if (!foe) return null;
-  const beat = Object.keys(FRONT_BEATS).find(k => FRONT_BEATS[k] === (FRONT_PLANS.includes(foe.front) ? foe.front : "assault"));
-  return { front: beat, from: foe.pid };
-}
 const botShape = uid => BOT_SHAPES[Math.floor(hash(botSeed(uid), 9, 57) * BOT_SHAPES.length)];
 // Gold-budgeted bot progression: simulates day 1..dayNo using the exact same gold income, costs, caps and castle-tier gates as a human player.
 function botBudgetBuild({ seed, build, dayNo, sup, defV2 }) {
@@ -311,7 +304,7 @@ function botDefencePiecesFromBudget({ seed, wallsCount, traps, towers, me, N, zo
   return out;
 }
 
-function lordBotPlan({ uid, cls, i, ids, L, zone, dayNo, lvl, v2, v3, fair, pick, ranks, sup, defV2, zv, prev }) {
+function lordBotPlan({ uid, cls, i, ids, L, zone, dayNo, lvl, v2, v3, fair, pick, ranks, sup, defV2, zv }) {
   const seed = botSeed(uid), me = L.castles[i], c = CLASSES[cls] || CLASSES.warrior, sp = armySpots(me, L.N);
   const picks = {}; c.abilities.forEach((a, j) => { picks[a.key] = a.choice[hash(seed, j, 77) > .5 ? 1 : 0][0]; });
   const rot = Math.floor(hash(seed, 5, 3) * PRIORITIES.length);
@@ -324,7 +317,7 @@ function lordBotPlan({ uid, cls, i, ids, L, zone, dayNo, lvl, v2, v3, fair, pick
   const defs = defV2 ? botDefencePiecesFromBudget({ seed, wallsCount: bg.wallsCount, traps: bg.traps, towers: bg.towers, me, N: L.N, zone, taken, lords: ids.length }) : [];
   const spotsLeft = spots.filter(([r, q]) => !taken.has(`${r},${q}`));
   const pieces = [{ kind: "champ", r: sp.champ[0], c: sp.champ[1] }, ...defs];
-  const BZ = zv ? BOT_ZONES[build] || BOT_ZONES.mixed : null, SH = zv ? botShape(uid) : null, RE = zv ? botReact(uid, ids, prev) : null, used = new Set();
+  const BZ = zv ? BOT_ZONES[build] || BOT_ZONES.mixed : null, SH = zv ? botShape(uid) : null, used = new Set();
   const JOBS = SH ? SH.jobs : null;
   const spotFor = k => {
     const want = JOBS ? JOBS[k % JOBS.length] : null, i2 = spotsLeft.findIndex(([r, q], j) => !used.has(j) && (!want || zoneOfTile(me[0], me[1], r, q) === want)), j = i2 >= 0 ? i2 : spotsLeft.findIndex((_, j2) => !used.has(j2));
@@ -339,6 +332,6 @@ function lordBotPlan({ uid, cls, i, ids, L, zone, dayNo, lvl, v2, v3, fair, pick
     gear: bg.gear, defences: bg.defences, unitUp: bg.unitUp,
     items: bg.items, build: defV2 ? build : undefined, armyPlan: BOT_ORDERS[build][0], fallback: BOT_ORDERS[build][1], castleTier: tier, stance: BOT_STANCES[seed % BOT_STANCES.length], prio: PRIORITIES.slice(rot).concat(PRIORITIES.slice(0, rot)), rules: [{ if: IFS[0], then: THENS[0] }],
     pieces, targets: pick ? botPicks(uid, seed, near, ranks) : near, tmode: "list", heading: "near", offers: {}, replies: {}, terms: {}, bids: {}, pacts: [], hostile: [], betray: {}, bot: true, ...(v2 ? { ...botCombat(seed), waves } : {}),
-    ...(BZ ? { front: RE ? RE.front : BZ.front, ...(RE ? { react: RE.from } : {}), temper: BOT_TEMPER[BOT_STANCES[seed % BOT_STANCES.length]] || "steady" } : {}) };
+    ...(BZ ? { front: BZ.front, temper: BOT_TEMPER[BOT_STANCES[seed % BOT_STANCES.length]] || "steady" } : {}) };
   return out;
 }

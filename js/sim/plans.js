@@ -20,7 +20,7 @@ function buildPlans() {
   const botLvl = Math.min(heroMaxLvl(heroV3Now(), true), pracLvl(DAY));
   RIVALS.forEach((rv, i) => {
     const ai = RIVAL_AI[rv.id], zone = zoneFor(rv.pos, L.N, L.castles, true);
-    const bp = lordBotPlan({ uid: rv.id, cls: rv.cls, i: i + 1, ids, L, zone, dayNo: DAY, lvl: botLvl, v2: true, v3: heroV3Now(), fair: true, pick: pickV1Now(), ranks: board0, sup: true, defV2: true, zv: zoneV1Now(), prev: S && S.lastPlans });
+    const bp = lordBotPlan({ uid: rv.id, cls: rv.cls, i: i + 1, ids, L, zone, dayNo: DAY, lvl: botLvl, v2: true, v3: heroV3Now(), fair: true, pick: pickV1Now(), ranks: board0, sup: true, defV2: true, zv: zoneV1Now() });
     rv.ctier = bp.castleTier || 1;
     plans.push({
       ...bp,
