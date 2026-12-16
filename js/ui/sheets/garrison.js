@@ -46,7 +46,7 @@ function deploymentTab() {
   const su = sel ? findUnit(sel) : null;
   return `<div class="gr-sum"><span><b>${fieldCount()}/${S.slots}</b>field</span><span class="y"><b>${garrisonCount()}/${garrisonCap()}</b>waves</span><span><b>${reserve.length}</b>reserve</span></div>
     ${S.locked ? `<p class="muted gr-tip">Orders are sealed.</p>` : ""}
-    ${su ? `<div class="row" style="margin-bottom:8px"><button class="btn small" data-act="trainunit" data-v="${su.id}">Upgrades (${UNITS[su.type].name})</button><button class="btn small" data-act="usellask" data-v="${su.id}" ${dis()}>Sell ${UNITS[su.type].name} · +${unitSellPrice(su)}g</button></div>` : ""}
+    ${su ? `<div class="row" style="margin-bottom:8px"><button class="btn small" data-act="trainunit" data-v="${su.id}">Upgrades (${UNITS[su.type].name})</button><button class="btn small" data-act="usellask" data-v="${su.id}" ${dis()}>${isSameDayUnit(su) ? "Refund" : "Sell"} ${UNITS[su.type].name} · +${unitSellPrice(su)}g</button></div>` : ""}
     <div class="gr-waves">
       ${row("On the field", `${guard ? "1 guard · " : ""}${attackers.length} attack${attackers.length === 1 ? "s" : ""}`, "dep", gslot + attackers.map(tile).join("") + (freeField ? [...Array(freeField)].map(() => ph("wdep", "free")).join("") : ph("wdep", "deploy")))}
       ${row("Reserve", `${reserve.length} waiting`, "res", reserve.map(tile).join("") + ph("wres", reserve.length ? "bench" : "empty"))}

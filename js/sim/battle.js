@@ -153,7 +153,7 @@ function runBattle(plans, seed, opts = {}) {
   const vis = (o, v) => !fxv(o, "vanish") || !!(o.stealth && hyp(o.x - v.x, o.y - v.y) <= (o.revealR || 1));
 
   const slotN = {}; // fixed timing: how many fighters each lord has fielded so far, so a fighter's opening delay depends on its place in its own army, never on its seat
-  function add(o) { const slot = TV1 ? (slotN[o.pid] = (slotN[o.pid] || 0) + 1) : 0; Object.assign(o, { id: ents.length, slot, fx: {}, dots: [], atkT: (TV1 ? fixedFrac(slot) : rng()) * .8, tgt: null, rt: 0, dead: false, hitT: -9, tel: { dealt: 0, toChamp: 0, toUnit: 0, toCastle: 0, taken: 0, healed: 0, kills: 0, deaths: 0, diedAt: null, ab: {} } }); ents.push(o); return o; }
+  function add(o) { const slot = TV1 ? (slotN[o.pid] = (slotN[o.pid] || 0) + 1) : 0; Object.assign(o, { id: ents.length, slot, fx: {}, dots: [], atkT: (TV1 ? fixedFrac(slot) : rng()) * .8, tgt: null, rt: 0, dead: false, hitT: -9, tel: { dealt: 0, toChamp: 0, toUnit: 0, toCastle: 0, taken: 0, healed: 0, kills: 0, hkills: 0, ukills: 0, deaths: 0, diedAt: null, ab: {} } }); ents.push(o); return o; }
   const abRec = (e, name) => e.tel.ab[name] || (e.tel.ab[name] = { casts: 0, dmg: 0, heal: 0 });
   const abName = (e, k) => (k === "a4" ? "Vigour" : k === "ult" ? CLASSES[e.cls].ult.name : CLASSES[e.cls].abilities.find(a => a.key === k).name);
   const DOT_AB = { burn: "Fireball", bleed: "Cleave", fire: "Volley", poison: "Poison Blade", orb: "Orb of Venom" };
@@ -312,7 +312,7 @@ function runBattle(plans, seed, opts = {}) {
       const gd = add({ order: "guard", pid: pl.pid, kind: "unit", key: "guard", free: true, lvl: 1, x: p.castle.x + gx / GL * .9, y: p.castle.y + gy / GL * .9, maxhp: 300 * gm, atk: 14 * gm, range: 1.1, as: 1.0, spd: 1.5, armor: .2 });
       gd.hp = gd.maxhp; gd.atype = "blade"; gd.armour = "medium"; gd.retreats = 1;
     }
-    if (V3 && !opts.duel) { p.waves = cleanWaves(pl.waves).map(w => ({ ...w, units: [{ type: "footman", lvl: 1, id: null, hp: 1, free: true }, ...w.units], done: false })); p.lastWave = -99; p.heroDied = false; p.enemyHeroDied = false; }
+    if (V3 && !opts.duel) { const nWaves = Array.isArray(pl.waves) ? Math.min(WAVE_COUNT, pl.waves.length) : 0; p.waves = cleanWaves(pl.waves).slice(0, nWaves).map(w => ({ ...w, units: [{ type: "footman", lvl: 1, id: null, hp: 1, free: true }, ...w.units], done: false })); p.lastWave = -99; p.heroDied = false; p.enemyHeroDied = false; }
     ents.filter(e => e.pid === pl.pid).forEach(e => { e.hx = e.x; e.hy = e.y; e.spd *= BAL.move; e.as *= BAL.swing; if (pl.noRetreat) e.noRetreat = true; });
   });
   if (HV3) kit.postSetup();
@@ -371,13 +371,13 @@ function runBattle(plans, seed, opts = {}) {
     if (TW === "bloodmoon" && v.kind === "champ") g *= TWIST_BLOODMOON;
     { const kh = champOf(kc.pid); if (kh && live(kh) && inCentre(kh.x, kh.y)) g *= CTR_BONUS; }
     g = Math.round(g); P[kc.pid].gold += g;
-    if (v.kind === "champ" || v.kind === "castle") txt(kc, `+${g}g`, "#f3d27a");
+    if (g > 0) ev({ ty: "gold", pid: kc.pid, g, x: v.x, y: v.y, k: v.kind === "champ" ? "h" : v.kind === "castle" ? "c" : "u" });
   }
   function centreTick() {
     const near = ents.filter(e => !e.dead && (e.kind === "champ" || e.kind === "unit") && fighting(e.pid) && inCentre(e.x, e.y));
     const pids = [...new Set(near.map(e => e.pid))], hold = pids.length && pids.every(a => pids.every(b => allied(a, b))) ? pids : [];
     near.forEach(e => { if (e.kind === "champ") st(e.pid).onHill = (st(e.pid).onHill || 0) + 2; });
-    const hm = TW === "hill" ? TWIST_HILL : 1; hold.forEach(pid => { P[pid].gold += 2 * hm; st(pid).hold += 2; const h = champOf(pid); if (h && live(h) && inCentre(h.x, h.y)) giveXp(h, (top3(pid) ? 2.5 : 3) * hm); });
+    const hm = TW === "hill" ? TWIST_HILL : 1; hold.forEach(pid => { const hg = 2 * hm; P[pid].gold += hg; ev({ ty: "gold", pid, g: hg, hill: 1 }); st(pid).hold += 2; const h = champOf(pid); if (h && live(h) && inCentre(h.x, h.y)) giveXp(h, (top3(pid) ? 2.5 : 3) * hm); });
     ctrHolder = hold.length ? hold[0] : null;
   }
   function itemTick(e) {
@@ -579,7 +579,7 @@ function runBattle(plans, seed, opts = {}) {
     if (e.kind === "champ" && V3) order.forEach(q => { if (q === e.pid) P[q].heroDied = true; else if (hostile(q, e.pid)) P[q].enemyHeroDied = true; });
     const kc = src && (src.owner || src);
     if (e.kind === "champ" && kc && kc.pid !== e.pid && (sdOn() || kc.kind === "champ")) quip(kc.pid, "te", kc);
-    if (kc && kc.pid !== e.pid && e.kind !== "totem" && e.kind !== "castle") { kc.tel.kills++; if (e.kind !== "champ" && P[kc.pid]) P[kc.pid].ukills++; }
+    if (kc && kc.pid !== e.pid && e.kind !== "totem" && e.kind !== "castle") { kc.tel.kills++; if (e.kind === "champ") kc.tel.hkills++; else { kc.tel.ukills++; if (P[kc.pid]) P[kc.pid].ukills++; } }
     if (!opts.duel) { awardXp(e); awardGold(e, kc); if ((e.kind === "champ" || e.kind === "castle") && kc && kc.pid !== e.pid && RANKS[e.pid] && RANKS[e.pid] <= 3 && hostile(kc.pid, e.pid)) { const kh = champOf(kc.pid); if (kh) giveXp(kh, bountyGold(RANKS[e.pid], e.kind === "champ" ? e.heroLvl : (champOf(e.pid) || {}).heroLvl) * .8); } }
     if (e.kind === "champ") { const kp = kc && kc.pid; Object.keys(e.hitBy || {}).forEach(q => { if (q !== kp && t - e.hitBy[q] <= ASSIST_SECS && P[q]) P[q].assists = (P[q].assists || 0) + 1; }); e.hitBy = {}; } // an assist: hurt an enemy hero in the last few seconds before someone else slew it
     if (src && src.pid !== e.pid && e.kind === "champ") { P[src.pid].kills++; { const a = st(e.pid).heroBy, b = st(src.pid).heroSlain; a[src.pid] = (a[src.pid] || 0) + 1; b[e.pid] = (b[e.pid] || 0) + 1; } log(`${nm(src.pid)} slew ${lposs(e.pid)} hero.`);
@@ -1248,9 +1248,9 @@ function runBattle(plans, seed, opts = {}) {
     if (tick % 20 === 0 && !opts.duel) centreTick();
     // reinforcement waves (from 12 Nov 2026): each castle sends the garrison out when its conditions are met, never sooner than WAVE_GAP after the last, and forced out at each minute mark
     if (V3 && !opts.duel && !sdOn() && tick % 5 === 0) order.forEach(pid => {
-      const p = P[pid]; if (!p.alive || !p.waves) return;
+      const p = P[pid]; if (!p.alive || !p.waves || !p.waves.length) return;
       const c = p.castle, sent = p.waves.filter(w => w.done).length;
-      if (p.waveV2 && sent < WAVE_COUNT && t - p.lastWave >= (p.balV5 ? WAVE_GAP_V5 : WAVE_EMERGENCY_GAP) && sent < WAVE_EMERGENCY.filter(f => c.hp / c.maxhp < f).length) { const k = p.waves.findIndex(w => !w.done && w.rush !== false); if (k >= 0) { deployWave(p, k, true); return; } } // emergency: the castle is losing ground; only waves whose rush box is ticked
+      if (p.waveV2 && sent < p.waves.length && t - p.lastWave >= (p.balV5 ? WAVE_GAP_V5 : WAVE_EMERGENCY_GAP) && sent < WAVE_EMERGENCY.filter(f => c.hp / c.maxhp < f).length) { const k = p.waves.findIndex(w => !w.done && w.rush !== false); if (k >= 0) { deployWave(p, k, true); return; } } // emergency: the castle is losing ground; only waves whose rush box is ticked
       if (t - p.lastWave < (p.balV5 ? WAVE_GAP_V5 : WAVE_GAP)) return; // balance v5: a flat 20s between waves, emergency or not
       const soldiers = ents.some(x => !x.dead && x.pid === pid && x.kind === "unit" && !x.free && !x.militia && !x.merc);
       const met = w => w.when === "timer" ? t >= w.at : w.when === "castle_hit" ? p.castleHitT > 0 || (p.waveV4 && enemyAtGate(pid)) : w.when === "castle_low" ? c.hp / c.maxhp < .5 : w.when === "hero_dies" ? p.heroDied : w.when === "army_dead" ? t > 5 && !soldiers : w.when === "enemy_hero" ? p.enemyHeroDied : anyUlt;
@@ -1402,14 +1402,14 @@ function runBattle(plans, seed, opts = {}) {
     players: order.map(pid => ({ pid, name: nm(pid), cls: P[pid].cls, level: P[pid].level || 1, place: P[pid].place, points: results.find(r => r.pid === pid).points, elimT: P[pid].elimT, trapDmg: Math.round(P[pid].trapDmg || 0) })),
     ents: ents.filter(e => (e.kind === "champ" || e.kind === "unit") && !e.militia && !e.free).map(e => ({ pid: e.pid, ref: e.ref || null, kind: e.kind, cls: e.cls, type: e.kind === "unit" ? e.key : null, lvl: e.lvl || null, gold: e.kind === "unit" ? invest(e.key, e.lvl || 1) : null,
       ranks: e.ranks || null, survived: !e.tel.deaths, ...e.tel })) };
-  const awards = (() => { const per = {}; order.forEach(pid => per[pid] = { k: 0, d: 0 }); tel.ents.forEach(e => { if (per[e.pid]) { per[e.pid].k += e.kills || 0; per[e.pid].d += e.deaths || 0; } });
-    const best = (fn) => order.slice().sort((a, c) => fn(c) - fn(a) || (P[a].place - P[c].place))[0], mv = best(pid => results.find(r => r.pid === pid).points + P[pid].kills * .01), mk = best(pid => per[pid].k), kd = best(pid => per[pid].k / Math.max(1, per[pid].d)), sp = best(pid => P[pid].gold);
-    return { mvp: { pid: mv, pts: results.find(r => r.pid === mv).points }, kills: { pid: mk, n: per[mk].k }, kd: { pid: kd, v: +(per[kd].k / Math.max(1, per[kd].d)).toFixed(1) }, spoils: { pid: sp, g: Math.round(P[sp].gold) } }; })();
+  const awards = (() => {
+    const best = (fn) => order.slice().sort((a, c) => fn(c) - fn(a) || (P[a].place - P[c].place))[0], mv = best(pid => results.find(r => r.pid === pid).points + P[pid].kills * .01), mhk = best(pid => P[pid].kills), muk = best(pid => P[pid].ukills), sp = best(pid => P[pid].gold);
+    return { mvp: { pid: mv, pts: results.find(r => r.pid === mv).points }, hkills: { pid: mhk, n: P[mhk].kills }, ukills: { pid: muk, n: P[muk].ukills }, spoils: { pid: sp, g: Math.round(P[sp].gold) } }; })();
   // hero progress for the week: levels gained today (capped), and the experience carried into tomorrow
   const lvlOut = {}; ents.filter(e => e.kind === "champ").forEach(e => { lvlOut[e.pid] = { from: e.lvl0, gain: e.gains, xp: Math.max(0, Math.min(Math.round(e.xp), xpNeedX(e.heroLvl) - 1)) }; });
   const pairsEnd = BV ? (finalDay ? [] : pact0.filter(k => !feudsNew.has(k))) // pacts last until a betrayal or a break ends them, even if a castle fell
     : []; if (!BV) order.forEach(a => order.forEach(b => { if (a < b && P[a].alive && P[b].alive && P[a].pacts.has(b)) pairsEnd.push(a + "|" + b); }));
   const trapsUsed = traps.filter(tr => tr.used && !tr.ranger).map(tr => tr.pid + "|" + Math.round(tr.y - .5) + "," + Math.round(tr.x - .5));
   order.forEach(pid => { const c = P[pid].castle; st(pid).castleEnd = c && c.maxhp ? Math.max(0, c.hp) / c.maxhp : 0; });
-  return { stats: ST, twist: TW, ...(lastAlly ? { lastAlly } : {}), ...(LV2 ? { lvlV2: true } : {}), ...(sdOn() ? { sudden: { t0: sd.t0, go: sd.go, ...(SD2 ? { r: sd.r } : {}) } } : {}), ...(V3 && !opts.duel ? { waves: true, ...(plans.some(p => p.waveV2) ? { waveV2: true, ...(BV5 ? { waveGap: WAVE_GAP_V5 } : {}), ...(order.some(pid => (P[pid].waves || []).some(w => w.rush === false)) ? { waveRushOff: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).map((w, i) => (w.rush === false ? i : -1)).filter(i => i >= 0)]).filter(([, a]) => a.length)) } : {}) } : {}) } : {}), me: mePid, feudsNew: [...feudsNew], trapsUsed, awards, ultCast: order.filter(pid => P[pid].ultCast), lvl: lvlOut, rapierEnd: rapierOwner ? rapierHolder : null, rapier: rapierOwner && rapierHolder && rapierHolder !== rapierOwner ? { from: rapierOwner, to: rapierHolder } : null, pairsEnd, pacts0: pact0, team: teamWin, wallMeta: walls.map(w => ({ pid: w.pid, x: w.x0, y: w.y0, dir: w.dir, maxhp: w.maxhp, tier: w.tier, ...(w.born != null ? { born: w.born } : {}) })), tel, frames, events, cdlog, xplog, logs, hl, ranks: RANKS, meta: meta(), results, order, colors: Object.fromEntries(order.map(p => [p, P[p].color])), traps, duration: t };
+  return { stats: ST, twist: TW, ...(lastAlly ? { lastAlly } : {}), ...(LV2 ? { lvlV2: true } : {}), ...(sdOn() ? { sudden: { t0: sd.t0, go: sd.go, ...(SD2 ? { r: sd.r } : {}) } } : {}), ...(V3 && !opts.duel ? { waves: true, waveCounts: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).length])), ...(plans.some(p => p.waveV2) ? { waveV2: true, ...(BV5 ? { waveGap: WAVE_GAP_V5 } : {}), ...(order.some(pid => (P[pid].waves || []).some(w => w.rush === false)) ? { waveRushOff: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).map((w, i) => (w.rush === false ? i : -1)).filter(i => i >= 0)]).filter(([, a]) => a.length)) } : {}) } : {}) } : {}), me: mePid, feudsNew: [...feudsNew], trapsUsed, awards, ultCast: order.filter(pid => P[pid].ultCast), lvl: lvlOut, rapierEnd: rapierOwner ? rapierHolder : null, rapier: rapierOwner && rapierHolder && rapierHolder !== rapierOwner ? { from: rapierOwner, to: rapierHolder } : null, pairsEnd, pacts0: pact0, team: teamWin, wallMeta: walls.map(w => ({ pid: w.pid, x: w.x0, y: w.y0, dir: w.dir, maxhp: w.maxhp, tier: w.tier, ...(w.born != null ? { born: w.born } : {}) })), tel, frames, events, cdlog, xplog, logs, hl, ranks: RANKS, meta: meta(), results, order, colors: Object.fromEntries(order.map(p => [p, P[p].color])), traps, duration: t };
 }

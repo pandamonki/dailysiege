@@ -16,7 +16,7 @@ const opUsed = () => S.rules.length;
 const inZone = (r, c) => zoneSet.has(`${r},${c}`);
 const placedAt = ref => Object.keys(S.place).find(k => S.place[k] === ref);
 const planDayTag = () => (typeof isLive === "function" && isLive() ? (S && S.day) || "" : String(typeof DAY !== "undefined" ? DAY : 1));
-const isSameDayUnit = u => !!(u && u.boughtDay && u.boughtDay === planDayTag());
+const isSameDayUnit = u => !!(u && ((u.boughtDay && u.boughtDay === planDayTag()) || (!u.boughtDay && curDayNo() === 1)));
 const unitValue = u => UNITS[u.type].cost;
 const unitSellPrice = u => (isSameDayUnit(u) ? unitValue(u) : Math.floor(unitValue(u) * .25));
 const SNAP_SKIP = new Set(["daySnap", "sealedSnap", "locked", "paid", "gain", "ob", "sells", "spin", "spinSeen", "spinSeed", "invSeen", "partSeen", "mercSeen", "mercIntro", "twSeen"]);
@@ -140,7 +140,7 @@ function reserveUnit(id) {
   if (!findUnit(id)) return "No such soldier."; if (inGarrison(id) && fieldCount() >= S.slots) return "Your field supply is full.";
   unGarrison(id); const k = placedAt(id); if (k) delete S.place[k]; return null;
 }
-const garrisonPlan = () => (S.garrison || []).map((w, i) => !waveOpen(i) ? { when: w.when, at: w.at, order: w.order, rush: w.rush, slots: [] } : w).map(w => ({ when: w.when, at: w.at, order: w.order, rush: w.rush !== false, units: w.slots.map(id => id && S.owned.find(u => u.id === id)).filter(Boolean).map(u => ({ type: u.type, id: u.id, hp: u.hp ?? 1 })) }));
+const garrisonPlan = () => (S.garrison || []).slice(0, wavesOpen()).map(w => ({ when: w.when, at: w.at, order: w.order, rush: w.rush !== false, units: w.slots.map(id => id && S.owned.find(u => u.id === id)).filter(Boolean).map(u => ({ type: u.type, id: u.id, hp: u.hp ?? 1 })) }));
 const pieces = () => ["champ", ...S.owned.filter(u => !inGarrison(u.id)).map(u => u.id), ...(S.walls || []).map(w => w.id), ...S.traps.map(t => t.id)];
 const unplaced = () => pieces().filter(p => !placedAt(p));
 const findUnit = id => S.owned.find(u => u.id === id);

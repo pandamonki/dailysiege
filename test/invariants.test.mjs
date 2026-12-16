@@ -67,12 +67,18 @@ test("towers never move from where they were placed", () => {
   }
 });
 
-test("the scoreboard adds up: every hero kill is matched by a hero death, and assists never exceed hero deaths", () => {
+test("the scoreboard adds up: every hero kill is matched by a hero death, assists never exceed hero deaths, and hero/unit kill awards match results", () => {
   for (const [g, d] of GAMES) {
     const r = JSON.parse(sim.run(`(() => { const { full } = ${WAR(g, d)}; const s = k => full.results.reduce((a, x) => a + (x[k] || 0), 0);
-      return JSON.stringify({ kills: s("kills"), deaths: s("deaths"), assists: s("assists"), dmg: full.results.every(x => x.dmg >= x.dmgH + x.dmgC - 1 && x.dmgH >= 0 && x.dmgC >= 0) }); })()`));
+      const maxH = Math.max(...full.results.map(x => x.kills || 0)), maxU = Math.max(...full.results.map(x => x.ukills || 0));
+      const splitOk = full.tel.ents.every(e => (e.kills || 0) === (e.hkills || 0) + (e.ukills || 0));
+      return JSON.stringify({ kills: s("kills"), deaths: s("deaths"), assists: s("assists"), dmg: full.results.every(x => x.dmg >= x.dmgH + x.dmgC - 1 && x.dmgH >= 0 && x.dmgC >= 0),
+        hkOk: full.awards && full.awards.hkills && full.awards.hkills.n === maxH, ukOk: full.awards && full.awards.ukills && full.awards.ukills.n === maxU, splitOk }); })()`));
     assert.ok(r.kills <= r.deaths, `game ${g}: ${r.kills} hero kills but only ${r.deaths} hero deaths`);
     assert.ok(r.dmg, `game ${g}: damage to heroes and castles is more than the damage in all`);
+    assert.ok(r.hkOk, `game ${g}: Most Hero Kills award matches max hero kills`);
+    assert.ok(r.ukOk, `game ${g}: Most Unit Kills award matches max unit kills`);
+    assert.ok(r.splitOk, `game ${g}: entity telemetry kills equals hkills + ukills`);
   }
 });
 
@@ -177,20 +183,21 @@ test("Placement v2: one point per place, last scores 1, winner gets 1 more, kill
   r.forEach(x => assert.equal(x.points, (9 - x.place) + (x.place === 1 ? 1 : 0) + x.hill + x.treachery * 2, `place ${x.place}`));
 });
 
-test("emergency waves: never closer than the gap, and a falling castle sends every wave it has time for", () => {
+test("emergency waves: never closer than the gap, and a falling castle sends every unlocked wave it has time for", () => {
   for (const [g, d] of GAMES) {
-    const r = JSON.parse(sim.run(`(() => { const { full } = ${WAR(g, d)}; const low = pid => { const ci = full.meta.findIndex(m => m.kind === "castle" && m.pid === pid); if (ci < 0) return null; const max = full.frames[0].d[ci * 4 + 2], f = full.frames.find(f => f.d.length > ci * 4 + 2 && f.d[ci * 4 + 2] > 0 && f.d[ci * 4 + 2] < max * WAVE_EMERGENCY[2]); return f ? f.t : null; };
-      return JSON.stringify({ gap: full.waveGap || WAVE_EMERGENCY_GAP, lords: full.results.map(x => ({ fell: x.fellAt, low: low(x.pid), w: full.stats[x.pid].waves })) }); })()`));
+    const r = JSON.parse(sim.run(`(() => { const { full, plans } = ${WAR(g, d)}; const low = pid => { const ci = full.meta.findIndex(m => m.kind === "castle" && m.pid === pid); if (ci < 0) return null; const max = full.frames[0].d[ci * 4 + 2], f = full.frames.find(f => f.d.length > ci * 4 + 2 && f.d[ci * 4 + 2] > 0 && f.d[ci * 4 + 2] < max * WAVE_EMERGENCY[2]); return f ? f.t : null; };
+      return JSON.stringify({ gap: full.waveGap || WAVE_EMERGENCY_GAP, lords: full.results.map(x => ({ fell: x.fellAt, low: low(x.pid), open: (plans.find(p => p.pid === x.pid).waves || []).length, w: full.stats[x.pid].waves })) }); })()`));
     r.lords.forEach((x, i) => {
       x.w.forEach((s, j) => { if (j) assert.ok(s - x.w[j - 1] >= r.gap, `game ${g} lord ${i}: waves at ${x.w.join(", ")}`); });
       const last = x.w.length ? x.w[x.w.length - 1] : -99; // a fallen castle has crossed every mark: once the gap after its last wave is over, the next must go
       // a castle blown from above the last mark to nothing in one blow (a Meteor Strike, say) never crossed it, so it owes no third wave
-      if (x.fell != null && x.low != null && x.fell > Math.max(last + r.gap, x.low, 0) + 1) assert.equal(x.w.length, 3, `game ${g} lord ${i}: fell at ${x.fell} with waves at ${x.w.join(", ")}`);
+      if (x.fell != null && x.low != null && x.fell > Math.max(last + r.gap, x.low, 0) + 1) assert.equal(x.w.length, x.open, `game ${g} lord ${i}: fell at ${x.fell} with waves at ${x.w.join(", ")} (${x.open} open)`);
     });
   }
 });
 
 test("waves defend first: for their first seconds out, wave soldiers stay in the castle area, whatever orders an old plan gave them", () => {
+  let totalFar = 0;
   for (const [g, d] of [...GAMES, [4, 3], [5, 5]]) {
     const r = JSON.parse(sim.run(`(() => { const { plans, L } = ${WAR(g, d)}; plans.forEach(p => (p.waves || []).forEach(w => { w.order = "castle"; }));
       const res = runBattle(JSON.parse(JSON.stringify(plans)), 99, { N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: ${d}, fast: false });
@@ -198,32 +205,60 @@ test("waves defend first: for their first seconds out, wave soldiers stay in the
       res.events.filter(e => e.ty === "wave").forEach(ev => { const k = F.findIndex(f => f.t >= ev.t); if (k < 1) return; const before = F[k - 1].d.length / 4, home = M.find(m => m.kind === "castle" && m.pid === ev.pid);
         const hx = home.tile[1] + .5, hy = home.tile[0] + .5, win = F.filter(f => f.t >= ev.t && f.t <= ev.t + WAVE_DEF_CLEAR);
         for (let i = before; i < F[k].d.length / 4; i++) { if (M[i].pid !== ev.pid || M[i].kind !== "unit") continue; let far = 0; win.forEach(f => { if (i * 4 < f.d.length && f.d[i * 4 + 2] > 0) far = Math.max(far, Math.hypot(f.d[i * 4] - hx, f.d[i * 4 + 1] - hy)); }); out.push(far); } });
-      return JSON.stringify({ R: WAVE_DEF_R, far: out }); })()`));
-    assert.ok(r.far.length > 0, `game ${g}: no wave went out`);
+      return JSON.stringify({ R: WAVE_DEF_R, open: plans.reduce((a, p) => a + (p.waves || []).length, 0), far: out }); })()`));
+    if (r.open > 0) assert.ok(r.far.length > 0, `game ${g}: no wave went out`);
+    totalFar += r.far.length;
     r.far.forEach(x => assert.ok(x <= r.R, `game ${g}: a wave soldier went ${x.toFixed(1)} tiles from its castle in its first seconds`));
+  }
+  assert.ok(totalFar > 0, "no waves deployed across any test game");
+});
+
+test("gold events: every unit, hero, keep last hit and hill tick records a gold event matching each lord's battle gold", () => {
+  const r = JSON.parse(sim.run(`(() => { const { full } = ${WAR(1, 4)};
+    const evs = full.events.filter(e => e.ty === "gold");
+    const byPid = {}; evs.forEach(e => { byPid[e.pid] = (byPid[e.pid] || 0) + e.g; });
+    const kinds = [...new Set(evs.filter(e => !e.hill).map(e => e.k))];
+    return JSON.stringify({ kinds, badCoords: evs.filter(e => !e.hill && (!Number.isFinite(e.x) || !Number.isFinite(e.y))).length,
+      lords: full.results.map(x => ({ pid: x.pid, gold: x.gold, sum: byPid[x.pid] || 0 })) }); })()`));
+  assert.equal(r.badCoords, 0, "gold event missing coordinates");
+  assert.ok(r.kinds.includes("u"), "no unit last-hit gold events");
+  assert.ok(r.kinds.includes("h"), "no hero last-hit gold events");
+  assert.ok(r.kinds.includes("c"), "no keep last-hit gold events");
+  r.lords.forEach(x => assert.equal(x.sum, x.gold, `${x.pid}: gold events sum ${x.sum} != result gold ${x.gold}`));
+});
+
+test("wave deadlines: each unlocked wave goes by its own deadline (plus the gap after the last wave) while its castle stands", () => {
+  for (const [g, d] of GAMES) {
+    const r = JSON.parse(sim.run(`(() => { const { full, plans } = ${WAR(g, d)}; return JSON.stringify({ at: WAVE_FORCE_AT, gap: WAVE_GAP, sd: full.sudden ? full.sudden.t0 : null, dur: full.duration,
+      lords: full.results.map(x => ({ fell: x.fellAt, open: (plans.find(p => p.pid === x.pid).waves || []).length, w: full.events.filter(e => e.ty === "wave" && e.pid === x.pid).map(e => [e.i, e.t]) })) }); })()`));
+    r.lords.forEach((x, n) => r.at.slice(0, x.open).forEach((dl, k) => { const due = dl + 2 * r.gap + 1, end = Math.min(x.fell ?? 1e9, r.sd ?? 1e9, r.dur);
+      if (end > due) assert.ok(x.w.some(([i, t]) => i === k && t <= due), `game ${g} lord ${n}: wave ${k + 1} not out by ${due}s (waves ${JSON.stringify(x.w)})`); }));
   }
 });
 
-test("wave deadlines: each wave goes by its own deadline (plus the gap after the last wave) while its castle stands", () => {
-  for (const [g, d] of GAMES) {
-    const r = JSON.parse(sim.run(`(() => { const { full } = ${WAR(g, d)}; return JSON.stringify({ at: WAVE_FORCE_AT, gap: WAVE_GAP, sd: full.sudden ? full.sudden.t0 : null, dur: full.duration,
-      lords: full.results.map(x => ({ fell: x.fellAt, w: full.events.filter(e => e.ty === "wave" && e.pid === x.pid).map(e => [e.i, e.t]) })) }); })()`));
-    r.lords.forEach((x, n) => r.at.forEach((dl, k) => { const due = dl + 2 * r.gap + 1, end = Math.min(x.fell ?? 1e9, r.sd ?? 1e9, r.dur);
-      if (end > due) assert.ok(x.w.some(([i, t]) => i === k && t <= due), `game ${g} lord ${n}: wave ${k + 1} not out by ${due}s (waves ${JSON.stringify(x.w)})`); }));
-  }
+test("locked waves: only unlocked waves deploy and spawn their free Footman", () => {
+  const r = JSON.parse(sim.run(`(() => { const { plans, L } = ${WAR(0, 1)};
+    plans.forEach((p, i) => { p.waves = [...Array(i % 4)].map(() => ({ when: "timer", at: 20, units: [] })); });
+    const res = runBattle(JSON.parse(JSON.stringify(plans)), 777, { N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 1, fast: false });
+    return JSON.stringify(plans.map((p, i) => ({ open: i % 4, count: res.waveCounts[p.pid], sent: res.events.filter(e => e.ty === "wave" && e.pid === p.pid).map(e => e.i) }))); })()`));
+  r.forEach((x, i) => {
+    assert.equal(x.count, x.open, `lord ${i}: waveCounts was ${x.count}, expected ${x.open}`);
+    assert.ok(x.sent.every(k => k < x.open), `lord ${i}: locked wave deployed (${JSON.stringify(x.sent)} with ${x.open} open)`);
+    if (x.open === 0) assert.equal(x.sent.length, 0, `lord ${i}: zero-wave lord sent waves`);
+  });
 });
 
 test("the rush box: only ticked waves rush out in an emergency; unticked waves still go by trigger or deadline", () => {
   const RUN = (g, d, off) => JSON.parse(sim.run(`(() => { const { plans, L } = ${WAR(g, d)}; plans.forEach(p => (p.waves = p.waves || [{}, {}, {}]).forEach((w, i) => { if (${JSON.stringify(off)}.includes(i)) w.rush = false; }));
     const res = runBattle(JSON.parse(JSON.stringify(plans)), 4242, { N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: ${d}, fast: false });
     return JSON.stringify({ at: WAVE_FORCE_AT, gap: res.waveGap || WAVE_GAP, slack: res.waveGap ? 2 : 1, sd: res.sudden ? res.sudden.t0 : null, dur: res.duration, off: res.waveRushOff || {}, w: res.events.filter(e => e.ty === "wave").map(e => [e.pid, e.i, e.t, !!e.rush]),
-      lords: res.results.map(x => ({ pid: x.pid, fell: x.fellAt })) }); })()`));
+      lords: res.results.map(x => ({ pid: x.pid, fell: x.fellAt, open: (plans.find(p => p.pid === x.pid).waves || []).length })) }); })()`));
   let rushes = 0;
   for (const [g, d] of GAMES) {
-    const none = RUN(g, d, [0, 1, 2]); // every box unticked: nobody rushes, and every wave still goes by its deadline
+    const none = RUN(g, d, [0, 1, 2]); // every box unticked: nobody rushes, and every unlocked wave still goes by its deadline
     assert.equal(none.w.filter(x => x[3]).length, 0, `game ${g}: a wave rushed with every box unticked`);
-    assert.equal(Object.keys(none.off).length, none.lords.length, `game ${g}: the replay is not told which waves may not rush`);
-    none.lords.forEach(L => none.at.forEach((dl, k) => { const due = dl + none.slack * none.gap + 1, /* with 20s waves (balance v5) a wave past its deadline can queue one gap behind another whose trigger came first */ end = Math.min(L.fell ?? 1e9, none.sd ?? 1e9, none.dur);
+    assert.equal(Object.keys(none.off).length, none.lords.filter(L => L.open > 0).length, `game ${g}: the replay is not told which waves may not rush`);
+    none.lords.forEach(L => none.at.slice(0, L.open).forEach((dl, k) => { const due = dl + none.slack * none.gap + 1, /* with 20s waves (balance v5) a wave past its deadline can queue one gap behind another whose trigger came first */ end = Math.min(L.fell ?? 1e9, none.sd ?? 1e9, none.dur);
       if (end > due) assert.ok(none.w.some(([p, i, t]) => p === L.pid && i === k && t <= due), `game ${g}: unticked wave ${k + 1} missed its deadline`); }));
     const first = RUN(g, d, [0]); // Wave 1 unticked: emergencies use Waves 2 and 3 only
     first.w.filter(x => x[3]).forEach(([, i]) => { rushes++; assert.notEqual(i, 0, `game ${g}: unticked Wave 1 rushed`); });

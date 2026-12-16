@@ -56,7 +56,7 @@ function reportData(id) {
 }
 function awardsHTML(A, nm) {
   if (!A) return "";
-  const rows = [["🏆", "MVP", A.mvp && A.mvp.pid, A.mvp && `${A.mvp.pts} points`], ["⚔", "Most Kills", A.kills && A.kills.pid, A.kills && `${A.kills.n} kills`], ["☠", "Highest K/D", A.kd && A.kd.pid, A.kd && `${A.kd.v} kills per death`], ["🥉", "Bronze Spoils", A.spoils && A.spoils.pid, A.spoils && `${A.spoils.g}g looted`]];
+  const rows = [["🏆", "MVP", A.mvp && A.mvp.pid, A.mvp && `${A.mvp.pts} points`], ["⚔", "Most Hero Kills", A.hkills && A.hkills.pid, A.hkills && `${A.hkills.n} hero kill${A.hkills.n === 1 ? "" : "s"}`], ["☠", "Most Unit Kills", A.ukills && A.ukills.pid, A.ukills && `${A.ukills.n} unit kill${A.ukills.n === 1 ? "" : "s"}`], ["🥉", "Bronze Spoils", A.spoils && A.spoils.pid, A.spoils && `${A.spoils.g}g looted`]];
   return `<div class="sec awards"><h3>Awards</h3>${rows.filter(r => r[2]).map(([g, t, pid, d]) => `<div class="award"><span class="ag">${g}</span><span><b>${t}</b><br><span class="muted">${esc(nm(pid))} · ${d}</span></span></div>`).join("")}</div>`;
 }
 function dayChips(id, d) {
@@ -92,13 +92,13 @@ function boardHTML(d, sorted, me, nm) {
   const col = pid => isLive() ? teamColour(pid) : pid === "you" ? MY_COLOR : ((RIVALS.find(x => x.id === pid) || {}).color || "#b8322a");
   const open = sheet.rkit || {}, all = sorted.every(r => open[r.pid]);
   const card = r => { const medal = r.place <= 3 ? `<span class="rk-c r${r.place}">${ord(r.place)}${rankCrownSVG(r.place)}</span>` : ord(r.place), pl = d.plans && d.plans.find(p => p.pid === r.pid), kit = pl ? heroKit(pl) : [], ns = kit.filter(x => !x.item).length, ni = kit.length - ns;
-    const chips = [r.deaths != null ? `⚔ ${r.kills || 0}/${r.deaths}/${r.assists || 0}` : `⚔ ${r.kills || 0}`, `☠ ${r.ukills || 0}`, `♜ ${r.castles || 0}`].concat(r.dmg != null ? [`💥 ${num(r.dmg)}`] : [], d.gain[r.pid] ? [`+${d.gain[r.pid]} lvl`] : [], d.gold[r.pid] != null ? [`+${d.gold[r.pid]}g`] : [], d.rapierEnd === r.pid ? ["Rapier"] : []);
+    const chips = [r.deaths != null ? `⚔ Hero ${r.kills || 0}/${r.deaths}/${r.assists || 0}` : `⚔ Hero ${r.kills || 0}`, `☠ Units ${r.ukills || 0}`, `♜ ${r.castles || 0}`].concat(r.dmg != null ? [`💥 ${num(r.dmg)}`] : [], d.gain[r.pid] ? [`+${d.gain[r.pid]} lvl`] : [], d.gold[r.pid] != null ? [`+${d.gold[r.pid]}g`] : [], d.rapierEnd === r.pid ? ["Rapier"] : []);
     const tag = d.plans ? "button" : "div";
     return `<div class="rcard${open[r.pid] && kit.length ? " open" : ""}${r.pid === me ? " me" : ""}"><${tag}${d.plans ? ` data-act="rinsp" data-v="${r.pid}"` : ""} class="rrow hs${r.pid === me ? " me" : ""}${d.plans ? " tap" : ""}"><span class="rk">${medal}</span>${crestMark(r.pid, col(r.pid), "bcrest", pl && pl.banner)}${r.cls ? `<img class="rhero" alt="" src="${spriteURL("c-" + r.cls, col(r.pid))}">` : "<span></span>"}<span class="rn"><b>${esc(nm(r.pid))}</b>${r.cls ? `<small>${CLASSES[r.cls].name}</small>` : ""}</span><span class="pts">${r.points}<small>pts</small></span><span class="rc">${chips.map(c => `<em>${c}</em>`).join("")}</span></${tag}>
       ${kit.length ? `<button class="kitbtn${open[r.pid] ? " on" : ""}" data-act="rkit" data-v="${r.pid}" aria-expanded="${!!open[r.pid]}">${open[r.pid] ? "▴" : "▾"} Build</button>` : ""}
       ${open[r.pid] && kit.length ? `<div class="kitwrap"><small class="muted">${ns} skill${ns === 1 ? "" : "s"} · ${ni} item${ni === 1 ? "" : "s"}</small>${heroKitTiles(pl, r.pid)}</div>` : ""}</div>`; };
   return `<div class="sec tight">${d.plans ? `<div class="rtools"><button class="btn small" data-act="rkit" data-v="*">${all ? "Hide all builds" : "Show all builds"}</button></div>` : ""}${sorted.map(card).join("")}
-    <p class="muted legend">⚔ ${has ? "K/D/A" : "heroes"} · ☠ soldiers · ♜ castles${has ? " · 💥 damage" : ""}</p></div>`;
+    <p class="muted legend">⚔ ${has ? "Hero K/D/A" : "Hero kills"} · ☠ Unit kills · ♜ Castles${has ? " · 💥 Damage" : ""}</p></div>`;
 }
 // a lord's hero kit in small tiles (skills learned, then items); tap one to read it underneath
 function heroKit(pl) {
@@ -414,7 +414,25 @@ function goldSheet() {
   return head(null, "Treasury", "What you have and what tomorrow brings") + `<div class="body"><div class="trgrid">
     ${row("icons/ui/gold.webp", "gold to spend now", avail(), " big")}${reserved() ? row("icons/ui/allies.webp", "promised in offers and bids", reserved()) : ""}
     ${row("icons/ui/day.webp", "daily pay", "+" + baseIncome(curDayNo()))}${cb ? row(`icons/ui/castle${ct}.webp`, `from your ${tierName(ct)}`, "+" + cb) : row("icons/ui/castle1.webp", `from your castle. A Fortress pays +${CASTLE_INCOME[1]} a day`, "+0")}${under ? row("icons/ui/coin.webp", "catch-up gold", "+" + under) : ""}
-    ${row("icons/skills/archer_b3_t3b.webp", "tomorrow before spoils", "+" + tot, " sum")}</div></div>`;
+    ${row("icons/skills/archer_b3_t3b.webp", "tomorrow before spoils", "+" + tot, " sum")}</div>
+    <div class="row" style="margin-top:12px"><button class="btn small" data-act="open" data-v="bounties">Battle bounties &amp; spoils</button></div></div>`;
+}
+
+function bountiesSheet() {
+  return head("icons/ui/gold.webp", "Battle bounties", "Gold earned from last hits and the hill") + `<div class="body">
+    <div class="sec tight"><h3>Last-hit spoils</h3><ul class="notes">
+      <li><b>Soldiers &amp; castle guards:</b> +${GOLD_KILL.unit}g per last hit (+${GOLD_KILL.summon}g for summons).</li>
+      <li><b>Enemy heroes:</b> 25g + 9g per hero level (plus +8% per level if they outlevel your hero).</li>
+      <li><b>Enemy keeps:</b> +125g for landing the killing blow on a castle.</li>
+    </ul></div>
+    <div class="sec tight"><h3>Top-3 leader bounty</h3><ul class="notes">
+      <li>From Day 2 onward, slaying a top-3 lord's hero or keep pays bonus bounty gold on top of the kill: <b>+${BOUNTY.base + BOUNTY.rank[0]}g</b> (1st), <b>+${BOUNTY.base + BOUNTY.rank[1]}g</b> (2nd), or <b>+${BOUNTY.base + BOUNTY.rank[2]}g</b> (3rd), plus <b>+${BOUNTY.perLvl}g</b> per level of their hero.</li>
+    </ul></div>
+    <div class="sec tight"><h3>Centre hill bonuses</h3><ul class="notes">
+      <li><b>Holding the hill:</b> +2g every 2 seconds while your side controls the centre.</li>
+      <li><b>Hill kills:</b> Last hits inside the hill pay <b>1.5×</b> gold, and while your hero stands on the hill your army earns <b>+25%</b> bonus gold.</li>
+    </ul></div>
+    <div class="row"><button class="btn small" data-act="open" data-v="gold">← Back to Treasury</button></div></div>`;
 }
 
 function daySheet() {

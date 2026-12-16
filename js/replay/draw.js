@@ -62,13 +62,16 @@ function drawReplay(t) {
   (R.wallMeta || []).forEach((w, wi) => { const hp = f0.w ? f0.w[wi] : w.maxhp; if (hp == null || (w.born != null && time < w.born)) return; items.push([w.y + .2, () => drawWallTile(ctx, w.y, w.x, w.tier, Math.max(0, hp) / w.maxhp, R.colors[w.pid], t, w.dir, hp > 0 ? wallLinks(R.wallMeta.filter((o, oi) => o.pid === w.pid && (f0.w ? f0.w[oi] > 0 : true) && !(o.born != null && time < o.born)).map(o => [o.y, o.x]), w.y, w.x) : 0)]); });
   // a castle's waves for the replay: how many are still home, and while they can't go yet, how long until they can (the clock beside the bars).
   // Waves are WAVE_GAP apart; from waveV2 a castle below one of its WAVE_EMERGENCY marks with a wave owed sends it once WAVE_EMERGENCY_GAP has passed.
-  const waveStatus = (wv, pid, frac, time) => { const ts0 = (wv.t[pid] || []).filter(x => x <= time), left = wv.total - ts0.length, last = ts0.length ? ts0[ts0.length - 1] : null;
-    if (!left || last == null || frac <= 0 || (R.sudden && time >= R.sudden.t0)) return { total: wv.total, left };
+  const waveStatus = (wv, pid, frac, time) => {
+    const total = wv.n ? (wv.n[pid] ?? 0) : wv.total;
+    if (!total) return null;
+    const ts0 = (wv.t[pid] || []).filter(x => x <= time), left = total - ts0.length, last = ts0.length ? ts0[ts0.length - 1] : null;
+    if (!left || last == null || frac <= 0 || (R.sudden && time >= R.sudden.t0)) return { total, left };
     const off = (R.waveRushOff || {})[pid] || [], gone = (wv.i[pid] || []).filter(([x]) => x <= time).map(([, i]) => i);
-    const since = time - last, owed = R.waveV2 && WAVE_EMERGENCY.filter(f => frac < f).length > ts0.length && [...Array(wv.total).keys()].some(i => !off.includes(i) && !gone.includes(i));
+    const since = time - last, owed = R.waveV2 && WAVE_EMERGENCY.filter(f => frac < f).length > ts0.length && [...Array(total).keys()].some(i => !off.includes(i) && !gone.includes(i));
     const gap = R.waveGap || (owed ? WAVE_EMERGENCY_GAP : WAVE_GAP); // balance v5 battles: one flat gap
-    return since < gap ? { total: wv.total, left, cd: { rem: gap - since, of: gap, rush: !!owed } } : { total: wv.total, left }; };
-  const wv = R.waves ? { i: replay.waveI || (replay.waveI = (R.events || []).reduce((o, e) => { if (e.ty === "wave") (o[e.pid] = o[e.pid] || []).push([e.t, e.i]); return o; }, {})), total: WAVE_COUNT, t: replay.waveT || (replay.waveT = (R.events || []).reduce((o, e) => { if (e.ty === "wave") (o[e.pid] = o[e.pid] || []).push(e.t); return o; }, {})) } : null;
+    return since < gap ? { total, left, cd: { rem: gap - since, of: gap, rush: !!owed } } : { total, left }; };
+  const wv = R.waves ? { i: replay.waveI || (replay.waveI = (R.events || []).reduce((o, e) => { if (e.ty === "wave") (o[e.pid] = o[e.pid] || []).push([e.t, e.i]); return o; }, {})), total: WAVE_COUNT, n: R.waveCounts || null, t: replay.waveT || (replay.waveT = (R.events || []).reduce((o, e) => { if (e.ty === "wave") (o[e.pid] = o[e.pid] || []).push(e.t); return o; }, {})) } : null;
   R.meta.forEach((m, k) => {
     const b = k * 4; if (b >= f0.d.length) return;
     let x = f0.d[b], y = f0.d[b + 1]; const hp = f0.d[b + 2], fl = f0.d[b + 3];
@@ -375,6 +378,41 @@ function drawEffects(time) {
       ctx.fillStyle = hexA(e.c, .12); ctx.fill();
     } else if (e.ty === "spell") {
       drawSpellFx(e, age);
+    } else if (e.ty === "gold") {
+      if (e.hill || e.pid !== replay.res.me) continue;
+      const big = e.k === "h" || e.k === "c", dur = big ? 1.55 : 1.15;
+      if (age > dur) continue;
+      const p = age / dur, ease = 1 - (1 - p) * (1 - p), fade = p < .65 ? 1 : 1 - (p - .65) / .35;
+      const bounce = age < .22 ? Math.sin(age / .22 * Math.PI) * .18 : 0;
+      const gx = e.x * ts, gy = (e.y - .35 - ease * (big ? 1.05 : .78) - bounce) * ts;
+      const r = ts * (big ? .2 : .145), spin = Math.abs(Math.cos(age * 13));
+      ctx.save(); ctx.globalAlpha = fade;
+      if (big && age < .55) { // golden sparkle burst on hero or keep last hit
+        const sp = age / .55;
+        for (let s = 0; s < 5; s++) {
+          const a = s * 1.257 + .4, dist = ts * (.18 + sp * .55), sx = gx + Math.cos(a) * dist, sy = gy + Math.sin(a) * dist * .75;
+          ctx.fillStyle = `rgba(255,244,176,${1 - sp})`;
+          ctx.fillRect(sx - 2, sy - 2, 4, 4);
+        }
+      }
+      // spinning gold coin left of the number
+      const cx0 = gx - r * 1.45, rx = Math.max(r * .24, r * spin);
+      ctx.fillStyle = "#8a5a12"; ctx.beginPath(); ctx.ellipse(cx0 + r * .12, gy, rx, r, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = "#f2be35"; ctx.strokeStyle = "#5c3908"; ctx.lineWidth = Math.max(1.2, ts * .035);
+      ctx.beginPath(); ctx.ellipse(cx0, gy, rx, r, 0, 0, 7); ctx.fill(); ctx.stroke();
+      if (rx > r * .4) {
+        ctx.fillStyle = "#fff1a8"; ctx.beginPath(); ctx.ellipse(cx0 - rx * .2, gy - r * .22, rx * .32, r * .28, 0, 0, 7); ctx.fill();
+      }
+      // +gold number
+      const pop = age < .16 ? 1 + .22 * Math.sin(age / .16 * Math.PI) : 1;
+      ctx.font = `700 ${Math.round(ts * (big ? .36 : .27) * pop)}px Alegreya, Georgia, serif`;
+      ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.lineWidth = ts * .065; ctx.strokeStyle = "#1e140c";
+      const label = `+${e.g}`;
+      ctx.strokeText(label, cx0 + r * 1.05, gy + ts * .02);
+      ctx.fillStyle = big ? "#ffe678" : "#f7d463";
+      ctx.fillText(label, cx0 + r * 1.05, gy + ts * .02);
+      ctx.restore();
     } else if (e.ty === "txt") {
       if (age > 1) continue; const big = /^\d+$/.test(e.s);
       ctx.font = `700 ${Math.round(ts * (big ? .34 : .26))}px Alegreya, Georgia, serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";

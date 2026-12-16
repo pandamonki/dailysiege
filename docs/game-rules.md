@@ -64,7 +64,7 @@ practice games always stamp all of them (`js/sim/plans.js`).
 
 ## Soldiers
 
-- Bought with gold. Up to 6 start on the field; up to 3 reinforcement waves (unlocked for 60, 100 and 150 gold) hold 3 more each and march out later in the battle.
+- Bought with gold. Up to 6 start on the field; up to 3 reinforcement waves (unlocked for 60, 100 and 150 gold) each add 3 slots and a free Footman that marches out when that wave deploys (locked waves do not deploy or spawn a free Footman).
 - **Unit-type upgrades (Tier 1 and Tier 2):** Instead of individual soldier levels, each of the 10 recruitable unit types has two army-wide tactical upgrades (bought in Army → Upgrades, gated by Castle Tier). Upgrades apply to every soldier of that type on the field and in reinforcement waves, including free wave Footmen (`UNIT_UPGRADES` in `js/config/units.js`).
   - Footman (120g): T1 Tower Shields (140g, -30% ranged damage taken); T2 Phalanx Pin (220g, +35% HP, 50% slow aura).
   - Bowman (150g): T1 Bodkin Arrows (160g, ignores 50% armour); T2 Double Shot (250g, every 3rd attack fires a bonus arrow for 75% damage).
@@ -307,7 +307,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   can be under 7 tiles apart, so a wider area fired in the first seconds as armies marched past.)
 - From 22 Nov (`balV5`, `WAVE_GAP_V5`) every wave goes at least 20 seconds after the last, whether it goes by its trigger, its
   deadline or an emergency rush.
-- In the replay each castle shows one bar per wave: bright yellow when ready, dim amber while waiting out the gap since
+- In the replay each castle shows one bar per unlocked wave: bright yellow when ready, dim amber while waiting out the gap since
   the last wave, dark grey once gone. A small stopwatch beside them drains over the wait; it turns red when an emergency
   wave is due and will rush out as soon as the wait ends.
 - The castle guard you pick on the Deploy tab is extra: every castle still keeps its own free guard. The picked guard
@@ -337,7 +337,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 
 - Share the day (battle report, under Watch and Highlights; `js/ui/share.js`): builds a 1080 × 1350 picture and a few lines of text
   from the saved battle: the day's winner (or the allies who won together) with their hero, the biggest upset (a lord who came into the
-  day at least 3 places lower and finished in the top three), each betrayal whose bomb went off and whom it hit, the most kills, and the
+  day at least 3 places lower and finished in the top three), each betrayal whose bomb went off and whom it hit, the most hero kills and most unit kills, and the
   war's standings with each lord's move since the day before (the sharer's row is highlighted). It opens the phone's share sheet; where
   that isn't available it saves the picture and copies the text.
 
@@ -361,11 +361,11 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   (use the Orders button on the bottom bar).
 
 - Replay: a small castle for every lord sits down the left edge of the map, crossed out when it falls. The unit panel has a
-  Follow button for any hero, and the home button goes back to your own hero.
+  Follow button for any hero, and the home button goes back to your own hero. Last-hitting an enemy soldier, hero or castle pops a spinning gold coin and `+gold` number on the battlefield, and the player's top gold counter ticks up live as spoils are earned.
 - Pre-battle screen: each alliance's lords sit side by side under one ALLIANCE box, biggest alliance first, then lords alone.
 - Victory screen: allies who win together all appear; the winner's allies whose castles fell float beside them as ghosts (a wispy tail
   instead of legs), cheering them on; a winner
-  who betrayed an ally that battle has the betrayed hero face down at their feet with a dagger in its back.
+  who betrayed an ally that battle has the betrayed hero face down at their feet with a dagger in its back. Battle awards distinguish **Most Hero Kills** and **Most Unit Kills** alongside **MVP** and **Bronze Spoils**.
 - Gift (day 2 and 5): Roll spins three reels, Stop slows them onto the three items (fixed in advance), the first is picked; one
   description and one Pick button below.
 - Mercenary camp: it pops up once, on day 4 when it is introduced. After that each new headliner is announced on the Daily
@@ -388,7 +388,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - Highlights reel: only ultimates that mattered are shown (a hero killed, or 4+ soldiers, within 5 seconds and 11 tiles of the cast),
   the best three of the fight by hero kills (45 each) and soldier kills (7 each). Every clip runs at least 4 seconds, and an ultimate's
   clip keeps the casting hero and everything that fell to it in frame. The reel ends on the Final placings (same rows as the results
-  screen: place, colour, name, class, points, kills, castles).
+  screen: place, colour, name, class, points, hero kills, unit kills, castles).
 - Betrayal cut-away (main replay and highlights): the replay pauses and a banner names the betrayer and the betrayed in their colours,
   the camera cuts to the hero with the bomb for 2 seconds, then the fuse and blast play in slow motion on the castle, then the camera returns.
 - Top 5 moments: the war's highlights are the five biggest moments of the whole war (at most two of a kind), played in order.

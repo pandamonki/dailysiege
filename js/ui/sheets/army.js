@@ -7,7 +7,7 @@ function unitSheet(id) {
     <div class="row">
       <button class="btn" data-act="move" data-v="${u.id}" ${dis()}>Move</button>
       <button class="btn" data-act="bench" data-v="${u.id}" ${dis()}>Back to barracks</button>
-      <button class="btn" data-act="usellask" data-v="${u.id}" ${dis()}>Sell · +${unitSellPrice(u)}g</button>
+      <button class="btn" data-act="usellask" data-v="${u.id}" ${dis()}>${isSameDayUnit(u) ? "Refund" : "Sell"} · +${unitSellPrice(u)}g</button>
       <button class="btn wax" data-act="trainunit" data-v="${u.id}">Upgrades</button></div></div>`;
 }
 function sellUnitSheet(id) {

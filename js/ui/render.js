@@ -18,7 +18,7 @@ function renderSheet() {
   if (!sheet) { sh.hidden = veil.hidden = true; return; }
   const p = document.getElementById("paper"), scroll = p.querySelector(".body")?.scrollTop || 0;
   const html = { castle: castleSheet, champ: champSheet, unit: () => unitSheet(sheet.id), trap: () => trapSheet(sheet.id), rival: () => rivalSheet(sheet.id),
-    title: titleSheet, menu: menuSheet, settings: settingsSheet, feedback: feedbackSheet, bcheck: bcheckSheet, patch: patchSheet, gold: goldSheet, day: daySheet, board: boardSheet, report: () => reportSheet(sheet.id), invites: inviteSheet, parted: partedSheet, apptip: appTipSheet, whatsnew: newsSheet, camp: campSheet, lineup: lineupSheet, wars: warsSheet, warend: warEndSheet, warcurtain: warCurtainSheet, hall: hallSheet, spin: spinSheet, rhero: () => rivalHeroSheet(sheet.id), guide: guideSheet, spells: spellsSheet, wall: () => wallSheet(sheet.id),
+    title: titleSheet, menu: menuSheet, settings: settingsSheet, feedback: feedbackSheet, bcheck: bcheckSheet, patch: patchSheet, gold: goldSheet, bounties: bountiesSheet, day: daySheet, board: boardSheet, report: () => reportSheet(sheet.id), invites: inviteSheet, parted: partedSheet, apptip: appTipSheet, whatsnew: newsSheet, camp: campSheet, lineup: lineupSheet, wars: warsSheet, warend: warEndSheet, warcurtain: warCurtainSheet, hall: hallSheet, spin: spinSheet, rhero: () => rivalHeroSheet(sheet.id), guide: guideSheet, spells: spellsSheet, wall: () => wallSheet(sheet.id),
     council: councilSheet, uorder: () => uorderSheet(sheet.id), game: gameSheet, install: installSheet, orders: ordersSheet, seal: sealSheet, results: resultsSheet, lab: labSheet, balance: balanceSheet, deploy: () => deploySheet(sheet.id), sellunit: () => sellUnitSheet(sheet.id), resetplan: resetPlanSheet }[sheet.type]();
   if (sheet.type === "spin" && p.dataset.spin === html && !sh.hidden) return; // the reels are mid-spin: a redraw with the same markup must not restart them
   p.dataset.spin = sheet.type === "spin" ? html : "";
@@ -36,8 +36,9 @@ function render(keepScroll = true) {
   const rp = mode === "replay";
   document.getElementById("hint").hidden = rp; document.getElementById("tray").hidden = rp;
   document.getElementById("rbar").hidden = !rp; document.getElementById("commands").hidden = rp;
-  document.body.classList.toggle("inreplay", rp); document.querySelector(".ribbon").hidden = rp; document.getElementById("ud").hidden = !rp || !!(replay && replay.reel); try { resize(); } catch (e) {} // in a replay the unit panel owns the bottom of the screen and the map is shorter
-  try { updateCastleTrack(); } catch (e) {}
+  const inReel = !!(rp && replay && replay.reel);
+  document.body.classList.toggle("inreplay", rp); document.body.classList.toggle("inreel", inReel); document.querySelector(".ribbon").hidden = rp; document.getElementById("ud").hidden = !rp || inReel; try { resize(); } catch (e) {} // in a replay the unit panel owns the bottom of the screen and the map is shorter
+  try { updateCastleTrack(); updateReplayGold(); } catch (e) {}
   renderTop(); renderHint(); renderTray(); renderPlanDock(); fitMapToStrip(); renderSheet(); save();
   // First visit to the planning screen in a real war: launch the interactive tour once (skipping intro text if Basics was already read in the lobby).
   try {

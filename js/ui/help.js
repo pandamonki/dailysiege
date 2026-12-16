@@ -71,8 +71,9 @@ const HELP = {
   invites: ["Invitations", "Lords asking to ally. Accept, decline, or decide later in Allies. Accepted pacts start at the next battle and pay any dowry."],
   gold: ["Treasury", [
     ["Daily income", "Start Day 1 with 400g. Earn 280g after Day 1 (+40g each day), plus +90g/day for a Fortress or +170g/day for a Citadel."],
-    ["Extras", "Kill spoils, contracts, dowries, and catch-up gold for the bottom of the board are added after battle. Promised bids and offers are held in reserve."],
+    ["Extras", "Kill spoils, contracts, dowries, and catch-up gold for the bottom of the board are added after battle. Tap Battle bounties & spoils for exact last-hit payouts."],
   ]],
+  bounties: ["Battle bounties", "Gold is awarded to whoever lands the killing blow on an enemy soldier, hero, or castle, plus top-3 leader bounties and centre hill bonuses."],
   day: ["The war", "Seven daily battles. Each day you spend gold, place your army, and seal your orders before the countdown ends. Use Reset plan on the bottom right of the map to revert all changes made this planning phase."],
   board: ["Leaderboard", [
     ["Placement", "1 point per place (last scores 1, 1st scores one per lord) plus 1 for winning."],

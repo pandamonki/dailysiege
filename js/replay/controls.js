@@ -40,7 +40,7 @@ function buildReplayUI() {
       <button class="btn small wax" data-act="rexit">Leave</button>
     </div>
     <ol class="ticker" id="ticker"></ol>`;
-  replay.logN = -1; updateReplayUI();
+  replay.logN = -1; updateReplayUI(); try { resize(); } catch (e) {}
 }
 // a small castle for every lord down the side of the replay, crossed out when it falls, so the match can be followed without the whole map in view
 const CASTLE_SVG = c => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 15V6h2V4h2v2h1V3h2v3h1V4h2v2h2v9H9.5v-3a1.5 1.5 0 0 0-3 0v3z" fill="${c}" stroke="#1e140c" stroke-width="1" stroke-linejoin="round"/></svg>`;
@@ -58,8 +58,33 @@ function updateCastleTrack() {
 }
 // the hero the camera follows: the one the viewer picked, else their own
 function followIdx() { const R = replay.res; if (replay.follow != null && R.meta[replay.follow] && R.meta[replay.follow].kind === "champ") return replay.follow; return R.meta.findIndex(m => m.pid === R.me && m.kind === "champ"); }
+function replayGoldAt(R, time) {
+  if (!replay.goldEvs) replay.goldEvs = (R.events || []).filter(e => e.ty === "gold" && e.pid === R.me);
+  let sum = 0;
+  for (const e of replay.goldEvs) { if (e.t > time) break; sum += e.g; }
+  return sum;
+}
+function updateReplayGold() {
+  const pill = document.getElementById("rgold");
+  if (!pill) return;
+  if (!replay || mode !== "replay" || replay.reel) { pill.hidden = true; return; }
+  pill.hidden = false;
+  const R = replay.res, earned = replayGoldAt(R, replay.time);
+  if (replay.lastGold === earned) return;
+  const prev = replay.lastGold, increased = prev != null && earned > prev, delta = increased ? earned - prev : 0;
+  replay.lastGold = earned;
+  if (replay.baseGold == null) {
+    const meRes = (R.results || []).find(r => r.pid === R.me), battleGold = meRes ? (meRes.gold || 0) : 0;
+    replay.baseGold = isLive() ? Math.max(0, avail() - battleGold) : avail();
+  }
+  const val = document.getElementById("rgoldval"), add = document.getElementById("rgoldadd");
+  if (val) val.textContent = replay.baseGold + earned;
+  if (add) add.textContent = earned > 0 ? `+${earned}` : "";
+  if (increased && delta > 0) { pill.classList.remove("rgold-pop"); void pill.offsetWidth; pill.classList.add("rgold-pop"); }
+}
 function updateReplayUI() {
   updateCastleTrack();
+  updateReplayGold();
   if (!replay) return;
   replay.time = Math.max(0, Math.min(replay.res.duration, replay.time));
   const el = document.getElementById("rtime"); if (!el) return;

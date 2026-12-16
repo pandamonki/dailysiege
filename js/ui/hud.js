@@ -30,10 +30,11 @@ function renderTop() {
   const muted = typeof MUSIC !== "undefined" && MUSIC.get ? MUSIC.get().muted : false;
   const stat = (act, v, ico, val, title, cls = "") => `<button class="hud-btn ${cls}" data-act="${act}" ${v != null ? `data-v="${v}"` : ""} aria-label="${title}" title="${title}"><span class="ci">${ico}</span><b>${val}</b></button>`;
   const util = (act, v, ico, label, title) => `<button class="hud-ico" data-act="${act}" ${v != null ? `data-v="${v}"` : ""} aria-label="${title}" title="${title}">${ico}<span>${label}</span></button>`;
+  const goldShown = mode === "replay" && replay && replay.baseGold != null ? replay.baseGold + (replay.lastGold || 0) : avail();
   document.getElementById("chips").innerHTML =
     `<div class="hud-group hud-status">` +
       stat("open", "day", UIIMG("day"), `${DAY}/7`, "Day of the war and battle countdown") +
-      stat("open", "gold", UIIMG("gold"), avail(), "Gold and tomorrow's income", "gold") +
+      stat("open", "gold", UIIMG("gold"), goldShown, "Gold and tomorrow's income", "gold") +
       stat("opencastle", "recruit", UIIMG("units"), `${armyCount()}/${armyRoom()}${un ? `<sup class="dot">${un}</sup>` : ""}`, un ? `${un} soldier${un === 1 ? "" : "s"} still to place` : "Soldiers, out of the room on the field and in unlocked waves", un ? "hot" : "") +
       stat("ulti", null, UIIMG("ultimate"), u[1], u[3], "ult " + u[2]) +
     `</div>` +
