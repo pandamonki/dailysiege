@@ -7,9 +7,9 @@ import { createRequire } from "node:module";
 const require = createRequire(new URL("../functions/package.json", import.meta.url)); // the server's own packages
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
-let db, wars;
+let db, wars, resolve;
 
-before(() => { initializeApp({ projectId: "demo-dailysiege" }); db = getFirestore(); wars = require("./lib/wars.js"); });
+before(() => { initializeApp({ projectId: "demo-dailysiege" }); db = getFirestore(); wars = require("./lib/wars.js"); resolve = require("./lib/resolve.js"); });
 
 // a game in the middle of war 1: a host, two lords (one playing from a replacement account), a bot, a fought battle and an invite
 async function makeGame(id) {
@@ -89,4 +89,38 @@ test("cleaning up: a broken war (no host membership, no battles) goes, real wars
   assert.equal((await db.collection("games").doc("clean-real-1").get()).exists, true);
   assert.deepEqual(await wars.cleanBrokenWars(db, "host1"), { removed: 0 }, "a real war is never removed");
   const u = (await db.collection("users").doc("hostX").get()).data(); assert.deepEqual(u.games, ["clean-real-1"]); assert.equal(u.gameId, undefined);
+});
+
+test("locking the roster publishes every registered lord's hero from private state, including timed lobby closes", async () => {
+  const now = Date.UTC(2026, 10, 18, 12, 0, 0), g = db.collection("games").doc("lock-heroes-1"), open = db.collection("games").doc("lock-heroes-open");
+  const b = db.batch();
+  b.set(g, { host: "host1", war: 1, lobby: true, lobbyEnds: now - 1000, tz: "UTC", lockHour: 20, inviteCode: "codehero1" });
+  b.set(g.collection("players").doc("host1"), { nick: "Host", joinedAt: 1, fromWeek: "0000-00-00" });
+  b.set(g.collection("players").doc("lordA"), { nick: "Alice", joinedAt: 2, fromWeek: "0000-00-00" });
+  b.set(g.collection("players").doc("lordB"), { nick: "Bob", joinedAt: 3, fromWeek: "0000-00-00", cls: "warrior" }); // stale class from an earlier war
+  b.set(g.collection("players").doc("pending1"), { nick: "Late", joinedAt: 4, fromWeek: "0000-00-00", pending: true });
+  b.set(g.collection("players").doc("bot1"), { nick: "Bot", joinedAt: 5, fromWeek: "0000-00-00", bot: true, cls: "archer" });
+  b.set(g.collection("players").doc("host1").collection("private").doc("state"), { cls: "shaman", gold: 300 });
+  b.set(g.collection("players").doc("lordA").collection("private").doc("state"), { cls: "mage", gold: 300 });
+  b.set(g.collection("players").doc("lordB").collection("private").doc("state"), { cls: "rogue", gold: 300 });
+  b.set(g.collection("players").doc("pending1").collection("private").doc("state"), { cls: "warrior", gold: 300 });
+  // another game whose registration is still open: must not be touched
+  b.set(open, { host: "host2", war: 1, lobby: true, lobbyEnds: now + 3600e3, tz: "UTC", lockHour: 20, inviteCode: "codehero2" });
+  b.set(open.collection("players").doc("host2"), { nick: "Host2", joinedAt: 1, fromWeek: "0000-00-00" });
+  b.set(open.collection("players").doc("host2").collection("private").doc("state"), { cls: "shaman", gold: 300 });
+  await b.commit();
+
+  const locked = await resolve.lockClosedLobbies(db, { now });
+  assert.ok(locked.includes("lock-heroes-1"), "closed lobby was locked");
+  assert.ok(!locked.includes("lock-heroes-open"), "open lobby was not locked");
+
+  const cfg = (await g.get()).data();
+  assert.equal(cfg.startDate, "2026-11-18");
+  assert.deepEqual(cfg.roster.uids, ["bot1", "host1", "lordA", "lordB"]);
+  assert.equal((await g.collection("players").doc("host1").get()).get("cls"), "shaman");
+  assert.equal((await g.collection("players").doc("lordA").get()).get("cls"), "mage");
+  assert.equal((await g.collection("players").doc("lordB").get()).get("cls"), "rogue", "updated from stale class");
+  assert.equal((await g.collection("players").doc("bot1").get()).get("cls"), "archer", "bot class preserved");
+  assert.equal((await g.collection("players").doc("pending1").get()).get("cls"), undefined, "pending player stays hidden");
+  assert.equal((await open.collection("players").doc("host2").get()).get("cls"), undefined, "open lobby stays hidden");
 });

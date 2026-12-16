@@ -17,7 +17,7 @@ const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, Timestamp, FieldValue } = require("firebase-admin/firestore");
 const { clockFor } = require("./lib/clock");
 const { getMessaging } = require("firebase-admin/messaging");
-const { resolveDue, resolveAllDue, explainNotDue, fightMissing, reassignSeat, remindAll, testMode, diagnose, lockRoster } = require("./lib/resolve");
+const { resolveDue, resolveAllDue, explainNotDue, fightMissing, reassignSeat, remindAll, testMode, diagnose, lockRoster, lockClosedLobbies } = require("./lib/resolve");
 const { setBots } = require("./lib/bots");
 const { endWarNow, deleteGame, leaveGame, cleanBrokenWars } = require("./lib/wars");
 const { REGION, TRIGGER_REGION } = require("./region");
@@ -49,9 +49,11 @@ exports.keepGameClock = onDocumentWritten({ document: "games/{gameId}", region: 
 // One push notification to one device. The message is data only; the game's service worker turns it into a notification.
 const send = (token, msg) => getMessaging().send({ token, data: { title: msg.title, body: msg.body, tag: msg.war ? msg.tag + "-" + msg.war : msg.tag, link: msg.link }, webpush: { headers: { Urgency: "high", TTL: "43200" } } });
 
-// The one scheduled job: a battle is fought within five minutes of its lock time, and an hour before a lock
-// the lords who have not sealed get a reminder.
+// The one scheduled job: a battle is fought within five minutes of its lock time, lobbies whose closing
+// time has passed lock their roster and reveal heroes, and an hour before a lock unsealed lords get a reminder.
 exports.resolveDueBattles = onSchedule({ schedule: "every 5 minutes", retryCount: 0 }, async () => {
+  const locked = await lockClosedLobbies(getFirestore()).catch(e => { console.error("Daily Siege closed lobbies failed", e); return []; });
+  if (locked.length) console.log("Daily Siege lobbies locked", JSON.stringify(locked));
   const out = await resolveAllDue(getFirestore(), { send });
   if (Object.keys(out).length) console.log("Daily Siege battles", JSON.stringify(out));
   const rem = await remindAll(getFirestore(), send).catch(e => { console.error("Daily Siege reminders failed", e); return {}; });
