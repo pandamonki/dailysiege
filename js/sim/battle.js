@@ -160,7 +160,7 @@ function runBattle(plans, seed, opts = {}) {
   // skill-tree heroes (battles with opts.heroV3): all their skills live in sim/heroTrees.js, which reaches the battle through these hooks
   const kit = HV3 ? makeTreeKit({ v4: V4, fixT: TV1, ents, DT, d, fxv, setFx, deal, heal, enemiesNear, friendsNear, minBy, ev, aoe, shot, slash, txt, add, pending, walls, traps, P, order, rng, NN, allied, hostile, log,
     t: () => t, sd: () => sdOn(), tickN: n => tick % n === 0, tickNo: () => tick, getAb: () => curAb, setAb: v => { curAb = v; }, abRec, atkEv, vis, fighting, kill: (e, s) => kill(e, s), cd: cdNote, blink: (e, x, y) => blink(e, x, y), wallAt: (e, x, y) => wallAt(e, x, y), addDot: (a, b, c, d2, k) => addDot(a, b, c, d2, k),
-    poss: pid => poss(pid), isBounty: pid => !!RANKS[pid] && RANKS[pid] <= 3, onUlt: (e, name) => { P[e.pid].ultCast = true; anyUlt = true; if (!hl.some(h => h.kind === "ult" && h.pid === e.pid && h.t === t)) H({ kind: "ult", ab: name, gen: 1, pid: e.pid, x: e.x, y: e.y, score: 50 }); } }) : null;
+    poss: pid => poss(pid), goalPid: e => goalPid(e), isBounty: pid => !!RANKS[pid] && RANKS[pid] <= 3, onUlt: (e, name) => { P[e.pid].ultCast = true; anyUlt = true; if (!hl.some(h => h.kind === "ult" && h.pid === e.pid && h.t === t)) H({ kind: "ult", ab: name, gen: 1, pid: e.pid, x: e.x, y: e.y, score: 50 }); } }) : null;
   // one soldier of a lord's, from a plan piece: used for the army at the start and for reinforcement waves
   function makeUnit(pl, pc, x, y) {
     const g = pl.gear || {}, base = UNITS[pc.type], s = UNIT_SIM[pc.type], isCart = pc.type === "cart", isTower = !!base.tower, tm = 1, fixed = isCart || !!base.merc || isTower;
@@ -402,7 +402,8 @@ function runBattle(plans, seed, opts = {}) {
       else if (c.k === "antimagic" && e.engT != null && (e.shellV2 || t - e.engT >= e.shellAt - 1e-6)) { const sd = e.itemV6 ? ITEM_V6.shellDur : 5; c.ready = t + ITEMS[c.k].cd; setFx(e, "shell", sd, e.itemV6 ? 1 : .7); if (e.itemV6) e.shellFull = 1; ev({ ty: "shell", id: e.id, dur: sd }); txt(e, "Anti-Magic Shell", "#9ff0e0"); }
       else if (c.k === "scroll" && e.itemV6) { // Rune of Homecoming v6: whenever off cooldown, as the castle comes under attack or the hero runs low, a 1.5s channel, then home
         if (e.orphan || !p.castle || p.castle.dead || d(e, p.castle) <= 4 || e.runeAt != null || (sdOn() && t >= SD_AT)) return; // no way home once sudden death is called
-        if (!(t - (p.castleHitT == null ? -99 : p.castleHitT) < .3 || e.hp / e.maxhp < ITEM_V6.runeLow)) return;
+        const castleHit = t - (p.castleHitT == null ? -99 : p.castleHitT) < .3, lowHp = e.hp / e.maxhp < ITEM_V6.runeLow && !(HV3 && kit.standGround(e));
+        if (!(castleHit || lowHp)) return;
         c.ready = t + ITEM_V6.runeCd; e.runeAt = t + ITEM_V6.runeChannel; ev({ ty: "rune", id: e.id, dur: ITEM_V6.runeChannel }); txt(e, "Homecoming...", "#d6c2ff");
         pending.push({ ab: null, at: +(t + ITEM_V6.runeChannel).toFixed(2), fn: () => { e.runeAt = null; if (e.dead || !p.castle || p.castle.dead || (sdOn() && t >= SD_AT)) return;
           const grp = [e].concat(friendsNear(e.pid, e.x, e.y, 4).filter(o => o !== e && o.kind !== "totem" && P[o.pid] && P[o.pid].castle && !P[o.pid].castle.dead));
@@ -1073,7 +1074,9 @@ function runBattle(plans, seed, opts = {}) {
       const home = p.castle, foe = minBy(enemiesNear(e, home.x, home.y, 4.5), x => d(x, e));
       if (foe) { e.tgt = foe; e.rt = .6; } else { if (d(e, home) > 1.8) moveToward(e, home.x, home.y - .9, 1.5); if (e.kind === "champ") tryAbilities(e); return; }
     }
-    if ((e.kind === "champ" || e.kind === "unit") && !e.noRetreat && !(p.ordV2 && e.kind === "unit")) { // orders v2: only the hero falls back to heal (when its stance says); soldiers fight on
+    const stand = HV3 && e.kind === "champ" && kit.standGround(e);
+    if (stand) { e.retreating = false; e.fleeUntil = 0; }
+    if (!stand && (e.kind === "champ" || e.kind === "unit") && !e.noRetreat && !(p.ordV2 && e.kind === "unit")) { // orders v2: only the hero falls back to heal (when its stance says); soldiers fight on
       const thr = RETREAT_AT[p.stance] ?? .45;
       const left = e.kind === "champ" ? 2 : 1; // soldiers fall back once, champions twice; after that they fight to the end
       if (!e.retreating && (e.retreats || 0) < left && ((e.hp / e.maxhp < thr && (!V4 || t - e.hitT < HIT_WINDOW)) || (!p.ordV2 && p.fallbackUntil > t))) { e.retreating = true; e.retreats = (e.retreats || 0) + 1; e.tgt = null; }
@@ -1105,7 +1108,7 @@ function runBattle(plans, seed, opts = {}) {
     // footmen pin down anything they engage (Phalanx Pin T2 raises slow to 50%)
     if (e.key === "footman") enemiesNear(e, e.x, e.y, .95).forEach(x => { if (x.kind !== "castle") setFx(x, "slow", .3, e.ut >= 2 ? .5 : .35); });
     // champion fighting styles
-    if (e.kind === "champ") {
+    if (e.kind === "champ" && !stand) {
       const near = r => minBy(enemiesNear(e, e.x, e.y, r).filter(x => x.kind !== "totem"), x => d(x, e));
       if (e.cls === "mage") { const th = near(2.2);
         if (V4) { if (th && th.range < 2.5 && t - e.hitT < .5 && !(e.fleeUntil > t) && (e.fleeCd || 0) <= t) { e.fleeUntil = t + 1; e.fleeCd = t + 3; } } // one short step back (1s), then at least 2s of casting before the next

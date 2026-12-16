@@ -104,11 +104,11 @@ practice games always stamp all of them (`js/sim/plans.js`).
 - **Ultimate:** needs hero level 12 and ten points in its own tree (the base skill does not count), so it is the 12th point at the
   earliest: day 4 for a hero that levels fast (13 on day 4 needs four levels every battle), day 5 for everyone. A hero can learn only
   one ultimate. The Mage's Arcane tree has Disrupt (a silence pulse) in place of the old Blink & Disrupt.
-- **Free casting (27 Nov):** every active skill casts itself as soon as it has recharged and something is in its reach (an enemy within
-  the reach in its description; Mana Shield: an enemy within 4 tiles and no shield held). Hero-only skills
-  (Hex, Net Shot, Headshot, Dragon-Slayer Shot) still need an enemy hero. **Ultimates** wait for a moment that matters: an enemy hero
-  within their reach, 4 or more enemies within it (`ULT_CROWD`), or any enemy within it in sudden death (`ultGo` in `js/sim/heroTrees.js`).
-  There are no health gates any more (Avatar of War, Blade Fury, Ancestral Grasp, Disrupt and Mana Shield used to wait for low health).
+- **Smart ultimate casting:** Every ultimate now triggers at its own high-impact tactical window rather than a generic 2-tile check, weighting enemies of your `#1 target` lord and bounty heroes higher, with a safety valve below 35% hero health in a hero fight or in sudden death so ultimates are never held unused (`js/sim/heroTrees.js`):
+  - **Survival & duel ultimates:** Avatar of War waits until below 55% health in combat; Blade Fury fires in a hero duel below 75% health (or while taking hits) or against 4+ melee foes.
+  - **Protection & tempo ultimates:** Fortress Wall and Totem of the Titan require at least 3 nearby allies in combat with at least one actively taking damage; Time Warp fires when 2+ healthy allies clash within 5 tiles; Rallying Charge fires with 2+ healthy soldiers closing within 5 tiles. Heroes **stand and fight** (suppressing retreat, kiting flee, and low-health Rune of Homecoming recall) while Avatar of War, Blade Fury, Fortress Wall, or Totem of the Titan are active.
+  - **Area-of-effect ultimates:** Meteor Strike, Blizzard, Chrono-Storm, Deadly Cloud, and Rain of Feathered Death target the densest in-combat clump within reach (and include enemy castles in clump scoring when in range).
+  - **Assassination & control ultimates:** Dragon-Slayer Shot searches up to 8 tiles and triggers at 55% health or below on your `#1 target` or bounty hero (50% on other heroes); Shadow Dance searches up to 4.5 tiles on wounded backliners or multi-target clashes and cycles all 5 strikes onto surviving targets; Spirit Wolves summons early in a clash within 3.5 tiles; Barricade & Minefield fires as melee or heroes close within 3.5 tiles.
 - **Graceful casting (28 Nov):** a few skills wait for the moment a player would pick. Area damage spells (Fireball, Chain Lightning, Thunderclap,
   Arrow Volley, Caltrop Bomb, Frost Nova, Executioner's Whirlwind, Ground Slam, Piercing Shot) cast only on 2+ enemies or an enemy hero (`worth`),
   or at a castle with no enemies about. Healing Wave waits for an ally below 70% health. Teleport waits until the Mage is overwhelmed: 3+ enemies

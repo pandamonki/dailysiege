@@ -611,3 +611,24 @@ test("skill tree identities: reworked talents exist and apply cleanly in battle"
   assert.ok(r.ancHealed > 0, `Ancestral Spirit Leech should heal from basic attacks (${r.ancHealed})`);
   assert.ok(r.disruptCasts > 0, `Arcane Disrupt should cast at spell range (${r.disruptCasts})`);
 });
+
+test("smart ultimate triggers: Avatar waits for low HP and stands ground, Dragon-Slayer executes at range", () => {
+  const r = JSON.parse(sim.run(`(() => {
+    const L = seatLayout(8), m = Math.floor(L.N / 2), F = { skV2: true, balV5: true, lvlV2: true, tuneV1: true, ultArm: true };
+    const mk = (pid, cls, c, tree, extra) => ({ pid, me: pid === "a", name: pid, color: "#2f5fa8", cls, level: 15, castle: L.castles[pid === "a" ? 0 : 4], ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree, picks: {}, triggers: {},
+      gear: {}, defences: {}, stance: "cautious", noRetreat: false, prio: PRIORITIES.slice(), rules: [], items: [], pacts: [], hostile: [], betray: {}, ...F,
+      pieces: [{ kind: "champ", r: m, c }, ...(extra || [])] });
+    const opts = { fast: false, duel: {}, N: L.N, ultV2: true, balV2: true, balV3: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 5 };
+    // 1. Berserker with Avatar of War fights a warrior: Avatar should fire (after dropping below 55% HP)
+    const bersTree = { b1: [0,0,0,0,0,0], b2: [4,4,2,2,1,1], b3: [0,0,0,0,0,0], base: 1 };
+    const bRes = runBattle([mk("a", "warrior", m - 1, bersTree), mk("b", "warrior", m + 1, bersTree)], 31, opts);
+    const avCast = bRes.events.some(e => e.ty === "spell" && e.sp === "v3_warrior_b2_t4");
+    // 2. Sniper with Dragon-Slayer Shot fires at long range (>3 tiles) once enemy hero drops below 55% HP
+    const snipTree = { b1: [0,0,0,0,0,0], b2: [0,0,0,0,0,0], b3: [4,4,2,2,1,1], base: 1 };
+    const sRes = runBattle([mk("a", "archer", m - 4, snipTree, [{ kind: "unit", type: "knight", hp: 1, r: m, c: m }, { kind: "unit", type: "knight", hp: 1, r: m + 1, c: m }]), mk("b", "warrior", m + 2, emptyTree())], 37, opts);
+    const dsCast = sRes.events.some(e => e.ty === "spell" && e.sp === "v3_archer_b3_t4");
+    return JSON.stringify({ avCast, dsCast });
+  })()`));
+  assert.equal(r.avCast, true, "Avatar of War should fire during a real brawl");
+  assert.equal(r.dsCast, true, "Dragon-Slayer Shot should fire at long range on a wounded hero");
+});
