@@ -19,21 +19,35 @@ const planDayTag = () => (typeof isLive === "function" && isLive() ? (S && S.day
 const isSameDayUnit = u => !!(u && u.boughtDay && u.boughtDay === planDayTag());
 const unitValue = u => UNITS[u.type].cost;
 const unitSellPrice = u => (isSameDayUnit(u) ? unitValue(u) : Math.floor(unitValue(u) * .25));
-const SNAP_SKIP = new Set(["daySnap", "sealedSnap", "paid", "gain", "ob", "sells", "spin", "spinSeen", "spinSeed", "invSeen", "partSeen", "mercSeen", "mercIntro", "twSeen"]);
+const SNAP_SKIP = new Set(["daySnap", "sealedSnap", "locked", "paid", "gain", "ob", "sells", "spin", "spinSeen", "spinSeed", "invSeen", "partSeen", "mercSeen", "mercIntro", "twSeen"]);
 function planSnapshot(s) {
   const out = {};
   Object.keys(s || {}).forEach(k => { if (!SNAP_SKIP.has(k)) out[k] = s[k]; });
   return JSON.parse(JSON.stringify(out));
 }
+function day1FreshSnap() {
+  const prev = S, ck = liveClock(), base = freshLiveState(ck);
+  base.cls = prev.cls || "warrior";
+  base.banner = prev.banner ? JSON.parse(JSON.stringify(prev.banner)) : defaultBanner();
+  base.ob = prev.ob || 0;
+  S = base;
+  try { sanitizePlace(); ensureDip(); } finally { S = prev; }
+  return Object.assign(planSnapshot(base), { _tag: planDayTag(), _v: 2 });
+}
 function ensureDaySnap(force) {
   if (!S || S.lobbyPrep) return;
   const tag = planDayTag();
+  if (typeof isLive === "function" && isLive() && typeof liveClock === "function" && liveClock().dayNo === 1 && typeof freshLiveState === "function") {
+    if (!force && S.daySnap && S.daySnap._tag === tag && S.daySnap._v === 2) return;
+    S.daySnap = day1FreshSnap();
+    return;
+  }
   if (!force && S.daySnap && S.daySnap._tag === tag) return;
   S.daySnap = Object.assign(planSnapshot(S), { _tag: tag });
 }
 function hasPlanChanges() {
   if (!S || !S.daySnap || S.daySnap._tag !== planDayTag()) return false;
-  const a = planSnapshot(S), b = Object.assign({}, S.daySnap); delete b._tag;
+  const a = planSnapshot(S), b = Object.assign({}, S.daySnap); delete b._tag; delete b._v;
   return JSON.stringify(a) !== JSON.stringify(b);
 }
 const unitStats = (u, upMap) => {

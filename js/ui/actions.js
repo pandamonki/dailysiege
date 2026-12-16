@@ -89,7 +89,7 @@ const A = {
     const keep = {};
     SNAP_SKIP.forEach(k => { if (S[k] !== undefined) keep[k] = S[k]; });
     keep.sells = (S.sells || 0) + 1;
-    const restored = JSON.parse(JSON.stringify(S.daySnap)); delete restored._tag;
+    const restored = JSON.parse(JSON.stringify(S.daySnap)); delete restored._tag; delete restored._v;
     Object.keys(S).forEach(k => delete S[k]);
     Object.assign(S, restored, keep);
     S.locked = false;
