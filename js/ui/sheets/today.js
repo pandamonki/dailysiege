@@ -64,7 +64,7 @@ function personalReport(R) {
   if (res.fellAt != null && res.fellAt < 150) tips.push(`Your castle fell early. Walls, a tower, fences on the attackers' path, or a wave set to "${waveV4Now() ? "When enemies reach my castle" : "When my castle is attacked"}" would buy time.`);
   if (hero && (hero.deaths || 0) >= 2) tips.push(`Your hero fell ${hero.deaths} times. More armour, a retreat rule in Orders, or a wave that hunts heroes would keep it fighting.`);
   if (units.length >= 3 && total > 0 && pct(units.reduce((a, u) => a + (u.dealt || 0), 0), total) < 30) tips.push(`Your soldiers dealt under a third of your damage. Train them, or change who they hit first in Orders.`);
-  if (toCastle < 250 && res.castles === 0) tips.push(`You barely touched enemy castles, and each castle razed pays 100g in spoils to strengthen your army. Try a weaker target, or bring siege.`);
+  if (toCastle < 250 && res.castles === 0) tips.push(`You barely touched enemy castles, and each castle razed pays 125g in spoils to strengthen your army. Try a weaker target, or bring siege.`);
   if (st && !st.onHill && tips.length < 3) tips.push(`Holding the battleground pays gold and hero experience, and it is the King of the Hill contract.`);
   const c = R.contracts && R.contracts[me], ck = c && contractParse(c.key);
   const cline = c && ck ? `<div class="cxres ${c.ok ? "ok" : "no"}"><span>${ck.c.icon}</span><div><b>${c.ok ? "Contract complete" : "Contract missed"}: ${esc(ck.c.name)}</b><small>${esc(contractText(c.key, N))}</small></div><em>${c.ok ? (R.rehearsal ? `would pay +${c.pts} pts · +${c.gold}g` : `+${c.pts} pts · +${c.gold}g`) : "no bonus"}</em></div>` : "";

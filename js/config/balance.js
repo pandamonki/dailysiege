@@ -15,11 +15,11 @@ const FIELD_MAX = 6, WAVE_UNLOCK_COSTS = [60, 100, 150];
 
 // ---- castle tiers, walls, shop items, hero levelling, gold ----
 const CASTLE_TIERS = [
-  { name: "Castle", cost: 0, hp: 1, note: "Where every lord begins. Earns base pay of 225 gold after day 1, growing 30 a day." },
-  { name: "Fortress", cost: 100, hp: 1.15, note: "+15% castle health and +70 gold a day, so it pays for itself in under two days. Opens tier 2 gear, Arrow Slits, Bastions and stronger timber walls." },
-  { name: "Citadel", cost: 200, hp: 1.3, note: "+30% castle health and +130 gold a day in all. Opens tier 3 gear, the Ballista and stone walls." },
+  { name: "Castle", cost: 0, hp: 1, note: "Where every lord begins. Earns base pay of 280 gold after day 1, growing 40 a day." },
+  { name: "Fortress", cost: 100, hp: 1.15, note: "+15% castle health and +90 gold a day, so it pays for itself in just over a day. Opens tier 2 gear, Arrow Slits, Bastions and stronger timber walls." },
+  { name: "Citadel", cost: 200, hp: 1.3, note: "+30% castle health and +170 gold a day in all. Opens tier 3 gear, the Ballista and stone walls." },
 ];
-const CASTLE_INCOME = [0, 70, 130]; // extra gold a day for each castle tier
+const CASTLE_INCOME = [0, 90, 170]; // extra gold a day for each castle tier
 const UPGRADE_NEEDS = { weapon: [1, 2, 3], armour: [1, 2, 3], charm: [1, 2, 3], walls: [1, 2], tower: [2, 3] }; // castle tier each upgrade tier needs
 const WALL_TIERS = [{ name: "Palisade", hp: 100 }, { name: "Timber Wall", hp: 170 }, { name: "Stone Wall", hp: 250 }]; // from the defences update (plans stamped trapV2); earlier battles replay with WALL_HP_V1
 const WALL_HP_V1 = [200, 340, 520];
@@ -35,14 +35,15 @@ const XP_CAP = 3, xpNeed = L => 90 + 45 * (L - 1), hpLv = L => 1 + .08 * (L - 1)
 const HOLD_END = 120; // orders to hold the battleground dissolve after 2 minutes, then armies march on castles
 const CTR_BONUS = 1.25; // any hero standing on the battleground earns 25% more gold and XP, held or contested
 const CTR_R = 2.0; // the centre: bonus XP and gold for whoever holds it
-const GOLD_KILL = { unit: 2, militia: 1, summon: 1, guard: 2 };
-const BASE_INCOME = 225, INCOME_RAMP = 30; // pay after battle 1, and how much it grows with each day of the week
+const GOLD_KILL = { unit: 3, militia: 2, summon: 1, guard: 3 };
+const START_GOLD = 400; // day 1 starting gold
+const BASE_INCOME = 280, INCOME_RAMP = 40; // pay after battle 1, and how much it grows with each day of the week
 const baseIncome = d => BASE_INCOME + INCOME_RAMP * (Math.max(1, d) - 1); // base pay earned after the battle of day d
-const startGold = dayNo => { let g = 300; for (let d = 1; d < dayNo; d++) g += baseIncome(d); return g; }; // what a lord who joins on day dayNo starts with
+const startGold = dayNo => { let g = START_GOLD; for (let d = 1; d < dayNo; d++) g += baseIncome(d); return g; }; // what a lord who joins on day dayNo starts with
 const curDayNo = () => (typeof isLive === "function" && isLive()) ? liveClock().dayNo : DAY; // the day being planned
-function catchUpGold(n, idxFromBottom) { const k = Math.max(1, Math.round(n * .3)); return idxFromBottom < k ? Math.round(140 + 160 * (1 - idxFromBottom / k)) : 0; }
+function catchUpGold(n, idxFromBottom) { const k = Math.max(1, Math.round(n * .3)); return idxFromBottom < k ? Math.round(175 + 200 * (1 - idxFromBottom / k)) : 0; }
 
-const BOUNTY = { base: 15, rank: [40, 25, 15], perLvl: 5 }; // gold on the heads of the top three: base + board position + hero level x 5
+const BOUNTY = { base: 20, rank: [50, 30, 20], perLvl: 6 }; // gold on the heads of the top three: base + board position + hero level x 6
 const bountyGold = (rank, lvl) => rank && rank <= 3 ? BOUNTY.base + BOUNTY.rank[rank - 1] + BOUNTY.perLvl * (lvl || 1) : 0;
 const LEADER = "p1"; // top of last week's board: carries the bounty
 // damage types: every attack has a type, every body has an armour class

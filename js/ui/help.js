@@ -70,7 +70,7 @@ const HELP = {
   ]],
   invites: ["Invitations", "Lords asking to ally. Accept, decline, or decide later in Allies. Accepted pacts start at the next battle and pay any dowry."],
   gold: ["Treasury", [
-    ["Daily income", "225g after Day 1 (+30g each day), plus +70g/day for a Fortress or +130g/day for a Citadel."],
+    ["Daily income", "Start Day 1 with 400g. Earn 280g after Day 1 (+40g each day), plus +90g/day for a Fortress or +170g/day for a Citadel."],
     ["Extras", "Kill spoils, contracts, dowries, and catch-up gold for the bottom of the board are added after battle. Promised bids and offers are held in reserve."],
   ]],
   day: ["The war", "Seven daily battles. Each day you spend gold, place your army, and seal your orders before the countdown ends."],
