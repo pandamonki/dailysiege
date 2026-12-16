@@ -40,26 +40,23 @@ for (const name of engines) {
 
   await step("the title screen loads", async () => { await page.goto(base); await page.waitForFunction(() => typeof runBattle === "function" && !document.getElementById("sheet").hidden, null, { timeout: 30000 });
     await tap('[data-act="titlemenu"]');
-    const r = await js(() => ({ play: !!document.querySelector('#sheet [data-act="playgo"]'), wars: !!document.querySelector('#sheet [data-act="open"][data-v="wars"]'), settings: !!document.querySelector('#sheet [data-act="open"][data-v="settings"]'), patch: !!document.querySelector('#sheet [data-v="patch"]'), wiz: !!document.querySelector('#sheet [data-act="wizard"]') }));
-    if (!r.play || !r.wars || !r.settings || r.patch || r.wiz) throw new Error("unexpected title popup menu: " + JSON.stringify(r)); });
+    const r = await js(() => ({ play: !!document.querySelector('#sheet [data-act="playgo"]'), wars: !!document.querySelector('#sheet [data-act="open"][data-v="wars"]'), settings: !!document.querySelector('#sheet [data-act="open"][data-v="settings"]'), feedback: !!document.querySelector('#sheet [data-act="open"][data-v="feedback"]'), patch: !!document.querySelector('#sheet [data-v="patch"]'), wiz: !!document.querySelector('#sheet [data-act="wizard"]') }));
+    if (!r.play || !r.wars || !r.settings || !r.feedback || r.patch || r.wiz) throw new Error("unexpected title popup menu: " + JSON.stringify(r)); });
   await step("a practice game starts", async () => { await js(() => { try { localStorage.clear(); } catch { /* storage may be blocked: start from whatever is there */ } }); await page.goto(base); await page.waitForFunction(() => typeof runBattle === "function", null, { timeout: 30000 }); await page.waitForTimeout(800);
     if (await page.locator('[data-act="titlemenu"]').count()) await tap('[data-act="titlemenu"]');
     if (await page.locator('[data-act="testgo"]').count()) await tap('[data-act="testgo"]'); else await tap('[data-act="playgo"]'); await page.waitForTimeout(800); await closeAll();
     if (!(await js(() => mode === "plan" && !!S && typeof DAY === "number"))) throw new Error("not on the planning screen"); });
   await js(() => { S.gold = 9999; render(); }); // enough gold to try everything
-  await step("the in-game settings icon opens a popup menu with all five options", async () => { await closeAll();
+  await step("the in-game settings icon opens a popup menu with all six options", async () => { await closeAll();
     await tap('#chips [data-act="open"][data-v="menu"]');
-    const r = await js(() => ({ play: !!document.querySelector('#sheet [data-act="playgo"]'), wars: !!document.querySelector('#sheet [data-act="open"][data-v="wars"]'), settings: !!document.querySelector('#sheet [data-act="open"][data-v="settings"]'), patch: !!document.querySelector('#sheet [data-act="open"][data-v="patch"]'), wiz: !!document.querySelector('#sheet [data-act="wizard"]') }));
-    if (!r.play || !r.wars || !r.settings || !r.patch || !r.wiz) throw new Error("in-game settings popup is missing items: " + JSON.stringify(r));
+    const r = await js(() => ({ play: !!document.querySelector('#sheet [data-act="playgo"]'), wars: !!document.querySelector('#sheet [data-act="open"][data-v="wars"]'), settings: !!document.querySelector('#sheet [data-act="open"][data-v="settings"]'), feedback: !!document.querySelector('#sheet [data-act="open"][data-v="feedback"]'), patch: !!document.querySelector('#sheet [data-act="open"][data-v="patch"]'), wiz: !!document.querySelector('#sheet [data-act="wizard"]') }));
+    if (!r.play || !r.wars || !r.settings || !r.feedback || !r.patch || !r.wiz) throw new Error("in-game settings popup is missing items: " + JSON.stringify(r));
     await tap('#sheet [data-act="open"][data-v="settings"]');
     if (!(await js(() => sheet && sheet.type === "settings"))) throw new Error("Settings sheet did not open");
     await closeAll(); });
-  await step("Settings opens Ideas, Feedback and Fixes boards; voting raises top ideas and only admins can manage", async () => { await closeAll();
+  await step("Menu Feedback button opens Ideas, Feedback and Fixes boards; voting raises top ideas and only admins can manage", async () => { await closeAll();
     await tap('#chips [data-act="open"][data-v="menu"]');
-    await tap('#sheet [data-act="open"][data-v="settings"]');
-    if (!(await page.locator('#sheet [data-act="open"][data-v="feedback"][data-k="ideas"]').count())) throw new Error("Ideas board button missing from Settings");
-    if (!(await page.locator('#sheet [data-act="open"][data-v="feedback"][data-k="feedback"]').count())) throw new Error("Feedback board button missing from Settings");
-    if (!(await page.locator('#sheet [data-act="open"][data-v="feedback"][data-k="fixes"]').count())) throw new Error("Fixes board button missing from Settings");
+    if (!(await page.locator('#sheet [data-act="open"][data-v="feedback"]').count())) throw new Error("Feedback button missing from Menu");
     await js(() => {
       window.__fbBackup = { available: DS.available, user: DS.user, feedback: DS.feedback, watch: DS.watchFeedback, add: DS.addFeedback, vote: DS.voteFeedback, upd: DS.updateFeedback, del: DS.deleteFeedback };
       DS.available = true;
@@ -76,7 +73,7 @@ for (const name of engines) {
       DS.updateFeedback = async (id, patch) => { const it = DS.feedback.items.find(x => x.id === id); if (it) Object.assign(it, patch); render(); return true; };
       DS.deleteFeedback = async id => { DS.feedback.items = DS.feedback.items.filter(x => x.id !== id); render(); return true; };
     });
-    await tap('#sheet [data-act="open"][data-v="feedback"][data-k="ideas"]');
+    await tap('#sheet [data-act="open"][data-v="feedback"]');
     const first = await page.locator("#sheet .fb-title").first().innerText();
     if (first !== "Night mode") throw new Error(`expected top idea "Night mode", got "${first}"`);
     if (!(await page.locator('#sheet [data-act="fbshare"]').count())) throw new Error("Share board link button missing");
