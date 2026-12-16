@@ -15,8 +15,27 @@ const ultLearned = () => (heroV3Now() ? treeHasUlt(S.tree) : (S.ranks.ult || 0) 
 const opUsed = () => S.rules.length;
 const inZone = (r, c) => zoneSet.has(`${r},${c}`);
 const placedAt = ref => Object.keys(S.place).find(k => S.place[k] === ref);
+const planDayTag = () => (typeof isLive === "function" && isLive() ? (S && S.day) || "" : String(typeof DAY !== "undefined" ? DAY : 1));
+const isSameDayUnit = u => !!(u && u.boughtDay && u.boughtDay === planDayTag());
 const unitValue = u => UNITS[u.type].cost;
-const unitSellPrice = u => Math.floor(unitValue(u) * .25);
+const unitSellPrice = u => (isSameDayUnit(u) ? unitValue(u) : Math.floor(unitValue(u) * .25));
+const SNAP_SKIP = new Set(["daySnap", "sealedSnap", "paid", "gain", "ob", "sells", "spin", "spinSeen", "spinSeed", "invSeen", "partSeen", "mercSeen", "mercIntro", "twSeen"]);
+function planSnapshot(s) {
+  const out = {};
+  Object.keys(s || {}).forEach(k => { if (!SNAP_SKIP.has(k)) out[k] = s[k]; });
+  return JSON.parse(JSON.stringify(out));
+}
+function ensureDaySnap(force) {
+  if (!S || S.lobbyPrep) return;
+  const tag = planDayTag();
+  if (!force && S.daySnap && S.daySnap._tag === tag) return;
+  S.daySnap = Object.assign(planSnapshot(S), { _tag: tag });
+}
+function hasPlanChanges() {
+  if (!S || !S.daySnap || S.daySnap._tag !== planDayTag()) return false;
+  const a = planSnapshot(S), b = Object.assign({}, S.daySnap); delete b._tag;
+  return JSON.stringify(a) !== JSON.stringify(b);
+}
 const unitStats = (u, upMap) => {
   const b = UNITS[u.type], g = (S && S.gear) || {}, ut = unitUpTier(upMap !== undefined ? upMap : (S && S.unitUp), u.type);
   const hpM = (u.type === "footman" && ut >= 2 ? 1.35 : 1) * (u.type === "knight" && ut >= 1 ? 1.5 : 1) * (u.type === "cart" && ut >= 1 ? 1.6 : 1);

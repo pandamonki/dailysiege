@@ -58,6 +58,7 @@ practice games always stamp all of them (`js/sim/plans.js`).
 
 - Starting gold of 400 on day 1; base pay of 280 gold after day 1, growing 40 a day (280, 320, 360, 400, 440, 480); castle tiers add 90 (Fortress) or 170 (Citadel) a day
   (`js/config/balance.js`). Kill spoils, contracts, dowries and the bottom-of-the-board catch-up (175–375 gold) come on top.
+- **Same-day unit refunds and Reset plan:** Soldiers recruited during the current planning phase refund for 100% of their purchase price (soldiers from earlier days sell for 25%). A **Reset plan** button on the bottom right of the map reverts all unsealed planning-phase changes (purchases, upgrades, skill points, placements, and orders) back to the start of the current planning phase.
 - Castle tiers: Castle, Fortress (100 gold), Citadel (200 gold). Higher tiers give more castle health and unlock
   stronger soldiers, gear and tower upgrades.
 

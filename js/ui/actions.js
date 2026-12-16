@@ -82,7 +82,22 @@ const A = {
   move: v => { psel = null; if (inGarrison(v)) { if (fieldCount() >= S.slots) { toast("Your field supply is full."); return; } unGarrison(v); } sel = v; sheet = null; toast("Tap a glowing tile."); },
   usellask: id => { if (!findUnit(id)) return; sheet = { type: "sellunit", id, prev: sheet && sheet.type !== "sellunit" ? sheet : null }; },
   usellno: () => { sheet = (sheet && sheet.prev) || null; },
-  usell: id => { const u = findUnit(id); if (!u) return; S.sells = (S.sells || 0) + 1; const k = placedAt(id); if (k) delete S.place[k]; unGarrison(id); S.owned = S.owned.filter(x => x.id !== id); S.gold += unitSellPrice(u); const prev = sheet && sheet.prev; sheet = prev && prev.type === "castle" ? prev : (sheet && sheet.type === "castle" ? sheet : null); if (sheet && sheet.tsel === id) sheet.tsel = null; if (psel && psel.t === "unit" && psel.id === id) psel = null; toast(`${UNITS[u.type].name} sold for ${unitSellPrice(u)}g.`); },
+  usell: id => { const u = findUnit(id); if (!u) return; const full = isSameDayUnit(u), price = unitSellPrice(u); S.sells = (S.sells || 0) + 1; const k = placedAt(id); if (k) delete S.place[k]; unGarrison(id); S.owned = S.owned.filter(x => x.id !== id); S.gold += price; const prev = sheet && sheet.prev; sheet = prev && prev.type === "castle" ? prev : (sheet && sheet.type === "castle" ? sheet : null); if (sheet && sheet.tsel === id) sheet.tsel = null; if (psel && psel.t === "unit" && psel.id === id) psel = null; toast(`${UNITS[u.type].name} ${full ? "refunded" : "sold"} for ${price}g.`); },
+  resetplanask: () => { if (!S || S.locked || !hasPlanChanges()) return; sheet = { type: "resetplan" }; },
+  resetplan: () => {
+    if (!S || S.locked || !S.daySnap || S.daySnap._tag !== planDayTag()) return;
+    const keep = {};
+    SNAP_SKIP.forEach(k => { if (S[k] !== undefined) keep[k] = S[k]; });
+    keep.sells = (S.sells || 0) + 1;
+    const restored = JSON.parse(JSON.stringify(S.daySnap)); delete restored._tag;
+    Object.keys(S).forEach(k => delete S[k]);
+    Object.assign(S, restored, keep);
+    S.locked = false;
+    sanitizePlace(); ensureDip();
+    sel = null; psel = null; WALL_BUILD = null; sheet = null;
+    if (isLive()) queueSave(true);
+    toast("Plan reset to the start of today's planning phase.");
+  },
   bench: v => { const k = placedAt(v); if (k) delete S.place[k]; if (!sheet || sheet.type !== "castle") sheet = null; },
   deploy: (v, k) => { { const cu = findUnit(v); if (cu && UNITS[cu.type].cool && cu.cool > 0) { toast(`${UNITS[cu.type].name} is recharging for ${cu.cool} more day${cu.cool > 1 ? "s" : ""}.`); return; } }
     { const [r0, c0] = k.split(",").map(Number), wl0 = findWall(v); if (wl0 && !wallFree(r0, c0, wl0.dir, v)) { toast("That tile isn't free."); return; } if (wl0 && !routeOpen(k, v)) { toast(NO_BLOCK); return; } }
@@ -91,7 +106,7 @@ const A = {
   cls: v => { if (v === S.cls) return; if (isLive()) { toast("Your hero is fixed for this war."); return; } S.cls = v; S.ranks = { a1: 0, a2: 0, a3: 0, ult: 0 }; S.tree = emptyTree(); S.picks = {}; toast(`${CLASSES[v].name} chosen. Skill points refunded.`); },
   rank: (_, k) => { if (canRank(k)) S.ranks[k] = (S.ranks[k] || 0) + 1; },
   choose: (v, k) => { S.picks[k] = v; },
-  buy: k => { const u = UNITS[k]; if (avail() < u.cost || supplyFull() || ctNow() < UNIT_TIER[k]) return; ensureGarrison(); const toGar = fieldCount() >= S.slots; if (toGar && garrisonCount() >= garrisonCap()) { toast(supplyV2Now() && wavesOpen() < WAVE_COUNT ? "Your field is full. Unlock a reinforcement wave for more soldiers." : "Your field supply and garrison are full."); return; } S.gold -= u.cost; const id = "u" + idc++; S.owned.push({ id, type: k, hp: 1 }); if (toGar) { toGarrison(id); sel = null; toast(`${u.name} recruited into your garrison.`); } else { sel = id; sheet = null; toast(`${u.name} recruited. Tap a glowing tile.`); } },
+  buy: k => { const u = UNITS[k]; if (avail() < u.cost || supplyFull() || ctNow() < UNIT_TIER[k]) return; ensureGarrison(); const toGar = fieldCount() >= S.slots; if (toGar && garrisonCount() >= garrisonCap()) { toast(supplyV2Now() && wavesOpen() < WAVE_COUNT ? "Your field is full. Unlock a reinforcement wave for more soldiers." : "Your field supply and garrison are full."); return; } S.gold -= u.cost; const id = "u" + idc++; S.owned.push({ id, type: k, hp: 1, boughtDay: planDayTag() }); if (toGar) { toGarrison(id); sel = null; toast(`${u.name} recruited into your garrison.`); } else { sel = id; sheet = null; toast(`${u.name} recruited. Tap a glowing tile.`); } },
   unitup: k => { S.unitUp = S.unitUp || {}; const cur = unitUpTier(S.unitUp, k), def = cur < 2 ? unitUpDef(k, cur + 1) : null; if (!def || ctNow() < def.tier || avail() < def.cost) return; S.gold -= def.cost; S.unitUp[k] = cur + 1; toast(`${UNITS[k].name}: ${def.name} unlocked!`); },
   wunlock: () => { if (S.locked) { toast("Draft new orders to change your army."); return; } ensureGarrison(); const c = waveUnlockCost(); if (!supplyV2Now() || c == null) return; if (avail() < c) { toast("Not enough gold."); return; } S.gold -= c; S.wavesOpen = wavesOpen() + 1; toast(`Wave ${S.wavesOpen} unlocked: ${WAVE_SLOTS} more soldiers can march out later in the battle.`); },
   slot: () => { if (supplyV2Now()) return; const c = slotCost(S.slots); if (avail() >= c && S.slots < SLOT_MAX) { S.gold -= c; S.slots++; } },
@@ -117,17 +132,17 @@ const A = {
     S.owned.forEach(u => { if (UNITS[u.type].cool) { if (placedAt(u.id)) { u.cool = UNITS[u.type].cool; delete S.place[placedAt(u.id)]; } else u.cool = Math.max(0, (u.cool || 0) - 1); } });
     LASTP = null;
     try { localStorage.setItem("lastbanner.pday", String(DAY)); } catch (e) {}
-    setupPractice();
+    setupPractice(); ensureDaySnap(true);
     toast(`Day ${DAY}. +${inc} gold.`); sheet = null; },
   castleup: () => { const nx = CASTLE_TIERS[ctNow()]; if (nx && avail() >= nx.cost) { S.gold -= nx.cost; S.castle = ctNow() + 1; toast(`${nx.name} raised. Daily income is now ${baseIncome(curDayNo()) + CASTLE_INCOME[ctNow() - 1]} gold.`); } },
-  spinpick: k => { const sp = S.spin; if (!sp || !sp.offer.includes(k)) return; if (S.items.length >= ITEM_SLOTS) { sheet.pend = k; return; } S.items.push(k); toast(`${ITEMS[k].name} added to your hero.`); endSpin(); },
-  spinrep: j => { const sp = S.spin, k = sheet && sheet.pend; if (!sp || !k || !S.items.includes(j)) return; S.items = S.items.filter(x => x !== j); S.gold += Math.floor(itemCost(j) / 2); S.items.push(k); toast(`${ITEMS[k].name} replaces ${ITEMS[j].name}.`); endSpin(); },
+  spinpick: k => { const sp = S.spin; if (!sp || !sp.offer.includes(k)) return; if (S.items.length >= ITEM_SLOTS) { sheet.pend = k; return; } S.items.push(k); if (S.daySnap && S.daySnap._tag === planDayTag() && !(S.daySnap.items || []).includes(k)) { S.daySnap.items = (S.daySnap.items || []).concat(k); } toast(`${ITEMS[k].name} added to your hero.`); endSpin(); },
+  spinrep: j => { const sp = S.spin, k = sheet && sheet.pend; if (!sp || !k || !S.items.includes(j)) return; S.items = S.items.filter(x => x !== j); const refund = Math.floor(itemCost(j) / 2); S.gold += refund; S.items.push(k); if (S.daySnap && S.daySnap._tag === planDayTag()) { S.daySnap.items = (S.daySnap.items || []).filter(x => x !== j).concat(k); S.daySnap.gold = (S.daySnap.gold || 0) + refund; } toast(`${ITEMS[k].name} replaces ${ITEMS[j].name}.`); endSpin(); },
   spinno: () => { if (sheet) sheet.pend = null; },
   spinopen: () => spinOpen(),
   spinroll: () => { if (sheet && sheet.type === "spin" && S.spin && !S.spin.rolled) sheet.stage = "spin"; },
   spinstop: () => { if (!sheet || sheet.type !== "spin" || !S.spin || S.spin.rolled) return; S.spin.rolled = true; sheet.t0 = Date.now(); setTimeout(() => { if (sheet && sheet.type === "spin") render(); }, REEL_SETTLE * 1000 + 60); }, // the reels slow and land; then redraw once so the item buttons work
   spinsel: v => { if (sheet && sheet.type === "spin" && S.spin && S.spin.offer.includes(v)) sheet.sel = v; },
-  spingold: () => { if (!S.spin || S.items.length < ITEM_SLOTS) return; S.gold += SPIN_GOLD; toast(`+${SPIN_GOLD} gold.`); endSpin(); },
+  spingold: () => { if (!S.spin || S.items.length < ITEM_SLOTS) return; S.gold += SPIN_GOLD; if (S.daySnap && S.daySnap._tag === planDayTag()) S.daySnap.gold = (S.daySnap.gold || 0) + SPIN_GOLD; toast(`+${SPIN_GOLD} gold.`); endSpin(); },
   wallbuy: v => { const n = Math.max(1, Math.min(+v || 1, wallLimit(ctNow()) - S.walls.length, Math.floor(avail() / WALL_COST))); if (S.walls.length >= wallLimit(ctNow()) || avail() < WALL_COST) return; const ids = [];
     for (let i = 0; i < n; i++) { S.gold -= WALL_COST; const id = "w" + idc++; S.walls.push({ id, dir: "h" }); ids.push(id); }
     sel = ids.shift(); PLACE_Q = ids; sheet = null; toast(n > 1 ? `${n} walls built. Tap a glowing tile for each one in turn.` : "Wall built. Tap a glowing tile to place it. Tap it afterwards to turn it."); },
