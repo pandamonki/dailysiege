@@ -230,6 +230,8 @@ for (const name of engines) {
       if (hl.n > 3) throw new Error("the highlights show more than 3 ultimates"); if (hl.short) throw new Error("a highlight ultimate clip is under 4 seconds"); if (!hl.boxed) throw new Error("an ultimate clip has no framing box");
       await js(() => { const R = replay.res, h = { kind: "betray", pid: R.order[0], other: R.order[1], t: 30, x: 10, y: 10 }, c = makeBetrayCine(h, R); let n = 0; while (!tickBetrayCine(c, .1) && n++ < 300); drawBetrayBanner(c); if (n >= 300) throw new Error("the betrayal cut-away never ended"); }); }
     if (!(await page.locator("#ud .ud-fol").count())) throw new Error("the unit panel has no Follow");
+    { const ly = await js(() => { const rb = document.getElementById("rbar").getBoundingClientRect(), lv = document.querySelector('#rbar [data-act="rexit"]').getBoundingClientRect(), ud = document.getElementById("ud").getBoundingClientRect(); return { rbBot: Math.round(rb.bottom), lvTop: Math.round(lv.top), lvBot: Math.round(lv.bottom), udTop: Math.round(ud.top), ok: lv.height > 10 && rb.bottom <= ud.top + 1 && lv.bottom <= ud.top + 1 && lv.top >= 0 }; });
+      if (!ly.ok) throw new Error("replay controls overlap the unit panel: " + JSON.stringify(ly)); }
     await js(() => { replay.time = Math.max(0, replay.res.duration - 2); replay.playing = true; }); // skip to the last seconds
     await page.waitForFunction(() => !replay || replay.done, null, { timeout: 30000 }); });
   await step("the battle report shows every lord and opens their builds", async () => { await page.waitForTimeout(1500); for (let i = 0; i < 6; i++) { const c = page.locator('button:has-text("Continue"):visible'); if (await c.count()) { await c.first().click(); await page.waitForTimeout(600); } }

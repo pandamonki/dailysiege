@@ -45,13 +45,16 @@ function zoneCentre() { let r = 0, q = 0; zoneSet.forEach(k => { const [a, b] = 
 const home = () => { const [x, y] = zoneCentre(); flyTo(x, y, .9); };
 function resize(force) {
   const rp = mode === "replay";
-  if (!force && bg && cvs.clientWidth === vw && Math.abs(innerHeight - (resize.ih || 0)) < 2 && resize.rp === rp) return;
-  resize.ih = innerHeight; resize.rp = rp;
-  vw = cvs.clientWidth || innerWidth;
-  vh = rp
-    ? Math.round(Math.max(240, Math.min(vw * 1.3, innerHeight - 430)))
+  const frame = rp ? cvs.parentElement : null;
+  const targetW = (frame && frame.clientWidth) || cvs.clientWidth || innerWidth;
+  const targetH = rp
+    ? Math.max(120, Math.round((frame && frame.clientHeight) || Math.max(200, Math.min(targetW * 1.3, innerHeight - 430))))
     : Math.max(320, innerHeight);
-  cvs.style.height = vh + "px";
+  if (!force && bg && targetW === vw && targetH === vh && Math.abs(innerHeight - (resize.ih || 0)) < 2 && resize.rp === rp) return;
+  resize.ih = innerHeight; resize.rp = rp;
+  vw = targetW;
+  vh = targetH;
+  cvs.style.height = rp ? "100%" : vh + "px";
   const nd = Math.min(window.devicePixelRatio || 1, 3);
   cvs.width = Math.round(vw * nd); cvs.height = Math.round(vh * nd);
   if (!bg || nd !== dpr) { dpr = nd; bg = paintBackground(); }

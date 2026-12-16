@@ -127,6 +127,7 @@ function buildReelUI() {
     <button class="btn small" data-act="reelskip">Skip</button><button class="btn small wax" data-act="reelstop">Stop</button></div>
     <p class="rtip">Key moments from the battle. The full replay and report are one tap away when it ends.</p>`;
   document.getElementById("banner").hidden = true;
+  try { resize(); } catch (e) {}
 }
 // lower-third captions, title cards and the podium are painted onto the canvas itself so a saved video carries them
 // a full-width announcement that slams in, holds, then fades; drawn on the canvas so saved videos carry it

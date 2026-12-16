@@ -501,6 +501,8 @@ body.inreplay .rtime { min-width: 70px; font-size: 13px; }
 body.inreplay .ticker { min-height: 0; padding: 3px 10px; font-size: 13px; }
 body.inreplay .ticker li { opacity: 1; }
 body.inreplay .field { padding-block: 8px 2px; }
+body.inreplay .ud { --udh: var(--replay-udh, 300px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+body.inreplay .ud-tip { bottom: calc(var(--replay-udh, 300px) + env(safe-area-inset-bottom, 0px) + 8px); }
 .ud { --udh: 300px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; height: calc(var(--udh) + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; overflow: hidden; padding: 10px 12px calc(8px + env(safe-area-inset-bottom, 0px)); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 7px; align-content: start;
   background: linear-gradient(180deg, #352315 0%, #1d120a 100%); border-top: 2px solid rgba(214, 164, 60, .62); box-shadow: 0 -8px 24px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 224, 160, .24); color: var(--parchment); }
 .ud *, .ud-tip * { box-sizing: border-box; }
