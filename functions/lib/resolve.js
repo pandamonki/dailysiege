@@ -45,16 +45,41 @@ async function loadWorld(gameRef, cfg, day) {
 }
 
 // Lock the war's lords: everyone registered (not still joining, not removed) when registration closed, bots included.
+// Also publish each human lord's chosen hero from their private state so every hero appears on the map as soon as
+// the war begins, without waiting for each player to open the app.
 // Written once per war; a war already under way without one gets it the first time the server looks at it.
-async function lockRoster(gameRef, cfg) {
+async function lockRoster(gameRef, cfg, { now = Date.now() } = {}) {
   const war = cfg.war || 1, week = startDate(cfg);
-  if (!week || cfg.lobby && !cfg.startDate && !(cfg.lobbyEnds && Date.now() >= cfg.lobbyEnds)) return cfg; // registration still open
+  if (!week || cfg.lobby && !cfg.startDate && !(cfg.lobbyEnds && now >= cfg.lobbyEnds)) return cfg; // registration still open
   if (cfg.roster && (cfg.roster.war || 1) === war && cfg.roster.week === week) return cfg;
-  const pubs = await gameRef.collection("players").get(), uids = pubs.docs.filter(d => !d.get("left") && !d.get("pending")).map(d => d.id).sort();
-  const roster = { war, week, uids, at: Date.now() };
-  await gameRef.update({ roster });
+  const pubs = await gameRef.collection("players").get();
+  const active = pubs.docs.filter(d => !d.get("left") && !d.get("pending"));
+  const uids = active.map(d => d.id).sort();
+  const roster = { war, week, uids, at: now };
+  const classes = g().get("CLASSES");
+  const states = await Promise.all(active.map(d => (d.get("bot") ? null : d.ref.collection("private").doc("state").get())));
+  const batch = gameRef.firestore.batch();
+  batch.update(gameRef, { roster, ...(cfg.startDate ? {} : { startDate: week }) });
+  active.forEach((d, i) => {
+    if (d.get("bot")) return;
+    const st = states[i], cls = st && st.exists ? st.get("cls") : null;
+    if (cls && classes[cls] && d.get("cls") !== cls) batch.update(d.ref, { cls });
+  });
+  await batch.commit();
   console.log("Daily Siege: roster locked", gameRef.id, war, week, uids.length);
-  return Object.assign({}, cfg, { roster });
+  return Object.assign({}, cfg, { roster, ...(cfg.startDate ? {} : { startDate: week }) });
+}
+
+// Lock rosters and reveal heroes for any game whose registration closing time has passed (when nobody tapped Begin).
+async function lockClosedLobbies(db, { now = Date.now() } = {}) {
+  const snap = await db.collection("games").where("lobbyEnds", "<=", now).get(), locked = [];
+  for (const d of snap.docs) {
+    const cfg = d.data(), war = cfg.war || 1, week = startDate(cfg);
+    if (!week || (cfg.roster && (cfg.roster.war || 1) === war && cfg.roster.week === week)) continue;
+    try { await lockRoster(d.ref, cfg, { now }); locked.push(d.id); }
+    catch (e) { console.error("Daily Siege: locking closed lobby failed", d.id, e); }
+  }
+  return locked;
 }
 
 /**
@@ -196,4 +221,4 @@ async function diagnose(db, gameId, { now = Date.now() } = {}) {
 }
 
 const testMode = () => !!g().get("TEST_MODE");
-module.exports = { endWar, testMode, fightMissing, explainNotDue, diagnose, lockRoster, resolveDue, resolveAllDue, reassignSeat, loadWorld, remindAll };
+module.exports = { endWar, testMode, fightMissing, explainNotDue, diagnose, lockRoster, lockClosedLobbies, resolveDue, resolveAllDue, reassignSeat, loadWorld, remindAll };
