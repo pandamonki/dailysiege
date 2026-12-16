@@ -16,7 +16,7 @@ function shareStory(id) {
   const cls = pid => { const pl = d.plans && d.plans.find(p => p.pid === pid), r = d.results.find(x => x.pid === pid); return (pl && pl.cls) || (r && r.cls) || null; };
   const lord = pid => ({ pid, name: name(pid), color: colour(pid), cls: cls(pid), me: pid === me });
   const sorted = d.results.slice().sort((a, b) => a.place - b.place || b.points - a.points);
-  const out = { day: d.day, winner: lord(sorted[0].pid), team: d.team ? teamOf(sorted[0].pid, b || d, sorted).map(lord) : null, mine: null, upset: null, betrayals: [], kills: null, table: [] };
+  const out = { day: d.day, winner: lord(sorted[0].pid), team: d.team ? teamOf(sorted[0].pid, b || d, sorted).map(lord) : null, mine: null, upset: null, betrayals: [], hkills: null, ukills: null, table: [] };
   const mine = d.results.find(r => r.pid === me); if (mine) out.mine = { place: mine.place, of: d.results.length, points: mine.points };
   // biggest upset: a lord who came into the day well down the standings and finished in the top three
   const ranks = (b && b.inputs && b.inputs.ranks) || {};
@@ -24,7 +24,9 @@ function shareStory(id) {
   // betrayals: each lord whose bomb went off, and whom they betrayed (the feuds this battle started)
   const feuds0 = new Set((b && b.inputs && b.inputs.feuds) || []), feudsNew = ((b && b.feuds) || []).filter(k => !feuds0.has(k));
   sorted.filter(r => r.treachery).forEach(r => out.betrayals.push({ by: lord(r.pid), victims: feudsNew.map(k => k.split("|")).filter(p => p.includes(r.pid)).map(p => lord(p[0] === r.pid ? p[1] : p[0])) }));
-  const A = d.awards; if (A && A.kills && A.kills.pid && A.kills.n) out.kills = Object.assign(lord(A.kills.pid), { n: A.kills.n });
+  const A = d.awards;
+  if (A && A.hkills && A.hkills.pid && A.hkills.n) out.hkills = Object.assign(lord(A.hkills.pid), { n: A.hkills.n });
+  if (A && A.ukills && A.ukills.pid && A.ukills.n) out.ukills = Object.assign(lord(A.ukills.pid), { n: A.ukills.n });
   // the week's standings before and after this battle, with each lord's move
   if (live && d.week) {
     const keys = Object.keys(LIVE.battles).filter(k => LIVE.battles[k].week === d.week).sort(), before = {}, after = {};
@@ -52,7 +54,8 @@ function shareText(s) {
   L.push(s.team && s.team.length > 1 ? `${shareList(s.team.map(l => l.name))} won the day together` : `${s.winner.name} won the day${s.winner.cls && CLASSES[s.winner.cls] ? " (" + CLASSES[s.winner.cls].name + ")" : ""}`);
   if (s.upset) L.push(`Upset: ${s.upset.name} came in ${shareOrd(s.upset.from)} and finished ${shareOrd(s.upset.place)}`);
   s.betrayals.forEach(t => L.push(`Betrayal: ${t.by.name} betrayed ${t.victims.length ? shareList(t.victims.map(v => v.name)) : "an ally"}`));
-  if (s.kills) L.push(`Most kills: ${s.kills.name}, ${s.kills.n}`);
+  if (s.hkills) L.push(`Most hero kills: ${s.hkills.name}, ${s.hkills.n}`);
+  if (s.ukills) L.push(`Most unit kills: ${s.ukills.name}, ${s.ukills.n}`);
   if (s.week && s.table.length) {
     const lead = s.table[0], climb = s.table.filter(l => l.move > 0).sort((a, b) => b.move - a.move)[0];
     L.push(`Leading the war: ${lead.name}, ${lead.pts} pts`);
@@ -92,7 +95,8 @@ async function shareCanvas(s) {
   const lines = [];
   if (s.upset) lines.push(["😲", "Upset", `${s.upset.name} came in ${shareOrd(s.upset.from)}, finished ${shareOrd(s.upset.place)}`]);
   s.betrayals.slice(0, 2).forEach(t => lines.push(["🗡", "Betrayal", `${t.by.name} betrayed ${t.victims.length ? shareList(t.victims.map(v => v.name)) : "an ally"}`]));
-  if (s.kills) lines.push(["💀", "Most kills", `${s.kills.name}, ${s.kills.n}`]);
+  if (s.hkills) lines.push(["⚔", "Hero kills", `${s.hkills.name}, ${s.hkills.n}`]);
+  if (s.ukills) lines.push(["💀", "Unit kills", `${s.ukills.name}, ${s.ukills.n}`]);
   lines.slice(0, 3).forEach(([ic, label, body]) => { text(ic, 110, y, "@ " + BODY, 40, INK); text(label, 170, y, "700 @ " + BODY, 36, WAX, "left", 220); text(body, 400, y, "@ " + BODY, 36, INK, "left", W - 510); y += 62; });
   if (lines.length) y += 14;
   // standings: the top six, and the sharer's row if they are lower down

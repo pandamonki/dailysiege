@@ -43,8 +43,8 @@ function personalReport(R) {
   const st = (R.stats && R.stats[me]) || null, res = R.results.find(r => r.pid === me) || {}, N = p => (R.names && R.names[p]) || (R.results.find(r => r.pid === p) || {}).name || "Someone";
   const total = mine.reduce((a, e) => a + (e.dealt || 0), 0);
   // damage by source: hero, then each soldier type
-  const by = {}; units.forEach(u => { const k = u.type || "unit", b = by[k] || (by[k] = { dealt: 0, kills: 0, n: 0, alive: 0, toCastle: 0 }); b.dealt += u.dealt || 0; b.kills += u.kills || 0; b.n++; if (u.survived) b.alive++; b.toCastle += u.toCastle || 0; });
-  const rows = (hero ? [["Your hero", hero.dealt || 0, `${hero.kills || 0} kills · fell ${hero.deaths || 0}×`]] : []).concat(Object.entries(by).sort((a, b) => b[1].dealt - a[1].dealt).map(([k, b]) => [`${b.n} ${plural(UNITS[k] ? UNITS[k].name : k, b.n)}`, b.dealt, `${b.kills} kills · ${b.alive}/${b.n} survived`]));
+  const by = {}; units.forEach(u => { const k = u.type || "unit", b = by[k] || (by[k] = { dealt: 0, hkills: 0, ukills: 0, n: 0, alive: 0, toCastle: 0 }); b.dealt += u.dealt || 0; b.hkills += u.hkills || 0; b.ukills += u.ukills || 0; b.n++; if (u.survived) b.alive++; b.toCastle += u.toCastle || 0; });
+  const rows = (hero ? [["Your hero", hero.dealt || 0, `${hero.hkills || 0} hero · ${hero.ukills || 0} unit kills · fell ${hero.deaths || 0}×`]] : []).concat(Object.entries(by).sort((a, b) => b[1].dealt - a[1].dealt).map(([k, b]) => [`${b.n} ${plural(UNITS[k] ? UNITS[k].name : k, b.n)}`, b.dealt, `${b.hkills} hero · ${b.ukills} unit kills · ${b.alive}/${b.n} survived`]));
   const bars = rows.map(([lb, d, sub]) => `<div class="pr-row"><span class="pr-lb"><b>${esc(lb)}</b><small>${esc(sub)}</small></span><span class="pr-bar"><i style="width:${pct(d, total)}%"></i></span><span class="pr-v">${pct(d, total)}%</span></div>`).join("");
   const ab = hero && hero.ab ? Object.entries(hero.ab).filter(([k]) => k !== "Auto attack").sort((a, b) => (b[1].dmg + b[1].heal) - (a[1].dmg + a[1].heal))[0] : null;
   const toCastle = mine.reduce((a, e) => a + (e.toCastle || 0), 0);

@@ -15,7 +15,7 @@ function warFinale(R, N) {
   const rank = R.order.slice().sort((a, b) => (tot[b] || 0) - (tot[a] || 0)), through3 = rankMap((() => { const o = {}; days.slice(0, 3).forEach(d => d.forEach(r => { o[r.pid] = (o[r.pid] || 0) + r.points; })); return o; })(), R.order), wins = sum(r => r.place === 1 ? 1 : 0);
   const top = (o, min = 1) => { const k = Object.keys(o).sort((a, b) => (o[b] - o[a]) || (rank.indexOf(a) - rank.indexOf(b)))[0]; return k && o[k] >= min ? [k, o[k]] : null; };
   const moved = {}; rank.forEach((pid, i) => { if (through3[pid]) moved[pid] = through3[pid] - (i + 1); });
-  const prizes = [["Kingslayer", top(sum(r => r.castles)), n => `${n} castle${n === 1 ? "" : "s"} taken`], ["Oathbreaker", top(sum(r => r.treachery)), n => `${n} betrayal${n === 1 ? "" : "s"}`], ["Hero hunter", top(sum(r => r.kills)), n => `${n} heroes slain`],
+  const prizes = [["Kingslayer", top(sum(r => r.castles)), n => `${n} castle${n === 1 ? "" : "s"} taken`], ["Oathbreaker", top(sum(r => r.treachery)), n => `${n} betrayal${n === 1 ? "" : "s"}`], ["Hero hunter", top(sum(r => r.kills)), n => `${n} hero kill${n === 1 ? "" : "s"}`], ["Butcher", top(sum(r => r.ukills)), n => `${n} unit kill${n === 1 ? "" : "s"}`],
     ["Best day", top(best), n => `${n} points in one battle`], ["Day winner", top(wins), n => `${n} day${n === 1 ? "" : "s"} won`], ["Most improved", top(moved), n => `up ${n} place${n === 1 ? "" : "s"} since day 3`]].filter(x => x[1]);
   const ord3 = ["1st", "2nd", "3rd"], col = pid => (R.results.find(r => r.pid === pid) || {}).color || "#888", ban = pid => ((R.meta || []).find(m => m.kind === "castle" && m.pid === pid) || {}).banner || null;
   return `<div class="sec finale"><h3>⚔ The war is won</h3>
@@ -51,22 +51,23 @@ function resultsSheet() {
       return `<div class="place${pid === R.me ? " me" : ""}"><span class="ord">${i + 1}</span>${crestMark(pid, r.color, "bcrest", banOf(pid))}<span><b>${esc(N(pid))}</b>${move ? ` <span class="${move > 0 ? "up" : "down"}">${move > 0 ? "▲" : "▼"}${Math.abs(move)}</span>` : ""}<br><span class="muted">+${r.points} today</span></span><span class="pts">${after[pid]}<small>points</small></span></div>`; }).join(""); })() : "";
   return head(null, R.rehearsal ? `Day ${dayNo} Rehearsal` : `Day ${dayNo} Recap`, `The fighting lasted ${fmt(R.duration)}`) + `<div class="body">
     ${R.rehearsal ? `<p class="twistnote">A rehearsal: your current orders against what you know of your rivals. Nothing here counts toward the war.</p>` : ""}
-    <div class="verdict"><b>${me.place === 1 ? (R.team ? "Victory, together" : "Victory") : ord(me.place) + " of " + R.results.length}</b><span class="muted">${R.team ? "Allies won the Daily Siege together. " : ""}${R.rehearsal ? `Would score ${me.points} point${me.points === 1 ? "" : "s"}` : `${me.points} point${me.points === 1 ? "" : "s"} toward this week's leaderboard`}</span></div>
+    <div class="verdict"><b>${me.place === 1 ? (R.team ? "Victory, together" : "Victory") : ord(me.place) + " of " + R.results.length}</b><span class="muted">${R.team ? "Allies won the Daily Siege together. " : ""}${R.rehearsal ? `Would score ${me.points} point${me.points === 1 ? "" : "s"}` : `${me.points} point${me.points === 1 ? "" : "s"} toward this week's leaderboard`}</span>${ptsBreakHTML(me, "pbreak vbreak")}</div>
     <div class="row"><button class="btn wax" data-act="reel">Play highlights</button>${canRecord() && window.claude ? `<button class="btn wood" data-act="reelrec">Save highlights video</button>` : ""}</div>
     <div class="stats">
       <div class="stat"><b>${Math.round(mine.dealt).toLocaleString()}</b><span>damage by your army</span></div>
-      <div class="stat"><b>${mine.kills}</b><span>foes cut down</span></div>
+      <div class="stat"><b>${me.kills || 0}</b><span>hero kills</span></div>
+      <div class="stat"><b>${me.ukills || 0}</b><span>unit kills</span></div>
       ${goldLine}
     </div>
     ${personalReport(R)}
-    <div class="sec mvp"><h3>Hero of the day</h3><div class="spread"><span>${crestMark(mvp, R.colors[mvp], "bcrest", banOf(mvp))}<b>${esc(N(mvp))}</b> · ${CLASSES[R.results.find(r => r.pid === mvp).cls].name}</span>
-      <span class="muted">${Math.round(mv.dealt).toLocaleString()} damage · ${mv.kills} kills${mv.healed > 200 ? ` · ${Math.round(mv.healed)} healed` : ""}</span></div></div>
+    ${(() => { const mvr = R.results.find(r => r.pid === mvp) || {}; return `<div class="sec mvp"><h3>Hero of the day</h3><div class="spread"><span>${crestMark(mvp, R.colors[mvp], "bcrest", banOf(mvp))}<b>${esc(N(mvp))}</b> · ${CLASSES[mvr.cls].name}</span>
+      <span class="muted">${Math.round(mv.dealt).toLocaleString()} damage · ${mvr.kills || 0} hero kill${mvr.kills === 1 ? "" : "s"} · ${mvr.ukills || 0} unit kill${mvr.ukills === 1 ? "" : "s"}${mv.healed > 200 ? ` · ${Math.round(mv.healed)} healed` : ""}</span></div></div>`; })()}
     ${moments.length ? `<div class="sec"><h3>Key moments</h3><ol class="moments">${moments.map(m => `<li><button data-act="rjump" data-v="${m.a.toFixed(1)}"><span class="mt">${fmt(m.h.t)}</span><span><b>${esc(m.title)}</b><br><span class="muted">${esc(m.sub)}</span></span></button></li>`).join("")}</ol></div>` : ""}
     ${finale}
     ${diplomacySection(R)}
     ${pactLines.length ? `<div class="sec"><h3>Pacts</h3><ul class="pacts">${pactLines.join("")}</ul></div>` : ""}
     ${board ? `<div class="sec"><h3>${isLive() ? "This week's leaderboard" : "Test leaderboard"}</h3>${board}</div>` : ""}
-    <div class="sec"><h3>Final placings</h3>${R.results.map(r => `<div class="place${r.pid === R.me ? " me" : ""}"><span class="ord">${ord(r.place)}</span>${crestMark(r.pid, r.color, "bcrest", banOf(r.pid))}<span><b>${esc(N(r.pid))}</b> · ${CLASSES[r.cls].name}<br><span class="muted">${r.fellAt != null ? `Castle fell at ${fmt(r.fellAt)}` : "Still standing"}${r.survivor ? " · hero survived +1" : ""}</span></span><span class="pts">${r.points}<small>${r.kills} kills · ${r.castles} castles</small></span></div>`).join("")}
+    <div class="sec"><h3>Final placings</h3>${R.results.map(r => `<div class="place${r.pid === R.me ? " me" : ""}"><span class="ord">${ord(r.place)}</span>${crestMark(r.pid, r.color, "bcrest", banOf(r.pid))}<span><b>${esc(N(r.pid))}</b> · ${CLASSES[r.cls].name}<br><span class="muted">${r.fellAt != null ? `Castle fell at ${fmt(r.fellAt)}` : "Still standing"}${r.survivor ? " · hero survived +1" : ""}</span>${ptsBreakHTML(r)}</span><span class="pts">${r.points}<small>${r.kills || 0} hero · ${r.ukills || 0} unit · ${r.castles || 0} castle${r.castles === 1 ? "" : "s"}</small></span></div>`).join("")}
     ${wt > 1 ? `<p class="muted"><b>Points ×${wt} today</b></p>` : ""}</div>
     <div class="row"><button class="btn wood" data-act="rrestart">Watch full replay</button>${isLive() ? "" : `<button class="btn" data-act="lab">Battle stats</button>`}<button class="btn wax" data-act="rexit">Back to planning</button></div></div>`;
 }

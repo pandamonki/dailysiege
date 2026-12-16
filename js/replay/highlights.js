@@ -180,7 +180,7 @@ function drawReel() {
       ctx.fillStyle = "#fff4d6"; ctx.font = `700 ${Math.round(17 * s)}px ${serif}`; ctx.fillText(nm + (me ? " (you)" : ""), x0 + 94 * s, y + rh / 2 - 9 * s, rw - 200 * s);
       ctx.fillStyle = "#c9b48a"; ctx.font = `500 ${Math.round(13 * s)}px ${serif}`; ctx.fillText(`${CLASSES[res.cls] ? CLASSES[res.cls].name : ""} · ${res.fellAt != null ? "castle fell at " + fmt(res.fellAt) : "still standing"}`, x0 + 94 * s, y + rh / 2 + 12 * s, rw - 200 * s);
       ctx.textAlign = "right"; ctx.fillStyle = "#ffe9b0"; ctx.font = `800 ${Math.round(22 * s)}px ${serif}`; ctx.fillText(String(res.points), x0 + rw - 12, y + rh / 2 - 8 * s);
-      ctx.fillStyle = "#c9b48a"; ctx.font = `500 ${Math.round(12 * s)}px ${serif}`; ctx.fillText(`${res.kills} kills · ${res.castles} castles`, x0 + rw - 12, y + rh / 2 + 12 * s); ctx.globalAlpha = 1; });
+      ctx.fillStyle = "#c9b48a"; ctx.font = `500 ${Math.round(12 * s)}px ${serif}`; ctx.fillText(`${res.kills || 0} hero · ${res.ukills || 0} unit · ${res.castles || 0} castle${res.castles === 1 ? "" : "s"}`, x0 + rw - 12, y + rh / 2 + 12 * s); ctx.globalAlpha = 1; });
   }
   ctx.textAlign = "start";
 }
@@ -244,7 +244,7 @@ function victoryCeremony(R, done) {
   const win = (R.results || []).slice().sort((a, b) => a.place - b.place)[0]; if (!win) { done(); return; }
   const N = p => (R.names && R.names[p]) || (R.results.find(r => r.pid === p) || {}).name || "Someone", you = win.pid === R.me;
   const el = document.createElement("div"); el.className = "victory";
-  const A = R.awards, aw = A ? [["🏆", "MVP", A.mvp.pid, `${A.mvp.pts} points`], ["⚔", "Most Kills", A.kills.pid, `${A.kills.n} kills`], ["☠", "Highest K/D", A.kd.pid, `${A.kd.v} per death`], ["🥉", "Bronze Spoils", A.spoils.pid, `${A.spoils.g}g looted`]] : [];
+  const A = R.awards, aw = A ? [["🏆", "MVP", A.mvp.pid, `${A.mvp.pts} points`], ["⚔", "Most Hero Kills", A.hkills.pid, `${A.hkills.n} hero kill${A.hkills.n === 1 ? "" : "s"}`], ["☠", "Most Unit Kills", A.ukills.pid, `${A.ukills.n} unit kill${A.ukills.n === 1 ? "" : "s"}`], ["🥉", "Bronze Spoils", A.spoils.pid, `${A.spoils.g}g looted`]] : [];
   el.innerHTML = `<canvas class="confetti"></canvas><div class="vbox"><div class="vt">${R.team ? "Victory, together!" : you ? "VICTORY!" : esc(N(win.pid)) + " wins!"}</div>${(() => { const tv = tauntOf(R, win.pid, "tv"); return tv ? `<div class="vbubble">${esc(tv)}</div>` : ""; })()}${victoryHeroesHTML(R, win)}<div class="vs">${R.team && R.team.length > 1 ? R.team.map(p => esc(N(p))).join(" · ") : `${esc(N(win.pid))} · ${esc(clsName(win.cls))}`}</div>
     <div class="vawards">${aw.map(([g, t, p, d]) => `<div><span>${g}</span><b>${t}</b><small>${esc(N(p))}<br>${d}</small></div>`).join("")}</div><button class="btn wax" id="vgo">Continue →</button></div>`;
   document.body.appendChild(el); sting("win");

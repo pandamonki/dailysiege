@@ -54,7 +54,7 @@ function warSummary(pw) {
   const r3 = Object.keys(through3).sort((a, b) => through3[b] - through3[a]), moved = {}; rank.forEach((p, i) => { moved[p.pid] = r3.indexOf(p.pid) - i; });
   const top = (f, min = 1) => { const p = rank.slice().sort((a, b) => f(b) - f(a) || rank.indexOf(a) - rank.indexOf(b))[0]; return p && f(p) >= min ? p : null; };
   const prizes = [["👑", "Kingslayer", top(p => p.castles), p => `${p.castles} castle${p.castles === 1 ? "" : "s"} taken`],
-    ["🎯", "Hero hunter", top(p => p.kills), p => `${p.kills} heroes slain`], ["⚔", "Butcher", top(p => p.ukills), p => `${p.ukills} soldiers cut down`],
+    ["🎯", "Hero hunter", top(p => p.kills), p => `${p.kills} hero kill${p.kills === 1 ? "" : "s"}`], ["⚔", "Butcher", top(p => p.ukills), p => `${p.ukills} unit kill${p.ukills === 1 ? "" : "s"}`],
     ["🗡", "Oathbreaker", top(p => p.treachery), p => `${p.treachery} betrayal${p.treachery === 1 ? "" : "s"}`], ["🏆", "Day winner", top(p => p.wins), p => `${p.wins} day${p.wins === 1 ? "" : "s"} won`],
     ["⭐", "Best day", top(p => p.best), p => `${p.best} points in one battle`], ["🛡", "Survivor", top(p => p.survived), p => `hero alive at the end ${p.survived} time${p.survived === 1 ? "" : "s"}`],
     ["💰", "Treasurer", top(p => p.gold, 50), p => `${p.gold} gold of spoils`], ["📈", "Most improved", top(p => moved[p.pid]), p => `up ${moved[p.pid]} place${moved[p.pid] === 1 ? "" : "s"} since day 3`]].filter(x => x[2]);
@@ -69,7 +69,7 @@ function lordWeekHTML(p) {
   const tile = x => `<div class="irow ab"><img alt="" src="${x.img}"><span><b>${esc(x.name)}</b><small class="muted">${esc(x.desc)}</small></span><small>${esc(x.sub)}</small></div>`;
   let body = "";
   if (tab === "stats" || !pl) body = `${worthStatsHTML(planWorth(pl), p.hasDmg ? { hero: p.dmgH, unit: p.dmgU, castle: p.dmgC } : null)}
-      <div class="wgrid"><div><span>Days won</span><b>${p.wins}</b></div><div><span>Best day</span><b>${p.best} pts</b></div><div><span>Heroes slain</span><b>${p.kills}</b></div><div><span>Soldiers cut down</span><b>${p.ukills}</b></div><div><span>Castles taken</span><b>${p.castles}</b></div><div><span>Spoils</span><b>${p.gold}g</b></div>${p.survived ? `<div><span>Survived</span><b>${p.survived}×</b></div>` : ""}${p.treachery ? `<div><span>Betrayals</span><b>${p.treachery}</b></div>` : ""}</div>
+      <div class="wgrid"><div><span>Days won</span><b>${p.wins}</b></div><div><span>Best day</span><b>${p.best} pts</b></div><div><span>Hero kills</span><b>${p.kills}</b></div><div><span>Unit kills</span><b>${p.ukills}</b></div><div><span>Castles taken</span><b>${p.castles}</b></div><div><span>Spoils</span><b>${p.gold}g</b></div>${p.survived ? `<div><span>Survived</span><b>${p.survived}×</b></div>` : ""}${p.treachery ? `<div><span>Betrayals</span><b>${p.treachery}</b></div>` : ""}</div>
       <div class="wdays">${p.daily.map((v, k) => `<span><small>Day ${k + 1}</small><b>${v}</b></span>`).join("")}</div>`;
   else if (tab === "skills") body = kit.filter(x => !x.item).map(tile).join("") || `<p class="muted">No skills learned.</p>`;
   else if (tab === "items") body = kit.filter(x => x.item).map(tile).join("") || `<p class="muted">No items.</p>`;
