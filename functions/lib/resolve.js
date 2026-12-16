@@ -51,11 +51,12 @@ async function loadWorld(gameRef, cfg, day) {
 async function lockRoster(gameRef, cfg, { now = Date.now() } = {}) {
   const war = cfg.war || 1, week = startDate(cfg);
   if (!week || cfg.lobby && !cfg.startDate && !(cfg.lobbyEnds && now >= cfg.lobbyEnds)) return cfg; // registration still open
-  if (cfg.roster && (cfg.roster.war || 1) === war && cfg.roster.week === week) return cfg;
+  const hasRoster = !!(cfg.roster && (cfg.roster.war || 1) === war && cfg.roster.week === week);
+  if (hasRoster && cfg.roster.heroes) return cfg;
   const pubs = await gameRef.collection("players").get();
   const active = pubs.docs.filter(d => !d.get("left") && !d.get("pending"));
   const uids = active.map(d => d.id).sort();
-  const roster = { war, week, uids, at: now };
+  const roster = hasRoster ? Object.assign({}, cfg.roster, { heroes: true }) : { war, week, uids, at: now, heroes: true };
   const classes = g().get("CLASSES");
   const states = await Promise.all(active.map(d => (d.get("bot") ? null : d.ref.collection("private").doc("state").get())));
   const batch = gameRef.firestore.batch();
@@ -66,7 +67,7 @@ async function lockRoster(gameRef, cfg, { now = Date.now() } = {}) {
     if (cls && classes[cls] && d.get("cls") !== cls) batch.update(d.ref, { cls });
   });
   await batch.commit();
-  console.log("Daily Siege: roster locked", gameRef.id, war, week, uids.length);
+  console.log("Daily Siege: roster locked", gameRef.id, war, week, roster.uids.length);
   return Object.assign({}, cfg, { roster, ...(cfg.startDate ? {} : { startDate: week }) });
 }
 
@@ -75,7 +76,7 @@ async function lockClosedLobbies(db, { now = Date.now() } = {}) {
   const snap = await db.collection("games").where("lobbyEnds", "<=", now).get(), locked = [];
   for (const d of snap.docs) {
     const cfg = d.data(), war = cfg.war || 1, week = startDate(cfg);
-    if (!week || (cfg.roster && (cfg.roster.war || 1) === war && cfg.roster.week === week)) continue;
+    if (!week || (cfg.roster && (cfg.roster.war || 1) === war && cfg.roster.week === week && cfg.roster.heroes)) continue;
     try { await lockRoster(d.ref, cfg, { now }); locked.push(d.id); }
     catch (e) { console.error("Daily Siege: locking closed lobby failed", d.id, e); }
   }

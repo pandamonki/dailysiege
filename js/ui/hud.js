@@ -77,7 +77,7 @@ function renderCamp() {
   b.hidden = !show; b.classList.toggle("pulse", fresh);
   const sb = document.getElementById("shopbtn"); if (sb) sb.hidden = !(S && mode === "plan" && !(isLive() && LIVE.readOnly));
   const gb = document.getElementById("giftbtn"); if (gb) gb.hidden = !(S && S.spin && !spinStale() && mode === "plan" && !(isLive() && LIVE.readOnly));
-  const rb = document.getElementById("resetplanbtn"); if (rb) { const showReset = !!S && mode === "plan" && !S.lobbyPrep && !S.locked && !(isLive() && LIVE.readOnly); rb.hidden = !showReset; if (showReset) rb.disabled = !hasPlanChanges(); }
+  const rb = document.getElementById("resetplanbtn"); if (rb) { const showReset = !!S && mode === "plan" && !S.lobbyPrep && !S.locked && !sel && !WALL_BUILD && !(isLive() && LIVE.readOnly); rb.hidden = !showReset; if (showReset) rb.disabled = !hasPlanChanges(); }
   const bd = b.querySelector(".cbadge"); bd.hidden = !n; bd.textContent = n;
   // the Daily Noticeboard (the ! above the map): the next battle's twist, the alliance changes at the last battle, and
   // buttons to the day's contracts and targets. It pulses each new day, and until a contract and a target are picked.
