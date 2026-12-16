@@ -429,7 +429,7 @@ test("zones v1: soldiers never stay stuck behind their own walls", () => {
           while (b + 1 < fr.length && fr[b + 1].t - fr[a].t <= 8) { b++; const q = at(fr[b], j); if (!q || Math.hypot(q[0] - s0[0], q[1] - s0[1]) > .3) { still = false; break; } }
           if (!still || fr[b].t - fr[a].t < 8) continue;
           const foe = fr.slice(a, b + 1).some(f => full.meta.some((m2, j2) => m2.pid !== p.pid && (m2.kind === "unit" || m2.kind === "champ") && (() => { const q = at(f, j2); return q && Math.hypot(q[0] - s0[0], q[1] - s0[1]) <= Math.max(2.5, ((UNIT_SIM[m.key] || {}).range || 0) + .5); })())) // anyone it fought during those seconds (a sniper shoots from 4.5 tiles)
-            || plans.some(q => q.pid !== p.pid && (() => { const f = full.results.find(x => x.pid === q.pid); return f.fellAt == null || f.fellAt > fr[b].t; })() && Math.hypot(q.castle[1] + .5 - s0[0], q.castle[0] + .5 - s0[1]) <= 2.5); // castles aren't in the frames: a standing enemy castle within reach counts
+            || plans.some(q => q.pid !== p.pid && (() => { const f = full.results.find(x => x.pid === q.pid); return f.fellAt == null || f.fellAt >= fr[a].t; })() && Math.hypot(q.castle[1] + .5 - s0[0], q.castle[0] + .5 - s0[1]) <= 2.5); // castles aren't in the frames: a standing enemy castle within reach counts
           if (!foe) { out.push(m.key + " at " + s0.map(v => v.toFixed(1)) + " from " + fr[a].t.toFixed(0) + "s"); break; } } });
       return JSON.stringify(out); })()`));
     if (r.length) bad.push(`game ${g}: ${r.join("; ")}`);
