@@ -259,8 +259,7 @@ function zoneJobsHTML() {
 function zoneOrdersHTML(st) {
   const fr = FRONT_PLANS.includes(st.front) ? st.front : "assault";
   const opt = (act, k, cur, [n, d], extra = "") => `<button class="opt${cur === k ? " on" : ""}" data-act="${act}" data-v="${k}"${extra} ${dis()}><b>${esc(n)}</b><span>${esc(d)}</span></button>`;
-  const beats = k => { const w = FRONT_BEATS[k], l = Object.keys(FRONT_BEATS).find(q => FRONT_BEATS[q] === k); return `<span class="zvs"><em class="g">▲ beats ${esc(FRONT_INFO[w][0])}</em> <em class="b">▼ loses to ${esc(FRONT_INFO[l][0])}</em></span>`; };
-  return `<div class="sec tight"><h3>Front plan</h3><div class="olist grid2">${FRONT_PLANS.map(k => opt("zfront", k, fr, FRONT_INFO[k])).join("")}</div>${beats(fr)}<p class="muted">+${Math.round((FRONT_BEAT_X - 1) * 100)}% vs countered · Hill: +${HILL_PTS} pts</p>${zoneJobsHTML()}</div>`;
+  return `<div class="sec tight"><h3>Front plan</h3><div class="olist grid2">${FRONT_PLANS.map(k => opt("zfront", k, fr, FRONT_INFO[k])).join("")}</div><p class="muted">Hill: +${HILL_PTS} pts</p>${zoneJobsHTML()}</div>`;
 }
 function temperCardHTML() {
   if (!zoneV1Now()) return "";

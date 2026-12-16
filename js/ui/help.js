@@ -33,7 +33,7 @@ const HELP = {
   strategyZones: ["Strategy", [
     ["Zones", "Placement sets each fighter's job: Guard tiles around your castle defend home; the Front marches on your targets. Your hero follows its zone, and waves join the Front."],
     ["Targets", "Pick 1 to 3 targets in order (confirm or update each day). After them, your Front targets the lord above you. ♛ marks bounty gold on the top three."],
-    ["Front plan", "Choose Assault, Siege, Hero hunt, or Hold the hill. Each counters one other plan for +25% damage. Holding the hill longest scores 1 point. Side neighbours are attacked directly; others through the middle."],
+    ["Front plan", "Choose Assault, Siege, Hero hunt, or Hold the hill to set how your Front moves and picks fights. Holding the hill longest scores 1 point. Side neighbours are attacked directly; others through the middle."],
   ]],
   strategy: ["Strategy", [
     ["Targets", "Pick 1 to 3 targets in order. After them, your army targets the lord above you. ♛ marks bounty gold on the top three."],
