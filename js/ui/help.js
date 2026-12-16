@@ -2,7 +2,7 @@
 // right at the top of the page body. One place for all the wording, so the pages stay consistent.
 
 const HELP = {
-  recruit: ["Recruit", "Buy soldiers with gold. Higher castle tiers unlock stronger types. Up to 6 start on the map; extras fill your unlocked reinforcement waves."],
+  recruit: ["Recruit", "Buy soldiers with gold. Higher castle tiers unlock stronger types. Up to 6 start on the map; extras fill your unlocked reinforcement waves. Soldiers are permanent for the war and start every battle at full health."],
   garrison: ["Upgrades", [
     ["Unit upgrades", "Unlock Tier 1 and Tier 2 tactical perks for each unit type. Every upgrade applies to all soldiers of that type on the field and in reinforcement waves (including free wave Footmen)."],
     ["Selling", "Sell individual soldiers from the Deploy tab or the map unit strip (with confirmation). Your unit-type upgrades are kept."],
@@ -25,8 +25,8 @@ const HELP = {
   banner: ["Coat of arms", "Design the banner that flies over your castle and appears in replays and standings. Set on Day 1 for the whole week."],
   shop: ["Shop", "Buy up to 6 items for your hero. Tap an item to inspect its effect, or tap an owned item to sell it for half price."],
   champ: ["Hero", [
-    ["Levelling & skills", "Gains 3–4 levels per battle (up to 25), earning 1 skill point per level. Spend 1 point in your base skill (below the trees) to unlock all three trees. One ultimate per hero, unlocked at level 12 with 10 points in its tree."],
-    ["Casting & combat", "Active skills and ultimates cast automatically when ready and a target is in reach. Heroes deal +45% damage to soldiers, take 10% less from them, and heal 8%/s after 2 seconds out of combat at home."],
+    ["Levelling & skills", "Your hero class is locked for the war once registration closes. Gains 3–4 levels per battle (up to 25), earning 1 skill point per level. Spend 1 point in your base skill (below the trees) to unlock all three trees. One ultimate per hero, unlocked at level 12 with 10 points in its tree."],
+    ["Casting & combat", "Active skills and ultimates cast automatically when ready and a target is in reach. Heroes deal +45% damage to soldiers, take 10% less from them, heal 8%/s after 2 seconds out of combat at home, and respawn at your castle up to twice per battle (except in sudden death)."],
     ["Items & stats", "Equip up to 6 items on the Items tab. Stats shows full combat numbers, with item attack bonus in green."],
   ]],
   rhero: ["Rival hero", "Abilities and items scouted from yesterday's battle. Use it to counter their build."],
@@ -56,7 +56,7 @@ const HELP = {
     ["Ultimate", "Arm your hero's ultimate for tonight (once per battle, 1-day rest). It fires automatically when an enemy hero or 4+ enemies are in reach, or any enemy in sudden death."],
     ["Weekly ritual", "Choose one army-wide blessing to use once per war week, lasting a single battle."],
   ]],
-  seal: ["Seal your orders", "Review the checklist and tap any item to fix it. Check your targets, arm your ultimate or ritual, rehearse if you like, then press the seal. You can draft changes until lock."],
+  seal: ["Seal your orders", "Review the checklist and tap any item to fix it. Check your targets, arm your ultimate or ritual, or tap Rehearse to run a test battle against yesterday's rival armies, then press the seal. You can draft changes until lock."],
   sealed: ["Orders sealed", "Your orders are locked in for dusk. You can still draft new orders any time before the timer ends."],
   uorder: ["Unit orders", "Legacy battle setting. In current wars, placement on the map sets Guard vs Front."],
   rival: ["Rival castle", "Intel from yesterday's battle. Scout their army and hero from replays to plan your attack or alliance."],

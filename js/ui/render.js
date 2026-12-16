@@ -39,9 +39,17 @@ function render(keepScroll = true) {
   document.body.classList.toggle("inreplay", rp); document.querySelector(".ribbon").hidden = rp; document.getElementById("ud").hidden = !rp || !!(replay && replay.reel); try { resize(); } catch (e) {} // in a replay the unit panel owns the bottom of the screen and the map is shorter
   try { updateCastleTrack(); } catch (e) {}
   renderTop(); renderHint(); renderTray(); renderPlanDock(); fitMapToStrip(); renderSheet(); save();
+  // First visit to the planning screen in a real war: launch the interactive tour once (skipping intro text if Basics was already read in the lobby).
+  try {
+    if (!wizQueued && mode === "plan" && !sheet && !reportBack && !document.getElementById("wiz") && S && !S.ob && !inLobby() && !noWarBoard() && isLive() && LIVE.stateLoaded && !localStorage.getItem("ds.wizard")) {
+      wizQueued = true;
+      const at = guideRead().includes("basics") ? Math.max(0, guideFind(".topchips")) : 0;
+      setTimeout(() => { wizQueued = false; if (mode === "plan" && !sheet && !inLobby() && !document.getElementById("wiz")) startWizard(false, at); }, 350);
+    }
+  } catch (e) {}
   try { MUSIC.sync(); } catch (e) {}
 }
-let wizCtx = null, menuOrigin = "title"; // the screen the player was on before opening Options, so the tour can start there
+let wizCtx = null, wizQueued = false, menuOrigin = "title"; // the screen the player was on before opening Options, so the tour can start there
 // Save the browser's native window.open before assigning our sheet opener (Firebase signInWithPopup calls window.open).
 const _browserOpen = typeof window !== "undefined" && typeof window.open === "function" ? window.open.bind(window) : null;
 window.open = function (type, id) {

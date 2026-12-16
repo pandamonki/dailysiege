@@ -76,7 +76,7 @@ function champSheetV3() {
     ${abar(td.bar)}`;
   const items = `${heroItemsHTML(slots)}${abar(`<button class="btn wax shopgo" data-act="shop"><img alt="" src="icons/ui/shop.webp">Open Item Shop</button>`)}`;
   return head(spriteURL("c-" + S.cls), `${c.name} Hero`, `Level ${L} of ${heroMaxLvl(true, lvlV2Now())}`) + `<div class="body">
-    ${S.ob === 2 ? `<div class="obbox"><b>Step 1 of 2 · Choose your hero</b><span>Pick a class, then spend your first skill point in a tree.</span><button class="btn wax" data-act="obnext">Next: design your banner →</button></div>` : ""}
+    ${S.ob === 2 ? `<div class="obbox"><b>Step 1 of 2 · Choose your hero</b><span>Pick your class for the whole war (locked once registration closes), then spend your first skill point in a tree.</span><button class="btn wax" data-act="obnext">Next: design your banner →</button></div>` : ""}
     ${heroTabs(tab, free)}${tab === "items" ? items : tab === "stats" ? stats : abilities}</div>`;
 }
 // ----- a rival's hero, as it fought yesterday (read only) -----
