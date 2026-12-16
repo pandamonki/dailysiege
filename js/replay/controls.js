@@ -15,7 +15,7 @@ function autoCam() {
   // my lord is out of the fight: follow another living hero (the one already followed, else the one nearest the middle), so zoom still works
   const up = i => i >= 0 && R.meta[i] && R.meta[i].kind === "champ" && !(f.d[i * 4 + 3] & 1);
   let fi = -1; if (heroDown && !castleAlive && !arena) { fi = up(replay.fi) ? replay.fi : -1; if (fi < 0) { let bd = 1e9; R.meta.forEach((m, i) => { if (!up(i)) return; const dd = Math.hypot(f.d[i * 4] - N / 2, f.d[i * 4 + 1] - N / 2); if (dd < bd) { bd = dd; fi = i; } }); } replay.fi = fi; }
-  const mode = arena ? "arena" : hit ? "base" : heroDown ? (castleAlive ? "base" : fi >= 0 ? "other" : "field") : "hero";
+  const mode = arena ? "arena" : (replay.camLock === "keep" && replay.ci >= 0) ? "base" : hit ? "base" : heroDown ? (castleAlive ? "base" : fi >= 0 ? "other" : "field") : "hero";
   let x, y, z = 1.7;
   if (mode === "arena") { // the whole arena and every army in one screen
     const E = (R.sudden.r || sdArenaR(R.order.length, false)) + 1, fit = Math.min(vw, vh * .8) / (2 * E * ts); z = Math.max(minZoom(), Math.min(2.6, fit)); x = N / 2; y = N / 2 + .3; } // centred, so the countdown sits over the middle of the arena
@@ -29,15 +29,17 @@ function autoCam() {
 function buildReplayUI() {
   const d = replay.res.duration;
   document.getElementById("rbar").innerHTML = `
-    <div class="rctl">
-      <button class="btn small wood" data-act="rplay" id="rplay" aria-label="Play or pause">❚❚</button>
-      <button class="btn small" data-act="rspeed" id="rspeed" aria-label="Playback speed">1×</button>
-      <button class="btn small" data-act="rauto" id="rauto" aria-label="Auto camera">Auto</button>
+    <div class="rscrub-row">
       <input type="range" id="rscrub" min="0" max="${d.toFixed(1)}" step="0.1" value="0" aria-label="Battle time">
       <span class="rtime" id="rtime">0:00</span>
-      <button class="btn small" data-act="rreport">Report</button>
-      ${isLive() ? "" : `<button class="btn small" data-act="lab">Stats</button>`}
-      <button class="btn small wax" data-act="rexit">Leave</button>
+    </div>
+    <div class="rctl">
+      <button class="rbtn on" data-act="rplay" id="rplay" aria-label="Play or pause">❚❚</button>
+      <button class="rbtn" data-act="rspeed" id="rspeed" aria-label="Playback speed">1×</button>
+      <button class="rbtn rauto" data-act="rauto" id="rauto" aria-label="Auto camera">Auto</button>
+      <button class="rbtn" data-act="rreport">Report</button>
+      ${isLive() ? "" : `<button class="rbtn" data-act="lab">Stats</button>`}
+      <button class="rbtn leave" data-act="rexit">Leave</button>
     </div>
     <ol class="ticker" id="ticker"></ol>`;
   replay.logN = -1; updateReplayUI(); try { resize(); } catch (e) {}
@@ -90,9 +92,10 @@ function updateReplayUI() {
   const el = document.getElementById("rtime"); if (!el) return;
   el.textContent = `${fmt(replay.time)} / ${fmt(replay.res.duration)}`;
   const sc = document.getElementById("rscrub"); if (document.activeElement !== sc) sc.value = replay.time.toFixed(1);
-  document.getElementById("rplay").textContent = replay.playing ? "❚❚" : "▶";
+  const rpBtn = document.getElementById("rplay");
+  if (rpBtn) { rpBtn.textContent = replay.playing ? "❚❚" : "▶"; rpBtn.className = "rbtn" + (replay.playing ? " on" : ""); }
   document.getElementById("rspeed").textContent = replay.speed + "×";
-  { const ra = document.getElementById("rauto"); if (ra) { ra.textContent = replay.auto ? (replay.camMode === "base" ? "🎥 Following: keep" : replay.camMode === "arena" ? "🎥 Following: arena" : replay.camMode === "other" ? "🎥 Following the fight" : replay.camMode === "field" ? "🎥 Whole field" : replay.follow != null && replay.res.meta[replay.follow] && replay.res.meta[replay.follow].pid !== replay.res.me ? "🎥 Following " + ((replay.res.names || {})[replay.res.meta[replay.follow].pid] || "hero") : "🎥 Following hero") : "🎥 Follow hero"; ra.className = "btn small" + (replay.auto ? " wood" : ""); } }
+  { const ra = document.getElementById("rauto"); if (ra) { ra.textContent = replay.auto ? ((replay.camLock === "keep" || replay.camMode === "base") ? "🎥 Keep" : replay.camMode === "arena" ? "🎥 Arena" : replay.camMode === "other" ? "🎥 Fight" : replay.camMode === "field" ? "🎥 Field" : replay.follow != null && replay.res.meta[replay.follow] && replay.res.meta[replay.follow].pid !== replay.res.me ? "🎥 " + ((replay.res.names || {})[replay.res.meta[replay.follow].pid] || "Hero") : "🎥 Hero") : "🎥 Free"; ra.className = "rbtn rauto" + (replay.auto ? " on" : ""); } }
   const L = replay.res.logs, n = lowerBound(L, replay.time + 1e-6);
   if (n !== replay.logN) {
     replay.logN = n;

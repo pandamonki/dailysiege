@@ -58,7 +58,7 @@ cvs.addEventListener("pointermove", e => {
   } else if (drag) {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!moved && Math.hypot(dx, dy) > 14) moved = true;
-    if (moved && replay) replay.auto = false;
+    if (moved && replay && (replay.auto || replay.camLock)) { replay.auto = false; replay.camLock = null; replay.inspectKey = null; updateReplayUI(); }
     if (moved) { cam.x = drag.cx - dx / cam.z; cam.y = drag.cy - dy / cam.z; clampCam(); }
   }
 });

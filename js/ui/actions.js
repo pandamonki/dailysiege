@@ -45,7 +45,7 @@ const A = {
     const fallback = () => { box.hidden = false; box.value = txt; box.select(); toast("Selected. Copy it from the box."); };
     try { navigator.clipboard.writeText(txt).then(() => toast("Telemetry copied."), fallback); } catch (e) { fallback(); } },
   rplay: () => { if (replay.time >= replay.res.duration) replay.time = 0; replay.playing = !replay.playing; },
-  rauto: () => { replay.auto = !replay.auto; replay.camMode = null; replay.inspectKey = null; },
+  rauto: () => { if (!replay) return; const onHero = replay.auto && replay.follow == null && replay.camLock !== "keep" && replay.camMode !== "base"; if (onHero) replay.camLock = "keep"; else { replay.follow = null; replay.camLock = null; replay.auto = true; } replay.camMode = null; replay.inspectKey = null; autoCam(); updateReplayUI(); },
   rspeed: () => { replay.speed = replay.speed >= 4 ? 1 : replay.speed * 2; },
   rrestart: () => { replay.time = 0; replay.playing = true; replay.done = false; sheet = null; },
   rreport: () => open("results"),
@@ -54,8 +54,8 @@ const A = {
   reelskip: () => { const r = replay && replay.reel; if (!r) return; if (r.phase === "outro") stopReel(!r.rec); else nextClip(r); },
   reelstop: () => { if (WAR_REEL) { WAR_REEL = null; stopReel(false); leaveBattle(); return; } stopReel(true); },
   rjump: v => { replay.time = +v; replay.playing = true; replay.done = false; sheet = null; },
-  rfollow: v => { if (!replay) return; const k = +v, R = replay.res; replay.follow = R.meta[k] && R.meta[k].pid === R.me ? null : k; replay.sel = k; replay.tip = null; replay.auto = true; replay.camMode = null; replay.inspectKey = null; }, // follow any hero with the camera
-  rlook: v => { if (!replay) return; const k = +v, m = replay.res.meta[k]; if (!m || !m.tile) return; replay.sel = k; replay.tip = null; replay.auto = false; flyTo((m.tile[1] + .5) * ts, m.tile[0] * ts, 1.35); },
+  rfollow: v => { if (!replay) return; const k = +v, R = replay.res; replay.follow = R.meta[k] && R.meta[k].pid === R.me ? null : k; replay.sel = k; replay.tip = null; replay.auto = true; replay.camLock = null; replay.camMode = null; replay.inspectKey = null; autoCam(); updateReplayUI(); }, // follow any hero with the camera
+  rlook: v => { if (!replay) return; const k = +v, m = replay.res.meta[k]; if (!m || !m.tile) return; replay.sel = k; replay.tip = null; replay.auto = false; replay.camLock = null; flyTo((m.tile[1] + .5) * ts, m.tile[0] * ts, 1.35); updateReplayUI(); },
   unselect: () => { if (replay) { replay.sel = null; replay.tip = null; } },
   dtip: v => { if (replay) replay.tip = replay.tip === v ? null : v; },
   rexit: () => leaveBattle(),
@@ -63,8 +63,8 @@ const A = {
   defend: k => { const nx = DEFENCES[k][S.defences[k]]; if (nx && avail() >= nx.cost && ctNow() >= UPGRADE_NEEDS[k][S.defences[k]]) { S.gold -= nx.cost; S.defences[k]++; toast(`${nx.name} built.`); } },
   zin: () => { if (replay && replay.auto) { autoZoomBy(AUTO_ZOOM_STEP); return; } camTarget = null; const { top, bottom } = hudInsets(); zoomAt(vw / 2, top + Math.max(180, vh - top - bottom) / 2, cam.z * 1.35); },
   zout: () => { if (replay && replay.auto) { autoZoomBy(1 / AUTO_ZOOM_STEP); return; } camTarget = null; const { top, bottom } = hudInsets(); zoomAt(vw / 2, top + Math.max(180, vh - top - bottom) / 2, cam.z / 1.35); },
-  zall: () => { if (replay) replay.auto = false; flyTo(W / 2, W / 2, 0); },
-  zhome: () => { if (replay && !replay.reel) { replay.follow = null; replay.auto = true; replay.camMode = null; return; } home(); }, // in a replay the home button follows your hero again
+  zall: () => { if (replay) { replay.auto = false; replay.camLock = null; updateReplayUI(); } flyTo(W / 2, W / 2, 0); },
+  zhome: () => { if (replay && !replay.reel) { replay.follow = null; replay.auto = true; replay.camLock = null; replay.camMode = null; autoCam(); updateReplayUI(); return; } home(); }, // in a replay the home button follows your hero again
   cancel: () => { sel = null; PLACE_Q = []; WALL_BUILD = null; },
   trainunit: id => { const u = findUnit(id); S.phase = "muster"; sel = null; sheet = { type: "castle", tab: "garrison", grp: "army", upk: u && UNIT_UPGRADES[u.type] ? u.type : UNIT_UP_KEYS[0] }; }, // the unit strip's Upgrades button: open Upgrades on that unit type
   opencastle: (v, k) => { S.phase = "muster"; sel = null; WALL_BUILD = null; sheet = { type: "castle", tab: v, grp: v === "recruit" ? "army" : "base" }; if (v === "armoury") sheet.tab = "keep"; if (k) sheet.dsel = k; }, // k: a tower to open on, from its Upgrade button

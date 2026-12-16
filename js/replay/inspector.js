@@ -81,34 +81,34 @@ function heroLiveStats(k, m, time) {
 function dockStats(m) {
   const S = (id, ic, v, sub = "", eid = "") => `<button class="ud-stat"${eid ? ` id="${eid}"` : ""} data-act="dtip" data-v="s:${id}"><em>${ic}</em><b>${v}</b>${sub ? `<small>${sub}</small>` : ""}</button>`;
   if (m.kind === "totem") return S("heal", "✚", `${Math.round(m.heal)}/s`) + S("arm", "🛡", ARMOUR_TYPES[m.armour] || "Medium");
-  return (m.kind === "unit" && m.heal ? S("heal", "✚", Math.round(m.heal), "per pulse") : S("atk", "⚔", m.fatk ? atkSplit(m.atk - m.fatk, m.fatk) : Math.round(m.atk), m.atype ? ATK_TYPES[m.atype].name : "", "udatk")) + S("arm", "🛡", ARMOUR_TYPES[m.armour] || "–", Math.round(m.armor * 100) + "%") + S("as", "⏱", m.as.toFixed(2) + "s")
+  return (m.kind === "unit" && m.heal ? S("heal", "✚", Math.round(m.heal), "per pulse") : S("atk", "⚔", m.fatk ? atkSplit(m.atk - m.fatk, m.fatk) : Math.round(m.atk), "", "udatk")) + S("arm", "🛡", ARMOUR_TYPES[m.armour] || "–", Math.round(m.armor * 100) + "%") + S("as", "⏱", m.as.toFixed(2) + "s")
     + S("rng", "➶", m.range > 1.5 ? m.range.toFixed(1) : "Melee") + (m.kind === "castle" || m.spd === 0 ? "" : S("spd", "👢", m.spd.toFixed(2)))
-    + (m.evade ? S("evd", "≋", Math.round(m.evade * 100) + "%")  : m.lvl && m.kind === "champ" ? `<button class="ud-stat" id="udlvl" data-act="dtip" data-v="s:lvl"><em>★</em><b>Level ${m.lvl}</b></button>` : "");
+    + (m.evade ? S("evd", "≋", Math.round(m.evade * 100) + "%") : "");
 }
 function replaySrc(k) { const d = dockModel(k); return { m: d.m, color: d.color, who: d.who, title: d.title, role: d.role, ranks: ranksNow(k, d.m), cd: key => cdState(k, key, replay.time), xp: true, follow: k }; }
 // src = what the panel shows: { m (a replay-meta-shaped unit), color, who, title, role, ranks, cd(key) }. Replays and the planning screen both build one.
 function dockHTML(src, opts = {}) {
-  const { m, color, who, title, role } = src, img = portraitFor(m, color);
+  const { m, color, who, title } = src, img = portraitFor(m, color);
   const por = img ? `<img alt="" src="${img}">` : m.kind === "castle" ? `<img class="art" alt="" src="icons/ui/castle${m.ctier || 1}.webp">` : `<div class="gl">${m.kind === "totem" ? "✦" : "W"}</div>`;
   let bot = "";
   if (m.kind === "champ") {
-    const { act, pas } = heroSkills(m, src.ranks), cap = Math.max(1, Math.floor((330 - act.length * 51) / 31)); // as many passives as fit on the line
+    const { act, pas } = heroSkills(m, src.ranks), cap = Math.max(1, Math.min(3, 5 - act.length));
     const slot = a => `<button class="ud-sl${a.ult ? " ult" : ""}${a.off ? " off" : ""}" data-act="dtip" data-v="a:${a.key}" data-ab="${a.key}"><img alt="" src="${spellURL(a.ic, 96)}"><i class="ud-cd" hidden></i>${a.max > 1 && !src.hideRanks ? `<span class="rk">${a.rank}/${a.max}</span>` : ""}</button>`;
     const mini = a => `<button class="ud-mini" data-act="dtip" data-v="a:${a.key}" title="${esc(a.name)}"><img alt="" src="${spellURL(a.ic, 48)}"></button>`;
     const items = (m.items || []).filter(ik => ITEMS[ik]), cells = [];
     for (let i = 0; i < ITEM_SLOTS; i++) { const ik = items[i]; cells.push(ik ? `<button class="ud-sl it" data-act="dtip" data-v="i:${ik}" data-it="${ik}"><img alt="" src="${itemURL(ik, 64)}"><i class="ud-cd" hidden></i></button>` : `<span class="ud-sl it empty"></span>`); }
     const g = m.gear || {}, gear = GEAR_SLOTS.map(([gk], i) => { const x = g[gk] ? GEAR[gk][g[gk] - 1] : null; return `<button class="ud-sl it gear${x ? "" : " empty"}" data-act="dtip" data-v="g:${gk}" title="${x ? esc(x.name) : ""}"><span>${["⚔", "🛡", "✦"][i]}</span>${x ? `<b>${g[gk]}</b>` : ""}</button>`; });
-    bot = `<div class="ud-row"><div class="ud-lab">Skills</div><div class="ud-ab">${act.map(slot).join("") || `<span class="ud-none">No skills learned</span>`}${pas.length ? `<span class="ud-sep"></span>${pas.slice(0, cap).map(mini).join("")}${pas.length > cap ? `<button class="ud-mini more" data-act="dtip" data-v="p:all">+${pas.length - cap}</button>` : ""}` : ""}</div></div>
-      <div class="ud-row"><div class="ud-lab">Items &amp; gear${src.rival && !src.scouted ? " · not scouted" : ""}</div><div class="ud-it">${cells.join("")}<span class="ud-sep"></span>${gear.join("")}</div></div>`;
+    const skHTML = `${act.map(slot).join("") || `<span class="ud-none">No skills</span>`}${pas.length ? `${pas.slice(0, cap).map(mini).join("")}${pas.length > cap ? `<button class="ud-mini more" data-act="dtip" data-v="p:all">+${pas.length - cap}</button>` : ""}` : ""}`;
+    bot = `<div class="ud-loadout">${skHTML}<span class="ud-sep"></span>${cells.join("")}<span class="ud-sep"></span>${gear.join("")}</div>`;
   } else if (m.kind === "castle") {
     const d = m.defences || {}, list = [d.walls ? DEFENCES.walls[d.walls - 1].name : null, d.tower ? DEFENCES.tower[d.tower - 1].name : null].filter(Boolean);
-    bot = `<div class="ud-row ban"><div><div class="ud-lab">Banner</div><img class="bico" alt="" src="${bannerURL(m.banner, color, 36, 48)}"></div><div><div class="ud-lab">Defences</div><div class="ud-def">${list.length ? list.map(n => `<span>${esc(n)}</span>`).join("") : `<span class="off">None built</span>`}</div></div></div>`;
+    bot = `<div class="ud-row ban"><img class="bico" alt="" src="${bannerURL(m.banner, color, 36, 48)}"><div class="ud-def">${list.length ? list.map(n => `<span>${esc(n)}</span>`).join("") : `<span class="off">No defences built</span>`}</div></div>`;
   } else {
     const note = m.kind === "unit" && UNITS[m.key] ? UNITS[m.key].note : m.kind === "summon" ? "Called by a Shaman. Fights for a short while." : m.kind === "totem" ? "Heals nearby friends until it falls." : "";
-    bot = `<div class="ud-note">${esc(note)}<br><span>Soldiers fight on their own, so there are no skills or items to watch.</span></div>`;
+    bot = `<div class="ud-note">${esc(note)}</div>`;
   }
   return `<div class="ud-top"><div class="ud-por" style="--c:${color}">${por}${m.lvl ? `<div class="ud-lv" id="udlv">${m.lvl}</div>` : ""}</div>
-    <div class="ud-id"><div class="ud-nm"><b>${esc(title)}</b><small>${role}</small>${src.follow != null && m.kind === "champ" ? (followIdx() === src.follow && replay.auto ? `<span class="ud-fol on">🎥 Following</span>` : `<button class="btn small ud-fol" data-act="rfollow" data-v="${src.follow}">🎥 Follow</button>`) : ""}</div><div class="ud-sub">${crestMark(m.pid, color, "bcrest", m.banner)}${esc(who)}<span class="ud-st" id="udst"></span></div>
+    <div class="ud-id"><div class="ud-nm"><b>${esc(title)}</b><span class="ud-who">${crestMark(m.pid, color, "bcrest", m.banner)}${esc(who)}</span><span class="ud-st" id="udst"></span>${src.follow != null && m.kind === "champ" ? (followIdx() === src.follow && replay.auto && replay.camLock !== "keep" ? `<span class="ud-fol on">🎥 Following</span>` : `<button class="ud-fol" data-act="rfollow" data-v="${src.follow}">🎥 Follow</button>`) : ""}</div>
     <div class="ud-bar" id="udbar"><i></i><span></span></div>${opts.actions || (src.xp && m.kind === "champ" ? `<div class="ud-xp" id="udxp" data-act="dtip" data-v="s:xp"><i></i><span></span></div>` : "")}</div></div>
     <div class="ud-stats">${dockStats(m)}</div>${bot}`;
 }
@@ -173,7 +173,7 @@ function tickReplay(ms) {
     if (replay.time >= replay.res.duration) { replay.time = replay.res.duration; replay.playing = false; if (!replay.done) { replay.done = true; const fin = () => { if (reportBack) leaveBattle(); else open("results"); }; const R0 = replay.res, board = () => standingsAnim(R0, fin); if (replay.reel) fin(); else if (!R0.awards) board(); else victoryCeremony(R0, board); } }
   }
   { const sdn = replay.res && replay.res.sudden, inArena = !!(sdn && replay.time >= sdn.t0); // sudden death always swings the camera to the arena once, even if the viewer was steering it themselves
-    if (inArena && !replay.sdCam) { replay.auto = true; replay.camMode = null; } replay.sdCam = inArena; }
+    if (inArena && !replay.sdCam) { replay.auto = true; replay.camLock = null; replay.camMode = null; } replay.sdCam = inArena; }
   if (replay.auto) autoCam();
   updateReplayUI();
 }
