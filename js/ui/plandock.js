@@ -22,7 +22,8 @@ function planSrc(p) {
   const none = () => ({ ready: true });
   if (p.t === "champ") {
     const v3 = heroV3Now(), b = v3 ? champBase(S.cls, balV5Now()) : CHAMP[S.cls], now = v3 ? champNowV3() : champNow(), c = CLASSES[S.cls];
-    return { m: { kind: "champ", key: "c-" + S.cls, cls: S.cls, lvl: level(), maxhp: now.hp, hp: now.hp, atk: now.atk, fatk: itemAtk(S.items), atype: heroTypes(S.cls, balV5Now())[0], armour: heroTypes(S.cls, balV5Now())[1], armor: b.armor, as: b.as, range: b.range, spd: b.spd, evade: 0,
+    const hp = Math.round(now.hp + itemHp(S.items)), spd = b.spd * ((S.gear && S.gear.charm >= 1) ? 1.15 : 1) + itemSpd(S.items);
+    return { m: { kind: "champ", key: "c-" + S.cls, cls: S.cls, lvl: level(), maxhp: hp, hp, atk: now.atk, fatk: itemAtk(S.items), atype: heroTypes(S.cls, balV5Now())[0], armour: heroTypes(S.cls, balV5Now())[1], armor: b.armor, as: b.as, range: b.range, spd, evade: 0,
       tree: v3 && S.tree ? treeRows(S.tree) : null, ranks: v3 ? {} : S.ranks, items: (S.items || []).filter(Boolean), gear: S.gear }, color: MY_COLOR, who: "You", title: c.name, role: c.role, ranks: v3 ? {} : S.ranks, cd: none };
   }
   if (p.t === "unit") {
@@ -39,7 +40,8 @@ function planSrc(p) {
     if (e && e.champ) { // a rival's hero: only its class is known, so show the class kit without ranks
       const h = rivalHeroData(r), cl = h ? h.cls : (e.key || "").replace("c-", "") || r.cls, c = CLASSES[cl]; if (!c) return null;
       const v3 = heroV3Now(), b = v3 ? champBase(cl, balV5Now()) : CHAMP[cl], L = h ? h.level : Math.max(1, r.lvl || DAY), rk = h ? h.ranks : { a1: 1, a2: 1, a3: 1, ult: 1 }, tree = h && h.tree && v3 ? treeRows(h.tree) : null;
-      return { m: { kind: "champ", key: "c-" + cl, cls: cl, lvl: L, maxhp: Math.round(b.hp * (v3 ? hpLvV3(L, lvlV2Now()) : 1 + .08 * (L - 1))), hp: Math.round(b.hp * (v3 ? hpLvV3(L, lvlV2Now()) : 1 + .08 * (L - 1))), atk: Math.round(b.atk * (v3 ? atkLvV3(L, lvlV2Now()) : 1 + .06 * (L - 1))), fatk: h ? itemAtk(h.items) : 0, atype: heroTypes(cl, balV5Now())[0], armour: heroTypes(cl, balV5Now())[1], armor: b.armor, as: b.as, range: b.range, spd: b.spd, evade: 0,
+      const rhp = Math.round(b.hp * (v3 ? hpLvV3(L, lvlV2Now()) : 1 + .08 * (L - 1)) + (h ? itemHp(h.items) : 0)), rspd = b.spd * ((h && h.gear && h.gear.charm >= 1) ? 1.15 : 1) + (h ? itemSpd(h.items) : 0);
+      return { m: { kind: "champ", key: "c-" + cl, cls: cl, lvl: L, maxhp: rhp, hp: rhp, atk: Math.round(b.atk * (v3 ? atkLvV3(L, lvlV2Now()) : 1 + .06 * (L - 1))), fatk: h ? itemAtk(h.items) : 0, atype: heroTypes(cl, balV5Now())[0], armour: heroTypes(cl, balV5Now())[1], armor: b.armor, as: b.as, range: b.range, spd: rspd, evade: 0,
         tree, ranks: rk, items: h ? h.items.filter(k => ITEMS[k]) : [], gear: h ? h.gear : {} }, color: r.color, who: r.name, title: c.name, role: "Rival hero", ranks: rk, cd: none, hideRanks: !h, scouted: !!h, rival: true };
     }
     if (e) { const b = UNITS[e.key]; if (!b) return null; const sim = UNIT_SIM[e.key] || {}, ty = UNIT_TYPES[e.key] || [], ut = unitUpTier(r.seen && r.seen.unitUp, e.key), st = unitStats({ type: e.key }, r.seen && r.seen.unitUp);

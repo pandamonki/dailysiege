@@ -67,3 +67,23 @@ test("auraV2: a battle where every hero carries all four aura items still runs",
     const b = runBattle(pl, c.seed, Object.assign({}, c.opts, { fast: true })); return b.meta.filter(m => m.kind === "champ").reduce((a, m) => a + (m.tel ? m.tel.healed : 0), 0); }; return { old: run(false), now: run(true) }; })()`);
   assert.ok(Number.isFinite(r.now) && Number.isFinite(r.old), JSON.stringify(r));
 });
+
+test("itemHp/itemAtk/itemSpd and itemDesc reflect ITEM_X (tuneV1) and meta records starting hero stats", () => {
+  const r = sim.run(`(() => {
+    const hp = itemHp(["vanguard"], "2026-12-01"), atk = itemAtk(["gauntlets"], "2026-12-01"), spd = itemSpd(["boots"], "2026-12-01");
+    const desc = itemDesc("vanguard", "2026-12-01");
+    const c = goldenCase(1), pl = JSON.parse(JSON.stringify(c.plans));
+    pl.forEach(p => { p.cls = "shaman"; p.level = 1; p.tree = emptyTree(); p.itemV5 = true; p.itemV6 = true; p.balV5 = true; p.lvlV2 = true; p.tuneV1 = true; });
+    pl[0].items = ["vanguard"];
+    const res = runBattle(pl, c.seed, Object.assign({}, c.opts, { fast: true, heroV3: true }));
+    const m = res.meta.find(x => x.pid === pl[0].pid && x.kind === "champ");
+    return { hp, atk, spd, desc, maxhp0: m.maxhp0, fhp: m.fhp, atk0: m.atk0, maxhpEnd: m.maxhp };
+  })()`);
+  assert.ok(Math.abs(r.hp - 299) < 1e-6, `vanguard hp ${r.hp}`);
+  assert.ok(Math.abs(r.atk - 13.8) < 1e-6, `gauntlets atk ${r.atk}`);
+  assert.ok(Math.abs(r.spd - 0.483) < 1e-6, `boots spd ${r.spd}`);
+  assert.match(r.desc, /\+299 health/);
+  assert.ok(Math.abs(r.maxhp0 - 839) < 1e-6, `starting shaman+vanguard maxhp0 ${r.maxhp0}`);
+  assert.ok(Math.abs(r.fhp - 299) < 1e-6, `fhp ${r.fhp}`);
+  assert.ok(Math.abs(r.atk0 - 25) < 1e-6, `atk0 ${r.atk0}`);
+});

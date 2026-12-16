@@ -89,16 +89,33 @@ const ITEM_DESC_V5 = {
   banner: "Aura: allies within 3 tiles deal 24% more damage.", standard: "Aura: allies within 3 tiles take 18% less damage.",
   mender: "Aura: heals allies within 3 tiles for 8 health per second.", pipe: "Aura: you and allies within 3 tiles take 50% less damage from enemy hero abilities and ultimates.",
 };
-// the attack damage a hero's items add on top of its own (flat items): shown in green beside the base damage
+// the stat bonuses a hero's flat items add on top of its own (scaled by ITEM_X from tuneV1)
+const itemScale = day => (day ? tuneV1For(day) : (typeof tuneV1Now === "function" ? tuneV1Now() : true)) ? ITEM_X : 1;
 const ITEM_ATK = { whetstone: 6, gauntlets: 12, daedalus: 12, rapier: 100 };
-const itemAtk = items => (items || []).reduce((a, k) => a + (ITEM_ATK[k] || 0), 0);
+const ITEM_HP = { jerkin: 100, hpring: 120, vanguard: 260 };
+const ITEM_SPD = { sandals: .2, boots: .42 };
+const itemAtk = (items, day) => { const ix = itemScale(day); return [...new Set(items || [])].reduce((a, k) => a + (k === "rapier" ? 100 : (ITEM_ATK[k] || 0) * ix), 0); };
+const itemHp = (items, day) => { const ix = itemScale(day); return [...new Set(items || [])].reduce((a, k) => a + (ITEM_HP[k] || 0) * ix, 0); };
+const itemSpd = (items, day) => { const ix = itemScale(day); return [...new Set(items || [])].reduce((a, k) => a + (ITEM_SPD[k] || 0) * ix, 0); };
 const atkSplit = (base, extra) => `<span class="batk">${Math.round(base)}</span>${extra ? `<span class="iatk">+${Math.round(extra)}</span>` : ""}`;
 // day: a replayed battle is described as it was fought
 // Aura items v2 (plans stamped auraV2, battles from AURA_V2_FROM; AURA_V2 in sim/battle.js): no aura is stronger than 30%, and Mender's Charms from several heroes do not stack
 let AURA_V2_FROM = "2026-11-27"; const auraV2For = d => String(d) >= AURA_V2_FROM;
 const ITEM_DESC_AURA2 = { pipe: "Aura: you and allies within 4 tiles take 30% less damage from enemy hero abilities and ultimates.", mender: "Aura: heals allies within 3 tiles for 5 health per second. Several Mender's Charms in range do not stack." };
+// Agency pass (tuneV1): stat items are ITEM_X (1.15x) stronger; show the real numbers in the shop and tooltips
+const ITEM_DESC_TUNE1 = {
+  whetstone: "+7 attack damage.", jerkin: "+115 health.", sandals: "+0.23 tiles a second move speed.",
+  buckler: "Blocks 3.5 damage from every normal hit you take.", boots: "+0.48 tiles a second move speed. Catch the fleeing, or run from the strong.",
+  gauntlets: "+14 attack damage.", ringprot: "Blocks 7 damage from every normal hit you take.",
+  hpring: "+138 health, and you regenerate 5 health every second.",
+  vanguard: "+299 health, and blocks 14 damage from every normal hit you take. Soldiers' blows barely scratch you.",
+  fang: "Heal for 14% of the damage you deal.", thornmail: "Reflects 17% of the damage you take from melee attackers.",
+  shiva: "Blocks 5.8 damage from every normal hit. When 2 or more foes are within 3 tiles: a freezing blast hits them for 140 damage and slows them 40% for 4s.",
+  daedalus: "+14 attack damage. Your attacks have a 25% chance to crit for 2.4x damage.",
+};
 const itemDesc = (k, day) => { const it = ITEMS[k]; if (!it) return ""; const d = day || (typeof isLive === "function" && isLive() ? liveClock().planDay : null);
   if ((!d || auraV2For(d)) && ITEM_DESC_AURA2[k]) return ITEM_DESC_AURA2[k];
+  if ((!d || tuneV1For(d)) && ITEM_DESC_TUNE1[k]) return ITEM_DESC_TUNE1[k];
   if ((!d || balV5For(d)) && ITEM_DESC_V7[k]) return ITEM_DESC_V7[k];
   if ((!d || itemsV6For(d)) && ITEM_DESC_V6[k]) return ITEM_DESC_V6[k];
   if (k === "antimagic" && (!d || shellV2For(d))) return it.descV2;

@@ -291,6 +291,7 @@ function runBattle(plans, seed, opts = {}) {
         if (its.has("evasion")) e.evade = 1 - (1 - (e.evade || 0)) * .8;
         if (HV3) { kit.setup(e, pl); e.hp = e.maxhp; }
         if (pl.blessing === "arcane") { e.maxhp *= BLESS_ARCANE_HP; e.hp = e.maxhp; }
+        e.maxhp0 = e.maxhp; e.atk0 = e.atk;
         p.champ = e;
       } else if (pc.kind === "unit") {
         if (pl.tuneV1 && pc.merc && UNITS[pc.type] && UNITS[pc.type].merc) { (p.mercLater = p.mercLater || []).push(pc); return; } // agency pass: mercenaries arrive MERC_ARRIVE seconds in
@@ -317,8 +318,8 @@ function runBattle(plans, seed, opts = {}) {
   });
   if (HV3) kit.postSetup();
   order.forEach(pid => { const b = P[pid].blessing; if (b && BLESSINGS[b]) log(`${nm(pid)} invokes ${BLESSINGS[b][0]}!`, pid === mePid ? "you" : ""); });
-  const meta = () => ents.map(e => ({ kind: e.kind, pid: e.pid, key: e.key, merc: !!e.merc, champ: e.kind === "champ", maxhp: e.maxhp, tile: e.kind === "castle" ? [Math.floor(e.y), Math.floor(e.x)] : null,
-    atk: e.atk, fatk: e.kind === "champ" ? (e.flatAtk || 0) : 0, range: e.range, as: e.as, spd: e.spd, armor: Math.min(.8, (e.armor || 0) + (e.dmgRed || 0)), atype: BV5 && e.kind === "champ" ? "hero" : e.atype || null, armour: BV5 && e.kind === "champ" ? "hero" : e.armour || null,
+  const meta = () => ents.map(e => ({ kind: e.kind, pid: e.pid, key: e.key, merc: !!e.merc, champ: e.kind === "champ", maxhp: e.maxhp, ...(e.maxhp0 != null ? { maxhp0: e.maxhp0 } : {}), tile: e.kind === "castle" ? [Math.floor(e.y), Math.floor(e.x)] : null,
+    atk: e.atk, ...(e.atk0 != null ? { atk0: e.atk0 } : {}), fatk: e.kind === "champ" ? (e.flatAtk || 0) : 0, fhp: e.kind === "champ" ? (e.flatHp || 0) : 0, range: e.range, as: e.as, spd: e.spd, armor: Math.min(.8, (e.armor || 0) + (e.dmgRed || 0)), atype: BV5 && e.kind === "champ" ? "hero" : e.atype || null, armour: BV5 && e.kind === "champ" ? "hero" : e.armour || null,
     lvl: e.kind === "champ" ? (e.lvl0 || 1) : (e.lvl || null), xp0: e.kind === "champ" ? (e.xp0 || 0) : null, lvlTo: e.kind === "champ" ? e.heroLvl : null, items: e.itemSet ? [...e.itemSet] : null, cls: e.cls || null, ranks: e.ranks0 || e.ranks || null, tree: e.tr0 || null, picks: e.picks || null, evade: e.evade || 0,
     ctier: e.kind === "castle" ? (P[e.pid].castleTier || 1) : null, banner: e.kind === "castle" ? (P[e.pid].banner || null) : null,
     gear: e.kind === "champ" ? (P[e.pid].gear || {}) : null, defences: e.kind === "castle" ? (P[e.pid].defences || {}) : null, heal: e.healer || e.healAmt || 0 }));

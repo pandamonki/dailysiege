@@ -69,10 +69,19 @@ function dockModel(k) {
   const role = m.kind === "champ" ? CLASSES[m.cls].role : m.kind === "castle" ? "Stronghold" : m.kind === "unit" ? "Soldier" : "Summon";
   return { R, m, color, who, title, role };
 }
+function heroLiveStats(k, m, time) {
+  if (m.kind !== "champ" || m.maxhp0 == null) return { maxhp: m.maxhp, atk: m.atk, lvl: m.lvl || 1 };
+  atkIndex();
+  const gained = (replay.lvlEv.get(k) || []).filter(e => e.t <= time).length;
+  const L0 = m.lvl || 1, L = L0 + gained, fh = m.fhp || 0, fa = m.fatk || 0;
+  const v2 = !!(replay && replay.res && replay.res.lvlV2);
+  const hpFn = m.tree ? (x => hpLvV3(x, v2)) : hpLv, atkFn = m.tree ? (x => atkLvV3(x, v2)) : atkLv;
+  return { lvl: L, maxhp: (m.maxhp0 - fh) * (hpFn(L) / hpFn(L0)) + fh, atk: (m.atk0 - fa) * (atkFn(L) / atkFn(L0)) + fa };
+}
 function dockStats(m) {
-  const S = (id, ic, v, sub = "") => `<button class="ud-stat" data-act="dtip" data-v="s:${id}"><em>${ic}</em><b>${v}</b>${sub ? `<small>${sub}</small>` : ""}</button>`;
+  const S = (id, ic, v, sub = "", eid = "") => `<button class="ud-stat"${eid ? ` id="${eid}"` : ""} data-act="dtip" data-v="s:${id}"><em>${ic}</em><b>${v}</b>${sub ? `<small>${sub}</small>` : ""}</button>`;
   if (m.kind === "totem") return S("heal", "✚", `${Math.round(m.heal)}/s`) + S("arm", "🛡", ARMOUR_TYPES[m.armour] || "Medium");
-  return (m.kind === "unit" && m.heal ? S("heal", "✚", Math.round(m.heal), "per pulse") : S("atk", "⚔", m.fatk ? atkSplit(m.atk - m.fatk, m.fatk) : Math.round(m.atk), m.atype ? ATK_TYPES[m.atype].name : "")) + S("arm", "🛡", ARMOUR_TYPES[m.armour] || "–", Math.round(m.armor * 100) + "%") + S("as", "⏱", m.as.toFixed(2) + "s")
+  return (m.kind === "unit" && m.heal ? S("heal", "✚", Math.round(m.heal), "per pulse") : S("atk", "⚔", m.fatk ? atkSplit(m.atk - m.fatk, m.fatk) : Math.round(m.atk), m.atype ? ATK_TYPES[m.atype].name : "", "udatk")) + S("arm", "🛡", ARMOUR_TYPES[m.armour] || "–", Math.round(m.armor * 100) + "%") + S("as", "⏱", m.as.toFixed(2) + "s")
     + S("rng", "➶", m.range > 1.5 ? m.range.toFixed(1) : "Melee") + (m.kind === "castle" || m.spd === 0 ? "" : S("spd", "👢", m.spd.toFixed(2)))
     + (m.evade ? S("evd", "≋", Math.round(m.evade * 100) + "%")  : m.lvl && m.kind === "champ" ? `<button class="ud-stat" id="udlvl" data-act="dtip" data-v="s:lvl"><em>★</em><b>Level ${m.lvl}</b></button>` : "");
 }
@@ -124,14 +133,15 @@ function updateInspector() {
   if (replay.inspectKey !== k) { box.innerHTML = dockHTML(replaySrc(k)); replay.inspectKey = k; replay.dockK = k; replay.tip = null; replay.inspectLvl = null; }
   const f = replayFrameAt(replay.time), b = k * 4, hp = b < f.d.length ? f.d[b + 2] : 0, fl = b < f.d.length ? f.d[b + 3] : 1, dead = fl & 1;
   const friendly = m.pid === R.me || !!((f.al >> R.order.indexOf(m.pid)) & 1);
-  const bar = document.getElementById("udbar"); bar.firstChild.style.width = `${Math.max(0, Math.min(1, hp / m.maxhp)) * 100}%`; bar.className = "ud-bar" + (friendly ? "" : " bad");
-  bar.lastChild.textContent = dead ? (m.kind === "castle" ? "Destroyed" : "Fallen") : `${Math.round(hp)} / ${Math.round(m.maxhp)}`;
+  const ls = heroLiveStats(k, m, replay.time), maxhp = m.kind === "champ" ? Math.max(ls.maxhp, hp) : m.maxhp;
+  const bar = document.getElementById("udbar"); bar.firstChild.style.width = `${Math.max(0, Math.min(1, hp / maxhp)) * 100}%`; bar.className = "ud-bar" + (friendly ? "" : " bad");
+  bar.lastChild.textContent = dead ? (m.kind === "castle" ? "Destroyed" : "Fallen") : `${Math.round(hp)} / ${Math.round(maxhp)}`;
   const st = []; if (fl & 2) st.push("Stunned"); if (fl & 16) st.push("Slowed"); if (fl & 32) st.push("Shielded"); if (fl & 4) st.push("Invulnerable"); if (fl & 8) st.push("Hidden");
   document.getElementById("udst").textContent = st.join(" · ");
   if (m.kind === "champ") {
-    atkIndex(); const gained = (replay.lvlEv.get(k) || []).filter(e => e.t <= replay.time), L = (m.lvl || 1) + gained.length;
+    const L = ls.lvl;
     { const xs = xpState(k, m, replay.time), xb = document.getElementById("udxp"); if (xb) { xb.firstChild.style.width = (xs.max ? 100 : Math.min(100, xs.x / xs.n * 100)) + "%"; xb.lastChild.textContent = xs.max ? "Max level" : `XP ${Math.floor(xs.x)} / ${xs.n}`; xb.classList.toggle("gain", replay.time - xs.t < 1.2 && xs.a > 0); } }
-    if (replay.inspectLvl !== L) { const first = replay.inspectLvl == null; replay.inspectLvl = L; if (!first && !m.tree) { replay.inspectKey = null; return updateInspector(); } const lv = document.getElementById("udlv"); if (lv) lv.textContent = L; const sl = document.querySelector("#udlvl b"); if (sl) sl.textContent = "Level " + L; }
+    if (replay.inspectLvl !== L) { const first = replay.inspectLvl == null; replay.inspectLvl = L; if (!first && !m.tree) { replay.inspectKey = null; return updateInspector(); } const lv = document.getElementById("udlv"); if (lv) lv.textContent = L; const sl = document.querySelector("#udlvl b"); if (sl) sl.textContent = "Level " + L; const sa = document.querySelector("#udatk b"); if (sa) sa.innerHTML = m.fatk ? atkSplit(ls.atk - m.fatk, m.fatk) : Math.round(ls.atk); }
     box.querySelectorAll(".ud-sl[data-ab], .ud-sl[data-it]").forEach(el => { const key = el.dataset.ab || "i:" + el.dataset.it, c = cdState(k, key, replay.time), o = el.lastElementChild.className === "ud-cd" ? el.lastElementChild : el.querySelector(".ud-cd"); if (!o) return;
       o.hidden = !(c.left || c.used); el.classList.toggle("cool", !!(c.left || c.used)); if (c.used) { o.textContent = "USED"; o.className = "ud-cd used"; o.style.removeProperty("--p"); }
       else if (c.left) { o.textContent = Math.ceil(c.left); o.className = "ud-cd"; o.style.setProperty("--p", Math.round((1 - c.left / c.max) * 100) + "%"); } });
