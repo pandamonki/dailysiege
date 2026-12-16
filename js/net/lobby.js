@@ -47,7 +47,7 @@ function syncLobby() {
   if (inLobby()) { if (!S || !S.lobbyPrep) enterLive(); LIVE.wasLobby = true; renderLobby(); return; }
   if (el) el.remove();
   if (LIVE.wasLobby) { LIVE.wasLobby = false;
-    if (isLive() && S && S.lobbyPrep) { rollover(); refreshLiveWorld(); sanitizePlace(); home(); queueSave(true); sheet = { type: "lineup" }; render(); toast("Registration is closed. The war begins: Day 1 planning is open!"); } }
+    if (isLive() && S && S.lobbyPrep) { rollover(); refreshLiveWorld(); sanitizePlace(); ensureDaySnap(true); home(); queueSave(true); sheet = { type: "lineup" }; render(); toast("Registration is closed. The war begins: Day 1 planning is open!"); } }
 }
 function hostUid() { const c = LIVE.config || {}; if (c.host) return c.host; const l = lobbyLords()[0]; return l ? l[0] : null; }
 function hostLabel() { const h = hostUid(); return !h ? "your host" : h === LIVE.uid ? "you" : nameOf(h); }

@@ -22,6 +22,7 @@ function refreshLiveWorld() {
 }
 function payDays(ck) { // base pay once per day; spoils, catch-up, gold transfers and unit health once per battle, even if the result arrives late
   if (!S.paid) { S.paid = {}; for (let d = ck.week; d < S.day; d = addDays(d, 1)) { const b = LIVE.battles[d]; S.paid[d] = b && b.at < PAGE_T0 ? 2 : 1; } }
+  const g0 = S.gold;
   let changed = false;
   for (let d = ck.week; d < ck.planDay; d = addDays(d, 1)) {
     const st = S.paid[d] || 0, b = LIVE.battles[d];
@@ -42,6 +43,7 @@ function payDays(ck) { // base pay once per day; spoils, catch-up, gold transfer
     } else S.paid[d] = 1;
     changed = true;
   }
+  if (changed && S.daySnap && S.daySnap._tag === S.day) S.daySnap.gold = (S.daySnap.gold || 0) + (S.gold - g0);
   return changed;
 }
 function rollover() {
@@ -74,7 +76,7 @@ function enterLive() {
   if (S) (S.owned || []).forEach(u => { u.hp = 1; }); // soldiers always start planning at full health
   resolveBattles(); // works out any missed battles first, so overnight results reach the rollover
   const changed = rollover();
-  refreshLiveWorld(); sanitizePlace();
+  refreshLiveWorld(); sanitizePlace(); ensureDaySnap(changed);
   if (changed) queueSave(true);
   return true;
 }
@@ -82,7 +84,7 @@ function enterPractice() {
   if (PRACTICE_S) S = PRACTICE_S;
   else { try { S = JSON.parse(localStorage.getItem(STORE)) || freshState(); } catch (e) { S = freshState(); } migrateS(S); }
   PRACTICE_S = S; DAY = practiceDay(); MY_COLOR = YOU_COLOR; MY_NAME = "You";
-  setupPractice(); sanitizePlace(); ensureDip();
+  setupPractice(); sanitizePlace(); ensureDip(); ensureDaySnap(false);
 }
 function setMode(m) {
   if (gameMode === "practice") PRACTICE_S = S; else if (S && S.week) LIVE_S = S;
@@ -157,7 +159,7 @@ function liveChanged() {
   if (gameMode === "friends" && isLive()) {
     if (!LIVE.stateLoaded) { if (enterLive()) home(); }
     else { const before = S.day; resolveBattles(); const rolled = rollover(); if (!rolled && S.day === liveClock().planDay && payDays(liveClock())) { const hs = heroState(LIVE.uid, liveClock().week, liveClock().planDay); queueSave(true); }
-      if (S.day === liveClock().planDay) { const hs2 = heroState(LIVE.uid, liveClock().week, liveClock().planDay); if (S.lvl !== hs2.lvl || S.xp !== hs2.xp) { S.lvl = hs2.lvl; S.xp = hs2.xp; queueSave(true); } } refreshLiveWorld(); sanitizePlace(); if (S.day !== before) queueSave(true); }
+      if (S.day === liveClock().planDay) { const hs2 = heroState(LIVE.uid, liveClock().week, liveClock().planDay); if (S.lvl !== hs2.lvl || S.xp !== hs2.xp) { S.lvl = hs2.lvl; S.xp = hs2.xp; if (S.daySnap && S.daySnap._tag === S.day) { S.daySnap.lvl = S.lvl; S.daySnap.xp = S.xp; } queueSave(true); } } refreshLiveWorld(); sanitizePlace(); ensureDaySnap(rolled || S.day !== before); if (S.day !== before) queueSave(true); }
     const newest = unseenBattle();
     if (newest && mode === "plan" && (!sheet || AUTO_POPS.includes(sheet.type)) && LIVE.stateLoaded && LIVE.namesLoaded) { yieldToReport(); openReportFor(newest); return; }
   }

@@ -60,7 +60,7 @@ const HELP = {
   sealed: ["Orders sealed", "Your orders are locked in for dusk. You can still draft new orders any time before the timer ends."],
   uorder: ["Unit orders", "Legacy battle setting. In current wars, placement on the map sets Guard vs Front."],
   rival: ["Rival castle", "Intel from yesterday's battle. Scout their army and hero from replays to plan your attack or alliance."],
-  unit: ["Soldier", "Inspect stats, train with gold, move on the map, or send back to reserve."],
+  unit: ["Soldier", "Inspect stats, upgrade, move on the map, send back to barracks, or dismiss. Soldiers bought this planning phase refund in full; older soldiers sell for 25%."],
   trap: ["Trap", "Permanent trap that fires once every battle. Move it or sell it for half price from the map."],
   wall: ["Wall", "Blocks everyone — enemies chop through or walk around, and your units route around gaps. Siege engines smash straight through. Turn or sell for half price; rebuilds free each day."],
   wars: ["Your wars", "Play multiple wars at once, each on its own schedule. Tap Open to switch, paste an invite link to join, or host a new war."],
@@ -73,7 +73,7 @@ const HELP = {
     ["Daily income", "Start Day 1 with 400g. Earn 280g after Day 1 (+40g each day), plus +90g/day for a Fortress or +170g/day for a Citadel."],
     ["Extras", "Kill spoils, contracts, dowries, and catch-up gold for the bottom of the board are added after battle. Promised bids and offers are held in reserve."],
   ]],
-  day: ["The war", "Seven daily battles. Each day you spend gold, place your army, and seal your orders before the countdown ends."],
+  day: ["The war", "Seven daily battles. Each day you spend gold, place your army, and seal your orders before the countdown ends. Use Reset plan on the bottom right of the map to revert all changes made this planning phase."],
   board: ["Leaderboard", [
     ["Placement", "1 point per place (last scores 1, 1st scores one per lord) plus 1 for winning."],
     ["Bonuses", "+1 for longest hill hold, +2 per ally betrayed whose bomb goes off, plus contracts (+1, +2, or +3). Days 5–7 count 1.5× on placement and hill. Hero kills and castles razed pay bonus gold instead of points."],

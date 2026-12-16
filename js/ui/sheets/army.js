@@ -12,10 +12,15 @@ function unitSheet(id) {
 }
 function sellUnitSheet(id) {
   const u = findUnit(id); if (!u) return head(null, "Sell soldier", "") + `<div class="body"><p class="muted">That soldier is gone.</p><div class="row"><button class="btn" data-act="usellno">Close</button></div></div>`;
-  const b = UNITS[u.type], gold = unitSellPrice(u);
-  return head(spriteURL(u.type), `Sell ${b.name}?`, `Refunds +${gold} gold`) + `<div class="body">
-    <p>Are you sure you want to dismiss this <b>${esc(b.name)}</b> for <b>+${gold}g</b>? Your unit-type upgrades are kept.</p>
-    <div class="row"><button class="btn" data-act="usellno">Cancel</button><button class="btn wax" data-act="usell" data-v="${u.id}" ${dis()}>Sell · +${gold}g</button></div></div>`;
+  const b = UNITS[u.type], gold = unitSellPrice(u), full = isSameDayUnit(u);
+  return head(spriteURL(u.type), full ? `Refund ${b.name}?` : `Sell ${b.name}?`, full ? `Full same-day refund · +${gold} gold` : `Refunds +${gold} gold`) + `<div class="body">
+    <p>${full ? `Recruited this planning phase: dismiss this <b>${esc(b.name)}</b> for a full <b>+${gold}g</b> refund?` : `Are you sure you want to dismiss this <b>${esc(b.name)}</b> for <b>+${gold}g</b>? Your unit-type upgrades are kept.`}</p>
+    <div class="row"><button class="btn" data-act="usellno">Cancel</button><button class="btn wax" data-act="usell" data-v="${u.id}" ${dis()}>${full ? "Refund" : "Sell"} · +${gold}g</button></div></div>`;
+}
+function resetPlanSheet() {
+  return head(null, "Reset today's plan?", "Back to the start of this planning phase") + `<div class="body">
+    <p>Revert all purchases, upgrades, skill points, placements, and orders made during today's planning phase?</p>
+    <div class="row"><button class="btn" data-act="close">Cancel</button><button class="btn wax" data-act="resetplan" ${dis()}>Reset plan</button></div></div>`;
 }
 function trapSheet(id) {
   const t = findTrap(id), d = t.type === "tower" ? { ...UNITS[towerKey(t)], cost: towerSpent(towerKey(t)) } : TRAPS[t.type];
