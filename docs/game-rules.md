@@ -198,11 +198,8 @@ practice games always stamp all of them (`js/sim/plans.js`).
   4 seconds after the danger has passed.
 - **Hero stance:** sets when the hero alone goes home to heal (aggressive 12%, skirmish 30%, cautious 45% health).
   Soldiers never retreat on their own. Mage and Archer heroes take a short step back when a melee fighter hits them.
-- **Combat groups:** what the hero, melee, ranged and healers go for first within their reach.
-- **Reach is fixed** (no setting): melee fighters, heroes included, stop for an enemy within 2 tiles, ranged fighters within 3
-  (`ENGAGE_MELEE`, `ENGAGE_RANGED` in `js/sim/battle.js`). Anyone who is struck answers the attacker (up to 4 tiles). Once a
-  fighter is fighting an army (its current target's lord, or whoever just struck it), it may pick any fighter of that army within
-  5 tiles (`ENGAGED_R`) by its combat group's priorities. Otherwise it follows its lord's targets and plans.
+- **Combat groups:** what the hero, melee, ranged and healers go for first within their reach (Hero, Melee, and Ranged can also prioritise **Enemy castle**, locking onto the target castle within 5 tiles or weapon range + 1.5).
+- **Reach and order commitment:** melee fighters, heroes included, stop for an enemy within 2 tiles, ranged fighters within 3 (`ENGAGE_MELEE`, `ENGAGE_RANGED` in `js/sim/battle.js`). Anyone who is struck answers the attacker (up to 4 tiles) unless already swinging at an enemy in range (or swinging at a castle under a Siege plan or 1st-priority Enemy castle). Once a fighter is fighting its target army, it may pick any fighter of that army within 5 tiles (`ENGAGED_R`) by its combat group's priorities. Front armies stick tightly to their chosen target and Front plan: passing third-party lords only stop them within 1.5 tiles (`THIRD_PARTY_REACH`), Siege and non-hero Hero Hunt only stop within 1.2 tiles (`SIEGE_REACH`), Hold the Hill marches straight to the hill until arriving, and Front armies do not chase third-party runners or divert to passing non-target castles.
 - From 19 Nov an enemy siege engine within 3 tiles of a castle becomes the first target of that castle's defenders.
 - Before 20 Nov: a "heading", up to 5 if-then battle commands, and per-soldier orders (escort, attack a lord). These
   only apply to replays of older battles.
@@ -226,6 +223,7 @@ Practice and real wars use these rules from the 26 Nov battle (`ZONE_V1_FROM` in
   them, the lord just above you on the board. The targets carry over to the next day (`pickReset` keeps them), but each day they
   must be confirmed before sealing: the Strategy tab says they were kept from yesterday with a Keep these targets button, and any
   change to them counts as confirming. The map draws the route to the first target, then fainter lines on to the second and third.
+  Each rival on the target list (and rival castle sheet) shows compact scouting hints from yesterday's public battle and map position (e.g., **Razed you** / **Hit you**, yesterday's build such as **Siege**, **Fortress**, **Hero carry**, **Swarm**, or **Hill**, and **Neighbour** for direct flank neighbours).
 - **The Front's plan:** Assault (fights what it meets), Siege (slips past armies to the castle), Hero hunt (heroes first) or Hold
   the hill (takes the hill and holds it until 2:00, then marches on the target). Front plans only guide movement and target choice;
   there is no counter damage bonus between plans.
@@ -322,6 +320,10 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - Hero kills, unit kills, and castles razed do not award leaderboard points; instead they pay bonus gold (`25 + 5 × hero level` per hero slain, 5% of unit cost per bought soldier/tower/mercenary slain, `125g` per castle razed, plus top-3 leaderboard bounties: full doubled bounty for razing their keep and 1/3rd for slaying their hero) to strengthen your army for later battles.
 
 ## Screens
+
+- **Tavern (Betting & Mercenaries):** Accessible via the Tavern icon below Shop from Day 1 (`js/config/bets.js`, `js/ui/sheets/camp.js`).
+  - **Betting:** Wager in 25g steps (no cap beyond available gold) on **Day Winner** and/or **First Knocked Out** (cannot bet on yourself to be knocked out first). Odds are 2.5× on Day 1; from Day 2 onward, the top 3 favourites pay under 2× (`1.4×`, `1.6×`, `1.8×`) and underdogs scale from `2.2×` up to `6.0×`. All wagers are revealed publicly on the pre-battle replay screen, and winning payouts settle at the end of the battle.
+  - **Mercenaries:** Before Day 4 the tavern has no mercenaries in town yet; from Day 4 onward, mercenaries drawn by the bloodshed stay at the tavern offering sealed-bid hire.
 
 - Watch replay and Highlights: the battle is fought again on the phone, which takes about a second, so it is done in the background while the
   report is on screen and kept for the button. If it is not ready, a "Preparing the battle…" note appears at once while it runs.

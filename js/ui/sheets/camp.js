@@ -1,20 +1,44 @@
-// Mercenary camp: sealed bids for sell-sword groups, open from day 4
+// Tavern: two tabs — Betting (rank-based wagers on Day Winner & First Knocked Out) and Mercenaries (sealed bids from Day 4).
+
 const mercOpen = () => !!S && (isLive() ? liveClock().dayNo : DAY) >= MERC_DAY;
 const mercDocOf = k => { if (isLive()) { const ck = liveClock(), b = LIVE.battles[addDays(ck.planDay, -k)]; return b && b.week === ck.week ? b : null; } const h = (S.mercHist || {})[DAY - k]; return h ? { mercs: h } : null; };
 const mercWait = id => mercCool(id, null, mercDocOf);
 const myBids = () => Object.entries(S.bids || {}).filter(([id, b]) => b.day === planDayKey() && MERCS[id]);
 const bidsReserved = () => myBids().reduce((a, [, b]) => a + b.gold, 0);
-const mercV2Now = () => (typeof isLive === "function" && isLive() ? mercV2For(liveClock().planDay) : true); // practice always uses the headliner camp
+const mercV2Now = () => (typeof isLive === "function" && isLive() ? mercV2For(liveClock().planDay) : true);
 const mercDayNo = () => (isLive() ? liveClock().dayNo : DAY);
 const mercToday = () => mercRoster(mercDayNo(), mercWait);
-const mercSeenKey = () => (mercV2Now() ? "d" + planDayKey() : isLive() ? liveClock().week : "p"); // the headliner camp announces itself every day, the old camp once a week
-const mercDue = () => !!S && !S.lobbyPrep && mercOpen() && !S.mercIntro && S.mercSeen !== mercSeenKey(); // the camp pops up once, the day it is introduced; after that the Noticeboard and the Camp button announce each new headliner
-// the amount shown on the bid stepper: what you are about to bid (your bid, else the group's minimum, until you change it)
+const mercSeenKey = () => (mercV2Now() ? "d" + planDayKey() : isLive() ? liveClock().week : "p");
+const mercDue = () => !!S && !S.lobbyPrep && mercOpen() && !S.mercIntro && S.mercSeen !== mercSeenKey();
 const mercDraft = k => { const d = sheet && sheet.bidDraft && sheet.bidDraft[k]; if (d != null) return d; const b = (S.bids || {})[k]; return b && b.day === planDayKey() ? b.gold : mercMin(k, mercV2Now()); };
 function bidSummary() { const b = myBids(); return b.length ? b.map(([id, x]) => `${MERCS[id].name} ${x.gold}g`).join(", ") : ""; }
 const mercSprites = m => Object.entries(m.units.reduce((a, t) => { a[t] = (a[t] || 0) + 1; return a; }, {})).map(([t, n]) => `<span class="munit"><img alt="" src="${spriteURL(t)}">${n > 1 ? "×" + n : ""}</span>`).join("");
-// a group's fighters, with the stats the battle uses
 const mercTotal = (m, k) => m.units.reduce((a, t) => a + UNITS[t][k], 0);
+
+// ---- Tavern betting helpers ----
+function myBets() {
+  const today = planDayKey(), src = (S && S.bets) || {}, out = {};
+  for (const m of BET_MARKET_KEYS) {
+    const b = src[m];
+    if (b && b.day === today && b.pid && b.gold >= BET_STEP) out[m] = b;
+  }
+  return out;
+}
+function myBetsCount() { return Object.keys(myBets()).length; }
+function betsReserved() { return Object.values(myBets()).reduce((a, b) => a + (b.gold || 0), 0); }
+function betBoardData() {
+  const rows = boardRows().slice().sort((a, b) => b.pts - a.pts || b.lvl - a.lvl);
+  const anyPts = rows.some(r => r.pts > 0);
+  const n = rows.length;
+  return rows.map((r, i) => ({ ...r, rank: anyPts ? i + 1 : 0, n }));
+}
+function betDraftStake(market) {
+  const d = sheet && sheet.betStake && sheet.betStake[market];
+  if (d != null && d >= BET_STEP) return d;
+  const cur = myBets()[market];
+  return cur ? cur.gold : BET_STEP;
+}
+
 function mercStatsHTML(m, id) {
   const cnt = m.units.reduce((a, t) => { a[t] = (a[t] || 0) + 1; return a; }, {});
   return `<div class="mstats">${Object.entries(cnt).map(([t, n]) => { const u = UNITS[t], sm = UNIT_SIM[t];
@@ -23,9 +47,76 @@ function mercStatsHTML(m, id) {
       <div class="stats">${IC.hp(u.hp)} ${IC.atk(u.atk)}<span class="muted">${esc(role)}${sm.regen ? " · heals itself" : ""}${sm.lifesteal ? " · drains life" : ""}</span></div>
       ${typeInfo(UNIT_TYPES[t], "m-" + id + "-" + t)}</div></div>`; }).join("")}</div>`;
 }
-// the headliner camp: a wide card for today's new group, three regular tiles below it, and the chosen group's details and bid
-function campSheet() {
-  if (!mercV2Now()) return campSheetV1();
+
+function bettingTabHTML() {
+  const mkt = BET_MARKETS[sheet.bm] ? sheet.bm : "winner";
+  const mInfo = BET_MARKETS[mkt];
+  const rows = betBoardData(), n = rows.length;
+  const active = myBets(), curBet = active[mkt] || null;
+  const eligible = rows.filter(r => !(mkt === "firstout" && r.me));
+  const pickId = (sheet.bpick && sheet.bpick[mkt] && eligible.some(r => r.id === sheet.bpick[mkt]))
+    ? sheet.bpick[mkt]
+    : (curBet && eligible.some(r => r.id === curBet.pid) ? curBet.pid : (eligible[0] && eligible[0].id));
+  const picked = rows.find(r => r.id === pickId) || null;
+  const stake = betDraftStake(mkt);
+  const pickOdds = picked ? betOdds(picked.rank, n, mkt) : 2.5;
+  const payout = betPayout(stake, pickOdds);
+  const activeSummary = BET_MARKET_KEYS.filter(k => active[k]).map(k => {
+    const b = active[k], r = rows.find(x => x.id === b.pid);
+    const od = betOdds(r ? r.rank : 0, n, k);
+    return `<div class="tv-slip"><span><b>${esc(BET_MARKETS[k].short)}:</b> ${esc(r ? r.name : "A lord")} · ${b.gold}g @ ${betOddsLabel(od)} → <b>${betPayout(b.gold, od)}g</b></span><button class="btn small" data-act="bclear" data-v="${k}" ${dis()}>Clear</button></div>`;
+  }).join("");
+
+  const list = rows.map(r => {
+    const blocked = mkt === "firstout" && r.me;
+    const od = betOdds(r.rank, n, mkt);
+    const on = !blocked && r.id === pickId;
+    const backed = curBet && curBet.pid === r.id;
+    const hot = od >= 3.0;
+    return `<button type="button" class="tv-row${on ? " on" : ""}${backed ? " backed" : ""}${blocked ? " blocked" : ""}" data-act="bpick" data-k="${mkt}" data-v="${esc(r.id)}" ${blocked ? "disabled" : ""}>
+      <span class="tv-rk">${r.rank ? "#" + r.rank : "—"}</span>
+      <img class="bmini" alt="" src="${bannerURL(r.banner, r.color, 40, 52)}">
+      <span class="tv-who"><b>${esc(r.name)}${r.me ? " (You)" : ""}</b><small>${blocked ? "Can't bet on yourself" : backed ? `Backed · ${curBet.gold}g` : r.rank ? `${r.pts} pts` : "Day 1 · even odds"}</small></span>
+      <span class="tv-odds${hot ? " hot" : ""}">${betOddsLabel(od)}</span>
+    </button>`;
+  }).join("");
+
+  const freeRoom = avail() + (curBet ? curBet.gold : 0);
+  const canPlace = !S.locked && picked && stake >= BET_STEP && stake <= freeRoom;
+  const sameAsCur = curBet && picked && curBet.pid === picked.id && curBet.gold === stake;
+
+  const bar = picked ? abar(`
+    <span class="stepper qty">
+      <button class="btn small" data-act="bstep" data-k="${mkt}" data-v="-1" ${dis(stake <= BET_STEP)} aria-label="Bet 25 less">−</button>
+      <b>${stake}g</b>
+      <button class="btn small" data-act="bstep" data-k="${mkt}" data-v="1" ${dis(stake + BET_STEP > freeRoom)} aria-label="Bet 25 more">+</button>
+    </span>
+    <span class="tv-pay">Pays <b>${payout}g</b></span>
+    ${sameAsCur
+      ? `<button class="btn" data-act="bclear" data-v="${mkt}" ${dis()}>Cancel bet</button>`
+      : `<button class="btn wax" data-act="bsubmit" data-k="${mkt}" data-v="${esc(picked.id)}" ${dis(!canPlace)}>${curBet ? "Update bet" : "Place bet"}</button>`}
+  `) : "";
+
+  return `
+    <div class="tv-mbar">
+      <button type="button" class="btn small ${mkt === "winner" ? "wax" : ""}" data-act="bmkt" data-v="winner">Day Winner</button>
+      <button type="button" class="btn small ${mkt === "firstout" ? "wax" : ""}" data-act="bmkt" data-v="firstout">First Knocked Out</button>
+    </div>
+    <p class="muted">${esc(mInfo.note)} All wagers are revealed publicly when the battle begins. Bet in ${BET_STEP}g steps — no cap beyond your gold.</p>
+    ${activeSummary ? `<div class="sec tight"><h3>Your wagers today</h3>${activeSummary}</div>` : ""}
+    <div class="tv-list">${list}</div>
+    ${bar}`;
+}
+
+function mercsTabHTML() {
+  if (!mercOpen()) {
+    return `<div class="sec tv-empty">
+      <h3>No mercenaries in town yet</h3>
+      <p>The tavern tables are quiet for now. Once the fighting heats up on <b>Day ${MERC_DAY}</b>, sell-swords drawn by your battles and bloodshed will arrive in town and stay at the tavern, offering their services to the highest bidder.</p>
+      <p class="muted">Currently Day ${mercDayNo()} of 7 · Place wagers on the <b>Betting</b> tab while you wait.</p>
+    </div>`;
+  }
+  if (!mercV2Now()) return campSheetV1Body();
   const today = planDayKey(), R = mercToday(), pick = [R.head, ...R.tiles].includes(sheet.pick) ? sheet.pick : R.head, myBid = id => { const b = (S.bids || {})[id]; return b && b.day === today ? b.gold : 0; };
   const hm = MERCS[R.head], hb = myBid(R.head);
   const headCard = `<button class="mhead${pick === R.head ? " on" : ""}" data-act="mpick" data-v="${R.head}" aria-label="${esc(hm.name)}">
@@ -38,21 +129,33 @@ function campSheet() {
   const draft = mercDraft(pick), lo = mercMin(pick, true);
   const bidBar = wait ? "" : abar(`<span class="stepper qty"><button class="btn small" data-act="mstep" data-k="${pick}" data-v="-1" ${dis(draft <= lo)} aria-label="Bid 10 less">−</button><b>${draft}g</b><button class="btn small" data-act="mstep" data-k="${pick}" data-v="1" ${dis()} aria-label="Bid 10 more">+</button></span>${mine && mine === draft ? `<button class="btn" data-act="mclear" data-k="${pick}" ${dis()}>Withdraw ${mine}g bid</button>` : `<button class="btn wax" data-act="msubmit" data-k="${pick}" ${dis()}>${mine ? `Change bid to ${draft}g` : `Place bid · ${draft}g`}</button>`}`);
   const bid = myBids()[0];
-  return head(null, "Mercenary Camp", "Sealed bids · one group a day") + `<div class="body">
-    ${sheet.news ? `<p class="note gold"><b>New in the camp today: the ${esc(hm.name)}!</b> ${R.head === MERC_HEAD[0] ? "The mercenaries were drawn by all your bloodshed and now offer their services to the highest bidder." : "A stronger band arrives every day until the week ends."}</p>` : ""}
+  return `
+    <p class="note gold"><b>Mercenaries have arrived at the tavern!</b> ${R.head === MERC_HEAD[0] ? "Drawn by your battles and bloodshed, sell-swords are staying at the local tavern offering their services to the highest bidder." : `Today's new band is the ${esc(hm.name)} — stronger bands arrive every day.`}</p>
     ${bid ? `<p class="muted">Your bid: <b>${esc(MERCS[bid[0]].name)}, ${bid[1].gold}g</b></p>` : ""}
-    ${headCard}<div class="ugrid shopg mtiles">${tiles}</div>${det}${bidBar}</div>`;
+    ${headCard}<div class="ugrid shopg mtiles">${tiles}</div>${det}${bidBar}`;
 }
-function campSheetV1() {
-  const today = planDayKey(), news = sheet.news, bids = myBids().length;
+
+function campSheetV1Body() {
+  const today = planDayKey(), bids = myBids().length;
   const card = ([id, m]) => { const wait = mercWait(id), b = (S.bids || {})[id], mine = b && b.day === today ? b.gold : 0;
     return `<div class="mcard${wait ? " cool" : ""}"><div class="spread"><b>${esc(m.name)}</b><span class="chip"><i class="coin"></i> from ${mercMin(id, false)}</span></div>
       <p class="muted">${esc(m.note)}</p>
-      <div class="mrow">${m.units.reduce((a, t) => { a[t] = (a[t] || 0) + 1; return a; }, {}) && Object.entries(m.units.reduce((a, t) => { a[t] = (a[t] || 0) + 1; return a; }, {})).map(([t, n]) => `<span class="munit"><img alt="" src="${spriteURL(t)}">${n > 1 ? "×" + n : ""}</span>`).join("")}</div>
+      <div class="mrow">${Object.entries(m.units.reduce((a, t) => { a[t] = (a[t] || 0) + 1; return a; }, {})).map(([t, n]) => `<span class="munit"><img alt="" src="${spriteURL(t)}">${n > 1 ? "×" + n : ""}</span>`).join("")}</div>
       ${wait ? `<p class="need">⏳ Recharging: back in ${wait} day${wait > 1 ? "s" : ""}.</p>`
         : `<div class="mrow"><span class="stepper"><button class="btn small" data-act="mbid" data-k="${id}" data-v="-1" ${dis(!mine)}>−</button><b>${mine ? mine + "g" : "No bid"}</b><button class="btn small" data-act="mbid" data-k="${id}" data-v="1" ${dis()}>${mine ? "+" : "Bid " + mercMin(id, false) + "g"}</button></span>${mine ? `<button class="btn small" data-act="mclear" data-k="${id}" ${dis()}>Withdraw</button>` : ""}</div>`}</div>`; };
-  return head(null, "Mercenary Camp", "Sealed bids · highest bid wins") + `<div class="body">
-    ${news ? `<p class="note gold"><b>The mercenaries were drawn by all your bloodshed</b> and now offer their services in battle to the highest bidder.</p>` : ""}
-    <p class="muted">Bids are sealed. Each group serves the highest bidder in tonight's battle, who pays their own bid. Lose, and you pay nothing. Hired groups then rest for ${MERC_COOL} days, for everyone. They don't use up your supply. ${bids ? `You have <b>${bidsReserved()}g</b> set aside in bids.` : ""}</p>
-    ${MERC_V1_IDS.map(id => [id, MERCS[id]]).map(card).join("")}</div>`;
+  return `<p class="note gold"><b>Drawn by your battles and bloodshed</b>, mercenaries are staying at the local tavern offering their services to the highest bidder.</p>
+    <p class="muted">Bids are sealed. Highest bidder hires the band for tonight's battle. ${bids ? `You have <b>${bidsReserved()}g</b> set aside in bids.` : ""}</p>
+    ${MERC_V1_IDS.map(id => [id, MERCS[id]]).map(card).join("")}`;
+}
+
+function campSheet() {
+  const tab = sheet.tab === "mercs" || sheet.news ? "mercs" : "betting";
+  const betsN = myBetsCount(), bidsN = mercOpen() ? myBids().length : 0;
+  const tabs = `<div class="tabs">
+    <button class="${tab === "betting" ? "on" : ""}" data-act="tvtab" data-v="betting">Betting${betsN ? ` (${betsN})` : ""}</button>
+    <button class="${tab === "mercs" ? "on" : ""}" data-act="tvtab" data-v="mercs">Mercenaries${bidsN ? ` (${bidsN})` : ""}</button>
+  </div>`;
+  return `<header><h2>Tavern</h2><span class="gchip"><i class="coin"></i>${avail()}</span><button class="x" data-act="close" aria-label="Close">✕</button></header>
+    <div class="fb-tabs">${tabs}</div>
+    <div class="body">${tab === "mercs" ? mercsTabHTML() : bettingTabHTML()}</div>`;
 }

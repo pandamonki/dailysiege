@@ -254,6 +254,99 @@ function victoryCeremony(R, done) {
   el.querySelector("#vgo").addEventListener("click", () => { alive = false; el.remove(); done(); });
 }
 
+// Dedicated post-battle Tavern Payouts ceremony: shows outcomes, busts losing bets, grows gold coin stacks for winners, and reorders by net profit
+function tavernPayoutAnim(R, done) {
+  const wagers = (R && R.wagers) || [];
+  if (!R || R.rehearsal || !wagers.length) { done(); return; }
+  const old = document.querySelector(".tvfx"); if (old) old.remove();
+  const N = p => (R.names && R.names[p]) || (R.results.find(r => r.pid === p) || {}).name || "Someone";
+  const banOf = pid => ((R.meta || []).find(m => m.kind === "castle" && m.pid === pid) || {}).banner || null;
+  const colOf = pid => (R.colors && R.colors[pid]) || ((R.results.find(r => r.pid === pid) || {}).color) || "#888";
+
+  const winPids = typeof betWinningPids === "function" ? betWinningPids(R) : [];
+  const outPids = typeof betFirstOutPids === "function" ? betFirstOutPids(R) : [];
+
+  const byBettor = {};
+  wagers.forEach(w => {
+    const e = byBettor[w.bettor] || (byBettor[w.bettor] = { pid: w.bettor, staked: 0, wonGold: 0, net: 0, wagers: [] });
+    e.staked += w.stake || 0;
+    if (w.won) e.wonGold += w.payout || 0;
+    e.net += (w.won ? (w.payout || 0) : 0) - (w.stake || 0);
+    e.wagers.push(w);
+  });
+  const initial = Object.values(byBettor).sort((a, b) => b.staked - a.staked || (a.pid < b.pid ? -1 : 1));
+  const finalOrd = initial.slice().sort((a, b) => b.wonGold - a.wonGold || b.net - a.net || initial.indexOf(a) - initial.indexOf(b));
+  const maxWon = Math.max(100, ...initial.map(x => Math.max(x.wonGold, x.staked)));
+  const rowH = x => (x.wagers.length > 1 ? 96 : 72), GAP = 7;
+  const layoutTops = list => { let y = 0; const m = {}; list.forEach(x => { m[x.pid] = y; y += rowH(x) + GAP; }); return { tops: m, totalH: Math.max(72, y - GAP) }; };
+  const initLayout = layoutTops(initial), finalLayout = layoutTops(finalOrd);
+
+  const el = document.createElement("div"); el.className = "tvfx payout";
+  el.innerHTML = `<div class="tvbox">
+    <div class="tvfx-eyebrow">TAVERN SETTLEMENT</div>
+    <div class="tvfx-t">Tavern Payouts</div>
+    <div class="tvfx-outcomes">
+      ${winPids.length ? `<span class="tv-out-pill win">Winner: <b>${winPids.map(p => esc(N(p))).join(" &amp; ")}</b></span>` : ""}
+      ${outPids.length ? `<span class="tv-out-pill out">First Out: <b>${outPids.map(p => esc(N(p))).join(" &amp; ")}</b></span>` : ""}
+    </div>
+    <div class="tvfx-plist" style="height:${initLayout.totalH}px">${initial.map((x, i) => {
+      const won = x.wonGold > 0;
+      const slips = x.wagers.map(w => {
+        const mk = (typeof BET_MARKETS !== "undefined" && BET_MARKETS[w.market]) ? BET_MARKETS[w.market].short : w.market;
+        return `<span class="tv-chip ${w.won ? "won" : "lost"}">${esc(N(w.target))} · ${esc(mk)} (${w.stake}g @ ${betOddsLabel(w.odds)}) <em>${w.won ? "+" + w.payout + "g" : "LOST"}</em></span>`;
+      }).join("");
+      return `<div class="tvfx-prow${x.pid === R.me ? " me" : ""}" data-p="${esc(x.pid)}" style="top:${initLayout.tops[x.pid]}px;height:${rowH(x)}px">
+        <div class="tvfx-top">
+          <span class="tvfx-rk">${i + 1}</span>
+          ${crestMark(x.pid, colOf(x.pid), "bcrest", banOf(x.pid))}
+          <span class="tvfx-nm"><b>${esc(x.pid === R.me ? "You" : N(x.pid))}</b><small>Staked ${x.staked}g</small></span>
+          <span class="tvfx-stack">${won ? coinStackHTML(x.wonGold, "win", maxWon, 7) : ""}<b class="tvfx-pamt" data-to="${x.wonGold}" data-net="${x.net}">${x.staked}g</b></span>
+        </div>
+        <div class="tvfx-slips">${slips}</div>
+      </div>`;
+    }).join("")}</div>
+    <button class="btn wax tvfx-go" id="tvpgo">Continue →</button>
+  </div>`;
+  document.body.appendChild(el);
+  const rowEl = pid => el.querySelector(`.tvfx-prow[data-p="${CSS.escape(pid)}"]`);
+  const fast = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let alive = true; const timers = [];
+  const finish = () => { if (!alive) return; alive = false; timers.forEach(clearTimeout); el.remove(); done(); };
+  el.querySelector("#tvpgo").addEventListener("click", finish);
+
+  // Beat 1: reveal win/loss stamps and grow winning gold stacks
+  timers.push(setTimeout(() => {
+    if (!alive) return;
+    let anyWon = false;
+    initial.forEach(x => {
+      const r = rowEl(x.pid); if (!r) return;
+      const won = x.wonGold > 0;
+      if (won) anyWon = true;
+      r.classList.add("settled", won ? "won" : "bust");
+      const amtEl = r.querySelector(".tvfx-pamt");
+      if (!won) { amtEl.textContent = `−${x.staked}g`; return; }
+      const t0 = performance.now(), D = fast ? 1 : 950;
+      (function step(t) {
+        if (!alive) return;
+        const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3);
+        amtEl.textContent = `+${Math.round(x.wonGold * e)}g`;
+        if (k < 1) requestAnimationFrame(step);
+      })(t0);
+    });
+    try { MUSIC.sfx(anyWon ? "levelup" : "click", .5); } catch (e) {}
+  }, fast ? 0 : 450));
+
+  // Beat 2: smoothly slide rows so biggest Tavern winner rises to #1
+  timers.push(setTimeout(() => {
+    if (!alive) return;
+    finalOrd.forEach((x, i) => {
+      const r = rowEl(x.pid); if (!r) return;
+      r.style.top = finalLayout.tops[x.pid] + "px";
+      const rk = r.querySelector(".tvfx-rk"); if (rk) rk.textContent = i + 1;
+    });
+  }, fast ? 0 : 1500));
+}
+
 // After the victory screen: today's points fly onto the weekly totals, then the board reorders itself
 function standingsAnim(R, done) {
   if (!R || !R.board || R.rehearsal || !(R.results || []).length) { done(); return; }

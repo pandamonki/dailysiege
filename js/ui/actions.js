@@ -239,7 +239,35 @@ const A = {
   sealgo: v => { sel = null; if (["strategy", "contracts", "alliances", "rituals"].includes(v)) { S.phase = "orders"; ensureDip(); sheet = { type: "orders", grp: v === "alliances" ? "alli" : "ord", tab: v }; }
     else if (v === "hero") open("champ", "champ"); else if (v === "deploy") sheet = { type: "castle", tab: "deployment", grp: "army" }; else if (v === "castle") sheet = { type: "castle", tab: "keep", grp: "base" }; else if (v === "camp") sheet = { type: "camp" }; else if (v === "map") { S.phase = "muster"; sheet = null; } },
   cxpick: v => { if (S.locked || (isLive() && LIVE.readOnly)) return; S.contract = v && myOffers().includes(v) ? v : null; if (S.contract) toast("Contract taken. Seal your orders to keep it."); },
-  opencamp: () => { sel = null; sheet = { type: "camp" }; },
+  opencamp: () => { sel = null; sheet = { type: "camp", tab: "betting" }; },
+  tvtab: v => { if (sheet && sheet.type === "camp") { sheet.tab = v === "mercs" ? "mercs" : "betting"; sheet.news = false; } },
+  bmkt: v => { if (sheet && sheet.type === "camp" && BET_MARKETS[v]) sheet.bm = v; },
+  bpick: (v, k) => { if (sheet && sheet.type === "camp" && BET_MARKETS[k] && v) { (sheet.bpick || (sheet.bpick = {}))[k] = v; } },
+  bstep: (v, k) => {
+    if (!sheet || sheet.type !== "camp" || !BET_MARKETS[k]) return;
+    const cur = betDraftStake(k), active = myBets()[k];
+    const room = avail() + (active ? active.gold : 0);
+    const next = Math.max(BET_STEP, cur + BET_STEP * Math.sign(+v));
+    if (next > cur && next > room) { toast("Not enough free gold."); return; }
+    (sheet.betStake || (sheet.betStake = {}))[k] = next;
+  },
+  bsubmit: (v, k) => {
+    if (S.locked || !BET_MARKETS[k] || !v) return;
+    const meId = isLive() ? LIVE.uid : "you";
+    if (k === "firstout" && v === meId) { toast("You can't bet on yourself to be knocked out first."); return; }
+    const stake = Math.floor(betDraftStake(k) / BET_STEP) * BET_STEP;
+    const cur = myBets()[k], room = avail() + (cur ? cur.gold : 0);
+    if (stake < BET_STEP || stake > room) { toast("Not enough free gold."); return; }
+    S.bets = S.bets || {};
+    S.bets[k] = { pid: v, gold: stake, day: planDayKey() };
+    toast(`Wager placed: ${stake}g.`);
+  },
+  bclear: v => {
+    if (S.locked || !BET_MARKETS[v]) return;
+    if (S.bets) delete S.bets[v];
+    if (sheet && sheet.betStake) delete sheet.betStake[v];
+    toast("Wager cleared.");
+  },
   mbid: (v, k) => { ensureDip(); const m = MERCS[k]; if (!m || mercWait(k) || (mercV2Now() && !mercToday().open.includes(k))) return; const b = S.bids[k] && S.bids[k].day === planDayKey() ? S.bids[k].gold : 0, step = 10;
     const lo = mercMin(k, mercV2Now()), next = +v > 0 ? (b ? b + step : lo) : (b - step < lo ? 0 : b - step);
     const moved = next && mercV2Now() ? myBids().filter(([id]) => id !== k) : [], freed = moved.reduce((a, [, x]) => a + x.gold, 0); // one group a day: a new bid replaces the old one

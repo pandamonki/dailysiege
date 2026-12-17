@@ -128,7 +128,7 @@ const liveReserved = () => { const me = isLive() ? LIVE.uid : "you";
   const fromProps = openLiveProposals().filter(p => p.createdBy === me).reduce((a, p) => a + (p.gold || 0), 0);
   const fromPacts = livePactsNow().reduce((a, p) => a + (p.transfers || []).filter(t => t.from === me).reduce((b, t) => b + (t.gold || 0), 0), 0);
   return fromProps + fromPacts; };
-const reserved = () => Object.values((S && S.offers) || {}).reduce((a, o) => a + (o.gold || 0), 0) + liveReserved() + (typeof bidsReserved === "function" ? bidsReserved() : 0);
+const reserved = () => Object.values((S && S.offers) || {}).reduce((a, o) => a + (o.gold || 0), 0) + liveReserved() + (typeof bidsReserved === "function" ? bidsReserved() : 0) + (typeof betsReserved === "function" ? betsReserved() : 0);
 const avail = () => S.gold - reserved();
 const bucketOf = id => (S.lists.hostile.includes(id) ? "hostile" : (S.offers[id] || carriedPartners().includes(id)) ? "ally" : "neutral");
 function rivalSheet(id) {
@@ -144,8 +144,9 @@ function rivalSheet(id) {
   } else if (live) intel = `<p class="muted">They didn't fight yesterday, so there's nothing to see yet.</p>`;
   else intel = `<p class="muted">Their soldiers from yesterday are shown around their castle.</p>`;
   const b = bucketOf(id);
+  const sh = scoutHintsHTML(id, scoutContext(), 4);
   return head(seen && seen.cls ? spriteURL("c-" + seen.cls, r.color) : null, `${r.name}'s Castle`, `${seen && seen.cls ? clsName(seen.cls) : "Class unknown"} · seems <span class="trust t-${r.trust}">${r.trust === "Unknown" ? "hard to read" : r.trust}</span> toward you`) + `<div class="body">
-    <div class="sec"><h3>What you know</h3>${intel}${rivalHeroData(r) ? `<div class="row"><button class="btn small wood" data-act="rhero" data-v="${esc(r.id)}" data-k="abilities">Hero skills</button><button class="btn small wood" data-act="rhero" data-v="${esc(r.id)}" data-k="items">Hero items</button></div>` : ""}</div>
+    <div class="sec"><h3>What you know</h3>${sh ? `<div class="shints">${sh}</div>` : ""}${intel}${rivalHeroData(r) ? `<div class="row"><button class="btn small wood" data-act="rhero" data-v="${esc(r.id)}" data-k="abilities">Hero skills</button><button class="btn small wood" data-act="rhero" data-v="${esc(r.id)}" data-k="items">Hero items</button></div>` : ""}</div>
     <div class="sec"><h3>Tonight</h3><div class="rvlist">${rivalRow(r, true)}</div></div></div>`;
 }
 // a late slot warns that the hero must reach the keep before sudden death (3:00), when the castles drop out of the fight
@@ -221,11 +222,53 @@ function targetSlotsHTML() {
     if (id && tgtName(id)) return `<li class="tgt tslot on" data-k="${id}"><span class="grip" aria-label="Drag to reorder">⠿</span><span class="ord">${i + 1}</span>${tgtMark(id)}<span class="tnm"><b>${esc(tgtName(id))}${PICK_ROLES[id] ? "" : tags(id)}</b>${PICK_ROLES[id] ? `<small>role</small>` : ""}</span><button class="tx" data-act="lmove" data-v="neutral" data-k="${id}" aria-label="Stop attacking ${esc(tgtName(id))}" ${dis()}>✕</button></li>`;
     return `<li class="tslot empty"><span class="ord">${i + 1}</span><span class="tnm">${i === hostile.length ? (i === 0 ? "<b>Pick your first target</b>" : "<b>Pick your next target</b>") : ""}</span><small class="req">${i < TARGETS_NEED() ? "required" : "optional"}</small></li>`; }).join("")}</ol>`;
 }
+// Scouting hints from yesterday's public battle and map seat geometry (never leaks today's orders)
+function scoutContext() {
+  const live = isLive(), me = live ? LIVE.uid : "you";
+  let b = null;
+  try {
+    if (live) { const ck = liveClock(), k = Object.keys(LIVE.battles || {}).filter(x => LIVE.battles[x].week === ck.week).sort().pop(); b = k ? LIVE.battles[k] : null; }
+    else b = S && S.pHist && S.pHist["day" + (DAY - 1)] || null;
+  } catch (e) { b = null; }
+  const results = (b && b.results) || [], plans = (b && b.inputs && b.inputs.plans) || [];
+  const myRes = results.find(x => x.pid === me) || null, planBy = {};
+  plans.forEach(p => { if (p && p.pid) planBy[p.pid] = p; });
+  const nbrs = new Set();
+  try {
+    if (typeof sideNeighbours === "function" && typeof CASTLE !== "undefined" && CASTLE && RIVALS.length) {
+      const cs = [CASTLE, ...RIVALS.map(r => r.pos)];
+      sideNeighbours(cs, 0, typeof N === "number" ? N : 17).forEach(k => { if (k > 0 && RIVALS[k - 1]) nbrs.add(RIVALS[k - 1].id); });
+    }
+  } catch (e) {}
+  return { me, myRes, planBy, nbrs };
+}
+function scoutHintsFor(id, ctx) {
+  const c = ctx || scoutContext(), out = [], rv = RIVALS.find(r => r.id === id), pl = c.planBy[id] || (rv && rv.seen) || null;
+  if (c.myRes && c.myRes.fellBy === id) out.push({ cls: "foe", label: "Razed you", title: "Destroyed your castle in yesterday's battle" });
+  else if (pl && Array.isArray(pl.targets) && pl.targets[0] === c.me) out.push({ cls: "foe", label: "Hit you", title: "Targeted you first in yesterday's battle" });
+  if (pl && seeArmies()) {
+    const pcs = pl.pieces || [], fieldU = pcs.filter(p => p.kind === "unit"), waveU = (pl.waves || []).flatMap(w => (w && w.units) || []), allU = fieldU.concat(waveU);
+    const towers = pcs.filter(p => p.kind === "tower").length, walls = pcs.filter(p => p.kind === "wall").length, traps = pcs.filter(p => p.kind === "trap").length;
+    const siegeN = allU.filter(u => u.type === "ram" || u.type === "catapult" || u.type === "cart" || u.type === "raider").length;
+    const itemsN = (pl.items || []).length, fp = pl.front || pl.armyPlan || "";
+    if (siegeN >= 1 || fp === "siege") out.push({ cls: "build", label: "Siege", title: "Fielded siege units or a Siege plan yesterday" });
+    else if (towers >= 2 || (towers >= 1 && walls >= 3) || traps >= 3) out.push({ cls: "build", label: "Fortress", title: "Built heavy castle defences yesterday" });
+    else if (fp === "hill") out.push({ cls: "build", label: "Hill", title: "Contested the central hill yesterday" });
+    else if (fp === "hunt" || (itemsN >= 3 && allU.length <= 4)) out.push({ cls: "build", label: "Hero carry", title: "Focused heavily on their hero yesterday" });
+    else if (allU.length >= 6) out.push({ cls: "build", label: "Swarm", title: `Fielded ${allU.length} soldiers yesterday` });
+    else if (towers >= 1 || walls >= 3) out.push({ cls: "build", label: "Fortified", title: "Built walls or towers yesterday" });
+  }
+  if (c.nbrs.has(id)) out.push({ cls: "flank", label: "Neighbour", title: "Direct neighbour: your Front marches straight along the flank" });
+  return out;
+}
+function scoutHintsHTML(id, ctx, max = 2) {
+  return scoutHintsFor(id, ctx).slice(0, max).map(h => `<span class="shint ${h.cls}" title="${esc(h.title)}">${esc(h.label)}</span>`).join("");
+}
 // the board as it stands: rank, points and a target button for every lord (used on the Strategy tab and the seal screen)
 function targetBoardHTML(compact) {
-  const rows = boardRows().sort((a, b) => b.pts - a.pts || b.lvl - a.lvl), hostile = S.lists.hostile, full = hostile.length >= pickMax(), bty = bountyMap(), bron = typeof weekBronson === "function" ? weekBronson(rows) : null, tags = id => (typeof lordTagsHTML === "function" ? lordTagsHTML(id, { bronson: bron }) : "");
-  return `<div class="tboard${compact ? " compact" : ""}">${rows.map((r, i) => { const n = hostile.indexOf(r.id) + 1;
-    return `<div class="tbr${r.me ? " me" : ""}${n ? " on" : ""}"><span class="rk">${i + 1}</span>${crestMark(r.id, r.color, "bcrest", r.banner)}<span class="nm"><b>${esc(r.me ? "You" : r.name)}</b>${tags(r.id)}${r.cls && !compact ? `<small>${esc(CLASSES[r.cls].name)}</small>` : ""}</span><span class="pt">${r.pts} pts</span><span class="tby r${bountyRank(r.id)}"${bty[r.id] ? ` title="Bounty: gold for killing their hero or taking their castle"` : ""}>${bty[r.id] ? `♛ +${bty[r.id]}g` : ""}</span>
+  const rows = boardRows().sort((a, b) => b.pts - a.pts || b.lvl - a.lvl), hostile = S.lists.hostile, full = hostile.length >= pickMax(), bty = bountyMap(), bron = typeof weekBronson === "function" ? weekBronson(rows) : null, tags = id => (typeof lordTagsHTML === "function" ? lordTagsHTML(id, { bronson: bron }) : ""), sc = scoutContext();
+  return `<div class="tboard${compact ? " compact" : ""}">${rows.map((r, i) => { const n = hostile.indexOf(r.id) + 1, sh = r.me ? "" : scoutHintsHTML(r.id, sc, compact ? 1 : 2);
+    return `<div class="tbr${r.me ? " me" : ""}${n ? " on" : ""}"><span class="rk">${i + 1}</span>${crestMark(r.id, r.color, "bcrest", r.banner)}<span class="nm"><b>${esc(r.me ? "You" : r.name)}</b>${tags(r.id)}${r.cls && !compact ? `<small>${esc(CLASSES[r.cls].name)}</small>` : ""}${sh ? `<span class="shints">${sh}</span>` : ""}</span><span class="pt">${r.pts} pts</span><span class="tby r${bountyRank(r.id)}"${bty[r.id] ? ` title="Bounty: gold for killing their hero or taking their castle"` : ""}>${bty[r.id] ? `♛ +${bty[r.id]}g` : ""}</span>
       ${r.me ? `<span class="tbt self">—</span>` : !n && allyShielded(r.id) ? `<button class="tbt ally" data-act="sealgo" data-v="alliances" aria-label="${esc(r.name)} is your ally: open Alliances">${livePactPartners().includes(r.id) ? "🤝 Ally tonight" : "🤝 Ally"}</button>` : n ? `<button class="tbt on" data-act="lmove" data-v="neutral" data-k="${r.id}" ${dis()} aria-label="Stop attacking ${esc(r.name)}">Target ${n} ✕</button>` : `<button class="tbt" data-act="lmove" data-v="hostile" data-k="${r.id}" ${full ? "disabled" : dis()}>Target</button>`}</div>`; }).join("")}</div>`;
 }
 function pickTab() {
@@ -477,7 +520,7 @@ function combatGroupsHTML() {
   const open = sheet.gopen, shorten = n => n.replace(/^Enemy /, "").replace(" soldiers", "").replace(" (nearest)", " nearest").replace(" ally (%)", "").replace(" ally", "");
   const grp = ([k, name, sub, opts]) => `<div class="grp${open === k ? " open" : ""}"><button class="gsum" data-act="gtoggle" data-k="${k}" aria-expanded="${open === k}"><span class="ico">${{ hero: "♛", melee: "⚔", ranged: "➶", heal: "✚" }[k]}</span><span class="gn"><b>${name}</b><small>${sub}</small></span><span class="cur">${S.gprio[k].map(id => esc(shorten(gprioName(opts, id)))).join(" → ")}</span><span class="chev">▾</span></button>
     ${open === k ? `<div class="gbody">${[...Array(GPRIO_SLOTS)].map((_, i) => `<label class="prow"><span>${["1st", "2nd", "3rd"][i]}</span><select data-act="gprioset" data-k="${k}" data-v="${i}" ${dis()}>${i ? `<option value=""${S.gprio[k][i] ? "" : " selected"}>None</option>` : ""}${opts.map(([id, n]) => `<option value="${id}"${S.gprio[k][i] === id ? " selected" : ""}>${n}</option>`).join("")}</select></label>`).join("")}
-      ${k === "heal" ? `<p class="muted">Heals nearest wounded ally in reach.</p>` : `<p class="muted">Reach: 2 tiles melee, 3 ranged (5 once engaged).</p>`}</div>` : ""}</div>`;
+      ${k === "heal" ? `<p class="muted">Heals nearest wounded ally in reach.</p>` : `<p class="muted">Reach: 2 tiles melee, 3 ranged (5 once engaged with your target; Enemy castle locks on within 5 tiles).</p>`}</div>` : ""}</div>`;
   return `<div class="sec tight"><h3>Target priority</h3>${COMBAT_GROUPS.map(grp).join("")}
       <div class="grp fixed"><div class="fx"><span class="ico">⚑</span><span class="gn"><b>Raiders</b><small>fixed</small></span></div><p class="muted">Head for the castle; fight back in melee.</p></div>
       <div class="grp fixed"><div class="fx"><span class="ico">⛫</span><span class="gn"><b>Rams & Powder Carts</b><small>fixed</small></span></div><p class="muted">Roll straight for the castle. Unstoppable.</p></div></div>`;

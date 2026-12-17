@@ -32,8 +32,8 @@ const HELP = {
   rhero: ["Rival hero", "Abilities and items scouted from yesterday's battle. Use it to counter their build."],
   strategyZones: ["Strategy", [
     ["Zones", "Placement sets each fighter's job: Guard tiles around your castle defend home; the Front marches on your targets. Your hero follows its zone, and waves join the Front."],
-    ["Targets", "Pick 1 to 3 targets in order (confirm or update each day). After them, your Front targets the lord above you. ♛ marks bounty gold on the top three, KING marks the overall leader across wars, and BRONSON marks whoever is currently last this week."],
-    ["Front plan", "Choose Assault, Siege, Hero hunt, or Hold the hill to set how your Front moves and picks fights. Holding the hill longest scores 1 point. Side neighbours are attacked directly; others through the middle."],
+    ["Targets", "Pick 1 to 3 targets in order (confirm or update each day). After them, your Front targets the lord above you. Compact scouting tags show who hit you yesterday, their build style, and direct Neighbours. ♛ marks bounty gold on the top three, KING marks the overall leader across wars, and BRONSON marks whoever is currently last this week."],
+    ["Front plan", "Choose Assault, Siege, Hero hunt, or Hold the hill. Your Front sticks tightly to its plan and chosen target instead of chasing passing third-party armies. Holding the hill longest scores 1 point. Side neighbours are attacked directly; others through the middle."],
   ]],
   strategy: ["Strategy", [
     ["Targets", "Pick 1 to 3 targets in order. After them, your army targets the lord above you. ♛ marks bounty gold on the top three."],
@@ -41,7 +41,7 @@ const HELP = {
   ]],
   tactics: ["Combat", [
     ["Army temper", "Sets aggression for your whole army (hero included): Reckless (+15% damage dealt and taken, never falls back), Steady (falls back when 3 enemies reach your castle), or Wary (-10% damage, -20% taken, falls back early)."],
-    ["Target priority", "Sets who your Hero, Melee, Ranged, and Healers pick first once in range. Reach is fixed: 2 tiles melee, 3 ranged, and 5 once engaged with an army."],
+    ["Target priority", "Sets who your Hero, Melee, Ranged, and Healers pick first once in range, including Enemy castle (activates within 5 tiles of your target's keep). Reach is 2 tiles melee, 3 ranged, and 5 once engaged with your target."],
   ]],
   alliances: ["Alliances", [
     ["Forming alliances", "Send a live alliance proposal with an optional dowry (paid at battle only if accepted). Proposals, approvals, and declines happen in real time during planning (including Day 1). Up to 3 lords per alliance, and every member must approve."],
@@ -64,9 +64,9 @@ const HELP = {
   trap: ["Trap", "Permanent trap that fires once every battle. Move it or sell it for half price from the map."],
   wall: ["Wall", "Blocks everyone — enemies chop through or walk around, and your units route around gaps. Siege engines smash straight through. Turn or sell for half price; rebuilds free each day."],
   wars: ["Your wars", "Play multiple wars at once, each on its own schedule. Tap Open to switch, paste an invite link to join, or host a new war."],
-  camp: ["Mercenary camp", [
-    ["Sealed bids", "Open from Day 4. Bid on one group per day; the highest bidder hires them for one battle and pays their bid. Hired groups rest for 2 days."],
-    ["In battle", "A new, stronger headliner arrives each day. Hired mercenaries march out 10 seconds into the battle."],
+  camp: ["Tavern", [
+    ["Betting", "Wager gold in 25g steps (no cap beyond your gold) on who will win the day or who will be knocked out first. Odds scale by rank — top-3 favourites pay under 2× (1.4×, 1.6×, 1.8×) while underdogs pay up to 6.0×. All wagers are revealed publicly at the start of the battle replay, and winning payouts are paid at the end."],
+    ["Mercenaries", "From Day 4 onward, mercenaries drawn by your battles and bloodshed arrive at the tavern. Place a sealed bid on one band per day; the highest bidder hires them for tonight's battle."],
   ]],
   invites: ["Invitations", "Lords asking to ally. Accept, decline, or decide later in Allies. Accepted pacts start at the next battle and pay any dowry."],
   gold: ["Treasury", [

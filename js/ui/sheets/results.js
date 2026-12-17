@@ -61,6 +61,7 @@ function resultsSheet() {
       ${goldLine}
     </div>
     ${personalReport(R)}
+    ${typeof wagersHTML === "function" ? wagersHTML(R.wagers, N) : ""}
     ${(() => { const mvr = R.results.find(r => r.pid === mvp) || {}; return `<div class="sec mvp"><h3>Hero of the day</h3><div class="spread"><span>${crestMark(mvp, R.colors[mvp], "bcrest", banOf(mvp))}<b>${esc(N(mvp))}</b> · ${CLASSES[mvr.cls].name}</span>
       <span class="muted">${Math.round(mv.dealt).toLocaleString()} damage · ${mvr.kills || 0} hero kill${mvr.kills === 1 ? "" : "s"} · ${mvr.ukills || 0} unit kill${mvr.ukills === 1 ? "" : "s"}${mv.healed > 200 ? ` · ${Math.round(mv.healed)} healed` : ""}</span></div></div>`; })()}
     ${moments.length ? `<div class="sec"><h3>Key moments</h3><ol class="moments">${moments.map(m => `<li><button data-act="rjump" data-v="${m.a.toFixed(1)}"><span class="mt">${fmt(m.h.t)}</span><span><b>${esc(m.title)}</b><br><span class="muted">${esc(m.sub)}</span></span></button></li>`).join("")}</ol></div>` : ""}
