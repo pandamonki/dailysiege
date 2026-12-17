@@ -757,3 +757,22 @@ test("sudden death: placements follow the reverse order in which lords lose thei
   }
   assert.ok(checked >= 2, "too few battles reached sudden death to check elimination order");
 });
+
+test("combat priority: Enemy castle is selectable for hero/melee/ranged (not heal) and tighter Front order commitment stays deterministic", () => {
+  const g = JSON.parse(sim.run(`JSON.stringify(cleanGprio({ hero: ["castle", "hero"], melee: ["castle", "melee"], ranged: ["castle", "ranged"], heal: ["castle", "hero"] }))`));
+  assert.deepEqual(g.hero, ["castle", "hero"]);
+  assert.deepEqual(g.melee, ["castle", "melee"]);
+  assert.deepEqual(g.ranged, ["castle", "ranged"]);
+  assert.deepEqual(g.heal, ["hero"]);
+  const r = JSON.parse(sim.run(`(() => {
+    const { plans, L } = ${ZWAR(0, 3)};
+    const p1 = JSON.parse(JSON.stringify(plans)), p2 = JSON.parse(JSON.stringify(plans));
+    p2.forEach(p => { p.gprio = { ...p.gprio, melee: ["castle", "melee", "hero"], ranged: ["castle", "ranged", "hero"] }; });
+    const opts = { N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 3 };
+    const a = runBattle(p1, 8801, { ...opts, fast: true }), bFull = runBattle(JSON.parse(JSON.stringify(p2)), 8801, { ...opts, fast: false }), bFast = runBattle(p2, 8801, { ...opts, fast: true });
+    return JSON.stringify({ same: battleHash(bFull) === battleHash(bFast), diff: battleHash(a) !== battleHash(bFast), reach: [SIEGE_REACH, THIRD_PARTY_REACH] });
+  })()`));
+  assert.ok(r.same, "castle priority fast and full runs must match");
+  assert.ok(r.diff, "prioritising Enemy castle must change battle outcomes");
+  assert.ok(r.reach[0] <= 1.2 && r.reach[1] <= 1.5, "tightened siege and third-party reach constants");
+});

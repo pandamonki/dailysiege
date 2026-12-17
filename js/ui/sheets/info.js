@@ -93,7 +93,15 @@ function latestBattleKey() { return Object.keys(LIVE.battles || {}).sort().pop()
 let LASTP = null, reportBack = null;
 function reportData(id) {
   if (id === "practice") return LASTP;
-  const b = LIVE.battles && LIVE.battles[id]; return b ? { id, day: b.day, results: b.results || [], gain: b.gain || {}, xp: b.xp || {}, gold: b.gold || {}, team: !!b.team, week: b.week, rapierEnd: b.rapierEnd || null, awards: b.awards || null, plans: (b.inputs && b.inputs.plans) || null } : null;
+  const b = LIVE.battles && LIVE.battles[id]; return b ? { id, day: b.day, results: b.results || [], gain: b.gain || {}, xp: b.xp || {}, gold: b.gold || {}, team: !!b.team, week: b.week, rapierEnd: b.rapierEnd || null, awards: b.awards || null, wagers: b.wagers || null, plans: (b.inputs && b.inputs.plans) || null } : null;
+}
+function wagersHTML(wagers, nm) {
+  if (!Array.isArray(wagers) || !wagers.length) return "";
+  const sorted = wagers.slice().sort((a, b) => Number(b.won) - Number(a.won) || (b.payout || 0) - (a.payout || 0));
+  return `<div class="sec"><h3>Tavern payouts</h3><div class="tv-payouts">${sorted.map(w => {
+    const mk = (typeof BET_MARKETS !== "undefined" && BET_MARKETS[w.market]) ? BET_MARKETS[w.market].short : w.market;
+    return `<div class="tv-pitem ${w.won ? "won" : "lost"}"><span><b>${esc(nm(w.bettor))}</b> on <b>${esc(nm(w.target))}</b> <small class="muted">(${esc(mk)} · ${w.stake}g @ ${betOddsLabel(w.odds)})</small></span><span class="tv-res">${w.won ? `WON +${w.payout}g` : `−${w.stake}g`}</span></div>`;
+  }).join("")}</div></div>`;
 }
 function awardsHTML(A, nm) {
   if (!A) return "";
@@ -137,6 +145,7 @@ function reportSheet(id) {
     ${mine ? `<div class="rhead"><div class="rsum"><b>${mine.place === 1 ? (d.team ? "Victory, together" : "Victory") : ord(mine.place) + " of " + d.results.length}</b><span>${mine.points} pt${mine.points === 1 ? "" : "s"} · +${d.gold[me] != null ? d.gold[me] : (mine.gold || 0)}g${gain ? ` · +${gain} lvl` : ""}</span></div>` : `<div class="rhead"><p class="muted">You weren't in this battle.</p>`}<div class="rbtns"><button class="btn wax" data-act="rwatch" data-v="${id}">Watch</button><button class="btn wood" data-act="rreelm" data-v="${id}">Highlights</button><button class="btn small wide" data-act="rshare" data-v="${id}">Share the day</button></div></div>
     ${boardHTML(d, sorted, me, nm)}
     ${weekHTML(d, me, nm)}
+    ${wagersHTML(d.wagers, nm)}
     ${awardsHTML(d.awards, nm)}</div>`;
 }
 // the scoreboard: a card per lord (medal, colour, hero sprite, name, points, then chips for heroes killed / deaths / assists,
@@ -336,12 +345,14 @@ const PATCHES = [
       "Real-time Alliance Houses: invites, declines, and 3rd-member approvals now resolve live during the planning window (including Day 1), auto-expiring conflicting proposals immediately.",
       "Public or Private alliance visibility toggle added to War Setup and Muster Hall host controls (Private by default; Public broadcasts newly formed alliances live to all lords).",
       "Starting tonight cards now appear in both Diplomacy and War Alliances, and newly formed allies are automatically shielded from your Target list.",
+      "Scouting hints & tighter Front orders: target lists now show yesterday's build tags, Neighbours, and who hit you; Front armies ignore passing third-party distractions unless blocked; and Combat target priorities now include Enemy castle for Hero, Melee, and Ranged.",
     ],
     small: [
       "Practice mode bots now evaluate alliance proposals immediately on the spot.",
     ] },
   { v: "v1.37: spoiler-free results, Sudden Death overhaul & open hosting", date: "18 Dec", size: "large",
     large: [
+      "New Tavern under Shop with Betting and Mercenaries tabs: place 25g-step wagers (no gold cap) on Day Winner or First Knocked Out with rank-based odds (top 3 pay under 2×; underdogs up to 6×), revealed publicly before battle and paid out at the end. Mercenaries move into the Tavern from Day 4.",
       "Spoiler-free battle alerts and results: push notifications no longer announce the winner, and a spoiler-free screen lets you watch the replay before seeing the scoreboard.",
       "Sudden Death moved to 5:00 with a 2-minute fight cap; reinforcement wave deadlines aligned to 1:30, 3:00, and 4:30.",
       "Fairer Sudden Death hero entry health: living and mid-respawn heroes both enter based on remaining revives (100% HP with 2 left, 80%+ with 1 left, 60%+ with 0 left, ignoring remaining respawn timers). Armies from destroyed castles are disqualified from Sudden Death.",

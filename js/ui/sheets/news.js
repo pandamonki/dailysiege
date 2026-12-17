@@ -3,10 +3,12 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
-  { id: "1.38", size: "large", title: "What's new in v1.38", sub: "Real-time Alliance Houses and Public/Private war diplomacy", items: [
+  { id: "1.38", size: "large", title: "What's new in v1.38", sub: "Tavern betting, real-time Alliance Houses, and Public/Private diplomacy", items: [
+    ["New Tavern: Betting & Mercenaries", "A Tavern button now sits below Shop with two tabs: wager gold in 25g steps on the Day Winner or First Knocked Out (rank-based odds revealed publicly before battle, payouts at the end), and hire mercenaries from Day 4."],
     ["Real-time alliances", "Alliance invites, approvals, and declines now happen live during planning (including Day 1), so nobody wastes a turn on an unanswered or conflicting invite."],
     ["Simpler 3-player alliances", "Two-lord alliances now act as a single 3-seat House: either ally can propose a 3rd member once, their partner taps Approve, and the 3rd lord gets one unified invite."],
     ["Starting tonight & target shielding", "Newly formed alliances immediately appear under Starting tonight in Alliances and are automatically shielded from your Target list."],
+    ["Scouting hints, tighter orders & castle focus", "Target lists now show yesterday's scouting tags (who hit you, their build, and direct Neighbours), Front armies stick harder to their plan instead of chasing passers-by, and Hero, Melee, and Ranged groups can now prioritise Enemy castle."],
     ["Public or Private alliances toggle", "Hosts can now set alliance formations to Private (default, revealed at battle) or Public (announced live to everyone during planning) when setting up a war."],
   ] },
   { id: "1.37", size: "large", title: "What's new in v1.37", sub: "Spoiler-free results, 5-minute Sudden Death, and open war hosting", items: [

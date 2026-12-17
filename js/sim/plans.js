@@ -14,7 +14,7 @@ function buildPlans() {
     pid: "you", me: true, name: "You", color: YOU_COLOR, cls: S.cls, castle: CASTLE, ranks: S.ranks, ...(heroV3Now() ? { tree: cleanTree(S.tree) } : {}), picks: S.picks, triggers: S.triggers, gear: S.gear, defences: S.defences, unitUp: Object.assign({}, S.unitUp || {}),
     ultArm: planUlt(), shellAt: S.shellAt, blessing: planBless(), level: level(), xp0: S.xp || 0, items: (S.items || []).slice(), castleTier: S.castle || 1, banner: S.banner, ...pactPlan(),
     formation: S.formation !== false, stance: S.stance, prio: S.prio, gprio: S.gprio, waves: garrisonPlan(), rules: S.rules, pieces: youPieces,
-    targets: S.lists.hostile.slice(), tmode: S.strategy.mode, heading: S.strategy.heading, armyPlan: S.strategy.plan || "conquest", fallback: S.strategy.fallback || "none", front: S.strategy.front || "assault", temper: S.strategy.temper || "steady", offers: Object.assign({}, S.offers), replies: Object.assign({}, S.replies), terms: S.terms, bids: Object.assign({}, S.bids),
+    targets: S.lists.hostile.slice(), tmode: S.strategy.mode, heading: S.strategy.heading, armyPlan: S.strategy.plan || "conquest", fallback: S.strategy.fallback || "none", front: S.strategy.front || "assault", temper: S.strategy.temper || "steady", offers: Object.assign({}, S.offers), replies: Object.assign({}, S.replies), terms: S.terms, bids: Object.assign({}, S.bids), bets: Object.assign({}, S.bets),
   }];
   const L = seatLayout(RIVALS.length + 1, true), ids = ["you", ...RIVALS.map(r => r.id)], board0 = rankMap(PRACTICE_BOARD, ids);
   const botLvl = Math.min(heroMaxLvl(heroV3Now(), true), pracLvl(DAY));

@@ -170,7 +170,7 @@ function tickReplay(ms) {
       else if (ev.ty === "spell") MUSIC.sfx("magic", .8);
       else if (ev.ty === "ultfx" || (ev.ty === "aoe" && ev.r >= 1.5)) MUSIC.sfx("boom", .8);
       else if (ev.ty === "sudden") MUSIC.sfx("horn", 1); } } catch (e) {}
-    if (replay.time >= replay.res.duration) { replay.time = replay.res.duration; replay.playing = false; if (!replay.done) { replay.done = true; const fin = () => { if (reportBack) leaveBattle(); else open("results"); }; const R0 = replay.res, board = () => standingsAnim(R0, fin); if (replay.reel) fin(); else if (!R0.awards) board(); else victoryCeremony(R0, board); } }
+    if (replay.time >= replay.res.duration) { replay.time = replay.res.duration; replay.playing = false; if (!replay.done) { replay.done = true; const fin = () => { if (reportBack) leaveBattle(); else open("results"); }; const R0 = replay.res, board = () => standingsAnim(R0, fin), payouts = () => (typeof tavernPayoutAnim === "function" ? tavernPayoutAnim(R0, board) : board()); if (replay.reel) fin(); else if (!R0.awards) payouts(); else victoryCeremony(R0, payouts); } }
   }
   { const sdn = replay.res && replay.res.sudden, inArena = !!(sdn && replay.time >= sdn.t0); // sudden death always swings the camera to the arena once, even if the viewer was steering it themselves
     if (inArena && !replay.sdCam) { replay.auto = true; replay.camLock = null; replay.camMode = null; } replay.sdCam = inArena; }
