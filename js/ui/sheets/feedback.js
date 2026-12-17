@@ -161,7 +161,7 @@ function feedbackSheet() {
   const isAdmin = !!(ds && typeof ds.isFeedbackAdmin === "function" && ds.isFeedbackAdmin());
   const fb = (ds && ds.feedback) || { items: [], loaded: false, loading: false, error: null };
 
-  if (hasDb && user && !fb.unsub && !fb.loaded && !fb.loading) {
+  if (hasDb && user && !fb.unsub && !fb.loading && !fb.error) {
     ds.watchFeedback();
   }
 
@@ -202,7 +202,7 @@ function feedbackSheet() {
 
     let listHTML = "";
     if (fb.error) {
-      listHTML = `<div class="sec"><p class="muted">${esc(fb.error)}</p></div>`;
+      listHTML = `<div class="sec"><p class="muted">${esc(fb.error)}</p><div class="row"><button type="button" class="btn small" data-act="fbretry">Try again</button></div></div>`;
     } else if (!fb.loaded && fb.loading) {
       listHTML = `<div class="sec"><p class="muted">Loading ${meta.noun}…</p></div>`;
     } else if (!items.length) {

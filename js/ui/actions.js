@@ -304,6 +304,7 @@ const A = {
     try { localStorage.setItem("ds.board", (FB_META[fbKind()] || FB_META.idea).tab); } catch (e) {}
     open("game");
   },
+  fbretry: () => { if (window.DS && typeof DS.retryFeedback === "function") DS.retryFeedback(); },
 };
 function selectPlan() { const el = document.getElementById("plan"); if (!el) return; const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Plan selected. Copy it from here."); }
 
