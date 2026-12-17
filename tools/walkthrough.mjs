@@ -152,7 +152,7 @@ for (const name of engines) {
     await tap(`#sheet [data-act="spinsel"][data-v="${offer[1]}"]`); if (!(await page.locator(`#sheet [data-act="spinpick"][data-v="${offer[1]}"]`).count())) throw new Error("tapping the second item did not pick it");
     await tap('#sheet [data-act="spinpick"]'); if (!(await js(k => S.items.includes(k) && !S.spin, offer[1]))) throw new Error("the picked item was not taken"); await closeAll(); });
   await step("the mercenary camp: + and − set the amount, and only Place bid bids", async () => { await closeAll();
-    await js(() => { sheet = { type: "camp" }; render(); }); const k = await js(() => { const R = mercToday(); return R.head; }), lo = await js(k => mercMin(k, true), k);
+    await js(() => { sheet = { type: "camp", tab: "mercs" }; render(); }); const k = await js(() => { const R = mercToday(); return R.head; }), lo = await js(k => mercMin(k, true), k);
     await tap('#sheet [data-act="mstep"][data-v="1"]'); if (await js(k => !!(S.bids || {})[k], k)) throw new Error("+ placed a bid on its own");
     await tap('#sheet [data-act="msubmit"]'); if ((await js(k => (S.bids[k] || {}).gold, k)) !== lo + 10) throw new Error("Place bid did not bid the shown amount");
     if (!(await js(b => document.querySelector("#sheet .mhead").innerText.includes(String(b)), lo + 10))) throw new Error("the group's card does not show your bid"); await js(k => { delete S.bids[k]; }, k); await closeAll(); });
