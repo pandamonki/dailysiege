@@ -98,9 +98,9 @@ practice games always stamp all of them (`js/sim/plans.js`).
   (`XP_V2`); about a third of heroes reach 4 in a battle. Each level adds 7% of base health and 5.25% of base attack (`HP_STEP_V4`,
   `ATK_STEP_V4`; before it 12% and 9%), so a level 25 hero matches the old level 15. The ultimate needs level 12 (see Base skill and ultimate below).
 - **Base skill:** every class has one, shown above its three trees (`BASE_NODE` in `js/config/trees.js`): Warrior Ground Slam (a shockwave in a
-  line toward the nearest enemy: damage and a short slow), Shaman Healing Wave (a chain of light that heals the most wounded ally, then bounces to more), Rogue Flicker Strike (steps behind a hero or backline
-  target within 1.5 tiles and strikes, keeping stealth; `FLICKER_R`), Mage Teleport (1.5 tiles toward the castle with a short shield when overwhelmed; `TELEPORT_R`) and
-  Ranger Piercing Shot (an arrow through a line of enemies). It has 3 ranks and a short recharge (8 to 14 seconds). **One point in it is
+  line toward the nearest enemy: damage and a short slow), Shaman Healing Wave (12s cooldown; a chain of light that heals the most wounded ally, then bounces to more), Rogue Flicker Strike (steps behind a hero or backline
+  target within 1.5 tiles and strikes, keeping stealth; `FLICKER_R`), Mage Teleport (12s cooldown; 1.5 tiles toward the castle — or to safe open space inside the arena away from enemies in sudden death — with a short shield when overwhelmed; `TELEPORT_R`) and
+  Ranger Piercing Shot (an arrow through a line of enemies). It has 3 ranks and a short recharge (8 to 12 seconds). **One point in it is
   needed before any tree node can be learned.** Its points count as spent points but not towards a tree's gates.
 - **Ultimate:** needs hero level 12 and ten points in its own tree (the base skill does not count), so it is the 12th point at the
   earliest: day 4 for a hero that levels fast (13 on day 4 needs four levels every battle), day 5 for everyone. A hero can learn only
@@ -164,6 +164,8 @@ practice games always stamp all of them (`js/sim/plans.js`).
   24% more damage, Iron Standard 18% less damage, Pipe of Insight 30% less damage from hero abilities (was 60%). Two auras of
   the same kind never add up (the strongest wins), and a unit takes at most one Mender's Charm heal a pulse. Different auras do
   combine. Prices are not dated: they changed with the pull request.
+- **Damage block items:** Iron Buckler (2.1 base / 2.4 with `ITEM_X`), Shiva's Guard (3.5 / 4), Ring of Protection (4.2 / 4.8), and Vanguard (8.4 / 9.7) are 30% weaker and **do not stack** — only the highest block applies.
+- **Item cost increase (from 18 Dec 2026, `ITEM_COST_V2_FROM`):** all item shop prices increase by 30% (rounded to the nearest 5 gold) after the 17 Dec planning phase.
 
 ## Defences (from 17 Nov)
 
@@ -388,7 +390,8 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - Betrayal cut-away (main replay and highlights): the replay pauses and a banner names the betrayer and the betrayed in their colours,
   the camera cuts to the hero with the bomb for 2 seconds, then the fuse and blast play in slow motion on the castle, then the camera returns.
 - Top 5 moments: the war's highlights are the five biggest moments of the whole war (at most two of a kind), played in order.
-- Muster Hall: a gold crown with a count beside each lord who has won a war in this game (from the hall of fame).
+- Muster Hall & Hall of Fame: a gold crown with a count beside each lord who has won a war in this game. At the end of each war, 1st place earns **3 war points**, 2nd earns **2**, and 3rd earns **1**; these scores accumulate across wars and are shown in the Overall Standings between wars (Muster Hall and Hall of Fame).
+- **KING badge & BRONSON tag:** The overall leader across wars wears a gold **KING** badge next to their name during daily wars (and between wars) to paint them as a target. During each war week (from Day 2 onward, once points exist), whoever sits at the bottom of that week's leaderboard wears a white-on-bronze **BRONSON** tag next to their name; it updates daily and resets each new war.
 
 ## Battle report
 

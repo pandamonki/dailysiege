@@ -10,8 +10,14 @@ function tapAt(clientX, clientY) {
   if (WALL_BUILD && !sel) { buildWallAt(r, q); render(); return; } // wall building: each tap puts down a new fence and pays for it
   const key = `${r},${q}`, near = sel ? null : pieceNear(wx / ts, wy / ts);
   if (!near && r === CASTLE[0] && q === CASTLE[1]) { sel = null; psel = { t: "castle" }; render(); return; } // a tap shows it in the strip; its buttons (Upgrade, Base, Army) open the rest (no second-tap castle menu)
-  const rv = near ? null : RIVALS.find(x => x.pos[0] === r && x.pos[1] === q) || RIVALS.find(x => RARMY.some(u => u.rid === x.id && u.r === r && u.c === q));
-  if (rv) { sel = null; const ru = RARMY.findIndex(u => u.rid === rv.id && u.r === r && u.c === q), same = psel && psel.t === "rival" && psel.id === rv.id && psel.u === (ru >= 0 ? ru : null); if (!same) { psel = { t: "rival", id: rv.id, u: ru >= 0 ? ru : null }; render(); return; } open("rival", rv.id); return; }
+  const rhit = near ? null : rivalNear(wx / ts, wy / ts, r, q);
+  if (rhit) {
+    sel = null;
+    const { rv, ru } = rhit, same = psel && psel.t === "rival" && psel.id === rv.id && psel.u === ru;
+    if (!same) { psel = { t: "rival", id: rv.id, u: ru }; render(); return; }
+    if (ru != null && RARMY[ru] && RARMY[ru].champ && rivalHeroData(rv)) { sheet = { type: "rhero", id: rv.id, tab: "abilities" }; render(); return; }
+    open("rival", rv.id); return;
+  }
   if (isCentre(r, q) && !sel && !near) { toast("The centre hill. Hold it for bonus points."); return; }
   const pn = sel ? null : pieceNear(wx / ts, wy / ts);
   if (!inZone(r, q) && !wallRefAt(r, q) && !pn) { if (sel) toast("You can only deploy inside your fenced field."); return; }
@@ -38,6 +44,22 @@ function pieceNear(tx, ty) { // the placed piece closest to a point (in tiles), 
   let best = null, bd = Math.max(.62, 30 / (ts * cam.z));
   Object.entries(S.place).forEach(([k, ref]) => { if (findWall(ref)) return; const [r, c] = k.split(",").map(Number), dd = Math.hypot(tx - (c + .5), ty - (r + .42)); if (dd < bd) { bd = dd; best = ref; } });
   return best || wallRefAt(Math.floor(ty), Math.floor(tx)) || S.place[`${Math.floor(ty)},${Math.floor(tx)}`] || null;
+}
+function rivalNear(tx, ty, r, q) { // closest rival hero or soldier (sprite-centre hit-testing like pieceNear), or rival castle
+  const bd0 = Math.max(.62, 30 / (ts * cam.z));
+  if (seeArmies()) {
+    let best = -1, bd = bd0;
+    RARMY.forEach((u, i) => { const dd = Math.hypot(tx - (u.c + .5), ty - (u.r + .42)); if (dd < bd) { bd = dd; best = i; } });
+    if (best < 0) best = RARMY.findIndex(u => u.r === r && u.c === q);
+    if (best >= 0) { const rv = RIVALS.find(x => x.id === RARMY[best].rid); if (rv) return { rv, ru: best }; }
+  } else if (isLive()) {
+    let best = null, bd = bd0;
+    RIVALS.forEach(rv => { if (!rv.cls || !CLASSES[rv.cls]) return; const dr = rv.pos[0] < CENTRE ? 1 : -1, dq = rv.pos[1] < CENTRE ? 1 : -1;
+      const dd = Math.hypot(tx - (rv.pos[1] + dq + .5), ty - (rv.pos[0] + dr + .42)); if (dd < bd) { bd = dd; best = rv; } });
+    if (best) return { rv: best, ru: null };
+  }
+  const rc = RIVALS.find(x => x.pos[0] === r && x.pos[1] === q);
+  return rc ? { rv: rc, ru: null } : null;
 }
 function worldOf(clientX, clientY) { const rc = cvs.getBoundingClientRect(); return [cam.x + (clientX - rc.left) / cam.z, cam.y + (clientY - rc.top) / cam.z]; }
 // pieces are moved with the Move button on the unit strip, not by dragging them on the map

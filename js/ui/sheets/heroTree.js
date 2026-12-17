@@ -96,9 +96,12 @@ function rTreeNode(cls, tree, bi, i, on) {
 function rivalHeroSheet(id) {
   const r = RIVALS.find(x => x.id === id), h = rivalHeroData(r);
   if (!r || !h) return head(null, r ? `${r.name}'s hero` : "Rival hero", "Nothing scouted yet") + `<div class="body"><p class="muted">You haven't seen this hero fight yet. After a battle you can see its skills and items here.</p></div>`;
-  const tab = sheet.tab === "items" ? "items" : "abilities", c = CLASSES[h.cls], v3 = heroV3Now() && h.tree, b = v3 ? champBase(h.cls, balV5Now()) : CHAMP[h.cls], L = h.level;
-  const hp = Math.round(b.hp * (v3 ? hpLvV3(L, lvlV2Now()) : 1 + .08 * (L - 1)) + itemHp(h.items)), atk = Math.round(b.atk * (v3 ? atkLvV3(L, lvlV2Now()) : 1 + .06 * (L - 1)));
-  const stats = `<div class="stats"><span>${IC.hp(hp)}</span><span>${IC.atk(atkSplit(atk, itemAtk(h.items)))}</span></div>${typeInfo(heroTypes(h.cls, balV5Now()), "rhero")}`;
+  const tab = sheet.tab === "items" || sheet.tab === "stats" ? sheet.tab : "abilities", c = CLASSES[h.cls], v3 = heroV3Now() && h.tree, b = v3 ? champBase(h.cls, balV5Now()) : CHAMP[h.cls], L = h.level;
+  const ihp = itemHp(h.items), hp = Math.round(b.hp * (v3 ? hpLvV3(L, lvlV2Now()) : 1 + .08 * (L - 1)) + ihp), atk = Math.round(b.atk * (v3 ? atkLvV3(L, lvlV2Now()) : 1 + .06 * (L - 1)));
+  const ty = heroTypes(h.cls, balV5Now()), spd = b.spd * ((h.gear && h.gear.charm >= 1) ? 1.15 : 1) + itemSpd(h.items);
+  const sr = (ic, l, v) => `<div><span><i class="sic">${ic}</i>${l}</span><b>${v}</b></div>`;
+  const statsTab = `<div class="sgrid sgi">${sr(SI.hp, "Health", `${hp}${ihp ? ` <span class="iatk">(+${Math.round(ihp)})</span>` : ""}`)}${sr(SI.atk, "Attack", atkSplit(atk, itemAtk(h.items)))}${sr(SI.atype, "Attack type", esc(ATK_TYPES[ty[0]].name))}${sr(SI.armour, "Armour type", esc(ARMOUR_TYPES[ty[1]] || "–"))}${sr(SI.block, "Damage blocked", Math.round(b.armor * 100) + "%")}${sr(SI.as, "Attack every", b.as + "s")}${sr(SI.range, "Range", b.range + " tiles")}${sr(SI.spd, "Move speed", spd.toFixed(2) + " tiles/s")}</div>${typeInfo(ty, "rhero")}`;
+  const stats = `<div class="stats"><span>${IC.hp(hp)}</span><span>${IC.atk(atkSplit(atk, itemAtk(h.items)))}</span></div>${typeInfo(ty, "rhero")}`;
   let abil;
   if (h.tree) {
     const rows = TREE_BKEY.map(k => h.tree[k] || []); let [sb, si] = (sheet.tn || "").split(".").map(Number);
@@ -117,7 +120,7 @@ function rivalHeroSheet(id) {
   const items = `<div class="sec"><h3>Items <span class="cnt">${h.items.length}/${ITEM_SLOTS}</span></h3><div class="islots tiny">${slots.map(k => k && ITEMS[k] ? `<div class="islot" title="${esc(itemDesc(k))}"><img alt="" src="${itemURL(k)}"><b>${esc(ITEMS[k].name)}</b></div>` : `<div class="islot empty"><span>Empty</span></div>`).join("")}</div>
     ${h.items.length ? `<div class="islist">${h.items.filter(k => ITEMS[k]).map(k => `<div class="gline"><b>${esc(ITEMS[k].name)}</b><small>${esc(itemDesc(k))}</small></div>`).join("")}</div>` : `<p class="muted">No items bought.</p>`}</div>
 `;
-  return head(spriteURL("c-" + h.cls, r.color), `${esc(r.name)}'s ${c.name}`, `Level ${L} · as it fought yesterday`) + `<div class="body">${heroTabs(tab, 0)}${stats}${tab === "items" ? items : abil}
+  return head(spriteURL("c-" + h.cls, r.color), `${esc(r.name)}'s ${c.name}`, `Level ${L} · as it fought yesterday`) + `<div class="body">${heroTabs(tab, 0)}${tab === "stats" ? statsTab : `${stats}${tab === "items" ? items : abil}`}
     <div class="row"><button class="btn small" data-act="open" data-v="rival" data-k="${esc(r.id)}">About ${esc(r.name)}</button></div></div>`;
 }
 const champNowV3 = () => { const b = champBase(S.cls, balV5Now()), L = level(); return { hp: Math.round(b.hp * hpLvV3(L, lvlV2Now())), atk: Math.round(b.atk * atkLvV3(L, lvlV2Now())) }; };

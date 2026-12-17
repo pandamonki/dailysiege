@@ -13,7 +13,9 @@ const DEFENCES = {
 
 const ITEM_SLOTS = 6;
 const ITEM_MULT = [1, 1.4, 1.8]; // shop price by item tier: everything is always on sale, higher tiers just cost more
-const itemCost = k => { const it = ITEMS[k]; return it.fixed ? it.cost : Math.round(it.cost * ITEM_MULT[it.tier - 1] / 5) * 5; };
+let ITEM_COST_V2_FROM = "2026-12-18"; const itemCostV2For = d => String(d) >= ITEM_COST_V2_FROM;
+const itemCostV2Now = day => { if (day) return itemCostV2For(day); try { if (typeof isLive === "function" && isLive() && typeof liveClock === "function") return itemCostV2For(liveClock().planDay); } catch (e) {} return true; };
+const itemCost = (k, day) => { const it = ITEMS[k], base = it.fixed ? it.cost : Math.round(it.cost * ITEM_MULT[it.tier - 1] / 5) * 5; return itemCostV2Now(day) ? Math.round(base * 1.3 / 5) * 5 : base; };
 const ITEMS = {
   // cheap starter items: small bonuses at small prices, so a hero can carry three by day 2
   whetstone:   { name: "Whetstone",          g: "▲", col: "#b8b8c0", cost: 35,  tier: 1, kind: "passive", desc: "+7% attack damage." },
@@ -105,12 +107,12 @@ const ITEM_DESC_AURA2 = { pipe: "Aura: you and allies within 4 tiles take 30% le
 // Agency pass (tuneV1): stat items are ITEM_X (1.15x) stronger; show the real numbers in the shop and tooltips
 const ITEM_DESC_TUNE1 = {
   whetstone: "+7 attack damage.", jerkin: "+115 health.", sandals: "+0.23 tiles a second move speed.",
-  buckler: "Blocks 3.5 damage from every normal hit you take.", boots: "+0.48 tiles a second move speed. Catch the fleeing, or run from the strong.",
-  gauntlets: "+14 attack damage.", ringprot: "Blocks 7 damage from every normal hit you take.",
+  buckler: "Blocks 2.4 damage from every normal hit you take. Damage block items do not stack (highest applies).", boots: "+0.48 tiles a second move speed. Catch the fleeing, or run from the strong.",
+  gauntlets: "+14 attack damage.", ringprot: "Blocks 4.8 damage from every normal hit you take. Damage block items do not stack (highest applies).",
   hpring: "+138 health, and you regenerate 5 health every second.",
-  vanguard: "+299 health, and blocks 14 damage from every normal hit you take. Soldiers' blows barely scratch you.",
+  vanguard: "+299 health, and blocks 9.7 damage from every normal hit you take. Damage block items do not stack (highest applies).",
   fang: "Heal for 14% of the damage you deal.", thornmail: "Reflects 17% of the damage you take from melee attackers.",
-  shiva: "Blocks 5.8 damage from every normal hit. When 2 or more foes are within 3 tiles: a freezing blast hits them for 140 damage and slows them 40% for 4s.",
+  shiva: "Blocks 4 damage from every normal hit (does not stack with other block items). When 2 or more foes are within 3 tiles: a freezing blast hits them for 140 damage and slows them 40% for 4s.",
   daedalus: "+14 attack damage. Your attacks have a 25% chance to crit for 2.4x damage.",
 };
 const itemDesc = (k, day) => { const it = ITEMS[k]; if (!it) return ""; const d = day || (typeof isLive === "function" && isLive() ? liveClock().planDay : null);

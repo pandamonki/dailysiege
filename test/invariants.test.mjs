@@ -431,6 +431,7 @@ test("zones v1: soldiers never stay stuck behind their own walls", () => {
           while (b + 1 < fr.length && fr[b + 1].t - fr[a].t <= 8) { b++; const q = at(fr[b], j); if (!q || Math.hypot(q[0] - s0[0], q[1] - s0[1]) > .3) { still = false; break; } }
           if (!still || fr[b].t - fr[a].t < 8) continue;
           const foe = fr.slice(a, b + 1).some(f => full.meta.some((m2, j2) => m2.pid !== p.pid && (m2.kind === "unit" || m2.kind === "champ") && (() => { const q = at(f, j2); return q && Math.hypot(q[0] - s0[0], q[1] - s0[1]) <= Math.max(2.5, ((UNIT_SIM[m.key] || {}).range || 0) + .5); })())) // anyone it fought during those seconds (a sniper shoots from 4.5 tiles)
+            || (m.key === "healer" && full.events.some(ev => ev.ty === "shot" && ev.sk === "heal" && ev.t >= fr[a].t && ev.t <= fr[b].t && Math.hypot(ev.x1 - s0[0], ev.y1 - s0[1]) < .6)) // a healer standing still to heal allies is working, not stuck
             || plans.some(q => q.pid !== p.pid && (() => { const f = full.results.find(x => x.pid === q.pid); return f.fellAt == null || f.fellAt > fr[a].t; })() && Math.hypot(q.castle[1] + .5 - s0[0], q.castle[0] + .5 - s0[1]) <= 2.5); // castles aren't in the frames: a standing enemy castle within reach during those seconds counts
           if (!foe) { out.push(m.key + " at " + s0.map(v => v.toFixed(1)) + " from " + fr[a].t.toFixed(0) + "s"); break; } } });
       return JSON.stringify(out); })()`));
@@ -664,4 +665,47 @@ test("smart ultimate triggers: Avatar waits for low HP and stands ground, Dragon
   })()`));
   assert.equal(r.avCast, true, "Avatar of War should fire during a real brawl");
   assert.equal(r.dsCast, true, "Dragon-Slayer Shot should fire at long range on a wounded hero");
+});
+
+test("balance pass: damage block reduced 30% & non-stacking, Healing Wave 12s, Teleport 12s, +30% item costs from 2026-12-18", () => {
+  const r = JSON.parse(sim.run(`(() => {
+    const L = seatLayout(8), m = Math.floor(L.N / 2), F = { skV2: true, balV5: true, lvlV2: true, tuneV1: true, itemV5: true, itemV6: true };
+    const mk = (pid, cls, c, items) => ({ pid, me: pid === "a", name: pid, color: "#2f5fa8", cls, level: 5, castle: L.castles[pid === "a" ? 0 : 4], ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: emptyTree(), picks: {}, triggers: {},
+      gear: {}, defences: {}, stance: "aggressive", noRetreat: true, prio: PRIORITIES.slice(), rules: [], items: items || [], pacts: [], hostile: [], betray: {}, ...F,
+      pieces: [{ kind: "champ", r: m, c }] });
+    const opts = { fast: true, duel: {}, N: L.N, ultV2: true, balV2: true, balV3: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 4 };
+    const rSingle = runBattle([mk("a", "warrior", m - 1, ["vanguard"]), mk("b", "warrior", m + 1, [])], 41, opts);
+    const rStack = runBattle([mk("a", "warrior", m - 1, ["vanguard", "ringprot", "buckler", "shiva"]), mk("b", "warrior", m + 1, [])], 41, opts);
+    return JSON.stringify({
+      healWaveCd: BASE_NODE.shaman.cd,
+      teleportCd: BASE_NODE.mage.cd,
+      singleTaken: rSingle.tel.ents.find(e => e.pid === "a" && e.kind === "champ").taken,
+      stackTaken: rStack.tel.ents.find(e => e.pid === "a" && e.kind === "champ").taken,
+      whetOld: itemCost("whetstone", "2026-12-17"),
+      whetNew: itemCost("whetstone", "2026-12-18"),
+      rapierOld: itemCost("rapier", "2026-12-17"),
+      rapierNew: itemCost("rapier", "2026-12-18"),
+    });
+  })()`));
+  assert.equal(r.healWaveCd, 12, "Shaman Healing Wave cooldown should be 12s");
+  assert.equal(r.teleportCd, 12, "Mage Teleport cooldown should be 12s");
+  assert.equal(r.whetOld, 35, "Whetstone keeps old price on 2026-12-17");
+  assert.equal(r.whetNew, 45, "Whetstone increases by 30% (rounded to 5) on 2026-12-18");
+  assert.equal(r.rapierOld, 1000, "Rapier keeps old price on 2026-12-17");
+  assert.equal(r.rapierNew, 1300, "Rapier increases by 30% on 2026-12-18");
+  // With non-stacking block, adding ringprot + buckler on top of vanguard gives no extra flat block (shiva only adds active blast, so test buckler + ringprot vs ringprot alone)
+  const r2 = JSON.parse(sim.run(`(() => {
+    const L = seatLayout(8), m = Math.floor(L.N / 2), F = { skV2: true, balV5: true, lvlV2: true, tuneV1: true, itemV5: true, itemV6: true };
+    const mk = (pid, cls, c, items) => ({ pid, me: pid === "a", name: pid, color: "#2f5fa8", cls, level: 5, castle: L.castles[pid === "a" ? 0 : 4], ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: emptyTree(), picks: {}, triggers: {},
+      gear: {}, defences: {}, stance: "aggressive", noRetreat: true, prio: PRIORITIES.slice(), rules: [], items: items || [], pacts: [], hostile: [], betray: {}, ...F,
+      pieces: [{ kind: "champ", r: m, c }] });
+    const opts = { fast: true, duel: {}, N: L.N, ultV2: true, balV2: true, balV3: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 4 };
+    const r1 = runBattle([mk("a", "warrior", m - 1, ["ringprot"]), mk("b", "warrior", m + 1, [])], 41, opts);
+    const rBoth = runBattle([mk("a", "warrior", m - 1, ["ringprot", "buckler"]), mk("b", "warrior", m + 1, [])], 41, opts);
+    return JSON.stringify({
+      one: r1.tel.ents.find(e => e.pid === "a" && e.kind === "champ").taken,
+      both: rBoth.tel.ents.find(e => e.pid === "a" && e.kind === "champ").taken,
+    });
+  })()`));
+  assert.equal(r2.one, r2.both, "Buckler + Ring of Protection must not stack damage block");
 });

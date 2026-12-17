@@ -646,10 +646,32 @@ function makeTreeKit(X) {
     deal(e, t, e.atk * V(e, 3, 0, 0), { aoe: 1, big: 1, noFinish: 1, keepStealth: 1 }); return { x: t.x, y: t.y };
   };
   FN["mage.3.0"] = e => { // Teleport
-    if (e.orphan) return false; const near = fighters(e, e.x, e.y, 2).filter(o => !siege(o)); if (!near.length) return false;
+    const inSd = X.sd();
+    if (e.orphan && !inSd) return false; const near = fighters(e, e.x, e.y, 2).filter(o => !siege(o)); if (!near.length) return false;
     const now = T(), burst = (e.hurt2 || []).reduce((s, h) => s + (h[0] > now - 2 ? h[1] : 0), 0); // overwhelmed: 3+ enemies close, 20% of max health lost in 2s, or below 40% health
     if (near.length < 3 && burst < e.maxhp * .2 && e.hp / e.maxhp >= .4) return false;
-    const sx = e.x, sy = e.y, p = P[e.pid]; X.blink(e, p.castle.x, p.castle.y); addShield(e, e.maxhp * V(e, 3, 0, 0) / 100, 3); return { x: sx, y: sy };
+    const sx = e.x, sy = e.y, p = P[e.pid];
+    if (inSd) {
+      const ax = NN / 2, ay = NN / 2, lim = Math.max(1, (X.sdR() || 6) - .45);
+      const allFoes = fighters(e, ax, ay, lim + 2);
+      let best = null, bestSc = -1e9;
+      for (let k = 0; k < 16; k++) {
+        const a = k * Math.PI / 8;
+        let cx = e.x + dcos(a) * TELEPORT_R, cy = e.y + dsin(a) * TELEPORT_R;
+        const rr = hyp(cx - ax, cy - ay);
+        if (rr > lim) { cx = ax + (cx - ax) / rr * lim; cy = ay + (cy - ay) / rr * lim; }
+        if (X.wallAt(e, cx, cy)) continue;
+        const moved = hyp(cx - e.x, cy - e.y);
+        const minD = allFoes.length ? Math.min(...allFoes.map(o => hyp(o.x - cx, o.y - cy))) : TELEPORT_R;
+        const closeN = allFoes.filter(o => hyp(o.x - cx, o.y - cy) < 2).length;
+        const sc = minD * 10 - closeN * 2 + moved * .5;
+        if (sc > bestSc) { bestSc = sc; best = { x: cx, y: cy }; }
+      }
+      if (best) X.blink(e, best.x, best.y);
+    } else {
+      X.blink(e, p.castle.x, p.castle.y);
+    }
+    addShield(e, e.maxhp * V(e, 3, 0, 0) / 100, 3); return { x: sx, y: sy };
   };
   FN["shaman.3.0"] = e => { // Healing Wave: a chain of light that heals the most wounded ally, then bounces to more, and ends on the Shaman
     const hurt = o => !o.dead && (o.kind === "unit" || o.kind === "summon" || o.kind === "champ") && o.hp / o.maxhp < 1, near = (x, y, r) => friendsNear(e.pid, x, y, r).concat([e]).filter((o, k, a) => a.indexOf(o) === k);
