@@ -108,8 +108,8 @@ for (const name of engines) {
     const want = await js(() => [`${trapCount(false)}/${TRAP_CAP}`, `${trapCount(true)}/${TOWER_CAP}`, `${S.walls.length}/${wallLimit(ctNow())}`]);
     const got = await page.locator("#sheet .dcaps .dcap b").allInnerTexts(); if (got.join() !== want.join()) throw new Error(`limits show ${got.join(" ")}, expected ${want.join(" ")}`); await closeAll(); });
   await step("the Deploy tab shows each wave's deadline beside its trigger", async () => { await closeAll(); await js(() => { S.garrison.forEach(w => { w.when = "castle_hit"; }); render(); }); await tap('#cmdbar [data-v="recruit"]'); await tap('#sheet .tabs button:has-text("Deploy")');
-    const got = (await page.locator("#sheet .gr-dl").allInnerTexts()).map(x => x.replace(/\s+/g, " ").trim()); if (got.join("|") !== "or 0:45|or 1:30|or 2:15") throw new Error(`deadlines show ${got.join(" | ")}`); const chip = (await page.locator('#sheet [data-act="wpop"][data-k="0"]').innerText()).trim(); if (chip !== "Enemies at my castle") throw new Error(`Wave 1 trigger shows "${chip}"`); await closeAll(); });
-  await step("a wave's rush box unticks, reaches the battle plan and ticks again", async () => { await closeAll(); await tap('#cmdbar [data-v="recruit"]'); await tap('#sheet .tabs button:has-text("Deploy")');
+    const got = (await page.locator("#sheet .gr-dl").allInnerTexts()).map(x => x.replace(/\s+/g, " ").trim()); if (got.join("|") !== "or 1:30|or 3:00|or 4:30") throw new Error(`deadlines show ${got.join(" | ")}`); const chip = (await page.locator('#sheet [data-act="wpop"][data-k="0"]').innerText()).trim(); if (chip !== "Enemies at my castle") throw new Error(`Wave 1 trigger shows "${chip}"`); await closeAll(); });
+  await step("a wave's rush box unticks, reaches the battle plan and ticks again", async () => { await closeAll(); await js(() => { S.garrison[0].unlocked = true; S.garrison[1].unlocked = true; render(); }); await tap('#cmdbar [data-v="recruit"]'); await tap('#sheet .tabs button:has-text("Deploy")');
     await tap('#sheet [data-act="wrush"][data-k="1"]'); if (await js(() => garrisonPlan()[1].rush !== false || garrisonPlan()[0].rush !== true)) throw new Error("unticking Wave 2 did not reach the plan");
     await tap('#sheet [data-act="wrush"][data-k="1"]'); if (await js(() => garrisonPlan()[1].rush !== true)) throw new Error("ticking Wave 2 again did not reach the plan"); await closeAll(); });
   await step("the install and battle-alert cards show for every alert state", async () => { await closeAll();
@@ -130,7 +130,7 @@ for (const name of engines) {
     if (await js(() => { psel = { t: "wall", id: (S.walls[0] || {}).id }; render(); return S.walls.length && !!document.querySelector('#pdock [data-act="wrot"]'); })) throw new Error("a wall still has a Turn button");
     await js(() => { psel = null; render(); }); });
   await step("same-day unit refund pays 100% and Reset plan reverts planning-phase changes", async () => { await closeAll();
-    const before = await js(() => { ensureDaySnap(true); render(); return { gold: S.gold, n: S.owned.length, disabled: document.getElementById("resetplanbtn").disabled }; });
+    const before = await js(() => { S.gold = Math.max(S.gold, 500); ensureDaySnap(true); render(); return { gold: S.gold, n: S.owned.length, disabled: document.getElementById("resetplanbtn").disabled }; });
     if (!before.disabled) throw new Error("Reset plan should start disabled with no changes");
     await js(() => { A.buy("footman"); render(); });
     const bought = await js(() => { const u = S.owned[S.owned.length - 1]; return { id: u.id, price: unitSellPrice(u), cost: UNITS.footman.cost, disabled: document.getElementById("resetplanbtn").disabled }; });
@@ -247,7 +247,7 @@ for (const name of engines) {
   await step("the results screens appear and close", async () => { await page.waitForTimeout(1500); for (let i = 0; i < 6; i++) { const c = page.locator('button:has-text("Continue"):visible'); if (await c.count()) { await c.first().click(); await page.waitForTimeout(600); } }
     await closeAll(); });
   await step("the Allies screen shows the alliances, who stands alone and the history", async () => { await js(() => { if (mode === "replay") leaveBattle(); sheet = null; render(); }); await closeAll();
-    await tap('#cmdbar [data-act="openorders"][data-v="alli"]'); const t = await js(() => document.querySelector("#sheet").innerText);
+    await tap('#cmdbar [data-act="openorders"][data-v="alli"]'); await tap('#sheet .tabs button:has-text("War Alliances")'); const t = await js(() => document.querySelector("#sheet").innerText);
     if (!/Alliances in the war/i.test(t)) throw new Error("no alliance overview"); if (!/Standing alone|Alliance/i.test(t)) throw new Error("no alliance cards");
     if (await js(() => (S.allyLog || []).length && !document.querySelector("#sheet .ahist") && allyHistory().length)) throw new Error("the alliance history is missing"); await closeAll(); });
   await step("the How to play guide: chapter tabs, the tour's ring and every picture", async () => { await closeAll();
@@ -270,9 +270,9 @@ for (const name of engines) {
     if (!(await js(() => !!document.querySelector(".crowning .cr-podium .cr-p1")))) throw new Error("the crowning shows no podium");
     await page.waitForTimeout(7200); if (!(await js(() => document.querySelector(".crowning").classList.contains("won") && document.querySelectorAll(".crowning .cr-pod.crowned").length >= 2))) throw new Error("the crowns were not placed");
     await tap(".crowning #crgo"); if (await js(() => !!document.querySelector(".crowning"))) throw new Error("Continue did not close the crowning");
-    await js(() => { LIVE.prevWar = window.__pw; LIVE.uid = LIVE.uid || "you"; sheet = { type: "warend" }; render(); }); await page.waitForTimeout(300);
+    await js(() => { LIVE.prevWar = window.__pw; LIVE.uid = LIVE.uid || "you"; openWarEnd(); }); await page.waitForTimeout(300);
     if (!(await js(() => !!document.querySelector(".crowning")))) throw new Error("the crowning did not play the first time the war results opened");
-    await tap(".crowning #crgo"); await js(() => { sheet = { type: "warend" }; render(); }); await page.waitForTimeout(200);
+    await tap(".crowning #crgo"); await js(() => { openWarEnd(); }); await page.waitForTimeout(200);
     if (await js(() => !!document.querySelector(".crowning"))) throw new Error("the crowning played a second time");
     const pid = await js(() => warSummary(window.__pw).rank[0].pid); await tap(`#sheet [data-act="wlord"][data-v="${pid}"]`);
     if (!(await js(() => /Net worth/.test(document.querySelector("#sheet .wdet").innerText)))) throw new Error("the lord's stats have no net worth");
