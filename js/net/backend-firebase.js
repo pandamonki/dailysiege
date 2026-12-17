@@ -592,10 +592,12 @@
     if (DS.feedback.unsub) return;
     DS.feedback.loading = true; DS.feedback.error = null;
     DS.feedback.unsub = fs.collection("feedback").onSnapshot(snap => {
+      if (snap.metadata && snap.metadata.fromCache && snap.empty && !DS.feedback.loaded) return;
       DS.feedback.items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       DS.feedback.loaded = true; DS.feedback.loading = false; DS.feedback.error = null;
       redraw();
     }, err => {
+      DS.feedback.unsub = null;
       DS.feedback.loading = false; DS.feedback.error = "Couldn't load the board. Check your connection.";
       console.warn("feedback snapshot", err); redraw();
     });
@@ -603,6 +605,24 @@
   DS.stopFeedback = () => {
     if (DS.feedback.unsub) { try { DS.feedback.unsub(); } catch (e) {} DS.feedback.unsub = null; }
   };
+  DS.retryFeedback = () => {
+    DS.stopFeedback();
+    DS.feedback.error = null;
+    DS.feedback.loading = false;
+    DS.watchFeedback();
+    redraw();
+  };
+  try {
+    const wakeFeedback = () => {
+      if (document.visibilityState === "hidden") return;
+      if (DS.user && DS.feedback && !DS.feedback.unsub && (DS.feedback.error || (typeof sheet !== "undefined" && sheet && sheet.type === "feedback"))) {
+        DS.feedback.error = null;
+        DS.watchFeedback();
+      }
+    };
+    document.addEventListener("visibilitychange", wakeFeedback);
+    window.addEventListener("online", wakeFeedback);
+  } catch (e) {}
   DS.addFeedback = async (kind, title, body) => {
     if (!fs || !DS.user) { say("Sign in first to post."); return false; }
     const k = kind === "bug" ? "bug" : kind === "feedback" ? "feedback" : "idea";
