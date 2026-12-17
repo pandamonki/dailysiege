@@ -41,7 +41,7 @@ for (const name of engines) {
   await step("the title screen loads", async () => { await page.goto(base); await page.waitForFunction(() => typeof runBattle === "function" && !document.getElementById("sheet").hidden, null, { timeout: 30000 });
     await tap('[data-act="titlemenu"]');
     const r = await js(() => ({ play: !!document.querySelector('#sheet [data-act="playgo"]'), wars: !!document.querySelector('#sheet [data-act="open"][data-v="wars"]'), settings: !!document.querySelector('#sheet [data-act="open"][data-v="settings"]'), feedback: !!document.querySelector('#sheet [data-act="open"][data-v="feedback"]'), patch: !!document.querySelector('#sheet [data-v="patch"]'), wiz: !!document.querySelector('#sheet [data-act="wizard"]') }));
-    if (!r.play || !r.wars || !r.settings || !r.feedback || r.patch || r.wiz) throw new Error("unexpected title popup menu: " + JSON.stringify(r)); });
+    if (!r.play || !r.wars || !r.settings || !r.feedback || !r.patch || r.wiz) throw new Error("unexpected title popup menu: " + JSON.stringify(r)); });
   await step("a practice game starts", async () => { await js(() => { try { localStorage.clear(); } catch { /* storage may be blocked: start from whatever is there */ } }); await page.goto(base); await page.waitForFunction(() => typeof runBattle === "function", null, { timeout: 30000 }); await page.waitForTimeout(800);
     if (await page.locator('[data-act="titlemenu"]').count()) await tap('[data-act="titlemenu"]');
     if (await page.locator('[data-act="testgo"]').count()) await tap('[data-act="testgo"]'); else await tap('[data-act="playgo"]'); await page.waitForTimeout(800); await closeAll();

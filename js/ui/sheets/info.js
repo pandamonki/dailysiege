@@ -35,7 +35,7 @@ function boardRows() { // [{id,name,color,banner,cls,lvl,pts,last}]
 }
 let BOUNTY_CACHE = { k: null, m: {} };
 function bountyMap() { // gold on the heads of the top three: base + board position + hero level x 5
-  const k = gameMode + "|" + (isLive() ? Object.keys(LIVE.battles).length : DAY) + "|" + RIVALS.length;
+  const k = gameMode + "|" + ((window.DS && DS.gameId) || "") + "|" + (isLive() ? Object.keys(LIVE.battles).length : DAY) + "|" + RIVALS.length;
   if (BOUNTY_CACHE.k !== k) { const rows = boardRows().sort((a, b) => b.pts - a.pts || b.lvl - a.lvl), n = rows.length, m = {}, rk = {}; const anyPts = rows.some(r => r.pts > 0); rows.forEach((r, i) => { if (i < 3 && n > 3 && anyPts) { m[r.id] = bountyGold(i + 1, r.lvl); rk[r.id] = i + 1; } }); BOUNTY_CACHE = { k, m, rk }; }
   return BOUNTY_CACHE.m;
 }
@@ -82,10 +82,11 @@ function lordTagsHTML(pid, opts) {
 }
 function boardSheet() {
   const rows = boardRows().sort((a, b) => b.pts - a.pts || b.lvl - a.lvl), n = rows.length, low = Math.max(1, Math.round(n * .3));
-  const me = rows.findIndex(r => r.me), catchUp = isLive() && me > -1 ? catchUpGold(n, n - 1 - me) : 0, bron = weekBronson(rows);
+  const anyPts = rows.some(r => r.pts > 0), bty = bountyMap();
+  const me = rows.findIndex(r => r.me), catchUp = anyPts && isLive() && me > -1 ? catchUpGold(n, n - 1 - me) : 0, bron = weekBronson(rows);
   return head(null, "Leaderboard", `${isLive() ? "Week standings" : "Practice standings"} · day ${DAY} of 7`) + `<div class="body bdbody">
     <div class="bdhead"><span></span><span></span><span>Lord</span><span>Lv</span><span>Pts</span></div>
-    ${rows.map((r, i) => `<div class="bd2${r.me ? " me" : ""}"><span class="ord">${i + 1}</span><img class="bmini" alt="" src="${bannerURL(r.banner, r.color, 48, 64)}"><span class="bdn"><b>${esc(r.name)}${lordTagsHTML(r.id, { bronson: bron })}</b>${r.cls ? `<small>${CLASSES[r.cls].name}</small>` : ""}${i < 3 && n > 3 ? `<i class="tag bty" title="Bounty on their head: base + board position + hero level x 5">♛ ${bountyMap()[r.id] || ""}g</i>` : ""}${i >= n - low && n > 3 ? `<i class="tag cat" title="Earns catch-up gold">◈</i>` : ""}</span><span class="lv">${r.lvl}</span><span class="pts">${r.pts}${r.last != null ? `<small>+${r.last}</small>` : ""}</span></div>`).join("")}
+    ${rows.map((r, i) => `<div class="bd2${r.me ? " me" : ""}"><span class="ord">${i + 1}</span><img class="bmini" alt="" src="${bannerURL(r.banner, r.color, 48, 64)}"><span class="bdn"><b>${esc(r.name)}${lordTagsHTML(r.id, { bronson: bron })}</b>${r.cls ? `<small>${CLASSES[r.cls].name}</small>` : ""}${bty[r.id] ? `<i class="tag bty" title="Keep bounty (1/3rd for their hero)">♛ ${bty[r.id]}g</i>` : ""}${anyPts && i >= n - low && n > 3 ? `<i class="tag cat" title="Earns catch-up gold">◈</i>` : ""}</span><span class="lv">${r.lvl}</span><span class="pts">${r.pts}${r.last != null ? `<small>+${r.last}</small>` : ""}</span></div>`).join("")}
     <p class="muted bdfoot"><b class="bounty">♛</b> bounty · <b class="catch">◈</b> catch-up gold${catchUp ? ` (+${catchUp}g)` : ""}</p></div>`;
 }
 function latestBattleKey() { return Object.keys(LIVE.battles || {}).sort().pop() || null; }
@@ -110,6 +111,18 @@ function weekHTML(d, me, nm) {
   const sorted = ids.sort((a, b) => (pts[b] || 0) - (pts[a] || 0));
   const bron = sorted.length >= 2 && sorted.some(id => (pts[id] || 0) > 0) ? sorted[sorted.length - 1] : null;
   return `<div class="sec"><h3>Week standings</h3>${sorted.map((id, i) => `<div class="wrow${id === me ? " me" : ""}"><span class="rk">${i + 1}</span>${crestMark(id, col(id))}<span class="rn"><b>${esc(nm(id))}${lordTagsHTML(id, { bronson: bron })}</b></span><span class="pts">${pts[id] || 0}<small>pts</small></span></div>`).join("")}</div>`;
+}
+function dayCurtainSheet(id) {
+  id = id || (isLive() ? latestBattleKey() : null);
+  const d = id && reportData(id);
+  const day = d ? d.day : (id ? weekdayOf(id) : "");
+  return head(null, day ? `Day ${day} battle` : "Battle results", "The battle has been fought") + `<div class="body">
+    <p>${day ? `Day ${day} has been fought.` : "Today's battle has been fought."} Watch the replay unspoiled to see how it unfolds, or skip straight to the scoreboard.</p>
+    <div class="row" style="flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px">
+      <button class="btn wax" data-act="rwatch" data-v="${id}">▶ Watch the battle</button>
+      <button class="btn wood" data-act="rreelm" data-v="${id}">Highlights</button>
+      <button class="btn" data-act="dayrep" data-v="${id}">Skip to scoreboard</button>
+    </div></div>`;
 }
 function reportSheet(id) {
   id = id || (isLive() ? latestBattleKey() : (LASTP ? "practice" : null));
@@ -254,6 +267,7 @@ function titleSheet() {
           <button class="btn wax big" data-act="playgo">${LIVE.config ? "Join current war" : "Join or create war"}<small>${warJoinSub()}</small></button>
           <button class="btn wax big" data-act="open" data-v="wars">Manage wars${mw ? `<small>${mw}</small>` : ""}</button>
           <button class="btn wax big" data-act="open" data-v="settings">Settings</button>
+          <button class="btn wax big" data-act="open" data-v="patch">Patch notes</button>
           <button class="btn wax big" data-act="open" data-v="feedback">Feedback</button>
         </div>
       </div>
@@ -317,7 +331,36 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v1.36: sharper skill tree identities", date: "13 Dec", fixes: [], balance: [
+  { v: "v1.38: real-time alliances & public/private diplomacy", date: "18 Dec", size: "large",
+    large: [
+      "Real-time Alliance Houses: invites, declines, and 3rd-member approvals now resolve live during the planning window (including Day 1), auto-expiring conflicting proposals immediately.",
+      "Public or Private alliance visibility toggle added to War Setup and Muster Hall host controls (Private by default; Public broadcasts newly formed alliances live to all lords).",
+      "Starting tonight cards now appear in both Diplomacy and War Alliances, and newly formed allies are automatically shielded from your Target list.",
+    ],
+    small: [
+      "Practice mode bots now evaluate alliance proposals immediately on the spot.",
+    ] },
+  { v: "v1.37: spoiler-free results, Sudden Death overhaul & open hosting", date: "18 Dec", size: "large",
+    large: [
+      "Spoiler-free battle alerts and results: push notifications no longer announce the winner, and a spoiler-free screen lets you watch the replay before seeing the scoreboard.",
+      "Sudden Death moved to 5:00 with a 2-minute fight cap; reinforcement wave deadlines aligned to 1:30, 3:00, and 4:30.",
+      "Fairer Sudden Death hero entry health: living and mid-respawn heroes both enter based on remaining revives (100% HP with 2 left, 80%+ with 1 left, 60%+ with 0 left, ignoring remaining respawn timers). Armies from destroyed castles are disqualified from Sudden Death.",
+      "Any signed-in player can now create and host a new war directly from Manage Wars.",
+      "Heroes no longer heal at base during combat — they must stand still and stay out of combat for 2 seconds before slowly regenerating.",
+      "Unit kill gold rewards set to 5% of unit cost, hero kill gold per level reduced to 5g (from 9g), and top-3 leaderboard bounties doubled for keeps while paying 1/3rd for their heroes.",
+      "Share scorecards redesigned to match the in-game scoreboards with hero sprites, medals, K/D/A stats, and badges.",
+    ],
+    small: [
+      "Fixed the results popup failing to appear for players on launch.",
+      "Hero kill taunts now trigger on all enemy hero kills.",
+      "Item Shop page arrows remain unlocked after orders are sealed so you can browse items freely.",
+      "Leaderboard crowns and catch-up icons are hidden on Day 1 before ranks exist.",
+      "Fixed the Ideas / Feedback / Fixes tab bar being covered by list items.",
+      "Alliances are now named after their animal crest (e.g. Alliance of the Wolf, Alliance of the Eagle).",
+      "Added an Admin Portal in Manage Wars for site administrators, and separated mandatory patch notes into Large (login popup) and Small (changelog only) updates.",
+    ],
+  },
+  { v: "v1.36: sharper skill tree identities", date: "13 Dec", size: "large", fixes: [], balance: [
     "Warrior: Shield Bash grants a short self-shield; Berserker's Blood Rage increases damage taken per stack and Avatar of War no longer heals on cast; Tactician's Inspiring Presence replaces Fortify to boost nearby soldiers' damage.",
     "Shaman: Stormcharged replaces Thunderclap for bonus damage to slowed targets; Totemic's War Drum Pulse grants magic resist inside Grounding Totem; Ancestral's Spirit Leech heals on basic attacks as well as abilities.",
     "Rogue, Mage & Ranger: En Garde replaces Backstab for Duelist; Searing Flames replaces Melt Armour for Pyromancy; Arcane's Disrupt casts at spell range and Arcane Siphon replaces Arcane Missiles; Trapper's Entangling Wire boosts damage to rooted foes.",
@@ -464,7 +507,8 @@ const PATCHES = [
 ];
 function patchSheet() {
   const sec = (t, a) => a && a.length ? `<div class="sec"><h3>${t}</h3><ul class="notes">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
-  return head(null, "Patch notes", "What has changed in Daily Siege") + `<div class="body">${PATCHES.map(p => `<h3>${esc(p.v)} <small class="muted">· ${esc(p.date)}</small></h3>${sec("Bug fixes", p.fixes)}${sec("Balance", p.balance)}${sec("Game changes", p.changes)}`).join("")}
+  const badge = s => s === "large" ? `<span class="adm-tag host">Major</span>` : s === "small" ? `<span class="adm-tag">Small</span>` : "";
+  return head(null, "Patch notes", "What has changed in Daily Siege") + `<div class="body">${PATCHES.map(p => `<h3>${esc(p.v)} ${badge(p.size)} <small class="muted">· ${esc(p.date)}</small></h3>${sec("Large changes", p.large)}${sec("Small changes & fixes", p.small)}${sec("Bug fixes", p.fixes)}${sec("Balance", p.balance)}${sec("Game changes", p.changes)}`).join("")}
     <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
 }
 
@@ -481,12 +525,13 @@ function goldSheet() {
 function bountiesSheet() {
   return head("icons/ui/gold.webp", "Battle bounties", "Gold earned from last hits and the hill") + `<div class="body">
     <div class="sec tight"><h3>Last-hit spoils</h3><ul class="notes">
-      <li><b>Soldiers &amp; castle guards:</b> +${GOLD_KILL.unit}g per last hit (+${GOLD_KILL.summon}g for summons).</li>
-      <li><b>Enemy heroes:</b> 25g + 9g per hero level (plus +8% per level if they outlevel your hero).</li>
+      <li><b>Soldiers, towers &amp; mercenaries:</b> 5% of unit cost per last hit (+${GOLD_KILL.militia}g militia, +${GOLD_KILL.guard}g free guard, +${GOLD_KILL.summon}g summon).</li>
+      <li><b>Enemy heroes:</b> ${HERO_KILL_BASE}g + ${HERO_KILL_PER_LVL}g per hero level (plus +8% per level if they outlevel your hero).</li>
       <li><b>Enemy keeps:</b> +125g for landing the killing blow on a castle.</li>
     </ul></div>
     <div class="sec tight"><h3>Top-3 leader bounty</h3><ul class="notes">
-      <li>From Day 2 onward, slaying a top-3 lord's hero or keep pays bonus bounty gold on top of the kill: <b>+${BOUNTY.base + BOUNTY.rank[0]}g</b> (1st), <b>+${BOUNTY.base + BOUNTY.rank[1]}g</b> (2nd), or <b>+${BOUNTY.base + BOUNTY.rank[2]}g</b> (3rd), plus <b>+${BOUNTY.perLvl}g</b> per level of their hero.</li>
+      <li>From Day 2 onward, top-3 lords carry a leaderboard bounty: <b>+${BOUNTY.base + BOUNTY.rank[0]}g</b> (1st), <b>+${BOUNTY.base + BOUNTY.rank[1]}g</b> (2nd), or <b>+${BOUNTY.base + BOUNTY.rank[2]}g</b> (3rd), plus <b>+${BOUNTY.perLvl}g</b> per hero level.</li>
+      <li>Razing their <b>keep</b> pays the full bounty; slaying their <b>hero</b> pays <b>1/3rd</b> of the bounty.</li>
     </ul></div>
     <div class="sec tight"><h3>Centre hill bonuses</h3><ul class="notes">
       <li><b>Holding the hill:</b> +2g every 2 seconds while your side controls the centre.</li>

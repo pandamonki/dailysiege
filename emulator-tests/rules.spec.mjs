@@ -238,8 +238,9 @@ const newGame = (h, id, code, extra = {}) => {
 test("a site host creates a game, its invite, and joins it in one go", async () => {
   await assertSucceeds(newGame(HOST, "game2", "second-invite"));
 });
-test("someone who is not a site host cannot create games", async () => {
-  await assertFails(newGame(A, "game3", "third-invite"));
+test("any signed-in player can create a game, while signed-out users cannot", async () => {
+  await assertSucceeds(newGame(A, "game3", "third-invite"));
+  await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), "games", "game3b"), { host: A, war: 1, inviteCode: "anon-invite", maxPlayers: 8, tz: "UTC", lockHour: 20, lobby: true, createdAt: 1 }));
 });
 test("a new game cannot be created with the clock already set, or for another host", async () => {
   await assertFails(newGame(HOST, "game4", "fourth-invite", { planDay: "2026-01-01" }));

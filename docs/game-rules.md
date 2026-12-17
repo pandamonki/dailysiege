@@ -141,9 +141,7 @@ practice games always stamp all of them (`js/sim/plans.js`).
   - Rogue: **Shadow** (Glass-cannon assassin — Ambush hits for 2x, Vanish uses its shorter cooldown, and Cheap Shot adds +20% damage taken for 3s), **Venom** (Anti-sustain saboteur), **Duelist** (Skirmisher — En Garde replaces Backstab, granting bonus damage and dodge against enemies attacking the Rogue).
   - Mage: **Pyromancy** (Glass-cannon artillery — Searing Flames replaces Melt Armour, amplifying magic damage on burning targets and refreshing Ignite on basic attacks), **Frost** (Anti-dive warden — Frost Nova has 2.4-tile reach and a 9s cooldown, Shatter also applies to slowed targets, and Blizzard deals stronger damage), **Arcane** (Anti-magic support — Arcane Mastery focuses on spell reach and team magic resist, Disrupt fires a damaging silence pulse at spell range, and Arcane Siphon replaces Arcane Missiles to freeze enemy hero cooldowns and speed allied attacks every 3rd hit).
   - Ranger: **Marksman** (Backline carry), **Trapper** (Area-denial kiter — Spike Trap tosses a trap under a nearby enemy on an 8s cooldown, and Entangling Wire boosts damage to rooted or slowed enemies), **Sniper** (Giant-slayer).
-- Resting at home (from 22 Nov, `HOME_HEAL` in `js/sim/battle.js`): a hero within 2.5 tiles of its own castle that has neither hit nor
-  been hit for 2 seconds heals 8% of its health a second, until full or until a hit stops it. Not in sudden death or once its castle
-  has fallen. A hero that falls back to heal (its stance) still heals 10% a second at home as before, whatever the fighting.
+- Resting at home (`HOME_HEAL` in `js/sim/battle.js`): a hero within 2.5 tiles of its own castle that has been stationary and neither attacking nor being attacked for 2 seconds slowly regenerates 6% of its health a second, until full or until movement or combat restarts the wait. Heroes cannot heal at base while in combat, in sudden death, or after their castle has fallen.
 - The hero's attack is shown as its own damage with the items' extra in green beside it (Whetstone 6, Gauntlets 12, Daedalus 12,
   Divine Rapier 100).
 - From 20 Nov (`shellV2`) the Anti-Magic Shell has no timing setting: it fires as soon as the hero engages an enemy hero
@@ -294,11 +292,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   (however it went), so unticking never makes the other waves rush sooner. Older plans count as ticked.
   Also from 20 Nov waves have no orders of their own: every wave first fights enemies within 8 tiles of its castle,
   and once that area has been clear for 4 seconds (or the castle has fallen) it follows the lord's army plan.
-  From 20 Nov (`waveV3`) there is no forced wave each minute. Instead each wave has its own deadline: Wave 1 0:45,
-  Wave 2 1:30, Wave 3 2:15. A wave goes when its trigger happens or at its deadline, whichever comes first (still at
-  least 30 seconds after the last wave). The Deploy tab shows each deadline as a stopwatch badge beside the trigger chip,
-  and only offers set times earlier than it. The triggers: a set time (20s to 2:30), castle attacked, castle below half,
-  hero dies, all soldiers dead, an enemy hero dies, any ultimate cast.
+  Each wave has its own deadline (90 seconds per wave): Wave 1 at 1:30, Wave 2 at 3:00, Wave 3 at 4:30. A wave goes when its trigger happens or at its deadline, whichever comes first (still at least 20 seconds after the last wave). The Deploy tab shows each deadline as a stopwatch badge beside the trigger chip, and only offers set times earlier than it. The triggers: a set time (20s to 4:30), castle attacked, castle below half, hero dies, all soldiers dead, an enemy hero dies, any ultimate cast.
   From 20 Nov (`waveV4`) "castle attacked" becomes **"When enemies reach my castle"**: an enemy soldier, hero, summon or
   siege engine within 3 tiles of the castle and nearer to it than to its own castle, or the castle's first hit, whichever
   comes first. Towers never count. Plans that chose "castle attacked" get the new trigger with no change needed. (Castles
@@ -313,12 +307,11 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - The top soldier chip counts every soldier you own (field and waves) out of all your room: 6 on the field plus 3 for
   each unlocked wave.
 - A lord is knocked out when their castle falls; their army fights on without a base.
-- **Sudden death** at 3 minutes if more than one side is left (from 19 Nov, `sdV2`):
-  - Castles, towers, siege engines and totems are out of the fight.
-  - Everyone else is drawn into a ring half the old size and can't leave it. Each army enters on its own castle's
-    side, and the lords still standing are spread evenly round the ring.
-  - Everyone is topped up to at least half health. Fallen heroes do not respawn.
-  - The last side standing wins, and eliminated lords place in reverse order of when their last fighter falls in the arena (ties on the same tick break by castle health, siege damage and hero kills); when time runs out, surviving sides rank above eliminated ones by health left plus damage dealt.
+- **Sudden death** at 5 minutes (`SD_AT = 300`), capped at 2 minutes (`SD_LEN = 120`), if more than one side is left:
+  - Castles, towers, siege engines, totems, and any surviving heroes or units whose castle has already been destroyed are disqualified from sudden death.
+  - Everyone else is drawn into a ring half the old size and can't leave it. Each army enters on its own castle's side, and the lords still standing are spread evenly round the ring.
+  - Every living or mid-respawn hero enters with revive-based minimum health (ignoring any remaining respawn timer): 100% HP with 2 revives left (never died), at least 80% HP with 1 revive left (died once), or at least 60% HP with 0 revives left (died twice). Permanently dead heroes stay out. Surviving soldiers are topped up to at least 50% HP. Fallen heroes do not respawn during sudden death.
+  - The last side standing wins, and eliminated lords place in reverse order of when their last fighter falls in the arena (ties on the same tick break by castle health, siege damage and hero kills); when the 2-minute cap runs out, surviving sides rank above eliminated ones by health left plus damage dealt.
 
 ## Points
 
@@ -326,7 +319,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - Longest hill hold (at least 10 seconds): +1 point (`HILL_PTS`). Placement and hill points count 1.5 times on days 5, 6 and 7 (`DAY_WEIGHT_PICK`).
 - Betrayal: +2 points per ally betrayed whose bomb goes off (`TREACHERY_PTS`, e.g. +4 for betraying both allies in an alliance of 3), plus 25% of each victim's battle spoils.
 - Contracts (`CONTRACT_PAY` in `js/config/contracts.js`): +1 easy, +2 hard, +3 against a rival (doubled on a Glory day), plus 80/130/200 gold. Take one from Orders > Contracts, or from the Daily Noticeboard (the ! above the map): it shows the day's effect (the twist; day 1 shows a welcome to the war instead), the alliance changes at the last battle, any new mercenary headliner, and the Daily Contract and Daily Target buttons. It pulses each new day, and until a contract and a target are picked. The contract board no longer pops up by itself.
-- Hero kills and castles razed do not award leaderboard points; instead they pay bonus gold (`25 + 9 × hero level` per hero slain, `125g` per castle razed, plus top-3 bounty gold) to strengthen your army for later battles.
+- Hero kills, unit kills, and castles razed do not award leaderboard points; instead they pay bonus gold (`25 + 5 × hero level` per hero slain, 5% of unit cost per bought soldier/tower/mercenary slain, `125g` per castle razed, plus top-3 leaderboard bounties: full doubled bounty for razing their keep and 1/3rd for slaying their hero) to strengthen your army for later battles.
 
 ## Screens
 
@@ -340,7 +333,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   that isn't available it saves the picture and copies the text.
 
 - Pre-battle screen ("The houses gather"): a line says whether you have allies; then each alliance is a coloured side with a header
-  ("Your alliance" or "Alliance of X", lord count, new today / held from yesterday / grew today), separated by VS, then the lone lords
+  ("Alliance of the Wolf", "Alliance of the Eagle", etc. matching its animal crest, lord count, new today / held from yesterday / grew today), separated by VS, then the lone lords
   ("Lone wolf" when exactly one stands alone). Lords sit two to a row in same-size tiles: banner, name, class and level, and the hero;
   a lord who wins a mercenary band at the auction sees its lead sprite march over from the auction panel
   and stay as a small icon on the corner of their hero. Team colours come from `allianceGroups` in `js/replay/flow.js`.
@@ -404,13 +397,13 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 
 ## Alliances
 
-- Invite a lord with an optional dowry (at most 2 invitations open); they answer the next day and the pact starts at that
-  night's battle. Two lords who invite each other ally for free. Pacts carry over until broken or betrayed; on day 7 every
-  pact ends (before 23 Nov; see below). An alliance holds at most 3 lords (`BLOC_MAX`) and there must always be two sides.
-- From 20 Nov (`allyV2`, `js/sim/alliances.js`): an alliance is a group. A lord or group joins another only if every member
-  of each side agreed with every member of the other, so everyone in an alliance is allied to everyone else. In the game,
-  inviting one member of an alliance drafts an invitation to each of them. Before then a pact was between two lords only,
-  and chains (A with B, A with C, B and C not allied) were possible.
+- **Real-time 3-seat Alliance Houses:** Alliance proposals, approvals, declines, and withdrawals happen live during each day's planning window (including Day 1) so no player wastes a turn waiting on an unanswered invite. An alliance holds at most 3 lords (`BLOC_MAX`) and there must always be at least two opposing sides.
+  - A solo lord or 2-lord alliance can have at most 1 open outgoing proposal at a time (with an optional gold dowry paid at tonight's battle only if accepted).
+  - Adding a 3rd lord to a 2-lord alliance works as one House proposal: either existing member proposes once, their ally gets a live Approve/Decline prompt, and the 3rd lord gets one unified invite to join the alliance.
+  - Once everyone in the proposal approves, the alliance locks in immediately for tonight's battle ("Starting tonight"), automatically shields those allies from your Target list, and auto-expires any conflicting open proposals so other lords are freed up right away.
+  - Bot lords answer live proposals immediately using their deterministic terms.
+- **Private vs Public alliance visibility (War Lobby setting):** Hosts choose in the Muster Hall / war setup whether newly formed alliances are **Private** (default — only the alliance's members see it until tonight's battle reveal) or **Public** (all lords in the war see newly formed alliances live in War Alliances and receive push notifications so they can counter-ally before dusk). Betrayals and disbands always remain secret in sealed orders until dusk.
+- Pacts carry over until disbanded or betrayed. Every member of an alliance is allied to every other member (`allyV2`, `js/sim/alliances.js`).
 - Final-day alliances (from 23 Nov, `finV2`): day 7 pacts no longer end at dawn. They hold into the battle, and the moment one alliance
   is all that is left standing (or all that is left in sudden death) its pacts break: a banner, "The last alliance breaks", announces it,
   and the allies fight on until one lord wins. Allies never share the war's last victory. The idea: betray before you are betrayed.

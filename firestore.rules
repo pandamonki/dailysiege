@@ -5,7 +5,7 @@ rules_version = '2';
 // The point of these rules is the fog of war: nobody but you (and the server) can read your orders
 // or your private state, and nobody can change orders once the day's lock has passed.
 //
-//   config/app                               who owns this site and who may host games
+//   config/app                               site ownership metadata
 //   users/{uid}                              a signed-in person's own settings
 //   invites/{code}                           invite code -> game (knowing the code is the invitation)
 //   games/{g}                                public game settings; the clock fields are server-owned
@@ -14,6 +14,7 @@ rules_version = '2';
 //   games/{g}/players/{uid}/private/state    gold, army, items...        owner only
 //   games/{g}/players/{uid}/orders/{day}     that day's orders           owner only, until the lock
 //   games/{g}/battles/{day}                  results                     server writes, members read
+//   games/{g}/diplomacy/{docId}              alliance houses & offers    server writes, public or visibleTo members read
 //   feedback/{id}                            Ideas & Fixes board         signed-in read/create/vote, admins triage/delete
 //
 // Cloud Functions use the Admin SDK, which bypasses these rules.
@@ -30,8 +31,11 @@ service cloud.firestore {
     function isMemberAfter(g) { return signedIn() && existsAfter(/databases/$(database)/documents/games/$(g)/members/$(me())); }
     // A seat is a castle in a game, named after the account that first registered it. Normally you hold the seat with
     // your own id. If you had to sign in with a new account, the server can point your membership at your old seat.
+    function mySeat(g) {
+      return get(/databases/$(database)/documents/games/$(g)/members/$(me())).data.get('seat', me());
+    }
     function owns(g, uid) {
-      return isMember(g) && get(/databases/$(database)/documents/games/$(g)/members/$(me())).data.get('seat', me()) == uid;
+      return isMember(g) && mySeat(g) == uid;
     }
     function unchanged(keys) { return !request.resource.data.diff(resource.data).affectedKeys().hasAny(keys); }
     function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
@@ -39,7 +43,7 @@ service cloud.firestore {
     function serverFields() { return ['planDay', 'nextLockAt', 'nextPlanDay', 'lockAfter', 'clockWar', 'startDate', 'resolvedAt', 'remindedFor', 'testSkew', 'hall', 'roster', 'skipDays']; }
 
     // ---- site ----
-    // The first person to sign in after the site is deployed claims it. Only people on its hosts list may create games.
+    // The first person to sign in after the site is deployed claims it.
     match /config/app {
       allow get: if signedIn();
       allow create: if signedIn()
@@ -50,9 +54,6 @@ service cloud.firestore {
         && request.resource.data.owner == me()
         && request.resource.data.keys().hasOnly(['owner', 'hosts', 'createdAt'])
         && request.resource.data.hosts is list && request.resource.data.hosts.size() <= 20;
-    }
-    function mayHost() {
-      return signedIn() && get(/databases/$(database)/documents/config/app).data.hosts.hasAny([me()]);
     }
 
     match /users/{uid} {
@@ -75,7 +76,7 @@ service cloud.firestore {
       // Game ids are long random strings handed out only through an invite, so reading one needs the id.
       allow get: if signedIn();
       allow list: if false;
-      allow create: if mayHost()
+      allow create: if signedIn()
         && request.resource.data.host == me()
         && request.resource.data.war == 1
         && !request.resource.data.keys().hasAny(serverFields())
@@ -91,8 +92,9 @@ service cloud.firestore {
         let d = request.resource.data;
         return d.tz is string && d.tz.size() < 64
           && d.lockHour is int && d.lockHour >= 0 && d.lockHour <= 23
-          && d.inviteCode is string && d.inviteCode.size() >= 8
-          && d.get('maxPlayers', 8) is int && d.get('maxPlayers', 8) >= 2 && d.get('maxPlayers', 8) <= 12;
+          && d.inviteCode is string && d.inviteCode.size() >= 8 && d.inviteCode.size() <= 64
+          && d.get('maxPlayers', 8) is int && d.get('maxPlayers', 8) >= 2 && d.get('maxPlayers', 8) <= 12
+          && d.get('publicAlliances', false) is bool;
       }
 
       // "I hold the invite." Created by showing the game's current invite code; removed by leaving or being removed by the host.
@@ -185,6 +187,14 @@ service cloud.firestore {
       // Results, written only by the server.
       match /battles/{day} {
         allow read: if isMember(g);
+        allow write: if false;
+      }
+
+      // Alliance houses and offers, written only by the server.
+      // Members may read only public documents or documents whose visibleTo list includes their seat.
+      match /diplomacy/{docId} {
+        allow read: if isMember(g)
+          && (resource.data.public == true || mySeat(g) in resource.data.visibleTo);
         allow write: if false;
       }
     }

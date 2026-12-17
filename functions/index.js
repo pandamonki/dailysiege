@@ -15,11 +15,14 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { setGlobalOptions } = require("firebase-functions/v2");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, Timestamp, FieldValue } = require("firebase-admin/firestore");
+const { getAuth } = require("firebase-admin/auth");
 const { clockFor } = require("./lib/clock");
 const { getMessaging } = require("firebase-admin/messaging");
 const { resolveDue, resolveAllDue, explainNotDue, fightMissing, reassignSeat, remindAll, testMode, diagnose, lockRoster, lockClosedLobbies } = require("./lib/resolve");
 const { setBots } = require("./lib/bots");
 const { endWarNow, deleteGame, leaveGame, cleanBrokenWars } = require("./lib/wars");
+const { diplomacyAction } = require("./lib/diplomacy");
+const { isAdminAuth, listAllWars, getWarDetail } = require("./lib/admin");
 const { REGION, TRIGGER_REGION } = require("./region");
 
 initializeApp();
@@ -125,4 +128,43 @@ exports.leaveGame = onCall(async request => {
   const gameId = String((request.data && request.data.gameId) || "");
   if (!/^[A-Za-z0-9_-]{6,64}$/.test(gameId)) throw new HttpsError("invalid-argument", "Which game?");
   return leaveGame(getFirestore(), gameId, request.auth.uid).catch(warErr("leaveGame", gameId));
+});
+
+exports.diplomacyAction = onCall(async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
+  const data = request.data || {}, gameId = String(data.gameId || "");
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(gameId)) throw new HttpsError("invalid-argument", "Which game?");
+  return diplomacyAction(getFirestore(), gameId, request.auth.uid, data, { send }).catch(warErr("diplomacyAction", gameId));
+});
+
+function adminOnly(request) {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
+  if (!isAdminAuth(request.auth)) throw new HttpsError("permission-denied", "Admin access required.");
+}
+
+exports.adminListWars = onCall(async request => {
+  adminOnly(request);
+  return listAllWars(getFirestore(), getAuth()).catch(warErr("adminListWars", "all"));
+});
+
+exports.adminWarDetail = onCall(async request => {
+  adminOnly(request);
+  const gameId = String((request.data && request.data.gameId) || "");
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(gameId)) throw new HttpsError("invalid-argument", "Which game?");
+  return getWarDetail(getFirestore(), getAuth(), gameId).catch(warErr("adminWarDetail", gameId));
+});
+
+exports.adminEndWar = onCall(async request => {
+  adminOnly(request);
+  const gameId = String((request.data && request.data.gameId) || "");
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(gameId)) throw new HttpsError("invalid-argument", "Which game?");
+  return endWarNow(getFirestore(), gameId).catch(warErr("adminEndWar", gameId));
+});
+
+exports.adminDeleteWar = onCall(async request => {
+  adminOnly(request);
+  const gameId = String((request.data && request.data.gameId) || "");
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(gameId)) throw new HttpsError("invalid-argument", "Which game?");
+  if (!request.data || request.data.confirm !== "DELETE") throw new HttpsError("invalid-argument", "Deleting needs confirming.");
+  return deleteGame(getFirestore(), gameId).catch(warErr("adminDeleteWar", gameId));
 });

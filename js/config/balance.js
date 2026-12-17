@@ -36,6 +36,7 @@ const HOLD_END = 120; // orders to hold the battleground dissolve after 2 minute
 const CTR_BONUS = 1.25; // any hero standing on the battleground earns 25% more gold and XP, held or contested
 const CTR_R = 2.0; // the centre: bonus XP and gold for whoever holds it
 const GOLD_KILL = { unit: 3, militia: 2, summon: 1, guard: 3 };
+const UNIT_KILL_GOLD_PCT = .05; // unit kill gold: 5% of unit cost
 const START_GOLD = 400; // day 1 starting gold
 const BASE_INCOME = 280, INCOME_RAMP = 40; // pay after battle 1, and how much it grows with each day of the week
 const baseIncome = d => BASE_INCOME + INCOME_RAMP * (Math.max(1, d) - 1); // base pay earned after the battle of day d
@@ -43,8 +44,10 @@ const startGold = dayNo => { let g = START_GOLD; for (let d = 1; d < dayNo; d++)
 const curDayNo = () => (typeof isLive === "function" && isLive()) ? liveClock().dayNo : DAY; // the day being planned
 function catchUpGold(n, idxFromBottom) { const k = Math.max(1, Math.round(n * .3)); return idxFromBottom < k ? Math.round(175 + 200 * (1 - idxFromBottom / k)) : 0; }
 
-const BOUNTY = { base: 20, rank: [50, 30, 20], perLvl: 6 }; // gold on the heads of the top three: base + board position + hero level x 6
+const HERO_KILL_BASE = 25, HERO_KILL_PER_LVL = 5; // base hero kill gold: 25 + 5 per hero level
+const BOUNTY = { base: 40, rank: [100, 60, 40], perLvl: 12 }; // top-3 leaderboard bounty (full amount for their keep; 1/3rd for their hero)
 const bountyGold = (rank, lvl) => rank && rank <= 3 ? BOUNTY.base + BOUNTY.rank[rank - 1] + BOUNTY.perLvl * (lvl || 1) : 0;
+const bountyHeroGold = (rank, lvl) => Math.round(bountyGold(rank, lvl) / 3);
 const LEADER = "p1"; // top of last week's board: carries the bounty
 // damage types: every attack has a type, every body has an armour class
 const ATK_TYPES = {
@@ -76,15 +79,15 @@ const FINISH_AT = .5, FINISH_BONUS = 1; // Rogue execute bonus removed
 const MILITIA = { first: 35, every: 25, count: 2, hp: 150, atk: 11 };
 // global balance knobs: movement speed, time between attacks, ability cooldowns, castle health
 const BAL = { move: .60, swing: 1.15, cd: 1.1, castleHp: 600 };
-// Sudden death (battles on or after SUDDEN_V1_FROM): at SD_AT every surviving hero and soldier is carried to the centre arena, a SD_COUNT second countdown runs, then it is a fight to the death for up to SD_LEN seconds
-const SD_AT = 180, SD_COUNT = 5, SD_LEN = 60;
+// Sudden death: at SD_AT (5:00) every surviving hero and soldier from a living castle is carried to the centre arena, a SD_COUNT second countdown runs, then it is a fight to the death capped at SD_LEN (2:00)
+const SD_AT = 300, SD_COUNT = 5, SD_LEN = 120;
 let SUDDEN_V1_FROM = "2026-11-15"; const suddenV1For = d => String(d) >= SUDDEN_V1_FROM;
 // Sudden death v2 (plans stamped sdV2, battles from SUDDEN_V2_FROM): the arena is half the size and nobody can leave it, everyone drawn in is topped up to half health, and a hero who falls in it shows no respawn timer (they never come back).
 // The same battles stamp wallV2: every fence blocks everyone, its owner's soldiers too, and they find a way round through the gaps.
 let SUDDEN_V2_FROM = "2026-11-19"; const suddenV2For = d => String(d) >= SUDDEN_V2_FROM;
 const ENGINE_ALERT = 3; // engines v2: an enemy siege engine this close to your castle (in tiles) becomes everyone's first target
 const sdArenaR = (n, v2) => (3 + n * .4 + 3.2) * (v2 ? .5 : 1); // the red ring's radius in tiles for n lords
-const SUDDEN = 100, TMAX = 200, FRAME_DT = .2, BURST_MIN = 560;
+const SUDDEN = 100, TMAX = 320, FRAME_DT = .2, BURST_MIN = 560;
 
 // kill streaks: the battle sim names a streak as it happens, so the table lives with the balance numbers
 const STREAKS = [[4, "Quad Squad"], [6, "Mowing the Lawn"], [8, "Pitchfork Panic"], [11, "Heads Will Roll"], [15, "Butcher of the Realm"], [20, "Daily Siege Legend"]]; // [kill weight in a chain, name]

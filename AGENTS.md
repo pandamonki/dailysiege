@@ -36,7 +36,9 @@ GitHub Actions minutes are limited (2,000 a month on the free plan), and every p
 
 - **`docs/game-rules.md` is the source of truth for how the game works now.** Read it before describing or changing a rule, and check the code when in doubt. Update `docs/game-rules.md` and any affected in-game help text in `js/ui/help.js` in the same PR as any rule or feature change.
 - **Keep regression checks growing:** add a battle check to `test/invariants.test.mjs` when a battle rule lands, and add a UI step to `tools/walkthrough.mjs` when a new screen or feature lands. Both run in CI on every pull request.
-- **Release notes (`js/ui/sheets/news.js`, `js/ui/sheets/info.js`):** only for major player-facing changes. Add an entry at the top of `RELEASES` in `js/ui/sheets/news.js` (new `id`, `title`, `sub`, and 2 to 5 short `[headline, one sentence]` items with no emoji) and 1 to 3 short lines to `PATCHES` in `js/ui/sheets/info.js`. Omit bug fixes, tidy-ups, small balance tweaks, and internal details.
+- **Mandatory patch notes (`js/ui/sheets/news.js`, `js/ui/sheets/info.js`):** every deployed change must include patch notes, separated into **Large changes** and **Small changes**.
+  - **Large changes** (`size: "large"`): add an entry at the top of `RELEASES` in `js/ui/sheets/news.js` (triggers the What's New popup on next login; new `id`, `size: "large"`, `title`, `sub`, and 2 to 5 short `[headline, one sentence]` items with no emoji) AND add a matching entry at the top of `PATCHES` in `js/ui/sheets/info.js` with `large` (and `small`, if any) arrays.
+  - **Small changes** (`size: "small"`): add an entry at the top of `PATCHES` in `js/ui/sheets/info.js` with `size: "small"` and `small` items only — do **not** add to `RELEASES` so small changes appear in the changelog without triggering a login popup.
 
 ## Technical guardrails
 
