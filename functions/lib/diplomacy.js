@@ -1,14 +1,17 @@
 // Live real-time Alliance Houses diplomacy during the planning window.
 //
 // All diplomacy mutations run atomically in a Firestore transaction under games/{g}/diplomacy/{id}:
-//   - type: "proposal" (visibleTo: fromMembers ∪ toMembers, public: false)
+//   - type: "proposal" (visibleTo: fromMembers while awaiting ally approval, then fromMembers ∪ toMembers; public: false)
 //   - type: "pact"     (visibleTo: members, public: !!game.publicAlliances)
 //
+// Private live alliances stay anonymous: outsiders proposing to a lord in a private same-day alliance
+// never get a size-cap error that leaks it. Once approved by the sender's ally (if any), the target
+// receives the invite and may either decline or accept (leaving their same-day alliance cleanly).
 // Betrayals and disbands remain secret in each lord's sealed orders until dusk.
 const { FieldPath } = require("firebase-admin/firestore");
 const { loadGame, SIM_FILES, WORLD_FILES } = require("./game");
 const { startDate } = require("./clock");
-const { notifyProposal, notifyPactFormed, notifyProposalDeclined } = require("./notify");
+const { notifyProposal, notifyPactFormed, notifyProposalDeclined, notifyPactLeft } = require("./notify");
 
 let game;
 const g = () => game || (game = loadGame([...SIM_FILES, ...WORLD_FILES]));
@@ -120,6 +123,7 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
   };
 
   let notifyEvent = null;
+  const leftEvents = [];
   let result = null;
 
   await db.runTransaction(async tx => {
@@ -130,13 +134,41 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
     const openProposals = docs.filter(d => d.data.type === "proposal" && d.data.status === "open");
 
     const allPairs = carriedPairs.concat(livePacts.flatMap(d => d.data.pairs || []));
-    const { groupOf, sideCount } = connectedGroups(rosterIds, allPairs);
+    const publicPairs = carriedPairs.concat(livePacts.filter(d => d.data.public).flatMap(d => d.data.pairs || []));
+    const { groupOf } = connectedGroups(rosterIds, allPairs);
+    const publicGraph = connectedGroups(rosterIds, publicPairs);
 
-    const finalizePact = (propRef, prop) => {
+    // If a lord accepting a new alliance is already in a same-day live pact (not carried over from yesterday),
+    // cleanly remove them from that live pact so they can switch before dusk.
+    const leaveSameDayPacts = (switchers, joiningGroup) => {
+      let updatedPairs = allPairs.slice();
+      for (const switcher of switchers) {
+        for (const lp of livePacts) {
+          const mems = lp.data.members || [];
+          if (!mems.includes(switcher)) continue;
+          if (mems.some(u => joiningGroup.includes(u))) continue; // already same alliance
+          const rest = mems.filter(u => u !== switcher);
+          const removedPairs = new Set(lp.data.pairs || []);
+          updatedPairs = updatedPairs.filter(p => !removedPairs.has(p));
+          if (rest.length >= 2) {
+            const nextP = allPairsOf(rest);
+            const nextTransfers = (lp.data.transfers || []).filter(t => t.from !== switcher && t.to !== switcher);
+            tx.update(lp.ref, { members: rest, pairs: nextP, transfers: nextTransfers, visibleTo: rest });
+            updatedPairs = updatedPairs.concat(nextP);
+          } else {
+            tx.delete(lp.ref);
+          }
+          leftEvents.push({ leaver: switcher, partners: rest });
+        }
+      }
+      return updatedPairs;
+    };
+
+    const finalizePact = (propRef, prop, basePairs) => {
       const members = [...new Set([...prop.fromMembers, ...prop.toMembers])].sort();
       const pairs = allPairsOf(members);
       const transfers = prop.gold > 0 ? [{ from: prop.createdBy, to: prop.toMembers[0], gold: prop.gold }] : [];
-      tx.update(propRef, { status: "accepted", approvals: prop.approvals, resolvedAt: now });
+      tx.update(propRef, { status: "accepted", approvals: prop.approvals, visibleTo: members, resolvedAt: now });
       const pactRef = dipCol.doc();
       const pactData = {
         type: "pact",
@@ -152,12 +184,12 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
       tx.set(pactRef, pactData);
 
       // Expire any other open proposals that now conflict or exceed BLOC_MAX / leave < 2 sides
-      const nextPairs = allPairs.concat(pairs);
+      const nextPairs = (basePairs || allPairs).concat(pairs);
       const nextGraph = connectedGroups(rosterIds, nextPairs);
       for (const other of openProposals) {
         if (other.ref.id === propRef.id) continue;
         const od = other.data;
-        const touches = (od.visibleTo || []).some(u => members.includes(u));
+        const touches = [...(od.fromMembers || []), ...(od.toMembers || [])].some(u => members.includes(u));
         if (!touches) continue;
         const gA = nextGraph.groupOf(od.createdBy);
         const gB = nextGraph.groupOf(od.toMembers[0]);
@@ -177,20 +209,21 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
       const gold = Math.max(0, Math.min(5000, Math.floor(Number(payload.gold) || 0)));
       if (!rosterIds.includes(targetUid) || targetUid === seat) throw failed("Choose another lord in this war.");
       const fromMembers = groupOf(seat);
-      const toMembers = groupOf(targetUid);
+      // Only use publicly known alliances for targetUid so private same-day alliances are never leaked
+      const toMembers = publicGraph.groupOf(targetUid);
       if (fromMembers.includes(targetUid)) throw failed("You are already allied.");
       if (fromMembers.length + toMembers.length > BLOC_MAX) throw failed(`An alliance holds at most ${BLOC_MAX} lords.`);
       if (hasFeudBetween(fromMembers, toMembers, feuds)) throw failed("Bad blood after a betrayal: your camps can never ally again.");
       const merged = [...new Set([...fromMembers, ...toMembers])].sort();
-      if (sideCount(allPairsOf(merged)) < 2) throw failed("At least two opposing sides must remain in the war.");
+      if (publicGraph.sideCount(allPairsOf(merged)) < 2) throw failed("At least two opposing sides must remain in the war.");
 
-      // If the other group already has an open proposal to us, approve it directly instead of duplicating
-      const reverse = openProposals.find(d => d.data.fromMembers.slice().sort().join(",") === toMembers.join(",") && d.data.toMembers.slice().sort().join(",") === fromMembers.join(","));
+      // If the other group already has an open proposal visible to us, approve it directly
+      const reverse = openProposals.find(d => (d.data.visibleTo || []).includes(seat) && d.data.fromMembers.slice().sort().join(",") === toMembers.join(",") && d.data.toMembers.slice().sort().join(",") === fromMembers.join(","));
       if (reverse) {
         const prop = Object.assign({}, reverse.data, { approvals: Object.assign({}, reverse.data.approvals, { [seat]: true }) });
-        const allApproved = prop.visibleTo.every(u => prop.approvals[u]);
-        if (allApproved) {
-          const { pactId, pact } = finalizePact(reverse.ref, prop);
+        const allM = [...new Set([...prop.fromMembers, ...prop.toMembers])].sort();
+        if (allM.every(u => prop.approvals[u])) {
+          const { pactId, pact } = finalizePact(reverse.ref, prop, allPairs);
           notifyEvent = { kind: "pact", pact, actor: seat };
           result = { status: "accepted", pactId, members: pact.members };
         } else {
@@ -204,15 +237,26 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
       const existing = openProposals.find(d => d.data.fromMembers.slice().sort().join(",") === fromMembers.join(","));
       if (existing) throw failed("Your side already has an open alliance proposal. Withdraw it first.");
 
-      const visibleTo = merged;
       const approvals = { [seat]: true };
       let declinedBy = null;
-      for (const uid of visibleTo) {
+      // Evaluate bots in our own alliance first
+      for (const uid of fromMembers) {
         if (approvals[uid]) continue;
         if (players[uid] && players[uid].bot) {
-          const ok = botAccepts(uid, fromMembers.includes(uid) ? targetUid : seat, toMembers.includes(uid) ? gold : 0);
-          if (ok) approvals[uid] = true;
+          if (botAccepts(uid, targetUid, 0)) approvals[uid] = true;
           else { declinedBy = uid; break; }
+        }
+      }
+      const fromReady = !declinedBy && fromMembers.every(u => approvals[u]);
+      // Only expose the proposal to toMembers once every member of fromMembers has approved
+      const visibleTo = fromReady ? merged : fromMembers.slice();
+      if (fromReady) {
+        for (const uid of toMembers) {
+          if (approvals[uid]) continue;
+          if (players[uid] && players[uid].bot) {
+            if (botAccepts(uid, seat, gold)) approvals[uid] = true;
+            else { declinedBy = uid; break; }
+          }
         }
       }
 
@@ -238,14 +282,20 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
         result = { status: "declined", proposalId: propRef.id, declinedBy };
         return;
       }
-      if (visibleTo.every(u => approvals[u])) {
-        const { pactId, pact } = finalizePact(propRef, prop);
+      if (merged.every(u => approvals[u])) {
+        const basePairs = leaveSameDayPacts(toMembers, fromMembers);
+        const nextGraph = connectedGroups(rosterIds, basePairs);
+        if (nextGraph.sideCount(allPairsOf(merged)) < 2) {
+          tx.update(propRef, { status: "expired", expiredReason: "conflict", resolvedAt: now });
+          throw failed("At least two opposing sides must remain in the war.");
+        }
+        const { pactId, pact } = finalizePact(propRef, prop, basePairs);
         notifyEvent = { kind: "pact", pact, actor: seat };
         result = { status: "accepted", pactId, members: pact.members };
         return;
       }
       notifyEvent = { kind: "proposal", proposal: prop, actor: seat };
-      result = { status: "open", proposalId: propRef.id };
+      result = { status: "open", proposalId: propRef.id, awaitingAlly: !fromReady };
       return;
     }
 
@@ -271,35 +321,70 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
     }
 
     if (action === "approve") {
-      const curFrom = groupOf(pd.createdBy);
-      const curTo = groupOf(pd.toMembers[0]);
-      if (curFrom.join(",") === curTo.join(",")) {
-        tx.update(targetDoc.ref, { status: "expired", expiredReason: "already_allied", resolvedAt: now });
-        throw failed("You are already allied.");
-      }
-      const combined = [...new Set([...curFrom, ...curTo])].sort();
-      if (combined.length > BLOC_MAX || hasFeudBetween(curFrom, curTo, feuds) || sideCount(allPairsOf(combined)) < 2) {
-        tx.update(targetDoc.ref, { status: "expired", expiredReason: "conflict", resolvedAt: now });
-        throw failed("That alliance can no longer be formed.");
-      }
       const approvals = Object.assign({}, pd.approvals, { [seat]: true });
-      const updated = Object.assign({}, pd, { approvals });
-      if (pd.visibleTo.every(u => approvals[u])) {
-        const { pactId, pact } = finalizePact(targetDoc.ref, updated);
+      const allM = [...new Set([...pd.fromMembers, ...pd.toMembers])].sort();
+      const wasStaged = (pd.visibleTo || []).length < allM.length;
+      const fromReady = pd.fromMembers.every(u => approvals[u]);
+
+      if (wasStaged && !fromReady) {
+        tx.update(targetDoc.ref, { approvals });
+        result = { status: "open", proposalId };
+        return;
+      }
+
+      // If our ally just completed fromMembers approval, deliver the invite to toMembers now
+      let declinedBy = null;
+      if (wasStaged && fromReady) {
+        for (const uid of pd.toMembers) {
+          if (approvals[uid]) continue;
+          if (players[uid] && players[uid].bot) {
+            if (botAccepts(uid, pd.createdBy, pd.gold || 0)) approvals[uid] = true;
+            else { declinedBy = uid; break; }
+          }
+        }
+        if (declinedBy) {
+          tx.update(targetDoc.ref, { status: "declined", approvals, visibleTo: allM, declinedBy, resolvedAt: now });
+          notifyEvent = { kind: "declined", proposal: pd, actor: declinedBy };
+          result = { status: "declined", proposalId, declinedBy };
+          return;
+        }
+      }
+
+      const updated = Object.assign({}, pd, { approvals, visibleTo: allM });
+      if (allM.every(u => approvals[u])) {
+        // Allow toMembers (or a solo lord) to leave any same-day live pact cleanly when accepting
+        const basePairs = leaveSameDayPacts(pd.toMembers, pd.fromMembers);
+        const curGraph = connectedGroups(rosterIds, basePairs);
+        const curFrom = curGraph.groupOf(pd.createdBy);
+        const curTo = curGraph.groupOf(pd.toMembers[0]);
+        if (curFrom.join(",") === curTo.join(",")) {
+          tx.update(targetDoc.ref, { status: "expired", expiredReason: "already_allied", resolvedAt: now });
+          throw failed("You are already allied.");
+        }
+        const combined = [...new Set([...curFrom, ...curTo])].sort();
+        if (combined.length > BLOC_MAX || hasFeudBetween(curFrom, curTo, feuds) || curGraph.sideCount(allPairsOf(combined)) < 2) {
+          tx.update(targetDoc.ref, { status: "expired", expiredReason: "conflict", resolvedAt: now });
+          throw failed("That alliance can no longer be formed.");
+        }
+        const { pactId, pact } = finalizePact(targetDoc.ref, Object.assign({}, updated, { fromMembers: curFrom, toMembers: curTo }), basePairs);
         notifyEvent = { kind: "pact", pact, actor: seat };
         result = { status: "accepted", pactId, members: pact.members };
       } else {
-        tx.update(targetDoc.ref, { approvals });
-        result = { status: "open", proposalId };
+        tx.update(targetDoc.ref, { approvals, visibleTo: allM });
+        if (wasStaged && fromReady) notifyEvent = { kind: "proposal", proposal: updated, actor: pd.createdBy, onlyTo: pd.toMembers };
+        result = { status: "open", proposalId, delivered: wasStaged && fromReady };
       }
     }
   });
 
-  if (send && notifyEvent) {
+  if (send) {
     try {
-      if (notifyEvent.kind === "proposal") await notifyProposal(db, gameRef, notifyEvent.proposal, notifyEvent.actor, pubs, send);
-      else if (notifyEvent.kind === "pact") await notifyPactFormed(db, gameRef, notifyEvent.pact, notifyEvent.actor, pubs, rosterIds, publicAlliances, send);
-      else if (notifyEvent.kind === "declined") await notifyProposalDeclined(db, gameRef, notifyEvent.proposal, notifyEvent.actor, pubs, send);
+      for (const ev of leftEvents) await notifyPactLeft(db, gameRef, ev.leaver, ev.partners, pubs, send);
+      if (notifyEvent) {
+        if (notifyEvent.kind === "proposal") await notifyProposal(db, gameRef, notifyEvent.proposal, notifyEvent.actor, pubs, send, notifyEvent.onlyTo || null);
+        else if (notifyEvent.kind === "pact") await notifyPactFormed(db, gameRef, notifyEvent.pact, notifyEvent.actor, pubs, rosterIds, publicAlliances, send);
+        else if (notifyEvent.kind === "declined") await notifyProposalDeclined(db, gameRef, notifyEvent.proposal, notifyEvent.actor, pubs, send);
+      }
     } catch (e) {
       console.error("Daily Siege diplomacy notify failed", gameId, e && e.message);
     }

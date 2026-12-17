@@ -66,12 +66,13 @@ async function remindUnsealed(db, send, { now = Date.now(), ahead = 60 * 60000, 
   return out;
 }
 
-async function notifyProposal(db, gameRef, proposal, actorSeat, pubs, send) {
+async function notifyProposal(db, gameRef, proposal, actorSeat, pubs, send, onlySeats = null) {
   const fromNames = list((proposal.fromMembers || []).map(u => label(pubs[u])));
   const toNames = list((proposal.toMembers || []).map(u => label(pubs[u])));
   const dowry = proposal.gold ? ` (${proposal.gold}g dowry)` : "";
+  const targets = onlySeats || proposal.visibleTo || [];
   const msgs = {};
-  for (const uid of proposal.visibleTo || []) {
+  for (const uid of targets) {
     if (uid === actorSeat || (pubs[uid] && pubs[uid].bot)) continue;
     const isAlly = (proposal.fromMembers || []).includes(uid);
     msgs[uid] = {
@@ -79,6 +80,20 @@ async function notifyProposal(db, gameRef, proposal, actorSeat, pubs, send) {
       body: isAlly
         ? `${label(pubs[actorSeat])} wants to invite ${toNames} to your alliance${dowry}. Open Alliances to approve or decline.`
         : `${fromNames} invited you to an alliance${dowry}. Open Alliances to accept or decline before tonight's battle.`,
+      tag: "diplomacy",
+      link: "/",
+    };
+  }
+  return Object.keys(msgs).length ? deliver(db, gameRef, msgs, send) : 0;
+}
+
+async function notifyPactLeft(db, gameRef, leaverSeat, partnerSeats, pubs, send) {
+  const msgs = {};
+  for (const uid of partnerSeats || []) {
+    if (uid === leaverSeat || (pubs[uid] && pubs[uid].bot)) continue;
+    msgs[uid] = {
+      title: "Daily Siege: ally left your alliance",
+      body: `${label(pubs[leaverSeat])} joined another alliance before tonight's battle. You can invite another lord before dusk.`,
       tag: "diplomacy",
       link: "/",
     };
@@ -127,4 +142,4 @@ async function notifyProposalDeclined(db, gameRef, proposal, actorSeat, pubs, se
   }, send);
 }
 
-module.exports = { battleMessages, notifyBattle, remindUnsealed, tokensFor, notifyProposal, notifyPactFormed, notifyProposalDeclined };
+module.exports = { battleMessages, notifyBattle, remindUnsealed, tokensFor, notifyProposal, notifyPactFormed, notifyProposalDeclined, notifyPactLeft };

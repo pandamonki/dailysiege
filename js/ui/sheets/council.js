@@ -377,14 +377,19 @@ function liveDiplomacyTab() {
   const colOf = id => (byId[id] && byId[id].color) || "#888";
   const approvalsHTML = p => `<div class="aans"><small>Approvals</small>${(p.visibleTo || []).map(id => { const ok = !!(p.approvals || {})[id];
     return `<span class="aan ${ok ? "ok" : "wait"}">${crestMark(id, colOf(id))}${nmOf(id)}<b>${ok ? "✓ Approved" : "Waiting"}</b></span>`; }).join("")}</div>`;
-  const inc = myPendingApprovals(), out = myOutgoingProposals();
+  const inc = myPendingApprovals(), out = myOutgoingProposals(), curLive = livePactPartners();
   const incHTML = inc.length ? `<div class="sec tight"><h3>Invitations &amp; approvals <span class="cnt">${inc.length}</span></h3>${inc.map(p => {
     const isAlly = (p.fromMembers || []).includes(me);
     const title = isAlly ? `${nmOf(p.createdBy)} wants to invite ${(p.toMembers || []).map(nmOf).join(" & ")}` : `${(p.fromMembers || []).map(nmOf).join(" & ")} invited you to ally`;
+    const leaving = !isAlly && curLive.length && !curLive.some(id => (p.fromMembers || []).includes(id));
     return `<div class="invcard"><div class="spread"><span><b>${title}</b></span>${p.gold ? `<span class="chip ok"><i class="coin"></i> ${p.gold}g dowry</span>` : `<span class="chip">no dowry</span>`}</div>
-      ${approvalsHTML(p)}<div class="row"><button class="btn small wax" data-act="dipact" data-v="approve" data-k="${esc(p.id)}"${busy}>Approve</button><button class="btn small" data-act="dipact" data-v="decline" data-k="${esc(p.id)}"${busy}>Decline</button></div></div>`; }).join("")}</div>` : "";
-  const outHTML = out.length ? `<div class="sec tight"><h3>Your open proposal</h3>${out.map(p => `<div class="invcard"><div class="spread"><span><b>Proposing alliance with ${(p.toMembers || []).map(nmOf).join(" & ")}</b></span>${p.gold ? `<span class="chip"><i class="coin"></i> ${p.gold}g dowry</span>` : `<span class="chip">no dowry</span>`}</div>
-    ${approvalsHTML(p)}${p.createdBy === me ? `<div class="row"><button class="btn small" data-act="dipact" data-v="withdraw" data-k="${esc(p.id)}"${busy}>Withdraw</button></div>` : ""}</div>`).join("")}</div>` : "";
+      ${leaving ? `<p class="muted">Accepting will leave your current alliance with ${curLive.map(nmOf).join(" & ")} for tonight.</p>` : ""}
+      ${approvalsHTML(p)}<div class="row"><button class="btn small wax" data-act="dipact" data-v="approve" data-k="${esc(p.id)}"${busy}>${leaving ? "Accept &amp; switch" : "Approve"}</button><button class="btn small" data-act="dipact" data-v="decline" data-k="${esc(p.id)}"${busy}>Decline</button></div></div>`; }).join("")}</div>` : "";
+  const outHTML = out.length ? `<div class="sec tight"><h3>Your open proposal</h3>${out.map(p => {
+    const staged = !(p.fromMembers || []).every(u => (p.approvals || {})[u]);
+    return `<div class="invcard"><div class="spread"><span><b>Proposing alliance with ${(p.toMembers || []).map(nmOf).join(" & ")}</b></span>${p.gold ? `<span class="chip"><i class="coin"></i> ${p.gold}g dowry</span>` : `<span class="chip">no dowry</span>`}</div>
+      ${staged ? `<p class="muted">Waiting for your ally to approve before sending to ${(p.toMembers || []).map(nmOf).join(" & ")}.</p>` : ""}
+      ${approvalsHTML(p)}${p.createdBy === me ? `<div class="row"><button class="btn small" data-act="dipact" data-v="withdraw" data-k="${esc(p.id)}"${busy}>Withdraw</button></div>` : ""}</div>`; }).join("")}</div>` : "";
   // Available targets to invite: solo lords or existing 2-lord alliances not already in myGroup
   const seenG = new Set(myGroup), houses = [], solos = [];
   RIVALS.forEach(r => { if (seenG.has(r.id)) return; const g = allyGroup(r.id, pairsNow); g.forEach(x => seenG.add(x));
