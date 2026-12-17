@@ -201,8 +201,21 @@ function carriedPartners() { // players I was still allied with at the end of th
   const live = isLive(), me = live ? LIVE.uid : "you", src = live ? activePairs(liveClock().planDay) : (S.pairs || []);
   return src.map(s => s.split("|")).filter(p => p.includes(me)).map(p => (p[0] === me ? p[1] : p[0])).filter(id => RIVALS.some(r => r.id === id));
 }
+function liveDiplomacy() {
+  if (isLive()) return (LIVE && LIVE.diplomacy) || [];
+  return (S && S.liveDip) || [];
+}
+function livePactsNow() {
+  if (isLive()) return liveDiplomacy().filter(d => d.type === "pact");
+  return (S && S.livePacts) || [];
+}
+function livePactPartners() { // lords I formed a live alliance with today (starting at tonight's battle)
+  const me = isLive() ? LIVE.uid : "you", out = new Set();
+  livePactsNow().forEach(p => { const m = p.members || []; if (m.includes(me)) m.forEach(id => { if (id !== me && RIVALS.some(r => r.id === id)) out.add(id); }); });
+  return [...out];
+}
 // an ally can't be put on the target list unless the pact is set to Betray (or Break) for this battle
-const allyShielded = id => !pactsEndToday() && carriedPartners().includes(id) && !(breakV2Now() ? ["betray"] : ["betray", "break"]).includes((S.pactAct || {})[id]); // breakV2: a disbanded ally still fights beside you tonight, so only a betrayal makes them a target
+const allyShielded = id => !pactsEndToday() && (livePactPartners().includes(id) || (carriedPartners().includes(id) && !(breakV2Now() ? ["betray"] : ["betray", "break"]).includes((S.pactAct || {})[id]))); // breakV2: a disbanded ally still fights beside you tonight, so only a betrayal makes them a target
 // betray the whole alliance: on when there are two or more carried allies and the lord picked it (S.pactAll holds the trigger)
 const betrayAllOn = () => !!(S && S.pactAll && betrayV2Now() && carriedPartners().length >= 2 && !pactsEndToday());
 function pactPlan() { // what I've decided about each carried alliance: keep, break at the start, or betray when the set condition is met

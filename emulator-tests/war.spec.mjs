@@ -187,10 +187,12 @@ test("a browser signed in as one of the lords replays all seven battles to the s
   assert.deepEqual(errors, []);
 });
 
-test("after each battle every lord's devices are told the result, and dead devices are forgotten", async () => {
-  const day2 = pushes.filter(p => p.title === "Daily Siege: day 2 results");
+test("after each battle every lord's devices are notified without spoiling the winner, and dead devices are forgotten", async () => {
+  const day2 = pushes.filter(p => p.title === "Daily Siege: day 2 battle ready");
   assert.deepEqual(day2.map(p => p.token).sort(), ["phone-1a", "phone-1b", "phone-2"]);
-  assert.match(day2.find(p => p.token === "phone-2").body, /won the day|You won the day/);
+  const b2 = day2.find(p => p.token === "phone-2").body;
+  assert.match(b2, /The battle has been fought/);
+  assert.ok(!/won the day|placed/i.test(b2), "notification does not spoil the winner or placement");
   assert.equal(pushes.filter(p => p.tag === "battle" && p.link === "/?war=" + GAME).length, 6 * 3, "days 2 to 7, three live devices");
   assert.ok(pushes.some(p => /invited you to an alliance/.test(p.body)), "an alliance invitation is mentioned to its recipient");
   assert.ok(!pushes.find(p => p.title.includes("day 7")).body.includes("Tomorrow"), "the final day does not promise a tomorrow");

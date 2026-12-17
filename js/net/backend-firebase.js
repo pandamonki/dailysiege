@@ -26,7 +26,7 @@
   const DEMO = { apiKey: "demo-key", authDomain: "demo-dailysiege.firebaseapp.com", projectId: "demo-dailysiege", appId: "demo" };
   const SERVER_KEYS = ["planDay", "nextPlanDay", "nextLockAt", "lockAfter", "clockWar", "startDate", "resolvedAt", "remindedFor", "testSkew", "hall", "roster", "skipDays"]; // only the server writes these
   const HIDDEN_KEYS = ["nextLockAt", "lockAfter", "resolvedAt", "remindedFor"];                                       // timestamps the game has no use for
-  const CONFIG_KEYS = ["tz", "lockHour", "lobby", "lobbyEnds", "createdAt", "maxPlayers", "capFrom", "capPrev", "nextClose"]; // what the host's settings screen may change
+  const CONFIG_KEYS = ["tz", "lockHour", "lobby", "lobbyEnds", "createdAt", "maxPlayers", "capFrom", "capPrev", "nextClose", "publicAlliances"]; // what the host's settings screen may change
   const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   // Firestore returns map keys sorted alphabetically; canonicalize keys before comparing so unchanged docs aren't rewritten as no-ops.
   const canon = v => (v && typeof v === "object" ? (typeof v.toJSON === "function" ? v.toJSON() : Array.isArray(v) ? v.map(x => (x === undefined ? null : canon(x))) : Object.fromEntries(Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => [k, canon(v[k])]))) : v);
@@ -216,9 +216,8 @@
   let clockSkew = 0; // server time minus this device's clock, so a wrong phone clock can't break registration
   async function measureClock() { try { const r = fs.collection("users").doc(DS.user.uid); await r.set({ seenAt: fb.firestore.FieldValue.serverTimestamp() }, { merge: true }); const s = await r.get({ source: "server" }); const t = s.get("seenAt"); if (t) clockSkew = t.toMillis() - Date.now(); } catch (e) {} }
 
-  async function mayHost() { // the first person to sign in owns the site and may host; they can add other hosts later
-    try { const r = fs.collection("config").doc("app"), s = await r.get(); if (s.exists) return (s.get("hosts") || []).includes(DS.user.uid);
-      await r.set({ owner: DS.user.uid, hosts: [DS.user.uid], createdAt: Date.now() }); return true; } catch (e) { return false; }
+  async function mayHost() { // any signed-in player can create and host a new war
+    return !!(DS.user && DS.user.uid);
   }
   async function findGame() { // which game is this account in? a fresh invite link wins, then the last game played
     const uid = DS.user.uid, users = fs.collection("users").doc(uid), code = LS.get("ds.invite");
@@ -266,6 +265,10 @@
     const since = new Date(Date.now() - 10 * 864e5).toISOString().slice(0, 10), byDay = fb.firestore.FieldPath.documentId();
     on(me.collection("orders").where(byDay, ">=", since), q => { g.orders = {}; q.forEach(d => { g.orders[d.id] = d.data(); }); });
     on(gr.collection("battles").where(byDay, ">=", since), q => { g.battles = {}; q.forEach(d => { g.battles[d.id] = d.data(); }); });
+    const seat = g.seat || DS.user.uid;
+    g.dipMine = {}; g.dipPub = {};
+    on(gr.collection("diplomacy").where("visibleTo", "array-contains", seat), q => { g.dipMine = {}; q.forEach(d => { g.dipMine[d.id] = Object.assign({ id: d.id }, d.data()); }); });
+    on(gr.collection("diplomacy").where("public", "==", true), q => { g.dipPub = {}; q.forEach(d => { g.dipPub[d.id] = Object.assign({ id: d.id }, d.data()); }); });
   }
 
   // ---------- what the game sees ----------
@@ -302,6 +305,10 @@
       try { LIVE.isOwner = g.game ? g.game.host === DS.user.uid : LIVE.isOwner; } catch (e) {}
       g.started = true;
       const cfg = snapDoc(configView(g)), bt = snapCol(battlesView(g)), pl = snapCol(playersView(g));
+      { const war = curWar(), day = g.game && g.game.planDay, merged = Object.assign({}, g.dipPub || {}, g.dipMine || {});
+        const cur = Object.values(merged).filter(d => (d.war || 1) === war && (!day || d.day === day));
+        LIVE.diplomacy = copy(cur);
+        LIVE.livePacts = day ? { [day]: copy(cur.filter(d => d.type === "pact").map(d => ({ members: d.members || [], transfers: d.transfers || [] }))) } : {}; }
       { const pw = curWar() - 1, pb = warBattles(g, pw); LIVE.prevWar = pw >= 1 && Object.keys(pb).length ? { war: pw, battles: pb } : null; } // the war that just ended, for its ceremony and highlights
       g.cfgCbs.forEach(f => f(cfg)); g.btCbs.forEach(f => f(bt)); g.plCbs.forEach(f => f(pl));
       if (DS.autoEnter && cfg) { DS.autoEnter = false; setTimeout(() => { try { if (typeof A === "object" && A.playgo) { A.playgo(); render(); } } catch (e) {} }, 60); } };
@@ -478,6 +485,13 @@
   DS.reassignSeat = async (fromUid, toUid) => {
     if (!DS.isHost()) return;
     try { await callServer("reassignSeat", { gameId: G.id, fromUid, toUid }); say("The castle has a new owner."); } catch (e) { say("Couldn't move the castle: " + ((e && e.message) || "error")); }
+  };
+  DS.diplomacy = async payload => {
+    if (!G || !G.id || DS.busy) return null;
+    DS.busy = "dip"; redraw();
+    try { return await callServer("diplomacyAction", Object.assign({ gameId: G.id }, payload)); }
+    catch (e) { say((e && e.message) || "Couldn't update alliance right now."); return null; }
+    finally { DS.busy = null; redraw(); }
   };
   // a device that replays a battle differently from the official result tells the host, so it can be looked into
   DS.mismatches = [];
@@ -694,6 +708,60 @@
     } catch (e) {
       DS.busy = null; redraw();
       say("Couldn't delete: " + errMsg(e));
+      return false;
+    }
+  };
+
+  // ---- Admin Portal (pandamonkidluffy@gmail.com & joshuadeacon1993@gmail.com only) ----
+  DS.isAdmin = () => DS.isFeedbackAdmin();
+  DS.admin = { wars: null, loading: false, error: null, detail: null, detailId: null, detailLoading: false, detailError: null };
+  DS.adminLoadWars = async () => {
+    if (!fns || !DS.isAdmin()) return;
+    DS.admin.loading = true; DS.admin.error = null; redraw();
+    try {
+      const r = await fns.httpsCallable("adminListWars")({});
+      DS.admin.wars = (r && r.data && r.data.wars) || [];
+    } catch (e) {
+      DS.admin.error = "Couldn't load wars: " + errMsg(e);
+    }
+    DS.admin.loading = false; redraw();
+  };
+  DS.adminLoadWar = async gameId => {
+    if (!fns || !DS.isAdmin() || !gameId) return;
+    DS.admin.detailId = gameId; DS.admin.detailLoading = true; DS.admin.detailError = null; redraw();
+    try {
+      const r = await fns.httpsCallable("adminWarDetail")({ gameId });
+      DS.admin.detail = (r && r.data) || null;
+    } catch (e) {
+      DS.admin.detail = null;
+      DS.admin.detailError = "Couldn't load war details: " + errMsg(e);
+    }
+    DS.admin.detailLoading = false; redraw();
+  };
+  DS.adminEndWar = async gameId => {
+    if (!fns || !DS.isAdmin() || !gameId) return false;
+    DS.busy = "admend"; redraw();
+    try {
+      await fns.httpsCallable("adminEndWar")({ gameId });
+      DS.busy = null; say("War ended early.");
+      await DS.adminLoadWar(gameId); DS.adminLoadWars();
+      return true;
+    } catch (e) {
+      DS.busy = null; say("Couldn't end war: " + errMsg(e)); redraw();
+      return false;
+    }
+  };
+  DS.adminDeleteWar = async gameId => {
+    if (!fns || !DS.isAdmin() || !gameId) return false;
+    DS.busy = "admdel"; redraw();
+    try {
+      await fns.httpsCallable("adminDeleteWar")({ gameId, confirm: "DELETE" });
+      DS.busy = null; say("War deleted.");
+      DS.admin.detail = null; DS.admin.detailId = null;
+      await DS.adminLoadWars();
+      return true;
+    } catch (e) {
+      DS.busy = null; say("Couldn't delete war: " + errMsg(e)); redraw();
       return false;
     }
   };

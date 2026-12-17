@@ -23,8 +23,12 @@ const plain = v => JSON.parse(JSON.stringify(v)); // drops undefined, which the 
 async function loadWorld(gameRef, cfg, day) {
   const config = Object.assign({}, cfg, { startDate: startDate(cfg) }), war = cfg.war || 1;
   const week = g().get("wWeekOf")({ config }, day), byDay = FieldPath.documentId(); // documents are named by their date
-  const [pubs, battles] = await Promise.all([gameRef.collection("players").get(), gameRef.collection("battles").where(byDay, ">=", week).get()]);
-  const W = { config, players: {}, battles: {} };
+  const [pubs, battles, pacts] = await Promise.all([
+    gameRef.collection("players").get(),
+    gameRef.collection("battles").where(byDay, ">=", week).get(),
+    gameRef.collection("diplomacy").where("war", "==", war).where("day", "==", day).where("type", "==", "pact").get(),
+  ]);
+  const W = { config, players: {}, battles: {}, livePacts: { [day]: pacts.docs.map(d => { const x = d.data(); return { members: x.members || [], transfers: x.transfers || [] }; }) } };
   battles.forEach(d => { const b = d.data(), k = dayOf(d.id); if ((b.war || 1) === war && k < day) W.battles[k] = b; });
   // bots made before bots had a class saved fought as Warriors: give each a class, nobody else's where possible, and save it so it stays put
   const heroes = Object.keys(g().get("CLASSES")), taken = {}; pubs.docs.forEach(d => { const c = d.get("cls"); if (c) taken[c] = (taken[c] || 0) + 1; });

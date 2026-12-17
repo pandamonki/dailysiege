@@ -25,6 +25,7 @@ const SIM_FILES = [
   "js/config/trees.js",
   "js/config/seats.js",
   "js/config/contracts.js",
+  "js/config/bets.js",
   "js/core/util.js",
   "js/core/detmath.js",
   "js/core/layout.js",

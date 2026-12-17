@@ -138,6 +138,24 @@ test("Alliances v2: a lord joins an alliance only if every member agrees, and th
   assert.deepEqual(ally(plans, { persist: ["A|B", "A|C", "B|C"], v2: true }), ["A|B", "A|C", "B|C"]);
 });
 
+test("Real-time alliance houses (livePacts): 2- and 3-lord houses link cleanly, carry dowries, and respect feuds and 3-lord cap", () => {
+  const resolve = sim.get("resolveAlliances");
+  // 2-lord live pact with dowry
+  let plans = [lord("A"), lord("B"), lord("C"), lord("D")];
+  let r = resolve(plans, { prevDay: 1, blocMax: 3, v2: true, livePacts: [{ members: ["A", "B"], transfers: [{ from: "A", to: "B", gold: 100 }] }] });
+  assert.deepEqual(JSON.parse(JSON.stringify(r.pairs.map(p => p.slice().sort().join("|")).sort())), ["A|B"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(r.transfers)), [{ from: "A", to: "B", gold: 100 }]);
+  // 3-lord live house adding C to persisted A|B
+  plans = [lord("A"), lord("B"), lord("C"), lord("D")];
+  assert.deepEqual(ally(plans, { persist: ["A|B"], v2: true, livePacts: [{ members: ["A", "B", "C"], transfers: [] }] }), ["A|B", "A|C", "B|C"]);
+  // feud blocks a live pact
+  plans = [lord("A"), lord("B"), lord("C"), lord("D")];
+  assert.deepEqual(ally(plans, { feuds: ["A|B"], v2: true, livePacts: [{ members: ["A", "B"], transfers: [] }] }), []);
+  // 4-lord live pact is rejected by BLOC_MAX = 3
+  plans = [lord("A"), lord("B"), lord("C"), lord("D"), lord("E")];
+  assert.deepEqual(ally(plans, { v2: true, livePacts: [{ members: ["A", "B", "C", "D"], transfers: [] }] }), []);
+});
+
 test("Alliances v2: allies who win together share the top places, and only the last lord outside every pact is the lone wolf", () => {
   let team = 0;
   for (let g = 0; g < 8; g++) {

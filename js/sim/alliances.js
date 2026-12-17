@@ -23,6 +23,30 @@ function resolveAlliances(plans, o = {}) {
     if (a.pbetray && a.pbetray[y]) a.betray[y] = a.pbetray[y];
     if (b.pbetray && b.pbetray[x]) b.betray[x] = b.pbetray[x];
   });
+  // live real-time alliance houses formed during today's planning window
+  const canLinkAll = extra => {
+    const par = {}, f = x => (par[x] === undefined || par[x] === x ? (par[x] = x) : (par[x] = f(par[x])));
+    plans.forEach(q => f(q.pid));
+    pairs.concat(extra).forEach(([x, y]) => { par[f(x)] = f(y); });
+    if ((o.feuds || []).some(k => { const [x, y] = k.split("|"); return par[x] !== undefined && par[y] !== undefined && f(x) === f(y); })) return false;
+    if (o.blocMax && extra.some(([x]) => plans.filter(q => f(q.pid) === f(x)).length > o.blocMax)) return false;
+    return new Set(plans.map(q => f(q.pid))).size >= 2;
+  };
+  (o.livePacts || []).forEach(lp => {
+    const mems = (lp && lp.members ? lp.members : []).filter(id => !!by[id]);
+    if (mems.length < 2) return;
+    const needed = [];
+    for (let i = 0; i < mems.length; i++) for (let j = i + 1; j < mems.length; j++) {
+      const k = [mems[i], mems[j]].sort().join("|");
+      if (!done.has(k)) needed.push([mems[i], mems[j], k]);
+    }
+    if (!needed.length) return;
+    if (!canLinkAll(needed.map(([x, y]) => [x, y]))) return;
+    needed.forEach(([x, y, k]) => { done.add(k); link(by[x], by[y]); });
+    (lp.transfers || []).forEach(tr => { if (tr && tr.from && tr.to && tr.gold > 0) transfers.push({ from: tr.from, to: tr.to, gold: tr.gold }); });
+    const names = mems.map(id => by[id].name);
+    notes.push(`${names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0]} formed an alliance.`);
+  });
   const seal = ({ a, b, off, back, mutual, term }) => {
     link(a, b);
     if (mutual) notes.push(`${a.name} and ${b.name} invited each other and ally for free.`);

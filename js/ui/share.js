@@ -27,15 +27,17 @@ function shareStory(id) {
   const A = d.awards;
   if (A && A.hkills && A.hkills.pid && A.hkills.n) out.hkills = Object.assign(lord(A.hkills.pid), { n: A.hkills.n });
   if (A && A.ukills && A.ukills.pid && A.ukills.n) out.ukills = Object.assign(lord(A.ukills.pid), { n: A.ukills.n });
+  const byPid = Object.fromEntries(d.results.map(r => [r.pid, r]));
+  const statOf = pid => { const r = byPid[pid] || {}; return { dayPts: r.points || 0, kills: r.kills || 0, deaths: r.deaths || 0, assists: r.assists || 0, ukills: r.ukills || 0, castles: r.castles || 0 }; };
   // the week's standings before and after this battle, with each lord's move
   if (live && d.week) {
     const keys = Object.keys(LIVE.battles).filter(k => LIVE.battles[k].week === d.week).sort(), before = {}, after = {};
     keys.forEach(k => (LIVE.battles[k].results || []).forEach(r => { if (k < id) before[r.pid] = (before[r.pid] || 0) + r.points; if (k <= id) after[r.pid] = (after[r.pid] || 0) + r.points; }));
     const ids = Object.keys(after), rank = pts => Object.fromEntries(ids.slice().sort((a, c) => (pts[c] || 0) - (pts[a] || 0) || (a < c ? -1 : 1)).map((p, i) => [p, i + 1]));
     const r0 = rank(before), r1 = rank(after), first = keys[0] === id;
-    out.table = ids.sort((a, c) => r1[a] - r1[c]).map(p => Object.assign(lord(p), { rank: r1[p], pts: after[p] || 0, move: first ? 0 : r0[p] - r1[p] }));
+    out.table = ids.sort((a, c) => r1[a] - r1[c]).map(p => Object.assign(lord(p), statOf(p), { rank: r1[p], pts: after[p] || 0, move: first ? 0 : r0[p] - r1[p] }));
     out.week = true;
-  } else out.table = sorted.map(r => Object.assign(lord(r.pid), { rank: r.place, pts: r.points, move: 0 }));
+  } else out.table = sorted.map(r => Object.assign(lord(r.pid), statOf(r.pid), { rank: r.place, pts: r.points, move: 0 }));
   return out;
 }
 // the lords who won together: the winner and every lord allied to them in this battle
@@ -65,69 +67,115 @@ function shareText(s) {
   return L.join("\n");
 }
 
-// the picture: 1080 × 1350, parchment on leather, in the game's own fonts
+// shared canvas drawing helpers so daily and war share cards match the main scoreboard look
+function shareCardHelpers(c, W, H) {
+  const DISP = '"IM Fell English SC", "Palatino Linotype", Georgia, serif', BODY = '"Alegreya", Georgia, serif';
+  const INK = "#352010", SOFT = "#6e5538", WAX = "#9c2b20", GOLD = "#d6a43c", GOLD_DARK = "#8b6318", PARCH = "#f3e6c4", CARD = "#fffaf0", WOOD = "#2d1d11";
+  const rr = (x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
+  const fit = (txt, font, size, max) => { let z = size; c.font = font.replace("@", z + "px"); while (c.measureText(txt).width > max && z > 18) { z -= 2; c.font = font.replace("@", z + "px"); } return z; };
+  const text = (txt, x, y, font, size, col, align = "left", max = W - 200) => { fit(txt, font, size, max); c.fillStyle = col; c.textAlign = align; c.textBaseline = "alphabetic"; c.fillText(txt, x, y); };
+  const heroSpr = (cls, col) => (cls && typeof spr === "function" ? (() => { try { return spr("c-" + cls, col); } catch (e) { return null; } })() : null);
+  const drawFrame = (title, sub) => {
+    c.fillStyle = "#1c120a"; c.fillRect(0, 0, W, H);
+    rr(34, 34, W - 68, H - 68, 24); c.fillStyle = PARCH; c.fill(); c.lineWidth = 5; c.strokeStyle = GOLD; c.stroke();
+    // wood header bar matching .sheet header
+    c.save(); rr(37, 37, W - 74, 152, 21); c.clip();
+    const hg = c.createLinearGradient(0, 37, 0, 189); hg.addColorStop(0, "#3f2918"); hg.addColorStop(1, WOOD);
+    c.fillStyle = hg; c.fillRect(37, 37, W - 74, 152);
+    c.restore();
+    c.strokeStyle = GOLD; c.lineWidth = 3; c.beginPath(); c.moveTo(37, 189); c.lineTo(W - 37, 189); c.stroke();
+    text(title, W / 2, 118, "@ " + DISP, 68, "#f5d782", "center", W - 140);
+    text(sub, W / 2, 162, "italic @ " + BODY, 30, "#d7c197", "center", W - 140);
+  };
+  const drawMedal = (x, y, rk) => {
+    const fills = { 1: ["#f6d055", "#9d7012"], 2: ["#dfe5ec", "#75808d"], 3: ["#d8975c", "#7c491d"] };
+    const f = fills[rk];
+    if (f) {
+      c.beginPath(); c.arc(x, y, 22, 0, Math.PI * 2); c.fillStyle = f[0]; c.fill(); c.lineWidth = 3; c.strokeStyle = f[1]; c.stroke();
+      c.fillStyle = "#2b1909"; c.font = `700 26px ${BODY}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(String(rk), x, y + 1);
+    } else {
+      c.fillStyle = SOFT; c.font = `700 28px ${BODY}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(String(rk), x, y + 1);
+    }
+    c.textAlign = "left"; c.textBaseline = "alphabetic";
+  };
+  const drawCrest = (x, y, col, r = 16) => {
+    c.beginPath(); c.moveTo(x - r, y - r); c.lineTo(x + r, y - r); c.lineTo(x + r, y + r * .35); c.lineTo(x, y + r * 1.15); c.lineTo(x - r, y + r * .35); c.closePath();
+    c.fillStyle = col || "#888"; c.fill(); c.lineWidth = 2.5; c.strokeStyle = "#3a2210"; c.stroke();
+  };
+  const drawPills = (px, py, pills) => {
+    let x = px;
+    pills.forEach(([txt, bg, bd, fg]) => {
+      c.font = `800 19px ${BODY}`; const pw = c.measureText(txt).width + 18, ph = 26;
+      rr(x, py - 21, pw, ph, 6); c.fillStyle = bg; c.fill(); c.lineWidth = 2; c.strokeStyle = bd; c.stroke();
+      c.fillStyle = fg; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(txt, x + pw / 2, py - 8);
+      x += pw + 6;
+    });
+    c.textAlign = "left"; c.textBaseline = "alphabetic";
+  };
+  const drawStoryPill = (x, y, w, label, body) => {
+    rr(x, y, w, 52, 12); c.fillStyle = "rgba(255,250,236,.78)"; c.fill(); c.lineWidth = 2; c.strokeStyle = "rgba(139,99,24,.35)"; c.stroke();
+    rr(x + 10, y + 9, 178, 34, 8); c.fillStyle = "rgba(156,43,32,.14)"; c.fill();
+    text(label.toUpperCase(), x + 99, y + 32, "700 @ " + BODY, 20, WAX, "center", 168);
+    text(body, x + 206, y + 34, "@ " + BODY, 28, INK, "left", w - 224);
+  };
+  return { DISP, BODY, INK, SOFT, WAX, GOLD, GOLD_DARK, PARCH, CARD, WOOD, rr, fit, text, heroSpr, drawFrame, drawMedal, drawCrest, drawPills, drawStoryPill };
+}
+
+// the picture: 1080 × 1350, styled to match the in-game scoreboards
 async function shareCanvas(s) {
   try { await Promise.all([document.fonts.load('60px "IM Fell English SC"'), document.fonts.load('700 40px "Alegreya"'), document.fonts.load('40px "Alegreya"')]); } catch (e) {}
   const W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d");
-  const DISP = '"IM Fell English SC", "Palatino Linotype", Georgia, serif', BODY = '"Alegreya", Georgia, serif';
-  const INK = "#3a2614", SOFT = "#6e5538", WAX = "#8e2a20", GOLD = "#c9962f", PARCH = "#ecdcb4";
-  c.fillStyle = "#231810"; c.fillRect(0, 0, W, H);
-  const rr = (x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
-  rr(40, 40, W - 80, H - 80, 28); c.fillStyle = PARCH; c.fill(); c.lineWidth = 6; c.strokeStyle = GOLD; c.stroke();
-  rr(58, 58, W - 116, H - 116, 20); c.lineWidth = 2; c.strokeStyle = "rgba(62,39,20,.35)"; c.stroke();
-  const fit = (txt, font, size, max) => { let z = size; c.font = font.replace("@", z + "px"); while (c.measureText(txt).width > max && z > 18) { z -= 2; c.font = font.replace("@", z + "px"); } return z; };
-  const text = (txt, x, y, font, size, col, align = "left", max = W - 200) => { fit(txt, font, size, max); c.fillStyle = col; c.textAlign = align; c.textBaseline = "alphabetic"; c.fillText(txt, x, y); };
-  const swatch = (x, y, col, r = 14) => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = col; c.fill(); c.lineWidth = 3; c.strokeStyle = "#3e2714"; c.stroke(); };
-  // title
-  text("Daily Siege", W / 2, 150, "@ " + DISP, 84, WAX, "center");
-  text(`Day ${s.day} report`, W / 2, 205, "@ " + BODY, 40, SOFT, "center");
-  // the winner (or the winning alliance), with the winner's hero
-  let y = 250;
-  const sp = s.winner.cls && typeof spr === "function" ? (() => { try { return spr("c-" + s.winner.cls, s.winner.color); } catch (e) { return null; } })() : null;
-  rr(100, y, W - 200, 270, 18); c.fillStyle = "rgba(201,150,47,.22)"; c.fill(); c.lineWidth = 3; c.strokeStyle = GOLD; c.stroke();
-  if (sp) { c.imageSmoothingEnabled = false; const k = Math.floor(210 / Math.max(sp.width, sp.height)); c.drawImage(sp, 130 + (210 - sp.width * k) / 2, y + 30 + (210 - sp.height * k) / 2, sp.width * k, sp.height * k); }
-  const tx = sp ? 370 : 140, tw = W - 100 - tx - 30;
-  text(s.team && s.team.length > 1 ? "🏆 Victory, together" : "🏆 Won the day", tx, y + 70, "@ " + BODY, 38, SOFT, "left", tw);
-  text(s.team && s.team.length > 1 ? shareList(s.team.map(l => l.name)) : s.winner.name, tx, y + 150, "@ " + DISP, 72, INK, "left", tw);
-  if (s.winner.cls && CLASSES[s.winner.cls]) { swatch(tx + 16, y + 205, s.winner.color); text(CLASSES[s.winner.cls].name, tx + 44, y + 218, "@ " + BODY, 36, SOFT, "left", tw - 44); }
-  y += 330;
-  // the day's stories
+  const u = shareCardHelpers(c, W, H);
+  u.drawFrame("Daily Siege", `Day ${s.day} Battle Report`);
+  let y = 216;
+  // winner card
+  const sp = u.heroSpr(s.winner.cls, s.winner.color);
+  u.rr(76, y, W - 152, 224, 16); c.fillStyle = "rgba(255,248,224,.88)"; c.fill(); c.lineWidth = 3; c.strokeStyle = u.GOLD; c.stroke();
+  if (sp) { c.imageSmoothingEnabled = false; const k = Math.floor(176 / Math.max(sp.width, sp.height)); c.drawImage(sp, 102 + (176 - sp.width * k) / 2, y + 24 + (176 - sp.height * k) / 2, sp.width * k, sp.height * k); }
+  const tx = sp ? 304 : 114, tw = W - 76 - tx - 28;
+  u.rr(tx, y + 28, 224, 34, 999); c.fillStyle = "rgba(214,164,60,.26)"; c.fill();
+  u.text(s.team && s.team.length > 1 ? "VICTORY, TOGETHER" : "DAY WINNER", tx + 112, y + 51, "700 @ " + u.BODY, 20, u.GOLD_DARK, "center", 210);
+  u.text(s.team && s.team.length > 1 ? shareList(s.team.map(l => l.name)) : s.winner.name, tx, y + 124, "@ " + u.DISP, 64, u.INK, "left", tw);
+  u.drawCrest(tx + 14, y + 168, s.winner.color, 13);
+  const wSub = (s.winner.cls && CLASSES[s.winner.cls] ? CLASSES[s.winner.cls].name : "Lord") + (s.mine ? ` · You placed ${shareOrd(s.mine.place)} of ${s.mine.of}` : "");
+  u.text(wSub, tx + 38, y + 176, "@ " + u.BODY, 28, u.SOFT, "left", tw - 38);
+  y += 248;
+  // highlights / stories
   const lines = [];
-  if (s.upset) lines.push(["😲", "Upset", `${s.upset.name} came in ${shareOrd(s.upset.from)}, finished ${shareOrd(s.upset.place)}`]);
-  s.betrayals.slice(0, 2).forEach(t => lines.push(["🗡", "Betrayal", `${t.by.name} betrayed ${t.victims.length ? shareList(t.victims.map(v => v.name)) : "an ally"}`]));
-  if (s.hkills) lines.push(["⚔", "Hero kills", `${s.hkills.name}, ${s.hkills.n}`]);
-  if (s.ukills) lines.push(["💀", "Unit kills", `${s.ukills.name}, ${s.ukills.n}`]);
-  lines.slice(0, 3).forEach(([ic, label, body]) => { text(ic, 110, y, "@ " + BODY, 40, INK); text(label, 170, y, "700 @ " + BODY, 36, WAX, "left", 220); text(body, 400, y, "@ " + BODY, 36, INK, "left", W - 510); y += 62; });
-  if (lines.length) y += 14;
-  // standings: the top six, and the sharer's row if they are lower down
-  c.strokeStyle = "rgba(62,39,20,.35)"; c.lineWidth = 2; c.beginPath(); c.moveTo(110, y - 20); c.lineTo(W - 110, y - 20); c.stroke();
-  text(s.week ? "The war so far" : "Today's placings", 110, y + 30, "@ " + DISP, 46, INK);
-  y += 90;
-  const rows = s.table.slice(0, 6), meRow = s.table.find(l => l.me); if (meRow && !rows.includes(meRow)) rows.push(meRow);
-  const rowH = Math.min(70, Math.floor((H - 120 - y) / Math.max(1, rows.length)));
+  if (s.upset) lines.push(["Upset", `${s.upset.name} climbed from ${shareOrd(s.upset.from)} to ${shareOrd(s.upset.place)}`]);
+  s.betrayals.slice(0, 2).forEach(t => lines.push(["Betrayal", `${t.by.name} betrayed ${t.victims.length ? shareList(t.victims.map(v => v.name)) : "an ally"}`]));
+  if (s.hkills) lines.push(["Hero kills", `${s.hkills.name} · ${s.hkills.n}`]);
+  if (s.ukills) lines.push(["Unit kills", `${s.ukills.name} · ${s.ukills.n}`]);
+  lines.slice(0, 3).forEach(([label, body]) => { u.drawStoryPill(76, y, W - 152, label, body); y += 62; });
+  if (lines.length) y += 8;
+  // scoreboard table
+  u.text(s.week ? "Week Standings" : "Today's Scoreboard", 76, y + 36, "@ " + u.DISP, 42, u.WAX);
+  u.text("K/D/A · Units · Castles", W - 76, y + 34, "italic @ " + u.BODY, 24, u.SOFT, "right", 360);
+  y += 54;
+  const rows = s.table.slice(0, 7), meRow = s.table.find(l => l.me); if (meRow && !rows.includes(meRow)) rows.push(meRow);
+  const rowH = Math.min(84, Math.floor((H - 84 - y) / Math.max(1, rows.length)));
   const kingPid = typeof campaignKing === "function" && isLive() ? campaignKing() : null;
   const bronPid = s.table.length >= 2 && s.table.some(l => l.pts > 0) ? s.table[s.table.length - 1].pid : null;
   rows.forEach(l => {
-    if (l.me) { rr(96, y - rowH * .68, W - 192, rowH - 6, 10); c.fillStyle = "rgba(201,150,47,.28)"; c.fill(); }
-    text(String(l.rank), 150, y, "700 @ " + BODY, 38, INK, "center");
-    swatch(210, y - 12, l.color, 15);
+    const ch = rowH - 8;
+    u.rr(76, y, W - 152, ch, 12);
+    c.fillStyle = l.me ? "rgba(214,164,60,.26)" : "rgba(255,250,236,.74)"; c.fill();
+    c.lineWidth = l.me ? 2.5 : 1.5; c.strokeStyle = l.me ? u.GOLD : "rgba(92,61,32,.25)"; c.stroke();
+    const cy = y + ch / 2;
+    u.drawMedal(118, cy, l.rank);
+    const rsp = u.heroSpr(l.cls, l.color);
+    if (rsp) { c.imageSmoothingEnabled = false; const k = Math.max(1, Math.floor((ch - 14) / Math.max(rsp.width, rsp.height))); c.drawImage(rsp, 152 + (46 - rsp.width * k) / 2, cy - (rsp.height * k) / 2, rsp.width * k, rsp.height * k); }
+    else u.drawCrest(174, cy, l.color, 14);
     const pills = [];
     if (l.pid && l.pid === kingPid) pills.push(["KING", "#f4c430", "#7a5208", "#3a2204"]);
     if (l.pid && l.pid === bronPid) pills.push(["BRONSON", "#a96428", "#5e3310", "#ffffff"]);
-    const maxW = pills.length ? 330 : 470;
-    text(l.name, 245, y, (l.me ? "700 " : "") + "@ " + BODY, 38, INK, "left", maxW);
-    if (pills.length) {
-      let px = 245 + Math.min(maxW, c.measureText(l.name).width) + 14;
-      pills.forEach(([txt, bg, bd, fg]) => {
-        c.font = `800 22px ${BODY}`; const pw = c.measureText(txt).width + 22, ph = 32;
-        rr(px, y - 26, pw, ph, 7); c.fillStyle = bg; c.fill(); c.lineWidth = 2; c.strokeStyle = bd; c.stroke();
-        c.fillStyle = fg; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(txt, px + pw / 2, y - 10);
-        px += pw + 8;
-      });
-      c.textAlign = "left"; c.textBaseline = "alphabetic";
-    }
-    if (l.move) text(l.move > 0 ? `▲${l.move}` : `▼${-l.move}`, 790, y, "700 @ " + BODY, 32, l.move > 0 ? "#4f7a2e" : WAX, "center");
-    text(`${l.pts} pts`, W - 120, y, "700 @ " + BODY, 38, INK, "right");
+    const nameX = 214, maxW = pills.length ? 360 : 500;
+    u.text(l.name, nameX, y + 32, (l.me ? "700 " : "") + "@ " + u.BODY, 32, u.INK, "left", maxW);
+    if (pills.length) u.drawPills(nameX + Math.min(maxW, c.measureText(l.name).width) + 12, y + 32, pills);
+    const sub = `${l.kills || 0}/${l.deaths || 0}/${l.assists || 0} KDA · ${l.ukills || 0} units${l.castles ? ` · ${l.castles} castle${l.castles === 1 ? "" : "s"}` : ""}`;
+    u.text(sub, nameX, y + ch - 13, "@ " + u.BODY, 22, u.SOFT, "left", 520);
+    if (l.move) u.text(l.move > 0 ? `▲${l.move}` : `▼${-l.move}`, W - 224, cy + 9, "700 @ " + u.BODY, 26, l.move > 0 ? "#4f7a2e" : u.WAX, "center");
+    u.text(`${l.pts} pts`, W - 96, cy + 10, "700 @ " + u.BODY, 34, u.INK, "right");
     y += rowH;
   });
   return cv;
@@ -161,45 +209,51 @@ function warShareText(W, mePid) {
 async function warShareCanvas(W, mePid) {
   try { await Promise.all([document.fonts.load('60px "IM Fell English SC"'), document.fonts.load('700 40px "Alegreya"'), document.fonts.load('40px "Alegreya"')]); } catch (e) {}
   const W0 = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W0; cv.height = H; const c = cv.getContext("2d");
-  const DISP = '"IM Fell English SC", "Palatino Linotype", Georgia, serif', BODY = '"Alegreya", Georgia, serif';
-  const INK = "#3a2614", SOFT = "#6e5538", WAX = "#8e2a20", GOLD = "#c9962f", PARCH = "#ecdcb4";
+  const u = shareCardHelpers(c, W0, H);
   const nm = p => (p.pid === mePid ? (MY_NAME && MY_NAME !== "You" ? MY_NAME : "You") : lordName(p));
-  c.fillStyle = "#231810"; c.fillRect(0, 0, W0, H);
-  const rr = (x, y, w, h, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
-  rr(40, 40, W0 - 80, H - 80, 28); c.fillStyle = PARCH; c.fill(); c.lineWidth = 6; c.strokeStyle = GOLD; c.stroke();
-  rr(58, 58, W0 - 116, H - 116, 20); c.lineWidth = 2; c.strokeStyle = "rgba(62,39,20,.35)"; c.stroke();
-  const fit = (txt, font, size, max) => { let z = size; c.font = font.replace("@", z + "px"); while (c.measureText(txt).width > max && z > 18) { z -= 2; c.font = font.replace("@", z + "px"); } return z; };
-  const text = (txt, x, y, font, size, col, align = "left", max = W0 - 200) => { fit(txt, font, size, max); c.fillStyle = col; c.textAlign = align; c.textBaseline = "alphabetic"; c.fillText(txt, x, y); };
-  const swatch = (x, y, col, r = 14) => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = col || "#888"; c.fill(); c.lineWidth = 3; c.strokeStyle = "#3e2714"; c.stroke(); };
-  text("Daily Siege", W0 / 2, 150, "@ " + DISP, 84, WAX, "center");
-  text(W.practice ? "Practice War · Final Results" : `War ${W.war} · Final Results`, W0 / 2, 205, "@ " + BODY, 40, SOFT, "center");
-  let y = 250;
+  u.drawFrame("Daily Siege", W.practice ? "Practice War · Final Results" : `War ${W.war} · Final Results`);
+  let y = 216;
   const champ = W.rank[0];
   if (champ) {
-    const sp = champ.cls && typeof spr === "function" ? (() => { try { return spr("c-" + champ.cls, champ.color); } catch (e) { return null; } })() : null;
-    rr(100, y, W0 - 200, 270, 18); c.fillStyle = "rgba(201,150,47,.25)"; c.fill(); c.lineWidth = 3; c.strokeStyle = GOLD; c.stroke();
-    if (sp) { c.imageSmoothingEnabled = false; const k = Math.floor(210 / Math.max(sp.width, sp.height)); c.drawImage(sp, 130 + (210 - sp.width * k) / 2, y + 30 + (210 - sp.height * k) / 2, sp.width * k, sp.height * k); }
-    const tx = sp ? 370 : 140, tw = W0 - 100 - tx - 30;
-    text("👑 War Champion", tx, y + 70, "@ " + BODY, 38, SOFT, "left", tw);
-    text(nm(champ), tx, y + 150, "@ " + DISP, 72, INK, "left", tw);
-    swatch(tx + 16, y + 205, champ.color);
-    text(`${champ.pts} pts${champ.cls && CLASSES[champ.cls] ? " · " + CLASSES[champ.cls].name : ""}`, tx + 44, y + 218, "@ " + BODY, 36, SOFT, "left", tw - 44);
-    y += 330;
+    const sp = u.heroSpr(champ.cls, champ.color);
+    u.rr(76, y, W0 - 152, 224, 16); c.fillStyle = "rgba(255,248,224,.88)"; c.fill(); c.lineWidth = 3; c.strokeStyle = u.GOLD; c.stroke();
+    if (sp) { c.imageSmoothingEnabled = false; const k = Math.floor(176 / Math.max(sp.width, sp.height)); c.drawImage(sp, 102 + (176 - sp.width * k) / 2, y + 24 + (176 - sp.height * k) / 2, sp.width * k, sp.height * k); }
+    const tx = sp ? 304 : 114, tw = W0 - 76 - tx - 28;
+    u.rr(tx, y + 28, 224, 34, 999); c.fillStyle = "rgba(214,164,60,.26)"; c.fill();
+    u.text("WAR CHAMPION", tx + 112, y + 51, "700 @ " + u.BODY, 20, u.GOLD_DARK, "center", 210);
+    u.text(nm(champ), tx, y + 124, "@ " + u.DISP, 64, u.INK, "left", tw);
+    u.drawCrest(tx + 14, y + 168, champ.color, 13);
+    u.text(`${champ.pts} pts${champ.cls && CLASSES[champ.cls] ? " · " + CLASSES[champ.cls].name : ""}`, tx + 38, y + 176, "@ " + u.BODY, 28, u.SOFT, "left", tw - 38);
+    y += 248;
   }
-  W.prizes.slice(0, 3).forEach(([ic, title, p, f]) => { text(ic, 110, y, "@ " + BODY, 40, INK); text(title, 170, y, "700 @ " + BODY, 36, WAX, "left", 240); text(`${nm(p)} · ${f(p)}`, 420, y, "@ " + BODY, 34, INK, "left", W0 - 530); y += 60; });
-  if (W.prizes.length) y += 16;
-  c.strokeStyle = "rgba(62,39,20,.35)"; c.lineWidth = 2; c.beginPath(); c.moveTo(110, y - 20); c.lineTo(W0 - 110, y - 20); c.stroke();
-  text("Final standings", 110, y + 30, "@ " + DISP, 46, INK);
-  y += 90;
-  const rows = W.rank.slice(0, 6), meRow = W.rank.find(p => p.pid === mePid); if (meRow && !rows.includes(meRow)) rows.push(meRow);
-  const rowH = Math.min(70, Math.floor((H - 120 - y) / Math.max(1, rows.length)));
+  W.prizes.slice(0, 3).forEach(([, title, p, f]) => { u.drawStoryPill(76, y, W0 - 152, title, `${nm(p)} · ${f(p)}`); y += 62; });
+  if (W.prizes.length) y += 8;
+  u.text("Final Standings", 76, y + 36, "@ " + u.DISP, 42, u.WAX);
+  u.text("Wins · Hero Kills · Castles", W0 - 76, y + 34, "italic @ " + u.BODY, 24, u.SOFT, "right", 380);
+  y += 54;
+  const rows = W.rank.slice(0, 7), meRow = W.rank.find(p => p.pid === mePid); if (meRow && !rows.includes(meRow)) rows.push(meRow);
+  const rowH = Math.min(84, Math.floor((H - 84 - y) / Math.max(1, rows.length)));
+  const kingPid = typeof campaignKing === "function" && isLive() ? campaignKing() : (champ && champ.pid);
+  const bronPid = W.rank.length >= 2 && W.rank.some(p => p.pts > 0) ? W.rank[W.rank.length - 1].pid : null;
   rows.forEach(p => {
-    const rk = W.rank.indexOf(p) + 1, isMe = p.pid === mePid;
-    if (isMe) { rr(96, y - rowH * .68, W0 - 192, rowH - 6, 10); c.fillStyle = "rgba(201,150,47,.28)"; c.fill(); }
-    text(String(rk), 150, y, "700 @ " + BODY, 38, INK, "center");
-    swatch(210, y - 12, p.color, 15);
-    text(nm(p), 245, y, (isMe ? "700 " : "") + "@ " + BODY, 38, INK, "left", 520);
-    text(`${p.pts} pts`, W0 - 120, y, "700 @ " + BODY, 38, INK, "right");
+    const rk = W.rank.indexOf(p) + 1, isMe = p.pid === mePid, ch = rowH - 8;
+    u.rr(76, y, W0 - 152, ch, 12);
+    c.fillStyle = isMe ? "rgba(214,164,60,.26)" : "rgba(255,250,236,.74)"; c.fill();
+    c.lineWidth = isMe ? 2.5 : 1.5; c.strokeStyle = isMe ? u.GOLD : "rgba(92,61,32,.25)"; c.stroke();
+    const cy = y + ch / 2;
+    u.drawMedal(118, cy, rk);
+    const rsp = u.heroSpr(p.cls, p.color);
+    if (rsp) { c.imageSmoothingEnabled = false; const k = Math.max(1, Math.floor((ch - 14) / Math.max(rsp.width, rsp.height))); c.drawImage(rsp, 152 + (46 - rsp.width * k) / 2, cy - (rsp.height * k) / 2, rsp.width * k, rsp.height * k); }
+    else u.drawCrest(174, cy, p.color, 14);
+    const pills = [];
+    if (p.pid && p.pid === kingPid) pills.push(["KING", "#f4c430", "#7a5208", "#3a2204"]);
+    if (p.pid && p.pid === bronPid) pills.push(["BRONSON", "#a96428", "#5e3310", "#ffffff"]);
+    const nameX = 214, maxW = pills.length ? 360 : 500;
+    u.text(nm(p), nameX, y + 32, (isMe ? "700 " : "") + "@ " + u.BODY, 32, u.INK, "left", maxW);
+    if (pills.length) u.drawPills(nameX + Math.min(maxW, c.measureText(nm(p)).width) + 12, y + 32, pills);
+    const sub = `${p.wins || 0} win${p.wins === 1 ? "" : "s"} · ${p.kills || 0} hero kills · ${p.castles || 0} castles`;
+    u.text(sub, nameX, y + ch - 13, "@ " + u.BODY, 22, u.SOFT, "left", 520);
+    u.text(`${p.pts} pts`, W0 - 96, cy + 10, "700 @ " + u.BODY, 34, u.INK, "right");
     y += rowH;
   });
   return cv;

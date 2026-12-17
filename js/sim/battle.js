@@ -55,9 +55,9 @@ const ITEM_REGEN_V5 = { hpring: 10, herbs: 5 }, SALVE_V5 = 300, ELIXIR_V5 = .2, 
 const ITEM_V7 = { herbs: 3, hpringRegen: 5, mender: 5 };
 // Aura items v2 (plans stamped auraV2): no aura effect is stronger than AURA_V2.cap, so the Pipe of Insight drops to 30%; a unit takes at most one Mender's Charm heal a pulse
 const AURA_V2 = { cap: .3 };
-// Home healing (plans stamped balV5): a hero within HOME_HEAL_R tiles of its own castle that has neither hit nor been hit for HOME_HEAL_WAIT seconds
-// heals HOME_HEAL of its health a second. Any hit, given or taken, stops it and starts the wait again.
-const HOME_HEAL_R = 2.5, HOME_HEAL_WAIT = 2, HOME_HEAL = .08;
+// Home healing: a hero within HOME_HEAL_R tiles of its own castle that has been stationary and neither attacking nor being attacked for HOME_HEAL_WAIT seconds
+// slowly regenerates HOME_HEAL of its health a second. Any movement, attack, or incoming hit stops it and restarts the wait.
+const HOME_HEAL_R = 2.5, HOME_HEAL_WAIT = 2, HOME_HEAL = .06;
 const ITEM_V6 = { salve: 220, hpringHp: 120, hpringRegen: 8, bootsSpd: .42, shellDur: 7.5, runeCd: 45, runeLow: .3, runeChannel: 1.5, will: .25, fireSplash: .5, fireR: 1.5, crys: [.25, 1.8], pipe: .6, pipeR: 4, rapier: 100 };
 const AGGRO_R = 4, RECALL_R = 6, RETREAT_END_V2 = .5, METEOR_CASTLE = 700, MAGIC_VS_FORT = .6, HIT_WINDOW = 2.5, BACK_AT = .6;
 const fairTie = (seed, a, b) => hash(seed, botSeed(String(a)) * 7919 + botSeed(String(b)), 17);
@@ -132,8 +132,8 @@ function runBattle(plans, seed, opts = {}) {
   const under = pid => RANKS[pid] != null && RANKS[pid] > Math.max(3, Math.ceil(nP / 2));
   const H = o => { if (!fast) hl.push({ t, ...o }); return o; };
   const champOf = pid => ents.find(e => e.pid === pid && e.kind === "champ");
-  // a taunt moment: who is speaking (their hero if it lives, else the fighter that did it) and why; at most one every 4 seconds per lord
-  const quip = (pid, k, who) => { if (fast || !P[pid]) return; if (t - (P[pid].quipT ?? -9) < 4) return; const sp = (who && !who.dead && who.pid === pid ? who : null) || (champOf(pid) && !champOf(pid).dead ? champOf(pid) : null) || who; if (!sp) return; P[pid].quipT = t; ev({ ty: "quip", pid, k, id: sp.id }); };
+  // a taunt moment: who is speaking (their hero if it lives, else the fighter that did it) and why; hero kills bypass the 4s cooldown
+  const quip = (pid, k, who, force) => { if (fast || !P[pid]) return; if (!force && t - (P[pid].quipT ?? -9) < 4) return; const ch = champOf(pid); const sp = (who && !who.dead && who.pid === pid ? who : null) || (ch && !ch.dead ? ch : null) || who || (P[pid].castle && !P[pid].castle.dead ? P[pid].castle : null); if (!sp) return; P[pid].quipT = t; ev({ ty: "quip", pid, k, id: sp.id }); };
   let firstBlood = false;
   let rapierOwner = null, rapierHolder = null, rapierDrop = null; // the Divine Rapier: who started with it, who carries it now, and where it lies when its bearer falls
   const respawnTime = lv => Math.min(20, 8 + .5 * lv); // a fallen hero is gone longer the higher their level, capped at 20s
@@ -153,7 +153,7 @@ function runBattle(plans, seed, opts = {}) {
   const vis = (o, v) => !fxv(o, "vanish") || !!(o.stealth && hyp(o.x - v.x, o.y - v.y) <= (o.revealR || 1));
 
   const slotN = {}; // fixed timing: how many fighters each lord has fielded so far, so a fighter's opening delay depends on its place in its own army, never on its seat
-  function add(o) { const slot = TV1 ? (slotN[o.pid] = (slotN[o.pid] || 0) + 1) : 0; Object.assign(o, { id: ents.length, slot, fx: {}, dots: [], atkT: (TV1 ? fixedFrac(slot) : rng()) * .8, tgt: null, rt: 0, dead: false, hitT: -9, tel: { dealt: 0, toChamp: 0, toUnit: 0, toCastle: 0, taken: 0, healed: 0, kills: 0, hkills: 0, ukills: 0, deaths: 0, diedAt: null, ab: {} } }); ents.push(o); return o; }
+  function add(o) { const slot = TV1 ? (slotN[o.pid] = (slotN[o.pid] || 0) + 1) : 0; Object.assign(o, { id: ents.length, slot, fx: {}, dots: [], atkT: (TV1 ? fixedFrac(slot) : rng()) * .8, tgt: null, rt: 0, dead: false, hitT: -9, moveT: -9, tel: { dealt: 0, toChamp: 0, toUnit: 0, toCastle: 0, taken: 0, healed: 0, kills: 0, hkills: 0, ukills: 0, deaths: 0, diedAt: null, ab: {} } }); ents.push(o); return o; }
   const abRec = (e, name) => e.tel.ab[name] || (e.tel.ab[name] = { casts: 0, dmg: 0, heal: 0 });
   const abName = (e, k) => (k === "a4" ? "Vigour" : k === "ult" ? CLASSES[e.cls].ult.name : CLASSES[e.cls].abilities.find(a => a.key === k).name);
   const DOT_AB = { burn: "Fireball", bleed: "Cleave", fire: "Volley", poison: "Poison Blade", orb: "Orb of Venom" };
@@ -365,8 +365,10 @@ function runBattle(plans, seed, opts = {}) {
   }
   function awardGold(v, kc) {
     if (!kc || !P[kc.pid] || kc.pid === v.pid || v.kind === "totem" || !hostile(kc.pid, v.pid)) return;
-    let g = v.kind === "champ" ? Math.round((25 + 9 * v.heroLvl) * (1 + .08 * Math.max(0, v.heroLvl - (champOf(kc.pid) ? champOf(kc.pid).heroLvl : v.heroLvl)))) : v.kind === "castle" ? 125 : v.militia ? GOLD_KILL.militia : v.kind === "summon" ? GOLD_KILL.summon : v.key === "guard" ? GOLD_KILL.guard : GOLD_KILL.unit + 2 * ((v.lvl || 1) - 1);
-    const rk = RANKS[v.pid]; if ((v.kind === "champ" || v.kind === "castle") && rk && rk <= 3) g += bountyGold(rk, v.kind === "champ" ? v.heroLvl : (champOf(v.pid) || {}).heroLvl); // dynamic leader bounty
+    const uCost = (UNITS[v.key] && UNITS[v.key].cost) || (typeof MERCS !== "undefined" && MERCS[v.key] && MERCS[v.key].min) || 0;
+    const uGold = uCost > 0 ? Math.max(1, Math.round(uCost * UNIT_KILL_GOLD_PCT)) : GOLD_KILL.unit;
+    let g = v.kind === "champ" ? Math.round((HERO_KILL_BASE + HERO_KILL_PER_LVL * v.heroLvl) * (1 + .08 * Math.max(0, v.heroLvl - (champOf(kc.pid) ? champOf(kc.pid).heroLvl : v.heroLvl)))) : v.kind === "castle" ? 125 : v.militia ? GOLD_KILL.militia : v.kind === "summon" ? GOLD_KILL.summon : v.key === "guard" ? GOLD_KILL.guard : uGold;
+    const rk = RANKS[v.pid]; if ((v.kind === "champ" || v.kind === "castle") && rk && rk <= 3) g += v.kind === "castle" ? bountyGold(rk, (champOf(v.pid) || {}).heroLvl) : bountyHeroGold(rk, v.heroLvl); // dynamic leader bounty: full for keep, 1/3rd for hero
     if (HV3) g *= kit.goldMul(kc, v);
     if (inCentre(v.x, v.y)) g *= 1.5;
     if (TW === "bloodmoon" && v.kind === "champ") g *= TWIST_BLOODMOON;
@@ -450,6 +452,7 @@ function runBattle(plans, seed, opts = {}) {
     return best || pth[Math.min(1, pth.length - 1)];
   }
   function hitWall(e, w) {
+    e.dealT = t;
     const wx = w.x0 + .5, wy = w.y0 + .5, wd = e.atk * (1 + fxv(e, "atkbuf")) * (BV5 && e.kind === "champ" ? TYPE_TABLE.hero.fortified : V4 && e.atype === "magic" ? MAGIC_VS_FORT : TYPE_TABLE[e.atype || "blade"].fortified) * (e.key === "raider" ? (e.ut >= 1 ? 1.96 : 1.4) : 1) * (e.key === "ram" && e.ut >= 2 ? 1.5 : 1) * (HV3 ? kit.wallMul(e) : 1) * (P[e.pid] && P[e.pid].blessing === "siege" ? BLESS_SIEGE : 1); st(w.pid).wallHit += Math.min(wd, Math.max(0, w.hp)); w.hp -= wd;
     ev({ ty: "slash", x: wx, y: wy, c: "#d9c9a0" });
     if (w.hp <= 0) { w.hp = 0; aoe(wx, wy, .9, "#a08050", .6); }
@@ -462,6 +465,7 @@ function runBattle(plans, seed, opts = {}) {
   function deal(src, tgt, amt, o = {}) {
     if (!live(tgt)) return 0;
     if (sdOn() && tgt.kind === "castle") return 0; // in sudden death the castles are out of the fight
+    if (src && src.pid !== tgt.pid) { src.dealT = t; tgt.atkInT = t; }
     if (fxv(tgt, "invuln")) { if (o.big) txt(tgt, "Immune", "#ffe082"); return 0; }
     if (HV3 && kit.blocked(src, tgt, o)) return 0;
     if (!o.aoe) {
@@ -553,7 +557,7 @@ function runBattle(plans, seed, opts = {}) {
       order.forEach(pid => { const b = P[pid].betray && P[pid].betray[src.pid]; if (b === "When they attack my target" && P[pid].pacts.has(src.pid) && ents.some(e => !e.dead && e.pid === pid && e.tgt === tgt)) P[pid].stolenT = t; });
     }
     if (o.big || critHit) txt(tgt, Math.round(dmg), o.crit || critHit ? "#ffd54a" : "#fff");
-    if (tgt.hp <= 0) kill(tgt, src);
+    if (tgt.hp <= 0) kill(tgt, src, o.trapPid);
     return dmg;
   }
   function addDot(tgt, src, dps, dur, key) {
@@ -572,15 +576,16 @@ function runBattle(plans, seed, opts = {}) {
       if (o.kind === "castle") { if (hostile(e.pid, o.pid)) { o.lastBy = e.pid; deal(e, o, cDmg, { aoe: 1, big: 1, atype: "siege" }); } }
       else if (o.kind !== "totem" && (!noFF || hostile(e.pid, o.pid))) deal(e, o, 300, { aoe: 1, big: 1, atype: "pure" }); });
   }
-  function kill(e, src) {
+  function kill(e, src, trapPid) {
     e.dead = true; e.hp = 0; e.tgt = null; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: src && src.x != null ? Math.sign(e.x - src.x) : 0 }); if (e.cart) boom(e);
     e.tel.deaths++; if (e.tel.diedAt == null) e.tel.diedAt = t;
     if (HV3) kit.onKill(e, src);
     if (e.kind === "champ" && V3) order.forEach(q => { if (q === e.pid) P[q].heroDied = true; else if (hostile(q, e.pid)) P[q].enemyHeroDied = true; });
     const kc = src && (src.owner || src);
-    if (e.kind === "champ" && kc && kc.pid !== e.pid && (sdOn() || kc.kind === "champ")) quip(kc.pid, "te", kc);
+    const kPid = kc ? kc.pid : trapPid;
+    if (e.kind === "champ" && kPid && kPid !== e.pid) quip(kPid, "te", kc && kc.pid === kPid ? kc : champOf(kPid), true);
     if (kc && kc.pid !== e.pid && e.kind !== "totem" && e.kind !== "castle") { kc.tel.kills++; if (e.kind === "champ") kc.tel.hkills++; else { kc.tel.ukills++; if (P[kc.pid]) P[kc.pid].ukills++; } }
-    if (!opts.duel) { awardXp(e); awardGold(e, kc); if ((e.kind === "champ" || e.kind === "castle") && kc && kc.pid !== e.pid && RANKS[e.pid] && RANKS[e.pid] <= 3 && hostile(kc.pid, e.pid)) { const kh = champOf(kc.pid); if (kh) giveXp(kh, bountyGold(RANKS[e.pid], e.kind === "champ" ? e.heroLvl : (champOf(e.pid) || {}).heroLvl) * .8); } }
+    if (!opts.duel) { awardXp(e); awardGold(e, kc); if ((e.kind === "champ" || e.kind === "castle") && kc && kc.pid !== e.pid && RANKS[e.pid] && RANKS[e.pid] <= 3 && hostile(kc.pid, e.pid)) { const kh = champOf(kc.pid); if (kh) giveXp(kh, (e.kind === "castle" ? bountyGold(RANKS[e.pid], (champOf(e.pid) || {}).heroLvl) : bountyHeroGold(RANKS[e.pid], e.heroLvl)) * .8); } }
     if (e.kind === "champ") { const kp = kc && kc.pid; Object.keys(e.hitBy || {}).forEach(q => { if (q !== kp && t - e.hitBy[q] <= ASSIST_SECS && P[q]) P[q].assists = (P[q].assists || 0) + 1; }); e.hitBy = {}; } // an assist: hurt an enemy hero in the last few seconds before someone else slew it
     if (src && src.pid !== e.pid && e.kind === "champ") { P[src.pid].kills++; { const a = st(e.pid).heroBy, b = st(src.pid).heroSlain; a[src.pid] = (a[src.pid] || 0) + 1; b[e.pid] = (b[e.pid] || 0) + 1; } log(`${nm(src.pid)} slew ${lposs(e.pid)} hero.`);
       if (!firstBlood) { firstBlood = true; H({ kind: "firstblood", pid: src.pid, other: e.pid, x: e.x, y: e.y, score: 38 }); }
@@ -811,18 +816,18 @@ function runBattle(plans, seed, opts = {}) {
         for (const s of (keep ? [keep] : [0])) for (const [c, sn] of TREE_TURNS) { for (const g of (s ? [s] : sides)) { const rx = vx * c - vy * sn * g, ry = vy * c + vx * sn * g; if (treeRayClear(e.x, e.y, rx, ry, Math.min(TREE_LOOK, dd)) && !treeHit(e.x + rx * step, e.y + ry * step)) { pick = [rx, ry, g]; break; } } if (pick) break; }
         if (!pick && keep) for (const [c, sn] of TREE_TURNS) { const g = -keep, rx = vx * c - vy * sn * g, ry = vy * c + vx * sn * g; if (!treeHit(e.x + rx * step, e.y + ry * step)) { pick = [rx, ry, g]; break; } } // that way is shut: go the other
         if (!pick) for (const [c, sn] of TREE_TURNS) { for (const g of sides) { const rx = vx * c - vy * sn * g, ry = vy * c + vx * sn * g; if (!treeHit(e.x + rx * step, e.y + ry * step)) { pick = [rx, ry, g]; break; } } if (pick) break; } // hemmed in: any step that is not into a trunk
-        if (pick) { e.x += pick[0] * step; e.y += pick[1] * step; e.treeSide = pick[2]; e.treeUntil = t + 1; if (!keep || pick[2] !== keep) { e.treeGx = vx; e.treeGy = vy; } }
-        else { const h = treeHit(e.x, e.y); if (h) { e.x += h.nx * (h.d + .01); e.y += h.ny * (h.d + .01); } }
+        if (pick) { e.x += pick[0] * step; e.y += pick[1] * step; e.moveT = t; e.treeSide = pick[2]; e.treeUntil = t + 1; if (!keep || pick[2] !== keep) { e.treeGx = vx; e.treeGy = vy; } }
+        else { const h = treeHit(e.x, e.y); if (h) { e.x += h.nx * (h.d + .01); e.y += h.ny * (h.d + .01); e.moveT = t; } }
         return; } }
     if (walls.length && e.kind !== "totem" && wallAt(e, nx, ny)) { // blocked: slide along the wall if there's room
       e.blk = (e.blk || 0) + 1;
       if (WV2) { const fw = wallAt(e, nx, ny); if (fw && !hostile(e.pid, fw.pid) && (e.fblk = (e.fblk || 0) + 1) > 40) { e.ghostT = t + 1.5; e.fblk = 0; } } // pinned against a friendly fence for 2 seconds: let it through
-      if (Math.abs(dx) >= Math.abs(dy)) { if (!wallAt(e, nx, e.y)) e.x = nx; else if (!wallAt(e, e.x, ny)) e.y = ny; }
-      else { if (!wallAt(e, e.x, ny)) e.y = ny; else if (!wallAt(e, nx, e.y)) e.x = nx; }
+      if (Math.abs(dx) >= Math.abs(dy)) { if (!wallAt(e, nx, e.y)) { e.x = nx; e.moveT = t; } else if (!wallAt(e, e.x, ny)) { e.y = ny; e.moveT = t; } }
+      else { if (!wallAt(e, e.x, ny)) { e.y = ny; e.moveT = t; } else if (!wallAt(e, nx, e.y)) { e.x = nx; e.moveT = t; } }
       return;
     }
     if (e.blk) e.blk = Math.max(0, e.blk - .5);
-    e.x = nx; e.y = ny;
+    e.x = nx; e.y = ny; e.moveT = t;
   }
 
   // ----- abilities -----
@@ -1029,7 +1034,7 @@ function runBattle(plans, seed, opts = {}) {
     if (e.kind === "summon" && t >= e.life) { e.dead = true; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: 0, ex: 1 }); aoe(e.x, e.y, .6, "#bfe3ff", .5); return; }
     if (fxv(e, "stun")) return;
     if (e.kind === "champ" && e.itemSet) itemTick(e);
-    if (BV5 && e.kind === "champ" && !e.orphan && e.hp < e.maxhp && p.castle && p.castle.hp > 0 && !sdOn() && d(e, p.castle) < HOME_HEAL_R && t - e.hitT >= HOME_HEAL_WAIT && t - (e.dealT ?? -99) >= HOME_HEAL_WAIT) { // home healing, out of combat
+    if (e.kind === "champ" && !e.orphan && e.hp < e.maxhp && p.castle && p.castle.hp > 0 && !sdOn() && d(e, p.castle) < HOME_HEAL_R && t - e.hitT >= HOME_HEAL_WAIT && t - (e.atkInT ?? -99) >= HOME_HEAL_WAIT && t - (e.dealT ?? -99) >= HOME_HEAL_WAIT && t - (e.moveT ?? -99) >= HOME_HEAL_WAIT) { // home healing: stationary and out of combat for 2s
       heal(e, e.maxhp * HOME_HEAL * DT, true, null, "Home"); if (!e.homeHealT || t - e.homeHealT > 3) { e.homeHealT = t; txt(e, "Resting", "#9cf09c"); } }
     // castle towers
     if (e.kind === "castle") {
@@ -1063,8 +1068,7 @@ function runBattle(plans, seed, opts = {}) {
     }
     // retreating champion
     if (e.kind === "champ" && p.retreat) {
-      moveToward(e, p.castle.x, p.castle.y - .8, .3);
-      if (d(e, p.castle) < 1.5) heal(e, e.maxhp * .04 * DT, true);
+      if (d(e, p.castle) >= 1.5) moveToward(e, p.castle.x, p.castle.y - .8, .3);
       if (e.hp / e.maxhp > (V4 ? RETREAT_END_V2 : .75)) p.retreat = false;
       if (e.kind === "champ") tryAbilities(e);
       return;
@@ -1084,7 +1088,8 @@ function runBattle(plans, seed, opts = {}) {
         if (e.hp / e.maxhp >= (V4 ? BACK_AT : .8) && !(!p.ordV2 && p.fallbackUntil > t)) e.retreating = false;
         else {
           const atHome = d(e, p.castle) < 1.8;
-          if (atHome) heal(e, e.maxhp * .1 * DT, true); else { setFx(e, "slow", .2, .45); moveToward(e, p.castle.x, p.castle.y - .9, 1); }
+          if (!atHome) { setFx(e, "slow", .2, .45); moveToward(e, p.castle.x, p.castle.y - .9, 1); }
+          else if (e.kind === "unit") heal(e, e.maxhp * .1 * DT, true);
           const th = atHome ? minBy(enemiesNear(e, e.x, e.y, e.range + .2), x => d(x, e)) : null;
           if (!th) { if (e.kind === "champ") tryAbilities(e); return; }
           e.tgt = th; e.rt = .6;
@@ -1209,12 +1214,20 @@ function runBattle(plans, seed, opts = {}) {
     if (pids.every(a => pids.every(b => allied(a, b)))) { sd = { skip: true }; return; } // one side only: the day ends as before
     sd = { t0: t, go: +(t + SD_COUNT).toFixed(2), winners: null, elim: {} };
     order.forEach(q => { if (P[q].alive && !pids.includes(q)) sd.elim[q] = t; }); // castles standing with no fighters left to enter the arena rank below everyone who fights
-    returning.forEach(e => { // a hero on its way back joins the fight at once, with health by how far through the wait it was (never below a quarter)
-      const prog = Math.max(0, Math.min(1, e.respawnLen ? 1 - (e.respawnAt - t) / e.respawnLen : 0)); e.dead = false; e.respawnAt = null; e.hp = Math.max(1, e.maxhp * (.25 + .75 * prog)); e.fx = {}; e.dots = []; e.tgt = null;
+    const sdHeroFloor = e => (e.respawns >= 2 ? 1 : e.respawns === 1 ? .8 : .6);
+    returning.forEach(e => { // a hero mid-respawn joins Sudden Death immediately using the same remaining-respawns health rule
+      e.dead = false; e.respawnAt = null; e.hp = Math.max(1, e.maxhp * sdHeroFloor(e)); e.fx = {}; e.dots = []; e.tgt = null;
       if (e.respawnEv) e.respawnEv.t1 = t; if (HV3) kit.onRespawn(e); });
     fighters = ents.filter(e => mobile(e) && !e.cart && !e.ram && !e.cat && !(SD2 && isTower(e)));
-    if (SD2) fighters.forEach(e => { if (e.hp < e.maxhp * .5) e.hp = e.maxhp * .5; }); // v2: everyone drawn in is topped up to at least half health
-    ents.forEach(e => { if (e.dead) { e.respawnAt = null; return; } if (e.cart || e.ram || e.cat || e.kind === "totem" || (SD2 && isTower(e))) { e.dead = true; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: 0, ex: 1 }); } });
+    fighters.forEach(e => {
+      if (e.kind === "champ") {
+        const floor = sdHeroFloor(e);
+        if (e.hp < e.maxhp * floor) e.hp = e.maxhp * floor;
+      } else if (SD2 && e.hp < e.maxhp * .5) e.hp = e.maxhp * .5;
+    });
+    // Disqualify siege engines, totems, towers, and any surviving orphan heroes/units whose castle has been destroyed
+    order.forEach(q => { if (!P[q].alive) P[q].orphan = false; });
+    ents.forEach(e => { if (e.dead) { e.respawnAt = null; return; } if (!P[e.pid].alive || e.orphan || e.cart || e.ram || e.cat || e.kind === "totem" || (SD2 && isTower(e))) { e.dead = true; e.hp = 0; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: 0, ex: 1 }); } });
     const cx = NN / 2, cy = NN / 2, AR = sdArenaR(pids.length, SD2), R = SD2 ? AR - 1 : 3 + pids.length * .4; sd.r = AR; // v2: lines start just inside the smaller ring and stack inward
     // seating: the board's 1st and 2nd face each other, 3rd and 4th face each other, and the weakest lords sit beside the top two so they don't just trade blows and leave the day to the bottom half
     const rk = q => RANKS[q] != null ? RANKS[q] : ((plans.find(p => p.pid === q) || {}).rank || idx[q] + 1), n = pids.length, byRank = pids.slice().sort((a, b) => rk(a) - rk(b) || idx[a] - idx[b]), seat = Array(n).fill(null), h = Math.floor(n / 2);

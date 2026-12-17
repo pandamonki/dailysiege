@@ -8,14 +8,15 @@ const { FieldValue } = require("firebase-admin/firestore");
 const label = p => { const n = String((p && p.nick) || "").trim(), r = String((p && p.real) || "").trim(); return n || r || "A lord"; };
 const list = a => (a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
 
-// What each lord is told once a day's battle has been fought. Returns { seatId: { title, body, tag, link } }.
+// What each lord is told once a day's battle has been fought. Spoiler-free: never announces the winner or placement.
+// Returns { seatId: { title, body, tag, link } }.
 function battleMessages(doc, pubs) {
-  const out = {}, plans = (doc.inputs && doc.inputs.plans) || [], winner = (doc.results || []).find(r => r.place === 1), day = plans.length ? doc.day : null;
+  const out = {}, plans = (doc.inputs && doc.inputs.plans) || [], day = plans.length ? doc.day : null;
   const dayKey = doc.dayKey;
   for (const r of doc.results || []) {
     const invites = plans.filter(p => p.pid !== r.pid && p.offers && p.offers[r.pid] && (!dayKey || p.offers[r.pid].day === dayKey)).map(p => label(pubs[p.pid]));
-    const outcome = r.place === 1 ? "You won the day!" : winner ? `${label(pubs[winner.pid])} won the day. You placed ${r.place}${["th", "st", "nd", "rd"][r.place % 100 > 10 && r.place % 100 < 14 ? 0 : Math.min(r.place % 10, 4) % 4]}.` : "The battle has been fought.";
-    out[r.pid] = { title: `Daily Siege: day ${day} results`, body: outcome + (invites.length ? ` ${list(invites)} invited you to an alliance.` : "") + (doc.inputs && doc.inputs.final ? "" : " Tomorrow's planning is open."), tag: "battle", link: "/" };
+    const outcome = "The battle has been fought. Tap to watch the replay!";
+    out[r.pid] = { title: `Daily Siege: day ${day} battle ready`, body: outcome + (invites.length ? ` ${list(invites)} invited you to an alliance.` : "") + (doc.inputs && doc.inputs.final ? "" : " Tomorrow's planning is open."), tag: "battle", link: "/" };
   }
   return out;
 }
@@ -65,4 +66,65 @@ async function remindUnsealed(db, send, { now = Date.now(), ahead = 60 * 60000, 
   return out;
 }
 
-module.exports = { battleMessages, notifyBattle, remindUnsealed, tokensFor };
+async function notifyProposal(db, gameRef, proposal, actorSeat, pubs, send) {
+  const fromNames = list((proposal.fromMembers || []).map(u => label(pubs[u])));
+  const toNames = list((proposal.toMembers || []).map(u => label(pubs[u])));
+  const dowry = proposal.gold ? ` (${proposal.gold}g dowry)` : "";
+  const msgs = {};
+  for (const uid of proposal.visibleTo || []) {
+    if (uid === actorSeat || (pubs[uid] && pubs[uid].bot)) continue;
+    const isAlly = (proposal.fromMembers || []).includes(uid);
+    msgs[uid] = {
+      title: isAlly ? "Daily Siege: approve new ally" : "Daily Siege: alliance invitation",
+      body: isAlly
+        ? `${label(pubs[actorSeat])} wants to invite ${toNames} to your alliance${dowry}. Open Alliances to approve or decline.`
+        : `${fromNames} invited you to an alliance${dowry}. Open Alliances to accept or decline before tonight's battle.`,
+      tag: "diplomacy",
+      link: "/",
+    };
+  }
+  return Object.keys(msgs).length ? deliver(db, gameRef, msgs, send) : 0;
+}
+
+async function notifyPactFormed(db, gameRef, pact, actorSeat, pubs, rosterIds, publicAlliances, send) {
+  const members = pact.members || [];
+  const names = list(members.map(u => label(pubs[u])));
+  const msgs = {};
+  for (const uid of members) {
+    if (uid === actorSeat || (pubs[uid] && pubs[uid].bot)) continue;
+    const others = list(members.filter(x => x !== uid).map(u => label(pubs[u])));
+    msgs[uid] = {
+      title: "Daily Siege: alliance formed",
+      body: `You are now allied with ${others} for tonight's battle.`,
+      tag: "diplomacy",
+      link: "/",
+    };
+  }
+  if (publicAlliances) {
+    for (const uid of rosterIds || []) {
+      if (members.includes(uid) || (pubs[uid] && pubs[uid].bot)) continue;
+      msgs[uid] = {
+        title: "Daily Siege: new alliance formed",
+        body: `${names} formed an alliance for tonight's battle! Open Alliances to respond before dusk.`,
+        tag: "diplomacy-public",
+        link: "/",
+      };
+    }
+  }
+  return Object.keys(msgs).length ? deliver(db, gameRef, msgs, send) : 0;
+}
+
+async function notifyProposalDeclined(db, gameRef, proposal, actorSeat, pubs, send) {
+  const target = proposal.createdBy;
+  if (!target || target === actorSeat || (pubs[target] && pubs[target].bot)) return 0;
+  return deliver(db, gameRef, {
+    [target]: {
+      title: "Daily Siege: invitation declined",
+      body: `${label(pubs[actorSeat])} declined your alliance proposal. You can invite another lord before dusk.`,
+      tag: "diplomacy",
+      link: "/",
+    },
+  }, send);
+}
+
+module.exports = { battleMessages, notifyBattle, remindUnsealed, tokensFor, notifyProposal, notifyPactFormed, notifyProposalDeclined };

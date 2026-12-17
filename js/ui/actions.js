@@ -19,11 +19,11 @@ const A = {
   copyinvite: () => { const u = GAME_URL(); const fb = () => toast("Copy this link: " + u); try { navigator.clipboard.writeText(u).then(() => toast("Invite link copied."), fb); } catch (e) { fb(); } },
   copycode: () => { const c = GAME_CODE(); if (!c) return; const fb = () => toast("War code: " + c); try { navigator.clipboard.writeText(c).then(() => toast("War code copied: " + c), fb); } catch (e) { fb(); } },
   mode: v => { setMode(v); sheet = null; },
-  startgame: () => { const h = +(document.getElementById("lockhour") || {}).value || 20, n = +(document.getElementById("lobbyclose") || {}).value || 0; createGame(h, n); },
+  startgame: () => { const h = +(document.getElementById("lockhour") || {}).value || 20, n = +(document.getElementById("lobbyclose") || {}).value || 0, pub = +((document.getElementById("lobbyallyvis") || {}).value || 0) === 1; createGame(h, n, pub); },
   lobbyhero: () => { showHeroPick(() => { save(); renderLobby(); }); },
   lobbyban: () => { sheet = { type: "castle", tab: "banner", lobby: true }; },
   lobbydone: () => { if (S.ob === 3) S.ob = 0; sheet = null; renderLobby(); },
-  lobbysave: () => { const c = document.getElementById("lobbyclose").value, h = +document.getElementById("lobbyhour").value, patch = { lockHour: h }, seats = +(document.getElementById("lobbyseats") || {}).value, nx = document.getElementById("lobbynext"); if (nx) patch.nextClose = +nx.value || 0; if (c !== "") patch.lobbyEnds = +c ? Date.now() + +c * 36e5 : null; if (seats >= 2 && seats <= MAX_LORDS) patch.maxPlayers = seats; saveConfig(patch); },
+  lobbysave: () => { const c = document.getElementById("lobbyclose").value, h = +document.getElementById("lobbyhour").value, patch = { lockHour: h }, seats = +(document.getElementById("lobbyseats") || {}).value, nx = document.getElementById("lobbynext"), av = document.getElementById("lobbyallyvis"); if (nx) patch.nextClose = +nx.value || 0; if (av) patch.publicAlliances = +av.value === 1; if (c !== "") patch.lobbyEnds = +c ? Date.now() + +c * 36e5 : null; if (seats >= 2 && seats <= MAX_LORDS) patch.maxPlayers = seats; saveConfig(patch); },
   lobbybegin: () => { if (!LIVE.beginConfirm) { LIVE.beginConfirm = true; renderLobby(); return; } LIVE.beginConfirm = false; saveConfig({ lobbyEnds: Date.now() }, "Registration is locked in."); },
   restartgame: () => { if (!sheet.rconfirm) { sheet.rconfirm = true; return; } restartGame(); },
   joingame: () => { joinGame(); },
@@ -175,8 +175,9 @@ const A = {
   gpage: v => { sheet.pg = (sheet.pg || 0) + (+v); },
   gch: v => { const first = S && S.ob === 1, list = guidePages("book").filter(p => !first || p.ch === "basics"); sheet.pg = Math.max(0, list.findIndex(p => p.ch === v)); },
   rep: () => { reportBack = isLive() ? latestBattleKey() : (LASTP ? "practice" : null); open("report", reportBack || undefined); },
-  rwatch: v => { reportBack = v; if (v === "practice") withPrepNote(startBattle); else watchLiveBattle(v, "play"); },
-  rreelm: v => { reportBack = v; if (v === "practice") withPrepNote(() => { startBattle(); startReel(false); }); else watchLiveBattle(v, "reel"); },
+  dayrep: v => { openReportFor(v); },
+  rwatch: v => { if (v && v !== "practice") { try { localStorage.setItem(seenKey(), v); } catch (e) {} } reportBack = v; if (v === "practice") withPrepNote(startBattle); else watchLiveBattle(v, "play"); },
+  rreelm: v => { if (v && v !== "practice") { try { localStorage.setItem(seenKey(), v); } catch (e) {} } reportBack = v; if (v === "practice") withPrepNote(() => { startBattle(); startReel(false); }); else watchLiveBattle(v, "reel"); },
   rshare: v => { shareDay(v); return false; },
   rsb: () => { sheet.sb = !sheet.sb; }, rday: v => { sheet.id = v; sheet.insp = null; }, rinsp: v => { sheet.insp = v; }, rinspx: () => { sheet.insp = null; },
   rclose: () => { reportBack = null; sheet = null; if (typeof WAR_VIEW !== "undefined" && WAR_VIEW && !WAR_REEL) endPrevView(); }, // the finished war's day 7 report goes on to the war results
@@ -189,6 +190,39 @@ const A = {
   hillfirst: () => { S.strategy.heading = S.strategy.heading === "centre" ? "castle" : "centre"; },
   gtoggle: (_, k) => { sheet.gopen = sheet.gopen === k ? null : k; },
   heropick: () => { showHeroPick(null); },
+  dipgold: v => { ensureDip(); const cur = S.dipGold || 0, next = stepGold(cur, +v); if (next > avail()) { toast("Not enough free gold."); return; } S.dipGold = next; },
+  dippropose: async (_, k) => { ensureDip(); const gold = Math.min(S.dipGold || 0, avail()), r = RIVALS.find(x => x.id === k); if (!r) return;
+    if (isLive() && window.DS && DS.diplomacy) {
+      const res = await DS.diplomacy({ action: "propose", targetUid: k, gold });
+      if (!res) return;
+      S.dipGold = 0;
+      if (res.status === "accepted") { (res.members || []).forEach(id => { S.lists.hostile = S.lists.hostile.filter(x => x !== id); }); toast(`Alliance formed with ${r.name} for tonight's battle!`); }
+      else if (res.status === "declined") toast(`${r.name} declined your alliance proposal.`);
+      else toast(`Alliance proposal sent to ${r.name}.`);
+      return;
+    }
+    // Practice mode: instant live bot house evaluation
+    const me = "you", myG = allyGroup(me, allyPairsWithLive()), theirG = allyGroup(k, allyPairsWithLive());
+    if (myG.includes(k)) { toast("You are already allied."); return; }
+    if (myG.length + theirG.length > BLOC_MAX) { toast(`An alliance holds at most ${BLOC_MAX} lords.`); return; }
+    if ((S.feuds || []).some(f => { const [a, b] = f.split("|"); return (myG.includes(a) && theirG.includes(b)) || (myG.includes(b) && theirG.includes(a)); })) { toast("Bad blood after a betrayal: you can never ally again."); return; }
+    const ok = theirG.every(uid => { const t = botTerms(uid, me); return t.mode !== "refuse" && gold >= (t.min || 0); });
+    S.dipGold = 0;
+    if (!ok) { toast(`${r.name} declined your proposal${gold < 200 ? " — try offering a higher dowry." : "."}`); return; }
+    const members = [...new Set([...myG, ...theirG])].sort(), pairs = [];
+    for (let i = 0; i < members.length; i++) for (let j = i + 1; j < members.length; j++) pairs.push([members[i], members[j]].sort().join("|"));
+    S.livePacts = (S.livePacts || []).concat([{ members, pairs, transfers: gold > 0 ? [{ from: me, to: k, gold }] : [] }]);
+    members.forEach(id => { S.lists.hostile = S.lists.hostile.filter(x => x !== id); });
+    toast(`Alliance formed with ${r.name} for tonight's battle!`); },
+  dipact: async (v, k) => { ensureDip();
+    if (isLive() && window.DS && DS.diplomacy) {
+      const res = await DS.diplomacy({ action: v, proposalId: k });
+      if (!res) return;
+      if (res.status === "accepted") { (res.members || []).forEach(id => { S.lists.hostile = S.lists.hostile.filter(x => x !== id); }); toast("Alliance formed for tonight's battle!"); }
+      else if (v === "approve") toast("Approved. Waiting for the rest of the alliance.");
+      else if (v === "decline") toast("Proposal declined.");
+      else if (v === "withdraw") toast("Proposal withdrawn.");
+    } },
   invite: (_, k) => { ensureDip(); if (S.offers[k]) return; if (carriedPartners().includes(k)) { toast("You are already allied."); return; }
     const me = allyLords().me, grp = allyV2Now() ? allyGroup(k).filter(x => x !== me && !S.offers[x]) : [k], mine = allyV2Now() ? allyGroup(me).filter(x => x !== me) : []; // v2: inviting one member of an alliance invites them all
     if (allyV2Now() && allyGroup(k).length + allyGroup(me).length > BLOC_MAX) { toast(`An alliance holds at most ${BLOC_MAX} lords.`); return; }
@@ -238,7 +272,7 @@ const A = {
   rvset: (v, k) => { ensureDip(); if (v === "hostile" && S.lists.hostile.includes(k)) { S.lists.hostile = [k, ...S.lists.hostile.filter(x => x !== k)]; toast("Main target set."); return; } A.lmove(v, k); },
   phase: v => { S.phase = v; sel = null; sheet = null; if (v === "orders") { ensureDip(); open("orders"); } },
   tgtkeep: () => { if (S.locked) return; S.tgtOk = true; toast("Targets kept for today."); },
-  lmove: (v, k) => { ensureDip(); S.tgtOk = true; if (v === "hostile" && allyShielded(k)) { toast(`${tgtName(k)} is your ally. Set the pact to Betray in Alliances to target them.`); return; } if (v === "hostile" && pickV1Now() && !S.lists.hostile.includes(k) && S.lists.hostile.length >= pickMax()) { toast(`You can pick up to ${PICK_MAX} targets a day.`); return; } ["hostile", "neutral"].forEach(l => { S.lists[l] = S.lists[l].filter(x => x !== k); }); if (PICK_ROLES[k] && v !== "hostile") return; S.lists[v === "hostile" ? "hostile" : "neutral"].push(k); }, // a general role is only ever on the attack list
+  lmove: (v, k) => { ensureDip(); S.tgtOk = true; if (v === "hostile" && allyShielded(k)) { toast(livePactPartners().includes(k) ? `${tgtName(k)} is joining your alliance tonight.` : `${tgtName(k)} is your ally. Set the pact to Betray in Alliances to target them.`); return; } if (v === "hostile" && pickV1Now() && !S.lists.hostile.includes(k) && S.lists.hostile.length >= pickMax()) { toast(`You can pick up to ${PICK_MAX} targets a day.`); return; } ["hostile", "neutral"].forEach(l => { S.lists[l] = S.lists[l].filter(x => x !== k); }); if (PICK_ROLES[k] && v !== "hostile") return; S.lists[v === "hostile" ? "hostile" : "neutral"].push(k); }, // a general role is only ever on the attack list
   lup: (_, k) => { const L = S.lists.hostile, i = L.indexOf(k); if (i > 0) [L[i - 1], L[i]] = [L[i], L[i - 1]]; },
   ldown: (_, k) => { const L = S.lists.hostile, i = L.indexOf(k); if (i > -1 && i < L.length - 1) [L[i + 1], L[i]] = [L[i], L[i + 1]]; },
   preset: v => { ensureDip(); const pick = RIVALS.filter(r => sideOf(r) === v).sort((a, b) => Math.hypot(a.pos[0] - CASTLE[0], a.pos[1] - CASTLE[1]) - Math.hypot(b.pos[0] - CASTLE[0], b.pos[1] - CASTLE[1]))[0];
@@ -305,6 +339,25 @@ const A = {
     open("game");
   },
   fbretry: () => { if (window.DS && typeof DS.retryFeedback === "function") DS.retryFeedback(); },
+  admrefresh: () => { if (window.DS && DS.adminLoadWars) DS.adminLoadWars(); },
+  admwar: v => { if (!v) return; sheet = { type: "admin", warId: v }; if (window.DS && DS.adminLoadWar) DS.adminLoadWar(v); },
+  admrefreshwar: v => { if (v && window.DS && DS.adminLoadWar) DS.adminLoadWar(v); },
+  admback: () => { sheet = { type: "admin" }; },
+  admend: async v => {
+    if (!sheet || sheet.type !== "admin" || !v) return;
+    if (sheet.endArm !== v) { sheet.endArm = v; sheet.delArm = null; return; }
+    sheet.endArm = null;
+    if (window.DS && DS.adminEndWar) await DS.adminEndWar(v);
+  },
+  admdel: async v => {
+    if (!sheet || sheet.type !== "admin" || !v) return;
+    if (sheet.delArm !== v) { sheet.delArm = v; sheet.endArm = null; return; }
+    sheet.delArm = null;
+    if (window.DS && DS.adminDeleteWar) {
+      const ok = await DS.adminDeleteWar(v);
+      if (ok && sheet && sheet.type === "admin") { sheet = { type: "admin" }; render(); }
+    }
+  },
 };
 function selectPlan() { const el = document.getElementById("plan"); if (!el) return; const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Plan selected. Copy it from here."); }
 

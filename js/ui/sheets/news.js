@@ -1,10 +1,22 @@
-// "What's new" pop-up, shown once per release.
-// To announce a release: add an entry at the TOP of RELEASES (newest first) with a new id, a title, a one-line sub and the items.
-// Each item is [headline, one short sentence]. No emoji: the list draws its own marker. Players who have not seen the newest id get the pop-up the next time they plan;
-// the id is remembered on their device, so changing the id is all it takes to show it again.
-// Only major changes players will notice, in two to five items. Fixes, tidy-ups and small balance tweaks don't belong here.
+// "What's new" pop-up, shown once per large release.
+// Mandatory patch notes policy: every deployed change is recorded in PATCHES (js/ui/sheets/info.js),
+// separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
+// to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
-  { id: "1.36", title: "What's new in v1.36", sub: "Sharper skill tree identities and counterplay", items: [
+  { id: "1.38", size: "large", title: "What's new in v1.38", sub: "Real-time Alliance Houses and Public/Private war diplomacy", items: [
+    ["Real-time alliances", "Alliance invites, approvals, and declines now happen live during planning (including Day 1), so nobody wastes a turn on an unanswered or conflicting invite."],
+    ["Simpler 3-player alliances", "Two-lord alliances now act as a single 3-seat House: either ally can propose a 3rd member once, their partner taps Approve, and the 3rd lord gets one unified invite."],
+    ["Starting tonight & target shielding", "Newly formed alliances immediately appear under Starting tonight in Alliances and are automatically shielded from your Target list."],
+    ["Public or Private alliances toggle", "Hosts can now set alliance formations to Private (default, revealed at battle) or Public (announced live to everyone during planning) when setting up a war."],
+  ] },
+  { id: "1.37", size: "large", title: "What's new in v1.37", sub: "Spoiler-free results, 5-minute Sudden Death, and open war hosting", items: [
+    ["Spoiler-free results & alerts", "Battle notifications no longer spoil the winner, and a spoiler-free prompt now lets you watch the replay before seeing the scoreboard."],
+    ["5-minute Sudden Death overhaul", "Sudden Death now begins at 5:00 with a 2-minute fight cap, and waves launch by 1:30, 3:00, and 4:30. Living and mid-respawn heroes enter with health based on remaining revives (100% / 80% / 60%), and armies from fallen castles are disqualified."],
+    ["Anyone can start a new war", "Every signed-in player can now create and host a new war straight from Manage Wars."],
+    ["Stationary base healing & rebalanced spoils", "Heroes no longer heal at base during combat and must stand still out of combat for 2 seconds to regenerate. Slain units pay 5% of cost, hero kill gold scales at 5g per level, and top-3 leader bounties are doubled for keeps (1/3rd for heroes)."],
+    ["Updated share scorecards", "Shared daily and war-end scorecards now match the in-game scoreboard design with hero sprites, medals, K/D/A stats, and badges."],
+  ] },
+  { id: "1.36", size: "large", title: "What's new in v1.36", sub: "Sharper skill tree identities and counterplay", items: [
     ["Distinct tree playstyles", "Every hero tree now leans into a clear strategy with real strengths and weaknesses, from reckless carries and glass-cannon nukers to defensive anchors and anti-magic supports."],
     ["New talents across all five classes", "Inspiring Presence, Stormcharged, En Garde, Searing Flames, and Arcane Siphon replace overlapping talents to sharpen each tree's identity."],
     ["Cleaner counters", "Berserker trades defence for speed and drops its free ultimate heal, Ancestral Shaman drains on basic attacks, Arcane Mage disrupts from range, and Trapper hits rooted foes harder."],
@@ -67,10 +79,11 @@ const RELEASES = [
     ["Replays start at once", "Watch replay and Highlights no longer pause: the battle is prepared while you read the report."],
   ] },
 ];
-const NEWS_SEEN = "ds.news.seen"; // the id of the newest release this device has shown
-function newsDue() { try { if (!S || S.lobbyPrep || localStorage.getItem(NEWS_SEEN) === RELEASES[0].id) return false; localStorage.setItem(NEWS_SEEN, RELEASES[0].id); return true; } catch (e) { return false; } }
+const NEWS_SEEN = "ds.news.seen"; // the id of the newest large release this device has shown
+const latestMajorRelease = () => RELEASES.find(r => r.size !== "small") || null;
+function newsDue() { try { const r = latestMajorRelease(); if (!r || !S || S.lobbyPrep || localStorage.getItem(NEWS_SEEN) === r.id) return false; localStorage.setItem(NEWS_SEEN, r.id); return true; } catch (e) { return false; } }
 function newsSheet() {
-  const r = RELEASES[0];
+  const r = latestMajorRelease() || RELEASES[0];
   return head(null, r.title, r.sub) + `<div class="body"><ul class="newslist">${r.items.map(([t, d]) => `<li><span class="ni" aria-hidden="true"></span><span><b>${esc(t)}</b><br><small>${esc(d)}</small></span></li>`).join("")}</ul>
     <div class="row"><button class="btn wax" data-act="close">Got it</button><button class="btn small" data-act="open" data-v="patch">Full patch notes</button></div></div>`;
 }

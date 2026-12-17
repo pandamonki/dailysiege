@@ -54,7 +54,7 @@ function rollover() {
   if (S.day === ck.planDay) return false;
   const g0 = S.gold;
   payDays(ck);
-  S.ultArm = false; S.locked = false; S.sealedSnap = null; S.contract = null; S.offers = Object.fromEntries(Object.entries(S.offers || {}).filter(([, o]) => o.day === addDays(ck.planDay, -1))); S.replies = {}; S.bids = {}; S.phase = "muster"; Object.values(S.diplo).forEach(d => { d.clues = []; });
+  S.ultArm = false; S.locked = false; S.sealedSnap = null; S.contract = null; S.offers = Object.fromEntries(Object.entries(S.offers || {}).filter(([, o]) => o.day === addDays(ck.planDay, -1))); S.replies = {}; S.bids = {}; S.livePacts = []; S.liveDip = []; S.phase = "muster"; Object.values(S.diplo).forEach(d => { d.clues = []; });
   S.gain = S.gold - g0; S.day = ck.planDay; S.pactAct = {}; S.pactWhen = {}; S.pactAll = null; pickReset();
   { const hs = heroState(LIVE.uid, ck.week, ck.planDay); S.lvl = hs.lvl; S.xp = hs.xp; }
   return true;
@@ -161,7 +161,7 @@ function liveChanged() {
     else { const before = S.day; resolveBattles(); const rolled = rollover(); if (!rolled && S.day === liveClock().planDay && payDays(liveClock())) { const hs = heroState(LIVE.uid, liveClock().week, liveClock().planDay); queueSave(true); }
       if (S.day === liveClock().planDay) { const hs2 = heroState(LIVE.uid, liveClock().week, liveClock().planDay); if (S.lvl !== hs2.lvl || S.xp !== hs2.xp) { S.lvl = hs2.lvl; S.xp = hs2.xp; if (S.daySnap && S.daySnap._tag === S.day) { S.daySnap.lvl = S.lvl; S.daySnap.xp = S.xp; } queueSave(true); } } refreshLiveWorld(); sanitizePlace(); ensureDaySnap(rolled || S.day !== before); if (S.day !== before) queueSave(true); }
     const newest = unseenBattle();
-    if (newest && mode === "plan" && (!sheet || AUTO_POPS.includes(sheet.type)) && LIVE.stateLoaded && LIVE.namesLoaded) { yieldToReport(); openReportFor(newest); return; }
+    if (newest && mode === "plan" && (!sheet || AUTO_POPS.includes(sheet.type)) && LIVE.stateLoaded) { yieldToReport(); openCurtainFor(newest); return; }
   }
   render();
 }

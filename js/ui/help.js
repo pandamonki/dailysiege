@@ -9,7 +9,7 @@ const HELP = {
   ]],
   deployment: ["Deployment", [
     ["Field & guard", "Up to 6 soldiers start on the map. The first slot is your castle guard, who stays home alongside the castle's free guard."],
-    ["Waves", "Unlock up to 3 waves (60, 100, 150 gold), each adding 3 slots and a free Footman. Each wave leaves on its trigger or deadline (0:45, 1:30, 2:15), clears nearby enemies, then joins your Front."],
+    ["Waves", "Unlock up to 3 waves (60, 100, 150 gold), each adding 3 slots and a free Footman. Each wave leaves on its trigger or deadline (1:30, 3:00, 4:30), clears nearby enemies, then joins your Front."],
     ["Emergency rush", "Ticked waves rush out when your castle drops below 75%, 50%, or 25% health. Every wave waits at least 20 seconds after the last."],
   ]],
   keep: ["Castle", [
@@ -26,7 +26,7 @@ const HELP = {
   shop: ["Shop", "Buy up to 6 items for your hero. Tap an item to inspect its effect, or tap an owned item to sell it for half price."],
   champ: ["Hero", [
     ["Levelling & skills", "Your hero class is locked for the war once registration closes. Gains 3–4 levels per battle (up to 25), earning 1 skill point per level. Spend 1 point in your base skill (below the trees) to unlock all three trees. One ultimate per hero, unlocked at level 12 with 10 points in its tree."],
-    ["Casting & combat", "Active skills and ultimates cast automatically when ready and a target is in reach. Heroes deal +45% damage to soldiers, take 10% less from them, heal 8%/s after 2 seconds out of combat at home, and respawn at your castle up to twice per battle (except in sudden death)."],
+    ["Casting & combat", "Active skills and ultimates cast automatically when ready and a target is in reach. Heroes deal +45% damage to soldiers, take 10% less from them, slowly regenerate (6%/s) at home after 2 seconds stationary and out of combat, and respawn at your castle up to twice per battle (except in sudden death)."],
     ["Items & stats", "Equip up to 6 items on the Items tab. Stats shows full combat numbers, with item attack bonus in green."],
   ]],
   rhero: ["Rival hero", "Abilities and items scouted from yesterday's battle. Use it to counter their build."],
@@ -44,7 +44,7 @@ const HELP = {
     ["Target priority", "Sets who your Hero, Melee, Ranged, and Healers pick first once in range. Reach is fixed: 2 tiles melee, 3 ranged, and 5 once engaged with an army."],
   ]],
   alliances: ["Alliances", [
-    ["Forming pacts", "Invite a lord with an optional dowry (paid only if accepted; max 2 open invites). Pacts start at the next battle. Up to 3 lords per alliance, and every member must agree."],
+    ["Forming alliances", "Send a live alliance proposal with an optional dowry (paid at battle only if accepted). Proposals, approvals, and declines happen in real time during planning (including Day 1). Up to 3 lords per alliance, and every member must approve."],
     ["Disband or betray", "Disbanding takes effect after tonight's battle. Betraying plants a bomb (half keep HP) in one or all allied keeps, scores +2 pts per ally whose bomb goes off, steals 25% of their spoils, and starts a permanent feud (+20% damage to each other). You can only target an ally if set to Betray."],
     ["Winning & lone wolf", "Winning allies share top places by castle health (on Day 7, the last alliance breaks so one lord wins). A single lord outside all alliances becomes the Lone Wolf: +10% damage and health per allied lord."],
   ]],
