@@ -26,8 +26,11 @@ function introData(plans, persist, bets, names, final) {
   const grp = {}; plans.forEach(pl => (grp[fnd(pl.pid)] = grp[fnd(pl.pid)] || []).push(pl));
   const blocs = Object.values(grp).sort((a, b) => (b.length > 1) - (a.length > 1) || b.length - a.length || b.some(q => q.me) - a.some(q => q.me) || plans.indexOf(a[0]) - plans.indexOf(b[0]));
   const ordered = blocs.flatMap(g => g.slice().sort((a, b) => b.me - a.me || plans.indexOf(a) - plans.indexOf(b)));
+  const betsByPid = Object.fromEntries(plans.map(pl => [pl.pid, pl.bets || {}]));
+  const ranksByPid = Object.fromEntries(plans.map(pl => [pl.pid, pl.rank || 0]));
+  const wagers = typeof publicBetsList === "function" ? publicBetsList(betsByPid, ranksByPid, plans.map(pl => pl.pid)) : [];
   return { cards: ordered.map(pl => ({ pid: pl.pid, bloc: grp[fnd(pl.pid)].length > 1 ? fnd(pl.pid) : null, name: names[pid(pl)] || pl.name, color: pl.color, cls: pl.cls, level: pl.level, banner: pl.banner, tier: pl.castleTier || 1, me: !!pl.me })), fresh, kept, broken,
-    mercs: plans.flatMap(pl => (pl.pieces || []).filter(pc => pc.merc && pc.bid > 0).map(pc => ({ pid: pl.pid, id: pc.merc, gold: pc.bid }))), auction: Object.entries(plans.mercs || {}).filter(([id]) => MERCS[id]).map(([id, h]) => ({ id, winner: h.pid, gold: h.gold, bids: (h.all && h.all.length ? h.all : [{ pid: h.pid, gold: h.gold }]).slice().sort((a, b) => a.gold - b.gold) })), bets: (bets || []).map(h => ({ pid: h.pid, other: h.other })), final: !!final, fin2, names, rapier: (plans.find(pl => (pl.items || []).includes("rapier")) || {}).pid || null };
+    mercs: plans.flatMap(pl => (pl.pieces || []).filter(pc => pc.merc && pc.bid > 0).map(pc => ({ pid: pl.pid, id: pc.merc, gold: pc.bid }))), auction: Object.entries(plans.mercs || {}).filter(([id]) => MERCS[id]).map(([id, h]) => ({ id, winner: h.pid, gold: h.gold, bids: (h.all && h.all.length ? h.all : [{ pid: h.pid, gold: h.gold }]).slice().sort((a, b) => a.gold - b.gold) })), bets: (bets || []).map(h => ({ pid: h.pid, other: h.other })), wagers, final: !!final, fin2, names, rapier: (plans.find(pl => (pl.items || []).includes("rapier")) || {}).pid || null };
   function pid(pl) { return pl.pid; }
 }
 
@@ -87,7 +90,7 @@ function showIntro(it, done) {
     <div class="igrid" id="igrid"><svg class="ilines" id="ilines"></svg>${sides}</div>
     ${(it.auction || []).length ? `<div class="auc" id="auc"></div>` : ""}
     ${feed.length ? `<ul class="feed">${feed.join("")}</ul>` : `<p class="none">No alliances stand this round. It's every lord for themselves.</p>`}
-    <button class="btn wax go" id="igo">To battle →</button></div>`;
+    <button class="btn wax go" id="igo">${it.wagers && it.wagers.length ? "To the Tavern Book →" : "To battle →"}</button></div>`;
   document.body.appendChild(el);
   const finish = () => { el.remove(); done(); }; el.querySelector("#igo").addEventListener("click", finish);
   requestAnimationFrame(() => {
@@ -137,14 +140,83 @@ function runAuction(el, it, nm, card, fly) {
     box.remove();
   })();
 }
+// Dedicated pre-battle Tavern Book screen: shows the leaderboard with growing stacks of gold coins piled beside backed lords
+function coinStackHTML(gold, kind, maxGold, cap = 8) {
+  const n = Math.max(1, Math.min(cap, Math.round((gold / Math.max(25, maxGold || 100)) * cap)));
+  const coins = Array.from({ length: n }, (_, i) => `<i class="tv-coin ${kind}" style="--ci:${i}"></i>`).join("");
+  return `<span class="tv-pile ${kind}" title="${gold}g">${coins}</span>`;
+}
+function tavernWagersAnim(it, done) {
+  const wagers = (it && it.wagers) || [];
+  if (!wagers.length) { done(); return; }
+  const old = document.querySelector(".tvfx"); if (old) old.remove();
+  const nm = id => esc((it.names && it.names[id]) || ((it.cards || []).find(c => c.pid === id) || {}).name || id);
+  const byTarget = {};
+  wagers.forEach(w => { (byTarget[w.target] = byTarget[w.target] || []).push(w); });
+  const pot = wagers.reduce((s, w) => s + (w.stake || 0), 0);
+  const maxTargetGold = Math.max(100, ...Object.values(byTarget).map(list => list.reduce((s, w) => s + w.stake, 0)));
+  const allRows = (it.cards || []).map((c, idx) => {
+    const ws = byTarget[c.pid] || [];
+    const total = ws.reduce((s, w) => s + w.stake, 0);
+    const hasWin = ws.some(w => w.market === "winner"), hasOut = ws.some(w => w.market === "firstout");
+    return { c, idx, ws, total, hasWin, hasOut };
+  });
+  const backedRows = allRows.filter(r => r.total > 0).sort((a, b) => b.total - a.total || a.idx - b.idx);
+  const unbackedNames = allRows.filter(r => !r.total).map(r => esc(r.c.name));
+
+  const el = document.createElement("div"); el.className = "tvfx";
+  el.innerHTML = `<div class="tvbox">
+    <div class="tvfx-eyebrow">PRE-BATTLE WAGERS</div>
+    <div class="tvfx-t">The Tavern Book</div>
+    <div class="tvfx-s">${wagers.length} wager${wagers.length === 1 ? "" : "s"} · <b>${pot}g</b> in the pot</div>
+    <div class="tvfx-leg"><span><i class="tv-dot win"></i>Day Winner</span><span><i class="tv-dot out"></i>First Knocked Out</span></div>
+    <div class="tvfx-board">${backedRows.map((r, i) => {
+      const kind = r.hasWin && !r.hasOut ? "win" : r.hasOut && !r.hasWin ? "out" : "mix";
+      const slips = r.ws.map(w => `<span class="tv-chip ${w.market === "firstout" ? "out" : "win"}"><b>${nm(w.bettor)}</b> ${w.stake}g @ ${betOddsLabel(w.odds)} → <em>${w.payout}g</em></span>`).join("");
+      return `<div class="tvfx-row backed" data-p="${esc(r.c.pid)}" style="--ri:${i}">
+        <div class="tvfx-top">
+          <img class="bmini" alt="" src="${bannerURL(r.c.banner, r.c.color, 30, 40)}">
+          <span class="tvfx-nm"><b>${esc(r.c.name)}</b><small>${esc(clsName(r.c.cls))} · Lv ${r.c.level}</small></span>
+          <span class="tvfx-stack">${coinStackHTML(r.total, kind, maxTargetGold)}<b class="tvfx-amt" data-to="${r.total}">0g</b></span>
+        </div>
+        <div class="tvfx-slips">${slips}</div>
+      </div>`;
+    }).join("")}</div>
+    ${unbackedNames.length ? `<div class="tvfx-unbacked">No wagers on: ${unbackedNames.join(", ")}</div>` : ""}
+    <button class="btn wax tvfx-go" id="tvwgo">Start Battle →</button>
+  </div>`;
+  document.body.appendChild(el);
+  const fast = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let alive = true; const timers = [];
+  const finish = () => { if (!alive) return; alive = false; timers.forEach(clearTimeout); el.remove(); done(); };
+  el.querySelector("#tvwgo").addEventListener("click", finish);
+
+  const backed = [...el.querySelectorAll(".tvfx-row.backed")];
+  backed.forEach((row, idx) => {
+    timers.push(setTimeout(() => {
+      if (!alive) return;
+      row.classList.add("show");
+      try { MUSIC.sfx("click", .35); } catch (e) {}
+      const amtEl = row.querySelector(".tvfx-amt"), target = +(amtEl && amtEl.dataset.to) || 0;
+      if (!amtEl || !target) return;
+      const t0 = performance.now(), D = fast ? 1 : 650;
+      (function step(t) {
+        if (!alive) return;
+        const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3);
+        amtEl.textContent = Math.round(target * e) + "g";
+        if (k < 1) requestAnimationFrame(step);
+      })(t0);
+    }, fast ? 0 : 220 + idx * 320));
+  });
+}
 let DAY_FOR_INTRO = 1, SAW_REPLAY = false;
 function startBattle() {
   let res, plansUsed, persist, bets = PRAC_BET, finalDay = false;
   if (isLive()) { const ck = liveClock(), { N: size, plans, final, twist, offers, picks } = liveBattlePlans(ck.planDay, { test: true }); res = runBattle(plans, daySeed(ck.planDay) + 1, { N: size, finalDay: final, ultV2: ultV2For(ck.planDay), balV2: balV2For(ck.planDay), balV3: balV3For(ck.planDay), fairV1: fairV1For(ck.planDay), pickV1: pickV1For(ck.planDay), balV4: balV4For(ck.planDay), suddenV1: suddenV1For(ck.planDay), treesV1: treesV1For(ck.planDay), heroV3: heroV3For(ck.planDay), dayNo: ck.dayNo, twist }); res.contracts = settleContracts(res, picks, offers, twist); res.offers = offers; res.rehearsal = true; plansUsed = plans; persist = carriedPairs(ck.planDay); finalDay = final; bets = liveYesterdayBets(ck.planDay); DAY_FOR_INTRO = ck.dayNo; }
-  else { persist = (S.pairs || []).slice(); const pl = buildPlans(); plansUsed = pl; finalDay = DAY === 7; DAY_FOR_INTRO = DAY; res = runBattle(pl, 7919 * DAY + 101, { finalDay: DAY === 7, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: heroV3Now(), dayNo: DAY, ranks: rankMap(PRACTICE_BOARD, pl.map(p => p.pid)), twist: pracTwist() }); { const off = { you: pracOffers() }, cs = settleContracts(res, S.contract ? { you: S.contract } : {}, off, pracTwist()); res.contracts = cs; res.offers = off; applySavedContracts(res, { contracts: cs, offers: off }); } res.board = PRACTICE_BOARD; S.pairs = res.pairsEnd.slice(); S.livePacts = []; S.liveDip = []; S.feuds = Array.from(new Set((S.feuds || []).concat(res.feudsNew || [])));
+  else { persist = (S.pairs || []).slice(); const pl = buildPlans(); plansUsed = pl; finalDay = DAY === 7; DAY_FOR_INTRO = DAY; const prRanks = rankMap(PRACTICE_BOARD, pl.map(p => p.pid)); res = runBattle(pl, 7919 * DAY + 101, { finalDay: DAY === 7, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: heroV3Now(), dayNo: DAY, ranks: prRanks, twist: pracTwist() }); { const off = { you: pracOffers() }, cs = settleContracts(res, S.contract ? { you: S.contract } : {}, off, pracTwist()); res.contracts = cs; res.offers = off; applySavedContracts(res, { contracts: cs, offers: off }); } if (typeof settleBets === "function") { const bs = settleBets(res, Object.fromEntries(pl.map(p => [p.pid, p.bets || {}])), prRanks, pl.map(p => p.pid)); if (bs.wagers.length) { res.wagers = bs.wagers; Object.entries(bs.delta).forEach(([pid, dg]) => { const r = res.results.find(x => x.pid === pid); if (r && dg) r.gold = (r.gold || 0) + dg; }); } } res.board = PRACTICE_BOARD; S.pairs = res.pairsEnd.slice(); S.livePacts = []; S.liveDip = []; S.feuds = Array.from(new Set((S.feuds || []).concat(res.feudsNew || [])));
     S.allyLog = (DAY === 1 ? [] : (S.allyLog || []).filter(e => e.day < DAY)).concat([{ day: DAY, start: [...new Set(pl.flatMap(p => (p.pacts || []).map(o => [p.pid, o].sort().join("|"))))], end: res.pairsEnd.slice(), feuds: (res.feudsNew || []).slice(), by: Object.fromEntries(res.results.filter(r => r.treachery).map(r => [r.pid, r.treachery])), wolves: res.results.filter(r => r.lone).map(r => r.pid) }]); } // the alliance history the Allies screen shows
   res.names = Object.fromEntries(res.results.map(r => [r.pid, r.pid === res.me ? (isLive() ? MY_NAME : "You") : r.name]));
-  if (!isLive()) { S.pHist = (DAY === 1 ? {} : (S.pHist || {})); S.pHist["day" + DAY] = { results: res.results, inputs: { plans: plansUsed || [] } }; LASTP = { id: "practice", day: DAY, results: res.results, gain: Object.fromEntries(Object.entries(res.lvl).map(([k, v]) => [k, v.gain])), xp: Object.fromEntries(Object.entries(res.lvl).map(([k, v]) => [k, v.xp])), gold: Object.fromEntries(res.results.map(r => [r.pid, r.gold])), team: !!res.team, names: res.names, ults: res.ultCast || [], awards: res.awards || null, trapsUsed: res.trapsUsed || [], blessed: !!(plansUsed && plansUsed[0] && plansUsed[0].blessing), mercs: (plansUsed && plansUsed.mercs) || {}, rapierEnd: res.rapierEnd || null, plans: plansUsed || null }; }
+  if (!isLive()) { S.pHist = (DAY === 1 ? {} : (S.pHist || {})); S.pHist["day" + DAY] = { results: res.results, inputs: { plans: plansUsed || [] } }; LASTP = { id: "practice", day: DAY, results: res.results, gain: Object.fromEntries(Object.entries(res.lvl).map(([k, v]) => [k, v.gain])), xp: Object.fromEntries(Object.entries(res.lvl).map(([k, v]) => [k, v.xp])), gold: Object.fromEntries(res.results.map(r => [r.pid, r.gold])), team: !!res.team, names: res.names, ults: res.ultCast || [], awards: res.awards || null, wagers: res.wagers || null, trapsUsed: res.trapsUsed || [], blessed: !!(plansUsed && plansUsed[0] && plansUsed[0].blessing), mercs: (plansUsed && plansUsed.mercs) || {}, rapierEnd: res.rapierEnd || null, plans: plansUsed || null }; }
   replay = { res, time: 0, playing: false, speed: 1, done: false, logN: -1, auto: true };
   mode = "replay"; sheet = null; sel = null;
   flyTo(W / 2, W / 2, 0);
@@ -152,7 +224,7 @@ function startBattle() {
   const intro = introData(plansUsed, persist, bets, res.names, finalDay);
   if (!isLive()) PRAC_BET = res.hl.filter(h => h.kind === "betray").map(h => ({ pid: h.pid, other: h.other }));
   res.dip = diplomacyReport(plansUsed, persist, res.hl, res.me);
-  showIntro(intro, () => { if (replay) replay.playing = true; });
+  showIntro(intro, () => tavernWagersAnim(intro, () => { if (replay) replay.playing = true; }));
 }
 function liveYesterdayBets(dayKey) {
   try { const prev = addDays(dayKey, -1); if (weekdayOf(dayKey) === 1) return []; const sv = savedBattle(prev), { N, plans, final } = sv || liveBattlePlans(prev), r = runBattle(plans, daySeed(prev), { fast: true, N, finalDay: final, ultV2: sv ? sv.ultV2 : ultV2For(prev), balV2: sv ? sv.balV2 : balV2For(prev), balV3: sv ? sv.balV3 : balV3For(prev), fairV1: sv ? sv.fairV1 : fairV1For(prev), pickV1: sv ? sv.pickV1 : pickV1For(prev), balV4: sv ? sv.balV4 : balV4For(prev), suddenV1: sv ? sv.suddenV1 : suddenV1For(prev), treesV1: sv ? sv.treesV1 : treesV1For(prev), heroV3: sv ? sv.heroV3 : heroV3For(prev), dayNo: sv ? sv.dayNo : weekdayOf(prev), ranks: (sv && sv.ranks) || undefined, twist: sv ? sv.twist : wTwist(LIVE, prev) }); return r.hl.filter(h => h.kind === "betray"); } catch (e) { return []; }

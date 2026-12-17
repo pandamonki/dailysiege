@@ -720,12 +720,29 @@ function runBattle(plans, seed, opts = {}) {
   const soldier = o => o.kind === "unit" || o.kind === "summon";
   const catOf = o => o.kind === "champ" ? "hero" : !soldier(o) ? null : o.healer ? "healer" : (o.cart || o.ram) ? "siege" : (o.range || 1.1) > 1.5 ? "ranged" : "melee";
   const grpOf = e => e.kind === "champ" ? "hero" : (e.range || 1.1) > 1.5 ? "ranged" : "melee"; // a cleric's own attacks follow the ranged list
-  // orders v2: how close an enemy must be before this soldier stops for it. A siege army only stops for what is in its way; a hero hunt still turns for heroes
-  const planReach = (e, o, reach) => { const p = P[e.pid]; if (!p.ordV2 || e.order === "guard") return reach; const pl = planOf(e); return pl === "siege" || (pl === "hunt" && o.kind !== "champ") ? Math.min(reach, SIEGE_REACH) : reach; };
+  // orders v2: how close an enemy must be before this soldier stops for it. Front armies stick to their chosen target and Front plan instead of chasing passing third parties
+  const planReach = (e, o, reach) => {
+    const p = P[e.pid]; if (!p.ordV2 || e.order === "guard") return reach;
+    if (p.fallbackUntil > t && p.castle && !p.castle.dead && d(o, p.castle) <= 6) return reach;
+    const pl = planOf(e);
+    if (pl === "siege") return Math.min(reach, SIEGE_REACH);
+    if (pl === "hunt" && o.kind !== "champ") return Math.min(reach, SIEGE_REACH);
+    if (holdsHill(e) && t < HOLD_END) return inCentre(o.x, o.y) || inCentre(e.x, e.y) ? reach : Math.min(reach, SIEGE_REACH);
+    const g = goalPid(e);
+    if (g && o.pid !== g && !(pl === "hunt" && o.kind === "champ")) return Math.min(reach, THIRD_PARTY_REACH);
+    return reach;
+  };
   function groupPick(e) {
     const list = P[e.pid].gprio[grpOf(e)]; if (!list) return null; const eng = engagedPid(e);
     for (const cat of list) {
-      if (cat === "castle") { const g = goalPid(e), c = g && ents.find(o => !o.dead && o.kind === "castle" && o.pid === g); if (c) return c; continue; }
+      if (cat === "castle") {
+        if (holdsHill(e) && t < HOLD_END) continue;
+        const g = goalPid(e), reach = Math.max(ENGAGED_R, (e.range || 1.1) + 1.5);
+        const c = g && ents.find(o => !o.dead && o.kind === "castle" && o.pid === g && d(o, e) <= reach);
+        if (c) return c;
+        if (!g) { const anyC = ents.filter(o => !o.dead && o.kind === "castle" && hostile(e.pid, o.pid) && d(o, e) <= reach); if (anyC.length) return minBy(anyC, o => d(o, e)); }
+        continue;
+      }
       const pool = ents.filter(o => !o.dead && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e) && d(o, e) <= planReach(e, o, reachFor(e, o, eng)) && (cat === "any" ? soldier(o) : cat === "lowhp" ? (soldier(o) || o.kind === "champ") : catOf(o) === cat));
       if (pool.length) return minBy(pool, cat === "lowhp" ? (o => o.hp / o.maxhp + d(o, e) * .03) : (o => d(o, e)));
     }
@@ -762,20 +779,23 @@ function runBattle(plans, seed, opts = {}) {
     // aggression: answer whoever just struck you or a friend nearby
     // V4: a unit that already has an enemy in reach finishes that fight instead of being pulled across the field by a provoker, and a provoker is only
     // answered when it is within AGGRO_R tiles (was 6). Heroes and soldiers used to drop a fight to chase a distant archer, then walk back.
-    const hasFoe = V4 && live(e.tgt) && e.tgt.kind !== "castle" && hostile(e.pid, e.tgt.pid) && vis(e.tgt, e) && d(e.tgt, e) <= e.range + .3;
+    const fpl = p.ordV2 ? planOf(e) : null, goal = p.ordV2 && !guard ? goalPid(e) : null;
+    const castleFocus = p.ordV2 && (fpl === "siege" || (V3 && p.gprio && p.gprio[grpOf(e)] && p.gprio[grpOf(e)][0] === "castle"));
+    const hasFoe = V4 && live(e.tgt) && (e.tgt.kind !== "castle" || castleFocus) && hostile(e.pid, e.tgt.pid) && vis(e.tgt, e) && d(e.tgt, e) <= e.range + .3;
     if (e.aggro && e.aggro.until > t && live(e.aggro.src) && hostile(e.pid, e.aggro.src.pid) && vis(e.aggro.src, e) && d(e.aggro.src, e) <= planReach(e, e.aggro.src, V4 ? AGGRO_R : 6) && !hasFoe && (!guard || d(e.aggro.src, p.castle) <= 8)) return e.aggro.src;
     if (hasFoe && e.aggro && e.aggro.until > t) return e.tgt;
-    // pursuit: stay on a target that is fleeing or badly hurt, unless it has escaped far away
+    // pursuit: stay on a target that is fleeing or badly hurt, unless it has escaped far away (Front armies skip runners outside their plan/target)
+    const chaseOk = o => !p.ordV2 || guard || (fpl !== "siege" && (fpl !== "hunt" || o.kind === "champ") && (!goal || o.pid === goal || (fpl === "hunt" && o.kind === "champ")));
     const cur = e.tgt;
-    if (live(cur) && cur.kind !== "castle" && hostile(e.pid, cur.pid) && vis(cur, e) && (cur.retreating || cur.hp / cur.maxhp < .35) && d(cur, e) <= (guard ? 4.5 : planReach(e, cur, 7))) return cur;
-    const runners = ents.filter(o => !o.dead && o.retreating && o.kind !== "castle" && hostile(e.pid, o.pid) && vis(o, e) && d(o, e) <= planReach(e, o, engageR(e) + 1.5));
+    if (live(cur) && cur.kind !== "castle" && hostile(e.pid, cur.pid) && vis(cur, e) && chaseOk(cur) && (cur.retreating || cur.hp / cur.maxhp < .35) && d(cur, e) <= (guard ? 4.5 : planReach(e, cur, 7))) return cur;
+    const runners = ents.filter(o => !o.dead && o.retreating && o.kind !== "castle" && hostile(e.pid, o.pid) && vis(o, e) && chaseOk(o) && d(o, e) <= planReach(e, o, engageR(e) + 1.5));
     if (runners.length && !guard) return minBy(runners, o => o.hp / o.maxhp + d(o, e) * .1);
     if (V3 && p.gprio && !guard && !escort) { const t2 = groupPick(e); if (t2) return t2; } // per-group priorities: the lord's order of what this kind of fighter goes for
     const anchor = guard ? p.castle : escort ? p.champ : e, radius = guard ? (t - p.castleHitT < 6 ? 7 : 4) : engageR(e), eng = !guard && !escort && engagedPid(e);
     const near = ents.filter(o => !o.dead && o.kind !== "castle" && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e) && d(o, anchor) <= (guard || escort ? radius : planReach(e, o, reachFor(e, o, eng))));
     if (near.length) return byPrio(e, near);
     if (guard || escort) return null;
-    if (PV && !(p.ordV2 && (planOf(e) === "hunt" || planOf(e) === "slayer"))) { const cs = ents.filter(o => !o.dead && o.kind === "castle" && hostile(e.pid, o.pid) && d(o, e) <= PASSING_CASTLE); if (cs.length) return minBy(cs, o => Math.round(d(o, e) * 1e3) + fairTie(seed, e.pid, o.pid)); } // a rival castle on the way
+    if (PV && !(p.ordV2 && (planOf(e) === "hunt" || planOf(e) === "slayer"))) { const cs = ents.filter(o => !o.dead && o.kind === "castle" && hostile(e.pid, o.pid) && (!goal || o.pid === goal) && d(o, e) <= PASSING_CASTLE); if (cs.length) return minBy(cs, o => Math.round(d(o, e) * 1e3) + fairTie(seed, e.pid, o.pid)); } // a rival castle on the way
     { const rv = [...p.revenge].filter(q => P[q] && fighting(q) && hostile(e.pid, q)).map(q => ents.find(o => !o.dead && o.kind === "champ" && o.pid === q && vis(o, e))).filter(Boolean); if (rv.length) return minBy(rv, o => d(o, e)); }
     if (holdsHill(e) && t < HOLD_END) { // contest the battleground: only fight what stands on the hill
       const onHill = ents.filter(o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e) && inCentre(o.x, o.y));
@@ -1211,6 +1231,7 @@ function runBattle(plans, seed, opts = {}) {
     const isTower = e => !!(UNITS[e.key] && UNITS[e.key].tower); // v2: towers stay home and are out of the fight, like the castles
     let fighters = ents.filter(e => mobile(e) && !e.cart && !e.ram && !e.cat && !(SD2 && isTower(e)));
     const pids = order.filter(q => fighters.some(e => e.pid === q) || returning.some(e => e.pid === q));
+    if (FIN2 && pids.length > 1 && pids.every(a => pids.every(b => allied(a, b)))) breakLastAlliance(pids);
     if (pids.every(a => pids.every(b => allied(a, b)))) { sd = { skip: true }; return; } // one side only: the day ends as before
     sd = { t0: t, go: +(t + SD_COUNT).toFixed(2), winners: null, elim: {} };
     order.forEach(q => { if (P[q].alive && !pids.includes(q)) sd.elim[q] = t; }); // castles standing with no fighters left to enter the arena rank below everyone who fights

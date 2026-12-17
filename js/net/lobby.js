@@ -164,7 +164,7 @@ async function watchLiveBattle(dayKey, how) {
   replay = { res, time: 0, playing: false, speed: 1, done: true, logN: -1, sel: null, day: dayKey, auto: true };
   mode = "replay"; sheet = null; sel = null; flyTo(W / 2, W / 2, 0); render(); buildReplayUI();
   res.dip = diplomacyReport(plans, carriedPairs(dayKey), res.hl, res.me);
-  if (how === "play") { replay.done = false; render(); showIntro(introData(plans, carriedPairs(dayKey), liveYesterdayBets(dayKey), res.names, final), () => { if (replay) replay.playing = true; }); } else if (how === "reel") startReel(false); else open("results");
+  if (how === "play") { replay.done = false; render(); const intro = introData(plans, carriedPairs(dayKey), liveYesterdayBets(dayKey), res.names, final); showIntro(intro, () => tavernWagersAnim(intro, () => { if (replay) replay.playing = true; })); } else if (how === "reel") startReel(false); else open("results");
 }
 function openCurtainFor(k) { reportBack = k; sheet = { type: "daycurtain", id: k }; render(); queueBattlePrep(k); }
 function openReportFor(k) { try { localStorage.setItem(seenKey(), k); } catch (e) {} reportBack = k; sheet = { type: "report", id: k }; render(); queueBattlePrep(k); }

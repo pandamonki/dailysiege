@@ -50,6 +50,8 @@ async function resolveBattles() {
 }
 // A saved battle's contract results, laid onto a replay of it (the fight itself does not pay contracts; the server adds them after)
 function applySavedContracts(res, b) {
-  if (!b || !b.contracts) return; res.contracts = b.contracts; res.offers = b.offers || null;
+  if (!b) return;
+  if (b.wagers) res.wagers = b.wagers;
+  if (!b.contracts) return; res.contracts = b.contracts; res.offers = b.offers || null;
   Object.entries(b.contracts).forEach(([pid, c]) => { const r = res.results.find(x => x.pid === pid); if (r) { r.points += c.pts || 0; r.gold = (r.gold || 0) + (c.gold || 0); if (c.pts) { r.contract = c.pts; if (r.pts) r.pts = Object.assign({}, r.pts, { contract: c.pts }); } } });
 }

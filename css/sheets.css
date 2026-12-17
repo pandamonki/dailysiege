@@ -1001,3 +1001,27 @@ details.fg-host[open] > summary { margin-bottom: 8px; }
 .adm-tag.pend { background: rgba(214, 164, 60, .2); color: var(--gold-dark); }
 .adm-tag.left { background: rgba(156, 43, 32, .16); color: var(--wax); }
 .adm-brow { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; padding: 4px 0; border-bottom: 1px dashed rgba(92, 61, 32, .14); }
+
+/* Tavern: Betting & Mercenaries */
+.tv-mbar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tv-list { display: grid; gap: 5px; }
+.tv-row { display: grid; grid-template-columns: 26px 28px minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 6px 9px; border: 1.5px solid var(--line); border-radius: 9px; background: rgba(255, 250, 236, .74); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.tv-row.on { border-color: var(--gold); background: rgba(255, 243, 204, .92); box-shadow: 0 0 0 2px rgba(214, 164, 60, .35); }
+.tv-row.backed { border-color: var(--verdant); }
+.tv-row.blocked { opacity: .48; cursor: not-allowed; }
+.tv-rk { font-weight: 700; font-size: 13px; color: var(--ink-soft); text-align: center; }
+.tv-who { display: grid; min-width: 0; }
+.tv-who b { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-who small { font-size: 12px; color: var(--ink-soft); }
+.tv-odds { font-weight: 800; font-size: 15px; padding: 3px 9px; border-radius: 999px; background: rgba(53, 32, 16, .1); color: var(--ink); font-variant-numeric: tabular-nums; }
+.tv-odds.hot { background: rgba(214, 164, 60, .28); color: var(--gold-dark); }
+.tv-slip { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; padding: 6px 8px; border-radius: 8px; background: rgba(255, 250, 236, .8); border: 1px solid var(--line); }
+.tv-pay { font-size: 13.5px; color: var(--ink-soft); white-space: nowrap; }
+.tv-pay b { color: var(--gold-dark); font-size: 15px; }
+.tv-empty { text-align: center; padding: 20px 14px; gap: 10px; }
+.tv-payouts { display: grid; gap: 6px; }
+.tv-pitem { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 9px; border: 1.5px solid var(--line); background: rgba(255, 250, 236, .64); font-size: 13px; }
+.tv-pitem.won { border-color: var(--gold); background: rgba(255, 243, 204, .88); }
+.tv-pitem .tv-res { font-weight: 800; white-space: nowrap; }
+.tv-pitem.won .tv-res { color: var(--verdant); }
+.tv-pitem.lost .tv-res { color: var(--wax); opacity: .8; }

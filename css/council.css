@@ -141,6 +141,12 @@
 .tboard.compact .tbr { grid-template-columns: 22px 14px minmax(0, 1fr) auto auto 84px; }
 .tby { font: 700 12px/1 var(--f-body); white-space: nowrap; text-align: right; color: var(--wax); }
 .tby.r1 { color: #9a6d00; } .tby.r2 { color: #6b7278; } .tby.r3 { color: #8a4a1c; }
+.shints { display: inline-flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.tbr .shints { flex-basis: 100%; margin-top: 1px; }
+.shint { display: inline-block; font: 700 10px/1.15 var(--f-body); padding: 2px 5px; border-radius: 4px; letter-spacing: .02em; white-space: nowrap; }
+.shint.foe { background: rgba(179,38,30,.14); color: #8e1b14; border: 1px solid rgba(179,38,30,.35); }
+.shint.build { background: rgba(62,39,20,.09); color: #4a3118; border: 1px solid rgba(62,39,20,.25); }
+.shint.flank { background: rgba(18,122,145,.12); color: #0e6073; border: 1px solid rgba(18,122,145,.32); }
 /* Deploy tab: the castle guard is the first square on the field row */
 .gr-t.guard { position: relative; border-color: #c9962f !important; background: linear-gradient(#e9d9a8, #cdb57a) !important; }
 .gr-t.guard .gtag { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); background: #5a3a20; color: #ffe7b0; font: 700 9px/1 var(--f-body); padding: 3px 5px; border-radius: 6px; white-space: nowrap; letter-spacing: .04em; text-transform: uppercase; }
