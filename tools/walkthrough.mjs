@@ -109,7 +109,7 @@ for (const name of engines) {
     const got = await page.locator("#sheet .dcaps .dcap b").allInnerTexts(); if (got.join() !== want.join()) throw new Error(`limits show ${got.join(" ")}, expected ${want.join(" ")}`); await closeAll(); });
   await step("the Deploy tab shows each wave's deadline beside its trigger", async () => { await closeAll(); await js(() => { S.garrison.forEach(w => { w.when = "castle_hit"; }); render(); }); await tap('#cmdbar [data-v="recruit"]'); await tap('#sheet .tabs button:has-text("Deploy")');
     const got = (await page.locator("#sheet .gr-dl").allInnerTexts()).map(x => x.replace(/\s+/g, " ").trim()); if (got.join("|") !== "or 1:30|or 3:00|or 4:30") throw new Error(`deadlines show ${got.join(" | ")}`); const chip = (await page.locator('#sheet [data-act="wpop"][data-k="0"]').innerText()).trim(); if (chip !== "Enemies at my castle") throw new Error(`Wave 1 trigger shows "${chip}"`); await closeAll(); });
-  await step("a wave's rush box unticks, reaches the battle plan and ticks again", async () => { await closeAll(); await js(() => { S.garrison[0].unlocked = true; S.garrison[1].unlocked = true; render(); }); await tap('#cmdbar [data-v="recruit"]'); await tap('#sheet .tabs button:has-text("Deploy")');
+  await step("a wave's rush box unticks, reaches the battle plan and ticks again", async () => { await closeAll(); await js(() => { S.wavesOpen = Math.max(S.wavesOpen || 0, 2); render(); }); await tap('#cmdbar [data-v="recruit"]'); await tap('#sheet .tabs button:has-text("Deploy")');
     await tap('#sheet [data-act="wrush"][data-k="1"]'); if (await js(() => garrisonPlan()[1].rush !== false || garrisonPlan()[0].rush !== true)) throw new Error("unticking Wave 2 did not reach the plan");
     await tap('#sheet [data-act="wrush"][data-k="1"]'); if (await js(() => garrisonPlan()[1].rush !== true)) throw new Error("ticking Wave 2 again did not reach the plan"); await closeAll(); });
   await step("the install and battle-alert cards show for every alert state", async () => { await closeAll();
@@ -132,13 +132,13 @@ for (const name of engines) {
   await step("same-day unit refund pays 100% and Reset plan reverts planning-phase changes", async () => { await closeAll();
     const before = await js(() => { S.gold = Math.max(S.gold, 500); ensureDaySnap(true); render(); return { gold: S.gold, n: S.owned.length, disabled: document.getElementById("resetplanbtn").disabled }; });
     if (!before.disabled) throw new Error("Reset plan should start disabled with no changes");
-    await js(() => { A.buy("footman"); render(); });
+    await js(() => { A.buy("footman"); sel = null; render(); });
     const bought = await js(() => { const u = S.owned[S.owned.length - 1]; return { id: u.id, price: unitSellPrice(u), cost: UNITS.footman.cost, disabled: document.getElementById("resetplanbtn").disabled }; });
     if (bought.price !== bought.cost) throw new Error(`same-day unit refund was ${bought.price}, expected ${bought.cost}`);
     if (bought.disabled) throw new Error("Reset plan stayed disabled after buying a unit");
     await js(id => { A.usell(id); render(); }, bought.id);
     if ((await js(() => S.gold)) !== before.gold) throw new Error("full same-day refund did not restore exact gold");
-    await js(() => { A.buy("footman"); render(); });
+    await js(() => { A.buy("footman"); sel = null; render(); });
     await tap("#resetplanbtn");
     if (!(await js(() => sheet && sheet.type === "resetplan"))) throw new Error("Reset plan confirmation sheet did not open");
     await tap('#sheet [data-act="resetplan"]');
