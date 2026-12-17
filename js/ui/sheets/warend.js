@@ -81,7 +81,7 @@ function warEndSheet() {
   const pw = prevWar(); if (!pw) return head(null, "The war", "") + `<div class="body"><p class="muted">No finished war to show yet.</p></div>`;
   if (!pw.practice) markWarEndSeen();
   const W = warSummary(pw), [a, b, c] = W.rank, open = sheet.lord, max = Math.max(1, ...W.rank.flatMap(p => p.daily));
-  const step = (p, place) => p ? `<div class="pod pod${place}"><img class="pdh" alt="" src="${spriteURL("c-" + (p.cls || "warrior"), p.color)}"><b>${esc(lordName(p))}</b><small>${p.pts} pts</small><div class="pdb" style="--c:${p.color || "#888"}"><span>${place}</span></div></div>` : `<div class="pod pod${place} empty"></div>`;
+  const step = (p, place) => p ? `<div class="pod pod${place}"><img class="pdh" alt="" src="${spriteURL("c-" + (p.cls || "warrior"), p.color)}"><b>${esc(lordName(p))}</b><small>${p.pts} pts${!pw.practice && WAR_PTS[place - 1] ? ` · +${WAR_PTS[place - 1]} war pt${WAR_PTS[place - 1] === 1 ? "" : "s"}` : ""}</small><div class="pdb" style="--c:${p.color || "#888"}"><span>${place}</span></div></div>` : `<div class="pod pod${place} empty"></div>`;
   const row = (p, i) => `<button class="wrow${open === p.pid ? " on" : ""}${p.pid === LIVE.uid || p.pid === "you" ? " me" : ""}" data-act="wlord" data-v="${esc(p.pid)}"><span class="rk">${i + 1}</span>${crestMark(p.pid, p.color || "#888", "bcrest", p.plan && p.plan.banner)}<span class="nm"><b>${esc(lordName(p))}</b><small>${p.cls ? esc(CLASSES[p.cls].name) : ""}</small></span>
       <span class="spark">${p.daily.map(v => `<i style="height:${Math.max(6, Math.round(v / max * 100))}%" title="${v}"></i>`).join("")}</span><span class="pt">${p.pts}</span></button>
     ${open === p.pid ? lordWeekHTML(p) : ""}`;
@@ -130,12 +130,27 @@ function warCrowning(pw, done) {
   const finish = () => { if (!alive) return; alive = false; timers.forEach(clearTimeout); el.remove(); if (done) done(); };
   el.querySelector("#crgo").addEventListener("click", finish);
 }
+// Overall standings across wars: 3 pts for 1st, 2 for 2nd, 1 for 3rd
+function campaignBoardRowsHTML(rows) {
+  const king = rows.length && rows[0].pts > 0 ? rows[0].pid : null;
+  return `<div class="campboard">${rows.map((r, i) => {
+    const label = r.pid === LIVE.uid ? "You" : (typeof isLive === "function" && isLive() && LIVE.players && LIVE.players[r.pid] ? nameOf(r.pid) : r.name);
+    const medals = [r.w1 ? `🥇${r.w1}` : "", r.w2 ? `🥈${r.w2}` : "", r.w3 ? `🥉${r.w3}` : ""].filter(Boolean).join(" ");
+    return `<div class="camprow${r.pid === LIVE.uid ? " me" : ""}"><span class="rk">${i + 1}</span><span class="cnm"><b>${esc(label)}${r.pid === king ? `<span class="lordtag king" title="Overall leader across wars">KING</span>` : ""}</b>${medals ? `<small>${medals}</small>` : ""}</span><span class="cpts">${r.pts}<small>pts</small></span></div>`;
+  }).join("")}</div>`;
+}
+function campaignStandingsCardHTML() {
+  const rows = campaignStandings(); if (!rows.length) return "";
+  const n = ((LIVE && LIVE.config && LIVE.config.hall) || []).length;
+  return `<div class="lbox campcard"><h3>👑 Overall standings <small class="muted">· ${n} war${n === 1 ? "" : "s"} · 3 / 2 / 1 pts</small></h3>${campaignBoardRowsHTML(rows)}</div>`;
+}
 // past wars: the top three of every war this game has fought (kept by the server in the game's settings)
 function hallSheet() {
-  const H = ((LIVE && LIVE.config && LIVE.config.hall) || []).slice().reverse();
+  const H = ((LIVE && LIVE.config && LIVE.config.hall) || []).slice().reverse(), overall = campaignStandings();
   return head(null, "Hall of fame", H.length ? `${H.length} war${H.length === 1 ? "" : "s"} fought` : "No war has ended yet") + `<div class="body">
+    ${overall.length ? `<div class="sec tight"><h3>Overall standings <small class="muted">· 3 / 2 / 1 pts per war</small></h3>${campaignBoardRowsHTML(overall)}</div>` : ""}
     ${H.length ? H.map(h => `<div class="hall"><h3>War ${h.war}<small>${new Date(h.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</small></h3>
-      ${(h.top || []).map((t, i) => `<div class="hrow"><span>${["🥇", "🥈", "🥉"][i]}</span><b>${esc(t.pid === LIVE.uid ? "You" : t.name)}</b><small>${t.pts} pts</small></div>`).join("")}</div>`).join("")
+      ${(h.top || []).map((t, i) => `<div class="hrow"><span>${["🥇", "🥈", "🥉"][i]}</span><b>${esc(t.pid === LIVE.uid ? "You" : t.name)}</b><small>${t.pts} pts${WAR_PTS[i] ? ` · +${WAR_PTS[i]}` : ""}</small></div>`).join("")}</div>`).join("")
       : `<p class="muted">When a war's seventh battle is fought, its winners are written here.</p>`}
     ${prevWar() ? `<div class="row"><button class="btn wood" data-act="open" data-v="warend">Last war's ceremony</button></div>` : ""}</div>`;
 }

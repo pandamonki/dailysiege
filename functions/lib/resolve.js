@@ -134,9 +134,9 @@ async function endWar(db, gameRef, now) {
   const snap = await gameRef.get(); if (!snap.exists) return; const cfg = snap.data(), war = cfg.war || 1;
   if ((cfg.hall || []).some(h => h.war === war)) return; // already ended
   const [battles, pubs] = await Promise.all([gameRef.collection("battles").get(), gameRef.collection("players").get()]);
-  const pts = {}; battles.forEach(d => { const b = d.data(); if ((b.war || 1) !== war) return; (b.results || []).forEach(r => { pts[r.pid] = (pts[r.pid] || 0) + (r.points || 0); }); });
+  const pts = {}, wins = {}; battles.forEach(d => { const b = d.data(); if ((b.war || 1) !== war) return; (b.results || []).forEach(r => { pts[r.pid] = (pts[r.pid] || 0) + (r.points || 0); if (r.place === 1) wins[r.pid] = (wins[r.pid] || 0) + 1; }); });
   const names = {}; pubs.forEach(d => { const p = d.data(); names[d.id] = p.nick || p.real || "A lord"; });
-  const top = Object.keys(pts).sort((a, b) => pts[b] - pts[a] || (a < b ? -1 : 1)).slice(0, 3).map(pid => ({ pid, name: names[pid] || "A lord", pts: pts[pid] }));
+  const top = Object.keys(pts).sort((a, b) => pts[b] - pts[a] || (wins[b] || 0) - (wins[a] || 0) || (a < b ? -1 : 1)).slice(0, 3).map(pid => ({ pid, name: names[pid] || "A lord", pts: pts[pid] }));
   const hall = (cfg.hall || []).concat(top.length ? [{ war, at: now, top }] : []).slice(-50);
   const close = +cfg.nextClose > 0 ? +cfg.nextClose : 0, b = db.batch();
   b.update(gameRef, { war: war + 1, lobby: true, lobbyEnds: close ? now + close * 36e5 : FieldValue.delete(), createdAt: now, hall });

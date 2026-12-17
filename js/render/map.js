@@ -188,7 +188,7 @@ function drawCrown(cx, cy, s, rank, t) {
   ctx.stroke(); ctx.fill(); ctx.fillStyle = edge; ctx.fillRect(cx - s, y + s * .3, s * 2, s * .25);
   ctx.fillStyle = "#c0392b"; ctx.beginPath(); ctx.arc(cx, y + s * .05, s * .14, 0, 7); ctx.fill(); ctx.restore();
 }
-function drawCastle(r, q, color, t, label, rel, st, ban, tier, crown) {
+function drawCastle(r, q, color, t, label, rel, st, ban, tier, crown, badges) {
   const cx = (q + .5) * ts, by = (r + .88) * ts, w = ts * 1.05;
   const stone = "#a39d8f", dark = "#6f6a5f", light = "#bdb7a9";
   tier = tier || 1;
@@ -234,6 +234,25 @@ function drawCastle(r, q, color, t, label, rel, st, ban, tier, crown) {
     let tx = cx - tw / 2 + ts * .1;
     if (rel) { ctx.fillStyle = rel === "ally" ? "#47b04b" : "#d4402f"; ctx.beginPath(); ctx.arc(tx + ts * .1, ly + ts * .17, ts * .09, 0, 7); ctx.fill(); tx += ts * .25; }
     ctx.fillStyle = "#3a2614"; ctx.textBaseline = "middle"; ctx.textAlign = "start"; ctx.fillText(label, tx, ly + ts * .18);
+    if (badges && (badges.king || badges.bronson)) {
+      const pills = [];
+      if (badges.king) pills.push(["KING", "#f4c430", "#7a5208", "#3a2204"]);
+      if (badges.bronson) pills.push(["BRONSON", "#a96428", "#5e3310", "#ffffff"]);
+      const fs = Math.max(9, Math.round(ts * .21)), ph = ts * .27, pad = ts * .1, gap = ts * .06, py = ly + ts * .38;
+      ctx.font = `800 ${fs}px Alegreya, Georgia, serif`;
+      const widths = pills.map(p => ctx.measureText(p[0]).width + pad * 2);
+      const totalW = widths.reduce((a, b) => a + b, 0) + gap * (pills.length - 1);
+      let px = cx - totalW / 2;
+      pills.forEach(([txt, bg, bd, fg], i) => {
+        const pw = widths[i];
+        ctx.fillStyle = bg; ctx.strokeStyle = bd; ctx.lineWidth = Math.max(1, ts * .025);
+        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(px, py, pw, ph, ts * .05) : ctx.rect(px, py, pw, ph); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = fg; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(txt, px + pw / 2, py + ph * .54);
+        px += pw + gap;
+      });
+      ctx.textAlign = "start";
+    }
   }
 }
 // Traps as pixel sprites in the same style as the soldiers: each is a small grid of palette letters, outlined and scaled up with hard edges

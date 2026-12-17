@@ -287,3 +287,18 @@
 .wcrown { position: relative; display: inline-block; width: 30px; height: 22px; margin-left: 6px; vertical-align: -4px; filter: drop-shadow(0 1px 0 rgba(0,0,0,.35)); }
 .wcrown svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .wcrown b { position: absolute; left: 0; right: 0; top: 8px; text-align: center; font-size: 11px; line-height: 1; font-weight: 800; color: #4a2c04; }
+/* Post-war continuation: KING badge (overall cross-war leader), BRONSON tag (weekly bottom lord), and Overall Standings card */
+.lordtag { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: .06em; padding: 1px 6px; border-radius: 4px; margin-left: 5px; vertical-align: 1px; line-height: 1.3; text-transform: uppercase; white-space: nowrap; }
+.lordtag.king { background: linear-gradient(180deg, #f8d458, #d49b1a); color: #3a2204; border: 1px solid #8a5c08; }
+.lordtag.bronson { background: linear-gradient(180deg, #b87333, #8c4f1d); color: #ffffff; border: 1px solid #5e3310; }
+.tbr .nm { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; white-space: normal; overflow: visible; }
+.tbr .nm .lordtag { margin-left: 0; font-size: 9px; padding: 1px 4px; }
+.campboard { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.camprow { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: rgba(62,39,20,.08); }
+.camprow.me { background: rgba(201,150,47,.22); border: 1px solid rgba(168,122,16,.4); }
+.camprow .rk { font-weight: 800; text-align: center; color: var(--ink); }
+.camprow .cnm { display: flex; flex-direction: column; min-width: 0; }
+.camprow .cnm b { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; }
+.camprow .cnm small { font-size: 12px; color: var(--soft); }
+.camprow .cpts { font-weight: 800; font-size: 16px; text-align: right; color: var(--ink); }
+.camprow .cpts small { display: block; font-size: 10px; font-weight: 600; color: var(--soft); }

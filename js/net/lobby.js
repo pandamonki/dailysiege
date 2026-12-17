@@ -55,10 +55,11 @@ function closesText(cfg) { const left = cfg.lobbyEnds ? Math.max(0, Math.ceil((c
   return left === null ? "Registration closes when the host locks in the war." : left > 0 ? `Registration closes in <b>${hrsLabel(left)}</b>` : "Registration is closing…"; }
 function lordCards(withSeats, botCtl) { // banner and name for every registered lord; rivals' heroes stay hidden until the war begins. botCtl (the host, in the Muster Hall): a + on each empty seat and a − on each bot
   const reg = lobbyLords(), TC = teamColours(), open = Math.max(0, seatCap() - reg.length), h = hostUid(), off = DS_BUSY() ? " disabled" : "";
+  const camp = Object.fromEntries(campaignStandings().map(r => [r.pid, r.pts])), king = campaignKing();
   return `<div class="lcards">${reg.map(([uid, pl], i) => { const isMe = uid === LIVE.uid, st = isMe && S ? S : pl.state || {}, cls = isMe && st.cls && CLASSES[st.cls];
     const third = botCtl && pl.bot ? `<button class="btn small" data-act="dsbots" data-v="rm:${esc(uid)}" aria-label="Remove ${esc(nameOf(uid))}"${off}>\u2212 Bot</button>` : cls ? `<img class="lhero" alt="" src="${spriteURL("c-" + st.cls)}">` : `<span class="hidhero" aria-hidden="true">?</span>`;
-    const wins = warWins()[uid] || 0;
-    return `<div class="lcard${isMe ? " me" : ""}"><img class="lban" alt="" src="${bannerURL(st.banner || defaultBanner(), TC[uid] || SEAT_COLORS[i], 40, 54)}"><span><b>${esc(isMe ? (MY_NAME === "You" ? "You" : MY_NAME + " \u00b7 you") : nameOf(uid))}${wins ? warCrownHTML(wins) : ""}</b><small>${uid === h ? "Host \u00b7 " : ""}${pl.bot ? "Bot \u00b7 " : ""}${cls ? esc(cls.name) : "Hero hidden"}</small></span>${third}</div>`; }).join("")}${withSeats ? Array.from({ length: open }, () => `<div class="lcard emptyseat${botCtl ? " hasbtn" : ""}"><span><b>Open seat</b><small>Waiting for a lord</small></span>${botCtl ? `<button class="btn small wood" data-act="dsbots" data-v="+1"${off}>+ Bot</button>` : ""}</div>`).join("") : ""}</div>`;
+    const wins = warWins()[uid] || 0, cpts = camp[uid] || 0;
+    return `<div class="lcard${isMe ? " me" : ""}"><img class="lban" alt="" src="${bannerURL(st.banner || defaultBanner(), TC[uid] || SEAT_COLORS[i], 40, 54)}"><span><b>${esc(isMe ? (MY_NAME === "You" ? "You" : MY_NAME + " \u00b7 you") : nameOf(uid))}${uid === king ? `<span class="lordtag king" title="Overall leader across wars">KING</span>` : ""}${wins ? warCrownHTML(wins) : ""}</b><small>${uid === h ? "Host \u00b7 " : ""}${pl.bot ? "Bot \u00b7 " : ""}${cls ? esc(cls.name) : "Hero hidden"}${cpts ? ` \u00b7 ${cpts} war pt${cpts === 1 ? "" : "s"}` : ""}</small></span>${third}</div>`; }).join("")}${withSeats ? Array.from({ length: open }, () => `<div class="lcard emptyseat${botCtl ? " hasbtn" : ""}"><span><b>Open seat</b><small>Waiting for a lord</small></span>${botCtl ? `<button class="btn small wood" data-act="dsbots" data-v="+1"${off}>+ Bot</button>` : ""}</div>`).join("") : ""}</div>`;
 }
 // wars won by each lord in this game (the hall of fame's winners), shown as a gold crown with the count on their Muster Hall card
 function warWins() { const o = {}; ((LIVE.config && LIVE.config.hall) || []).forEach(h => { const w = h.top && h.top[0]; if (w && w.pid) o[w.pid] = (o[w.pid] || 0) + 1; }); return o; }
@@ -93,7 +94,7 @@ function renderLobby() {
   }
   const own = LIVE.isOwner;
   if (own && !cfg.host && LIVE.db) { cfg.host = LIVE.uid; LIVE.db.doc("game/config").update({ host: LIVE.uid }).catch(() => {}); } // older games: record the host
-  el.innerHTML = `<div class="lwrap"><h2>The Muster Hall</h2><p class="lsub">${closes} · hosted by ${esc(hostLabel() === "you" ? "you" : hostLabel())}</p>${warEndCardHTML()}
+  el.innerHTML = `<div class="lwrap"><h2>The Muster Hall</h2><p class="lsub">${closes} · hosted by ${esc(hostLabel() === "you" ? "you" : hostLabel())}</p>${warEndCardHTML()}${campaignStandingsCardHTML()}
     <div class="lbox"><h3>${reg.length} of ${seatCap()} lords registered · ${open} seat${open === 1 ? "" : "s"} open</h3>${lordCards(true, isHostLobby())}
       ${isHostLobby() && open ? `<div class="row"><button class="btn wood" data-act="dsbots" data-v="fill"${DS_BUSY() ? " disabled" : ""}>Fill all empty seats with bots</button></div>` : ""}${isHostLobby() ? `<p class="muted">Bots fill empty seats and step aside if friends join.</p>` : ""}
       <p class="muted">Battles daily at ${lockLabel(cfg)} (${esc(cfg.tz)}).</p></div>

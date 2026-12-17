@@ -32,7 +32,7 @@ const HELP = {
   rhero: ["Rival hero", "Abilities and items scouted from yesterday's battle. Use it to counter their build."],
   strategyZones: ["Strategy", [
     ["Zones", "Placement sets each fighter's job: Guard tiles around your castle defend home; the Front marches on your targets. Your hero follows its zone, and waves join the Front."],
-    ["Targets", "Pick 1 to 3 targets in order (confirm or update each day). After them, your Front targets the lord above you. ♛ marks bounty gold on the top three."],
+    ["Targets", "Pick 1 to 3 targets in order (confirm or update each day). After them, your Front targets the lord above you. ♛ marks bounty gold on the top three, KING marks the overall leader across wars, and BRONSON marks whoever is currently last this week."],
     ["Front plan", "Choose Assault, Siege, Hero hunt, or Hold the hill to set how your Front moves and picks fights. Holding the hill longest scores 1 point. Side neighbours are attacked directly; others through the middle."],
   ]],
   strategy: ["Strategy", [

@@ -709,3 +709,33 @@ test("balance pass: damage block reduced 30% & non-stacking, Healing Wave 12s, T
   })()`));
   assert.equal(r2.one, r2.both, "Buckler + Ring of Protection must not stack damage block");
 });
+
+test("sudden death: placements follow the reverse order in which lords lose their last fighter in the arena", () => {
+  let checked = 0;
+  for (const [g, d] of GAMES) {
+    const r = JSON.parse(tough.run(`(() => { const { full, fast } = ${WAR(g, d)}; const sd = full.sudden; if (!sd) return JSON.stringify({ sd: 0 });
+      const lastAlive = {};
+      full.frames.forEach(f => {
+        if (f.t < sd.t0) return;
+        full.meta.forEach((m, j) => {
+          if (m.kind !== "champ" && m.kind !== "unit" && m.kind !== "summon") return;
+          const i = j * 4;
+          if (f.d.length <= i + 3 || (f.d[i + 3] & 1)) return;
+          lastAlive[m.pid] = f.t;
+        });
+      });
+      const lords = full.results.filter(x => x.fellAt == null).map(x => ({ pid: x.pid, place: x.place, last: lastAlive[x.pid] ?? sd.t0 }));
+      return JSON.stringify({ sd: 1, same: battleHash(full) === battleHash(fast), lords }); })()`));
+    if (!r.sd) continue;
+    checked++;
+    assert.ok(r.same, `game ${g}: fast and full runs disagree in sudden death`);
+    for (let i = 0; i < r.lords.length; i++) {
+      for (let j = i + 1; j < r.lords.length; j++) {
+        const a = r.lords[i], b = r.lords[j];
+        if (a.last > b.last + 0.25) assert.ok(a.place < b.place, `game ${g}: ${a.pid} survived to ${a.last}s (place ${a.place}) but ranked below ${b.pid} who died by ${b.last}s (place ${b.place})`);
+        if (b.last > a.last + 0.25) assert.ok(b.place < a.place, `game ${g}: ${b.pid} survived to ${b.last}s (place ${b.place}) but ranked below ${a.pid} who died by ${a.last}s (place ${a.place})`);
+      }
+    }
+  }
+  assert.ok(checked >= 2, "too few battles reached sudden death to check elimination order");
+});

@@ -216,6 +216,5 @@ function feedbackSheet() {
   }
 
   return head(null, meta.title, meta.sub)
-    + tabs
-    + `<div class="body">${content}<div class="spread"><button class="btn small" data-act="menuback">← Back</button><button type="button" class="btn small" data-act="fbshare">Share board link</button></div></div>`;
+    + `<div class="body">${tabs}${content}<div class="spread"><button class="btn small" data-act="menuback">← Back</button><button type="button" class="btn small" data-act="fbshare">Share board link</button></div></div>`;
 }

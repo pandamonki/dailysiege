@@ -178,6 +178,7 @@ select option { color: var(--ink); background: #faf0d4; }
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
+  flex-shrink: 0;
   gap: 3px;
   padding: 3px;
   border: 1.5px solid var(--line-strong);

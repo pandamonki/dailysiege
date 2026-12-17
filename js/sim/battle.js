@@ -1207,7 +1207,8 @@ function runBattle(plans, seed, opts = {}) {
     let fighters = ents.filter(e => mobile(e) && !e.cart && !e.ram && !e.cat && !(SD2 && isTower(e)));
     const pids = order.filter(q => fighters.some(e => e.pid === q) || returning.some(e => e.pid === q));
     if (pids.every(a => pids.every(b => allied(a, b)))) { sd = { skip: true }; return; } // one side only: the day ends as before
-    sd = { t0: t, go: +(t + SD_COUNT).toFixed(2), winners: null };
+    sd = { t0: t, go: +(t + SD_COUNT).toFixed(2), winners: null, elim: {} };
+    order.forEach(q => { if (P[q].alive && !pids.includes(q)) sd.elim[q] = t; }); // castles standing with no fighters left to enter the arena rank below everyone who fights
     returning.forEach(e => { // a hero on its way back joins the fight at once, with health by how far through the wait it was (never below a quarter)
       const prog = Math.max(0, Math.min(1, e.respawnLen ? 1 - (e.respawnAt - t) / e.respawnLen : 0)); e.dead = false; e.respawnAt = null; e.hp = Math.max(1, e.maxhp * (.25 + .75 * prog)); e.fx = {}; e.dots = []; e.tgt = null;
       if (e.respawnEv) e.respawnEv.t1 = t; if (HV3) kit.onRespawn(e); });
@@ -1342,19 +1343,33 @@ function runBattle(plans, seed, opts = {}) {
     if (SD2 && sdOn()) { const lim = sd.r - .35, ax = NN / 2, ay = NN / 2; mob.forEach(e => { const dx = e.x - ax, dy = e.y - ay, rr = hyp(dx, dy); if (rr > lim) { e.x = ax + dx / rr * lim; e.y = ay + dy / rr * lim; if (TG) settle(e); } }); } // nobody leaves the ring
     if (tick % 2 === 0) record();
     const alive = alivePlayers();
-    if (sdOn() && t >= sd.go) { // last side standing wins; when time runs out, the side with the most health left
+    if (sdOn()) { // track elimination order in the arena; last side standing wins; on timeout, health left (+ damage dealt) ranks the survivors
       const mb = ents.filter(e => !e.dead && (e.kind === "champ" || e.kind === "unit" || e.kind === "summon") && P[e.pid].alive), left = order.filter(q => mb.some(e => e.pid === q));
-      if (FIN2 && left.length > 1 && left.every(a => left.every(b => allied(a, b)))) breakLastAlliance(left); // the final day: the last allies turn on each other
-      else if (left.every(a => left.every(b => allied(a, b)))) { over = true; sd.winners = left; }
-      else if (t >= tmax()) { over = true; const hp = q => mb.filter(e => e.pid === q).reduce((s, e) => s + e.hp, 0), dealt = q => ents.filter(e => e.pid === q && e.tel).reduce((s, e) => s + (e.tel.dealt || 0), 0), hpAll = left.reduce((s, q) => s + hp(q), 0) || 1, dAll = left.reduce((s, q) => s + dealt(q), 0) || 1;
-        const score = q => ZV ? Math.round((hp(q) / hpAll + dealt(q) / dAll) * 1e6) : hp(q); // zones v1: time runs out, so the health left counts alongside the damage dealt all battle
-        const best = left.slice().sort((a, b) => score(b) - score(a) || (a < b ? -1 : 1))[0]; sd.winners = [best]; }
-    } else if (alive.length <= 1 || (!sdOn() && t >= TMAX)) over = true;
+      alive.forEach(q => { if (!left.includes(q)) { if (sd.elim[q] == null) sd.elim[q] = t; } else if (sd.elim[q] != null) delete sd.elim[q]; });
+      if (t >= sd.go) {
+        if (FIN2 && left.length > 1 && left.every(a => left.every(b => allied(a, b)))) breakLastAlliance(left); // the final day: the last allies turn on each other
+        else if (left.every(a => left.every(b => allied(a, b)))) { over = true; sd.winners = left; }
+        else if (t >= tmax()) { over = true; const hp = q => mb.filter(e => e.pid === q).reduce((s, e) => s + e.hp, 0), dealt = q => ents.filter(e => e.pid === q && e.tel).reduce((s, e) => s + (e.tel.dealt || 0), 0), hpAll = left.reduce((s, q) => s + hp(q), 0) || 1, dAll = left.reduce((s, q) => s + dealt(q), 0) || 1;
+          const score = q => ZV ? Math.round((hp(q) / hpAll + dealt(q) / dAll) * 1e6) : hp(q); // zones v1: time runs out, so the health left counts alongside the damage dealt all battle
+          sd.scores = Object.fromEntries(left.map(q => [q, score(q)]));
+          const best = left.slice().sort((a, b) => sd.scores[b] - sd.scores[a] || (a < b ? -1 : 1))[0]; sd.winners = [best]; }
+      } else if (alive.length <= 1) over = true;
+    } else if (alive.length <= 1 || t >= TMAX) over = true;
     if (opts.duel) { const sides = order.filter(pid => ents.some(e => !e.dead && e.pid === pid && e.kind !== "castle" && e.kind !== "totem")); if (sides.length <= 1 || t >= 90) { over = true; opts.duel.winner = sides.length === 1 ? sides[0] : null; opts.duel.t = t; opts.duel.hp = P[mePid].champ ? Math.max(0, P[mePid].champ.hp) / P[mePid].champ.maxhp : 0; } }
   }
   // ----- results -----
   const hpF = q => Math.round(Math.max(0, P[q].castle.hp) / P[q].castle.maxhp * 1e6);
-  let alive = alivePlayers().sort((a, b) => FV ? (hpF(b) - hpF(a)) || ((P[b].castleDmg || 0) - (P[a].castleDmg || 0)) || (P[b].kills - P[a].kills) || (fairTie(seed, a, 0) - fairTie(seed, b, 0)) : P[b].castle.hp / P[b].castle.maxhp - P[a].castle.hp / P[a].castle.maxhp);
+  const castleCmp = (a, b) => FV ? (hpF(b) - hpF(a)) || ((P[b].castleDmg || 0) - (P[a].castleDmg || 0)) || (P[b].kills - P[a].kills) || (fairTie(seed, a, 0) - fairTie(seed, b, 0)) : P[b].castle.hp / P[b].castle.maxhp - P[a].castle.hp / P[a].castle.maxhp;
+  let alive = alivePlayers().sort((a, b) => {
+    if (sdOn()) { // sudden death ranks survivors above eliminated lords, and eliminated lords in reverse order of when their last fighter fell
+      const ea = sd.elim[a], eb = sd.elim[b];
+      if (ea == null && eb != null) return -1;
+      if (ea != null && eb == null) return 1;
+      if (ea != null && eb != null && ea !== eb) return eb - ea;
+      if (sd.scores && ea == null && eb == null && sd.scores[b] !== sd.scores[a]) return sd.scores[b] - sd.scores[a];
+    }
+    return castleCmp(a, b);
+  });
   if (sd && sd.winners && sd.winners.length) { alive = [...alive.filter(q => sd.winners.includes(q)), ...alive.filter(q => !sd.winners.includes(q))]; if (sd.winners.length > 1 && !teamWin) teamWin = sd.winners.slice(); }
   else if (t >= TMAX && alive.length > 1) log("Night falls. The strongest castle claims the banner.", "big");
   alive.forEach((pid, i) => { P[pid].place = i + 1; });

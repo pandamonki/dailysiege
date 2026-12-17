@@ -105,11 +105,27 @@ async function shareCanvas(s) {
   y += 90;
   const rows = s.table.slice(0, 6), meRow = s.table.find(l => l.me); if (meRow && !rows.includes(meRow)) rows.push(meRow);
   const rowH = Math.min(70, Math.floor((H - 120 - y) / Math.max(1, rows.length)));
+  const kingPid = typeof campaignKing === "function" && isLive() ? campaignKing() : null;
+  const bronPid = s.table.length >= 2 && s.table.some(l => l.pts > 0) ? s.table[s.table.length - 1].pid : null;
   rows.forEach(l => {
     if (l.me) { rr(96, y - rowH * .68, W - 192, rowH - 6, 10); c.fillStyle = "rgba(201,150,47,.28)"; c.fill(); }
     text(String(l.rank), 150, y, "700 @ " + BODY, 38, INK, "center");
     swatch(210, y - 12, l.color, 15);
-    text(l.name, 245, y, (l.me ? "700 " : "") + "@ " + BODY, 38, INK, "left", 470);
+    const pills = [];
+    if (l.pid && l.pid === kingPid) pills.push(["KING", "#f4c430", "#7a5208", "#3a2204"]);
+    if (l.pid && l.pid === bronPid) pills.push(["BRONSON", "#a96428", "#5e3310", "#ffffff"]);
+    const maxW = pills.length ? 330 : 470;
+    text(l.name, 245, y, (l.me ? "700 " : "") + "@ " + BODY, 38, INK, "left", maxW);
+    if (pills.length) {
+      let px = 245 + Math.min(maxW, c.measureText(l.name).width) + 14;
+      pills.forEach(([txt, bg, bd, fg]) => {
+        c.font = `800 22px ${BODY}`; const pw = c.measureText(txt).width + 22, ph = 32;
+        rr(px, y - 26, pw, ph, 7); c.fillStyle = bg; c.fill(); c.lineWidth = 2; c.strokeStyle = bd; c.stroke();
+        c.fillStyle = fg; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(txt, px + pw / 2, y - 10);
+        px += pw + 8;
+      });
+      c.textAlign = "left"; c.textBaseline = "alphabetic";
+    }
     if (l.move) text(l.move > 0 ? `▲${l.move}` : `▼${-l.move}`, 790, y, "700 @ " + BODY, 32, l.move > 0 ? "#4f7a2e" : WAX, "center");
     text(`${l.pts} pts`, W - 120, y, "700 @ " + BODY, 38, INK, "right");
     y += rowH;

@@ -318,7 +318,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   - Everyone else is drawn into a ring half the old size and can't leave it. Each army enters on its own castle's
     side, and the lords still standing are spread evenly round the ring.
   - Everyone is topped up to at least half health. Fallen heroes do not respawn.
-  - The last side standing wins; when time runs out, the side with the most health left.
+  - The last side standing wins, and eliminated lords place in reverse order of when their last fighter falls in the arena (ties on the same tick break by castle health, siege damage and hero kills); when time runs out, surviving sides rank above eliminated ones by health left plus damage dealt.
 
 ## Points
 
