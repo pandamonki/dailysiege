@@ -66,6 +66,24 @@ function wActivePairs(W, dayKey) {
   const raw = wCarriedPairs(W, dayKey); if (!breakV2For(dayKey) || !raw.length) return raw; const pb = wPrevBreaks(W, dayKey);
   return raw.filter(s => { const [a, b] = Array.isArray(s) ? s : String(s).split("|"); return !((pb[a] || []).includes(b) || (pb[b] || []).includes(a)); });
 }
+// Consecutive prior battles in this war where each active pair started and ended allied (server-computed, cannot be manipulated).
+function wPactAge(W, dayKey, week) {
+  const norm = s => (Array.isArray(s) ? s : String(s).split("|")).slice().sort().join("|");
+  const active = new Set(wActivePairs(W, dayKey).map(norm)), age = {};
+  if (!active.size) return age;
+  const prevDays = Object.keys(W.battles || {}).filter(k => k < dayKey && W.battles[k].week === week).sort().reverse();
+  active.forEach(pair => {
+    let n = 0;
+    for (const d of prevDays) {
+      const b = W.battles[d];
+      const start = new Set((b.pairs || []).map(norm)), end = new Set((b.pairsEnd || []).map(norm));
+      if (start.has(pair) && end.has(pair)) n++;
+      else break;
+    }
+    if (n > 0) age[pair] = n;
+  });
+  return age;
+}
 const wFeudsBefore = (W, dayKey, week) => Array.from(new Set(Object.keys(W.battles).filter(k => k < dayKey && W.battles[k].week === week).flatMap(k => W.battles[k].feuds || [])));
 // the Divine Rapier belongs to whoever carried it off the field last: nobody else may start a fight holding it
 function wRapierItems(W, items, uid, week, dayKey) {
@@ -156,16 +174,17 @@ function buildBattleInputs(W, dayKey, opts = {}) {
   const twist = wTwist(W, dayKey), offers = {}, picks = {};
   if (contractsFor(dayKey)) raw.forEach(({ uid, plan }) => { const o = wContractOffers(W, dayKey, uid); offers[uid] = o; const bot = W.players[uid] && W.players[uid].bot;
     const k = bot && !opts.test ? o[Math.floor(cxHash(dayKey + uid + "bot") * o.length)] : plan && plan.contract; if (k && o.includes(k)) picks[uid] = k; });
-  return { N: L.N, plans, pairs, transfers, final, mercs, feuds: plans.feuds, week, dayNo, lords: roster.length, ranks: rkm, twist, offers, picks };
+  const pactAge = wPactAge(W, dayKey, week);
+  return { N: L.N, plans, pairs, transfers, final, mercs, feuds: plans.feuds, pactAge, week, dayNo, lords: roster.length, ranks: rkm, twist, offers, picks };
 }
 const daySeed = dayKey => (+dayKey.replace(/-/g, "") % 1000003) * 7 + 13;
 
 // Fight the day's battle and build the record that is saved for it. `at` is the time to stamp on it.
 function fightDay(W, dayKey, at, opts) {
-  const { N: size, plans, pairs, transfers, final, mercs, feuds, week, dayNo, ranks, twist, offers, picks } = buildBattleInputs(W, dayKey, opts);
+  const { N: size, plans, pairs, transfers, final, mercs, feuds, pactAge, week, dayNo, ranks, twist, offers, picks } = buildBattleInputs(W, dayKey, opts);
   // ranks: the standings going into the day. They set the bounty on the top three, so the official fight and every replay must use the same ones.
-  const inputs = JSON.parse(JSON.stringify({ N: size, final: !!final, ultV2: ultV2For(dayKey), balV2: balV2For(dayKey), balV3: balV3For(dayKey), fairV1: fairV1For(dayKey), pickV1: pickV1For(dayKey), balV4: balV4For(dayKey), suddenV1: suddenV1For(dayKey), treesV1: treesV1For(dayKey), heroV3: heroV3For(dayKey), dayNo, ranks, ...(twist ? { twist } : {}), feuds: plans.feuds || [], plans: plans.map(p => Object.assign({}, p, { me: false })) })); // taken before the fight, which edits its plans as it goes
-  const res = runBattle(plans, daySeed(dayKey), { fast: true, N: size, finalDay: final, ultV2: ultV2For(dayKey), balV2: balV2For(dayKey), balV3: balV3For(dayKey), fairV1: fairV1For(dayKey), pickV1: pickV1For(dayKey), balV4: balV4For(dayKey), suddenV1: suddenV1For(dayKey), treesV1: treesV1For(dayKey), heroV3: heroV3For(dayKey), dayNo, ranks, twist });
+  const inputs = JSON.parse(JSON.stringify({ N: size, final: !!final, ultV2: ultV2For(dayKey), balV2: balV2For(dayKey), balV3: balV3For(dayKey), fairV1: fairV1For(dayKey), pickV1: pickV1For(dayKey), balV4: balV4For(dayKey), suddenV1: suddenV1For(dayKey), treesV1: treesV1For(dayKey), heroV3: heroV3For(dayKey), dayNo, ranks, ...(twist ? { twist } : {}), feuds: plans.feuds || [], ...(pactAge && Object.keys(pactAge).length ? { pactAge } : {}), plans: plans.map(p => Object.assign({}, p, { me: false })) })); // taken before the fight, which edits its plans as it goes
+  const res = runBattle(plans, daySeed(dayKey), { fast: true, N: size, finalDay: final, ultV2: ultV2For(dayKey), balV2: balV2For(dayKey), balV3: balV3For(dayKey), fairV1: fairV1For(dayKey), pickV1: pickV1For(dayKey), balV4: balV4For(dayKey), suddenV1: suddenV1For(dayKey), treesV1: treesV1For(dayKey), heroV3: heroV3For(dayKey), dayNo, ranks, twist, pactAge });
   const units = {}; res.tel.ents.filter(e => e.kind === "unit" && e.ref).forEach(e => { (units[e.pid] = units[e.pid] || {})[e.ref] = e.survived ? 1 : 0; });
   const doc = { week, day: dayNo, at, results: res.results.map(r => ({ pid: r.pid, place: r.place, points: r.points, ...(r.pts ? { pts: r.pts } : {}), kills: r.kills, ukills: r.ukills || 0, castles: r.castles, fellAt: r.fellAt ?? null, ...(r.treachery ? { treachery: r.treachery } : {}), ...(r.lone ? { lone: r.lone } : {}) })), units, pairs: pairs.map(p => p.join("|")), pairsEnd: res.pairsEnd, transfers,
     awards: res.awards, ...(res.rapier ? { rapier: res.rapier } : {}), ...(res.ultCast && res.ultCast.length ? { ults: Object.fromEntries(res.ultCast.map(p => [p, 1])) } : {}), ...(res.rapierEnd ? { rapierEnd: res.rapierEnd } : {}), gain: Object.fromEntries(Object.entries(res.lvl).map(([k, v]) => [k, v.gain])), xp: Object.fromEntries(Object.entries(res.lvl).map(([k, v]) => [k, v.xp])), gold: Object.fromEntries(res.results.map(r => [r.pid, r.gold])), team: !!res.team };

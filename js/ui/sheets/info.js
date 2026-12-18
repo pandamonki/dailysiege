@@ -155,7 +155,7 @@ function ptsParts(r) {
   if (!r) return [];
   const p = r.pts || null, out = [];
   const contract = (p && p.contract) || r.contract || 0;
-  const betray = (p && p.betray) || (r.treachery ? r.treachery * TREACHERY_PTS : 0);
+  const betray = p ? (p.betray || 0) : (r.treachery ? r.treachery * TREACHERY_PTS : 0);
   const hill = (p && p.hill) || 0;
   const place = p && p.place != null ? p.place : Math.max(0, (r.points || 0) - contract - betray - hill);
   if (place) out.push(`+${place} placement`);
@@ -340,6 +340,13 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.39: betrayal overhaul", date: "18 Dec", size: "large",
+    large: [
+      "Betrayal ambush & army escort: when betraying an alliance, your hero and Front army march together to plant bombs on each allied keep in turn, detonate them together, and immediately finish the castles.",
+      "Mutual target flip & alliance shatter: on detonation, the betrayer and betrayed allies immediately become each other's primary targets, and the entire alliance shatters afterwards so surviving allies must form a new group to regroup.",
+      "Duration-scaled betrayal points: each betrayed ally knocked out now awards +2 points plus +1 point for every consecutive prior day the alliance held (e.g. 4 pts on Day 3 for one ally, 8 pts for two), computed server-side from battle history.",
+      "Removed the permanent +20% feud damage bonus for the rest of the war (betrayers and victims still cannot ally again).",
+    ] },
   { v: "v1.38.3: Tavern label & guide updates", date: "18 Dec", size: "small",
     small: [
       "Kept the main game label as Tavern (reserving Jared's Tavern for the opening popup and push notification).",

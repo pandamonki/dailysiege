@@ -150,13 +150,37 @@ test("a betrayer who sets off the bomb is paid: 2 points per ally betrayed and a
   assert.ok(!off.results.some(x => x.treachery), "the old rules pay nothing");
   assert.ok(on.feudsNew.includes("a|b") && r.points >= 2, "the feud remains the price, the prize is 2 points per ally betrayed");
   assert.ok(r.gold > r0.gold, `a keeps a share of b's spoils (${r.gold} against ${r0.gold})`);
-  // alliance of 3: betraying both allies awards 2 points each (+4 total)
-  const trioSeed = [1, 2, 3, 4, 5, 6].find(s => run(true, s, true).results.find(x => x.pid === "a").treachery === 2);
-  assert.ok(trioSeed, "found a battle where both bombs in a 3-lord alliance went off");
-  const trioOn = run(true, trioSeed, true);
+  // alliance of 3 on Day 3 (held 2 prior days): hero plants bombs on both keeps, detonates together, kills betrayed allies for (2 + 2) = 4 pts each, and shatters the entire alliance (including b|c)
+  const runAged = (s) => {
+    const b = buildBattleInputs(world(ids), D1);
+    const a = b.plans.find(p => p.pid === "a"), bP = b.plans.find(p => p.pid === "b"), cP = b.plans.find(p => p.pid === "c"), dP = b.plans.find(p => p.pid === "d");
+    a.pacts = ["b", "c"]; bP.pacts = ["a", "c"]; cP.pacts = ["a", "b"]; dP.castleTier = 3;
+    // give a an assault force to finish the bombed keeps and d defenders so the 3v1 doesn't end early
+    const [ar, ac] = a.castle, [dr, dc] = dP.castle;
+    a.pieces = (a.pieces || []).concat([{ kind: "unit", id: "ak1", type: "knight", r: ar, c: ac }, { kind: "unit", id: "ak2", type: "knight", r: ar, c: ac }, { kind: "unit", id: "ak3", type: "ram", r: ar, c: ac }]);
+    dP.pieces = (dP.pieces || []).concat([{ kind: "unit", id: "dk1", type: "knight", r: dr, c: dc }, { kind: "unit", id: "dk2", type: "knight", r: dr, c: dc }]);
+    a.betray = { b: "At 0:00", c: "At 0:00" }; a.betrayAll = true;
+    return sim.get("runBattle")(b.plans, s, { fast: true, N: b.N, balV2: true, dayNo: 3, pactAge: { "a|b": 2, "a|c": 2 } });
+  };
+  const trioSeed = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find(s => { const r = runAged(s); return r.results.find(x => x.pid === "a").treachery === 2 && r.results.some(x => (x.pid === "b" || x.pid === "c") && x.fellAt != null); });
+  assert.ok(trioSeed, "found a battle where both bombs in a 3-lord alliance went off and killed at least one betrayed ally");
+  const trioOn = runAged(trioSeed);
   const tr = trioOn.results.find(x => x.pid === "a");
+  const killed = ["b", "c"].filter(id => trioOn.results.find(x => x.pid === id).fellAt != null).length;
   assert.equal(tr.treachery, 2, "both betrayed allies are counted");
-  assert.equal(tr.points, sim.get("placePts")(false, tr.place, ids.length) + 4, "betraying 2 allies in an alliance of 3 grants +4 points");
+  assert.equal(tr.pts.betray || 0, killed * 4, `day-3 betrayal awards 4 pts per betrayed ally killed (${killed} killed)`);
+  assert.ok(!trioOn.pairsEnd.includes("b|c"), "entire 3-lord alliance shatters on betrayal, including b|c");
+});
+
+test("wPactAge counts consecutive prior days held and resets on break (anti-abuse)", () => {
+  const W = world(ids), D2 = addDays(D1, 1), D3 = addDays(D1, 2), D4 = addDays(D1, 3);
+  W.battles[D1] = { week: D1, pairs: ["a|b"], pairsEnd: ["a|b"] };
+  W.battles[D2] = { week: D1, pairs: ["a|b"], pairsEnd: ["a|b"] };
+  assert.deepEqual(J(sim.get("wPactAge")(W, D3, D1)), { "a|b": 2 }, "day 3 of continuous alliance has age 2");
+  // if they broke on day 2 and re-allied on day 3, age resets to 1 on day 4 (not 3)
+  W.battles[D2] = { week: D1, pairs: [], pairsEnd: [] };
+  W.battles[D3] = { week: D1, pairs: ["a|b"], pairsEnd: ["a|b"] };
+  assert.deepEqual(J(sim.get("wPactAge")(W, D4, D1)), { "a|b": 1 }, "disband and re-ally resets consecutive streak");
 });
 
 // ----- sealed orders stay in effect until new ones are sealed -----
