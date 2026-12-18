@@ -19,7 +19,7 @@ const GUIDE = [
       hl: [
         ["Destroy enemy castles", "When a castle falls, that lord is knocked out (their remaining army keeps fighting without a base)."],
         ["Points by knock-out order", "First knocked out finishes last (1 pt). The longer your castle stands, the higher your place and points, plus a bonus for 1st."],
-        ["3-minute Sudden Death", "If more than one side still stands at 3:00, castles and towers sit out and all remaining armies are drawn into the centre ring to fight to the death (no hero respawns)."],
+        ["5-minute Sudden Death", "If more than one side still stands at 5:00, castles, towers, and armies from destroyed castles sit out while remaining armies fight in the centre ring (capped at 2 minutes, no hero respawns)."],
       ] },
     { t: "Each day", p: "Spend gold, place your army, level your hero, and pick your targets before sealing orders. Your army is permanent — fallen soldiers return at full health every day, and heroes respawn at your castle up to twice per battle." },
     { mode: "book", t: "Your screen", p: "Everything you need is on one screen.", shot: "plan",
@@ -37,13 +37,14 @@ const GUIDE = [
   { id: "hero", name: "Hero", pages: [
     { sel: '#cmdbar [data-act="openhero"]', act: ["openhero", "abilities"], ring: "#sheet .tabs", t: "Your hero", p: "Gains 3–4 levels per battle (1 skill point each). Spend 1 point in your base skill to unlock all three trees; ultimates open at level 12. Skills cast automatically." },
     { sel: "#shopbtn", act: ["shop"], ring: "#sheet .shopg", t: "The shop", p: "Tap Shop on the map edge to buy up to 6 hero items (tap an item to inspect or sell for half price). Watch for free item Gifts on Days 2 and 5." },
+    { sel: "#campbtn", act: ["opencamp"], ring: "#sheet .fb-tabs", t: "The Tavern", p: "Tap Tavern below Shop to wager gold in 25g steps on the Day Winner or First Knocked Out (revealed publicly before battle and paid out at the end), and hire mercenaries from Day 4." },
   ] },
   { id: "battle", name: "Battle", pages: [
     { sel: '#cmdbar [data-act="openorders"][data-v="ord"]', act: ["openorders", "ord"], ring: "#sheet .tabs", t: "Orders", p: "Strategy: pick 1–3 targets (after they fall, your Front marches on the lord above you) and a Front plan for how your army marches and fights. Combat: set Army temper and priorities. Rituals: arm your ultimate and weekly blessing." },
     { t: "The battleground", p: "The central hill is worth fighting for.", shot: "hill", keys: ["Heroes on the hill earn +25% gold and XP; holding it longest scores +1 point"] },
     { t: "Scoring", p: "Score points from knock-out placement, longest hill hold, betrayals, and daily contracts. Hero kills and castles razed pay bonus gold instead of points. Days 5–7 count 1.5× on placement and hill. Most points after seven days wins." },
-    { t: "The morning report", p: "Last night's results wait when you next open the game.", shot: "report",
-      keys: ["Your finish, points, gold, and hero levels gained", "Watch the replay, highlights, or share the day", "Every lord's results — tap one for details"] },
+    { t: "The morning report", p: "A spoiler-free prompt waits when you next open the game so you can watch the replay before seeing the scoreboard.", shot: "report",
+      keys: ["Watch the battle unspoiled, play highlights, or skip to the scoreboard", "Tavern payouts and full standings", "Every lord's results — tap one for details"] },
     { t: "Watching the battle", p: "Replay the battle or jump straight to highlights.", shot: "replay",
       keys: ["Camera follows your hero; tap any fighter or castle to inspect", "Play, pause, speed, or open stats and report"] },
   ] },
@@ -57,8 +58,8 @@ const GUIDE = [
       keys: ["Keep, Disband (takes effect next battle), or Betray one or all allies", "Pick when your hero bombs their keep for half its health"] },
     { t: "The lone wolf", p: "If only one lord stands outside all alliances, they gain a battle boost.", shot: "wolf",
       keys: ["Every active alliance", "Lords standing alone", "Lone Wolf bonus: +10% damage and health per allied lord"] },
-    { t: "Mercenary camp", p: "From Day 4, place a sealed bid on one mercenary band per day. Hired bands march out 10 seconds into battle.", shot: "camp",
-      keys: ["Today's new, stronger headliner group", "Regular groups for hire", "Your sealed bid (paid only if you win)"] },
+    { t: "The Tavern", p: "Open Tavern below Shop to place wagers every day and hire mercenaries from Day 4 onward.", shot: "camp",
+      keys: ["Betting: wager in 25g steps on Day Winner or First Knocked Out", "Public Tavern Book before battle and animated payouts at the end", "Mercenaries: sealed bids from Day 4 (hired bands march out 10 seconds in)"] },
   ] },
 ];
 const guidePages = mode => GUIDE.flatMap(c => c.pages.filter(p => !p.mode || p.mode === mode).map(p => Object.assign({ ch: c.id }, p)));

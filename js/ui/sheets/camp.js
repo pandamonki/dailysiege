@@ -155,18 +155,19 @@ function campSheet() {
     <button class="${tab === "betting" ? "on" : ""}" data-act="tvtab" data-v="betting">Betting${betsN ? ` (${betsN})` : ""}</button>
     <button class="${tab === "mercs" ? "on" : ""}" data-act="tvtab" data-v="mercs">Mercenaries${bidsN ? ` (${bidsN})` : ""}</button>
   </div>`;
-  return `<header><img alt="" src="icons/ui/tavern.webp"><div><h2>Jared's Tavern</h2><div class="sub">Drinks, wagers &amp; questionable company</div></div><span class="gchip"><i class="coin"></i>${avail()}</span><button class="x" data-act="close" aria-label="Close">✕</button></header>
+  return `<header><img alt="" src="icons/ui/tavern.webp"><div><h2>Tavern</h2><div class="sub">Betting &amp; mercenaries</div></div><span class="gchip"><i class="coin"></i>${avail()}</span><button class="x" data-act="close" aria-label="Close">✕</button></header>
     <div class="fb-tabs">${tabs}</div>
     <div class="body">${tab === "mercs" ? mercsTabHTML() : bettingTabHTML()}</div>`;
 }
 
-// One-time announcement popup when Jared's Tavern opens
-const TAVERN_OPEN_SEEN = "ds.jaredstavern.seen";
+// One-time announcement popup when Jared's Tavern opens (only marked seen when the user actually taps Visit or Close)
+const TAVERN_OPEN_SEEN = "ds.jaredstavern.seen.v2";
+function markTavernOpenSeen() { try { localStorage.setItem(TAVERN_OPEN_SEEN, "1"); } catch (e) {} }
 function tavernOpenDue() {
   try {
-    if (!S || S.lobbyPrep || localStorage.getItem(TAVERN_OPEN_SEEN)) return false;
-    localStorage.setItem(TAVERN_OPEN_SEEN, "1");
-    return true;
+    if (!S || S.lobbyPrep || (typeof inLobby === "function" && inLobby()) || (typeof noWarBoard === "function" && noWarBoard())) return false;
+    if (typeof isLive === "function" && isLive() && !LIVE.stateLoaded) return false;
+    return !localStorage.getItem(TAVERN_OPEN_SEEN);
   } catch (e) { return false; }
 }
 function tavernOpenSheet() {

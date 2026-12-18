@@ -347,9 +347,14 @@ const PATCHES = [
       "Duration-scaled betrayal points: each betrayed ally knocked out now awards +2 points plus +1 point for every consecutive prior day the alliance held (e.g. 4 pts on Day 3 for one ally, 8 pts for two), computed server-side from battle history.",
       "Removed the permanent +20% feud damage bonus for the rest of the war (betrayers and victims still cannot ally again).",
     ] },
+  { v: "v1.38.3: Tavern label & guide updates", date: "18 Dec", size: "small",
+    small: [
+      "Kept the main game label as Tavern (reserving Jared's Tavern for the opening popup and push notification).",
+      "Updated the tutorial wizard and in-game guide with the Tavern, Betting, 5-minute Sudden Death, and spoiler-free results.",
+    ] },
   { v: "v1.38.2: Jared's Tavern polish & betting odds", date: "18 Dec", size: "small",
     small: [
-      "Added the Jared's Tavern opening popup and admin broadcast push notification.",
+      "Added the Jared's Tavern opening popup (now only dismissed after you tap Visit or Close) and admin broadcast push notification.",
       "Matched the Tavern map button colour to the Shop button for a consistent look.",
       "Updated the Tavern betting market selector (Day Winner vs First Knocked Out) to a clear highlighted toggle.",
       "Tuned Tavern betting odds so the top 3 favourites pay 1.4×, 1.5×, and 1.6×, with 4th place at 2.0× scaling up to 6.0×.",
