@@ -340,6 +340,11 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.38.1: alliance privacy & What's New fix", date: "18 Dec", size: "small",
+    small: [
+      "Private same-day alliances stay anonymous when another alliance invites one of their members: the invite goes out once the sender's ally approves, and the invited lord can decline or accept and switch alliances before dusk.",
+      "What's New popup now only marks a release as seen after you tap Got it or open Full patch notes, so startup transitions no longer dismiss it prematurely.",
+    ] },
   { v: "v1.38: real-time alliances & public/private diplomacy", date: "18 Dec", size: "large",
     large: [
       "Real-time Alliance Houses: invites, declines, and 3rd-member approvals now resolve live during the planning window (including Day 1), auto-expiring conflicting proposals immediately.",
