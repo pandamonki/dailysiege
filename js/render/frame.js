@@ -44,6 +44,11 @@ function draw(t) {
   const bd = typeof lordBadges === "function" ? lordBadges : () => null;
   RIVALS.forEach(rv => items.push([rv.pos[0], () => drawCastle(rv.pos[0], rv.pos[1], rv.color, t, rivalLabel(rv), S.lists ? (bucketOf(rv.id) === "neutral" ? null : bucketOf(rv.id)) : null, null, rv.banner, rv.ctier || 1, bountyRank(rv.id), bd(rv.id))]));
   items.push([CASTLE[0], () => drawCastle(CASTLE[0], CASTLE[1], MY_COLOR, t, isLive() ? MY_NAME : "You", null, null, S.banner, S.castle || 1, bountyRank(isLive() ? LIVE.uid : "you"), bd(isLive() ? LIVE.uid : "you"))]);
+  if (SANTA_BOSS) items.push([CENTRE + .15, () => {
+    const selS = psel && psel.t === "santa";
+    if (selS) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.beginPath(); ctx.ellipse(MID, MID + ts * .22, ts * .46, ts * .2, 0, 0, 7); ctx.stroke(); }
+    drawSprite("santa", "#d62828", MID, MID + ts * .25, 1.25);
+  }]);
   if (!seeArmies() && isLive()) { // before the first battle every lord's hero stands guard beside their castle (yours too, until you place it yourself)
     const guard = (r, q, key, color) => { const dr = r < CENTRE ? 1 : -1, dq = q < CENTRE ? 1 : -1; items.push([r + dr + .1, () => drawFigure(key, color, r + dr, q + dq, true, 1, false, t, {})]); };
     RIVALS.forEach(rv => { if (rv.cls && CLASSES[rv.cls]) guard(rv.pos[0], rv.pos[1], "c-" + rv.cls, rv.color); });
@@ -56,8 +61,9 @@ function draw(t) {
   });
   const Wg = (ref, fn) => fn;
   Object.entries(S.place).forEach(([key, ref]) => {
-    const [r, q] = key.split(",").map(Number), ring = (sheet && sheet.id === ref) || sel === ref;
+    const [r, q] = key.split(",").map(Number), ring = (sheet && sheet.id === ref) || sel === ref || (psel && psel.id === ref);
     if (ref === "champ") items.push([r + .1, Wg(ref, () => drawFigure("c-" + S.cls, MY_COLOR, r, q, true, 1, true, t, { ring, name: myName(), lvl: level(), items: S.items }))]);
+    else if (isBuildingRef(ref)) { const bk = buildingKeyOf(ref); items.push([r + .18, Wg(ref, () => drawBuilding(r, q, bk, bTier(bk), MY_COLOR, t, ring))]); }
     else if (findUnit(ref)) { const u = findUnit(ref); items.push([r + .1, Wg(ref, () => drawFigure(u.type, MY_COLOR, r, q, false, u.hp ?? 1, true, t, { ring, lvl: u.lvl }))]); }
     else if (findWall(ref)) { const w = findWall(ref), mine = myWallTiles(); wallTiles(r, q, w.dir).forEach(([a, b]) => items.push([a + .2, Wg(ref, () => { drawWallTile(ctx, a, b, Math.min(3, S.castle || 1), 1, MY_COLOR, t, w.dir, wallLinks(mine, a, b)); if (ring) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.strokeRect(b * ts + 3, a * ts + ts * .2, ts - 6, ts * .66); } })])); }
     else if (findTrap(ref)) items.push([r, Wg(ref, () => {

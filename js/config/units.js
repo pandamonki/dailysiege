@@ -1,19 +1,20 @@
 // Soldiers and traps: shop data, battle stats, body sizes
 
 const UNITS = {
-  footman: { name: "Footman", cost: 120, hp: 380, atk: 13, note: "Tough blocker. Slows whatever it fights, and is hard to push past." },
-  bowman:  { name: "Bowman",  cost: 150, hp: 150,  atk: 16, note: "Ranged hero-hunter: +30% damage to heroes." },
-  knight:  { name: "Knight",  cost: 340, hp: 420, atk: 30, note: "Heavy armour. Slow." },
-  healer:  { name: "Cleric",  cost: 180, hp: 200,  atk: 10,  note: "Heals nearby units." },
-  raider:  { name: "Raider",  cost: 190, hp: 230, atk: 30, note: "Fast. Hits castles hard." },
-  mage:    { name: "Battle Mage", cost: 240, hp: 170, atk: 27, note: "Casts from a distance. Each bolt also splashes half its damage on enemies next to the target." },
-  sniper:  { name: "Dwarven Sniper", cost: 300, hp: 170, atk: 48, note: "Slow, deadly shots from very far away. Great against light targets and heroes, poor against heavy armour." },
-  ram:     { name: "Battering Ram", cost: 360, hp: 750, atk: 125, note: "Pushes slowly at castles and ignores soldiers. Hits castles hard, taking about 5 seconds to bring down a tier 1 castle, then moves on to the next one. Very tough.", engine: true },
-  cart:    { name: "Powder Cart", cost: 340, hp: 240, atk: 0, note: "Rolls very slowly at a castle and blows up, enough to flatten a tier 1 castle. The blast hurts every soldier nearby, friend or foe, and also goes off if the cart is destroyed.", engine: true },
-  tower:   { name: "Archer Tower Lv1", cost: 150, hp: 270, atk: 15, note: "A stationary defender. Upgrade it to Archer Tower Lv2.", tower: true, noUpgrade: true },
-  catapult: { name: "Catapult", cost: 360, hp: 450, atk: 110, note: "Very slow. Sets up two tiles from a castle, then hurls boulders at it. Hits castles hard from a distance, but cannot fight soldiers, so guard it.", engine: true },
+  footman:  { name: "Footman",        cost: 140, hp: 380, atk: 13, note: "Tough blocker. Slows whatever it fights, and is hard to push past." },
+  bowman:   { name: "Bowman",         cost: 170, hp: 150, atk: 16, note: "Ranged hero-hunter: +30% damage to heroes." },
+  knight:   { name: "Knight",         cost: 420, hp: 480, atk: 30, note: "Heavy armour. Slow." },
+  healer:   { name: "Cleric",         cost: 220, hp: 200, atk: 10, note: "Heals nearby units." },
+  spearman: { name: "Spear Thrower",  cost: 230, hp: 340, atk: 22, note: "Tanky short-ranged skirmisher. Hurls heavy javelins from behind a shield." },
+  raider:   { name: "Raider",         cost: 240, hp: 380, atk: 30, note: "Fast, tough melee raider. Hits castles hard." },
+  mage:     { name: "Battle Mage",    cost: 280, hp: 170, atk: 27, note: "Casts from a distance. Each bolt also splashes half its damage on enemies next to the target." },
+  sniper:   { name: "Dwarven Sniper", cost: 360, hp: 170, atk: 48, note: "Slow, deadly shots from very far away. Great against light targets and heroes, poor against heavy armour." },
+  ram:      { name: "Battering Ram",  cost: 440, hp: 750, atk: 125, note: "Pushes slowly at castles and ignores soldiers. Hits castles hard, taking about 5 seconds to bring down a tier 1 castle, then moves on to the next one. Very tough.", engine: true },
+  cart:     { name: "Powder Cart",    cost: 400, hp: 240, atk: 0, note: "Rolls very slowly at a castle and blows up, enough to flatten a tier 1 castle. The blast hurts every soldier nearby, friend or foe, and also goes off if the cart is destroyed.", engine: true },
+  tower:    { name: "Archer Tower Lv1", cost: 150, hp: 270, atk: 15, note: "A stationary defender. Upgrade it to Archer Tower Lv2.", tower: true, noUpgrade: true },
+  catapult: { name: "Catapult",       cost: 440, hp: 450, atk: 110, note: "Very slow. Sets up two tiles from a castle, then hurls boulders at it. Hits castles hard from a distance, but cannot fight soldiers, so guard it.", engine: true },
 };
-const UNIT_TIER = { tower: 1, footman: 1, bowman: 1, knight: 3, raider: 2, healer: 2, mage: 2, sniper: 3, ram: 3, cart: 3, catapult: 3 }; // castle tier that unlocks each soldier
+const UNIT_TIER = { tower: 1, footman: 1, bowman: 1, knight: 3, raider: 2, healer: 2, spearman: 2, mage: 2, sniper: 3, ram: 3, cart: 3, catapult: 3 }; // barracks tier that unlocks each soldier
 // Unit-type upgrades: two tactical tiers per recruitable unit type, applying to every soldier of that type (field, waves, and free wave Footmen).
 const UNIT_UPGRADES = {
   footman:  {
@@ -27,6 +28,10 @@ const UNIT_UPGRADES = {
   healer:   {
     t1: { name: "Twin Prayer", cost: 180, tier: 2, desc: "Heals 2 wounded allies per pulse instead of 1." },
     t2: { name: "Sanctuary Chorus", cost: 280, tier: 3, desc: "Heals 3 wounded allies and grants 15% damage reduction for 2s." },
+  },
+  spearman: {
+    t1: { name: "Barbed Javelins", cost: 200, tier: 2, desc: "Javelins slow targets 20% for 2s and deal +25% bonus damage to heroes." },
+    t2: { name: "Shield Wall Volley", cost: 320, tier: 3, desc: "+25% max health and take 20% less damage from ranged attacks." },
   },
   raider:   {
     t1: { name: "Torch & Plunder", cost: 180, tier: 2, desc: "+40% bonus damage to castles, walls, and towers." },
@@ -81,8 +86,9 @@ const UNIT_SIM = {
   footman: { range: 1.1, as: 1.0, spd: 1.4, armor: .25 },
   bowman:  { range: 1.8, as: 1.1, spd: 1.4, armor: 0, shot: "#f1e6c0" },
   knight:  { range: 1.1, as: 1.2, spd: 1.05, armor: .25 },
-  healer:  { range: 1.6, as: 1.2, spd: 1.3, armor: .05, heal: 30, shot: "#9cf09c" },
-  raider:  { range: 1.1, as: .9, spd: 2.2, armor: .05 },
+  healer:   { range: 1.6, as: 1.2, spd: 1.3, armor: .05, heal: 30, shot: "#9cf09c" },
+  spearman: { range: 1.45, as: 1.15, spd: 1.45, armor: .20, shot: "#d8c8a0" },
+  raider:   { range: 1.1, as: .9, spd: 2.2, armor: .05 },
   mage:    { range: 1.8, as: 1.7, spd: 1.3, armor: 0, shot: "#9fd8ff", splash: .5 },
   sniper:  { range: 2.0, as: 2.4, spd: 1.0, armor: .1, shot: "#ffd27a" },
   ram:     { range: 1.1, as: 1.25, spd: .8, armor: .1 },
@@ -91,10 +97,10 @@ const UNIT_SIM = {
   catapult: { range: 2.0, as: 3.5, spd: .5, armor: .05, rammer: 1 }, // sets up two tiles from a castle, then lobs a boulder every 3.5 seconds
 };
 
-const UNIT_TYPES = { tower: ["pierce", "heavy"], catapult: ["siege", "heavy"], footman: ["blade", "medium"], bowman: ["pierce", "light"], knight: ["blade", "heavy"], healer: ["magic", "light"], raider: ["siege", "medium"], mage: ["magic", "light"], sniper: ["precision", "medium"], ram: ["siege", "heavy"], cart: ["siege", "heavy"] };
+const UNIT_TYPES = { tower: ["pierce", "heavy"], catapult: ["siege", "heavy"], footman: ["blade", "medium"], bowman: ["pierce", "light"], knight: ["blade", "heavy"], healer: ["magic", "light"], spearman: ["pierce", "medium"], raider: ["siege", "medium"], mage: ["magic", "light"], sniper: ["precision", "medium"], ram: ["siege", "heavy"], cart: ["siege", "heavy"] };
 
-const BODY = { tower: [.4, 3.5], catapult: [.46, 4], footman: [.38, 3], guard: [.36, 2.6], militia: [.3, 1.5], knight: [.42, 4.5], raider: [.36, 2.2], mage: [.24, 1], sniper: [.28, 1.4], ram: [.46, 4.2], cart: [.42, 3.5], bowman: [.24, 1], healer: [.24, 1], wolf: [.26, 1.2],
-  "c-warrior": [.38, 3.2], "c-mage": [.26, 1.1], "c-archer": [.26, 1.1], "c-shaman": [.28, 1.3], "c-rogue": [.26, 1.1] };
+const BODY = { tower: [.4, 3.5], catapult: [.46, 4], footman: [.38, 3], guard: [.36, 2.6], militia: [.3, 1.5], knight: [.42, 4.5], spearman: [.34, 2.4], raider: [.36, 2.2], mage: [.24, 1], sniper: [.28, 1.4], ram: [.46, 4.2], cart: [.42, 3.5], bowman: [.24, 1], healer: [.24, 1], wolf: [.26, 1.2], skel_hero: [.28, 1.2], spirit: [.22, 0.8], santa: [.54, 6.5],
+  "c-warrior": [.38, 3.2], "c-mage": [.26, 1.1], "c-archer": [.26, 1.1], "c-shaman": [.28, 1.3], "c-rogue": [.26, 1.1], "c-paladin": [.38, 3.2], "c-necromancer": [.26, 1.1] };
 const bodyOf = e => BODY[e.key] || [.3, 1.5];
 
 // Towers: each one you own is upgraded on its own. Archer Tower Lv1, then Lv2 (needs a Fortress), then one of five level 3 branches (needs a Citadel).

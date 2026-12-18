@@ -179,6 +179,55 @@ function castleSprite(tier, color) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let col = g[y][x]; if (!col) { if ((g[y - 1] && g[y - 1][x]) || (g[y + 1] && g[y + 1][x]) || g[y][x - 1] || g[y][x + 1]) col = "#1e140c"; else continue; } c.fillStyle = col; c.fillRect(x, y, 1, 1); }
   return (CASTLE_SPR[id] = cv);
 }
+// Base buildings (Barracks, Blacksmith, Shop — Tiers 1-3) in the same pixel-art style as castles
+const BLDG_SPR = {}, BLDG_URL = {};
+function buildingSprite(key, tier, color) {
+  const t = Math.max(1, Math.min(3, tier || 1)), id = `${key}|${t}|${color}`;
+  if (BLDG_SPR[id]) return BLDG_SPR[id];
+  const W = 22, H = 20, g = Array.from({ length: H }, () => Array(W).fill(null));
+  const R = (x, y, w, h, c) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (g[j] && i >= 0 && i < W) g[j][i] = c; }, P = (x, y, c) => R(x, y, 1, 1, c);
+  const st = t === 1 ? "#8a623c" : "#a39d8f", dk = t === 1 ? "#5e3f22" : "#6f6a5f", lt = t === 1 ? "#a87a4e" : "#bdb7a9";
+  const roof = color, roofD = mixHex(color, "#000000", .38), gold = "#e2b33c", door = "#3e2714", fire = "#ff7a2a", glow = "#ffd34d";
+  // main hall body
+  R(3, 9, 16, 10, st); R(3, 9, 1, 10, lt); R(18, 9, 1, 10, dk); R(3, 18, 16, 1, dk);
+  if (key === "barracks") {
+    // pitched roof or battlements + weapon rack / spire
+    if (t === 1) { R(2, 6, 18, 3, roof); R(4, 4, 14, 2, roof); R(15, 6, 5, 3, roofD); R(1, 13, 2, 5, dk); P(1, 12, "#d0d6dc"); P(2, 12, "#d0d6dc"); }
+    else if (t === 2) { for (let x = 2; x < 20; x += 3) R(x, 6, 2, 3, lt); R(5, 4, 12, 3, roof); R(13, 4, 4, 3, roofD); R(4, 11, 2, 4, roof); R(16, 11, 2, 4, roof); }
+    else { R(2, 6, 18, 3, roof); R(4, 3, 6, 4, roof); R(6, 1, 2, 2, gold); R(11, 4, 7, 3, roof); R(3, 9, 16, 1, gold); P(10, 11, gold); P(12, 11, gold); P(11, 12, gold); }
+    R(9, 13, 4, 6, door); R(10, 12, 2, 1, door);
+  } else if (key === "blacksmith") {
+    // chimney + glowing forge hearth + anvil
+    R(14, 2, 4, 7, dk); R(14, 2, 1, 7, lt); P(15, 1, fire); P(16, 0, glow);
+    R(2, 6, 14, 3, roof); R(4, 4, 10, 2, roof); R(12, 6, 4, 3, roofD);
+    R(8, 13, 6, 6, "#2a1a10"); R(9, 14, 4, 4, fire); R(10, 15, 2, 2, glow); // roaring forge fire
+    R(4, 15, 3, 2, "#4a4e54"); R(5, 17, 1, 2, "#4a4e54"); // anvil
+    if (t === 3) { R(3, 9, 16, 1, gold); P(5, 11, glow); P(16, 11, glow); P(15, 2, gold); }
+  } else {
+    // Shop: striped awning (T1), gabled emporium (T2), domed bazaar (T3)
+    if (t === 1) { for (let x = 2; x < 20; x++) R(x, 6, 1, 4, x % 3 === 0 ? "#efe6cf" : roof); R(4, 12, 14, 2, "#6a4522"); R(5, 14, 4, 4, "#b88a4a"); R(13, 14, 4, 4, gold); }
+    else if (t === 2) { R(2, 6, 18, 3, roof); R(5, 3, 12, 3, roof); R(14, 6, 6, 3, roofD); R(5, 12, 3, 3, glow); R(14, 12, 3, 3, glow); R(9, 13, 4, 6, door); }
+    else { R(5, 3, 12, 5, roof); R(7, 1, 8, 2, roof); R(10, 0, 2, 1, gold); R(3, 8, 16, 1, gold); R(5, 12, 3, 3, "#8fd3ff"); R(14, 12, 3, 3, "#c9a0ff"); R(9, 13, 4, 6, door); P(11, 10, gold); }
+  }
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const c = cv.getContext("2d");
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let col = g[y][x]; if (!col) { if ((g[y - 1] && g[y - 1][x]) || (g[y + 1] && g[y + 1][x]) || g[y][x - 1] || g[y][x + 1]) col = "#1e140c"; else continue; } c.fillStyle = col; c.fillRect(x, y, 1, 1); }
+  return (BLDG_SPR[id] = cv);
+}
+function buildingURL(key, tier, color = MY_COLOR) {
+  const id = `${key}|${tier || 1}|${color}`;
+  if (BLDG_URL[id]) return BLDG_URL[id];
+  const s = buildingSprite(key, tier, color), cv = document.createElement("canvas"); cv.width = s.width * 3; cv.height = s.height * 3;
+  const cx = cv.getContext("2d"); cx.imageSmoothingEnabled = false; cx.drawImage(s, 0, 0, cv.width, cv.height);
+  return (BLDG_URL[id] = cv.toDataURL());
+}
+function drawBuilding(r, q, key, tier, color, t, ring) {
+  const cx = (q + .5) * ts, by = (r + .88) * ts, px = ts / 21, sp = buildingSprite(key, tier, color);
+  ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.beginPath(); ctx.ellipse(cx, by, ts * .46, ts * .13, 0, 0, 7); ctx.fill();
+  if (ring) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.beginPath(); ctx.ellipse(cx, by - ts * .08, ts * .48, ts * .2, 0, 0, 7); ctx.stroke(); }
+  const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(sp, cx - sp.width * px / 2, by - sp.height * px, sp.width * px, sp.height * px);
+  ctx.imageSmoothingEnabled = sm;
+}
 // a crown floating over the castle of a lord with a bounty on their head: gold for the board leader, then silver, then bronze
 const CROWN_TONE = { 1: ["#ffd34d", "#a87a10"], 2: ["#e4e8ec", "#7d858c"], 3: ["#d98b4a", "#7a4418"] };
 function drawCrown(cx, cy, s, rank, t) {

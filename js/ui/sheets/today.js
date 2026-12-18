@@ -12,6 +12,8 @@ function pracOffers() {
 function myOffers() { if (!S || !contractsOn()) return []; return isLive() ? wContractOffers(LIVE, liveClock().planDay, LIVE.uid) : pracOffers(); }
 const cxName = id => isLive() ? nameOf(id) : ((RIVALS.find(r => r.id === id) || {}).name || "A rival");
 const buyCost = k => myTwist() === "market" && !ITEMS[k].fixed ? Math.round(itemCost(k) * TWIST_MARKET / 5) * 5 : itemCost(k);
+const itemBoughtToday = k => { const b = S && S.itemBought && S.itemBought[k]; return !!(b && b.day === planDayTag()); };
+const itemRefund = k => { const b = S && S.itemBought && S.itemBought[k]; return b && b.day === planDayTag() && typeof b.paid === "number" ? b.paid : Math.floor(itemCost(k) / 2); };
 function contractPay(key, twist) { const k = contractParse(key); if (!k) return { pts: 0, gold: 0 }; const p = CONTRACT_PAY[k.c.tier]; return { pts: p.pts * (twist === "glory" ? 2 : 1), gold: p.gold * (twist === "goldrush" ? 2 : 1) }; }
 const TIER_NAME = { 1: "Easy", 2: "Hard", 3: "Rival" };
 

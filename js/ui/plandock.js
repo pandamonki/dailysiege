@@ -49,6 +49,16 @@ function planSrc(p) {
     const t = Math.max(1, Math.min(3, r.ctier || 1)), hp = BAL.castleHp * CASTLE_TIERS[t - 1].hp;
     return { m: { kind: "castle", ctier: t, maxhp: hp, hp, atk: 20, atype: "pierce", armour: "fortified", armor: .25, as: 1.5, range: 3, defences: {}, banner: r.banner }, color: r.color, who: r.name, title: `${r.name}'s ${CASTLE_TIERS[t - 1].name}`, role: r.cls ? `${CLASSES[r.cls].name} lord` : "Class unknown", ranks: {}, cd: none, rival: true };
   }
+  if (p.t === "building") {
+    const bk = buildingKeyOf(p.id), b = BUILDINGS[bk]; if (!b) return null;
+    const t = bTier(bk), hp = buildingHp(t), sp = (ic, v) => `<span>${ic} <b>${v}</b></span>`;
+    return { thing: true, stats: { bar: hp, html: sp("★", `Tier ${t}/3`) + sp("🛡", "Blocks paths") }, title: buildingName(bk, t), role: `${b.label} · ${b.short}`, color: MY_COLOR, img: typeof buildingURL === "function" ? buildingURL(bk, t, MY_COLOR) : `icons/ui/castle${t}.webp`, note: b.tiers[t - 1].note };
+  }
+  if (p.t === "santa") {
+    const d = curDayNo(), hp = 600 + 420 * d, atk = 16 + 8 * d, gold = 120 + 60 * d, tier = d <= 2 ? 1 : d <= 4 ? 2 : d <= 6 ? 3 : 4;
+    const sp = (ic, v) => `<span>${ic} <b>${v}</b></span>`;
+    return { thing: true, stats: { bar: hp, html: sp("⚔", atk) + sp("🪙", `+${gold}g`) + sp("🎁", `Tier ${tier} item`) }, title: "Santa on the Hill", role: `Day ${d} Neutral Boss`, color: "#d62828", img: typeof spriteURL === "function" ? spriteURL("santa", "#d62828") : "", note: "Slay Santa on the central hill to claim his gold bounty and a random item." };
+  }
   if (p.t === "wall" || p.t === "trap") {
     const w = p.t === "wall" ? findWall(p.id) : findTrap(p.id); if (!w) return null;
     if (p.t === "trap" && w.type === "tower") { // a tower fights like a soldier that never moves: show its health and stats the same way
@@ -71,6 +81,16 @@ function planActions(p, src) {
   if (p.t === "unit") { const u = findUnit(p.id), ut = unitUpTier(S.unitUp, u.type), nx = ut < 2 ? unitUpDef(u.type, ut + 1) : null, full = isSameDayUnit(u);
     return [A4("trainunit", p.id, null, "⬆", "Upgrades", false, nx ? `Open Upgrades for ${UNITS[u.type].name} (T${ut + 1} costs ${nx.cost} gold)` : `${UNITS[u.type].name} is fully upgraded`), A4("move", p.id, null, "✥", "Move", lk, "Move to another tile"), A4("bench", p.id, null, "⌂", "Barracks", lk, "Send back to the barracks"), A4("usellask", p.id, null, "🪙", full ? "Refund" : "Sell", lk, `${full ? "Full refund" : "Sell"} for ${unitSellPrice(u)} gold`)]; }
   if (p.t === "castle") { const nx = CASTLE_TIERS[ctNow()]; return [nx ? A4("castleup", null, null, "⬆", "Upgrade", lk || avail() < nx.cost, avail() < nx.cost ? `Upgrade to ${nx.name}: needs ${nx.cost} gold` : `Upgrade to ${nx.name} for ${nx.cost} gold`) : A4("opencastle", "keep", null, "⬆", "Max tier", true, "Fully upgraded"), A4("opencastle", "keep", null, UIIMG("base"), "Base", false, "Build and upgrade"), A4("opencastle", "recruit", null, UIIMG("army"), "Army", false, "Recruit and train")]; }
+  if (p.t === "building") {
+    const bk = buildingKeyOf(p.id), t = bTier(bk), nx = t < 3 ? BUILDINGS[bk].tiers[t] : null;
+    const openAct = bk === "barracks" ? A4("opencastle", "recruit", null, UIIMG("army"), "Recruit", false, "Open Barracks unit recruitment")
+      : bk === "blacksmith" ? A4("opencastle", "armoury", null, UIIMG("armoury"), "Forge", false, "Open Blacksmith gear and unit upgrades")
+      : A4("open", "shop", null, UIIMG("shop"), "Shop", false, "Open Hero Item Shop");
+    const upAct = nx ? A4("buildingup", bk, null, "⬆", `T${t + 1} · ${nx.cost}g`, lk || avail() < nx.cost, `Upgrade to ${nx.name} for ${nx.cost} gold`)
+      : A4("opencastle", "keep", null, "✓", "Max tier", true, "Fully upgraded");
+    return [openAct, upAct, A4("move", p.id, null, "✥", "Move", lk, "Move building to barricade or clear a path")];
+  }
+  if (p.t === "santa") return [];
   // defences: walls and towers stay where they stand (sell and rebuild to change them); traps can be moved. Selling takes a second tap.
   const sellAs = (act, gold) => PSELL === p.id ? A4(act, p.id, null, "✓", `Sure? +${gold}g`, lk, `Sell it for ${gold} gold`) : A4("psell", p.id, null, "🪙", "Sell", lk, `Sell for ${gold} gold`);
   if (p.t === "wall") return [sellAs("wsell", Math.floor(WALL_COST / 2))];

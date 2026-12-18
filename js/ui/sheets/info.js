@@ -340,6 +340,23 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.40: Week 2 — A Battle of Good & Evil", date: "18 Dec", size: "large",
+    large: [
+      "Added placeable Barracks, Blacksmith, and Shop buildings (Tiers 1–3) on an expanded map with wider base spacing; tap buildings on the map or in Base to open menus, upgrade tiers, or move them to barricade paths.",
+      "Rebalanced gold flow (450g start, 320g + 60g/day) and grouped the Item Shop into Tiers 1–4; added Tier 2 Spear Thrower, Mercenary Goblin Sapper Squad, and buffed Raider HP to 380 HP (Knight to 480 HP).",
+      "Added Santa on the Hill neutral boss (escalating gold bounty + random tiered item drop on kill) and temporary Christmas hats on all hero sprites.",
+      "Switched Tavern betting to a zero-inflation pari-mutuel pot where winners split losers' wagers, reduced the Guard zone to 5 tiles around the castle, and added rotating taunt collections plus per-rival taunts.",
+      "Rebalanced hero skill trees (nerfed Ancestral/Storm Shaman; buffed Tactician Warrior, Pyromancy Mage, Sniper/Trapper Archer, and Shadow Rogue), added Paladin and Necromancer classes (host-toggled off by default), and added an Early Battle Start toggle (4–8h cooldown, 6h default) when all human orders are sealed.",
+    ] },
+  { v: "v1.39: mid-war seat expansion & bot takeover", date: "18 Dec", size: "large",
+    large: [
+      "Hosts can now expand an active war up to 12 lords from Host settings, restructuring the map, remapping every lord's placed pieces to their new castle, and adding bots at the war's average hero level.",
+      "Invited friends can now take over any open bot seat mid-war from the Friends Game screen, starting at 0 points (last place) with the war's average hero level and cumulative gold for the current day.",
+    ] },
+  { v: "v1.38.4: full-price same-day item refunds", date: "18 Dec", size: "small",
+    small: [
+      "Items bought during the current planning phase now refund for the full price paid (including Market Day discounts); older items and free gifts still sell for half price.",
+    ] },
   { v: "v1.38.3: Tavern label & guide updates", date: "18 Dec", size: "small",
     small: [
       "Kept the main game label as Tavern (reserving Jared's Tavern for the opening popup and push notification).",

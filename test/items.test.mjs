@@ -29,9 +29,9 @@ test("survivor: records whether the hero lived to the end without adding extra l
   assert.ok(r.some(x => x.s), "someone survives in this battle"); assert.ok(r.every(x => x.d === 0), JSON.stringify(r));
 });
 
-test("bigger fields (MAP_V2): the map is 4 tiles larger and the field grows; earlier wars keep the old layout", () => {
+test("bigger fields (MAP_V2): the map is 6 tiles larger and the field grows; earlier wars keep the old layout", () => {
   const r = JSON.parse(sim.run(`JSON.stringify((() => { const a = seatLayout(8), b = seatLayout(8, true); return { a: a.N, b: b.N, za: [...zoneFor(a.castles[0], a.N, a.castles)].filter(k => { const [x, y] = k.split(",").map(Number); return !treeTile(x, y, 8, a.N); }).length, zb: zoneFor(b.castles[0], b.N, b.castles, true).size, v: [mapV2For("2026-11-16"), mapV2For("2026-11-23")] }; })())`));
-  assert.equal(r.a, 17); assert.equal(r.b, 21); assert.ok(r.zb > r.za + 5, `field ${r.za} -> ${r.zb}`); assert.deepEqual(r.v, [false, true]);
+  assert.equal(r.a, 17); assert.equal(r.b, 23); assert.ok(r.zb > r.za + 5, `field ${r.za} -> ${r.zb}`); assert.deepEqual(r.v, [false, true]);
 });
 test("siege engines (plans stamped siegeV1) batter down walls in their way", () => {
   const wh = st => sim.run(`(() => { const c = goldenCase(3), N0 = c.opts.N, pl = JSON.parse(JSON.stringify(c.plans));
@@ -47,12 +47,11 @@ test("bigger fields are equal: every lord in a war has the same number of tiles 
 });
 
 // Aura items v2 (plans stamped auraV2): late-game prices, no aura above 30%, Mender's Charms do not stack
-test("auraV2: the Banner, Iron Standard and Pipe are late-game items (400-500g before 18 Dec, +30% after)", () => {
+test("auraV2: the Banner, Iron Standard and Pipe are Tier 3 items (520-680g)", () => {
   for (const k of ["banner", "standard", "pipe"]) {
-    const cOld = sim.run(`itemCost(${JSON.stringify(k)}, "2026-12-17")`), c = sim.run(`itemCost(${JSON.stringify(k)})`), tier = sim.run(`ITEMS.${k}.tier`);
+    const c = sim.run(`itemCost(${JSON.stringify(k)})`), tier = sim.run(`ITEMS.${k}.tier`);
     assert.equal(tier, 3, `${k} tier`);
-    assert.ok(cOld >= 400 && cOld <= 500, `${k} old cost ${cOld}`);
-    assert.ok(c >= 520 && c <= 650, `${k} costs ${c}`);
+    assert.ok(c >= 520 && c <= 680, `${k} costs ${c}`);
   }
 });
 test("auraV2: no aura item is stronger than 30%", () => {

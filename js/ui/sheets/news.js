@@ -3,6 +3,17 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
+  { id: "1.40", size: "large", title: "Week 2: A Battle of Good & Evil", sub: "Placeable base buildings, 4-tier economy, Santa on the Hill, new units, and pari-mutuel betting", items: [
+    ["Placeable Barracks, Blacksmith & Shop", "Upgrade Barracks (units), Blacksmith (gear & unit upgrades), and Shop (hero items) across Tiers 1 to 3, place them on your expanded field to barricade paths, and tap any building to open its menu."],
+    ["Rebalanced 4-tier economy & new units", "Gold flow and unit prices now scale across four item tiers (grouped by tier in the Shop). Recruit the new Tier 2 Spear Thrower, hire the suicidal Goblin Sapper Squad in the Tavern, and enjoy tougher 380 HP Raiders."],
+    ["Santa on the Hill & festive hero hats", "Slay Santa guarding the central hill for an escalating gold bounty and a random tiered item drop, while every hero sports a seasonal Christmas hat."],
+    ["Pari-mutuel betting, 5-tile Guard & taunts", "Tavern winners now split the losing pot with zero gold inflation, Guard shrinks to 5 tiles around the keep, and you can build a rotating taunt collection plus custom per-rival taunts."],
+    ["Hero balance, new class toggles & early start", "Rebalanced existing hero trees, added Paladin and Necromancer (off by default in War Settings until ready), and added a host toggle to auto-start battles early once all orders are sealed with a 4 to 8 hour cooldown."],
+  ] },
+  { id: "1.39", size: "large", title: "What's new in v1.39", sub: "Mid-war seat expansion and friend bot takeover", items: [
+    ["Open more seats mid-war", "Hosts can now expand an active war up to 12 lords from Host settings. The map resizes cleanly, shifts everyone's defences and soldiers to their new castle, and inserts bots at the war's average hero level."],
+    ["Friends can replace bots mid-war", "Invited friends who join an active war can claim any open bot seat right away, starting at 0 points in last place with the war's average hero level and cumulative gold for that day."],
+  ] },
   { id: "1.38", size: "large", title: "What's new in v1.38", sub: "Tavern betting, real-time Alliance Houses, and Public/Private diplomacy", items: [
     ["New Tavern: Betting & Mercenaries", "A Tavern button now sits below Shop with two tabs: wager gold in 25g steps on the Day Winner or First Knocked Out (rank-based odds revealed publicly before battle, payouts at the end), and hire mercenaries from Day 4."],
     ["Real-time alliances", "Alliance invites, approvals, and declines now happen live during planning (including Day 1), so nobody wastes a turn on an unanswered or conflicting invite."],

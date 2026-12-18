@@ -155,6 +155,58 @@ const TREES = {
       TN("Dragon-Slayer Shot", "ultimate", "archer_ult", "A telegraphed bolt for 500 + attack x6, hurting the line behind it. Capped at half the target hero's health. Fires up to 8 tiles at a #1 target or bounty hero at 55% health or below (50% for other heroes), or in sudden death.", [], ["#e6e6c8", "arrow", "streak", 1.4, "t"]),
     ] },
   ],
+  paladin: [
+    { id: "lightbringer", name: "Lightbringer", role: "Holy auras", nodes: [
+      TN("Aura of Fanaticism", "passive", "warrior_a3", "Allies within 3 tiles gain +{0}% attack speed and +{1}% damage.", [[6, 10, 14, 18], [5, 8, 11, 14]]),
+      TN("Consecration", "trigger", "warrior_ult", "Ignites sacred ground (radius 2.2) for 4s, dealing {0} magic damage a second to enemies and healing allies for {1} a second.", [[18, 28, 38, 48], [10, 16, 22, 28]], ["#ffe082", "sunburst", "ring", 2.2], 12),
+      TN("Sanctuary Aura", "passive", "warrior_a2", "Allies within 3 tiles gain +{0}% magic resist.", [[8, 14]]),
+      TN("Radiant Devotion", "synergy", "shaman_a1", "While Consecration is active, your auras reach +1 tile and allies heal for {0}% of Consecration damage.", [[10, 16]]),
+      TN("Redemption", "passive", "shaman_a1", "Enemy deaths within 3 tiles heal you and the nearest wounded ally for 4% max health."),
+      TN("Eruption of Holy Fire", "ultimate", "warrior_ult", "A 6s radiant eruption (radius 3.5) burning enemies every second while healing allies 5% max health a second and granting crowd-control immunity.", [], ["#ffd34d", "sunburst", "nova", 3.5]),
+    ] },
+    { id: "hammerdin", name: "Hammerdin", role: "Blessed hammers", nodes: [
+      TN("Blessed Hammer", "passive", "warrior_a1", "Every 3rd attack spins a golden hammer within 2.2 tiles for {0}% attack as pure holy damage.", [[50, 75, 100, 125]]),
+      TN("Hammer Toss", "trigger", "warrior_a1", "Hurls a golden hammer (range 3.5) dealing {0} + attack x.7 damage and stunning for .8s.", [[60, 95, 130, 165]], ["#ffd34d", "sunburst", "burst", 1.3, "t"], 9),
+      TN("Vigor", "passive", "warrior_a3", "+{0}% move speed and +{1}% damage to foes struck by your hammers for 3s.", [[8, 15], [10, 18]]),
+      TN("Spiral Barrage", "synergy", "warrior_a1", "Hammer Toss bursts for {0} extra orbiting hammer wave(s) on impact.", [[1, 2]]),
+      TN("Zeal", "passive", "warrior_a1", "After casting any skill, your next 3 basic attacks strike 45% faster."),
+      TN("Judgment from Above", "ultimate", "warrior_ult", "Calls down a giant golden hammer from the sky (radius 2.6) dealing heavy holy damage, stunning 2s, and leaving a slowing holy crater for 4s.", [], ["#ffd34d", "meteor", "meteor", 2.6, "t"]),
+    ] },
+    { id: "aegis", name: "Aegis", role: "Holy protector", nodes: [
+      TN("Holy Shield", "passive", "warrior_a2", "+{0}% block chance (35% hit reduction) and +{1}% max health.", [[8, 14, 20, 26], [4, 7, 10, 13]]),
+      TN("Blessing of Protection", "trigger", "warrior_a2", "Shields the lowest-HP ally within 3.5 tiles (or self) for {0} for 5s and cleanses slows/roots.", [[90, 140, 190, 240]], ["#ffe96a", "shield", "shield", 1.2, "t"], 14),
+      TN("Retribution Aura", "passive", "warrior_a2", "Enemies attacking shielded allies take {0} holy damage back.", [[18, 30]]),
+      TN("Divine Intervention", "synergy", "warrior_a2", "When Blessing of Protection ends, it bursts in radius 2 to heal allies and damage foes for {0}% of its shield.", [[35, 55]]),
+      TN("Martyr's Vow", "passive", "warrior_a2", "Once per life below 20% health, become invulnerable for 2.5s and heal 20% max health."),
+      TN("Divine Sanctuary", "ultimate", "warrior_ult", "A 6s golden dome (radius 3.2): allies take 50% less damage, heal 4% a second, and melee attackers are blinded.", [], ["#ffe082", "shield", "shield", 3.2]),
+    ] },
+  ],
+  necromancer: [
+    { id: "deathlord", name: "Deathlord", role: "Undead legion", nodes: [
+      TN("Raise Dead", "passive", "shaman_a3", "Soldier deaths within 4 tiles have a {0}% chance to raise a Skeleton Warrior (max 4).", [[25, 40, 55, 70]]),
+      TN("Corpse Explosion", "trigger", "mage_a1", "Detonates necrotic energy around a wounded foe (radius 1.8) for {0} + attack x.5 magic damage.", [[55, 85, 115, 145]], ["#68e882", "skull", "burst", 1.8, "t"], 11),
+      TN("Skeletal Mastery", "passive", "shaman_a3", "Your raised skeletons gain +{0}% max health and +{1}% attack damage.", [[25, 50], [20, 35]]),
+      TN("Grave March", "synergy", "shaman_a3", "Each active undead grants +{0}% damage reduction and explodes on death for {1} magic damage.", [[4, 7], [30, 50]]),
+      TN("Bone Armor", "passive", "mage_a3", "Every 18s gain orbiting bone plates absorbing 18% of your max health."),
+      TN("Army of the Damned", "ultimate", "shaman_ult", "Resurrects 6 empowered Skeleton Warriors for 20s, stunning nearby foes 1s and empowering all undead with +30% speed and lifesteal.", [], ["#68e882", "skull", "nova", 2.8]),
+    ] },
+    { id: "soulweaver", name: "Soulweaver", role: "Spirits & curses", nodes: [
+      TN("Soul Bolt", "passive", "mage_a3", "Basic attacks apply Curse of Frailty (+{0}% damage taken for 4s) and heal {1} health.", [[6, 10, 14, 18], [3, 5, 7, 9]]),
+      TN("Wailing Banshee", "trigger", "mage_a3", "Sends a ghost wave (range 4) dealing {0} + attack x.5 magic damage and silencing for 1.2s.", [[50, 80, 110, 140]], ["#7fe0b8", "skull", "streak", 1.4, "t"], 12),
+      TN("Decrepify", "passive", "mage_a2", "Cursed enemies move and attack {0}% slower.", [[12, 22]]),
+      TN("Spirit Link", "synergy", "shaman_a3", "{0}% of damage dealt by your spirits heals you and nearby allies.", [[15, 25]]),
+      TN("Soul Siphon", "passive", "mage_a3", "When an enemy hero casts an ability within 4 tiles, blast them with a vengeful wisp."),
+      TN("Haunting Legion", "ultimate", "mage_ult", "Summons 5 phasing Vengeful Spirits for 8s that swarm enemy heroes and backliners, draining life and cutting healing by 50%.", [], ["#68e882", "skull", "swirl", 3.5]),
+    ] },
+    { id: "plaguebearer", name: "Plaguebearer", role: "Plague zombie", nodes: [
+      TN("Blighted Touch", "passive", "rogue_a3", "Attacks and spells infect foes with Rot ({0} magic DPS for 4s, spreads on death).", [[6, 10, 14, 18]]),
+      TN("Plague Cloud", "trigger", "rogue_a3", "Releases a toxic cloud (radius 2.2, 4s) dealing {0} DPS and cutting enemy armour 20%.", [[18, 28, 38, 48]], ["#7ad84a", "drop", "smoke", 2.2, "t"], 11),
+      TN("Undying Flesh", "passive", "warrior_a2", "+{0}% max health and +{1}% armour.", [[10, 18], [5, 10]]),
+      TN("Festering Wounds", "synergy", "rogue_a3", "Enemies inside Plague Cloud take +{0}% more damage from Rot and your attacks.", [[15, 25]]),
+      TN("Phylactery", "passive", "shaman_a3", "Once per battle upon lethal damage, linger invulnerable for 2s and revive at 25% health."),
+      TN("Abomination Form", "ultimate", "warrior_ult", "Transform for 10s into a hulking Plague Zombie: +60% max health, +40% melee cleave attacks, heavy lifesteal, Rot aura, and a plague blast on expiry.", [], ["#7ad84a", "skull", "pillar", 1.8]),
+    ] },
+  ],
 };
 
 // The base skill: one per class, the same whichever branch you grow. Three ranks, one point opens the branches. It is a short, small skill
@@ -165,6 +217,8 @@ const BASE_NODE = {
   rogue: TN("Flicker Strike", "trigger", "", "Steps behind the nearest enemy hero (else backline unit, else any enemy) within 1.5 tiles and strikes it for attack x{0}. Stealth is kept.", [[.8, 1.1, 1.4]], ["#9a6bd6", "dagger", "arc", 1, "t"], 10),
   mage: TN("Teleport", "trigger", "", "Teleports 1.5 tiles toward your castle (or to safe space away from enemies in sudden death) and shields you for {0}% max health for 3s. Casts itself when you are overwhelmed: 3+ enemies within 2 tiles, 20% of your health lost in 2s, or below 40% health with an enemy close.", [[6, 10, 14]], ["#b48cff", "blink", "burst", 1.2], 12),
   archer: TN("Piercing Shot", "trigger", "", "Fires an arrow through every enemy in a line for {0} + attack x.5 pierce damage. Casts itself when the arrow would hit 2+ enemies or an enemy hero.", [[20, 34, 48]], ["#e6e6c8", "arrow", "streak", 1, "t"], 8),
+  paladin: TN("Holy Light", "trigger", "", "Heals the most wounded ally within 2.5 tiles (or self) for {0} + attack x.6; if none are below 75% HP, smites the nearest enemy for the same holy damage.", [[55, 85, 115]], ["#ffe082", "sunburst", "heal", 1.4, "t"], 10),
+  necromancer: TN("Soul Harvest", "trigger", "", "Fires a necrotic bolt (range 3.5) for {0} + attack x.5 magic damage. If the target is below 40% HP or dies within 3s, raises a Skeleton Warrior.", [[35, 55, 75]], ["#68e882", "skull", "bolt", 1.2, "t"], 10),
 };
 Object.keys(BASE_NODE).forEach(cls => { BASE_NODE[cls].ic = `${cls}_base`; });
 // a node of a tree; bi 3 is the class's base skill
@@ -199,11 +253,11 @@ Object.keys(TREE_V2).forEach(cls => TREES[cls].forEach(tr => tr.nodes.forEach(n 
 // Skill rebalance with balance v5 (plans stamped balV5, battles from BAL_V5_FROM): measured with 600 bot wars a round (win rate by main tree).
 // Berserker and the Sniper were ahead, Pyromancy, Arcane, Storm, Shadow, Venom and Tactician behind. Nodes not listed keep their TREE_V2 values.
 const TREE_V5 = {
-  warrior: { "Taunting Shout": [[5, 8, 11, 14]], "Cleave": [[12, 20, 28, 36]], "Executioner's Whirlwind": [[5, 9, 13, 17]], "Bloodthirst": [[3, 5]], "Blood Rage": [[4, 7]], "Marching Cadence": [[10, 17, 24, 31]], "Command Banner": [[16, 26, 36, 46]], "Sapper Coordination": [[25, 40]] },
-  archer: { "Eagle Eye": [[.2, .35, .5, .65], [3, 6, 9, 12]], "Headshot": [[60, 105, 150, 195]], "Spike Trap": [[55, 90, 125, 160], [1.5, 2, 2.5, 3]] },
-  rogue: { "Ambush": [[50, 85, 120, 155], [1, 1.25, 1.5, 1.75]], "Poisoned Blades": [[3, 5, 7, 9], [15, 25, 35, 45]], "Vanish": [[8, 5]], "Smoke Bomb": [[3, 4.5]] }, // 27 Nov: less duel burst, more health and armour (CHAMP_V5)
-  mage: { "Fireball": [[65, 105, 145, 185]], "Frost Nova": [[55, 85, 115, 145], [1.5, 2, 2.5, 3]], "Arcane Mastery": [[.4, .6, .8, 1], [10, 15, 20, 25]], "Disrupt": [[1, 1.6, 2.2, 2.8], [45, 70, 95, 120]], "Mana Shield": [[25, 40]], "Empowered Synergies": [[30, 45], [15, 25]] },
-  shaman: { "Grounding Totem": [[7, 12, 17, 22], [6, 11, 16, 21]], "War Drum Pulse": [[15, 24], [8, 14]], "Static Surge": [[5, 9, 13, 17], [30, 45, 60, 75]], "Chain Lightning": [[3, 4, 4, 5], [60, 100, 140, 180]] },
+  warrior: { "Taunting Shout": [[5, 8, 11, 14]], "Cleave": [[12, 20, 28, 36]], "Executioner's Whirlwind": [[5, 9, 13, 17]], "Bloodthirst": [[3, 5]], "Blood Rage": [[4, 7]], "Marching Cadence": [[10, 17, 24, 31]], "Command Banner": [[22, 34, 46, 58]], "Inspiring Presence": [[20, 34]], "Sapper Coordination": [[25, 40]] },
+  archer: { "Eagle Eye": [[.2, .35, .5, .65], [3, 6, 9, 12]], "Headshot": [[85, 140, 195, 250]], "Spike Trap": [[75, 115, 155, 195], [1.5, 2, 2.5, 3]], "Net Shot": [[1.4, 2.2]] },
+  rogue: { "Ambush": [[70, 115, 160, 205], [1, 1.25, 1.5, 1.75]], "Poisoned Blades": [[3, 5, 7, 9], [15, 25, 35, 45]], "Vanish": [[8, 5]], "Smoke Bomb": [[3.5, 5.0]] },
+  mage: { "Ignite": [[9, 14, 19, 24]], "Fireball": [[80, 125, 170, 215]], "Frost Nova": [[55, 85, 115, 145], [1.5, 2, 2.5, 3]], "Arcane Mastery": [[.4, .6, .8, 1], [10, 15, 20, 25]], "Disrupt": [[1, 1.6, 2.2, 2.8], [45, 70, 95, 120]], "Mana Shield": [[25, 40]], "Empowered Synergies": [[30, 45], [15, 25]] },
+  shaman: { "Grounding Totem": [[7, 12, 17, 22], [6, 11, 16, 21]], "War Drum Pulse": [[15, 24], [8, 14]], "Static Surge": [[5, 9, 13, 17], [25, 38, 50, 62]], "Chain Lightning": [[3, 4, 4, 5], [50, 82, 114, 146]], "Spirit Leech": [[3, 5, 7, 9]], "Ancestral Grasp": [[30, 52, 74, 96]] },
 };
 Object.keys(TREE_V5).forEach(cls => TREES[cls].forEach(tr => tr.nodes.forEach(n => { if (TREE_V5[cls][n.name]) n.w5 = TREE_V5[cls][n.name]; })));
 // which values the screens show: the coming battle's (live wars before SKILLS_V2_FROM show the old ones; practice always the new)
@@ -215,11 +269,13 @@ TREE_ART_CLASSES.forEach(cls => TREES[cls].forEach((tr, bi) => tr.nodes.forEach(
 
 // base heroes for skill-tree battles (hp, attack, armour, magic resist, range, attack speed, speed)
 const CHAMP_V3 = {
-  warrior: { hp: 760, atk: 28, armor: .28, mres: 0,   range: 1.1, as: 1.0, spd: 1.7 },
-  shaman:  { hp: 540, atk: 25, armor: .18, mres: .10, range: 1.6, as: 1.1, spd: 1.6, shot: "#8fd3ff" },
-  archer:  { hp: 500, atk: 26, armor: .05, mres: 0,   range: 2.0, as: .9,  spd: 1.9, shot: "#f1e6c0" },
-  mage:    { hp: 420, atk: 29, armor: 0,   mres: .20, range: 1.8, as: 1.2, spd: 1.6, shot: "#ff8a2a" },
-  rogue:   { hp: 480, atk: 30, armor: .08, mres: .05, range: 1.1, as: .8,  spd: 2.0 }, // the quickest hero, a little ahead of the Archer (1.9)
+  warrior:     { hp: 760, atk: 28, armor: .28, mres: 0,   range: 1.1, as: 1.0, spd: 1.7 },
+  shaman:      { hp: 540, atk: 25, armor: .18, mres: .10, range: 1.6, as: 1.1, spd: 1.6, shot: "#8fd3ff" },
+  archer:      { hp: 500, atk: 26, armor: .05, mres: 0,   range: 2.0, as: .9,  spd: 1.9, shot: "#f1e6c0" },
+  mage:        { hp: 420, atk: 29, armor: 0,   mres: .20, range: 1.8, as: 1.2, spd: 1.6, shot: "#ff8a2a" },
+  rogue:       { hp: 480, atk: 30, armor: .08, mres: .05, range: 1.1, as: .8,  spd: 2.0 },
+  paladin:     { hp: 640, atk: 25, armor: .22, mres: .12, range: 1.1, as: 1.05, spd: 1.65 },
+  necromancer: { hp: 450, atk: 24, armor: .04, mres: .18, range: 1.9, as: 1.15, spd: 1.55, shot: "#68e882" },
 };
 
 // balance v5 (plans stamped balV5): base stats changed from CHAMP_V3. The warrior was ahead of every other class, the mage and rogue behind.

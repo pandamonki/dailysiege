@@ -66,6 +66,13 @@ function makeTreeKit(X) {
     if (c === "archer") { if (rk(e, 0, 0)) { e.range += V(e, 0, 0, 0); e.dmgV3 = 1 + V(e, 0, 0, 1) / 100; } if (rk(e, 1, 0)) { e.spd *= 1 + V(e, 1, 0, 0) / 100; e.dodge.melee = V(e, 1, 0, 1) / 100; } }
     if (c === "rogue") { if (rk(e, 2, 0)) e.dodge.all = V(e, 2, 0, 0) / 100; }
     if (c === "mage") { if (rk(e, 2, 0)) { e.range += V(e, 2, 0, 0); e.reachBonus = V(e, 2, 0, 0); } if (rk(e, 2, 3)) e.cdScale = 1 - V(e, 2, 3, 1) / 100; }
+    if (c === "paladin") {
+      if (rk(e, 1, 2)) e.spd *= 1 + V(e, 1, 2, 0) / 100;
+      if (rk(e, 2, 0)) { e.maxhp *= 1 + V(e, 2, 0, 1) / 100; e.holyBlock = V(e, 2, 0, 0) / 100; }
+    }
+    if (c === "necromancer") {
+      if (rk(e, 2, 2)) { e.maxhp *= 1 + V(e, 2, 2, 0) / 100; e.armor = Math.min(.75, (e.armor || 0) + V(e, 2, 2, 1) / 100); }
+    }
     e.kc = [];
     for (let bi = 0; bi < 3; bi++) if (rk(e, bi, 5)) e.kc.push([bi, 5]);
     for (let bi = 0; bi < 3; bi++) [1, 2].forEach(i => { if (rk(e, bi, i) && TREES[c][bi].nodes[i].kind === "trigger") e.kc.push([bi, i]); });
@@ -117,6 +124,29 @@ function makeTreeKit(X) {
       if (e.br && e.br.until < now) e.br = null;
       if (e.br) as += e.br.n * V(e, 1, 3, 0) / 100;
       if (e.avatar && e.avatar < now) e.avatar = 0;
+    }
+    if (c === "paladin") {
+      if (e.zealLeft > 0) as += .45;
+      if (e.holyFireUntil > now && X.tickN(10)) {
+        aoe(e.x, e.y, 3.5, "#ffd34d", .5);
+        foes(e, e.x, e.y, 3.5).forEach(o => deal(e, o, 42 + e.atk * .55, { aoe: 1, big: 1, atype: "magic", ab: "Eruption of Holy Fire" }));
+        friendsNear(e.pid, e.x, e.y, 3.5).concat([e]).forEach(o => { if (live(o) && o.kind !== "castle") { heal(o, o.maxhp * .05, true, e, "Eruption of Holy Fire"); setFx(o, "ccimm", 1.2); } });
+      }
+      if (rk(e, 0, 0) && X.tickN(10)) {
+        const ar = (e.consecUntil > now && rk(e, 0, 3)) ? 4 : 3;
+        friendsNear(e.pid, e.x, e.y, ar).concat([e]).forEach(o => { if (live(o) && o.kind !== "castle") setFx(o, "palafan", 1.2, V(e, 0, 0, 0) / 100); });
+      }
+    }
+    if (c === "necromancer") {
+      if (rk(e, 0, 4) && !(e.nextBoneArmor > now)) { e.nextBoneArmor = now + 18; addShield(e, e.maxhp * .18, 10); }
+      if (e.zombieUntil > 0 && now >= e.zombieUntil) {
+        e.zombieUntil = 0; e.key = "c-necromancer"; e.range = CHAMP_V3.necromancer.range; e.zombieBonus = 0;
+        aoe(e.x, e.y, 2.4, "#7ad84a", .7);
+        foes(e, e.x, e.y, 2.4).forEach(o => deal(e, o, 90 + e.atk, { aoe: 1, big: 1, atype: "magic", ab: "Abomination Form" }));
+      }
+      if (e.zombieUntil > now && X.tickN(10)) {
+        foes(e, e.x, e.y, 2.0).forEach(o => deal(e, o, 24 + e.atk * .3, { aoe: 1, dot: 1, atype: "magic", ab: "Abomination Form" }));
+      }
     }
     if (c === "rogue") {
       if (e.stealth && rk(e, 0, 0)) ms += V(e, 0, 0, 0) / 100;
@@ -187,6 +217,11 @@ function makeTreeKit(X) {
       if (src.cls === "shaman" && src.tr && rk(src, 0, 2) && (fxv(tgt, "slow") || fxv(tgt, "asdown"))) m *= 1 + V(src, 0, 2, 0) / 100;
       if (src.cls === "rogue" && src.tr && rk(src, 2, 2) && tgt.tgt === src) m *= 1 + V(src, 2, 2, 0) / 100;
       if (src.cls === "archer" && src.tr && rk(src, 1, 3) && (fxv(tgt, "root") || fxv(tgt, "slow"))) m *= 1 + V(src, 1, 3, 2) / 100;
+      if (src.cls === "paladin" && src.tr && rk(src, 1, 2) && fxv(tgt, "hammered")) m *= 1 + V(src, 1, 2, 1) / 100;
+      if (src.pid != null && src.kind !== "castle") { const pal = heroOf(src.pid, "paladin", 0, 0); if (pal && d(pal, src) <= ((pal.consecUntil > now && rk(pal, 0, 3)) ? 4 : 3)) m *= 1 + V(pal, 0, 0, 1) / 100; }
+      if (src.zombieBonus) m *= 1.4;
+      if (fxv(tgt, "curse")) m *= 1 + fxv(tgt, "curse");
+      if (fxv(tgt, "plaguevuln")) m *= 1 + fxv(tgt, "plaguevuln");
       for (const b of banners) { if (!allied(src.pid, b.pid) || hyp(src.x - b.x, src.y - b.y) > b.r) continue;
         if (b.focus === tgt && tgt.kind !== "castle") m *= 1 + b.dmg;
         if (tgt.kind === "castle" && b.sap) m *= 1 + b.sap; }
@@ -201,7 +236,7 @@ function makeTreeKit(X) {
     if (src && src.range >= 2 && !o.aoe && domes.length) for (const dm of domes) if (allied(dm.pid, tgt.pid) && hyp(tgt.x - dm.x, tgt.y - dm.y) <= dm.r) { m *= .4; break; }
     if (!ph) {
       let mr = (tgt.mres || 0) + fxv(tgt, "mresbuf");
-      if (tgt.pid != null && tgt.kind !== "castle") { const am = heroOf(tgt.pid, "mage", 2, 0); if (am && d(am, tgt) <= 3.5) mr += V(am, 2, 0, 1) / 100; }
+      if (tgt.pid != null && tgt.kind !== "castle") { const am = heroOf(tgt.pid, "mage", 2, 0); if (am && d(am, tgt) <= 3.5) mr += V(am, 2, 0, 1) / 100; const palS = heroOf(tgt.pid, "paladin", 0, 2); if (palS && d(palS, tgt) <= 3) mr += V(palS, 0, 2, 0) / 100; }
       if (totems.length && tgt.kind !== "totem") for (const tt of totems) if (!tt.dead && tt.gt && allied(tt.pid, tgt.pid) && d(tt, tgt) <= 2.5 && tt.owner && rk(tt.owner, 1, 3)) { mr += V(tt.owner, 1, 3, 1) / 100; break; }
       if (src && src.cls === "mage" && src.tr && rk(src, 2, 3) && isAb) mr *= 1 - V(src, 2, 3, 0) / 100;
       m *= 1 - mr;
@@ -242,6 +277,13 @@ function makeTreeKit(X) {
     if (tgt.cls === "rogue" && rk(tgt, 2, 4) && !tgt.rolled && tgt.hp > 0 && tgt.hp / tgt.maxhp < .3 && src) {
       tgt.rolled = true; hide(tgt, 1.5, false); const dd = d(tgt, src) || 1; tgt.x += (tgt.x - src.x) / dd * EVASIVE_ROLL_R; tgt.y += (tgt.y - src.y) / dd * EVASIVE_ROLL_R; txt(tgt, "Evasive Roll", "#d6c2ff"); X.abRec(tgt, "Evasive Roll").casts++; }
     if (tgt.cls === "mage" && rk(tgt, 1, 4) && !tgt.snapUsed && tgt.hp > 0 && tgt.hp / tgt.maxhp < .35) { tgt.snapUsed = true; tgt.cds["1.1"] = 0; txt(tgt, "Cold Snap", "#9fd8ff"); }
+    if (tgt.cls === "paladin" && rk(tgt, 2, 4) && !tgt.martyrUsed && tgt.hp > 0 && tgt.hp / tgt.maxhp < .2) { tgt.martyrUsed = true; setFx(tgt, "invuln", 2.5); heal(tgt, tgt.maxhp * .2, false, tgt, "Martyr's Vow"); txt(tgt, "Martyr's Vow", "#ffe082"); }
+    if (tgt.cls === "necromancer" && rk(tgt, 2, 4) && !tgt.phylUsed && tgt.hp <= 0) { tgt.phylUsed = true; tgt.hp = Math.max(1, tgt.maxhp * .25); setFx(tgt, "invuln", 2.0); txt(tgt, "Phylactery", "#68e882"); }
+    if (tgt.holyBlock && src && !o.aoe && rng() < tgt.holyBlock) { heal(tgt, dmg * .35, true, tgt, "Holy Shield"); }
+    if (src && !o.reflected && live(src) && src.kind !== "castle" && shieldAmt(tgt) > 0) {
+      const pal = heroOf(tgt.pid, "paladin", 2, 2);
+      if (pal && d(pal, tgt) <= 4) deal(pal, src, V(pal, 2, 2, 0), { aoe: 1, reflected: 1, atype: "magic", ab: "Retribution Aura" });
+    }
   }
   function onDealt(src, tgt, dmg, o) {
     if (src.cad) src.cad = 0;
@@ -262,6 +304,27 @@ function makeTreeKit(X) {
     const bd = v.dots.find(x => x.key === "burn" && x.until > now && x.src && x.src.tr && !x.src.dead && rk(x.src, 0, 2));
     if (bd) { const m = bd.src; if (!(m.icd.comb && m.icd.comb.t === Math.floor(now) && m.icd.comb.n >= 3)) { m.icd.comb = { t: Math.floor(now), n: (m.icd.comb && m.icd.comb.t === Math.floor(now) ? m.icd.comb.n : 0) + 1 };
       withAb("Combustion", () => { aoe(v.x, v.y, 1, "#ff8a2a", .4); foes(m, v.x, v.y, 1).forEach(o => deal(m, o, V(m, 0, 2, 0), { aoe: 1, big: 1 })); }); } }
+    // Paladin Redemption & Necromancer Raise Dead trigger on nearby deaths
+    if (v.kind === "unit" || v.kind === "summon") {
+      order.forEach(pid => {
+        const pal = heroOf(pid, "paladin", 0, 4);
+        if (pal && hostile(pid, v.pid) && d(pal, v) <= 3 && !(pal.icd.redemp > now)) {
+          pal.icd.redemp = now + 1;
+          heal(pal, pal.maxhp * .04, true, pal, "Redemption");
+          const aw = minBy(friendsNear(pid, pal.x, pal.y, 3).filter(o => o !== pal && live(o) && o.hp < o.maxhp), o => o.hp / o.maxhp);
+          if (aw) heal(aw, aw.maxhp * .04, true, pal, "Redemption");
+        }
+        const nec = heroOf(pid, "necromancer", 0, 0);
+        if (nec && v.key !== "skel_hero" && d(nec, v) <= 4 && !(nec.icd.raise > now) && rng() < V(nec, 0, 0, 0) / 100) {
+          nec.icd.raise = now + 2;
+          raiseSkeleton(nec, v.x, v.y, 12, false);
+        }
+      });
+    }
+    if (v.key === "skel_hero" && v.owner && live(v.owner) && rk(v.owner, 0, 3)) {
+      aoe(v.x, v.y, 1.4, "#68e882", .4);
+      foes(v.owner, v.x, v.y, 1.4).forEach(o => deal(v.owner, o, V(v.owner, 0, 3, 1), { aoe: 1, atype: "magic", ab: "Grave March" }));
+    }
     if (!k || !k.tr || k.kind !== "champ") { // soldiers killing near a Blood Rage warrior
       if (src && src.kind === "unit") { const w = heroOf(src.pid, "warrior", 1, 3); if (w && src.range < 1.5 && d(w, src) <= 3) rage(w); }
       return; }
@@ -301,6 +364,21 @@ function makeTreeKit(X) {
     if (c === "rogue" && rk(e, 1, 0)) { addPoison(e, o, 1); e.psn = (e.psn || 0) + 1; // every 2nd hit the poison spreads a stack to the nearest other enemy within 1.5 tiles
       if (e.psn % 2 === 0) { const n = minBy(foes(e, o.x, o.y, 1.5).filter(x => x !== o && x.kind !== "castle" && live(x)), x => d(x, o) * 1e3 + x.id); if (n) { shot(o, n, "#7ad84a", 1); addPoison(e, n, 1); } } }
     if (c === "archer" && rk(e, 0, 2) && rng() < V(e, 0, 2, 0) / 100) { const x = minBy(foes(e, o.x, o.y, 2).filter(q => q !== o), q => d(q, o)); if (x) { shot(o, x, "#f1e6c0", 2); deal(e, x, e.atk * .5, { aoe: 1 }); } }
+    if (c === "paladin") {
+      if (e.zealLeft > 0) e.zealLeft--;
+      if (rk(e, 1, 0)) { e.hcnt = (e.hcnt || 0) + 1; if (e.hcnt % 3 === 0) withAb("Blessed Hammer", () => spawnHammerWave(e, e.x, e.y, e.atk * V(e, 1, 0, 0) / 100)); }
+    }
+    if (c === "necromancer") {
+      if (rk(e, 1, 0)) { setFx(o, "curse", 4, V(e, 1, 0, 0) / 100); heal(e, V(e, 1, 0, 1), true, e, "Soul Bolt"); if (rk(e, 1, 2)) { const sl = V(e, 1, 2, 0) / 100; setFx(o, "slow", 4, sl); setFx(o, "asdown", 4, sl); } }
+      if (rk(e, 2, 0) && o.kind !== "castle") {
+        const dps = V(e, 2, 0, 0), old = o.dots.find(x => x.key === "rot" && x.src === e);
+        if (old) { old.until = T() + 4; old.dps = Math.max(old.dps, dps); } else o.dots.push({ dps, until: T() + 4, src: e, key: "rot", ab: "Blighted Touch" });
+      }
+      if (e.zombieBonus) {
+        heal(e, dealt * .25, true, e, "Abomination Form");
+        foes(e, o.x, o.y, 1.3).filter(x => x !== o).forEach(x => deal(e, x, e.atk * .45, { aoe: 1, ab: "Abomination Form" }));
+      }
+    }
     return dealt;
   }
   function ambush(e, o) {
@@ -605,9 +683,9 @@ function makeTreeKit(X) {
   };
   FN["archer.2.1"] = (e, r) => {
     const h = foes(e, e.x, e.y, 2).find(o => o.kind === "champ"); if (!h) return false;
-    const dmg = (V(e, 2, 1, 0) + e.atk * 2) * 1.5, cdTot = cdOf(e, 2, 1), key = "2.1"; setFx(e, "aim", 1.2);
-    ev({ ty: "warn", x: h.x, y: h.y, r: .8, c: "#e6e6c8", dur: 1.2 });
-    pending.push({ ab: "Headshot", at: +(T() + 1.2).toFixed(2), fn: () => {
+    const dmg = (V(e, 2, 1, 0) + e.atk * 2) * 1.5, cdTot = cdOf(e, 2, 1), key = "2.1"; setFx(e, "aim", .8);
+    ev({ ty: "warn", x: h.x, y: h.y, r: .8, c: "#e6e6c8", dur: .8 });
+    pending.push({ ab: "Headshot", at: +(T() + .8).toFixed(2), fn: () => {
       if (e.dead) return; if (h.dead || d(e, h) > 2.5 || !X.vis(h, e)) { e.cds[key] -= cdTot / 2; txt(e, "Lost", "#ccc"); return; }
       shot(e, h, "#e6e6c8", 3); deal(e, h, dmg, { aoe: 1, big: 1, crit: 1, pierce: rk(e, 2, 3) ? V(e, 2, 3, 0) / 100 : 0 });
       if (live(h)) { setFx(h, "silence", 1); if (rk(e, 2, 3)) X.addDot(h, e, h.maxhp * .02, 5, "bleed"); if (rk(e, 2, 2)) setFx(h, "vuln", 6, V(e, 2, 2, 0) / 100); } } });
@@ -691,6 +769,162 @@ function makeTreeKit(X) {
     if (!best || !worth(best.l.hit)) return false;
     const { ux, uy, hit } = best.l, dm = V(e, 3, 0, 0) + e.atk * .5;
     ev({ ty: "shot", x1: e.x, y1: e.y - .35, x2: e.x + ux * rg, y2: e.y + uy * rg - .35, c: "#e6e6c8", w: 3 }); hit.forEach(q => deal(e, q, dm, { aoe: 1, big: 1 })); return { x: best.o.x, y: best.o.y };
+  };
+  // ---- Paladin skills & ultimates ----
+  function spawnHammerWave(e, x, y, dmg) {
+    aoe(x, y, 2.2, "#ffd34d", .55);
+    foes(e, x, y, 2.2).forEach(o => { deal(e, o, dmg, { aoe: 1, big: 1, atype: "pure" }); if (live(o)) setFx(o, "hammered", 3, 1); });
+  }
+  FN["paladin.3.0"] = e => { // Holy Light: heal wounded ally (<75% HP) or smite nearby enemy
+    const allies = friendsNear(e.pid, e.x, e.y, 2.5).concat([e]).filter(o => live(o) && o.kind !== "castle" && o.hp / o.maxhp < .75);
+    const amt = V(e, 3, 0, 0) + e.atk * .6;
+    if (allies.length) {
+      const t = minBy(allies, o => o.hp / o.maxhp);
+      if (t !== e) shot(e, t, "#ffe082", 3);
+      heal(t, amt, false, e, "Holy Light");
+      if (rk(e, 1, 4)) e.zealLeft = 3;
+      return { x: t.x, y: t.y };
+    }
+    const f = minBy(foes(e, e.x, e.y, 2.5), o => d(o, e)); if (!f) return false;
+    shot(e, f, "#ffe082", 3); deal(e, f, amt, { aoe: 1, big: 1, atype: "magic" });
+    if (rk(e, 1, 4)) e.zealLeft = 3;
+    return { x: f.x, y: f.y };
+  };
+  FN["paladin.0.1"] = e => { // Consecration
+    const fs = foes(e, e.x, e.y, 2.4); if (!fs.length) return false;
+    const dps = V(e, 0, 1, 0), hps = V(e, 0, 1, 1);
+    e.consecUntil = T() + 4;
+    if (rk(e, 1, 4)) e.zealLeft = 3;
+    addZone(e, { x: e.x, y: e.y, r: 2.2, dur: 4, every: 1, c: "#ffe082", k: "consec", fn: () => {
+      let tot = 0;
+      foes(e, e.x, e.y, 2.2).forEach(o => { deal(e, o, dps, { aoe: 1, dot: 1, atype: "magic" }); tot += dps; });
+      const extra = rk(e, 0, 3) ? tot * V(e, 0, 3, 0) / 100 : 0;
+      friendsNear(e.pid, e.x, e.y, 2.2).concat([e]).forEach(o => { if (live(o) && o.kind !== "castle") heal(o, hps + extra * .25, true, e, "Consecration"); });
+    } });
+    return { x: e.x, y: e.y };
+  };
+  FN["paladin.0.5"] = e => { // Ultimate: Eruption of Holy Fire
+    const fs = foes(e, e.x, e.y, 3.5); if (!X.sd() && fs.length < 3 && !fs.some(o => o.kind === "champ") && e.hp / e.maxhp > .55) return false;
+    e.holyFireUntil = T() + 6;
+    aoe(e.x, e.y, 3.5, "#ffd34d", .9);
+    return { x: e.x, y: e.y };
+  };
+  FN["paladin.1.1"] = e => { // Hammer Toss
+    const fs = foes(e, e.x, e.y, 3.5); if (!fs.length) return false;
+    const t = fs.find(o => o.kind === "champ") || minBy(fs, o => d(o, e));
+    const dmg = V(e, 1, 1, 0) + e.atk * .7;
+    shot(e, t, "#ffd34d", 4); deal(e, t, dmg, { aoe: 1, big: 1, atype: "pure" });
+    if (live(t)) { cc(t, "stun", .8); setFx(t, "hammered", 3, 1); }
+    if (rk(e, 1, 3)) { const n = Math.round(V(e, 1, 3, 0)); for (let k = 0; k < n; k++) spawnHammerWave(e, t.x, t.y, e.atk * .65); }
+    if (rk(e, 1, 4)) e.zealLeft = 3;
+    return { x: t.x, y: t.y };
+  };
+  FN["paladin.1.5"] = e => { // Ultimate: Judgment from Above (Giant Golden Hammer)
+    const fs = foes(e, e.x, e.y, 4.5); if (!fs.length) return false;
+    const t = fs.find(o => o.kind === "champ") || minBy(fs, o => d(o, e));
+    const x = t.x, y = t.y;
+    ev({ ty: "warn", x, y, r: 2.6, c: "#ffd34d", dur: 1.0 });
+    pending.push({ ab: "Judgment from Above", at: +(T() + 1.0).toFixed(2), fn: () => {
+      if (e.dead) return;
+      aoe(x, y, 2.6, "#ffd34d", 1.0);
+      foes(e, x, y, 2.6).forEach(o => { deal(e, o, 220 + e.atk * 2.5, { aoe: 1, big: 1, atype: "pure" }); if (live(o)) cc(o, "stun", 2.0); });
+      addZone(e, { x, y, r: 2.4, dur: 4, every: 1, c: "#ffe082", fn: () => {
+        foes(e, x, y, 2.4).forEach(o => { deal(e, o, 35, { aoe: 1, dot: 1, atype: "magic" }); if (live(o)) setFx(o, "slow", 1.2, .4); });
+      } });
+    } });
+    return { x, y };
+  };
+  FN["paladin.2.1"] = e => { // Blessing of Protection
+    const allies = friendsNear(e.pid, e.x, e.y, 3.5).concat([e]).filter(o => live(o) && o.kind !== "castle" && o.hp / o.maxhp < .85);
+    if (!allies.length) return false;
+    const t = minBy(allies, o => o.hp / o.maxhp), amt = V(e, 2, 1, 0);
+    addShield(t, amt, 5); delete t.fx.slow; delete t.fx.root;
+    if (rk(e, 2, 3)) {
+      const pct = V(e, 2, 3, 0) / 100;
+      pending.push({ ab: "Divine Intervention", at: +(T() + 5).toFixed(2), fn: () => {
+        if (!live(t)) return;
+        aoe(t.x, t.y, 2.0, "#ffe96a", .5);
+        friendsNear(e.pid, t.x, t.y, 2.0).concat([t]).forEach(o => { if (live(o) && o.kind !== "castle") heal(o, amt * pct, true, e, "Divine Intervention"); });
+        foes(e, t.x, t.y, 2.0).forEach(o => deal(e, o, amt * pct, { aoe: 1, atype: "magic", ab: "Divine Intervention" }));
+      } });
+    }
+    if (rk(e, 1, 4)) e.zealLeft = 3;
+    return { x: t.x, y: t.y };
+  };
+  FN["paladin.2.5"] = e => { // Ultimate: Divine Sanctuary
+    const allies = friendsNear(e.pid, e.x, e.y, 3.2); if (!X.sd() && allies.length < 2 && e.hp / e.maxhp > .5) return false;
+    domes.push({ pid: e.pid, x: e.x, y: e.y, r: 3.2, until: T() + 6 });
+    addZone(e, { x: e.x, y: e.y, r: 3.2, dur: 6, every: 1, c: "#ffe082", fn: () => {
+      friendsNear(e.pid, e.x, e.y, 3.2).concat([e]).forEach(o => { if (live(o) && o.kind !== "castle") { heal(o, o.maxhp * .04, true, e, "Divine Sanctuary"); setFx(o, "physred", 1.2, .35); } });
+      foes(e, e.x, e.y, 3.2).forEach(o => { if (live(o) && (o.range || 1.1) < 1.5) setFx(o, "blind", 1.2, .4); });
+    } });
+    return { x: e.x, y: e.y };
+  };
+  // ---- Necromancer skills & ultimates ----
+  function raiseSkeleton(e, x, y, life, strong) {
+    const aliveSk = ents.filter(o => !o.dead && o.pid === e.pid && o.key === "skel_hero");
+    if (!strong && aliveSk.length >= 4) return null;
+    const hm = rk(e, 0, 2) ? 1 + V(e, 0, 2, 0) / 100 : 1, am = rk(e, 0, 2) ? 1 + V(e, 0, 2, 1) / 100 : 1;
+    const hp = Math.round((strong ? 220 : 135) * hm), atk = Math.round((strong ? 24 : 15) * am);
+    const sk = add({ pid: e.pid, kind: "summon", key: "skel_hero", x, y, hp, maxhp: hp, atk, range: 1.1, as: .95, spd: strong ? 2.1 : 1.7, armor: .1, atype: "blade", armour: "light", owner: e, life: T() + (life || 12), healOwner: strong ? .2 : 0 });
+    return sk;
+  }
+  FN["necromancer.3.0"] = e => { // Soul Harvest
+    const fs = foes(e, e.x, e.y, 3.5); if (!fs.length) return false;
+    const t = minBy(fs, o => o.hp / o.maxhp);
+    shot(e, t, "#68e882", 3); deal(e, t, V(e, 3, 0, 0) + e.atk * .5, { aoe: 1, big: 1, atype: "magic" });
+    if (t.dead || t.hp / t.maxhp <= .4) raiseSkeleton(e, t.x, t.y, 12, false);
+    return { x: t.x, y: t.y };
+  };
+  FN["necromancer.0.1"] = e => { // Corpse Explosion
+    const fs = foes(e, e.x, e.y, 3.5); if (!fs.length) return false;
+    const t = minBy(fs, o => o.hp / o.maxhp);
+    const dm = V(e, 0, 1, 0) + e.atk * .5;
+    aoe(t.x, t.y, 1.8, "#68e882", .7);
+    foes(e, t.x, t.y, 1.8).forEach(o => deal(e, o, dm, { aoe: 1, big: 1, atype: "magic" }));
+    return { x: t.x, y: t.y };
+  };
+  FN["necromancer.0.5"] = e => { // Ultimate: Army of the Damned
+    const fs = foes(e, e.x, e.y, 4.5); if (!X.sd() && !fs.length) return false;
+    aoe(e.x, e.y, 2.8, "#68e882", .9);
+    foes(e, e.x, e.y, 2.8).forEach(o => cc(o, "stun", 1.0));
+    for (let k = 0; k < 6; k++) {
+      const a = k * Math.PI / 3;
+      raiseSkeleton(e, e.x + dcos(a) * 1.1, e.y + dsin(a) * 1.1, 20, true);
+    }
+    return { x: e.x, y: e.y };
+  };
+  FN["necromancer.1.1"] = e => { // Wailing Banshee
+    const fs = foes(e, e.x, e.y, 4.0); if (!fs.length) return false;
+    const t = fs.find(o => o.kind === "champ") || minBy(fs, o => d(o, e));
+    const dm = V(e, 1, 1, 0) + e.atk * .5;
+    shot(e, t, "#7fe0b8", 4);
+    foes(e, t.x, t.y, 1.4).forEach(o => { deal(e, o, dm, { aoe: 1, big: 1, atype: "magic" }); if (live(o)) cc(o, "silence", 1.2); });
+    return { x: t.x, y: t.y };
+  };
+  FN["necromancer.1.5"] = e => { // Ultimate: Haunting Legion (Summon 5 phasing Spirits)
+    const fs = foes(e, e.x, e.y, 5.0); if (!X.sd() && !fs.length) return false;
+    for (let k = 0; k < 5; k++) {
+      const a = k * 2 * Math.PI / 5;
+      add({ pid: e.pid, kind: "summon", key: "spirit", x: e.x + dcos(a) * .9, y: e.y + dsin(a) * .9, hp: 160, maxhp: 160, atk: Math.round(22 + e.atk * .4), range: 1.4, as: .85, spd: 2.5, armor: .2, atype: "magic", armour: "light", owner: e, life: T() + 8, healOwner: rk(e, 1, 3) ? V(e, 1, 3, 0) / 100 : .15, shot: "#68e882" });
+    }
+    return { x: e.x, y: e.y };
+  };
+  FN["necromancer.2.1"] = e => { // Plague Cloud
+    const fs = foes(e, e.x, e.y, 3.5); if (!fs.length) return false;
+    const t = minBy(fs, o => d(o, e)), x = t.x, y = t.y, dps = V(e, 2, 1, 0);
+    addZone(e, { x, y, r: 2.2, dur: 4, every: 1, c: "#7ad84a", fn: () => {
+      foes(e, x, y, 2.2).forEach(o => { deal(e, o, dps, { aoe: 1, dot: 1, atype: "magic" }); if (live(o) && rk(e, 2, 3)) setFx(o, "plaguevuln", 1.5, V(e, 2, 3, 0) / 100); });
+    } });
+    return { x, y };
+  };
+  FN["necromancer.2.5"] = e => { // Ultimate: Abomination Form (Transform into Giant Zombie)
+    const fs = foes(e, e.x, e.y, 4.0); if (!X.sd() && !fs.length && e.hp / e.maxhp > .6) return false;
+    e.zombieUntil = T() + 10; e.zombieBonus = 1; e.key = "c-zombie"; e.range = 1.25;
+    const bonusHp = e.maxhp * .6; e.maxhp += bonusHp; e.hp = Math.min(e.maxhp, e.hp + bonusHp);
+    setFx(e, "ccimm", 10);
+    aoe(e.x, e.y, 2.0, "#7ad84a", .8);
+    return { x: e.x, y: e.y };
   };
   return { setup, postSetup, onRespawn, cast, react, tick, world, basic, stealthTarget, mul, blocked, absorb, redirect, dodgeChance, onDodge, onDamaged, onDealt, onKill, goldMul, wallMul, totemTick, trapFire, shieldAmt, standGround, zones, totems, banners, addShield };
 }

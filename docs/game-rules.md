@@ -46,21 +46,26 @@ practice games always stamp all of them (`js/sim/plans.js`).
 
 - The war's lords are locked when registration closes (game config `roster`, written by the server, `lockRoster` in
   `functions/lib/resolve.js`): everyone registered at that moment, bots included. Every battle of that war uses that list
-  (`wRoster` in `js/net/world.js`), so the count cannot change mid-war; only a lord the host removes drops out. Wars from
-  before the lock work it out from each player's sign-up record. A day that passes with fewer than two lords is recorded
+  (`wRoster` in `js/net/world.js`), and only a lord the host removes drops out.
+- **Expanding a war mid-game & replacing bots:** While a war is under way, the host can open more seats (up to 12) from Host settings (`expandWar` in `functions/lib/bots.js`). Expanding restructures the map, keeps existing lords in their seat order, shifts their placed soldiers, walls, towers, traps, and buildings to their new castle coordinates, and inserts bot lords at the war's average hero level. Any invited friend who is not yet in the war can then claim an open bot seat (`claimBotSeat`), starting at 0 points (last place) with the war's average hero level and average cumulative gold for the current day. Earlier days' replays keep their original map snapshot.
+- Wars from before the lock work it out from each player's sign-up record. A day that passes with fewer than two lords is recorded
   (`skipDays`) and the game says so, instead of waiting for a battle. The host's Resolve now opens a Battle check showing
   what the phone and the server each see.
 - Battles are saved by date, and from a game's second war as `date~wN`, so a war played with testing skips can never
   clash with the next war's dates. The game reads both and shows one war at a time.
 - Bot lords each have their own hero class, spread across the classes before any repeats.
 
-## Gold
+## Gold & Base Buildings
 
-- Starting gold of 400 on day 1; base pay of 280 gold after day 1, growing 40 a day (280, 320, 360, 400, 440, 480); castle tiers add 90 (Fortress) or 170 (Citadel) a day
-  (`js/config/balance.js`). Kill spoils, contracts, dowries and the bottom-of-the-board catch-up (175–375 gold) come on top.
-- **Same-day unit refunds and Reset plan:** Soldiers recruited during the current planning phase refund for 100% of their purchase price (soldiers from earlier days sell for 25%). A **Reset plan** button on the bottom right of the map reverts all unsealed planning-phase changes (purchases, upgrades, skill points, placements, and orders) back to the start of the current planning phase.
-- Castle tiers: Castle, Fortress (100 gold), Citadel (200 gold). Higher tiers give more castle health and unlock
-  stronger soldiers, gear and tower upgrades.
+- Starting gold of 450 on day 1; base pay of 320 gold after day 1, growing 60 a day (320, 380, 440, 500, 560, 620); castle tiers add 110 (Fortress) or 220 (Citadel) a day (`js/config/balance.js`). Kill spoils, Santa bounties, contracts, dowries and the bottom-of-the-board catch-up (175–375 gold) come on top.
+- **Same-day refunds and Reset plan:** Soldiers and items bought during the current planning phase refund for 100% of their purchase price. A **Reset plan** button on the bottom right of the map reverts all unsealed planning-phase changes back to the start of the current planning phase.
+- **Placeable Base Buildings (Tiers 1–3):** Every lord manages four tiered structures, with **Barracks**, **Blacksmith**, and **Shop** placed directly on the expanded deployment field (acting as destructible barricades in battle, rebuilding free each day, and opening their own menus when tapped or via Base):
+  - **Castle** (Castle 0g / Fortress 200g / Citadel 420g): castle HP, daily gold income, walls, castle defences, and Tower Lv2/Lv3 unlocks.
+  - **Barracks** (Wooden Barracks 0g / Stone Garrison 180g / Grand Warhall 380g): unlocks recruitable Unit Tiers 1, 2, and 3.
+  - **Blacksmith** (Timber Forge 0g / Stone Foundry 180g / Runic Smithy 380g): unlocks Armoury gear tiers and Unit-Type Upgrades.
+  - **Shop** (Merchant Stall 0g / Timber Emporium 180g / Arcane Bazaar 380g): unlocks Hero Item Shop Tiers 1–4 (grouped by tier tabs in Shop; T2 generally affordable days 2–3, T3 days 4–5, T4 days 6–7).
+- **Santa on the Hill:** Neutral boss guarding the central hill every battle (HP and ATK scale by day 1–7). The lord who lands the killing blow earns `120 + 60 × day` gold plus a deterministic random item matching the day's tier (or its gold value if all 6 slots are full).
+- **Early Battle Start:** Hosts can enable **Early battle start** in War Settings so a day's battle begins automatically once all active human lords seal orders, subject to a configurable minimum gap (4, 6, or 8 hours; 6 hours default) between battles.
 
 ## Soldiers
 
@@ -322,8 +327,8 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 ## Screens
 
 - **Tavern (Betting & Mercenaries):** Accessible via the Tavern icon below Shop from Day 1 (`js/config/bets.js`, `js/ui/sheets/camp.js`).
-  - **Betting:** Wager in 25g steps (no cap beyond available gold) on **Day Winner** and/or **First Knocked Out** (cannot bet on yourself to be knocked out first). Odds are 2.5× on Day 1; from Day 2 onward, the top 3 favourites pay `1.4×`, `1.5×`, and `1.6×`, 4th pays `2.0×`, and underdogs scale up to `6.0×`. All wagers are revealed publicly on the pre-battle replay screen, and winning payouts settle at the end of the battle.
-  - **Mercenaries:** Before Day 4 the tavern has no mercenaries in town yet; from Day 4 onward, mercenaries drawn by the bloodshed stay at the tavern offering sealed-bid hire.
+  - **Betting (Pari-Mutuel):** Wager in 25g steps on **Day Winner** and/or **First Knocked Out** (cannot bet on yourself to be knocked out first). Winners in each market split the losing pot proportionally to their stake (zero gold inflation; if no losers exist, stakes are refunded).
+  - **Mercenaries:** Before Day 4 the tavern has no mercenaries in town yet; from Day 4 onward, mercenaries (including the suicidal **Goblin Sapper Squad**) stay at the tavern offering sealed-bid hire.
 
 - Watch replay and Highlights: the battle is fought again on the phone, which takes about a second, so it is done in the background while the
   report is on screen and kept for the button. If it is not ready, a "Preparing the battle…" note appears at once while it runs.

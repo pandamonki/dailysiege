@@ -40,7 +40,7 @@ service cloud.firestore {
     function unchanged(keys) { return !request.resource.data.diff(resource.data).affectedKeys().hasAny(keys); }
     function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
     // fields only the server may set: the day being planned and the instants orders lock
-    function serverFields() { return ['planDay', 'nextLockAt', 'nextPlanDay', 'lockAfter', 'clockWar', 'startDate', 'resolvedAt', 'remindedFor', 'testSkew', 'hall', 'roster', 'skipDays']; }
+    function serverFields() { return ['planDay', 'nextLockAt', 'nextPlanDay', 'lockAfter', 'clockWar', 'startDate', 'resolvedAt', 'remindedFor', 'testSkew', 'hall', 'roster', 'skipDays', 'earlyReadyAt']; }
 
     // ---- site ----
     // The first person to sign in after the site is deployed claims it.
@@ -94,7 +94,11 @@ service cloud.firestore {
           && d.lockHour is int && d.lockHour >= 0 && d.lockHour <= 23
           && d.inviteCode is string && d.inviteCode.size() >= 8 && d.inviteCode.size() <= 64
           && d.get('maxPlayers', 8) is int && d.get('maxPlayers', 8) >= 2 && d.get('maxPlayers', 8) <= 12
-          && d.get('publicAlliances', false) is bool;
+          && d.get('publicAlliances', false) is bool
+          && d.get('autoStart', false) is bool
+          && d.get('autoStartGapH', 6) is int && d.get('autoStartGapH', 6) >= 4 && d.get('autoStartGapH', 6) <= 8
+          && d.get('allowPaladin', false) is bool
+          && d.get('allowNecromancer', false) is bool;
       }
 
       // "I hold the invite." Created by showing the game's current invite code; removed by leaving or being removed by the host.

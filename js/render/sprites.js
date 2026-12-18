@@ -3,17 +3,25 @@
 // ================= sprites (procedural pixel art) =================
 const C = { s: "#e7b98a", e: "#2a1a10", m: "#b9c0c7", g: "#e2b33c", w: "#8a5a2b", l: "#4a3a2a", t: "#efe6cf", x: "#efe6cf", bt: "#3a2a1c", h: "#5a3a1e", fe: "#d8c25a" };
 const SPECS = {
-  "c-warrior": { a: "#8b2f24", b: YOU_COLOR, sh: YOU_COLOR, head: "horned", weapon: "swordshield" },
-  "c-mage":    { a: "#3b4f9a", b: "#e2b33c", hc: "#2c3a78", head: "wizard", weapon: "staff", f: "#ff8a2a", robe: 1 },
-  "c-archer":  { a: "#3f6b2e", b: "#7a5a2a", hc: "#2e4f22", head: "cap", weapon: "bow" },
-  "c-shaman":  { a: "#7a4e2a", b: "#c9862f", hc: "#b8322a", head: "band", feathers: 1, weapon: "totem", robe: 1 },
-  "c-rogue":   { a: "#3a3a44", b: "#6b2a2a", hc: "#25252d", head: "hood", weapon: "daggers" },
-  footman:     { a: "#6d6a60", b: YOU_COLOR, sh: YOU_COLOR, head: "helmet", weapon: "swordshield" },
-  bowman:      { a: "#5b6e3a", b: YOU_COLOR, hc: "#46552c", head: "cap", weapon: "bow" },
-  knight:      { a: "#9aa3ab", b: YOU_COLOR, sh: YOU_COLOR, head: "greathelm", weapon: "swordshield" },
-  healer:      { a: "#e9e2cf", b: YOU_COLOR, hc: "#cfc4a6", head: "hood", weapon: "staff", f: "#7fe08a", robe: 1 },
-  raider:      { a: "#6a4a2c", b: YOU_COLOR, hc: "#b8322a", head: "band", weapon: "axe" },
-  ram:         { cart: 1, ram: 1, a: "#5a3f24", b: YOU_COLOR },
+  "c-warrior":    { a: "#8b2f24", b: YOU_COLOR, sh: YOU_COLOR, head: "horned", weapon: "swordshield", isHero: 1 },
+  "c-mage":       { a: "#3b4f9a", b: "#e2b33c", hc: "#2c3a78", head: "wizard", weapon: "staff", f: "#ff8a2a", robe: 1, isHero: 1 },
+  "c-archer":     { a: "#3f6b2e", b: "#7a5a2a", hc: "#2e4f22", head: "cap", weapon: "bow", isHero: 1 },
+  "c-shaman":     { a: "#7a4e2a", b: "#c9862f", hc: "#b8322a", head: "band", feathers: 1, weapon: "totem", robe: 1, isHero: 1 },
+  "c-rogue":      { a: "#3a3a44", b: "#6b2a2a", hc: "#25252d", head: "hood", weapon: "daggers", isHero: 1 },
+  "c-paladin":    { a: "#c6ccd4", b: "#e2b33c", sh: "#e2b33c", hc: "#d8dee6", head: "winged", weapon: "hammer", isHero: 1 },
+  "c-necromancer":{ a: "#322440", b: "#68e882", hc: "#22182e", head: "skullhood", weapon: "staff", f: "#68e882", robe: 1, isHero: 1 },
+  "c-zombie":     { a: "#587a52", b: "#68e882", hc: "#3c5438", head: "zombie", weapon: "axe" },
+  footman:        { a: "#6d6a60", b: YOU_COLOR, sh: YOU_COLOR, head: "helmet", weapon: "swordshield" },
+  bowman:         { a: "#5b6e3a", b: YOU_COLOR, hc: "#46552c", head: "cap", weapon: "bow" },
+  knight:         { a: "#9aa3ab", b: YOU_COLOR, sh: YOU_COLOR, head: "greathelm", weapon: "swordshield" },
+  healer:         { a: "#e9e2cf", b: YOU_COLOR, hc: "#cfc4a6", head: "hood", weapon: "staff", f: "#7fe08a", robe: 1 },
+  spearman:       { a: "#7b6c58", b: YOU_COLOR, sh: YOU_COLOR, head: "helmet", weapon: "spear" },
+  raider:         { a: "#6a4a2c", b: YOU_COLOR, hc: "#b8322a", head: "band", weapon: "axe" },
+  goblin:         { goblin: 1, a: "#5a9a3a", b: YOU_COLOR },
+  santa:          { santa: 1, a: "#d62828", b: "#f4f2ec" },
+  skel_hero:      { a: "#dcd6c4", b: "#68e882", sh: "#6a5a40", hc: "#efe8d4", head: "skull", weapon: "swordshield" },
+  spirit:         { spirit: 1, a: "#68e882", b: "#c8ffe0" },
+  ram:            { cart: 1, ram: 1, a: "#5a3f24", b: YOU_COLOR },
   cart:        { cart: 1, a: "#6a4a2c", b: YOU_COLOR },
   tower:       { tower: 1, a: "#bdb7a9", b: YOU_COLOR },
   tower2:      { tower: 1, tv: "2", a: "#bdb7a9", b: YOU_COLOR },
@@ -28,7 +36,7 @@ const SPECS = {
   guard:       { a: "#5d6672", b: "#e2b33c", sh: "#e2b33c", head: "greathelm", weapon: "swordshield" },
   militia:     { a: "#8a7d66", b: YOU_COLOR, sh: YOU_COLOR, hc: "#6b5a40", head: "cap", weapon: "swordshield" },
 };
-const SW = 16, SH = 20, OX = 1, OY = 3;
+const SW = 16, SH = 22, OX = 1, OY = 5;
 function buildSprite(sp, pose = "") {
   const g = Array.from({ length: SH }, () => Array(SW).fill(null));
   const col = k => sp[k] || C[k] || k;
@@ -57,6 +65,25 @@ function buildSprite(sp, pose = "") {
     else if (ap === 2) { for (let i = 0; i < 6; i++) P(7 + i, 7 - i, "l"); R(12, 0, 14, 1, "bt"); }
     else { for (let i = 0; i < 6; i++) P(6 + i, 7 - i, "l"); R(11, 0, 13, 1, "bt"); P(12, 0, "m"); }
     DY = 0; R(2, 11, 4, 14, "bt"); R(11, 11, 13, 14, "bt"); if (wf >= 0 && odd) { P(2, 12, "m"); P(4, 13, "m"); P(11, 12, "m"); P(13, 13, "m"); } else { R(3, 12, 3, 13, "m"); R(12, 12, 12, 13, "m"); }
+  } else if (sp.goblin) { // mischievous green goblin sapper carrying a lit black-powder keg
+    DY = contact ? 1 : 0;
+    R(5, 13, 6, 14, "bt"); R(8, 13, 9, 14, "bt");
+    R(4, 9, 10, 12, "a"); R(5, 5, 9, 8, "a"); P(3, 6, "a"); P(11, 6, "a"); P(6, 6, "#ffd34d"); P(8, 6, "#ffd34d"); P(6, 8, "x"); P(8, 8, "x");
+    R(4, 9, 10, 11, "w"); R(5, 10, 9, 10, "b"); R(4, 9, 10, 9, "bt"); // powder keg held in front
+    P(7, 8, "l"); P(7, 7, "g"); P(8, 6, "#ff5a2a"); P(6, 5, "#ffd34d"); // lit fuse sparks
+  } else if (sp.santa) { // armored Santa boss guarding the hill with white beard, gift sack and candy-cane war-staff
+    DY = contact ? 1 : 0;
+    R(4, 13, 6, 15, "bt"); R(8, 13, 10, 15, "bt");
+    R(3, 7, 11, 13, "#d62828"); R(3, 12, 11, 12, "#f4f2ec"); R(3, 10, 11, 10, "bt"); R(6, 10, 8, 10, "g"); // red coat, fur trim, gold buckle
+    R(4, 2, 10, 6, "s"); P(5, 4, "e"); P(9, 4, "e"); R(4, 5, 10, 8, "#f4f2ec"); R(5, 9, 9, 9, "#f4f2ec"); // full white beard
+    R(3, 1, 11, 2, "#f4f2ec"); R(4, -1, 10, 0, "#d62828"); R(5, -2, 8, -2, "#d62828"); P(10, 0, "#f4f2ec"); P(11, 1, "#f4f2ec"); // Santa hat
+    R(0, 6, 2, 10, "w"); P(1, 5, "g"); P(2, 6, "#58b85c"); // loot sack on left shoulder
+    const up = ap === 1 ? -2 : 0;
+    R(12, 1 + up, 12, 13 + up, "#f4f2ec"); P(12, 2 + up, "#d62828"); P(12, 5 + up, "#d62828"); P(12, 8 + up, "#d62828"); P(12, 11 + up, "#d62828"); P(13, 1 + up, "#d62828"); P(13, 2 + up, "#f4f2ec"); // candy-cane staff
+  } else if (sp.spirit) { // phasing emerald ghost wisp summoned by Necromancer
+    DY = odd ? -1 : 0;
+    R(5, 4, 9, 10, "a"); R(4, 6, 10, 9, "a"); R(6, 11, 8, 13, "a"); P(7, 14, "b"); P(5, 12, "b"); P(9, 12, "b");
+    R(6, 5, 8, 8, "b"); P(6, 6, "#142018"); P(8, 6, "#142018");
   } else if (sp.cart) { // a powder cart: wheels, a barrel in the owner's colour and a lit fuse
     if (odd) DY = -1;
     R(1, 12, 14, 13, "w"); R(2, 6, 12, 11, "a"); R(2, 8, 12, 8, "b"); R(2, 6, 12, 6, "bt"); R(2, 11, 12, 11, "bt");
@@ -85,6 +112,17 @@ function buildSprite(sp, pose = "") {
     case "dwarf": R(4, 1, 9, 2, "m"); R(4, 5, 9, 8, "hc"); R(5, 4, 8, 4, "s"); P(5, 4, "e"); P(8, 4, "e"); break;
     case "cap": R(4, 1, 9, 2, "hc"); P(10, 2, "hc"); P(9, 0, "fe"); P(10, -1, "fe"); break;
     case "band": R(4, 2, 9, 2, "hc"); P(10, 3, "hc"); P(11, 4, "hc"); if (sp.feathers) { P(3, 1, "fe"); P(3, 0, "fe"); P(2, -1, "fe"); } break;
+    case "winged": R(4, 1, 9, 4, "m"); R(6, 1, 7, 4, "g"); P(3, 1, "g"); P(2, 0, "x"); P(2, -1, "x"); P(10, 1, "g"); P(11, 0, "x"); P(11, -1, "x"); break;
+    case "skullhood": R(3, 1, 10, 3, "hc"); R(3, 4, 3, 7, "hc"); R(10, 4, 10, 7, "hc"); R(5, 3, 8, 6, "#dcd6c4"); P(5, 4, "#68e882"); P(8, 4, "#68e882"); break;
+    case "skull": R(4, 2, 9, 6, "#efe8d4"); P(5, 4, "#1e140c"); P(8, 4, "#1e140c"); P(6, 6, "#1e140c"); P(7, 6, "#1e140c"); break;
+    case "zombie": R(4, 1, 9, 6, "#6a9460"); P(5, 4, "#ff5a2a"); P(8, 4, "#ff5a2a"); R(5, 6, 8, 6, "#2a1a10"); break;
+  }
+  // Seasonal temporary Christmas hat sitting neatly on top of every hero sprite
+  if (sp.isHero && typeof FESTIVE_HATS !== "undefined" && FESTIVE_HATS) {
+    const hy = sp.head === "wizard" ? -2 : 0;
+    R(4, hy, 9, hy, "#f4f2ec"); // white fur trim
+    R(4, hy - 1, 9, hy - 1, "#d62828"); R(5, hy - 2, 8, hy - 2, "#d62828"); R(6, hy - 3, 8, hy - 3, "#d62828");
+    P(9, hy - 2, "#d62828"); P(10, hy - 1, "#f4f2ec"); // drooping tip + white pom-pom
   }
   // weapons (wind-up and strike poses for the attack animation)
   switch (sp.weapon) {
@@ -112,6 +150,14 @@ function buildSprite(sp, pose = "") {
       if (ap === 1) { R(11, -2, 11, 6, "w"); R(12, -2, 13, 0, "m"); P(12, 1, "m"); }
       else if (ap === 2) { R(11, 7, 11, 13, "w"); R(12, 9, 14, 12, "m"); P(12, 8, "m"); }
       else { R(11, 4, 11, 12, "w"); R(12, 4, 13, 6, "m"); P(12, 7, "m"); } break;
+    case "hammer": R(1, 7, 3, 11, "sh"); R(1, 7, 3, 7, "g"); P(2, 9, "x");
+      if (ap === 1) { R(11, 0, 11, 7, "w"); R(9, -2, 13, 0, "g"); P(11, -1, "x"); }
+      else if (ap === 2) { R(10, 8, 13, 8, "w"); R(13, 6, 15, 10, "g"); P(14, 8, "x"); }
+      else { R(11, 3, 11, 10, "w"); R(9, 1, 13, 3, "g"); P(11, 2, "x"); } break;
+    case "spear": R(1, 7, 3, 11, "sh"); R(2, 8, 2, 10, "m");
+      if (ap === 1) { R(8, 3, 13, 3, "w"); R(14, 3, 15, 3, "m"); }
+      else if (ap === 2) { R(10, 6, 14, 6, "w"); P(15, 6, "m"); P(15, 5, "x"); }
+      else { R(11, 1, 11, 12, "w"); R(11, -1, 11, 0, "m"); } break;
   }
   }
   // auto outline

@@ -7,6 +7,7 @@ const MERCS = {
   elves:   { name: "Dark Elf Assassins", min: 250, units: ["delf", "delf"], note: "Two fragile killers who hunt enemy heroes across the map." },
   ogre:    { name: "Ogre Breaker", min: 340, units: ["ogre2"], units1: ["ogre"], note: "Slow, tough and castle-only. Smashes castle after castle." },
   necro:   { name: "Bone Crew", min: 320, units: ["necro2", "skel2", "skel2", "skel2", "skel2"], units1: ["necro", "skel", "skel", "skel", "skel"], note: "A necromancer who drains life, with four skeleton guards." },
+  goblins: { name: "Goblin Sapper Squad", min: 270, units: ["goblin", "goblin", "goblin"], note: "Three manic goblins carrying lit powder kegs. Sprint at enemies and castles and explode on impact!" },
   warhost: { name: "Troll War Host", min: 400, units: ["trollw", "orc", "orc"], note: "The Troll Warlord at the head of two Orc Berserkers. The strongest band in the camp." },
 };
 // From MERC_V2_FROM the camp has one new headline group a day, growing stronger through the week, plus three regular tiles.
@@ -15,7 +16,7 @@ let MERC_V2_FROM = "2026-11-16"; const mercV2For = d => String(d) >= MERC_V2_FRO
 const MERC_V1_IDS = ["troll", "orcs", "centaur", "elves", "ogre", "necro"]; // the camp before the headliners
 const MERC_MIN_V1 = { troll: 200, orcs: 180, centaur: 210, elves: 170, ogre: 260, necro: 240 }; // its minimum bids
 const mercMin = (id, v2) => (v2 ? MERCS[id].min : MERC_MIN_V1[id]);
-const MERC_BASIC = ["elves", "orcs", "centaur"], MERC_HEAD = ["troll", "necro", "ogre", "warhost"], MERC_TILES = 3; // headliners for days 4, 5, 6 and 7
+const MERC_BASIC = ["goblins", "elves", "orcs", "centaur"], MERC_HEAD = ["troll", "necro", "ogre", "warhost"], MERC_TILES = 3; // headliners for days 4, 5, 6 and 7
 const mercHeadIdx = dayNo => Math.max(0, Math.min(MERC_HEAD.length - 1, dayNo - MERC_DAY));
 const mercHeadline = dayNo => (dayNo >= MERC_DAY ? MERC_HEAD[mercHeadIdx(dayNo)] : null);
 // the camp on day dayNo: the headliner, and three regular tiles (yesterday's headliners newest first, then the basic groups; groups that are resting go last)
@@ -37,6 +38,7 @@ const MERC_UNITS = {
   ogre2:   [{ name: "Ogre Breaker", hp: 600, atk: 80 }, { range: 1.2, as: 1.4, spd: .9, armor: .1, rammer: 1 }, ["siege", "heavy"], [.52, 5.5]],
   necro2:  [{ name: "Necromancer", hp: 320, atk: 30 }, { range: 1.8, as: 1.3, spd: 1.3, armor: 0, shot: "#7fe08a", lifesteal: .3 }, ["magic", "light"], [.3, 1.4]],
   skel2:   [{ name: "Skeleton Guard", hp: 170, atk: 18 }, { range: 1.1, as: .9, spd: 1.7, armor: .1 }, ["blade", "light"], [.28, 1.2]],
+  goblin:  [{ name: "Goblin Sapper", hp: 150, atk: 0 }, { range: 1.0, as: 1.0, spd: 2.5, armor: 0, suicideBlast: 1, blastR: 1.8, blastDmg: 160, blastCastle: 220 }, ["siege", "light"], [.28, 1.4]],
 };
 Object.entries(MERC_UNITS).forEach(([k, [u, s, ty, body]]) => { UNITS[k] = Object.assign({ cost: 0, merc: true, note: "" }, u); UNIT_SIM[k] = s; UNIT_TYPES[k] = ty; BODY[k] = body; });
 // 0 when the group is free to hire on this day, otherwise the days still to wait. docs: a function that gives the finished battle of a given earlier day (or null)

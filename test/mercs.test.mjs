@@ -13,16 +13,16 @@ test("the camp gets a stronger headliner each day, and yesterday's headliner joi
   assert.deepEqual(heads, ["troll", "necro", "ogre", "warhost"]);
   const mins = heads.map(h => sim.run(`MERCS["${h}"].min`));
   assert.deepEqual(mins, [...mins].sort((a, b) => a - b));
-  assert.deepEqual(roster(4).tiles, ["elves", "orcs", "centaur"]);
-  assert.deepEqual(roster(5).tiles, ["troll", "elves", "orcs"]);
+  assert.deepEqual(roster(4).tiles, ["goblins", "elves", "orcs"]);
+  assert.deepEqual(roster(5).tiles, ["troll", "goblins", "elves"]);
   assert.deepEqual(roster(7).tiles, ["ogre", "necro", "troll"]);
   [4, 5, 6, 7].forEach(d => { assert.equal(roster(d).tiles.length, 3); assert.ok(!roster(d).tiles.includes(roster(d).head)); });
 });
 
 test("resting groups move to the end of the tiles and can't be bid on", () => {
   const r = roster(6, { necro: 1 });
-  assert.deepEqual(r.tiles, ["troll", "elves", "orcs"]);
-  const r2 = roster(5, { troll: 2, elves: 1, orcs: 1, centaur: 2 });
+  assert.deepEqual(r.tiles, ["troll", "goblins", "elves"]);
+  const r2 = roster(5, { troll: 2, goblins: 1, elves: 1, orcs: 1, centaur: 2 });
   assert.equal(r2.tiles.length, 3); assert.deepEqual(r2.open, ["necro"]);
 });
 

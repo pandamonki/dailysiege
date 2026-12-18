@@ -1,25 +1,24 @@
-// Tavern betting: rank-based wagers on Day Winner and First Knocked Out.
+// Tavern betting: pari-mutuel wagers on Day Winner and First Knocked Out.
+// Winners split the losing pot proportionally to their stake (zero gold inflation).
 // Pure deterministic config and settlement shared by client and server.
 
 const BET_STEP = 25;
 const BET_MARKETS = {
-  winner:   { name: "Day Winner",        short: "Wins the day",      note: "Back a lord to finish 1st today." },
+  winner:   { name: "Day Winner",        short: "Wins the day",      note: "Back a lord to finish 1st today. Winners split the losing pot!" },
   firstout: { name: "First Knocked Out", short: "First knocked out", note: "Back a lord to be the first whose castle falls (or first eliminated in Sudden Death). You can't bet on yourself." },
 };
 const BET_MARKET_KEYS = ["winner", "firstout"];
 
-// Odds multiplier from leaderboard rank (1 = top, n = bottom).
-// Top 3 favourites in either market pay 1.4x, 1.5x, 1.6x; 4th pays 2.0x; underdogs scale smoothly up to 6.0x.
+// Display odds helper (used for reference/legacy views; actual settlement is pari-mutuel)
 function betOdds(rank, n, market) {
-  if (!rank || !n || n <= 1) return 2.5; // Day 1: no ranks yet, even odds
+  if (!rank || !n || n <= 1) return 2.0;
   const r = Math.max(1, Math.min(n, Math.round(rank)));
   const favRank = market === "firstout" ? (n - r + 1) : r;
   if (favRank === 1) return 1.4;
   if (favRank === 2) return 1.5;
   if (favRank === 3) return 1.6;
   const frac = n > 4 ? (favRank - 4) / (n - 4) : 0;
-  const raw = 2.0 + 4.0 * frac;
-  return Math.round(raw * 5) / 5;
+  return Math.round((1.8 + 1.7 * frac) * 5) / 5;
 }
 
 const betPayout = (stake, odds) => Math.round((+stake || 0) * (+odds || 0));
@@ -77,17 +76,36 @@ function publicBetsList(betsByPid, ranks, order) {
   return out;
 }
 
-// Settle all wagers against a finished battle result.
-// Returns { wagers: [{ bettor, market, target, stake, odds, payout, won }], delta: { [pid]: netGold } }
+// Settle all wagers against a finished battle result using pari-mutuel pooling per market.
+// Winners receive their stake back plus their proportional share of the losing pot (zero gold inflation).
+// If everyone who bet picked a winning target (losePool === 0), stakes are refunded (delta 0).
+// Returns { wagers: [{ bettor, market, target, stake, odds, payout, won }], delta: { [pid]: netGold }, pools: { [market]: { total, win, lose } } }
 function settleBets(res, betsByPid, ranks, order) {
   const winners = new Set(betWinningPids(res));
   const firstOut = new Set(betFirstOutPids(res));
   const wagers = publicBetsList(betsByPid, ranks, order);
-  const delta = {};
-  wagers.forEach(w => {
-    const won = w.market === "winner" ? winners.has(w.target) : firstOut.has(w.target);
-    w.won = won;
-    delta[w.bettor] = (delta[w.bettor] || 0) + (won ? w.payout : 0) - w.stake;
-  });
-  return { wagers, delta };
+  const delta = {}, pools = {};
+  for (const market of BET_MARKET_KEYS) {
+    const mw = wagers.filter(w => w.market === market);
+    const total = mw.reduce((s, w) => s + w.stake, 0);
+    let winPool = 0;
+    mw.forEach(w => {
+      w.won = market === "winner" ? winners.has(w.target) : firstOut.has(w.target);
+      if (w.won) winPool += w.stake;
+    });
+    const losePool = total - winPool;
+    pools[market] = { total, win: winPool, lose: losePool };
+    mw.forEach(w => {
+      if (w.won && winPool > 0) {
+        const profit = losePool > 0 ? Math.floor(losePool * w.stake / winPool) : 0;
+        w.payout = w.stake + profit;
+        w.odds = w.stake > 0 ? Math.round((w.payout / w.stake) * 10) / 10 : 1;
+      } else {
+        w.payout = 0;
+        w.odds = 0;
+      }
+      delta[w.bettor] = (delta[w.bettor] || 0) + w.payout - w.stake;
+    });
+  }
+  return { wagers, delta, pools };
 }

@@ -128,8 +128,14 @@ const BLESSINGS = {
 const BLESS_SIEGE = 1.4, BLESS_FURY_MS = .2, BLESS_FURY_AS = .15, BLESS_BASTION_HP = 1.35, BLESS_BASTION_DMG = 1.25, BLESS_ARCANE_HP = 1.2, BLESS_ARCANE_CD = .7, BLESS_UNDYING_DMG = 1.25;
 
 // (hyp and datan2 come from core/util.js and core/detmath.js, so every device classifies the same way)
-// the zone of a deploy tile for a castle at [cr, cc]: the Guard round the castle, the Front everywhere else
-const zoneOfTile = (cr, cc, r, c) => hyp(r - cr, c - cc) <= ZONE_GUARD_R ? "guard" : "front";
+// the zone of a deploy tile for a castle at [cr, cc]: the 5-tile Guard arc (front & flanking squares around the castle), the Front everywhere else
+function zoneOfTile(cr, cc, r, c, size) {
+  if (hyp(r - cr, c - cc) > ZONE_GUARD_R) return "front";
+  const sz = size || (typeof N === "number" ? N : 21), ctr = (sz - 1) / 2;
+  const dy = ctr - cr, dx = ctr - cc, L = Math.sqrt(dx * dx + dy * dy) || 1;
+  const fwd = ((r - cr) * dy + (c - cc) * dx) / L;
+  return fwd >= -0.25 ? "guard" : "front";
+}
 // the lords beside a castle: the nearest castle on each side, looking at the hill (castles: [[r, c], ...]). An attack on one of them goes
 // straight along the flank; any other lord is attacked through the Front (out through my gate, in through theirs)
 function sideNeighbours(castles, i, n) {

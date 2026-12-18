@@ -9,7 +9,7 @@ const GOLDEN_FULL_EVERY = 5; // every 5th case also runs a full (replay) battle 
 function goldenCase(i) {
   const rnd = mulberry(1000 + i * 7919), pick = a => a[Math.floor(rnd() * a.length)], chance = p => rnd() < p, int = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1));
   const v3 = i >= 62, n = i < 50 ? 2 + (i % 7) : i < 62 ? 9 + (i % 4) : 2 + ((i * 3) % 9), day = 1 + ((i + Math.floor(i / 7)) % 7), final = day === 7; // 2 to 8 lords (then 9 to 12), on every day of a war
-  const L = seatLayout(n), pids = [...Array(n)].map((_, k) => "g" + (k + 1)), clsKeys = Object.keys(CLASSES);
+  const L = seatLayout(n), pids = [...Array(n)].map((_, k) => "g" + (k + 1)), clsKeys = CORE_CLASSES;
   const itemPool = Object.keys(ITEMS).filter(k => k !== "rapier"), trapKeys = Object.keys(TRAPS);
   const unitPool = UTYPES.filter(k => UNIT_TIER[k] <= (day >= 3 ? 3 : 1));
   const plans = pids.map((pid, s) => {

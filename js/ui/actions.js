@@ -19,13 +19,41 @@ const A = {
   copyinvite: () => { const u = GAME_URL(); const fb = () => toast("Copy this link: " + u); try { navigator.clipboard.writeText(u).then(() => toast("Invite link copied."), fb); } catch (e) { fb(); } },
   copycode: () => { const c = GAME_CODE(); if (!c) return; const fb = () => toast("War code: " + c); try { navigator.clipboard.writeText(c).then(() => toast("War code copied: " + c), fb); } catch (e) { fb(); } },
   mode: v => { setMode(v); sheet = null; },
-  startgame: () => { const h = +(document.getElementById("lockhour") || {}).value || 20, n = +(document.getElementById("lobbyclose") || {}).value || 0, pub = +((document.getElementById("lobbyallyvis") || {}).value || 0) === 1; createGame(h, n, pub); },
+  startgame: () => { const h = +(document.getElementById("lockhour") || {}).value || 20, n = +(document.getElementById("lobbyclose") || {}).value || 0, pub = +((document.getElementById("lobbyallyvis") || {}).value || 0) === 1;
+    const auto = +((document.getElementById("lobbyauto") || {}).value || 0) === 1, gap = +((document.getElementById("lobbygap") || {}).value || 6);
+    const nc = (document.getElementById("lobbynewcls") || {}).value || "0";
+    createGame(h, n, pub, { autoStart: auto, autoStartGapH: gap, allowPaladin: nc === "pal" || nc === "both", allowNecromancer: nc === "nec" || nc === "both" }); },
   lobbyhero: () => { showHeroPick(() => { save(); renderLobby(); }); },
   lobbyban: () => { sheet = { type: "castle", tab: "banner", lobby: true }; },
   lobbydone: () => { if (S.ob === 3) S.ob = 0; sheet = null; renderLobby(); },
-  lobbysave: () => { const c = document.getElementById("lobbyclose").value, h = +document.getElementById("lobbyhour").value, patch = { lockHour: h }, seats = +(document.getElementById("lobbyseats") || {}).value, nx = document.getElementById("lobbynext"), av = document.getElementById("lobbyallyvis"); if (nx) patch.nextClose = +nx.value || 0; if (av) patch.publicAlliances = +av.value === 1; if (c !== "") patch.lobbyEnds = +c ? Date.now() + +c * 36e5 : null; if (seats >= 2 && seats <= MAX_LORDS) patch.maxPlayers = seats; saveConfig(patch); },
+  lobbysave: () => { const c = document.getElementById("lobbyclose").value, h = +document.getElementById("lobbyhour").value, patch = { lockHour: h }, seats = +(document.getElementById("lobbyseats") || {}).value, nx = document.getElementById("lobbynext"), av = document.getElementById("lobbyallyvis"), au = document.getElementById("lobbyauto"), gp = document.getElementById("lobbygap"), pl = document.getElementById("lobbypal"), nc = document.getElementById("lobbynec");
+    if (nx) patch.nextClose = +nx.value || 0; if (av) patch.publicAlliances = +av.value === 1; if (au) patch.autoStart = +au.value === 1; if (gp) patch.autoStartGapH = +gp.value || 6; if (pl) patch.allowPaladin = +pl.value === 1; if (nc) patch.allowNecromancer = +nc.value === 1; if (c !== "") patch.lobbyEnds = +c ? Date.now() + +c * 36e5 : null; if (seats >= 2 && seats <= MAX_LORDS) patch.maxPlayers = seats; saveConfig(patch); },
   lobbybegin: () => { if (!LIVE.beginConfirm) { LIVE.beginConfirm = true; renderLobby(); return; } LIVE.beginConfirm = false; saveConfig({ lobbyEnds: Date.now() }, "Registration is locked in."); },
   restartgame: () => { if (!sheet.rconfirm) { sheet.rconfirm = true; return; } restartGame(); },
+  expandwar: async () => {
+    const selEl = document.getElementById("expandseats");
+    const seats = selEl ? +selEl.value : 0;
+    if (!seats || seats > MAX_LORDS) return;
+    if (!sheet || sheet.econfirm !== seats) { if (sheet) sheet.econfirm = seats; return; }
+    sheet.econfirm = null;
+    if (window.DS && DS.expandWar) await DS.expandWar(seats);
+  },
+  claimbot: async () => {
+    if (!window.DS || !DS.claimBotSeat) return;
+    const nEl = document.getElementById("mynick"), rEl = document.getElementById("myreal");
+    const me = LIVE.players[LIVE.uid] || {};
+    const nick = cleanName(nEl ? nEl.value : NAME_DRAFT.mynick ?? me.nick, NICK_MAX);
+    const real = cleanName(rEl ? rEl.value : NAME_DRAFT.myreal ?? me.real, REAL_MAX);
+    if (!nick || !real) { toast(!nick && !real ? "Enter a nickname and your actual name." : !nick ? "Enter a nickname." : "Enter your actual name."); (!nick ? nEl : rEl)?.focus(); return; }
+    const cls = (document.getElementById("claimcls") || {}).value || "warrior";
+    const botId = (document.getElementById("claimbot") || {}).value || null;
+    const res = await DS.claimBotSeat({ botId, nick, real, cls });
+    if (res && res.ok) {
+      delete NAME_DRAFT.mynick; delete NAME_DRAFT.myreal;
+      sheet = null;
+      setTimeout(() => { setMode("friends"); render(); }, 150);
+    }
+  },
   joingame: () => { joinGame(); },
   tipinstall: async () => { await PWA.install(); if (sheet && sheet.type === "apptip") { sheet = null; render(); } }, // the install card's one-tap Install (Android Chrome)
   tipalerts: async () => { if (!window.DS || !DS.enablePush) return; const k = sheet && (sheet.k || sheet.id); await DS.enablePush(); if (sheet && sheet.type === "apptip" && k !== "menu" && alertState() === "on") { sheet = null; render(); } },
@@ -34,7 +62,7 @@ const A = {
   register: () => { registerMe(); },
   lobbyedit: () => { LIVE.lobbyEdit = true; renderLobby(); document.getElementById("lobby")?.scrollTo({ top: 0 }); },
   lobbyback: () => { LIVE.lobbyEdit = false; delete NAME_DRAFT.mynick; delete NAME_DRAFT.myreal; renderLobby(); },
-  cfgsave: () => saveConfig({ lockHour: +document.getElementById("cfghour").value, nextClose: +((document.getElementById("cfgnext") || {}).value || 0) }),
+  cfgsave: () => saveConfig({ lockHour: +document.getElementById("cfghour").value, nextClose: +((document.getElementById("cfgnext") || {}).value || 0), autoStart: +((document.getElementById("cfgauto") || {}).value || 0) === 1, autoStartGapH: +((document.getElementById("cfggap") || {}).value || 6) }),
   cfgtz: () => saveConfig({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" }),
   watchday: v => { watchLiveBattle(v); },
   lab: () => { if (!isLive()) open("lab"); },
@@ -59,22 +87,24 @@ const A = {
   unselect: () => { if (replay) { replay.sel = null; replay.tip = null; } },
   dtip: v => { if (replay) replay.tip = replay.tip === v ? null : v; },
   rexit: () => leaveBattle(),
-  gear: k => { const nx = GEAR[k][S.gear[k]]; if (nx && avail() >= nx.cost && ctNow() >= UPGRADE_NEEDS[k][S.gear[k]]) { S.gold -= nx.cost; S.gear[k]++; toast(`${nx.name} forged.`); } },
+  gear: k => { const nx = GEAR[k][S.gear[k]]; if (nx && avail() >= nx.cost && bTier("blacksmith") >= UPGRADE_NEEDS[k][S.gear[k]]) { S.gold -= nx.cost; S.gear[k]++; toast(`${nx.name} forged.`); } },
   defend: k => { const nx = DEFENCES[k][S.defences[k]]; if (nx && avail() >= nx.cost && ctNow() >= UPGRADE_NEEDS[k][S.defences[k]]) { S.gold -= nx.cost; S.defences[k]++; toast(`${nx.name} built.`); } },
+  buildingup: k => { if (S.locked || !BUILDINGS[k]) return; const t = bTier(k), nx = t < 3 ? BUILDINGS[k].tiers[t] : null; if (!nx || avail() < nx.cost) return; S.gold -= nx.cost; S.buildings = Object.assign({ barracks: 1, blacksmith: 1, shop: 1 }, S.buildings || {}); S.buildings[k] = t + 1; toast(`${nx.name} built!`); },
+  openbldg: v => { S.phase = "muster"; sel = null; WALL_BUILD = null; sheet = { type: "castle", tab: "keep", grp: "base", csel: v || "castle" }; },
   zin: () => { if (replay && replay.auto) { autoZoomBy(AUTO_ZOOM_STEP); return; } camTarget = null; const { top, bottom } = hudInsets(); zoomAt(vw / 2, top + Math.max(180, vh - top - bottom) / 2, cam.z * 1.35); },
   zout: () => { if (replay && replay.auto) { autoZoomBy(1 / AUTO_ZOOM_STEP); return; } camTarget = null; const { top, bottom } = hudInsets(); zoomAt(vw / 2, top + Math.max(180, vh - top - bottom) / 2, cam.z / 1.35); },
   zall: () => { if (replay) { replay.auto = false; replay.camLock = null; updateReplayUI(); } flyTo(W / 2, W / 2, 0); },
   zhome: () => { if (replay && !replay.reel) { replay.follow = null; replay.auto = true; replay.camLock = null; replay.camMode = null; autoCam(); updateReplayUI(); return; } home(); }, // in a replay the home button follows your hero again
   cancel: () => { sel = null; PLACE_Q = []; WALL_BUILD = null; },
   trainunit: id => { const u = findUnit(id); S.phase = "muster"; sel = null; sheet = { type: "castle", tab: "garrison", grp: "army", upk: u && UNIT_UPGRADES[u.type] ? u.type : UNIT_UP_KEYS[0] }; }, // the unit strip's Upgrades button: open Upgrades on that unit type
-  opencastle: (v, k) => { S.phase = "muster"; sel = null; WALL_BUILD = null; sheet = { type: "castle", tab: v, grp: v === "recruit" ? "army" : "base" }; if (v === "armoury") sheet.tab = "keep"; if (k) sheet.dsel = k; }, // k: a tower to open on, from its Upgrade button
+  opencastle: (v, k) => { S.phase = "muster"; sel = null; WALL_BUILD = null; sheet = { type: "castle", tab: v, grp: v === "recruit" ? "army" : "base" }; if (k) sheet.dsel = k; }, // k: a tower to open on, from its Upgrade button
   openhero: v => { S.phase = "muster"; sel = null; open("champ", "champ"); if (v === "items" || v === "abilities" || v === "stats") sheet.tab = v; },
   rhero: (v, k) => { sheet = { type: "rhero", id: v, tab: k === "items" ? "items" : "abilities" }; },
   openorders: v => { S.phase = "orders"; sel = null; ensureDip(); sheet = { type: "orders", grp: v === "alli" ? "alli" : "ord" }; },
   wizard: () => { const at = wizStartStep(); sheet = null; render(); setTimeout(() => startWizard(true, at), 100); },
   ulti: () => { S.phase = "orders"; ensureDip(); sheet = { type: "orders", tab: "rituals", grp: "ord" }; },
   upick: v => { sheet.pick = v; },
-  csel: v => { sheet.csel = v; }, tsel: v => { sheet.tsel = v; }, upk: v => { sheet.upk = v; }, dsel: v => { sheet.dsel = v; sheet.tpick = null; }, tpick: v => { sheet.tpick = v; }, rkit: v => { const o = sheet.rkit || (sheet.rkit = {}); if (v === "*") { const ids = (reportData(sheet.id || (isLive() ? latestBattleKey() : "practice")) || { results: [] }).results.map(r => r.pid), all = ids.every(k => o[k]); ids.forEach(k => { o[k] = !all; }); } else o[v] = !o[v]; }, ish: v => { sheet.ish = v; sheet.ipg = null; }, ipg: v => { sheet.ipg = +v; },
+  csel: v => { sheet.csel = v; }, tsel: v => { sheet.tsel = v; }, upk: v => { sheet.upk = v; }, dsel: v => { sheet.dsel = v; sheet.tpick = null; }, tpick: v => { sheet.tpick = v; }, rkit: v => { const o = sheet.rkit || (sheet.rkit = {}); if (v === "*") { const ids = (reportData(sheet.id || (isLive() ? latestBattleKey() : "practice")) || { results: [] }).results.map(r => r.pid), all = ids.every(k => o[k]); ids.forEach(k => { o[k] = !all; }); } else o[v] = !o[v]; }, ish: v => { sheet.ish = v; sheet.ipg = null; }, ipg: v => { sheet.ipg = +v; }, itier: v => { sheet.itier = +v; sheet.ish = null; },
   ultarm: () => { S.ultArm = !S.ultArm; },
   bless: v => { S.bless = v || null; },
   ctab: v => { sheet.tab = v; sheet.keep = false; },
@@ -106,8 +136,8 @@ const A = {
   cls: v => { if (v === S.cls) return; if (isLive()) { toast("Your hero is fixed for this war."); return; } S.cls = v; S.ranks = { a1: 0, a2: 0, a3: 0, ult: 0 }; S.tree = emptyTree(); S.picks = {}; toast(`${CLASSES[v].name} chosen. Skill points refunded.`); },
   rank: (_, k) => { if (canRank(k)) S.ranks[k] = (S.ranks[k] || 0) + 1; },
   choose: (v, k) => { S.picks[k] = v; },
-  buy: k => { const u = UNITS[k]; if (avail() < u.cost || supplyFull() || ctNow() < UNIT_TIER[k]) return; ensureGarrison(); const toGar = fieldCount() >= S.slots; if (toGar && garrisonCount() >= garrisonCap()) { toast(supplyV2Now() && wavesOpen() < WAVE_COUNT ? "Your field is full. Unlock a reinforcement wave for more soldiers." : "Your field supply and garrison are full."); return; } S.gold -= u.cost; const id = "u" + idc++; S.owned.push({ id, type: k, hp: 1, boughtDay: planDayTag() }); if (toGar) { toGarrison(id); sel = null; toast(`${u.name} recruited into your garrison.`); } else { sel = id; sheet = null; toast(`${u.name} recruited. Tap a glowing tile.`); } },
-  unitup: k => { S.unitUp = S.unitUp || {}; const cur = unitUpTier(S.unitUp, k), def = cur < 2 ? unitUpDef(k, cur + 1) : null; if (!def || ctNow() < def.tier || avail() < def.cost) return; S.gold -= def.cost; S.unitUp[k] = cur + 1; toast(`${UNITS[k].name}: ${def.name} unlocked!`); },
+  buy: k => { const u = UNITS[k]; if (avail() < u.cost || supplyFull() || bTier("barracks") < UNIT_TIER[k]) return; ensureGarrison(); const toGar = fieldCount() >= S.slots; if (toGar && garrisonCount() >= garrisonCap()) { toast(supplyV2Now() && wavesOpen() < WAVE_COUNT ? "Your field is full. Unlock a reinforcement wave for more soldiers." : "Your field supply and garrison are full."); return; } S.gold -= u.cost; const id = "u" + idc++; S.owned.push({ id, type: k, hp: 1, boughtDay: planDayTag() }); if (toGar) { toGarrison(id); sel = null; toast(`${u.name} recruited into your garrison.`); } else { sel = id; sheet = null; toast(`${u.name} recruited. Tap a glowing tile.`); } },
+  unitup: k => { S.unitUp = S.unitUp || {}; const cur = unitUpTier(S.unitUp, k), def = cur < 2 ? unitUpDef(k, cur + 1) : null; if (!def || bTier("blacksmith") < def.tier || avail() < def.cost) return; S.gold -= def.cost; S.unitUp[k] = cur + 1; toast(`${UNITS[k].name}: ${def.name} unlocked!`); },
   wunlock: () => { if (S.locked) { toast("Draft new orders to change your army."); return; } ensureGarrison(); const c = waveUnlockCost(); if (!supplyV2Now() || c == null) return; if (avail() < c) { toast("Not enough gold."); return; } S.gold -= c; S.wavesOpen = wavesOpen() + 1; toast(`Wave ${S.wavesOpen} unlocked: ${WAVE_SLOTS} more soldiers can march out later in the battle.`); },
   slot: () => { if (supplyV2Now()) return; const c = slotCost(S.slots); if (avail() >= c && S.slots < SLOT_MAX) { S.gold -= c; S.slots++; } },
   trap: k => { const t = TRAPS[k]; if (avail() < t.cost) return; if (!trapRoom(k)) { toast(`You can own ${k === "tower" ? TOWER_CAP + " towers" : TRAP_CAP + " traps"}. Sell one first.`); return; } S.gold -= t.cost; const id = "t" + idc++; S.traps.push({ id, type: k }); sel = id; sheet = null; toast(`${t.name} bought. Tap a glowing tile.`); },
@@ -128,6 +158,11 @@ const A = {
     enterPractice(); home(); sheet = null; render(); setTimeout(() => startWizard(true), 300); toast("A new game begins on day 1."); },
   nextday: () => { if (isLive()) return; if (DAY >= 7) { S.pWarEnd = true; sheet = null; openWarEnd(true); return; }
     const inc = baseIncome(DAY) + CASTLE_INCOME[ctNow() - 1] + ((LASTP && LASTP.gold && LASTP.gold.you) || 0);
+    if (LASTP && LASTP.santaKill && LASTP.santaKill.pid === "you" && LASTP.santaKill.item && ITEMS[LASTP.santaKill.item]) {
+      const skIt = LASTP.santaKill.item;
+      if (S.items.length < ITEM_SLOTS && !S.items.includes(skIt)) S.items.push(skIt);
+      else S.gold += itemCost(skIt);
+    }
     if (LASTP) { if ((LASTP.ults || []).includes("you")) S.ultLast = DAY; if (LASTP.blessed) S.blessDone = DAY; } S.ultArm = false; S.contract = null; S.gold += inc; S.gain = inc; if (LASTP && LASTP.mercs) { ensureDip(); S.mercHist[DAY] = LASTP.mercs; Object.values(LASTP.mercs).forEach(h => { if (h.pid === "you") S.gold -= h.gold; }); } S.bids = {}; { const mg = lvlV2Now() ? MIN_GAIN_V2 : MIN_GAIN, g = LASTP && LASTP.gain && LASTP.gain.you != null ? LASTP.gain.you : mg; S.lvl = Math.min(Math.max(MAX_HERO_LVL, heroMaxLvl(heroV3Now(), lvlV2Now())), (S.lvl || DAY) + Math.max(mg, g)); S.xp = (LASTP && LASTP.xp && LASTP.xp.you) || 0; } DAY++; pickReset(); S.locked = false; S.phase = "muster"; S.offers = Object.fromEntries(Object.entries(S.offers || {}).filter(([, o]) => o.day === DAY - 1)); S.replies = {}; S.owned.forEach(u => { u.hp = 1; });
     S.owned.forEach(u => { if (UNITS[u.type].cool) { if (placedAt(u.id)) { u.cool = UNITS[u.type].cool; delete S.place[placedAt(u.id)]; } else u.cool = Math.max(0, (u.cool || 0) - 1); } });
     LASTP = null;
@@ -136,7 +171,7 @@ const A = {
     toast(`Day ${DAY}. +${inc} gold.`); sheet = null; },
   castleup: () => { const nx = CASTLE_TIERS[ctNow()]; if (nx && avail() >= nx.cost) { S.gold -= nx.cost; S.castle = ctNow() + 1; toast(`${nx.name} raised. Daily income is now ${baseIncome(curDayNo()) + CASTLE_INCOME[ctNow() - 1]} gold.`); } },
   spinpick: k => { const sp = S.spin; if (!sp || !sp.offer.includes(k)) return; if (S.items.length >= ITEM_SLOTS) { sheet.pend = k; return; } S.items.push(k); if (S.daySnap && S.daySnap._tag === planDayTag() && !(S.daySnap.items || []).includes(k)) { S.daySnap.items = (S.daySnap.items || []).concat(k); } toast(`${ITEMS[k].name} added to your hero.`); endSpin(); },
-  spinrep: j => { const sp = S.spin, k = sheet && sheet.pend; if (!sp || !k || !S.items.includes(j)) return; S.items = S.items.filter(x => x !== j); const refund = Math.floor(itemCost(j) / 2); S.gold += refund; S.items.push(k); if (S.daySnap && S.daySnap._tag === planDayTag()) { S.daySnap.items = (S.daySnap.items || []).filter(x => x !== j).concat(k); S.daySnap.gold = (S.daySnap.gold || 0) + refund; } toast(`${ITEMS[k].name} replaces ${ITEMS[j].name}.`); endSpin(); },
+  spinrep: j => { const sp = S.spin, k = sheet && sheet.pend; if (!sp || !k || !S.items.includes(j)) return; S.items = S.items.filter(x => x !== j); const refund = itemRefund(j); if (S.itemBought) delete S.itemBought[j]; S.gold += refund; S.items.push(k); if (S.daySnap && S.daySnap._tag === planDayTag()) { S.daySnap.items = (S.daySnap.items || []).filter(x => x !== j).concat(k); S.daySnap.gold = (S.daySnap.gold || 0) + refund; } toast(`${ITEMS[k].name} replaces ${ITEMS[j].name}.`); endSpin(); },
   spinno: () => { if (sheet) sheet.pend = null; },
   spinopen: () => spinOpen(),
   spinroll: () => { if (sheet && sheet.type === "spin" && S.spin && !S.spin.rolled) sheet.stage = "spin"; },
@@ -156,9 +191,9 @@ const A = {
   tup: (id, to) => { const t = findTrap(id); if (!t || t.type !== "tower" || S.locked) return; const up = TOWER_UP[towerKey(t)]; if (!up || !up.to.includes(to) || avail() < up.cost || ctNow() < up.tier) return; S.gold -= up.cost; t.tk = to; toast(`${UNITS[to].name} built.`); },
   wsell: id => { const k = placedAt(id); if (k) delete S.place[k]; S.walls = S.walls.filter(w => w.id !== id); S.gold += Math.floor(WALL_COST / 2); sheet = null; },
   shellat: v => { if (!S.locked) S.shellAt = Math.max(1, Math.min(10, (S.shellAt || 2) + +v)); },
-  ibuy: k => { if (S.locked) return; const it = ITEMS[k]; if (!it || S.items.includes(k) || S.items.length >= ITEM_SLOTS || avail() < buyCost(k) || (it.unique && rapierTaken(k))) return; S.gold -= buyCost(k); S.items.push(k); toast(`${it.name} bought.`); },
+  ibuy: k => { if (S.locked) return; const it = ITEMS[k]; if (!it || S.items.includes(k) || S.items.length >= ITEM_SLOTS || avail() < buyCost(k) || (it.unique && rapierTaken(k))) return; const needS = ITEM_TIER_SHOP[it.tier] || 1; if (bTier("shop") < needS) { toast(`Needs ${buildingName("shop", needS)} (Shop T${needS}).`); return; } const paid = buyCost(k); S.gold -= paid; S.items.push(k); S.itemBought = S.itemBought || {}; S.itemBought[k] = { day: planDayTag(), paid }; toast(`${it.name} bought.`); },
   hitem: k => { sheet.hit = sheet.hit === k ? null : k; }, // hero screen: show (or hide) an item's details
-  isell: k => { if (S.locked) return; const it = ITEMS[k]; if (!it) return; S.items = S.items.filter(x => x !== k); S.gold += Math.floor(itemCost(k) / 2); },
+  isell: k => { if (S.locked) return; const it = ITEMS[k]; if (!it || !S.items.includes(k)) return; const full = itemBoughtToday(k), refund = itemRefund(k); S.items = S.items.filter(x => x !== k); if (S.itemBought) delete S.itemBought[k]; S.gold += refund; toast(full ? `${it.name} refunded (+${refund}g).` : `${it.name} sold (+${refund}g).`); },
   bset: (v, k) => { if (!canBanner()) { toast("Banners are designed on Day 1."); return; }
     if (v === "c1") {
       if (gameMode !== "friends") { if (takenColours()[k]) { toast("That colour belongs to " + takenColours()[k] + "."); return; } S.banner = { ...(S.banner || defaultBanner()), c1: k === YOU_COLOR ? null : k }; return; }
@@ -166,6 +201,10 @@ const A = {
       const who = takenColours()[k]; if (who) { toast(`${TEAM_COLOR_NAMES[k] || "That colour"} is taken by ${who}.`); return; }
       S.banner = { ...(S.banner || defaultBanner()), c1: k }; MY_COLOR = k; save(); renderLobby(); return; }
     S.banner = { ...(S.banner || defaultBanner()), [v]: k === "seat" ? null : k }; },
+  tauntadd: v => { if (v !== "tv" && v !== "te") return; const el = document.getElementById("taunt-add-" + v); const txt = cleanTaunt(el && el.value); if (!txt) return; S.banner = S.banner || defaultBanner(); const lk = v + "List", cur = cleanTauntList(S.banner[lk]); if (cur.length >= TAUNT_LIST_MAX) return; cur.push(txt); S.banner[lk] = cur; if (!S.banner[v]) S.banner[v] = txt; toast("Taunt added."); },
+  tauntdel: (v, k) => { if (v !== "tv" && v !== "te") return; S.banner = S.banner || defaultBanner(); const lk = v + "List", cur = cleanTauntList(S.banner[lk]); cur.splice(+k, 1); S.banner[lk] = cur; },
+  tauntrival: () => { const idEl = document.getElementById("taunt-rival-id"), txEl = document.getElementById("taunt-rival-txt"); const rid = idEl && idEl.value, txt = cleanTaunt(txEl && txEl.value); if (!rid || !txt) return; S.banner = S.banner || defaultBanner(); S.banner.tBy = cleanTauntBy(S.banner.tBy); S.banner.tBy[rid] = { tv: txt, te: txt }; toast("Rival taunt saved."); },
+  tauntrivaldel: v => { S.banner = S.banner || defaultBanner(); if (S.banner.tBy) delete S.banner.tBy[v]; },
   pall: v => { ensureDip(); if (v === "on") { S.pactAll = betrayDefault(); S.pactAsk = null; carriedPartners().forEach(id => { S.pactAct[id] = "betray"; S.pactWhen[id] = S.pactAll; }); } else { S.pactAll = null; carriedPartners().forEach(id => { S.pactAct[id] = "keep"; }); } }, // betray the whole alliance
   pact: (v, k) => { ensureDip(); S.pactAll = null; if (v === "break" && breakV2Now() && S.pactAct[k] !== "break") { S.pactAsk = k; return; } S.pactAsk = null; // disbanding asks "are you sure?" first
     S.pactAct[k] = v; if (v === "keep" || (v === "break" && breakV2Now())) S.lists.hostile = S.lists.hostile.filter(x => x !== k); if (v === "betray") S.pactWhen[k] = S.pactWhen[k] || betrayDefault(); },

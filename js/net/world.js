@@ -22,9 +22,13 @@ const seatDraw = (week, uid) => { let h = 2166136261; const s = week + "|" + uid
 // The war's lords, locked when registration closed (game config `roster`, written by the server): from then on they are the lords,
 // whatever later happens to their sign-up records. Wars without a locked roster (before it existed) work it out from the records.
 const wLocked = (W, week) => { const c = W.config || {}, r = c.roster; return r && (r.war || 1) === (c.war || 1) && r.week === week && Array.isArray(r.uids) ? r.uids : null; };
+const wOrdered = (W, week) => { const c = W.config || {}, r = c.roster; return !!(r && (r.war || 1) === (c.war || 1) && r.week === week && r.ordered); };
 function wRoster(W, week) {
   // bots take the seats that people leave free: when the war is full, it is the bots that give way
   const lk = wLocked(W, week);
+  if (lk && wOrdered(W, week)) {
+    return lk.filter(uid => W.players[uid] && !W.players[uid].left).slice(0, wCap(W, week)).map(uid => ({ uid, ...W.players[uid] }));
+  }
   const r = Object.entries(W.players).filter(([uid, p]) => lk ? lk.includes(uid) && !p.left : p.fromWeek && p.fromWeek <= week && !p.left && !p.pending)
     .sort((a, b) => (!!a[1].bot - !!b[1].bot) || (a[1].joinedAt - b[1].joinedAt) || (a[0] < b[0] ? -1 : 1)).slice(0, wCap(W, week)).map(([uid, p]) => ({ uid, ...p }));
   if (String(week) >= SEAT_SHUFFLE_FROM) r.sort((a, b) => seatDraw(week, a.uid) - seatDraw(week, b.uid) || (a.uid < b.uid ? -1 : 1));
@@ -41,8 +45,10 @@ function rankMap(pts, pids) {
 }
 // a champion's level and spare experience on a given day, rebuilt from the week's battles (every device and the server get the same answer)
 function wHeroState(W, uid, week, dayKey) {
-  let lvl = 1, xp = 0;
-  Object.keys(W.battles).filter(k => W.battles[k].week === week && k < dayKey).sort().forEach(k => { const b = W.battles[k]; lvl += b.gain ? Math.min(xpCapFor(k), b.gain[uid] || 0) : 1; xp = (b.xp && b.xp[uid]) || 0; });
+  const p = W.players && W.players[uid];
+  const mid = !!(p && p.startLvl > 1 && p.startLvlWeek === week);
+  let lvl = mid ? Math.floor(p.startLvl) : 1, xp = 0;
+  Object.keys(W.battles).filter(k => W.battles[k].week === week && k < dayKey && (!mid || !p.startDay || k >= p.startDay)).sort().forEach(k => { const b = W.battles[k]; lvl += b.gain ? Math.min(xpCapFor(k), b.gain[uid] || 0) : 1; xp = (b.xp && b.xp[uid]) || 0; });
   return { lvl: Math.min(heroMaxLvl(heroV3For(dayKey), lvlV2For(dayKey)), lvl), xp };
 }
 // Carry-forward: if a lord has not sealed orders for the day, their latest sealed orders of the week are fought again.

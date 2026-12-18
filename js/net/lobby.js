@@ -14,13 +14,14 @@ async function connectLive() {
   db.collection("battles").onSnapshot(q => { const bt = {}; q.docs.forEach(d => { bt[d.id] = d.data(); }); if (WAR_VIEW) { WAR_VIEW.battles = withLocalBattles(bt); return; } if (PREVIEW) { PREVIEW.keep.battles = bt; return; } LIVE.battles = withLocalBattles(bt); liveChanged(); }, () => {});
   clearInterval(liveTimer); liveTimer = setInterval(() => { if (isLive() || inLobby() || LIVE.wasLobby) liveChanged(); }, 30000);
 }
-async function createGame(lockHour, closeHours, publicAlliances) {
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", cfg = { tz, lockHour, lobby: true, lobbyEnds: closeHours ? Date.now() + closeHours * 36e5 : null, createdAt: Date.now(), host: LIVE.uid, publicAlliances: !!publicAlliances };
+async function createGame(lockHour, closeHours, publicAlliances, extra) {
+  const ex = extra || {};
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", cfg = { tz, lockHour, lobby: true, lobbyEnds: closeHours ? Date.now() + closeHours * 36e5 : null, createdAt: Date.now(), host: LIVE.uid, publicAlliances: !!publicAlliances, autoStart: !!ex.autoStart, autoStartGapH: Math.max(4, Math.min(8, +(ex.autoStartGapH || 6))), allowPaladin: !!ex.allowPaladin, allowNecromancer: !!ex.allowNecromancer };
   try { await LIVE.db.doc("game/config").set(cfg); LIVE.config = cfg; await joinGame(); }
   catch (e) { console.warn(e); toast("Couldn't start the game" + (e && (e.code || e.message) ? " (" + (e.code || e.message) + ")" : "") + ". Reload the page and try again."); }
 }
 async function restartGame() {
-  const c = LIVE.config, next = { tz: c.tz, lockHour: c.lockHour, lobby: true, lobbyEnds: null, createdAt: Date.now(), host: c.host || LIVE.uid, publicAlliances: !!c.publicAlliances };
+  const c = LIVE.config, next = { tz: c.tz, lockHour: c.lockHour, lobby: true, lobbyEnds: null, createdAt: Date.now(), host: c.host || LIVE.uid, publicAlliances: !!c.publicAlliances, autoStart: !!c.autoStart, autoStartGapH: Math.max(4, Math.min(8, +(c.autoStartGapH || 6))), allowPaladin: !!c.allowPaladin, allowNecromancer: !!c.allowNecromancer };
   try { await LIVE.db.doc("game/config").set(next); LIVE.config = next;
     // everyone already signed up is registered for the new war, with a fresh army but their hero and banner kept
     const ck = liveClock();
@@ -103,6 +104,10 @@ function renderLobby() {
       <label class="inline">Registration closes<select id="lobbyclose"><option value="">Keep as is</option><option value="0">When I lock it in</option>${[1, 3, 6, 12, 24, 48].map(h => `<option value="${h}">In ${h < 24 ? h + " hour" + (h > 1 ? "s" : "") : h / 24 + " day" + (h > 24 ? "s" : "")}</option>`).join("")}</select></label>
       ${window.DS ? `<label class="inline">Seats<select id="lobbyseats">${Array.from({ length: MAX_LORDS - 1 }, (_, i) => i + 2).filter(k => k >= Math.max(2, reg.length)).map(k => `<option value="${k}"${k === seatCap() ? " selected" : ""}>${k} lords</option>`).join("")}</select></label>` : ""}
       <label class="inline">Alliances<select id="lobbyallyvis"><option value="0"${cfg.publicAlliances ? "" : " selected"}>Private (revealed at battle)</option><option value="1"${cfg.publicAlliances ? " selected" : ""}>Public (announced live)</option></select></label>
+      <label class="inline">Early battle start<select id="lobbyauto"><option value="0"${cfg.autoStart ? "" : " selected"}>Off (scheduled time only)</option><option value="1"${cfg.autoStart ? " selected" : ""}>On (start once all sealed)</option></select></label>
+      <label class="inline">Min gap between early battles<select id="lobbygap">${[4, 6, 8].map(g => `<option value="${g}"${(cfg.autoStartGapH || 6) === g ? " selected" : ""}>${g} hours</option>`).join("")}</select></label>
+      <label class="inline">Paladin class<select id="lobbypal"><option value="0"${cfg.allowPaladin ? "" : " selected"}>Off</option><option value="1"${cfg.allowPaladin ? " selected" : ""}>Enabled</option></select></label>
+      <label class="inline">Necromancer class<select id="lobbynec"><option value="0"${cfg.allowNecromancer ? "" : " selected"}>Off</option><option value="1"${cfg.allowNecromancer ? " selected" : ""}>Enabled</option></select></label>
       <label class="inline">After a war ends<select id="lobbynext"><option value="0"${+cfg.nextClose > 0 ? "" : " selected"}>Registration waits for me</option><option value="24"${+cfg.nextClose === 24 ? " selected" : ""}>Registration closes 24 hours later</option></select></label>
       <label class="inline">Battle time<select id="lobbyhour">${[12, 13, 17, 18, 19, 20, 21, 22].map(h => `<option value="${h}"${h === cfg.lockHour ? " selected" : ""}>${hourLabel(h)}</option>`).join("")}</select></label>
       <div class="row"><button class="btn small" data-act="lobbysave">Save</button><button class="btn begin${LIVE.beginConfirm ? " sure" : ""}" data-act="lobbybegin" ${reg.length < 2 ? "disabled" : ""}>${LIVE.beginConfirm ? "Tap again: lock in and begin" : "Lock in and begin the war"}</button></div>
@@ -191,6 +196,9 @@ function gameSheet() {
       <label class="inline">Battle time<select id="lockhour">${[17, 18, 19, 20, 21, 22].map(h => `<option value="${h}"${h === 20 ? " selected" : ""}>${hourLabel(h)}</option>`).join("")}</select></label>
       <label class="inline">Registration closes<select id="lobbyclose">${[["0", "When I lock it in"], ["1", "In 1 hour"], ["6", "In 6 hours"], ["12", "In 12 hours"], ["24", "In 24 hours"], ["48", "In 2 days"]].map(([v, t]) => `<option value="${v}"${v === "24" ? " selected" : ""}>${t}</option>`).join("")}</select></label>
       <label class="inline">Alliances<select id="lobbyallyvis"><option value="0" selected>Private (revealed at battle)</option><option value="1">Public (announced live)</option></select></label>
+      <label class="inline">Early battle start<select id="lobbyauto"><option value="0" selected>Off (scheduled time only)</option><option value="1">On (start once all sealed)</option></select></label>
+      <label class="inline">Min gap between early battles<select id="lobbygap"><option value="4">4 hours</option><option value="6" selected>6 hours</option><option value="8">8 hours</option></select></label>
+      <label class="inline">New classes<select id="lobbynewcls"><option value="0" selected>Core 5 only (Paladin & Necro off)</option><option value="pal">Enable Paladin</option><option value="nec">Enable Necromancer</option><option value="both">Enable Paladin & Necromancer</option></select></label>
       <p class="muted">Up to ${window.DS ? DEFAULT_LORDS : 8} lords (${esc(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC")}). You can adjust seats or lock in early from the Muster Hall.</p>
       <div><button class="btn wax" data-act="startgame">Create war</button></div></div>`
       : !window.DS ? `<p>The host hasn't started a game on this page yet.</p>` : ""}
@@ -205,6 +213,8 @@ function gameSheet() {
   const ck = liveClock(), roster = rosterFor(ck.week), mine = LIVE.players[LIVE.uid], pts = standings(ck.week), cfg = LIVE.config, capNext = capFor(addDays(ck.week, 7));
   const signed = Object.entries(LIVE.players).filter(([, p]) => !p.left).length, inNow = roster.some(p => p.uid === LIVE.uid), queued = mine && !inNow;
   const nextWeek = addDays(ck.week, 7), waiting = Object.entries(LIVE.players).filter(([uid, p]) => !p.left && !roster.some(r => r.uid === uid)).map(([uid]) => uid);
+  const botSeats = roster.filter(p => p.bot);
+  const canClaim = !inNow && !!window.DS && botSeats.length > 0;
   const status = p => { const pl = p.plans && p.plans[ck.planDay]; return (pl && pl.sealed) || p.sealedFor === ck.planDay ? ["Sealed", "ok"] : pl || window.DS ? ["Planning", ""] : ["No orders yet", "muted"]; }; // on the hosted game a rival's orders are never sent here, only whether they are sealed
   const clsOf = p => ((p.uid === LIVE.uid || ck.dayNo > 1) && p.state && p.state.week === ck.week && p.state.cls) || null; // rivals' classes are revealed by day 1's battle
   const ranked = roster.map((p, i) => ({ p, i })).sort((a, b) => (pts[b.p.uid] || 0) - (pts[a.p.uid] || 0));
@@ -225,16 +235,28 @@ function gameSheet() {
     <div class="sec"><h3>This week's lords <small class="hnote">${fought ? "by points" : "ranks appear after the first battle"}</small></h3>
       <div class="fg-list${fought ? "" : " norank"}">${ranked.length ? ranked.map(lordCard).join("") : `<p class="muted">Nobody yet.</p>`}</div>
       ${waiting.length ? `<p class="muted">Joining next week: ${waiting.map(u => esc(nameOf(u))).join(", ")}.</p>` : ""}</div>
-    ${!mine ? `<div class="sec"><p>${signed >= capNext ? `All ${capNext} seats for next week's war are taken.` : "Registration for this war has closed. Sign up now and you'll fight in next week's war."}</p>${signed >= capNext ? "" : `<div><button class="btn wax" data-act="joingame">Sign up for next week</button></div>`}</div>` : ""}
-    ${queued ? `<p class="muted">You're signed up. Your first battle is next week.</p>` : ""}
-    ${queued ? `<div class="sec"><h3>Your name</h3>${nameForm(lordLabel(mine) ? `You'll be shown as <b>${esc(lordLabel(mine))}</b>. Names are fixed once your war begins.` : "Add a nickname and your actual name before your war begins. They show over your castle and hero, and can't be changed once the war starts.")}</div>` : ""}
+    ${canClaim ? `<div class="sec"><h3>Join this war now</h3>
+      <p>${botSeats.length} bot seat${botSeats.length === 1 ? " is" : "s are"} open to take over. You'll start at 0 points in last place, with the war's average hero level and gold for Day ${ck.dayNo}.</p>
+      ${nameForm("Shown over your castle and hero. Fixed once you join.", false)}
+      <label class="inline">Hero<select id="claimcls">${enabledClasses(cfg).map(k => `<option value="${k}">${esc(CLASSES[k].name)}</option>`).join("")}</select></label>
+      ${botSeats.length > 1 ? `<label class="inline">Replace bot<select id="claimbot">${botSeats.map(b => `<option value="${esc(b.uid)}">${esc(nameOf(b.uid))}</option>`).join("")}</select></label>` : `<input type="hidden" id="claimbot" value="${esc(botSeats[0].uid)}">`}
+      <div class="row"><button class="btn wax big" data-act="claimbot"${DS_BUSY() ? " disabled" : ""}>${DS_BUSY() === "claim" ? "Joining war…" : "Take over bot seat"}</button></div></div>` : ""}
+    ${!mine && !canClaim ? `<div class="sec"><p>${signed >= capNext ? `All ${capNext} seats for next week's war are taken.` : "Registration for this war has closed. Sign up now and you'll fight in next week's war."}</p>${signed >= capNext ? "" : `<div><button class="btn wax" data-act="joingame">Sign up for next week</button></div>`}</div>` : ""}
+    ${queued && !canClaim ? `<p class="muted">You're signed up. Your first battle is next week.</p>` : ""}
+    ${queued && !canClaim ? `<div class="sec"><h3>Your name</h3>${nameForm(lordLabel(mine) ? `You'll be shown as <b>${esc(lordLabel(mine))}</b>. Names are fixed once your war begins.` : "Add a nickname and your actual name before your war begins. They show over your castle and hero, and can't be changed once the war starts.")}</div>` : ""}
     ${battles.length ? `<div class="sec"><h3>This week's battles</h3>${battles.map(k => { const b = LIVE.battles[k], w = (b.results || []).find(r => r.place === 1), me = (b.results || []).find(r => r.pid === LIVE.uid);
       return `<div class="spread"><span>Day ${b.day} · ${w ? esc(nameOf(w.pid)) + " won" : "fought"}${me ? ` · you ${me.place === 1 ? "won" : "placed " + me.place}` : ""}</span><button class="btn small wood" data-act="watchday" data-v="${k}">Recap</button></div>`; }).join("")}</div>` : ""}
     ${LIVE.isOwner ? `<details class="sec fg-host"><summary><h3>Host settings</h3><small class="hnote">battle time, next war, time zone</small></summary>
       <label class="inline">Battle time<select id="cfghour">${[12, 13, 17, 18, 19, 20, 21, 22].map(h => `<option value="${h}"${h === cfg.lockHour ? " selected" : ""}>${hourLabel(h)}</option>`).join("")}</select></label>
       <label class="inline">After day 7<select id="cfgnext"><option value="0"${+cfg.nextClose > 0 ? "" : " selected"}>Registration waits for me to begin</option><option value="24"${+cfg.nextClose === 24 ? " selected" : ""}>Registration closes 24 hours later</option></select></label>
+      <label class="inline">Early battle start<select id="cfgauto"><option value="0"${cfg.autoStart ? "" : " selected"}>Off</option><option value="1"${cfg.autoStart ? " selected" : ""}>On (when all sealed)</option></select></label>
+      <label class="inline">Min gap between early battles<select id="cfggap">${[4, 6, 8].map(g => `<option value="${g}"${(cfg.autoStartGapH || 6) === g ? " selected" : ""}>${g} hours</option>`).join("")}</select></label>
       <p class="muted">Time zone: ${esc(cfg.tz)}${cfg.tz !== (Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC") ? ` <button class="btn small" data-act="cfgtz">Use mine (${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)})</button>` : ""}</p>
       <div><button class="btn small wood" data-act="cfgsave">Save settings</button></div>
+      ${window.DS && roster.length < MAX_LORDS ? `<div class="sec"><h3>Open more seats</h3>
+        <label class="inline">Expand war to<select id="expandseats">${Array.from({ length: MAX_LORDS - roster.length }, (_, i) => roster.length + 1 + i).map(k => `<option value="${k}"${sheet && sheet.econfirm === k ? " selected" : ""}>${k} lords (+${k - roster.length} bot${k - roster.length === 1 ? "" : "s"})</option>`).join("")}</select></label>
+        <p class="muted">Restructures the map, shifts everyone's defences to their new castle, and adds bots at the war's average level. Friends can then join and replace any bot.</p>
+        <div class="row"><button class="btn small ${sheet && sheet.econfirm ? "wax" : "wood"}" data-act="expandwar"${DS_BUSY() ? " disabled" : ""}>${DS_BUSY() === "expand" ? "Expanding map…" : sheet && sheet.econfirm ? `Tap again: expand to ${sheet.econfirm} lords` : "Open seats"}</button></div></div>` : window.DS ? `<p class="muted">All ${MAX_LORDS} seats are open.</p>` : ""}
       <div class="row"><button class="btn small ${sheet.rconfirm ? "wax" : ""}" data-act="restartgame">${sheet.rconfirm ? "Tap again: start a new war" : "Start a new war"}</button></div></details>` : ""}
     <div class="row">${inNow ? `<button class="btn ${gameMode === "friends" ? "on" : "wood"}" data-act="mode" data-v="friends">${gameMode === "friends" ? "Playing friends game" : "Play friends game"}</button>` : ""}
       <button class="btn small" data-act="menuback">← Back</button></div>

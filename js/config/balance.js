@@ -9,18 +9,53 @@ const slotCost = n => SLOT_COSTS[Math.min(n, SLOT_COSTS.length - 1)];
 // day (the game's clock runs testSkew days ahead of the calendar; the normal schedule carries on from there). Off: the button is
 // hidden and the server refuses it.
 const TEST_MODE = false;
+const FESTIVE_HATS = true; // seasonal Christmas hats overlay on all hero sprites
+const SANTA_BOSS = true;   // neutral Santa boss guarding the central hill
 const DAY_MS = 864e5;
 let SUPPLY_V2_FROM = "2026-11-16"; const supplyV2For = d => String(d) >= SUPPLY_V2_FROM;
 const FIELD_MAX = 6, WAVE_UNLOCK_COSTS = [60, 100, 150];
 
-// ---- castle tiers, walls, shop items, hero levelling, gold ----
+// ---- castle tiers, base buildings, walls, shop items, hero levelling, gold ----
 const CASTLE_TIERS = [
-  { name: "Castle", cost: 0, hp: 1, note: "Where every lord begins. Earns base pay of 280 gold after day 1, growing 40 a day." },
-  { name: "Fortress", cost: 100, hp: 1.15, note: "+15% castle health and +90 gold a day, so it pays for itself in just over a day. Opens tier 2 gear, Arrow Slits, Bastions and stronger timber walls." },
-  { name: "Citadel", cost: 200, hp: 1.3, note: "+30% castle health and +170 gold a day in all. Opens tier 3 gear, the Ballista and stone walls." },
+  { name: "Castle", cost: 0, hp: 1, note: "Where every lord begins. Earns base pay of 320 gold after day 1, growing 60 a day." },
+  { name: "Fortress", cost: 200, hp: 1.15, note: "+15% castle health and +110 gold a day. Opens Arrow Slits, Bastions, Tower Lv2 and stronger timber walls." },
+  { name: "Citadel", cost: 420, hp: 1.3, note: "+30% castle health and +220 gold a day in all. Opens the Ballista, Tier 3 towers and stone walls." },
 ];
-const CASTLE_INCOME = [0, 90, 170]; // extra gold a day for each castle tier
-const UPGRADE_NEEDS = { weapon: [1, 2, 3], armour: [1, 2, 3], charm: [1, 2, 3], walls: [1, 2], tower: [2, 3] }; // castle tier each upgrade tier needs
+const CASTLE_INCOME = [0, 110, 220]; // extra gold a day for each castle tier
+const BUILDING_KEYS = ["barracks", "blacksmith", "shop"];
+const BUILDING_HP = [220, 340, 480]; // battlefield barricade HP by building tier (rebuilds free each day)
+const BUILDINGS = {
+  barracks: {
+    label: "Barracks", short: "Units",
+    tiers: [
+      { name: "Wooden Barracks", cost: 0, note: "Unlocks Tier 1 soldiers (Footman, Bowman)." },
+      { name: "Stone Garrison", cost: 180, note: "Unlocks Tier 2 soldiers (Cleric, Spear Thrower, Raider, Battle Mage)." },
+      { name: "Grand Warhall", cost: 380, note: "Unlocks Tier 3 elites and siege engines (Knight, Sniper, Ram, Catapult, Powder Cart)." },
+    ],
+  },
+  blacksmith: {
+    label: "Blacksmith", short: "Upgrades",
+    tiers: [
+      { name: "Timber Forge", cost: 0, note: "Unlocks Tier 1 gear and Tier 1 unit upgrades." },
+      { name: "Stone Foundry", cost: 180, note: "Unlocks Tier 2 gear and Tier 2 unit upgrades." },
+      { name: "Runic Smithy", cost: 380, note: "Unlocks Tier 3 masterwork gear and elite unit upgrades." },
+    ],
+  },
+  shop: {
+    label: "Shop", short: "Items",
+    tiers: [
+      { name: "Merchant Stall", cost: 0, note: "Unlocks Tier 1 starter hero items." },
+      { name: "Timber Emporium", cost: 180, note: "Unlocks Tier 2 mid-game hero items (orbs, lifesteal, crit, vanguard)." },
+      { name: "Arcane Bazaar", cost: 380, note: "Unlocks Tier 3 aura/active items and Tier 4 late-game capstones." },
+    ],
+  },
+};
+const buildingName = (k, t) => (BUILDINGS[k] && BUILDINGS[k].tiers[Math.max(0, Math.min(2, (t || 1) - 1))].name) || k;
+const buildingCost = (k, nextTier) => (BUILDINGS[k] && BUILDINGS[k].tiers[nextTier - 1] ? BUILDINGS[k].tiers[nextTier - 1].cost : 0);
+const buildingHp = t => BUILDING_HP[Math.max(0, Math.min(2, (t || 1) - 1))];
+const isBuildingRef = ref => typeof ref === "string" && ref.startsWith("b-") && !!BUILDINGS[ref.slice(2)];
+const buildingKeyOf = ref => (isBuildingRef(ref) ? ref.slice(2) : null);
+const UPGRADE_NEEDS = { weapon: [1, 2, 3], armour: [1, 2, 3], charm: [1, 2, 3], walls: [1, 2], tower: [2, 3] }; // blacksmith tier for gear, castle tier for walls/tower
 const WALL_TIERS = [{ name: "Palisade", hp: 100 }, { name: "Timber Wall", hp: 170 }, { name: "Stone Wall", hp: 250 }]; // from the defences update (plans stamped trapV2); earlier battles replay with WALL_HP_V1
 const WALL_HP_V1 = [200, 340, 520];
 const WALL_COST = 35, WALL_CAP = 6, WALL_CAP_V2 = 5, TRAP_CAP_V2 = 4, wallLimit = tier => (typeof mapV2Now === "function" && mapV2Now() ? WALL_CAP_V2 : WALL_CAP); // from MAP_V2_FROM: 5 walls and 4 traps a battle
@@ -37,8 +72,8 @@ const CTR_BONUS = 1.25; // any hero standing on the battleground earns 25% more 
 const CTR_R = 2.0; // the centre: bonus XP and gold for whoever holds it
 const GOLD_KILL = { unit: 3, militia: 2, summon: 1, guard: 3 };
 const UNIT_KILL_GOLD_PCT = .05; // unit kill gold: 5% of unit cost
-const START_GOLD = 400; // day 1 starting gold
-const BASE_INCOME = 280, INCOME_RAMP = 40; // pay after battle 1, and how much it grows with each day of the week
+const START_GOLD = 450; // day 1 starting gold
+const BASE_INCOME = 320, INCOME_RAMP = 60; // pay after battle 1, and how much it grows with each day of the week
 const baseIncome = d => BASE_INCOME + INCOME_RAMP * (Math.max(1, d) - 1); // base pay earned after the battle of day d
 const startGold = dayNo => { let g = START_GOLD; for (let d = 1; d < dayNo; d++) g += baseIncome(d); return g; }; // what a lord who joins on day dayNo starts with
 const curDayNo = () => (typeof isLive === "function" && isLive()) ? liveClock().dayNo : DAY; // the day being planned

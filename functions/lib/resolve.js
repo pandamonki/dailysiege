@@ -39,11 +39,12 @@ async function loadWorld(gameRef, cfg, day) {
   await Promise.all(pubs.docs.map(async d => {
     const pub = d.data();
     if (pub.left || pub.pending) return; // not fighting: no need to read their orders
-    if (pub.bot) { W.players[d.id] = { fromWeek: pub.fromWeek, joinedAt: pub.joinedAt, nick: pub.nick || "", real: pub.real || "", bot: true, state: { cls: botCls[d.id] || pub.cls || "warrior", banner: pub.banner || null }, plans: {} }; return; } // a bot has no saved state or orders: the game works its orders out
+    const mid = pub.startLvl > 1 ? { startLvl: pub.startLvl, startLvlWeek: pub.startLvlWeek || null, startDay: pub.startDay || null } : {};
+    if (pub.bot) { W.players[d.id] = { fromWeek: pub.fromWeek, joinedAt: pub.joinedAt, nick: pub.nick || "", real: pub.real || "", bot: true, ...mid, state: { cls: botCls[d.id] || pub.cls || "warrior", banner: pub.banner || null }, plans: {} }; return; } // a bot has no saved state or orders: the game works its orders out
     const [state, orders] = await Promise.all([d.ref.collection("private").doc("state").get(), d.ref.collection("orders").where(byDay, ">=", week).get()]);
     const plans = {}; orders.forEach(o => { const p = o.data(); if ((p.war || 1) === war && o.id <= day) plans[o.id] = p; });
     const st = state.exists ? state.data() : {};
-    W.players[d.id] = { fromWeek: pub.fromWeek, joinedAt: pub.joinedAt, nick: pub.nick || "", real: pub.real || "", state: Object.assign({}, st, { banner: st.banner || pub.banner || null }), plans };
+    W.players[d.id] = { fromWeek: pub.fromWeek, joinedAt: pub.joinedAt, nick: pub.nick || "", real: pub.real || "", ...mid, state: Object.assign({}, st, { banner: st.banner || pub.banner || null }), plans };
   }));
   return W;
 }
@@ -93,8 +94,8 @@ async function lockClosedLobbies(db, { now = Date.now() } = {}) {
  * so a battle is fought and saved exactly once.
  * @returns {Promise<{ day: string, fought: boolean, lords: number }[]>} the days moved past
  */
-// force (testing mode only): fight the day being planned now, whatever the time, and move the game's clock a day ahead (testSkew)
-async function resolveDue(db, gameId, { now = Date.now(), maxDays = 8, send = null, force = false } = {}) {
+// force (testing mode only) or earlyAuto (when all human orders are sealed and cooldown elapsed): fight the day being planned now
+async function resolveDue(db, gameId, { now = Date.now(), maxDays = 8, send = null, force = false, earlyAuto = false } = {}) {
   const gameRef = db.collection("games").doc(gameId), done = [];
   const { addDays, lockInstant, wRoster, wWeekOf, fightDay } = { addDays: g().get("addDays"), lockInstant: g().get("lockInstant"), wRoster: g().get("wRoster"), wWeekOf: g().get("wWeekOf"), fightDay: g().get("fightDay") };
   for (let i = 0; i < maxDays; i++) {
@@ -103,7 +104,7 @@ async function resolveDue(db, gameId, { now = Date.now(), maxDays = 8, send = nu
     if (!day) break;
     // the lock is worked out from the game's own settings, so a stored lock time that is missing or has drifted cannot hold a battle back
     const sk = (cfg.testSkew || 0) * 864e5, lockAt = cfg.tz && cfg.lockHour !== undefined ? lockInstant(day, cfg.tz, cfg.lockHour) - sk : cfg.nextLockAt ? cfg.nextLockAt.toMillis() : null;
-    if (!(force && i === 0) && (lockAt === null || now < lockAt)) break; // nothing due
+    if (!((force || earlyAuto) && i === 0) && (lockAt === null || now < lockAt)) break; // nothing due
     const W = await loadWorld(gameRef, cfg, day), lords = wRoster(W, wWeekOf(W, day)).length;
     // a battle needs two lords; with fewer, the day simply passes
     const doc = lords >= 2 ? Object.assign(plain(fightDay(W, day, now)), { war: cfg.war || 1 }) : null;
@@ -112,15 +113,24 @@ async function resolveDue(db, gameId, { now = Date.now(), maxDays = 8, send = nu
     const claimed = await db.runTransaction(async tx => {
       const cur = (await tx.get(gameRef)).data();
       if (!cur || cur.planDay !== day || (cur.war || 1) !== (cfg.war || 1)) return false; // someone else fought it, or a new war began
-      const skew = (cur.testSkew || 0) + (force ? 1 : 0), sk2 = skew * 864e5;
+      const skew = (cur.testSkew || 0) + (force && !earlyAuto ? 1 : 0), sk2 = skew * 864e5;
       const battleRef = gameRef.collection("battles").doc(battleId(day, cur.war || 1));
       if (doc && !saved && !(await tx.get(battleRef)).exists) tx.create(battleRef, doc);
-      tx.update(gameRef, { ...(doc ? {} : { skipDays: FieldValue.arrayUnion(day) }), planDay: next, nextPlanDay: after, nextLockAt: Timestamp.fromMillis(lockInstant(next, cur.tz, cur.lockHour) - sk2), lockAfter: Timestamp.fromMillis(lockInstant(after, cur.tz, cur.lockHour) - sk2), clockWar: cur.war || 1, resolvedAt: Timestamp.fromMillis(now), ...(force ? { testSkew: skew } : {}) });
+      const gapMs = Math.max(4, Math.min(8, +(cur.autoStartGapH || 6))) * 36e5;
+      let nextLockMs = lockInstant(next, cur.tz, cur.lockHour) - sk2;
+      if (earlyAuto && nextLockMs < now + gapMs) nextLockMs = now + 864e5; // preserve normal daily fallback without immediately re-firing
+      const lockAfterMs = Math.max(lockInstant(after, cur.tz, cur.lockHour) - sk2, nextLockMs + 864e5);
+      tx.update(gameRef, { ...(doc ? {} : { skipDays: FieldValue.arrayUnion(day) }), planDay: next, nextPlanDay: after, nextLockAt: Timestamp.fromMillis(nextLockMs), lockAfter: Timestamp.fromMillis(lockAfterMs), clockWar: cur.war || 1, resolvedAt: Timestamp.fromMillis(now), earlyReadyAt: FieldValue.delete(), ...(force && !earlyAuto ? { testSkew: skew } : {}) });
       return true;
     });
     if (!claimed) break;
     const last = g().get("wWeekdayOf")(day, Object.assign({}, cfg, { startDate: startDate(cfg) })) === 7;
-    if (force) { done.push({ day, fought: !!doc, lords }); if (last) await endWar(db, gameRef, now).catch(e => console.error("Daily Siege: ending the war failed", gameId, e)); break; }
+    if (force || earlyAuto) {
+      done.push({ day, fought: !!doc, lords });
+      if (doc && send) await notifyBattle(db, gameRef, day, doc, send).catch(e => console.error("Daily Siege: notifications failed", gameId, e));
+      if (last) await endWar(db, gameRef, now).catch(e => console.error("Daily Siege: ending the war failed", gameId, e));
+      break;
+    }
     done.push({ day, fought: !!doc, lords });
     // tell the lords (only the newest battle when catching up on several days); a failed notification never fails the battle
     if (doc && send && now < lockInstant(next, cfg.tz, cfg.lockHour) - ((cfg.testSkew || 0) + (force ? 1 : 0)) * 864e5) await notifyBattle(db, gameRef, day, doc, send).catch(e => console.error("Daily Siege: notifications failed", gameId, e));
@@ -148,10 +158,44 @@ async function endWar(db, gameRef, now) {
   await b.commit();
 }
 
-// Every game whose lock time has passed.
+// Check if all active human lords have sealed orders for cfg.planDay in an autoStart war.
+// Resolves immediately if the 4-8h cooldown has elapsed; otherwise records earlyReadyAt for the 5-min sweep.
+async function checkEarlyAutoStart(db, gameId, { now = Date.now(), send = null } = {}) {
+  const gameRef = db.collection("games").doc(gameId), snap = await gameRef.get();
+  if (!snap.exists) return [];
+  const cfg = snap.data();
+  if (!cfg.autoStart || !cfg.planDay || cfg.lobby) return [];
+  const day = cfg.planDay, pubs = await gameRef.collection("players").get();
+  const rosterUids = cfg.roster && Array.isArray(cfg.roster.uids) ? new Set(cfg.roster.uids) : null;
+  const humans = pubs.docs.filter(d => {
+    const p = d.data();
+    if (p.bot || p.left || p.pending) return false;
+    return !rosterUids || rosterUids.has(d.id);
+  });
+  if (!humans.length) return [];
+  const allSealed = humans.every(d => d.get("sealedFor") === day);
+  if (!allSealed) {
+    if (cfg.earlyReadyAt) await gameRef.update({ earlyReadyAt: FieldValue.delete() }).catch(() => {});
+    return [];
+  }
+  const gapMs = Math.max(4, Math.min(8, +(cfg.autoStartGapH || 6))) * 36e5;
+  const lastMs = cfg.resolvedAt && typeof cfg.resolvedAt.toMillis === "function" ? cfg.resolvedAt.toMillis() : 0;
+  if (!lastMs || now - lastMs >= gapMs) {
+    return await resolveDue(db, gameId, { now, send, earlyAuto: true });
+  }
+  const readyAt = lastMs + gapMs;
+  if (!cfg.earlyReadyAt || cfg.earlyReadyAt.toMillis() !== readyAt) {
+    await gameRef.update({ earlyReadyAt: Timestamp.fromMillis(readyAt) }).catch(() => {});
+  }
+  return [];
+}
+
+// Every game whose lock time or earlyReadyAt cooldown has passed.
 async function resolveAllDue(db, { now = Date.now(), send = null } = {}) {
   const due = await db.collection("games").where("nextLockAt", "<=", Timestamp.fromMillis(now)).get(), out = {};
   for (const d of due.docs) { try { out[d.id] = await resolveDue(db, d.id, { now, send }); } catch (e) { console.error("Daily Siege: battle failed for game", d.id, e); out[d.id] = { error: String((e && e.message) || e) }; } }
+  const early = await db.collection("games").where("earlyReadyAt", "<=", Timestamp.fromMillis(now)).get();
+  for (const d of early.docs) { if (out[d.id]) continue; try { const r = await checkEarlyAutoStart(db, d.id, { now, send }); if (r.length) out[d.id] = r; } catch (e) { console.error("Daily Siege: early battle failed for game", d.id, e); } }
   return out;
 }
 
@@ -226,4 +270,4 @@ async function diagnose(db, gameId, { now = Date.now() } = {}) {
 }
 
 const testMode = () => !!g().get("TEST_MODE");
-module.exports = { endWar, testMode, fightMissing, explainNotDue, diagnose, lockRoster, lockClosedLobbies, resolveDue, resolveAllDue, reassignSeat, loadWorld, remindAll };
+module.exports = { endWar, testMode, fightMissing, explainNotDue, diagnose, lockRoster, lockClosedLobbies, resolveDue, resolveAllDue, checkEarlyAutoStart, reassignSeat, loadWorld, remindAll };

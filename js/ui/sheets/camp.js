@@ -42,7 +42,7 @@ function betDraftStake(market) {
 function mercStatsHTML(m, id) {
   const cnt = m.units.reduce((a, t) => { a[t] = (a[t] || 0) + 1; return a; }, {});
   return `<div class="mstats">${Object.entries(cnt).map(([t, n]) => { const u = UNITS[t], sm = UNIT_SIM[t];
-    const role = sm.rammer ? "Castles only" : sm.hunter ? "Hunts heroes" : sm.range > 2 ? `Ranged, ${sm.range} tiles` : "Melee";
+    const role = sm.suicideBlast ? "Suicide bomber · explodes on impact" : sm.rammer ? "Castles only" : sm.hunter ? "Hunts heroes" : sm.range > 2 ? `Ranged, ${sm.range} tiles` : "Melee";
     return `<div class="mst"><img alt="" src="${spriteURL(t)}"><div><b>${esc(u.name)}${n > 1 ? ` ×${n}` : ""}</b>
       <div class="stats">${IC.hp(u.hp)} ${IC.atk(u.atk)}<span class="muted">${esc(role)}${sm.regen ? " · heals itself" : ""}${sm.lifesteal ? " · drains life" : ""}</span></div>
       ${typeInfo(UNIT_TYPES[t], "m-" + id + "-" + t)}</div></div>`; }).join("")}</div>`;
@@ -63,21 +63,18 @@ function bettingTabHTML() {
   const payout = betPayout(stake, pickOdds);
   const activeSummary = BET_MARKET_KEYS.filter(k => active[k]).map(k => {
     const b = active[k], r = rows.find(x => x.id === b.pid);
-    const od = betOdds(r ? r.rank : 0, n, k);
-    return `<div class="tv-slip"><span><b>${esc(BET_MARKETS[k].short)}:</b> ${esc(r ? r.name : "A lord")} · ${b.gold}g @ ${betOddsLabel(od)} → <b>${betPayout(b.gold, od)}g</b></span><button class="btn small" data-act="bclear" data-v="${k}" ${dis()}>Clear</button></div>`;
+    return `<div class="tv-slip"><span><b>${esc(BET_MARKETS[k].short)}:</b> ${esc(r ? r.name : "A lord")} · <b>${b.gold}g</b> (pot split)</span><button class="btn small" data-act="bclear" data-v="${k}" ${dis()}>Clear</button></div>`;
   }).join("");
 
   const list = rows.map(r => {
     const blocked = mkt === "firstout" && r.me;
-    const od = betOdds(r.rank, n, mkt);
     const on = !blocked && r.id === pickId;
     const backed = curBet && curBet.pid === r.id;
-    const hot = od >= 3.0;
     return `<button type="button" class="tv-row${on ? " on" : ""}${backed ? " backed" : ""}${blocked ? " blocked" : ""}" data-act="bpick" data-k="${mkt}" data-v="${esc(r.id)}" ${blocked ? "disabled" : ""}>
       <span class="tv-rk">${r.rank ? "#" + r.rank : "—"}</span>
       <img class="bmini" alt="" src="${bannerURL(r.banner, r.color, 40, 52)}">
-      <span class="tv-who"><b>${esc(r.name)}${r.me && r.name !== "You" ? " (You)" : ""}</b><small>${blocked ? "Can't bet on yourself" : backed ? `Backed · ${curBet.gold}g` : r.rank ? `${r.pts} pts` : "Day 1 · even odds"}</small></span>
-      <span class="tv-odds${hot ? " hot" : ""}">${betOddsLabel(od)}</span>
+      <span class="tv-who"><b>${esc(r.name)}${r.me && r.name !== "You" ? " (You)" : ""}</b><small>${blocked ? "Can't bet on yourself" : backed ? `Backed · ${curBet.gold}g` : r.rank ? `${r.pts} pts` : "Day 1"}</small></span>
+      <span class="tv-odds">Pot</span>
     </button>`;
   }).join("");
 

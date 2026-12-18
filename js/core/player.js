@@ -50,9 +50,10 @@ function hasPlanChanges() {
   const a = planSnapshot(S), b = Object.assign({}, S.daySnap); delete b._tag; delete b._v;
   return JSON.stringify(a) !== JSON.stringify(b);
 }
+const bTier = k => Math.max(1, Math.min(3, (S && S.buildings && S.buildings[k]) || 1));
 const unitStats = (u, upMap) => {
   const b = UNITS[u.type], g = (S && S.gear) || {}, ut = unitUpTier(upMap !== undefined ? upMap : (S && S.unitUp), u.type);
-  const hpM = (u.type === "footman" && ut >= 2 ? 1.35 : 1) * (u.type === "knight" && ut >= 1 ? 1.5 : 1) * (u.type === "cart" && ut >= 1 ? 1.6 : 1);
+  const hpM = (u.type === "footman" && ut >= 2 ? 1.35 : 1) * (u.type === "knight" && ut >= 1 ? 1.5 : 1) * (u.type === "cart" && ut >= 1 ? 1.6 : 1) * (u.type === "spearman" && ut >= 2 ? 1.25 : 1);
   const atkM = u.type === "knight" && ut >= 2 ? 1.5 : 1;
   const fixed = u.type === "cart" || !!b.merc || !!b.tower;
   return { hp: Math.round(b.hp * hpM * (fixed ? 1 : 1 + .15 * (g.armour || 0))), atk: Math.round(b.atk * atkM * (fixed ? 1 : 1 + .15 * (g.weapon || 0))) };
@@ -114,7 +115,9 @@ function assignWave(id, w, slot) {
 const NO_BLOCK = "You can't seal your castle in. Leave a way through for attackers.";
 function routeOpen(key, ref) {
   const n = (RIVALS || []).length + 1, blocked = new Set();
-  (S.walls || []).forEach(w => { if (w.id === ref) return; const k = placedAt(w.id); if (k) blocked.add(k); }); if (key) blocked.add(key);
+  (S.walls || []).forEach(w => { if (w.id === ref) return; const k = placedAt(w.id); if (k) blocked.add(k); });
+  BUILDING_KEYS.forEach(bk => { const bRef = "b-" + bk; if (bRef === ref) return; const k = placedAt(bRef); if (k) blocked.add(k); });
+  if (key) blocked.add(key);
   const castles = new Set([CASTLE.join(","), ...(RIVALS || []).map(r => r.pos.join(","))]);
   const ok = (r, c) => r >= 0 && c >= 0 && r < N && c < N && !blocked.has(r + "," + c) && !castles.has(r + "," + c) && !treeTile(r, c, n, N);
   const goal = (r, c) => Math.abs(r - CASTLE[0]) <= 1 && Math.abs(c - CASTLE[1]) <= 1;
@@ -156,6 +159,7 @@ function pieceName(ref) {
 }
 function pieceImg(ref) {
   if (ref === "champ") return spriteURL("c-" + S.cls);
+  if (isBuildingRef(ref)) { const bk = buildingKeyOf(ref); return buildingURL(bk, bTier(bk), MY_COLOR); }
   const u = findUnit(ref); if (u) return spriteURL(u.type);
   if (findWall(ref)) return wallURL(S.castle || 1);
   const t = findTrap(ref); return t ? (t.type === "tower" ? spriteURL(towerKey(t)) : trapURL(t.type)) : "";
@@ -166,7 +170,10 @@ function canRank(k) {
 }
 
 // ----- banner, walls, carried alliances -----
-const TAUNT_MAX = 40, cleanTaunt = s => String(s == null ? "" : s).replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, TAUNT_MAX); // victory (tv) and elimination (te) taunts live on the banner, so they travel with the lord everywhere the banner goes
+const TAUNT_MAX = 40, TAUNT_LIST_MAX = 6;
+const cleanTaunt = s => String(s == null ? "" : s).replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, TAUNT_MAX);
+const cleanTauntList = arr => (Array.isArray(arr) ? arr.map(cleanTaunt).filter(Boolean).slice(0, TAUNT_LIST_MAX) : []);
+const cleanTauntBy = map => { const out = {}; if (!map || typeof map !== "object") return out; Object.entries(map).forEach(([id, v]) => { if (!v || typeof v !== "object") return; const tv = cleanTaunt(v.tv), te = cleanTaunt(v.te); if (tv || te) out[String(id)] = { ...(tv ? { tv } : {}), ...(te ? { te } : {}) }; }); return out; };
 function defaultBanner() { return { pat: "solid", c1: null, c2: "#ecdcb4", em: "none" }; }
 function dedupePlace(place) { // a piece can only stand on one tile; if an old tile survived a merged save, the later (newer) one wins
   const seen = new Set(); Object.keys(place || {}).reverse().forEach(k => { const ref = place[k]; if (seen.has(ref)) delete place[k]; else seen.add(ref); }); return place;
@@ -176,6 +183,7 @@ function myPieces() {
   return Object.entries(S.place).map(([k, ref]) => {
     const [r, c] = k.split(",").map(Number);
     if (ref === "champ") return { kind: "champ", r, c, order: S.uorders.champ || "army" };
+    if (isBuildingRef(ref)) { const bk = buildingKeyOf(ref); return { kind: "building", btype: bk, tier: bTier(bk), r, c }; }
     const u = findUnit(ref); if (u) return { kind: "unit", id: u.id, type: u.type, hp: u.hp ?? 1, r, c, order: S.uorders[u.id] || "army" };
     const w = findWall(ref); if (w) return { kind: "wall", r, c, dir: w.dir };
     const tr = findTrap(ref); return tr ? { kind: "trap", type: tr.type, r, c, ...(tr.type === "tower" ? { tk: towerKey(tr) } : {}) } : null;

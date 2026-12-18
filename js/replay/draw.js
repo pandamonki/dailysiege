@@ -59,7 +59,9 @@ function drawReplay(t) {
   // your traps until sprung
   R.traps.forEach(tr => { if (tr.pid === R.me && !(tr.t0 != null && time < tr.t0) && !(tr.usedT && time >= tr.usedT)) drawTrap(ctx, tr.type, tr.x * ts, (tr.y + .05) * ts, ts * .9); });
   const items = [];
-  (R.wallMeta || []).forEach((w, wi) => { const hp = f0.w ? f0.w[wi] : w.maxhp; if (hp == null || (w.born != null && time < w.born)) return; items.push([w.y + .2, () => drawWallTile(ctx, w.y, w.x, w.tier, Math.max(0, hp) / w.maxhp, R.colors[w.pid], t, w.dir, hp > 0 ? wallLinks(R.wallMeta.filter((o, oi) => o.pid === w.pid && (f0.w ? f0.w[oi] > 0 : true) && !(o.born != null && time < o.born)).map(o => [o.y, o.x]), w.y, w.x) : 0)]); });
+  (R.wallMeta || []).forEach((w, wi) => { const hp = f0.w ? f0.w[wi] : w.maxhp; if (hp == null || (w.born != null && time < w.born)) return;
+    if (w.btype && hp > 0) { items.push([w.y + .2, () => { drawBuilding(w.y, w.x, w.btype, w.tier, R.colors[w.pid], t, false); if (hp < w.maxhp) { const bw = ts * .7, bx = (w.x + .5) * ts - bw / 2, by = (w.y + .06) * ts; ctx.fillStyle = "rgba(20,12,6,.85)"; ctx.fillRect(bx - 1, by - 1, bw + 2, 5); ctx.fillStyle = "#e8b923"; ctx.fillRect(bx, by, bw * Math.max(0, hp / w.maxhp), 3); } }]); return; }
+    items.push([w.y + .2, () => drawWallTile(ctx, w.y, w.x, w.tier, Math.max(0, hp) / w.maxhp, R.colors[w.pid], t, w.dir, hp > 0 ? wallLinks(R.wallMeta.filter((o, oi) => !o.btype && o.pid === w.pid && (f0.w ? f0.w[oi] > 0 : true) && !(o.born != null && time < o.born)).map(o => [o.y, o.x]), w.y, w.x) : 0)]); });
   // a castle's waves for the replay: how many are still home, and while they can't go yet, how long until they can (the clock beside the bars).
   // Waves are WAVE_GAP apart; from waveV2 a castle below one of its WAVE_EMERGENCY marks with a wave owed sends it once WAVE_EMERGENCY_GAP has passed.
   const waveStatus = (wv, pid, frac, time) => {
@@ -494,12 +496,21 @@ function drawLastAllyOverlay() {
 
 // Taunts: a lord's chosen words, kept on their banner. tv = victory, te = elimination (a castle destroyed, or a hero killed in sudden death)
 // A lord who wrote nothing gets a stock taunt, picked from the same lists the bots use. The pick is fixed by the lord (and, for eliminations, the moment), so every phone shows the same words.
-function tauntOf(R, pid, k, salt = 0) { const m = (R.meta || []).find(x => x.kind === "castle" && x.pid === pid), own = cleanTaunt(m && m.banner && m.banner[k]); if (own) return own;
-  const L = k === "tv" ? BOT_TAUNTS_TV : BOT_TAUNTS_TE; return L[Math.floor(hash(botSeed(String(pid)), salt, k === "tv" ? 11 : 13) * L.length)]; }
+function tauntOf(R, pid, k, salt = 0, victimPid = null) {
+  const m = (R.meta || []).find(x => x.kind === "castle" && x.pid === pid), ban = m && m.banner;
+  if (ban) {
+    if (victimPid && ban.tBy && ban.tBy[victimPid]) { const pt = cleanTaunt(ban.tBy[victimPid][k]); if (pt) return pt; }
+    const list = cleanTauntList(ban[k + "List"]);
+    if (list.length) return list[Math.abs(Math.floor(salt) + (R.dayNo || 1)) % list.length];
+    const own = cleanTaunt(ban[k]);
+    if (own) return own;
+  }
+  const L = k === "tv" ? BOT_TAUNTS_TV : BOT_TAUNTS_TE; return L[Math.floor(hash(botSeed(String(pid)), salt, k === "tv" ? 11 : 13) * L.length)];
+}
 function wrapWords(txt, n) { const out = []; let cur = ""; txt.split(" ").forEach(w => { if (cur && (cur + " " + w).length > n) { out.push(cur); cur = w; } else cur = cur ? cur + " " + w : w; }); if (cur) out.push(cur); return out.slice(0, 3); }
 function drawQuipFx(e, time) { // a speech bubble over whoever struck the blow, for three seconds
   const age = time - e.t; if (age < 0 || age > 3.2) return; const fr = replayFrameAt(time), b = e.id * 4; if (!fr || !fr.d || fr.d.length <= b + 3) return;
-  const txt = tauntOf(replay.res, e.pid, e.k, Math.floor(e.t)); if (!txt) return;
+  const txt = tauntOf(replay.res, e.pid, e.k, Math.floor(e.t), e.vpid || null); if (!txt) return;
   const x = fr.d[b] * ts, y = (fr.d[b + 1] - 1.15) * ts, a = Math.min(1, age / .2, (3.2 - age) / .5), pop = 1 + .15 * Math.max(0, 1 - age / .25), fs = Math.max(11, Math.round(ts * .3));
   ctx.save(); ctx.globalAlpha = a; ctx.font = `700 ${fs}px Alegreya, Georgia, serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const lines = wrapWords(txt, 16), w = Math.max(...lines.map(l => ctx.measureText(l).width)) + fs * 1.1, h = lines.length * fs * 1.2 + fs * .8, col = (replay.res.colors || {})[e.pid] || "#8a6418";

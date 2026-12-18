@@ -18,7 +18,10 @@ function tapAt(clientX, clientY) {
     if (ru != null && RARMY[ru] && RARMY[ru].champ && rivalHeroData(rv)) { sheet = { type: "rhero", id: rv.id, tab: "abilities" }; render(); return; }
     open("rival", rv.id); return;
   }
-  if (isCentre(r, q) && !sel && !near) { toast("The centre hill. Hold it for bonus points."); return; }
+  if (isCentre(r, q) && !sel && !near) {
+    if (SANTA_BOSS) { psel = { t: "santa" }; render(); return; }
+    toast("The centre hill. Hold it for bonus points."); return;
+  }
   const pn = sel ? null : pieceNear(wx / ts, wy / ts);
   if (!inZone(r, q) && !wallRefAt(r, q) && !pn) { if (sel) toast("You can only deploy inside your fenced field."); return; }
   const wref = wallRefAt(r, q), here = pn || S.place[key] || wref;
@@ -26,6 +29,7 @@ function tapAt(clientX, clientY) {
     psel = null; if (S.locked) return;
     const wl = findWall(sel);
     if (wl) { if (!wallFree(r, q, wl.dir, sel)) { toast("That tile isn't free."); return; } if (!routeOpen(key, sel)) { toast(NO_BLOCK); return; } }
+    else if (isBuildingRef(sel)) { if (wref) { toast("A wall stands there."); return; } if (here && here !== sel) { toast("Something already stands on that tile."); return; } if (!routeOpen(key, sel)) { toast(NO_BLOCK); return; } }
     else { if (wref) { toast("A wall stands there."); return; } if (here && here !== sel) { toast("Someone already holds that ground."); return; } }
     if (inGarrison(sel)) { if (fieldCount() >= S.slots) { toast("Your field supply is full."); return; } unGarrison(sel); }
     const old = placedAt(sel); if (old) delete S.place[old];
@@ -34,7 +38,21 @@ function tapAt(clientX, clientY) {
     if (sel) toast(`Next: tap a tile for ${pieceName(sel)}. ${PLACE_Q.length ? `${PLACE_Q.length + 1} left.` : "Last one."}`);
     render(); return;
   }
-  if (here) { const ty = here === "champ" ? "champ" : findUnit(here) ? "unit" : findWall(here) ? "wall" : "trap"; if (psel && psel.t === ty && psel.id === here) { open(ty, here); return; } psel = { t: ty, id: here }; render(); return; }
+  if (here) {
+    if (isBuildingRef(here)) {
+      const bk = buildingKeyOf(here);
+      if (psel && psel.t === "building" && psel.id === here) {
+        if (bk === "barracks") open("castle", "recruit");
+        else if (bk === "blacksmith") open("castle", "armoury");
+        else if (bk === "shop") open("shop");
+        return;
+      }
+      psel = { t: "building", id: here }; render(); return;
+    }
+    const ty = here === "champ" ? "champ" : findUnit(here) ? "unit" : findWall(here) ? "wall" : "trap";
+    if (psel && psel.t === ty && psel.id === here) { open(ty, here); return; }
+    psel = { t: ty, id: here }; render(); return;
+  }
   if (S.locked) return;
   if (unplaced().length) open("deploy", key); else toast("The barracks are empty. Recruit more at your castle.");
 }

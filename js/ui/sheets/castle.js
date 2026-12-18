@@ -34,33 +34,35 @@ function heroItemsHTML(slots) {
   const k = S.items.includes(sheet.hit) ? sheet.hit : null, it = k && ITEMS[k];
   return `<div class="sec tight"><div class="spread"><h3>Equipped items <span class="cnt${S.items.length ? " ok" : ""}">${S.items.length}/${ITEM_SLOTS}</span></h3></div>
       <div class="islots">${slots.map((x, idx) => x ? `<button class="islot${x === k ? " sel" : ""}" data-act="hitem" data-v="${x}" aria-label="${esc(ITEMS[x].name)}: details"><img alt="" src="${itemURL(x)}"><b>${esc(ITEMS[x].name)}</b></button>` : `<div class="islot empty"><span>Slot ${idx + 1}</span></div>`).join("")}</div>
-      ${it ? `${udet(esc(it.name), null, `<p>${itemKindTag(it)} ${esc(itemDesc(k))}</p>`)}<div class="row"><button class="btn" data-act="isell" data-v="${k}" ${dis()}>Sell +${Math.floor(itemCost(k) / 2)}g</button></div>` : `<p class="muted">${S.items.length ? "Tap an equipped item above to inspect or sell it." : "No items equipped yet. Visit the Item Shop to outfit your hero."}</p>`}</div>`;
+      ${it ? `${udet(esc(it.name), null, `<p>${itemKindTag(it)} ${esc(itemDesc(k))}</p>`)}<div class="row"><button class="btn" data-act="isell" data-v="${k}" ${dis()}>${itemBoughtToday(k) ? `Refund +${itemRefund(k)}g` : `Sell +${itemRefund(k)}g`}</button></div>` : `<p class="muted">${S.items.length ? "Tap an equipped item above to inspect or sell it." : "No items equipped yet. Visit the Item Shop to outfit your hero."}</p>`}</div>`;
 }
 function castleSheet() {
   const tab = sheet.lobby ? "banner" : (sheet.tab || "recruit"), full = supplyFull(), ct = ctNow();
   let body = "";
-  if (tab === "recruit") { const pk = sheet.pick || "footman", pu = UNITS[pk], need = UNIT_TIER[pk], lk = ct < need, sCap = false;
-    body = `<p class="muted">Field <b>${fieldCount()}/${S.slots}</b> · ${S.owned.filter(u => placedAt(u.id)).length} placed · Waves <b>${garrisonCount()}/${garrisonCap()}</b></p>
-    <div class="ugrid shopg">${Object.entries(UNITS).filter(([, u]) => !u.merc && !u.tower).map(([k, u]) => tile("upick", k, pk === k, spriteURL(k), u.name, { price: u.cost, lk: ct < UNIT_TIER[k] })).join("")}</div>
-    ${udet(pu.name, pu.cost, `<p>${pu.note}</p><p>${IC.hp(pu.hp)} ${unitPower(pk, pu.atk)}</p>${typeInfo(UNIT_TYPES[pk], "u-" + pk)}${lk ? `<p class="muted">Needs a ${tierName(need)}.</p>` : ""}`)}
-    ${abar(`<button class="btn wax" data-act="buy" data-v="${pk}" ${dis(lk || full || sCap || avail() < pu.cost)}>${lk ? `Needs a ${tierName(need)}` : full ? (supplyV2Now() ? (wavesOpen() < WAVE_COUNT ? "Field full: unlock a wave" : "Field and waves full") : "Barracks and garrison full") : sCap ? `Siege limit ${SIEGE_MAX}` : `Recruit · ${pu.cost}g`}</button>`)}`; }
+  if (tab === "recruit") { const pk = sheet.pick || "footman", pu = UNITS[pk], need = UNIT_TIER[pk], bt = bTier("barracks"), lk = bt < need, sCap = false;
+    body = `<p class="muted">Field <b>${fieldCount()}/${S.slots}</b> · ${S.owned.filter(u => placedAt(u.id)).length} placed · Waves <b>${garrisonCount()}/${garrisonCap()}</b> · ${esc(buildingName("barracks", bt))} (T${bt})</p>
+    <div class="ugrid shopg">${Object.entries(UNITS).filter(([, u]) => !u.merc && !u.tower).map(([k, u]) => tile("upick", k, pk === k, spriteURL(k), u.name, { price: u.cost, lk: bt < UNIT_TIER[k] })).join("")}</div>
+    ${udet(pu.name, pu.cost, `<p>${pu.note}</p><p>${IC.hp(pu.hp)} ${unitPower(pk, pu.atk)}</p>${typeInfo(UNIT_TYPES[pk], "u-" + pk)}${lk ? `<p class="muted">Needs ${esc(buildingName("barracks", need))} (Barracks T${need}).</p>` : ""}`)}
+    ${abar(`<button class="btn wax" data-act="buy" data-v="${pk}" ${dis(lk || full || sCap || avail() < pu.cost)}>${lk ? `Needs Barracks T${need}` : full ? (supplyV2Now() ? (wavesOpen() < WAVE_COUNT ? "Field full: unlock a wave" : "Field and waves full") : "Barracks and garrison full") : sCap ? `Siege limit ${SIEGE_MAX}` : `Recruit · ${pu.cost}g`}</button>${lk ? `<button class="btn" data-act="openbldg" data-v="barracks">Upgrade Barracks</button>` : ""}`)}`; }
   if (tab === "garrison") { // the Upgrades tab: pick a unit type, see Tier 1 and Tier 2 perks, and unlock them for every soldier of that type.
     S.unitUp = S.unitUp || {};
+    const sm = bTier("blacksmith");
     const ownedCounts = {}; S.owned.forEach(o => { ownedCounts[o.type] = (ownedCounts[o.type] || 0) + 1; });
     const uk = sheet.upk && UNIT_UPGRADES[sheet.upk] ? sheet.upk : (S.owned[0] && UNIT_UPGRADES[S.owned[0].type] ? S.owned[0].type : UNIT_UP_KEYS[0]);
     const udef = UNITS[uk], cur = unitUpTier(S.unitUp, uk), t1 = unitUpDef(uk, 1), t2 = unitUpDef(uk, 2), nx = cur < 2 ? unitUpDef(uk, cur + 1) : null;
-    const lk = nx && ct < nx.tier, cnt = ownedCounts[uk] || 0;
+    const lk = nx && sm < nx.tier, cnt = ownedCounts[uk] || 0;
     const perkRow = (n, d) => `<div class="irow"><span><b>T${n}: ${esc(d.name)}</b> <small class="muted">${esc(d.desc)}</small></span><b>${cur >= n ? "✓" : `${d.cost}g`}</b></div>`;
-    const det = udet(`${udef.name} · Tier ${cur}/2`, nx ? nx.cost : null, `<div class="lvrow">${pipRow(cur, 2)}<span class="muted">${cnt ? `${cnt} owned` : "None recruited yet"} · applies to all ${udef.name}s</span></div>${perkRow(1, t1)}${perkRow(2, t2)}${lk ? `<p class="muted">Needs a ${tierName(nx.tier)}.</p>` : ""}`);
-    const bar = nx ? `<button class="btn wax" data-act="unitup" data-v="${uk}" ${dis(lk || avail() < nx.cost)}>${lk ? `Needs a ${tierName(nx.tier)}` : `Upgrade to T${cur + 1}: ${esc(nx.name)} · ${nx.cost}g`}</button>` : `<button class="btn wax" disabled>Fully upgraded</button>`;
-    body = `<p class="muted">Upgrades apply to every soldier of that type (field and waves).</p><div class="ugrid shopg trainl">${UNIT_UP_KEYS.map(k => { const lv = unitUpTier(S.unitUp, k), nd = lv < 2 ? unitUpDef(k, lv + 1) : null; return tile("upk", k, uk === k, spriteURL(k), UNITS[k].name, { pips: [lv, 2], lk: lv === 0 && ct < UNIT_TIER[k], price: nd && ct >= nd.tier ? nd.cost : null, tag: ownedCounts[k] ? ["d", `×${ownedCounts[k]}`] : null }); }).join("")}</div><div class="trainfoot">${det}${abar(bar)}</div>`; }
+    const det = udet(`${udef.name} · Tier ${cur}/2`, nx ? nx.cost : null, `<div class="lvrow">${pipRow(cur, 2)}<span class="muted">${cnt ? `${cnt} owned` : "None recruited yet"} · applies to all ${udef.name}s</span></div>${perkRow(1, t1)}${perkRow(2, t2)}${lk ? `<p class="muted">Needs ${esc(buildingName("blacksmith", nx.tier))} (Blacksmith T${nx.tier}).</p>` : ""}`);
+    const bar = nx ? `<button class="btn wax" data-act="unitup" data-v="${uk}" ${dis(lk || avail() < nx.cost)}>${lk ? `Needs Blacksmith T${nx.tier}` : `Upgrade to T${cur + 1}: ${esc(nx.name)} · ${nx.cost}g`}</button>${lk ? `<button class="btn" data-act="openbldg" data-v="blacksmith">Upgrade Blacksmith</button>` : ""}` : `<button class="btn wax" disabled>Fully upgraded</button>`;
+    body = `<p class="muted">Upgrades apply to every soldier of that type · ${esc(buildingName("blacksmith", sm))} (T${sm}).</p><div class="ugrid shopg trainl">${UNIT_UP_KEYS.map(k => { const lv = unitUpTier(S.unitUp, k), nd = lv < 2 ? unitUpDef(k, lv + 1) : null; return tile("upk", k, uk === k, spriteURL(k), UNITS[k].name, { pips: [lv, 2], lk: !!(nd && sm < nd.tier), price: nd && sm >= nd.tier ? nd.cost : null, tag: ownedCounts[k] ? ["d", `×${ownedCounts[k]}`] : null }); }).join("")}</div><div class="trainfoot">${det}${abar(bar)}</div>`; }
   if (tab === "deployment") body = deploymentTab();
   if (tab === "armoury") {
     const slots = [["weapon", "Weapon", "⚔"], ["armour", "Armour", "⛨"], ["charm", "Charm", "✦"], ["walls", "Bastion", "▦"], ["tower", "Tower", "➶"]];
     const selG = sheet.gear || "weapon", isDef = selG === "walls" || selG === "tower";
     const list = isDef ? DEFENCES[selG] : GEAR[selG], tier = isDef ? S.defences[selG] : S.gear[selG], cur = tier ? list[tier - 1] : null, nx = list[tier];
-    const need = nx ? UPGRADE_NEEDS[selG][tier] : 0, locked = nx && ct < need;
-    const effect = (k, tr) => { const g = { ...S.gear, [k]: tr };
+    const need = nx ? UPGRADE_NEEDS[selG][tier] : 0, reqHave = isDef ? ct : bTier("blacksmith"), locked = nx && reqHave < need;
+    const reqName = isDef ? tierName(need) : `${buildingName("blacksmith", need)} (Blacksmith T${need})`;
+    const effect = (k, tr) => {
       if (!tr && k !== "weapon" && k !== "armour") return k === "walls" ? [["Castle HP", BAL.castleHp]] : k === "tower" ? [["Tower damage", 20], ["Tower range", "3 tiles"]] : [["Effect", "None yet"]];
       if (k === "weapon") return [["Soldier attack", `+${15 * tr}%`], ...(tr >= 3 ? [["Lifesteal", "10% of damage dealt"]] : [])];
       if (k === "armour") return [["Soldier health", `+${15 * tr}%`], ...(tr >= 2 ? [["Damage taken", `−${[0, 0, 10, 20][tr]}%`]] : [])];
@@ -68,38 +70,44 @@ function castleSheet() {
       if (k === "walls") return [["Castle HP", Math.round(BAL.castleHp * (1 + .25 * tr) * CASTLE_TIERS[ct - 1].hp)]];
       return [["Tower damage", Math.round(20 * [1, 1.5, 2][tr])], ["Tower range", tr >= 2 ? "3.6 tiles" : "3 tiles"]]; };
     const lines = L => L.map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join("");
-    body = `<div class="abtiles five">${slots.map(([k, l, g]) => { const tt = (k === "walls" || k === "tower") ? S.defences[k] : S.gear[k], mx = (k === "walls" || k === "tower") ? 2 : 3;
+    body = `<div class="abtiles five">${slots.map(([k, l]) => { const tt = (k === "walls" || k === "tower") ? S.defences[k] : S.gear[k], mx = (k === "walls" || k === "tower") ? 2 : 3;
       return `<button class="abt${selG === k ? " on" : ""}${tt ? "" : " off"}" data-act="gsel" data-v="${k}" aria-label="${l}"><img class="aico" alt="" src="${ART.gear[k]}"><span class="pips">${Array.from({ length: mx }, (_, i) => `<i class="pip${i < tt ? " on" : ""}"></i>`).join("")}</span><small>${l}</small></button>`; }).join("")}</div>
     <div class="abd">
       <div class="spread"><b class="abn">${esc(cur ? cur.name : slots.find(x => x[0] === selG)[1])}</b><span class="muted">${isDef ? "Castle" : selG === "charm" ? "Hero" : "Soldiers"} · tier ${tier}/${list.length}</span></div>
       <div class="cmp"><div><span class="ilabel">Now</span>${lines(effect(selG, tier))}</div><div><span class="ilabel">${nx ? esc(nx.name) : "Next"}</span>${nx ? lines(effect(selG, tier + 1)) : `<p class="muted">Finest there is</p>`}</div></div>
-      ${locked ? `<p class="muted">Needs a ${tierName(need)}.</p>` : ""}</div>
-    ${abar(nx ? `<button class="btn wax" data-act="${isDef ? "defend" : "gear"}" data-v="${selG}" ${dis(avail() < nx.cost || locked)}>${locked ? `Needs a ${tierName(need)}` : `${isDef ? "Build" : "Forge"} · ${nx.cost}g`}</button>${locked ? `<button class="btn" data-act="ctab" data-v="keep">Castle tab</button>` : ""}` : `<button class="btn wax" disabled>Fully upgraded</button>`)}`;
+      ${locked ? `<p class="muted">Needs ${esc(reqName)}.</p>` : ""}</div>
+    ${abar(nx ? `<button class="btn wax" data-act="${isDef ? "defend" : "gear"}" data-v="${selG}" ${dis(avail() < nx.cost || locked)}>${locked ? `Needs ${isDef ? tierName(need) : `Blacksmith T${need}`}` : `${isDef ? "Build" : "Forge"} · ${nx.cost}g`}</button>${locked ? `<button class="btn" data-act="openbldg" data-v="${isDef ? "castle" : "blacksmith"}">${isDef ? "Castle" : "Blacksmith"}</button>` : ""}` : `<button class="btn wax" disabled>Fully upgraded</button>`)}`;
   }
   if (tab === "keep") {
-    const cur = CASTLE_TIERS[ct - 1], nx = CASTLE_TIERS[ct], ck = sheet.csel === "supply" ? "supply" : "castle", bedsFull = S.slots >= SLOT_MAX, hp = t => Math.round(BAL.castleHp * (1 + .25 * S.defences.walls) * t.hp);
+    const cur = CASTLE_TIERS[ct - 1], nx = CASTLE_TIERS[ct], ck = sheet.csel || "castle", bedsFull = S.slots >= SLOT_MAX, hp = t => Math.round(BAL.castleHp * (1 + .25 * S.defences.walls) * t.hp);
+    const bImg = (bk, t) => (typeof buildingURL === "function" ? buildingURL(bk, t, MY_COLOR) : `icons/ui/castle${t}.webp`);
     let det, bar;
     if (ck === "castle") { det = udet(`${cur.name} · tier ${ct}/3`, nx ? nx.cost : null, `<div class="lvrow">${pipRow(ct, 3)}</div>${cmpBox([["Castle HP", hp(cur)], ["Income a day", baseIncome(curDayNo()) + CASTLE_INCOME[ct - 1] + "g"]], nx && [["Castle HP", hp(nx)], ["Income a day", baseIncome(curDayNo()) + CASTLE_INCOME[ct] + "g"]], nx ? nx.name : "")}${nx ? `<p class="muted">${esc(nx.note)}</p>` : ""}`);
       bar = nx ? `<button class="btn wax" data-act="castleup" ${dis(avail() < nx.cost)}>Upgrade to ${nx.name} · ${nx.cost}g</button>` : `<button class="btn wax" disabled>Fully upgraded</button>`; }
+    else if (BUILDINGS[ck]) {
+      const b = BUILDINGS[ck], bt = bTier(ck), bcur = b.tiers[bt - 1], bnx = b.tiers[bt];
+      const openBtn = ck === "barracks" ? `<button class="btn" data-act="opencastle" data-v="recruit">Recruit</button>` : ck === "blacksmith" ? `<button class="btn" data-act="opencastle" data-v="armoury">Forge</button>` : `<button class="btn" data-act="open" data-v="shop">Open Shop</button>`;
+      det = udet(`${bcur.name} · tier ${bt}/3`, bnx ? bnx.cost : null, `<div class="lvrow">${pipRow(bt, 3)}<span class="muted">Barricade HP: ${buildingHp(bt)} · Placed on map</span></div>${cmpBox([["Unlocks", bcur.note], ["Building HP", buildingHp(bt)]], bnx && [["Unlocks", bnx.note], ["Building HP", buildingHp(bt + 1)]], bnx ? bnx.name : "")}`);
+      bar = `${bnx ? `<button class="btn wax" data-act="buildingup" data-v="${ck}" ${dis(avail() < bnx.cost)}>Upgrade to ${esc(bnx.name)} · ${bnx.cost}g</button>` : `<button class="btn wax" disabled>Fully upgraded</button>`}<button class="btn" data-act="move" data-v="b-${ck}" ${dis()}>Move</button>${openBtn}`;
+    }
     else if (supplyV2Now()) { const wo = wavesOpen(), wc = waveUnlockCost();
       det = udet(`Reinforcements · ${wo}/${WAVE_COUNT} waves`, wc ?? null, `<div class="lvrow">${pipRow(wo, WAVE_COUNT)}<span class="muted">${FIELD_MAX} on the field</span></div><p class="muted">+${WAVE_SLOTS} wave slots and a free Footman.</p>`);
       bar = wc != null ? `<button class="btn wax" data-act="wunlock" ${dis(avail() < wc)}>Unlock Wave ${wo + 1} · ${wc}g</button>` : `<button class="btn wax" disabled>All waves unlocked</button>`; }
     else { det = udet(`Supply · ${S.slots}/${SLOT_MAX}`, bedsFull ? null : slotCost(S.slots), `<div class="lvrow">${pipRow(S.slots, SLOT_MAX)}<span class="muted">Each point of supply lets you field one more soldier</span></div>${cmpBox([["Supply", S.slots]], bedsFull ? null : [["Supply", S.slots + 1]])}`);
       bar = `<button class="btn wax" data-act="slot" ${dis(bedsFull || avail() < slotCost(S.slots))}>${bedsFull ? `Supply maxed (${SLOT_MAX})` : `Raise supply to ${S.slots + 1} · ${slotCost(S.slots)}g`}</button>`; }
-    body = `<div class="ugrid two shopg">${tile("csel", "castle", ck === "castle", `icons/ui/castle${ct}.webp`, cur.name, { price: nx ? nx.cost : null, pips: [ct, 3] })}${supplyV2Now() ? tile("csel", "supply", ck === "supply", ART.wave, "Waves", { price: waveUnlockCost() ?? null, pips: [wavesOpen(), WAVE_COUNT] }) : tile("csel", "supply", ck === "supply", "icons/ui/supply.webp", "Supply", { price: bedsFull ? null : slotCost(S.slots), pips: [S.slots, SLOT_MAX] })}</div>${det}${abar(bar)}`;
+    body = `<div class="ugrid shopg">${tile("csel", "castle", ck === "castle", `icons/ui/castle${ct}.webp`, cur.name, { price: nx ? nx.cost : null, pips: [ct, 3] })}${BUILDING_KEYS.map(bk => { const bt = bTier(bk), bnx = BUILDINGS[bk].tiers[bt]; return tile("csel", bk, ck === bk, bImg(bk, bt), BUILDINGS[bk].label, { price: bnx ? bnx.cost : null, pips: [bt, 3] }); }).join("")}${supplyV2Now() ? tile("csel", "supply", ck === "supply", ART.wave, "Waves", { price: waveUnlockCost() ?? null, pips: [wavesOpen(), WAVE_COUNT] }) : tile("csel", "supply", ck === "supply", "icons/ui/supply.webp", "Supply", { price: bedsFull ? null : slotCost(S.slots), pips: [S.slots, SLOT_MAX] })}</div>${det}${abar(bar)}`;
   }
   if (tab === "shop") {
-    const keys = Object.keys(ITEMS), pages = Math.ceil(keys.length / ISH_PAGE), ik = ITEMS[sheet.ish] ? sheet.ish : keys[0], it = ITEMS[ik];
-    const pg = Math.max(0, Math.min(pages - 1, sheet.ipg != null ? sheet.ipg : Math.floor(keys.indexOf(ik) / ISH_PAGE)));
-    const own = S.items.includes(ik), lk = !!it.unique && rapierTaken(ik), fullI = S.items.length >= ITEM_SLOTS;
-    return `<header><h2>Shop</h2><span class="gchip"><i class="coin"></i>${S.gold}</span><button class="x" data-act="close" aria-label="Close">✕</button></header><div class="body nshop">${myTwist() === "market" ? `<p class="twistnote">${TWISTS.market.icon} <b>Market Day</b>: every item is 25% off today.</p>` : ""}
-      <div class="toprow"><div class="islots tiny">${Array.from({ length: ITEM_SLOTS }, (_, i) => S.items[i] || null).map(k => k ? `<button class="islot${k === ik ? " sel" : ""}" data-act="ish" data-v="${k}"><img alt="" src="${itemURL(k)}"></button>` : `<div class="islot empty"><span>·</span></div>`).join("")}</div>
-</div>
-      <div class="ugrid shopg">${keys.slice(pg * ISH_PAGE, pg * ISH_PAGE + ISH_PAGE).map(k => tile("ish", k, k === ik, itemURL(k), esc(ITEMS[k].name), S.items.includes(k) ? { own: 1 } : { price: buyCost(k) })).join("")}</div>
-      <div class="pg below"><button class="btn small" data-act="ipg" data-v="${pg - 1}" ${pg <= 0 ? "disabled" : ""} aria-label="Previous items">‹</button><span>Page ${pg + 1} of ${pages}</span><button class="btn small" data-act="ipg" data-v="${pg + 1}" ${pg >= pages - 1 ? "disabled" : ""} aria-label="More items">›</button></div>
-      ${udet(esc(it.name), own ? itemCost(ik) : buyCost(ik), `<p>${itemKindTag(it)} ${esc(itemDesc(ik))}</p>`)}
-      ${own && ik === "antimagic" && !shellV2Now() ? `<div class="sec tight"><h3>Shell timing</h3><div class="reach"><span class="stepper"><button class="btn small" data-act="shellat" data-v="-1" ${dis((S.shellAt || 2) <= 1 || S.locked)}>−</button><b>${S.shellAt || 2}s</b><button class="btn small" data-act="shellat" data-v="1" ${dis((S.shellAt || 2) >= 10 || S.locked)}>+</button></span><span class="muted">after you meet an enemy hero</span></div></div>` : ""}
-      ${abar(own ? `<button class="btn wax" data-act="isell" data-v="${ik}" ${dis()}>Sell +${Math.floor(itemCost(ik) / 2)}g</button>` : `<button class="btn wax" data-act="ibuy" data-v="${ik}" ${dis(lk || fullI || avail() < buyCost(ik))}>${lk ? "Held by a rival" : fullI ? "Slots full" : `Buy · ${buyCost(ik)}g`}</button>`)}</div>`;
+    const st = bTier("shop"), activeTier = ITEM_TIERS.includes(sheet.itier) ? sheet.itier : (sheet.ish && ITEMS[sheet.ish] ? ITEMS[sheet.ish].tier : 1);
+    const tierKeys = Object.keys(ITEMS).filter(k => ITEMS[k].tier === activeTier);
+    const ik = sheet.ish && ITEMS[sheet.ish] ? sheet.ish : tierKeys[0], it = ITEMS[ik];
+    const own = S.items.includes(ik), needS = ITEM_TIER_SHOP[it.tier] || 1, shopLk = st < needS, lk = (!!it.unique && rapierTaken(ik)) || shopLk, fullI = S.items.length >= ITEM_SLOTS;
+    return `<header><h2>Shop · ${esc(buildingName("shop", st))}</h2><span class="gchip"><i class="coin"></i>${S.gold}</span><button class="x" data-act="close" aria-label="Close">✕</button></header><div class="body nshop">${myTwist() === "market" ? `<p class="twistnote">${TWISTS.market.icon} <b>Market Day</b>: every item is 25% off today.</p>` : ""}
+      <div class="toprow"><div class="islots tiny">${Array.from({ length: ITEM_SLOTS }, (_, i) => S.items[i] || null).map(k => k ? `<button class="islot${k === ik ? " sel" : ""}" data-act="ish" data-v="${k}"><img alt="" src="${itemURL(k)}"></button>` : `<div class="islot empty"><span>·</span></div>`).join("")}</div></div>
+      <div class="optrow">${ITEM_TIERS.map(tr => { const req = ITEM_TIER_SHOP[tr] || 1, lockedT = st < req; return `<button class="btn small${activeTier === tr ? " on" : ""}" data-act="itier" data-v="${tr}">${lockedT ? "🔒 " : ""}Tier ${tr}</button>`; }).join("")}</div>
+      <div class="ugrid shopg">${tierKeys.map(k => tile("ish", k, k === ik, itemURL(k), esc(ITEMS[k].name), S.items.includes(k) ? { own: 1 } : { price: buyCost(k), lk: st < (ITEM_TIER_SHOP[ITEMS[k].tier] || 1) })).join("")}</div>
+      ${udet(esc(it.name), own ? itemCost(ik) : buyCost(ik), `<p>${itemKindTag(it)} ${esc(itemDesc(ik))}</p>${shopLk ? `<p class="muted">Needs ${esc(buildingName("shop", needS))} (Shop T${needS}).</p>` : ""}`)}
+      ${abar(own ? `<button class="btn wax" data-act="isell" data-v="${ik}" ${dis()}>${itemBoughtToday(ik) ? `Refund +${itemRefund(ik)}g` : `Sell +${itemRefund(ik)}g`}</button>` : `<button class="btn wax" data-act="ibuy" data-v="${ik}" ${dis(lk || fullI || avail() < buyCost(ik))}>${shopLk ? `Needs Shop T${needS}` : (it.unique && rapierTaken(ik)) ? "Held by a rival" : fullI ? "Slots full" : `Buy · ${buyCost(ik)}g`}</button>${shopLk ? `<button class="btn" data-act="openbldg" data-v="shop">Upgrade Shop</button>` : ""}`)}</div>`;
   }
   if (tab === "banner") {
     const b = S.banner || defaultBanner(), ok = canBanner();
@@ -108,7 +116,16 @@ function castleSheet() {
       <div class="bpreview"><img alt="Your coat of arms" src="${bannerURL(gameMode === "friends" ? { ...b, c1: MY_COLOR } : b, MY_COLOR, 120, 160)}"></div>
       <div class="sec"><h3>Pattern</h3><div class="optrow">${BANNER_PATS.map(([k, n]) => `<button class="btn small${b.pat === k ? " on" : ""}" data-act="bset" data-v="pat" data-k="${k}" ${ok ? "" : "disabled"}>${n}</button>`).join("")}</div></div>
       <div class="sec"><h3>Emblem</h3><div class="optrow">${BANNER_EMS.map(([k, n]) => `<button class="btn small${b.em === k ? " on" : ""}" data-act="bset" data-v="em" data-k="${k}" ${ok ? "" : "disabled"}>${n}</button>`).join("")}</div></div>
-      <div class="sec"><h3>Second colour</h3>${sw("c2", b.c2)}</div>`;
+      <div class="sec"><h3>Second colour</h3>${sw("c2", b.c2)}</div>
+      <div class="sec"><h3>Taunt collection <small class="muted">(optional · cycles automatically)</small></h3>
+        <p class="muted">Victory taunts (${cleanTauntList(b.tvList).length}/${TAUNT_LIST_MAX})</p>
+        ${cleanTauntList(b.tvList).map((tx, idx) => `<div class="irow"><span>"${esc(tx)}"</span><button class="btn small" data-act="tauntdel" data-v="tv" data-k="${idx}">✕</button></div>`).join("")}
+        ${cleanTauntList(b.tvList).length < TAUNT_LIST_MAX ? `<div class="row"><input id="taunt-add-tv" type="text" maxlength="${TAUNT_MAX}" placeholder="Add a victory taunt…"><button class="btn small" data-act="tauntadd" data-v="tv">Add</button></div>` : ""}
+        <p class="muted">Elimination taunts (${cleanTauntList(b.teList).length}/${TAUNT_LIST_MAX})</p>
+        ${cleanTauntList(b.teList).map((tx, idx) => `<div class="irow"><span>"${esc(tx)}"</span><button class="btn small" data-act="tauntdel" data-v="te" data-k="${idx}">✕</button></div>`).join("")}
+        ${cleanTauntList(b.teList).length < TAUNT_LIST_MAX ? `<div class="row"><input id="taunt-add-te" type="text" maxlength="${TAUNT_MAX}" placeholder="Add an elimination taunt…"><button class="btn small" data-act="tauntadd" data-v="te">Add</button></div>` : ""}
+        ${(RIVALS || []).length ? `<p class="muted">Per-rival taunt (optional)</p><div class="row"><select id="taunt-rival-id">${RIVALS.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join("")}</select><input id="taunt-rival-txt" type="text" maxlength="${TAUNT_MAX}" placeholder="Custom taunt for this lord…"><button class="btn small" data-act="tauntrival">Save</button></div>${Object.entries(cleanTauntBy(b.tBy)).map(([rid, obj]) => { const rv = RIVALS.find(r => r.id === rid); return `<div class="irow"><span><b>${esc(rv ? rv.name : rid)}:</b> "${esc(obj.te || obj.tv || "")}"</span><button class="btn small" data-act="tauntrivaldel" data-v="${esc(rid)}">✕</button></div>`; }).join("")}` : ""}
+      </div>`;
   }
   if (tab === "traps") {
     // Defences: traps are bought here and then placed (move or sell them from the map); walls are built straight onto the map; Tower I and Tower II are bought, upgraded and sold here

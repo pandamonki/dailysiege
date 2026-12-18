@@ -18,8 +18,8 @@ const { getFirestore, Timestamp, FieldValue } = require("firebase-admin/firestor
 const { getAuth } = require("firebase-admin/auth");
 const { clockFor } = require("./lib/clock");
 const { getMessaging } = require("firebase-admin/messaging");
-const { resolveDue, resolveAllDue, explainNotDue, fightMissing, reassignSeat, remindAll, testMode, diagnose, lockRoster, lockClosedLobbies } = require("./lib/resolve");
-const { setBots } = require("./lib/bots");
+const { resolveDue, resolveAllDue, checkEarlyAutoStart, explainNotDue, fightMissing, reassignSeat, remindAll, testMode, diagnose, lockRoster, lockClosedLobbies } = require("./lib/resolve");
+const { setBots, expandWar, claimBotSeat } = require("./lib/bots");
 const { endWarNow, deleteGame, leaveGame, cleanBrokenWars } = require("./lib/wars");
 const { diplomacyAction } = require("./lib/diplomacy");
 const { isAdminAuth, listAllWars, getWarDetail, broadcastPush } = require("./lib/admin");
@@ -51,6 +51,15 @@ exports.keepGameClock = onDocumentWritten({ document: "games/{gameId}", region: 
 
 // One push notification to one device. The message is data only; the game's service worker turns it into a notification.
 const send = (token, msg) => getMessaging().send({ token, data: { title: msg.title, body: msg.body, tag: msg.war ? msg.tag + "-" + msg.war : msg.tag, link: msg.link }, webpush: { headers: { Urgency: "high", TTL: "43200" } } });
+
+// Triggers when a player seals or unseals orders: if autoStart is enabled and all human lords are sealed,
+// either starts the battle immediately (if the 4-8h cooldown elapsed) or schedules earlyReadyAt.
+exports.onPlayerSeal = onDocumentWritten({ document: "games/{gameId}/players/{uid}", region: TRIGGER_REGION, memory: "256MiB", timeoutSeconds: 60 }, async event => {
+  const before = event.data && event.data.before && event.data.before.exists ? event.data.before.data() : null;
+  const after = event.data && event.data.after && event.data.after.exists ? event.data.after.data() : null;
+  if (!after || (before && before.sealedFor === after.sealedFor)) return;
+  await checkEarlyAutoStart(getFirestore(), event.params.gameId, { send }).catch(e => console.error("Daily Siege: early auto-start check failed", event.params.gameId, e));
+});
 
 // The one scheduled job: a battle is fought within five minutes of its lock time, lobbies whose closing
 // time has passed lock their roster and reveal heroes, and an hour before a lock unsealed lords get a reminder.
@@ -102,6 +111,26 @@ exports.setBots = onCall(async request => {
   if (!removeId && (!Number.isFinite(n) || n < 0 || n > 12)) throw new HttpsError("invalid-argument", "How many bots?");
   try { return await setBots(getFirestore(), gameId, n, { removeId }); }
   catch (e) { throw new HttpsError("failed-precondition", (e && e.message) || "Could not change the bots."); }
+});
+
+exports.expandWar = onCall(async request => {
+  const gameId = await hostOnly(request), data = request.data || {}, seats = Number(data.seats);
+  if (!Number.isFinite(seats) || seats < 2 || seats > 12) throw new HttpsError("invalid-argument", "Choose a valid number of seats.");
+  return expandWar(getFirestore(), gameId, seats).catch(warErr("expandWar", gameId));
+});
+
+exports.claimBotSeat = onCall(async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
+  const data = request.data || {}, gameId = String(data.gameId || "");
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(gameId)) throw new HttpsError("invalid-argument", "Which game?");
+  const botId = typeof data.botId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(data.botId) ? data.botId : null;
+  return claimBotSeat(getFirestore(), gameId, request.auth.uid, {
+    botId,
+    nick: data.nick,
+    real: data.real,
+    cls: data.cls,
+    banner: data.banner || null,
+  }).catch(warErr("claimBotSeat", gameId));
 });
 
 // a plain-words failure from lib/wars.js goes back to the player as it is; anything else is logged and reported briefly

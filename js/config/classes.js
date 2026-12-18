@@ -27,20 +27,41 @@ const CLASSES = {
     { key: "a2", name: "Smoke Bomb", desc: "Enemies lose track of you.", choice: [["Vanish", "Untargetable for 2s"], ["Choke", "Smoke also silences"]] },
     { key: "a3", name: "Poison Blade", desc: "Damage over time on hit.", choice: [["Venom", "Poison stacks"], ["Weaken", "Poisoned enemies deal less"]] } ],
     ult: { name: "Assassinate", desc: "Once per fight: teleports to a hero, delivers a massive strike and slashes all nearby." } },
+  paladin: { name: "Paladin", role: "Holy aura bruiser", trait: "Frontline holy champion projecting protective auras, orbiting blessed hammers, and radiant fire.", extra: true, abilities: [
+    { key: "a1", name: "Holy Light", desc: "Heals a wounded ally or smites a nearby foe.", choice: [["Radiance", "Stronger heal"], ["Smite", "Stronger damage"]] },
+    { key: "a2", name: "Blessed Hammer", desc: "Orbiting golden hammers damage nearby enemies.", choice: [["Spiral", "Wider orbit"], ["Zeal", "Faster swings"]] },
+    { key: "a3", name: "Blessing", desc: "Shields a wounded ally.", choice: [["Aegis", "Bigger shield"], ["Retribution", "Reflects damage"]] } ],
+    ult: { name: "Judgment", desc: "Calls down holy fire or a giant golden hammer from the sky." } },
+  necromancer: { name: "Necromancer", role: "Dark summoner", trait: "Ranged dark caster who raises fallen soldiers into skeletons, unleashes spirits, and can transform into a hulking zombie.", extra: true, abilities: [
+    { key: "a1", name: "Soul Harvest", desc: "Necrotic bolt that raises a skeleton from weak foes.", choice: [["Legion", "Stronger skeletons"], ["Siphon", "Heals on cast"]] },
+    { key: "a2", name: "Wailing Banshee", desc: "Piercing spirit wave that silences enemies.", choice: [["Curse", "Foes take more damage"], ["Decrepify", "Slows enemies"]] },
+    { key: "a3", name: "Plague Cloud", desc: "Toxic miasma that rots nearby enemies.", choice: [["Rot", "Spreads on death"], ["Bone", "Grants bone shield"]] } ],
+    ult: { name: "Army of the Damned", desc: "Resurrects an undead army, summons spirits, or transforms into a Plague Zombie." } },
 };
+const CORE_CLASSES = ["warrior", "mage", "archer", "shaman", "rogue"];
+const EXTRA_CLASSES = ["paladin", "necromancer"];
+function enabledClasses(cfg) {
+  const out = CORE_CLASSES.slice();
+  if (cfg && cfg.allowPaladin) out.push("paladin");
+  if (cfg && cfg.allowNecromancer) out.push("necromancer");
+  return out;
+}
 
 const CHAMP = {
-  warrior: { hp: 710, atk: 28, range: 1.1, as: 1.0, spd: 1.7, armor: .25 },
-  mage:    { hp: 410, atk: 28, range: 2, as: 1.2, spd: 1.5, armor: 0, shot: "#ff8a2a" },
-  archer:  { hp: 540, atk: 24, range: 2.5, as: .9, spd: 1.8, armor: .05, shot: "#f1e6c0" },
-  shaman:  { hp: 500, atk: 22, range: 1.6, as: 1.1, spd: 1.6, armor: .18, shot: "#8fd3ff" },
-  rogue:   { hp: 490, atk: 33, range: 1.1, as: .8, spd: 2.0, armor: .05 },
+  warrior:     { hp: 710, atk: 28, range: 1.1, as: 1.0, spd: 1.7, armor: .25 },
+  mage:        { hp: 410, atk: 28, range: 2, as: 1.2, spd: 1.5, armor: 0, shot: "#ff8a2a" },
+  archer:      { hp: 540, atk: 24, range: 2.5, as: .9, spd: 1.8, armor: .05, shot: "#f1e6c0" },
+  shaman:      { hp: 500, atk: 22, range: 1.6, as: 1.1, spd: 1.6, armor: .18, shot: "#8fd3ff" },
+  rogue:       { hp: 490, atk: 33, range: 1.1, as: .8, spd: 2.0, armor: .05 },
+  paladin:     { hp: 640, atk: 25, range: 1.1, as: 1.05, spd: 1.65, armor: .22 },
+  necromancer: { hp: 450, atk: 24, range: 1.9, as: 1.15, spd: 1.55, armor: .04, shot: "#68e882" },
 };
 
 const PASSIVE = { archer: "a3", rogue: "a3" };
 const COOLDOWN = {
   warrior: { a1: 6, a2: 14, a3: 16, ult: 60 }, mage: { a1: 5, a2: 10, a3: 12, ult: 45 }, archer: { a1: 7, a2: 9, a3: 0, ult: 45 },
   shaman: { a1: 14, a2: 7, a3: 18, ult: 50 }, rogue: { a1: 6, a2: 14, a3: 0, ult: 40 },
+  paladin: { a1: 10, a2: 9, a3: 14, ult: 50 }, necromancer: { a1: 10, a2: 12, a3: 11, ult: 50 },
 };
 
-const CLASS_TYPES = { warrior: ["blade", "heavy"], mage: ["magic", "light"], archer: ["pierce", "light"], shaman: ["magic", "medium"], rogue: ["precision", "medium"] };
+const CLASS_TYPES = { warrior: ["blade", "heavy"], mage: ["magic", "light"], archer: ["pierce", "light"], shaman: ["magic", "medium"], rogue: ["precision", "medium"], paladin: ["blade", "heavy"], necromancer: ["magic", "light"] };

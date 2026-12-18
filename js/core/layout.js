@@ -10,7 +10,7 @@ let MAP_V2_FROM = "2026-11-18"; const mapV2For = week => String(week) >= MAP_V2_
 let ZONE_V2 = false; // the layout this device shows uses the bigger fields
 function mapSizeFor(n) { return n <= 2 ? 11 : n <= 4 ? 13 : n <= 6 ? 15 : n <= 8 ? 17 : n <= 9 ? 19 : n <= 10 ? 21 : n <= 11 ? 23 : 25; }
 function seatLayout(n, v2) {
-  const size = mapSizeFor(n) + (v2 ? 4 : 0), c = (size - 1) / 2, R = c - 1, castles = [];
+  const size = mapSizeFor(n) + (v2 ? 6 : 0), c = (size - 1) / 2, R = c - 1, castles = [];
   for (let i = 0; i < n; i++) { const a = Math.PI / 2 + 2 * Math.PI * i / n; castles.push([Math.round(c + R * dsin(a)), Math.round(c + R * dcos(a))]); }
   return { N: size, castles, ...(v2 ? { v2: true } : {}) };
 }
@@ -47,11 +47,11 @@ function zoneFor(castle, size, all, v2) {
 }
 function zoneRaw([r, c], size, all, v2) {
   // the deployment field: a ring around the castle plus the old forward patch, shared fairly with neighbours, never the centre
-  const ctr = (size - 1) / 2, dy = ctr - r, dx = ctr - c, L = Math.sqrt(dx * dx + dy * dy) || 1, F = v2 ? 2.1 : 1.7, zy = r + dy / L * F, zx = c + dx / L * F, z = new Set();
-  const RF = v2 ? 2.8 : 2.25, RR = v2 ? 4.0 : 3.3, uy = dy / L, ux = dx / L;
+  const ctr = (size - 1) / 2, dy = ctr - r, dx = ctr - c, L = Math.sqrt(dx * dx + dy * dy) || 1, F = v2 ? 2.3 : 1.7, zy = r + dy / L * F, zx = c + dx / L * F, z = new Set();
+  const RF = v2 ? 3.2 : 2.25, RR = v2 ? 4.4 : 3.3, uy = dy / L, ux = dx / L;
   for (let rr = 0; rr < size; rr++) for (let cc = 0; cc < size; cc++) {
     if (rr === r && cc === c) continue;
-    if (v2 && (rr - r) * uy + (cc - c) * ux > 4.5) continue; // the bigger field stops three rows in front of the castle's ring
+    if (v2 && (rr - r) * uy + (cc - c) * ux > 5.0) continue; // expanded field gives room for base buildings + wider spacing between bases
     if (!(hyp(rr - zy, cc - zx) <= RF || hyp(rr - r, cc - c) <= RR)) continue;
     if (hyp(rr - ctr, cc - ctr) <= 1.3) continue;
     if (all) {
@@ -72,9 +72,28 @@ function armySpots([r, c], size) {
 // that zone nearest the hero's spot. zone: the castle's deploy tiles (a Set of "r,c"). Falls back to armySpots when a zone has no tile.
 function zoneSpots([r, c], size, zone, jobs) {
   const sp = armySpots([r, c], size), used = new Set([sp.champ.join(","), `${r},${c}`]), tiles = [...zone].map(k => k.split(",").map(Number));
-  const pick = z => { const best = tiles.filter(([a, b]) => !used.has(`${a},${b}`) && zoneOfTile(r, c, a, b) === z).sort((p, q) => (hyp(p[0] - sp.champ[0], p[1] - sp.champ[1]) - hyp(q[0] - sp.champ[0], q[1] - sp.champ[1])) || (p[0] - q[0]) || (p[1] - q[1]))[0];
+  const pick = z => { const best = tiles.filter(([a, b]) => !used.has(`${a},${b}`) && zoneOfTile(r, c, a, b, size) === z).sort((p, q) => (hyp(p[0] - sp.champ[0], p[1] - sp.champ[1]) - hyp(q[0] - sp.champ[0], q[1] - sp.champ[1])) || (p[0] - q[0]) || (p[1] - q[1]))[0];
     if (best) used.add(best.join(",")); return best || null; };
   return { champ: sp.champ, units: jobs.map(pick).map((t, i) => t || sp.units[i % sp.units.length]) };
+}
+// Default map spots for the three base buildings (barracks, blacksmith, shop): tucked to the sides of the castle so they never block the front road
+function buildingSpots([r, c], size, zone, usedSet) {
+  const ctr = (size - 1) / 2, dy = ctr - r, dx = ctr - c, L = Math.sqrt(dx * dx + dy * dy) || 1, uy = dy / L, ux = dx / L, py = ux, px = -uy;
+  const used = new Set(usedSet || []); used.add(`${r},${c}`);
+  const tiles = [...(zone || [])].map(k => k.split(",").map(Number));
+  const goals = [
+    [r + uy * 0.4 - py * 2.1, c + ux * 0.4 - px * 2.1], // left flank: barracks
+    [r + uy * 0.4 + py * 2.1, c + ux * 0.4 + px * 2.1], // right flank: blacksmith
+    [r + uy * 1.4 - py * 2.4, c + ux * 1.4 - px * 2.4], // outer flank: shop
+  ];
+  const out = {};
+  BUILDING_KEYS.forEach((bk, idx) => {
+    const [gr, gc] = goals[idx];
+    const best = tiles.filter(([a, b]) => !used.has(`${a},${b}`) && hyp(a - r, b - c) > 1.5).sort((p, q) => (hyp(p[0] - gr, p[1] - gc) - hyp(q[0] - gr, q[1] - gc)) || (p[0] - q[0]) || (p[1] - q[1]))[0]
+      || tiles.filter(([a, b]) => !used.has(`${a},${b}`)).sort((p, q) => (hyp(p[0] - gr, p[1] - gc) - hyp(q[0] - gr, q[1] - gc)) || (p[0] - q[0]) || (p[1] - q[1]))[0];
+    if (best) { used.add(best.join(",")); out[bk] = best; }
+  });
+  return out;
 }
 
 // ================= seat layout =================

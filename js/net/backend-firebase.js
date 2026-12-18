@@ -26,7 +26,7 @@
   const DEMO = { apiKey: "demo-key", authDomain: "demo-dailysiege.firebaseapp.com", projectId: "demo-dailysiege", appId: "demo" };
   const SERVER_KEYS = ["planDay", "nextPlanDay", "nextLockAt", "lockAfter", "clockWar", "startDate", "resolvedAt", "remindedFor", "testSkew", "hall", "roster", "skipDays"]; // only the server writes these
   const HIDDEN_KEYS = ["nextLockAt", "lockAfter", "resolvedAt", "remindedFor"];                                       // timestamps the game has no use for
-  const CONFIG_KEYS = ["tz", "lockHour", "lobby", "lobbyEnds", "createdAt", "maxPlayers", "capFrom", "capPrev", "nextClose", "publicAlliances"]; // what the host's settings screen may change
+  const CONFIG_KEYS = ["tz", "lockHour", "lobby", "lobbyEnds", "createdAt", "maxPlayers", "capFrom", "capPrev", "nextClose", "publicAlliances", "autoStart", "autoStartGapH", "allowPaladin", "allowNecromancer"]; // what the host's settings screen may change
   const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   // Firestore returns map keys sorted alphabetically; canonicalize keys before comparing so unchanged docs aren't rewritten as no-ops.
   const canon = v => (v && typeof v === "object" ? (typeof v.toJSON === "function" ? v.toJSON() : Array.isArray(v) ? v.map(x => (x === undefined ? null : canon(x))) : Object.fromEntries(Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => [k, canon(v[k])]))) : v);
@@ -282,6 +282,7 @@
     for (const [id, pub] of Object.entries(g.pubs || {})) {
       const base = { fromWeek: pub.fromWeek, joinedAt: pub.joinedAt, nick: pub.nick || "", real: pub.real || "" };
       if (pub.pending) base.pending = true; if (pub.left) base.left = true; if (pub.bot) base.bot = true; if (pub.sealedFor) base.sealedFor = pub.sealedFor; if (pub.allyReplies) base.allyReplies = copy(pub.allyReplies);
+      if (pub.startLvl > 1) { base.startLvl = pub.startLvl; base.startLvlWeek = pub.startLvlWeek || null; base.startDay = pub.startDay || null; }
       if (id === uid) { // me: my real state and my real orders
         base.plans = Object.fromEntries(Object.entries(g.orders || {}).filter(([, o]) => (o.war || 1) === curWar()).map(([k, o]) => { const p = copy(o); delete p.war; return [k, p]; }));
         if (g.state) base.state = copy(g.state);
@@ -323,6 +324,7 @@
       allyReplies: { day: st.day || null, r: Object.fromEntries(Object.entries(st.replies || {}).filter(([, v]) => v === "accept" || v === "reject")) } }; // today's answers to invitations, so allies can see them
     { const h = st.cls || (cur && cur.cls); if (h && G && G.game && !lobbyOpen(G.game)) pub.cls = h; } // my hero goes on my public profile only once registration has closed, so every lord can see it from then on
     if (cur && cur.left !== undefined) pub.left = cur.left;
+    if (cur && cur.startLvl > 1) { pub.startLvl = cur.startLvl; pub.startLvlWeek = cur.startLvlWeek || null; pub.startDay = cur.startDay || null; }
     if (!cur || pub.joinedAt !== cur.joinedAt) pub.joinedAt = Math.round(pub.joinedAt + clockSkew); // a new sign-up time is stamped in server time
     return copy(pub);
   }
@@ -481,6 +483,27 @@
     try { const r = await callServer("setBots", { gameId: G.id, count: want }); say(r.bots ? `${r.bots} bot lord${r.bots === 1 ? "" : "s"} seated.` : "All bots removed."); }
     catch (e) { say("Couldn't change the bots: " + ((e && e.message) || "error")); }
     DS.busy = null; if (typeof renderLobby === "function") renderLobby();
+  };
+  DS.expandWar = async seats => {
+    if (!DS.isHost() || DS.busy) return null;
+    DS.busy = "expand"; redraw();
+    try {
+      const r = await callServer("expandWar", { gameId: G.id, seats });
+      say(`War expanded to ${r.seats} lords. ${r.added} bot${r.added === 1 ? "" : "s"} added — friends can now claim their seat${r.added === 1 ? "" : "s"}.`);
+      return r;
+    } catch (e) { say("Couldn't expand the war: " + errMsg(e)); return null; }
+    finally { DS.busy = null; redraw(); }
+  };
+  DS.claimBotSeat = async ({ botId, nick, real, cls, banner }) => {
+    if (!G || !G.id || DS.busy) return null;
+    DS.busy = "claim"; redraw();
+    try {
+      const r = await callServer("claimBotSeat", { gameId: G.id, botId: botId || null, nick, real, cls, banner: banner || null });
+      LIVE_S = null; S = null; LIVE.stateLoaded = false;
+      say(`Welcome to the war! You replaced ${r.replacedBot} at Lv ${r.avgLvl} with ${r.avgGold}g.`);
+      return r;
+    } catch (e) { say("Couldn't claim seat: " + errMsg(e)); return null; }
+    finally { DS.busy = null; redraw(); }
   };
   DS.reassignSeat = async (fromUid, toUid) => {
     if (!DS.isHost()) return;
