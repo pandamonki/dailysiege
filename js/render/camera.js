@@ -44,6 +44,7 @@ function flyTo(wx, wy, z) {
 function zoneCentre() { let r = 0, q = 0; zoneSet.forEach(k => { const [a, b] = k.split(",").map(Number); r += a; q += b; }); const n = zoneSet.size || 1; return [(q / n + .5) * ts, (r / n + .5) * ts]; }
 const home = () => { const [x, y] = zoneCentre(); flyTo(x, y, .9); };
 function resize(force) {
+  syncHudVars();
   const rp = mode === "replay";
   const frame = rp ? cvs.parentElement : null;
   const targetW = (frame && frame.clientWidth) || cvs.clientWidth || innerWidth;
@@ -61,7 +62,15 @@ function resize(force) {
   clampCam();
 }
 
+function syncHudVars() {
+  const cmd = document.getElementById("commands");
+  if (cmd && !cmd.hidden && cmd.offsetHeight > 0) document.documentElement.style.setProperty("--cmd-h", cmd.offsetHeight + "px");
+  const fl = document.getElementById("hudfloat");
+  const flH = fl && !fl.hidden && fl.offsetHeight > 0 ? fl.offsetHeight : 0;
+  document.documentElement.style.setProperty("--float-h", flH + "px");
+}
 // called after the planning strip is redrawn (full-bleed map does not need to shrink in planning mode)
 function fitMapToStrip() {
+  syncHudVars();
   if (mode === "replay") resize();
 }

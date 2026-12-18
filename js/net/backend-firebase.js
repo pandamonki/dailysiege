@@ -757,22 +757,22 @@
   DS.isAdmin = () => DS.isFeedbackAdmin();
   DS.admin = { wars: null, loading: false, error: null, detail: null, detailId: null, detailLoading: false, detailError: null, anns: null, annsLoading: false, annsError: null };
   DS.adminLoadWars = async () => {
-    if (!fns || !DS.isAdmin()) return;
+    if (!DS.available || !DS.isAdmin()) return;
     DS.admin.loading = true; DS.admin.error = null; redraw();
     try {
-      const r = await fns.httpsCallable("adminListWars")({});
-      DS.admin.wars = (r && r.data && r.data.wars) || [];
+      const d = await callServer("adminListWars", {});
+      DS.admin.wars = (d && d.wars) || [];
     } catch (e) {
       DS.admin.error = "Couldn't load wars: " + errMsg(e);
     }
     DS.admin.loading = false; redraw();
   };
   DS.adminLoadWar = async gameId => {
-    if (!fns || !DS.isAdmin() || !gameId) return;
+    if (!DS.available || !DS.isAdmin() || !gameId) return;
     DS.admin.detailId = gameId; DS.admin.detailLoading = true; DS.admin.detailError = null; redraw();
     try {
-      const r = await fns.httpsCallable("adminWarDetail")({ gameId });
-      DS.admin.detail = (r && r.data) || null;
+      const d = await callServer("adminWarDetail", { gameId });
+      DS.admin.detail = d || null;
     } catch (e) {
       DS.admin.detail = null;
       DS.admin.detailError = "Couldn't load war details: " + errMsg(e);
@@ -780,10 +780,10 @@
     DS.admin.detailLoading = false; redraw();
   };
   DS.adminEndWar = async gameId => {
-    if (!fns || !DS.isAdmin() || !gameId) return false;
+    if (!DS.available || !DS.isAdmin() || !gameId) return false;
     DS.busy = "admend"; redraw();
     try {
-      await fns.httpsCallable("adminEndWar")({ gameId });
+      await callServer("adminEndWar", { gameId });
       DS.busy = null; say("War ended early.");
       await DS.adminLoadWar(gameId); DS.adminLoadWars();
       return true;
@@ -793,10 +793,10 @@
     }
   };
   DS.adminDeleteWar = async gameId => {
-    if (!fns || !DS.isAdmin() || !gameId) return false;
+    if (!DS.available || !DS.isAdmin() || !gameId) return false;
     DS.busy = "admdel"; redraw();
     try {
-      await fns.httpsCallable("adminDeleteWar")({ gameId, confirm: "DELETE" });
+      await callServer("adminDeleteWar", { gameId, confirm: "DELETE" });
       DS.busy = null; say("War deleted.");
       DS.admin.detail = null; DS.admin.detailId = null;
       await DS.adminLoadWars();
@@ -807,12 +807,11 @@
     }
   };
   DS.adminBroadcastPush = async ({ title, body, tag }) => {
-    if (!fns || !DS.isAdmin()) return null;
+    if (!DS.available || !DS.isAdmin()) { say("Admin sign-in required."); return null; }
     DS.busy = "admpush"; redraw();
     try {
-      const r = await fns.httpsCallable("adminBroadcastPush")({ title, body, tag });
+      const res = (await callServer("adminBroadcastPush", { title, body, tag })) || { sent: 0, total: 0 };
       DS.busy = null;
-      const res = (r && r.data) || { sent: 0, total: 0 };
       say(`Push sent to ${res.sent} of ${res.total} device${res.total === 1 ? "" : "s"}.`);
       redraw();
       return res;
@@ -822,23 +821,22 @@
     }
   };
   DS.adminLoadAnnouncements = async () => {
-    if (!fns || !DS.isAdmin()) return;
+    if (!DS.available || !DS.isAdmin()) return;
     DS.admin.annsLoading = true; DS.admin.annsError = null; redraw();
     try {
-      const r = await fns.httpsCallable("adminListAnnouncements")({});
-      DS.admin.anns = (r && r.data && r.data.announcements) || [];
+      const d = await callServer("adminListAnnouncements", {});
+      DS.admin.anns = (d && d.announcements) || [];
     } catch (e) {
       DS.admin.annsError = "Couldn't load announcements: " + errMsg(e);
     }
     DS.admin.annsLoading = false; redraw();
   };
   DS.adminSaveAnnouncement = async payload => {
-    if (!fns || !DS.isAdmin()) return null;
+    if (!DS.available || !DS.isAdmin()) { say("Admin sign-in required."); return null; }
     DS.busy = "admann"; redraw();
     try {
-      const r = await fns.httpsCallable("adminSaveAnnouncement")(payload);
+      const d = (await callServer("adminSaveAnnouncement", payload)) || {};
       DS.busy = null;
-      const d = (r && r.data) || {};
       const pushNote = d.push ? ` Push sent to ${d.push.sent}/${d.push.total} device${d.push.total === 1 ? "" : "s"}.` : "";
       const verb = d.status === "draft" ? "Saved as draft." : d.status === "scheduled" ? "Scheduled." : d.status === "archived" ? "Hidden." : payload.id ? "Announcement updated." : "Announcement published.";
       say(verb + pushNote);
@@ -850,10 +848,10 @@
     }
   };
   DS.adminDeleteAnnouncement = async id => {
-    if (!fns || !DS.isAdmin() || !id) return false;
+    if (!DS.available || !DS.isAdmin() || !id) return false;
     DS.busy = "admann"; redraw();
     try {
-      await fns.httpsCallable("adminDeleteAnnouncement")({ id });
+      await callServer("adminDeleteAnnouncement", { id });
       DS.busy = null; say("Announcement deleted.");
       await DS.adminLoadAnnouncements();
       return true;
@@ -863,12 +861,11 @@
     }
   };
   DS.adminSendAnnouncementPush = async (id, custom) => {
-    if (!fns || !DS.isAdmin() || !id) return null;
+    if (!DS.available || !DS.isAdmin() || !id) return null;
     DS.busy = "admpush"; redraw();
     try {
-      const r = await fns.httpsCallable("adminSendAnnouncementPush")(Object.assign({ id }, custom || {}));
+      const res = (await callServer("adminSendAnnouncementPush", Object.assign({ id }, custom || {}))) || { sent: 0, total: 0 };
       DS.busy = null;
-      const res = (r && r.data) || { sent: 0, total: 0 };
       say(`Push sent to ${res.sent} of ${res.total} device${res.total === 1 ? "" : "s"}.`);
       await DS.adminLoadAnnouncements();
       return res;

@@ -340,6 +340,13 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.42.3: mobile layout & admin portal fixes", date: "19 Dec", size: "small",
+    small: [
+      "Fixed the bottom unit strip and Reset Plan button overlapping the sealed orders command dock on mobile and tablet screens.",
+      "Fixed horizontal overflow in the Admin Portal Notification Manager form on narrow phones.",
+      "Fixed narrow-screen tab bars and sheet headers clipping close buttons on small mobile devices across Chrome, Safari, and Firefox.",
+      "Fixed Admin Portal actions (loading wars, saving drafts, publishing announcements, and sending push notifications) failing silently when Firebase Functions had not been loaded yet in that session.",
+    ] },
   { v: "v1.42.2: admin notification manager", date: "19 Dec", size: "small",
     small: [
       "Added a Notification & Announcement Manager tab in the Admin Portal to publish custom in-game popups (with text, bullet lists, and uploaded or linked images) and broadcast push notifications without a deployment.",
