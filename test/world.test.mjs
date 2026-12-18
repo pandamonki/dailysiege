@@ -289,3 +289,37 @@ test("betrayV2: a betrayal time slot fires once its time is reached, and the new
   if (late.hl.some(h => h.kind === "betray" && h.pid === "a")) assert.ok(first(late) >= 120, `at 2:00 nothing happens before 2:00 (${first(late)}s)`);
   for (const trig of ["At 1:00", "When another lord is knocked out", "When their army is gone", "When their hero is away from home"]) { const r = fight(trig, 1, false); assert.ok(Array.isArray(r.hl), trig + " runs"); }
 });
+
+test("ordered locked roster keeps exact seat order when expanding or replacing a bot", () => {
+  const wRoster = sim.get("wRoster");
+  const W = botWorld(2, 2, 4);
+  const week = "2026-11-23";
+  W.config.startDate = week;
+  W.config.roster = { war: 1, week, uids: ["h1", "bot_1", "h0", "bot_2"], ordered: true };
+  assert.deepEqual(J(wRoster(W, week).map(p => p.uid)), ["h1", "bot_1", "h0", "bot_2"]);
+  W.players.friend1 = { fromWeek: week, joinedAt: 999, nick: "Friend", real: "F", state: { week, cls: "mage" }, plans: {} };
+  W.players.bot_1.left = true;
+  W.config.roster.uids = ["h1", "friend1", "h0", "bot_2"];
+  assert.deepEqual(J(wRoster(W, week).map(p => p.uid)), ["h1", "friend1", "h0", "bot_2"]);
+});
+
+test("mid-war joiner starts at startLvl for that week, levels up after battles, and resets next week", () => {
+  const wHeroState = sim.get("wHeroState");
+  const week = "2026-11-23", d1 = week, d2 = addDays(week, 1), d3 = addDays(week, 2), d4 = addDays(week, 3);
+  const W = {
+    config: { tz: "UTC", lockHour: 20, startDate: week, maxPlayers: 12 },
+    players: {
+      joiner: { fromWeek: week, startLvl: 7, startLvlWeek: week, startDay: d3 },
+    },
+    battles: {
+      [d1]: { week, gain: { other: 3 }, xp: {} },
+      [d2]: { week, gain: { other: 3 }, xp: {} },
+      [d3]: { week, gain: { joiner: 3 }, xp: { joiner: 40 } },
+    },
+  };
+  assert.equal(wHeroState(W, "joiner", week, d3).lvl, 7, "starts at average level on join day");
+  assert.equal(wHeroState(W, "joiner", week, d4).lvl, 10, "gains levels from battles fought after joining");
+  assert.equal(wHeroState(W, "joiner", week, d4).xp, 40);
+  const nextWeek = addDays(week, 7);
+  assert.equal(wHeroState(W, "joiner", nextWeek, nextWeek).lvl, 1, "startLvl does not leak into the next war");
+});

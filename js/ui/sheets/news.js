@@ -3,6 +3,10 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
+  { id: "1.40", size: "large", title: "What's new in v1.40", sub: "Mid-war seat expansion and friend bot takeover", items: [
+    ["Open more seats mid-war", "Hosts can now expand an active war up to 12 lords from Host settings. The map resizes cleanly, shifts everyone's defences and soldiers to their new castle, and inserts bots at the war's average hero level."],
+    ["Friends can replace bots mid-war", "Invited friends who join an active war can claim any open bot seat right away, starting at 0 points in last place with the war's average hero level and cumulative gold for that day."],
+  ] },
   { id: "1.38", size: "large", title: "What's new in v1.38", sub: "Tavern betting, real-time Alliance Houses, and Public/Private diplomacy", items: [
     ["New Tavern: Betting & Mercenaries", "A Tavern button now sits below Shop with two tabs: wager gold in 25g steps on the Day Winner or First Knocked Out (rank-based odds revealed publicly before battle, payouts at the end), and hire mercenaries from Day 4."],
     ["Real-time alliances", "Alliance invites, approvals, and declines now happen live during planning (including Day 1), so nobody wastes a turn on an unanswered or conflicting invite."],

@@ -340,6 +340,11 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.40: mid-war seat expansion & bot takeover", date: "18 Dec", size: "large",
+    large: [
+      "Hosts can now expand an active war up to 12 lords from Host settings, restructuring the map, remapping every lord's placed pieces to their new castle, and adding bots at the war's average hero level.",
+      "Invited friends can now take over any open bot seat mid-war from the Friends Game screen, starting at 0 points (last place) with the war's average hero level and cumulative gold for the current day.",
+    ] },
   { v: "v1.39: betrayal overhaul", date: "18 Dec", size: "large",
     large: [
       "Betrayal ambush & army escort: when betraying an alliance, your hero and Front army march together to plant bombs on each allied keep in turn, detonate them together, and immediately finish the castles.",

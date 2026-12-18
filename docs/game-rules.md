@@ -46,8 +46,9 @@ practice games always stamp all of them (`js/sim/plans.js`).
 
 - The war's lords are locked when registration closes (game config `roster`, written by the server, `lockRoster` in
   `functions/lib/resolve.js`): everyone registered at that moment, bots included. Every battle of that war uses that list
-  (`wRoster` in `js/net/world.js`), so the count cannot change mid-war; only a lord the host removes drops out. Wars from
-  before the lock work it out from each player's sign-up record. A day that passes with fewer than two lords is recorded
+  (`wRoster` in `js/net/world.js`), and only a lord the host removes drops out.
+- **Expanding a war mid-game & replacing bots:** While a war is under way, the host can open more seats (up to 12) from Host settings (`expandWar` in `functions/lib/bots.js`). Expanding restructures the map, keeps existing lords in their seat order, shifts their placed soldiers, walls, towers, traps, and buildings to their new castle coordinates, and inserts bot lords at the war's average hero level. Any invited friend who is not yet in the war can then claim an open bot seat (`claimBotSeat`), starting at 0 points (last place) with the war's average hero level and average cumulative gold for the current day. Earlier days' replays keep their original map snapshot.
+- Wars from before the lock work it out from each player's sign-up record. A day that passes with fewer than two lords is recorded
   (`skipDays`) and the game says so, instead of waiting for a battle. The host's Resolve now opens a Battle check showing
   what the phone and the server each see.
 - Battles are saved by date, and from a game's second war as `date~wN`, so a war played with testing skips can never

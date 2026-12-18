@@ -26,6 +26,30 @@ const A = {
   lobbysave: () => { const c = document.getElementById("lobbyclose").value, h = +document.getElementById("lobbyhour").value, patch = { lockHour: h }, seats = +(document.getElementById("lobbyseats") || {}).value, nx = document.getElementById("lobbynext"), av = document.getElementById("lobbyallyvis"); if (nx) patch.nextClose = +nx.value || 0; if (av) patch.publicAlliances = +av.value === 1; if (c !== "") patch.lobbyEnds = +c ? Date.now() + +c * 36e5 : null; if (seats >= 2 && seats <= MAX_LORDS) patch.maxPlayers = seats; saveConfig(patch); },
   lobbybegin: () => { if (!LIVE.beginConfirm) { LIVE.beginConfirm = true; renderLobby(); return; } LIVE.beginConfirm = false; saveConfig({ lobbyEnds: Date.now() }, "Registration is locked in."); },
   restartgame: () => { if (!sheet.rconfirm) { sheet.rconfirm = true; return; } restartGame(); },
+  expandwar: async () => {
+    const selEl = document.getElementById("expandseats");
+    const seats = selEl ? +selEl.value : 0;
+    if (!seats || seats > MAX_LORDS) return;
+    if (!sheet || sheet.econfirm !== seats) { if (sheet) sheet.econfirm = seats; return; }
+    sheet.econfirm = null;
+    if (window.DS && DS.expandWar) await DS.expandWar(seats);
+  },
+  claimbot: async () => {
+    if (!window.DS || !DS.claimBotSeat) return;
+    const nEl = document.getElementById("mynick"), rEl = document.getElementById("myreal");
+    const me = LIVE.players[LIVE.uid] || {};
+    const nick = cleanName(nEl ? nEl.value : NAME_DRAFT.mynick ?? me.nick, NICK_MAX);
+    const real = cleanName(rEl ? rEl.value : NAME_DRAFT.myreal ?? me.real, REAL_MAX);
+    if (!nick || !real) { toast(!nick && !real ? "Enter a nickname and your actual name." : !nick ? "Enter a nickname." : "Enter your actual name."); (!nick ? nEl : rEl)?.focus(); return; }
+    const cls = (document.getElementById("claimcls") || {}).value || "warrior";
+    const botId = (document.getElementById("claimbot") || {}).value || null;
+    const res = await DS.claimBotSeat({ botId, nick, real, cls });
+    if (res && res.ok) {
+      delete NAME_DRAFT.mynick; delete NAME_DRAFT.myreal;
+      sheet = null;
+      setTimeout(() => { setMode("friends"); render(); }, 150);
+    }
+  },
   joingame: () => { joinGame(); },
   tipinstall: async () => { await PWA.install(); if (sheet && sheet.type === "apptip") { sheet = null; render(); } }, // the install card's one-tap Install (Android Chrome)
   tipalerts: async () => { if (!window.DS || !DS.enablePush) return; const k = sheet && (sheet.k || sheet.id); await DS.enablePush(); if (sheet && sheet.type === "apptip" && k !== "menu" && alertState() === "on") { sheet = null; render(); } },
