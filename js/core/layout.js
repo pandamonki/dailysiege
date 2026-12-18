@@ -34,14 +34,19 @@ let TREES_V1_FROM = "2026-11-16"; const treesV1For = d => String(d) >= TREES_V1_
 function treeGeom(n, size, castles) {
   n = Math.max(2, n); const cc = size / 2, half = (size - 1) / 2, Rc = half - 1, sec = 2 * Math.PI / n, ref = Math.PI / 2;
   const rim = th => { const v = (1 - dcos(n * (th - ref))) / 2; return half + .7 - 1.4 * v * Math.sqrt(v); };
-  const cs = castles && castles.length === n ? castles : seatLayout(n, size > mapSizeFor(n)).castles;
-  const angs = cs.map(([r, c]) => datan2(r + .5 - cc, c + .5 - cc));
+  const isV2 = size > mapSizeFor(n);
+  const cs = isV2 ? (castles && castles.length === n ? castles : seatLayout(n, true).castles) : null;
+  const angs = cs ? cs.map(([r, c]) => datan2(r + .5 - cc, c + .5 - cc)) : null;
   // a blockade spans about 40% of the gap between neighbouring bases at its distance from the centre: three trees when lords are few, one when they are many, so a ring of them never closes off the middle
   const rho = Math.max(3.2, .55 * Rc), w = .4 * rho * sec, m = Math.max(1, Math.min(3, Math.round((w - 1.1) / .7) + 1)), sp = m > 1 ? Math.min(1, (w - 1.1) / (m - 1)) : 0, clumps = [];
   for (let i = 0; i < n; i++) {
-    const a1 = angs[i], a2 = angs[(i + 1) % n];
-    let da = a2 - a1; while (da <= 0) da += 2 * Math.PI; while (da > 2 * Math.PI) da -= 2 * Math.PI;
-    const am = a1 + da / 2, ux = dcos(am), uy = dsin(am);
+    let am = ref + (i + .5) * sec;
+    if (angs) {
+      const a1 = angs[i], a2 = angs[(i + 1) % n];
+      let da = a2 - a1; while (da <= 0) da += 2 * Math.PI; while (da > 2 * Math.PI) da -= 2 * Math.PI;
+      am = a1 + da / 2;
+    }
+    const ux = dcos(am), uy = dsin(am);
     for (let k = 0; k < m; k++) { const o = (k - (m - 1) / 2) * sp; clumps.push({ x: cc + ux * rho - uy * o, y: cc + uy * rho + ux * o, r: .55, i, k }); }
   }
   return { n, cc, half, sec, ref, rim, clumps };
