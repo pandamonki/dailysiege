@@ -50,7 +50,7 @@ function planSrc(p) {
     return { m: { kind: "castle", ctier: t, maxhp: hp, hp, atk: 20, atype: "pierce", armour: "fortified", armor: .25, as: 1.5, range: 3, defences: {}, banner: r.banner }, color: r.color, who: r.name, title: `${r.name}'s ${CASTLE_TIERS[t - 1].name}`, role: r.cls ? `${CLASSES[r.cls].name} lord` : "Class unknown", ranks: {}, cd: none, rival: true };
   }
   if (p.t === "santa") {
-    const d = curDayNo(), hp = 600 + 420 * d, atk = 16 + 8 * d, gold = 120 + 60 * d, tier = d <= 2 ? 1 : d <= 5 ? 2 : 3;
+    const d = curDayNo(), hp = 600 + 210 * d, atk = 16 + 8 * d, gold = 60 + 30 * d, tier = d <= 2 ? 1 : d <= 5 ? 2 : 3;
     const sp = (ic, v) => `<span>${ic} <b>${v}</b></span>`;
     return { thing: true, stats: { bar: hp, html: sp("⚔", atk) + sp("🪙", `+${gold}g`) + sp("🎁", `Tier ${tier} item`) }, title: "Santa on the Hill", role: `Day ${d} Neutral Boss`, color: "#d62828", img: typeof spriteURL === "function" ? spriteURL("santa", "#d62828") : "", note: "Slay Santa on the central hill to claim his gold bounty and a random item." };
   }

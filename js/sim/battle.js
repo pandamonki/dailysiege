@@ -321,7 +321,7 @@ function runBattle(plans, seed, opts = {}) {
   if (typeof SANTA_BOSS !== "undefined" && SANTA_BOSS && !opts.duel) {
     P.neutral = { pid: "neutral", name: "Santa", color: "#d62828", alive: false, orphan: false, pacts: new Set(), hostileTo: new Set(), revenge: new Set(), feud: new Set(), bombs: [], targets: [], fired: new Set(), gold: 0, kills: 0, ukills: 0, castles: 0, hitT: -9, castleHitT: -9, trapT: -9 };
     const dNo = Math.max(1, Math.min(7, opts.dayNo || 1));
-    const shp = 600 + 420 * dNo, satk = 16 + 8 * dNo;
+    const shp = 600 + 210 * dNo, satk = 16 + 8 * dNo;
     const sb = add({ pid: "neutral", kind: "boss", key: "santa", x: NN / 2, y: NN / 2, hx: NN / 2, hy: NN / 2, hp: shp, maxhp: shp, atk: satk, range: 1.4, as: 1.3 * BAL.swing, spd: 1.1 * BAL.move, armor: .15, atype: "hero", armour: "heavy", giftCd: 6 });
     sb.noRetreat = true;
   }
@@ -599,7 +599,7 @@ function runBattle(plans, seed, opts = {}) {
     const kPid = kc ? kc.pid : trapPid;
     if (e.kind === "boss" && e.key === "santa") {
       if (kPid && P[kPid]) {
-        const dNo = Math.max(1, Math.min(7, opts.dayNo || 1)), sg = 120 + 60 * dNo, drop = santaDropItem(kPid, dNo);
+        const dNo = Math.max(1, Math.min(7, opts.dayNo || 1)), sg = 60 + 30 * dNo, drop = santaDropItem(kPid, dNo);
         P[kPid].gold += sg;
         ev({ ty: "gold", pid: kPid, g: sg, x: e.x, y: e.y, k: "h" });
         santaKill = { pid: kPid, gold: sg, item: drop };

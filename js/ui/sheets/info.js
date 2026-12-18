@@ -342,7 +342,7 @@ function abilLines(k, r) {
 const PATCHES = [
   { v: "v1.41: Santa Has Come to Town", date: "18 Dec", size: "large",
     large: [
-      "Added Santa on the Hill neutral boss guarding the central hill every battle: scales in health and attack from Day 1 to Day 7, fights off intruders with his candy-cane staff and chilling gift blast, and awards 120 + 60 × day gold plus a random hero item (Tier 1–3 by day, or its gold value if full) to the lord who lands the killing blow.",
+      "Added Santa on the Hill neutral boss guarding the central hill every battle: scales in health and attack from Day 1 to Day 7, fights off intruders with his candy-cane staff and chilling gift blast, and awards 60 + 30 × day gold plus a random hero item (Tier 1–3 by day, or its gold value if full) to the lord who lands the killing blow.",
       "Added a seasonal Christmas battlefield theme: painted snowy terrain, snow-dusted decorated Christmas trees, frosted stone roads and central plaza, snow-capped standing stones, gentle snowfall, and Christmas hats on all hero sprites.",
       "Added a one-time Santa Has Come to Town announcement popup explaining the seasonal boss and rewards.",
     ] },
