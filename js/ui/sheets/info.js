@@ -340,6 +340,11 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.38.3: Tavern label & guide updates", date: "18 Dec", size: "small",
+    small: [
+      "Kept the main game label as Tavern (reserving Jared's Tavern for the opening popup and push notification).",
+      "Updated the tutorial wizard and in-game guide with the Tavern, Betting, 5-minute Sudden Death, and spoiler-free results.",
+    ] },
   { v: "v1.38.2: Jared's Tavern polish & betting odds", date: "18 Dec", size: "small",
     small: [
       "Added the Jared's Tavern opening popup (now only dismissed after you tap Visit or Close) and admin broadcast push notification.",
