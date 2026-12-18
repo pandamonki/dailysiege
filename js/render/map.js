@@ -30,7 +30,7 @@ function terrainSprite(key, w, h, draw, edge) { // draw(px(x,y,col), rect(x,y,w,
     if ([[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].some(([a, b]) => a >= 0 && b >= 0 && a < w && b < h && d[(b * w + a) * 4 + 3] > 200)) { const i = (y * w + x) * 4; const ec = edge === undefined ? [30, 52, 26, 170] : edge; if (!ec) continue; out.data[i] = ec[0]; out.data[i + 1] = ec[1]; out.data[i + 2] = ec[2]; out.data[i + 3] = ec[3]; } }
   g.putImageData(out, 0, 0); return (TERRAIN_SPR[key] = cv);
 }
-const festiveMapNow = () => typeof FESTIVE_MAP !== "undefined" && FESTIVE_MAP;
+const festiveMapNow = () => typeof FESTIVE_MAP !== "undefined" && FESTIVE_MAP && (typeof santaNow !== "function" || santaNow());
 const GR = { pine: ["#16361c", "#1f4a26", "#2b6130", "#3c7a3a", "#5c9a4a"], oak: ["#235628", "#2f7234", "#43903d", "#62ae4c", "#93cc62"] };
 const GR_XMAS = { pine: ["#0f2a1c", "#173f29", "#215838", "#2e7348", "#48905f"], oak: ["#123122", "#1a4830", "#266341", "#357e53", "#529b6b"] };
 const XMAS_EDGE = [20, 40, 54, 185];
@@ -137,14 +137,16 @@ const centreSprite = () => {
   }, null);
 };
 const MAP_ART = new Image();
+let mapArtFestive = festiveMapNow();
 MAP_ART.onload = () => { try { bg = paintBackground(); } catch (e) {} };
-MAP_ART.src = festiveMapNow() ? "icons/ui/map_christmas.jpg?v=1" : "icons/ui/map_painted.jpg?v=2";
+MAP_ART.src = mapArtFestive ? "icons/ui/map_christmas.jpg?v=1" : "icons/ui/map_painted.jpg?v=2";
 
 function paintBackground() {
   const res = Math.min(dpr, 2), b = document.createElement("canvas"); b.width = b.height = Math.round(W * res);
   const c = b.getContext("2d"); c.scale(res, res);
   const xmas = festiveMapNow();
-  const hasArt = MAP_ART.complete && MAP_ART.naturalWidth > 0;
+  if (xmas !== mapArtFestive) { mapArtFestive = xmas; MAP_ART.src = xmas ? "icons/ui/map_christmas.jpg?v=1" : "icons/ui/map_painted.jpg?v=2"; }
+  const hasArt = MAP_ART.complete && MAP_ART.naturalWidth > 0 && xmas === mapArtFestive;
   if (hasArt) {
     c.imageSmoothingEnabled = true;
     c.drawImage(MAP_ART, 0, 0, W, W);

@@ -340,7 +340,7 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v1.41: Santa Has Come to Town", date: "18 Dec", size: "large",
+  { v: "v1.41: Santa Has Come to Town", date: "18 Dec", size: "large", img: "icons/ui/santa_event.jpg",
     large: [
       "Added Santa on the Hill neutral boss guarding the central hill every battle: scales in health and attack from Day 1 to Day 7, fights off intruders with his candy-cane staff and chilling gift blast, and awards 60 + 30 × day gold plus a random hero item (Tier 1–3 by day, or its gold value if full) to the lord who lands the killing blow.",
       "Added a seasonal Christmas battlefield theme: painted snowy terrain, snow-dusted decorated Christmas trees, frosted stone roads and central plaza, snow-capped standing stones, gentle snowfall, and Christmas hats on all hero sprites.",
@@ -559,7 +559,7 @@ const PATCHES = [
 function patchSheet() {
   const sec = (t, a) => a && a.length ? `<div class="sec"><h3>${t}</h3><ul class="notes">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
   const badge = s => s === "large" ? `<span class="adm-tag host">Major</span>` : s === "small" ? `<span class="adm-tag">Small</span>` : "";
-  return head(null, "Patch notes", "What has changed in Daily Siege") + `<div class="body">${PATCHES.map(p => `<h3>${esc(p.v)} ${badge(p.size)} <small class="muted">· ${esc(p.date)}</small></h3>${sec("Large changes", p.large)}${sec("Small changes & fixes", p.small)}${sec("Bug fixes", p.fixes)}${sec("Balance", p.balance)}${sec("Game changes", p.changes)}`).join("")}
+  return head(null, "Patch notes", "What has changed in Daily Siege") + `<div class="body">${PATCHES.map(p => `<h3>${esc(p.v)} ${badge(p.size)} <small class="muted">· ${esc(p.date)}</small></h3>${p.img ? `<div class="santa-ev-banner" style="margin:6px 0 8px"><img alt="" src="${p.img}"></div>` : ""}${sec("Large changes", p.large)}${sec("Small changes & fixes", p.small)}${sec("Bug fixes", p.fixes)}${sec("Balance", p.balance)}${sec("Game changes", p.changes)}`).join("")}
     <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
 }
 

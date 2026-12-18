@@ -97,7 +97,7 @@ function buildSprite(sp, pose = "") {
     case "band": R(4, 2, 9, 2, "hc"); P(10, 3, "hc"); P(11, 4, "hc"); if (sp.feathers) { P(3, 1, "fe"); P(3, 0, "fe"); P(2, -1, "fe"); } break;
   }
   // Seasonal temporary Christmas hat sitting neatly on top of every hero sprite
-  if (sp.isHero && typeof FESTIVE_HATS !== "undefined" && FESTIVE_HATS) {
+  if (sp.isHero && typeof FESTIVE_HATS !== "undefined" && FESTIVE_HATS && (typeof santaNow !== "function" || santaNow())) {
     const hy = sp.head === "wizard" ? -2 : 0;
     R(4, hy, 9, hy, "#f4f2ec"); // white fur trim
     R(4, hy - 1, 9, hy - 1, "#d62828"); R(5, hy - 2, 8, hy - 2, "#d62828"); R(6, hy - 3, 8, hy - 3, "#d62828");
@@ -205,7 +205,8 @@ function towerSprite(key, color) {
   return cv;
 }
 function spr(key, color = YOU_COLOR, pose = "") {
-  const id = key + "|" + color + (pose ? "|" + pose : "");
+  const fh = key.startsWith("c-") && typeof FESTIVE_HATS !== "undefined" && FESTIVE_HATS && (typeof santaNow !== "function" || santaNow()) ? "|fh" : "";
+  const id = key + "|" + color + (pose ? "|" + pose : "") + fh;
   if (!SPR[id] && SPECS[key] && SPECS[key].tower) SPR[id] = towerSprite(key, color);
   if (!SPR[id] && MERC_ART[key]) SPR[id] = mercSprite(key, color, pose); // mercenaries are creatures, not soldiers: their own art in mercSprites.js
   if (!SPR[id]) {

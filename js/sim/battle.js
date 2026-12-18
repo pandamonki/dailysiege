@@ -318,7 +318,8 @@ function runBattle(plans, seed, opts = {}) {
   });
   if (HV3) kit.postSetup();
   // Neutral mid-map boss: Santa on the Hill (scales by dayNo; slaying him grants gold + random tiered item)
-  if (typeof SANTA_BOSS !== "undefined" && SANTA_BOSS && !opts.duel) {
+  const santaOn = opts.santa !== undefined ? !!opts.santa : (typeof SANTA_BOSS !== "undefined" && SANTA_BOSS);
+  if (santaOn && !opts.duel) {
     P.neutral = { pid: "neutral", name: "Santa", color: "#d62828", alive: false, orphan: false, pacts: new Set(), hostileTo: new Set(), revenge: new Set(), feud: new Set(), bombs: [], targets: [], fired: new Set(), gold: 0, kills: 0, ukills: 0, castles: 0, hitT: -9, castleHitT: -9, trapT: -9 };
     const dNo = Math.max(1, Math.min(7, opts.dayNo || 1));
     const shp = 600 + 210 * dNo, satk = 16 + 8 * dNo;

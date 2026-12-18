@@ -19,7 +19,7 @@ function tapAt(clientX, clientY) {
     open("rival", rv.id); return;
   }
   if (isCentre(r, q) && !sel && !near) {
-    if (typeof SANTA_BOSS !== "undefined" && SANTA_BOSS) { psel = { t: "santa" }; render(); return; }
+    if (typeof santaNow === "function" ? santaNow() : (typeof SANTA_BOSS !== "undefined" && SANTA_BOSS)) { psel = { t: "santa" }; render(); return; }
     toast("The centre hill. Hold it for bonus points."); return;
   }
   const pn = sel ? null : pieceNear(wx / ts, wy / ts);

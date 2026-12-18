@@ -11,7 +11,7 @@ function balanceBattles() { // [dayKey, battle, which war] for every battle with
 function balanceRun(dayKey, b) {
   const s = b.inputs, plans = JSON.parse(JSON.stringify(s.plans));
   if (s.feuds) plans.feuds = s.feuds.slice(); if (b.mercs) plans.mercs = b.mercs;
-  return { plans, res: runBattle(plans, daySeed(dayKey), { fast: true, N: s.N, finalDay: !!s.final, ultV2: !!s.ultV2, balV2: !!s.balV2, balV3: !!s.balV3, fairV1: !!s.fairV1, pickV1: !!s.pickV1, balV4: !!s.balV4, suddenV1: !!s.suddenV1, treesV1: !!s.treesV1, heroV3: !!s.heroV3, dayNo: s.dayNo || null, ranks: s.ranks || undefined, twist: s.twist || undefined }) };
+  return { plans, res: runBattle(plans, daySeed(dayKey), { fast: true, N: s.N, finalDay: !!s.final, ultV2: !!s.ultV2, balV2: !!s.balV2, balV3: !!s.balV3, fairV1: !!s.fairV1, pickV1: !!s.pickV1, balV4: !!s.balV4, suddenV1: !!s.suddenV1, treesV1: !!s.treesV1, heroV3: !!s.heroV3, santa: !!s.santa, dayNo: s.dayNo || null, ranks: s.ranks || undefined, twist: s.twist || undefined }) };
 }
 function balanceStart() {
   const list = balanceBattles(); BAL_RPT = { done: 0, total: list.length, rows: [], units: {} };

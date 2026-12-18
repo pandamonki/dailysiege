@@ -44,7 +44,7 @@ function draw(t) {
   const bd = typeof lordBadges === "function" ? lordBadges : () => null;
   RIVALS.forEach(rv => items.push([rv.pos[0], () => drawCastle(rv.pos[0], rv.pos[1], rv.color, t, rivalLabel(rv), S.lists ? (bucketOf(rv.id) === "neutral" ? null : bucketOf(rv.id)) : null, null, rv.banner, rv.ctier || 1, bountyRank(rv.id), bd(rv.id))]));
   items.push([CASTLE[0], () => drawCastle(CASTLE[0], CASTLE[1], MY_COLOR, t, isLive() ? MY_NAME : "You", null, null, S.banner, S.castle || 1, bountyRank(isLive() ? LIVE.uid : "you"), bd(isLive() ? LIVE.uid : "you"))]);
-  if (typeof SANTA_BOSS !== "undefined" && SANTA_BOSS) items.push([CENTRE + .15, () => {
+  if (typeof santaNow === "function" ? santaNow() : (typeof SANTA_BOSS !== "undefined" && SANTA_BOSS)) items.push([CENTRE + .15, () => {
     const selS = psel && psel.t === "santa";
     if (selS) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.beginPath(); ctx.ellipse(MID, MID + ts * .22, ts * .46, ts * .2, 0, 0, 7); ctx.stroke(); }
     drawSprite("santa", "#d62828", MID, MID + ts * .25, 1.25);

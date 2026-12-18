@@ -188,7 +188,7 @@ function warMoments(days) {
   const all = [];
   days.forEach((d, di) => { try {
     layoutFor(d); const sv = savedBattle(d); if (!sv) return;
-    const R = runBattle(sv.plans, daySeed(d), { fast: true, N: sv.N, finalDay: sv.final, ultV2: sv.ultV2, balV2: sv.balV2, balV3: sv.balV3, fairV1: sv.fairV1, pickV1: sv.pickV1, balV4: sv.balV4, suddenV1: sv.suddenV1, treesV1: sv.treesV1, heroV3: sv.heroV3, dayNo: sv.dayNo || weekdayOf(d), ranks: sv.ranks || undefined, twist: sv.twist });
+    const R = runBattle(sv.plans, daySeed(d), { fast: true, N: sv.N, finalDay: sv.final, ultV2: sv.ultV2, balV2: sv.balV2, balV3: sv.balV3, fairV1: sv.fairV1, pickV1: sv.pickV1, balV4: sv.balV4, suddenV1: sv.suddenV1, treesV1: sv.treesV1, heroV3: sv.heroV3, santa: !!sv.santa, dayNo: sv.dayNo || weekdayOf(d), ranks: sv.ranks || undefined, twist: sv.twist });
     R.names = Object.fromEntries(sv.plans.map(p => [p.pid, p.name])); R.colors = R.colors || {}; R.duration = R.duration || 999;
     buildReel(R).forEach(c => all.push({ d, kind: c.h.kind, t: c.h.t, s: warScore(c.h, di === days.length - 1 && !!c.h.last) }));
   } catch (e) { console.warn("Daily Siege: war highlights skipped a day", d, e); } });
