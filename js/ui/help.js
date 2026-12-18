@@ -23,7 +23,7 @@ const HELP = {
   ]],
   armoury: ["Armoury", "Forge permanent upgrades for the week: weapon and armour for soldiers, a charm for your hero, plus castle bastion and tower. Higher tiers need a Fortress or Citadel."],
   banner: ["Coat of arms", "Design the banner that flies over your castle and appears in replays and standings. Set on Day 1 for the whole week."],
-  shop: ["Shop", "Buy up to 6 items for your hero. Tap an item to inspect its effect, or tap an owned item to sell it for half price."],
+  shop: ["Shop", "Buy up to 6 items for your hero. Items bought during the current planning phase refund in full; older items sell for half price."],
   champ: ["Hero", [
     ["Levelling & skills", "Your hero class is locked for the war once registration closes. Gains 3–4 levels per battle (up to 25), earning 1 skill point per level. Spend 1 point in your base skill (below the trees) to unlock all three trees. One ultimate per hero, unlocked at level 12 with 10 points in its tree."],
     ["Casting & combat", "Active skills and ultimates cast automatically when ready and a target is in reach. Heroes deal +45% damage to soldiers, take 10% less from them, slowly regenerate (6%/s) at home after 2 seconds stationary and out of combat, and respawn at your castle up to twice per battle (except in sudden death)."],

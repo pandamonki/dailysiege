@@ -340,6 +340,10 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.41.1: full-price same-day item refunds", date: "18 Dec", size: "small",
+    small: [
+      "Items bought during the current planning phase now refund for the full price paid (including Market Day discounts); older items and free gifts still sell for half price.",
+    ] },
   { v: "v1.41: Santa Has Come to Town", date: "18 Dec", size: "large", img: "icons/ui/santa_event.jpg",
     large: [
       "Added Santa on the Hill neutral boss guarding the central hill every battle: scales in health and attack from Day 1 to Day 7, fights off intruders with his candy-cane staff and chilling gift blast, and awards 60 + 30 × day gold plus a random hero item (Tier 1–3 by day, or its gold value if full) to the lord who lands the killing blow.",
