@@ -160,13 +160,14 @@ function campSheet() {
     <div class="body">${tab === "mercs" ? mercsTabHTML() : bettingTabHTML()}</div>`;
 }
 
-// One-time announcement popup when Jared's Tavern opens
-const TAVERN_OPEN_SEEN = "ds.jaredstavern.seen";
+// One-time announcement popup when Jared's Tavern opens (only marked seen when the user actually taps Visit or Close)
+const TAVERN_OPEN_SEEN = "ds.jaredstavern.seen.v2";
+function markTavernOpenSeen() { try { localStorage.setItem(TAVERN_OPEN_SEEN, "1"); } catch (e) {} }
 function tavernOpenDue() {
   try {
-    if (!S || S.lobbyPrep || localStorage.getItem(TAVERN_OPEN_SEEN)) return false;
-    localStorage.setItem(TAVERN_OPEN_SEEN, "1");
-    return true;
+    if (!S || S.lobbyPrep || (typeof inLobby === "function" && inLobby()) || (typeof noWarBoard === "function" && noWarBoard())) return false;
+    if (typeof isLive === "function" && isLive() && !LIVE.stateLoaded) return false;
+    return !localStorage.getItem(TAVERN_OPEN_SEEN);
   } catch (e) { return false; }
 }
 function tavernOpenSheet() {
