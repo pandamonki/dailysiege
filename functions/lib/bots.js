@@ -290,6 +290,8 @@ async function expandWar(db, gameId, targetSeats, { now = Date.now() } = {}) {
       const st = plain(stSnap.data());
       const res = remapPlace(st.place || {}, st.walls || [], oldCastle, newCastle, L0.N, L1.N, newZone, wallTiles);
       st.place = res.place;
+      st.placeCastle = newCastle.slice();
+      st.placeN = L1.N;
       tileMap = res.tileMap;
       st.mapRev = (st.mapRev || 0) + 1;
       if (st.daySnap && st.daySnap.place) {

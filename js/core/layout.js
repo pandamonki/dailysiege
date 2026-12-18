@@ -76,6 +76,76 @@ function zoneSpots([r, c], size, zone, jobs) {
     if (best) used.add(best.join(",")); return best || null; };
   return { champ: sp.champ, units: jobs.map(pick).map((t, i) => t || sp.units[i % sp.units.length]) };
 }
+// Deterministic rotation + translation of a lord's placed pieces from an older castle/map size to their new castle/map size.
+// Keeps rivals' armies visible & inspectable, test simulations accurate, and carried-forward orders intact across any mid-war map resize.
+function remapPiecesToCastle(pieces, oldCastle, oldN, newCastle, newN, newZone) {
+  if (!Array.isArray(pieces) || !pieces.length || !newCastle || !newZone || !newZone.size) return pieces || [];
+  const same = oldCastle && oldCastle[0] === newCastle[0] && oldCastle[1] === newCastle[1] && (!oldN || oldN === newN);
+  if (same && pieces.every(pc => pc.kind === "wall" ? wallTiles(pc.r, pc.c, pc.dir).every(([a, b]) => newZone.has(`${a},${b}`)) : newZone.has(`${pc.r},${pc.c}`))) return pieces;
+  const oc = oldCastle || newCastle, oN = oldN || newN;
+  const a0 = datan2((oN - 1) / 2 - oc[0], (oN - 1) / 2 - oc[1]);
+  const a1 = datan2((newN - 1) / 2 - newCastle[0], (newN - 1) / 2 - newCastle[1]);
+  const da = a1 - a0, ca = dcos(da), sa = dsin(da);
+  const zoneCoords = [...newZone].map(k => k.split(",").map(Number)).sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const used = new Set();
+  const order = pieces.map((pc, idx) => ({ pc, idx, prio: pc.kind === "wall" ? 0 : pc.kind === "champ" ? 1 : 2 }))
+    .sort((a, b) => a.prio - b.prio || a.idx - b.idx);
+  const out = new Array(pieces.length);
+  for (const { pc, idx } of order) {
+    const dr0 = pc.r - oc[0], dc0 = pc.c - oc[1];
+    const ir = Math.round(newCastle[0] + dr0 * ca - dc0 * sa);
+    const ic = Math.round(newCastle[1] + dr0 * sa + dc0 * ca);
+    const dist = (a, b) => (a - ir) * (a - ir) + (b - ic) * (b - ic);
+    if (pc.kind === "wall") {
+      const fits = (nr, nc, dir) => !used.has(`${nr},${nc}`) && wallTiles(nr, nc, dir).every(([x, y]) => newZone.has(`${x},${y}`));
+      let chosen = null;
+      if (fits(ir, ic, pc.dir)) chosen = [ir, ic, pc.dir];
+      else {
+        const alt = pc.dir === "h" ? "v" : "h";
+        const sorted = zoneCoords.slice().sort((p, q) => dist(p[0], p[1]) - dist(q[0], q[1]) || p[0] - q[0] || p[1] - q[1]);
+        for (const [nr, nc] of sorted) {
+          if (fits(nr, nc, pc.dir)) { chosen = [nr, nc, pc.dir]; break; }
+          if (fits(nr, nc, alt)) { chosen = [nr, nc, alt]; break; }
+        }
+      }
+      if (chosen) {
+        used.add(`${chosen[0]},${chosen[1]}`);
+        out[idx] = Object.assign({}, pc, { r: chosen[0], c: chosen[1], dir: chosen[2] });
+      } else out[idx] = null;
+      continue;
+    }
+    let chosen = newZone.has(`${ir},${ic}`) && !used.has(`${ir},${ic}`) ? [ir, ic] : null;
+    if (!chosen) {
+      let best = null, bestD = Infinity;
+      for (const [nr, nc] of zoneCoords) {
+        if (used.has(`${nr},${nc}`)) continue;
+        const d = dist(nr, nc);
+        if (d < bestD) { bestD = d; best = [nr, nc]; }
+      }
+      chosen = best;
+    }
+    if (chosen) {
+      used.add(`${chosen[0]},${chosen[1]}`);
+      out[idx] = Object.assign({}, pc, { r: chosen[0], c: chosen[1] });
+    } else out[idx] = null;
+  }
+  return out.filter(Boolean);
+}
+function remapPlaceMap(place, walls, oldCastle, oldN, newCastle, newN, newZone) {
+  if (!place || !newCastle || !newZone || !newZone.size) return place || {};
+  const wallById = Object.fromEntries((walls || []).map(w => [w.id, w]));
+  const arr = Object.entries(place).map(([k, ref]) => {
+    const [r, c] = k.split(",").map(Number), w = wallById[ref];
+    return { kind: w ? "wall" : ref === "champ" ? "champ" : "piece", r, c, ref, ...(w ? { dir: w.dir } : {}) };
+  }).filter(pc => Number.isFinite(pc.r) && Number.isFinite(pc.c));
+  const mapped = remapPiecesToCastle(arr, oldCastle, oldN, newCastle, newN, newZone);
+  const next = {};
+  mapped.forEach(pc => {
+    next[`${pc.r},${pc.c}`] = pc.ref;
+    if (pc.kind === "wall" && wallById[pc.ref] && pc.dir) wallById[pc.ref].dir = pc.dir;
+  });
+  return next;
+}
 
 // ================= seat layout =================
 let W = N * T, MID = (CENTRE + .5) * T, castleTiles = [], roadTiles = new Set(), occupied = new Set(), RARMY = [];

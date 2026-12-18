@@ -340,6 +340,11 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.40.1: preserve armies on map resize", date: "18 Dec", size: "small",
+    small: [
+      "Rivals' heroes, units, and walls from earlier battles now automatically remap to their castles' new positions whenever the map resizes mid-war, keeping them visible, inspectable, and ready for test simulations.",
+      "Newly added mid-war bots and players also appear on the map immediately, and carried-forward orders remap cleanly across any future map size change.",
+    ] },
   { v: "v1.40: mid-war seat expansion & bot takeover", date: "18 Dec", size: "large",
     large: [
       "Hosts can now expand an active war up to 12 lords from Host settings, restructuring the map, remapping every lord's placed pieces to their new castle, and adding bots at the war's average hero level.",

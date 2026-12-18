@@ -8,15 +8,31 @@ function refreshLiveWorld() {
   const TC = teamColours(); MY_COLOR = TC[LIVE.uid] || SEAT_COLORS[me]; MY_NAME = (LIVE.names[LIVE.uid] && LIVE.names[LIVE.uid].name) || "You";
   const prev = ck.dayNo > 1 ? addDays(ck.planDay, -1) : null, pts = standings(ck.week);
   RIVALS = roster.map((p, i) => ({ p, i })).filter(x => x.i !== me).map(({ p, i }) => {
-    const seen = prev ? latestPlan(p, prev, true) : null;
+    let seen = prev ? latestPlan(p, prev, true) : null;
+    const pos = L.castles[i], z = zoneFor(pos, L.N, L.castles, L.v2);
+    if (seen && Array.isArray(seen.pieces) && seen.pieces.length && typeof remapPiecesToCastle === "function") {
+      const oc = seen.castle || null, oN = seen.mapN || null;
+      if (oc && (oc[0] !== pos[0] || oc[1] !== pos[1] || (oN && oN !== L.N))) {
+        seen = Object.assign({}, seen, { pieces: remapPiecesToCastle(seen.pieces, oc, oN || L.N, pos, L.N, z), castle: pos, mapN: L.N });
+      }
+    }
     const trust = !seen ? "Unknown" : (seen.targets || [])[0] === LIVE.uid ? "Alarmed" : (seen.offers || {})[LIVE.uid] ? "Loyal" : (seen.targets || []).includes(LIVE.uid) ? "Wary" : "Uneasy";
-    return { id: p.uid, name: nameOf(p.uid), lvl: heroState(p.uid, ck.week, ck.planDay).lvl, cls: seen ? seen.cls : ((p.state && CLASSES[p.state.cls] && p.state.cls) || null), pos: L.castles[i], color: TC[p.uid] || SEAT_COLORS[i], trust, seen, points: pts[p.uid] || 0, live: p, banner: (seen && seen.banner) || (p.state && p.state.banner) || null, ctier: seen ? (seen.castleTier || 1) : 1 };
+    return { id: p.uid, name: nameOf(p.uid), lvl: heroState(p.uid, ck.week, ck.planDay).lvl, cls: seen ? seen.cls : ((p.state && CLASSES[p.state.cls] && p.state.cls) || null), pos, color: TC[p.uid] || SEAT_COLORS[i], trust, seen, points: pts[p.uid] || 0, live: p, banner: (seen && seen.banner) || (p.state && p.state.banner) || null, ctier: seen ? (seen.castleTier || 1) : 1 };
   });
   RARMY = []; RWALLS = [];
-  RIVALS.forEach(rv => { if (!rv.seen) return; const z = zoneFor(rv.pos, L.N, L.castles, L.v2);
-    (rv.seen.pieces || []).forEach(pc => { if (pc.kind === "wall") { if (wallTiles(pc.r, pc.c, pc.dir).every(([a, b]) => z.has(`${a},${b}`))) RWALLS.push({ rid: rv.id, r: pc.r, c: pc.c, dir: pc.dir }); return; }
-      if (pc.kind === "trap" || !z.has(`${pc.r},${pc.c}`)) return;
-      RARMY.push({ rid: rv.id, r: pc.r, c: pc.c, champ: pc.kind === "champ", key: pc.kind === "champ" ? "c-" + rv.seen.cls : pc.type, lvl: pc.lvl, hp: 1 }); }); });
+  RIVALS.forEach(rv => {
+    const z = zoneFor(rv.pos, L.N, L.castles, L.v2);
+    if (rv.seen && (rv.seen.pieces || []).length) {
+      rv.seen.pieces.forEach(pc => {
+        if (pc.kind === "wall") { if (wallTiles(pc.r, pc.c, pc.dir).every(([a, b]) => z.has(`${a},${b}`))) RWALLS.push({ rid: rv.id, r: pc.r, c: pc.c, dir: pc.dir }); return; }
+        if (pc.kind === "trap" || !z.has(`${pc.r},${pc.c}`)) return;
+        RARMY.push({ rid: rv.id, r: pc.r, c: pc.c, champ: pc.kind === "champ", key: pc.kind === "champ" ? "c-" + rv.seen.cls : pc.type, lvl: pc.lvl, hp: 1 });
+      });
+    } else if (rv.cls && CLASSES[rv.cls]) {
+      const sp = armySpots(rv.pos, L.N).champ;
+      if (z.has(`${sp[0]},${sp[1]}`)) RARMY.push({ rid: rv.id, r: sp[0], c: sp[1], champ: true, key: "c-" + rv.cls, lvl: rv.lvl, hp: 1 });
+    }
+  });
   ensureDip();
   applyLayout(L.N, L.castles[me], RIVALS.map(r => r.pos), L.v2);
 }
@@ -163,6 +179,8 @@ function liveChanged() {
       if (sv && sv.week === S.week && (sv.mapRev || 0) > (S.mapRev || 0)) {
         S.place = JSON.parse(JSON.stringify(sv.place || {}));
         if (sv.walls) S.walls = JSON.parse(JSON.stringify(sv.walls));
+        if (sv.placeCastle) S.placeCastle = sv.placeCastle.slice();
+        if (sv.placeN) S.placeN = sv.placeN;
         S.mapRev = sv.mapRev;
         if (sv.daySnap && S.daySnap && S.daySnap._tag === sv.daySnap._tag && sv.daySnap.place) S.daySnap.place = JSON.parse(JSON.stringify(sv.daySnap.place));
       }

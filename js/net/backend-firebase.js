@@ -290,7 +290,7 @@
         base.plans = {}; let cls = null;
         for (const [day, b] of bt) { const pl = b.inputs && (b.inputs.plans || []).find(p => p.pid === id); if (!pl) continue;
           if (b.week === pub.week) cls = pl.cls || cls;
-          if (!pl.noOrders) base.plans[day] = Object.assign({}, pl, { pieces: (pl.pieces || []).filter(pc => !pc.merc), sealed: true }); }
+          if (!pl.noOrders) base.plans[day] = Object.assign({}, pl, { pieces: (pl.pieces || []).filter(pc => !pc.merc), mapN: b.inputs.N || null, sealed: true }); }
         base.state = { week: pub.week || null, banner: pub.banner || null, items: pub.hasRapier ? ["rapier"] : [] }; { const open = lobbyOpen(g.game), h = cls || (open ? null : pub.cls); if (h) base.state.cls = h; } // the hero: from a fought battle, or the one named on their public profile (the lobby screens keep rivals' heroes hidden until the war begins)
       }
       out[id] = base;

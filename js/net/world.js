@@ -159,7 +159,20 @@ function buildBattleInputs(W, dayKey, opts = {}) {
     plan = plan || { cls: (p.state && p.state.week === week && p.state.cls) || "warrior", ranks: autoRanks(lvl, i + 1), ...(heroV3For(dayKey) ? { tree: autoTree(lvl, i + 1, (p.state && p.state.week === week && p.state.cls) || "warrior") } : {}), picks: {}, triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] },
       gear: {}, defences: {}, unitUp: {}, stance: "aggressive", prio: PRIORITIES.slice(), rules: [], pieces: [], pacts: [], hostile: [], betray: {} };
     let champSeen = false; const unitSeen = new Set();
-    let pieces = (plan.pieces || []).slice().reverse().filter(pc => { if (pc.kind === "champ") { if (champSeen) return false; champSeen = true; } else if (pc.id) { if (unitSeen.has(pc.id)) return false; unitSeen.add(pc.id); } return true; }).reverse().filter(pc => pc.kind === "wall" ? wallTiles(pc.r, pc.c, pc.dir).every(([a, b]) => z.has(`${a},${b}`)) : z.has(`${pc.r},${pc.c}`));
+    let rawPieces = plan.pieces || [];
+    if (rawPieces.length && typeof remapPiecesToCastle === "function") {
+      let oc = plan.castle || null, oN = plan.mapN || null;
+      if (!oc && rawPieces.some(pc => pc.kind === "wall" ? !wallTiles(pc.r, pc.c, pc.dir).every(([a, b]) => z.has(`${a},${b}`)) : !z.has(`${pc.r},${pc.c}`))) {
+        const prevKey = Object.keys(W.battles).filter(k => W.battles[k].week === week && k < dayKey).sort().pop();
+        const prevB = prevKey && W.battles[prevKey];
+        const prevPl = prevB && prevB.inputs && (prevB.inputs.plans || []).find(q => q.pid === p.uid);
+        if (prevPl && prevPl.castle) { oc = prevPl.castle; oN = prevB.inputs.N || null; }
+      }
+      if (oc && (oc[0] !== L.castles[i][0] || oc[1] !== L.castles[i][1] || (oN && oN !== L.N))) {
+        rawPieces = remapPiecesToCastle(rawPieces, oc, oN || L.N, L.castles[i], L.N, z);
+      }
+    }
+    let pieces = rawPieces.slice().reverse().filter(pc => { if (pc.kind === "champ") { if (champSeen) return false; champSeen = true; } else if (pc.id) { if (unitSeen.has(pc.id)) return false; unitSeen.add(pc.id); } return true; }).reverse().filter(pc => pc.kind === "wall" ? wallTiles(pc.r, pc.c, pc.dir).every(([a, b]) => z.has(`${a},${b}`)) : z.has(`${pc.r},${pc.c}`));
     if (!pieces.some(pc => pc.kind === "champ")) pieces = [{ kind: "champ", r: sp.champ[0], c: sp.champ[1] }, ...pieces];
     return { uid: p.uid, i, plan, pieces, hs, noOrders };
   });

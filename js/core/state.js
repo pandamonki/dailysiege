@@ -39,9 +39,13 @@ let sel = null, sheet = null;
 // drop placements that fall outside the current deployment field (the map changes size with the player count)
 function sanitizePlace() {
   dedupePlace(S.place);
+  if (S.placeCastle && (S.placeCastle[0] !== CASTLE[0] || S.placeCastle[1] !== CASTLE[1] || (S.placeN && S.placeN !== N)) && typeof remapPlaceMap === "function" && zoneSet && zoneSet.size) {
+    S.place = remapPlaceMap(S.place, S.walls, S.placeCastle, S.placeN || N, CASTLE, N, zoneSet);
+  }
   Object.keys(S.place || {}).forEach(k => { if (!zoneSet.has(k)) delete S.place[k]; });
   (S.walls || []).forEach(w => { const k = Object.keys(S.place).find(x => S.place[x] === w.id); if (k) { const [r, c] = k.split(",").map(Number); if (!wallTiles(r, c, w.dir).every(([a, b]) => zoneSet.has(`${a},${b}`))) delete S.place[k]; } });
   if (!Object.values(S.place).includes("champ")) { const sp = armySpots(CASTLE, N), k = sp.champ.join(","); if (zoneSet.has(k) && !S.place[k]) S.place[k] = "champ"; }
+  if (CASTLE && zoneSet && zoneSet.size) { S.placeCastle = CASTLE.slice(); S.placeN = N; }
 }
 function save() { if (typeof inLobby === "function" && inLobby()) { queueSave(false); return; } if (typeof isLive === "function" && isLive()) { queueSave(false); return; } try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} }
 

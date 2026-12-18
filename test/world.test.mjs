@@ -323,3 +323,49 @@ test("mid-war joiner starts at startLvl for that week, levels up after battles, 
   const nextWeek = addDays(week, 7);
   assert.equal(wHeroState(W, "joiner", nextWeek, nextWeek).lvl, 1, "startLvl does not leak into the next war");
 });
+
+test("mid-war map resize (10 to 12 lords) remaps rivals' previous-day units, heroes, and walls into their new castle zones", () => {
+  const week = "2026-11-23", d2 = addDays(week, 1);
+  const W = botWorld(10, 0, 10);
+  W.config.startDate = week;
+  const uids10 = Object.keys(W.players);
+  W.config.roster = { war: 1, week, uids: uids10, ordered: true };
+  const L10 = sim.run("seatLayout(10, true)");
+  // Give every lord a hero, 3 soldiers, and a wall on the 10-player map
+  uids10.forEach((uid, i) => {
+    const c10 = L10.castles[i], z10 = [...sim.run(`zoneFor(${JSON.stringify(c10)}, ${L10.N}, ${JSON.stringify(L10.castles)}, true)`)];
+    const [hr, hc] = z10[0].split(",").map(Number);
+    const [u1r, u1c] = z10[1].split(",").map(Number);
+    const [u2r, u2c] = z10[2].split(",").map(Number);
+    const [wr, wc] = z10[3].split(",").map(Number);
+    W.players[uid].plans[week] = {
+      cls: "warrior", castle: c10, mapN: L10.N, sealed: true,
+      pieces: [
+        { kind: "champ", r: hr, c: hc },
+        { kind: "unit", id: "u1", type: "footman", hp: 1, r: u1r, c: u1c },
+        { kind: "unit", id: "u2", type: "bowman", hp: 1, r: u2r, c: u2c },
+        { kind: "wall", r: wr, c: wc, dir: "h" },
+      ],
+      targets: uids10.filter(x => x !== uid).slice(0, 3),
+    };
+  });
+  W.battles[week] = fightDay(W, week, 1);
+  // Expand war to 12 lords by adding 2 bots
+  W.config.maxPlayers = 12;
+  W.players.bot_11 = { fromWeek: "0000-00-00", joinedAt: 100, bot: true, nick: "Bot 11", real: "Bot", state: { cls: "mage" }, plans: {} };
+  W.players.bot_12 = { fromWeek: "0000-00-00", joinedAt: 101, bot: true, nick: "Bot 12", real: "Bot", state: { cls: "rogue" }, plans: {} };
+  W.config.roster.uids = uids10.concat(["bot_11", "bot_12"]);
+  const L12 = sim.run("seatLayout(12, true)");
+  // Both normal battle inputs and test simulation must remap all 10 existing lords' pieces onto the 12-player map
+  const day2 = buildBattleInputs(W, d2, { uid: "h0", test: { mine: W.players.h0.plans[week] } });
+  assert.equal(day2.N, L12.N);
+  assert.equal(day2.plans.length, 12);
+  for (let i = 0; i < 10; i++) {
+    const pl = day2.plans[i];
+    const z12 = sim.run(`zoneFor(${JSON.stringify(L12.castles[i])}, ${L12.N}, ${JSON.stringify(L12.castles)}, true)`);
+    assert.equal(pl.pieces.filter(pc => pc.kind === "champ").length, 1, `${pl.pid} keeps hero`);
+    assert.equal(pl.pieces.filter(pc => pc.kind === "unit").length, 2, `${pl.pid} keeps all soldiers`);
+    assert.equal(pl.pieces.filter(pc => pc.kind === "wall").length, 1, `${pl.pid} keeps wall`);
+    pl.pieces.forEach(pc => assert.ok(z12.has(`${pc.r},${pc.c}`), `${pl.pid} piece inside 12-player zone`));
+  }
+});
