@@ -185,7 +185,7 @@ const A = {
   tup: (id, to) => { const t = findTrap(id); if (!t || t.type !== "tower" || S.locked) return; const up = TOWER_UP[towerKey(t)]; if (!up || !up.to.includes(to) || avail() < up.cost || ctNow() < up.tier) return; S.gold -= up.cost; t.tk = to; toast(`${UNITS[to].name} built.`); },
   wsell: id => { const k = placedAt(id); if (k) delete S.place[k]; S.walls = S.walls.filter(w => w.id !== id); S.gold += Math.floor(WALL_COST / 2); sheet = null; },
   shellat: v => { if (!S.locked) S.shellAt = Math.max(1, Math.min(10, (S.shellAt || 2) + +v)); },
-  ibuy: k => { if (S.locked) return; const it = ITEMS[k]; if (!it || S.items.includes(k) || S.items.length >= ITEM_SLOTS || avail() < buyCost(k) || (it.unique && rapierTaken(k))) return; const paid = buyCost(k); S.gold -= paid; S.items.push(k); S.itemBought = S.itemBought || {}; S.itemBought[k] = { day: planDayTag(), paid }; toast(`${it.name} bought.`); },
+  ibuy: k => { if (S.locked) return; const it = ITEMS[k]; if (!it || S.items.includes(k) || S.items.length >= ITEM_SLOTS || avail() < buyCost(k)) return; const paid = buyCost(k); S.gold -= paid; S.items.push(k); S.itemBought = S.itemBought || {}; S.itemBought[k] = { day: planDayTag(), paid }; toast(`${it.name} bought.`); },
   hitem: k => { sheet.hit = sheet.hit === k ? null : k; }, // hero screen: show (or hide) an item's details
   isell: k => { if (S.locked) return; const it = ITEMS[k]; if (!it || !S.items.includes(k)) return; const full = itemBoughtToday(k), refund = itemRefund(k); S.items = S.items.filter(x => x !== k); if (S.itemBought) delete S.itemBought[k]; S.gold += refund; toast(full ? `${it.name} refunded (+${refund}g).` : `${it.name} sold (+${refund}g).`); },
   bset: (v, k) => { if (!canBanner()) { toast("Banners are designed on Day 1."); return; }
@@ -209,7 +209,7 @@ const A = {
   rreelm: v => { if (v && v !== "practice") { try { localStorage.setItem(seenKey(), v); } catch (e) {} } reportBack = v; if (v === "practice") withPrepNote(() => { startBattle(); startReel(false); }); else watchLiveBattle(v, "reel"); },
   rshare: v => { shareDay(v); return false; },
   rsb: () => { sheet.sb = !sheet.sb; }, rday: v => { sheet.id = v; sheet.insp = null; }, rinsp: v => { sheet.insp = v; }, rinspx: () => { sheet.insp = null; },
-  rclose: () => { reportBack = null; sheet = null; if (typeof WAR_VIEW !== "undefined" && WAR_VIEW && !WAR_REEL) endPrevView(); }, // the finished war's day 7 report goes on to the war results
+  rclose: () => { reportBack = null; sheet = null; if (typeof WAR_VIEW !== "undefined" && WAR_VIEW && !WAR_REEL) { endPrevView(); return; } if (typeof finishHeldRollover === "function") finishHeldRollover(); }, // the finished war's day 7 report goes on to the war results
   stance: v => { S.stance = v; },
   formation: () => { S.formation = S.formation === false; },
   heading: v => { S.strategy.heading = v; },
@@ -340,7 +340,7 @@ const A = {
   tmin: (v, k) => { S.terms[k].min = stepGold(S.terms[k].min, +v); },
   ogold: (v, k) => { const o = S.offers[k]; if (!o || o.day !== planDayKey()) { toast("Already sent. The dowry is locked."); return; } const next = stepGold(o.gold, +v); if (next - o.gold > avail()) { toast("Not enough free gold."); return; } o.gold = next; },
   uorder: (v, k) => { if (v === "army") delete S.uorders[k]; else S.uorders[k] = v; sheet = null; },
-  seal: () => { if (!targetsReady()) { toast("Pick at least one target first (Strategy)."); return; } S.locked = true; sel = null; noteSealed(); if (isLive()) { const snap = mySnapshot(); delete snap.sealedPlan; S.sealedSnap = JSON.parse(JSON.stringify(snap)); } }, // a copy of what was sealed: it stays in effect while new orders are drafted, until they are sealed
+  seal: () => { if (!targetsReady()) { toast("Pick at least one target first (Strategy)."); return; } S.locked = true; sel = null; noteSealed(); if (isLive()) { const snap = mySnapshot(); delete snap.sealedPlan; S.sealedSnap = JSON.parse(JSON.stringify(snap)); queueSave(true); } }, // a copy of what was sealed: it stays in effect while new orders are drafted, until they are sealed
   unseal: () => { S.locked = false; },
   copy: () => { const txt = planJSON(); try { navigator.clipboard.writeText(txt).then(() => toast("Plan copied."), selectPlan); } catch (e) { selectPlan(); } },
   reset: () => { if (isLive()) return; S = freshState(); ensureDip(); sel = null; sheet = null; toast("Back to the example setup."); },

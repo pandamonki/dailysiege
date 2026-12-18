@@ -83,7 +83,7 @@ function runBattle(plans, seed, opts = {}) {
   let t = 0, tick = 0, over = false, anyUlt = false;
   const ents = [], events = [], cdlog = [], xplog = [], logs = [], frames = [], pending = [], traps = [], walls = [];
   // solid trees (from TREES_V1_FROM): the forest rim and the blockades between bases cannot be walked through; soldiers slide round them
-  const TG = TV ? treeGeom(plans.length, opts.N || N) : null;
+  const TG = TV ? treeGeom(plans.length, opts.N || N, plans.map(p => p.castle)) : null;
   const treeHit = (x, y) => { if (!TG) return null;
     for (const c of TG.clumps) { const ex = x - c.x, ey = y - c.y; if (ex > c.r + .3 || ex < -c.r - .3 || ey > c.r + .3 || ey < -c.r - .3) continue; const dd = hyp(ex, ey), lim = c.r + .22; if (dd < lim) return { nx: dd ? ex / dd : 1, ny: dd ? ey / dd : 0, d: lim - dd }; }
     const dx = x - TG.cc, dy = y - TG.cc, r = hyp(dx, dy); if (r > TG.half - 1.5) { const lim = TG.rim(datan2(dy, dx)) - .12; if (r > lim) return { nx: -dx / r, ny: -dy / r, d: r - lim }; }
@@ -160,7 +160,7 @@ function runBattle(plans, seed, opts = {}) {
   // skill-tree heroes (battles with opts.heroV3): all their skills live in sim/heroTrees.js, which reaches the battle through these hooks
   const kit = HV3 ? makeTreeKit({ v4: V4, fixT: TV1, ents, DT, d, fxv, setFx, deal, heal, enemiesNear, friendsNear, minBy, ev, aoe, shot, slash, txt, add, pending, walls, traps, P, order, rng, NN, allied, hostile, log,
     t: () => t, sd: () => sdOn(), sdR: () => (sd && sd.r) || 0, tickN: n => tick % n === 0, tickNo: () => tick, getAb: () => curAb, setAb: v => { curAb = v; }, abRec, atkEv, vis, fighting, kill: (e, s) => kill(e, s), cd: cdNote, blink: (e, x, y) => blink(e, x, y), wallAt: (e, x, y) => wallAt(e, x, y), addDot: (a, b, c, d2, k) => addDot(a, b, c, d2, k),
-    poss: pid => poss(pid), goalPid: e => goalPid(e), isBounty: pid => !!RANKS[pid] && RANKS[pid] <= 3, onUlt: (e, name) => { P[e.pid].ultCast = true; anyUlt = true; if (!hl.some(h => h.kind === "ult" && h.pid === e.pid && h.t === t)) H({ kind: "ult", ab: name, gen: 1, pid: e.pid, x: e.x, y: e.y, score: 50 }); } }) : null;
+    poss: pid => poss(pid), goalPid: e => goalPid(e), isBounty: pid => !!RANKS[pid] && RANKS[pid] <= 3, onUlt: (e, name) => { P[e.pid].ultCast = true; anyUlt = true; txt(e, "BAN...KAI", "#ffd34d"); if (!hl.some(h => h.kind === "ult" && h.pid === e.pid && h.t === t)) H({ kind: "ult", ab: name, gen: 1, pid: e.pid, x: e.x, y: e.y, score: 50 }); } }) : null;
   // one soldier of a lord's, from a plan piece: used for the army at the start and for reinforcement waves
   function makeUnit(pl, pc, x, y) {
     const g = pl.gear || {}, base = UNITS[pc.type], s = UNIT_SIM[pc.type], isCart = pc.type === "cart", isTower = !!base.tower, tm = 1, fixed = isCart || !!base.merc || isTower;
@@ -215,7 +215,45 @@ function runBattle(plans, seed, opts = {}) {
   // the Front marches out through its own gate into the middle, then comes at a lord's base through that lord's gate (cutting straight
   // across from gate to castle ran into the tree clumps). A lord beside it is attacked straight along the flank instead.
   // o: what it is walking to; returns a waypoint, or null to walk straight
+  const midXY = NN / 2;
+  const ringOrder = plans.slice().sort((a, b) => datan2(a.castle[0] + .5 - midXY, a.castle[1] + .5 - midXY) - datan2(b.castle[0] + .5 - midXY, b.castle[1] + .5 - midXY)).map(p => p.pid);
+  const flankPt = pid => { const c = P[pid].castle; return [midXY + (c.x - midXY) * .78, midXY + (c.y - midXY) * .78]; };
+  // If 1 or 2 intermediate seats along the ring between fromPid and toPid are all allied (or eliminated) and the flank arc is shorter than going through the middle, return those waypoints.
+  const alliedFlank = (fromPid, toPid) => {
+    const m = ringOrder.length; if (m < 4 || !toPid || fromPid === toPid) return null;
+    const i0 = ringOrder.indexOf(fromPid), i1 = ringOrder.indexOf(toPid); if (i0 < 0 || i1 < 0) return null;
+    const c0 = P[fromPid].castle, c1 = P[toPid].castle; if (!c0 || !c1) return null;
+    const g0 = gateOf(c0), g1 = gateOf(c1);
+    const viaCtr = hyp(c0.x - g0.x, c0.y - g0.y) + hyp(g0.x - g1.x, g0.y - g1.y) + hyp(g1.x - c1.x, g1.y - c1.y);
+    let best = null, bestLen = viaCtr - .25;
+    for (const step of [1, -1]) {
+      const mids = [];
+      for (let k = 1; k <= 2; k++) {
+        const idx2 = (i0 + step * k + m) % m;
+        if (idx2 === i1) break;
+        mids.push(ringOrder[idx2]);
+      }
+      if (!mids.length || (i0 + step * (mids.length + 1) + m) % m !== i1) continue;
+      if (!mids.every(mid => allied(fromPid, mid) || !P[mid].alive)) continue;
+      const pts = mids.map(flankPt);
+      let len = hyp(c0.x - pts[0][0], c0.y - pts[0][1]) + hyp(pts[pts.length - 1][0] - c1.x, pts[pts.length - 1][1] - c1.y);
+      for (let k = 0; k < pts.length - 1; k++) len += hyp(pts[k][0] - pts[k + 1][0], pts[k][1] - pts[k + 1][1]);
+      if (len < bestLen) { bestLen = len; best = pts; }
+    }
+    return best;
+  };
   const gateRoute = (e, x, y, o) => { const p = P[e.pid]; if (!p.zv || e.job !== "front" || sdOn() || !p.castle || p.castle.dead || (o && p.beside.has(o.pid))) return null;
+    if (o && o.pid && o.pid !== e.pid && P[o.pid] && P[o.pid].castle) {
+      const flank = alliedFlank(e.pid, o.pid);
+      if (flank) {
+        const q = P[o.pid].castle, de = hyp(e.x - q.x, e.y - q.y);
+        for (const pt of flank) {
+          const dp = hyp(pt[0] - q.x, pt[1] - q.y);
+          if (de > dp + .6 && hyp(e.x - pt[0], e.y - pt[1]) > 1.2) return pt;
+        }
+        return null;
+      }
+    }
     const my = gateOf(p.castle), out = (e.x - p.castle.x) * my.fx + (e.y - p.castle.y) * my.fy;
     const gd = hyp(my.x - p.castle.x, my.y - p.castle.y); if (out >= gd - .5) e.outGate = true; else if (hyp(e.x - p.castle.x, e.y - p.castle.y) < 2) e.outGate = false; // once through its gate it heads on (not back to it) until it is home again
     if (!e.outGate && out < gd - .5 && hyp(x - e.x, y - e.y) > 3 && hyp(x - p.castle.x, y - p.castle.y) > hyp(my.x - p.castle.x, my.y - p.castle.y) + 1 && ((x - p.castle.x) * my.fx + (y - p.castle.y) * my.fy) < hyp(x - p.castle.x, y - p.castle.y) * dcos(GATE_CONE)) { // still inside my base, the goal outside it and off to one side: out through my gate first,
@@ -337,7 +375,7 @@ function runBattle(plans, seed, opts = {}) {
   const inCombat = x => live(x.tgt) && x.tgt.kind !== "castle" && x.tgt.kind !== "totem" && hostile(x.pid, x.tgt.pid) && d(x, x.tgt) <= x.range + .7;
   const hasAggro = x => x.aggro && x.aggro.until > t && live(x.aggro.src);
   // WC3-style aggression: answer an attack unless already fighting someone, or fleeing
-  const provoke = (x, src, span = 4) => { if (x.dead || x.retreating || inCombat(x) || hasAggro(x) || !hostile(x.pid, src.pid)) return; x.aggro = { src, until: t + span }; x.rt = 0; };
+  const provoke = (x, src, span = 4, help = 0) => { if (x.dead || x.retreating || inCombat(x) || hasAggro(x) || !hostile(x.pid, src.pid)) return; x.aggro = { src, until: t + span, ...(help ? { help: 1 } : {}) }; x.rt = 0; };
   function autoPick(h) {
     const L = h.heroLvl, r = h.ranks, can = k => canRankAt(k, r[k], L);
     if (can("ult")) return "ult";
@@ -540,9 +578,9 @@ function runBattle(plans, seed, opts = {}) {
       const mobile = x => x.kind === "unit" || x.kind === "champ" || x.kind === "summon";
       if (mobile(tgt)) {
         provoke(tgt, src);
-        ents.forEach(x => { if (x !== tgt && !x.dead && mobile(x) && (x.pid === tgt.pid || allied(x.pid, tgt.pid)) && x.order !== "guard" && d(x, tgt) <= 3) provoke(x, src); });
-      } else if (tgt.kind === "castle") { // a castle under fire calls its army home to chase the attacker off, even from out of range
-        ents.forEach(x => { if (!x.dead && mobile(x) && x.pid === tgt.pid && d(x, tgt) <= (x.order === "guard" ? 9 : 8)) provoke(x, src, 5); });
+        ents.forEach(x => { if (x !== tgt && !x.dead && mobile(x) && (x.pid === tgt.pid || allied(x.pid, tgt.pid)) && d(x, tgt) <= 3.5 && (x.order !== "guard" || (P[x.pid].castle && d(src, P[x.pid].castle) <= GUARD_LEASH))) provoke(x, src, 4, x.pid !== tgt.pid ? 1 : 0); });
+      } else if (tgt.kind === "castle") { // a castle under fire calls its army (and nearby allies) to chase the attacker off
+        ents.forEach(x => { if (!x.dead && mobile(x) && ((x.pid === tgt.pid && d(x, tgt) <= (x.order === "guard" ? GUARD_LEASH : 8)) || (x.pid !== tgt.pid && allied(x.pid, tgt.pid) && x.order !== "guard" && d(x, tgt) <= 6))) provoke(x, src, 5, x.pid !== tgt.pid ? 1 : 0); });
       }
     }
     const credit = src && (src.owner || src);
@@ -633,8 +671,8 @@ function runBattle(plans, seed, opts = {}) {
   function eliminate(pid, by) {
     const p = P[pid]; if (!p.alive) return;
     p.alive = false; p.elimT = t; p.place = alivePlayers().length + 1;
-    if (OA) { // the army fights on without a castle: no falling back, healing at the keep or respawning, and no allies (their pacts end with the castle)
-      p.orphan = true; p.retreat = false; p.fallbackUntil = 0; p.pacts.clear();
+    if (OA) { // the army fights on without a castle: no falling back, healing at the keep or respawning, while keeping its alliances until the battle ends
+      p.orphan = true; p.retreat = false; p.fallbackUntil = 0;
       ents.forEach(e => { if (e.pid !== pid || e.dead || e.kind === "castle") return;
         if (e.kind === "totem") { e.dead = true; e.hp = 0; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: 0 }); return; } // a healing totem has nobody to heal for
         e.orphan = true; e.noRetreat = true; e.retreating = false; e.respawns = 0; e.respawnAt = null; e.tgt = null; if (e.order === "guard" || e.order === "escort") e.order = "army"; });
@@ -642,7 +680,7 @@ function runBattle(plans, seed, opts = {}) {
     } else ents.forEach(e => { if (e.pid === pid && !e.dead) { e.dead = true; e.hp = 0; e.respawnAt = null; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: 0 }); } });
     if (by && (by === pid || !P[by] || !P[by].alive)) by = null;
     if (by) { P[by].castles++; if (BV5 && betrayedBy[pid] && betrayedBy[pid].has(by)) { P[by].bcastles = (P[by].bcastles || 0) + 1; log(`A betrayal kill! ${nm(by)} razed the castle of the ally they betrayed.`, "big"); } st(pid).fellTo = by; quip(by, "te", null); }
-    order.forEach(o => { P[o].pacts.delete(pid); });
+    if (!OA) order.forEach(o => { P[o].pacts.delete(pid); });
     log(`${poss(pid)} castle has fallen${by ? ` to ${nm(by)}` : ""}.`, "big");
     { const revenge = by && hl.some(h => (h.kind === "betray" || h.kind === "bomb") && h.pid === pid && h.other === by);
       const upset = by && top3(pid) && under(by);
@@ -815,7 +853,11 @@ function runBattle(plans, seed, opts = {}) {
       if (home && !home.dead && t - e.waveSeen < WAVE_DEF_CLEAR) return null;
       e.waveDef = false;
     }
-    if (ZV && e.order === "guard" && P[e.pid].zv && P[e.pid].castle && !P[e.pid].castle.dead && d(e, P[e.pid].castle) > GUARD_LEASH) return null; // zones v1: the Guard's leash
+    if (ZV && e.order === "guard" && P[e.pid].zv && P[e.pid].castle && !P[e.pid].castle.dead) {
+      const dh = d(e, P[e.pid].castle);
+      if (dh > GUARD_LEASH) { e.returning = true; return null; }
+      if (e.returning) { if (dh <= ZONE_GUARD_R + 1) e.returning = false; else return null; }
+    }
     if (e.hunter) { const hs = ents.filter(x => !x.dead && x.kind === "champ" && hostile(e.pid, x.pid) && vis(x, e)); if (hs.length) return minBy(hs, x => d(x, e)); }
     const p = P[e.pid], guard = e.order === "guard", escort = e.order === "escort" && live(p.champ);
     if (!e.cart && !e.ram && ((UNIT_TYPES[e.key] || [])[0] !== "siege" || e.order === "guard")) { const carts = ents.filter(o => o.cart && !o.dead && hostile(e.pid, o.pid) && ents.some(c => c.kind === "castle" && !c.dead && !hostile(e.pid, c.pid) && d(c, o) <= 4) && d(o, e) <= 9); if (carts.length) return minBy(carts, o => d(o, e)); } // a powder cart within 4 tiles of a friendly castle: stop it
@@ -829,18 +871,21 @@ function runBattle(plans, seed, opts = {}) {
     // V4: a unit that already has an enemy in reach finishes that fight instead of being pulled across the field by a provoker, and a provoker is only
     // answered when it is within AGGRO_R tiles (was 6). Heroes and soldiers used to drop a fight to chase a distant archer, then walk back.
     const fpl = p.ordV2 ? planOf(e) : null, goal = p.ordV2 && !guard ? goalPid(e) : null;
-    const castleFocus = p.ordV2 && (fpl === "siege" || (V3 && p.gprio && p.gprio[grpOf(e)] && p.gprio[grpOf(e)][0] === "castle"));
+    const goalCastle = goal && P[goal] && P[goal].castle && !P[goal].castle.dead ? P[goal].castle : null;
+    const atTargetCastle = !!(goalCastle && d(e, goalCastle) <= 4.5);
+    const castleFocus = p.ordV2 && ((fpl === "siege" && !atTargetCastle) || (V3 && p.gprio && p.gprio[grpOf(e)] && p.gprio[grpOf(e)][0] === "castle" && !atTargetCastle));
     const hasFoe = V4 && live(e.tgt) && (e.tgt.kind !== "castle" || castleFocus) && hostile(e.pid, e.tgt.pid) && vis(e.tgt, e) && d(e.tgt, e) <= e.range + .3;
-    if (e.aggro && e.aggro.until > t && live(e.aggro.src) && hostile(e.pid, e.aggro.src.pid) && vis(e.aggro.src, e) && d(e.aggro.src, e) <= planReach(e, e.aggro.src, V4 ? AGGRO_R : 6) && !hasFoe && (!guard || d(e.aggro.src, p.castle) <= 8)) return e.aggro.src;
+    const aggroR = e.aggro ? (e.aggro.help && fpl !== "siege" ? (V4 ? AGGRO_R : 6) : (fpl === "siege" && atTargetCastle ? (V4 ? AGGRO_R : 6) : planReach(e, e.aggro.src, V4 ? AGGRO_R : 6))) : 0;
+    if (e.aggro && e.aggro.until > t && live(e.aggro.src) && hostile(e.pid, e.aggro.src.pid) && vis(e.aggro.src, e) && d(e.aggro.src, e) <= aggroR && !hasFoe && (!guard || d(e.aggro.src, p.castle) <= GUARD_LEASH)) return e.aggro.src;
     if (hasFoe && e.aggro && e.aggro.until > t) return e.tgt;
     // pursuit: stay on a target that is fleeing or badly hurt, unless it has escaped far away (Front armies skip runners outside their plan/target)
     const chaseOk = o => !p.ordV2 || guard || (fpl !== "siege" && (fpl !== "hunt" || o.kind === "champ") && (!goal || o.pid === goal || (fpl === "hunt" && o.kind === "champ")));
     const cur = e.tgt;
-    if (live(cur) && cur.kind !== "castle" && hostile(e.pid, cur.pid) && vis(cur, e) && chaseOk(cur) && (cur.retreating || cur.hp / cur.maxhp < .35) && d(cur, e) <= (guard ? 4.5 : planReach(e, cur, 7))) return cur;
+    if (live(cur) && cur.kind !== "castle" && hostile(e.pid, cur.pid) && vis(cur, e) && chaseOk(cur) && (cur.retreating || cur.hp / cur.maxhp < .35) && d(cur, e) <= (guard ? GUARD_LEASH : planReach(e, cur, 7)) && (!guard || d(cur, p.castle) <= GUARD_LEASH)) return cur;
     const runners = ents.filter(o => !o.dead && o.retreating && o.kind !== "castle" && hostile(e.pid, o.pid) && vis(o, e) && chaseOk(o) && d(o, e) <= planReach(e, o, engageR(e) + 1.5));
     if (runners.length && !guard) return minBy(runners, o => o.hp / o.maxhp + d(o, e) * .1);
     if (V3 && p.gprio && !guard && !escort) { const t2 = groupPick(e); if (t2) return t2; } // per-group priorities: the lord's order of what this kind of fighter goes for
-    const anchor = guard ? p.castle : escort ? p.champ : e, radius = guard ? (t - p.castleHitT < 6 ? 7 : 4) : engageR(e), eng = !guard && !escort && engagedPid(e);
+    const anchor = guard ? p.castle : escort ? p.champ : e, radius = guard ? GUARD_LEASH : engageR(e), eng = !guard && !escort && engagedPid(e);
     const near = ents.filter(o => !o.dead && o.kind !== "castle" && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e) && d(o, anchor) <= (guard || escort ? radius : planReach(e, o, reachFor(e, o, eng))));
     if (near.length) return byPrio(e, near);
     if (guard || escort) return null;
@@ -1007,7 +1052,7 @@ function runBattle(plans, seed, opts = {}) {
       const escape = e.cls === "mage" && k === "a3" && e.picks.a3 === "Escape" && e.hp / e.maxhp < .3;
       if (!escape && !triggerOk(e, k)) continue;
       const fn = ABIL[e.cls][k]; if (!fn) continue;
-      curAb = abName(e, k); const ok = fn(e); if (ok) { abRec(e, curAb).casts++; if (k === "ult") { P[e.pid].ultCast = true; anyUlt = true; if (!hl.some(h => h.kind === "ult" && h.pid === e.pid && h.t === t)) H({ kind: "ult", ab: curAb, gen: 1, pid: e.pid, x: e.x, y: e.y, score: 50 }); } } curAb = null;
+      curAb = abName(e, k); const ok = fn(e); if (ok) { abRec(e, curAb).casts++; if (k === "ult") { P[e.pid].ultCast = true; anyUlt = true; txt(e, "BAN...KAI", "#ffd34d"); if (!hl.some(h => h.kind === "ult" && h.pid === e.pid && h.t === t)) H({ kind: "ult", ab: curAb, gen: 1, pid: e.pid, x: e.x, y: e.y, score: 50 }); } } curAb = null;
       if (!ok) continue;
       { const sp = e.cls + "_" + k, art = SPELL_ART[sp]; if (art) { const at = art.at === "t" && live(e.tgt) ? e.tgt : e; ev({ ty: "spell", sp, x: at.x, y: at.y - .2, r: art.r }); } atkEv(e, live(e.tgt) ? e.tgt : e, "c"); }
       e.cds[k] = k === "ult" ? 1e9 : t + COOLDOWN[e.cls][k] * BAL.cd * (1 - .1 * (e.ranks[k] - 1)) * e.cdMul; e.castLock = t + .4; cdNote(e, k, e.cds[k]); // the ultimate is once per fight
@@ -1022,7 +1067,7 @@ function runBattle(plans, seed, opts = {}) {
       const p = P[pid]; if (!p.alive) return;
       if (p.ordV2 && p.fallback !== "none" && !sdOn() && p.castle && p.castle.hp > 0) { // orders v2: the army's one fall-back condition
         const home = p.castle, hero = champOf(pid), fb = p.fallback;
-        const hit = fb === "castle" ? ents.filter(o => !o.dead && (o.kind === "unit" || o.kind === "champ") && hostile(pid, o.pid) && d(o, home) <= 3).length >= (p.zv ? TEMPER_ALERT[p.temper] : CASTLE_ALERT_N)
+        const hit = fb === "castle" ? ((p.castleHitT > 0 && t - p.castleHitT <= 3) || ents.filter(o => !o.dead && (o.kind === "unit" || o.kind === "champ" || o.kind === "summon") && hostile(pid, o.pid) && d(o, home) <= 4.5).length >= (p.zv ? TEMPER_ALERT[p.temper] : CASTLE_ALERT_N))
           : fb === "siege" ? ents.some(o => (o.cart || o.ram || o.cat) && !o.dead && hostile(pid, o.pid) && d(o, home) <= TERRITORY_R)
           : fb === "herodies" ? !!hero && hero.dead
           : fb === "heroback" ? !!hero && !hero.dead && !!hero.retreating : false;
@@ -1127,7 +1172,7 @@ function runBattle(plans, seed, opts = {}) {
       if (e.cat) { // catapult: crawls to two tiles from the castle, takes a moment to set up, then hurls a boulder every few seconds
         if (d(e, e.tgt) <= e.range + .05) {
           if (e.setAt == null) { e.setAt = +(t + 2).toFixed(2); log(`${poss(e.pid)} catapult sets up.`); }
-          if (t >= e.setAt) { e.atkT -= DT * (1 + fxv(e, "asbuf")); if (e.atkT <= 0) { e.atkT = e.as; atkEv(e, e.tgt, "m"); shot(e, e.tgt, "#8a8478", 1, "rock"); deal(e, e.tgt, e.atk, { big: 1 }); } }
+          if (t >= e.setAt) { e.atkT -= DT * (1 + fxv(e, "asbuf")); if (e.atkT <= 0) { e.atkT = e.as; atkEv(e, e.tgt, "m"); shot(e, e.tgt, "#8a8478", 1, "rock"); deal(e, e.tgt, e.atk, { big: 1 }); if (e.splash) enemiesNear(e, e.tgt.x, e.tgt.y, e.splashR || 1.5).filter(x => x !== e.tgt && x.kind !== "castle").forEach(x => deal(e, x, e.atk * e.splash, { aoe: 1 })); } }
         } else { e.setAt = null; moveToward(e, e.tgt.x, e.tgt.y, e.range); }
         return; }
       if (e.ram) { if (d(e, e.tgt) <= 1.1) { e.atkT -= DT * (1 + fxv(e, "asbuf") + (P[e.pid].blessing === "fury" ? BLESS_FURY_AS : 0)); if (e.atkT <= 0) { e.atkT = e.as; atkEv(e, e.tgt, "m"); slash(e.tgt); deal(e, e.tgt, e.atk, { big: 1 }); } } else moveToward(e, e.tgt.x, e.tgt.y, .9); return; }
@@ -1166,8 +1211,8 @@ function runBattle(plans, seed, opts = {}) {
     }
     // falling back to heal: every stance retreats when hurt enough, then returns to the fight
     if (p.ordV2 && (e.kind === "unit" || (e.kind === "champ" && !e.retreating)) && !e.noRetreat && !e.cart && !e.ram && !e.cat && e.order !== "guard" && p.fallbackUntil > t && p.castle && p.castle.hp > 0) { // orders v2: the whole army falls back home and defends it
-      const home = p.castle, foe = minBy(enemiesNear(e, home.x, home.y, 4.5), x => d(x, e));
-      if (foe) { e.tgt = foe; e.rt = .6; } else { if (d(e, home) > 1.8) moveToward(e, home.x, home.y - .9, 1.5); if (e.kind === "champ") tryAbilities(e); return; }
+      const home = p.castle, foe = minBy(enemiesNear(e, home.x, home.y, 5.5), x => d(x, e));
+      if (foe && d(e, home) <= 6.5) { e.tgt = foe; e.rt = .6; } else { if (d(e, home) > 1.8) moveToward(e, home.x, home.y - .9, 1.5); if (e.kind === "champ") tryAbilities(e); return; }
     }
     const stand = HV3 && e.kind === "champ" && kit.standGround(e);
     if (stand) { e.retreating = false; e.fleeUntil = 0; }

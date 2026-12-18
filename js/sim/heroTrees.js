@@ -123,7 +123,12 @@ function makeTreeKit(X) {
       if (e.flurry && e.flurry.until < now) e.flurry = null; if (e.flurry) as += e.flurry.n * V(e, 2, 3, 0) / 100;
     }
     if (c === "shaman") {
-      if (rk(e, 2, 3)) { const lowC = P[e.pid].castle.hp / P[e.pid].castle.maxhp < .45 || e.hp / e.maxhp < .45; e.offering = lowC; if (lowC) as += V(e, 2, 3, 1) / 100; }
+      if (rk(e, 2, 3)) {
+        const prev = !!e.offering, lowC = P[e.pid].castle.hp / P[e.pid].castle.maxhp < .45 || e.hp / e.maxhp < .45;
+        e.offering = lowC;
+        if (lowC && !prev) { txt(e, "Last Stand!", "#e0443a"); ev({ ty: "spell", sp: "shaman_a3", x: e.x, y: e.y - .2, r: 1.4 }); X.abRec(e, "Last Stand Offering").casts++; }
+        if (lowC) as += V(e, 2, 3, 1) / 100;
+      }
       if (rk(e, 1, 0) && now >= e.nextTotem && foes(e, e.x, e.y, 5).length) { plantTotem(e); e.nextTotem = now + 10; }
       if (rk(e, 1, 3) && X.tickN(40)) { const up = totems.some(o => o.owner === e && o.gt && !o.dead); if (up) { const v = V(e, 1, 3, 0) / 100; friendsNear(e.pid, e.x, e.y, 4).filter(o => o.pid === e.pid && soldier(o)).forEach(o => setFx(o, "asbuf", 4, v)); } }
     }
@@ -251,7 +256,11 @@ function makeTreeKit(X) {
     if (soldier(src) && src.kind === "unit") { const sh = heroOf(src.pid, "shaman", 2, 4); if (sh && d(sh, src) <= 4) heal(src, dmg * .1, true, sh, "Blood Pact"); }
     if (src.kind !== "champ" || !src.tr) return;
     const isAb = !!(o.ab || X.getAb()) && !o.dot;
-    if (src.cls === "shaman" && rk(src, 2, 0) && !o.dot && o.ab !== "Spirit Leech") { let f = V(src, 2, 0, 0) / 100; if (src.offering) f *= V(src, 2, 3, 0); heal(src, dmg * f, true, src, "Spirit Leech"); }
+    if (src.cls === "shaman" && rk(src, 2, 0) && !o.dot && o.ab !== "Spirit Leech" && o.ab !== "Last Stand Offering") {
+      const baseF = V(src, 2, 0, 0) / 100;
+      heal(src, dmg * baseF, true, src, "Spirit Leech");
+      if (src.offering) { const mult = V(src, 2, 3, 0); if (mult > 1) heal(src, dmg * baseF * (mult - 1), true, src, "Last Stand Offering"); }
+    }
     if (src.cls === "mage" && rk(src, 0, 0) && isAb && live(tgt) && tgt.kind !== "castle") {
       const dps = dmg * V(src, 0, 0, 0) / 100 / 4, old = tgt.dots.find(x => x.key === "burn" && x.src === src);
       if (old) { old.until = T() + 4; old.dps = Math.max(old.dps, dps); } else tgt.dots.push({ dps, until: T() + 4, src, key: "burn", ab: "Ignite" }); }
@@ -484,6 +493,7 @@ function makeTreeKit(X) {
     for (let k = 0; k < 5; k++) pending.push({ ab: "Shadow Dance", at: +(T() + .8 * (k + 1)).toFixed(2), fn: () => {
       if (e.dead) return;
       const cand = order2[k % order2.length], v = live(cand) ? cand : order2.find(live); if (!v) return;
+      if (e.order === "guard" && P[e.pid].castle && !P[e.pid].castle.dead && d(v, P[e.pid].castle) > GUARD_LEASH) return;
       const ox = e.x, oy = e.y; e.x = v.x + .4; e.y = v.y + .1;
       ev({ ty: "ultfx", k: "assassin", x0: ox, y0: oy, x: v.x, y: v.y, r: 1, dur: .6 }); slash(v, "#ff4a4a"); deal(e, v, dm, { aoe: 1, big: 1, noFinish: 1, keepStealth: 1 }); } });
     return true;
@@ -641,7 +651,9 @@ function makeTreeKit(X) {
   FN["rogue.3.0"] = e => { // Flicker Strike
     const c = ents.filter(o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && !siege(o) && hostile(e.pid, o.pid) && X.fighting(o.pid) && X.vis(o, e) && d(o, e) <= FLICKER_R);
     const hs = c.filter(o => o.kind === "champ"), bl = c.filter(backline), t = minBy(hs.length ? hs : bl.length ? bl : c, o => d(o, e)); if (!t) return false;
-    const L = d(e, t) || 1, nx = t.x + (t.x - e.x) / L * .5, ny = t.y + (t.y - e.y) / L * .5; if (X.wallAt(e, nx, ny)) return false;
+    const L = d(e, t) || 1, nx = t.x + (t.x - e.x) / L * .5, ny = t.y + (t.y - e.y) / L * .5;
+    if (e.order === "guard" && P[e.pid].castle && !P[e.pid].castle.dead && hyp(nx - P[e.pid].castle.x, ny - P[e.pid].castle.y) > GUARD_LEASH) return false;
+    if (X.wallAt(e, nx, ny)) return false;
     ev({ ty: "ultfx", k: "assassin", x0: e.x, y0: e.y, x: t.x, y: t.y, r: 1, dur: .5 }); e.x = nx; e.y = ny; slash(t, "#9a6bd6");
     deal(e, t, e.atk * V(e, 3, 0, 0), { aoe: 1, big: 1, noFinish: 1, keepStealth: 1 }); return { x: t.x, y: t.y };
   };

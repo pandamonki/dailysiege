@@ -124,6 +124,7 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
 
   let notifyEvent = null;
   const leftEvents = [];
+  const expiredEvents = [];
   let result = null;
 
   await db.runTransaction(async tx => {
@@ -183,7 +184,7 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
       };
       tx.set(pactRef, pactData);
 
-      // Expire any other open proposals that now conflict or exceed BLOC_MAX / leave < 2 sides
+      // Expire any other open proposals touched by this new pact (whether someone joined another alliance or switched sides)
       const nextPairs = (basePairs || allPairs).concat(pairs);
       const nextGraph = connectedGroups(rosterIds, nextPairs);
       for (const other of openProposals) {
@@ -194,12 +195,10 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
         const gA = nextGraph.groupOf(od.createdBy);
         const gB = nextGraph.groupOf(od.toMembers[0]);
         const already = gA.join(",") === gB.join(",");
-        const combined = [...new Set([...gA, ...gB])];
-        const tooBig = combined.length > BLOC_MAX;
-        const tooFewSides = nextGraph.sideCount(allPairsOf(combined)) < 2;
-        if (already || tooBig || tooFewSides) {
-          tx.update(other.ref, { status: "expired", expiredReason: already ? "already_allied" : "conflict", resolvedAt: now });
-        }
+        const reason = already ? "already_allied" : "joined_other";
+        const actor = (od.toMembers || []).find(u => members.includes(u)) || seat;
+        tx.update(other.ref, { status: "expired", expiredReason: reason, expiredBy: actor, resolvedAt: now });
+        if (!already) expiredEvents.push({ proposal: od, actor, reason });
       }
       return { pactId: pactRef.id, pact: pactData };
     };
@@ -380,6 +379,7 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
   if (send) {
     try {
       for (const ev of leftEvents) await notifyPactLeft(db, gameRef, ev.leaver, ev.partners, pubs, send);
+      for (const ev of expiredEvents) await notifyProposalDeclined(db, gameRef, ev.proposal, ev.actor, pubs, send, ev.reason);
       if (notifyEvent) {
         if (notifyEvent.kind === "proposal") await notifyProposal(db, gameRef, notifyEvent.proposal, notifyEvent.actor, pubs, send, notifyEvent.onlyTo || null);
         else if (notifyEvent.kind === "pact") await notifyPactFormed(db, gameRef, notifyEvent.pact, notifyEvent.actor, pubs, rosterIds, publicAlliances, send);

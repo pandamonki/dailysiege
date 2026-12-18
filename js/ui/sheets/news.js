@@ -3,6 +3,12 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
+  { id: "1.42", size: "large", title: "Combat, Alliances & Map Overhaul", sub: "Key battle AI, alliance, map, and timing improvements", items: [
+    ["Persistent alliances & allied routing", "Fallen castles' armies stay allied, heroes defend nearby allies under attack, and armies march directly through allied flanks when faster."],
+    ["Tighter defence & smarter siege", "Guard heroes keep a tighter 4.5-tile leash, armies retreat to defend attacked castles, and sieging units fight back against defenders."],
+    ["Symmetric maps & open Divine Rapier", "Castle placements and tree blockades are now balanced across player counts, and Divine Rapier is no longer limited to one buyer."],
+    ["On-time battles & smoother day rollover", "Battles now resolve right on the hour, and your device waits to roll over to the next day until you close the scoreboard."],
+  ] },
   { id: "1.41", size: "large", title: "Santa Has Come to Town", sub: "Seasonal winter map, decorated trees, hero hats, and Santa on the Hill", items: [
     ["Santa on the Hill", "Armoured Santa now guards the central hill in every battle. Slay him for an escalating gold bounty (60 + 30 × day) and a free random hero item."],
     ["Winter battlefield & festive trees", "The map has switched to a snowy tabletop battlefield with snow-dusted Christmas trees, frosted stone roads, gentle snowfall, and Christmas hats on every hero."],

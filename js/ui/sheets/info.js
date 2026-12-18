@@ -142,7 +142,7 @@ function reportSheet(id) {
   const sorted = d.results.slice().sort((a, b) => a.place - b.place || b.points - a.points), gain = d.gain[me] || 0;
   return head(null, `Day ${d.day} report`, d.team ? "Allies won the Daily Siege together" : "The battle has been fought") + `<div class="body">
     ${dayChips(id, d)}
-    ${mine ? `<div class="rhead"><div class="rsum"><b>${mine.place === 1 ? (d.team ? "Victory, together" : "Victory") : ord(mine.place) + " of " + d.results.length}</b><span>${mine.points} pt${mine.points === 1 ? "" : "s"} · +${d.gold[me] != null ? d.gold[me] : (mine.gold || 0)}g${gain ? ` · +${gain} lvl` : ""}</span></div>` : `<div class="rhead"><p class="muted">You weren't in this battle.</p>`}<div class="rbtns"><button class="btn wax" data-act="rwatch" data-v="${id}">Watch</button><button class="btn wood" data-act="rreelm" data-v="${id}">Highlights</button><button class="btn small wide" data-act="rshare" data-v="${id}">Share the day</button></div></div>
+    ${mine ? `<div class="rhead"><div class="rsum"><b>${mine.place === 1 ? (d.team ? "Victory, together" : "Victory") : ord(mine.place) + " of " + d.results.length}</b><span>${mine.points} pt${mine.points === 1 ? "" : "s"} · <i class="coin"></i> +${d.gold[me] != null ? d.gold[me] : (mine.gold || 0)}g${gain ? ` · +${gain} lvl` : ""}</span></div>` : `<div class="rhead"><p class="muted">You weren't in this battle.</p>`}<div class="rbtns"><button class="btn wax" data-act="rwatch" data-v="${id}">Watch</button><button class="btn wood" data-act="rreelm" data-v="${id}">Highlights</button><button class="btn small wide" data-act="rshare" data-v="${id}">Share the day</button></div></div>
     ${boardHTML(d, sorted, me, nm)}
     ${weekHTML(d, me, nm)}
     ${wagersHTML(d.wagers, nm)}
@@ -174,9 +174,9 @@ function boardHTML(d, sorted, me, nm) {
   const col = pid => isLive() ? teamColour(pid) : pid === "you" ? MY_COLOR : ((RIVALS.find(x => x.id === pid) || {}).color || "#b8322a");
   const open = sheet.rkit || {}, all = sorted.every(r => open[r.pid]);
   const card = r => { const medal = r.place <= 3 ? `<span class="rk-c r${r.place}">${ord(r.place)}${rankCrownSVG(r.place)}</span>` : ord(r.place), pl = d.plans && d.plans.find(p => p.pid === r.pid), kit = pl ? heroKit(pl) : [], ns = kit.filter(x => !x.item).length, ni = kit.length - ns;
-    const chips = [r.deaths != null ? `⚔ Hero ${r.kills || 0}/${r.deaths}/${r.assists || 0}` : `⚔ Hero ${r.kills || 0}`, `☠ Units ${r.ukills || 0}`, `♜ ${r.castles || 0}`].concat(r.dmg != null ? [`💥 ${num(r.dmg)}`] : [], d.gain[r.pid] ? [`+${d.gain[r.pid]} lvl`] : [], d.gold[r.pid] != null ? [`+${d.gold[r.pid]}g`] : [], d.rapierEnd === r.pid ? ["Rapier"] : [], d.santaKill && d.santaKill.pid === r.pid ? ["Santa"] : []);
+    const chips = [r.deaths != null ? `⚔ Hero ${r.kills || 0}/${r.deaths}/${r.assists || 0}` : `⚔ Hero ${r.kills || 0}`, `☠ Units ${r.ukills || 0}`, `♜ ${r.castles || 0}`].concat(r.dmg != null ? [`💥 ${num(r.dmg)}`] : [], d.gain[r.pid] ? [`+${d.gain[r.pid]} lvl`] : [], d.gold[r.pid] != null ? [`<i class="coin"></i>+${d.gold[r.pid]}g`] : [], d.rapierEnd === r.pid ? ["Rapier"] : [], d.santaKill && d.santaKill.pid === r.pid ? ["Santa"] : []);
     const tag = d.plans ? "button" : "div";
-    return `<div class="rcard${open[r.pid] && kit.length ? " open" : ""}${r.pid === me ? " me" : ""}"><${tag}${d.plans ? ` data-act="rinsp" data-v="${r.pid}"` : ""} class="rrow hs${r.pid === me ? " me" : ""}${d.plans ? " tap" : ""}"><span class="rk">${medal}</span>${r.cls ? `<img class="rhero" alt="" src="${spriteURL("c-" + r.cls, col(r.pid))}">` : "<span></span>"}${crestMark(r.pid, col(r.pid), "bcrest", pl && pl.banner)}<span class="rn"><b>${esc(nm(r.pid))}${lordTagsHTML(r.pid)}</b></span><span class="pts">${r.points}<small>pts</small></span><span class="rc">${chips.map(c => `<em>${c}</em>`).join("")}</span>${ptsBreakHTML(r)}</${tag}>
+    return `<div class="rcard${open[r.pid] && kit.length ? " open" : ""}${r.pid === me ? " me" : ""}"><${tag}${d.plans ? ` data-act="rinsp" data-v="${r.pid}"` : ""} class="rrow hs${r.pid === me ? " me" : ""}${d.plans ? " tap" : ""}"><span class="rk">${medal}</span>${r.cls ? `<img class="rhero" alt="" src="${spriteURL("c-" + r.cls, col(r.pid))}">` : "<span></span>"}${crestMark(r.pid, col(r.pid), "bcrest", pl && pl.banner)}<span class="rn"><b>${esc(nm(r.pid))}${lordTagsHTML(r.pid)}</b></span><span class="pts">${r.points}<small>pts</small></span><span class="rc">${chips.map(c => `<em${c.includes('class="coin"') ? ' class="goldchip"' : ""}>${c}</em>`).join("")}</span>${ptsBreakHTML(r)}</${tag}>
       ${kit.length ? `<button class="kitbtn${open[r.pid] ? " on" : ""}" data-act="rkit" data-v="${r.pid}" aria-expanded="${!!open[r.pid]}">${open[r.pid] ? "▴" : "▾"} Build</button>` : ""}
       ${open[r.pid] && kit.length ? `<div class="kitwrap"><small class="muted">${ns} skill${ns === 1 ? "" : "s"} · ${ni} item${ni === 1 ? "" : "s"}</small>${heroKitTiles(pl, r.pid)}</div>` : ""}</div>`; };
   return `<div class="sec tight">${d.plans ? `<div class="rtools"><button class="btn small" data-act="rkit" data-v="*">${all ? "Hide all builds" : "Show all builds"}</button></div>` : ""}${sorted.map(card).join("")}
@@ -340,6 +340,18 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.42: combat, alliances & map overhaul", date: "18 Dec", size: "large",
+    large: [
+      "Alliances now persist for fallen castles' armies, heroes defend nearby allies under attack, and armies route directly through allied flanks when shorter.",
+      "Guard heroes stay within a tighter 4.5-tile leash, armies retreat to defend attacked castles, and sieging units fight back against defenders.",
+      "Castle placements and tree blockades are now mirror-symmetric across player counts, and Divine Rapier is no longer limited to one buyer.",
+      "Battles now run on a clock-aligned schedule right on the hour, and your device holds the day rollover until you close the scoreboard.",
+    ],
+    small: [
+      "Fixed order saving loops and missing walls/towers across sealing and map resizes.",
+      "Fixed declined or superseded alliance offers so they clear for all members, notify everyone, and show in Recent offer history.",
+      "Added visible feedback for Shaman's Last Stand Offering and a BAN...KAI callout on hero ultimates.",
+    ] },
   { v: "v1.41.1: full-price same-day item refunds", date: "18 Dec", size: "small",
     small: [
       "Items bought during the current planning phase now refund for the full price paid (including Market Day discounts); older items and free gifts still sell for half price.",
@@ -602,7 +614,7 @@ function daySheet() {
   const ord = n => n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th");
   const track = `<div class="daytrack">${[1, 2, 3, 4, 5, 6, 7].map(d => `<span class="dt${d < DAY ? " done" : d === DAY ? " now" : ""}"><b>${d}</b><small>${d === 7 ? "Final" : "Day"}</small></span>`).join("")}</div>`;
   const repCard = lastD && mine
-    ? `<div class="sec tight"><h3>Last battle · Day ${lastD.day}</h3><div class="rsum"><b>${mine.place === 1 ? (lastD.team ? "Victory, together" : "Victory") : ord(mine.place) + " of " + lastD.results.length}</b><span>${mine.points} pts · +${lastD.gold[me] != null ? lastD.gold[me] : (mine.gold || 0)}g</span></div><div class="row"><button class="btn small wood" data-act="rep">Open full report</button><button class="btn small" data-act="rwatch" data-v="${lastId}">Watch replay</button></div></div>`
+    ? `<div class="sec tight"><h3>Last battle · Day ${lastD.day}</h3><div class="rsum"><b>${mine.place === 1 ? (lastD.team ? "Victory, together" : "Victory") : ord(mine.place) + " of " + lastD.results.length}</b><span>${mine.points} pts · <i class="coin"></i> +${lastD.gold[me] != null ? lastD.gold[me] : (mine.gold || 0)}g</span></div><div class="row"><button class="btn small wood" data-act="rep">Open full report</button><button class="btn small" data-act="rwatch" data-v="${lastId}">Watch replay</button></div></div>`
     : `<div class="sec tight"><h3>Battle chronicle</h3><p class="muted">${isLive() ? "No battle has been fought yet. The first battle plays at " + lockLabel(LIVE.config) + "." : "No practice battle fought yet. Seal your orders to fight tonight's battle."}</p></div>`;
   const tw = typeof twistStripHTML === "function" && contractsOn() ? `<div class="sec tight"><h3>Today's twist</h3>${twistStripHTML()}</div>` : "";
   return head(null, `Day ${DAY} of 7`, "War chronicle & battle countdown") + `<div class="body">

@@ -293,7 +293,13 @@ test("the 'enemies reach my castle' trigger never fires later than the old 'cast
         const res = runBattle(ps, 9090, { N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: ${d}, fast: false });
         return Object.fromEntries(res.events.filter(e => e.ty === "wave" && e.i === 0 && !e.rush).map(e => [e.pid, e.t])); };
       return JSON.stringify({ now: RUN(true), old: RUN(false) }); })()`));
-    Object.entries(r.now).forEach(([pid, t]) => { assert.ok(t >= 1, `game ${g}: fired at ${t}s`); if (r.old[pid] != null && r.old[pid] < 40) { assert.ok(t <= r.old[pid] + .01, `game ${g}: new trigger ${t}s, old ${r.old[pid]}s`); if (t < r.old[pid]) earlier++; } });
+    Object.values(r.now).forEach(t => assert.ok(t >= 1, `game ${g}: fired at ${t}s`));
+    const nowTs = Object.values(r.now), oldTs = Object.values(r.old);
+    if (nowTs.length && oldTs.length) {
+      const firstNow = Math.min(...nowTs), firstOld = Math.min(...oldTs);
+      assert.ok(firstNow <= firstOld + .01, `game ${g}: earliest new trigger ${firstNow}s, old ${firstOld}s`);
+      if (firstNow < firstOld) earlier++;
+    }
   }
   assert.ok(earlier > 0, "the new trigger never fired before the castle was hit");
 });

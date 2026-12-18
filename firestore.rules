@@ -131,13 +131,16 @@ service cloud.firestore {
 
         function validProfile() {
           let d = request.resource.data;
-          return d.keys().hasOnly(['fromWeek', 'joinedAt', 'nick', 'real', 'pending', 'left', 'banner', 'hasRapier', 'sealedFor', 'week', 'war', 'allyReplies', 'cls'])
+          return d.keys().hasOnly(['fromWeek', 'joinedAt', 'nick', 'real', 'pending', 'left', 'banner', 'hasRapier', 'sealedFor', 'week', 'war', 'allyReplies', 'cls', 'startLvl', 'startLvlWeek', 'startDay'])
             && d.get('cls', '') is string && d.get('cls', '').size() <= 12
             && (!('allyReplies' in d) || (d.allyReplies is map && d.allyReplies.keys().hasOnly(['day', 'r']) && d.allyReplies.get('r', {}) is map && d.allyReplies.get('r', {}).size() <= 16))
             && d.get('nick', '') is string && d.get('nick', '').size() <= 16
             && d.get('real', '') is string && d.get('real', '').size() <= 20
             && d.joinedAt is number
-            && d.get('left', false) == (resource == null ? false : resource.data.get('left', false));
+            && d.get('left', false) == (resource == null ? false : resource.data.get('left', false))
+            && (resource == null
+              ? !d.keys().hasAny(['startLvl', 'startLvlWeek', 'startDay'])
+              : unchanged(['startLvl', 'startLvlWeek', 'startDay']));
         }
         // Names are fixed once the war has begun: they can change only while registration is open,
         // before you have registered, or while you are queued for a later week.

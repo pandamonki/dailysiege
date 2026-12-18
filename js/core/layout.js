@@ -9,21 +9,41 @@ const T = 48;
 let MAP_V2_FROM = "2026-11-18"; const mapV2For = week => String(week) >= MAP_V2_FROM;
 let ZONE_V2 = false; // the layout this device shows uses the bigger fields
 function mapSizeFor(n) { return n <= 2 ? 11 : n <= 4 ? 13 : n <= 6 ? 15 : n <= 8 ? 17 : n <= 9 ? 19 : n <= 10 ? 21 : n <= 11 ? 23 : 25; }
+// Symmetric integer castle placements for v2 maps: preserves mirror symmetry and minimizes neighbour/centre distance spreads.
+const SEAT_V2 = {
+  3:  [[15, 8], [5, 2], [5, 14]],
+  5:  [[16, 9], [11, 2], [3, 5], [3, 13], [11, 16]],
+  7:  [[19, 10], [16, 3], [8, 1], [2, 6], [2, 14], [8, 19], [16, 17]],
+  8:  [[18, 10], [16, 4], [10, 2], [4, 4], [2, 10], [4, 16], [10, 18], [16, 16]],
+  9:  [[20, 11], [18, 5], [12, 2], [6, 3], [2, 8], [2, 14], [6, 19], [12, 20], [18, 17]],
+  10: [[22, 12], [20, 6], [15, 2], [9, 2], [4, 6], [2, 12], [4, 18], [9, 22], [15, 22], [20, 18]],
+  11: [[25, 13], [23, 6], [18, 2], [11, 1], [5, 4], [1, 10], [1, 16], [5, 22], [11, 25], [18, 24], [23, 20]],
+  12: [[27, 14], [26, 7], [21, 2], [14, 1], [7, 2], [2, 7], [1, 14], [2, 21], [7, 26], [14, 27], [21, 26], [26, 21]],
+};
 function seatLayout(n, v2) {
-  const size = mapSizeFor(n) + (v2 ? 4 : 0), c = (size - 1) / 2, R = c - 1, castles = [];
+  const size = mapSizeFor(n) + (v2 ? 4 : 0), c = (size - 1) / 2, R = c - 1;
+  if (v2 && SEAT_V2[n]) return { N: size, castles: SEAT_V2[n].map(p => [p[0], p[1]]), v2: true };
+  const castles = [];
   for (let i = 0; i < n; i++) { const a = Math.PI / 2 + 2 * Math.PI * i / n; castles.push([Math.round(c + R * dsin(a)), Math.round(c + R * dcos(a))]); }
   return { N: size, castles, ...(v2 ? { v2: true } : {}) };
 }
 // Trees. One definition, used by the map drawing and by the battle rules (from TREES_V1_FROM the forest is solid), so what you see is what blocks you.
 // The forest rim lies outside a smooth boundary at distance rim(angle) from the centre: it starts just behind the castles and bulges a little way in between each pair of bases.
-// A small blockade of three trees stands between each pair too. Everything is turned once per base, so it is identical between every pair of bases, whatever the number of lords.
+// A small blockade of three trees stands between each pair too, centred midway between the actual placed castles.
 let TREES_V1_FROM = "2026-11-16"; const treesV1For = d => String(d) >= TREES_V1_FROM;
-function treeGeom(n, size) {
+function treeGeom(n, size, castles) {
   n = Math.max(2, n); const cc = size / 2, half = (size - 1) / 2, Rc = half - 1, sec = 2 * Math.PI / n, ref = Math.PI / 2;
   const rim = th => { const v = (1 - dcos(n * (th - ref))) / 2; return half + .7 - 1.4 * v * Math.sqrt(v); };
+  const cs = castles && castles.length === n ? castles : seatLayout(n, size > mapSizeFor(n)).castles;
+  const angs = cs.map(([r, c]) => datan2(r + .5 - cc, c + .5 - cc));
   // a blockade spans about 40% of the gap between neighbouring bases at its distance from the centre: three trees when lords are few, one when they are many, so a ring of them never closes off the middle
   const rho = Math.max(3.2, .55 * Rc), w = .4 * rho * sec, m = Math.max(1, Math.min(3, Math.round((w - 1.1) / .7) + 1)), sp = m > 1 ? Math.min(1, (w - 1.1) / (m - 1)) : 0, clumps = [];
-  for (let i = 0; i < n; i++) { const am = ref + (i + .5) * sec, ux = dcos(am), uy = dsin(am); for (let k = 0; k < m; k++) { const o = (k - (m - 1) / 2) * sp; clumps.push({ x: cc + ux * rho - uy * o, y: cc + uy * rho + ux * o, r: .55, i, k }); } }
+  for (let i = 0; i < n; i++) {
+    const a1 = angs[i], a2 = angs[(i + 1) % n];
+    let da = a2 - a1; while (da <= 0) da += 2 * Math.PI; while (da > 2 * Math.PI) da -= 2 * Math.PI;
+    const am = a1 + da / 2, ux = dcos(am), uy = dsin(am);
+    for (let k = 0; k < m; k++) { const o = (k - (m - 1) / 2) * sp; clumps.push({ x: cc + ux * rho - uy * o, y: cc + uy * rho + ux * o, r: .55, i, k }); }
+  }
   return { n, cc, half, sec, ref, rim, clumps };
 }
 // a tile whose middle stands in the trees (a blockade or the forest rim): nothing can be placed there in planning

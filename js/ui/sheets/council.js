@@ -421,6 +421,18 @@ function liveDiplomacyTab() {
   const approvalsHTML = p => `<div class="aans"><small>Approvals</small>${(p.visibleTo || []).map(id => { const ok = !!(p.approvals || {})[id];
     return `<span class="aan ${ok ? "ok" : "wait"}">${crestMark(id, colOf(id))}${nmOf(id)}<b>${ok ? "✓ Approved" : "Waiting"}</b></span>`; }).join("")}</div>`;
   const inc = myPendingApprovals(), out = myOutgoingProposals(), curLive = livePactPartners();
+  const pastOffers = (LIVE.diplomacy || []).filter(d => d.type === "proposal" && (d.status === "declined" || (d.status === "expired" && d.expiredReason !== "already_allied")) && (d.visibleTo || []).includes(me))
+    .sort((a, b) => (b.resolvedAt || 0) - (a.resolvedAt || 0)).slice(0, 4);
+  const pastHTML = pastOffers.length ? `<div class="sec tight"><h3>Recent offer history</h3>${pastOffers.map(p => {
+    const who = p.status === "declined" ? p.declinedBy : p.expiredBy;
+    const targets = (p.toMembers || []).map(nmOf).join(" & ");
+    const msg = p.status === "declined"
+      ? `${nmOf(who || (p.toMembers || [])[0])} declined the alliance offer${p.createdBy !== me ? ` from ${nmOf(p.createdBy)}` : ""}.`
+      : p.expiredReason === "joined_other"
+        ? `${nmOf(who || (p.toMembers || [])[0])} joined another alliance — offer to ${targets} expired.`
+        : `Alliance offer to ${targets} expired.`;
+    return `<div class="invcard"><p class="muted" style="margin:0">${msg}</p></div>`;
+  }).join("")}</div>` : "";
   const incHTML = inc.length ? `<div class="sec tight"><h3>Invitations &amp; approvals <span class="cnt">${inc.length}</span></h3>${inc.map(p => {
     const isAlly = (p.fromMembers || []).includes(me);
     const title = isAlly ? `${nmOf(p.createdBy)} wants to invite ${(p.toMembers || []).map(nmOf).join(" & ")}` : `${(p.fromMembers || []).map(nmOf).join(" & ")} invited you to ally`;
@@ -445,7 +457,7 @@ function liveDiplomacyTab() {
     return allianceCardHTML(allianceTitle(t.lords[0].name), `${t.lords.length} lords`, t.lords, t.animal, me, act); };
   return `${finalToday() ? `<p class="twistnote">Final day: pacts hold into tonight's battle, then break when your alliance is the last standing.</p>` : ""}
     ${isLive() ? `<p class="muted">${pubMode ? "Public alliances: formed alliances are announced live to all lords." : "Private alliances: formed alliances stay secret from outsiders until tonight's battle."}</p>` : ""}
-    ${formingAlliancesHTML(true)}${incHTML}${outHTML}${carried.length ? pactHTML() : ""}
+    ${formingAlliancesHTML(true)}${incHTML}${outHTML}${pastHTML}${carried.length ? pactHTML() : ""}
     <div class="sec tight"><h3>${myGroup.length > 1 ? `Invite a 3rd lord (${myGroup.length}/${BLOC_MAX})` : "Form or join an alliance"}</h3>
       ${full ? `<p class="muted">Your alliance is full (${BLOC_MAX} of ${BLOC_MAX} lords).</p>`
         : hasOpen ? `<p class="muted">Withdraw your open proposal before inviting someone else.</p>`

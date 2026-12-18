@@ -2,7 +2,7 @@
 
 const SPIN_DAYS = { 2: 1, 5: 2 };  // day of the week -> item tier on offer
 const SPIN_GOLD = 60;              // taken instead of an item when every item slot is full
-const spinPool = (tier, owned) => Object.keys(ITEMS).filter(k => { const it = ITEMS[k]; return it.tier === tier && !it.fixed && !it.unique && !(owned || []).includes(k); });
+const spinPool = (tier, owned) => Object.keys(ITEMS).filter(k => { const it = ITEMS[k]; return it.tier === tier && !it.fixed && !it.unique && k !== "rapier" && !(owned || []).includes(k); });
 const spinHash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 // the three offered items are fixed by the player, the week, the day and the tier, so closing or reloading the game never rerolls them
 function rollSpin(seed, tier, owned) {

@@ -442,6 +442,8 @@ button.rrow { width: 100%; text-align: left; font: inherit; color: inherit; curs
 .rrow { padding: 5px 8px; margin-bottom: 4px; gap: 2px 8px; }
 .rrow .rk, .wrow .rk { font-size: 18px; } .rrow .pts { font-size: 17px; } .rrow .pts small { display: none; }
 .rrow .rc em { font-size: 11px; padding: 0 6px; }
+.rrow .rc em.goldchip { display: inline-flex; align-items: center; gap: 3px; }
+.rrow .rc em .coin, .rsum .coin { width: 11px; height: 11px; border: 0; border-radius: 0; display: inline-block; vertical-align: -1px; }
 .rrow .rn small { font-size: 11px; }
 .wrow { padding: 3px 8px; } .wrow .pts small { display: none; }
 .legend { margin: 2px 0 6px; }

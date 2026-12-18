@@ -52,9 +52,9 @@ exports.keepGameClock = onDocumentWritten({ document: "games/{gameId}", region: 
 // One push notification to one device. The message is data only; the game's service worker turns it into a notification.
 const send = (token, msg) => getMessaging().send({ token, data: { title: msg.title, body: msg.body, tag: msg.war ? msg.tag + "-" + msg.war : msg.tag, link: msg.link }, webpush: { headers: { Urgency: "high", TTL: "43200" } } });
 
-// The one scheduled job: a battle is fought within five minutes of its lock time, lobbies whose closing
-// time has passed lock their roster and reveal heroes, and an hour before a lock unsealed lords get a reminder.
-exports.resolveDueBattles = onSchedule({ schedule: "every 5 minutes", retryCount: 0 }, async () => {
+// The one scheduled job: runs on clock-aligned 5-minute marks (:00, :05, :10, ...) so whole-hour and half-hour
+// battles resolve right on time within seconds, closed lobbies lock, and unsealed lords get reminders.
+exports.resolveDueBattles = onSchedule({ schedule: "*/5 * * * *", retryCount: 0 }, async () => {
   const locked = await lockClosedLobbies(getFirestore()).catch(e => { console.error("Daily Siege closed lobbies failed", e); return []; });
   if (locked.length) console.log("Daily Siege lobbies locked", JSON.stringify(locked));
   const out = await resolveAllDue(getFirestore(), { send });

@@ -91,11 +91,15 @@ function wPactAge(W, dayKey, week) {
   return age;
 }
 const wFeudsBefore = (W, dayKey, week) => Array.from(new Set(Object.keys(W.battles).filter(k => k < dayKey && W.battles[k].week === week).flatMap(k => W.battles[k].feuds || [])));
-// the Divine Rapier belongs to whoever carried it off the field last: nobody else may start a fight holding it
+// Multiple lords may buy a Divine Rapier; if one changed hands in a prior battle, update only the lords involved in that transfer.
 function wRapierItems(W, items, uid, week, dayKey) {
-  let holder = null; Object.keys(W.battles).filter(k => W.battles[k].week === week && k < dayKey).sort().forEach(k => { const r = W.battles[k].rapier; if (r && r.to) holder = r.to; });
-  if (!holder) return items; const has = items.includes("rapier");
-  return holder === uid ? (has ? items : items.concat(["rapier"])) : items.filter(k => k !== "rapier");
+  let out = items.slice();
+  Object.keys(W.battles).filter(k => W.battles[k].week === week && k < dayKey).sort().forEach(k => {
+    const r = W.battles[k].rapier; if (!r || !r.to || r.from === r.to) return;
+    if (r.to === uid && !out.includes("rapier")) out.push("rapier");
+    else if (r.from === uid) out = out.filter(x => x !== "rapier");
+  });
+  return out;
 }
 // Each lord's main banner colour is their team colour. One lord per colour: the earlier sign-up keeps a contested colour.
 function wTeamColours(pool, bannerOf) { // pool: [uid, player] in sign-up order

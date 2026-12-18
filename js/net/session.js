@@ -91,6 +91,19 @@ function enterLobbyState() {
     mine.fromWeek = "0000-00-00"; myWrite(r => r.update({ fromWeek: "0000-00-00" })).catch(() => {}); }
   LIVE.stateLoaded = true; LIVE_S = S; MY_COLOR = teamColour(LIVE.uid); MY_NAME = (LIVE.names[LIVE.uid] && LIVE.names[LIVE.uid].name) || "You";
 }
+function holdingDayRollover() {
+  if (gameMode !== "friends" || !isLive() || !S) return false;
+  const ck = liveClock();
+  if (S.week !== ck.week || S.lobbyPrep || !(S.day < ck.planDay)) return false;
+  return !!(unseenBattle() || reportBack || mode === "battle" || (sheet && (sheet.type === "daycurtain" || sheet.type === "report")));
+}
+function finishHeldRollover() {
+  if (gameMode !== "friends" || !isLive() || !S) return false;
+  const ck = liveClock();
+  if (S.week !== ck.week || S.lobbyPrep || !(S.day < ck.planDay) || holdingDayRollover()) return false;
+  liveChanged();
+  return true;
+}
 function enterLive() {
   if (inLobby()) { enterLobbyState(); return true; }
   if (!isLive()) return false;
@@ -98,6 +111,12 @@ function enterLive() {
   if (!LIVE.stateLoaded) { S = mine.state ? JSON.parse(JSON.stringify(mine.state)) : null; LIVE.stateLoaded = true; } else if (LIVE_S) S = LIVE_S;
   if (S) (S.owned || []).forEach(u => { u.hp = 1; }); // soldiers always start planning at full health
   resolveBattles(); // works out any missed battles first, so overnight results reach the rollover
+  if (holdingDayRollover()) {
+    refreshLiveWorld();
+    if (S && S.day) DAY = wWeekdayOf(S.day, LIVE.config);
+    sanitizePlace();
+    return true;
+  }
   const changed = rollover();
   refreshLiveWorld(); sanitizePlace(); ensureDaySnap(changed);
   if (changed) queueSave(true);
@@ -141,12 +160,16 @@ function queueSave(full) {
   clearTimeout(saveTimer); saveTimer = null;
   if (full) writeMine(true); else saveTimer = setTimeout(() => writeMine(false), 1200);
 }
+let lastSaveErrAt = 0, lastSaveErrSig = null;
 async function writeMine(full) {
   if (!isLive()) return; // a delayed autosave can fire after this device has left the game (signed out, removed, reconnecting)
+  if (holdingDayRollover()) return; // don't overwrite state while waiting for the player to finish the previous day's replay/scoreboard
   if (saving) { saveAgain = true; return; }
   if (stateGuard()) return;
-  saving = true;
   const ck = liveClock(), snap = mySnapshot();
+  const sig = full ? null : JSON.stringify([S, snap]);
+  if (!full && lastSaveErrSig && sig === lastSaveErrSig) return; // don't spam retries on idle renders for the exact same failed payload
+  saving = true;
   try {
     if (full) { const cur = LIVE.players[LIVE.uid] || {}, plans = {}; Object.keys(cur.plans || {}).filter(k => k >= ck.week && k < ck.planDay).forEach(k => plans[k] = cur.plans[k]); plans[ck.planDay] = snap;
       await myWrite(ref => ref.set({ fromWeek: cur.fromWeek || ck.week, joinedAt: cur.joinedAt || Date.now(), nick: cur.nick || "", real: cur.real || "", state: S, plans })); }
@@ -154,9 +177,16 @@ async function writeMine(full) {
       const cur = LIVE.players[LIVE.uid] || {}, plans = {}; Object.keys(cur.plans || {}).filter(k => k >= ck.week && k < ck.planDay).forEach(k => plans[k] = cur.plans[k]); plans[ck.planDay] = snap;
       // replace the whole record rather than merging into it: the database merges nested maps, so a tile a piece moved off would live on in the saved copy and the piece would show twice
       await myWrite(ref => ref.set(Object.assign({}, cur, { fromWeek: cur.fromWeek || ck.week, joinedAt: cur.joinedAt || Date.now(), nick: cur.nick || "", real: cur.real || "", state: S, plans }))); }
+    lastSaveErrSig = null; lastSaveErrAt = 0;
   } catch (e) {
-    if (e && e.code === "invalid_argument") { LIVE.readOnly = true; toast("You can watch this game but not play. Ask the host to add you as an Editor."); }
-    else toast("Couldn't save your orders. They'll retry on your next change.");
+    lastSaveErrSig = sig || JSON.stringify([S, snap]);
+    const now = Date.now(), code = e && e.code;
+    if (code === "invalid_argument") { LIVE.readOnly = true; toast("You can watch this game but not play. Ask the host to add you as an Editor."); }
+    else if (now - lastSaveErrAt > 30000) {
+      lastSaveErrAt = now;
+      if (code === "permission-denied" || code === "permission_denied") toast("Orders are locked while the battle runs.");
+      else toast("Couldn't save your orders. They'll retry on your next change.");
+    }
     diagLog("save-failed", (e && (e.code || e.message)) || e);
   }
   saving = false;
@@ -188,11 +218,16 @@ function liveChanged() {
         if (sv.walls) S.walls = JSON.parse(JSON.stringify(sv.walls));
         if (sv.placeCastle) S.placeCastle = sv.placeCastle.slice();
         if (sv.placeN) S.placeN = sv.placeN;
+        if (sv.sealedSnap) S.sealedSnap = JSON.parse(JSON.stringify(sv.sealedSnap));
         S.mapRev = sv.mapRev;
         if (sv.daySnap && S.daySnap && S.daySnap._tag === sv.daySnap._tag && sv.daySnap.place) S.daySnap.place = JSON.parse(JSON.stringify(sv.daySnap.place));
       }
-      resolveBattles(); const rolled = rollover(); if (!rolled && S.day === liveClock().planDay && payDays(liveClock())) { const hs = heroState(LIVE.uid, liveClock().week, liveClock().planDay); queueSave(true); }
-      if (S.day === liveClock().planDay) { const hs2 = heroState(LIVE.uid, liveClock().week, liveClock().planDay); if (S.lvl !== hs2.lvl || S.xp !== hs2.xp) { S.lvl = hs2.lvl; S.xp = hs2.xp; if (S.daySnap && S.daySnap._tag === S.day) { S.daySnap.lvl = S.lvl; S.daySnap.xp = S.xp; } queueSave(true); } } refreshLiveWorld(); sanitizePlace(); ensureDaySnap(rolled || S.day !== before); if (S.day !== before) queueSave(true); }
+      resolveBattles();
+      if (!holdingDayRollover()) {
+        const rolled = rollover(); if (!rolled && S.day === liveClock().planDay && payDays(liveClock())) { const hs = heroState(LIVE.uid, liveClock().week, liveClock().planDay); queueSave(true); }
+        if (S.day === liveClock().planDay) { const hs2 = heroState(LIVE.uid, liveClock().week, liveClock().planDay); if (S.lvl !== hs2.lvl || S.xp !== hs2.xp) { S.lvl = hs2.lvl; S.xp = hs2.xp; if (S.daySnap && S.daySnap._tag === S.day) { S.daySnap.lvl = S.lvl; S.daySnap.xp = S.xp; } queueSave(true); } }
+        refreshLiveWorld(); sanitizePlace(); ensureDaySnap(rolled || S.day !== before); if (S.day !== before) queueSave(true);
+      } }
     const newest = unseenBattle();
     if (newest && mode === "plan" && (!sheet || AUTO_POPS.includes(sheet.type)) && LIVE.stateLoaded) { yieldToReport(); openCurtainFor(newest); return; }
   }

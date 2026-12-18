@@ -311,7 +311,7 @@
         LIVE.diplomacy = copy(cur);
         LIVE.livePacts = day ? { [day]: copy(cur.filter(d => d.type === "pact").map(d => ({ members: d.members || [], transfers: d.transfers || [] }))) } : {}; }
       { const pw = curWar() - 1, pb = warBattles(g, pw); LIVE.prevWar = pw >= 1 && Object.keys(pb).length ? { war: pw, battles: pb } : null; } // the war that just ended, for its ceremony and highlights
-      g.cfgCbs.forEach(f => f(cfg)); g.btCbs.forEach(f => f(bt)); g.plCbs.forEach(f => f(pl));
+      g.plCbs.forEach(f => f(pl)); g.btCbs.forEach(f => f(bt)); g.cfgCbs.forEach(f => f(cfg));
       if (DS.autoEnter && cfg) { DS.autoEnter = false; setTimeout(() => { try { if (typeof A === "object" && A.playgo) { A.playgo(); render(); } } catch (e) {} }, 60); } };
     if (now) run(); else if (!emitT) emitT = setTimeout(run, 0);
   }

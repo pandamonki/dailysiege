@@ -129,17 +129,17 @@ async function notifyPactFormed(db, gameRef, pact, actorSeat, pubs, rosterIds, p
   return Object.keys(msgs).length ? deliver(db, gameRef, msgs, send) : 0;
 }
 
-async function notifyProposalDeclined(db, gameRef, proposal, actorSeat, pubs, send) {
-  const target = proposal.createdBy;
-  if (!target || target === actorSeat || (pubs[target] && pubs[target].bot)) return 0;
-  return deliver(db, gameRef, {
-    [target]: {
-      title: "Daily Siege: invitation declined",
-      body: `${label(pubs[actorSeat])} declined your alliance proposal. You can invite another lord before dusk.`,
-      tag: "diplomacy",
-      link: "/",
-    },
-  }, send);
+async function notifyProposalDeclined(db, gameRef, proposal, actorSeat, pubs, send, reason) {
+  const targets = [...new Set([proposal.createdBy, ...(proposal.fromMembers || [])])].filter(u => u && u !== actorSeat && !(pubs[u] && pubs[u].bot));
+  if (!targets.length) return 0;
+  const joinedOther = reason === "joined_other";
+  const title = joinedOther ? "Daily Siege: alliance offer expired" : "Daily Siege: invitation declined";
+  const body = joinedOther
+    ? `${label(pubs[actorSeat])} joined another alliance. You can invite another lord before dusk.`
+    : `${label(pubs[actorSeat])} declined your alliance proposal. You can invite another lord before dusk.`;
+  const msgs = {};
+  for (const u of targets) msgs[u] = { title, body, tag: "diplomacy", link: "/" };
+  return deliver(db, gameRef, msgs, send);
 }
 
 module.exports = { battleMessages, notifyBattle, remindUnsealed, tokensFor, notifyProposal, notifyPactFormed, notifyProposalDeclined, notifyPactLeft };

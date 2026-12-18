@@ -89,7 +89,7 @@ const ARMY_PLAN_INFO = { conquest: ["Conquest", "Hero, then army, then castle. T
   siege: ["Siege", "Castle to castle, fighting only what blocks the way"], slayer: ["Army slayer", "Soldiers, then hero, then castle"] };
 const FALL_BACK_INFO = { none: ["Never", "Never turn back"], castle: ["Castle under attack", "3+ enemies at your castle"], siege: ["Siege engine nears", "A ram, catapult or powder cart nears"],
   herodies: ["Hero falls", "Until your hero is back up"], heroback: ["Hero falls back", "Go home with your hero"] };
-const CASTLE_ALERT_N = 3, TERRITORY_R = 5, FALLBACK_LINGER = 4, SIEGE_REACH = 1.2, THIRD_PARTY_REACH = 1.5; // enemies at the castle (within 3 tiles) that count as an attack; how near an engine is "in your land"; seconds the army stays home after the danger passes; tight reach for siege/non-target passers-by
+const CASTLE_ALERT_N = 3, TERRITORY_R = 5, FALLBACK_LINGER = 8, SIEGE_REACH = 1.2, THIRD_PARTY_REACH = 1.5; // enemies at the castle (within 4.5 tiles) that count as an attack; how near an engine is "in your land"; seconds the army stays home after the danger passes; tight reach for siege/non-target passers-by
 // Zones v1 (plans stamped zoneV1, battles from ZONE_V1_FROM; practice always): where a soldier (or the hero) is placed sets its job for the battle.
 // The deploy field splits into two zones: the Guard (the tiles round the castle), which stays home, and the Front (the rest of the field),
 // which marches on the #1 target by its plan. Each wave picks a zone too. One army temper replaces the hero stance and the fall-back condition.
@@ -115,7 +115,7 @@ const TEMPER_DMG = { reckless: 1.15, steady: 1, wary: .9 }, TEMPER_TAKEN = { rec
 const RING_GAP = .8, STUCK_SECS = 2; // RING_GAP: how far inside the tree clumps between bases the gates stand. A soldier that has tried to walk for STUCK_SECS without getting anywhere may step through its own side's fence
 const GATE_OUT = 4.5, GATE_CONE = .6; // the Front marches out through its own gate (on the road toward the hill, just inside the tree clumps between bases; GATE_OUT tiles out
 // without trees), on to the target castle's gate, and in along that castle's road. GATE_CONE: how far off straight ahead a goal must be before it leaves by its gate
-const GUARD_LEASH = 7; // a Guard soldier that has chased this far from its castle drops the chase and walks home
+const GUARD_LEASH = 4.5; // a Guard soldier that has chased this far from its castle drops the chase and walks home
 const HILL_PTS = 1, HILL_MIN = 10; // the lord who held the hill longest (at least HILL_MIN seconds) scores this, times the day's weight
 // Weekly rituals (once per war week, lasting for a single battle)
 const BLESSINGS = {

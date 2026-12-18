@@ -150,7 +150,7 @@ function remapPlace(place, walls, oldCastle, newCastle, oldN, newN, newZone, wal
   return { place: newPlace, tileMap };
 }
 
-function remapPieces(pieces, tileMap, oldCastle, newCastle, oldN, newN, newZone) {
+function remapPieces(pieces, tileMap, oldCastle, newCastle, oldN, newN, newZone, wallTiles) {
   if (!Array.isArray(pieces)) return pieces;
   const a0 = Math.atan2((oldN - 1) / 2 - oldCastle[0], (oldN - 1) / 2 - oldCastle[1]);
   const a1 = Math.atan2((newN - 1) / 2 - newCastle[0], (newN - 1) / 2 - newCastle[1]);
@@ -167,6 +167,22 @@ function remapPieces(pieces, tileMap, oldCastle, newCastle, oldN, newN, newZone)
     const dr0 = pc.r - oldCastle[0], dc0 = pc.c - oldCastle[1];
     const ir = Math.round(newCastle[0] + dr0 * ca - dc0 * sa);
     const ic = Math.round(newCastle[1] + dr0 * sa + dc0 * ca);
+    if (pc.kind === "wall" && wallTiles) {
+      const fits = (nr, nc, dir) => !used.has(`${nr},${nc}`) && wallTiles(nr, nc, dir).every(([x, y]) => newZone.has(`${x},${y}`));
+      const alt = pc.dir === "h" ? "v" : "h";
+      let chosen = fits(ir, ic, pc.dir) ? [ir, ic, pc.dir] : null;
+      if (!chosen) {
+        const sorted = zoneCoords.slice().sort((p, q) => ((p[0] - ir) * (p[0] - ir) + (p[1] - ic) * (p[1] - ic)) - ((q[0] - ir) * (q[0] - ir) + (q[1] - ic) * (q[1] - ic)));
+        for (const [nr, nc] of sorted) {
+          if (fits(nr, nc, pc.dir)) { chosen = [nr, nc, pc.dir]; break; }
+          if (fits(nr, nc, alt)) { chosen = [nr, nc, alt]; break; }
+        }
+      }
+      if (chosen) {
+        used.add(`${chosen[0]},${chosen[1]}`);
+        return Object.assign({}, pc, { r: chosen[0], c: chosen[1], dir: chosen[2] });
+      }
+    }
     let chosen = newZone.has(`${ir},${ic}`) && !used.has(`${ir},${ic}`) ? [ir, ic] : null;
     if (!chosen) {
       let best = null, bestD = Infinity;
@@ -175,7 +191,7 @@ function remapPieces(pieces, tileMap, oldCastle, newCastle, oldN, newN, newZone)
         const d = (nr - ir) * (nr - ir) + (nc - ic) * (nc - ic);
         if (d < bestD) { bestD = d; best = [nr, nc]; }
       }
-      chosen = best || [newCastle[0], newCastle[1]];
+      chosen = best || zoneCoords[0] || [newCastle[0], newCastle[1]];
     }
     used.add(`${chosen[0]},${chosen[1]}`);
     return Object.assign({}, pc, { r: chosen[0], c: chosen[1] });
@@ -298,15 +314,24 @@ async function expandWar(db, gameId, targetSeats, { now = Date.now() } = {}) {
         const snapRes = remapPlace(st.daySnap.place, st.daySnap.walls || [], oldCastle, newCastle, L0.N, L1.N, newZone, wallTiles);
         st.daySnap.place = snapRes.place;
       }
+      if (st.sealedSnap && Array.isArray(st.sealedSnap.pieces)) {
+        st.sealedSnap.pieces = remapPieces(st.sealedSnap.pieces, tileMap, oldCastle, newCastle, L0.N, L1.N, newZone, wallTiles);
+        st.sealedSnap.castle = newCastle.slice();
+        st.sealedSnap.mapN = L1.N;
+      }
       batch.set(pRef.collection("private").doc("state"), st);
     }
     if (ordSnap.exists) {
       const ord = plain(ordSnap.data());
       if ((ord.war || 1) === war) {
-        if (Array.isArray(ord.pieces)) ord.pieces = remapPieces(ord.pieces, tileMap, oldCastle, newCastle, L0.N, L1.N, newZone);
+        if (Array.isArray(ord.pieces)) ord.pieces = remapPieces(ord.pieces, tileMap, oldCastle, newCastle, L0.N, L1.N, newZone, wallTiles);
         if (ord.sealedPlan && Array.isArray(ord.sealedPlan.pieces)) {
-          ord.sealedPlan.pieces = remapPieces(ord.sealedPlan.pieces, tileMap, oldCastle, newCastle, L0.N, L1.N, newZone);
+          ord.sealedPlan.pieces = remapPieces(ord.sealedPlan.pieces, tileMap, oldCastle, newCastle, L0.N, L1.N, newZone, wallTiles);
+          ord.sealedPlan.castle = newCastle.slice();
+          ord.sealedPlan.mapN = L1.N;
         }
+        ord.castle = newCastle.slice();
+        ord.mapN = L1.N;
         batch.set(pRef.collection("orders").doc(planDay), ord);
       }
     }
