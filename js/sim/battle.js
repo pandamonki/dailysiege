@@ -495,7 +495,6 @@ function runBattle(plans, seed, opts = {}) {
       if (P[src.pid].blessing === "siege" && (tgt.kind === "castle" || (UNITS[tgt.key] && UNITS[tgt.key].tower))) m *= BLESS_SIEGE;
       m *= 1 + fxv(src, "atkbuf");
       if (fxv(src, "weaken")) m *= .8;
-      if (P[src.pid].feud.has(tgt.pid)) m *= 1.2;
       if (loneId) m *= loneMul(src.pid); // the lone wolf hits harder
       if (leaderPid && tgt.pid === leaderPid && src.pid !== leaderPid) m *= 1.1;
     }
@@ -625,29 +624,45 @@ function runBattle(plans, seed, opts = {}) {
   }
   const feudsNew = new Set(), betrayedBy = {}; // betrayedBy: victim -> the lords who bombed their keep in this battle
   const treachery = []; // bombs that went off: [betrayer, victim]
-  // betrayV2: the lord betrays their whole alliance. When the trigger comes the hero heads for the nearest allied keep; on arrival every bomb is planted at
-  // the same instant, so they all go off together.
+  // Betray the whole alliance: hero marches with their Front army to plant a bomb on each allied keep in turn,
+  // then detonates every planted bomb at the same instant and proceeds to finish the castles.
   function betrayAllStep(pid, p) {
     const tg = Object.keys(p.betray || {}).filter(q => P[q] && P[q].alive && p.pacts.has(q) && P[q].castle && P[q].castle.hp > 0); if (!tg.length) return;
     const alive = alivePlayers(), trig = p.betray[tg[0]], slot = betraySlotSecs(trig);
     const ok = slot != null ? t >= slot : trig === "When 3 players remain" ? alive.length <= 3 : trig === "At the 2-minute mark" ? t >= 120 : trig === "When another lord is knocked out" ? order.some(q => q !== pid && !P[q].alive) : (t >= 90 || alive.length <= Math.ceil(order.length / 2));
-    if (ok && !p.armedAll) { p.armedAll = true; if (pid === mePid) log("Your hero heads for the nearest keep. The whole alliance falls at once.", "you"); }
+    if (ok && !p.armedAll) { p.armedAll = true; p.planted = new Set(); if (pid === mePid) log("Your hero and army march to plant bombs on every allied keep.", "you"); }
     if (!p.armedAll) return;
     const hero = champOf(pid); if (!hero || !live(hero)) return;
-    const near = tg.slice().sort((a, b) => d(hero, P[a].castle) - d(hero, P[b].castle) || (a < b ? -1 : 1))[0]; p.armed = { [near]: true }; // the hero walks to the nearest keep (see the armed betrayal movement)
-    if (d(hero, P[near].castle) <= 2.2) tg.forEach(q => betray(pid, q));
+    p.planted = p.planted || new Set();
+    const unplanted = tg.filter(q => !p.planted.has(q));
+    if (unplanted.length) {
+      const near = unplanted.slice().sort((a, b) => d(hero, P[a].castle) - d(hero, P[b].castle) || (a < b ? -1 : 1))[0];
+      p.armed = { [near]: true };
+      if (d(hero, P[near].castle) <= 2.2) {
+        p.planted.add(near);
+        if (unplanted.length > 1) {
+          log(`${nm(pid)} quietly planted a bomb at ${lposs(near)} keep and moves on to the next ally.`);
+        } else {
+          p.armed = {};
+          tg.forEach(q => betray(pid, q));
+        }
+      }
+    } else {
+      p.armed = {};
+      tg.forEach(q => betray(pid, q));
+    }
   }
   function betray(pid, target, quiet) {
     if (!P[pid].pacts.has(target)) return;
     { const kc = P[target].castle; if (!P[target].alive || !kc || kc.hp <= 0) return; } // keep already destroyed: nothing to betray
     P[pid].pacts.delete(target); P[target].pacts.delete(pid);
     (betrayedBy[target] || (betrayedBy[target] = new Set())).add(pid);
-    P[target].revenge.add(pid); P[target].hostileTo.add(pid); P[pid].feud.add(target); P[target].feud.add(pid); P[pid].hostileTo.add(target); feudsNew.add([pid, target].sort().join("|"));
+    P[pid].revenge.add(target); P[target].revenge.add(pid); P[target].hostileTo.add(pid); P[pid].feud.add(target); P[target].feud.add(pid); P[pid].hostileTo.add(target); feudsNew.add([pid, target].sort().join("|"));
     { const c = P[target].castle; if (c && P[target].alive && c.hp > 0) { const FUSE = 1.8; ev({ ty: "fuse", pid: target, x: c.x, y: c.y, dur: FUSE }); log(`Betrayal! ${nm(pid)} planted a bomb in ${lposs(target)} keep. It's about to blow!`, "big");
       pending.push({ at: +(t + FUSE).toFixed(2), ab: null, fn: () => { if (!P[target].alive || c.hp <= 0) return; c.lastBy = pid; aoe(c.x, c.y - .3, 2.6, "#ffb347", 1.4); deal(null, c, c.maxhp * .5, { aoe: 1, big: 1, atype: "pure" }); log(`The bomb goes off! ${nm(pid)} blew up ${lposs(target)} keep.`, "big"); if (BV) treachery.push([pid, target]); } }); } }
     if (!quiet) {  const c = champOf(pid), at = c && !c.dead ? c : P[target].castle; H({ kind: "betray", pid, other: target, x: P[target].castle.x, y: P[target].castle.y, score: 96 }); }
-    log(`${poss(target)} army swears revenge on ${obj(pid)} and hunts their hero.`);
-    ents.forEach(e => { if (!e.dead && (e.pid === pid || e.pid === target)) e.rt = 0; });
+    log(`${poss(target)} army swears revenge on ${obj(pid)}, and ${nm(pid)} turns on ${lposs(target)} keep.`);
+    ents.forEach(e => { if (!e.dead && (e.pid === pid || e.pid === target)) { e.tgt = null; e.rt = 0; } });
   }
 
   // ----- targeting -----
@@ -700,7 +715,8 @@ function runBattle(plans, seed, opts = {}) {
   function goalPid(e) {
     const p = P[e.pid], ok = q => !!q && !!P[q] && P[q].alive && q !== e.pid && hostile(e.pid, q);
     if (ok(e.order)) return e.order;
-    const rev = [...p.revenge].find(ok); if (rev) return rev;
+    const revs = [...p.revenge].filter(ok);
+    if (revs.length) return revs.reduce((a, b) => (d(P[b].castle, e) < d(P[a].castle, e) ? b : a));
     if (p.helpPid && t < p.helpUntil && P[p.helpPid] && P[p.helpPid].alive && ok(P[p.helpPid].castleHitBy)) return P[p.helpPid].castleHitBy;
     if (!p.sorted) { p.sorted = true; sortTargets(p); }
     const listed = !PV && p.targets.find(ok); if (listed) return listed;
@@ -1158,9 +1174,17 @@ function runBattle(plans, seed, opts = {}) {
         return;
       }
     }
-    if (e.kind === "champ" && p.armed && !e.retreating) { // an armed betrayal sends the hero across to the ally's base
+    if (p.armed && !e.retreating) { // an armed betrayal sends the hero and their Front army across to the ally's base
       const bt = Object.keys(p.armed).find(q => p.armed[q] && p.pacts.has(q) && P[q] && P[q].alive && P[q].castle && P[q].castle.hp > 0);
-      if (bt) { moveToward(e, P[bt].castle.x, P[bt].castle.y + .8, 1.4); tryAbilities(e); return; }
+      if (bt) {
+        if (e.kind === "champ") { moveToward(e, P[bt].castle.x, P[bt].castle.y + .8, 1.4); tryAbilities(e); return; }
+        if ((e.kind === "unit" || e.kind === "summon") && !e.militia && e.order !== "guard") {
+          const hero = champOf(e.pid);
+          const gx = hero && live(hero) ? hero.x : P[bt].castle.x, gy = hero && live(hero) ? hero.y : P[bt].castle.y + .8;
+          if (d(e, { x: gx, y: gy }) > 1.6) moveToward(e, gx, gy, 1.4);
+          return;
+        }
+      }
     }
     e.rt -= DT;
     if (!live(e.tgt) || e.rt <= 0 || !vis(e.tgt, e) || !hostile(e.pid, e.tgt.pid)) { e.tgt = (e.cls === "rogue" && !P[e.pid].tuneV1 && ((HV3 && kit.stealthTarget(e)) || rogueTarget(e))) || pickTarget(e); /* agency pass: the Rogue picks targets by its lord's Combat settings, like every hero */ e.rt = .6; }
@@ -1434,7 +1458,15 @@ function runBattle(plans, seed, opts = {}) {
   }
   for (let i = 0; i < 10; i++) { t = +(t + FRAME_DT).toFixed(2); record(); }
   ents.filter(e => e.kind === "champ" && e.gains < MING && e.heroLvl < maxLvl).forEach(e => { while (e.gains < MING && e.heroLvl < maxLvl) levelUp(e); }); // every hero earns at least two levels a day
-  const treach = {}; treachery.forEach(([by, vic]) => { treach[by] = (treach[by] || 0) + 1; const take = Math.round(P[vic].gold * TREACHERY_LOOT); P[by].gold += take; P[vic].gold -= take; }); // the betrayer keeps a share of the victim's spoils for the day
+  const treach = {}, betrayPts = {};
+  treachery.forEach(([by, vic]) => {
+    treach[by] = (treach[by] || 0) + 1;
+    const take = Math.round(P[vic].gold * TREACHERY_LOOT); P[by].gold += take; P[vic].gold -= take;
+    if (!P[vic].alive) {
+      const pk = [by, vic].sort().join("|"), held = (opts.pactAge && opts.pactAge[pk]) || 0;
+      betrayPts[by] = (betrayPts[by] || 0) + TREACHERY_PTS + held;
+    }
+  }); // +2 pts per betrayed ally killed + 1 pt per prior day the alliance held, plus 25% of their spoils
   const W8 = PV ? (DAY_WEIGHT_PICK[opts.dayNo] || 1) : dayWeight(BV, opts.dayNo);
   const hillTop = ZV ? (() => { const hs = order.map(q => st(q).hold || 0), mx = Math.max(0, ...hs); return mx >= HILL_MIN ? order.filter((q, i) => hs[i] === mx) : []; })() : []; // zones v1: whoever held the hill longest (a tie shares it)
   const PLV2 = plans.some(p => p.placeV2), placeOf = pid => placePts(PLV2, P[pid].place, order.length); // placement points (see placePts)
@@ -1443,10 +1475,10 @@ function runBattle(plans, seed, opts = {}) {
   // the battle report's scoreboard (battles from 20 Nov): hero deaths, assists, and damage dealt in all, to heroes and to castles
   const BOARD2 = plans.some(p => p.skV2), board = pid => { const mine = ents.filter(e => e.pid === pid && e.tel && e.kind !== "castle"), sum = k => Math.round(mine.reduce((a, e) => a + (e.tel[k] || 0), 0));
     return { deaths: ents.filter(e => e.pid === pid && e.kind === "champ").reduce((a, e) => a + e.tel.deaths, 0), assists: P[pid].assists || 0, dmg: sum("dealt") + Math.round(P[pid].trapDmg || 0), dmgH: sum("toChamp"), dmgC: sum("toCastle") }; };
-  const ptsBreak = pid => { const rawP = placeOf(pid), rawH = hillTop.includes(pid) ? HILL_PTS : 0, place = Math.round(rawP * W8), hill = rawH ? Math.round((rawP + rawH) * W8) - place : 0, betray = (treach[pid] || 0) * TREACHERY_PTS;
+  const ptsBreak = pid => { const rawP = placeOf(pid), rawH = hillTop.includes(pid) ? HILL_PTS : 0, place = Math.round(rawP * W8), hill = rawH ? Math.round((rawP + rawH) * W8) - place : 0, betray = betrayPts[pid] || 0;
     return { place, ...(hill ? { hill } : {}), ...(betray ? { betray } : {}) }; };
   const results = order.map(pid => ({ pid, name: nm(pid), color: P[pid].color, cls: P[pid].cls, place: P[pid].place, kills: P[pid].kills, ukills: P[pid].ukills, castles: P[pid].castles,
-    points: Math.round((placeOf(pid) + (hillTop.includes(pid) ? HILL_PTS : 0)) * W8) + (treach[pid] || 0) * TREACHERY_PTS, pts: ptsBreak(pid), ...(treach[pid] ? { treachery: treach[pid] } : {}), ...(P[pid].bcastles ? { bcastles: P[pid].bcastles } : {}), ...(P[pid].loneMax ? { lone: P[pid].loneMax } : {}), ...(surv(pid) ? { survivor: 1 } : {}), ...(hillTop.includes(pid) ? { hill: 1 } : {}), fellAt: P[pid].elimT, gold: Math.round(P[pid].gold), ...(BOARD2 ? board(pid) : {}) })).sort((a, b) => a.place - b.place);
+    points: Math.round((placeOf(pid) + (hillTop.includes(pid) ? HILL_PTS : 0)) * W8) + (betrayPts[pid] || 0), pts: ptsBreak(pid), ...(treach[pid] ? { treachery: treach[pid] } : {}), ...(P[pid].bcastles ? { bcastles: P[pid].bcastles } : {}), ...(P[pid].loneMax ? { lone: P[pid].loneMax } : {}), ...(surv(pid) ? { survivor: 1 } : {}), ...(hillTop.includes(pid) ? { hill: 1 } : {}), fellAt: P[pid].elimT, gold: Math.round(P[pid].gold), ...(BOARD2 ? board(pid) : {}) })).sort((a, b) => a.place - b.place);
   const TEL_COST = { footman: 50, bowman: 70, knight: 120, healer: 100, raider: 110, mage: 140, sniper: 160, ram: 240, cart: 200, catapult: 220 }; // telemetry keeps the prices from before 15 Nov 2026 so recorded battles replay identically
   const invest = (type, lvl) => { const c = TEL_COST[type] ?? UNITS[type].cost; let g = c; for (let l = 1; l < lvl; l++) g += Math.round(c * .5 * l); return g; };
   const tel = { duration: Math.min(t, SV ? SD_AT + SD_COUNT + SD_LEN : TMAX),
@@ -1458,7 +1490,16 @@ function runBattle(plans, seed, opts = {}) {
     return { mvp: { pid: mv, pts: results.find(r => r.pid === mv).points }, hkills: { pid: mhk, n: P[mhk].kills }, ukills: { pid: muk, n: P[muk].ukills }, spoils: { pid: sp, g: Math.round(P[sp].gold) } }; })();
   // hero progress for the week: levels gained today (capped), and the experience carried into tomorrow
   const lvlOut = {}; ents.filter(e => e.kind === "champ").forEach(e => { lvlOut[e.pid] = { from: e.lvl0, gain: e.gains, xp: Math.max(0, Math.min(Math.round(e.xp), xpNeedX(e.heroLvl) - 1)) }; });
-  const pairsEnd = BV ? (finalDay ? [] : pact0.filter(k => !feudsNew.has(k))) // pacts last until a betrayal or a break ends them, even if a castle fell
+  // Shatter the entire alliance whenever any betrayal occurs inside it: betrayed allies must form a new alliance to regroup
+  const shattered = new Set();
+  if (feudsNew.size) {
+    const adj0 = {};
+    pact0.forEach(k => { const [a, b] = k.split("|"); (adj0[a] = adj0[a] || new Set()).add(b); (adj0[b] = adj0[b] || new Set()).add(a); });
+    const q = [];
+    feudsNew.forEach(k => k.split("|").forEach(u => { if (!shattered.has(u)) { shattered.add(u); q.push(u); } }));
+    while (q.length) { const x = q.shift(); (adj0[x] || []).forEach(y => { if (!shattered.has(y)) { shattered.add(y); q.push(y); } }); }
+  }
+  const pairsEnd = BV ? (finalDay ? [] : pact0.filter(k => !feudsNew.has(k) && !k.split("|").some(u => shattered.has(u))))
     : []; if (!BV) order.forEach(a => order.forEach(b => { if (a < b && P[a].alive && P[b].alive && P[a].pacts.has(b)) pairsEnd.push(a + "|" + b); }));
   const trapsUsed = traps.filter(tr => tr.used && !tr.ranger).map(tr => tr.pid + "|" + Math.round(tr.y - .5) + "," + Math.round(tr.x - .5));
   order.forEach(pid => { const c = P[pid].castle; st(pid).castleEnd = c && c.maxhp ? Math.max(0, c.hp) / c.maxhp : 0; });
