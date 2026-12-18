@@ -782,3 +782,34 @@ test("combat priority: Enemy castle is selectable for hero/melee/ranged (not hea
   assert.ok(r.diff, "prioritising Enemy castle must change battle outcomes");
   assert.ok(r.reach[0] <= 1.2 && r.reach[1] <= 1.5, "tightened siege and third-party reach constants");
 });
+
+test("retreating ranged hero on Hero Hunt never deadlocks at castle without healing or fighting", () => {
+  const r = JSON.parse(sim.run(`(() => {
+    const CL = ["warrior", "mage", "rogue", "archer", "shaman"];
+    const day = 5, N = 8, L = seatLayout(N, true);
+    const ids = [...Array(N)].map((_, k) => "g16b" + k);
+    const plans = ids.map((uid, i) => {
+      const zone = zoneFor(L.castles[i], L.N, L.castles, L.v2), lvl = Math.min(15, 1 + 2 * (day - 1));
+      const p = lordBotPlan({ uid, cls: i === 0 ? "archer" : CL[(16 + i) % 5], i, ids, L, zone, dayNo: day, lvl, v2: true, v3: true, fair: true, pick: true, ranks: {}, sup: true, defV2: true });
+      if (i === 0) { p.armyPlan = "hunt"; p.targets = [ids[1], ids[2], ids[3]]; p.stance = "balanced"; p.fallback = "none"; p.tree = { "1.0": 3, "1.1": 3, "1.2": 2, "1.3": 2, "1.5": 1 }; }
+      return Object.assign(p, { pid: uid, name: uid, color: "#2f5fa8", castle: L.castles[i], level: lvl, trapV2: true, sdV2: true, wallV2: true, engV2: true, ordV2: true, skV2: true, waveV2: true, waveV3: true, waveV4: true, balV5: true, itemV5: true, itemV6: true, shellV2: true, survV1: true, siegeV1: true });
+    });
+    const res = runBattle(plans, 5000 + 16 * 31 + day, { N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: day, fast: false });
+    const hMeta = res.meta.find(m => m.pid === ids[0] && m.kind === "champ");
+    const hIdx = res.meta.indexOf(hMeta), cPos = L.castles[0];
+    const atkTimes = new Set(res.events.filter(ev => ev.ty === "atk" && ev.id === hMeta.id).map(ev => Math.floor(ev.t)));
+    let stuck = 0, maxStuck = 0, lx = null, ly = null, lhp = null;
+    for (const f of res.frames) {
+      const b = hIdx * 4, x = f.d[b], y = f.d[b + 1], hp = f.d[b + 2], dead = !!(f.d[b + 3] & 1);
+      if (dead) { stuck = 0; lx = null; lhp = null; continue; }
+      const atCastle = Math.hypot(x - (cPos[1] + 0.5), y - (cPos[0] + 0.5)) < 2.2;
+      const moved = lx !== null && Math.hypot(x - lx, y - ly) > 0.08;
+      const healed = lhp !== null && hp > lhp + 1;
+      if (atCastle && !moved && !healed && !atkTimes.has(Math.floor(f.t))) { stuck++; if (stuck > maxStuck) maxStuck = stuck; }
+      else stuck = 0;
+      lx = x; ly = y; lhp = hp;
+    }
+    return JSON.stringify({ maxStuckSec: +(maxStuck * FRAME_DT).toFixed(1) });
+  })()`));
+  assert.ok(r.maxStuckSec < 12, `Archer hero stuck at castle without healing or attacking for ${r.maxStuckSec}s`);
+});

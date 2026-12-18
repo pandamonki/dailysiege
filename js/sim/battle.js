@@ -1226,7 +1226,7 @@ function runBattle(plans, seed, opts = {}) {
     }
     // falling back to heal: every stance retreats when hurt enough, then returns to the fight
     if (p.ordV2 && (e.kind === "unit" || (e.kind === "champ" && !e.retreating)) && !e.noRetreat && !e.cart && !e.ram && !e.cat && e.order !== "guard" && p.fallbackUntil > t && p.castle && p.castle.hp > 0) { // orders v2: the whole army falls back home and defends it
-      const home = p.castle, foe = minBy(enemiesNear(e, home.x, home.y, 5.5), x => d(x, e));
+      const home = p.castle, foe = minBy(enemiesNear(e, home.x, home.y, 6), x => d(x, e));
       if (foe && d(e, home) <= 6.5) { e.tgt = foe; e.rt = .6; } else { if (d(e, home) > 1.8) moveToward(e, home.x, home.y - .9, 1.5); if (e.kind === "champ") tryAbilities(e); return; }
     }
     const stand = HV3 && e.kind === "champ" && kit.standGround(e);
@@ -1234,15 +1234,18 @@ function runBattle(plans, seed, opts = {}) {
     if (!stand && (e.kind === "champ" || e.kind === "unit") && !e.noRetreat && !(p.ordV2 && e.kind === "unit")) { // orders v2: only the hero falls back to heal (when its stance says); soldiers fight on
       const thr = RETREAT_AT[p.stance] ?? .45;
       const left = e.kind === "champ" ? 2 : 1; // soldiers fall back once, champions twice; after that they fight to the end
-      if (!e.retreating && (e.retreats || 0) < left && ((e.hp / e.maxhp < thr && (!V4 || t - e.hitT < HIT_WINDOW)) || (!p.ordV2 && p.fallbackUntil > t))) { e.retreating = true; e.retreats = (e.retreats || 0) + 1; e.tgt = null; }
+      const castleThreat = !!(p.ordV2 && e.kind === "champ" && p.castle && p.castle.hp > 0 && ((p.castleHitT > 0 && t - p.castleHitT <= 3) || enemiesNear(e, p.castle.x, p.castle.y, 4.5).length > 0));
+      if (!e.retreating && !castleThreat && (e.retreats || 0) < left && ((e.hp / e.maxhp < thr && (!V4 || t - e.hitT < HIT_WINDOW)) || (!p.ordV2 && p.fallbackUntil > t))) { e.retreating = true; e.retreatSince = t; e.retreats = (e.retreats || 0) + 1; e.tgt = null; }
       if (e.retreating) {
-        if (e.hp / e.maxhp >= (V4 ? BACK_AT : .8) && !(!p.ordV2 && p.fallbackUntil > t)) e.retreating = false;
+        if ((e.hp / e.maxhp >= (V4 ? BACK_AT : .8) && !(!p.ordV2 && p.fallbackUntil > t)) || (castleThreat && d(e, p.castle) <= 6) || (p.ordV2 && e.kind === "champ" && e.retreatSince != null && t - e.retreatSince > 18)) e.retreating = false;
         else {
           const atHome = d(e, p.castle) < 1.8;
           if (!atHome) { setFx(e, "slow", .2, .45); moveToward(e, p.castle.x, p.castle.y - .9, 1); }
           else if (e.kind === "unit") heal(e, e.maxhp * .1 * DT, true);
-          const th = atHome ? minBy(enemiesNear(e, e.x, e.y, e.range + .2), x => d(x, e)) : null;
-          if (!th) { if (e.kind === "champ") tryAbilities(e); return; }
+          // while resting at home to heal, ignore enemies that aren't attacking the hero so ranged heroes don't reset their 2s home-heal wait
+          const th = atHome ? minBy(enemiesNear(e, e.x, e.y, p.ordV2 && e.kind === "champ" ? 2.2 : e.range + .2).filter(x => !p.ordV2 || e.kind !== "champ" || x.tgt === e), x => d(x, e)) : null;
+          if (!th) { if (e.kind === "champ" && !(p.ordV2 && atHome)) tryAbilities(e); return; }
+          if (p.ordV2 && e.kind === "champ") e.retreating = false;
           e.tgt = th; e.rt = .6;
         }
       }

@@ -340,6 +340,12 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.42.4: retreating ranged hero & castle defence fix", date: "19 Dec", size: "small",
+    small: [
+      "Fixed ranged heroes (such as Archer on Hero Hunt) getting stuck at their castle when retreating to heal because shooting distant enemies kept resetting their 2-second home-heal timer.",
+      "Heroes now prioritise defending their castle over resting to heal whenever the keep is under attack, and only rest to heal once the castle is safe.",
+      "Aligned castle-defence fallback target radius with the alert radius so returning heroes engage invaders cleanly instead of pausing near the keep.",
+    ] },
   { v: "v1.42.3: mobile layout & admin portal fixes", date: "19 Dec", size: "small",
     small: [
       "Fixed the bottom unit strip and Reset Plan button overlapping the sealed orders command dock on mobile and tablet screens.",
