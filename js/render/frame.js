@@ -21,12 +21,12 @@ function draw(t) {
     if (Math.abs(camTarget.z - cam.z) < .002 && Math.abs(camTarget.x - cam.x) < .5 && Math.abs(camTarget.y - cam.y) < .5) { Object.assign(cam, camTarget); camTarget = null; }
     clampCam();
   }
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = "#1c2e16"; ctx.fillRect(0, 0, cvs.width, cvs.height);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = festiveMapNow() ? "#1b2b3b" : "#1c2e16"; ctx.fillRect(0, 0, cvs.width, cvs.height);
   const k = dpr * cam.z; ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
   ctx.imageSmoothingEnabled = true; ctx.drawImage(bg, 0, 0, W, W);
   if (!(mode === "replay" && replay)) drawCentreRing(t, null);
   drawFlag(ctx, MID, MID + ts * .1, ts * .55, ts * .95, "#c9962f", t);
-  if (mode === "replay" && replay) { drawReplay(t); drawSuddenOverlay(); drawLastAllyOverlay(); if (replay.reel) drawReel(); if (replay.cine) drawBetrayBanner(replay.cine); return; }
+  if (mode === "replay" && replay) { drawReplay(t); drawSuddenOverlay(); drawLastAllyOverlay(); if (replay.reel) drawReel(); if (replay.cine) drawBetrayBanner(replay.cine); if (festiveMapNow()) drawSnowfall(t); return; }
   const lift = sel;
   if (WALL_BUILD && !lift) { const pulse = .25 + Math.sin(t * 5) * .12; // wall building: every tile a new fence could go on glows
     zoneSet.forEach(k => { const [r, q] = k.split(",").map(Number); if (!wallFree(r, q, WALL_BUILD.dir, null)) return; ctx.fillStyle = `rgba(255,224,130,${pulse})`; ctx.fillRect(q * ts + 2, r * ts + 2, ts - 4, ts - 4); }); }
@@ -44,6 +44,11 @@ function draw(t) {
   const bd = typeof lordBadges === "function" ? lordBadges : () => null;
   RIVALS.forEach(rv => items.push([rv.pos[0], () => drawCastle(rv.pos[0], rv.pos[1], rv.color, t, rivalLabel(rv), S.lists ? (bucketOf(rv.id) === "neutral" ? null : bucketOf(rv.id)) : null, null, rv.banner, rv.ctier || 1, bountyRank(rv.id), bd(rv.id))]));
   items.push([CASTLE[0], () => drawCastle(CASTLE[0], CASTLE[1], MY_COLOR, t, isLive() ? MY_NAME : "You", null, null, S.banner, S.castle || 1, bountyRank(isLive() ? LIVE.uid : "you"), bd(isLive() ? LIVE.uid : "you"))]);
+  if (typeof SANTA_BOSS !== "undefined" && SANTA_BOSS) items.push([CENTRE + .15, () => {
+    const selS = psel && psel.t === "santa";
+    if (selS) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.beginPath(); ctx.ellipse(MID, MID + ts * .22, ts * .46, ts * .2, 0, 0, 7); ctx.stroke(); }
+    drawSprite("santa", "#d62828", MID, MID + ts * .25, 1.25);
+  }]);
   if (!seeArmies() && isLive()) { // before the first battle every lord's hero stands guard beside their castle (yours too, until you place it yourself)
     const guard = (r, q, key, color) => { const dr = r < CENTRE ? 1 : -1, dq = q < CENTRE ? 1 : -1; items.push([r + dr + .1, () => drawFigure(key, color, r + dr, q + dq, true, 1, false, t, {})]); };
     RIVALS.forEach(rv => { if (rv.cls && CLASSES[rv.cls]) guard(rv.pos[0], rv.pos[1], "c-" + rv.cls, rv.color); });
@@ -66,6 +71,19 @@ function draw(t) {
     })]);
   });
   items.sort((a, b) => a[0] - b[0]).forEach(([, fn]) => fn());
+  if (festiveMapNow()) drawSnowfall(t);
+}
+function drawSnowfall(t) {
+  ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (let i = 0; i < 42; i++) {
+    const sp = 14 + (i % 5) * 6, r = 1.2 + (i % 3) * .7;
+    const bx = hash(i, 1, 91) * vw, by = hash(i, 2, 97) * vh;
+    const x = ((bx + t * (5 + (i % 4) * 2) + Math.sin(t * (.7 + (i % 3) * .25) + i) * 14) % (vw + 16) + (vw + 16)) % (vw + 16) - 8;
+    const y = ((by + t * sp) % (vh + 16) + (vh + 16)) % (vh + 16) - 8;
+    ctx.fillStyle = `rgba(255,255,255,${(.32 + (i % 4) * .1).toFixed(2)})`;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  }
+  ctx.restore();
 }
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 function loop(ms) { tickReplay(ms); draw(still ? 0 : ms / 1000); requestAnimationFrame(loop); }

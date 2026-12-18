@@ -76,7 +76,7 @@ function drawReplay(t) {
     const b = k * 4; if (b >= f0.d.length) return;
     let x = f0.d[b], y = f0.d[b + 1]; const hp = f0.d[b + 2], fl = f0.d[b + 3];
     if (f1.d.length > b && !(f1.d[b + 3] & 1)) { const x1 = f1.d[b], y1 = f1.d[b + 1]; if (Math.hypot(x1 - x, y1 - y) < 1.5) { x += (x1 - x) * a; y += (y1 - y) * a; } }
-    const color = R.colors[m.pid], maxhp = m.kind === "champ" ? Math.max(heroLiveStats(k, m, time).maxhp, hp) : m.maxhp, frac = hp / maxhp, fr = friendly(m.pid);
+    const color = R.colors[m.pid] || (m.pid === "neutral" ? "#d62828" : "#888888"), maxhp = m.kind === "champ" ? Math.max(heroLiveStats(k, m, time).maxhp, hp) : m.maxhp, frac = hp / maxhp, fr = friendly(m.pid);
     if (m.kind === "castle") { if (replay.sel === k) items.push([m.tile[0] - .01, () => { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .08; ctx.strokeRect(m.tile[1] * ts + 2, m.tile[0] * ts - ts * .3, ts - 4, ts * 1.25); }]);
       items.push([m.tile[0], () => { drawCastle(m.tile[0], m.tile[1], color, t, R.names[m.pid], null, { frac, dead: fl & 1, friendly: fr, waves: wv ? waveStatus(wv, m.pid, frac, time) : null }, m.banner, m.ctier, typeof lordBadges === "function" ? lordBadges(m.pid) : null);
         if (!(fl & 1)) drawTeamCrest(R, m.pid, (m.tile[1] + .5) * ts, (m.tile[0] + .88) * ts - ts * 2.1, ts * .8, time); }]); return; }
@@ -99,7 +99,7 @@ function drawReplay(t) {
         if (m.champ && m.items) { drawHeroAuras(ctx, cx, by, ts, t, m.items, k); drawHeroOrbs(ctx, cx, by, ts, t, m.items, k, true); }
         if (fl & 4) glow(cx, by - ts * .5, ts * .7, ts * .8, "#ffe082", .7);
         if (pose.flash) glow(cx, by - ts * .5, ts * .6, ts * .7, pose.flash, .6);
-        top = drawSprite(m.key, color, cx, by, (m.champ ? 1.15 : .95) * (m.champ ? avatarScale(k, time) : 1), m.champ ? Object.assign({}, pose, { aura: color }) : m.merc ? Object.assign({}, pose, { aura: "#ffd24a" }) : pose);
+        top = drawSprite(m.key, color, cx, by, (m.kind === "boss" ? 1.25 : m.champ ? 1.15 : .95) * (m.champ ? avatarScale(k, time) : 1), m.champ ? Object.assign({}, pose, { aura: color }) : m.merc ? Object.assign({}, pose, { aura: "#ffd24a" }) : pose);
       }
       if (m.champ && m.items) drawHeroOrbs(ctx, cx, by, ts, t, m.items, k, false);
       if (fl & 16) { ctx.fillStyle = "rgba(140,200,255,.35)"; ctx.beginPath(); ctx.ellipse(cx, by - ts * .4, ts * .3, ts * .45, 0, 0, 7); ctx.fill(); }
@@ -109,6 +109,7 @@ function drawReplay(t) {
       if (m.champ) drawTeamCrest(R, m.pid, cx, yb - ts * .33 - ts * .26, ts * .44, time);
       if (m.merc) mercTag(cx, yb - ts * .03, t); // a gold coin floating over the head, so hired swords never pass for heroes
       if (m.champ) nameTag(cx, yb - ts * .02, R.names[m.pid], color, (m.lvl || 1) + ((atkIndex(), replay.lvlEv.get(k)) || []).filter(e => e.t <= time).length);
+      if (m.kind === "boss") nameTag(cx, yb - ts * .02, "Santa", color, null);
       if (replay.sel === k) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .07; ctx.beginPath(); ctx.ellipse(cx, by - ts * .05, ts * .44, ts * .17, 0, 0, 7); ctx.stroke(); }
       if (fl & 2) { ctx.fillStyle = "#ffe082"; for (let s = 0; s < 3; s++) { const an = t * 5 + s * 2.1; ctx.beginPath(); ctx.arc(cx + Math.cos(an) * ts * .22, yb - ts * .1 + Math.sin(an) * ts * .06, ts * .045, 0, 7); ctx.fill(); } }
       ctx.restore();

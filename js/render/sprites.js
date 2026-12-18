@@ -27,6 +27,7 @@ const SPECS = {
   sniper:      { a: "#7a5a32", b: YOU_COLOR, hc: "#8a4a22", head: "dwarf", weapon: "rifle" },
   guard:       { a: "#5d6672", b: "#e2b33c", sh: "#e2b33c", head: "greathelm", weapon: "swordshield" },
   militia:     { a: "#8a7d66", b: YOU_COLOR, sh: YOU_COLOR, hc: "#6b5a40", head: "cap", weapon: "swordshield" },
+  santa:       { santa: 1, a: "#d62828", b: "#f4f2ec" },
 };
 const SW = 16, SH = 20, OX = 1, OY = 3;
 function buildSprite(sp, pose = "") {
@@ -57,6 +58,15 @@ function buildSprite(sp, pose = "") {
     else if (ap === 2) { for (let i = 0; i < 6; i++) P(7 + i, 7 - i, "l"); R(12, 0, 14, 1, "bt"); }
     else { for (let i = 0; i < 6; i++) P(6 + i, 7 - i, "l"); R(11, 0, 13, 1, "bt"); P(12, 0, "m"); }
     DY = 0; R(2, 11, 4, 14, "bt"); R(11, 11, 13, 14, "bt"); if (wf >= 0 && odd) { P(2, 12, "m"); P(4, 13, "m"); P(11, 12, "m"); P(13, 13, "m"); } else { R(3, 12, 3, 13, "m"); R(12, 12, 12, 13, "m"); }
+  } else if (sp.santa) { // armored Santa boss guarding the hill with white beard, gift sack and candy-cane war-staff
+    DY = contact ? 1 : 0;
+    R(4, 13, 6, 15, "bt"); R(8, 13, 10, 15, "bt");
+    R(3, 7, 11, 13, "#d62828"); R(3, 12, 11, 12, "#f4f2ec"); R(3, 10, 11, 10, "bt"); R(6, 10, 8, 10, "g"); // red coat, fur trim, gold buckle
+    R(4, 2, 10, 6, "s"); P(5, 4, "e"); P(9, 4, "e"); R(4, 5, 10, 8, "#f4f2ec"); R(5, 9, 9, 9, "#f4f2ec"); // full white beard
+    R(3, 1, 11, 2, "#f4f2ec"); R(4, -1, 10, 0, "#d62828"); R(5, -2, 8, -2, "#d62828"); P(10, 0, "#f4f2ec"); P(11, 1, "#f4f2ec"); // Santa hat
+    R(0, 6, 2, 10, "w"); P(1, 5, "g"); P(2, 6, "#58b85c"); // loot sack on left shoulder
+    const up = ap === 1 ? -2 : 0;
+    R(12, 1 + up, 12, 13 + up, "#f4f2ec"); P(12, 2 + up, "#d62828"); P(12, 5 + up, "#d62828"); P(12, 8 + up, "#d62828"); P(12, 11 + up, "#d62828"); P(13, 1 + up, "#d62828"); P(13, 2 + up, "#f4f2ec"); // candy-cane staff
   } else if (sp.cart) { // a powder cart: wheels, a barrel in the owner's colour and a lit fuse
     if (odd) DY = -1;
     R(1, 12, 14, 13, "w"); R(2, 6, 12, 11, "a"); R(2, 8, 12, 8, "b"); R(2, 6, 12, 6, "bt"); R(2, 11, 12, 11, "bt");
@@ -85,6 +95,13 @@ function buildSprite(sp, pose = "") {
     case "dwarf": R(4, 1, 9, 2, "m"); R(4, 5, 9, 8, "hc"); R(5, 4, 8, 4, "s"); P(5, 4, "e"); P(8, 4, "e"); break;
     case "cap": R(4, 1, 9, 2, "hc"); P(10, 2, "hc"); P(9, 0, "fe"); P(10, -1, "fe"); break;
     case "band": R(4, 2, 9, 2, "hc"); P(10, 3, "hc"); P(11, 4, "hc"); if (sp.feathers) { P(3, 1, "fe"); P(3, 0, "fe"); P(2, -1, "fe"); } break;
+  }
+  // Seasonal temporary Christmas hat sitting neatly on top of every hero sprite
+  if (sp.isHero && typeof FESTIVE_HATS !== "undefined" && FESTIVE_HATS) {
+    const hy = sp.head === "wizard" ? -2 : 0;
+    R(4, hy, 9, hy, "#f4f2ec"); // white fur trim
+    R(4, hy - 1, 9, hy - 1, "#d62828"); R(5, hy - 2, 8, hy - 2, "#d62828"); R(6, hy - 3, 8, hy - 3, "#d62828");
+    P(9, hy - 2, "#d62828"); P(10, hy - 1, "#f4f2ec"); // drooping tip + white pom-pom
   }
   // weapons (wind-up and strike poses for the attack animation)
   switch (sp.weapon) {
@@ -194,6 +211,7 @@ function spr(key, color = YOU_COLOR, pose = "") {
   if (!SPR[id]) {
     const sp = { ...SPECS[key] };
     if (key.startsWith("c-")) { // heroes wear two tones of the lord's colour: the bright colour for trim, sashes and shields, a dark shade for the outfit
+      sp.isHero = true;
       const dark = mixHex(color, "#000000", key === "c-rogue" ? .78 : .45), darker = mixHex(color, "#000000", key === "c-rogue" ? .86 : .58), bright = mixHex(color, "#ffffff", .12);
       sp.b = bright; sp.a = dark; if ("sh" in sp) sp.sh = bright; if (sp.hc) sp.hc = darker;
       if (key === "c-shaman") { sp.hc = bright; sp.sash = 1; }

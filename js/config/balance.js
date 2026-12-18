@@ -9,6 +9,9 @@ const slotCost = n => SLOT_COSTS[Math.min(n, SLOT_COSTS.length - 1)];
 // day (the game's clock runs testSkew days ahead of the calendar; the normal schedule carries on from there). Off: the button is
 // hidden and the server refuses it.
 const TEST_MODE = false;
+const FESTIVE_HATS = true; // seasonal Christmas hats overlay on all hero sprites
+const FESTIVE_MAP = true;  // seasonal Christmas snowy map and festive trees visual
+const SANTA_BOSS = true;   // neutral Santa boss guarding the central hill
 const DAY_MS = 864e5;
 let SUPPLY_V2_FROM = "2026-11-16"; const supplyV2For = d => String(d) >= SUPPLY_V2_FROM;
 const FIELD_MAX = 6, WAVE_UNLOCK_COSTS = [60, 100, 150];

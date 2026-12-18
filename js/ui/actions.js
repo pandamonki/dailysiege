@@ -152,6 +152,11 @@ const A = {
     enterPractice(); home(); sheet = null; render(); setTimeout(() => startWizard(true), 300); toast("A new game begins on day 1."); },
   nextday: () => { if (isLive()) return; if (DAY >= 7) { S.pWarEnd = true; sheet = null; openWarEnd(true); return; }
     const inc = baseIncome(DAY) + CASTLE_INCOME[ctNow() - 1] + ((LASTP && LASTP.gold && LASTP.gold.you) || 0);
+    if (LASTP && LASTP.santaKill && LASTP.santaKill.pid === "you" && LASTP.santaKill.item && ITEMS[LASTP.santaKill.item]) {
+      const skIt = LASTP.santaKill.item;
+      if (S.items.length < ITEM_SLOTS && !S.items.includes(skIt)) S.items.push(skIt);
+      else S.gold += itemCost(skIt);
+    }
     if (LASTP) { if ((LASTP.ults || []).includes("you")) S.ultLast = DAY; if (LASTP.blessed) S.blessDone = DAY; } S.ultArm = false; S.contract = null; S.gold += inc; S.gain = inc; if (LASTP && LASTP.mercs) { ensureDip(); S.mercHist[DAY] = LASTP.mercs; Object.values(LASTP.mercs).forEach(h => { if (h.pid === "you") S.gold -= h.gold; }); } S.bids = {}; { const mg = lvlV2Now() ? MIN_GAIN_V2 : MIN_GAIN, g = LASTP && LASTP.gain && LASTP.gain.you != null ? LASTP.gain.you : mg; S.lvl = Math.min(Math.max(MAX_HERO_LVL, heroMaxLvl(heroV3Now(), lvlV2Now())), (S.lvl || DAY) + Math.max(mg, g)); S.xp = (LASTP && LASTP.xp && LASTP.xp.you) || 0; } DAY++; pickReset(); S.locked = false; S.phase = "muster"; S.offers = Object.fromEntries(Object.entries(S.offers || {}).filter(([, o]) => o.day === DAY - 1)); S.replies = {}; S.owned.forEach(u => { u.hp = 1; });
     S.owned.forEach(u => { if (UNITS[u.type].cool) { if (placedAt(u.id)) { u.cool = UNITS[u.type].cool; delete S.place[placedAt(u.id)]; } else u.cool = Math.max(0, (u.cool || 0) - 1); } });
     LASTP = null;
@@ -264,6 +269,7 @@ const A = {
     else if (v === "hero") open("champ", "champ"); else if (v === "deploy") sheet = { type: "castle", tab: "deployment", grp: "army" }; else if (v === "castle") sheet = { type: "castle", tab: "keep", grp: "base" }; else if (v === "camp") sheet = { type: "camp" }; else if (v === "map") { S.phase = "muster"; sheet = null; } },
   cxpick: v => { if (S.locked || (isLive() && LIVE.readOnly)) return; S.contract = v && myOffers().includes(v) ? v : null; if (S.contract) toast("Contract taken. Seal your orders to keep it."); },
   opencamp: () => { if (typeof markTavernOpenSeen === "function") markTavernOpenSeen(); sel = null; sheet = { type: "camp", tab: "betting" }; },
+  santafocus: () => { if (typeof markSantaEventSeen === "function") markSantaEventSeen(); sel = null; sheet = null; psel = { t: "santa" }; const z = Math.max(cam.z, 1.35); camTarget = { x: MID - vw / 2 / z, y: MID - vh * .45 / z, z }; },
   tvtab: v => { if (sheet && sheet.type === "camp") { sheet.tab = v === "mercs" ? "mercs" : "betting"; sheet.news = false; } },
   bmkt: v => { if (sheet && sheet.type === "camp" && BET_MARKETS[v]) sheet.bm = v; },
   bpick: (v, k) => { if (sheet && sheet.type === "camp" && BET_MARKETS[k] && v) { (sheet.bpick || (sheet.bpick = {}))[k] = v; } },

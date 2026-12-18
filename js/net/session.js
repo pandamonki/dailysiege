@@ -53,6 +53,13 @@ function payDays(ck) { // base pay once per day; spoils, catch-up, gold transfer
         if (b.rapier.from === LIVE.uid) S.items = (S.items || []).filter(k => k !== "rapier");
         if (b.rapier.to === LIVE.uid && !(S.items || []).includes("rapier")) { S.items = S.items || []; if (S.items.length >= ITEM_SLOTS) { const gone = S.items.shift(); S.gold += Math.floor(itemCost(gone) / 2); } S.items.push("rapier"); }
       }
+      if (b.santaKill && b.santaKill.pid === LIVE.uid && b.santaKill.item && ITEMS[b.santaKill.item]) {
+        const skIt = b.santaKill.item; S.items = S.items || [];
+        if (S.items.length < ITEM_SLOTS && !S.items.includes(skIt)) {
+          S.items.push(skIt);
+          if (S.daySnap && S.daySnap._tag === S.day && !(S.daySnap.items || []).includes(skIt)) S.daySnap.items = (S.daySnap.items || []).concat(skIt);
+        } else S.gold += itemCost(skIt);
+      }
       S.owned.forEach(u => { u.hp = 1; });
       S.owned.forEach(u => { if (UNITS[u.type].cool) { if (mine && mine[u.id] !== undefined) { u.cool = UNITS[u.type].cool; const k = placedAt(u.id); if (k) delete S.place[k]; } else u.cool = Math.max(0, (u.cool || 0) - 1); } });
       S.paid[d] = 2;

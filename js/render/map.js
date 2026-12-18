@@ -30,17 +30,82 @@ function terrainSprite(key, w, h, draw, edge) { // draw(px(x,y,col), rect(x,y,w,
     if ([[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].some(([a, b]) => a >= 0 && b >= 0 && a < w && b < h && d[(b * w + a) * 4 + 3] > 200)) { const i = (y * w + x) * 4; const ec = edge === undefined ? [30, 52, 26, 170] : edge; if (!ec) continue; out.data[i] = ec[0]; out.data[i + 1] = ec[1]; out.data[i + 2] = ec[2]; out.data[i + 3] = ec[3]; } }
   g.putImageData(out, 0, 0); return (TERRAIN_SPR[key] = cv);
 }
+const festiveMapNow = () => typeof FESTIVE_MAP !== "undefined" && FESTIVE_MAP;
 const GR = { pine: ["#16361c", "#1f4a26", "#2b6130", "#3c7a3a", "#5c9a4a"], oak: ["#235628", "#2f7234", "#43903d", "#62ae4c", "#93cc62"] };
+const GR_XMAS = { pine: ["#0f2a1c", "#173f29", "#215838", "#2e7348", "#48905f"], oak: ["#123122", "#1a4830", "#266341", "#357e53", "#529b6b"] };
+const XMAS_EDGE = [20, 40, 54, 185];
 function pineSprite(v) { // three layered tiers, lit from the top left
-  return terrainSprite("pine" + v, 13, 19, (px, rect) => {
-    const pal = GR.pine; rect(6, 16, 2, 3, "#4a2f17"); rect(6, 16, 1, 3, "#6e4824");
-    [[1, 7, 4], [5, 12, 4], [9, 16, 3]].forEach(([y0, y1, hw0], t) => { const hw1 = hw0 + 2 + (v % 2);
+  const xmas = festiveMapNow();
+  return terrainSprite((xmas ? "xpine" : "pine") + v, 13, 19, (px, rect) => {
+    const pal = xmas ? GR_XMAS.pine : GR.pine; rect(6, 16, 2, 3, "#4a2f17"); rect(6, 16, 1, 3, "#6e4824");
+    const tiers = [[1, 7, 4], [5, 12, 4], [9, 16, 3]];
+    tiers.forEach(([y0, y1, hw0], t) => { const hw1 = hw0 + 2 + (v % 2);
       for (let y = y0; y <= y1; y++) { const f = (y - y0) / (y1 - y0), hw = Math.round(.5 + (hw1 - .5) * f);
         for (let x = -hw; x <= hw; x++) { const lit = x < -hw * .2 ? 3 : x > hw * .35 ? 1 : 2, j = hash(x + t * 7, y + v * 13, 5), k = Math.max(0, Math.min(4, lit + (j > .96 ? 1 : j < .03 ? -1 : 0) + (y === y1 ? -1 : 0)));
           px(6 + x, y, pal[k]); } } });
-  });
+    if (xmas) {
+      tiers.forEach(([y0, y1, hw0], t) => {
+        const hw1 = hw0 + 2 + (v % 2);
+        for (let y = y0; y <= y1; y++) {
+          const f = (y - y0) / (y1 - y0), hw = Math.round(.5 + (hw1 - .5) * f);
+          const snowLine = v === 1 ? (y <= y0 + 2 || (y === y1 - 1 && (t + y) % 2 === 0)) : (y <= y0 + 1);
+          if (snowLine) {
+            for (let x = -hw; x <= Math.min(hw, Math.round(hw * .55)); x++) {
+              if (hash(x + t * 5, y + v * 11, 29) > (v === 1 ? .18 : .32)) px(6 + x, y, x < 0 ? "#f2f7fc" : "#d0e2f0");
+            }
+          }
+          if (y === y1 && hw >= 2) { px(6 - hw, y, "#e6f0f8"); px(6 + hw, y, "#c5d9ea"); }
+        }
+      });
+      if (v === 0 || v === 2) {
+        px(6, 0, "#fff4b0"); px(6, 1, "#ffd23f"); px(5, 1, "#e8a820"); px(7, 1, "#e8a820");
+        const baubles = v === 0
+          ? [[5, 5, "#e63946"], [7, 6, "#ffd166"], [4, 10, "#72d6ff"], [8, 10, "#e63946"], [6, 13, "#ffd166"], [9, 14, "#e63946"], [3, 14, "#ffd166"]]
+          : [[7, 5, "#ffd166"], [5, 6, "#e63946"], [8, 9, "#72d6ff"], [4, 11, "#e63946"], [7, 12, "#ffd166"], [3, 14, "#72d6ff"], [9, 14, "#e63946"]];
+        baubles.forEach(([bx, by, col]) => px(bx, by, col));
+      } else {
+        px(6, 1, "#f2f7fc"); px(5, 2, "#f2f7fc"); px(7, 2, "#d0e2f0");
+        px(5, 8, "#fff2b2"); px(8, 12, "#fff2b2"); px(4, 13, "#e63946");
+      }
+    }
+  }, xmas ? XMAS_EDGE : undefined);
 }
-function oakSprite(v) { // a round canopy of overlapping blobs with a highlight on the upper left
+function oakSprite(v) { // a round canopy of overlapping blobs with a highlight on the upper left (or a grand snow-capped Christmas fir in festive mode)
+  const xmas = festiveMapNow();
+  if (xmas) {
+    return terrainSprite("xoak" + v, 17, 20, (px, rect) => {
+      const pal = GR_XMAS.oak;
+      rect(7, 16, 3, 4, "#4a2f17"); rect(7, 16, 1, 4, "#744e2a"); rect(9, 16, 1, 4, "#311e0e");
+      const tiers = [[2, 7, 3, 5], [5, 11, 4, 6], [9, 14, 5, 7], [12, 16, 5, 7]];
+      tiers.forEach(([y0, y1, hw0, hw1], t) => {
+        for (let y = y0; y <= y1; y++) {
+          const f = (y - y0) / Math.max(1, y1 - y0), hw = Math.round(hw0 * .35 + (hw1 - hw0 * .35) * f);
+          for (let x = -hw; x <= hw; x++) {
+            const lit = x < -hw * .2 ? 3 : x > hw * .35 ? 1 : 2, j = hash(x + t * 9, y + v * 17, 7);
+            const k = Math.max(0, Math.min(4, lit + (j > .93 ? 1 : j < .05 ? -1 : 0) + (y === y1 ? -1 : 0)));
+            px(8 + x, y, pal[k]);
+          }
+        }
+      });
+      tiers.forEach(([y0, y1, hw0, hw1], t) => {
+        for (let y = y0; y <= Math.min(y1, y0 + 1); y++) {
+          const f = (y - y0) / Math.max(1, y1 - y0), hw = Math.round(hw0 * .35 + (hw1 - hw0 * .35) * f);
+          for (let x = -hw; x <= Math.round(hw * .6); x++) {
+            if (hash(x + t * 3, y + v * 7, 31) > .24) px(8 + x, y, x <= 0 ? "#f2f7fc" : "#cce0ef");
+          }
+        }
+        px(8 - hw1, y1, "#e8f2fa"); px(8 + hw1, y1, "#c4d8e8");
+      });
+      if (v === 0) {
+        px(8, 0, "#fff5b8"); px(8, 1, "#ffd23f"); px(7, 1, "#f0b429"); px(9, 1, "#f0b429"); px(8, 2, "#ffd23f");
+        [[6, 6], [7, 7], [9, 7], [10, 8], [5, 11], [6, 12], [8, 12], [10, 12], [11, 13]].forEach(([gx, gy]) => px(gx, gy, "#f4cf58"));
+        [[7, 5, "#e63946"], [10, 6, "#72d6ff"], [5, 9, "#e63946"], [9, 10, "#ffd166"], [12, 11, "#e63946"], [4, 14, "#72d6ff"], [7, 14, "#e63946"], [11, 15, "#ffd166"], [13, 15, "#e63946"]].forEach(([bx, by, col]) => px(bx, by, col));
+      } else {
+        px(8, 1, "#f4f8fc"); px(7, 2, "#f4f8fc"); px(8, 2, "#f4f8fc"); px(9, 2, "#d0e2f0");
+        [[6, 6, "#d62828"], [7, 6, "#e63946"], [10, 9, "#d62828"], [11, 9, "#e63946"], [5, 12, "#d62828"], [6, 12, "#e63946"], [9, 14, "#ffd166"], [12, 14, "#e63946"], [4, 15, "#fff2b2"]].forEach(([bx, by, col]) => px(bx, by, col));
+      }
+    }, XMAS_EDGE);
+  }
   return terrainSprite("oak" + v, 17, 20, (px, rect) => {
     const pal = GR.oak; rect(7, 12, 3, 7, "#4a2f17"); rect(7, 12, 1, 7, "#7a5230"); rect(9, 12, 1, 7, "#33200f");
     const blobs = [[8, 7, 5.5], [5, 9, 3.8], [12, 9, 3.8], [7, 4, 3.8], [11, 5, 3.2]].map(([x, y, r]) => [x + (v ? 1 : 0), y, r]);
@@ -54,82 +119,89 @@ const rockSprite = v => terrainSprite("rock" + v, 10, 6, px => { for (let y = 0;
 function pine(c, x, y, s, k) { const sp = pineSprite(Math.floor(k * 3)), u = s / 16; c.imageSmoothingEnabled = false; c.drawImage(sp, Math.round(x - 6.5 * u), Math.round(y - 18 * u), sp.width * u, sp.height * u); }
 function oak(c, x, y, s) { const sp = oakSprite(Math.round(x + y) % 2), u = s / 16; c.imageSmoothingEnabled = false; c.drawImage(sp, Math.round(x - 8.5 * u), Math.round(y - 18 * u), sp.width * u, sp.height * u); }
 // the battleground at the centre of the map: 46 pixels across (about 2.9 tiles), drawn once
-const centreSprite = () => terrainSprite("centre", 46, 46, px => {
-  const C = 22.5, R = 21;
-  for (let y = 0; y < 46; y++) for (let x = 0; x < 46; x++) { const dx = x - C, dy = y - C, d = Math.hypot(dx, dy); if (d > R) continue;
-    if (d > R - 1.3) { px(x, y, "#5e4a2b"); continue; }
-    if (d > R - 2.4) { px(x, y, (x + y) % 3 ? "#8a6f45" : "#7d6440"); continue; }
-    if (Math.abs(d - 11) < .7) { px(x, y, "#8a6f45"); continue; }
-    const row = Math.floor(y / 3), sx = Math.floor((x + (row % 2) * 2) / 4), mortar = y % 3 === 2 || (x + (row % 2) * 2) % 4 === 3;
-    if (mortar) { px(x, y, "#94784c"); continue; }
-    const k = hash(sx, row, 61); px(x, y, k > .66 ? "#c4a674" : k > .33 ? "#b99a68" : "#a8895a"); }
-  // a compass star of pale stones in the middle
-  for (let k = -5; k <= 5; k++) { const a = Math.abs(k) < 2 ? "#e3cf9e" : "#d5bd88"; px(C + k, C, a); px(C, C + k, a); }
-  for (let k = -2; k <= 2; k++) { px(C + k, C + k, "#d5bd88"); px(C + k, C - k, "#d5bd88"); }
-  px(C, C, "#f0e2b8");
-}, null);
+const centreSprite = () => {
+  const xmas = festiveMapNow();
+  return terrainSprite(xmas ? "xcentre" : "centre", 46, 46, px => {
+    const C = 22.5, R = 21;
+    for (let y = 0; y < 46; y++) for (let x = 0; x < 46; x++) { const dx = x - C, dy = y - C, d = Math.hypot(dx, dy); if (d > R) continue;
+      if (d > R - 1.3) { px(x, y, xmas ? "#435364" : "#5e4a2b"); continue; }
+      if (d > R - 2.4) { px(x, y, xmas ? ((x + y) % 3 ? "#8a99a8" : "#cddbe8") : ((x + y) % 3 ? "#8a6f45" : "#7d6440")); continue; }
+      if (Math.abs(d - 11) < .7) { px(x, y, xmas ? "#6b7d8e" : "#8a6f45"); continue; }
+      const row = Math.floor(y / 3), sx = Math.floor((x + (row % 2) * 2) / 4), mortar = y % 3 === 2 || (x + (row % 2) * 2) % 4 === 3;
+      if (mortar) { px(x, y, xmas ? "#cad8e5" : "#94784c"); continue; }
+      const k = hash(sx, row, 61);
+      px(x, y, xmas ? (k > .66 ? "#b6c2ce" : k > .33 ? "#a4b1be" : "#909eab") : (k > .66 ? "#c4a674" : k > .33 ? "#b99a68" : "#a8895a")); }
+    for (let k = -5; k <= 5; k++) { const a = xmas ? (Math.abs(k) < 2 ? "#ffd23f" : Math.abs(k) === 3 ? "#c93b3b" : "#e8f2fa") : (Math.abs(k) < 2 ? "#e3cf9e" : "#d5bd88"); px(C + k, C, a); px(C, C + k, a); }
+    for (let k = -2; k <= 2; k++) { const dcol = xmas ? "#f4c94b" : "#d5bd88"; px(C + k, C + k, dcol); px(C + k, C - k, dcol); }
+    px(C, C, xmas ? "#fff5b8" : "#f0e2b8");
+  }, null);
+};
 const MAP_ART = new Image();
 MAP_ART.onload = () => { try { bg = paintBackground(); } catch (e) {} };
-MAP_ART.src = "icons/ui/map_painted.jpg?v=2";
+MAP_ART.src = festiveMapNow() ? "icons/ui/map_christmas.jpg?v=1" : "icons/ui/map_painted.jpg?v=2";
 
 function paintBackground() {
   const res = Math.min(dpr, 2), b = document.createElement("canvas"); b.width = b.height = Math.round(W * res);
   const c = b.getContext("2d"); c.scale(res, res);
+  const xmas = festiveMapNow();
   const hasArt = MAP_ART.complete && MAP_ART.naturalWidth > 0;
   if (hasArt) {
-    // painted tabletop battlefield terrain, softened slightly so sprites, roads, and deployment zones read clearly
     c.imageSmoothingEnabled = true;
     c.drawImage(MAP_ART, 0, 0, W, W);
-    c.fillStyle = "rgba(38, 62, 24, .18)";
+    c.fillStyle = xmas ? "rgba(32, 56, 86, .08)" : "rgba(38, 62, 24, .18)";
     c.fillRect(0, 0, W, W);
   } else {
     c.imageSmoothingEnabled = false;
-    // fallback: procedural grass tiles
     for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) {
-      const v = hash(r, q); c.fillStyle = `hsl(${92 + v * 10}, ${36 + v * 8}%, ${32 + v * 6}%)`; c.fillRect(q * ts, r * ts, ts + 1, ts + 1);
+      const v = hash(r, q);
+      c.fillStyle = xmas ? `hsl(${206 + v * 8}, ${24 + v * 8}%, ${76 + v * 7}%)` : `hsl(${92 + v * 10}, ${36 + v * 8}%, ${32 + v * 6}%)`;
+      c.fillRect(q * ts, r * ts, ts + 1, ts + 1);
     }
     c.imageSmoothingEnabled = true;
     for (let i = 0; i < N * N * 9; i++) {
       const x = hash(i, 1, 3) * W, y = hash(i, 2, 5) * W, v = hash(i, 3, 7);
-      c.strokeStyle = v > .5 ? "rgba(30,60,20,.45)" : "rgba(150,190,90,.35)"; c.lineWidth = ts * .03;
-      c.beginPath(); c.moveTo(x, y); c.lineTo(x + ts * .04, y - ts * .1); c.stroke();
-      if (v > .985) { c.fillStyle = v > .993 ? "#f2e7a0" : "#f4f0f0"; c.beginPath(); c.arc(x, y, ts * .04, 0, 7); c.fill(); }
+      if (xmas) {
+        c.fillStyle = v > .5 ? "rgba(140,170,200,.28)" : "rgba(255,255,255,.45)";
+        c.beginPath(); c.arc(x, y, ts * .035, 0, 7); c.fill();
+      } else {
+        c.strokeStyle = v > .5 ? "rgba(30,60,20,.45)" : "rgba(150,190,90,.35)"; c.lineWidth = ts * .03;
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x + ts * .04, y - ts * .1); c.stroke();
+        if (v > .985) { c.fillStyle = v > .993 ? "#f2e7a0" : "#f4f0f0"; c.beginPath(); c.arc(x, y, ts * .04, 0, 7); c.fill(); }
+      }
     }
   }
   c.imageSmoothingEnabled = false;
   const u = ts / 16;
-  // roads: softer blended stone-and-earth paths over the painted terrain
-  (hasArt
-    ? [["rgba(58, 42, 22, .45)", .48], ["rgba(182, 152, 102, .68)", .36], ["rgba(216, 190, 140, .58)", .24]]
-    : [["#6a5330", .5], ["#a8895a", .4], ["#b99a68", .3]]
+  (xmas
+    ? [["rgba(46, 58, 74, .48)", .48], ["rgba(154, 148, 140, .72)", .36], ["rgba(204, 210, 218, .62)", .24]]
+    : hasArt
+      ? [["rgba(58, 42, 22, .45)", .48], ["rgba(182, 152, 102, .68)", .36], ["rgba(216, 190, 140, .58)", .24]]
+      : [["#6a5330", .5], ["#a8895a", .4], ["#b99a68", .3]]
   ).forEach(([col, w]) => {
     c.strokeStyle = col; c.lineWidth = ts * w; c.lineCap = "round";
     castleTiles.forEach(([r, q]) => { c.beginPath(); c.moveTo((q + .5) * ts, (r + .5) * ts); c.lineTo(MID, MID); c.stroke(); });
   });
-  // the centre battleground: a paved pixel-art plaza (flagstones, a worn inner ring and a compass star), then its ring of standing stones
   { const sp = centreSprite(); c.drawImage(sp, Math.round(MID - sp.width / 2 * u), Math.round(MID - sp.height / 2 * u), sp.width * u, sp.height * u); }
   for (let i = 0; i < 8; i++) {
     const a = i / 8 * Math.PI * 2 + .2, x = MID + Math.cos(a) * ts * 1.1, y = MID + Math.sin(a) * ts * 1.1, sx = Math.round(x / u) * u, sy = Math.round(y / u) * u;
-    c.fillStyle = "rgba(0,0,0,.28)"; c.fillRect(sx - u * 2, sy, u * 5, u); c.fillStyle = "#3a3832"; c.fillRect(sx - u * 2, sy - u * 7, u * 4, u * 8);
-    c.fillStyle = "#8f8b82"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u * 3, u * 7); c.fillStyle = "#b8b4a8"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u, u * 7); c.fillStyle = "#c9c5b9"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u * 3, u);
+    c.fillStyle = xmas ? "rgba(28,48,76,.28)" : "rgba(0,0,0,.28)"; c.fillRect(sx - u * 2, sy, u * 5, u); c.fillStyle = xmas ? "#2f3c4a" : "#3a3832"; c.fillRect(sx - u * 2, sy - u * 7, u * 4, u * 8);
+    c.fillStyle = xmas ? "#7f8f9e" : "#8f8b82"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u * 3, u * 7); c.fillStyle = xmas ? "#a8b8c6" : "#b8b4a8"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u, u * 7);
+    c.fillStyle = xmas ? "#eef5fb" : "#c9c5b9"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u * 3, xmas ? u * 1.6 : u);
+    if (xmas) { c.fillStyle = "#c8daea"; c.fillRect(sx - u * 2 + u * .5, sy - u * 5.4, u * 3, u * .6); }
   }
-  // your deployment field: tinted tiles with a dashed fence along its outer edge
-  const ZT = zoneV1Now() ? { guard: "rgba(138,92,240,.34)", front: "rgba(41,198,232,.3)" } : null; // zones v1: each zone tinted in its colour (ZONE_COL)
+  const ZT = zoneV1Now() ? { guard: "rgba(138,92,240,.34)", front: "rgba(41,198,232,.3)" } : null;
   zoneSet.forEach(k => { const [r, q] = k.split(",").map(Number);
-    c.fillStyle = ZT ? ZT[myZone(r, q)] : "rgba(255,236,170,.10)"; c.fillRect(q * ts, r * ts, ts, ts);
-    c.strokeStyle = "rgba(255,236,170,.18)"; c.lineWidth = 1; c.strokeRect(q * ts + .5, r * ts + .5, ts - 1, ts - 1);
-    c.strokeStyle = "#6b4527"; c.lineWidth = ts * .06; c.setLineDash([ts * .18, ts * .1]);
+    c.fillStyle = ZT ? ZT[myZone(r, q)] : (xmas ? "rgba(48,96,150,.12)" : "rgba(255,236,170,.10)"); c.fillRect(q * ts, r * ts, ts, ts);
+    c.strokeStyle = xmas ? "rgba(42,68,98,.24)" : "rgba(255,236,170,.18)"; c.lineWidth = 1; c.strokeRect(q * ts + .5, r * ts + .5, ts - 1, ts - 1);
+    c.strokeStyle = xmas ? "#4d3626" : "#6b4527"; c.lineWidth = ts * .06; c.setLineDash([ts * .18, ts * .1]);
     [[-1, 0, 0, 0, 1, 0], [1, 0, 0, 1, 1, 1], [0, -1, 0, 0, 0, 1], [0, 1, 1, 0, 1, 1]].forEach(([dr, dc, x0, y0, x1, y1]) => {
       if (zoneSet.has(`${r + dr},${q + dc}`) || (r + dr === CASTLE[0] && q + dc === CASTLE[1])) return;
       c.beginPath(); c.moveTo((q + x0) * ts, (r + y0) * ts); c.lineTo((q + x1) * ts, (r + y1) * ts); c.stroke(); });
     c.setLineDash([]); });
-  // The forest comes from treeGeom (js/core/layout.js), the same shape the battle rules use: a rim of forest outside a smooth boundary, a little bulge in between each pair of bases,
-  // and a small blockade of three trees between each pair. One slice is generated and turned once per base, so it is identical everywhere, whatever the number of lords.
-  // From TREES_V1_FROM the trees are solid. (Your own deployment field is kept clear of rim trees so you can see where to place soldiers.)
   const scenery = []; // drawn back to front so nearer trees overlap the ones behind
   { const TG = treeGeom(castleTiles.length || 8, N), cc = TG.cc, n = TG.n, sec = TG.sec, ref = TG.ref, rMax = TG.half * 1.45 + 1;
     const free = (x, y) => { const tr = Math.floor(y / ts), tq = Math.floor(x / ts), k = `${tr},${tq}`; return !(isCentre(tr, tq) || roadTiles.has(k) || inZone(tr, tq) || occupied.has(k) || nearCastle(tr, tq)); };
-    const shadow = (x, y) => { c.fillStyle = "rgba(0,0,0,.24)"; c.beginPath(); c.ellipse(x, y, ts * .3, ts * .1, 0, 0, 7); c.fill(); };
+    const shadow = (x, y) => { c.fillStyle = xmas ? "rgba(32,56,88,.24)" : "rgba(0,0,0,.24)"; c.beginPath(); c.ellipse(x, y, ts * .3, ts * .1, 0, 0, 7); c.fill(); };
     let k = 0; for (let r = 1.6; r <= rMax; r += .62, k++) { const m = Math.max(1, Math.round(r * sec / .62));
       for (let j = 0; j < m; j++) { const ph = (j + .2 + hash(k, j, 61) * .6) / m * sec, rr = r + (hash(k, j, 62) - .5) * .37;
         for (let sI = 0; sI < n; sI++) { const th = ref + sI * sec + ph, x = MID + rr * Math.cos(th) * ts, y = MID + rr * Math.sin(th) * ts; // the forest: everything beyond the boundary

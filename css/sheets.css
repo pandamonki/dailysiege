@@ -1034,3 +1034,7 @@ details.fg-host[open] > summary { margin-bottom: 8px; }
 .tv-open-hero { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; border: 1.5px solid var(--gold); background: linear-gradient(180deg, rgba(255, 248, 224, .92), rgba(242, 227, 190, .82)); }
 .tv-open-hero img { width: 68px; height: 68px; border-radius: 12px; border: 2px solid var(--gold); flex: none; box-shadow: 0 4px 12px rgba(0, 0, 0, .35); }
 .tv-open-hero p { margin: 0; font-size: 14.5px; line-height: 1.4; }
+.santa-ev-body { gap: 10px; }
+.santa-ev-banner { border-radius: 12px; overflow: hidden; border: 2px solid var(--gold); box-shadow: 0 6px 18px rgba(0, 0, 0, .32); background: #1b2b3b; }
+.santa-ev-banner img { display: block; width: 100%; height: auto; }
+.santa-ev-lead { margin: 0; padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--gold); background: linear-gradient(180deg, rgba(255, 248, 224, .92), rgba(242, 227, 190, .82)); font-size: 14.5px; line-height: 1.4; }

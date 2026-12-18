@@ -18,7 +18,10 @@ function tapAt(clientX, clientY) {
     if (ru != null && RARMY[ru] && RARMY[ru].champ && rivalHeroData(rv)) { sheet = { type: "rhero", id: rv.id, tab: "abilities" }; render(); return; }
     open("rival", rv.id); return;
   }
-  if (isCentre(r, q) && !sel && !near) { toast("The centre hill. Hold it for bonus points."); return; }
+  if (isCentre(r, q) && !sel && !near) {
+    if (typeof SANTA_BOSS !== "undefined" && SANTA_BOSS) { psel = { t: "santa" }; render(); return; }
+    toast("The centre hill. Hold it for bonus points."); return;
+  }
   const pn = sel ? null : pieceNear(wx / ts, wy / ts);
   if (!inZone(r, q) && !wallRefAt(r, q) && !pn) { if (sel) toast("You can only deploy inside your fenced field."); return; }
   const wref = wallRefAt(r, q), here = pn || S.place[key] || wref;

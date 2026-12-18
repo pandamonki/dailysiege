@@ -134,15 +134,15 @@ function runBattle(plans, seed, opts = {}) {
   const champOf = pid => ents.find(e => e.pid === pid && e.kind === "champ");
   // a taunt moment: who is speaking (their hero if it lives, else the fighter that did it) and why; hero kills bypass the 4s cooldown
   const quip = (pid, k, who, force) => { if (fast || !P[pid]) return; if (!force && t - (P[pid].quipT ?? -9) < 4) return; const ch = champOf(pid); const sp = (who && !who.dead && who.pid === pid ? who : null) || (ch && !ch.dead ? ch : null) || who || (P[pid].castle && !P[pid].castle.dead ? P[pid].castle : null); if (!sp) return; P[pid].quipT = t; ev({ ty: "quip", pid, k, id: sp.id }); };
-  let firstBlood = false;
+  let firstBlood = false, santaKill = null;
   let rapierOwner = null, rapierHolder = null, rapierDrop = null; // the Divine Rapier: who started with it, who carries it now, and where it lies when its bearer falls
   const respawnTime = lv => Math.min(20, 8 + .5 * lv); // a fallen hero is gone longer the higher their level, capped at 20s
-  const nm = pid => (pid === mePid ? "You" : P[pid].name);
-  const poss = pid => (pid === mePid ? "Your" : P[pid].name + "'s");
-  const obj = pid => (pid === mePid ? "you" : P[pid].name);
-  const lposs = pid => (pid === mePid ? "your" : P[pid].name + "'s");
+  const nm = pid => (pid === "neutral" ? "Santa" : pid === mePid ? "You" : P[pid].name);
+  const poss = pid => (pid === "neutral" ? "Santa's" : pid === mePid ? "Your" : P[pid].name + "'s");
+  const obj = pid => (pid === "neutral" ? "Santa" : pid === mePid ? "you" : P[pid].name);
+  const lposs = pid => (pid === "neutral" ? "Santa's" : pid === mePid ? "your" : P[pid].name + "'s");
   const alivePlayers = () => order.filter(p => P[p].alive);
-  const fighting = pid => P[pid].alive || !!P[pid].orphan; // still has an army in the fight, even if the castle is gone
+  const fighting = pid => pid === "neutral" || (P[pid] && (P[pid].alive || !!P[pid].orphan)); // still has an army in the fight, even if the castle is gone
   const live = e => e && !e.dead;
   const enemiesNear = (e, x, y, r) => ents.filter(o => !o.dead && o.kind !== "castle" && hostile(e.pid, o.pid) && vis(o, e) && hyp(o.x - x, o.y - y) <= r);
   // engaging an enemy hero: you are attacking one within reach, or one is attacking you from within its reach
@@ -317,6 +317,14 @@ function runBattle(plans, seed, opts = {}) {
     ents.filter(e => e.pid === pl.pid).forEach(e => { e.hx = e.x; e.hy = e.y; e.spd *= BAL.move; e.as *= BAL.swing; if (pl.noRetreat) e.noRetreat = true; });
   });
   if (HV3) kit.postSetup();
+  // Neutral mid-map boss: Santa on the Hill (scales by dayNo; slaying him grants gold + random tiered item)
+  if (typeof SANTA_BOSS !== "undefined" && SANTA_BOSS && !opts.duel) {
+    P.neutral = { pid: "neutral", name: "Santa", color: "#d62828", alive: false, orphan: false, pacts: new Set(), hostileTo: new Set(), revenge: new Set(), feud: new Set(), bombs: [], targets: [], fired: new Set(), gold: 0, kills: 0, ukills: 0, castles: 0, hitT: -9, castleHitT: -9, trapT: -9 };
+    const dNo = Math.max(1, Math.min(7, opts.dayNo || 1));
+    const shp = 600 + 420 * dNo, satk = 16 + 8 * dNo;
+    const sb = add({ pid: "neutral", kind: "boss", key: "santa", x: NN / 2, y: NN / 2, hx: NN / 2, hy: NN / 2, hp: shp, maxhp: shp, atk: satk, range: 1.4, as: 1.3 * BAL.swing, spd: 1.1 * BAL.move, armor: .15, atype: "hero", armour: "heavy", giftCd: 6 });
+    sb.noRetreat = true;
+  }
   order.forEach(pid => { const b = P[pid].blessing; if (b && BLESSINGS[b]) log(`${nm(pid)} invokes ${BLESSINGS[b][0]}!`, pid === mePid ? "you" : ""); });
   const meta = () => ents.map(e => ({ kind: e.kind, pid: e.pid, key: e.key, merc: !!e.merc, champ: e.kind === "champ", maxhp: e.maxhp, ...(e.maxhp0 != null ? { maxhp0: e.maxhp0 } : {}), tile: e.kind === "castle" ? [Math.floor(e.y), Math.floor(e.x)] : null,
     atk: e.atk, ...(e.atk0 != null ? { atk0: e.atk0 } : {}), fatk: e.kind === "champ" ? (e.flatAtk || 0) : 0, fhp: e.kind === "champ" ? (e.flatHp || 0) : 0, range: e.range, as: e.as, spd: e.spd, armor: Math.min(.8, (e.armor || 0) + (e.dmgRed || 0)), atype: BV5 && e.kind === "champ" ? "hero" : e.atype || null, armour: BV5 && e.kind === "champ" ? "hero" : e.armour || null,
@@ -377,7 +385,7 @@ function runBattle(plans, seed, opts = {}) {
     if (g > 0) ev({ ty: "gold", pid: kc.pid, g, x: v.x, y: v.y, k: v.kind === "champ" ? "h" : v.kind === "castle" ? "c" : "u" });
   }
   function centreTick() {
-    const near = ents.filter(e => !e.dead && (e.kind === "champ" || e.kind === "unit") && fighting(e.pid) && inCentre(e.x, e.y));
+    const near = ents.filter(e => !e.dead && e.pid !== "neutral" && (e.kind === "champ" || e.kind === "unit") && fighting(e.pid) && inCentre(e.x, e.y));
     const pids = [...new Set(near.map(e => e.pid))], hold = pids.length && pids.every(a => pids.every(b => allied(a, b))) ? pids : [];
     near.forEach(e => { if (e.kind === "champ") st(e.pid).onHill = (st(e.pid).onHill || 0) + 2; });
     const hm = TW === "hill" ? TWIST_HILL : 1; hold.forEach(pid => { const hg = 2 * hm; P[pid].gold += hg; ev({ ty: "gold", pid, g: hg, hill: 1 }); st(pid).hold += 2; const h = champOf(pid); if (h && live(h) && inCentre(h.x, h.y)) giveXp(h, (top3(pid) ? 2.5 : 3) * hm); });
@@ -575,13 +583,33 @@ function runBattle(plans, seed, opts = {}) {
       if (o.kind === "castle") { if (hostile(e.pid, o.pid)) { o.lastBy = e.pid; deal(e, o, cDmg, { aoe: 1, big: 1, atype: "siege" }); } }
       else if (o.kind !== "totem" && (!noFF || hostile(e.pid, o.pid))) deal(e, o, 300, { aoe: 1, big: 1, atype: "pure" }); });
   }
+  function santaDropItem(kPid, dNo) {
+    const tier = dNo <= 2 ? 1 : dNo <= 5 ? 2 : 3;
+    const owned = new Set((P[kPid] && P[kPid].items) || []);
+    let pool = Object.keys(ITEMS).filter(k => ITEMS[k].tier === tier && !owned.has(k) && !ITEMS[k].unique);
+    if (!pool.length) pool = Object.keys(ITEMS).filter(k => ITEMS[k].tier === Math.max(1, tier - 1) && !owned.has(k) && !ITEMS[k].unique);
+    if (!pool.length) return null;
+    return pool[Math.floor(rng() * pool.length)];
+  }
   function kill(e, src, trapPid) {
     e.dead = true; e.hp = 0; e.tgt = null; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: src && src.x != null ? Math.sign(e.x - src.x) : 0 }); if (e.cart) boom(e);
     e.tel.deaths++; if (e.tel.diedAt == null) e.tel.diedAt = t;
     if (HV3) kit.onKill(e, src);
-    if (e.kind === "champ" && V3) order.forEach(q => { if (q === e.pid) P[q].heroDied = true; else if (hostile(q, e.pid)) P[q].enemyHeroDied = true; });
     const kc = src && (src.owner || src);
     const kPid = kc ? kc.pid : trapPid;
+    if (e.kind === "boss" && e.key === "santa") {
+      if (kPid && P[kPid]) {
+        const dNo = Math.max(1, Math.min(7, opts.dayNo || 1)), sg = 120 + 60 * dNo, drop = santaDropItem(kPid, dNo);
+        P[kPid].gold += sg;
+        ev({ ty: "gold", pid: kPid, g: sg, x: e.x, y: e.y, k: "h" });
+        santaKill = { pid: kPid, gold: sg, item: drop };
+        txt(e, `Santa slain! +${sg}g`, "#ffd34d");
+        log(`${nm(kPid)} slew Santa on the Hill! +${sg}g${drop && ITEMS[drop] ? ` & ${ITEMS[drop].name}` : ""}!`, "big");
+        H({ kind: "santa", pid: kPid, x: e.x, y: e.y, score: 85 });
+      }
+      return;
+    }
+    if (e.kind === "champ" && V3) order.forEach(q => { if (q === e.pid) P[q].heroDied = true; else if (hostile(q, e.pid)) P[q].enemyHeroDied = true; });
     if (e.kind === "champ" && kPid && kPid !== e.pid) quip(kPid, "te", kc && kc.pid === kPid ? kc : champOf(kPid), true);
     if (kc && kc.pid !== e.pid && e.kind !== "totem" && e.kind !== "castle") { kc.tel.kills++; if (e.kind === "champ") kc.tel.hkills++; else { kc.tel.ukills++; if (P[kc.pid]) P[kc.pid].ukills++; } }
     if (!opts.duel) { awardXp(e); awardGold(e, kc); if ((e.kind === "champ" || e.kind === "castle") && kc && kc.pid !== e.pid && RANKS[e.pid] && RANKS[e.pid] <= 3 && hostile(kc.pid, e.pid)) { const kh = champOf(kc.pid); if (kh) giveXp(kh, (e.kind === "castle" ? bountyGold(RANKS[e.pid], (champOf(e.pid) || {}).heroLvl) : bountyHeroGold(RANKS[e.pid], e.heroLvl)) * .8); } }
@@ -775,7 +803,12 @@ function runBattle(plans, seed, opts = {}) {
     return minBy(hurt, o => o.hp / o.maxhp);
   }
   function pickTarget(e) {
-    if (sdOn()) { const pool = ents.filter(o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && hostile(e.pid, o.pid) && P[o.pid].alive && vis(o, e)); return pool.length ? minBy(pool, o => d(o, e)) : null; } // sudden death: whoever is nearest
+    if (e.kind === "boss") {
+      if (hyp(e.x - ctrX, e.y - ctrY) > CTR_R + 1.8) return null;
+      const near = ents.filter(o => !o.dead && o.pid !== "neutral" && o.kind !== "castle" && o.kind !== "totem" && vis(o, e) && hyp(o.x - ctrX, o.y - ctrY) <= CTR_R + 1.5);
+      return near.length ? minBy(near, o => d(o, e)) : null;
+    }
+    if (sdOn()) { const pool = ents.filter(o => !o.dead && o.pid !== "neutral" && o.kind !== "castle" && o.kind !== "totem" && hostile(e.pid, o.pid) && P[o.pid] && P[o.pid].alive && vis(o, e)); return pool.length ? minBy(pool, o => d(o, e)) : null; } // sudden death: whoever is nearest
     if (e.waveDef) { // waves v2: a wave's first job is the castle area; it stays by the gate until that has been clear for WAVE_DEF_CLEAR seconds
       const home = P[e.pid].castle, foes = home && !home.dead ? ents.filter(o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e) && d(o, home) <= WAVE_DEF_R) : [];
       if (foes.length) { e.waveSeen = t; return minBy(foes, o => d(o, e)); }
@@ -1102,6 +1135,28 @@ function runBattle(plans, seed, opts = {}) {
       if (d(e, e.tgt) <= 1.05) { e.fuseAt = +(t + 3).toFixed(2); ev({ ty: "fuse", x: e.x, y: e.y - .2, dur: 3, sc: .55, cart: 1 }); log(`${poss(e.pid)} powder cart is lit. Three seconds!`); } else moveToward(e, e.tgt.x, e.tgt.y, .9);
       return;
     }
+    // neutral mid-map boss (Santa on the Hill): guards the centre, attacks intruders, regenerates out of combat
+    if (e.kind === "boss") {
+      if (sdOn()) return;
+      e.rt -= DT;
+      if (!live(e.tgt) || e.rt <= 0 || hyp(e.tgt.x - ctrX, e.tgt.y - ctrY) > CTR_R + 1.8) { e.tgt = pickTarget(e); e.rt = .5; }
+      if (!live(e.tgt)) {
+        if (hyp(e.x - ctrX, e.y - ctrY) > .35) moveToward(e, ctrX, ctrY, .1);
+        else if (e.hp < e.maxhp && t - e.hitT >= 4) heal(e, e.maxhp * .04 * DT, true);
+        return;
+      }
+      const o = e.tgt;
+      if (d(e, o) > e.range) { moveToward(e, o.x, o.y, e.range * .9); return; }
+      e.giftCd = (e.giftCd || 0) - DT;
+      if (e.giftCd <= 0) {
+        e.giftCd = 8;
+        aoe(o.x, o.y, 1.6, "#ff5a5a", .6);
+        enemiesNear(e, o.x, o.y, 1.6).forEach(x => { deal(e, x, e.atk * 1.4, { aoe: 1, big: 1, atype: "magic" }); if (live(x)) setFx(x, "slow", 1.5, .3); });
+      }
+      e.atkT -= DT * Math.max(.2, 1 - fxv(e, "asdown"));
+      if (e.atkT <= 0) { e.atkT = e.as; atkEv(e, o, "m"); slash(o, "#ff5a5a"); deal(e, o, e.atk); }
+      return;
+    }
     // retreating champion
     if (e.kind === "champ" && p.retreat) {
       if (d(e, p.castle) >= 1.5) moveToward(e, p.castle.x, p.castle.y - .8, .3);
@@ -1272,7 +1327,7 @@ function runBattle(plans, seed, opts = {}) {
     });
     // Disqualify siege engines, totems, towers, and any surviving orphan heroes/units whose castle has been destroyed
     order.forEach(q => { if (!P[q].alive) P[q].orphan = false; });
-    ents.forEach(e => { if (e.dead) { e.respawnAt = null; return; } if (!P[e.pid].alive || e.orphan || e.cart || e.ram || e.cat || e.kind === "totem" || (SD2 && isTower(e))) { e.dead = true; e.hp = 0; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: 0, ex: 1 }); } });
+    ents.forEach(e => { if (e.dead) { e.respawnAt = null; return; } if (e.pid === "neutral" || !P[e.pid] || !P[e.pid].alive || e.orphan || e.cart || e.ram || e.cat || e.kind === "totem" || (SD2 && isTower(e))) { e.dead = true; e.hp = 0; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: 0, ex: 1 }); } });
     const cx = NN / 2, cy = NN / 2, AR = sdArenaR(pids.length, SD2), R = SD2 ? AR - 1 : 3 + pids.length * .4; sd.r = AR; // v2: lines start just inside the smaller ring and stack inward
     // seating: the board's 1st and 2nd face each other, 3rd and 4th face each other, and the weakest lords sit beside the top two so they don't just trade blows and leave the day to the bottom half
     const rk = q => RANKS[q] != null ? RANKS[q] : ((plans.find(p => p.pid === q) || {}).rank || idx[q] + 1), n = pids.length, byRank = pids.slice().sort((a, b) => rk(a) - rk(b) || idx[a] - idx[b]), seat = Array(n).fill(null), h = Math.floor(n / 2);
@@ -1503,5 +1558,5 @@ function runBattle(plans, seed, opts = {}) {
     : []; if (!BV) order.forEach(a => order.forEach(b => { if (a < b && P[a].alive && P[b].alive && P[a].pacts.has(b)) pairsEnd.push(a + "|" + b); }));
   const trapsUsed = traps.filter(tr => tr.used && !tr.ranger).map(tr => tr.pid + "|" + Math.round(tr.y - .5) + "," + Math.round(tr.x - .5));
   order.forEach(pid => { const c = P[pid].castle; st(pid).castleEnd = c && c.maxhp ? Math.max(0, c.hp) / c.maxhp : 0; });
-  return { stats: ST, twist: TW, ...(lastAlly ? { lastAlly } : {}), ...(LV2 ? { lvlV2: true } : {}), ...(sdOn() ? { sudden: { t0: sd.t0, go: sd.go, ...(SD2 ? { r: sd.r } : {}) } } : {}), ...(V3 && !opts.duel ? { waves: true, waveCounts: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).length])), ...(plans.some(p => p.waveV2) ? { waveV2: true, ...(BV5 ? { waveGap: WAVE_GAP_V5 } : {}), ...(order.some(pid => (P[pid].waves || []).some(w => w.rush === false)) ? { waveRushOff: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).map((w, i) => (w.rush === false ? i : -1)).filter(i => i >= 0)]).filter(([, a]) => a.length)) } : {}) } : {}) } : {}), me: mePid, feudsNew: [...feudsNew], trapsUsed, awards, ultCast: order.filter(pid => P[pid].ultCast), lvl: lvlOut, rapierEnd: rapierOwner ? rapierHolder : null, rapier: rapierOwner && rapierHolder && rapierHolder !== rapierOwner ? { from: rapierOwner, to: rapierHolder } : null, pairsEnd, pacts0: pact0, team: teamWin, wallMeta: walls.map(w => ({ pid: w.pid, x: w.x0, y: w.y0, dir: w.dir, maxhp: w.maxhp, tier: w.tier, ...(w.born != null ? { born: w.born } : {}) })), tel, frames, events, cdlog, xplog, logs, hl, ranks: RANKS, meta: meta(), results, order, colors: Object.fromEntries(order.map(p => [p, P[p].color])), traps, duration: t };
+  return { stats: ST, twist: TW, ...(santaKill ? { santaKill } : {}), ...(lastAlly ? { lastAlly } : {}), ...(LV2 ? { lvlV2: true } : {}), ...(sdOn() ? { sudden: { t0: sd.t0, go: sd.go, ...(SD2 ? { r: sd.r } : {}) } } : {}), ...(V3 && !opts.duel ? { waves: true, waveCounts: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).length])), ...(plans.some(p => p.waveV2) ? { waveV2: true, ...(BV5 ? { waveGap: WAVE_GAP_V5 } : {}), ...(order.some(pid => (P[pid].waves || []).some(w => w.rush === false)) ? { waveRushOff: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).map((w, i) => (w.rush === false ? i : -1)).filter(i => i >= 0)]).filter(([, a]) => a.length)) } : {}) } : {}) } : {}), me: mePid, feudsNew: [...feudsNew], trapsUsed, awards, ultCast: order.filter(pid => P[pid].ultCast), lvl: lvlOut, rapierEnd: rapierOwner ? rapierHolder : null, rapier: rapierOwner && rapierHolder && rapierHolder !== rapierOwner ? { from: rapierOwner, to: rapierHolder } : null, pairsEnd, pacts0: pact0, team: teamWin, wallMeta: walls.map(w => ({ pid: w.pid, x: w.x0, y: w.y0, dir: w.dir, maxhp: w.maxhp, tier: w.tier, ...(w.born != null ? { born: w.born } : {}) })), tel, frames, events, cdlog, xplog, logs, hl, ranks: RANKS, meta: meta(), results, order, colors: Object.fromEntries(order.map(p => [p, P[p].color])), traps, duration: t };
 }

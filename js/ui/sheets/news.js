@@ -3,6 +3,10 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
+  { id: "1.41", size: "large", title: "Santa Has Come to Town", sub: "Seasonal winter map, decorated trees, hero hats, and Santa on the Hill", items: [
+    ["Santa on the Hill", "Armoured Santa now guards the central hill in every battle. Slay him for an escalating gold bounty (120 + 60 × day) and a free random hero item."],
+    ["Winter battlefield & festive trees", "The map has switched to a snowy tabletop battlefield with snow-dusted Christmas trees, frosted stone roads, gentle snowfall, and Christmas hats on every hero."],
+  ] },
   { id: "1.40", size: "large", title: "What's new in v1.40", sub: "Mid-war seat expansion and friend bot takeover", items: [
     ["Open more seats mid-war", "Hosts can now expand an active war up to 12 lords from Host settings. The map resizes cleanly, shifts everyone's defences and soldiers to their new castle, and inserts bots at the war's average hero level."],
     ["Friends can replace bots mid-war", "Invited friends who join an active war can claim any open bot seat right away, starting at 0 points in last place with the war's average hero level and cumulative gold for that day."],
@@ -93,4 +97,33 @@ function newsSheet() {
   const r = latestMajorRelease() || RELEASES[0];
   return head(null, r.title, r.sub) + `<div class="body"><ul class="newslist">${r.items.map(([t, d]) => `<li><span class="ni" aria-hidden="true"></span><span><b>${esc(t)}</b><br><small>${esc(d)}</small></span></li>`).join("")}</ul>
     <div class="row"><button class="btn wax" data-act="close">Got it</button><button class="btn small" data-act="open" data-v="patch">Full patch notes</button></div></div>`;
+}
+
+// One-time seasonal announcement popup when Santa arrives on the central hill
+const SANTA_EVENT_SEEN = "ds.santaevent.seen.v1";
+function markSantaEventSeen() { try { localStorage.setItem(SANTA_EVENT_SEEN, "1"); const r = latestMajorRelease(); if (r && r.id === "1.41") markNewsSeen(); } catch (e) {} }
+function santaEventDue() {
+  try {
+    if (typeof SANTA_BOSS === "undefined" || !SANTA_BOSS) return false;
+    if (!S || S.lobbyPrep || (typeof inLobby === "function" && inLobby()) || (typeof noWarBoard === "function" && noWarBoard())) return false;
+    if (typeof isLive === "function" && isLive() && !LIVE.stateLoaded) return false;
+    return !localStorage.getItem(SANTA_EVENT_SEEN);
+  } catch (e) { return false; }
+}
+function santaEventSheet() {
+  return head(null, "Santa Has Come to Town!", "Seasonal event · Neutral boss on the central hill") + `<div class="body santa-ev-body">
+    <div class="santa-ev-banner"><img alt="Armoured Santa running across the snowy battlefield chased by shamans, warriors, and a mage" src="icons/ui/santa_event.jpg"></div>
+    <p class="santa-ev-lead"><b>Santa has come to town!</b> Snow has blanketed the realm and an armoured Santa Claus has claimed the central hill with a sack full of treasure.</p>
+    <div class="sec tight">
+      <h3>How it works</h3>
+      <ul class="notes">
+        <li><b>Neutral boss on the hill:</b> Santa guards the centre every battle with his candy-cane staff and chilling gift blast, scaling up from Day 1 to Day 7.</li>
+        <li><b>Bounty &amp; free item:</b> The lord who lands the killing blow earns <b>120 + 60 × day gold</b> (180g–540g) plus a free random hero item (Tier 1–3 by day, or its gold value if full).</li>
+      </ul>
+    </div>
+    <div class="row" style="justify-content:center;gap:8px">
+      <button class="btn wax" data-act="santafocus">Inspect Santa</button>
+      <button class="btn small" data-act="close">Got it</button>
+    </div>
+  </div>`;
 }
