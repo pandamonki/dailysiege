@@ -340,6 +340,13 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.38.2: Jared's Tavern polish & betting odds", date: "18 Dec", size: "small",
+    small: [
+      "Added the Jared's Tavern opening popup and admin broadcast push notification.",
+      "Matched the Tavern map button colour to the Shop button for a consistent look.",
+      "Updated the Tavern betting market selector (Day Winner vs First Knocked Out) to a clear highlighted toggle.",
+      "Tuned Tavern betting odds so the top 3 favourites pay 1.4×, 1.5×, and 1.6×, with 4th place at 2.0× scaling up to 6.0×.",
+    ] },
   { v: "v1.38.1: alliance privacy & What's New fix", date: "18 Dec", size: "small",
     small: [
       "Private same-day alliances stay anonymous when another alliance invites one of their members: the invite goes out once the sender's ally approves, and the invited lord can decline or accept and switch alliances before dusk.",

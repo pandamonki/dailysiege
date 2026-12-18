@@ -1003,7 +1003,12 @@ details.fg-host[open] > summary { margin-bottom: 8px; }
 .adm-brow { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; padding: 4px 0; border-bottom: 1px dashed rgba(92, 61, 32, .14); }
 
 /* Tavern: Betting & Mercenaries */
-.tv-mbar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tv-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 11px; border: 1.5px solid var(--line-strong); background: rgba(53, 32, 16, .14); }
+.tv-seg button { border: 1.5px solid transparent; border-radius: 8px; background: transparent; color: var(--ink-soft); padding: 8px 6px; font-family: var(--f-body); font-size: 14px; font-weight: 700; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.tv-seg button.on.win { background: linear-gradient(180deg, #b87c16, #87560b); border-color: var(--gold-hi); color: #fff9e6; box-shadow: 0 2px 6px rgba(53, 32, 16, .32); }
+.tv-seg button.on.out { background: linear-gradient(180deg, var(--wax-hi), var(--wax)); border-color: #f09a8a; color: #fff6e4; box-shadow: 0 2px 6px rgba(156, 43, 32, .32); }
+.tv-mhint { font-size: 13px; color: var(--ink-soft); line-height: 1.35; }
+.tv-mhint b { color: var(--ink); }
 .tv-list { display: grid; gap: 5px; }
 .tv-row { display: grid; grid-template-columns: 26px 28px minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 6px 9px; border: 1.5px solid var(--line); border-radius: 9px; background: rgba(255, 250, 236, .74); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .tv-row.on { border-color: var(--gold); background: rgba(255, 243, 204, .92); box-shadow: 0 0 0 2px rgba(214, 164, 60, .35); }
@@ -1025,3 +1030,7 @@ details.fg-host[open] > summary { margin-bottom: 8px; }
 .tv-pitem .tv-res { font-weight: 800; white-space: nowrap; }
 .tv-pitem.won .tv-res { color: var(--verdant); }
 .tv-pitem.lost .tv-res { color: var(--wax); opacity: .8; }
+.tv-open-body { gap: 10px; }
+.tv-open-hero { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; border: 1.5px solid var(--gold); background: linear-gradient(180deg, rgba(255, 248, 224, .92), rgba(242, 227, 190, .82)); }
+.tv-open-hero img { width: 68px; height: 68px; border-radius: 12px; border: 2px solid var(--gold); flex: none; box-shadow: 0 4px 12px rgba(0, 0, 0, .35); }
+.tv-open-hero p { margin: 0; font-size: 14.5px; line-height: 1.4; }

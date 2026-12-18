@@ -22,7 +22,7 @@ const { resolveDue, resolveAllDue, explainNotDue, fightMissing, reassignSeat, re
 const { setBots } = require("./lib/bots");
 const { endWarNow, deleteGame, leaveGame, cleanBrokenWars } = require("./lib/wars");
 const { diplomacyAction } = require("./lib/diplomacy");
-const { isAdminAuth, listAllWars, getWarDetail } = require("./lib/admin");
+const { isAdminAuth, listAllWars, getWarDetail, broadcastPush } = require("./lib/admin");
 const { REGION, TRIGGER_REGION } = require("./region");
 
 initializeApp();
@@ -167,4 +167,14 @@ exports.adminDeleteWar = onCall(async request => {
   if (!/^[A-Za-z0-9_-]{6,64}$/.test(gameId)) throw new HttpsError("invalid-argument", "Which game?");
   if (!request.data || request.data.confirm !== "DELETE") throw new HttpsError("invalid-argument", "Deleting needs confirming.");
   return deleteGame(getFirestore(), gameId).catch(warErr("adminDeleteWar", gameId));
+});
+
+exports.adminBroadcastPush = onCall(async request => {
+  adminOnly(request);
+  const d = request.data || {};
+  const title = String(d.title || "").trim().slice(0, 120);
+  const body = String(d.body || "").trim().slice(0, 300);
+  const tag = String(d.tag || "announcement").trim().slice(0, 40) || "announcement";
+  if (!title || !body) throw new HttpsError("invalid-argument", "Title and message are required.");
+  return broadcastPush(getFirestore(), send, { title, body, tag, link: "/" }).catch(warErr("adminBroadcastPush", tag));
 });

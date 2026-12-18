@@ -765,4 +765,19 @@
       return false;
     }
   };
+  DS.adminBroadcastPush = async ({ title, body, tag }) => {
+    if (!fns || !DS.isAdmin()) return null;
+    DS.busy = "admpush"; redraw();
+    try {
+      const r = await fns.httpsCallable("adminBroadcastPush")({ title, body, tag });
+      DS.busy = null;
+      const res = (r && r.data) || { sent: 0, total: 0 };
+      say(`Push sent to ${res.sent} of ${res.total} device${res.total === 1 ? "" : "s"}.`);
+      redraw();
+      return res;
+    } catch (e) {
+      DS.busy = null; say("Couldn't send push: " + errMsg(e)); redraw();
+      return null;
+    }
+  };
 })();

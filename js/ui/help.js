@@ -65,7 +65,7 @@ const HELP = {
   wall: ["Wall", "Blocks everyone — enemies chop through or walk around, and your units route around gaps. Siege engines smash straight through. Turn or sell for half price; rebuilds free each day."],
   wars: ["Your wars", "Play multiple wars at once, each on its own schedule. Tap Open to switch, paste an invite link to join, or host a new war."],
   camp: ["Tavern", [
-    ["Betting", "Wager gold in 25g steps (no cap beyond your gold) on who will win the day or who will be knocked out first. Odds scale by rank — top-3 favourites pay under 2× (1.4×, 1.6×, 1.8×) while underdogs pay up to 6.0×. All wagers are revealed publicly at the start of the battle replay, and winning payouts are paid at the end."],
+    ["Betting", "Wager gold in 25g steps (no cap beyond your gold) on who will win the day or who will be knocked out first. Odds scale by rank — top-3 favourites pay 1.4×, 1.5×, and 1.6×, 4th pays 2.0×, and underdogs scale up to 6.0×. All wagers are revealed publicly at the start of the battle replay, and winning payouts are paid at the end."],
     ["Mercenaries", "From Day 4 onward, mercenaries drawn by your battles and bloodshed arrive at the tavern. Place a sealed bid on one band per day; the highest bidder hires them for tonight's battle."],
   ]],
   invites: ["Invitations", "Lords asking to ally. Accept, decline, or decide later in Allies. Accepted pacts start at the next battle and pay any dowry."],

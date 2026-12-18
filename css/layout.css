@@ -230,7 +230,6 @@ body.inreplay .action-rail, body.inreplay .hud-float { display: none; }
   box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
 }
 #twistbtn.fresh { border-color: var(--gold-hi); animation: campPulse 1.5s ease-in-out infinite; }
-#campbtn { background: linear-gradient(180deg, rgba(102, 31, 24, .92), rgba(56, 16, 12, .92)); border-color: rgba(235, 176, 82, .55); }
 #campbtn.pulse { animation: campPulse 1.5s ease-in-out infinite; }
 #campbtn .cbadge {
   position: absolute;

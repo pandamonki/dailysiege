@@ -104,6 +104,11 @@ function adminSheet() {
   const totalHumans = wars.reduce((s, w) => s + (w.humans || 0), 0);
 
   return head(null, "Admin Portal", "All Daily Siege wars") + `<div class="body adm-body">
+    <div class="sec">
+      <h3>Broadcast push notification</h3>
+      <p class="muted">Send a one-time announcement push to all subscribed devices: <b>"Jared's Tavern is now open!"</b></p>
+      <div class="row"><button class="btn small ${sheet && sheet.pushArm ? "wax" : "wood"}" data-act="admtavernpush" ${ds.busy ? "disabled" : ""}>${ds.busy === "admpush" ? "Sending…" : sheet && sheet.pushArm ? "Tap again: send to all devices" : "Send Tavern Open push"}</button></div>
+    </div>
     <div class="spread">
       <div class="adm-summary"><span><b>${wars.length}</b> wars</span><span><b>${activeCount}</b> active</span><span><b>${totalHumans}</b> seats</span></div>
       <button class="btn small wood" data-act="admrefresh" ${adm.loading ? "disabled" : ""}>${adm.loading ? "Loading…" : "Refresh"}</button>

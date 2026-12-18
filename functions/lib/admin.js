@@ -240,4 +240,35 @@ async function getWarDetail(db, auth, gameId) {
   };
 }
 
-module.exports = { ADMIN_EMAILS, isAdminAuth, listAllWars, getWarDetail };
+async function broadcastPush(db, send, { title, body, tag = "announcement", link = "/" }) {
+  const { FieldValue } = require("firebase-admin/firestore");
+  const snap = await db.collection("users").get();
+  const seen = new Set();
+  const targets = [];
+  for (const doc of snap.docs) {
+    const tokens = doc.get("fcmTokens");
+    if (!Array.isArray(tokens)) continue;
+    for (const token of tokens) {
+      if (typeof token === "string" && token && !seen.has(token)) {
+        seen.add(token);
+        targets.push({ uid: doc.id, token });
+      }
+    }
+  }
+  let sent = 0, failed = 0;
+  await Promise.all(targets.map(async ({ uid, token }) => {
+    try {
+      await send(token, { title, body, tag, link });
+      sent++;
+    } catch (e) {
+      failed++;
+      const code = String((e && e.code) || "");
+      if (/registration-token-not-registered|invalid-registration-token|invalid-argument/.test(code)) {
+        await db.collection("users").doc(uid).update({ fcmTokens: FieldValue.arrayRemove(token) }).catch(() => {});
+      }
+    }
+  }));
+  return { sent, failed, total: targets.length };
+}
+
+module.exports = { ADMIN_EMAILS, isAdminAuth, listAllWars, getWarDetail, broadcastPush };

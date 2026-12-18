@@ -386,6 +386,18 @@ const A = {
       if (ok && sheet && sheet.type === "admin") { sheet = { type: "admin" }; render(); }
     }
   },
+  admtavernpush: async () => {
+    if (!sheet || sheet.type !== "admin") return;
+    if (!sheet.pushArm) { sheet.pushArm = true; return; }
+    sheet.pushArm = false;
+    if (window.DS && DS.adminBroadcastPush) {
+      await DS.adminBroadcastPush({
+        title: "Jared's Tavern is now open!",
+        body: "Come have a drink, place some bets and hire some questionable company (mercenaries...)",
+        tag: "tavern-open",
+      });
+    }
+  },
 };
 function selectPlan() { const el = document.getElementById("plan"); if (!el) return; const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Plan selected. Copy it from here."); }
 

@@ -76,7 +76,7 @@ function bettingTabHTML() {
     return `<button type="button" class="tv-row${on ? " on" : ""}${backed ? " backed" : ""}${blocked ? " blocked" : ""}" data-act="bpick" data-k="${mkt}" data-v="${esc(r.id)}" ${blocked ? "disabled" : ""}>
       <span class="tv-rk">${r.rank ? "#" + r.rank : "—"}</span>
       <img class="bmini" alt="" src="${bannerURL(r.banner, r.color, 40, 52)}">
-      <span class="tv-who"><b>${esc(r.name)}${r.me ? " (You)" : ""}</b><small>${blocked ? "Can't bet on yourself" : backed ? `Backed · ${curBet.gold}g` : r.rank ? `${r.pts} pts` : "Day 1 · even odds"}</small></span>
+      <span class="tv-who"><b>${esc(r.name)}${r.me && r.name !== "You" ? " (You)" : ""}</b><small>${blocked ? "Can't bet on yourself" : backed ? `Backed · ${curBet.gold}g` : r.rank ? `${r.pts} pts` : "Day 1 · even odds"}</small></span>
       <span class="tv-odds${hot ? " hot" : ""}">${betOddsLabel(od)}</span>
     </button>`;
   }).join("");
@@ -98,11 +98,11 @@ function bettingTabHTML() {
   `) : "";
 
   return `
-    <div class="tv-mbar">
-      <button type="button" class="btn small ${mkt === "winner" ? "wax" : ""}" data-act="bmkt" data-v="winner">Day Winner</button>
-      <button type="button" class="btn small ${mkt === "firstout" ? "wax" : ""}" data-act="bmkt" data-v="firstout">First Knocked Out</button>
+    <div class="tv-seg" role="tablist" aria-label="Betting market">
+      <button type="button" role="tab" aria-selected="${mkt === "winner"}" class="${mkt === "winner" ? "on win" : ""}" data-act="bmkt" data-v="winner">${mkt === "winner" ? "✓ " : ""}Day Winner</button>
+      <button type="button" role="tab" aria-selected="${mkt === "firstout"}" class="${mkt === "firstout" ? "on out" : ""}" data-act="bmkt" data-v="firstout">${mkt === "firstout" ? "✓ " : ""}First Knocked Out</button>
     </div>
-    <p class="muted">${esc(mInfo.note)} All wagers are revealed publicly when the battle begins. Bet in ${BET_STEP}g steps — no cap beyond your gold.</p>
+    <p class="tv-mhint"><b>${esc(mInfo.name)}:</b> ${esc(mInfo.note)} Wager in ${BET_STEP}g steps — revealed publicly before battle.</p>
     ${activeSummary ? `<div class="sec tight"><h3>Your wagers today</h3>${activeSummary}</div>` : ""}
     <div class="tv-list">${list}</div>
     ${bar}`;
@@ -155,7 +155,35 @@ function campSheet() {
     <button class="${tab === "betting" ? "on" : ""}" data-act="tvtab" data-v="betting">Betting${betsN ? ` (${betsN})` : ""}</button>
     <button class="${tab === "mercs" ? "on" : ""}" data-act="tvtab" data-v="mercs">Mercenaries${bidsN ? ` (${bidsN})` : ""}</button>
   </div>`;
-  return `<header><h2>Tavern</h2><span class="gchip"><i class="coin"></i>${avail()}</span><button class="x" data-act="close" aria-label="Close">✕</button></header>
+  return `<header><img alt="" src="icons/ui/tavern.webp"><div><h2>Jared's Tavern</h2><div class="sub">Drinks, wagers &amp; questionable company</div></div><span class="gchip"><i class="coin"></i>${avail()}</span><button class="x" data-act="close" aria-label="Close">✕</button></header>
     <div class="fb-tabs">${tabs}</div>
     <div class="body">${tab === "mercs" ? mercsTabHTML() : bettingTabHTML()}</div>`;
+}
+
+// One-time announcement popup when Jared's Tavern opens
+const TAVERN_OPEN_SEEN = "ds.jaredstavern.seen";
+function tavernOpenDue() {
+  try {
+    if (!S || S.lobbyPrep || localStorage.getItem(TAVERN_OPEN_SEEN)) return false;
+    localStorage.setItem(TAVERN_OPEN_SEEN, "1");
+    return true;
+  } catch (e) { return false; }
+}
+function tavernOpenSheet() {
+  return head("icons/ui/tavern.webp", "Jared's Tavern is now open!", "Pull up a stool below the Shop") + `<div class="body tv-open-body">
+    <div class="tv-open-hero">
+      <img alt="Jared's Tavern" src="icons/ui/tavern.webp">
+      <p><b>Jared's Tavern is now open!</b> Come have a drink, place some bets, and hire some questionable company (mercenaries arrive from Day ${MERC_DAY}).</p>
+    </div>
+    <div class="sec tight">
+      <ul class="notes">
+        <li><b>Betting:</b> Wager gold in 25g steps on who will win the day or be knocked out first. All wagers are revealed publicly before battle and paid out at the end.</li>
+        <li><b>Mercenaries:</b> Sell-swords drawn by your battles and bloodshed stay at Jared's Tavern from Day ${MERC_DAY} onward.</li>
+      </ul>
+    </div>
+    <div class="row" style="justify-content:center;gap:8px">
+      <button class="btn wax" data-act="opencamp">Visit Jared's Tavern</button>
+      <button class="btn small" data-act="close">Later</button>
+    </div>
+  </div>`;
 }

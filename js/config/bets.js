@@ -9,17 +9,16 @@ const BET_MARKETS = {
 const BET_MARKET_KEYS = ["winner", "firstout"];
 
 // Odds multiplier from leaderboard rank (1 = top, n = bottom).
-// Top 3 favourites in either market pay under 2.0x (1.4x, 1.6x, 1.8x) to prevent easy gold farming.
-// Underdogs scale smoothly from 2.2x up to 6.0x (rounded to 0.2x so every 25g bet pays an exact whole number of gold).
+// Top 3 favourites in either market pay 1.4x, 1.5x, 1.6x; 4th pays 2.0x; underdogs scale smoothly up to 6.0x.
 function betOdds(rank, n, market) {
   if (!rank || !n || n <= 1) return 2.5; // Day 1: no ranks yet, even odds
   const r = Math.max(1, Math.min(n, Math.round(rank)));
   const favRank = market === "firstout" ? (n - r + 1) : r;
   if (favRank === 1) return 1.4;
-  if (favRank === 2) return 1.6;
-  if (favRank === 3) return 1.8;
-  const frac = n > 4 ? (favRank - 4) / (n - 4) : 1;
-  const raw = 2.2 + 3.8 * frac;
+  if (favRank === 2) return 1.5;
+  if (favRank === 3) return 1.6;
+  const frac = n > 4 ? (favRank - 4) / (n - 4) : 0;
+  const raw = 2.0 + 4.0 * frac;
   return Math.round(raw * 5) / 5;
 }
 
