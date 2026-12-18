@@ -271,4 +271,202 @@ async function broadcastPush(db, send, { title, body, tag = "announcement", link
   return { sent, failed, total: targets.length };
 }
 
-module.exports = { ADMIN_EMAILS, isAdminAuth, listAllWars, getWarDetail, broadcastPush };
+function cleanImage(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  if (/^https:\/\/[^\s"'<>]{4,1000}$/i.test(s)) return s;
+  if (/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(s) && s.length <= 400000) return s;
+  const err = new Error("Image must be an https:// URL or an uploaded image under 300 KB.");
+  err.plain = true;
+  throw err;
+}
+
+const ANN_CATS = ["announcement", "patch", "event", "maintenance"];
+const ANN_CTAS = ["", "shop", "tavern", "alli", "orders", "patch"];
+
+function parseOptTime(v) {
+  if (v == null || v === "") return null;
+  const n = typeof v === "number" ? v : Date.parse(String(v));
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+}
+
+async function listAnnouncements(db) {
+  const snap = await db.collection("announcements").orderBy("createdAt", "desc").limit(60).get();
+  return {
+    announcements: snap.docs.map(d => {
+      const a = d.data() || {};
+      const status = a.status || (a.active ? "published" : "draft");
+      return {
+        id: d.id,
+        title: a.title || "",
+        sub: a.sub || "",
+        body: a.body || "",
+        image: a.image || "",
+        category: ANN_CATS.includes(a.category) ? a.category : "announcement",
+        status,
+        active: !!a.active,
+        showPopup: a.showPopup !== false,
+        inPatchNotes: a.inPatchNotes !== false,
+        pinned: !!a.pinned,
+        ctaLabel: a.ctaLabel || "",
+        ctaTarget: ANN_CTAS.includes(a.ctaTarget) ? a.ctaTarget : "",
+        publishAt: msOf(a.publishAt),
+        expiresAt: msOf(a.expiresAt),
+        pendingPush: !!a.pendingPush,
+        pushBody: a.pushBody || "",
+        rev: a.rev || 1,
+        createdAt: msOf(a.createdAt),
+        updatedAt: msOf(a.updatedAt),
+        createdBy: a.createdBy || "",
+        pushSentAt: msOf(a.pushSentAt),
+        pushSentCount: a.pushSentCount || 0,
+      };
+    }),
+  };
+}
+
+async function saveAnnouncement(db, send, auth, payload) {
+  const idRaw = String((payload && payload.id) || "").trim();
+  const title = String((payload && payload.title) || "").trim().slice(0, 120);
+  const sub = String((payload && payload.sub) || "").trim().slice(0, 160);
+  const body = String((payload && payload.body) || "").trim().slice(0, 4000);
+  const image = cleanImage(payload && payload.image);
+  const category = ANN_CATS.includes(payload && payload.category) ? payload.category : "announcement";
+  const showPopup = !payload || payload.showPopup !== false;
+  const inPatchNotes = !payload || payload.inPatchNotes !== false;
+  const pinned = !!(payload && payload.pinned);
+  const ctaTarget = ANN_CTAS.includes(payload && payload.ctaTarget) ? payload.ctaTarget : "";
+  const ctaLabel = ctaTarget ? String((payload && payload.ctaLabel) || "").trim().slice(0, 40) : "";
+  const publishAt = parseOptTime(payload && payload.publishAt);
+  const expiresAt = parseOptTime(payload && payload.expiresAt);
+  const sendPush = !!(payload && payload.sendPush);
+  const pushBodyRaw = String((payload && payload.pushBody) || "").trim().slice(0, 300);
+  const mode = String((payload && payload.mode) || "").trim(); // "draft" | "schedule" | "publish" | "hide"
+  const reannounce = !!(payload && payload.reannounce);
+
+  if (!title || !body) {
+    const err = new Error("Title and message are required.");
+    err.plain = true;
+    throw err;
+  }
+  const now = Date.now();
+  let status = "published";
+  if (mode === "draft") status = "draft";
+  else if (mode === "hide") status = "archived";
+  else if (mode === "schedule" || (publishAt && publishAt > now + 30000 && mode !== "publish")) {
+    if (!publishAt || publishAt <= now) {
+      const err = new Error("Pick a future date and time to schedule this announcement.");
+      err.plain = true;
+      throw err;
+    }
+    status = "scheduled";
+  } else if (payload && payload.active === false && !mode) {
+    status = "archived";
+  }
+
+  const col = db.collection("announcements");
+  let ref, isNew, prevRev = 1;
+  if (idRaw && /^[A-Za-z0-9_-]{4,64}$/.test(idRaw)) {
+    ref = col.doc(idRaw);
+    const ex = await ref.get();
+    isNew = !ex.exists;
+    if (ex.exists) prevRev = Number(ex.get("rev")) || 1;
+  } else {
+    ref = col.doc();
+    isNew = true;
+  }
+
+  const active = status === "published";
+  const doc = {
+    title,
+    sub,
+    body,
+    image,
+    category,
+    status,
+    active,
+    showPopup,
+    inPatchNotes,
+    pinned,
+    ctaLabel,
+    ctaTarget,
+    publishAt: status === "scheduled" ? publishAt : null,
+    expiresAt: expiresAt || null,
+    pendingPush: status === "scheduled" && sendPush,
+    pushBody: pushBodyRaw,
+    rev: reannounce ? prevRev + 1 : prevRev,
+    updatedAt: now,
+    ...(isNew ? { createdAt: now, createdBy: String((auth && auth.token && auth.token.email) || "") } : {}),
+  };
+
+  let pushResult = null;
+  if (active && sendPush) {
+    const pTitle = String((payload && payload.pushTitle) || "").trim().slice(0, 120) || title;
+    const flatBody = body.replace(/^[\s\-•*]+/gm, "").replace(/\s+/g, " ").trim();
+    const pBody = pushBodyRaw || flatBody.slice(0, 220);
+    pushResult = await broadcastPush(db, send, { title: pTitle, body: pBody, tag: "ann-" + ref.id, link: "/" });
+    doc.pushSentAt = now;
+    doc.pushSentCount = pushResult.sent || 0;
+    doc.pendingPush = false;
+  }
+  await ref.set(doc, { merge: true });
+  return { id: ref.id, status, push: pushResult };
+}
+
+async function publishDueAnnouncements(db, send) {
+  const now = Date.now();
+  const snap = await db.collection("announcements").where("status", "==", "scheduled").get();
+  const published = [];
+  for (const d of snap.docs) {
+    const a = d.data() || {};
+    const pubAt = msOf(a.publishAt);
+    if (!pubAt || pubAt > now) continue;
+    const patch = { status: "published", active: true, updatedAt: now, pendingPush: false };
+    if (a.pendingPush && send) {
+      const flatBody = String(a.body || "").replace(/^[\s\-•*]+/gm, "").replace(/\s+/g, " ").trim();
+      const pBody = String(a.pushBody || "").trim().slice(0, 300) || flatBody.slice(0, 220);
+      const res = await broadcastPush(db, send, { title: a.title || "Daily Siege", body: pBody, tag: "ann-" + d.id, link: "/" });
+      patch.pushSentAt = now;
+      patch.pushSentCount = res.sent || 0;
+    }
+    await d.ref.update(patch);
+    published.push(d.id);
+  }
+  return published;
+}
+
+async function deleteAnnouncement(db, id) {
+  const clean = String(id || "").trim();
+  if (!/^[A-Za-z0-9_-]{4,64}$/.test(clean)) {
+    const err = new Error("Invalid announcement ID.");
+    err.plain = true;
+    throw err;
+  }
+  await db.collection("announcements").doc(clean).delete();
+  return { deleted: clean };
+}
+
+async function sendAnnouncementPush(db, send, id, custom) {
+  const clean = String(id || "").trim();
+  if (!/^[A-Za-z0-9_-]{4,64}$/.test(clean)) {
+    const err = new Error("Invalid announcement ID.");
+    err.plain = true;
+    throw err;
+  }
+  const ref = db.collection("announcements").doc(clean);
+  const snap = await ref.get();
+  if (!snap.exists) {
+    const err = new Error("Announcement not found.");
+    err.plain = true;
+    throw err;
+  }
+  const a = snap.data() || {};
+  const pTitle = String((custom && custom.pushTitle) || "").trim().slice(0, 120) || a.title || "Daily Siege";
+  const flatBody = String(a.body || "").replace(/^[\s\-•*]+/gm, "").replace(/\s+/g, " ").trim();
+  const pBody = String((custom && custom.pushBody) || "").trim().slice(0, 300) || flatBody.slice(0, 220);
+  const res = await broadcastPush(db, send, { title: pTitle, body: pBody, tag: "ann-" + clean, link: "/" });
+  await ref.update({ pushSentAt: Date.now(), pushSentCount: res.sent || 0 });
+  return res;
+}
+
+module.exports = { ADMIN_EMAILS, isAdminAuth, listAllWars, getWarDetail, broadcastPush, listAnnouncements, saveAnnouncement, deleteAnnouncement, sendAnnouncementPush, publishDueAnnouncements };

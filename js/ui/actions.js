@@ -428,6 +428,94 @@ const A = {
       });
     }
   },
+  admtab: v => {
+    sheet = { type: "admin", tab: v === "notifs" ? "notifs" : "wars" };
+    if (v === "notifs" && window.DS && DS.adminLoadAnnouncements) DS.adminLoadAnnouncements();
+  },
+  admrefreshanns: () => { if (window.DS && DS.adminLoadAnnouncements) DS.adminLoadAnnouncements(); },
+  admclearimg: () => { if (typeof ADM_DRAFT === "object") { ADM_DRAFT.image = ""; render(); } },
+  admcancelann: () => { if (typeof resetAdmDraft === "function") resetAdmDraft(); render(); },
+  admfilter: v => { if (sheet && sheet.type === "admin") sheet.annFilter = v || "all"; },
+  admeditann: v => {
+    const a = ((window.DS && DS.admin && DS.admin.anns) || []).find(x => x.id === v);
+    if (!a || typeof ADM_DRAFT !== "object") return;
+    Object.assign(ADM_DRAFT, {
+      id: a.id, title: a.title || "", sub: a.sub || "", body: a.body || "", image: a.image || "",
+      category: a.category || "announcement", showPopup: a.showPopup !== false, inPatchNotes: a.inPatchNotes !== false,
+      pinned: !!a.pinned, ctaTarget: a.ctaTarget || "", ctaLabel: a.ctaLabel || "",
+      publishAt: typeof toLocalInput === "function" ? toLocalInput(a.publishAt) : "",
+      expiresAt: typeof toLocalInput === "function" ? toLocalInput(a.expiresAt) : "",
+      sendPush: !!a.pendingPush, pushTitle: "", pushBody: a.pushBody || "", reannounce: false,
+    });
+    render();
+  },
+  admdupann: v => {
+    const a = ((window.DS && DS.admin && DS.admin.anns) || []).find(x => x.id === v);
+    if (!a || typeof ADM_DRAFT !== "object") return;
+    Object.assign(ADM_DRAFT, {
+      id: "", title: (a.title || "") + " (Copy)", sub: a.sub || "", body: a.body || "", image: a.image || "",
+      category: a.category || "announcement", showPopup: a.showPopup !== false, inPatchNotes: a.inPatchNotes !== false,
+      pinned: !!a.pinned, ctaTarget: a.ctaTarget || "", ctaLabel: a.ctaLabel || "",
+      publishAt: "", expiresAt: "", sendPush: false, pushTitle: "", pushBody: a.pushBody || "", reannounce: false,
+    });
+    toast("Copied into editor as a new draft.");
+    render();
+  },
+  admpreviewann: v => {
+    if (v) {
+      const a = ((window.DS && DS.admin && DS.admin.anns) || []).find(x => x.id === v);
+      if (a) sheet = { type: "announcement", id: a.id, draft: a, preview: true };
+      return;
+    }
+    if (typeof ADM_DRAFT === "object") {
+      if (!ADM_DRAFT.title.trim() || !ADM_DRAFT.body.trim()) { toast("Enter a title and message to preview."); return; }
+      sheet = { type: "announcement", draft: Object.assign({}, ADM_DRAFT), preview: true };
+    }
+  },
+  admsaveann: async v => {
+    if (typeof ADM_DRAFT !== "object" || !window.DS || !DS.adminSaveAnnouncement) return;
+    if (!ADM_DRAFT.title.trim() || !ADM_DRAFT.body.trim()) { toast("Enter a title and message first."); return; }
+    if (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.admInput) document.activeElement.blur();
+    const parseLocal = s => { if (!s) return null; const t = new Date(s).getTime(); return Number.isFinite(t) ? t : null; };
+    const payload = Object.assign({}, ADM_DRAFT, {
+      mode: v || "publish",
+      publishAt: parseLocal(ADM_DRAFT.publishAt),
+      expiresAt: parseLocal(ADM_DRAFT.expiresAt),
+    });
+    const res = await DS.adminSaveAnnouncement(payload);
+    if (res && typeof resetAdmDraft === "function") { resetAdmDraft(); render(); }
+  },
+  admtoggleann: async v => {
+    const a = ((window.DS && DS.admin && DS.admin.anns) || []).find(x => x.id === v);
+    if (!a || !window.DS || !DS.adminSaveAnnouncement) return;
+    await DS.adminSaveAnnouncement({
+      id: a.id, title: a.title, sub: a.sub, body: a.body, image: a.image,
+      category: a.category, showPopup: a.showPopup !== false, inPatchNotes: a.inPatchNotes !== false,
+      pinned: !!a.pinned, ctaTarget: a.ctaTarget || "", ctaLabel: a.ctaLabel || "",
+      expiresAt: a.expiresAt || null, mode: a.status === "published" ? "hide" : "publish", sendPush: false,
+    });
+  },
+  anncta: (v, k) => {
+    if (k && typeof markCustomAnnSeen === "function") markCustomAnnSeen(k);
+    if (v === "tavern") sheet = { type: "camp" };
+    else if (v === "shop") sheet = { type: "castle", tab: "shop" };
+    else if (v === "alli") sheet = { type: "orders", grp: "alli" };
+    else if (v === "orders") sheet = { type: "orders", grp: "ord" };
+    else if (v === "patch") sheet = { type: "patch" };
+    else sheet = null;
+  },
+  admdelann: async v => {
+    if (!sheet || sheet.type !== "admin" || !v) return;
+    if (sheet.delAnnArm !== v) { sheet.delAnnArm = v; sheet.pushAnnArm = null; return; }
+    sheet.delAnnArm = null;
+    if (window.DS && DS.adminDeleteAnnouncement) await DS.adminDeleteAnnouncement(v);
+  },
+  admpushann: async v => {
+    if (!sheet || sheet.type !== "admin" || !v) return;
+    if (sheet.pushAnnArm !== v) { sheet.pushAnnArm = v; sheet.delAnnArm = null; return; }
+    sheet.pushAnnArm = null;
+    if (window.DS && DS.adminSendAnnouncementPush) await DS.adminSendAnnouncementPush(v);
+  },
 };
 function selectPlan() { const el = document.getElementById("plan"); if (!el) return; const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Plan selected. Copy it from here."); }
 

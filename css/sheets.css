@@ -1039,4 +1039,31 @@ details.fg-host[open] > summary { margin-bottom: 8px; }
 .santa-ev-body { gap: 10px; }
 .santa-ev-banner { border-radius: 12px; overflow: hidden; border: 2px solid var(--gold); box-shadow: 0 6px 18px rgba(0, 0, 0, .32); background: #1b2b3b; }
 .santa-ev-banner img { display: block; width: 100%; height: auto; }
+/* Admin Notification Manager & custom in-game announcement popups */
+.adm-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+.adm-form { display: grid; gap: 8px; }
+.adm-lbl { display: grid; gap: 4px; font-size: 12.5px; font-weight: 700; color: var(--ink-soft); }
+.adm-lbl input, .adm-lbl textarea, .adm-lbl select, .adm-imgrow .adm-urlin { width: 100%; box-sizing: border-box; font: inherit; font-weight: 400; font-size: 14px; padding: 7px 9px; border-radius: 8px; border: 1.5px solid var(--line-strong); background: rgba(255, 252, 240, .92); color: var(--ink); }
+.adm-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.adm-lbl textarea { resize: vertical; line-height: 1.4; }
+.adm-imgrow { display: flex; gap: 6px; align-items: center; }
+.adm-filebtn { flex: none; cursor: pointer; display: inline-flex; align-items: center; }
+.adm-urlin { flex: 1; min-width: 0; }
+.adm-imgprev { display: grid; gap: 6px; justify-items: start; }
+.adm-imgprev img { max-width: 100%; max-height: 160px; border-radius: 10px; border: 1.5px solid var(--gold); object-fit: cover; }
+.adm-chk { display: flex; align-items: center; gap: 8px; font-size: 13.5px; cursor: pointer; }
+.adm-chk input { width: 16px; height: 16px; margin: 0; }
+.adm-alist { display: grid; gap: 8px; margin-top: 6px; }
+.adm-acard { display: grid; gap: 8px; padding: 10px 11px; border: 1.5px solid var(--line); border-radius: 11px; background: rgba(255, 250, 236, .7); }
+.adm-acard.dim { opacity: .68; }
+.adm-atop { display: flex; gap: 10px; align-items: center; }
+.adm-thumb { width: 54px; height: 54px; border-radius: 8px; object-fit: cover; border: 1.5px solid var(--gold); flex: none; }
+.adm-amain { display: grid; gap: 2px; min-width: 0; }
+.adm-aacts { flex-wrap: wrap; gap: 5px; }
+.ann-body { display: grid; gap: 10px; }
+.ann-banner { border-radius: 12px; overflow: hidden; border: 2px solid var(--gold); box-shadow: 0 6px 18px rgba(0, 0, 0, .28); background: #1e160d; }
+.ann-banner img { display: block; width: 100%; max-height: 240px; object-fit: cover; }
+.ann-text { display: grid; gap: 8px; font-size: 14.5px; line-height: 1.45; }
+.ann-p { margin: 0; }
+.ann-list { margin: 0; padding-left: 18px; }
 .santa-ev-lead { margin: 0; padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--gold); background: linear-gradient(180deg, rgba(255, 248, 224, .92), rgba(242, 227, 190, .82)); font-size: 14.5px; line-height: 1.4; }

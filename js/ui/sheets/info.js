@@ -340,6 +340,10 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.42.2: admin notification manager", date: "19 Dec", size: "small",
+    small: [
+      "Added a Notification & Announcement Manager tab in the Admin Portal to publish custom in-game popups (with text, bullet lists, and uploaded or linked images) and broadcast push notifications without a deployment.",
+    ] },
   { v: "v1.42.1: combat AI, routing, Rehearse button & Rapier spotlight", date: "19 Dec", size: "small",
     small: [
       "Added a dedicated brown Rehearse button beside Seal Orders on the bottom bar, a grand pre-battle Divine Rapier spotlight, and a golden light beam with floating sword icon over the Rapier bearer during battle.",
@@ -583,7 +587,16 @@ const PATCHES = [
 function patchSheet() {
   const sec = (t, a) => a && a.length ? `<div class="sec"><h3>${t}</h3><ul class="notes">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
   const badge = s => s === "large" ? `<span class="adm-tag host">Major</span>` : s === "small" ? `<span class="adm-tag">Small</span>` : "";
-  return head(null, "Patch notes", "What has changed in Daily Siege") + `<div class="body">${PATCHES.map(p => `<h3>${esc(p.v)} ${badge(p.size)} <small class="muted">· ${esc(p.date)}</small></h3>${p.img ? `<div class="santa-ev-banner" style="margin:6px 0 8px"><img alt="" src="${p.img}"></div>` : ""}${sec("Large changes", p.large)}${sec("Small changes & fixes", p.small)}${sec("Bug fixes", p.fixes)}${sec("Balance", p.balance)}${sec("Game changes", p.changes)}`).join("")}
+  const anns = ((window.DS && Array.isArray(DS.announcements)) ? DS.announcements : [])
+    .filter(a => a && a.active && a.inPatchNotes !== false)
+    .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.createdAt || 0) - (a.createdAt || 0));
+  const annDate = ms => { if (!ms) return ""; try { return new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" }); } catch (e) { return ""; } };
+  const annHTML = anns.map(a => {
+    const catLbl = (typeof ANN_CAT_LABEL === "object" && ANN_CAT_LABEL[a.category]) || "Announcement";
+    const catCls = (typeof ANN_CAT_CLS === "object" && ANN_CAT_CLS[a.category]) || "ok";
+    return `<h3>${a.pinned ? "📌 " : ""}${esc(a.title)} <span class="adm-tag ${catCls}">${esc(catLbl)}</span>${a.createdAt ? ` <small class="muted">· ${esc(annDate(a.createdAt))}</small>` : ""}</h3>${a.sub ? `<p class="muted" style="margin:-2px 0 6px">${esc(a.sub)}</p>` : ""}${a.image ? `<div class="ann-banner" style="margin:6px 0 8px"><img alt="" src="${esc(a.image)}"></div>` : ""}<div class="sec"><div class="ann-text">${typeof formatAnnBody === "function" ? formatAnnBody(a.body) : `<p class="ann-p">${esc(a.body)}</p>`}</div></div>`;
+  }).join("");
+  return head(null, "Patch notes", "What has changed in Daily Siege") + `<div class="body">${annHTML}${PATCHES.map(p => `<h3>${esc(p.v)} ${badge(p.size)} <small class="muted">· ${esc(p.date)}</small></h3>${p.img ? `<div class="santa-ev-banner" style="margin:6px 0 8px"><img alt="" src="${p.img}"></div>` : ""}${sec("Large changes", p.large)}${sec("Small changes & fixes", p.small)}${sec("Bug fixes", p.fixes)}${sec("Balance", p.balance)}${sec("Game changes", p.changes)}`).join("")}
     <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
 }
 

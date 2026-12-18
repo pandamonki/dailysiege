@@ -107,6 +107,69 @@ function newsSheet() {
 
 // One-time seasonal announcement popup when Santa arrives on the central hill
 const SANTA_EVENT_SEEN = "ds.santaevent.seen.v1";
+// Admin-managed custom announcements (created in Admin Portal -> Notifications)
+const ANN_SEEN = "ds.ann.seen.v1";
+const ANN_CAT_LABEL = { announcement: "Announcement", patch: "Patch Notes", event: "Event", maintenance: "Notice" };
+const ANN_CAT_CLS = { announcement: "ok", patch: "host", event: "pend", maintenance: "left" };
+const annSeenKey = a => (a && a.id ? `${a.id}:${a.rev || 1}` : "");
+function annSeenList() { try { const a = JSON.parse(localStorage.getItem(ANN_SEEN) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function markCustomAnnSeen(id) {
+  if (!id) return;
+  try {
+    const a = ((window.DS && DS.announcements) || []).find(x => x.id === id);
+    const key = a ? annSeenKey(a) : id;
+    const list = annSeenList();
+    if (!list.includes(key)) list.push(key);
+    if (!list.includes(id)) list.push(id);
+    localStorage.setItem(ANN_SEEN, JSON.stringify(list.slice(-150)));
+  } catch (e) {}
+}
+function customAnnDue() {
+  try {
+    const list = (window.DS && Array.isArray(DS.announcements)) ? DS.announcements : [];
+    if (!list.length || !S || S.lobbyPrep || (typeof inLobby === "function" && inLobby()) || (typeof noWarBoard === "function" && noWarBoard())) return null;
+    if (typeof isLive === "function" && isLive() && !LIVE.stateLoaded) return null;
+    const seen = new Set(annSeenList()), now = Date.now();
+    const next = list.find(a => a && a.id && a.active && a.showPopup !== false && (!a.expiresAt || a.expiresAt > now) && !seen.has(annSeenKey(a)) && !(a.rev <= 1 && seen.has(a.id)));
+    return next ? next.id : null;
+  } catch (e) { return null; }
+}
+function formatAnnBody(text) {
+  const lines = String(text || "").replace(/\r\n/g, "\n").split("\n");
+  let out = "", inList = false;
+  const closeList = () => { if (inList) { out += "</ul>"; inList = false; } };
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) { closeList(); continue; }
+    const m = line.match(/^(?:[-•*])\s+(.*)$/);
+    if (m) {
+      if (!inList) { out += `<ul class="notes ann-list">`; inList = true; }
+      out += `<li>${esc(m[1])}</li>`;
+    } else {
+      closeList();
+      out += `<p class="ann-p">${esc(line)}</p>`;
+    }
+  }
+  closeList();
+  return out;
+}
+function customAnnSheet(idOrDraft) {
+  const isDraft = idOrDraft && typeof idOrDraft === "object";
+  const a = isDraft ? idOrDraft : ((window.DS && DS.announcements) || []).find(x => x.id === idOrDraft) || ((window.DS && DS.admin && DS.admin.anns) || []).find(x => x.id === idOrDraft);
+  if (!a) return head(null, "Announcement", "") + `<div class="body"><p class="muted">Announcement not found.</p><div class="row"><button class="btn wax" data-act="close">Close</button></div></div>`;
+  const imgHTML = a.image ? `<div class="ann-banner"><img alt="" src="${esc(a.image)}"></div>` : "";
+  const cat = ANN_CAT_LABEL[a.category] || "Announcement";
+  const isPrev = isDraft || (sheet && sheet.preview);
+  const ctaBtn = !isPrev && a.ctaTarget ? `<button class="btn wood" data-act="anncta" data-v="${esc(a.ctaTarget)}" data-k="${esc(a.id || "")}">${esc(a.ctaLabel || "Check it out")}</button>` : "";
+  const btn = isPrev
+    ? `<button class="btn wax" data-act="admtab" data-v="notifs">← Back to Notification Manager</button>`
+    : `${ctaBtn}<button class="btn wax" data-act="close">Got it</button>`;
+  return head(null, a.title || "Announcement", a.sub || `Daily Siege · ${cat}`) + `<div class="body ann-body">
+    ${imgHTML}
+    <div class="ann-text">${formatAnnBody(a.body)}</div>
+    <div class="row">${btn}</div>
+  </div>`;
+}
 function markSantaEventSeen() { try { localStorage.setItem(SANTA_EVENT_SEEN, "1"); const r = latestMajorRelease(); if (r && r.id === "1.41") markNewsSeen(); } catch (e) {} }
 function santaEventDue() {
   try {

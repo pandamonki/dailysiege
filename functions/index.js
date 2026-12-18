@@ -22,7 +22,7 @@ const { resolveDue, resolveAllDue, explainNotDue, fightMissing, reassignSeat, re
 const { setBots, expandWar, claimBotSeat } = require("./lib/bots");
 const { endWarNow, deleteGame, leaveGame, cleanBrokenWars } = require("./lib/wars");
 const { diplomacyAction } = require("./lib/diplomacy");
-const { isAdminAuth, listAllWars, getWarDetail, broadcastPush } = require("./lib/admin");
+const { isAdminAuth, listAllWars, getWarDetail, broadcastPush, listAnnouncements, saveAnnouncement, deleteAnnouncement, sendAnnouncementPush, publishDueAnnouncements } = require("./lib/admin");
 const { REGION, TRIGGER_REGION } = require("./region");
 
 initializeApp();
@@ -61,6 +61,8 @@ exports.resolveDueBattles = onSchedule({ schedule: "*/5 * * * *", retryCount: 0 
   if (Object.keys(out).length) console.log("Daily Siege battles", JSON.stringify(out));
   const rem = await remindAll(getFirestore(), send).catch(e => { console.error("Daily Siege reminders failed", e); return {}; });
   if (Object.keys(rem).length) console.log("Daily Siege reminders", JSON.stringify(rem));
+  const pubAnns = await publishDueAnnouncements(getFirestore(), send).catch(e => { console.error("Daily Siege scheduled announcements failed", e); return []; });
+  if (pubAnns.length) console.log("Daily Siege published announcements", JSON.stringify(pubAnns));
 });
 
 async function hostOnly(request) {
@@ -197,4 +199,26 @@ exports.adminBroadcastPush = onCall(async request => {
   const tag = String(d.tag || "announcement").trim().slice(0, 40) || "announcement";
   if (!title || !body) throw new HttpsError("invalid-argument", "Title and message are required.");
   return broadcastPush(getFirestore(), send, { title, body, tag, link: "/" }).catch(warErr("adminBroadcastPush", tag));
+});
+
+exports.adminListAnnouncements = onCall(async request => {
+  adminOnly(request);
+  return listAnnouncements(getFirestore()).catch(warErr("adminListAnnouncements", "all"));
+});
+
+exports.adminSaveAnnouncement = onCall(async request => {
+  adminOnly(request);
+  return saveAnnouncement(getFirestore(), send, request.auth, request.data || {}).catch(warErr("adminSaveAnnouncement", "save"));
+});
+
+exports.adminDeleteAnnouncement = onCall(async request => {
+  adminOnly(request);
+  const id = String((request.data && request.data.id) || "");
+  return deleteAnnouncement(getFirestore(), id).catch(warErr("adminDeleteAnnouncement", id));
+});
+
+exports.adminSendAnnouncementPush = onCall(async request => {
+  adminOnly(request);
+  const d = request.data || {}, id = String(d.id || "");
+  return sendAnnouncementPush(getFirestore(), send, id, d).catch(warErr("adminSendAnnouncementPush", id));
 });

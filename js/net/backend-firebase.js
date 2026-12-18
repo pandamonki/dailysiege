@@ -96,7 +96,9 @@
   function onAuthChange() { // signed in or out after start-up: reconnect the game to the new account
     stopGame();
     if (DS.stopFeedback) DS.stopFeedback();
+    if (DS.stopAnnouncements) DS.stopAnnouncements();
     if (DS.feedback) { DS.feedback.items = []; DS.feedback.loaded = false; DS.feedback.loading = false; DS.feedback.error = null; }
+    DS.announcements = [];
     try {
       clearTimeout(saveTimer); saveTimer = null; // drop any autosave still waiting from the game we are leaving
       LIVE.uid = null; LIVE.config = null; LIVE.configLoaded = false; LIVE.players = {}; LIVE.playersLoaded = false; LIVE.battles = {}; LIVE.names = {}; LIVE.stateLoaded = false; LIVE.isOwner = false; LIVE_S = null;
@@ -735,9 +737,25 @@
     }
   };
 
+  DS.announcements = [];
+  let annUnsub = null;
+  DS.watchAnnouncements = () => {
+    if (!fs || !DS.user || annUnsub) return;
+    annUnsub = fs.collection("announcements").where("active", "==", true).onSnapshot(snap => {
+      DS.announcements = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      redraw();
+    }, err => {
+      annUnsub = null;
+      console.warn("announcements snapshot", err);
+    });
+  };
+  DS.stopAnnouncements = () => {
+    if (annUnsub) { try { annUnsub(); } catch (e) {} annUnsub = null; }
+  };
+
   // ---- Admin Portal (pandamonkidluffy@gmail.com & joshuadeacon1993@gmail.com only) ----
   DS.isAdmin = () => DS.isFeedbackAdmin();
-  DS.admin = { wars: null, loading: false, error: null, detail: null, detailId: null, detailLoading: false, detailError: null };
+  DS.admin = { wars: null, loading: false, error: null, detail: null, detailId: null, detailLoading: false, detailError: null, anns: null, annsLoading: false, annsError: null };
   DS.adminLoadWars = async () => {
     if (!fns || !DS.isAdmin()) return;
     DS.admin.loading = true; DS.admin.error = null; redraw();
@@ -803,4 +821,64 @@
       return null;
     }
   };
+  DS.adminLoadAnnouncements = async () => {
+    if (!fns || !DS.isAdmin()) return;
+    DS.admin.annsLoading = true; DS.admin.annsError = null; redraw();
+    try {
+      const r = await fns.httpsCallable("adminListAnnouncements")({});
+      DS.admin.anns = (r && r.data && r.data.announcements) || [];
+    } catch (e) {
+      DS.admin.annsError = "Couldn't load announcements: " + errMsg(e);
+    }
+    DS.admin.annsLoading = false; redraw();
+  };
+  DS.adminSaveAnnouncement = async payload => {
+    if (!fns || !DS.isAdmin()) return null;
+    DS.busy = "admann"; redraw();
+    try {
+      const r = await fns.httpsCallable("adminSaveAnnouncement")(payload);
+      DS.busy = null;
+      const d = (r && r.data) || {};
+      const pushNote = d.push ? ` Push sent to ${d.push.sent}/${d.push.total} device${d.push.total === 1 ? "" : "s"}.` : "";
+      const verb = d.status === "draft" ? "Saved as draft." : d.status === "scheduled" ? "Scheduled." : d.status === "archived" ? "Hidden." : payload.id ? "Announcement updated." : "Announcement published.";
+      say(verb + pushNote);
+      await DS.adminLoadAnnouncements();
+      return d;
+    } catch (e) {
+      DS.busy = null; say("Couldn't save announcement: " + errMsg(e)); redraw();
+      return null;
+    }
+  };
+  DS.adminDeleteAnnouncement = async id => {
+    if (!fns || !DS.isAdmin() || !id) return false;
+    DS.busy = "admann"; redraw();
+    try {
+      await fns.httpsCallable("adminDeleteAnnouncement")({ id });
+      DS.busy = null; say("Announcement deleted.");
+      await DS.adminLoadAnnouncements();
+      return true;
+    } catch (e) {
+      DS.busy = null; say("Couldn't delete announcement: " + errMsg(e)); redraw();
+      return false;
+    }
+  };
+  DS.adminSendAnnouncementPush = async (id, custom) => {
+    if (!fns || !DS.isAdmin() || !id) return null;
+    DS.busy = "admpush"; redraw();
+    try {
+      const r = await fns.httpsCallable("adminSendAnnouncementPush")(Object.assign({ id }, custom || {}));
+      DS.busy = null;
+      const res = (r && r.data) || { sent: 0, total: 0 };
+      say(`Push sent to ${res.sent} of ${res.total} device${res.total === 1 ? "" : "s"}.`);
+      await DS.adminLoadAnnouncements();
+      return res;
+    } catch (e) {
+      DS.busy = null; say("Couldn't send push: " + errMsg(e)); redraw();
+      return null;
+    }
+  };
+  try {
+    const startAnn = () => { if (DS.user && DS.watchAnnouncements) DS.watchAnnouncements(); };
+    setInterval(startAnn, 4000);
+  } catch (e) {}
 })();
