@@ -25,7 +25,11 @@ function refreshLiveWorld() {
     if (rv.seen && (rv.seen.pieces || []).length) {
       rv.seen.pieces.forEach(pc => {
         if (pc.kind === "wall") { if (wallTiles(pc.r, pc.c, pc.dir).every(([a, b]) => z.has(`${a},${b}`))) RWALLS.push({ rid: rv.id, r: pc.r, c: pc.c, dir: pc.dir }); return; }
-        if (pc.kind === "trap" || !z.has(`${pc.r},${pc.c}`)) return;
+        if (pc.kind === "trap") {
+          if (pc.type === "tower" && z.has(`${pc.r},${pc.c}`)) RARMY.push({ rid: rv.id, r: pc.r, c: pc.c, champ: false, key: pc.tk || "tower", lvl: 1, hp: 1 });
+          return;
+        }
+        if (!z.has(`${pc.r},${pc.c}`)) return;
         RARMY.push({ rid: rv.id, r: pc.r, c: pc.c, champ: pc.kind === "champ", key: pc.kind === "champ" ? "c-" + rv.seen.cls : pc.type, lvl: pc.lvl, hp: 1 });
       });
     } else if (rv.cls && CLASSES[rv.cls]) {

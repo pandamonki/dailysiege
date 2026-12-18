@@ -29,8 +29,9 @@ function introData(plans, persist, bets, names, final) {
   const betsByPid = Object.fromEntries(plans.map(pl => [pl.pid, pl.bets || {}]));
   const ranksByPid = Object.fromEntries(plans.map(pl => [pl.pid, pl.rank || 0]));
   const wagers = typeof publicBetsList === "function" ? publicBetsList(betsByPid, ranksByPid, plans.map(pl => pl.pid)) : [];
+  const rapiers = plans.filter(pl => (pl.items || []).includes("rapier")).map(pl => pl.pid);
   return { cards: ordered.map(pl => ({ pid: pl.pid, bloc: grp[fnd(pl.pid)].length > 1 ? fnd(pl.pid) : null, name: names[pid(pl)] || pl.name, color: pl.color, cls: pl.cls, level: pl.level, banner: pl.banner, tier: pl.castleTier || 1, me: !!pl.me })), fresh, kept, broken,
-    mercs: plans.flatMap(pl => (pl.pieces || []).filter(pc => pc.merc && pc.bid > 0).map(pc => ({ pid: pl.pid, id: pc.merc, gold: pc.bid }))), auction: Object.entries(plans.mercs || {}).filter(([id]) => MERCS[id]).map(([id, h]) => ({ id, winner: h.pid, gold: h.gold, bids: (h.all && h.all.length ? h.all : [{ pid: h.pid, gold: h.gold }]).slice().sort((a, b) => a.gold - b.gold) })), bets: (bets || []).map(h => ({ pid: h.pid, other: h.other })), wagers, final: !!final, fin2, names, rapier: (plans.find(pl => (pl.items || []).includes("rapier")) || {}).pid || null };
+    mercs: plans.flatMap(pl => (pl.pieces || []).filter(pc => pc.merc && pc.bid > 0).map(pc => ({ pid: pl.pid, id: pc.merc, gold: pc.bid }))), auction: Object.entries(plans.mercs || {}).filter(([id]) => MERCS[id]).map(([id, h]) => ({ id, winner: h.pid, gold: h.gold, bids: (h.all && h.all.length ? h.all : [{ pid: h.pid, gold: h.gold }]).slice().sort((a, b) => a.gold - b.gold) })), bets: (bets || []).map(h => ({ pid: h.pid, other: h.other })), wagers, final: !!final, fin2, names, rapier: rapiers[0] || null, rapiers };
   function pid(pl) { return pl.pid; }
 }
 
@@ -70,14 +71,15 @@ function showIntro(it, done) {
   const nm = id => esc(it.names[id] || id), card = id => it.cards.find(c => c.pid === id);
   const traitors = new Set(it.bets.map(b => b.pid));
   const feed = []; let d = 2.4;
-  if (it.rapier) feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">⚔ <b>${nm(it.rapier)}</b> carries the Divine Rapier. Slay them and it can be yours.</li>`);
+  const raps = it.rapiers && it.rapiers.length ? it.rapiers : (it.rapier ? [it.rapier] : []);
+  raps.forEach(rid => feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">⚔ <b>${nm(rid)}</b> carries the Divine Rapier. Slay them and it can be yours.</li>`));
   it.fresh.forEach(k => { const [a, b] = k.split("|"); feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">✦ <b>${nm(a)}</b> and <b>${nm(b)}</b> have formed an alliance.</li>`); });
   it.broken.forEach(x => { const [a, b] = x.k.split("|"); feed.push(`<li class="broke" style="--d:${(d += .35).toFixed(2)}">✕ ${x.final ? `The alliance between <b>${nm(a)}</b> and <b>${nm(b)}</b> ended with the final day.` : x.by ? `<b>${nm(x.by)}</b> ended the pact with <b>${nm(x.by === a ? b : a)}</b>.` : `<b>${nm(a)}</b> and <b>${nm(b)}</b> are no longer allies.`}</li>`); });
   it.bets.forEach(b => feed.push(`<li class="bet" style="--d:${(d += .35).toFixed(2)}">🗡 Last battle, <b>${nm(b.pid)}</b> betrayed <b>${nm(b.other)}</b> and blew up their keep.</li>`));
   if (it.kept.length) feed.push(`<li style="--d:${(d += .35).toFixed(2)}">${it.kept.length === 1 ? "One pact" : it.kept.length + " pacts"} held from yesterday.</li>`);
   // design C: each alliance is a side with its own colour and header, then the lone lords
   const pids = it.cards.map(c => c.pid), meId = (it.cards.find(c => c.me) || {}).pid, pairsNow = [...it.kept, ...it.fresh], groups = allianceGroups(pairsNow, pids, meId), inGroup = new Set(groups.flatMap(g => g.ids));
-  let ci = 0; const cardHTML = c => `<div class="icard${c.me ? " me" : ""}" data-pid="${c.pid}" style="--c:${c.color};--i:${ci++}"><img class="bn" alt="" src="${bannerURL(c.banner, c.color, 34, 46)}"><div class="tx"><b><span class="nmx">${esc(c.name)}</span>${it.rapier === c.pid ? RAPIER_ICON : ""}${typeof lordTagsHTML === "function" ? lordTagsHTML(c.pid) : ""}</b><small>${esc(clsName(c.cls))} · Lv ${c.level}</small></div><div class="hw"><img class="hr" alt="" src="${spriteURL("c-" + c.cls, c.color)}"></div>${traitors.has(c.pid) ? `<span class="tag">TRAITOR</span>` : ""}</div>`;
+  let ci = 0; const cardHTML = c => `<div class="icard${c.me ? " me" : ""}" data-pid="${c.pid}" style="--c:${c.color};--i:${ci++}"><img class="bn" alt="" src="${bannerURL(c.banner, c.color, 34, 46)}"><div class="tx"><b><span class="nmx">${esc(c.name)}</span>${raps.includes(c.pid) ? RAPIER_ICON : ""}${typeof lordTagsHTML === "function" ? lordTagsHTML(c.pid) : ""}</b><small>${esc(clsName(c.cls))} · Lv ${c.level}</small></div><div class="hw"><img class="hr" alt="" src="${spriteURL("c-" + c.cls, c.color)}"></div>${traitors.has(c.pid) ? `<span class="tag">TRAITOR</span>` : ""}</div>`;
   const side = (title, note, col, list, crest) => `<div class="iside" style="--sc:${col}"><div class="ihd">${crest || ""}<b>${title}</b><small>${note}</small></div><div class="ibody">${list.map(cardHTML).join("")}${list.length % 2 ? `<div class="iempty" aria-hidden="true"></div>` : ""}</div></div>`;
   const sideHTML = groups.map(g => { const own = pairsNow.filter(k => k.split("|").every(x => g.ids.includes(x))), nf = own.filter(k => it.fresh.includes(k)).length, age = nf === own.length ? "new today" : nf ? "grew today" : "held from yesterday";
     return side(esc(allianceTitle(g.animal)), `${g.ids.includes(meId) ? "Your alliance · " : ""}${g.ids.length} lords · ${age}`, g.col, g.ids.map(card).filter(Boolean), crestSVG(g.ids.map(x => (card(x) || {}).color || "#888"), g.animal, 26, null, true)); });
@@ -90,7 +92,7 @@ function showIntro(it, done) {
     <div class="igrid" id="igrid"><svg class="ilines" id="ilines"></svg>${sides}</div>
     ${(it.auction || []).length ? `<div class="auc" id="auc"></div>` : ""}
     ${feed.length ? `<ul class="feed">${feed.join("")}</ul>` : `<p class="none">No alliances stand this round. It's every lord for themselves.</p>`}
-    <button class="btn wax go" id="igo">${it.wagers && it.wagers.length ? "To the Tavern Book →" : "To battle →"}</button></div>`;
+    <button class="btn wax go" id="igo">${raps.length ? "Divine Rapier →" : it.wagers && it.wagers.length ? "To the Tavern Book →" : "To battle →"}</button></div>`;
   document.body.appendChild(el);
   const finish = () => { el.remove(); done(); }; el.querySelector("#igo").addEventListener("click", finish);
   requestAnimationFrame(() => {
@@ -145,6 +147,42 @@ function coinStackHTML(gold, kind, maxGold, cap = 8) {
   const n = Math.max(1, Math.min(cap, Math.round((gold / Math.max(25, maxGold || 100)) * cap)));
   const coins = Array.from({ length: n }, (_, i) => `<i class="tv-coin ${kind}" style="--ci:${i}"></i>`).join("");
   return `<span class="tv-pile ${kind}" title="${gold}g">${coins}</span>`;
+}
+function rapierIntroAnim(it, done) {
+  const raps = (it && it.rapiers && it.rapiers.length) ? it.rapiers : (it && it.rapier ? [it.rapier] : []);
+  if (!raps.length) { done(); return; }
+  const old = document.querySelector(".rapfx"); if (old) old.remove();
+  const holders = raps.map(id => (it.cards || []).find(c => c.pid === id)).filter(Boolean);
+  if (!holders.length) { done(); return; }
+  const nm = c => esc((it.names && it.names[c.pid]) || c.name || c.pid);
+  const title = holders.length === 1 ? `${nm(holders[0])} holds the Divine Rapier` : `${holders.map(nm).join(" & ")} hold the Divine Rapier`;
+  const swordSrc = typeof itemURL === "function" ? itemURL("rapier") : "items/rapier.webp";
+  const nextLabel = it.wagers && it.wagers.length ? "To the Tavern Book →" : "To battle →";
+  const el = document.createElement("div"); el.className = "rapfx";
+  el.innerHTML = `<div class="rapfx-stage">
+    <div class="rapfx-eyebrow">LEGENDARY WEAPON ON THE FIELD</div>
+    <div class="rapfx-hero">
+      <div class="rapfx-rays" aria-hidden="true"></div>
+      <img class="rapfx-giant" alt="Divine Rapier" src="${swordSrc}">
+    </div>
+    <div class="rapfx-title">${title}</div>
+    <p class="rapfx-sub">It drops upon death and can be picked up by any hero. <b>Make it yours.</b></p>
+    <div class="rapfx-holders">${holders.map(c => `<div class="rapfx-card" style="--rc:${c.color}">
+      <img class="bmini" alt="" src="${bannerURL(c.banner, c.color, 34, 46)}">
+      <img class="rapfx-spr" alt="" src="${spriteURL("c-" + c.cls, c.color)}">
+      <span class="rapfx-nm"><b>${nm(c)}</b><small>${esc(clsName(c.cls))} · Lv ${c.level}</small></span>
+      <span class="rapfx-badge"><img alt="" src="${swordSrc}"><em>+100 ATK</em></span>
+    </div>`).join("")}</div>
+    <button class="btn wax rapfx-go" id="rapgo">${nextLabel}</button>
+  </div>`;
+  document.body.appendChild(el);
+  const fast = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let alive = true; const timers = [];
+  const finish = () => { if (!alive) return; alive = false; timers.forEach(clearTimeout); el.remove(); done(); };
+  el.querySelector("#rapgo").addEventListener("click", finish);
+  if (fast) { el.classList.add("settled"); return; }
+  requestAnimationFrame(() => { el.classList.add("sweep"); });
+  timers.push(setTimeout(() => { if (!alive) return; el.classList.add("settled"); try { MUSIC.sfx("win", .45); } catch (e) {} }, 1050));
 }
 function tavernWagersAnim(it, done) {
   const wagers = (it && it.wagers) || [];
@@ -239,7 +277,7 @@ function startBattle() {
   const intro = introData(plansUsed, persist, bets, res.names, finalDay);
   if (!isLive()) PRAC_BET = res.hl.filter(h => h.kind === "betray").map(h => ({ pid: h.pid, other: h.other }));
   res.dip = diplomacyReport(plansUsed, persist, res.hl, res.me);
-  showIntro(intro, () => tavernWagersAnim(intro, () => { if (replay) replay.playing = true; }));
+  showIntro(intro, () => rapierIntroAnim(intro, () => tavernWagersAnim(intro, () => { if (replay) replay.playing = true; })));
 }
 function liveYesterdayBets(dayKey) {
   try { const prev = addDays(dayKey, -1); if (weekdayOf(dayKey) === 1) return []; const sv = savedBattle(prev), { N, plans, final } = sv || liveBattlePlans(prev), r = runBattle(plans, daySeed(prev), { fast: true, N, finalDay: final, ultV2: sv ? sv.ultV2 : ultV2For(prev), balV2: sv ? sv.balV2 : balV2For(prev), balV3: sv ? sv.balV3 : balV3For(prev), fairV1: sv ? sv.fairV1 : fairV1For(prev), pickV1: sv ? sv.pickV1 : pickV1For(prev), balV4: sv ? sv.balV4 : balV4For(prev), suddenV1: sv ? sv.suddenV1 : suddenV1For(prev), treesV1: sv ? sv.treesV1 : treesV1For(prev), heroV3: sv ? sv.heroV3 : heroV3For(prev), santa: sv ? !!sv.santa : santaFor(prev), dayNo: sv ? sv.dayNo : weekdayOf(prev), ranks: (sv && sv.ranks) || undefined, twist: sv ? sv.twist : wTwist(LIVE, prev) }); return r.hl.filter(h => h.kind === "betray"); } catch (e) { return []; }

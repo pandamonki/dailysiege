@@ -25,7 +25,7 @@ const TRAP_ICON = k => ({ spike: "trap_spike", snare: "trap_snare", bell: "trap_
 const trapImg = k => ART.trap[k] || (TRAP_ICON(k) ? `icons/ui/${TRAP_ICON(k)}.webp` : trapURL(k));
 // what each trap does in the battle (the numbers the battle uses)
 const TRAP_STATS = { spike: [["Damage", `${TRAP_DMG.spike}, ignores armour`], ["Hits", "The first enemy to step in"]], snare: [["Damage", "None"], ["Holds", "The first enemy, for 3 seconds"]], bomb: [["Damage", `${TRAP_DMG.bomb} to each enemy, ignores armour`], ["Hits", `Everyone within ${BOMB_R} tiles`]], sand: [["Damage", "None"], ["Holds", `Siege engines only, for ${SAND_SECS} seconds`]], tower: [["Health", `${UNITS.tower.hp}, more as you upgrade`], ["Damage", `${UNITS.tower.atk} a shot, from ${UNIT_SIM.tower.range} tiles`], ["Moves", "Never"]], blade: [["Damage", `${TRAP_DMG.blade} to each enemy`], ["Hits", "Everyone in a lane 2 to 4 tiles long"]] };
-const canBanner = () => !isLive() || DAY === 1;
+const canBanner = () => !isLive() || DAY === 1 || !!(LIVE.players && LIVE.players[LIVE.uid] && LIVE.players[LIVE.uid].startDay === liveClock().planDay);
 const ctNow = () => S.castle || 1;
 const rapierTaken = () => false;
 const itemKindTag = it => `<span class="kind k-${it.kind}"><b>T${it.tier}</b> · ${it.kind === "use" ? (it.cd ? `Active · ${it.cd}s recharge` : "Active · once per battle") : it.kind === "aura" ? "Aura" : "Passive"}</span>`;
@@ -108,7 +108,11 @@ function castleSheet() {
       <div class="bpreview"><img alt="Your coat of arms" src="${bannerURL(gameMode === "friends" ? { ...b, c1: MY_COLOR } : b, MY_COLOR, 120, 160)}"></div>
       <div class="sec"><h3>Pattern</h3><div class="optrow">${BANNER_PATS.map(([k, n]) => `<button class="btn small${b.pat === k ? " on" : ""}" data-act="bset" data-v="pat" data-k="${k}" ${ok ? "" : "disabled"}>${n}</button>`).join("")}</div></div>
       <div class="sec"><h3>Emblem</h3><div class="optrow">${BANNER_EMS.map(([k, n]) => `<button class="btn small${b.em === k ? " on" : ""}" data-act="bset" data-v="em" data-k="${k}" ${ok ? "" : "disabled"}>${n}</button>`).join("")}</div></div>
-      <div class="sec"><h3>Second colour</h3>${sw("c2", b.c2)}</div>`;
+      <div class="sec"><h3>Second colour</h3>${sw("c2", b.c2)}</div>
+      <div class="sec"><h3>Your taunts</h3>
+        <div class="lrow nmrow"><label>Victory taunt<input id="taunt-tv" maxlength="${TAUNT_MAX}" autocomplete="off" placeholder="e.g. Kneel before the crown!" value="${esc(cleanTaunt(b.tv))}"></label>
+        <label>Elimination taunt<input id="taunt-te" maxlength="${TAUNT_MAX}" autocomplete="off" placeholder="e.g. Another castle falls!" value="${esc(cleanTaunt(b.te))}"></label></div>
+        <p class="muted">Spoken when you win the battle or knock out a rival hero or castle.</p></div>`;
   }
   if (tab === "traps") {
     // Defences: traps are bought here and then placed (move or sell them from the map); walls are built straight onto the map; Tower I and Tower II are bought, upgraded and sold here

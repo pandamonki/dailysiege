@@ -60,6 +60,7 @@ function dailyPlanStrip() {
   return `<div class="plan-strip"><span class="ps-lbl">Today</span><div class="ps-list">${pills.join("")}</div></div>`;
 }
 function renderCommands() {
+  const rehearse = `<button class="sealbar rehearse" data-act="battle"><b>REHEARSE</b><small>test battle</small></button>`;
   const seal = `<button class="sealbar ${S.locked ? "sealed" : "wax"}" data-act="open" data-v="seal"><b>${S.locked ? "ORDERS SEALED ✓" : S.sealedSnap && isLive() ? "SEAL NEW ORDERS" : "SEAL ORDERS"}</b><small>${S.locked ? "tap to review" : S.sealedSnap && isLive() ? "sealed stand until lock" : countdown()}</small></button>`;
   const nb = (act, v, ico, label, extra = "") => `<button class="nb2" data-act="${act}" ${v != null ? `data-v="${v}"` : ""}><span class="ni">${ico}</span><span>${label}${extra}</span></button>`;
   document.getElementById("cmdbar").innerHTML =
@@ -69,7 +70,7 @@ function renderCommands() {
       nb("openhero", null, S.cls ? UIIMG("hero_" + S.cls) : "🧙", "Hero", freePts() ? `<sup class="dot">${freePts()}</sup>` : "") +
       nb("openorders", "ord", UIIMG("orders"), "Orders", cxOpen() ? `<sup class="dot">!</sup>` : "") +
       nb("openorders", "alli", UIIMG("allies"), "Allies") +
-    `</div>${seal}</div>`;
+    `</div><div class="sealrow">${rehearse}${seal}</div></div>`;
 }
 function renderCamp() {
   const b = document.getElementById("campbtn"); if (!b) return;

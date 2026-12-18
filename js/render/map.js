@@ -440,12 +440,17 @@ function drawZoneRoutes(t) {
   const allCastles = [CASTLE, ...RIVALS.map(r => r.pos)];
   const TG = treeGeom(allCastles.length, N, allCastles), gr = TG.clumps.length ? Math.max(CTR_R + .8, Math.min(...TG.clumps.map(c => Math.hypot(c.x - TG.cc, c.y - TG.cc) - c.r)) - RING_GAP) : null;
   const gate = rc => { const [x, y] = cpt(rc), dx = mid - x, dy = mid - y, L = Math.hypot(dx, dy) || 1, k = gr != null ? Math.max(0, L - gr) : Math.min(GATE_OUT, L * .6); return [x + dx / L * k, y + dy / L * k]; };
-  const allyIds = new Set(typeof myAllies === "function" ? myAllies() : (S.lists.ally || []));
+  const allyIds = new Set([
+    ...(typeof carriedPartners === "function" ? carriedPartners() : []),
+    ...(typeof livePactPartners === "function" ? livePactPartners() : []),
+    ...((S.lists && S.lists.ally) || []),
+  ]);
   const seats = [{ id: "me", pos: CASTLE }, ...RIVALS.map(r => ({ id: r.id, pos: r.pos }))].sort((a, b) => Math.atan2(a.pos[0] + .5 - mid, a.pos[1] + .5 - mid) - Math.atan2(b.pos[0] + .5 - mid, b.pos[1] + .5 - mid));
-  const flankOf = targetId => {
+  const flankOf = (fromId, targetId) => {
     const m = seats.length; if (m < 4) return null;
-    const i0 = seats.findIndex(s => s.id === "me"), i1 = seats.findIndex(s => s.id === targetId); if (i0 < 0 || i1 < 0) return null;
-    const c0 = cpt(CASTLE), c1 = cpt(seats[i1].pos), g0 = gate(CASTLE), g1 = gate(seats[i1].pos);
+    const i0 = seats.findIndex(s => s.id === fromId), i1 = seats.findIndex(s => s.id === targetId); if (i0 < 0 || i1 < 0) return null;
+    if ((i0 + 1) % m === i1 || (i0 - 1 + m) % m === i1) return []; // direct neighbour on the ring
+    const c0 = cpt(seats[i0].pos), c1 = cpt(seats[i1].pos), g0 = gate(seats[i0].pos), g1 = gate(seats[i1].pos);
     const viaCtr = Math.hypot(c0[0] - g0[0], c0[1] - g0[1]) + Math.hypot(g0[0] - g1[0], g0[1] - g1[1]) + Math.hypot(g1[0] - c1[0], g1[1] - c1[1]);
     let best = null, bestLen = viaCtr - .25;
     for (const step of [1, -1]) {
@@ -464,10 +469,10 @@ function drawZoneRoutes(t) {
   const used = z => j[z] > 0 || j.hero === z || (S.garrison || []).some((w, i) => waveOpen(i));
   if (used("front")) { const from = zc("front"), me = gate(CASTLE);
     if ((FRONT_PLANS.includes(st.front) ? st.front : "assault") === "hill") routeLine([from, me, [mid, mid]], ZONE_COL.front, t, true);
-    else { const r = RIVALS.find(x => x.id === (S.lists.hostile || [])[0]), bs = myBeside(); if (r) { const c = cpt(r.pos), g = gate(r.pos), fl = !bs.includes(r) && flankOf(r.id);
-      routeLine(bs.includes(r) ? [from, c] : fl ? [from, ...fl, c] : Math.hypot(me[0] - g[0], me[1] - g[1]) < 1 ? [from, me, c] : [from, me, g, c], ZONE_COL.front, t);
-      // the targets after the first: fainter, thinner, from castle to castle through their gates, in the order the Front takes them
-      let prev = r; (S.lists.hostile || []).slice(1).map(id => RIVALS.find(x => x.id === id)).filter(Boolean).forEach(nx => { routeLine(bs.includes(nx) ? [cpt(prev.pos), cpt(nx.pos)] : [cpt(prev.pos), gate(prev.pos), gate(nx.pos), cpt(nx.pos)], ZONE_COL.front, t, false, .45, .7); prev = nx; }); } } }
+    else { const r = RIVALS.find(x => x.id === (S.lists.hostile || [])[0]), bs = myBeside(); if (r) { const c = cpt(r.pos), g = gate(r.pos), fl = !bs.includes(r) ? flankOf("me", r.id) : null;
+      routeLine(bs.includes(r) || (fl && !fl.length) ? [from, c] : fl ? [from, ...fl, c] : Math.hypot(me[0] - g[0], me[1] - g[1]) < 1 ? [from, me, c] : [from, me, g, c], ZONE_COL.front, t);
+      // the targets after the first: fainter, thinner, direct if next door or via allied flank, else through gates
+      let prev = r; (S.lists.hostile || []).slice(1).map(id => RIVALS.find(x => x.id === id)).filter(Boolean).forEach(nx => { const fl2 = flankOf(prev.id, nx.id); routeLine(fl2 ? [cpt(prev.pos), ...fl2, cpt(nx.pos)] : [cpt(prev.pos), gate(prev.pos), gate(nx.pos), cpt(nx.pos)], ZONE_COL.front, t, false, .45, .7); prev = nx; }); } } }
 }
 function drawOrderArrows(t) {
   if (zoneV1Now()) { drawZoneRoutes(t); return; }

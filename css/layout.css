@@ -512,6 +512,18 @@ body.inreplay .reset-plan-btn { display: none !important; }
   border-color: rgba(245, 185, 128, .52);
   text-shadow: 0 1px 2px rgba(40, 8, 4, .55);
 }
+.sealrow { display: grid; grid-template-columns: auto 1fr; gap: 6px; width: 100%; }
+.sealrow .sealbar { width: 100%; min-width: 0; }
+.sealbar.rehearse {
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 6px 12px;
+  background: linear-gradient(180deg, #7d5836 0%, #56391f 65%, #3f2814 100%);
+  border-color: rgba(232, 198, 134, .45);
+  text-shadow: 0 1px 2px rgba(24, 12, 4, .6);
+}
+.sealbar.rehearse small { font-size: 11px; opacity: .88; }
 .sealbar.sealed {
   background: linear-gradient(180deg, #52843a 0%, #375e25 65%, #2a4a1b 100%);
   border-color: rgba(168, 224, 130, .48);

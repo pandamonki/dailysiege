@@ -38,7 +38,7 @@ const XP_CAP_V2 = 4; // most levels a day from lvlV2 (was XP_CAP)
 const XP_V2 = [130, 0], xpNeedV2 = L => XP_V2[0] + XP_V2[1] * (L - 1); // lvlV2: a flat 130 experience a level, so a busy hero reaches 4 levels in a battle (about a third of heroes on 8-lord bot wars)
 const xpCapFor = d => (lvlV2For(d) ? XP_CAP_V2 : XP_CAP), xpCapNow = () => (lvlV2Now() ? XP_CAP_V2 : XP_CAP);
 const XP_CAP = 3, xpNeed = L => 90 + 45 * (L - 1), hpLv = L => 1 + .08 * (L - 1), atkLv = L => 1 + .06 * (L - 1);
-const HOLD_END = 120; // orders to hold the battleground dissolve after 2 minutes, then armies march on castles
+const HOLD_END = 180; // orders to hold the battleground last 3 minutes, then armies march on castles
 const CTR_BONUS = 1.25; // any hero standing on the battleground earns 25% more gold and XP, held or contested
 const CTR_R = 2.0; // the centre: bonus XP and gold for whoever holds it
 const GOLD_KILL = { unit: 3, militia: 2, summon: 1, guard: 3 };

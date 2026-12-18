@@ -244,6 +244,19 @@ function runBattle(plans, seed, opts = {}) {
   };
   const gateRoute = (e, x, y, o) => { const p = P[e.pid]; if (!p.zv || e.job !== "front" || sdOn() || !p.castle || p.castle.dead || (o && p.beside.has(o.pid))) return null;
     if (o && o.pid && o.pid !== e.pid && P[o.pid] && P[o.pid].castle) {
+      // If currently at or near another castle (e.g. a freshly razed enemy or an ally), check direct neighbour or allied/fallen flank from there first
+      let nearPid = null, nearD = 5.5;
+      for (const pid2 of order) { const c2 = P[pid2] && P[pid2].castle; if (!c2) continue; const dc = hyp(e.x - c2.x, e.y - c2.y); if (dc < nearD) { nearD = dc; nearPid = pid2; } }
+      if (nearPid && nearPid !== e.pid && nearPid !== o.pid) {
+        const m = ringOrder.length, i0 = ringOrder.indexOf(nearPid), i1 = ringOrder.indexOf(o.pid);
+        if (i0 >= 0 && i1 >= 0 && ((i0 + 1) % m === i1 || (i0 - 1 + m) % m === i1)) return null; // next-door base: march straight along the flank
+        const flankFromHere = alliedFlank(nearPid, o.pid);
+        if (flankFromHere) {
+          const q = P[o.pid].castle, de = hyp(e.x - q.x, e.y - q.y);
+          for (const pt of flankFromHere) { const dp = hyp(pt[0] - q.x, pt[1] - q.y); if (de > dp + .6 && hyp(e.x - pt[0], e.y - pt[1]) > 1.2) return pt; }
+          return null;
+        }
+      }
       const flank = alliedFlank(e.pid, o.pid);
       if (flank) {
         const q = P[o.pid].castle, de = hyp(e.x - q.x, e.y - q.y);
@@ -578,9 +591,9 @@ function runBattle(plans, seed, opts = {}) {
       const mobile = x => x.kind === "unit" || x.kind === "champ" || x.kind === "summon";
       if (mobile(tgt)) {
         provoke(tgt, src);
-        ents.forEach(x => { if (x !== tgt && !x.dead && mobile(x) && (x.pid === tgt.pid || allied(x.pid, tgt.pid)) && d(x, tgt) <= 3.5 && (x.order !== "guard" || (P[x.pid].castle && d(src, P[x.pid].castle) <= GUARD_LEASH))) provoke(x, src, 4, x.pid !== tgt.pid ? 1 : 0); });
+        ents.forEach(x => { if (x !== tgt && !x.dead && mobile(x) && (x.pid === tgt.pid || allied(x.pid, tgt.pid)) && d(x, tgt) <= 4.5 && (x.order !== "guard" || (P[x.pid].castle && d(src, P[x.pid].castle) <= GUARD_LEASH))) provoke(x, src, 4, 1); });
       } else if (tgt.kind === "castle") { // a castle under fire calls its army (and nearby allies) to chase the attacker off
-        ents.forEach(x => { if (!x.dead && mobile(x) && ((x.pid === tgt.pid && d(x, tgt) <= (x.order === "guard" ? GUARD_LEASH : 8)) || (x.pid !== tgt.pid && allied(x.pid, tgt.pid) && x.order !== "guard" && d(x, tgt) <= 6))) provoke(x, src, 5, x.pid !== tgt.pid ? 1 : 0); });
+        ents.forEach(x => { if (!x.dead && mobile(x) && ((x.pid === tgt.pid && d(x, tgt) <= (x.order === "guard" ? GUARD_LEASH : 8)) || (x.pid !== tgt.pid && allied(x.pid, tgt.pid) && x.order !== "guard" && d(x, tgt) <= 6))) provoke(x, src, 5, 1); });
       }
     }
     const credit = src && (src.owner || src);
@@ -874,7 +887,7 @@ function runBattle(plans, seed, opts = {}) {
     const goalCastle = goal && P[goal] && P[goal].castle && !P[goal].castle.dead ? P[goal].castle : null;
     const atTargetCastle = !!(goalCastle && d(e, goalCastle) <= 4.5);
     const castleFocus = p.ordV2 && ((fpl === "siege" && !atTargetCastle) || (V3 && p.gprio && p.gprio[grpOf(e)] && p.gprio[grpOf(e)][0] === "castle" && !atTargetCastle));
-    const hasFoe = V4 && live(e.tgt) && (e.tgt.kind !== "castle" || castleFocus) && hostile(e.pid, e.tgt.pid) && vis(e.tgt, e) && d(e.tgt, e) <= e.range + .3;
+    const hasFoe = V4 && live(e.tgt) && (e.tgt.kind !== "castle" || castleFocus) && hostile(e.pid, e.tgt.pid) && vis(e.tgt, e) && d(e.tgt, e) <= e.range + 1.2;
     const aggroR = e.aggro ? (e.aggro.help && fpl !== "siege" ? (V4 ? AGGRO_R : 6) : (fpl === "siege" && atTargetCastle ? (V4 ? AGGRO_R : 6) : planReach(e, e.aggro.src, V4 ? AGGRO_R : 6))) : 0;
     if (e.aggro && e.aggro.until > t && live(e.aggro.src) && hostile(e.pid, e.aggro.src.pid) && vis(e.aggro.src, e) && d(e.aggro.src, e) <= aggroR && !hasFoe && (!guard || d(e.aggro.src, p.castle) <= GUARD_LEASH)) return e.aggro.src;
     if (hasFoe && e.aggro && e.aggro.until > t) return e.tgt;
@@ -921,7 +934,8 @@ function runBattle(plans, seed, opts = {}) {
     if (TG && e.kind !== "totem") { const g = treeHit(x, y); if (g) { x += g.nx * (g.d + .05); y += g.ny * (g.d + .05); } } // a spot inside the trees can never be reached: aim just outside them instead of circling the trunk
     if (WV2 && walls.length && e.kind !== "totem" && hyp(x - e.x, y - e.y) > stop) { const wp = wallWaypoint(e, x, y); if (wp) { x = wp[0]; y = wp[1]; stop = Math.min(stop, .05); } }
     const dx = x - e.x, dy = y - e.y, dd = hyp(dx, dy); if (dd <= stop) return;
-    const sp = e.kind === "unit" && !e.cart && !e.ram && P[e.pid] && P[e.pid].hold && (e.order || "army") === "army" ? Math.min(e.spd, P[e.pid].slow) : e.spd, step = Math.min(dd - stop, sp * (1 - fxv(e, "slow")) * (1 + (e.v3ms || 0) + (P[e.pid] && P[e.pid].blessing === "fury" ? BLESS_FURY_MS : 0)) * DT), nx = e.x + dx / dd * step, ny = e.y + dy / dd * step;
+    const inForm = (e.kind === "unit" || (e.kind === "champ" && (!P[e.pid].zv || e.job === "front"))) && !e.cart && !e.ram && P[e.pid] && P[e.pid].hold && (e.order || "army") === "army";
+    const sp = inForm ? Math.min(e.spd, P[e.pid].slow) : e.spd, step = Math.min(dd - stop, sp * (1 - fxv(e, "slow")) * (1 + (inForm ? 0 : (e.v3ms || 0)) + (P[e.pid] && P[e.pid].blessing === "fury" ? BLESS_FURY_MS : 0)) * DT), nx = e.x + dx / dd * step, ny = e.y + dy / dd * step;
     if (TG && e.kind !== "totem") { const vx = dx / dd, vy = dy / dd, L = Math.min(TREE_LOOK, dd);
       if (treeHit(nx, ny) || !treeRayClear(e.x, e.y, vx, vy, L)) { // trees ahead: steer round them early, rather than walking into the trunks
         // turn the fewest degrees that give a clear way ahead, then keep turning that same way until past the trees (while the goal stays roughly the same way), so a soldier never dithers in front of them
@@ -1067,7 +1081,8 @@ function runBattle(plans, seed, opts = {}) {
       const p = P[pid]; if (!p.alive) return;
       if (p.ordV2 && p.fallback !== "none" && !sdOn() && p.castle && p.castle.hp > 0) { // orders v2: the army's one fall-back condition
         const home = p.castle, hero = champOf(pid), fb = p.fallback;
-        const hit = fb === "castle" ? ((p.castleHitT > 0 && t - p.castleHitT <= 3) || ents.filter(o => !o.dead && (o.kind === "unit" || o.kind === "champ" || o.kind === "summon") && hostile(pid, o.pid) && d(o, home) <= 4.5).length >= (p.zv ? TEMPER_ALERT[p.temper] : CASTLE_ALERT_N))
+        const defending = p.fallbackUntil > t - 1 && ents.some(o => !o.dead && (o.kind === "unit" || o.kind === "champ" || o.kind === "summon") && hostile(pid, o.pid) && d(o, home) <= 6);
+        const hit = fb === "castle" ? (defending || (p.castleHitT > 0 && t - p.castleHitT <= 3) || ents.filter(o => !o.dead && (o.kind === "unit" || o.kind === "champ" || o.kind === "summon") && hostile(pid, o.pid) && d(o, home) <= 4.5).length >= (p.zv ? TEMPER_ALERT[p.temper] : CASTLE_ALERT_N))
           : fb === "siege" ? ents.some(o => (o.cart || o.ram || o.cat) && !o.dead && hostile(pid, o.pid) && d(o, home) <= TERRITORY_R)
           : fb === "herodies" ? !!hero && hero.dead
           : fb === "heroback" ? !!hero && !hero.dead && !!hero.retreating : false;
@@ -1297,8 +1312,8 @@ function runBattle(plans, seed, opts = {}) {
         const mates = ents.filter(x => !x.dead && x.pid === e.pid && x.tgt === o && x.range < 1.5), n = Math.max(3, mates.length), i = mates.indexOf(e);
         const base = datan2(mates[0].y - o.y, mates[0].x - o.x), a = base + (i < 0 ? 0 : i) * 2 * Math.PI / n;
         moveToward(e, o.x + dcos(a) * reach * .8, o.y + dsin(a) * reach * .8, .05);
-      } else if (ZV && e.kind === "unit" && e.range > 1.5 && e.job && e.job !== "guard" && P[e.pid].zv && d(e, o) > e.range + 2) { // zones v1: on the march, ranged soldiers and clerics keep behind their zone's melee line
-        const lead = ents.filter(x => !x.dead && x.pid === e.pid && x.kind === "unit" && x.job === e.job && x.range < 1.5 && !x.cart && !x.ram && !x.cat && x.order !== "guard");
+      } else if (ZV && e.kind === "unit" && e.range > 1.5 && e.job && e.job !== "guard" && P[e.pid].zv && d(e, o) > e.range + 2) { // zones v1: on the march, ranged soldiers and clerics keep behind their nearby melee line
+        const lead = ents.filter(x => !x.dead && x.pid === e.pid && x.kind === "unit" && x.job === e.job && x.range < 1.5 && !x.cart && !x.ram && !x.cat && x.order !== "guard" && d(x, e) <= 4.5);
         if (!lead.length || d(e, o) >= Math.min(...lead.map(x => d(x, o))) + .9) goTo(e, o.x, o.y, reach * .9, o);
       } else goTo(e, o.x, o.y, reach * .9, o);
       return;
@@ -1337,7 +1352,9 @@ function runBattle(plans, seed, opts = {}) {
     const dd = new Array(ents.length * 4);
     ents.forEach((e, i) => {
       let fl = e.dead ? 1 : 0;
-      if (fxv(e, "stun") || fxv(e, "root")) fl |= 2;
+      if (fxv(e, "stun")) fl |= 2;
+      if (fxv(e, "pinned")) fl |= 128;
+      if (e.rapier) fl |= 256;
       if (fxv(e, "invuln")) fl |= 4;
       if (fxv(e, "vanish")) fl |= 8;
       if (fxv(e, "frozen") || fxv(e, "slow")) fl |= 16;
@@ -1467,10 +1484,16 @@ function runBattle(plans, seed, opts = {}) {
       else { aoe(tr.x, tr.y, .7, "#c9a46a", .6); setFx(o, "root", 3); txt(o, "Snared", "#e8cf9a"); }
       if (tr.pid === mePid) log(`Your ${TRAPS[tr.type].name.toLowerCase()} caught one of ${lposs(o.pid)} soldiers.`, "you");
     });
-    // surrounded: two melee attackers slow a target hard, three pin it in place
+    // surrounded: melee attackers slow a surrounded target (30% for 2, 50% for 3+, no root) with a visual crippled ring
     const ring = new Map();
     ents.forEach(a => { if (!a.dead && a.range < 1.5 && live(a.tgt) && a.tgt.kind !== "castle" && d(a, a.tgt) <= a.range + .3) ring.set(a.tgt, (ring.get(a.tgt) || 0) + 1); });
-    ring.forEach((n, o) => { if (n >= 3) setFx(o, "root", .25); else if (n >= 2) setFx(o, "slow", .25, .5); });
+    ring.forEach((n, o) => {
+      if (n >= 2) {
+        setFx(o, "slow", .25, n >= 3 ? .5 : .3);
+        setFx(o, "pinned", .25, n >= 3 ? 2 : 1);
+        if (!o.pinT || t - o.pinT > 4) { o.pinT = t; txt(o, "Pinned!", "#ff8a3a"); }
+      }
+    });
     // keep soldiers from stacking on one spot
     const mob = ents.filter(e => !e.dead && e.kind !== "castle" && e.kind !== "totem");
     // bodies: heavy melee soldiers (footmen, knights, warriors) are wide and hard to shove, so they hold a line.

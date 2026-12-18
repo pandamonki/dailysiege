@@ -296,6 +296,34 @@
 .tvfx-prow.bust .tvfx-pamt { color: var(--wax); }
 .tvfx-rk { font-family: var(--f-display); font-size: 19px; color: var(--wax); min-width: 20px; text-align: center; }
 .tvfx-go { justify-self: center; min-width: 180px; }
+/* Pre-battle Divine Rapier spotlight ceremony */
+.rapfx { position: fixed; inset: 0; z-index: 92; background: radial-gradient(ellipse at 50% 28%, rgba(92, 58, 12, .96), rgba(16, 10, 4, .98) 70%); display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+.rapfx-stage { width: 100%; max-width: 420px; display: grid; gap: 10px; justify-items: center; text-align: center; color: #f8ecd0; }
+.rapfx-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: .16em; color: #ffd34d; text-shadow: 0 1px 6px rgba(255, 200, 50, .45); }
+.rapfx-hero { position: relative; width: 196px; height: 196px; display: flex; align-items: center; justify-content: center; transition: height .65s var(--ease), margin .65s var(--ease); }
+.rapfx-rays { position: absolute; inset: -18px; border-radius: 50%; background: repeating-conic-gradient(from 0deg, rgba(255, 214, 82, .26) 0deg 14deg, transparent 14deg 30deg); -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 72%); mask-image: radial-gradient(circle, #000 18%, transparent 72%); animation: rapspin 14s linear infinite; opacity: 0; transition: opacity .45s ease; }
+.rapfx-giant { position: relative; width: 172px; height: 172px; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 0 22px rgba(255, 210, 70, .85)) drop-shadow(0 8px 18px rgba(0, 0, 0, .75)); transform: translateX(-110%) rotate(-24deg) scale(1.15); opacity: 0; transition: transform .72s cubic-bezier(.2, .9, .2, 1), opacity .4s ease, width .65s var(--ease), height .65s var(--ease); }
+.rapfx.sweep .rapfx-rays { opacity: 1; }
+.rapfx.sweep .rapfx-giant { transform: translateX(0) rotate(0deg) scale(1); opacity: 1; }
+.rapfx.settled .rapfx-hero { height: 96px; }
+.rapfx.settled .rapfx-giant { width: 82px; height: 82px; transform: translateY(4px) scale(1); }
+.rapfx-title { font-family: var(--f-display); font-size: 27px; line-height: 1.08; color: #ffe484; text-shadow: 0 2px 10px rgba(0, 0, 0, .75); opacity: 0; transform: translateY(8px); transition: opacity .45s ease .15s, transform .45s ease .15s; }
+.rapfx-sub { margin: 0; max-width: 340px; font-size: 14px; line-height: 1.38; color: #ead9b4; opacity: 0; transform: translateY(8px); transition: opacity .45s ease .28s, transform .45s ease .28s; }
+.rapfx-sub b { color: #ffd34d; }
+.rapfx.settled .rapfx-title, .rapfx.settled .rapfx-sub { opacity: 1; transform: translateY(0); }
+.rapfx-holders { width: 100%; display: grid; gap: 8px; margin-top: 2px; }
+.rapfx-card { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; background: linear-gradient(180deg, rgba(248, 236, 204, .96), rgba(232, 212, 166, .95)); color: var(--ink); border: 2px solid #f0be3c; box-shadow: 0 6px 22px rgba(255, 198, 52, .32), inset 0 1px 0 rgba(255, 250, 232, .8); opacity: 0; transform: scale(.92) translateY(10px); transition: opacity .45s ease .1s, transform .5s cubic-bezier(.2, .9, .25, 1) .1s; }
+.rapfx.settled .rapfx-card { opacity: 1; transform: scale(1) translateY(0); }
+.rapfx-spr { width: 40px; height: 40px; object-fit: contain; image-rendering: pixelated; flex: none; }
+.rapfx-nm { flex: 1; min-width: 0; display: grid; text-align: left; line-height: 1.18; }
+.rapfx-nm b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rapfx-nm small { font-size: 12px; color: var(--ink-soft); }
+.rapfx-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 999px; background: linear-gradient(180deg, #3c260a, #241604); border: 1.5px solid #ffd34d; color: #ffe484; font-weight: 800; font-size: 11.5px; box-shadow: 0 0 12px rgba(255, 211, 77, .45); flex: none; }
+.rapfx-badge img { width: 22px; height: 22px; object-fit: contain; image-rendering: pixelated; }
+.rapfx-badge em { font-style: normal; }
+.rapfx-go { min-width: 190px; margin-top: 4px; opacity: 0; transition: opacity .35s ease .35s; }
+.rapfx.settled .rapfx-go { opacity: 1; }
+@keyframes rapspin { to { transform: rotate(360deg); } }
 .cr-who { position: relative; height: 104px; display: flex; align-items: flex-end; justify-content: center; }
 .cr-p1 .cr-who { height: 124px; }
 .cr-hero { width: 84px; image-rendering: pixelated; display: block; transform-origin: 50% 100%; }

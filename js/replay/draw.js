@@ -90,6 +90,18 @@ function drawReplay(t) {
       if (m.kind === "summon") top = drawWolf(cx, by, color);
       else if (m.kind === "totem") top = drawTotem(cx, by, color);
       else {
+        if (fl & 256) { // Divine Rapier bearer: radiant golden beam of light from above
+          ctx.save();
+          const bh = ts * 4.2, bw = ts * .68, gr = ctx.createLinearGradient(cx, by - bh, cx, by + ts * .05);
+          gr.addColorStop(0, "rgba(255,228,110,0)");
+          gr.addColorStop(.45, "rgba(255,220,88,.22)");
+          gr.addColorStop(.85, "rgba(255,214,68,.44)");
+          gr.addColorStop(1, "rgba(255,232,128,.6)");
+          ctx.fillStyle = gr;
+          ctx.beginPath(); ctx.moveTo(cx - bw * .42, by - bh); ctx.lineTo(cx + bw * .42, by - bh); ctx.lineTo(cx + bw * .78, by + ts * .02); ctx.lineTo(cx - bw * .78, by + ts * .02); ctx.closePath(); ctx.fill();
+          glow(cx, by - ts * .25, ts * .95, ts * .45, "#ffd34d", .65 + Math.sin(t * 4) * .12);
+          ctx.restore();
+        }
         if (m.champ) {
           glow(cx, by - ts * .5, ts * 1.0, ts * 1.05, color, .8 + Math.sin(t * 3 + k) * .12);
           ctx.strokeStyle = color; ctx.lineWidth = ts * .06; ctx.beginPath(); ctx.ellipse(cx, by - ts * .05, ts * .36, ts * .13, 0, 0, 7); ctx.stroke();
@@ -111,6 +123,25 @@ function drawReplay(t) {
       if (m.champ) nameTag(cx, yb - ts * .02, R.names[m.pid], color, (m.lvl || 1) + ((atkIndex(), replay.lvlEv.get(k)) || []).filter(e => e.t <= time).length);
       if (m.kind === "boss") nameTag(cx, yb - ts * .02, "Santa", color, null);
       if (replay.sel === k) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .07; ctx.beginPath(); ctx.ellipse(cx, by - ts * .05, ts * .44, ts * .17, 0, 0, 7); ctx.stroke(); }
+      if (fl & 128) { ctx.save(); ctx.strokeStyle = "rgba(255,112,52,.9)"; ctx.lineWidth = ts * .055; ctx.setLineDash([ts * .12, ts * .08]); ctx.beginPath(); ctx.ellipse(cx, by - ts * .04, ts * .38, ts * .18, 0, 0, 7); ctx.stroke(); ctx.restore(); } // surrounded / pinned slow
+      if (fl & 256) { // floating golden Divine Rapier icon above bearer's head
+        const ry = yb - ts * (m.champ ? .92 : .42) + Math.sin(t * 4.2) * ts * .06, rr = ts * .28;
+        ctx.save();
+        ctx.fillStyle = "rgba(38, 22, 4, .88)"; ctx.strokeStyle = "#ffd34d"; ctx.lineWidth = Math.max(1.5, ts * .045);
+        ctx.shadowColor = "rgba(255, 211, 77, .9)"; ctx.shadowBlur = ts * .28;
+        ctx.beginPath(); ctx.arc(cx, ry, rr, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.shadowBlur = 0;
+        const im = typeof ITEM_ART !== "undefined" && ITEM_ART.rapier;
+        if (im && im.complete && im.naturalWidth > 0) {
+          ctx.beginPath(); ctx.arc(cx, ry, rr * .9, 0, 7); ctx.clip();
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(im, cx - rr * .92, ry - rr * .92, rr * 1.84, rr * 1.84);
+        } else {
+          ctx.strokeStyle = "#ffe484"; ctx.lineWidth = Math.max(1.5, ts * .06);
+          ctx.beginPath(); ctx.moveTo(cx - rr * .45, ry + rr * .45); ctx.lineTo(cx + rr * .45, ry - rr * .45); ctx.stroke();
+        }
+        ctx.restore();
+      }
       if (fl & 2) { ctx.fillStyle = "#ffe082"; for (let s = 0; s < 3; s++) { const an = t * 5 + s * 2.1; ctx.beginPath(); ctx.arc(cx + Math.cos(an) * ts * .22, yb - ts * .1 + Math.sin(an) * ts * .06, ts * .045, 0, 7); ctx.fill(); } }
       ctx.restore();
     }]);

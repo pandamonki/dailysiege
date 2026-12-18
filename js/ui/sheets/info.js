@@ -340,6 +340,14 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.42.1: combat AI, routing, Rehearse button & Rapier spotlight", date: "19 Dec", size: "small",
+    small: [
+      "Added a dedicated brown Rehearse button beside Seal Orders on the bottom bar, a grand pre-battle Divine Rapier spotlight, and a golden light beam with floating sword icon over the Rapier bearer during battle.",
+      "Hold the Hill now lasts 3 minutes before marching on enemies, and the hidden surround-root is replaced by a visible 30%/50% surround-slow with a dashed orange ring and Pinned! callout.",
+      "Mid-war joiners can now design their banner on their join day and set taunts anytime in the Banner tab, and Front heroes march in formation with their army until first contact.",
+      "Heroes stay in base-defence fights until nearby invaders are cleared, help their own units under attack nearby, and route directly to neighbouring bases after razing an enemy castle.",
+      "Fixed ranged units freezing in base, restored bottom guard squares on 12-player maps, fixed allied planning route lines, and made rival towers visible during planning.",
+    ] },
   { v: "v1.42: combat, alliances & map overhaul", date: "18 Dec", size: "large",
     large: [
       "Alliances now persist for fallen castles' armies, heroes defend nearby allies under attack, and armies route directly through allied flanks when shorter.",
