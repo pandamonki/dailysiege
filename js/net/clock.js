@@ -13,7 +13,12 @@ const dayDiff = (a, b) => Math.round((Date.parse(a + "T00:00:00Z") - Date.parse(
 function firstBattleDate(c) { // the date of Day 1's battle once registration closes; late closes push it a day so nobody is rushed
   const now = tzNow(c.tz, c.lobbyEnds), lock = c.lockHour; let pd = now.h >= lock ? addDays(now.date, 1) : now.date, mins = lock * 60 - (now.h * 60 + now.m);
   if (mins > 0 && mins < 180) pd = addDays(pd, 1); return pd; }
-function startOf(c) { if (!c) return null; if (c.startDate) return c.startDate; if (c.lobby && c.lobbyEnds && Date.now() >= c.lobbyEnds) return firstBattleDate(c); return null; }
+function startOf(c) {
+  if (!c || (c.lobby && c.clockWar && c.clockWar !== (c.war || 1))) return null;
+  if (c.startDate) return c.startDate;
+  if (c.lobby && c.lobbyEnds && Date.now() >= c.lobbyEnds) return firstBattleDate(c);
+  return null;
+}
 const lobbyOpen = c => !!(c && c.lobby && !startOf(c));
 const inLobby = () => gameMode === "friends" && lobbyOpen(LIVE.config) && !!LIVE.uid && !!LIVE.players[LIVE.uid];
 // which day of the war (1 to 7) a date is, counted from the war's first battle
@@ -23,14 +28,18 @@ function planDayNow(tz, lock) { const now = tzNow(tz); return now.h >= lock ? ad
 let LIVE_CLOCK_CACHE = { k: null, v: null };
 function liveClock() {
   const cfg = LIVE.config, sec = Math.floor(Date.now() / 1000), srv = !!(typeof LIVE === "object" && LIVE.db && LIVE.db.serverBattles);
-  const ck = `${sec}|${cfg.tz}|${cfg.lockHour}|${cfg.planDay || ""}|${cfg.testSkew || 0}|${cfg.startDate || ""}|${cfg.lobby ? 1 : 0}|${cfg.lobbyEnds || 0}|${srv ? 1 : 0}`;
+  const ck = `${sec}|${cfg.tz}|${cfg.lockHour}|${cfg.war}|${cfg.clockWar}|${cfg.planDay || ""}|${cfg.testSkew || 0}|${cfg.startDate || ""}|${cfg.lobby ? 1 : 0}|${cfg.lobbyEnds || 0}|${srv ? 1 : 0}`;
   if (LIVE_CLOCK_CACHE.k === ck) return LIVE_CLOCK_CACHE.v;
   const now = tzNow(cfg.tz), lock = cfg.lockHour;
   let planDay = addDays(now.h >= lock ? addDays(now.date, 1) : now.date, cfg.testSkew || 0), mins = lock * 60 - (now.h * 60 + now.m); if (mins <= 0) mins += 1440; // testSkew: days skipped in testing mode
-  // the hosted game: the server's day is the truth. If this device has moved past a day the server is not due to fight yet (a testing-mode
-  // skip, or a clock that disagrees), follow the server, so the game never waits on a battle the server has no reason to fight
-  if (cfg.planDay && planDay > cfg.planDay && srv) { const at = lockInstant(cfg.planDay, cfg.tz, lock) - (cfg.testSkew || 0) * 864e5;
-    if (Date.now() < at) { planDay = cfg.planDay; mins = Math.max(1, Math.ceil((at - Date.now()) / 6e4)); } }
+  // A running war cannot go backwards when the host moves the hour. After lock,
+  // tomorrow's draft may open while today's result is still being calculated.
+  // Until the server pins startDate a scheduled lobby's planDay is provisional.
+  if (srv && cfg.planDay && cfg.startDate && (cfg.clockWar || 1) === (cfg.war || 1)) {
+    const skew = (cfg.testSkew || 0) * 864e5, at = lockInstant(cfg.planDay, cfg.tz, lock) - skew;
+    planDay = Date.now() < at ? cfg.planDay : addDays(cfg.planDay, 1);
+    mins = Math.max(0, Math.ceil((lockInstant(planDay, cfg.tz, lock) - skew - Date.now()) / 6e4));
+  }
   const sd = startOf(cfg); if (sd && planDay < sd) { mins += 1440 * (dayDiff(sd, planDay)); planDay = sd; }
   const dayNo = weekdayOf(planDay), week = addDays(planDay, -(dayNo - 1));
   const out = { planDay, dayNo, week, minsToLock: mins };

@@ -14,13 +14,13 @@ async function connectLive() {
   db.collection("battles").onSnapshot(q => { const bt = {}; q.docs.forEach(d => { bt[d.id] = d.data(); }); if (WAR_VIEW) { WAR_VIEW.battles = withLocalBattles(bt); return; } if (PREVIEW) { PREVIEW.keep.battles = bt; return; } LIVE.battles = withLocalBattles(bt); liveChanged(); }, () => {});
   clearInterval(liveTimer); liveTimer = setInterval(() => { if (isLive() || inLobby() || LIVE.wasLobby) liveChanged(); }, 30000);
 }
-async function createGame(lockHour, closeHours, publicAlliances) {
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", cfg = { tz, lockHour, lobby: true, lobbyEnds: closeHours ? Date.now() + closeHours * 36e5 : null, createdAt: Date.now(), host: LIVE.uid, publicAlliances: !!publicAlliances };
+async function createGame(lockHour, closeHours, publicAlliances, autoStart = false) {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", cfg = { tz, lockHour, lobby: true, lobbyEnds: closeHours ? Date.now() + closeHours * 36e5 : null, createdAt: Date.now(), host: LIVE.uid, publicAlliances: !!publicAlliances, autoStart };
   try { await LIVE.db.doc("game/config").set(cfg); LIVE.config = cfg; await joinGame(); }
   catch (e) { console.warn(e); toast("Couldn't start the game" + (e && (e.code || e.message) ? " (" + (e.code || e.message) + ")" : "") + ". Reload the page and try again."); }
 }
 async function restartGame() {
-  const c = LIVE.config, next = { tz: c.tz, lockHour: c.lockHour, lobby: true, lobbyEnds: null, createdAt: Date.now(), host: c.host || LIVE.uid, publicAlliances: !!c.publicAlliances };
+  const c = LIVE.config, next = { tz: c.tz, lockHour: c.lockHour, lobby: true, lobbyEnds: null, createdAt: Date.now(), host: c.host || LIVE.uid, publicAlliances: !!c.publicAlliances, autoStart: c.autoStart };
   try { await LIVE.db.doc("game/config").set(next); LIVE.config = next;
     // everyone already signed up is registered for the new war, with a fresh army but their hero and banner kept
     const ck = liveClock();
@@ -69,6 +69,15 @@ const isHostLobby = () => !!(window.DS && DS.isHost && DS.isHost()); // the host
 const seatCap = () => Math.min(MAX_LORDS, (LIVE.config && LIVE.config.maxPlayers) || 8); // seats in this war
 function lobbyLords() { return Object.entries(LIVE.players).filter(([, p]) => !p.left && !p.pending).sort((a, b) => (!!a[1].bot - !!b[1].bot) || ((a[1].joinedAt || 0) - (b[1].joinedAt || 0)) || (a[0] < b[0] ? -1 : 1)).slice(0, seatCap()); } // bots sit after people, so a person registering takes a bot's seat
 const peopleSeated = () => lobbyLords().filter(([, p]) => !p.bot).length; // seats held by people: what decides whether another person can register
+function autoStartField(enabled = false) {
+  if (!LIVE.db?.serverBattles) return "";
+  return `<label class="inline war-auto-start"><input type="checkbox" id="lobbyautostart" aria-describedby="autostartnote"${enabled ? " checked" : ""}>
+    <span>Auto-advance when everyone seals</span></label>
+    <p class="muted" id="autostartnote">Start each battle as soon as all human players seal. Bots never delay it. The scheduled time is still the deadline.</p>`;
+}
+const autoStartOn = () => isLive() && !!LIVE.config.autoStart;
+const autoStartNote = cfg => `The battle starts as soon as all human players seal, or at the scheduled ${lockLabel(cfg)} deadline.`;
+const beginConfirmLabel = "Tap again to save and begin";
 function renderLobby() {
   if (!inLobby()) return; const cfg = LIVE.config; let el = document.getElementById("lobby");
   if (!el) { el = document.createElement("div"); el.id = "lobby"; document.body.appendChild(el); }
@@ -92,23 +101,37 @@ function renderLobby() {
     <div class="row"><button class="btn small" data-act="open" data-v="menu">← Menu</button></div></div>`;
     return;
   }
-  const own = LIVE.isOwner;
+  const own = LIVE.isOwner, auto = el.querySelector("#lobbyautostart");
   if (own && !cfg.host && LIVE.db) { cfg.host = LIVE.uid; LIVE.db.doc("game/config").update({ host: LIVE.uid }).catch(() => {}); } // older games: record the host
   el.innerHTML = `<div class="lwrap"><h2>The Muster Hall</h2><p class="lsub">${closes} · hosted by ${esc(hostLabel() === "you" ? "you" : hostLabel())}</p>${warEndCardHTML()}${campaignStandingsCardHTML()}
     <div class="lbox"><h3>${reg.length} of ${seatCap()} lords registered · ${open} seat${open === 1 ? "" : "s"} open</h3>${lordCards(true, isHostLobby())}
       ${isHostLobby() && open ? `<div class="row"><button class="btn wood" data-act="dsbots" data-v="fill"${DS_BUSY() ? " disabled" : ""}>Fill all empty seats with bots</button></div>` : ""}${isHostLobby() ? `<p class="muted">Bots fill empty seats and step aside if friends join.</p>` : ""}
-      <p class="muted">Battles daily at ${lockLabel(cfg)} (${esc(cfg.tz)}) · Alliances: <b>${cfg.publicAlliances ? "Public (announced live)" : "Private (revealed at battle)"}</b>.</p></div>
+      <p class="muted">${cfg.autoStart ? `<b>Auto-advance on.</b> ${autoStartNote(cfg)}<br>` : `Battles daily at ${lockLabel(cfg)} (${esc(cfg.tz)}) · `}Alliances: <b>${cfg.publicAlliances ? "Public (announced live)" : "Private (revealed at battle)"}</b>.</p></div>
     <div class="lbox"><h3>You're registered</h3><div class="lrow"><span class="coat"><img alt="" src="${bannerURL(S.banner || defaultBanner(), MY_COLOR, 40, 54)}"><span><b>${esc(myLabel || MY_NAME)}</b><br><small class="muted">${TEAM_COLOR_NAMES[MY_COLOR] || ""} army · ${CLASSES[S.cls].name}</small></span></span><button class="btn small wood" data-act="lobbyedit">Change</button></div></div>
     ${own ? `<div class="lbox"><h3>Host controls</h3>
       <label class="inline">Registration closes<select id="lobbyclose"><option value="">Keep as is</option><option value="0">When I lock it in</option>${[1, 3, 6, 12, 24, 48].map(h => `<option value="${h}">In ${h < 24 ? h + " hour" + (h > 1 ? "s" : "") : h / 24 + " day" + (h > 24 ? "s" : "")}</option>`).join("")}</select></label>
       ${window.DS ? `<label class="inline">Seats<select id="lobbyseats">${Array.from({ length: MAX_LORDS - 1 }, (_, i) => i + 2).filter(k => k >= Math.max(2, reg.length)).map(k => `<option value="${k}"${k === seatCap() ? " selected" : ""}>${k} lords</option>`).join("")}</select></label>` : ""}
       <label class="inline">Alliances<select id="lobbyallyvis"><option value="0"${cfg.publicAlliances ? "" : " selected"}>Private (revealed at battle)</option><option value="1"${cfg.publicAlliances ? " selected" : ""}>Public (announced live)</option></select></label>
+      ${autoStartField(cfg.autoStart)}
       <label class="inline">After a war ends<select id="lobbynext"><option value="0"${+cfg.nextClose > 0 ? "" : " selected"}>Registration waits for me</option><option value="24"${+cfg.nextClose === 24 ? " selected" : ""}>Registration closes 24 hours later</option></select></label>
       <label class="inline">Battle time<select id="lobbyhour">${[12, 13, 17, 18, 19, 20, 21, 22].map(h => `<option value="${h}"${h === cfg.lockHour ? " selected" : ""}>${hourLabel(h)}</option>`).join("")}</select></label>
-      <div class="row"><button class="btn small" data-act="lobbysave">Save</button><button class="btn begin${LIVE.beginConfirm ? " sure" : ""}" data-act="lobbybegin" ${reg.length < 2 ? "disabled" : ""}>${LIVE.beginConfirm ? "Tap again: lock in and begin" : "Lock in and begin the war"}</button></div>
+      <div class="row"><button class="btn small" data-act="lobbysave">Save</button><button class="btn begin${LIVE.beginConfirm ? " sure" : ""}" data-act="lobbybegin" ${reg.length < 2 ? "disabled" : ""}>${LIVE.beginConfirm ? beginConfirmLabel : "Lock in and begin the war"}</button></div>
       ${reg.length < 2 ? `<p class="muted">You need at least two lords to begin.</p>` : ""}</div>` : ""}
     ${open ? invitePanel(open) : `<div class="lbox"><h3>Every seat is taken</h3><p class="muted">All ${seatCap()} lords are registered.</p></div>`}${hostTools()}${pushLine()}
     <div class="row"><button class="btn small" data-act="open" data-v="menu">← Menu</button></div></div>`;
+  // A roster update must not reset the host's unsaved choice.
+  if (own && auto && auto.checked !== auto.defaultChecked) el.querySelector("#lobbyautostart").checked = auto.checked;
+}
+function saveLobbySettings(begin) {
+  LIVE.beginConfirm = false;
+  const field = id => document.querySelector("#lobby #" + id);
+  const close = field("lobbyclose").value, seats = +field("lobbyseats")?.value;
+  const patch = { lockHour: +field("lobbyhour").value, nextClose: +field("lobbynext").value,
+    publicAlliances: field("lobbyallyvis").value === "1", autoStart: !!field("lobbyautostart")?.checked };
+  if (seats >= 2 && seats <= MAX_LORDS) patch.maxPlayers = seats;
+  if (begin) patch.lobbyEnds = Date.now();
+  else if (close !== "") patch.lobbyEnds = +close ? Date.now() + +close * 36e5 : null;
+  return saveConfig(patch, begin ? "Registration is locked in." : "Settings saved.");
 }
 async function registerMe() {
   const me = LIVE.players[LIVE.uid]; if (!me || !inLobby()) return;
@@ -187,10 +210,11 @@ function gameSheet() {
   if (!LIVE.config) return head(null, "Join or create a war", "No active war yet") + `<div class="body">
     ${window.DS ? `<div class="sec"><h3>Join a war</h3><p class="muted">Enter an 8-letter war code or paste an invite link from your host.</p>
       <div class="lrow"><input id="warlink" autocomplete="off" placeholder="ABCD-EFGH or invite link" value="${esc(LIVE.warLink || "")}"><button class="btn wax small" data-act="warjoin">Join war</button></div></div>` : ""}
-    ${LIVE.isOwner ? `<div class="sec"><h3>Create a war</h3><p class="muted">Gather your friends for a seven-day war. Open registration, share the war code or invite link, and Day 1 begins when registration closes.</p>
+    ${LIVE.isOwner ? `<div class="sec"><h3>Create a war</h3><p class="muted">Gather your friends for seven battles. Share the war code or invite link. Day 1 begins when registration closes.</p>
       <label class="inline">Battle time<select id="lockhour">${[17, 18, 19, 20, 21, 22].map(h => `<option value="${h}"${h === 20 ? " selected" : ""}>${hourLabel(h)}</option>`).join("")}</select></label>
       <label class="inline">Registration closes<select id="lobbyclose">${[["0", "When I lock it in"], ["1", "In 1 hour"], ["6", "In 6 hours"], ["12", "In 12 hours"], ["24", "In 24 hours"], ["48", "In 2 days"]].map(([v, t]) => `<option value="${v}"${v === "24" ? " selected" : ""}>${t}</option>`).join("")}</select></label>
       <label class="inline">Alliances<select id="lobbyallyvis"><option value="0" selected>Private (revealed at battle)</option><option value="1">Public (announced live)</option></select></label>
+      ${autoStartField()}
       <p class="muted">Up to ${window.DS ? DEFAULT_LORDS : 8} lords (${esc(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC")}). You can adjust seats or lock in early from the Muster Hall.</p>
       <div><button class="btn wax" data-act="startgame">Create war</button></div></div>`
       : !window.DS ? `<p>The host hasn't started a game on this page yet.</p>` : ""}
@@ -198,7 +222,7 @@ function gameSheet() {
     <div class="row"><button class="btn" data-act="menuback">← Back</button></div>${accountLine()}</div>`;
   if (lobbyOpen(LIVE.config)) { const mineL = LIVE.players[LIVE.uid], n = lobbyLords().length, open = Math.max(0, seatCap() - n), hl = hostLabel();
     return head(null, "You're summoned to war", hl === "you" ? "You called the banners" : `${esc(hl)} has called the banners`) + `<div class="body">
-      <div class="summon"><p>${hl === "you" ? "You are hosting this war." : `<b>${esc(hl)}</b> is hosting this war and has invited you to take a castle.`} Battles are fought daily at ${lockLabel(LIVE.config)} your time for seven days.</p>
+      <div class="summon"><p>${hl === "you" ? "You are hosting this war." : `<b>${esc(hl)}</b> is hosting this war and has invited you to take a castle.`} ${LIVE.config.autoStart ? `<b>Auto-advance on.</b> ${autoStartNote(LIVE.config)}` : `Battles are fought daily at ${lockLabel(LIVE.config)} your time for seven days.`}</p>
         <p class="when">${closesText(LIVE.config)} · <b>${open}</b> of ${seatCap()} seats open</p></div>
       <div class="sec"><h3>${n} lord${n === 1 ? " has" : "s have"} registered</h3>${n ? lordCards(false) : `<p class="muted">Nobody yet. Be the first.</p>`}<p class="muted">Heroes stay hidden until the war begins.</p></div>
       <div class="row">${mineL ? `<button class="btn wax big" data-act="playgo">${mineL.pending ? "Finish registering" : "Enter the Muster Hall"}</button>` : peopleSeated() >= seatCap() ? `<span class="muted">All ${seatCap()} seats are taken.</span>` : `<button class="btn wax big" data-act="joingame">Register<small>A short tour, then choose your hero, name, colour and coat of arms</small></button>`}<button class="btn" data-act="menuback">← Back</button></div>${accountLine()}</div>`; }
@@ -207,11 +231,17 @@ function gameSheet() {
   const nextWeek = addDays(ck.week, 7), waiting = Object.entries(LIVE.players).filter(([uid, p]) => !p.left && !roster.some(r => r.uid === uid)).map(([uid]) => uid);
   const botSeats = roster.filter(p => p.bot);
   const canClaim = !inNow && !!window.DS && botSeats.length > 0;
-  const status = p => { const pl = p.plans && p.plans[ck.planDay]; return (pl && pl.sealed) || p.sealedFor === ck.planDay ? ["Sealed", "ok"] : pl || window.DS ? ["Planning", ""] : ["No orders yet", "muted"]; }; // on the hosted game a rival's orders are never sent here, only whether they are sealed
+  const status = p => {
+    if (cfg.autoStart && p.bot) return ["Bot", "muted"];
+    if (p.uid === LIVE.uid && sealPending()) return ["Saving…", ""];
+    const pl = p.plans && p.plans[ck.planDay];
+    return (pl && pl.sealed) || p.sealedFor === ck.planDay ? ["Sealed", "ok"] : pl || window.DS ? ["Planning", ""] : ["No orders yet", "muted"];
+  }; // on the hosted game a rival's orders are never sent here, only whether they are sealed
   const clsOf = p => ((p.uid === LIVE.uid || ck.dayNo > 1) && p.state && p.state.week === ck.week && p.state.cls) || null; // rivals' classes are revealed by day 1's battle
   const ranked = roster.map((p, i) => ({ p, i })).sort((a, b) => (pts[b.p.uid] || 0) - (pts[a.p.uid] || 0));
   const battles = Object.keys(LIVE.battles).filter(k => LIVE.battles[k].week === ck.week).sort();
-  const sealedN = roster.filter(p => status(p)[0] === "Sealed").length;
+  const sealing = cfg.autoStart ? roster.filter(p => !p.bot) : roster;
+  const sealedN = sealing.filter(p => status(p)[0] === "Sealed").length;
   const rows = Object.fromEntries(boardRows().map(r => [r.id, r])), fought = battles.length > 0, mins = ck.minsToLock;
   const rankOf = uid => 1 + ranked.filter(x => (pts[x.p.uid] || 0) > (pts[uid] || 0)).length; // lords on equal points share a place
   const lordCard = ({ p }) => { const [st, cl] = status(p), c = clsOf(p), r = rows[p.uid] || {}, col = teamColour(p.uid), me = p.uid === LIVE.uid;
@@ -220,10 +250,11 @@ function gameSheet() {
       <span class="fg-who"><b>${esc(nameOf(p.uid))}</b><small>${c ? `<img alt="" src="${spriteURL("c-" + c, col)}">${CLASSES[c].name}${r.lvl ? ` · Lv ${r.lvl}` : ""}` : "Hero hidden"}</small></span>
       <span class="fg-st ${cl || "plan"}">${st === "Sealed" ? "✓ Sealed" : st}</span>
       <span class="fg-pts"><b>${pts[p.uid] || 0}</b><small>pts</small></span></div>`; };
-  return head(null, "Friends Game", `Battles daily at ${lockLabel(cfg)} · Day ${ck.dayNo} of 7`) + `<div class="body fgame">
+  return head(null, "Friends Game", `${cfg.autoStart ? "Auto-advance on" : `Battles daily at ${lockLabel(cfg)}`} · Day ${ck.dayNo} of 7`) + `<div class="body fgame">
     <div class="fg-top">
-      <div class="fg-clock${mins <= 60 ? " soon" : ""}"><small>Orders lock in</small><b>${countdown()}</b><span>Battle at ${lockLabel(cfg)}</span></div>
-      <div class="fg-seal"><small>Sealed</small><b>${sealedN} of ${roster.length}</b><span class="fg-dots" aria-hidden="true">${roster.map(p => `<i class="${status(p)[0] === "Sealed" ? "on" : ""}"></i>`).join("")}</span></div></div>
+      <div class="fg-clock${mins <= 60 ? " soon" : ""}"><small>${cfg.autoStart ? "Deadline in" : "Orders lock in"}</small><b>${countdown()}</b><span>Battle ${cfg.autoStart ? "by" : "at"} ${lockLabel(cfg)}</span></div>
+      <div class="fg-seal"><small>${cfg.autoStart ? "Players sealed" : "Sealed"}</small><b>${sealedN} of ${sealing.length}</b><span class="fg-dots" aria-hidden="true">${sealing.map(p => `<i class="${status(p)[0] === "Sealed" ? "on" : ""}"></i>`).join("")}</span></div></div>
+    ${cfg.autoStart ? `<p class="muted">${autoStartNote(cfg)}</p>` : ""}
     <div class="sec"><h3>This week's lords <small class="hnote">${fought ? "by points" : "ranks appear after the first battle"}</small></h3>
       <div class="fg-list${fought ? "" : " norank"}">${ranked.length ? ranked.map(lordCard).join("") : `<p class="muted">Nobody yet.</p>`}</div>
       ${waiting.length ? `<p class="muted">Joining next week: ${waiting.map(u => esc(nameOf(u))).join(", ")}.</p>` : ""}</div>

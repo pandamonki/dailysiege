@@ -624,14 +624,17 @@ function testSkipHTML() {
     <button class="btn ${armed ? "wax" : "wood"}" data-act="testskip" ${busy ? "disabled" : ""}>${busy ? "Fighting the battle…" : armed ? "Tap again to begin the battle now" : "⏩ Begin battle now"}</button></div>`;
 }
 function sealSheet() {
-  if (S.locked) return head(null, "Orders Sealed", "The battle plays out at dusk") + `<div class="body">
-    ${waxSealHTML()}<p class="muted" style="text-align:center">Locked at dusk. Draft changes any time before lock.</p>
+  if (sealPending()) return head(null, "Saving orders", "Waiting for the server") + `<div class="body"><p role="status">Keep the game open until your seal is confirmed.</p></div>`;
+  const auto = autoStartOn(), deadline = auto ? `Auto-advance on · deadline in ${countdown()}` : "";
+  if (S.locked) return head(null, "Orders Sealed", deadline || "The battle plays out at dusk") + `<div class="body">
+    ${waxSealHTML()}<p class="muted" style="text-align:center">${auto ? autoStartNote(LIVE.config) : "Locked at dusk. Draft changes any time before lock."}</p>
     <p class="muted" style="text-align:center">${ultBolt()}Ultimate: ${planUlt() ? "<b>will be used</b>" : "not planned"} · Ritual: ${planBless() ? `<b>${esc(BLESSINGS[S.bless][0])}</b>` : "none"}${mercOpen() ? ` · Mercenaries: ${bidSummary() ? `<b>${esc(bidSummary())}</b>` : "no bids"}` : ""}</p>
     <div class="row" style="justify-content:center">${isLive() ? `<button class="btn wood" data-act="battle" ${LIVE.readOnly ? "disabled" : ""}>⚔ Rehearse</button>` : `<button class="btn wax" data-act="battle">Watch tonight's battle</button>`}<button class="btn" data-act="unseal">Draft new orders</button></div>
     ${testSkipHTML()}
-    ${isLive() ? `<p class="muted" style="text-align:center">Battle at ${lockLabel(LIVE.config)}.</p>` : ""}</div>`;
+    ${isLive() ? `<p class="muted" style="text-align:center">${auto ? "Saving a new draft pauses auto-advance until you seal again. Your last seal still counts at the deadline." : `Battle at ${lockLabel(LIVE.config)}.`}</p>` : ""}</div>`;
   const checks = sealChecks(), canSeal = !checks.some(c => c[0] === "need"), left = checks.filter(c => c[0] === "warn").length;
-  return head(null, "Seal Your Orders", `Battle in ${countdown()}`) + `<div class="body">
+  return head(null, "Seal Your Orders", deadline || `Battle in ${countdown()}`) + `<div class="body">
+    ${auto ? `<div class="warnbox"><b class="wt">Your seal could start the battle now.</b><p class="muted">${autoStartNote(LIVE.config)}</p></div>` : ""}
     ${isLive() && S.sealedSnap ? `<div class="warnbox"><b class="wt">Drafting changes</b><p class="muted">Previous sealed orders stay active until you re-seal.</p></div>` : ""}
     <div class="sec tight"><h3>Checklist ${left ? `<span class="cnt">${left} to check</span>` : `<span class="cnt ok">ready</span>`}</h3>
       <ul class="checks2">${checks.map(([st, t, go]) => `<li class="c-${st}"><i>${st === "ok" ? "✓" : st === "need" ? "!" : st === "warn" ? "!" : "·"}</i><span>${t}</span>${GO_LABEL[go] ? `<button class="btn small" data-act="sealgo" data-v="${go}">${GO_LABEL[go]}</button>` : ""}</li>`).join("")}</ul></div>

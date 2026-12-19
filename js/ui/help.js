@@ -82,7 +82,7 @@ const HELP = {
     ["Extras", "Kill spoils, contracts, dowries, and catch-up gold for the bottom of the board are added after battle. Tap Battle bounties & spoils for exact last-hit payouts."],
   ]],
   bounties: ["Battle bounties", "Gold is awarded to whoever lands the killing blow on an enemy soldier, hero, or castle, plus top-3 leader bounties and centre hill bonuses."],
-  day: ["The war", "Seven daily battles. Each day you spend gold, place your army, and seal your orders before the countdown ends. Use Reset plan on the bottom right of the map to revert all changes made this planning phase. Hosts can also open extra seats (up to 12) mid-war with bots that friends can take over at the war's average level and gold."],
+  day: ["The war", "Seven battles. Each day you spend gold, place your army, and seal your orders before the countdown ends. During registration the host can turn on auto-advance. Battles then start as soon as all human players seal, or at the deadline if anyone is still planning. Bots never delay a battle. Use Reset plan on the bottom right of the map to revert all changes made this planning phase. Hosts can also open extra seats (up to 12) mid-war with bots that friends can take over at the war's average level and gold."],
   board: ["Leaderboard", [
     ["Placement", "1 point per place (last scores 1, 1st scores one per lord) plus 1 for winning."],
     ["Bonuses", "+1 for longest hill hold, +2 per ally betrayed whose bomb goes off, plus contracts (+1, +2, or +3). Days 5–7 count 1.5× on placement and hill. Hero kills and castles razed pay bonus gold instead of points."],
@@ -97,7 +97,13 @@ function helpFor(s) {
   const t = s.type;
   if (t === "castle") { const tab = s.lobby ? "banner" : (s.tab || "recruit"); return HELP[tab] || null; }
   if (t === "orders") { const tab = ["strategy", "tactics", "alliances", "rituals", "contracts"].includes(s.tab) ? s.tab : (s.grp === "alli" ? "alliances" : "strategy"); return HELP[tab === "strategy" && typeof zoneV1Now === "function" && zoneV1Now() ? "strategyZones" : tab]; }
-  if (t === "seal") return HELP[typeof S !== "undefined" && S && S.locked ? "sealed" : "seal"];
+  if (t === "seal") {
+    const locked = typeof S !== "undefined" && S && S.locked;
+    if (!autoStartOn()) return HELP[locked ? "sealed" : "seal"];
+    const tip = locked ? "Saving a draft pauses auto-advance until you seal again. Your last seal still counts at the deadline."
+      : "Check your targets, ultimate and ritual before sealing. If you're the last human player to seal, the battle starts immediately.";
+    return [locked ? "Orders sealed" : "Seal your orders", autoStartNote(LIVE.config) + " " + tip];
+  }
   return HELP[t] || null;
 }
 function helpBodyHTML(body) {

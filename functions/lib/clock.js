@@ -29,12 +29,17 @@ function clockFor(cfg, prev, { now = Date.now(), before = null } = {}) {
   let start = sameWar && cfg.startDate ? cfg.startDate : null, pinned = !!start;
   if (!start && cfg.lobby && cfg.lobbyEnds) {
     // work the first day out from the settings registration closed under, not from a battle time changed afterwards
-    const basis = before && before.lobbyEnds === cfg.lobbyEnds && (before.war || 1) === war ? before : cfg;
+    const basis = now >= cfg.lobbyEnds && before && before.lobbyEnds === cfg.lobbyEnds && (before.war || 1) === war ? before : cfg;
     start = g().get("firstBattleDate")(basis); pinned = now >= cfg.lobbyEnds;
   }
   if (!start) return null;
   const { addDays, lockInstant } = { addDays: g().get("addDays"), lockInstant: g().get("lockInstant") };
-  const keep = sameWar && prev.planDay && prev.planDay >= start;
+  // A scheduled close produces a forecast, not a day already played. Starting early must
+  // discard that forecast. Only preserve progress after the war has actually started.
+  // The scheduled job can pin startDate before the settings trigger gets a turn.
+  // In that case the planning day left on the document still belongs to the forecast.
+  const provisional = !pinned || (before && !before.startDate && (!cfg.startDate || before.planDay === cfg.planDay));
+  const keep = sameWar && !provisional && prev.planDay && prev.planDay >= start;
   const planDay = keep ? prev.planDay : start, nextPlanDay = addDays(planDay, 1);
   const skew = sameWar ? cfg.testSkew || 0 : 0, sk = skew * 864e5; // testing mode: the war runs this many days ahead of the calendar, so each lock comes that much sooner; a new war starts level
   return { planDay, nextPlanDay, nextLockAt: lockInstant(planDay, cfg.tz, cfg.lockHour) - sk, lockAfter: lockInstant(nextPlanDay, cfg.tz, cfg.lockHour) - sk, clockWar: war, ...(pinned ? { startDate: start } : {}), ...(cfg.testSkew ? { testSkew: skew } : {}) };
