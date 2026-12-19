@@ -71,6 +71,7 @@ await page.waitForFunction(() => typeof runBattle === "function", null, { timeou
 await js(() => { try { localStorage.clear(); localStorage.setItem("lastbanner.pday", "4"); localStorage.setItem("ds.wizard", "1"); } catch { /* storage blocked: the shots will still work from defaults */ } });
 await page.goto(base); await page.waitForFunction(() => typeof runBattle === "function", null, { timeout: 30000 }); await wait(800);
 if (await page.locator('[data-act="titlemenu"]').count()) { await page.locator('[data-act="titlemenu"]').first().click(); await wait(200); }
+await page.locator('#sheet [data-v="support"]').click();
 await page.locator('[data-act="testmenu"]').click();
 await page.locator('[data-act="testgo"]').click(); await wait(900);
 await quiet(); await js(() => { S.gold = 2000; render(); }); await quiet(); await wait(500);

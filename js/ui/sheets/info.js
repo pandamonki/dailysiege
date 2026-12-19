@@ -296,8 +296,8 @@ function menuRoutes(title) {
     ${title ? `<div class="war-summary">${esc(sub)}</div>` : ""}
     <button class="btn wax big" data-act="${title || !isLive() ? "playgo" : "open"}" data-v="game">${esc(label)}</button>
     <button class="btn wax big" data-act="open" data-v="wars">Your wars</button>
-    <button class="btn wax big" data-act="testmenu">Practice</button>
     <button class="btn wax big" data-act="open" data-v="settings">Settings</button>
+    <button class="btn wax big" data-act="open" data-v="patch">Patch notes</button>
     <button class="btn wax big" data-act="open" data-v="support">Help &amp; feedback</button>
     ${admin ? '<button class="btn wax big" data-act="open" data-v="admin">Admin</button>' : ""}
   </div>`;
@@ -307,8 +307,8 @@ function supportSheet() {
     <div class="way-list">
       ${menuLink("How to play", "open", "guide")}
       ${menuLink("Tutorial wizard", "wizard")}
+      ${menuLink("Practice against bots", "testmenu")}
       ${menuLink("Feedback", "open", "feedback")}
-      ${menuLink("Patch notes", "open", "patch")}
     </div>
     <details class="sec" ${sheet.cleanup ? "open" : ""}><summary>Diagnostics and repair</summary>
       <div class="row"><button class="btn small" data-act="diagcopy">Copy diagnostics</button>
@@ -384,13 +384,17 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.44.2 · Main menu", date: "20 Dec", size: "small",
+    small: [
+      "Open Patch notes directly from the title or map menu. Practice against bots is now beside the tutorial in Help & feedback.",
+    ] },
   { v: "v1.44.1 · Reset plan safeguards", date: "20 Dec", size: "small",
     small: [
       "Reset plan checks the items you fought with, even if you bought them back today. An incomplete starting plan now shows a warning before you confirm.",
     ] },
   { v: "v1.44 · War menus and deployment", date: "19 Dec", size: "large",
     large: [
-      "The title and map share a menu. Your wars handles switching and joining. Settings covers your account, sound and device. Find the guide and patch notes under Help & feedback.",
+      "The title and map share a menu. Your wars handles switching and joining. Settings covers your account, sound and device. Find the guide under Help & feedback.",
       "Open the current war or Muster Hall for players, invitations and host controls. Hosts review the roster and saved battle time before starting.",
       "Army → Deploy brings placement, reserve, wave purchases and timing together. Select a soldier to swap places or preview a move to the Front.",
       "Seal opens the relevant editor and brings you back to review your orders.",
