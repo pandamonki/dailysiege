@@ -18,7 +18,7 @@ const HELP = {
   ]],
   traps: ["Defences", [
     ["Traps (max 4)", "Permanent — buy once and each fires once every battle. Move or sell them from the map."],
-    ["Walls (max 5)", "35g each, built straight onto the map. Adjacent walls join up, rebuild free each day, and block everyone. Turn or sell from the map."],
+    ["Walls (max 5)", "35g each, built straight onto the map. Adjacent and diagonal walls auto-connect and seal corners, rebuild free each day, and block everyone. Turn or sell from the map (100% refund same day, 50% later)."],
     ["Towers (max 2)", "Upgrade Archer Tower Lv1 → Lv2 → one of five Lv3 towers. Compare stats before upgrading. Can't be moved (sell and rebuy)."],
   ]],
   armoury: ["Armoury", "Forge permanent upgrades for the week: weapon and armour for soldiers, a charm for your hero, plus castle bastion and tower. Higher tiers need a Fortress or Citadel."],
@@ -63,7 +63,7 @@ const HELP = {
   rival: ["Rival castle", "Intel from yesterday's battle. Scout their army and hero from replays to plan your attack or alliance."],
   unit: ["Soldier", "Inspect stats, upgrade, move on the map, send back to barracks, or dismiss. Soldiers bought this planning phase refund in full; older soldiers sell for 25%."],
   trap: ["Trap", "Permanent trap that fires once every battle. Move it or sell it for half price from the map."],
-  wall: ["Wall", "Blocks everyone — enemies chop through or walk around, and your units route around gaps. Siege engines smash straight through. Turn or sell for half price; rebuilds free each day."],
+  wall: ["Wall", "Blocks everyone — enemies chop through or walk around, and your units route around gaps. Diagonally adjacent walls auto-connect and seal corners. Siege engines smash straight through. Turn or sell (100% refund same day, 50% later); rebuilds free each day."],
   wars: ["Your wars", "Play multiple wars at once, each on its own schedule. Tap Open to switch, paste an invite link to join, or host a new war."],
   camp: ["Tavern", [
     ["Betting", "Wager gold in 25g steps (no cap beyond your gold) on who will win the day or who will be knocked out first. Odds scale by rank — top-3 favourites pay 1.4×, 1.5×, and 1.6×, 4th pays 2.0×, and underdogs scale up to 6.0×. All wagers are revealed publicly at the start of the battle replay, and winning payouts are paid at the end."],

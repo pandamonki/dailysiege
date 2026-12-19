@@ -171,8 +171,9 @@ practice games always stamp all of them (`js/sim/plans.js`).
 
 - **Traps**, up to 4, are permanent: buy once in Base → Defences, place them on the map, and each fires once every
   battle. Move or sell them from the map. Spike Pit, Snare, Blade Trap, Bomb Trap, Sand Pit (siege engines only).
-- **Walls**, up to 5: tap Walls in Defences, then tap tile after tile on the map, paying 35 gold each. Walls next to
-  each other line up and draw as one wall. They rebuild free each day and can be turned or sold but not moved.
+- **Walls**, up to 5: tap Walls in Defences, then tap tile after tile on the map, paying 35 gold each. Orthogonally or
+  diagonally adjacent walls auto-connect, seal their shared corners against movement, and draw as one continuous wall.
+  They rebuild free each day and can be turned or sold (100% refund on the day built, 50% on later days) but not moved.
   Wall health depends on castle tier (Palisade 100, Timber 170, Stone 250).
 - **Towers**, up to 2 (Tower I and Tower II slots): Archer Tower Lv1 (150 gold) → Archer Tower Lv2 (100 gold, Fortress) →
   one Lv3 tower (150 gold, Citadel): Archer Tower Lv3, Fire, Bomb, Magic or Sniper. Each slot shows the tower's stats beside
