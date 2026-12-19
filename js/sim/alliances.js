@@ -1,5 +1,11 @@
 // Resolving alliance offers and dowries
 
+// Leaving a house takes effect after tonight. The remaining allies stay together.
+function pairsAfterDepartures(pairs, plans) {
+  const leaving = new Set((plans || []).filter(p => (p.breaks || []).length).map(p => p.pid));
+  return pairs.filter(s => !(Array.isArray(s) ? s : s.split("|")).some(id => leaving.has(id)));
+}
+
 // alliances: offers (with a gold dowry) meet each player's terms; mutual offers ally for free
 function resolveAlliances(plans, o = {}) {
   const by = Object.fromEntries(plans.map(p => [p.pid, p])), notes = [], transfers = [], pairs = [], done = new Set();
@@ -13,11 +19,10 @@ function resolveAlliances(plans, o = {}) {
   const feudHit = (a, b) => (o.feuds || []).some(k => { const [x, y] = k.split("|"); return (x === a.pid || x === b.pid || y === a.pid || y === b.pid); });
   const link = (a, b) => { a.pacts.push(b.pid); b.pacts.push(a.pid); pairs.push([a.pid, b.pid]); };
   if (o.final) { plans.notes = ["Final day: every alliance has ended. Only one banner can win."]; return { pairs, transfers }; }
-  // alliances from yesterday carry over, unless either side breaks the pact at the start of the round
+  // Yesterday's departures were applied before carrying these alliances over.
   (o.persist || []).forEach(s => {
     const [x, y] = s.split("|"), a = by[x], b = by[y]; if (!a || !b) return;
     const key = [x, y].sort().join("|"); done.add(key);
-    if (!o.delayBreak && ((a.breaks || []).includes(y) || (b.breaks || []).includes(x))) { notes.push(`${a.name} and ${b.name} ended their alliance.`); return; }
     if (!canLink(a, b)) { notes.push(feudHit(a, b) && (o.feuds || []).length ? `${a.name} and ${b.name} had to part: there is bad blood between their camps after a betrayal.` : `${a.name} and ${b.name} had to part: at least two sides must stay in the fight.`); return; }
     link(a, b); notes.push(`${a.name} and ${b.name} are still allied.`);
     if (a.pbetray && a.pbetray[y]) a.betray[y] = a.pbetray[y];
@@ -32,18 +37,22 @@ function resolveAlliances(plans, o = {}) {
     if (o.blocMax && extra.some(([x]) => plans.filter(q => f(q.pid) === f(x)).length > o.blocMax)) return false;
     return new Set(plans.map(q => f(q.pid))).size >= 2;
   };
-  (o.livePacts || []).forEach(lp => {
+  // Resolve the original pact before a larger house, independent of database order.
+  const pactKey = lp => (lp.members || []).slice().sort().join("|");
+  (o.livePacts || []).filter(Boolean).sort((a, b) => (a.members || []).length - (b.members || []).length ||
+    (pactKey(a) < pactKey(b) ? -1 : pactKey(a) > pactKey(b) ? 1 : 0)).forEach(lp => {
     const mems = (lp && lp.members ? lp.members : []).filter(id => !!by[id]);
     if (mems.length < 2) return;
     const needed = [];
     for (let i = 0; i < mems.length; i++) for (let j = i + 1; j < mems.length; j++) {
       const k = [mems[i], mems[j]].sort().join("|");
-      if (!done.has(k)) needed.push([mems[i], mems[j], k]);
+      if (!by[mems[i]].pacts.includes(mems[j])) needed.push([mems[i], mems[j], k]);
     }
-    if (!needed.length) return;
-    if (!canLinkAll(needed.map(([x, y]) => [x, y]))) return;
+    if (needed.length && !canLinkAll(needed.map(([x, y]) => [x, y]))) return;
     needed.forEach(([x, y, k]) => { done.add(k); link(by[x], by[y]); });
-    (lp.transfers || []).forEach(tr => { if (tr && tr.from && tr.to && tr.gold > 0) transfers.push({ from: tr.from, to: tr.to, gold: tr.gold }); });
+    // Every valid agreement pays once, even if another record already linked its members.
+    (lp.transfers || []).forEach(tr => { if (tr && mems.includes(tr.from) && mems.includes(tr.to) && tr.from !== tr.to && tr.gold > 0) transfers.push({ from: tr.from, to: tr.to, gold: tr.gold }); });
+    if (!needed.length) return;
     const names = mems.map(id => by[id].name);
     notes.push(`${names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0]} formed an alliance.`);
   });
@@ -86,6 +95,8 @@ function resolveAlliances(plans, o = {}) {
       if (GA.length > 1 || GB.length > 1) notes.push(`${nm(GA)} and ${nm(GB)} now fight as one alliance.`);
     }
   }
+  // A new member may have joined after a departing lord sealed orders.
+  plans.forEach(p => { if ((p.breaks || []).length) p.breaks = p.pacts.slice(); });
   plans.notes = notes;
   return { pairs, transfers };
 }

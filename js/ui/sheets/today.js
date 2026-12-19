@@ -6,14 +6,14 @@ const pracTwist = () => dayTwist("practice", DAY);
 function myTwist() { if (!S) return null; return isLive() ? wTwist(LIVE, liveClock().planDay) : pracTwist(); }
 function tomorrowTwist() { if (isLive()) { const ck = liveClock(); return ck.dayNo >= 7 ? undefined : wTwist(LIVE, addDays(ck.planDay, 1)); } return DAY >= 7 ? undefined : dayTwist("practice", DAY + 1); }
 function pracOffers() {
-  const ids = ["you", ...RIVALS.map(r => r.id)], lead = Object.entries(PRACTICE_BOARD || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])[0];
+  const ids = ["you", ...RIVALS.map(r => r.id)], lead = Object.entries(practiceBoard() || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])[0];
   return contractOffers({ uid: "you", dayKey: "practice-" + DAY, rivals: ids, leader: lead ? lead[0] : null, nemesis: null });
 }
 function myOffers() { if (!S || !contractsOn()) return []; return isLive() ? wContractOffers(LIVE, liveClock().planDay, LIVE.uid) : pracOffers(); }
 const cxName = id => isLive() ? nameOf(id) : ((RIVALS.find(r => r.id === id) || {}).name || "A rival");
 const buyCost = k => myTwist() === "market" && !ITEMS[k].fixed ? Math.round(itemCost(k) * TWIST_MARKET / 5) * 5 : itemCost(k);
 const itemBoughtToday = k => { const b = S && S.itemBought && S.itemBought[k]; return !!(b && b.day === planDayTag()); };
-const itemRefund = k => { const b = S && S.itemBought && S.itemBought[k]; return b && b.day === planDayTag() && typeof b.paid === "number" ? b.paid : Math.floor(itemCost(k) / 2); };
+const itemRefund = (k, state = S) => { const b = state?.itemBought?.[k]; return b && b.day === planDayTag() && typeof b.paid === "number" ? b.paid : Math.floor(itemCost(k) / 2); };
 function contractPay(key, twist) { const k = contractParse(key); if (!k) return { pts: 0, gold: 0 }; const p = CONTRACT_PAY[k.c.tier]; return { pts: p.pts * (twist === "glory" ? 2 : 1), gold: p.gold * (twist === "goldrush" ? 2 : 1) }; }
 const TIER_NAME = { 1: "Easy", 2: "Hard", 3: "Rival" };
 

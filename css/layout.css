@@ -647,7 +647,13 @@ body.inreplay .reset-plan-btn { display: none !important; }
   box-shadow: 0 -6px 16px rgba(53, 32, 16, .12);
 }
 .abar .btn { flex: 1 1 45%; }
+.abar .btn[data-act="seal"] { white-space: normal; text-wrap: balance; }
 .abar .btn.wax:first-child:last-child, .abar .tlearn { flex-basis: 100%; margin-top: 0; }
+.castle-offer { display: flex; flex: 1 1 auto; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.castle-offer > span { font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
+.castle-offer b { white-space: nowrap; }
+.castle-offer .btn { flex: none; min-height: 44px; }
+.abar > .btn[data-act="move"] { flex: none; }
 
 .sti { width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 3px; image-rendering: auto; }
 .lvrow .sti { width: 18px; height: 18px; }
@@ -728,7 +734,6 @@ body.inreplay .reset-plan-btn { display: none !important; }
 .trainfoot .irow + .irow { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line-strong); }
 .trainfoot .irow small { grid-column: 1 / -1; }
 .trainfoot .abar { position: static; margin-top: 8px; }
-.trainfoot .abar .btn { white-space: normal; text-wrap: balance; }
 
 /* Daily Noticeboard popover */
 #twistpop {
@@ -760,6 +765,9 @@ body.inreplay .reset-plan-btn { display: none !important; }
 #twistpop .ateam { margin: 5px 0 0; }
 #twistpop .nbsec p { margin: 4px 0 0; font-size: 13px; }
 #twistpop .twcx { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 9px; }
+#twistpop .twcx > div { text-align: center; min-width: 0; overflow-wrap: anywhere; }
+#twistpop .twcx .btn { width: 100%; min-height: 44px; white-space: normal; }
+#twistpop .twcx small { display: block; margin-top: 5px; }
 #twistpop .twcx > :only-child { grid-column: 1 / -1; }
 #twistpop > small { display: block; text-align: center; margin-top: 6px; font-size: 11px; }
 

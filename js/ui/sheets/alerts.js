@@ -40,7 +40,7 @@ function blockedSteps(kind) {
   return kind === "ios" ? `<p>Alerts are switched off for Daily Siege in your iPhone's settings. Open <b>Settings → Notifications → Daily Siege</b> and turn on <b>Allow Notifications</b>, then come back and tap below.</p>`
     : `<p>Alerts are blocked for this site. Tap the icon at the left of the address bar (or <b>⋮ → ⓘ</b>) → <b>Permissions</b> → <b>Notifications</b> → <b>Allow</b>. If you installed the game, you can also long-press its icon → <b>App info</b> → <b>Notifications</b>. Then tap below.</p>`;
 }
-const ALERTS_WHAT = `An hour before orders lock (only if yours aren't sealed), and when the battle's results are in. Nothing else.`;
+const ALERTS_WHAT = `An hour before orders lock (only if yours aren't sealed), and when the battle's results are in. You can also receive diplomacy updates and game announcements.`;
 
 function appTipSheet() {
   if (!sheet.marked && (sheet.k === "install" || sheet.k === "alerts" || sheet.k === "seal")) { sheet.marked = true; tipMark(sheet.k); if (sheet.k === "seal") tipMark("alerts"); appTipShown = true; }
@@ -49,19 +49,21 @@ function appTipSheet() {
   if (k === "install") return head(null, kind === "ios" ? "Add to your Home Screen" : "Install Daily Siege", "Play it like an app") + `<div class="body tipcard">
     <p>It opens full-screen and starts instantly${kind === "ios" ? ", and on iPhone it's the only way to get battle alerts" : ""}.</p>
     ${one && kind !== "ios" ? "" : installSteps(kind)}
-    <div class="row">${one && kind !== "ios" ? `<button class="btn wax" data-act="tipinstall">📲 Install</button>` : `<button class="btn wax" data-act="close">Got it</button>`}${later}</div></div>`;
+    ${one && kind !== "ios" ? `<div class="decision-footer">${later}<button class="btn wax" data-act="tipinstall">Install</button></div>`
+      : `<button class="btn wax" data-act="close">Got it</button>`}</div>`;
   if (k === "alerts" || k === "seal") return head(null, k === "seal" ? "Orders sealed" : "Battle alerts", k === "seal" ? "Want a ping when the results are in?" : "Never miss a battle") + `<div class="body tipcard">
     <p>${ALERTS_WHAT}</p><p class="muted">You can switch them off any time from the Menu.</p>
-    <div class="row"><button class="btn wax" data-act="tipalerts">🔔 Turn on alerts</button>${later}</div></div>`;
+    <div class="decision-footer">${later}<button class="btn wax" data-act="tipalerts">Turn on alerts</button></div></div>`;
   // k === "menu": the always-there switch, whatever this device can do
-  const body = st === "on" ? `<p>🔔 Alerts are <b>on</b> for this device.</p><p class="muted">${ALERTS_WHAT}</p><div class="row"><button class="btn" data-act="dspushoff">Turn off on this device</button></div>`
+  const body = st === "pending" ? `<p>Device alert removal is incomplete.</p><button class="btn wood" data-act="dspushoff">Retry removal</button>`
+    : st === "on" ? `<p>🔔 Alerts are <b>on</b> for this device.</p><p class="muted">${ALERTS_WHAT}</p><div class="row"><button class="btn" data-act="dspushoff">Turn off on this device</button></div>`
     : st === "ask" ? `<p>${ALERTS_WHAT}</p><div class="row"><button class="btn wax" data-act="tipalerts">🔔 Turn on alerts</button></div>`
     : st === "install" ? `<p>On iPhone, battle alerts work once the game is on your Home Screen and opened from there.</p>${installSteps("ios")}`
     : st === "blocked" ? `${blockedSteps(kind)}<div class="row"><button class="btn wax" data-act="tipalerts">🔔 Try again</button></div>`
     : `<p class="muted">${window.DS && DS.user ? "This browser can't show alerts. Try the game installed on your phone." : "Battle alerts come with a friends war. Sign in with Play with friends to use them."}</p>`;
-  return head(null, "Battle alerts", "On this device") + `<div class="body tipcard">${body}
+  return head(null, "Device alerts", "On this device") + `<div class="body tipcard">${window.DS && DS.pushError ? `<p role="alert">${esc(DS.pushError)}</p>` : ""}${body}
     ${typeof PWA !== "undefined" && PWA.canOffer() && st !== "install" ? `<div class="sec tight"><button class="btn small" data-act="pwainstall">📲 Install the app</button></div>` : ""}
-    <div class="row"><button class="btn small" data-act="open" data-v="settings">← Back</button></div></div>`;
+    <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
 }
 // the Menu button: its label says the state at a glance
 function alertsMenuButton() {

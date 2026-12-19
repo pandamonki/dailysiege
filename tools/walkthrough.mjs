@@ -31,6 +31,27 @@ for (const name of engines) {
   const js = (fn, arg) => page.evaluate(fn, arg);
   const sheetOpen = () => js(() => !document.getElementById("sheet").hidden);
   const tap = async sel => { const el = page.locator(sel).first(); await el.waitFor({ state: "visible", timeout: 5000 }); await el.click(); await page.waitForTimeout(120); };
+  const checkWaxButtons = async selector => {
+    const result = await page.locator(selector).evaluateAll(buttons => buttons.length && buttons.every(button =>
+      getComputedStyle(button).borderImageSource.includes("btn_wax") && button.scrollWidth <= button.clientWidth + 1));
+    if (!result) throw new Error("missing wax artwork or clipped button in " + selector);
+  };
+  const checkDecision = async (back, action, root = "#sheet") => {
+    const selector = root + ' .decision-footer:has(> [data-act="' + action + '"])';
+    await checkWaxButtons(selector + " > .btn");
+    const valid = await page.locator(selector).evaluate((footer, [back, action]) => {
+      const [a, b] = footer.children;
+      if (footer.children.length !== 2 || a.dataset.act !== back || b.dataset.act !== action) return false;
+      // Use layout pixels so the sheet's slide-in animation cannot affect the measurements.
+      const stacked = b.offsetTop > a.offsetTop + a.offsetHeight;
+      const gap = stacked ? b.offsetTop - a.offsetTop - a.offsetHeight : b.offsetLeft - a.offsetLeft - a.offsetWidth;
+      return Math.abs(gap - 12) <= 1 && Math.min(a.offsetHeight, b.offsetHeight) >= 48 &&
+        footer.scrollWidth <= footer.clientWidth + 1 && (stacked
+          ? Math.min(a.offsetWidth, b.offsetWidth) >= footer.clientWidth - 1
+          : b.offsetWidth > a.offsetWidth);
+    }, [back, action]);
+    if (!valid) throw new Error("incorrect button order, size or spacing for " + action);
+  };
   const closeAll = async () => { for (let i = 0; i < 10 && await sheetOpen(); i++) { const x = page.locator('#sheet [data-act="close"]:visible').first(); if (await x.count()) await x.click(); else await js(() => { sheet = null; render(); }); await page.waitForTimeout(120); } };
   const tapTile = async (r, q) => { // centre the camera on a tile, then tap it like a finger would
     const pt = await js(([r, q]) => { camTarget = null; cam.z = 1.3; cam.x = (q + .5) * ts - innerWidth / 2 / cam.z; cam.y = (r + .5) * ts - 260 / cam.z; clampCam(); render(); const rc = document.getElementById("map").getBoundingClientRect(); return [rc.left + ((q + .5) * ts - cam.x) * cam.z, rc.top + ((r + .5) * ts - cam.y) * cam.z]; }, [r, q]);
@@ -40,22 +61,35 @@ for (const name of engines) {
 
   await step("the title screen loads", async () => { await page.goto(base); await page.waitForFunction(() => typeof runBattle === "function" && !document.getElementById("sheet").hidden, null, { timeout: 30000 });
     await tap('[data-act="titlemenu"]');
-    const r = await js(() => ({ play: !!document.querySelector('#sheet [data-act="playgo"]'), wars: !!document.querySelector('#sheet [data-act="open"][data-v="wars"]'), settings: !!document.querySelector('#sheet [data-act="open"][data-v="settings"]'), feedback: !!document.querySelector('#sheet [data-act="open"][data-v="feedback"]'), patch: !!document.querySelector('#sheet [data-v="patch"]'), wiz: !!document.querySelector('#sheet [data-act="wizard"]') }));
-    if (!r.play || !r.wars || !r.settings || !r.feedback || !r.patch || r.wiz) throw new Error("unexpected title popup menu: " + JSON.stringify(r)); });
+    const labels = await page.locator("#sheet .pop-list .btn.wax").allTextContents();
+    if (!labels.includes("Practice") || !labels.includes("Your wars") || !labels.includes("Settings") || !labels.includes("Help & feedback") || labels.includes("Admin")) throw new Error("unexpected title menu: " + labels);
+    await tap('#sheet [data-v="support"]');
+    await tap('#sheet [data-v="patch"]');
+    await tap('#sheet [data-act="menuback"]');
+    if (!(await js(() => sheet.type === "support"))) throw new Error("Patch notes lost the previous menu");
+    await page.keyboard.press("Escape");
+    if (!(await js(() => sheet.type === "title" && sheet.tab === "menu"))) throw new Error("Escape did not restore the title menu"); });
   await step("a practice game starts", async () => { await js(() => { try { localStorage.clear(); } catch { /* storage may be blocked: start from whatever is there */ } }); await page.goto(base); await page.waitForFunction(() => typeof runBattle === "function", null, { timeout: 30000 }); await page.waitForTimeout(800);
     if (await page.locator('[data-act="titlemenu"]').count()) await tap('[data-act="titlemenu"]');
-    if (await page.locator('[data-act="testgo"]').count()) await tap('[data-act="testgo"]'); else await tap('[data-act="playgo"]'); await page.waitForTimeout(800); await closeAll();
+    await tap('[data-act="testmenu"]'); await tap('[data-act="testgo"]'); await page.waitForTimeout(800); await closeAll();
     if (!(await js(() => mode === "plan" && !!S && typeof DAY === "number"))) throw new Error("not on the planning screen"); });
   await js(() => { S.gold = 9999; render(); }); // enough gold to try everything
-  await step("the in-game settings icon opens a popup menu with all six options", async () => { await closeAll();
+  await step("the map shares the title menu and personal settings keep the correct Back route", async () => { await closeAll();
     await tap('#chips [data-act="open"][data-v="menu"]');
-    const r = await js(() => ({ play: !!document.querySelector('#sheet [data-act="playgo"]'), wars: !!document.querySelector('#sheet [data-act="open"][data-v="wars"]'), settings: !!document.querySelector('#sheet [data-act="open"][data-v="settings"]'), feedback: !!document.querySelector('#sheet [data-act="open"][data-v="feedback"]'), patch: !!document.querySelector('#sheet [data-act="open"][data-v="patch"]'), wiz: !!document.querySelector('#sheet [data-act="wizard"]') }));
-    if (!r.play || !r.wars || !r.settings || !r.feedback || !r.patch || !r.wiz) throw new Error("in-game settings popup is missing items: " + JSON.stringify(r));
-    await tap('#sheet [data-act="open"][data-v="settings"]');
-    if (!(await js(() => sheet && sheet.type === "settings"))) throw new Error("Settings sheet did not open");
+    await tap('#sheet [data-v="settings"]');
+    if (!(await js(() => sheet.type === "settings" && !document.querySelector('#paper [data-v="wars"]')))) throw new Error("wrong settings");
+    await checkWaxButtons("#sheet .way-settings .btn");
+    await tap('#sheet [data-act="audiomute"]');
+    await js(() => { const volume = document.getElementById("mvol"); volume.value = "45"; volume.dispatchEvent(new Event("input", { bubbles: true })); });
+    if (!(await js(() => !MUSIC.get().muted && document.querySelector('#sheet [data-act="audiomute"]').textContent === "Mute all"))) throw new Error("mute toggle out of sync");
+    await page.goBack();
+    await page.waitForFunction(() => sheet?.type === "menu", null, { timeout: 3000 });
+    await tap('#sheet [data-v="support"]');
+    if (!(await page.locator('#sheet [data-act="wizard"]').count())) throw new Error("tutorial missing from Help");
     await closeAll(); });
-  await step("Menu Feedback button opens Ideas, Feedback and Fixes boards; voting raises top ideas and only admins can manage", async () => { await closeAll();
+  await step("Help opens Ideas, Feedback and Fixes boards with voting and admin actions", async () => { await closeAll();
     await tap('#chips [data-act="open"][data-v="menu"]');
+    await tap('#sheet [data-v="support"]');
     if (!(await page.locator('#sheet [data-act="open"][data-v="feedback"]').count())) throw new Error("Feedback button missing from Menu");
     await js(() => {
       window.__fbBackup = { available: DS.available, user: DS.user, feedback: DS.feedback, watch: DS.watchFeedback, add: DS.addFeedback, vote: DS.voteFeedback, upd: DS.updateFeedback, del: DS.deleteFeedback };
@@ -84,6 +118,9 @@ for (const name of engines) {
     const i1Votes = await page.locator('#sheet [data-act="fbvote"][data-v="i1"] b').innerText();
     if (i1Votes !== "2") throw new Error(`expected 2 votes on i1, got ${i1Votes}`);
     await tap('#sheet [data-act="ctab"][data-v="feedback"]');
+    await tap('#sheet [data-act="fbcompose"]');
+    await checkDecision("fbcompose", "fbsubmit");
+    await tap('#sheet [data-act="fbcompose"]');
     const fbTitle = await page.locator("#sheet .fb-title").first().innerText();
     if (fbTitle !== "Pacing feels great") throw new Error(`expected feedback "Pacing feels great", got "${fbTitle}"`);
     await tap('#sheet [data-act="ctab"][data-v="fixes"]');
@@ -96,6 +133,80 @@ for (const name of engines) {
     if (!(await page.locator("#sheet .fb-st.st-done").count())) throw new Error("admin status change did not mark bug Fixed");
     await js(() => { const b = window.__fbBackup; if (b) { DS.available = b.available; DS.user = b.user; DS.feedback = b.feedback; DS.watchFeedback = b.watch; DS.addFeedback = b.add; DS.voteFeedback = b.vote; DS.updateFeedback = b.upd; DS.deleteFeedback = b.del; delete window.__fbBackup; } });
     await closeAll(); });
+  await step("Admin inspects the selected group and submits only the reviewed announcement schedule", async () => {
+    await closeAll();
+    await js(() => {
+      const { user, isAdmin, adminCall, watchAnnouncements } = DS;
+      window.__adminFixture = { restore: { user, isAdmin, adminCall, watchAnnouncements }, writes: [] };
+      DS.user = { uid: "local-staff" };
+      DS.isAdmin = () => true;
+      DS.watchAnnouncements = () => {};
+      const war = { id: "groupB", hostName: "Rowan", hostUid: "hostB", war: 3, status: "Day 3 of 7", day: 3, humans: 4, bots: 2, maxPlayers: 6, battlesCount: 2 };
+      const notice = { id: "noticeA", title: "Castle upgrades", body: "New towers arrive next week.", status: "draft", version: 1, showPopup: true, inPatchNotes: true };
+      DS.adminCall = async (operation, payload) => {
+        const pageInfo = { page: 0, pages: 1, fetchedAt: Date.now() };
+        if (operation === "wars") return { ...pageInfo, wars: [war], total: 1 };
+        if (operation === "detail" && payload.gameId === war.id) return { ...pageInfo, war, players: [], battles: [] };
+        if (operation === "notifs") return { ...pageInfo, filter: notice.status, counts: { [notice.status]: 1 }, announcements: [{ ...notice }] };
+        window.__adminFixture.writes.push({ operation, payload });
+        if (operation !== "save" || payload.mode !== "schedule") throw new Error("Unexpected admin operation");
+        Object.assign(notice, payload, { status: "scheduled", pendingPush: payload.sendPush });
+        return { status: notice.status };
+      };
+    });
+    try {
+      const act = (action, value) => tap('#sheet [data-act="' + action + '"]' + (value ? '[data-v="' + value + '"]' : ""));
+      const field = name => page.locator('#sheet [data-adm-input="' + name + '"]');
+      await tap('#chips [data-act="open"][data-v="menu"]');
+      await act("open", "admin");
+      await checkWaxButtons("#sheet .way-link");
+      await act("admtab", "wars");
+      await act("admwar", "groupB");
+      await act("admpanel", "actions");
+      await act("admdel", "groupB");
+      await checkDecision("admback", "admconfirmwar", "#sheet.pop");
+      const confirm = await page.locator("#sheet").innerText();
+      if (!confirm.includes("Rowan") || !confirm.includes("War 3") || !confirm.includes("groupB") || !confirm.includes("every war")) throw new Error("group confirmation does not identify the target and full scope");
+      await act("admback"); // cancel, then return through the list to Admin
+      await act("admback");
+      await act("admback");
+      await act("admtab", "notifs");
+      const filters = await page.locator('#sheet [data-act="admfilter"]').allTextContents();
+      if (filters.some(label => /\d/.test(label)) || !await page.locator("#sheet #adm-count-draft").count()) throw new Error("announcement counts must sit beside filters");
+      if (await page.locator('#sheet [data-act="admfilter"][aria-pressed="true"][data-v="draft"]').count() !== 1) throw new Error("selected draft filter is missing");
+      if (await page.locator('#sheet [data-k="push"], #sheet [data-act="admsaveann"]').count()) throw new Error("a draft offered immediate delivery");
+      await act("admeditann", "noticeA");
+      await field("title").fill("Towers arrive Friday");
+      await act("admstep");
+      await page.locator('#sheet [data-adm-sel="timing"]').selectOption("schedule");
+      const [first, revised] = await js(() => [2, 3].map(days => toLocalInput(Date.now() + days * 86400000)));
+      await field("publishAt").fill(first);
+      await tap('#sheet [data-adm-check="sendPush"]');
+      await field("pushBody").fill("See the new towers");
+      await act("admstep");
+      await checkWaxButtons("#sheet .adm-site .btn");
+      await checkDecision("admback", "admsaveann");
+      const review = await page.locator("#sheet").innerText();
+      if (!review.includes("Towers arrive Friday") || !review.includes("See the new towers") || !review.includes("all registered devices") ||
+        (await page.locator('#sheet [data-act="admsaveann"]').textContent()) !== "Schedule") throw new Error("review does not match the scheduled push");
+      await act("admback");
+      if ((await field("publishAt").inputValue()) !== first || (await field("pushBody").inputValue()) !== "See the new towers") throw new Error("Back lost draft delivery choices");
+      await field("publishAt").fill("");
+      await act("admstep");
+      if (!(await field("publishAt").isVisible()) || await js(() => window.__adminFixture.writes.length)) throw new Error("invalid schedule advanced or sent a request");
+      await field("publishAt").fill(revised);
+      await act("admstep");
+      await act("admsaveann");
+      const valid = await js(value => {
+        const [save] = window.__adminFixture.writes;
+        return window.__adminFixture.writes.length === 1 && save.operation === "save" && save.payload.mode === "schedule" &&
+          save.payload.publishAt === new Date(value).getTime() && save.payload.sendPush && save.payload.pushBody === "See the new towers";
+      }, revised);
+      if (!valid || !(await page.locator('#sheet [data-k="cancel"]').count()) || await page.locator('#sheet [data-k="push"]').count()) throw new Error("scheduled queue or recorded save was incorrect");
+    } finally {
+      await js(() => { Object.assign(DS, window.__adminFixture.restore); delete window.__adminFixture; sheet = null; render(); });
+    }
+  });
   await step("every top-row chip opens and closes", async () => { for (const sel of ['#chips [data-v="day"]', '#chips [data-v="gold"]', '#chips [data-v="recruit"]', '#chips [data-v="board"]']) { await tap(sel); await closeAll(); } });
   for (const [label, sel] of [["Base", '#cmdbar [data-v="keep"]'], ["Army", '#cmdbar [data-v="recruit"]'], ["Hero", '#cmdbar [data-act="openhero"]'], ["Orders", '#cmdbar [data-act="openorders"]'], ["Allies", '#cmdbar [data-act="openorders"][data-v="alli"]']]) {
     await step(`${label}: every tab opens`, async () => { await closeAll(); await tap(sel); if (!(await sheetOpen())) throw new Error("no screen opened");
@@ -155,7 +266,7 @@ for (const name of engines) {
   await step("the shop explains lifesteal and which crit item wins", async () => {
     await closeAll();
     await tap("#shopbtn");
-    for (const [item, rule] of [["fang", /overkill/i], ["crystalys", /Daedalus overrides Crystalys/i], ["daedalus", /overrides Crystalys/i]]) {
+    for (const [item, rule] of [["fang", /13\.8%.*health.*spells and poison/i], ["crystalys", /Daedalus overrides Crystalys/i], ["daedalus", /overrides Crystalys/i]]) {
       const card = `#sheet .shopg [data-act="ish"][data-v="${item}"]`;
       const next = '#sheet [aria-label="More items"]:enabled';
       while (!(await page.locator(card).count()) && await page.locator(next).count()) await tap(next);
@@ -169,8 +280,84 @@ for (const name of engines) {
   await step("the Defences tab shows traps, towers and walls out of their limits", async () => { await closeAll(); await tap('#cmdbar [data-v="keep"]'); await tap('#sheet .tabs button:has-text("Defences")');
     const want = await js(() => [`${trapCount(false)}/${TRAP_CAP}`, `${trapCount(true)}/${TOWER_CAP}`, `${S.walls.length}/${wallLimit(ctNow())}`]);
     const got = await page.locator("#sheet .dcaps .dcap b").allInnerTexts(); if (got.join() !== want.join()) throw new Error(`limits show ${got.join(" ")}, expected ${want.join(" ")}`); await closeAll(); });
-  await step("the Deploy tab shows each wave's deadline beside its trigger", async () => { await closeAll(); await js(() => { S.garrison.forEach(w => { w.when = "castle_hit"; }); render(); }); await tap('#cmdbar [data-v="recruit"]'); await tap('#sheet .tabs button:has-text("Deploy")');
-    const got = (await page.locator("#sheet .gr-dl").allInnerTexts()).map(x => x.replace(/\s+/g, " ").trim()); if (got.join("|") !== "or 1:30|or 3:00|or 4:30") throw new Error(`deadlines show ${got.join(" | ")}`); const chip = (await page.locator('#sheet [data-act="wpop"][data-k="0"]').innerText()).trim(); if (chip !== "Enemies at my castle") throw new Error(`Wave 1 trigger shows "${chip}"`); await closeAll(); });
+  await step("the Deploy tab owns wave purchases and timing, including a return to the selected recruit", async () => {
+    await closeAll();
+    const before = await js(() => {
+      const state = JSON.stringify(S);
+      const owned = Array.from({ length: FIELD_MAX }, (_, i) => ({ id: "field" + i, type: "footman", hp: 1 }));
+      S = { ...S, gold: 1000, locked: false, owned, place: defaultPlace(owned.map(u => u.id)), uorders: {}, garrison: [], wavesOpen: 0 };
+      ensureGarrison(); sheet = { type: "castle", grp: "army", tab: "recruit" }; render(false);
+      return state;
+    });
+    try {
+      await tap('#sheet [data-act="upick"][data-v="bowman"]');
+      if (await page.locator('#sheet [data-act="waveshow"]').innerText() !== "Deploy" || !(await page.locator("#sheet #offer-waveshow").innerText()).includes("60g")) throw new Error("missing wave price beside Deploy");
+      await tap('#sheet [data-act="waveshow"]');
+      if (await page.locator('#sheet [data-act="wrush"], #sheet [data-act="wtime"]').count()) throw new Error("locked waves have settings");
+      await checkDecision("wcancel", "wunlock");
+      await tap('#sheet [data-act="wcancel"]');
+      if (await js(() => sheet.pick !== "bowman" || sheet.tab !== "recruit" || S.gold !== 1000)) throw new Error("cancel changed the purchase");
+      await tap('#sheet [data-act="waveshow"]');
+      await tap('#sheet [data-act="wunlock"]');
+      if (await js(() => sheet.pick !== "bowman" || sheet.tab !== "recruit" || S.gold !== 940)) throw new Error("lost the recruit choice");
+      await tap('#sheet [data-act="ctab"][data-v="deployment"]');
+      await checkWaxButtons("#sheet .dp-wave-head, #sheet .dp-locked.next");
+      if (!/0\/3.*free Footman/.test(await page.locator("#sheet .dp-wave-info").innerText())) throw new Error("empty wave lost its free Footman");
+      for (const wave of [1, 2]) {
+        await tap(`#sheet [data-act="wreview"][data-k="${wave}"]`);
+        await tap('#sheet [data-act="wunlock"]');
+      }
+      if (await js(() => S.gold !== 690 || wavesOpen() !== 3)) throw new Error("incorrect wave prices");
+      const slots = await page.locator("#sheet .dp-wave-head").allTextContents();
+      if (slots.join("|") !== "Wave 1|Wave 2|Wave 3") throw new Error("wave controls include live details");
+      const times = await page.locator("#sheet .dp-wave-info small").allInnerTexts();
+      if (times.join("|") !== "Enemies at my castle or 1:30|My hero dies or 3:00|At 4:30") throw new Error("wrong fallbacks " + times);
+      await tap('#sheet [data-act="wexpand"][data-k="1"]');
+      const timing = page.locator('#sheet [data-act="wtime"]');
+      if (await timing.count() !== 1) throw new Error("multiple wave editors open");
+      await timing.focus(); await timing.blur();
+      if (await js(() => S.garrison[1].when !== "hero_dies")) throw new Error("abandoned timer changed a wave");
+      await timing.selectOption("120");
+      await tap('#sheet [data-act="wrush"][data-k="1"]');
+      if (await js(() => garrisonPlan()[1].rush || !garrisonPlan()[0].rush || S.garrison[1].when !== "timer" || S.garrison[1].at !== 120)) throw new Error("wave settings did not reach the plan");
+      await tap('#sheet [data-act="wrush"][data-k="1"]');
+      await tap('#sheet [data-act="wdefault"]');
+      if (await js(() => !garrisonPlan()[1].rush || S.garrison[1].when !== "hero_dies")) throw new Error("wave defaults not restored");
+      await js(() => {
+        S.owned.push({ id: "a", type: "bowman" }, { id: "b", type: "knight" });
+        S.garrison[0].slots[0] = "a"; S.garrison[1].slots[0] = "b"; render();
+      });
+      await page.locator('#sheet [data-drag="b"]').press("Enter");
+      await tap('#sheet [data-act="wexpand"][data-k="0"]');
+      await tap('#sheet [data-drag="a"]');
+      await checkDecision("wcancel", "wswap");
+      const ask = await page.locator("#sheet .dp-choice").innerText();
+      if (!ask.includes("Knight") || !ask.includes("Bowman")) throw new Error("unnamed swap");
+      await tap('#sheet [data-act="wswap"]');
+      if (await js(() => fieldCount() !== 6 || soldierLocation("a") !== "w:1:0" || soldierLocation("b") !== "w:0:0" || formationIssue())) throw new Error("occupied wave swap changed field supply");
+      await js(() => {
+        S.owned.push({ id: "c", type: "footman" });
+        S.garrison[0].slots[1] = "c"; render();
+      });
+      await page.locator('#sheet [data-drag="b"]').dragTo(page.locator('#sheet [data-drag="c"]'));
+      await tap('#sheet [data-act="wswap"]');
+      if (await js(() => soldierLocation("b") !== "w:0:1" || soldierLocation("c") !== "w:0:0" || formationIssue())) throw new Error("drag failed to exchange wave positions");
+      await tap('#sheet [data-drag="field0"]');
+      await tap('#sheet [data-act="wguard"]');
+      await js(() => {
+        const guardTile = [...zoneSet].find(k => !S.place[k] && myZone(...k.split(",").map(Number)) === "guard");
+        if (!guardTile || moveSoldier("field0", "f:" + guardTile)) throw new Error("no legal guard tile");
+        render();
+      });
+      await tap('#sheet [data-drag="field0"]');
+      await tap('#sheet [data-act="wfront"]');
+      if (await js(() => !sheet.front || S.place[sheet.front] || myZone(...sheet.front.split(",").map(Number)) !== "front")) throw new Error("preview did not find a free Front tile");
+      await tap('#sheet [data-act="wfrontgo"]');
+      if (await js(() => guardOf() || soldierRole("field0") !== "Front")) throw new Error("former guard stayed home");
+      await js(() => { S.locked = true; render(); });
+      if (await page.locator('#sheet [data-drag], #sheet [data-act="wtime"]:enabled, #sheet [data-act="wrush"]:enabled').count()) throw new Error("sealed formation is editable");
+    } finally { await js(saved => { S = JSON.parse(saved); sheet = null; render(); }, before); }
+  });
   await step("Deploy shows only vacant field slots and distinguishes a swipe from a hold to drag", async () => {
     await js(async () => {
       const original = S, previousSheet = sheet;
@@ -180,17 +367,24 @@ for (const name of engines) {
         sheet = { type: "castle", grp: "army", tab: "deployment" };
         renderSheet();
         const soldiers = document.querySelectorAll('#sheet [data-drop="dep"] [data-drag]');
-        const slots = () => document.querySelectorAll('#sheet .gr-ph[data-act="wdep"]').length;
+        const slots = () => document.querySelectorAll('#sheet .dp-field [data-act="wdest"]').length;
         if (soldiers.length !== FIELD_MAX || slots()) throw new Error("a full field shows extra Deploy slots");
         const tile = soldiers[0];
         if (getComputedStyle(tile).touchAction === "none") throw new Error("soldiers block native scrolling");
-        const send = (type, y) => tile.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 1, isPrimary: true, clientX: 50, clientY: y }));
+        // WebKit reserves pointer 1 for the real mouse, which can move as the field scrolls.
+        const send = (type, y) => tile.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 73, isPrimary: true, clientX: 50, clientY: y }));
         for (const hold of [false, true]) {
           send("pointerdown", 300);
           try {
-            if (hold) await new Promise(resolve => setTimeout(resolve, 350));
+            if (hold) {
+              // A busy phone may defer the hold timer. Wait for its visible cue before moving.
+              const limit = performance.now() + 1500;
+              while (tile.isConnected && !tile.classList.contains("dp-held") && performance.now() < limit)
+                await new Promise(resolve => setTimeout(resolve, 30));
+              if (!tile.classList.contains("dp-held")) throw new Error(tile.isConnected ? "no cue on hold" : "the field was redrawn during a hold");
+            }
             send("pointermove", 235);
-            if (!!document.querySelector(".gr-ghost") !== hold) throw new Error(hold ? "holding did not drag" : "a swipe dragged a unit");
+            if (!!document.querySelector(".dp-ghost") !== hold) throw new Error(hold ? "holding did not drag" : "a swipe dragged a unit");
           } finally { send("pointercancel", 235); }
         }
         reserveUnit(owned[0].id);
@@ -199,9 +393,6 @@ for (const name of engines) {
       } finally { S = original; sheet = previousSheet; renderSheet(); }
     });
   });
-  await step("a wave's rush box unticks, reaches the battle plan and ticks again", async () => { await closeAll(); await js(() => { S.wavesOpen = Math.max(S.wavesOpen || 0, 2); render(); }); await tap('#cmdbar [data-v="recruit"]'); await tap('#sheet .tabs button:has-text("Deploy")');
-    await tap('#sheet [data-act="wrush"][data-k="1"]'); if (await js(() => garrisonPlan()[1].rush !== false || garrisonPlan()[0].rush !== true)) throw new Error("unticking Wave 2 did not reach the plan");
-    await tap('#sheet [data-act="wrush"][data-k="1"]'); if (await js(() => garrisonPlan()[1].rush !== true)) throw new Error("ticking Wave 2 again did not reach the plan"); await closeAll(); });
   await step("the install and battle-alert cards show for every alert state", async () => { await closeAll();
     for (const [st, k, want] of [["ask", "alerts", "Turn on alerts"], ["ask", "seal", "results are in"], ["on", "menu", "Turn off on this device"], ["install", "menu", "Add to Home Screen"], ["blocked", "menu", "Try again"], ["ask", "install", "Play it like an app"]]) {
       const txt = await js(([st, k]) => { window.DS = window.DS || {}; const was = DS.pushState; DS.pushState = () => st; sheet = { type: "apptip", k }; render(); const t = document.querySelector("#sheet").innerText; DS.pushState = was; return t; }, [st, k]);
@@ -231,9 +422,64 @@ for (const name of engines) {
     await js(() => { A.buy("footman"); sel = null; render(); });
     await tap("#resetplanbtn");
     if (!(await js(() => sheet && sheet.type === "resetplan"))) throw new Error("Reset plan confirmation sheet did not open");
+    await checkDecision("close", "resetplan", "#sheet.pop");
+    const originalViewport = page.viewportSize();
+    try {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await checkDecision("close", "resetplan");
+      if (!await js(() => document.querySelector('#sheet [data-act="resetplan"]').offsetWidth === document.querySelector("#sheet .decision-footer").clientWidth)) throw new Error("narrow confirmation did not stack");
+    } finally { await page.setViewportSize(originalViewport); }
     await tap('#sheet [data-act="resetplan"]');
     const after = await js(() => ({ gold: S.gold, n: S.owned.length, disabled: document.getElementById("resetplanbtn").disabled }));
     if (after.gold !== before.gold || after.n !== before.n || !after.disabled) throw new Error(`Reset plan failed: ${JSON.stringify(after)} vs ${JSON.stringify(before)}`); });
+  await step("Reset plan keeps previously learned skills, items and banner edits", async () => {
+    const ok = await js(() => {
+      const keep = S;
+      try {
+        S = newPlayerState(); S.ob = 0; S.gold = 800; S.tree.base = 1; S.items = ["boots"];
+        ensureDip(); sanitizePlace(); ensureDaySnap(true);
+        S.savedAt = 777; S.banner.tv = "Hold the line";
+        if (hasPlanChanges()) return false;
+        A.isell("boots"); A.ibuy("jerkin"); S.tree.base = 2;
+        A.resetplanask(); A.resetplan();
+        return S.gold === 800 && S.items.join() === "boots" && S.tree.base === 1 &&
+          S.banner.tv === "Hold the line" && S.savedAt === 777 && !hasPlanChanges();
+      } finally { S = keep; sheet = null; render(); }
+    });
+    if (!ok) throw new Error("Reset plan changed an earlier skill, item or unrelated setting");
+  });
+  await step("a same-day gift swap can be reset twice without minting gold", async () => {
+    const ok = await js(() => {
+      const keep = S;
+      try {
+        S = newPlayerState(); S.ob = 0; S.gold = 1400; S.castle = 3;
+        S.items = ["buckler", "whetstone", "herbs", "salve", "gauntlets"];
+        ensureDip(); ensureDaySnap(true); spinCheck(); A.spinopen();
+        const gift = S.spin.offer[0];
+        A.ibuy("rapier"); A.spinpick(gift);
+        const quoted = spinSheet().includes("+" + itemRefund("rapier") + "g");
+        A.spinrep("rapier"); A.resetplan(); A.resetplan();
+        return quoted && S.gold === 1400 && S.items.length === 6 && S.items.includes(gift) && !S.items.includes("rapier");
+      } finally { S = keep; sheet = null; render(); }
+    });
+    if (!ok) throw new Error("the gift, quote or balance was wrong after reset");
+  });
+  await step("a deferred gift with three duplicates can be claimed once as gold", async () => {
+    const ok = await js(() => {
+      const keep = S;
+      try {
+        S = newPlayerState(); S.ob = 0; S.gold = 1400; ensureDip(); ensureDaySnap(true);
+        S.spin = { tier: 1, day: 2, offer: ["buckler", "boots", "jerkin"], rolled: true, shown: true };
+        A.spinopen(); A.ibuy("buckler"); A.ibuy("boots"); A.spingold();
+        if (!S.spin || spinSheet().includes('data-act="spingold"')) return false;
+        A.ibuy("jerkin");
+        if (!spinSheet().includes('data-act="spingold"')) return false;
+        A.spingold(); A.spingold(); A.resetplan();
+        return !S.spin && S.gold === 1460 && !S.items.length;
+      } finally { S = keep; sheet = null; render(); }
+    });
+    if (!ok) throw new Error("the deferred gift blocked the next gift or paid the wrong amount");
+  });
   await step("the gift: Roll, Stop, the reels land, pick another and take it", async () => { await closeAll();
     await js(() => { S.spin = { tier: 1, day: 2, bonus: false, offer: rollSpin("walk", 1, S.items), week: null, at: Date.now(), shown: true }; S.items = S.items.slice(0, 2); sheet = { type: "spin" }; render(); });
     if (!(await js(() => /Roll for your gift/.test(document.querySelector("#sheet").innerText)))) throw new Error("the gift does not start on Roll for your gift");
@@ -253,7 +499,7 @@ for (const name of engines) {
     await closeAll();
     const r = await js(async () => { const names = { a: "You", b: "Brannoch", c: "Mira", d: "Tolliver", e: "Sable" }, cols = ["#3a7bd5", "#d53a3a", "#3ad56a", "#d5a03a", "#9a4ad5"], cls = ["warrior", "mage", "archer", "rogue", "shaman"];
       const cards = Object.keys(names).map((pid, i) => ({ pid, bloc: null, name: names[pid], color: cols[i], cls: cls[i], level: 3 + i, banner: defaultBanner(), tier: 1 + (i % 3), me: pid === "a" }));
-      showIntro({ cards, fresh: [], kept: [], broken: [], mercs: [], bets: [], final: false, fin2: false, names, rapier: null, auction: [{ id: "troll", winner: "c", gold: 300, bids: [{ pid: "b", gold: 270 }, { pid: "c", gold: 300 }] }] }, () => {});
+      showIntro({ cards, fresh: [], kept: [], broken: [], mercs: [], bets: [], final: false, fin2: false, names, rapiers: [], auction: [{ id: "troll", winner: "c", gold: 300, bids: [{ pid: "b", gold: 270 }, { pid: "c", gold: 300 }] }] }, () => {});
       await new Promise(res => setTimeout(res, 9500));
       const hs = new Set([...document.querySelectorAll("#intro .icard")].map(c => Math.round(c.getBoundingClientRect().height))), st = document.querySelector('#intro .icard[data-pid="c"] .hw .mbadge'), lefts = new Set([...document.querySelectorAll("#intro .icard")].map(c => Math.round(c.getBoundingClientRect().left))), out = { sizes: hs.size, cols: lefts.size, stack: !!st && !st.classList.contains("hid"), name: st ? st.title : "" };
       document.getElementById("intro").remove(); return out; });
@@ -282,6 +528,13 @@ for (const name of engines) {
         };
         check(span, east ? 4 : 11, 11, 8, 0);
         check(end, east ? 5 : 10, 8, east ? 16 : 0, 16);
+        if (tier >= 2) {
+          // The first visible column of the span meets the post at its footing
+          // and cannot cover the cap of the upper post.
+          const join = east ? 10 : 5, dx = path[0][1] * 16;
+          check(end, join, 12, dx, 0);
+          check(end, join, tier === 3 ? 5 : 4, dx, 0);
+        }
       }
     });
   });
@@ -361,6 +614,15 @@ for (const name of engines) {
     await closeAll(); });
   await step("learn a hero skill", async () => { await tap('#cmdbar [data-act="openhero"]'); const before = await js(() => freePts());
     if (before > 0 && await page.locator('#sheet [data-act="tnode"]').count()) { await page.locator('#sheet [data-act="tnode"]').last().click(); await page.waitForTimeout(150); const l = page.locator('#sheet [data-act="tlearn"]:not([disabled])'); if (await l.count()) { await l.first().click(); await page.waitForTimeout(150); if ((await js(() => freePts())) >= before) throw new Error("no point was spent"); } }
+    await closeAll(); });
+  await step("Seal reviews the plan and returns from a single editor", async () => {
+    await closeAll(); await tap('.sealbar[data-v="seal"]');
+    if (await page.locator('#sheet [data-act="testskip"], #sheet [data-act="ultarm"], #sheet [data-act="lmove"]').count()) throw new Error("second editor in Seal");
+    await checkWaxButtons("#sheet .checks2 .btn");
+    await tap('#sheet [data-act="sealgo"][data-v="rituals"]');
+    if (!(await js(() => sheet.type === "orders" && sheet.tab === "rituals"))) throw new Error("did not reach Rituals");
+    await tap('#sheet [data-act="menuback"]');
+    if (!(await js(() => sheet.type === "seal"))) throw new Error("Back left Seal");
     await closeAll(); });
   await step("seal the orders", async () => { await tap('.sealbar[data-v="seal"]'); await page.waitForTimeout(200);
     if (await page.locator('#sheet [data-act="seal"][disabled]').count()) throw new Error("the seal is disabled: " + (await js(() => document.querySelector("#sheet").innerText.replace(/\s+/g, " ").slice(0, 300))));
@@ -445,38 +707,100 @@ for (const name of engines) {
       return { noWar, chosen }; });
     if (!r.noWar) throw new Error("with no war, closing a screen would show the practice board");
     if (r.chosen) throw new Error("a chosen practice game should still show its board"); });
+  await step("practice replays after a reload use the saved battle and preserve the campaign", async () => {
+    const saved = await js(() => {
+      S.items = ["rapier"]; S.gold = 200; S.cls = LASTP.plans[0].cls === "mage" ? "rogue" : "mage";
+      save();
+      return { history: JSON.stringify(S.pHist), cls: LASTP.plans[0].cls };
+    });
+    await page.reload(); await page.waitForFunction(() => window.__stateReady);
+    if (!await js(() => S.gold === 200 && S.items.includes("rapier") && !!LASTP)) throw new Error("reload changed the balance, sword or report");
+    await js(() => { sheet = { type: "report", id: "practice" }; render(); });
+    await tap('#sheet [data-act="rreelm"]');
+    await page.waitForFunction(() => replay && replay.reel, null, { timeout: 10000 });
+    const ok = await js(({ history, cls }) => {
+      const r = replay.res.results.find(x => x.pid === "you");
+      return r.cls === cls && r.gold === LASTP.gold.you && JSON.stringify(S.pHist) === history &&
+        S.gold === 200 && S.items.includes("rapier") && practiceBoard(DAY).you === r.points;
+    }, saved);
+    if (!ok) throw new Error("a replay changed history or fought with new orders");
+  });
+  await step("an old battle uses the original map and restores the planning board on exit", async () => {
+    const ok = await js(async () => {
+      if (replay) leaveBattle();
+      const planning = { size: N, castle: CASTLE.join(), placed: JSON.stringify(S.place) };
+      const day = "2026-12-18", players = Object.fromEntries(["you", "a", "b", "c"].map((uid, i) =>
+        [uid, { fromWeek: day, joinedAt: i + 1, bot: true, state: { week: day, cls: "warrior" } }]));
+      const war = { config: { startDate: day, tz: "UTC", lockHour: 20, maxPlayers: 4 }, players, battles: {} };
+      LIVE.uid = "you"; LIVE.config = war.config;
+      const b = LIVE.battles[day] = fightDay(war, day, 0);
+      await watchLiveBattle(day, "results");
+      const during = N === b.inputs.N && N !== planning.size && CASTLE.join() === b.inputs.plans.find(p => p.pid === LIVE.uid).castle.join();
+      leaveBattle();
+      return during && N === planning.size && CASTLE.join() === planning.castle && JSON.stringify(S.place) === planning.placed;
+    });
+    if (!ok) throw new Error("watching the battle used the wrong map or changed orders");
+  });
   await step("hosts can opt into auto-advance and players see the warning before sealing", async () => {
     // Use the in-memory database for this last step. The server tests cover fighting the battle.
+    await page.reload(); await page.waitForFunction(() => window.__stateReady);
     await js(() => {
+      window.DS = null;
       Object.assign(LIVE, { db: { ...sandboxDb({}).db, serverBattles: true }, uid: "you", isOwner: true,
         config: null, configLoaded: true, players: {}, playersLoaded: true, battles: {} });
-      sheet = { type: "game" }; renderSheet();
+      sheet = { type: "game" }; openWarPanel("create");
     });
-    const create = page.locator("#sheet #lobbyautostart"), control = page.locator("#lobby #lobbyautostart");
+    const create = page.locator("#sheet #lobbyautostart"), control = page.locator("#sheet #lobbyautostart");
     if (await create.isChecked()) throw new Error("auto-advance should default to off");
     await create.check();
-    await tap('#sheet [data-act="startgame"]');
+    await tap('#sheet [data-act="lobbysave"]');
     await js(() => {
       if (!LIVE.config?.autoStart || !LIVE.players.you) throw new Error("creating the war lost the setting");
-      sheet = null; S.ob = 0; LIVE.players.you.pending = false;
+      sheet = null; S.ob = 0; LIVE.players.you.pending = false; finishLobbyEdit(false);
       LIVE.players.bot = { bot: true, fromWeek: "0000-00-00", joinedAt: Date.now() };
       LIVE.isOwner = false; renderLobby(); renderSheet();
       const hall = document.getElementById("lobby");
       if (hall.querySelector("#lobbyautostart") || !hall.innerText.includes("Auto-advance on")) throw new Error("guests must see the rule without host controls");
       LIVE.isOwner = true; renderLobby();
     });
+    await checkWaxButtons("#lobby .warlink");
+    await tap('#lobby [data-act="lobbyedit"]');
+    await checkDecision("lobbyback", "register", "#lobby");
+    const bannerBefore = await js(() => JSON.stringify(S.banner));
+    await checkWaxButtons('#lobby [data-act="lobbyban"], #lobby [data-act="register"]');
+    if (!await page.locator('#lobby .swatches.team').isVisible()) throw new Error("army colours are hidden");
+    await page.fill("#lobby #taunt-tv", "Victory!");
+    await page.fill("#lobby #taunt-te", "Yield!");
+    await tap('#lobby [data-act="lobbyban"]');
+    if (await page.locator('#sheet #taunt-tv, #sheet #taunt-te').count()) throw new Error("duplicate taunt fields in banner editor");
+    await tap('#sheet [data-act="bset"][data-v="pat"][data-k="stripe"]');
+    await tap('#sheet [data-act="lobbydone"]');
+    if (await page.inputValue("#lobby #taunt-tv") !== "Victory!" || await page.inputValue("#lobby #taunt-te") !== "Yield!" || await js(() => S.banner.pat !== "stripe")) throw new Error("banner edit lost the registration draft");
+    await tap('#lobby [data-act="lobbyback"]');
+    if (await js(() => JSON.stringify(S.banner)) !== bannerBefore) throw new Error("cancel kept the banner or taunts");
+    await tap('#lobby [data-act="waropen"][data-v="host"]');
+    await tap('#sheet [data-act="waropen"][data-v="schedule"]');
     if (!await control.isChecked()) throw new Error("Muster Hall did not show the saved setting");
     await control.uncheck();
-    await tap('#lobby [data-act="lobbysave"]');
+    await checkDecision("wardiscard", "lobbysave");
+    if (!await js(() => {
+      const footer = document.querySelector("#paper > .decision-footer"), body = document.querySelector("#paper .body");
+      return footer && body.getBoundingClientRect().bottom <= footer.getBoundingClientRect().top + 1;
+    })) throw new Error("setup footer overlaps the fields");
+    await tap('#sheet [data-act="lobbysave"]');
     if (await js(() => LIVE.config.autoStart !== false)) throw new Error("the host could not turn auto-advance off");
     await control.check();
-    await tap('#lobby [data-act="lobbybegin"]');
-    await js(() => renderLobby()); // a roster update between taps
-    await tap('#lobby [data-act="lobbybegin"]');
+    if (await page.locator('#sheet [data-v="start"]').count()) throw new Error("unsaved setup can start");
+    await tap('#sheet [data-act="lobbysave"]');
+    await tap('#sheet [data-act="waropen"][data-v="start"]');
+    await js(() => renderLobby()); // a roster update during review
+    await checkDecision("warcancel", "lobbybegin", "#sheet.pop");
+    await tap('#sheet [data-act="lobbybegin"]');
     await js(() => {
       if (!isLive() || !LIVE.config.autoStart) throw new Error("starting the war lost the setting");
-      sheet = { type: "game" }; renderSheet();
+      openWarPanel("schedule");
       if (document.querySelector("#sheet #lobbyautostart")) throw new Error("auto-advance can be changed after registration closed");
+      sheet = { type: "game" }; renderSheet();
       if (document.querySelector("#sheet .fg-seal b")?.textContent !== "0 of 1") throw new Error("a bot counts towards auto-advance");
       sheet = { type: "seal" }; renderSheet();
       if (!document.querySelector("#sheet").innerText.includes("start the battle now")) throw new Error("no early battle warning");

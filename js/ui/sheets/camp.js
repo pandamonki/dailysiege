@@ -3,8 +3,8 @@
 const mercOpen = () => !!S && (isLive() ? liveClock().dayNo : DAY) >= MERC_DAY;
 const mercDocOf = k => { if (isLive()) { const ck = liveClock(), b = LIVE.battles[addDays(ck.planDay, -k)]; return b && b.week === ck.week ? b : null; } const h = (S.mercHist || {})[DAY - k]; return h ? { mercs: h } : null; };
 const mercWait = id => mercCool(id, null, mercDocOf);
-const myBids = () => Object.entries(S.bids || {}).filter(([id, b]) => b.day === planDayKey() && MERCS[id]);
-const bidsReserved = () => myBids().reduce((a, [, b]) => a + b.gold, 0);
+const myBids = (state = S) => Object.entries(state.bids || {}).filter(([id, b]) => b.day === planDayKey() && MERCS[id]);
+const bidsReserved = (state = S) => myBids(state).reduce((a, [, b]) => a + b.gold, 0);
 const mercV2Now = () => (typeof isLive === "function" && isLive() ? mercV2For(liveClock().planDay) : true);
 const mercDayNo = () => (isLive() ? liveClock().dayNo : DAY);
 const mercToday = () => mercRoster(mercDayNo(), mercWait);
@@ -16,8 +16,8 @@ const mercSprites = m => Object.entries(m.units.reduce((a, t) => { a[t] = (a[t] 
 const mercTotal = (m, k) => m.units.reduce((a, t) => a + UNITS[t][k], 0);
 
 // ---- Tavern betting helpers ----
-function myBets() {
-  const today = planDayKey(), src = (S && S.bets) || {}, out = {};
+function myBets(state = S) {
+  const today = planDayKey(), src = state?.bets || {}, out = {};
   for (const m of BET_MARKET_KEYS) {
     const b = src[m];
     if (b && b.day === today && b.pid && b.gold >= BET_STEP) out[m] = b;
@@ -25,12 +25,10 @@ function myBets() {
   return out;
 }
 function myBetsCount() { return Object.keys(myBets()).length; }
-function betsReserved() { return Object.values(myBets()).reduce((a, b) => a + (b.gold || 0), 0); }
+function betsReserved(state = S) { return Object.values(myBets(state)).reduce((a, b) => a + (b.gold || 0), 0); }
 function betBoardData() {
-  const rows = boardRows().slice().sort((a, b) => b.pts - a.pts || b.lvl - a.lvl);
-  const anyPts = rows.some(r => r.pts > 0);
-  const n = rows.length;
-  return rows.map((r, i) => ({ ...r, rank: anyPts ? i + 1 : 0, n }));
+  const rows = rankedRows();
+  return rows.map(r => ({ ...r, n: rows.length }));
 }
 function betDraftStake(market) {
   const d = sheet && sheet.betStake && sheet.betStake[market];
@@ -127,7 +125,7 @@ function mercsTabHTML() {
   const m = MERCS[pick], wait = mercWait(pick), mine = myBid(pick);
   const det = udet(esc(m.name), m.min, `<p>${esc(m.note)}</p>${mercStatsHTML(m, pick)}${wait ? `<p class="need">⏳ Resting after a battle: back in ${wait} day${wait > 1 ? "s" : ""}.</p>` : ""}`);
   const draft = mercDraft(pick), lo = mercMin(pick, true);
-  const bidBar = wait ? "" : abar(`<span class="stepper qty"><button class="btn small" data-act="mstep" data-k="${pick}" data-v="-1" ${dis(draft <= lo)} aria-label="Bid 10 less">−</button><b>${draft}g</b><button class="btn small" data-act="mstep" data-k="${pick}" data-v="1" ${dis()} aria-label="Bid 10 more">+</button></span>${mine && mine === draft ? `<button class="btn" data-act="mclear" data-k="${pick}" ${dis()}>Withdraw ${mine}g bid</button>` : `<button class="btn wax" data-act="msubmit" data-k="${pick}" ${dis()}>${mine ? `Change bid to ${draft}g` : `Place bid · ${draft}g`}</button>`}`);
+  const bidBar = wait ? "" : abar(`<span class="stepper qty"><button class="btn small" data-act="mstep" data-k="${pick}" data-v="-1" ${dis(draft <= lo)} aria-label="Bid 10 less">−</button><b id="merc-amount">${draft}g</b><button class="btn small" data-act="mstep" data-k="${pick}" data-v="1" ${dis()} aria-label="Bid 10 more">+</button></span>${mine && mine === draft ? `<button class="btn" data-act="mclear" data-k="${pick}" ${dis()} aria-describedby="merc-amount">Withdraw bid</button>` : `<button class="btn wax" data-act="msubmit" data-k="${pick}" ${dis()} aria-describedby="merc-amount">${mine ? "Change bid" : "Place bid"}</button>`}`);
   const bid = myBids()[0];
   return `
     <p class="note gold"><b>Mercenaries have arrived at the tavern!</b> ${R.head === MERC_HEAD[0] ? "Drawn by your battles and bloodshed, sell-swords are staying at the local tavern offering their services to the highest bidder." : `Today's new band is the ${esc(hm.name)} — stronger bands arrive every day.`}</p>
@@ -142,7 +140,7 @@ function campSheetV1Body() {
       <p class="muted">${esc(m.note)}</p>
       <div class="mrow">${Object.entries(m.units.reduce((a, t) => { a[t] = (a[t] || 0) + 1; return a; }, {})).map(([t, n]) => `<span class="munit"><img alt="" src="${spriteURL(t)}">${n > 1 ? "×" + n : ""}</span>`).join("")}</div>
       ${wait ? `<p class="need">⏳ Recharging: back in ${wait} day${wait > 1 ? "s" : ""}.</p>`
-        : `<div class="mrow"><span class="stepper"><button class="btn small" data-act="mbid" data-k="${id}" data-v="-1" ${dis(!mine)}>−</button><b>${mine ? mine + "g" : "No bid"}</b><button class="btn small" data-act="mbid" data-k="${id}" data-v="1" ${dis()}>${mine ? "+" : "Bid " + mercMin(id, false) + "g"}</button></span>${mine ? `<button class="btn small" data-act="mclear" data-k="${id}" ${dis()}>Withdraw</button>` : ""}</div>`}</div>`; };
+        : `<div class="mrow"><span class="stepper"><button class="btn small" data-act="mbid" data-k="${id}" data-v="-1" ${dis(!mine)}>−</button><b>${mine ? mine + "g" : "No bid"}</b><button class="btn small" data-act="mbid" data-k="${id}" data-v="1" ${dis()} aria-label="${mine ? "Raise bid" : `Bid ${mercMin(id, false)}g`}">${mine ? "+" : "Bid"}</button></span>${mine ? `<button class="btn small" data-act="mclear" data-k="${id}" ${dis()}>Withdraw</button>` : ""}</div>`}</div>`; };
   return `<p class="note gold"><b>Drawn by your battles and bloodshed</b>, mercenaries are staying at the local tavern offering their services to the highest bidder.</p>
     <p class="muted">Bids are sealed. Highest bidder hires the band for tonight's battle. ${bids ? `You have <b>${bidsReserved()}g</b> set aside in bids.` : ""}</p>
     ${MERC_V1_IDS.map(id => [id, MERCS[id]]).map(card).join("")}`;
@@ -182,9 +180,9 @@ function tavernOpenSheet() {
         <li><b>Mercenaries:</b> Sell-swords drawn by your battles and bloodshed stay at Jared's Tavern from Day ${MERC_DAY} onward.</li>
       </ul>
     </div>
-    <div class="row" style="justify-content:center;gap:8px">
+    <div class="decision-footer">
+      <button class="btn" data-act="close">Later</button>
       <button class="btn wax" data-act="opencamp">Visit Jared's Tavern</button>
-      <button class="btn small" data-act="close">Later</button>
     </div>
   </div>`;
 }

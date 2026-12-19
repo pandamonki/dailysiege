@@ -63,7 +63,7 @@ const quiet = () => js(() => {
   for (let i = 0; i < 12 && sheet; i++) close();
   document.getElementById("wiz")?.remove(); document.getElementById("wizring")?.remove();
 });
-const show = async (s, tweak) => { await js(([s, t]) => { sheet = s; if (t) (new Function(t))(); render(false); const b = document.querySelector("#sheet .body"); if (b) b.scrollTop = 0; }, [s, tweak || ""]); await wait(400); };
+const show = async s => { await js(state => { sheet = state; render(false); }, s); await wait(400); };
 
 // a fresh practice game on day 4: mercenaries are open, rivals can invite you, contracts and a twist are on
 await page.goto(base);
@@ -71,7 +71,8 @@ await page.waitForFunction(() => typeof runBattle === "function", null, { timeou
 await js(() => { try { localStorage.clear(); localStorage.setItem("lastbanner.pday", "4"); localStorage.setItem("ds.wizard", "1"); } catch { /* storage blocked: the shots will still work from defaults */ } });
 await page.goto(base); await page.waitForFunction(() => typeof runBattle === "function", null, { timeout: 30000 }); await wait(800);
 if (await page.locator('[data-act="titlemenu"]').count()) { await page.locator('[data-act="titlemenu"]').first().click(); await wait(200); }
-await page.locator('[data-act="testgo"], [data-act="playgo"]').first().click(); await wait(900);
+await page.locator('[data-act="testmenu"]').click();
+await page.locator('[data-act="testgo"]').click(); await wait(900);
 await quiet(); await js(() => { S.gold = 2000; render(); }); await quiet(); await wait(500);
 
 if (want("plan")) {
@@ -87,46 +88,77 @@ if (want("hill")) { // the battleground on the map, with a box round the hill
   const r = await js(() => { camTarget = null; cam.z = 1.1; cam.x = (CENTRE + .5) * ts - innerWidth / 2 / cam.z; cam.y = (CENTRE + .5) * ts - 220 / cam.z; clampCam(); render();
     const rc = document.getElementById("map").getBoundingClientRect(), sx = x => rc.left + (x - cam.x) * cam.z, sy = y => rc.top + (y - cam.y) * cam.z;
     return { x: sx((CENTRE - 1.2) * ts), y: sy((CENTRE - 1.2) * ts), w: 3.4 * ts * cam.z, h: 3.4 * ts * cam.z }; });
-  await wait(600); await shot("hill", [r], "#map");
+  await wait(600); await shot("hill", [r], "marks", 45);
   await js(() => home()); await wait(400);
 }
 
 if (want("contracts")) { await show({ type: "orders", grp: "ord", tab: "contracts" }); await shot("contracts", [["#sheet .cxcard", "all"], "#sheet .twstrip"], "sheet"); }
 
-const rival = await js(() => RIVALS[0].id), rival2 = await js(() => RIVALS[1].id);
+const allies = { type: "orders", grp: "alli" };
 if (want("invite")) {
-  await js(() => { Object.values(RIVAL_AI).forEach(a => { delete a.offers; }); });
-  await show({ type: "orders", grp: "alli" }, `A.invite(null, ${JSON.stringify(rival)}); A.ogold(1, ${JSON.stringify(rival)}); A.ogold(1, ${JSON.stringify(rival)});`);
-  await js(() => document.querySelector("#sheet .stepper")?.scrollIntoView({ block: "center" })); await wait(200);
-  await shot("invite", ["#sheet .stepper", '#sheet [data-act="uninvite"]', '#sheet .ally[data-act="invite"]'], "marks", 70);
-  await js(r => { delete S.offers[r]; }, rival);
+  // The guide shows three successive states. An open proposal hides the dowry picker,
+  // and approval removes Withdraw, so take each section from its own rendered state.
+  await show(allies);
+  await js(() => {
+    const id = RIVALS[0].id, members = ["you", id];
+    S.dipGold = 100;
+    renderSheet();
+    const offer = document.querySelector("#sheet .stepper").closest(".alrow");
+    S.dipGold = 0;
+    S.liveDip = [{ id: "offer", type: "proposal", status: "open", createdBy: "you", fromMembers: ["you"],
+      toMembers: [id], gold: 100, approvals: { you: true }, visibleTo: members }];
+    renderSheet();
+    const open = document.querySelector('#sheet [data-v="withdraw"]').closest(".sec");
+    S.liveDip = [];
+    S.livePacts = [{ members, pairs: [members.slice().sort().join("|")] }];
+    renderSheet();
+    const formed = document.querySelector("#sheet .agrid").closest(".sec");
+    document.querySelector("#sheet .body").replaceChildren(offer, open, formed);
+    S.livePacts = [];
+  });
+  await shot("invite", ["#sheet .stepper", '#sheet [data-v="withdraw"]', "#sheet .agrid"], "sheet");
 }
-if (want("answer")) {
-  await js(r => { (RIVAL_AI[r] = RIVAL_AI[r] || {}).offers = { you: { gold: 150 } }; S.declined = {}; S.replies = {}; }, rival2);
-  await show({ type: "invites" }); await shot("answer", ["#sheet .invcard .row", '#sheet [data-act="idismiss"]'], "sheet");
-  await js(r => { delete RIVAL_AI[r].offers; }, rival2);
-}
-if (want("group")) { // you and your ally are invited by a third lord; your ally has already accepted
-  await js(([r0, r3]) => { Object.values(RIVAL_AI).forEach(a => { delete a.offers; }); S.pairs = [["you", r0].sort().join("|")];
-    RIVAL_AI[r3].offers = { you: { gold: 120 }, [r0]: { gold: 120 } }; RIVAL_AI[r0].terms = Object.assign({}, RIVAL_AI[r0].terms, { [r3]: { mode: "accept", min: 100 } }); S.replies = {}; S.declined = {}; }, [rival, await js(() => RIVALS[3].id)]);
-  await show({ type: "invites" }); await shot("group", ["#sheet .aans", "#sheet .invcard .row"], "sheet");
-  await js(() => { S.pairs = []; Object.values(RIVAL_AI).forEach(a => { delete a.offers; }); });
+for (const name of ["answer", "group"]) if (want(name)) {
+  await js(group => {
+    const from = RIVALS[1].id, ally = RIVALS[0].id, to = group ? ["you", ally] : ["you"];
+    S.pairs = group ? [["you", ally].sort().join("|")] : [];
+    S.liveDip = [{ id: "offer", type: "proposal", status: "open", createdBy: from, fromMembers: [from],
+      toMembers: to, gold: 150, approvals: { [from]: true, [ally]: true }, visibleTo: [from, ...to] }];
+  }, name === "group");
+  await show(allies);
+  await shot(name, ["#sheet .aans", "#sheet .invcard .row"], "#sheet .sec:has(.invcard)");
+  await js(() => { S.pairs = []; S.liveDip = []; });
 }
 if (want("wolf")) { // every lord but one is in an alliance: that one is the lone wolf
   await js(() => { const id = n => RIVALS[n].id, k = (a, b) => [a, b].sort().join("|"); S.pairs = [k("you", id(0)), k(id(1), id(2)), k(id(2), id(3)), k(id(1), id(3)), k(id(5), id(6))]; });
-  await show({ type: "orders", grp: "alli" }); await shot("wolf", ["#sheet .agrid", "#sheet .ateam.solo", "#sheet .note.gold"], "marks", 16);
+  await show({ ...allies, tab: "overview" }); await shot("wolf", ["#sheet .agrid", "#sheet .ateam.solo", "#sheet .note.gold"], "marks", 16);
   await js(() => { S.pairs = []; });
 }
 if (want("betray")) {
-  await show({ type: "orders", grp: "alli" }, `S.pairs = ["you|" + ${JSON.stringify(rival)}]; S.pactAct[${JSON.stringify(rival)}] = "betray";`);
+  await js(() => { const id = RIVALS[0].id; S.pairs = [["you", id].sort().join("|")]; S.pactAct[id] = "betray"; });
+  await show(allies);
   await js(() => document.querySelector("#sheet .pact")?.scrollIntoView({ block: "center" })); await wait(200);
   await shot("betray", ["#sheet .pact .optrow", '#sheet .pact select'], "#sheet .sec:has(.pact)");
   await js(() => { S.pairs = []; S.pactAct = {}; });
 }
 if (want("camp")) {
-  await show({ type: "camp" }, `const R = mercToday(); A.mbid(1, R.head);`);
-  await shot("camp", ["#sheet .mhead", "#sheet .mtiles", "#sheet .stepper.qty"], "sheet");
-  await js(() => { S.bids = {}; });
+  // Show the betting controls, public wager reveal and mercenary headliner in guide order.
+  await show({ type: "camp", tab: "betting" });
+  await js(() => {
+    const r = RIVALS[0], c = { ...r, pid: r.id, level: pracLvl(DAY) };
+    const betting = document.querySelector("#sheet .tv-seg"), hint = document.querySelector("#sheet .tv-mhint");
+    sheet.tab = "mercs"; renderSheet();
+    const headliner = document.querySelector("#sheet .mhead");
+    const wagers = publicBetsList({ you: { winner: { pid: c.pid, gold: 50 } } }, {}, ["you", c.pid]);
+    tavernWagersAnim({ cards: [c], names: { you: "You" }, wagers }, () => {});
+    const book = document.querySelector(".tvbox");
+    book.querySelector("#tvwgo").remove();
+    document.querySelector("#sheet .fb-tabs").remove();
+    document.querySelector("#sheet .body").replaceChildren(betting, hint, book, headliner);
+    document.querySelector(".tvfx").remove();
+  });
+  await wait(1200);
+  await shot("camp", ["#sheet .tv-seg", "#sheet .tvbox", ["#sheet .mhead, #sheet .mtag", "all"]], "sheet");
 }
 
 if (want("replay") || want("report")) { // fight a real battle, then picture the replay and the report
@@ -143,7 +175,20 @@ if (want("replay") || want("report")) { // fight a real battle, then picture the
   await page.waitForFunction(() => !replay || replay.done, null, { timeout: 60000 });
   await wait(1500);
   for (let i = 0; i < 8; i++) { const c = page.locator('button:has-text("Continue"):visible'); if (await c.count()) { await c.first().click(); await wait(600); } }
-  if (want("report")) { await show({ type: "report", id: "practice" }); await shot("report", ["#sheet .rsum", "#sheet .rbtns", ["#sheet .rcard", "all"]], "sheet"); }
+  if (want("report")) {
+    // The morning prompt precedes the scoreboard. Include a settled example from this battle.
+    await show({ type: "report", id: "practice" });
+    await js(() => {
+      const body = document.querySelector("#sheet .body"), prompt = document.createElement("div");
+      prompt.innerHTML = dayCurtainSheet("practice");
+      const ids = LASTP.results.map(r => r.pid), winner = LASTP.results.find(r => r.place === 1).pid;
+      const bets = { you: { winner: { pid: winner, gold: 50 } } };
+      const paid = settleBets(LASTP, bets, {}, ids).wagers;
+      body.replaceChildren(prompt.querySelector(".row"), ...[...body.querySelectorAll(".rcard")].slice(0, 2));
+      body.firstElementChild.insertAdjacentHTML("afterend", wagersHTML(paid, id => LASTP.names[id]));
+    });
+    await shot("report", ["#sheet .row", "#sheet .tv-payouts", ["#sheet .rcard", "all"]], "sheet");
+  }
 }
 
 await browser.close(); server.httpServer.close();

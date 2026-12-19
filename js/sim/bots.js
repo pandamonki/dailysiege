@@ -123,10 +123,11 @@ const BOT_SHAPES = [
 ];
 const botShape = uid => BOT_SHAPES[Math.floor(hash(botSeed(uid), 9, 57) * BOT_SHAPES.length)];
 // Gold-budgeted bot progression: simulates day 1..dayNo using the exact same gold income, costs, caps and castle-tier gates as a human player.
-function botBudgetBuild({ seed, build, dayNo, sup, defV2 }) {
+function botBudgetBuild({ seed, build, dayNo, sup, defV2, defenceSlots = Infinity, wallSlots = Infinity }) {
   let gold = START_GOLD, tier = 1, wavesOpen = 0, wallsCount = 0;
   const gear = { weapon: 0, armour: 0, charm: 0 }, defences = { walls: 0, tower: 0 }, unitUp = {};
   const items = [], fieldUnits = [], waveUnits = [], traps = [], towers = [];
+  const hasDefenceSlot = () => wallsCount + traps.length + towers.length < defenceSlots;
   const spend = cost => (cost > 0 && gold >= cost ? (gold -= cost, true) : false);
   const pick = (arr, s1, s2) => arr[Math.floor(hash(seed, s1, s2) * arr.length)];
   let step = 0;
@@ -155,7 +156,7 @@ function botBudgetBuild({ seed, build, dayNo, sup, defV2 }) {
     const cost = WAVE_UNLOCK_COSTS[wavesOpen];
     if (!spend(cost)) return false;
     wavesOpen++;
-    waveUnits.push({ type: "footman", lvl: 1 }); // same free Footman a player gets on unlock
+    // The battle adds one free Footman to every unlocked wave. These slots are purchases only.
     return true;
   };
   const buyWaveUnit = d => {
@@ -203,13 +204,13 @@ function botBudgetBuild({ seed, build, dayNo, sup, defV2 }) {
     return true;
   };
   const buyWall = () => {
-    if (!defV2 || wallsCount >= wallLimit(tier)) return false;
+    if (!defV2 || !hasDefenceSlot() || wallsCount >= wallSlots || wallsCount >= wallLimit(tier)) return false;
     if (!spend(WALL_COST)) return false;
     wallsCount++;
     return true;
   };
   const buyTrap = d => {
-    if (!defV2 || traps.length >= TRAP_CAP) return false;
+    if (!defV2 || !hasDefenceSlot() || traps.length >= TRAP_CAP) return false;
     const kinds = (d >= 5 ? ["spike", "bomb", "blade", "snare", "sand"] : d >= 3 ? ["spike", "snare", "blade"] : ["spike", "snare"]).filter(k => TRAPS[k].cost <= gold);
     if (!kinds.length) return false;
     const tk = traps.length === 0 && wallsCount > 0 && TRAPS.spike.cost <= gold ? "spike" : pick(kinds, ++step, 71 + d);
@@ -226,7 +227,7 @@ function botBudgetBuild({ seed, build, dayNo, sup, defV2 }) {
         return true;
       }
     }
-    if (towers.length < TOWER_CAP && spend(TRAPS.tower.cost)) {
+    if (towers.length < TOWER_CAP && hasDefenceSlot() && spend(TRAPS.tower.cost)) {
       towers.push("tower");
       return true;
     }
@@ -293,14 +294,23 @@ function botBudgetBuild({ seed, build, dayNo, sup, defV2 }) {
   return { tier, gear, defences, unitUp, items, fieldUnits, waveUnits, wavesOpen, wallsCount, traps, towers, gold };
 }
 
-function botDefencePiecesFromBudget({ seed, wallsCount, traps, towers, me, N, zone, taken, lords }) {
+function botDefencePiecesFromBudget({ wallsCount, traps, towers, me, N, available, wallTiles, taken }) {
   const out = [], ctr = (N - 1) / 2, dy = ctr - me[0], dx = ctr - me[1], len = hyp(dx, dy) || 1, uy = dy / len, ux = dx / len, py = -ux, px = uy;
   const at = (d, o) => [Math.round(me[0] + uy * d + py * o), Math.round(me[1] + ux * d + px * o)];
-  const free = ([r, c]) => zone.has(`${r},${c}`) && !taken.has(`${r},${c}`) && !(lords && treeTile(r, c, lords, N)), use = ([r, c], pc) => { taken.add(`${r},${c}`); out.push({ ...pc, r, c }); };
+  const place = (pieces, preferred, tiles) => {
+    const candidates = preferred.map(([d, o]) => at(d, o).join(",")).concat([...tiles]);
+    for (const pc of pieces) {
+      const key = candidates.find(k => tiles.has(k) && !taken.has(k));
+      if (!key) break;
+      taken.add(key);
+      const [r, c] = key.split(",").map(Number);
+      out.push({ ...pc, r, c });
+    }
+  };
   const dir = Math.abs(dy) >= Math.abs(dx) ? "h" : "v";
-  [[3, -1], [3, 1], [3, -2], [3, 2], [2, -2]].slice(0, wallsCount).forEach(([d, o]) => { const t = at(d, o); if (free(t)) use(t, { kind: "wall", dir }); });
-  [[3, 0], [2, 0], [4, 0], [2, 1], [2, -1], [4, 1]].filter(t => free(at(...t))).slice(0, traps.length).forEach(([d, o], k) => use(at(d, o), { kind: "trap", type: traps[k] }));
-  [[1, 1], [1, -1], [2, 2], [2, -2], [1, 2], [1, -2]].filter(t => free(at(...t))).slice(0, towers.length).forEach(([d, o], k) => use(at(d, o), { kind: "trap", type: "tower", tk: towers[k] }));
+  place(Array(wallsCount).fill({ kind: "wall", dir }), [[3, -1], [3, 1], [3, -2], [3, 2], [2, -2]], wallTiles);
+  place(traps.map(type => ({ kind: "trap", type })), [[3, 0], [2, 0], [4, 0], [2, 1], [2, -1], [4, 1]], available);
+  place(towers.map(tk => ({ kind: "trap", type: "tower", tk })), [[1, 1], [1, -1], [2, 2], [2, -2], [1, 2], [1, -2]], available);
   return out;
 }
 
@@ -309,12 +319,17 @@ function lordBotPlan({ uid, cls, i, ids, L, zone, dayNo, lvl, v2, v3, fair, pick
   const picks = {}; c.abilities.forEach((a, j) => { picks[a.key] = a.choice[hash(seed, j, 77) > .5 ? 1 : 0][0]; });
   const rot = Math.floor(hash(seed, 5, 3) * PRIORITIES.length);
   const build = botBuild(i, botSeed(ids.join("|")) % 4);
-  const bg = botBudgetBuild({ seed, build, dayNo, sup: !!sup, defV2: !!defV2 });
-  const tier = bg.tier;
   const taken = new Set([`${sp.champ[0]},${sp.champ[1]}`, `${me[0]},${me[1]}`]);
   const field = Array.from(zone).map(k => k.split(",").map(Number)).filter(([r, q]) => !taken.has(`${r},${q}`)).sort((a, b) => (hyp(a[0] - sp.champ[0], a[1] - sp.champ[1]) - hyp(b[0] - sp.champ[0], b[1] - sp.champ[1])) || (a[0] - b[0]) || (a[1] - b[1]));
+  // Reserve the field army's room and leave a clear approach to the keep before spending on fortifications.
+  const usable = defV2 ? field.filter(([r, q]) => !treeTile(r, q, ids.length, L.N)) : [];
+  const available = new Set(usable.map(t => t.join(",")));
+  const centre = (L.N - 1) / 2, dy = centre - me[0], dx = centre - me[1];
+  const wallTiles = new Set(usable.filter(([r, q]) => Math.abs((r - me[0]) * dx - (q - me[1]) * dy) >= Math.max(Math.abs(dx), Math.abs(dy))).map(t => t.join(",")));
+  const bg = botBudgetBuild({ seed, build, dayNo, sup: !!sup, defV2: !!defV2, defenceSlots: available.size - (sup ? FIELD_MAX : 8), wallSlots: wallTiles.size });
+  const tier = bg.tier;
   const spots = sp.units.filter(([r, q]) => zone.has(`${r},${q}`) && !taken.has(`${r},${q}`)).concat(field.filter(([r, q]) => !sp.units.some(([a, b]) => a === r && b === q)));
-  const defs = defV2 ? botDefencePiecesFromBudget({ seed, wallsCount: bg.wallsCount, traps: bg.traps, towers: bg.towers, me, N: L.N, zone, taken, lords: ids.length }) : [];
+  const defs = defV2 ? botDefencePiecesFromBudget({ ...bg, me, N: L.N, available, wallTiles, taken }) : [];
   const spotsLeft = spots.filter(([r, q]) => !taken.has(`${r},${q}`));
   const pieces = [{ kind: "champ", r: sp.champ[0], c: sp.champ[1] }, ...defs];
   const BZ = zv ? BOT_ZONES[build] || BOT_ZONES.mixed : null, SH = zv ? botShape(uid) : null, used = new Set();

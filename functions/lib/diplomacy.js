@@ -142,25 +142,25 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
     // If a lord accepting a new alliance is already in a same-day live pact (not carried over from yesterday),
     // cleanly remove them from that live pact so they can switch before dusk.
     const leaveSameDayPacts = (switchers, joiningGroup) => {
-      let updatedPairs = allPairs.slice();
-      for (const switcher of switchers) {
-        for (const lp of livePacts) {
-          const mems = lp.data.members || [];
-          if (!mems.includes(switcher)) continue;
-          if (mems.some(u => joiningGroup.includes(u))) continue; // already same alliance
-          const rest = mems.filter(u => u !== switcher);
-          const removedPairs = new Set(lp.data.pairs || []);
-          updatedPairs = updatedPairs.filter(p => !removedPairs.has(p));
-          if (rest.length >= 2) {
-            const nextP = allPairsOf(rest);
-            const nextTransfers = (lp.data.transfers || []).filter(t => t.from !== switcher && t.to !== switcher);
-            tx.update(lp.ref, { members: rest, pairs: nextP, transfers: nextTransfers, visibleTo: rest });
-            updatedPairs = updatedPairs.concat(nextP);
-          } else {
-            tx.delete(lp.ref);
-          }
-          leftEvents.push({ leaver: switcher, partners: rest });
+      const updatedPairs = carriedPairs.slice();
+      for (const lp of livePacts) {
+        const mems = lp.data.members || [];
+        const leaving = mems.filter(u => switchers.includes(u));
+        // When a whole house accepts a third lord, its original agreement still pays.
+        if (!leaving.length || leaving.length === mems.length || mems.some(u => joiningGroup.includes(u))) {
+          updatedPairs.push(...(lp.data.pairs || []));
+          continue;
         }
+        const rest = mems.filter(u => !switchers.includes(u));
+        if (rest.length >= 2) {
+          const nextP = allPairsOf(rest);
+          const nextTransfers = (lp.data.transfers || []).filter(t => rest.includes(t.from) && rest.includes(t.to));
+          tx.update(lp.ref, { members: rest, pairs: nextP, transfers: nextTransfers, visibleTo: rest });
+          updatedPairs.push(...nextP);
+        } else {
+          tx.delete(lp.ref);
+        }
+        for (const leaver of leaving) leftEvents.push({ leaver, partners: rest });
       }
       return updatedPairs;
     };

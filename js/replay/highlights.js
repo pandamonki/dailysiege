@@ -3,8 +3,6 @@
 // ================= highlights reel =================
 // Key moments are flagged by the battle sim (res.hl). The reel picks the best few, then plays each as a short
 // directed clip: a title card, the camera on the action, a slow-motion beat at the key instant, and a closing podium.
-const PRACTICE_BOARD = { p1: 34, p3: 27, p5: 22, you: 18, p2: 15, p6: 11, p4: 8, p7: 5 };
-const HL_WIN = { split: [1.5, 4], betray: [2, 3.8], bomb: [2, 3], burst: [2.5, 1.5], fall: [4, 2], upset: [4, 2.2], revenge: [4, 2.2], giantslayer: [3, 1.6], firstblood: [3, 1.5], rapierdrop: [2.5, 2], frenzy: [2, 2.5], rapierget: [2, 2.5], winner: [4.5, 2.5] };
 // what an ultimate achieved, for its caption: " · 1 hero and 6 soldiers fell"
 const ultTally = h => { const im = h.impact; if (!im || !(im.heroes || im.units)) return ""; const parts = [im.heroes ? `${im.heroes} hero${im.heroes > 1 ? "es" : ""}` : "", im.units ? `${im.units} soldier${im.units > 1 ? "s" : ""}` : ""].filter(Boolean); return ` · ${parts.join(" and ")} fell`; };
 function hlText(h, R) {
@@ -31,21 +29,6 @@ function hlText(h, R) {
   }
   return ["", ""];
 }
-function hlWindow(h) {
-  if (h.kind === "spree") return [Math.max(h.t0 - 1, h.t2 - 5), h.t2 + 2, h.t2];
-  if (h.kind === "ult") { const a = h.ab === "Meteor" ? h.t - 2.6 : h.t - 1.2, im = h.impact || {}; return [a, Math.min(a + 8, Math.max(a + 4.5, h.t + 2.5, (im.lastT || 0) + 1.2)), h.t]; } // at least 4 seconds, long enough to see the kills land
-  const w = HL_WIN[h.kind] || [3, 2]; return [h.t - w[0], h.t + w[1], h.t];
-}
-// What an ultimate did: the heroes and soldiers of other lords (not its allies) that fell near it in the five seconds after the cast.
-const REEL_ULT_MAX = 3, REEL_ULT_MIN_UNITS = 4;
-function ultImpact(h, R) {
-  const E = R.events || [], pacts = R.pacts0 || [], allied = q => q === h.pid || pacts.includes([h.pid, q].sort().join("|")) || pacts.includes([q, h.pid].join("|")), im = { heroes: 0, units: 0, pts: [], lastT: 0, score: 0 };
-  for (let i = lowerBound(E, h.t - .01); i < E.length && E[i].t <= h.t + 5; i++) { const e = E[i]; if (e.ty !== "die" || e.ex) continue;
-    const m = R.meta[e.id]; if (!m || (m.kind !== "champ" && m.kind !== "unit") || allied(m.pid)) continue;
-    if (Math.hypot(e.x - h.x, e.y - h.y) > 11) continue;
-    if (m.kind === "champ") im.heroes++; else im.units++; im.pts.push([e.x, e.y]); im.lastT = e.t; }
-  im.score = im.heroes * 45 + im.units * 7; return im;
-}
 // the area a clip should keep in frame: the hero of interest, the spot the ultimate lands and everything that fell to it
 function clipBox(h, a, b, R, extra) {
   const pts = [[h.x, h.y], ...((h.impact && h.impact.pts) || []), ...(extra || [])], ci = R.meta.findIndex(m => m.pid === h.pid && m.kind === "champ");
@@ -54,22 +37,7 @@ function clipBox(h, a, b, R, extra) {
   return { x0: Math.min(...xs) - pad, x1: Math.max(...xs) + pad, y0: Math.min(...ys) - pad, y1: Math.max(...ys) + pad };
 }
 function buildReel(R) {
-  const hl = (R.hl || []).filter(h => h.kind !== "winner" && h.kind !== "ult" && !(h.kind === "fall" && !(h.rank && h.rank <= 3)));
-  // Only ultimates that mattered (a hero killed, or a crowd of soldiers), the best three of the fight; one clip per cast
-  const ults = (R.hl || []).filter(h => h.kind === "ult").map(h => ({ ...h, impact: ultImpact(h, R) })).filter(h => h.impact.heroes > 0 || h.impact.units >= REEL_ULT_MIN_UNITS)
-    .sort((a, b) => b.impact.score - a.impact.score).filter((h, i, all) => !all.slice(0, i).some(o => o.pid === h.pid && Math.abs(o.t - h.t) < 5)).slice(0, REEL_ULT_MAX);
-  const picked = ults.slice();
-  hl.sort((a, b) => b.score - a.score).forEach(h => {
-    if (picked.filter(p => p.kind !== "ult").length >= 6 || picked.filter(p => p.kind === h.kind).length >= 2) return; const [a, b] = hlWindow(h);
-    if (picked.some(p => { const [c, d] = hlWindow(p); return a < d + .5 && c < b + .5; })) return; picked.push(h);
-  });
-  // The reel used to end on the winner's castle standing alone. It now ends on the moment the last rival castle is destroyed (nothing at all if the
-  // battle ran to nightfall, since no castle fell last). The clip carries the winner's name; the camera is on the castle that fell.
-  const win = (R.hl || []).find(h => h.kind === "winner");
-  const falls = (R.hl || []).filter(h => h.kind === "fall" || h.kind === "upset" || h.kind === "revenge"), last = falls.reduce((a, b) => (!a || b.t > a.t ? b : a), null);
-  const finale = win && last && !win.timeout ? { ...win, t: last.t, x: last.x, y: last.y, last } : null;
-  picked.sort((a, b) => a.t - b.t);
-  if (finale) { const [a] = hlWindow(finale); for (let i = picked.length - 1; i >= 0; i--) if (hlWindow(picked[i])[1] > a - .5) picked.splice(i, 1); picked.push(finale); }
+  const picked = reelMoments(R);
   const champIdx = pid => R.meta.findIndex(m => m.pid === pid && m.kind === "champ");
   return picked.map(h => { const [a, b0, key] = hlWindow(h), b = Math.max(b0, a + 4), [title, sub] = hlText(h, R); // every clip runs at least 4 seconds
     const follow = ["spree", "burst", "betray", "firstblood", "giantslayer", "rapierdrop", "rapierget"].includes(h.kind) || (h.kind === "ult" && h.ab !== "Meteor") ? champIdx(h.kind === "giantslayer" || h.kind === "firstblood" ? h.other : h.pid) : -1;

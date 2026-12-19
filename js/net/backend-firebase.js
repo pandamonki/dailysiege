@@ -95,6 +95,9 @@
   }
   function onAuthChange() { // signed in or out after start-up: reconnect the game to the new account
     stopGame();
+    if (typeof finishLobbyEdit === "function") { finishLobbyEdit(false); LIVE.registering = false; LIVE.joining = false; }
+    if (typeof sheet !== "undefined") sheet = DS.user ? { type: "game" } : { type: "title", tab: "menu" };
+    if (typeof FB_DRAFT !== "undefined") Object.assign(FB_DRAFT, { title: "", body: "", noteId: null, noteText: "" });
     if (DS.stopFeedback) DS.stopFeedback();
     if (DS.stopAnnouncements) DS.stopAnnouncements();
     if (DS.feedback) { DS.feedback.items = []; DS.feedback.loaded = false; DS.feedback.loading = false; DS.feedback.error = null; }
@@ -200,7 +203,23 @@
     catch (e) { DS.error = signInError(e); }
     DS.busy = null; redraw();
   };
-  DS.signOut = async () => { try { await auth.signOut(); } catch (e) {} };
+  DS.signOut = async () => {
+    if (DS.signingOut) return;
+    const uid = DS.user?.uid;
+    DS.signingOut = true; redraw();
+    try {
+      // An offline Firestore write can stay pending indefinitely. Allow the player
+      // to stop here or leave with a warning while disconnection finishes.
+      const disconnected = DS.emulator || await waitForPush(withPush(async () =>
+        DS.user?.uid === uid && (!LS.get("ds.push") || await detachToken())));
+      if (DS.user?.uid !== uid) return;
+      if (!disconnected) {
+        if (!window.confirm("Could not disconnect alerts. This phone may still receive messages. Sign out anyway?")) return;
+      }
+      await auth.signOut();
+    } catch (e) { say("Could not sign out. Try again."); }
+    finally { DS.signingOut = false; redraw(); }
+  };
   DS.accountLabel = () => (DS.user ? DS.user.email || DS.user.displayName || "Signed in" : "");
 
   // ---------- the current game ----------
@@ -234,7 +253,6 @@
           await users.set({ gameId: gid, games: fb.firestore.FieldValue.arrayUnion(gid) }, { merge: true }); return { gid, seat: (await mem.get()).get("seat") || uid }; }
       } catch (e) { console.warn("invite", e); say(legacyErr(e).code === "permission_denied" ? "The host has removed this account from the game." : "Couldn't open the invite. Check your connection and try the link again."); }
     }
-    if (DS.wantNew) return null; // the host asked for a fresh war: show the set-up screen
     const want = LS.get("ds.war"); LS.set("ds.war", null);
     try { const u = await users.get(), cur0 = u.exists && u.get("gameId"), list = (u.exists && u.get("games")) || [], cur = want && list.includes(want) ? want : cur0;
       const order = [cur, ...list.filter(x => x !== cur)].filter(Boolean), gone = [];
@@ -312,9 +330,14 @@
         const cur = Object.values(merged).filter(d => (d.war || 1) === war && (!day || d.day === day));
         LIVE.diplomacy = copy(cur);
         LIVE.livePacts = day ? { [day]: copy(cur.filter(d => d.type === "pact").map(d => ({ members: d.members || [], transfers: d.transfers || [] }))) } : {}; }
-      { const pw = curWar() - 1, pb = warBattles(g, pw); LIVE.prevWar = pw >= 1 && Object.keys(pb).length ? { war: pw, battles: pb } : null; } // the war that just ended, for its ceremony and highlights
+      { const pw = curWar() - 1, pb = warBattles(g, pw); LIVE.prevWar = g.game?.hall?.some(h => h.war === pw) && Object.keys(pb).length ? { war: pw, battles: pb } : null; } // Abandoned wars have saved replays but no ceremony.
       g.plCbs.forEach(f => f(pl)); g.btCbs.forEach(f => f(bt)); g.cfgCbs.forEach(f => f(cfg));
-      if (DS.autoEnter && cfg) { DS.autoEnter = false; setTimeout(() => { try { if (typeof A === "object" && A.playgo) { A.playgo(); render(); } } catch (e) {} }, 60); } };
+      if (DS.autoEnter && g.cfgCbs.length) {
+        DS.autoEnter = false;
+        if (g.id && DS.autoRegister === g.id && g.game && !g.pubs[g.seat]) { DS.autoRegister = null; joinGame(); }
+        else if (g.game && lobbyOpen(g.game) && g.pubs[g.seat]) A.playgo();
+        else { sheet = { type: "game" }; redraw(); }
+      } };
     if (now) run(); else if (!emitT) emitT = setTimeout(run, 0);
   }
 
@@ -360,12 +383,17 @@
     if (patch.createdAt !== undefined) return restartWar(next, patch);
     if (Object.keys(patch).length) await gameRef().update(patch);
   }
-  async function createGame(cfg) { // a new game, its invite code, and the host as its first member
+  async function createGame(cfg, separate = false) { // a new game, its invite code, and the host as its first member
     const uid = DS.user.uid, gid = randomId(20), code = randomCode(8), gr = fs.collection("games").doc(gid), b = fs.batch(), doc = { war: 1, inviteCode: code, maxPlayers: DEFAULT_LORDS, host: uid };
     CONFIG_KEYS.forEach(k => { if (cfg[k] !== undefined && cfg[k] !== null) doc[k] = cfg[k]; });
     b.set(gr, doc); b.set(fs.collection("invites").doc(code), { gameId: gid, createdAt: Date.now() }); b.set(gr.collection("members").doc(uid), { invite: code, at: Date.now() });
     b.set(fs.collection("users").doc(uid), { gameId: gid, games: fb.firestore.FieldValue.arrayUnion(gid) }, { merge: true });
-    await b.commit(); DS.wantNew = false; listWars();
+    await b.commit();
+    if (separate) {
+      if (DS.user?.uid === uid) { DS.autoRegister = gid; reopen(); }
+      return;
+    }
+    listWars();
     const g = G; g.game = doc; g.seat = uid; attach(g, gid); // the game goes on to register the host straight away
   }
   async function restartWar(next, patch) { // a new war in the same game: same invite link, same lords, a fresh start
@@ -410,12 +438,37 @@
   DS.inviteCode = () => (G && G.game && G.game.inviteCode ? G.game.inviteCode : "");
   DS.inviteUrl = () => (G && G.game && G.game.inviteCode ? location.origin + "/join/" + G.game.inviteCode : location.origin + "/");
   DS.isHost = () => !!(G && G.game && DS.user && G.game.host === DS.user.uid);
+  DS.createGroup = cfg => createGame(cfg, true);
+  // Read the current server document in the same transaction as the update.
+  // A changed hour, group, war or registration invalidates an earlier review.
+  async function updateReviewedGame(s, patch, restart = false) {
+    if (!DS.isHost() || s.groupId !== G.id) throw new Error("Reopen the group first.");
+    const g = G, ref = gameRef(), del = fb.firestore.FieldValue.delete();
+    const next = await fs.runTransaction(async tx => {
+      const c = (await tx.get(ref)).data();
+      if (G !== g || !c || c.host !== DS.user?.uid || warSettingsKey(c) !== s.key || !warPanelValid(s) || sheet !== s || lobbyOpen(c) !== s.lobby)
+        throw new Error("The war changed. Review its settings again.");
+      const changes = {};
+      for (const [k, v] of Object.entries(patch)) changes[k] = v === null ? del : v;
+      if (restart) {
+        changes.war = s.war + 1;
+        Object.entries(g.pubs).forEach(([id, p]) => { if (!p.left && p.fromWeek !== "0000-00-00") tx.update(ref.collection("players").doc(id), { fromWeek: "0000-00-00" }); });
+      }
+      tx.update(ref, changes);
+      return { ...c, ...patch, war: restart ? s.war + 1 : s.war };
+    });
+    if (G === g && LIVE.config && warSettingsKey(LIVE.config) === s.key) {
+      LIVE.config = configView({ game: next }); liveChanged();
+    }
+  }
+  DS.saveWarSetup = (s, patch) => updateReviewedGame(s, patch);
+  DS.restartGroup = s => updateReviewedGame(s, { lobby: true, lobbyEnds: null, createdAt: Date.now() }, true);
   DS.removeLord = async seat => { // the host removes a lord: every account that plays that castle loses access and cannot rejoin
     if (!DS.isHost() || seat === meId()) return;
     try {
       const members = gameRef().collection("members"), banned = gameRef().collection("banned"), b = fs.batch(), accounts = new Set([seat]);
       (await members.where("seat", "==", seat).get()).forEach(d => accounts.add(d.id)); // a lord playing from a replacement account
-      b.update(gameRef().collection("players").doc(seat), { left: true, kicked: true });
+      b.update(members.parent.collection("players").doc(seat), { left: true, kicked: true });
       accounts.forEach(uid => { b.delete(members.doc(uid)); b.set(banned.doc(uid), { at: Date.now(), why: "removed" }); });
       await b.commit(); say("Removed from the game.");
     } catch (e) { say("Couldn't remove them (" + (legacyErr(e).code || "error") + ")."); }
@@ -432,7 +485,6 @@
   document.addEventListener("input", e => {
     if (e.target && e.target.id === "dsemail") DS.emailDraft = e.target.value;
     if (e.target && e.target.id === "dspass") DS.passDraft = e.target.value;
-    if (e.target && e.target.id === "warlink") LIVE.warLink = e.target.value;
   });
   if (typeof A === "object") Object.assign(A, {
     dsgoogle: () => { DS.signInGoogle(); },
@@ -440,21 +492,21 @@
     dsreset: () => { DS.resetPassword((document.getElementById("dsemail") || {}).value || DS.emailDraft); },
     dsemail: () => { DS.signInEmail((document.getElementById("dsemail") || {}).value || DS.emailDraft); },
     dssignout: () => { DS.signOut(); },
-    dskick: uid => { if (LIVE.kick !== uid) { LIVE.kick = uid; } else { LIVE.kick = null; DS.removeLord(uid); } if (typeof renderLobby === "function") renderLobby(); },
-    dsnewinvite: () => { DS.newInvite(); },
-    dsresolve: () => { DS.resolveNow(); },
-    warswitch: v => { DS.switchWar(v); },
-    warjoin: () => { DS.joinWar((document.getElementById("warlink") || {}).value); },
-    warnew: () => { DS.newWar(); },
-    warclean: () => { DS.cleanWars(); },
-    testskip: () => { const day = liveClock().planDay; if (LIVE.testArm !== day) { LIVE.testArm = day; return; } LIVE.testArm = null; DS.testSkip(); },
-    dsbots: v => { DS.setBots(v); },
-    dsendwar: () => { if (LIVE.endArm) { LIVE.endArm = false; DS.endWarNow(); } else LIVE.endArm = true; redraw(); if (typeof renderLobby === "function") renderLobby(); },
-    dsdelwar: v => { if (v === "cancel") LIVE.delArm = false; else if (LIVE.delArm) { LIVE.delArm = false; DS.deleteWar(); } else LIVE.delArm = true; redraw(); if (typeof renderLobby === "function") renderLobby(); },
-    dsleave: v => { if (LIVE.leaveArm === v) { LIVE.leaveArm = null; DS.leaveWar(v); } else LIVE.leaveArm = v; redraw(); if (typeof renderLobby === "function") renderLobby(); },
+    dskick: uid => warReview("remove", uid),
+    dsresolve: day => { if (!day) openWarPanel("support"); else if (warPanelValid(sheet) && day === battlePending()) DS.resolveNow(); },
+    warswitch: v => { if (sheet?.target === v && warPanelValid(sheet)) DS.switchWar(v); },
+    warjoin: () => previewWarInvite(),
+    waraccept: () => {
+      if (!warPanelValid(sheet) || !sheet.invitation) return;
+      const { gameId, code } = sheet.invitation;
+      if (DS.gameId === gameId) openSheet("game"); else DS.joinWar(code);
+    },
+    warnew: () => openWarPanel("create"),
+    warclean: () => { if (sheet?.type === "support" && sheet.cleanup) { sheet.cleanup = false; DS.cleanWars(); } },
+    dsbots: v => { if (lobbyOpen(LIVE.config) && warPanelValid(sheet)) DS.setBots(v); },
+    dsreassign: () => warReview("transfer"),
     dspush: () => { DS.enablePush(); },
     dspushoff: () => { DS.disablePush(); },
-    dsreassign: () => { const from = (document.getElementById("dsfrom") || {}).value, to = (document.getElementById("dsto") || {}).value; if (!from || !to) return; if (!LIVE.moveSeat) { LIVE.moveSeat = true; return; } LIVE.moveSeat = false; DS.reassignSeat(from, to); },
   });
 
   // ---------- asking the server ----------
@@ -480,14 +532,14 @@
     if (!DS.isHost() || DS.busy || typeof lobbyLords !== "function") return;
     if (/^rm:/.test(how)) { DS.busy = "bots"; if (typeof renderLobby === "function") renderLobby();
       try { await callServer("setBots", { gameId: G.id, removeId: how.slice(3) }); say("Bot removed."); } catch (e) { say("Couldn't remove the bot: " + ((e && e.message) || "error")); }
-      DS.busy = null; if (typeof renderLobby === "function") renderLobby(); return; }
+      DS.busy = null; if (typeof renderLobby === "function") renderLobby(); redraw(); return; }
     const lords = lobbyLords(), bots = lords.filter(([, p]) => p.bot).length, humans = lords.length - bots, free = Math.max(0, seatCap() - humans);
     const want = how === "fill" ? free : how === "0" ? 0 : Math.max(0, Math.min(free, bots + (parseInt(how, 10) || 0)));
     if (want === bots) { say(how === "fill" || how === "+1" ? "Every seat is already taken." : "There are no bots to remove."); return; }
     DS.busy = "bots"; if (typeof renderLobby === "function") renderLobby();
     try { const r = await callServer("setBots", { gameId: G.id, count: want }); say(r.bots ? `${r.bots} bot lord${r.bots === 1 ? "" : "s"} seated.` : "All bots removed."); }
     catch (e) { say("Couldn't change the bots: " + ((e && e.message) || "error")); }
-    DS.busy = null; if (typeof renderLobby === "function") renderLobby();
+    DS.busy = null; if (typeof renderLobby === "function") renderLobby(); redraw();
   };
   DS.expandWar = async seats => {
     if (!DS.isHost() || DS.busy) return null;
@@ -510,9 +562,19 @@
     } catch (e) { say("Couldn't claim seat: " + errMsg(e)); return null; }
     finally { DS.busy = null; redraw(); }
   };
-  DS.reassignSeat = async (fromUid, toUid) => {
-    if (!DS.isHost()) return;
-    try { await callServer("reassignSeat", { gameId: G.id, fromUid, toUid }); say("The castle has a new owner."); } catch (e) { say("Couldn't move the castle: " + ((e && e.message) || "error")); }
+  DS.warAccounts = async () => {
+    if (!DS.isHost()) throw new Error("Only the host can recover a castle.");
+    const snap = await gameRef().collection("members").get({ source: "server" });
+    return snap.docs.map(d => ({ uid: d.id, seat: d.get("seat") || null }));
+  };
+  DS.reassignSeat = async (fromUid, toUid, review = {}) => {
+    if (!DS.isHost() || DS.busy) return false;
+    DS.busy = "transfer";
+    try {
+      await callServer("reassignSeat", { gameId: G.id, fromUid, toUid, war: review.war || curWar(), owner: review.owner || fromUid });
+      say("The castle has a new owner."); return true;
+    } catch (e) { say("Couldn't move the castle: " + errMsg(e)); return false; }
+    finally { DS.busy = null; redraw(); }
   };
   DS.diplomacy = async payload => {
     if (!G || !G.id || DS.busy) return null;
@@ -530,38 +592,107 @@
 
   // ---------- notifications ----------
   // "on": this device is subscribed · "ask": can be switched on · "install": iPhone needs the game on the Home Screen first
-  // "blocked": refused in the browser's settings · "off": not available here
+  // "blocked": refused in the browser's settings · "off": unavailable · "pending": unfinished removal
   const pushKey = () => (typeof DS_VAPID_KEY === "string" ? DS_VAPID_KEY : "");
   DS.pushState = () => {
     if (!DS.user || DS.emulator || !pushKey() || typeof PWA === "undefined") return "off";
     if (PWA.isIOS() && !PWA.standalone()) return "install";
     if (!("Notification" in window) || !("PushManager" in window) || !("serviceWorker" in navigator)) return "off";
-    return Notification.permission === "denied" ? "blocked" : Notification.permission === "granted" && LS.get("ds.push") && !LS.get("ds.pushOff") ? "on" : "ask";
+    if (LS.get("ds.push") && (LS.get("ds.pushOff") === "pending" || LS.get("ds.pushUid") !== DS.user.uid)) return "pending";
+    return Notification.permission === "denied" ? "blocked" : Notification.permission === "granted" && LS.get("ds.push") && LS.get("ds.pushUid") === DS.user.uid && !LS.get("ds.pushOff") ? "on" : "ask";
   };
-  async function savePushToken(force) { // (re)register this device with the server; tokens can change, so this runs at each start too
-    await loadScript("js/vendor/firebase/firebase-messaging-compat.js").catch(() => {});
-    const reg = await PWA.ready(), token = await fb.messaging().getToken({ vapidKey: pushKey(), serviceWorkerRegistration: reg });
-    if (!token) return false;
-    if (!force && token === LS.get("ds.push") && DS.user.uid === LS.get("ds.pushUid")) return true;
-    await fs.collection("users").doc(DS.user.uid).set({ fcmTokens: fb.firestore.FieldValue.arrayUnion(token) }, { merge: true });
-    LS.set("ds.push", token); LS.set("ds.pushUid", DS.user.uid); return true;
+  // Register or retire one token at a time. Never attach a prior user's token to a new login.
+  let pushQueue = Promise.resolve();
+  function withPush(task) {
+    const next = pushQueue.then(task);
+    pushQueue = next.catch(() => {});
+    return next;
+  }
+  async function waitForPush(task) {
+    let timer;
+    try {
+      return await Promise.race([task, new Promise(resolve => { timer = setTimeout(() => resolve(false), 10000); })]);
+    } finally { clearTimeout(timer); }
+  }
+  async function pushMessaging() {
+    if (!fb.messaging) await loadScript("js/vendor/firebase/firebase-messaging-compat.js");
+    return fb.messaging();
+  }
+  const clearToken = () => { LS.set("ds.push", null); LS.set("ds.pushUid", null); LS.set("ds.pushOff", "1"); };
+  async function detachToken() {
+    const token = LS.get("ds.push"), uid = LS.get("ds.pushUid");
+    if (!token) { clearToken(); DS.pushError = ""; return true; }
+    LS.set("ds.pushOff", "pending"); redraw();
+    // Only the signed-in owner can update their profile. Invalidate a stale token on the device.
+    try {
+      const removeFromAccount = async () => {
+        if (uid && DS.user?.uid === uid) {
+          const removed = await waitForPush(fs.collection("users").doc(uid).set({ fcmTokens: fb.firestore.FieldValue.arrayRemove(token) }, { merge: true }).then(() => true));
+          if (!removed) throw new Error("Removal pending");
+        }
+      };
+      const removeFromDevice = async () => {
+        if (await (await pushMessaging()).deleteToken() === false) throw new Error("Token still active");
+      };
+      // Attempt both even when one service fails. Keep the old registration for
+      // retry and never let automatic refresh silently undo a requested removal.
+      const results = await Promise.allSettled([removeFromAccount(), removeFromDevice()]);
+      if (results.some(r => r.status === "rejected")) throw new Error("Removal incomplete");
+      if (LS.get("ds.push") !== token || LS.get("ds.pushUid") !== uid) return false;
+      clearToken(); DS.pushError = "";
+      try { if (navigator.clearAppBadge) await navigator.clearAppBadge(); } catch (_) {}
+      return true;
+    } catch (e) {
+      DS.pushError = "Could not finish removing device alerts. Check your connection and try again.";
+      say(DS.pushError); return false;
+    }
+  }
+  async function savePushToken(uid, force) {
+    if (!uid || DS.user?.uid !== uid || DS.signingOut) return false;
+    const previous = LS.get("ds.push"), sameUser = LS.get("ds.pushUid") === uid;
+    if (previous && (!sameUser || LS.get("ds.pushOff") === "pending") && !await detachToken()) return false;
+    if (!force && (!previous || !sameUser || LS.get("ds.pushOff"))) return false;
+    const messaging = await pushMessaging();
+    const token = await messaging.getToken({ vapidKey: pushKey(), serviceWorkerRegistration: await PWA.ready() });
+    if (!token || DS.user?.uid !== uid || DS.signingOut || (!sameUser && token === previous)) return false;
+    if (!force && token === previous) return true;
+    const ref = fs.collection("users").doc(uid);
+    await ref.set({ fcmTokens: fb.firestore.FieldValue.arrayUnion(token) }, { merge: true });
+    LS.set("ds.push", token); LS.set("ds.pushUid", uid); LS.set("ds.pushOff", null);
+    if (DS.user?.uid !== uid) { await detachToken(); return false; }
+    if (sameUser && previous && previous !== token) {
+      // Rotation has already invalidated the previous address. Cleanup failure
+      // must not make a successfully installed replacement appear to have failed.
+      ref.set({ fcmTokens: fb.firestore.FieldValue.arrayRemove(previous) }, { merge: true }).catch(() => {});
+    }
+    DS.pushError = "";
+    return true;
   }
   DS.enablePush = async () => {
-    LS.set("ds.pushOff", null); // switching on again after a "turn off"
-    try { const perm = await Notification.requestPermission(); if (perm !== "granted") { say(perm === "denied" ? "Notifications are blocked for this site." : "No problem. You can turn alerts on later."); redraw(); return; }
-      say((await savePushToken(true)) ? "Battle alerts are on for this device." : "Couldn't turn alerts on. Try again later."); }
-    catch (e) { console.warn("push", e); say("Couldn't turn alerts on (" + ((e && (e.code || e.message)) || "error") + ")."); }
-    redraw();
+    const uid = DS.user?.uid;
+    if (!uid || DS.signingOut || DS.emulator) return;
+    try {
+      if (await Notification.requestPermission() !== "granted") { say("Device alerts are off. Check your notification permissions."); return; }
+      const ok = await withPush(() => savePushToken(uid, true));
+      if (DS.user?.uid === uid && !DS.signingOut) say(ok ? "Device alerts are on." : "Could not turn on device alerts. Try again.");
+    } catch (e) { say("Could not turn on device alerts. Check your connection and try again."); }
+    finally { redraw(); }
   };
-  const refreshPush = () => { try { if (!LS.get("ds.pushOff") && DS.pushState() !== "off" && DS.pushState() !== "install" && "Notification" in window && Notification.permission === "granted") savePushToken(false).catch(() => {}); } catch (e) {} };
-  // Turn alerts off on this device: the server forgets this device's address and the game stops re-registering it at each start.
-  // (A website can't take back the phone's permission itself; switching on again needs no new permission prompt.)
+  const refreshPush = () => {
+    const uid = DS.user?.uid;
+    if (!uid || DS.emulator || DS.signingOut || !LS.get("ds.push")) return;
+    if (DS.pushState() === "pending") {
+      withPush(() => DS.user?.uid === uid && DS.pushState() === "pending" && detachToken()).then(redraw);
+      return;
+    }
+    if (DS.pushState() === "on") withPush(() => savePushToken(uid, false)).catch(() => {});
+  };
   DS.disablePush = async () => {
-    const token = LS.get("ds.push"); LS.set("ds.pushOff", "1"); LS.set("ds.push", null); LS.set("ds.pushUid", null);
-    try { if (token) await fs.collection("users").doc(DS.user.uid).set({ fcmTokens: fb.firestore.FieldValue.arrayRemove(token) }, { merge: true }); } catch (e) { console.warn("push off", e); }
-    try { await loadScript("js/vendor/firebase/firebase-messaging-compat.js"); await fb.messaging().deleteToken(); } catch (e) {}
-    try { if (navigator.clearAppBadge) navigator.clearAppBadge(); } catch (e) {}
-    say("Battle alerts are off for this device."); redraw();
+    const uid = DS.user?.uid;
+    if (!uid || DS.emulator) return false;
+    const ok = await withPush(() => DS.user?.uid === uid && detachToken());
+    if (ok && !DS.signingOut) say("Device alerts are off.");
+    redraw(); return ok;
   };
 
   DS.leaveGame = async () => { const gid = DS.gameId; stopGame(); try { await fs.collection("users").doc(DS.user.uid).set({ gameId: fb.firestore.FieldValue.delete(), ...(gid ? { games: fb.firestore.FieldValue.arrayRemove(gid) } : {}) }, { merge: true }); } catch (e) {} onAuthChange(); };
@@ -570,23 +701,26 @@
   // An account can be in several games. users/{uid}.games lists them and gameId is the one open on this device.
   // DS.wars: [{ id, host, day, status, current }] for the war switcher, refreshed when a war is opened.
   DS.wars = [];
+  let listRequest = 0;
   async function listWars() {
-    if (!DS.user) return; const uid = DS.user.uid;
+    if (!DS.user) return; const uid = DS.user.uid, request = ++listRequest;
     try { const u = await fs.collection("users").doc(uid).get(), list = (u.exists && u.get("games")) || [];
-      DS.wars = (await Promise.all(list.map(async gid => { try {
+      const wars = (await Promise.all(list.map(async gid => { try {
         const gr = fs.collection("games").doc(gid), gs = await gr.get(); if (!gs.exists) return null; const g = gs.data(), m = await gr.collection("members").doc(uid).get(); if (!m.exists) return null;
         const hs = g.host ? await gr.collection("players").doc(g.host).get().catch(() => null) : null, host = g.host === uid ? "you" : (hs && hs.exists && (hs.get("nick") || hs.get("real"))) || "a friend";
         const start = g.startDate || null, day = start && g.planDay ? ((Math.round((Date.parse(g.planDay) - Date.parse(start)) / 864e5) % 7) + 7) % 7 + 1 : null;
-        return { id: gid, host, war: g.war || 1, status: g.lobby && !start ? "Registration open" : day ? `Day ${day} of 7` : "Starting", current: gid === DS.gameId };
+        return { id: gid, host, isHost: g.host === uid, war: g.war || 1, status: g.lobby && !start ? "Registration open" : day ? `Day ${day} of 7` : "Starting", current: gid === DS.gameId };
       } catch (e) { return null; } }))).filter(Boolean);
-    } catch (e) { DS.wars = []; }
+      if (DS.user?.uid !== uid || listRequest !== request) return;
+      DS.wars = wars;
+    } catch (e) { if (DS.user?.uid !== uid || listRequest !== request) return; DS.wars = []; }
     try { DS.canHost = await mayHost(); } catch (e) {}
     redraw();
   }
   DS.listWars = listWars;
   const reopen = () => { DS.autoEnter = true; onAuthChange(); };
   DS.switchWar = async gid => { // open another of my wars on this device
-    if (!DS.user || !gid || gid === DS.gameId) return; DS.wantNew = false;
+    if (!DS.user || !gid || gid === DS.gameId) return;
     try { await fs.collection("users").doc(DS.user.uid).set({ gameId: gid }, { merge: true }); } catch (e) { say("Couldn't switch wars. Check your connection."); return; }
     reopen();
   };
@@ -595,7 +729,7 @@
     const urlM = raw.match(/(?:\/join\/|[?&]join=)([A-Za-z0-9_-]{8,64})/);
     const clean = urlM ? urlM[1] : raw.replace(/[\s-]+/g, "").toLowerCase();
     if (!/^[A-Za-z0-9_-]{8,64}$/.test(clean)) { say("Enter an 8-letter war code (like ABCD-EFGH) or paste an invite link."); return; }
-    LS.set("ds.invite", clean); DS.wantNew = false; reopen();
+    LS.set("ds.invite", clean); reopen();
   };
   // ending, deleting and leaving (functions/lib/wars.js): each button needs a second tap, set up in the actions below
   const errMsg = e => (e && e.message) || "error";
@@ -621,9 +755,12 @@
     catch (e) { say("Couldn't leave: " + errMsg(e)); }
     DS.busy = null; redraw();
   };
-  // hosts: set up another war; the others carry on. Once reconnected, go straight to the set-up screen (it used to reconnect
-  // quietly behind the war list, so the button seemed to do nothing)
-  DS.newWar = () => { DS.wantNew = true; DS.autoEnter = true; try { sheet = null; } catch (e) {} say("Setting up a new war…"); onAuthChange(); };
+  DS.previewInvite = async link => {
+    const raw = String(link || "").trim(), url = raw.match(/(?:\/join\/|[?&]join=)([A-Za-z0-9_-]{8,64})/);
+    const code = (url ? url[1] : raw.replace(/[\s-]+/g, "")).toLowerCase();
+    if (!/^[a-z0-9_-]{8,64}$/.test(code)) throw new Error("Enter an eight-letter code or paste an invitation.");
+    return { ...await callServer("previewInvite", { code }), code };
+  };
 
   // ---------- ideas & fixes boards ----------
   const FB_ADMINS = ["pandamonkidluffy@gmail.com", "joshuadeacon1993@gmail.com"];
@@ -756,126 +893,18 @@
     if (annUnsub) { try { annUnsub(); } catch (e) {} annUnsub = null; }
   };
 
-  // ---- Admin Portal (pandamonkidluffy@gmail.com & joshuadeacon1993@gmail.com only) ----
+  // Site administrators are independent of a group's host role. Each open
+  // Admin screen owns its requests and data, including any revealed contacts.
   DS.isAdmin = () => DS.isFeedbackAdmin();
-  DS.admin = { wars: null, loading: false, error: null, detail: null, detailId: null, detailLoading: false, detailError: null, anns: null, annsLoading: false, annsError: null };
-  DS.adminLoadWars = async () => {
-    if (!DS.available || !DS.isAdmin()) return;
-    DS.admin.loading = true; DS.admin.error = null; redraw();
-    try {
-      const d = await callServer("adminListWars", {});
-      DS.admin.wars = (d && d.wars) || [];
-    } catch (e) {
-      DS.admin.error = "Couldn't load wars: " + errMsg(e);
-    }
-    DS.admin.loading = false; redraw();
-  };
-  DS.adminLoadWar = async gameId => {
-    if (!DS.available || !DS.isAdmin() || !gameId) return;
-    DS.admin.detailId = gameId; DS.admin.detailLoading = true; DS.admin.detailError = null; redraw();
-    try {
-      const d = await callServer("adminWarDetail", { gameId });
-      DS.admin.detail = d || null;
-    } catch (e) {
-      DS.admin.detail = null;
-      DS.admin.detailError = "Couldn't load war details: " + errMsg(e);
-    }
-    DS.admin.detailLoading = false; redraw();
-  };
-  DS.adminEndWar = async gameId => {
-    if (!DS.available || !DS.isAdmin() || !gameId) return false;
-    DS.busy = "admend"; redraw();
-    try {
-      await callServer("adminEndWar", { gameId });
-      DS.busy = null; say("War ended early.");
-      await DS.adminLoadWar(gameId); DS.adminLoadWars();
-      return true;
-    } catch (e) {
-      DS.busy = null; say("Couldn't end war: " + errMsg(e)); redraw();
-      return false;
-    }
-  };
-  DS.adminDeleteWar = async gameId => {
-    if (!DS.available || !DS.isAdmin() || !gameId) return false;
-    DS.busy = "admdel"; redraw();
-    try {
-      await callServer("adminDeleteWar", { gameId, confirm: "DELETE" });
-      DS.busy = null; say("War deleted.");
-      DS.admin.detail = null; DS.admin.detailId = null;
-      await DS.adminLoadWars();
-      return true;
-    } catch (e) {
-      DS.busy = null; say("Couldn't delete war: " + errMsg(e)); redraw();
-      return false;
-    }
-  };
-  DS.adminBroadcastPush = async ({ title, body, tag }) => {
-    if (!DS.available || !DS.isAdmin()) { say("Admin sign-in required."); return null; }
-    DS.busy = "admpush"; redraw();
-    try {
-      const res = (await callServer("adminBroadcastPush", { title, body, tag })) || { sent: 0, total: 0 };
-      DS.busy = null;
-      say(`Push sent to ${res.sent} of ${res.total} device${res.total === 1 ? "" : "s"}.`);
-      redraw();
-      return res;
-    } catch (e) {
-      DS.busy = null; say("Couldn't send push: " + errMsg(e)); redraw();
-      return null;
-    }
-  };
-  DS.adminLoadAnnouncements = async () => {
-    if (!DS.available || !DS.isAdmin()) return;
-    DS.admin.annsLoading = true; DS.admin.annsError = null; redraw();
-    try {
-      const d = await callServer("adminListAnnouncements", {});
-      DS.admin.anns = (d && d.announcements) || [];
-    } catch (e) {
-      DS.admin.annsError = "Couldn't load announcements: " + errMsg(e);
-    }
-    DS.admin.annsLoading = false; redraw();
-  };
-  DS.adminSaveAnnouncement = async payload => {
-    if (!DS.available || !DS.isAdmin()) { say("Admin sign-in required."); return null; }
-    DS.busy = "admann"; redraw();
-    try {
-      const d = (await callServer("adminSaveAnnouncement", payload)) || {};
-      DS.busy = null;
-      const pushNote = d.push ? ` Push sent to ${d.push.sent}/${d.push.total} device${d.push.total === 1 ? "" : "s"}.` : "";
-      const verb = d.status === "draft" ? "Saved as draft." : d.status === "scheduled" ? "Scheduled." : d.status === "archived" ? "Hidden." : payload.id ? "Announcement updated." : "Announcement published.";
-      say(verb + pushNote);
-      await DS.adminLoadAnnouncements();
-      return d;
-    } catch (e) {
-      DS.busy = null; say("Couldn't save announcement: " + errMsg(e)); redraw();
-      return null;
-    }
-  };
-  DS.adminDeleteAnnouncement = async id => {
-    if (!DS.available || !DS.isAdmin() || !id) return false;
-    DS.busy = "admann"; redraw();
-    try {
-      await callServer("adminDeleteAnnouncement", { id });
-      DS.busy = null; say("Announcement deleted.");
-      await DS.adminLoadAnnouncements();
-      return true;
-    } catch (e) {
-      DS.busy = null; say("Couldn't delete announcement: " + errMsg(e)); redraw();
-      return false;
-    }
-  };
-  DS.adminSendAnnouncementPush = async (id, custom) => {
-    if (!DS.available || !DS.isAdmin() || !id) return null;
-    DS.busy = "admpush"; redraw();
-    try {
-      const res = (await callServer("adminSendAnnouncementPush", Object.assign({ id }, custom || {}))) || { sent: 0, total: 0 };
-      DS.busy = null;
-      say(`Push sent to ${res.sent} of ${res.total} device${res.total === 1 ? "" : "s"}.`);
-      await DS.adminLoadAnnouncements();
-      return res;
-    } catch (e) {
-      DS.busy = null; say("Couldn't send push: " + errMsg(e)); redraw();
-      return null;
-    }
+  DS.adminCall = async (operation, data) => {
+    if (!DS.available || !DS.isAdmin()) throw new Error("Sign in with an authorised admin account.");
+    const calls = {
+      wars: "adminListWars", detail: "adminWarDetail", end: "adminEndWar", deleteGroup: "adminDeleteWar",
+      notifs: "adminListAnnouncements", save: "adminSaveAnnouncement",
+      remove: "adminDeleteAnnouncement", push: "adminSendAnnouncementPush",
+    };
+    if (!Object.hasOwn(calls, operation)) throw new Error("Unknown admin operation.");
+    return callServer(calls[operation], data);
   };
   try {
     const startAnn = () => { if (DS.user && DS.watchAnnouncements) DS.watchAnnouncements(); };

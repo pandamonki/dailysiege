@@ -54,7 +54,6 @@ const HERO_KILL_BASE = 25, HERO_KILL_PER_LVL = 5; // base hero kill gold: 25 + 5
 const BOUNTY = { base: 40, rank: [100, 60, 40], perLvl: 12 }; // top-3 leaderboard bounty (full amount for their keep; 1/3rd for their hero)
 const bountyGold = (rank, lvl) => rank && rank <= 3 ? BOUNTY.base + BOUNTY.rank[rank - 1] + BOUNTY.perLvl * (lvl || 1) : 0;
 const bountyHeroGold = (rank, lvl) => Math.round(bountyGold(rank, lvl) / 3);
-const LEADER = "p1"; // top of last week's board: carries the bounty
 // damage types: every attack has a type, every body has an armour class
 const ATK_TYPES = {
   blade:     { name: "Blade",     note: "Swords and claws. Best against medium armour." },

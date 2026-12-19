@@ -38,6 +38,7 @@ before(async () => { browser = await pw.chromium.launch(); });
 after(async () => { await browser.close(); });
 
 let gameId, invite, planDay; const U = {};
+const sealedBuilds = new Map();
 // The host's phone is in a time zone where it is mid-morning right now, whatever the real time is. The game runs on
 // the host's zone, so the test can let a lock pass "for real" by moving the battle time to earlier this morning.
 const off = ((10 - new Date().getUTCHours() + 36) % 24) - 12, HOST_TZ = off === 0 ? "UTC" : `Etc/GMT${off > 0 ? "-" : "+"}${Math.abs(off)}`;
@@ -91,7 +92,16 @@ test("the host starts a scheduled war early and everyone plans on the new first 
   await P.host.evaluate(() => saveConfig({ lobbyEnds: Date.now() + 48 * 36e5 }));
   await P.host.waitForFunction(() => LIVE.config.planDay === firstBattleDate(LIVE.config), null, WAIT);
   const scheduled = await P.host.evaluate(() => LIVE.config.planDay);
-  await P.host.evaluate(() => saveConfig({ lobbyEnds: Date.now() }, "Registration is locked in."));
+  await P.host.evaluate(() => openWarPanel("schedule"));
+  const previousHour = await P.host.locator("#lobbyhour").inputValue();
+  const chosen = previousHour === "20" ? "21" : "20";
+  await P.host.selectOption("#lobbyhour", chosen);
+  assert.equal(await P.host.locator('#sheet [data-act="waropen"][data-v="start"]:enabled').count(), 0);
+  await P.host.click('[data-act="lobbysave"]');
+  await P.host.waitForFunction(h => LIVE.config.lockHour === +h && !sheet.saving, chosen, WAIT);
+  await P.host.click('#sheet [data-act="waropen"][data-v="start"]');
+  assert.equal(await P.host.evaluate(() => document.getElementById("paper").innerText.includes(hourLabel(LIVE.config.lockHour))), true);
+  await P.host.click('[data-act="lobbybegin"]');
   for (const p of [P.host, P.alice, P.bob]) await p.waitForFunction(() => isLive() && LIVE.config.startDate && LIVE.config.startDate === LIVE.config.planDay && S && !S.lobbyPrep && S.week, null, WAIT);
   planDay = await P.host.evaluate(() => LIVE.config.planDay);
   assert.ok(planDay < scheduled);
@@ -102,6 +112,18 @@ test("the host starts a scheduled war early and everyone plans on the new first 
 });
 
 test("each lord seals secret orders", async () => {
+  // Both guests buy the same build. Bob leaves his seal untouched as a control.
+  for (const p of [P.alice, P.bob]) {
+    const build = await p.evaluate(() => {
+      sheet = { type: "champ" };
+      A.tlearn("3.0"); A.ibuy("boots"); A.ibuy("jerkin"); A.castleup();
+      A.buy("footman"); A.deploy(sel, freeSoldierTile()); sel = null;
+      return { gold: S.gold, id: S.owned[0].id, place: S.place };
+    });
+    assert.ok(Object.values(build.place).includes(build.id));
+    sealedBuilds.set(p, build);
+  }
+  await P.host.evaluate(() => A.gear("weapon"));
   const seal = (p, hostile) => p.evaluate(async hostile => {
     ensureDip(); S.lists.hostile = hostile; S.tgtOk = true;
     const savingSeal = A.seal(), waiting = !S.locked && sealPending();
@@ -163,9 +185,21 @@ test("a lord can unseal and change orders before the lock", async () => {
   assert.equal(await P.alice.evaluate(day => LIVE.players[LIVE.uid].plans[day].sealed, planDay), false);
 });
 
-test("when the lock passes, orders freeze and everyone is told the battle is being fought", async () => {
+test("resetting a reopened draft before lock keeps the last successful seal", async () => {
   await P.alice.evaluate(() => A.seal());
   await P.host.waitForFunction(day => Object.values(LIVE.players).filter(pl => pl.sealedFor === day).length === 3, planDay, WAIT);
+  await P.alice.evaluate(async () => {
+    A.unseal(); A.resetplanask(); A.resetplan();
+    await MY_WRITES;
+  });
+  await P.host.waitForFunction(a => !LIVE.players[a].sealedFor, U.alice, WAIT);
+  // Reload the cleared draft, so the next day can't rely on an in-memory copy.
+  await P.alice.reload();
+  await P.alice.waitForFunction(day => window.DS && DS.user && typeof isLive === "function" && isLive() && LIVE.stateLoaded && S?.day === day, planDay, WAIT);
+  assert.deepEqual(await P.alice.evaluate(() => [S.locked, spent(), S.items, S.owned, S.castle]), [false, 0, [], [], 1]);
+});
+
+test("when the lock passes, orders freeze and everyone is told the battle is being fought", async () => {
   // the host moves the battle time to earlier this morning (in the game's zone), so today's lock is now behind us
   await P.host.evaluate(() => saveConfig({ lockHour: tzNow(LIVE.config.tz).h }));
   for (const p of [P.host, P.alice, P.bob]) await p.waitForFunction(day => liveClock().planDay > day && battlePending() === day, planDay, WAIT);
@@ -193,6 +227,69 @@ test("the server fights the battle; every device gets the same result and replay
   assert.equal(await P.host.evaluate(() => (DS.mismatches || []).length), 0);
 });
 
+test("the next day and a fresh reset retain the army, skills and gear that fought, with one payout", async () => {
+  for (const [p, build] of sealedBuilds) {
+    await p.waitForFunction(day => S.paid?.[day] === 2 && S.daySnap?._tag === S.day, planDay, WAIT);
+    const { fought, income, gift, start, edited, reset } = await p.evaluate(day => {
+      const b = LIVE.battles[day], plan = b.inputs.plans.find(x => x.pid === LIVE.uid);
+      // Santa can award this player an additional item, chosen from the ones they lack.
+      const loot = b.santaKill?.pid === LIVE.uid && b.santaKill.item;
+      const readBuild = () => ({
+        gold: S.gold, points: spent(), base: S.tree.base, items: S.items.slice(), castle: S.castle,
+        soldiers: S.owned.map(u => [u.id, u.type]), place: { ...S.place },
+      });
+      const start = readBuild();
+      sheet = { type: "champ" };
+      A.tlearn("3.0"); A.isell("boots"); A.castleup(); A.bench(plan.pieces.find(pc => pc.kind === "unit").id);
+      const edited = readBuild();
+      A.resetplanask(); A.resetplan();
+      return {
+        fought: [plan.tree.base, plan.items, plan.castleTier], income: incomeFor(LIVE.uid, b.week, day).total,
+        gift: loot ? [loot] : [],
+        start, edited, reset: readBuild(),
+      };
+    }, planDay);
+    assert.deepEqual(fought, [1, ["boots", "jerkin"], 2]);
+    assert.deepEqual(start, {
+      gold: build.gold + income, points: 1, base: 1, items: ["boots", "jerkin", ...gift],
+      castle: 2, soldiers: [[build.id, "footman"]], place: build.place,
+    });
+    assert.equal(edited.base, 2);
+    assert.equal(edited.castle, 3);
+    assert.ok(!edited.items.includes("boots") && !Object.values(edited.place).includes(build.id));
+    assert.deepEqual(reset, start);
+    // Test a corrupt opening snapshot independently of the successful reset.
+    const kept = await p.evaluate(() => {
+      const start = S.daySnap;
+      try {
+        S.daySnap = { ...start, tree: emptyTree() };
+        A.resetplanask(); A.resetplan();
+        const points = spent();
+        S.daySnap = { ...start, items: [] };
+        A.resetplanask(); A.resetplan();
+        return [points, S.items];
+      } finally { S.daySnap = start; }
+    });
+    assert.deepEqual(kept, [1, start.items]);
+  }
+  // A bad start offering a full refund for yesterday's forged gear must be
+  // rejected before either the upgrade or the balance changes.
+  const check = await P.host.evaluate(() => {
+    const start = S.daySnap, balance = S.gold;
+    try {
+      S.daySnap = { ...start, gold: balance + GEAR.weapon[0].cost, gear: { ...start.gear, weapon: 0 } };
+      A.resetplanask(); A.resetplan();
+      const guarded = S.gold === balance && S.gear.weapon === 1;
+      S.daySnap = start;
+      A.gear("armour");
+      const bought = S.gear.armour === 1;
+      A.resetplanask(); A.resetplan();
+      return { guarded, bought, reset: S.gold === balance && S.gear.weapon === 1 && S.gear.armour === 0 };
+    } finally { S.daySnap = start; }
+  });
+  assert.deepEqual(check, { guarded: true, bought: true, reset: true });
+});
+
 test("a later lock hour cannot reopen the resolved day on the phone", async () => {
   await P.host.evaluate(() => saveConfig({ lockHour: 20 }));
   await P.bob.waitForFunction(() => LIVE.config.lockHour === 20, null, WAIT);
@@ -209,7 +306,14 @@ test("a lord with a new account gets their castle back from the host", async () 
   assert.equal(await P.carol.evaluate(() => isLive()), false);
   const bobGold = await P.bob.evaluate(() => S.gold);
   await P.host.waitForFunction(u => LIVE.players[u], U.carol, WAIT);
-  await P.host.evaluate(([from, to]) => DS.reassignSeat(from, to), [U.bob, U.carol]);
+  await P.host.evaluate(() => openWarPanel("support"));
+  await P.host.click('[data-act="waropen"][data-v="transfer"]');
+  await P.host.selectOption("#dsfrom", U.bob);
+  await P.host.selectOption("#dsto", U.carol);
+  await P.host.click('[data-act="dsreassign"]');
+  assert.deepEqual(await P.host.evaluate(() => [sheet.from, sheet.to]), [U.bob, U.carol]);
+  await P.host.click("#warconfirm");
+  await P.host.waitForFunction(() => document.getElementById("toast").textContent === "The castle has a new owner.", null, WAIT);
   assert.equal(await P.host.evaluate(() => document.getElementById("toast").textContent), "The castle has a new owner.");
   await P.carol.waitForFunction(seat => LIVE.uid === seat && LIVE.config && LIVE.playersLoaded && rosterFor(liveClock().week).some(r => r.uid === seat), U.bob, WAIT); // the castle is theirs...
   await P.carol.evaluate(() => A.playgo());                                                                  // ...and tapping "Play with friends" takes them into the war
@@ -280,14 +384,16 @@ test("the host can delete the war: it is gone for everyone, with its invite link
 
 test("auto-advance waits for the last human, then both players can fight again immediately", async () => {
   const host = P.quickHost = await signIn("quick-host@example.com", undefined, { timezoneId: HOST_TZ });
-  await host.evaluate(() => open("game"));
+  await host.evaluate(() => openWarPanel("create"));
   const option = host.locator("#sheet #lobbyautostart");
   assert.equal(await option.isChecked(WAIT), false, "new wars default to scheduled battles");
   await option.check(WAIT);
-  await host.locator('[data-act="startgame"]').click(WAIT);
+  await host.locator('#sheet [data-act="lobbysave"]').click(WAIT);
   await host.waitForFunction(() => inLobby() && LIVE.players[LIVE.uid], null, WAIT);
   await register(host, "Falcon", "Finn", false);
-  const lobbyOption = host.locator("#lobby #lobbyautostart");
+  await host.locator('#lobby [data-act="waropen"][data-v="host"]').click(WAIT);
+  await host.locator('#sheet [data-act="waropen"][data-v="schedule"]').click(WAIT);
+  const lobbyOption = host.locator("#sheet #lobbyautostart");
   assert.equal(await lobbyOption.isChecked(WAIT), true);
 
   const code = await host.evaluate(() => DS.inviteCode());
@@ -300,10 +406,11 @@ test("auto-advance waits for the last human, then both players can fight again i
   await lobbyOption.uncheck(WAIT);
   await host.locator('[data-act="lobbysave"]').click(WAIT);
   await guest.waitForFunction(() => LIVE.config.autoStart === false, null, WAIT);
-  await lobbyOption.check(WAIT); // Begin must also save the setting.
-  const begin = host.locator('[data-act="lobbybegin"]');
-  await begin.click(WAIT);
-  await begin.click(WAIT); // confirm
+  await lobbyOption.check(WAIT);
+  await host.locator('#sheet [data-act="lobbysave"]').click(WAIT);
+  await host.locator('#sheet [data-act="waropen"][data-v="start"]').click(WAIT);
+  assert.match(await host.locator("#paper").innerText(), /Auto-advance on/i);
+  await host.locator('#sheet [data-act="lobbybegin"]').click(WAIT);
   for (const p of [host, guest]) await p.waitForFunction(() => isLive() && LIVE.config.startDate === S.day && !S.lobbyPrep, null, WAIT);
 
   assert.equal(await guest.evaluate(() => LIVE.config.autoStart), true);

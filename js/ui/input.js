@@ -30,16 +30,16 @@ function tapAt(clientX, clientY) {
     const wl = findWall(sel);
     if (wl) { if (!wallFree(r, q, wl.dir, sel)) { toast("That tile isn't free."); return; } if (!routeOpen(key, sel)) { toast(NO_BLOCK); return; } }
     else { if (wref) { toast("A wall stands there."); return; } if (here && here !== sel) { toast("Someone already holds that ground."); return; } }
-    if (inGarrison(sel)) { if (fieldCount() >= S.slots) { toast("Your field supply is full."); return; } unGarrison(sel); }
-    const old = placedAt(sel); if (old) delete S.place[old];
-    S.place[key] = sel; sel = null;
+    if (findUnit(sel)) { const err = moveSoldier(sel, "f:" + key); if (err) { toast(err); return; } }
+    else { const old = placedAt(sel); if (old) delete S.place[old]; S.place[key] = sel; }
+    sel = null;
     while (PLACE_Q.length && !sel) { const nx = PLACE_Q.shift(); if (!placedAt(nx) && (findWall(nx) || findTrap(nx) || findUnit(nx))) sel = nx; }
     if (sel) toast(`Next: tap a tile for ${pieceName(sel)}. ${PLACE_Q.length ? `${PLACE_Q.length + 1} left.` : "Last one."}`);
     render(); return;
   }
   if (here) { const ty = here === "champ" ? "champ" : findUnit(here) ? "unit" : findWall(here) ? "wall" : "trap"; if (psel && psel.t === ty && psel.id === here) { open(ty, here); return; } psel = { t: ty, id: here }; render(); return; }
   if (S.locked) return;
-  if (unplaced().length) open("deploy", key); else toast("The barracks are empty. Recruit more at your castle.");
+  if (unplaced().length) open("deploy", key); else toast("Your reserve is empty. Recruit more at your castle.");
 }
 const ptrs = new Map(); let drag = null, pinch = null, moved = false;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

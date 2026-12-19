@@ -24,14 +24,23 @@ function typesHTML() {
 }
 
 // ----- leaderboard, battle report, guide, spell book -----
-function boardRows() { // [{id,name,color,banner,cls,lvl,pts,last}]
+function boardRows(through = DAY - 1) { // [{id,name,color,banner,cls,lvl,pts,last}]
   if (!isLive()) {
+    const pts = practiceBoard(through), last = (S.pHist || {})["day" + through];
     const ids = ["you", ...RIVALS.map(r => r.id)], botLvl = Math.min(heroMaxLvl(heroV3Now(), lvlV2Now()), pracLvl(DAY)); // the same levels the practice battle uses
-    return ids.map(id => { const rv = RIVALS.find(r => r.id === id); return { id, me: id === "you", name: rv ? rv.name : "You", color: rv ? rv.color : MY_COLOR, banner: rv ? rv.banner : S.banner, cls: rv ? (seeArmies() ? rv.cls : null) : S.cls, lvl: rv ? botLvl : level(), pts: PRACTICE_BOARD[id] || 0, last: null }; });
+    return ids.map(id => { const rv = RIVALS.find(r => r.id === id); return { id, me: id === "you", name: rv ? rv.name : "You", color: rv ? rv.color : MY_COLOR, banner: rv ? rv.banner : S.banner, cls: rv ? (seeArmies() ? rv.cls : null) : S.cls, lvl: rv ? botLvl : level(), pts: pts[id] || 0, last: last ? last.results.find(r => r.pid === id)?.points ?? null : null }; });
   }
   const ck = liveClock(), roster = rosterFor(ck.week), pts = standings(ck.week), lastKey = Object.keys(LIVE.battles).filter(k => LIVE.battles[k].week === ck.week).sort().pop(), lb = lastKey && LIVE.battles[lastKey];
   return roster.map((p, i) => { const pl = latestPlan(p, ck.planDay, true), hs = heroState(p.uid, ck.week, ck.planDay), st = p.state && p.state.week === ck.week ? p.state : null, lr = lb && (lb.results || []).find(r => r.pid === p.uid);
     return { id: p.uid, me: p.uid === LIVE.uid, name: nameOf(p.uid), color: teamColour(p.uid), banner: bannerOfUid(p.uid) || (st && st.banner) || (pl && pl.banner), cls: (p.uid === LIVE.uid || ck.dayNo > 1) && st ? st.cls : null, lvl: hs.lvl, pts: pts[p.uid] || 0, last: lr ? lr.points : null }; });
+}
+// boardRows starts in seat order. Use the battle builder’s tie break for both the price and the payout.
+function boardRanks(rows = boardRows()) {
+  return rankMap(Object.fromEntries(rows.map(r => [r.id, r.pts])), rows.map(r => r.id));
+}
+function rankedRows(rows = boardRows()) {
+  const ranks = boardRanks(rows);
+  return rows.map(r => ({ ...r, rank: ranks[r.id] || 0 })).sort((a, b) => a.rank - b.rank);
 }
 let BOUNTY_CACHE = { k: null, m: {}, rk: {}, king: null, bronson: null };
 function bountyMap() { // gold on the heads of the top three: base + board position + hero level x 5 (also caches KING & BRONSON badges)
@@ -41,9 +50,9 @@ function bountyMap() { // gold on the heads of the top three: base + board posit
   const live = typeof isLive === "function" && isLive();
   const k = gm + "|" + gid + "|" + (live ? Object.keys(LIVE.battles).length : (typeof DAY !== "undefined" ? DAY : 0)) + "|" + (typeof RIVALS !== "undefined" ? RIVALS.length : 0) + "|" + hallLen;
   if (BOUNTY_CACHE.k !== k) {
-    const rows = boardRows().sort((a, b) => b.pts - a.pts || b.lvl - a.lvl), n = rows.length, m = {}, rk = {};
+    const rows = rankedRows(), n = rows.length, m = {}, rk = {};
     const anyPts = rows.some(r => r.pts > 0);
-    rows.forEach((r, i) => { if (i < 3 && n > 3 && anyPts) { m[r.id] = bountyGold(i + 1, r.lvl); rk[r.id] = i + 1; } });
+    rows.forEach((r, i) => { if (i < 3 && anyPts) { m[r.id] = bountyGold(i + 1, r.lvl); rk[r.id] = i + 1; } });
     const bronson = n >= 2 && anyPts ? rows[n - 1].id : null;
     const king = live ? campaignKing() : null;
     BOUNTY_CACHE = { k, m, rk, king, bronson };
@@ -76,7 +85,7 @@ function campaignKing(hall) {
   return rows.length && rows[0].pts > 0 ? rows[0].pid : null;
 }
 function weekBronson(rows) {
-  const list = (rows || boardRows()).slice().sort((a, b) => b.pts - a.pts || b.lvl - a.lvl);
+  const list = rankedRows(rows);
   if (list.length < 2 || !list.some(r => r.pts > 0)) return null;
   return list[list.length - 1].id;
 }
@@ -95,7 +104,7 @@ function lordTagsHTML(pid, opts) {
     + (b.bronson ? `<span class="lordtag bronson" title="Bottom of this week's standings">BRONSON</span>` : "");
 }
 function boardSheet() {
-  const rows = boardRows().sort((a, b) => b.pts - a.pts || b.lvl - a.lvl), n = rows.length, low = Math.max(1, Math.round(n * .3));
+  const rows = rankedRows(boardRows(DAY)), n = rows.length, low = Math.max(1, Math.round(n * .3));
   const anyPts = rows.some(r => r.pts > 0), bty = bountyMap();
   const me = rows.findIndex(r => r.me), catchUp = anyPts && isLive() && me > -1 ? catchUpGold(n, n - 1 - me) : 0, bron = weekBronson(rows);
   return head(null, "Leaderboard", `${isLive() ? "Week standings" : "Practice standings"} · day ${DAY} of 7`) + `<div class="body bdbody">
@@ -104,10 +113,11 @@ function boardSheet() {
     <p class="muted bdfoot"><b class="bounty">♛</b> bounty · <b class="catch">◈</b> catch-up gold${catchUp ? ` (+${catchUp}g)` : ""}</p></div>`;
 }
 function latestBattleKey() { return Object.keys(LIVE.battles || {}).sort().pop() || null; }
+const signedGold = g => (g >= 0 ? "+" : "") + g;
 let LASTP = null, reportBack = null;
 function reportData(id) {
   if (id === "practice") return LASTP;
-  const b = LIVE.battles && LIVE.battles[id]; return b ? { id, day: b.day, results: b.results || [], gain: b.gain || {}, xp: b.xp || {}, gold: b.gold || {}, team: !!b.team, week: b.week, rapierEnd: b.rapierEnd || null, santaKill: b.santaKill || null, awards: b.awards || null, wagers: b.wagers || null, plans: (b.inputs && b.inputs.plans) || null } : null;
+  const b = LIVE.battles && LIVE.battles[id]; return b ? { id, day: b.day, results: b.results || [], gain: b.gain || {}, xp: b.xp || {}, gold: b.gold || {}, team: !!b.team, week: b.week, rapiers: b.rapiers, santaKill: b.santaKill || null, awards: b.awards || null, wagers: b.wagers || null, plans: (b.inputs && b.inputs.plans) || null } : null;
 }
 function wagersHTML(wagers, nm) {
   if (!Array.isArray(wagers) || !wagers.length) return "";
@@ -129,7 +139,7 @@ function dayChips(id, d) {
 }
 function weekHTML(d, me, nm) {
   if (!isLive() || !d.week) return "";
-  const ids = Array.from(new Set([LIVE.uid, ...RIVALS.map(r => r.id)])), pts = standings(d.week), col = id => teamColour(id);
+  const ids = rosterFor(d.week).map(p => p.uid), pts = standings(d.week), col = id => teamColour(id);
   const sorted = ids.sort((a, b) => (pts[b] || 0) - (pts[a] || 0));
   const bron = sorted.length >= 2 && sorted.some(id => (pts[id] || 0) > 0) ? sorted[sorted.length - 1] : null;
   return `<div class="sec"><h3>Week standings</h3>${sorted.map((id, i) => `<div class="wrow${id === me ? " me" : ""}"><span class="rk">${i + 1}</span>${crestMark(id, col(id))}<span class="rn"><b>${esc(nm(id))}${lordTagsHTML(id, { bronson: bron })}</b></span><span class="pts">${pts[id] || 0}<small>pts</small></span></div>`).join("")}</div>`;
@@ -159,7 +169,7 @@ function reportSheet(id) {
   const sorted = d.results.slice().sort((a, b) => a.place - b.place || b.points - a.points), gain = d.gain[me] || 0;
   return head(null, `Day ${d.day} report`, d.team ? "Allies won the Daily Siege together" : "The battle has been fought") + `<div class="body">
     ${dayChips(id, d)}
-    ${mine ? `<div class="rhead"><div class="rsum"><b>${mine.place === 1 ? (d.team ? "Victory, together" : "Victory") : ord(mine.place) + " of " + d.results.length}</b><span>${mine.points} pt${mine.points === 1 ? "" : "s"} · <i class="coin"></i> +${d.gold[me] != null ? d.gold[me] : (mine.gold || 0)}g${gain ? ` · +${gain} lvl` : ""}</span></div>` : `<div class="rhead"><p class="muted">You weren't in this battle.</p>`}<div class="rbtns"><button class="btn wax" data-act="rwatch" data-v="${id}">Watch</button><button class="btn wood" data-act="rreelm" data-v="${id}">Highlights</button><button class="btn small wide" data-act="rshare" data-v="${id}">Share the day</button></div></div>
+    ${mine ? `<div class="rhead"><div class="rsum"><b>${mine.place === 1 ? (d.team ? "Victory, together" : "Victory") : ord(mine.place) + " of " + d.results.length}</b><span>${mine.points} pt${mine.points === 1 ? "" : "s"} · <i class="coin"></i> ${signedGold(d.gold[me] ?? mine.gold ?? 0)}g${gain ? ` · +${gain} lvl` : ""}</span></div>` : `<div class="rhead"><p class="muted">You weren't in this battle.</p>`}<div class="rbtns"><button class="btn wax" data-act="rwatch" data-v="${id}">Watch</button><button class="btn wood" data-act="rreelm" data-v="${id}">Highlights</button><button class="btn small wide" data-act="rshare" data-v="${id}">Share the day</button></div></div>
     ${boardHTML(d, sorted, me, nm)}
     ${weekHTML(d, me, nm)}
     ${wagersHTML(d.wagers, nm)}
@@ -187,11 +197,14 @@ function ptsBreakHTML(r, cls = "pbreak") {
   return `<div class="${cls}"><b>+${tot} pts:</b> ${parts.join(", ")}</div>`;
 }
 function boardHTML(d, sorted, me, nm) {
+  const holders = new Set((d.plans || []).filter(p => (p.items || []).includes("rapier")).map(p => p.pid));
+  (d.rapiers || []).forEach(r => holders.delete(r.from));
+  (d.rapiers || []).forEach(r => holders.add(r.to));
   const ord = n => n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"), num = v => v >= 1000 ? (v / 1000).toFixed(1) + "k" : String(v), has = sorted.some(r => r.dmg != null);
   const col = pid => isLive() ? teamColour(pid) : pid === "you" ? MY_COLOR : ((RIVALS.find(x => x.id === pid) || {}).color || "#b8322a");
   const open = sheet.rkit || {}, all = sorted.every(r => open[r.pid]);
   const card = r => { const medal = r.place <= 3 ? `<span class="rk-c r${r.place}">${ord(r.place)}${rankCrownSVG(r.place)}</span>` : ord(r.place), pl = d.plans && d.plans.find(p => p.pid === r.pid), kit = pl ? heroKit(pl) : [], ns = kit.filter(x => !x.item).length, ni = kit.length - ns;
-    const chips = [r.deaths != null ? `⚔ Hero ${r.kills || 0}/${r.deaths}/${r.assists || 0}` : `⚔ Hero ${r.kills || 0}`, `☠ Units ${r.ukills || 0}`, `♜ ${r.castles || 0}`].concat(r.dmg != null ? [`💥 ${num(r.dmg)}`] : [], d.gain[r.pid] ? [`+${d.gain[r.pid]} lvl`] : [], d.gold[r.pid] != null ? [`<i class="coin"></i>+${d.gold[r.pid]}g`] : [], d.rapierEnd === r.pid ? ["Rapier"] : [], d.santaKill && d.santaKill.pid === r.pid ? ["Santa"] : []);
+    const chips = [r.deaths != null ? `⚔ Hero ${r.kills || 0}/${r.deaths}/${r.assists || 0}` : `⚔ Hero ${r.kills || 0}`, `☠ Units ${r.ukills || 0}`, `♜ ${r.castles || 0}`].concat(r.dmg != null ? [`💥 ${num(r.dmg)}`] : [], d.gain[r.pid] ? [`+${d.gain[r.pid]} lvl`] : [], d.gold[r.pid] != null ? [`<i class="coin"></i>${signedGold(d.gold[r.pid])}g`] : [], holders.has(r.pid) ? ["Rapier"] : [], d.santaKill && d.santaKill.pid === r.pid ? ["Santa"] : []);
     const tag = d.plans ? "button" : "div";
     return `<div class="rcard${open[r.pid] && kit.length ? " open" : ""}${r.pid === me ? " me" : ""}"><${tag}${d.plans ? ` data-act="rinsp" data-v="${r.pid}"` : ""} class="rrow hs${r.pid === me ? " me" : ""}${d.plans ? " tap" : ""}"><span class="rk">${medal}</span>${r.cls ? `<img class="rhero" alt="" src="${spriteURL("c-" + r.cls, col(r.pid))}">` : "<span></span>"}${crestMark(r.pid, col(r.pid), "bcrest", pl && pl.banner)}<span class="rn"><b>${esc(nm(r.pid))}${lordTagsHTML(r.pid)}</b></span><span class="pts">${r.points}<small>pts</small></span><span class="rc">${chips.map(c => `<em${c.includes('class="coin"') ? ' class="goldchip"' : ""}>${c}</em>`).join("")}</span>${ptsBreakHTML(r)}</${tag}>
       ${kit.length ? `<button class="kitbtn${open[r.pid] ? " on" : ""}" data-act="rkit" data-v="${r.pid}" aria-expanded="${!!open[r.pid]}">${open[r.pid] ? "▴" : "▾"} Build</button>` : ""}
@@ -264,70 +277,84 @@ function lordSheet(d, pid, nm) {
     <div class="sec"><h3>Army</h3>${Object.keys(grp).length ? Object.entries(grp).map(([t, n]) => `<div class="irow ab"><img alt="" src="${spriteURL(t)}"><span><b>${n > 1 ? n + " × " : ""}${UNITS[t] ? UNITS[t].name : t}</b></span>${pips(unitUpTier(pl.unitUp, t), 2)}</div>`).join("") : `<p class="muted">No soldiers.</p>`}<p class="muted">${walls} wall${walls === 1 ? "" : "s"} · ${traps} trap${traps === 1 ? "" : "s"} placed</p></div>
   </div>`;
 }
-function warJoinSub() {
-  const live = isLive(), can = !!(LIVE.db && LIVE.uid), inGame = can && LIVE.config && LIVE.players && LIVE.players[LIVE.uid];
-  if (lobbyOpen(LIVE.config)) return inGame ? (LIVE.players[LIVE.uid].pending ? "Finish registering for the war" : "Muster hall · registration open") : "Registration is open. Join the war";
-  if (inGame) return live ? "Return to your war · day " + DAY + " of 7" : "Friends game · day " + liveClock().dayNo + " of 7";
-  if (LIVE.config) return "Join your friends' next war";
-  return can ? "Host a war and invite friends" : "Host a war or join one";
+// Use the same routes on the title and map. The first action follows the current membership.
+function warEntry(title) {
+  if (!LIVE.config) return window.DS && !DS.user ? ["Sign in", "Join or host a friends war"] : ["Join or create a war", "Use an invite or start a group"];
+  const me = LIVE.players?.[LIVE.uid], war = "War " + (LIVE.config.war || 1);
+  if (lobbyOpen(LIVE.config)) return [!me ? "Register for war" : me.pending ? "Finish registering" : "Muster Hall", war + " · Registration open"];
+  const ck = liveClock(), roster = rosterFor(ck.week);
+  if (roster.some(p => p.uid === LIVE.uid)) return [title || !isLive() ? "Continue war" : "Current war", title || !isLive() ? war + " · Day " + ck.dayNo + " of 7" : "Players, invites and war settings"];
+  if (roster.some(p => LIVE.players[p.uid]?.bot)) return ["Take a bot seat", war + " · Review available castles"];
+  return [me?.pending ? "Finish registering" : "Next war", me && !me.pending ? "Waiting for the next war" : "View seats and registration"];
 }
-function manageWarsSub() {
-  return window.DS && (DS.wars || []).length > 1 ? DS.wars.length + " active" : "";
+function menuLink(title, act, v = "") {
+  return `<button class="btn way-link" data-act="${act}" data-v="${v}">${esc(title)}</button>`;
+}
+function menuRoutes(title) {
+  const [label, sub] = warEntry(title), admin = window.DS && DS.isAdmin?.();
+  return `<div class="pop-list">
+    ${title ? `<div class="war-summary">${esc(sub)}</div>` : ""}
+    <button class="btn wax big" data-act="${title || !isLive() ? "playgo" : "open"}" data-v="game">${esc(label)}</button>
+    <button class="btn wax big" data-act="open" data-v="wars">Your wars</button>
+    <button class="btn wax big" data-act="testmenu">Practice</button>
+    <button class="btn wax big" data-act="open" data-v="settings">Settings</button>
+    <button class="btn wax big" data-act="open" data-v="support">Help &amp; feedback</button>
+    ${admin ? '<button class="btn wax big" data-act="open" data-v="admin">Admin</button>' : ""}
+  </div>`;
+}
+function supportSheet() {
+  return head(null, "Help & feedback", "Learn the game or get support") + `<div class="body">
+    <div class="way-list">
+      ${menuLink("How to play", "open", "guide")}
+      ${menuLink("Tutorial wizard", "wizard")}
+      ${menuLink("Feedback", "open", "feedback")}
+      ${menuLink("Patch notes", "open", "patch")}
+    </div>
+    <details class="sec" ${sheet.cleanup ? "open" : ""}><summary>Diagnostics and repair</summary>
+      <div class="row"><button class="btn small" data-act="diagcopy">Copy diagnostics</button>
+      ${window.DS && DS.user && !sheet.cleanup ? `<button class="btn small" data-act="reviewclean">Clean up broken wars</button>` : ""}</div>
+      ${sheet.cleanup ? `<p>Remove dead entries and groups you host with no host membership and no battles. Wars with battles stay in your list.</p><div class="decision-footer"><button class="btn" data-act="reviewclean">Cancel</button><button class="btn wax" data-act="warclean" ${DS.busy ? "disabled" : ""}>Confirm cleanup</button></div>` : ""}
+    </details></div>`;
 }
 function titleSheet() {
   const c = !!sheet.confirm;
-  if (sheet.tab === "test") return head(null, "Test mode", "A private sandbox against bots") + `<div class="body">
+  if (sheet.tab === "test") return head(null, "Practice", `Against bots · Day ${gameMode === "practice" ? DAY : practiceDay()} of 7`) + `<div class="body">
     <div class="menu3">
-      <button class="btn wax big" data-act="testgo">Continue<small>Practice game · day ${gameMode === "practice" ? DAY : practiceDay()} of 7</small></button>
-      <button class="btn wood big" data-act="pvstart">Preview a new player's first run<small>Register → tutorial → hero → banner → Day 1</small></button>
-      <button class="btn ${c ? "wax" : ""} small" data-act="newgame">${c ? "Tap again: restart the test game" : "Restart the test game from day 1"}</button>
+      <button class="btn wax big" data-act="testgo">Continue</button>
+      <button class="btn wood big" data-act="pvstart">Preview first run</button>
+      <button class="btn ${c ? "wax" : ""} small" data-act="newgame">${c ? "Tap again: restart practice" : "Restart practice from Day 1"}</button>
     </div>
     <div class="sec"><h3>Testing tools</h3><div class="row"><button class="btn small" data-act="testnext">Skip to the next day</button><button class="btn small" data-act="lab">Balance lab</button><button class="btn small" data-act="reset">Reset setup</button></div></div>
     <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
-  const mw = manageWarsSub();
   if (sheet.tab === "menu") return `<div class="splash-art" role="img" aria-label="Daily Siege: castles and armies around a hill at sunset"></div>
     <div class="pop-wrap"><div class="pop-veil" data-act="titleback" aria-hidden="true"></div>
       <div class="pop-card" role="dialog" aria-label="Daily Siege menu">
         <div class="pop-head"><h2>Daily Siege</h2><button class="x" data-act="titleback" aria-label="Close">✕</button></div>
-        <div class="pop-list">
-          <button class="btn wax big" data-act="playgo">${LIVE.config ? "Join current war" : "Join or create war"}<small>${warJoinSub()}</small></button>
-          <button class="btn wax big" data-act="open" data-v="wars">Manage wars${mw ? `<small>${mw}</small>` : ""}</button>
-          <button class="btn wax big" data-act="open" data-v="settings">Settings</button>
-          <button class="btn wax big" data-act="open" data-v="patch">Patch notes</button>
-          <button class="btn wax big" data-act="open" data-v="feedback">Feedback</button>
-        </div>
+        ${menuRoutes(true)}
       </div>
     </div>`;
   const muted = typeof MUSIC !== "undefined" && MUSIC.get ? MUSIC.get().muted : false;
   return `<button type="button" class="splash-tap" data-act="titlemenu" aria-label="Tap to continue"><span class="splash-art" role="img" aria-label="Daily Siege: castles and armies around a hill at sunset"></span><span class="splash-cta"><b>Tap to continue</b></span></button><button type="button" class="splash-mute${muted ? " muted" : ""}" data-act="audiomute" aria-label="${muted ? "Unmute sound" : "Mute sound"}" title="${muted ? "Unmute sound" : "Mute sound"}">${soundIcon(muted)}</button>`;
 }
 function menuSheet() {
-  const mw = manageWarsSub();
-  return head(null, "Menu", isLive() ? "Day " + DAY + " of 7" : "") + `<div class="body"><div class="pop-list">
-    <button class="btn wax big" data-act="playgo">${LIVE.config ? "Join current war" : "Join or create war"}<small>${warJoinSub()}</small></button>
-    <button class="btn wax big" data-act="open" data-v="wars">Manage wars${mw ? `<small>${mw}</small>` : ""}</button>
-    <button class="btn wax big" data-act="open" data-v="settings">Settings</button>
-    <button class="btn wax big" data-act="open" data-v="feedback">Feedback</button>
-    <button class="btn wax big" data-act="open" data-v="patch">Patch notes</button>
-    <button class="btn wax big" data-act="wizard">Tutorial wizard</button>
-  </div></div>`;
+  const context = isLive() ? "War " + (LIVE.config.war || 1) + " · Day " + DAY + " of 7" : inLobby() ? "Registration open" : "Practice · Day " + DAY;
+  return head(null, "Menu", context) + `<div class="body">${menuRoutes(false)}</div>`;
 }
 function settingsSheet() {
-  const can = !!(LIVE.db && LIVE.uid), inGame = can && LIVE.config && LIVE.players && LIVE.players[LIVE.uid];
-  const st = typeof alertState === "function" ? alertState() : "off";
-  const showAlerts = st !== "off" || (window.DS && DS.user);
-  const au = typeof MUSIC !== "undefined" && MUSIC.get ? MUSIC.get() : { vol: 45, muted: false, sfx: true };
-  return head(null, "Settings", "") + `<div class="body"><div class="pop-list">
-    <button class="btn wood big" data-act="open" data-v="game">${inGame ? "Game settings" : "Friends game & sign-in"}</button>
-    ${showAlerts ? `<button class="btn big" data-act="open" data-v="apptip" data-k="menu">${st === "on" ? "Battle alerts · On" : "Battle alerts"}</button>` : ""}
-    ${typeof PWA !== "undefined" && PWA.canOffer() ? `<button class="btn big" data-act="pwainstall">Install app</button>` : ""}
-    ${typeof LIVE === "object" && LIVE.config && (LIVE.config.hall || []).length ? `<button class="btn big" data-act="open" data-v="hall">Hall of fame</button>` : ""}
-  </div>
-  <div class="sec sndbox"><h3>Sound</h3>
-    <label class="sndrow"><span>Music</span><input id="mvol" type="range" min="0" max="100" step="5" value="${au.muted ? 0 : au.vol}" aria-label="Music volume"><b id="mvol-val">${au.muted ? "Muted" : au.vol + "%"}</b></label>
-    <div class="row"><button class="btn small${au.muted ? " wax" : ""}" data-act="audiomute">${au.muted ? "Unmute all" : "Mute all"}</button><button class="btn small${au.sfx && !au.muted ? " on" : ""}" data-act="audiosfx">Sound effects: ${au.sfx && !au.muted ? "On" : "Off"}</button></div>
-  </div>
-  ${typeof accountLine === "function" ? accountLine() : ""}<div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
+  const signedIn = window.DS && DS.user, st = alertState(), au = MUSIC.get();
+  const alertLabel = { pending: "Removal pending", on: "On", ask: "Off", install: "Add to Home Screen first", blocked: "Blocked by device", off: "Unavailable here" };
+  return head(null, "Settings", "Your account and this device") + `<div class="body way-settings">
+    <div class="sec tight"><h3>Account</h3>
+      ${signedIn ? `<div class="spread"><span>${esc(DS.accountLabel())}${DS.signingOut ? ' <small role="status">Signing out…</small>' : ""}</span><button class="btn small" data-act="dssignout" ${DS.signingOut ? "disabled" : ""}>Sign out</button></div>` : `<button class="btn wood" data-act="open" data-v="game">Sign in to play with friends</button>`}
+    </div>
+    <div class="sec tight sndbox"><h3>Sound</h3>
+      <label class="sndrow"><span>Music</span><input id="mvol" type="range" min="0" max="100" step="5" value="${au.vol}" aria-label="Music volume"><b id="mvol-val">${au.vol}%</b></label>
+      <div class="row"><button class="btn small" data-act="audiomute" aria-pressed="${au.muted}">${au.muted ? "Unmute all" : "Mute all"}</button><button class="btn small" aria-pressed="${au.sfx}" data-act="audiosfx">${au.sfx ? "Mute effects" : "Enable effects"}</button></div>
+    </div>
+    <div class="way-list">
+      ${signedIn || st !== "off" ? warRow("apptip", "Device alerts", alertLabel[st], "Manage", "open") : ""}
+      ${typeof PWA !== "undefined" && PWA.canOffer() ? menuLink("Install app", "pwainstall") : ""}
+    </div></div>`;
 }
 function spellsSheet() {
   return head(null, "Spell book", "Every ability and its recharge") + `<div class="body">${Object.entries(CLASSES).map(([ck, c]) => `<div class="sec"><h3>${c.name}</h3><div class="spellrow">${[...c.abilities.map(a => [a.key, a.name, a.desc]), ["ult", c.ult.name, c.ult.desc]].map(([k, n, d]) => `<div class="spell"><img alt="" src="${spellURL(ck + "_" + k, 64)}"><b>${esc(n)}</b><small>${PASSIVE[ck] === k ? "Passive" : (COOLDOWN[ck][k] * BAL.cd).toFixed(0) + "s recharge"}</small><span>${esc(d)}</span></div>`).join("")}</div></div>`).join("")}</div>`;
@@ -357,6 +384,40 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.44 · War menus and deployment", date: "19 Dec", size: "large",
+    large: [
+      "The title and map share a menu. Your wars handles switching and joining. Settings covers your account, sound and device. Find the guide and patch notes under Help & feedback.",
+      "Open the current war or Muster Hall for players, invitations and host controls. Hosts review the roster and saved battle time before starting.",
+      "Army → Deploy brings placement, reserve, wave purchases and timing together. Select a soldier to swap places or preview a move to the Front.",
+      "Seal opens the relevant editor and brings you back to review your orders.",
+    ],
+    small: [
+      "Reset plan keeps earlier skills, items and rewards. In friends wars, reopening or resetting a draft no longer replaces the army that fought.",
+      "Red wax buttons have short labels again. War details, schedules and wave counts appear on the parchment.",
+      "Confirmation buttons have more space and stack on narrow screens. Longer reviews scroll above the buttons.",
+      "Vampiric Fang has a shorter item description. Its healing is unchanged.",
+      "You can choose an army colour, design a banner and enter taunts directly on the registration form. All three are optional.",
+      "A full field stays at six when you swap a soldier from reserve. A swap keeps both soldiers.",
+      "Castle transfers keep the two accounts you selected and show their names before you confirm.",
+      "Admin keeps each group’s results and actions together, even when a previous request finishes late.",
+      "Scheduled notices show their publication time before confirmation. Device alerts show when removal needs another try.",
+    ] },
+  { v: "v1.43 · Orders, combat and battle reports", date: "19 Dec", size: "large",
+    large: [
+      "Seals wait for a successful save. Moving the battle time or starting early keeps everyone on the right day.",
+      "Missed days keep your army orders without repeating wagers, rituals or ultimates. Gift refunds, dowries, betting odds and Rapier transfers now settle once.",
+      "Fire Towers hit siege engines four times as hard. Taunts, shields, alliance breaks and surviving troops now resolve consistently.",
+      "Reports show settled gold and combat stats. War highlights use saved clips and old replays keep their original maps.",
+      "Practice uses your real standings and saved battles. Rewatching a battle leaves your campaign intact.",
+    ],
+    small: [
+      "Timber and stone walls now meet the base of the upper post on both diagonals.",
+      "You can take 60 gold for a deferred gift if you already own every choice.",
+      "Heroes keep their registered class and retain their job when the map grows and space permits.",
+      "Bots get one free Footman per wave and place the defences they buy.",
+      "Leaving a house keeps the other members allied. Each Divine Rapier drops independently.",
+      "An idle game stops resaving unchanged orders.",
+    ] },
   { v: "v1.42.11 · Auto-advance", date: "19 Dec", size: "small",
     small: [
       "Orders show as sealed once the server confirms the save. Starting early keeps everyone on the right planning day.",
@@ -679,7 +740,7 @@ function patchSheet() {
 }
 
 function goldSheet() {
-  let under = 0; if (isLive()) { const ck = liveClock(), pts = standings(ck.week), ids = rosterFor(ck.week).map(p => p.uid), order = ids.slice().sort((a, b) => (pts[a] || 0) - (pts[b] || 0)), i = order.indexOf(LIVE.uid); under = i > -1 ? catchUpGold(ids.length, i) : 0; }
+  let under = 0; if (isLive()) { const ck = liveClock(), pts = standings(ck.week), ids = rosterFor(ck.week).map(p => p.uid); under = catchUpFor(LIVE.uid, pts, ids); }
   const cb = CASTLE_INCOME[(S.castle || 1) - 1], ct = S.castle || 1, row = (img, l, v, c = "") => `<div class="trs${c}"><img alt="" src="${img}"><b>${v}</b><span>${l}</span></div>`, tot = baseIncome(curDayNo()) + cb + under;
   return head(null, "Treasury", "What you have and what tomorrow brings") + `<div class="body"><div class="trgrid">
     ${row("icons/ui/gold.webp", "gold to spend now", avail(), " big")}${reserved() ? row("icons/ui/allies.webp", "promised in offers and bids", reserved()) : ""}
@@ -713,13 +774,12 @@ function daySheet() {
   const ord = n => n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th");
   const track = `<div class="daytrack">${[1, 2, 3, 4, 5, 6, 7].map(d => `<span class="dt${d < DAY ? " done" : d === DAY ? " now" : ""}"><b>${d}</b><small>${d === 7 ? "Final" : "Day"}</small></span>`).join("")}</div>`;
   const repCard = lastD && mine
-    ? `<div class="sec tight"><h3>Last battle · Day ${lastD.day}</h3><div class="rsum"><b>${mine.place === 1 ? (lastD.team ? "Victory, together" : "Victory") : ord(mine.place) + " of " + lastD.results.length}</b><span>${mine.points} pts · <i class="coin"></i> +${lastD.gold[me] != null ? lastD.gold[me] : (mine.gold || 0)}g</span></div><div class="row"><button class="btn small wood" data-act="rep">Open full report</button><button class="btn small" data-act="rwatch" data-v="${lastId}">Watch replay</button></div></div>`
+    ? `<div class="sec tight"><h3>Last battle · Day ${lastD.day}</h3><div class="rsum"><b>${mine.place === 1 ? (lastD.team ? "Victory, together" : "Victory") : ord(mine.place) + " of " + lastD.results.length}</b><span>${mine.points} pts · <i class="coin"></i> ${signedGold(lastD.gold[me] ?? mine.gold ?? 0)}g</span></div><div class="row"><button class="btn small wood" data-act="rep">Open full report</button><button class="btn small" data-act="rwatch" data-v="${lastId}">Watch replay</button></div></div>`
     : `<div class="sec tight"><h3>Battle chronicle</h3><p class="muted">${isLive() ? firstBattleNote() : "No practice battle fought yet. Seal your orders to fight tonight's battle."}</p></div>`;
   const tw = typeof twistStripHTML === "function" && contractsOn() ? `<div class="sec tight"><h3>Today's twist</h3>${twistStripHTML()}</div>` : "";
   return head(null, `Day ${DAY} of 7`, "War chronicle & battle countdown") + `<div class="body">
     <div class="sec tight"><h3>War progress</h3>${track}<div class="stats"><div class="stat"><b>⏳ ${left}</b><span>${autoStartOn() ? "until deadline" : "until orders lock"}${isLive() ? ` (${lockLabel(LIVE.config)})` : ""}</span></div><div class="stat"><b>${S.locked ? "✓ Sealed" : "Not sealed"}</b><span>${S.locked ? "orders locked in" : "seal before lock"}</span></div></div>${autoStartOn() && mine ? `<p class="muted">${autoStartNote(LIVE.config)}</p>` : ""}</div>
     ${tw}
     ${repCard}
-    ${testSkipHTML()}
     ${abar(`<button class="btn ${S.locked ? "wood" : "wax"}" data-act="open" data-v="seal">${S.locked ? "Review sealed orders" : "Review & Seal Orders"}</button>`)}</div>`;
 }

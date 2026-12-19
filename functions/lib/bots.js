@@ -87,117 +87,6 @@ async function setBots(db, gameId, want, { now = Date.now(), removeId = null } =
   return { bots: target, humans, seats };
 }
 
-// Rotate & translate a lord's placed pieces from their old castle seat to their new castle seat on the resized map.
-function remapPlace(place, walls, oldCastle, newCastle, oldN, newN, newZone, wallTilesFn) {
-  const a0 = Math.atan2((oldN - 1) / 2 - oldCastle[0], (oldN - 1) / 2 - oldCastle[1]);
-  const a1 = Math.atan2((newN - 1) / 2 - newCastle[0], (newN - 1) / 2 - newCastle[1]);
-  const da = a1 - a0, ca = Math.cos(da), sa = Math.sin(da);
-  const zoneCoords = [...newZone].map(k => k.split(",").map(Number));
-  const wallById = Object.fromEntries((walls || []).map(w => [w.id, w]));
-  const used = new Set(), newPlace = {}, tileMap = {};
-  const entries = Object.entries(place || {}).sort((a, b) => {
-    const aw = wallById[a[1]] ? 0 : String(a[1]).startsWith("b-") ? 1 : 2;
-    const bw = wallById[b[1]] ? 0 : String(b[1]).startsWith("b-") ? 1 : 2;
-    return aw - bw || (a[0] < b[0] ? -1 : 1);
-  });
-  for (const [oldKey, ref] of entries) {
-    const [r, c] = oldKey.split(",").map(Number);
-    if (!Number.isFinite(r) || !Number.isFinite(c)) continue;
-    const dr0 = r - oldCastle[0], dc0 = c - oldCastle[1];
-    const ir = Math.round(newCastle[0] + dr0 * ca - dc0 * sa);
-    const ic = Math.round(newCastle[1] + dr0 * sa + dc0 * ca);
-    const w = wallById[ref];
-    const dist = (a, b) => (a - ir) * (a - ir) + (b - ic) * (b - ic);
-    if (w) {
-      const fits = (nr, nc, dir) => !used.has(`${nr},${nc}`) && wallTilesFn(nr, nc, dir).every(([x, y]) => newZone.has(`${x},${y}`));
-      let chosen = null;
-      if (fits(ir, ic, w.dir)) chosen = [ir, ic, w.dir];
-      else {
-        const alt = w.dir === "h" ? "v" : "h";
-        const sorted = zoneCoords.slice().sort((p, q) => dist(p[0], p[1]) - dist(q[0], q[1]));
-        for (const [nr, nc] of sorted) {
-          if (fits(nr, nc, w.dir)) { chosen = [nr, nc, w.dir]; break; }
-          if (fits(nr, nc, alt)) { chosen = [nr, nc, alt]; break; }
-        }
-      }
-      if (chosen) {
-        const nk = `${chosen[0]},${chosen[1]}`;
-        w.dir = chosen[2];
-        newPlace[nk] = ref;
-        used.add(nk);
-        tileMap[oldKey] = chosen;
-      }
-      continue;
-    }
-    let chosen;
-    if (newZone.has(`${ir},${ic}`) && !used.has(`${ir},${ic}`)) chosen = [ir, ic];
-    else {
-      let best = null, bestD = Infinity;
-      for (const [nr, nc] of zoneCoords) {
-        if (used.has(`${nr},${nc}`)) continue;
-        const d = dist(nr, nc);
-        if (d < bestD) { bestD = d; best = [nr, nc]; }
-      }
-      chosen = best;
-    }
-    if (chosen) {
-      const nk = `${chosen[0]},${chosen[1]}`;
-      newPlace[nk] = ref;
-      used.add(nk);
-      tileMap[oldKey] = chosen;
-    }
-  }
-  return { place: newPlace, tileMap };
-}
-
-function remapPieces(pieces, tileMap, oldCastle, newCastle, oldN, newN, newZone, wallTiles) {
-  if (!Array.isArray(pieces)) return pieces;
-  const a0 = Math.atan2((oldN - 1) / 2 - oldCastle[0], (oldN - 1) / 2 - oldCastle[1]);
-  const a1 = Math.atan2((newN - 1) / 2 - newCastle[0], (newN - 1) / 2 - newCastle[1]);
-  const da = a1 - a0, ca = Math.cos(da), sa = Math.sin(da);
-  const zoneCoords = [...newZone].map(k => k.split(",").map(Number));
-  const used = new Set();
-  return pieces.map(pc => {
-    const key = `${pc.r},${pc.c}`;
-    const mapped = tileMap[key];
-    if (mapped) {
-      used.add(`${mapped[0]},${mapped[1]}`);
-      return Object.assign({}, pc, { r: mapped[0], c: mapped[1], ...(pc.kind === "wall" && mapped[2] ? { dir: mapped[2] } : {}) });
-    }
-    const dr0 = pc.r - oldCastle[0], dc0 = pc.c - oldCastle[1];
-    const ir = Math.round(newCastle[0] + dr0 * ca - dc0 * sa);
-    const ic = Math.round(newCastle[1] + dr0 * sa + dc0 * ca);
-    if (pc.kind === "wall" && wallTiles) {
-      const fits = (nr, nc, dir) => !used.has(`${nr},${nc}`) && wallTiles(nr, nc, dir).every(([x, y]) => newZone.has(`${x},${y}`));
-      const alt = pc.dir === "h" ? "v" : "h";
-      let chosen = fits(ir, ic, pc.dir) ? [ir, ic, pc.dir] : null;
-      if (!chosen) {
-        const sorted = zoneCoords.slice().sort((p, q) => ((p[0] - ir) * (p[0] - ir) + (p[1] - ic) * (p[1] - ic)) - ((q[0] - ir) * (q[0] - ir) + (q[1] - ic) * (q[1] - ic)));
-        for (const [nr, nc] of sorted) {
-          if (fits(nr, nc, pc.dir)) { chosen = [nr, nc, pc.dir]; break; }
-          if (fits(nr, nc, alt)) { chosen = [nr, nc, alt]; break; }
-        }
-      }
-      if (chosen) {
-        used.add(`${chosen[0]},${chosen[1]}`);
-        return Object.assign({}, pc, { r: chosen[0], c: chosen[1], dir: chosen[2] });
-      }
-    }
-    let chosen = newZone.has(`${ir},${ic}`) && !used.has(`${ir},${ic}`) ? [ir, ic] : null;
-    if (!chosen) {
-      let best = null, bestD = Infinity;
-      for (const [nr, nc] of zoneCoords) {
-        if (used.has(`${nr},${nc}`)) continue;
-        const d = (nr - ir) * (nr - ir) + (nc - ic) * (nc - ic);
-        if (d < bestD) { bestD = d; best = [nr, nc]; }
-      }
-      chosen = best || zoneCoords[0] || [newCastle[0], newCastle[1]];
-    }
-    used.add(`${chosen[0]},${chosen[1]}`);
-    return Object.assign({}, pc, { r: chosen[0], c: chosen[1] });
-  });
-}
-
 function averageHeroLevel(W, curRoster, week, planDay) {
   const wHeroState = g().get("wHeroState");
   if (!curRoster.length) return 1;
@@ -260,7 +149,8 @@ async function expandWar(db, gameId, targetSeats, { now = Date.now() } = {}) {
   const mapV2For = g().get("mapV2For");
   const seatLayout = g().get("seatLayout");
   const zoneFor = g().get("zoneFor");
-  const wallTiles = g().get("wallTiles");
+  const remapPlanningState = g().get("remapPlanningState");
+  const remapSavedOrder = g().get("remapSavedOrder");
 
   const W = await loadWorld(gameRef, cfg, planDay);
   const week = wWeekOf(W, planDay);
@@ -301,39 +191,19 @@ async function expandWar(db, gameId, targetSeats, { now = Date.now() } = {}) {
   for (const { i, pRef, stSnap, ordSnap } of reads) {
     const oldCastle = L0.castles[i], newCastle = L1.castles[i];
     const newZone = zoneFor(newCastle, L1.N, L1.castles, L1.v2);
-    let tileMap = {};
+    const move = [oldCastle, L0.N, newCastle, L1.N, newZone];
     if (stSnap.exists) {
       const st = plain(stSnap.data());
-      const res = remapPlace(st.place || {}, st.walls || [], oldCastle, newCastle, L0.N, L1.N, newZone, wallTiles);
-      st.place = res.place;
-      st.placeCastle = newCastle.slice();
-      st.placeN = L1.N;
-      tileMap = res.tileMap;
+      remapPlanningState(st, ...move);
       st.mapRev = (st.mapRev || 0) + 1;
-      if (st.daySnap && st.daySnap.place) {
-        const snapRes = remapPlace(st.daySnap.place, st.daySnap.walls || [], oldCastle, newCastle, L0.N, L1.N, newZone, wallTiles);
-        st.daySnap.place = snapRes.place;
-      }
-      if (st.sealedSnap && Array.isArray(st.sealedSnap.pieces)) {
-        st.sealedSnap.pieces = remapPieces(st.sealedSnap.pieces, tileMap, oldCastle, newCastle, L0.N, L1.N, newZone, wallTiles);
-        st.sealedSnap.castle = newCastle.slice();
-        st.sealedSnap.mapN = L1.N;
-      }
-      batch.set(pRef.collection("private").doc("state"), st);
+      if (st.daySnap) st.daySnap.mapRev = st.mapRev;
+      batch.update(pRef.collection("private").doc("state"), st, { lastUpdateTime: stSnap.updateTime });
     }
-    if (ordSnap.exists) {
+    if (ordSnap.exists && (ordSnap.get("war") || 1) === war) {
       const ord = plain(ordSnap.data());
-      if ((ord.war || 1) === war) {
-        if (Array.isArray(ord.pieces)) ord.pieces = remapPieces(ord.pieces, tileMap, oldCastle, newCastle, L0.N, L1.N, newZone, wallTiles);
-        if (ord.sealedPlan && Array.isArray(ord.sealedPlan.pieces)) {
-          ord.sealedPlan.pieces = remapPieces(ord.sealedPlan.pieces, tileMap, oldCastle, newCastle, L0.N, L1.N, newZone, wallTiles);
-          ord.sealedPlan.castle = newCastle.slice();
-          ord.sealedPlan.mapN = L1.N;
-        }
-        ord.castle = newCastle.slice();
-        ord.mapN = L1.N;
-        batch.set(pRef.collection("orders").doc(planDay), ord);
-      }
+      remapSavedOrder(ord, ...move);
+      remapSavedOrder(ord.sealedPlan, ...move);
+      batch.update(pRef.collection("orders").doc(planDay), ord, { lastUpdateTime: ordSnap.updateTime });
     }
   }
 

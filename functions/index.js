@@ -23,7 +23,7 @@ const { resolveDue, resolveAllDue, checkEarlyAutoStart, explainNotDue, fightMiss
 const { setBots, expandWar, claimBotSeat } = require("./lib/bots");
 const { endWarNow, deleteGame, leaveGame, cleanBrokenWars } = require("./lib/wars");
 const { diplomacyAction } = require("./lib/diplomacy");
-const { isAdminAuth, listAllWars, getWarDetail, broadcastPush, listAnnouncements, saveAnnouncement, deleteAnnouncement, sendAnnouncementPush, publishDueAnnouncements } = require("./lib/admin");
+const { isAdminAuth, listAllWars, getWarDetail, checkWarAction, listAnnouncements, saveAnnouncement, deleteAnnouncement, sendAnnouncementPush, publishDueAnnouncements } = require("./lib/admin");
 const { REGION, TRIGGER_REGION } = require("./region");
 
 initializeApp();
@@ -116,10 +116,33 @@ exports.testSkipDay = onCall(async request => {
   catch (e) { console.error("testSkipDay", gameId, e); throw new HttpsError("internal", "The battle could not be fought: " + ((e && e.message) || "error")); }
 });
 
+// A code preview needs no membership write. Return aggregate availability only,
+// never an account ID, a roster or any private player data.
+exports.previewInvite = onCall(async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
+  const code = String(request.data?.code || "");
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(code)) throw new HttpsError("invalid-argument", "Check the invitation code.");
+  const db = getFirestore(), invite = await db.collection("invites").doc(code).get();
+  const missing = new HttpsError("not-found", "This invitation has expired. Ask the host for a new code.");
+  if (!invite.exists) throw missing;
+  const ref = db.collection("games").doc(invite.get("gameId")), uid = request.auth.uid;
+  const [game, ban, member] = await Promise.all([ref.get(), ref.collection("banned").doc(uid).get(), ref.collection("members").doc(uid).get()]);
+  if (!game.exists || game.get("inviteCode") !== code) throw missing;
+  if (ban.exists) throw new HttpsError("permission-denied", "This account cannot join that group.");
+  const cfg = game.data(), players = await ref.collection("players").get(), capacity = cfg.maxPlayers || 8;
+  const active = players.docs.filter(d => !d.get("left") && !d.get("pending"));
+  const people = active.filter(d => !d.get("bot")).length, free = Math.max(0, capacity - people);
+  const lobby = !!cfg.lobby && (!cfg.lobbyEnds || cfg.lobbyEnds > Date.now());
+  const roster = cfg.roster?.war === (cfg.war || 1) && !lobby ? cfg.roster.uids : null;
+  const bots = active.filter(d => d.get("bot") && (!roster || roster.includes(d.id))).length;
+  return { gameId: ref.id, member: member.exists, host: players.docs.find(d => d.id === cfg.host)?.get("nick") || "A friend",
+    war: cfg.war || 1, tz: cfg.tz, lockHour: cfg.lockHour, autoStart: !!cfg.autoStart, lobby, lobbyEnds: cfg.lobbyEnds || null, capacity, people, free, bots: roster ? bots : Math.min(free, bots) };
+});
+
 exports.reassignSeat = onCall(async request => {
   const gameId = await hostOnly(request), { fromUid, toUid } = request.data || {}; // fromUid: the seat (the lord as listed in the game)
   if (typeof fromUid !== "string" || typeof toUid !== "string" || !fromUid || !toUid || fromUid === toUid) throw new HttpsError("invalid-argument", "Choose the lord and their new account.");
-  try { await reassignSeat(getFirestore(), gameId, fromUid, toUid); return { ok: true }; }
+  try { await reassignSeat(getFirestore(), gameId, fromUid, toUid, request.data); return { ok: true }; }
   catch (e) { throw new HttpsError("failed-precondition", (e && e.message) || "Could not move the seat."); }
 });
 
@@ -190,59 +213,51 @@ function adminOnly(request) {
 
 exports.adminListWars = onCall(async request => {
   adminOnly(request);
-  return listAllWars(getFirestore(), getAuth()).catch(warErr("adminListWars", "all"));
+  return listAllWars(getFirestore(), request.data || {}).catch(warErr("adminListWars", "all"));
 });
 
 exports.adminWarDetail = onCall(async request => {
   adminOnly(request);
   const gameId = String((request.data && request.data.gameId) || "");
   if (!/^[A-Za-z0-9_-]{6,64}$/.test(gameId)) throw new HttpsError("invalid-argument", "Which game?");
-  return getWarDetail(getFirestore(), getAuth(), gameId).catch(warErr("adminWarDetail", gameId));
+  return getWarDetail(getFirestore(), getAuth(), gameId, request.data.contacts === true).catch(warErr("adminWarDetail", gameId));
 });
 
 exports.adminEndWar = onCall(async request => {
   adminOnly(request);
-  const gameId = String((request.data && request.data.gameId) || "");
-  if (!/^[A-Za-z0-9_-]{6,64}$/.test(gameId)) throw new HttpsError("invalid-argument", "Which game?");
+  const gameId = await checkWarAction(getFirestore(), request.data || {}, "END").catch(warErr("adminEndWar", "review"));
   return endWarNow(getFirestore(), gameId).catch(warErr("adminEndWar", gameId));
 });
 
 exports.adminDeleteWar = onCall(async request => {
   adminOnly(request);
-  const gameId = String((request.data && request.data.gameId) || "");
-  if (!/^[A-Za-z0-9_-]{6,64}$/.test(gameId)) throw new HttpsError("invalid-argument", "Which game?");
-  if (!request.data || request.data.confirm !== "DELETE") throw new HttpsError("invalid-argument", "Deleting needs confirming.");
+  const gameId = await checkWarAction(getFirestore(), request.data || {}, "DELETE").catch(warErr("adminDeleteWar", "review"));
   return deleteGame(getFirestore(), gameId).catch(warErr("adminDeleteWar", gameId));
 });
 
 exports.adminBroadcastPush = onCall(async request => {
   adminOnly(request);
-  const d = request.data || {};
-  const title = String(d.title || "").trim().slice(0, 120);
-  const body = String(d.body || "").trim().slice(0, 300);
-  const tag = String(d.tag || "announcement").trim().slice(0, 40) || "announcement";
-  if (!title || !body) throw new HttpsError("invalid-argument", "Title and message are required.");
-  return broadcastPush(getFirestore(), send, { title, body, tag, link: "/" }).catch(warErr("adminBroadcastPush", tag));
+  throw new HttpsError("failed-precondition", "Review and send pushes from a live announcement.");
 });
 
 exports.adminListAnnouncements = onCall(async request => {
   adminOnly(request);
-  return listAnnouncements(getFirestore()).catch(warErr("adminListAnnouncements", "all"));
+  return listAnnouncements(getFirestore(), request.data || {}).catch(warErr("adminListAnnouncements", "all"));
 });
 
 exports.adminSaveAnnouncement = onCall(async request => {
   adminOnly(request);
-  return saveAnnouncement(getFirestore(), send, request.auth, request.data || {}).catch(warErr("adminSaveAnnouncement", "save"));
+  return saveAnnouncement(getFirestore(), send, request.data || {}).catch(warErr("adminSaveAnnouncement", "save"));
 });
 
 exports.adminDeleteAnnouncement = onCall(async request => {
   adminOnly(request);
   const id = String((request.data && request.data.id) || "");
-  return deleteAnnouncement(getFirestore(), id).catch(warErr("adminDeleteAnnouncement", id));
+  return deleteAnnouncement(getFirestore(), request.data || {}).catch(warErr("adminDeleteAnnouncement", id));
 });
 
 exports.adminSendAnnouncementPush = onCall(async request => {
   adminOnly(request);
   const d = request.data || {}, id = String(d.id || "");
-  return sendAnnouncementPush(getFirestore(), send, id, d).catch(warErr("adminSendAnnouncementPush", id));
+  return sendAnnouncementPush(getFirestore(), send, d).catch(warErr("adminSendAnnouncementPush", id));
 });

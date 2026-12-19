@@ -21,7 +21,7 @@ function hashString(s) {
 function battleOutcome(res) {
   const noName = o => { const c = Object.assign({}, o); delete c.name; return c; };
   return { results: res.results.map(noName), order: res.order, duration: res.duration, team: res.team, lvl: res.lvl, pairsEnd: res.pairsEnd, feudsNew: res.feudsNew, trapsUsed: res.trapsUsed,
-    awards: res.awards, ultCast: res.ultCast, rapier: res.rapier, rapierEnd: res.rapierEnd, tel: Object.assign({}, res.tel, { players: res.tel.players.map(noName) }) };
+    awards: res.awards, ultCast: res.ultCast, rapiers: res.rapiers, tel: Object.assign({}, res.tel, { players: res.tel.players.map(noName) }) };
 }
 const battleHash = res => hashString(stableStringify(battleOutcome(res)));
 // What a replay shows: every frame and event of a full (not fast) run. Catches drift the outcome alone could hide.

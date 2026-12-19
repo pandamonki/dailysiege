@@ -16,7 +16,7 @@ rules_version = '2';
 //   games/{g}/battles/{day}                  results                     server writes, members read
 //   games/{g}/diplomacy/{docId}              alliance houses & offers    server writes, public or visibleTo members read
 //   feedback/{id}                            Ideas & Fixes board         signed-in read/create/vote, admins triage/delete
-//   announcements/{id}                       in-game announcements       server writes, signed-in read
+//   announcements/{id}                       in-game announcements       server writes, signed-in read of live notices
 //
 // Cloud Functions use the Admin SDK, which bypasses these rules.
 
@@ -278,9 +278,9 @@ service cloud.firestore {
 
     // ---- announcements ----
     // Admin-managed in-game announcement popups. Written only by Cloud Functions (Admin SDK);
-    // contains no secrets or PII, readable by any signed-in player.
+    // Only live notices are public to players. Admin reads drafts through a restricted callable.
     match /announcements/{id} {
-      allow read: if signedIn();
+      allow read: if signedIn() && resource.data.active == true;
       allow write: if false;
     }
   }

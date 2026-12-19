@@ -1,5 +1,4 @@
 // Boot: build the practice lobby, load state, size the map, start the loop
-setupPractice();
 initState();
 
 
@@ -14,3 +13,5 @@ requestAnimationFrame(loop);
 connectLive();
 { const b = typeof fbInitialBoard === "function" ? fbInitialBoard() : null; if (b) open("feedback", b); else open("title"); }
 appBootDone();
+
+window.addEventListener("popstate", handleGameBack);

@@ -29,6 +29,24 @@ test("the same saved game always gives the same battle, and fighting does not al
   assert.equal(a.day, 1); assert.equal(a.week, D1); assert.equal(a.results.length, 4);
 });
 
+test("a stored human plan cannot field seven or repeat one soldier in multiple waves", () => {
+  const W = world(ids), plan = W.players.a.plans[D1];
+  const layout = sim.get("seatLayout")(ids.length, sim.get("mapV2For")(D1));
+  const i = sim.get("wRoster")(W, D1).findIndex(p => p.uid === "a");
+  const zone = sim.get("zoneFor")(layout.castles[i], layout.N, layout.castles, layout.v2);
+  const soldier = id => ({ kind: "unit", type: "footman", id });
+  plan.pieces = [...zone].slice(0, 7).map((key, n) => {
+    const [r, c] = key.split(",").map(Number);
+    return { ...soldier("u" + n), r, c };
+  });
+  plan.waves = [["u0", "a", "b"], ["a", "c", "d", "e"]].map(names => ({ units: names.map(soldier) }));
+  const before = J(plan);
+  const accepted = buildBattleInputs(W, D1).plans.find(p => p.pid === "a");
+  assert.equal(accepted.pieces.filter(p => p.kind === "unit").length, 6);
+  assert.deepEqual(J(accepted.waves.map(w => w.units.map(u => u.id))), [["a", "b"], ["c", "d"]]);
+  assert.deepEqual(plan, before);
+});
+
 test("until 12 Nov 2026 only sealed orders are fought; a lord with none gets marked stand-in orders with their chosen hero", () => {
   const OLD = "2026-11-02", W = world(["a", "b"]); W.config.startDate = OLD; ids.forEach(id => { W.players[id].state.week = OLD; W.players[id].plans = Object.fromEntries(Object.entries(W.players[id].plans).map(([, v]) => [OLD, v])); });
   W.players.c.plans[OLD] = { ...world(ids).players.c.plans[D1], sealed: false }; // c drafted but did not seal
@@ -254,7 +272,7 @@ test("seats are shuffled for wars from SEAT_SHUFFLE_FROM: same lords, a fair dra
   assert.notDeepEqual(other, after, "a new war draws again");
 });
 
-test("breakV2: an alliance disbanded in yesterday's orders ends today, and is still in force for the battle it was disbanded in", () => {
+test("an alliance disbanded in yesterday's orders ends today, and is still in force for the battle it was disbanded in", () => {
   const wActivePairs = sim.get("wActivePairs"), wCarriedPairs = sim.get("wCarriedPairs"), D0 = "2026-11-25", D1 = addDays(D0, 1), D2 = addDays(D0, 2);
   const W = { config: { tz: "UTC", lockHour: 20, startDate: D0, maxPlayers: 8 }, players: {}, battles: {
     [D0]: { week: D0, pairsEnd: ["a|b", "c|d"], inputs: { plans: [{ pid: "a", breaks: ["b"] }, { pid: "b", breaks: [] }, { pid: "c", breaks: [] }, { pid: "d", breaks: [] }] } },
@@ -262,14 +280,13 @@ test("breakV2: an alliance disbanded in yesterday's orders ends today, and is st
   assert.deepEqual(J(wCarriedPairs(W, D1)), ["a|b", "c|d"]); // as they stood at the end of day 1
   assert.deepEqual(J(wActivePairs(W, D1)), ["c|d"]); // a disbanded them in day 1's orders: ended for day 2
   assert.deepEqual(J(wActivePairs(W, D2)), ["c|d"]);
-  sim.run('BREAK_V2_FROM = "2099-01-01"'); assert.deepEqual(J(wActivePairs(W, D1)), ["a|b", "c|d"]); sim.run('BREAK_V2_FROM = "2026-11-25"'); // before the rule, a break was immediate and never carried
 });
 
-test("breakV2: today's own breaks no longer end a carried alliance (it ends tomorrow)", () => {
+test("departing allies still fight together tonight", () => {
   const resolve = sim.get("resolveAlliances"), mk = (pid, breaks) => ({ pid, name: pid, breaks, offers: {}, replies: {}, terms: {}, pbetray: {}, auto: false });
-  const run = delayBreak => { const plans = [mk("a", ["b"]), mk("b", []), mk("c", []), mk("d", [])]; const r = resolve(plans, { persist: ["a|b"], final: false, prevDay: 1, feuds: [], blocMax: 4, v2: true, delayBreak }); return J(r.pairs); };
-  assert.deepEqual(run(false), []); // the old rule: broken at the start of the battle
-  assert.deepEqual(run(true), [["a", "b"]]); // breakV2: they still fight together tonight
+  const plans = [mk("a", ["b"]), mk("b", []), mk("c", []), mk("d", [])];
+  const r = resolve(plans, { persist: ["a|b"], final: false, prevDay: 1, feuds: [], blocMax: 4, v2: true });
+  assert.deepEqual(J(r.pairs), [["a", "b"]]);
 });
 
 test("betrayV2: betraying the whole alliance plants every bomb at the same moment", () => {

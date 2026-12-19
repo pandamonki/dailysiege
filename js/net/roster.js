@@ -28,16 +28,22 @@ const heroState = (uid, week, dayKey) => wHeroState(LIVE, uid, week, dayKey);
 const carriedPairs = dayKey => wCarriedPairs(LIVE, dayKey);
 const activePairs = dayKey => wActivePairs(LIVE, dayKey); // the alliances in force for that day (disbanded ones have ended)
 const feudsBefore = (dayKey, week) => wFeudsBefore(LIVE, dayKey, week);
-// what a player earns after battle `dayKey`: base pay, spoils from kills, and the catch-up for the bottom 30% of the board
-function incomeFor(uid, week, dayKey) {
-  const b = LIVE.battles[dayKey], pts = standingsThrough(week, dayKey), ids = rosterFor(week).map(p => p.uid);
-  const order = ids.slice().sort((x, y) => (pts[x] || 0) - (pts[y] || 0)), idx = order.indexOf(uid);
-  const spoils = (b && b.gold && b.gold[uid]) || 0, catchUp = idx > -1 ? catchUpGold(order.length, idx) : 0;
-  const pl = LIVE.players[uid], plan = pl && latestPlan(pl, dayKey, true), castle = CASTLE_INCOME[Math.max(0, Math.min(2, ((plan && plan.castleTier) || 1) - 1))];
-  const base = baseIncome(weekdayOf(dayKey));
-  return { base, castle, spoils, catchUp, total: base + castle + spoils + catchUp };
+function catchUpFor(uid, pts, ids) {
+  const rank = rankMap(pts, ids)[uid];
+  return rank ? catchUpGold(ids.length, ids.length - rank) : 0;
 }
-const standingsThrough = (week, dayKey) => standings(week, dayKey);
+// Replays and rollover use the same seats, castle tier and settled ledger, even after a map expansion.
+function incomeFor(uid, week, dayKey) {
+  const b = LIVE.battles[dayKey], plans = b?.inputs?.plans;
+  const ids = plans ? plans.map(p => p.pid) : rosterFor(week).map(p => p.uid);
+  const plan = plans ? plans.find(p => p.pid === uid) : LIVE.players[uid] && latestPlan(LIVE.players[uid], dayKey, true);
+  const base = baseIncome(b ? b.day : weekdayOf(dayKey)), castle = CASTLE_INCOME[(plan?.castleTier || 1) - 1];
+  const spoils = b?.gold?.[uid] || 0, catchUp = b ? catchUpFor(uid, standings(week, dayKey), ids) : 0;
+  const dowry = (b?.transfers || []).reduce((g, t) => g + (t.to === uid ? t.gold : 0) - (t.from === uid ? t.gold : 0), 0);
+  const hires = Object.values(b?.mercs || {}).reduce((g, h) => g + (h.pid === uid ? h.gold : 0), 0);
+  const settlement = spoils + catchUp + dowry - hires;
+  return { base, castle, spoils, catchUp, dowry, hires, settlement, total: base + castle + settlement };
+}
 function freshLiveState(ck) {
   return { war: LIVE.config.war || 1, week: ck.week, day: ck.planDay, gold: startGold(ck.dayNo), cls: "warrior", ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {},
     triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] }, owned: [], slots: SLOT_START, traps: [], place: defaultPlace([]),
@@ -48,7 +54,9 @@ function freshLiveState(ck) {
 }
 function mySnapshot() {
   const pieces = myPieces();
+  // Tomorrow can be sealed before tonight settles. Keep the missing battles with this inventory.
+  const inventoryPending = Object.keys(S.paid || {}).filter(d => d < S.day && S.paid[d] === 1).sort();
   ensureDip();
   return { formation: S.formation !== false, ultArm: planUlt(), shellAt: S.shellAt, blessing: planBless(), items: (S.items || []).slice(), castleTier: S.castle || 1, banner: S.banner, ...pactPlan(), cls: S.cls, ranks: S.ranks, tree: S.tree, picks: S.picks, triggers: S.triggers, gear: S.gear, defences: S.defences, unitUp: Object.assign({}, S.unitUp || {}), stance: S.stance, prio: S.prio, gprio: S.gprio, waves: garrisonPlan(), rules: S.rules, pieces, castle: CASTLE ? CASTLE.slice() : null, mapN: N,
-    targets: S.lists.hostile.slice(), offers: Object.assign({}, S.offers), replies: Object.assign({}, S.replies), terms: S.terms, bids: Object.assign({}, S.bids), bets: Object.assign({}, S.bets), tmode: S.strategy.mode, heading: S.strategy.heading, armyPlan: S.strategy.plan || "conquest", fallback: S.strategy.fallback || "none", front: S.strategy.front || "assault", temper: S.strategy.temper || "steady", ...(S.contract ? { contract: S.contract } : {}), sealed: !!S.locked, ...(!S.locked && S.sealedSnap ? { sealedPlan: S.sealedSnap } : {}) };
+    targets: S.lists.hostile.slice(), offers: Object.assign({}, S.offers), replies: Object.assign({}, S.replies), terms: S.terms, bids: Object.assign({}, S.bids), bets: Object.assign({}, S.bets), tmode: S.strategy.mode, heading: S.strategy.heading, armyPlan: S.strategy.plan || "conquest", fallback: S.strategy.fallback || "none", front: S.strategy.front || "assault", temper: S.strategy.temper || "steady", ...(S.contract ? { contract: S.contract } : {}), ...(inventoryPending.length ? { inventoryPending } : {}), sealed: !!S.locked, ...(!S.locked && S.sealedSnap ? { sealedPlan: S.sealedSnap } : {}) };
 }

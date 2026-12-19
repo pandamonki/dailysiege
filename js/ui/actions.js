@@ -11,37 +11,30 @@ const A = {
   battle: () => { if (isLive() && (LIVE.readOnly || !S)) return; sheet = null; startBattle(); }, // in the friends game this is a rehearsal: my orders against what I know of my rivals
   titlemenu: () => { menuOrigin = "title"; sheet = { type: "title", tab: "menu" }; },
   titleback: () => { sheet = { type: "title" }; },
-  menuback: () => { if (menuOrigin === "title") sheet = { type: "title", tab: "menu" }; else open("menu"); },
-  testmenu: () => { sheet = { type: "title", tab: "test" }; },
+  menuback: () => menuBack(),
+  reviewclean: () => { sheet.cleanup = !sheet.cleanup; },
+  testmenu: () => openSheet("title", { tab: "test" }),
   testgo: () => { PRACTICE_PICKED = true; if (gameMode !== "practice") setMode("practice"); sheet = null; render(); },
-  testnext: () => { if (gameMode !== "practice") setMode("practice"); A.nextday(); sheet = null; render(); },
+  testnext: () => { PRACTICE_PICKED = true; if (gameMode !== "practice") setMode("practice"); A.nextday(); sheet = null; render(); },
   playgo: () => { if (LIVE.db && LIVE.uid && LIVE.players && LIVE.players[LIVE.uid] && LIVE.config) { if (gameMode !== "friends") setMode("friends"); if (isLive() || inLobby()) { menuOrigin = "menu"; sheet = null; render(); return; } } open("game"); },
   copyinvite: () => { const u = GAME_URL(); const fb = () => toast("Copy this link: " + u); try { navigator.clipboard.writeText(u).then(() => toast("Invite link copied."), fb); } catch (e) { fb(); } },
   copycode: () => { const c = GAME_CODE(); if (!c) return; const fb = () => toast("War code: " + c); try { navigator.clipboard.writeText(c).then(() => toast("War code copied: " + c), fb); } catch (e) { fb(); } },
   mode: v => { setMode(v); sheet = null; },
-  startgame: () => {
-    const field = id => document.querySelector("#sheet #" + id);
-    return createGame(+field("lockhour").value, +field("lobbyclose").value, field("lobbyallyvis").value === "1", !!field("lobbyautostart")?.checked);
-  },
+  waropen: page => openWarPanel(page),
+  warselect: id => { if (id === warGroupId()) { if (lobbyOpen(LIVE.config) && LIVE.players[LIVE.uid]) A.playgo(); else openSheet("game"); } else openWarPanel("switch", { target: id }); },
+  warreview: op => warReview(op),
+  warconfirm: () => confirmWarAction(),
+  warcancel: () => { if (!sheet.saving) { if (sheet.parentSheet) menuBack(); else close(); } },
+  warrefresh: () => loadWarAccounts(sheet),
+  wardiscard: () => { if (!sheet.saving) { sheet.draft = JSON.parse(sheet.initial); sheet.warn = false; } },
+  warbanner: () => { if (isLive() && canBanner()) openSheet("castle", { tab: "banner" }); },
+  warreport: day => { if (LIVE.battles[day]) openSheet("report", { id: day }); },
   lobbyhero: () => { showHeroPick(() => { save(); renderLobby(); }); },
   lobbyban: () => { sheet = { type: "castle", tab: "banner", lobby: true }; },
   lobbydone: () => { if (S.ob === 3) S.ob = 0; sheet = null; renderLobby(); },
-  lobbysave: () => saveLobbySettings(false),
-  lobbybegin: () => {
-    // Keep the form intact through confirmation so Begin saves the choices on screen.
-    const button = document.querySelector('#lobby [data-act="lobbybegin"]');
-    if (!LIVE.beginConfirm) { LIVE.beginConfirm = true; button.classList.add("sure"); button.textContent = beginConfirmLabel; return; }
-    return saveLobbySettings(true);
-  },
-  restartgame: () => { if (!sheet.rconfirm) { sheet.rconfirm = true; return; } restartGame(); },
-  expandwar: async () => {
-    const selEl = document.getElementById("expandseats");
-    const seats = selEl ? +selEl.value : 0;
-    if (!seats || seats > MAX_LORDS) return;
-    if (!sheet || sheet.econfirm !== seats) { if (sheet) sheet.econfirm = seats; return; }
-    sheet.econfirm = null;
-    if (window.DS && DS.expandWar) await DS.expandWar(seats);
-  },
+  lobbysave: () => saveWarSetup(),
+  lobbybegin: () => saveWarSetup(true),
+  expandwar: () => warReview("expand"),
   claimbot: async () => {
     if (!window.DS || !DS.claimBotSeat) return;
     const nEl = document.getElementById("mynick"), rEl = document.getElementById("myreal");
@@ -64,10 +57,13 @@ const A = {
   pwainstall: () => { if (PWA.hasPrompt()) { PWA.install(); return; } open("install"); },
   savename: () => { saveName(); return false; },
   register: () => { registerMe(); },
-  lobbyedit: () => { LIVE.lobbyEdit = true; renderLobby(); document.getElementById("lobby")?.scrollTo({ top: 0 }); },
-  lobbyback: () => { LIVE.lobbyEdit = false; delete NAME_DRAFT.mynick; delete NAME_DRAFT.myreal; renderLobby(); },
-  cfgsave: () => saveConfig({ lockHour: +document.getElementById("cfghour").value, nextClose: +((document.getElementById("cfgnext") || {}).value || 0) }),
-  cfgtz: () => saveConfig({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" }),
+  lobbyedit: () => { if (!inLobby()) setMode("friends"); if (inLobby()) { sheet = null; editLobby(); } },
+  lobbyback: () => {
+    if (LIVE.registering) return;
+    finishLobbyEdit(true);
+    if (LIVE.players[LIVE.uid]?.pending) { setMode("practice"); sheet = { type: "game" }; }
+    else renderLobby();
+  },
   watchday: v => { watchLiveBattle(v); },
   lab: () => { if (!isLive()) open("lab"); },
   balredo: () => { BAL_RPT = null; }, // the balance report: work everything out again
@@ -98,54 +94,103 @@ const A = {
   zall: () => { if (replay) { replay.auto = false; replay.camLock = null; updateReplayUI(); } flyTo(W / 2, W / 2, 0); },
   zhome: () => { if (replay && !replay.reel) { replay.follow = null; replay.auto = true; replay.camLock = null; replay.camMode = null; autoCam(); updateReplayUI(); return; } home(); }, // in a replay the home button follows your hero again
   cancel: () => { sel = null; PLACE_Q = []; WALL_BUILD = null; },
-  trainunit: id => { const u = findUnit(id); S.phase = "muster"; sel = null; sheet = { type: "castle", tab: "garrison", grp: "army", upk: u && UNIT_UPGRADES[u.type] ? u.type : UNIT_UP_KEYS[0] }; }, // the unit strip's Upgrades button: open Upgrades on that unit type
-  opencastle: (v, k) => { S.phase = "muster"; sel = null; WALL_BUILD = null; sheet = { type: "castle", tab: v, grp: v === "recruit" ? "army" : "base" }; if (v === "armoury") sheet.tab = "keep"; if (k) sheet.dsel = k; }, // k: a tower to open on, from its Upgrade button
+  trainunit: id => {
+    const u = findUnit(id);
+    S.phase = "muster"; sel = null;
+    const upk = u && UNIT_UPGRADES[u.type] ? u.type : UNIT_UP_KEYS[0];
+    if (sheet?.tab === "deployment") {
+      clearDeployChoice();
+      sheet = { ...sheet, tab: "garrison", upk };
+    } else sheet = { type: "castle", tab: "garrison", grp: "army", upk };
+  },
+  opencastle: (v, k) => { S.phase = "muster"; sel = null; WALL_BUILD = null; sheet = { type: "castle", tab: v, grp: ["recruit", "garrison", "deployment"].includes(v) ? "army" : "base" }; if (v === "armoury") sheet.tab = "keep"; if (k) sheet.dsel = k; }, // k: a tower to open on, from its Upgrade button
   openhero: v => { S.phase = "muster"; sel = null; open("champ", "champ"); if (v === "items" || v === "abilities" || v === "stats") sheet.tab = v; },
   rhero: (v, k) => { sheet = { type: "rhero", id: v, tab: k === "items" ? "items" : "abilities" }; },
   openorders: v => { S.phase = "orders"; sel = null; ensureDip(); sheet = { type: "orders", grp: v === "alli" ? "alli" : "ord" }; },
   wizard: () => { const at = wizStartStep(); sheet = null; render(); setTimeout(() => startWizard(true, at), 100); },
   ulti: () => { S.phase = "orders"; ensureDip(); sheet = { type: "orders", tab: "rituals", grp: "ord" }; },
   upick: v => { sheet.pick = v; },
-  csel: v => { sheet.csel = v; }, tsel: v => { sheet.tsel = v; }, upk: v => { sheet.upk = v; }, dsel: v => { sheet.dsel = v; sheet.tpick = null; }, tpick: v => { sheet.tpick = v; }, rkit: v => { const o = sheet.rkit || (sheet.rkit = {}); if (v === "*") { const ids = (reportData(sheet.id || (isLive() ? latestBattleKey() : "practice")) || { results: [] }).results.map(r => r.pid), all = ids.every(k => o[k]); ids.forEach(k => { o[k] = !all; }); } else o[v] = !o[v]; }, ish: v => { sheet.ish = v; sheet.ipg = null; }, ipg: v => { sheet.ipg = +v; },
+  upk: v => { sheet.upk = v; }, dsel: v => { sheet.dsel = v; sheet.tpick = null; }, tpick: v => { sheet.tpick = v; }, rkit: v => { const o = sheet.rkit || (sheet.rkit = {}); if (v === "*") { const ids = (reportData(sheet.id || (isLive() ? latestBattleKey() : "practice")) || { results: [] }).results.map(r => r.pid), all = ids.every(k => o[k]); ids.forEach(k => { o[k] = !all; }); } else o[v] = !o[v]; }, ish: v => { sheet.ish = v; sheet.ipg = null; }, ipg: v => { sheet.ipg = +v; },
   ultarm: () => { S.ultArm = !S.ultArm; },
   bless: v => { S.bless = v || null; },
-  ctab: v => { sheet.tab = v; sheet.keep = false; },
+  ctab: v => { if (sheet.tab === "deployment") clearDeployChoice(); sheet.tab = v; sheet.keep = false; },
   pick: v => { sel = sel === v ? null : v; },
-  move: v => { psel = null; if (inGarrison(v)) { if (fieldCount() >= S.slots) { toast("Your field supply is full."); return; } unGarrison(v); } sel = v; sheet = null; toast("Tap a glowing tile."); },
-  usellask: id => { if (!findUnit(id)) return; sheet = { type: "sellunit", id, prev: sheet && sheet.type !== "sellunit" ? sheet : null }; },
+  move: v => { if (armyLocked()) return; psel = null; if (inGarrison(v) && fieldCount() >= FIELD_MAX) { toast(FIELD_FULL); return; } sel = v; sheet = null; toast("Tap a glowing tile."); },
+  usellask: id => { if (armyLocked() || !findUnit(id)) return; sheet = { type: "sellunit", id, prev: sheet && sheet.type !== "sellunit" ? sheet : null }; },
   usellno: () => { sheet = (sheet && sheet.prev) || null; },
-  usell: id => { const u = findUnit(id); if (!u) return; const full = isSameDayUnit(u), price = unitSellPrice(u); S.sells = (S.sells || 0) + 1; const k = placedAt(id); if (k) delete S.place[k]; unGarrison(id); S.owned = S.owned.filter(x => x.id !== id); S.gold += price; const prev = sheet && sheet.prev; sheet = prev && prev.type === "castle" ? prev : (sheet && sheet.type === "castle" ? sheet : null); if (sheet && sheet.tsel === id) sheet.tsel = null; if (psel && psel.t === "unit" && psel.id === id) psel = null; toast(`${UNITS[u.type].name} ${full ? "refunded" : "sold"} for ${price}g.`); },
-  resetplanask: () => { if (!S || S.locked || !hasPlanChanges()) return; sheet = { type: "resetplan" }; },
+  usell: id => { const u = findUnit(id); if (armyLocked() || !u) return; const full = isSameDayUnit(u), price = unitSellPrice(u); S.sells = (S.sells || 0) + 1; const k = placedAt(id); if (k) delete S.place[k]; unGarrison(id); if (S.uorders) delete S.uorders[id]; S.owned = S.owned.filter(x => x.id !== id); S.gold += price; const prev = sheet && sheet.prev; sheet = prev && prev.type === "castle" ? prev : (sheet && sheet.type === "castle" ? sheet : null); if (sheet && sheet.tsel === id) sheet.tsel = null; if (psel && psel.t === "unit" && psel.id === id) psel = null; toast(`${UNITS[u.type].name} ${full ? "refunded" : "sold"} for ${price}g.`); },
+  resetplanask: () => {
+    if (!S || S.locked || !hasPlanChanges()) return;
+    sheet = { type: "resetplan", start: S.daySnap };
+  },
   resetplan: () => {
-    if (!S || S.locked || !S.daySnap || S.daySnap._tag !== planDayTag()) return;
-    const keep = {};
-    SNAP_SKIP.forEach(k => { if (S[k] !== undefined) keep[k] = S[k]; });
-    keep.sells = (S.sells || 0) + 1;
-    const restored = JSON.parse(JSON.stringify(S.daySnap)); delete restored._tag; delete restored._v;
-    Object.keys(S).forEach(k => delete S[k]);
-    Object.assign(S, restored, keep);
-    S.locked = false;
+    if (sheet?.type === "resetplan" && sheet.start !== S?.daySnap) {
+      sheet = null;
+      return toast("Your plan changed. Review it before resetting.");
+    }
+    if (!S || S.locked || !hasPlanChanges()) return;
+    if (isLive()) {
+      // A partial start must never erase progress from a completed battle.
+      // A full opening pack may legitimately have swapped an item for a gift.
+      const start = S.daySnap;
+      const previous = S.day !== S.week && (LIVE.battles[addDays(S.day, -1)]?.inputs?.plans?.find(p => p.pid === LIVE.uid)
+        || wPlanSource(LIVE, LIVE.players[LIVE.uid], S.day, false)?.plan);
+      if (!keepsBattleUpgrades(start, previous) ||
+          (start.items.length < ITEM_SLOTS && S.items.some(k => !itemBoughtToday(k) && !start.items.includes(k)))) {
+        sheet = null;
+        return toast("The saved start is missing earlier progress. Nothing was reset.");
+      }
+    }
+    if (liveReserved() && S.daySnap.gold < reserved(S.daySnap)) return toast("Reset would leave too little gold for your alliance dowry.");
+    restorePlan(S.daySnap);
     sanitizePlace(); ensureDip();
-    sel = null; psel = null; WALL_BUILD = null; sheet = null;
+    sel = null; psel = null; WALL_BUILD = null; PLACE_Q = []; sheet = null;
     if (isLive()) queueSave(true);
     toast("Plan reset to the start of today's planning phase.");
   },
-  bench: v => { const k = placedAt(v); if (k) delete S.place[k]; if (!sheet || sheet.type !== "castle") sheet = null; },
-  deploy: (v, k) => { { const cu = findUnit(v); if (cu && UNITS[cu.type].cool && cu.cool > 0) { toast(`${UNITS[cu.type].name} is recharging for ${cu.cool} more day${cu.cool > 1 ? "s" : ""}.`); return; } }
-    { const [r0, c0] = k.split(",").map(Number), wl0 = findWall(v); if (wl0 && !wallFree(r0, c0, wl0.dir, v)) { toast("That tile isn't free."); return; } if (wl0 && !routeOpen(k, v)) { toast(NO_BLOCK); return; } }
-    if (inGarrison(v)) { if (fieldCount() >= S.slots) { toast("Your field supply is full."); return; } unGarrison(v); }
-    const old = placedAt(v); if (old) delete S.place[old]; S.place[k] = v; sheet = null; },
-  cls: v => { if (v === S.cls) return; if (isLive()) { toast("Your hero is fixed for this war."); return; } S.cls = v; S.ranks = { a1: 0, a2: 0, a3: 0, ult: 0 }; S.tree = emptyTree(); S.picks = {}; toast(`${CLASSES[v].name} chosen. Skill points refunded.`); },
+  bench: v => { if (armyLocked()) return; if (findUnit(v)) { const reason = reserveUnit(v); if (reason) return toast(reason); } else { const k = placedAt(v); if (k) delete S.place[k]; } if (!sheet || sheet.type !== "castle") sheet = null; },
+  deploy: (v, k) => {
+    if (armyLocked()) return;
+    if (findUnit(v)) {
+      const err = moveSoldier(v, "f:" + k);
+      if (err) toast(err); else sheet = null;
+      return;
+    }
+    const [r, c] = k.split(",").map(Number), wall = findWall(v);
+    if (wall && !wallFree(r, c, wall.dir, v)) return toast("That tile isn't free.");
+    if (wall && !routeOpen(k, v)) return toast(NO_BLOCK);
+    if (!zoneSet.has(k) || (S.place[k] && S.place[k] !== v) || wallRefAt(r, c, v)) return toast("That tile isn't free.");
+    const old = placedAt(v); if (old) delete S.place[old]; S.place[k] = v; sheet = null;
+  },
+  cls: v => {
+    if (v === S.cls) return;
+    if (isLive()) { toast("Your hero is fixed for this war."); return; }
+    S.cls = v; S.ranks = { a1: 0, a2: 0, a3: 0, ult: 0 }; S.tree = emptyTree(); S.picks = {};
+    // A new practice hero cannot inherit the previous class's skills on reset.
+    if (S.daySnap) Object.assign(S.daySnap, planSnapshot({ ranks: S.ranks, tree: S.tree, picks: S.picks }));
+    toast(`${CLASSES[v].name} chosen. Skill points refunded.`);
+  },
   rank: (_, k) => { if (canRank(k)) S.ranks[k] = (S.ranks[k] || 0) + 1; },
   choose: (v, k) => { S.picks[k] = v; },
-  buy: k => { const u = UNITS[k]; if (avail() < u.cost || supplyFull() || ctNow() < UNIT_TIER[k]) return; ensureGarrison(); const toGar = fieldCount() >= S.slots; if (toGar && garrisonCount() >= garrisonCap()) { toast(supplyV2Now() && wavesOpen() < WAVE_COUNT ? "Your field is full. Unlock a reinforcement wave for more soldiers." : "Your field supply and garrison are full."); return; } S.gold -= u.cost; const id = "u" + idc++; S.owned.push({ id, type: k, hp: 1, boughtDay: planDayTag() }); if (toGar) { toGarrison(id); sel = null; toast(`${u.name} recruited into your garrison.`); } else { sel = id; sheet = null; toast(`${u.name} recruited. Tap a glowing tile.`); } },
-  unitup: k => { S.unitUp = S.unitUp || {}; const cur = unitUpTier(S.unitUp, k), def = cur < 2 ? unitUpDef(k, cur + 1) : null; if (!def || ctNow() < def.tier || avail() < def.cost) return; S.gold -= def.cost; S.unitUp[k] = cur + 1; toast(`${UNITS[k].name}: ${def.name} unlocked!`); },
-  wunlock: () => { if (S.locked) { toast("Draft new orders to change your army."); return; } ensureGarrison(); const c = waveUnlockCost(); if (!supplyV2Now() || c == null) return; if (avail() < c) { toast("Not enough gold."); return; } S.gold -= c; S.wavesOpen = wavesOpen() + 1; toast(`Wave ${S.wavesOpen} unlocked: ${WAVE_SLOTS} more soldiers can march out later in the battle.`); },
-  slot: () => { if (supplyV2Now()) return; const c = slotCost(S.slots); if (avail() >= c && S.slots < SLOT_MAX) { S.gold -= c; S.slots++; } },
+  buy: k => {
+    if (armyLocked() || !UNIT_UP_KEYS.includes(k) || supplyFull() || formationIssue()) return;
+    const u = UNITS[k], inWave = fieldCount() >= FIELD_MAX, dest = inWave && firstWavePlace();
+    if (avail() < u.cost || ctNow() < UNIT_TIER[k] || (inWave && !dest)) return;
+    let id;
+    do { id = "u" + idc++; } while (findUnit(id));
+    S.owned.push({ id, type: k, hp: 1, boughtDay: planDayTag() });
+    if (inWave) {
+      const err = moveSoldier(id, dest);
+      if (err) { S.owned.pop(); return toast(err); }
+      sel = null; toast(`${u.name} recruited into Wave ${Number(dest.split(":")[1]) + 1}.`);
+    } else { sel = id; sheet = null; toast(`${u.name} recruited. Tap a glowing tile.`); }
+    S.gold -= u.cost;
+  },
+  unitup: k => { if (armyLocked()) return; S.unitUp = S.unitUp || {}; const cur = unitUpTier(S.unitUp, k), def = cur < 2 ? unitUpDef(k, cur + 1) : null; if (!def || ctNow() < def.tier || avail() < def.cost) return; S.gold -= def.cost; S.unitUp[k] = cur + 1; toast(`${UNITS[k].name}: ${def.name} unlocked!`); },
   trap: k => { const t = TRAPS[k]; if (avail() < t.cost) return; if (!trapRoom(k)) { toast(`You can own ${k === "tower" ? TOWER_CAP + " towers" : TRAP_CAP + " traps"}. Sell one first.`); return; } S.gold -= t.cost; const id = "t" + idc++; S.traps.push({ id, type: k }); sel = id; sheet = null; toast(`${t.name} bought. Tap a glowing tile.`); },
   help: () => { sheet.help = !sheet.help; },
   shop: () => { open("castle"); sheet.tab = "shop"; },
-  gdone: () => { if (S.ob === 1) { S.ob = 2; sheet = null; showHeroPick(() => { A.obnext(); render(); }); } else sheet = null; },
+  gdone: () => { if (S.ob === 1) { S.ob = 2; sheet = null; showHeroPick(() => { A.obnext(); render(); }); } else if (sheet?.parentSheet) menuBack(); else sheet = null; },
   obnext: () => { if (inLobby()) { S.ob = 0; sheet = null; save(); renderLobby(); render(false); const l = document.getElementById("lobby"); if (l) { l.scrollTo({ top: 0 }); }
       toast("Now set your name, army colour and coat of arms, then tap Register."); return; }
     S.ob = 3; open("castle"); sheet.tab = "banner"; },
@@ -156,30 +201,55 @@ const A = {
   newgame: () => { if (!sheet.confirm) { sheet.confirm = true; return; }
     if (gameMode === "friends" && S && S.week) LIVE_S = S;
     try { localStorage.setItem("lastbanner.pday", "1"); localStorage.setItem("lastbanner.mode", "practice"); } catch (e) {}
-    gameMode = "practice"; PRACTICE_S = newPlayerState(); LASTP = null; PRAC_BET = []; reportBack = null; mode = "plan"; replay = null; sel = null;
+    PRACTICE_PICKED = true; gameMode = "practice"; PRACTICE_S = newPlayerState(); LASTP = null; reportBack = null; mode = "plan"; replay = null; sel = null;
     enterPractice(); home(); sheet = null; render(); setTimeout(() => startWizard(true), 300); toast("A new game begins on day 1."); },
   nextday: () => { if (isLive()) return; if (DAY >= 7) { S.pWarEnd = true; sheet = null; openWarEnd(true); return; }
-    const inc = baseIncome(DAY) + CASTLE_INCOME[ctNow() - 1] + ((LASTP && LASTP.gold && LASTP.gold.you) || 0);
-    if (LASTP && LASTP.santaKill && LASTP.santaKill.pid === "you" && LASTP.santaKill.item && ITEMS[LASTP.santaKill.item]) {
-      const skIt = LASTP.santaKill.item;
-      if (S.items.length < ITEM_SLOTS && !S.items.includes(skIt)) S.items.push(skIt);
-      else S.gold += itemCost(skIt);
+    const startingGold = S.gold;
+    S.gold += baseIncome(DAY) + CASTLE_INCOME[ctNow() - 1] + ((LASTP && LASTP.gold && LASTP.gold.you) || 0);
+    if (LASTP) {
+      (LASTP.transfers || []).forEach(t => { if (t.from === "you") S.gold -= t.gold; if (t.to === "you") S.gold += t.gold; });
+      payRapierTransfers(S, "you", LASTP.rapiers || []);
+      if (LASTP.santaKill && LASTP.santaKill.pid === "you" && ITEMS[LASTP.santaKill.item]) paySantaGift(S, LASTP.santaKill.item);
+      S.pairs = pairsAfterDepartures(LASTP.pairsEnd, LASTP.plans);
+      S.feuds = Array.from(new Set((S.feuds || []).concat(LASTP.feudsNew || [])));
     }
-    if (LASTP) { if ((LASTP.ults || []).includes("you")) S.ultLast = DAY; if (LASTP.blessed) S.blessDone = DAY; } S.ultArm = false; S.contract = null; S.gold += inc; S.gain = inc; if (LASTP && LASTP.mercs) { ensureDip(); S.mercHist[DAY] = LASTP.mercs; Object.values(LASTP.mercs).forEach(h => { if (h.pid === "you") S.gold -= h.gold; }); } S.bids = {}; { const mg = lvlV2Now() ? MIN_GAIN_V2 : MIN_GAIN, g = LASTP && LASTP.gain && LASTP.gain.you != null ? LASTP.gain.you : mg; S.lvl = Math.min(Math.max(MAX_HERO_LVL, heroMaxLvl(heroV3Now(), lvlV2Now())), (S.lvl || DAY) + Math.max(mg, g)); S.xp = (LASTP && LASTP.xp && LASTP.xp.you) || 0; } DAY++; pickReset(); S.locked = false; S.phase = "muster"; S.offers = Object.fromEntries(Object.entries(S.offers || {}).filter(([, o]) => o.day === DAY - 1)); S.replies = {}; S.owned.forEach(u => { u.hp = 1; });
+    S.bets = {}; S.livePacts = []; S.liveDip = []; S.pactAct = {}; S.pactWhen = {}; S.pactAll = null; S.pactAsk = null;
+    if (LASTP) {
+      if ((LASTP.ults || []).includes("you")) S.ultLast = DAY;
+      if (LASTP.blessed) S.blessDone = DAY;
+      if (LASTP.mercs) {
+        ensureDip(); S.mercHist[DAY] = LASTP.mercs;
+        Object.values(LASTP.mercs).forEach(h => { if (h.pid === "you") S.gold -= h.gold; });
+      }
+    }
+    S.ultArm = false; S.bless = null; S.contract = null; S.bids = {}; S.itemBought = {}; S.gain = S.gold - startingGold;
+    { const mg = lvlV2Now() ? MIN_GAIN_V2 : MIN_GAIN, g = LASTP && LASTP.gain && LASTP.gain.you != null ? LASTP.gain.you : mg; S.lvl = Math.min(Math.max(MAX_HERO_LVL, heroMaxLvl(heroV3Now(), lvlV2Now())), (S.lvl || DAY) + Math.max(mg, g)); S.xp = (LASTP && LASTP.xp && LASTP.xp.you) || 0; } DAY++; pickReset(); S.locked = false; S.phase = "muster"; S.offers = Object.fromEntries(Object.entries(S.offers || {}).filter(([, o]) => o.day === DAY - 1)); S.replies = {}; S.owned.forEach(u => { u.hp = 1; });
     S.owned.forEach(u => { if (UNITS[u.type].cool) { if (placedAt(u.id)) { u.cool = UNITS[u.type].cool; delete S.place[placedAt(u.id)]; } else u.cool = Math.max(0, (u.cool || 0) - 1); } });
     LASTP = null;
     try { localStorage.setItem("lastbanner.pday", String(DAY)); } catch (e) {}
     setupPractice(); ensureDaySnap(true);
-    toast(`Day ${DAY}. +${inc} gold.`); sheet = null; },
+    toast(`Day ${DAY}. ${S.gain >= 0 ? "+" : ""}${S.gain} gold.`); sheet = null; },
   castleup: () => { const nx = CASTLE_TIERS[ctNow()]; if (nx && avail() >= nx.cost) { S.gold -= nx.cost; S.castle = ctNow() + 1; toast(`${nx.name} raised. Daily income is now ${baseIncome(curDayNo()) + CASTLE_INCOME[ctNow() - 1]} gold.`); } },
-  spinpick: k => { const sp = S.spin; if (!sp || !sp.offer.includes(k)) return; if (S.items.length >= ITEM_SLOTS) { sheet.pend = k; return; } S.items.push(k); if (S.daySnap && S.daySnap._tag === planDayTag() && !(S.daySnap.items || []).includes(k)) { S.daySnap.items = (S.daySnap.items || []).concat(k); } toast(`${ITEMS[k].name} added to your hero.`); endSpin(); },
-  spinrep: j => { const sp = S.spin, k = sheet && sheet.pend; if (!sp || !k || !S.items.includes(j)) return; S.items = S.items.filter(x => x !== j); const refund = itemRefund(j); if (S.itemBought) delete S.itemBought[j]; S.gold += refund; S.items.push(k); if (S.daySnap && S.daySnap._tag === planDayTag()) { S.daySnap.items = (S.daySnap.items || []).filter(x => x !== j).concat(k); S.daySnap.gold = (S.daySnap.gold || 0) + refund; } toast(`${ITEMS[k].name} replaces ${ITEMS[j].name}.`); endSpin(); },
+  spinpick: k => {
+    const sp = S.spin; if (!sp || !sp.offer.includes(k)) return;
+    if (S.items.includes(k)) { toast("You already own that item. Pick another gift."); return; }
+    if (S.items.length >= ITEM_SLOTS) { sheet.pend = k; return; }
+    S.items.push(k); keepGiftOnReset(k);
+    toast(`${ITEMS[k].name} added to your hero.`); endSpin();
+  },
+  spinrep: j => {
+    const sp = S.spin, k = sheet && sheet.pend; if (!sp || !sp.offer.includes(k) || S.items.includes(k) || !S.items.includes(j)) return;
+    S.items = S.items.filter(x => x !== j); S.gold += itemRefund(j);
+    if (S.itemBought) delete S.itemBought[j];
+    S.items.push(k); keepGiftOnReset(k, j);
+    toast(`${ITEMS[k].name} replaces ${ITEMS[j].name}.`); endSpin();
+  },
   spinno: () => { if (sheet) sheet.pend = null; },
   spinopen: () => spinOpen(),
   spinroll: () => { if (sheet && sheet.type === "spin" && S.spin && !S.spin.rolled) sheet.stage = "spin"; },
   spinstop: () => { if (!sheet || sheet.type !== "spin" || !S.spin || S.spin.rolled) return; S.spin.rolled = true; sheet.t0 = Date.now(); setTimeout(() => { if (sheet && sheet.type === "spin") render(); }, REEL_SETTLE * 1000 + 60); }, // the reels slow and land; then redraw once so the item buttons work
   spinsel: v => { if (sheet && sheet.type === "spin" && S.spin && S.spin.offer.includes(v)) sheet.sel = v; },
-  spingold: () => { if (!S.spin || S.items.length < ITEM_SLOTS) return; S.gold += SPIN_GOLD; if (S.daySnap && S.daySnap._tag === planDayTag()) S.daySnap.gold = (S.daySnap.gold || 0) + SPIN_GOLD; toast(`+${SPIN_GOLD} gold.`); endSpin(); },
+  spingold: () => { if (!spinGoldAvailable()) return; S.gold += SPIN_GOLD; for (const snap of planBackups()) snap.gold += SPIN_GOLD; toast(`+${SPIN_GOLD} gold.`); endSpin(); },
   wallbuy: v => { const n = Math.max(1, Math.min(+v || 1, wallLimit(ctNow()) - S.walls.length, Math.floor(avail() / WALL_COST))); if (S.walls.length >= wallLimit(ctNow()) || avail() < WALL_COST) return; const ids = [];
     for (let i = 0; i < n; i++) { S.gold -= WALL_COST; const id = "w" + idc++; S.walls.push({ id, dir: "h", boughtDay: planDayTag() }); ids.push(id); }
     sel = ids.shift(); PLACE_Q = ids; sheet = null; toast(n > 1 ? `${n} walls built. Tap a glowing tile for each one in turn.` : "Wall built. Tap a glowing tile to place it. Tap it afterwards to turn it."); },
@@ -203,18 +273,26 @@ const A = {
       const who = takenColours()[k]; if (who) { toast(`${TEAM_COLOR_NAMES[k] || "That colour"} is taken by ${who}.`); return; }
       S.banner = { ...(S.banner || defaultBanner()), c1: k }; MY_COLOR = k; save(); renderLobby(); return; }
     S.banner = { ...(S.banner || defaultBanner()), [v]: k === "seat" ? null : k }; },
-  pall: v => { ensureDip(); if (v === "on") { S.pactAll = betrayDefault(); S.pactAsk = null; carriedPartners().forEach(id => { S.pactAct[id] = "betray"; S.pactWhen[id] = S.pactAll; }); } else { S.pactAll = null; carriedPartners().forEach(id => { S.pactAct[id] = "keep"; }); } }, // betray the whole alliance
-  pact: (v, k) => { ensureDip(); S.pactAll = null; if (v === "break" && breakV2Now() && S.pactAct[k] !== "break") { S.pactAsk = k; return; } S.pactAsk = null; // disbanding asks "are you sure?" first
-    S.pactAct[k] = v; if (v === "keep" || (v === "break" && breakV2Now())) S.lists.hostile = S.lists.hostile.filter(x => x !== k); if (v === "betray") S.pactWhen[k] = S.pactWhen[k] || betrayDefault(); },
-  pactyes: (v, k) => { ensureDip(); S.pactAct[k] = "break"; S.pactAsk = null; S.lists.hostile = S.lists.hostile.filter(x => x !== k); },
+  pall: v => { ensureDip(); S.pactAsk = null; S.pactAll = v === "on" ? betrayDefault() : null;
+    const ids = carriedPartners();
+    ids.forEach(id => { S.pactAct[id] = S.pactAll ? "betray" : "keep"; if (S.pactAll) S.pactWhen[id] = S.pactAll; });
+    if (!S.pactAll) S.lists.hostile = S.lists.hostile.filter(x => !ids.includes(x)); },
+  pact: (v, k) => { ensureDip();
+    if (v === "break") { S.pactAsk = S.pactAct[k] === "break" ? null : k; return; }
+    S.pactAsk = null; S.pactAll = null;
+    carriedPartners().forEach(id => { if (S.pactAct[id] === "break") S.pactAct[id] = "keep"; });
+    S.pactAct[k] = v; if (v === "keep") S.lists.hostile = S.lists.hostile.filter(x => x !== k); if (v === "betray") S.pactWhen[k] = S.pactWhen[k] || betrayDefault(); },
+  pactyes: () => { ensureDip(); S.pactAsk = null; S.pactAll = null;
+    const ids = carriedPartners(); ids.forEach(id => { S.pactAct[id] = "break"; });
+    S.lists.hostile = S.lists.hostile.filter(x => !ids.includes(x)); },
   pactno: () => { S.pactAsk = null; },
   bcopy: () => { const t = window.__bcheck || ""; try { navigator.clipboard.writeText(t).then(() => toast("Copied. Paste it into your message."), () => toast("Couldn't copy. Take a screenshot instead.")); } catch (e) { toast("Couldn't copy. Take a screenshot instead."); } },
   gpage: v => { sheet.pg = (sheet.pg || 0) + (+v); },
   gch: v => { const first = S && S.ob === 1, list = guidePages("book").filter(p => !first || p.ch === "basics"); sheet.pg = Math.max(0, list.findIndex(p => p.ch === v)); },
   rep: () => { reportBack = isLive() ? latestBattleKey() : (LASTP ? "practice" : null); open("report", reportBack || undefined); },
   dayrep: v => { openReportFor(v); },
-  rwatch: v => { if (v && v !== "practice") { try { localStorage.setItem(seenKey(), v); } catch (e) {} } reportBack = v; if (v === "practice") withPrepNote(startBattle); else watchLiveBattle(v, "play"); },
-  rreelm: v => { if (v && v !== "practice") { try { localStorage.setItem(seenKey(), v); } catch (e) {} } reportBack = v; if (v === "practice") withPrepNote(() => { startBattle(); startReel(false); }); else watchLiveBattle(v, "reel"); },
+  rwatch: v => { if (v && v !== "practice") { try { localStorage.setItem(seenKey(), v); } catch (e) {} } reportBack = v; if (v === "practice") withPrepNote(() => startBattle("play")); else watchLiveBattle(v, "play"); },
+  rreelm: v => { if (v && v !== "practice") { try { localStorage.setItem(seenKey(), v); } catch (e) {} } reportBack = v; if (v === "practice") withPrepNote(() => startBattle("reel")); else watchLiveBattle(v, "reel"); },
   rshare: v => { shareDay(v); return false; },
   rsb: () => { sheet.sb = !sheet.sb; }, rday: v => { sheet.id = v; sheet.insp = null; }, rinsp: v => { sheet.insp = v; }, rinspx: () => { sheet.insp = null; },
   rclose: () => { reportBack = null; sheet = null; if (typeof WAR_VIEW !== "undefined" && WAR_VIEW && !WAR_REEL) { endPrevView(); return; } if (typeof finishHeldRollover === "function") finishHeldRollover(); }, // the finished war's day 7 report goes on to the war results
@@ -230,6 +308,9 @@ const A = {
   dipgold: v => { ensureDip(); const cur = S.dipGold || 0, next = stepGold(cur, +v); if (next > avail()) { toast("Not enough free gold."); return; } S.dipGold = next; },
   dippropose: async (_, k) => { ensureDip(); const gold = Math.min(S.dipGold || 0, avail()), r = RIVALS.find(x => x.id === k); if (!r) return;
     if (isLive() && window.DS && DS.diplomacy) {
+      // Live promises stand even if this draft never replaces the sealed plan.
+      const standing = gold && standingStart();
+      if (standing && gold > standing.gold - reserved(standing)) return toast("Seal your changes before offering that much gold.");
       const res = await DS.diplomacy({ action: "propose", targetUid: k, gold });
       if (!res) return;
       S.dipGold = 0;
@@ -273,8 +354,25 @@ const A = {
   idismiss: () => { sheet = null; },
   opentoday: () => { S.phase = "orders"; sel = null; ensureDip(); sheet = { type: "orders", grp: "ord", tab: "contracts" }; },
   twistpop: () => { TWIST_POP = !TWIST_POP; if (S) S.twSeen = planDayKey(); },
-  sealgo: v => { sel = null; if (["strategy", "contracts", "alliances", "rituals"].includes(v)) { S.phase = "orders"; ensureDip(); sheet = { type: "orders", grp: v === "alliances" ? "alli" : "ord", tab: v }; }
-    else if (v === "hero") open("champ", "champ"); else if (v === "deploy") sheet = { type: "castle", tab: "deployment", grp: "army" }; else if (v === "castle") sheet = { type: "castle", tab: "keep", grp: "base" }; else if (v === "camp") sheet = { type: "camp" }; else if (v === "map") { S.phase = "muster"; sheet = null; } },
+  sealgo: v => {
+    sel = null;
+    if (v === "map") { S.phase = "muster"; sheet = null; return; }
+    const visit = (type, extras = {}) => {
+      if (sheet?.type === "seal") openSheet(type, extras);
+      else sheet = { type, ...extras };
+    };
+    if (["strategy", "contracts", "alliances", "rituals"].includes(v)) {
+      S.phase = "orders"; ensureDip(); visit("orders", { grp: v === "alliances" ? "alli" : "ord", tab: v });
+    } else if (v === "hero") visit("champ", { id: "champ" });
+    else if (v === "deploy" || v === "recruit") { S.phase = "muster"; visit("castle", { tab: v === "deploy" ? "deployment" : "recruit", grp: "army" }); }
+    else if (v === "castle") visit("castle", { tab: "keep", grp: "base" });
+    else if (v === "camp") visit("camp", { tab: "mercs" });
+  },
+  placepiece: v => {
+    if (S.locked || isLive() && LIVE.readOnly) return;
+    const id = unplaced().find(p => v === "hero" ? p === "champ" : p !== "champ" && !findUnit(p));
+    if (id) { S.phase = "muster"; WALL_BUILD = null; A.move(id); }
+  },
   cxpick: v => { if (S.locked || (isLive() && LIVE.readOnly)) return; S.contract = v && myOffers().includes(v) ? v : null; if (S.contract) toast("Contract taken. Seal your orders to keep it."); },
   opencamp: () => { if (typeof markTavernOpenSeen === "function") markTavernOpenSeen(); sel = null; sheet = { type: "camp", tab: "betting" }; },
   santafocus: () => { if (typeof markSantaEventSeen === "function") markSantaEventSeen(); sel = null; sheet = null; psel = { t: "santa" }; const z = Math.max(cam.z, 1.35); camTarget = { x: MID - vw / 2 / z, y: MID - vh * .45 / z, z }; },
@@ -348,10 +446,10 @@ const A = {
   tmin: (v, k) => { S.terms[k].min = stepGold(S.terms[k].min, +v); },
   ogold: (v, k) => { const o = S.offers[k]; if (!o || o.day !== planDayKey()) { toast("Already sent. The dowry is locked."); return; } const next = stepGold(o.gold, +v); if (next - o.gold > avail()) { toast("Not enough free gold."); return; } o.gold = next; },
   uorder: (v, k) => { if (v === "army") delete S.uorders[k]; else S.uorders[k] = v; sheet = null; },
-  seal: () => { if (!targetsReady()) { toast("Pick at least one target first (Strategy)."); return; } sel = null; if (isLive()) return sealLiveOrders(); S.locked = true; noteSealed(); },
+  seal: () => { const issue = formationIssue(); if (issue) { toast(issue); return; } if (!targetsReady()) { toast("Pick at least one target first (Strategy)."); return; } sel = null; if (isLive()) return sealLiveOrders(); S.locked = true; noteSealed(); },
   unseal: () => { S.locked = false; },
   copy: () => { const txt = planJSON(); try { navigator.clipboard.writeText(txt).then(() => toast("Plan copied."), selectPlan); } catch (e) { selectPlan(); } },
-  reset: () => { if (isLive()) return; S = freshState(); ensureDip(); sel = null; sheet = null; toast("Back to the example setup."); },
+  reset: () => { if (isLive()) return; S = freshState(); sanitizePlace(); ensureDip(); ensureDaySnap(true); sel = null; sheet = null; toast("Back to the example setup."); },
   fbcompose: () => { if (!sheet || sheet.type !== "feedback") return; sheet.compose = !sheet.compose; },
   fbsubmit: async () => {
     if (!sheet || sheet.type !== "feedback" || !window.DS || typeof DS.addFeedback !== "function") return;
@@ -405,104 +503,28 @@ const A = {
     open("game");
   },
   fbretry: () => { if (window.DS && typeof DS.retryFeedback === "function") DS.retryFeedback(); },
-  admrefresh: () => { if (window.DS && DS.adminLoadWars) DS.adminLoadWars(); },
-  admwar: v => { if (!v) return; sheet = { type: "admin", warId: v }; if (window.DS && DS.adminLoadWar) DS.adminLoadWar(v); },
-  admrefreshwar: v => { if (v && window.DS && DS.adminLoadWar) DS.adminLoadWar(v); },
-  admback: () => { sheet = { type: "admin" }; },
-  admend: async v => {
-    if (!sheet || sheet.type !== "admin" || !v) return;
-    if (sheet.endArm !== v) { sheet.endArm = v; sheet.delArm = null; return; }
-    sheet.endArm = null;
-    if (window.DS && DS.adminEndWar) await DS.adminEndWar(v);
-  },
-  admdel: async v => {
-    if (!sheet || sheet.type !== "admin" || !v) return;
-    if (sheet.delArm !== v) { sheet.delArm = v; sheet.endArm = null; return; }
-    sheet.delArm = null;
-    if (window.DS && DS.adminDeleteWar) {
-      const ok = await DS.adminDeleteWar(v);
-      if (ok && sheet && sheet.type === "admin") { sheet = { type: "admin" }; render(); }
-    }
-  },
-  admtavernpush: async () => {
-    if (!sheet || sheet.type !== "admin") return;
-    if (!sheet.pushArm) { sheet.pushArm = true; return; }
-    sheet.pushArm = false;
-    if (window.DS && DS.adminBroadcastPush) {
-      await DS.adminBroadcastPush({
-        title: "Jared's Tavern is now open!",
-        body: "Come have a drink, place some bets and hire some questionable company (mercenaries...)",
-        tag: "tavern-open",
-      });
-    }
-  },
-  admtab: v => {
-    sheet = { type: "admin", tab: v === "notifs" ? "notifs" : "wars" };
-    if (v === "notifs" && window.DS && DS.adminLoadAnnouncements) DS.adminLoadAnnouncements();
-  },
-  admrefreshanns: () => { if (window.DS && DS.adminLoadAnnouncements) DS.adminLoadAnnouncements(); },
-  admclearimg: () => { if (typeof ADM_DRAFT === "object") { ADM_DRAFT.image = ""; render(); } },
-  admcancelann: () => { if (typeof resetAdmDraft === "function") resetAdmDraft(); render(); },
-  admfilter: v => { if (sheet && sheet.type === "admin") sheet.annFilter = v || "all"; },
-  admeditann: v => {
-    const a = ((window.DS && DS.admin && DS.admin.anns) || []).find(x => x.id === v);
-    if (!a || typeof ADM_DRAFT !== "object") return;
-    Object.assign(ADM_DRAFT, {
-      id: a.id, title: a.title || "", sub: a.sub || "", body: a.body || "", image: a.image || "",
-      category: a.category || "announcement", showPopup: a.showPopup !== false, inPatchNotes: a.inPatchNotes !== false,
-      pinned: !!a.pinned, ctaTarget: a.ctaTarget || "", ctaLabel: a.ctaLabel || "",
-      publishAt: typeof toLocalInput === "function" ? toLocalInput(a.publishAt) : "",
-      expiresAt: typeof toLocalInput === "function" ? toLocalInput(a.expiresAt) : "",
-      sendPush: !!a.pendingPush, pushTitle: "", pushBody: a.pushBody || "", reannounce: false,
-    });
-    render();
-  },
-  admdupann: v => {
-    const a = ((window.DS && DS.admin && DS.admin.anns) || []).find(x => x.id === v);
-    if (!a || typeof ADM_DRAFT !== "object") return;
-    Object.assign(ADM_DRAFT, {
-      id: "", title: (a.title || "") + " (Copy)", sub: a.sub || "", body: a.body || "", image: a.image || "",
-      category: a.category || "announcement", showPopup: a.showPopup !== false, inPatchNotes: a.inPatchNotes !== false,
-      pinned: !!a.pinned, ctaTarget: a.ctaTarget || "", ctaLabel: a.ctaLabel || "",
-      publishAt: "", expiresAt: "", sendPush: false, pushTitle: "", pushBody: a.pushBody || "", reannounce: false,
-    });
-    toast("Copied into editor as a new draft.");
-    render();
-  },
-  admpreviewann: v => {
-    if (v) {
-      const a = ((window.DS && DS.admin && DS.admin.anns) || []).find(x => x.id === v);
-      if (a) sheet = { type: "announcement", id: a.id, draft: a, preview: true };
-      return;
-    }
-    if (typeof ADM_DRAFT === "object") {
-      if (!ADM_DRAFT.title.trim() || !ADM_DRAFT.body.trim()) { toast("Enter a title and message to preview."); return; }
-      sheet = { type: "announcement", draft: Object.assign({}, ADM_DRAFT), preview: true };
-    }
-  },
-  admsaveann: async v => {
-    if (typeof ADM_DRAFT !== "object" || !window.DS || !DS.adminSaveAnnouncement) return;
-    if (!ADM_DRAFT.title.trim() || !ADM_DRAFT.body.trim()) { toast("Enter a title and message first."); return; }
-    if (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.admInput) document.activeElement.blur();
-    const parseLocal = s => { if (!s) return null; const t = new Date(s).getTime(); return Number.isFinite(t) ? t : null; };
-    const payload = Object.assign({}, ADM_DRAFT, {
-      mode: v || "publish",
-      publishAt: parseLocal(ADM_DRAFT.publishAt),
-      expiresAt: parseLocal(ADM_DRAFT.expiresAt),
-    });
-    const res = await DS.adminSaveAnnouncement(payload);
-    if (res && typeof resetAdmDraft === "function") { resetAdmDraft(); render(); }
-  },
-  admtoggleann: async v => {
-    const a = ((window.DS && DS.admin && DS.admin.anns) || []).find(x => x.id === v);
-    if (!a || !window.DS || !DS.adminSaveAnnouncement) return;
-    await DS.adminSaveAnnouncement({
-      id: a.id, title: a.title, sub: a.sub, body: a.body, image: a.image,
-      category: a.category, showPopup: a.showPopup !== false, inPatchNotes: a.inPatchNotes !== false,
-      pinned: !!a.pinned, ctaTarget: a.ctaTarget || "", ctaLabel: a.ctaLabel || "",
-      expiresAt: a.expiresAt || null, mode: a.status === "published" ? "hide" : "publish", sendPush: false,
-    });
-  },
+  admtab: tab => adminList(tab),
+  admback: () => adminBack(),
+  admrefresh: () => adminLoad(),
+  admfilter: filter => adminLoad({ filter, page: 0 }),
+  admsearch: () => adminLoad({ query: sheet.search || "", page: 0 }),
+  admpage: n => adminLoad({ page: +n }),
+  admwar: id => adminInspect(id),
+  admpanel: panel => { sheet.panel = panel; adminScroll(0); },
+  admcontacts: () => adminLoad({ contacts: !sheet.data?.contacts }),
+  admend: id => adminReviewWar("end", id),
+  admdel: id => adminReviewWar("deleteGroup", id),
+  admconfirmwar: id => adminConfirmWar(id),
+  admnew: () => adminEdit(),
+  admeditann: id => adminEdit(id),
+  admdupann: id => adminEdit(id, true),
+  admview: id => adminView(id, "view"),
+  admreview: (id, action) => adminView(id, action),
+  admconfirmann: () => adminConfirmNotice(),
+  admclearimg: () => { sheet.draft.image = ""; },
+  admstep: () => adminStep(),
+  admsavedraft: () => adminSubmit(true),
+  admsaveann: () => adminSubmit(false),
   anncta: (v, k) => {
     if (k && typeof markCustomAnnSeen === "function") markCustomAnnSeen(k);
     if (v === "tavern") sheet = { type: "camp" };
@@ -512,18 +534,7 @@ const A = {
     else if (v === "patch") sheet = { type: "patch" };
     else sheet = null;
   },
-  admdelann: async v => {
-    if (!sheet || sheet.type !== "admin" || !v) return;
-    if (sheet.delAnnArm !== v) { sheet.delAnnArm = v; sheet.pushAnnArm = null; return; }
-    sheet.delAnnArm = null;
-    if (window.DS && DS.adminDeleteAnnouncement) await DS.adminDeleteAnnouncement(v);
-  },
-  admpushann: async v => {
-    if (!sheet || sheet.type !== "admin" || !v) return;
-    if (sheet.pushAnnArm !== v) { sheet.pushAnnArm = v; sheet.delAnnArm = null; return; }
-    sheet.pushAnnArm = null;
-    if (window.DS && DS.adminSendAnnouncementPush) await DS.adminSendAnnouncementPush(v);
-  },
+
 };
 function selectPlan() { const el = document.getElementById("plan"); if (!el) return; const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Plan selected. Copy it from here."); }
 
@@ -533,6 +544,8 @@ document.addEventListener("click", e => {
   const b = e.target.closest("[data-act]"); if (!b || b.tagName === "SELECT" || b.disabled) return;
   const f = A[b.dataset.act]; if (!f) return;
   const before = sheet; f(b.dataset.v, b.dataset.k);
+  // Back already restored the parent’s scroll and focus.
+  if (b.dataset.act === "menuback") return;
   render(sheet === before && b.dataset.act !== "ctab");
 });
 // Native details toggles do not bubble. Keep the choice only for this visit to Orders.
@@ -540,9 +553,12 @@ document.addEventListener("toggle", e => {
   if (sheet?.type === "orders" && e.target.matches("#sheet .tgtfold")) sheet.targetsOpen = e.target.open;
 }, true);
 document.addEventListener("change", e => {
+  if (typeof warInput === "function") warInput(e.target);
+  if (e.target.matches("input[type=checkbox][data-war-field]")) { render(); return; }
   const cb = e.target.closest("input[type=checkbox][data-act]"); if (cb) { const f = A[cb.dataset.act]; if (f && !S.locked) { f(cb.dataset.v, cb.dataset.k); render(); } return; }
   const s = e.target.closest("select[data-act]"); if (!s) return;
   const { act, v, k } = s.dataset;
+  if (act === "wtime") waveTiming(+k, s.value);
   if (act === "trig") S.triggers[k] = s.value;
   if (act === "rif") S.rules[+v].if = s.value;
   if (act === "rthen") S.rules[+v].then = s.value;
@@ -553,11 +569,10 @@ document.addEventListener("change", e => {
   if (act === "prioset") S.prio[+v] = s.value;
   if (act === "gprioset" && !S.locked) { const l = S.gprio[k].slice(); l[+v] = s.value; S.gprio[k] = cleanGprio({ ...S.gprio, [k]: l.filter(Boolean) })[k]; }
   if (act === "pallwhen") { S.pactAll = s.value; carriedPartners().forEach(id => { S.pactWhen[id] = s.value; }); }
-  if (act === "pactset") { ensureDip(); S.pactAct[k] = s.value; if (s.value === "keep") S.lists.hostile = S.lists.hostile.filter(x => x !== k); if (s.value === "betray") S.pactWhen[k] = S.pactWhen[k] || betrayDefault(); }
   if (act === "tmin") S.terms[k].min = +s.value;
   render();
 });
-document.addEventListener("keydown", e => { if (e.key === "Escape" && sheet) close(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && sheet && !e.defaultPrevented && !heldSelect) sheetBack(); });
 // drag the grip on an attack-list row to reorder lords
 document.addEventListener("pointerdown", e => {
   const g = e.target.closest(".grip"); if (!g || S.locked) return; const li = g.closest("li.tgt"), ol = li && li.parentNode; if (!ol) return;
@@ -567,9 +582,17 @@ document.addEventListener("pointerdown", e => {
   document.addEventListener("pointermove", move); document.addEventListener("pointerup", up); document.addEventListener("pointercancel", up);
 });
 document.addEventListener("input", e => {
+  if (typeof warInput === "function") warInput(e.target);
   if (e.target.id === "rscrub" && replay) { replay.time = +e.target.value; updateReplayUI(); }
   if (e.target.id === "mvol" && typeof MUSIC !== "undefined" && MUSIC.setVol) {
     MUSIC.setVol(e.target.value);
+    const mute = document.querySelector('#paper [data-act="audiomute"]');
+    if (mute) {
+      const muted = MUSIC.get().muted;
+      mute.textContent = muted ? "Unmute all" : "Mute all";
+      mute.setAttribute("aria-pressed", String(muted));
+      renderTop();
+    }
     const v = document.getElementById("mvol-val"); if (v) v.textContent = e.target.value + "%";
   }
   if (e.target.id === "fb-title" && typeof FB_DRAFT !== "undefined") FB_DRAFT.title = e.target.value;

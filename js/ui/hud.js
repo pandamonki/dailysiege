@@ -11,7 +11,7 @@ function countdown() { if (isLive()) { const m = liveClock().minsToLock; return 
 
 function underdogChip() {
   if (!isLive()) return `<span class="under"></span>`;
-  const ck = liveClock(), pts = standings(ck.week), ids = rosterFor(ck.week).map(p => p.uid), order = ids.slice().sort((a, b) => (pts[a] || 0) - (pts[b] || 0)), i = order.indexOf(LIVE.uid), g = i > -1 ? catchUpGold(ids.length, i) : 0;
+  const ck = liveClock(), pts = standings(ck.week), ids = rosterFor(ck.week).map(p => p.uid), g = catchUpFor(LIVE.uid, pts, ids);
   return g ? `<span class="under" title="The bottom 30% earn extra gold every day to catch up">Catch-up gold +${g}</span>` : `<span class="under"></span>`;
 }
 function ultChip() {
@@ -26,7 +26,7 @@ function soundIcon(muted) {
     : `<svg class="snd-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>`;
 }
 function renderTop() {
-  const un = typeof unplaced === "function" ? unplaced().length : 0, u = ultChip();
+  const un = typeof unplaced === "function" ? unplaced().filter(id => findUnit(id)).length : 0, u = ultChip();
   const muted = typeof MUSIC !== "undefined" && MUSIC.get ? MUSIC.get().muted : false;
   const stat = (act, v, ico, val, title, cls = "") => `<button class="hud-btn ${cls}" data-act="${act}" ${v != null ? `data-v="${v}"` : ""} aria-label="${title}" title="${title}"><span class="ci">${ico}</span><b>${val}</b></button>`;
   const util = (act, v, ico, label, title) => `<button class="hud-ico" data-act="${act}" ${v != null ? `data-v="${v}"` : ""} aria-label="${title}" title="${title}">${ico}<span>${label}</span></button>`;
@@ -35,7 +35,7 @@ function renderTop() {
     `<div class="hud-group hud-status">` +
       stat("open", "day", UIIMG("day"), `${DAY}/7`, "Day of the war and battle countdown") +
       stat("open", "gold", UIIMG("gold"), goldShown, "Gold and tomorrow's income", "gold") +
-      stat("opencastle", "recruit", UIIMG("units"), `${armyCount()}/${armyRoom()}${un ? `<sup class="dot">${un}</sup>` : ""}`, un ? `${un} soldier${un === 1 ? "" : "s"} still to place` : "Soldiers, out of the room on the field and in unlocked waves", un ? "hot" : "") +
+      stat("opencastle", un ? "deployment" : "recruit", UIIMG("units"), `${armyCount()}/${armyRoom()}${un ? `<sup class="dot">${un}</sup>` : ""}`, un ? `${un} soldier${un === 1 ? "" : "s"} still to place` : "Soldiers, out of the room on the field and in unlocked waves", un ? "hot" : "") +
       stat("ulti", null, UIIMG("ultimate"), u[1], u[3], "ult " + u[2]) +
     `</div>` +
     `<div class="hud-group hud-utils">` +
@@ -50,9 +50,12 @@ function dailyPlanStrip() {
   if (!S || (isLive() && LIVE.readOnly)) return "";
   if (S.locked) return `<div class="plan-strip locked"><span class="ps-ok">✓ Orders sealed · ${autoStartOn() ? "deadline" : "battle"} in ${countdown()}</span></div>`;
   const pills = [];
-  const un = typeof unplaced === "function" ? unplaced().length : 0;
+  const pending = unplaced(), soldiers = pending.filter(p => findUnit(p)).length;
+  const hero = pending.includes("champ"), defences = pending.length - soldiers - Number(hero);
   const fp = freePts();
-  if (un) pills.push(`<button class="ps-pill hot" data-act="opencastle" data-v="recruit">Place ${un}</button>`);
+  if (hero) pills.push(`<button class="ps-pill hot" data-act="placepiece" data-v="hero">Place hero</button>`);
+  if (soldiers) pills.push(`<button class="ps-pill hot" data-act="sealgo" data-v="deploy">Deploy ${soldiers}</button>`);
+  if (defences) pills.push(`<button class="ps-pill hot" data-act="placepiece" data-v="defence">Place ${defences} defence${defences === 1 ? "" : "s"}</button>`);
   if (fp) pills.push(`<button class="ps-pill gold" data-act="openhero">${fp} skill pt${fp === 1 ? "" : "s"}</button>`);
   try { if (cxOpen()) pills.push(`<button class="ps-pill gold" data-act="opentoday">Contract</button>`); } catch (e) {}
   try { if (!targetsReady()) pills.push(`<button class="ps-pill hot" data-act="sealgo" data-v="strategy">Targets</button>`); } catch (e) {}
@@ -95,23 +98,23 @@ function renderCamp() {
   if (tp) { tp.hidden = !(on && TWIST_POP); if (!tp.hidden) tp.innerHTML = noticeboardHTML(tw); }
 }
 function noticeboardHTML(tw) {
-  const lk = S.locked || (isLive() && LIVE.readOnly), c = contractParse(S.contract);
+  const c = contractParse(S.contract);
   let ally = ""; try { const ev = lastAllyChanges(); if (ev) { const { byId, me } = knownAlliances(), line = allyLineFn(byId, me);
     ally = `<div class="nbsec"><small>Alliances since the last battle</small>${ev.length ? `<ul>${ev.map(e => `<li>${line(e)}</li>`).join("")}</ul>` : `<p class="muted">No changes.</p>`}</div>`; } } catch (e) {}
-  const cx = myOffers().length ? `<button class="btn small ${c || lk ? "wood" : "wax"}" data-act="opentoday">${c ? `Daily Contract: ${esc(c.c.name)}` : "Daily Contract"}</button>` : "";
-  const tgOk = targetsReady(), tgb = `<button class="btn small ${tgOk || lk ? "wood" : "wax"}" data-act="sealgo" data-v="strategy">${tgOk ? `Daily Target ✓ (${S.lists.hostile.length})` : "Daily Target"}</button>`;
+  const cx = myOffers().length ? `<div><button class="btn small" data-act="opentoday">Daily Contract</button>${c ? `<small>${esc(c.c.name)}</small>` : ""}</div>` : "";
+  const tgb = `<div><button class="btn small" data-act="sealgo" data-v="strategy">Daily Target</button>${targetsReady() ? `<small>✓ ${S.lists.hostile.length} selected</small>` : ""}</div>`;
   const day1 = (isLive() ? liveClock().dayNo : DAY) <= 1, eff = day1 ? `<p class="nbwel"><b>Welcome to the first day of the war!</b> Set your castle, raise your army and seal your orders. The daily effects begin tomorrow.</p>` : tw ? twistStripHTML(false, true) : "";
   return `<h3 class="nbh">Daily Noticeboard</h3>${eff}${ally}<div class="twcx">${cx}${tgb}</div><small class="muted">Tap anywhere to close</small>`;
 }
 // a day of this war that passed without a battle (the server counted fewer than two lords): said plainly instead of leaving lords waiting
 function skippedNote() { if (!isLive() || !LIVE.config) return ""; const ck = liveClock(), sk = (LIVE.config.skipDays || []).filter(d => d === addDays(ck.planDay, -1) && !LIVE.battles[d]); // only the last day, so it never crowds out the usual hints for long
-  return sk.length ? `No battle was fought on day ${weekdayOf(sk[0])}: the server counted fewer than two lords.${window.DS && DS.isHost() ? ` <button data-act="dsresolve">Check</button>` : ""}` : ""; }
+  return sk.length ? `No battle was fought on day ${weekdayOf(sk[0])}: the server counted fewer than two lords.${window.DS && DS.isHost() ? ` <button data-act="dsresolve">Battle status</button>` : ""}` : ""; }
 function renderHint() {
   renderCamp();
   const h = document.getElementById("hint");
   if (isLive() && LIVE.readOnly) h.innerHTML = "Read-only view of this war.";
   else if (skippedNote()) h.innerHTML = skippedNote();
-  else if (battlePending()) h.innerHTML = `The battle is being fought… results arrive within a few minutes.${window.DS && DS.isHost() ? ` <button data-act="dsresolve">Resolve now</button>` : ""}`;
+  else if (battlePending()) h.innerHTML = `The battle is being fought… results arrive within a few minutes.${window.DS && DS.isHost() ? ` <button data-act="dsresolve">Battle status</button>` : ""}`;
   else if (S.locked && autoStartOn()) h.textContent = autoStartNote(LIVE.config);
   else if (S.locked) h.innerHTML = isLive() ? `Orders sealed. The battle is fought at ${lockLabel(LIVE.config)}.` : "Orders sealed. The battle plays out at dusk.";
   else if (WALL_BUILD) h.innerHTML = `Building walls: tap a glowing tile (${WALL_COST}g each, ${S.walls.length} of ${wallLimit(ctNow())}) <button data-act="wturn">Turn ${WALL_BUILD.dir === "h" ? "│" : "─"}</button> <button data-act="wdone">Done</button>`;

@@ -2,7 +2,7 @@
 import { test, before, after, beforeEach } from "node:test";
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, getDocs, collection, writeBatch, Timestamp } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, getDocs, collection, query, where, writeBatch, Timestamp } from "firebase/firestore";
 
 let env;
 const G = "game1", CODE = "invite-code-1", HOST = "host", A = "alice", B = "bob", OUT = "mallory";
@@ -35,6 +35,21 @@ beforeEach(async () => {
   });
 });
 const setClock = patch => env.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(), "games", G), patch));
+
+test("players can query live announcements only, with no access to scheduled, draft or hidden notices", async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    const f = ctx.firestore();
+    for (const status of ["draft", "scheduled", "archived", "published"]) {
+      await setDoc(doc(f, "announcements", status), { status, active: status === "published" });
+    }
+  });
+  const d = db(A), notices = collection(d, "announcements");
+  await assertSucceeds(getDocs(query(notices, where("active", "==", true))));
+  await assertFails(getDocs(notices));
+  for (const status of ["draft", "scheduled", "archived"]) await assertFails(getDoc(doc(notices, status)));
+  await assertFails(getDoc(doc(anon(), "announcements", "published")));
+  await assertFails(updateDoc(doc(notices, "draft"), { active: true }));
+});
 
 // ---------- the fog of war ----------
 test("a lord can read and write their own private state", async () => {

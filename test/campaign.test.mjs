@@ -7,7 +7,7 @@ function loadInfoHelpers({ live = true, hall = [], pracBoard = {}, rivals = [], 
   const src = fs.readFileSync(new URL("../js/ui/sheets/info.js", import.meta.url), "utf8");
   const ctx = vm.createContext({
     LIVE: { uid: "p1", config: { hall }, battles: {}, players: {}, names: {} },
-    PRACTICE_BOARD: pracBoard,
+    practiceBoard: () => pracBoard,
     RIVALS: rivals,
     DAY: day,
     MY_COLOR: "#d4402f",
@@ -41,6 +41,7 @@ function loadInfoHelpers({ live = true, hall = [], pracBoard = {}, rivals = [], 
     BASE_MAX: 3,
     TREES: {},
   });
+  vm.runInContext(fs.readFileSync(new URL("../js/net/world.js", import.meta.url), "utf8"), ctx);
   vm.runInContext(src, ctx);
   return ctx;
 }
@@ -84,4 +85,46 @@ test("weekBronson is null on Day 1 (0 points) and tracks the daily bottom lord",
   // Updates when someone else drops to bottom on Day 3
   const day3 = loadInfoHelpers({ live: false, rivals, pracBoard: { you: 14, r1: 20, r2: 18 }, day: 3 });
   assert.equal(day3.weekBronson(), "you");
+});
+
+test("tied lords keep seat order for Tavern prices, targets and bounties, regardless of level", () => {
+  const ctx = loadInfoHelpers({ live: false });
+  vm.runInContext(fs.readFileSync(new URL("../js/ui/sheets/camp.js", import.meta.url), "utf8"), ctx);
+  const rows = Array.from({ length: 10 }, (_, i) => ({
+    id: "p" + i, pts: i < 2 ? 20 : i >= 8 ? 1 : 20 - i, lvl: i + 1,
+  }));
+  ctx.boardRows = () => rows;
+  assert.equal(vm.runInContext('bountyRank("p0")', ctx), 1);
+  assert.equal(vm.runInContext('bountyRank("p1")', ctx), 2);
+  assert.equal(ctx.weekBronson(), "p9");
+  const ranks = ctx.rankMap(Object.fromEntries(rows.map(r => [r.id, r.pts])), rows.map(r => r.id));
+  for (const r of ctx.betBoardData()) assert.equal(r.rank, ranks[r.id]);
+  rows.forEach(r => { r.pts = 0; });
+  assert.ok(ctx.betBoardData().every(r => r.rank === 0));
+});
+
+test("a replay includes the settled wager, hire and dowry once even when the roster changes", () => {
+  const ctx = loadInfoHelpers();
+  Object.assign(ctx, { document: { addEventListener() {} }, CASTLE_INCOME: [0, 90, 170],
+    baseIncome: () => 280, catchUpGold: () => 0 });
+  for (const file of ["roster", "battles"]) {
+    vm.runInContext(fs.readFileSync(new URL("../js/net/" + file + ".js", import.meta.url), "utf8"), ctx);
+  }
+  const day = "2026-12-19", b = ctx.LIVE.battles[day] = {
+    week: day, day: 1, results: [{ pid: "p1", points: 2 }], gold: { p1: -53 },
+    inputs: { plans: [{ pid: "p1", castleTier: 2 }, { pid: "p2" }] },
+    mercs: { troll: { pid: "p1", gold: 125 }, scout: { pid: "p2", gold: 175 } },
+    transfers: [{ from: "p2", to: "p1", gold: 50 }], wagers: [{ bettor: "p1", stake: 100, won: false }],
+  };
+  const res = { results: [{ pid: "p1", gold: 47 }] };
+  ctx.applySavedContracts(res, b);
+  assert.equal(res.results[0].gold, -53);
+  assert.equal(ctx.incomeFor("p1", day, day).total, 280 + 90 - 53 + 50 - 125);
+});
+
+test("the last alliance split ends both directions of friendship with fallen survivors in replay clips", () => {
+  const ctx = loadInfoHelpers();
+  const R = { pacts0: ["a|b", "a|c", "b|c"], hl: [{ kind: "split", t: 27, pid: "a", others: ["b"] }] };
+  assert.equal(ctx.replayPairs(R, 26).length, 3);
+  assert.equal(ctx.replayPairs(R, 27).length, 0);
 });
