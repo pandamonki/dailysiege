@@ -18,6 +18,10 @@ function sellUnitSheet(id) {
     <div class="decision-footer"><button class="btn" data-act="usellno">Cancel</button><button class="btn wax" data-act="usell" data-v="${u.id}" ${dis()}>${full ? "Refund" : "Sell"}</button></div></div>`;
 }
 function resetPlanSheet() {
+  const problem = isLive() && resetPlanProblem();
+  if (problem) return head(null, "Reset unavailable", "Nothing was reset") + `<div class="body">
+    <p>${esc(problem)}</p>
+    <div class="decision-footer"><button class="btn wax" data-act="close">Close</button></div></div>`;
   return head(null, "Reset today's plan?", "Back to the start of this planning phase") + `<div class="body">
     <p>Revert all purchases, upgrades, skill points, placements, and orders made during today's planning phase?</p>
     ${isLive() && S.sealedSnap ? "<p>Your last sealed orders still apply to the battle and carry over to tomorrow unless you seal again.</p>" : ""}

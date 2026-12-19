@@ -91,7 +91,7 @@ const HELP = {
   ]],
   bounties: ["Battle bounties", "Gold is awarded to whoever lands the killing blow on an enemy soldier, hero, or castle, plus top-3 leader bounties and centre hill bonuses."],
   day: ["The war", [
-    ["Seven battles", "Spend gold, place your army and seal before each deadline. Reset plan on the map undoes today's draft changes. You keep earlier skills, items, rewards and live alliances."],
+    ["Seven battles", "Spend gold, place your army and seal before each deadline. Reset plan on the map undoes today's draft changes. You keep earlier skills, items, rewards and live alliances. If the saved start is incomplete, Reset leaves your plan unchanged. Check your build and seal it for the next battle."],
     ["Auto-advance", "Hosts can turn this on during registration. The last human seal starts the battle, or it starts at the deadline if anyone is still planning. Against bots alone, your seal is enough. There is no cooldown between battles."],
     ["Seats", "Hosts can expand a war to 12 seats. Friends can replace bots at the war’s average hero level and gold earned so far."],
   ]],

@@ -129,18 +129,8 @@ const A = {
       return toast("Your plan changed. Review it before resetting.");
     }
     if (!S || S.locked || !hasPlanChanges()) return;
-    if (isLive()) {
-      // A partial start must never erase progress from a completed battle.
-      // A full opening pack may legitimately have swapped an item for a gift.
-      const start = S.daySnap;
-      const previous = S.day !== S.week && (LIVE.battles[addDays(S.day, -1)]?.inputs?.plans?.find(p => p.pid === LIVE.uid)
-        || wPlanSource(LIVE, LIVE.players[LIVE.uid], S.day, false)?.plan);
-      if (!keepsBattleUpgrades(start, previous) ||
-          (start.items.length < ITEM_SLOTS && S.items.some(k => !itemBoughtToday(k) && !start.items.includes(k)))) {
-        sheet = null;
-        return toast("The saved start is missing earlier progress. Nothing was reset.");
-      }
-    }
+    const problem = isLive() && resetPlanProblem();
+    if (problem) { sheet = null; return toast(problem); }
     if (liveReserved() && S.daySnap.gold < reserved(S.daySnap)) return toast("Reset would leave too little gold for your alliance dowry.");
     restorePlan(S.daySnap);
     sanitizePlace(); ensureDip();

@@ -266,11 +266,16 @@ test("the next day and a fresh reset retain the army, skills and gear that fough
         A.resetplanask(); A.resetplan();
         const points = spent();
         S.daySnap = { ...start, items: [] };
-        A.resetplanask(); A.resetplan();
-        return [points, S.items];
+        A.resetplanask();
+        const panel = document.createElement("div");
+        panel.innerHTML = resetPlanSheet();
+        const protectedStart = panel.textContent.includes("Nothing was reset") && !panel.querySelector('[data-act="resetplan"]');
+        const detected = diagReport().split("\n").some(line => line.startsWith("reset: ") && line.includes('"startItems":0'));
+        A.resetplan();
+        return [points, S.items, protectedStart, detected];
       } finally { S.daySnap = start; }
     });
-    assert.deepEqual(kept, [1, start.items]);
+    assert.deepEqual(kept, [1, start.items, true, true]);
   }
   // A bad start offering a full refund for yesterday's forged gear must be
   // rejected before either the upgrade or the balance changes.
