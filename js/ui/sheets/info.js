@@ -283,18 +283,19 @@ function warEntry(title) {
   const me = LIVE.players?.[LIVE.uid], war = "War " + (LIVE.config.war || 1);
   if (lobbyOpen(LIVE.config)) return [!me ? "Register for war" : me.pending ? "Finish registering" : "Muster Hall", war + " · Registration open"];
   const ck = liveClock(), roster = rosterFor(ck.week);
-  if (roster.some(p => p.uid === LIVE.uid)) return [title || !isLive() ? "Continue Day " + ck.dayNo : "Current war", title || !isLive() ? war + " · Day " + ck.dayNo + " of 7" : "Players, invites and war settings"];
+  if (roster.some(p => p.uid === LIVE.uid)) return [title || !isLive() ? "Continue war" : "Current war", title || !isLive() ? war + " · Day " + ck.dayNo + " of 7" : "Players, invites and war settings"];
   if (roster.some(p => LIVE.players[p.uid]?.bot)) return ["Take a bot seat", war + " · Review available castles"];
-  return [me?.pending ? "Finish registering" : me ? "Waiting for next war" : "Next war", "View seats and registration"];
+  return [me?.pending ? "Finish registering" : "Next war", me && !me.pending ? "Waiting for the next war" : "View seats and registration"];
 }
-function menuLink(icon, title, sub, act, v = "") {
-  return `<button class="btn way-link" data-act="${act}" data-v="${v}">${UIIMG(icon)}<span><b>${esc(title)}</b><small>${esc(sub)}</small></span></button>`;
+function menuLink(title, act, v = "") {
+  return `<button class="btn way-link" data-act="${act}" data-v="${v}">${esc(title)}</button>`;
 }
 function menuRoutes(title) {
   const [label, sub] = warEntry(title), admin = window.DS && DS.isAdmin?.();
   return `<div class="pop-list">
-    <button class="btn wax big" data-act="${title || !isLive() ? "playgo" : "open"}" data-v="game">${esc(label)}<small>${esc(sub)}</small></button>
-    <button class="btn wax big" data-act="open" data-v="wars">Your wars<small>Switch, join or create a group</small></button>
+    ${title ? `<div class="war-summary">${esc(sub)}</div>` : ""}
+    <button class="btn wax big" data-act="${title || !isLive() ? "playgo" : "open"}" data-v="game">${esc(label)}</button>
+    <button class="btn wax big" data-act="open" data-v="wars">Your wars</button>
     <button class="btn wax big" data-act="testmenu">Practice</button>
     <button class="btn wax big" data-act="open" data-v="settings">Settings</button>
     <button class="btn wax big" data-act="open" data-v="support">Help &amp; feedback</button>
@@ -304,10 +305,10 @@ function menuRoutes(title) {
 function supportSheet() {
   return head(null, "Help & feedback", "Learn the game or get support") + `<div class="body">
     <div class="way-list">
-      ${menuLink("orders", "How to play", "Browse the illustrated guide", "open", "guide")}
-      ${menuLink("hero_warrior", "Tutorial wizard", "Take a guided tour", "wizard")}
-      ${menuLink("board", "Feedback", "Ideas, feedback and fixes", "open", "feedback")}
-      ${menuLink("report", "Patch notes", "Recent changes and announcements", "open", "patch")}
+      ${menuLink("How to play", "open", "guide")}
+      ${menuLink("Tutorial wizard", "wizard")}
+      ${menuLink("Feedback", "open", "feedback")}
+      ${menuLink("Patch notes", "open", "patch")}
     </div>
     <details class="sec" ${sheet.cleanup ? "open" : ""}><summary>Diagnostics and repair</summary>
       <div class="row"><button class="btn small" data-act="diagcopy">Copy diagnostics</button>
@@ -317,10 +318,10 @@ function supportSheet() {
 }
 function titleSheet() {
   const c = !!sheet.confirm;
-  if (sheet.tab === "test") return head(null, "Practice", "A private game against bots") + `<div class="body">
+  if (sheet.tab === "test") return head(null, "Practice", `Against bots · Day ${gameMode === "practice" ? DAY : practiceDay()} of 7`) + `<div class="body">
     <div class="menu3">
-      <button class="btn wax big" data-act="testgo">Continue<small>Practice game · day ${gameMode === "practice" ? DAY : practiceDay()} of 7</small></button>
-      <button class="btn wood big" data-act="pvstart">Preview a new player's first run<small>Register → tutorial → hero → banner → Day 1</small></button>
+      <button class="btn wax big" data-act="testgo">Continue</button>
+      <button class="btn wood big" data-act="pvstart">Preview first run</button>
       <button class="btn ${c ? "wax" : ""} small" data-act="newgame">${c ? "Tap again: restart practice" : "Restart practice from Day 1"}</button>
     </div>
     <div class="sec"><h3>Testing tools</h3><div class="row"><button class="btn small" data-act="testnext">Skip to the next day</button><button class="btn small" data-act="lab">Balance lab</button><button class="btn small" data-act="reset">Reset setup</button></div></div>
@@ -344,15 +345,15 @@ function settingsSheet() {
   const alertLabel = { pending: "Removal pending", on: "On", ask: "Off", install: "Add to Home Screen first", blocked: "Blocked by device", off: "Unavailable here" };
   return head(null, "Settings", "Your account and this device") + `<div class="body way-settings">
     <div class="sec tight"><h3>Account</h3>
-      ${signedIn ? `<div class="spread"><span>${esc(DS.accountLabel())}</span><button class="btn small" data-act="dssignout" ${DS.signingOut ? "disabled" : ""}>${DS.signingOut ? "Signing out…" : "Sign out"}</button></div>` : `<button class="btn wood" data-act="open" data-v="game">Sign in to play with friends</button>`}
+      ${signedIn ? `<div class="spread"><span>${esc(DS.accountLabel())}${DS.signingOut ? ' <small role="status">Signing out…</small>' : ""}</span><button class="btn small" data-act="dssignout" ${DS.signingOut ? "disabled" : ""}>Sign out</button></div>` : `<button class="btn wood" data-act="open" data-v="game">Sign in to play with friends</button>`}
     </div>
     <div class="sec tight sndbox"><h3>Sound</h3>
       <label class="sndrow"><span>Music</span><input id="mvol" type="range" min="0" max="100" step="5" value="${au.vol}" aria-label="Music volume"><b id="mvol-val">${au.vol}%</b></label>
-      <div class="row"><button class="btn small" data-act="audiomute" aria-pressed="${au.muted}">${au.muted ? "Unmute all" : "Mute all"}</button><button class="btn small" aria-pressed="${au.sfx}" data-act="audiosfx">Effects ${au.sfx ? "on" : "off"}</button></div>
+      <div class="row"><button class="btn small" data-act="audiomute" aria-pressed="${au.muted}">${au.muted ? "Unmute all" : "Mute all"}</button><button class="btn small" aria-pressed="${au.sfx}" data-act="audiosfx">${au.sfx ? "Mute effects" : "Enable effects"}</button></div>
     </div>
     <div class="way-list">
-      ${signedIn || st !== "off" ? menuLink("day", "Device alerts", alertLabel[st], "open", "apptip") : ""}
-      ${typeof PWA !== "undefined" && PWA.canOffer() ? menuLink("base", "Install app", "Add Daily Siege to this device", "pwainstall") : ""}
+      ${signedIn || st !== "off" ? warRow("apptip", "Device alerts", alertLabel[st], "Manage", "open") : ""}
+      ${typeof PWA !== "undefined" && PWA.canOffer() ? menuLink("Install app", "pwainstall") : ""}
     </div></div>`;
 }
 function spellsSheet() {
@@ -391,7 +392,7 @@ const PATCHES = [
       "Seal opens the relevant editor and brings you back to review your orders.",
     ],
     small: [
-      "The original red wax buttons are back across war menus, Settings, Admin, Seal and Deploy.",
+      "Red wax buttons have short labels again. War details, schedules and wave counts appear on the parchment.",
       "A full field stays at six when you swap a soldier from reserve. A swap keeps both soldiers.",
       "Castle transfers keep the two accounts you selected and show their names before you confirm.",
       "Admin keeps each group’s results and actions together, even when a previous request finishes late.",

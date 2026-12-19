@@ -82,7 +82,7 @@ function targetsHTML() {
 </span></li>`; };
   const sides = ["left", "ahead", "right"].map(sd => [sd, RIVALS.filter(r => sideOf(r) === sd).sort((a, b) => Math.hypot(a.pos[0] - CASTLE[0], a.pos[1] - CASTLE[1]) - Math.hypot(b.pos[0] - CASTLE[0], b.pos[1] - CASTLE[1]))[0]]).filter(([, r]) => r);
   return `<p class="muted">Your army marches on the first player in Hostile and fights anything that crosses its path on the way. When that castle falls it moves to the next. Neutral players are left alone unless they get in the way. With nobody hostile, your army still marches on the nearest castle.</p>
-    ${sides.length ? `<div class="sec"><h3>Quick plans</h3><div class="row">${sides.map(([sd, r]) => `<button class="btn small wood" data-act="preset" data-v="${sd}" ${dis()}>Strike ${sd} · ${esc(r.name)}</button>`).join("")}</div></div>` : ""}
+    ${sides.length ? `<div class="sec"><h3>Quick plans</h3><div class="sec">${sides.map(([sd, r]) => `<div class="spread"><span>${esc(r.name)}</span><button class="btn small wood" data-act="preset" data-v="${sd}" ${dis()} aria-label="Strike ${sd} · ${esc(r.name)}">Strike ${sd}</button></div>`).join("")}</div></div>` : ""}
     <div class="sec"><h3>Hostile · attack order</h3><ol class="tgts">${S.lists.hostile.map((id, i) => row(id, i, "hostile")).join("") || `<li class="muted">Nobody. Your army will pick the nearest castle.</li>`}</ol></div>
     <div class="sec"><h3>Neutral</h3><ol class="tgts">${S.lists.neutral.map((id, i) => row(id, i, "neutral")).join("") || `<li class="muted">Nobody.</li>`}</ol></div>
     <p class="muted">Tap one of your soldiers on the map to give it its own target.</p>`;
@@ -643,7 +643,7 @@ function sealSheet() {
     ${isLive() && S.sealedSnap ? `<div class="warnbox"><b class="wt">Drafting changes</b><p class="muted">Previous sealed orders stay active until you re-seal.</p></div>` : ""}
     <div class="sec tight"><h3>${auto ? "Battle orders" : "Tonight’s orders"} ${!canSeal ? `<span class="cnt">Action needed</span>` : left ? `<span class="cnt">${left} to check</span>` : `<span class="cnt ok">ready</span>`}</h3>
       <ul class="checks2">${checks.map(([st, t, go]) => `<li class="c-${st}"><i>${st === "ok" ? "✓" : st === "need" ? "!" : st === "warn" ? "!" : "·"}</i><span>${t}</span>${GO_LABEL[go] ? `<button class="btn small" data-act="sealgo" data-v="${go}">${go === "strategy" && st === "info" ? "Strategy" : GO_LABEL[go]}</button>` : ""}</li>`).join("")}</ul></div>
-    ${abar(`<button class="btn wax" data-act="seal" ${canSeal ? "" : "disabled"}>${canSeal ? "Press the seal" : "Fix the marked items to seal"}</button>`)}</div>`;
+    ${abar(`${canSeal ? "" : '<span class="muted">Fix the marked items to seal.</span>'}<button class="btn wax" data-act="seal" ${canSeal ? "" : "disabled"}>Press the seal</button>`)}</div>`;
 }
 // the wax seal: a pixel blob of wax in the lord's colour, stamped with their initials
 function waxSealHTML() { return `<div class="waxseal2" aria-label="Sealed with your initials"><img alt="" src="${waxSealURL(MY_COLOR || "#8a1f17", sealInitials())}"></div>`; }

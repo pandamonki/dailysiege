@@ -259,8 +259,8 @@ label.war-auto-start { min-height: 44px; cursor: pointer; color: var(--ink); fon
 .abn { font-family: var(--f-display); font-weight: 400; font-size: 20px; }
 .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .cmp > div { display: grid; gap: 3px; align-content: start; font-size: 13px; }
-.cmp > div > div { display: flex; justify-content: space-between; gap: 6px; border-bottom: 1px dashed rgba(62,39,20,.3); }
-.cmp > div > div span { color: var(--ink-soft); } .cmp > div > div b { text-align: right; }
+.cmp > div > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 6px; border-bottom: 1px dashed rgba(62,39,20,.3); }
+.cmp > div > div span { color: var(--ink-soft); } .cmp > div > div b { margin-left: auto; text-align: right; }
 .cmp > div:last-child { border-left: 2px solid var(--gold); padding-left: 8px; }
 .rvlist { display: grid; gap: 6px; }
 .rv { border: 1px solid rgba(62,39,20,.4); border-radius: 8px; padding: 6px 8px; display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; background: rgba(255,250,230,.35); }
@@ -818,16 +818,16 @@ h3 .cnt { font: 700 13px/1 var(--f-body); font-style: normal; color: var(--parch
 .warheading h2 { overflow-wrap: anywhere; }
 .warbody, .warbody > *, #lobby .lbox { min-width: 0; overflow-wrap: anywhere; }
 .warlinks { display: grid; gap: 7px; min-width: 0; overflow-wrap: anywhere; }
-.warlink {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
-  min-width: 0; min-height: 48px; padding-block: 12px; text-align: left; white-space: normal;
-}
-.warlink > span:first-child { min-width: 0; overflow-wrap: anywhere; }
-.warlink > span:last-child { font: 700 22px/1 var(--f-body); color: var(--gold-hi); }
-.warlink b, .warlink small { display: block; }
-.warlink b { font: 700 16.5px/1.2 var(--f-display); }
-.warlink small { margin-top: 3px; color: #fff0d7; font-size: 13px; font-weight: 400; line-height: 1.2; }
-.warlink.primary b, .warlink.review-start b { color: var(--gold-hi); }
+.war-summary { color: var(--ink-soft); text-align: center; font: 15px/1.4 var(--f-body); text-wrap: balance; }
+.warlink { width: 100%; min-height: 46px; font: 700 16.5px/1.2 var(--f-display); }
+.war-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 3px 0; overflow-wrap: anywhere; }
+.war-row + .war-row { border-top: 1px dashed var(--line); padding-top: 11px; }
+.war-row b { font: 700 17px/1.25 var(--f-display); }
+.war-row small { display: block; margin-top: 3px; font: 14px/1.35 var(--f-body); color: var(--ink-soft); }
+.war-row .btn.small { width: 96px; min-height: 44px; font-size: 14px; white-space: normal; }
+/* Stretch the hit area across the parchment without stretching the wax artwork. */
+.war-row .btn::after { content: ""; position: absolute; inset: 0; }
+.war-row .btn:hover:not(:disabled), .war-row .btn:active:not(:disabled) { filter: none; transform: none; color: var(--gold-hi); }
 .warfield { display: grid; gap: 5px; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
 .warfield input, .warfield select { width: 100%; min-width: 0; max-width: 100%; min-height: 44px; font-size: 16px; color: var(--ink); background-color: #fffaeb; }
 .warbody .btn, #lobby .btn { white-space: normal; min-height: 44px; }

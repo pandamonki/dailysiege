@@ -22,6 +22,21 @@ function lobby({ started = false } = {}) {
   return g;
 }
 
+test("group names, roles and schedule stay on paper beside fixed actions", () => {
+  const g = lobby();
+  g.DS.wars = [{ id: "other", host: "Piper", war: 2, status: "Registration open" }];
+  const wars = g.warsSheet();
+  assert.match(wars, /<b>Your group · War 3<\/b><small>Current · Registration · Host/);
+  assert.match(wars, /<b>Piper’s group · War 2<\/b><small>Registration open · Player · other/);
+  assert.deepEqual([...wars.matchAll(/data-act="warselect" data-v="([^"]+)"[^>]*>(.*?)<\/button>/g)].map(m => m.slice(1)),
+    [["rowans-group", "Open"], ["other", "Open"]]);
+  g.openWarPanel("host");
+  const host = g.warPanelSheet();
+  assert.match(host, /<small>10pm · UTC<\/small>/);
+  assert.match(host, /data-v="schedule"[^>]*>Edit<\/button>/);
+  assert.match(host, /data-v="players"[^>]*>Manage<\/button>/);
+});
+
 test("war setup keeps a changed hour through redraws and starts only with saved settings", async () => {
   const g = lobby(), c = g.LIVE.config;
   g.DS.saveWarSetup = (_, patch) => Object.assign(c, patch);

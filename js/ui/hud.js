@@ -98,11 +98,11 @@ function renderCamp() {
   if (tp) { tp.hidden = !(on && TWIST_POP); if (!tp.hidden) tp.innerHTML = noticeboardHTML(tw); }
 }
 function noticeboardHTML(tw) {
-  const lk = S.locked || (isLive() && LIVE.readOnly), c = contractParse(S.contract);
+  const c = contractParse(S.contract);
   let ally = ""; try { const ev = lastAllyChanges(); if (ev) { const { byId, me } = knownAlliances(), line = allyLineFn(byId, me);
     ally = `<div class="nbsec"><small>Alliances since the last battle</small>${ev.length ? `<ul>${ev.map(e => `<li>${line(e)}</li>`).join("")}</ul>` : `<p class="muted">No changes.</p>`}</div>`; } } catch (e) {}
-  const cx = myOffers().length ? `<button class="btn small ${c || lk ? "wood" : "wax"}" data-act="opentoday">${c ? `Daily Contract: ${esc(c.c.name)}` : "Daily Contract"}</button>` : "";
-  const tgOk = targetsReady(), tgb = `<button class="btn small ${tgOk || lk ? "wood" : "wax"}" data-act="sealgo" data-v="strategy">${tgOk ? `Daily Target ✓ (${S.lists.hostile.length})` : "Daily Target"}</button>`;
+  const cx = myOffers().length ? `<div><button class="btn small" data-act="opentoday">Daily Contract</button>${c ? `<small>${esc(c.c.name)}</small>` : ""}</div>` : "";
+  const tgb = `<div><button class="btn small" data-act="sealgo" data-v="strategy">Daily Target</button>${targetsReady() ? `<small>✓ ${S.lists.hostile.length} selected</small>` : ""}</div>`;
   const day1 = (isLive() ? liveClock().dayNo : DAY) <= 1, eff = day1 ? `<p class="nbwel"><b>Welcome to the first day of the war!</b> Set your castle, raise your army and seal your orders. The daily effects begin tomorrow.</p>` : tw ? twistStripHTML(false, true) : "";
   return `<h3 class="nbh">Daily Noticeboard</h3>${eff}${ally}<div class="twcx">${cx}${tgb}</div><small class="muted">Tap anywhere to close</small>`;
 }

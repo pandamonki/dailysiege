@@ -55,22 +55,28 @@ function wavePicker(w, i) {
 function lockedWave(i) {
   const next = i === wavesOpen(), cost = waveUnlockCost(), label = `Wave ${i + 1}`;
   if (!next || armyLocked()) return `<div class="dp-locked"><b>${label}</b><span>${next ? `Locked · ${cost}g` : `Unlock Wave ${i} first`}</span></div>`;
-  if (sheet.unlock !== i) return `<button class="btn dp-locked next" data-act="wreview" data-k="${i}"><b>${label}</b><span>Unlock · ${cost}g ›</span></button>`;
+  if (sheet.unlock !== i) return `<label class="dp-wave dp-wave-summary">
+    <button class="btn small dp-locked next" data-act="wreview" data-k="${i}" aria-label="Unlock ${label} for ${cost}g">Unlock</button>
+    <span class="dp-line"><b>${label}</b>${cost}g</span></label>`;
   const short = cost - avail();
   return `<div class="dp-wave dp-confirm" tabindex="-1">
     <b>Unlock ${label} for ${cost}g?</b>
     <span>Includes a free Footman and room for ${WAVE_SLOTS} recruits.${short > 0 ? ` You need ${short}g more.` : ""}</span>
     <div class="dp-line"><button class="btn small" data-act="wcancel">Cancel</button>
-      <button class="btn small wax" data-act="wunlock" data-k="${i}" ${short > 0 ? "disabled" : ""}>Unlock · ${cost}g</button></div></div>`;
+      <button class="btn small wax" data-act="wunlock" data-k="${i}" aria-label="Confirm unlocking ${label} for ${cost}g" ${short > 0 ? "disabled" : ""}>Confirm</button></div></div>`;
 }
 function garrisonWaveHTML(w, i, selected) {
   if (!waveOpen(i)) return lockedWave(i);
   const deadline = WAVE_FORCE_AT[i], open = sheet.wave === i;
   const trigger = w.when !== "timer" ? waveEvent(w.when) : w.at < deadline ? "At " + waveTime(w.at) : null;
   return `<div class="dp-wave${open ? " expanded" : ""}" data-wave="${i}" tabindex="-1">
-    <button class="btn dp-wave-head" data-act="wexpand" data-k="${i}" data-drop="row:${i}" aria-expanded="${open}">
-      <b>Wave ${i + 1}</b><span>${w.slots.filter(Boolean).length}/${WAVE_SLOTS} + free Footman</span><span>Rush ${w.rush ? "on" : "off"}</span>
-      <small>${trigger ? trigger + " " : ""}<strong>${trigger ? "or " : "At "}${waveTime(deadline)}</strong></small></button>
+    <label class="dp-wave-summary" data-drop="row:${i}">
+      <button class="btn small dp-wave-head" data-act="wexpand" data-k="${i}" aria-expanded="${open}"
+        aria-label="Wave ${i + 1}" aria-describedby="dp-info-${i}">Wave ${i + 1}</button>
+      <span class="dp-wave-info" id="dp-info-${i}">
+        <span>${w.slots.filter(Boolean).length}/${WAVE_SLOTS} + free Footman</span><b>Rush ${w.rush ? "on" : "off"}</b>
+        <small>${trigger ? trigger + " " : ""}<strong>${trigger ? "or " : "At "}${waveTime(deadline)}</strong></small>
+      </span></label>
     ${open ? `<div class="dp-wave-edit">
       <div class="dp-slots">${w.slots.map((id, j) => id ? soldierTile(id, selected) : vacantPlace(`w:${i}:${j}`, "Empty", selected)).join("")}</div>
       <div class="dp-free"><img alt="" src="${spriteURL("footman")}">Free Footman marches even with no recruits.</div>
@@ -100,7 +106,8 @@ function deployOptions(id) {
   if (sheet.front) return `${frontPreview(u)}<div class="dp-line">${cancel}<button class="btn small wax" data-act="wfrontgo">Move to Front</button></div>`;
   const heading = `<div class="dp-line"><b>${name} · ${soldierRole(id)}</b>${cancel}</div>`;
   if (sheet.more) return `${heading}<div class="dp-line"><button class="btn small" data-act="trainunit" data-v="${id}">Upgrades</button>
-    <button class="btn small" data-act="usellask" data-v="${id}">${isSameDayUnit(u) ? "Refund" : "Sell"} · +${unitSellPrice(u)}g</button></div>`;
+    <span class="dp-line"><b id="dp-return">+${unitSellPrice(u)}g</b>
+      <button class="btn small" data-act="usellask" data-v="${id}" aria-describedby="dp-return">${isSameDayUnit(u) ? "Refund" : "Sell"}</button></span></div>`;
   const atGuard = where && soldierZone(id) === "guard", assigned = id === guard;
   const capacity = inGarrison(id) && fieldCount() >= FIELD_MAX;
   const guardAction = where && !atGuard && !assigned && !UNITS[u.type].engine ? `<button class="btn small" data-act="wguard">${guard ? "Replace guard" : "Assign guard"}</button>` : "";

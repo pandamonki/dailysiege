@@ -61,11 +61,11 @@ practice games always stamp all of them (`js/sim/plans.js`).
 
 ### Joining and registration
 
-- Open **Your wars** to see each group's stage and your role. Choose **Open group** and confirm to switch on this device.
+- Open **Your wars** to see each group's stage and your role. Choose **Open** beside another group, then **Open group** to switch on this device.
   Other wars keep running on their own schedules. A new group has its own invitation.
 - Enter an invitation code or link and preview the host, war, schedule and seats before choosing **Join group**.
   Joining gives access to the group. **Register for war** secures a seat. Enter a nickname and actual name (both visible
-  to other players) and choose a hero. Appearance is optional, including army colour, coat of arms and taunts.
+  to other players) and choose a hero. Use **Edit** beside **Appearance** for optional army colour, coat of arms and taunts.
   Finish registration to count in the roster. Use **My lord** to edit and save changes before registration closes.
 - In the **Muster Hall** or **Current war**, **Invite friends** shares a code or link. A host can replace the invitation,
   invalidating both old forms while keeping existing members. **Players & seats** shows humans, bots, unfinished
@@ -85,7 +85,7 @@ practice games always stamp all of them (`js/sim/plans.js`).
   and whether the next registration closes manually or after 24 hours. Check the local time preview. Save or discard
   edits before **Review start**. Review the saved roster and schedule again if they change. The registered host
   can start immediately with at least one other lord, including a bot. Confirming **Begin War** closes registration.
-  During play, **Schedule** keeps battle timing and the next registration policy available.
+  During play, choose **Edit** beside **Schedule** to change battle timing or the next registration policy.
 - In **Players & seats** the host can add, fill or remove bots before play and expand a running war to 12 seats.
   Expansion preserves seat order and fills new seats with bots at the war's average hero level (`expandWar` in
   `functions/lib/bots.js`). Removing a player blocks that account from the group permanently.

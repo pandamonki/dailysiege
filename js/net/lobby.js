@@ -95,21 +95,27 @@ function warContext() {
   const tag = warGroupId().slice(-6);
   return `${esc(label)}${tag ? " " + esc(tag) : ""} · War ${c.war || 1} · ${lobbyOpen(c) ? "Registration" : `Day ${liveClock().dayNo} of 7`}`;
 }
-function warLink(page, title, detail = "", style = "", act = "waropen") {
-  return `<button class="btn warlink ${style}" data-act="${act}" data-v="${esc(page)}"><span><b>${esc(title)}</b>${detail ? `<small>${esc(detail)}</small>` : ""}</span><span aria-hidden="true">${style === "risk" ? "!" : "›"}</span></button>`;
+// Keep the wax label short. Names, changing values and warnings belong on paper.
+function warLink(page, title, act = "waropen") {
+  return `<button class="btn warlink" data-act="${act}" data-v="${esc(page)}">${esc(title)}</button>`;
+}
+function warRow(page, title, detail, label, act = "waropen") {
+  return `<div class="war-row"><div><b>${esc(title)}</b>${detail ? `<small>${esc(detail)}</small>` : ""}</div>
+    <button class="btn small warlink" data-act="${act}" data-v="${esc(page)}" aria-label="${esc(label + " · " + title + (detail ? " · " + detail : ""))}">${esc(label)}</button></div>`;
 }
 function warLinks(seats) {
   const { lobby } = seats, host = warHost(), mine = LIVE.players[LIVE.uid], seated = seats.roster.some(p => p.uid === LIVE.uid);
-  const identity = mine && seated && !mine.pending ? warLink("identity", "My lord", lordLabel(mine), "", lobby && inLobby() ? "lobbyedit" : "waropen") : "";
+  const identity = mine && seated && !mine.pending ? warLink("identity", "My lord", lobby && inLobby() ? "lobbyedit" : "waropen") : "";
   return `<div class="warlinks">
-    ${host ? warLink("host", "Host controls", lobby ? "Setup, seats and support" : "Schedule, seats and support", "primary") : ""}
-    ${host && lobby ? warLink("start", "Review start", seats.roster.length < 2 ? "Two lords needed to begin" : "Check saved settings before starting", "review-start") : ""}
+    <div class="war-summary">${!lobby && identity ? `<b>${esc(lordLabel(mine))}</b> · ` : ""}${warSeatLabel(seats)}</div>
+    ${host ? warLink("host", "Host controls") : ""}
+    ${host && lobby ? (seats.roster.length < 2 ? "<small>Two lords needed to begin</small>" : "") + warLink("start", "Review start") : ""}
     ${lobby ? identity : ""}
-    ${warLink("invite", "Invite friends", "Share a code or link")}
-    ${warLink("players", "Players & seats", warSeatLabel(seats))}
+    ${warLink("invite", "Invite friends")}
+    ${warLink("players", "Players & seats")}
     ${lobby ? "" : identity}
-    ${warLink("history", "History", "Standings, recaps and Hall of fame")}
-    ${!host && window.DS ? warLink("leave", "Leave this group", "Permanent for this account", "risk", "warreview") : ""}
+    ${warLink("history", "History")}
+    ${!host && window.DS ? warRow("leave", "Leave this group", "Permanent for this account", "Review", "warreview") : ""}
   </div>`;
 }
 // Keep the editable choices separate from the last saved registration until Save.
@@ -149,14 +155,17 @@ function renderLobby() {
     <div class="lbox">${cfg.autoStart ? `<p>${warBattleRule(cfg)}</p>` : ""}<h3>Your name</h3>${nameForm("Everyone sees Nickname (Name). Both are fixed when registration closes.", false)}
     <h3>Your hero</h3><div class="lrow"><span class="coat"><img class="lhero" alt="" src="${spriteURL("c-" + S.cls)}"><b>${esc(CLASSES[S.cls].name)}</b></span><button class="btn small wood" data-act="lobbyhero">Change hero</button></div>
     <p class="muted">Your hero stays hidden until registration closes.</p></div>
-    <div class="lbox"><button class="btn warlink" data-act="warappearance" aria-expanded="${!!LIVE.appearance}"><span class="coat"><img alt="" src="${bannerURL(S.banner || defaultBanner(), MY_COLOR, 40, 54)}"><span><b>Appearance · Optional</b><small>Army colour, banner and taunts</small></span></span><span>${LIVE.appearance ? "−" : "+"}</span></button>
+    <div class="lbox"><div class="war-row"><div class="coat"><img alt="" src="${bannerURL(S.banner || defaultBanner(), MY_COLOR, 40, 54)}">
+      <div><h3>Appearance</h3><small>Optional · Colour, banner and taunts</small></div></div>
+      <button class="btn small" data-act="warappearance" aria-expanded="${!!LIVE.appearance}" aria-label="${LIVE.appearance ? "Hide" : "Edit"} appearance">${LIVE.appearance ? "Hide" : "Edit"}</button></div>
     ${LIVE.appearance ? `${armySwatches()}<button class="btn small wood" data-act="lobbyban">Design coat of arms</button>
     <div class="lrow nmrow"><label>Victory taunt<input id="taunt-tv" maxlength="${TAUNT_MAX}" autocomplete="off" value="${esc(cleanTaunt(S.banner?.tv))}"></label>
     <label>Elimination taunt<input id="taunt-te" maxlength="${TAUNT_MAX}" autocomplete="off" value="${esc(cleanTaunt(S.banner?.te))}"></label></div>` : ""}</div>
     ${full ? `<p class="lsub">All ${seatCap()} places are taken. Ask the host about more seats.</p>` : ""}
-    <div class="regbar warreg"><button class="btn wax big" data-act="register"${full || LIVE.registering ? " disabled" : ""}>${LIVE.registering ? "Saving…" : pending ? "Register" : "Save changes"}</button>
+    ${LIVE.registering ? '<p role="status">Saving…</p>' : ""}
+    <div class="regbar warreg"><button class="btn wax big" data-act="register"${full || LIVE.registering ? " disabled" : ""}>${pending ? "Register" : "Save changes"}</button>
     <button class="btn" data-act="lobbyback"${LIVE.registering ? " disabled" : ""}>Cancel</button></div>
-    ${pending ? `<div class="lbox">${warLink("players", "Players & seats", warSeatLabel(seats))}${warLink("invite", "Invite friends")}${warHost() ? warLink("host", "Host controls") : ""}</div>` : ""}</div>`;
+    ${pending ? `<div class="lbox"><p class="muted">${warSeatLabel(seats)}</p>${warLink("players", "Players & seats")}${warLink("invite", "Invite friends")}${warHost() ? warLink("host", "Host controls") : ""}</div>` : ""}</div>`;
     return;
   }
   el.innerHTML = `<div class="lwrap">${heading("Muster Hall")}<div class="lbox">
@@ -227,7 +236,7 @@ const GAME_URL = () => { if (window.DS && DS.inviteUrl) return DS.inviteUrl(); l
 const GAME_CODE = () => { const c = window.DS && DS.inviteCode ? DS.inviteCode() : ""; return c ? c.toUpperCase().replace(/^(.{4})(.{4})$/, "$1-$2") : ""; };
 const warBack = () => `<div class="row"><button class="btn" data-act="menuback">← Back</button></div>`;
 const warPage = (title, body, sub = warContext()) => head(null, title, sub) + `<div class="body warbody">${body}${sheet?.parentSheet || sheet?.type === "game" || sheet?.type === "wars" ? warBack() : ""}</div>`;
-const warChoices = () => `<div class="warlinks">${window.DS ? warLink("join", "Join by code or link", "Preview a friend's invitation") : ""}${window.DS?.user || LIVE.isOwner ? warLink("create", "Create separate group", "New registration and invitation") : ""}</div>`;
+const warChoices = () => `<div class="warlinks">${window.DS ? warLink("join", "Join by code or link") : ""}${window.DS?.user || LIVE.isOwner ? warLink("create", "Create separate group") : ""}</div>`;
 const warDate = ms => new Date(ms).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const warAccount = uid => String(uid).slice(-8);
 const warGroupId = () => window.DS?.gameId || "";
@@ -249,7 +258,7 @@ function gameSheet() {
   const c = LIVE.config, mine = LIVE.players[LIVE.uid], seats = warSeats(), { lobby, roster, free, bots } = seats;
   const seated = roster.some(p => p.uid === LIVE.uid), active = seated && !mine?.pending;
   if (lobby) return warPage("Muster Hall", `<p>${closesText(c)}<br>${warBattleRule(c)} · ${c.publicAlliances ? "Public" : "Private"} alliances</p>
-    ${mine ? `<button class="btn wax big" data-act="playgo">${mine.pending ? "Finish registering" : "Enter the Muster Hall"}</button>` : free ? `<button class="btn wax big" data-act="joingame">Register<small>Choose your name and hero</small></button>` : `<p>All ${seatCap()} places are taken. Ask the host about opening more seats.</p>`}
+    ${mine ? `<button class="btn wax big" data-act="playgo">${mine.pending ? "Finish registering" : "Enter the Muster Hall"}</button>` : free ? `<button class="btn wax big" data-act="joingame">Register</button>` : `<p>All ${seatCap()} places are taken. Ask the host about opening more seats.</p>`}
     ${warLinks(seats)}`);
   const ck = liveClock(), sealing = c.autoStart ? roster.filter(p => !p.bot) : roster;
   const sealed = sealing.filter(p => warSealStatus(p, ck.planDay) === "Sealed").length;
@@ -259,9 +268,9 @@ function gameSheet() {
     <div class="fg-seal"><small>${c.autoStart ? "Players sealed" : "Sealed"}</small><b>${sealed} of ${sealing.length}</b><span>${c.publicAlliances ? "Public" : "Private"} alliances</span></div></div>
     ${c.autoStart ? `<p class="muted">${warBattleRule(c)}</p>` : ""}
     ${active ? (!isLive() ? `<button class="btn wax big" data-act="playgo">Open battle plans</button>` : "") : `<div class="warlinks">
-      ${bots.length && window.DS && ready ? warLink("claim", "Take a bot seat now", "Fresh army, zero points and catch-up resources", "primary") : "<p>No bot seats available right now.</p>"}
-      ${queued ? warLink("queue", "Waiting for the next war", "Review your name") : free ? warLink("queue", "Wait for the next war", "Join the next registration") : "<p>Next registration is full.</p>"}
-      ${warLink("recover", "Returning on a new account?", "Ask the host to recover your castle")}</div>`}
+      ${bots.length && window.DS && ready ? warLink("claim", "Take a bot seat now") : "<p>No bot seats available right now.</p>"}
+      ${queued ? warRow("queue", "Waiting for the next war", "Review your name", "View") : free ? warLink("queue", "Wait for the next war") : "<p>Next registration is full.</p>"}
+      ${warLink("recover", "Recover my castle")}</div>`}
     ${warLinks(seats)}`);
 }
 
@@ -359,9 +368,10 @@ function warSetup(s) {
       ${autoStartField(d.autoStart)}` : c.autoStart ? `<p class="muted">${warBattleRule(c)}</p>` : ""}
     ${warSelect("lobbynext", "After day 7", [[0, "Wait for host"],[24,"Close registration after 24 hours"]], d.next, "next")}
     <p>${warTiming(proposed)}</p>
-    <div class="row"><button class="btn wax" data-act="lobbysave"${s.saving || (!create && !dirty) || +d.seats < count ? " disabled" : ""}>${s.saving ? "Saving…" : create ? "Create group" : "Save changes"}</button>
+    ${s.saving ? '<p role="status">Saving…</p>' : ""}
+    <div class="row"><button class="btn wax" data-act="lobbysave"${s.saving || (!create && !dirty) || +d.seats < count ? " disabled" : ""}>${create ? "Create group" : "Save changes"}</button>
     ${dirty ? `<button class="btn" data-act="wardiscard"${s.saving ? " disabled" : ""}>Discard</button>` : ""}</div>
-    ${!create && lobby && !dirty && !s.saving ? warLink("start", "Review start", "Use the saved settings") : ""}`, create ? "New invitation · War 1" : warContext());
+    ${!create && lobby && !dirty && !s.saving ? warLink("start", "Review start") : ""}`, create ? "New invitation · War 1" : warContext());
 }
 function warStart(s, seats) {
   const c = LIVE.config, canStart = seats.roster.length >= 2 && seats.roster.some(p => p.uid === LIVE.uid);
@@ -374,7 +384,7 @@ function warStart(s, seats) {
     <p>${c.publicAlliances ? "Public" : "Private"} alliances · Next registration ${+c.nextClose ? "closes in 24 hours" : "waits for the host"}</p></div>
     ${canStart ? "" : "<p class='tip'>Register yourself and at least one other lord. A bot can fill the second seat.</p>"}
     <div class="row"><button class="btn" data-act="warcancel"${s.saving ? " disabled" : ""}>Cancel</button>
-    <button class="btn wax" data-act="lobbybegin"${canStart && !s.saving && !DS_BUSY() ? "" : " disabled"}>Begin War ${s.war}</button></div>`);
+    <button class="btn wax" data-act="lobbybegin"${canStart && !s.saving && !DS_BUSY() ? "" : " disabled"}>Begin War</button></div>`);
 }
 async function saveWarSetup(start = false) {
   const s = sheet;
@@ -415,14 +425,14 @@ function warPlayers(s, seats) {
   const expand = !lobby && roster.length < MAX_LORDS && LIVE.config.startDate;
   return warPage("Players & seats", `<p><b>${warSeatLabel(seats)}</b><br>${pending} unfinished registrations</p>
     ${lobby ? `<p class="muted">People take priority. Heroes stay hidden until registration closes.</p>
-      ${host ? warLink("schedule", "Seat limit", `${seatCap()} places · Edit setup`) : ""}
+      ${host ? warRow("schedule", "Seat limit", `${seatCap()} places`, "Edit") : ""}
       ${host && window.DS && roster.length < seatCap() ? `<button class="btn wood" data-act="dsbots" data-v="fill"${ready ? "" : " disabled"}>Fill empty seats with bots</button>` : ""}` :
       `<p class="muted">${bots.length ? "Newcomers can replace a bot, starting with a fresh army, average level and gold, and no points. " : ""}${free} place${free === 1 ? "" : "s"} for the next war.</p>`}
     ${seatList}
     ${next.length ? `<p>Waiting for the next war · ${next.map(([uid]) => esc(nameOf(uid))).join(", ")}</p>` : ""}
     ${host && expand && window.DS ? `<div class="sec">${warSelect("expandseats","Expand map to",Array.from({length:MAX_LORDS-roster.length}, (_,i) => [roster.length+i+1, `${roster.length+i+1} seats · +${i+1} bots`]), s.expandseats || roster.length + 1)}
       <button class="btn wood" data-act="expandwar"${ready ? "" : " disabled"}>Review expansion</button></div>` : ""}
-    ${host && window.DS && others.length ? `<div class="sec"><h3>Manage players</h3>${others.map(([uid,p]) => warLink(uid, warPerson(uid), `${p.pending ? "Unregistered · " : ""}Review removal`, "", "dskick")).join("")}</div>` : ""}`);
+    ${host && window.DS && others.length ? `<div class="sec"><h3>Manage players</h3>${others.map(([uid,p]) => warRow(uid, warPerson(uid), p.pending ? "Unregistered" : "", "Review removal", "dskick")).join("")}</div>` : ""}`);
 }
 
 async function loadWarAccounts(s) {
@@ -479,9 +489,9 @@ function warReviewDetails(s) {
   if (s.lobby || !cfg.planDay) return null;
   if (s.op === "transfer" && s.newLabel === warPerson(s.to) && transferOptions(s.parentSheet).to.includes(s.to) && transferOptions(s.parentSheet).from.includes(s.from))
     return ["Move this castle?", `From ${s.oldLabel} to ${s.newLabel}. The previous account loses access permanently. The new account takes over this castle, army, orders, points and gold.`, "Transfer castle"];
-  if (s.op === "expand" && s.seats > n && s.seats <= MAX_LORDS) return [`Expand from ${n} to ${s.seats} seats?`, `The map changes for everyone. Castles move with their defences. Add ${s.seats - n} bots at the average hero level that friends can replace.`, `Expand to ${s.seats} seats`];
-  if (s.op === "restart") return [`Restart this group?`, `Abandon War ${war} without a Hall result. Earlier Hall records and saved battles remain. War ${war + 1} keeps the group, invite and ${seatCap()} seats. Registration waits for you to start it.`, `Abandon War ${war} and restart`];
-  if (s.op === "end") return [`End War ${war} early?`, `Record the top three if there are results. War ${war + 1} keeps the group and invitation. Registration ${+cfg.nextClose ? "closes after 24 hours" : "waits for you"}.`, `End War ${war} now`];
+  if (s.op === "expand" && s.seats > n && s.seats <= MAX_LORDS) return [`Expand from ${n} to ${s.seats} seats?`, `The map changes for everyone. Castles move with their defences. Add ${s.seats - n} bots at the average hero level that friends can replace.`, "Expand seats"];
+  if (s.op === "restart") return [`Restart this group?`, `Abandon War ${war} without a Hall result. Earlier Hall records and saved battles remain. War ${war + 1} keeps the group, invite and ${seatCap()} seats. Registration waits for you to start it.`, "Abandon and restart"];
+  if (s.op === "end") return [`End War ${war} early?`, `Record the top three if there are results. War ${war + 1} keeps the group and invitation. Registration ${+cfg.nextClose ? "closes after 24 hours" : "waits for you"}.`, "End war now"];
   if (s.op === "skip" && TEST_MODE && s.day === cfg.planDay) return [`Fight ${s.day} now?`, "Testing advances this war for every player. Unsealed lords fight with saved or stand-in orders.", "Fight now for everyone"];
   return null;
 }
@@ -527,7 +537,7 @@ async function previewWarInvite() {
 function warJoinSheet(s) {
   const i = s.invitation;
   if (!i) return warPage("Join a war", `<label class="warfield">War code or invite link<input id="warlink" data-war-input="1" data-war-field="link" autocomplete="off" placeholder="ABCD-EFGH or invite link" value="${esc(s.link || "")}"></label>
-    ${s.error ? `<p class="tip">${esc(s.error)}</p>` : ""}<button class="btn wax" data-act="warjoin"${s.loading ? " disabled" : ""}>${s.loading ? "Checking…" : "Preview invitation"}</button>`, "Check the group before joining");
+    ${s.loading ? '<p role="status">Checking invitation…</p>' : s.error ? `<p class="tip">${esc(s.error)}</p>` : ""}<button class="btn wax" data-act="warjoin"${s.loading ? " disabled" : ""}>Preview invitation</button>`, "Check the group before joining");
   return warPage("Review invitation", `<h3>${esc(i.host)}’s group · War ${i.war}</h3><p>${i.lobby ? (i.lobbyEnds ? `Registration closes ${esc(warDate(i.lobbyEnds))} local` : "The host starts the war manually") : "Registration has closed"}. ${i.autoStart ? warBattleRule(i) : `Battles at ${hourLabel(i.lockHour)} ${esc(i.tz)}.`}</p>
     <p>${i.people} player${i.people === 1 ? "" : "s"} · ${i.bots} bot${i.bots === 1 ? "" : "s"} · ${i.capacity} seats</p>
     <p>${i.lobby ? i.free ? "Register after joining. Bots give way to players." : "No places left. Ask the host about opening more seats." : [i.bots ? "You can replace a bot for this war." : "", i.free ? "You can wait for the next war." : "Next registration is full.", "Returning players can ask the host to recover a castle."].join(" ")}</p>
@@ -568,32 +578,34 @@ function warPanelSheet() {
     <p>${lobby ? seats.free ? "Your friends sign in, then choose Register. Bots step aside for players." : "All places are taken. Ask the host to increase the seat limit." : `${bots.length ? "New players can take a bot seat. " : ""}${seats.free ? "Friends can wait for the next war." : "Next registration is full."} Account recovery remains available.`}</p>
     ${GAME_CODE() ? `<h3>War code · ${esc(GAME_CODE())}</h3><button class="btn wood" data-act="copycode">Copy war code</button>` : ""}
     <button class="btn wood" data-act="copyinvite">Copy invite link</button>
-    ${warHost() && window.DS ? warLink("invite","Replace invitation","Review before revoking the old link","risk","warreview") : ""}`);
-  if (s.page === "host") return warPage("Host controls", `<div class="warlinks">
-    ${warLink("schedule", lobby ? "War setup" : "Schedule", `${hourLabel(c.lockHour)} · ${c.tz}`)}
-    ${lobby ? warLink("start","Review start","Check saved settings") : ""}
-    ${warLink("players","Players & seats",warSeatLabel(seats))}
-    ${warLink("invite","Invite friends","Code and link")}
-    ${warLink("support","Support",lobby ? "Balance report" : "Account recovery and battle status")}
-    ${window.DS ? warLink("life","More",lobby ? "Delete this group" : "Restart, end early or delete") : ""}</div>`);
+    ${warHost() && window.DS ? warRow("invite", "Replace invitation", "Revokes the old link", "Review", "warreview") : ""}`);
+  if (s.page === "host") return warPage("Host controls", `<div class="sec">
+    ${warRow("schedule", lobby ? "War setup" : "Schedule", `${hourLabel(c.lockHour)} · ${c.tz}`, "Edit")}
+    ${warRow("players", "Players & seats", warSeatLabel(seats), "Manage")}</div>
+    <div class="warlinks">
+    ${lobby ? warLink("start", "Review start") : ""}
+    ${warLink("invite", "Invite friends")}</div>
+    <div class="sec">
+    ${warRow("support", "Support", lobby ? "Balance report" : "Account recovery and battle status", "View")}
+    ${window.DS ? warRow("life", "More", lobby ? "Delete this group" : "Restart, end early or delete", "View") : ""}</div>`);
   if (s.page === "support") {
     const pending = !lobby && battlePending();
     return warPage("Support", `<div class="warlinks">
-      ${!lobby && window.DS ? warLink("transfer","Recover a castle","Move a player to a verified account") : ""}
-      ${warLink("balance","Balance report","Units, heroes and equipment","","open")}</div>
+      ${!lobby && window.DS ? warLink("transfer", "Recover a castle") : ""}
+      ${warLink("balance", "Balance report", "open")}</div>
       ${!lobby ? `<div class="sec"><h3>Battle status</h3>${pending ? `<p>War ${s.war} · ${esc(pending)} is unresolved.</p><button class="btn wood" data-act="dsresolve" data-v="${esc(pending)}">Resolve now</button>` : "<p>No pending battle.</p>"}</div>
-      ${window.DS && TEST_MODE && c.planDay && !pending ? warLink("skip","Advance for testing",`Fight ${c.planDay} for everyone`,"risk","warreview") : ""}` : ""}`);
+      ${window.DS && TEST_MODE && c.planDay && !pending ? warRow("skip", "Advance for testing", `Fight ${c.planDay} for everyone`, "Review", "warreview") : ""}` : ""}`);
   }
   if (s.page === "life") return warPage("More", `<div class="warlinks">
-    ${!lobby && c.planDay ? warLink("restart","Restart this group",`Abandon scoring for War ${s.war}`,"","warreview") + warLink("end","End early","Record results so far","","warreview") : ""}
-    ${warLink("delete","Delete group and all wars","Permanent for everyone","risk","warreview")}</div>`);
+    ${!lobby && c.planDay ? warRow("restart", "Restart this group", `Abandon scoring for War ${s.war}`, "Review", "warreview") + warRow("end", "End early", "Record results so far", "Review", "warreview") : ""}
+    ${warRow("delete", "Delete group and all wars", "Permanent for everyone", "Review", "warreview")}</div>`);
   if (s.page === "history") {
     const battles = Object.entries(LIVE.battles).filter(([,b]) => (b.war || 1) === s.war && b.results?.length).sort(([a],[b])=>a < b ? 1 : -1);
     return warPage("History", `<div class="warlinks">
-      ${isLive() ? warLink("board","Standings","Current war","","open") : ""}
-      ${battles.map(([day,b])=>warLink(day, `Day ${b.day} · ${day}`, "Battle report", "", "warreport")).join("") || "<p>No battles recorded for this war yet.</p>"}
-      ${LIVE.prevWar ? warLink("warend",`War ${LIVE.prevWar.war} results`,"Ceremony and highlights","","open") : ""}
-      ${warLink("hall","Hall of fame",`${c.hall?.length || 0} recorded wars · Overall standings`,"","open")}</div><p class="muted">Recent reports cover the last ten days. The Hall keeps up to 50 scored wars.</p>`);
+      ${isLive() ? warLink("board", "Standings", "open") : ""}
+      ${battles.map(([day,b])=>warRow(day, `Day ${b.day}`, day, "Report", "warreport")).join("") || "<p>No battles recorded for this war yet.</p>"}
+      ${LIVE.prevWar ? warRow("warend", `War ${LIVE.prevWar.war} results`, "Ceremony and highlights", "View", "open") : ""}
+      ${warRow("hall", "Hall of fame", `${c.hall?.length || 0} recorded wars`, "View", "open")}</div><p class="muted">Recent reports cover the last ten days. The Hall keeps up to 50 scored wars.</p>`);
   }
   return warExpired();
 }
@@ -605,12 +617,13 @@ function signInSheet() {
   return head(null, "Friends Game", "Sign in to play") + `<div class="body">
     <p>Sign in once on this device and you'll stay signed in. It's only used to know which castle is yours.</p>
     ${d.inAppBrowser && d.inAppBrowser() ? `<p class="tip">You've opened this inside another app, where Google sign-in doesn't work. Tap the ⋮ or share button and choose <b>Open in Chrome</b> (or Safari), or sign in with email and password below.</p>` : ""}
-    <div class="row"><button class="btn wax big" data-act="dsgoogle" ${d.busy ? "disabled" : ""}>${d.busy === "google" ? "Opening Google…" : "Continue with Google"}</button></div>
+    ${d.busy ? `<p role="status">${d.busy === "google" ? "Opening Google…" : d.busy === "pass" ? "Signing in…" : "Sending…"}</p>` : ""}
+    <div class="row"><button class="btn wax big" data-act="dsgoogle" ${d.busy ? "disabled" : ""}>Continue with Google</button></div>
     <div class="sec"><h3>Or sign in with email &amp; password</h3>
       <label class="inline">Email<input id="dsemail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" value="${esc(d.emailDraft || "")}"></label>
       <label class="inline">Password<input id="dspass" type="password" autocomplete="current-password" placeholder="At least 6 characters" value="${esc(d.passDraft || "")}"></label>
-      <div class="row"><button class="btn wood" data-act="dspass" ${d.busy ? "disabled" : ""}>${d.busy === "pass" ? "Signing in…" : "Sign in / Create account"}</button></div>
-      <div class="row"><button class="btn small" data-act="dsreset" ${d.busy ? "disabled" : ""}>${d.busy === "reset" ? "Sending…" : "Reset password"}</button><button class="btn small" data-act="dsemail" ${d.busy ? "disabled" : ""}>${d.busy === "email" ? "Sending…" : "Email me a link instead"}</button></div>
+      <div class="row"><button class="btn wood" data-act="dspass" ${d.busy ? "disabled" : ""}>Sign in / Create account</button></div>
+      <div class="row"><button class="btn small" data-act="dsreset" ${d.busy ? "disabled" : ""}>Reset password</button><button class="btn small" data-act="dsemail" ${d.busy ? "disabled" : ""}>Email me a link instead</button></div>
       <p class="muted">New here? Just enter your email and choose a password — your account is created right away, with no email wait.</p></div>
     ${d.note ? `<p class="tip">${esc(d.note)}</p>` : ""}${d.error ? `<p class="tip">${esc(d.error)}</p>` : ""}
     <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
@@ -632,7 +645,9 @@ function warsSheet() {
     if (i !== -1) wars.splice(i, 1);
     wars.unshift({ id: current, host: hostLabel(), isHost: warHost(), war: LIVE.config.war || 1, status: lobbyOpen(LIVE.config) ? "Registration" : `Day ${liveClock().dayNo} of 7` });
   }
-  return warPage("Your wars", `<div class="warlinks">${wars.map(w => warLink(w.id, `${w.isHost ? "Your group" : w.host + "’s group"} · War ${w.war}`, `${w.id === current ? "Current · " : ""}${w.status} · ${w.isHost ? "Host" : "Player"} · ${w.id.slice(-6)}`, w.id === current ? "primary" : "", "warselect")).join("") || "<p>No groups yet.</p>"}</div>
+  const groups = wars.map(w => warRow(w.id, `${w.isHost ? "Your group" : w.host + "’s group"} · War ${w.war}`,
+    `${w.id === current ? "Current · " : ""}${w.status} · ${w.isHost ? "Host" : "Player"} · ${w.id.slice(-6)}`, "Open", "warselect"));
+  return warPage("Your wars", `<div class="sec">${groups.join("") || "<p>No groups yet.</p>"}</div>
     <div class="sec">${warChoices()}</div>`, "Select a group to open");
 }
 async function saveConfig(patch, msg) {

@@ -45,7 +45,7 @@ for (const name of engines) {
 
   await step("the title screen loads", async () => { await page.goto(base); await page.waitForFunction(() => typeof runBattle === "function" && !document.getElementById("sheet").hidden, null, { timeout: 30000 });
     await tap('[data-act="titlemenu"]');
-    const labels = await page.locator("#sheet .pop-list .btn.wax").evaluateAll(buttons => buttons.map(b => b.firstChild.textContent));
+    const labels = await page.locator("#sheet .pop-list .btn.wax").allTextContents();
     if (!labels.includes("Practice") || !labels.includes("Your wars") || !labels.includes("Settings") || !labels.includes("Help & feedback") || labels.includes("Admin")) throw new Error("unexpected title menu: " + labels);
     await tap('#sheet [data-v="support"]');
     await tap('#sheet [data-v="patch"]');
@@ -151,6 +151,8 @@ for (const name of engines) {
       await act("admback");
       await act("admback");
       await act("admtab", "notifs");
+      const filters = await page.locator('#sheet [data-act="admfilter"]').allTextContents();
+      if (filters.some(label => /\d/.test(label)) || !await page.locator("#sheet #adm-count-draft").count()) throw new Error("announcement counts must sit beside filters");
       if (await page.locator('#sheet [data-act="admfilter"][aria-pressed="true"][data-v="draft"]').count() !== 1) throw new Error("selected draft filter is missing");
       if (await page.locator('#sheet [data-k="push"], #sheet [data-act="admsaveann"]').count()) throw new Error("a draft offered immediate delivery");
       await act("admeditann", "noticeA");
@@ -268,6 +270,7 @@ for (const name of engines) {
     });
     try {
       await tap('#sheet [data-act="upick"][data-v="bowman"]');
+      if (await page.locator('#sheet [data-act="waveshow"]').innerText() !== "Deploy" || !(await page.locator("#sheet #offer-waveshow").innerText()).includes("60g")) throw new Error("missing wave price beside Deploy");
       await tap('#sheet [data-act="waveshow"]');
       if (await page.locator('#sheet [data-act="wrush"], #sheet [data-act="wtime"]').count()) throw new Error("locked waves have settings");
       await tap('#sheet [data-act="wcancel"]');
@@ -277,13 +280,15 @@ for (const name of engines) {
       if (await js(() => sheet.pick !== "bowman" || sheet.tab !== "recruit" || S.gold !== 940)) throw new Error("lost the recruit choice");
       await tap('#sheet [data-act="ctab"][data-v="deployment"]');
       await checkWaxButtons("#sheet .dp-wave-head, #sheet .dp-locked.next");
-      if (!/0\/3.*free Footman/.test(await page.locator("#sheet .dp-wave-head").innerText())) throw new Error("empty wave lost its free Footman");
+      if (!/0\/3.*free Footman/.test(await page.locator("#sheet .dp-wave-info").innerText())) throw new Error("empty wave lost its free Footman");
       for (const wave of [1, 2]) {
         await tap(`#sheet [data-act="wreview"][data-k="${wave}"]`);
         await tap('#sheet [data-act="wunlock"]');
       }
       if (await js(() => S.gold !== 690 || wavesOpen() !== 3)) throw new Error("incorrect wave prices");
-      const times = await page.locator("#sheet .dp-wave-head small").allInnerTexts();
+      const slots = await page.locator("#sheet .dp-wave-head").allTextContents();
+      if (slots.join("|") !== "Wave 1|Wave 2|Wave 3") throw new Error("wave controls include live details");
+      const times = await page.locator("#sheet .dp-wave-info small").allInnerTexts();
       if (times.join("|") !== "Enemies at my castle or 1:30|My hero dies or 3:00|At 4:30") throw new Error("wrong fallbacks " + times);
       await tap('#sheet [data-act="wexpand"][data-k="1"]');
       const timing = page.locator('#sheet [data-act="wtime"]');
@@ -713,6 +718,14 @@ for (const name of engines) {
       LIVE.isOwner = true; renderLobby();
     });
     await checkWaxButtons("#lobby .warlink");
+    await tap('#lobby [data-act="lobbyedit"]');
+    const appearance = page.locator('#lobby [data-act="warappearance"]');
+    if (await appearance.innerText() !== "Edit" || await appearance.locator("img, small").count()) throw new Error("appearance preview inside the wax");
+    await appearance.click();
+    await page.waitForSelector('#lobby [data-act="lobbyban"]');
+    await appearance.click();
+    if (await appearance.getAttribute("aria-expanded") !== "false") throw new Error("appearance did not close");
+    await tap('#lobby [data-act="lobbyback"]');
     await tap('#lobby [data-act="waropen"][data-v="host"]');
     await tap('#sheet [data-act="waropen"][data-v="schedule"]');
     if (!await control.isChecked()) throw new Error("Muster Hall did not show the saved setting");

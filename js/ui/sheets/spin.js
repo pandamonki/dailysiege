@@ -88,10 +88,10 @@ function spinSheet() {
     : `<div class="spindesc"><b>${stage === "spin" ? "Spinning…" : "Roll for your gift"}</b><span class="muted">${stage === "spin" ? "Tap Stop to reveal" : `Tier ${sp.tier} gift`}</span></div>`;
   const btn = stage === "ready" ? `<button class="btn wax" data-act="spinroll">🎲 Roll</button>` : stage === "spin" ? `<button class="btn wax" data-act="spinstop">Stop</button>`
     : S.items.includes(pick) ? '<button class="btn" disabled>Already owned</button>'
-    : `<button class="btn wax" data-act="spinpick" data-v="${pick}">Pick ${esc(ITEMS[pick].name)}</button>`;
+    : `<button class="btn wax" data-act="spinpick" data-v="${pick}" aria-label="Pick ${esc(ITEMS[pick].name)}">Pick item</button>`;
   return `<header><div><h2>Day ${sp.day} gift</h2><div class="sub">${sp.bonus ? "Underdog bonus: " : ""}one free tier ${sp.tier} item</div></div>${close}</header><div class="body">
     <div class="spin st-${stage}${stage === "stopping" ? " go" : ""}">
       <div class="spinrow">${reels}</div>
       <div class="spinlow">${desc}<div class="spinbtns">${btn}</div></div></div>
-    ${spinGoldAvailable() && (stage === "done" || stage === "stopping") ? `<p class="muted">${available ? "Item slots full. Pick one to swap." : "You already own every item on offer."}</p><div class="row"><button class="btn" data-act="spingold">Take ${SPIN_GOLD} gold instead</button></div>` : ""}</div>`;
+    ${spinGoldAvailable() && (stage === "done" || stage === "stopping") ? `<p class="muted">${available ? "Item slots full. Pick one to swap." : "You already own every item on offer."}</p><div class="row"><b id="gift-gold">${SPIN_GOLD} gold</b><button class="btn" data-act="spingold" aria-describedby="gift-gold">Take gold instead</button></div>` : ""}</div>`;
 }

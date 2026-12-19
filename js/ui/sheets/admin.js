@@ -242,14 +242,16 @@ document.addEventListener("keydown", e => {
 });
 function admBtn(label, act, v = "", cls = "", k = "", disabled = false) {
   const pressed = act === "admpanel" ? sheet.panel === v : act === "admfilter" ? sheet.data.filter === v : null;
-  return `<button type="button" class="btn small ${cls}" data-act="${act}" data-v="${esc(v)}" data-k="${esc(k)}"${pressed == null ? "" : ` aria-pressed="${pressed}"`}${disabled || sheet.saving ? " disabled" : ""}>${esc(label)}</button>`;
+  const count = act === "admfilter" ? ` aria-describedby="adm-count-${esc(v)}"` : "";
+  return `<button type="button" class="btn small ${cls}" data-act="${act}" data-v="${esc(v)}" data-k="${esc(k)}"${pressed == null ? "" : ` aria-pressed="${pressed}"`}${count}${disabled || sheet.saving ? " disabled" : ""}>${esc(label)}</button>`;
 }
 const admRow = (...buttons) => `<div class="row adm-aacts">${buttons.join("")}</div>`;
 const admKV = (key, value) => `<div class="adm-kv"><span>${key}</span><b>${esc(String(value))}</b></div>`;
 const admSelect = (label, field, choices, value) => `<label class="adm-lbl">${label}<select data-adm-sel="${field}">${Object.entries(choices).map(([k, v]) => `<option value="${k}"${value === k ? " selected" : ""}>${v}</option>`).join("")}</select></label>`;
 const admBackBtn = (label = "Back") => admBtn("← " + label, "admback");
 function admFrame(title, sub, content) {
-  return head(null, title, esc(sub)) + `<div class="body adm-body adm-site">${sheet.error ? `<p role="alert" class="tip">${esc(sheet.error)}</p>` : ""}${content}</div>`;
+  const status = sheet.saving ? '<p role="status">Saving…</p>' : sheet.error ? `<p role="alert" class="tip">${esc(sheet.error)}</p>` : "";
+  return head(null, title, esc(sub)) + `<div class="body adm-body adm-site">${status}${content}</div>`;
 }
 function admPager(data) {
   if (!(data.pages > 1)) return "";
@@ -305,7 +307,7 @@ function admWarConfirmation() {
   return admFrame(end ? "End war early?" : "Delete entire group?", w.hostName + " · War " + w.war, admWarMeta(w) +
     `<p class="tip">${end ? "Record the current standings and open registration for the next war. This ends the current war for everyone." :
       "This permanently deletes every war, battle, order, membership and invite in this group. Everyone loses access. This cannot be undone."}</p>` +
-    admRow(admBackBtn("Cancel"), admBtn(end ? "End war " + w.war : "Delete entire group", "admconfirmwar", w.id, "wax")));
+    admRow(admBackBtn("Cancel"), admBtn(end ? "End war early" : "Delete entire group", "admconfirmwar", w.id, "wax")));
 }
 
 function adminDelivery(a) {
@@ -317,7 +319,9 @@ function adminDelivery(a) {
 const admAudience = a => (a.showPopup || a.inPatchNotes ? "All groups" : "") +
   ((a.sendPush || a.wantPush || a.delivery) ? (a.showPopup || a.inPatchNotes ? " · " : "") + "All registered devices" : "");
 function admQueue(data) {
-  const tabs = `<div class="adm-grid">${Object.entries(ADM_FILTERS).map(([key, label]) => admBtn(`${label} (${data.counts[key] || 0})`, "admfilter", key)).join("")}</div>`;
+  const tabs = `<div class="adm-grid">${Object.entries(ADM_FILTERS).map(([key, label]) =>
+    `<div class="adm-filter">${admBtn(label, "admfilter", key)}<b id="adm-count-${key}">${esc(String(data.counts[key] || 0))}</b></div>`
+  ).join("")}</div>`;
   const cards = data.announcements.map(a => {
     const action = (label, op) => admBtn(label, "admreview", a.id, "", op);
     const edit = admBtn("Edit", "admeditann", a.id, "wood");
@@ -335,7 +339,7 @@ function admReview(a, pushOnly = false) {
   const preview = `<article class="adm-preview"><small>${esc(ADM_CATEGORIES[a.category] || "Announcement")}</small><h3>${esc(a.title)}</h3>
     ${a.sub ? `<p>${esc(a.sub)}</p>` : ""}${a.image ? `<img class="ann-banner" src="${esc(a.image)}" alt="">` : ""}
     <div class="ann-text">${formatAnnBody(a.body)}</div>
-    ${a.ctaTarget ? `<div class="row"><button class="btn small wood" disabled>${esc(a.ctaLabel || "Check it out")}</button><small>${esc(ADM_LINKS[a.ctaTarget])}</small></div>` : ""}</article>`;
+    ${a.ctaTarget ? admKV("Button label", a.ctaLabel || "Check it out") + admKV("Action", ADM_LINKS[a.ctaTarget]) : ""}</article>`;
   const push = pushOnly || a.sendPush || a.pendingPush || a.delivery;
   const text = a.pushBody || a.body.replace(/^[\s\-•*]+/gm, "").replace(/\s+/g, " ").trim().slice(0, 220);
   const time = a.publishedAt || a.publishAt;
@@ -372,7 +376,8 @@ function admEditor() {
       ${admSelect("Category", "category", ADM_CATEGORIES, d.category)}
       ${admSelect("Action button", "ctaTarget", ADM_LINKS, d.ctaTarget)}
       ${d.ctaTarget ? field("ctaLabel", "Button label (optional)", 40) : ""}
-      <div class="adm-imgrow"><label class="btn small wood adm-filebtn">${sheet.uploading ? "Preparing…" : "Upload image"}<input id="adm-img-file" type="file" accept="image/*" hidden></label>
+      <div class="adm-imgrow"><label class="btn small wood adm-filebtn">Upload image<input id="adm-img-file" type="file" accept="image/*" hidden${sheet.uploading ? " disabled" : ""}></label>
+      ${sheet.uploading ? '<small role="status">Preparing image…</small>' : ""}
       ${d.image ? admBtn("Remove image", "admclearimg") : ""}</div>
       ${d.image.startsWith("data:") ? `<div class="adm-imgprev"><img src="${esc(d.image)}" alt="Attached image"></div>` : field("image", "Or paste an HTTPS image URL", 1000, "url")}</div>`;
   } else if (step === 2) {
@@ -390,7 +395,7 @@ function admEditor() {
   }
   const next = step < 3 ? (step === 1 ? "Delivery →" : "Review →") : scheduled ? "Schedule" : d.sendPush ? "Publish and push" : "Publish now";
   const save = source?.status === "scheduled" ? "Save draft and unschedule" : "Save draft";
-  const controls = admRow(admBtn(save, "admsavedraft", "", "", "", sheet.uploading), admBtn(sheet.saving ? "Saving…" : next, step === 3 ? "admsaveann" : "admstep", "", "wax", "", sheet.uploading));
+  const controls = admRow(admBtn(save, "admsavedraft", "", "", "", sheet.uploading), admBtn(next, step === 3 ? "admsaveann" : "admstep", "", "wax", "", sheet.uploading));
   return admFrame(["", "Content", "Delivery", "Review"][step], `Announcement · Step ${step} of 3`, admRow(admBackBtn(step === 1 ? "Announcements" : "Back")) + body + controls);
 }
 function adminSheet() {
@@ -399,8 +404,8 @@ function adminSheet() {
   if (!sheet.tab) sheet.owner = DS.user?.uid;
   if (!adminAllowed()) return admFrame("Admin", "Account changed", home);
   if (!sheet.tab) return admFrame("Admin", "Site administration · All groups", `<div class="way-list">
-    ${menuLink("castle3", "Wars", "Search all groups and inspect results", "admtab", "wars")}
-    ${menuLink("board", "Announcements", "Manage notices and device pushes", "admtab", "notifs")}</div>` + home);
+    ${menuLink("Wars", "admtab", "wars")}
+    ${menuLink("Announcements", "admtab", "notifs")}</div>` + home);
   if (sheet.tab === "editor") return admEditor();
   if (sheet.tab === "notice") return admNoticeReview();
   if (sheet.tab === "confirmWar") return admWarConfirmation();
