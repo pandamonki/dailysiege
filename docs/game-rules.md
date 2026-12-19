@@ -86,19 +86,17 @@ practice games always stamp all of them (`js/sim/plans.js`).
 
 ## Heroes
 
-- One hero a war, one of five classes (Warrior, Shaman, Rogue, Mage, Archer/Ranger) with three skill trees each
-  (`js/config/trees.js`, `docs/hero-skill-trees.md`). Every level gives one skill point; the cap is level 15 (25 from 23 Nov, `lvlV2`).
+- Each lord chooses one hero per war from five classes (Warrior, Shaman, Rogue, Mage, Archer/Ranger) with three skill trees each
+  (`js/config/trees.js`, `docs/hero-skill-trees.md`). Every level gives one skill point.
 - The class is chosen when registering and can be changed only while registration is open. Once the war begins it is
   fixed for the whole war; the next war's registration is the next chance to pick again.
 - Heroes are secret while registration is open. Once it closes, every lord's hero is public: the war-begins screen lists them all and
   each hero stands beside its castle on the Day 1 map. A lord's hero is saved on their public profile (`cls`).
 - A hero's sprite wears two tones of its lord's colour: the bright colour for trim, sashes and shields and a dark shade for the outfit
   (the Rogue's outfit is darker still).
-- A hero gains at least 2 and at most 3 levels a day (`MIN_GAIN`, `XP_CAP`).
-- Faster levelling (from 23 Nov, `lvlV2`): a hero starts at level 1 and gains at least 3 and at most 4 levels a battle (`MIN_GAIN_V2`,
-  `XP_CAP_V2`), up to level 25 (`MAX_HERO_LVL_V4`), so after six battles it is level 19 to 25. Each level needs a flat 130 experience
-  (`XP_V2`); about a third of heroes reach 4 in a battle. Each level adds 7% of base health and 5.25% of base attack (`HP_STEP_V4`,
-  `ATK_STEP_V4`; before it 12% and 9%), so a level 25 hero matches the old level 15. The ultimate needs level 12 (see Base skill and ultimate below).
+- Since 23 Nov (`lvlV2`), heroes start at level 1 and gain 3 to 4 levels a battle up to level 25. Each level costs 130 experience
+  (`MIN_GAIN_V2`, `XP_CAP_V2`, `XP_V2`). Each level after the first adds 7% of base health and 8% of base attack
+  (`HP_STEP_V4`, `ATK_STEP_V4` in `js/config/trees.js`). Flat item bonuses stay fixed when the hero levels up.
 - **Base skill:** every class has one, shown above its three trees (`BASE_NODE` in `js/config/trees.js`): Warrior Ground Slam (a shockwave in a
   line toward the nearest enemy: damage and a short slow), Shaman Healing Wave (12s cooldown; a chain of light that heals the most wounded ally, then bounces to more), Rogue Flicker Strike (steps behind a hero or backline
   target within 1.5 tiles and strikes, keeping stealth; `FLICKER_R`), Mage Teleport (12s cooldown; 1.5 tiles toward the castle — or to safe open space inside the arena away from enemies in sudden death — with a short shield when overwhelmed; `TELEPORT_R`) and
@@ -112,26 +110,17 @@ practice games always stamp all of them (`js/sim/plans.js`).
   - **Protection & tempo ultimates:** Fortress Wall and Totem of the Titan require at least 3 nearby allies in combat with at least one actively taking damage; Time Warp fires when 2+ healthy allies clash within 5 tiles; Rallying Charge fires with 2+ healthy soldiers closing within 5 tiles. Heroes **stand and fight** (suppressing retreat, kiting flee, and low-health Rune of Homecoming recall) while Avatar of War, Blade Fury, Fortress Wall, or Totem of the Titan are active.
   - **Area-of-effect ultimates:** Meteor Strike, Blizzard, Chrono-Storm, Deadly Cloud, and Rain of Feathered Death target the densest in-combat clump within reach (and include enemy castles in clump scoring when in range).
   - **Assassination & control ultimates:** Dragon-Slayer Shot searches up to 8 tiles and triggers at 55% health or below on your `#1 target` or bounty hero (50% on other heroes); Shadow Dance searches up to 4.5 tiles on wounded backliners or multi-target clashes and cycles all 5 strikes onto surviving targets; Spirit Wolves summons early in a clash within 3.5 tiles; Barricade & Minefield fires as melee or heroes close within 3.5 tiles.
-- **Graceful casting (28 Nov):** a few skills wait for the moment a player would pick. Area damage spells (Fireball, Chain Lightning, Thunderclap,
+- **Graceful casting (28 Nov):** a few skills wait for the moment a player would pick. Area damage spells (Fireball, Chain Lightning,
   Arrow Volley, Caltrop Bomb, Frost Nova, Executioner's Whirlwind, Ground Slam, Piercing Shot) cast only on 2+ enemies or an enemy hero (`worth`),
   or at a castle with no enemies about. Healing Wave waits for an ally below 70% health. Teleport waits until the Mage is overwhelmed: 3+ enemies
   within 2 tiles, 20% of its health lost in 2 seconds, or below 40% health with an enemy close. There is no "Cast when" choice for skill-tree heroes (removed 26 Nov). The ultimate is still planned for a night with "Plan the ultimate for tonight".
 - A fallen hero respawns at its castle (up to twice a battle, scaling from 8.5s at level 1 up to a maximum of 20s), except in sudden death.
-- From 20 Nov (`skV2`) every skill rank adds an even step worth at least about two thirds of rank 1 (`TREE_V2` in
-  `js/config/trees.js`); older battles keep the old values.
-- Up to 6 items; gear upgrades (weapon, armour, charm) last the week.
-- Hero class (from 22 Nov, `balV5`, `heroTypes` in `js/config/balance.js`): every hero attacks with the Hero damage type and wears
-  Hero armour, whatever its class. Hero damage does 120% to light, medium and heavy armour and 50% to castles and walls; Hero armour
-  takes 90% from blade, pierce, magic and precision and 80% from siege; hero against hero is 100%. Ability hits that name their own
-  type (pure poison, siege blasts) keep it. Before then each class had its own types (`CLASS_TYPES`).
-- Hero rebalance (from 22 Nov, `balV5`): base stats `CHAMP_V5` over `CHAMP_V3` (warrior 700 health and 25% armour, archer attack 24,
-  mage attack 30, rogue 510 health), skill values `TREE_V5` over `TREE_V2` in `js/config/trees.js` (Berserker, Tactician, Sniper,
-  Marksman, Rogue, Mage and Shaman nodes), and a shorter Avatar of War (`AVATAR_V5`: 5s, 15% heal, 35% splash). Tuned on 1,800
-  bot battles of 8 lords: every class wins 11 to 14.5%.
-- Hero balance (27 Nov, tested with `tools/hero-lab.mjs`): Rogue 580 health and 14% armour (`CHAMP_V5`), Ambush and Poisoned Blades lower; Archer attack 25;
-  Arcane Mastery also adds attack damage, Disrupt and Empowered Synergies stronger, Arcane Missiles every 3rd attack fires 3 bolts for 75% (falling
-  back on the target); Fireball and Chain Lightning hit softer and recharge slower (8s, 10s); Taunting Shout lower; Headshot back to its `TREE_V2`
-  values; Grounding Totem, Command Banner and Vanish stronger (all in `TREE_V5`).
+- A hero can carry up to 6 items. Gear upgrades (weapon, armour, charm) last the week.
+- Since 22 Nov (`balV5`), all five classes use Hero armour and default to Hero damage. Skills that specify a type keep it,
+  including the Rogue's pure poison. The matchup applies separately from the hero's armour percentage (see below).
+- Base attack is 28 for Warrior, 25 for Shaman, 30 for Rogue, 29 for Mage and 26 for Ranger.
+  The Warrior starts with 700 health and 25% armour and the Rogue with 580 health and 14% armour. See `CHAMP_V3` and its
+  `CHAMP_V5` overrides in `js/config/trees.js`. Skill values use `TREE_V5` where it overrides `TREE_V2`.
 - **Poison spreads (27 Nov):** the Rogue's Poisoned Blades also spread a stack to the nearest other enemy within 1.5 tiles on every 2nd hit,
   so the Venom Rogue can wear down a crowd and not only one target.
 - **Weak trees buffed (27 Nov):** Totemic (a Grounding Totem every 10s, was 14; stronger War Drum Pulse), Shadow (Smoke Bomb longer, Shadow Dance
@@ -144,28 +133,64 @@ practice games always stamp all of them (`js/sim/plans.js`).
   - Mage: **Pyromancy** (Glass-cannon artillery — Searing Flames replaces Melt Armour, amplifying magic damage on burning targets and refreshing Ignite on basic attacks), **Frost** (Anti-dive warden — Frost Nova has 2.4-tile reach and a 9s cooldown, Shatter also applies to slowed targets, and Blizzard deals stronger damage), **Arcane** (Anti-magic support — Arcane Mastery focuses on spell reach and team magic resist, Disrupt fires a damaging silence pulse at spell range, and Arcane Siphon replaces Arcane Missiles to freeze enemy hero cooldowns and speed allied attacks every 3rd hit).
   - Ranger: **Marksman** (Backline carry), **Trapper** (Area-denial kiter — Spike Trap tosses a trap under a nearby enemy on an 8s cooldown, and Entangling Wire boosts damage to rooted or slowed enemies), **Sniper** (Giant-slayer).
 - Resting at home (`HOME_HEAL` in `js/sim/battle.js`): a hero within 2.5 tiles of its own castle that has been stationary and neither attacking nor being attacked for 2 seconds slowly regenerates 6% of its health a second, until full or until movement or combat restarts the wait. Heroes cannot heal at base while in combat, in sudden death, or after their castle has fallen.
-- The hero's attack is shown as its own damage with the items' extra in green beside it (Whetstone 6, Gauntlets 12, Daedalus 12,
-  Divine Rapier 100).
-- From 20 Nov (`shellV2`) the Anti-Magic Shell has no timing setting: it fires as soon as the hero engages an enemy hero
-  (attacking one within reach, or being attacked by one), whenever it is off cooldown.
-- Items from 20 Nov (`itemV6`, `ITEM_V6` in `js/sim/battle.js`): Healing Salve heals 220 (was 300) and costs 60; Ring of
-  Health gives +120 health and 8 a second (was 140 and 10) and costs 100. Anti-Magic Shell lasts 7.5s and makes the hero
-  immune to magic: hero abilities, ultimates and magic attacks. Rune of Homecoming is no longer once a battle: when the
-  castle is attacked or the hero drops below 30% health (more than 4 tiles from home), the hero channels for 1.5s, then
-  it and every ally within 4 tiles go home; 45s cooldown. Talisman of Will: stuns, roots, slows and silences 75% shorter.
-  Orb of Fire splashes 50% within 1.5 tiles. Crystalys: 25% chance of 1.8x. Pipe of Insight: 60% within 4 tiles.
-  Boots of Speed +0.42 move speed (was +0.35). Divine Rapier: +100 damage on each weapon hit, abilities unaffected
-  (was double all hero damage).
-- Regeneration items from 22 Nov (`balV5`, `ITEM_V7`): Mending Herbs 3 a second and costs 50 (was 5, 40 gold); Ring of Health
-  +120 health and 5 a second and costs 125 (was 8, 100 gold); Mender's Charm heals allies 5 a second (was 8).
-- Aura items (Banner of Might, Iron Standard, Pipe of Insight, Mender's Charm) reach the holder, their soldiers and summons, and
-  the units of any lord they have a pact with, both ways; castles are left out. They are late-game items (tier 3) costing 450
-  gold each (the Mender 270). From 27 Nov (`auraV2`, `AURA_V2` in `js/sim/battle.js`) no aura effect is stronger than 30%: Banner
-  24% more damage, Iron Standard 18% less damage, Pipe of Insight 30% less damage from hero abilities (was 60%). Two auras of
-  the same kind never add up (the strongest wins), and a unit takes at most one Mender's Charm heal a pulse. Different auras do
-  combine. Prices are not dated: they changed with the pull request.
-- **Damage block items:** Iron Buckler (2.1 base / 2.4 with `ITEM_X`), Shiva's Guard (3.5 / 4), Ring of Protection (4.2 / 4.8), and Vanguard (8.4 / 9.7) are 30% weaker and **do not stack** — only the highest block applies.
-- **Item cost increase (from 18 Dec 2026, `ITEM_COST_V2_FROM`):** all item shop prices increase by 30% (rounded to the nearest 5 gold) after the 17 Dec planning phase.
+
+### Damage and lifesteal
+
+The simulator keeps fractional values throughout a hit (`deal` and `heal` in `js/sim/battle.js`, `basic` and `onDealt` in `js/sim/heroTrees.js`).
+
+1. **Calculate attack.** Use `base attack × (1 + 0.08 × (level − 1)) + flat item bonuses`. Whetstone adds 6.9.
+   Gauntlets of Power and Daedalus each add 13.8. Each distinct item counts once. Skills that use attack include these bonuses
+   at their own rate. For example, Shield Bash adds half the hero's attack and Ambush doubles the sum of its base damage and attack.
+2. **Calculate the hit.** Divine Rapier adds 100 to each weapon hit before crits and defences. It adds nothing to ability formulas,
+   damage over time or reflections. Crystalys gives basic attacks a 25% chance of a 1.8× critical hit. Daedalus replaces that
+   roll with a 25% chance of 2.4×. If the Ranger's Focused Aim scores a crit, its 1.75× takes priority over the item crit.
+3. **Multiply the applicable bonuses and reductions.** These include crits, damage buffs, army temper, the type matchup and
+   the target's defences. From 1:40, hits through `deal` gain another 25% damage (`SUDDEN`). Armour and ordinary damage reduction
+   add together, reduced by armour penetration and capped at 80%. Other effects such as Iron Standard apply separately.
+4. **Subtract flat block** from normal hits. Only the strongest block applies. Hits that land have a minimum of 1 damage before any
+   skill damage cap, damage redirection or shield absorption. A fully absorbed hit costs the target no health.
+5. **Calculate healing from health lost.** Lifesteal and other damage-based heals use the health the target actually lost.
+   Overkill, absorbed damage and the last point protected by Avatar of War give no healing. Poisoned Blades reduces healing
+   received, and healing stops at maximum health.
+
+**Type matchups** come from `typeMultiplier` in `js/config/balance.js`. Hero damage deals 145% to light, medium and heavy armour
+and 85% to Hero or fortified armour (including castles and walls). Hero armour takes 90% from blade, pierce, magic and precision,
+80% from siege and 100% from pure damage. Soldiers and summons deal a further 10% less to heroes (`HERO_GUARD`).
+Magic deals 60% damage against fortified armour.
+
+**Vampiric Fang** gives 13.8% lifesteal. The Rogue has 12% naturally, so a Rogue with Fang heals for 25.8% of health lost
+by each target. Basic attacks, abilities, splash, damage over time and reflected damage can all trigger it. Castles count.
+Walls use a separate calculation (`hitWall`) and give no lifesteal.
+
+**Runed Blade** gives soldiers 10% lifesteal. Raiders with Pillager's Rush get another 20%, for 30% total.
+
+The Shaman's **Spirit Leech** heals alongside Fang for 5%, 8.75%, 12.5% or 16.25% by rank and skips damage over time.
+Last Stand Offering multiplies only the Spirit Leech portion of the heal. Spirit Wolves and Blood Pact also use actual health lost.
+
+For example, a Rogue with Fang lands a hit worth 100 damage after defences. Against a target with 100 or more health,
+the Rogue can recover 25.8 health. Against a target with only 20 health left, the same hit can restore just 5.16.
+
+### Other item effects
+
+- **Block** values after the 15% item bonus are 2.415 for Iron Buckler, 4.025 for Shiva's Guard, 4.83 for Ring of Protection
+  and 9.66 for Vanguard. These apply to weapon hits only.
+- **Orbs** work together when a hit leaves the target alive. Further hits refresh Orb of Poison's 3-second duration.
+  Its base rate of 7 damage per second gives 0.7 per tick. The minimum raises that to at least 1 damage every 0.1s before shields.
+  Orb of Corruption makes the target take 15% more damage for 3s starting after the triggering hit.
+  On a normal hit, Orb of Fire starts each splash at 50% of the main hit's damage. Foes within 1.5 tiles
+  each take a separate hit with its own multipliers and defences.
+- **Aura items** affect the holder, their troops and nearby allies, excluding castles. Within 3 tiles, Banner of Might adds
+  24% damage, Iron Standard cuts incoming damage by 18% and Mender's Charm restores 5 health per second. Pipe of Insight
+  cuts hero ability damage by 30% within 4 tiles. Different auras combine. Copies of an aura never stack (`auraV2`).
+- **Healing Salve** restores 220 health below half health. Mending Herbs restore 3 per second. Ring of Health adds 138
+  maximum health and restores 5 per second. Boots of Speed add 0.483 tiles per second.
+- **Anti-Magic Shell** activates on engagement with an enemy hero when ready. For 7.5s it sets the damage multiplier
+  for hero abilities, ultimates and magic attacks to zero. The 1 damage minimum still applies before shields.
+  Talisman of Will shortens stuns, roots, slows and silences by 75%.
+- **Rune of Homecoming** can trigger more than 4 tiles from home when the castle comes under attack or the hero drops below
+  30% health. After a 1.5s channel the hero and nearby allies within 4 tiles return to their own castles. Cooldown is 45s.
+- Since 18 Dec 2026 (`ITEM_COST_V2_FROM`), shop prices include a 30% increase rounded to the nearest 5 gold.
+  See `itemCost` in `js/config/items.js` for prices by battle day.
 
 ## Defences (from 17 Nov)
 
@@ -228,9 +253,9 @@ Practice and real wars use these rules from the 26 Nov battle (`ZONE_V1_FROM` in
   change to them counts as confirming. The map draws the route to the first target, then fainter lines on to the second and third.
   Each rival on the target list (and rival castle sheet) shows compact scouting hints from yesterday's public battle and map position (e.g., **Razed you** / **Hit you**, yesterday's build such as **Siege**, **Fortress**, **Hero carry**, **Swarm**, or **Hill**, and **Neighbour** for direct flank neighbours).
 - **The Front's plan:** Assault (fights what it meets), Siege (slips past armies to the castle), Hero hunt (heroes first) or Hold
-  the hill (takes the hill and holds it until 3:00, then marches on the target). Front plans only guide movement and target choice;
+  the hill (takes the hill and holds it until 3:00, then marches on the target). Front plans guide movement and target choice.
+  They grant no damage bonus against other plans.
 - **Surround slow (pinning):** when 2 hostile melee fighters engage the same target in melee range, the target is slowed by 30%; when 3 or more engage it, the slow increases to 50% (shown as a dashed orange ring and "Pinned!" callout; it never roots or stuns).
-  there is no counter damage bonus between plans.
 - **Army temper** (whole army, hero included): Reckless (+15% damage, 15% more damage taken, never falls back, aggressive hero),
   Steady (falls back when 3 enemies reach the castle) or Wary (10% less damage, 20% less taken, falls back when 2 enemies reach the
   castle, cautious hero).
@@ -264,7 +289,8 @@ Practice and real wars use these rules from the 26 Nov battle (`ZONE_V1_FROM` in
 Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orders.js`).
 
 - **Talents:** every skill-tree value is 25% stronger (`TALENT_X`), and the hero screen shows the stronger values.
-- **Items:** the health, attack, block, speed, lifesteal and thorns that items add are 15% stronger (`ITEM_X`).
+- The [damage and lifesteal](#damage-and-lifesteal) and [item](#other-item-effects) figures above already include the 15% bonus
+  to item health, attack, block, speed, lifesteal and thorns (`ITEM_X`). Divine Rapier's 100 bonus damage stays fixed.
 - **Mercenaries arrive 10 seconds in:** hired mercenaries march out of their lord's castle 10 seconds into the battle (`MERC_ARRIVE`),
   not at the start. In replays every mercenary carries a floating gold coin with crossed blades (the old MERC label is gone), and every mercenary
   type has its own creature sprite, drawn in `js/render/mercSprites.js`: Swamp Troll, Skull Warlord orc, one-eyed Ogre, Centaur (a
@@ -273,7 +299,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   while hidden (4, 6, 8, 10% by rank, as it fights; was up to about 39%); Flicker Strike reaches 1.5 tiles.
 - **The Rogue fights like every hero:** it no longer has its own 7-tile hunt for Mages and Archers (or the backline hunt while hidden);
   like every hero it picks targets by its lord's Combat settings: the hero's target order (heroes, melee, ranged, lowest health and
-  so on) and the fixed reach (2 tiles for melee). Its finishing blows on weakened enemies stay.
+  so on) and the fixed reach (2 tiles for melee). The Rogue has no extra damage bonus against weakened enemies (`FINISH_BONUS` is 1).
 
 ## The battle
 
@@ -283,24 +309,21 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   they are spread by each fighter's place in its own lord's line-up (`fixedFrac` of its slot), so the same orders against the same
   rivals give nearly the same battle, and no seat gets better timing than another (the first version counted fighters across the whole
   battle, seat by seat, which favoured some seats). Real percentage chances (dodges, crits, misses, skill procs) stay random.
-- Fought on a ring map: castles round the edge, a hill in the middle (holding it gives gold and hero experience, not
-  points), forest round the rim and small tree blockades between bases. Trees and walls block movement.
-- Militia muster at every castle on a timer. Reinforcement waves march on their triggers.
-- Waves: each wave goes when its own trigger is met, at least 30 seconds after the last, and one is forced out at each
-  minute mark. From 20 Nov (`waveV2`) a castle in trouble also sends waves early: each time it drops below 75%, 50%
-  and 25% health, the next unsent wave rushes out, at least 10 seconds after the last wave, so they never all leave at once.
+- Castles ring the map. The centre hill grants gold and hero experience. The longest hold of at least 10 seconds
+  also earns 1 point before the day's weighting. Trees and walls block movement.
+- Reinforcement waves deploy on a trigger, at their deadline or in an emergency. All waves from the same castle
+  leave at least 20 seconds apart (`WAVE_GAP_V5`).
+  As the castle drops below 75%, 50% and 25% health, the next eligible wave can rush out early.
   Each wave has a Rush box on the Deploy tab, ticked unless the lord unticks it. Only ticked waves rush out, the earliest
   first; unticked waves still go by their trigger or deadline. Below its k-th mark a castle counts every wave already out
   (however it went), so unticking never makes the other waves rush sooner. Older plans count as ticked.
-  Also from 20 Nov waves have no orders of their own: every wave first fights enemies within 8 tiles of its castle,
+  Each wave first fights enemies within 8 tiles of its castle,
   and once that area has been clear for 4 seconds (or the castle has fallen) it follows the lord's army plan.
-  Each wave has its own deadline (90 seconds per wave): Wave 1 at 1:30, Wave 2 at 3:00, Wave 3 at 4:30. A wave goes when its trigger happens or at its deadline, whichever comes first (still at least 20 seconds after the last wave). The Deploy tab shows each deadline as a stopwatch badge beside the trigger chip, and only offers set times earlier than it. The triggers: a set time (20s to 4:30), castle attacked, castle below half, hero dies, all soldiers dead, an enemy hero dies, any ultimate cast.
-  From 20 Nov (`waveV4`) "castle attacked" becomes **"When enemies reach my castle"**: an enemy soldier, hero, summon or
-  siege engine within 3 tiles of the castle and nearer to it than to its own castle, or the castle's first hit, whichever
-  comes first. Towers never count. Plans that chose "castle attacked" get the new trigger with no change needed. (Castles
-  can be under 7 tiles apart, so a wider area fired in the first seconds as armies marched past.)
-- From 22 Nov (`balV5`, `WAVE_GAP_V5`) every wave goes at least 20 seconds after the last, whether it goes by its trigger, its
-  deadline or an emergency rush.
+  Wave deadlines are 1:30, 3:00 and 4:30 (`WAVE_FORCE_AT`). The Deploy tab shows each deadline beside the trigger
+  and only offers timers earlier than that deadline. Other triggers include enemies reaching the castle, castle health
+  below half, your hero dying, all your soldiers dying, an enemy hero dying or any ultimate being cast.
+  **When enemies reach my castle** triggers on the first hit or when an enemy soldier, hero, summon or siege engine
+  comes within 3 tiles of the castle and is closer to it than to its own castle. Towers never count.
 - In the replay each castle shows one bar per unlocked wave: bright yellow when ready, dim amber while waiting out the gap since
   the last wave, dark grey once gone. A small stopwatch beside them drains over the wait; it turns red when an emergency
   wave is due and will rush out as soon as the wait ends.

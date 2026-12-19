@@ -1,7 +1,6 @@
 // Background music. render() calls MUSIC.sync() after every change of screen.
 //
-// Plays through the Web Audio API rather than an <audio> element: one AudioContext unlocked by the
-// first tap keeps working for the rest of the session. Tracks are files listed in tracks.js.
+// Music and effects share a Web Audio context. Taps unlock it and recover from interruptions.
 //
 // Only the title theme (Banner Rising) survived in the original page, so it plays on the title screen
 // and while planning, and fades out during battle replays. Add "planning" and "battle" tracks to
@@ -19,6 +18,7 @@ const MUSIC = (() => {
   const sfxGain = () => (muted || !sfxOn ? 0 : SFX_VOL);
 
   function applyAudio() {
+    unlock();
     if (!ac) return;
     const t = ac.currentTime;
     if (playing && playing.gain) {
@@ -87,15 +87,35 @@ const MUSIC = (() => {
     if (ac.state === "running") start(current); else decode(current).catch(() => {}); // ready for the first tap
   }
 
-  // Browsers keep audio suspended until the player interacts. Every tap tries to resume until it works.
-  function unlock() {
-    if (!ctx()) return;
-    const go = () => { if (ac.state === "running") { ["pointerdown", "touchend", "click", "keydown"].forEach(ev => removeEventListener(ev, unlock, true)); sync(); } };
-    if (ac.state !== "running") ac.resume().then(go, () => {}); else go();
+  // iOS treats Web Audio as ambient by default, so Silent Mode can mute only the speaker.
+  // Only request the media session while game sound is enabled and the page is visible.
+  let active = false;
+  function setPlayback(on) {
+    if (active === on) return;
+    active = on;
+    try {
+      if (typeof PWA !== "undefined" && PWA.isIOS() && navigator.audioSession)
+        navigator.audioSession.type = on ? "playback" : "auto";
+    } catch (e) {} // Web Audio still works if the browser disallows session changes.
   }
+  function unlock() {
+    if (document.hidden || muted || (!volPct && !sfxOn)) { setPlayback(false); return; }
+    if (active && ac?.state === "running") return;
+    if (!ctx()) return;
+    setPlayback(true);
+    if (ac.state === "running") sync();
+    else ac.resume().then(() => { if (active && ac.state === "running") sync(); }, () => {});
+  }
+  // A route change or phone call can interrupt an already unlocked context.
   ["pointerdown", "touchend", "click", "keydown"].forEach(ev => addEventListener(ev, unlock, true));
-  // pause with the tab hidden, carry on when it comes back
-  document.addEventListener("visibilitychange", () => { if (!ac) return; if (document.hidden) ac.suspend(); else ac.resume().then(sync, () => {}); });
+  let resumeOnShow = false;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      resumeOnShow = active;
+      setPlayback(false);
+      if (ac) ac.suspend().catch(() => {});
+    } else if (resumeOnShow) unlock();
+  });
 
   // ----- sound effects, synthesised so they need no files: weapons, deaths, blasts, the sudden death horn, a level-up chime -----
   let noiseBuf = null; const last = {}, SFX_GAP = { clash: .07, twang: .07, die: .09, boom: .15, magic: .1, castle: .25, horn: 1, levelup: .3, trap: .12 };
@@ -104,9 +124,13 @@ const MUSIC = (() => {
   function burst(t, dur, peak, type, freq, q) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise(); f.type = type; f.frequency.value = freq; f.Q.value = q || 1; s.connect(f); f.connect(g); g.connect(sfxOut); env(g, t, .004, peak, dur); s.start(t, Math.random() * .5); s.stop(t + dur + .05); }
   function tone(t, dur, peak, type, f0, f1) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur); o.connect(g); g.connect(sfxOut); env(g, t, .005, peak, dur); o.start(t); o.stop(t + dur + .05); }
   let sfxOut = null;
-  function sfx(name, vol = 1) {
-    if (muted || !sfxOn || !ctx() || ac.state !== "running") return; const t = ac.currentTime; if (last[name] && t - last[name] < (SFX_GAP[name] || .05)) return; last[name] = t;
+  function effectsOutput() {
+    if (muted || !sfxOn || document.hidden || !ctx() || ac.state !== "running") return null;
     if (!sfxOut) { sfxOut = ac.createGain(); sfxOut.gain.value = sfxGain(); sfxOut.connect(out); }
+    return sfxOut;
+  }
+  function sfx(name, vol = 1) {
+    if (!effectsOutput()) return; const t = ac.currentTime; if (last[name] && t - last[name] < (SFX_GAP[name] || .05)) return; last[name] = t;
     const v = Math.max(.05, Math.min(1, vol));
     if (name === "clash") { burst(t, .09, .35 * v, "highpass", 3200, .7); tone(t, .12, .08 * v, "square", 1800 + Math.random() * 500, 1500); }
     else if (name === "twang") { tone(t, .16, .12 * v, "triangle", 520 + Math.random() * 80, 260); burst(t, .05, .08 * v, "bandpass", 2400, 2); }
@@ -121,10 +145,10 @@ const MUSIC = (() => {
   // battle drums: while a replay plays and there is no battle track, a low war-drum beat keeps time under the fighting
   let drumNext = 0, drumStep = 0;
   setInterval(() => {
-    if (muted || !sfxOn || !ac || ac.state !== "running" || TRACKS.battle) return;
+    if (typeof TRACKS === "undefined" || TRACKS.battle) return;
     const on = typeof mode !== "undefined" && mode === "replay" && typeof replay !== "undefined" && replay && replay.playing && !replay.reel;
     if (!on) { drumNext = 0; return; }
-    if (!sfxOut) { sfxOut = ac.createGain(); sfxOut.gain.value = sfxGain(); sfxOut.connect(out); }
+    if (!effectsOutput()) return;
     const beat = .3, pat = [1, 0, 0, .6, 1, 0, .5, .4]; if (drumNext < ac.currentTime) drumNext = ac.currentTime + .05;
     while (drumNext < ac.currentTime + .35) { const p = pat[drumStep % 8]; if (p) { tone(drumNext, .32, .22 * p, "sine", drumStep % 8 === 6 ? 120 : 75, 42); burst(drumNext, .08, .05 * p, "lowpass", 900); } drumStep++; drumNext += beat; }
   }, 120);
@@ -149,5 +173,5 @@ const MUSIC = (() => {
     applyAudio();
     return sfxOn;
   }
-  return { sync, sfx, get, setVol, toggleMute, toggleSfx };
+  return { sync, sfx, effectsOutput, get, setVol, toggleMute, toggleSfx };
 })();

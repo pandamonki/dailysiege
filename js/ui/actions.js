@@ -527,6 +527,10 @@ document.addEventListener("click", e => {
   const before = sheet; f(b.dataset.v, b.dataset.k);
   render(sheet === before && b.dataset.act !== "ctab");
 });
+// Native details toggles do not bubble. Keep the choice only for this visit to Orders.
+document.addEventListener("toggle", e => {
+  if (sheet?.type === "orders" && e.target.matches("#sheet .tgtfold")) sheet.targetsOpen = e.target.open;
+}, true);
 document.addEventListener("change", e => {
   const cb = e.target.closest("input[type=checkbox][data-act]"); if (cb) { const f = A[cb.dataset.act]; if (f && !S.locked) { f(cb.dataset.v, cb.dataset.k); render(); } return; }
   const s = e.target.closest("select[data-act]"); if (!s) return;

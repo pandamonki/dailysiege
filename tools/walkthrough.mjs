@@ -102,6 +102,37 @@ for (const name of engines) {
       const tabs = await page.locator("#sheet .tabs button:visible").count(); for (let i = 0; i < tabs; i++) { await page.locator("#sheet .tabs button:visible").nth(i).click(); await page.waitForTimeout(120); }
       if (!(await js(() => document.querySelector("#sheet").innerText.trim().length > 20))) throw new Error("screen is empty"); await closeAll(); });
   }
+  await step("all five Armoury cards contain their icons, upgrade dots and labels", async () => {
+    await closeAll();
+    await tap('#cmdbar [data-v="keep"]');
+    await tap('#sheet [data-act="ctab"][data-v="armoury"]');
+    const cards = page.locator('#sheet [data-act="gsel"]');
+    if (await cards.count() !== 5) throw new Error("expected five Armoury cards");
+    await cards.evaluateAll(async tiles => {
+      await Promise.all(tiles.map(tile => tile.querySelector("img").decode()));
+      for (const tile of tiles) {
+        const box = tile.getBoundingClientRect();
+        for (const part of ["img", ".pips", "small"]) {
+          const r = tile.querySelector(part).getBoundingClientRect();
+          if (!r.width || !r.height || r.top < box.top || r.bottom > box.bottom || r.left < box.left || r.right > box.right)
+            throw new Error(tile.dataset.v + " has a missing or overflowing " + part);
+        }
+      }
+    });
+    await closeAll();
+  });
+  await step("the shop explains lifesteal and which crit item wins", async () => {
+    await closeAll();
+    await tap("#shopbtn");
+    for (const [item, rule] of [["fang", /overkill/i], ["crystalys", /Daedalus overrides Crystalys/i], ["daedalus", /overrides Crystalys/i]]) {
+      const card = `#sheet .shopg [data-act="ish"][data-v="${item}"]`;
+      const next = '#sheet [aria-label="More items"]:enabled';
+      while (!(await page.locator(card).count()) && await page.locator(next).count()) await tap(next);
+      await tap(card);
+      if (!rule.test(await page.locator("#sheet .udet p").innerText())) throw new Error(`missing interaction for ${item}`);
+    }
+    await closeAll();
+  });
   await step("buy and place a trap", async () => { await tap('#cmdbar [data-v="keep"]'); await tap('#sheet .tabs button:has-text("Defences")'); await tap('#sheet [data-act="dsel"][data-v="spike"]'); await tap('#sheet [data-act="trap"][data-v="spike"]');
     const [r, q] = (await freeTiles())[0]; await tapTile(r, q); if (!(await js(() => S.traps.some(t => t.type === "spike" && placedAt(t.id))))) throw new Error("the trap is not on the map"); });
   await step("the Defences tab shows traps, towers and walls out of their limits", async () => { await closeAll(); await tap('#cmdbar [data-v="keep"]'); await tap('#sheet .tabs button:has-text("Defences")');
@@ -196,6 +227,26 @@ for (const name of engines) {
     if (!r.kept) throw new Error("the targets did not carry over"); if (!r.needs) throw new Error("carried-over targets did not ask to be confirmed"); if (r.n !== 3) throw new Error("only " + r.n + " target slots");
     await tap('#cmdbar [data-act="openorders"]'); await tap('#sheet .tabs button:has-text("Strategy")'); await tap('#sheet [data-act="tgtkeep"]');
     if (!(await js(() => targetsReady()))) throw new Error("Keep these targets did not confirm them"); await closeAll(); });
+  await step("Change or add targets stays open through refreshes and edits until closed", async () => {
+    await tap('#cmdbar [data-act="openorders"][data-v="ord"]');
+    const fold = "#sheet .tgtfold", summary = fold + " > summary";
+    const check = async open => {
+      if (await page.locator(fold).evaluate(el => el.open) !== open) throw new Error("expected target list " + (open ? "open" : "closed"));
+    };
+    await check(false);
+    await tap(summary);
+    await js(() => render());
+    await check(true);
+    const last = await page.locator("#sheet #tgtlist .tslot.on").last().getAttribute("data-k");
+    await tap(`${fold} [data-act="lmove"][data-v="neutral"][data-k="${last}"]`);
+    await check(true);
+    await tap(`${fold} [data-act="lmove"][data-v="hostile"][data-k="${last}"]`);
+    await check(true);
+    await tap(summary);
+    await js(() => renderSheet());
+    await check(false);
+    await closeAll();
+  });
   await step("pick today's targets", async () => { await tap('#cmdbar [data-act="openorders"]'); await tap('#sheet .tabs button:has-text("Strategy")');
     for (let i = 0; i < 6 && !(await js(() => targetsReady())); i++) { const add = page.locator('#sheet [data-act="lmove"][data-v="hostile"]:visible'); if (!(await add.count())) break; await add.first().click(); await page.waitForTimeout(150); }
     if (!(await js(() => targetsReady()))) throw new Error("could not pick enough targets"); await closeAll(); });
@@ -215,7 +266,7 @@ for (const name of engines) {
   await step("learn a hero skill", async () => { await tap('#cmdbar [data-act="openhero"]'); const before = await js(() => freePts());
     if (before > 0 && await page.locator('#sheet [data-act="tnode"]').count()) { await page.locator('#sheet [data-act="tnode"]').last().click(); await page.waitForTimeout(150); const l = page.locator('#sheet [data-act="tlearn"]:not([disabled])'); if (await l.count()) { await l.first().click(); await page.waitForTimeout(150); if ((await js(() => freePts())) >= before) throw new Error("no point was spent"); } }
     await closeAll(); });
-  await step("seal the orders", async () => { await tap(".sealbar"); await page.waitForTimeout(200);
+  await step("seal the orders", async () => { await tap('.sealbar[data-v="seal"]'); await page.waitForTimeout(200);
     if (await page.locator('#sheet [data-act="seal"][disabled]').count()) throw new Error("the seal is disabled: " + (await js(() => document.querySelector("#sheet").innerText.replace(/\s+/g, " ").slice(0, 300))));
     await tap('#sheet [data-act="seal"]'); if (!(await js(() => S.locked))) throw new Error("orders are not sealed"); });
   await step("watch the battle to the end", async () => { await tap('#sheet [data-act="battle"]'); await page.waitForTimeout(500); const go = page.locator('text=To battle'); if (await go.count()) await go.first().click();

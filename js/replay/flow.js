@@ -40,7 +40,7 @@ function showHeroPick(done) {
   const old = document.getElementById("heropick"); if (old) old.remove();
   let pick = S.cls; const el = document.createElement("div"); el.id = "heropick";
   const paint = () => { el.innerHTML = `<div class="hwrap"><h2>Choose your hero</h2><p class="hsub">They lead your army for the whole week and grow with every battle.</p>
-    <div class="hlist">${Object.entries(CLASSES).map(([k, v]) => { const c = CHAMP[k], on = pick === k;
+    <div class="hlist">${Object.entries(CLASSES).map(([k, v]) => { const c = champBase(k, balV5Now()), on = pick === k;
       return `<button class="hcard${on ? " on" : ""}" data-k="${k}"><img alt="" src="${spriteURL("c-" + k)}"><span class="ht"><b>${v.name}</b><em>${esc(v.role)}</em>${on ? `<small>${esc(v.trait)}</small>` : ""}<span class="hs">${IC.hp(c.hp)}${IC.atk(c.atk)}<span class="ic rng" title="Range"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.2" fill="none" stroke="#3b4650" stroke-width="1"/><circle cx="6" cy="6" r="1.4" fill="#3b4650"/></svg><b>${c.range}</b></span></span>${on ? `<small class="ab">${TREES[k].map(tr => `<b>${esc(tr.name)}</b> (${esc(tr.role)})`).join(" · ")}</small>` : ""}</span></button>`; }).join("")}</div>
     <button class="btn wax hgo" id="hgo">Choose ${CLASSES[pick].name}</button></div>`;
     el.querySelectorAll(".hcard").forEach(b => b.addEventListener("click", () => { pick = b.dataset.k; paint(); }));

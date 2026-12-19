@@ -11,6 +11,16 @@
 .aico { width: 100%; max-width: 46px; aspect-ratio: 1; display: block; margin: 0 auto; }
 .abt .cdchip { font-size: 11px; font-weight: 700; color: var(--gold); letter-spacing: .02em; }
 .abt.off .aico { opacity: .45; filter: grayscale(.6); }
+/* The Armoury adds a label below the tier dots. Size every card to the tallest stack. */
+.armoury-slots .abt {
+  aspect-ratio: auto;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 6px 2px;
+}
+.armoury-slots .aico { object-fit: contain; border-radius: 6px; }
+.armoury-slots small { line-height: 1.2; overflow-wrap: anywhere; }
+@media (max-width: 360px) { .abtiles.armoury-slots { gap: 4px; } }
 .xpbar { position: relative; height: 22px; border: 2px solid var(--wood-dark); border-radius: 11px; background: rgba(62,39,20,.18); overflow: hidden; }
 .xpbar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(#8fd06a, #4f7a2e); }
 .xpbar span { position: relative; display: block; text-align: center; font-size: 13px; font-weight: 700; line-height: 18px; color: var(--ink); text-shadow: 0 1px 0 rgba(255,255,255,.5); }

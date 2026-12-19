@@ -48,7 +48,7 @@ const ITEM_STATS = { whetstone: { atk: .07 }, gauntlets: { atk: .15 }, daedalus:
 // Flat items (plans stamped itemV5, from ITEMS_V5_FROM): the hero's stat items add flat amounts instead of percentages, so they matter most early in the
 // week and less as the hero levels. Lifesteal, crits, dodge, reflect, slows, splash and the area auras stay percentages. Damage-reduction items block a
 // flat amount from every normal hit (like Vanguard). The Iron Standard's aura gives STANDARD_V5 less damage taken.
-const ITEM_FLAT = { whetstone: { atk: 6 }, gauntlets: { atk: 12 }, daedalus: { atk: 12 }, jerkin: { hp: 100 }, hpring: { hp: 140 }, vanguard: { hp: 260, block: 8.4 }, sandals: { spd: .2 }, boots: { spd: .35 }, buckler: { block: 2.1 }, ringprot: { block: 4.2 }, shiva: { block: 3.5 } };
+const ITEM_FLAT = { whetstone: { atk: ITEM_ATK.whetstone }, gauntlets: { atk: ITEM_ATK.gauntlets }, daedalus: { atk: ITEM_ATK.daedalus }, jerkin: { hp: 100 }, hpring: { hp: 140 }, vanguard: { hp: 260, block: 8.4 }, sandals: { spd: .2 }, boots: { spd: .35 }, buckler: { block: 2.1 }, ringprot: { block: 4.2 }, shiva: { block: 3.5 } };
 const ITEM_REGEN_V5 = { hpring: 10, herbs: 5 }, SALVE_V5 = 300, ELIXIR_V5 = .2, STANDARD_V5 = .18;
 // Items v6 (plans stamped itemV6, battles from ITEMS_V6_FROM): Salve and Ring of Health toned down; Shell, Rune, Will, Fire orb, Crystalys, Pipe and Boots boosted
 // Items v7 (plans stamped balV5): the cheap regeneration items were too strong for their price
@@ -58,8 +58,8 @@ const AURA_V2 = { cap: .3 };
 // Home healing: a hero within HOME_HEAL_R tiles of its own castle that has been stationary and neither attacking nor being attacked for HOME_HEAL_WAIT seconds
 // slowly regenerates HOME_HEAL of its health a second. Any movement, attack, or incoming hit stops it and restarts the wait.
 const HOME_HEAL_R = 2.5, HOME_HEAL_WAIT = 2, HOME_HEAL = .06;
-const ITEM_V6 = { salve: 220, hpringHp: 120, hpringRegen: 8, bootsSpd: .42, shellDur: 7.5, runeCd: 45, runeLow: .3, runeChannel: 1.5, will: .25, fireSplash: .5, fireR: 1.5, crys: [.25, 1.8], pipe: .6, pipeR: 4, rapier: 100 };
-const AGGRO_R = 4, RECALL_R = 6, RETREAT_END_V2 = .5, METEOR_CASTLE = 700, MAGIC_VS_FORT = .6, HIT_WINDOW = 2.5, BACK_AT = .6;
+const ITEM_V6 = { salve: 220, hpringHp: 120, hpringRegen: 8, bootsSpd: .42, shellDur: 7.5, runeCd: 45, runeLow: .3, runeChannel: 1.5, will: .25, fireSplash: .5, fireR: 1.5, crys: [.25, 1.8], pipe: .6, pipeR: 4, rapier: ITEM_ATK.rapier };
+const AGGRO_R = 4, RECALL_R = 6, RETREAT_END_V2 = .5, METEOR_CASTLE = 700, HIT_WINDOW = 2.5, BACK_AT = .6;
 const fairTie = (seed, a, b) => hash(seed, botSeed(String(a)) * 7919 + botSeed(String(b)), 17);
 // alliances v2 (plans stamped allyV2): winning allies share the top places by castle health left. Lone wolf: while exactly one lord still
 // standing is in no pact and at least one alliance stands, that lord's army and castle deal LONE_WOLF_STEP more damage and have LONE_WOLF_STEP
@@ -316,13 +316,13 @@ function runBattle(plans, seed, opts = {}) {
           const IX = pl.tuneV1 ? ITEM_X : 1; // agency pass: items' stats ITEM_X stronger
           its.forEach(k => { const st0 = e.itemV6 && k === "hpring" ? { hp: ITEM_V6.hpringHp } : e.itemV6 && k === "boots" ? { spd: ITEM_V6.bootsSpd } : ITEM_FLAT[k]; if (!st0) return; const st = IX === 1 ? st0 : Object.fromEntries(Object.entries(st0).map(([q, v]) => [q, v * IX])); if (st.atk) { e.atk += st.atk; e.flatAtk = (e.flatAtk || 0) + st.atk; } if (st.hp) { e.maxhp += st.hp; e.flatHp = (e.flatHp || 0) + st.hp; } if (st.spd) e.spd += st.spd; if (st.block) e.block = Math.max(e.block || 0, st.block); });
           e.hp = e.maxhp;
-          if (its.has("fang")) e.lifesteal = (e.lifesteal || 0) + .12 * IX; if (its.has("thornmail")) e.thorns = .15 * IX; if (its.has("talisman")) e.will = true;
+          if (its.has("fang")) e.lifesteal = (e.lifesteal || 0) + FANG_LIFESTEAL * IX; if (its.has("thornmail")) e.thorns = .15 * IX; if (its.has("talisman")) e.will = true;
           if (its.has("antimagic")) e.shellAt = Math.max(1, Math.min(10, Math.round(+pl.shellAt || 2)));
           { const oc = ["frostdagger", "fireorb", "venomorb", "corruptorb"].filter(k => its.has(k)); if (oc.length) e.orbCols = oc.map(k => ITEMS[k].col); }
           if (its.has("crystalys")) e.itemCrit = e.itemV6 ? ITEM_V6.crys.slice() : [.2, 1.6]; if (its.has("daedalus")) e.itemCrit = [.25, 2.4];
         } else {
           if (its.has("boots")) e.spd *= 1.1; if (its.has("gauntlets")) e.atk *= 1.15; if (its.has("ringprot")) e.dmgRed = (e.dmgRed || 0) + .08;
-          if (its.has("fang")) e.lifesteal = (e.lifesteal || 0) + .12; if (its.has("thornmail")) e.thorns = .15; if (its.has("talisman")) e.will = true;
+          if (its.has("fang")) e.lifesteal = (e.lifesteal || 0) + FANG_LIFESTEAL; if (its.has("thornmail")) e.thorns = .15; if (its.has("talisman")) e.will = true;
           if (its.has("vanguard")) { e.maxhp *= 1.15; e.hp = e.maxhp; e.block = 12; }
           if (its.has("antimagic")) e.shellAt = Math.max(1, Math.min(10, Math.round(+pl.shellAt || 2)));
           if (its.has("hpring")) { e.maxhp *= 1.08; e.hp = e.maxhp; }
@@ -532,7 +532,7 @@ function runBattle(plans, seed, opts = {}) {
   }
   function hitWall(e, w) {
     e.dealT = t;
-    const wx = w.x0 + .5, wy = w.y0 + .5, wd = e.atk * (1 + fxv(e, "atkbuf")) * (BV5 && e.kind === "champ" ? TYPE_TABLE.hero.fortified : V4 && e.atype === "magic" ? MAGIC_VS_FORT : TYPE_TABLE[e.atype || "blade"].fortified) * (e.key === "raider" ? (e.ut >= 1 ? 1.96 : 1.4) : 1) * (e.key === "ram" && e.ut >= 2 ? 1.5 : 1) * (HV3 ? kit.wallMul(e) : 1) * (P[e.pid] && P[e.pid].blessing === "siege" ? BLESS_SIEGE : 1); st(w.pid).wallHit += Math.min(wd, Math.max(0, w.hp)); w.hp -= wd;
+    const wx = w.x0 + .5, wy = w.y0 + .5, wd = e.atk * (1 + fxv(e, "atkbuf")) * typeMultiplier(BV5 && e.kind === "champ" ? "hero" : e.atype || "blade", "fortified", V4) * (e.key === "raider" ? (e.ut >= 1 ? 1.96 : 1.4) : 1) * (e.key === "ram" && e.ut >= 2 ? 1.5 : 1) * (HV3 ? kit.wallMul(e) : 1) * (P[e.pid] && P[e.pid].blessing === "siege" ? BLESS_SIEGE : 1); st(w.pid).wallHit += Math.min(wd, Math.max(0, w.hp)); w.hp -= wd;
     ev({ ty: "slash", x: wx, y: wy, c: "#d9c9a0" });
     if (w.hp <= 0) { w.hp = 0; aoe(wx, wy, .9, "#a08050", .6); }
   }
@@ -582,10 +582,10 @@ function runBattle(plans, seed, opts = {}) {
       if (ps && ps.zv && src.kind !== "castle") m *= TEMPER_DMG[ps.temper];
       if (pt && pt.zv && tgt.kind !== "castle") m *= TEMPER_TAKEN[pt.temper]; }
     // attack type against armour type (the only matchup rule)
-    { let at = o.atype || (src && src.atype) || "pure", ar = tgt.armour || "medium"; if (BV5) { if (src && src.kind === "champ" && !o.atype) at = "hero"; if (tgt.kind === "champ") ar = "hero"; } m *= V4 && at === "magic" && ar === "fortified" ? MAGIC_VS_FORT : TYPE_TABLE[at][ar]; }
+    { let at = o.atype || (src && src.atype) || "pure", ar = tgt.armour || "medium"; if (BV5) { if (src && src.kind === "champ" && !o.atype) at = "hero"; if (tgt.kind === "champ") ar = "hero"; } m *= typeMultiplier(at, ar, V4); }
     if (src && src.vsEngine && (tgt.cart || tgt.ram || tgt.cat)) m *= src.vsEngine; // a Fire Tower's burning arrows against siege engines
     if (src && (src.kind === "unit" || src.kind === "summon") && tgt.kind === "champ") m *= HERO_GUARD;
-    // the Rogue's one class trait: finishing blows
+    // The former Rogue finisher is disabled (FINISH_BONUS is 1).
     if (src && src.cls === "rogue" && tgt.kind !== "castle" && !o.noFinish && FINISH_BONUS > 1 && tgt.hp / tgt.maxhp < FINISH_AT) m *= FINISH_BONUS;
     if (HV3) { m *= kit.mul(src, tgt, o, o.atype || (src && src.atype) || "pure"); if (o.critMul) m *= o.critMul; }
     m *= 1 - Math.min(.8, tgt.armor * (1 - (o.pierce || 0)) + (tgt.dmgRed || 0) * (1 - (o.pierce || 0)));
@@ -602,11 +602,13 @@ function runBattle(plans, seed, opts = {}) {
     if (tgt.block && plain) dmg = Math.max(1, dmg - tgt.block); // Vanguard
     if (HV3) { if (o.capAbs) dmg = Math.min(dmg, o.capAbs); dmg = kit.redirect(tgt, dmg); if (tgt.sh && tgt.sh.length) dmg = kit.absorb(tgt, dmg); }
     const eff = Math.min(dmg, tgt.hp);
-    tgt.hp -= dmg; tgt.hitT = t;
-    if (HV3 && tgt.hp < 1 && tgt.fx.undying && tgt.fx.undying.until > t) tgt.hp = 1;
+    // Drain only health removed. Avatar of War can protect the last HP even on repeated lethal hits.
+    const heldAtOne = HV3 && tgt.hp - dmg < 1 && fxv(tgt, "undying");
+    const hpLost = Math.max(0, heldAtOne ? tgt.hp - 1 : eff);
+    tgt.hp = heldAtOne ? 1 : tgt.hp - dmg; tgt.hitT = t;
     tgt.tel.taken += eff;
     if (tgt.thorns && src && src.range < 1.5 && src.kind !== "castle" && live(src) && !o.reflected) deal(tgt, src, dmg * tgt.thorns, { aoe: 1, reflected: 1, ab: "Spiked Mail" });
-    if (HV3 && dmg > 0) { if (src) kit.onDealt(src, tgt, dmg, o); kit.onDamaged(tgt, src, dmg, o); }
+    if (HV3 && dmg > 0) { if (src) kit.onDealt(src, tgt, dmg, o, hpLost); kit.onDamaged(tgt, src, dmg, o); }
     if (src && src.kind !== "castle" && src.kind !== "totem" && src.pid !== tgt.pid && !o.reflected) {
       const mobile = x => x.kind === "unit" || x.kind === "champ" || x.kind === "summon";
       if (mobile(tgt)) {
@@ -630,7 +632,8 @@ function runBattle(plans, seed, opts = {}) {
       src.dealT = t; // for home healing: any hit given counts as combat
       tgt.lastBy = src.pid;
       if (tgt.kind === "castle") { tp.castleHitT = t; tp.castleHitBy = src.pid; }
-      const ls = (src.lifesteal || 0) + fxv(src, "lsbuf") + (src.cls === "rogue" && src.kind === "champ" ? .12 : 0); if (ls) heal(src, dmg * ls, true, src, "Lifesteal");
+      const ls = (src.lifesteal || 0) + fxv(src, "lsbuf") + (src.cls === "rogue" && src.kind === "champ" ? .12 : 0);
+      if (ls && hpLost > 0) heal(src, hpLost * ls, true, src, "Lifesteal");
       // betrayal trigger: an ally hitting the target I'm fighting
       order.forEach(pid => { const b = P[pid].betray && P[pid].betray[src.pid]; if (b === "When they attack my target" && P[pid].pacts.has(src.pid) && ents.some(e => !e.dead && e.pid === pid && e.tgt === tgt)) P[pid].stolenT = t; });
     }

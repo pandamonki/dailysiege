@@ -1,7 +1,7 @@
 // Gear, castle defences and shop items
 
 const GEAR = {
-  weapon: [{ name: "Iron Blade", cost: 60, desc: "All soldiers +15% attack" }, { name: "Steel Blade", cost: 120, desc: "All soldiers +30% attack" }, { name: "Runed Blade", cost: 200, desc: "All soldiers +45% attack, heal 10% of damage dealt" }],
+  weapon: [{ name: "Iron Blade", cost: 60, desc: "All soldiers +15% attack" }, { name: "Steel Blade", cost: 120, desc: "All soldiers +30% attack" }, { name: "Runed Blade", cost: 200, desc: "Soldiers gain 45% attack and 10% lifesteal. Stacks with their own lifesteal." }],
   armour: [{ name: "Padded Coat", cost: 60, desc: "All soldiers +15% health" }, { name: "Chainmail", cost: 120, desc: "All soldiers +30% health, 10% less damage taken" }, { name: "Plate Armour", cost: 200, desc: "All soldiers +45% health, 20% less damage taken" }],
   charm:  [{ name: "Hare's Foot", cost: 50, desc: "+15% move speed" }, { name: "Sage's Amulet", cost: 110, desc: "Also: abilities recharge 20% faster" }, { name: "Phoenix Feather", cost: 180, desc: "Also: you return from the dead twice as fast" }],
 };
@@ -71,13 +71,13 @@ let ITEMS_V6_FROM = "2026-11-20"; const itemsV6For = d => String(d) >= ITEMS_V6_
 const ITEM_DESC_V6 = {
   salve: "Below half health: heals 220 health.", hpring: "+120 health, and you regenerate 8 health every second.",
   boots: "+0.42 tiles a second move speed. Catch the fleeing, or run from the strong.",
-  antimagic: "The moment you engage an enemy hero, if it is off cooldown: 7.5s immune to magic. Hero abilities, ultimates and magic attacks do no damage.",
+  antimagic: "On engaging a hero, reduces each hit from abilities, ultimates and magic attacks to 1 damage for 7.5s, before shields.",
   scroll: "When your castle is attacked or you drop below 30% health, away from home: a 1.5s channel, then you and every ally within 4 tiles are teleported back to base. 45s cooldown.",
   talisman: "Stuns, roots, slows and silences on you last 75% shorter.",
-  fireorb: "A blazing orb circles you. Your attacks explode: 50% of the damage splashes onto foes within 1.5 tiles of the target.",
-  crystalys: "Your attacks have a 25% chance to crit for 1.8x damage.",
+  fireorb: "If your target survives, other foes within 1.5 tiles take 50% of the hit before their own defences. Works with other orbs.",
+  crystalys: "Basic attacks have a 25% chance to crit for 1.8× damage. Daedalus overrides Crystalys. Their chances do not stack.",
   pipe: "Aura: you and allies within 4 tiles take 60% less damage from enemy hero abilities and ultimates.",
-  rapier: "+100 damage on every attack (abilities are not affected). Drops where you fall: any hero can grab it and keep it.",
+  rapier: "+100 damage on weapon hits before crits. Abilities gain no bonus. Drops on death for any hero to claim.",
 };
 // Items v7 (balance v5, battles from BAL_V5_FROM; ITEM_V7 in sim/battle.js): the regeneration items were too strong for their price
 const ITEM_DESC_V7 = { herbs: "Regenerate 3 health every second.", hpring: "+120 health, and you regenerate 5 health every second.", mender: "Aura: heals allies within 3 tiles for 5 health per second." };
@@ -93,27 +93,39 @@ const ITEM_DESC_V5 = {
 };
 // the stat bonuses a hero's flat items add on top of its own (scaled by ITEM_X from tuneV1)
 const itemScale = day => (day ? tuneV1For(day) : (typeof tuneV1Now === "function" ? tuneV1Now() : true)) ? ITEM_X : 1;
+const FANG_LIFESTEAL = .12;
 const ITEM_ATK = { whetstone: 6, gauntlets: 12, daedalus: 12, rapier: 100 };
 const ITEM_HP = { jerkin: 100, hpring: 120, vanguard: 260 };
 const ITEM_SPD = { sandals: .2, boots: .42 };
-const itemAtk = (items, day) => { const ix = itemScale(day); return [...new Set(items || [])].reduce((a, k) => a + (k === "rapier" ? 100 : (ITEM_ATK[k] || 0) * ix), 0); };
+const itemAtk = (items, day) => { const ix = itemScale(day); return [...new Set(items || [])].reduce((a, k) => a + (k === "rapier" ? ITEM_ATK.rapier : (ITEM_ATK[k] || 0) * ix), 0); };
 const itemHp = (items, day) => { const ix = itemScale(day); return [...new Set(items || [])].reduce((a, k) => a + (ITEM_HP[k] || 0) * ix, 0); };
 const itemSpd = (items, day) => { const ix = itemScale(day); return [...new Set(items || [])].reduce((a, k) => a + (ITEM_SPD[k] || 0) * ix, 0); };
-const atkSplit = (base, extra) => `<span class="batk">${Math.round(base)}</span>${extra ? `<span class="iatk">+${Math.round(extra)}</span>` : ""}`;
+const atkSplit = (base, extra) => `<span class="batk">${Math.round(base)}</span>${extra ? `<span class="iatk">+${Math.round(extra * 10) / 10}</span>` : ""}`;
 // day: a replayed battle is described as it was fought
 // Aura items v2 (plans stamped auraV2, battles from AURA_V2_FROM; AURA_V2 in sim/battle.js): no aura is stronger than 30%, and Mender's Charms from several heroes do not stack
 let AURA_V2_FROM = "2026-11-27"; const auraV2For = d => String(d) >= AURA_V2_FROM;
-const ITEM_DESC_AURA2 = { pipe: "Aura: you and allies within 4 tiles take 30% less damage from enemy hero abilities and ultimates.", mender: "Aura: heals allies within 3 tiles for 5 health per second. Several Mender's Charms in range do not stack." };
+const ITEM_DESC_AURA2 = {
+  banner: "You and allies within 3 tiles deal 24% more damage. Multiple Banners do not stack.",
+  standard: "You and allies within 3 tiles take 18% less damage. Multiple Standards do not stack.",
+  pipe: "You and allies within 4 tiles take 30% less damage from hero abilities and ultimates. Multiple Pipes do not stack.",
+  mender: "You and allies within 3 tiles heal 5 health per second. Multiple Mender's Charms do not stack.",
+};
 // Agency pass (tuneV1): stat items are ITEM_X (1.15x) stronger; show the real numbers in the shop and tooltips
 const ITEM_DESC_TUNE1 = {
-  whetstone: "+7 attack damage.", jerkin: "+115 health.", sandals: "+0.23 tiles a second move speed.",
+  whetstone: `+${(ITEM_ATK.whetstone * ITEM_X).toFixed(1)} attack. Stacks with other attack items and boosts skills that scale with attack.`,
+  jerkin: "+115 health.", sandals: "+0.23 tiles a second move speed.",
   buckler: "Blocks 2.4 damage from every normal hit you take. Damage block items do not stack (highest applies).", boots: "+0.48 tiles a second move speed. Catch the fleeing, or run from the strong.",
-  gauntlets: "+14 attack damage.", ringprot: "Blocks 4.8 damage from every normal hit you take. Damage block items do not stack (highest applies).",
+  gauntlets: `+${(ITEM_ATK.gauntlets * ITEM_X).toFixed(1)} attack. Stacks with other attack items and boosts skills that scale with attack.`,
+  ringprot: "Blocks 4.8 damage from every normal hit you take. Damage block items do not stack (highest applies).",
   hpring: "+138 health, and you regenerate 5 health every second.",
   vanguard: "+299 health, and blocks 9.7 damage from every normal hit you take. Damage block items do not stack (highest applies).",
-  fang: "Heal for 14% of the damage you deal.", thornmail: "Reflects 17% of the damage you take from melee attackers.",
+  fang: `Heal for ${(FANG_LIFESTEAL * ITEM_X * 100).toFixed(1)}% of health enemies lose to your damage, including spells and poison. Stacks with Rogue lifesteal and Spirit Leech. Overkill gives no healing.`,
+  thornmail: "Reflects 17.25% of incoming melee damage after defences. Reflected hits can trigger lifesteal.",
+  frostdagger: "If your target survives, slow it by 30% for 1.5s. Works with other orbs.",
+  venomorb: "Poisons surviving targets for 3s. Deals at least 1 damage every 0.1s before shields. Hits refresh the duration. Works with other orbs.",
+  corruptorb: "After a hit, the target takes 15% more damage from everyone for 3s. Works with other orbs.",
   shiva: "Blocks 4 damage from every normal hit (does not stack with other block items). When 2 or more foes are within 3 tiles: a freezing blast hits them for 140 damage and slows them 40% for 4s.",
-  daedalus: "+14 attack damage. Your attacks have a 25% chance to crit for 2.4x damage.",
+  daedalus: `+${(ITEM_ATK.daedalus * ITEM_X).toFixed(1)} attack. Basic attacks have a 25% chance to crit for 2.4× damage. Overrides Crystalys. Their chances do not stack.`,
 };
 const itemDesc = (k, day) => { const it = ITEMS[k]; if (!it) return ""; const d = day || (typeof isLive === "function" && isLive() ? liveClock().planDay : null);
   if ((!d || auraV2For(d)) && ITEM_DESC_AURA2[k]) return ITEM_DESC_AURA2[k];

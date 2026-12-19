@@ -5,7 +5,7 @@ const typeLine = ([a, r]) => `${ATK_TYPES[a].name} attack · ${ARMOUR_TYPES[r]} 
 const mulPct = m => Math.round(m * 100) + "%";
 function typeInfo(types, key) {
   const [a, r] = types, open = sheet && sheet.tinfo === key, arm = { light: "Light", medium: "Medium", heavy: "Heavy", fortified: "Castles", ...(balV5Now() ? { hero: "Heroes" } : {}) };
-  const deals = Object.keys(arm).map(k => [arm[k], TYPE_TABLE[a][k]]), takes = Object.keys(ATK_TYPES).filter(k => k !== "pure" && (k !== "hero" || balV5Now())).map(k => [ATK_TYPES[k].name, TYPE_TABLE[k][r]]);
+  const deals = Object.keys(arm).map(k => [arm[k], typeMultiplier(a, k)]), takes = Object.keys(ATK_TYPES).filter(k => k !== "pure" && (k !== "hero" || balV5Now())).map(k => [ATK_TYPES[k].name, typeMultiplier(k, r)]);
   const chip = ([n, m], good) => `<span class="tm ${m > 1.02 ? (good ? "g" : "b") : m < .98 ? (good ? "b" : "g") : "n"}">${esc(n)} <b>${mulPct(m)}</b></span>`;
   return `<div class="tinfo${open ? " open" : ""}"><button class="tline" data-act="tinfo" data-v="${key}" aria-expanded="${open}"><span>${esc(ATK_TYPES[a].name)} attack · ${esc(ARMOUR_TYPES[r])} armour</span><i class="ibtn" aria-hidden="true">i</i></button>
     ${open ? `<div class="tmx"><div><small>${esc(ATK_TYPES[a].name)} attack deals</small><div class="tms">${deals.map(x => chip(x, true)).join("")}</div><small class="muted">${esc(ATK_TYPES[a].note)}</small></div>
@@ -15,9 +15,9 @@ function typesHTML() {
   const cell = v => `<td class="tm ${v > 1.05 ? "up" : v < .95 ? "down" : ""}">${Math.round(v * 100)}%</td>`;
   const HT = c => heroTypes(c, balV5Now()), who = (k) => [...Object.keys(CLASS_TYPES).filter(c => HT(c)[1] === k).map(c => [c]).map(([c]) => CLASSES[c].name), ...Object.entries(UNIT_TYPES).filter(([, t]) => t[1] === k).map(([u]) => UNITS[u].name), ...(k === "fortified" ? ["Castles"] : [])].join(", ");
   const uses = (k) => [...Object.keys(CLASS_TYPES).filter(c => HT(c)[0] === k).map(c => [c]).map(([c]) => CLASSES[c].name), ...Object.entries(UNIT_TYPES).filter(([, t]) => t[0] === k).map(([u]) => UNITS[u].name), ...(k === "pierce" ? ["Castle towers"] : []), ...(k === "pure" ? ["Traps"] : [])].join(", ");
-  return `<p class="muted">Every attack has a type and every body has an armour class. The table shows how much damage each attack type deals to each armour class. ${balV5Now() ? "Every hero attacks with the Hero type and wears Hero armour, whatever its class." : "Heroes' abilities use their class's attack type."}</p>
+  return `<p class="muted">Every attack has a type and every body has an armour class. The table shows how much damage each attack type deals to each armour class. ${balV5Now() ? "Every hero wears Hero armour. Attacks use Hero damage unless a skill specifies another type. Apply the percentages below before individual armour and block." : "Heroes' abilities use their class's attack type."}</p>
   <div class="tbl"><table><thead><tr><th>Attack ↓ / Armour →</th>${Object.values(ARMOUR_TYPES).map(n => `<th>${n}</th>`).join("")}</tr></thead><tbody>
-  ${Object.entries(TYPE_TABLE).map(([k, row]) => `<tr><td>${ATK_TYPES[k].name}</td>${Object.keys(ARMOUR_TYPES).map(r => cell(row[r])).join("")}</tr>`).join("")}</tbody></table></div>
+  ${Object.keys(TYPE_TABLE).map(k => `<tr><td>${ATK_TYPES[k].name}</td>${Object.keys(ARMOUR_TYPES).map(r => cell(typeMultiplier(k, r))).join("")}</tr>`).join("")}</tbody></table></div>
   <div class="sec"><h3>Who uses what</h3>${Object.keys(ATK_TYPES).map(k => `<p><b>${ATK_TYPES[k].name}:</b> ${uses(k) || "–"}. <span class="muted">${ATK_TYPES[k].note}</span></p>`).join("")}
   ${Object.keys(ARMOUR_TYPES).map(k => `<p><b>${ARMOUR_TYPES[k]} armour:</b> ${who(k)}.</p>`).join("")}</div>
   <div class="sec"><h3>Extra rule</h3><p>Heroes take ${Math.round((1 - HERO_GUARD) * 100)}% less damage from soldiers, so a crowd of bowmen can't melt a hero.</p></div>`;
@@ -354,6 +354,14 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.42.9 · Lifesteal, orders and sound", date: "19 Dec", size: "small",
+    small: [
+      "Lifesteal and other damage-based healing now count only health the target loses. Overkill and hits against the last health point protected by Avatar of War grant no healing.",
+      "The shop explains which bonuses stack and when Daedalus overrides Crystalys. Hero selection and the damage chart now show current combat values.",
+      "Armoury icons, upgrade dots and labels now fit inside their cards on small screens.",
+      "Change or add targets stays open while you edit your orders or the game refreshes.",
+      "On supported iPhones and iPads, game sound uses media playback even in Silent Mode. Tap to resume after an interruption. Mute also covers victory and betrayal sounds.",
+    ] },
   { v: "v1.42.8: eliminate green map flashes & 60Hz frame-skip stutter", date: "19 Dec", size: "small",
     small: [
       "Stopped routine live-sync updates from wiping and repainting the entire background map canvas when the layout hasn't changed, eliminating both the green flashes and periodic stalls in planning mode.",

@@ -2,27 +2,27 @@
 
 // ================= game data =================
 const CLASSES = {
-  warrior: { name: "Warrior", role: "Frontline tank", trait: "Blade attacks and heavy armour. Holds the front line and cuts through medium-armoured foes.", abilities: [
+  warrior: { name: "Warrior", role: "Frontline tank", trait: "Holds the front line with the most health and the strongest armour of any hero.", abilities: [
     { key: "a1", name: "Cleave", desc: "Hits all nearby enemies.", choice: [["Bleed", "Cleave leaves a 3s bleed"], ["Wide Arc", "Bigger cleave radius"]] },
     { key: "a2", name: "Shield Wall", desc: "Reduces damage taken for 4s.", choice: [["Reflect", "Returns 20% of blocked damage"], ["Bulwark", "Also shields adjacent allies"]] },
     { key: "a3", name: "War Cry", desc: "Nearby units attack harder.", choice: [["Fear", "Enemies flee for 1s"], ["Second Wind", "Also heals your units a little"]] } ],
     ult: { name: "Last Stand", desc: "Once per fight: cannot die for 6+ seconds, heals 40% and stuns and blasts everything around you." } },
-  mage: { name: "Mage", role: "Area damage", trait: "Magic damage across whole groups, but light armour and low health. Steps back briefly while it is being hit, then keeps casting.", abilities: [
+  mage: { name: "Mage", role: "Area damage", trait: "Blasts groups of enemies from a distance. Low health makes close combat dangerous.", abilities: [
     { key: "a1", name: "Fireball", desc: "Strong single-target blast.", choice: [["Burn", "Leaves damage over time"], ["Explosion", "Splashes nearby enemies"]] },
     { key: "a2", name: "Frost Nova", desc: "Slows enemies around you.", choice: [["Deep Freeze", "Roots for 1s"], ["Shatter", "Frozen enemies take +25%"]] },
     { key: "a3", name: "Blink", desc: "Short teleport.", choice: [["Escape", "Blinks away when HP drops low"], ["Ambush", "Next Fireball after Blink crits"]] } ],
     ult: { name: "Meteor", desc: "Once per fight: a vast meteor wipes out most soldiers in its blast and cripples heroes." } },
-  archer: { name: "Archer", role: "Ranged kiter", trait: "Pierce damage from the longest range. Stops to shoot, and only repositions while melee is hitting it.", abilities: [
+  archer: { name: "Archer", role: "Ranged kiter", trait: "Fires from the longest range of any hero and can step away from melee attackers.", abilities: [
     { key: "a1", name: "Piercing Shot", desc: "Hits every enemy in a line.", choice: [["Armour Break", "Targets take +15% damage"], ["Ricochet", "Bounces to one more target"]] },
     { key: "a2", name: "Volley", desc: "Spreads damage over an area.", choice: [["Fire Arrows", "Area keeps burning"], ["Barrage", "Fires twice"]] },
     { key: "a3", name: "Evasion", desc: "Chance to dodge attacks.", choice: [["Counter", "Dodges trigger a free shot"], ["Kite", "Steps back after dodging"]] } ],
     ult: { name: "Rain of Arrows", desc: "Once per fight: a huge storm of arrows shreds everything in a wide area." } },
-  shaman: { name: "Shaman", role: "Hybrid caster", trait: "Magic damage with medium armour, mixing healing with chain lightning.", abilities: [
+  shaman: { name: "Shaman", role: "Hybrid caster", trait: "Heals wounded allies and can learn Chain Lightning or Spirit Leech.", abilities: [
     { key: "a1", name: "Healing Totem", desc: "Heals nearby allies over time.", choice: [["Ward", "Totem also blocks one hit"], ["Spring", "Bigger heal, shorter life"]] },
     { key: "a2", name: "Lightning Bolt", desc: "Chains between enemies.", choice: [["Overload", "More chain jumps"], ["Stun", "First target stunned 1s"]] },
     { key: "a3", name: "Bloodlust", desc: "Your units attack faster.", choice: [["Frenzy", "Bigger speed boost"], ["Lifesteal", "Units heal on hit"]] } ],
     ult: { name: "Spirit Wolves", desc: "Once per fight: stuns foes and summons 3-4 powerful wolves." } },
-  rogue: { name: "Rogue", role: "Hit and run", trait: "Swift, evasive assassin who strikes from stealth, poisons foes, and heals 12% of the damage dealt. Fights on through hits, and only slips away when outnumbered 3 to 1.", abilities: [
+  rogue: { name: "Rogue", role: "Hit and run", trait: "Fast assassin who can learn stealth or poison. Heals for 12% of the health enemies lose to your hits, or 25.8% with Vampiric Fang.", abilities: [
     { key: "a1", name: "Backstab", desc: "Big damage from behind.", choice: [["Execute", "Bonus against low-HP targets"], ["Cripple", "Target is slowed"]] },
     { key: "a2", name: "Smoke Bomb", desc: "Enemies lose track of you.", choice: [["Vanish", "Untargetable for 2s"], ["Choke", "Smoke also silences"]] },
     { key: "a3", name: "Poison Blade", desc: "Damage over time on hit.", choice: [["Venom", "Poison stacks"], ["Weaken", "Poisoned enemies deal less"]] } ],
