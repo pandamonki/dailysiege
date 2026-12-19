@@ -37,13 +37,21 @@ practice games always stamp all of them (`js/sim/plans.js`).
 
 ## The war
 
-- A war is seven daily battles. Each day lords plan (spend gold, place soldiers, set orders) and seal their orders
-  before the lock; the server then fights the battle and everyone watches the replay. Day 7 is worth the most points.
+- A war lasts seven battles. Each game day lords spend gold, place soldiers and seal their orders before the deadline.
+  The server fights the battle and everyone can watch the replay.
 - Up to 12 lords; new hosted wars default to 10 (`js/config/seats.js`). Empty seats can be filled with bot lords.
 - The server fixes Day 1 once play starts. Moving the battle hour later cannot reopen a day already fought.
   A player appears sealed only after the order for that day has saved.
+- **Auto-advance when everyone seals** is off by default. Hosts can choose it when creating a group or under
+  **Host controls → War setup** during registration. The setting carries over to the next war in the group.
+  With it on, the battle starts as soon as every human fighting that day has saved sealed orders. At least one
+  human and one opponent are required. Bots count as opponents and never delay a battle. There is no cooldown,
+  so a human playing against bots can play all seven battles in one sitting.
+- Each day keeps its scheduled deadline even if earlier battles started early. If anyone is still planning, the
+  server fights at that deadline. Saving a reopened draft pauses auto-advance until the player seals again.
+  The last sealed orders still count at the deadline.
 - Your registered hero class and banner hold even if you miss the start of the war. If you miss a later day, the last sealed army
-  and targets carry over. A reopened draft leaves the sealed copy in effect. If you have never sealed, the lock uses your latest draft.
+  and targets carry over. If you have never sealed, the deadline uses your latest draft.
   Wagers, bids, contracts, rituals, planned ultimates and orders to leave or betray an alliance last one battle.
 - Practice is a private sandbox against bots, with skill-tree heroes by default. Standings start at zero. Completed days set the next
   battle's ranks, targets, bounties and odds. Watch and Highlights use the original battle inputs, including after a reload.
@@ -73,7 +81,7 @@ practice games always stamp all of them (`js/sim/plans.js`).
 
 ### Host controls
 
-- **War setup** sets seats, alliance visibility, registration closing (manual or timed), battle time and time zone,
+- **War setup** sets seats, alliance visibility, auto-advance, registration closing (manual or timed), battle time and time zone,
   and whether the next registration closes manually or after 24 hours. Check the local time preview. Save or discard
   edits before **Review start**. Review the saved roster and schedule again if they change. The registered host
   can start immediately with at least one other lord, including a bot. Confirming **Begin War** closes registration.
@@ -434,11 +442,12 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   Upgrade, Base or Army, or a wall to sell it.
 - **Today** points to map placement, Deploy for reserves, Hero for skill points and the contract and target editors.
   **Rehearse** on the map tests a draft against previously known rivals before sealing.
-- **Seal Orders** opens **Tonight’s orders**. Review targets, formation, ultimate and weekly ritual. A missing hero,
+- **Seal Orders** opens a review of targets, formation, ultimate and weekly ritual. A missing hero,
   invalid formation or unconfirmed or protected targets block sealing. Reserve soldiers, unplaced defences,
   unused points and an unchosen contract are reminders. Open the relevant editor and use Back to return to review,
-  or return to the map to place pieces. **Press the seal** and wait for confirmation. In a friends war, the last
-  saved seal stands while you **Draft new orders** until you seal again before lock.
+  or return to the map to place pieces. With auto-advance on, the review warns that your seal can start
+  the battle immediately. **Press the seal** and wait for confirmation. Choose **Draft new orders** to make changes
+  while the day is still open. Seal again to replace the saved orders.
 
 ### Site administration
 
@@ -529,10 +538,10 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 
 - **Real-time 3-seat Alliance Houses:** Alliance proposals, approvals, declines, and withdrawals happen live during each day's planning window (including Day 1) so no player wastes a turn waiting on an unanswered invite. An alliance holds at most 3 lords (`BLOC_MAX`) and there must always be at least two opposing sides.
   - A solo lord or 2-lord alliance can have at most 1 open outgoing proposal at a time (with an optional gold dowry paid at tonight's battle only if accepted).
-  - Adding a 3rd lord to a 2-lord alliance works as one House proposal: either existing member proposes once, their ally approves first, and only then is the invite delivered to the 3rd lord. Private same-day alliances remain anonymous: an invited lord already in a private same-day alliance still receives the invite and may either decline or accept and switch alliances before dusk (notifying their former partner right away).
+  - Adding a 3rd lord to a 2-lord alliance works as one House proposal: either existing member proposes once, their ally approves first, and only then is the invite delivered to the 3rd lord. Private same-day alliances remain anonymous: an invited lord already in a private same-day alliance still receives the invite and may either decline or accept and switch alliances before battle (notifying their former partner right away).
   - Once everyone in the proposal approves, the alliance locks in immediately for tonight's battle ("Starting tonight"), automatically shields those allies from your Target list, and auto-expires any conflicting open proposals so other lords are freed up right away.
   - Bot lords answer live proposals immediately using their deterministic terms.
-- **Private vs Public alliance visibility (War Lobby setting):** Before the war starts, hosts choose in **Host controls → War setup** whether newly formed alliances are **Private** (default — only the alliance's members see it until tonight's battle reveal) or **Public** (all lords in the war see newly formed alliances live in War Alliances and receive push notifications so they can counter-ally before dusk). Betrayals and disbands always remain secret in sealed orders until dusk.
+- **Private vs Public alliance visibility (War Lobby setting):** Before the war starts, hosts choose in **Host controls → War setup** whether newly formed alliances are **Private** (default — only the alliance's members see it until tonight's battle reveal) or **Public** (all lords in the war see newly formed alliances live in War Alliances and receive push notifications so they can counter-ally before battle). Betrayals and disbands always remain secret in sealed orders until battle.
 - Pacts carry over until disbanded or betrayed. Every member of an alliance is allied to every other member (`allyV2`, `js/sim/alliances.js`).
 - Final-day alliances (from 23 Nov, `finV2`): day 7 pacts no longer end at dawn. They hold into the battle, and the moment one alliance
   is all that is left standing (or all that is left in sudden death) its pacts break: a banner, "The last alliance breaks", announces it,

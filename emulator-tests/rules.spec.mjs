@@ -224,6 +224,20 @@ test("only the host changes game settings", async () => {
   await assertFails(updateDoc(doc(db(A), "games", G), { lockHour: 21 }));
   await assertFails(updateDoc(doc(db(HOST), "games", G), { lockHour: 99 }));
 });
+test("only the host can choose auto-advance and only while registration is open", async () => {
+  const game = doc(db(HOST), "games", G);
+  await assertFails(updateDoc(game, { autoStart: true }));
+  await assertSucceeds(updateDoc(game, { autoStart: false })); // explicitly saving the default changes nothing
+  await setClock({ lobbyEnds: now() + hour });
+  await assertFails(updateDoc(doc(db(A), "games", G), { autoStart: true }));
+  await assertFails(updateDoc(game, { autoStart: "on" }));
+  await assertSucceeds(updateDoc(game, { autoStart: true }));
+  await assertSucceeds(updateDoc(game, { lobbyEnds: now() - 1 }));
+  await assertFails(updateDoc(game, { autoStart: false }));
+  await assertFails(updateDoc(game, { autoStart: deleteField() }));
+  await setClock({ startDate: "2026-11-12", lobbyEnds: null });
+  await assertFails(updateDoc(game, { autoStart: false }));
+});
 test("nobody, not even the host, can move the lock or the day being planned", async () => {
   await assertFails(updateDoc(doc(db(HOST), "games", G), { nextLockAt: Timestamp.fromMillis(now() + 99 * hour) }));
   await assertFails(updateDoc(doc(db(HOST), "games", G), { planDay: "2026-11-11" }));

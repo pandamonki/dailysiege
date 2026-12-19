@@ -14,8 +14,8 @@
 // keys: one line per numbered box in the shot. mode: "tour" or "book" to show the page in only one of them.
 const GUIDE = [
   { id: "basics", name: "Basics", pages: [
-    { t: "Welcome, m'lord", p: "I am Aldric, your steward. Over seven days, every evening all armies march out and fight automatically. You don't steer the battle — you plan for it." },
-    { t: "How to win", p: "Every battle is a fight to knock out rival castles. Last lord standing wins the day, and most points after seven days wins the war.",
+    { t: "Welcome, m'lord", p: "I am Aldric, your steward. A war lasts seven battles. You choose how to fight before each one. Once the armies march, they fight automatically." },
+    { t: "How to win", p: "Every battle is a fight to knock out rival castles. Last lord standing wins the day, and most points after seven battles wins the war.",
       hl: [
         ["Destroy enemy castles", "When a castle falls, that lord is knocked out (their remaining army keeps fighting without a base)."],
         ["Points by knock-out order", "First knocked out finishes last (1 pt). The longer your castle stands, the higher your place and points, plus a bonus for 1st."],
@@ -29,7 +29,8 @@ const GUIDE = [
     { mode: "tour", sel: ".topchips", t: "The top bar", p: "Tap your army count to place reserves or recruit. Rank shows standings and Log opens the last report. Look for the i button on a page for its rules." },
     { mode: "tour", sel: "#map", t: "The map", p: "Drag to pan, pinch to zoom, and tap Home to return. Guard tiles round your castle defend home; Front tiles march on your targets." },
     { mode: "tour", sel: ".pdock", t: "The unit strip", p: "Tap any soldier, hero, castle, defence, or rival to see its stats and quick actions here." },
-    { sel: '.sealbar[data-v="seal"]', t: "Seal your orders", p: "Try Rehearse on the map. Open Seal Orders to check your plan. Tap a row’s button to make changes and use Back to return. Press the seal and wait for confirmation. In a friends war, drafting keeps the previous seal active until you seal again." },
+    { sel: '.sealbar[data-v="seal"]', t: "Seal your orders", p: "Try Rehearse on the map. Open Seal Orders to check your plan. Tap a row’s button to make changes and use Back to return. Press the seal and wait for confirmation. Saving a new draft pauses auto-advance. Your previous seal stands at the deadline until you seal again." },
+    { t: "When does battle start?", p: "The host can turn on auto-advance during registration. The last human seal then starts the battle. Against bots alone, that’s yours. There’s no wait between battles. If anyone is still planning, battle starts at the scheduled deadline." },
   ] },
   { id: "army", name: "Army", pages: [
     { sel: '#cmdbar [data-act="opencastle"][data-v="keep"]', act: ["opencastle", "keep"], ring: "#sheet .tabs", t: "Base", p: "Upgrade your castle for more health, daily gold, and stronger units. Forge upgrades in Armoury and build walls, traps and towers under Defences. Follow the castle’s wave link to Army → Deploy." },

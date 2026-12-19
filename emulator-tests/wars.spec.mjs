@@ -1,4 +1,4 @@
-// Ending, deleting and leaving a war (functions/lib/wars.js), run against the Firestore emulator with the server's own code.
+// Hosted wars and battle resolution, run against the Firestore emulator with the server's own code.
 //   firebase emulators:exec --only firestore --project demo-dailysiege "node --test emulator-tests/wars.spec.mjs"
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(new URL("../functions/package.json", import.meta.url)); // the server's own packages
 const { initializeApp } = require("firebase-admin/app");
-const { getFirestore } = require("firebase-admin/firestore");
+const { getFirestore, Timestamp } = require("firebase-admin/firestore");
 let db, wars, resolve;
 
 before(() => { initializeApp({ projectId: "demo-dailysiege" }); db = getFirestore(); wars = require("./lib/wars.js"); resolve = require("./lib/resolve.js"); });
@@ -154,4 +154,116 @@ test("expansion updates the draft, reset position and prior seal from their own 
     assert.equal(x.mapN, 19);
     assert.deepEqual(x.pieces, [{ kind: "champ", r: x.sealed ? 2 : 3, c: 9 }]);
   }
+});
+
+// War 2 can reuse a date from war 1. Both the public seal and the saved orders must belong to this war.
+const day = "2026-12-18", tomorrow = "2026-12-19", now = Date.parse(day + "T12:00:00Z"), lock = Date.parse(day + "T20:00:00Z");
+async function planningGame(id, uids, settings = {}) {
+  const g = db.collection("games").doc(id), b = db.batch(), week = settings.startDate || day;
+  b.set(g, {
+    host: "host1", war: 2, lobby: true, lobbyEnds: Date.parse(week + "T10:00:00Z"), startDate: week, tz: "UTC", lockHour: 20,
+    clockWar: 2, planDay: day, nextPlanDay: tomorrow, nextLockAt: Timestamp.fromMillis(lock), lockAfter: Timestamp.fromMillis(lock + 864e5),
+    roster: { war: 2, week, uids, heroes: true }, ...settings,
+  });
+  uids.forEach((uid, i) => b.set(g.collection("players").doc(uid), {
+    nick: uid, joinedAt: i + 1, fromWeek: week, war: 2, ...(uid.startsWith("bot") ? { bot: true, cls: uid === "bot1" ? "archer" : "rogue" } : {}),
+  }));
+  await b.commit();
+  return g;
+}
+async function seal(g, uid, forDay = day) {
+  const p = g.collection("players").doc(uid), b = db.batch();
+  b.update(p, { sealedFor: forDay, war: 2 });
+  b.set(p.collection("orders").doc(forDay), { sealed: true, war: 2, cls: "mage", pieces: [] });
+  await b.commit();
+}
+const checkEarly = (g, options) => resolve.checkEarlyAutoStart(db, g.id, { now, day, war: 2, ...options });
+
+test("auto-start waits for every active human's public seal and saved orders for this day and war", async () => {
+  const g = await planningGame("early-seals", ["host1", "lordA", "bot1"], { autoStart: true });
+  const lord = g.collection("players").doc("lordA"), order = lord.collection("orders").doc(day);
+  const waiting = async reason => assert.deepEqual(await checkEarly(g), [], reason);
+  await seal(g, "host1");
+  await waiting("another human is still planning");
+  await lord.update({ sealedFor: day });
+  await waiting("the public seal alone is insufficient");
+  await order.set({ sealed: true, war: 1 });
+  await waiting("same date in the previous war");
+  await order.set({ sealed: false, war: 2, sealedPlan: { sealed: true } });
+  await waiting("reopened orders still have a copy for the scheduled lock");
+  await seal(g, "lordA");
+  await lord.update({ war: 1 });
+  await waiting("public seal from the previous war");
+  await lord.update({ war: 2, sealedFor: tomorrow });
+  await waiting("a seal for another day");
+  await lord.update({ sealedFor: day });
+  assert.deepEqual(await checkEarly(g, { war: 1 }), [], "a delayed event from the previous war");
+  assert.equal((await g.collection("battles").get()).size, 0);
+
+  await g.collection("players").doc("late").set({ joinedAt: 10, fromWeek: tomorrow });
+  await g.collection("members").doc("host1").set({ at: 1 });
+  await db.collection("users").doc("host1").set({ fcmTokens: ["host-phone"] }, { merge: true });
+  const pushes = [], send = async token => pushes.push(token);
+  const results = await Promise.all([checkEarly(g, { send }), checkEarly(g, { send })]);
+  assert.deepEqual(results.flat(), [{ day, fought: true, lords: 3 }], "concurrent triggers claim the day once");
+  assert.deepEqual(pushes, ["host-phone"]);
+  const battles = await g.collection("battles").get();
+  assert.deepEqual(battles.docs.map(d => d.id), [day + "~w2"]);
+  const plans = battles.docs[0].get("inputs.plans");
+  assert.deepEqual(plans.map(p => p.pid).sort(), ["bot1", "host1", "lordA"]);
+  assert.equal(plans.find(p => p.pid === "lordA").cls, "mage", "the last seal is included in the replay");
+  assert.equal((await g.get()).get("planDay"), tomorrow);
+});
+
+test("auto-start is off by default and lets one human play consecutive days against a bot without waiting", async () => {
+  const g = await planningGame("early-solo", ["host1", "bot1", "lordA"]);
+  await g.collection("players").doc("lordA").update({ left: true });
+  await seal(g, "host1");
+  assert.deepEqual(await checkEarly(g), [], "default settings");
+  await g.update({ autoStart: false });
+  assert.deepEqual(await checkEarly(g), [], "explicitly disabled");
+  await g.update({ autoStart: true });
+  assert.deepEqual(await checkEarly(g), [{ day, fought: true, lords: 2 }]);
+  const cfg = (await g.get()).data();
+  assert.equal(cfg.planDay, tomorrow);
+  assert.equal(cfg.nextLockAt.toMillis(), lock + 864e5, "the next scheduled lock stays in place");
+  await seal(g, "host1", tomorrow);
+  assert.deepEqual(await checkEarly(g), [], "a delayed duplicate cannot fight the next day");
+  assert.deepEqual(await checkEarly(g, { day: tomorrow }), [{ day: tomorrow, fought: true, lords: 2 }]);
+  assert.equal((await g.collection("battles").get()).size, 2);
+});
+
+test("auto-start needs an active war, a human and an opponent", async () => {
+  assert.deepEqual(await checkEarly(db.collection("games").doc("early-deleted")), [], "the game has been deleted");
+  const g = await planningGame("early-lobby", ["host1", "bot1"], { autoStart: true, startDate: null, lobbyEnds: now + 3600e3 });
+  await seal(g, "host1");
+  assert.deepEqual(await checkEarly(g), [], "registration is still open");
+  await g.update({ lobbyEnds: now - 1, roster: null });
+  assert.deepEqual(await checkEarly(g), [{ day, fought: true, lords: 2 }], "a scheduled close needs no wait for the roster sweep");
+  assert.equal((await g.get()).get("startDate"), day);
+  const bots = await planningGame("early-bots", ["bot1", "bot2"], { autoStart: true });
+  assert.deepEqual(await checkEarly(bots), [], "bots alone cannot advance the clock");
+  const solo = await planningGame("early-alone", ["host1"], { autoStart: true });
+  await seal(solo, "host1");
+  assert.deepEqual(await checkEarly(solo), [], "a lone player cannot skip the day");
+});
+
+test("the scheduled lock still resolves an auto-start war when a player misses the day", async () => {
+  const g = await planningGame("early-fallback", ["host1", "lordA"], { autoStart: true });
+  await seal(g, "host1");
+  assert.deepEqual(await checkEarly(g), []);
+  assert.deepEqual(await resolve.resolveDue(db, g.id, { now: lock }), [{ day, fought: true, lords: 2 }]);
+  assert.deepEqual(await checkEarly(g, { now: lock + 1 }), []);
+  assert.equal((await g.get()).get("planDay"), tomorrow);
+});
+
+test("an early final battle ends the war once and reopens registration", async () => {
+  const g = await planningGame("early-final", ["host1", "bot1"], { autoStart: true, startDate: "2026-12-12" });
+  await seal(g, "host1");
+  assert.deepEqual(await checkEarly(g), [{ day, fought: true, lords: 2 }]);
+  assert.deepEqual(await checkEarly(g), []);
+  const cfg = (await g.get()).data();
+  assert.equal(cfg.war, 3);
+  assert.equal(cfg.lobbyEnds, undefined);
+  assert.deepEqual(cfg.hall.map(h => h.war), [2]);
 });

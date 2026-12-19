@@ -26,7 +26,7 @@
   const DEMO = { apiKey: "demo-key", authDomain: "demo-dailysiege.firebaseapp.com", projectId: "demo-dailysiege", appId: "demo" };
   const SERVER_KEYS = ["planDay", "nextPlanDay", "nextLockAt", "lockAfter", "clockWar", "startDate", "resolvedAt", "remindedFor", "testSkew", "hall", "roster", "skipDays"]; // only the server writes these
   const HIDDEN_KEYS = ["nextLockAt", "lockAfter", "resolvedAt", "remindedFor"];                                       // timestamps the game has no use for
-  const CONFIG_KEYS = ["tz", "lockHour", "lobby", "lobbyEnds", "createdAt", "maxPlayers", "capFrom", "capPrev", "nextClose", "publicAlliances"]; // what the host's settings screen may change
+  const CONFIG_KEYS = ["tz", "lockHour", "lobby", "lobbyEnds", "createdAt", "maxPlayers", "capFrom", "capPrev", "nextClose", "publicAlliances", "autoStart"]; // what the host's settings screen may change
   const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   // Firestore returns map keys sorted alphabetically; canonicalize keys before comparing so unchanged docs aren't rewritten as no-ops.
   const canon = v => (v && typeof v === "object" ? (typeof v.toJSON === "function" ? v.toJSON() : Array.isArray(v) ? v.map(x => (x === undefined ? null : canon(x))) : Object.fromEntries(Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => [k, canon(v[k])]))) : v);
@@ -305,7 +305,7 @@
       if (pub.startLvl > 1) { base.startLvl = pub.startLvl; base.startLvlWeek = pub.startLvlWeek || null; base.startDay = pub.startDay || null; }
       if (id === uid) { // me: my real state and my real orders
         base.plans = Object.fromEntries(Object.entries(g.orders || {}).filter(([, o]) => (o.war || 1) === curWar()).map(([k, o]) => { const p = copy(o); delete p.war; return [k, p]; }));
-        if (g.state) base.state = copy(g.state);
+        if (g.state) base.state = { war: pub.war || 1, ...copy(g.state) };
       } else { // a rival: public facts, plus the orders they have already fought
         base.plans = {}; let cls = null;
         for (const [day, b] of bt) { const pl = b.inputs && (b.inputs.plans || []).find(p => p.pid === id); if (!pl) continue;

@@ -341,7 +341,7 @@ const A = {
     if (["strategy", "contracts", "alliances", "rituals"].includes(v)) {
       S.phase = "orders"; ensureDip(); visit("orders", { grp: v === "alliances" ? "alli" : "ord", tab: v });
     } else if (v === "hero") visit("champ", { id: "champ" });
-    else if (v === "deploy") { S.phase = "muster"; visit("castle", { tab: "deployment", grp: "army" }); }
+    else if (v === "deploy" || v === "recruit") { S.phase = "muster"; visit("castle", { tab: v === "deploy" ? "deployment" : "recruit", grp: "army" }); }
     else if (v === "castle") visit("castle", { tab: "keep", grp: "base" });
     else if (v === "camp") visit("camp", { tab: "mercs" });
   },
@@ -531,6 +531,7 @@ document.addEventListener("toggle", e => {
 }, true);
 document.addEventListener("change", e => {
   if (typeof warInput === "function") warInput(e.target);
+  if (e.target.matches("input[type=checkbox][data-war-field]")) { render(); return; }
   const cb = e.target.closest("input[type=checkbox][data-act]"); if (cb) { const f = A[cb.dataset.act]; if (f && !S.locked) { f(cb.dataset.v, cb.dataset.k); render(); } return; }
   const s = e.target.closest("select[data-act]"); if (!s) return;
   const { act, v, k } = s.dataset;

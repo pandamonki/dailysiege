@@ -6,7 +6,7 @@ const HELP = {
   settings: ["Settings", "Manage your account and sound here. Mute all also changes the sound button on the title and map. Device alerts apply to this device. If removal is pending, open Device alerts and retry."],
   support: ["Help & feedback", "Read How to play or take the Tutorial wizard tour. Post ideas and problems in Feedback. Diagnostics include your private army and orders, so share them privately."],
   game: ["Playing with friends", "Join a group by code or invitation link, then finish registration to get a seat. Other players see both names. Heroes stay secret until registration closes. Open My lord to edit before then."],
-  host: ["Host controls", "Set the battle time and seats before starting. Save changes, then use Review start to check the roster and schedule. Starting closes registration immediately. During play, use Schedule to adjust the battle time."],
+  host: ["Host controls", "Set the battle time, seats and auto-advance during registration. Save changes, then use Review start to check the roster and schedule. Starting closes registration immediately. During play, use Schedule to adjust the battle time."],
   admin: ["Site administration", "Inspect the host, group ID and war number before acting. Announcements reach all groups. Review the delivery time and channels before publishing. A push cannot be recalled."],
   recruit: ["Recruit", "Soldiers stay with you all war and start each battle at full health. Higher castle tiers unlock stronger types. Field and reserve share 6 places. Extra recruits fill the first unlocked wave with room. Open Deploy to buy another wave."],
   garrison: ["Upgrades", [
@@ -90,7 +90,11 @@ const HELP = {
     ["Extras", "Kill spoils, contracts, dowries, and catch-up gold for the bottom of the board are added after battle. Tap Battle bounties & spoils for exact last-hit payouts."],
   ]],
   bounties: ["Battle bounties", "Gold is awarded to whoever lands the killing blow on an enemy soldier, hero, or castle, plus top-3 leader bounties and centre hill bonuses."],
-  day: ["The war", "Seven daily battles. Each day you spend gold, place your army, and seal your orders before the countdown ends. Use Reset plan on the bottom right of the map to revert all changes made this planning phase. Hosts can also open extra seats (up to 12) mid-war with bots that friends can take over at the war's average level and gold."],
+  day: ["The war", [
+    ["Seven battles", "Spend gold, place your army and seal before each deadline. Reset plan on the map undoes planning changes. Claimed gifts stay claimed."],
+    ["Auto-advance", "Hosts can turn this on during registration. The last human seal starts the battle, or it starts at the deadline if anyone is still planning. Against bots alone, your seal is enough. There is no cooldown between battles."],
+    ["Seats", "Hosts can expand a war to 12 seats. Friends can replace bots at the war’s average hero level and gold earned so far."],
+  ]],
   board: ["Leaderboard", [
     ["Placement", "1 point per place (last scores 1, 1st scores one per lord) plus 1 for winning."],
     ["Bonuses", "+1 for longest hill hold. Each betrayed ally knocked out scores +2 plus 1 per prior day allied. Contracts give +1, +2, or +3. Days 5–7 count 1.5× on placement and hill. Hero kills and castles razed pay bonus gold instead of points."],
@@ -106,7 +110,13 @@ function helpFor(s) {
   if (t === "warpanel" && s.page === "host") return HELP.host;
   if (t === "castle") { const tab = s.lobby ? "banner" : (s.tab || "recruit"); return HELP[tab] || null; }
   if (t === "orders") { const tab = ["strategy", "tactics", "alliances", "rituals", "contracts"].includes(s.tab) ? s.tab : (s.grp === "alli" ? "alliances" : "strategy"); return HELP[tab === "strategy" && typeof zoneV1Now === "function" && zoneV1Now() ? "strategyZones" : tab]; }
-  if (t === "seal") return HELP[typeof S !== "undefined" && S && S.locked ? "sealed" : "seal"];
+  if (t === "seal") {
+    const locked = typeof S !== "undefined" && S && S.locked;
+    if (!autoStartOn()) return HELP[locked ? "sealed" : "seal"];
+    const [title, body] = HELP[locked ? "sealed" : "seal"];
+    const tip = locked ? "Saving a draft pauses auto-advance until you seal again." : "Against bots alone, your seal is enough.";
+    return [title, [["Auto-advance", autoStartNote(LIVE.config) + " " + tip], ["", body]]];
+  }
   return HELP[t] || null;
 }
 function helpBodyHTML(body) {

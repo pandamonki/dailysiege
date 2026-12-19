@@ -53,6 +53,77 @@ test("a bot-filled lobby has room for people and a changed roster invalidates re
   assert.equal(g.warPanelValid(g.sheet), false);
 });
 
+test("new groups default to scheduled battles even if the current group uses auto-advance", async () => {
+  for (const enabled of [false, true]) {
+    const g = lobby(); let saved;
+    g.LIVE.config.autoStart = true;
+    g.DS.createGroup = cfg => { saved = cfg; };
+    g.openWarPanel("create");
+    assert.match(g.warPanelSheet(), /id="lobbyautostart"/);
+    assert.doesNotMatch(g.warPanelSheet(), /id="lobbyautostart"[^>]* checked/);
+    if (enabled) g.warInput({ dataset: { warField: "autoStart" }, checked: true, value: "on" });
+    await g.saveWarSetup();
+    assert.equal(saved.autoStart, enabled);
+  }
+});
+
+test("the lobby checkbox persists through redraw, Save and Begin, and changes invalidate a review", async () => {
+  const g = lobby(), c = g.LIVE.config;
+  g.DS.saveWarSetup = (_, patch) => Object.assign(c, patch);
+  g.openWarPanel("schedule");
+  g.warInput({ dataset: { warField: "autoStart" }, checked: true, value: "on" });
+  assert.match(g.warPanelSheet(), /id="lobbyautostart"[^>]* checked/);
+  assert.equal(g.canCloseWarSheet(), false);
+  assert.doesNotMatch(g.warPanelSheet(), /Review start/);
+  await g.saveWarSetup();
+  assert.equal(c.autoStart, true);
+  g.openWarPanel("start");
+  assert.match(g.warPanelSheet(), /Auto-advance on/);
+  c.autoStart = false;
+  await g.saveWarSetup(true);
+  assert.equal(c.lobbyEnds, undefined);
+  assert.match(g.warPanelSheet(), /Review expired/);
+  g.sheet = null; c.autoStart = true;
+  g.openWarPanel("start");
+  await g.saveWarSetup(true);
+  assert.ok(c.lobbyEnds);
+  assert.equal(c.autoStart, true);
+});
+
+test("guests see auto-advance without a control and only human seals count", () => {
+  const g = lobby({ started: true });
+  Object.assign(g.LIVE, { uid: "hazel", configLoaded: true, playersLoaded: true });
+  g.LIVE.config.autoStart = true;
+  g.sealPending = () => false; g.isLive = () => true;
+  g.rosterFor = () => [{ uid: "hazel" }, { uid: "bot", bot: true, sealedFor: g.LIVE.config.planDay }];
+  assert.match(g.gameSheet(), /Auto-advance on/);
+  assert.match(g.gameSheet(), /Players sealed<\/small><b>0 of 1/);
+  assert.doesNotMatch(g.gameSheet(), /lobbyautostart/);
+  g.openWarPanel("schedule");
+  assert.match(g.warPanelSheet(), /Review expired/);
+  g.LIVE.uid = "rowan"; g.openWarPanel("schedule");
+  assert.doesNotMatch(g.warPanelSheet(), /lobbyautostart/);
+  assert.equal(Object.hasOwn(g.draftConfig(g.sheet), "autoStart"), false);
+});
+
+test("the in-memory host can enable auto-advance at creation, turn it off, and carry it over on restart", async () => {
+  const g = lobby(); let saved;
+  g.window.DS = null; g.LIVE.isOwner = true; g.LIVE.config = null;
+  g.LIVE.db.doc = () => ({ set: cfg => { saved = cfg; } });
+  g.joinGame = async () => {};
+  g.openWarPanel("create");
+  g.warInput({ dataset: { warField: "autoStart" }, checked: true });
+  await g.saveWarSetup();
+  assert.equal(saved.autoStart, true);
+  g.sheet = null; g.openWarPanel("schedule");
+  g.warInput({ dataset: { warField: "autoStart" }, checked: false, value: "on" });
+  await g.saveWarSetup();
+  assert.equal(saved.autoStart, false);
+  g.LIVE.config.autoStart = true;
+  await g.restartGame();
+  assert.equal(saved.autoStart, true);
+});
+
 test("castle transfer preserves both chosen IDs across redraws and double taps", async () => {
   const g = lobby({ started: true }), calls = [];
   g.DS.reassignSeat = async (from, to) => { calls.push([from, to]); return true; };

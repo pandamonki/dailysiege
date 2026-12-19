@@ -589,7 +589,8 @@ function sealChecks() {
   const issue = formationIssue(); if (issue) ck("need", esc(issue), "deploy");
   if (!placedAt("champ")) ck("need", "<b>Put your hero on the field</b>", "map"); // only shown when something is wrong
   const un = S.owned.filter(u => !placedAt(u.id) && !inGarrison(u.id)).length;
-  ck(un ? "warn" : "ok", un ? `<b>${un} soldier${un > 1 ? "s" : ""} not placed</b>, so ${un > 1 ? "they" : "it"} won't fight` : `All ${S.owned.length} soldier${S.owned.length === 1 ? "" : "s"} placed or in waves`, "deploy");
+  if (!S.owned.length) ck("info", "No soldiers recruited", "recruit");
+  else ck(un ? "warn" : "ok", un ? `<b>${un} soldier${un > 1 ? "s" : ""} not placed</b>, so ${un > 1 ? "they" : "it"} won't fight` : `All ${S.owned.length} soldier${S.owned.length === 1 ? "" : "s"} placed or in waves`, "deploy");
   const jobs = myJobs(), front = FRONT_INFO[S.strategy?.front] || FRONT_INFO.assault;
   ck("info", `${esc(front[0])} · ${jobs.front} Front · ${jobs.guard} Guard${placedAt("champ") ? " · Hero " + (jobs.hero === "front" ? "at Front" : "on Guard") : ""}`, "strategy");
   ck("info", `Ultimate ${planUlt() ? "armed" : "off"} · ${planBless() ? esc(BLESSINGS[S.bless][0]) : "No ritual"}`, "rituals");
@@ -623,19 +624,24 @@ function sealChecks() {
   if (mercOpen()) { const free = mercV2Now() ? mercToday().open.length : MERC_V1_IDS.filter(id => !mercWait(id)).length, b = bidSummary(); if (free) ck(b ? "ok" : "warn", b ? `Mercenary bid: ${esc(b)}` : "<b>No mercenary bid</b>. Rivals may hire them", "camp"); }
   return L;
 }
-const GO_LABEL = { rituals: "Rituals", map: "Map", deploy: "Deploy", hero: "Hero", strategy: "Targets", contracts: "Contracts", castle: "Castle", alliances: "Allies", camp: "Camp" };
+const GO_LABEL = { rituals: "Rituals", map: "Map", deploy: "Deploy", recruit: "Recruit", hero: "Hero", strategy: "Targets", contracts: "Contracts", castle: "Castle", alliances: "Allies", camp: "Camp" };
 const sealInitials = () => { const w = String(typeof MY_NAME === "string" ? MY_NAME : "").replace(/^(ser|lord|lady|baron|dame|count|sir)\s+/i, "").split(/\s+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[w.length - 1][0] : (w[0] || "Y")[0]).toUpperCase(); }; // the wax seal carries your initials
 function sealSheet() {
   if (sealPending()) return head(null, "Saving orders", "Waiting for the server") + `<div class="body"><p role="status">Keep the game open until your seal is confirmed.</p></div>`;
-  if (S.locked) return head(null, "Orders Sealed", "The battle plays out at dusk") + `<div class="body">
-    ${waxSealHTML()}<p class="muted" style="text-align:center">Locked at dusk. Draft changes any time before lock.</p>
+  const auto = autoStartOn(), deadline = auto ? `Auto-advance on · deadline in ${countdown()}` : "";
+  if (S.locked) return head(null, "Orders Sealed", deadline || "The battle plays out at dusk") + `<div class="body">
+    ${waxSealHTML()}<p class="muted" style="text-align:center">${auto ? autoStartNote(LIVE.config) : "Locked at dusk. Draft changes any time before lock."}</p>
     <p class="muted" style="text-align:center">${ultBolt()}Ultimate: ${planUlt() ? "<b>will be used</b>" : "not planned"} · Ritual: ${planBless() ? `<b>${esc(BLESSINGS[S.bless][0])}</b>` : "none"}${mercOpen() ? ` · Mercenaries: ${bidSummary() ? `<b>${esc(bidSummary())}</b>` : "no bids"}` : ""}</p>
     <div class="row" style="justify-content:center">${isLive() ? "" : `<button class="btn wax" data-act="battle">Watch tonight's battle</button>`}<button class="btn" data-act="unseal">Draft new orders</button></div>
-    ${isLive() ? `<p class="muted" style="text-align:center">Battle at ${lockLabel(LIVE.config)}.</p>` : ""}</div>`;
+    ${isLive() ? `<p class="muted" style="text-align:center">${auto ? "Saving a new draft pauses auto-advance until you seal again. Your last seal still counts at the deadline." : `Battle at ${lockLabel(LIVE.config)}.`}</p>` : ""}</div>`;
   const checks = sealChecks(), canSeal = !checks.some(c => c[0] === "need"), left = checks.filter(c => c[0] === "warn").length;
-  return head(null, "Seal Your Orders", `Battle in ${countdown()}`) + `<div class="body">
+  const seats = auto ? warSeats() : null;
+  const warning = !auto ? "" : seats.roster.length < 2 ? "Auto-advance needs an opponent."
+    : seats.humans === 1 ? "Your seal will start the battle now." : "Your seal could start the battle now.";
+  return head(null, "Seal Your Orders", deadline || `Battle in ${countdown()}`) + `<div class="body">
+    ${auto ? `<div class="warnbox"><b class="wt">${warning}</b><p class="muted">${seats.roster.length < 2 ? "A battle needs at least two lords." : autoStartNote(LIVE.config)}</p></div>` : ""}
     ${isLive() && S.sealedSnap ? `<div class="warnbox"><b class="wt">Drafting changes</b><p class="muted">Previous sealed orders stay active until you re-seal.</p></div>` : ""}
-    <div class="sec tight"><h3>Tonight’s orders ${!canSeal ? `<span class="cnt">Action needed</span>` : left ? `<span class="cnt">${left} to check</span>` : `<span class="cnt ok">ready</span>`}</h3>
+    <div class="sec tight"><h3>${auto ? "Battle orders" : "Tonight’s orders"} ${!canSeal ? `<span class="cnt">Action needed</span>` : left ? `<span class="cnt">${left} to check</span>` : `<span class="cnt ok">ready</span>`}</h3>
       <ul class="checks2">${checks.map(([st, t, go]) => `<li class="c-${st}"><i>${st === "ok" ? "✓" : st === "need" ? "!" : st === "warn" ? "!" : "·"}</i><span>${t}</span>${GO_LABEL[go] ? `<button class="btn small" data-act="sealgo" data-v="${go}">${go === "strategy" && st === "info" ? "Strategy" : GO_LABEL[go]}</button>` : ""}</li>`).join("")}</ul></div>
     ${abar(`<button class="btn wax" data-act="seal" ${canSeal ? "" : "disabled"}>${canSeal ? "Press the seal" : "Fix the marked items to seal"}</button>`)}</div>`;
 }

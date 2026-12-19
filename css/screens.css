@@ -45,8 +45,12 @@
 .way-settings .spread { overflow-wrap: anywhere; }
 .way-settings .sndrow { min-height: 44px; }
 /* Use quieter secondary actions inside the task sheets. The main menu keeps its wax buttons. */
-.sheet :is(.way-settings, .warbody, .adm-site, .dp-board, .checks2) .btn { min-height: 44px; }
-:is(.way-settings, .warbody, .adm-site, .dp-board, .checks2) .btn:not(.wax):not(.on) {
+.sheet .way-settings .btn, .sheet .warbody .btn, .sheet .adm-site .btn, .sheet .dp-board .btn, .sheet .checks2 .btn { min-height: 44px; }
+.way-settings .btn:not(.wax):not(.on),
+.warbody .btn:not(.wax):not(.on),
+.adm-site .btn:not(.wax):not(.on),
+.dp-board .btn:not(.wax):not(.on),
+.checks2 .btn:not(.wax):not(.on) {
   border: 1px solid #a98958; border-image: none; color: var(--ink); text-shadow: none;
   background: linear-gradient(#fff7e4, #ecd8af); box-shadow: 0 2px 2px #4a250e26;
 }

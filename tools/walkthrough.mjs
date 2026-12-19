@@ -333,11 +333,18 @@ for (const name of engines) {
         if (soldiers.length !== FIELD_MAX || slots()) throw new Error("a full field shows extra Deploy slots");
         const tile = soldiers[0];
         if (getComputedStyle(tile).touchAction === "none") throw new Error("soldiers block native scrolling");
-        const send = (type, y) => tile.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 1, isPrimary: true, clientX: 50, clientY: y }));
+        // WebKit reserves pointer 1 for the real mouse, which can move as the field scrolls.
+        const send = (type, y) => tile.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 73, isPrimary: true, clientX: 50, clientY: y }));
         for (const hold of [false, true]) {
           send("pointerdown", 300);
           try {
-            if (hold) await new Promise(resolve => setTimeout(resolve, 350));
+            if (hold) {
+              // A busy phone may defer the hold timer. Wait for its visible cue before moving.
+              const limit = performance.now() + 1500;
+              while (tile.isConnected && !tile.classList.contains("dp-held") && performance.now() < limit)
+                await new Promise(resolve => setTimeout(resolve, 30));
+              if (!tile.classList.contains("dp-held")) throw new Error(tile.isConnected ? "no cue on hold" : "the field was redrawn during a hold");
+            }
             send("pointermove", 235);
             if (!!document.querySelector(".dp-ghost") !== hold) throw new Error(hold ? "holding did not drag" : "a swipe dragged a unit");
           } finally { send("pointercancel", 235); }
@@ -671,6 +678,50 @@ for (const name of engines) {
       return during && N === planning.size && CASTLE.join() === planning.castle && JSON.stringify(S.place) === planning.placed;
     });
     if (!ok) throw new Error("watching the battle used the wrong map or changed orders");
+  });
+  await step("hosts can opt into auto-advance and players see the warning before sealing", async () => {
+    // Use the in-memory database for this last step. The server tests cover fighting the battle.
+    await page.reload(); await page.waitForFunction(() => window.__stateReady);
+    await js(() => {
+      window.DS = null;
+      Object.assign(LIVE, { db: { ...sandboxDb({}).db, serverBattles: true }, uid: "you", isOwner: true,
+        config: null, configLoaded: true, players: {}, playersLoaded: true, battles: {} });
+      sheet = { type: "game" }; openWarPanel("create");
+    });
+    const create = page.locator("#sheet #lobbyautostart"), control = page.locator("#sheet #lobbyautostart");
+    if (await create.isChecked()) throw new Error("auto-advance should default to off");
+    await create.check();
+    await tap('#sheet [data-act="lobbysave"]');
+    await js(() => {
+      if (!LIVE.config?.autoStart || !LIVE.players.you) throw new Error("creating the war lost the setting");
+      sheet = null; S.ob = 0; LIVE.players.you.pending = false; finishLobbyEdit(false);
+      LIVE.players.bot = { bot: true, fromWeek: "0000-00-00", joinedAt: Date.now() };
+      LIVE.isOwner = false; renderLobby(); renderSheet();
+      const hall = document.getElementById("lobby");
+      if (hall.querySelector("#lobbyautostart") || !hall.innerText.includes("Auto-advance on")) throw new Error("guests must see the rule without host controls");
+      LIVE.isOwner = true; renderLobby();
+    });
+    await tap('#lobby [data-act="waropen"][data-v="host"]');
+    await tap('#sheet [data-act="waropen"][data-v="schedule"]');
+    if (!await control.isChecked()) throw new Error("Muster Hall did not show the saved setting");
+    await control.uncheck();
+    await tap('#sheet [data-act="lobbysave"]');
+    if (await js(() => LIVE.config.autoStart !== false)) throw new Error("the host could not turn auto-advance off");
+    await control.check();
+    if (await page.locator('#sheet [data-v="start"]').count()) throw new Error("unsaved setup can start");
+    await tap('#sheet [data-act="lobbysave"]');
+    await tap('#sheet [data-act="waropen"][data-v="start"]');
+    await js(() => renderLobby()); // a roster update during review
+    await tap('#sheet [data-act="lobbybegin"]');
+    await js(() => {
+      if (!isLive() || !LIVE.config.autoStart) throw new Error("starting the war lost the setting");
+      openWarPanel("schedule");
+      if (document.querySelector("#sheet #lobbyautostart")) throw new Error("auto-advance can be changed after registration closed");
+      sheet = { type: "game" }; renderSheet();
+      if (document.querySelector("#sheet .fg-seal b")?.textContent !== "0 of 1") throw new Error("a bot counts towards auto-advance");
+      sheet = { type: "seal" }; renderSheet();
+      if (!document.querySelector("#sheet").innerText.includes("start the battle now")) throw new Error("no early battle warning");
+    });
   });
   await step("no script errors anywhere", async () => { if (errors.length) throw new Error(errors.length + " errors: " + errors.slice(0, 3).join(" ; ")); });
 

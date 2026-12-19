@@ -294,6 +294,71 @@ test("the host can delete the war: it is gone for everyone, with its invite link
   assert.equal(await P.host.evaluate(async ([g, uid]) => { const u = await firebase.firestore().doc("users/" + uid).get({ source: "server" }); return (u.get("games") || []).includes(g) || u.get("gameId") === g; }, [gameId, U.host]), false, "and off the host's list"); // the uid from the test, as above
 });
 
+test("auto-advance waits for the last human, then both players can fight again immediately", async () => {
+  const host = P.quickHost = await signIn("quick-host@example.com", undefined, { timezoneId: HOST_TZ });
+  await host.evaluate(() => openWarPanel("create"));
+  const option = host.locator("#sheet #lobbyautostart");
+  assert.equal(await option.isChecked(WAIT), false, "new wars default to scheduled battles");
+  await option.check(WAIT);
+  await host.locator('#sheet [data-act="lobbysave"]').click(WAIT);
+  await host.waitForFunction(() => inLobby() && LIVE.players[LIVE.uid], null, WAIT);
+  await register(host, "Falcon", "Finn", false);
+  await host.locator('#lobby [data-act="waropen"][data-v="host"]').click(WAIT);
+  await host.locator('#sheet [data-act="waropen"][data-v="schedule"]').click(WAIT);
+  const lobbyOption = host.locator("#sheet #lobbyautostart");
+  assert.equal(await lobbyOption.isChecked(WAIT), true);
+
+  const code = await host.evaluate(() => DS.inviteCode());
+  const guest = P.quickGuest = await signIn("quick-guest@example.com", `${BASE}?join=${code}&emulator=1`);
+  await guest.waitForFunction(() => LIVE.config && lobbyOpen(LIVE.config), null, WAIT);
+  assert.equal(await guest.evaluate(() => LIVE.config.autoStart), true);
+  await register(guest, "Rook", "Robin", true);
+  await host.evaluate(() => DS.setBots("+1"));
+  await host.waitForFunction(() => lobbyLords().length === 3, null, WAIT);
+  await lobbyOption.uncheck(WAIT);
+  await host.locator('[data-act="lobbysave"]').click(WAIT);
+  await guest.waitForFunction(() => LIVE.config.autoStart === false, null, WAIT);
+  await lobbyOption.check(WAIT);
+  await host.locator('#sheet [data-act="lobbysave"]').click(WAIT);
+  await host.locator('#sheet [data-act="waropen"][data-v="start"]').click(WAIT);
+  assert.match(await host.locator("#paper").innerText(), /Auto-advance on/i);
+  await host.locator('#sheet [data-act="lobbybegin"]').click(WAIT);
+  for (const p of [host, guest]) await p.waitForFunction(() => isLive() && LIVE.config.startDate === S.day && !S.lobbyPrep, null, WAIT);
+
+  assert.equal(await guest.evaluate(() => LIVE.config.autoStart), true);
+  const hostId = await uidOf(host), guestId = await uidOf(guest);
+  for (const n of [1, 2]) {
+    const day = await host.evaluate(() => S.day);
+    for (const [p, rival] of [[host, guestId], [guest, hostId]]) {
+      await p.evaluate(id => { ensureDip(); S.lists.hostile = [id]; S.tgtOk = true; open("seal"); }, rival);
+    }
+    await host.locator('[data-act="seal"]').click(WAIT);
+    await guest.waitForFunction(([id, day]) => LIVE.players[id].sealedFor === day, [hostId, day], WAIT);
+    assert.equal(await guest.evaluate(day => LIVE.battles[day], day), undefined, "the guest is still planning");
+    await guest.locator('[data-act="seal"]').click(WAIT);
+
+    // No manual resolve or clock changes. The server sends the result to both open seal screens.
+    for (const p of [host, guest]) {
+      await p.locator(`[data-act="dayrep"][data-v="${day}"]`).click(WAIT);
+      assert.equal(await p.locator("#paper header h2").innerText(), `Day ${n} report`);
+      assert.equal(await p.evaluate(day => LIVE.battles[day].results.length, day), 3, "the bot fought too");
+      await p.locator('#paper header [data-act="close"]').click(WAIT);
+      await p.waitForFunction(day => S.day === addDays(day, 1) && S.day === LIVE.config.planDay && !S.locked, day, WAIT);
+    }
+  }
+  assert.deepEqual(await replays(guest), [true, true]);
+
+  // A human leaving can make the remaining player ready immediately against the bot.
+  const third = await host.evaluate(async () => {
+    ensureDip(); S.lists.hostile = [rosterFor(liveClock().week).find(p => p.bot).uid]; S.tgtOk = true;
+    await sealLiveOrders();
+    return S.day;
+  });
+  await guest.waitForFunction(([id, day]) => LIVE.players[id].sealedFor === day, [hostId, third], WAIT);
+  await guest.evaluate(() => DS.leaveWar());
+  await host.waitForFunction(day => LIVE.battles[day]?.results.length === 2, third, WAIT);
+});
+
 test("the game is installable and opens with no connection", async () => {
   const p = P.alice;
   // the browser only treats the game as installable if the manifest is linked from the page's <head> and its icons load
