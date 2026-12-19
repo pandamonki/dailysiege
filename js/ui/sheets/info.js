@@ -340,6 +340,10 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.40.2: Powder Cart HP buff", date: "20 Dec", size: "small",
+    small: [
+      "Increased Powder Cart base health from 240 to 750 HP to match the Battering Ram.",
+    ] },
   { v: "v1.40.1: Upgrades layout & smoother sheet scrolling", date: "19 Dec", size: "small",
     small: [
       "Fixed the Army Upgrades tab so unit cards lay out in full without clipping behind the detail panel, and properly aligned Tier 1 and Tier 2 perk costs.",

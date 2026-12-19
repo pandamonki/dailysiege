@@ -621,9 +621,10 @@ test("unit-type upgrades: T1/T2 perks apply to stats, ranged reduction, multi-he
     const cBase = runBattle([mk("a", "warrior", m - 1, {}, [{ kind: "unit", type: "healer", hp: 1, r: m, c: m - 2 }, { kind: "unit", type: "footman", hp: .5, r: m - 1, c: m - 1 }, { kind: "unit", type: "footman", hp: .5, r: m + 1, c: m - 1 }]), mk("b", "warrior", m + 1, {}, [{ kind: "unit", type: "knight", hp: 1, r: m, c: m + 1 }, { kind: "unit", type: "knight", hp: 1, r: m + 1, c: m + 1 }])], 17, opts);
     const cT2 = runBattle([mk("a", "warrior", m - 1, { healer: 2 }, [{ kind: "unit", type: "healer", hp: 1, r: m, c: m - 2 }, { kind: "unit", type: "footman", hp: .5, r: m - 1, c: m - 1 }, { kind: "unit", type: "footman", hp: .5, r: m + 1, c: m - 1 }]), mk("b", "warrior", m + 1, {}, [{ kind: "unit", type: "knight", hp: 1, r: m, c: m + 1 }, { kind: "unit", type: "knight", hp: 1, r: m + 1, c: m + 1 }])], 17, opts);
     const healed = res => res.tel.ents.find(e => e.pid === "a" && e.type === "healer").healed;
-    return JSON.stringify({ kRatio: hpOf(kUp, "knight") / hpOf(kBase, "knight"), fRatio: hpOf(kUp, "footman") / hpOf(kBase, "footman"), fBaseD: fDeath(fBase), fT1D: fDeath(fT1), hBase: healed(cBase), hT2: healed(cT2), cap: FIELD_MAX });
+    return JSON.stringify({ kRatio: hpOf(kUp, "knight") / hpOf(kBase, "knight"), fRatio: hpOf(kUp, "footman") / hpOf(kBase, "footman"), fBaseD: fDeath(fBase), fT1D: fDeath(fT1), hBase: healed(cBase), hT2: healed(cT2), cap: FIELD_MAX, cartHp: UNITS.cart.hp, ramHp: UNITS.ram.hp });
   })()`));
   assert.equal(r.cap, 6, "deployable field cap is 6");
+  assert.equal(r.cartHp, r.ramHp, "Powder Cart HP matches Battering Ram HP");
   assert.ok(Math.abs(r.kRatio - 1.5) < 1e-6, `Knight T1 HP ratio ${r.kRatio}`);
   assert.ok(Math.abs(r.fRatio - 1.35) < 1e-6, `Footman T2 HP ratio ${r.fRatio}`);
   assert.ok(r.fT1D >= r.fBaseD, `Tower Shields Footman should survive at least as long vs Bowmen (${r.fT1D}s vs ${r.fBaseD}s)`);
