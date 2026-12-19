@@ -29,6 +29,24 @@ test("the same saved game always gives the same battle, and fighting does not al
   assert.equal(a.day, 1); assert.equal(a.week, D1); assert.equal(a.results.length, 4);
 });
 
+test("a stored human plan cannot field seven or repeat one soldier in multiple waves", () => {
+  const W = world(ids), plan = W.players.a.plans[D1];
+  const layout = sim.get("seatLayout")(ids.length, sim.get("mapV2For")(D1));
+  const i = sim.get("wRoster")(W, D1).findIndex(p => p.uid === "a");
+  const zone = sim.get("zoneFor")(layout.castles[i], layout.N, layout.castles, layout.v2);
+  const soldier = id => ({ kind: "unit", type: "footman", id });
+  plan.pieces = [...zone].slice(0, 7).map((key, n) => {
+    const [r, c] = key.split(",").map(Number);
+    return { ...soldier("u" + n), r, c };
+  });
+  plan.waves = [["u0", "a", "b"], ["a", "c", "d", "e"]].map(names => ({ units: names.map(soldier) }));
+  const before = J(plan);
+  const accepted = buildBattleInputs(W, D1).plans.find(p => p.pid === "a");
+  assert.equal(accepted.pieces.filter(p => p.kind === "unit").length, 6);
+  assert.deepEqual(J(accepted.waves.map(w => w.units.map(u => u.id))), [["a", "b"], ["c", "d"]]);
+  assert.deepEqual(plan, before);
+});
+
 test("until 12 Nov 2026 only sealed orders are fought; a lord with none gets marked stand-in orders with their chosen hero", () => {
   const OLD = "2026-11-02", W = world(["a", "b"]); W.config.startDate = OLD; ids.forEach(id => { W.players[id].state.week = OLD; W.players[id].plans = Object.fromEntries(Object.entries(W.players[id].plans).map(([, v]) => [OLD, v])); });
   W.players.c.plans[OLD] = { ...world(ids).players.c.plans[D1], sealed: false }; // c drafted but did not seal

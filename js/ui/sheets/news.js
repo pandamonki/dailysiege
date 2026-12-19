@@ -3,6 +3,12 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
+  { id: "1.44", size: "large", title: "War menus and deployment", sub: "Find your war and prepare your army", items: [
+    ["One menu", "Open your current war for players, invites and host controls, or use Your wars to switch groups."],
+    ["Review the start", "Hosts can check the roster and saved battle time before closing registration."],
+    ["Deploy your army", "Move soldiers between the field and reserve, buy waves and set their arrival in Army → Deploy."],
+    ["Check tonight’s orders", "Open an editor from Seal and return to the review when you’re done."],
+  ] },
   { id: "1.43", size: "large", title: "Orders, combat and battle reports", sub: "More reliable wars from the first seal to the final replay", items: [
     ["Sealed means saved", "Your orders show as sealed once the server confirms them, even when the host changes the schedule."],
     ["One battle at a time", "Missing a day keeps your army orders without repeating a wager, ritual or ultimate."],

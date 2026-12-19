@@ -1,0 +1,217 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+import { randomUUID } from "node:crypto";
+import {
+  isAdminAuth, listAllWars, getWarDetail, checkWarAction, saveAnnouncement, sendAnnouncementPush, publishDueAnnouncements,
+} from "../functions/lib/admin.js";
+
+// A serial transaction stub and counted reads. No Firebase credentials, emulator or network.
+function database(records) {
+  let queue = Promise.resolve();
+  const reads = {};
+  const read = path => {
+    const name = path.split("/").at(-2);
+    reads[name] = (reads[name] || 0) + 1;
+    const data = records[path];
+    return { ref: doc(path), exists: !!data, id: path.split("/").at(-1), data: () => data, get: k => data?.[k] };
+  };
+  const doc = path => ({
+    path, id: path.split("/").at(-1), get: async () => read(path),
+    update: patch => { records[path] = { ...records[path], ...patch }; },
+    collection: name => collection(path + "/" + name),
+  });
+  function collection(path) {
+    let filter = () => true;
+    return {
+      select() { return this; },
+      where(field, cmp, value) { assert.equal(cmp, "=="); filter = row => row[field] === value; return this; },
+      doc: id => doc(path + "/" + id),
+      get: async () => ({
+        docs: Object.keys(records).filter(p => p.startsWith(path + "/") && !p.slice(path.length + 1).includes("/") && filter(records[p])).map(read),
+      }),
+    };
+  }
+  return {
+    reads, collection, getAll: async (...refs) => refs.filter(ref => ref.path).map(ref => read(ref.path)),
+    runTransaction(fn) {
+      const op = queue.then(() => fn({
+        get: ref => ref.get(), set: (ref, data) => ref.update(data), update: (ref, data) => ref.update(data),
+        delete: ref => { delete records[ref.path]; },
+      }));
+      queue = op.catch(() => {});
+      return op;
+    },
+  };
+}
+
+test("admin summary pages never read battles or account contacts and load only the page's seat flags", async () => {
+  const rows = {};
+  for (let i = 0; i < 13; i++) {
+    const id = "games/group" + i;
+    rows[id] = { host: "human", lobby: true, createdAt: 100 + i, inviteCode: "testcode" + i };
+    rows[id + "/players/human"] = { nick: "Lady " + i };
+    rows[id + "/players/bot"] = { bot: true };
+    for (let j = 0; j < i * 10; j++) rows[id + "/battles/" + j] = {};
+  }
+  const db = database(rows), result = await listAllWars(db);
+  assert.equal(result.total, 13);
+  assert.equal(result.pages, 2);
+  assert.equal(result.wars[0].hostName, "Lady 12");
+  assert.ok(result.wars.every(w => w.humans === 1 && w.bots === 1 && !("hostEmail" in w)));
+  assert.deepEqual(db.reads, { games: 13, players: 20 });
+  assert.equal((await listAllWars(db, { query: "Lady 8" })).total, 1);
+  assert.equal((await listAllWars(db, { query: "TEST-CODE9" })).total, 1);
+  assert.equal((await listAllWars(db, { stage: "live" })).total, 0);
+  assert.equal((await listAllWars(db, { page: 1 })).wars.length, 3);
+});
+
+test("admin detail counts only current war results and uses official wins before UID", async () => {
+  const g = { host: "playerA", war: 2, lobby: true };
+  const rows = { "games/group1": g, "games/group1/players/playerA": { nick: "Alice" }, "games/group1/players/playerB": { nick: "Bea" },
+    "games/group1/battles/old": { war: 1, results: [{ pid: "playerA", points: 999 }] } };
+  const db = database(rows);
+  const lobby = await getWarDetail(db, null, "group1");
+  assert.equal(lobby.war.battlesCount, 0);
+  assert.ok(lobby.players.every(p => !p.points && !p.rank));
+  assert.equal(db.reads.members, undefined);
+  g.planDay = g.startDate = "2027-01-05";
+  rows["games/group1/battles/new"] = { war: 2, day: 1, results: [{ pid: "playerA", points: 8, place: 2, kills: 9 }, { pid: "playerB", points: 8, place: 1 }] };
+  const live = await getWarDetail(db, null, "group1");
+  assert.deepEqual(live.players.map(p => [p.uid, p.rank, p.points]), [["playerB", 1, 8], ["playerA", 2, 8]]);
+  const confirmation = { gameId: "group1", hostUid: "playerA", war: 2, planDay: g.planDay, confirm: "END" };
+  assert.equal(await checkWarAction(db, confirmation, "END"), "group1");
+  await assert.rejects(checkWarAction(db, confirmation, "DELETE"));
+  g.war++;
+  await assert.rejects(checkWarAction(db, confirmation, "END"), /changed/);
+  assert.equal(isAdminAuth({ token: { email: "test@example.com", email_verified: true } }), false);
+});
+
+const draft = { id: "notice1", title: "New rules", body: "- Read on", pushBody: "Custom snippet", showPopup: true,
+  mode: "draft", timing: "now", sendPush: true, version: 0 };
+const devices = () => ({ "users/a": { fcmTokens: ["one", "two"] }, "users/b": { fcmTokens: ["one"] } });
+test("notice delivery rejects contradictions, bad times, drafts, hidden items, cancelled schedules and stale reviews", async () => {
+  const rows = devices(), db = database(rows), calls = [], send = token => calls.push(token);
+  const future = Date.now() + 60000;
+  const scheduled = { ...draft, mode: "schedule", timing: "schedule", publishAt: future };
+  for (const change of [{ mode: "publish" }, { timing: "now" }, { publishAt: null }, { publishAt: Date.now() - 1 }, { expiresAt: future - 1 }]) {
+    await assert.rejects(saveAnnouncement(db, send, { ...scheduled, ...change }));
+  }
+  await saveAnnouncement(db, send, draft);
+  await assert.rejects(sendAnnouncementPush(db, send, { ...draft, version: 1 }), /live/);
+  await saveAnnouncement(db, send, { ...scheduled, version: 1 });
+  await assert.rejects(sendAnnouncementPush(db, send, { ...draft, version: 2 }), /live/);
+  await saveAnnouncement(db, send, { ...draft, mode: "cancel", version: 2 });
+  assert.equal(rows["announcements/notice1"].pendingPush, false);
+  assert.equal(rows["announcements/notice1"].pushBody, "Custom snippet");
+  await assert.rejects(saveAnnouncement(db, send, { ...scheduled, version: 2 }), /changed/);
+  await saveAnnouncement(db, send, { ...draft, mode: "publish", version: 3, sendPush: false });
+  await saveAnnouncement(db, send, { ...draft, mode: "hide", version: 4 });
+  await assert.rejects(sendAnnouncementPush(db, send, { ...draft, version: 5 }), /live/);
+  assert.deepEqual(calls, []);
+});
+
+test("manual, immediate and scheduled push retries deliver at most once and report partial delivery", async () => {
+  for (const mode of ["manual", "immediate", "scheduled"]) {
+    const rows = devices(), db = database(rows), calls = [];
+    const send = async (token, msg) => { calls.push([token, msg.body]); if (token === "two") throw new Error("offline"); };
+    const schedule = mode === "scheduled";
+    const notice = { ...draft, mode: schedule ? "schedule" : "publish", timing: schedule ? "schedule" : "now",
+      publishAt: schedule ? Date.now() + 60000 : null, sendPush: mode !== "manual" };
+    await saveAnnouncement(db, send, notice);
+    if (schedule) {
+      rows["announcements/notice1"].publishAt = Date.now() - 1;
+      await Promise.all([publishDueAnnouncements(db, send), publishDueAnnouncements(db, send)]);
+    }
+    if (mode === "manual") await sendAnnouncementPush(db, send, { ...draft, version: 1 });
+    const item = rows["announcements/notice1"];
+    assert.equal(item.delivery.status, "partial");
+    assert.equal(item.delivery.sent, 1);
+    assert.equal(item.delivery.failed, 1);
+    assert.equal(item.pendingPush, false);
+    await assert.rejects(sendAnnouncementPush(db, send, { ...draft, version: item.version }));
+    await assert.rejects(saveAnnouncement(db, send, notice));
+    assert.deepEqual(calls, [["one", "Custom snippet"], ["two", "Custom snippet"]]);
+  }
+});
+
+function portal() {
+  const waiting = {}, requests = [];
+  const groups = ["gameAAA", "gameBBB"].map(id => ({ id, hostName: id, hostUid: "host" + id, war: 3, day: 2, status: "Day 2", planDay: "2027-01-06" }));
+  const ds = {
+    user: { uid: "staff" }, isAdmin: () => true,
+    adminCall(op, data) {
+      if (op === "wars") return { wars: groups, total: groups.length };
+      if (op === "detail") return new Promise((resolve, reject) => {
+        const war = groups.find(g => g.id === data.gameId);
+        waiting[war.id] = { finish: () => resolve({ war, players: [], battles: [] }), fail: () => reject(new Error("late failure")) };
+      });
+      if (op === "notifs") return { filter: "draft", counts: {}, announcements: [] };
+      requests.push({ op, data });
+      return new Promise(() => {});
+    },
+  };
+  const ctx = vm.createContext({
+    DS: ds, sheet: { type: "admin" }, document: { querySelector() {}, addEventListener() {} }, requestAnimationFrame() {},
+    crypto: { randomUUID }, head: (title, sub) => title + sub, menuLink: () => "", esc: String, formatAnnBody: String,
+    toast() {}, render() {},
+  });
+  ctx.window = ctx;
+  for (const path of ["sheets/admin.js", "actions.js"]) vm.runInContext(fs.readFileSync(new URL("../js/ui/" + path, import.meta.url), "utf8"), ctx);
+  const actions = vm.runInContext("A", ctx);
+  ctx.adminSheet();
+  const tick = () => new Promise(done => setImmediate(done));
+  return { ctx, waiting, actions, requests, tick };
+}
+test("admin ignores stale successes and failures, closed pages, and mismatched confirmations", async () => {
+  for (const order of ["first", "last", "failure", "closed"]) {
+    const { ctx, waiting, actions, requests, tick } = portal();
+    actions.admtab("wars"); await tick();
+    actions.admwar("gameAAA"); actions.admback(); actions.admwar("gameBBB");
+    if (order === "first") { waiting.gameAAA.finish(); await tick(); assert.match(ctx.adminSheet(), /Loading/); }
+    if (order === "closed") ctx.sheet = null;
+    waiting.gameBBB.finish(); await tick();
+    if (order === "failure") waiting.gameAAA.fail();
+    else if (order !== "first") waiting.gameAAA.finish();
+    await tick();
+    if (order === "closed") { assert.equal(ctx.sheet, null); continue; }
+    actions.admpanel("actions");
+    const html = ctx.adminSheet();
+    assert.doesNotMatch(html, /gameAAA|late failure/);
+    assert.match(html, /data-act="admdel" data-v="gameBBB"/);
+    assert.match(html, /data-act="admend" data-v="gameBBB"/);
+    actions.admdel("gameAAA");
+    assert.equal(ctx.sheet.tab, "detail");
+    actions.admdel("gameBBB");
+    assert.match(ctx.adminSheet(), /Delete entire group/);
+    actions.admconfirmwar("gameAAA");
+    assert.equal(requests.length, 0);
+    actions.admconfirmwar("gameBBB");
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].op, "deleteGroup");
+    assert.equal(requests[0].data.gameId, "gameBBB");
+  }
+});
+test("admin editor review preserves the chosen time and only submits the reviewed schedule", async () => {
+  const { ctx, actions, requests, tick } = portal();
+  actions.admtab("notifs"); await tick();
+  actions.admnew();
+  Object.assign(ctx.sheet.draft, { title: "Title", body: "Body" });
+  actions.admstep();
+  const when = ctx.toLocalInput(Date.now() + 3600000);
+  Object.assign(ctx.sheet.draft, { timing: "schedule", publishAt: when, sendPush: true, pushBody: "Short message" });
+  actions.admstep();
+  assert.match(ctx.adminSheet(), /Short message/);
+  assert.match(ctx.adminSheet(), />Schedule<\/button>/);
+  actions.admback();
+  assert.equal(ctx.sheet.draft.publishAt, when);
+  actions.admstep();
+  ctx.sheet.draft.pushBody = "Unreviewed";
+  actions.admsaveann();
+  assert.equal(requests.length, 0);
+  actions.admback(); actions.admstep(); actions.admsaveann();
+  assert.equal(requests[0].data.mode, "schedule");
+  assert.equal(requests[0].data.publishAt, new Date(when).getTime());
+  assert.equal(requests[0].data.pushBody, "Unreviewed");
+});

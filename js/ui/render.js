@@ -10,21 +10,77 @@ document.addEventListener("change", e => { if (e.target === heldSelect) { heldSe
 document.addEventListener("focusout", e => { if (e.target === heldSelect) setTimeout(releaseSelect); }, true);
 document.addEventListener("keydown", e => { if (heldSelect && (e.key === "Escape" || e.key === "Tab")) setTimeout(releaseSelect); }, true);
 
+// A child holds the actual screen it came from. No game data goes in browser history.
+let renderedSheet = null, dismissingHistory = false;
+function syncSheetHistory() {
+  if (typeof history === "undefined" || dismissingHistory) return;
+  const active = !!(sheet && (sheet.parentSheet || sheet.type === "menu" || sheet.type === "admin" || sheet.type === "warpanel" || (sheet.type === "title" && sheet.tab)));
+  try {
+    if (active && !history.state?.siegeMenu) history.pushState({ siegeMenu: true }, "");
+    if (!active && history.state?.siegeMenu) { dismissingHistory = true; history.back(); }
+  } catch (_) { dismissingHistory = false; }
+}
+function openSheet(type, extras = {}) {
+  const parentSheet = sheet;
+  if (parentSheet) {
+    const p = document.getElementById("paper");
+    parentSheet.backScroll = p.querySelector(".body, .pop-card")?.scrollTop || 0;
+    parentSheet.backFocus = [...p.querySelectorAll("[data-act]")].indexOf(document.activeElement);
+  }
+  sheet = { type, parentSheet, ...extras };
+  render(false);
+}
+function canDismissSheet() {
+  if (sheet?.type === "admin" && typeof adminCanClose === "function" && !adminCanClose()) return false;
+  if (sheet?.type === "warpanel" && typeof canCloseWarSheet === "function" && !canCloseWarSheet()) return false;
+  return true;
+}
+function menuBack() {
+  if (!canDismissSheet()) return;
+  sheet = sheet?.parentSheet || (menuOrigin === "title" ? { type: "title", tab: "menu" } : { type: "menu" });
+  render(false);
+}
+function sheetBack() {
+  if (!sheet) return;
+  if (sheet.help) { sheet.help = false; render(); return; }
+  if (sheet.type === "admin" && typeof adminBack === "function" && adminBack()) { render(false); return; }
+  if (sheet.parentSheet) menuBack(); else close();
+}
+function handleGameBack() {
+  if (dismissingHistory) { dismissingHistory = false; syncSheetHistory(); return; }
+  if (history.state?.siegeMenu) return;
+  sheetBack();
+  syncSheetHistory();
+}
 function renderSheet() {
-  { const ae = document.activeElement; if (ae && ((ae.id === "mynick" || ae.id === "myreal") && !document.getElementById("lobby")?.contains(ae) || ae.dataset && (ae.dataset.fbInput || ae.dataset.admInput))) return; } // don't wipe text being typed
+  syncSheetHistory();
+  { const ae = document.activeElement; if (ae && ((ae.id === "mynick" || ae.id === "myreal") && !document.getElementById("lobby")?.contains(ae) || ae.dataset && (ae.dataset.fbInput || ae.dataset.admInput || ae.dataset.warInput))) return; } // don't wipe text being typed
   if (heldSelect && sheet && document.contains(heldSelect)) { sheetBehind = true; return; } // don't close a dropdown that's open
   const sh = document.getElementById("sheet"), veil = document.getElementById("veil");
   if (sheet && sheet.type === "spin" && !(S && S.spin)) sheet = null; // the gift was claimed, dropped or belongs to another save (a live update can arrive after the game state changes): nothing to show
-  if (!sheet) { sh.hidden = veil.hidden = true; return; }
+  if (!sheet) { renderedSheet = null; sh.hidden = veil.hidden = true; return; }
   const p = document.getElementById("paper"), scroll = p.querySelector(".body")?.scrollTop || 0;
   const html = { castle: castleSheet, champ: champSheet, unit: () => unitSheet(sheet.id), trap: () => trapSheet(sheet.id), rival: () => rivalSheet(sheet.id),
-    title: titleSheet, menu: menuSheet, settings: settingsSheet, feedback: feedbackSheet, admin: adminSheet, bcheck: bcheckSheet, patch: patchSheet, gold: goldSheet, bounties: bountiesSheet, day: daySheet, board: boardSheet, report: () => reportSheet(sheet.id), daycurtain: () => dayCurtainSheet(sheet.id), invites: inviteSheet, parted: partedSheet, apptip: appTipSheet, whatsnew: newsSheet, santaevent: santaEventSheet, tavernopen: tavernOpenSheet, announcement: () => customAnnSheet(sheet.draft || sheet.id), camp: campSheet, lineup: lineupSheet, wars: warsSheet, warend: warEndSheet, warcurtain: warCurtainSheet, hall: hallSheet, spin: spinSheet, rhero: () => rivalHeroSheet(sheet.id), guide: guideSheet, spells: spellsSheet, wall: () => wallSheet(sheet.id),
+    title: titleSheet, menu: menuSheet, settings: settingsSheet, support: supportSheet, warpanel: () => warPanelSheet(), feedback: feedbackSheet, admin: adminSheet, bcheck: bcheckSheet, patch: patchSheet, gold: goldSheet, bounties: bountiesSheet, day: daySheet, board: boardSheet, report: () => reportSheet(sheet.id), daycurtain: () => dayCurtainSheet(sheet.id), invites: inviteSheet, parted: partedSheet, apptip: appTipSheet, whatsnew: newsSheet, santaevent: santaEventSheet, tavernopen: tavernOpenSheet, announcement: () => customAnnSheet(sheet.draft || sheet.id), camp: campSheet, lineup: lineupSheet, wars: warsSheet, warend: warEndSheet, warcurtain: warCurtainSheet, hall: hallSheet, spin: spinSheet, rhero: () => rivalHeroSheet(sheet.id), guide: guideSheet, spells: spellsSheet, wall: () => wallSheet(sheet.id),
     council: councilSheet, uorder: () => uorderSheet(sheet.id), game: gameSheet, install: installSheet, orders: ordersSheet, seal: sealSheet, results: resultsSheet, lab: labSheet, balance: balanceSheet, deploy: () => deploySheet(sheet.id), sellunit: () => sellUnitSheet(sheet.id), resetplan: resetPlanSheet }[sheet.type]();
   if (sheet.type === "spin" && p.dataset.spin === html && !sh.hidden) return; // the reels are mid-spin: a redraw with the same markup must not restart them
   p.dataset.spin = sheet.type === "spin" ? html : "";
-  p.innerHTML = html; sh.hidden = veil.hidden = false; sh.classList.toggle("splash", sheet.type === "title" && sheet.tab !== "test"); sh.classList.toggle("pop", sheet.type === "menu" || sheet.type === "settings" || sheet.type === "sellunit" || sheet.type === "resetplan");
+  p.innerHTML = html; sh.hidden = veil.hidden = false; sh.classList.toggle("splash", sheet.type === "title" && sheet.tab !== "test"); sh.classList.toggle("pop", ["menu", "settings", "support"].includes(sheet.type) || sheet.type === "sellunit" || sheet.type === "resetplan");
   decorateHelp(p);
-  const b = p.querySelector(".body"); if (b && sheet.keep) b.scrollTop = scroll;
+  const header = p.querySelector("header");
+  if (header && sheet.parentSheet && !(sheet.type === "admin" && !p.querySelector('[data-act="menuback"]'))) {
+    p.querySelectorAll('[data-act="menuback"]').forEach(btn => btn.remove());
+    const label = sheet.parentSheet.type === "seal" ? "Return to seal review" : "Back";
+    header.insertAdjacentHTML("afterbegin", `<button class="way-back" data-act="menuback" aria-label="${label}">‹</button>`);
+  }
+  const b = p.querySelector(".body, .pop-card");
+  const restoring = sheet.backScroll != null;
+  if (b) b.scrollTop = restoring ? sheet.backScroll : sheet.keep && renderedSheet === sheet ? scroll : 0;
+  if (restoring) {
+    p.querySelectorAll("[data-act]")[sheet.backFocus]?.focus({ preventScroll: true });
+    delete sheet.backFocus; delete sheet.backScroll;
+  }
+  renderedSheet = sheet;
 }
 function render(keepScroll = true) {
   // after a war: spoiler-free Day 7 curtain first, then the Crowning Ceremony followed by the War Results
@@ -56,7 +112,14 @@ const _browserOpen = typeof window !== "undefined" && typeof window.open === "fu
 window.open = function (type, id) {
   if (_browserOpen && (arguments.length > 2 || typeof type !== "string" || !/^[a-z]+$/.test(type))) return _browserOpen.apply(window, arguments);
   if (sheet && sheet.type === "whatsnew" && typeof markNewsSeen === "function") markNewsSeen();
-  if ((type === "title" || type === "menu") && sheet && sheet.type !== "title" && sheet.type !== "menu") wizCtx = { type: sheet.type, grp: sheet.grp, tab: sheet.tab }; else if (type !== "title" && type !== "menu") wizCtx = null; if (type === "title") menuOrigin = "title"; else if (type === "menu") menuOrigin = "menu"; sheet = { type, id }; render(false);
+  if (type === "title" || type === "menu") {
+    wizCtx = sheet && !["title", "menu"].includes(sheet.type) ? { type: sheet.type, grp: sheet.grp, tab: sheet.tab } : null;
+    menuOrigin = type; sheet = { type, id }; render(false); return;
+  }
+  if (sheet && ["title", "menu", "support", "settings", "wars", "game", "warpanel", "hall", "apptip"].includes(sheet.type)) {
+    openSheet(type, { id }); return;
+  }
+  sheet = { type, id }; render(false);
 };
 function wizStartStep() { const c = wizCtx; wizCtx = null; if (!c) return 0; // opened from the title screen: start at the beginning
   const k = c.type === "castle" && c.tab === "shop" ? "#shopbtn" : c.type === "castle" ? (c.grp === "army" || c.tab === "recruit" || c.tab === "train" ? '[data-act="opencastle"][data-v="recruit"]' : '[data-act="opencastle"][data-v="keep"]')
@@ -66,4 +129,9 @@ function wizStartStep() { const c = wizCtx; wizCtx = null; if (!c) return 0; // 
 // signed in but in no war (say the host just deleted it): the board behind the sheets is the local practice game, which isn't a real war,
 // so closing a screen goes to the friends game screen (set up a war, or register for one) instead of showing it
 const noWarBoard = () => mode === "plan" && !PRACTICE_PICKED && !!(window.DS && DS.user) && LIVE.configLoaded && !PREVIEW && !isLive() && !inLobby();
-function close() { if (sheet && sheet.type === "title" && sheet.tab !== "test") { if (sheet.tab === "menu") { sheet = { type: "title" }; render(false); } return; } if (sheet && sheet.type === "whatsnew" && typeof markNewsSeen === "function") markNewsSeen(); if (sheet && sheet.type === "santaevent" && typeof markSantaEventSeen === "function") markSantaEventSeen(); if (sheet && sheet.type === "tavernopen" && typeof markTavernOpenSeen === "function") markTavernOpenSeen(); if (sheet && sheet.type === "announcement" && sheet.id && !sheet.preview && typeof markCustomAnnSeen === "function") markCustomAnnSeen(sheet.id); if (sheet && sheet.type === "daycurtain" && sheet.id) { try { localStorage.setItem(seenKey(), sheet.id); } catch (e) {} } sheet = null; if (mode === "plan") reportBack = null; if (mode === "plan" && typeof WAR_VIEW !== "undefined" && WAR_VIEW && !WAR_REEL) { endPrevView(); return; } if (typeof finishHeldRollover === "function" && finishHeldRollover()) return; if (noWarBoard()) { open("game"); return; } render(); }
+function close() {
+  if (!canDismissSheet()) return;
+  let root = sheet;
+  while (root?.parentSheet || (root?.type === "admin" && root.parent)) root = root.parentSheet || root.parent;
+  if (root?.type === "title" && root !== sheet) { sheet = { type: "title", tab: "menu" }; render(false); return; }
+  if (sheet && sheet.type === "title" && sheet.tab !== "test") { if (sheet.tab === "menu") { sheet = { type: "title" }; render(false); } return; } if (sheet && sheet.type === "whatsnew" && typeof markNewsSeen === "function") markNewsSeen(); if (sheet && sheet.type === "santaevent" && typeof markSantaEventSeen === "function") markSantaEventSeen(); if (sheet && sheet.type === "tavernopen" && typeof markTavernOpenSeen === "function") markTavernOpenSeen(); if (sheet && sheet.type === "announcement" && sheet.id && !sheet.preview && typeof markCustomAnnSeen === "function") markCustomAnnSeen(sheet.id); if (sheet && sheet.type === "daycurtain" && sheet.id) { try { localStorage.setItem(seenKey(), sheet.id); } catch (e) {} } sheet = null; if (mode === "plan") reportBack = null; if (mode === "plan" && typeof WAR_VIEW !== "undefined" && WAR_VIEW && !WAR_REEL) { endPrevView(); return; } if (typeof finishHeldRollover === "function" && finishHeldRollover()) return; if (noWarBoard()) { open("game"); return; } render(); }

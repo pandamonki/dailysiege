@@ -6,7 +6,7 @@ function unitSheet(id) {
     ${typeInfo(UNIT_TYPES[u.type], "unit")}<div class="stats"><span>${IC.hp(Math.round(s.hp * (u.hp ?? 1)) + "/" + s.hp)}</span><span>${unitPower(u.type, s.atk)}</span><span>Tier <b>${ut}</b>/2</span></div>
     <div class="row">
       <button class="btn" data-act="move" data-v="${u.id}" ${dis()}>Move</button>
-      <button class="btn" data-act="bench" data-v="${u.id}" ${dis()}>Back to barracks</button>
+      <button class="btn" data-act="bench" data-v="${u.id}" ${dis()}>Send to reserve</button>
       <button class="btn" data-act="usellask" data-v="${u.id}" ${dis()}>${isSameDayUnit(u) ? "Refund" : "Sell"} · +${unitSellPrice(u)}g</button>
       <button class="btn wax" data-act="trainunit" data-v="${u.id}">Upgrades</button></div></div>`;
 }

@@ -191,6 +191,7 @@ function buildBattleInputs(W, dayKey, opts = {}) {
       }
     }
     let pieces = rawPieces.slice().reverse().filter(pc => { if (pc.kind === "champ") { if (champSeen) return false; champSeen = true; } else if (pc.id) { if (unitSeen.has(pc.id)) return false; unitSeen.add(pc.id); } return true; }).reverse().filter(pc => pc.kind === "wall" ? wallTiles(pc.r, pc.c, pc.dir).every(([a, b]) => z.has(`${a},${b}`)) : z.has(`${pc.r},${pc.c}`));
+    if (!p.bot) ({ pieces, waves: plan.waves } = limitFormation(pieces, plan.waves));
     if (!pieces.some(pc => pc.kind === "champ")) pieces = [{ kind: "champ", r: sp.champ[0], c: sp.champ[1] }, ...pieces];
     return { uid: p.uid, i, plan, pieces, hs, noOrders };
   });

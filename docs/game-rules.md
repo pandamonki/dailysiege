@@ -5,7 +5,7 @@ it in the same pull request as any change to the rules** (see CLAUDE.md). When t
 is right and this file is the bug. Exact numbers live in the files named in brackets; this page gives the shape and the
 key values.
 
-Last checked against the code: 28 Nov 2026 (v1.33).
+Menus, registration, planning and deployment checked against the code on 19 Dec 2026.
 
 ## Dated rules
 
@@ -22,8 +22,8 @@ practice games always stamp all of them (`js/sim/plans.js`).
 | 20 Nov | `shellV2` | Anti-Magic Shell fires the moment the hero engages an enemy hero (when off cooldown); no chosen delay |
 | 20 Nov | `itemV6` | Item rebalance: weaker Healing Salve and Ring of Health; stronger Anti-Magic Shell (7.5s magic immunity), Rune of Homecoming (reusable), Talisman of Will, Orb of Fire, Crystalys, Pipe of Insight and Boots |
 | 20 Nov | `allyV2` | Alliances v2: groups need every member's yes, winning allies share the top places by castle health, the lone wolf, bots in friends wars join the diplomacy |
-| 20 Nov | `waveV2` | Emergency waves: as the castle drops below 75%, 50% and 25% health, the next unsent wave rushes out, at least 10 seconds apart; waves lose their own orders, defend the castle area first, then follow the army plan |
-| 20 Nov | `waveV3` | Wave deadlines: each wave goes by its own time (0:45, 1:30, 2:15) instead of one forced out each minute |
+| 20 Nov | `waveV2` | Castle damage can bring waves out early. Waves defend the castle first, then join the Front. |
+| 20 Nov | `waveV3` | Each wave gets its own fallback time. See The battle for current timings. |
 | 20 Nov | `waveV4` | "Castle attacked" wave trigger becomes "enemies reach my castle" (within 3 tiles, or the first hit) |
 | 21 Nov | `placeV2` | Placement: one point per place, last scores 1, plus 2 for winning |
 | 22 Nov | `balV5` | Balance v5: hero rebalance (stats and skills), Hero damage and armour class for every hero, resting at home heals, regen items toned down, waves a flat 20s apart, triple castle points for a betrayal kill |
@@ -40,9 +40,8 @@ practice games always stamp all of them (`js/sim/plans.js`).
 - A war is seven daily battles. Each day lords plan (spend gold, place soldiers, set orders) and seal their orders
   before the lock; the server then fights the battle and everyone watches the replay. Day 7 is worth the most points.
 - Up to 12 lords; new hosted wars default to 10 (`js/config/seats.js`). Empty seats can be filled with bot lords.
-- Hosts can delete a war (everything in it, for everyone) and, on the Your wars page, press "Clean up broken wars": it removes leftover wars they host that have no host membership and no battles (for example one that came back half-empty after a delete), and drops dead entries from their war list. Real wars are never touched. While a war is being deleted, the deleting device stops saving into it.
-- The host can change the registration deadline, including starting early. Once play starts, the server fixes Day 1.
-  Moving the battle hour later cannot reopen a day already fought. A player appears sealed only after the order for that day has saved.
+- The server fixes Day 1 once play starts. Moving the battle hour later cannot reopen a day already fought.
+  A player appears sealed only after the order for that day has saved.
 - Your registered hero class and banner hold even if you miss the start of the war. If you miss a later day, the last sealed army
   and targets carry over. A reopened draft leaves the sealed copy in effect. If you have never sealed, the lock uses your latest draft.
   Wagers, bids, contracts, rituals, planned ultimates and orders to leave or betray an alliance last one battle.
@@ -52,16 +51,45 @@ practice games always stamp all of them (`js/sim/plans.js`).
 - When the host expands the map, each piece takes a nearby legal tile in the same job (Front or Guard) where possible.
   Replays use the size and castle positions of the original battle. Closing a replay restores the current planning map.
 
-- The war's lords are locked when registration closes (game config `roster`, written by the server, `lockRoster` in
-  `functions/lib/resolve.js`): everyone registered at that moment, bots included. Every battle of that war uses that list
-  (`wRoster` in `js/net/world.js`), and only a lord the host removes drops out.
-- **Expanding a war mid-game & replacing bots:** While a war is under way, the host can open more seats (up to 12) from Host settings (`expandWar` in `functions/lib/bots.js`). Expanding restructures the map, keeps existing lords in their seat order, shifts their placed soldiers, walls, towers, traps, and buildings to their new castle coordinates, and inserts bot lords at the war's average hero level. Any invited friend who is not yet in the war can then claim an open bot seat (`claimBotSeat`), starting at 0 points (last place) with the war's average hero level and average cumulative gold for the current day. Earlier days' replays keep their original map snapshot.
-- Wars from before the lock work it out from each player's sign-up record. A day that passes with fewer than two lords is recorded
-  (`skipDays`) and the game says so, instead of waiting for a battle. The host's Resolve now opens a Battle check showing
-  what the phone and the server each see.
-- Battles are saved by date, and from a game's second war as `date~wN`, so a war played with testing skips can never
-  clash with the next war's dates. The game reads both and shows one war at a time.
-- Bot lords each have their own hero class, spread across the classes before any repeats.
+### Joining and registration
+
+- Open **Your wars** to see each group's stage and your role. Choose **Open group** and confirm to switch on this device.
+  Other wars keep running on their own schedules. A new group has its own invitation.
+- Enter an invitation code or link and preview the host, war, schedule and seats before choosing **Join group**.
+  Joining gives access to the group. **Register for war** secures a seat. Enter a nickname and actual name (both visible
+  to other players) and choose a hero. Appearance is optional, including army colour, coat of arms and taunts.
+  Finish registration to count in the roster. Use **My lord** to edit and save changes before registration closes.
+- In the **Muster Hall** or **Current war**, **Invite friends** shares a code or link. A host can replace the invitation,
+  invalidating both old forms while keeping existing members. **Players & seats** shows humans, bots, unfinished
+  registrations and, during play, who has sealed. **History** includes standings, reports from the last ten days, previous results
+  and up to 50 scored wars in the Hall of fame. A non-host who leaves permanently loses access to the group on that account.
+- At registration close, the server records the registered lords and bots (`lockRoster` in `functions/lib/resolve.js`,
+  `wRoster` in `js/net/world.js`). Humans have priority over bot seats. Bot hero classes vary before repeating.
+  Removal, expansion, recovery and taking a bot seat can change the roster during play.
+- During a war, an eligible new lord can **Take a bot seat** with their own hero and a fresh army at the bot's location,
+  zero points and the war's average hero level and cumulative gold (`claimBotSeat` in `functions/lib/bots.js`).
+  Players can also register for the next war when space allows. To recover a castle on a new account, stay unseated
+  and give the host the private recovery code. No spare seat is needed.
+
+### Host controls
+
+- **War setup** sets seats, alliance visibility, registration closing (manual or timed), battle time and time zone,
+  and whether the next registration closes manually or after 24 hours. Check the local time preview. Save or discard
+  edits before **Review start**. Review the saved roster and schedule again if they change. The registered host
+  can start immediately with at least one other lord, including a bot. Confirming **Begin War** closes registration.
+  During play, **Schedule** keeps battle timing and the next registration policy available.
+- In **Players & seats** the host can add, fill or remove bots before play and expand a running war to 12 seats.
+  Expansion preserves seat order and fills new seats with bots at the war's average hero level (`expandWar` in
+  `functions/lib/bots.js`). Removing a player blocks that account from the group permanently.
+- **Support** includes the balance report and, during play, castle recovery and battle status. Recovery transfers
+  the castle, army, gold, orders and points to the new account and removes the old account's access. For pending
+  results use **Resolve now**. Advancing for testing is restricted to test mode.
+- **More** includes **Restart this group**, which discards the current score without a Hall result, keeps earlier history
+  and the invitation, and reopens manual registration. **End early** records the top three when results exist and
+  opens registration under the saved policy. **Delete group and all wars** requires typing the full group ID and
+  permanently removes battles, replays, armies, orders and Hall history for everyone. The deleting device stops saving.
+- Days with fewer than two lords are recorded as skipped (`skipDays`). Battles are saved by date, then as `date~wN`
+  from war two onward, so testing skips cannot cause two wars to share a battle.
 
 ## Gold
 
@@ -79,7 +107,11 @@ practice games always stamp all of them (`js/sim/plans.js`).
 
 ## Soldiers
 
-- Bought with gold. Up to 6 start on the field; up to 3 reinforcement waves (unlocked for 60, 100 and 150 gold) each add 3 slots and a free Footman that marches out when that wave deploys (locked waves do not deploy or spawn a free Footman).
+- **Army → Recruit** buys permanent soldiers for the war. The field and reserve share six places. Reserve soldiers
+  sit out until placed. Once those places fill, recruits go to the first unlocked wave with room.
+- **Army → Deploy** is where you buy waves. Base → Castle and a full Recruit page link there. Review and confirm
+  each unlock in order for 60, 100 and 150 gold. Each adds three purchased places and a free Footman.
+  Even an empty unlocked wave sends its Footman. Locked waves never deploy.
 - Human and bot armies receive exactly one free Footman per unlocked wave. Bots put purchased defences on other legal tiles
   if their preferred tiles are taken.
 - **Unit-type upgrades (Tier 1 and Tier 2):** Instead of individual soldier levels, each of the 10 recruitable unit types has two army-wide tactical upgrades (bought in Army → Upgrades, gated by Castle Tier). Upgrades apply to every soldier of that type on the field and in reinforcement waves, including free wave Footmen (`UNIT_UPGRADES` in `js/config/units.js`).
@@ -95,9 +127,14 @@ practice games always stamp all of them (`js/sim/plans.js`).
   - Powder Cart (340g): T1 Reinforced Kegs (220g, +60% HP, +25% move speed); T2 Black Powder Payload (340g, +40% castle blast, 3.2-tile radius, no friendly fire).
 - **Every soldier starts every battle at full health.** (Older text that says fallen soldiers come back at half health
   is out of date.)
-- In Army → Deploy, swipe to scroll. To move a soldier, hold and drag or tap the soldier and then a destination.
-  The field shows vacant places up to the six-soldier limit. A soldier assigned to guard counts toward that limit.
-  Select the guard and tap **Attack** to return them to the attacking force.
+- In **Deploy**, open one wave at a time. Swipe to scroll, hold and drag, or select a soldier and then a destination
+  on the field, in reserve or in an unlocked wave. Selecting an occupied place previews both names. Confirm **Swap
+  soldiers** to exchange them. Field positions and guard assignments stay with their places. Illegal moves change
+  neither soldier. **More** opens upgrades and the sale or refund action.
+- Guard tiles defend automatically. **Assign guard** can also keep one non-engine soldier on a Front tile at home.
+  That starred guard still uses one field place. **Move to Front** previews a free Front tile or clears the special
+  assignment if already there. If no tile is free, swap with a Front soldier. Sealed deployments are read-only
+  until you choose **Draft new orders**.
 - A Cleric has no attack: its stat shows how much it heals each pulse. Types: Footman, Bowman, Cleric, Raider, Knight, Battle Mage, Dwarven Sniper, and the siege engines Battering Ram,
   Powder Cart and Catapult (`js/config/units.js`). Mercenary groups can be hired by sealed bid from day 4.
 
@@ -114,7 +151,7 @@ practice games always stamp all of them (`js/sim/plans.js`).
 - Since 23 Nov (`lvlV2`), heroes start at level 1 and gain 3 to 4 levels a battle up to level 25. Each level costs 130 experience
   (`MIN_GAIN_V2`, `XP_CAP_V2`, `XP_V2`). Each level after the first adds 7% of base health and 8% of base attack
   (`HP_STEP_V4`, `ATK_STEP_V4` in `js/config/trees.js`). Flat item bonuses stay fixed when the hero levels up.
-- **Base skill:** every class has one, shown above its three trees (`BASE_NODE` in `js/config/trees.js`): Warrior Ground Slam (a shockwave in a
+- **Base skill:** every class has one, shown below its three trees (`BASE_NODE` in `js/config/trees.js`): Warrior Ground Slam (a shockwave in a
   line toward the nearest enemy: damage and a short slow), Shaman Healing Wave (12s cooldown; a chain of light that heals the most wounded ally, then bounces to more), Rogue Flicker Strike (steps behind a hero or backline
   target within 1.5 tiles and strikes, keeping stealth; `FLICKER_R`), Mage Teleport (12s cooldown; 1.5 tiles toward the castle — or to safe open space inside the arena away from enemies in sudden death — with a short shield when overwhelmed; `TELEPORT_R`) and
   Ranger Piercing Shot (an arrow through a line of enemies). It has 3 ranks and a short recharge (8 to 12 seconds). **One point in it is
@@ -130,7 +167,7 @@ practice games always stamp all of them (`js/sim/plans.js`).
 - **Graceful casting (28 Nov):** a few skills wait for the moment a player would pick. Area damage spells (Fireball, Chain Lightning,
   Arrow Volley, Caltrop Bomb, Frost Nova, Executioner's Whirlwind, Ground Slam, Piercing Shot) cast only on 2+ enemies or an enemy hero (`worth`),
   or at a castle with no enemies about. Healing Wave waits for an ally below 70% health. Teleport waits until the Mage is overwhelmed: 3+ enemies
-  within 2 tiles, 20% of its health lost in 2 seconds, or below 40% health with an enemy close. There is no "Cast when" choice for skill-tree heroes (removed 26 Nov). The ultimate is still planned for a night with "Plan the ultimate for tonight".
+  within 2 tiles, 20% of its health lost in 2 seconds, or below 40% health with an enemy close. There is no "Cast when" choice for skill-tree heroes (removed 26 Nov). Arm the ultimate for one night under **Orders → Rituals**.
 - A fallen hero respawns at its castle (up to twice a battle, scaling from 8.5s at level 1 up to a maximum of 20s), except in sudden death.
 - A hero can carry up to 6 items. Armoury upgrades last the week. Weapons and armour apply to soldiers, excluding carts, mercenaries and towers. Only the charm applies to the hero.
 - Since 22 Nov (`balV5`), all five classes use Hero armour and default to Hero damage. Skills that specify a type keep it,
@@ -340,26 +377,24 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   battle, seat by seat, which favoured some seats). Real percentage chances (dodges, crits, misses, skill procs) stay random.
 - Castles ring the map. The centre hill grants gold and hero experience. The longest hold of at least 10 seconds
   also earns 1 point before the day's weighting. Trees and walls block movement.
-- Reinforcement waves deploy on a trigger, at their deadline or in an emergency. All waves from the same castle
-  leave at least 20 seconds apart (`WAVE_GAP_V5`).
-  As the castle drops below 75%, 50% and 25% health, the next eligible wave can rush out early.
-  Each wave has a Rush box on the Deploy tab, ticked unless the lord unticks it. Only ticked waves rush out, the earliest
-  first; unticked waves still go by their trigger or deadline. Below its k-th mark a castle counts every wave already out
-  (however it went), so unticking never makes the other waves rush sooner. Older plans count as ticked.
-  Each wave first fights enemies within 8 tiles of its castle,
-  and once that area has been clear for 4 seconds (or the castle has fallen) it follows the lord's army plan.
-  Wave deadlines are 1:30, 3:00 and 4:30 (`WAVE_FORCE_AT`). The Deploy tab shows each deadline beside the trigger
-  and only offers timers earlier than that deadline. Other triggers include enemies reaching the castle, castle health
-  below half, your hero dying, all your soldiers dying, an enemy hero dying or any ultimate being cast.
+- Open a wave under **Army → Deploy** and use **Send when** to choose an event, an earlier timer or **Fallback only**.
+  Closing the picker without choosing keeps the current setting. **Reset timing** restores that wave's default without
+  changing Rush. Wave 1 defaults to enemies reaching the castle or 1:30, wave 2 to your hero dying or 3:00 and
+  wave 3 to 4:30 (`WAVE_FORCE_AT`). Other events include castle health below half, losing all soldiers, an enemy
+  hero dying or an ultimate being cast.
+- Waves qualify independently. Any wave can leave first. Departures from one castle stay at least 20 seconds apart
+  (`WAVE_GAP_V5`), even when that delays a fallback or emergency.
+- **Rush** starts on for each unlocked wave. Below 75%, 50% and 25% castle health, the castle can rush the earliest
+  eligible wave to bring departures to one, two or three respectively. Every earlier departure counts, whatever
+  triggered it. Turning Rush off leaves normal timing in place. Waves defend within 8 tiles until the area has been
+  clear for 4 seconds or the castle falls, then join the Front.
   **When enemies reach my castle** triggers on the first hit or when an enemy soldier, hero, summon or siege engine
   comes within 3 tiles of the castle and is closer to it than to its own castle. Towers never count.
 - In the replay each castle shows one bar per unlocked wave: bright yellow when ready, dim amber while waiting out the gap since
   the last wave, dark grey once gone. A small stopwatch beside them drains over the wait; it turns red when an emergency
   wave is due and will rush out as soon as the wait ends.
-- The castle guard you pick on the Deploy tab is extra: every castle still keeps its own free guard. The picked guard
-  gets no bonus stats; it just stays near the castle and defends instead of attacking.
-- The top soldier chip counts every soldier you own (field and waves) out of all your room: 6 on the field plus 3 for
-  each unlocked wave.
+- The assigned guard has normal stats. Every castle also keeps its free guard.
+- The top soldier count includes field, reserve and purchased wave soldiers. Capacity is six plus three per unlocked wave.
 - A lord is knocked out when their castle falls; their army fights on without a base.
 - **Sudden death** at 5 minutes (`SD_AT = 300`), capped at 2 minutes (`SD_LEN = 120`), if more than one side is left:
   - Castles, towers, siege engines, totems, and any surviving heroes or units whose castle has already been destroyed are disqualified from sudden death.
@@ -372,10 +407,54 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - Placing (`placePts` in `js/sim/battle.js`): one point per place, so last scores 1 and first scores one per lord, plus 1 for winning (`PLACE_WIN_BONUS`); with 10 lords that is 11, 9, 8, 7, 6, 5, 4, 3, 2, 1.
 - Longest hill hold (at least 10 seconds): +1 point (`HILL_PTS`). Placement and hill points count 1.5 times on days 5, 6 and 7 (`DAY_WEIGHT_PICK`).
 - Betrayal: +2 points per betrayed ally knocked out plus +1 point per consecutive prior day the alliance held (e.g. 4 pts on Day 3 of an alliance for 1 ally killed, or 8 pts for 2 allies killed), computed server-side from battle history (`wPactAge`), plus 25% of each victim's battle spoils.
-- Contracts (`CONTRACT_PAY` in `js/config/contracts.js`): +1 easy, +2 hard, +3 against a rival (doubled on a Glory day), plus 80/130/200 gold. Take one from Orders > Contracts, or from the Daily Noticeboard (the ! above the map): it shows the day's effect (the twist; day 1 shows a welcome to the war instead), the alliance changes at the last battle, any new mercenary headliner, and the Daily Contract and Daily Target buttons. It pulses each new day, and until a contract and a target are picked. The contract board no longer pops up by itself.
+- Contracts (`CONTRACT_PAY` in `js/config/contracts.js`): +1 easy, +2 hard, +3 against a rival (doubled on a Glory day), plus 80/130/200 gold. Choose one under **Orders → Contracts** or follow the Daily Noticeboard shortcut.
+  The noticeboard shows the twist (a welcome on day 1), alliance changes and links to contracts and targets.
 - Hero kills, unit kills, and castles razed do not award leaderboard points; instead they pay bonus gold (`25 + 5 × hero level` per hero slain, 5% of unit cost per bought soldier/tower/mercenary slain, `125g` per castle razed, plus top-3 leaderboard bounties: full doubled bounty for razing their keep and 1/3rd for slaying their hero) to strengthen your army for later battles.
 
 ## Screens
+
+### Menus and daily planning
+
+- **Tap to continue** on the title screen and **Menu** on the map share navigation. The first action follows your
+  progress from signing in and joining to registration, the Muster Hall, continuing the day or viewing the current war.
+  **Your wars**, **Practice**, **Settings** and **Help & feedback** are separate choices. Back returns to the parent
+  page. Practice has its own saved progress, new-player preview, testing tools and restart from Day 1.
+- **Settings** includes account access, music volume, effects and **Mute all** (shared with the title and map sound
+  buttons). Device alerts cover unsealed orders an hour before lock, results, diplomacy and announcements. On iPhone,
+  open the game from the Home Screen. Installation and permission guidance depend on the device. Signing out attempts
+  to disconnect alerts. If removal fails, the game warns that alerts could continue and asks before signing out anyway.
+  Use **Retry removal** if removal is pending.
+- **Help & feedback** includes How to play, Tutorial wizard, feedback boards (Ideas, Feedback and Fixes), Patch notes
+  and **Diagnostics and repair**. Copied diagnostics contain private orders, army details, battle inputs, the war clock
+  and recent errors (`js/net/diag.js`). Share privately. Signed-in users can confirm **Clean up broken wars** to
+  remove stale list entries and hosted groups with no host membership and no battles.
+- The map dock groups **Base** (Castle, Defences, Armoury), **Army** (Recruit, Upgrades, Deploy), **Hero** (Abilities,
+  Items, Stats), **Orders** (Strategy, Combat, Contracts, Rituals) and **Allies** (Diplomacy, War Alliances).
+  Shop, Tavern, Rank and Log have shortcuts. Tap your hero for Abilities, Items, Stats or Move, your castle for
+  Upgrade, Base or Army, or a wall to sell it.
+- **Today** points to map placement, Deploy for reserves, Hero for skill points and the contract and target editors.
+  **Rehearse** on the map tests a draft against previously known rivals before sealing.
+- **Seal Orders** opens **Tonight’s orders**. Review targets, formation, ultimate and weekly ritual. A missing hero,
+  invalid formation or unconfirmed or protected targets block sealing. Reserve soldiers, unplaced defences,
+  unused points and an unchosen contract are reminders. Open the relevant editor and use Back to return to review,
+  or return to the map to place pieces. **Press the seal** and wait for confirmation. In a friends war, the last
+  saved seal stands while you **Draft new orders** until you seal again before lock.
+
+### Site administration
+
+- **Menu → Admin** appears only for site administrators. Hosting a group is a separate role. Under **Wars**, search by
+  host, code or group ID and filter by stage or activity. **Inspect** shows Overview, Players and Battles, including
+  previous wars. Player support contacts require explicit reveal. Review the displayed host, group ID and war before
+  confirming an early end or permanent group deletion in **Admin actions**.
+- **Announcements** separates Draft, Scheduled, Live and Hidden notices. Use **Content → Delivery → Review** to
+  check wording, audience, timing and channels across all groups. Choose a popup, patch notes or a push to registered
+  devices. Publish now or schedule in the displayed time zone. Popup and push delivery can expire. The server checks
+  schedules every five minutes.
+- Cancelling a schedule or saving it as a draft unschedules the notice and cancels its queued push. Live notices
+  can be hidden and restored as drafts. Eligible live notices with no sent or queued push can use **Review push**
+  once. Pushes cannot be recalled. Delivery status reports acceptance, partial success or failure.
+
+### Tavern and battle screens
 
 - **Tavern (Betting & Mercenaries):** Accessible via the Tavern icon below Shop from Day 1 (`js/config/bets.js`, `js/ui/sheets/camp.js`).
   - **Betting:** Wager in 25g steps (no cap beyond available gold) on **Day Winner** and/or **First Knocked Out** (cannot bet on yourself to be knocked out first). Odds are 2.5× on Day 1; from Day 2 onward, the top 3 favourites pay `1.4×`, `1.5×`, and `1.6×`, 4th pays `2.0×`, and underdogs scale up to `6.0×`. All wagers are revealed publicly on the pre-battle replay screen, and winning payouts settle at the end of the battle.
@@ -402,9 +481,6 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   hero's name tag, and heads each alliance on the muster screen. When a lord's last pact ends (a betrayal, or the last alliance splitting)
   their crest cracks along the lines between lords and the pieces fall away over 1.7 seconds.
 
-- Wars page > Diagnostics: Copy diagnostics gathers the war's clock, my saved orders per day, my army and the orders each battle used,
-  plus recent errors, for sending to the developer (`js/net/diag.js`).
-
 - Once registration closes, a screen shows every lord in the war and the hero they brought, before day 1 planning.
 - The shop bubble beside the map is black so the shop art blends into it. The hero's quick buttons no longer include Orders
   (use the Orders button on the bottom bar).
@@ -417,13 +493,8 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   who betrayed an ally that battle has the betrayed hero face down at their feet with a dagger in its back. Battle awards distinguish **Most Hero Kills** and **Most Unit Kills** alongside **MVP** and **Bronze Spoils**.
 - Gift (day 2 and 5): Roll spins three reels, Stop slows them onto the three items (fixed in advance), the first is picked; one
   description and one Pick button below.
-- Mercenary camp: it pops up once, on day 4 when it is introduced. After that each new headliner is announced on the Daily
-  Noticeboard, and the Camp button pulses until the camp is opened (the headliner is tagged New today). + and − set the amount (from the minimum) and Place bid submits it; tiles show your bid.
+- The Tavern button pulses for new mercenaries until opened. Check the band and bid amount before placing a bid.
 - Level 3 towers fire big, bright shots in the replay: a flash on the tower and a projectile and burst for each type.
-- Map strip: the hero has Abilities, Items, Stats (a drawn bar-chart icon), Move and Orders; the castle has Upgrade (its hint names the next tier and cost, like the other upgrade buttons), Base and Army; a
-  wall has only Sell. Tapping the castle again does nothing more.
-- Seal checklist: every line has a button to fix it; "hero on the field" shows only when the hero is missing.
-- Title screen and in-game Settings menu: the title screen shows "Tap to continue" at the bottom and opens a popup menu with Join current war, Manage wars, and Settings; tapping the Settings icon in-game opens a popup menu with those three options plus Patch notes and Tutorial wizard.
 
 ## The end of a war
 
@@ -442,7 +513,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   the camera cuts to the hero with the bomb for 2 seconds, then the fuse and blast play in slow motion on the castle, then the camera returns.
 - Top 5 moments selects up to five highlights from the daily reels, at most two of a kind, in chronological order.
   The server saves clip times and betrayal pairs with the result. Browsers only replay days selected for viewing.
-- Muster Hall & Hall of Fame: a gold crown with a count beside each lord who has won a war in this game. At the end of each war, 1st place earns **3 war points**, 2nd earns **2**, and 3rd earns **1**; these scores accumulate across wars and are shown in the Overall Standings between wars (Muster Hall and Hall of Fame).
+- Open **History → Hall of fame** for overall standings. At the end of each war, first place earns **3 war points**, second earns **2** and third earns **1**. These scores accumulate across wars.
 - **KING badge & BRONSON tag:** The overall leader across wars wears a gold **KING** badge next to their name during daily wars (and between wars) to paint them as a target. During each war week (from Day 2 onward, once points exist), whoever sits at the bottom of that week's leaderboard wears a white-on-bronze **BRONSON** tag next to their name; it updates daily and resets each new war.
 
 ## Battle report
@@ -461,7 +532,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   - Adding a 3rd lord to a 2-lord alliance works as one House proposal: either existing member proposes once, their ally approves first, and only then is the invite delivered to the 3rd lord. Private same-day alliances remain anonymous: an invited lord already in a private same-day alliance still receives the invite and may either decline or accept and switch alliances before dusk (notifying their former partner right away).
   - Once everyone in the proposal approves, the alliance locks in immediately for tonight's battle ("Starting tonight"), automatically shields those allies from your Target list, and auto-expires any conflicting open proposals so other lords are freed up right away.
   - Bot lords answer live proposals immediately using their deterministic terms.
-- **Private vs Public alliance visibility (War Lobby setting):** Hosts choose in the Muster Hall / war setup whether newly formed alliances are **Private** (default — only the alliance's members see it until tonight's battle reveal) or **Public** (all lords in the war see newly formed alliances live in War Alliances and receive push notifications so they can counter-ally before dusk). Betrayals and disbands always remain secret in sealed orders until dusk.
+- **Private vs Public alliance visibility (War Lobby setting):** Before the war starts, hosts choose in **Host controls → War setup** whether newly formed alliances are **Private** (default — only the alliance's members see it until tonight's battle reveal) or **Public** (all lords in the war see newly formed alliances live in War Alliances and receive push notifications so they can counter-ally before dusk). Betrayals and disbands always remain secret in sealed orders until dusk.
 - Pacts carry over until disbanded or betrayed. Every member of an alliance is allied to every other member (`allyV2`, `js/sim/alliances.js`).
 - Final-day alliances (from 23 Nov, `finV2`): day 7 pacts no longer end at dawn. They hold into the battle, and the moment one alliance
   is all that is left standing (or all that is left in sudden death) its pacts break: a banner, "The last alliance breaks", announces it,
@@ -496,9 +567,10 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 
 ## How to play (the guide)
 
-- One guide in five chapter tabs: Basics, Army, Hero, Battle and Allies (`js/ui/guide.js`). Read from Options it floats over
-  the planning screen and rings the real button for anything already on screen. New lords read Basics as pages in the Muster
-  Hall before choosing a hero. A chapter gets a tick once its last page has been seen (kept on the device).
+- **Menu → Help & feedback → How to play** opens the illustrated guide. **Tutorial wizard** walks through the
+  planning screen and highlights the real controls. Both share five chapters, Basics, Army, Hero, Battle and Allies
+  (`js/ui/guide.js`). New lords can read Basics before choosing a hero. A tick on this device marks each chapter
+  whose final page has been seen.
 - Pages about screens a new player can't see yet (invitations, betrayal, the mercenary camp, contracts, the replay and the
   morning report) show a screenshot with numbered gold boxes and a line for each number. The pictures are in `guide/` and are
   remade with `npm run build && npm run guide-shots`; rerun it when one of those screens changes.

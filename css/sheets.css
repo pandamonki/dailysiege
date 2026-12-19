@@ -76,7 +76,7 @@
 .sheet header img[src^="icons/"] { width: 40px; height: 40px; image-rendering: auto; border-radius: 10px; border: 1px solid rgba(214, 164, 60, .4); box-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
 .sheet header > div { min-width: 0; flex: 1 1 auto; }
 .sheet header h2 { margin: 0; font-family: var(--f-display); font-weight: 400; font-size: 23px; line-height: 1.1; text-wrap: balance; color: var(--gold-hi); text-shadow: 0 1px 4px rgba(0, 0, 0, .5); overflow-wrap: break-word; }
-.sheet header .sub { font-size: 13px; color: #ccb68c; font-style: italic; overflow-wrap: break-word; }
+.sheet header .sub { font-size: 13px; color: #ccb68c; font-style: italic; overflow-wrap: break-word; text-wrap: balance; }
 @media (max-width: 400px) {
   /* The raised wooden ends occupy about a tenth of the header on either side. */
   .sheet header { padding-inline: max(10%, env(safe-area-inset-left, 0px)) max(10%, env(safe-area-inset-right, 0px)); gap: 6px; }
@@ -154,20 +154,7 @@
   text-shadow: 0 1px 2px rgba(0, 0, 0, .92);
   box-shadow: 0 3px 10px rgba(0, 0, 0, .46);
 }
-.btn.begin {
-  border: 1.5px solid #1c4a12;
-  border-image: none;
-  background: linear-gradient(180deg, #5db33e, #337e22);
-  color: #fff;
-  font-weight: 700;
-  font-size: 17px;
-  padding: 10px 16px;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, .4);
-  box-shadow: inset 0 1px 0 rgba(210, 255, 190, .35), 0 2px 0 #1c4a12, 0 0 12px rgba(96, 196, 68, .4);
-}
-.btn.begin.sure { background: linear-gradient(180deg, #74cc4d, #3f9628); animation: beginPulse 1.1s ease-in-out infinite; }
-@keyframes beginPulse { 50% { box-shadow: inset 0 1px 0 rgba(210, 255, 190, .4), 0 2px 0 #1c4a12, 0 0 20px rgba(140, 232, 98, .85); } }
-.btn.on { border: 1.5px solid #244019; border-image: none; background: linear-gradient(180deg, var(--verdant-hi), var(--verdant)); color: #fff8e6; }
+.btn.on { border: 1.5px solid #4a2c0e; border-image: none; background: linear-gradient(180deg, #966232, #563411); color: #fff8e6; }
 .btn.hostile.on { border: 1.5px solid var(--wax-dark); border-image: none; background: linear-gradient(180deg, var(--wax-hi), var(--wax)); }
 .btn.ally.on { border: 1.5px solid #19345e; border-image: none; background: linear-gradient(180deg, #4074be, #274f8a); }
 select {
@@ -825,6 +812,29 @@ h3 .cnt { font: 700 13px/1 var(--f-body); font-style: normal; color: var(--parch
 .hnote { margin-left: 6px; font-family: var(--f-body); font-size: 13px; font-weight: 400; font-style: italic; color: var(--ink-soft); text-transform: none; letter-spacing: 0; font-variant: normal; }
 .btn.shopgo { display: inline-flex; align-items: center; gap: 8px; } .btn.shopgo img { width: 26px; height: 26px; border-radius: 6px; display: block; }
 /* the Friends Game page: a clock, sealed and seats strip, then a card per lord */
+.warheading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.warheading h2 { overflow-wrap: anywhere; }
+.warbody, .warbody > *, #lobby .lbox { min-width: 0; overflow-wrap: anywhere; }
+.warlinks { display: grid; gap: 7px; min-width: 0; overflow-wrap: anywhere; }
+.warlink {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
+  color: var(--ink); font: inherit; text-align: left; cursor: pointer; padding: 10px 12px;
+  border: 1.5px solid rgba(83, 48, 20, .38); border-radius: 10px; min-height: 48px;
+  background: linear-gradient(#fffbedad, #fff4d553); box-shadow: inset 0 1px #fff8e8, 0 1px 1px #66371117;
+}
+.warlink > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.warlink > span:last-child { font: 700 22px/1 var(--f-body); color: var(--wax); }
+.warlink b, .warlink small { display: block; }
+.warlink b { font: 700 16.5px/1.2 var(--f-body); }
+.warlink small { margin-top: 3px; color: var(--ink-soft); font-size: 13px; line-height: 1.2; }
+.warlink.primary { border-color: #95652c; background: linear-gradient(#ffecba, #f7d890); }
+.warlink.risk { border-color: rgba(131, 38, 21, .44); color: var(--wax); background: rgba(174, 43, 30, .06); }
+.warlink:active { transform: translateY(1px); box-shadow: inset 0 1px 4px #49280936; }
+.warfield { display: grid; gap: 5px; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.warfield input, .warfield select { width: 100%; min-width: 0; max-width: 100%; min-height: 44px; font-size: 16px; color: var(--ink); background-color: #fffaeb; }
+.warbody .btn, #lobby .warheading .btn { white-space: normal; min-height: 44px; }
+#lobby .warreg { flex-wrap: wrap; }
+#lobby .warreg .btn.big { min-width: min(100%, 175px); }
 .fg-top { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .fg-top > div { display: grid; gap: 2px; align-content: start; padding: 10px 10px 9px; border: 2px solid var(--wood-dark); border-radius: 10px; background: rgba(255,255,255,.35); min-width: 0; }
 .fg-top small { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }

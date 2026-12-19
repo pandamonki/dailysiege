@@ -84,58 +84,95 @@ const unitStats = (u, upMap) => {
   const fixed = u.type === "cart" || !!b.merc || !!b.tower;
   return { hp: Math.round(b.hp * hpM * (fixed ? 1 : 1 + .15 * (g.armour || 0))), atk: Math.round(b.atk * atkM * (fixed ? 1 : 1 + .15 * (g.weapon || 0))) };
 };
-// the garrison: S.garrison = three waves { when, at, slots: [unit id | null, x3] }. A soldier is on the field (placed on the map) or in a wave, never both.
+// S.garrison holds three waves with three paid slots each. Every soldier belongs to the field, reserve or one unlocked wave.
 const garrisonIds = () => (S.garrison || []).flatMap(w => w.slots).filter(Boolean);
 const inGarrison = id => garrisonIds().includes(id);
-const fieldCount = () => S.owned.filter(u => !inGarrison(u.id)).length; // soldiers that go onto the map: limited by supply (beds)
+const fieldCount = () => S.owned.length - garrisonCount(); // deployed and reserve share the six places
 const garrisonCount = () => garrisonIds().length;
 const mapV2Now = () => (typeof isLive === "function" && isLive() ? mapV2For(liveClock().week) : true); // the bigger fields, wall and trap limits (practice always)
-const supplyV2Now = () => (typeof isLive === "function" && isLive() ? supplyV2For(liveClock().planDay) : true); // practice always uses bought waves
-const waveV2Now = () => (typeof isLive === "function" && isLive() ? waveV2For(liveClock().planDay) : true); // waves defend first and follow the army plan: no orders of their own
-const waveV3Now = () => (typeof isLive === "function" && isLive() ? waveV3For(liveClock().planDay) : true); // each wave has its own deadline (WAVE_FORCE_AT)
 const balV5Now = () => (typeof isLive === "function" && isLive() ? balV5For(liveClock().planDay) : true); // flat 20s waves, hero class, home healing, betrayal castle bonus
 const waveV4Now = () => (typeof isLive === "function" && isLive() ? waveV4For(liveClock().planDay) : true); // "castle attacked" becomes "enemies reach my castle"
-const wavesOpen = () => (supplyV2Now() ? Math.max(0, Math.min(WAVE_COUNT, S.wavesOpen || 0)) : WAVE_COUNT);
-const waveOpen = i => i < wavesOpen();
-const waveUnlockCost = () => WAVE_UNLOCK_COSTS[wavesOpen()]; // the next wave's price (undefined once all are open)
+const wavesOpen = () => Math.max(0, Math.min(WAVE_COUNT, Math.floor(Number(S.wavesOpen) || 0)));
+const waveOpen = i => Number.isInteger(i) && i >= 0 && i < wavesOpen();
+const waveUnlockCost = () => WAVE_UNLOCK_COSTS[wavesOpen()];
 const garrisonCap = () => WAVE_SLOTS * wavesOpen();
-// the top chip: every soldier you own (field and waves) out of all the room you have (the field plus each unlocked wave); before the wave rules, the field alone
-const armyCount = () => (supplyV2Now() ? S.owned.length : fieldCount()), armyRoom = () => (supplyV2Now() ? S.slots + garrisonCap() : S.slots);
-const supplyFull = () => fieldCount() >= S.slots && garrisonCount() >= garrisonCap();
+const armyCount = () => S.owned.length, armyRoom = () => FIELD_MAX + garrisonCap();
+const supplyFull = () => armyCount() >= armyRoom();
+const armyLocked = () => S.locked || (typeof isLive === "function" && isLive() && LIVE.readOnly);
+const FIELD_FULL = "All six places are taken, including reserve. Swap with a soldier or send one to a wave.";
 function ensureGarrison() {
-  const cw = cleanWaves(S.garrison), seen = new Set();
-  S.garrison = cw.map((w, i) => { const old = (S.garrison && S.garrison[i] && S.garrison[i].slots) || [];
-    return { when: w.when, at: w.at, order: w.order, rush: w.rush, slots: [...Array(WAVE_SLOTS)].map((_, j) => { const id = old[j], u = id && S.owned.find(x => x.id === id); if (!u || seen.has(id)) return null; seen.add(id); return id; }) }; });
-  if (supplyV2Now()) supplyV2Fix();
+  const seen = new Set(Object.values(S.place || {}));
+  S.slots = FIELD_MAX;
+  S.wavesOpen = wavesOpen();
+  S.garrison = cleanWaves(S.garrison).map((w, i) => {
+    const old = S.garrison?.[i]?.slots || [];
+    return { when: w.when, at: w.at, order: w.order, rush: w.rush, slots: Array.from({ length: WAVE_SLOTS }, (_, j) => {
+      const id = old[j];
+      if (!waveOpen(i) || !id || seen.has(id) || !findUnit(id)) return null;
+      seen.add(id); return id;
+    }) };
+  });
 }
-// the first time the new supply rules apply to a save: refund beds, fix the field at FIELD_MAX, and keep any waves already holding soldiers open for free
-function supplyV2Fix() {
-  if (S.sup2) { S.slots = FIELD_MAX; S.garrison.forEach((w, i) => { if (!waveOpen(i)) w.slots = w.slots.map(() => null); }); return; }
-  let refund = 0; for (let n = SLOT_START; n < (S.slots || SLOT_START); n++) refund += SLOT_COSTS[n] || 0;
-  S.gold = (S.gold || 0) + refund; S.slots = FIELD_MAX;
-  S.wavesOpen = 0; S.garrison.forEach((w, i) => { if (w.slots.some(Boolean)) S.wavesOpen = i + 1; });
-  const extra = () => S.owned.filter(u => !inGarrison(u.id)).sort((a, b) => (placedAt(a.id) ? 1 : 0) - (placedAt(b.id) ? 1 : 0)); // reserve before placed
-  while (fieldCount() > FIELD_MAX) { // too many soldiers for the field: into an open wave, else open the next wave free, else refund the soldier
-    if (garrisonCount() < garrisonCap()) toGarrison(extra()[0].id);
-    else if (S.wavesOpen < WAVE_COUNT) S.wavesOpen++;
-    else { const u = extra()[0], k = placedAt(u.id); if (k) delete S.place[k]; S.gold += unitValue(u); refund += unitValue(u); S.owned = S.owned.filter(x => x !== u); }
+function formationIssue() {
+  const ids = new Set(S.owned.map(u => u.id)), used = new Set();
+  if (ids.size !== S.owned.length) return "Each soldier needs a unique place.";
+  for (const id of Object.values(S.place)) if (ids.has(id)) {
+    if (used.has(id)) return "A soldier occupies two places.";
+    used.add(id);
   }
-  S.sup2 = 1;
-  if (refund && typeof toast === "function") toast(`Supply beds are gone: ${refund} gold refunded. You can field ${FIELD_MAX} soldiers and buy reinforcement waves.`);
+  for (const [i, wave] of (S.garrison || []).entries()) {
+    for (const [j, id] of wave.slots.entries()) if (id) {
+      if (!waveOpen(i) || j >= WAVE_SLOTS || used.has(id) || !ids.has(id)) return "Check the soldiers in your waves.";
+      used.add(id);
+    }
+  }
+  return fieldCount() > FIELD_MAX ? FIELD_FULL : null;
+}
+// A saved draft can be fought without the owner opening Deploy or pressing Seal.
+// At the plan boundary accept each soldier once, field first. Mercenaries are added separately.
+function limitFormation(pieces, waves) {
+  const seen = new Set();
+  function accept(u) {
+    if (!u || !UNIT_UP_KEYS.includes(u.type) || (u.id && seen.has(u.id))) return false;
+    if (u.id) seen.add(u.id);
+    return true;
+  }
+  let field = 0;
+  const placed = pieces.filter(p => {
+    if (p.kind !== "unit") return true;
+    if (field >= FIELD_MAX || !accept(p)) return false;
+    field++;
+    return true;
+  });
+  const reinforcements = Array.isArray(waves) ? waves.slice(0, WAVE_COUNT).map(w => {
+    const units = Array.isArray(w?.units) ? w.units.slice(0, WAVE_SLOTS).filter(accept) : [];
+    return { ...w, units };
+  }) : null;
+  return { pieces: placed, waves: reinforcements };
 }
 function unGarrison(id) { (S.garrison || []).forEach(w => w.slots.forEach((x, j) => { if (x === id) w.slots[j] = null; })); }
-function toGarrison(id) { // first free slot, earliest wave first; the unit leaves the map
-  for (const w of S.garrison.slice(0, wavesOpen())) { const j = w.slots.indexOf(null); if (j > -1) { w.slots[j] = id; const k = placedAt(id); if (k) delete S.place[k]; return true; } } return false;
+function soldierLocation(id) {
+  const key = placedAt(id);
+  if (key) return "f:" + key;
+  for (const [i, w] of (S.garrison || []).entries()) {
+    const j = w.slots.indexOf(id);
+    if (j >= 0) return `w:${i}:${j}`;
+  }
+  return "res";
 }
-// put a soldier into a wave (slot optional: the first free one); false with a reason if it can't go
-function assignWave(id, w, slot) {
-  const u = findUnit(id), wv = S.garrison[w]; if (!u || !wv) return "No such soldier."; if (!waveOpen(w)) return `Wave ${w + 1} is locked. Unlock it first.`;
-  const j = slot != null ? slot : wv.slots.indexOf(null); if (j < 0 || j >= WAVE_SLOTS) return `Wave ${w + 1} is full.`;
-  const old = wv.slots[j]; unGarrison(id); const k = placedAt(id); if (k) delete S.place[k];
-  wv.slots[j] = id; if (old && old !== id) { /* the soldier it replaces goes back to reserve */ }
+function firstWavePlace() {
+  for (const [i, w] of (S.garrison || []).slice(0, wavesOpen()).entries()) {
+    const j = w.slots.indexOf(null);
+    if (j >= 0) return `w:${i}:${j}`;
+  }
   return null;
 }
-// the first free tile of your field, nearest your army's usual spots first
+function assignWave(id, i, slot) {
+  if (!waveOpen(i)) return `Wave ${i + 1} is locked. Unlock it first.`;
+  const j = slot ?? S.garrison[i].slots.indexOf(null);
+  if (!Number.isInteger(j) || j < 0 || j >= WAVE_SLOTS) return `Wave ${i + 1} is full.`;
+  return moveSoldier(id, `w:${i}:${j}`);
+}
 // No full blockade: walls may funnel attackers but never seal the castle in. True if, with wall `ref` standing on tile `key` (and every other
 // wall of mine where it is), an enemy can still walk from the centre of the map to a tile beside my castle, round the trees.
 const NO_BLOCK = "You can't seal your castle in. Leave a way through for attackers.";
@@ -150,23 +187,80 @@ function routeOpen(key, ref) {
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const rr = r + a, cc = c + b, k = rr + "," + cc; if (!seen.has(k) && ok(rr, cc)) { seen.add(k); q.push([rr, cc]); } } }
   return false;
 }
-function autoPlace(id) {
-  const sp = zoneV1Now() ? zoneSpots(CASTLE, N, zoneSet, Array(FIELD_MAX).fill("front")) : armySpots(CASTLE, N), pref = sp.units.map(x => x.join(",")), dist = k => { const [r, c] = k.split(",").map(Number); return hyp(r - CASTLE[0], c - CASTLE[1]); };
-  const free = k => zoneSet.has(k) && !S.place[k] && !wallRefAt(...k.split(",").map(Number)) && (!findWall(id) || routeOpen(k, id));
-  const k = pref.find(free) || [...zoneSet].filter(free).sort((x, y) => dist(x) - dist(y) || (x < y ? -1 : 1))[0];
-  if (!k) return false; S.place[k] = id; return true;
+// The preview and the actual move use the same legal ground, preferring the usual Front places.
+function freeSoldierTile(frontOnly = false) {
+  const pref = zoneSpots(CASTLE, N, zoneSet, Array(FIELD_MAX).fill("front")).units.map(x => x.join(","));
+  const free = key => {
+    if (!zoneSet.has(key) || S.place[key]) return false;
+    const [r, c] = key.split(",").map(Number);
+    return (!frontOnly || myZone(r, c) === "front") && !wallRefAt(r, c);
+  };
+  return pref.find(free) || [...zoneSet].find(free);
 }
-// move a soldier onto the map / back to reserve; each returns a reason when it can't
-function deployUnit(id) {
-  const u = findUnit(id); if (!u) return "No such soldier."; if (UNITS[u.type].cool && u.cool > 0) return `${UNITS[u.type].name} is recharging for ${u.cool} more day${u.cool > 1 ? "s" : ""}.`;
-  if (inGarrison(id) && fieldCount() >= S.slots) return "Your field supply is full.";
-  if (!placedAt(id) && !autoPlace(id)) return "There is no free ground in your field.";
-  unGarrison(id); return null;
+// A destination is a map tile, a paid wave slot, reserve, or another soldier.
+// Resolve both endpoints and validate the resulting formation before writing either one.
+function moveSoldier(id, destination, preview = false) {
+  if (armyLocked()) return "Draft new orders to change your army.";
+  const u = findUnit(id);
+  if (!u) return "No such soldier.";
+  const from = soldierLocation(id);
+  let to = destination, other = null;
+  if (to === "dep") {
+    if (from.startsWith("f:")) return null;
+    if (fieldCount() + Number(from.startsWith("w:")) > FIELD_MAX) return FIELD_FULL;
+    const key = freeSoldierTile();
+    if (!key) return "There is no free ground in your field.";
+    to = "f:" + key;
+  } else if (to.startsWith("swap:")) {
+    other = findUnit(to.slice(5));
+    if (!other) return "That soldier is no longer available.";
+    to = soldierLocation(other.id);
+  } else if (to.startsWith("w:")) {
+    const [, i, j] = to.split(":").map(Number);
+    if (!waveOpen(i) || !Number.isInteger(j) || j < 0 || j >= WAVE_SLOTS) return "That wave place is unavailable.";
+    const old = S.garrison[i].slots[j];
+    if (old && !(other = findUnit(old))) return "That soldier is no longer available.";
+  } else if (to.startsWith("f:")) {
+    const occupant = S.place[to.slice(2)];
+    if (occupant && occupant !== id) return "Someone already holds that ground.";
+  } else if (to !== "res") return "Choose a destination.";
+  if (from === to) return other && id !== other.id ? "Both soldiers are already in reserve." : null;
+
+  const delta = other ? 0 : Number(from.startsWith("w:")) - Number(to.startsWith("w:"));
+  if (delta >= 0 && fieldCount() + delta > FIELD_MAX) return FIELD_FULL;
+  const guard = ref => S.uorders?.[ref] === "guard";
+  function check(unit, place, assigned) {
+    if (!UNIT_UP_KEYS.includes(unit.type)) return "Only recruited soldiers can move here.";
+    if (place.startsWith("f:")) {
+      const key = place.slice(2);
+      if (!zoneSet.has(key) || wallRefAt(...key.split(",").map(Number))) return "That tile isn't free.";
+      if (UNITS[unit.type].cool && unit.cool > 0) return `${UNITS[unit.type].name} is recharging.`;
+      if (assigned && UNITS[unit.type].engine) return "Siege engines cannot take the assigned guard's place.";
+    }
+    return null;
+  }
+  const keepGuard = other ? guard(other.id) : guard(id), swapGuard = guard(id);
+  const error = check(u, to, keepGuard) || (other && check(other, from, swapGuard));
+  if (error || preview) return error;
+  function put(place, ref, assigned) {
+    if (place.startsWith("f:")) {
+      const key = place.slice(2);
+      if (ref) S.place[key] = ref;
+      else delete S.place[key];
+      if (ref && assigned) S.uorders[ref] = "guard";
+    } else if (place.startsWith("w:")) {
+      const [, i, j] = place.split(":").map(Number);
+      S.garrison[i].slots[j] = ref;
+    }
+  }
+  if (guard(id)) delete S.uorders[id];
+  if (other && guard(other.id)) delete S.uorders[other.id];
+  put(from, other?.id || null, swapGuard);
+  put(to, id, keepGuard);
+  return null;
 }
-function reserveUnit(id) {
-  if (!findUnit(id)) return "No such soldier."; if (inGarrison(id) && fieldCount() >= S.slots) return "Your field supply is full.";
-  unGarrison(id); const k = placedAt(id); if (k) delete S.place[k]; return null;
-}
+const deployUnit = id => moveSoldier(id, "dep");
+const reserveUnit = id => moveSoldier(id, "res");
 const garrisonPlan = () => (S.garrison || []).slice(0, wavesOpen()).map(w => ({ when: w.when, at: w.at, order: w.order, rush: w.rush !== false, units: w.slots.map(id => id && S.owned.find(u => u.id === id)).filter(Boolean).map(u => ({ type: u.type, id: u.id, hp: u.hp ?? 1 })) }));
 const pieces = () => ["champ", ...S.owned.filter(u => !inGarrison(u.id)).map(u => u.id), ...(S.walls || []).map(w => w.id), ...S.traps.map(t => t.id)];
 const unplaced = () => pieces().filter(p => !placedAt(p));

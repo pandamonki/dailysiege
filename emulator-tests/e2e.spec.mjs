@@ -91,7 +91,16 @@ test("the host starts a scheduled war early and everyone plans on the new first 
   await P.host.evaluate(() => saveConfig({ lobbyEnds: Date.now() + 48 * 36e5 }));
   await P.host.waitForFunction(() => LIVE.config.planDay === firstBattleDate(LIVE.config), null, WAIT);
   const scheduled = await P.host.evaluate(() => LIVE.config.planDay);
-  await P.host.evaluate(() => saveConfig({ lobbyEnds: Date.now() }, "Registration is locked in."));
+  await P.host.evaluate(() => openWarPanel("schedule"));
+  const previousHour = await P.host.locator("#lobbyhour").inputValue();
+  const chosen = previousHour === "20" ? "21" : "20";
+  await P.host.selectOption("#lobbyhour", chosen);
+  assert.equal(await P.host.locator('#sheet [data-act="waropen"][data-v="start"]:enabled').count(), 0);
+  await P.host.click('[data-act="lobbysave"]');
+  await P.host.waitForFunction(h => LIVE.config.lockHour === +h && !sheet.saving, chosen, WAIT);
+  await P.host.click('#sheet [data-act="waropen"][data-v="start"]');
+  assert.equal(await P.host.evaluate(() => document.getElementById("paper").innerText.includes(hourLabel(LIVE.config.lockHour))), true);
+  await P.host.click('[data-act="lobbybegin"]');
   for (const p of [P.host, P.alice, P.bob]) await p.waitForFunction(() => isLive() && LIVE.config.startDate && LIVE.config.startDate === LIVE.config.planDay && S && !S.lobbyPrep && S.week, null, WAIT);
   planDay = await P.host.evaluate(() => LIVE.config.planDay);
   assert.ok(planDay < scheduled);
@@ -209,7 +218,14 @@ test("a lord with a new account gets their castle back from the host", async () 
   assert.equal(await P.carol.evaluate(() => isLive()), false);
   const bobGold = await P.bob.evaluate(() => S.gold);
   await P.host.waitForFunction(u => LIVE.players[u], U.carol, WAIT);
-  await P.host.evaluate(([from, to]) => DS.reassignSeat(from, to), [U.bob, U.carol]);
+  await P.host.evaluate(() => openWarPanel("support"));
+  await P.host.click('[data-act="waropen"][data-v="transfer"]');
+  await P.host.selectOption("#dsfrom", U.bob);
+  await P.host.selectOption("#dsto", U.carol);
+  await P.host.click('[data-act="dsreassign"]');
+  assert.deepEqual(await P.host.evaluate(() => [sheet.from, sheet.to]), [U.bob, U.carol]);
+  await P.host.click("#warconfirm");
+  await P.host.waitForFunction(() => document.getElementById("toast").textContent === "The castle has a new owner.", null, WAIT);
   assert.equal(await P.host.evaluate(() => document.getElementById("toast").textContent), "The castle has a new owner.");
   await P.carol.waitForFunction(seat => LIVE.uid === seat && LIVE.config && LIVE.playersLoaded && rosterFor(liveClock().week).some(r => r.uid === seat), U.bob, WAIT); // the castle is theirs...
   await P.carol.evaluate(() => A.playgo());                                                                  // ...and tapping "Play with friends" takes them into the war

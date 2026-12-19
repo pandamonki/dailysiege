@@ -13,3 +13,5 @@ requestAnimationFrame(loop);
 connectLive();
 { const b = typeof fbInitialBoard === "function" ? fbInitialBoard() : null; if (b) open("feedback", b); else open("title"); }
 appBootDone();
+
+window.addEventListener("popstate", handleGameBack);

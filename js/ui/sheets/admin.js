@@ -1,19 +1,3 @@
-// Admin Portal: visible only to the two site admins (DS.isAdmin()), accessible from Manage Wars.
-// Lists all wars in Firestore with host, progress, and player counts; tapping a war shows every player's
-// name, email, hero class, rank, points, sealed status, and stats, plus admin end/delete controls.
-
-function admDate(ms) {
-  if (!ms) return "—";
-  try {
-    const d = new Date(ms);
-    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-  } catch (e) { return "—"; }
-}
-
-const ADM_DRAFT = { id: "", title: "", sub: "", body: "", image: "", category: "announcement", showPopup: true, inPatchNotes: true, pinned: false, ctaTarget: "", ctaLabel: "", publishAt: "", expiresAt: "", sendPush: false, pushTitle: "", pushBody: "", reannounce: false };
-function resetAdmDraft() {
-  Object.assign(ADM_DRAFT, { id: "", title: "", sub: "", body: "", image: "", category: "announcement", showPopup: true, inPatchNotes: true, pinned: false, ctaTarget: "", ctaLabel: "", publishAt: "", expiresAt: "", sendPush: false, pushTitle: "", pushBody: "", reannounce: false });
-}
 function toLocalInput(ms) {
   if (!ms) return "";
   try {
@@ -26,8 +10,8 @@ function admDateTime(ms) {
   if (!ms) return "—";
   try {
     const d = new Date(ms);
-    return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  } catch (e) { return admDate(ms); }
+    return d.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  } catch (e) { return "—"; }
 }
 // Resize & compress an uploaded image file in-browser so it fits comfortably inside a Firestore document (< 260 KB).
 function compressAdmImage(file) {
@@ -38,7 +22,7 @@ function compressAdmImage(file) {
       const img = new Image();
       img.onerror = () => reject(new Error("Invalid image file."));
       img.onload = () => {
-        const maxW = 900, scale = img.width > maxW ? maxW / img.width : 1;
+        const scale = Math.min(1, 900 / Math.max(img.width, img.height));
         const w = Math.max(1, Math.round(img.width * scale)), h = Math.max(1, Math.round(img.height * scale));
         const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
         const g = cv.getContext("2d"); g.drawImage(img, 0, 0, w, h);
@@ -52,259 +36,377 @@ function compressAdmImage(file) {
     reader.readAsDataURL(file);
   });
 }
-document.addEventListener("input", e => {
-  const el = e.target; if (!el || !el.dataset || !el.dataset.admInput) return;
-  const k = el.dataset.admInput;
-  if (k in ADM_DRAFT) ADM_DRAFT[k] = el.value;
-});
-document.addEventListener("change", async e => {
-  const el = e.target; if (!el || !el.dataset) return;
-  if (el.dataset.admCheck) {
-    ADM_DRAFT[el.dataset.admCheck] = !!el.checked;
-    if (sheet && sheet.type === "admin") render();
-    return;
+// A detail or editor page owns its data. A delayed response may update only
+// the original, still-visible page, for the same admin and request number.
+const adminAllowed = () => !!(window.DS?.isAdmin?.() && sheet?.type === "admin" && sheet.owner === DS.user?.uid);
+function adminScroll(top) {
+  const page = sheet;
+  requestAnimationFrame(() => {
+    const body = document.querySelector("#paper .body");
+    if (body && page === sheet) body.scrollTop = top;
+  });
+}
+function adminOpen(fields) {
+  sheet.scroll = document.querySelector("#paper .body")?.scrollTop || 0;
+  sheet = { type: "admin", owner: DS.user?.uid, parent: sheet, ...fields };
+}
+function adminCanClose() {
+  if (sheet?.type !== "admin" || !adminAllowed()) return true;
+  if (sheet.saving) { toast("Saving. Please wait."); return false; }
+  const discard = !sheet.draft || JSON.stringify(sheet.draft) === sheet.original || window.confirm("Discard your unsaved announcement changes?");
+  if (discard && document.activeElement?.dataset?.admInput) document.activeElement.blur();
+  return discard;
+}
+function adminBack() {
+  if (!sheet?.parent || sheet.type !== "admin" || !adminAllowed()) return false;
+  if (sheet.saving) return true;
+  if (sheet.step > 1) {
+    if (document.activeElement?.dataset?.admInput) document.activeElement.blur();
+    sheet.step--; sheet.review = null; sheet.error = ""; adminScroll(0); return true;
   }
-  if (el.dataset.admSel) {
-    ADM_DRAFT[el.dataset.admSel] = el.value;
-    if (sheet && sheet.type === "admin") render();
-    return;
+  if (!adminCanClose()) return true;
+  sheet = sheet.parent;
+  adminScroll(sheet.scroll || 0);
+  return true;
+}
+function adminList(tab) {
+  if (!adminAllowed() || !["wars", "notifs"].includes(tab)) return;
+  adminOpen({ tab, options: {} });
+  adminLoad();
+}
+function adminInspect(id) {
+  const group = sheet.data?.wars?.find(w => w.id === id);
+  if (!adminAllowed() || !group || sheet.loading) return;
+  adminOpen({ tab: "detail", group, panel: "overview", options: { gameId: id } });
+  adminLoad();
+}
+async function adminLoad(change = {}) {
+  if (!adminAllowed()) return;
+  const page = sheet, request = page.request = (page.request || 0) + 1;
+  page.loading = true; page.error = ""; page.data = null;
+  page.options = { ...page.options, ...change };
+  try {
+    const data = await DS.adminCall(page.tab, page.options);
+    if (page !== sheet || page.request !== request || !adminAllowed()) return;
+    if (page.group && data?.war?.id !== page.group.id) throw new Error("The group changed. Try again.");
+    page.data = data;
+    if (data.filter) page.options.filter = data.filter;
+    if (data.page != null) page.options.page = data.page;
+  } catch (e) {
+    if (page !== sheet || page.request !== request || !adminAllowed()) return;
+    page.error = e.message || "Could not load this page.";
   }
-  if (el.id === "adm-img-file" && el.files && el.files[0]) {
-    try {
-      ADM_DRAFT.image = await compressAdmImage(el.files[0]);
-      toast("Image attached.");
-      if (sheet && sheet.type === "admin") render();
-    } catch (err) {
-      toast((err && err.message) || "Could not process image.");
-    }
+  page.loading = false;
+  render();
+  adminScroll(page.restore || 0); page.restore = 0;
+}
+async function adminCommit(operation, payload, success) {
+  if (!adminAllowed() || sheet.saving || sheet.loading) return;
+  const page = sheet;
+  page.saving = true; page.error = "";
+  try {
+    const result = await DS.adminCall(operation, payload);
+    if (sheet !== page || !adminAllowed()) return;
+    sheet = page.parent;
+    if (page.tab === "confirmWar") sheet = sheet.parent;
+    sheet.restore = sheet.scroll;
+    const push = operation === "push" ? result : result?.push;
+    toast(push ? adminDelivery({ delivery: push }) : success, 6000);
+    if (result?.status) { sheet.options.filter = result.status; sheet.options.page = 0; sheet.restore = 0; }
+    adminLoad();
+  } catch (e) {
+    if (sheet !== page || !adminAllowed()) return;
+    page.saving = false; page.error = e.message || "Could not save. Check the queue before trying again.";
   }
-});
-
-function admNotifsTab(ds, adm) {
-  if (!adm.anns && !adm.annsLoading && !adm.annsError) ds.adminLoadAnnouncements();
-  const all = adm.anns || [];
-  const flt = (sheet && sheet.annFilter) || "all";
-  const list = all.filter(a => flt === "all" ? true : flt === "live" ? a.status === "published" : flt === "sched" ? a.status === "scheduled" : (a.status === "draft" || a.status === "archived"));
-  const editing = !!ADM_DRAFT.id;
-  const busy = !!ds.busy;
-  const imgPreview = ADM_DRAFT.image
-    ? `<div class="adm-imgprev"><img alt="" src="${esc(ADM_DRAFT.image)}"><button class="btn small" data-act="admclearimg">Remove image</button></div>`
-    : "";
-
-  const statusTag = a => {
-    if (a.status === "published") return `<span class="adm-tag ok">Live</span>`;
-    if (a.status === "scheduled") return `<span class="adm-tag pend">Scheduled</span>`;
-    if (a.status === "archived") return `<span class="adm-tag left">Hidden</span>`;
-    return `<span class="adm-tag">Draft</span>`;
-  };
-
-  const cardHTML = a => {
-    const delArm = sheet && sheet.delAnnArm === a.id;
-    const pushArm = sheet && sheet.pushAnnArm === a.id;
-    const catLbl = (typeof ANN_CAT_LABEL === "object" && ANN_CAT_LABEL[a.category]) || "Announcement";
-    const schedLine = a.status === "scheduled" && a.publishAt ? ` · Goes live ${admDateTime(a.publishAt)}${a.pendingPush ? " (+push)" : ""}` : "";
-    const expLine = a.expiresAt ? ` · Expires ${admDateTime(a.expiresAt)}` : "";
-    return `<div class="adm-acard${a.status === "published" ? "" : " dim"}">
-      <div class="adm-atop">
-        ${a.image ? `<img class="adm-thumb" alt="" src="${esc(a.image)}">` : ""}
-        <div class="adm-amain">
-          <b>${a.pinned ? "📌 " : ""}${esc(a.title)} ${statusTag(a)} <span class="adm-tag">${esc(catLbl)}</span></b>
-          ${a.sub ? `<div class="adm-wsub">${esc(a.sub)}</div>` : ""}
-          <div class="adm-wsub">Created ${admDate(a.createdAt)}${schedLine}${expLine}${a.pushSentAt ? ` · Push sent ${admDate(a.pushSentAt)} (${a.pushSentCount || 0})` : ""}</div>
-        </div>
-      </div>
-      <div class="row adm-aacts">
-        <button class="btn small" data-act="admpreviewann" data-v="${esc(a.id)}">Preview</button>
-        <button class="btn small wood" data-act="admeditann" data-v="${esc(a.id)}">Edit</button>
-        <button class="btn small" data-act="admdupann" data-v="${esc(a.id)}">Duplicate</button>
-        <button class="btn small ${pushArm ? "wax" : "wood"}" data-act="admpushann" data-v="${esc(a.id)}" ${busy ? "disabled" : ""}>${pushArm ? "Tap again: send push" : "Send Push"}</button>
-        <button class="btn small" data-act="admtoggleann" data-v="${esc(a.id)}" ${busy ? "disabled" : ""}>${a.status === "published" ? "Hide" : "Publish"}</button>
-        <button class="btn small ${delArm ? "wax" : ""}" data-act="admdelann" data-v="${esc(a.id)}" ${busy ? "disabled" : ""}>${delArm ? "Confirm delete" : "Delete"}</button>
-      </div>
-    </div>`;
-  };
-
-  const fBtn = (k, lbl) => `<button class="btn small ${flt === k ? "wax" : ""}" data-act="admfilter" data-v="${k}">${lbl}</button>`;
-
-  return `<div class="sec adm-form">
-    <h3>${editing ? "Edit announcement" : "Create announcement / push"}</h3>
-    <p class="muted">Save as a draft, schedule for a future date and time, or publish right away as an in-game popup, Patch Notes entry, and push notification.</p>
-    <div class="adm-two">
-      <label class="adm-lbl">Category<select data-adm-sel="category">
-        <option value="announcement"${ADM_DRAFT.category === "announcement" ? " selected" : ""}>Announcement</option>
-        <option value="patch"${ADM_DRAFT.category === "patch" ? " selected" : ""}>Patch Notes</option>
-        <option value="event"${ADM_DRAFT.category === "event" ? " selected" : ""}>Event</option>
-        <option value="maintenance"${ADM_DRAFT.category === "maintenance" ? " selected" : ""}>Maintenance / Notice</option>
-      </select></label>
-      <label class="adm-lbl">Action button (optional)<select data-adm-sel="ctaTarget">
-        <option value=""${!ADM_DRAFT.ctaTarget ? " selected" : ""}>None</option>
-        <option value="tavern"${ADM_DRAFT.ctaTarget === "tavern" ? " selected" : ""}>Open Tavern</option>
-        <option value="shop"${ADM_DRAFT.ctaTarget === "shop" ? " selected" : ""}>Open Shop</option>
-        <option value="alli"${ADM_DRAFT.ctaTarget === "alli" ? " selected" : ""}>Open Allies</option>
-        <option value="orders"${ADM_DRAFT.ctaTarget === "orders" ? " selected" : ""}>Open Orders</option>
-        <option value="patch"${ADM_DRAFT.ctaTarget === "patch" ? " selected" : ""}>View Patch Notes</option>
-      </select></label>
-    </div>
-    ${ADM_DRAFT.ctaTarget ? `<label class="adm-lbl">Button label (optional)<input type="text" maxlength="40" data-adm-input="ctaLabel" placeholder="e.g. Visit the Tavern" value="${esc(ADM_DRAFT.ctaLabel)}"></label>` : ""}
-    <label class="adm-lbl">Title<input type="text" maxlength="120" data-adm-input="title" placeholder="e.g. Daily Siege v1.42 Update!" value="${esc(ADM_DRAFT.title)}"></label>
-    <label class="adm-lbl">Subtitle (optional)<input type="text" maxlength="160" data-adm-input="sub" placeholder="e.g. Balance changes &amp; bug fixes" value="${esc(ADM_DRAFT.sub)}"></label>
-    <label class="adm-lbl">Message<textarea rows="6" maxlength="4000" data-adm-input="body" placeholder="Write or paste your update here...&#10;- Bullet point 1&#10;- Bullet point 2">${esc(ADM_DRAFT.body)}</textarea></label>
-    <div class="adm-imgrow">
-      <label class="btn small wood adm-filebtn">Upload image<input id="adm-img-file" type="file" accept="image/*" hidden></label>
-      <input type="text" class="adm-urlin" data-adm-input="image" placeholder="…or paste https:// image URL" value="${ADM_DRAFT.image && ADM_DRAFT.image.startsWith("https://") ? esc(ADM_DRAFT.image) : ""}">
-    </div>
-    ${imgPreview}
-    <div class="adm-two">
-      <label class="adm-lbl">Schedule publish (optional)<input type="datetime-local" data-adm-input="publishAt" value="${esc(ADM_DRAFT.publishAt)}"></label>
-      <label class="adm-lbl">Popup expires at (optional)<input type="datetime-local" data-adm-input="expiresAt" value="${esc(ADM_DRAFT.expiresAt)}"></label>
-    </div>
-    <label class="adm-chk"><input type="checkbox" data-adm-check="showPopup" ${ADM_DRAFT.showPopup ? "checked" : ""}><span>Show as in-game popup on next open</span></label>
-    <label class="adm-chk"><input type="checkbox" data-adm-check="inPatchNotes" ${ADM_DRAFT.inPatchNotes ? "checked" : ""}><span>Keep in Patch Notes</span></label>
-    <label class="adm-chk"><input type="checkbox" data-adm-check="pinned" ${ADM_DRAFT.pinned ? "checked" : ""}><span>Pin to top of Patch Notes</span></label>
-    <label class="adm-chk"><input type="checkbox" data-adm-check="sendPush" ${ADM_DRAFT.sendPush ? "checked" : ""}><span>Send push notification to all devices${ADM_DRAFT.publishAt ? " (when scheduled time arrives)" : ""}</span></label>
-    ${editing ? `<label class="adm-chk"><input type="checkbox" data-adm-check="reannounce" ${ADM_DRAFT.reannounce ? "checked" : ""}><span>Re-show popup to players who already dismissed it</span></label>` : ""}
-    ${ADM_DRAFT.sendPush ? `<label class="adm-lbl">Custom push snippet (optional, defaults to message)<input type="text" maxlength="240" data-adm-input="pushBody" placeholder="Leave blank to use first lines of message" value="${esc(ADM_DRAFT.pushBody)}"></label>` : ""}
-    <div class="row adm-aacts">
-      <button class="btn small" data-act="admpreviewann">Preview</button>
-      <button class="btn small wood" data-act="admsaveann" data-v="draft" ${busy ? "disabled" : ""}>Save Draft</button>
-      ${ADM_DRAFT.publishAt ? `<button class="btn small wax" data-act="admsaveann" data-v="schedule" ${busy ? "disabled" : ""}>${ds.busy === "admann" ? "Saving…" : "Schedule"}</button>` : `<button class="btn small wax" data-act="admsaveann" data-v="publish" ${busy ? "disabled" : ""}>${ds.busy === "admann" ? "Saving…" : editing ? "Save & Publish" : ADM_DRAFT.sendPush ? "Publish & Push" : "Publish Now"}</button>`}
-      ${editing ? `<button class="btn small" data-act="admcancelann">Cancel</button>` : ""}
-    </div>
-  </div>
-  <div class="sec">
-    <div class="spread"><h3>Announcements (${list.length})</h3><button class="btn small wood" data-act="admrefreshanns" ${adm.annsLoading ? "disabled" : ""}>${adm.annsLoading ? "Loading…" : "Refresh"}</button></div>
-    <div class="row adm-aacts" style="margin:6px 0">${fBtn("all", `All (${all.length})`)}${fBtn("live", `Live (${all.filter(a => a.status === "published").length})`)}${fBtn("sched", `Scheduled (${all.filter(a => a.status === "scheduled").length})`)}${fBtn("draft", `Drafts (${all.filter(a => a.status === "draft" || a.status === "archived").length})`)}</div>
-    ${adm.annsError ? `<p class="muted">${esc(adm.annsError)}</p>` : ""}
-    ${adm.annsLoading && !all.length ? `<p class="muted">Loading announcements…</p>` : ""}
-    ${!adm.annsLoading && !list.length && !adm.annsError ? `<p class="muted">No announcements in this view.</p>` : ""}
-    <div class="adm-alist">${list.map(cardHTML).join("")}</div>
-  </div>`;
+  render(false);
+}
+function adminReviewWar(operation, id) {
+  const w = sheet.data?.war;
+  if (!adminAllowed() || sheet.loading || sheet.tab !== "detail" || sheet.group.id !== id || w?.id !== id || sheet.panel !== "actions") return;
+  if (!w.day && operation === "end") return;
+  adminOpen({ tab: "confirmWar", operation, group: { ...w } });
+}
+function adminConfirmWar(id) {
+  const { group: w, operation, parent } = sheet;
+  if (!adminAllowed() || sheet.tab !== "confirmWar" || parent.loading || !w || w.id !== id || parent.group.id !== id ||
+      parent.data?.war?.id !== id || parent.data.war.war !== w.war || parent.data.war.hostUid !== w.hostUid) return;
+  const end = operation === "end";
+  if ((!end && operation !== "deleteGroup") || (end && !w.day)) return;
+  adminCommit(operation, { gameId: id, confirm: end ? "END" : "DELETE", hostUid: w.hostUid, war: w.war, planDay: w.planDay },
+    end ? "War ended. Registration is open." : "Group deleted.");
 }
 
+const ADM_FILTERS = { draft: "Draft", scheduled: "Scheduled", published: "Live", archived: "Hidden" };
+const ADM_CATEGORIES = { announcement: "Announcement", patch: "Patch notes", event: "Event", maintenance: "Maintenance" };
+const ADM_LINKS = { "": "None", tavern: "Open Tavern", shop: "Open Shop", alli: "Open Allies", orders: "Open Orders", patch: "View patch notes" };
+const admZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "Local time";
+const admNotice = id => sheet.data?.announcements?.find(a => a.id === id);
+function adminEdit(id, copy = false) {
+  if (!adminAllowed() || sheet.tab !== "notifs" || sheet.loading) return;
+  const a = id ? admNotice(id) : {};
+  if (!a || (id && !copy && !["draft", "scheduled"].includes(a.status))) return;
+  const draft = {
+    id: copy || !id ? crypto.randomUUID() : id, version: copy ? 0 : a.version || 0,
+    title: copy ? (a.title + " (Copy)").slice(0, 120) : a.title || "", sub: a.sub || "", body: a.body || "",
+    image: a.image || "", category: a.category || "announcement", ctaTarget: a.ctaTarget || "", ctaLabel: a.ctaLabel || "",
+    showPopup: a.showPopup !== false, inPatchNotes: a.inPatchNotes !== false, pinned: !!a.pinned,
+    timing: !copy && (a.timing === "schedule" || a.publishAt) ? "schedule" : "now",
+    publishAt: copy ? "" : toLocalInput(a.publishAt), expiresAt: copy ? "" : toLocalInput(a.expiresAt),
+    sendPush: !copy && !!(a.wantPush || a.pendingPush), pushBody: a.pushBody || "", reannounce: false,
+  };
+  adminOpen({ tab: "editor", draft, original: JSON.stringify(draft), step: 1, source: copy ? null : a });
+}
+function adminPayload(d, draft = false) {
+  if (!d.title.trim() || (!draft && !d.body.trim())) throw new Error(draft ? "Give the draft a title." : "Enter a title and message.");
+  const time = v => {
+    if (!v) return null;
+    const n = new Date(v).getTime();
+    if (!Number.isFinite(n) || toLocalInput(n) !== v) throw new Error("Choose a valid local date and time.");
+    return n;
+  };
+  if (d.image && !/^https:\/\/[^\s"'<>]{4,1000}$/i.test(d.image) && !/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(d.image)) throw new Error("Use an HTTPS image URL or upload a photo.");
+  const scheduled = d.timing === "schedule", publishAt = time(d.publishAt), expiresAt = time(d.expiresAt);
+  if (!scheduled && publishAt) throw new Error("Clear the date or choose Schedule.");
+  if (!draft && scheduled && (!publishAt || publishAt <= Date.now())) throw new Error("Choose a future date and time.");
+  if (!draft && expiresAt && expiresAt <= (publishAt || Date.now())) throw new Error("Expiry must be after publication.");
+  if (!draft && !(d.showPopup || d.inPatchNotes || d.sendPush)) throw new Error("Choose at least one delivery channel.");
+  return { ...d, title: d.title.trim(), sub: d.sub.trim(), body: d.body.trim(), pushBody: d.pushBody.trim(), ctaLabel: d.ctaLabel.trim(),
+    pinned: !!(d.inPatchNotes && d.pinned), mode: draft ? "draft" : scheduled ? "schedule" : "publish", publishAt, expiresAt };
+}
+function adminStep() {
+  if (!adminAllowed() || !sheet.draft || sheet.saving || sheet.uploading) return;
+  try {
+    if (sheet.step === 1) {
+      if (!sheet.draft.body.trim()) throw new Error("Enter a message.");
+      adminPayload(sheet.draft, true);
+    } else sheet.review = adminPayload(sheet.draft);
+    sheet.step++; sheet.error = ""; adminScroll(0);
+  } catch (e) { toast(e.message); }
+}
+function adminSubmit(saveDraft) {
+  if (!adminAllowed() || !sheet.draft || sheet.saving || sheet.uploading) return;
+  try {
+    const d = adminPayload(sheet.draft, saveDraft);
+    if (!saveDraft && (sheet.step !== 3 || JSON.stringify(d) !== JSON.stringify(sheet.review))) throw new Error("Review your changes before sending.");
+    adminCommit("save", d, saveDraft ? "Draft saved." : d.mode === "schedule" ? "Announcement scheduled." : "Announcement published.");
+  } catch (e) { toast(e.message); }
+}
+function canPushNotice(a) {
+  return a.status === "published" && a.active && !a.delivery && !a.pushSentAt && !a.pendingPush && (!a.expiresAt || a.expiresAt > Date.now());
+}
+function adminView(id, operation) {
+  const notice = admNotice(id);
+  if (!adminAllowed() || !notice || sheet.loading || (operation === "push" && !canPushNotice(notice))) return;
+  adminOpen({ tab: "notice", notice, operation });
+}
+function adminConfirmNotice() {
+  const { operation, notice: a } = sheet;
+  if (!adminAllowed() || sheet.tab !== "notice" || !a || !["cancel", "hide", "restore", "push", "remove"].includes(operation)) return;
+  if (operation === "push" && !canPushNotice(a)) { toast("That notice is no longer eligible."); return; }
+  const payload = { id: a.id, version: a.version || 0 };
+  if (operation === "remove" || operation === "push") adminCommit(operation, payload, "Announcement deleted.");
+  else adminCommit("save", { ...payload, mode: operation }, operation === "hide" ? "Announcement hidden." : "Moved to Draft.");
+}
+document.addEventListener("input", e => {
+  const k = e.target?.dataset?.admInput;
+  if (!k || !adminAllowed()) return;
+  if (k === "search") sheet.search = e.target.value;
+  else if (sheet.draft && Object.hasOwn(sheet.draft, k)) sheet.draft[k] = e.target.value;
+});
+document.addEventListener("change", async e => {
+  const el = e.target, { admCheck, admSel } = el?.dataset || {};
+  if (!(admCheck || admSel || el?.id === "adm-img-file") || !adminAllowed()) return;
+  if (admSel === "stage" || admSel === "sort") { adminLoad({ [admSel]: el.value, page: 0 }); render(); return; }
+  const page = sheet, d = page.draft;
+  if (!d || page.saving) return;
+  if (admCheck) d[admCheck] = el.checked;
+  if (admSel) {
+    d[admSel] = el.value;
+    if (admSel === "timing" && d.timing === "now") d.publishAt = "";
+  }
+  if (el.id === "adm-img-file" && el.files?.[0]) {
+    page.uploading = true; render();
+    try {
+      const image = await compressAdmImage(el.files[0]);
+      if (image.length > 400000) throw new Error("Choose a smaller image.");
+      d.image = image;
+    } catch (err) { if (page === sheet) toast(err.message || "Could not load image."); }
+    page.uploading = false;
+  }
+  if (page === sheet) render();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target?.dataset?.admInput === "search" && adminAllowed()) {
+    e.preventDefault(); e.target.blur(); A.admsearch(); render();
+  }
+});
+function admBtn(label, act, v = "", cls = "", k = "", disabled = false) {
+  return `<button type="button" class="btn small ${cls}" data-act="${act}" data-v="${esc(v)}" data-k="${esc(k)}"${disabled || sheet.saving ? " disabled" : ""}>${esc(label)}</button>`;
+}
+const admRow = (...buttons) => `<div class="row adm-aacts">${buttons.join("")}</div>`;
+const admKV = (key, value) => `<div class="adm-kv"><span>${key}</span><b>${esc(String(value))}</b></div>`;
+const admSelect = (label, field, choices, value) => `<label class="adm-lbl">${label}<select data-adm-sel="${field}">${Object.entries(choices).map(([k, v]) => `<option value="${k}"${value === k ? " selected" : ""}>${v}</option>`).join("")}</select></label>`;
+const admBackBtn = (label = "Back") => admBtn("← " + label, "admback");
+function admFrame(title, sub, content) {
+  return head(null, title, esc(sub)) + `<div class="body adm-body adm-site">${sheet.error ? `<p role="alert" class="tip">${esc(sheet.error)}</p>` : ""}${content}</div>`;
+}
+function admPager(data) {
+  if (!(data.pages > 1)) return "";
+  return admRow(admBtn("Previous", "admpage", data.page - 1, "", "", !data.page), `<b>${data.page + 1} of ${data.pages}</b>`, admBtn("Next", "admpage", data.page + 1, "", "", data.page + 1 >= data.pages));
+}
+function admListHeader(label) {
+  return admRow(admBackBtn(label), admBtn("Refresh", "admrefresh", "", "wood", "", sheet.loading));
+}
+function admWars(data) {
+  const o = sheet.options;
+  const fields = `<div class="adm-search"><label class="adm-lbl">Host, code or group ID<input type="search" data-adm-input="search" maxlength="80" value="${esc(sheet.search || "")}"></label>${admBtn("Search", "admsearch", "", "wood")}</div>
+    <div class="adm-grid">${admSelect("Stage", "stage", { all: "All stages", live: "In play", lobby: "Registration" }, o.stage)}${admSelect("Activity", "sort", { recent: "Most recent", oldest: "Oldest first" }, o.sort)}</div>`;
+  const cards = data.wars.map(w => `<div class="adm-wcard"><div class="adm-wmain">
+    <b>${esc(w.hostName)} · War ${w.war}</b><span class="adm-wsub">${esc(w.status)} · ${w.humans} players · ${w.bots} bots${w.pending ? " · " + w.pending + " pending" : ""}</span>
+    <span class="adm-wsub">${w.resolvedAt ? "Last battle " + admDateTime(w.resolvedAt) : "No battles yet"}</span></div>${admBtn("Inspect", "admwar", w.id, "wood")}</div>`).join("");
+  return fields + `<small>${data.total} groups · Updated ${admDateTime(data.fetchedAt)}</small><div class="adm-wlist">${cards || "<p>No groups match this search.</p>"}</div>` + admPager(data);
+}
+function admWarMeta(w) {
+  return `<div class="sec adm-meta">${admKV("Host", w.hostName)}${admKV("War", w.war + " · " + w.status)}${admKV("Group ID", w.id)}
+    ${admKV("Invite code", w.inviteCode?.toUpperCase().replace(/^(.{4})(.{4})$/, "$1-$2") || "—")}</div>`;
+}
+function admWarDetail(data) {
+  const w = data.war, panel = sheet.panel;
+  const tabs = `<div class="adm-grid">${Object.entries({ overview: "Overview", players: "Players", battles: "Battles", actions: "Admin actions" }).map(([k, label]) => admBtn(label, "admpanel", k, k === panel ? "wax" : "")).join("")}</div>`;
+  let body;
+  if (panel === "players") {
+    body = `<p class="muted">War ${w.war} standings · Points, then wins</p>
+      ${admRow(admBtn(data.contacts ? "Hide contacts" : "Reveal support contacts", "admcontacts"))}
+      ${data.contacts && w.hostEmail ? admKV("Host email", w.hostEmail) : ""}
+      <div class="adm-plist">${data.players.map(p => `<div class="adm-pcard">
+        <div class="adm-phead"><span class="adm-rk">${p.rank ? "#" + p.rank : "—"}</span><div class="adm-pwho"><b>${esc(p.name)}</b>
+        <div class="adm-wsub">${[p.isHost && "Host", p.bot && "Bot", p.left ? "Left" : p.pending ? "Pending" : w.day && !p.bot && (p.sealed ? "Sealed" : "Open"), p.cls && (CLASSES[p.cls]?.name || p.cls)].filter(Boolean).map(s => esc(s)).join(" · ")}</div>
+        ${data.contacts && !p.bot ? `<div class="adm-email">${esc(p.email || "No contact email")}</div>` : ""}</div><b>${p.points} pts</b></div>
+        <div class="adm-pstats">${p.wins} wins · ${p.kills}/${p.deaths}/${p.assists} KDA · ${p.ukills} units · ${p.castles} castles</div></div>`).join("") || "<p>No players yet.</p>"}</div>`;
+  } else if (panel === "battles") {
+    const matches = current => data.battles.filter(b => b.inCurrentWar === current).map(b => `<div class="adm-brow"><b>War ${b.war} · Day ${b.day}</b><span>${esc(b.winnerName ? b.winnerName + " won" : b.playersCount + " lords")}</span></div>`).join("");
+    body = `<div class="sec"><h3>This war</h3>${matches(true) || "No battles in this war yet."}</div>
+      <details class="sec"><summary>Previous wars · ${data.battles.length - w.battlesCount} battles</summary>${matches(false) || "No previous battles."}</details>`;
+  } else if (panel === "actions") {
+    body = admWarMeta(w) + `<p>End the current war to open registration for the next one. Deleting the group erases every war for everyone.</p>` +
+      admRow(w.day ? admBtn("Review early end", "admend", w.id, "wood") : "", admBtn("Review group deletion", "admdel", w.id));
+  } else {
+    body = admWarMeta(w) + `<div class="sec adm-meta">${admKV("Players", w.humans + " people · " + w.bots + " bots")}
+      ${admKV("Registration", (w.pending || 0) + " pending · " + w.maxPlayers + " seats")}
+      ${admKV("Battle time", w.lockHour != null ? hourLabel(w.lockHour) + " · " + w.tz : "—")}
+      ${admKV("This war", w.battlesCount + " battles")}${admKV("All wars", data.battles.length + " battles")}
+      ${admKV("Last battle", admDateTime(w.resolvedAt))}${admKV("Updated", admDateTime(data.fetchedAt))}</div>`;
+  }
+  return tabs + body;
+}
+function admWarConfirmation() {
+  const w = sheet.group, end = sheet.operation === "end";
+  return admFrame(end ? "End war early?" : "Delete entire group?", w.hostName + " · War " + w.war, admWarMeta(w) +
+    `<p class="tip">${end ? "Record the current standings and open registration for the next war. This ends the current war for everyone." :
+      "This permanently deletes every war, battle, order, membership and invite in this group. Everyone loses access. This cannot be undone."}</p>` +
+    admRow(admBackBtn("Cancel"), admBtn(end ? "End war " + w.war : "Delete entire group", "admconfirmwar", w.id, "wax")));
+}
+
+function adminDelivery(a) {
+  const d = a.delivery;
+  if (!d) return a.pendingPush ? "Push queued" : a.pushSentAt ? "Push already sent" : a.wantPush ? "Push selected" : "No push";
+  const status = { sending: "Push in progress · refresh for status", sent: "Push accepted", failed: "Push failed", partial: "Partial delivery", empty: "No registered devices" }[d.status];
+  return status + (d.total ? ` · ${d.sent}/${d.total} accepted${d.failed ? ", " + d.failed + " failed" : ""}` : "");
+}
+const admAudience = a => (a.showPopup || a.inPatchNotes ? "All groups" : "") +
+  ((a.sendPush || a.wantPush || a.delivery) ? (a.showPopup || a.inPatchNotes ? " · " : "") + "All registered devices" : "");
+function admQueue(data) {
+  const tabs = `<div class="adm-grid">${Object.entries(ADM_FILTERS).map(([key, label]) => admBtn(`${label} (${data.counts[key] || 0})`, "admfilter", key, data.filter === key ? "wax" : "")).join("")}</div>`;
+  const cards = data.announcements.map(a => {
+    const action = (label, op) => admBtn(label, "admreview", a.id, "", op);
+    const edit = admBtn("Edit", "admeditann", a.id, "wood");
+    const view = admBtn(a.status === "scheduled" ? "Review" : "View", "admview", a.id, "wood");
+    const controls = a.status === "draft" ? edit : a.status === "scheduled" ? view + edit + action("Cancel schedule", "cancel")
+      : a.status === "published" ? view + action("Hide", "hide") + (canPushNotice(a) ? action("Review push", "push") : "") : action("Restore as draft", "restore");
+    const stamp = a.status === "scheduled" ? "Scheduled " + admDateTime(a.publishAt) : a.status === "published" ? "Published " + admDateTime(a.publishedAt || a.updatedAt) : "Updated " + admDateTime(a.updatedAt);
+    return `<article class="adm-acard"><b>${esc(a.title)}</b><div class="adm-wsub">${stamp}${a.expiresAt && a.expiresAt <= Date.now() ? " · Expired" : ""}</div><small>${admAudience(a) || "No channels selected"}</small>
+      <span class="adm-result">${adminDelivery(a)}</span>${admRow(controls)}
+      <details><summary>More</summary>${admRow(admBtn("Duplicate", "admdupann", a.id), action("Delete", "remove"))}</details></article>`;
+  }).join("");
+  return admRow(admBtn("New announcement", "admnew", "", "wax")) + tabs + `<small>${esc(admZone())} · Updated ${admDateTime(data.fetchedAt)}</small><div class="adm-alist">${cards || "<p>No notices in this queue.</p>"}</div>` + admPager(data);
+}
+function admReview(a, pushOnly = false) {
+  const preview = `<article class="adm-preview"><small>${esc(ADM_CATEGORIES[a.category] || "Announcement")}</small><h3>${esc(a.title)}</h3>
+    ${a.sub ? `<p>${esc(a.sub)}</p>` : ""}${a.image ? `<img class="ann-banner" src="${esc(a.image)}" alt="">` : ""}
+    <div class="ann-text">${formatAnnBody(a.body)}</div>
+    ${a.ctaTarget ? `<div class="row"><button class="btn small wood" disabled>${esc(a.ctaLabel || "Check it out")}</button><small>${esc(ADM_LINKS[a.ctaTarget])}</small></div>` : ""}</article>`;
+  const push = pushOnly || a.sendPush || a.pendingPush || a.delivery;
+  const text = a.pushBody || a.body.replace(/^[\s\-•*]+/gm, "").replace(/\s+/g, " ").trim().slice(0, 220);
+  const time = a.publishedAt || a.publishAt;
+  const channels = [a.showPopup && "Popup", a.inPatchNotes && (a.pinned ? "Pinned patch notes" : "Patch notes"), push && "Push"].filter(Boolean).join(" · ");
+  const details = `<div class="sec adm-meta">${admKV("Audience", admAudience(a))}${admKV("Channels", channels)}
+    ${admKV(a.publishedAt ? "Published" : "Publish", time ? admDateTime(time) : "Now")}${admKV("Time zone", admZone())}
+    ${admKV("Expiry", a.expiresAt ? admDateTime(a.expiresAt) : "None")}${a.reannounce ? "<b>Show popup again to previous readers.</b>" : ""}</div>`;
+  const sample = `<div class="adm-push"><small>Push to all registered devices</small><strong>${esc(a.title)}</strong><span>${esc(text)}</span></div>`;
+  return (pushOnly ? "" : preview + details) + (push ? sample : "");
+}
+function admNoticeReview() {
+  const { notice: a, operation: op } = sheet;
+  const label = { view: "Announcement", hide: "Hide announcement", cancel: "Cancel schedule", restore: "Restore as draft", push: "Send push now", remove: "Delete announcement" }[op];
+  const consequence = {
+    hide: "Remove the notice from popups and patch notes. Pushes already sent cannot be recalled.",
+    cancel: "Return this notice to Draft and cancel any queued push.",
+    restore: "Return this notice to Draft. Nothing will be sent.",
+    push: "Send this message once to all registered devices across every group. It cannot be recalled.",
+    remove: "Remove this announcement and any queued delivery permanently.",
+  }[op];
+  const body = op === "view" || op === "push" ? admReview(a, op === "push") : `<h3>${esc(a.title)}</h3>`;
+  return admFrame(label, ADM_FILTERS[a.status] + " · All groups", body + (consequence ? `<p class="tip">${consequence}</p>` : "") +
+    admRow(admBackBtn(op === "view" ? "Announcements" : "Cancel"), op === "view" ? "" : admBtn(label, "admconfirmann", "", "wax")));
+}
+function admEditor() {
+  const { draft: d, step, source, review } = sheet;
+  const field = (key, label, len, type = "text") => `<label class="adm-lbl">${label}<input type="${type}" data-adm-input="${key}" value="${esc(d[key])}"${len ? ` maxlength="${len}"` : ""}></label>`;
+  const check = (key, label) => `<label class="adm-chk"><input type="checkbox" data-adm-check="${key}"${d[key] ? " checked" : ""}>${label}</label>`;
+  const scheduled = d.timing === "schedule";
+  let body;
+  if (step === 1) {
+    body = `<div class="adm-form">${field("title", "Title", 120)}${field("sub", "Subtitle (optional)", 160)}
+      <label class="adm-lbl">Message<textarea data-adm-input="body" rows="5" maxlength="4000">${esc(d.body)}</textarea></label>
+      ${admSelect("Category", "category", ADM_CATEGORIES, d.category)}
+      ${admSelect("Action button", "ctaTarget", ADM_LINKS, d.ctaTarget)}
+      ${d.ctaTarget ? field("ctaLabel", "Button label (optional)", 40) : ""}
+      <div class="adm-imgrow"><label class="btn small wood adm-filebtn">${sheet.uploading ? "Preparing…" : "Upload image"}<input id="adm-img-file" type="file" accept="image/*" hidden></label>
+      ${d.image ? admBtn("Remove image", "admclearimg") : ""}</div>
+      ${d.image.startsWith("data:") ? `<div class="adm-imgprev"><img src="${esc(d.image)}" alt="Attached image"></div>` : field("image", "Or paste an HTTPS image URL", 1000, "url")}</div>`;
+  } else if (step === 2) {
+    body = `<div class="adm-form"><h3>All groups</h3>${check("showPopup", "Show in-game popup")}${check("inPatchNotes", "Keep in patch notes")}
+      ${d.inPatchNotes ? check("pinned", "Pin to top of patch notes") : ""}
+      ${d.showPopup && source?.id ? check("reannounce", "Show again to previous readers") : ""}
+      ${source?.delivery || source?.pushSentAt ? "<p>This notice already requested a push.</p>" : check("sendPush", "Push to all registered devices")}
+      ${d.sendPush ? field("pushBody", "Push text (defaults to message)", 240) : ""}
+      ${admSelect("Publish", "timing", { now: "Now", schedule: "Schedule" }, d.timing)}
+      ${scheduled ? field("publishAt", "Publish on", null, "datetime-local") : ""}
+      ${field("expiresAt", "Popup and push expiry (optional)", null, "datetime-local")}
+      <small>${esc(admZone())}${scheduled ? " · The server checks every five minutes." : ""}</small></div>`;
+  } else {
+    body = admReview(review) + `<p class="tip">${scheduled ? "Schedule for " + admDateTime(review.publishAt) + " " + esc(admZone()) + ". The server checks every five minutes." : "Publish immediately."}${d.sendPush ? " Send one push to all registered devices." : ""}</p>`;
+  }
+  const next = step < 3 ? (step === 1 ? "Delivery →" : "Review →") : scheduled ? "Schedule" : d.sendPush ? "Publish and push" : "Publish now";
+  const save = source?.status === "scheduled" ? "Save draft and unschedule" : "Save draft";
+  const controls = admRow(admBtn(save, "admsavedraft", "", "", "", sheet.uploading), admBtn(sheet.saving ? "Saving…" : next, step === 3 ? "admsaveann" : "admstep", "", "wax", "", sheet.uploading));
+  return admFrame(["", "Content", "Delivery", "Review"][step], `Announcement · Step ${step} of 3`, admRow(admBackBtn(step === 1 ? "Announcements" : "Back")) + body + controls);
+}
 function adminSheet() {
-  const ds = window.DS;
-  if (!ds || !ds.isAdmin || !ds.isAdmin()) {
-    return head(null, "Admin Portal", "Restricted") + `<div class="body"><p class="muted">Admin access is restricted to authorised accounts.</p><div class="row"><button class="btn small" data-act="open" data-v="wars">← Back</button></div></div>`;
-  }
-  const adm = ds.admin || {};
-
-  // Detail view for a selected war
-  if (sheet && sheet.warId) {
-    const gid = sheet.warId;
-    if (adm.detailId !== gid && !adm.detailLoading) {
-      ds.adminLoadWar(gid);
-    }
-    if (adm.detailLoading || (adm.detailId !== gid && !adm.detailError)) {
-      return head(null, "War details", "Loading…") + `<div class="body"><p class="muted">Loading war roster, stats, and player emails…</p><div class="row"><button class="btn small" data-act="admback">← All wars</button></div></div>`;
-    }
-    if (adm.detailError || !adm.detail) {
-      return head(null, "War details", "Error") + `<div class="body"><p class="muted">${esc(adm.detailError || "Could not load war.")}</p><div class="row"><button class="btn small" data-act="admback">← All wars</button><button class="btn small wood" data-act="admwar" data-v="${esc(gid)}">Retry</button></div></div>`;
-    }
-    const { war: w, players, battles } = adm.detail;
-    const code = w.inviteCode ? w.inviteCode.toUpperCase().replace(/^(.{4})(.{4})$/, "$1-$2") : "—";
-    const active = players.filter(p => !p.left);
-    const left = players.filter(p => p.left);
-    const endArmed = sheet.endArm === gid, delArmed = sheet.delArm === gid;
-
-    const playerRow = p => {
-      const clsName = p.cls && CLASSES[p.cls] ? CLASSES[p.cls].name : (p.cls || "Unchosen");
-      const tags = [
-        p.isHost ? `<span class="adm-tag host">Host</span>` : "",
-        p.bot ? `<span class="adm-tag bot">Bot</span>` : "",
-        p.pending ? `<span class="adm-tag pend">Pending</span>` : "",
-        p.left ? `<span class="adm-tag left">Left</span>` : "",
-        !p.left && !p.bot && w.day > 0 ? (p.sealed ? `<span class="adm-tag ok">Sealed</span>` : `<span class="adm-tag">Open</span>`) : "",
-      ].filter(Boolean).join(" ");
-      return `<div class="adm-pcard${p.left ? " dim" : ""}">
-        <div class="adm-phead">
-          <span class="adm-rk">${p.rank != null ? "#" + p.rank : "—"}</span>
-          <div class="adm-pwho">
-            <b>${esc(p.name)}</b> ${tags}
-            ${p.email ? `<div class="adm-email">${esc(p.email)}</div>` : (!p.bot ? `<div class="adm-email muted">No email on record</div>` : "")}
-          </div>
-          <div class="adm-ppts"><b>${p.points}</b><small>pts</small></div>
-        </div>
-        <div class="adm-pstats">
-          <span>${esc(clsName)}</span>
-          <span>${p.kills}/${p.deaths}/${p.assists} KDA</span>
-          <span>${p.ukills} units</span>
-          <span>${p.castles} castles</span>
-          <span>${p.wins} win${p.wins === 1 ? "" : "s"}</span>
-        </div>
-      </div>`;
-    };
-
-    return head(null, `${w.hostName}'s war`, `War ${w.war} · ${w.status}`) + `<div class="body adm-body">
-      <div class="row">
-        <button class="btn small" data-act="admback">← All wars</button>
-        <button class="btn small wood" data-act="admrefreshwar" data-v="${esc(gid)}">Refresh</button>
-      </div>
-      <div class="sec adm-meta">
-        <h3>War overview</h3>
-        <div class="adm-kv"><span>Host</span><b>${esc(w.hostName)}${w.hostEmail ? ` (${esc(w.hostEmail)})` : ""}</b></div>
-        <div class="adm-kv"><span>Progress</span><b>War ${w.war} · ${esc(w.status)} · ${w.battlesCount} battle${w.battlesCount === 1 ? "" : "s"}</b></div>
-        <div class="adm-kv"><span>Players</span><b>${w.humans} human${w.humans === 1 ? "" : "s"}, ${w.bots} bot${w.bots === 1 ? "" : "s"} (max ${w.maxPlayers})</b></div>
-        <div class="adm-kv"><span>Schedule</span><b>${w.lockHour != null ? hourLabel(w.lockHour) : "—"} (${esc(w.tz)})</b></div>
-        <div class="adm-kv"><span>War code</span><b>${esc(code)}</b></div>
-        <div class="adm-kv"><span>Created / Last battle</span><b>${admDate(w.createdAt)} / ${admDate(w.resolvedAt)}</b></div>
-        <div class="adm-kv"><span>Game ID</span><b class="adm-mono">${esc(w.id)}</b></div>
-      </div>
-      <div class="sec">
-        <h3>Players (${active.length}${left.length ? ` · ${left.length} left` : ""})</h3>
-        <div class="adm-plist">${players.length ? players.map(playerRow).join("") : `<p class="muted">No players yet.</p>`}</div>
-      </div>
-      ${battles.length ? `<div class="sec"><h3>Battles (${battles.length})</h3>
-        <div class="adm-blist">${battles.slice().reverse().slice(0, 14).map(b => `<div class="adm-brow"><span>Day ${b.day || "?"} · ${esc(b.key)}</span><span>${b.winnerName ? esc(b.winnerName) + " won" : `${b.playersCount} lords`}</span></div>`).join("")}</div>
-      </div>` : ""}
-      <div class="sec">
-        <h3>Admin actions</h3>
-        <div class="row">
-          <button class="btn small ${endArmed ? "wax" : "wood"}" data-act="admend" data-v="${esc(gid)}" ${ds.busy ? "disabled" : ""}>${endArmed ? "Tap again: end war now" : "End war early"}</button>
-          <button class="btn small ${delArmed ? "wax" : ""}" data-act="admdel" data-v="${esc(gid)}" ${ds.busy ? "disabled" : ""}>${delArmed ? "Tap again: delete forever" : "Delete war"}</button>
-        </div>
-      </div>
-    </div>`;
-  }
-
-  const tab = (sheet && sheet.tab) === "notifs" ? "notifs" : "wars";
-  const tabsHTML = `<div class="adm-tabs"><button class="btn small ${tab === "wars" ? "wax" : "wood"}" data-act="admtab" data-v="wars">All Wars</button><button class="btn small ${tab === "notifs" ? "wax" : "wood"}" data-act="admtab" data-v="notifs">Notifications</button></div>`;
-
-  if (tab === "notifs") {
-    return head(null, "Admin Portal", "Notification & Announcement Manager") + `<div class="body adm-body">
-      ${tabsHTML}
-      ${admNotifsTab(ds, adm)}
-      <div class="row"><button class="btn small" data-act="open" data-v="wars">← Back to Manage Wars</button></div>
-    </div>`;
-  }
-
-  // List view: all wars
-  if (!adm.wars && !adm.loading && !adm.error) {
-    ds.adminLoadWars();
-  }
-  const wars = adm.wars || [];
-  const activeCount = wars.filter(w => w.day > 0).length;
-  const totalHumans = wars.reduce((s, w) => s + (w.humans || 0), 0);
-
-  return head(null, "Admin Portal", "All Daily Siege wars") + `<div class="body adm-body">
-    ${tabsHTML}
-    <div class="spread">
-      <div class="adm-summary"><span><b>${wars.length}</b> wars</span><span><b>${activeCount}</b> active</span><span><b>${totalHumans}</b> seats</span></div>
-      <button class="btn small wood" data-act="admrefresh" ${adm.loading ? "disabled" : ""}>${adm.loading ? "Loading…" : "Refresh"}</button>
-    </div>
-    ${adm.error ? `<div class="sec"><p class="muted">${esc(adm.error)}</p></div>` : ""}
-    ${adm.loading && !wars.length ? `<div class="sec"><p class="muted">Loading all wars…</p></div>` : ""}
-    ${!adm.loading && !wars.length && !adm.error ? `<div class="sec"><p class="muted">No wars found.</p></div>` : ""}
-    <div class="adm-wlist">
-      ${wars.map(w => `<div class="adm-wcard">
-        <div class="adm-wmain">
-          <b>${esc(w.hostName)}'s war <span class="adm-tag">War ${w.war}</span></b>
-          <div class="adm-wsub">${esc(w.status)} · ${w.humans} human${w.humans === 1 ? "" : "s"}${w.bots ? `, ${w.bots} bot${w.bots === 1 ? "" : "s"}` : ""} · ${w.battlesCount} battle${w.battlesCount === 1 ? "" : "s"}</div>
-          ${w.hostEmail ? `<div class="adm-email">${esc(w.hostEmail)}</div>` : ""}
-          <div class="adm-wsub">Created ${admDate(w.createdAt)}${w.resolvedAt ? ` · Last battle ${admDate(w.resolvedAt)}` : ""}</div>
-        </div>
-        <button class="btn small wood" data-act="admwar" data-v="${esc(w.id)}">Inspect</button>
-      </div>`).join("")}
-    </div>
-    <div class="row"><button class="btn small" data-act="open" data-v="wars">← Back to Manage Wars</button></div>
-  </div>`;
+  const home = admRow(admBtn("← Menu", "menuback"));
+  if (!window.DS?.isAdmin?.()) return admFrame("Admin", "Restricted", "<p>Sign in with an authorised account.</p>" + home);
+  if (!sheet.tab) sheet.owner = DS.user?.uid;
+  if (!adminAllowed()) return admFrame("Admin", "Account changed", home);
+  if (!sheet.tab) return admFrame("Admin", "Site administration · All groups", `<div class="way-list">
+    ${menuLink("castle3", "Wars", "Search all groups and inspect results", "admtab", "wars")}
+    ${menuLink("board", "Announcements", "Manage notices and device pushes", "admtab", "notifs")}</div>` + home);
+  if (sheet.tab === "editor") return admEditor();
+  if (sheet.tab === "notice") return admNoticeReview();
+  if (sheet.tab === "confirmWar") return admWarConfirmation();
+  const detail = sheet.tab === "detail", data = sheet.data, group = data?.war || sheet.group;
+  const title = detail ? group.hostName + " · War " + group.war : sheet.tab === "wars" ? "Wars" : "Announcements";
+  const top = admListHeader(detail ? "All wars" : "Admin");
+  let body = sheet.loading ? `<p role="status">Loading…</p>` : "";
+  if (data) body = detail ? admWarDetail(data) : sheet.tab === "wars" ? admWars(data) : admQueue(data);
+  return admFrame(title, detail ? group.status + " · " + group.id : "All groups", top + body);
 }

@@ -162,20 +162,31 @@ async function resolveAllDue(db, { now = Date.now(), send = null } = {}) {
  * exactly as they are, under the same seat id. Only who may play it changes: the new account's
  * membership is pointed at the seat, and the old account is shut out.
  */
-async function reassignSeat(db, gameId, seatId, toUid) {
-  const gameRef = db.collection("games").doc(gameId), members = gameRef.collection("members"), seat = gameRef.collection("players").doc(seatId);
-  const [cfg, seatPub, toMember, toPub, holders] = await Promise.all([gameRef.get(), seat.get(), members.doc(toUid).get(), gameRef.collection("players").doc(toUid).get(), members.where("seat", "==", seatId).get()]);
-  if (!seatPub.exists || seatPub.get("left")) throw new Error("That lord is not in the game.");
-  if (seatId === cfg.get("host")) throw new Error("The host's own seat cannot be moved.");
-  if (!toMember.exists) throw new Error("The new account has not opened the invite link yet.");
-  if (toMember.get("seat")) throw new Error("The new account already plays another lord's castle.");
-  const queued = toPub.exists && String(toPub.get("fromWeek") || "") > String(cfg.get("planDay") || ""); // signed up after the war began: waiting for next week
-  if (toPub.exists && !toPub.get("pending") && !toPub.get("left") && !queued) throw new Error("The new account already has a castle of its own in this game.");
-  const batch = db.batch(), out = uid => { if (uid === toUid) return; batch.delete(members.doc(uid)); batch.set(gameRef.collection("banned").doc(uid), { at: Date.now(), why: "replaced" }); };
-  batch.set(members.doc(toUid), { seat: seatId }, { merge: true });
-  out(seatId); holders.forEach(h => out(h.id)); // the original account, and any earlier replacement
-  if (toPub.exists) batch.update(toPub.ref, { left: true }); // the sign-up they made with the new account is no longer needed
-  await batch.commit();
+async function reassignSeat(db, gameId, seatId, toUid, { war, owner } = {}) {
+  const ref = db.collection("games").doc(gameId), members = ref.collection("members"), players = ref.collection("players");
+  // Read the ownership mapping and both profiles under one lock. Two hosts on
+  // separate devices cannot give a castle away twice from the same review.
+  await db.runTransaction(async tx => {
+    const [cfg, seat, target, signup, holders] = await Promise.all([
+      tx.get(ref), tx.get(players.doc(seatId)), tx.get(members.doc(toUid)), tx.get(players.doc(toUid)), tx.get(members.where("seat", "==", seatId))
+    ]);
+    if (!cfg.exists || (cfg.get("war") || 1) !== war || !cfg.get("startDate") || !cfg.get("planDay"))
+      throw new Error("The war changed. Review the castle again.");
+    const roster = cfg.get("roster");
+    if (!seat.exists || seat.get("left") || seat.get("pending") || seat.get("bot") || (roster?.war === war && !roster.uids.includes(seatId)))
+      throw new Error("That lord is not in this war.");
+    if (seatId === cfg.get("host") || toUid === cfg.get("host")) throw new Error("The host cannot be moved.");
+    if (holders.size > 1 || (holders.docs[0]?.id || seatId) !== owner) throw new Error("The owner changed. Review the castle again.");
+    if (!target.exists) throw new Error("The new account has not opened the invite link yet.");
+    if (target.get("seat")) throw new Error("The new account already plays another lord's castle.");
+    const queued = signup.exists && String(signup.get("fromWeek") || "") > cfg.get("planDay");
+    if (signup.exists && (signup.get("left") || (!signup.get("pending") && !queued))) throw new Error("Choose a new account without a castle.");
+    tx.set(target.ref, { seat: seatId }, { merge: true });
+    for (const uid of new Set([seatId, owner])) {
+      tx.delete(members.doc(uid)); tx.set(ref.collection("banned").doc(uid), { at: Date.now(), why: "replaced" });
+    }
+    if (signup.exists) tx.update(signup.ref, { left: true });
+  });
 }
 
 // "Orders lock in an hour" for every game that is due one, counting only lords who are in this week's war.

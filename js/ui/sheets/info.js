@@ -274,70 +274,83 @@ function lordSheet(d, pid, nm) {
     <div class="sec"><h3>Army</h3>${Object.keys(grp).length ? Object.entries(grp).map(([t, n]) => `<div class="irow ab"><img alt="" src="${spriteURL(t)}"><span><b>${n > 1 ? n + " × " : ""}${UNITS[t] ? UNITS[t].name : t}</b></span>${pips(unitUpTier(pl.unitUp, t), 2)}</div>`).join("") : `<p class="muted">No soldiers.</p>`}<p class="muted">${walls} wall${walls === 1 ? "" : "s"} · ${traps} trap${traps === 1 ? "" : "s"} placed</p></div>
   </div>`;
 }
-function warJoinSub() {
-  const live = isLive(), can = !!(LIVE.db && LIVE.uid), inGame = can && LIVE.config && LIVE.players && LIVE.players[LIVE.uid];
-  if (lobbyOpen(LIVE.config)) return inGame ? (LIVE.players[LIVE.uid].pending ? "Finish registering for the war" : "Muster hall · registration open") : "Registration is open. Join the war";
-  if (inGame) return live ? "Return to your war · day " + DAY + " of 7" : "Friends game · day " + liveClock().dayNo + " of 7";
-  if (LIVE.config) return "Join your friends' next war";
-  return can ? "Host a war and invite friends" : "Host a war or join one";
+// Use the same routes on the title and map. The first action follows the current membership.
+function warEntry(title) {
+  if (!LIVE.config) return window.DS && !DS.user ? ["Sign in", "Join or host a friends war"] : ["Join or create a war", "Use an invite or start a group"];
+  const me = LIVE.players?.[LIVE.uid], war = "War " + (LIVE.config.war || 1);
+  if (lobbyOpen(LIVE.config)) return [!me ? "Register for war" : me.pending ? "Finish registering" : "Muster Hall", war + " · Registration open"];
+  const ck = liveClock(), roster = rosterFor(ck.week);
+  if (roster.some(p => p.uid === LIVE.uid)) return [title || !isLive() ? "Continue Day " + ck.dayNo : "Current war", title || !isLive() ? war + " · Day " + ck.dayNo + " of 7" : "Players, invites and war settings"];
+  if (roster.some(p => LIVE.players[p.uid]?.bot)) return ["Take a bot seat", war + " · Review available castles"];
+  return [me?.pending ? "Finish registering" : me ? "Waiting for next war" : "Next war", "View seats and registration"];
 }
-function manageWarsSub() {
-  return window.DS && (DS.wars || []).length > 1 ? DS.wars.length + " active" : "";
+function menuLink(icon, title, sub, act, v = "") {
+  return `<button class="way-link" data-act="${act}" data-v="${v}">${UIIMG(icon)}<span><b>${esc(title)}</b><small>${esc(sub)}</small></span></button>`;
+}
+function menuRoutes(title) {
+  const [label, sub] = warEntry(title), admin = window.DS && DS.isAdmin?.();
+  return `<div class="pop-list">
+    <button class="btn wax big" data-act="${title || !isLive() ? "playgo" : "open"}" data-v="game">${esc(label)}<small>${esc(sub)}</small></button>
+    <button class="btn wax big" data-act="open" data-v="wars">Your wars<small>Switch, join or create a group</small></button>
+    <button class="btn wax big" data-act="testmenu">Practice</button>
+    <button class="btn wax big" data-act="open" data-v="settings">Settings</button>
+    <button class="btn wax big" data-act="open" data-v="support">Help &amp; feedback</button>
+    ${admin ? '<button class="btn wax big" data-act="open" data-v="admin">Admin</button>' : ""}
+  </div>`;
+}
+function supportSheet() {
+  return head(null, "Help & feedback", "Learn the game or get support") + `<div class="body">
+    <div class="way-list">
+      ${menuLink("orders", "How to play", "Browse the illustrated guide", "open", "guide")}
+      ${menuLink("hero_warrior", "Tutorial wizard", "Take a guided tour", "wizard")}
+      ${menuLink("board", "Feedback", "Ideas, feedback and fixes", "open", "feedback")}
+      ${menuLink("report", "Patch notes", "Recent changes and announcements", "open", "patch")}
+    </div>
+    <details class="sec" ${sheet.cleanup ? "open" : ""}><summary>Diagnostics and repair</summary>
+      <div class="row"><button class="btn small" data-act="diagcopy">Copy diagnostics</button>
+      ${window.DS && DS.user ? `<button class="btn small" data-act="reviewclean">Clean up broken wars</button>` : ""}</div>
+      ${sheet.cleanup ? `<p>Remove dead entries and groups you host with no host membership and no battles. Wars with battles stay in your list.</p><div class="row"><button class="btn" data-act="reviewclean">Cancel</button><button class="btn wax" data-act="warclean" ${DS.busy ? "disabled" : ""}>Confirm cleanup</button></div>` : ""}
+    </details></div>`;
 }
 function titleSheet() {
   const c = !!sheet.confirm;
-  if (sheet.tab === "test") return head(null, "Test mode", "A private sandbox against bots") + `<div class="body">
+  if (sheet.tab === "test") return head(null, "Practice", "A private game against bots") + `<div class="body">
     <div class="menu3">
       <button class="btn wax big" data-act="testgo">Continue<small>Practice game · day ${gameMode === "practice" ? DAY : practiceDay()} of 7</small></button>
       <button class="btn wood big" data-act="pvstart">Preview a new player's first run<small>Register → tutorial → hero → banner → Day 1</small></button>
-      <button class="btn ${c ? "wax" : ""} small" data-act="newgame">${c ? "Tap again: restart the test game" : "Restart the test game from day 1"}</button>
+      <button class="btn ${c ? "wax" : ""} small" data-act="newgame">${c ? "Tap again: restart practice" : "Restart practice from Day 1"}</button>
     </div>
     <div class="sec"><h3>Testing tools</h3><div class="row"><button class="btn small" data-act="testnext">Skip to the next day</button><button class="btn small" data-act="lab">Balance lab</button><button class="btn small" data-act="reset">Reset setup</button></div></div>
     <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
-  const mw = manageWarsSub();
   if (sheet.tab === "menu") return `<div class="splash-art" role="img" aria-label="Daily Siege: castles and armies around a hill at sunset"></div>
     <div class="pop-wrap"><div class="pop-veil" data-act="titleback" aria-hidden="true"></div>
       <div class="pop-card" role="dialog" aria-label="Daily Siege menu">
         <div class="pop-head"><h2>Daily Siege</h2><button class="x" data-act="titleback" aria-label="Close">✕</button></div>
-        <div class="pop-list">
-          <button class="btn wax big" data-act="playgo">${LIVE.config ? "Join current war" : "Join or create war"}<small>${warJoinSub()}</small></button>
-          <button class="btn wax big" data-act="open" data-v="wars">Manage wars${mw ? `<small>${mw}</small>` : ""}</button>
-          <button class="btn wax big" data-act="open" data-v="settings">Settings</button>
-          <button class="btn wax big" data-act="open" data-v="patch">Patch notes</button>
-          <button class="btn wax big" data-act="open" data-v="feedback">Feedback</button>
-        </div>
+        ${menuRoutes(true)}
       </div>
     </div>`;
   const muted = typeof MUSIC !== "undefined" && MUSIC.get ? MUSIC.get().muted : false;
   return `<button type="button" class="splash-tap" data-act="titlemenu" aria-label="Tap to continue"><span class="splash-art" role="img" aria-label="Daily Siege: castles and armies around a hill at sunset"></span><span class="splash-cta"><b>Tap to continue</b></span></button><button type="button" class="splash-mute${muted ? " muted" : ""}" data-act="audiomute" aria-label="${muted ? "Unmute sound" : "Mute sound"}" title="${muted ? "Unmute sound" : "Mute sound"}">${soundIcon(muted)}</button>`;
 }
 function menuSheet() {
-  const mw = manageWarsSub();
-  return head(null, "Menu", isLive() ? "Day " + DAY + " of 7" : "") + `<div class="body"><div class="pop-list">
-    <button class="btn wax big" data-act="playgo">${LIVE.config ? "Join current war" : "Join or create war"}<small>${warJoinSub()}</small></button>
-    <button class="btn wax big" data-act="open" data-v="wars">Manage wars${mw ? `<small>${mw}</small>` : ""}</button>
-    <button class="btn wax big" data-act="open" data-v="settings">Settings</button>
-    <button class="btn wax big" data-act="open" data-v="feedback">Feedback</button>
-    <button class="btn wax big" data-act="open" data-v="patch">Patch notes</button>
-    <button class="btn wax big" data-act="wizard">Tutorial wizard</button>
-  </div></div>`;
+  const context = isLive() ? "War " + (LIVE.config.war || 1) + " · Day " + DAY + " of 7" : inLobby() ? "Registration open" : "Practice · Day " + DAY;
+  return head(null, "Menu", context) + `<div class="body">${menuRoutes(false)}</div>`;
 }
 function settingsSheet() {
-  const can = !!(LIVE.db && LIVE.uid), inGame = can && LIVE.config && LIVE.players && LIVE.players[LIVE.uid];
-  const st = typeof alertState === "function" ? alertState() : "off";
-  const showAlerts = st !== "off" || (window.DS && DS.user);
-  const au = typeof MUSIC !== "undefined" && MUSIC.get ? MUSIC.get() : { vol: 45, muted: false, sfx: true };
-  return head(null, "Settings", "") + `<div class="body"><div class="pop-list">
-    <button class="btn wood big" data-act="open" data-v="game">${inGame ? "Game settings" : "Friends game & sign-in"}</button>
-    ${showAlerts ? `<button class="btn big" data-act="open" data-v="apptip" data-k="menu">${st === "on" ? "Battle alerts · On" : "Battle alerts"}</button>` : ""}
-    ${typeof PWA !== "undefined" && PWA.canOffer() ? `<button class="btn big" data-act="pwainstall">Install app</button>` : ""}
-    ${typeof LIVE === "object" && LIVE.config && (LIVE.config.hall || []).length ? `<button class="btn big" data-act="open" data-v="hall">Hall of fame</button>` : ""}
-  </div>
-  <div class="sec sndbox"><h3>Sound</h3>
-    <label class="sndrow"><span>Music</span><input id="mvol" type="range" min="0" max="100" step="5" value="${au.muted ? 0 : au.vol}" aria-label="Music volume"><b id="mvol-val">${au.muted ? "Muted" : au.vol + "%"}</b></label>
-    <div class="row"><button class="btn small${au.muted ? " wax" : ""}" data-act="audiomute">${au.muted ? "Unmute all" : "Mute all"}</button><button class="btn small${au.sfx && !au.muted ? " on" : ""}" data-act="audiosfx">Sound effects: ${au.sfx && !au.muted ? "On" : "Off"}</button></div>
-  </div>
-  ${typeof accountLine === "function" ? accountLine() : ""}<div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
+  const signedIn = window.DS && DS.user, st = alertState(), au = MUSIC.get();
+  const alertLabel = { pending: "Removal pending", on: "On", ask: "Off", install: "Add to Home Screen first", blocked: "Blocked by device", off: "Unavailable here" };
+  return head(null, "Settings", "Your account and this device") + `<div class="body way-settings">
+    <div class="sec tight"><h3>Account</h3>
+      ${signedIn ? `<div class="spread"><span>${esc(DS.accountLabel())}</span><button class="btn small" data-act="dssignout" ${DS.signingOut ? "disabled" : ""}>${DS.signingOut ? "Signing out…" : "Sign out"}</button></div>` : `<button class="btn wood" data-act="open" data-v="game">Sign in to play with friends</button>`}
+    </div>
+    <div class="sec tight sndbox"><h3>Sound</h3>
+      <label class="sndrow"><span>Music</span><input id="mvol" type="range" min="0" max="100" step="5" value="${au.vol}" aria-label="Music volume"><b id="mvol-val">${au.vol}%</b></label>
+      <div class="row"><button class="btn small" data-act="audiomute" aria-pressed="${au.muted}">${au.muted ? "Unmute all" : "Mute all"}</button><button class="btn small" aria-pressed="${au.sfx}" data-act="audiosfx">Effects ${au.sfx ? "on" : "off"}</button></div>
+    </div>
+    <div class="way-list">
+      ${signedIn || st !== "off" ? menuLink("day", "Device alerts", alertLabel[st], "open", "apptip") : ""}
+      ${typeof PWA !== "undefined" && PWA.canOffer() ? menuLink("base", "Install app", "Add Daily Siege to this device", "pwainstall") : ""}
+    </div></div>`;
 }
 function spellsSheet() {
   return head(null, "Spell book", "Every ability and its recharge") + `<div class="body">${Object.entries(CLASSES).map(([ck, c]) => `<div class="sec"><h3>${c.name}</h3><div class="spellrow">${[...c.abilities.map(a => [a.key, a.name, a.desc]), ["ult", c.ult.name, c.ult.desc]].map(([k, n, d]) => `<div class="spell"><img alt="" src="${spellURL(ck + "_" + k, 64)}"><b>${esc(n)}</b><small>${PASSIVE[ck] === k ? "Passive" : (COOLDOWN[ck][k] * BAL.cd).toFixed(0) + "s recharge"}</small><span>${esc(d)}</span></div>`).join("")}</div></div>`).join("")}</div>`;
@@ -367,6 +380,19 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.44 · War menus and deployment", date: "19 Dec", size: "large",
+    large: [
+      "The title and map share a menu. Your wars handles switching and joining. Settings covers your account, sound and device. Find the guide and patch notes under Help & feedback.",
+      "Open the current war or Muster Hall for players, invitations and host controls. Hosts review the roster and saved battle time before starting.",
+      "Army → Deploy brings placement, reserve, wave purchases and timing together. Select a soldier to swap places or preview a move to the Front.",
+      "Seal opens the relevant editor and brings you back to review your orders.",
+    ],
+    small: [
+      "A full field stays at six when you swap a soldier from reserve. A swap keeps both soldiers.",
+      "Castle transfers keep the two accounts you selected and show their names before you confirm.",
+      "Admin keeps each group’s results and actions together, even when a previous request finishes late.",
+      "Scheduled notices show their publication time before confirmation. Device alerts show when removal needs another try.",
+    ] },
   { v: "v1.43 · Orders, combat and battle reports", date: "19 Dec", size: "large",
     large: [
       "Seals wait for a successful save. Moving the battle time or starting early keeps everyone on the right day.",
@@ -741,6 +767,5 @@ function daySheet() {
     <div class="sec tight"><h3>War progress</h3>${track}<div class="stats"><div class="stat"><b>⏳ ${left}</b><span>until orders lock${isLive() ? ` (${lockLabel(LIVE.config)})` : ""}</span></div><div class="stat"><b>${S.locked ? "✓ Sealed" : "Not sealed"}</b><span>${S.locked ? "orders locked in" : "seal before lock"}</span></div></div></div>
     ${tw}
     ${repCard}
-    ${testSkipHTML()}
     ${abar(`<button class="btn ${S.locked ? "wood" : "wax"}" data-act="open" data-v="seal">${S.locked ? "Review sealed orders" : "Review & Seal Orders"}</button>`)}</div>`;
 }

@@ -15,7 +15,7 @@ const warEndDue = () => { if (!prevWar() || (prevWar() || {}).practice || (sheet
 function warReportFirst() {
   const pw = prevWar(), k = WAREND_SEEN() + ".r"; if (!pw || pw.practice) return false;
   try { if (localStorage.getItem(k)) return false; localStorage.setItem(k, "1"); } catch (e) { return false; }
-  const last = Object.keys(pw.battles).sort().pop(); if (!last || !pw.battles[last].results) return false;
+  const last = Object.keys(pw.battles).sort().pop(); if (!last || !pw.battles[last].results || pw.battles[last].day !== 7) return false;
   viewPrevWar(true); layoutFor(last); reportBack = last; sheet = { type: "warcurtain", id: last }; return true;
 }
 function warCurtainSheet() {
@@ -85,12 +85,13 @@ function warEndSheet() {
   const row = (p, i) => `<button class="wrow${open === p.pid ? " on" : ""}${p.pid === LIVE.uid || p.pid === "you" ? " me" : ""}" data-act="wlord" data-v="${esc(p.pid)}"><span class="rk">${i + 1}</span>${crestMark(p.pid, p.color || "#888", "bcrest", p.plan && p.plan.banner)}<span class="nm"><b>${esc(lordName(p))}</b><small>${p.cls ? esc(CLASSES[p.cls].name) : ""}</small></span>
       <span class="spark">${p.daily.map(v => `<i style="height:${Math.max(6, Math.round(v / max * 100))}%" title="${v}"></i>`).join("")}</span><span class="pt">${p.pts}</span></button>
     ${open === p.pid ? lordWeekHTML(p) : ""}`;
-  return head(null, pw.practice ? "Practice war is won" : `War ${W.war} is won`, a ? `${esc(lordName(a))} takes the crown with ${a.pts} points` : "") + `<div class="body warend">
+  const day = pw.battles[W.days[W.days.length - 1]]?.day;
+  return head(null, pw.practice ? "Practice war is won" : day && day < 7 ? `War ${W.war} ended on Day ${day}` : `War ${W.war} is won`, a ? `${esc(lordName(a))} takes the crown with ${a.pts} points` : "") + `<div class="body warend">
     <div class="podium">${step(b, 2)}${step(a, 1)}${step(c, 3)}</div>
     <div class="row wbtns"><button class="btn wax" data-act="warcrown">👑 Crowning</button><button class="btn wood" data-act="sharewar">Share the war</button>${pw.practice ? "" : `<button class="btn wax" data-act="warreel">Top 5 moments</button><button class="btn wood" data-act="warfinal">Watch the final battle</button>`}</div>
     <div class="sec tight"><h3>Final standings</h3>${W.rank.map(row).join("")}</div>
     ${W.prizes.length ? `<div class="sec tight"><h3>War prizes</h3><div class="prizes">${W.prizes.map(([g, t, p, f]) => `<div class="prize"><span class="pg">${g}</span><span><b>${t}</b><small>${esc(lordName(p))} · ${esc(f(p))}</small></span></div>`).join("")}</div></div>` : ""}
-    <div class="row">${pw.practice ? `<button class="btn wax" data-act="warnew">Start a new war</button><button class="btn" data-act="close">Close</button>` : `<button class="btn" data-act="open" data-v="hall">Hall of fame</button><button class="btn wax" data-act="close">${inLobby() ? "To the Muster Hall" : "Close"}</button>`}</div></div>`;
+    <div class="row">${pw.practice ? `<button class="btn wax" data-act="practiceagain">Restart practice</button><button class="btn" data-act="close">Close</button>` : `<button class="btn" data-act="open" data-v="hall">Hall of fame</button><button class="btn wax" data-act="close">${inLobby() ? "To the Muster Hall" : "Close"}</button>`}</div></div>`;
 }
 // The crowning: the war's grand finale, played once when the war results first open (and again from the Crowning button).
 // Every other lord bows in a line below a podium; trumpets; a bronze crown lands on 3rd, silver on 2nd, then after a drum roll
@@ -151,7 +152,7 @@ function hallSheet() {
     ${overall.length ? `<div class="sec tight"><h3>Overall standings <small class="muted">· 3 / 2 / 1 pts per war</small></h3>${campaignBoardRowsHTML(overall)}</div>` : ""}
     ${H.length ? H.map(h => `<div class="hall"><h3>War ${h.war}<small>${new Date(h.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</small></h3>
       ${(h.top || []).map((t, i) => `<div class="hrow"><span>${["🥇", "🥈", "🥉"][i]}</span><b>${esc(t.pid === LIVE.uid ? "You" : t.name)}</b><small>${t.pts} pts${WAR_PTS[i] ? ` · +${WAR_PTS[i]}` : ""}</small></div>`).join("")}</div>`).join("")
-      : `<p class="muted">When a war's seventh battle is fought, its winners are written here.</p>`}
+      : `<p class="muted">When a war ends with results, its winners are written here.</p>`}
     ${prevWar() ? `<div class="row"><button class="btn wood" data-act="open" data-v="warend">Last war's ceremony</button></div>` : ""}</div>`;
 }
 // the Muster Hall card for the war that just ended
@@ -225,5 +226,5 @@ Object.assign(A, {
   warfinalreel: () => { const pw = prevWar(); if (!pw || pw.practice) return; const d = Object.keys(pw.battles).sort().pop(); sheet = null; watchPrevBattle(d, "reel"); },
   warfinalrep: () => { const pw = prevWar(); if (!pw || pw.practice) return; const d = Object.keys(pw.battles).sort().pop(); sheet = { type: "report", id: d, warEnd: true }; },
   sharewar: () => { if (typeof shareWar === "function") shareWar(); },
-  warnew: () => { sheet = { type: "warend", confirm: true }; A.newgame(); },
+  practiceagain: () => { if (prevWar()?.practice) { sheet = { type: "warend", confirm: true }; A.newgame(); } },
 });

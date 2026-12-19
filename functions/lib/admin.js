@@ -25,6 +25,7 @@ const labelOf = p => {
 };
 
 function warStatus(g) {
+  if (g.clockWar && g.clockWar !== (g.war || 1)) return { status: "Registration open", day: 0 };
   const start = g.startDate || null;
   const day = start && g.planDay ? ((Math.round((Date.parse(g.planDay) - Date.parse(start)) / 864e5) % 7) + 7) % 7 + 1 : null;
   if (g.lobby && !start) return { status: "Registration open", day: 0 };
@@ -58,61 +59,58 @@ async function fetchAuthUsers(auth, uids) {
   return out;
 }
 
-async function listAllWars(db, auth) {
-  const gamesSnap = await db.collection("games").get();
-  const hostUids = gamesSnap.docs.map(d => d.get("host")).filter(Boolean);
-  const authMap = await fetchAuthUsers(auth, hostUids);
+const fail = message => Object.assign(new Error(message), { plain: true });
 
-  const rows = await Promise.all(gamesSnap.docs.map(async doc => {
-    const g = doc.data() || {};
-    const [playersSnap, battlesSnap] = await Promise.all([
-      doc.ref.collection("players").get().catch(() => ({ docs: [] })),
-      doc.ref.collection("battles").get().catch(() => ({ docs: [] })),
-    ]);
-    let humans = 0, bots = 0, left = 0, pending = 0, hostDoc = null;
-    for (const pd of playersSnap.docs) {
-      const p = pd.data() || {};
-      if (pd.id === g.host) hostDoc = p;
-      if (p.left) { left++; continue; }
-      if (p.bot) bots++;
-      else {
-        humans++;
-        if (p.pending) pending++;
-      }
+// Global search and sorting need only a small projection of group metadata.
+// Read seat flags for the requested page only. Battle history and account
+// contacts are deliberately absent, even when a group has years of results.
+async function listAllWars(db, options = {}) {
+  const needle = String(options.query || "").trim().toLowerCase().slice(0, 80);
+  const code = needle.replace(/[-\s]/g, "");
+  const games = await db.collection("games").select("host", "war", "clockWar", "startDate", "planDay", "lobby", "inviteCode", "createdAt", "resolvedAt").get();
+  let rows = games.docs.map(doc => {
+    const g = doc.data(), { status, day } = warStatus(g);
+    return { id: doc.id, host: g.host, war: g.war || 1, status, day, code: g.inviteCode || "",
+      createdAt: msOf(g.createdAt), resolvedAt: msOf(g.resolvedAt), ref: doc.ref };
+  }).filter(r => options.stage === "live" ? r.day : options.stage === "lobby" ? !r.day : true);
+  if (needle) {
+    // Only an explicit host search needs names outside the page.
+    const hosts = rows.filter(r => r.host);
+    for (let i = 0; i < hosts.length; i += 100) {
+      const batch = hosts.slice(i, i + 100);
+      const names = await db.getAll(...batch.map(r => r.ref.collection("players").doc(r.host)), { fieldMask: ["nick", "real"] });
+      names.forEach((d, j) => { batch[j].name = labelOf(d.data()); });
     }
-    const { status, day } = warStatus(g);
-    const hAuth = (g.host && authMap[g.host]) || {};
-    const hostName = hostDoc ? labelOf(hostDoc) : (hAuth.displayName || hAuth.email || g.host || "Unknown");
-    return {
-      id: doc.id,
-      war: g.war || 1,
-      hostUid: g.host || "",
-      hostName,
-      hostEmail: hAuth.email || "",
-      status,
-      day,
-      planDay: g.planDay || null,
-      startDate: g.startDate || null,
-      lockHour: g.lockHour ?? null,
-      tz: g.tz || "UTC",
-      inviteCode: g.inviteCode || "",
-      maxPlayers: g.maxPlayers || 8,
-      humans,
-      bots,
-      left,
-      pending,
-      battlesCount: battlesSnap.docs.length,
-      hallCount: Array.isArray(g.hall) ? g.hall.length : 0,
-      createdAt: msOf(g.createdAt),
-      resolvedAt: msOf(g.resolvedAt),
-    };
+    rows = rows.filter(r => (r.name || "").toLowerCase().includes(needle) || (code && r.code.toLowerCase().includes(code)) || r.id.toLowerCase().includes(needle));
+  }
+  const activity = r => Math.max(r.resolvedAt || 0, r.createdAt || 0);
+  rows.sort((a, b) => (options.sort === "oldest" ? 1 : -1) * (activity(a) - activity(b)) || (a.id < b.id ? -1 : 1));
+  const size = 10, page = Math.max(0, Math.min(Math.ceil(rows.length / size) - 1, Math.floor(Number(options.page) || 0)));
+  const wars = await Promise.all(rows.slice(page * size, (page + 1) * size).map(async row => {
+    const { ref, host, name, ...summary } = row;
+    delete summary.code;
+    const seats = await ref.collection("players").select("bot", "left", "pending", "nick", "real").get();
+    const active = seats.docs.filter(p => !p.get("left"));
+    const bots = active.filter(p => p.get("bot")).length;
+    const pending = active.filter(p => !p.get("bot") && p.get("pending")).length;
+    return { ...summary, hostName: name || labelOf(seats.docs.find(p => p.id === host)?.data()), humans: active.length - bots - pending, bots, pending };
   }));
-
-  rows.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || (a.id < b.id ? -1 : 1));
-  return { wars: rows };
+  return { wars, page, pages: Math.ceil(rows.length / size), total: rows.length, fetchedAt: Date.now() };
 }
 
-async function getWarDetail(db, auth, gameId) {
+// The confirmation is valid only for the exact state the admin reviewed.
+async function checkWarAction(db, data, action) {
+  const { gameId, hostUid, war, planDay, confirm } = data;
+  if (confirm !== action || !hostUid || !war || !/^[A-Za-z0-9_-]{6,64}$/.test(gameId || "")) throw fail("Review the group again.");
+  const snap = await db.collection("games").doc(gameId).get();
+  const g = snap.data();
+  if (!snap.exists || g.host !== hostUid || (g.war || 1) !== war || (g.planDay || null) !== planDay || (action === "END" && !warStatus(g).day)) {
+    throw fail("This group has changed. Refresh and review it again.");
+  }
+  return gameId;
+}
+
+async function getWarDetail(db, auth, gameId, contacts = false) {
   const ref = db.collection("games").doc(gameId);
   const snap = await ref.get();
   if (!snap.exists) {
@@ -123,8 +121,8 @@ async function getWarDetail(db, auth, gameId) {
   const g = snap.data() || {};
   const [playersSnap, membersSnap, battlesSnap] = await Promise.all([
     ref.collection("players").get(),
-    ref.collection("members").get(),
-    ref.collection("battles").get(),
+    contacts ? ref.collection("members").select("seat").get() : { docs: [] },
+    ref.collection("battles").select("day", "war", "week", "results").get(),
   ]);
 
   // Map seat ID -> auth UID (usually identical unless seat was reassigned)
@@ -139,20 +137,20 @@ async function getWarDetail(db, auth, gameId) {
   for (const pd of playersSnap.docs) {
     if (!pd.get("bot")) allAuthUids.push(pd.id);
   }
-  const authMap = await fetchAuthUsers(auth, allAuthUids);
+  const authMap = contacts ? await fetchAuthUsers(auth, allAuthUids) : {};
 
-  // Aggregate current war stats from battles in the current week
-  const curWeek = g.startDate || null;
+  // Match the official Hall of Fame scope, including consecutive wars with identical dates.
   const stats = {};
   const ensureStat = pid => (stats[pid] || (stats[pid] = { points: 0, kills: 0, deaths: 0, assists: 0, ukills: 0, castles: 0, wins: 0 }));
   const battles = [];
   for (const bd of battlesSnap.docs) {
     const b = bd.data() || {};
-    const inCur = !curWeek || !b.week || b.week === curWeek;
+    const inCur = (b.war || 1) === (g.war || 1);
     const results = Array.isArray(b.results) ? b.results : [];
     const winner = results.find(r => r.place === 1);
     battles.push({
       key: bd.id,
+      war: b.war || 1,
       day: b.day || null,
       week: b.week || null,
       playersCount: results.length,
@@ -172,7 +170,7 @@ async function getWarDetail(db, auth, gameId) {
       }
     }
   }
-  battles.sort((a, b) => (a.key < b.key ? -1 : 1));
+  battles.sort((a, b) => b.war - a.war || b.day - a.day);
 
   const players = playersSnap.docs.map(pd => {
     const p = pd.data() || {};
@@ -203,9 +201,9 @@ async function getWarDetail(db, auth, gameId) {
     };
   });
 
-  players.sort((a, b) => Number(a.left) - Number(b.left) || b.points - a.points || b.kills - a.kills || (a.name < b.name ? -1 : 1));
+  players.sort((a, b) => b.points - a.points || b.wins - a.wins || (a.uid < b.uid ? -1 : 1));
   let rank = 1;
-  players.forEach(p => { p.rank = p.left ? null : rank++; });
+  players.forEach(p => { p.rank = stats[p.uid] ? rank++ : null; });
 
   const hostPlayer = players.find(p => p.isHost);
   const hAuth = (g.host && authMap[g.host]) || {};
@@ -216,7 +214,7 @@ async function getWarDetail(db, auth, gameId) {
       id: gameId,
       war: g.war || 1,
       hostUid: g.host || "",
-      hostName: hostPlayer ? hostPlayer.name : (hAuth.displayName || hAuth.email || g.host || "Unknown"),
+      hostName: hostPlayer ? hostPlayer.name : "Unnamed",
       hostEmail: (hostPlayer && hostPlayer.email) || hAuth.email || "",
       status,
       day,
@@ -226,23 +224,23 @@ async function getWarDetail(db, auth, gameId) {
       tz: g.tz || "UTC",
       inviteCode: g.inviteCode || "",
       maxPlayers: g.maxPlayers || 8,
-      humans: players.filter(p => !p.bot && !p.left).length,
+      humans: players.filter(p => !p.bot && !p.left && !p.pending).length,
+      pending: players.filter(p => !p.bot && !p.left && p.pending).length,
       bots: players.filter(p => p.bot && !p.left).length,
-      battlesCount: battles.length,
+      battlesCount: battles.filter(b => b.inCurrentWar).length,
       createdAt: msOf(g.createdAt),
       resolvedAt: msOf(g.resolvedAt),
     },
-    players,
+    players, contacts, fetchedAt: Date.now(),
     battles: battles.map(b => {
       const wp = players.find(p => p.uid === b.winnerPid);
-      return { key: b.key, day: b.day, week: b.week, playersCount: b.playersCount, winnerName: wp ? wp.name : "", inCurrentWar: b.inCurrentWar };
+      return { key: b.key, war: b.war, day: b.day, week: b.week, playersCount: b.playersCount, winnerName: wp ? wp.name : "", inCurrentWar: b.inCurrentWar };
     }),
   };
 }
 
 async function broadcastPush(db, send, { title, body, tag = "announcement", link = "/" }) {
-  const { FieldValue } = require("firebase-admin/firestore");
-  const snap = await db.collection("users").get();
+  const snap = await db.collection("users").select("fcmTokens").get();
   const seen = new Set();
   const targets = [];
   for (const doc of snap.docs) {
@@ -263,7 +261,8 @@ async function broadcastPush(db, send, { title, body, tag = "announcement", link
     } catch (e) {
       failed++;
       const code = String((e && e.code) || "");
-      if (/registration-token-not-registered|invalid-registration-token|invalid-argument/.test(code)) {
+      if (/registration-token-not-registered|invalid-registration-token/.test(code)) {
+        const { FieldValue } = require("firebase-admin/firestore");
         await db.collection("users").doc(uid).update({ fcmTokens: FieldValue.arrayRemove(token) }).catch(() => {});
       }
     }
@@ -284,189 +283,154 @@ function cleanImage(raw) {
 const ANN_CATS = ["announcement", "patch", "event", "maintenance"];
 const ANN_CTAS = ["", "shop", "tavern", "alli", "orders", "patch"];
 
-function parseOptTime(v) {
-  if (v == null || v === "") return null;
-  const n = typeof v === "number" ? v : Date.parse(String(v));
-  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+function optTime(value) {
+  if (value == null) return null;
+  if (!Number.isSafeInteger(value) || value <= 0 || value > 8640000000000000) throw fail("Choose a valid date and time.");
+  return value;
 }
 
-async function listAnnouncements(db) {
-  const snap = await db.collection("announcements").orderBy("createdAt", "desc").limit(60).get();
-  return {
-    announcements: snap.docs.map(d => {
-      const a = d.data() || {};
-      const status = a.status || (a.active ? "published" : "draft");
-      return {
-        id: d.id,
-        title: a.title || "",
-        sub: a.sub || "",
-        body: a.body || "",
-        image: a.image || "",
-        category: ANN_CATS.includes(a.category) ? a.category : "announcement",
-        status,
-        active: !!a.active,
-        showPopup: a.showPopup !== false,
-        inPatchNotes: a.inPatchNotes !== false,
-        pinned: !!a.pinned,
-        ctaLabel: a.ctaLabel || "",
-        ctaTarget: ANN_CTAS.includes(a.ctaTarget) ? a.ctaTarget : "",
-        publishAt: msOf(a.publishAt),
-        expiresAt: msOf(a.expiresAt),
-        pendingPush: !!a.pendingPush,
-        pushBody: a.pushBody || "",
-        rev: a.rev || 1,
-        createdAt: msOf(a.createdAt),
-        updatedAt: msOf(a.updatedAt),
-        createdBy: a.createdBy || "",
-        pushSentAt: msOf(a.pushSentAt),
-        pushSentCount: a.pushSentCount || 0,
-      };
-    }),
-  };
-}
-
-async function saveAnnouncement(db, send, auth, payload) {
-  const idRaw = String((payload && payload.id) || "").trim();
-  const title = String((payload && payload.title) || "").trim().slice(0, 120);
-  const sub = String((payload && payload.sub) || "").trim().slice(0, 160);
-  const body = String((payload && payload.body) || "").trim().slice(0, 4000);
-  const image = cleanImage(payload && payload.image);
-  const category = ANN_CATS.includes(payload && payload.category) ? payload.category : "announcement";
-  const showPopup = !payload || payload.showPopup !== false;
-  const inPatchNotes = !payload || payload.inPatchNotes !== false;
-  const pinned = !!(payload && payload.pinned);
-  const ctaTarget = ANN_CTAS.includes(payload && payload.ctaTarget) ? payload.ctaTarget : "";
-  const ctaLabel = ctaTarget ? String((payload && payload.ctaLabel) || "").trim().slice(0, 40) : "";
-  const publishAt = parseOptTime(payload && payload.publishAt);
-  const expiresAt = parseOptTime(payload && payload.expiresAt);
-  const sendPush = !!(payload && payload.sendPush);
-  const pushBodyRaw = String((payload && payload.pushBody) || "").trim().slice(0, 300);
-  const mode = String((payload && payload.mode) || "").trim(); // "draft" | "schedule" | "publish" | "hide"
-  const reannounce = !!(payload && payload.reannounce);
-
-  if (!title || !body) {
-    const err = new Error("Title and message are required.");
-    err.plain = true;
-    throw err;
-  }
-  const now = Date.now();
-  let status = "published";
-  if (mode === "draft") status = "draft";
-  else if (mode === "hide") status = "archived";
-  else if (mode === "schedule" || (publishAt && publishAt > now + 30000 && mode !== "publish")) {
-    if (!publishAt || publishAt <= now) {
-      const err = new Error("Pick a future date and time to schedule this announcement.");
-      err.plain = true;
-      throw err;
-    }
-    status = "scheduled";
-  } else if (payload && payload.active === false && !mode) {
-    status = "archived";
-  }
-
+async function listAnnouncements(db, options = {}) {
   const col = db.collection("announcements");
-  let ref, isNew, prevRev = 1;
-  if (idRaw && /^[A-Za-z0-9_-]{4,64}$/.test(idRaw)) {
-    ref = col.doc(idRaw);
-    const ex = await ref.get();
-    isNew = !ex.exists;
-    if (ex.exists) prevRev = Number(ex.get("rev")) || 1;
-  } else {
-    ref = col.doc();
-    isNew = true;
-  }
+  const snap = await col.select("status", "updatedAt", "publishAt").get();
+  const counts = { draft: 0, scheduled: 0, published: 0, archived: 0 };
+  for (const d of snap.docs) if (Object.hasOwn(counts, d.get("status"))) counts[d.get("status")]++;
+  const filter = Object.hasOwn(counts, options.filter) ? options.filter : Object.keys(counts).find(k => counts[k]) || "draft";
+  const docs = snap.docs.filter(d => d.get("status") === filter);
+  docs.sort((a, b) => filter === "scheduled" ? a.get("publishAt") - b.get("publishAt") : b.get("updatedAt") - a.get("updatedAt"));
+  const size = 8, pages = Math.ceil(docs.length / size), page = Math.max(0, Math.min(pages - 1, Math.floor(Number(options.page) || 0)));
+  const refs = docs.slice(page * size, (page + 1) * size).map(d => d.ref);
+  const rows = refs.length ? await db.getAll(...refs) : [];
+  const announcements = rows.filter(d => d.exists && d.get("status") === filter).map(d => ({ ...d.data(), id: d.id }));
+  return { announcements, counts, page, pages, filter, fetchedAt: Date.now() };
+}
 
-  const active = status === "published";
-  const doc = {
-    title,
-    sub,
-    body,
-    image,
-    category,
-    status,
-    active,
-    showPopup,
-    inPatchNotes,
-    pinned,
-    ctaLabel,
-    ctaTarget,
-    publishAt: status === "scheduled" ? publishAt : null,
-    expiresAt: expiresAt || null,
-    pendingPush: status === "scheduled" && sendPush,
-    pushBody: pushBodyRaw,
-    rev: reannounce ? prevRev + 1 : prevRev,
-    updatedAt: now,
-    ...(isNew ? { createdAt: now, createdBy: String((auth && auth.token && auth.token.email) || "") } : {}),
-  };
+function announcementRef(db, id) {
+  if (typeof id !== "string" || !/^[A-Za-z0-9_-]{4,64}$/.test(id)) throw fail("Invalid announcement ID.");
+  return db.collection("announcements").doc(id);
+}
+function checkVersion(current, payload) {
+  if (payload.version !== (current.version || 0)) throw fail("This notice changed. Refresh the queue and review it again.");
+  if (current.delivery?.status === "sending") throw fail("A push is already in progress.");
+}
 
-  let pushResult = null;
-  if (active && sendPush) {
-    const pTitle = String((payload && payload.pushTitle) || "").trim().slice(0, 120) || title;
-    const flatBody = body.replace(/^[\s\-•*]+/gm, "").replace(/\s+/g, " ").trim();
-    const pBody = pushBodyRaw || flatBody.slice(0, 220);
-    pushResult = await broadcastPush(db, send, { title: pTitle, body: pBody, tag: "ann-" + ref.id, link: "/" });
-    doc.pushSentAt = now;
-    doc.pushSentCount = pushResult.sent || 0;
-    doc.pendingPush = false;
+// Reserve a single delivery atomically with publication. Concurrent calls and retries
+// must see the reservation before any external delivery can begin.
+function reservePush(current, now) {
+  if (current.delivery || current.pushSentAt) throw fail("A push was already requested for this notice.");
+  return { status: "sending", startedAt: now };
+}
+
+async function deliverPush(db, send, ref, notice) {
+  const body = notice.pushBody || notice.body.replace(/^[\s\-•*]+/gm, "").replace(/\s+/g, " ").trim().slice(0, 220);
+  let result;
+  try {
+    const counts = await broadcastPush(db, send, { title: notice.title, body, tag: "ann-" + ref.id, link: "/" });
+    const status = !counts.total ? "empty" : !counts.failed ? "sent" : counts.sent ? "partial" : "failed";
+    result = { ...notice.delivery, ...counts, status };
+  } catch {
+    result = { ...notice.delivery, status: "failed" };
   }
-  await ref.set(doc, { merge: true });
-  return { id: ref.id, status, push: pushResult };
+  result.finishedAt = Date.now();
+  await ref.update({ delivery: result });
+  return result;
+}
+
+async function saveAnnouncement(db, send, payload) {
+  const ref = announcementRef(db, payload.id);
+  const saved = await db.runTransaction(async tx => {
+    const snap = await tx.get(ref), current = snap.data() || {};
+    checkVersion(current, payload);
+    const mode = payload.mode, now = Date.now();
+    const common = { updatedAt: now, version: payload.version + 1 };
+    const transitions = { hide: "published", restore: "archived", cancel: "scheduled" };
+    if (Object.hasOwn(transitions, mode)) {
+      if (!snap.exists || current.status !== transitions[mode]) throw fail("That action is no longer available.");
+      const patch = { ...common, status: mode === "hide" ? "archived" : "draft", active: false,
+        publishAt: null, pendingPush: false, timing: "now", wantPush: false };
+      tx.update(ref, patch);
+      return patch;
+    }
+    if (!["draft", "schedule", "publish"].includes(mode) || (snap.exists && !["draft", "scheduled"].includes(current.status))) {
+      throw fail("Only a draft or scheduled notice can be edited.");
+    }
+    const title = String(payload.title || "").trim().slice(0, 120), body = String(payload.body || "").trim().slice(0, 4000);
+    const publishAt = optTime(payload.publishAt), expiresAt = optTime(payload.expiresAt);
+    const timing = payload.timing, schedule = timing === "schedule", draft = mode === "draft";
+    if (!title || (!draft && !body)) throw fail("Enter a title and message.");
+    if (!["now", "schedule"].includes(timing) || (!schedule && publishAt) || (!draft && schedule !== (mode === "schedule"))) {
+      throw fail("Choose either Now or Schedule and review the time.");
+    }
+    if (!draft && schedule && (!publishAt || publishAt <= now)) throw fail("Choose a future time.");
+    if (!draft && expiresAt && expiresAt <= (publishAt || now)) throw fail("Expiry must be after publication.");
+    const wantPush = payload.sendPush === true, showPopup = !!payload.showPopup, inPatchNotes = !!payload.inPatchNotes;
+    if (!draft && !showPopup && !inPatchNotes && !wantPush) throw fail("Choose at least one delivery channel.");
+    if (wantPush && (current.delivery || current.pushSentAt)) throw fail("A push was already requested for this notice.");
+    const active = mode === "publish";
+    const data = {
+      ...common, title, body, sub: String(payload.sub || "").trim().slice(0, 160), image: cleanImage(payload.image),
+      category: ANN_CATS.includes(payload.category) ? payload.category : "announcement",
+      showPopup, inPatchNotes, pinned: inPatchNotes && !!payload.pinned,
+      ctaLabel: String(payload.ctaLabel || "").trim().slice(0, 40),
+      ctaTarget: ANN_CTAS.includes(payload.ctaTarget) ? payload.ctaTarget : "",
+      status: draft ? "draft" : schedule ? "scheduled" : "published", active,
+      publishedAt: active ? now : null, timing, publishAt, expiresAt, wantPush, pendingPush: schedule && !draft && wantPush,
+      pushBody: String(payload.pushBody || "").trim().slice(0, 240),
+      rev: (current.rev || 1) + (payload.reannounce && !draft ? 1 : 0),
+      createdAt: current.createdAt || now,
+      ...(active && wantPush ? { delivery: reservePush(current, now) } : {}),
+    };
+    tx.set(ref, data, { merge: true });
+    return data;
+  });
+  const push = saved.delivery ? await deliverPush(db, send, ref, saved) : null;
+  return { id: ref.id, status: saved.status, push };
 }
 
 async function publishDueAnnouncements(db, send) {
-  const now = Date.now();
   const snap = await db.collection("announcements").where("status", "==", "scheduled").get();
   const published = [];
   for (const d of snap.docs) {
-    const a = d.data() || {};
-    const pubAt = msOf(a.publishAt);
-    if (!pubAt || pubAt > now) continue;
-    const patch = { status: "published", active: true, updatedAt: now, pendingPush: false };
-    if (a.pendingPush && send) {
-      const flatBody = String(a.body || "").replace(/^[\s\-•*]+/gm, "").replace(/\s+/g, " ").trim();
-      const pBody = String(a.pushBody || "").trim().slice(0, 300) || flatBody.slice(0, 220);
-      const res = await broadcastPush(db, send, { title: a.title || "Daily Siege", body: pBody, tag: "ann-" + d.id, link: "/" });
-      patch.pushSentAt = now;
-      patch.pushSentCount = res.sent || 0;
-    }
-    await d.ref.update(patch);
+    if (!d.get("publishAt") || d.get("publishAt") > Date.now()) continue;
+    const notice = await db.runTransaction(async tx => {
+      const now = Date.now(), row = await tx.get(d.ref), a = row.data();
+      if (!a || a.status !== "scheduled" || !a.publishAt || a.publishAt > now) return null;
+      const expired = a.expiresAt && a.expiresAt <= now;
+      const patch = { status: expired ? "archived" : "published", active: !expired, updatedAt: now, version: (a.version || 0) + 1,
+        publishedAt: expired ? null : now, pendingPush: false };
+      if (!expired && a.pendingPush) patch.delivery = reservePush(a, now);
+      tx.update(d.ref, patch);
+      return expired ? null : { ...a, ...patch };
+    });
+    if (!notice) continue;
+    if (notice.delivery?.status === "sending") await deliverPush(db, send, d.ref, notice);
     published.push(d.id);
   }
   return published;
 }
 
-async function deleteAnnouncement(db, id) {
-  const clean = String(id || "").trim();
-  if (!/^[A-Za-z0-9_-]{4,64}$/.test(clean)) {
-    const err = new Error("Invalid announcement ID.");
-    err.plain = true;
-    throw err;
-  }
-  await db.collection("announcements").doc(clean).delete();
-  return { deleted: clean };
+async function deleteAnnouncement(db, payload) {
+  const ref = announcementRef(db, payload.id);
+  return db.runTransaction(async tx => {
+    const current = (await tx.get(ref)).data();
+    if (!current) throw fail("Announcement not found.");
+    checkVersion(current, payload);
+    tx.delete(ref);
+    return { deleted: ref.id };
+  });
 }
 
-async function sendAnnouncementPush(db, send, id, custom) {
-  const clean = String(id || "").trim();
-  if (!/^[A-Za-z0-9_-]{4,64}$/.test(clean)) {
-    const err = new Error("Invalid announcement ID.");
-    err.plain = true;
-    throw err;
-  }
-  const ref = db.collection("announcements").doc(clean);
-  const snap = await ref.get();
-  if (!snap.exists) {
-    const err = new Error("Announcement not found.");
-    err.plain = true;
-    throw err;
-  }
-  const a = snap.data() || {};
-  const pTitle = String((custom && custom.pushTitle) || "").trim().slice(0, 120) || a.title || "Daily Siege";
-  const flatBody = String(a.body || "").replace(/^[\s\-•*]+/gm, "").replace(/\s+/g, " ").trim();
-  const pBody = String((custom && custom.pushBody) || "").trim().slice(0, 300) || flatBody.slice(0, 220);
-  const res = await broadcastPush(db, send, { title: pTitle, body: pBody, tag: "ann-" + clean, link: "/" });
-  await ref.update({ pushSentAt: Date.now(), pushSentCount: res.sent || 0 });
-  return res;
+async function sendAnnouncementPush(db, send, payload) {
+  const ref = announcementRef(db, payload.id);
+  const notice = await db.runTransaction(async tx => {
+    const current = (await tx.get(ref)).data(), now = Date.now();
+    if (!current || current.status !== "published" || !current.active || current.pendingPush ||
+      (current.expiresAt && current.expiresAt <= now)) throw fail("Only a live, unexpired notice can send a push.");
+    checkVersion(current, payload);
+    const patch = { delivery: reservePush(current, now), updatedAt: now, version: (current.version || 0) + 1 };
+    tx.update(ref, patch);
+    return { ...current, ...patch };
+  });
+  return deliverPush(db, send, ref, notice);
 }
 
-module.exports = { ADMIN_EMAILS, isAdminAuth, listAllWars, getWarDetail, broadcastPush, listAnnouncements, saveAnnouncement, deleteAnnouncement, sendAnnouncementPush, publishDueAnnouncements };
+module.exports = { isAdminAuth, listAllWars, getWarDetail, checkWarAction, listAnnouncements, saveAnnouncement, deleteAnnouncement, sendAnnouncementPush, publishDueAnnouncements };

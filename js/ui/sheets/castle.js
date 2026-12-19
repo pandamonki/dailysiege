@@ -39,11 +39,15 @@ function heroItemsHTML(slots) {
 function castleSheet() {
   const tab = sheet.lobby ? "banner" : (sheet.tab || "recruit"), full = supplyFull(), ct = ctNow();
   let body = "";
-  if (tab === "recruit") { const pk = sheet.pick || "footman", pu = UNITS[pk], need = UNIT_TIER[pk], lk = ct < need, sCap = false;
+  if (tab === "recruit") { const pk = sheet.pick || "footman", pu = UNITS[pk], need = UNIT_TIER[pk], lk = ct < need;
+    const next = firstWavePlace(), nextWave = next && Number(next.split(":")[1]) + 1;
+    const redirect = full && waveUnlockCost() != null;
+    const buy = redirect ? `<button class="btn wax" data-act="waveshow">Full · See Wave ${wavesOpen() + 1} in Deploy · ${waveUnlockCost()}g</button>`
+      : `<button class="btn wax" data-act="buy" data-v="${pk}" ${dis(armyLocked() || lk || full || avail() < pu.cost)}>${lk ? `Needs a ${tierName(need)}` : full ? "Field and waves full" : `Recruit${fieldCount() === FIELD_MAX && nextWave ? " into Wave " + nextWave : ""} · ${pu.cost}g`}</button>`;
     body = `<p class="muted">Field <b>${fieldCount()}/${S.slots}</b> · ${S.owned.filter(u => placedAt(u.id)).length} placed · Waves <b>${garrisonCount()}/${garrisonCap()}</b></p>
     <div class="ugrid shopg">${Object.entries(UNITS).filter(([, u]) => !u.merc && !u.tower).map(([k, u]) => tile("upick", k, pk === k, spriteURL(k), u.name, { price: u.cost, lk: ct < UNIT_TIER[k] })).join("")}</div>
     ${udet(pu.name, pu.cost, `<p>${pu.note}</p><p>${IC.hp(pu.hp)} ${unitPower(pk, pu.atk)}</p>${typeInfo(UNIT_TYPES[pk], "u-" + pk)}${lk ? `<p class="muted">Needs a ${tierName(need)}.</p>` : ""}`)}
-    ${abar(`<button class="btn wax" data-act="buy" data-v="${pk}" ${dis(lk || full || sCap || avail() < pu.cost)}>${lk ? `Needs a ${tierName(need)}` : full ? (supplyV2Now() ? (wavesOpen() < WAVE_COUNT ? "Field full: unlock a wave" : "Field and waves full") : "Barracks and garrison full") : sCap ? `Siege limit ${SIEGE_MAX}` : `Recruit · ${pu.cost}g`}</button>`)}`; }
+    ${abar(buy)}`; }
   if (tab === "garrison") { // the Upgrades tab: pick a unit type, see Tier 1 and Tier 2 perks, and unlock them for every soldier of that type.
     S.unitUp = S.unitUp || {};
     const ownedCounts = {}; S.owned.forEach(o => { ownedCounts[o.type] = (ownedCounts[o.type] || 0) + 1; });
@@ -52,7 +56,7 @@ function castleSheet() {
     const lk = nx && ct < nx.tier, cnt = ownedCounts[uk] || 0;
     const perkRow = (n, d) => `<div class="irow"><b>T${n} · ${esc(d.name)}</b><b>${cur >= n ? "✓" : `${d.cost}g`}</b><small class="muted">${esc(d.desc)}</small></div>`;
     const det = udet(`${udef.name} · Tier ${cur}/2`, null, `<div class="lvrow">${pipRow(cur, 2)}<span class="muted">${cnt} owned · Applies to field and wave units.</span></div>${perkRow(1, t1)}${perkRow(2, t2)}${lk ? `<p class="muted">Needs a ${tierName(nx.tier)}.</p>` : ""}`);
-    const bar = nx ? `<button class="btn wax" data-act="unitup" data-v="${uk}" ${dis(lk || avail() < nx.cost)}>${lk ? `Needs a ${tierName(nx.tier)}` : `Upgrade to T${cur + 1}: ${esc(nx.name)} · ${nx.cost}g`}</button>` : `<button class="btn wax" disabled>Fully upgraded</button>`;
+    const bar = nx ? `<button class="btn wax" data-act="unitup" data-v="${uk}" ${dis(armyLocked() || lk || avail() < nx.cost)}>${lk ? `Needs a ${tierName(nx.tier)}` : `Upgrade to T${cur + 1}: ${esc(nx.name)} · ${nx.cost}g`}</button>` : `<button class="btn wax" disabled>Fully upgraded</button>`;
     body = `<div class="ugrid shopg trainl">${UNIT_UP_KEYS.map(k => { const lv = unitUpTier(S.unitUp, k), nd = lv < 2 ? unitUpDef(k, lv + 1) : null; return tile("upk", k, uk === k, spriteURL(k), UNITS[k].name, { pips: [lv, 2], lk: lv === 0 && ct < UNIT_TIER[k], price: nd && ct >= nd.tier ? nd.cost : null, tag: ownedCounts[k] ? ["d", `×${ownedCounts[k]}`] : null }); }).join("")}</div><div class="trainfoot">${det}${abar(bar)}</div>`; }
   if (tab === "deployment") body = deploymentTab();
   if (tab === "armoury") {
@@ -77,16 +81,11 @@ function castleSheet() {
     ${abar(nx ? `<button class="btn wax" data-act="${isDef ? "defend" : "gear"}" data-v="${selG}" ${dis(avail() < nx.cost || locked)}>${locked ? `Needs a ${tierName(need)}` : `${isDef ? "Build" : "Forge"} · ${nx.cost}g`}</button>${locked ? `<button class="btn" data-act="ctab" data-v="keep">Castle tab</button>` : ""}` : `<button class="btn wax" disabled>Fully upgraded</button>`)}`;
   }
   if (tab === "keep") {
-    const cur = CASTLE_TIERS[ct - 1], nx = CASTLE_TIERS[ct], ck = sheet.csel === "supply" ? "supply" : "castle", bedsFull = S.slots >= SLOT_MAX, hp = t => Math.round(BAL.castleHp * (1 + .25 * S.defences.walls) * t.hp);
-    let det, bar;
-    if (ck === "castle") { det = udet(`${cur.name} · tier ${ct}/3`, nx ? nx.cost : null, `<div class="lvrow">${pipRow(ct, 3)}</div>${cmpBox([["Castle HP", hp(cur)], ["Income a day", baseIncome(curDayNo()) + CASTLE_INCOME[ct - 1] + "g"]], nx && [["Castle HP", hp(nx)], ["Income a day", baseIncome(curDayNo()) + CASTLE_INCOME[ct] + "g"]], nx ? nx.name : "")}${nx ? `<p class="muted">${esc(nx.note)}</p>` : ""}`);
-      bar = nx ? `<button class="btn wax" data-act="castleup" ${dis(avail() < nx.cost)}>Upgrade to ${nx.name} · ${nx.cost}g</button>` : `<button class="btn wax" disabled>Fully upgraded</button>`; }
-    else if (supplyV2Now()) { const wo = wavesOpen(), wc = waveUnlockCost();
-      det = udet(`Reinforcements · ${wo}/${WAVE_COUNT} waves`, wc ?? null, `<div class="lvrow">${pipRow(wo, WAVE_COUNT)}<span class="muted">${FIELD_MAX} on the field</span></div><p class="muted">+${WAVE_SLOTS} wave slots and a free Footman.</p>`);
-      bar = wc != null ? `<button class="btn wax" data-act="wunlock" ${dis(avail() < wc)}>Unlock Wave ${wo + 1} · ${wc}g</button>` : `<button class="btn wax" disabled>All waves unlocked</button>`; }
-    else { det = udet(`Supply · ${S.slots}/${SLOT_MAX}`, bedsFull ? null : slotCost(S.slots), `<div class="lvrow">${pipRow(S.slots, SLOT_MAX)}<span class="muted">Each point of supply lets you field one more soldier</span></div>${cmpBox([["Supply", S.slots]], bedsFull ? null : [["Supply", S.slots + 1]])}`);
-      bar = `<button class="btn wax" data-act="slot" ${dis(bedsFull || avail() < slotCost(S.slots))}>${bedsFull ? `Supply maxed (${SLOT_MAX})` : `Raise supply to ${S.slots + 1} · ${slotCost(S.slots)}g`}</button>`; }
-    body = `<div class="ugrid two shopg">${tile("csel", "castle", ck === "castle", `icons/ui/castle${ct}.webp`, cur.name, { price: nx ? nx.cost : null, pips: [ct, 3] })}${supplyV2Now() ? tile("csel", "supply", ck === "supply", ART.wave, "Waves", { price: waveUnlockCost() ?? null, pips: [wavesOpen(), WAVE_COUNT] }) : tile("csel", "supply", ck === "supply", "icons/ui/supply.webp", "Supply", { price: bedsFull ? null : slotCost(S.slots), pips: [S.slots, SLOT_MAX] })}</div>${det}${abar(bar)}`;
+    const cur = CASTLE_TIERS[ct - 1], nx = CASTLE_TIERS[ct], hp = t => Math.round(BAL.castleHp * (1 + .25 * S.defences.walls) * t.hp);
+    const det = udet(`${cur.name} · tier ${ct}/3`, nx ? nx.cost : null, `<div class="lvrow">${pipRow(ct, 3)}</div>${cmpBox([["Castle HP", hp(cur)], ["Income a day", baseIncome(curDayNo()) + CASTLE_INCOME[ct - 1] + "g"]], nx && [["Castle HP", hp(nx)], ["Income a day", baseIncome(curDayNo()) + CASTLE_INCOME[ct] + "g"]], nx ? nx.name : "")}${nx ? `<p class="muted">${esc(nx.note)}</p>` : ""}`);
+    const bar = nx ? `<button class="btn wax" data-act="castleup" ${dis(avail() < nx.cost)}>Upgrade to ${nx.name} · ${nx.cost}g</button>` : `<button class="btn wax" disabled>Fully upgraded</button>`;
+    body = `<div class="dp-keep"><img alt="" src="icons/ui/castle${ct}.webp">${det}</div>
+      <button class="btn wood" data-act="waveshow">${waveUnlockCost() != null ? `See Wave ${wavesOpen() + 1} in Deploy · ${waveUnlockCost()}g` : "Manage waves in Deploy"} →</button>${abar(bar)}`;
   }
   if (tab === "shop") {
     const keys = Object.keys(ITEMS), pages = Math.ceil(keys.length / ISH_PAGE), ik = ITEMS[sheet.ish] ? sheet.ish : keys[0], it = ITEMS[ik];
@@ -139,7 +138,7 @@ function castleSheet() {
     body = `${caps}<div class="ugrid shopg">${trapKeys.map(k => tile("dsel", k, dk === k, trapImg(k), TRAPS[k].name, { price: TRAPS[k].cost })).join("")}${tile("dsel", "wall+", dk === "wall+", `icons/ui/wall${ct}.webp`, "Walls", { price: WALL_COST })}${twTile(1)}${twTile(2)}</div>${det}${abar(bar)}`;
   }
   if (sheet.lobby) return head(null, "Coat of arms", "Shown on your castle and banner all war") + `<div class="body">${body}<div class="row"><button class="btn wax" data-act="lobbydone">Done</button></div></div>`;
-  return head(null, sheet.grp === "army" ? "Army" : "Base", `Tier ${ct} ${tierName(ct)} · ${S.gold} gold in the treasury`) + `<div class="body">
+  return head(null, sheet.grp === "army" ? "Army" : "Base", `Tier ${ct} ${tierName(ct)} · ${S.gold} gold in the treasury`) + `<div class="body${tab === "deployment" ? " dp-body" : ""}">
     <div class="tabs scrolltabs compact${sheet.grp ? " three" : ""}">${[["recruit", "Recruit"], ["garrison", "Upgrades"], ["deployment", "Deploy"], ["keep", "Castle"], ["traps", "Defences"], ["armoury", "Armoury"]].filter(([k]) => (sheet.grp === "army" ? ["recruit", "garrison", "deployment"] : ["keep", "traps", "armoury"]).includes(k) || !sheet.grp).map(([k, l]) => `<button class="${tab === k ? "on" : ""}" data-act="ctab" data-v="${k}"><img class="tabi" alt="" src="icons/ui/${{ recruit: "recruit", garrison: "roster", deployment: "units", keep: "castle" + ct, traps: "defences", armoury: "armoury", shop: "shop" }[k]}.webp">${l}</button>`).join("")}</div>${body}</div>`;
 }
 function wallSheet(id) {

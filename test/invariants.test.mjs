@@ -323,6 +323,26 @@ test("locked waves: only unlocked waves deploy and spawn their free Footman", ()
   });
 });
 
+test("accepted formations cap starting soldiers, reject duplicate wave assignments and space simultaneous triggers", () => {
+  const r = JSON.parse(sim.run(`(() => {
+    const { plans, L } = ${WAR(0, 1)}, p = plans[0];
+    const unit = id => ({ kind: "unit", type: "footman", id });
+    const field = [...zoneFor(p.castle, L.N, L.castles, true)].slice(0, 7)
+      .map((key, i) => { const [r, c] = key.split(",").map(Number); return { ...unit("f" + i), r, c }; });
+    const waves = [["f0", "a", "b", "extra"], ["a", "c", "d"], [], ["e"]]
+      .map(ids => ({ when: "timer", at: 20, rush: false, units: ids.map(unit) }));
+    Object.assign(p, limitFormation([p.pieces.find(x => x.kind === "champ"), ...field], waves));
+    const result = runBattle(plans, 121, { N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true,
+      balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 1, fast: false });
+    return JSON.stringify({ field: p.pieces.filter(x => x.kind === "unit").length,
+      ids: p.waves.map(w => w.units.map(x => x.id)), times: result.events.filter(e => e.ty === "wave" && e.pid === p.pid).map(e => e.t) });
+  })()`));
+  assert.equal(r.field, 6);
+  assert.deepEqual(r.ids, [["a", "b"], ["c", "d"], []]);
+  assert.equal(r.times.length, 3, "the empty unlocked wave still sends its free Footman");
+  for (let i = 1; i < r.times.length; i++) assert.ok(r.times[i] - r.times[i - 1] >= 19.99, "20-second gap");
+});
+
 test("the rush box: only ticked waves rush out in an emergency; unticked waves still go by trigger or deadline", () => {
   const RUN = (g, d, off) => JSON.parse(sim.run(`(() => { const { plans, L } = ${WAR(g, d)}; plans.forEach(p => (p.waves = p.waves || [{}, {}, {}]).forEach((w, i) => { if (${JSON.stringify(off)}.includes(i)) w.rush = false; }));
     const res = runBattle(JSON.parse(JSON.stringify(plans)), 4242, { N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: ${d}, fast: false });

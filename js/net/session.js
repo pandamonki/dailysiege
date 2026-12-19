@@ -171,6 +171,7 @@ function stateGuard() {
   toast("Your saved army was restored."); try { render(); } catch (e) {} return true;
 }
 function queueSave(full) {
+  if (inLobby() && (LIVE.lobbyEdit || LIVE.registering)) return;
   if (inLobby()) { clearTimeout(saveTimer); saveTimer = setTimeout(async () => { saveTimer = null; if (stateGuard()) return; try { await myWrite(r => r.update({ state: S })); } catch (e) { toast("Couldn't save your choices. Check your connection."); } }, 500); return; }
   if (!isLive() || LIVE.readOnly || sealPending()) return;
   clearTimeout(saveTimer); saveTimer = null;

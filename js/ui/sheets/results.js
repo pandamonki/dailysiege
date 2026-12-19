@@ -76,5 +76,5 @@ function resultsSheet() {
 function deploySheet(key) {
   const up = unplaced();
   return head(null, "Deploy Here", "Choose who takes this ground") + `<div class="body"><div class="wares">
-    ${up.map(p => `<div class="ware"><img alt="" src="${pieceImg(p)}"><div class="nm"><span>${esc(pieceName(p))}</span></div><div class="ds">Waiting in the barracks</div><button class="btn small wood" data-act="deploy" data-v="${p}" data-k="${key}" ${dis()}>Place here</button></div>`).join("")}</div></div>`;
+    ${up.map(p => `<div class="ware"><img alt="" src="${pieceImg(p)}"><div class="nm"><span>${esc(pieceName(p))}</span></div><div class="ds">In reserve</div><button class="btn small wood" data-act="deploy" data-v="${p}" data-k="${key}" ${dis()}>Place here</button></div>`).join("")}</div></div>`;
 }

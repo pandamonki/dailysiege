@@ -1,0 +1,107 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import { ROOT } from "../tools/load-sim.mjs";
+
+function lobby({ started = false } = {}) {
+  const ids = ["rowan", "willow", "hazel", "fern", "sage"];
+  const players = Object.fromEntries(ids.map((id, i) => [id, { nick: id, joinedAt: i, fromWeek: i > 2 ? "2126-12-01" : "0000-00-00" }]));
+  const cfg = { host: "rowan", lobby: true, tz: "UTC", lockHour: 22, war: 3, maxPlayers: 4 };
+  if (started) Object.assign(cfg, { startDate: "2126-11-20", planDay: "2126-11-20", clockWar: 3 });
+  else { delete players.fern; delete players.sage; players.bot = { bot: true }; }
+  const LIVE = { uid: "rowan", config: cfg, players, db: { serverBattles: true } };
+  const DS = { gameId: "rowans-group", isHost: () => LIVE.uid === cfg.host, warAccounts: async () => ids.map(uid => ({ uid })) };
+  const g = { LIVE, DS, window: { DS }, sheet: null, MAX_LORDS: 12, DEFAULT_LORDS: 10, esc: String, head: (_, t) => t,
+    rosterFor: () => ids.slice(0, 3).filter(uid => !players[uid].left).map(uid => ({ ...players[uid], uid })),
+    lordLabel: p => p?.nick, nameOf: uid => uid, toast() {}, render() {}, liveChanged() {},
+    openSheet(type, extra) { g.sheet = { type, parentSheet: g.sheet, ...extra }; } };
+  vm.createContext(g);
+  for (const f of ["clock", "lobby"]) vm.runInContext(readFileSync(`${ROOT}/js/net/${f}.js`, "utf8"), g);
+  g.select = (warField, value) => g.warInput({ dataset: { warField }, value });
+  return g;
+}
+
+test("war setup keeps a changed hour through redraws and starts only with saved settings", async () => {
+  const g = lobby(), c = g.LIVE.config;
+  g.DS.saveWarSetup = (_, patch) => Object.assign(c, patch);
+  g.openWarPanel("schedule");
+  g.select("hour", "20");
+  assert.match(g.warPanelSheet(), /value="20" selected/);
+  assert.doesNotMatch(g.warPanelSheet(), /Review start/);
+  assert.equal(g.canCloseWarSheet(), false);
+  g.openWarPanel("start");
+  assert.equal(g.sheet.page, "schedule");
+  assert.equal(c.lockHour, 22);
+  await g.saveWarSetup();
+  assert.equal(c.lockHour, 20);
+  g.openWarPanel("start");
+  assert.match(g.warPanelSheet(), /Saved · 8pm UTC/);
+  c.lockHour = 21;
+  assert.match(g.warPanelSheet(), /Review expired/);
+  await g.saveWarSetup(true);
+  assert.equal(c.lobbyEnds, undefined);
+});
+
+test("a bot-filled lobby has room for people and a changed roster invalidates review", () => {
+  const g = lobby();
+  assert.equal(g.warSeats().free, 1);
+  assert.match(g.warSeatLabel(g.warSeats()), /1 bot can step aside/);
+  g.openWarPanel("start");
+  g.LIVE.players.guest = { nick: "Guest" };
+  assert.equal(g.warSeats().free, 0);
+  assert.equal(g.warPanelValid(g.sheet), false);
+});
+
+test("castle transfer preserves both chosen IDs across redraws and double taps", async () => {
+  const g = lobby({ started: true }), calls = [];
+  g.DS.reassignSeat = async (from, to) => { calls.push([from, to]); return true; };
+  g.openWarPanel("transfer");
+  await g.loadWarAccounts(g.sheet);
+  g.select("dsfrom", "hazel"); g.select("dsto", "sage");
+  assert.match(g.warPanelSheet(), /value="hazel" selected/);
+  assert.match(g.warPanelSheet(), /value="sage" selected/);
+  g.warReview("transfer");
+  assert.match(g.warPanelSheet(), /From hazel · hazel to sage · sage/);
+  g.sheet.parentSheet.dsfrom = "willow"; g.sheet.parentSheet.dsto = "fern";
+  await Promise.all([g.confirmWarAction(), g.confirmWarAction()]);
+  assert.deepEqual(calls, [["hazel", "sage"]]);
+});
+
+test("a castle review expires if the player, target, host or group changes", async () => {
+  for (const alter of [g => { g.LIVE.players.hazel.left = true; }, g => { g.LIVE.players.sage.fromWeek = "0000-00-00"; },
+    g => { g.DS.isHost = () => false; }, g => { g.DS.gameId = "other"; }, g => { g.LIVE.config.war++; }]) {
+    const g = lobby({ started: true });
+    g.DS.reassignSeat = () => assert.fail("must not transfer from a stale review");
+    g.openWarPanel("transfer");
+    await g.loadWarAccounts(g.sheet);
+    g.select("dsfrom", "hazel"); g.select("dsto", "sage");
+    g.warReview("transfer");
+    alter(g);
+    assert.match(g.warPanelSheet(), /Review expired/);
+    await g.confirmWarAction();
+  }
+});
+
+test("an invited account can recover a castle even when every seat is occupied", async () => {
+  const g = lobby({ started: true });
+  g.LIVE.config.maxPlayers = 3;
+  delete g.LIVE.players.sage;
+  assert.equal(g.warSeats().free, 0);
+  g.openWarPanel("transfer"); await g.loadWarAccounts(g.sheet);
+  assert.ok(g.transferOptions(g.sheet).to.includes("sage"));
+  assert.match(g.warPanelSheet(), /Invited account · sage/);
+});
+
+test("group deletion needs the exact group ID on a fresh review", async () => {
+  const g = lobby(); let deleted = 0;
+  g.DS.deleteWar = () => deleted++;
+  g.openWarPanel("life"); g.warReview("delete");
+  g.sheet.typed = "wrong";
+  await g.confirmWarAction();
+  assert.equal(deleted, 0);
+  g.sheet.typed = g.DS.gameId;
+  await g.confirmWarAction();
+  assert.equal(deleted, 1);
+});
+

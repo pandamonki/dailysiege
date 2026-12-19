@@ -2,20 +2,27 @@
 // right at the top of the page body. One place for all the wording, so the pages stay consistent.
 
 const HELP = {
-  recruit: ["Recruit", "Buy soldiers with gold. Higher castle tiers unlock stronger types. Up to 6 start on the map; extras fill your unlocked reinforcement waves. Soldiers are permanent for the war and start every battle at full health."],
+  menu: ["Menu", "Open the current war for players, invitations and host controls. Use Your wars to switch groups. Practice is a separate game against bots."],
+  settings: ["Settings", "Manage your account and sound here. Mute all also changes the sound button on the title and map. Device alerts apply to this device. If removal is pending, open Device alerts and retry."],
+  support: ["Help & feedback", "Read How to play or take the Tutorial wizard tour. Post ideas and problems in Feedback. Diagnostics include your private army and orders, so share them privately."],
+  game: ["Playing with friends", "Join a group by code or invitation link, then finish registration to get a seat. Other players see both names. Heroes stay secret until registration closes. Open My lord to edit before then."],
+  host: ["Host controls", "Set the battle time and seats before starting. Save changes, then use Review start to check the roster and schedule. Starting closes registration immediately. During play, use Schedule to adjust the battle time."],
+  admin: ["Site administration", "Inspect the host, group ID and war number before acting. Announcements reach all groups. Review the delivery time and channels before publishing. A push cannot be recalled."],
+  recruit: ["Recruit", "Soldiers stay with you all war and start each battle at full health. Higher castle tiers unlock stronger types. Field and reserve share 6 places. Extra recruits fill the first unlocked wave with room. Open Deploy to buy another wave."],
   garrison: ["Upgrades", [
     ["Unit upgrades", "Unlock Tier 1 and Tier 2 tactical perks for each unit type. Every upgrade applies to all soldiers of that type on the field and in reinforcement waves (including free wave Footmen)."],
     ["Selling", "Sell individual soldiers from the Deploy tab or the map unit strip (with confirmation). Your unit-type upgrades are kept."],
   ]],
-  deployment: ["Deployment", [
-    ["Moving soldiers", "Swipe to scroll. Tap a soldier and then a destination, or hold a soldier to drag it."],
-    ["Field & guard", "Up to 6 soldiers start on the map, including the one you can assign to guard the castle. Select that guard and tap Attack to return them to the attacking force."],
-    ["Waves", "Unlock up to 3 waves (60, 100, 150 gold), each adding 3 slots and a free Footman. Each wave leaves on its trigger or deadline (1:30, 3:00, 4:30), clears nearby enemies, then joins your Front."],
-    ["Emergency rush", "Ticked waves rush out when your castle drops below 75%, 50%, or 25% health. Every wave waits at least 20 seconds after the last."],
+  deployment: ["Deploy", [
+    ["Field and reserve", "You have 6 places in total. Reserve soldiers sit out. Tap a soldier, then a destination, or hold and drag. Swipe to scroll. Tap another soldier to review a swap."],
+    ["Guard", "Guard tiles defend home. Assign guard keeps one extra Front soldier at home, excluding siege engines. Use Move to Front to preview the change. Your castle also has a free guard."],
+    ["Waves", "Unlock waves here for 60, 100 and 150 gold. Each takes 3 recruits and sends a free Footman even when empty. Waves defend home first, then join the Front."],
+    ["Send when", "Open a wave to choose an event, an earlier timer or Fallback only. Fallbacks are 1:30, 3:00 and 4:30. Any wave can leave first. Reset timing keeps your Rush setting."],
+    ["Rush", "Below 75%, 50% and 25% castle health, the next eligible wave can leave early. Earlier departures count. Waves always leave at least 20 seconds apart, even at fallback."],
   ]],
   keep: ["Castle", [
     ["Castle tiers", "Upgrade to Fortress (100g) and Citadel (200g) for more health, income and stronger units, gear and towers. Fire Towers deal 4× damage to siege engines."],
-    ["Waves", "Unlock reinforcement waves one by one (60, 100, 150g). Each adds 3 soldier slots and a free Footman."],
+    ["Waves", "Follow the link to Army → Deploy to review and buy the next wave. Each adds 3 soldier places and a free Footman."],
   ]],
   traps: ["Defences", [
     ["Traps (max 4)", "Permanent — buy once and each fires once every battle. Move or sell them from the map."],
@@ -23,7 +30,7 @@ const HELP = {
     ["Towers (max 2)", "Upgrade Archer Tower Lv1 → Lv2 → one of five Lv3 towers. Compare stats before upgrading. Can't be moved (sell and rebuy)."],
   ]],
   armoury: ["Armoury", "Forge permanent upgrades for the week: weapon and armour for soldiers, a charm for your hero, plus castle bastion and tower. Higher tiers need a Fortress or Citadel."],
-  banner: ["Coat of arms", "Design the banner that flies over your castle and appears in replays and standings. Set on Day 1 for the whole week."],
+  banner: ["Coat of arms", "Design the banner that flies over your castle and appears in replays and standings. Choose it during registration or change it on your first day."],
   shop: ["Shop", [
     ["Equipment", "Carry up to 6 items. Purchases from this planning phase refund in full. Older items sell for half price."],
     ["Gifts", "Take 60 gold instead if all six slots are full or you already own every item on offer."],
@@ -39,7 +46,7 @@ const HELP = {
   ]],
   rhero: ["Rival hero", "Abilities and items scouted from yesterday's battle. Use it to counter their build."],
   strategyZones: ["Strategy", [
-    ["Zones", "Placement sets each fighter's job: Guard tiles around your castle defend home; the Front marches on your targets. Map expansion keeps each job where space permits. Waves join the Front."],
+    ["Zones", "Guard tiles defend home. The Front marches on your targets, except for a soldier assigned to guard in Deploy. Waves defend home first, then join the Front."],
     ["Targets", "Pick 1 to 3 targets in order (confirm or update each day). After them, your Front targets the lord above you. Compact scouting tags show who hit you yesterday, their build style, and direct Neighbours. ♛ marks bounty gold on the top three, KING marks the overall leader across wars, and BRONSON marks whoever is currently last this week."],
     ["Front plan", "Choose Assault, Siege, Hero hunt, or Hold the hill (holds the centre until 3:00, then marches on your target). Your Front sticks tightly to its plan and chosen target instead of chasing passing third-party armies. Holding the hill longest scores 1 point. Side neighbours and allied flanks are marched directly; others through the middle."],
     ["Surround slow", "When 2 melee attackers surround a fighter, they slow it by 30%; 3 or more slow it by 50% (marked with a dashed orange ring and Pinned! callout)."],
@@ -59,20 +66,20 @@ const HELP = {
   ]],
   contracts: ["Contracts", [
     ["Daily contracts", "Pick one of three contracts (easy, hard, or rival) for bonus points and gold."],
-    ["Daily twist", "Each day's battlefield modifier is shown below. Tap the ! Today button on the map for the twist, alliance news, and quick links."],
+    ["Daily twist", "Each day's battlefield modifier is shown below. Tap the ! above the map for the Daily Noticeboard, alliance news and shortcuts."],
   ]],
   rituals: ["Rituals", [
-    ["Ultimate", "Arm your hero's ultimate for tonight (once per battle, 1-day rest). It fires automatically when an enemy hero or 4+ enemies are in reach, or any enemy in sudden death."],
+    ["Ultimate", "Arm your hero's ultimate for tonight. It casts automatically when the right moment comes for that skill, then rests for a day."],
     ["Weekly ritual", "Choose one army-wide blessing to use once per war week, lasting a single battle."],
   ]],
-  seal: ["Seal your orders", "Review the checklist and tap any item to fix it. Check your targets, arm your ultimate or ritual, or tap Rehearse to run a test battle against yesterday's rival armies, then press the seal. You can draft changes until lock."],
-  sealed: ["Orders sealed", "Your orders are saved for dusk. Edit and seal again to replace them. If you miss a day, your army orders carry over. Bets, rituals, bids and ultimate plans last one battle."],
+  seal: ["Seal your orders", "Place your hero, fix formation problems and confirm eligible targets. Reserve soldiers sit out. Use each row’s button to make changes, then Back to review. Rehearse from the map before sealing. Press the seal and wait for confirmation."],
+  sealed: ["Orders sealed", "Choose Draft new orders to edit before lock. In a friends war your last seal stands until you seal again. Army and targets carry over. Bets, bids, contracts, rituals, ultimate plans and orders to leave or betray last one battle."],
   uorder: ["Unit orders", "Legacy battle setting. In current wars, placement on the map sets Guard vs Front."],
   rival: ["Rival castle", "Intel from yesterday's battle. Scout their army and hero from replays to plan your attack or alliance."],
-  unit: ["Soldier", "Inspect stats, upgrade, move on the map, send back to barracks, or dismiss. Soldiers bought this planning phase refund in full; older soldiers sell for 25%."],
+  unit: ["Soldier", "Use Army → Deploy to place, swap or reserve soldiers. Select a soldier and open More for upgrades or resale. Soldiers bought today refund in full. Older soldiers sell for 25%."],
   trap: ["Trap", "Permanent trap that fires once every battle. Move it or sell it for half price from the map."],
   wall: ["Wall", "Blocks everyone — enemies chop through or walk around, and your units route around gaps. Diagonally adjacent walls auto-connect and seal corners. Siege engines smash straight through. Turn or sell (100% refund same day, 50% later); rebuilds free each day."],
-  wars: ["Your wars", "Play multiple wars at once, each on its own schedule. Tap Open to switch, paste an invite link to join, or host a new war."],
+  wars: ["Your wars", "Select a group and confirm Open group to switch on this device. Other wars keep running. Preview an invitation by code or link before joining, or create a group of your own."],
   camp: ["Tavern", [
     ["Betting", "Bet in 25g steps on the winner or the first lord knocked out. Bets last one battle. Day 1 pays 2.5×. Map seat order breaks ties on points. Odds scale by rank — top-3 favourites pay 1.4×, 1.5×, and 1.6×, 4th pays 2.0×, and underdogs scale up to 6.0×. All wagers are revealed publicly at the start of the battle replay, and winning payouts are paid at the end."],
     ["Mercenaries", "From Day 4 onward, mercenaries drawn by your battles and bloodshed arrive at the tavern. Place a sealed bid on one band per day; the highest bidder hires them for tonight's battle."],
@@ -86,16 +93,17 @@ const HELP = {
   day: ["The war", "Seven daily battles. Each day you spend gold, place your army, and seal your orders before the countdown ends. Use Reset plan on the bottom right of the map to revert all changes made this planning phase. Hosts can also open extra seats (up to 12) mid-war with bots that friends can take over at the war's average level and gold."],
   board: ["Leaderboard", [
     ["Placement", "1 point per place (last scores 1, 1st scores one per lord) plus 1 for winning."],
-    ["Bonuses", "+1 for longest hill hold, +2 per ally betrayed whose bomb goes off, plus contracts (+1, +2, or +3). Days 5–7 count 1.5× on placement and hill. Hero kills and castles razed pay bonus gold instead of points."],
+    ["Bonuses", "+1 for longest hill hold. Each betrayed ally knocked out scores +2 plus 1 per prior day allied. Contracts give +1, +2, or +3. Days 5–7 count 1.5× on placement and hill. Hero kills and castles razed pay bonus gold instead of points."],
   ]],
   report: ["Battle report", "See standings, kills, damage and builds. Watch and Highlights use the original orders and battlefield, including in practice."],
   results: ["Recap", "Battle gold includes contracts and bets. Tomorrow’s income also counts base pay, castle income, catch-up gold, dowries and successful hires."],
-  deploy: ["Deploy here", "Pick a reserve soldier to place on this tile."],
+  deploy: ["Deploy here", "Choose a reserve soldier for this tile. Anyone left in reserve uses a field place and sits out."],
   spells: ["Spell book", "Every ability for every hero class with its recharge time. Useful for comparing classes or scouting rivals."],
 };
 function helpFor(s) {
   if (!s) return null;
   const t = s.type;
+  if (t === "warpanel" && s.page === "host") return HELP.host;
   if (t === "castle") { const tab = s.lobby ? "banner" : (s.tab || "recruit"); return HELP[tab] || null; }
   if (t === "orders") { const tab = ["strategy", "tactics", "alliances", "rituals", "contracts"].includes(s.tab) ? s.tab : (s.grp === "alli" ? "alliances" : "strategy"); return HELP[tab === "strategy" && typeof zoneV1Now === "function" && zoneV1Now() ? "strategyZones" : tab]; }
   if (t === "seal") return HELP[typeof S !== "undefined" && S && S.locked ? "sealed" : "seal"];
