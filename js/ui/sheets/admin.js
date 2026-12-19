@@ -241,7 +241,8 @@ document.addEventListener("keydown", e => {
   }
 });
 function admBtn(label, act, v = "", cls = "", k = "", disabled = false) {
-  return `<button type="button" class="btn small ${cls}" data-act="${act}" data-v="${esc(v)}" data-k="${esc(k)}"${disabled || sheet.saving ? " disabled" : ""}>${esc(label)}</button>`;
+  const pressed = act === "admpanel" ? sheet.panel === v : act === "admfilter" ? sheet.data.filter === v : null;
+  return `<button type="button" class="btn small ${cls}" data-act="${act}" data-v="${esc(v)}" data-k="${esc(k)}"${pressed == null ? "" : ` aria-pressed="${pressed}"`}${disabled || sheet.saving ? " disabled" : ""}>${esc(label)}</button>`;
 }
 const admRow = (...buttons) => `<div class="row adm-aacts">${buttons.join("")}</div>`;
 const admKV = (key, value) => `<div class="adm-kv"><span>${key}</span><b>${esc(String(value))}</b></div>`;
@@ -272,7 +273,7 @@ function admWarMeta(w) {
 }
 function admWarDetail(data) {
   const w = data.war, panel = sheet.panel;
-  const tabs = `<div class="adm-grid">${Object.entries({ overview: "Overview", players: "Players", battles: "Battles", actions: "Admin actions" }).map(([k, label]) => admBtn(label, "admpanel", k, k === panel ? "wax" : "")).join("")}</div>`;
+  const tabs = `<div class="adm-grid">${Object.entries({ overview: "Overview", players: "Players", battles: "Battles", actions: "Admin actions" }).map(([k, label]) => admBtn(label, "admpanel", k)).join("")}</div>`;
   let body;
   if (panel === "players") {
     body = `<p class="muted">War ${w.war} standings · Points, then wins</p>
@@ -316,7 +317,7 @@ function adminDelivery(a) {
 const admAudience = a => (a.showPopup || a.inPatchNotes ? "All groups" : "") +
   ((a.sendPush || a.wantPush || a.delivery) ? (a.showPopup || a.inPatchNotes ? " · " : "") + "All registered devices" : "");
 function admQueue(data) {
-  const tabs = `<div class="adm-grid">${Object.entries(ADM_FILTERS).map(([key, label]) => admBtn(`${label} (${data.counts[key] || 0})`, "admfilter", key, data.filter === key ? "wax" : "")).join("")}</div>`;
+  const tabs = `<div class="adm-grid">${Object.entries(ADM_FILTERS).map(([key, label]) => admBtn(`${label} (${data.counts[key] || 0})`, "admfilter", key)).join("")}</div>`;
   const cards = data.announcements.map(a => {
     const action = (label, op) => admBtn(label, "admreview", a.id, "", op);
     const edit = admBtn("Edit", "admeditann", a.id, "wood");

@@ -42,7 +42,7 @@ function castleSheet() {
   if (tab === "recruit") { const pk = sheet.pick || "footman", pu = UNITS[pk], need = UNIT_TIER[pk], lk = ct < need;
     const next = firstWavePlace(), nextWave = next && Number(next.split(":")[1]) + 1;
     const redirect = full && waveUnlockCost() != null;
-    const buy = redirect ? `<button class="btn wax" data-act="waveshow">Full · See Wave ${wavesOpen() + 1} in Deploy · ${waveUnlockCost()}g</button>`
+    const buy = redirect ? `<button class="btn wax" data-act="waveshow">Full · See Wave&nbsp;${wavesOpen() + 1} in Deploy · ${waveUnlockCost()}g</button>`
       : `<button class="btn wax" data-act="buy" data-v="${pk}" ${dis(armyLocked() || lk || full || avail() < pu.cost)}>${lk ? `Needs a ${tierName(need)}` : full ? "Field and waves full" : `Recruit${fieldCount() === FIELD_MAX && nextWave ? " into Wave " + nextWave : ""} · ${pu.cost}g`}</button>`;
     body = `<p class="muted">Field <b>${fieldCount()}/${S.slots}</b> · ${S.owned.filter(u => placedAt(u.id)).length} placed · Waves <b>${garrisonCount()}/${garrisonCap()}</b></p>
     <div class="ugrid shopg">${Object.entries(UNITS).filter(([, u]) => !u.merc && !u.tower).map(([k, u]) => tile("upick", k, pk === k, spriteURL(k), u.name, { price: u.cost, lk: ct < UNIT_TIER[k] })).join("")}</div>
@@ -85,7 +85,7 @@ function castleSheet() {
     const det = udet(`${cur.name} · tier ${ct}/3`, nx ? nx.cost : null, `<div class="lvrow">${pipRow(ct, 3)}</div>${cmpBox([["Castle HP", hp(cur)], ["Income a day", baseIncome(curDayNo()) + CASTLE_INCOME[ct - 1] + "g"]], nx && [["Castle HP", hp(nx)], ["Income a day", baseIncome(curDayNo()) + CASTLE_INCOME[ct] + "g"]], nx ? nx.name : "")}${nx ? `<p class="muted">${esc(nx.note)}</p>` : ""}`);
     const bar = nx ? `<button class="btn wax" data-act="castleup" ${dis(avail() < nx.cost)}>Upgrade to ${nx.name} · ${nx.cost}g</button>` : `<button class="btn wax" disabled>Fully upgraded</button>`;
     body = `<div class="dp-keep"><img alt="" src="icons/ui/castle${ct}.webp">${det}</div>
-      <button class="btn wood" data-act="waveshow">${waveUnlockCost() != null ? `See Wave ${wavesOpen() + 1} in Deploy · ${waveUnlockCost()}g` : "Manage waves in Deploy"} →</button>${abar(bar)}`;
+      <button class="btn wood" data-act="waveshow">${waveUnlockCost() != null ? `See Wave&nbsp;${wavesOpen() + 1} in Deploy · ${waveUnlockCost()}g` : "Manage waves in Deploy"} →</button>${abar(bar)}`;
   }
   if (tab === "shop") {
     const keys = Object.keys(ITEMS), pages = Math.ceil(keys.length / ISH_PAGE), ik = ITEMS[sheet.ish] ? sheet.ish : keys[0], it = ITEMS[ik];

@@ -728,7 +728,7 @@ h3 .cnt { font: 700 13px/1 var(--f-body); font-style: normal; color: var(--parch
 .checks2 li i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 700 12px/1 var(--f-body); font-style: normal; color: #fff; background: rgba(62,39,20,.3); }
 .checks2 li.c-ok i { background: var(--verdant); } .checks2 li.c-warn { background: rgba(201,150,47,.16); } .checks2 li.c-warn i { background: #c9862f; }
 .checks2 li.c-need { background: rgba(179,38,30,.12); } .checks2 li.c-need i { background: var(--wax); } .checks2 li.c-info { color: var(--ink-soft); }
-.checks2 .btn.small { padding: 4px 10px; }
+.checks2 .btn.small { padding: 7px 17px; }
 .ritcard { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; align-items: center; padding: 7px 9px; margin: 5px 0; border-radius: 12px; border: 1.5px solid var(--line-strong); background: var(--parchment-card); width: 100%; text-align: left; font: inherit; color: var(--ink); box-shadow: 0 1px 3px rgba(53, 32, 16, .08); }
 .ritcard.btnlike { cursor: pointer; } .ritcard.on { border-color: var(--gold); background: rgba(214, 164, 60, .2); box-shadow: 0 0 0 1.5px rgba(214, 164, 60, .35); } .ritcard.off { opacity: .6; } .ritcard:disabled { cursor: default; }
 .ritart { width: 48px; height: 48px; border-radius: 8px; border: 2px solid var(--wood-dark); object-fit: cover; display: block; }
@@ -820,21 +820,17 @@ h3 .cnt { font: 700 13px/1 var(--f-body); font-style: normal; color: var(--parch
 .warlinks { display: grid; gap: 7px; min-width: 0; overflow-wrap: anywhere; }
 .warlink {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
-  color: var(--ink); font: inherit; text-align: left; cursor: pointer; padding: 10px 12px;
-  border: 1.5px solid rgba(83, 48, 20, .38); border-radius: 10px; min-height: 48px;
-  background: linear-gradient(#fffbedad, #fff4d553); box-shadow: inset 0 1px #fff8e8, 0 1px 1px #66371117;
+  min-width: 0; min-height: 48px; padding-block: 12px; text-align: left; white-space: normal;
 }
 .warlink > span:first-child { min-width: 0; overflow-wrap: anywhere; }
-.warlink > span:last-child { font: 700 22px/1 var(--f-body); color: var(--wax); }
+.warlink > span:last-child { font: 700 22px/1 var(--f-body); color: var(--gold-hi); }
 .warlink b, .warlink small { display: block; }
-.warlink b { font: 700 16.5px/1.2 var(--f-body); }
-.warlink small { margin-top: 3px; color: var(--ink-soft); font-size: 13px; line-height: 1.2; }
-.warlink.primary { border-color: #95652c; background: linear-gradient(#ffecba, #f7d890); }
-.warlink.risk { border-color: rgba(131, 38, 21, .44); color: var(--wax); background: rgba(174, 43, 30, .06); }
-.warlink:active { transform: translateY(1px); box-shadow: inset 0 1px 4px #49280936; }
+.warlink b { font: 700 16.5px/1.2 var(--f-display); }
+.warlink small { margin-top: 3px; color: #fff0d7; font-size: 13px; font-weight: 400; line-height: 1.2; }
+.warlink.primary b, .warlink.review-start b { color: var(--gold-hi); }
 .warfield { display: grid; gap: 5px; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
 .warfield input, .warfield select { width: 100%; min-width: 0; max-width: 100%; min-height: 44px; font-size: 16px; color: var(--ink); background-color: #fffaeb; }
-.warbody .btn, #lobby .warheading .btn { white-space: normal; min-height: 44px; }
+.warbody .btn, #lobby .btn { white-space: normal; min-height: 44px; }
 #lobby .warreg { flex-wrap: wrap; }
 #lobby .warreg .btn.big { min-width: min(100%, 175px); }
 .fg-top { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

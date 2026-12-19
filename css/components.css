@@ -99,6 +99,8 @@ body.pv #lobby { padding-top: calc(env(safe-area-inset-top, 0px) + 52px); }
 .adm-site .adm-chk { min-height: 44px; font-size: 15px; }
 .adm-site .adm-chk input { flex: 0 0 auto; width: 20px; height: 20px; }
 .adm-site .btn.small { min-height: 44px; max-width: 100%; white-space: normal; }
+.adm-grid .btn[aria-pressed=true] { color: var(--gold-hi); box-shadow: 0 0 0 2px var(--gold-dark), var(--shadow-sm); }
+.adm-grid .btn[aria-pressed=true]::before { content: "✓ "; }
 .adm-site .adm-aacts { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
 .adm-site .adm-wlist, .adm-site .adm-alist, .adm-site .adm-plist { grid-template-columns: minmax(0, 1fr); }
 .adm-site .adm-wcard, .adm-site .adm-acard { padding: 12px; }

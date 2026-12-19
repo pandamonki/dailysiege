@@ -31,6 +31,11 @@ for (const name of engines) {
   const js = (fn, arg) => page.evaluate(fn, arg);
   const sheetOpen = () => js(() => !document.getElementById("sheet").hidden);
   const tap = async sel => { const el = page.locator(sel).first(); await el.waitFor({ state: "visible", timeout: 5000 }); await el.click(); await page.waitForTimeout(120); };
+  const checkWaxButtons = async selector => {
+    const result = await page.locator(selector).evaluateAll(buttons => buttons.length && buttons.every(button =>
+      getComputedStyle(button).borderImageSource.includes("btn_wax") && button.scrollWidth <= button.clientWidth + 1));
+    if (!result) throw new Error("missing wax artwork or clipped button in " + selector);
+  };
   const closeAll = async () => { for (let i = 0; i < 10 && await sheetOpen(); i++) { const x = page.locator('#sheet [data-act="close"]:visible').first(); if (await x.count()) await x.click(); else await js(() => { sheet = null; render(); }); await page.waitForTimeout(120); } };
   const tapTile = async (r, q) => { // centre the camera on a tile, then tap it like a finger would
     const pt = await js(([r, q]) => { camTarget = null; cam.z = 1.3; cam.x = (q + .5) * ts - innerWidth / 2 / cam.z; cam.y = (r + .5) * ts - 260 / cam.z; clampCam(); render(); const rc = document.getElementById("map").getBoundingClientRect(); return [rc.left + ((q + .5) * ts - cam.x) * cam.z, rc.top + ((r + .5) * ts - cam.y) * cam.z]; }, [r, q]);
@@ -57,6 +62,7 @@ for (const name of engines) {
     await tap('#chips [data-act="open"][data-v="menu"]');
     await tap('#sheet [data-v="settings"]');
     if (!(await js(() => sheet.type === "settings" && !document.querySelector('#paper [data-v="wars"]')))) throw new Error("wrong settings");
+    await checkWaxButtons("#sheet .way-settings .btn");
     await tap('#sheet [data-act="audiomute"]');
     await js(() => { const volume = document.getElementById("mvol"); volume.value = "45"; volume.dispatchEvent(new Event("input", { bubbles: true })); });
     if (!(await js(() => !MUSIC.get().muted && document.querySelector('#sheet [data-act="audiomute"]').textContent === "Mute all"))) throw new Error("mute toggle out of sync");
@@ -134,6 +140,7 @@ for (const name of engines) {
       const field = name => page.locator('#sheet [data-adm-input="' + name + '"]');
       await tap('#chips [data-act="open"][data-v="menu"]');
       await act("open", "admin");
+      await checkWaxButtons("#sheet .way-link");
       await act("admtab", "wars");
       await act("admwar", "groupB");
       await act("admpanel", "actions");
@@ -144,6 +151,7 @@ for (const name of engines) {
       await act("admback");
       await act("admback");
       await act("admtab", "notifs");
+      if (await page.locator('#sheet [data-act="admfilter"][aria-pressed="true"][data-v="draft"]').count() !== 1) throw new Error("selected draft filter is missing");
       if (await page.locator('#sheet [data-k="push"], #sheet [data-act="admsaveann"]').count()) throw new Error("a draft offered immediate delivery");
       await act("admeditann", "noticeA");
       await field("title").fill("Towers arrive Friday");
@@ -154,6 +162,7 @@ for (const name of engines) {
       await tap('#sheet [data-adm-check="sendPush"]');
       await field("pushBody").fill("See the new towers");
       await act("admstep");
+      await checkWaxButtons("#sheet .adm-site .btn");
       const review = await page.locator("#sheet").innerText();
       if (!review.includes("Towers arrive Friday") || !review.includes("See the new towers") || !review.includes("all registered devices") ||
         (await page.locator('#sheet [data-act="admsaveann"]').textContent()) !== "Schedule") throw new Error("review does not match the scheduled push");
@@ -267,6 +276,7 @@ for (const name of engines) {
       await tap('#sheet [data-act="wunlock"]');
       if (await js(() => sheet.pick !== "bowman" || sheet.tab !== "recruit" || S.gold !== 940)) throw new Error("lost the recruit choice");
       await tap('#sheet [data-act="ctab"][data-v="deployment"]');
+      await checkWaxButtons("#sheet .dp-wave-head, #sheet .dp-locked.next");
       if (!/0\/3.*free Footman/.test(await page.locator("#sheet .dp-wave-head").innerText())) throw new Error("empty wave lost its free Footman");
       for (const wave of [1, 2]) {
         await tap(`#sheet [data-act="wreview"][data-k="${wave}"]`);
@@ -557,6 +567,7 @@ for (const name of engines) {
   await step("Seal reviews the plan and returns from a single editor", async () => {
     await closeAll(); await tap('.sealbar[data-v="seal"]');
     if (await page.locator('#sheet [data-act="testskip"], #sheet [data-act="ultarm"], #sheet [data-act="lmove"]').count()) throw new Error("second editor in Seal");
+    await checkWaxButtons("#sheet .checks2 .btn");
     await tap('#sheet [data-act="sealgo"][data-v="rituals"]');
     if (!(await js(() => sheet.type === "orders" && sheet.tab === "rituals"))) throw new Error("did not reach Rituals");
     await tap('#sheet [data-act="menuback"]');
@@ -701,6 +712,7 @@ for (const name of engines) {
       if (hall.querySelector("#lobbyautostart") || !hall.innerText.includes("Auto-advance on")) throw new Error("guests must see the rule without host controls");
       LIVE.isOwner = true; renderLobby();
     });
+    await checkWaxButtons("#lobby .warlink");
     await tap('#lobby [data-act="waropen"][data-v="host"]');
     await tap('#sheet [data-act="waropen"][data-v="schedule"]');
     if (!await control.isChecked()) throw new Error("Muster Hall did not show the saved setting");

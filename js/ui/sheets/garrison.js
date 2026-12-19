@@ -55,7 +55,7 @@ function wavePicker(w, i) {
 function lockedWave(i) {
   const next = i === wavesOpen(), cost = waveUnlockCost(), label = `Wave ${i + 1}`;
   if (!next || armyLocked()) return `<div class="dp-locked"><b>${label}</b><span>${next ? `Locked · ${cost}g` : `Unlock Wave ${i} first`}</span></div>`;
-  if (sheet.unlock !== i) return `<button class="dp-locked next" data-act="wreview" data-k="${i}"><b>${label}</b><span>Unlock · ${cost}g ›</span></button>`;
+  if (sheet.unlock !== i) return `<button class="btn dp-locked next" data-act="wreview" data-k="${i}"><b>${label}</b><span>Unlock · ${cost}g ›</span></button>`;
   const short = cost - avail();
   return `<div class="dp-wave dp-confirm" tabindex="-1">
     <b>Unlock ${label} for ${cost}g?</b>
@@ -68,7 +68,7 @@ function garrisonWaveHTML(w, i, selected) {
   const deadline = WAVE_FORCE_AT[i], open = sheet.wave === i;
   const trigger = w.when !== "timer" ? waveEvent(w.when) : w.at < deadline ? "At " + waveTime(w.at) : null;
   return `<div class="dp-wave${open ? " expanded" : ""}" data-wave="${i}" tabindex="-1">
-    <button class="dp-wave-head" data-act="wexpand" data-k="${i}" data-drop="row:${i}" aria-expanded="${open}">
+    <button class="btn dp-wave-head" data-act="wexpand" data-k="${i}" data-drop="row:${i}" aria-expanded="${open}">
       <b>Wave ${i + 1}</b><span>${w.slots.filter(Boolean).length}/${WAVE_SLOTS} + free Footman</span><span>Rush ${w.rush ? "on" : "off"}</span>
       <small>${trigger ? trigger + " " : ""}<strong>${trigger ? "or " : "At "}${waveTime(deadline)}</strong></small></button>
     ${open ? `<div class="dp-wave-edit">

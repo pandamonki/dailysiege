@@ -32,38 +32,26 @@
 .pop-list { display: grid; gap: 10px; padding: 14px 16px 18px; }
 .sheet .body .pop-list { padding: 0; }
 .way-link {
-  display: flex; align-items: center; gap: 11px; padding: 9px 11px; min-height: 60px;
-  width: 100%; text-align: left; color: var(--ink); background: linear-gradient(#fff6df, #f1dfb8);
-  border: 1px solid #af905e; border-radius: 8px; box-shadow: 0 2px 2px #4a250e26;
+  display: flex; align-items: center; gap: 10px; padding: 12px 22px; min-height: 60px;
+  width: 100%; min-width: 0; text-align: left; white-space: normal;
 }
 .way-link .ui { width: 36px; height: 36px; border-radius: 5px; flex: none; }
 .way-link > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .way-link b { display: block; font: 700 17px/1.15 var(--f-display); }
-.way-link small { display: block; font: 13px/1.28 var(--f-ui); margin-top: 3px; color: #66492c; }
+.way-link small { display: block; font: 13px/1.28 var(--f-ui); margin-top: 3px; color: #fff0d7; }
 .way-link::after { content: "›"; font: 24px/1 var(--f-display); }
-.way-link:active { transform: translateY(1px); }
 .way-settings .spread { overflow-wrap: anywhere; }
 .way-settings .sndrow { min-height: 44px; }
-/* Use quieter secondary actions inside the task sheets. The main menu keeps its wax buttons. */
-.sheet .way-settings .btn, .sheet .warbody .btn, .sheet .adm-site .btn, .sheet .dp-board .btn, .sheet .checks2 .btn { min-height: 44px; }
-.way-settings .btn:not(.wax):not(.on),
-.warbody .btn:not(.wax):not(.on),
-.adm-site .btn:not(.wax):not(.on),
-.dp-board .btn:not(.wax):not(.on),
-.checks2 .btn:not(.wax):not(.on) {
-  border: 1px solid #a98958; border-image: none; color: var(--ink); text-shadow: none;
-  background: linear-gradient(#fff7e4, #ecd8af); box-shadow: 0 2px 2px #4a250e26;
-}
-.sheet .way-settings .btn[aria-pressed=true]:not(.wax):not(.on) { background: #553619; border-image: none; border-color: var(--gold); color: #fff6da; }
+/* Use the shared wax buttons and keep the larger touch targets on task sheets. */
+.way-settings .btn, .dp-board .btn, .checks2 .btn { min-height: 44px; }
 .way-settings .btn[aria-pressed=true]::before { content: "✓ "; }
 .sheet header .way-back { flex: none; color: var(--gold-hi); font: 34px/1 var(--f-display); background: transparent; border: 0; min-height: 44px; min-width: 44px; margin-left: -14px; }
 #sheet .paper header .x, #sheet .pop-head .x { height: 44px; width: 44px; }
-.way-settings .btn, .way-list + details summary { min-height: 44px; }
-.way-list + details summary { display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 700; }
+.way-list + details summary { min-height: 44px; display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 700; }
 .way-list + details summary::before { content: "+"; }
 .way-list + details[open] summary::before { content: "−"; }
 @media (max-width: 360px) {
-  .way-link { gap: 8px; padding: 8px; }
+  .way-link { gap: 8px; }
   .way-link .ui { width: 30px; height: 30px; }
 }
 #sheet.pop { top: 0; bottom: 0; max-height: none; justify-content: center; padding: 16px; pointer-events: none; }
@@ -104,12 +92,6 @@
 .lsub, .hsub, .isub { margin: -6px 0 0; text-align: center; font-style: italic; color: var(--parchment-2); }
 .lwrap > .sec, .lbox { display: grid; gap: 10px; padding: 15px; border: 2px solid var(--wood-dark); border-top-color: rgba(214, 164, 60, .6); border-radius: 14px; color: var(--ink); background: radial-gradient(ellipse at 20% 10%, rgba(255, 255, 255, .36), transparent 52%), var(--parchment); box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255, 252, 238, .65); }
 .lbox h3.war-registered, .warbody .sec h3.war-registered { color: #315a23; }
-.warlinks .warlink.review-start {
-  background: transparent; border: 2px solid transparent;
-  border-image: url(../icons/ui/wc3/btn_wax.webp) 26 52 fill / 10px 20px / 0 stretch;
-  color: #fff6e6; text-shadow: 0 1px 2px #310500; padding-inline: 21px;
-}
-.warlink.review-start small, .warlink.review-start > span:last-child { color: #fff0d7; }
 .lbox h3, .lwrap > .sec h3 { margin: 0; font-family: var(--f-display); font-weight: 400; font-size: 20px; color: var(--wax); }
 .lbox p, .lwrap > .sec p { margin: 0; }
 .lbox .inline, .lbox select { color: var(--ink); color-scheme: light; }
@@ -429,9 +411,9 @@
 .dp-keep > img { width: 96px; height: 80px; object-fit: contain; image-rendering: pixelated; }
 .dp-keep .udet { width: 100%; }
 .sheet .body.dp-body { gap: 7px; grid-template-columns: minmax(0, 1fr); }
-.dp-board { display: grid; gap: 7px; grid-template-columns: minmax(0, 1fr); font-size: 14px; line-height: 1.25; }
+.dp-board { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); font-size: 14px; line-height: 1.25; }
 .dp-board :is(button, select):focus-visible { outline: 3px solid var(--azure); outline-offset: 1px; }
-.dp-board .btn.small { min-height: 44px; padding: 5px 10px; }
+.dp-board .btn.small { padding: 7px 18px; max-width: 100%; white-space: normal; }
 .dp-board small, .dp-board .dp-help { font-size: 13px; color: var(--ink-soft); }
 .dp-line { display: flex; gap: 5px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
 .dp-line > b, .dp-wave-head > b, .dp-locked > b, .dp-confirm > b { font: 400 18px/1.14 var(--f-display); }
@@ -454,17 +436,19 @@
 .dp-ghost { position: fixed; z-index: 100; width: 85px; pointer-events: none; transform: rotate(-5deg); box-shadow: var(--shadow-lg); background: var(--parchment); }
 .dp-hot, .dp-held { outline: 3px solid var(--gold-dark); outline-offset: 1px; }
 .dp-wave { background: var(--parchment-card); color: var(--ink); border: 1.5px solid var(--line-strong); border-radius: 10px; }
-.dp-locked { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 6px 11px; color: var(--ink-soft); background: transparent; border: 1.5px dashed var(--line-strong); border-radius: 10px; min-height: 42px; }
-.dp-locked.next { background: var(--parchment-card); color: var(--ink); font-weight: bold; min-height: 48px; border-style: solid; cursor: pointer; }
-.dp-locked.next span { color: var(--wax); }
+.dp-locked { display: flex; gap: 8px; align-items: center; justify-content: space-between; min-height: 44px; }
+div.dp-locked { padding: 6px 11px; color: var(--ink-soft); border: 1.5px dashed var(--line-strong); border-radius: 10px; }
+.dp-locked.next { min-height: 48px; white-space: normal; }
 .dp-wave.expanded, .dp-wave.dp-confirm { border-color: var(--wood); box-shadow: var(--shadow-sm); }
 .dp-confirm { display: grid; padding: 10px; gap: 7px; }
-.dp-wave-head { width: 100%; display: grid; grid-template-columns: auto 1fr auto 12px; gap: 3px 9px; align-items: center; padding: 8px 10px; text-align: left; font-size: 14px; border-radius: inherit; color: inherit; background: transparent; border: none; cursor: pointer; }
-.dp-wave-head::after { content: "⌄"; grid-column: 4; grid-row: 1/3; color: var(--wood); font-size: 19px; }
+.dp-wave-head {
+  width: 100%; display: grid; grid-template-columns: auto 1fr auto 12px; gap: 3px 8px; align-items: center;
+  padding: 10px 21px; text-align: left; font-size: 14px; white-space: normal;
+}
+.dp-wave-head::after { content: "⌄"; grid-column: 4; grid-row: 1/3; font-size: 19px; }
 .dp-wave-head[aria-expanded="true"]::after { transform: rotate(180deg); }
 .dp-wave-head small { grid-column: 1/4; }
-.dp-wave-head strong { color: var(--ink); }
-.dp-wave-head span:last-of-type { color: var(--wood); font-weight: 700; }
+.dp-board .dp-wave-head small, .dp-wave-head span:first-of-type { color: #fff0d7; font-weight: 400; }
 .dp-wave-edit { display: grid; gap: 6px; padding: 9px; border-top: 1px solid var(--line); }
 .dp-free { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-soft); }
 .dp-free img { width: 22px; height: 28px; object-fit: contain; image-rendering: pixelated; }
@@ -486,7 +470,7 @@
 @media (max-width: 380px) {
   .dp-unit { flex-direction: column; padding: 4px 1px; }
   .dp-unit img { height: 27px; }
-  .dp-wave-head { gap: 3px 5px; padding: 7px; font-size: 13px; }
+  .dp-wave-head { gap: 3px 5px; font-size: 13px; }
   .dp-wave-head > b { font-size: 16px; }
   .dp-field, .dp-reserve { padding-inline: 5px; }
 }

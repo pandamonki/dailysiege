@@ -288,7 +288,7 @@ function warEntry(title) {
   return [me?.pending ? "Finish registering" : me ? "Waiting for next war" : "Next war", "View seats and registration"];
 }
 function menuLink(icon, title, sub, act, v = "") {
-  return `<button class="way-link" data-act="${act}" data-v="${v}">${UIIMG(icon)}<span><b>${esc(title)}</b><small>${esc(sub)}</small></span></button>`;
+  return `<button class="btn way-link" data-act="${act}" data-v="${v}">${UIIMG(icon)}<span><b>${esc(title)}</b><small>${esc(sub)}</small></span></button>`;
 }
 function menuRoutes(title) {
   const [label, sub] = warEntry(title), admin = window.DS && DS.isAdmin?.();
@@ -391,6 +391,7 @@ const PATCHES = [
       "Seal opens the relevant editor and brings you back to review your orders.",
     ],
     small: [
+      "The original red wax buttons are back across war menus, Settings, Admin, Seal and Deploy.",
       "A full field stays at six when you swap a soldier from reserve. A swap keeps both soldiers.",
       "Castle transfers keep the two accounts you selected and show their names before you confirm.",
       "Admin keeps each group’s results and actions together, even when a previous request finishes late.",

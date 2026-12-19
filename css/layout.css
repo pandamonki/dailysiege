@@ -647,6 +647,7 @@ body.inreplay .reset-plan-btn { display: none !important; }
   box-shadow: 0 -6px 16px rgba(53, 32, 16, .12);
 }
 .abar .btn { flex: 1 1 45%; }
+.btn[data-act="waveshow"], .abar .btn[data-act="buy"], .abar .btn[data-act="seal"] { white-space: normal; text-wrap: balance; }
 .abar .btn.wax:first-child:last-child, .abar .tlearn { flex-basis: 100%; margin-top: 0; }
 
 .sti { width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 3px; image-rendering: auto; }

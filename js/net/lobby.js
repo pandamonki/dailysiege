@@ -96,7 +96,7 @@ function warContext() {
   return `${esc(label)}${tag ? " " + esc(tag) : ""} · War ${c.war || 1} · ${lobbyOpen(c) ? "Registration" : `Day ${liveClock().dayNo} of 7`}`;
 }
 function warLink(page, title, detail = "", style = "", act = "waropen") {
-  return `<button class="warlink ${style}" data-act="${act}" data-v="${esc(page)}"><span><b>${esc(title)}</b>${detail ? `<small>${esc(detail)}</small>` : ""}</span><span aria-hidden="true">›</span></button>`;
+  return `<button class="btn warlink ${style}" data-act="${act}" data-v="${esc(page)}"><span><b>${esc(title)}</b>${detail ? `<small>${esc(detail)}</small>` : ""}</span><span aria-hidden="true">${style === "risk" ? "!" : "›"}</span></button>`;
 }
 function warLinks(seats) {
   const { lobby } = seats, host = warHost(), mine = LIVE.players[LIVE.uid], seated = seats.roster.some(p => p.uid === LIVE.uid);
@@ -149,7 +149,7 @@ function renderLobby() {
     <div class="lbox">${cfg.autoStart ? `<p>${warBattleRule(cfg)}</p>` : ""}<h3>Your name</h3>${nameForm("Everyone sees Nickname (Name). Both are fixed when registration closes.", false)}
     <h3>Your hero</h3><div class="lrow"><span class="coat"><img class="lhero" alt="" src="${spriteURL("c-" + S.cls)}"><b>${esc(CLASSES[S.cls].name)}</b></span><button class="btn small wood" data-act="lobbyhero">Change hero</button></div>
     <p class="muted">Your hero stays hidden until registration closes.</p></div>
-    <div class="lbox"><button class="warlink" data-act="warappearance" aria-expanded="${!!LIVE.appearance}"><span class="coat"><img alt="" src="${bannerURL(S.banner || defaultBanner(), MY_COLOR, 40, 54)}"><span><b>Appearance · Optional</b><small>Army colour, banner and taunts</small></span></span><span>${LIVE.appearance ? "−" : "+"}</span></button>
+    <div class="lbox"><button class="btn warlink" data-act="warappearance" aria-expanded="${!!LIVE.appearance}"><span class="coat"><img alt="" src="${bannerURL(S.banner || defaultBanner(), MY_COLOR, 40, 54)}"><span><b>Appearance · Optional</b><small>Army colour, banner and taunts</small></span></span><span>${LIVE.appearance ? "−" : "+"}</span></button>
     ${LIVE.appearance ? `${armySwatches()}<button class="btn small wood" data-act="lobbyban">Design coat of arms</button>
     <div class="lrow nmrow"><label>Victory taunt<input id="taunt-tv" maxlength="${TAUNT_MAX}" autocomplete="off" value="${esc(cleanTaunt(S.banner?.tv))}"></label>
     <label>Elimination taunt<input id="taunt-te" maxlength="${TAUNT_MAX}" autocomplete="off" value="${esc(cleanTaunt(S.banner?.te))}"></label></div>` : ""}</div>
