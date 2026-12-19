@@ -98,8 +98,8 @@ let lastDrawMs = 0;
 function loop(ms) {
   requestAnimationFrame(loop);
   if (document.hidden) { lastMs = ms; return; }
-  const active = mode === "replay" || !!camTarget || (typeof drag !== "undefined" && !!drag) || (typeof pinch !== "undefined" && !!pinch);
-  const minDt = active ? 15 : sheet ? 120 : 32; // cap at ~60fps when active (avoid 120Hz heat), ~30fps idle map, ~8fps behind open sheets
+  const behindSheet = mode === "plan" && !!sheet && !camTarget;
+  const minDt = behindSheet ? 250 : 11; // 11ms caps 120Hz phones at 60fps without ever dropping a 60Hz (16.67ms) frame
   if (ms - lastDrawMs < minDt) return;
   lastDrawMs = ms;
   tickReplay(ms);

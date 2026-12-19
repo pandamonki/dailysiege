@@ -179,6 +179,7 @@ const ENGINES = Object.keys(UNITS).filter(k => UNITS[k].engine);
 const seeArmies = () => DAY > 1;
 let MY_NAME = "You";
 const myName = () => MY_NAME; // day 1: only castles are known; later days show yesterday's armies
+let _layoutBgKey = "";
 function applyLayout(size, myCastle, others, v2) {
   ZONE_V2 = !!v2; N = size; CENTRE = (N - 1) / 2; CASTLE = myCastle; zoneSet = zoneFor(myCastle, N, [myCastle, ...others], ZONE_V2); zoneSet.forEach(k => { const [a, b] = k.split(",").map(Number); if (treeTile(a, b, others.length + 1, N)) zoneSet.delete(k); }); // no placing soldiers in the trees
   W = N * T; MID = (CENTRE + .5) * T;
@@ -186,6 +187,9 @@ function applyLayout(size, myCastle, others, v2) {
   roadTiles = new Set();
   castleTiles.forEach(([r, c]) => { for (let i = 0; i <= 40; i++) { const t = i / 40; roadTiles.add(`${Math.round(r + (CENTRE - r) * t)},${Math.round(c + (CENTRE - c) * t)}`); } });
   occupied = new Set(RARMY.map(u => `${u.r},${u.c}`));
-  if (window.__mapReady) { bg = null; resize(true); }
+  if (window.__mapReady) {
+    const key = [size, myCastle.join(","), others.map(p => p.join(",")).join(";"), ZONE_V2 ? 1 : 0, [...occupied].sort().join(";"), typeof festiveMapNow === "function" && festiveMapNow() ? 1 : 0].join("|");
+    if (!bg || key !== _layoutBgKey) { _layoutBgKey = key; bg = null; resize(true); }
+  }
   if (window.__stateReady) sanitizePlace();
 }

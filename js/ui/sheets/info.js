@@ -354,6 +354,12 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.42.8: eliminate green map flashes & 60Hz frame-skip stutter", date: "19 Dec", size: "small",
+    small: [
+      "Stopped routine live-sync updates from wiping and repainting the entire background map canvas when the layout hasn't changed, eliminating both the green flashes and periodic stalls in planning mode.",
+      "Fixed the 60Hz frame-timing threshold that could drop frames on standard 60Hz screens, keeping both planning and replays at a smooth 60fps while still capping 120Hz phones at 60fps.",
+      "Avoided clearing the canvas when its pixel size hasn't changed and immediately redrew after genuine resizes so the canvas never flashes blank.",
+    ] },
   { v: "v1.42.7: fix mobile FPS drops & stuttering", date: "19 Dec", size: "small",
     small: [
       "Fixed the main cause of mobile stuttering and low frame rates: cached the KING/BRONSON castle badge lookup and timezone clock formatter so the map and replay no longer rebuild Intl.DateTimeFormat and rescan every player's battle history on every frame.",
