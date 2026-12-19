@@ -33,10 +33,21 @@ function boardRows() { // [{id,name,color,banner,cls,lvl,pts,last}]
   return roster.map((p, i) => { const pl = latestPlan(p, ck.planDay, true), hs = heroState(p.uid, ck.week, ck.planDay), st = p.state && p.state.week === ck.week ? p.state : null, lr = lb && (lb.results || []).find(r => r.pid === p.uid);
     return { id: p.uid, me: p.uid === LIVE.uid, name: nameOf(p.uid), color: teamColour(p.uid), banner: bannerOfUid(p.uid) || (st && st.banner) || (pl && pl.banner), cls: (p.uid === LIVE.uid || ck.dayNo > 1) && st ? st.cls : null, lvl: hs.lvl, pts: pts[p.uid] || 0, last: lr ? lr.points : null }; });
 }
-let BOUNTY_CACHE = { k: null, m: {} };
-function bountyMap() { // gold on the heads of the top three: base + board position + hero level x 5
-  const k = gameMode + "|" + ((window.DS && DS.gameId) || "") + "|" + (isLive() ? Object.keys(LIVE.battles).length : DAY) + "|" + RIVALS.length;
-  if (BOUNTY_CACHE.k !== k) { const rows = boardRows().sort((a, b) => b.pts - a.pts || b.lvl - a.lvl), n = rows.length, m = {}, rk = {}; const anyPts = rows.some(r => r.pts > 0); rows.forEach((r, i) => { if (i < 3 && n > 3 && anyPts) { m[r.id] = bountyGold(i + 1, r.lvl); rk[r.id] = i + 1; } }); BOUNTY_CACHE = { k, m, rk }; }
+let BOUNTY_CACHE = { k: null, m: {}, rk: {}, king: null, bronson: null };
+function bountyMap() { // gold on the heads of the top three: base + board position + hero level x 5 (also caches KING & BRONSON badges)
+  const hallLen = (typeof LIVE === "object" && LIVE && LIVE.config && Array.isArray(LIVE.config.hall)) ? LIVE.config.hall.length : 0;
+  const gid = (typeof window !== "undefined" && window.DS && DS.gameId) || "";
+  const gm = typeof gameMode !== "undefined" ? gameMode : "";
+  const live = typeof isLive === "function" && isLive();
+  const k = gm + "|" + gid + "|" + (live ? Object.keys(LIVE.battles).length : (typeof DAY !== "undefined" ? DAY : 0)) + "|" + (typeof RIVALS !== "undefined" ? RIVALS.length : 0) + "|" + hallLen;
+  if (BOUNTY_CACHE.k !== k) {
+    const rows = boardRows().sort((a, b) => b.pts - a.pts || b.lvl - a.lvl), n = rows.length, m = {}, rk = {};
+    const anyPts = rows.some(r => r.pts > 0);
+    rows.forEach((r, i) => { if (i < 3 && n > 3 && anyPts) { m[r.id] = bountyGold(i + 1, r.lvl); rk[r.id] = i + 1; } });
+    const bronson = n >= 2 && anyPts ? rows[n - 1].id : null;
+    const king = live ? campaignKing() : null;
+    BOUNTY_CACHE = { k, m, rk, king, bronson };
+  }
   return BOUNTY_CACHE.m;
 }
 const bountyRank = id => { bountyMap(); return BOUNTY_CACHE.rk[id] || 0; }; // 1, 2 or 3 for the lords with a bounty (gold, silver, bronze crown), else 0
@@ -71,8 +82,11 @@ function weekBronson(rows) {
 }
 function lordBadges(pid, opts) {
   const o = opts || {};
-  const king = !o.noKing && typeof isLive === "function" && isLive() && pid != null && pid === campaignKing();
-  const bronson = !o.noBronson && pid != null && pid === (o.bronson !== undefined ? o.bronson : weekBronson());
+  const canCache = typeof gameMode !== "undefined" && typeof RIVALS !== "undefined";
+  if (canCache) bountyMap();
+  const live = typeof isLive === "function" && isLive();
+  const king = !o.noKing && live && pid != null && pid === (canCache ? BOUNTY_CACHE.king : campaignKing());
+  const bronson = !o.noBronson && pid != null && pid === (o.bronson !== undefined ? o.bronson : (canCache ? BOUNTY_CACHE.bronson : weekBronson()));
   return { king, bronson };
 }
 function lordTagsHTML(pid, opts) {
@@ -340,6 +354,11 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.42.7: fix mobile FPS drops & stuttering", date: "19 Dec", size: "small",
+    small: [
+      "Fixed the main cause of mobile stuttering and low frame rates: cached the KING/BRONSON castle badge lookup and timezone clock formatter so the map and replay no longer rebuild Intl.DateTimeFormat and rescan every player's battle history on every frame.",
+      "Kept pinch-zooming on the map running at full 60fps alongside dragging and replays.",
+    ] },
   { v: "v1.42.6: diagonal walls, mobile performance, Rapier HUD, Rune & tooltip fixes, and same-day wall refunds", date: "19 Dec", size: "small",
     small: [
       "Diagonally adjacent walls now auto-connect visually and seal their shared corners in battle, so diagonal castle seats can build clean defensive lines without corner gaps.",
