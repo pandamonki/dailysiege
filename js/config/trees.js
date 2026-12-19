@@ -264,7 +264,7 @@ Object.keys(TREE_V5).forEach(cls => TREES[cls].forEach(tr => tr.nodes.forEach(n 
 const treeV2Now = () => { try { const live = typeof isLive === "function" && isLive() && typeof liveClock === "function", d = live ? liveClock().planDay : null; return live ? (balV5For(d) ? 5 : skillsV2For(d)) : 5; } catch { return true; } }; // 5: the balance v5 values (TREE_V5) on top of v2
 
 // skill icons: every hero has its own art per skill (icons/skills/<class>_<tree>_<node>.webp)
-const TREE_ART_CLASSES = ["warrior", "shaman", "rogue", "mage", "archer"];
+const TREE_ART_CLASSES = ["warrior", "shaman", "rogue", "mage", "archer", "paladin", "necromancer"];
 TREE_ART_CLASSES.forEach(cls => TREES[cls].forEach((tr, bi) => tr.nodes.forEach((n, i) => { n.ic = `${cls}_${TREE_BKEY[bi]}_${TREE_NODE[i]}`; })));
 
 // base heroes for skill-tree battles (hp, attack, armour, magic resist, range, attack speed, speed)
