@@ -256,10 +256,13 @@ function liveChanged() {
   }
   render();
 }
+let _namesKey = "";
 async function refreshNames() {
   if (!LIVE.user) return; const who = LIVE.user;
-  const ids = Object.keys(LIVE.players); if (!ids.length) return;
-  try { const nm = await who.profiles(ids); if (who !== LIVE.user) return; LIVE.names = nm; LIVE.namesLoaded = true; } catch (e) {}
+  const ids = Object.keys(LIVE.players).sort(); if (!ids.length) return;
+  const key = (who.uid || "") + "|" + ids.join(",");
+  if (LIVE.namesLoaded && key === _namesKey) { applyNicks(); return; }
+  try { const nm = await who.profiles(ids); if (who !== LIVE.user) return; LIVE.names = nm; LIVE.namesLoaded = true; _namesKey = key; } catch (e) {}
   applyNicks();
   if (replay && replay.day && replay.res.names) Object.keys(replay.res.names).forEach(pid => { if (pid !== LIVE.uid) replay.res.names[pid] = nameOf(pid); });
   liveChanged();
