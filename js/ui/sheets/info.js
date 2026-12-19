@@ -340,6 +340,13 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.42.5: replay wall inspection, hero heal & save reliability", date: "19 Dec", size: "small",
+    small: [
+      "You can now tap any wall during a battle replay to highlight it and view its live health and tier in the bottom inspector bar.",
+      "Heroes can now still disengage to heal at their castle while the base is under attack if other friendly units are nearby to help defend it.",
+      "Improved planning-phase save reliability: pending purchases now flush immediately when switching apps or locking your phone, auto-retry when back online, and sync newer saves across tabs or devices instead of overwriting them.",
+      "Reverted alliance names back to the original player leader names instead of animal crest names.",
+    ] },
   { v: "v1.42.4: retreating ranged hero & castle defence fix", date: "19 Dec", size: "small",
     small: [
       "Fixed ranged heroes (such as Archer on Hero Hunt) getting stuck at their castle when retreating to heal because shooting distant enemies kept resetting their 2-second home-heal timer.",

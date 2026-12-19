@@ -2,9 +2,9 @@
 // and a ring to hang it from. It sits above allied castles and heroes in the replay and heads each alliance on the muster screen. When
 // the alliance breaks, the crest cracks along the lines between lords and the pieces fall away.
 const CREST_ANIMALS = ["wolf", "eagle", "lion", "bear", "stag", "boar"];
-function allianceTitle(animal) {
-  const a = String(animal || "wolf").trim().toLowerCase();
-  return "Alliance of the " + a.charAt(0).toUpperCase() + a.slice(1);
+function allianceTitle(leaderName) {
+  const clean = String(leaderName || "a lord").replace(/\s*\(Bot\)\s*$/i, "").trim();
+  return !clean || clean === "You" ? "Your Alliance" : "Alliance of " + clean;
 }
 const RANK_CROWN_TONE = { 1: ["#ffd34d", "#a87a10"], 2: ["#e4e8ec", "#7d858c"], 3: ["#d98b4a", "#7a4418"] };
 function rankCrownSVG(rank) {

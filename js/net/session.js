@@ -99,7 +99,8 @@ function holdingDayRollover() {
   if (gameMode !== "friends" || !isLive() || !S) return false;
   const ck = liveClock();
   if (S.week !== ck.week || S.lobbyPrep || !(S.day < ck.planDay)) return false;
-  return !!(unseenBattle() || reportBack || mode === "battle" || (sheet && (sheet.type === "daycurtain" || sheet.type === "report")));
+  if (mode === "battle" || (sheet && (sheet.type === "daycurtain" || sheet.type === "report"))) return true;
+  return !!(unseenBattle() && (!sheet || AUTO_POPS.includes(sheet.type)));
 }
 function finishHeldRollover() {
   if (gameMode !== "friends" || !isLive() || !S) return false;
@@ -164,15 +165,31 @@ function queueSave(full) {
   clearTimeout(saveTimer); saveTimer = null;
   if (full) writeMine(true); else saveTimer = setTimeout(() => writeMine(false), 1200);
 }
+function flushSave() {
+  if (!saveTimer) return;
+  clearTimeout(saveTimer); saveTimer = null;
+  if (inLobby()) { if (!stateGuard()) myWrite(r => r.update({ state: S })).catch(() => {}); }
+  else if (isLive() && !LIVE.readOnly) writeMine(true);
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushSave(); });
+}
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", flushSave);
+  window.addEventListener("online", () => {
+    if (lastSaveErrSig && isLive() && !LIVE.readOnly && S) { lastSaveErrSig = null; queueSave(true); }
+  });
+}
 let lastSaveErrAt = 0, lastSaveErrSig = null;
 async function writeMine(full) {
   if (!isLive()) return; // a delayed autosave can fire after this device has left the game (signed out, removed, reconnecting)
-  if (holdingDayRollover()) return; // don't overwrite state while waiting for the player to finish the previous day's replay/scoreboard
+  if (holdingDayRollover()) { if (full) toast("Close the battle report first so today's orders can save."); return; } // don't overwrite state while waiting for the player to finish the previous day's replay/scoreboard
   if (saving) { saveAgain = true; return; }
   if (stateGuard()) return;
   const ck = liveClock(), snap = mySnapshot();
   const sig = full ? null : JSON.stringify([S, snap]);
   if (!full && lastSaveErrSig && sig === lastSaveErrSig) return; // don't spam retries on idle renders for the exact same failed payload
+  S.savedAt = Math.max((S.savedAt || 0) + 1, Date.now());
   saving = true;
   try {
     if (full) { const cur = LIVE.players[LIVE.uid] || {}, plans = {}; Object.keys(cur.plans || {}).filter(k => k >= ck.week && k < ck.planDay).forEach(k => plans[k] = cur.plans[k]); plans[ck.planDay] = snap;
@@ -217,7 +234,9 @@ function liveChanged() {
     if (!LIVE.stateLoaded) { if (enterLive()) home(); }
     else { const before = S.day;
       const sv = LIVE.players[LIVE.uid] && LIVE.players[LIVE.uid].state;
-      if (sv && sv.week === S.week && (sv.mapRev || 0) > (S.mapRev || 0)) {
+      if (sv && sv.week === S.week && sv.day === S.day && !saving && !saveTimer && (sv.savedAt || 0) > (S.savedAt || 0)) {
+        S = JSON.parse(JSON.stringify(sv)); LIVE_S = S;
+      } else if (sv && sv.week === S.week && (sv.mapRev || 0) > (S.mapRev || 0)) {
         S.place = JSON.parse(JSON.stringify(sv.place || {}));
         if (sv.walls) S.walls = JSON.parse(JSON.stringify(sv.walls));
         if (sv.placeCastle) S.placeCastle = sv.placeCastle.slice();

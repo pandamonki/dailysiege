@@ -1234,7 +1234,8 @@ function runBattle(plans, seed, opts = {}) {
     if (!stand && (e.kind === "champ" || e.kind === "unit") && !e.noRetreat && !(p.ordV2 && e.kind === "unit")) { // orders v2: only the hero falls back to heal (when its stance says); soldiers fight on
       const thr = RETREAT_AT[p.stance] ?? .45;
       const left = e.kind === "champ" ? 2 : 1; // soldiers fall back once, champions twice; after that they fight to the end
-      const castleThreat = !!(p.ordV2 && e.kind === "champ" && p.castle && p.castle.hp > 0 && ((p.castleHitT > 0 && t - p.castleHitT <= 3) || enemiesNear(e, p.castle.x, p.castle.y, 4.5).length > 0));
+      const hasDefenders = !!(p.castle && friendsNear(e.pid, p.castle.x, p.castle.y, 6).some(o => o !== e && o.kind !== "castle" && o.kind !== "totem"));
+      const castleThreat = !!(p.ordV2 && e.kind === "champ" && p.castle && p.castle.hp > 0 && !hasDefenders && ((p.castleHitT > 0 && t - p.castleHitT <= 3) || enemiesNear(e, p.castle.x, p.castle.y, 4.5).length > 0));
       if (!e.retreating && !castleThreat && (e.retreats || 0) < left && ((e.hp / e.maxhp < thr && (!V4 || t - e.hitT < HIT_WINDOW)) || (!p.ordV2 && p.fallbackUntil > t))) { e.retreating = true; e.retreatSince = t; e.retreats = (e.retreats || 0) + 1; e.tgt = null; }
       if (e.retreating) {
         if ((e.hp / e.maxhp >= (V4 ? BACK_AT : .8) && !(!p.ordV2 && p.fallbackUntil > t)) || (castleThreat && d(e, p.castle) <= 6) || (p.ordV2 && e.kind === "champ" && e.retreatSince != null && t - e.retreatSince > 18)) e.retreating = false;

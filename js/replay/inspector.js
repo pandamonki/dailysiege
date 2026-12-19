@@ -14,6 +14,15 @@ function pickInReplay(x, y) {
     if (f.d[b + 3] & 1) return;
     const dd = Math.sqrt((f.d[b] - x) ** 2 + (f.d[b + 1] - .1 - y) ** 2); if (dd < bd) { bd = dd; best = k; }
   });
+  if (best == null && R.wallMeta) {
+    const tx = Math.floor(x), ty = Math.floor(y);
+    R.wallMeta.forEach((w, wi) => {
+      if (w.born != null && replay.time < w.born) return;
+      const hp = f.w ? f.w[wi] : w.maxhp;
+      if (hp == null) return;
+      if (w.x === tx && w.y === ty) best = "w:" + wi;
+    });
+  }
   replay.sel = best; replay.tip = null; updateReplayUI();
 }
 const portraitURL = {};
@@ -45,7 +54,9 @@ function cdState(id, key, time) { // { ready, left, max, used } for a skill or i
   return c.r > time ? { left: c.r - time, max: c.r - c.t } : { ready: true };
 }
 function dockTarget() {
-  const R = replay.res; if (replay.sel != null && R.meta[replay.sel]) return replay.sel;
+  const R = replay.res;
+  if (typeof replay.sel === "string" && replay.sel.startsWith("w:") && R.wallMeta && R.wallMeta[+replay.sel.slice(2)]) return replay.sel;
+  if (replay.sel != null && R.meta[replay.sel]) return replay.sel;
   const h = R.meta.findIndex(m => m.pid === R.me && m.kind === "champ"); return h >= 0 ? h : Math.max(0, R.meta.findIndex(m => m.pid === R.me && m.kind === "castle"));
 }
 // the skills worth showing for a hero: what it can cast (with a cooldown), then what is passive
@@ -64,7 +75,15 @@ function heroSkills(m, ranks) {
 }
 function ranksNow(k, m) { const rk = { ...(m.ranks || {}) }; if (m.tree) return rk; atkIndex(); (replay.lvlEv.get(k) || []).filter(e => e.t <= replay.time).forEach(e => { if (e.ak) rk[e.ak] = (rk[e.ak] || 0) + 1; }); return rk; } // old-style heroes learn skills mid-battle
 function dockModel(k) {
-  const R = replay.res, m = R.meta[k], color = R.colors[m.pid], who = R.names[m.pid] || "";
+  const R = replay.res;
+  if (typeof k === "string" && k.startsWith("w:")) {
+    const wi = +k.slice(2), w = R.wallMeta[wi], color = R.colors[w.pid], who = R.names[w.pid] || "";
+    const tierName = (WALL_TIERS[Math.max(1, Math.min(3, w.tier || 1)) - 1] || WALL_TIERS[0]).name;
+    const banner = (R.meta.find(o => o.pid === w.pid && o.kind === "castle") || {}).banner;
+    const m = { kind: "wall", pid: w.pid, key: "wall", maxhp: w.maxhp, tier: w.tier || 1, armour: "fortified", armor: 0, banner };
+    return { R, m, color, who, title: tierName, role: "Defence" };
+  }
+  const m = R.meta[k], color = R.colors[m.pid], who = R.names[m.pid] || "";
   const title = m.kind === "champ" ? CLASSES[m.cls].name : m.kind === "castle" ? CASTLE_TIERS[(m.ctier || 1) - 1].name : m.kind === "summon" ? "Spirit Wolf" : m.kind === "totem" ? "Healing Totem" : m.key === "militia" ? "Militia" : m.key === "guard" ? "Castle Guard" : UNITS[m.key].name;
   const role = m.kind === "champ" ? CLASSES[m.cls].role : m.kind === "castle" ? "Stronghold" : m.kind === "unit" ? "Soldier" : "Summon";
   return { R, m, color, who, title, role };
@@ -80,16 +99,17 @@ function heroLiveStats(k, m, time) {
 }
 function dockStats(m) {
   const S = (id, ic, v, sub = "", eid = "") => `<button class="ud-stat"${eid ? ` id="${eid}"` : ""} data-act="dtip" data-v="s:${id}"><em>${ic}</em><b>${v}</b>${sub ? `<small>${sub}</small>` : ""}</button>`;
+  if (m.kind === "wall") return S("arm", "🛡", "Fortified", `Tier ${m.tier || 1}`);
   if (m.kind === "totem") return S("heal", "✚", `${Math.round(m.heal)}/s`) + S("arm", "🛡", ARMOUR_TYPES[m.armour] || "Medium");
   return (m.kind === "unit" && m.heal ? S("heal", "✚", Math.round(m.heal), "per pulse") : S("atk", "⚔", m.fatk ? atkSplit(m.atk - m.fatk, m.fatk) : Math.round(m.atk), "", "udatk")) + S("arm", "🛡", ARMOUR_TYPES[m.armour] || "–", Math.round(m.armor * 100) + "%") + S("as", "⏱", m.as.toFixed(2) + "s")
     + S("rng", "➶", m.range > 1.5 ? m.range.toFixed(1) : "Melee") + (m.kind === "castle" || m.spd === 0 ? "" : S("spd", "👢", m.spd.toFixed(2)))
     + (m.evade ? S("evd", "≋", Math.round(m.evade * 100) + "%") : "");
 }
-function replaySrc(k) { const d = dockModel(k); return { m: d.m, color: d.color, who: d.who, title: d.title, role: d.role, ranks: ranksNow(k, d.m), cd: key => cdState(k, key, replay.time), xp: true, follow: k }; }
+function replaySrc(k) { const d = dockModel(k); return { m: d.m, color: d.color, who: d.who, title: d.title, role: d.role, ranks: typeof k === "number" ? ranksNow(k, d.m) : {}, cd: key => typeof k === "number" ? cdState(k, key, replay.time) : { ready: true }, xp: typeof k === "number", follow: typeof k === "number" ? k : null }; }
 // src = what the panel shows: { m (a replay-meta-shaped unit), color, who, title, role, ranks, cd(key) }. Replays and the planning screen both build one.
 function dockHTML(src, opts = {}) {
   const { m, color, who, title } = src, img = portraitFor(m, color);
-  const por = img ? `<img alt="" src="${img}">` : m.kind === "castle" ? `<img class="art" alt="" src="icons/ui/castle${m.ctier || 1}.webp">` : `<div class="gl">${m.kind === "totem" ? "✦" : "W"}</div>`;
+  const por = img ? `<img alt="" src="${img}">` : m.kind === "castle" ? `<img class="art" alt="" src="icons/ui/castle${m.ctier || 1}.webp">` : `<div class="gl">${m.kind === "totem" ? "✦" : m.kind === "wall" ? "▦" : "W"}</div>`;
   let bot = "";
   if (m.kind === "champ") {
     const { act, pas } = heroSkills(m, src.ranks), cap = Math.max(1, Math.min(3, 5 - act.length));
@@ -104,7 +124,7 @@ function dockHTML(src, opts = {}) {
     const d = m.defences || {}, list = [d.walls ? DEFENCES.walls[d.walls - 1].name : null, d.tower ? DEFENCES.tower[d.tower - 1].name : null].filter(Boolean);
     bot = `<div class="ud-row ban"><img class="bico" alt="" src="${bannerURL(m.banner, color, 36, 48)}"><div class="ud-def">${list.length ? list.map(n => `<span>${esc(n)}</span>`).join("") : `<span class="off">No defences built</span>`}</div></div>`;
   } else {
-    const note = m.kind === "unit" && UNITS[m.key] ? UNITS[m.key].note : m.kind === "summon" ? "Called by a Shaman. Fights for a short while." : m.kind === "totem" ? "Heals nearby friends until it falls." : "";
+    const note = m.kind === "unit" && UNITS[m.key] ? UNITS[m.key].note : m.kind === "wall" ? "Blocks enemy movement until hacked down." : m.kind === "summon" ? "Called by a Shaman. Fights for a short while." : m.kind === "totem" ? "Heals nearby friends until it falls." : "";
     bot = `<div class="ud-note">${esc(note)}</div>`;
   }
   return `<div class="ud-top"><div class="ud-por" style="--c:${color}">${por}${m.lvl ? `<div class="ud-lv" id="udlv">${m.lvl}</div>` : ""}</div>
@@ -129,9 +149,22 @@ function dockTip(src, key) {
 function updateInspector() {
   const box = document.getElementById("ud"), tipEl = document.getElementById("udtip"); if (!box) return;
   if (!replay || replay.reel) { box.hidden = tipEl.hidden = true; return; }
-  const k = dockTarget(), R = replay.res, m = R.meta[k]; box.hidden = false;
+  const k = dockTarget(), R = replay.res, isWall = typeof k === "string" && k.startsWith("w:"), m = isWall ? null : R.meta[k]; box.hidden = false;
   if (replay.inspectKey !== k) { box.innerHTML = dockHTML(replaySrc(k)); replay.inspectKey = k; replay.dockK = k; replay.tip = null; replay.inspectLvl = null; }
-  const f = replayFrameAt(replay.time), b = k * 4, hp = b < f.d.length ? f.d[b + 2] : 0, fl = b < f.d.length ? f.d[b + 3] : 1, dead = fl & 1;
+  const f = replayFrameAt(replay.time);
+  if (isWall) {
+    const wi = +k.slice(2), w = R.wallMeta[wi], hp = f.w ? (f.w[wi] ?? 0) : w.maxhp, dead = !(hp > 0);
+    const friendly = w.pid === R.me || !!((f.al >> R.order.indexOf(w.pid)) & 1);
+    const bar = document.getElementById("udbar"); bar.firstChild.style.width = `${Math.max(0, Math.min(1, hp / w.maxhp)) * 100}%`; bar.className = "ud-bar" + (friendly ? "" : " bad");
+    bar.lastChild.textContent = dead ? "Destroyed" : `${Math.round(hp)} / ${Math.round(w.maxhp)}`;
+    document.getElementById("udst").textContent = "";
+    const t = replay.tip ? dockTip(replaySrc(k), replay.tip) : null;
+    if (!t) { tipEl.hidden = true; replay.tip = null; return; }
+    const html = `${t.img ? `<img alt="" src="${t.img}">` : ""}<div><h4>${esc(t.title)}<small>${esc(t.sub || "")}</small></h4><p>${esc(t.body)}</p>${t.meta ? `<div class="meta">${t.meta}</div>` : ""}</div>`;
+    if (tipEl.dataset.h !== html) { tipEl.innerHTML = html; tipEl.dataset.h = html; } tipEl.className = "ud-tip" + (t.img ? "" : " noimg"); tipEl.hidden = false;
+    return;
+  }
+  const b = k * 4, hp = b < f.d.length ? f.d[b + 2] : 0, fl = b < f.d.length ? f.d[b + 3] : 1, dead = fl & 1;
   const friendly = m.pid === R.me || !!((f.al >> R.order.indexOf(m.pid)) & 1);
   const ls = heroLiveStats(k, m, replay.time), maxhp = m.kind === "champ" ? Math.max(ls.maxhp, hp) : m.maxhp;
   const bar = document.getElementById("udbar"); bar.firstChild.style.width = `${Math.max(0, Math.min(1, hp / maxhp)) * 100}%`; bar.className = "ud-bar" + (friendly ? "" : " bad");
