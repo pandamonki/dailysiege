@@ -7,7 +7,7 @@ let HERO_V3_FROM = "2026-11-12"; const heroV3For = d => String(d) >= HERO_V3_FRO
 const MAX_HERO_LVL_V3 = 15, MAX_HERO_LVL_V4 = 25, TREE_ULT_LVL = 12; // the ultimate needs hero level 12 (day 4 for a hero that levels fast, day 5 for the rest)
 const heroMaxLvl = (v3, v4) => (v3 ? (v4 ? MAX_HERO_LVL_V4 : MAX_HERO_LVL_V3) : MAX_HERO_LVL); // v4: faster levelling (lvlV2), up to level 25
 // per-level growth: level 15 is about the old level 21 with partial Vigour
-// faster levelling (lvlV2, v4 = true): 25 levels instead of 15, so each level adds less and level 25 matches the old level 15
+// faster levelling (lvlV2, v4 = true): each level after the first adds 7% of base health and 8% of base attack
 const HP_STEP_V4 = .07, ATK_STEP_V4 = .08;
 const hpLvV3 = (L, v4) => v4 ? 1 + HP_STEP_V4 * (L - 1) : 1 + .12 * (L - 1), atkLvV3 = (L, v4) => v4 ? 1 + ATK_STEP_V4 * (L - 1) : 1 + .09 * (L - 1);
 
@@ -69,12 +69,12 @@ const TREES = {
       TN("Totem of the Titan", "ultimate", "shaman_a1", "A relic for 8s that soaks 40% of damage aimed at nearby allies and pulses stuns; you stand and fight beside it. Fires when 3+ nearby allies are in combat and taking damage (or when low health or in sudden death).", [], ["#7fe08a", "totem", "heal", 3]),
     ] },
     { id: "ancestral", name: "Ancestral", role: "Life-drain bruiser", nodes: [
-      TN("Spirit Leech", "passive", "shaman_a3", "Heal for {0}% of basic attack and ability damage dealt.", [[6, 10, 15]]),
+      TN("Spirit Leech", "passive", "shaman_a3", "Heal for {0}% of health lost to your direct hits. Stacks with Vampiric Fang. Damage over time is excluded.", [[6, 10, 15]]),
       TN("Ancestral Grasp", "trigger", "shaman_a3", "Drains the 3 nearest enemies within 3 tiles for {0} + attack x.5 and shields you for the total for 6s. Casts itself when an enemy is within 3 tiles.", [[50, 65, 80]], ["#c9a0ff", "blood", "swirl", 3], 13),
       TN("Hex", "trigger", "shaman_a3", "An enemy hero deals 20% less damage for {0}s. Casts itself when an enemy hero is within 3 tiles.", [[2, 3]], ["#c9a0ff", "skull", "swirl", 1.2, "t"], 12),
       TN("Last Stand Offering", "synergy", "shaman_a3", "While your castle or you are below 45% health, Spirit Leech is x{0} and you attack {1}% faster.", [[1.5, 2], [15, 25]]),
-      TN("Blood Pact", "passive", "shaman_a3", "Your soldiers within 4 tiles heal for 10% of the damage they deal."),
-      TN("Spirit Wolves", "ultimate", "shaman_ult", "Stuns enemies within 2 tiles and summons 3 wolves for 30s that heal you as they bite. Fires as a clash begins within 3.5 tiles, below 65% health in combat, or in sudden death.", [], ["#c9d6e3", "wolf", "swirl", 2.2]),
+      TN("Blood Pact", "passive", "shaman_a3", "Your soldiers within 4 tiles heal for 10% of the health they take from enemies. Stacks with lifesteal."),
+      TN("Spirit Wolves", "ultimate", "shaman_ult", "Stuns enemies within 2 tiles and summons 3 wolves for 30s that heal you for 15% of the health their bites take. Fires as a clash begins within 3.5 tiles, below 65% health in combat, or in sudden death.", [], ["#c9d6e3", "wolf", "swirl", 2.2]),
     ] },
   ],
   rogue: [
@@ -91,7 +91,7 @@ const TREES = {
       TN("Caltrop Bomb", "trigger", "rogue_a3", "Throws a zone of radius 1.2 for 5s dealing {0} a second and slowing {1}%. Adds poison. Casts itself when 2+ enemies or an enemy hero are within 2.5 tiles.", [[6, 9, 12], [40, 50, 60]], ["#7ad84a", "drop", "swirl", 1.2], 14),
       TN("Crippling Poison", "passive", "rogue_a3", "Poisoned enemies move {0}% slower.", [[10, 15]]),
       TN("Corrosive Agent", "synergy", "rogue_a3", "Poisoned enemies take +{0}% physical damage from all sources.", [[8, 12]]),
-      TN("Weakening Toxin", "passive", "rogue_a3", "Enemies at 5 poison stacks deal 15% less damage."),
+      TN("Weakening Toxin", "passive", "rogue_a3", "Enemies at 5 poison stacks deal 20% less damage. This reduction does not stack with Hex."),
       TN("Deadly Cloud", "ultimate", "rogue_ult", "A poison cloud of radius 2 for 7s that blinds enemies and adds 2 stacks a second. Drops on the densest fighting clump within 3.5 tiles, or when low health or in sudden death.", [], ["#7ad84a", "drop", "smoke", 2, "t"]),
     ] },
     { id: "duelist", name: "Duelist", role: "Skirmisher", nodes: [
@@ -147,7 +147,7 @@ const TREES = {
       TN("Barricade & Minefield", "ultimate", "archer_ult", "Raises 2 walls toward the enemy and lays 3 spike traps in front. Fires as 2+ melee foes or an enemy hero close within 3.5 tiles, or 4+ enemies within 4.5 tiles.", [], ["#c9a46a", "feather", "ring", 2.5]),
     ] },
     { id: "sniper", name: "Sniper", role: "Giant-slayer", nodes: [
-      TN("Focused Aim", "passive", "archer_a1", "Each consecutive basic attack on one target adds +{0}% crit chance, up to 5 stacks. Crits deal x1.75.", [[4, 7, 10]]),
+      TN("Focused Aim", "passive", "archer_a1", "Each consecutive basic attack on one target adds +{0}% crit chance, up to 5 stacks. A Focused Aim crit deals 1.75× damage and takes priority over item crits.", [[4, 7, 10]]),
       TN("Headshot", "trigger", "archer_a1", "Aims for 1.2s then fires ({0} + attack x2) x1.5. Always crits and silences for 1s. Cancelled if the target escapes. Casts itself when an enemy hero is in range.", [[70, 100, 130]], ["#e6e6c8", "arrow", "streak", 1, "t"], 16),
       TN("Hunter's Mark", "passive", "archer_a1", "The Headshot target takes +{0}% damage from all sources for 6s.", [[8, 12]]),
       TN("Armour Piercer", "synergy", "archer_a1", "Headshot ignores {0}% of armour and adds a bleed of 2% of the target's max health a second for 5s.", [[30, 50]]),

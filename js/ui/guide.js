@@ -27,7 +27,7 @@ const GUIDE = [
     { mode: "tour", sel: ".topchips", t: "The top bar", p: "Day, gold, army count, ultimate status, Rank, Log, and Menu. Every menu page has an i button in its header for exact rules." },
     { mode: "tour", sel: "#map", t: "The map", p: "Drag to pan, pinch to zoom, and tap Home to return. Guard tiles round your castle defend home; Front tiles march on your targets." },
     { mode: "tour", sel: ".pdock", t: "The unit strip", p: "Tap any soldier, hero, castle, defence, or rival to see its stats and quick actions here." },
-    { sel: ".sealbar", t: "Seal your orders", p: "Check the Today strip and seal checklist, run a Rehearse fight against yesterday's rival armies to test your plan, then press the seal. You can edit and re-seal until lock." },
+    { sel: '.sealbar[data-v="seal"]', t: "Seal your orders", p: "Check the Today strip and seal checklist, run a Rehearse fight against yesterday's rival armies to test your plan, then press the seal. You can edit and re-seal until lock." },
   ] },
   { id: "army", name: "Army", pages: [
     { sel: '#cmdbar [data-act="opencastle"][data-v="keep"]', act: ["opencastle", "keep"], ring: "#sheet .tabs", t: "Base", p: "Upgrade your castle for more health, daily gold, and stronger units. Unlock reinforcement waves here, forge permanent week-long upgrades in Armoury, and build walls, traps, and towers under Defences." },

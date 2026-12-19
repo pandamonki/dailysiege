@@ -248,18 +248,18 @@ function makeTreeKit(X) {
       tgt.rolled = true; hide(tgt, 1.5, false); const dd = d(tgt, src) || 1; tgt.x += (tgt.x - src.x) / dd * EVASIVE_ROLL_R; tgt.y += (tgt.y - src.y) / dd * EVASIVE_ROLL_R; txt(tgt, "Evasive Roll", "#d6c2ff"); X.abRec(tgt, "Evasive Roll").casts++; }
     if (tgt.cls === "mage" && rk(tgt, 1, 4) && !tgt.snapUsed && tgt.hp > 0 && tgt.hp / tgt.maxhp < .35) { tgt.snapUsed = true; tgt.cds["1.1"] = 0; txt(tgt, "Cold Snap", "#9fd8ff"); }
   }
-  function onDealt(src, tgt, dmg, o) {
+  function onDealt(src, tgt, dmg, o, hpLost) {
     if (src.cad) src.cad = 0;
     if (src.rallyUntil > T() && !src.rallyDone && tgt.kind !== "champ" && tgt.kind !== "castle") { src.rallyDone = true; cc(tgt, "stun", .8); }
     if (src.stealth && !o.keepStealth) unhide(src);
-    if (src.healOwner && live(src.owner)) heal(src.owner, dmg * src.healOwner, true, src.owner, "Spirit Wolves");
-    if (soldier(src) && src.kind === "unit") { const sh = heroOf(src.pid, "shaman", 2, 4); if (sh && d(sh, src) <= 4) heal(src, dmg * .1, true, sh, "Blood Pact"); }
+    if (src.healOwner && live(src.owner)) heal(src.owner, hpLost * src.healOwner, true, src.owner, "Spirit Wolves");
+    if (src.kind === "unit") { const sh = heroOf(src.pid, "shaman", 2, 4); if (sh && d(sh, src) <= 4) heal(src, hpLost * .1, true, sh, "Blood Pact"); }
     if (src.kind !== "champ" || !src.tr) return;
     const isAb = !!(o.ab || X.getAb()) && !o.dot;
     if (src.cls === "shaman" && rk(src, 2, 0) && !o.dot && o.ab !== "Spirit Leech" && o.ab !== "Last Stand Offering") {
       const baseF = V(src, 2, 0, 0) / 100;
-      heal(src, dmg * baseF, true, src, "Spirit Leech");
-      if (src.offering) { const mult = V(src, 2, 3, 0); if (mult > 1) heal(src, dmg * baseF * (mult - 1), true, src, "Last Stand Offering"); }
+      heal(src, hpLost * baseF, true, src, "Spirit Leech");
+      if (src.offering) { const mult = V(src, 2, 3, 0); if (mult > 1) heal(src, hpLost * baseF * (mult - 1), true, src, "Last Stand Offering"); }
     }
     if (src.cls === "mage" && rk(src, 0, 0) && isAb && live(tgt) && tgt.kind !== "castle") {
       const dps = dmg * V(src, 0, 0, 0) / 100 / 4, old = tgt.dots.find(x => x.key === "burn" && x.src === src);

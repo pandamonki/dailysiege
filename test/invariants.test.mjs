@@ -118,6 +118,41 @@ test("Items v6: the Divine Rapier adds 100 to weapon hits, not to abilities", ()
   assert.match(r.old, /Doubles/);
 });
 
+test("lifesteal and Spirit Leech heal only from HP lost, including during Avatar of War", () => {
+  const layout = sim.get("seatLayout")(8), mid = Math.floor(layout.N / 2);
+  const hero = (pid, cls, level, items, tree = {}) => ({
+    pid, name: pid, cls, level, items, tree, castle: layout.castles[pid === "target" ? 0 : 4],
+    pieces: [{ kind: "champ", r: mid, c: pid === "target" ? mid : mid - 1 }],
+    ranks: {}, picks: {}, triggers: {}, gear: {}, defences: {}, stance: "aggressive", noRetreat: true,
+    prio: sim.get("PRIORITIES").slice(), rules: [], pacts: [], hostile: [], betray: {},
+    skV2: true, balV5: true, lvlV2: true, tuneV1: true, timeV1: true, itemV5: true, itemV6: true,
+  });
+  // The Warrior swings first and keeps the attacker wounded so the max-HP cap never clips a heal.
+  const duel = (attacker, level, tree) => {
+    const target = hero("target", "warrior", level, ["buckler", "gauntlets"], tree);
+    const battle = sim.get("runBattle")([target, attacker], 77, { fast: true, duel: {}, N: layout.N, heroV3: true, balV2: true, balV3: true, balV4: true, ultV2: true, dayNo: 4 });
+    return battle.tel.ents;
+  };
+  const checkHeal = (hero, expected) => assert.ok(Math.abs(hero.healed - expected) < 1e-6, `${hero.cls} healed ${hero.healed}, expected ${expected}`);
+  const rogue = level => hero("attacker", "rogue", level, ["fang", "gauntlets"]);
+  const rate = .12 + .12 * sim.get("ITEM_X"), hp = sim.get("champBase")("warrior", true).hp;
+  const [survivor, weak] = duel(rogue(1), 10);
+  assert.ok(survivor.survived && survivor.taken > 0);
+  checkHeal(weak, survivor.taken * rate); // after armour and Buckler
+
+  const [fallen, strong] = duel(rogue(15), 1);
+  assert.ok(!fallen.survived);
+  checkHeal(strong, hp * rate);
+  const [victim, shaman] = duel(hero("attacker", "shaman", 15, [], { b3: [4] }), 1);
+  assert.ok(!victim.survived);
+  checkHeal(shaman, hp * .1625);
+
+  // Avatar holds the Warrior at 1 HP through repeated lethal swings. That last HP can only be drained once.
+  const [avatar, finisher] = duel(rogue(15), 1, { b2: [0, 0, 0, 0, 0, 1] });
+  assert.ok(avatar.ab["Avatar of War"]?.casts && avatar.diedAt > fallen.diedAt);
+  checkHeal(finisher, hp * rate);
+});
+
 // ----- alliances v2 (battles from 20 Nov 2026) -----
 const lord = (pid, extra = {}) => ({ pid, name: pid, offers: {}, replies: {}, terms: {}, breaks: [], pbetray: {}, ...extra });
 const ally = (plans, opts) => { const r = sim.get("resolveAlliances")(plans, { prevDay: 1, blocMax: 3, ...opts }); return JSON.parse(JSON.stringify(r.pairs.map(p => p.slice().sort().join("|")).sort())); };

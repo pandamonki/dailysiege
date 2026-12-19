@@ -30,7 +30,7 @@ const UNIT_UPGRADES = {
   },
   raider:   {
     t1: { name: "Torch & Plunder", cost: 180, tier: 2, desc: "+40% bonus damage to castles, walls, and towers." },
-    t2: { name: "Pillager's Rush", cost: 280, tier: 3, desc: "+25% attack speed and 20% lifesteal." },
+    t2: { name: "Pillager's Rush", cost: 280, tier: 3, desc: "+25% attack speed and 20% lifesteal. Stacks with Runed Blade for 30% total lifesteal." },
   },
   mage:     {
     t1: { name: "Arcane Blast", cost: 220, tier: 2, desc: "Splash radius grows to 1.6 tiles and splash rises to 75%." },

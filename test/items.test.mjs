@@ -23,6 +23,41 @@ test("the Iron Standard aura gives 18% with flat items", () => {
   assert.equal(sim.get("STANDARD_V5"), .18);
 });
 
+test("the shop and replay explain crit priority, healing limits and duplicate auras", () => {
+  const desc = sim.get("itemDesc");
+  for (const day of [undefined, "2026-12-19"]) {
+    assert.match(desc("crystalys", day), /25%.*1\.8×.*Daedalus overrides Crystalys/i);
+    assert.match(desc("daedalus", day), /13\.8 attack.*25%.*2\.4×.*overrides Crystalys/i);
+    assert.match(desc("fang", day), /13\.8%.*Rogue.*Spirit Leech.*overkill/i);
+    for (const aura of ["banner", "standard", "pipe", "mender"]) assert.match(desc(aura, day), /do not stack/);
+  }
+});
+
+test("Daedalus replaces Crystalys in either equipment order", () => {
+  const fight = sim.run(`items => {
+    const { plans, N } = goldenCase(0), mid = Math.floor(N / 2);
+    plans.forEach((p, i) => Object.assign(p, {
+      cls: "warrior", level: 8, gear: {}, items: i ? [] : items, tree: emptyTree(), blessing: null,
+      pieces: [{ kind: "champ", r: mid, c: mid + i }],
+      timeV1: true, itemV5: true, itemV6: true, tuneV1: true, balV5: true, lvlV2: true,
+    }));
+    return runBattle(plans, 77, { N, duel: {}, heroV3: true, balV4: true, dayNo: 4 }).tel.ents[1].diedAt;
+  }`);
+  const single = fight(["daedalus"]);
+  // Gauntlets give the same flat attack, so this also checks that the crit multiplier matters.
+  assert.ok(single > 0 && single < fight(["gauntlets", "crystalys"]));
+  assert.equal(fight(["daedalus", "crystalys"]), single);
+  assert.equal(fight(["crystalys", "daedalus"]), single);
+});
+
+test("the current matchup chart includes the fortified magic bonus and Hero damage", () => {
+  const multiplier = sim.get("typeMultiplier");
+  assert.equal(multiplier("magic", "fortified"), .6);
+  assert.equal(multiplier("magic", "fortified", false), .35);
+  for (const armour of ["light", "medium", "heavy"]) assert.equal(multiplier("hero", armour), 1.45);
+  for (const armour of ["hero", "fortified"]) assert.equal(multiplier("hero", armour), .85);
+});
+
 test("survivor: records whether the hero lived to the end without adding extra leaderboard points", () => {
   const r = sim.run(`(() => { const c = goldenCase(2), run = st => { const pl = JSON.parse(JSON.stringify(c.plans)); if (st) pl.forEach(p => { p.survV1 = true; }); return runBattle(pl, c.seed, Object.assign({}, c.opts, { fast: true })).results; };
     const a = run(false), b = run(true); return a.map(x => ({ d: b.find(y => y.pid === x.pid).points - x.points, s: !!b.find(y => y.pid === x.pid).survivor })); })()`);

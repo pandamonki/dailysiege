@@ -63,7 +63,7 @@ const ATK_TYPES = {
   precision: { name: "Precision", note: "Daggers. Deadly to light armour, poor against heavy." },
   siege:     { name: "Siege",     note: "Axes and rams. Built for castles." },
   pure:      { name: "Pure",      note: "Traps and attrition. Ignores armour class." },
-  hero:      { name: "Hero",      note: "Heroes, from 22 Nov. Strong against every soldier's armour, weaker against castles." },
+  hero:      { name: "Hero",      note: "Strong against light, medium and heavy armour. Weaker against heroes and fortifications." },
 };
 const ARMOUR_TYPES = { light: "Light", medium: "Medium", heavy: "Heavy", fortified: "Fortified", hero: "Hero" };
 const TYPE_TABLE = {
@@ -75,6 +75,10 @@ const TYPE_TABLE = {
   pure:      { light: 1,    medium: 1,    heavy: 1,   fortified: 1,   hero: 1 },
   hero:      { light: 1.45, medium: 1.45, heavy: 1.45, fortified: .85, hero: .85 },
 };
+// The damage chart and combat use the same matchup, including the magic buff against fortifications.
+const MAGIC_VS_FORT = .6;
+const typeMultiplier = (attack, armour, v4 = true) =>
+  v4 && attack === "magic" && armour === "fortified" ? MAGIC_VS_FORT : TYPE_TABLE[attack][armour];
 // Hero class (plans stamped balV5, from BAL_V5_FROM): every hero attacks with the Hero type and wears Hero armour, whatever its class, so no
 // soldier is a hard counter. Ability hits that name their own type (pure poison, siege blasts) keep it. Before then CLASS_TYPES applied.
 const heroTypes = (cls, v5) => (v5 ? ["hero", "hero"] : CLASS_TYPES[cls]);
