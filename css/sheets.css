@@ -78,10 +78,10 @@
 .sheet header h2 { margin: 0; font-family: var(--f-display); font-weight: 400; font-size: 23px; line-height: 1.1; text-wrap: balance; color: var(--gold-hi); text-shadow: 0 1px 4px rgba(0, 0, 0, .5); overflow-wrap: break-word; }
 .sheet header .sub { font-size: 13px; color: #ccb68c; font-style: italic; overflow-wrap: break-word; }
 @media (max-width: 400px) {
-  .sheet header { padding-inline: max(14px, env(safe-area-inset-left, 0px)) max(14px, env(safe-area-inset-right, 0px)); gap: 6px; }
+  /* The raised wooden ends occupy about a tenth of the header on either side. */
+  .sheet header { padding-inline: max(10%, env(safe-area-inset-left, 0px)) max(10%, env(safe-area-inset-right, 0px)); gap: 6px; }
   .sheet header h2 { font-size: 19px; }
   .sheet header img[src^="icons/"] { width: 34px; height: 34px; }
-  .sheet header .x { width: 30px; height: 30px; font-size: 15px; }
 }
 .sheet header .x {
   margin-left: auto;
@@ -565,7 +565,7 @@ body.inreplay .ud-tip { bottom: calc(var(--replay-udh, 118px) + env(safe-area-in
 .ud-sl.cool { border-color: #6a5535; } .ud-sl.cool img { filter: brightness(.45); }
 .ud-sl:not(.cool):not(.off):not(.it) { box-shadow: 0 0 0 1px #000, 0 0 6px rgba(255,205,90,.45); } .ud-sl.ult:not(.cool):not(.off) { box-shadow: 0 0 0 1px #000, 0 0 7px rgba(190,100,240,.6); }
 .ud-sl.it { width: 23px; height: 23px; border-color: #6a5535; border-radius: 5px; } .ud-sl.it.empty { width: 19px; height: 21px; background: rgba(0,0,0,.35); border: 1.5px dashed #4b3a28; }
-.ud-sl.gear { display: grid; place-items: center; border-color: #8a6418; background: rgba(0,0,0,.35); font-size: 12px; line-height: 1; } .ud-sl.gear.empty { width: 21px; height: 21px; border: 1.5px dashed #4b3a28; opacity: .6; }
+.ud-sl.gear { border-color: #8a6418; line-height: 1; }
 .ud-sl.gear b { position: absolute; right: -3px; bottom: -4px; font-size: 8.5px; background: #8a6418; color: #fff; border-radius: 4px; padding: 0 3px; border: 1px solid #000; }
 .ud-cd { position: absolute; inset: 0; border-radius: 4px; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 12px; color: #fff; text-shadow: 0 1px 2px #000; background: conic-gradient(rgba(0,0,0,0) var(--p, 0%), rgba(0,0,0,.58) 0); }
 .ud-sl.it .ud-cd { font-size: 10px; } .ud-cd.used { font-size: 7.5px; letter-spacing: 0; background: rgba(0,0,0,.62); } .ud-cd[hidden] { display: none; }
@@ -609,7 +609,11 @@ body.inreplay .ud-tip { bottom: calc(var(--replay-udh, 118px) + env(safe-area-in
 .pd-stats { display: flex; gap: 7px; font-size: 11.5px; color: #d1bc91; white-space: nowrap; overflow: hidden; } .pd-stats b { color: #f8ecd0; font-weight: 600; }
 .pd-note { font-size: 12px; line-height: 1.2; color: #cdb78a; font-style: italic; }
 .pd-chev { align-self: center; color: var(--gold); font-size: 15px; padding: 0 2px; }
-.pd-act { flex: none; display: flex; gap: 4px; align-items: center; justify-content: flex-end; width: 164px; } /* room for four buttons, so every unit's health bar is the same width */
+.pd-act { flex: none; display: flex; gap: 4px; align-items: center; justify-content: flex-end; max-width: 164px; }
+.pd-act:empty { display: none; }
+.pd-nm b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; flex: none; }
+.pd-nm.rival-castle { flex-wrap: wrap; row-gap: 0; line-height: 1.12; }
+.pd-nm.rival-castle b { white-space: normal; overflow-wrap: anywhere; }
 .pd-b {
   width: 41px;
   height: 46px;
@@ -890,7 +894,7 @@ details.fg-host[open] > summary { margin-bottom: 8px; }
 .iatk { color: #3fae4a; font-weight: 700; margin-left: 1px; }
 .pd-stats .iatk, .ud-stat .iatk, #ud .iatk { color: #7ee07e; }
 /* five quick buttons (the hero: Abilities, Items, Stats, Move, Orders): a little narrower each */
-.pd-act.n5 { width: 192px; gap: 2px; } .pd-act.n5 .pd-b { width: 37px; } .pd-act.n5 .pd-b small { font-size: 9.5px; }
+.pd-act.n5 { max-width: 192px; gap: 2px; } .pd-act.n5 .pd-b { width: 37px; } .pd-act.n5 .pd-b small { font-size: 9.5px; }
 .pd-b span svg.pd-svg { width: 22px; height: 22px; display: block; }
 /* a lord's week in the war results: tabs, then stats or their final build */
 .wdet.wl { display: block; }

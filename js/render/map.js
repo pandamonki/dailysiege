@@ -116,8 +116,57 @@ function oakSprite(v) { // a round canopy of overlapping blobs with a highlight 
 }
 const bushSprite = v => terrainSprite("bush" + v, 10, 6, px => { for (let y = 0; y < 5; y++) for (let x = 0; x < 10; x++) { const dx = (x - 4.5) / 4.6, dy = (y - 2.8) / 2.4; if (dx * dx + dy * dy > 1 + (hash(x, y, 4 + v) - .5) * .3) continue; const l = (-dx - dy) * .5 + hash(x, y, 8) * .3; px(x, y, l > .4 ? "#6fb04e" : l > 0 ? "#3f8238" : "#2a5d2c"); } if (v) { px(3, 1, "#f4f0f0"); px(6, 2, "#f2d76a"); } });
 const rockSprite = v => terrainSprite("rock" + v, 10, 6, px => { for (let y = 0; y < 5; y++) for (let x = 0; x < 10; x++) { const dx = (x - 4.5) / 4.5, dy = (y - 2.9) / (2.1 + v * .3); if (dx * dx + dy * dy > 1 + (hash(x, y, 6 + v) - .5) * .25) continue; const l = (-dx - dy) * .55 + hash(x, y, 2) * .25; px(x, y, l > .45 ? "#c4c0b4" : l > .05 ? "#9b978c" : "#6f6c64"); } });
-function pine(c, x, y, s, k) { const sp = pineSprite(Math.floor(k * 3)), u = s / 16; c.imageSmoothingEnabled = false; c.drawImage(sp, Math.round(x - 6.5 * u), Math.round(y - 18 * u), sp.width * u, sp.height * u); }
-function oak(c, x, y, s) { const sp = oakSprite(Math.round(x + y) % 2), u = s / 16; c.imageSmoothingEnabled = false; c.drawImage(sp, Math.round(x - 8.5 * u), Math.round(y - 18 * u), sp.width * u, sp.height * u); }
+// Trees stay on the cached background. Trace each sprite once so a wall can
+// pass behind its branches without painting back over units or order arrows.
+const treeShapes = new WeakMap(), wallTreeClips = [];
+function treeShape(sp) {
+  if (treeShapes.has(sp)) return treeShapes.get(sp);
+  const w = sp.width, h = sp.height, pixels = sp.getContext("2d").getImageData(0, 0, w, h).data;
+  const shape = new Path2D();
+  for (let y = 0; y < h; y++) {
+    let start = 0;
+    for (let x = 0; x <= w; x++) {
+      if (x < w && pixels[(y * w + x) * 4 + 3]) continue;
+      if (x > start) shape.rect(start, y, x - start, 1);
+      start = x + 1;
+    }
+  }
+  treeShapes.set(sp, shape);
+  return shape;
+}
+function paintTree(c, x, y, sp) {
+  const u = ts / 16, left = Math.round(x - sp.width * u / 2), top = Math.round(y - 18 * u);
+  c.drawImage(sp, left, top, sp.width * u, sp.height * u);
+  const clip = new Path2D(), right = left + sp.width * u;
+  // Surround the tree by enough room for a complete wall and both diagonal arms.
+  clip.rect(left - 2 * ts, top - 2 * ts, sp.width * u + 4 * ts, sp.height * u + 4 * ts);
+  clip.addPath(treeShape(sp), new DOMMatrix([u, 0, 0, u, left, top]));
+  // Compare the visible bottom of the trunk with the wall's foot (pixel 14).
+  // A southbound span reaches the next row and half a tile to either side.
+  const lastRow = Math.floor((top + sp.height * u - 14 * u) / ts), tree = { clip, left, top, right };
+  for (let r = Math.max(0, Math.floor(top / ts) - 1); r <= lastRow; r++) {
+    for (let q = Math.max(0, Math.floor(left / ts - .5)); q < Math.min(N, right / ts + .5); q++)
+      (wallTreeClips[r * N + q] ??= []).push(tree);
+  }
+}
+function pine(c, x, y, k) { paintTree(c, x, y, pineSprite(Math.floor(k * 3))); }
+function oak(c, x, y) { paintTree(c, x, y, oakSprite(Math.round(x + y) % 2)); }
+function drawMapWall(c, r, q, tier, frac, color, t, dir, links) {
+  const trees = wallTreeClips[r * N + q];
+  let clipped = false;
+  if (trees) {
+    const left = (q - (links & WL_SW ? .5 : 0)) * ts, right = (q + (links & WL_SE ? 1.5 : 1)) * ts;
+    const bottom = (r + (links & (WL_S | WL_SE | WL_SW) ? 2 : 1)) * ts;
+    for (const tree of trees) {
+      if (tree.top >= bottom || tree.right <= left || tree.left >= right) continue;
+      // Intersect the outside of each silhouette so overlapping trees stay solid.
+      if (!clipped) { c.save(); clipped = true; }
+      c.clip(tree.clip, "evenodd");
+    }
+  }
+  drawWallTile(c, r, q, tier, frac, color, t, dir, links);
+  if (clipped) c.restore();
+}
 // the battleground at the centre of the map: 46 pixels across (about 2.9 tiles), drawn once
 const centreSprite = () => {
   const xmas = festiveMapNow();
@@ -200,6 +249,7 @@ function paintBackground() {
       if (zoneSet.has(`${r + dr},${q + dc}`) || (r + dr === CASTLE[0] && q + dc === CASTLE[1])) return;
       c.beginPath(); c.moveTo((q + x0) * ts, (r + y0) * ts); c.lineTo((q + x1) * ts, (r + y1) * ts); c.stroke(); });
     c.setLineDash([]); });
+  wallTreeClips.length = 0;
   const scenery = []; // drawn back to front so nearer trees overlap the ones behind
   { const TG = treeGeom(castleTiles.length || 8, N), cc = TG.cc, n = TG.n, sec = TG.sec, ref = TG.ref, rMax = TG.half * 1.45 + 1;
     const free = (x, y) => { const tr = Math.floor(y / ts), tq = Math.floor(x / ts), k = `${tr},${tq}`; return !(isCentre(tr, tq) || roadTiles.has(k) || inZone(tr, tq) || occupied.has(k) || nearCastle(tr, tq)); };
@@ -208,13 +258,13 @@ function paintBackground() {
       for (let j = 0; j < m; j++) { const ph = (j + .2 + hash(k, j, 61) * .6) / m * sec, rr = r + (hash(k, j, 62) - .5) * .37;
         for (let sI = 0; sI < n; sI++) { const th = ref + sI * sec + ph, x = MID + rr * Math.cos(th) * ts, y = MID + rr * Math.sin(th) * ts; // the forest: everything beyond the boundary
           if (rr < TG.rim(th) || x < ts * .3 || y < ts * .3 || x > W - ts * .3 || y > W - ts * .3 || !free(x, y)) continue;
-          scenery.push([y, () => { shadow(x, y); hash(k, j, 63) > .45 ? pine(c, x, y, ts, hash(k, j, 64)) : oak(c, x, y, ts); }]); } } }
+          scenery.push([y, () => { shadow(x, y); hash(k, j, 63) > .45 ? pine(c, x, y, hash(k, j, 64)) : oak(c, x, y); }]); } } }
     for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) { // a thin line of trees along the very edge, so the whole map is ringed
       if (Math.min(r, q, N - 1 - r, N - 1 - q) > 0 || !free((q + .5) * ts, (r + .5) * ts)) continue;
       for (let i = 0; i < 2; i++) { const x = (q + .3 + hash(r, q, 72 + i) * .4) * ts, y = (r + .75 + hash(r, q, 74 + i) * .2) * ts;
-        scenery.push([y, () => { shadow(x, y); hash(r, q, 76 + i) > .45 ? pine(c, x, y, ts, hash(r, q, 78)) : oak(c, x, y, ts); }]); } }
+        scenery.push([y, () => { shadow(x, y); hash(r, q, 76 + i) > .45 ? pine(c, x, y, hash(r, q, 78)) : oak(c, x, y); }]); } }
     TG.clumps.forEach(cl => { const x = cl.x * ts, y = (cl.y + .3) * ts, o = cl.k + 1; // the blockades: every one drawn the same way
-      [[-.16, -.05, 0], [.17, .12, 1]].forEach(([dx, dy, w]) => { const tx = x + dx * ts, ty = y + dy * ts; scenery.push([ty, () => { shadow(tx, ty); (o + w) % 2 ? pine(c, tx, ty, ts, .3 + .2 * o) : oak(c, tx, ty, ts); }]); }); });
+      [[-.16, -.05, 0], [.17, .12, 1]].forEach(([dx, dy, w]) => { const tx = x + dx * ts, ty = y + dy * ts; scenery.push([ty, () => { shadow(tx, ty); (o + w) % 2 ? pine(c, tx, ty, .3 + .2 * o) : oak(c, tx, ty); }]); }); });
   }
   scenery.sort((p, q) => p[0] - q[0]).forEach(([, fn]) => fn());
   return b;

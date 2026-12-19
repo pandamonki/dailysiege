@@ -55,7 +55,7 @@ function draw(t) {
     if (!Object.values(S.place).includes("champ") && CLASSES[S.cls]) guard(CASTLE[0], CASTLE[1], "c-" + S.cls, MY_COLOR); }
   const rWallsByRid = {};
   RWALLS.forEach(w => { (rWallsByRid[w.rid] = rWallsByRid[w.rid] || []).push([w.r, w.c]); });
-  RWALLS.forEach(w => { const rv = RIVALS.find(x => x.id === w.rid); if (!rv) return; const mine = rWallsByRid[w.rid]; wallTiles(w.r, w.c, w.dir).forEach(([a, b]) => items.push([a + .2, () => drawWallTile(ctx, a, b, rv.ctier || 1, 1, rv.color, t, w.dir, wallLinks(mine, a, b))])); });
+  RWALLS.forEach(w => { const rv = RIVALS.find(x => x.id === w.rid); if (!rv) return; const mine = rWallsByRid[w.rid]; wallTiles(w.r, w.c, w.dir).forEach(([a, b]) => items.push([a + .2, () => drawMapWall(ctx, a, b, rv.ctier || 1, 1, rv.color, t, w.dir, wallLinks(mine, a, b))])); });
   if (seeArmies()) RARMY.forEach((u, ui) => {
     const rv = RIVALS.find(x => x.id === u.rid), friendly = (S.diplo[u.rid] || {}).rel === "ally";
     const selR = (sheet && (sheet.type === "rival" || sheet.type === "rhero") && sheet.id === u.rid) || (psel && psel.t === "rival" && psel.id === u.rid && psel.u === ui);
@@ -66,7 +66,7 @@ function draw(t) {
     const [r, q] = key.split(",").map(Number), ring = (sheet && sheet.id === ref) || sel === ref;
     if (ref === "champ") items.push([r + .1, Wg(ref, () => drawFigure("c-" + S.cls, MY_COLOR, r, q, true, 1, true, t, { ring, name: myName(), lvl: level(), items: S.items }))]);
     else if (findUnit(ref)) { const u = findUnit(ref); items.push([r + .1, Wg(ref, () => drawFigure(u.type, MY_COLOR, r, q, false, u.hp ?? 1, true, t, { ring, lvl: u.lvl }))]); }
-    else if (findWall(ref)) { const w = findWall(ref); wallTiles(r, q, w.dir).forEach(([a, b]) => items.push([a + .2, Wg(ref, () => { drawWallTile(ctx, a, b, Math.min(3, S.castle || 1), 1, MY_COLOR, t, w.dir, wallLinks(myWalls, a, b)); if (ring) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.strokeRect(b * ts + 3, a * ts + ts * .2, ts - 6, ts * .66); } })])); }
+    else if (findWall(ref)) { const w = findWall(ref); wallTiles(r, q, w.dir).forEach(([a, b]) => items.push([a + .2, Wg(ref, () => { drawMapWall(ctx, a, b, Math.min(3, S.castle || 1), 1, MY_COLOR, t, w.dir, wallLinks(myWalls, a, b)); if (ring) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.strokeRect(b * ts + 3, a * ts + ts * .2, ts - 6, ts * .66); } })])); }
     else if (findTrap(ref)) items.push([r, Wg(ref, () => {
       if (ring) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.beginPath(); ctx.ellipse((q + .5) * ts, (r + .62) * ts, ts * .4, ts * .18, 0, 0, 7); ctx.stroke(); }
       const tp = findTrap(ref); if (tp.type === "tower") drawSprite(towerKey(tp), MY_COLOR, (q + .5) * ts, (r + .95) * ts, .95); else drawTrap(ctx, tp.type, (q + .5) * ts, (r + .55) * ts, ts * .9); // a tower stands on the map as its own sprite, as in battle

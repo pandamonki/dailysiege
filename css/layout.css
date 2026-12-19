@@ -515,6 +515,8 @@ body.inreplay .reset-plan-btn { display: none !important; }
 }
 .sealrow { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; width: 100%; }
 .sealrow .sealbar { width: 100%; min-width: 0; }
+.sealrow .sealbar[data-v="seal"] { flex-direction: column; justify-content: center; gap: 1px; padding-block: 5px; }
+.sealrow .sealbar[data-v="seal"] small { white-space: normal; line-height: 1.2; text-wrap: balance; }
 .sealbar.rehearse {
   flex-direction: column;
   justify-content: center;
@@ -713,13 +715,20 @@ body.inreplay .reset-plan-btn { display: none !important; }
 .nshop .udet { margin-top: 4px; padding: 14px 10px 8px; }
 .nshop .abar { margin: 6px 0 0; padding: 0; }
 
-/* Train tab */
-.ugrid.trainl { grid-template-columns: repeat(4, minmax(0, 1fr)); max-height: 25vh; overflow-y: auto; padding: 3px; margin: 0 -3px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-.ugrid.trainl .ucard { padding: 4px 2px 3px; }
+/* Army upgrades share one sheet scroll so the selected unit and its perks stay in view together. */
+.ugrid.trainl { grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 3px; margin: 0 -3px; }
+@media (max-width: 359px) { .ugrid.trainl { gap: 4px; } }
+.ugrid.trainl .ucard { min-width: 0; padding: 4px 1px; }
 .ugrid.trainl .ib, .ugrid.trainl .ib img { width: 40px; height: 40px; }
-.ugrid.trainl .ucard b { font-size: 11px; }
-.trainfoot { position: sticky; bottom: -20px; background: var(--parchment); margin: 0 -14px -20px; padding: 8px 14px 18px; z-index: 5; }
+.ugrid.trainl .ib { margin-bottom: 5px; }
+.ugrid.trainl .ib .pb { right: 50%; transform: translateX(50%); bottom: -6px; }
+.ugrid.trainl .ucard b { font-size: 11px; overflow-wrap: anywhere; }
+.trainfoot .udet { margin-top: 0; padding-top: 10px; }
+.trainfoot .irow { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 6px; }
+.trainfoot .irow + .irow { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line-strong); }
+.trainfoot .irow small { grid-column: 1 / -1; }
 .trainfoot .abar { position: static; margin-top: 8px; }
+.trainfoot .abar .btn { white-space: normal; text-wrap: balance; }
 
 /* Daily Noticeboard popover */
 #twistpop {

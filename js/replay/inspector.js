@@ -117,9 +117,11 @@ function dockHTML(src, opts = {}) {
     const mini = a => `<button class="ud-mini" data-act="dtip" data-v="a:${a.key}" title="${esc(a.name)}"><img alt="" src="${spellURL(a.ic, 48)}"></button>`;
     const items = (m.items || []).filter(ik => ITEMS[ik]), cells = [];
     for (let i = 0; i < ITEM_SLOTS; i++) { const ik = items[i]; cells.push(ik ? `<button class="ud-sl it" data-act="dtip" data-v="i:${ik}" data-it="${ik}"><img alt="" src="${itemURL(ik, 64)}"><i class="ud-cd" hidden></i></button>` : `<span class="ud-sl it empty"></span>`); }
-    const g = m.gear || {}, gear = GEAR_SLOTS.map(([gk], i) => { const x = g[gk] ? GEAR[gk][g[gk] - 1] : null; return `<button class="ud-sl it gear${x ? "" : " empty"}" data-act="dtip" data-v="g:${gk}" title="${x ? esc(x.name) : ""}"><span>${["⚔", "🛡", "✦"][i]}</span>${x ? `<b>${g[gk]}</b>` : ""}</button>`; });
+    // The replay stores the lord's entire Armoury on the hero. Only the charm affects them.
+    const tier = m.gear?.charm, charm = GEAR.charm[tier - 1];
+    const charmHTML = charm ? `<span class="ud-sep"></span><button class="ud-sl it gear" data-act="dtip" data-v="g:charm" title="${esc(charm.name)}" aria-label="${esc(charm.name)}, tier ${tier} charm"><img alt="" src="${ART.gear.charm}"><b>${tier}</b></button>` : "";
     const skHTML = `${act.map(slot).join("") || `<span class="ud-none">No skills</span>`}${pas.length ? `${pas.slice(0, cap).map(mini).join("")}${pas.length > cap ? `<button class="ud-mini more" data-act="dtip" data-v="p:all">+${pas.length - cap}</button>` : ""}` : ""}`;
-    bot = `<div class="ud-loadout">${skHTML}<span class="ud-sep"></span>${cells.join("")}<span class="ud-sep"></span>${gear.join("")}</div>`;
+    bot = `<div class="ud-loadout">${skHTML}<span class="ud-sep"></span>${cells.join("")}${charmHTML}</div>`;
   } else if (m.kind === "castle") {
     const d = m.defences || {}, list = [d.walls ? DEFENCES.walls[d.walls - 1].name : null, d.tower ? DEFENCES.tower[d.tower - 1].name : null].filter(Boolean);
     bot = `<div class="ud-row ban"><img class="bico" alt="" src="${bannerURL(m.banner, color, 36, 48)}"><div class="ud-def">${list.length ? list.map(n => `<span>${esc(n)}</span>`).join("") : `<span class="off">No defences built</span>`}</div></div>`;
@@ -138,7 +140,10 @@ function dockTip(src, key) {
   if (kind === "s") { const s = UD_STATS[id]; return s ? { title: s[0], body: s[1], meta: "" } : null; }
   if (kind === "i") { const it = ITEMS[id]; if (!it) return null; const c = it.kind === "use" ? src.cd("i:" + id) : null;
     return { img: itemURL(id, 96), title: it.name, sub: `Tier ${it.tier}`, body: itemDesc(id, replay && replay.day), meta: it.kind === "use" ? `<span>Cooldown <b>${it.cd}s</b></span><span>${c.used ? "Used" : c.left ? `Ready in <b>${Math.ceil(c.left)}s</b>` : "<b>Ready</b>"}</span>` : `<span>Always active</span>` }; }
-  if (kind === "g") { const lv = (m.gear || {})[id], x = lv ? GEAR[id][lv - 1] : null; return { title: x ? x.name : "No " + id, sub: GEAR_SLOTS.find(g => g[0] === id)[1], body: x ? x.desc : "Nothing equipped.", meta: "" }; }
+  if (kind === "g") {
+    const charm = id === "charm" && GEAR.charm[m.gear?.charm - 1];
+    return charm ? { img: ART.gear.charm, title: charm.name, sub: "Hero charm", body: charm.desc, meta: "" } : null;
+  }
   if (kind === "p") { const sk = heroSkills(m, src.ranks); return { title: "Passive skills", body: sk.pas.map(a => `${a.name}${a.max > 1 ? " " + a.rank + "/" + a.max : ""}`).join(" · "), meta: "<span>Always active</span>" }; }
   if (kind === "a") { const sk = heroSkills(m, src.ranks), a = [...sk.act, ...sk.pas].find(x => x.key === id); if (!a) return null;
     const act = sk.act.includes(a), c = act && !a.off ? src.cd(a.key) : null;

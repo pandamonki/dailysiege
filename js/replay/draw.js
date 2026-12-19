@@ -64,7 +64,7 @@ function drawReplay(t) {
   (R.wallMeta || []).forEach((w, wi) => { const hp = f0.w ? f0.w[wi] : w.maxhp; if (hp == null || (w.born != null && time < w.born)) return;
     if (replay.sel === "w:" + wi) items.push([w.y + .19, () => { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .08; ctx.strokeRect(w.x * ts + 2, w.y * ts + 2, ts - 4, ts - 4); }]);
     const links = hp > 0 ? wallLinks(liveWallsByPid[w.pid] || [], w.y, w.x) : 0;
-    items.push([w.y + .2, () => drawWallTile(ctx, w.y, w.x, w.tier, Math.max(0, hp) / w.maxhp, R.colors[w.pid], t, w.dir, links)]); });
+    items.push([w.y + .2, () => drawMapWall(ctx, w.y, w.x, w.tier, Math.max(0, hp) / w.maxhp, R.colors[w.pid], t, w.dir, links)]); });
   // a castle's waves for the replay: how many are still home, and while they can't go yet, how long until they can (the clock beside the bars).
   // Waves are WAVE_GAP apart; from waveV2 a castle below one of its WAVE_EMERGENCY marks with a wave owed sends it once WAVE_EMERGENCY_GAP has passed.
   const waveStatus = (wv, pid, frac, time) => {

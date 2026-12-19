@@ -58,7 +58,11 @@ async function shot(name, marks, clip = "marks", pad = 14) {
   console.log("saved", name);
 }
 // close whatever the game popped up on its own (news, gift spin, invitations...) until the planning screen is clear
-const quiet = () => js(() => { for (let i = 0; i < 8; i++) { sheet = null; render(); if (!sheet) break; } document.getElementById("wiz")?.remove(); document.getElementById("wizring")?.remove(); });
+const quiet = () => js(() => {
+  // Use the normal close handler so seasonal notices are marked as seen.
+  for (let i = 0; i < 12 && sheet; i++) close();
+  document.getElementById("wiz")?.remove(); document.getElementById("wizring")?.remove();
+});
 const show = async (s, tweak) => { await js(([s, t]) => { sheet = s; if (t) (new Function(t))(); render(false); const b = document.querySelector("#sheet .body"); if (b) b.scrollTop = 0; }, [s, tweak || ""]); await wait(400); };
 
 // a fresh practice game on day 4: mercenaries are open, rivals can invite you, contracts and a twist are on
@@ -70,7 +74,14 @@ if (await page.locator('[data-act="titlemenu"]').count()) { await page.locator('
 await page.locator('[data-act="testgo"], [data-act="playgo"]').first().click(); await wait(900);
 await quiet(); await js(() => { S.gold = 2000; render(); }); await quiet(); await wait(500);
 
-if (want("plan")) await shot("plan", [".topchips", "#map", ".pdock", "#cmdbar", ".sealbar"], "screen");
+if (want("plan")) {
+  // The map fills the screen behind the HUD. Mark its visible part so badges 1 and 2 don't overlap.
+  const field = await js(() => {
+    const y = document.querySelector(".topchips").getBoundingClientRect().bottom + 12;
+    return { x: 6, y, w: innerWidth - 12, h: document.querySelector(".pdock").getBoundingClientRect().top - y - 10 };
+  });
+  await shot("plan", [".topchips", field, ".pdock", "#cmdbar", '.sealbar[data-v="seal"]'], "screen");
+}
 
 if (want("hill")) { // the battleground on the map, with a box round the hill
   const r = await js(() => { camTarget = null; cam.z = 1.1; cam.x = (CENTRE + .5) * ts - innerWidth / 2 / cam.z; cam.y = (CENTRE + .5) * ts - 220 / cam.z; clampCam(); render();
@@ -120,14 +131,13 @@ if (want("camp")) {
 
 if (want("replay") || want("report")) { // fight a real battle, then picture the replay and the report
   await quiet();
-  await page.locator(".sealbar").first().click(); await wait(300);
-  await page.locator('#sheet [data-act="battle"]').first().click(); await wait(500);
+  await page.locator('.sealbar[data-act="battle"]').click(); await wait(500);
   const go = page.locator("text=To battle"); if (await go.count()) await go.first().click();
   await page.waitForFunction(() => mode === "replay" && replay && replay.res, null, { timeout: 30000 });
   if (want("replay")) { // just before the first hero falls, while the camera follows your hero
     await js(() => { const h = replay.res.hl.find(x => x.kind === "firstblood") || replay.res.hl[0]; replay.time = Math.max(0, (h ? h.t : 30) - 2.5); replay.speed = 1; replay.playing = true; });
     await wait(2000); await js(() => { replay.playing = false; render(); }); await wait(400);
-    await shot("replay", ["#map", "#rbar"]);
+    await shot("replay", ["#map", "#rbar"], "screen");
   }
   await js(() => { replay.time = Math.max(0, replay.res.duration - 1); replay.playing = true; });
   await page.waitForFunction(() => !replay || replay.done, null, { timeout: 60000 });

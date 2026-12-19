@@ -102,6 +102,37 @@ for (const name of engines) {
       const tabs = await page.locator("#sheet .tabs button:visible").count(); for (let i = 0; i < tabs; i++) { await page.locator("#sheet .tabs button:visible").nth(i).click(); await page.waitForTimeout(120); }
       if (!(await js(() => document.querySelector("#sheet").innerText.trim().length > 20))) throw new Error("screen is empty"); await closeAll(); });
   }
+  await step("Army upgrades scroll together and the last unit stays selectable", async () => {
+    await tap('#cmdbar [data-v="recruit"]');
+    await tap('#sheet .tabs [data-v="garrison"]');
+    const cards = page.locator('#sheet .trainl [data-act="upk"]');
+    if (await cards.count() !== await js(() => UNIT_UP_KEYS.length)) throw new Error("missing upgrades");
+    await cards.last().click();
+    await js(() => {
+      const grid = document.querySelector("#sheet .trainl"), details = document.querySelector("#sheet .trainfoot");
+      if (grid.scrollHeight > grid.clientHeight + 1 || grid.getBoundingClientRect().bottom > details.getBoundingClientRect().top + 1)
+        throw new Error("upgrade details cover the unit grid");
+      if (!grid.lastElementChild.classList.contains("on")) throw new Error("last unit did not select");
+    });
+    await closeAll();
+  });
+  await step("rival names use the available space and long order labels fit", async () => {
+    await js(() => {
+      const rival = RIVALS[0], name = rival.name, pick = psel;
+      try {
+        rival.name = "Sir Rowan of the Northern Pass (Rowan)";
+        psel = { t: "rival", id: rival.id }; renderPlanDock();
+        const title = document.querySelector("#pdock .pd-nm b"), act = document.querySelector("#pdock .pd-act");
+        if (title.scrollWidth > title.clientWidth + 1 || act.clientWidth > act.firstElementChild.offsetWidth + 1)
+          throw new Error("Details reserves space for missing actions or the name is clipped");
+        // Exercise the longer live-game label in practice mode.
+        const seal = document.querySelector('.sealbar[data-v="seal"]');
+        seal.querySelector("b").textContent = "SEAL NEW ORDERS";
+        seal.querySelector("small").textContent = "previous orders still stand";
+        if (seal.scrollWidth > seal.clientWidth + 1) throw new Error("new orders label overflows");
+      } finally { rival.name = name; psel = pick; renderPlanDock(); renderCommands(); }
+    });
+  });
   await step("all five Armoury cards contain their icons, upgrade dots and labels", async () => {
     await closeAll();
     await tap('#cmdbar [data-v="keep"]');
@@ -140,6 +171,34 @@ for (const name of engines) {
     const got = await page.locator("#sheet .dcaps .dcap b").allInnerTexts(); if (got.join() !== want.join()) throw new Error(`limits show ${got.join(" ")}, expected ${want.join(" ")}`); await closeAll(); });
   await step("the Deploy tab shows each wave's deadline beside its trigger", async () => { await closeAll(); await js(() => { S.garrison.forEach(w => { w.when = "castle_hit"; }); render(); }); await tap('#cmdbar [data-v="recruit"]'); await tap('#sheet .tabs button:has-text("Deploy")');
     const got = (await page.locator("#sheet .gr-dl").allInnerTexts()).map(x => x.replace(/\s+/g, " ").trim()); if (got.join("|") !== "or 1:30|or 3:00|or 4:30") throw new Error(`deadlines show ${got.join(" | ")}`); const chip = (await page.locator('#sheet [data-act="wpop"][data-k="0"]').innerText()).trim(); if (chip !== "Enemies at my castle") throw new Error(`Wave 1 trigger shows "${chip}"`); await closeAll(); });
+  await step("Deploy shows only vacant field slots and distinguishes a swipe from a hold to drag", async () => {
+    await js(async () => {
+      const original = S, previousSheet = sheet;
+      try {
+        const owned = Array.from({ length: FIELD_MAX }, (_, i) => ({ id: "field" + i, type: "footman", hp: 1 }));
+        S = { ...S, owned, place: defaultPlace(owned.map(u => u.id)), uorders: {}, garrison: [] };
+        sheet = { type: "castle", grp: "army", tab: "deployment" };
+        renderSheet();
+        const soldiers = document.querySelectorAll('#sheet [data-drop="dep"] [data-drag]');
+        const slots = () => document.querySelectorAll('#sheet .gr-ph[data-act="wdep"]').length;
+        if (soldiers.length !== FIELD_MAX || slots()) throw new Error("a full field shows extra Deploy slots");
+        const tile = soldiers[0];
+        if (getComputedStyle(tile).touchAction === "none") throw new Error("soldiers block native scrolling");
+        const send = (type, y) => tile.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "touch", pointerId: 1, isPrimary: true, clientX: 50, clientY: y }));
+        for (const hold of [false, true]) {
+          send("pointerdown", 300);
+          try {
+            if (hold) await new Promise(resolve => setTimeout(resolve, 350));
+            send("pointermove", 235);
+            if (!!document.querySelector(".gr-ghost") !== hold) throw new Error(hold ? "holding did not drag" : "a swipe dragged a unit");
+          } finally { send("pointercancel", 235); }
+        }
+        reserveUnit(owned[0].id);
+        renderSheet();
+        if (slots() !== 1) throw new Error("a benched soldier should have one place to return to");
+      } finally { S = original; sheet = previousSheet; renderSheet(); }
+    });
+  });
   await step("a wave's rush box unticks, reaches the battle plan and ticks again", async () => { await closeAll(); await js(() => { S.wavesOpen = Math.max(S.wavesOpen || 0, 2); render(); }); await tap('#cmdbar [data-v="recruit"]'); await tap('#sheet .tabs button:has-text("Deploy")');
     await tap('#sheet [data-act="wrush"][data-k="1"]'); if (await js(() => garrisonPlan()[1].rush !== false || garrisonPlan()[0].rush !== true)) throw new Error("unticking Wave 2 did not reach the plan");
     await tap('#sheet [data-act="wrush"][data-k="1"]'); if (await js(() => garrisonPlan()[1].rush !== true)) throw new Error("ticking Wave 2 again did not reach the plan"); await closeAll(); });
@@ -204,6 +263,43 @@ for (const name of engines) {
     if (!(await page.locator("#sheet .cmp").count())) throw new Error("no stats comparison"); await tap('#sheet [data-act="tpick"][data-v="towerS"]');
     if (!(await js(() => /sniper/i.test(document.querySelector("#sheet .cmp").innerText)))) throw new Error("the comparison did not switch to the Sniper Tower");
     await tap('#sheet [data-act="tup"]'); if (!(await js(() => S.traps.some(t => t.tk === "towerS")))) throw new Error("the upgrade was not bought"); await closeAll(); });
+  await step("diagonal walls join at the corner without crossing an L-shaped wall", async () => {
+    await js(() => {
+      const elbow = [[0, 0], [0, 1], [1, 1]];
+      if (wallLinks(elbow, 0, 0) !== WL_E || wallLinks(elbow, 1, 1) !== WL_N) throw new Error("extra diagonal on corner");
+      for (const tier of [1, 2, 3]) for (const path of [[[0, 0], [1, 1]], [[0, 1], [1, 0]]]) {
+        const cv = document.createElement("canvas"); cv.width = cv.height = 32;
+        const c = cv.getContext("2d");
+        c.scale(16 / ts, 16 / ts);
+        for (const [r, col] of path) drawWallTile(c, r, col, tier, 1, "#275799", 0, "h", wallLinks(path, r, col));
+        if (!c.getImageData(16, 16, 1, 1).data[3]) throw new Error("gap between diagonal walls");
+        // Sample inside both intersections, where either drawing order would fill the pixel.
+        const east = path[0][1] === 0, span = wallSprite(tier, east ? "se" : "sw"), end = wallSprite(tier, "post");
+        const check = (sprite, x, y, dx, dy) => {
+          const expected = sprite.getContext("2d").getImageData(x, y, 1, 1).data;
+          const seen = c.getImageData(x + dx, y + dy, 1, 1).data;
+          if (expected[3] !== 255 || expected.some((v, i) => v !== seen[i])) throw new Error("wall overlap reversed at tier " + tier);
+        };
+        check(span, east ? 4 : 11, 11, 8, 0);
+        check(end, east ? 5 : 10, 8, east ? 16 : 0, 16);
+      }
+    });
+  });
+  await step("only nearer trees cover a wall", async () => {
+    await js(() => {
+      const cv = document.createElement("canvas"); cv.width = cv.height = ts;
+      const c = cv.getContext("2d"), saved = wallTreeClips.slice();
+      try {
+        for (const near of [true, false]) {
+          wallTreeClips.length = 0;
+          paintTree(c, ts / 2, ts * (near ? 1.1 : .7), pineSprite(0));
+          c.clearRect(0, 0, ts, ts);
+          drawMapWall(c, 0, 0, 3, 1, "#275799", 0, "h", WL_NE);
+          if (!!c.getImageData(ts / 2, ts / 2, 1, 1).data[3] === near) throw new Error("tree and wall depth is reversed");
+        }
+      } finally { wallTreeClips.length = 0; Object.assign(wallTreeClips, saved); }
+    });
+  });
   await step("build two joined walls on the map", async () => { await closeAll(); await tap('#cmdbar [data-v="keep"]'); await tap('#sheet .tabs button:has-text("Defences")'); await tap('#sheet [data-act="dsel"][data-v="wall+"]'); await tap('#sheet [data-act="wbuild"]');
     const free = await freeTiles(), n0 = await js(() => S.walls.length), pair = free.find(([r, q]) => free.some(([a, b]) => a === r && b === q + 1) && free.length);
     const ok = await js(([r, q]) => routeOpen(`${r},${q}`, null) && routeOpen(`${r},${q + 1}`, null), pair); if (!ok) throw new Error("no room for a wall pair");
@@ -281,6 +377,17 @@ for (const name of engines) {
       if (hl.n > 3) throw new Error("the highlights show more than 3 ultimates"); if (hl.short) throw new Error("a highlight ultimate clip is under 4 seconds"); if (!hl.boxed) throw new Error("an ultimate clip has no framing box");
       await js(() => { const R = replay.res, h = { kind: "betray", pid: R.order[0], other: R.order[1], t: 30, x: 10, y: 10 }, c = makeBetrayCine(h, R); let n = 0; while (!tickBetrayCine(c, .1) && n++ < 300); drawBetrayBanner(c); if (n >= 300) throw new Error("the betrayal cut-away never ended"); }); }
     if (!(await page.locator("#ud .ud-fol").count())) throw new Error("the unit panel has no Follow");
+    await js(() => {
+      const src = replaySrc(replay.follow), panel = document.createElement("div");
+      for (const charm of [0, 3]) {
+        const hero = { ...src, m: { ...src.m, gear: { weapon: 3, armour: 3, charm } } };
+        panel.innerHTML = dockHTML(hero);
+        const slots = panel.querySelectorAll(".ud-sl.gear");
+        if (slots.length !== (charm ? 1 : 0) || (charm && slots[0].dataset.v !== "g:charm") ||
+            dockTip(hero, "g:weapon") || dockTip(hero, "g:armour") || !!dockTip(hero, "g:charm") !== !!charm)
+          throw new Error("a selected hero should show only the equipped charm from the Armoury");
+      }
+    });
     { const ly = await js(() => { const rb = document.getElementById("rbar").getBoundingClientRect(), lv = document.querySelector('#rbar [data-act="rexit"]').getBoundingClientRect(), ud = document.getElementById("ud").getBoundingClientRect(); return { rbBot: Math.round(rb.bottom), lvTop: Math.round(lv.top), lvBot: Math.round(lv.bottom), udTop: Math.round(ud.top), ok: lv.height > 10 && rb.bottom <= ud.top + 1 && lv.bottom <= ud.top + 1 && lv.top >= 0 }; });
       if (!ly.ok) throw new Error("replay controls overlap the unit panel: " + JSON.stringify(ly)); }
     await js(() => { replay.time = Math.max(0, replay.res.duration - 2); replay.playing = true; }); // skip to the last seconds
