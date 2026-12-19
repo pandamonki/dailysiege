@@ -22,7 +22,7 @@ const GUIDE = [
         ["5-minute Sudden Death", "If more than one side still stands at 5:00, castles, towers, and armies from destroyed castles sit out while remaining armies fight in the centre ring (capped at 2 minutes, no hero respawns)."],
       ] },
     { t: "Playing with friends", p: "Open Your wars to preview an invitation or start a group. Join, enter both names and choose a hero to register. Other players see both names. Your hero stays secret until registration closes." },
-    { t: "Finding your war", p: "Use the first menu button to return to your war. Find invitations and seats in the Muster Hall or Current war. Settings controls sound and device alerts. Practice saves a separate game against bots." },
+    { t: "Finding your war", p: "Use the first menu button to return to your war. Find invitations and seats in the Muster Hall or Current war. Open Patch notes from the main menu to see what’s changed. For a separate game against bots, choose Help & feedback → Practice against bots." },
     { t: "Each day", p: "Follow Today to place your army, spend skill points, choose a contract and confirm targets. Fallen soldiers return at full health each day. Heroes can respawn twice per battle." },
     { mode: "book", t: "Your screen", p: "Everything you need is on one screen.", shot: "plan",
       keys: ["Top bar: day, gold, army, ultimate, Rank, Log, and Menu", "Map: your castle, Guard and Front zones, and rivals", "Unit strip: stats and actions for whatever you tap", "Today checklist and menus: Base, Army, Hero, Orders, Allies", "Seal your orders when ready"] },

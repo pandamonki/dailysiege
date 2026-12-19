@@ -59,23 +59,31 @@ for (const name of engines) {
   const freeTiles = () => js(() => [...zoneSet].filter(k => !S.place[k] && !wallRefAt(...k.split(",").map(Number))).map(k => k.split(",").map(Number)));
   const step = async (title, fn) => { const before = errors.length; try { await fn(); if (errors.length > before) throw new Error("page error: " + errors.slice(before).join(" ; ")); results.push(["ok", title]); } catch (e) { results.push(["FAIL", title + ": " + (e && e.message || e).split("\n")[0]]); } };
 
-  await step("the title screen loads", async () => { await page.goto(base); await page.waitForFunction(() => typeof runBattle === "function" && !document.getElementById("sheet").hidden, null, { timeout: 30000 });
-    await tap('[data-act="titlemenu"]');
+  const checkMainMenu = async origin => {
     const labels = await page.locator("#sheet .pop-list .btn.wax").allTextContents();
-    if (!labels.includes("Practice") || !labels.includes("Your wars") || !labels.includes("Settings") || !labels.includes("Help & feedback") || labels.includes("Admin")) throw new Error("unexpected title menu: " + labels);
-    await tap('#sheet [data-v="support"]');
-    await tap('#sheet [data-v="patch"]');
+    if (labels.slice(1).join("|") !== "Your wars|Settings|Patch notes|Help & feedback" || await page.locator('#sheet [data-act="testmenu"]').count()) throw new Error("unexpected " + origin + " menu: " + labels);
+    await checkWaxButtons('#sheet .pop-list [data-v="patch"]');
+    await tap('#sheet .pop-list [data-v="patch"]');
+    if (!(await js(() => sheet.type === "patch"))) throw new Error("Patch notes did not open");
     await tap('#sheet [data-act="menuback"]');
-    if (!(await js(() => sheet.type === "support"))) throw new Error("Patch notes lost the previous menu");
+    if (!(await js(type => sheet.type === type && (type !== "title" || sheet.tab === "menu"), origin))) throw new Error("Patch notes lost the " + origin + " menu");
+  };
+  await step("the title menu opens Patch notes directly and Back returns to the menu", async () => { await page.goto(base); await page.waitForFunction(() => typeof runBattle === "function" && !document.getElementById("sheet").hidden, null, { timeout: 30000 });
+    await tap('[data-act="titlemenu"]');
+    await checkMainMenu("title");
+    await tap('#sheet [data-v="support"]');
+    if (await page.locator('#sheet [data-v="patch"]').count()) throw new Error("duplicate Patch notes in Help");
     await page.keyboard.press("Escape");
     if (!(await js(() => sheet.type === "title" && sheet.tab === "menu"))) throw new Error("Escape did not restore the title menu"); });
   await step("a practice game starts", async () => { await js(() => { try { localStorage.clear(); } catch { /* storage may be blocked: start from whatever is there */ } }); await page.goto(base); await page.waitForFunction(() => typeof runBattle === "function", null, { timeout: 30000 }); await page.waitForTimeout(800);
     if (await page.locator('[data-act="titlemenu"]').count()) await tap('[data-act="titlemenu"]');
+    await tap('#sheet [data-v="support"]');
     await tap('[data-act="testmenu"]'); await tap('[data-act="testgo"]'); await page.waitForTimeout(800); await closeAll();
     if (!(await js(() => mode === "plan" && !!S && typeof DAY === "number"))) throw new Error("not on the planning screen"); });
   await js(() => { S.gold = 9999; render(); }); // enough gold to try everything
   await step("the map shares the title menu and personal settings keep the correct Back route", async () => { await closeAll();
     await tap('#chips [data-act="open"][data-v="menu"]');
+    await checkMainMenu("menu");
     await tap('#sheet [data-v="settings"]');
     if (!(await js(() => sheet.type === "settings" && !document.querySelector('#paper [data-v="wars"]')))) throw new Error("wrong settings");
     await checkWaxButtons("#sheet .way-settings .btn");

@@ -430,15 +430,15 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 
 - **Tap to continue** on the title screen and **Menu** on the map share navigation. The first action follows your
   progress from signing in and joining to registration, the Muster Hall, continuing the day or viewing the current war.
-  **Your wars**, **Practice**, **Settings** and **Help & feedback** are separate choices. Back returns to the parent
-  page. Practice has its own saved progress, new-player preview, testing tools and restart from Day 1.
+  **Your wars**, **Settings**, **Patch notes** and **Help & feedback** are separate choices. Back returns to the parent page.
 - **Settings** includes account access, music volume, effects and **Mute all** (shared with the title and map sound
   buttons). Device alerts cover unsealed orders an hour before lock, results, diplomacy and announcements. On iPhone,
   open the game from the Home Screen. Installation and permission guidance depend on the device. Signing out attempts
   to disconnect alerts. If removal fails, the game warns that alerts could continue and asks before signing out anyway.
   Use **Retry removal** if removal is pending.
-- **Help & feedback** includes How to play, Tutorial wizard, feedback boards (Ideas, Feedback and Fixes), Patch notes
-  and **Diagnostics and repair**. Copied diagnostics contain private orders, army details, battle inputs, the war clock
+- **Help & feedback** includes How to play, Tutorial wizard, **Practice against bots**, feedback boards (Ideas, Feedback
+  and Fixes) and **Diagnostics and repair**. Practice has its own saved progress, new-player preview, testing tools and
+  restart from Day 1. Copied diagnostics contain private orders, army details, battle inputs, the war clock
   and recent errors (`js/net/diag.js`). Share privately. Signed-in users can confirm **Clean up broken wars** to
   remove stale list entries and hosted groups with no host membership and no battles.
 - The map dock groups **Base** (Castle, Defences, Armoury), **Army** (Recruit, Upgrades, Deploy), **Hero** (Abilities,
