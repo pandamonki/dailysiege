@@ -42,7 +42,7 @@ function warSummary(pw) {
   const days = Object.keys(pw.battles).sort(), per = {};
   days.forEach((d, di) => (pw.battles[d].results || []).forEach(r => {
     const p = per[r.pid] || (per[r.pid] = { pid: r.pid, name: r.name, color: r.color, cls: r.cls, daily: days.map(() => 0), pts: 0, kills: 0, ukills: 0, castles: 0, gold: 0, wins: 0, best: 0, treachery: 0, survived: 0, dmgH: 0, dmgU: 0, dmgC: 0, hasDmg: false });
-    p.daily[di] = r.points || 0; p.pts += r.points || 0; p.kills += r.kills || 0; p.ukills += r.ukills || 0; p.castles += r.castles || 0; p.gold += r.gold || 0;
+    p.daily[di] = r.points || 0; p.pts += r.points || 0; p.kills += r.kills || 0; p.ukills += r.ukills || 0; p.castles += r.castles || 0; p.gold += pw.battles[d].gold?.[r.pid] ?? r.gold ?? 0;
     { const dm = dmgSplit(r); if (dm) { p.hasDmg = true; p.dmgH += dm.hero; p.dmgU += dm.unit; p.dmgC += dm.castle; } }
     if (r.place === 1) p.wins++; if ((r.points || 0) > p.best) p.best = r.points || 0; p.treachery += r.treachery || 0; if (r.survivor) p.survived++;
     if (r.color) p.color = r.color; if (r.cls) p.cls = r.cls; }));
@@ -57,7 +57,7 @@ function warSummary(pw) {
     ["🎯", "Hero hunter", top(p => p.kills), p => `${p.kills} hero kill${p.kills === 1 ? "" : "s"}`], ["⚔", "Butcher", top(p => p.ukills), p => `${p.ukills} unit kill${p.ukills === 1 ? "" : "s"}`],
     ["🗡", "Oathbreaker", top(p => p.treachery), p => `${p.treachery} betrayal${p.treachery === 1 ? "" : "s"}`], ["🏆", "Day winner", top(p => p.wins), p => `${p.wins} day${p.wins === 1 ? "" : "s"} won`],
     ["⭐", "Best day", top(p => p.best), p => `${p.best} points in one battle`], ["🛡", "Survivor", top(p => p.survived), p => `hero alive at the end ${p.survived} time${p.survived === 1 ? "" : "s"}`],
-    ["💰", "Treasurer", top(p => p.gold, 50), p => `${p.gold} gold of spoils`], ["📈", "Most improved", top(p => moved[p.pid]), p => `up ${moved[p.pid]} place${moved[p.pid] === 1 ? "" : "s"} since day 3`]].filter(x => x[2]);
+    ["💰", "Treasurer", top(p => p.gold, 50), p => `${p.gold} gold from battles, contracts and bets`], ["📈", "Most improved", top(p => moved[p.pid]), p => `up ${moved[p.pid]} place${moved[p.pid] === 1 ? "" : "s"} since day 3`]].filter(x => x[2]);
   return { days, rank, prizes, war: pw.war };
 }
 const lordName = p => (p.pid === "you" || (typeof LIVE === "object" && LIVE.uid === p.pid)) ? "You" : (typeof nameOf === "function" && LIVE.names && LIVE.names[p.pid] ? nameOf(p.pid) : p.name || "A lord");
@@ -69,7 +69,7 @@ function lordWeekHTML(p) {
   const tile = x => `<div class="irow ab"><img alt="" src="${x.img}"><span><b>${esc(x.name)}</b><small class="muted">${esc(x.desc)}</small></span><small>${esc(x.sub)}</small></div>`;
   let body = "";
   if (tab === "stats" || !pl) body = `${worthStatsHTML(planWorth(pl), p.hasDmg ? { hero: p.dmgH, unit: p.dmgU, castle: p.dmgC } : null)}
-      <div class="wgrid"><div><span>Days won</span><b>${p.wins}</b></div><div><span>Best day</span><b>${p.best} pts</b></div><div><span>Hero kills</span><b>${p.kills}</b></div><div><span>Unit kills</span><b>${p.ukills}</b></div><div><span>Castles taken</span><b>${p.castles}</b></div><div><span>Spoils</span><b>${p.gold}g</b></div>${p.survived ? `<div><span>Survived</span><b>${p.survived}×</b></div>` : ""}${p.treachery ? `<div><span>Betrayals</span><b>${p.treachery}</b></div>` : ""}</div>
+      <div class="wgrid"><div><span>Days won</span><b>${p.wins}</b></div><div><span>Best day</span><b>${p.best} pts</b></div><div><span>Hero kills</span><b>${p.kills}</b></div><div><span>Unit kills</span><b>${p.ukills}</b></div><div><span>Castles taken</span><b>${p.castles}</b></div><div><span>Battle gold</span><b>${p.gold}g</b></div>${p.survived ? `<div><span>Survived</span><b>${p.survived}×</b></div>` : ""}${p.treachery ? `<div><span>Betrayals</span><b>${p.treachery}</b></div>` : ""}</div>
       <div class="wdays">${p.daily.map((v, k) => `<span><small>Day ${k + 1}</small><b>${v}</b></span>`).join("")}</div>`;
   else if (tab === "skills") body = kit.filter(x => !x.item).map(tile).join("") || `<p class="muted">No skills learned.</p>`;
   else if (tab === "items") body = kit.filter(x => x.item).map(tile).join("") || `<p class="muted">No items.</p>`;
@@ -166,41 +166,41 @@ let WAR_VIEW = null; // { cfg, battles, days, i, reel } while a finished war's b
 function viewPrevWar(on) {
   const pw = prevWar();
   if (on && pw && !WAR_VIEW) { const days = Object.keys(pw.battles).sort(), b0 = pw.battles[days[0]];
-    WAR_VIEW = { cfg: LIVE.config, battles: LIVE.battles, map: { N, castle: CASTLE, rivals: RIVALS, rwalls: RWALLS, rarmy: RARMY, v2: ZONE_V2 } };
+    WAR_VIEW = { cfg: LIVE.config, battles: LIVE.battles, map: currentMap() };
     LIVE.config = Object.assign({}, LIVE.config, { lobby: false, lobbyEnds: null, startDate: b0.week || days[0], war: pw.war, planDay: addDays(days[days.length - 1], 1) }); LIVE.battles = pw.battles; }
   else if (!on && WAR_VIEW) { const m = WAR_VIEW.map; LIVE.config = WAR_VIEW.cfg; LIVE.battles = WAR_VIEW.battles; WAR_VIEW = null; WAR_REEL = null;
-    RIVALS = m.rivals; RWALLS = m.rwalls; RARMY = m.rarmy; try { applyLayout(m.N, m.castle, RIVALS.map(r => r.pos), m.v2); } catch (e) {} } // the map exactly as it was
+    restoreMap(m); }
+}
+function currentMap() {
+  return { N, castle: CASTLE, rivals: RIVALS, rwalls: RWALLS, rarmy: RARMY, v2: ZONE_V2 };
+}
+function restoreMap(m) {
+  RIVALS = m.rivals; RWALLS = m.rwalls; RARMY = m.rarmy;
+  applyLayout(m.N, m.castle, RIVALS.map(r => r.pos), m.v2, { planning: false });
 }
 function layoutFor(dayKey) { // the map as it stood for that battle, from its saved castles
   const s = LIVE.battles[dayKey] && LIVE.battles[dayKey].inputs; if (!s) return;
   const mine = s.plans.find(p => p.pid === LIVE.uid) || s.plans[0];
   RWALLS = []; RARMY = []; RIVALS = s.plans.filter(p => p !== mine).map(p => ({ id: p.pid, name: nameOf(p.pid), pos: p.castle, color: p.color, banner: p.banner, cls: p.cls, trust: "Unknown" }));
-  applyLayout(s.N, mine.castle, RIVALS.map(r => r.pos), mapV2For(LIVE.battles[dayKey].week || dayKey));
+  applyLayout(s.N, mine.castle, RIVALS.map(r => r.pos), mapV2For(LIVE.battles[dayKey].week || dayKey), { planning: false });
 }
-function watchPrevBattle(dayKey, how) { viewPrevWar(true); const lb = document.getElementById("lobby"); if (lb) lb.hidden = true; layoutFor(dayKey); watchLiveBattle(dayKey, how); }
+function watchPrevBattle(dayKey, how) { viewPrevWar(true); const lb = document.getElementById("lobby"); if (lb) lb.hidden = true; watchLiveBattle(dayKey, how); }
 function endPrevView() { if (!WAR_VIEW) return; viewPrevWar(false); const lb = document.getElementById("lobby"); if (lb) lb.hidden = false; liveChanged(); } // catch up on anything that changed while it played
-// the war's highlights: the five biggest moments of the whole war (betrayals, huge ultimates, carnage, giants falling, the final castle),
-// found by fighting each saved battle again quickly, then played in order, each day showing only its picked moments
+// Rank the saved daily clips without running any battles or switching maps.
 let WAR_REEL = null;
 const WAR_REEL_TOP = 5;
-const warScore = (h, last) => h.kind === "winner" ? (last ? 98 : 70) : (h.score || 0) + (h.kind === "ult" && h.other ? 15 : 0);
 function warMoments(days) {
-  const all = [];
-  days.forEach((d, di) => { try {
-    layoutFor(d); const sv = savedBattle(d); if (!sv) return;
-    const R = runBattle(sv.plans, daySeed(d), { fast: true, N: sv.N, finalDay: sv.final, ultV2: sv.ultV2, balV2: sv.balV2, balV3: sv.balV3, fairV1: sv.fairV1, pickV1: sv.pickV1, balV4: sv.balV4, suddenV1: sv.suddenV1, treesV1: sv.treesV1, heroV3: sv.heroV3, santa: !!sv.santa, dayNo: sv.dayNo || weekdayOf(d), ranks: sv.ranks || undefined, twist: sv.twist });
-    R.names = Object.fromEntries(sv.plans.map(p => [p.pid, p.name])); R.colors = R.colors || {}; R.duration = R.duration || 999;
-    buildReel(R).forEach(c => all.push({ d, kind: c.h.kind, t: c.h.t, s: warScore(c.h, di === days.length - 1 && !!c.h.last) }));
-  } catch (e) { console.warn("Daily Siege: war highlights skipped a day", d, e); } });
+  const all = days.flatMap((d, i) => (LIVE.battles[d].moments || []).map(({ kind, t, score }) =>
+    ({ d, kind, t, s: kind === "winner" ? (i === days.length - 1 ? 98 : 70) : score })));
   const per = {}, top = [];
-  all.sort((a, b) => b.s - a.s || (a.d < b.d ? -1 : 1)).forEach(m => { if (top.length >= WAR_REEL_TOP || (per[m.kind] || 0) >= 2) return; per[m.kind] = (per[m.kind] || 0) + 1; top.push(m); });
+  all.sort((a, b) => b.s - a.s || (a.d < b.d ? -1 : a.d > b.d ? 1 : a.t - b.t)).forEach(m => { if (top.length >= WAR_REEL_TOP || (per[m.kind] || 0) >= 2) return; per[m.kind] = (per[m.kind] || 0) + 1; top.push(m); });
   return top;
 }
 function startWarReel() {
   const pw = prevWar(); if (!pw) return; const days = Object.keys(pw.battles).sort().filter(d => pw.battles[d].inputs);
   if (!days.length) { toast("Nothing to show yet."); return; }
   sheet = null; WAR_REEL = null; viewPrevWar(true); toast("Finding the war's five biggest moments…");
-  setTimeout(() => { // let the toast show before the battles are fought again
+  setTimeout(() => { // let the toast paint before preparing the first selected day
     const top = warMoments(days), use = days.filter(d => top.some(m => m.d === d));
     if (!use.length) { endPrevView(); toast("Nothing big happened in this war."); return; }
     WAR_REEL = { days: use, i: 0, top }; watchPrevBattle(use[0], "reel"); }, 60);
@@ -208,7 +208,7 @@ function startWarReel() {
 function warReelNext() { // called when one day's reel ends
   const r = WAR_REEL; if (!r) return false; r.i++;
   if (r.i >= r.days.length) { WAR_REEL = null; mode = "plan"; replay = null; endPrevView(); sheet = { type: "warend" }; render(); return true; }
-  replay = null; mode = "plan"; layoutFor(r.days[r.i]); watchLiveBattle(r.days[r.i], "reel"); return true;
+  replay = null; mode = "plan"; watchLiveBattle(r.days[r.i], "reel"); return true;
 }
 // a day's reel inside the war reel keeps only the moments picked for the war's top five
 function warReelClips(clips) {

@@ -77,7 +77,7 @@ function updateReplayGold() {
   replay.lastGold = earned;
   if (replay.baseGold == null) {
     const meRes = (R.results || []).find(r => r.pid === R.me), battleGold = meRes ? (meRes.gold || 0) : 0;
-    replay.baseGold = isLive() ? Math.max(0, avail() - battleGold) : avail();
+    replay.baseGold = isLive() && replay.day && S.paid?.[replay.day] === 2 ? Math.max(0, avail() - battleGold) : avail();
   }
   const val = document.getElementById("rgoldval"), add = document.getElementById("rgoldadd");
   if (val) val.textContent = replay.baseGold + earned;

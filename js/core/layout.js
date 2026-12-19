@@ -113,46 +113,33 @@ function remapPiecesToCastle(pieces, oldCastle, oldN, newCastle, newN, newZone) 
   const da = a1 - a0, ca = dcos(da), sa = dsin(da);
   const zoneCoords = [...newZone].map(k => k.split(",").map(Number)).sort((p, q) => p[0] - q[0] || p[1] - q[1]);
   const used = new Set();
-  const order = pieces.map((pc, idx) => ({ pc, idx, prio: pc.kind === "wall" ? 0 : pc.kind === "champ" ? 1 : 2 }))
-    .sort((a, b) => a.prio - b.prio || a.idx - b.idx);
+  // Resolve conflicts in the same order for saved plans and placement maps, regardless
+  // of Firestore map-key order. A hero gets first choice, then the other field pieces.
+  const order = pieces.map((pc, idx) => ({ pc, idx, prio: pc.kind === "champ" ? 0 : pc.kind === "wall" ? 2 : 1 }))
+    .sort((a, b) => a.prio - b.prio || a.pc.r - b.pc.r || a.pc.c - b.pc.c);
   const out = new Array(pieces.length);
   for (const { pc, idx } of order) {
-    const dr0 = pc.r - oc[0], dc0 = pc.c - oc[1];
-    const ir = Math.round(newCastle[0] + dr0 * ca - dc0 * sa);
-    const ic = Math.round(newCastle[1] + dr0 * sa + dc0 * ca);
-    const dist = (a, b) => (a - ir) * (a - ir) + (b - ic) * (b - ic);
-    if (pc.kind === "wall") {
-      const fits = (nr, nc, dir) => !used.has(`${nr},${nc}`) && wallTiles(nr, nc, dir).every(([x, y]) => newZone.has(`${x},${y}`));
-      let chosen = null;
-      if (fits(ir, ic, pc.dir)) chosen = [ir, ic, pc.dir];
-      else {
-        const alt = pc.dir === "h" ? "v" : "h";
-        const sorted = zoneCoords.slice().sort((p, q) => dist(p[0], p[1]) - dist(q[0], q[1]) || p[0] - q[0] || p[1] - q[1]);
-        for (const [nr, nc] of sorted) {
-          if (fits(nr, nc, pc.dir)) { chosen = [nr, nc, pc.dir]; break; }
-          if (fits(nr, nc, alt)) { chosen = [nr, nc, alt]; break; }
-        }
+    const dr = pc.r - oc[0], dc = pc.c - oc[1];
+    // atan2 takes y then x. Rows are y and columns are x.
+    const ir = newCastle[0] + dr * ca + dc * sa;
+    const ic = newCastle[1] + dc * ca - dr * sa;
+    const job = zoneOfTile(oc[0], oc[1], pc.r, pc.c);
+    let best = null, bestDist = Infinity, bestJob = false;
+    for (const [r, c] of zoneCoords) {
+      if (used.has(`${r},${c}`)) continue;
+      if (pc.kind === "wall" && !wallTiles(r, c, pc.dir).every(([a, b]) => newZone.has(`${a},${b}`))) continue;
+      const matches = zoneOfTile(newCastle[0], newCastle[1], r, c) === job;
+      const dist = (r - ir) * (r - ir) + (c - ic) * (c - ic);
+      if (matches !== bestJob ? matches : dist < bestDist) {
+        best = { ...pc, r, c };
+        bestDist = dist;
+        bestJob = matches;
       }
-      if (chosen) {
-        used.add(`${chosen[0]},${chosen[1]}`);
-        out[idx] = Object.assign({}, pc, { r: chosen[0], c: chosen[1], dir: chosen[2] });
-      } else out[idx] = null;
-      continue;
     }
-    let chosen = newZone.has(`${ir},${ic}`) && !used.has(`${ir},${ic}`) ? [ir, ic] : null;
-    if (!chosen) {
-      let best = null, bestD = Infinity;
-      for (const [nr, nc] of zoneCoords) {
-        if (used.has(`${nr},${nc}`)) continue;
-        const d = dist(nr, nc);
-        if (d < bestD) { bestD = d; best = [nr, nc]; }
-      }
-      chosen = best;
+    if (best) {
+      used.add(`${best.r},${best.c}`);
+      out[idx] = best;
     }
-    if (chosen) {
-      used.add(`${chosen[0]},${chosen[1]}`);
-      out[idx] = Object.assign({}, pc, { r: chosen[0], c: chosen[1] });
-    } else out[idx] = null;
   }
   return out.filter(Boolean);
 }
@@ -171,6 +158,23 @@ function remapPlaceMap(place, walls, oldCastle, oldN, newCastle, newN, newZone) 
   });
   return next;
 }
+// A reopened draft, the reset position and the last seal can all contain different
+// pieces. Each must be moved from its own recorded castle, even on an offline phone.
+function remapSavedOrder(plan, oldCastle, oldN, newCastle, newN, newZone) {
+  if (!Array.isArray(plan?.pieces)) return;
+  plan.pieces = remapPiecesToCastle(plan.pieces, plan.castle || oldCastle, plan.mapN || oldN, newCastle, newN, newZone);
+  plan.castle = newCastle.slice();
+  plan.mapN = newN;
+}
+function remapPlanningState(state, oldCastle, oldN, newCastle, newN, newZone) {
+  for (const st of [state, state.daySnap]) {
+    if (!st?.place) continue;
+    st.place = remapPlaceMap(st.place, st.walls, st.placeCastle || oldCastle, st.placeN || oldN, newCastle, newN, newZone);
+    st.placeCastle = newCastle.slice();
+    st.placeN = newN;
+  }
+  remapSavedOrder(state.sealedSnap, oldCastle, oldN, newCastle, newN, newZone);
+}
 
 // ================= seat layout =================
 let W = N * T, MID = (CENTRE + .5) * T, castleTiles = [], roadTiles = new Set(), occupied = new Set(), RARMY = [];
@@ -180,7 +184,7 @@ const seeArmies = () => DAY > 1;
 let MY_NAME = "You";
 const myName = () => MY_NAME; // day 1: only castles are known; later days show yesterday's armies
 let _layoutBgKey = "";
-function applyLayout(size, myCastle, others, v2) {
+function applyLayout(size, myCastle, others, v2, { planning = true } = {}) {
   ZONE_V2 = !!v2; N = size; CENTRE = (N - 1) / 2; CASTLE = myCastle; zoneSet = zoneFor(myCastle, N, [myCastle, ...others], ZONE_V2); zoneSet.forEach(k => { const [a, b] = k.split(",").map(Number); if (treeTile(a, b, others.length + 1, N)) zoneSet.delete(k); }); // no placing soldiers in the trees
   W = N * T; MID = (CENTRE + .5) * T;
   castleTiles = [CASTLE, ...others];
@@ -191,5 +195,5 @@ function applyLayout(size, myCastle, others, v2) {
     const key = [size, myCastle.join(","), others.map(p => p.join(",")).join(";"), ZONE_V2 ? 1 : 0, [...occupied].sort().join(";"), typeof festiveMapNow === "function" && festiveMapNow() ? 1 : 0].join("|");
     if (!bg || key !== _layoutBgKey) { _layoutBgKey = key; bg = null; resize(true); }
   }
-  if (window.__stateReady) sanitizePlace();
+  if (planning && window.__stateReady) sanitizePlace();
 }

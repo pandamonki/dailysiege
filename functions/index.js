@@ -45,7 +45,12 @@ exports.keepGameClock = onDocumentWritten({ document: "games/{gameId}", region: 
     const ms = v => (v && typeof v.toMillis === "function" ? v.toMillis() : v);
     for (const k of CLOCK_KEYS) { const v = want[k]; if (v === undefined) { if (k === "startDate" && after[k] !== undefined) patch[k] = FieldValue.delete(); continue; } if (ms(after[k]) !== v) patch[k] = k === "nextLockAt" || k === "lockAfter" ? Timestamp.fromMillis(v) : v; }
   }
-  if (Object.keys(patch).length) await getFirestore().doc(event.data.after.ref.path).update(patch); // the follow-up run finds nothing to change
+  if (Object.keys(patch).length) {
+    // A delayed scheduled-close event must never restore its forecast over a manual start
+    // or over a newly resolved battle. A newer write generates its own clock event.
+    try { await event.data.after.ref.update(patch, { lastUpdateTime: event.data.after.updateTime }); }
+    catch (e) { if (e.code === 9 || e.code === 5) return; throw e; }
+  }
   if (want && want.startDate) await lockRoster(getFirestore().doc(event.data.after.ref.path), Object.assign({}, after, patch, { startDate: want.startDate })).catch(e => console.error("Daily Siege: locking the roster failed", e)); // registration has closed: fix the war's lords
 });
 

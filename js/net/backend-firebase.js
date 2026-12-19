@@ -283,7 +283,7 @@
     const uid = g.seat || DS.user.uid, bt = Object.entries(battlesView(g)).sort((a, b) => (a[0] < b[0] ? -1 : 1)), out = {};
     for (const [id, pub] of Object.entries(g.pubs || {})) {
       const base = { fromWeek: pub.fromWeek, joinedAt: pub.joinedAt, nick: pub.nick || "", real: pub.real || "" };
-      if (pub.pending) base.pending = true; if (pub.left) base.left = true; if (pub.bot) base.bot = true; if (pub.sealedFor) base.sealedFor = pub.sealedFor; if (pub.allyReplies) base.allyReplies = copy(pub.allyReplies);
+      if (pub.pending) base.pending = true; if (pub.left) base.left = true; if (pub.bot) base.bot = true; if (pub.sealedFor && (pub.war || 1) === curWar()) base.sealedFor = pub.sealedFor; if (pub.allyReplies) base.allyReplies = copy(pub.allyReplies);
       if (pub.startLvl > 1) { base.startLvl = pub.startLvl; base.startLvlWeek = pub.startLvlWeek || null; base.startDay = pub.startDay || null; }
       if (id === uid) { // me: my real state and my real orders
         base.plans = Object.fromEntries(Object.entries(g.orders || {}).filter(([, o]) => (o.war || 1) === curWar()).map(([k, o]) => { const p = copy(o); delete p.war; return [k, p]; }));
@@ -330,22 +330,25 @@
     if (!cur || pub.joinedAt !== cur.joinedAt) pub.joinedAt = Math.round(pub.joinedAt + clockSkew); // a new sign-up time is stamped in server time
     return copy(pub);
   }
-  async function writeMine(doc) { // split the game's single player record into public profile, private state and today's orders
-    if (!G || G.deleting) return; // the war is being deleted: never write into it (that would bring it back half-empty)
+  async function writeMine(doc, orderDay) { // split the game's single player record into public profile, private state and today's orders
+    if (!G || G.deleting) throw Object.assign(new Error("War no longer available"), { code: "not-found" });
     const g = G, cur = g.pubs[meId()] || null, pub = publicFrom(doc, cur), state = doc.state ? copy(doc.state) : null;
-    const from = (g.game && g.game.planDay) || null, orders = Object.entries(doc.plans || {}).filter(([k, p]) => p && (!from || k >= from)).map(([k, p]) => [k, Object.assign(copy(p), { war: curWar() })]).filter(([k, p]) => !same(p, g.orders[k]));
-    const commit = withOrders => { const b = fs.batch(); let n = 0;
-      const p = withOrders ? pub : Object.assign({}, pub, { sealedFor: (cur && cur.sealedFor) || null });
-      if (!same(p, cur)) { b.set(myRef(), p); n++; }
-      if (state && !same(state, g.state)) { b.set(myRef().collection("private").doc("state"), state); n++; }
-      if (withOrders) orders.forEach(([k, o]) => { b.set(myRef().collection("orders").doc(k), o); n++; });
-      return n ? b.commit() : Promise.resolve(); };
-    // The server sets the war's clock a few seconds after the war begins. Until then orders can't be stored:
-    // save everything else, and report "try again" so the game's save queue retries.
-    if (orders.length && !from) { await commit(false); throw Object.assign(new Error("The war's clock isn't set yet"), { code: "unavailable" }); }
-    try { await commit(true); }
-    catch (e) { // orders refused (that day has locked): still save the rest, then say so
-      if (orders.length && legacyErr(e).code === "permission_denied") { await commit(false).catch(() => {}); throw Object.assign(new Error("Orders are locked for that day"), { code: "permission-denied" }); } throw e; }
+    const b = fs.batch(), ref = myRef();
+    let n = 0;
+    if (orderDay) {
+      const cfg = g.game, plan = doc.plans[orderDay];
+      // A scheduled start may still be changing. Retry the entire batch until the
+      // server publishes its clock. Never publish a seal without the actual order.
+      if (!cfg?.planDay || cfg.clockWar !== curWar() || lobbyOpen(cfg) || (!cfg.startDate && cfg.planDay !== state.week))
+        throw Object.assign(new Error("Waiting for the war clock"), { code: "unavailable" });
+      if (state.war !== curWar() || state.day !== orderDay || !plan || (orderDay !== cfg.planDay && orderDay !== cfg.nextPlanDay))
+        throw Object.assign(new Error("That planning day has closed"), { code: "permission-denied" });
+      const order = { ...copy(plan), war: curWar() };
+      if (order.sealed || !same(order, g.orders[orderDay])) { b.set(ref.collection("orders").doc(orderDay), order); n++; }
+    }
+    if (!same(pub, cur)) { b.set(ref, pub); n++; }
+    if (state && !same(state, g.state)) { b.set(ref.collection("private").doc("state"), state); n++; }
+    if (n) await b.commit();
   }
   const mineNow = () => playersView(G)[meId()] || {};
   async function writeConfig(next) {
@@ -381,13 +384,13 @@
       if (kind === "game") return { onSnapshot: ok => { g.cfgCbs.push(ok); if (g.started) ok(snapDoc(configView(g))); }, get: async () => snapDoc(configView(g)),
         set: c => wrap((async () => { need(); await writeConfig(c); })()), update: c => wrap((async () => { need(); await writeConfig(Object.assign({}, configView(g), c)); })()) };
       if (kind === "players") return { get: async () => snapDoc(playersView(g)[id]),
-        set: d => wrap((async () => { need(); if (id === meId()) await writeMine(d); /* the host re-registering others for a new war is done in restartWar */ })()),
+        set: (d, orderDay) => wrap((async () => { need(); if (id === meId()) await writeMine(d, orderDay); else if (orderDay) throw Object.assign(new Error("Your seat changed"), { code: "permission-denied" }); /* the host re-registering others for a new war is done in restartWar */ })()),
         update: d => wrap((async () => { need(); if (id !== meId()) throw Object.assign(new Error("not yours"), { code: "permission-denied" }); if (!g.pubs[id]) throw Object.assign(new Error("no player"), { code: "not-found" }); await writeMine(Object.assign({}, mineNow(), copy(d))); })()) };
       if (kind === "battles") return { get: async () => snapDoc(battlesView(g)[id]), set: async () => { throw Object.assign(new Error("battles are fought by the server"), { code: "permission_denied" }); } };
       throw new Error("unknown path " + path);
     };
     const collection = name => ({ onSnapshot: ok => { const list = name === "players" ? g.plCbs : g.btCbs; list.push(ok); if (g.started) ok(snapCol(name === "players" ? playersView(g) : battlesView(g))); } });
-    return { doc, collection, serverBattles: true };
+    return { doc, collection, serverBattles: true, same };
   }
   const userFacade = { id: async () => { if (!DS.user) return null; if (G && G.ready) await G.ready; return (G && G.seat) || DS.user.uid; }, /* waits until it is known which seat this account plays */ isOwner: async () => !!(G && DS.user && (G.game ? G.game.host === DS.user.uid : G.owner)), // host of this game, or (with no game yet) allowed to start one
     profiles: async ids => Object.fromEntries(ids.map(id => { const p = (G && G.pubs && G.pubs[id]) || {}; return [id, { name: (typeof lordLabel === "function" && lordLabel(p)) || (DS.user && id === DS.user.uid && DS.user.displayName) || "A lord" }]; })) };

@@ -43,26 +43,23 @@ function refreshLiveWorld() {
 function payDays(ck) { // base pay once per day; spoils, catch-up, gold transfers and unit health once per battle, even if the result arrives late
   if (!S.paid) { S.paid = {}; for (let d = ck.week; d < S.day; d = addDays(d, 1)) { const b = LIVE.battles[d]; S.paid[d] = b && b.at < PAGE_T0 ? 2 : 1; } }
   const g0 = S.gold;
+  const snap = S.daySnap && S.daySnap._tag === S.day ? S.daySnap : null;
+  let paidDirectly = 0;
   let changed = false;
   for (let d = ck.week; d < ck.planDay; d = addDays(d, 1)) {
     const st = S.paid[d] || 0, b = LIVE.battles[d];
     if (st === 2 || (!b && st === 1)) continue;
     const inc = incomeFor(LIVE.uid, ck.week, d);
-    S.gold += (st === 0 ? inc.base + inc.castle : 0) + (b ? inc.spoils + inc.catchUp : 0);
+    S.gold += (st === 0 ? inc.base + inc.castle : 0) + inc.settlement;
     if (b) {
       const mine = b.units && b.units[LIVE.uid];
-      (b.transfers || []).forEach(tr => { if (tr.from === LIVE.uid) S.gold -= tr.gold; if (tr.to === LIVE.uid) S.gold += tr.gold; });
-      Object.values(b.mercs || {}).forEach(h => { if (h.pid === LIVE.uid) S.gold -= h.gold; });
-      if (b.rapier) { // the Divine Rapier changes hands with whoever carried it off the field
-        if (b.rapier.from === LIVE.uid) S.items = (S.items || []).filter(k => k !== "rapier");
-        if (b.rapier.to === LIVE.uid && !(S.items || []).includes("rapier")) { S.items = S.items || []; if (S.items.length >= ITEM_SLOTS) { const gone = S.items.shift(); S.gold += Math.floor(itemCost(gone) / 2); } S.items.push("rapier"); }
+      if (b.rapiers && b.rapiers.length) {
+        paidDirectly += payRapierTransfers(S, LIVE.uid, b.rapiers);
+        if (snap) payRapierTransfers(snap, LIVE.uid, b.rapiers);
       }
       if (b.santaKill && b.santaKill.pid === LIVE.uid && b.santaKill.item && ITEMS[b.santaKill.item]) {
-        const skIt = b.santaKill.item; S.items = S.items || [];
-        if (S.items.length < ITEM_SLOTS && !S.items.includes(skIt)) {
-          S.items.push(skIt);
-          if (S.daySnap && S.daySnap._tag === S.day && !(S.daySnap.items || []).includes(skIt)) S.daySnap.items = (S.daySnap.items || []).concat(skIt);
-        } else S.gold += itemCost(skIt);
+        paidDirectly += paySantaGift(S, b.santaKill.item);
+        if (snap) paySantaGift(snap, b.santaKill.item);
       }
       S.owned.forEach(u => { u.hp = 1; });
       S.owned.forEach(u => { if (UNITS[u.type].cool) { if (mine && mine[u.id] !== undefined) { u.cool = UNITS[u.type].cool; const k = placedAt(u.id); if (k) delete S.place[k]; } else u.cool = Math.max(0, (u.cool || 0) - 1); } });
@@ -70,19 +67,30 @@ function payDays(ck) { // base pay once per day; spoils, catch-up, gold transfer
     } else S.paid[d] = 1;
     changed = true;
   }
-  if (changed && S.daySnap && S.daySnap._tag === S.day) S.daySnap.gold = (S.daySnap.gold || 0) + (S.gold - g0);
+  if (changed && snap) snap.gold = (snap.gold || 0) + (S.gold - g0 - paidDirectly);
   return changed;
 }
 function rollover() {
   const ck = liveClock();
   if (!S) { const sv = LIVE.players[LIVE.uid] && LIVE.players[LIVE.uid].state; if (sv && sv.week === ck.week) { S = JSON.parse(JSON.stringify(sv)); LIVE_S = S; } } // never start fresh when this week's saved state exists
-  // a registration state always starts the war fresh, even when registration closed in the war's own first week
-  if (!S || S.week !== ck.week || S.lobbyPrep) { const old = S; S = freshLiveState(ck); if (old && old.lobbyPrep) { S.cls = old.cls || "warrior"; S.ranks = old.ranks || S.ranks; S.picks = old.picks || {}; S.banner = old.banner || S.banner; S.ob = old.ob || 0; } return true; }
+  // Auto-registered players need not visit the lobby. Keep their registration choices
+  // even if their saved army is from another war playing on the same calendar date.
+  if (!S || S.war !== (LIVE.config.war || 1) || S.week !== ck.week || S.lobbyPrep) {
+    const old = S || LIVE.players[LIVE.uid]?.state;
+    S = freshLiveState(ck);
+    if (old) {
+      S.cls = CLASSES[old.cls] ? old.cls : "warrior";
+      S.banner = old.banner || S.banner;
+      S.ob = old.ob || 0;
+    }
+    LIVE_S = S;
+    return true;
+  }
   if (S.day === ck.planDay) return false;
   const g0 = S.gold;
   payDays(ck);
   S.ultArm = false; S.locked = false; S.sealedSnap = null; S.contract = null; S.offers = Object.fromEntries(Object.entries(S.offers || {}).filter(([, o]) => o.day === addDays(ck.planDay, -1))); S.replies = {}; S.bids = {}; S.bets = {}; S.itemBought = {}; S.livePacts = []; S.liveDip = []; S.phase = "muster"; Object.values(S.diplo).forEach(d => { d.clues = []; });
-  S.gain = S.gold - g0; S.day = ck.planDay; S.pactAct = {}; S.pactWhen = {}; S.pactAll = null; pickReset();
+  S.gain = S.gold - g0; S.day = ck.planDay; S.pactAct = {}; S.pactWhen = {}; S.pactAll = null; S.pactAsk = null; pickReset();
   { const hs = heroState(LIVE.uid, ck.week, ck.planDay); S.lvl = hs.lvl; S.xp = hs.xp; }
   return true;
 }
@@ -98,7 +106,7 @@ function enterLobbyState() {
 function holdingDayRollover() {
   if (gameMode !== "friends" || !isLive() || !S) return false;
   const ck = liveClock();
-  if (S.week !== ck.week || S.lobbyPrep || !(S.day < ck.planDay)) return false;
+  if (S.war !== (LIVE.config.war || 1) || S.week !== ck.week || S.lobbyPrep || !(S.day < ck.planDay)) return false;
   if (mode === "battle" || (sheet && (sheet.type === "daycurtain" || sheet.type === "report"))) return true;
   return !!(unseenBattle() && (!sheet || AUTO_POPS.includes(sheet.type)));
 }
@@ -146,7 +154,10 @@ function setMode(m) {
 // so overlapping saves (a colour tap's autosave while Register is pressed) used to fail. Transient rejections retry.
 let MY_WRITES = Promise.resolve();
 function myWrite(op) {
-  const run = async () => { for (let i = 0; ; i++) { try { return await op(LIVE.db.doc("players/" + LIVE.uid)); }
+  const { db, uid } = LIVE;
+  const run = async () => { for (let i = 0; ; i++) {
+    if (db !== LIVE.db || uid !== LIVE.uid) throw new Error("The active game changed.");
+    try { return await op(db.doc("players/" + uid)); }
     catch (e) { const c = e && e.code; console.warn("Daily Siege save", i, c || e); if (i >= 4 || c === "invalid_argument" || c === "permission_denied" || c === "not_found") throw e; await new Promise(r => setTimeout(r, 300 * 2 ** i)); } } };
   const p = MY_WRITES.then(run, run); MY_WRITES = p.catch(() => {}); return p;
 }
@@ -154,16 +165,20 @@ function myWrite(op) {
 // without a sale in between, our copy is the broken one, so we take the saved one back instead of writing.
 function stateGuard() {
   const cur = LIVE.players[LIVE.uid], sv = cur && cur.state;
-  if (!S || !sv || sv.week !== S.week || !(sv.owned || []).length || (S.owned || []).length || (S.sells || 0) > (sv.sells || 0)) return false;
+  if (!S || !sv || sv.war !== S.war || sv.week !== S.week || !(sv.owned || []).length || (S.owned || []).length || (S.sells || 0) > (sv.sells || 0)) return false;
   console.warn("Daily Siege: blocked a save that would have wiped the army; restoring the saved state");
   S = JSON.parse(JSON.stringify(sv)); LIVE_S = S; try { const hs = heroState(LIVE.uid, liveClock().week, liveClock().planDay); S.lvl = hs.lvl; S.xp = hs.xp; } catch (e) {}
   toast("Your saved army was restored."); try { render(); } catch (e) {} return true;
 }
 function queueSave(full) {
   if (inLobby()) { clearTimeout(saveTimer); saveTimer = setTimeout(async () => { saveTimer = null; if (stateGuard()) return; try { await myWrite(r => r.update({ state: S })); } catch (e) { toast("Couldn't save your choices. Check your connection."); } }, 500); return; }
-  if (!isLive() || LIVE.readOnly) return;
+  if (!isLive() || LIVE.readOnly || sealPending()) return;
   clearTimeout(saveTimer); saveTimer = null;
-  if (full) writeMine(true); else saveTimer = setTimeout(() => writeMine(false), 1200);
+  // An idle redraw must not mark this device as editing and block a newer save
+  // from another phone. The delayed write also checks the order itself.
+  const cur = LIVE.players[LIVE.uid];
+  if (!full && cur.plans?.[S.day] && LIVE.db.same?.(cur.state, S)) return;
+  if (full) writeMine(true); else saveTimer = setTimeout(() => { saveTimer = null; writeMine(false); }, 1200);
 }
 function flushSave() {
   if (!saveTimer) return;
@@ -180,27 +195,68 @@ if (typeof window !== "undefined") {
     if (lastSaveErrSig && isLive() && !LIVE.readOnly && S) { lastSaveErrSig = null; queueSave(true); }
   });
 }
-let lastSaveErrAt = 0, lastSaveErrSig = null;
+let lastSaveErrAt = 0, lastSaveErrSig = null, pendingSeal = null;
+const sealPending = () => !!pendingSeal && pendingSeal.state === S && pendingSeal.day === S.day;
+function sendPlan(ck, state, snap) {
+  const cur = LIVE.players[LIVE.uid], plans = {};
+  // The local preview stores all plans together. Firestore writes only this day's document.
+  if (!LIVE.db.serverBattles) for (const [d, p] of Object.entries(cur.plans || {})) {
+    if (d >= ck.week && d < ck.planDay) plans[d] = p;
+  }
+  plans[ck.planDay] = snap;
+  // Freeze the payload before queueing. A later edit, rollover or account switch
+  // must not change an in-flight order or its matching private state.
+  const doc = JSON.parse(JSON.stringify({ fromWeek: cur.fromWeek || ck.week, joinedAt: cur.joinedAt || Date.now(),
+    nick: cur.nick || "", real: cur.real || "", state, plans }));
+  return myWrite(ref => ref.set(doc, ck.planDay));
+}
+async function sealLiveOrders() {
+  if (sealPending() || LIVE.readOnly || stateGuard()) return;
+  const ck = liveClock();
+  if (S.day !== ck.planDay || holdingDayRollover()) { toast("The day changed. Review today's orders first."); liveChanged(); return; }
+  clearTimeout(saveTimer); saveTimer = null;
+  const snap = { ...mySnapshot(), sealed: true };
+  delete snap.sealedPlan;
+  const request = pendingSeal = { state: S, day: ck.planDay };
+  const sealedSnap = JSON.parse(JSON.stringify(snap));
+  const savedAt = Math.max((S.savedAt || 0) + 1, Date.now());
+  try {
+    await sendPlan(ck, { ...S, locked: true, sealedSnap, savedAt }, sealedSnap);
+    if (pendingSeal !== request || !sealPending() || !isLive() || liveClock().planDay !== ck.planDay) return;
+    const current = { ...mySnapshot(), sealed: true }; delete current.sealedPlan;
+    S.sealedSnap = sealedSnap;
+    S.savedAt = savedAt;
+    S.locked = JSON.stringify(current) === JSON.stringify(sealedSnap);
+    if (S.locked) noteSealed();
+    else toast("Orders saved. Seal again to include your latest edits.");
+  } catch (e) {
+    if (pendingSeal === request && sealPending()) toast("Couldn't seal your orders. Check the battle time and connection, then try again.");
+    diagLog("seal-failed", e.code || e.message);
+  } finally {
+    if (pendingSeal === request) { pendingSeal = null; if (isLive()) render(); }
+  }
+}
 async function writeMine(full) {
-  if (!isLive()) return; // a delayed autosave can fire after this device has left the game (signed out, removed, reconnecting)
+  if (WAR_VIEW || replay?.planningMap || !isLive() || sealPending()) return; // a delayed autosave can fire after this device has left the game (signed out, removed, reconnecting)
   if (holdingDayRollover()) { if (full) toast("Close the battle report first so today's orders can save."); return; } // don't overwrite state while waiting for the player to finish the previous day's replay/scoreboard
   if (saving) { saveAgain = true; return; }
   if (stateGuard()) return;
-  const ck = liveClock(), snap = mySnapshot();
-  const sig = full ? null : JSON.stringify([S, snap]);
+  const ck = liveClock(), cur = LIVE.players[LIVE.uid];
+  if (S.day !== ck.planDay) return;
+  const snap = S.locked && S.sealedSnap ? S.sealedSnap : mySnapshot();
+  const same = LIVE.db.same || ((a, b) => JSON.stringify(a) === JSON.stringify(b));
+  // A listener redraw is not a game edit. Compare before advancing savedAt, or a
+  // timestamp-only write triggers the next listener redraw and saves indefinitely.
+  if (same(cur.state, S) && same(cur.plans?.[ck.planDay], snap)) return;
+  const sig = JSON.stringify([{ ...S, savedAt: null }, snap]);
   if (!full && lastSaveErrSig && sig === lastSaveErrSig) return; // don't spam retries on idle renders for the exact same failed payload
   S.savedAt = Math.max((S.savedAt || 0) + 1, Date.now());
   saving = true;
   try {
-    if (full) { const cur = LIVE.players[LIVE.uid] || {}, plans = {}; Object.keys(cur.plans || {}).filter(k => k >= ck.week && k < ck.planDay).forEach(k => plans[k] = cur.plans[k]); plans[ck.planDay] = snap;
-      await myWrite(ref => ref.set({ fromWeek: cur.fromWeek || ck.week, joinedAt: cur.joinedAt || Date.now(), nick: cur.nick || "", real: cur.real || "", state: S, plans })); }
-    else { // always send this week's earlier orders along with today's: if the database replaces the field instead of merging it, past orders (which battles and replays are rebuilt from) would be lost
-      const cur = LIVE.players[LIVE.uid] || {}, plans = {}; Object.keys(cur.plans || {}).filter(k => k >= ck.week && k < ck.planDay).forEach(k => plans[k] = cur.plans[k]); plans[ck.planDay] = snap;
-      // replace the whole record rather than merging into it: the database merges nested maps, so a tile a piece moved off would live on in the saved copy and the piece would show twice
-      await myWrite(ref => ref.set(Object.assign({}, cur, { fromWeek: cur.fromWeek || ck.week, joinedAt: cur.joinedAt || Date.now(), nick: cur.nick || "", real: cur.real || "", state: S, plans }))); }
+    await sendPlan(ck, S, snap);
     lastSaveErrSig = null; lastSaveErrAt = 0;
   } catch (e) {
-    lastSaveErrSig = sig || JSON.stringify([S, snap]);
+    lastSaveErrSig = sig;
     const now = Date.now(), code = e && e.code;
     if (code === "invalid_argument") { LIVE.readOnly = true; toast("You can watch this game but not play. Ask the host to add you as an Editor."); }
     else if (now - lastSaveErrAt > 30000) {
@@ -228,22 +284,19 @@ function unseenBattle() {
 const AUTO_POPS = ["spin", "invites", "camp", "seal", "orders"];
 function yieldToReport() { if (!sheet) return; if (sheet.type === "camp" && S) { S.mercSeen = null; S.mercIntro = false; } if (sheet.type === "invites" && S) S.invSeen = null; }
 function liveChanged() {
-  if (typeof WAR_VIEW !== "undefined" && WAR_VIEW) return; // a finished war's battle is on screen: catch up when it closes
+  if (WAR_VIEW || replay?.planningMap) return; // Catch up after the saved map has been put away.
   syncLobby();
   if (gameMode === "friends" && isLive()) {
     if (!LIVE.stateLoaded) { if (enterLive()) home(); }
     else { const before = S.day;
       const sv = LIVE.players[LIVE.uid] && LIVE.players[LIVE.uid].state;
-      if (sv && sv.week === S.week && sv.day === S.day && !saving && !saveTimer && (sv.savedAt || 0) > (S.savedAt || 0)) {
+      if (sv && sv.war === S.war && sv.week === S.week && sv.day === S.day && !saving && !saveTimer && !sealPending() && (sv.savedAt || 0) > (S.savedAt || 0)) {
         S = JSON.parse(JSON.stringify(sv)); LIVE_S = S;
-      } else if (sv && sv.week === S.week && (sv.mapRev || 0) > (S.mapRev || 0)) {
-        S.place = JSON.parse(JSON.stringify(sv.place || {}));
-        if (sv.walls) S.walls = JSON.parse(JSON.stringify(sv.walls));
-        if (sv.placeCastle) S.placeCastle = sv.placeCastle.slice();
-        if (sv.placeN) S.placeN = sv.placeN;
-        if (sv.sealedSnap) S.sealedSnap = JSON.parse(JSON.stringify(sv.sealedSnap));
+      } else if (sv && sv.war === S.war && sv.week === S.week && (sv.mapRev || 0) > (S.mapRev || 0)) {
+        // The private document and the new roster can arrive in either order.
+        // Keep local edits and remap once the new layout is actually active.
         S.mapRev = sv.mapRev;
-        if (sv.daySnap && S.daySnap && S.daySnap._tag === sv.daySnap._tag && sv.daySnap.place) S.daySnap.place = JSON.parse(JSON.stringify(sv.daySnap.place));
+        if (S.daySnap) S.daySnap.mapRev = sv.mapRev;
       }
       resolveBattles();
       if (!holdingDayRollover()) {

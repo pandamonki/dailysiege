@@ -14,7 +14,7 @@ const HELP = {
     ["Emergency rush", "Ticked waves rush out when your castle drops below 75%, 50%, or 25% health. Every wave waits at least 20 seconds after the last."],
   ]],
   keep: ["Castle", [
-    ["Castle tiers", "Upgrade to Fortress (100g) and Citadel (200g) for more castle health, daily gold, and stronger units, gear, and towers."],
+    ["Castle tiers", "Upgrade to Fortress (100g) and Citadel (200g) for more health, income and stronger units, gear and towers. Fire Towers deal 4× damage to siege engines."],
     ["Waves", "Unlock reinforcement waves one by one (60, 100, 150g). Each adds 3 soldier slots and a free Footman."],
   ]],
   traps: ["Defences", [
@@ -26,6 +26,7 @@ const HELP = {
   banner: ["Coat of arms", "Design the banner that flies over your castle and appears in replays and standings. Set on Day 1 for the whole week."],
   shop: ["Shop", [
     ["Equipment", "Carry up to 6 items. Purchases from this planning phase refund in full. Older items sell for half price."],
+    ["Gifts", "Take 60 gold instead if all six slots are full or you already own every item on offer."],
     ["Damage", "Flat attack bonuses add together before crits. Daedalus replaces the Crystalys crit roll. A Focused Aim crit takes priority over either item."],
     ["Defence & auras", "Only the strongest flat block applies. Different auras work together, but copies of the same aura do not stack."],
     ["Lifesteal", "Healing uses health lost after armour, block and shields. Overkill gives no healing. A Rogue with Vampiric Fang recovers up to 25.8 health for every 100 health taken."],
@@ -38,7 +39,7 @@ const HELP = {
   ]],
   rhero: ["Rival hero", "Abilities and items scouted from yesterday's battle. Use it to counter their build."],
   strategyZones: ["Strategy", [
-    ["Zones", "Placement sets each fighter's job: Guard tiles around your castle defend home; the Front marches on your targets. Your hero follows its zone, and waves join the Front."],
+    ["Zones", "Placement sets each fighter's job: Guard tiles around your castle defend home; the Front marches on your targets. Map expansion keeps each job where space permits. Waves join the Front."],
     ["Targets", "Pick 1 to 3 targets in order (confirm or update each day). After them, your Front targets the lord above you. Compact scouting tags show who hit you yesterday, their build style, and direct Neighbours. ♛ marks bounty gold on the top three, KING marks the overall leader across wars, and BRONSON marks whoever is currently last this week."],
     ["Front plan", "Choose Assault, Siege, Hero hunt, or Hold the hill (holds the centre until 3:00, then marches on your target). Your Front sticks tightly to its plan and chosen target instead of chasing passing third-party armies. Holding the hill longest scores 1 point. Side neighbours and allied flanks are marched directly; others through the middle."],
     ["Surround slow", "When 2 melee attackers surround a fighter, they slow it by 30%; 3 or more slow it by 50% (marked with a dashed orange ring and Pinned! callout)."],
@@ -53,7 +54,7 @@ const HELP = {
   ]],
   alliances: ["Alliances", [
     ["Forming alliances", "Send a live alliance proposal with an optional dowry (paid at battle only if accepted). Proposals, approvals, and declines happen in real time during planning (including Day 1). Up to 3 lords per alliance, and every member must approve."],
-    ["Disband or betray", "Disbanding takes effect after tonight's battle. Betraying marches your hero and Front army to plant bombs on each allied keep, detonates them together, and turns both sides onto each other. Each betrayed ally knocked out scores +2 pts plus +1 pt per prior day the alliance held, steals 25% of their spoils, and shatters the entire alliance (betrayers and victims can never ally again)."],
+    ["Disband or betray", "When you leave, you fight together tonight. Tomorrow the remaining allies stay together without you. Betraying marches your hero and Front army to plant bombs on each allied keep, detonates them together, and turns both sides onto each other. Each betrayed ally knocked out scores +2 pts plus +1 pt per prior day the alliance held, steals 25% of their spoils, and shatters the entire alliance (betrayers and victims can never ally again)."],
     ["Winning & lone wolf", "Winning allies share top places by castle health (on Day 7, the last alliance breaks so one lord wins). A single lord outside all alliances becomes the Lone Wolf: +10% damage and health per allied lord."],
   ]],
   contracts: ["Contracts", [
@@ -65,7 +66,7 @@ const HELP = {
     ["Weekly ritual", "Choose one army-wide blessing to use once per war week, lasting a single battle."],
   ]],
   seal: ["Seal your orders", "Review the checklist and tap any item to fix it. Check your targets, arm your ultimate or ritual, or tap Rehearse to run a test battle against yesterday's rival armies, then press the seal. You can draft changes until lock."],
-  sealed: ["Orders sealed", "Your orders are locked in for dusk. You can still draft new orders any time before the timer ends."],
+  sealed: ["Orders sealed", "Your orders are saved for dusk. Edit and seal again to replace them. If you miss a day, your army orders carry over. Bets, rituals, bids and ultimate plans last one battle."],
   uorder: ["Unit orders", "Legacy battle setting. In current wars, placement on the map sets Guard vs Front."],
   rival: ["Rival castle", "Intel from yesterday's battle. Scout their army and hero from replays to plan your attack or alliance."],
   unit: ["Soldier", "Inspect stats, upgrade, move on the map, send back to barracks, or dismiss. Soldiers bought this planning phase refund in full; older soldiers sell for 25%."],
@@ -73,7 +74,7 @@ const HELP = {
   wall: ["Wall", "Blocks everyone — enemies chop through or walk around, and your units route around gaps. Diagonally adjacent walls auto-connect and seal corners. Siege engines smash straight through. Turn or sell (100% refund same day, 50% later); rebuilds free each day."],
   wars: ["Your wars", "Play multiple wars at once, each on its own schedule. Tap Open to switch, paste an invite link to join, or host a new war."],
   camp: ["Tavern", [
-    ["Betting", "Wager gold in 25g steps (no cap beyond your gold) on who will win the day or who will be knocked out first. Odds scale by rank — top-3 favourites pay 1.4×, 1.5×, and 1.6×, 4th pays 2.0×, and underdogs scale up to 6.0×. All wagers are revealed publicly at the start of the battle replay, and winning payouts are paid at the end."],
+    ["Betting", "Bet in 25g steps on the winner or the first lord knocked out. Bets last one battle. Day 1 pays 2.5×. Map seat order breaks ties on points. Odds scale by rank — top-3 favourites pay 1.4×, 1.5×, and 1.6×, 4th pays 2.0×, and underdogs scale up to 6.0×. All wagers are revealed publicly at the start of the battle replay, and winning payouts are paid at the end."],
     ["Mercenaries", "From Day 4 onward, mercenaries drawn by your battles and bloodshed arrive at the tavern. Place a sealed bid on one band per day; the highest bidder hires them for tonight's battle."],
   ]],
   invites: ["Invitations", "Lords asking to ally. Accept, decline, or decide later in Allies. Accepted pacts start at the next battle and pay any dowry."],
@@ -87,8 +88,8 @@ const HELP = {
     ["Placement", "1 point per place (last scores 1, 1st scores one per lord) plus 1 for winning."],
     ["Bonuses", "+1 for longest hill hold, +2 per ally betrayed whose bomb goes off, plus contracts (+1, +2, or +3). Days 5–7 count 1.5× on placement and hill. Hero kills and castles razed pay bonus gold instead of points."],
   ]],
-  report: ["Battle report", "Last battle's standings, kills, damage, and builds. Watch the full replay or highlights, or tap any lord for details."],
-  results: ["Recap", "Your result from the battle. Watch the replay, check standings, then return to plan tomorrow."],
+  report: ["Battle report", "See standings, kills, damage and builds. Watch and Highlights use the original orders and battlefield, including in practice."],
+  results: ["Recap", "Battle gold includes contracts and bets. Tomorrow’s income also counts base pay, castle income, catch-up gold, dowries and successful hires."],
   deploy: ["Deploy here", "Pick a reserve soldier to place on this tile."],
   spells: ["Spell book", "Every ability for every hero class with its recharge time. Useful for comparing classes or scouting rivals."],
 };

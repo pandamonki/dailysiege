@@ -28,7 +28,6 @@ practice games always stamp all of them (`js/sim/plans.js`).
 | 21 Nov | `placeV2` | Placement: one point per place, last scores 1, plus 2 for winning |
 | 22 Nov | `balV5` | Balance v5: hero rebalance (stats and skills), Hero damage and armour class for every hero, resting at home heals, regen items toned down, waves a flat 20s apart, triple castle points for a betrayal kill |
 | 26 Nov | `betrayV2` | Betray the whole alliance (every allied keep bombed at the same moment) and betrayal times picked from slots |
-| 25 Nov | `breakV2` | Disbanding an alliance takes effect from the next battle (see Alliances) |
 | 23 Nov | `finV2` | Final-day alliances: day 7 pacts hold until one alliance is all that is left, then break and the allies fight on |
 | 27 Nov | `auraV2` | Aura items v2: no aura is stronger than 30% (Pipe of Insight 60% to 30%), and Mender's Charms from several heroes do not stack |
 | 23 Nov | `lvlV2` | Faster levelling: 3 to 4 levels a battle, up to level 25, smaller steps per level |
@@ -42,7 +41,16 @@ practice games always stamp all of them (`js/sim/plans.js`).
   before the lock; the server then fights the battle and everyone watches the replay. Day 7 is worth the most points.
 - Up to 12 lords; new hosted wars default to 10 (`js/config/seats.js`). Empty seats can be filled with bot lords.
 - Hosts can delete a war (everything in it, for everyone) and, on the Your wars page, press "Clean up broken wars": it removes leftover wars they host that have no host membership and no battles (for example one that came back half-empty after a delete), and drops dead entries from their war list. Real wars are never touched. While a war is being deleted, the deleting device stops saving into it.
-- Practice is a private sandbox against bots, with every current rule on and skill-tree heroes by default.
+- The host can change the registration deadline, including starting early. Once play starts, the server fixes Day 1.
+  Moving the battle hour later cannot reopen a day already fought. A player appears sealed only after the order for that day has saved.
+- Your registered hero class and banner hold even if you miss the start of the war. If you miss a later day, the last sealed army
+  and targets carry over. A reopened draft leaves the sealed copy in effect. If you have never sealed, the lock uses your latest draft.
+  Wagers, bids, contracts, rituals, planned ultimates and orders to leave or betray an alliance last one battle.
+- Practice is a private sandbox against bots, with skill-tree heroes by default. Standings start at zero. Completed days set the next
+  battle's ranks, targets, bounties and odds. Watch and Highlights use the original battle inputs, including after a reload.
+  Fighting the same practice day again replaces that day's score. Only advancing to the next day pays the results.
+- When the host expands the map, each piece takes a nearby legal tile in the same job (Front or Guard) where possible.
+  Replays use the size and castle positions of the original battle. Closing a replay restores the current planning map.
 
 - The war's lords are locked when registration closes (game config `roster`, written by the server, `lockRoster` in
   `functions/lib/resolve.js`): everyone registered at that moment, bots included. Every battle of that war uses that list
@@ -61,12 +69,19 @@ practice games always stamp all of them (`js/sim/plans.js`).
   (`js/config/balance.js`). Kill spoils, Santa bounties, contracts, dowries and the bottom-of-the-board catch-up (175–375 gold) come on top.
 - **Santa on the Hill (seasonal event):** Neutral boss guarding the central hill every battle (`SANTA_BOSS` in `js/config/balance.js`; HP `600 + 210 × day`, ATK `16 + 8 × day`). The lord who lands the killing blow earns `60 + 30 × day` gold plus a deterministic random hero item (Tier 1 on Days 1–2, Tier 2 on Days 3–5, Tier 3 on Days 6–7, or its gold value if all 6 slots are full). Paired with the reversible `FESTIVE_MAP` winter map/trees and `FESTIVE_HATS` hero hats visuals.
 - **Same-day refunds and Reset plan:** Soldiers, items, and walls bought during the current planning phase refund for 100% of their purchase price (older soldiers sell for 25%; older items and walls sell for 50%). A **Reset plan** button on the bottom right of the map reverts all unsealed planning-phase changes (purchases, upgrades, skill points, placements, and orders) back to the start of the current planning phase.
+- Gift swaps use the same sale prices as the shop. Reset plan keeps a claimed gift and any sale of an older item needed
+  for the gift. It never refunds a same-day purchase twice. If all six slots are full or you own every item on
+  offer, you can take 60 gold instead.
+- Battle gold in reports and the Treasurer prize includes spoils, contract bonuses and net bets. The next day's pay also
+  accounts for base pay, castle income, catch-up gold, dowries and winning mercenary bids.
 - Castle tiers: Castle, Fortress (100 gold), Citadel (200 gold). Higher tiers give more castle health and unlock
   stronger soldiers, gear and tower upgrades.
 
 ## Soldiers
 
 - Bought with gold. Up to 6 start on the field; up to 3 reinforcement waves (unlocked for 60, 100 and 150 gold) each add 3 slots and a free Footman that marches out when that wave deploys (locked waves do not deploy or spawn a free Footman).
+- Human and bot armies receive exactly one free Footman per unlocked wave. Bots put purchased defences on other legal tiles
+  if their preferred tiles are taken.
 - **Unit-type upgrades (Tier 1 and Tier 2):** Instead of individual soldier levels, each of the 10 recruitable unit types has two army-wide tactical upgrades (bought in Army → Upgrades, gated by Castle Tier). Upgrades apply to every soldier of that type on the field and in reinforcement waves, including free wave Footmen (`UNIT_UPGRADES` in `js/config/units.js`).
   - Footman (120g): T1 Tower Shields (140g, -30% ranged damage taken); T2 Phalanx Pin (220g, +35% HP, 50% slow aura).
   - Bowman (150g): T1 Bodkin Arrows (160g, ignores 50% armour); T2 Double Shot (250g, every 3rd attack fires a bonus arrow for 75% damage).
@@ -135,6 +150,17 @@ practice games always stamp all of them (`js/sim/plans.js`).
   - Mage: **Pyromancy** (Glass-cannon artillery — Searing Flames replaces Melt Armour, amplifying magic damage on burning targets and refreshing Ignite on basic attacks), **Frost** (Anti-dive warden — Frost Nova has 2.4-tile reach and a 9s cooldown, Shatter also applies to slowed targets, and Blizzard deals stronger damage), **Arcane** (Anti-magic support — Arcane Mastery focuses on spell reach and team magic resist, Disrupt fires a damaging silence pulse at spell range, and Arcane Siphon replaces Arcane Missiles to freeze enemy hero cooldowns and speed allied attacks every 3rd hit).
   - Ranger: **Marksman** (Backline carry), **Trapper** (Area-denial kiter — Spike Trap tosses a trap under a nearby enemy on an 8s cooldown, and Entangling Wire boosts damage to rooted or slowed enemies), **Sniper** (Giant-slayer).
 - Resting at home (`HOME_HEAL` in `js/sim/battle.js`): a hero within 2.5 tiles of its own castle that has been stationary and neither attacking nor being attacked for 2 seconds slowly regenerates 6% of its health a second, until full or until movement or combat restarts the wait. Heroes cannot heal at base while in combat, in sudden death, or after their castle has fallen.
+
+### Combat interactions
+
+- Fire Towers deal four times their normal damage to rams, powder carts and catapults.
+- Taunting Shout draws nearby enemies onto the Warrior for three seconds, or 1.5 seconds for heroes. Siege engines, Santa and
+  enemies immune to crowd control ignore it. Spiked Bulwark reflects 15% of a melee hit after defences and before absorption
+  if the Warrior has a shield when struck, including the hit that breaks it.
+- Each Divine Rapier drops separately. A hero can own only one at a time. An unclaimed sword stays with its last holder.
+  A new owner with six items sells the oldest for half price to make room. A later sale or replacement stands.
+- Anti-Magic Shell leaves ordinary Hero weapon hits intact, including those from Mages and Shamans. Attacks with an explicit
+  damage type use that type throughout the hit.
 
 ### Damage and lifesteal
 
@@ -211,8 +237,9 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
 
 ## Orders (from 20 Nov)
 
+- Ties on points use seat order for daily ranks, bounties and Tavern odds. The same ordering determines catch-up positions.
 - **Targets:** at least 1 and up to 3 a day, in order, before you can seal. The army goes after the first one still standing. An ally (a pact
-  carried from the last battle) can only be picked when the pact is set to Betray or Break; setting it back to Keep takes them
+  carried from the last battle) can only be picked when the pact is set to Betray. Setting it back to Keep takes them
   off the list.
   The target list shows the bounty on the top three of the board beside their Target button (♛ +gold for killing their hero or
   taking their castle), and their castles wear a crown on the map: gold for 1st, silver for 2nd, bronze for 3rd. There are no
@@ -405,7 +432,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   under a podium, trumpets, a bronze crown on 3rd, silver on 2nd, then a drum roll and the gold crown on 1st with confetti and the
   winner's victory taunt. Each cheers when crowned; then the winner dances while 2nd and 3rd shake their heads.
 - War results: podium, final standings and war prizes. Tap a lord for tabs: Stats (net worth, which is the gold in their final army, hero
-  items, castle and defences; hero, unit and castle damage over the war; days won, kills, spoils, each day's points), Skills, Items,
+  items, castle and defences; hero, unit and castle damage over the war; days won, kills, battle gold, each day's points), Skills, Items,
   Army and Upgrades as they fought the last battle.
 - Highlights reel: only ultimates that mattered are shown (a hero killed, or 4+ soldiers, within 5 seconds and 11 tiles of the cast),
   the best three of the fight by hero kills (45 each) and soldier kills (7 each). Every clip runs at least 4 seconds, and an ultimate's
@@ -413,7 +440,8 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   screen: place, colour, name, class, points, hero kills, unit kills, castles).
 - Betrayal cut-away (main replay and highlights): the replay pauses and a banner names the betrayer and the betrayed in their colours,
   the camera cuts to the hero with the bomb for 2 seconds, then the fuse and blast play in slow motion on the castle, then the camera returns.
-- Top 5 moments: the war's highlights are the five biggest moments of the whole war (at most two of a kind), played in order.
+- Top 5 moments selects up to five highlights from the daily reels, at most two of a kind, in chronological order.
+  The server saves clip times and betrayal pairs with the result. Browsers only replay days selected for viewing.
 - Muster Hall & Hall of Fame: a gold crown with a count beside each lord who has won a war in this game. At the end of each war, 1st place earns **3 war points**, 2nd earns **2**, and 3rd earns **1**; these scores accumulate across wars and are shown in the Overall Standings between wars (Muster Hall and Hall of Fame).
 - **KING badge & BRONSON tag:** The overall leader across wars wears a gold **KING** badge next to their name during daily wars (and between wars) to paint them as a target. During each war week (from Day 2 onward, once points exist), whoever sits at the bottom of that week's leaderboard wears a white-on-bronze **BRONSON** tag next to their name; it updates daily and resets each new war.
 
@@ -445,11 +473,11 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   still standing
   (`LONE_WOLF_STEP`). It is checked every second of the battle, so it ends the moment a second lord stands alone (a pact
   broken by a betrayal or a fallen castle) or the lone wolf is in a pact, and the extra health goes with it.
-- From 25 Nov (`breakV2`, `js/config/orders.js`) disbanding a carried alliance (the Disband button, with an "are you sure?" step) takes
-  effect from the next battle: you still fight beside them in the battle you disbanded in, and the alliance is no longer carried into the
-  next one (`wActivePairs` in `js/net/world.js`). A disbanded ally cannot be targeted; only a betrayal turns on an ally mid-fight. The
-  lord who was disbanded on gets a pop-up when they next plan ("Alliance disbanded"). Before that date Break it ended the pact at the start
-  of the battle.
+- Leaving an alliance takes effect after tonight’s battle. The leaving lord parts with all members. The others stay allied.
+  Each agreed dowry is paid once, even when the original pair invites a third member.
+- A fallen castle stops counting for Lone Wolf. Its surviving troops remain friendly until their pact breaks. The last
+  alliance split ends friendships in both directions, including with fallen allies. Surviving attackers still earn castle
+  gold, kill credit and progress towards contracts even though their lord can no longer win.
 - A pact can be disbanded cleanly or betrayed mid-battle with a bomb in each allied keep (half its health). When a betrayal triggers, the betrayer's hero and Front army march together to plant bombs on each allied keep in turn, detonate them simultaneously once all surviving allied keeps are planted, and immediately proceed to finish the castles (`betrayAllStep` in `js/sim/battle.js`, plan field `betrayAll`). On detonation, the betrayer and betrayed allies become each other's primary targets, and afterwards the **entire alliance shatters** (surviving betrayed allies also lose their pact with each other and must start a new alliance to regroup). Each betrayed ally knocked out awards +2 points plus +1 point per consecutive prior battle the alliance held (computed server-side from battle history so it cannot be manipulated), plus 25% of each victim's battle spoils. Betrayers and victims can never share an alliance again in that war (the old +20% war-long feud damage bonus has been removed).
 - Bots in friends wars (from 20 Nov, `wBotDiplomacy` in `js/net/world.js`): each day a bot has a 30% chance to invite a
   lord with a small dowry; it accepts invitations that pay its price (anything if it is in the bottom half of the board);

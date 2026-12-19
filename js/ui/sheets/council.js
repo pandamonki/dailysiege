@@ -52,17 +52,17 @@ function myOutgoingProposals() { const me = allyLords().me; return openLivePropo
 const pendingInvites = () => (liveDipMode() ? myPendingApprovals() : RIVALS.map(r => ({ r, o: incomingOffer(r) })).filter(x => x.o && !x.o.reply));
 const inviteDue = () => !liveDipMode() && !!S && !S.lobbyPrep && S.invSeen !== planDayKey() && pendingInvites().length > 0;
 const MAX_INVITES = 2;
-// breakV2: the lords who disbanded an alliance with me in the last battle (told the day after)
+// The lords who disbanded an alliance with me in the last battle (told the day after)
 function disbandedOnMe() {
   if (!isLive() || !LIVE.uid) return []; const key = latestBattleKey(), b = key && LIVE.battles[key]; if (!b || !b.inputs) return [];
-  const start = carriedPairs(key).map(x => (Array.isArray(x) ? x : String(x).split("|")).slice().sort().join("|")), me = LIVE.uid;
+  const start = (b.pairs || []).map(x => (Array.isArray(x) ? x : String(x).split("|")).slice().sort().join("|")), me = LIVE.uid;
   return (b.inputs.plans || []).filter(q => q.pid !== me && (q.breaks || []).includes(me) && start.includes([q.pid, me].sort().join("|"))).map(q => q.pid);
 }
 const partDue = () => { try { return !!S && !S.lobbyPrep && !S.ob && isLive() && S.partSeen !== latestBattleKey() && disbandedOnMe().length > 0; } catch (e) { return false; } };
 function partedSheet() {
-  const ids = disbandedOnMe(), row = id => { const r = RIVALS.find(x => x.id === id); return `<div class="invcard"><span>${crestMark(id, r ? r.color : "#888")}<b>${esc(r ? r.name : nameOf(id))}</b> disbanded your alliance</span></div>`; };
-  return head(null, ids.length > 1 ? "Alliances disbanded" : "Alliance disbanded", "News from the last battle") + `<div class="body">${ids.map(row).join("")}
-    <p class="muted">You fought beside ${ids.length > 1 ? "them" : "them"} in the last battle. From tonight's battle you are no longer allies. You can invite them again, or make new friends, from Alliances.</p>
+  const ids = disbandedOnMe(), row = id => { const r = RIVALS.find(x => x.id === id); return `<div class="invcard"><span>${crestMark(id, r ? r.color : "#888")}<b>${esc(r ? r.name : nameOf(id))}</b> left your alliance</span></div>`; };
+  return head(null, ids.length > 1 ? "Allies left" : "An ally left", "News from the last battle") + `<div class="body">${ids.map(row).join("")}
+    <p class="muted">You fought beside them in the last battle. From tonight's battle you are no longer allies. You can invite them again, or make new friends, from Alliances.</p>
     <div class="row"><button class="btn wax" data-act="close">Understood</button></div></div>`;
 }
 function inviteSheet() {
@@ -122,7 +122,7 @@ function ensureDip() {
   Object.keys(S.replies).forEach(id => { if (!ids.includes(id)) delete S.replies[id]; });
   Object.keys(S.uorders).forEach(k => { const v = S.uorders[k]; if (!["army", "escort", "guard"].includes(v) && !ids.includes(v)) delete S.uorders[k]; });
   Object.keys(S.pactAct).forEach(id => { if (!ids.includes(id)) { delete S.pactAct[id]; delete S.pactWhen[id]; } });
-  const lp = livePactPartners(); if (lp.length) S.lists.hostile = S.lists.hostile.filter(id => !lp.includes(id));
+  S.lists.hostile = S.lists.hostile.filter(id => !allyShielded(id));
 }
 const liveReserved = () => { const me = isLive() ? LIVE.uid : "you";
   const fromProps = openLiveProposals().filter(p => p.createdBy === me).reduce((a, p) => a + (p.gold || 0), 0);
@@ -160,7 +160,7 @@ function pactHTML() {
     ${S.pactAll ? `<label class="inline">Betray when<select data-act="pallwhen" ${dis()}>${opts(BETRAY_ALL_WHEN, S.pactAll)}</select></label>${lateBetrayNote(S.pactAll)}` : ""}<p class="muted">Hero and army plant bombs on each allied keep, detonate together, then finish the castles. Shatters the entire alliance.</p></div>` : "";
   const lockedNote = S.locked ? `<p class="muted">Your orders are sealed. To change an alliance, open <b>Orders Sealed</b> and choose <b>Draft new orders</b>.</p>` : "";
   return `<div class="sec"><h3>Alliances carried over</h3>${lockedNote}${allBox}${ids.map(id => { const a = S.pactAct[id] || "keep";
-    return `<div class="pact"><b>${nm(id)}</b><div class="optrow">${[["keep", "Keep"], ["break", breakV2Now() ? "Disband" : "Break it"], ["betray", "Betray"]].map(([k, l]) => `<button class="btn small${a === k ? " on" : ""}" data-act="pact" data-v="${k}" data-k="${id}" ${dis()}>${l}</button>`).join("")}</div>${S.pactAsk === id ? `<div class="warnbox"><b class="wt">Disband the alliance with ${nm(id)}?</b><p class="muted">Takes effect from tomorrow's battle. You still fight together tonight.</p><div class="row"><button class="btn wax" data-act="pactyes" data-k="${id}" ${dis()}>Yes, disband</button><button class="btn" data-act="pactno">Cancel</button></div></div>` : a === "break" && breakV2Now() ? `<p class="muted">Ends after tonight's battle.</p>` : ""}${a === "betray" && !S.pactAll ? `<label class="inline">Betray when<select data-act="pwhen" data-k="${id}" ${dis()}>${opts(betrayWhenList(), S.pactWhen[id])}</select></label>` : ""}${a === "betray" && !S.pactAll ? lateBetrayNote(S.pactWhen[id]) : ""}</div>`; }).join("")}</div>`;
+    return `<div class="pact"><b>${nm(id)}</b><div class="optrow">${[["keep", "Keep"], ["break", ids.length > 1 ? "Leave alliance" : "Disband"], ["betray", "Betray"]].map(([k, l]) => `<button class="btn small${a === k ? " on" : ""}" data-act="pact" data-v="${k}" data-k="${id}" ${dis()}>${l}</button>`).join("")}</div>${S.pactAsk === id ? `<div class="warnbox"><b class="wt">${ids.length > 1 ? "Leave the alliance?" : `Disband the alliance with ${nm(id)}?`}</b><p class="muted">You still fight together tonight. Tomorrow you leave the alliance.${ids.length > 1 ? " The other two lords stay allied." : ""}</p><div class="row"><button class="btn wax" data-act="pactyes" data-k="${id}" ${dis()}>${ids.length > 1 ? "Yes, leave" : "Yes, disband"}</button><button class="btn" data-act="pactno">Cancel</button></div></div>` : a === "break" ? `<p class="muted">Ends after tonight's battle.</p>` : ""}${a === "betray" && !S.pactAll ? `<label class="inline">Betray when<select data-act="pwhen" data-k="${id}" ${dis()}>${opts(betrayWhenList(), S.pactWhen[id])}</select></label>` : ""}${a === "betray" && !S.pactAll ? lateBetrayNote(S.pactWhen[id]) : ""}</div>`; }).join("")}</div>`;
 }
 function diplomacySection(R) {
   const D = R.dip; if (!D) return ""; const N = q => esc((R.names && R.names[q]) || "Someone"), li = [];
@@ -201,7 +201,7 @@ const HEADINGS = [["hero", "Hero", "Marches straight at their hero"], ["castle",
 // the order your army will go after lords while it isn't in a fight (a client-side preview of what the sim decides)
 function previewOrder() {
   const st = S.strategy, ids = RIVALS.map(r => r.id).filter(id => S.lists.hostile.includes(id)); if (st.mode === "list") return S.lists.hostile.slice();
-  let rk = {}; try { rk = isLive() ? rankMap(standings(liveClock().week, addDays(liveClock().planDay, -1)), RIVALS.map(r => r.id).concat([LIVE.uid])) : rankMap(PRACTICE_BOARD, RIVALS.map(r => r.id).concat(["you"])); } catch (e) { rk = {}; }
+  const rk = boardRanks();
   const me = isLive() ? LIVE.uid : "you", R = id => (rk[id] != null ? rk[id] : RIVALS.findIndex(r => r.id === id) + 2), mine = rk[me] != null ? rk[me] : 1, rv = id => RIVALS.find(r => r.id === id), dist = id => Math.hypot(rv(id).pos[0] - CASTLE[0], rv(id).pos[1] - CASTLE[1]);
   const key = { highest: R, lowest: id => -R(id), above: id => Math.abs(R(id) - (mine - 1)) + (R(id) < mine ? 0 : .5), below: id => Math.abs(R(id) - (mine + 1)) + (R(id) > mine ? 0 : .5), toplevel: id => -(rv(id).level || DAY),
     weakhero: id => (CHAMP[rv(id).cls] || CHAMP.warrior).hp * (1 + .08 * ((rv(id).level || DAY) - 1)), weakcastle: id => rv(id).ctier || 1, closest: dist }[st.mode];
@@ -266,7 +266,7 @@ function scoutHintsHTML(id, ctx, max = 2) {
 }
 // the board as it stands: rank, points and a target button for every lord (used on the Strategy tab and the seal screen)
 function targetBoardHTML(compact) {
-  const rows = boardRows().sort((a, b) => b.pts - a.pts || b.lvl - a.lvl), hostile = S.lists.hostile, full = hostile.length >= pickMax(), bty = bountyMap(), bron = typeof weekBronson === "function" ? weekBronson(rows) : null, tags = id => (typeof lordTagsHTML === "function" ? lordTagsHTML(id, { bronson: bron }) : ""), sc = scoutContext();
+  const rows = rankedRows(), hostile = S.lists.hostile, full = hostile.length >= pickMax(), bty = bountyMap(), bron = typeof weekBronson === "function" ? weekBronson(rows) : null, tags = id => (typeof lordTagsHTML === "function" ? lordTagsHTML(id, { bronson: bron }) : ""), sc = scoutContext();
   return `<div class="tboard${compact ? " compact" : ""}">${rows.map((r, i) => { const n = hostile.indexOf(r.id) + 1, sh = r.me ? "" : scoutHintsHTML(r.id, sc, compact ? 1 : 2);
     return `<div class="tbr${r.me ? " me" : ""}${n ? " on" : ""}"><span class="rk">${i + 1}</span>${crestMark(r.id, r.color, "bcrest", r.banner)}<span class="nm"><b>${esc(r.me ? "You" : r.name)}</b>${tags(r.id)}${r.cls && !compact ? `<small>${esc(CLASSES[r.cls].name)}</small>` : ""}${sh ? `<span class="shints">${sh}</span>` : ""}</span><span class="pt">${r.pts} pts</span><span class="tby r${bountyRank(r.id)}"${bty[r.id] ? ` title="Bounty: gold for killing their hero or taking their castle"` : ""}>${bty[r.id] ? `♛ +${bty[r.id]}g` : ""}</span>
       ${r.me ? `<span class="tbt self">—</span>` : !n && allyShielded(r.id) ? `<button class="tbt ally" data-act="sealgo" data-v="alliances" aria-label="${esc(r.name)} is your ally: open Alliances">${livePactPartners().includes(r.id) ? "🤝 Ally tonight" : "🤝 Ally"}</button>` : n ? `<button class="tbt on" data-act="lmove" data-v="neutral" data-k="${r.id}" ${dis()} aria-label="Stop attacking ${esc(r.name)}">Target ${n} ✕</button>` : `<button class="tbt" data-act="lmove" data-v="hostile" data-k="${r.id}" ${full ? "disabled" : dis()}>Target</button>`}</div>`; }).join("")}</div>`;
@@ -287,7 +287,7 @@ function pickTab() {
     ${strategyTabRest(S.strategy)}`;
 }
 function fallbackLabel() {
-  let rk = {}; try { rk = isLive() ? rankMap(standings(liveClock().week, addDays(liveClock().planDay, -1)), RIVALS.map(r => r.id).concat([LIVE.uid])) : rankMap(PRACTICE_BOARD, RIVALS.map(r => r.id).concat(["you"])); } catch (e) { rk = {}; }
+  const rk = boardRanks();
   const me = isLive() ? LIVE.uid : "you", my = rk[me]; if (!my) return "the nearest castle";
   const want = my === 1 ? 2 : my - 1, id = Object.keys(rk).find(k => rk[k] === want), r = RIVALS.find(x => x.id === id);
   return my === 1 ? (r ? esc(r.name) + ", in second place" : "the lord in second place") : (r ? esc(r.name) + ", just above you" : "the lord just above you");
@@ -350,14 +350,18 @@ function knownAlliances() {
 // the alliance history of this war, day by day: who allied, who parted, who betrayed whom
 function allyHistory() {
   const live = isLive(), recs = live ? Object.keys(LIVE.battles).filter(k => LIVE.battles[k].week === liveClock().week).sort().map(k => { const b = LIVE.battles[k];
-      return { day: b.day, start: b.pairs || [], end: b.pairsEnd || [], feuds: b.feuds || [], by: Object.fromEntries((b.results || []).filter(r => r.treachery).map(r => [r.pid, r.treachery])), wolves: (b.results || []).filter(r => r.lone).map(r => r.pid) }; })
+      const start = (b.pairs || []).map(pair => pair.split("|").sort().join("|"));
+      return { day: b.day, start, end: pairsAfterDepartures(b.pairsEnd || [], b.inputs && b.inputs.plans), feuds: b.feuds || [], by: Object.fromEntries((b.results || []).filter(r => r.treachery).map(r => [r.pid, r.treachery])), wolves: (b.results || []).filter(r => r.lone).map(r => r.pid) }; })
     : (S.allyLog || []);
   const out = []; let prevEnd = [], prevFeuds = [];
   recs.forEach(r => { const ev = [];
     { const fresh = r.start.filter(k => !prevEnd.includes(k)), seen = new Set(), formed = []; // pacts made the same day that join into one alliance read as one line
       fresh.flatMap(k => k.split("|")).forEach(x => { if (seen.has(x)) return; const g = allyGroup(x, fresh); g.forEach(y => seen.add(y)); const e = { kind: "ally", ids: g }; formed.push(e); ev.push(e); });
       if (formed.length) crestAnimals(formed); }
-    if (r.day < 7) prevEnd.filter(k => !r.start.includes(k)).forEach(k => ev.push({ kind: "part", ids: k.split("|") })); else if (prevEnd.length) ev.push({ kind: "final" });
+    if (r.day < 7) {
+      const parted = prevEnd.filter(k => !r.start.includes(k)).concat(r.start.filter(k => !r.end.includes(k) && !r.feuds.includes(k)));
+      parted.forEach(k => ev.push({ kind: "part", ids: k.split("|") }));
+    } else if (r.start.length) ev.push({ kind: "final" });
     r.feuds.filter(k => !prevFeuds.includes(k)).forEach(k => { const ids = k.split("|"), by = ids.find(x => r.by[x]); ev.push({ kind: "betray", ids: by ? [by, ids.find(x => x !== by)] : ids, known: !!by }); });
     if ((r.wolves || []).length) ev.push({ kind: "wolf", ids: r.wolves });
     if (ev.length) out.push({ day: r.day, ev }); prevEnd = r.end; prevFeuds = prevFeuds.concat(r.feuds); });
@@ -391,6 +395,8 @@ function formingAlliancesHTML(onlyMine) {
   raw.forEach(p => {
     const ids = [...new Set(p.members || [])].filter(id => byId[id]).sort();
     const k = ids.join(","); if (ids.length < 2 || seen.has(k)) return; seen.add(k);
+    // Multiple agreements can pay dowries to form a single house. Show that house once.
+    if (raw.some(q => (q.members || []).length > ids.length && ids.every(id => q.members.includes(id)))) return;
     groups.push({ ids, lords: ids.map(id => byId[id]), pub: !!p.public, mine: ids.includes(me) });
   });
   if (!groups.length) return "";
@@ -609,7 +615,7 @@ function sealChecks() {
   }
   if (betrayAllOn()) ck("ok", `Betraying the whole alliance (${carriedPartners().length} lords) ${esc(String(S.pactAll).toLowerCase())}`, "alliances");
   else carriedPartners().filter(id => !pactsEndToday()).forEach(id => { const a = (S.pactAct || {})[id] || "keep", nm = esc((RIVALS.find(r => r.id === id) || {}).name || "an ally");
-    ck("ok", a === "betray" ? `Betraying ${nm} ${esc(String(S.pactWhen[id] || betrayDefault()).toLowerCase())}` : a === "break" ? (breakV2Now() ? `Disbanding the alliance with ${nm} after tonight` : `Breaking the pact with ${nm}`) : `Keeping the pact with ${nm}`, "alliances"); });
+    ck("ok", a === "betray" ? `Betraying ${nm} ${esc(String(S.pactWhen[id] || betrayDefault()).toLowerCase())}` : a === "break" ? `Leaving the alliance with ${nm} after tonight` : `Keeping the pact with ${nm}`, "alliances"); });
   if (mercOpen()) { const free = mercV2Now() ? mercToday().open.length : MERC_V1_IDS.filter(id => !mercWait(id)).length, b = bidSummary(); if (free) ck(b ? "ok" : "warn", b ? `Mercenary bid: ${esc(b)}` : "<b>No mercenary bid</b>. Rivals may hire them", "camp"); }
   return L;
 }
@@ -624,6 +630,7 @@ function testSkipHTML() {
     <button class="btn ${armed ? "wax" : "wood"}" data-act="testskip" ${busy ? "disabled" : ""}>${busy ? "Fighting the battle…" : armed ? "Tap again to begin the battle now" : "⏩ Begin battle now"}</button></div>`;
 }
 function sealSheet() {
+  if (sealPending()) return head(null, "Saving orders", "Waiting for the server") + `<div class="body"><p role="status">Keep the game open until your seal is confirmed.</p></div>`;
   if (S.locked) return head(null, "Orders Sealed", "The battle plays out at dusk") + `<div class="body">
     ${waxSealHTML()}<p class="muted" style="text-align:center">Locked at dusk. Draft changes any time before lock.</p>
     <p class="muted" style="text-align:center">${ultBolt()}Ultimate: ${planUlt() ? "<b>will be used</b>" : "not planned"} · Ritual: ${planBless() ? `<b>${esc(BLESSINGS[S.bless][0])}</b>` : "none"}${mercOpen() ? ` · Mercenaries: ${bidSummary() ? `<b>${esc(bidSummary())}</b>` : "no bids"}` : ""}</p>

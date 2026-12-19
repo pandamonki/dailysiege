@@ -128,15 +128,11 @@ async function registerMe() {
 // and kept for the moment the lord presses Watch or Highlights. Each prepared fight is used once.
 const LIVE_PREP = new Map(); let PREP_TIMER = null;
 function prepareLiveBattle(dayKey) {
-  const week = addDays(dayKey, -(weekdayOf(dayKey) - 1)), before = {};
-  Object.entries(LIVE.battles).forEach(([k, b]) => { if (b.week === week && k < dayKey) (b.results || []).forEach(r => { before[r.pid] = (before[r.pid] || 0) + r.points; }); });
-  const saved = LIVE.battles[dayKey] && LIVE.battles[dayKey].inputs;
-  const { N: size, plans, transfers, final } = saved
-    ? { N: saved.N, final: !!saved.final, transfers: LIVE.battles[dayKey].transfers || [], plans: JSON.parse(JSON.stringify(saved.plans)).map(p => Object.assign(p, { me: p.pid === LIVE.uid, name: nameOf(p.pid) })) }
-    : liveBattlePlans(dayKey);
-  if (saved && saved.feuds) plans.feuds = saved.feuds.slice();
-  if (saved && LIVE.battles[dayKey].mercs) plans.mercs = LIVE.battles[dayKey].mercs;
-  const res = runBattle(plans, daySeed(dayKey), { N: size, finalDay: final, ultV2: saved ? !!saved.ultV2 : ultV2For(dayKey), balV2: saved ? !!saved.balV2 : balV2For(dayKey), balV3: saved ? !!saved.balV3 : balV3For(dayKey), fairV1: saved ? !!saved.fairV1 : fairV1For(dayKey), pickV1: saved ? !!saved.pickV1 : pickV1For(dayKey), balV4: saved ? !!saved.balV4 : balV4For(dayKey), suddenV1: saved ? !!saved.suddenV1 : suddenV1For(dayKey), treesV1: saved ? !!saved.treesV1 : treesV1For(dayKey), heroV3: saved ? !!saved.heroV3 : heroV3For(dayKey), santa: saved ? !!saved.santa : santaFor(dayKey), dayNo: saved ? saved.dayNo : weekdayOf(dayKey), ranks: (saved && saved.ranks) || rankMap(before, plans.map(p => p.pid)), twist: saved ? saved.twist || null : wTwist(LIVE, dayKey), pactAge: (saved && saved.pactAge) || wPactAge(LIVE, dayKey, week) });
+  const saved = savedBattle(dayKey);
+  if (!saved) throw new Error("Missing battle inputs for " + dayKey);
+  const { plans, transfers, final } = saved, week = LIVE.battles[dayKey].week;
+  const before = standings(week, addDays(dayKey, -1));
+  const res = runBattle(plans, daySeed(dayKey), { ...saved, finalDay: final });
   return { week, before, saved, plans, transfers, final, res, hash: (LIVE.battles[dayKey] || {}).resultHash };
 }
 function queueBattlePrep(dayKey) { // when the report is on screen and idle, fight the battle behind it
@@ -156,12 +152,16 @@ async function watchLiveBattle(dayKey, how) {
   { // the saved result is the official one; this device's replay must match it exactly, or what is shown would not be what was scored
     const want = saved && LIVE.battles[dayKey].resultHash, got = want && battleHash(res);
     if (want && got !== want) { console.warn("Daily Siege: this device replayed", dayKey, "differently", got, want); toast("This device replayed the battle differently from the official result. Scores shown are the official ones. Please tell the host."); if (window.DS && DS.reportMismatch) DS.reportMismatch(dayKey, got, want); } }
-  if (LIVE.battles[dayKey]) applySavedContracts(res, LIVE.battles[dayKey]); // contract bonuses are paid on top of the fight: show the official ones
+  if (LIVE.battles[dayKey]) applySavedContracts(res, LIVE.battles[dayKey]); // Show settled gold and contract points.
   DAY_FOR_INTRO = weekdayOf(dayKey);
   res.names = Object.fromEntries(plans.map(p => [p.pid, p.pid === LIVE.uid ? (MY_NAME || "You") : p.name]));
   res.transfers = transfers; res.board = before; res.week = week;
   try { localStorage.setItem(seenKey(), dayKey); } catch (e) {}
   replay = { res, time: 0, playing: false, speed: 1, done: true, logN: -1, sel: null, day: dayKey, auto: true };
+  if (saved) {
+    if (!WAR_VIEW) replay.planningMap = currentMap();
+    layoutFor(dayKey);
+  }
   mode = "replay"; sheet = null; sel = null; flyTo(W / 2, W / 2, 0); render(); buildReplayUI();
   res.dip = diplomacyReport(plans, carriedPairs(dayKey), res.hl, res.me);
   if (how === "play") { replay.done = false; render(); const intro = introData(plans, carriedPairs(dayKey), liveYesterdayBets(dayKey), res.names, final); showIntro(intro, () => rapierIntroAnim(intro, () => tavernWagersAnim(intro, () => { if (replay) replay.playing = true; }))); } else if (how === "reel") startReel(false); else open("results");
@@ -207,7 +207,11 @@ function gameSheet() {
   const nextWeek = addDays(ck.week, 7), waiting = Object.entries(LIVE.players).filter(([uid, p]) => !p.left && !roster.some(r => r.uid === uid)).map(([uid]) => uid);
   const botSeats = roster.filter(p => p.bot);
   const canClaim = !inNow && !!window.DS && botSeats.length > 0;
-  const status = p => { const pl = p.plans && p.plans[ck.planDay]; return (pl && pl.sealed) || p.sealedFor === ck.planDay ? ["Sealed", "ok"] : pl || window.DS ? ["Planning", ""] : ["No orders yet", "muted"]; }; // on the hosted game a rival's orders are never sent here, only whether they are sealed
+  const status = p => {
+    if (p.uid === LIVE.uid && sealPending()) return ["Saving…", ""];
+    const pl = p.plans && p.plans[ck.planDay];
+    return (pl && pl.sealed) || p.sealedFor === ck.planDay ? ["Sealed", "ok"] : pl || window.DS ? ["Planning", ""] : ["No orders yet", "muted"];
+  }; // on the hosted game a rival's orders are never sent here, only whether they are sealed
   const clsOf = p => ((p.uid === LIVE.uid || ck.dayNo > 1) && p.state && p.state.week === ck.week && p.state.cls) || null; // rivals' classes are revealed by day 1's battle
   const ranked = roster.map((p, i) => ({ p, i })).sort((a, b) => (pts[b.p.uid] || 0) - (pts[a.p.uid] || 0));
   const battles = Object.keys(LIVE.battles).filter(k => LIVE.battles[k].week === ck.week).sort();

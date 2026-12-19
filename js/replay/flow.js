@@ -4,7 +4,6 @@
 let mode = "plan", replay = null, lastMs = 0;
 
 // ----- the muster screen shown before each battle: banners, heroes, alliances made and broken, and last round's betrayals -----
-let PRAC_BET = [];
 // who reached out, who walked away and who stabbed you in the back, for the post-battle report
 function diplomacyReport(plans, persist, hl, me) {
   const by = Object.fromEntries(plans.map(q => [q.pid, q])), mine = by[me]; if (!mine) return null;
@@ -31,7 +30,7 @@ function introData(plans, persist, bets, names, final) {
   const wagers = typeof publicBetsList === "function" ? publicBetsList(betsByPid, ranksByPid, plans.map(pl => pl.pid)) : [];
   const rapiers = plans.filter(pl => (pl.items || []).includes("rapier")).map(pl => pl.pid);
   return { cards: ordered.map(pl => ({ pid: pl.pid, bloc: grp[fnd(pl.pid)].length > 1 ? fnd(pl.pid) : null, name: names[pid(pl)] || pl.name, color: pl.color, cls: pl.cls, level: pl.level, banner: pl.banner, tier: pl.castleTier || 1, me: !!pl.me })), fresh, kept, broken,
-    mercs: plans.flatMap(pl => (pl.pieces || []).filter(pc => pc.merc && pc.bid > 0).map(pc => ({ pid: pl.pid, id: pc.merc, gold: pc.bid }))), auction: Object.entries(plans.mercs || {}).filter(([id]) => MERCS[id]).map(([id, h]) => ({ id, winner: h.pid, gold: h.gold, bids: (h.all && h.all.length ? h.all : [{ pid: h.pid, gold: h.gold }]).slice().sort((a, b) => a.gold - b.gold) })), bets: (bets || []).map(h => ({ pid: h.pid, other: h.other })), wagers, final: !!final, fin2, names, rapier: rapiers[0] || null, rapiers };
+    mercs: plans.flatMap(pl => (pl.pieces || []).filter(pc => pc.merc && pc.bid > 0).map(pc => ({ pid: pl.pid, id: pc.merc, gold: pc.bid }))), auction: Object.entries(plans.mercs || {}).filter(([id]) => MERCS[id]).map(([id, h]) => ({ id, winner: h.pid, gold: h.gold, bids: (h.all && h.all.length ? h.all : [{ pid: h.pid, gold: h.gold }]).slice().sort((a, b) => a.gold - b.gold) })), bets: (bets || []).map(h => ({ pid: h.pid, other: h.other })), wagers, final: !!final, fin2, names, rapiers };
   function pid(pl) { return pl.pid; }
 }
 
@@ -57,13 +56,6 @@ function allianceGroups(pairs, order, me) {
   return crestAnimals(Object.values(g).filter(m => m.length > 1).map(m => m.sort((a, b) => order.indexOf(a) - order.indexOf(b)))
     .sort((a, b) => b.length - a.length || (b.includes(me) - a.includes(me)) || order.indexOf(a[0]) - order.indexOf(b[0])).map((ids, i) => ({ ids, col: TEAM_COLS[i % TEAM_COLS.length], i })));
 }
-// The alliances in force at a moment of a replay: the pacts the battle began with, minus any betrayed or broken since (a betrayal ends that pair,
-// the last alliance splitting ends them all). Teams keep their colour for the whole battle; a pair that has ended simply loses its link.
-function replayPairs(R, time) {
-  const all = (R.pacts0 || []).map(k => (Array.isArray(k) ? k : String(k).split("|")).slice().sort().join("|")), gone = new Set();
-  (R.hl || []).forEach(h => { if (h.t > time) return; if (h.kind === "betray") gone.add([h.pid, h.other].sort().join("|")); else if (h.kind === "split") { const ids = [h.pid, ...(h.others || [])]; all.forEach(k => { if (k.split("|").every(x => ids.includes(x))) gone.add(k); }); } });
-  return all.filter(k => !gone.has(k));
-}
 function replayTeams(R) { return R.teamGroups || (R.teamGroups = allianceGroups(R.pacts0 || [], R.order, R.me)); }
 function showIntro(it, done) {
   const old = document.getElementById("intro"); if (old) old.remove();
@@ -71,7 +63,7 @@ function showIntro(it, done) {
   const nm = id => esc(it.names[id] || id), card = id => it.cards.find(c => c.pid === id);
   const traitors = new Set(it.bets.map(b => b.pid));
   const feed = []; let d = 2.4;
-  const raps = it.rapiers && it.rapiers.length ? it.rapiers : (it.rapier ? [it.rapier] : []);
+  const raps = it.rapiers;
   raps.forEach(rid => feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">⚔ <b>${nm(rid)}</b> carries the Divine Rapier. Slay them and it can be yours.</li>`));
   it.fresh.forEach(k => { const [a, b] = k.split("|"); feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">✦ <b>${nm(a)}</b> and <b>${nm(b)}</b> have formed an alliance.</li>`); });
   it.broken.forEach(x => { const [a, b] = x.k.split("|"); feed.push(`<li class="broke" style="--d:${(d += .35).toFixed(2)}">✕ ${x.final ? `The alliance between <b>${nm(a)}</b> and <b>${nm(b)}</b> ended with the final day.` : x.by ? `<b>${nm(x.by)}</b> ended the pact with <b>${nm(x.by === a ? b : a)}</b>.` : `<b>${nm(a)}</b> and <b>${nm(b)}</b> are no longer allies.`}</li>`); });
@@ -149,7 +141,7 @@ function coinStackHTML(gold, kind, maxGold, cap = 8) {
   return `<span class="tv-pile ${kind}" title="${gold}g">${coins}</span>`;
 }
 function rapierIntroAnim(it, done) {
-  const raps = (it && it.rapiers && it.rapiers.length) ? it.rapiers : (it && it.rapier ? [it.rapier] : []);
+  const raps = it.rapiers;
   if (!raps.length) { done(); return; }
   const old = document.querySelector(".rapfx"); if (old) old.remove();
   const holders = raps.map(id => (it.cards || []).find(c => c.pid === id)).filter(Boolean);
@@ -263,25 +255,90 @@ function pracPactAge() {
   });
   return age;
 }
-function startBattle() {
-  let res, plansUsed, persist, bets = PRAC_BET, finalDay = false;
+// Keep pre-fight inputs separate from the working plans that the simulation mutates.
+// JSON serialisation also drops named array properties, so save those explicitly.
+function practiceInputs() {
+  const persist = (S.pairs || []).slice(), board = practiceBoard(), plans = buildPlans();
+  const opts = { N, finalDay: DAY === 7, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true,
+    balV4: true, suddenV1: true, treesV1: true, heroV3: heroV3Now(), santa: SANTA_BOSS, dayNo: DAY,
+    ranks: rankMap(board, plans.map(p => p.pid)), twist: pracTwist(), pactAge: pracPactAge() };
+  const yesterday = S.pHist && S.pHist["day" + (DAY - 1)];
+  return JSON.parse(JSON.stringify({ plans, board, opts, seed: 7919 * DAY + 101, persist,
+    feuds: plans.feuds || [], notes: plans.notes || [], mercs: plans.mercs || {}, transfers: plans.transfers || [],
+    betrayals: yesterday?.betrayals || [] }));
+}
+function practiceReport(b) {
+  return b ? { ...b, plans: b.inputs.plans } : null;
+}
+function playPractice(inputs, saved) {
+  const { plans, feuds, notes, mercs, opts } = JSON.parse(JSON.stringify(inputs));
+  Object.assign(plans, { feuds, notes, mercs });
+  const res = runBattle(plans, inputs.seed, opts);
+  res.board = inputs.board;
+  res.transfers = inputs.transfers;
+  if (saved) {
+    applySavedContracts(res, saved);
+    return res;
+  }
+  const offers = { you: pracOffers() }, contracts = settleContracts(res, S.contract ? { you: S.contract } : {}, offers, opts.twist);
+  applySavedContracts(res, { contracts, offers });
+  const bs = settleBets(res, Object.fromEntries(plans.map(p => [p.pid, p.bets || {}])), opts.ranks, plans.map(p => p.pid), DAY);
+  res.wagers = bs.wagers;
+  res.results.forEach(r => { r.gold += bs.delta[r.pid] || 0; });
+  S.allyLog = (S.allyLog || []).filter(e => e.day < DAY).concat([{ day: DAY,
+    start: [...new Set(inputs.plans.flatMap(p => (p.pacts || []).map(o => [p.pid, o].sort().join("|"))))],
+    end: pairsAfterDepartures(res.pairsEnd, inputs.plans), feuds: (res.feudsNew || []).slice(),
+    by: Object.fromEntries(res.results.filter(r => r.treachery).map(r => [r.pid, r.treachery])),
+    wolves: res.results.filter(r => r.lone).map(r => r.pid) }]);
+  const report = { id: "practice", day: DAY, results: res.results, inputs, contracts, offers, pairsEnd: res.pairsEnd, feudsNew: res.feudsNew,
+    gain: Object.fromEntries(Object.entries(res.lvl).map(([k, v]) => [k, v.gain])),
+    xp: Object.fromEntries(Object.entries(res.lvl).map(([k, v]) => [k, v.xp])),
+    gold: Object.fromEntries(res.results.map(r => [r.pid, r.gold])), team: !!res.team,
+    names: Object.fromEntries(inputs.plans.map(p => [p.pid, p.name])), ults: res.ultCast, awards: res.awards,
+    wagers: bs.wagers, trapsUsed: res.trapsUsed, blessed: !!inputs.plans[0].blessing, mercs, rapiers: res.rapiers,
+    transfers: inputs.transfers, santaKill: res.santaKill || null,
+    betrayals: res.hl.filter(h => h.kind === "betray").map(h => ({ pid: h.pid, other: h.other })) };
+  if (DAY === 1 || !S.pHist) S.pHist = {};
+  S.pHist["day" + DAY] = report;
+  LASTP = practiceReport(report);
+  return res;
+}
+function startBattle(watch) {
+  let res, plansUsed, persist, bets, finalDay = false;
   if (isLive()) { const ck = liveClock(), { N: size, plans, final, twist, offers, picks, pactAge } = liveBattlePlans(ck.planDay, { test: true }); res = runBattle(plans, daySeed(ck.planDay) + 1, { N: size, finalDay: final, ultV2: ultV2For(ck.planDay), balV2: balV2For(ck.planDay), balV3: balV3For(ck.planDay), fairV1: fairV1For(ck.planDay), pickV1: pickV1For(ck.planDay), balV4: balV4For(ck.planDay), suddenV1: suddenV1For(ck.planDay), treesV1: treesV1For(ck.planDay), heroV3: heroV3For(ck.planDay), santa: santaFor(ck.planDay), dayNo: ck.dayNo, twist, pactAge }); res.contracts = settleContracts(res, picks, offers, twist); res.offers = offers; res.rehearsal = true; plansUsed = plans; persist = carriedPairs(ck.planDay); finalDay = final; bets = liveYesterdayBets(ck.planDay); DAY_FOR_INTRO = ck.dayNo; }
-  else { persist = (S.pairs || []).slice(); const pl = buildPlans(); plansUsed = pl; finalDay = DAY === 7; DAY_FOR_INTRO = DAY; const prRanks = rankMap(PRACTICE_BOARD, pl.map(p => p.pid)); res = runBattle(pl, 7919 * DAY + 101, { finalDay: DAY === 7, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: heroV3Now(), santa: SANTA_BOSS, dayNo: DAY, ranks: prRanks, twist: pracTwist(), pactAge: pracPactAge() }); { const off = { you: pracOffers() }, cs = settleContracts(res, S.contract ? { you: S.contract } : {}, off, pracTwist()); res.contracts = cs; res.offers = off; applySavedContracts(res, { contracts: cs, offers: off }); } if (typeof settleBets === "function") { const bs = settleBets(res, Object.fromEntries(pl.map(p => [p.pid, p.bets || {}])), prRanks, pl.map(p => p.pid)); if (bs.wagers.length) { res.wagers = bs.wagers; Object.entries(bs.delta).forEach(([pid, dg]) => { const r = res.results.find(x => x.pid === pid); if (r && dg) r.gold = (r.gold || 0) + dg; }); } } res.board = PRACTICE_BOARD; S.pairs = res.pairsEnd.slice(); S.livePacts = []; S.liveDip = []; S.feuds = Array.from(new Set((S.feuds || []).concat(res.feudsNew || [])));
-    S.allyLog = (DAY === 1 ? [] : (S.allyLog || []).filter(e => e.day < DAY)).concat([{ day: DAY, start: [...new Set(pl.flatMap(p => (p.pacts || []).map(o => [p.pid, o].sort().join("|"))))], end: res.pairsEnd.slice(), feuds: (res.feudsNew || []).slice(), by: Object.fromEntries(res.results.filter(r => r.treachery).map(r => [r.pid, r.treachery])), wolves: res.results.filter(r => r.lone).map(r => r.pid) }]); } // the alliance history the Allies screen shows
+  else {
+    const saved = watch ? LASTP : null;
+    if (watch && !saved) { toast("No practice battle to watch."); return; }
+    const inputs = saved ? saved.inputs : practiceInputs();
+    res = playPractice(inputs, saved);
+    plansUsed = inputs.plans.slice(); plansUsed.mercs = inputs.mercs;
+    persist = inputs.persist; bets = inputs.betrayals;
+    finalDay = inputs.opts.finalDay; DAY_FOR_INTRO = inputs.opts.dayNo;
+  }
   res.names = Object.fromEntries(res.results.map(r => [r.pid, r.pid === res.me ? (isLive() ? MY_NAME : "You") : r.name]));
-  if (!isLive()) { S.pHist = (DAY === 1 ? {} : (S.pHist || {})); S.pHist["day" + DAY] = { results: res.results, inputs: { plans: plansUsed || [] } }; LASTP = { id: "practice", day: DAY, results: res.results, gain: Object.fromEntries(Object.entries(res.lvl).map(([k, v]) => [k, v.gain])), xp: Object.fromEntries(Object.entries(res.lvl).map(([k, v]) => [k, v.xp])), gold: Object.fromEntries(res.results.map(r => [r.pid, r.gold])), team: !!res.team, names: res.names, ults: res.ultCast || [], awards: res.awards || null, wagers: res.wagers || null, trapsUsed: res.trapsUsed || [], blessed: !!(plansUsed && plansUsed[0] && plansUsed[0].blessing), mercs: (plansUsed && plansUsed.mercs) || {}, rapierEnd: res.rapierEnd || null, santaKill: res.santaKill || null, plans: plansUsed || null }; }
   replay = { res, time: 0, playing: false, speed: 1, done: false, logN: -1, auto: true };
   mode = "replay"; sheet = null; sel = null;
   flyTo(W / 2, W / 2, 0);
   render(); buildReplayUI();
-  const intro = introData(plansUsed, persist, bets, res.names, finalDay);
-  if (!isLive()) PRAC_BET = res.hl.filter(h => h.kind === "betray").map(h => ({ pid: h.pid, other: h.other }));
   res.dip = diplomacyReport(plansUsed, persist, res.hl, res.me);
+  if (watch === "reel") { startReel(false); return; }
+  const intro = introData(plansUsed, persist, bets, res.names, finalDay);
   showIntro(intro, () => rapierIntroAnim(intro, () => tavernWagersAnim(intro, () => { if (replay) replay.playing = true; })));
 }
 function liveYesterdayBets(dayKey) {
-  try { const prev = addDays(dayKey, -1); if (weekdayOf(dayKey) === 1) return []; const sv = savedBattle(prev), { N, plans, final } = sv || liveBattlePlans(prev), r = runBattle(plans, daySeed(prev), { fast: true, N, finalDay: final, ultV2: sv ? sv.ultV2 : ultV2For(prev), balV2: sv ? sv.balV2 : balV2For(prev), balV3: sv ? sv.balV3 : balV3For(prev), fairV1: sv ? sv.fairV1 : fairV1For(prev), pickV1: sv ? sv.pickV1 : pickV1For(prev), balV4: sv ? sv.balV4 : balV4For(prev), suddenV1: sv ? sv.suddenV1 : suddenV1For(prev), treesV1: sv ? sv.treesV1 : treesV1For(prev), heroV3: sv ? sv.heroV3 : heroV3For(prev), santa: sv ? !!sv.santa : santaFor(prev), dayNo: sv ? sv.dayNo : weekdayOf(prev), ranks: (sv && sv.ranks) || undefined, twist: sv ? sv.twist : wTwist(LIVE, prev) }); return r.hl.filter(h => h.kind === "betray"); } catch (e) { return []; }
+  const b = LIVE.battles[addDays(dayKey, -1)];
+  return b && weekdayOf(dayKey) > 1 ? b.betrayals || [] : [];
 }
-function leaveBattle() { if (typeof WAR_VIEW !== "undefined" && WAR_VIEW) { SAW_REPLAY = true; mode = "plan"; replay = null; camTarget = null; document.getElementById("banner").hidden = true; endPrevView(); openWarEnd(); home(); return; } SAW_REPLAY = true; mode = "plan"; replay = null; camTarget = null; try { ptrs.clear(); pinch = null; drag = null; } catch (e) {} document.getElementById("banner").hidden = true; sheet = reportBack ? { type: "report", id: reportBack } : null; render(); home(); }
+function leaveBattle() {
+  const map = replay && replay.planningMap;
+  SAW_REPLAY = true; mode = "plan"; replay = null; camTarget = null;
+  ptrs.clear(); pinch = null; drag = null;
+  document.getElementById("banner").hidden = true;
+  if (WAR_VIEW) { endPrevView(); openWarEnd(); home(); return; }
+  sheet = reportBack ? { type: "report", id: reportBack } : null;
+  if (map) { restoreMap(map); liveChanged(); }
+  else render();
+  home();
+}
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 function lowerBound(arr, t) { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m].t < t) lo = m + 1; else hi = m; } return lo; }

@@ -148,30 +148,55 @@ const A = {
   newgame: () => { if (!sheet.confirm) { sheet.confirm = true; return; }
     if (gameMode === "friends" && S && S.week) LIVE_S = S;
     try { localStorage.setItem("lastbanner.pday", "1"); localStorage.setItem("lastbanner.mode", "practice"); } catch (e) {}
-    gameMode = "practice"; PRACTICE_S = newPlayerState(); LASTP = null; PRAC_BET = []; reportBack = null; mode = "plan"; replay = null; sel = null;
+    gameMode = "practice"; PRACTICE_S = newPlayerState(); LASTP = null; reportBack = null; mode = "plan"; replay = null; sel = null;
     enterPractice(); home(); sheet = null; render(); setTimeout(() => startWizard(true), 300); toast("A new game begins on day 1."); },
   nextday: () => { if (isLive()) return; if (DAY >= 7) { S.pWarEnd = true; sheet = null; openWarEnd(true); return; }
-    const inc = baseIncome(DAY) + CASTLE_INCOME[ctNow() - 1] + ((LASTP && LASTP.gold && LASTP.gold.you) || 0);
-    if (LASTP && LASTP.santaKill && LASTP.santaKill.pid === "you" && LASTP.santaKill.item && ITEMS[LASTP.santaKill.item]) {
-      const skIt = LASTP.santaKill.item;
-      if (S.items.length < ITEM_SLOTS && !S.items.includes(skIt)) S.items.push(skIt);
-      else S.gold += itemCost(skIt);
+    const startingGold = S.gold;
+    S.gold += baseIncome(DAY) + CASTLE_INCOME[ctNow() - 1] + ((LASTP && LASTP.gold && LASTP.gold.you) || 0);
+    if (LASTP) {
+      (LASTP.transfers || []).forEach(t => { if (t.from === "you") S.gold -= t.gold; if (t.to === "you") S.gold += t.gold; });
+      payRapierTransfers(S, "you", LASTP.rapiers || []);
+      if (LASTP.santaKill && LASTP.santaKill.pid === "you" && ITEMS[LASTP.santaKill.item]) paySantaGift(S, LASTP.santaKill.item);
+      S.pairs = pairsAfterDepartures(LASTP.pairsEnd, LASTP.plans);
+      S.feuds = Array.from(new Set((S.feuds || []).concat(LASTP.feudsNew || [])));
     }
-    if (LASTP) { if ((LASTP.ults || []).includes("you")) S.ultLast = DAY; if (LASTP.blessed) S.blessDone = DAY; } S.ultArm = false; S.contract = null; S.gold += inc; S.gain = inc; if (LASTP && LASTP.mercs) { ensureDip(); S.mercHist[DAY] = LASTP.mercs; Object.values(LASTP.mercs).forEach(h => { if (h.pid === "you") S.gold -= h.gold; }); } S.bids = {}; { const mg = lvlV2Now() ? MIN_GAIN_V2 : MIN_GAIN, g = LASTP && LASTP.gain && LASTP.gain.you != null ? LASTP.gain.you : mg; S.lvl = Math.min(Math.max(MAX_HERO_LVL, heroMaxLvl(heroV3Now(), lvlV2Now())), (S.lvl || DAY) + Math.max(mg, g)); S.xp = (LASTP && LASTP.xp && LASTP.xp.you) || 0; } DAY++; pickReset(); S.locked = false; S.phase = "muster"; S.offers = Object.fromEntries(Object.entries(S.offers || {}).filter(([, o]) => o.day === DAY - 1)); S.replies = {}; S.owned.forEach(u => { u.hp = 1; });
+    S.bets = {}; S.livePacts = []; S.liveDip = []; S.pactAct = {}; S.pactWhen = {}; S.pactAll = null; S.pactAsk = null;
+    if (LASTP) {
+      if ((LASTP.ults || []).includes("you")) S.ultLast = DAY;
+      if (LASTP.blessed) S.blessDone = DAY;
+      if (LASTP.mercs) {
+        ensureDip(); S.mercHist[DAY] = LASTP.mercs;
+        Object.values(LASTP.mercs).forEach(h => { if (h.pid === "you") S.gold -= h.gold; });
+      }
+    }
+    S.ultArm = false; S.contract = null; S.bids = {}; S.itemBought = {}; S.gain = S.gold - startingGold;
+    { const mg = lvlV2Now() ? MIN_GAIN_V2 : MIN_GAIN, g = LASTP && LASTP.gain && LASTP.gain.you != null ? LASTP.gain.you : mg; S.lvl = Math.min(Math.max(MAX_HERO_LVL, heroMaxLvl(heroV3Now(), lvlV2Now())), (S.lvl || DAY) + Math.max(mg, g)); S.xp = (LASTP && LASTP.xp && LASTP.xp.you) || 0; } DAY++; pickReset(); S.locked = false; S.phase = "muster"; S.offers = Object.fromEntries(Object.entries(S.offers || {}).filter(([, o]) => o.day === DAY - 1)); S.replies = {}; S.owned.forEach(u => { u.hp = 1; });
     S.owned.forEach(u => { if (UNITS[u.type].cool) { if (placedAt(u.id)) { u.cool = UNITS[u.type].cool; delete S.place[placedAt(u.id)]; } else u.cool = Math.max(0, (u.cool || 0) - 1); } });
     LASTP = null;
     try { localStorage.setItem("lastbanner.pday", String(DAY)); } catch (e) {}
     setupPractice(); ensureDaySnap(true);
-    toast(`Day ${DAY}. +${inc} gold.`); sheet = null; },
+    toast(`Day ${DAY}. ${S.gain >= 0 ? "+" : ""}${S.gain} gold.`); sheet = null; },
   castleup: () => { const nx = CASTLE_TIERS[ctNow()]; if (nx && avail() >= nx.cost) { S.gold -= nx.cost; S.castle = ctNow() + 1; toast(`${nx.name} raised. Daily income is now ${baseIncome(curDayNo()) + CASTLE_INCOME[ctNow() - 1]} gold.`); } },
-  spinpick: k => { const sp = S.spin; if (!sp || !sp.offer.includes(k)) return; if (S.items.length >= ITEM_SLOTS) { sheet.pend = k; return; } S.items.push(k); if (S.daySnap && S.daySnap._tag === planDayTag() && !(S.daySnap.items || []).includes(k)) { S.daySnap.items = (S.daySnap.items || []).concat(k); } toast(`${ITEMS[k].name} added to your hero.`); endSpin(); },
-  spinrep: j => { const sp = S.spin, k = sheet && sheet.pend; if (!sp || !k || !S.items.includes(j)) return; S.items = S.items.filter(x => x !== j); const refund = itemRefund(j); if (S.itemBought) delete S.itemBought[j]; S.gold += refund; S.items.push(k); if (S.daySnap && S.daySnap._tag === planDayTag()) { S.daySnap.items = (S.daySnap.items || []).filter(x => x !== j).concat(k); S.daySnap.gold = (S.daySnap.gold || 0) + refund; } toast(`${ITEMS[k].name} replaces ${ITEMS[j].name}.`); endSpin(); },
+  spinpick: k => {
+    const sp = S.spin; if (!sp || !sp.offer.includes(k)) return;
+    if (S.items.includes(k)) { toast("You already own that item. Pick another gift."); return; }
+    if (S.items.length >= ITEM_SLOTS) { sheet.pend = k; return; }
+    S.items.push(k); keepGiftOnReset(k);
+    toast(`${ITEMS[k].name} added to your hero.`); endSpin();
+  },
+  spinrep: j => {
+    const sp = S.spin, k = sheet && sheet.pend; if (!sp || !sp.offer.includes(k) || S.items.includes(k) || !S.items.includes(j)) return;
+    S.items = S.items.filter(x => x !== j); S.gold += itemRefund(j);
+    if (S.itemBought) delete S.itemBought[j];
+    S.items.push(k); keepGiftOnReset(k, j);
+    toast(`${ITEMS[k].name} replaces ${ITEMS[j].name}.`); endSpin();
+  },
   spinno: () => { if (sheet) sheet.pend = null; },
   spinopen: () => spinOpen(),
   spinroll: () => { if (sheet && sheet.type === "spin" && S.spin && !S.spin.rolled) sheet.stage = "spin"; },
   spinstop: () => { if (!sheet || sheet.type !== "spin" || !S.spin || S.spin.rolled) return; S.spin.rolled = true; sheet.t0 = Date.now(); setTimeout(() => { if (sheet && sheet.type === "spin") render(); }, REEL_SETTLE * 1000 + 60); }, // the reels slow and land; then redraw once so the item buttons work
   spinsel: v => { if (sheet && sheet.type === "spin" && S.spin && S.spin.offer.includes(v)) sheet.sel = v; },
-  spingold: () => { if (!S.spin || S.items.length < ITEM_SLOTS) return; S.gold += SPIN_GOLD; if (S.daySnap && S.daySnap._tag === planDayTag()) S.daySnap.gold = (S.daySnap.gold || 0) + SPIN_GOLD; toast(`+${SPIN_GOLD} gold.`); endSpin(); },
+  spingold: () => { if (!spinGoldAvailable()) return; S.gold += SPIN_GOLD; if (S.daySnap && S.daySnap._tag === planDayTag()) S.daySnap.gold = (S.daySnap.gold || 0) + SPIN_GOLD; toast(`+${SPIN_GOLD} gold.`); endSpin(); },
   wallbuy: v => { const n = Math.max(1, Math.min(+v || 1, wallLimit(ctNow()) - S.walls.length, Math.floor(avail() / WALL_COST))); if (S.walls.length >= wallLimit(ctNow()) || avail() < WALL_COST) return; const ids = [];
     for (let i = 0; i < n; i++) { S.gold -= WALL_COST; const id = "w" + idc++; S.walls.push({ id, dir: "h", boughtDay: planDayTag() }); ids.push(id); }
     sel = ids.shift(); PLACE_Q = ids; sheet = null; toast(n > 1 ? `${n} walls built. Tap a glowing tile for each one in turn.` : "Wall built. Tap a glowing tile to place it. Tap it afterwards to turn it."); },
@@ -195,18 +220,26 @@ const A = {
       const who = takenColours()[k]; if (who) { toast(`${TEAM_COLOR_NAMES[k] || "That colour"} is taken by ${who}.`); return; }
       S.banner = { ...(S.banner || defaultBanner()), c1: k }; MY_COLOR = k; save(); renderLobby(); return; }
     S.banner = { ...(S.banner || defaultBanner()), [v]: k === "seat" ? null : k }; },
-  pall: v => { ensureDip(); if (v === "on") { S.pactAll = betrayDefault(); S.pactAsk = null; carriedPartners().forEach(id => { S.pactAct[id] = "betray"; S.pactWhen[id] = S.pactAll; }); } else { S.pactAll = null; carriedPartners().forEach(id => { S.pactAct[id] = "keep"; }); } }, // betray the whole alliance
-  pact: (v, k) => { ensureDip(); S.pactAll = null; if (v === "break" && breakV2Now() && S.pactAct[k] !== "break") { S.pactAsk = k; return; } S.pactAsk = null; // disbanding asks "are you sure?" first
-    S.pactAct[k] = v; if (v === "keep" || (v === "break" && breakV2Now())) S.lists.hostile = S.lists.hostile.filter(x => x !== k); if (v === "betray") S.pactWhen[k] = S.pactWhen[k] || betrayDefault(); },
-  pactyes: (v, k) => { ensureDip(); S.pactAct[k] = "break"; S.pactAsk = null; S.lists.hostile = S.lists.hostile.filter(x => x !== k); },
+  pall: v => { ensureDip(); S.pactAsk = null; S.pactAll = v === "on" ? betrayDefault() : null;
+    const ids = carriedPartners();
+    ids.forEach(id => { S.pactAct[id] = S.pactAll ? "betray" : "keep"; if (S.pactAll) S.pactWhen[id] = S.pactAll; });
+    if (!S.pactAll) S.lists.hostile = S.lists.hostile.filter(x => !ids.includes(x)); },
+  pact: (v, k) => { ensureDip();
+    if (v === "break") { S.pactAsk = S.pactAct[k] === "break" ? null : k; return; }
+    S.pactAsk = null; S.pactAll = null;
+    carriedPartners().forEach(id => { if (S.pactAct[id] === "break") S.pactAct[id] = "keep"; });
+    S.pactAct[k] = v; if (v === "keep") S.lists.hostile = S.lists.hostile.filter(x => x !== k); if (v === "betray") S.pactWhen[k] = S.pactWhen[k] || betrayDefault(); },
+  pactyes: () => { ensureDip(); S.pactAsk = null; S.pactAll = null;
+    const ids = carriedPartners(); ids.forEach(id => { S.pactAct[id] = "break"; });
+    S.lists.hostile = S.lists.hostile.filter(x => !ids.includes(x)); },
   pactno: () => { S.pactAsk = null; },
   bcopy: () => { const t = window.__bcheck || ""; try { navigator.clipboard.writeText(t).then(() => toast("Copied. Paste it into your message."), () => toast("Couldn't copy. Take a screenshot instead.")); } catch (e) { toast("Couldn't copy. Take a screenshot instead."); } },
   gpage: v => { sheet.pg = (sheet.pg || 0) + (+v); },
   gch: v => { const first = S && S.ob === 1, list = guidePages("book").filter(p => !first || p.ch === "basics"); sheet.pg = Math.max(0, list.findIndex(p => p.ch === v)); },
   rep: () => { reportBack = isLive() ? latestBattleKey() : (LASTP ? "practice" : null); open("report", reportBack || undefined); },
   dayrep: v => { openReportFor(v); },
-  rwatch: v => { if (v && v !== "practice") { try { localStorage.setItem(seenKey(), v); } catch (e) {} } reportBack = v; if (v === "practice") withPrepNote(startBattle); else watchLiveBattle(v, "play"); },
-  rreelm: v => { if (v && v !== "practice") { try { localStorage.setItem(seenKey(), v); } catch (e) {} } reportBack = v; if (v === "practice") withPrepNote(() => { startBattle(); startReel(false); }); else watchLiveBattle(v, "reel"); },
+  rwatch: v => { if (v && v !== "practice") { try { localStorage.setItem(seenKey(), v); } catch (e) {} } reportBack = v; if (v === "practice") withPrepNote(() => startBattle("play")); else watchLiveBattle(v, "play"); },
+  rreelm: v => { if (v && v !== "practice") { try { localStorage.setItem(seenKey(), v); } catch (e) {} } reportBack = v; if (v === "practice") withPrepNote(() => startBattle("reel")); else watchLiveBattle(v, "reel"); },
   rshare: v => { shareDay(v); return false; },
   rsb: () => { sheet.sb = !sheet.sb; }, rday: v => { sheet.id = v; sheet.insp = null; }, rinsp: v => { sheet.insp = v; }, rinspx: () => { sheet.insp = null; },
   rclose: () => { reportBack = null; sheet = null; if (typeof WAR_VIEW !== "undefined" && WAR_VIEW && !WAR_REEL) { endPrevView(); return; } if (typeof finishHeldRollover === "function") finishHeldRollover(); }, // the finished war's day 7 report goes on to the war results
@@ -340,7 +373,7 @@ const A = {
   tmin: (v, k) => { S.terms[k].min = stepGold(S.terms[k].min, +v); },
   ogold: (v, k) => { const o = S.offers[k]; if (!o || o.day !== planDayKey()) { toast("Already sent. The dowry is locked."); return; } const next = stepGold(o.gold, +v); if (next - o.gold > avail()) { toast("Not enough free gold."); return; } o.gold = next; },
   uorder: (v, k) => { if (v === "army") delete S.uorders[k]; else S.uorders[k] = v; sheet = null; },
-  seal: () => { if (!targetsReady()) { toast("Pick at least one target first (Strategy)."); return; } S.locked = true; sel = null; noteSealed(); if (isLive()) { const snap = mySnapshot(); delete snap.sealedPlan; S.sealedSnap = JSON.parse(JSON.stringify(snap)); queueSave(true); } }, // a copy of what was sealed: it stays in effect while new orders are drafted, until they are sealed
+  seal: () => { if (!targetsReady()) { toast("Pick at least one target first (Strategy)."); return; } sel = null; if (isLive()) return sealLiveOrders(); S.locked = true; noteSealed(); },
   unseal: () => { S.locked = false; },
   copy: () => { const txt = planJSON(); try { navigator.clipboard.writeText(txt).then(() => toast("Plan copied."), selectPlan); } catch (e) { selectPlan(); } },
   reset: () => { if (isLive()) return; S = freshState(); ensureDip(); sel = null; sheet = null; toast("Back to the example setup."); },
@@ -545,7 +578,6 @@ document.addEventListener("change", e => {
   if (act === "prioset") S.prio[+v] = s.value;
   if (act === "gprioset" && !S.locked) { const l = S.gprio[k].slice(); l[+v] = s.value; S.gprio[k] = cleanGprio({ ...S.gprio, [k]: l.filter(Boolean) })[k]; }
   if (act === "pallwhen") { S.pactAll = s.value; carriedPartners().forEach(id => { S.pactWhen[id] = s.value; }); }
-  if (act === "pactset") { ensureDip(); S.pactAct[k] = s.value; if (s.value === "keep") S.lists.hostile = S.lists.hostile.filter(x => x !== k); if (s.value === "betray") S.pactWhen[k] = S.pactWhen[k] || betrayDefault(); }
   if (act === "tmin") S.terms[k].min = +s.value;
   render();
 });

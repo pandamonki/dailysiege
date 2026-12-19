@@ -6,7 +6,7 @@ const pracTwist = () => dayTwist("practice", DAY);
 function myTwist() { if (!S) return null; return isLive() ? wTwist(LIVE, liveClock().planDay) : pracTwist(); }
 function tomorrowTwist() { if (isLive()) { const ck = liveClock(); return ck.dayNo >= 7 ? undefined : wTwist(LIVE, addDays(ck.planDay, 1)); } return DAY >= 7 ? undefined : dayTwist("practice", DAY + 1); }
 function pracOffers() {
-  const ids = ["you", ...RIVALS.map(r => r.id)], lead = Object.entries(PRACTICE_BOARD || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])[0];
+  const ids = ["you", ...RIVALS.map(r => r.id)], lead = Object.entries(practiceBoard() || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])[0];
   return contractOffers({ uid: "you", dayKey: "practice-" + DAY, rivals: ids, leader: lead ? lead[0] : null, nemesis: null });
 }
 function myOffers() { if (!S || !contractsOn()) return []; return isLive() ? wContractOffers(LIVE, liveClock().planDay, LIVE.uid) : pracOffers(); }

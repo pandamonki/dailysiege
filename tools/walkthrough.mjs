@@ -234,6 +234,38 @@ for (const name of engines) {
     await tap('#sheet [data-act="resetplan"]');
     const after = await js(() => ({ gold: S.gold, n: S.owned.length, disabled: document.getElementById("resetplanbtn").disabled }));
     if (after.gold !== before.gold || after.n !== before.n || !after.disabled) throw new Error(`Reset plan failed: ${JSON.stringify(after)} vs ${JSON.stringify(before)}`); });
+  await step("a same-day gift swap can be reset twice without minting gold", async () => {
+    const ok = await js(() => {
+      const keep = S;
+      try {
+        S = newPlayerState(); S.ob = 0; S.gold = 1400; S.castle = 3;
+        S.items = ["buckler", "whetstone", "herbs", "salve", "gauntlets"];
+        ensureDip(); ensureDaySnap(true); spinCheck(); A.spinopen();
+        const gift = S.spin.offer[0];
+        A.ibuy("rapier"); A.spinpick(gift);
+        const quoted = spinSheet().includes("+" + itemRefund("rapier") + "g");
+        A.spinrep("rapier"); A.resetplan(); A.resetplan();
+        return quoted && S.gold === 1400 && S.items.length === 6 && S.items.includes(gift) && !S.items.includes("rapier");
+      } finally { S = keep; sheet = null; render(); }
+    });
+    if (!ok) throw new Error("the gift, quote or balance was wrong after reset");
+  });
+  await step("a deferred gift with three duplicates can be claimed once as gold", async () => {
+    const ok = await js(() => {
+      const keep = S;
+      try {
+        S = newPlayerState(); S.ob = 0; S.gold = 1400; ensureDip(); ensureDaySnap(true);
+        S.spin = { tier: 1, day: 2, offer: ["buckler", "boots", "jerkin"], rolled: true, shown: true };
+        A.spinopen(); A.ibuy("buckler"); A.ibuy("boots"); A.spingold();
+        if (!S.spin || spinSheet().includes('data-act="spingold"')) return false;
+        A.ibuy("jerkin");
+        if (!spinSheet().includes('data-act="spingold"')) return false;
+        A.spingold(); A.spingold(); A.resetplan();
+        return !S.spin && S.gold === 1460 && !S.items.length;
+      } finally { S = keep; sheet = null; render(); }
+    });
+    if (!ok) throw new Error("the deferred gift blocked the next gift or paid the wrong amount");
+  });
   await step("the gift: Roll, Stop, the reels land, pick another and take it", async () => { await closeAll();
     await js(() => { S.spin = { tier: 1, day: 2, bonus: false, offer: rollSpin("walk", 1, S.items), week: null, at: Date.now(), shown: true }; S.items = S.items.slice(0, 2); sheet = { type: "spin" }; render(); });
     if (!(await js(() => /Roll for your gift/.test(document.querySelector("#sheet").innerText)))) throw new Error("the gift does not start on Roll for your gift");
@@ -253,7 +285,7 @@ for (const name of engines) {
     await closeAll();
     const r = await js(async () => { const names = { a: "You", b: "Brannoch", c: "Mira", d: "Tolliver", e: "Sable" }, cols = ["#3a7bd5", "#d53a3a", "#3ad56a", "#d5a03a", "#9a4ad5"], cls = ["warrior", "mage", "archer", "rogue", "shaman"];
       const cards = Object.keys(names).map((pid, i) => ({ pid, bloc: null, name: names[pid], color: cols[i], cls: cls[i], level: 3 + i, banner: defaultBanner(), tier: 1 + (i % 3), me: pid === "a" }));
-      showIntro({ cards, fresh: [], kept: [], broken: [], mercs: [], bets: [], final: false, fin2: false, names, rapier: null, auction: [{ id: "troll", winner: "c", gold: 300, bids: [{ pid: "b", gold: 270 }, { pid: "c", gold: 300 }] }] }, () => {});
+      showIntro({ cards, fresh: [], kept: [], broken: [], mercs: [], bets: [], final: false, fin2: false, names, rapiers: [], auction: [{ id: "troll", winner: "c", gold: 300, bids: [{ pid: "b", gold: 270 }, { pid: "c", gold: 300 }] }] }, () => {});
       await new Promise(res => setTimeout(res, 9500));
       const hs = new Set([...document.querySelectorAll("#intro .icard")].map(c => Math.round(c.getBoundingClientRect().height))), st = document.querySelector('#intro .icard[data-pid="c"] .hw .mbadge'), lefts = new Set([...document.querySelectorAll("#intro .icard")].map(c => Math.round(c.getBoundingClientRect().left))), out = { sizes: hs.size, cols: lefts.size, stack: !!st && !st.classList.contains("hid"), name: st ? st.title : "" };
       document.getElementById("intro").remove(); return out; });
@@ -282,6 +314,13 @@ for (const name of engines) {
         };
         check(span, east ? 4 : 11, 11, 8, 0);
         check(end, east ? 5 : 10, 8, east ? 16 : 0, 16);
+        if (tier >= 2) {
+          // The first visible column of the span meets the post at its footing
+          // and cannot cover the cap of the upper post.
+          const join = east ? 10 : 5, dx = path[0][1] * 16;
+          check(end, join, 12, dx, 0);
+          check(end, join, tier === 3 ? 5 : 4, dx, 0);
+        }
       }
     });
   });
@@ -445,6 +484,40 @@ for (const name of engines) {
       return { noWar, chosen }; });
     if (!r.noWar) throw new Error("with no war, closing a screen would show the practice board");
     if (r.chosen) throw new Error("a chosen practice game should still show its board"); });
+  await step("practice replays after a reload use the saved battle and preserve the campaign", async () => {
+    const saved = await js(() => {
+      S.items = ["rapier"]; S.gold = 200; S.cls = LASTP.plans[0].cls === "mage" ? "rogue" : "mage";
+      save();
+      return { history: JSON.stringify(S.pHist), cls: LASTP.plans[0].cls };
+    });
+    await page.reload(); await page.waitForFunction(() => window.__stateReady);
+    if (!await js(() => S.gold === 200 && S.items.includes("rapier") && !!LASTP)) throw new Error("reload changed the balance, sword or report");
+    await js(() => { sheet = { type: "report", id: "practice" }; render(); });
+    await tap('#sheet [data-act="rreelm"]');
+    await page.waitForFunction(() => replay && replay.reel, null, { timeout: 10000 });
+    const ok = await js(({ history, cls }) => {
+      const r = replay.res.results.find(x => x.pid === "you");
+      return r.cls === cls && r.gold === LASTP.gold.you && JSON.stringify(S.pHist) === history &&
+        S.gold === 200 && S.items.includes("rapier") && practiceBoard(DAY).you === r.points;
+    }, saved);
+    if (!ok) throw new Error("a replay changed history or fought with new orders");
+  });
+  await step("an old battle uses the original map and restores the planning board on exit", async () => {
+    const ok = await js(async () => {
+      if (replay) leaveBattle();
+      const planning = { size: N, castle: CASTLE.join(), placed: JSON.stringify(S.place) };
+      const day = "2026-12-18", players = Object.fromEntries(["you", "a", "b", "c"].map((uid, i) =>
+        [uid, { fromWeek: day, joinedAt: i + 1, bot: true, state: { week: day, cls: "warrior" } }]));
+      const war = { config: { startDate: day, tz: "UTC", lockHour: 20, maxPlayers: 4 }, players, battles: {} };
+      LIVE.uid = "you"; LIVE.config = war.config;
+      const b = LIVE.battles[day] = fightDay(war, day, 0);
+      await watchLiveBattle(day, "results");
+      const during = N === b.inputs.N && N !== planning.size && CASTLE.join() === b.inputs.plans.find(p => p.pid === LIVE.uid).castle.join();
+      leaveBattle();
+      return during && N === planning.size && CASTLE.join() === planning.castle && JSON.stringify(S.place) === planning.placed;
+    });
+    if (!ok) throw new Error("watching the battle used the wrong map or changed orders");
+  });
   await step("no script errors anywhere", async () => { if (errors.length) throw new Error(errors.length + " errors: " + errors.slice(0, 3).join(" ; ")); });
 
   console.log(`\n[${name} walkthrough]\n` + results.map(([s, t]) => `${s === "ok" ? "  ✓" : "  ✗"} ${t}`).join("\n"));

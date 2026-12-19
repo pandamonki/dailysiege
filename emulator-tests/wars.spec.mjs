@@ -123,4 +123,35 @@ test("locking the roster publishes every registered lord's hero from private sta
   assert.equal((await g.collection("players").doc("bot1").get()).get("cls"), "archer", "bot class preserved");
   assert.equal((await g.collection("players").doc("pending1").get()).get("cls"), undefined, "pending player stays hidden");
   assert.equal((await open.collection("players").doc("host2").get()).get("cls"), undefined, "open lobby stays hidden");
+  const world = await resolve.loadWorld(g, cfg, cfg.startDate);
+  const { loadGame, SIM_FILES, WORLD_FILES } = require("./lib/game.js");
+  const { plans } = loadGame([...SIM_FILES, ...WORLD_FILES]).get("buildBattleInputs")(world, cfg.startDate);
+  for (const [uid, cls] of [["host1", "shaman"], ["lordA", "mage"], ["lordB", "rogue"]]) {
+    const p = plans.find(q => q.pid === uid);
+    assert.equal(p.noOrders, true);
+    assert.equal(p.cls, cls, "a registered hero fights as published without needing a seal");
+  }
+});
+
+test("expansion updates the draft, reset position and prior seal from their own saved layouts", async () => {
+  const g = await makeGame("expand-game-1");
+  await g.update({ maxPlayers: 4, roster: { ordered: true, war: 1, heroes: true, week: "2026-11-18", uids: ["host1", "lordA", "bot1", "lordB"] } });
+  const lord = g.collection("players").doc("lordB"), st = lord.collection("private").doc("state"), ord = lord.collection("orders").doc("2026-11-20");
+  const placement = { placeCastle: [8, 15], placeN: 17, place: { "8,13": "champ" } };
+  const draft = { castle: [8, 15], mapN: 17, pieces: [{ kind: "champ", r: 8, c: 13 }] };
+  const prior = { ...draft, sealed: true, pieces: [{ kind: "champ", r: 8, c: 14 }] };
+  await st.set({ ...placement, daySnap: placement, sealedSnap: prior });
+  await ord.set({ ...draft, war: 1, sealed: false, sealedPlan: prior });
+  await require("./lib/bots.js").expandWar(db, g.id, 6);
+  const state = (await st.get()).data(), order = (await ord.get()).data();
+  for (const x of [state, state.daySnap]) {
+    assert.deepEqual(x.placeCastle, [1, 9]);
+    assert.equal(x.placeN, 19);
+    assert.deepEqual(x.place, { "3,9": "champ" });
+  }
+  for (const x of [order, order.sealedPlan, state.sealedSnap]) {
+    assert.deepEqual(x.castle, [1, 9]);
+    assert.equal(x.mapN, 19);
+    assert.deepEqual(x.pieces, [{ kind: "champ", r: x.sealed ? 2 : 3, c: 9 }]);
+  }
 });

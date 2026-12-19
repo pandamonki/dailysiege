@@ -36,13 +36,13 @@ function resultsSheet() {
   bet.filter(h => !(R.transfers || []).some(t => (t.from === R.me || t.to === R.me) && [t.from, t.to].includes(h.pid) && [t.from, t.to].includes(h.other))).forEach(h =>
     pactLines.push(`<li class="muted">${esc(N(h.pid))} ${h.pid === R.me ? "betray" : "betrayed"} ${esc(h.other === R.me ? "you" : N(h.other))} at ${fmt(h.t)}</li>`));
   // gold: tomorrow's income for live games
-  let goldLine = `<div class="stat"><b>+${me.gold || 0}</b><span>gold from the field</span></div>`;
+  let goldLine = `<div class="stat"><b>${signedGold(me.gold || 0)}</b><span>battle gold including contracts and bets</span></div>`;
   { const lv = R.lvl && R.lvl[R.me]; if (lv) goldLine += `<div class="stat"><b>${lv.gain ? "+" + lv.gain : "0"}</b><span>hero level${lv.gain === 1 ? "" : "s"} gained${lv.gain ? ` (now ${lv.from + lv.gain})` : ""}</span></div>`; }
-  if (isLive() && replay.day && R.board) {
-    const after = { ...R.board }; R.results.forEach(r => after[r.pid] = (after[r.pid] || 0) + r.points);
-    const sorted = R.order.slice().sort((a, b) => (after[a] || 0) - (after[b] || 0)), cu = catchUpGold(sorted.length, sorted.indexOf(R.me));
-    const dow = (R.transfers || []).reduce((g, t) => g + (t.to === R.me ? t.gold : 0) - (t.from === R.me ? t.gold : 0), 0), cb = CASTLE_INCOME[((R.meta.find(m => m.kind === "castle" && m.pid === R.me) || {}).ctier || 1) - 1], bi = baseIncome(dayNo), tot = bi + cb + (me.gold || 0) + cu + dow;
-    goldLine += `<div class="stat"><b>${tot >= 0 ? "+" : ""}${tot}</b><span>gold tomorrow (${bi} base${cb ? `, ${cb} from your castle` : ""}${cu ? `, ${cu} catch-up` : ""}${dow ? `, ${dow > 0 ? "+" : ""}${dow} dowries` : ""} and spoils)</span></div>`;
+  if (isLive() && replay.day && R.board && dayNo < 7) {
+    const { base, castle, catchUp, dowry, hires, total } = incomeFor(R.me, R.week, replay.day);
+    const parts = [base + " base", castle && castle + " from your castle", catchUp && catchUp + " catch-up",
+      dowry && signedGold(dowry) + " dowries", hires && "−" + hires + " hires", signedGold(me.gold || 0) + " battle gold"];
+    goldLine += `<div class="stat"><b>${signedGold(total)}</b><span>gold tomorrow (${parts.filter(Boolean).join(", ")})</span></div>`;
   }
   const v2 = replay.day ? balV2For(replay.day) : true, wt = (replay.day ? pickV1For(replay.day) : pickV1Now()) ? (DAY_WEIGHT_PICK[dayNo] || 1) : dayWeight(v2, dayNo), finale = isLive() && replay.day && dayNo === 7 && R.week ? warFinale(R, N) : "";
   const banOf = pid => ((R.meta || []).find(m => m.kind === "castle" && m.pid === pid) || {}).banner || null;
@@ -68,7 +68,7 @@ function resultsSheet() {
     ${finale}
     ${diplomacySection(R)}
     ${pactLines.length ? `<div class="sec"><h3>Pacts</h3><ul class="pacts">${pactLines.join("")}</ul></div>` : ""}
-    ${board ? `<div class="sec"><h3>${isLive() ? "This week's leaderboard" : "Test leaderboard"}</h3>${board}</div>` : ""}
+    ${board ? `<div class="sec"><h3>${isLive() ? "This week's leaderboard" : "Practice standings"}</h3>${board}</div>` : ""}
     <div class="sec"><h3>Final placings</h3>${R.results.map(r => `<div class="place${r.pid === R.me ? " me" : ""}"><span class="ord">${ord(r.place)}</span>${crestMark(r.pid, r.color, "bcrest", banOf(r.pid))}<span><b>${esc(N(r.pid))}</b> · ${CLASSES[r.cls].name}<br><span class="muted">${r.fellAt != null ? `Castle fell at ${fmt(r.fellAt)}` : "Still standing"}${r.survivor ? " · hero survived +1" : ""}</span>${ptsBreakHTML(r)}</span><span class="pts">${r.points}<small>${r.kills || 0} hero · ${r.ukills || 0} unit · ${r.castles || 0} castle${r.castles === 1 ? "" : "s"}</small></span></div>`).join("")}
     ${wt > 1 ? `<p class="muted"><b>Points ×${wt} today</b></p>` : ""}</div>
     <div class="row"><button class="btn wood" data-act="rrestart">Watch full replay</button>${isLive() ? "" : `<button class="btn" data-act="lab">Battle stats</button>`}<button class="btn wax" data-act="rexit">Back to planning</button></div></div>`;

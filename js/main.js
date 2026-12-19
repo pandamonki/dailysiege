@@ -1,5 +1,4 @@
 // Boot: build the practice lobby, load state, size the map, start the loop
-setupPractice();
 initState();
 
 

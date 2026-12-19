@@ -27,10 +27,8 @@ function myBets() {
 function myBetsCount() { return Object.keys(myBets()).length; }
 function betsReserved() { return Object.values(myBets()).reduce((a, b) => a + (b.gold || 0), 0); }
 function betBoardData() {
-  const rows = boardRows().slice().sort((a, b) => b.pts - a.pts || b.lvl - a.lvl);
-  const anyPts = rows.some(r => r.pts > 0);
-  const n = rows.length;
-  return rows.map((r, i) => ({ ...r, rank: anyPts ? i + 1 : 0, n }));
+  const rows = rankedRows();
+  return rows.map(r => ({ ...r, n: rows.length }));
 }
 function betDraftStake(market) {
   const d = sheet && sheet.betStake && sheet.betStake[market];

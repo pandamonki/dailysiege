@@ -21,7 +21,32 @@ const unitValue = u => UNITS[u.type].cost;
 const unitSellPrice = u => (isSameDayUnit(u) ? unitValue(u) : Math.floor(unitValue(u) * .25));
 const isSameDayWall = w => !!(w && ((w.boughtDay && w.boughtDay === planDayTag()) || (!w.boughtDay && curDayNo() === 1)));
 const wallSellPrice = w => (isSameDayWall(w) ? WALL_COST : Math.floor(WALL_COST / 2));
-const SNAP_SKIP = new Set(["daySnap", "sealedSnap", "locked", "paid", "gain", "ob", "sells", "spin", "spinSeen", "spinSeed", "invSeen", "partSeen", "mercSeen", "mercIntro", "twSeen"]);
+const SNAP_SKIP = new Set(["daySnap", "sealedSnap", "locked", "paid", "gain", "ob", "sells", "spin", "spinSeen", "spinSeed", "invSeen", "partSeen", "mercSeen", "mercIntro", "twSeen", "pHist", "allyLog"]);
+// All sword transfers in one battle settle together. Trading one Rapier for another
+// keeps its slot. A new owner with a full inventory sells the oldest item.
+function settleRapierItems(items, uid, transfers) {
+  const out = (items || []).slice(0, ITEM_SLOTS);
+  const received = transfers.some(r => r.to === uid), sent = transfers.some(r => r.from === uid);
+  if (sent && !received) return { items: out.filter(k => k !== "rapier") };
+  if (!received || out.includes("rapier")) return { items: out };
+  const sold = out.length === ITEM_SLOTS ? out.shift() : null;
+  out.push("rapier");
+  return { items: out, sold };
+}
+function payRapierTransfers(state, uid, transfers) {
+  const { items, sold } = settleRapierItems(state.items, uid, transfers);
+  state.items = items;
+  const refund = sold ? Math.floor(itemCost(sold) / 2) : 0;
+  state.gold += refund;
+  return refund;
+}
+function paySantaGift(state, item) {
+  const items = state.items || (state.items = []);
+  if (items.length < ITEM_SLOTS && !items.includes(item)) { items.push(item); return 0; }
+  const gold = itemCost(item);
+  state.gold += gold;
+  return gold;
+}
 function planSnapshot(s) {
   const out = {};
   Object.keys(s || {}).forEach(k => { if (!SNAP_SKIP.has(k)) out[k] = s[k]; });
@@ -216,12 +241,13 @@ function livePactPartners() { // lords I formed a live alliance with today (star
   livePactsNow().forEach(p => { const m = p.members || []; if (m.includes(me)) m.forEach(id => { if (id !== me && RIVALS.some(r => r.id === id)) out.add(id); }); });
   return [...out];
 }
-// an ally can't be put on the target list unless the pact is set to Betray (or Break) for this battle
-const allyShielded = id => !pactsEndToday() && (livePactPartners().includes(id) || (carriedPartners().includes(id) && !(breakV2Now() ? ["betray"] : ["betray", "break"]).includes((S.pactAct || {})[id]))); // breakV2: a disbanded ally still fights beside you tonight, so only a betrayal makes them a target
+// A disbanded ally still fights beside you tonight. Only a planned betrayal makes them a target.
+const allyShielded = id => !pactsEndToday() && (carriedPartners().includes(id) ? (S.pactAct || {})[id] !== "betray" : livePactPartners().includes(id));
 // betray the whole alliance: on when there are two or more carried allies and the lord picked it (S.pactAll holds the trigger)
 const betrayAllOn = () => !!(S && S.pactAll && betrayV2Now() && carriedPartners().length >= 2 && !pactsEndToday());
-function pactPlan() { // what I've decided about each carried alliance: keep, break at the start, or betray when the set condition is met
-  const breaks = [], pbetray = {}, all = betrayAllOn();
-  carriedPartners().forEach(id => { const a = (S.pactAct || {})[id]; if (a === "break") breaks.push(id); else if (all) pbetray[id] = S.pactAll; else if (a === "betray") pbetray[id] = (S.pactWhen || {})[id] || betrayDefault(); });
-  return { breaks, pbetray, ...(all ? { betrayAll: true } : {}) };
+function pactPlan() {
+  const ids = carriedPartners(), pbetray = {}, all = betrayAllOn();
+  if (ids.some(id => (S.pactAct || {})[id] === "break")) return { breaks: ids, pbetray };
+  ids.forEach(id => { if (all) pbetray[id] = S.pactAll; else if ((S.pactAct || {})[id] === "betray") pbetray[id] = (S.pactWhen || {})[id] || betrayDefault(); });
+  return { breaks: [], pbetray, ...(all ? { betrayAll: true } : {}) };
 }

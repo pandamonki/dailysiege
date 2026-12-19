@@ -1,6 +1,9 @@
 // One pixel grid for every direction, at the same scale as trees and soldiers.
 // A diagonal spans two rows. Its posts, planks and mortar joints stay upright.
 const WALL_EDGE = [38, 24, 12, 200];
+// Timber and stone start two columns out from a post's centre. At a 1:1
+// slope, lift the whole run by that inset so the first visible footing is flush.
+const wallInset = tier => tier === 1 ? 0 : 2;
 function wallSprite(tier, dir) {
   const diagonal = dir === "se" || dir === "sw";
   return terrainSprite(`wall${tier}${dir}`, 16, diagonal ? 32 : 16, (px, rect) => {
@@ -28,7 +31,7 @@ function wallSprite(tier, dir) {
     }
     const post = dir === "post";
     const X = i => dir === "sw" ? 15 - i : i;
-    const Y = i => diagonal ? 8 + i : 8;
+    const Y = i => diagonal ? 8 + i - wallInset(tier) : 8;
     if (tier === 1) {
       for (let i = post ? 4 : 0; i < (post ? 12 : 16); i += 4) {
         const x = X(i + 1), y = Y(i + 1), top = y - (i % 8 ? 4 : 3);
@@ -120,9 +123,12 @@ function drawWallTile(c, r, q, tier, frac, color, t, dir, links) {
   // The map and replay draw rows from back to front. A southbound span covers
   // the far post's face, then the next row's near post covers the other end.
   if (links & WL_S) c.drawImage(wallSprite(tier, "v"), x, y + 6 * u, ts, ts);
-  const inset = post && tier !== 1 ? 2 : 0;
-  if (links & WL_SE) c.drawImage(wallSprite(tier, "se"), inset, 0, 16 - inset, 32, x + (8 + inset) * u, y, (16 - inset) * u, 2 * ts);
-  if (links & WL_SW) c.drawImage(wallSprite(tier, "sw"), 0, 0, 16 - inset, 32, x - 8 * u, y, (16 - inset) * u, 2 * ts);
+  // Start below the cap of the far post. Through tiles use the full sprite.
+  const inset = post ? wallInset(tier) : 0;
+  const cap = inset ? (tier === 3 ? 6 : 5) : 0;
+  const w = 16 - inset, h = 32 - cap;
+  if (links & WL_SE) c.drawImage(wallSprite(tier, "se"), inset, cap, w, h, x + (8 + inset) * u, y + cap * u, w * u, h * u);
+  if (links & WL_SW) c.drawImage(wallSprite(tier, "sw"), 0, cap, w, h, x - 8 * u, y + cap * u, w * u, h * u);
   if (frac < .55) { c.fillStyle = "rgba(20,12,6,.85)"; (!front ? [[7, 3], [8, 4], [7, 5], [8, 8], [9, 9]] : [[5, 6], [6, 7], [6, 8], [5, 9], [11, 6], [10, 7], [10, 8]]).forEach(([a, b]) => c.fillRect(x + a * u, y + b * u, u, u)); }
   if (frac < 1) { const bw = ts * .8; c.fillStyle = "rgba(20,12,6,.85)"; c.fillRect(x + ts * .1 - 1, y + ts * .9 - 1, bw + 2, ts * .07 + 2); c.fillStyle = frac > .5 ? "#47b04b" : "#d4402f"; c.fillRect(x + ts * .1, y + ts * .9, bw * frac, ts * .07); }
   c.restore();

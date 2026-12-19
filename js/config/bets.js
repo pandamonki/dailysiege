@@ -32,13 +32,13 @@ function cleanBets(bets, pid, validIds, dayKey) {
   for (const m of BET_MARKET_KEYS) {
     const b = bets[m];
     if (!b || typeof b !== "object") continue;
-    if (dayKey && b.day && b.day !== dayKey) continue;
+    if (dayKey != null && b.day !== dayKey) continue;
     const target = String(b.pid || "");
     if (!target || (ok.size && !ok.has(target))) continue;
     if (m === "firstout" && target === pid) continue; // cannot bet on yourself to be knocked out first
     const gold = Math.floor((+b.gold || 0) / BET_STEP) * BET_STEP;
     if (gold < BET_STEP) continue;
-    out[m] = { pid: target, gold };
+    out[m] = { pid: target, gold, day: b.day };
   }
   return out;
 }
@@ -63,10 +63,10 @@ function betFirstOutPids(res) {
 }
 
 // Build public wager list before/during replay (no outcome yet)
-function publicBetsList(betsByPid, ranks, order) {
+function publicBetsList(betsByPid, ranks, order, dayKey) {
   const n = (order || []).length, out = [];
   (order || []).forEach(bettor => {
-    const b = cleanBets(betsByPid && betsByPid[bettor], bettor, order);
+    const b = cleanBets(betsByPid && betsByPid[bettor], bettor, order, dayKey);
     for (const market of BET_MARKET_KEYS) {
       if (!b[market]) continue;
       const target = b[market].pid, stake = b[market].gold;
@@ -79,10 +79,10 @@ function publicBetsList(betsByPid, ranks, order) {
 
 // Settle all wagers against a finished battle result.
 // Returns { wagers: [{ bettor, market, target, stake, odds, payout, won }], delta: { [pid]: netGold } }
-function settleBets(res, betsByPid, ranks, order) {
+function settleBets(res, betsByPid, ranks, order, dayKey) {
   const winners = new Set(betWinningPids(res));
   const firstOut = new Set(betFirstOutPids(res));
-  const wagers = publicBetsList(betsByPid, ranks, order);
+  const wagers = publicBetsList(betsByPid, ranks, order, dayKey);
   const delta = {};
   wagers.forEach(w => {
     const won = w.market === "winner" ? winners.has(w.target) : firstOut.has(w.target);

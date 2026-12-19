@@ -108,16 +108,6 @@ test("Items v6: the Rune of Homecoming can fire again after its 45s cooldown, ea
   assert.ok(r.portLag === null || r.portLag >= 1.5 - 1e-6, `a teleport came ${r.portLag}s after the channel began`);
 });
 
-test("Items v6: the Divine Rapier adds 100 to weapon hits, not to abilities", () => {
-  // battles with the Rapier resolve under both rules, and the shop text follows the battle date
-  const r = JSON.parse(sim.run(`(() => { const go = v6 => { const { plans, L } = ${WAR(1, 5)}; plans.forEach(p => { p.items = (p.items || []).filter(k => k !== "rapier"); p.itemV6 = v6; }); plans[0].items = ["rapier"].concat(plans[0].items).slice(0, 6);
-      return runBattle(plans, 99, { fast: true, N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 5 }); };
-    const a = go(true), b = go(false); return JSON.stringify({ a: a.results.length, b: b.results.length, desc: itemDesc("rapier", "2026-11-20"), old: itemDesc("rapier", "2026-11-10") }); })()`));
-  assert.equal(r.a, r.b);
-  assert.match(r.desc, /\+100 damage/);
-  assert.match(r.old, /Doubles/);
-});
-
 test("lifesteal and Spirit Leech heal only from HP lost, including during Avatar of War", () => {
   const layout = sim.get("seatLayout")(8), mid = Math.floor(layout.N / 2);
   const hero = (pid, cls, level, items, tree = {}) => ({
@@ -171,6 +161,36 @@ test("Alliances v2: a lord joins an alliance only if every member agrees, and th
   // an alliance never grows past three lords
   plans = [lord("A", { replies: { E: "accept" } }), lord("B", { replies: { E: "accept" } }), lord("C", { replies: { E: "accept" } }), lord("D"), lord("E", { offers: { A: inv, B: inv, C: inv } })];
   assert.deepEqual(ally(plans, { persist: ["A|B", "A|C", "B|C"], v2: true }), ["A|B", "A|C", "B|C"]);
+});
+
+test("adding a third ally pays both agreements once in either read order", () => {
+  const first = { members: ["A", "B"], transfers: [{ from: "A", to: "B", gold: 100 }] };
+  const third = { members: ["A", "B", "C"], transfers: [{ from: "A", to: "C", gold: 50 }] };
+  const run = (livePacts, options) => {
+    const plans = [lord("A"), lord("B"), lord("C"), lord("D")];
+    return JSON.parse(JSON.stringify(sim.get("resolveAlliances")(plans, { blocMax: 3, v2: true, livePacts, ...options })));
+  };
+  const expected = run([first, third]);
+  assert.deepEqual(expected.transfers, [...first.transfers, ...third.transfers]);
+  assert.deepEqual(run([third, first]), expected);
+  assert.deepEqual(run([first, third], { persist: ["A|B"] }), expected);
+  assert.deepEqual(run([third, first], { feuds: ["A|C"] }).transfers, first.transfers);
+});
+
+test("each member of a three-lord house can leave after tonight without splitting the remaining pair", () => {
+  const house = ["A|B", "A|C", "B|C"];
+  for (const leaver of ["A", "B", "C"]) {
+    const plans = ["A", "B", "C", "D"].map(id => lord(id));
+    const allies = ["A", "B", "C"].filter(id => id !== leaver);
+    const departing = plans.find(p => p.pid === leaver);
+    departing.breaks = [allies[0]]; // third member joined after the order was sealed
+    assert.deepEqual(ally(plans, { persist: [leaver + "|" + allies[0]], livePacts: [{ members: ["A", "B", "C"] }], v2: true }), house);
+    assert.deepEqual([...departing.breaks].sort(), allies);
+    const active = sim.get("pairsAfterDepartures")(house, plans);
+    assert.deepEqual(active, [allies.join("|")]);
+    assert.deepEqual(ally(plans, { persist: active, v2: true }), [allies.join("|")]);
+    assert.equal(departing.pacts.length, 0);
+  }
 });
 
 test("Real-time alliance houses (livePacts): 2- and 3-lord houses link cleanly, carry dowries, and respect feuds and 3-lord cap", () => {
@@ -475,7 +495,7 @@ test("zones v1: waves have no zone of their own and march with the Front", () =>
 
 test("zones v1: soldiers never stay stuck behind their own walls", () => {
   // lord 0 drops 5 walls at random on its field, then sends everyone out (Front on Assault). In the first 60 seconds no
-  // soldier may stand within 0.3 tiles of the same spot for 8 seconds with no enemy (soldier, hero or castle) within 2.5 tiles at any point: that is stuck, not fighting
+  // soldier may stand within 0.3 tiles of the same spot for 8 seconds without fighting a nearby enemy, breaking a hostile wall or healing.
   const bad = [];
   for (let g = 0; g < 6; g++) {
     const tweak = `{ const p = plans[0], r = mulberry(${g} * 31 + 7), taken = new Set(p.pieces.map(q => q.r + "," + q.c)); taken.add(p.castle.join(","));
@@ -489,6 +509,12 @@ test("zones v1: soldiers never stay stuck behind their own walls", () => {
         for (let a = 0; a < fr.length; a++) { const s0 = at(fr[a], j); if (!s0) continue; let b = a, still = true;
           while (b + 1 < fr.length && fr[b + 1].t - fr[a].t <= 8) { b++; const q = at(fr[b], j); if (!q || Math.hypot(q[0] - s0[0], q[1] - s0[1]) > .3) { still = false; break; } }
           if (!still || fr[b].t - fr[a].t < 8) continue;
+          // An enemy fence can take several seconds to break. Check this soldier's attack direction
+          // and an actual loss of wall health so merely standing by a fence never excuses a stall.
+          const breakingWall = full.wallMeta.some((w, i) => w.pid !== p.pid && fr[a].w[i] > fr[b].w[i] &&
+            full.events.some(ev => ev.ty === "atk" && ev.id === j && ev.t >= fr[a].t && ev.t <= fr[b].t &&
+              Math.hypot(s0[0] + ev.dx - w.x - .5, s0[1] + ev.dy - w.y - .5) < .35));
+          if (breakingWall) continue;
           const foe = fr.slice(a, b + 1).some(f => full.meta.some((m2, j2) => m2.pid !== p.pid && (m2.kind === "unit" || m2.kind === "champ") && (() => { const q = at(f, j2); return q && Math.hypot(q[0] - s0[0], q[1] - s0[1]) <= Math.max(2.5, ((UNIT_SIM[m.key] || {}).range || 0) + .5); })())) // anyone it fought during those seconds (a sniper shoots from 4.5 tiles)
             || (m.key === "healer" && full.events.some(ev => ev.ty === "shot" && ev.sk === "heal" && ev.t >= fr[a].t && ev.t <= fr[b].t && Math.hypot(ev.x1 - s0[0], ev.y1 - s0[1]) < .6)) // a healer standing still to heal allies is working, not stuck
             || plans.some(q => q.pid !== p.pid && (() => { const f = full.results.find(x => x.pid === q.pid); return f.fellAt == null || f.fellAt > fr[a].t; })() && Math.hypot(q.castle[1] + .5 - s0[0], q.castle[0] + .5 - s0[1]) <= 2.5); // castles aren't in the frames: a standing enemy castle within reach during those seconds counts
@@ -874,4 +900,190 @@ test("diagonally adjacent walls auto-seal their corner and force enemies to hack
   })()`));
   assert.ok(r.wallHit > 0, `expected attackers to hack diagonal walls, got wallHit=${r.wallHit}`);
   assert.ok(r.fastMatch, "diagonal wall fast and full runs must match");
+});
+
+// Small controlled fights on a single four-seat map, using the same combat rules for every case.
+const combatFixture = body => JSON.parse(sim.run(`(() => {
+  const L = seatLayout(4, true), ids = ["a", "b", "c", "d"];
+  const champ = (r, c) => ({ kind: "champ", r, c }), unit = (type, r, c) => ({ kind: "unit", type, r, c });
+  const sides = ids.map((pid, i) => ({
+    pid, name: pid, cls: "warrior", castle: L.castles[i], level: 1, pieces: [champ(...armySpots(L.castles[i], L.N).champ)],
+    items: [], ranks: {}, tree: emptyTree(), unitUp: {}, gear: {}, pacts: [], targets: ids.filter(x => x !== pid),
+    rules: [], prio: PRIORITIES.slice(), front: "assault", temper: "steady",
+    trapV2: true, sdV2: true, wallV2: true, engV2: true, ordV2: true, skV2: true, waveV2: true, waveV3: true, waveV4: true,
+    balV5: true, itemV5: true, itemV6: true, shellV2: true, siegeV1: true, zoneV1: true, allyV2: true, finV2: true,
+    tuneV1: true, timeV1: true, lvlV2: true, placeV2: true
+  }));
+  const [a, b, c, d] = sides;
+  function rams(p, n) {
+    p.castleTier = 3;
+    const slots = [...zoneFor(p.castle, L.N, L.castles, true)].filter(k => k !== p.pieces[0].r + "," + p.pieces[0].c);
+    p.pieces.push(...slots.slice(0, n).map(k => unit("ram", ...k.split(",").map(Number))));
+  }
+  const fight = (players, opts = {}) => runBattle(JSON.parse(JSON.stringify(players)), 42, {
+    N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true,
+    suddenV1: true, treesV1: true, heroV3: true, dayNo: 1, ...opts
+  });
+  return JSON.stringify((() => { ${body} })());
+})()`));
+
+test("Fire Towers multiply damage against siege engines only", () => {
+  const r = combatFixture(`
+    a.pieces = [{ kind: "trap", type: "tower", tk: "towerF", r: 8, c: 8 }];
+    const shot = type => {
+      b.pieces = [unit(type, 8, 9)];
+      const x = fight([a, b], { duel: {} });
+      return { first: UNITS[type].hp - x.frames[1].d[14], dealt: x.tel.ents[0].dealt };
+    };
+    return ["ram", "catapult", "cart", "knight"].map(shot);`);
+  assert.ok(Math.abs(r[0].dealt - 272.16) < .001);
+  assert.deepEqual(r.map(s => s.first), [91, 96, 101, 19]);
+});
+
+test("Taunting Shout interrupts attacks and Spiked Bulwark reflects shielded melee damage", () => {
+  const r = combatFixture(`
+    a.level = 16;
+    a.pieces = [champ(8, 7), unit("knight", 8, 8)];
+    a.tree = { ...emptyTree(), base: 1, b1: [4, 4, 2, 2, 1, 0] };
+    b.pieces = [unit("knight", 8, 9), unit("knight", 9, 7), unit("knight", 9, 8)];
+    const x = fight([a, b], { duel: {} }), shouted = x.events.find(v => v.ty === "taunt" && v.id === 4);
+    const attacks = x.events.filter(v => v.ty === "atk" && v.id === 4).map(v => v.t);
+    b.pieces = [champ(8, 8), unit("ram", 9, 7)];
+    const other = fight([a, b], { duel: {} });
+    return { shouted, attacks, reflected: x.tel.ents[0].ab["Spiked Bulwark"]?.dmg,
+      taunts: other.events.filter(v => v.ty === "taunt").map(v => [other.meta[v.id].kind, v.dur]) };`);
+  assert.equal(r.shouted.dur, 3);
+  assert.ok(r.attacks.some(t => t < r.shouted.t) && r.attacks.some(t => t >= r.shouted.t + 3));
+  assert.ok(r.attacks.every(t => t < r.shouted.t || t >= r.shouted.t + 3), "Knight should close on the Warrior instead of hitting the ally");
+  assert.ok(r.reflected > 0);
+  assert.deepEqual(r.taunts[0], ["champ", 1.5]);
+  assert.ok(r.taunts.every(([kind]) => kind === "champ"), "a ram must ignore the taunt");
+});
+
+test("Anti-Magic Shell allows all five heroes' normal weapon hits and stops magic", () => {
+  const r = combatFixture(`
+    a.pieces = [champ(8, 7)]; b.pieces = [champ(8, 9)];
+    const hp = shell => {
+      b.items = shell ? ["antimagic"] : [];
+      const x = fight([a, b], { duel: {} });
+      return x.frames.find(f => f.t === 4).d[(x.meta.findIndex(m => m.kind === "champ" && m.pid === "b")) * 4 + 2];
+    };
+    const weapons = ["mage", "shaman", "warrior", "rogue", "archer"].map(cls => { a.cls = cls; return [hp(true), hp(false)]; });
+    a.pieces.push(unit("mage", 9, 8)); return { weapons, magic: [hp(true), hp(false)] };`);
+  for (const [shell, ordinary] of r.weapons) assert.ok(shell < 700 && shell === ordinary);
+  assert.ok(r.magic[0] > r.magic[1]);
+});
+
+test("Flicker Strike cannot switch the Rogue back to the protected ally on the taunt tick", () => {
+  const r = combatFixture(`
+    a.level = 5; a.tree = { ...emptyTree(), b1: [4, 1] }; a.pieces = [champ(6, 9)];
+    b.cls = "rogue"; b.tree.base = 1; b.pieces = [champ(8, 9)];
+    c.cls = "mage"; c.pieces = [champ(8, 8)];
+    a.pacts = ["c"]; c.pacts = ["a"]; a.targets = c.targets = ["b"]; b.targets = ["c", "a"];
+    const x = fight([a, b, c], { duel: {} }), taunt = x.events.find(v => v.ty === "taunt" && v.id === 3);
+    const flicker = x.events.find(v => v.ty === "ultfx" && v.k === "assassin");
+    const before = x.frames.filter(f => f.t < taunt.t).at(-1), after = x.frames.find(f => f.t > taunt.t);
+    return { simultaneous: taunt.t === flicker.t, mageHp: [before.d[22], after.d[22]],
+      nearWarrior: hyp(flicker.x - before.d[4], flicker.y - before.d[5]) < .2 };`);
+  assert.ok(r.simultaneous && r.nearWarrior);
+  assert.equal(r.mageHp[0], r.mageHp[1]);
+});
+
+test("Disrupt and Chain Lightning respect magic resistance while Piercing Shot uses pierce", () => {
+  const r = combatFixture(`
+    a.pieces = [champ(8, 7)]; a.level = 5;
+    b.pieces = [champ(8, 9)]; b.cls = "mage"; // Hero armour and 20% magic resistance
+    const first = (cls, tree) => {
+      a.cls = cls; a.tree = { ...emptyTree(), ...tree };
+      return [false, true].map(shell => {
+        b.items = shell ? ["antimagic"] : [];
+        const x = fight([a, b], { duel: {} });
+        const cast = x.cdlog.find(v => v.id === 1);
+        return Number(x.events.find(v => v.ty === "txt" && v.t === cast.t).s);
+      });
+    };
+    return [first("mage", { b3: [4, 1] }), first("shaman", { b1: [4, 1] }), first("archer", { base: 1 })];`);
+  assert.deepEqual(r, [[52, 1], [66, 1], [38, 1]]);
+});
+
+test("Lone Wolf ends on the next tick when the last two standing lords are enemies", () => {
+  const r = combatFixture(`
+    a.pacts = ["b"]; b.pacts = ["a"]; c.targets = ["b", "a"]; a.targets = b.targets = ["c"]; rams(c, 4);
+    const x = fight([a, b, c], { dayNo: 6 }), i = x.meta.findIndex(m => m.kind === "castle" && m.pid === "c");
+    const t = Math.floor(x.results.find(q => q.pid === "b").fellAt) + 1;
+    return [x.frames.find(f => f.t === t - 1).d[i * 4 + 2], x.frames.find(f => f.t === t).d[i * 4 + 2], x.meta[i].maxhp];`);
+  assert.deepEqual(r, [936, 780, 780]);
+});
+
+test("Final split includes fallen allies and their surviving armies still earn castle credit", () => {
+  const r = combatFixture(`
+    for (const p of [a, b, c]) { p.pacts = ["a", "b", "c"].filter(k => k !== p.pid); p.targets = ["d"]; }
+    c.me = true; d.targets = ["c"]; rams(a, 3); rams(d, 4);
+    const x = fight(sides, { finalDay: true, dayNo: 7 });
+    return { before: x.frames[0].al, after: x.frames.find(f => f.t > x.lastAlly.t).al,
+      victim: x.stats.a.fellTo, order: ids.map(id => x.results.find(q => q.pid === id).fellAt),
+      credited: x.results.find(q => q.pid === "d").castles };`);
+  assert.ok(r.order[2] < r.order[3] && r.order[3] < r.order[0]);
+  assert.equal(r.before, 7);
+  assert.equal(r.after, 4, "the fallen ally can now target both former partners");
+  assert.equal(r.victim, "d");
+  assert.equal(r.credited, 2);
+});
+
+test("the Divine Rapier adds 100 to weapon hits before armour and leaves Chain Lightning unchanged", () => {
+  const r = combatFixture(`
+    a.pieces = [champ(8, 7)]; a.cls = "shaman"; a.level = 5; a.tree.b1 = [4, 1];
+    b.pieces = [champ(8, 9)]; b.cls = "mage";
+    return [[], ["rapier"]].map(items => {
+      a.items = items;
+      const x = fight([a, b], { duel: {} });
+      const hp = x.meta.findIndex(m => m.kind === "champ" && m.pid === "b") * 4 + 2;
+      const start = x.frames[0].d[hp], hit = x.frames.find(f => f.d[hp] < start);
+      const cast = x.cdlog.find(e => e.id === 1);
+      return [start - hit.d[hp], Number(x.events.find(e => e.ty === "txt" && e.t === cast.t).s)];
+    });`);
+  // Hero damage against Hero armour is 85%. The Mage has no further armour.
+  assert.deepEqual(r, [[34, 66], [119, 66]]);
+});
+
+test("Rapiers drop independently, cannot stack and keep the same highlights in fast mode", () => {
+  const r = combatFixture(`
+    sides.forEach((p, i) => {
+      p.pieces = [champ(i < 2 ? 6 : 10, 8)]; p.targets = [ids[i ^ 1]];
+      if (!(i % 2)) { p.items = ["rapier"]; p.cls = "mage"; }
+      else { p.level = 25; p.cls = "rogue"; p.tree = { ...emptyTree(), base: 1, b1: [4, 4, 0, 0, 0, 0] }; p.items = ["gauntlets", "whetstone", "daedalus"]; }
+    });
+    const full = fight(sides, { duel: {} }), fast = fight(sides, { duel: {}, fast: true, collectMoments: true });
+    d.items.push("rapier"); const one = fight(sides, { duel: {} });
+    return { moves: full.rapiers, one: one.rapiers, drops: full.events.filter(e => e.ty === "rapier").slice(0, 2),
+      match: battleHash(full) === battleHash(fast) && stableStringify(full.hl) === stableStringify(fast.hl),
+      deaths: stableStringify(full.events.filter(e => e.ty === "die")) === stableStringify(fast.events) };`);
+  assert.equal(r.drops.length, 2);
+  assert.equal(r.drops[0].t, r.drops[1].t);
+  assert.ok(r.drops.every(d => d.until > d.t));
+  assert.deepEqual(r.moves, [{ from: "a", to: "b" }, { from: "c", to: "d" }]);
+  assert.deepEqual(r.one, [{ from: "a", to: "b" }]);
+  assert.ok(r.match && r.deaths);
+});
+
+test("Bot budgets reserve three paid slots and place all purchased defences in every layout", () => {
+  const r = combatFixture(`
+    const early = botBudgetBuild({ seed: botSeed("bot_1"), build: "warband", dayNo: 3, sup: true, defV2: true });
+    let fullWave = false, count = 0;
+    for (let n = 2; n <= 12; n++) {
+      const L = seatLayout(n, true), ids = L.castles.map((_, j) => "bot_" + (j + 1));
+      for (const [i, uid] of ids.entries()) {
+        const zone = zoneFor(L.castles[i], L.N, L.castles, true);
+        const p = lordBotPlan({ uid, cls: "warrior", i, ids, L, zone, dayNo: 7, lvl: 20, v2: true, v3: true, sup: true, defV2: true, zv: true });
+        const bg = botBudgetBuild({ seed: botSeed(uid), build: p.build, dayNo: 7, sup: true, defV2: true });
+        const got = p.pieces.filter(pc => pc.kind === "wall" || pc.kind === "trap").map(pc => pc.tk || pc.type || "wall").sort();
+        const expected = [...Array(bg.wallsCount).fill("wall"), ...bg.towers, ...bg.traps].sort();
+        if (got.join() !== expected.join() || p.pieces.some(pc => !zone.has(pc.r + "," + pc.c)) ||
+          new Set(p.pieces.map(pc => pc.r + "," + pc.c)).size !== p.pieces.length) throw Error("bad placement " + n + " " + i);
+        if (p.waves.some(w => w.units.length === 3)) fullWave = true;
+        count++;
+      }
+    }
+    return [early.wavesOpen, early.waveUnits.length, fullWave, count];`);
+  assert.deepEqual(r, [1, 0, true, 77]);
 });

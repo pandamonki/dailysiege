@@ -7,12 +7,15 @@ function liveBattlePlans(dayKey, opts = {}) {
 }
 const PAGE_T0 = Date.now(), SAVING_B = new Set(), LIVE_LOCAL_B = {}; let warnedB = false;
 function withLocalBattles(bt) { Object.keys(LIVE_LOCAL_B).forEach(d => { if (bt[d]) delete LIVE_LOCAL_B[d]; }); return Object.assign({}, LIVE_LOCAL_B, bt); }
-// the orders exactly as a finished battle fought them, ready to fight again (replays never depend on anyone's current orders)
+// Saved inputs include every rule used by the server. Clone the plans because combat edits them.
 function savedBattle(dayKey) {
-  const b = LIVE.battles[dayKey], s = b && b.inputs; if (!s) return null;
-  const plans = JSON.parse(JSON.stringify(s.plans)).map(p => Object.assign(p, { me: p.pid === LIVE.uid, name: nameOf(p.pid) }));
-  if (s.feuds) plans.feuds = s.feuds.slice(); if (b.mercs) plans.mercs = b.mercs;
-  return { N: s.N, final: !!s.final, ultV2: !!s.ultV2, balV2: !!s.balV2, balV3: !!s.balV3, fairV1: !!s.fairV1, pickV1: !!s.pickV1, balV4: !!s.balV4, suddenV1: !!s.suddenV1, treesV1: !!s.treesV1, heroV3: !!s.heroV3, santa: !!s.santa, dayNo: s.dayNo || null, ranks: s.ranks || null, twist: s.twist || null, pactAge: s.pactAge || null, transfers: b.transfers || [], plans };
+  const b = LIVE.battles[dayKey], s = b?.inputs;
+  if (!s) return null;
+  const plans = JSON.parse(JSON.stringify(s.plans));
+  plans.forEach(p => { p.me = p.pid === LIVE.uid; p.name = nameOf(p.pid); });
+  plans.feuds = (s.feuds || []).slice();
+  plans.mercs = b.mercs || {};
+  return { ...s, plans, transfers: b.transfers || [] };
 }
 // On the hosted game: the earliest day of this war whose lock has passed but whose result has not arrived yet (or null).
 function battlePending() {
@@ -48,10 +51,18 @@ async function resolveBattles() {
     SAVING_B.delete(d);
   }
 }
-// A saved battle's contract results, laid onto a replay of it (the fight itself does not pay contracts; the server adds them after)
+// The saved daily balance includes both contracts and bets. Overlay it only after checking the replay hash.
 function applySavedContracts(res, b) {
-  if (!b) return;
-  if (b.wagers) res.wagers = b.wagers;
-  if (!b.contracts) return; res.contracts = b.contracts; res.offers = b.offers || null;
-  Object.entries(b.contracts).forEach(([pid, c]) => { const r = res.results.find(x => x.pid === pid); if (r) { r.points += c.pts || 0; r.gold = (r.gold || 0) + (c.gold || 0); if (c.pts) { r.contract = c.pts; if (r.pts) r.pts = Object.assign({}, r.pts, { contract: c.pts }); } } });
+  res.wagers = b.wagers || [];
+  res.contracts = b.contracts || {};
+  res.offers = b.offers || null;
+  res.results.forEach(r => {
+    const c = res.contracts[r.pid];
+    if (c && c.pts) {
+      r.points += c.pts;
+      r.contract = c.pts;
+      if (r.pts) r.pts = { ...r.pts, contract: c.pts };
+    }
+    r.gold = b.gold?.[r.pid] ?? (r.gold + (c?.gold || 0));
+  });
 }

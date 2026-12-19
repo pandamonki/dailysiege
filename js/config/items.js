@@ -44,7 +44,7 @@ const ITEMS = {
   crystalys:   { name: "Crystalys",          g: "◆", col: "#e0705a", cost: 120, tier: 2, kind: "passive", desc: "Your attacks have a 20% chance to crit for 1.6x damage." },
   banner:      { name: "Banner of Might",   g: "⚑", col: "#e2b33c", cost: 250, tier: 3, kind: "aura", desc: "Aura: allies within 3 tiles deal 12% more damage." },
   standard:    { name: "Iron Standard",      g: "⛨", col: "#7fb2ff", cost: 250, tier: 3, kind: "aura", desc: "Aura: allies within 3 tiles take 12% less damage." },
-  rapier:      { name: "Divine Rapier",     g: "⚔", col: "#ffd34d", cost: 1000, fixed: true, tier: 3, kind: "passive", desc: "Doubles your hero's damage. Drops where you fall: any hero can grab it and keep it." },
+  rapier:      { name: "Divine Rapier",     g: "⚔", col: "#ffd34d", cost: 1000, fixed: true, tier: 3, kind: "passive", desc: "+100 damage on weapon hits before crits. Drops on death. A hero can hold one. Unclaimed swords stay with their last holder." },
   mender:      { name: "Mender's Charm",     g: "❀", col: "#9cf09c", cost: 150, tier: 3, kind: "aura", desc: "Aura: heals allies within 3 tiles for 4 health per second." },
   pipe:        { name: "Pipe of Insight",    g: "⌘", col: "#6aa8ff", cost: 250, tier: 3, kind: "aura", desc: "Aura: you and allies within 3 tiles take 25% less damage from enemy hero abilities and ultimates." },
   shiva:       { name: "Shiva's Guard",      g: "❅", col: "#9fe4ff", cost: 190, tier: 3, kind: "use", cd: 40, desc: "Take 6% less damage. When 2 or more foes are within 3 tiles: a freezing blast hits them for 140 damage and slows them 40% for 4s." },
@@ -77,7 +77,6 @@ const ITEM_DESC_V6 = {
   fireorb: "If your target survives, other foes within 1.5 tiles take 50% of the hit before their own defences. Works with other orbs.",
   crystalys: "Basic attacks have a 25% chance to crit for 1.8× damage. Daedalus overrides Crystalys. Their chances do not stack.",
   pipe: "Aura: you and allies within 4 tiles take 60% less damage from enemy hero abilities and ultimates.",
-  rapier: "+100 damage on weapon hits before crits. Abilities gain no bonus. Drops on death for any hero to claim.",
 };
 // Items v7 (balance v5, battles from BAL_V5_FROM; ITEM_V7 in sim/battle.js): the regeneration items were too strong for their price
 const ITEM_DESC_V7 = { herbs: "Regenerate 3 health every second.", hpring: "+120 health, and you regenerate 5 health every second.", mender: "Aura: heals allies within 3 tiles for 5 health per second." };

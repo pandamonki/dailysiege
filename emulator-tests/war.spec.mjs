@@ -162,6 +162,13 @@ test("replaying each battle from its saved orders gives the server's result (Nod
     const b = battles[day], plans = JSON.parse(JSON.stringify(b.inputs.plans)); plans.feuds = b.inputs.feuds; plans.mercs = b.mercs;
     const res = sim.get("runBattle")(plans, sim.get("daySeed")(day), { ...b.inputs, finalDay: b.inputs.final, fast: false }); // a full replay run, as a phone does
     assert.equal(sim.get("battleHash")(res), b.resultHash, day);
+    const highlights = JSON.parse(JSON.stringify(sim.get("battleHighlights")(res)));
+    assert.deepEqual(b.moments, highlights.moments, "saved moments match the full replay");
+    assert.deepEqual(b.betrayals, highlights.betrayals);
+    for (const row of b.results) {
+      const replayed = res.results.find(r => r.pid === row.pid);
+      for (const stat of ["dmg", "dmgH", "dmgC", "deaths", "assists", "survivor"]) assert.equal(row[stat], replayed[stat], stat);
+    }
   }
 });
 
@@ -177,6 +184,17 @@ test("a browser signed in as one of the lords replays all seven battles to the s
   const got = await p.evaluate(() => { const keep = LIVE.battles; LIVE.battles = LIVE.prevWar.battles; try { return Object.keys(LIVE.battles).sort().map(day => { const sv = savedBattle(day), res = runBattle(sv.plans, daySeed(day), { ...sv, finalDay: sv.final, fast: false });
     return { day, same: battleHash(res) === LIVE.battles[day].resultHash, winner: res.results[0].pid === LIVE.battles[day].results[0].pid }; }); } finally { LIVE.battles = keep; } });
   assert.deepEqual(got, days.map(day => ({ day, same: true, winner: true })));
+  const checks = await p.evaluate(() => {
+    const pw = LIVE.prevWar, keep = LIVE.battles;
+    LIVE.battles = pw.battles;
+    try {
+      const summary = warSummary(pw), fights = Object.values(pw.battles);
+      const totals = summary.rank.every(lord => lord.gold === fights.reduce((g, b) => g + b.gold[lord.pid], 0));
+      const top = warMoments(Object.keys(pw.battles).sort());
+      return { totals, treasurer: summary.prizes.some(x => x[1] === "Treasurer"), clips: top.length };
+    } finally { LIVE.battles = keep; }
+  });
+  assert.deepEqual(checks, { totals: true, treasurer: true, clips: 5 });
   // and what this lord's device knows of a rival is exactly what was fought, never today's orders
   const rival = await p.evaluate(u => LIVE.players[u], uids[0]);
   assert.equal((rival.state || {}).gold, undefined);

@@ -24,15 +24,27 @@ const BOTS = [
 let RIVALS = BOTS, RWALLS = [];
 const BOT_BANNERS = [{ pat: "halves", c1: null, c2: "#ecdcb4", em: "crown" }, { pat: "stripe", c1: null, c2: "#1e140c", em: "skull" }, { pat: "cross", c1: null, c2: "#ecdcb4", em: "star" }, { pat: "chevron", c1: null, c2: "#e2b33c", em: "sun" }, { pat: "quarters", c1: null, c2: "#ecdcb4", em: "none" }, { pat: "solid", c1: null, c2: "#ecdcb4", em: "moon" }, { pat: "stripe", c1: null, c2: "#e2b33c", em: "tower" }];
 
+// Use completed days only when preparing a fight. A retry of today's practice fight replaces its previous score.
+function practiceBoard(through = DAY - 1) {
+  const pts = {};
+  for (let d = 1; d <= through; d++) {
+    const battle = S && S.pHist && S.pHist["day" + d];
+    if (battle) battle.results.forEach(r => { pts[r.pid] = (pts[r.pid] || 0) + r.points; });
+  }
+  return pts;
+}
 function setupPractice() {
+  LASTP = practiceReport(S && S.pHist && S.pHist["day" + DAY]);
+  BOUNTY_CACHE.k = null;
   const L = seatLayout(8, true); // practice always uses the bigger fields
   BOTS.forEach((b, i) => { b.pos = L.castles[i + 1]; b.banner = BOT_BANNERS[i % BOT_BANNERS.length]; });
   RIVALS = BOTS; RARMY = []; RWALLS = [];
   const ids = ["you", ...BOTS.map(b => b.id)], lvl = Math.min(heroMaxLvl(heroV3Now(), true), pracLvl(DAY));
-  const board0 = rankMap(PRACTICE_BOARD, ids);
+  const board0 = rankMap(practiceBoard(), ids);
   RIVALS.forEach((rv, i) => {
     const zone = zoneFor(rv.pos, L.N, L.castles, true);
     const pl = lordBotPlan({ uid: rv.id, cls: rv.cls, i: i + 1, ids, L, zone, dayNo: DAY, lvl, v2: true, v3: heroV3Now(), fair: true, pick: pickV1Now(), ranks: board0, sup: true, defV2: true, zv: zoneV1Now() });
+    applyPracticeBotHistory(pl, rv.id);
     rv.ctier = pl.castleTier || 1;
     rv._plan = pl;
     pl.pieces.forEach(pc => {
