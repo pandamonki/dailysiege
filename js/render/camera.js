@@ -57,9 +57,11 @@ function resize(force) {
   vh = targetH;
   cvs.style.height = rp ? "100%" : vh + "px";
   const nd = Math.min(window.devicePixelRatio || 1, 2);
-  cvs.width = Math.round(vw * nd); cvs.height = Math.round(vh * nd);
+  const nw = Math.round(vw * nd), nh = Math.round(vh * nd), resized = cvs.width !== nw || cvs.height !== nh;
+  if (resized) { cvs.width = nw; cvs.height = nh; }
   if (!bg || nd !== dpr) { dpr = nd; bg = paintBackground(); }
   clampCam();
+  if (resized && typeof draw === "function" && bg) draw(typeof still !== "undefined" && still ? 0 : performance.now() / 1000);
 }
 
 function syncHudVars() {
