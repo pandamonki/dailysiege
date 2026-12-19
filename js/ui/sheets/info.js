@@ -359,6 +359,7 @@ const PATCHES = [
       "Lifesteal and other damage-based healing now count only health the target loses. Overkill and hits against the last health point protected by Avatar of War grant no healing.",
       "The shop explains which bonuses stack and when Daedalus overrides Crystalys. Hero selection and the damage chart now show current combat values.",
       "Armoury icons, upgrade dots and labels now fit inside their cards on small screens.",
+      "Change or add targets stays open while you edit your orders or the game refreshes.",
     ] },
   { v: "v1.42.8: eliminate green map flashes & 60Hz frame-skip stutter", date: "19 Dec", size: "small",
     small: [

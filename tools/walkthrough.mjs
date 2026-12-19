@@ -227,6 +227,26 @@ for (const name of engines) {
     if (!r.kept) throw new Error("the targets did not carry over"); if (!r.needs) throw new Error("carried-over targets did not ask to be confirmed"); if (r.n !== 3) throw new Error("only " + r.n + " target slots");
     await tap('#cmdbar [data-act="openorders"]'); await tap('#sheet .tabs button:has-text("Strategy")'); await tap('#sheet [data-act="tgtkeep"]');
     if (!(await js(() => targetsReady()))) throw new Error("Keep these targets did not confirm them"); await closeAll(); });
+  await step("Change or add targets stays open through refreshes and edits until closed", async () => {
+    await tap('#cmdbar [data-act="openorders"][data-v="ord"]');
+    const fold = "#sheet .tgtfold", summary = fold + " > summary";
+    const check = async open => {
+      if (await page.locator(fold).evaluate(el => el.open) !== open) throw new Error("expected target list " + (open ? "open" : "closed"));
+    };
+    await check(false);
+    await tap(summary);
+    await js(() => render());
+    await check(true);
+    const last = await page.locator("#sheet #tgtlist .tslot.on").last().getAttribute("data-k");
+    await tap(`${fold} [data-act="lmove"][data-v="neutral"][data-k="${last}"]`);
+    await check(true);
+    await tap(`${fold} [data-act="lmove"][data-v="hostile"][data-k="${last}"]`);
+    await check(true);
+    await tap(summary);
+    await js(() => renderSheet());
+    await check(false);
+    await closeAll();
+  });
   await step("pick today's targets", async () => { await tap('#cmdbar [data-act="openorders"]'); await tap('#sheet .tabs button:has-text("Strategy")');
     for (let i = 0; i < 6 && !(await js(() => targetsReady())); i++) { const add = page.locator('#sheet [data-act="lmove"][data-v="hostile"]:visible'); if (!(await add.count())) break; await add.first().click(); await page.waitForTimeout(150); }
     if (!(await js(() => targetsReady()))) throw new Error("could not pick enough targets"); await closeAll(); });

@@ -207,7 +207,6 @@ function previewOrder() {
   return ids.sort((a, b) => key(a) - key(b));
 }
 // Pick your targets (PICK_V1): one to three targets a day (at least TARGETS_NEED), in order. Once they have fallen, the army goes for the lord just above on the board.
-// how many targets a lord must pick before sealing: three, or every option there is if fewer
 const TARGETS_NEED = () => 1; // at least one target before sealing; up to pickMax()
 const pickMax = () => PICK_MAX; // up to three targets, in order (with zones, the Front goes for the first still standing, then the next)
 const targetsReady = () => !pickV1Now() || (S.lists.hostile.length >= TARGETS_NEED() && (!zoneV1Now() || S.tgtOk !== false)); // zones v1: carried-over targets need today's confirm
@@ -274,12 +273,13 @@ function targetBoardHTML(compact) {
 function pickTab() {
   const hostile = S.lists.hostile, roles = Object.keys(PICK_ROLES).filter(k => !hostile.includes(k)), full = hostile.length >= pickMax();
   const chip = k => `<button class="chip" data-act="lmove" data-v="hostile" data-k="${k}" ${full ? "disabled" : dis()}><i class="rico">${roleIco(k)}</i>${esc(PICK_ROLES[k])}</button>`;
-  const openFold = hostile.length < TARGETS_NEED() || (zoneV1Now() && S.tgtOk === false);
+  // Start expanded when a choice is needed. Keep the player's choice through edits and live refreshes.
+  if (sheet.targetsOpen == null) sheet.targetsOpen = !targetsReady();
   return `<div class="sec tight"><h3>Today's targets <span class="cnt${hostile.length >= TARGETS_NEED() ? " ok" : ""}">${hostile.length}/${pickMax()}</span></h3>
       <p class="muted">In order · then ${fallbackLabel()}.</p>
       ${zoneV1Now() && S.tgtOk === false && hostile.length ? `<div class="tkeep"><span>Kept from yesterday. Keep them, or change them below.</span><button class="btn small wax" data-act="tgtkeep" ${dis()}>Keep these targets</button></div>` : ""}
       ${targetSlotsHTML()}
-      <details class="tgtfold"${openFold ? " open" : ""}><summary>${hostile.length ? "Change or add targets" : "Choose targets &amp; roles"}</summary>
+      <details class="tgtfold"${sheet.targetsOpen ? " open" : ""}><summary>${hostile.length ? "Change or add targets" : "Choose targets &amp; roles"}</summary>
         ${roles.length ? `<h4 class="minih">By role</h4><div class="chips">${roles.map(chip).join("")}</div>` : ""}
         <h4 class="minih">Lords${Object.keys(bountyMap()).length ? " · ♛ bounty gold" : ""}</h4>${targetBoardHTML()}
       </details></div>
