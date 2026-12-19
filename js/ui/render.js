@@ -131,6 +131,7 @@ function wizStartStep() { const c = wizCtx; wizCtx = null; if (!c) return 0; // 
 const noWarBoard = () => mode === "plan" && !PRACTICE_PICKED && !!(window.DS && DS.user) && LIVE.configLoaded && !PREVIEW && !isLive() && !inLobby();
 function close() {
   if (!canDismissSheet()) return;
+  if (sheet?.type === "castle" && sheet.lobby) renderLobby();
   let root = sheet;
   while (root?.parentSheet || (root?.type === "admin" && root.parent)) root = root.parentSheet || root.parent;
   if (root?.type === "title" && root !== sheet) { sheet = { type: "title", tab: "menu" }; render(false); return; }

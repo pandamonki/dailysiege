@@ -83,6 +83,12 @@
 .lbox p, .lwrap > .sec p { margin: 0; }
 .lbox .inline, .lbox select { color: var(--ink); color-scheme: light; }
 .lwrap > .row { justify-content: center; }
+.lbox.reg-main, .lbox.reg-options { gap: 8px; }
+.reg-options .swatches.team { display: grid; grid-template-columns: repeat(6, 1fr); }
+.reg-options .swt { width: 100%; height: 36px; }
+.reg-options .hnote { margin-left: 0; white-space: nowrap; }
+.reg-main .nmrow, .reg-options .nmrow { padding: 0; }
+.reg-banner { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-block: 1px dashed var(--line); }
 .lcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
 .lcard { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--parchment-card); }
 .lcard.me { border: 2px solid var(--azure); background: rgba(43, 95, 168, .12); }

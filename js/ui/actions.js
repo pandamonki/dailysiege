@@ -27,7 +27,6 @@ const A = {
   warcancel: () => { if (!sheet.saving) { if (sheet.parentSheet) menuBack(); else close(); } },
   warrefresh: () => loadWarAccounts(sheet),
   wardiscard: () => { if (!sheet.saving) { sheet.draft = JSON.parse(sheet.initial); sheet.warn = false; } },
-  warappearance: () => { LIVE.appearance = !LIVE.appearance; renderLobby(); },
   warbanner: () => { if (isLive() && canBanner()) openSheet("castle", { tab: "banner" }); },
   warreport: day => { if (LIVE.battles[day]) openSheet("report", { id: day }); },
   lobbyhero: () => { showHeroPick(() => { save(); renderLobby(); }); },

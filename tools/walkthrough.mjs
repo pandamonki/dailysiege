@@ -719,13 +719,18 @@ for (const name of engines) {
     });
     await checkWaxButtons("#lobby .warlink");
     await tap('#lobby [data-act="lobbyedit"]');
-    const appearance = page.locator('#lobby [data-act="warappearance"]');
-    if (await appearance.innerText() !== "Edit" || await appearance.locator("img, small").count()) throw new Error("appearance preview inside the wax");
-    await appearance.click();
-    await page.waitForSelector('#lobby [data-act="lobbyban"]');
-    await appearance.click();
-    if (await appearance.getAttribute("aria-expanded") !== "false") throw new Error("appearance did not close");
+    const bannerBefore = await js(() => JSON.stringify(S.banner));
+    await checkWaxButtons('#lobby [data-act="lobbyban"], #lobby [data-act="register"]');
+    if (!await page.locator('#lobby .swatches.team').isVisible()) throw new Error("army colours are hidden");
+    await page.fill("#lobby #taunt-tv", "Victory!");
+    await page.fill("#lobby #taunt-te", "Yield!");
+    await tap('#lobby [data-act="lobbyban"]');
+    if (await page.locator('#sheet #taunt-tv, #sheet #taunt-te').count()) throw new Error("duplicate taunt fields in banner editor");
+    await tap('#sheet [data-act="bset"][data-v="pat"][data-k="stripe"]');
+    await tap('#sheet [data-act="lobbydone"]');
+    if (await page.inputValue("#lobby #taunt-tv") !== "Victory!" || await page.inputValue("#lobby #taunt-te") !== "Yield!" || await js(() => S.banner.pat !== "stripe")) throw new Error("banner edit lost the registration draft");
     await tap('#lobby [data-act="lobbyback"]');
+    if (await js(() => JSON.stringify(S.banner)) !== bannerBefore) throw new Error("cancel kept the banner or taunts");
     await tap('#lobby [data-act="waropen"][data-v="host"]');
     await tap('#sheet [data-act="waropen"][data-v="schedule"]');
     if (!await control.isChecked()) throw new Error("Muster Hall did not show the saved setting");
@@ -737,6 +742,7 @@ for (const name of engines) {
     await tap('#sheet [data-act="lobbysave"]');
     await tap('#sheet [data-act="waropen"][data-v="start"]');
     await js(() => renderLobby()); // a roster update during review
+    await checkWaxButtons('#sheet [data-act="lobbybegin"]');
     await tap('#sheet [data-act="lobbybegin"]');
     await js(() => {
       if (!isLive() || !LIVE.config.autoStart) throw new Error("starting the war lost the setting");

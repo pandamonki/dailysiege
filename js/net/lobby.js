@@ -122,12 +122,12 @@ function warLinks(seats) {
 function editLobby() {
   if (!inLobby() || LIVE.lobbyEdit) return;
   clearTimeout(saveTimer); saveTimer = null;
-  LIVE.lobbyEdit = JSON.parse(JSON.stringify(S)); LIVE.appearance = false;
+  LIVE.lobbyEdit = JSON.parse(JSON.stringify(S));
   renderLobby(); document.getElementById("lobby")?.scrollTo({ top: 0 });
 }
 function finishLobbyEdit(cancel) {
   if (cancel && LIVE.lobbyEdit) { LIVE_S = LIVE.lobbyEdit; if (gameMode === "friends") S = LIVE_S; }
-  LIVE.lobbyEdit = null; LIVE.appearance = false;
+  LIVE.lobbyEdit = null;
   delete NAME_DRAFT.mynick; delete NAME_DRAFT.myreal;
 }
 function autoStartField(enabled) {
@@ -152,15 +152,23 @@ function renderLobby() {
     if (pending && !LIVE.lobbyEdit) LIVE.lobbyEdit = JSON.parse(JSON.stringify(S));
     const full = pending && !seats.free;
     el.innerHTML = `<div class="lwrap">${heading(pending ? "Register for war" : "My lord")}
-    <div class="lbox">${cfg.autoStart ? `<p>${warBattleRule(cfg)}</p>` : ""}<h3>Your name</h3>${nameForm("Everyone sees Nickname (Name). Both are fixed when registration closes.", false)}
-    <h3>Your hero</h3><div class="lrow"><span class="coat"><img class="lhero" alt="" src="${spriteURL("c-" + S.cls)}"><b>${esc(CLASSES[S.cls].name)}</b></span><button class="btn small wood" data-act="lobbyhero">Change hero</button></div>
-    <p class="muted">Your hero stays hidden until registration closes.</p></div>
-    <div class="lbox"><div class="war-row"><div class="coat"><img alt="" src="${bannerURL(S.banner || defaultBanner(), MY_COLOR, 40, 54)}">
-      <div><h3>Appearance</h3><small>Optional · Colour, banner and taunts</small></div></div>
-      <button class="btn small" data-act="warappearance" aria-expanded="${!!LIVE.appearance}" aria-label="${LIVE.appearance ? "Hide" : "Edit"} appearance">${LIVE.appearance ? "Hide" : "Edit"}</button></div>
-    ${LIVE.appearance ? `${armySwatches()}<button class="btn small wood" data-act="lobbyban">Design coat of arms</button>
-    <div class="lrow nmrow"><label>Victory taunt<input id="taunt-tv" maxlength="${TAUNT_MAX}" autocomplete="off" value="${esc(cleanTaunt(S.banner?.tv))}"></label>
-    <label>Elimination taunt<input id="taunt-te" maxlength="${TAUNT_MAX}" autocomplete="off" value="${esc(cleanTaunt(S.banner?.te))}"></label></div>` : ""}</div>
+    <div class="lbox reg-main"${LIVE.registering ? " inert" : ""}>${cfg.autoStart ? `<p>${warBattleRule(cfg)}</p>` : ""}
+      <h3>Your name and hero</h3>
+      ${nameForm("", false)}
+      <div class="lrow"><span class="coat"><img class="lhero" alt="" src="${spriteURL("c-" + S.cls)}"><b>${esc(CLASSES[S.cls].name)}</b></span><button class="btn small wood" data-act="lobbyhero">Change hero</button></div>
+      <p class="muted">Everyone sees Nickname (Name). Names lock and heroes are revealed when registration closes.</p>
+    </div>
+    <div class="lbox reg-options"${LIVE.registering ? " inert" : ""}>
+      <h3>Army colour <span class="hnote">(optional)</span></h3>
+      ${armySwatches()}
+      <div class="reg-banner">
+        <div class="coat"><img alt="Your coat of arms" src="${bannerURL({ ...(S.banner || defaultBanner()), c1: MY_COLOR }, MY_COLOR, 40, 54)}">
+          <h3>Banner <span class="hnote">(optional)</span></h3></div>
+        <button class="btn small" data-act="lobbyban" aria-label="Design banner">Design</button>
+      </div>
+      <h3>Taunts <span class="hnote">(optional)</span></h3>
+      ${tauntFields(S.banner)}
+    </div>
     ${full ? `<p class="lsub">All ${seatCap()} places are taken. Ask the host about more seats.</p>` : ""}
     ${LIVE.registering ? '<p role="status">Saving…</p>' : ""}
     <div class="regbar warreg"><button class="btn wax big" data-act="register"${full || LIVE.registering ? " disabled" : ""}>${pending ? "Register" : "Save changes"}</button>
@@ -182,6 +190,7 @@ async function registerMe() {
   const patch = { nick, real, state: S }; if (wasPending) { patch.pending = false; patch.joinedAt = Date.now(); }
   clearTimeout(saveTimer); saveTimer = null; // the patch carries the latest state, so a pending autosave isn't needed
   const db = LIVE.db; LIVE.registering = true;
+  document.activeElement?.blur(); renderLobby();
   try { await myWrite(r => r.update(patch)); if (LIVE.db !== db || !inLobby()) return; Object.assign(LIVE.players[LIVE.uid], patch);
     finishLobbyEdit(false); applyNicks(); document.activeElement?.blur(); document.getElementById("lobby")?.scrollTo({ top: 0 });
     toast(wasPending ? `You're registered as ${lordLabel(me)}!` : "Changes saved."); }

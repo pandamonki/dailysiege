@@ -8,6 +8,10 @@ function wareCard(img, name, price, desc, act, v, disabled, label) {
   return `<div class="ware"><img alt="" src="${img}"><div class="nm"><span>${esc(name)}</span>${price != null ? `<span class="price">${price}g</span>` : ""}</div><div class="ds">${desc}</div><button class="btn small" data-act="${act}" data-v="${v}" ${dis(disabled)}>${label}</button></div>`;
 }
 function tierName(n) { return CASTLE_TIERS[Math.max(0, Math.min(2, n - 1))].name; }
+function tauntFields(banner) {
+  return `<div class="lrow nmrow"><label>Victory taunt<input id="taunt-tv" maxlength="${TAUNT_MAX}" autocomplete="off" placeholder="e.g. For glory!" value="${esc(cleanTaunt(banner?.tv))}"></label>
+    <label>Elimination taunt<input id="taunt-te" maxlength="${TAUNT_MAX}" autocomplete="off" placeholder="e.g. Yield!" value="${esc(cleanTaunt(banner?.te))}"></label></div>`;
+}
 function armySwatches() {
   const taken = takenColours(), mine = MY_COLOR, fixedC = gameMode === "friends" && !inLobby();
   return `<div class="swatches team">${SEAT_COLORS.map(c => { const who = taken[c], on = c === mine;
@@ -124,10 +128,8 @@ function castleSheet() {
       <div class="sec"><h3>Pattern</h3><div class="optrow">${BANNER_PATS.map(([k, n]) => `<button class="btn small${b.pat === k ? " on" : ""}" data-act="bset" data-v="pat" data-k="${k}" ${ok ? "" : "disabled"}>${n}</button>`).join("")}</div></div>
       <div class="sec"><h3>Emblem</h3><div class="optrow">${BANNER_EMS.map(([k, n]) => `<button class="btn small${b.em === k ? " on" : ""}" data-act="bset" data-v="em" data-k="${k}" ${ok ? "" : "disabled"}>${n}</button>`).join("")}</div></div>
       <div class="sec"><h3>Second colour</h3>${sw("c2", b.c2)}</div>
-      <div class="sec"><h3>Your taunts</h3>
-        <div class="lrow nmrow"><label>Victory taunt<input id="taunt-tv" maxlength="${TAUNT_MAX}" autocomplete="off" placeholder="e.g. Kneel before the crown!" value="${esc(cleanTaunt(b.tv))}"></label>
-        <label>Elimination taunt<input id="taunt-te" maxlength="${TAUNT_MAX}" autocomplete="off" placeholder="e.g. Another castle falls!" value="${esc(cleanTaunt(b.te))}"></label></div>
-        <p class="muted">Spoken when you win the battle or knock out a rival hero or castle.</p></div>`;
+      ${sheet.lobby ? "" : `<div class="sec"><h3>Your taunts</h3>${tauntFields(b)}
+        <p class="muted">Spoken when you win the battle or knock out a rival hero or castle.</p></div>`}`;
   }
   if (tab === "traps") {
     // Defences: traps are bought here and then placed (move or sell them from the map); walls are built straight onto the map; Tower I and Tower II are bought, upgraded and sold here

@@ -393,6 +393,7 @@ const PATCHES = [
     ],
     small: [
       "Red wax buttons have short labels again. War details, schedules and wave counts appear on the parchment.",
+      "You can choose an army colour, design a banner and enter taunts directly on the registration form. All three are optional.",
       "A full field stays at six when you swap a soldier from reserve. A swap keeps both soldiers.",
       "Castle transfers keep the two accounts you selected and show their names before you confirm.",
       "Admin keeps each group’s results and actions together, even when a previous request finishes late.",

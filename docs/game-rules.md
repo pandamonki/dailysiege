@@ -65,7 +65,7 @@ practice games always stamp all of them (`js/sim/plans.js`).
   Other wars keep running on their own schedules. A new group has its own invitation.
 - Enter an invitation code or link and preview the host, war, schedule and seats before choosing **Join group**.
   Joining gives access to the group. **Register for war** secures a seat. Enter a nickname and actual name (both visible
-  to other players) and choose a hero. Use **Edit** beside **Appearance** for optional army colour, coat of arms and taunts.
+  to other players) and choose a hero. Army colour, banner and taunts are optional. Use **Design** beside **Banner** to edit your coat of arms.
   Finish registration to count in the roster. Use **My lord** to edit and save changes before registration closes.
 - In the **Muster Hall** or **Current war**, **Invite friends** shares a code or link. A host can replace the invitation,
   invalidating both old forms while keeping existing members. **Players & seats** shows humans, bots, unfinished
