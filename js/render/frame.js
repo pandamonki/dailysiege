@@ -98,7 +98,7 @@ let lastDrawMs = 0;
 function loop(ms) {
   requestAnimationFrame(loop);
   if (document.hidden) { lastMs = ms; return; }
-  const active = mode === "replay" || !!camTarget || (typeof drag !== "undefined" && !!drag);
+  const active = mode === "replay" || !!camTarget || (typeof drag !== "undefined" && !!drag) || (typeof pinch !== "undefined" && !!pinch);
   const minDt = active ? 15 : sheet ? 120 : 32; // cap at ~60fps when active (avoid 120Hz heat), ~30fps idle map, ~8fps behind open sheets
   if (ms - lastDrawMs < minDt) return;
   lastDrawMs = ms;

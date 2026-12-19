@@ -1,8 +1,11 @@
 // Clock in the game's time zone
 
 // ----- clock in the game's time zone -----
+const TZ_FMT = new Map();
 function tzNow(tz, ms) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(ms ? new Date(ms) : new Date()).map(x => [x.type, x.value]));
+  let fmt = TZ_FMT.get(tz);
+  if (!fmt) { fmt = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }); TZ_FMT.set(tz, fmt); }
+  const p = Object.fromEntries(fmt.formatToParts(ms ? new Date(ms) : new Date()).map(x => [x.type, x.value]));
   return { date: `${p.year}-${p.month}-${p.day}`, h: +p.hour % 24, m: +p.minute };
 }
 const addDays = (key, n) => { const d = new Date(key + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -17,16 +20,22 @@ const inLobby = () => gameMode === "friends" && lobbyOpen(LIVE.config) && !!LIVE
 function wWeekdayOf(key, cfg) { const a = startOf(cfg); if (a) return ((dayDiff(key, a) % 7) + 7) % 7 + 1; return ((new Date(key + "T00:00:00Z").getUTCDay() + 6) % 7) + 1; }
 const weekdayOf = key => wWeekdayOf(key, typeof LIVE !== "undefined" ? LIVE.config : null);
 function planDayNow(tz, lock) { const now = tzNow(tz); return now.h >= lock ? addDays(now.date, 1) : now.date; }
+let LIVE_CLOCK_CACHE = { k: null, v: null };
 function liveClock() {
-  const cfg = LIVE.config, now = tzNow(cfg.tz), lock = cfg.lockHour;
+  const cfg = LIVE.config, sec = Math.floor(Date.now() / 1000), srv = !!(typeof LIVE === "object" && LIVE.db && LIVE.db.serverBattles);
+  const ck = `${sec}|${cfg.tz}|${cfg.lockHour}|${cfg.planDay || ""}|${cfg.testSkew || 0}|${cfg.startDate || ""}|${cfg.lobby ? 1 : 0}|${cfg.lobbyEnds || 0}|${srv ? 1 : 0}`;
+  if (LIVE_CLOCK_CACHE.k === ck) return LIVE_CLOCK_CACHE.v;
+  const now = tzNow(cfg.tz), lock = cfg.lockHour;
   let planDay = addDays(now.h >= lock ? addDays(now.date, 1) : now.date, cfg.testSkew || 0), mins = lock * 60 - (now.h * 60 + now.m); if (mins <= 0) mins += 1440; // testSkew: days skipped in testing mode
   // the hosted game: the server's day is the truth. If this device has moved past a day the server is not due to fight yet (a testing-mode
   // skip, or a clock that disagrees), follow the server, so the game never waits on a battle the server has no reason to fight
-  if (cfg.planDay && planDay > cfg.planDay && typeof LIVE === "object" && LIVE.db && LIVE.db.serverBattles) { const at = lockInstant(cfg.planDay, cfg.tz, lock) - (cfg.testSkew || 0) * 864e5;
+  if (cfg.planDay && planDay > cfg.planDay && srv) { const at = lockInstant(cfg.planDay, cfg.tz, lock) - (cfg.testSkew || 0) * 864e5;
     if (Date.now() < at) { planDay = cfg.planDay; mins = Math.max(1, Math.ceil((at - Date.now()) / 6e4)); } }
   const sd = startOf(cfg); if (sd && planDay < sd) { mins += 1440 * (dayDiff(sd, planDay)); planDay = sd; }
   const dayNo = weekdayOf(planDay), week = addDays(planDay, -(dayNo - 1));
-  return { planDay, dayNo, week, minsToLock: mins };
+  const out = { planDay, dayNo, week, minsToLock: mins };
+  LIVE_CLOCK_CACHE = { k: ck, v: out };
+  return out;
 }
 const hourLabel = h => `${((h + 11) % 12) + 1}${h < 12 ? "am" : "pm"}`;
 
