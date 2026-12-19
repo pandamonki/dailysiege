@@ -10,21 +10,34 @@ document.addEventListener("change", e => { if (e.target === heldSelect) { heldSe
 document.addEventListener("focusout", e => { if (e.target === heldSelect) setTimeout(releaseSelect); }, true);
 document.addEventListener("keydown", e => { if (heldSelect && (e.key === "Escape" || e.key === "Tab")) setTimeout(releaseSelect); }, true);
 
+let _sheetHtml = "", _sheetSig = "";
+const INNER_SCROLL_SEL = ".daychips.one, .wtabs, .tbl, .bal-wrap, .ugrid.scroll";
 function renderSheet() {
   { const ae = document.activeElement; if (ae && ((ae.id === "mynick" || ae.id === "myreal") && !document.getElementById("lobby")?.contains(ae) || ae.dataset && ae.dataset.fbInput)) return; } // don't wipe text being typed
   if (heldSelect && sheet && document.contains(heldSelect)) { sheetBehind = true; return; } // don't close a dropdown that's open
   const sh = document.getElementById("sheet"), veil = document.getElementById("veil");
   if (sheet && sheet.type === "spin" && !(S && S.spin)) sheet = null; // the gift was claimed, dropped or belongs to another save (a live update can arrive after the game state changes): nothing to show
-  if (!sheet) { sh.hidden = veil.hidden = true; return; }
+  if (!sheet) { sh.hidden = veil.hidden = true; _sheetHtml = _sheetSig = ""; return; }
   const p = document.getElementById("paper"), scroll = p.querySelector(".body")?.scrollTop || 0;
+  const innerScroll = [...p.querySelectorAll(INNER_SCROLL_SEL)].map(el => [el.scrollLeft, el.scrollTop]);
   const html = { castle: castleSheet, champ: champSheet, unit: () => unitSheet(sheet.id), trap: () => trapSheet(sheet.id), rival: () => rivalSheet(sheet.id),
     title: titleSheet, menu: menuSheet, settings: settingsSheet, feedback: feedbackSheet, admin: adminSheet, bcheck: bcheckSheet, patch: patchSheet, gold: goldSheet, bounties: bountiesSheet, day: daySheet, board: boardSheet, report: () => reportSheet(sheet.id), daycurtain: () => dayCurtainSheet(sheet.id), invites: inviteSheet, parted: partedSheet, apptip: appTipSheet, whatsnew: newsSheet, tavernopen: tavernOpenSheet, camp: campSheet, lineup: lineupSheet, wars: warsSheet, warend: warEndSheet, warcurtain: warCurtainSheet, hall: hallSheet, spin: spinSheet, rhero: () => rivalHeroSheet(sheet.id), guide: guideSheet, spells: spellsSheet, wall: () => wallSheet(sheet.id),
     council: councilSheet, uorder: () => uorderSheet(sheet.id), game: gameSheet, install: installSheet, orders: ordersSheet, seal: sealSheet, results: resultsSheet, lab: labSheet, balance: balanceSheet, deploy: () => deploySheet(sheet.id), sellunit: () => sellUnitSheet(sheet.id), resetplan: resetPlanSheet }[sheet.type]();
-  if (sheet.type === "spin" && p.dataset.spin === html && !sh.hidden) return; // the reels are mid-spin: a redraw with the same markup must not restart them
-  p.dataset.spin = sheet.type === "spin" ? html : "";
-  p.innerHTML = html; sh.hidden = veil.hidden = false; sh.classList.toggle("splash", sheet.type === "title" && sheet.tab !== "test"); sh.classList.toggle("pop", sheet.type === "menu" || sheet.type === "settings" || sheet.type === "sellunit" || sheet.type === "resetplan");
+  const isSplash = sheet.type === "title" && sheet.tab !== "test";
+  const isPop = sheet.type === "menu" || sheet.type === "settings" || sheet.type === "sellunit" || sheet.type === "resetplan";
+  const sig = `${sheet.type}|${sheet.tab || ""}|${sheet.help ? 1 : 0}|${isSplash ? 1 : 0}|${isPop ? 1 : 0}`;
+  if (!sh.hidden && _sheetSig === sig && _sheetHtml === html) {
+    if (!sheet.keep) { const b = p.querySelector(".body"); if (b) b.scrollTop = 0; }
+    return;
+  }
+  _sheetSig = sig; _sheetHtml = html;
+  p.innerHTML = html; sh.hidden = veil.hidden = false; sh.classList.toggle("splash", isSplash); sh.classList.toggle("pop", isPop);
   decorateHelp(p);
-  const b = p.querySelector(".body"); if (b && sheet.keep) b.scrollTop = scroll;
+  const b = p.querySelector(".body");
+  if (b) b.scrollTop = sheet.keep ? scroll : 0;
+  if (sheet.keep && innerScroll.length) {
+    [...p.querySelectorAll(INNER_SCROLL_SEL)].forEach((el, i) => { if (innerScroll[i]) { el.scrollLeft = innerScroll[i][0]; el.scrollTop = innerScroll[i][1]; } });
+  }
 }
 function render(keepScroll = true) {
   // after a war: spoiler-free Day 7 curtain first, then the Crowning Ceremony followed by the War Results

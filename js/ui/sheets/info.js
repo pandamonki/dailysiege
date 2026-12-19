@@ -340,6 +340,11 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.40.1: Upgrades layout & smoother sheet scrolling", date: "19 Dec", size: "small",
+    small: [
+      "Fixed the Army Upgrades tab so unit cards lay out in full without clipping behind the detail panel, and properly aligned Tier 1 and Tier 2 perk costs.",
+      "Fixed jumpy sheet scrolling on mobile by locking sheet bodies to vertical scroll, aligning sticky action bars flush with the bottom, and skipping redundant background sheet redraws.",
+    ] },
   { v: "v1.40: Week 2 — A Battle of Good & Evil", date: "18 Dec", size: "large",
     large: [
       "Added placeable Barracks, Blacksmith, and Shop buildings (Tiers 1–3) on an expanded map with wider base spacing; tap buildings on the map or in Base to open menus, upgrade tiers, or move them to barricade paths.",
