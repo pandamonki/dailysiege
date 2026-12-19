@@ -85,9 +85,16 @@ service cloud.firestore {
       allow update: if isHost(g)
         && unchanged(serverFields())
         && unchanged(['host', 'createdBy'])
+        && (request.resource.data.get('autoStart', false) == resource.data.get('autoStart', false) || registrationOpen())
         && (request.resource.data.war == resource.data.war || request.resource.data.war == resource.data.war + 1)
         && validGame();
       allow delete: if false;
+
+      function registrationOpen() {
+        let d = resource.data;
+        return d.get('lobby', false) && d.get('startDate', null) == null
+          && (d.get('lobbyEnds', null) == null || request.time.toMillis() < d.lobbyEnds);
+      }
 
       function validGame() {
         let d = request.resource.data;
@@ -95,7 +102,8 @@ service cloud.firestore {
           && d.lockHour is int && d.lockHour >= 0 && d.lockHour <= 23
           && d.inviteCode is string && d.inviteCode.size() >= 8 && d.inviteCode.size() <= 64
           && d.get('maxPlayers', 8) is int && d.get('maxPlayers', 8) >= 2 && d.get('maxPlayers', 8) <= 12
-          && d.get('publicAlliances', false) is bool;
+          && d.get('publicAlliances', false) is bool
+          && d.get('autoStart', false) is bool;
       }
 
       // "I hold the invite." Created by showing the game's current invite code; removed by leaving or being removed by the host.

@@ -1,6 +1,7 @@
 // Daily Siege server functions.
 //
 //   keepGameClock       keeps each game's planning day and lock times right when its settings change
+//   onPlayerSeal        starts an opted-in battle once all playing humans have saved their orders
 //   resolveDueBattles   every 5 minutes: fights the battle of every game whose lock time has passed
 //   resolveNow          the host's "Resolve now" button: the same, at once, for one game (for recovery)
 //   setBots             the host fills or empties seats with bot lords while registration is open
@@ -18,7 +19,7 @@ const { getFirestore, Timestamp, FieldValue } = require("firebase-admin/firestor
 const { getAuth } = require("firebase-admin/auth");
 const { clockFor } = require("./lib/clock");
 const { getMessaging } = require("firebase-admin/messaging");
-const { resolveDue, resolveAllDue, explainNotDue, fightMissing, reassignSeat, remindAll, testMode, diagnose, lockRoster, lockClosedLobbies } = require("./lib/resolve");
+const { resolveDue, resolveAllDue, checkEarlyAutoStart, explainNotDue, fightMissing, reassignSeat, remindAll, testMode, diagnose, lockRoster, lockClosedLobbies } = require("./lib/resolve");
 const { setBots, expandWar, claimBotSeat } = require("./lib/bots");
 const { endWarNow, deleteGame, leaveGame, cleanBrokenWars } = require("./lib/wars");
 const { diplomacyAction } = require("./lib/diplomacy");
@@ -45,12 +46,35 @@ exports.keepGameClock = onDocumentWritten({ document: "games/{gameId}", region: 
     const ms = v => (v && typeof v.toMillis === "function" ? v.toMillis() : v);
     for (const k of CLOCK_KEYS) { const v = want[k]; if (v === undefined) { if (k === "startDate" && after[k] !== undefined) patch[k] = FieldValue.delete(); continue; } if (ms(after[k]) !== v) patch[k] = k === "nextLockAt" || k === "lockAfter" ? Timestamp.fromMillis(v) : v; }
   }
-  if (Object.keys(patch).length) await getFirestore().doc(event.data.after.ref.path).update(patch); // the follow-up run finds nothing to change
+  if (Object.keys(patch).length) {
+    // A delayed scheduled-close event must never restore its forecast over a manual start
+    // or over a newly resolved battle. A newer write generates its own clock event.
+    try { await event.data.after.ref.update(patch, { lastUpdateTime: event.data.after.updateTime }); }
+    catch (e) { if (e.code === 9 || e.code === 5) return; throw e; }
+  }
   if (want && want.startDate) await lockRoster(getFirestore().doc(event.data.after.ref.path), Object.assign({}, after, patch, { startDate: want.startDate })).catch(e => console.error("Daily Siege: locking the roster failed", e)); // registration has closed: fix the war's lords
+  // Tomorrow's orders can already be sealed between the scheduled lock and today's result.
+  if (after.autoStart && after.startDate && before && (before.planDay !== after.planDay || !before.startDate)) {
+    await checkEarlyAutoStart(getFirestore(), event.params.gameId, { day: after.planDay, war: after.war, send });
+  }
 });
 
 // One push notification to one device. The message is data only; the game's service worker turns it into a notification.
 const send = (token, msg) => getMessaging().send({ token, data: { title: msg.title, body: msg.body, tag: msg.war ? msg.tag + "-" + msg.war : msg.tag, link: msg.link }, webpush: { headers: { Urgency: "high", TTL: "43200" } } });
+
+// The client saves the public seal and private orders in one batch. A departure
+// can also leave everyone still playing ready to fight.
+exports.onPlayerSeal = onDocumentWritten({ document: "games/{gameId}/players/{uid}", region: TRIGGER_REGION }, async event => {
+  const before = event.data?.before.data(), after = event.data?.after.data();
+  if (!after || after.bot) return;
+  const left = after.left && before && !before.left;
+  const sealed = !after.left && !after.pending && after.sealedFor &&
+    (after.sealedFor !== before?.sealedFor || after.war !== before?.war);
+  if (!sealed && !left) return;
+  // An inactive lord removed by the host may still have last war's public profile.
+  const turn = sealed ? { day: after.sealedFor, war: after.war } : {};
+  await checkEarlyAutoStart(getFirestore(), event.params.gameId, { ...turn, send });
+});
 
 // The one scheduled job: runs on clock-aligned 5-minute marks (:00, :05, :10, ...) so whole-hour and half-hour
 // battles resolve right on time within seconds, closed lobbies lock, and unsealed lords get reminders.

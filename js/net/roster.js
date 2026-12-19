@@ -39,7 +39,7 @@ function incomeFor(uid, week, dayKey) {
 }
 const standingsThrough = (week, dayKey) => standings(week, dayKey);
 function freshLiveState(ck) {
-  return { week: ck.week, day: ck.planDay, gold: startGold(ck.dayNo), cls: "warrior", ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {},
+  return { war: LIVE.config.war || 1, week: ck.week, day: ck.planDay, gold: startGold(ck.dayNo), cls: "warrior", ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {},
     triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] }, owned: [], slots: SLOT_START, traps: [], place: defaultPlace([]),
     stance: "skirmish", prio: PRIORITIES.slice(), rules: [], diplo: {}, locked: false, phase: "muster",
     gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, unitUp: {}, lvl: 1, xp: 0,

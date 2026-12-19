@@ -43,6 +43,14 @@ practice games always stamp all of them (`js/sim/plans.js`).
 - Up to 12 lords; new hosted wars default to 10 (`js/config/seats.js`). Empty seats can be filled with bot lords.
 - Hosts can delete a war (everything in it, for everyone) and, on the Your wars page, press "Clean up broken wars": it removes leftover wars they host that have no host membership and no battles (for example one that came back half-empty after a delete), and drops dead entries from their war list. Real wars are never touched. While a war is being deleted, the deleting device stops saving into it.
 - Practice is a private sandbox against bots, with every current rule on and skill-tree heroes by default.
+- The host can change the registration deadline, including starting early. Once play starts, the server fixes Day 1.
+  Moving the battle hour later cannot reopen a day already fought. A player appears sealed only after the order for that day has saved.
+- **Auto-advance when everyone seals** is off by default for new hosted games. The host can choose it when creating the war
+  or change it in the Muster Hall while registration is open. The setting carries over when the same group starts a new war.
+  Each battle starts as soon as all human players fighting that day have saved sealed orders. Bots count as opponents and
+  never delay the battle, so one person playing against bots can play all seven battles in one sitting.
+  There is no cooldown. Each day keeps its original scheduled deadline if anyone is still planning.
+  Saving a reopened draft pauses auto-advance until you seal again. The last sealed copy still stands at the deadline.
 
 - The war's lords are locked when registration closes (game config `roster`, written by the server, `lockRoster` in
   `functions/lib/resolve.js`): everyone registered at that moment, bots included. Every battle of that war uses that list

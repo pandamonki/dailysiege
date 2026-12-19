@@ -435,6 +435,7 @@ async function claimBotSeat(db, gameId, uid, { botId = null, nick, real, cls, ba
   for (let d = week; d < planDay; d = addDays(d, 1)) paid[d] = 2;
 
   const state = {
+    war,
     week,
     day: planDay,
     gold: avgGold,

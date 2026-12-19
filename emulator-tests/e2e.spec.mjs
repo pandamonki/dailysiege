@@ -87,10 +87,14 @@ test("someone without the invite cannot see the game", async () => {
   assert.equal(await write(P.mallory, `games/${gameId}/members/${await uidOf(P.mallory)}`, { invite: "guess-guess-guess", at: 1 }), "permission-denied");
 });
 
-test("the host begins the war, the server sets the clock, and day 1 planning opens for everyone", async () => {
+test("the host starts a scheduled war early and everyone plans on the new first day", async () => {
+  await P.host.evaluate(() => saveConfig({ lobbyEnds: Date.now() + 48 * 36e5 }));
+  await P.host.waitForFunction(() => LIVE.config.planDay === firstBattleDate(LIVE.config), null, WAIT);
+  const scheduled = await P.host.evaluate(() => LIVE.config.planDay);
   await P.host.evaluate(() => saveConfig({ lobbyEnds: Date.now() }, "Registration is locked in."));
-  for (const p of [P.host, P.alice, P.bob]) await p.waitForFunction(() => isLive() && LIVE.config.planDay && S && !S.lobbyPrep && S.week, null, WAIT);
+  for (const p of [P.host, P.alice, P.bob]) await p.waitForFunction(() => isLive() && LIVE.config.startDate && LIVE.config.startDate === LIVE.config.planDay && S && !S.lobbyPrep && S.week, null, WAIT);
   planDay = await P.host.evaluate(() => LIVE.config.planDay);
+  assert.ok(planDay < scheduled);
   assert.equal(await P.alice.evaluate(() => liveClock().planDay), planDay, "phone and server agree on the day being planned");
   assert.equal(await P.alice.evaluate(() => rosterFor(liveClock().week).length), 3);
   // the clock belongs to the server: not even the host can move it
@@ -98,12 +102,30 @@ test("the host begins the war, the server sets the clock, and day 1 planning ope
 });
 
 test("each lord seals secret orders", async () => {
-  // alice plans to attack bob; bob plans to attack the host; the host just seals
-  const seal = (p, hostile) => p.evaluate(async hostile => { ensureDip(); S.lists.hostile = hostile; S.locked = true; queueSave(true); await MY_WRITES; }, hostile);
-  await seal(P.alice, [U.bob]); await seal(P.bob, [U.host]); await seal(P.host, []);
+  const seal = (p, hostile) => p.evaluate(async hostile => {
+    ensureDip(); S.lists.hostile = hostile; S.tgtOk = true;
+    const savingSeal = A.seal(), waiting = !S.locked && sealPending();
+    await savingSeal;
+    return waiting && S.locked;
+  }, hostile);
+  assert.ok(await seal(P.alice, [U.bob]));
+  assert.ok(await seal(P.bob, [U.host]));
+  assert.ok(await seal(P.host, [U.alice]));
   for (const p of [P.host, P.alice, P.bob]) await p.waitForFunction(day => Object.values(LIVE.players).filter(pl => pl.sealedFor === day).length === 3, planDay, WAIT);
   assert.equal(await read(P.alice, `games/${gameId}/players/${U.alice}/orders/${planDay}`), "ok");
   assert.equal(await P.alice.evaluate(day => LIVE.players[LIVE.uid].plans[day].targets[0], planDay), U.bob, "alice's first target is bob");
+});
+
+test("idle renders and listener callbacks do not advance the private save timestamp", async () => {
+  const [before, after] = await P.host.evaluate(async () => {
+    const ref = firebase.firestore().doc(`games/${DS.gameId}/players/${LIVE.uid}/private/state`);
+    const stamp = async () => (await ref.get({ source: "server" })).get("savedAt");
+    const initial = await stamp();
+    liveChanged();
+    await new Promise(resolve => setTimeout(resolve, 2800));
+    return [initial, await stamp()];
+  });
+  assert.equal(after, before);
 });
 
 test("nobody can read another lord's private state or today's orders, by any route", async () => {
@@ -142,7 +164,7 @@ test("a lord can unseal and change orders before the lock", async () => {
 });
 
 test("when the lock passes, orders freeze and everyone is told the battle is being fought", async () => {
-  await P.alice.evaluate(async () => { S.locked = true; queueSave(true); await MY_WRITES; });
+  await P.alice.evaluate(() => A.seal());
   await P.host.waitForFunction(day => Object.values(LIVE.players).filter(pl => pl.sealedFor === day).length === 3, planDay, WAIT);
   // the host moves the battle time to earlier this morning (in the game's zone), so today's lock is now behind us
   await P.host.evaluate(() => saveConfig({ lockHour: tzNow(LIVE.config.tz).h }));
@@ -169,6 +191,13 @@ test("the server fights the battle; every device gets the same result and replay
   assert.equal(await P.alice.evaluate(() => liveClock().dayNo), 2);
   assert.equal(await read(P.bob, `games/${gameId}/players/${U.alice}/orders/${planDay}`), "permission-denied", "even fought orders are only shared through the battle record");
   assert.equal(await P.host.evaluate(() => (DS.mismatches || []).length), 0);
+});
+
+test("a later lock hour cannot reopen the resolved day on the phone", async () => {
+  await P.host.evaluate(() => saveConfig({ lockHour: 20 }));
+  await P.bob.waitForFunction(() => LIVE.config.lockHour === 20, null, WAIT);
+  const result = await P.bob.evaluate(() => [S.day, LIVE.config.planDay, liveClock().planDay]);
+  assert.ok(result.every(d => d === result[0] && d > planDay));
 });
 
 test("a lord with a new account gets their castle back from the host", async () => {
@@ -247,6 +276,68 @@ test("the host can delete the war: it is gone for everyone, with its invite link
   assert.equal(await read(P.mallory, `invites/${code}`), "missing", "the invite link is dead");
   assert.ok(["missing", "permission-denied"].includes(await read(P.host, `games/${gameId}`)), "the game is gone");
   assert.equal(await P.host.evaluate(async ([g, uid]) => { const u = await firebase.firestore().doc("users/" + uid).get({ source: "server" }); return (u.get("games") || []).includes(g) || u.get("gameId") === g; }, [gameId, U.host]), false, "and off the host's list"); // the uid from the test, as above
+});
+
+test("auto-advance waits for the last human, then both players can fight again immediately", async () => {
+  const host = P.quickHost = await signIn("quick-host@example.com", undefined, { timezoneId: HOST_TZ });
+  await host.evaluate(() => open("game"));
+  const option = host.locator("#sheet #lobbyautostart");
+  assert.equal(await option.isChecked(WAIT), false, "new wars default to scheduled battles");
+  await option.check(WAIT);
+  await host.locator('[data-act="startgame"]').click(WAIT);
+  await host.waitForFunction(() => inLobby() && LIVE.players[LIVE.uid], null, WAIT);
+  await register(host, "Falcon", "Finn", false);
+  const lobbyOption = host.locator("#lobby #lobbyautostart");
+  assert.equal(await lobbyOption.isChecked(WAIT), true);
+
+  const code = await host.evaluate(() => DS.inviteCode());
+  const guest = P.quickGuest = await signIn("quick-guest@example.com", `${BASE}?join=${code}&emulator=1`);
+  await guest.waitForFunction(() => LIVE.config && lobbyOpen(LIVE.config), null, WAIT);
+  assert.equal(await guest.evaluate(() => LIVE.config.autoStart), true);
+  await register(guest, "Rook", "Robin", true);
+  await host.evaluate(() => DS.setBots("+1"));
+  await host.waitForFunction(() => lobbyLords().length === 3, null, WAIT);
+  await lobbyOption.uncheck(WAIT);
+  await host.locator('[data-act="lobbysave"]').click(WAIT);
+  await guest.waitForFunction(() => LIVE.config.autoStart === false, null, WAIT);
+  await lobbyOption.check(WAIT); // Begin must also save the setting.
+  const begin = host.locator('[data-act="lobbybegin"]');
+  await begin.click(WAIT);
+  await begin.click(WAIT); // confirm
+  for (const p of [host, guest]) await p.waitForFunction(() => isLive() && LIVE.config.startDate === S.day && !S.lobbyPrep, null, WAIT);
+
+  assert.equal(await guest.evaluate(() => LIVE.config.autoStart), true);
+  const hostId = await uidOf(host), guestId = await uidOf(guest);
+  for (const n of [1, 2]) {
+    const day = await host.evaluate(() => S.day);
+    for (const [p, rival] of [[host, guestId], [guest, hostId]]) {
+      await p.evaluate(id => { ensureDip(); S.lists.hostile = [id]; S.tgtOk = true; open("seal"); }, rival);
+    }
+    await host.locator('[data-act="seal"]').click(WAIT);
+    await guest.waitForFunction(([id, day]) => LIVE.players[id].sealedFor === day, [hostId, day], WAIT);
+    assert.equal(await guest.evaluate(day => LIVE.battles[day], day), undefined, "the guest is still planning");
+    await guest.locator('[data-act="seal"]').click(WAIT);
+
+    // No manual resolve or clock changes. The server sends the result to both open seal screens.
+    for (const p of [host, guest]) {
+      await p.locator(`[data-act="dayrep"][data-v="${day}"]`).click(WAIT);
+      assert.equal(await p.locator("#paper header h2").innerText(), `Day ${n} report`);
+      assert.equal(await p.evaluate(day => LIVE.battles[day].results.length, day), 3, "the bot fought too");
+      await p.locator('#paper header [data-act="close"]').click(WAIT);
+      await p.waitForFunction(day => S.day === addDays(day, 1) && S.day === LIVE.config.planDay && !S.locked, day, WAIT);
+    }
+  }
+  assert.deepEqual(await replays(guest), [true, true]);
+
+  // A human leaving can make the remaining player ready immediately against the bot.
+  const third = await host.evaluate(async () => {
+    ensureDip(); S.lists.hostile = [rosterFor(liveClock().week).find(p => p.bot).uid]; S.tgtOk = true;
+    await sealLiveOrders();
+    return S.day;
+  });
+  await guest.waitForFunction(([id, day]) => LIVE.players[id].sealedFor === day, [hostId, third], WAIT);
+  await guest.evaluate(() => DS.leaveWar());
+  await host.waitForFunction(day => LIVE.battles[day]?.results.length === 2, third, WAIT);
 });
 
 test("the game is installable and opens with no connection", async () => {
