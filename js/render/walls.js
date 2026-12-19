@@ -25,16 +25,40 @@ function wallSprite(tier, dir) {
     }
   }, WALL_EDGE);
 }
+function wallDiagSprite(tier, dir) {
+  return terrainSprite(`walldiag${tier}${dir}`, 16, 16, (px, rect) => {
+    const se = dir === "se";
+    for (let i = 2; i <= 12; i++) {
+      const x = se ? i : 14 - i, y = i;
+      if (tier === 1) {
+        rect(x - 1, y - 3, 3, 5, i % 2 ? "#7a5330" : "#8a5e36");
+        px(x - 1, y - 3, "#a87444"); px(x + 1, y + 1, "#5a3a1e");
+        if (i % 3 === 0) px(x, y - 4, "#a87444");
+      } else if (tier === 2) {
+        rect(x - 1, y + 1, 3, 2, "#8a857a"); px(x - 1, y + 1, "#a39d8f");
+        rect(x - 1, y - 3, 3, 4, "#9a6a3a"); px(x - 1, y - 3, "#c99a62");
+        if (i % 3 === 0) rect(x, y - 2, 1, 3, "#6e4824");
+      } else {
+        rect(x - 1, y - 3, 3, 6, "#a39d8f"); px(x - 1, y - 3, "#bdb7a9"); px(x + 1, y + 2, "#6f6a5f");
+        if (i % 4 === 0) { rect(x - 1, y - 5, 3, 2, "#bdb7a9"); px(x - 1, y - 5, "#d2cdc0"); }
+        if (i % 3 === 0) px(x, y, "#7e786c");
+      }
+    }
+  }, WALL_EDGE);
+}
 const rubbleSprite = () => terrainSprite("wallrubble", 16, 16, (px, rect) => { [[2, 10, 4, 3], [7, 11, 4, 2], [11, 9, 3, 3], [5, 8, 3, 2]].forEach(([x, y, w, h], i) => { rect(x, y, w, h, i % 2 ? "#8a857a" : "#6f6a5f"); rect(x, y, w, 1, "#a39d8f"); }); }, WALL_EDGE);
-// which neighbouring tiles hold a wall of the same owner, as a bitmask: 1 north, 2 east, 4 south, 8 west (so joined walls draw as one)
-const WL_N = 1, WL_E = 2, WL_S = 4, WL_W = 8;
-function wallLinks(tiles, r, c) { const has = (a, b) => tiles.some(([y, x]) => y === a && x === b); return (has(r - 1, c) ? WL_N : 0) | (has(r, c + 1) ? WL_E : 0) | (has(r + 1, c) ? WL_S : 0) | (has(r, c - 1) ? WL_W : 0); }
+// which neighbouring tiles hold a wall of the same owner, as a bitmask: N/E/S/W + diagonal NE/SE/SW/NW (so joined walls draw as one)
+const WL_N = 1, WL_E = 2, WL_S = 4, WL_W = 8, WL_NE = 16, WL_SE = 32, WL_SW = 64, WL_NW = 128;
+function wallLinks(tiles, r, c) { const has = (a, b) => tiles.some(([y, x]) => y === a && x === b); return (has(r - 1, c) ? WL_N : 0) | (has(r, c + 1) ? WL_E : 0) | (has(r + 1, c) ? WL_S : 0) | (has(r, c - 1) ? WL_W : 0) | (has(r - 1, c + 1) ? WL_NE : 0) | (has(r + 1, c + 1) ? WL_SE : 0) | (has(r + 1, c - 1) ? WL_SW : 0) | (has(r - 1, c - 1) ? WL_NW : 0); }
 function drawWallTile(c, r, q, tier, frac, color, t, dir, links) {
   const x = q * ts, y = r * ts, u = ts / 16; tier = Math.max(1, Math.min(3, tier || 1)); links = links || 0;
   const hl = links & (WL_E | WL_W), vl = links & (WL_N | WL_S), V = vl && !hl ? true : hl && !vl ? false : dir === "v"; // a straight run follows its neighbours
   c.save(); c.imageSmoothingEnabled = false;
   c.fillStyle = "rgba(0,0,0,.28)"; c.beginPath(); c.ellipse(x + ts / 2, y + ts * .82, V ? ts * .2 : ts * .46, V ? ts * .3 : ts * .12, 0, 0, 7); c.fill();
   if (frac <= 0) { c.drawImage(rubbleSprite(), x, y, ts, ts); c.restore(); return; }
+  // Diagonal bridges to southern-diagonal neighbours (drawn from the upper tile when no orthogonal corner fills the bend)
+  if ((links & WL_SE) && !(links & WL_E) && !(links & WL_S)) c.drawImage(wallDiagSprite(tier, "se"), x + ts * .5, y + ts * .5, ts, ts);
+  if ((links & WL_SW) && !(links & WL_W) && !(links & WL_S)) c.drawImage(wallDiagSprite(tier, "sw"), x - ts * .5, y + ts * .5, ts, ts);
   if (hl && vl) { // a bend or a junction: an end-on arm for each joined side north or south, a running arm for each side east or west, round a post in the middle
     const hs = wallSprite(tier, "h"), vs = wallSprite(tier, "v");
     if (links & WL_N) c.drawImage(vs, 0, 1, 16, 7, x, y, ts, 8 * u);

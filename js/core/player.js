@@ -19,6 +19,8 @@ const planDayTag = () => (typeof isLive === "function" && isLive() ? (S && S.day
 const isSameDayUnit = u => !!(u && ((u.boughtDay && u.boughtDay === planDayTag()) || (!u.boughtDay && curDayNo() === 1)));
 const unitValue = u => UNITS[u.type].cost;
 const unitSellPrice = u => (isSameDayUnit(u) ? unitValue(u) : Math.floor(unitValue(u) * .25));
+const isSameDayWall = w => !!(w && ((w.boughtDay && w.boughtDay === planDayTag()) || (!w.boughtDay && curDayNo() === 1)));
+const wallSellPrice = w => (isSameDayWall(w) ? WALL_COST : Math.floor(WALL_COST / 2));
 const SNAP_SKIP = new Set(["daySnap", "sealedSnap", "locked", "paid", "gain", "ob", "sells", "spin", "spinSeen", "spinSeed", "invSeen", "partSeen", "mercSeen", "mercIntro", "twSeen"]);
 function planSnapshot(s) {
   const out = {};

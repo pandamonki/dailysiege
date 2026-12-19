@@ -60,7 +60,7 @@ practice games always stamp all of them (`js/sim/plans.js`).
 - Starting gold of 400 on day 1; base pay of 280 gold after day 1, growing 40 a day (280, 320, 360, 400, 440, 480); castle tiers add 90 (Fortress) or 170 (Citadel) a day
   (`js/config/balance.js`). Kill spoils, Santa bounties, contracts, dowries and the bottom-of-the-board catch-up (175–375 gold) come on top.
 - **Santa on the Hill (seasonal event):** Neutral boss guarding the central hill every battle (`SANTA_BOSS` in `js/config/balance.js`; HP `600 + 210 × day`, ATK `16 + 8 × day`). The lord who lands the killing blow earns `60 + 30 × day` gold plus a deterministic random hero item (Tier 1 on Days 1–2, Tier 2 on Days 3–5, Tier 3 on Days 6–7, or its gold value if all 6 slots are full). Paired with the reversible `FESTIVE_MAP` winter map/trees and `FESTIVE_HATS` hero hats visuals.
-- **Same-day unit refunds and Reset plan:** Soldiers recruited during the current planning phase refund for 100% of their purchase price (soldiers from earlier days sell for 25%). A **Reset plan** button on the bottom right of the map reverts all unsealed planning-phase changes (purchases, upgrades, skill points, placements, and orders) back to the start of the current planning phase.
+- **Same-day refunds and Reset plan:** Soldiers, items, and walls bought during the current planning phase refund for 100% of their purchase price (older soldiers sell for 25%; older items and walls sell for 50%). A **Reset plan** button on the bottom right of the map reverts all unsealed planning-phase changes (purchases, upgrades, skill points, placements, and orders) back to the start of the current planning phase.
 - Castle tiers: Castle, Fortress (100 gold), Citadel (200 gold). Higher tiers give more castle health and unlock
   stronger soldiers, gear and tower upgrades.
 
@@ -171,8 +171,9 @@ practice games always stamp all of them (`js/sim/plans.js`).
 
 - **Traps**, up to 4, are permanent: buy once in Base → Defences, place them on the map, and each fires once every
   battle. Move or sell them from the map. Spike Pit, Snare, Blade Trap, Bomb Trap, Sand Pit (siege engines only).
-- **Walls**, up to 5: tap Walls in Defences, then tap tile after tile on the map, paying 35 gold each. Walls next to
-  each other line up and draw as one wall. They rebuild free each day and can be turned or sold but not moved.
+- **Walls**, up to 5: tap Walls in Defences, then tap tile after tile on the map, paying 35 gold each. Orthogonally or
+  diagonally adjacent walls auto-connect, seal their shared corners against movement, and draw as one continuous wall.
+  They rebuild free each day and can be turned or sold (100% refund on the day built, 50% on later days) but not moved.
   Wall health depends on castle tier (Palisade 100, Timber 170, Stone 250).
 - **Towers**, up to 2 (Tower I and Tower II slots): Archer Tower Lv1 (150 gold) → Archer Tower Lv2 (100 gold, Fortress) →
   one Lv3 tower (150 gold, Citadel): Archer Tower Lv3, Fire, Bomb, Magic or Sniper. Each slot shows the tower's stats beside

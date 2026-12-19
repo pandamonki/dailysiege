@@ -813,3 +813,30 @@ test("retreating ranged hero on Hero Hunt never deadlocks at castle without heal
   })()`));
   assert.ok(r.maxStuckSec < 12, `Archer hero stuck at castle without healing or attacking for ${r.maxStuckSec}s`);
 });
+
+test("diagonally adjacent walls auto-seal their corner and force enemies to hack through", () => {
+  const r = JSON.parse(sim.run(`(() => {
+    const N = 13;
+    const plans = [
+      { pid: "def", name: "Def", color: "#2f5fa8", cls: "warrior", level: 1, castle: [10, 10], castleTier: 2, wallV2: true, balV5: true, pacts: [], rules: [], items: [], ranks: {}, tree: {}, prio: ["closest", "hero", "castle"],
+        pieces: [
+          { kind: "champ", r: 10, c: 11 },
+          { kind: "wall", r: 8, c: 10, dir: "h" },
+          { kind: "wall", r: 9, c: 9, dir: "h" },
+          { kind: "wall", r: 10, c: 8, dir: "h" },
+        ],
+        orders: { hostile: ["atk"], ally: [] }, strategy: { front: "assault" } },
+      { pid: "atk", name: "Atk", color: "#d4402f", cls: "warrior", level: 1, castle: [2, 2], castleTier: 1, wallV2: true, balV5: true, pacts: [], rules: [], items: [], ranks: {}, tree: {}, prio: ["closest", "hero", "castle"],
+        pieces: [
+          { kind: "champ", r: 4, c: 4 },
+          { kind: "unit", type: "footman", r: 5, c: 5 },
+          { kind: "unit", type: "footman", r: 6, c: 6 },
+        ],
+        orders: { hostile: ["def"], ally: [] }, strategy: { front: "assault" } },
+    ];
+    const res = runBattle(plans, 1337, { N, heroV3: true, fast: false, dayNo: 1 });
+    return JSON.stringify({ wallHit: res.stats.def.wallHit || 0, fastMatch: battleHash(res) === battleHash(runBattle(plans, 1337, { N, heroV3: true, fast: true, dayNo: 1 })) });
+  })()`));
+  assert.ok(r.wallHit > 0, `expected attackers to hack diagonal walls, got wallHit=${r.wallHit}`);
+  assert.ok(r.fastMatch, "diagonal wall fast and full runs must match");
+});

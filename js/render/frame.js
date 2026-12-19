@@ -53,18 +53,20 @@ function draw(t) {
     const guard = (r, q, key, color) => { const dr = r < CENTRE ? 1 : -1, dq = q < CENTRE ? 1 : -1; items.push([r + dr + .1, () => drawFigure(key, color, r + dr, q + dq, true, 1, false, t, {})]); };
     RIVALS.forEach(rv => { if (rv.cls && CLASSES[rv.cls]) guard(rv.pos[0], rv.pos[1], "c-" + rv.cls, rv.color); });
     if (!Object.values(S.place).includes("champ") && CLASSES[S.cls]) guard(CASTLE[0], CASTLE[1], "c-" + S.cls, MY_COLOR); }
-  RWALLS.forEach(w => { const rv = RIVALS.find(x => x.id === w.rid); if (!rv) return; const mine = RWALLS.filter(o => o.rid === w.rid).map(o => [o.r, o.c]); wallTiles(w.r, w.c, w.dir).forEach(([a, b]) => items.push([a + .2, () => drawWallTile(ctx, a, b, rv.ctier || 1, 1, rv.color, t, w.dir, wallLinks(mine, a, b))])); });
+  const rWallsByRid = {};
+  RWALLS.forEach(w => { (rWallsByRid[w.rid] = rWallsByRid[w.rid] || []).push([w.r, w.c]); });
+  RWALLS.forEach(w => { const rv = RIVALS.find(x => x.id === w.rid); if (!rv) return; const mine = rWallsByRid[w.rid]; wallTiles(w.r, w.c, w.dir).forEach(([a, b]) => items.push([a + .2, () => drawWallTile(ctx, a, b, rv.ctier || 1, 1, rv.color, t, w.dir, wallLinks(mine, a, b))])); });
   if (seeArmies()) RARMY.forEach((u, ui) => {
     const rv = RIVALS.find(x => x.id === u.rid), friendly = (S.diplo[u.rid] || {}).rel === "ally";
     const selR = (sheet && (sheet.type === "rival" || sheet.type === "rhero") && sheet.id === u.rid) || (psel && psel.t === "rival" && psel.id === u.rid && psel.u === ui);
     items.push([u.r + .1, () => drawFigure(u.key, rv.color, u.r, u.c, u.champ, u.hp, friendly, t, { ring: selR, name: u.champ ? rivalLabel(rv) : null, lvl: u.champ ? null : u.lvl })]);
   });
-  const Wg = (ref, fn) => fn;
+  const Wg = (ref, fn) => fn, myWalls = myWallTiles();
   Object.entries(S.place).forEach(([key, ref]) => {
     const [r, q] = key.split(",").map(Number), ring = (sheet && sheet.id === ref) || sel === ref;
     if (ref === "champ") items.push([r + .1, Wg(ref, () => drawFigure("c-" + S.cls, MY_COLOR, r, q, true, 1, true, t, { ring, name: myName(), lvl: level(), items: S.items }))]);
     else if (findUnit(ref)) { const u = findUnit(ref); items.push([r + .1, Wg(ref, () => drawFigure(u.type, MY_COLOR, r, q, false, u.hp ?? 1, true, t, { ring, lvl: u.lvl }))]); }
-    else if (findWall(ref)) { const w = findWall(ref), mine = myWallTiles(); wallTiles(r, q, w.dir).forEach(([a, b]) => items.push([a + .2, Wg(ref, () => { drawWallTile(ctx, a, b, Math.min(3, S.castle || 1), 1, MY_COLOR, t, w.dir, wallLinks(mine, a, b)); if (ring) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.strokeRect(b * ts + 3, a * ts + ts * .2, ts - 6, ts * .66); } })])); }
+    else if (findWall(ref)) { const w = findWall(ref); wallTiles(r, q, w.dir).forEach(([a, b]) => items.push([a + .2, Wg(ref, () => { drawWallTile(ctx, a, b, Math.min(3, S.castle || 1), 1, MY_COLOR, t, w.dir, wallLinks(myWalls, a, b)); if (ring) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.strokeRect(b * ts + 3, a * ts + ts * .2, ts - 6, ts * .66); } })])); }
     else if (findTrap(ref)) items.push([r, Wg(ref, () => {
       if (ring) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.beginPath(); ctx.ellipse((q + .5) * ts, (r + .62) * ts, ts * .4, ts * .18, 0, 0, 7); ctx.stroke(); }
       const tp = findTrap(ref); if (tp.type === "tower") drawSprite(towerKey(tp), MY_COLOR, (q + .5) * ts, (r + .95) * ts, .95); else drawTrap(ctx, tp.type, (q + .5) * ts, (r + .55) * ts, ts * .9); // a tower stands on the map as its own sprite, as in battle
@@ -73,20 +75,36 @@ function draw(t) {
   items.sort((a, b) => a[0] - b[0]).forEach(([, fn]) => fn());
   if (festiveMapNow()) drawSnowfall(t);
 }
+const SNOW_COLS = ["rgba(255,255,255,.35)", "rgba(255,255,255,.5)", "rgba(255,255,255,.65)"];
 function drawSnowfall(t) {
   ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  for (let i = 0; i < 42; i++) {
-    const sp = 14 + (i % 5) * 6, r = 1.2 + (i % 3) * .7;
-    const bx = hash(i, 1, 91) * vw, by = hash(i, 2, 97) * vh;
-    const x = ((bx + t * (5 + (i % 4) * 2) + Math.sin(t * (.7 + (i % 3) * .25) + i) * 14) % (vw + 16) + (vw + 16)) % (vw + 16) - 8;
-    const y = ((by + t * sp) % (vh + 16) + (vh + 16)) % (vh + 16) - 8;
-    ctx.fillStyle = `rgba(255,255,255,${(.32 + (i % 4) * .1).toFixed(2)})`;
-    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  const w16 = vw + 16, h16 = vh + 16;
+  for (let b = 0; b < 3; b++) {
+    ctx.fillStyle = SNOW_COLS[b];
+    ctx.beginPath();
+    for (let i = b; i < 36; i += 3) {
+      const sp = 14 + (i % 5) * 6, r = 1.2 + (i % 3) * .7;
+      const bx = hash(i, 1, 91) * vw, by = hash(i, 2, 97) * vh;
+      const x = ((bx + t * (5 + (i % 4) * 2) + Math.sin(t * (.7 + (i % 3) * .25) + i) * 14) % w16 + w16) % w16 - 8;
+      const y = ((by + t * sp) % h16 + h16) % h16 - 8;
+      ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 7);
+    }
+    ctx.fill();
   }
   ctx.restore();
 }
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-function loop(ms) { tickReplay(ms); draw(still ? 0 : ms / 1000); requestAnimationFrame(loop); }
+let lastDrawMs = 0;
+function loop(ms) {
+  requestAnimationFrame(loop);
+  if (document.hidden) { lastMs = ms; return; }
+  const active = mode === "replay" || !!camTarget || (typeof drag !== "undefined" && !!drag);
+  const minDt = active ? 15 : sheet ? 120 : 32; // cap at ~60fps when active (avoid 120Hz heat), ~30fps idle map, ~8fps behind open sheets
+  if (ms - lastDrawMs < minDt) return;
+  lastDrawMs = ms;
+  tickReplay(ms);
+  draw(still ? 0 : ms / 1000);
+}
 
 // zones v1: a small label on each zone of my deployment field (Guard and Front)
 function drawZoneLabels() {

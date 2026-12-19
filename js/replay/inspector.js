@@ -150,7 +150,7 @@ function updateInspector() {
   const box = document.getElementById("ud"), tipEl = document.getElementById("udtip"); if (!box) return;
   if (!replay || replay.reel) { box.hidden = tipEl.hidden = true; return; }
   const k = dockTarget(), R = replay.res, isWall = typeof k === "string" && k.startsWith("w:"), m = isWall ? null : R.meta[k]; box.hidden = false;
-  if (replay.inspectKey !== k) { box.innerHTML = dockHTML(replaySrc(k)); replay.inspectKey = k; replay.dockK = k; replay.tip = null; replay.inspectLvl = null; }
+  if (replay.inspectKey !== k) { box.innerHTML = dockHTML(replaySrc(k)); replay.inspectKey = k; replay.dockK = k; replay.tip = null; replay.inspectLvl = null; replay.inspectRap = null; }
   const f = replayFrameAt(replay.time);
   if (isWall) {
     const wi = +k.slice(2), w = R.wallMeta[wi], hp = f.w ? (f.w[wi] ?? 0) : w.maxhp, dead = !(hp > 0);
@@ -172,9 +172,9 @@ function updateInspector() {
   const st = []; if (fl & 2) st.push("Stunned"); if (fl & 16) st.push("Slowed"); if (fl & 32) st.push("Shielded"); if (fl & 4) st.push("Invulnerable"); if (fl & 8) st.push("Hidden");
   document.getElementById("udst").textContent = st.join(" · ");
   if (m.kind === "champ") {
-    const L = ls.lvl;
+    const L = ls.lvl, hasRap = !!(fl & 256);
     { const xs = xpState(k, m, replay.time), xb = document.getElementById("udxp"); if (xb) { xb.firstChild.style.width = (xs.max ? 100 : Math.min(100, xs.x / xs.n * 100)) + "%"; xb.lastChild.textContent = xs.max ? "Max level" : `XP ${Math.floor(xs.x)} / ${xs.n}`; xb.classList.toggle("gain", replay.time - xs.t < 1.2 && xs.a > 0); } }
-    if (replay.inspectLvl !== L) { const first = replay.inspectLvl == null; replay.inspectLvl = L; if (!first && !m.tree) { replay.inspectKey = null; return updateInspector(); } const lv = document.getElementById("udlv"); if (lv) lv.textContent = L; const sl = document.querySelector("#udlvl b"); if (sl) sl.textContent = "Level " + L; const sa = document.querySelector("#udatk b"); if (sa) sa.innerHTML = m.fatk ? atkSplit(ls.atk - m.fatk, m.fatk) : Math.round(ls.atk); }
+    if (replay.inspectLvl !== L || replay.inspectRap !== hasRap) { const first = replay.inspectLvl == null, lvlChanged = replay.inspectLvl !== L; replay.inspectLvl = L; replay.inspectRap = hasRap; if (!first && lvlChanged && !m.tree) { replay.inspectKey = null; return updateInspector(); } const lv = document.getElementById("udlv"); if (lv) lv.textContent = L; const sl = document.querySelector("#udlvl b"); if (sl) sl.textContent = "Level " + L; const sa = document.querySelector("#udatk b"); const fa = (m.fatk || 0) + (hasRap ? ITEM_ATK.rapier : 0); if (sa) sa.innerHTML = fa ? atkSplit(ls.atk - (m.fatk || 0), fa) : Math.round(ls.atk); }
     box.querySelectorAll(".ud-sl[data-ab], .ud-sl[data-it]").forEach(el => { const key = el.dataset.ab || "i:" + el.dataset.it, c = cdState(k, key, replay.time), o = el.lastElementChild.className === "ud-cd" ? el.lastElementChild : el.querySelector(".ud-cd"); if (!o) return;
       o.hidden = !(c.left || c.used); el.classList.toggle("cool", !!(c.left || c.used)); if (c.used) { o.textContent = "USED"; o.className = "ud-cd used"; o.style.removeProperty("--p"); }
       else if (c.left) { o.textContent = Math.ceil(c.left); o.className = "ud-cd"; o.style.setProperty("--p", Math.round((1 - c.left / c.max) * 100) + "%"); } });

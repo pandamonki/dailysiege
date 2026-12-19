@@ -340,6 +340,15 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.42.6: diagonal walls, mobile performance, Rapier HUD, Rune & tooltip fixes, and same-day wall refunds", date: "19 Dec", size: "small",
+    small: [
+      "Diagonally adjacent walls now auto-connect visually and seal their shared corners in battle, so diagonal castle seats can build clean defensive lines without corner gaps.",
+      "Improved mobile frame rate and reduced phone heat by capping canvas resolution at 2x, removing real-time canvas shadow blurs, batching snowfall rendering, and throttling idle/background frames.",
+      "Fixed Divine Rapier's +100 attack bonus not showing in the replay unit inspector (it now updates live whenever a hero holds, drops, or picks up the Rapier).",
+      "Fixed Rune of Homecoming's shop tag and replay tooltip to show its 45s reusable cooldown instead of 'once per battle'.",
+      "Fixed skill descriptions showing fractional counts such as '2.5 nearby enemies' on Earthgrab Totem (and similar integer counts on Chain Lightning, Healing Wave, Ward Totem, and Vanish).",
+      "Walls built during the current planning phase now refund for 100% of their cost (35g), matching same-day unit and item refunds; older walls still sell for 50%.",
+    ] },
   { v: "v1.42.5: replay wall inspection, hero heal & save reliability", date: "19 Dec", size: "small",
     small: [
       "You can now tap any wall during a battle replay to highlight it and view its live health and tier in the bottom inspector bar.",

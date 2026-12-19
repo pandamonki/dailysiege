@@ -59,9 +59,12 @@ function drawReplay(t) {
   // your traps until sprung
   R.traps.forEach(tr => { if (tr.pid === R.me && !(tr.t0 != null && time < tr.t0) && !(tr.usedT && time >= tr.usedT)) drawTrap(ctx, tr.type, tr.x * ts, (tr.y + .05) * ts, ts * .9); });
   const items = [];
+  const liveWallsByPid = {};
+  (R.wallMeta || []).forEach((w, wi) => { const hp = f0.w ? f0.w[wi] : w.maxhp; if (hp > 0 && !(w.born != null && time < w.born)) (liveWallsByPid[w.pid] = liveWallsByPid[w.pid] || []).push([w.y, w.x]); });
   (R.wallMeta || []).forEach((w, wi) => { const hp = f0.w ? f0.w[wi] : w.maxhp; if (hp == null || (w.born != null && time < w.born)) return;
     if (replay.sel === "w:" + wi) items.push([w.y + .19, () => { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .08; ctx.strokeRect(w.x * ts + 2, w.y * ts + 2, ts - 4, ts - 4); }]);
-    items.push([w.y + .2, () => drawWallTile(ctx, w.y, w.x, w.tier, Math.max(0, hp) / w.maxhp, R.colors[w.pid], t, w.dir, hp > 0 ? wallLinks(R.wallMeta.filter((o, oi) => o.pid === w.pid && (f0.w ? f0.w[oi] > 0 : true) && !(o.born != null && time < o.born)).map(o => [o.y, o.x]), w.y, w.x) : 0)]); });
+    const links = hp > 0 ? wallLinks(liveWallsByPid[w.pid] || [], w.y, w.x) : 0;
+    items.push([w.y + .2, () => drawWallTile(ctx, w.y, w.x, w.tier, Math.max(0, hp) / w.maxhp, R.colors[w.pid], t, w.dir, links)]); });
   // a castle's waves for the replay: how many are still home, and while they can't go yet, how long until they can (the clock beside the bars).
   // Waves are WAVE_GAP apart; from waveV2 a castle below one of its WAVE_EMERGENCY marks with a wave owed sends it once WAVE_EMERGENCY_GAP has passed.
   const waveStatus = (wv, pid, frac, time) => {
@@ -129,10 +132,9 @@ function drawReplay(t) {
       if (fl & 256) { // floating golden Divine Rapier icon above bearer's head
         const ry = yb - ts * (m.champ ? .92 : .42) + Math.sin(t * 4.2) * ts * .06, rr = ts * .28;
         ctx.save();
+        ctx.fillStyle = "rgba(255, 211, 77, .28)"; ctx.beginPath(); ctx.arc(cx, ry, rr * 1.32, 0, 7); ctx.fill();
         ctx.fillStyle = "rgba(38, 22, 4, .88)"; ctx.strokeStyle = "#ffd34d"; ctx.lineWidth = Math.max(1.5, ts * .045);
-        ctx.shadowColor = "rgba(255, 211, 77, .9)"; ctx.shadowBlur = ts * .28;
         ctx.beginPath(); ctx.arc(cx, ry, rr, 0, 7); ctx.fill(); ctx.stroke();
-        ctx.shadowBlur = 0;
         const im = typeof ITEM_ART !== "undefined" && ITEM_ART.rapier;
         if (im && im.complete && im.naturalWidth > 0) {
           ctx.beginPath(); ctx.arc(cx, ry, rr * .9, 0, 7); ctx.clip();
@@ -547,6 +549,6 @@ function drawQuipFx(e, time) { // a speech bubble over whoever struck the blow, 
 // the tag over a mercenary in the replay: a small gold coin with crossed blades that bobs gently above the health bar
 function mercTag(cx, y, t) {
   const cv = mercCoin(), k = Math.max(2, ts * .034), w = cv.width * k, h = cv.height * k, bob = Math.sin(t * 3 + cx) * ts * .02, sm = ctx.imageSmoothingEnabled;
-  ctx.save(); ctx.shadowColor = "rgba(255,210,74,.7)"; ctx.shadowBlur = ts * .12; ctx.imageSmoothingEnabled = false;
+  ctx.save(); ctx.imageSmoothingEnabled = false;
   ctx.drawImage(cv, cx - w / 2, y - h + bob, w, h); ctx.imageSmoothingEnabled = sm; ctx.restore();
 }

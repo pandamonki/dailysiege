@@ -364,7 +364,7 @@ function drawSprite(key, color, cx, by, scale, o) {
   const h = h0 * (o.sq || 1), x = cx + (o.dx || 0), y = by + (o.dy || 0);
   ctx.imageSmoothingEnabled = false;
   const put = () => { if (o.flip) { ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(s, -w / 2, y - h, w, h); ctx.restore(); } else ctx.drawImage(s, x - w / 2, y - h, w, h); };
-  if (o.aura) { ctx.save(); ctx.shadowColor = o.aura; ctx.shadowBlur = ts * .5; put(); ctx.restore(); }
+  if (o.aura) glow(x, y - h * .45, w * .65, h * .55, o.aura, .45);
   put();
   ctx.imageSmoothingEnabled = true;
   return y - h + ts * .12; // top of the figure (sprite has headroom for hats)
@@ -435,10 +435,13 @@ function routeLine(pts, color, t, hold, alpha = .9, thin = 1) {
 }
 // zones v1: the Front's route from my deploy field, as the battle walks it: straight along the flank to a lord beside me, otherwise out
 // through my gate and in through the target's gate (or to the hill). The Guard stays home.
+let _zrTGKey = "", _zrTG = null;
 function drawZoneRoutes(t) {
   const j = myJobs(), st = S.strategy || {}, mid = N / 2, cpt = rc => [rc[1] + .5, rc[0] + .5];
   const allCastles = [CASTLE, ...RIVALS.map(r => r.pos)];
-  const TG = treeGeom(allCastles.length, N, allCastles), gr = TG.clumps.length ? Math.max(CTR_R + .8, Math.min(...TG.clumps.map(c => Math.hypot(c.x - TG.cc, c.y - TG.cc) - c.r)) - RING_GAP) : null;
+  const tgKey = N + "|" + allCastles.map(c => c[0] + "," + c[1]).join(";");
+  if (tgKey !== _zrTGKey) { _zrTGKey = tgKey; _zrTG = treeGeom(allCastles.length, N, allCastles); }
+  const TG = _zrTG, gr = TG.clumps.length ? Math.max(CTR_R + .8, Math.min(...TG.clumps.map(c => Math.hypot(c.x - TG.cc, c.y - TG.cc) - c.r)) - RING_GAP) : null;
   const gate = rc => { const [x, y] = cpt(rc), dx = mid - x, dy = mid - y, L = Math.hypot(dx, dy) || 1, k = gr != null ? Math.max(0, L - gr) : Math.min(GATE_OUT, L * .6); return [x + dx / L * k, y + dy / L * k]; };
   const allyIds = new Set([
     ...(typeof carriedPartners === "function" ? carriedPartners() : []),

@@ -478,17 +478,37 @@ function runBattle(plans, seed, opts = {}) {
     });
     (e.cons || []).forEach(c => { if (c.lr !== c.ready) { if (c.lr !== undefined) cdNote(e, "i:" + c.k, c.ready); c.lr = c.ready; } }); // note each use for the replay panel
   }
-  // fences: soldiers can't walk through an enemy wall. They slide round it, and hack through if they get stuck
-  const wallAt = (e, x, y) => { for (const w of walls) { if (w.hp <= 0 || ((!WV2 || e.ghostT > t) && !hostile(e.pid, w.pid))) continue; const lx = w.dir === "v" ? .3 : .72, ly = w.dir === "v" ? .72 : .3; if (Math.abs(x - w.x0 - .5) < lx && Math.abs(y - w.y0 - .5) < ly) return w; } return null; };
+  // fences: soldiers can't walk through an enemy wall. They slide round it, and hack through if they get stuck.
+  // Diagonally adjacent alive walls of the same owner auto-seal their shared corner (half-size 0.36 bridges both h and v hitboxes).
+  let wallDiagsN = -1, wallDiags = [];
+  const getWallDiags = () => {
+    if (wallDiagsN === walls.length) return wallDiags;
+    wallDiagsN = walls.length; wallDiags = [];
+    for (let i = 0; i < walls.length; i++) for (let j = i + 1; j < walls.length; j++) {
+      const a = walls[i], b = walls[j];
+      if (a.pid === b.pid && Math.abs(a.x0 - b.x0) === 1 && Math.abs(a.y0 - b.y0) === 1) {
+        wallDiags.push({ a, b, cx: (a.x0 + b.x0) / 2 + .5, cy: (a.y0 + b.y0) / 2 + .5 });
+      }
+    }
+    return wallDiags;
+  };
+  const wallAt = (e, x, y) => {
+    for (const w of walls) { if (w.hp <= 0 || ((!WV2 || e.ghostT > t) && !hostile(e.pid, w.pid))) continue; const lx = w.dir === "v" ? .3 : .72, ly = w.dir === "v" ? .72 : .3; if (Math.abs(x - w.x0 - .5) < lx && Math.abs(y - w.y0 - .5) < ly) return w; }
+    for (const d0 of getWallDiags()) {
+      if (d0.a.hp <= 0 || d0.b.hp <= 0 || ((!WV2 || e.ghostT > t) && !hostile(e.pid, d0.a.pid))) continue;
+      if (Math.abs(x - d0.cx) < .36 && Math.abs(y - d0.cy) < .36) return hyp(x - d0.a.x0 - .5, y - d0.a.y0 - .5) <= hyp(x - d0.b.x0 - .5, y - d0.b.y0 - .5) ? d0.a : d0.b;
+    }
+    return null;
+  };
   const nearestWall = e => minBy(walls.filter(w => w.hp > 0 && hostile(e.pid, w.pid) && hyp(w.x0 + .5 - e.x, w.y0 + .5 - e.y) <= 2), w => hyp(w.x0 + .5 - e.x, w.y0 + .5 - e.y));
   // walls v2: a soldier whose straight line home or to its target runs into a friendly fence finds a way round on the tile grid (fences and trees block; enemy fences are left to be hacked)
   const treeTileAt = TG ? Array.from({ length: NN }, (_, r) => Array.from({ length: NN }, (_, c) => !!treeHit(c + .5, r + .5))) : null;
-  const friendWallOn = (e, x, y) => walls.some(w => w.hp > 0 && !hostile(e.pid, w.pid) && Math.abs(x - w.x0 - .5) < (w.dir === "v" ? .3 : .72) && Math.abs(y - w.y0 - .5) < (w.dir === "v" ? .72 : .3));
+  const friendWallOn = (e, x, y) => walls.some(w => w.hp > 0 && !hostile(e.pid, w.pid) && Math.abs(x - w.x0 - .5) < (w.dir === "v" ? .3 : .72) && Math.abs(y - w.y0 - .5) < (w.dir === "v" ? .72 : .3)) || getWallDiags().some(d0 => d0.a.hp > 0 && d0.b.hp > 0 && !hostile(e.pid, d0.a.pid) && Math.abs(x - d0.cx) < .36 && Math.abs(y - d0.cy) < .36);
   const segBox = (x0, y0, x1, y1, cx, cy, lx, ly) => { // does the segment pass through the box (slab test)?
     let lo = 0, hi = 1; const d = [x1 - x0, y1 - y0], o = [x0 - cx, y0 - cy], h = [lx, ly];
     for (let a = 0; a < 2; a++) { if (Math.abs(d[a]) < 1e-9) { if (Math.abs(o[a]) >= h[a]) return false; continue; } let t1 = (-h[a] - o[a]) / d[a], t2 = (h[a] - o[a]) / d[a]; if (t1 > t2) [t1, t2] = [t2, t1]; lo = Math.max(lo, t1); hi = Math.min(hi, t2); if (lo >= hi) return false; }
     return true; };
-  const lineHitsFriendWall = (e, x0, y0, x1, y1) => walls.some(w => w.hp > 0 && !hostile(e.pid, w.pid) && segBox(x0, y0, x1, y1, w.x0 + .5, w.y0 + .5, w.dir === "v" ? .3 : .72, w.dir === "v" ? .72 : .3));
+  const lineHitsFriendWall = (e, x0, y0, x1, y1) => walls.some(w => w.hp > 0 && !hostile(e.pid, w.pid) && segBox(x0, y0, x1, y1, w.x0 + .5, w.y0 + .5, w.dir === "v" ? .3 : .72, w.dir === "v" ? .72 : .3)) || getWallDiags().some(d0 => d0.a.hp > 0 && d0.b.hp > 0 && !hostile(e.pid, d0.a.pid) && segBox(x0, y0, x1, y1, d0.cx, d0.cy, .36, .36));
   function wallPath(e, gx, gy) { // breadth-first over tiles from the soldier's tile to the goal's; returns tile centres, or null if there is no way
     const cl = v => Math.max(0, Math.min(NN - 1, Math.floor(v))), sr = cl(e.y), sc = cl(e.x), tr = cl(gy), tc = cl(gx), blocked = new Set();
     walls.forEach(w => { if (w.hp > 0 && !hostile(e.pid, w.pid)) blocked.add(w.y0 * NN + w.x0); });

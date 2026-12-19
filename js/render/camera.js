@@ -56,7 +56,7 @@ function resize(force) {
   vw = targetW;
   vh = targetH;
   cvs.style.height = rp ? "100%" : vh + "px";
-  const nd = Math.min(window.devicePixelRatio || 1, 3);
+  const nd = Math.min(window.devicePixelRatio || 1, 2);
   cvs.width = Math.round(vw * nd); cvs.height = Math.round(vh * nd);
   if (!bg || nd !== dpr) { dpr = nd; bg = paintBackground(); }
   clampCam();
