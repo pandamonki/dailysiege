@@ -187,11 +187,9 @@ function drawReel() {
 function lighten(hex) { const n = parseInt(hex.slice(1), 16), f = v => Math.min(255, Math.round(v + (255 - v) * .45)); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; }
 
 // ----- broadcast flourishes: a short synthesised sting, the betrayal cinematic and the victory ceremony -----
-let _ac = null;
 function sting(kind) {
-  try { _ac = _ac || new (window.AudioContext || window.webkitAudioContext)(); const a = _ac, now = a.currentTime, g = a.createGain(); g.connect(a.destination);
+  try { const g = MUSIC.effectsOutput(); if (!g) return; const a = g.context, now = a.currentTime;
     const note = (f, t0, dur, type, vol) => { const o = a.createOscillator(), e = a.createGain(); o.type = type; o.frequency.value = f; e.gain.setValueAtTime(0, now + t0); e.gain.linearRampToValueAtTime(vol, now + t0 + .02); e.gain.exponentialRampToValueAtTime(.001, now + t0 + dur); o.connect(e); e.connect(g); o.start(now + t0); o.stop(now + t0 + dur + .05); };
-    g.gain.value = .5;
     if (kind === "fanfare") { // trumpets: a rising royal call in bright sawtooth, doubled an octave down
       [[392, 0], [523, .16], [659, .32], [784, .48], [659, .7], [784, .82], [1047, 1.0]].forEach(([f, t]) => { note(f, t, t >= 1 ? 1.1 : .22, "sawtooth", .16); note(f / 2, t, t >= 1 ? 1.1 : .22, "square", .08); }); return; }
     if (kind === "drumroll") { for (let i = 0; i < 26; i++) note(70 + Math.random() * 20, i * .055, .06, "square", .12 + i * .006); return; }
