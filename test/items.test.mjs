@@ -23,12 +23,13 @@ test("the Iron Standard aura gives 18% with flat items", () => {
   assert.equal(sim.get("STANDARD_V5"), .18);
 });
 
-test("the shop and replay explain crit priority, healing limits and duplicate auras", () => {
+test("the shop and replay explain crit priority, lifesteal and duplicate auras", () => {
   const desc = sim.get("itemDesc");
   for (const day of [undefined, "2026-12-19"]) {
     assert.match(desc("crystalys", day), /25%.*1\.8×.*Daedalus overrides Crystalys/i);
     assert.match(desc("daedalus", day), /13\.8 attack.*25%.*2\.4×.*overrides Crystalys/i);
-    assert.match(desc("fang", day), /13\.8%.*Rogue.*Spirit Leech.*overkill/i);
+    assert.match(desc("fang", day), /13\.8%.*health.*spells and poison/i);
+    assert.doesNotMatch(desc("fang", day), /overkill|stack|Rogue|Spirit Leech/i);
     for (const aura of ["banner", "standard", "pipe", "mender"]) assert.match(desc(aura, day), /do not stack/);
   }
 });

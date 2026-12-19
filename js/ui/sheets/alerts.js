@@ -49,10 +49,11 @@ function appTipSheet() {
   if (k === "install") return head(null, kind === "ios" ? "Add to your Home Screen" : "Install Daily Siege", "Play it like an app") + `<div class="body tipcard">
     <p>It opens full-screen and starts instantly${kind === "ios" ? ", and on iPhone it's the only way to get battle alerts" : ""}.</p>
     ${one && kind !== "ios" ? "" : installSteps(kind)}
-    <div class="row">${one && kind !== "ios" ? `<button class="btn wax" data-act="tipinstall">📲 Install</button>` : `<button class="btn wax" data-act="close">Got it</button>`}${later}</div></div>`;
+    ${one && kind !== "ios" ? `<div class="decision-footer">${later}<button class="btn wax" data-act="tipinstall">Install</button></div>`
+      : `<button class="btn wax" data-act="close">Got it</button>`}</div>`;
   if (k === "alerts" || k === "seal") return head(null, k === "seal" ? "Orders sealed" : "Battle alerts", k === "seal" ? "Want a ping when the results are in?" : "Never miss a battle") + `<div class="body tipcard">
     <p>${ALERTS_WHAT}</p><p class="muted">You can switch them off any time from the Menu.</p>
-    <div class="row"><button class="btn wax" data-act="tipalerts">🔔 Turn on alerts</button>${later}</div></div>`;
+    <div class="decision-footer">${later}<button class="btn wax" data-act="tipalerts">Turn on alerts</button></div></div>`;
   // k === "menu": the always-there switch, whatever this device can do
   const body = st === "pending" ? `<p>Device alert removal is incomplete.</p><button class="btn wood" data-act="dspushoff">Retry removal</button>`
     : st === "on" ? `<p>🔔 Alerts are <b>on</b> for this device.</p><p class="muted">${ALERTS_WHAT}</p><div class="row"><button class="btn" data-act="dspushoff">Turn off on this device</button></div>`

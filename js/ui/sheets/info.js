@@ -312,8 +312,8 @@ function supportSheet() {
     </div>
     <details class="sec" ${sheet.cleanup ? "open" : ""}><summary>Diagnostics and repair</summary>
       <div class="row"><button class="btn small" data-act="diagcopy">Copy diagnostics</button>
-      ${window.DS && DS.user ? `<button class="btn small" data-act="reviewclean">Clean up broken wars</button>` : ""}</div>
-      ${sheet.cleanup ? `<p>Remove dead entries and groups you host with no host membership and no battles. Wars with battles stay in your list.</p><div class="row"><button class="btn" data-act="reviewclean">Cancel</button><button class="btn wax" data-act="warclean" ${DS.busy ? "disabled" : ""}>Confirm cleanup</button></div>` : ""}
+      ${window.DS && DS.user && !sheet.cleanup ? `<button class="btn small" data-act="reviewclean">Clean up broken wars</button>` : ""}</div>
+      ${sheet.cleanup ? `<p>Remove dead entries and groups you host with no host membership and no battles. Wars with battles stay in your list.</p><div class="decision-footer"><button class="btn" data-act="reviewclean">Cancel</button><button class="btn wax" data-act="warclean" ${DS.busy ? "disabled" : ""}>Confirm cleanup</button></div>` : ""}
     </details></div>`;
 }
 function titleSheet() {
@@ -393,6 +393,8 @@ const PATCHES = [
     ],
     small: [
       "Red wax buttons have short labels again. War details, schedules and wave counts appear on the parchment.",
+      "Confirmation buttons have more space and stack on narrow screens. Longer reviews scroll above the buttons.",
+      "Vampiric Fang has a shorter item description. Its healing is unchanged.",
       "You can choose an army colour, design a banner and enter taunts directly on the registration form. All three are optional.",
       "A full field stays at six when you swap a soldier from reserve. A swap keeps both soldiers.",
       "Castle transfers keep the two accounts you selected and show their names before you confirm.",

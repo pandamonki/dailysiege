@@ -191,13 +191,15 @@ function feedbackSheet() {
 
     const bar = `<div class="fb-bar">
       <p class="muted">${meta.intro}</p>
-      <button type="button" class="btn ${compose ? "" : "wax"} small" data-act="fbcompose">${compose ? "Cancel" : meta.addBtn}</button>
+      ${compose ? "" : `<button type="button" class="btn wax small" data-act="fbcompose">${meta.addBtn}</button>`}
     </div>`;
 
     const form = compose ? `<div class="sec fb-form">
       <input id="fb-title" class="fb-in" type="text" maxlength="120" data-fb-input="1" placeholder="${meta.titlePh}" value="${esc(FB_DRAFT.title)}">
       <textarea id="fb-body" class="fb-in fb-ta" rows="3" maxlength="1000" data-fb-input="1" placeholder="${meta.bodyPh}">${esc(FB_DRAFT.body)}</textarea>
-      <div class="row"><button type="button" class="btn wax small" data-act="fbsubmit"${busy ? " disabled" : ""}>${busy ? "Submitting…" : meta.submitBtn}</button></div>
+      ${busy ? '<p role="status">Submitting…</p>' : ""}
+      <div class="decision-footer"><button type="button" class="btn" data-act="fbcompose"${busy ? " disabled" : ""}>Cancel</button>
+        <button type="button" class="btn wax" data-act="fbsubmit"${busy ? " disabled" : ""}>${meta.submitBtn}</button></div>
     </div>` : "";
 
     let listHTML = "";

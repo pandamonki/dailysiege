@@ -65,12 +65,17 @@ function partedSheet() {
     <p class="muted">You fought beside them in the last battle. From tonight's battle you are no longer allies. You can invite them again, or make new friends, from Alliances.</p>
     <div class="row"><button class="btn wax" data-act="close">Understood</button></div></div>`;
 }
+function invitationDecision(id) {
+  return `<div class="decision-footer">
+    <button class="btn" data-act="ireply" data-k="${id}" data-v="reject" ${dis()}>Decline</button>
+    <button class="btn wax" data-act="ireply" data-k="${id}" data-v="accept" ${dis()}>Accept</button></div>`;
+}
 function inviteSheet() {
   const list = pendingInvites();
   return head(null, "Alliance invitations", "Answer before tonight's battle") + `<div class="body">
     ${list.length ? list.map(({ r, o }) => `<div class="invcard"><div class="spread"><span>${crestMark(r.id, r.color)}<b>${esc(r.name)}</b> invites you to ally</span><span class="chip ${o.gold ? "ok" : ""}">${o.gold ? `<i class="coin"></i> ${o.gold} dowry` : "no dowry"}</span></div>
       ${allyV2Now() && allyGroup(r.id).length > 1 ? `<p class="muted">${esc(r.name)} is allied with ${allyGroup(r.id).filter(x => x !== r.id).map(x => esc((RIVALS.find(q => q.id === x) || {}).name || "a lord")).join(" and ")}. You join their alliance only if every member invites you and you accept them all.</p>` : ""}
-      ${allyAnswersHTML(r.id)}<div class="row"><button class="btn wax" data-act="ireply" data-k="${r.id}" data-v="accept" ${dis()}>Accept</button><button class="btn" data-act="ireply" data-k="${r.id}" data-v="reject" ${dis()}>Decline</button></div></div>`).join("") : `<p class="muted">All answered.</p>`}
+      ${allyAnswersHTML(r.id)}${invitationDecision(r.id)}</div>`).join("") : `<p class="muted">All answered.</p>`}
     <div><button class="btn small" data-act="idismiss">Decide later</button></div></div>`;
 }
 function targetsHTML() {
@@ -160,7 +165,9 @@ function pactHTML() {
     ${S.pactAll ? `<label class="inline">Betray when<select data-act="pallwhen" ${dis()}>${opts(BETRAY_ALL_WHEN, S.pactAll)}</select></label>${lateBetrayNote(S.pactAll)}` : ""}<p class="muted">Hero and army plant bombs on each allied keep, detonate together, then finish the castles. Shatters the entire alliance.</p></div>` : "";
   const lockedNote = S.locked ? `<p class="muted">Your orders are sealed. To change an alliance, open <b>Orders Sealed</b> and choose <b>Draft new orders</b>.</p>` : "";
   return `<div class="sec"><h3>Alliances carried over</h3>${lockedNote}${allBox}${ids.map(id => { const a = S.pactAct[id] || "keep";
-    return `<div class="pact"><b>${nm(id)}</b><div class="optrow">${[["keep", "Keep"], ["break", ids.length > 1 ? "Leave alliance" : "Disband"], ["betray", "Betray"]].map(([k, l]) => `<button class="btn small${a === k ? " on" : ""}" data-act="pact" data-v="${k}" data-k="${id}" ${dis()}>${l}</button>`).join("")}</div>${S.pactAsk === id ? `<div class="warnbox"><b class="wt">${ids.length > 1 ? "Leave the alliance?" : `Disband the alliance with ${nm(id)}?`}</b><p class="muted">You still fight together tonight. Tomorrow you leave the alliance.${ids.length > 1 ? " The other two lords stay allied." : ""}</p><div class="row"><button class="btn wax" data-act="pactyes" data-k="${id}" ${dis()}>${ids.length > 1 ? "Yes, leave" : "Yes, disband"}</button><button class="btn" data-act="pactno">Cancel</button></div></div>` : a === "break" ? `<p class="muted">Ends after tonight's battle.</p>` : ""}${a === "betray" && !S.pactAll ? `<label class="inline">Betray when<select data-act="pwhen" data-k="${id}" ${dis()}>${opts(betrayWhenList(), S.pactWhen[id])}</select></label>` : ""}${a === "betray" && !S.pactAll ? lateBetrayNote(S.pactWhen[id]) : ""}</div>`; }).join("")}</div>`;
+    return `<div class="pact"><b>${nm(id)}</b><div class="optrow">${[["keep", "Keep"], ["break", ids.length > 1 ? "Leave alliance" : "Disband"], ["betray", "Betray"]].map(([k, l]) => `<button class="btn small${a === k ? " on" : ""}" data-act="pact" data-v="${k}" data-k="${id}" ${dis()}>${l}</button>`).join("")}</div>${S.pactAsk === id ? `<div class="warnbox"><b class="wt">${ids.length > 1 ? "Leave the alliance?" : `Disband the alliance with ${nm(id)}?`}</b><p class="muted">You still fight together tonight. Tomorrow you leave the alliance.${ids.length > 1 ? " The other two lords stay allied." : ""}</p>
+      <div class="decision-footer"><button class="btn" data-act="pactno">Cancel</button>
+        <button class="btn wax" data-act="pactyes" data-k="${id}" ${dis()}>${ids.length > 1 ? "Yes, leave" : "Yes, disband"}</button></div></div>` : a === "break" ? `<p class="muted">Ends after tonight's battle.</p>` : ""}${a === "betray" && !S.pactAll ? `<label class="inline">Betray when<select data-act="pwhen" data-k="${id}" ${dis()}>${opts(betrayWhenList(), S.pactWhen[id])}</select></label>` : ""}${a === "betray" && !S.pactAll ? lateBetrayNote(S.pactWhen[id]) : ""}</div>`; }).join("")}</div>`;
 }
 function diplomacySection(R) {
   const D = R.dip; if (!D) return ""; const N = q => esc((R.names && R.names[q]) || "Someone"), li = [];
@@ -446,7 +453,9 @@ function liveDiplomacyTab() {
     const leaving = !isAlly && curLive.length && !curLive.some(id => (p.fromMembers || []).includes(id));
     return `<div class="invcard"><div class="spread"><span><b>${title}</b></span>${p.gold ? `<span class="chip ok"><i class="coin"></i> ${p.gold}g dowry</span>` : `<span class="chip">no dowry</span>`}</div>
       ${leaving ? `<p class="muted">Accepting will leave your current alliance with ${curLive.map(nmOf).join(" & ")} for tonight.</p>` : ""}
-      ${approvalsHTML(p)}<div class="row"><button class="btn small wax" data-act="dipact" data-v="approve" data-k="${esc(p.id)}"${busy}>${leaving ? "Accept &amp; switch" : "Approve"}</button><button class="btn small" data-act="dipact" data-v="decline" data-k="${esc(p.id)}"${busy}>Decline</button></div></div>`; }).join("")}</div>` : "";
+      ${approvalsHTML(p)}<div class="decision-footer">
+        <button class="btn" data-act="dipact" data-v="decline" data-k="${esc(p.id)}"${busy}>Decline</button>
+        <button class="btn wax" data-act="dipact" data-v="approve" data-k="${esc(p.id)}"${busy}>${leaving ? "Accept &amp; switch" : "Approve"}</button></div></div>`; }).join("")}</div>` : "";
   const outHTML = out.length ? `<div class="sec tight"><h3>Your open proposal</h3>${out.map(p => {
     const staged = !(p.fromMembers || []).every(u => (p.approvals || {})[u]);
     return `<div class="invcard"><div class="spread"><span><b>Proposing alliance with ${(p.toMembers || []).map(nmOf).join(" & ")}</b></span>${p.gold ? `<span class="chip"><i class="coin"></i> ${p.gold}g dowry</span>` : `<span class="chip">no dowry</span>`}</div>
@@ -497,7 +506,8 @@ function alliancesDiplomacyTab() {
   if (fin) return `<p class="muted">Final day: every pact has ended. Only one banner can win.</p>`;
   return `${finalToday() ? `<p class="twistnote">Final day: pacts hold into tonight's battle, then break when your alliance is the last standing.</p>` : ""}
     ${inc.length ? `<div class="sec tight"><h3>Invitations to you <span class="cnt">${inc.length}</span></h3>${inc.map(({ r, o }) => `<div class="alrow fl"><span class="who">${crestMark(r.id, r.color)}<b>${esc(r.name)}</b><small class="inc">${o.gold ? o.gold + "g dowry" : "no dowry"}</small></span>
-      <span class="alacts">${o.reply ? `<span class="chip ${o.reply === "accept" ? "ok" : "weak"}">${o.reply === "accept" ? "Accepted" : "Declined"}</span><button class="btn small" data-act="ireply" data-k="${r.id}" data-v="${o.reply === "accept" ? "reject" : "accept"}" ${dis()}>Change</button>` : `<button class="btn small wax" data-act="ireply" data-k="${r.id}" data-v="accept" ${dis()}>Accept</button><button class="btn small" data-act="ireply" data-k="${r.id}" data-v="reject" ${dis()}>Decline</button>`}</span>${allyAnswersHTML(r.id)}</div>`).join("")}</div>` : ""}
+      ${o.reply ? `<span class="alacts"><span class="chip ${o.reply === "accept" ? "ok" : "weak"}">${o.reply === "accept" ? "Accepted" : "Declined"}</span><button class="btn small" data-act="ireply" data-k="${r.id}" data-v="${o.reply === "accept" ? "reject" : "accept"}" ${dis()}>Change</button></span>` : ""}
+      ${allyAnswersHTML(r.id)}${o.reply ? "" : invitationDecision(r.id)}</div>`).join("")}</div>` : ""}
     ${carried.length ? pactHTML() : ""}
     ${sent.length ? `<div class="sec tight"><h3>Your open invitations <span class="cnt">${sent.length}/${MAX_INVITES}</span></h3>${sent.map(sentRow).join("")}</div>` : ""}
     <div class="sec tight"><h3>Invite a lord <span class="cnt${sent.length >= MAX_INVITES ? "" : " ok"}">${sent.length}/${MAX_INVITES}</span></h3>

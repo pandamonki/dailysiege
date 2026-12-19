@@ -246,6 +246,7 @@ function admBtn(label, act, v = "", cls = "", k = "", disabled = false) {
   return `<button type="button" class="btn small ${cls}" data-act="${act}" data-v="${esc(v)}" data-k="${esc(k)}"${pressed == null ? "" : ` aria-pressed="${pressed}"`}${count}${disabled || sheet.saving ? " disabled" : ""}>${esc(label)}</button>`;
 }
 const admRow = (...buttons) => `<div class="row adm-aacts">${buttons.join("")}</div>`;
+const admDecision = (secondary, primary) => `<div class="decision-footer">${admBtn(secondary, "admback")}${primary}</div>`;
 const admKV = (key, value) => `<div class="adm-kv"><span>${key}</span><b>${esc(String(value))}</b></div>`;
 const admSelect = (label, field, choices, value) => `<label class="adm-lbl">${label}<select data-adm-sel="${field}">${Object.entries(choices).map(([k, v]) => `<option value="${k}"${value === k ? " selected" : ""}>${v}</option>`).join("")}</select></label>`;
 const admBackBtn = (label = "Back") => admBtn("← " + label, "admback");
@@ -307,7 +308,7 @@ function admWarConfirmation() {
   return admFrame(end ? "End war early?" : "Delete entire group?", w.hostName + " · War " + w.war, admWarMeta(w) +
     `<p class="tip">${end ? "Record the current standings and open registration for the next war. This ends the current war for everyone." :
       "This permanently deletes every war, battle, order, membership and invite in this group. Everyone loses access. This cannot be undone."}</p>` +
-    admRow(admBackBtn("Cancel"), admBtn(end ? "End war early" : "Delete entire group", "admconfirmwar", w.id, "wax")));
+    admDecision("Cancel", admBtn(end ? "End war early" : "Delete entire group", "admconfirmwar", w.id, "wax")));
 }
 
 function adminDelivery(a) {
@@ -361,8 +362,9 @@ function admNoticeReview() {
     remove: "Remove this announcement and any queued delivery permanently.",
   }[op];
   const body = op === "view" || op === "push" ? admReview(a, op === "push") : `<h3>${esc(a.title)}</h3>`;
-  return admFrame(label, ADM_FILTERS[a.status] + " · All groups", body + (consequence ? `<p class="tip">${consequence}</p>` : "") +
-    admRow(admBackBtn(op === "view" ? "Announcements" : "Cancel"), op === "view" ? "" : admBtn(label, "admconfirmann", "", "wax")));
+  const controls = op === "view" ? admRow(admBackBtn("Announcements"))
+    : admDecision(op === "cancel" ? "Keep schedule" : "Cancel", admBtn(label, "admconfirmann", "", "wax"));
+  return admFrame(label, ADM_FILTERS[a.status] + " · All groups", body + (consequence ? `<p class="tip">${consequence}</p>` : "") + controls);
 }
 function admEditor() {
   const { draft: d, step, source, review } = sheet;
@@ -395,8 +397,11 @@ function admEditor() {
   }
   const next = step < 3 ? (step === 1 ? "Delivery →" : "Review →") : scheduled ? "Schedule" : d.sendPush ? "Publish and push" : "Publish now";
   const save = source?.status === "scheduled" ? "Save draft and unschedule" : "Save draft";
-  const controls = admRow(admBtn(save, "admsavedraft", "", "", "", sheet.uploading), admBtn(next, step === 3 ? "admsaveann" : "admstep", "", "wax", "", sheet.uploading));
-  return admFrame(["", "Content", "Delivery", "Review"][step], `Announcement · Step ${step} of 3`, admRow(admBackBtn(step === 1 ? "Announcements" : "Back")) + body + controls);
+  const draftBtn = admBtn(save, "admsavedraft", "", "", "", sheet.uploading);
+  const nextBtn = admBtn(next, step === 3 ? "admsaveann" : "admstep", "", "wax", "", sheet.uploading);
+  const top = step === 3 ? draftBtn : admBackBtn(step === 1 ? "Announcements" : "Back");
+  const controls = step === 3 ? admDecision("Back", nextBtn) : admRow(draftBtn, nextBtn);
+  return admFrame(["", "Content", "Delivery", "Review"][step], `Announcement · Step ${step} of 3`, admRow(top) + body + controls);
 }
 function adminSheet() {
   const home = admRow(admBtn("← Menu", "menuback"));

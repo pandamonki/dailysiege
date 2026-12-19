@@ -65,7 +65,15 @@ function renderSheet() {
     council: councilSheet, uorder: () => uorderSheet(sheet.id), game: gameSheet, install: installSheet, orders: ordersSheet, seal: sealSheet, results: resultsSheet, lab: labSheet, balance: balanceSheet, deploy: () => deploySheet(sheet.id), sellunit: () => sellUnitSheet(sheet.id), resetplan: resetPlanSheet }[sheet.type]();
   if (sheet.type === "spin" && p.dataset.spin === html && !sh.hidden) return; // the reels are mid-spin: a redraw with the same markup must not restart them
   p.dataset.spin = sheet.type === "spin" ? html : "";
-  p.innerHTML = html; sh.hidden = veil.hidden = false; sh.classList.toggle("splash", sheet.type === "title" && sheet.tab !== "test"); sh.classList.toggle("pop", ["menu", "settings", "support"].includes(sheet.type) || sheet.type === "sellunit" || sheet.type === "resetplan");
+  p.innerHTML = html; sh.hidden = veil.hidden = false;
+  sh.classList.toggle("splash", sheet.type === "title" && sheet.tab !== "test");
+  // Keep sheet-wide decisions in reach while the details scroll. Decisions inside
+  // a card (e.g. an invitation or a wave) stay with that card.
+  const footer = p.querySelector(":scope > .body > .decision-footer:last-child");
+  if (footer) p.append(footer);
+  const longForm = (sheet.type === "admin" && sheet.tab === "editor") ||
+    (sheet.type === "warpanel" && ["schedule", "create"].includes(sheet.page));
+  sh.classList.toggle("pop", ["menu", "settings", "support", "sellunit", "resetplan"].includes(sheet.type) || (!!footer && !longForm));
   decorateHelp(p);
   const header = p.querySelector("header");
   if (header && sheet.parentSheet && !(sheet.type === "admin" && !p.querySelector('[data-act="menuback"]'))) {

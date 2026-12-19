@@ -36,6 +36,22 @@ for (const name of engines) {
       getComputedStyle(button).borderImageSource.includes("btn_wax") && button.scrollWidth <= button.clientWidth + 1));
     if (!result) throw new Error("missing wax artwork or clipped button in " + selector);
   };
+  const checkDecision = async (back, action, root = "#sheet") => {
+    const selector = root + ' .decision-footer:has(> [data-act="' + action + '"])';
+    await checkWaxButtons(selector + " > .btn");
+    const valid = await page.locator(selector).evaluate((footer, [back, action]) => {
+      const [a, b] = footer.children;
+      if (footer.children.length !== 2 || a.dataset.act !== back || b.dataset.act !== action) return false;
+      // Use layout pixels so the sheet's slide-in animation cannot affect the measurements.
+      const stacked = b.offsetTop > a.offsetTop + a.offsetHeight;
+      const gap = stacked ? b.offsetTop - a.offsetTop - a.offsetHeight : b.offsetLeft - a.offsetLeft - a.offsetWidth;
+      return Math.abs(gap - 12) <= 1 && Math.min(a.offsetHeight, b.offsetHeight) >= 48 &&
+        footer.scrollWidth <= footer.clientWidth + 1 && (stacked
+          ? Math.min(a.offsetWidth, b.offsetWidth) >= footer.clientWidth - 1
+          : b.offsetWidth > a.offsetWidth);
+    }, [back, action]);
+    if (!valid) throw new Error("incorrect button order, size or spacing for " + action);
+  };
   const closeAll = async () => { for (let i = 0; i < 10 && await sheetOpen(); i++) { const x = page.locator('#sheet [data-act="close"]:visible').first(); if (await x.count()) await x.click(); else await js(() => { sheet = null; render(); }); await page.waitForTimeout(120); } };
   const tapTile = async (r, q) => { // centre the camera on a tile, then tap it like a finger would
     const pt = await js(([r, q]) => { camTarget = null; cam.z = 1.3; cam.x = (q + .5) * ts - innerWidth / 2 / cam.z; cam.y = (r + .5) * ts - 260 / cam.z; clampCam(); render(); const rc = document.getElementById("map").getBoundingClientRect(); return [rc.left + ((q + .5) * ts - cam.x) * cam.z, rc.top + ((r + .5) * ts - cam.y) * cam.z]; }, [r, q]);
@@ -102,6 +118,9 @@ for (const name of engines) {
     const i1Votes = await page.locator('#sheet [data-act="fbvote"][data-v="i1"] b').innerText();
     if (i1Votes !== "2") throw new Error(`expected 2 votes on i1, got ${i1Votes}`);
     await tap('#sheet [data-act="ctab"][data-v="feedback"]');
+    await tap('#sheet [data-act="fbcompose"]');
+    await checkDecision("fbcompose", "fbsubmit");
+    await tap('#sheet [data-act="fbcompose"]');
     const fbTitle = await page.locator("#sheet .fb-title").first().innerText();
     if (fbTitle !== "Pacing feels great") throw new Error(`expected feedback "Pacing feels great", got "${fbTitle}"`);
     await tap('#sheet [data-act="ctab"][data-v="fixes"]');
@@ -145,6 +164,7 @@ for (const name of engines) {
       await act("admwar", "groupB");
       await act("admpanel", "actions");
       await act("admdel", "groupB");
+      await checkDecision("admback", "admconfirmwar", "#sheet.pop");
       const confirm = await page.locator("#sheet").innerText();
       if (!confirm.includes("Rowan") || !confirm.includes("War 3") || !confirm.includes("groupB") || !confirm.includes("every war")) throw new Error("group confirmation does not identify the target and full scope");
       await act("admback"); // cancel, then return through the list to Admin
@@ -165,6 +185,7 @@ for (const name of engines) {
       await field("pushBody").fill("See the new towers");
       await act("admstep");
       await checkWaxButtons("#sheet .adm-site .btn");
+      await checkDecision("admback", "admsaveann");
       const review = await page.locator("#sheet").innerText();
       if (!review.includes("Towers arrive Friday") || !review.includes("See the new towers") || !review.includes("all registered devices") ||
         (await page.locator('#sheet [data-act="admsaveann"]').textContent()) !== "Schedule") throw new Error("review does not match the scheduled push");
@@ -245,7 +266,7 @@ for (const name of engines) {
   await step("the shop explains lifesteal and which crit item wins", async () => {
     await closeAll();
     await tap("#shopbtn");
-    for (const [item, rule] of [["fang", /overkill/i], ["crystalys", /Daedalus overrides Crystalys/i], ["daedalus", /overrides Crystalys/i]]) {
+    for (const [item, rule] of [["fang", /13\.8%.*health.*spells and poison/i], ["crystalys", /Daedalus overrides Crystalys/i], ["daedalus", /overrides Crystalys/i]]) {
       const card = `#sheet .shopg [data-act="ish"][data-v="${item}"]`;
       const next = '#sheet [aria-label="More items"]:enabled';
       while (!(await page.locator(card).count()) && await page.locator(next).count()) await tap(next);
@@ -273,6 +294,7 @@ for (const name of engines) {
       if (await page.locator('#sheet [data-act="waveshow"]').innerText() !== "Deploy" || !(await page.locator("#sheet #offer-waveshow").innerText()).includes("60g")) throw new Error("missing wave price beside Deploy");
       await tap('#sheet [data-act="waveshow"]');
       if (await page.locator('#sheet [data-act="wrush"], #sheet [data-act="wtime"]').count()) throw new Error("locked waves have settings");
+      await checkDecision("wcancel", "wunlock");
       await tap('#sheet [data-act="wcancel"]');
       if (await js(() => sheet.pick !== "bowman" || sheet.tab !== "recruit" || S.gold !== 1000)) throw new Error("cancel changed the purchase");
       await tap('#sheet [data-act="waveshow"]');
@@ -308,6 +330,7 @@ for (const name of engines) {
       await page.locator('#sheet [data-drag="b"]').press("Enter");
       await tap('#sheet [data-act="wexpand"][data-k="0"]');
       await tap('#sheet [data-drag="a"]');
+      await checkDecision("wcancel", "wswap");
       const ask = await page.locator("#sheet .dp-choice").innerText();
       if (!ask.includes("Knight") || !ask.includes("Bowman")) throw new Error("unnamed swap");
       await tap('#sheet [data-act="wswap"]');
@@ -399,6 +422,13 @@ for (const name of engines) {
     await js(() => { A.buy("footman"); sel = null; render(); });
     await tap("#resetplanbtn");
     if (!(await js(() => sheet && sheet.type === "resetplan"))) throw new Error("Reset plan confirmation sheet did not open");
+    await checkDecision("close", "resetplan", "#sheet.pop");
+    const originalViewport = page.viewportSize();
+    try {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await checkDecision("close", "resetplan");
+      if (!await js(() => document.querySelector('#sheet [data-act="resetplan"]').offsetWidth === document.querySelector("#sheet .decision-footer").clientWidth)) throw new Error("narrow confirmation did not stack");
+    } finally { await page.setViewportSize(originalViewport); }
     await tap('#sheet [data-act="resetplan"]');
     const after = await js(() => ({ gold: S.gold, n: S.owned.length, disabled: document.getElementById("resetplanbtn").disabled }));
     if (after.gold !== before.gold || after.n !== before.n || !after.disabled) throw new Error(`Reset plan failed: ${JSON.stringify(after)} vs ${JSON.stringify(before)}`); });
@@ -719,6 +749,7 @@ for (const name of engines) {
     });
     await checkWaxButtons("#lobby .warlink");
     await tap('#lobby [data-act="lobbyedit"]');
+    await checkDecision("lobbyback", "register", "#lobby");
     const bannerBefore = await js(() => JSON.stringify(S.banner));
     await checkWaxButtons('#lobby [data-act="lobbyban"], #lobby [data-act="register"]');
     if (!await page.locator('#lobby .swatches.team').isVisible()) throw new Error("army colours are hidden");
@@ -735,6 +766,11 @@ for (const name of engines) {
     await tap('#sheet [data-act="waropen"][data-v="schedule"]');
     if (!await control.isChecked()) throw new Error("Muster Hall did not show the saved setting");
     await control.uncheck();
+    await checkDecision("wardiscard", "lobbysave");
+    if (!await js(() => {
+      const footer = document.querySelector("#paper > .decision-footer"), body = document.querySelector("#paper .body");
+      return footer && body.getBoundingClientRect().bottom <= footer.getBoundingClientRect().top + 1;
+    })) throw new Error("setup footer overlaps the fields");
     await tap('#sheet [data-act="lobbysave"]');
     if (await js(() => LIVE.config.autoStart !== false)) throw new Error("the host could not turn auto-advance off");
     await control.check();
@@ -742,7 +778,7 @@ for (const name of engines) {
     await tap('#sheet [data-act="lobbysave"]');
     await tap('#sheet [data-act="waropen"][data-v="start"]');
     await js(() => renderLobby()); // a roster update during review
-    await checkWaxButtons('#sheet [data-act="lobbybegin"]');
+    await checkDecision("warcancel", "lobbybegin", "#sheet.pop");
     await tap('#sheet [data-act="lobbybegin"]');
     await js(() => {
       if (!isLive() || !LIVE.config.autoStart) throw new Error("starting the war lost the setting");

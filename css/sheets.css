@@ -154,6 +154,60 @@
   text-shadow: 0 1px 2px rgba(0, 0, 0, .92);
   box-shadow: 0 3px 10px rgba(0, 0, 0, .46);
 }
+/* Paired decisions. Wrap the whole action before its label would wrap. */
+.decision-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 6px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-strong);
+}
+#sheet .decision-footer > .btn, #lobby .decision-footer > .btn {
+  flex: 1 0 max-content;
+  width: auto;
+  min-width: min(104px, 100%);
+  max-width: 100%;
+  min-height: 48px;
+  padding: 10px 18px;
+  border-image-width: 10px 20px;
+  font-size: 16px;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#sheet .decision-footer > .btn:last-child, #lobby .decision-footer > .btn:last-child {
+  flex-grow: 2;
+  min-width: min(164px, 100%);
+}
+.sheet .paper > .decision-footer {
+  flex: none;
+  margin: 0 max(14px, env(safe-area-inset-right, 0px)) 20px max(14px, env(safe-area-inset-left, 0px));
+}
+.sheet .body:has(+ .decision-footer) { padding-block: 16px; }
+#lobby .decision-footer { border-color: rgba(214, 164, 60, .6); }
+@media (min-height: 480px) {
+  #lobby:has(.decision-footer) { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  #lobby .decision-footer {
+    position: sticky;
+    z-index: 1;
+    bottom: calc(-24px - env(safe-area-inset-bottom, 0px));
+    background: var(--leather);
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+  #lobby .decision-footer:last-child { margin-bottom: calc(-24px - env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 340px) {
+  #lobby .decision-footer > .btn, #sheet .decision-footer > .btn { flex-basis: 100%; }
+  #lobby:has(.decision-footer) { scroll-padding-bottom: calc(156px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-height: 479px) {
+  /* On very short screens the header and actions can scroll out of the way. */
+  .sheet .paper:has(> .decision-footer) { overflow-y: auto; }
+  .sheet .paper:has(> .decision-footer) > .body { flex: none; overflow: visible; }
+}
+
 .btn.on { border: 1.5px solid #4a2c0e; border-image: none; background: linear-gradient(180deg, #966232, #563411); color: #fff8e6; }
 .btn.hostile.on { border: 1.5px solid var(--wax-dark); border-image: none; background: linear-gradient(180deg, var(--wax-hi), var(--wax)); }
 .btn.ally.on { border: 1.5px solid #19345e; border-image: none; background: linear-gradient(180deg, #4074be, #274f8a); }
@@ -831,8 +885,6 @@ h3 .cnt { font: 700 13px/1 var(--f-body); font-style: normal; color: var(--parch
 .warfield { display: grid; gap: 5px; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
 .warfield input, .warfield select { width: 100%; min-width: 0; max-width: 100%; min-height: 44px; font-size: 16px; color: var(--ink); background-color: #fffaeb; }
 .warbody .btn, #lobby .btn { white-space: normal; min-height: 44px; }
-#lobby .warreg { flex-wrap: wrap; }
-#lobby .warreg .btn.big { min-width: min(100%, 175px); }
 .fg-top { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .fg-top > div { display: grid; gap: 2px; align-content: start; padding: 10px 10px 9px; border: 2px solid var(--wood-dark); border-radius: 10px; background: rgba(255,255,255,.35); min-width: 0; }
 .fg-top small { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }

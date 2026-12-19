@@ -62,8 +62,8 @@ function lockedWave(i) {
   return `<div class="dp-wave dp-confirm" tabindex="-1">
     <b>Unlock ${label} for ${cost}g?</b>
     <span>Includes a free Footman and room for ${WAVE_SLOTS} recruits.${short > 0 ? ` You need ${short}g more.` : ""}</span>
-    <div class="dp-line"><button class="btn small" data-act="wcancel">Cancel</button>
-      <button class="btn small wax" data-act="wunlock" data-k="${i}" aria-label="Confirm unlocking ${label} for ${cost}g" ${short > 0 ? "disabled" : ""}>Confirm</button></div></div>`;
+    <div class="decision-footer"><button class="btn" data-act="wcancel">Cancel</button>
+      <button class="btn wax" data-act="wunlock" data-k="${i}" aria-label="Confirm unlocking ${label} for ${cost}g" ${short > 0 ? "disabled" : ""}>Confirm</button></div></div>`;
 }
 function garrisonWaveHTML(w, i, selected) {
   if (!waveOpen(i)) return lockedWave(i);
@@ -99,12 +99,13 @@ function frontPreview(u) {
 function deployOptions(id) {
   if (!id) return `<span>Choose a soldier, then a place. Hold to drag.</span>`;
   const u = findUnit(id), name = UNITS[u.type].name, where = placedAt(id), guard = guardOf();
-  const cancel = '<button class="btn small" data-act="wcancel">Cancel</button>';
   const other = sheet.swap && findUnit(sheet.swap);
   if (other) return `<b>Swap ${name} (${soldierRole(id)}) with ${UNITS[other.type].name} (${soldierRole(other.id)})?</b>
-    <div class="dp-line">${cancel}<button class="btn small wax" data-act="wswap">Swap soldiers</button></div>`;
-  if (sheet.front) return `${frontPreview(u)}<div class="dp-line">${cancel}<button class="btn small wax" data-act="wfrontgo">Move to Front</button></div>`;
-  const heading = `<div class="dp-line"><b>${name} · ${soldierRole(id)}</b>${cancel}</div>`;
+    <div class="decision-footer"><button class="btn" data-act="wcancel">Cancel</button>
+      <button class="btn wax" data-act="wswap">Swap soldiers</button></div>`;
+  if (sheet.front) return `${frontPreview(u)}<div class="decision-footer"><button class="btn" data-act="wcancel">Cancel</button>
+      <button class="btn wax" data-act="wfrontgo">Move to Front</button></div>`;
+  const heading = `<div class="dp-line"><b>${name} · ${soldierRole(id)}</b><button class="btn small" data-act="wcancel">Cancel</button></div>`;
   if (sheet.more) return `${heading}<div class="dp-line"><button class="btn small" data-act="trainunit" data-v="${id}">Upgrades</button>
     <span class="dp-line"><b id="dp-return">+${unitSellPrice(u)}g</b>
       <button class="btn small" data-act="usellask" data-v="${id}" aria-describedby="dp-return">${isSameDayUnit(u) ? "Refund" : "Sell"}</button></span></div>`;

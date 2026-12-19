@@ -180,9 +180,9 @@ function tavernOpenSheet() {
         <li><b>Mercenaries:</b> Sell-swords drawn by your battles and bloodshed stay at Jared's Tavern from Day ${MERC_DAY} onward.</li>
       </ul>
     </div>
-    <div class="row" style="justify-content:center;gap:8px">
+    <div class="decision-footer">
+      <button class="btn" data-act="close">Later</button>
       <button class="btn wax" data-act="opencamp">Visit Jared's Tavern</button>
-      <button class="btn small" data-act="close">Later</button>
     </div>
   </div>`;
 }

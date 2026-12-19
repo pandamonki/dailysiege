@@ -36,7 +36,7 @@ const HELP = {
     ["Gifts", "Take 60 gold instead if all six slots are full or you already own every item on offer."],
     ["Damage", "Flat attack bonuses add together before crits. Daedalus replaces the Crystalys crit roll. A Focused Aim crit takes priority over either item."],
     ["Defence & auras", "Only the strongest flat block applies. Different auras work together, but copies of the same aura do not stack."],
-    ["Lifesteal", "Healing uses health lost after armour, block and shields. Overkill gives no healing. A Rogue with Vampiric Fang recovers up to 25.8 health for every 100 health taken."],
+    ["Lifesteal", "Lifesteal uses the health your target loses after armour, block and shields. A Rogue with Vampiric Fang recovers up to 25.8 health for every 100 health taken."],
   ]],
   champ: ["Hero", [
     ["Levelling & skills", "Your hero class is locked for the war once registration closes. Gains 3–4 levels per battle (up to 25), earning 1 skill point per level. Spend 1 point in your base skill (below the trees) to unlock all three trees. One ultimate per hero, unlocked at level 12 with 10 points in its tree."],

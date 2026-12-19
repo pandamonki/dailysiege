@@ -118,7 +118,7 @@ const ITEM_DESC_TUNE1 = {
   ringprot: "Blocks 4.8 damage from every normal hit you take. Damage block items do not stack (highest applies).",
   hpring: "+138 health, and you regenerate 5 health every second.",
   vanguard: "+299 health, and blocks 9.7 damage from every normal hit you take. Damage block items do not stack (highest applies).",
-  fang: `Heal for ${(FANG_LIFESTEAL * ITEM_X * 100).toFixed(1)}% of health enemies lose to your damage, including spells and poison. Stacks with Rogue lifesteal and Spirit Leech. Overkill gives no healing.`,
+  fang: `Heal for ${(FANG_LIFESTEAL * ITEM_X * 100).toFixed(1)}% of the health you take from enemies. Spells and poison count too.`,
   thornmail: "Reflects 17.25% of incoming melee damage after defences. Reflected hits can trigger lifesteal.",
   frostdagger: "If your target survives, slow it by 30% for 1.5s. Works with other orbs.",
   venomorb: "Poisons surviving targets for 3s. Deals at least 1 damage every 0.1s before shields. Hits refresh the duration. Works with other orbs.",
