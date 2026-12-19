@@ -354,6 +354,14 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.42.10 · Army controls, names and walls", date: "19 Dec", size: "small",
+    small: [
+      "Army upgrades and descriptions scroll together. In Deploy, swipe to scroll or hold a soldier to drag. A full field no longer shows an extra Deploy slot.",
+      "Rival names use the space beside Details. The Orders button, sheet titles and close buttons fit better on narrow screens.",
+      "Allies explains how to edit sealed orders when alliance actions are disabled.",
+      "Walls join in front of the far post and behind the near one. Trees overlap walls according to where their trunks stand on the map and in replays.",
+      "Selected heroes show their items and equipped charm. Weapons and armour belong to soldiers.",
+    ] },
   { v: "v1.42.9 · Lifesteal, orders and sound", date: "19 Dec", size: "small",
     small: [
       "Lifesteal and other damage-based healing now count only health the target loses. Overkill and hits against the last health point protected by Avatar of War grant no healing.",

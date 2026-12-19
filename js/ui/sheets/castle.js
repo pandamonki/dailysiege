@@ -50,10 +50,10 @@ function castleSheet() {
     const uk = sheet.upk && UNIT_UPGRADES[sheet.upk] ? sheet.upk : (S.owned[0] && UNIT_UPGRADES[S.owned[0].type] ? S.owned[0].type : UNIT_UP_KEYS[0]);
     const udef = UNITS[uk], cur = unitUpTier(S.unitUp, uk), t1 = unitUpDef(uk, 1), t2 = unitUpDef(uk, 2), nx = cur < 2 ? unitUpDef(uk, cur + 1) : null;
     const lk = nx && ct < nx.tier, cnt = ownedCounts[uk] || 0;
-    const perkRow = (n, d) => `<div class="irow"><span><b>T${n}: ${esc(d.name)}</b> <small class="muted">${esc(d.desc)}</small></span><b>${cur >= n ? "✓" : `${d.cost}g`}</b></div>`;
-    const det = udet(`${udef.name} · Tier ${cur}/2`, nx ? nx.cost : null, `<div class="lvrow">${pipRow(cur, 2)}<span class="muted">${cnt ? `${cnt} owned` : "None recruited yet"} · applies to all ${udef.name}s</span></div>${perkRow(1, t1)}${perkRow(2, t2)}${lk ? `<p class="muted">Needs a ${tierName(nx.tier)}.</p>` : ""}`);
+    const perkRow = (n, d) => `<div class="irow"><b>T${n} · ${esc(d.name)}</b><b>${cur >= n ? "✓" : `${d.cost}g`}</b><small class="muted">${esc(d.desc)}</small></div>`;
+    const det = udet(`${udef.name} · Tier ${cur}/2`, null, `<div class="lvrow">${pipRow(cur, 2)}<span class="muted">${cnt} owned · Applies to field and wave units.</span></div>${perkRow(1, t1)}${perkRow(2, t2)}${lk ? `<p class="muted">Needs a ${tierName(nx.tier)}.</p>` : ""}`);
     const bar = nx ? `<button class="btn wax" data-act="unitup" data-v="${uk}" ${dis(lk || avail() < nx.cost)}>${lk ? `Needs a ${tierName(nx.tier)}` : `Upgrade to T${cur + 1}: ${esc(nx.name)} · ${nx.cost}g`}</button>` : `<button class="btn wax" disabled>Fully upgraded</button>`;
-    body = `<p class="muted">Upgrades apply to every soldier of that type (field and waves).</p><div class="ugrid shopg trainl">${UNIT_UP_KEYS.map(k => { const lv = unitUpTier(S.unitUp, k), nd = lv < 2 ? unitUpDef(k, lv + 1) : null; return tile("upk", k, uk === k, spriteURL(k), UNITS[k].name, { pips: [lv, 2], lk: lv === 0 && ct < UNIT_TIER[k], price: nd && ct >= nd.tier ? nd.cost : null, tag: ownedCounts[k] ? ["d", `×${ownedCounts[k]}`] : null }); }).join("")}</div><div class="trainfoot">${det}${abar(bar)}</div>`; }
+    body = `<div class="ugrid shopg trainl">${UNIT_UP_KEYS.map(k => { const lv = unitUpTier(S.unitUp, k), nd = lv < 2 ? unitUpDef(k, lv + 1) : null; return tile("upk", k, uk === k, spriteURL(k), UNITS[k].name, { pips: [lv, 2], lk: lv === 0 && ct < UNIT_TIER[k], price: nd && ct >= nd.tier ? nd.cost : null, tag: ownedCounts[k] ? ["d", `×${ownedCounts[k]}`] : null }); }).join("")}</div><div class="trainfoot">${det}${abar(bar)}</div>`; }
   if (tab === "deployment") body = deploymentTab();
   if (tab === "armoury") {
     const slots = [["weapon", "Weapon", "⚔"], ["armour", "Armour", "⛨"], ["charm", "Charm", "✦"], ["walls", "Bastion", "▦"], ["tower", "Tower", "➶"]];
@@ -64,7 +64,7 @@ function castleSheet() {
       if (!tr && k !== "weapon" && k !== "armour") return k === "walls" ? [["Castle HP", BAL.castleHp]] : k === "tower" ? [["Tower damage", 20], ["Tower range", "3 tiles"]] : [["Effect", "None yet"]];
       if (k === "weapon") return [["Soldier attack", `+${15 * tr}%`], ...(tr >= 3 ? [["Lifesteal", "10% of health removed"]] : [])];
       if (k === "armour") return [["Soldier health", `+${15 * tr}%`], ...(tr >= 2 ? [["Damage taken", `−${[0, 0, 10, 20][tr]}%`]] : [])];
-      if (k === "charm") return [["Move speed", "+15%"], ...(tr >= 2 ? [["Ability recharge", "20% faster"]] : []), ...(tr >= 3 ? [["Revive", "Twice as fast, full health"]] : [])];
+      if (k === "charm") return [["Hero move speed", "+15%"], ...(tr >= 2 ? [["Ability cooldowns", "20% shorter"]] : []), ...(tr >= 3 ? [["Revive", "Twice as fast, full health"]] : [])];
       if (k === "walls") return [["Castle HP", Math.round(BAL.castleHp * (1 + .25 * tr) * CASTLE_TIERS[ct - 1].hp)]];
       return [["Tower damage", Math.round(20 * [1, 1.5, 2][tr])], ["Tower range", tr >= 2 ? "3.6 tiles" : "3 tiles"]]; };
     const lines = L => L.map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join("");

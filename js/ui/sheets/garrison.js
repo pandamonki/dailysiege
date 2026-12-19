@@ -36,19 +36,23 @@ const unguard = id => { if (S.uorders && S.uorders[id] === "guard") delete S.uor
 // the Deployment tab: five rows, each holding the soldiers in that place: on the map, reserve, and the three waves
 function deploymentTab() {
   ensureGarrison();
-  const sel = sheet.tsel && findUnit(sheet.tsel) ? sheet.tsel : null, placed = S.owned.filter(o => placedAt(o.id)), reserve = S.owned.filter(o => !placedAt(o.id) && !inGarrison(o.id)), freeField = Math.max(0, S.slots - fieldCount());
+  const sel = sheet.tsel && findUnit(sheet.tsel) ? sheet.tsel : null, placed = S.owned.filter(o => placedAt(o.id)), reserve = S.owned.filter(o => !placedAt(o.id) && !inGarrison(o.id));
   const tile = o => { const ut = unitUpTier(S.unitUp, o.type); return `<button class="gr-t${sel === o.id ? " sel" : ""}" data-drag="${o.id}" data-act="tsel" data-v="${o.id}" aria-label="${UNITS[o.type].name}, ${waveStatus(o.id)[1]}"><img alt="" src="${spriteURL(o.type)}"><b>${UNITS[o.type].name}</b>${ut ? `<span class="gr-pp">${[1, 2].map(x => `<i class="${x <= ut ? "on" : ""}"></i>`).join("")}</span>` : ""}</button>`; };
   const ph = (act, text) => `<button class="gr-t gr-ph" data-act="${act}" ${dis()}><span>${text}</span></button>`;
+  // Reserve soldiers use supply but still need a place on the map. Never show a seventh place.
+  const vacancies = Array.from({ length: S.slots - placed.length }, (_, i) => ph("wdep", i < reserve.length ? "deploy" : "free")).join("");
   const row = (title, count, drop, body) => `<div class="gr-row" data-drop="${drop}"><div class="gr-rh"><b>${title}</b><small>${count}</small></div><div class="gr-r5">${body}</div></div>`;
   const guard = guardOf(), attackers = placed.filter(o => o.id !== guard);
   const gslot = guard ? tile(findUnit(guard)).replace('class="gr-t', 'class="gr-t guard').replace('"><img', '" data-drop="guard"><span class="gtag">🏰 Guard</span><img')
     : `<button class="gr-t gr-ph guard empty" data-act="wguard" data-drop="guard" ${dis()} aria-label="Castle guard slot"><span>🏰<br>guard</span></button>`;
   const su = sel ? findUnit(sel) : null;
-  return `<div class="gr-sum"><span><b>${fieldCount()}/${S.slots}</b>field</span><span class="y"><b>${garrisonCount()}/${garrisonCap()}</b>waves</span><span><b>${reserve.length}</b>reserve</span></div>
-    ${S.locked ? `<p class="muted gr-tip">Orders are sealed.</p>` : ""}
-    ${su ? `<div class="row" style="margin-bottom:8px"><button class="btn small" data-act="trainunit" data-v="${su.id}">Upgrades (${UNITS[su.type].name})</button><button class="btn small" data-act="usellask" data-v="${su.id}" ${dis()}>${isSameDayUnit(su) ? "Refund" : "Sell"} ${UNITS[su.type].name} · +${unitSellPrice(su)}g</button></div>` : ""}
+  return `<div class="gr-sum"><span><b>${placed.length}/${S.slots}</b>placed</span><span class="y"><b>${garrisonCount()}/${garrisonCap()}</b>waves</span><span><b>${reserve.length}</b>reserve</span></div>
+    <div class="gr-actions">${su ? `
+      <button class="btn small" data-act="trainunit" data-v="${su.id}" aria-label="Upgrades for ${UNITS[su.type].name}">Upgrades</button>
+      ${sel === guard ? `<button class="btn small" data-act="wdep" ${dis()}>Attack</button>` : ""}
+      <button class="btn small" data-act="usellask" data-v="${su.id}" ${dis()}>${isSameDayUnit(su) ? "Refund" : "Sell"} · +${unitSellPrice(su)}g</button>` : S.locked ? "Orders are sealed." : "Tap a soldier, then a slot. Hold to drag."}</div>
     <div class="gr-waves">
-      ${row("On the field", `${guard ? "1 guard · " : ""}${attackers.length} attack${attackers.length === 1 ? "s" : ""}`, "dep", gslot + attackers.map(tile).join("") + (freeField ? [...Array(freeField)].map(() => ph("wdep", "free")).join("") : ph("wdep", "deploy")))}
+      ${row("On the field", `${guard ? "1 guard · " : ""}${attackers.length} attack${attackers.length === 1 ? "s" : ""}`, "dep", gslot + attackers.map(tile).join("") + vacancies)}
       ${row("Reserve", `${reserve.length} waiting`, "res", reserve.map(tile).join("") + ph("wres", reserve.length ? "bench" : "empty"))}
       ${S.garrison.map(garrisonWaveHTML).join("")}</div>`;
 }
@@ -75,18 +79,37 @@ Object.assign(A, {
   let d = null, swallow = false;
   const clear = () => { document.querySelectorAll(".gr-hot").forEach(x => x.classList.remove("gr-hot")); };
   const under = e => { const g = d.ghost; if (g) g.style.visibility = "hidden"; const el = document.elementFromPoint(e.clientX, e.clientY); if (g) g.style.visibility = ""; return el && el.closest("[data-drop]"); };
-  const end = () => { if (d && d.ghost) d.ghost.remove(); if (d && d.el) d.el.classList.remove("gr-dragging"); clear(); d = null; };
-  document.addEventListener("pointerdown", e => { const t = e.target.closest("[data-drag]"); if (!t || e.target.closest(".gr-x") || (e.pointerType === "mouse" && e.button !== 0)) return; d = { id: t.dataset.drag, x: e.clientX, y: e.clientY, el: t, ghost: null, on: false }; });
-  document.addEventListener("pointermove", e => { if (!d) return;
+  // A normal swipe anywhere in the list should scroll. Only a deliberate hold takes over the touch.
+  const hold = e => { if (d && !d.timer && e.cancelable) e.preventDefault(); };
+  const end = () => {
+    if (!d) return;
+    clearTimeout(d.timer);
+    d.el.removeEventListener("touchmove", hold);
+    d.el.classList.remove("gr-dragging", "gr-held");
+    if (d.ghost) d.ghost.remove();
+    clear(); d = null;
+  };
+  document.addEventListener("pointerdown", e => {
+    const t = e.target.closest("[data-drag]");
+    if (!t || e.target.closest(".gr-x") || e.button !== 0 || !e.isPrimary) return;
+    end();
+    d = { id: t.dataset.drag, pointer: e.pointerId, x: e.clientX, y: e.clientY, el: t, ghost: null, on: false };
+    if (e.pointerType === "touch") {
+      d.timer = setTimeout(() => { d.timer = null; t.classList.add("gr-held"); }, 275);
+      t.addEventListener("touchmove", hold, { passive: false });
+    }
+  });
+  document.addEventListener("pointermove", e => { if (!d || d.pointer !== e.pointerId) return;
+    if (d.timer) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 8) end(); return; }
     if (!d.on) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return; d.on = true; d.ghost = d.el.cloneNode(true); d.ghost.classList.add("gr-ghost"); d.ghost.removeAttribute("data-act"); document.body.appendChild(d.ghost); d.el.classList.add("gr-dragging"); }
     d.ghost.style.left = e.clientX - 34 + "px"; d.ghost.style.top = e.clientY - 44 + "px"; clear(); const t = under(e); if (t) t.classList.add("gr-hot"); e.preventDefault(); }, { passive: false });
-  document.addEventListener("pointerup", e => { if (!d) return;
+  document.addEventListener("pointerup", e => { if (!d || d.pointer !== e.pointerId) return;
     if (d.on) { swallow = true; setTimeout(() => { swallow = false; }, 0); const t = under(e), id = d.id; end();
       if (S.locked) { toast("Draft new orders to change your army."); return; }
       if (t) { const [kind, w, j] = t.dataset.drop.split(":"); let err = null;
         if (kind === "guard") err = guardUnit(id); else if (kind === "dep") { err = deployUnit(id); if (!err) unguard(id); } else if (kind === "res") err = reserveUnit(id); else if (kind === "w") err = assignWave(id, +w, j != null ? +j : undefined);
         if (err) toast(err); sheet.tsel = id; render(true); }
     } else end(); });
-  document.addEventListener("pointercancel", end);
+  document.addEventListener("pointercancel", e => { if (d && d.pointer === e.pointerId) end(); });
   document.addEventListener("click", e => { if (swallow) { e.stopPropagation(); e.preventDefault(); } }, true);
 })();

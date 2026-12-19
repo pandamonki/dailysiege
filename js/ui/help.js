@@ -8,7 +8,8 @@ const HELP = {
     ["Selling", "Sell individual soldiers from the Deploy tab or the map unit strip (with confirmation). Your unit-type upgrades are kept."],
   ]],
   deployment: ["Deployment", [
-    ["Field & guard", "Up to 6 soldiers start on the map. The first slot is your castle guard, who stays home alongside the castle's free guard."],
+    ["Moving soldiers", "Swipe to scroll. Tap a soldier and then a destination, or hold a soldier to drag it."],
+    ["Field & guard", "Up to 6 soldiers start on the map, including the one you can assign to guard the castle. Select that guard and tap Attack to return them to the attacking force."],
     ["Waves", "Unlock up to 3 waves (60, 100, 150 gold), each adding 3 slots and a free Footman. Each wave leaves on its trigger or deadline (1:30, 3:00, 4:30), clears nearby enemies, then joins your Front."],
     ["Emergency rush", "Ticked waves rush out when your castle drops below 75%, 50%, or 25% health. Every wave waits at least 20 seconds after the last."],
   ]],

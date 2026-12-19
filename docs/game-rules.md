@@ -80,7 +80,9 @@ practice games always stamp all of them (`js/sim/plans.js`).
   - Powder Cart (340g): T1 Reinforced Kegs (220g, +60% HP, +25% move speed); T2 Black Powder Payload (340g, +40% castle blast, 3.2-tile radius, no friendly fire).
 - **Every soldier starts every battle at full health.** (Older text that says fallen soldiers come back at half health
   is out of date.)
-- One soldier on the Deploy tab's first field square is the castle guard and stays home.
+- In Army → Deploy, swipe to scroll. To move a soldier, hold and drag or tap the soldier and then a destination.
+  The field shows vacant places up to the six-soldier limit. A soldier assigned to guard counts toward that limit.
+  Select the guard and tap **Attack** to return them to the attacking force.
 - A Cleric has no attack: its stat shows how much it heals each pulse. Types: Footman, Bowman, Cleric, Raider, Knight, Battle Mage, Dwarven Sniper, and the siege engines Battering Ram,
   Powder Cart and Catapult (`js/config/units.js`). Mercenary groups can be hired by sealed bid from day 4.
 
@@ -115,7 +117,7 @@ practice games always stamp all of them (`js/sim/plans.js`).
   or at a castle with no enemies about. Healing Wave waits for an ally below 70% health. Teleport waits until the Mage is overwhelmed: 3+ enemies
   within 2 tiles, 20% of its health lost in 2 seconds, or below 40% health with an enemy close. There is no "Cast when" choice for skill-tree heroes (removed 26 Nov). The ultimate is still planned for a night with "Plan the ultimate for tonight".
 - A fallen hero respawns at its castle (up to twice a battle, scaling from 8.5s at level 1 up to a maximum of 20s), except in sudden death.
-- A hero can carry up to 6 items. Gear upgrades (weapon, armour, charm) last the week.
+- A hero can carry up to 6 items. Armoury upgrades last the week. Weapons and armour apply to soldiers, excluding carts, mercenaries and towers. Only the charm applies to the hero.
 - Since 22 Nov (`balV5`), all five classes use Hero armour and default to Hero damage. Skills that specify a type keep it,
   including the Rogue's pure poison. The matchup applies separately from the hero's armour percentage (see below).
 - Base attack is 28 for Warrior, 25 for Shaman, 30 for Rogue, 29 for Mage and 26 for Ranger.
