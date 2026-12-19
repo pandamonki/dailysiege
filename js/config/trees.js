@@ -256,7 +256,10 @@ const treeCanLearnBase = (tr, L) => treeFree(tr, L) >= 1 && ((tr && tr.base) | 0
 // the value of a node at a rank: nodeVal(cls, treeIndex, nodeIndex, valueIndex, rank)
 const nodeVals = (n, v2) => (v2 === 5 && n.w5 ? n.w5 : v2 && n.w ? n.w : n.v); // v2: false (first values), true (TREE_V2) or 5 (TREE_V5 over TREE_V2)
 const nodeVal = (cls, bi, i, vi, rank, v2 = treeV2Now()) => ext(nodeVals(treeNodeOf(cls, bi, i), v2)[vi], rank);
-const nodeDesc = (cls, bi, i, rank, v2 = treeV2Now()) => { const n = treeNodeOf(cls, bi, i), tx = typeof tuneV1Now === "function" && tuneV1Now() ? TALENT_X : 1; return (v2 === 5 && n.desc5 ? n.desc5 : n.desc).replace(/\{(\d)\}/g, (_, k) => { const a = nodeVals(n, v2)[+k]; if (!a) return "?"; const x = ext(a, Math.max(1, rank || 1)) * tx; return Number.isInteger(x) ? x : +x.toFixed(tx === 1 ? 2 : 1); }); }; // tx: the agency pass's stronger talents, shown as they fight
+// Value indices that are integer counts or unscaled cooldowns in the sim (not multiplied by TALENT_X, or rounded in sim)
+const NODE_DESC_RAW = { "Earthgrab Totem": [0], "Chain Lightning": [0], "Healing Wave": [1], "Vanish": [0] };
+const NODE_DESC_ROUND = { "Ward Totem": [0] };
+const nodeDesc = (cls, bi, i, rank, v2 = treeV2Now()) => { const n = treeNodeOf(cls, bi, i), tx = typeof tuneV1Now === "function" && tuneV1Now() ? TALENT_X : 1, raw = NODE_DESC_RAW[n.name], rnd = NODE_DESC_ROUND[n.name]; return (v2 === 5 && n.desc5 ? n.desc5 : n.desc).replace(/\{(\d)\}/g, (_, k) => { const vi = +k, a = nodeVals(n, v2)[vi]; if (!a) return "?"; const mul = raw && raw.includes(vi) ? 1 : tx; let x = ext(a, Math.max(1, rank || 1)) * mul; if (rnd && rnd.includes(vi)) x = Math.round(x); return Number.isInteger(x) ? x : +x.toFixed(mul === 1 ? 2 : 1); }); }; // tx: the agency pass's stronger talents, shown as they fight
 // spell animations for every active skill: the sim plays "v3_<class>_<tree>_<node>" through the usual SPELL_ART effects
 const treeSp = (cls, bi, i) => (bi === BASE_BI ? `v3_${cls}_base` : `v3_${cls}_${TREE_BKEY[bi]}_${TREE_NODE[i]}`);
 Object.keys(BASE_NODE).forEach(cls => { const n = BASE_NODE[cls]; SPELL_ART[treeSp(cls, BASE_BI, 0)] = { n: n.name, c: n.art[0], sym: n.art[1], fx: n.art[2], r: n.art[3], ...(n.art[4] ? { at: n.art[4] } : {}) }; });

@@ -78,8 +78,8 @@ function planActions(p, src) {
   if (p.t === "castle") { const nx = CASTLE_TIERS[ctNow()]; return [nx ? A4("castleup", null, null, "⬆", "Upgrade", lk || avail() < nx.cost, avail() < nx.cost ? `Upgrade to ${nx.name}: needs ${nx.cost} gold` : `Upgrade to ${nx.name} for ${nx.cost} gold`) : A4("opencastle", "keep", null, "⬆", "Max tier", true, "Fully upgraded"), A4("opencastle", "keep", null, UIIMG("base"), "Base", false, "Build and upgrade"), A4("opencastle", "recruit", null, UIIMG("army"), "Army", false, "Recruit and train")]; }
   if (p.t === "santa") return [];
   // defences: walls and towers stay where they stand (sell and rebuild to change them); traps can be moved. Selling takes a second tap.
-  const sellAs = (act, gold) => PSELL === p.id ? A4(act, p.id, null, "✓", `Sure? +${gold}g`, lk, `Sell it for ${gold} gold`) : A4("psell", p.id, null, "🪙", "Sell", lk, `Sell for ${gold} gold`);
-  if (p.t === "wall") return [sellAs("wsell", Math.floor(WALL_COST / 2))];
+  const sellAs = (act, gold, full) => PSELL === p.id ? A4(act, p.id, null, "✓", `Sure? +${gold}g`, lk, `${full ? "Refund" : "Sell"} it for ${gold} gold`) : A4("psell", p.id, null, "🪙", full ? "Refund" : "Sell", lk, `${full ? "Full refund" : "Sell"} for ${gold} gold`);
+  if (p.t === "wall") { const w = findWall(p.id), full = isSameDayWall(w), price = wallSellPrice(w); return [sellAs("wsell", price, full)]; }
   const tr = findTrap(p.id);
   if (tr && tr.type === "tower") { const up = TOWER_UP[towerKey(tr)]; return [A4("opencastle", "traps", p.id, "⬆", "Upgrade", false, up ? "Upgrade this tower" : "Fully upgraded: see its details"), sellAs("tsell", Math.floor(towerSpent(towerKey(tr)) / 2))]; }
   return [A4("move", p.id, null, "✥", "Move", lk, "Move"), sellAs("tsell", Math.floor(((TRAPS[tr && tr.type] || {}).cost || 0) / 2))];
