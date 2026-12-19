@@ -392,6 +392,7 @@ const PATCHES = [
       "Seal opens the relevant editor and brings you back to review your orders.",
     ],
     small: [
+      "Reset plan keeps earlier skills, items and rewards. In friends wars, reopening or resetting a draft no longer replaces the army that fought.",
       "Red wax buttons have short labels again. War details, schedules and wave counts appear on the parchment.",
       "Confirmation buttons have more space and stack on narrow screens. Longer reviews scroll above the buttons.",
       "Vampiric Fang has a shorter item description. Its healing is unchanged.",

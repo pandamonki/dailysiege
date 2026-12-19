@@ -20,6 +20,7 @@ function sellUnitSheet(id) {
 function resetPlanSheet() {
   return head(null, "Reset today's plan?", "Back to the start of this planning phase") + `<div class="body">
     <p>Revert all purchases, upgrades, skill points, placements, and orders made during today's planning phase?</p>
+    ${isLive() && S.sealedSnap ? "<p>Your last sealed orders still apply to the battle and carry over to tomorrow unless you seal again.</p>" : ""}
     <div class="decision-footer"><button class="btn" data-act="close">Cancel</button><button class="btn wax" data-act="resetplan" ${dis()}>Reset plan</button></div></div>`;
 }
 function trapSheet(id) {

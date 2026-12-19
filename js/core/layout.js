@@ -167,7 +167,7 @@ function remapSavedOrder(plan, oldCastle, oldN, newCastle, newN, newZone) {
   plan.mapN = newN;
 }
 function remapPlanningState(state, oldCastle, oldN, newCastle, newN, newZone) {
-  for (const st of [state, state.daySnap]) {
+  for (const st of [state, state.daySnap, state.sealedStart]) {
     if (!st?.place) continue;
     st.place = remapPlaceMap(st.place, st.walls, st.placeCastle || oldCastle, st.placeN || oldN, newCastle, newN, newZone);
     st.placeCastle = newCastle.slice();

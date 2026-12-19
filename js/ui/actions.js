@@ -119,18 +119,32 @@ const A = {
   usellask: id => { if (armyLocked() || !findUnit(id)) return; sheet = { type: "sellunit", id, prev: sheet && sheet.type !== "sellunit" ? sheet : null }; },
   usellno: () => { sheet = (sheet && sheet.prev) || null; },
   usell: id => { const u = findUnit(id); if (armyLocked() || !u) return; const full = isSameDayUnit(u), price = unitSellPrice(u); S.sells = (S.sells || 0) + 1; const k = placedAt(id); if (k) delete S.place[k]; unGarrison(id); if (S.uorders) delete S.uorders[id]; S.owned = S.owned.filter(x => x.id !== id); S.gold += price; const prev = sheet && sheet.prev; sheet = prev && prev.type === "castle" ? prev : (sheet && sheet.type === "castle" ? sheet : null); if (sheet && sheet.tsel === id) sheet.tsel = null; if (psel && psel.t === "unit" && psel.id === id) psel = null; toast(`${UNITS[u.type].name} ${full ? "refunded" : "sold"} for ${price}g.`); },
-  resetplanask: () => { if (!S || S.locked || !hasPlanChanges()) return; sheet = { type: "resetplan" }; },
+  resetplanask: () => {
+    if (!S || S.locked || !hasPlanChanges()) return;
+    sheet = { type: "resetplan", start: S.daySnap };
+  },
   resetplan: () => {
-    if (!S || S.locked || !S.daySnap || S.daySnap._tag !== planDayTag()) return;
-    const keep = {};
-    SNAP_SKIP.forEach(k => { if (S[k] !== undefined) keep[k] = S[k]; });
-    keep.sells = (S.sells || 0) + 1;
-    const restored = JSON.parse(JSON.stringify(S.daySnap)); delete restored._tag; delete restored._v;
-    Object.keys(S).forEach(k => delete S[k]);
-    Object.assign(S, restored, keep);
-    S.locked = false;
+    if (sheet?.type === "resetplan" && sheet.start !== S?.daySnap) {
+      sheet = null;
+      return toast("Your plan changed. Review it before resetting.");
+    }
+    if (!S || S.locked || !hasPlanChanges()) return;
+    if (isLive()) {
+      // A partial start must never erase progress from a completed battle.
+      // A full opening pack may legitimately have swapped an item for a gift.
+      const start = S.daySnap;
+      const previous = S.day !== S.week && (LIVE.battles[addDays(S.day, -1)]?.inputs?.plans?.find(p => p.pid === LIVE.uid)
+        || wPlanSource(LIVE, LIVE.players[LIVE.uid], S.day, false)?.plan);
+      if (!keepsBattleUpgrades(start, previous) ||
+          (start.items.length < ITEM_SLOTS && S.items.some(k => !itemBoughtToday(k) && !start.items.includes(k)))) {
+        sheet = null;
+        return toast("The saved start is missing earlier progress. Nothing was reset.");
+      }
+    }
+    if (liveReserved() && S.daySnap.gold < reserved(S.daySnap)) return toast("Reset would leave too little gold for your alliance dowry.");
+    restorePlan(S.daySnap);
     sanitizePlace(); ensureDip();
-    sel = null; psel = null; WALL_BUILD = null; sheet = null;
+    sel = null; psel = null; WALL_BUILD = null; PLACE_Q = []; sheet = null;
     if (isLive()) queueSave(true);
     toast("Plan reset to the start of today's planning phase.");
   },
@@ -148,7 +162,14 @@ const A = {
     if (!zoneSet.has(k) || (S.place[k] && S.place[k] !== v) || wallRefAt(r, c, v)) return toast("That tile isn't free.");
     const old = placedAt(v); if (old) delete S.place[old]; S.place[k] = v; sheet = null;
   },
-  cls: v => { if (v === S.cls) return; if (isLive()) { toast("Your hero is fixed for this war."); return; } S.cls = v; S.ranks = { a1: 0, a2: 0, a3: 0, ult: 0 }; S.tree = emptyTree(); S.picks = {}; toast(`${CLASSES[v].name} chosen. Skill points refunded.`); },
+  cls: v => {
+    if (v === S.cls) return;
+    if (isLive()) { toast("Your hero is fixed for this war."); return; }
+    S.cls = v; S.ranks = { a1: 0, a2: 0, a3: 0, ult: 0 }; S.tree = emptyTree(); S.picks = {};
+    // A new practice hero cannot inherit the previous class's skills on reset.
+    if (S.daySnap) Object.assign(S.daySnap, planSnapshot({ ranks: S.ranks, tree: S.tree, picks: S.picks }));
+    toast(`${CLASSES[v].name} chosen. Skill points refunded.`);
+  },
   rank: (_, k) => { if (canRank(k)) S.ranks[k] = (S.ranks[k] || 0) + 1; },
   choose: (v, k) => { S.picks[k] = v; },
   buy: k => {
@@ -201,7 +222,7 @@ const A = {
         Object.values(LASTP.mercs).forEach(h => { if (h.pid === "you") S.gold -= h.gold; });
       }
     }
-    S.ultArm = false; S.contract = null; S.bids = {}; S.itemBought = {}; S.gain = S.gold - startingGold;
+    S.ultArm = false; S.bless = null; S.contract = null; S.bids = {}; S.itemBought = {}; S.gain = S.gold - startingGold;
     { const mg = lvlV2Now() ? MIN_GAIN_V2 : MIN_GAIN, g = LASTP && LASTP.gain && LASTP.gain.you != null ? LASTP.gain.you : mg; S.lvl = Math.min(Math.max(MAX_HERO_LVL, heroMaxLvl(heroV3Now(), lvlV2Now())), (S.lvl || DAY) + Math.max(mg, g)); S.xp = (LASTP && LASTP.xp && LASTP.xp.you) || 0; } DAY++; pickReset(); S.locked = false; S.phase = "muster"; S.offers = Object.fromEntries(Object.entries(S.offers || {}).filter(([, o]) => o.day === DAY - 1)); S.replies = {}; S.owned.forEach(u => { u.hp = 1; });
     S.owned.forEach(u => { if (UNITS[u.type].cool) { if (placedAt(u.id)) { u.cool = UNITS[u.type].cool; delete S.place[placedAt(u.id)]; } else u.cool = Math.max(0, (u.cool || 0) - 1); } });
     LASTP = null;
@@ -228,7 +249,7 @@ const A = {
   spinroll: () => { if (sheet && sheet.type === "spin" && S.spin && !S.spin.rolled) sheet.stage = "spin"; },
   spinstop: () => { if (!sheet || sheet.type !== "spin" || !S.spin || S.spin.rolled) return; S.spin.rolled = true; sheet.t0 = Date.now(); setTimeout(() => { if (sheet && sheet.type === "spin") render(); }, REEL_SETTLE * 1000 + 60); }, // the reels slow and land; then redraw once so the item buttons work
   spinsel: v => { if (sheet && sheet.type === "spin" && S.spin && S.spin.offer.includes(v)) sheet.sel = v; },
-  spingold: () => { if (!spinGoldAvailable()) return; S.gold += SPIN_GOLD; if (S.daySnap && S.daySnap._tag === planDayTag()) S.daySnap.gold = (S.daySnap.gold || 0) + SPIN_GOLD; toast(`+${SPIN_GOLD} gold.`); endSpin(); },
+  spingold: () => { if (!spinGoldAvailable()) return; S.gold += SPIN_GOLD; for (const snap of planBackups()) snap.gold += SPIN_GOLD; toast(`+${SPIN_GOLD} gold.`); endSpin(); },
   wallbuy: v => { const n = Math.max(1, Math.min(+v || 1, wallLimit(ctNow()) - S.walls.length, Math.floor(avail() / WALL_COST))); if (S.walls.length >= wallLimit(ctNow()) || avail() < WALL_COST) return; const ids = [];
     for (let i = 0; i < n; i++) { S.gold -= WALL_COST; const id = "w" + idc++; S.walls.push({ id, dir: "h", boughtDay: planDayTag() }); ids.push(id); }
     sel = ids.shift(); PLACE_Q = ids; sheet = null; toast(n > 1 ? `${n} walls built. Tap a glowing tile for each one in turn.` : "Wall built. Tap a glowing tile to place it. Tap it afterwards to turn it."); },
@@ -287,6 +308,9 @@ const A = {
   dipgold: v => { ensureDip(); const cur = S.dipGold || 0, next = stepGold(cur, +v); if (next > avail()) { toast("Not enough free gold."); return; } S.dipGold = next; },
   dippropose: async (_, k) => { ensureDip(); const gold = Math.min(S.dipGold || 0, avail()), r = RIVALS.find(x => x.id === k); if (!r) return;
     if (isLive() && window.DS && DS.diplomacy) {
+      // Live promises stand even if this draft never replaces the sealed plan.
+      const standing = gold && standingStart();
+      if (standing && gold > standing.gold - reserved(standing)) return toast("Seal your changes before offering that much gold.");
       const res = await DS.diplomacy({ action: "propose", targetUid: k, gold });
       if (!res) return;
       S.dipGold = 0;
@@ -425,7 +449,7 @@ const A = {
   seal: () => { const issue = formationIssue(); if (issue) { toast(issue); return; } if (!targetsReady()) { toast("Pick at least one target first (Strategy)."); return; } sel = null; if (isLive()) return sealLiveOrders(); S.locked = true; noteSealed(); },
   unseal: () => { S.locked = false; },
   copy: () => { const txt = planJSON(); try { navigator.clipboard.writeText(txt).then(() => toast("Plan copied."), selectPlan); } catch (e) { selectPlan(); } },
-  reset: () => { if (isLive()) return; S = freshState(); ensureDip(); sel = null; sheet = null; toast("Back to the example setup."); },
+  reset: () => { if (isLive()) return; S = freshState(); sanitizePlace(); ensureDip(); ensureDaySnap(true); sel = null; sheet = null; toast("Back to the example setup."); },
   fbcompose: () => { if (!sheet || sheet.type !== "feedback") return; sheet.compose = !sheet.compose; },
   fbsubmit: async () => {
     if (!sheet || sheet.type !== "feedback" || !window.DS || typeof DS.addFeedback !== "function") return;

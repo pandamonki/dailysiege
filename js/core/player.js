@@ -21,7 +21,16 @@ const unitValue = u => UNITS[u.type].cost;
 const unitSellPrice = u => (isSameDayUnit(u) ? unitValue(u) : Math.floor(unitValue(u) * .25));
 const isSameDayWall = w => !!(w && ((w.boughtDay && w.boughtDay === planDayTag()) || (!w.boughtDay && curDayNo() === 1)));
 const wallSellPrice = w => (isSameDayWall(w) ? WALL_COST : Math.floor(WALL_COST / 2));
-const SNAP_SKIP = new Set(["daySnap", "sealedSnap", "locked", "paid", "gain", "ob", "sells", "spin", "spinSeen", "spinSeed", "invSeen", "partSeen", "mercSeen", "mercIntro", "twSeen", "pHist", "allyLog"]);
+// Only editable planning choices belong in a reset or a private copy of a seal.
+// Identity, progress, live diplomacy, history and save bookkeeping stay on S.
+const PLAN_FIELDS = [
+  "gold", "items", "itemBought", "shellAt", "gear", "castle", "defences", "unitUp",
+  "owned", "walls", "traps", "place", "placeCastle", "placeN", "garrison", "wavesOpen",
+  "tree", "ranks", "picks", "triggers", "ultArm", "bless",
+  "stance", "strategy", "prio", "gprio", "rules", "uorders", "lists", "tgtOk",
+  "offers", "replies", "terms", "pactAct", "pactWhen", "pactAll", "dipGold",
+  "contract", "bets", "bids",
+];
 // All sword transfers in one battle settle together. Trading one Rapier for another
 // keeps its slot. A new owner with a full inventory sells the oldest item.
 function settleRapierItems(items, uid, transfers) {
@@ -49,33 +58,50 @@ function paySantaGift(state, item) {
 }
 function planSnapshot(s) {
   const out = {};
-  Object.keys(s || {}).forEach(k => { if (!SNAP_SKIP.has(k)) out[k] = s[k]; });
+  for (const k of PLAN_FIELDS) if (s[k] !== undefined) out[k] = s[k];
   return JSON.parse(JSON.stringify(out));
 }
-function day1FreshSnap() {
-  const prev = S, ck = liveClock(), base = freshLiveState(ck);
-  base.cls = prev.cls || "warrior";
-  base.banner = prev.banner ? JSON.parse(JSON.stringify(prev.banner)) : defaultBanner();
-  base.ob = prev.ob || 0;
-  S = base;
-  try { sanitizePlace(); ensureDip(); } finally { S = prev; }
-  return Object.assign(planSnapshot(base), { _tag: planDayTag(), _v: 2 });
+function restorePlan(snap) {
+  const restored = planSnapshot(snap);
+  // The save guard needs to distinguish a deliberate rollback from a lost army.
+  if (S.owned?.length && !restored.owned.length) S.sells = (S.sells || 0) + 1;
+  for (const k of PLAN_FIELDS) {
+    if (Object.hasOwn(restored, k)) S[k] = restored[k];
+    else delete S[k];
+  }
+  S.pactAsk = null;
 }
 function ensureDaySnap(force) {
   if (!S || S.lobbyPrep) return;
   const tag = planDayTag();
-  if (typeof isLive === "function" && isLive() && typeof liveClock === "function" && liveClock().dayNo === 1 && typeof freshLiveState === "function") {
-    if (!force && S.daySnap && S.daySnap._tag === tag && S.daySnap._v === 2) return;
-    S.daySnap = day1FreshSnap();
-    return;
-  }
-  if (!force && S.daySnap && S.daySnap._tag === tag) return;
-  S.daySnap = Object.assign(planSnapshot(S), { _tag: tag });
+  if (!force && S.daySnap?._tag === tag) return;
+  // Capture the actual seat after map setup, even on the first day.
+  S.daySnap = { ...planSnapshot(S), _tag: tag };
+}
+function planBackups() {
+  const pending = typeof sealPending === "function" && sealPending() ? pendingSeal.start : null;
+  const tag = planDayTag();
+  return [S.daySnap, S.sealedStart, pending].filter(s => s && s._tag === tag);
+}
+// Firestore may return keys in a different order. Compare values without cloning
+// the whole army each time the map toolbar redraws.
+function samePlanValue(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every(k => samePlanValue(a[k], b[k]));
+}
+function validPlanSnapshot(snap, tag) {
+  return !!snap && snap._tag === tag && Number.isFinite(snap.gold) && Array.isArray(snap.owned) &&
+    Array.isArray(snap.items) && !!snap.place && TREE_BKEY.every(k => Array.isArray(snap.tree?.[k]));
 }
 function hasPlanChanges() {
-  if (!S || !S.daySnap || S.daySnap._tag !== planDayTag()) return false;
-  const a = planSnapshot(S), b = Object.assign({}, S.daySnap); delete b._tag; delete b._v;
-  return JSON.stringify(a) !== JSON.stringify(b);
+  if (!S || S.lobbyPrep || !validPlanSnapshot(S.daySnap, planDayTag())) return false;
+  if (isLive()) {
+    const ck = liveClock();
+    if (LIVE.readOnly || S.war !== (LIVE.config.war || 1) || S.week !== ck.week || S.day !== ck.planDay || sealPending()) return false;
+  }
+  return PLAN_FIELDS.some(k => !samePlanValue(S[k], S.daySnap[k]));
 }
 const unitStats = (u, upMap) => {
   const b = UNITS[u.type], g = (S && S.gear) || {}, ut = unitUpTier(upMap !== undefined ? upMap : (S && S.unitUp), u.type);

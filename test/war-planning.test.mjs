@@ -73,14 +73,32 @@ test("a new war keeps the registered class and banner, including when the dates 
   }
 });
 
-test("a refused seal keeps the prior saved plan and leaves the draft editable", async () => {
-  const g = phone({ ...base, startDate: first });
-  const prior = { sealed: true, targets: ["B"] }, messages = [];
+function planningPhone() {
+  const g = phone({ ...base, startDate: first, planDay: first });
   Object.assign(g.context, {
-    S: { war: 1, day: first, week: first, locked: false, sealedSnap: prior },
-    isLive: () => true, gameMode: "friends", clearTimeout, saveTimer: null,
+    document: { addEventListener() {} }, defaultPlace: () => ({ "1,1": "champ" }), pickReset() {},
+    RIVALS: [], WAR_VIEW: null, replay: null, saving: false, saveAgain: false, toast() {}, diagLog() {},
+    gameMode: "friends", clearTimeout, saveTimer: null, noteSealed() {}, render() {},
+  });
+  for (const file of ["net/roster", "net/session", "ui/sheets/council"]) g.run(readFileSync(new URL("../js/" + file + ".js", import.meta.url), "utf8"));
+  g.run("S = freshLiveState(liveClock()); ensureDip(); ensureDaySnap(true)");
+  const { LIVE } = g.context;
+  LIVE.players.A.plans = {};
+  LIVE.db.doc = () => ({ set({ state, plans }) {
+    LIVE.players.A.state = state;
+    Object.assign(LIVE.players.A.plans, plans);
+  } });
+  return g;
+}
+
+test("a refused seal keeps the prior saved plan and leaves the draft editable", async () => {
+  const g = planningPhone();
+  const prior = { sealed: true, targets: ["B"] }, messages = [];
+  const priorStart = { ...g.run("planSnapshot(S)"), _tag: first, gold: 180, items: ["boots"] };
+  Object.assign(g.context.S, { sealedSnap: prior, sealedStart: priorStart, gold: 70 });
+  Object.assign(g.context, {
     mySnapshot: () => ({ targets: ["C"], sealedPlan: prior }),
-    console: { warn() {} }, toast: msg => messages.push(msg), diagLog() {}, render() {},
+    console: { warn() {} }, toast: msg => messages.push(msg),
   });
   let attempted;
   g.context.LIVE.db.doc = () => ({
@@ -89,7 +107,6 @@ test("a refused seal keeps the prior saved plan and leaves the draft editable", 
       throw Object.assign(new Error("closed"), { code: "permission_denied" });
     },
   });
-  g.run(readFileSync(new URL("../js/net/session.js", import.meta.url), "utf8"));
   const pending = g.run("sealLiveOrders()");
   assert.equal(g.run("sealPending()"), true);
   assert.equal(g.context.S.locked, false);
@@ -97,37 +114,113 @@ test("a refused seal keeps the prior saved plan and leaves the draft editable", 
   assert.equal(attempted.day, first);
   assert.equal(attempted.doc.plans[first].targets[0], "C");
   assert.equal(attempted.doc.plans[first].sealedPlan, undefined);
+  assert.equal(attempted.doc.plans[first].sealedStart, undefined);
+  assert.equal(attempted.doc.state.sealedStart.gold, 70);
+  assert.equal(attempted.doc.state.sealedStart.sealedStart, undefined);
   assert.equal(g.run("sealPending()"), false);
   assert.equal(g.context.S.locked, false);
   assert.equal(g.context.S.sealedSnap, prior);
+  assert.equal(g.context.S.sealedStart, priorStart);
   assert.match(messages[0], /Couldn't seal/);
 });
 
 test("a delayed seal cannot confirm a later edit, or a different day's draft", async () => {
-  const g = phone({ ...base, startDate: first });
+  const g = planningPhone();
   let accept, sent;
   const saved = new Promise(resolve => { accept = resolve; });
-  const s = { war: 1, day: first, week: first, locked: false, targets: ["B"] };
-  Object.assign(g.context, {
-    S: s, isLive: () => true, gameMode: "friends", clearTimeout, saveTimer: null,
-    mySnapshot: () => ({ targets: s.targets }), toast() {}, diagLog() {}, render() {},
-  });
+  const s = Object.assign(g.context.S, { targets: ["B"], items: ["boots"] });
+  g.context.mySnapshot = () => ({ targets: s.targets });
   g.context.LIVE.db.doc = () => ({ set(doc) { sent = doc; return saved; } });
-  g.run(readFileSync(new URL("../js/net/session.js", import.meta.url), "utf8"));
   const pending = g.run("sealLiveOrders()");
   s.targets[0] = "C";
+  s.items.push("jerkin");
   accept();
   await pending;
   assert.equal(sent.plans[first].targets[0], "B");
   assert.equal(s.sealedSnap.targets[0], "B");
+  assert.deepEqual([...s.sealedStart.items], ["boots"]);
   assert.equal(s.targets[0], "C");
   assert.equal(s.locked, false);
   const second = g.run("sealLiveOrders()");
   s.day = "2026-12-20";
   s.sealedSnap = null;
+  s.sealedStart = null;
   await second;
   assert.equal(s.sealedSnap, null);
+  assert.equal(s.sealedStart, null);
   assert.equal(s.locked, false);
+});
+
+test("the latest accepted seal survives a reopened draft, reload, and a later missed seal", async () => {
+  const g = planningPhone(), { LIVE } = g.context;
+  await g.run("sealLiveOrders()");
+  g.run(`S.locked = false; S.gold = 45; S.castle = 2; S.tree.base = 1; S.gear.weapon = 1; S.items.push("boots");
+    S.owned.push({ type: "footman", id: "a" }); S.place["2,1"] = "a";`);
+  await g.run("sealLiveOrders()");
+  const saved = LIVE.players.A.state;
+  assert.equal(saved.sealedStart._tag, first);
+  assert.equal(saved.sealedStart.gold, 45);
+  assert.equal(saved.sealedStart.sealedStart, undefined);
+  // Reopen, clear today's purchases, then reload that draft without replacing the seal.
+  await g.run("S.locked = false; restorePlan(S.daySnap); writeMine(true)");
+  assert.equal(LIVE.players.A.state.owned.length, 0);
+  assert.equal(LIVE.players.A.plans[first].sealedPlan.sealed, true);
+  assert.equal(LIVE.players.A.plans[first].sealedStart, undefined);
+  g.context.S = null;
+  LIVE.config.planDay = "2026-12-20";
+  assert.equal(g.run("rollover()"), true);
+  const s = g.get("S");
+  assert.equal(s.gold, 45 + g.get("baseIncome(1) + CASTLE_INCOME[1]"));
+  assert.equal(s.tree.base, 1);
+  assert.equal(s.gear.weapon, 1);
+  assert.deepEqual([...s.items], ["boots"]);
+  assert.equal(s.owned[0].id, s.place["2,1"]);
+  assert.equal(s.castle, 2);
+  assert.ok(!s.sealedStart && !s.sealedSnap);
+  g.run("ensureDaySnap(true)");
+  const balance = s.gold;
+  s.items.length = 0;
+  s.gold += 100;
+  s.tree.b1[0] = 1;
+  await g.run("writeMine(true)");
+  LIVE.config.planDay = "2026-12-21";
+  assert.equal(g.run("rollover()"), true);
+  assert.deepEqual([...s.items], ["boots"]);
+  assert.equal(s.tree.base, 1);
+  assert.equal(s.tree.b1[0], 0);
+  assert.equal(s.gold, balance + g.get("baseIncome(2) + CASTLE_INCOME[1]"));
+});
+
+test("a player who never sealed keeps their latest draft when the day changes", () => {
+  const g = planningPhone(), { S, LIVE } = g.context;
+  S.items.push("boots");
+  S.gold = 200;
+  LIVE.players.A.plans[first] = { sealed: false, items: ["boots"] };
+  LIVE.config.planDay = "2026-12-20";
+  assert.equal(g.run("rollover()"), true);
+  assert.deepEqual([...S.items], ["boots"]);
+  assert.equal(S.gold, 200 + g.get("baseIncome(1)"));
+});
+
+test("late battle rewards survive the next seal and settle exactly once", async () => {
+  const g = planningPhone(), { S, LIVE } = g.context;
+  LIVE.config.planDay = "2026-12-20";
+  g.run("rollover(); ensureDaySnap(true)");
+  assert.equal(S.paid[first], 1);
+  const gold = S.gold;
+  await g.run("sealLiveOrders()");
+  S.locked = false;
+  S.gold -= 50;
+  LIVE.battles[first] = { week: first, day: 1, gold: { A: 70 }, rapiers: [{ from: "B", to: "A" }], santaKill: { pid: "A", item: "boots" } };
+  g.run("payDays(liveClock())");
+  assert.equal(S.paid[first], 2);
+  assert.equal(S.daySnap.gold, gold + 70);
+  assert.deepEqual([...S.daySnap.items], ["rapier", "boots"]);
+  LIVE.config.planDay = "2026-12-21";
+  g.run("rollover()");
+  assert.deepEqual([...S.items], ["rapier", "boots"]);
+  assert.equal(S.gold, gold + 70 + g.get("baseIncome(2)"));
+  assert.equal(g.run("payDays(liveClock())"), false);
 });
 
 test("repeated phone redraws move a local edit, the reset position and the last seal once", () => {
@@ -135,6 +228,7 @@ test("repeated phone redraws move a local edit, the reset position and the last 
   g.run(`
     S = { placeCastle: [8,15], placeN: 17, place: {"8,13":"champ","8,12":"A"},
       daySnap: {placeCastle: [8,15], placeN: 17, place: {"8,13":"champ"}},
+      sealedStart: {placeCastle: [8,15], placeN: 17, place: {"8,14":"champ"}},
       sealedSnap: {castle: [8,15], mapN: 17, pieces: [{kind:"champ",r:8,c:14}]}
     };
     const expanded = seatLayout(6, true);
@@ -146,6 +240,8 @@ test("repeated phone redraws move a local edit, the reset position and the last 
   const s = JSON.parse(JSON.stringify(g.get("S")));
   assert.deepEqual(s.place, { "3,9": "champ", "4,9": "A" });
   assert.deepEqual(s.daySnap.place, { "3,9": "champ" });
+  assert.deepEqual(s.sealedStart.place, { "2,9": "champ" });
+  assert.deepEqual(s.sealedStart.placeCastle, [1, 9]);
   assert.deepEqual(s.sealedSnap.pieces, [{ kind: "champ", r: 2, c: 9 }]);
   assert.deepEqual(s.sealedSnap.castle, [1, 9]);
 });

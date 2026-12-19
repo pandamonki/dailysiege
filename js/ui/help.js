@@ -73,7 +73,7 @@ const HELP = {
     ["Weekly ritual", "Choose one army-wide blessing to use once per war week, lasting a single battle."],
   ]],
   seal: ["Seal your orders", "Place your hero, fix formation problems and confirm eligible targets. Reserve soldiers sit out. Use each row’s button to make changes, then Back to review. Rehearse from the map before sealing. Press the seal and wait for confirmation."],
-  sealed: ["Orders sealed", "Choose Draft new orders to edit before lock. In a friends war your last seal stands until you seal again. Army and targets carry over. Bets, bids, contracts, rituals, ultimate plans and orders to leave or betray last one battle."],
+  sealed: ["Orders sealed", "Choose Draft new orders to edit before lock. In a friends war your last seal decides what fights and carries over to tomorrow. Resetting a draft leaves that seal in place. Bets, bids, contracts, rituals, ultimate plans and orders to leave or betray last one battle."],
   uorder: ["Unit orders", "Legacy battle setting. In current wars, placement on the map sets Guard vs Front."],
   rival: ["Rival castle", "Intel from yesterday's battle. Scout their army and hero from replays to plan your attack or alliance."],
   unit: ["Soldier", "Use Army → Deploy to place, swap or reserve soldiers. Select a soldier and open More for upgrades or resale. Soldiers bought today refund in full. Older soldiers sell for 25%."],
@@ -91,7 +91,7 @@ const HELP = {
   ]],
   bounties: ["Battle bounties", "Gold is awarded to whoever lands the killing blow on an enemy soldier, hero, or castle, plus top-3 leader bounties and centre hill bonuses."],
   day: ["The war", [
-    ["Seven battles", "Spend gold, place your army and seal before each deadline. Reset plan on the map undoes planning changes. Claimed gifts stay claimed."],
+    ["Seven battles", "Spend gold, place your army and seal before each deadline. Reset plan on the map undoes today's draft changes. You keep earlier skills, items, rewards and live alliances."],
     ["Auto-advance", "Hosts can turn this on during registration. The last human seal starts the battle, or it starts at the deadline if anyone is still planning. Against bots alone, your seal is enough. There is no cooldown between battles."],
     ["Seats", "Hosts can expand a war to 12 seats. Friends can replace bots at the war’s average hero level and gold earned so far."],
   ]],

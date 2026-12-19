@@ -3,8 +3,8 @@
 const mercOpen = () => !!S && (isLive() ? liveClock().dayNo : DAY) >= MERC_DAY;
 const mercDocOf = k => { if (isLive()) { const ck = liveClock(), b = LIVE.battles[addDays(ck.planDay, -k)]; return b && b.week === ck.week ? b : null; } const h = (S.mercHist || {})[DAY - k]; return h ? { mercs: h } : null; };
 const mercWait = id => mercCool(id, null, mercDocOf);
-const myBids = () => Object.entries(S.bids || {}).filter(([id, b]) => b.day === planDayKey() && MERCS[id]);
-const bidsReserved = () => myBids().reduce((a, [, b]) => a + b.gold, 0);
+const myBids = (state = S) => Object.entries(state.bids || {}).filter(([id, b]) => b.day === planDayKey() && MERCS[id]);
+const bidsReserved = (state = S) => myBids(state).reduce((a, [, b]) => a + b.gold, 0);
 const mercV2Now = () => (typeof isLive === "function" && isLive() ? mercV2For(liveClock().planDay) : true);
 const mercDayNo = () => (isLive() ? liveClock().dayNo : DAY);
 const mercToday = () => mercRoster(mercDayNo(), mercWait);
@@ -16,8 +16,8 @@ const mercSprites = m => Object.entries(m.units.reduce((a, t) => { a[t] = (a[t] 
 const mercTotal = (m, k) => m.units.reduce((a, t) => a + UNITS[t][k], 0);
 
 // ---- Tavern betting helpers ----
-function myBets() {
-  const today = planDayKey(), src = (S && S.bets) || {}, out = {};
+function myBets(state = S) {
+  const today = planDayKey(), src = state?.bets || {}, out = {};
   for (const m of BET_MARKET_KEYS) {
     const b = src[m];
     if (b && b.day === today && b.pid && b.gold >= BET_STEP) out[m] = b;
@@ -25,7 +25,7 @@ function myBets() {
   return out;
 }
 function myBetsCount() { return Object.keys(myBets()).length; }
-function betsReserved() { return Object.values(myBets()).reduce((a, b) => a + (b.gold || 0), 0); }
+function betsReserved(state = S) { return Object.values(myBets(state)).reduce((a, b) => a + (b.gold || 0), 0); }
 function betBoardData() {
   const rows = rankedRows();
   return rows.map(r => ({ ...r, n: rows.length }));

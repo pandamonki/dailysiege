@@ -42,33 +42,53 @@ function refreshLiveWorld() {
 }
 function payDays(ck) { // base pay once per day; spoils, catch-up, gold transfers and unit health once per battle, even if the result arrives late
   if (!S.paid) { S.paid = {}; for (let d = ck.week; d < S.day; d = addDays(d, 1)) { const b = LIVE.battles[d]; S.paid[d] = b && b.at < PAGE_T0 ? 2 : 1; } }
-  const g0 = S.gold;
-  const snap = S.daySnap && S.daySnap._tag === S.day ? S.daySnap : null;
-  let paidDirectly = 0;
+  // A late result belongs to every version of today's plan. Apply the same
+  // payout to each inventory independently (a full pack can earn extra gold).
+  const balances = [S, ...planBackups()];
   let changed = false;
   for (let d = ck.week; d < ck.planDay; d = addDays(d, 1)) {
     const st = S.paid[d] || 0, b = LIVE.battles[d];
     if (st === 2 || (!b && st === 1)) continue;
     const inc = incomeFor(LIVE.uid, ck.week, d);
-    S.gold += (st === 0 ? inc.base + inc.castle : 0) + inc.settlement;
-    if (b) {
-      const mine = b.units && b.units[LIVE.uid];
-      if (b.rapiers && b.rapiers.length) {
-        paidDirectly += payRapierTransfers(S, LIVE.uid, b.rapiers);
-        if (snap) payRapierTransfers(snap, LIVE.uid, b.rapiers);
+    const pay = (st === 0 ? inc.base + inc.castle : 0) + inc.settlement;
+    const mine = b?.units?.[LIVE.uid];
+    for (const state of balances) {
+      state.gold += pay;
+      if (!b) continue;
+      if (b.rapiers?.length) payRapierTransfers(state, LIVE.uid, b.rapiers);
+      if (b.santaKill?.pid === LIVE.uid && ITEMS[b.santaKill.item]) paySantaGift(state, b.santaKill.item);
+      for (const u of state.owned) {
+        u.hp = 1;
+        if (!UNITS[u.type].cool) continue;
+        if (mine?.[u.id] !== undefined) {
+          u.cool = UNITS[u.type].cool;
+          const tile = Object.keys(state.place).find(k => state.place[k] === u.id);
+          if (tile) delete state.place[tile];
+        } else u.cool = Math.max(0, (u.cool || 0) - 1);
       }
-      if (b.santaKill && b.santaKill.pid === LIVE.uid && b.santaKill.item && ITEMS[b.santaKill.item]) {
-        paidDirectly += paySantaGift(S, b.santaKill.item);
-        if (snap) paySantaGift(snap, b.santaKill.item);
-      }
-      S.owned.forEach(u => { u.hp = 1; });
-      S.owned.forEach(u => { if (UNITS[u.type].cool) { if (mine && mine[u.id] !== undefined) { u.cool = UNITS[u.type].cool; const k = placedAt(u.id); if (k) delete S.place[k]; } else u.cool = Math.max(0, (u.cool || 0) - 1); } });
-      S.paid[d] = 2;
-    } else S.paid[d] = 1;
+    }
+    S.paid[d] = b ? 2 : 1;
     changed = true;
   }
-  if (changed && snap) snap.gold = (snap.gold || 0) + (S.gold - g0 - paidDirectly);
   return changed;
+}
+// A player can sell items and units, but cannot unlearn a skill or sell
+// permanent upgrades from an earlier day. Stand-in heroes spend points automatically.
+function keepsBattleUpgrades(start, prior) {
+  if (!prior || prior.noOrders) return true;
+  if ((start.castle || 1) < (prior.castleTier || 1)) return false;
+  if (prior.tree && ((start.tree.base || 0) < (prior.tree.base || 0) ||
+      TREE_BKEY.some(k => prior.tree[k]?.some((n, i) => (start.tree[k][i] || 0) < n)))) return false;
+  return ["gear", "defences", "unitUp"].every(k =>
+    Object.entries(prior[k] || {}).every(([key, tier]) => (start[k]?.[key] || 0) >= tier));
+}
+function standingStart() {
+  if (validPlanSnapshot(S.sealedStart, S.day)) return S.sealedStart;
+  if (!S.sealedSnap && validPlanSnapshot(S.daySnap, S.day)) {
+    const prior = wPlanSource(LIVE, LIVE.players[LIVE.uid], S.day, false)?.plan;
+    if (prior?.sealed && keepsBattleUpgrades(S.daySnap, prior)) return S.daySnap;
+  }
+  return null;
 }
 function rollover() {
   const ck = liveClock();
@@ -86,10 +106,17 @@ function rollover() {
     LIVE_S = S;
     return true;
   }
-  if (S.day === ck.planDay) return false;
+  if (S.day === ck.planDay || sealPending()) return false;
+  // The battle runs the last seal, even after the player reopens or resets
+  // their draft. Carry its matching private inventory and balance into payout.
+  // With an earlier standing seal but none today, the day's opening position
+  // already includes prior payouts. A player who never sealed keeps the draft.
+  const prior = standingStart();
+  if (prior) restorePlan(prior);
+  S.sealedStart = null;
   const g0 = S.gold;
   payDays(ck);
-  S.ultArm = false; S.locked = false; S.sealedSnap = null; S.contract = null; S.offers = Object.fromEntries(Object.entries(S.offers || {}).filter(([, o]) => o.day === addDays(ck.planDay, -1))); S.replies = {}; S.bids = {}; S.bets = {}; S.itemBought = {}; S.livePacts = []; S.liveDip = []; S.phase = "muster"; Object.values(S.diplo).forEach(d => { d.clues = []; });
+  S.ultArm = false; S.bless = null; S.locked = false; S.sealedSnap = null; S.contract = null; S.offers = Object.fromEntries(Object.entries(S.offers || {}).filter(([, o]) => o.day === addDays(ck.planDay, -1))); S.replies = {}; S.bids = {}; S.bets = {}; S.itemBought = {}; S.livePacts = []; S.liveDip = []; S.phase = "muster"; Object.values(S.diplo).forEach(d => { d.clues = []; });
   S.gain = S.gold - g0; S.day = ck.planDay; S.pactAct = {}; S.pactWhen = {}; S.pactAll = null; S.pactAsk = null; pickReset();
   { const hs = heroState(LIVE.uid, ck.week, ck.planDay); S.lvl = hs.lvl; S.xp = hs.xp; }
   return true;
@@ -107,7 +134,7 @@ function holdingDayRollover() {
   if (gameMode !== "friends" || !isLive() || !S) return false;
   const ck = liveClock();
   if (S.war !== (LIVE.config.war || 1) || S.week !== ck.week || S.lobbyPrep || !(S.day < ck.planDay)) return false;
-  if (mode === "battle" || (sheet && (sheet.type === "daycurtain" || sheet.type === "report"))) return true;
+  if (sealPending() || mode === "battle" || (sheet && (sheet.type === "daycurtain" || sheet.type === "report"))) return true;
   return !!(unseenBattle() && (!sheet || AUTO_POPS.includes(sheet.type)));
 }
 function finishHeldRollover() {
@@ -218,12 +245,16 @@ async function sealLiveOrders() {
   clearTimeout(saveTimer); saveTimer = null;
   const snap = { ...mySnapshot(), sealed: true };
   delete snap.sealedPlan;
-  const request = pendingSeal = { state: S, day: ck.planDay };
+  // This copy includes reserves and purchase prices. It stays in private/state,
+  // never in the battle orders that other lords can read after the fight.
+  const start = { ...planSnapshot(S), _tag: ck.planDay };
+  const request = pendingSeal = { state: S, day: ck.planDay, start };
   const sealedSnap = JSON.parse(JSON.stringify(snap));
   const savedAt = Math.max((S.savedAt || 0) + 1, Date.now());
   try {
-    await sendPlan(ck, { ...S, locked: true, sealedSnap, savedAt }, sealedSnap);
-    if (pendingSeal !== request || !sealPending() || !isLive() || liveClock().planDay !== ck.planDay) return;
+    await sendPlan(ck, { ...S, locked: true, sealedSnap, sealedStart: start, savedAt }, sealedSnap);
+    if (pendingSeal !== request || !sealPending() || !isLive()) return;
+    S.sealedStart = start;
     const current = { ...mySnapshot(), sealed: true }; delete current.sealedPlan;
     S.sealedSnap = sealedSnap;
     S.savedAt = savedAt;
@@ -234,7 +265,12 @@ async function sealLiveOrders() {
     if (pendingSeal === request && sealPending()) toast("Couldn't seal your orders. Check the battle time and connection, then try again.");
     diagLog("seal-failed", e.code || e.message);
   } finally {
-    if (pendingSeal === request) { pendingSeal = null; if (isLive()) render(); }
+    if (pendingSeal === request) {
+      const advance = sealPending() && isLive() && liveClock().planDay !== ck.planDay;
+      pendingSeal = null;
+      if (advance) liveChanged();
+      else if (isLive()) render();
+    }
   }
 }
 async function writeMine(full) {
@@ -297,12 +333,12 @@ function liveChanged() {
         // The private document and the new roster can arrive in either order.
         // Keep local edits and remap once the new layout is actually active.
         S.mapRev = sv.mapRev;
-        if (S.daySnap) S.daySnap.mapRev = sv.mapRev;
       }
       resolveBattles();
       if (!holdingDayRollover()) {
-        const rolled = rollover(); if (!rolled && S.day === liveClock().planDay && payDays(liveClock())) { const hs = heroState(LIVE.uid, liveClock().week, liveClock().planDay); queueSave(true); }
-        if (S.day === liveClock().planDay) { const hs2 = heroState(LIVE.uid, liveClock().week, liveClock().planDay); if (S.lvl !== hs2.lvl || S.xp !== hs2.xp) { S.lvl = hs2.lvl; S.xp = hs2.xp; if (S.daySnap && S.daySnap._tag === S.day) { S.daySnap.lvl = S.lvl; S.daySnap.xp = S.xp; } queueSave(true); } }
+        const rolled = rollover();
+        if (!rolled && S.day === liveClock().planDay && payDays(liveClock())) queueSave(true);
+        if (S.day === liveClock().planDay) { const hs2 = heroState(LIVE.uid, liveClock().week, liveClock().planDay); if (S.lvl !== hs2.lvl || S.xp !== hs2.xp) { S.lvl = hs2.lvl; S.xp = hs2.xp; queueSave(true); } }
         refreshLiveWorld(); sanitizePlace(); ensureDaySnap(rolled || S.day !== before); if (S.day !== before) queueSave(true);
       } }
     const newest = unseenBattle();

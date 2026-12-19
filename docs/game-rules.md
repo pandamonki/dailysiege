@@ -49,7 +49,9 @@ practice games always stamp all of them (`js/sim/plans.js`).
   so a human playing against bots can play all seven battles in one sitting.
 - Each day keeps its scheduled deadline even if earlier battles started early. If anyone is still planning, the
   server fights at that deadline. Saving a reopened draft pauses auto-advance until the player seals again.
-  The last sealed orders still count at the deadline.
+  The last sealed orders still count at the deadline. The next day starts with the army, reserves, hero skills,
+  items, upgrades and unspent gold from that seal, even if you reset the reopened draft. If the seal was from
+  an earlier day, you keep all intervening payouts and rewards. A draft you never seal cannot replace a seal.
 - Your registered hero class and banner hold even if you miss the start of the war. If you miss a later day, the last sealed army
   and targets carry over. If you have never sealed, the deadline uses your latest draft.
   Wagers, bids, contracts, rituals, planned ultimates and orders to leave or betray an alliance last one battle.
@@ -104,7 +106,7 @@ practice games always stamp all of them (`js/sim/plans.js`).
 - Starting gold of 400 on day 1; base pay of 280 gold after day 1, growing 40 a day (280, 320, 360, 400, 440, 480); castle tiers add 90 (Fortress) or 170 (Citadel) a day
   (`js/config/balance.js`). Kill spoils, Santa bounties, contracts, dowries and the bottom-of-the-board catch-up (175–375 gold) come on top.
 - **Santa on the Hill (seasonal event):** Neutral boss guarding the central hill every battle (`SANTA_BOSS` in `js/config/balance.js`; HP `600 + 210 × day`, ATK `16 + 8 × day`). The lord who lands the killing blow earns `60 + 30 × day` gold plus a deterministic random hero item (Tier 1 on Days 1–2, Tier 2 on Days 3–5, Tier 3 on Days 6–7, or its gold value if all 6 slots are full). Paired with the reversible `FESTIVE_MAP` winter map/trees and `FESTIVE_HATS` hero hats visuals.
-- **Same-day refunds and Reset plan:** Soldiers, items, and walls bought during the current planning phase refund for 100% of their purchase price (older soldiers sell for 25%; older items and walls sell for 50%). A **Reset plan** button on the bottom right of the map reverts all unsealed planning-phase changes (purchases, upgrades, skill points, placements, and orders) back to the start of the current planning phase.
+- **Same-day refunds and Reset plan:** Soldiers, items, and walls bought during the current planning phase refund for 100% of their purchase price (older soldiers sell for 25%; older items and walls sell for 50%). **Reset plan** on the map undoes today's draft purchases, sales, upgrades, skill choices, placements and orders. It keeps earlier progress, rewards, banner edits and live alliances. Seal again to replace any standing orders.
 - Gift swaps use the same sale prices as the shop. Reset plan keeps a claimed gift and any sale of an older item needed
   for the gift. It never refunds a same-day purchase twice. If all six slots are full or you own every item on
   offer, you can take 60 gold instead.

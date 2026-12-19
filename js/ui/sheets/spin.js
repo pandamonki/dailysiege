@@ -45,19 +45,20 @@ function spinCheck() {
   return true;
 }
 function endSpin() { S.spin = null; sheet = (sheet && sheet.back) || null; }
-// Claiming a gift is permanent. Preserve only the sale that makes room in the
-// starting inventory. Today's purchases and their refunds both disappear on reset.
+// A claimed gift survives both a manual reset and an abandoned draft.
+// Only refund a sale if that version of the inventory held the sold item.
 function keepGiftOnReset(gift, replaced) {
-  const snap = S.daySnap;
-  if (!snap || snap._tag !== planDayTag()) return;
-  const items = snap.items || (snap.items = []);
-  if (items.includes(gift)) return;
-  const sold = items.includes(replaced) ? replaced : items.length >= ITEM_SLOTS && items.find(k => !S.items.includes(k));
-  if (sold) {
-    items.splice(items.indexOf(sold), 1);
-    snap.gold += Math.floor(itemCost(sold) / 2);
+  for (const snap of planBackups()) {
+    const items = snap.items;
+    if (items.includes(gift)) continue;
+    const sold = items.includes(replaced) ? replaced : items.length >= ITEM_SLOTS && items.find(k => !S.items.includes(k));
+    if (sold) {
+      items.splice(items.indexOf(sold), 1);
+      snap.gold += itemRefund(sold, snap);
+      if (snap.itemBought) delete snap.itemBought[sold];
+    }
+    items.push(gift);
   }
-  items.push(gift);
 }
 
 const REEL_N = 24, REEL_PX = 52, REEL_SETTLE = 3.7; // images on each reel, the height of one, and the seconds before everything has stopped

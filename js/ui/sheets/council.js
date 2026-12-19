@@ -133,7 +133,7 @@ const liveReserved = () => { const me = isLive() ? LIVE.uid : "you";
   const fromProps = openLiveProposals().filter(p => p.createdBy === me).reduce((a, p) => a + (p.gold || 0), 0);
   const fromPacts = livePactsNow().reduce((a, p) => a + (p.transfers || []).filter(t => t.from === me).reduce((b, t) => b + (t.gold || 0), 0), 0);
   return fromProps + fromPacts; };
-const reserved = () => Object.values((S && S.offers) || {}).reduce((a, o) => a + (o.gold || 0), 0) + liveReserved() + (typeof bidsReserved === "function" ? bidsReserved() : 0) + (typeof betsReserved === "function" ? betsReserved() : 0);
+const reserved = (state = S) => Object.values(state?.offers || {}).reduce((a, o) => a + (o.gold || 0), 0) + liveReserved() + (typeof bidsReserved === "function" ? bidsReserved(state) : 0) + (typeof betsReserved === "function" ? betsReserved(state) : 0);
 const avail = () => S.gold - reserved();
 const bucketOf = id => (S.lists.hostile.includes(id) ? "hostile" : (S.offers[id] || carriedPartners().includes(id)) ? "ally" : "neutral");
 function rivalSheet(id) {

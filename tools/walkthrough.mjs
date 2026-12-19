@@ -432,6 +432,22 @@ for (const name of engines) {
     await tap('#sheet [data-act="resetplan"]');
     const after = await js(() => ({ gold: S.gold, n: S.owned.length, disabled: document.getElementById("resetplanbtn").disabled }));
     if (after.gold !== before.gold || after.n !== before.n || !after.disabled) throw new Error(`Reset plan failed: ${JSON.stringify(after)} vs ${JSON.stringify(before)}`); });
+  await step("Reset plan keeps previously learned skills, items and banner edits", async () => {
+    const ok = await js(() => {
+      const keep = S;
+      try {
+        S = newPlayerState(); S.ob = 0; S.gold = 800; S.tree.base = 1; S.items = ["boots"];
+        ensureDip(); sanitizePlace(); ensureDaySnap(true);
+        S.savedAt = 777; S.banner.tv = "Hold the line";
+        if (hasPlanChanges()) return false;
+        A.isell("boots"); A.ibuy("jerkin"); S.tree.base = 2;
+        A.resetplanask(); A.resetplan();
+        return S.gold === 800 && S.items.join() === "boots" && S.tree.base === 1 &&
+          S.banner.tv === "Hold the line" && S.savedAt === 777 && !hasPlanChanges();
+      } finally { S = keep; sheet = null; render(); }
+    });
+    if (!ok) throw new Error("Reset plan changed an earlier skill, item or unrelated setting");
+  });
   await step("a same-day gift swap can be reset twice without minting gold", async () => {
     const ok = await js(() => {
       const keep = S;

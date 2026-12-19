@@ -122,6 +122,43 @@ test("a seal made during late settlement receives the missing Rapier without cha
   assert.deepEqual(plain(mine(build(w, D2)).items), []);
 });
 
+test("reset after a reload undoes only today's draft, leaving earlier skills, items and live changes intact", () => {
+  const game = practice();
+  game.run(`sanitizePlace(); S.tree.base = 1; S.items = ["boots"]; ensureDaySnap(true);
+    S.savedAt = 500; S.banner.tv = "Hold the line"; S.xp = 30; S.lvl = 3;
+    S.liveDip = [{ id: "accepted" }]; S.pairs = ["p1|you"]; S.mercHist = { 4: ["company"] };`);
+  assert.equal(game.get("hasPlanChanges()"), false);
+  game.run(`A.ibuy("jerkin"); S.tree.b1[0]++; S.place = {};
+    S = JSON.parse(JSON.stringify(S)); A.resetplanask();`);
+  assert.equal(game.get("sheet.type"), "resetplan");
+  game.run("A.resetplan(); A.resetplan()");
+  assert.deepEqual(plain(game.get("S.items")), ["boots"]);
+  assert.equal(game.get("S.gold"), 1400);
+  assert.equal(game.get("S.tree.base"), 1);
+  assert.equal(game.get("S.tree.b1[0]"), 0);
+  assert.equal(game.get('Object.values(S.place).includes("champ")'), true);
+  assert.deepEqual(plain(game.get("[S.savedAt, S.banner.tv, S.xp, S.lvl, S.liveDip[0].id, S.pairs[0], S.mercHist[4][0]]")),
+    [500, "Hold the line", 30, 3, "accepted", "p1|you", "company"]);
+  assert.equal(game.get("hasPlanChanges()"), false);
+});
+
+test("a stale confirmation or incomplete snapshot cannot roll back another plan", () => {
+  const game = practice();
+  game.run(`ensureDaySnap(true); A.ibuy("boots"); A.resetplanask(); ensureDaySnap(true);
+    A.ibuy("jerkin"); A.resetplan();`);
+  assert.deepEqual(plain(game.get("S.items")), ["boots", "jerkin"]);
+  game.run("delete S.daySnap.tree; A.resetplan()");
+  assert.deepEqual(plain(game.get("S.items")), ["boots", "jerkin"]);
+});
+
+test("changing practice heroes cannot restore the old hero's skills on reset", () => {
+  const game = practice();
+  game.run(`S.tree.base = 1; ensureDaySnap(true); A.cls("rogue"); A.ibuy("boots"); A.resetplan()`);
+  assert.equal(game.get("S.cls"), "rogue");
+  assert.equal(game.get("treeSpentAll(S.tree)"), 0);
+  assert.deepEqual(plain(game.get("S.items")), []);
+});
+
 test("a gift replacement refunds a new purchase once and an older item at half price through reload and reset", () => {
   for (const boughtToday of [true, false]) {
     const game = practice();
@@ -131,10 +168,13 @@ test("a gift replacement refunds a new purchase once and an older item at half p
     if (boughtToday) game.run('A.ibuy("rapier")');
     const price = game.get('itemCost("rapier")');
     assert.equal(game.get('itemRefund("rapier")'), boughtToday ? price : Math.floor(price / 2));
+    game.run("S.sealedStart = { ...planSnapshot(S), _tag: planDayTag() }");
     game.run('sheet = {type: "spin"}; const gift = S.spin.offer[0]; A.spinpick(gift); A.spinrep("rapier")');
     const expected = 1400 + (boughtToday ? 0 : Math.floor(price / 2));
     for (let i = 0; i < 3; i++) {
       assert.equal(game.get("S.gold"), expected);
+      assert.equal(game.get("S.sealedStart.gold"), expected);
+      assert.deepEqual(plain(game.get("S.sealedStart.items")), plain(game.get("S.items")));
       assert.equal(game.get('S.items.length === 6 && S.items.includes(gift) && !S.items.includes("rapier")'), true);
       game.run("S = JSON.parse(JSON.stringify(S)); A.resetplan()");
     }
