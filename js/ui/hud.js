@@ -48,7 +48,7 @@ function renderTop() {
 }
 function dailyPlanStrip() {
   if (!S || (isLive() && LIVE.readOnly)) return "";
-  if (S.locked) return `<div class="plan-strip locked"><span class="ps-ok">✓ Orders sealed · battle in ${countdown()}</span></div>`;
+  if (S.locked) return `<div class="plan-strip locked"><span class="ps-ok">✓ Orders sealed · ${autoStartOn() ? "deadline" : "battle"} in ${countdown()}</span></div>`;
   const pills = [];
   const un = typeof unplaced === "function" ? unplaced().length : 0;
   const fp = freePts();
@@ -56,12 +56,12 @@ function dailyPlanStrip() {
   if (fp) pills.push(`<button class="ps-pill gold" data-act="openhero">${fp} skill pt${fp === 1 ? "" : "s"}</button>`);
   try { if (cxOpen()) pills.push(`<button class="ps-pill gold" data-act="opentoday">Contract</button>`); } catch (e) {}
   try { if (!targetsReady()) pills.push(`<button class="ps-pill hot" data-act="sealgo" data-v="strategy">Targets</button>`); } catch (e) {}
-  if (!pills.length) return `<div class="plan-strip ready"><span class="ps-ok">✓ Ready for tonight's siege</span></div>`;
+  if (!pills.length) return `<div class="plan-strip ready"><span class="ps-ok">✓ ${autoStartOn() ? "Ready to seal your orders" : "Ready for tonight's siege"}</span></div>`;
   return `<div class="plan-strip"><span class="ps-lbl">Today</span><div class="ps-list">${pills.join("")}</div></div>`;
 }
 function renderCommands() {
   const rehearse = `<button class="sealbar rehearse" data-act="battle"><b>REHEARSE</b><small>test battle</small></button>`;
-  const seal = `<button class="sealbar ${S.locked ? "sealed" : "wax"}" data-act="open" data-v="seal"><b>${S.locked ? "ORDERS SEALED ✓" : S.sealedSnap && isLive() ? "SEAL NEW ORDERS" : "SEAL ORDERS"}</b><small>${S.locked ? "tap to review" : S.sealedSnap && isLive() ? "previous orders still stand" : countdown()}</small></button>`;
+  const seal = `<button class="sealbar ${S.locked ? "sealed" : "wax"}" data-act="open" data-v="seal"><b>${S.locked ? "ORDERS SEALED ✓" : S.sealedSnap && isLive() ? "SEAL NEW ORDERS" : "SEAL ORDERS"}</b><small>${S.locked ? "tap to review" : S.sealedSnap && isLive() ? "previous orders still stand" : autoStartOn() ? `Auto-advance · ${countdown()} left` : countdown()}</small></button>`;
   const nb = (act, v, ico, label, extra = "") => `<button class="nb2" data-act="${act}" ${v != null ? `data-v="${v}"` : ""}><span class="ni">${ico}</span><span>${label}${extra}</span></button>`;
   document.getElementById("cmdbar").innerHTML =
     `<div class="dock-shell">${dailyPlanStrip()}<div class="dock-nav">` +
@@ -111,7 +111,8 @@ function renderHint() {
   const h = document.getElementById("hint");
   if (isLive() && LIVE.readOnly) h.innerHTML = "Read-only view of this war.";
   else if (skippedNote()) h.innerHTML = skippedNote();
-  else if (battlePending()) h.innerHTML = `Last night's battle is being fought… results arrive within a few minutes.${window.DS && DS.isHost() ? ` <button data-act="dsresolve">Resolve now</button>` : ""}`;
+  else if (battlePending()) h.innerHTML = `The battle is being fought… results arrive within a few minutes.${window.DS && DS.isHost() ? ` <button data-act="dsresolve">Resolve now</button>` : ""}`;
+  else if (S.locked && autoStartOn()) h.textContent = autoStartNote(LIVE.config);
   else if (S.locked) h.innerHTML = isLive() ? `Orders sealed. The battle is fought at ${lockLabel(LIVE.config)}.` : "Orders sealed. The battle plays out at dusk.";
   else if (WALL_BUILD) h.innerHTML = `Building walls: tap a glowing tile (${WALL_COST}g each, ${S.walls.length} of ${wallLimit(ctNow())}) <button data-act="wturn">Turn ${WALL_BUILD.dir === "h" ? "│" : "─"}</button> <button data-act="wdone">Done</button>`;
   else if (sel) h.innerHTML = `Place <b>${esc(pieceName(sel))}</b> on a glowing tile <button data-act="cancel">Cancel</button>`;

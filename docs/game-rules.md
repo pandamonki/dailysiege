@@ -43,6 +43,12 @@ practice games always stamp all of them (`js/sim/plans.js`).
 - Hosts can delete a war (everything in it, for everyone) and, on the Your wars page, press "Clean up broken wars": it removes leftover wars they host that have no host membership and no battles (for example one that came back half-empty after a delete), and drops dead entries from their war list. Real wars are never touched. While a war is being deleted, the deleting device stops saving into it.
 - The host can change the registration deadline, including starting early. Once play starts, the server fixes Day 1.
   Moving the battle hour later cannot reopen a day already fought. A player appears sealed only after the order for that day has saved.
+- **Auto-advance when everyone seals** is off by default for new hosted games. The host can choose it when creating the war
+  or change it in the Muster Hall while registration is open. The setting carries over when the same group starts a new war.
+  Each battle starts as soon as all human players fighting that day have saved sealed orders. Bots count as opponents and
+  never delay the battle, so one person playing against bots can play all seven battles in one sitting.
+  There is no cooldown. Each day keeps its original scheduled deadline if anyone is still planning.
+  Saving a reopened draft pauses auto-advance until you seal again. The last sealed copy still stands at the deadline.
 - Your registered hero class and banner hold even if you miss the start of the war. If you miss a later day, the last sealed army
   and targets carry over. A reopened draft leaves the sealed copy in effect. If you have never sealed, the lock uses your latest draft.
   Wagers, bids, contracts, rituals, planned ultimates and orders to leave or betray an alliance last one battle.

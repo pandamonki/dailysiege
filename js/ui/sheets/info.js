@@ -156,10 +156,13 @@ function dayCurtainSheet(id) {
       <button class="btn" data-act="dayrep" data-v="${id}">Skip to scoreboard</button>
     </div></div>`;
 }
+function firstBattleNote() {
+  return "No battle has been fought yet. " + (autoStartOn() ? autoStartNote(LIVE.config) : "The first battle plays at " + lockLabel(LIVE.config) + ".");
+}
 function reportSheet(id) {
   id = id || (isLive() ? latestBattleKey() : (LASTP ? "practice" : null));
   const d = id && reportData(id);
-  if (!d) return head(null, "Battle report", "Nothing yet") + `<div class="body"><p class="muted">${isLive() ? "No battle has been fought yet. The first one is at " + lockLabel(LIVE.config) + "." : "Fight a practice battle first (Orders → Seal Orders → Fight)."}</p></div>`;
+  if (!d) return head(null, "Battle report", "Nothing yet") + `<div class="body"><p class="muted">${isLive() ? firstBattleNote() : "Fight a practice battle first (Orders → Seal Orders → Fight)."}</p></div>`;
   const me = isLive() ? LIVE.uid : "you", mine = d.results.find(r => r.pid === me), ord = n => n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th");
   const nm = pid => pid === me ? (isLive() ? MY_NAME : "You") : (isLive() ? nameOf(pid) : ((d.names && d.names[pid]) || (RIVALS.find(r => r.id === pid) || {}).name || "Someone"));
   if (sheet.insp && d.plans) return lordSheet(d, sheet.insp, nm);
@@ -367,6 +370,10 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.43.1 · Auto-advance", date: "19 Dec", size: "small",
+    small: [
+      "Hosts can turn on auto-advance during registration. Each battle starts as soon as every human player seals, even if you’re playing alone against bots. The usual deadline still applies if someone is planning.",
+    ] },
   { v: "v1.43 · Orders, combat and battle reports", date: "19 Dec", size: "large",
     large: [
       "Seals wait for a successful save. Moving the battle time or starting early keeps everyone on the right day.",
@@ -735,10 +742,10 @@ function daySheet() {
   const track = `<div class="daytrack">${[1, 2, 3, 4, 5, 6, 7].map(d => `<span class="dt${d < DAY ? " done" : d === DAY ? " now" : ""}"><b>${d}</b><small>${d === 7 ? "Final" : "Day"}</small></span>`).join("")}</div>`;
   const repCard = lastD && mine
     ? `<div class="sec tight"><h3>Last battle · Day ${lastD.day}</h3><div class="rsum"><b>${mine.place === 1 ? (lastD.team ? "Victory, together" : "Victory") : ord(mine.place) + " of " + lastD.results.length}</b><span>${mine.points} pts · <i class="coin"></i> ${signedGold(lastD.gold[me] ?? mine.gold ?? 0)}g</span></div><div class="row"><button class="btn small wood" data-act="rep">Open full report</button><button class="btn small" data-act="rwatch" data-v="${lastId}">Watch replay</button></div></div>`
-    : `<div class="sec tight"><h3>Battle chronicle</h3><p class="muted">${isLive() ? "No battle has been fought yet. The first battle plays at " + lockLabel(LIVE.config) + "." : "No practice battle fought yet. Seal your orders to fight tonight's battle."}</p></div>`;
+    : `<div class="sec tight"><h3>Battle chronicle</h3><p class="muted">${isLive() ? firstBattleNote() : "No practice battle fought yet. Seal your orders to fight tonight's battle."}</p></div>`;
   const tw = typeof twistStripHTML === "function" && contractsOn() ? `<div class="sec tight"><h3>Today's twist</h3>${twistStripHTML()}</div>` : "";
   return head(null, `Day ${DAY} of 7`, "War chronicle & battle countdown") + `<div class="body">
-    <div class="sec tight"><h3>War progress</h3>${track}<div class="stats"><div class="stat"><b>⏳ ${left}</b><span>until orders lock${isLive() ? ` (${lockLabel(LIVE.config)})` : ""}</span></div><div class="stat"><b>${S.locked ? "✓ Sealed" : "Not sealed"}</b><span>${S.locked ? "orders locked in" : "seal before lock"}</span></div></div></div>
+    <div class="sec tight"><h3>War progress</h3>${track}<div class="stats"><div class="stat"><b>⏳ ${left}</b><span>${autoStartOn() ? "until deadline" : "until orders lock"}${isLive() ? ` (${lockLabel(LIVE.config)})` : ""}</span></div><div class="stat"><b>${S.locked ? "✓ Sealed" : "Not sealed"}</b><span>${S.locked ? "orders locked in" : "seal before lock"}</span></div></div>${autoStartOn() && mine ? `<p class="muted">${autoStartNote(LIVE.config)}</p>` : ""}</div>
     ${tw}
     ${repCard}
     ${testSkipHTML()}

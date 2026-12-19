@@ -518,6 +518,43 @@ for (const name of engines) {
     });
     if (!ok) throw new Error("watching the battle used the wrong map or changed orders");
   });
+  await step("hosts can opt into auto-advance and players see the warning before sealing", async () => {
+    // Use the in-memory database for this last step. The server tests cover fighting the battle.
+    await js(() => {
+      Object.assign(LIVE, { db: { ...sandboxDb({}).db, serverBattles: true }, uid: "you", isOwner: true,
+        config: null, configLoaded: true, players: {}, playersLoaded: true, battles: {} });
+      sheet = { type: "game" }; renderSheet();
+    });
+    const create = page.locator("#sheet #lobbyautostart"), control = page.locator("#lobby #lobbyautostart");
+    if (await create.isChecked()) throw new Error("auto-advance should default to off");
+    await create.check();
+    await tap('#sheet [data-act="startgame"]');
+    await js(() => {
+      if (!LIVE.config?.autoStart || !LIVE.players.you) throw new Error("creating the war lost the setting");
+      sheet = null; S.ob = 0; LIVE.players.you.pending = false;
+      LIVE.players.bot = { bot: true, fromWeek: "0000-00-00", joinedAt: Date.now() };
+      LIVE.isOwner = false; renderLobby(); renderSheet();
+      const hall = document.getElementById("lobby");
+      if (hall.querySelector("#lobbyautostart") || !hall.innerText.includes("Auto-advance on")) throw new Error("guests must see the rule without host controls");
+      LIVE.isOwner = true; renderLobby();
+    });
+    if (!await control.isChecked()) throw new Error("Muster Hall did not show the saved setting");
+    await control.uncheck();
+    await tap('#lobby [data-act="lobbysave"]');
+    if (await js(() => LIVE.config.autoStart !== false)) throw new Error("the host could not turn auto-advance off");
+    await control.check();
+    await tap('#lobby [data-act="lobbybegin"]');
+    await js(() => renderLobby()); // a roster update between taps
+    await tap('#lobby [data-act="lobbybegin"]');
+    await js(() => {
+      if (!isLive() || !LIVE.config.autoStart) throw new Error("starting the war lost the setting");
+      sheet = { type: "game" }; renderSheet();
+      if (document.querySelector("#sheet #lobbyautostart")) throw new Error("auto-advance can be changed after registration closed");
+      if (document.querySelector("#sheet .fg-seal b")?.textContent !== "0 of 1") throw new Error("a bot counts towards auto-advance");
+      sheet = { type: "seal" }; renderSheet();
+      if (!document.querySelector("#sheet").innerText.includes("start the battle now")) throw new Error("no early battle warning");
+    });
+  });
   await step("no script errors anywhere", async () => { if (errors.length) throw new Error(errors.length + " errors: " + errors.slice(0, 3).join(" ; ")); });
 
   console.log(`\n[${name} walkthrough]\n` + results.map(([s, t]) => `${s === "ok" ? "  ✓" : "  ✗"} ${t}`).join("\n"));

@@ -246,6 +246,8 @@ select option { color: var(--ink); background: #faf0d4; }
 .choice.on { border: 2px solid var(--wax); background: rgba(142,42,32,.08); }
 .choice:disabled { opacity: .45; cursor: not-allowed; }
 label.inline { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; font-size: 14px; color: var(--ink-soft); }
+label.war-auto-start { min-height: 44px; cursor: pointer; color: var(--ink); font-weight: 700; }
+.war-auto-start input { width: 20px; height: 20px; margin: 0; accent-color: var(--verdant); }
 
 .prio { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; counter-reset: p; }
 .prio li { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; border-bottom: 1px dashed rgba(62,39,20,.35); padding: 4px 0; }

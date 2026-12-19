@@ -3,6 +3,7 @@
 // When a game's lock time has passed, read everyone's orders (which only the server can do), fight
 // the battle with the game's own code, save the result, and move the game on to the next day.
 const { Timestamp, FieldPath, FieldValue } = require("firebase-admin/firestore");
+const { isDeepStrictEqual } = require("node:util");
 const { loadGame, SIM_FILES, WORLD_FILES } = require("./game");
 const { startDate } = require("./clock");
 const { notifyBattle, remindUnsealed } = require("./notify");
@@ -20,11 +21,11 @@ async function battleSaved(gameRef, day, war) {
 const plain = v => JSON.parse(JSON.stringify(v)); // drops undefined, which the database refuses
 
 // Everything the battle needs, in the shape the game's own code expects (see js/net/world.js).
-async function loadWorld(gameRef, cfg, day) {
+async function loadWorld(gameRef, cfg, day, profiles = null) {
   const config = Object.assign({}, cfg, { startDate: startDate(cfg) }), war = cfg.war || 1;
   const week = g().get("wWeekOf")({ config }, day), byDay = FieldPath.documentId(); // documents are named by their date
   const [pubs, battles, pacts] = await Promise.all([
-    gameRef.collection("players").get(),
+    profiles || gameRef.collection("players").get(),
     gameRef.collection("battles").where(byDay, ">=", week).get(),
     gameRef.collection("diplomacy").where("war", "==", war).where("day", "==", day).where("type", "==", "pact").get(),
   ]);
@@ -88,6 +89,32 @@ async function lockClosedLobbies(db, { now = Date.now() } = {}) {
   return locked;
 }
 
+// A seal event can arrive late or twice. Only consider its own planning day, after
+// registration has actually closed (the lobby flag itself stays set during play).
+function checkEarlyAutoStart(db, gameId, { day, war, now, send } = {}) {
+  return resolveDue(db, gameId, { now, send, maxDays: 1, early: { day, war } });
+}
+
+function canAutoStart(cfg, event, now) {
+  if (cfg.autoStart !== true || !cfg.planDay || cfg.clockWar !== cfg.war) return false;
+  if (event.day !== undefined && event.day !== cfg.planDay) return false;
+  if (event.war !== undefined && event.war !== cfg.war) return false;
+  // A scheduled close can precede the next roster sweep by up to five minutes.
+  if (cfg.startDate) return true;
+  return cfg.lobbyEnds && cfg.lobbyEnds <= now && startDate(cfg) === cfg.planDay;
+}
+
+// Use the same seats as the simulator. A public seal is a cheap way to rule out
+// incomplete turns before loading private orders, never proof of a saved order.
+function readyRoster(cfg, profiles) {
+  const players = {};
+  for (const d of profiles.docs) if (!d.get("left") && !d.get("pending")) players[d.id] = d.data();
+  const seats = g().get("wRoster")({ config: cfg, players }, cfg.startDate);
+  const humans = seats.filter(p => !p.bot);
+  if (seats.length < 2 || !humans.length || !humans.every(p => p.sealedFor === cfg.planDay && p.war === cfg.war)) return null;
+  return seats.map(p => ({ uid: p.uid, bot: !!p.bot }));
+}
+
 /**
  * Fight every battle of this game that is due at `now`, oldest first.
  * Safe to call at any time and from several places at once: each day is claimed in a transaction,
@@ -95,17 +122,28 @@ async function lockClosedLobbies(db, { now = Date.now() } = {}) {
  * @returns {Promise<{ day: string, fought: boolean, lords: number }[]>} the days moved past
  */
 // force (testing mode only): fight the day being planned now, whatever the time, and move the game's clock a day ahead (testSkew)
-async function resolveDue(db, gameId, { now = Date.now(), maxDays = 8, send = null, force = false } = {}) {
+async function resolveDue(db, gameId, { now = Date.now(), maxDays = 8, send = null, force = false, early = null } = {}) {
   const gameRef = db.collection("games").doc(gameId), done = [];
   const { addDays, lockInstant, wRoster, wWeekOf, fightDay } = { addDays: g().get("addDays"), lockInstant: g().get("lockInstant"), wRoster: g().get("wRoster"), wWeekOf: g().get("wWeekOf"), fightDay: g().get("fightDay") };
   for (let i = 0; i < maxDays; i++) {
     const snap = await gameRef.get(); if (!snap.exists) break;
-    const cfg = await lockRoster(gameRef, snap.data()), day = cfg.planDay;
+    const settings = snap.data();
+    if (early && !canAutoStart(settings, early, now)) break;
+    const cfg = await lockRoster(gameRef, settings, { now }), day = cfg.planDay;
     if (!day) break;
     // the lock is worked out from the game's own settings, so a stored lock time that is missing or has drifted cannot hold a battle back
     const sk = (cfg.testSkew || 0) * 864e5, lockAt = cfg.tz && cfg.lockHour !== undefined ? lockInstant(day, cfg.tz, cfg.lockHour) - sk : cfg.nextLockAt ? cfg.nextLockAt.toMillis() : null;
-    if (!(force && i === 0) && (lockAt === null || now < lockAt)) break; // nothing due
-    const W = await loadWorld(gameRef, cfg, day), lords = wRoster(W, wWeekOf(W, day)).length;
+    if (!early && !(force && i === 0) && (lockAt === null || now < lockAt)) break; // nothing due
+    let profiles, seats;
+    if (early) {
+      if (wWeekOf({ config: cfg }, day) !== cfg.startDate) break; // day seven has already resolved
+      profiles = await gameRef.collection("players").get();
+      seats = readyRoster(cfg, profiles);
+      if (!seats) break;
+    }
+    const W = await loadWorld(gameRef, cfg, day, profiles), lords = wRoster(W, wWeekOf(W, day)).length;
+    const humans = early && seats.filter(s => !s.bot);
+    if (early && !humans.every(({ uid }) => W.players[uid].plans[day]?.sealed === true)) break;
     // a battle needs two lords; with fewer, the day simply passes
     const doc = lords >= 2 ? Object.assign(plain(fightDay(W, day, now)), { war: cfg.war || 1 }) : null;
     const next = addDays(day, 1), after = addDays(day, 2);
@@ -113,6 +151,15 @@ async function resolveDue(db, gameId, { now = Date.now(), maxDays = 8, send = nu
     const claimed = await db.runTransaction(async tx => {
       const cur = (await tx.get(gameRef)).data();
       if (!cur || cur.planDay !== day || (cur.war || 1) !== (cfg.war || 1)) return false; // someone else fought it, or a new war began
+      if (early) {
+        // Simulation runs outside the transaction. If someone reopened, replaced
+        // orders or changed seats during it, don't commit a stale battle.
+        if (cur.autoStart !== true || cur.startDate !== cfg.startDate || cur.clockWar !== cur.war) return false;
+        const players = gameRef.collection("players");
+        if (!isDeepStrictEqual(readyRoster(cur, await tx.get(players)), seats)) return false;
+        const orders = await tx.getAll(...humans.map(({ uid }) => players.doc(uid).collection("orders").doc(day)));
+        if (!orders.every((o, j) => isDeepStrictEqual(o.data(), W.players[humans[j].uid].plans[day]))) return false;
+      }
       const skew = (cur.testSkew || 0) + (force ? 1 : 0), sk2 = skew * 864e5;
       const battleRef = gameRef.collection("battles").doc(battleId(day, cur.war || 1));
       if (doc && !saved && !(await tx.get(battleRef)).exists) tx.create(battleRef, doc);
@@ -227,4 +274,4 @@ async function diagnose(db, gameId, { now = Date.now() } = {}) {
 }
 
 const testMode = () => !!g().get("TEST_MODE");
-module.exports = { endWar, testMode, fightMissing, explainNotDue, diagnose, lockRoster, lockClosedLobbies, resolveDue, resolveAllDue, reassignSeat, loadWorld, remindAll };
+module.exports = { endWar, testMode, fightMissing, explainNotDue, diagnose, lockRoster, lockClosedLobbies, resolveDue, resolveAllDue, checkEarlyAutoStart, reassignSeat, loadWorld, remindAll };

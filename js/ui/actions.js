@@ -19,12 +19,20 @@ const A = {
   copyinvite: () => { const u = GAME_URL(); const fb = () => toast("Copy this link: " + u); try { navigator.clipboard.writeText(u).then(() => toast("Invite link copied."), fb); } catch (e) { fb(); } },
   copycode: () => { const c = GAME_CODE(); if (!c) return; const fb = () => toast("War code: " + c); try { navigator.clipboard.writeText(c).then(() => toast("War code copied: " + c), fb); } catch (e) { fb(); } },
   mode: v => { setMode(v); sheet = null; },
-  startgame: () => { const h = +(document.getElementById("lockhour") || {}).value || 20, n = +(document.getElementById("lobbyclose") || {}).value || 0, pub = +((document.getElementById("lobbyallyvis") || {}).value || 0) === 1; createGame(h, n, pub); },
+  startgame: () => {
+    const field = id => document.querySelector("#sheet #" + id);
+    return createGame(+field("lockhour").value, +field("lobbyclose").value, field("lobbyallyvis").value === "1", !!field("lobbyautostart")?.checked);
+  },
   lobbyhero: () => { showHeroPick(() => { save(); renderLobby(); }); },
   lobbyban: () => { sheet = { type: "castle", tab: "banner", lobby: true }; },
   lobbydone: () => { if (S.ob === 3) S.ob = 0; sheet = null; renderLobby(); },
-  lobbysave: () => { const c = document.getElementById("lobbyclose").value, h = +document.getElementById("lobbyhour").value, patch = { lockHour: h }, seats = +(document.getElementById("lobbyseats") || {}).value, nx = document.getElementById("lobbynext"), av = document.getElementById("lobbyallyvis"); if (nx) patch.nextClose = +nx.value || 0; if (av) patch.publicAlliances = +av.value === 1; if (c !== "") patch.lobbyEnds = +c ? Date.now() + +c * 36e5 : null; if (seats >= 2 && seats <= MAX_LORDS) patch.maxPlayers = seats; saveConfig(patch); },
-  lobbybegin: () => { if (!LIVE.beginConfirm) { LIVE.beginConfirm = true; renderLobby(); return; } LIVE.beginConfirm = false; saveConfig({ lobbyEnds: Date.now() }, "Registration is locked in."); },
+  lobbysave: () => saveLobbySettings(false),
+  lobbybegin: () => {
+    // Keep the form intact through confirmation so Begin saves the choices on screen.
+    const button = document.querySelector('#lobby [data-act="lobbybegin"]');
+    if (!LIVE.beginConfirm) { LIVE.beginConfirm = true; button.classList.add("sure"); button.textContent = beginConfirmLabel; return; }
+    return saveLobbySettings(true);
+  },
   restartgame: () => { if (!sheet.rconfirm) { sheet.rconfirm = true; return; } restartGame(); },
   expandwar: async () => {
     const selEl = document.getElementById("expandseats");
