@@ -107,6 +107,9 @@ practice games always stamp all of them (`js/sim/plans.js`).
   (`js/config/balance.js`). Kill spoils, Santa bounties, contracts, dowries and the bottom-of-the-board catch-up (175–375 gold) come on top.
 - **Santa on the Hill (seasonal event):** Neutral boss guarding the central hill every battle (`SANTA_BOSS` in `js/config/balance.js`; HP `600 + 210 × day`, ATK `16 + 8 × day`). The lord who lands the killing blow earns `60 + 30 × day` gold plus a deterministic random hero item (Tier 1 on Days 1–2, Tier 2 on Days 3–5, Tier 3 on Days 6–7, or its gold value if all 6 slots are full). Paired with the reversible `FESTIVE_MAP` winter map/trees and `FESTIVE_HATS` hero hats visuals.
 - **Same-day refunds and Reset plan:** Soldiers, items, and walls bought during the current planning phase refund for 100% of their purchase price (older soldiers sell for 25%; older items and walls sell for 50%). **Reset plan** on the map undoes today's draft purchases, sales, upgrades, skill choices, placements and orders. It keeps earlier progress, rewards, banner edits and live alliances. Seal again to replace any standing orders.
+- In a friends war, Reset plan waits for unresolved battles. If the saved start is missing progress from the last battle,
+  Reset leaves the plan and gold unchanged. The check accounts for Rapier transfers and claimed gift swaps.
+  Check your build and seal it to carry it forward after the battle.
 - Gift swaps use the same sale prices as the shop. Reset plan keeps a claimed gift and any sale of an older item needed
   for the gift. It never refunds a same-day purchase twice. If all six slots are full or you own every item on
   offer, you can take 60 gold instead.

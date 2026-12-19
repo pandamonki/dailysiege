@@ -384,6 +384,10 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.44.1 · Reset plan safeguards", date: "20 Dec", size: "small",
+    small: [
+      "Reset plan checks the items you fought with, even if you bought them back today. An incomplete starting plan now shows a warning before you confirm.",
+    ] },
   { v: "v1.44 · War menus and deployment", date: "19 Dec", size: "large",
     large: [
       "The title and map share a menu. Your wars handles switching and joining. Settings covers your account, sound and device. Find the guide and patch notes under Help & feedback.",

@@ -82,11 +82,41 @@ function keepsBattleUpgrades(start, prior) {
   return ["gear", "defences", "unitUp"].every(k =>
     Object.entries(prior[k] || {}).every(([key, tier]) => (start[k]?.[key] || 0) >= tier));
 }
+// Validate against the orders that actually fought. Today's purchase receipts
+// alone cannot tell us whether a player bought back an earlier missing item.
+function keepsOpeningBuild(start, source) {
+  const day = addDays(S.day, -1), battle = LIVE.battles[day];
+  const prior = battle?.inputs?.plans?.find(p => p.pid === LIVE.uid) || source?.plan;
+  if (!prior || prior.noOrders) return true;
+  if (!keepsBattleUpgrades(start, prior)) return false;
+  const expected = { items: (prior.items || []).slice(), gold: 0 };
+  if (battle?.rapiers?.length) payRapierTransfers(expected, LIVE.uid, battle.rapiers);
+  if (battle?.santaKill?.pid === LIVE.uid && ITEMS[battle.santaKill.item]) paySantaGift(expected, battle.santaKill.item);
+  // A permanent gift can legitimately replace a previous purchase, even if
+  // a player filled the rest of the pack with new purchases before the swap.
+  for (const swap of S.giftSwaps || []) {
+    if (swap.day < (source?.day || day)) continue;
+    const i = expected.items.indexOf(swap.sold);
+    if (i >= 0) expected.items[i] = swap.gift;
+  }
+  return expected.items.every(k => start.items.includes(k));
+}
+function resetPlanProblem() {
+  const start = S.daySnap;
+  if (battlePending()) return "Wait for the last battle result before resetting. Your plan is unchanged.";
+  const source = wPlanSource(LIVE, LIVE.players[LIVE.uid], S.day, false);
+  if (!validPlanSnapshot(start, S.day) ||
+      (S.day !== S.week && !keepsOpeningBuild(start, source)) ||
+      (start.items.length < ITEM_SLOTS && S.items.some(k => !itemBoughtToday(k) && !start.items.includes(k)))) {
+    return "Today's starting plan is missing earlier progress. Your gear and gold are unchanged. Check your build and seal the plan you want to keep.";
+  }
+  return "";
+}
 function standingStart() {
   if (validPlanSnapshot(S.sealedStart, S.day)) return S.sealedStart;
   if (!S.sealedSnap && validPlanSnapshot(S.daySnap, S.day)) {
-    const prior = wPlanSource(LIVE, LIVE.players[LIVE.uid], S.day, false)?.plan;
-    if (prior?.sealed && keepsBattleUpgrades(S.daySnap, prior)) return S.daySnap;
+    const source = wPlanSource(LIVE, LIVE.players[LIVE.uid], S.day, false);
+    if (source?.plan.sealed && keepsOpeningBuild(S.daySnap, source)) return S.daySnap;
   }
   return null;
 }

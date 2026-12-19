@@ -53,6 +53,10 @@ function keepGiftOnReset(gift, replaced) {
     if (items.includes(gift)) continue;
     const sold = items.includes(replaced) ? replaced : items.length >= ITEM_SLOTS && items.find(k => !S.items.includes(k));
     if (sold) {
+      if (isLive()) {
+        const swaps = S.giftSwaps || (S.giftSwaps = []);
+        if (!swaps.some(s => s.day === S.day && s.sold === sold && s.gift === gift)) swaps.push({ day: S.day, sold, gift });
+      }
       items.splice(items.indexOf(sold), 1);
       snap.gold += itemRefund(sold, snap);
       if (snap.itemBought) delete snap.itemBought[sold];

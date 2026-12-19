@@ -91,6 +91,164 @@ function planningPhone() {
   return g;
 }
 
+async function afterItemBattle({ late = false, items = ["boots", "jerkin"] } = {}) {
+  const g = planningPhone(), { LIVE } = g.context;
+  Object.assign(g.context, {
+    window: {}, sheet: null, WALL_BUILD: null, sel: null, psel: null, sanitizePlace() {}, ctNow: () => g.context.S.castle,
+  });
+  for (const file of ["net/battles", "ui/sheets/today", "ui/sheets/camp", "ui/sheets/spin", "ui/actions"]) {
+    g.run(readFileSync(new URL("../js/" + file + ".js", import.meta.url), "utf8"));
+  }
+  LIVE.players.B = { fromWeek: first, state: { cls: "rogue" }, plans: {} };
+  const before = g.context.S.gold;
+  items.forEach(g.get("A.ibuy"));
+  const spent = before - g.context.S.gold;
+  await g.run("sealLiveOrders()");
+  const battle = g.run("fightDay(LIVE, S.day, Date.now())");
+  assert.deepEqual([...battle.inputs.plans.find(p => p.pid === LIVE.uid).items], items);
+  if (!late) LIVE.battles[first] = battle;
+  LIVE.config.planDay = "2026-12-20";
+  g.run("rollover(); ensureDaySnap(true)");
+  return { g, battle, spent };
+}
+
+async function resetOnPhone(g) {
+  await g.run("A.resetplanask()");
+  await g.run("A.resetplan()");
+  await g.run("MY_WRITES");
+}
+
+async function reboughtItems() {
+  const { g, spent } = await afterItemBattle();
+  const { S } = g.context;
+  // An earlier bad reset returned the gold and the player bought their gear back.
+  // Today's purchase records now disagree with the orders that actually fought.
+  S.daySnap.items = S.items.filter(k => k !== "boots" && k !== "jerkin");
+  S.daySnap.gold += spent;
+  g.run('restorePlan(S.daySnap); A.ibuy("boots"); A.ibuy("jerkin")');
+  assert.equal(g.run('itemBoughtToday("boots") && itemBoughtToday("jerkin")'), true);
+  await g.run("writeMine(true)");
+  g.run("S = JSON.parse(JSON.stringify(LIVE.players.A.state))");
+  return g;
+}
+
+test("rebuying yesterday's items cannot make an empty, overfunded opening safe to restore", async () => {
+  const g = await reboughtItems(), { LIVE, S } = g.context;
+  const gold = S.gold, items = [...S.items];
+  await resetOnPhone(g);
+  for (const state of [g.context.S, LIVE.players.A.state]) {
+    assert.deepEqual([...state.items], items);
+    assert.equal(state.gold, gold);
+  }
+  await g.run("sealLiveOrders()");
+  assert.equal(g.context.S.locked, true);
+  const saved = LIVE.players.A;
+  assert.deepEqual([...saved.plans[g.context.S.day].items], items);
+  assert.deepEqual([...saved.state.sealedStart.items], items);
+  assert.equal(saved.state.sealedStart.gold, gold);
+
+  // The bad opening is still unusable today. The next battle starts a
+  // fresh snapshot from the new seal, and that snapshot must actually work.
+  const day = S.day;
+  LIVE.battles[day] = g.run("fightDay(LIVE, S.day, Date.now())");
+  LIVE.config.planDay = "2026-12-21";
+  g.run("rollover(); ensureDaySnap(true)");
+  const nextGold = S.gold, nextItems = [...S.items];
+  assert.ok(nextItems.includes("boots") && nextItems.includes("jerkin"));
+  g.run('A.isell("boots")');
+  assert.ok(!S.items.includes("boots"));
+  await resetOnPhone(g);
+  assert.deepEqual([...S.items], nextItems);
+  assert.equal(S.gold, nextGold);
+});
+
+test("missing a seal cannot restore a damaged opening that would refund the items that fought", async () => {
+  const g = await reboughtItems(), { LIVE, S } = g.context;
+  const day = S.day, gold = S.gold;
+  assert.equal(LIVE.players.A.plans[day].sealed, false);
+  const battle = g.run("fightDay(LIVE, S.day, Date.now())");
+  assert.deepEqual([...battle.inputs.plans.find(p => p.pid === LIVE.uid).items], ["boots", "jerkin"]);
+  LIVE.battles[day] = battle;
+  const pay = g.run("incomeFor(LIVE.uid, S.week, S.day).total");
+  LIVE.config.planDay = "2026-12-21";
+  g.run("rollover(); ensureDaySnap(true)");
+  for (const state of [g.context.S, g.context.S.daySnap]) {
+    assert.ok(state.items.includes("boots") && state.items.includes("jerkin"));
+    assert.equal(state.gold, gold + pay);
+  }
+});
+
+test("six unrelated items are not proof that an opening preserved yesterday's inventory", async () => {
+  const { g } = await afterItemBattle(), { S } = g.context;
+  const gold = S.gold, items = [...S.items];
+  S.daySnap.items = ["buckler", "herbs", "salve", "gauntlets", "net", "whetstone"];
+  S.daySnap.gold += 100;
+  await resetOnPhone(g);
+  assert.deepEqual([...g.context.S.items], items);
+  assert.equal(g.context.S.gold, gold);
+});
+
+test("reset waits for the result before reversing a sale and an upgrade", async () => {
+  const { g, battle } = await afterItemBattle({ late: true }), { LIVE, S } = g.context;
+  g.run('A.isell("boots"); A.gear("weapon")');
+  const draftGold = S.gold;
+  assert.equal(g.run("battlePending()"), first);
+  await resetOnPhone(g);
+  assert.equal(S.items.includes("boots"), false);
+  assert.equal(S.gear.weapon, 1);
+  assert.equal(S.gold, draftGold);
+  LIVE.battles[first] = battle;
+  assert.equal(g.run("payDays(liveClock())"), true);
+  await resetOnPhone(g);
+  assert.equal(S.items.includes("boots"), true);
+  assert.equal(S.gear.weapon, 0);
+  assert.equal(S.gold, S.daySnap.gold);
+  assert.equal(g.run("payDays(liveClock())"), false);
+});
+
+test("reset preserves a gift swapped for an old item after filling the pack with new purchases", async () => {
+  const { g } = await afterItemBattle(), { S } = g.context;
+  const gold = S.gold + g.run('itemRefund("boots")');
+  const retained = S.items.filter(k => k !== "boots");
+  g.run(`S.ob = 0; S.spinSeed = 5; spinCheck();
+    const gift = S.spin.offer[0];
+    for (const k of ["herbs", "whetstone", "salve", "buckler", "net", "sandals"]) {
+      if (gift !== k && S.items.length < ITEM_SLOTS) A.ibuy(k);
+    }
+    sheet = { type: "spin" }; A.spinpick(gift); A.spinrep("boots")`);
+  assert.equal(S.items.length, g.get("ITEM_SLOTS"));
+  assert.equal(S.items.includes("boots"), false);
+  await resetOnPhone(g);
+  assert.deepEqual([...S.items], [...retained, g.get("gift")]);
+  assert.equal(S.gold, gold);
+});
+
+test("reset keeps a late Rapier transfer and the refund for the oldest item in a full pack", async () => {
+  const pack = ["boots", "jerkin", "whetstone", "sandals", "buckler", "herbs"];
+  const { g, battle } = await afterItemBattle({ late: true, items: pack }), { LIVE, S } = g.context;
+  battle.rapiers = [{ from: "B", to: "A" }];
+  LIVE.battles[first] = battle;
+  assert.equal(g.run("payDays(liveClock())"), true);
+  const gold = S.gold;
+  g.run('A.isell("jerkin"); A.gear("weapon")');
+  await resetOnPhone(g);
+  assert.deepEqual([...S.items], [...pack.slice(1), "rapier"]);
+  assert.equal(S.gear.weapon, 0);
+  assert.equal(S.gold, gold);
+});
+
+test("reset can reverse a sale and repurchase when the original items are in the opening plan", async () => {
+  const { g } = await afterItemBattle(), { S } = g.context;
+  const gold = S.gold, items = [...S.items];
+  g.run('A.isell("boots"); A.ibuy("boots"); A.isell("jerkin")');
+  assert.equal(g.run('itemBoughtToday("boots")'), true);
+  assert.equal(S.items.includes("jerkin"), false);
+  await resetOnPhone(g);
+  assert.deepEqual([...S.items], items);
+  assert.equal(g.run('itemBoughtToday("boots")'), false);
+  assert.equal(S.gold, gold);
+});
+
 test("a refused seal keeps the prior saved plan and leaves the draft editable", async () => {
   const g = planningPhone();
   const prior = { sealed: true, targets: ["B"] }, messages = [];
