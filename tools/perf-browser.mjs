@@ -47,7 +47,7 @@ async function checkViewport(label, viewport, deviceScaleFactor = 2) {
         PRACTICE_PICKED = true;
         sheet = null;
         if (typeof render === "function") render();
-      } catch (e) {}
+      } catch { /* ignore practice init errors */ }
     }
     const cv = document.getElementById("cv");
     let widthWrites = 0;
@@ -55,7 +55,7 @@ async function checkViewport(label, viewport, deviceScaleFactor = 2) {
       const desc = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "width");
       Object.defineProperty(cv, "width", {
         get() { return desc.get.call(this); },
-        set(v) { widthWrites++; return desc.set.call(this, v); },
+        set(v) { widthWrites++; desc.set.call(this, v); },
         configurable: true,
       });
     }

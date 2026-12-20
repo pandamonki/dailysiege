@@ -5,11 +5,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
-import { createRequire } from "node:module";
 import { loadSim, SIM_FILES, WORLD_FILES } from "../tools/load-sim.mjs";
 import { GOLDEN_SCRIPTS } from "../tools/golden.mjs";
 
-const require = createRequire(import.meta.url);
 const ROOT = path.resolve(import.meta.dirname, "..");
 
 const sim = loadSim({ extraFiles: GOLDEN_SCRIPTS, strict: true });
