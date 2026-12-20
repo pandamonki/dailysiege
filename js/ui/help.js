@@ -110,7 +110,7 @@ function helpFor(s) {
   if (t === "warpanel" && s.page === "host") return HELP.host;
   if (t === "champ" && S.cls === "shaman") {
     const [title, body] = HELP.champ;
-    return [title, [...body, ["Totems in battle", "Grounding Totem protects allies within its green circle for up to 7 seconds. Green sparks show who regained health. The tall golden carving is Totem of the Titan. Tap either to see its effects."]]];
+    return [title, [...body, ["Totems in battle", "Look for the soft green glow of Grounding Totem. It protects allies within 2.5 tiles for up to 7 seconds. Sparks rise from allies it heals. The tall golden carving is Totem of the Titan. Tap either to see its effects."]]];
   }
   if (t === "castle") { const tab = s.lobby ? "banner" : (s.tab || "recruit"); return HELP[tab] || null; }
   if (t === "orders") { const tab = ["strategy", "tactics", "alliances", "rituals", "contracts"].includes(s.tab) ? s.tab : (s.grp === "alli" ? "alliances" : "strategy"); return HELP[tab === "strategy" && typeof zoneV1Now === "function" && zoneV1Now() ? "strategyZones" : tab]; }

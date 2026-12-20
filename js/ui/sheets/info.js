@@ -386,7 +386,7 @@ function abilLines(k, r) {
 const PATCHES = [
   { v: "v1.46.1 · Shaman totems and patch notes", date: "2026-12-20", size: "small",
     small: [
-      "Grounding Totem keeps its carved face and glowing eyes. Its green circle pulses every second and green sparks rise from allies it heals.",
+      "Grounding Totem keeps its carved face and glowing eyes. A soft green glow pulses every second, and sparks rise from allies it heals.",
       "Totem of the Titan has a taller, golden carving. Both totems shatter when destroyed and fade when they expire.",
       "Tap a totem to see its name and effects. Battle stats now credit Grounding Totem for its casts and healing.",
       "Patch notes show the newest updates first. Highlighted announcements keep their pin beside the title.",

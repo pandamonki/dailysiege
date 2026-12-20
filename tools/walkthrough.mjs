@@ -893,6 +893,20 @@ for (const name of engines) {
       const titan = res.meta.findIndex(m => m.key === "relic");
       const pulse = res.events.find(e => e.ty === "totemPulse" && e.targets.length && e.t > res.meta[titan].born);
       const broken = res.events.find(e => e.shatter && res.meta[e.id].gt);
+      // Sample the light alone, before the map and units obscure its edges.
+      ctx.save();
+      try {
+        ctx.resetTransform();
+        const brightness = strength => {
+          ctx.clearRect(0, 0, 6 * ts, 6 * ts);
+          drawGroundingField(3 * ts, 3 * ts, strength, 2, pulse.id);
+          const alpha = x => ctx.getImageData(x * ts, 3 * ts, 1, 1).data[3];
+          if (alpha(.5) > 20 || alpha(5.5) > 20) throw new Error("Grounding Totem has a hard edge at 2.5 tiles");
+          return alpha(3);
+        };
+        const resting = brightness(0);
+        if (!resting || brightness(.8) <= resting) throw new Error("Grounding Totem glow did not pulse");
+      } finally { ctx.restore(); }
       const inspect = (k, title, at) => {
         replay.time = at; drawReplay(0);
         const { d } = replayFrameAt(at);
@@ -901,6 +915,7 @@ for (const name of engines) {
             !document.querySelector("#ud .ud-por img")) throw new Error("Missing or incorrect panel for " + title);
       };
       inspect(pulse.id, "Grounding Totem", pulse.t + .3);
+      if (!document.querySelector("#ud").textContent.includes("2.5 tiles")) throw new Error("Grounding Totem range missing from inspector");
       inspect(titan, "Totem of the Titan", pulse.t + .3);
       replay.time = broken.t + .2; drawReplay(0);
       inspect(broken.id, "Grounding Totem", broken.t - .3);

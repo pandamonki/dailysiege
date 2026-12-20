@@ -73,17 +73,30 @@ function drawTotem(cx, by, color, m, time, pulse = 0) {
   ctx.fillStyle = "#9cf09c"; ctx.beginPath(); ctx.arc(cx, by - ts * .78, ts * .1, 0, 7); ctx.fill();
   return by - ts * .9;
 }
-// The field is a true circle on the grid. Its centre and radius are measured
-// in simulation tiles, independently of the sprite's footprint.
-function drawGroundingField(x, y, pulse) {
+// Soft ground light and drifting motes. Keep the exact protection radius in the inspector.
+function drawGroundingField(x, y, pulse, age, id) {
+  const u = ts / PXU, r = ts * 2.5, beat = Math.sin(Math.PI * Math.sqrt(1 - pulse)) * pulse;
   ctx.save();
-  ctx.beginPath(); ctx.arc(x, y, 2.5 * ts, 0, Math.PI * 2);
-  ctx.fillStyle = hexA("#48df84", .09 + pulse * .07); ctx.fill();
-  ctx.strokeStyle = hexA("#155634", .5); ctx.lineWidth = ts * .063; ctx.stroke();
-  ctx.strokeStyle = hexA("#95ffad", .76 + pulse * .22); ctx.lineWidth = ts * .032; ctx.stroke();
-  if (pulse > 0) {
-    ctx.beginPath(); ctx.arc(x, y, 2.5 * ts * (1 - pulse * pulse), 0, Math.PI * 2);
-    ctx.strokeStyle = hexA("#baffbc", pulse * .78); ctx.lineWidth = ts * .055; ctx.stroke();
+  ctx.globalAlpha = Math.min(1, Math.max(0, age * 4));
+  // Layer small patches of light so the glow falls away unevenly across the ground.
+  glow(x, y, r, r, "#27c765", .21 + beat * .17);
+  glow(x, y + .34 * ts, .82 * ts, .44 * ts, "#baff5c", .57 + beat * .18);
+  for (let i = 0; i < 7; i++) {
+    const a = i * 2.4 + id, q = hash(id, i), dist = (.26 + .32 * q) * r;
+    const alpha = .14 + .06 * Math.sin(age * 2.3 + i) + beat * .16;
+    glow(x + Math.cos(a) * dist, y + Math.sin(a) * dist, r * (.53 - .18 * q), r * .33, i % 2 ? "#37cf85" : "#92ef69", alpha);
+  }
+  // A few fireflies, with staggered lifetimes and a slight sideways drift.
+  for (let i = 0; i < 16; i++) {
+    const p = (age * (.45 + .16 * hash(id, i)) + hash(i, id, 4)) % 1;
+    const a = i * 2.4 + id, d = (.17 + hash(i, id, 2) * .62) * r;
+    const sx = Math.round(x + Math.cos(a) * d + Math.sin(p * 5 + i) * ts * .1);
+    const sy = Math.round(y + Math.sin(a) * d + (.16 - p * .43) * ts);
+    const light = Math.sin(p * Math.PI);
+    ctx.globalAlpha = Math.min(1, age * 3) * light * (.65 + beat * .35);
+    glow(sx, sy, u * 3, u * 3, "#61f95e", .7);
+    ctx.fillStyle = i % 3 ? "#daff99" : "#79ff96";
+    ctx.fillRect(sx - u * .5, sy - u * .5, u, u);
   }
   ctx.restore();
 }
@@ -91,14 +104,14 @@ function drawTotemHealing(cx, by, age, id) {
   const u = ts / PXU;
   ctx.save();
   for (let i = 0; i < 3; i++) {
-    const p = (age - i * .1) / .58;
+    const p = (age - i * .09) / .6;
     if (p < 0 || p >= 1) continue;
-    const dx = (i === 1 ? -1 : 1) * (4 + 2 * Math.sin(p * 4 + id + i));
-    const x = Math.round(cx + dx * u), y = Math.round(by - (.12 + p * .88) * ts);
-    ctx.globalAlpha = Math.min(1, p * 8, (1 - p) * 4);
-    ctx.fillStyle = "#106134"; ctx.fillRect(x - u, y - u, 3 * u, 3 * u);
-    ctx.fillStyle = "#64ff8e"; ctx.fillRect(x, y - u, u, 3 * u); ctx.fillRect(x - u, y, 3 * u, u);
-    ctx.fillStyle = "#efffc4"; ctx.fillRect(x, y, u, u);
+    const dx = (i === 1 ? -1 : 1) * (4.6 + 1.7 * Math.sin(p * 5 + id + i));
+    const x = Math.round(cx + dx * u), y = Math.round(by - (.12 + p * (.83 + .2 * hash(id, i))) * ts);
+    ctx.globalAlpha = Math.min(1, p * 6, (1 - p) * 4);
+    glow(x, y, 2.6 * u, 3.1 * u, "#61ff79", .8);
+    ctx.fillStyle = "#3de679"; ctx.fillRect(x, y, u, 2 * u);
+    ctx.fillStyle = "#e2ffc1"; ctx.fillRect(x, y, u, u);
   }
   ctx.restore();
 }
@@ -180,7 +193,7 @@ function drawReplay(t) {
         if (!(fl & 1)) drawTeamCrest(R, m.pid, (m.tile[1] + .5) * ts, (m.tile[0] + .88) * ts - ts * 2.1, ts * .8, time); }]); return; }
     { atkIndex(); const dv = lastDie(k, time); const dead = (fl & 1) || (dv && f1.d.length > b + 3 && (f1.d[b + 3] & 1));
       if (dead) { if (dv && time - dv.t < deathLen(m)) items.push([dv.y - .4 + .3, () => drawDeath(m, k, color, dv, time - dv.t, t)]); return; } }
-    if (m.gt) drawGroundingField(x * ts, y * ts, pulses.get(k) || 0);
+    if (m.gt) drawGroundingField(x * ts, y * ts, pulses.get(k) || 0, time - m.born, k);
     if (m.key === "relic") x += titanOffset(k);
     if (healed.has(k)) items.push([Number.MAX_SAFE_INTEGER, () => drawTotemHealing(x * ts, (y + .45) * ts, healed.get(k), k)]);
     const pose = poseOf(k, time, x, y, f0, f1);

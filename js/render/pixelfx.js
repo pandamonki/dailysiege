@@ -336,7 +336,6 @@ PIXFX.v3_shaman_b1_t4 = { dur: 1.1, n: 10, box: R => { R = Math.min(R, 48); cons
 PIXFX.v3_shaman_b2_t1 = { under: true, dur: .9, n: 8, box: R => { const w = 2 * Math.min(R, 40) + 14; return [w, w + 20, w / 2, w / 2 + 20]; },
   draw(P, f, n, R) {
     R = Math.min(R, 40);
-    if (f >= 1 && f < n - 1) P.ell(Math.round(R * Math.min(1, f / 4)), i => i % 6 < 2 ? "#7fe08a" : null, 0, Math.PI * 2, 1);
     for (let k = 0; k < 7; k++) { if (f < 2 || (f === n - 1)) continue; const a = k * .9, x = Math.cos(a) * R * .7 * pxHash(k, 1), y = Math.sin(a) * R * .5 * pxHash(k, 1) - ((f * 3 + k * 4) % 20); pxSpot(P, Math.round(x), Math.round(y), k % 2 ? "#7fe08a" : "#d4ffd8"); }
   } };
 // Earthgrab Totem: roots burst out of the ground in a ring and twist.
