@@ -1,0 +1,132 @@
+name: Nightly Deep Audit
+
+# Runs automatically every night (2:00 AM AEST / 3:00 AM AEDT) and can be triggered manually anytime.
+# Executes the full verification suite on GitHub's cloud runners using local Firebase emulators
+# (demo-dailysiege) — never touches live Firebase servers and incurs zero Firebase cost.
+# Skips automatically on scheduled runs when main has not changed since the last passing audit,
+# so idle days use almost zero GitHub Actions minutes.
+on:
+  schedule:
+    - cron: "0 16 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: nightly-audit
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "Manual trigger — running full deep audit."
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          last=$(gh api "repos/$REPO/actions/workflows/nightly.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty' || true)
+          echo "Current main SHA: $SHA | Last passing nightly SHA: ${last:-none}"
+          if [ "$last" = "$SHA" ]; then
+            echo "No new commits on main since last passing nightly audit — skipping."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "New commits detected — running full deep audit."
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  audit:
+    needs: check
+    if: needs.check.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm ci --prefix functions
+      - run: npm run lint
+      - name: Full unit, golden determinism & invariant tests
+        run: npm test
+      - name: 200-battle Monte Carlo anomaly audit
+        run: npm run audit
+      - run: npm run build
+
+  browsers:
+    needs: check
+    if: needs.check.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.0-noble
+      options: --user 1001
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Self-test in Chromium, Firefox and WebKit
+        run: node tools/selftest-browsers.mjs chromium firefox webkit
+      - name: Walkthrough (a robot player plays a practice day through every screen)
+        run: node tools/walkthrough.mjs chromium
+      - name: Browser performance & mobile layout check
+        run: node tools/perf-browser.mjs
+
+  firebase:
+    needs: check
+    if: needs.check.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm ci --prefix functions
+      - name: Versions for the cache keys
+        id: v
+        run: |
+          echo "playwright=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "firebase=$(node -p "require('firebase-tools/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache the Firebase emulators
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ steps.v.outputs.firebase }}
+      - name: Cache Chromium
+        id: chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ steps.v.outputs.playwright }}
+      - name: Security rules
+        run: npm run test:rules
+      - name: Ending, deleting and leaving a war (the server's code on the database emulator)
+        run: npm run test:wars
+      - name: Download Chromium (only when the cache missed)
+        if: steps.chromium.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
+      - name: Three accounts, end to end
+        run: npm run test:e2e
+      - name: A seven-day war fought by the server
+        run: npm run test:war

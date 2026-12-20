@@ -29,13 +29,14 @@ GitHub Actions minutes are limited (2,000 a month on the free plan), and every p
 - When the user asks to merge: balance tweaks, minor features, bug fixes, and documentation can merge straight to `main`; major features, prototypes, and parallel experiments still need the user's go-ahead after the pull request preview is open. If unsure, treat as major and ask.
 - Prefer one pull request with several related changes over many small ones, so tests and deploys run once. Every pull request gets a temporary preview link (`.github/workflows/preview.yml`) where the friends game is disabled.
 - **Merge conflicts, rebases, and failing checks:** resolve them yourself without reporting every intermediate step; report the final outcome. If genuinely blocked, explain what is blocking it in one or two sentences and ask for help.
+- **Always monitor pull requests automatically:** after opening or updating a pull request, watch its CI and Preview workflows until they finish without waiting for the user to ask. Report back automatically with the final pass/fail status and the live preview URL (and fix any failing checks yourself first).
 - **Documentation-only changes (`.md` files) run no tests and no deploy.** CI, Preview, and Deploy all skip `**.md`. Do not run the test suite for markdown-only changes.
 - **After merging non-doc PRs into `main`:** watch the Deploy workflow run for the merge commit (~3 minutes when tests are skipped because CI passed on the exact tree, ~10 minutes when tests rerun). Report whether it succeeded (and remind players to close and reopen the app to pick it up) or failed (name the failing job/step and why, and offer a fix), with a link to the run. Send a push notification if one is available.
 
 ## Rules reference, help text, regression checks, and release notes
 
 - **`docs/game-rules.md` is the source of truth for how the game works now.** Read it before describing or changing a rule, and check the code when in doubt. Update `docs/game-rules.md` and any affected in-game help text in `js/ui/help.js` in the same PR as any rule or feature change.
-- **Keep regression checks growing:** add a battle check to `test/invariants.test.mjs` when a battle rule lands, and add a UI step to `tools/walkthrough.mjs` when a new screen or feature lands. Both run in CI on every pull request.
+- **Keep regression checks growing:** add a real behavioural test to `test/regression.test.mjs`, `test/invariants.test.mjs`, `tools/walkthrough.mjs`, or `emulator-tests/rules.spec.mjs` when a rule or feature lands. Pull request CI is path-aware so UI tweaks validate quickly, while the full cross-cutting deep audit (200-battle anomaly audit, 3-engine browser self-test, mobile layout/perf check, and 7-day emulator war) runs automatically in `.github/workflows/nightly.yml`.
 - **Mandatory patch notes (`js/ui/sheets/news.js`, `js/ui/sheets/info.js`):** every deployed change must include patch notes, separated into **Large changes** and **Small changes**.
   - **Large changes** (`size: "large"`): add an entry at the top of `RELEASES` in `js/ui/sheets/news.js` (triggers the What's New popup on next login; new `id`, `size: "large"`, `title`, `sub`, and 2 to 5 short `[headline, one sentence]` items with no emoji) AND add a matching entry at the top of `PATCHES` in `js/ui/sheets/info.js` with `large` (and `small`, if any) arrays.
   - **Small changes** (`size: "small"`): add an entry at the top of `PATCHES` in `js/ui/sheets/info.js` with `size: "small"` and `small` items only — do **not** add to `RELEASES` so small changes appear in the changelog without triggering a login popup.
@@ -52,7 +53,10 @@ GitHub Actions minutes are limited (2,000 a month on the free plan), and every p
 ## Commands and project docs
 
 - `npm run dev` — local Vite dev server (`http://localhost:5173`)
-- `npm test` — syntax, sim purity, determinism, golden hashes, invariants, and CSS clash checks. On Windows, run `node --test test/*.test.mjs` directly instead of `npm.cmd test` (the npm batch wrapper can hang after tests finish), and run targeted test files (e.g. `node --test test/syntax.test.mjs test/cssClash.test.mjs`) while iterating.
+- `npm run check` — fast iteration check (`npm run lint` + `npm run test:fast`: syntax, CSS clashes, clock, campaign, mercs, catapult, and behavioural regression suite, ~4s). Use this while iterating on UI/CSS/quick edits.
+- `npm run test:fast` — fast unit, syntax, CSS clash, and regression checks (~4s)
+- `npm test` — full suite: syntax, sim purity, determinism, 72 golden hashes, invariants, contracts, regression, performance budgets, and CSS clash checks. On Windows, run `node --test test/*.test.mjs` directly instead of `npm.cmd test` (the npm batch wrapper can hang after tests finish), and run targeted test files (e.g. `node --test test/syntax.test.mjs test/cssClash.test.mjs`) while iterating.
+- `npm run audit` — on-demand 200-battle parallel Monte Carlo anomaly audit (also runs automatically in `.github/workflows/nightly.yml`, never blocks PRs)
 - `npm run lint` — ESLint on tooling, tests, functions, and `sw.src.js`
 - `npm run build` — build `dist/` and generate `dist/sw.js`
 - `npm run golden:update` — regenerate `test/golden/hashes.json` after intentional sim changes
