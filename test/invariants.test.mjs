@@ -2,7 +2,7 @@
 // Whatever the armies, these must always hold. Add a check here whenever a new battle rule lands (see CLAUDE.md).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadSim } from "../tools/load-sim.mjs";
+import { loadSim, WORLD_FILES } from "../tools/load-sim.mjs";
 
 const sim = loadSim();
 const tough = loadSim(); tough.run("BAL.castleHp *= 1000"); // castles that cannot fall, so every battle reaches sudden death
@@ -1024,6 +1024,35 @@ test("Disrupt and Chain Lightning respect magic resistance while Piercing Shot u
     };
     return [first("mage", { b3: [4, 1] }), first("shaman", { b1: [4, 1] }), first("archer", { base: 1 })];`);
   assert.deepEqual(r, [[52, 1], [66, 1], [38, 1]]);
+});
+
+test("sealed and carried orders take the current profile's taunts without rewriting past replays", () => {
+  const get = loadSim({ extraFiles: [...WORLD_FILES, "js/replay/draw.js"] }).get;
+  const startDate = "2026-12-14", day = "2026-12-17", next = "2026-12-18";
+  const order = { cls: "warrior", sealed: true, pieces: [], banner: { pat: "cross", em: "tower", tv: "Old", te: "Stale" } };
+  const before = structuredClone(order), profile = { pat: "solid", tv: "The crown fits!", te: "Mind the moat!" };
+  const W = { config: { startDate }, battles: {}, players: {
+    a: { fromWeek: startDate, joinedAt: 1, state: { banner: profile }, plans: { [day]: order } },
+    b: { fromWeek: startDate, joinedAt: 2, state: { banner: { tv: "Stand in!" } }, plans: {} },
+  } };
+  const first = get("fightDay")(W, day, 1);
+  W.battles[day] = first;
+  profile.tv = "Again!";
+  profile.te = "";
+  const second = get("buildBattleInputs")(W, next).plans.find(p => p.pid === "a");
+  assert.deepEqual(structuredClone(second.banner), { pat: "cross", em: "tower", tv: "Again!", te: "" });
+  const rehearsal = get("buildBattleInputs")(W, next, { uid: "a", test: { mine: { ...order, banner: { pat: "cross" } } } });
+  assert.equal(rehearsal.plans.find(p => p.pid === "a").banner.tv, "Again!");
+  assert.deepEqual(order, before);
+  const inputs = structuredClone(first.inputs);
+  const replay = get("runBattle")(inputs.plans, get("daySeed")(day), { ...inputs, finalDay: inputs.final });
+  const taunt = get("tauntOf");
+  assert.equal(taunt(replay, "a", "tv"), "The crown fits!");
+  assert.equal(taunt(replay, "a", "te"), "Mind the moat!");
+  assert.equal(taunt(replay, "b", "tv"), "Stand in!");
+  assert.equal(taunt({ meta: [{ kind: "castle", pid: "a", banner: second.banner }] }, "a", "te"), taunt({}, "a", "te"));
+  assert.equal(get("battleHash")(replay), first.resultHash);
+  assert.equal(get("fightDay")(W, day, 1).resultHash, first.resultHash, "new words cannot affect a battle's score or replay check");
 });
 
 test("replay HP follows Lone Wolf through damage, expiry and rewinding", () => {

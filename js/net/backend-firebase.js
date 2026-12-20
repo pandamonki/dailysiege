@@ -297,6 +297,16 @@
   const dayOf = id => String(id).split("~")[0];
   const warBattles = (g, war) => Object.fromEntries(Object.entries(g.battles || {}).filter(([, b]) => (b.war || 1) === war).map(([k, b]) => [dayOf(k), copy(b)]));
   const battlesView = g => warBattles(g, curWar());
+  // An army save can be queued before a profile edit, or sent by a different
+  // device. The public banner owns the two lines, including an empty choice.
+  function syncProfileTaunts(state, banner) {
+    if (!state || !banner) return;
+    state.banner ||= copy(banner);
+    for (const key of ["tv", "te"]) {
+      if (Object.hasOwn(banner, key)) state.banner[key] = banner[key];
+      else delete state.banner[key];
+    }
+  }
   function playersView(g) {
     const uid = g.seat || DS.user.uid, bt = Object.entries(battlesView(g)).sort((a, b) => (a[0] < b[0] ? -1 : 1)), out = {};
     for (const [id, pub] of Object.entries(g.pubs || {})) {
@@ -306,6 +316,7 @@
       if (id === uid) { // me: my real state and my real orders
         base.plans = Object.fromEntries(Object.entries(g.orders || {}).filter(([, o]) => (o.war || 1) === curWar()).map(([k, o]) => { const p = copy(o); delete p.war; return [k, p]; }));
         if (g.state) base.state = { war: pub.war || 1, ...copy(g.state) };
+        syncProfileTaunts(base.state, pub.banner);
       } else { // a rival: public facts, plus the orders they have already fought
         base.plans = {}; let cls = null;
         for (const [day, b] of bt) { const pl = b.inputs && (b.inputs.plans || []).find(p => p.pid === id); if (!pl) continue;
@@ -366,14 +377,36 @@
         throw Object.assign(new Error("Waiting for the war clock"), { code: "unavailable" });
       if (state.war !== curWar() || state.day !== orderDay || !plan || (orderDay !== cfg.planDay && orderDay !== cfg.nextPlanDay))
         throw Object.assign(new Error("That planning day has closed"), { code: "permission-denied" });
+      syncProfileTaunts(state, cur?.banner);
       const order = { ...copy(plan), war: curWar() };
       if (order.sealed || !same(order, g.orders[orderDay])) { b.set(ref.collection("orders").doc(orderDay), order); n++; }
     }
-    if (!same(pub, cur)) { b.set(ref, pub); n++; }
+    if (!same(pub, cur)) {
+      if (orderDay && cur && pub.banner) {
+        // A queued plan, including one from another device, must not undo a profile edit.
+        const { banner, ...fields } = pub;
+        for (const key of ["pat", "em", "c1", "c2"]) if (key in banner) fields["banner." + key] = banner[key];
+        b.update(ref, fields);
+      } else b.set(ref, pub);
+      n++;
+    }
     if (state && !same(state, g.state)) { b.set(ref.collection("private").doc("state"), state); n++; }
     if (n) await b.commit();
   }
   const mineNow = () => playersView(G)[meId()] || {};
+  // Check the same war and turn again if the last seal starts a battle during this save.
+  async function writeTaunts(g, id, lines, war, day) {
+    const game = gameRef(), player = game.collection("players").doc(id);
+    const patch = { "banner.tv": lines.tv, "banner.te": lines.te };
+    await fs.runTransaction(async tx => {
+      const cfg = (await tx.get(game)).data();
+      if (G !== g || g.deleting || !DS.user || id !== meId() || !cfg || lobbyOpen(cfg) ||
+          (cfg.war || 1) !== war || cfg.clockWar !== war || cfg.planDay !== day)
+        throw Object.assign(new Error("Planning day changed"), { code: "permission-denied" });
+      tx.update(player, patch);
+      tx.update(player.collection("private").doc("state"), patch);
+    });
+  }
   async function writeConfig(next) {
     if (!G || G.deleting) return;
     const g = G, cur = g.game;
@@ -412,6 +445,7 @@
       if (kind === "game") return { onSnapshot: ok => { g.cfgCbs.push(ok); if (g.started) ok(snapDoc(configView(g))); }, get: async () => snapDoc(configView(g)),
         set: c => wrap((async () => { need(); await writeConfig(c); })()), update: c => wrap((async () => { need(); await writeConfig(Object.assign({}, configView(g), c)); })()) };
       if (kind === "players") return { get: async () => snapDoc(playersView(g)[id]),
+        saveTaunts: (lines, war, day) => wrap((async () => { need(); await writeTaunts(g, id, lines, war, day); })()),
         set: (d, orderDay) => wrap((async () => { need(); if (id === meId()) await writeMine(d, orderDay); else if (orderDay) throw Object.assign(new Error("Your seat changed"), { code: "permission-denied" }); /* the host re-registering others for a new war is done in restartWar */ })()),
         update: d => wrap((async () => { need(); if (id !== meId()) throw Object.assign(new Error("not yours"), { code: "permission-denied" }); if (!g.pubs[id]) throw Object.assign(new Error("no player"), { code: "not-found" }); await writeMine(Object.assign({}, mineNow(), copy(d))); })()) };
       if (kind === "battles") return { get: async () => snapDoc(battlesView(g)[id]), set: async () => { throw Object.assign(new Error("battles are fought by the server"), { code: "permission_denied" }); } };

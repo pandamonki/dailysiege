@@ -3,6 +3,11 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
+  { id: "1.45", size: "large", title: "War profile", sub: "Give your hero new lines during a war", items: [
+    ["Edit your taunts", "Open Menu → Current war → War profile to preview your victory and elimination lines."],
+    ["Keep your orders sealed", "Save before the next battle locks to use your new lines without reopening orders."],
+    ["Design your banner", "Mini shields show each pattern and emblem in your colours, with a gold tick on your picks."],
+  ] },
   { id: "1.44", size: "large", title: "War menus and deployment", sub: "Find your war and prepare your army", items: [
     ["One menu", "Open your current war for players, invites and host controls, or use Your wars to switch groups."],
     ["Review the start", "Hosts can check the roster and saved battle time before closing registration."],

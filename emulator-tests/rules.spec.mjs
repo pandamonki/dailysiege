@@ -131,6 +131,21 @@ test("a lord edits only their own public profile", async () => {
   await assertSucceeds(updateDoc(doc(db(A), "games", G, "players", A), { banner: { pat: "solid", c1: "#b8322a" }, sealedFor: "2026-11-12" }));
   await assertFails(updateDoc(doc(db(B), "games", G, "players", A), { banner: { pat: "solid" } }));
 });
+test("only the owner can change taunts after sealing, and only before battle lock", async () => {
+  const mine = doc(db(A), "games", G, "players", A);
+  await assertSucceeds(updateDoc(mine, { sealedFor: "2026-11-12", banner: { pat: "cross" } }));
+  await assertSucceeds(updateDoc(mine, { "banner.tv": "The crown fits!", "banner.te": "x".repeat(40) }));
+  await assertFails(updateDoc(mine, { "banner.tv": "x".repeat(41) }));
+  await assertFails(updateDoc(mine, { "banner.te": { gold: 100 } }));
+  await assertFails(updateDoc(doc(db(HOST), "games", G, "players", A), { "banner.tv": "Spoofed" }));
+  await assertSucceeds(updateDoc(mine, { "banner.te": "" }));
+  await setClock({ nextLockAt: Timestamp.fromMillis(now() - hour) });
+  await assertFails(updateDoc(mine, { "banner.tv": "Too late" }));
+  await assertFails(updateDoc(mine, { banner: { pat: "cross" } }));
+  await assertSucceeds(updateDoc(mine, { sealedFor: "2026-11-13" }));
+  await setClock({ planDay: "2026-11-13", nextLockAt: Timestamp.fromMillis(now() + hour) });
+  await assertSucceeds(updateDoc(mine, { "banner.tv": "Next battle" }));
+});
 test("a lord shares today's answers to invitations on their profile, in the expected shape only", async () => {
   await assertSucceeds(updateDoc(doc(db(A), "games", G, "players", A), { allyReplies: { day: "2026-11-21", r: { [B]: "accept" } } }));
   await assertFails(updateDoc(doc(db(A), "games", G, "players", A), { allyReplies: "accept everyone" }));

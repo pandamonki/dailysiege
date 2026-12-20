@@ -69,7 +69,15 @@ practice games always stamp all of them (`js/sim/plans.js`).
   Joining gives access to the group. **Register for war** secures a seat. Enter a nickname and actual name (both visible
   to other players) and choose a hero. Army colour, banner and taunts are optional. Use **Design** beside **Banner** to edit your coat of arms.
   Mini shields preview each pattern and emblem. A gold highlight and tick mark your choices.
-  Finish registration to count in the roster. Use **My lord** to edit and save changes before registration closes.
+  Finish registration to count in the roster. Use **Muster Hall → War profile** to edit and save changes before registration closes.
+- During play, open **Menu → Current war → War profile**. Your names, hero and army colour are fixed.
+  You can still edit your banner on your first day, including the day you take a bot seat.
+- Edit your **Victory** and **Elimination** taunts throughout the war. Each line allows 40 characters.
+  Tap a field to preview it above your hero. Clear it to use a default line. Back lets you keep or discard unsaved edits.
+  Victory plays when you win a battle or the war. Elimination plays when you slay a hero or raze a castle.
+- **Save taunts** leaves your orders open or sealed as they were. The battle uses the last lines saved before it locks,
+  even with orders carried over from an earlier day. If the server is resolving a battle, wait for the next planning day.
+  Replays, highlights and the crowning keep the lines recorded for that battle.
 - In the **Muster Hall** or **Current war**, **Invite friends** shares a code or link. A host can replace the invitation,
   invalidating both old forms while keeping existing members. **Players & seats** shows humans, bots, unfinished
   registrations and, during play, who has sealed. **History** includes standings, reports from the last ten days, previous results

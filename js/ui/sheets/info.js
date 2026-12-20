@@ -384,7 +384,12 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v1.44.4 · Coat of arms", date: "20 Dec", size: "small",
+  { v: "v1.45 · War profile", date: "20 Dec", size: "large",
+    large: [
+      "Open War profile in the Muster Hall to edit your registration. During play, find it under Menu → Current war.",
+      "Preview and save victory and elimination taunts even after sealing orders. Clear a line to use a default.",
+      "Save before the battle locks to use your new lines. Earlier replays keep their original lines.",
+    ],
     small: [
       "Mini shields preview each pattern and emblem in your army colours. Your choices are highlighted in gold with a tick.",
     ] },

@@ -145,11 +145,29 @@ service cloud.firestore {
             && (!('allyReplies' in d) || (d.allyReplies is map && d.allyReplies.keys().hasOnly(['day', 'r']) && d.allyReplies.get('r', {}) is map && d.allyReplies.get('r', {}).size() <= 16))
             && d.get('nick', '') is string && d.get('nick', '').size() <= 16
             && d.get('real', '') is string && d.get('real', '').size() <= 20
+            && validTaunts(d)
             && d.joinedAt is number
             && d.get('left', false) == (resource == null ? false : resource.data.get('left', false))
             && (resource == null
               ? !d.keys().hasAny(['startLvl', 'startLvlWeek', 'startDay'])
               : unchanged(['startLvl', 'startLvlWeek', 'startDay']));
+        }
+        // Speech is read from the public banner at lock. Sealing early need not
+        // freeze it, but tomorrow's draft must not change a battle being resolved.
+        function validTaunts(d) {
+          let b = d.get('banner', null) == null ? {} : d.banner;
+          let old = resource == null || resource.data.get('banner', null) == null ? {} : resource.data.banner;
+          return b is map
+            && b.get('tv', '') is string && b.get('tv', '').size() <= 40
+            && b.get('te', '') is string && b.get('te', '').size() <= 40
+            && (resource == null || !b.diff(old).affectedKeys().hasAny(['tv', 'te']) || tauntsOpen());
+        }
+        function tauntsOpen() {
+          let gm = game(g);
+          return (gm.get('lobby', false) && (gm.get('lobbyEnds', null) == null || request.time.toMillis() < gm.lobbyEnds))
+            || resource.data.get('pending', false)
+            || resource.data.get('fromWeek', '') > gm.get('planDay', '9999-99-99')
+            || request.time < gm.nextLockAt;
         }
         // Names are fixed once the war has begun: they can change only while registration is open,
         // before you have registered, or while you are queued for a later week.

@@ -133,7 +133,7 @@ function castleSheet() {
       ${options("Pattern", "pat", BANNER_PATS)}
       ${options("Emblem", "em", BANNER_EMS)}
       <div class="sec"><h3>Second colour</h3>${sw("c2", b.c2)}</div>
-      ${sheet.lobby ? "" : `<div class="sec"><h3>Your taunts</h3>${tauntFields(b)}
+      ${gameMode === "friends" ? "" : `<div class="sec"><h3>Your taunts</h3>${tauntFields(b)}
         <p class="muted">Spoken when you win the battle or knock out a rival hero or castle.</p></div>`}`;
   }
   if (tab === "traps") {
@@ -163,7 +163,7 @@ function castleSheet() {
     const caps = `<div class="dcaps">${cap(trapImg("spike"), "Traps", trapCount(false), TRAP_CAP)}${cap(trapImg("tower"), "Towers", towers.length, TOWER_CAP)}${cap(`icons/ui/wall${ct}.webp`, "Walls", have, lim)}</div>`;
     body = `${caps}<div class="ugrid shopg">${trapKeys.map(k => tile("dsel", k, dk === k, trapImg(k), TRAPS[k].name, { price: TRAPS[k].cost })).join("")}${tile("dsel", "wall+", dk === "wall+", `icons/ui/wall${ct}.webp`, "Walls", { price: WALL_COST })}${twTile(1)}${twTile(2)}</div>${det}${abar(bar)}`;
   }
-  if (sheet.lobby) return head(null, "Coat of arms", "Shown on your castle and banner all war") + `<div class="body">${body}<div class="row"><button class="btn wax" data-act="lobbydone">Done</button></div></div>`;
+  if (sheet.lobby || sheet.fromProfile) return head(null, "Coat of arms", "Shown on your castle and banner all war") + `<div class="body">${body}<div class="row"><button class="btn wax" data-act="lobbydone">Done</button></div></div>`;
   return head(null, sheet.grp === "army" ? "Army" : "Base", `Tier ${ct} ${tierName(ct)} · ${S.gold} gold in the treasury`) + `<div class="body${tab === "deployment" ? " dp-body" : ""}">
     <div class="tabs scrolltabs compact${sheet.grp ? " three" : ""}">${[["recruit", "Recruit"], ["garrison", "Upgrades"], ["deployment", "Deploy"], ["keep", "Castle"], ["traps", "Defences"], ["armoury", "Armoury"]].filter(([k]) => (sheet.grp === "army" ? ["recruit", "garrison", "deployment"] : ["keep", "traps", "armoury"]).includes(k) || !sheet.grp).map(([k, l]) => `<button class="${tab === k ? "on" : ""}" data-act="ctab" data-v="${k}"><img class="tabi" alt="" src="icons/ui/${{ recruit: "recruit", garrison: "roster", deployment: "units", keep: "castle" + ct, traps: "defences", armoury: "armoury", shop: "shop" }[k]}.webp">${l}</button>`).join("")}</div>${body}</div>`;
 }

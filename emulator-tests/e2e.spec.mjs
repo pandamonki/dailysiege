@@ -138,6 +138,37 @@ test("each lord seals secret orders", async () => {
   assert.equal(await P.alice.evaluate(day => LIVE.players[LIVE.uid].plans[day].targets[0], planDay), U.bob, "alice's first target is bob");
 });
 
+test("a post-seal taunt edit changes only the profile lines and survives a reload", async () => {
+  const before = await P.alice.evaluate(async () => {
+    const player = firebase.firestore().doc(`games/${DS.gameId}/players/${LIVE.uid}`);
+    const order = await player.collection("orders").doc(S.day).get({ source: "server" });
+    return { order: order.data(), seal: S.sealedSnap, stamp: S.savedAt };
+  });
+  await P.alice.evaluate(() => saveWarTaunts({ tv: "The crown fits!", te: "Mind the moat!" }));
+  await P.bob.waitForFunction(uid => LIVE.players[uid].state.banner?.tv === "The crown fits!", U.alice, WAIT);
+  const after = await P.alice.evaluate(async () => {
+    const player = firebase.firestore().doc(`games/${DS.gameId}/players/${LIVE.uid}`);
+    const order = await player.collection("orders").doc(S.day).get({ source: "server" });
+    const state = await player.collection("private").doc("state").get({ source: "server" });
+    return { order: order.data(), seal: state.get("sealedSnap"), stamp: state.get("savedAt"), locked: state.get("locked"), line: state.get("banner.te") };
+  });
+  assert.deepEqual(after, { ...before, locked: true, line: "Mind the moat!" });
+  assert.ok(!("tv" in after.order.banner) && !("te" in after.order.banner));
+});
+
+test("an army save queued before the edit cannot put the old taunts back", async () => {
+  const lines = await P.alice.evaluate(async () => {
+    const stale = { ...S, banner: { ...S.banner, tv: "Old victory", te: "Old elimination" } };
+    await sendPlan(liveClock(), stale, S.sealedSnap);
+    const player = firebase.firestore().doc(`games/${DS.gameId}/players/${LIVE.uid}`);
+    const profile = await player.get({ source: "server" });
+    const state = await player.collection("private").doc("state").get({ source: "server" });
+    return [profile, state].map(s => wProfileTaunts(s.get("banner")));
+  });
+  const saved = { tv: "The crown fits!", te: "Mind the moat!" };
+  assert.deepEqual(lines, [saved, saved]);
+});
+
 test("idle renders and listener callbacks do not advance the private save timestamp", async () => {
   const [before, after] = await P.host.evaluate(async () => {
     const ref = firebase.firestore().doc(`games/${DS.gameId}/players/${LIVE.uid}/private/state`);
@@ -176,6 +207,7 @@ test("a lord's state and sealed orders are still there after closing and reopeni
   await P.alice.waitForFunction(() => window.DS && DS.user && typeof isLive === "function" && isLive() && S && S.week, null, WAIT);
   assert.equal(await P.alice.evaluate(() => S.locked), true);
   assert.equal(await P.alice.evaluate(() => S.lists.hostile[0]), U.bob);
+  assert.deepEqual(await P.alice.evaluate(() => wProfileTaunts(S.banner)), { tv: "The crown fits!", te: "Mind the moat!" });
   assert.equal(await P.alice.evaluate(() => MY_NAME), "Stormcaller (Alice)");
 });
 
@@ -204,6 +236,7 @@ test("when the lock passes, orders freeze and everyone is told the battle is bei
   await P.host.evaluate(() => saveConfig({ lockHour: tzNow(LIVE.config.tz).h }));
   for (const p of [P.host, P.alice, P.bob]) await p.waitForFunction(day => liveClock().planDay > day && battlePending() === day, planDay, WAIT);
   assert.match(await P.bob.evaluate(() => { render(); return document.getElementById("hint").textContent; }), /battle is being fought/);
+  await assert.rejects(P.alice.evaluate(() => saveWarTaunts({ tv: "Too late", te: "" })), /battle is changing over/);
   assert.equal(await write(P.alice, `games/${gameId}/players/${U.alice}/orders/${planDay}`, { sealed: true, targets: [], war: 1 }), "permission-denied", "day 1's orders can no longer be changed");
   await P.alice.addScriptTag({ url: BASE + "js/vendor/firebase/firebase-functions-compat.js" });
   assert.equal(await P.alice.evaluate(async g => { const f = firebase.app().functions("australia-southeast1"); f.useEmulator("127.0.0.1", 5001); try { await f.httpsCallable("resolveNow")({ gameId: g }); return "ok"; } catch (e) { return e.code; } }, gameId), "functions/permission-denied", "only the host can ask for a battle to be fought");
@@ -216,6 +249,9 @@ test("the server fights the battle; every device gets the same result and replay
   assert.equal(docs[0], docs[1]); assert.equal(docs[1], docs[2]);
   const b = JSON.parse(docs[0]);
   assert.equal(b.day, 1); assert.equal(b.results.length, 3); assert.match(b.resultHash, /^[0-9a-f]{16}$/);
+  const banner = b.inputs.plans.find(p => p.pid === U.alice).banner;
+  assert.equal(banner.tv, "The crown fits!");
+  assert.equal(banner.te, "Mind the moat!");
   // yesterday's orders are now known to rivals (and only now): bob can see that alice marched on the host
   assert.equal(await P.bob.evaluate(([a, day]) => LIVE.players[a].plans[day].targets[0], [U.alice, planDay]), U.host);
   assert.ok(await P.bob.evaluate(a => !!RIVALS.find(r => r.id === a).seen, U.alice), "bob's map shows alice's army from yesterday");
@@ -225,6 +261,13 @@ test("the server fights the battle; every device gets the same result and replay
   assert.equal(await P.alice.evaluate(() => liveClock().dayNo), 2);
   assert.equal(await read(P.bob, `games/${gameId}/players/${U.alice}/orders/${planDay}`), "permission-denied", "even fought orders are only shared through the battle record");
   assert.equal(await P.host.evaluate(() => (DS.mismatches || []).length), 0);
+});
+
+test("clearing taunts with orders open leaves the previous replay alone", async () => {
+  await P.alice.evaluate(() => saveWarTaunts({ tv: "", te: "" }));
+  await P.bob.waitForFunction(uid => LIVE.players[uid].state.banner.tv === "", U.alice, WAIT);
+  assert.equal(await P.alice.evaluate(() => S.locked), false);
+  assert.equal(await P.bob.evaluate(([uid, day]) => savedBattle(day).plans.find(p => p.pid === uid).banner.te, [U.alice, planDay]), "Mind the moat!");
 });
 
 test("the next day and a fresh reset retain the army, skills and gear that fought, with one payout", async () => {
