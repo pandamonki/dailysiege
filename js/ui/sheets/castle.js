@@ -168,7 +168,7 @@ function wallSheet(id) {
   return head(null, t.name, `1 block · ${t.hp} HP · ${w.dir === "h" ? "running east–west" : "running north–south"}`) + `<div class="body">
     <div class="bpreview"><img class="wide" alt="" src="${wallURL(ct)}"></div>
     <p class="muted">Blocks movement. Rebuilds free each day.</p>
-    <div class="row"><button class="btn wood" data-act="wrot" data-v="${id}" ${dis()}>Turn</button>${castleOffer("wsell", "Sell", `data-v="${id}" ${dis()}`, `<b>+${Math.floor(WALL_COST / 2)}g</b>`)}</div></div>`;
+    <div class="row"><button class="btn wood" data-act="wrot" data-v="${id}" ${dis()}>Turn</button>${castleOffer("wsell", isSameDayWall(w) ? "Refund" : "Sell", `data-v="${id}" ${dis()}`, `<b>+${wallSellPrice(w)}g</b>`)}</div></div>`;
 }
 const abilCD = (k, r) => r ? COOLDOWN[S.cls][k] * BAL.cd * (1 - .1 * (r - 1)) * (S.gear.charm >= 2 ? .8 : 1) : null;
 function champSheet() {

@@ -26,7 +26,7 @@ const HELP = {
   ]],
   traps: ["Defences", [
     ["Traps (max 4)", "Permanent — buy once and each fires once every battle. Move or sell them from the map."],
-    ["Walls (max 5)", "35g each. Adjacent and diagonal walls connect and seal corners. The small towers at the ends of stone walls are decorative. Walls block everyone and rebuild free each day. Turn or sell from the map (100% refund same day, 50% later)."],
+    ["Walls (max 5)", "35g each. Adjacent and diagonal walls connect and seal corners. The small towers at the ends of stone walls are decorative. Walls block everyone and rebuild free each day. Turn or sell from the map. Get 35g back on the turn you build a wall and 17g on later turns."],
     ["Towers (max 2)", "Upgrade Archer Tower Lv1 → Lv2 → one of five Lv3 towers. Compare stats before upgrading. Can't be moved (sell and rebuy)."],
   ]],
   armoury: ["Armoury", "Forge permanent upgrades for the week: weapon and armour for soldiers, a charm for your hero, plus castle bastion and tower. Higher tiers need a Fortress or Citadel."],
@@ -78,7 +78,7 @@ const HELP = {
   rival: ["Rival castle", "Intel from yesterday's battle. Scout their army and hero from replays to plan your attack or alliance."],
   unit: ["Soldier", "Use Army → Deploy to place, swap or reserve soldiers. Select a soldier and open More for upgrades or resale. Soldiers bought today refund in full. Older soldiers sell for 25%."],
   trap: ["Trap", "Permanent trap that fires once every battle. Move it or sell it for half price from the map."],
-  wall: ["Wall", "Walls block everyone. Enemies can chop through or walk around, and your units route around gaps. Diagonal walls connect and seal corners. Stone towers move to the ends as you build. They never fire or use tower slots. Breaches leave bare ends. Siege engines smash straight through. Turn or sell (100% refund same day, 50% later). Walls rebuild free each day."],
+  wall: ["Wall", "Walls block everyone. Enemies can chop through or walk around, and your units route around gaps. Diagonal walls connect and seal corners. Stone towers move to the ends as you build. They never fire or use tower slots. Breaches leave bare ends. Siege engines smash straight through. Tap a wall twice to turn or sell it. You get 35g back on the turn you build it and 17g later. Walls rebuild free each day."],
   wars: ["Your wars", "Select a group and confirm Open group to switch on this device. Other wars keep running. Preview an invitation by code or link before joining, or create a group of your own."],
   camp: ["Tavern", [
     ["Betting", "Bet in 25g steps on the winner or the first lord knocked out. Bets last one battle. Day 1 pays 2.5×. Map seat order breaks ties on points. Odds scale by rank — top-3 favourites pay 1.4×, 1.5×, and 1.6×, 4th pays 2.0×, and underdogs scale up to 6.0×. All wagers are revealed publicly at the start of the battle replay, and winning payouts are paid at the end."],

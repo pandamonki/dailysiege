@@ -603,6 +603,27 @@ for (const name of engines) {
     const ok = await js(([r, q]) => routeOpen(`${r},${q}`, null) && routeOpen(`${r},${q + 1}`, null), pair); if (!ok) throw new Error("no room for a wall pair");
     await tapTile(pair[0], pair[1]); await tapTile(pair[0], pair[1] + 1); await tap('#hint [data-act="wdone"]');
     if ((await js(() => S.walls.length)) - n0 < 2) throw new Error("walls were not built"); });
+  await step("wall details show and pay the full refund this turn and half on later turns", async () => {
+    const saved = await js(() => ({ walls: S.walls, place: S.place, gold: S.gold, cost: WALL_COST }));
+    try {
+      for (const [label, amount] of [["Refund", saved.cost], ["Sell", Math.floor(saved.cost / 2)]]) {
+        const { tile, gold } = await js(older => {
+          const wall = S.walls.at(-1);
+          if (older) wall.boughtDay = String(DAY - 1);
+          return { tile: placedAt(wall.id).split(",").map(Number), gold: S.gold };
+        }, label === "Sell");
+        await tapTile(...tile);
+        await tapTile(...tile);
+        const button = '#sheet [data-act="wsell"]';
+        if (await page.locator(button).textContent() !== label || await page.locator("#sheet #offer-wsell").textContent() !== `+${amount}g`)
+          throw new Error(`wall details should offer ${label} +${amount}g`);
+        await tap(button);
+        if (await js(() => S.gold) !== gold + amount) throw new Error("wall payout differs from the offer");
+      }
+    } finally {
+      await js(({ walls, place, gold }) => { Object.assign(S, { walls, place, gold }); sheet = psel = null; render(); }, saved);
+    }
+  });
   await step("set the army plan and fall-back", async () => { await closeAll(); await tap('#cmdbar [data-act="openorders"]'); await tap('#sheet .tabs button:has-text("Strategy")');
     if (await page.locator('#sheet [data-act="aplan"]').count()) { await tap('#sheet [data-act="aplan"][data-v="hunt"]'); await tap('#sheet [data-act="fback"][data-v="castle"]'); if (!(await js(() => S.strategy.plan === "hunt" && S.strategy.fallback === "castle"))) throw new Error("orders did not stick"); } await closeAll(); });
   await step("zones: the Front plan and the temper reach the battle plan, there are no flanks, and waves have no zone choice", async () => { await closeAll(); if (!(await js(() => zoneV1Now()))) return;

@@ -384,9 +384,10 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v1.44.4 · Stone walls", date: "20 Dec", size: "small",
+  { v: "v1.44.4 · Walls", date: "20 Dec", size: "small",
     small: [
       "Decorative towers move to the ends as you extend a stone wall. Breaches leave bare ends beside the rubble.",
+      "Wall details now show the full 35g refund on the turn you build it and the 17g sale price on later turns.",
     ] },
   { v: "v1.44.3 · Battle health bars", date: "20 Dec", size: "small",
     small: [

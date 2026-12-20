@@ -278,7 +278,8 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
   diagonally adjacent walls auto-connect, seal their shared corners against movement, and draw as one continuous wall.
   Only stone walls have decorative towers. They appear on lone tiles and at the ends of a wall, moving out as you
   extend it. A breach leaves bare ends beside the rubble. These towers never fire or use a tower slot.
-  They rebuild free each day and can be turned or sold (100% refund on the day built, 50% on later days) but not moved.
+  They rebuild free each day and can be turned or sold but not moved. **Refund** returns all 35 gold during the
+  planning phase when you build the wall. On later turns, **Sell** returns 17 gold (half the cost rounded down).
   Wall health depends on castle tier (Palisade 100, Timber 170, Stone 250).
 - **Towers**, up to 2 (Tower I and Tower II slots): Archer Tower Lv1 (150 gold) → Archer Tower Lv2 (100 gold, Fortress) →
   one Lv3 tower (150 gold, Citadel): Archer Tower Lv3, Fire, Bomb, Magic or Sniper. Each slot shows the tower's stats beside
