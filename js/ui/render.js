@@ -139,6 +139,7 @@ function wizStartStep() { const c = wizCtx; wizCtx = null; if (!c) return 0; // 
 const noWarBoard = () => mode === "plan" && !PRACTICE_PICKED && !!(window.DS && DS.user) && LIVE.configLoaded && !PREVIEW && !isLive() && !inLobby();
 function close() {
   if (!canDismissSheet()) return;
+  if (sheet?.fromProfile) return menuBack(); // The profile can hold unsaved taunts.
   if (sheet?.type === "castle" && sheet.lobby) renderLobby();
   let root = sheet;
   while (root?.parentSheet || (root?.type === "admin" && root.parent)) root = root.parentSheet || root.parent;

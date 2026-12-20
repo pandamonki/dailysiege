@@ -3,6 +3,11 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
+  { id: "1.46", size: "large", title: "War profile", sub: "Give your hero new lines during a war", items: [
+    ["Edit your taunts", "Open Menu → Current war → War profile to preview your victory and elimination lines."],
+    ["Keep your orders sealed", "Save before the next battle locks to use your new lines without reopening orders."],
+    ["Design your banner", "Mini shields show each pattern and emblem in your colours, with a gold tick on your picks."],
+  ] },
   { id: "1.45", size: "large", title: "Alliance Notice Board & Tougher Siege Engines", sub: "Coordinate with allies, rehearse together, and push harder with siege", items: [
     ["Alliance Notice Board", "Allied lords now have a private Board tab inside Alliances to post coordination notes and share sanitized battle plans for Rehearse (betrayals, bids, and bets stay secret)."],
     ["Tougher Siege Engines", "Battering Rams (1500 HP), Powder Carts (1500 HP), and Catapults (900 HP) are significantly sturdier so siege pushes can reach enemy keeps."],

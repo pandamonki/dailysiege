@@ -215,6 +215,32 @@ test("auto-start waits for every active human's public seal and saved orders for
   assert.equal((await g.get()).get("planDay"), tomorrow);
 });
 
+test("auto-start snapshots taunts saved after sealing, even during the fight calculation", async () => {
+  const g = await planningGame("early-taunts", ["host1", "lordA"], { autoStart: true });
+  await seal(g, "host1");
+  await seal(g, "lordA");
+  const player = g.collection("players").doc("host1"), order = player.collection("orders").doc(day);
+  const banner = { pat: "cross", em: "tower", tv: "Old", te: "Stale" };
+  await order.update({ banner });
+  await player.collection("private").doc("state").set({ banner });
+  await player.update({ banner: { ...banner, tv: "New", te: "Changed" } });
+  const W = await resolve.loadWorld(g, (await g.get()).data(), day);
+  assert.deepEqual(W.players.host1.state.banner, { ...banner, tv: "New", te: "Changed" });
+
+  // Deliver one more profile save between the simulation and the server claiming the day.
+  const racing = {
+    collection: name => db.collection(name),
+    async runTransaction(commit) {
+      await player.update({ "banner.tv": "Last word!", "banner.te": "" });
+      return db.runTransaction(commit);
+    },
+  };
+  await resolve.checkEarlyAutoStart(racing, g.id, { now, day, war: 2 });
+  const battle = await g.collection("battles").doc(day + "~w2").get();
+  assert.deepEqual(battle.get("inputs.plans").find(p => p.pid === "host1").banner, { ...banner, tv: "Last word!", te: "" });
+  assert.deepEqual((await order.get()).get("banner"), banner);
+});
+
 test("auto-start is off by default and lets one human play consecutive days against a bot without waiting", async () => {
   const g = await planningGame("early-solo", ["host1", "bot1", "lordA"]);
   await g.collection("players").doc("lordA").update({ left: true });

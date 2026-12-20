@@ -2,10 +2,10 @@
 // right at the top of the page body. One place for all the wording, so the pages stay consistent.
 
 const HELP = {
-  menu: ["Menu", "Open the current war for players, invitations and host controls. In Your wars, tap Open beside a group to review the switch. Open Patch notes to see what’s changed."],
+  menu: ["Menu", "Open the current war for players, invitations and host controls. In Your wars, tap Open beside a group to review the switch. In Patch notes, the latest updates appear just below any pinned announcements."],
   settings: ["Settings", "Manage your account and sound here. Mute all also changes the sound button on the title and map. Device alerts apply to this device. If removal is pending, open Device alerts and retry."],
   support: ["Help & feedback", "Read How to play, take the Tutorial wizard tour or practise against bots in a separate game. Post ideas and problems in Feedback. Diagnostics include your private army and orders, so share them privately."],
-  game: ["Playing with friends", "Join a group by code or invitation link, then finish registration to get a seat. Other players see both names. Heroes stay secret until registration closes. Open My lord to change your army colour, design a banner or enter taunts before then."],
+  game: ["Playing with friends", "Join a group by code or invitation link, then finish registration to get a seat. Other players see both names. Heroes stay secret until registration closes. Open War profile to edit your registration. You can still edit your banner on your first day and save taunts all week, even after sealing orders."],
   host: ["Host controls", "Set the battle time, seats and auto-advance during registration. Save changes, then use Review start to check the roster and schedule. Starting closes registration immediately. During play, tap Edit beside Schedule to adjust the battle time."],
   admin: ["Site administration", "Inspect the host, group ID and war number before acting. Announcements reach all groups. Review the delivery time and channels before publishing. A push cannot be recalled."],
   recruit: ["Recruit", "Soldiers stay with you all war and start each battle at full health. Higher castle tiers unlock stronger types. Field and reserve share 6 places. Extra recruits fill the first unlocked wave with room. Open Deploy to buy another wave."],
@@ -30,7 +30,7 @@ const HELP = {
     ["Towers (max 2)", "Upgrade Archer Tower Lv1 → Lv2 → one of five Lv3 towers. Compare stats before upgrading. Can't be moved (sell and rebuy)."],
   ]],
   armoury: ["Armoury", "Forge permanent upgrades for the week: weapon and armour for soldiers, a charm for your hero, plus castle bastion and tower. Higher tiers need a Fortress or Citadel."],
-  banner: ["Coat of arms", "Design the banner that flies over your castle and appears in replays and standings. Choose it during registration or change it on your first day."],
+  banner: ["Coat of arms", "Tap a mini shield to choose a pattern or emblem. The large shield shows them together. Your banner flies over your castle and appears in replays and standings. Choose it during registration or change it on your first day."],
   shop: ["Shop", [
     ["Equipment", "Carry up to 6 items. Purchases from this planning phase refund in full. Older items sell for half price."],
     ["Gifts", "Take 60 gold instead if all six slots are full or you already own every item on offer."],

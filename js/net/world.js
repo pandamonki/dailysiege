@@ -152,6 +152,10 @@ function wBotDiplomacy(uid, dayKey, ids, rkm, feuds) {
 }
 
 // ----- turning everyone's orders into a battle -----
+function wProfileTaunts(banner) {
+  const line = key => typeof banner?.[key] === "string" ? cleanTaunt(banner[key]) : "";
+  return { tv: line("tv"), te: line("te") };
+}
 // opts (phones only): uid = whose device this is; nameOf, colours = how this device shows names and colours;
 // test = { mine } builds a practice fight from my unsaved orders against what is publicly known of my rivals.
 function buildBattleInputs(W, dayKey, opts = {}) {
@@ -176,6 +180,9 @@ function buildBattleInputs(W, dayKey, opts = {}) {
     const registered = p.state && CLASSES[p.state.cls] ? p.state.cls : "warrior";
     plan = plan || { cls: registered, banner: (p.state && p.state.banner) || null, ranks: autoRanks(lvl, i + 1), ...(heroV3For(dayKey) ? { tree: autoTree(lvl, i + 1, registered) } : {}), picks: {}, triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] },
       gear: {}, defences: {}, unitUp: {}, stance: "aggressive", prio: PRIORITIES.slice(), rules: [], pieces: [], pacts: [], hostile: [], betray: {} };
+    // Taunts stay editable after sealing. Freeze the profile's lines (including clears) in
+    // this battle's copy, keeping the orders and all earlier replays as they were.
+    if (!p.bot && p.state?.banner) plan.banner = { ...(plan.banner || p.state.banner), ...wProfileTaunts(p.state.banner) };
     wApplyDailyOrders(W, p.uid, plan, week, dayKey, sourceDay);
     let champSeen = false; const unitSeen = new Set();
     let rawPieces = plan.pieces || [];

@@ -27,11 +27,26 @@ const A = {
   warcancel: () => { if (!sheet.saving) { if (sheet.parentSheet) menuBack(); else close(); } },
   warrefresh: () => loadWarAccounts(sheet),
   wardiscard: () => { if (!sheet.saving) { sheet.draft = JSON.parse(sheet.initial); sheet.warn = false; } },
-  warbanner: () => { if (isLive() && canBanner()) openSheet("castle", { tab: "banner" }); },
+  warbanner: () => {
+    if (!warPanelValid(sheet) || sheet.saving || !isLive() || !canBanner()) return;
+    if (document.activeElement?.dataset?.warInput) document.activeElement.blur();
+    openSheet("castle", { tab: "banner", fromProfile: true });
+  },
+  wpclear: key => {
+    const el = document.getElementById("wp-" + key);
+    el.value = ""; warInput(el); el.focus();
+  },
+  wpkeep: () => { sheet.warn = false; },
+  wpdiscard: () => { sheet = sheet.parentSheet; },
+  wpsave: () => submitWarTaunts(),
   warreport: day => { if (LIVE.battles[day]) openSheet("report", { id: day }); },
   lobbyhero: () => { showHeroPick(() => { save(); renderLobby(); }); },
   lobbyban: () => { sheet = { type: "castle", tab: "banner", lobby: true }; },
-  lobbydone: () => { if (S.ob === 3) S.ob = 0; sheet = null; renderLobby(); },
+  lobbydone: () => {
+    if (sheet.fromProfile) { sheet = sheet.parentSheet; return; }
+    if (S.ob === 3) S.ob = 0;
+    sheet = null; renderLobby();
+  },
   lobbysave: () => saveWarSetup(),
   lobbybegin: () => saveWarSetup(true),
   expandwar: () => warReview("expand"),
@@ -583,6 +598,7 @@ document.addEventListener("change", e => {
   render();
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && sheet && !e.defaultPrevented && !heldSelect) sheetBack(); });
+document.addEventListener("focusin", e => { if (e.target.matches(".wp-field textarea")) warInput(e.target); });
 // drag the grip on an attack-list row to reorder lords
 document.addEventListener("pointerdown", e => {
   const g = e.target.closest(".grip"); if (!g || S.locked) return; const li = g.closest("li.tgt"), ol = li && li.parentNode; if (!ol) return;

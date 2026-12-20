@@ -105,7 +105,7 @@ function warRow(page, title, detail, label, act = "waropen") {
 }
 function warLinks(seats) {
   const { lobby } = seats, host = warHost(), mine = LIVE.players[LIVE.uid], seated = seats.roster.some(p => p.uid === LIVE.uid);
-  const identity = mine && seated && !mine.pending ? warLink("identity", "My lord", lobby && inLobby() ? "lobbyedit" : "waropen") : "";
+  const identity = mine && seated && !mine.pending ? warLink("identity", "War profile", lobby && inLobby() ? "lobbyedit" : "waropen") : "";
   return `<div class="warlinks">
     <div class="war-summary">${!lobby && identity ? `<b>${esc(lordLabel(mine))}</b> · ` : ""}${warSeatLabel(seats)}</div>
     ${host ? warLink("host", "Host controls") : ""}
@@ -151,7 +151,7 @@ function renderLobby() {
   if (pending || LIVE.lobbyEdit) {
     if (pending && !LIVE.lobbyEdit) LIVE.lobbyEdit = JSON.parse(JSON.stringify(S));
     const full = pending && !seats.free;
-    el.innerHTML = `<div class="lwrap">${heading(pending ? "Register for war" : "My lord")}
+    el.innerHTML = `<div class="lwrap">${heading(pending ? "Register for war" : "War profile")}
     <div class="lbox reg-main"${LIVE.registering ? " inert" : ""}>${cfg.autoStart ? `<p>${warBattleRule(cfg)}</p>` : ""}
       <h3>Your name and hero</h3>
       ${nameForm("", false)}
@@ -293,6 +293,7 @@ function warInput(el) {
   if (sheet?.type !== "warpanel" || !k || sheet.saving) return;
   if (sheet.draft && Object.hasOwn(sheet.draft, k)) sheet.draft[k] = k === "autoStart" ? el.checked : el.value;
   else sheet[k] = el.value;
+  if (sheet.page === "identity" && (k === "tv" || k === "te")) updateTauntPreview(sheet, el);
   if (k === "link") { sheet.invitation = null; sheet.error = ""; }
   if (k === "typed") { const btn = document.getElementById("warconfirm"); if (btn) btn.disabled = el.value !== sheet.groupId; }
 }
@@ -311,7 +312,11 @@ function warDirty(s) { return !!s.draft && JSON.stringify(s.draft) !== s.initial
 function canCloseWarSheet() {
   if (sheet?.type !== "warpanel") return true;
   if (sheet.saving) { toast("Please wait while this saves."); return false; }
-  if (warDirty(sheet) && warPanelValid(sheet)) { sheet.warn = true; render(); return false; }
+  if (sheet.page === "identity") document.activeElement?.blur();
+  if (warDirty(sheet) && warPanelValid(sheet)) {
+    sheet.warn = sheet.page === "identity" ? !sheet.warn : true;
+    render(); return false;
+  }
   return true;
 }
 function warPanelValid(s) {
@@ -319,6 +324,7 @@ function warPanelValid(s) {
   if (["join", "create", "switch"].includes(s.page)) return !!LIVE.uid;
   const c = LIVE.config;
   if (!c || (c.war || 1) !== s.war || lobbyOpen(c) !== s.lobby) return false;
+  if (s.page === "identity" && (!warSeats().roster.some(p => p.uid === LIVE.uid) || LIVE.players[LIVE.uid]?.pending)) return false;
   if (["host","life","support","schedule","start","transfer"].includes(s.page) || (s.page === "confirm" && s.op !== "leave")) {
     if (!warHost()) return false;
   }
@@ -534,6 +540,89 @@ async function confirmWarAction() {
 function warExpired() {
   return warPage("Review expired", "<p>The group, settings or players have changed. Go back and review the latest details before continuing.</p>", "Nothing was changed here");
 }
+
+// Keep edits on the sheet, out of the banner that normal planning autosaves.
+const profilePreview = s => cleanTaunt(s.draft[s.which]) || tauntOf({}, s.uid, s.which);
+function profileStatus(s) {
+  if (s.error) return `<div class="wp-effect" role="alert">${esc(s.error)}</div>`;
+  const { dayNo, planDay } = liveClock(), saved = s.savedDay === planDay;
+  return `<div class="wp-effect${saved ? " saved" : ""}" role="status">
+    ${S.locked ? `<span class="wp-glyph">${GLYPHS.padlock}</span>` : ""}
+    <b>${saved ? "Saved for" : "From"} Day ${dayNo} · Orders stay ${S.locked ? "sealed" : "open"}</b>
+  </div>`;
+}
+function warProfile(s, mine) {
+  const { dayNo, planDay } = liveClock(), sub = `War ${s.war} · Day ${dayNo} of 7`;
+  if (s.warn) return warPage("Discard edits?", `<p>Your saved taunts will stay the same.</p>
+    ${warDecision('<button class="btn wax" data-act="wpdiscard">Discard edits</button>', "Keep editing", "wpkeep")}`, `War profile · Day ${dayNo} of 7`);
+  const current = wProfileTaunts(S.banner), initial = JSON.stringify(current);
+  if (!s.saving && !warDirty(s) && s.initial !== initial) {
+    s.draft = current; s.initial = initial; s.savedDay = null;
+  }
+  s.which ||= "tv";
+  const saved = s.savedDay === planDay, disabled = s.saving ? " disabled" : "";
+  const line = (key, label, trigger, icon) => `<div class="wp-line${s.which === key ? " chosen" : ""}">
+    <label for="wp-${key}"><span class="wp-glyph">${GLYPHS[icon]}</span>
+      <span class="wp-desc"><b>${label}</b><small>${trigger}</small></span>
+      <small class="wp-count">${s.draft[key].length} / ${TAUNT_MAX}</small>
+    </label>
+    <div class="wp-field">
+      <textarea id="wp-${key}" data-war-input="1" data-war-field="${key}" maxlength="${TAUNT_MAX}" rows="1" autocomplete="off" enterkeyhint="done" placeholder="Default taunt"${disabled}>${esc(s.draft[key])}</textarea>
+      <button class="wp-clear" aria-label="Clear ${label}" data-act="wpclear" data-v="${key}"${s.draft[key] ? "" : " hidden"}${disabled}>×</button>
+    </div>
+  </div>`;
+  return warPage("War profile", `
+    <div class="wp-person">
+      <img alt="" src="${bannerURL(S.banner, MY_COLOR, 40, 54)}">
+      <span><b>${esc(lordLabel(mine))}</b><small>${esc(CLASSES[S.cls].name)} · ${esc(TEAM_COLOR_NAMES[MY_COLOR])} army</small></span>
+      ${canBanner() ? `<button class="btn small wood" data-act="warbanner"${disabled}>Edit banner</button>` : ""}
+    </div>
+    <div class="wp-stage" style="--team:${MY_COLOR};--wp-map:url('${esc(MAP_ART.src)}')">
+      <div class="vbubble" data-noglyph>${esc(profilePreview(s))}</div>
+      <img class="wp-hero" src="${spriteURL("c-" + S.cls, MY_COLOR)}" alt="">
+    </div>
+    <div class="wp-heading"><h3>Battle taunts</h3></div>
+    ${line("tv", "Victory", "When you win a battle", "crown")}
+    ${line("te", "Elimination", "When you slay a hero or raze a castle", "swords")}
+    <p class="muted wp-blank">Leave a field blank to use a default taunt.</p>
+    ${profileStatus(s)}
+    <div class="decision-footer"><button class="btn wax" data-act="wpsave"${saved || s.saving ? " disabled" : ""}>${s.saving ? "Saving…" : saved ? "Taunts saved" : "Save taunts"}</button></div>`, sub);
+}
+// Update in place so typing and live redraws never move the caret.
+function updateTauntPreview(s, el) {
+  const paper = document.getElementById("paper"), line = el.closest(".wp-line");
+  s.which = el.dataset.warField;
+  paper.querySelector(".wp-stage .vbubble").textContent = profilePreview(s);
+  for (const row of paper.querySelectorAll(".wp-line")) row.classList.toggle("chosen", row === line);
+  line.querySelector(".wp-count").textContent = `${el.value.length} / ${TAUNT_MAX}`;
+  line.querySelector(".wp-clear").hidden = !el.value;
+  if (s.error || (s.savedDay && warDirty(s))) {
+    s.error = ""; s.savedDay = null;
+    paper.querySelector(".wp-effect").outerHTML = profileStatus(s);
+    const button = paper.querySelector('[data-act="wpsave"]');
+    button.disabled = false; button.textContent = "Save taunts";
+  }
+}
+async function submitWarTaunts() {
+  const s = sheet;
+  if (!warPanelValid(s) || s.page !== "identity" || !isLive() || s.saving || !s.draft) return;
+  document.activeElement?.blur();
+  const lines = wProfileTaunts(s.draft), day = liveClock().planDay;
+  s.saving = true; s.error = "";
+  try {
+    await saveWarTaunts(lines);
+    s.draft = lines; s.initial = JSON.stringify(lines); s.savedDay = day;
+  } catch (e) {
+    s.error = e.message || "Couldn't save your taunts. Please try again.";
+  } finally {
+    s.saving = false;
+    if (sheet === s) {
+      renderSheet();
+      document.querySelector("#paper .wp-effect")?.scrollIntoView({ block: "nearest" });
+    }
+  }
+}
+
 async function previewWarInvite() {
   const s = sheet;
   if (!warPanelValid(s) || s.page !== "join" || s.loading) return;
@@ -580,9 +669,10 @@ function warPanelSheet() {
   }
   if (s.page === "queue") return warPage("Next war", mine && !mine.pending ? `<p>You’re signed up for the next registration.</p>${nameForm("Names lock when that war starts.")}` : `<p>${seats.free ? "Sign up for the next war. You’ll choose your hero during registration." : "All places are taken."}</p>${warDecision(`<button class="btn wax" data-act="joingame"${seats.free ? "" : " disabled"}>Wait for next war</button>`)}`);
   if (s.page === "identity") {
+    if (isLive()) return warProfile(s, mine);
     const st = mine?.state || {};
-    return warPage("My lord", `<h3>${esc(lordLabel(mine))}</h3><p>${esc(CLASSES[st.cls]?.name || "Hero")} · ${esc(TEAM_COLOR_NAMES[teamColour(LIVE.uid)] || "")} army</p>
-      ${lobby ? `<button class="btn wood" data-act="lobbyedit">Edit registration</button>` : `<p>Your name, colour and hero are fixed until registration reopens. Your banner can change on your first day.</p>${isLive() && canBanner() ? `<button class="btn wood" data-act="warbanner">Edit appearance</button>` : ""}`}`);
+    return warPage("War profile", `<h3>${esc(lordLabel(mine))}</h3><p>${esc(CLASSES[st.cls]?.name || "Hero")} · ${esc(TEAM_COLOR_NAMES[teamColour(LIVE.uid)] || "")} army</p>
+      ${lobby ? '<button class="btn wood" data-act="lobbyedit">Edit registration</button>' : '<p>Open your battle plans to edit your taunts in War profile.</p><button class="btn wood" data-act="playgo">Open battle plans</button>'}`);
   }
   if (s.page === "invite") return warPage("Invite friends", `<p>${warSeatLabel(seats)}</p>
     <p>${lobby ? seats.free ? "Your friends sign in, then choose Register. Bots step aside for players." : "All places are taken. Ask the host to increase the seat limit." : `${bots.length ? "New players can take a bot seat. " : ""}${seats.free ? "Friends can wait for the next war." : "Next registration is full."} Account recovery remains available.`}</p>

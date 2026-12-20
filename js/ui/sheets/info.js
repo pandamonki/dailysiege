@@ -384,13 +384,24 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v1.45.1 · Walls and traps", date: "20 Dec", size: "small",
+  { v: "v1.46 · War profile", date: "2026-12-20", size: "large",
+    large: [
+      "Open War profile in the Muster Hall to edit your registration. During play, find it under Menu → Current war.",
+      "Preview and save victory and elimination taunts even after sealing orders. Clear a line to use a default.",
+      "Save before the battle locks to use your new lines. Earlier replays keep their original lines.",
+    ],
+    small: [
+      "Mini shields preview each pattern and emblem in your army colours. Your choices are highlighted in gold with a tick.",
+      "Long skill and ultimate buttons wrap on narrow phones.",
+      "Patch notes now show the newest updates first. Only pinned announcements stay at the top.",
+    ] },
+  { v: "v1.45.1 · Walls and traps", date: "2026-12-20", size: "small",
     small: [
       "Units and heroes can stand on traps. Tap the unit, then Trap to move or sell the trap underneath.",
       "Decorative towers move to the ends as you extend a stone wall. Breaches leave bare ends beside the rubble.",
       "Wall details now show the full 35g refund on the turn you build it and the 17g sale price on later turns.",
     ] },
-  { v: "v1.45 · Alliance Notice Board & Siege Buffs", date: "20 Dec", size: "large",
+  { v: "v1.45 · Alliance Notice Board & Siege Buffs", date: "2026-12-20", size: "large",
     large: [
       "Alliance Notice Board: allied lords get a private Board tab inside Alliances to post coordination notices and share battle plans for Rehearse without leaking betrayals, bids, or bets.",
       "Siege engine health increased: Battering Ram 750 → 1500 HP, Powder Cart 240 → 1500 HP, and Catapult 450 → 900 HP.",
@@ -399,19 +410,19 @@ const PATCHES = [
     small: [
       "Clerics now strictly heal injured allies and follow friendly troops, never attacking enemies.",
     ] },
-  { v: "v1.44.3 · Battle health bars", date: "20 Dec", size: "small",
+  { v: "v1.44.3 · Battle health bars", date: "2026-12-20", size: "small",
     small: [
       "Rehearsals and replays now show the correct health for castles, heroes and troops as Lone Wolf starts or ends, even when you rewind.",
     ] },
-  { v: "v1.44.2 · Main menu", date: "20 Dec", size: "small",
+  { v: "v1.44.2 · Main menu", date: "2026-12-20", size: "small",
     small: [
       "Open Patch notes directly from the title or map menu. Practice against bots is now beside the tutorial in Help & feedback.",
     ] },
-  { v: "v1.44.1 · Reset plan safeguards", date: "20 Dec", size: "small",
+  { v: "v1.44.1 · Reset plan safeguards", date: "2026-12-20", size: "small",
     small: [
       "Reset plan checks the items you fought with, even if you bought them back today. An incomplete starting plan now shows a warning before you confirm.",
     ] },
-  { v: "v1.44 · War menus and deployment", date: "19 Dec", size: "large",
+  { v: "v1.44 · War menus and deployment", date: "2026-12-19", size: "large",
     large: [
       "The title and map share a menu. Your wars handles switching and joining. Settings covers your account, sound and device. Find the guide under Help & feedback.",
       "Open the current war or Muster Hall for players, invitations and host controls. Hosts review the roster and saved battle time before starting.",
@@ -429,7 +440,7 @@ const PATCHES = [
       "Admin keeps each group’s results and actions together, even when a previous request finishes late.",
       "Scheduled notices show their publication time before confirmation. Device alerts show when removal needs another try.",
     ] },
-  { v: "v1.43 · Orders, combat and battle reports", date: "19 Dec", size: "large",
+  { v: "v1.43 · Orders, combat and battle reports", date: "2026-12-19", size: "large",
     large: [
       "Seals wait for a successful save. Moving the battle time or starting early keeps everyone on the right day.",
       "Missed days keep your army orders without repeating wagers, rituals or ultimates. Gift refunds, dowries, betting odds and Rapier transfers now settle once.",
@@ -445,12 +456,12 @@ const PATCHES = [
       "Leaving a house keeps the other members allied. Each Divine Rapier drops independently.",
       "An idle game stops resaving unchanged orders.",
     ] },
-  { v: "v1.42.11 · Auto-advance", date: "19 Dec", size: "small",
+  { v: "v1.42.11 · Auto-advance", date: "2026-12-19", size: "small",
     small: [
       "Orders show as sealed once the server confirms the save. Starting early keeps everyone on the right planning day.",
       "Hosts can turn on auto-advance during registration. Each battle starts as soon as every human player seals, even if you’re playing alone against bots. The usual deadline still applies if someone is planning.",
     ] },
-  { v: "v1.42.10 · Army controls, names and walls", date: "19 Dec", size: "small",
+  { v: "v1.42.10 · Army controls, names and walls", date: "2026-12-19", size: "small",
     small: [
       "Army upgrades and descriptions scroll together. In Deploy, swipe to scroll or hold a soldier to drag. A full field no longer shows an extra Deploy slot.",
       "Rival names use the space beside Details. The Orders button, sheet titles and close buttons fit better on narrow screens.",
@@ -458,7 +469,7 @@ const PATCHES = [
       "Walls join in front of the far post and behind the near one. Trees overlap walls according to where their trunks stand on the map and in replays.",
       "Selected heroes show their items and equipped charm. Weapons and armour belong to soldiers.",
     ] },
-  { v: "v1.42.9 · Lifesteal, orders and sound", date: "19 Dec", size: "small",
+  { v: "v1.42.9 · Lifesteal, orders and sound", date: "2026-12-19", size: "small",
     small: [
       "Lifesteal and other damage-based healing now count only health the target loses. Overkill and hits against the last health point protected by Avatar of War grant no healing.",
       "The shop explains which bonuses stack and when Daedalus overrides Crystalys. Hero selection and the damage chart now show current combat values.",
@@ -466,18 +477,18 @@ const PATCHES = [
       "Change or add targets stays open while you edit your orders or the game refreshes.",
       "On supported iPhones and iPads, game sound uses media playback even in Silent Mode. Tap to resume after an interruption. Mute also covers victory and betrayal sounds.",
     ] },
-  { v: "v1.42.8: eliminate green map flashes & 60Hz frame-skip stutter", date: "19 Dec", size: "small",
+  { v: "v1.42.8: eliminate green map flashes & 60Hz frame-skip stutter", date: "2026-12-19", size: "small",
     small: [
       "Stopped routine live-sync updates from wiping and repainting the entire background map canvas when the layout hasn't changed, eliminating both the green flashes and periodic stalls in planning mode.",
       "Fixed the 60Hz frame-timing threshold that could drop frames on standard 60Hz screens, keeping both planning and replays at a smooth 60fps while still capping 120Hz phones at 60fps.",
       "Avoided clearing the canvas when its pixel size hasn't changed and immediately redrew after genuine resizes so the canvas never flashes blank.",
     ] },
-  { v: "v1.42.7: fix mobile FPS drops & stuttering", date: "19 Dec", size: "small",
+  { v: "v1.42.7: fix mobile FPS drops & stuttering", date: "2026-12-19", size: "small",
     small: [
       "Fixed the main cause of mobile stuttering and low frame rates: cached the KING/BRONSON castle badge lookup and timezone clock formatter so the map and replay no longer rebuild Intl.DateTimeFormat and rescan every player's battle history on every frame.",
       "Kept pinch-zooming on the map running at full 60fps alongside dragging and replays.",
     ] },
-  { v: "v1.42.6: diagonal walls, mobile performance, Rapier HUD, Rune & tooltip fixes, and same-day wall refunds", date: "19 Dec", size: "small",
+  { v: "v1.42.6: diagonal walls, mobile performance, Rapier HUD, Rune & tooltip fixes, and same-day wall refunds", date: "2026-12-19", size: "small",
     small: [
       "Diagonally adjacent walls now auto-connect visually and seal their shared corners in battle, so diagonal castle seats can build clean defensive lines without corner gaps.",
       "Improved mobile frame rate and reduced phone heat by capping canvas resolution at 2x, removing real-time canvas shadow blurs, batching snowfall rendering, and throttling idle/background frames.",
@@ -486,31 +497,31 @@ const PATCHES = [
       "Fixed skill descriptions showing fractional counts such as '2.5 nearby enemies' on Earthgrab Totem (and similar integer counts on Chain Lightning, Healing Wave, Ward Totem, and Vanish).",
       "Walls built during the current planning phase now refund for 100% of their cost (35g), matching same-day unit and item refunds; older walls still sell for 50%.",
     ] },
-  { v: "v1.42.5: replay wall inspection, hero heal & save reliability", date: "19 Dec", size: "small",
+  { v: "v1.42.5: replay wall inspection, hero heal & save reliability", date: "2026-12-19", size: "small",
     small: [
       "You can now tap any wall during a battle replay to highlight it and view its live health and tier in the bottom inspector bar.",
       "Heroes can now still disengage to heal at their castle while the base is under attack if other friendly units are nearby to help defend it.",
       "Improved planning-phase save reliability: pending purchases now flush immediately when switching apps or locking your phone, auto-retry when back online, and sync newer saves across tabs or devices instead of overwriting them.",
       "Reverted alliance names back to the original player leader names instead of animal crest names.",
     ] },
-  { v: "v1.42.4: retreating ranged hero & castle defence fix", date: "19 Dec", size: "small",
+  { v: "v1.42.4: retreating ranged hero & castle defence fix", date: "2026-12-19", size: "small",
     small: [
       "Fixed ranged heroes (such as Archer on Hero Hunt) getting stuck at their castle when retreating to heal because shooting distant enemies kept resetting their 2-second home-heal timer.",
       "Heroes now prioritise defending their castle over resting to heal whenever the keep is under attack, and only rest to heal once the castle is safe.",
       "Aligned castle-defence fallback target radius with the alert radius so returning heroes engage invaders cleanly instead of pausing near the keep.",
     ] },
-  { v: "v1.42.3: mobile layout & admin portal fixes", date: "19 Dec", size: "small",
+  { v: "v1.42.3: mobile layout & admin portal fixes", date: "2026-12-19", size: "small",
     small: [
       "Fixed the bottom unit strip and Reset Plan button overlapping the sealed orders command dock on mobile and tablet screens.",
       "Fixed horizontal overflow in the Admin Portal Notification Manager form on narrow phones.",
       "Fixed narrow-screen tab bars and sheet headers clipping close buttons on small mobile devices across Chrome, Safari, and Firefox.",
       "Fixed Admin Portal actions (loading wars, saving drafts, publishing announcements, and sending push notifications) failing silently when Firebase Functions had not been loaded yet in that session.",
     ] },
-  { v: "v1.42.2: admin notification manager", date: "19 Dec", size: "small",
+  { v: "v1.42.2: admin notification manager", date: "2026-12-19", size: "small",
     small: [
       "Added a Notification & Announcement Manager tab in the Admin Portal to publish custom in-game popups (with text, bullet lists, and uploaded or linked images) and broadcast push notifications without a deployment.",
     ] },
-  { v: "v1.42.1: combat AI, routing, Rehearse button & Rapier spotlight", date: "19 Dec", size: "small",
+  { v: "v1.42.1: combat AI, routing, Rehearse button & Rapier spotlight", date: "2026-12-19", size: "small",
     small: [
       "Added a dedicated brown Rehearse button beside Seal Orders on the bottom bar, a grand pre-battle Divine Rapier spotlight, and a golden light beam with floating sword icon over the Rapier bearer during battle.",
       "Hold the Hill now lasts 3 minutes before marching on enemies, and the hidden surround-root is replaced by a visible 30%/50% surround-slow with a dashed orange ring and Pinned! callout.",
@@ -518,7 +529,7 @@ const PATCHES = [
       "Heroes stay in base-defence fights until nearby invaders are cleared, help their own units under attack nearby, and route directly to neighbouring bases after razing an enemy castle.",
       "Fixed ranged units freezing in base, restored bottom guard squares on 12-player maps, fixed allied planning route lines, and made rival towers visible during planning.",
     ] },
-  { v: "v1.42: combat, alliances & map overhaul", date: "18 Dec", size: "large",
+  { v: "v1.42: combat, alliances & map overhaul", date: "2026-12-18", size: "large",
     large: [
       "Alliances now persist for fallen castles' armies, heroes defend nearby allies under attack, and armies route directly through allied flanks when shorter.",
       "Guard heroes stay within a tighter 4.5-tile leash, armies retreat to defend attacked castles, and sieging units fight back against defenders.",
@@ -530,51 +541,51 @@ const PATCHES = [
       "Fixed declined or superseded alliance offers so they clear for all members, notify everyone, and show in Recent offer history.",
       "Added visible feedback for Shaman's Last Stand Offering and a BAN...KAI callout on hero ultimates.",
     ] },
-  { v: "v1.41.1: full-price same-day item refunds", date: "18 Dec", size: "small",
+  { v: "v1.41.1: full-price same-day item refunds", date: "2026-12-18", size: "small",
     small: [
       "Items bought during the current planning phase now refund for the full price paid (including Market Day discounts); older items and free gifts still sell for half price.",
     ] },
-  { v: "v1.41: Santa Has Come to Town", date: "18 Dec", size: "large", img: "icons/ui/santa_event.jpg",
+  { v: "v1.41: Santa Has Come to Town", date: "2026-12-18", size: "large", img: "icons/ui/santa_event.jpg",
     large: [
       "Added Santa on the Hill neutral boss guarding the central hill every battle: scales in health and attack from Day 1 to Day 7, fights off intruders with his candy-cane staff and chilling gift blast, and awards 60 + 30 × day gold plus a random hero item (Tier 1–3 by day, or its gold value if full) to the lord who lands the killing blow.",
       "Added a seasonal Christmas battlefield theme: painted snowy terrain, snow-dusted decorated Christmas trees, frosted stone roads and central plaza, snow-capped standing stones, gentle snowfall, and Christmas hats on all hero sprites.",
       "Added a one-time Santa Has Come to Town announcement popup explaining the seasonal boss and rewards.",
     ] },
-  { v: "v1.40.1: preserve armies on map resize", date: "18 Dec", size: "small",
+  { v: "v1.40.1: preserve armies on map resize", date: "2026-12-18", size: "small",
     small: [
       "Rivals' heroes, units, and walls from earlier battles now automatically remap to their castles' new positions whenever the map resizes mid-war, keeping them visible, inspectable, and ready for test simulations.",
       "Newly added mid-war bots and players also appear on the map immediately, and carried-forward orders remap cleanly across any future map size change.",
     ] },
-  { v: "v1.40: mid-war seat expansion & bot takeover", date: "18 Dec", size: "large",
+  { v: "v1.40: mid-war seat expansion & bot takeover", date: "2026-12-18", size: "large",
     large: [
       "Hosts can now expand an active war up to 12 lords from Host settings, restructuring the map, remapping every lord's placed pieces to their new castle, and adding bots at the war's average hero level.",
       "Invited friends can now take over any open bot seat mid-war from the Friends Game screen, starting at 0 points (last place) with the war's average hero level and cumulative gold for the current day.",
     ] },
-  { v: "v1.39: betrayal overhaul", date: "18 Dec", size: "large",
+  { v: "v1.39: betrayal overhaul", date: "2026-12-18", size: "large",
     large: [
       "Betrayal ambush & army escort: when betraying an alliance, your hero and Front army march together to plant bombs on each allied keep in turn, detonate them together, and immediately finish the castles.",
       "Mutual target flip & alliance shatter: on detonation, the betrayer and betrayed allies immediately become each other's primary targets, and the entire alliance shatters afterwards so surviving allies must form a new group to regroup.",
       "Duration-scaled betrayal points: each betrayed ally knocked out now awards +2 points plus +1 point for every consecutive prior day the alliance held (e.g. 4 pts on Day 3 for one ally, 8 pts for two), computed server-side from battle history.",
       "Removed the permanent +20% feud damage bonus for the rest of the war (betrayers and victims still cannot ally again).",
     ] },
-  { v: "v1.38.3: Tavern label & guide updates", date: "18 Dec", size: "small",
+  { v: "v1.38.3: Tavern label & guide updates", date: "2026-12-18", size: "small",
     small: [
       "Kept the main game label as Tavern (reserving Jared's Tavern for the opening popup and push notification).",
       "Updated the tutorial wizard and in-game guide with the Tavern, Betting, 5-minute Sudden Death, and spoiler-free results.",
     ] },
-  { v: "v1.38.2: Jared's Tavern polish & betting odds", date: "18 Dec", size: "small",
+  { v: "v1.38.2: Jared's Tavern polish & betting odds", date: "2026-12-18", size: "small",
     small: [
       "Added the Jared's Tavern opening popup (now only dismissed after you tap Visit or Close) and admin broadcast push notification.",
       "Matched the Tavern map button colour to the Shop button for a consistent look.",
       "Updated the Tavern betting market selector (Day Winner vs First Knocked Out) to a clear highlighted toggle.",
       "Tuned Tavern betting odds so the top 3 favourites pay 1.4×, 1.5×, and 1.6×, with 4th place at 2.0× scaling up to 6.0×.",
     ] },
-  { v: "v1.38.1: alliance privacy & What's New fix", date: "18 Dec", size: "small",
+  { v: "v1.38.1: alliance privacy & What's New fix", date: "2026-12-18", size: "small",
     small: [
       "Private same-day alliances stay anonymous when another alliance invites one of their members: the invite goes out once the sender's ally approves, and the invited lord can decline or accept and switch alliances before dusk.",
       "What's New popup now only marks a release as seen after you tap Got it or open Full patch notes, so startup transitions no longer dismiss it prematurely.",
     ] },
-  { v: "v1.38: real-time alliances & public/private diplomacy", date: "18 Dec", size: "large",
+  { v: "v1.38: real-time alliances & public/private diplomacy", date: "2026-12-18", size: "large",
     large: [
       "Real-time Alliance Houses: invites, declines, and 3rd-member approvals now resolve live during the planning window (including Day 1), auto-expiring conflicting proposals immediately.",
       "Public or Private alliance visibility toggle added to War Setup and Muster Hall host controls (Private by default; Public broadcasts newly formed alliances live to all lords).",
@@ -584,7 +595,7 @@ const PATCHES = [
     small: [
       "Practice mode bots now evaluate alliance proposals immediately on the spot.",
     ] },
-  { v: "v1.37: spoiler-free results, Sudden Death overhaul & open hosting", date: "18 Dec", size: "large",
+  { v: "v1.37: spoiler-free results, Sudden Death overhaul & open hosting", date: "2026-12-18", size: "large",
     large: [
       "New Tavern under Shop with Betting and Mercenaries tabs: place 25g-step wagers (no gold cap) on Day Winner or First Knocked Out with rank-based odds (top 3 pay under 2×; underdogs up to 6×), revealed publicly before battle and paid out at the end. Mercenaries move into the Tavern from Day 4.",
       "Spoiler-free battle alerts and results: push notifications no longer announce the winner, and a spoiler-free screen lets you watch the replay before seeing the scoreboard.",
@@ -605,35 +616,35 @@ const PATCHES = [
       "Added an Admin Portal in Manage Wars for site administrators, and separated mandatory patch notes into Large (login popup) and Small (changelog only) updates.",
     ],
   },
-  { v: "v1.36: sharper skill tree identities", date: "13 Dec", size: "large", fixes: [], balance: [
+  { v: "v1.36: sharper skill tree identities", date: "2026-12-13", size: "large", fixes: [], balance: [
     "Warrior: Shield Bash grants a short self-shield; Berserker's Blood Rage increases damage taken per stack and Avatar of War no longer heals on cast; Tactician's Inspiring Presence replaces Fortify to boost nearby soldiers' damage.",
     "Shaman: Stormcharged replaces Thunderclap for bonus damage to slowed targets; Totemic's War Drum Pulse grants magic resist inside Grounding Totem; Ancestral's Spirit Leech heals on basic attacks as well as abilities.",
     "Rogue, Mage & Ranger: En Garde replaces Backstab for Duelist; Searing Flames replaces Melt Armour for Pyromancy; Arcane's Disrupt casts at spell range and Arcane Siphon replaces Arcane Missiles; Trapper's Entangling Wire boosts damage to rooted foes.",
   ], changes: [
     "Every hero skill tree is aligned to a distinct strategic style with clearer strengths, weaknesses, and counterplay.",
   ] },
-  { v: "v1.35: six-unit field cap and unit-type upgrades", date: "11 Dec", fixes: [], balance: [
+  { v: "v1.35: six-unit field cap and unit-type upgrades", date: "2026-12-11", fixes: [], balance: [
     "Deployable field unit cap raised from 4 to 6, with higher recruitment prices for elite units.",
     "Individual soldier levels replaced by two-tier tactical upgrades per unit type that apply to all soldiers of that type across field and waves.",
   ], changes: [
     "Army Train tab replaced by Upgrades; selling individual soldiers moved to Deploy and the map unit strip with a confirmation popup.",
   ] },
-  { v: "v1.34: UI redesign, closer combat and bot economy", date: "29 Nov", fixes: [], balance: [
+  { v: "v1.34: UI redesign, closer combat and bot economy", date: "2026-11-29", fixes: [], balance: [
     "All ranged attacks and spells capped at 1 to 2 tiles; all movement speeds slowed by 30%.",
     "High-level hero attack scaling and damage to soldiers and castles buffed; Rogue's 60% below-half-health execute bonus removed.",
   ], changes: [
     "Full-bleed painted battlefield with floating HUD islands, guided Today checklist, and consistent fixed-height menus with pinned action bars.",
     "Bot lords now progress from a real daily gold budget across castles, armies, waves, gear, items, and defences.",
   ] },
-  { v: "v1.33: Guard and Front only", date: "28 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.33: Guard and Front only", date: "2026-11-28", fixes: [], balance: [], changes: [
     "The left and right flanks are gone: the tiles round your castle are the Guard, and the rest of your field is the Front.",
     "Flank plans (Screen and Raid) are gone, and bot heroes always lead the Front.",
     "Waves no longer pick a zone: they join the Front. A lord beside you is attacked straight along the side; anyone else through the middle.",
   ] },
-  { v: "v1.32: smarter casting", date: "28 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.32: smarter casting", date: "2026-11-28", fixes: [], balance: [], changes: [
     "Area spells wait for 2+ enemies or a hero, Healing Wave for an ally below 70% health, and the Mage teleports only when overwhelmed.",
   ] },
-  { v: "v1.31: free casting", date: "27 Nov", fixes: [], balance: [
+  { v: "v1.31: free casting", date: "2026-11-27", fixes: [], balance: [
     "Rogue: 580 health and 14% armour (was 510 and 8%); Ambush and Poisoned Blades deal less.",
     "Arcane: longer reach and extra attack damage, stronger Disrupt, Arcane Missiles every 3rd attack. Fireball and Chain Lightning softer and slower to recharge.",
     "Taunting Shout weaker; Headshot, Grounding Totem, Command Banner, Vanish and the Archer's attack stronger.",
@@ -642,127 +653,138 @@ const PATCHES = [
   ], changes: [
     "Hero skills cast whenever they are ready and an enemy is in reach. Ultimates cast when an enemy hero is in reach, 4+ enemies are, or in sudden death.",
   ] },
-  { v: "v1.30: hired mercenaries march in", date: "26 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.30: hired mercenaries march in", date: "2026-11-26", fixes: [], balance: [], changes: [
     "In the pre-battle auction, a hired group's lead sprite now walks from the auction panel to its lord's card and stands there with its name underneath. All lord cards are the same size.",
   ] },
-  { v: "v1.29: mercenaries look like monsters", date: "26 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.29: mercenaries look like monsters", date: "2026-11-26", fixes: [], balance: [], changes: [
     "Mercenaries have new creature sprites (troll, orc, ogre, centaur, dark elf, necromancer, skeleton) and a floating gold coin over their heads in replays instead of the MERC label.",
   ] },
-  { v: "v1.28: base skills", date: "26 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.28: base skills", date: "2026-11-26", fixes: [], balance: [], changes: [
     "Every hero has a base skill (Ground Slam, Healing Wave, Flicker Strike, Teleport, Piercing Shot): 3 ranks, and one point opens the three trees.",
     "The ultimate needs hero level 12 and ten points in its tree. One ultimate per hero, as before.",
     "Mage: Blink & Disrupt is now Disrupt (silence only); the teleport is the base skill.",
     "The \"Cast when\" choice is gone: every skill casts as soon as its own condition holds and it has recharged.",
   ] },
-  { v: "v1.27: the new rules in every war", date: "26 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.27: the new rules in every war", date: "2026-11-26", fixes: [], balance: [], changes: [
     "From the 26 Nov battle, real wars use the practice rules: army zones, Front plans and flanks, army temper, three carried-over targets, fixed battle timing, stronger talents and items, rivals that answer their attackers, and mercenaries that arrive 10 seconds in.",
     "Maps are back to their earlier size in practice and wars.",
     "The Rogue and Archer are slower (2 and 1.9 tiles a second); the Rogue is at most 10% faster while hidden, and Flicker Strike reaches 3.5 tiles.",
     "Combat reach is no longer a setting: melee fighters join a fight within 2 tiles, ranged within 3, and once fighting an army they can pick any of its fighters within 5 tiles.",
   ] },
-  { v: "v1.26: practice changes", date: "26 Nov", fixes: ["Practice no longer favours some seats with the new battle timing."], balance: [], changes: [
+  { v: "v1.26: practice changes", date: "2026-11-26", fixes: ["Practice no longer favours some seats with the new battle timing."], balance: [], changes: [
     "Practice: up to three targets in order, kept from day to day and confirmed each day; roomier maps; talents 25% and item bonuses 15% stronger.",
     "Practice: rivals answer yesterday's attacker; mercenaries arrive 10 seconds in with a MERC tag; the Rogue follows your Combat settings like every hero.",
     "Real wars keep the current rules until a start date is chosen.",
   ] },
-  { v: "v1.25: army zones (practice)", date: "25 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.25: army zones (practice)", date: "2026-11-25", fixes: [], balance: [], changes: [
     "Practice only for now: where you place a soldier sets its job (Guard, Front, left or right flank); one #1 target; Front plans Assault, Siege, Hero hunt and Hold the hill; flanks Screen or Raid; an army temper replaces stance and fall-back.",
     "Practice battles no longer roll each soldier's opening timing, so the same orders give the same battle. Holding the hill longest scores 2 points.",
     "Real wars keep the current rules until a start date is chosen.",
   ] },
-  { v: "v1.24: drawn icons", date: "25 Nov", fixes: ["After a host deletes a war, closing a screen no longer shows an old practice game."], balance: [], changes: [
+  { v: "v1.24: drawn icons", date: "2026-11-25", fixes: ["After a host deletes a war, closing a screen no longer shows an old practice game."], balance: [], changes: [
     "Emoji across the game are replaced with icons drawn in the game's own style: medals, prizes, stats and buttons.",
     "The shared battle text is plain words, without emoji.",
   ] },
-  { v: "v1.23: share the day", date: "24 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.23: share the day", date: "2026-11-24", fixes: [], balance: [], changes: [
     "The battle report has a Share the day button: a picture and a few lines about the day's battle to send to your group chat.",
   ] },
-  { v: "v1.22: betray the whole alliance", date: "24 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.22: betray the whole alliance", date: "2026-11-24", fixes: [], balance: [], changes: [
     "From the 26 Nov battle, with two or more allies you can betray them all at once: bombs go off in every allied keep together.",
     "The betrayal time is picked from time slots (0:00 to 2:30 into the battle) or conditions, like their army being gone.",
   ] },
-  { v: "v1.21: disbanding and crests", date: "24 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.21: disbanding and crests", date: "2026-11-24", fixes: [], balance: [], changes: [
     "From the 25 Nov battle, a disbanded alliance still fights together that night and ends from the next battle.",
     "Each alliance has a crest over its castles and heroes, and betrayals get their own moment in the replay.",
   ] },
-  { v: "v1.20: a calmer start", date: "23 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.20: a calmer start", date: "2026-11-23", fixes: [], balance: [], changes: [
     "The Mercenary Camp opens by itself only on day 4, and bounties start after day 1.",
   ] },
-  { v: "v1.19: the crowning and faster heroes", date: "20 Nov", fixes: [], balance: [
+  { v: "v1.19: the crowning and faster heroes", date: "2026-11-20", fixes: [], balance: [
     "From the 23 Nov battle, heroes gain 3 to 4 levels a battle, up to level 25.",
   ], changes: [
     "A war now ends with a crowning ceremony for the top three.",
     "From the 23 Nov battle, day 7 alliances hold until only one is left, then break and fight it out.",
   ] },
-  { v: "v1.18: hero rebalance", date: "20 Nov", fixes: [], balance: [
+  { v: "v1.18: hero rebalance", date: "2026-11-20", fixes: [], balance: [
     "Every hero rebalanced, with its own damage and armour type. Resting at home heals; regeneration items are weaker.",
     "Reinforcement waves go out 20 seconds apart. Killing a lord through betrayal pays triple castle points.",
   ], changes: [
     "You can no longer target your own allies.",
   ] },
-  { v: "v1.17: install and alerts", date: "20 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.17: install and alerts", date: "2026-11-20", fixes: [], balance: [], changes: [
     "Install the game in one step, and get an alert when the battle has been fought.",
   ] },
-  { v: "v1.14 to v1.16: reinforcement waves", date: "20 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.14 to v1.16: reinforcement waves", date: "2026-11-20", fixes: [], balance: [], changes: [
     "Each wave has its own deadline (0:45, 1:30, 2:15) and can rush out early when enemies reach your castle.",
     "When your castle drops below 75%, 50% and 25% health, the next wave rushes out to defend it.",
   ] },
-  { v: "v1.13: placement points", date: "20 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.13: placement points", date: "2026-11-20", fixes: [], balance: [], changes: [
     "One point per place (last scores 1), plus 2 for winning.",
     "The lords in a war are locked when registration closes.",
   ] },
-  { v: "v1.12: alliances rebuilt", date: "19 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.12: alliances rebuilt", date: "2026-11-19", fixes: [], balance: [], changes: [
     "Alliances are groups that every member agrees to. Winning allies share the top places.",
     "The last lord standing outside every alliance becomes the lone wolf, with stronger army and castle.",
   ] },
-  { v: "v1.11: How to play", date: "19 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.11: How to play", date: "2026-11-19", fixes: [], balance: [], changes: [
     "A new How to play guide, in chapters with pictures.",
   ] },
-  { v: "v1.10: item shake-up", date: "18 Nov", fixes: [], balance: [
+  { v: "v1.10: item shake-up", date: "2026-11-18", fixes: [], balance: [
     "Weak items made worth buying, and healing items toned down.",
   ], changes: [] },
-  { v: "v1.9: skills and towers", date: "18 Nov", fixes: [], balance: [
+  { v: "v1.9: skills and towers", date: "2026-11-18", fixes: [], balance: [
     "Every skill point now adds an even step.",
   ], changes: [
     "Towers can be upgraded and compared before you buy. The battle report shows kills, deaths and damage.",
   ] },
-  { v: "v1.8: simpler orders", date: "18 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.8: simpler orders", date: "2026-11-18", fixes: [], balance: [], changes: [
     "Orders are now an army plan, one fall-back condition and a hero stance.",
   ] },
-  { v: "v1.6 and v1.7: walls, traps and sudden death", date: "18 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.6 and v1.7: walls, traps and sudden death", date: "2026-11-18", fixes: [], balance: [], changes: [
     "Walls block everyone, traps stay where you put them, and there are new traps and towers.",
     "Sudden death closes the fight into a central arena.",
   ] },
-  { v: "v1.5: the end of a war", date: "17 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.5: the end of a war", date: "2026-11-17", fixes: [], balance: [], changes: [
     "A war-end ceremony, a Muster Hall between wars, a castle guard and a survivor bonus.",
   ] },
-  { v: "v1.4: fewer, better soldiers", date: "15 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.4: fewer, better soldiers", date: "2026-11-16", fixes: [], balance: [], changes: [
     "Four soldiers start on the map, and more join in waves you buy.",
     "A new mercenary every day, and you can play several wars at once.",
   ] },
-  { v: "v1.3: twists and contracts", date: "16 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.3: twists and contracts", date: "2026-11-15", fixes: [], balance: [], changes: [
     "A twist every day, daily contracts for bonus points and gold, and rehearsals before you seal.",
   ] },
-  { v: "v1.1 and v1.2: targets and items", date: "14 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.1 and v1.2: targets and items", date: "2026-11-14", fixes: [], balance: [], changes: [
     "Pick up to three targets a day. Castles are worth 3 points. Items matter more, with a free gift.",
   ] },
-  { v: "v1.0: play with friends", date: "12 Nov", fixes: [], balance: [], changes: [
+  { v: "v1.0: play with friends", date: "2026-11-12", fixes: [], balance: [], changes: [
     "Online wars with friends, bot lords, hero skill trees and reinforcement waves.",
   ] },
 ];
 function patchSheet() {
   const sec = (t, a) => a && a.length ? `<div class="sec"><h3>${t}</h3><ul class="notes">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
   const badge = s => s === "large" ? `<span class="adm-tag host">Major</span>` : s === "small" ? `<span class="adm-tag">Small</span>` : "";
-  const anns = ((window.DS && Array.isArray(DS.announcements)) ? DS.announcements : [])
-    .filter(a => a && a.active && a.inPatchNotes !== false)
-    .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.createdAt || 0) - (a.createdAt || 0));
-  const annDate = ms => { if (!ms) return ""; try { return new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" }); } catch (e) { return ""; } };
-  const annHTML = anns.map(a => {
+  // Release dates are calendar days. Compare them with the same local day shown on each notice.
+  const entries = PATCHES.map(patch => ({ patch, day: Date.parse(patch.date + "T00:00:00"), pinned: false, time: 0 }));
+  const notices = window.DS?.announcements;
+  for (const notice of Array.isArray(notices) ? notices : []) {
+    if (!notice?.active || notice.inPatchNotes === false) continue;
+    const time = notice.publishedAt || notice.createdAt || 0;
+    const day = time && new Date(time).setHours(0, 0, 0, 0);
+    entries.push({ notice, pinned: !!notice.pinned, day: day || 0, time });
+  }
+  // Keep same-day releases in version order, followed by that day's notices, newest first.
+  entries.sort((a, b) => b.pinned - a.pinned || b.day - a.day ||
+    Number(!!b.patch) - Number(!!a.patch) || b.time - a.time);
+  const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+  const html = entries.map(({ patch: p, notice: a, day }) => {
+    const date = day ? ` <small class="muted">· ${shortDate.format(day)}</small>` : "";
+    if (p) return `<h3>${esc(p.v)} ${badge(p.size)}${date}</h3>${p.img ? `<div class="santa-ev-banner" style="margin:6px 0 8px"><img alt="" src="${p.img}"></div>` : ""}${sec("Large changes", p.large)}${sec("Small changes & fixes", p.small)}${sec("Bug fixes", p.fixes)}${sec("Balance", p.balance)}${sec("Game changes", p.changes)}`;
     const catLbl = (typeof ANN_CAT_LABEL === "object" && ANN_CAT_LABEL[a.category]) || "Announcement";
     const catCls = (typeof ANN_CAT_CLS === "object" && ANN_CAT_CLS[a.category]) || "ok";
-    return `<h3>${a.pinned ? "📌 " : ""}${esc(a.title)} <span class="adm-tag ${catCls}">${esc(catLbl)}</span>${a.createdAt ? ` <small class="muted">· ${esc(annDate(a.createdAt))}</small>` : ""}</h3>${a.sub ? `<p class="muted" style="margin:-2px 0 6px">${esc(a.sub)}</p>` : ""}${a.image ? `<div class="ann-banner" style="margin:6px 0 8px"><img alt="" src="${esc(a.image)}"></div>` : ""}<div class="sec"><div class="ann-text">${typeof formatAnnBody === "function" ? formatAnnBody(a.body) : `<p class="ann-p">${esc(a.body)}</p>`}</div></div>`;
+    return `<h3>${a.pinned ? "📌 " : ""}${esc(a.title)} <span class="adm-tag ${catCls}">${esc(catLbl)}</span>${date}</h3>${a.sub ? `<p class="muted" style="margin:-2px 0 6px">${esc(a.sub)}</p>` : ""}${a.image ? `<div class="ann-banner" style="margin:6px 0 8px"><img alt="" src="${esc(a.image)}"></div>` : ""}<div class="sec"><div class="ann-text">${typeof formatAnnBody === "function" ? formatAnnBody(a.body) : `<p class="ann-p">${esc(a.body)}</p>`}</div></div>`;
   }).join("");
-  return head(null, "Patch notes", "What has changed in Daily Siege") + `<div class="body">${annHTML}${PATCHES.map(p => `<h3>${esc(p.v)} ${badge(p.size)} <small class="muted">· ${esc(p.date)}</small></h3>${p.img ? `<div class="santa-ev-banner" style="margin:6px 0 8px"><img alt="" src="${p.img}"></div>` : ""}${sec("Large changes", p.large)}${sec("Small changes & fixes", p.small)}${sec("Bug fixes", p.fixes)}${sec("Balance", p.balance)}${sec("Game changes", p.changes)}`).join("")}
+  return head(null, "Patch notes", "What has changed in Daily Siege") + `<div class="body">${html}
     <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
 }
 

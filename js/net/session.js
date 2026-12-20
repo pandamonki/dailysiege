@@ -218,6 +218,29 @@ function myWrite(op) {
     catch (e) { const c = e && e.code; console.warn("Daily Siege save", i, c || e); if (i >= 4 || c === "invalid_argument" || c === "permission_denied" || c === "not_found") throw e; await new Promise(r => setTimeout(r, 300 * 2 ** i)); } } };
   const p = MY_WRITES.then(run, run); MY_WRITES = p.catch(() => {}); return p;
 }
+// A profile edit can follow a seal in the write queue, but never submits an order.
+async function saveWarTaunts(draft) {
+  const { db, uid, config } = LIVE;
+  if (!isLive() || !db || LIVE.readOnly || WAR_VIEW || replay?.planningMap) throw new Error("Open your current war to save taunts.");
+  const day = liveClock().planDay, war = config.war || 1, lines = wProfileTaunts(draft);
+  const changed = () => db !== LIVE.db || uid !== LIVE.uid || !isLive() || (LIVE.config.war || 1) !== war ||
+    day !== S.day || day !== liveClock().planDay || (db.serverBattles && LIVE.config.planDay !== day);
+  const wait = "The battle is changing over. Reopen War profile once the next day is ready.";
+  if (changed()) throw new Error(wait);
+  try {
+    await myWrite(ref => {
+      if (changed()) throw Object.assign(new Error(wait), { code: "permission_denied" });
+      return ref.saveTaunts(lines, war, day);
+    });
+  } catch (e) {
+    if (changed() || e.code === "permission_denied") throw new Error(wait);
+    throw new Error("Couldn’t save your taunts. Check your connection and try again.");
+  }
+  if (changed()) return;
+  S.banner = { ...S.banner, ...lines };
+  const state = LIVE.players[uid].state;
+  if (state) state.banner = { ...state.banner, ...lines };
+}
 // Safeguard: never let a brand-new or emptied state overwrite a saved army. If the shared copy of this week has soldiers and ours has none
 // without a sale in between, our copy is the broken one, so we take the saved one back instead of writing.
 function stateGuard() {
@@ -357,6 +380,11 @@ function liveChanged() {
     if (!LIVE.stateLoaded) { if (enterLive()) home(); }
     else { const before = S.day;
       const sv = LIVE.players[LIVE.uid] && LIVE.players[LIVE.uid].state;
+      // A taunt saved on another device does not advance the army's savedAt.
+      if (sv?.banner && sv.war === S.war && sv.week === S.week &&
+          ((sv.banner.tv || "") !== (S.banner?.tv || "") || (sv.banner.te || "") !== (S.banner?.te || ""))) {
+        S.banner = { ...S.banner, ...wProfileTaunts(sv.banner) };
+      }
       if (sv && sv.war === S.war && sv.week === S.week && sv.day === S.day && !saving && !saveTimer && !sealPending() && (sv.savedAt || 0) > (S.savedAt || 0)) {
         S = JSON.parse(JSON.stringify(sv)); LIVE_S = S;
       } else if (sv && sv.war === S.war && sv.week === S.week && (sv.mapRev || 0) > (S.mapRev || 0)) {

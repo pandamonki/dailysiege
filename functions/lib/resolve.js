@@ -24,6 +24,7 @@ const plain = v => JSON.parse(JSON.stringify(v)); // drops undefined, which the 
 async function loadWorld(gameRef, cfg, day, profiles = null) {
   const config = Object.assign({}, cfg, { startDate: startDate(cfg) }), war = cfg.war || 1;
   const week = g().get("wWeekOf")({ config }, day), byDay = FieldPath.documentId(); // documents are named by their date
+  const profileTaunts = g().get("wProfileTaunts");
   const [pubs, battles, pacts] = await Promise.all([
     profiles || gameRef.collection("players").get(),
     gameRef.collection("battles").where(byDay, ">=", week).get(),
@@ -45,7 +46,9 @@ async function loadWorld(gameRef, cfg, day, profiles = null) {
     const [state, orders] = await Promise.all([d.ref.collection("private").doc("state").get(), d.ref.collection("orders").where(byDay, ">=", week).get()]);
     const plans = {}; orders.forEach(o => { const p = o.data(); if ((p.war || 1) === war && o.id <= day) plans[o.id] = p; });
     const st = state.exists ? state.data() : {};
-    W.players[d.id] = { fromWeek: pub.fromWeek, joinedAt: pub.joinedAt, nick: pub.nick || "", real: pub.real || "", ...mid, state: Object.assign({}, st, { cls: pub.cls || st.cls, banner: st.banner || pub.banner || null }), plans };
+    // Saving just the taunts updates the public profile independently of the army draft.
+    const banner = pub.banner ? { ...(st.banner || pub.banner), ...profileTaunts(pub.banner) } : st.banner || null;
+    W.players[d.id] = { fromWeek: pub.fromWeek, joinedAt: pub.joinedAt, nick: pub.nick || "", real: pub.real || "", ...mid, state: Object.assign({}, st, { cls: pub.cls || st.cls, banner }), plans };
   }));
   return W;
 }
@@ -155,10 +158,18 @@ async function resolveDue(db, gameId, { now = Date.now(), maxDays = 8, send = nu
         // Simulation runs outside the transaction. If someone reopened, replaced
         // orders or changed seats during it, don't commit a stale battle.
         if (cur.autoStart !== true || cur.startDate !== cfg.startDate || cur.clockWar !== cur.war) return false;
-        const players = gameRef.collection("players");
-        if (!isDeepStrictEqual(readyRoster(cur, await tx.get(players)), seats)) return false;
+        const players = gameRef.collection("players"), current = await tx.get(players);
+        if (!isDeepStrictEqual(readyRoster(cur, current), seats)) return false;
         const orders = await tx.getAll(...humans.map(({ uid }) => players.doc(uid).collection("orders").doc(day)));
         if (!orders.every((o, j) => isDeepStrictEqual(o.data(), W.players[humans[j].uid].plans[day]))) return false;
+        // A taunt saved during simulation still counts at this early lock. These two lines
+        // only affect replay speech, so refreshing them cannot change the battle result.
+        const profileTaunts = g().get("wProfileTaunts");
+        for (const { uid } of humans) {
+          const banner = current.docs.find(d => d.id === uid).get("banner");
+          const plan = doc.inputs.plans.find(p => p.pid === uid);
+          if (banner) plan.banner = { ...plan.banner, ...profileTaunts(banner) };
+        }
       }
       const skew = (cur.testSkew || 0) + (force ? 1 : 0), sk2 = skew * 864e5;
       const battleRef = gameRef.collection("battles").doc(battleId(day, cur.war || 1));

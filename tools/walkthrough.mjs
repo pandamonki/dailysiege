@@ -75,6 +75,30 @@ for (const name of engines) {
     if (await page.locator('#sheet [data-v="patch"]').count()) throw new Error("duplicate Patch notes in Help");
     await page.keyboard.press("Escape");
     if (!(await js(() => sheet.type === "title" && sheet.tab === "menu"))) throw new Error("Escape did not restore the title menu"); });
+  await step("Patch notes show pinned notices first, then updates by publication date", async () => {
+    const saved = await js(() => {
+      const previous = DS.announcements, at = (day, hour = 12) => new Date(2026, 11, day, hour).getTime();
+      DS.announcements = [
+        { title: "Newer notice", active: true, createdAt: at(21) },
+        { title: "Morning notice", active: true, createdAt: at(19, 9) },
+        { title: "Scheduled notice", active: true, createdAt: at(17), publishedAt: at(19) },
+        { title: "Pinned notice", active: true, pinned: true, createdAt: at(16) },
+        { title: "Inactive notice", active: false, createdAt: at(21) },
+        { title: "Popup only", active: true, inPatchNotes: false, createdAt: at(21) },
+      ];
+      return previous;
+    });
+    try {
+      await tap('#sheet .pop-list [data-v="patch"]');
+      const headings = await page.locator("#sheet .body > h3").allTextContents();
+      const position = label => headings.findIndex(h => h.includes(label));
+      const order = ["Pinned notice", "Newer notice", "v1.46 · War profile", "v1.45.1 · Walls and traps", "v1.45 · Alliance Notice Board", "v1.44.2", "v1.44.1", "v1.42.1:", "Scheduled notice", "Morning notice", "v1.42:"].map(position);
+      if (order[0] !== 0 || order.some((index, i) => i > 0 && index <= order[i - 1])) throw new Error("unexpected patch positions: " + order);
+      if (!headings[position("Scheduled notice")].includes("19 Dec")) throw new Error("scheduled notice shows its draft date");
+      if (position("Inactive notice") !== -1 || position("Popup only") !== -1) throw new Error("hidden announcement in Patch notes");
+      await tap('#sheet [data-act="menuback"]');
+    } finally { await js(previous => { DS.announcements = previous; }, saved); }
+  });
   await step("a practice game starts", async () => { await js(() => { try { localStorage.clear(); } catch { /* storage may be blocked: start from whatever is there */ } }); await page.goto(base); await page.waitForFunction(() => typeof runBattle === "function", null, { timeout: 30000 }); await page.waitForTimeout(800);
     if (await page.locator('[data-act="titlemenu"]').count()) await tap('[data-act="titlemenu"]');
     await tap('#sheet [data-v="support"]');
@@ -848,11 +872,12 @@ for (const name of engines) {
     if (!ok) throw new Error("watching the battle used the wrong map or changed orders");
   });
   await step("hosts can opt into auto-advance and players see the warning before sealing", async () => {
-    // Use the in-memory database for this last step. The server tests cover fighting the battle.
+    // Use the in-memory database for these friends-war steps. The server tests cover fighting the battle.
     await page.reload(); await page.waitForFunction(() => window.__stateReady);
     await js(() => {
       window.DS = null;
-      Object.assign(LIVE, { db: { ...sandboxDb({}).db, serverBattles: true }, uid: "you", isOwner: true,
+      window.__warStore = {};
+      Object.assign(LIVE, { db: { ...sandboxDb(window.__warStore).db, serverBattles: true }, uid: "you", isOwner: true,
         config: null, configLoaded: true, players: {}, playersLoaded: true, battles: {} });
       sheet = { type: "game" }; openWarPanel("create");
     });
@@ -870,7 +895,9 @@ for (const name of engines) {
       LIVE.isOwner = true; renderLobby();
     });
     await checkWaxButtons("#lobby .warlink");
+    if (await page.textContent('#lobby [data-act="lobbyedit"]') !== "War profile") throw new Error("missing War profile in the Muster Hall");
     await tap('#lobby [data-act="lobbyedit"]');
+    if (await page.textContent("#lobby h2") !== "War profile") throw new Error("registration editor has the wrong heading");
     await checkDecision("lobbyback", "register", "#lobby");
     const bannerBefore = await js(() => JSON.stringify(S.banner));
     await checkWaxButtons('#lobby [data-act="lobbyban"], #lobby [data-act="register"]');
@@ -879,9 +906,23 @@ for (const name of engines) {
     await page.fill("#lobby #taunt-te", "Yield!");
     await tap('#lobby [data-act="lobbyban"]');
     if (await page.locator('#sheet #taunt-tv, #sheet #taunt-te').count()) throw new Error("duplicate taunt fields in banner editor");
+    const checkShields = () => js(async () => {
+      for (const [key, count] of [["pat", 6], ["em", 7]]) {
+        const buttons = [...document.querySelectorAll(`#sheet button[data-act="bset"][data-v="${key}"]`)];
+        if (buttons.length !== count || !buttons.some(b => b.dataset.k === S.banner[key])) throw new Error("missing banner choices for " + key);
+        await Promise.all(buttons.map(b => b.querySelector("img").decode()));
+        for (const b of buttons) {
+          if (!b.querySelector("img").offsetWidth || b.getAttribute("aria-pressed") !== String(b.dataset.k === S.banner[key]))
+            throw new Error("missing shield or wrong selection for " + b.dataset.k);
+        }
+      }
+    });
+    await checkShields();
     await tap('#sheet [data-act="bset"][data-v="pat"][data-k="stripe"]');
+    await tap('#sheet [data-act="bset"][data-v="em"][data-k="tower"]');
+    await checkShields();
     await tap('#sheet [data-act="lobbydone"]');
-    if (await page.inputValue("#lobby #taunt-tv") !== "Victory!" || await page.inputValue("#lobby #taunt-te") !== "Yield!" || await js(() => S.banner.pat !== "stripe")) throw new Error("banner edit lost the registration draft");
+    if (await page.inputValue("#lobby #taunt-tv") !== "Victory!" || await page.inputValue("#lobby #taunt-te") !== "Yield!" || await js(() => S.banner.pat !== "stripe" || S.banner.em !== "tower")) throw new Error("banner edit lost the registration draft");
     await tap('#lobby [data-act="lobbyback"]');
     if (await js(() => JSON.stringify(S.banner)) !== bannerBefore) throw new Error("cancel kept the banner or taunts");
     await tap('#lobby [data-act="waropen"][data-v="host"]');
@@ -911,6 +952,64 @@ for (const name of engines) {
       sheet = { type: "seal" }; renderSheet();
       if (!document.querySelector("#sheet").innerText.includes("start the battle now")) throw new Error("no early battle warning");
     });
+  });
+  const profile = '#sheet [data-act="waropen"][data-v="identity"]';
+  const back = '#sheet header [data-act="menuback"]';
+  await step("War profile on Day 1 keeps the taunt draft while editing the banner", async () => {
+    await js(() => { sheet = null; renderSheet(); });
+    await tap('#chips [data-act="open"][data-v="menu"]');
+    await tap('#sheet [data-act="open"][data-v="game"]');
+    if (await page.textContent(profile) !== "War profile") throw new Error("missing War profile in Current war");
+    await tap(profile);
+    await page.fill("#wp-tv", "Hold the gate!");
+    await tap('#sheet [data-act="warbanner"]');
+    if (await page.locator("#sheet #taunt-tv, #sheet #taunt-te").count()) throw new Error("duplicate taunt editor in the coat of arms");
+    await tap('#sheet [data-act="bset"][data-k="chevron"]');
+    await tap('#sheet [data-act="lobbydone"]');
+    if (await page.inputValue("#wp-tv") !== "Hold the gate!" || !await js(() => S.banner.pat === "chevron" && !S.locked))
+      throw new Error("returning from the banner lost the draft or changed the seal");
+    await tap(back);
+    await tap('#sheet [data-act="wpdiscard"]');
+  });
+  await step("War profile previews, saves and discards taunts without changing sealed orders", async () => {
+    const orders = await js(async () => {
+      const startDate = liveClock().planDay;
+      Object.assign(LIVE.config, { lobby: false, startDate, planDay: addDays(startDate, 3), autoStart: false });
+      liveChanged();
+      await sealLiveOrders();
+      const saved = window.__warStore["players/you"];
+      if (DAY !== 4 || !S.locked || !saved.plans[S.day]?.sealed) throw new Error("Day 4 seal failed");
+      Object.assign(LIVE.players.you, structuredClone(saved));
+      return JSON.stringify(saved.plans[S.day]);
+    });
+    await tap(profile);
+    if (await page.locator('#sheet [data-act="warbanner"]').count() || await page.inputValue("#wp-tv")) throw new Error("banner still editable or discarded draft restored");
+    const bubble = page.locator("#sheet .wp-stage .vbubble");
+    await page.fill("#wp-tv", "W".repeat(40));
+    await js(() => liveChanged()); // a roster update while the player is typing
+    if (await bubble.textContent() !== "W".repeat(40) || await page.textContent("#sheet .wp-line.chosen .wp-count") !== "40 / 40" ||
+        await js(() => document.getElementById("wp-tv").maxLength !== TAUNT_MAX || !!S.banner.tv)) throw new Error("a live update lost or committed an unsaved taunt");
+    await page.fill("#wp-tv", "The crown fits!");
+    await page.fill("#wp-te", "Was that your best wall?");
+    if (await bubble.textContent() !== "Was that your best wall?") throw new Error("preview did not follow the active field");
+    await tap(back);
+    await tap('#sheet [data-act="wpkeep"]');
+    await tap('#sheet [data-act="wpsave"]');
+    await page.locator("#sheet .wp-effect.saved").waitFor({ timeout: 5000 });
+    await tap(back);
+    await tap(profile);
+    if (await page.inputValue("#wp-tv") !== "The crown fits!" || await page.inputValue("#wp-te") !== "Was that your best wall?") throw new Error("saved taunts missing on reopen");
+    await tap('#sheet [data-act="wpclear"][data-v="tv"]');
+    if (await page.inputValue("#wp-tv") || await bubble.textContent() !== await js(() => tauntOf({ meta: [] }, LIVE.uid, "tv"))) throw new Error("clearing a taunt did not preview the default");
+    await tap(back);
+    await tap('#sheet [data-act="wpdiscard"]');
+    await tap(profile);
+    const intact = await js(original => {
+      const saved = window.__warStore["players/you"];
+      return S.locked && saved.state.locked && JSON.stringify(S.sealedSnap) === original && JSON.stringify(saved.plans[S.day]) === original &&
+        saved.state.banner.tv === "The crown fits!" && saved.state.banner.te === "Was that your best wall?";
+    }, orders);
+    if (!intact || await page.inputValue("#wp-tv") !== "The crown fits!") throw new Error("taunt edits changed the seal or discarding changed saved taunts");
   });
   await step("no script errors anywhere", async () => { if (errors.length) throw new Error(errors.length + " errors: " + errors.slice(0, 3).join(" ; ")); });
 
