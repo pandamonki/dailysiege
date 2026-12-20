@@ -88,17 +88,20 @@ test("walls and towers stay fixed after first placement while traps can relocate
   assert.equal(game.run('placedAt("pit") === keys[8] && placedAt("u0") === keys[0]'), true);
 });
 
-test("a guard swap preserves the role and rejects engines, unavailable tiles and sealed moves", () => {
+test("captain clears when moved off-field, rejects engines, unavailable tiles and sealed moves", () => {
   const game = army();
-  game.run('S.uorders.u0 = "guard"; S.owned[7].type = "ram"');
-  refused(game, 'assignWave("u0", 1, 0)');
-  refused(game, 'moveSoldier("u7", "swap:u0")');
-  assert.equal(game.run('moveSoldier("u6", "swap:u0")'), null);
-  assert.equal(game.run("S.uorders.u6"), "guard");
-  assert.equal(game.run("S.uorders.u0"), undefined);
+  game.run('S.captain = "u0"; S.owned[7].type = "ram"');
+  assert.equal(game.run("captainId()"), "u0");
+  assert.equal(game.run('assignWave("u0", 1, 0)'), null);
+  assert.equal(game.run("S.captain"), null);
+  game.run('S.captain = "u7"');
+  assert.equal(game.run("captainId()"), null);
+  game.run('S.captain = "u6"');
+  assert.equal(game.run('moveSoldier("u6", "swap:u1")'), null);
+  assert.equal(game.run("captainId()"), "u6");
   assert.equal(game.run('reserveUnit("u6")'), null);
-  assert.equal(game.run("S.uorders.u6"), undefined);
-  refused(game, 'moveSoldier("u6", "f:" + keys[1])');
+  assert.equal(game.run("S.captain"), null);
+  refused(game, 'moveSoldier("u6", "f:" + keys[2])');
   refused(game, 'moveSoldier("u6", "f:-2,0")');
   game.run("S.locked = true");
   for (const expr of ['assignWave("u1", 0, 0)', 'reserveUnit("u4")', 'deployUnit("u6")']) refused(game, expr);

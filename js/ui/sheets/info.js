@@ -414,6 +414,17 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.48 · Captain Slot & Spirit Wolves", date: "2026-12-21", size: "large",
+    sections: [
+      ["Deploy & Captain", [
+        "Replaced the guard assignment slot on the Deploy screen with a Captain slot: promote one non-engine field soldier for +30% max health, +30% attack damage, and one item slot (any shop item except Divine Rapier).",
+        "Captains wear a gold star in replays and show their equipped item and cooldowns in the unit inspector.",
+      ]],
+      ["Visuals & notifications", [
+        "Redesigned Shaman Spirit Wolves with shaded pixel-art idle, run, leap, and summon-howl animations tinted in the owner's colour.",
+        "Added a monochrome crossed-swords status bar badge icon for mobile push notifications.",
+      ]],
+    ] },
   { v: "v1.47 · Betrayal Overhaul & Powder Cart", date: "2026-12-21", size: "large",
     sections: [
       ["Betrayal", [

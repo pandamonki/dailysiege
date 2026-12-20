@@ -488,7 +488,7 @@ function makeTreeKit(X) {
     const ideal = near.some(o => o.kind === "champ") || near.length >= 4 || (e.hp / e.maxhp <= .65 && near.length > 0) || forts(e, e.x, e.y, 3).length > 0;
     if (!ideal && !ultFallback(e, 3.5)) return false;
     foes(e, e.x, e.y, 2).forEach(o => cc(o, "stun", 1.5));
-    [-1, 0, 1].forEach(s => { const w = add({ owner: e, pid: e.pid, kind: "summon", key: "wolf", atype: "blade", armour: "medium", x: e.x + s * .5, y: e.y + .3, maxhp: 630, atk: 48, range: 1.1, as: .8, spd: 2.5, armor: .15, life: T() + 30, healOwner: .15 }); w.hp = w.maxhp; w.hx = w.x; w.hy = w.y; });
+    [-1, 0, 1].forEach(s => { const w = add({ owner: e, pid: e.pid, kind: "summon", key: "wolf", born: T(), atype: "blade", armour: "medium", x: e.x + s * .5, y: e.y + .3, maxhp: 630, atk: 48, range: 1.1, as: .8, spd: 2.5, armor: .15, life: T() + 30, healOwner: .15 }); w.hp = w.maxhp; w.hx = w.x; w.hy = w.y; });
     aoe(e.x, e.y, 2.2, "#bfe3ff", .9); ev({ ty: "ultfx", k: "spirit", x: e.x, y: e.y, r: 2.2, col: P[e.pid].color, dur: 1.8 }); return true;
   };
   // ---- Rogue ----

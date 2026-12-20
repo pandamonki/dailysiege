@@ -94,12 +94,11 @@ function targetsHTML() {
 }
 function uorderSheet(id) {
   const champ = id === "champ", u = champ ? null : findUnit(id), cur = S.uorders[id] || "army";
-  const guards = Object.entries(S.uorders).filter(([k, v]) => v === "guard" && k !== id && placedAt(k)).length;
   const optsList = [["army", champ ? "Lead the army" : "Follow the army", "Marches on your attack order"],
-    ...(champ ? [] : [["escort", "Escort the hero", "Stays close and fights beside your hero"], ["guard", "Guard the castle", guards ? "Only one soldier can stay home" : "Stays home. Only one soldier can"]]),
+    ...(champ ? [] : [["escort", "Escort the hero", "Stays close and fights beside your hero"]]),
     ...RIVALS.map(r => [r.id, `Attack ${r.name}`, `Heads for ${r.name} whatever the army does`])];
   return head(champ ? spriteURL("c-" + S.cls) : spriteURL(u.type), champ ? `${cls().name} Hero` : UNITS[u.type].name, "Orders for tonight") + `<div class="body">
-    <div class="olist">${optsList.map(([k, l, dsc]) => `<button class="opt${cur === k ? " on" : ""}" data-act="uorder" data-k="${id}" data-v="${k}" ${dis(k === "guard" && guards > 0)}><b>${esc(l)}</b><span>${esc(dsc)}</span></button>`).join("")}</div>
+    <div class="olist">${optsList.map(([k, l, dsc]) => `<button class="opt${cur === k ? " on" : ""}" data-act="uorder" data-k="${id}" data-v="${k}"><b>${esc(l)}</b><span>${esc(dsc)}</span></button>`).join("")}</div>
     <p class="muted">Whatever its orders, a soldier fights enemies it meets on the way and falls back to heal when hurt, as your stance says.</p></div>`;
 }
 function ensureDip() {

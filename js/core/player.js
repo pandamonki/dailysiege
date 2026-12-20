@@ -63,11 +63,16 @@ const wallSellPrice = w => (isSameDayWall(w) ? WALL_COST : Math.floor(WALL_COST 
 const PLAN_FIELDS = [
   "gold", "items", "itemBought", "shellAt", "gear", "castle", "defences", "unitUp",
   "owned", "walls", "traps", "place", "placeCastle", "placeN", "garrison", "wavesOpen",
+  "captain", "captainItem", "captainItemBought",
   "tree", "ranks", "picks", "triggers", "ultArm", "bless",
   "stance", "strategy", "prio", "gprio", "rules", "uorders", "lists", "tgtOk",
   "offers", "replies", "terms", "pactAct", "pactMode", "pactTaunt", "dipGold",
   "contract", "bets", "bids",
 ];
+const captainId = () => (S && S.captain && findUnit(S.captain) && placedAt(S.captain) && !UNITS[findUnit(S.captain).type]?.engine) ? S.captain : null;
+const captainItemKey = () => (S && S.captainItem && ITEMS[S.captainItem] && S.captainItem !== "rapier") ? S.captainItem : null;
+const captainItemBoughtToday = () => !!(S && S.captainItem && S.captainItemBought && S.captainItemBought.key === S.captainItem && S.captainItemBought.day === planDayTag());
+const captainItemRefund = () => { const k = captainItemKey(); if (!k) return 0; return captainItemBoughtToday() ? (S.captainItemBought.paid ?? buyCost(k)) : Math.floor(itemCost(k) / 2); };
 // All sword transfers in one battle settle together. Trading one Rapier for another
 // keeps its slot. A new owner with a full inventory sells the oldest item.
 function settleRapierItems(items, uid, transfers) {
@@ -145,7 +150,9 @@ const unitStats = (u, upMap) => {
   const hpM = (u.type === "footman" && ut >= 2 ? 1.35 : 1) * (u.type === "knight" && ut >= 1 ? 1.5 : 1) * (u.type === "cart" && ut >= 1 ? 1.6 : 1);
   const atkM = u.type === "knight" && ut >= 2 ? 1.5 : 1;
   const fixed = u.type === "cart" || !!b.merc || !!b.tower;
-  return { hp: Math.round(b.hp * hpM * (fixed ? 1 : 1 + .15 * (g.armour || 0))), atk: Math.round(b.atk * atkM * (fixed ? 1 : 1 + .15 * (g.weapon || 0))) };
+  const isCap = !!(u.captain || (u.id && captainId() === u.id));
+  const capHp = isCap ? CAPTAIN_HP_MUL : 1, capAtk = isCap ? CAPTAIN_ATK_MUL : 1;
+  return { hp: Math.round(b.hp * hpM * (fixed ? 1 : 1 + .15 * (g.armour || 0)) * capHp), atk: Math.round(b.atk * atkM * (fixed ? 1 : 1 + .15 * (g.weapon || 0)) * capAtk) };
 };
 // S.garrison holds three waves with three paid slots each. Every soldier belongs to the field, reserve or one unlocked wave.
 const garrisonIds = () => (S.garrison || []).flatMap(w => w.slots).filter(Boolean);
@@ -291,35 +298,33 @@ function moveSoldier(id, destination, preview = false) {
 
   const delta = other ? 0 : Number(from.startsWith("w:")) - Number(to.startsWith("w:"));
   if (delta >= 0 && fieldCount() + delta > FIELD_MAX) return FIELD_FULL;
-  const guard = ref => S.uorders?.[ref] === "guard";
-  function check(unit, place, assigned) {
+  function check(unit, place) {
     if (!UNIT_UP_KEYS.includes(unit.type)) return "Only recruited soldiers can move here.";
     if (place.startsWith("f:")) {
       const key = place.slice(2);
       if (!zoneSet.has(key) || wallRefAt(...key.split(",").map(Number))) return "That tile isn't free.";
       if (UNITS[unit.type].cool && unit.cool > 0) return `${UNITS[unit.type].name} is recharging.`;
-      if (assigned && UNITS[unit.type].engine) return "Siege engines cannot take the assigned guard's place.";
     }
     return null;
   }
-  const keepGuard = other ? guard(other.id) : guard(id), swapGuard = guard(id);
-  const error = check(u, to, keepGuard) || (other && check(other, from, swapGuard));
+  const error = check(u, to) || (other && check(other, from));
   if (error || preview) return error;
-  function put(place, ref, assigned) {
+  function put(place, ref) {
     if (place.startsWith("f:")) {
       const key = place.slice(2);
       if (ref) S.place[key] = ref;
       else delete S.place[key];
-      if (ref && assigned) S.uorders[ref] = "guard";
     } else if (place.startsWith("w:")) {
       const [, i, j] = place.split(":").map(Number);
       S.garrison[i].slots[j] = ref;
     }
   }
-  if (guard(id)) delete S.uorders[id];
-  if (other && guard(other.id)) delete S.uorders[other.id];
-  put(from, other?.id || null, swapGuard);
-  put(to, id, keepGuard);
+  if (S.uorders?.[id] === "guard") delete S.uorders[id];
+  if (other && S.uorders?.[other.id] === "guard") delete S.uorders[other.id];
+  put(from, other?.id || null);
+  put(to, id);
+  if (S.captain === id && !to.startsWith("f:")) S.captain = null;
+  if (other && S.captain === other.id && !from.startsWith("f:")) S.captain = null;
   return null;
 }
 const deployUnit = id => moveSoldier(id, "dep");
@@ -362,10 +367,14 @@ function dedupePlace(place) { // a piece can only stand on one tile; if an old t
 }
 function myPieces() {
   dedupePlace(S.place);
+  const capId = captainId(), capItem = captainItemKey();
   const field = Object.entries(S.place).map(([k, ref]) => {
     const [r, c] = k.split(",").map(Number);
     if (ref === "champ") return { kind: "champ", r, c, order: S.uorders.champ || "army" };
-    const u = findUnit(ref); if (u) return { kind: "unit", id: u.id, type: u.type, hp: u.hp ?? 1, r, c, order: S.uorders[u.id] || "army" };
+    const u = findUnit(ref); if (u) {
+      const ord = S.uorders[u.id] === "guard" ? "army" : (S.uorders[u.id] || "army");
+      return { kind: "unit", id: u.id, type: u.type, hp: u.hp ?? 1, r, c, order: ord, ...(u.id === capId ? { captain: true, ...(capItem ? { item: capItem } : {}) } : {}) };
+    }
     const w = findWall(ref); if (w) return { kind: "wall", r, c, dir: w.dir };
     const tr = findTrap(ref); return tr?.type === "tower" ? { kind: "trap", type: tr.type, r, c, tk: towerKey(tr) } : null;
   }).filter(Boolean);
@@ -386,7 +395,7 @@ const myBeside = () => sideNeighbours([CASTLE, ...RIVALS.map(r => r.pos)], 0, N)
 function myJobs() {
   const out = { guard: 0, front: 0, hero: "front" };
   Object.keys(S.place || {}).forEach(k => { const ref = S.place[k], [r, q] = k.split(",").map(Number), z = myZone(r, q);
-    if (ref === "champ") out.hero = z; else if (findUnit(ref)) out[S.uorders && S.uorders[ref] === "guard" ? "guard" : z]++; });
+    if (ref === "champ") out.hero = z; else if (findUnit(ref)) out[z]++; });
   return out;
 }
 const finV2Now = () => (typeof isLive === "function" && isLive() ? finV2For(liveClock().planDay) : true);

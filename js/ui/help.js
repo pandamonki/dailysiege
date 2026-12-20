@@ -15,7 +15,7 @@ const HELP = {
   ]],
   deployment: ["Deploy", [
     ["Field and reserve", "You have 6 places in total. Reserve soldiers sit out. Tap a soldier, then a destination, or hold and drag. Swipe to scroll. Tap another soldier to review a swap."],
-    ["Guard", "Guard tiles defend home. Assign guard keeps one extra Front soldier at home, excluding siege engines. Use Move to Front to preview the change. Your castle also has a free guard."],
+    ["Captain", "Promote one non-engine field soldier to Captain for +30% health and damage plus one item slot (any shop item except Divine Rapier). Guard tiles still defend home automatically, and your castle keeps its free guard."],
     ["Waves", "Unlock waves here for 60, 100 and 150 gold. Each takes 3 recruits and sends a free Footman even when empty. Waves defend home first, then join the Front."],
     ["Send when", "Open a wave to choose an event, an earlier timer or Fallback only. Fallbacks are 1:30, 3:00 and 4:30. Any wave can leave first. Reset timing keeps your Rush setting."],
     ["Rush", "Below 75%, 50% and 25% castle health, the next eligible wave can leave early. Earlier departures count. Waves always leave at least 20 seconds apart, even at fallback."],
@@ -47,7 +47,7 @@ const HELP = {
   ]],
   rhero: ["Rival hero", "Abilities and items scouted from yesterday's battle. Use it to counter their build."],
   strategyZones: ["Strategy", [
-    ["Zones", "Guard tiles defend home. The Front marches on your targets, except for a soldier assigned to guard in Deploy. Waves defend home first, then join the Front."],
+    ["Zones", "Guard tiles defend home. The Front marches on your targets. Waves defend home first, then join the Front."],
     ["Targets", "Pick 1 to 3 targets in order (confirm or update each day). After them, your Front targets the lord above you. Compact scouting tags show who hit you yesterday, their build style, and direct Neighbours. ♛ marks bounty gold on the top three, KING marks the overall leader across wars, and BRONSON marks whoever is currently last this week."],
     ["Front plan", "Choose Assault, Siege, Hero hunt, or Hold the hill (holds the centre until 3:00, then marches on your target). Your Front sticks tightly to its plan and chosen target instead of chasing passing third-party armies. Holding the hill longest scores 1 point. Side neighbours and allied flanks are marched directly; others through the middle."],
     ["Surround slow", "When 2 melee attackers surround a fighter, they slow it by 30%; 3 or more slow it by 50% (marked with a dashed orange ring and Pinned! callout)."],

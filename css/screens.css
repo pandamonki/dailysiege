@@ -488,6 +488,19 @@
 .dp-choice.active { text-align: left; border: 1.5px solid var(--wood); border-radius: 10px; padding: 6px 9px; color: var(--ink); background: #fff3d6; }
 .dp-choice.active > b { font-size: 16px; }
 .dp-field, .dp-reserve { display: grid; gap: 6px; padding: 7px 8px; border-radius: 10px; background: rgba(60,40,20,.08); border: 1px solid var(--line-strong); }
+.dp-captain { display: grid; gap: 6px; padding: 7px 8px; border-radius: 10px; background: rgba(212,164,56,.14); border: 1.5px solid var(--gold-dark); }
+.dp-cap-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 6px; }
+.dp-cap-unit { border-color: var(--gold-dark); background: #fff8e2; }
+.dp-cap-item { cursor: pointer; }
+.dp-cap-item img { width: 28px; height: 28px; border-radius: 5px; }
+.dp-cap-shop { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; max-height: 185px; overflow-y: auto; padding: 2px; }
+.dp-cap-opt { display: flex; align-items: center; gap: 5px; padding: 4px 6px; min-height: 42px; background: var(--parchment-card); color: var(--ink); border: 1.5px solid var(--line-strong); border-radius: 7px; font-size: 12px; line-height: 1.1; text-align: left; cursor: pointer; }
+.dp-cap-opt img { width: 24px; height: 24px; flex: none; image-rendering: pixelated; object-fit: contain; }
+.dp-cap-opt small { display: block; font-size: 11px; color: var(--ink-soft); }
+.dp-cap-opt.chosen { background: var(--wood); color: var(--parchment); border-color: var(--wood-dark); outline: 2px solid var(--gold); }
+.dp-cap-opt.chosen small { color: var(--gold-hi); }
+.dp-cap-opt.equipped { border-color: var(--gold-dark); }
+.dp-cap-det { font-size: 13px; line-height: 1.25; }
 .dp-slots { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
 .dp-unit { position: relative; display: flex; align-items: center; justify-content: center; gap: 3px; padding: 3px; min-height: 54px; background: var(--parchment-card); color: var(--ink); border: 1.5px solid var(--line-strong); border-bottom-width: 3px; border-radius: 8px; font-size: 12px; line-height: 1.1; text-align: center; cursor: grab; -webkit-user-select: none; user-select: none; overflow-wrap: anywhere; -webkit-touch-callout: none; touch-action: pan-y; }
 .dp-unit:disabled { cursor: default; }

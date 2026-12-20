@@ -172,11 +172,44 @@ function runBattle(plans, seed, opts = {}) {
     t: () => t, sd: () => sdOn(), sdR: () => (sd && sd.r) || 0, tickN: n => tick % n === 0, tickNo: () => tick, getAb: () => curAb, setAb: v => { curAb = v; }, abRec, atkEv, vis, fighting, kill: (e, s) => kill(e, s), cd: cdNote, blink: (e, x, y) => blink(e, x, y), wallAt: (e, x, y) => wallAt(e, x, y), addDot: (a, b, c, d2, k) => addDot(a, b, c, d2, k),
     poss: pid => poss(pid), goalPid: e => goalPid(e), isBounty: pid => !!RANKS[pid] && RANKS[pid] <= 3, onUlt: (e, name) => { P[e.pid].ultCast = true; anyUlt = true; txt(e, "BAN...KAI", "#ffd34d"); if (!hl.some(h => h.kind === "ult" && h.pid === e.pid && h.t === t)) H({ kind: "ult", ab: name, gen: 1, pid: e.pid, x: e.x, y: e.y, score: 50 }); } }) : null;
   // one soldier of a lord's, from a plan piece: used for the army at the start and for reinforcement waves
+  function applyItemSet(e, itemList, pl, allowRapier = false) {
+    const its = new Set((itemList || []).filter(k => ITEMS[k] && (allowRapier || k !== "rapier")));
+    e.itemSet = its;
+    if (allowRapier && its.has("rapier")) { e.rapier = { from: pl.pid, to: pl.pid, drop: null }; swords.push(e.rapier); }
+    e.itemV5 = !!pl.itemV5; e.shellV2 = !!pl.shellV2; e.itemV6 = !!pl.itemV6; e.auraV2 = !!pl.auraV2;
+    if (e.itemV5) { // flat items
+      const IX = pl.tuneV1 ? ITEM_X : 1; // agency pass: items' stats ITEM_X stronger
+      its.forEach(k => { const st0 = e.itemV6 && k === "hpring" ? { hp: ITEM_V6.hpringHp } : e.itemV6 && k === "boots" ? { spd: ITEM_V6.bootsSpd } : ITEM_FLAT[k]; if (!st0) return; const st = IX === 1 ? st0 : Object.fromEntries(Object.entries(st0).map(([q, v]) => [q, v * IX])); if (st.atk) { e.atk += st.atk; e.flatAtk = (e.flatAtk || 0) + st.atk; } if (st.hp) { e.maxhp += st.hp; e.flatHp = (e.flatHp || 0) + st.hp; } if (st.spd) e.spd += st.spd; if (st.block) e.block = Math.max(e.block || 0, st.block); });
+      e.hp = e.maxhp;
+      if (its.has("fang")) e.lifesteal = (e.lifesteal || 0) + FANG_LIFESTEAL * IX; if (its.has("thornmail")) e.thorns = .15 * IX; if (its.has("talisman")) e.will = true;
+      if (its.has("antimagic")) e.shellAt = Math.max(1, Math.min(10, Math.round(+pl.shellAt || 2)));
+      { const oc = ["frostdagger", "fireorb", "venomorb", "corruptorb"].filter(k => its.has(k)); if (oc.length) e.orbCols = oc.map(k => ITEMS[k].col); }
+      if (its.has("crystalys")) e.itemCrit = e.itemV6 ? ITEM_V6.crys.slice() : [.2, 1.6]; if (its.has("daedalus")) e.itemCrit = [.25, 2.4];
+    } else {
+      if (its.has("boots")) e.spd *= 1.1; if (its.has("gauntlets")) e.atk *= 1.15; if (its.has("ringprot")) e.dmgRed = (e.dmgRed || 0) + .08;
+      if (its.has("fang")) e.lifesteal = (e.lifesteal || 0) + FANG_LIFESTEAL; if (its.has("thornmail")) e.thorns = .15; if (its.has("talisman")) e.will = true;
+      if (its.has("vanguard")) { e.maxhp *= 1.15; e.hp = e.maxhp; e.block = 12; }
+      if (its.has("antimagic")) e.shellAt = Math.max(1, Math.min(10, Math.round(+pl.shellAt || 2)));
+      if (its.has("hpring")) { e.maxhp *= 1.08; e.hp = e.maxhp; }
+      if (its.has("whetstone")) e.atk *= 1.07; if (its.has("sandals")) e.spd *= 1.06; if (its.has("buckler")) e.dmgRed = (e.dmgRed || 0) + .04;
+      if (its.has("jerkin")) { e.maxhp *= 1.06; e.hp = e.maxhp; }
+      { const oc = ["frostdagger", "fireorb", "venomorb", "corruptorb"].filter(k => its.has(k)); if (oc.length) e.orbCols = oc.map(k => ITEMS[k].col); }
+      if (its.has("shiva")) e.dmgRed = (e.dmgRed || 0) + .06;
+      if (its.has("daedalus")) e.atk *= 1.15;
+      if (its.has("crystalys")) e.itemCrit = [.2, 1.6]; if (its.has("daedalus")) e.itemCrit = [.25, 2.4];
+      if (V4 && ITEM_BOOST !== 1) { const ab = { atk: 0, hp: 0, spd: 0, dr: 0 }; its.forEach(k => { const st = ITEM_STATS[k]; if (st) for (const q in st) ab[q] += st[q]; });
+        e.atk *= 1 + (ITEM_BOOST - 1) * ab.atk; e.maxhp *= 1 + (ITEM_BOOST - 1) * ab.hp; e.hp = e.maxhp; e.spd *= 1 + (ITEM_BOOST - 1) * ab.spd; e.dmgRed = (e.dmgRed || 0) + (ITEM_BOOST - 1) * ab.dr; }
+    }
+    e.cons = ["salve", "elixir", "net", "scroll", "shiva", "antimagic"].filter(k => its.has(k)).map(k => ({ k, ready: 0 }));
+    if (its.has("evasion")) e.evade = 1 - (1 - (e.evade || 0)) * .8;
+    return its;
+  }
   function makeUnit(pl, pc, x, y) {
     const g = pl.gear || {}, base = UNITS[pc.type], s = UNIT_SIM[pc.type], isCart = pc.type === "cart", isTower = !!base.tower, tm = 1, fixed = isCart || !!base.merc || isTower;
+    const isCap = !!(pc.captain && !fixed && !base.engine);
     const ut = (!!base.merc || isTower) ? 0 : unitUpTier(pl.unitUp, pc.type);
-    const hpM = (pc.type === "footman" && ut >= 2 ? 1.35 : 1) * (pc.type === "knight" && ut >= 1 ? 1.5 : 1) * (pc.type === "cart" && ut >= 1 ? 1.6 : 1);
-    const atkM = pc.type === "knight" && ut >= 2 ? 1.5 : 1;
+    const hpM = (pc.type === "footman" && ut >= 2 ? 1.35 : 1) * (pc.type === "knight" && ut >= 1 ? 1.5 : 1) * (pc.type === "cart" && ut >= 1 ? 1.6 : 1) * (isCap ? CAPTAIN_HP_MUL : 1);
+    const atkM = (pc.type === "knight" && ut >= 2 ? 1.5 : 1) * (isCap ? CAPTAIN_ATK_MUL : 1);
     const spdM = pc.type === "cart" && ut >= 1 ? 1.25 : 1;
     const asM = (pc.type === "raider" && ut >= 2 ? .8 : 1) * (pc.type === "catapult" && ut >= 2 ? .75 : 1);
     const rangeAdd = ((pc.type === "sniper" && ut >= 1) || (pc.type === "catapult" && ut >= 2)) ? .6 : 0;
@@ -185,8 +218,9 @@ function runBattle(plans, seed, opts = {}) {
     const rangedRed = (pc.type === "footman" && ut >= 1) ? .3 : (pc.type === "ram" && ut >= 1) ? .35 : 0;
     const gm = fixed ? 1 : 1 + .15 * (g.armour || 0), ga = fixed ? 1 : 1 + .15 * (g.weapon || 0);
     const ls = (s.lifesteal || 0) + (!fixed && (g.weapon || 0) >= 3 ? .1 : 0) + (pc.type === "raider" && ut >= 2 ? .2 : 0);
-    const e = add({ order: pl.ordV2 && pc.order !== "guard" ? "army" : pc.order || "army", pid: pl.pid, kind: "unit", key: pc.type, ut, ref: pc.id || null, x, y, maxhp: base.hp * hpM * gm * tm, atk: base.atk * atkM * ga * tm, cart: isCart, ram: pc.type === "ram" || !!s.rammer, cat: pc.type === "catapult", merc: !!base.merc, regen: s.regen || 0, hunter: !!s.hunter, dmgRed: fixed ? 0 : [0, 0, .1, .2][g.armour || 0], rangedRed, lifesteal: ls, range: s.range + rangeAdd, as: s.as * asM, spd: s.spd * spdM, armor: s.armor, shot: s.shot, siege: s.siege, vsEngine: s.vsEngine, splash, splashR, healer: s.heal || 0 });
+    const e = add({ order: pl.ordV2 && pc.order !== "guard" ? "army" : pc.order || "army", pid: pl.pid, kind: "unit", key: pc.type, ut, captain: isCap, ref: pc.id || null, x, y, maxhp: base.hp * hpM * gm * tm, atk: base.atk * atkM * ga * tm, cart: isCart, ram: pc.type === "ram" || !!s.rammer, cat: pc.type === "catapult", merc: !!base.merc, regen: s.regen || 0, hunter: !!s.hunter, dmgRed: fixed ? 0 : [0, 0, .1, .2][g.armour || 0], rangedRed, lifesteal: ls, range: s.range + rangeAdd, as: s.as * asM, spd: s.spd * spdM, armor: s.armor, shot: s.shot, siege: s.siege, vsEngine: s.vsEngine, splash, splashR, healer: s.heal || 0 });
     if (isTower && pl.wallV2) e.anchor = [x, y]; // towers v2: pinned where they were placed (from 19 Nov battles)
+    if (isCap && pc.item && ITEMS[pc.item] && pc.item !== "rapier") applyItemSet(e, [pc.item], pl, false);
     e.hp = e.maxhp * (pc.hp ?? 1); [e.atype, e.armour] = UNIT_TYPES[pc.type]; if (pl.siegeV1 && e.ram) e.breaker = true; // rams, catapults and the Ogre Breaker smash walls in their way
     return e;
   }
@@ -320,36 +354,10 @@ function runBattle(plans, seed, opts = {}) {
           cdMul: ((g.charm || 0) >= 2 ? .8 : 1) * (pl.blessing === "arcane" ? BLESS_ARCANE_CD : 1), phoenix: (g.charm || 0) >= 3, respawns: opts.duel ? 0 : 2, shot: b.shot, ranks: { ...pl.ranks }, ranks0: { ...pl.ranks }, picks: pl.picks, triggers: pl.triggers, cds: {} });
         e.hp = e.maxhp; if (!HV3) { ["a1", "a2", "a3"].forEach((k, j) => e.cds[k] = 2 + (TV1 ? fixedFrac(e.slot * 4 + j) : rng()) * 3); e.cds.ult = 10 + (TV1 ? fixedFrac(e.slot * 4 + 3) : rng()) * 8; }
         e.ultArm = pl.ultArm !== false; e.heroLvl = lvl; e.lvl0 = lvl; e.xp = pl.xp0 || 0; e.xp0 = e.xp; e.gains = 0;
-        const its = new Set(pl.items || []); e.itemSet = its; if (its.has("rapier")) { e.rapier = { from: pl.pid, to: pl.pid, drop: null }; swords.push(e.rapier); }
-        e.itemV5 = !!pl.itemV5; e.shellV2 = !!pl.shellV2; e.itemV6 = !!pl.itemV6; e.auraV2 = !!pl.auraV2;
-        if (e.itemV5) { // flat items
-          const IX = pl.tuneV1 ? ITEM_X : 1; // agency pass: items' stats ITEM_X stronger
-          its.forEach(k => { const st0 = e.itemV6 && k === "hpring" ? { hp: ITEM_V6.hpringHp } : e.itemV6 && k === "boots" ? { spd: ITEM_V6.bootsSpd } : ITEM_FLAT[k]; if (!st0) return; const st = IX === 1 ? st0 : Object.fromEntries(Object.entries(st0).map(([q, v]) => [q, v * IX])); if (st.atk) { e.atk += st.atk; e.flatAtk = (e.flatAtk || 0) + st.atk; } if (st.hp) { e.maxhp += st.hp; e.flatHp = (e.flatHp || 0) + st.hp; } if (st.spd) e.spd += st.spd; if (st.block) e.block = Math.max(e.block || 0, st.block); });
-          e.hp = e.maxhp;
-          if (its.has("fang")) e.lifesteal = (e.lifesteal || 0) + FANG_LIFESTEAL * IX; if (its.has("thornmail")) e.thorns = .15 * IX; if (its.has("talisman")) e.will = true;
-          if (its.has("antimagic")) e.shellAt = Math.max(1, Math.min(10, Math.round(+pl.shellAt || 2)));
-          { const oc = ["frostdagger", "fireorb", "venomorb", "corruptorb"].filter(k => its.has(k)); if (oc.length) e.orbCols = oc.map(k => ITEMS[k].col); }
-          if (its.has("crystalys")) e.itemCrit = e.itemV6 ? ITEM_V6.crys.slice() : [.2, 1.6]; if (its.has("daedalus")) e.itemCrit = [.25, 2.4];
-        } else {
-          if (its.has("boots")) e.spd *= 1.1; if (its.has("gauntlets")) e.atk *= 1.15; if (its.has("ringprot")) e.dmgRed = (e.dmgRed || 0) + .08;
-          if (its.has("fang")) e.lifesteal = (e.lifesteal || 0) + FANG_LIFESTEAL; if (its.has("thornmail")) e.thorns = .15; if (its.has("talisman")) e.will = true;
-          if (its.has("vanguard")) { e.maxhp *= 1.15; e.hp = e.maxhp; e.block = 12; }
-          if (its.has("antimagic")) e.shellAt = Math.max(1, Math.min(10, Math.round(+pl.shellAt || 2)));
-          if (its.has("hpring")) { e.maxhp *= 1.08; e.hp = e.maxhp; }
-          if (its.has("whetstone")) e.atk *= 1.07; if (its.has("sandals")) e.spd *= 1.06; if (its.has("buckler")) e.dmgRed = (e.dmgRed || 0) + .04;
-          if (its.has("jerkin")) { e.maxhp *= 1.06; e.hp = e.maxhp; }
-          { const oc = ["frostdagger", "fireorb", "venomorb", "corruptorb"].filter(k => its.has(k)); if (oc.length) e.orbCols = oc.map(k => ITEMS[k].col); }
-          if (its.has("shiva")) e.dmgRed = (e.dmgRed || 0) + .06;
-          if (its.has("daedalus")) e.atk *= 1.15;
-          if (its.has("crystalys")) e.itemCrit = [.2, 1.6]; if (its.has("daedalus")) e.itemCrit = [.25, 2.4];
-          if (V4 && ITEM_BOOST !== 1) { const ab = { atk: 0, hp: 0, spd: 0, dr: 0 }; its.forEach(k => { const st = ITEM_STATS[k]; if (st) for (const q in st) ab[q] += st[q]; });
-            e.atk *= 1 + (ITEM_BOOST - 1) * ab.atk; e.maxhp *= 1 + (ITEM_BOOST - 1) * ab.hp; e.hp = e.maxhp; e.spd *= 1 + (ITEM_BOOST - 1) * ab.spd; e.dmgRed = (e.dmgRed || 0) + (ITEM_BOOST - 1) * ab.dr; }
-        }
-        e.cons = ["salve", "elixir", "net", "scroll", "shiva", "antimagic"].filter(k => its.has(k)).map(k => ({ k, ready: 0 }));
-        if (!HV3 && pl.cls === "archer" && pl.ranks.a3) { e.evade = ext([.1, .18, .25], pl.ranks.a3); e.counter = pl.picks.a3 === "Counter"; e.kite = pl.picks.a3 === "Kite"; }
+        const its = applyItemSet(e, pl.items, pl, true);
+        if (!HV3 && pl.cls === "archer" && pl.ranks.a3) { e.evade = ext([.1, .18, .25], pl.ranks.a3); e.counter = pl.picks.a3 === "Counter"; e.kite = pl.picks.a3 === "Kite"; if (its.has("evasion")) e.evade = 1 - (1 - e.evade) * .8; }
         if (!HV3 && pl.cls === "rogue" && pl.ranks.a3) e.poison = { dps: ext([7, 10, 13], pl.ranks.a3), venom: pl.picks.a3 === "Venom", weaken: pl.picks.a3 === "Weaken" };
         [e.atype, e.armour] = heroTypes(pl.cls, BV5);
-        if (its.has("evasion")) e.evade = 1 - (1 - (e.evade || 0)) * .8;
         if (HV3) { kit.setup(e, pl); e.hp = e.maxhp; }
         if (pl.blessing === "arcane") { e.maxhp *= BLESS_ARCANE_HP; e.hp = e.maxhp; }
         e.maxhp0 = e.maxhp; e.atk0 = e.atk;
@@ -416,9 +424,9 @@ function runBattle(plans, seed, opts = {}) {
   const hasBetrayTarget = p => !!(p && p.betrayTargets && p.betrayTargets.size && [...p.betrayTargets].some(q => P[q] && P[q].alive && hostile(p.pid, q)));
   const meta = () => ents.map(e => ({ kind: e.kind, pid: e.pid, key: e.key, merc: !!e.merc, champ: e.kind === "champ", maxhp: e.maxhp, ...(e.maxhp0 != null ? { maxhp0: e.maxhp0 } : {}), tile: e.kind === "castle" ? [Math.floor(e.y), Math.floor(e.x)] : null,
     maxHpHistory: maxHpHistory[e.id],
-    ...(e.gt ? { gt: true, born: e.born } : e.relic ? { born: e.born } : {}),
-    atk: e.atk, ...(e.atk0 != null ? { atk0: e.atk0 } : {}), fatk: e.kind === "champ" ? (e.flatAtk || 0) : 0, fhp: e.kind === "champ" ? (e.flatHp || 0) : 0, range: e.range, as: e.as, spd: e.spd, armor: Math.min(.8, (e.armor || 0) + (e.dmgRed || 0)), atype: e.atype || null, armour: e.armour || null,
-    lvl: e.kind === "champ" ? (e.lvl0 || 1) : (e.lvl || null), xp0: e.kind === "champ" ? (e.xp0 || 0) : null, lvlTo: e.kind === "champ" ? e.heroLvl : null, items: e.itemSet ? [...e.itemSet] : null, cls: e.cls || null, ranks: e.ranks0 || e.ranks || null, tree: e.tr0 || null, picks: e.picks || null, evade: e.evade || 0,
+    ...(e.gt ? { gt: true, born: e.born } : (e.relic || e.kind === "summon") && e.born != null ? { born: e.born } : {}),
+    atk: e.atk, ...(e.atk0 != null ? { atk0: e.atk0 } : {}), fatk: (e.kind === "champ" || e.captain) ? (e.flatAtk || 0) : 0, fhp: (e.kind === "champ" || e.captain) ? (e.flatHp || 0) : 0, range: e.range, as: e.as, spd: e.spd, armor: Math.min(.8, (e.armor || 0) + (e.dmgRed || 0)), atype: e.atype || null, armour: e.armour || null,
+    lvl: e.kind === "champ" ? (e.lvl0 || 1) : (e.lvl || null), xp0: e.kind === "champ" ? (e.xp0 || 0) : null, lvlTo: e.kind === "champ" ? e.heroLvl : null, items: e.itemSet ? [...e.itemSet] : null, captain: !!e.captain, cls: e.cls || null, ranks: e.ranks0 || e.ranks || null, tree: e.tr0 || null, picks: e.picks || null, evade: e.evade || 0,
     ctier: e.kind === "castle" ? (P[e.pid].castleTier || 1) : null, banner: e.kind === "castle" ? (P[e.pid].banner || null) : null,
     gear: e.kind === "champ" ? (P[e.pid].gear || {}) : null, defences: e.kind === "castle" ? (P[e.pid].defences || {}) : null, heal: e.healer || e.healAmt || 0 }));
 
@@ -503,7 +511,7 @@ function runBattle(plans, seed, opts = {}) {
       else if (c.k === "antimagic" && e.engT != null && (e.shellV2 || t - e.engT >= e.shellAt - 1e-6)) { const sd = e.itemV6 ? ITEM_V6.shellDur : 5; c.ready = t + ITEMS[c.k].cd; setFx(e, "shell", sd, e.itemV6 ? 1 : .7); if (e.itemV6) e.shellFull = 1; ev({ ty: "shell", id: e.id, dur: sd }); txt(e, "Anti-Magic Shell", "#9ff0e0"); }
       else if (c.k === "scroll" && e.itemV6) { // Rune of Homecoming v6: whenever off cooldown, as the castle comes under attack or the hero runs low, a 1.5s channel, then home
         if (e.orphan || !p.castle || p.castle.dead || d(e, p.castle) <= 4 || e.runeAt != null || (sdOn() && t >= SD_AT)) return; // no way home once sudden death is called
-        const castleHit = t - (p.castleHitT == null ? -99 : p.castleHitT) < .3, lowHp = e.hp / e.maxhp < ITEM_V6.runeLow && !(HV3 && kit.standGround(e));
+        const castleHit = t - (p.castleHitT == null ? -99 : p.castleHitT) < .3, lowHp = e.hp / e.maxhp < ITEM_V6.runeLow && !(HV3 && e.kind === "champ" && kit.standGround(e));
         if (!(castleHit || lowHp)) return;
         c.ready = t + ITEM_V6.runeCd; e.runeAt = t + ITEM_V6.runeChannel; ev({ ty: "rune", id: e.id, dur: ITEM_V6.runeChannel }); txt(e, "Homecoming...", "#d6c2ff");
         pending.push({ ab: null, at: +(t + ITEM_V6.runeChannel).toFixed(2), fn: () => { e.runeAt = null; if (e.dead || !p.castle || p.castle.dead || (sdOn() && t >= SD_AT)) return;
@@ -1157,7 +1165,7 @@ function runBattle(plans, seed, opts = {}) {
         const v = R(e, "a3", [.25, .35, .45]) + (e.picks.a3 === "Frenzy" ? .2 : 0);
         own.forEach(o => { setFx(o, "asbuf", 8, v); if (e.picks.a3 === "Lifesteal") setFx(o, "lsbuf", 8, .25); }); aoe(e.x, e.y, 4, "#d9473a", .7); txt(e, "Bloodlust!", "#ff8a7a"); return true; },
       ult: e => { if (!live(e.tgt)) return false; log(`${poss(e.pid)} Shaman summons Spirit Wolves.`);
-        (e.ranks.ult >= 3 ? [-1.5, -.5, .5, 1.5] : [-1, 0, 1]).forEach(s => { const w = add({ owner: e, pid: e.pid, kind: "summon", key: "wolf", atype: "blade", armour: "medium", x: e.x + s * .5, y: e.y + .3, maxhp: ext([630, 840, 1050], e.ranks.ult), atk: ext([54, 72, 90], e.ranks.ult) * UD, range: 1.1, as: .8, spd: 2.5, armor: .15, life: t + 45 }); w.hp = w.maxhp; w.hx = w.x; w.hy = w.y; });
+        (e.ranks.ult >= 3 ? [-1.5, -.5, .5, 1.5] : [-1, 0, 1]).forEach(s => { const w = add({ owner: e, pid: e.pid, kind: "summon", key: "wolf", born: t, atype: "blade", armour: "medium", x: e.x + s * .5, y: e.y + .3, maxhp: ext([630, 840, 1050], e.ranks.ult), atk: ext([54, 72, 90], e.ranks.ult) * UD, range: 1.1, as: .8, spd: 2.5, armor: .15, life: t + 45 }); w.hp = w.maxhp; w.hx = w.x; w.hy = w.y; });
         enemiesNear(e, e.x, e.y, 2.5 * UR(e.ranks.ult)).forEach(o => setFx(o, "stun", 1.5));
         aoe(e.x, e.y, 2.5 * UR(e.ranks.ult), "#bfe3ff", .9); ev({ ty: "ultfx", k: "spirit", x: e.x, y: e.y, r: 2.5 * UR(e.ranks.ult), col: P[e.pid].color, dur: 1.8 }); return true; },
     },
@@ -1269,7 +1277,7 @@ function runBattle(plans, seed, opts = {}) {
     }
     if (e.kind === "summon" && t >= e.life) { e.dead = true; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: 0, ex: 1 }); aoe(e.x, e.y, .6, "#bfe3ff", .5); return; }
     if (fxv(e, "stun")) return;
-    if (e.kind === "champ" && e.itemSet) itemTick(e);
+    if (e.itemSet && e.itemSet.size) itemTick(e);
     if (e.kind === "champ" && !e.orphan && e.hp < e.maxhp && p.castle && p.castle.hp > 0 && !sdOn() && d(e, p.castle) < HOME_HEAL_R && t - e.hitT >= HOME_HEAL_WAIT && t - (e.atkInT ?? -99) >= HOME_HEAL_WAIT && t - (e.dealT ?? -99) >= HOME_HEAL_WAIT && t - (e.moveT ?? -99) >= HOME_HEAL_WAIT) { // home healing: stationary and out of combat for 2s
       heal(e, e.maxhp * HOME_HEAL * DT, true, null, "Home"); if (!e.homeHealT || t - e.homeHealT > 3) { e.homeHealT = t; txt(e, "Resting", "#9cf09c"); } }
     // castle towers

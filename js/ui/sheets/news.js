@@ -3,6 +3,11 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
+  { id: "1.48", size: "large", title: "Captain Slot & Spirit Wolves", sub: "Promote a field soldier to Captain with an item slot, plus redesigned Spirit Wolves", items: [
+    ["Captain slot in Deploy", "The old guard assignment slot in Army → Deploy is now a Captain slot. Promote one non-engine field soldier for +30% health and damage plus one item slot."],
+    ["Redesigned Spirit Wolves", "Shaman Spirit Wolves have new pixel-art idle, run, leap, and summon-howl animations tinted in their lord's colour."],
+    ["Mobile notification icon", "Push notifications now display a crisp crossed-swords badge in the phone status bar."],
+  ] },
   { id: "1.47", size: "large", title: "Betrayal Overhaul", sub: "Immediate stealth-escort betrayals, Hero vs Base choice, and cast-out alliances", items: [
     ["Immediate betrayal", "Activation conditions are gone: betrayal starts immediately from battle start, locks your first target slot(s) until betrayed allies fall, and sends your Front army alongside your hero with peel-off decoys."],
     ["Betray Base or Betray Hero", "Choose Betray Base on one or both allies (exact 50% castle max HP pure damage) or Betray Hero on one ally for an ambush dealing exact 50% hero max HP pure damage before hunting their hero and castle."],

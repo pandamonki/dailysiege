@@ -2,16 +2,17 @@
 const waveTime = seconds => Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 const waveEvent = k => ({ castle_hit: "Enemies at my castle", castle_low: "Castle below half", hero_dies: "My hero dies", army_dead: "All my soldiers die", enemy_hero: "Enemy hero dies", ult: "Any ultimate" })[k];
 const soldierZone = id => myZone(...placedAt(id).split(",").map(Number));
-const guardOf = () => S.owned.find(u => placedAt(u.id) && S.uorders?.[u.id] === "guard")?.id;
+const capEligible = u => !!u && !UNITS[u.type]?.engine && UNIT_UP_KEYS.includes(u.type);
+const capShopKeys = () => Object.keys(ITEMS).filter(k => k !== "rapier");
 function soldierRole(id) {
   const where = soldierLocation(id);
   if (where === "res") return "Reserve";
   if (where.startsWith("w:")) return "Wave " + (Number(where.split(":")[1]) + 1);
-  if (S.uorders?.[id] === "guard") return "★ Guard";
+  if (captainId() === id) return "★ Captain";
   return soldierZone(id) === "front" ? "Front" : "Guard";
 }
 function clearDeployChoice() {
-  sheet.tsel = sheet.swap = sheet.front = sheet.more = sheet.unlock = sheet.recruitReturn = null;
+  sheet.tsel = sheet.swap = sheet.front = sheet.more = sheet.unlock = sheet.recruitReturn = sheet.capItem = sheet.capPick = sheet.capSel = null;
 }
 function deployFocus(selector) {
   const current = sheet;
@@ -93,12 +94,54 @@ function frontPreview(u) {
       const key = r + "," + c;
       return key === dest ? cell(r, c, "end", "✓") : key === at ? cell(r, c, "start", "●") : cell(r, c, S.place[key] ? "used" : myZone(r, c), "");
     }).join("")}</div>
-    <div>${dest === at ? "Already on the Front. End guard duty here?" : `Move ${UNITS[u.type].name} from the dot to the tick?`}
+    <div>${dest === at ? "Already on the Front." : `Move ${UNITS[u.type].name} from the dot to the tick?`}
     <small>Front · row ${dr + 1}, column ${dc + 1}</small></div></div>`;
 }
+function captainItemPanel() {
+  const cur = captainItemKey(), locked = armyLocked();
+  if (cur && !sheet.capPick) {
+    const it = ITEMS[cur], full = captainItemBoughtToday(), ref = captainItemRefund();
+    return `<div class="dp-line"><b>Captain item · ${esc(it.name)}</b><button class="btn small" data-act="wcancel">Close</button></div>
+      <small>${esc(itemDesc(cur))}</small>
+      ${locked ? "" : `<div class="dp-line"><button class="btn small" data-act="capitempick">Change item</button>
+        <button class="btn small" data-act="capitemsell">${full ? "Refund" : "Sell"} +${ref}g</button></div>`}`;
+  }
+  const keys = capShopKeys(), selKey = ITEMS[sheet.capSel] && sheet.capSel !== "rapier" ? sheet.capSel : keys[0];
+  const it = ITEMS[selKey], cost = buyCost(selKey), ref = cur ? captainItemRefund() : 0, net = cost - ref;
+  const canAfford = avail() >= net, same = cur === selKey;
+  return `<div class="dp-line"><b>${cur ? "Change Captain item" : "Captain item slot"}</b><button class="btn small" data-act="wcancel">Close</button></div>
+    <div class="dp-cap-shop">${keys.map(k => `<button class="dp-cap-opt${k === selKey ? " chosen" : ""}${k === cur ? " equipped" : ""}" data-act="capitemsel" data-v="${k}" aria-label="${esc(ITEMS[k].name)}, ${buyCost(k)}g">
+      <img alt="" src="${itemURL(k, 64)}"><span><b>${esc(ITEMS[k].name)}</b><small>${k === cur ? "Equipped" : buyCost(k) + "g"}</small></span></button>`).join("")}</div>
+    <div class="dp-cap-det"><b>${esc(it.name)}</b> <small>${esc(itemDesc(selKey))}</small></div>
+    <div class="dp-line"><small>Gold: ${avail()}g${cur ? ` (+${ref}g from ${esc(ITEMS[cur].name)})` : ""}</small>
+      <button class="btn wax small" data-act="capitembuy" data-v="${selKey}" ${locked || same || !canAfford ? "disabled" : ""}>${same ? "Equipped" : cur ? `Swap (${net >= 0 ? "-" + net : "+" + (-net)}g)` : `Buy · ${cost}g`}</button></div>`;
+}
+function captainSectionHTML(selected) {
+  const cap = captainId(), capU = cap && findUnit(cap), capItem = captainItemKey(), locked = armyLocked();
+  const selU = selected && findUnit(selected);
+  const canDrop = selU && capEligible(selU) && selected !== cap;
+  const blocked = selU && !capEligible(selU);
+  let unitSlot;
+  if (capU) {
+    const marked = selected === cap, tier = unitUpTier(S.unitUp, capU.type), name = UNITS[capU.type].name;
+    unitSlot = `<button class="dp-unit dp-cap-unit${marked ? " chosen" : canDrop ? " target" : blocked ? " blocked" : ""}" data-act="${canDrop ? "wdest" : "tsel"}" data-v="${canDrop ? "cap" : cap}" ${locked ? "disabled" : `data-drop="cap"`} aria-label="Captain: ${name}">
+      <img alt="" src="${spriteURL(capU.type)}"><span><b>★ ${name}${tier ? " T" + tier : ""}</b><small>${canDrop ? "Replace Captain" : blocked ? "No siege engines" : "+30% HP & DMG"}</small></span></button>`;
+  } else {
+    unitSlot = `<button class="dp-unit vacancy${canDrop ? " target" : blocked ? " blocked" : ""}" data-act="wdest" data-v="cap" data-drop="cap" ${locked ? "disabled" : ""}>${canDrop ? "Assign Captain" : blocked ? "No siege engines" : "Captain slot"}</button>`;
+  }
+  const itemSlot = capItem
+    ? `<button class="dp-unit dp-cap-item${sheet.capItem ? " chosen" : ""}" data-act="capitem" aria-label="Captain item: ${esc(ITEMS[capItem].name)}">
+        <img alt="" src="${itemURL(capItem, 64)}"><span><b>${esc(ITEMS[capItem].name)}</b><small>Captain item</small></span></button>`
+    : `<button class="dp-unit vacancy dp-cap-item${sheet.capItem ? " chosen" : ""}" data-act="capitem" ${locked ? "disabled" : ""}>${locked ? "No item" : "+ Item slot"}</button>`;
+  return `<div class="dp-captain" data-drop="cap">
+    <div class="dp-line"><b>Captain</b><small>+30% HP &amp; DMG · 1 item slot</small></div>
+    <div class="dp-cap-grid">${unitSlot}${itemSlot}</div>
+  </div>`;
+}
 function deployOptions(id) {
+  if (sheet.capItem) return captainItemPanel();
   if (!id) return `<span>Choose a soldier, then a place. Hold to drag.</span>`;
-  const u = findUnit(id), name = UNITS[u.type].name, where = placedAt(id), guard = guardOf();
+  const u = findUnit(id), name = UNITS[u.type].name, where = placedAt(id), cap = captainId();
   const other = sheet.swap && findUnit(sheet.swap);
   if (other) return `<b>Swap ${name} (${soldierRole(id)}) with ${UNITS[other.type].name} (${soldierRole(other.id)})?</b>
     <div class="decision-footer"><button class="btn" data-act="wcancel">Cancel</button>
@@ -109,16 +152,15 @@ function deployOptions(id) {
   if (sheet.more) return `${heading}<div class="dp-line"><button class="btn small" data-act="trainunit" data-v="${id}">Upgrades</button>
     <span class="dp-line"><b id="dp-return">+${unitSellPrice(u)}g</b>
       <button class="btn small" data-act="usellask" data-v="${id}" aria-describedby="dp-return">${isSameDayUnit(u) ? "Refund" : "Sell"}</button></span></div>`;
-  const atGuard = where && soldierZone(id) === "guard", assigned = id === guard;
+  const atGuard = where && soldierZone(id) === "guard", isCap = id === cap;
   const capacity = inGarrison(id) && fieldCount() >= FIELD_MAX;
-  const guardAction = where && !atGuard && !assigned && !UNITS[u.type].engine ? `<button class="btn small" data-act="wguard">${guard ? "Replace guard" : "Assign guard"}</button>` : "";
+  const capAction = where && capEligible(u) ? (isCap ? `<button class="btn small" data-act="wuncap">Remove captain</button>` : `<button class="btn small" data-act="wcap">${cap ? "Replace captain" : "Make captain"}</button>`) : "";
   return `${heading}<div class="dp-line">
-    ${guardAction}
-    ${atGuard || assigned ? '<button class="btn small" data-act="wfront">Move to Front</button>' : ""}
-    ${atGuard && assigned ? '<button class="btn small" data-act="wunguard">Use tile role</button>' : ""}
+    ${capAction}
+    ${atGuard ? '<button class="btn small" data-act="wfront">Move to Front</button>' : ""}
     <button class="btn small" data-act="wmore" aria-label="More options for ${name}, including upgrades and resale">More…</button></div>
     ${capacity ? "<small>Field and reserve full. Choose a soldier to swap.</small>" : ""}
-    ${assigned ? `<small>Assigned guard · ${atGuard ? "Guard" : "Front"} tile. Your castle also has a free guard.</small>` : atGuard ? "<small>Soldiers on Guard tiles defend the castle.</small>" : ""}`;
+    ${isCap ? `<small>★ Captain: +30% HP &amp; damage${captainItemKey() ? ` · carrying ${esc(ITEMS[captainItemKey()].name)}` : " · equip an item above"}.</small>` : atGuard ? "<small>Soldiers on Guard tiles defend the castle.</small>" : ""}`;
 }
 function deploymentTab() {
   if (S.garrison?.length !== WAVE_COUNT) ensureGarrison();
@@ -128,8 +170,9 @@ function deploymentTab() {
   const orderState = isLive() && LIVE.readOnly ? "Viewing only" : sealPending() ? "Saving orders…" : 'Orders sealed <button class="btn small" data-act="unseal">Draft new orders</button>';
   const issue = formationIssue();
   return `<div class="dp-board">
-    <div class="dp-choice${selected ? " active" : ""}" tabindex="-1" aria-live="polite">${locked ? orderState : deployOptions(selected)}</div>
+    <div class="dp-choice${selected || sheet.capItem ? " active" : ""}" tabindex="-1" aria-live="polite">${locked && !sheet.capItem ? orderState : deployOptions(selected)}</div>
     ${issue ? `<p class="muted">${esc(issue)}</p>` : ""}
+    ${captainSectionHTML(selected)}
     <div class="dp-field" data-drop="dep">
       <div class="dp-line"><b>Field</b><span>${field.length} placed · ${reserve.length} reserve · ${Math.max(0, FIELD_MAX - fieldCount())} free</span></div>
       <div class="dp-slots field">${field.map(u => soldierTile(u.id, selected)).join("")}${vacancies.join("")}</div>
@@ -144,6 +187,18 @@ function deploymentTab() {
 }
 function chooseDestination(id, dest) {
   if (armyLocked() || !findUnit(id)) return;
+  if (dest === "cap") {
+    const u = findUnit(id);
+    if (!capEligible(u)) return toast("Siege engines cannot be Captain.");
+    if (!placedAt(id)) {
+      const err = moveSoldier(id, "dep");
+      if (err) return toast(err);
+    }
+    S.captain = id;
+    clearDeployChoice();
+    toast(`${UNITS[u.type].name} is now your Captain (+30% HP & DMG).`);
+    return;
+  }
   if (dest.startsWith("row:")) {
     const i = Number(dest.slice(4));
     if (!waveOpen(i)) return;
@@ -242,18 +297,52 @@ Object.assign(A, {
     clearDeployChoice(); toast(err || "Soldiers swapped.");
   },
   wmore: () => { sheet.more = true; deployFocus(".dp-choice"); },
-  wguard: () => {
+  wcap: () => {
     const u = findUnit(sheet.tsel);
-    if (armyLocked() || !u || UNITS[u.type].engine || !placedAt(u.id)) return;
-    const old = guardOf();
-    if (old) delete S.uorders[old];
-    S.uorders[u.id] = "guard";
-    clearDeployChoice(); toast("Assigned to guard the castle.");
+    if (armyLocked() || !u || !capEligible(u) || !placedAt(u.id)) return;
+    S.captain = u.id;
+    clearDeployChoice(); toast(`${UNITS[u.type].name} is now your Captain (+30% HP & DMG).`);
   },
-  wunguard: () => {
-    if (armyLocked() || !sheet.tsel || guardOf() !== sheet.tsel) return;
-    delete S.uorders[sheet.tsel];
+  wuncap: () => {
+    if (armyLocked() || !sheet.tsel || captainId() !== sheet.tsel) return;
+    S.captain = null;
+    clearDeployChoice(); toast("Captain unassigned.");
+  },
+  capitem: () => {
+    const was = !!sheet.capItem;
     clearDeployChoice();
+    if (!was) { sheet.capItem = true; sheet.capPick = !captainItemKey(); sheet.capSel = captainItemKey() || capShopKeys()[0]; deployFocus(".dp-choice"); }
+  },
+  capitempick: () => {
+    if (armyLocked()) return;
+    sheet.capItem = true; sheet.capPick = true; sheet.capSel = captainItemKey() || capShopKeys()[0]; deployFocus(".dp-choice");
+  },
+  capitemsel: k => {
+    if (!ITEMS[k] || k === "rapier") return;
+    sheet.capSel = k;
+  },
+  capitembuy: k => {
+    if (armyLocked() || !ITEMS[k] || k === "rapier") return;
+    const cur = captainItemKey();
+    if (cur === k) return;
+    const cost = buyCost(k), ref = cur ? captainItemRefund() : 0, net = cost - ref;
+    if (avail() < net) return toast("Not enough gold.");
+    S.gold -= net;
+    S.captainItem = k;
+    S.captainItemBought = { key: k, day: planDayTag(), paid: cost };
+    clearDeployChoice();
+    toast(`${ITEMS[k].name} equipped in Captain item slot.`);
+  },
+  capitemsell: () => {
+    if (armyLocked()) return;
+    const cur = captainItemKey();
+    if (!cur) return;
+    const full = captainItemBoughtToday(), ref = captainItemRefund(), nm = ITEMS[cur].name;
+    S.gold += ref;
+    S.captainItem = null;
+    S.captainItemBought = null;
+    clearDeployChoice();
+    toast(full ? `${nm} refunded (+${ref}g).` : `${nm} sold (+${ref}g).`);
   },
   wfront: () => {
     const id = sheet.tsel;
