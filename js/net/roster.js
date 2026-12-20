@@ -52,11 +52,23 @@ function freshLiveState(ck) {
     castle: 1, items: [], walls: [], banner: defaultBanner(), pairs: [], pactAct: {}, pactWhen: {}, ob: 1,
     paid: (() => { const o = {}; for (let d = ck.week; d < ck.planDay; d = addDays(d, 1)) o[d] = 1; return o; })() };
 }
+// A queued army save, including one from another device, must keep the
+// current profile's speech. Copy the hero list as well as explicit clears.
+const PROFILE_TAUNT_KEYS = ["tv", "te", "tc", "th"];
+function syncProfileTaunts(state, banner) {
+  if (!state || !banner) return;
+  const lines = wProfileTaunts(banner);
+  state.banner ||= { ...banner };
+  for (const key of PROFILE_TAUNT_KEYS) {
+    if (Object.hasOwn(banner, key)) state.banner[key] = lines[key];
+    else delete state.banner[key];
+  }
+}
 function mySnapshot() {
   const pieces = myPieces();
   // Speech is read from the profile at battle time, never from a sealed order.
   const banner = { ...S.banner };
-  delete banner.tv; delete banner.te;
+  for (const key of PROFILE_TAUNT_KEYS) delete banner[key];
   // Tomorrow can be sealed before tonight settles. Keep the missing battles with this inventory.
   const inventoryPending = Object.keys(S.paid || {}).filter(d => d < S.day && S.paid[d] === 1).sort();
   ensureDip();

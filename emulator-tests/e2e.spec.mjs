@@ -141,49 +141,6 @@ test("each lord seals secret orders", async () => {
   assert.equal(await P.alice.evaluate(day => LIVE.players[LIVE.uid].plans[day].targets[0], planDay), U.bob, "alice's first target is bob");
 });
 
-test("a post-seal taunt edit changes only the profile lines and survives a reload", async () => {
-  const before = await P.alice.evaluate(async () => {
-    const player = firebase.firestore().doc(`games/${DS.gameId}/players/${LIVE.uid}`);
-    const order = await player.collection("orders").doc(S.day).get({ source: "server" });
-    return { order: order.data(), seal: S.sealedSnap, stamp: S.savedAt };
-  });
-  await P.alice.evaluate(() => saveWarTaunts({ tv: "The crown fits!", te: "Mind the moat!" }));
-  await P.bob.waitForFunction(uid => LIVE.players[uid].state.banner?.tv === "The crown fits!", U.alice, WAIT);
-  const after = await P.alice.evaluate(async () => {
-    const player = firebase.firestore().doc(`games/${DS.gameId}/players/${LIVE.uid}`);
-    const order = await player.collection("orders").doc(S.day).get({ source: "server" });
-    const state = await player.collection("private").doc("state").get({ source: "server" });
-    return { order: order.data(), seal: state.get("sealedSnap"), stamp: state.get("savedAt"), locked: state.get("locked"), line: state.get("banner.te") };
-  });
-  assert.deepEqual(after, { ...before, locked: true, line: "Mind the moat!" });
-  assert.ok(!("tv" in after.order.banner) && !("te" in after.order.banner));
-});
-
-test("an army save queued before the edit cannot put the old taunts back", async () => {
-  const lines = await P.alice.evaluate(async () => {
-    const stale = { ...S, banner: { ...S.banner, tv: "Old victory", te: "Old elimination" } };
-    await sendPlan(liveClock(), stale, S.sealedSnap);
-    const player = firebase.firestore().doc(`games/${DS.gameId}/players/${LIVE.uid}`);
-    const profile = await player.get({ source: "server" });
-    const state = await player.collection("private").doc("state").get({ source: "server" });
-    return [profile, state].map(s => wProfileTaunts(s.get("banner")));
-  });
-  const saved = { tv: "The crown fits!", te: "Mind the moat!" };
-  assert.deepEqual(lines, [saved, saved]);
-});
-
-test("idle renders and listener callbacks do not advance the private save timestamp", async () => {
-  const [before, after] = await P.host.evaluate(async () => {
-    const ref = firebase.firestore().doc(`games/${DS.gameId}/players/${LIVE.uid}/private/state`);
-    const stamp = async () => (await ref.get({ source: "server" })).get("savedAt");
-    const initial = await stamp();
-    liveChanged();
-    await new Promise(resolve => setTimeout(resolve, 2800));
-    return [initial, await stamp()];
-  });
-  assert.equal(after, before);
-});
-
 test("nobody can read another lord's private state or today's orders, by any route", async () => {
   for (const [spy, victim] of [["bob", "alice"], ["host", "alice"], ["alice", "bob"], ["mallory", "bob"]]) {
     const base = `games/${gameId}/players/${U[victim]}`;
@@ -201,6 +158,71 @@ test("nobody can read another lord's private state or today's orders, by any rou
   assert.deepEqual(Object.keys(seen.state).sort(), ["banner", "cls", "items", "week"], "once registration has closed a rival's hero is public, nothing else is");
 });
 
+const aliceTaunts = () => ({
+  tv: "The crown fits!", te: "Mind the moat!", tc: "A fine pile of rubble!",
+  th: [{ uid: U.bob, line: "Outfoxed!" }],
+});
+const openAliceProfile = () => P.alice.evaluate(() => {
+  document.getElementById("wskip")?.click();
+  openWarPanel("identity");
+});
+
+test("post-seal castle and hero taunts change the profile without touching orders", async () => {
+  const before = await P.alice.evaluate(async () => {
+    const player = firebase.firestore().doc(`games/${DS.gameId}/players/${LIVE.uid}`);
+    const order = await player.collection("orders").doc(S.day).get({ source: "server" });
+    return { order: order.data(), seal: S.sealedSnap, stamp: S.savedAt };
+  });
+  const saved = aliceTaunts();
+  await openAliceProfile();
+  await P.alice.fill("#wp-tv", saved.tv);
+  await P.alice.fill("#wp-te", saved.te);
+  await P.alice.click('#sheet [data-act="wptab"][data-v="targets"]');
+  await P.alice.fill("#wp-tc", saved.tc);
+  await P.alice.selectOption("#wp-target", U.bob);
+  await P.alice.fill("#wp-th", saved.th[0].line);
+  await P.alice.click('#sheet [data-act="wpsave"]');
+  await P.alice.locator("#sheet .wp-effect.saved").waitFor(WAIT);
+  await P.bob.waitForFunction(uid => LIVE.players[uid].state.banner?.th?.[0]?.line === "Outfoxed!", U.alice, WAIT);
+  const seen = await P.bob.evaluate(uid => LIVE.players[uid], U.alice);
+  assert.deepEqual(seen.state.banner.th, saved.th);
+  delete seen.state.banner.th;
+  assert.ok(!JSON.stringify(seen).includes(U.bob), "only the public taunt mentions Bob before the battle");
+  const after = await P.alice.evaluate(async () => {
+    const player = firebase.firestore().doc(`games/${DS.gameId}/players/${LIVE.uid}`);
+    const order = await player.collection("orders").doc(S.day).get({ source: "server" });
+    const state = await player.collection("private").doc("state").get({ source: "server" });
+    return { order: order.data(), seal: state.get("sealedSnap"), stamp: state.get("savedAt"), locked: state.get("locked"),
+      lines: wProfileTaunts(state.get("banner")) };
+  });
+  assert.deepEqual(after, { ...before, locked: true, lines: saved });
+  for (const key of Object.keys(saved)) assert.ok(!(key in after.order.banner), key + " leaked into the order");
+});
+
+test("an army save queued before the edit cannot put the old taunts back", async () => {
+  const lines = await P.alice.evaluate(async () => {
+    const stale = { ...S, banner: { ...S.banner, tv: "Old victory", te: "Old elimination", tc: "Old castle", th: [] } };
+    await sendPlan(liveClock(), stale, S.sealedSnap);
+    const player = firebase.firestore().doc(`games/${DS.gameId}/players/${LIVE.uid}`);
+    const profile = await player.get({ source: "server" });
+    const state = await player.collection("private").doc("state").get({ source: "server" });
+    return [profile, state].map(s => wProfileTaunts(s.get("banner")));
+  });
+  assert.deepEqual(lines, [aliceTaunts(), aliceTaunts()]);
+});
+
+test("idle renders and listener callbacks do not advance the private save timestamp", async () => {
+  const [before, after] = await P.host.evaluate(async () => {
+    const ref = firebase.firestore().doc(`games/${DS.gameId}/players/${LIVE.uid}/private/state`);
+    const stamp = async () => (await ref.get({ source: "server" })).get("savedAt");
+    const initial = await stamp();
+    liveChanged();
+    await new Promise(resolve => setTimeout(resolve, 2800));
+    return [initial, await stamp()];
+  });
+  assert.equal(after, before);
+});
+
 test("nobody can write battle results", async () => {
   for (const p of [P.host, P.alice]) assert.equal(await write(p, `games/${gameId}/battles/${planDay}`, { results: [] }), "permission-denied");
 });
@@ -210,7 +232,7 @@ test("a lord's state and sealed orders are still there after closing and reopeni
   await P.alice.waitForFunction(() => window.DS && DS.user && typeof isLive === "function" && isLive() && S && S.week, null, WAIT);
   assert.equal(await P.alice.evaluate(() => S.locked), true);
   assert.equal(await P.alice.evaluate(() => S.lists.hostile[0]), U.bob);
-  assert.deepEqual(await P.alice.evaluate(() => wProfileTaunts(S.banner)), { tv: "The crown fits!", te: "Mind the moat!" });
+  assert.deepEqual(await P.alice.evaluate(() => wProfileTaunts(S.banner)), aliceTaunts());
   assert.equal(await P.alice.evaluate(() => MY_NAME), "Stormcaller (Alice)");
 });
 
@@ -252,9 +274,8 @@ test("the server fights the battle; every device gets the same result and replay
   assert.equal(docs[0], docs[1]); assert.equal(docs[1], docs[2]);
   const b = JSON.parse(docs[0]);
   assert.equal(b.day, 1); assert.equal(b.results.length, 3); assert.match(b.resultHash, /^[0-9a-f]{16}$/);
-  const banner = b.inputs.plans.find(p => p.pid === U.alice).banner;
-  assert.equal(banner.tv, "The crown fits!");
-  assert.equal(banner.te, "Mind the moat!");
+  const { tv, te, tc, th } = b.inputs.plans.find(p => p.pid === U.alice).banner;
+  assert.deepEqual({ tv, te, tc, th }, aliceTaunts());
   const hostPieces = b.inputs.plans.find(p => p.pid === U.host).pieces;
   const hero = hostPieces.find(pc => pc.kind === "champ");
   assert.ok(hostPieces.some(pc => pc.kind === "trap" && pc.type === "spike" && pc.r === hero.r && pc.c === hero.c),
@@ -271,11 +292,26 @@ test("the server fights the battle; every device gets the same result and replay
   assert.equal(await P.host.evaluate(() => (DS.mismatches || []).length), 0);
 });
 
-test("clearing taunts with orders open leaves the previous replay alone", async () => {
-  await P.alice.evaluate(() => saveWarTaunts({ tv: "", te: "" }));
-  await P.bob.waitForFunction(uid => LIVE.players[uid].state.banner.tv === "", U.alice, WAIT);
+test("clearing only the overrides restores the default and keeps the previous replay intact", async () => {
+  const saved = aliceTaunts(), defaults = { ...saved, tc: "", th: [] };
+  await openAliceProfile();
+  await P.alice.click('#sheet [data-act="wptab"][data-v="targets"]');
+  await P.alice.selectOption("#wp-target", U.bob);
+  assert.equal(await P.alice.inputValue("#wp-th"), saved.th[0].line);
+  assert.equal(await P.alice.inputValue("#wp-tc"), saved.tc);
+  await P.alice.fill("#wp-th", "");
+  assert.equal(await P.alice.textContent("#sheet .wp-stage .vbubble"), saved.te);
+  await P.alice.fill("#wp-tc", "");
+  assert.equal(await P.alice.textContent("#sheet .wp-stage .vbubble"), saved.te);
+  await P.alice.click('#sheet [data-act="wpsave"]');
+  await P.alice.locator("#sheet .wp-effect.saved").waitFor(WAIT);
+  await P.bob.waitForFunction(uid => LIVE.players[uid].state.banner?.th?.length === 0, U.alice, WAIT);
   assert.equal(await P.alice.evaluate(() => S.locked), false);
-  assert.equal(await P.bob.evaluate(([uid, day]) => savedBattle(day).plans.find(p => p.pid === uid).banner.te, [U.alice, planDay]), "Mind the moat!");
+  assert.deepEqual(await P.alice.evaluate(() => wProfileTaunts(liveBattlePlans(S.day).plans.find(p => p.pid === LIVE.uid).banner)), defaults);
+  assert.deepEqual(await P.bob.evaluate(uid => wProfileTaunts(LIVE.players[uid].state.banner), U.alice), defaults);
+  await P.alice.evaluate(() => saveWarTaunts({ tv: "", te: "", tc: "", th: [] }));
+  await P.bob.waitForFunction(uid => LIVE.players[uid].state.banner.tv === "", U.alice, WAIT);
+  assert.deepEqual(await P.bob.evaluate(([uid, day]) => wProfileTaunts(savedBattle(day).plans.find(p => p.pid === uid).banner), [U.alice, planDay]), saved);
 });
 
 test("the next day and a fresh reset retain the army, skills and gear that fought, with one payout", async () => {

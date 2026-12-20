@@ -46,8 +46,9 @@ async function loadWorld(gameRef, cfg, day, profiles = null) {
     const [state, orders] = await Promise.all([d.ref.collection("private").doc("state").get(), d.ref.collection("orders").where(byDay, ">=", week).get()]);
     const plans = {}; orders.forEach(o => { const p = o.data(); if ((p.war || 1) === war && o.id <= day) plans[o.id] = p; });
     const st = state.exists ? state.data() : {};
-    // Saving just the taunts updates the public profile independently of the army draft.
-    const banner = pub.banner ? { ...(st.banner || pub.banner), ...profileTaunts(pub.banner) } : st.banner || null;
+    // Only the public profile is locked at the deadline. Never pick up speech
+    // from a private draft, even if the player cleared the entire public banner.
+    const banner = { ...(st.banner || pub.banner), ...plain(profileTaunts(pub.banner)) };
     W.players[d.id] = { fromWeek: pub.fromWeek, joinedAt: pub.joinedAt, nick: pub.nick || "", real: pub.real || "", ...mid, state: Object.assign({}, st, { cls: pub.cls || st.cls, banner }), plans };
   }));
   return W;
@@ -162,13 +163,13 @@ async function resolveDue(db, gameId, { now = Date.now(), maxDays = 8, send = nu
         if (!isDeepStrictEqual(readyRoster(cur, current), seats)) return false;
         const orders = await tx.getAll(...humans.map(({ uid }) => players.doc(uid).collection("orders").doc(day)));
         if (!orders.every((o, j) => isDeepStrictEqual(o.data(), W.players[humans[j].uid].plans[day]))) return false;
-        // A taunt saved during simulation still counts at this early lock. These two lines
-        // only affect replay speech, so refreshing them cannot change the battle result.
+        // Speech can change during simulation without changing the battle result.
+        // Copy nested hero taunts from the simulator VM into plain Firestore values.
         const profileTaunts = g().get("wProfileTaunts");
         for (const { uid } of humans) {
           const banner = current.docs.find(d => d.id === uid).get("banner");
           const plan = doc.inputs.plans.find(p => p.pid === uid);
-          if (banner) plan.banner = { ...plan.banner, ...profileTaunts(banner) };
+          plan.banner = { ...plan.banner, ...plain(profileTaunts(banner)) };
         }
       }
       const skew = (cur.testSkew || 0) + (force ? 1 : 0), sk2 = skew * 864e5;

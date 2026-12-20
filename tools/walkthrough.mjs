@@ -93,7 +93,7 @@ for (const name of engines) {
       await tap('#sheet .pop-list [data-v="patch"]');
       const headings = await page.locator("#sheet .body > h3").allTextContents();
       const position = label => headings.findIndex(h => h.includes(label));
-      const order = ["Newer notice", "v1.46.1 · Shaman totems and patch notes", "v1.46 · War profile", "v1.45.1 · Walls and traps",
+      const order = ["Newer notice", "v1.46.1 · Targeted taunts and Shaman totems", "v1.46 · War profile", "v1.45.1 · Walls and traps",
         "v1.45 · Alliance Notice Board", "v1.44.2", "v1.44.1", "v1.42.1:", "Scheduled notice", "Morning notice", "v1.42:", "Pinned notice"].map(position);
       if (order[0] !== 0 || order.some((index, i) => i > 0 && index <= order[i - 1])) throw new Error("unexpected patch positions: " + order);
       if (!headings[position("Pinned notice")].includes("📌")) throw new Error("highlighted notice lost its pin");
@@ -938,7 +938,8 @@ for (const name of engines) {
     await js(() => {
       if (!LIVE.config?.autoStart || !LIVE.players.you) throw new Error("creating the war lost the setting");
       sheet = null; S.ob = 0; LIVE.players.you.pending = false; finishLobbyEdit(false);
-      LIVE.players.bot = { bot: true, fromWeek: "0000-00-00", joinedAt: Date.now() };
+      LIVE.players.bot = { nick: "Thorn", bot: true, fromWeek: "0000-00-00", joinedAt: Date.now(), state: { cls: "mage" } };
+      LIVE.players.rival = { nick: "Wren", bot: true, fromWeek: "0000-00-00", joinedAt: Date.now() + 1, state: { cls: "mage" } };
       LIVE.isOwner = false; renderLobby(); renderSheet();
       const hall = document.getElementById("lobby");
       if (hall.querySelector("#lobbyautostart") || !hall.innerText.includes("Auto-advance on")) throw new Error("guests must see the rule without host controls");
@@ -954,6 +955,10 @@ for (const name of engines) {
     if (!await page.locator('#lobby .swatches.team').isVisible()) throw new Error("army colours are hidden");
     await page.fill("#lobby #taunt-tv", "Victory!");
     await page.fill("#lobby #taunt-te", "Yield!");
+    await tap("#lobby .wp-register summary");
+    await page.fill('#lobby [data-wp-register="tc"]', "Rubble!");
+    await page.fill('#lobby [data-wp-register="th"][data-uid="bot"]', "Your move!");
+    if ((await page.locator("#lobby .wp-register").innerText()).includes("Mage")) throw new Error("registration revealed a hero class");
     await tap('#lobby [data-act="lobbyban"]');
     if (await page.locator('#sheet #taunt-tv, #sheet #taunt-te').count()) throw new Error("duplicate taunt fields in banner editor");
     const checkShields = () => js(async () => {
@@ -973,6 +978,7 @@ for (const name of engines) {
     await checkShields();
     await tap('#sheet [data-act="lobbydone"]');
     if (await page.inputValue("#lobby #taunt-tv") !== "Victory!" || await page.inputValue("#lobby #taunt-te") !== "Yield!" || await js(() => S.banner.pat !== "stripe" || S.banner.em !== "tower")) throw new Error("banner edit lost the registration draft");
+    if (await page.inputValue('#lobby [data-wp-register="tc"]') !== "Rubble!" || await page.inputValue('#lobby [data-uid="bot"][data-wp-register]') !== "Your move!") throw new Error("banner edit lost the target lines");
     await tap('#lobby [data-act="lobbyback"]');
     if (await js(() => JSON.stringify(S.banner)) !== bannerBefore) throw new Error("cancel kept the banner or taunts");
     await tap('#lobby [data-act="waropen"][data-v="host"]');
@@ -1060,6 +1066,38 @@ for (const name of engines) {
         saved.state.banner.tv === "The crown fits!" && saved.state.banner.te === "Was that your best wall?";
     }, orders);
     if (!intact || await page.inputValue("#wp-tv") !== "The crown fits!") throw new Error("taunt edits changed the seal or discarding changed saved taunts");
+  });
+  await step("War profile saves a castle line and separate rival lines with an elimination fallback", async () => {
+    const targets = '#sheet [data-act="wptab"][data-v="targets"]', bubble = page.locator("#sheet .wp-stage .vbubble");
+    const sealed = await js(() => JSON.stringify(S.sealedSnap));
+    await tap(targets);
+    if (await bubble.textContent() !== "Was that your best wall?" || await page.locator("#wp-target option").count() !== 2)
+      throw new Error("blank castle line did not use the default, or wrong targets");
+    await page.fill("#wp-tc", "Down it comes!");
+    await page.selectOption("#wp-target", "bot");
+    await page.fill("#wp-th", "A thorn in my side!");
+    await js(() => liveChanged());
+    await page.selectOption("#wp-target", "rival");
+    if (await page.inputValue("#wp-th") || await bubble.textContent() !== "Was that your best wall?") throw new Error("one mage inherited another mage's line");
+    await page.fill("#wp-th", "Fly away, Wren!");
+    await tap('#sheet [data-act="wptab"][data-v="defaults"]');
+    await tap(targets);
+    await page.selectOption("#wp-target", "bot");
+    if (await page.inputValue("#wp-th") !== "A thorn in my side!" || await page.inputValue("#wp-tc") !== "Down it comes!") throw new Error("switching targets lost edits");
+    await tap('#sheet [data-act="wpsave"]');
+    await page.locator("#sheet .wp-effect.saved").waitFor({ timeout: 5000 });
+    await tap(back); await tap(profile); await tap(targets);
+    await page.selectOption("#wp-target", "rival");
+    if (await page.inputValue("#wp-th") !== "Fly away, Wren!" || await page.inputValue("#wp-tc") !== "Down it comes!") throw new Error("target lines missing on reopen");
+    await tap('#sheet [data-act="wpclear"][data-v="th"]');
+    if (await bubble.textContent() !== "Was that your best wall?") throw new Error("clear did not restore the default preview");
+    await tap('#sheet [data-act="wpsave"]');
+    await page.locator("#sheet .wp-effect.saved").waitFor({ timeout: 5000 });
+    if (!await js(original => {
+      const saved = window.__warStore["players/you"].state.banner;
+      return saved.th.length === 1 && heroTaunt(saved, "bot") === "A thorn in my side!" && saved.tc === "Down it comes!" &&
+        saved.te === "Was that your best wall?" && S.locked && JSON.stringify(S.sealedSnap) === original;
+    }, sealed)) throw new Error("clearing one target changed another line or the seal");
   });
   await step("no script errors anywhere", async () => { if (errors.length) throw new Error(errors.length + " errors: " + errors.slice(0, 3).join(" ; ")); });
 

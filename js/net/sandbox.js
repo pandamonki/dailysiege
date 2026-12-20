@@ -6,7 +6,12 @@ function sandboxDb(store) {
   const subs = [], live = { on: true }, copy = v => JSON.parse(JSON.stringify(v));
   const notify = () => setTimeout(() => { if (live.on) subs.forEach(f => f()); });
   const merge = (a, b) => { for (const k in b) { if (b[k] && typeof b[k] === "object" && !Array.isArray(b[k]) && a[k] && typeof a[k] === "object") merge(a[k], b[k]); else a[k] = b[k]; } return a; };
-  const doc = p => ({ set: async d => { store[p] = copy(d); notify(); }, update: async d => { if (!(p in store)) throw { code: "not_found" }; merge(store[p], copy(d)); notify(); },
+  const doc = p => ({ set: async (d, orderDay) => {
+      const next = copy(d);
+      if (orderDay) syncProfileTaunts(next.state, store[p]?.state?.banner);
+      store[p] = next; notify();
+    },
+    update: async d => { if (!(p in store)) throw { code: "not_found" }; merge(store[p], copy(d)); notify(); },
     saveTaunts: lines => doc(p).update({ state: { banner: lines } }),
     onSnapshot: ok => { const f = () => ok({ exists: p in store, data: () => copy(store[p]) }); subs.push(f); setTimeout(() => live.on && f()); } });
   const collection = c => ({ onSnapshot: ok => { const f = () => ok({ docs: Object.keys(store).filter(k => k.startsWith(c + "/") && k.split("/").length === 2).map(k => ({ id: k.split("/")[1], data: () => copy(store[k]) })) }); subs.push(f); setTimeout(() => live.on && f()); } });

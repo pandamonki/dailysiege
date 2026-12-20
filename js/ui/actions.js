@@ -32,6 +32,11 @@ const A = {
     if (document.activeElement?.dataset?.warInput) document.activeElement.blur();
     openSheet("castle", { tab: "banner", fromProfile: true });
   },
+  wptab: tab => {
+    document.activeElement?.blur();
+    sheet.tauntTab = tab;
+    sheet.which = tab === "targets" ? "tc" : "tv";
+  },
   wpclear: key => {
     const el = document.getElementById("wp-" + key);
     el.value = ""; warInput(el); el.focus();

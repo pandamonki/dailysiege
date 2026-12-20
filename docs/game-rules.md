@@ -72,9 +72,13 @@ practice games always stamp all of them (`js/sim/plans.js`).
   Finish registration to count in the roster. Use **Muster Hall → War profile** to edit and save changes before registration closes.
 - During play, open **Menu → Current war → War profile**. Your names, hero and army colour are fixed.
   You can still edit your banner on your first day, including the day you take a bot seat.
-- Edit your **Victory** and **Elimination** taunts throughout the war. Each line allows 40 characters.
-  Tap a field to preview it above your hero. Clear it to use a default line. Back lets you keep or discard unsaved edits.
-  Victory plays when you win a battle or the war. Elimination plays when you slay a hero or raze a castle.
+- Edit your battle taunts throughout the war. Each line allows 40 characters.
+  Under **Defaults**, **Victory** plays when you win a battle or the war. **Elimination** plays when you slay a hero or raze a castle.
+  Under **By target**, set one line for **All castles** and a separate line for each **Enemy hero**. Pick another rival to edit their line.
+  A tick marks rivals with a custom line. Each line follows the player, so two heroes of the same class can have different taunts.
+  A player who takes a bot seat does not inherit the line for that bot. During registration, **Taunts by target** lists rivals by name without revealing their hero classes.
+  A blank target uses your Elimination line. Blank defaults use the game's stock lines.
+  Tap a field to preview the line above your hero. Back lets you keep or discard unsaved edits.
 - **Save taunts** leaves your orders open or sealed as they were. The battle uses the last lines saved before it locks,
   even with orders carried over from an earlier day. If the server is resolving a battle, wait for the next planning day.
   Replays, highlights and the crowning keep the lines recorded for that battle.

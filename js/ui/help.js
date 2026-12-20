@@ -108,6 +108,11 @@ function helpFor(s) {
   if (!s) return null;
   const t = s.type;
   if (t === "warpanel" && s.page === "host") return HELP.host;
+  if (t === "warpanel" && s.page === "identity" && isLive()) return ["Battle taunts", [
+    ["Defaults", "Victory plays when you win a battle or the war. Elimination plays when you slay a hero or raze a castle."],
+    ["By target", "Write one line for all castles. Pick a rival to write a line for their hero. A tick marks each rival with a custom line. Clear a line to use your elimination taunt."],
+    ["Save taunts", "Save before the next battle locks. Orders stay as they are and past replays keep their original taunts."],
+  ]];
   if (t === "champ" && S.cls === "shaman") {
     const [title, body] = HELP.champ;
     return [title, [...body, ["Totems in battle", "Look for the soft green glow of Grounding Totem. It protects allies within 2.5 tiles for up to 7 seconds. Sparks rise from allies it heals. The tall golden carving is Totem of the Titan. Tap either to see its effects."]]];

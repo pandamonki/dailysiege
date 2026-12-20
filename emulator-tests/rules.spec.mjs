@@ -146,6 +146,32 @@ test("only the owner can change taunts after sealing, and only before battle loc
   await setClock({ planDay: "2026-11-13", nextLockAt: Timestamp.fromMillis(now() + hour) });
   await assertSucceeds(updateDoc(mine, { "banner.tv": "Next battle" }));
 });
+test("castle and hero taunts validate the whole roster and freeze at battle lock", async () => {
+  const d = db(A), mine = doc(d, "games", G, "players", A);
+  const lines = Array.from({ length: 11 }, (_, i) => ({ uid: "rival" + i, line: "x".repeat(40) }));
+  await assertSucceeds(updateDoc(mine, { sealedFor: "2026-11-12", allyReplies: { day: "2026-11-12", r: {} }, banner: { pat: "solid" } }));
+  const patch = { "banner.tv": "Victory!", "banner.te": "Fallback", "banner.tc": "x".repeat(40), "banner.th": lines };
+  const batch = writeBatch(d);
+  batch.update(mine, patch);
+  batch.update(doc(mine, "private", "state"), patch);
+  await assertSucceeds(batch.commit());
+  await assertFails(updateDoc(mine, { "banner.tc": "x".repeat(41) }));
+  await assertFails(updateDoc(mine, { "banner.tc": 42 }));
+  await assertFails(updateDoc(mine, { "banner.th": { [B]: "No!" } }));
+  await assertFails(updateDoc(mine, { "banner.th": [...lines, { uid: B, line: "Extra" }] }));
+  for (const bad of [null, { uid: B, line: "x".repeat(41) }, { uid: B, line: 9 }, { uid: B, line: "x", gold: 4 },
+    { uid: "", line: "x" }, { uid: "x".repeat(129), line: "x" }, { uid: A, line: "Myself" }]) {
+    await assertFails(updateDoc(mine, { "banner.th": [...lines.slice(0, 10), bad] }));
+  }
+  await assertFails(updateDoc(doc(db(B), "games", G, "players", A), { "banner.th": [] }));
+  await setClock({ nextLockAt: Timestamp.fromMillis(now() - hour) });
+  await assertFails(updateDoc(mine, { "banner.tc": "" }));
+  await assertFails(updateDoc(mine, { "banner.th": [] }));
+  await assertFails(updateDoc(mine, { "banner.th": deleteField() }));
+  await assertSucceeds(updateDoc(mine, { sealedFor: "2026-11-13" }));
+  await setClock({ planDay: "2026-11-13", nextLockAt: Timestamp.fromMillis(now() + hour) });
+  await assertSucceeds(updateDoc(mine, { "banner.tc": "", "banner.th": [] }));
+});
 test("a lord shares today's answers to invitations on their profile, in the expected shape only", async () => {
   await assertSucceeds(updateDoc(doc(db(A), "games", G, "players", A), { allyReplies: { day: "2026-11-21", r: { [B]: "accept" } } }));
   await assertFails(updateDoc(doc(db(A), "games", G, "players", A), { allyReplies: "accept everyone" }));

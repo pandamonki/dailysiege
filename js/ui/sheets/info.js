@@ -384,8 +384,9 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v1.46.1 · Shaman totems and patch notes", date: "2026-12-20", size: "small",
+  { v: "v1.46.1 · Targeted taunts and Shaman totems", date: "2026-12-20", size: "small",
     small: [
+      "In War profile, open By target to write one taunt for all castles and a different one for each rival hero. Blank lines use your elimination taunt.",
       "Grounding Totem keeps its carved face and glowing eyes. A soft green glow pulses every second, and sparks rise from allies it heals.",
       "Totem of the Titan has a taller, golden carving. Both totems shatter when destroyed and fade when they expire.",
       "Tap a totem to see its name and effects. Battle stats now credit Grounding Totem for its casts and healing.",

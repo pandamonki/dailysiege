@@ -298,16 +298,6 @@
   const dayOf = id => String(id).split("~")[0];
   const warBattles = (g, war) => Object.fromEntries(Object.entries(g.battles || {}).filter(([, b]) => (b.war || 1) === war).map(([k, b]) => [dayOf(k), copy(b)]));
   const battlesView = g => warBattles(g, curWar());
-  // An army save can be queued before a profile edit, or sent by a different
-  // device. The public banner owns the two lines, including an empty choice.
-  function syncProfileTaunts(state, banner) {
-    if (!state || !banner) return;
-    state.banner ||= copy(banner);
-    for (const key of ["tv", "te"]) {
-      if (Object.hasOwn(banner, key)) state.banner[key] = banner[key];
-      else delete state.banner[key];
-    }
-  }
   function playersView(g) {
     const uid = g.seat || DS.user.uid, bt = Object.entries(battlesView(g)).sort((a, b) => (a[0] < b[0] ? -1 : 1)), out = {};
     for (const [id, pub] of Object.entries(g.pubs || {})) {
@@ -399,7 +389,7 @@
   // Check the same war and turn again if the last seal starts a battle during this save.
   async function writeTaunts(g, id, lines, war, day) {
     const game = gameRef(), player = game.collection("players").doc(id);
-    const patch = { "banner.tv": lines.tv, "banner.te": lines.te };
+    const patch = Object.fromEntries(PROFILE_TAUNT_KEYS.map(key => ["banner." + key, lines[key]]));
     await fs.runTransaction(async tx => {
       const cfg = (await tx.get(game)).data();
       if (G !== g || g.deleting || !DS.user || id !== meId() || !cfg || lobbyOpen(cfg) ||

@@ -220,24 +220,35 @@ test("auto-start snapshots taunts saved after sealing, even during the fight cal
   await seal(g, "host1");
   await seal(g, "lordA");
   const player = g.collection("players").doc("host1"), order = player.collection("orders").doc(day);
-  const banner = { pat: "cross", em: "tower", tv: "Old", te: "Stale" };
+  const banner = { pat: "cross", em: "tower", tv: "Old", te: "Stale", tc: "Old castle", th: [{ uid: "lordA", line: "Old hero" }] };
   await order.update({ banner });
   await player.collection("private").doc("state").set({ banner });
-  await player.update({ banner: { ...banner, tv: "New", te: "Changed" } });
+  const profile = { ...banner, tv: "New", te: "Changed", tc: "Mind the moat", th: [{ uid: "lordA", line: "Duck!" }] };
+  await player.update({ banner: profile });
   const W = await resolve.loadWorld(g, (await g.get()).data(), day);
-  assert.deepEqual(W.players.host1.state.banner, { ...banner, tv: "New", te: "Changed" });
+  assert.deepEqual(W.players.host1.state.banner, profile);
 
   // Deliver one more profile save between the simulation and the server claiming the day.
   const racing = {
     collection: name => db.collection(name),
     async runTransaction(commit) {
-      await player.update({ "banner.tv": "Last word!", "banner.te": "" });
+      await player.update({ "banner.tv": "Last word!", "banner.te": "", "banner.tc": "", "banner.th": [{ uid: "lordA", line: "Too late!" }] });
       return db.runTransaction(commit);
     },
   };
   await resolve.checkEarlyAutoStart(racing, g.id, { now, day, war: 2 });
   const battle = await g.collection("battles").doc(day + "~w2").get();
-  assert.deepEqual(battle.get("inputs.plans").find(p => p.pid === "host1").banner, { ...banner, tv: "Last word!", te: "" });
+  const saved = { ...banner, tv: "Last word!", te: "", tc: "", th: [{ uid: "lordA", line: "Too late!" }] };
+  assert.deepEqual(battle.get("inputs.plans").find(p => p.pid === "host1").banner, saved);
+  await player.update({ "banner.th": [], "banner.tc": "New castle" });
+  await seal(g, "host1", tomorrow);
+  await seal(g, "lordA", tomorrow);
+  await resolve.checkEarlyAutoStart(db, g.id, { now, day: tomorrow, war: 2 });
+  const next = await g.collection("battles").doc(tomorrow + "~w2").get();
+  const nextBanner = next.get("inputs.plans").find(p => p.pid === "host1").banner;
+  assert.deepEqual(nextBanner.th, []);
+  assert.equal(nextBanner.tc, "New castle");
+  assert.deepEqual((await battle.ref.get()).get("inputs.plans").find(p => p.pid === "host1").banner, saved);
   assert.deepEqual((await order.get()).get("banner"), banner);
 });
 

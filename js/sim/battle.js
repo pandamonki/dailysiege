@@ -132,8 +132,17 @@ function runBattle(plans, seed, opts = {}) {
   const under = pid => RANKS[pid] != null && RANKS[pid] > Math.max(3, Math.ceil(nP / 2));
   const H = o => { hl.push({ t, ...o }); return o; };
   const champOf = pid => ents.find(e => e.pid === pid && e.kind === "champ");
-  // a taunt moment: who is speaking (their hero if it lives, else the fighter that did it) and why; hero kills bypass the 4s cooldown
-  const quip = (pid, k, who, force) => { if (fast || !P[pid]) return; if (!force && t - (P[pid].quipT ?? -9) < 4) return; const ch = champOf(pid); const sp = (who && !who.dead && who.pid === pid ? who : null) || (ch && !ch.dead ? ch : null) || who || (P[pid].castle && !P[pid].castle.dead ? P[pid].castle : null); if (!sp) return; P[pid].quipT = t; ev({ ty: "quip", pid, k, id: sp.id }); };
+  // Hero kills bypass the 4s cooldown. Record a target only when its own line should play.
+  const quip = (pid, who, heroUid) => {
+    const player = P[pid];
+    if (fast || !player || (!heroUid && t - (player.quipT ?? -9) < 4)) return;
+    const ch = champOf(pid);
+    const sp = (who && !who.dead && who.pid === pid ? who : null) || (ch && !ch.dead ? ch : null) || who || (player.castle && !player.castle.dead ? player.castle : null);
+    if (!sp) return;
+    player.quipT = t;
+    const k = heroUid ? (heroTaunt(player.banner, heroUid) ? "th" : "te") : (player.banner?.tc ? "tc" : "te");
+    ev({ ty: "quip", pid, k, id: sp.id, ...(k === "th" ? { target: heroUid } : {}) });
+  };
   let firstBlood = false, santaKill = null;
   const swords = []; // Each Rapier stays with its last holder if nobody retrieves it.
   const respawnTime = lv => Math.min(20, 8 + .5 * lv); // a fallen hero is gone longer the higher their level, capped at 20s
@@ -700,7 +709,7 @@ function runBattle(plans, seed, opts = {}) {
       return;
     }
     if (e.kind === "champ" && V3) order.forEach(q => { if (q === e.pid) P[q].heroDied = true; else if (hostile(q, e.pid)) P[q].enemyHeroDied = true; });
-    if (e.kind === "champ" && kPid && kPid !== e.pid) quip(kPid, "te", kc && kc.pid === kPid ? kc : champOf(kPid), true);
+    if (e.kind === "champ" && kPid && kPid !== e.pid) quip(kPid, kc && kc.pid === kPid ? kc : champOf(kPid), e.pid);
     if (kc && kc.pid !== e.pid && e.kind !== "totem" && e.kind !== "castle") { kc.tel.kills++; if (e.kind === "champ") kc.tel.hkills++; else { kc.tel.ukills++; if (P[kc.pid]) P[kc.pid].ukills++; } }
     if (!opts.duel) { awardXp(e); awardGold(e, kc); if ((e.kind === "champ" || e.kind === "castle") && kc && kc.pid !== e.pid && RANKS[e.pid] && RANKS[e.pid] <= 3 && hostile(kc.pid, e.pid)) { const kh = champOf(kc.pid); if (kh) giveXp(kh, (e.kind === "castle" ? bountyGold(RANKS[e.pid], (champOf(e.pid) || {}).heroLvl) : bountyHeroGold(RANKS[e.pid], e.heroLvl)) * .8); } }
     if (e.kind === "champ") { const kp = kc && kc.pid; Object.keys(e.hitBy || {}).forEach(q => { if (q !== kp && t - e.hitBy[q] <= ASSIST_SECS && P[q]) P[q].assists = (P[q].assists || 0) + 1; }); e.hitBy = {}; } // an assist: hurt an enemy hero in the last few seconds before someone else slew it
@@ -731,7 +740,7 @@ function runBattle(plans, seed, opts = {}) {
       log(`${poss(pid)} army fights on without a castle.`);
     } else ents.forEach(e => { if (e.pid === pid && !e.dead) { e.dead = true; e.hp = 0; e.respawnAt = null; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: 0 }); } });
     if (by && (by === pid || !P[by] || !fighting(by))) by = null;
-    if (by) { P[by].castles++; if (BV5 && betrayedBy[pid] && betrayedBy[pid].has(by)) { P[by].bcastles = (P[by].bcastles || 0) + 1; log(`A betrayal kill! ${nm(by)} razed the castle of the ally they betrayed.`, "big"); } st(pid).fellTo = by; quip(by, "te", null); }
+    if (by) { P[by].castles++; if (BV5 && betrayedBy[pid] && betrayedBy[pid].has(by)) { P[by].bcastles = (P[by].bcastles || 0) + 1; log(`A betrayal kill! ${nm(by)} razed the castle of the ally they betrayed.`, "big"); } st(pid).fellTo = by; quip(by, null); }
     if (!OA) order.forEach(o => { P[o].pacts.delete(pid); });
     log(`${poss(pid)} castle has fallen${by ? ` to ${nm(by)}` : ""}.`, "big");
     { const revenge = by && hl.some(h => (h.kind === "betray" || h.kind === "bomb") && h.pid === pid && h.other === by);

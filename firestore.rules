@@ -153,6 +153,22 @@ service cloud.firestore {
               ? !d.keys().hasAny(['startLvl', 'startLvlWeek', 'startDay'])
               : unchanged(['startLvl', 'startLvlWeek', 'startDay']));
         }
+        // A full war has 11 other seats. Rules have no loops, so check every
+        // supplied entry without reading any other lord's profile.
+        function validHeroTaunt(t) {
+          return t is map && t.size() == 2 && t.uid != uid
+            && t.uid.matches('.{1,128}') && t.line.matches('.{0,40}');
+        }
+        function validHeroTaunts(lines) {
+          let n = lines.size();
+          return n <= 11
+            && (n < 1 || validHeroTaunt(lines[0])) && (n < 2 || validHeroTaunt(lines[1]))
+            && (n < 3 || validHeroTaunt(lines[2])) && (n < 4 || validHeroTaunt(lines[3]))
+            && (n < 5 || validHeroTaunt(lines[4])) && (n < 6 || validHeroTaunt(lines[5]))
+            && (n < 7 || validHeroTaunt(lines[6])) && (n < 8 || validHeroTaunt(lines[7]))
+            && (n < 9 || validHeroTaunt(lines[8])) && (n < 10 || validHeroTaunt(lines[9]))
+            && (n < 11 || validHeroTaunt(lines[10]));
+        }
         // Speech is read from the public banner at lock. Sealing early need not
         // freeze it, but tomorrow's draft must not change a battle being resolved.
         function validTaunts(d) {
@@ -161,7 +177,9 @@ service cloud.firestore {
           return b is map
             && b.get('tv', '') is string && b.get('tv', '').size() <= 40
             && b.get('te', '') is string && b.get('te', '').size() <= 40
-            && (resource == null || !b.diff(old).affectedKeys().hasAny(['tv', 'te']) || tauntsOpen());
+            && b.get('tc', '') is string && b.get('tc', '').size() <= 40
+            && b.get('th', []) is list && validHeroTaunts(b.get('th', []))
+            && (resource == null || !b.diff(old).affectedKeys().hasAny(['tv', 'te', 'tc', 'th']) || tauntsOpen());
         }
         function tauntsOpen() {
           let gm = game(g);
