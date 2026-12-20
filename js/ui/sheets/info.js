@@ -384,10 +384,19 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v1.44.4 · Walls", date: "20 Dec", size: "small",
+  { v: "v1.45.1 · Walls", date: "20 Dec", size: "small",
     small: [
       "Decorative towers move to the ends as you extend a stone wall. Breaches leave bare ends beside the rubble.",
       "Wall details now show the full 35g refund on the turn you build it and the 17g sale price on later turns.",
+    ] },
+  { v: "v1.45 · Alliance Notice Board & Siege Buffs", date: "20 Dec", size: "large",
+    large: [
+      "Alliance Notice Board: allied lords get a private Board tab inside Alliances to post coordination notices and share battle plans for Rehearse without leaking betrayals, bids, or bets.",
+      "Siege engine health increased: Battering Ram 750 → 1500 HP, Powder Cart 240 → 1500 HP, and Catapult 450 → 900 HP.",
+      "Alliance victory podium places the winning lord in the centre with allies flanking on the left and right.",
+    ],
+    small: [
+      "Clerics now strictly heal injured allies and follow friendly troops, never attacking enemies.",
     ] },
   { v: "v1.44.3 · Battle health bars", date: "20 Dec", size: "small",
     small: [

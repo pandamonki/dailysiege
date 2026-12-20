@@ -3,6 +3,12 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
+  { id: "1.45", size: "large", title: "Alliance Notice Board & Tougher Siege Engines", sub: "Coordinate with allies, rehearse together, and push harder with siege", items: [
+    ["Alliance Notice Board", "Allied lords now have a private Board tab inside Alliances to post coordination notes and share sanitized battle plans for Rehearse (betrayals, bids, and bets stay secret)."],
+    ["Tougher Siege Engines", "Battering Rams (1500 HP), Powder Carts (1500 HP), and Catapults (900 HP) are significantly sturdier so siege pushes can reach enemy keeps."],
+    ["Pure Healer Clerics", "Clerics now focus exclusively on healing injured allies and following your army, and never attack enemies."],
+    ["Alliance Victory Podium", "Shared alliance victories now showcase the winning lord in the centre with allied heroes flanking on the left and right."],
+  ] },
   { id: "1.44", size: "large", title: "War menus and deployment", sub: "Find your war and prepare your army", items: [
     ["One menu", "Open your current war for players, invites and host controls, or use Your wars to switch groups."],
     ["Review the start", "Hosts can check the roster and saved battle time before closing registration."],
