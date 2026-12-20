@@ -65,7 +65,7 @@ const PLAN_FIELDS = [
   "owned", "walls", "traps", "place", "placeCastle", "placeN", "garrison", "wavesOpen",
   "tree", "ranks", "picks", "triggers", "ultArm", "bless",
   "stance", "strategy", "prio", "gprio", "rules", "uorders", "lists", "tgtOk",
-  "offers", "replies", "terms", "pactAct", "pactWhen", "pactAll", "dipGold",
+  "offers", "replies", "terms", "pactAct", "pactMode", "pactTaunt", "dipGold",
   "contract", "bets", "bids",
 ];
 // All sword transfers in one battle settle together. Trading one Rapier for another
@@ -410,11 +410,19 @@ function livePactPartners() { // lords I formed a live alliance with today (star
 }
 // A disbanded ally still fights beside you tonight. Only a planned betrayal makes them a target.
 const allyShielded = id => !pactsEndToday() && (carriedPartners().includes(id) ? (S.pactAct || {})[id] !== "betray" : livePactPartners().includes(id));
-// betray the whole alliance: on when there are two or more carried allies and the lord picked it (S.pactAll holds the trigger)
-const betrayAllOn = () => !!(S && S.pactAll && betrayV2Now() && carriedPartners().length >= 2 && !pactsEndToday());
-function pactPlan() {
-  const ids = carriedPartners(), pbetray = {}, all = betrayAllOn();
+// Betrayal plan: immediate from t = 0. Base betrayal can target 1 or both allies; Hero betrayal can target only 1 ally (and locks out betraying a second ally).
+const betrayHeroTarget = () => carriedPartners().find(id => (S.pactAct || {})[id] === "betray" && (S.pactMode || {})[id] === "hero") || null;
+const betrayAllBasesOn = () => { const ids = carriedPartners(); return ids.length >= 2 && !pactsEndToday() && ids.every(id => (S.pactAct || {})[id] === "betray" && ((S.pactMode || {})[id] || "base") === "base"); };
+function pactPlan() { // what I've decided about each carried alliance: keep, disband/break, or betray ("base" | "hero") + optional custom taunt
+  const ids = carriedPartners(), pbetray = {}, pbetrayTaunt = {};
   if (ids.some(id => (S.pactAct || {})[id] === "break")) return { breaks: ids, pbetray };
-  ids.forEach(id => { if (all) pbetray[id] = S.pactAll; else if ((S.pactAct || {})[id] === "betray") pbetray[id] = (S.pactWhen || {})[id] || betrayDefault(); });
-  return { breaks: [], pbetray, ...(all ? { betrayAll: true } : {}) };
+  const heroId = betrayHeroTarget();
+  ids.forEach(id => {
+    if ((S.pactAct || {})[id] !== "betray") return;
+    if (heroId && id !== heroId) return;
+    pbetray[id] = heroId ? "hero" : "base";
+    const raw = (S.pactTaunt || {})[id];
+    if (raw && String(raw).trim()) pbetrayTaunt[id] = cleanBetrayTaunt(raw);
+  });
+  return { breaks: [], pbetray, ...(Object.keys(pbetrayTaunt).length ? { pbetrayTaunt } : {}) };
 }

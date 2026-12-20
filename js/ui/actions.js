@@ -221,7 +221,7 @@ const A = {
       S.pairs = pairsAfterDepartures(LASTP.pairsEnd, LASTP.plans);
       S.feuds = Array.from(new Set((S.feuds || []).concat(LASTP.feudsNew || [])));
     }
-    S.bets = {}; S.livePacts = []; S.liveDip = []; S.pactAct = {}; S.pactWhen = {}; S.pactAll = null; S.pactAsk = null;
+    S.bets = {}; S.livePacts = []; S.liveDip = []; S.pactAct = {}; S.pactMode = {}; S.pactTaunt = {}; S.pactAsk = null;
     if (LASTP) {
       if ((LASTP.ults || []).includes("you")) S.ultLast = DAY;
       if (LASTP.blessed) S.blessDone = DAY;
@@ -282,18 +282,25 @@ const A = {
       const who = takenColours()[k]; if (who) { toast(`${TEAM_COLOR_NAMES[k] || "That colour"} is taken by ${who}.`); return; }
       S.banner = { ...(S.banner || defaultBanner()), c1: k }; MY_COLOR = k; save(); renderLobby(); return; }
     S.banner = { ...(S.banner || defaultBanner()), [v]: k === "seat" ? null : k }; },
-  pall: v => { ensureDip(); S.pactAsk = null; S.pactAll = v === "on" ? betrayDefault() : null;
-    const ids = carriedPartners();
-    ids.forEach(id => { S.pactAct[id] = S.pactAll ? "betray" : "keep"; if (S.pactAll) S.pactWhen[id] = S.pactAll; });
-    if (!S.pactAll) S.lists.hostile = S.lists.hostile.filter(x => !ids.includes(x)); },
-  pact: (v, k) => { ensureDip();
-    if (v === "break") { S.pactAsk = S.pactAct[k] === "break" ? null : k; return; }
-    S.pactAsk = null; S.pactAll = null;
-    carriedPartners().forEach(id => { if (S.pactAct[id] === "break") S.pactAct[id] = "keep"; });
-    S.pactAct[k] = v; if (v === "keep") S.lists.hostile = S.lists.hostile.filter(x => x !== k); if (v === "betray") S.pactWhen[k] = S.pactWhen[k] || betrayDefault(); },
-  pactyes: () => { ensureDip(); S.pactAsk = null; S.pactAll = null;
-    const ids = carriedPartners(); ids.forEach(id => { S.pactAct[id] = "break"; });
-    S.lists.hostile = S.lists.hostile.filter(x => !ids.includes(x)); },
+  pleave: () => { ensureDip(); const ids = carriedPartners(); if (!ids.length) return; if (ids.every(id => S.pactAct[id] === "break")) { S.pactAsk = null; ids.forEach(id => { S.pactAct[id] = "keep"; }); return; } S.pactAsk = "leave"; },
+  pleaveyes: () => { ensureDip(); S.pactAsk = null; carriedPartners().forEach(id => { S.pactAct[id] = "break"; delete S.pactMode[id]; delete S.pactTaunt[id]; S.lists.hostile = S.lists.hostile.filter(x => x !== id); }); },
+  pbetrayopen: () => { ensureDip(); S.pactAsk = null; const ids = carriedPartners(); if (!ids.length) return; ids.forEach((id, i) => { S.pactAct[id] = i === 0 ? "betray" : "keep"; if (i === 0) S.pactMode[id] = S.pactMode[id] || "base"; else delete S.pactMode[id]; }); },
+  pbetraycancel: () => { ensureDip(); S.pactAsk = null; carriedPartners().forEach(id => { S.pactAct[id] = "keep"; delete S.pactMode[id]; delete S.pactTaunt[id]; S.lists.hostile = S.lists.hostile.filter(x => x !== id); }); },
+  pbtgt: v => { ensureDip(); S.pactAsk = null; const ids = carriedPartners(); if (!ids.length) return;
+    const prevTaunt = ids.map(id => (S.pactTaunt || {})[id]).find(Boolean) || "";
+    if (v === "both") {
+      ids.forEach(id => { S.pactAct[id] = "betray"; S.pactMode[id] = "base"; if (prevTaunt) S.pactTaunt[id] = prevTaunt; });
+    } else if (ids.includes(v)) {
+      ids.forEach(id => { S.pactAct[id] = id === v ? "betray" : "keep"; if (id === v) { S.pactMode[id] = S.pactMode[id] || "base"; if (prevTaunt && !S.pactTaunt[id]) S.pactTaunt[id] = prevTaunt; } else { delete S.pactMode[id]; S.lists.hostile = S.lists.hostile.filter(x => x !== id); } });
+    } },
+  pall: v => { ensureDip(); S.pactAsk = null; if (v === "on") { carriedPartners().forEach(id => { S.pactAct[id] = "betray"; S.pactMode[id] = "base"; }); } else { carriedPartners().forEach(id => { S.pactAct[id] = "keep"; delete S.pactMode[id]; }); } }, // betray both allied bases
+  pact: (v, k) => { ensureDip(); if (v === "break" && S.pactAct[k] !== "break") { S.pactAsk = k; return; } S.pactAsk = null; // leaving asks "are you sure?" first
+    if (v === "betray") { const ht = betrayHeroTarget(); if (ht && ht !== k) return; S.pactMode[k] = S.pactMode[k] || "base"; }
+    else { delete S.pactMode[k]; }
+    S.pactAct[k] = v; if (v === "keep" || v === "break") S.lists.hostile = S.lists.hostile.filter(x => x !== k); },
+  pmode: (v, k) => { ensureDip(); if (v !== "base" && v !== "hero") return; S.pactAct[k] = "betray"; S.pactMode[k] = v;
+    if (v === "hero") carriedPartners().forEach(id => { if (id !== k && S.pactAct[id] === "betray") { S.pactAct[id] = "keep"; delete S.pactMode[id]; S.lists.hostile = S.lists.hostile.filter(x => x !== id); } }); },
+  pactyes: () => { ensureDip(); S.pactAsk = null; const ids = carriedPartners(); ids.forEach(id => { S.pactAct[id] = "break"; delete S.pactMode[id]; delete S.pactTaunt[id]; }); S.lists.hostile = S.lists.hostile.filter(x => !ids.includes(x)); },
   pactno: () => { S.pactAsk = null; },
   bcopy: () => { const t = window.__bcheck || ""; try { navigator.clipboard.writeText(t).then(() => toast("Copied. Paste it into your message."), () => toast("Couldn't copy. Take a screenshot instead.")); } catch (e) { toast("Couldn't copy. Take a screenshot instead."); } },
   gpage: v => { sheet.pg = (sheet.pg || 0) + (+v); },
@@ -599,12 +606,11 @@ document.addEventListener("change", e => {
   if (act === "rif") S.rules[+v].if = s.value;
   if (act === "rthen") S.rules[+v].then = s.value;
   if (act === "twhen") S.terms[k].when = s.value;
-  if (act === "pwhen") { ensureDip(); S.pactWhen[k] = s.value; }
   if (act === "tmode") S.terms[k].mode = s.value;
   if (act === "tmodeset") S.strategy.mode = s.value;
   if (act === "prioset") S.prio[+v] = s.value;
   if (act === "gprioset" && !S.locked) { const l = S.gprio[k].slice(); l[+v] = s.value; S.gprio[k] = cleanGprio({ ...S.gprio, [k]: l.filter(Boolean) })[k]; }
-  if (act === "pallwhen") { S.pactAll = s.value; carriedPartners().forEach(id => { S.pactWhen[id] = s.value; }); }
+  if (act === "pactset") { ensureDip(); S.pactAct[k] = s.value; if (s.value === "keep") S.lists.hostile = S.lists.hostile.filter(x => x !== k); if (s.value === "betray") S.pactMode[k] = S.pactMode[k] || "base"; }
   if (act === "tmin") S.terms[k].min = +s.value;
   render();
 });
@@ -621,6 +627,13 @@ document.addEventListener("pointerdown", e => {
 document.addEventListener("input", e => {
   if (typeof warInput === "function") warInput(e.target);
   if (e.target.id === "rscrub" && replay) { replay.time = +e.target.value; updateReplayUI(); }
+  if (e.target.dataset && e.target.dataset.act === "ptaunt" && e.target.dataset.k && !S.locked) {
+    S.pactTaunt = S.pactTaunt || {};
+    const val = String(e.target.value || "").slice(0, 60);
+    if (e.target.dataset.k === "both") carriedPartners().forEach(id => { S.pactTaunt[id] = val; });
+    else S.pactTaunt[e.target.dataset.k] = val;
+    save();
+  }
   if (e.target.id === "mvol" && typeof MUSIC !== "undefined" && MUSIC.setVol) {
     MUSIC.setVol(e.target.value);
     const mute = document.querySelector('#paper [data-act="audiomute"]');

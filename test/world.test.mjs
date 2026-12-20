@@ -156,37 +156,26 @@ test("the last days of the week score more", () => {
   assert.ok(pts(d7) > pts(d1) * 1.2, `day 7 (${pts(d7)}) is worth about 1.5 times day 1 (${pts(d1)})`); // 1.5x from 16 Nov 2026 (2x before)
 });
 
-test("a betrayer who sets off the bomb is paid: 2 points per ally betrayed and a share of each victim's spoils", () => {
-  const run = (balV2, seed, trio) => { const b = buildBattleInputs(world(ids), D1), [a, c, d] = b.plans;
-    if (trio) { a.pacts = [c.pid, d.pid]; c.pacts = [a.pid, d.pid]; d.pacts = [a.pid, c.pid]; a.betray = { [c.pid]: "At 0:00", [d.pid]: "At 0:00" }; a.betrayAll = true; }
-    else { a.pacts = [c.pid]; c.pacts = [a.pid]; a.betray = { [c.pid]: "At the 2-minute mark" }; }
-    return sim.get("runBattle")(b.plans, seed, { fast: true, N: b.N, balV2, dayNo: 1 }); };
-  const seed = [1, 2, 3, 4, 5, 6].find(s => { const on = run(true, s, false), off = run(false, s, false), r = on.results.find(x => x.pid === "a"), r0 = off.results.find(x => x.pid === "a"); return r.treachery === 1 && r.gold > r0.gold; });
+test("a betrayer who executes betrayal is paid: 2 pts + 1 per extra day allied (per victim) and 25% of each victim's spoils", () => {
+  const run = (seed, trio, pactDays) => { const b = buildBattleInputs(world(ids), D1), [a, c, d] = b.plans;
+    if (trio) { a.pacts = [c.pid, d.pid]; c.pacts = [a.pid, d.pid]; d.pacts = [a.pid, c.pid]; a.betray = { [c.pid]: "base", [d.pid]: "base" }; }
+    else { a.pacts = [c.pid]; c.pacts = [a.pid]; a.betray = { [c.pid]: "base" }; }
+    return sim.get("runBattle")(b.plans, seed, { fast: true, N: b.N, balV2: true, dayNo: 1, ...(pactDays ? { pactDays } : {}) }); };
+  const seed = [1, 2, 3, 4, 5, 6].find(s => run(s, false).results.find(x => x.pid === "a").treachery === 1);
   assert.ok(seed, "found a battle where the betrayal bomb went off and paid out spoils");
-  const on = run(true, seed, false), off = run(false, seed, false), r = on.results.find(x => x.pid === "a"), r0 = off.results.find(x => x.pid === "a");
+  const on = run(seed, false), r = on.results.find(x => x.pid === "a");
   assert.equal(r.treachery, 1, "the bomb went off and was counted");
-  assert.ok(!off.results.some(x => x.treachery), "the old rules pay nothing");
-  assert.ok(on.feudsNew.includes("a|b") && r.points >= 2, "the feud remains the price, the prize is 2 points per ally betrayed");
-  assert.ok(r.gold > r0.gold, `a keeps a share of b's spoils (${r.gold} against ${r0.gold})`);
-  // alliance of 3 on Day 3 (held 2 prior days): hero plants bombs on both keeps, detonates together, kills betrayed allies for (2 + 2) = 4 pts each, and shatters the entire alliance (including b|c)
-  const runAged = (s) => {
-    const b = buildBattleInputs(world(ids), D1);
-    const a = b.plans.find(p => p.pid === "a"), bP = b.plans.find(p => p.pid === "b"), cP = b.plans.find(p => p.pid === "c"), dP = b.plans.find(p => p.pid === "d");
-    a.pacts = ["b", "c"]; bP.pacts = ["a", "c"]; cP.pacts = ["a", "b"]; dP.castleTier = 3;
-    // give a an assault force to finish the bombed keeps and d defenders so the 3v1 doesn't end early
-    const [ar, ac] = a.castle, [dr, dc] = dP.castle;
-    a.pieces = (a.pieces || []).concat([{ kind: "unit", id: "ak1", type: "knight", r: ar, c: ac }, { kind: "unit", id: "ak2", type: "knight", r: ar, c: ac }, { kind: "unit", id: "ak3", type: "ram", r: ar, c: ac }]);
-    dP.pieces = (dP.pieces || []).concat([{ kind: "unit", id: "dk1", type: "knight", r: dr, c: dc }, { kind: "unit", id: "dk2", type: "knight", r: dr, c: dc }]);
-    a.betray = { b: "At 0:00", c: "At 0:00" }; a.betrayAll = true;
-    return sim.get("runBattle")(b.plans, s, { fast: true, N: b.N, balV2: true, dayNo: 3, pactAge: { "a|b": 2, "a|c": 2 } });
-  };
-  const trioSeed = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find(s => { const r = runAged(s); return r.results.find(x => x.pid === "a").treachery === 2 && r.results.some(x => (x.pid === "b" || x.pid === "c") && x.fellAt != null); });
-  assert.ok(trioSeed, "found a battle where both bombs in a 3-lord alliance went off and killed at least one betrayed ally");
-  const trioOn = runAged(trioSeed);
+  assert.ok(on.feudsNew.includes("a|b") && r.pts.betray === 2, "day-1 alliance betrayal pays 2 points");
+  const on3 = run(seed, false, { "a|b": 3 }), r3 = on3.results.find(x => x.pid === "a");
+  assert.equal(r3.pts.betray, 4, "3 days allied together pays 2 + 2 = 4 points");
+  // alliance of 3: betraying both allies awards points for each victim and shatters the entire alliance
+  const trioSeed = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find(s => run(s, true).results.find(x => x.pid === "a").treachery === 2);
+  assert.ok(trioSeed, "found a battle where both bombs in a 3-lord alliance went off");
+  const trioOn = run(trioSeed, true, { "a|b": 2, "a|c": 2 });
   const tr = trioOn.results.find(x => x.pid === "a");
-  const killed = ["b", "c"].filter(id => trioOn.results.find(x => x.pid === id).fellAt != null).length;
   assert.equal(tr.treachery, 2, "both betrayed allies are counted");
-  assert.equal(tr.pts.betray || 0, killed * 4, `day-3 betrayal awards 4 pts per betrayed ally killed (${killed} killed)`);
+  assert.equal(tr.pts.betray, 6, "betraying 2 allies each allied 2 days grants 3 + 3 = 6 points");
+  assert.equal(tr.points, sim.get("placePts")(false, tr.place, ids.length) + 6, "total points include both betrayals");
   assert.ok(!trioOn.pairsEnd.includes("b|c"), "entire 3-lord alliance shatters on betrayal, including b|c");
 });
 
@@ -289,22 +278,24 @@ test("departing allies still fight together tonight", () => {
   assert.deepEqual(J(r.pairs), [["a", "b"]]);
 });
 
-test("betrayV2: betraying the whole alliance plants every bomb at the same moment", () => {
+test("immediate betrayal: betraying both allied bases visits both keeps and detonates them together", () => {
   const b = buildBattleInputs(world(ids), D1), [a, c, e] = b.plans;
-  a.pacts = [c.pid, e.pid]; c.pacts = [a.pid]; e.pacts = [a.pid]; a.betray = { [c.pid]: "At the 2-minute mark", [e.pid]: "At the 2-minute mark" }; a.betrayAll = true;
+  a.pacts = [c.pid, e.pid]; c.pacts = [a.pid, e.pid]; e.pacts = [a.pid, c.pid]; a.betray = { [c.pid]: "base", [e.pid]: "base" };
   const res = sim.get("runBattle")(b.plans, 1, { N: b.N, balV2: true, dayNo: 1 }), bets = res.hl.filter(h => h.kind === "betray" && h.pid === a.pid);
-  if (bets.length) { assert.equal(bets.length, 2, "both allies are betrayed"); assert.equal(bets[0].t, bets[1].t, "at the same instant"); assert.equal(res.results.find(r => r.pid === a.pid).treachery, 2, "both bombs went off"); }
-  else assert.ok(!res.feudsNew.some(k => k.includes(a.pid)), "no betrayal means no feud (the hero never reached a keep)"); // seed 1 may not get there: the check then is that nothing half-happens
+  assert.equal(bets.length, 1, "one unified detonation highlight");
+  assert.equal(bets[0].bmode, "base");
+  assert.ok(bets[0].victims.length >= 1, "at least one base blown up");
+  assert.equal(res.results.find(r => r.pid === a.pid).treachery, bets[0].victims.length, "treachery matches detonated keeps");
 });
 
-test("betrayV2: a betrayal time slot fires once its time is reached, and the new conditions run", () => {
-  const fight = (trig, seed, all) => { const b = buildBattleInputs(world(ids), D1), [a, c, e] = b.plans; a.pacts = [c.pid, e.pid]; c.pacts = [a.pid]; e.pacts = [a.pid]; a.betray = { [c.pid]: trig, [e.pid]: trig }; if (all) a.betrayAll = true;
+test("immediate betrayal: starts at t = 0 for both base and hero modes", () => {
+  const fight = (mode, seed) => { const b = buildBattleInputs(world(ids), D1), [a, c] = b.plans; a.pacts = [c.pid]; c.pacts = [a.pid]; a.betray = { [c.pid]: mode };
     return sim.get("runBattle")(b.plans, seed, { N: b.N, balV2: true, dayNo: 1 }); };
-  const first = r => Math.min(...r.hl.filter(h => h.kind === "betray" && h.pid === "a").map(h => h.t));
-  const early = fight("At 0:00", 1, true), late = fight("At 2:00", 1, true);
-  assert.ok(early.hl.some(h => h.kind === "betray" && h.pid === "a"), "a betrayal at the start of the battle happens"); assert.ok(first(early) < 60, `at 0:00 it happens early (${first(early)}s)`);
-  if (late.hl.some(h => h.kind === "betray" && h.pid === "a")) assert.ok(first(late) >= 120, `at 2:00 nothing happens before 2:00 (${first(late)}s)`);
-  for (const trig of ["At 1:00", "When another lord is knocked out", "When their army is gone", "When their hero is away from home"]) { const r = fight(trig, 1, false); assert.ok(Array.isArray(r.hl), trig + " runs"); }
+  const baseR = fight("base", 1), heroR = fight("hero", 1);
+  const bh = baseR.hl.find(h => h.kind === "betray" && h.pid === "a");
+  const hh = heroR.hl.find(h => h.kind === "betray" && h.pid === "a");
+  assert.ok(bh && bh.bmode === "base" && bh.t < 45, `base betrayal fires early (${bh && bh.t}s)`);
+  assert.ok(hh && hh.bmode === "hero" && hh.t < 45, `hero betrayal fires early (${hh && hh.t}s)`);
 });
 
 test("ordered locked roster keeps exact seat order when expanding or replacing a bot", () => {

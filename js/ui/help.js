@@ -62,7 +62,7 @@ const HELP = {
   ]],
   alliances: ["Alliances", [
     ["Forming alliances", "Send a live alliance proposal with an optional dowry (paid at battle only if accepted). Proposals, approvals, and declines happen in real time during planning (including Day 1). Up to 3 lords per alliance, and every member must approve."],
-    ["Disband or betray", "When you leave, you fight together tonight. Tomorrow the remaining allies stay together without you. Betraying marches your hero and Front army to plant bombs on each allied keep, detonates them together, and turns both sides onto each other. Each betrayed ally knocked out scores +2 pts plus +1 pt per prior day the alliance held, steals 25% of their spoils, and shatters the entire alliance (betrayers and victims can never ally again)."],
+    ["Disband or betray", "Leaving takes effect after tonight's battle. Betrayal starts immediately with no trigger conditions and overrides your targets until betrayed allies fall. Choose Betray Base (1 or both allies: your army escorts your hero with stealth and peel-off decoys to plant bombs for 50% castle HP) or Betray Hero (1 ally only: ambush from behind for 50% max HP pure damage, then hunt their hero and castle). Scores +2 pts (+1 per extra day allied) per betrayed ally plus 25% of their spoils, and shatters the alliance."],
     ["Winning & lone wolf", "Winning allies share top places by castle health (on Day 7, the last alliance breaks so one lord wins). The last lord outside all alliances gains 10% damage and health per allied lord still standing. Your castle and army keep the same health percentage when this bonus changes."],
   ]],
   contracts: ["Contracts", [

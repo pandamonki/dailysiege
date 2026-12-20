@@ -384,6 +384,13 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.47 · Betrayal overhaul & fire pillar explosions", date: "2026-12-21", size: "large",
+    large: [
+      "Overhauled Betrayal to start immediately at battle start (no activation conditions), override target orders until betrayed allies fall, escort the hero with Front units that ignore third-party aggro, hold ground outside allied keeps, and peel off attacked units as decoys.",
+      "Streamlined the Alliance menu into Leave alliance vs Betray alliance, with choice of Betray Base (1 or both allies; visits both keeps before detonating together, with a dying-hand remote trigger if slain en route) or Betray Hero (1 ally only; stands behind the victim for a sudden red slash dealing 50% max HP pure damage, then hunts their hero and castle).",
+      "Added custom betrayal taunts per target (defaulting to \"Omae wa mou shindeiru\") shown during the dimmed spotlight betrayal cinematic, plus a camera lock that stays on the betrayal fight until you retap Hero or Keep.",
+      "Upgraded bomb, Powder Cart, and Goblin Sapper explosions to an animated pixel-art pillar of fire, and restyled active green buttons with an ornate emerald finish.",
+    ] },
   { v: "v1.46.1 · Defences, taunts and totems", date: "2026-12-20", size: "small",
     small: [
       "Towers and walls stay fixed once placed. You can still move a ground trap without moving the unit standing on it.",

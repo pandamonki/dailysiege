@@ -1,7 +1,7 @@
 {
  "note": "Recorded by `npm run golden:update`. Do not edit by hand.",
  "detmath": "9b576720fe65b1b9",
- "code": "5f27535bed563566",
+ "code": "2cd43baf36cce017",
  "cases": [
   {
    "name": "#0: 2 lords, day 1",
@@ -15,7 +15,7 @@
   },
   {
    "name": "#2: 4 lords, day 3",
-   "outcome": "efb05cecbd36e16f"
+   "outcome": "38c9c69afdd9b313"
   },
   {
    "name": "#3: 5 lords, day 4",
@@ -45,17 +45,17 @@
   },
   {
    "name": "#9: 4 lords, day 4",
-   "outcome": "413212907b8e0d9e"
+   "outcome": "0207a405506b4aff"
   },
   {
    "name": "#10: 5 lords, day 5",
-   "outcome": "aada6a562b9ebb53",
-   "fullOutcome": "aada6a562b9ebb53",
-   "replay": "82bf8f3a12c6fbc6"
+   "outcome": "8a03d16377f9e31f",
+   "fullOutcome": "8a03d16377f9e31f",
+   "replay": "18a3f76947a186d2"
   },
   {
    "name": "#11: 6 lords, day 6",
-   "outcome": "913efc788d288830"
+   "outcome": "388ba6756162df9f"
   },
   {
    "name": "#12: 7 lords, day 7",
@@ -107,7 +107,7 @@
   },
   {
    "name": "#23: 4 lords, day 6",
-   "outcome": "88721ef2c74ad3f4"
+   "outcome": "42e2b94bd3942d61"
   },
   {
    "name": "#24: 5 lords, day 7",
@@ -147,15 +147,15 @@
   },
   {
    "name": "#32: 6 lords, day 2",
-   "outcome": "a79c33cfdb9e111a"
+   "outcome": "313e51ad8aba1d40"
   },
   {
    "name": "#33: 7 lords, day 3",
-   "outcome": "431f9e8e145c3ca4"
+   "outcome": "dd3880376f1b4e6f"
   },
   {
    "name": "#34: 8 lords, day 4",
-   "outcome": "bf7b0317d3c3d55d"
+   "outcome": "7781bdaf68d5a6bd"
   },
   {
    "name": "#35: 2 lords, day 6",
@@ -173,7 +173,7 @@
   },
   {
    "name": "#38: 5 lords, day 2",
-   "outcome": "2d261966186a9a22"
+   "outcome": "6287749df08238b9"
   },
   {
    "name": "#39: 6 lords, day 3",
@@ -187,7 +187,7 @@
   },
   {
    "name": "#41: 8 lords, day 5",
-   "outcome": "ce276d5f44765f1c"
+   "outcome": "ae6bce806479f33f"
   },
   {
    "name": "#42: 2 lords, day 7",
@@ -199,25 +199,25 @@
   },
   {
    "name": "#44: 4 lords, day 2",
-   "outcome": "04a220af533b1277"
+   "outcome": "cd8424865bc779ba"
   },
   {
    "name": "#45: 5 lords, day 3",
-   "outcome": "6140e2124a5118cf",
-   "fullOutcome": "6140e2124a5118cf",
-   "replay": "8c62b9a279892a1f"
+   "outcome": "d4ed4d9fc2a4d8c6",
+   "fullOutcome": "d4ed4d9fc2a4d8c6",
+   "replay": "77fa50242d9cf5bf"
   },
   {
    "name": "#46: 6 lords, day 4",
-   "outcome": "ae1605101c213b76"
+   "outcome": "12b3d0b5bf2f7b0f"
   },
   {
    "name": "#47: 7 lords, day 5",
-   "outcome": "3c4e421712fdec09"
+   "outcome": "84c34189ab54a835"
   },
   {
    "name": "#48: 8 lords, day 6",
-   "outcome": "aaf8804b0dc8f769"
+   "outcome": "f4c2326ad2a97b0e"
   },
   {
    "name": "#49: 2 lords, day 1",
@@ -231,7 +231,7 @@
   },
   {
    "name": "#51: 12 lords, day 3",
-   "outcome": "1d089cb4e7c56ec2"
+   "outcome": "e4987da2653611cb"
   },
   {
    "name": "#52: 9 lords, day 4",
@@ -239,7 +239,7 @@
   },
   {
    "name": "#53: 10 lords, day 5",
-   "outcome": "3139f972015a33bf"
+   "outcome": "0598e1df27c9282e"
   },
   {
    "name": "#54: 11 lords, day 6",
@@ -253,7 +253,7 @@
   },
   {
    "name": "#56: 9 lords, day 2",
-   "outcome": "6b83b81377682312"
+   "outcome": "37f55f61e09219c0"
   },
   {
    "name": "#57: 10 lords, day 3",
@@ -269,9 +269,9 @@
   },
   {
    "name": "#60: 9 lords, day 6",
-   "outcome": "0d5f2019ffde2d04",
-   "fullOutcome": "0d5f2019ffde2d04",
-   "replay": "51fcf8a76200ef49"
+   "outcome": "c083cb6d71b06c51",
+   "fullOutcome": "c083cb6d71b06c51",
+   "replay": "e24b8f3340238540"
   },
   {
    "name": "#61: 10 lords, day 7",
@@ -287,13 +287,13 @@
   },
   {
    "name": "#64: 5 lords, day 4",
-   "outcome": "2bfdfce9e6f7972d"
+   "outcome": "843e5551c2e93ca2"
   },
   {
    "name": "#65: 8 lords, day 5",
-   "outcome": "74cb1114d1dd5991",
-   "fullOutcome": "74cb1114d1dd5991",
-   "replay": "1df567ea5b1ec193"
+   "outcome": "1c6f3b68a5ee7416",
+   "fullOutcome": "1c6f3b68a5ee7416",
+   "replay": "32279b8fa688cab6"
   },
   {
    "name": "#66: 2 lords, day 6",
@@ -319,7 +319,7 @@
   },
   {
    "name": "#71: 8 lords, day 5",
-   "outcome": "4647748dae1de353"
+   "outcome": "47b8978f5e81eed2"
   }
  ]
 }

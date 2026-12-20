@@ -42,7 +42,7 @@ function goldenCase(i) {
   const persist = [], feuds = [];
   if (n >= 4 && day > 1 && !final) {
     const a = pids[int(0, n - 1)], b = pick(pids.filter(q => q !== a)); persist.push([a, b].sort().join("|"));
-    if (chance(.6)) plans.find(p => p.pid === a).pbetray[b] = pick(BETRAY_WHEN); else if (chance(.2)) plans.find(p => p.pid === a).breaks.push(b);
+    if (chance(.6)) plans.find(p => p.pid === a).pbetray[b] = pick(["base", "hero"]); else if (chance(.2)) plans.find(p => p.pid === a).breaks.push(b);
     if (chance(.3)) { const x = pick(pids.filter(q => q !== a && q !== b)), y = pick(pids.filter(q => q !== x && q !== a && q !== b)); if (x && y) feuds.push([x, y].sort().join("|")); }
   }
   if (day > 2 && chance(.3)) plans[n - 1].items = plans[n - 1].items.concat(["rapier"]);

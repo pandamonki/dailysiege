@@ -92,6 +92,21 @@ function wPactAge(W, dayKey, week) {
   });
   return age;
 }
+function wPactDays(W, dayKey) {
+  const week = wWeekOf(W, dayKey), out = {};
+  const ks = Object.keys(W.battles || {}).filter(k => W.battles[k].week === week && k < dayKey).sort();
+  wActivePairs(W, dayKey).forEach(s => {
+    const key = Array.isArray(s) ? s.slice().sort().join("|") : String(s).split("|").sort().join("|");
+    let days = 0;
+    for (let i = ks.length - 1; i >= 0; i--) {
+      const b = W.battles[ks[i]], pe = (b && b.pairsEnd) || [];
+      if (pe.some(p => (Array.isArray(p) ? p.slice().sort().join("|") : String(p).split("|").sort().join("|")) === key)) days++;
+      else break;
+    }
+    out[key] = Math.max(1, days);
+  });
+  return out;
+}
 const wFeudsBefore = (W, dayKey, week) => Array.from(new Set(Object.keys(W.battles).filter(k => k < dayKey && W.battles[k].week === week).flatMap(k => W.battles[k].feuds || [])));
 // A fresh seal already includes past transfers. Only apply battles since the
 // inventory was saved. Bots rebuild from scratch, so they need the whole week.
@@ -146,8 +161,8 @@ function wBotDiplomacy(uid, dayKey, ids, rkm, feuds) {
   const offerOn = d => { if (!others.length || h(d, "inv") >= BOT_INVITE) return null; const to = others[Math.floor(h(d, "to") * others.length)];
     return [to, { day: d, gold: [0, 50, 100][Math.floor(h(d, "dow") * 3)], ...(behind && h(d, "rig") < BOT_BETRAY ? { rigged: true } : {}) }]; };
   const offers = {}; [addDays(dayKey, -1), dayKey].forEach(d => { const o = offerOn(d); if (o) offers[o[0]] = o[1]; }); // yesterday's invitation is the one answered today
-  const terms = Object.fromEntries(others.map(q => [q, { mode: behind && h(dayKey, "tb" + q) < BOT_BETRAY ? "betray" : "accept", min: behind ? 0 : (rkm[q] || n) > rank ? 150 : 50, when: "Halfway through the battle" }]));
-  const pbetray = behind ? Object.fromEntries(others.filter(q => h(dayKey, "pb" + q) < BOT_BETRAY).map(q => [q, "Halfway through the battle"])) : {};
+  const terms = Object.fromEntries(others.map(q => [q, { mode: behind && h(dayKey, "tb" + q) < BOT_BETRAY ? "betray" : "accept", min: behind ? 0 : (rkm[q] || n) > rank ? 150 : 50, bmode: h(dayKey, "bm" + q) < .35 ? "hero" : "base" }]));
+  const pbetray = behind ? Object.fromEntries(others.filter(q => h(dayKey, "pb" + q) < BOT_BETRAY).map(q => [q, "base"])) : {};
   return { offers, terms, auto: true, pbetray };
 }
 
@@ -213,7 +228,7 @@ function buildBattleInputs(W, dayKey, opts = {}) {
     return { uid: p.uid, i, plan, pieces, hs, noOrders };
   });
   const plans = raw.map(({ uid, i, plan, pieces, hs, noOrders }) => ({
-    pid: uid, me: uid === opts.uid, name: nameOf(uid), color: TC[uid] || SEAT_COLORS[i], cls: plan.cls, level: hs.lvl, xp0: hs.xp, ultArm: plan.ultArm, shellAt: plan.shellAt, blessing: plan.blessing || null, items: plan.items, castleTier: plan.castleTier || 1, banner: plan.banner || null, breaks: plan.breaks || [], pbetray: plan.pbetray || {}, ...(betrayV2For(dayKey) && plan.betrayAll ? { betrayAll: true } : {}), castle: L.castles[i], leader: rkm[uid] === 1,
+    pid: uid, me: uid === opts.uid, name: nameOf(uid), color: TC[uid] || SEAT_COLORS[i], cls: plan.cls, level: hs.lvl, xp0: hs.xp, ultArm: plan.ultArm, shellAt: plan.shellAt, blessing: plan.blessing || null, items: plan.items, castleTier: plan.castleTier || 1, banner: plan.banner || null, breaks: plan.breaks || [], pbetray: plan.pbetray || {}, ...(plan.pbetrayTaunt ? { pbetrayTaunt: plan.pbetrayTaunt } : {}), castle: L.castles[i], leader: rkm[uid] === 1,
     ranks: heroV3For(dayKey) ? { a1: 0, a2: 0, a3: 0, ult: 0 } : plan.ranks || { a1: 0, a2: 0, a3: 0, ult: 0 }, ...(heroV3For(dayKey) ? { tree: cleanTree(plan.tree) } : {}), picks: plan.picks || {}, triggers: plan.triggers || {}, gear: plan.gear || {}, defences: plan.defences || {}, unitUp: plan.unitUp || {},
     ...(itemsV5For(dayKey) ? { itemV5: true } : {}), ...(trapsV2For(dayKey) ? { trapV2: true } : {}), ...(suddenV2For(dayKey) ? { sdV2: true, wallV2: true, engV2: true } : {}), ...(survFor(dayKey) ? { survV1: true } : {}), ...(shellV2For(dayKey) ? { shellV2: true } : {}), ...(itemsV6For(dayKey) ? { itemV6: true } : {}), ...(auraV2For(dayKey) ? { auraV2: true } : {}), ...(placeV2For(dayKey) ? { placeV2: true } : {}), ...(waveV2For(dayKey) ? { waveV2: true } : {}), ...(waveV3For(dayKey) ? { waveV3: true } : {}), ...(waveV4For(dayKey) ? { waveV4: true } : {}), ...(balV5For(dayKey) ? { balV5: true } : {}), ...(finV2For(dayKey) ? { finV2: true } : {}), ...(lvlV2For(dayKey) ? { lvlV2: true } : {}), ...(L.v2 ? { siegeV1: true } : {}), formation: plan.formation !== false, stance: plan.stance || "aggressive", gprio: plan.gprio || null, engage: plan.engage || 0, waves: plan.waves || null, prio: plan.prio || PRIORITIES.slice(), rules: plan.rules || [], pieces,
     targets: (plan.targets || []).filter(q => raw.some(x => x.uid === q) || (pickV1For(dayKey) && !!PICK_ROLES[q])), tmode: plan.tmode || "list", heading: plan.heading || "near", armyPlan: plan.armyPlan || null, fallback: plan.fallback || null, ...(timeV1For(dayKey) ? { timeV1: true } : {}), ...(tuneV1For(dayKey) ? { tuneV1: true } : {}), ...(zoneV1For(dayKey) ? { zoneV1: true, front: plan.front || "assault", temper: plan.temper || "steady" } : {}), ...(ordersV2For(dayKey) ? { ordV2: true } : {}), ...(skillsV2For(dayKey) ? { skV2: true } : {}), rank: rkm[uid], offers: plan.offers || {}, replies: plan.replies || {}, terms: plan.terms || {}, bids: plan.bids || {}, bets: cleanBets(plan.bets, uid, roster.map(q => q.uid), dayKey),
@@ -238,7 +253,7 @@ const daySeed = dayKey => (+dayKey.replace(/-/g, "") % 1000003) * 7 + 13;
 // the last alliance splitting ends them all). Teams keep their colour for the whole battle; a pair that has ended simply loses its link.
 function replayPairs(R, time) {
   const all = (R.pacts0 || []).map(k => (Array.isArray(k) ? k : String(k).split("|")).slice().sort().join("|")), gone = new Set();
-  (R.hl || []).forEach(h => { if (h.t > time) return; if (h.kind === "betray") gone.add([h.pid, h.other].sort().join("|")); else if (h.kind === "split") { const ids = [h.pid, ...(h.others || [])]; all.forEach(k => { if (k.split("|").some(x => ids.includes(x))) gone.add(k); }); } });
+  (R.hl || []).forEach(h => { if (h.t > time) return; if (h.kind === "betray") (h.victims && h.victims.length ? h.victims : [h.other]).forEach(v => gone.add([h.pid, v].sort().join("|"))); else if (h.kind === "split") { const ids = [h.pid, ...(h.others || [])]; all.forEach(k => { if (k.split("|").some(x => ids.includes(x))) gone.add(k); }); } });
   return all.filter(k => !gone.has(k));
 }
 const HL_WIN = { split: [1.5, 4], betray: [2, 3.8], bomb: [2, 3], burst: [2.5, 1.5], fall: [4, 2], upset: [4, 2.2], revenge: [4, 2.2], giantslayer: [3, 1.6], firstblood: [3, 1.5], rapierdrop: [2.5, 2], frenzy: [2, 2.5], rapierget: [2, 2.5], winner: [4.5, 2.5] };
@@ -280,7 +295,7 @@ function reelMoments(R) {
 function battleHighlights(res) {
   return {
     moments: reelMoments(res).map(h => ({ kind: h.kind, t: h.t, score: (h.score || 0) + (h.kind === "ult" && h.other ? 15 : 0) })),
-    betrayals: res.hl.filter(h => h.kind === "betray").map(h => ({ pid: h.pid, other: h.other })),
+    betrayals: res.hl.filter(h => h.kind === "betray").flatMap(h => (h.victims && h.victims.length ? h.victims : [h.other]).map(v => ({ pid: h.pid, other: v, ...(h.bmode ? { bmode: h.bmode } : {}) }))),
   };
 }
 

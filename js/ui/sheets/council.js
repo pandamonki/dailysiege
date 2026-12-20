@@ -110,7 +110,7 @@ function ensureDip() {
   if (!S.prio || S.prio.length !== 5 || S.prio.some(x => !PRIORITY_OPTS.includes(x))) S.prio = PRIORITIES.slice(0, 5);
   S.lists = S.lists || { hostile: [], neutral: [], ally: [] }; S.offers = S.offers || {}; S.replies = S.replies || {}; S.declined = S.declined || {}; S.bids = S.bids || {}; S.mercHist = S.mercHist || {};
   S.lists.neutral = (S.lists.neutral || []).concat(S.lists.ally || []); S.lists.ally = []; S.terms = S.terms || {}; S.uorders = S.uorders || {}; S.diplo = S.diplo || {};
-  S.castle = S.castle || 1; S.items = S.items || []; S.walls = S.walls || []; S.banner = S.banner || defaultBanner(); S.pairs = S.pairs || []; S.pactAct = S.pactAct || {}; S.pactWhen = S.pactWhen || {}; S.xp = S.xp || 0;
+  S.castle = S.castle || 1; S.items = S.items || []; S.walls = S.walls || []; S.banner = S.banner || defaultBanner(); S.pairs = S.pairs || []; S.pactAct = S.pactAct || {}; S.pactMode = S.pactMode || {}; S.pactTaunt = S.pactTaunt || {}; S.xp = S.xp || 0;
   delete S.formation; // formation is always kept now (the toggle is gone)
   S.phase = S.phase || "muster"; if (STANCE_FIX[S.stance]) S.stance = STANCE_FIX[S.stance];
   S.rules = (S.rules || []).map(r => ({ if: r.if, then: r.then === "All units defend castle" ? "All units fall back to regroup" : r.then === "Switch to Defensive" ? "Switch to Cautious" : r.then }));
@@ -121,12 +121,12 @@ function ensureDip() {
   RIVALS.slice().sort((a, b) => (near(a) - near(b)) || (tie(a) - tie(b))).forEach(r => {
     if (!placed.has(r.id)) S.lists[pickV1Now() ? "neutral" : "hostile"].push(r.id); // with pick-your-targets nobody is a target until chosen
     S.diplo[r.id] = S.diplo[r.id] || {}; S.diplo[r.id].clues = S.diplo[r.id].clues || [];
-    S.terms[r.id] = S.terms[r.id] || { mode: "accept", min: 200, when: BETRAY_WHEN[0] };
+    S.terms[r.id] = S.terms[r.id] || { mode: "accept", min: 200, bmode: "base" };
   });
   Object.keys(S.offers).forEach(id => { const o = S.offers[id]; if (!ids.includes(id) || !o || o.day == null) delete S.offers[id]; });
   Object.keys(S.replies).forEach(id => { if (!ids.includes(id)) delete S.replies[id]; });
   Object.keys(S.uorders).forEach(k => { const v = S.uorders[k]; if (!["army", "escort", "guard"].includes(v) && !ids.includes(v)) delete S.uorders[k]; });
-  Object.keys(S.pactAct).forEach(id => { if (!ids.includes(id)) { delete S.pactAct[id]; delete S.pactWhen[id]; } });
+  Object.keys(S.pactAct).forEach(id => { if (!ids.includes(id)) { delete S.pactAct[id]; delete S.pactMode[id]; delete S.pactTaunt[id]; } });
   S.lists.hostile = S.lists.hostile.filter(id => !allyShielded(id));
 }
 const liveReserved = () => { const me = isLive() ? LIVE.uid : "you";
@@ -154,26 +154,48 @@ function rivalSheet(id) {
     <div class="sec"><h3>What you know</h3>${sh ? `<div class="shints">${sh}</div>` : ""}${intel}${rivalHeroData(r) ? `<div class="row"><button class="btn small wood" data-act="rhero" data-v="${esc(r.id)}" data-k="abilities">Hero skills</button><button class="btn small wood" data-act="rhero" data-v="${esc(r.id)}" data-k="items">Hero items</button></div>` : ""}</div>
     <div class="sec"><h3>Tonight</h3><div class="rvlist">${rivalRow(r, true)}</div></div></div>`;
 }
-// a late slot warns that the hero must reach the keep before sudden death (3:00), when the castles drop out of the fight
-const lateBetrayNote = when => (betraySlotSecs(when) != null && betraySlotSecs(when) >= 120 ? `<p class="muted">Your hero has to reach the keep before sudden death at 3:00, or the betrayal doesn't happen.</p>` : "");
 function pactHTML() {
   const ids = carriedPartners(); if (!ids.length) return "";
   const nm = id => esc((RIVALS.find(r => r.id === id) || {}).name || "an ally");
   if (pactsEndToday()) return `<div class="sec"><h3>Final day</h3><p>${ids.map(nm).join(", ")}: your pact${ids.length > 1 ? "s dissolve" : " dissolves"} at dawn. Only one lord can win the Daily Siege.</p></div>`;
   ensureDip();
-  const allBox = betrayV2Now() && ids.length >= 2 ? `<div class="pact all"><b>Betray the whole alliance</b><div class="optrow"><button class="btn small${S.pactAll ? " on" : ""}" data-act="pall" data-v="${S.pactAll ? "off" : "on"}" ${dis()}>${S.pactAll ? "Betraying all of them" : "Betray all"}</button></div>
-    ${S.pactAll ? `<label class="inline">Betray when<select data-act="pallwhen" ${dis()}>${opts(BETRAY_ALL_WHEN, S.pactAll)}</select></label>${lateBetrayNote(S.pactAll)}` : ""}<p class="muted">Hero and army plant bombs on each allied keep, detonate together, then finish the castles. Shatters the entire alliance.</p></div>` : "";
   const lockedNote = S.locked ? `<p class="muted">Your orders are sealed. To change an alliance, open <b>Orders Sealed</b> and choose <b>Draft new orders</b>.</p>` : "";
-  return `<div class="sec"><h3>Alliances carried over</h3>${lockedNote}${allBox}${ids.map(id => { const a = S.pactAct[id] || "keep";
-    return `<div class="pact"><b>${nm(id)}</b><div class="optrow">${[["keep", "Keep"], ["break", ids.length > 1 ? "Leave alliance" : "Disband"], ["betray", "Betray"]].map(([k, l]) => `<button class="btn small${a === k ? " on" : ""}" data-act="pact" data-v="${k}" data-k="${id}" ${dis()}>${l}</button>`).join("")}</div>${S.pactAsk === id ? `<div class="warnbox"><b class="wt">${ids.length > 1 ? "Leave the alliance?" : `Disband the alliance with ${nm(id)}?`}</b><p class="muted">You still fight together tonight. Tomorrow you leave the alliance.${ids.length > 1 ? " The other two lords stay allied." : ""}</p>
-      <div class="decision-footer"><button class="btn" data-act="pactno">Cancel</button>
-        <button class="btn wax" data-act="pactyes" data-k="${id}" ${dis()}>${ids.length > 1 ? "Yes, leave" : "Yes, disband"}</button></div></div>` : a === "break" ? `<p class="muted">Ends after tonight's battle.</p>` : ""}${a === "betray" && !S.pactAll ? `<label class="inline">Betray when<select data-act="pwhen" data-k="${id}" ${dis()}>${opts(betrayWhenList(), S.pactWhen[id])}</select></label>` : ""}${a === "betray" && !S.pactAll ? lateBetrayNote(S.pactWhen[id]) : ""}</div>`; }).join("")}</div>`;
+  const bIds = ids.filter(id => S.pactAct[id] === "betray");
+  const leaving = ids.every(id => S.pactAct[id] === "break");
+  if (!bIds.length) {
+    return `<div class="sec"><h3>Your alliance</h3>${lockedNote}<div class="pact">
+      <b>Allied with ${ids.map(nm).join(" &amp; ")}</b>
+      <div class="optrow">
+        <button class="btn small${leaving ? " on" : ""}" data-act="pleave" ${dis()}>${leaving ? "Leaving after tonight" : "Leave alliance"}</button>
+        <button class="btn small wax" data-act="pbetrayopen" ${dis()}>Betray alliance</button>
+      </div>
+      ${S.pactAsk === "leave" ? `<div class="warnbox"><b class="wt">Leave the alliance?</b><p class="muted">You still fight together tonight. Tomorrow you leave the alliance.${ids.length > 1 ? " The other two lords stay allied." : ""}</p><div class="decision-footer"><button class="btn" data-act="pactno">Cancel</button><button class="btn wax" data-act="pleaveyes" ${dis()}>Yes, leave</button></div></div>` : ""}
+      ${leaving && S.pactAsk !== "leave" ? `<p class="muted">Ends after tonight's battle. <button class="btn small" data-act="pbetraycancel" ${dis()}>Stay in alliance</button></p>` : ""}
+    </div></div>`;
+  }
+  const isBoth = ids.length >= 2 && bIds.length >= 2;
+  const tid = bIds[0];
+  const mode = isBoth ? "base" : (S.pactMode[tid] || "base");
+  const tauntKey = isBoth ? "both" : tid;
+  const curTaunt = isBoth ? (ids.map(id => (S.pactTaunt || {})[id]).find(Boolean) || "") : ((S.pactTaunt || {})[tid] || "");
+  return `<div class="sec"><h3>Betray alliance</h3>${lockedNote}<div class="pact all">
+    <div class="spread"><b>Plan betrayal</b><button class="btn small" data-act="pbetraycancel" ${dis()}>Cancel betrayal</button></div>
+    ${ids.length >= 2 ? `<div><small class="muted">Who to betray</small><div class="optrow">
+      ${ids.map(id => `<button class="btn small${!isBoth && tid === id ? " on" : ""}" data-act="pbtgt" data-v="${id}" ${dis()}>${nm(id)}</button>`).join("")}
+      <button class="btn small${isBoth ? " on" : ""}" data-act="pbtgt" data-v="both" ${dis()}>Both</button>
+    </div></div>` : `<p class="muted">Target: <b>${nm(tid)}</b></p>`}
+    ${isBoth
+      ? `<p class="muted"><b>Betray both bases:</b> Starts immediately. Your army escorts your hero to plant a bomb at each allied base, then detonates both together.</p>`
+      : `<div><small class="muted">Method</small><div class="optrow">${BETRAY_MODES.map(([mk, ml]) => `<button class="btn small${mode === mk ? " on" : ""}" data-act="pmode" data-v="${mk}" data-k="${tid}" ${dis()}>${ml}</button>`).join("")}</div>
+         <p class="muted">${mode === "hero" ? "Immediate ambush: escorts your hero behind them for a sudden cut dealing 50% max HP pure damage, then hunts their hero and castle." : "Immediate sabotage: escorts your hero to plant a bomb (50% castle HP) while units hold outside and override targets until they fall."}</p></div>`}
+    <label class="inline">Betrayal taunt<input type="text" maxlength="60" data-act="ptaunt" data-k="${tauntKey}" placeholder="${esc(DEFAULT_BETRAY_TAUNT)}" value="${esc(curTaunt)}" ${dis()}></label>
+  </div></div>`;
 }
 function diplomacySection(R) {
   const D = R.dip; if (!D) return ""; const N = q => esc((R.names && R.names[q]) || "Someone"), li = [];
   D.offers.forEach(o => li.push(`<li>✉ <b>${N(o.pid)}</b> invited you to ally${o.gold ? ` with a ${o.gold} gold dowry` : ""}. ${o.accepted ? `<span class="ok">You allied.</span>` : `<span class="muted">You declined, or the alliance could not form.</span>`}</li>`));
   D.broke.forEach(o => li.push(`<li>✂ <b>${N(o.pid)}</b> broke their pact with you.</li>`));
-  D.bets.forEach(o => li.push(`<li class="bad">🗡 <b>${N(o.pid)}</b> betrayed you at ${fmt(o.t)} and blew up your keep.</li>`));
+  D.bets.forEach(o => li.push(`<li class="bad">🗡 <b>${N(o.pid)}</b> betrayed you at ${fmt(o.t)} and ${o.bmode === "hero" ? "backstabbed your hero" : "blew up your keep"}.</li>`));
   return `<div class="sec dipsec"><h3>Diplomacy</h3>${li.length ? `<ul class="pacts">${li.join("")}</ul>` : `<p class="muted">Nobody reached out, broke faith or betrayed you today.</p>`}</div>`;
 }
 function councilHTML() {
@@ -687,9 +709,9 @@ function sealChecks() {
     if (inc.length) ck(open ? "warn" : "ok", open ? `<b>${open} alliance offer${open > 1 ? "s" : ""} to answer</b>` : "Alliance offers answered", "alliances");
     if (!pactsEndToday()) { const sent = Object.keys(S.offers || {}).length, carried = carriedPartners().length; ck(sent || carried ? "ok" : "info", carried ? `Allied with ${carriedPartners().map(id => esc((RIVALS.find(r => r.id === id) || {}).name || "")).join(", ")}` : sent ? `${sent} alliance offer${sent > 1 ? "s" : ""} sent` : "No alliance offered (optional)", "alliances"); }
   }
-  if (betrayAllOn()) ck("ok", `Betraying the whole alliance (${carriedPartners().length} lords) ${esc(String(S.pactAll).toLowerCase())}`, "alliances");
-  else carriedPartners().filter(id => !pactsEndToday()).forEach(id => { const a = (S.pactAct || {})[id] || "keep", nm = esc((RIVALS.find(r => r.id === id) || {}).name || "an ally");
-    ck("ok", a === "betray" ? `Betraying ${nm} ${esc(String(S.pactWhen[id] || betrayDefault()).toLowerCase())}` : a === "break" ? `Leaving the alliance with ${nm} after tonight` : `Keeping the pact with ${nm}`, "alliances"); });
+  if (betrayAllBasesOn()) ck("ok", `Betraying both allied bases (${carriedPartners().length} lords) immediately`, "alliances");
+  else carriedPartners().filter(id => !pactsEndToday()).forEach(id => { const a = (S.pactAct || {})[id] || "keep", m = (S.pactMode || {})[id] || "base", nm = esc((RIVALS.find(r => r.id === id) || {}).name || "an ally");
+    ck("ok", a === "betray" ? `Betraying ${nm}'s ${m === "hero" ? "hero" : "base"} immediately` : a === "break" ? `Leaving the alliance with ${nm} after tonight` : `Keeping the pact with ${nm}`, "alliances"); });
   if (mercOpen()) { const free = mercV2Now() ? mercToday().open.length : MERC_V1_IDS.filter(id => !mercWait(id)).length, b = bidSummary(); if (free) ck(b ? "ok" : "warn", b ? `Mercenary bid: ${esc(b)}` : "<b>No mercenary bid</b>. Rivals may hire them", "camp"); }
   return L;
 }
