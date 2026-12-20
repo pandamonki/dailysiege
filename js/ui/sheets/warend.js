@@ -152,7 +152,8 @@ function hallSheet() {
     ${H.length ? H.map(h => `<div class="hall"><h3>War ${h.war}<small>${new Date(h.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</small></h3>
       ${(h.top || []).map((t, i) => `<div class="hrow"><span>${["🥇", "🥈", "🥉"][i]}</span><b>${esc(t.pid === LIVE.uid ? "You" : t.name)}</b><small>${t.pts} pts${WAR_PTS[i] ? ` · +${WAR_PTS[i]}` : ""}</small></div>`).join("")}</div>`).join("")
       : `<p class="muted">When a war's seventh battle is fought, its winners are written here.</p>`}
-    ${prevWar() ? `<div class="row"><button class="btn wood" data-act="open" data-v="warend">Last war's ceremony</button></div>` : ""}</div>`;
+    ${prevWar() ? `<div class="row"><button class="btn wood" data-act="open" data-v="warend">Last war's ceremony</button></div>` : ""}
+    <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
 }
 // the Muster Hall card for the war that just ended
 function warEndCardHTML() {

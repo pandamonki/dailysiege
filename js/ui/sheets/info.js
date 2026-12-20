@@ -27,7 +27,9 @@ function typesHTML() {
 function boardRows() { // [{id,name,color,banner,cls,lvl,pts,last}]
   if (!isLive()) {
     const ids = ["you", ...RIVALS.map(r => r.id)], botLvl = Math.min(heroMaxLvl(heroV3Now(), lvlV2Now()), pracLvl(DAY)); // the same levels the practice battle uses
-    return ids.map(id => { const rv = RIVALS.find(r => r.id === id); return { id, me: id === "you", name: rv ? rv.name : "You", color: rv ? rv.color : MY_COLOR, banner: rv ? rv.banner : S.banner, cls: rv ? (seeArmies() ? rv.cls : null) : S.cls, lvl: rv ? botLvl : level(), pts: PRACTICE_BOARD[id] || 0, last: null }; });
+    const pts = typeof practiceStandings === "function" ? practiceStandings() : PRACTICE_BOARD;
+    const lastRes = (typeof LASTP === "object" && LASTP && LASTP.results) || [];
+    return ids.map(id => { const rv = RIVALS.find(r => r.id === id), lr = lastRes.find(r => r.pid === id); return { id, me: id === "you", name: rv ? rv.name : "You", color: rv ? rv.color : MY_COLOR, banner: rv ? rv.banner : S.banner, cls: rv ? (seeArmies() ? rv.cls : null) : S.cls, lvl: rv ? botLvl : level(), pts: pts[id] || 0, last: lr ? lr.points : null }; });
   }
   const ck = liveClock(), roster = rosterFor(ck.week), pts = standings(ck.week), lastKey = Object.keys(LIVE.battles).filter(k => LIVE.battles[k].week === ck.week).sort().pop(), lb = lastKey && LIVE.battles[lastKey];
   return roster.map((p, i) => { const pl = latestPlan(p, ck.planDay, true), hs = heroState(p.uid, ck.week, ck.planDay), st = p.state && p.state.week === ck.week ? p.state : null, lr = lb && (lb.results || []).find(r => r.pid === p.uid);
@@ -128,7 +130,14 @@ function dayChips(id, d) {
   return `<div class="daychips one">${ks.map(k => `<button class="chip${k === id ? " on" : ""}" data-act="rday" data-v="${k}">Day ${LIVE.battles[k].day}</button>`).join("")}</div>`;
 }
 function weekHTML(d, me, nm) {
-  if (!isLive() || !d.week) return "";
+  if (!isLive()) {
+    if (!S || !S.pHist || !Object.keys(S.pHist).length || typeof practiceStandings !== "function") return "";
+    const ids = ["you", ...RIVALS.map(r => r.id)], pts = practiceStandings(), col = id => id === "you" ? MY_COLOR : ((RIVALS.find(x => x.id === id) || {}).color || "#b8322a");
+    const sorted = ids.sort((a, b) => (pts[b] || 0) - (pts[a] || 0));
+    const bron = sorted.length >= 2 && sorted.some(id => (pts[id] || 0) > 0) ? sorted[sorted.length - 1] : null;
+    return `<div class="sec"><h3>Week standings</h3>${sorted.map((id, i) => `<div class="wrow${id === me ? " me" : ""}"><span class="rk">${i + 1}</span>${crestMark(id, col(id))}<span class="rn"><b>${esc(nm(id))}${lordTagsHTML(id, { bronson: bron })}</b></span><span class="pts">${pts[id] || 0}<small>pts</small></span></div>`).join("")}</div>`;
+  }
+  if (!d.week) return "";
   const ids = Array.from(new Set([LIVE.uid, ...RIVALS.map(r => r.id)])), pts = standings(d.week), col = id => teamColour(id);
   const sorted = ids.sort((a, b) => (pts[b] || 0) - (pts[a] || 0));
   const bron = sorted.length >= 2 && sorted.some(id => (pts[id] || 0) > 0) ? sorted[sorted.length - 1] : null;
@@ -160,7 +169,8 @@ function reportSheet(id) {
     ${boardHTML(d, sorted, me, nm)}
     ${weekHTML(d, me, nm)}
     ${wagersHTML(d.wagers, nm)}
-    ${awardsHTML(d.awards, nm)}</div>`;
+    ${awardsHTML(d.awards, nm)}
+    ${!isLive() && id === "practice" ? `<div class="row"><button class="btn small" data-act="lab">Battle stats</button><button class="btn wax" data-act="nextday">${DAY >= 7 ? "Finish war →" : `Next day (Day ${DAY + 1}) →`}</button><button class="btn small" data-act="close">Back to planning</button></div>` : ""}</div>`;
 }
 // the scoreboard: a card per lord (medal, colour, hero sprite, name, points, then chips for heroes killed / deaths / assists,
 // soldiers killed, castles taken, damage, levels and gold). Each lord's build (skills, then items) opens under their card.
@@ -354,6 +364,20 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.43: Alliance Notice Board, Siege HP x2 & QA fixes", date: "20 Dec", size: "large",
+    large: [
+      "Added an Alliance Notice Board tab inside Alliances where teammates can post private notes and share sanitized battle plans (excluding betrayals, disbands, bids, and bets) for use in each other's Rehearse simulations.",
+      "Doubled base health for all three siege engines: Battering Ram (1500 HP), Powder Cart (480 HP), and Catapult (900 HP).",
+      "Updated the Alliance victory screen so the winning lord stands front and centre with allies slightly smaller and behind on either side, with the taunt anchored to the winning player.",
+    ],
+    small: [
+      "Fixed Clerics falling through into enemy combat and throwing green heal visuals at foes when no nearby ally was injured; Clerics now follow allies and strictly heal.",
+      "Fixed heroes placed on tiles adjacent to the castle silently getting locked into Guard mode and standing at base all battle.",
+      "Removed castle-wide soldier Weapon and Armour upgrades from Hero replay details so heroes only show their own Charm.",
+      "Reverted the unseen daily battle entry popup back to opening the scoreboard directly instead of the curtain menu.",
+      "Updated Practice mode to show the same scoreboard and cumulative standings as a real match (plus Day 7 war-end crowning), and moved Practice mode under the Admin Portal.",
+      "Cleaned up the Admin Notification Manager with a dedicated composer view, grouped delivery options, cleaner card actions, and consistent Back button navigation across menus.",
+    ] },
   { v: "v1.42.8: eliminate green map flashes & 60Hz frame-skip stutter", date: "19 Dec", size: "small",
     small: [
       "Stopped routine live-sync updates from wiping and repainting the entire background map canvas when the layout hasn't changed, eliminating both the green flashes and periodic stalls in planning mode.",

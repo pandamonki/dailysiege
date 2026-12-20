@@ -117,7 +117,8 @@ function dockHTML(src, opts = {}) {
     const mini = a => `<button class="ud-mini" data-act="dtip" data-v="a:${a.key}" title="${esc(a.name)}"><img alt="" src="${spellURL(a.ic, 48)}"></button>`;
     const items = (m.items || []).filter(ik => ITEMS[ik]), cells = [];
     for (let i = 0; i < ITEM_SLOTS; i++) { const ik = items[i]; cells.push(ik ? `<button class="ud-sl it" data-act="dtip" data-v="i:${ik}" data-it="${ik}"><img alt="" src="${itemURL(ik, 64)}"><i class="ud-cd" hidden></i></button>` : `<span class="ud-sl it empty"></span>`); }
-    const g = m.gear || {}, gear = GEAR_SLOTS.map(([gk], i) => { const x = g[gk] ? GEAR[gk][g[gk] - 1] : null; return `<button class="ud-sl it gear${x ? "" : " empty"}" data-act="dtip" data-v="g:${gk}" title="${x ? esc(x.name) : ""}"><span>${["⚔", "🛡", "✦"][i]}</span>${x ? `<b>${g[gk]}</b>` : ""}</button>`; });
+    const g = m.gear || {}, cx = g.charm ? GEAR.charm[g.charm - 1] : null;
+    const gear = [`<button class="ud-sl it gear${cx ? "" : " empty"}" data-act="dtip" data-v="g:charm" title="${cx ? esc(cx.name) : ""}"><span>✦</span>${cx ? `<b>${g.charm}</b>` : ""}</button>`];
     const skHTML = `${act.map(slot).join("") || `<span class="ud-none">No skills</span>`}${pas.length ? `${pas.slice(0, cap).map(mini).join("")}${pas.length > cap ? `<button class="ud-mini more" data-act="dtip" data-v="p:all">+${pas.length - cap}</button>` : ""}` : ""}`;
     bot = `<div class="ud-loadout">${skHTML}<span class="ud-sep"></span>${cells.join("")}<span class="ud-sep"></span>${gear.join("")}</div>`;
   } else if (m.kind === "castle") {
@@ -203,7 +204,7 @@ function tickReplay(ms) {
       else if (ev.ty === "spell") MUSIC.sfx("magic", .8);
       else if (ev.ty === "ultfx" || (ev.ty === "aoe" && ev.r >= 1.5)) MUSIC.sfx("boom", .8);
       else if (ev.ty === "sudden") MUSIC.sfx("horn", 1); } } catch (e) {}
-    if (replay.time >= replay.res.duration) { replay.time = replay.res.duration; replay.playing = false; if (!replay.done) { replay.done = true; const fin = () => { if (reportBack) leaveBattle(); else open("results"); }; const R0 = replay.res, board = () => standingsAnim(R0, fin), payouts = () => (typeof tavernPayoutAnim === "function" ? tavernPayoutAnim(R0, board) : board()); if (replay.reel) fin(); else if (!R0.awards) payouts(); else victoryCeremony(R0, payouts); } }
+    if (replay.time >= replay.res.duration) { replay.time = replay.res.duration; replay.playing = false; if (!replay.done) { replay.done = true; const fin = () => { if (reportBack) leaveBattle(); else if (!isLive() && !replay.res.rehearsal) { if (DAY >= 7) { leaveBattle(); S.pWarEnd = true; openWarEnd(true); } else { reportBack = "practice"; leaveBattle(); } } else open("results"); }; const R0 = replay.res, board = () => standingsAnim(R0, fin), payouts = () => (typeof tavernPayoutAnim === "function" ? tavernPayoutAnim(R0, board) : board()); if (replay.reel) fin(); else if (!R0.awards) payouts(); else victoryCeremony(R0, payouts); } }
   }
   { const sdn = replay.res && replay.res.sudden, inArena = !!(sdn && replay.time >= sdn.t0); // sudden death always swings the camera to the arena once, even if the viewer was steering it themselves
     if (inArena && !replay.sdCam) { replay.auto = true; replay.camLock = null; replay.camMode = null; } replay.sdCam = inArena; }

@@ -121,7 +121,7 @@ function rivalHeroSheet(id) {
     ${h.items.length ? `<div class="islist">${h.items.filter(k => ITEMS[k]).map(k => `<div class="gline"><b>${esc(ITEMS[k].name)}</b><small>${esc(itemDesc(k))}</small></div>`).join("")}</div>` : `<p class="muted">No items bought.</p>`}</div>
 `;
   return head(spriteURL("c-" + h.cls, r.color), `${esc(r.name)}'s ${c.name}`, `Level ${L} · as it fought yesterday`) + `<div class="body">${heroTabs(tab, 0)}${tab === "stats" ? statsTab : `${stats}${tab === "items" ? items : abil}`}
-    <div class="row"><button class="btn small" data-act="open" data-v="rival" data-k="${esc(r.id)}">About ${esc(r.name)}</button></div></div>`;
+    <div class="row"><button class="btn small" data-act="open" data-v="rival" data-k="${esc(r.id)}">← About ${esc(r.name)}</button></div></div>`;
 }
 const champNowV3 = () => { const b = champBase(S.cls, balV5Now()), L = level(); return { hp: Math.round(b.hp * hpLvV3(L, lvlV2Now())), atk: Math.round(b.atk * atkLvV3(L, lvlV2Now())) }; };
 // the ultimate a v3 hero has learned, for the orders screen and the top bar

@@ -4,14 +4,14 @@ const UNITS = {
   footman: { name: "Footman", cost: 120, hp: 380, atk: 13, note: "Tough blocker. Slows whatever it fights, and is hard to push past." },
   bowman:  { name: "Bowman",  cost: 150, hp: 150,  atk: 16, note: "Ranged hero-hunter: +30% damage to heroes." },
   knight:  { name: "Knight",  cost: 340, hp: 420, atk: 30, note: "Heavy armour. Slow." },
-  healer:  { name: "Cleric",  cost: 180, hp: 200,  atk: 10,  note: "Heals nearby units." },
+  healer:  { name: "Cleric",  cost: 180, hp: 200,  atk: 0,   note: "Heals nearby units." },
   raider:  { name: "Raider",  cost: 190, hp: 230, atk: 30, note: "Fast. Hits castles hard." },
   mage:    { name: "Battle Mage", cost: 240, hp: 170, atk: 27, note: "Casts from a distance. Each bolt also splashes half its damage on enemies next to the target." },
   sniper:  { name: "Dwarven Sniper", cost: 300, hp: 170, atk: 48, note: "Slow, deadly shots from very far away. Great against light targets and heroes, poor against heavy armour." },
-  ram:     { name: "Battering Ram", cost: 360, hp: 750, atk: 125, note: "Pushes slowly at castles and ignores soldiers. Hits castles hard, taking about 5 seconds to bring down a tier 1 castle, then moves on to the next one. Very tough.", engine: true },
-  cart:    { name: "Powder Cart", cost: 340, hp: 240, atk: 0, note: "Rolls very slowly at a castle and blows up, enough to flatten a tier 1 castle. The blast hurts every soldier nearby, friend or foe, and also goes off if the cart is destroyed.", engine: true },
+  ram:     { name: "Battering Ram", cost: 360, hp: 1500, atk: 125, note: "Pushes slowly at castles and ignores soldiers. Hits castles hard, taking about 5 seconds to bring down a tier 1 castle, then moves on to the next one. Very tough.", engine: true },
+  cart:    { name: "Powder Cart", cost: 340, hp: 480, atk: 0, note: "Rolls very slowly at a castle and blows up, enough to flatten a tier 1 castle. The blast hurts every soldier nearby, friend or foe, and also goes off if the cart is destroyed.", engine: true },
   tower:   { name: "Archer Tower Lv1", cost: 150, hp: 270, atk: 15, note: "A stationary defender. Upgrade it to Archer Tower Lv2.", tower: true, noUpgrade: true },
-  catapult: { name: "Catapult", cost: 360, hp: 450, atk: 110, note: "Very slow. Sets up two tiles from a castle, then hurls boulders at it. Hits castles hard from a distance, but cannot fight soldiers, so guard it.", engine: true },
+  catapult: { name: "Catapult", cost: 360, hp: 900, atk: 110, note: "Very slow. Sets up two tiles from a castle, then hurls boulders at it. Hits castles hard from a distance, but cannot fight soldiers, so guard it.", engine: true },
 };
 const UNIT_TIER = { tower: 1, footman: 1, bowman: 1, knight: 3, raider: 2, healer: 2, mage: 2, sniper: 3, ram: 3, cart: 3, catapult: 3 }; // castle tier that unlocks each soldier
 // Unit-type upgrades: two tactical tiers per recruitable unit type, applying to every soldier of that type (field, waves, and free wave Footmen).

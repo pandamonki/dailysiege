@@ -183,7 +183,7 @@ function gameSheet() {
   if (!can) return head(null, "Friends Game", "Not available here") + `<div class="body">
     <p class="muted">The friends game isn't connected on this copy of the page.</p>
     <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
-  if (!LIVE.configLoaded || !LIVE.playersLoaded) return head(null, "Friends Game", "Connecting…") + `<div class="body"><p class="muted">Reaching the shared game. If this takes more than a few seconds, check your connection.</p></div>`;
+  if (!LIVE.configLoaded || !LIVE.playersLoaded) return head(null, "Friends Game", "Connecting…") + `<div class="body"><p class="muted">Reaching the shared game. If this takes more than a few seconds, check your connection.</p><div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
   if (!LIVE.config) return head(null, "Join or create a war", "No active war yet") + `<div class="body">
     ${window.DS ? `<div class="sec"><h3>Join a war</h3><p class="muted">Enter an 8-letter war code or paste an invite link from your host.</p>
       <div class="lrow"><input id="warlink" autocomplete="off" placeholder="ABCD-EFGH or invite link" value="${esc(LIVE.warLink || "")}"><button class="btn wax small" data-act="warjoin">Join war</button></div></div>` : ""}
@@ -195,13 +195,13 @@ function gameSheet() {
       <div><button class="btn wax" data-act="startgame">Create war</button></div></div>`
       : !window.DS ? `<p>The host hasn't started a game on this page yet.</p>` : ""}
     ${window.DS && DS.user && (DS.wars || []).length ? `<div class="row"><button class="btn wood" data-act="open" data-v="wars">🏰 Your wars (${DS.wars.length})</button></div>` : ""}
-    <div class="row"><button class="btn" data-act="menuback">← Back</button></div>${accountLine()}</div>`;
+    <div class="row"><button class="btn small" data-act="menuback">← Back</button></div>${accountLine()}</div>`;
   if (lobbyOpen(LIVE.config)) { const mineL = LIVE.players[LIVE.uid], n = lobbyLords().length, open = Math.max(0, seatCap() - n), hl = hostLabel();
     return head(null, "You're summoned to war", hl === "you" ? "You called the banners" : `${esc(hl)} has called the banners`) + `<div class="body">
       <div class="summon"><p>${hl === "you" ? "You are hosting this war." : `<b>${esc(hl)}</b> is hosting this war and has invited you to take a castle.`} Battles are fought daily at ${lockLabel(LIVE.config)} your time for seven days.</p>
         <p class="when">${closesText(LIVE.config)} · <b>${open}</b> of ${seatCap()} seats open</p></div>
       <div class="sec"><h3>${n} lord${n === 1 ? " has" : "s have"} registered</h3>${n ? lordCards(false) : `<p class="muted">Nobody yet. Be the first.</p>`}<p class="muted">Heroes stay hidden until the war begins.</p></div>
-      <div class="row">${mineL ? `<button class="btn wax big" data-act="playgo">${mineL.pending ? "Finish registering" : "Enter the Muster Hall"}</button>` : peopleSeated() >= seatCap() ? `<span class="muted">All ${seatCap()} seats are taken.</span>` : `<button class="btn wax big" data-act="joingame">Register<small>A short tour, then choose your hero, name, colour and coat of arms</small></button>`}<button class="btn" data-act="menuback">← Back</button></div>${accountLine()}</div>`; }
+      <div class="row">${mineL ? `<button class="btn wax big" data-act="playgo">${mineL.pending ? "Finish registering" : "Enter the Muster Hall"}</button>` : peopleSeated() >= seatCap() ? `<span class="muted">All ${seatCap()} seats are taken.</span>` : `<button class="btn wax big" data-act="joingame">Register<small>A short tour, then choose your hero, name, colour and coat of arms</small></button>`}<button class="btn small" data-act="menuback">← Back</button></div>${accountLine()}</div>`; }
   const ck = liveClock(), roster = rosterFor(ck.week), mine = LIVE.players[LIVE.uid], pts = standings(ck.week), cfg = LIVE.config, capNext = capFor(addDays(ck.week, 7));
   const signed = Object.entries(LIVE.players).filter(([, p]) => !p.left).length, inNow = roster.some(p => p.uid === LIVE.uid), queued = mine && !inNow;
   const nextWeek = addDays(ck.week, 7), waiting = Object.entries(LIVE.players).filter(([uid, p]) => !p.left && !roster.some(r => r.uid === uid)).map(([uid]) => uid);
@@ -279,12 +279,12 @@ function pushLine() { // battle alerts on this device
     : st === "blocked" ? `<div class="sec tight"><p class="muted">🔔 Battle alerts are blocked for this site. To allow them: tap the icon at the left of the address bar (or ⋮ → ⓘ) → <b>Permissions</b> → <b>Notifications</b> → <b>Allow</b>. If your phone's settings had notifications off for the browser, turn them on there too. Then tap below.</p><div class="row"><button class="btn small wood" data-act="dspush">🔔 Try again</button></div></div>` : "";
 }
 function installSheet() { // how to put the game on the home screen
-  const ios = typeof PWA !== "undefined" && PWA.isIOS();
-  return head(null, "Install Daily Siege", "Play it like an app") + `<div class="body">
+  const kind = typeof phoneKind === "function" ? phoneKind() : (typeof PWA !== "undefined" && PWA.isIOS() ? "ios" : "android");
+  return head(null, "Install Daily Siege", "Play it like an app") + `<div class="body tipcard">
     <p>Added to your Home Screen, the game opens full-screen, starts instantly and can send battle alerts.</p>
-    ${ios ? `<ol><li>Open this page in <b>Safari</b> (not inside another app).</li><li>Tap the <b>Share</b> button (the square with an arrow).</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open <b>Daily Siege</b> from your Home Screen and sign in there.</li></ol><p class="muted">On iPhone the Home Screen app keeps its own sign-in. Signing in with Google is the simplest there; an emailed link opens in Safari instead.</p>`
-      : `<ol><li>If this page opened inside another app (a bar with an ✕ at the top), tap <b>⋮</b> and choose <b>Open in Chrome</b> first.</li><li>In Chrome, tap the menu <b>⋮</b> at the top right.</li><li>Choose <b>Add to Home screen</b>, then <b>Install</b>.</li><li>Open <b>Daily Siege</b> from your Home Screen. You stay signed in.</li></ol>`}
-    <div class="row"><button class="btn small" data-act="open" data-v="settings">← Back</button></div></div>`;
+    ${typeof installSteps === "function" ? installSteps(kind) : ""}
+    ${kind === "ios" ? `<p class="muted">On iPhone the Home Screen app keeps its own sign-in. Signing in with Google is the simplest there; an emailed link opens in Safari instead.</p>` : ""}
+    <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
 }
 // the war switcher: every war this account is in, a way to join another by its invite link, and (for hosts) to start another
 function warsSheet() {

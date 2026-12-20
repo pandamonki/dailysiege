@@ -59,5 +59,5 @@ function balanceSheet() {
     ${table("Defences", "Light, Medium and Heavy count traps, towers (worth 2) and walls (worth a half).", ["Spent on defence", "Lords", "Standing", "Traps", "Towers", "Walls", "Trap dmg"], defRows)}
     ${table("Bot builds", "", ["Build", "Bot-battles", "Standing", "Won"], blRows)}
     ${table("Players and bots", "", ["Who", "Lord-battles", "Standing", "Won"], whoRows)}
-    <div class="row"><button class="btn" data-act="balredo">Work it out again</button><button class="btn" data-act="open" data-v="game">← Back</button></div></div>`;
+    <div class="row"><button class="btn small" data-act="balredo">Work it out again</button><button class="btn small" data-act="menuback">← Back</button></div></div>`;
 }

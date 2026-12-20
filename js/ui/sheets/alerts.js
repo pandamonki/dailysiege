@@ -61,12 +61,7 @@ function appTipSheet() {
     : `<p class="muted">${window.DS && DS.user ? "This browser can't show alerts. Try the game installed on your phone." : "Battle alerts come with a friends war. Sign in with Play with friends to use them."}</p>`;
   return head(null, "Battle alerts", "On this device") + `<div class="body tipcard">${body}
     ${typeof PWA !== "undefined" && PWA.canOffer() && st !== "install" ? `<div class="sec tight"><button class="btn small" data-act="pwainstall">📲 Install the app</button></div>` : ""}
-    <div class="row"><button class="btn small" data-act="open" data-v="settings">← Back</button></div></div>`;
-}
-// the Menu button: its label says the state at a glance
-function alertsMenuButton() {
-  const st = alertState(); if (st === "off" && !(window.DS && DS.user)) return "";
-  return `<button class="btn small" data-act="open" data-v="apptip" data-k="menu">${st === "on" ? "🔔 Alerts on" : "🔕 Battle alerts"}</button>`;
+    <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
 }
 
 // the app-icon badge: shown while a friends war's orders are waiting to be sealed, cleared once sealed (only where alerts are allowed, as iPhone requires)

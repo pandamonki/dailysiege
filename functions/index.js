@@ -22,6 +22,7 @@ const { resolveDue, resolveAllDue, explainNotDue, fightMissing, reassignSeat, re
 const { setBots, expandWar, claimBotSeat } = require("./lib/bots");
 const { endWarNow, deleteGame, leaveGame, cleanBrokenWars } = require("./lib/wars");
 const { diplomacyAction } = require("./lib/diplomacy");
+const { allianceBoardAction } = require("./lib/allianceBoard");
 const { isAdminAuth, listAllWars, getWarDetail, broadcastPush, listAnnouncements, saveAnnouncement, deleteAnnouncement, sendAnnouncementPush, publishDueAnnouncements } = require("./lib/admin");
 const { REGION, TRIGGER_REGION } = require("./region");
 
@@ -221,4 +222,11 @@ exports.adminSendAnnouncementPush = onCall(async request => {
   adminOnly(request);
   const d = request.data || {}, id = String(d.id || "");
   return sendAnnouncementPush(getFirestore(), send, id, d).catch(warErr("adminSendAnnouncementPush", id));
+});
+
+exports.allianceBoardAction = onCall(async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
+  const d = request.data || {}, gameId = String(d.gameId || "");
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(gameId)) throw new HttpsError("invalid-argument", "Which game?");
+  return allianceBoardAction(getFirestore(), gameId, request.auth.uid, d).catch(warErr("allianceBoardAction", gameId));
 });

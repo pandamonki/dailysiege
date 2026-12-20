@@ -10,9 +10,9 @@ function admDate(ms) {
   } catch (e) { return "—"; }
 }
 
-const ADM_DRAFT = { id: "", title: "", sub: "", body: "", image: "", category: "announcement", showPopup: true, inPatchNotes: true, pinned: false, ctaTarget: "", ctaLabel: "", publishAt: "", expiresAt: "", sendPush: false, pushTitle: "", pushBody: "", reannounce: false };
+const ADM_DRAFT = { id: "", title: "", sub: "", body: "", image: "", category: "announcement", showPopup: true, inPatchNotes: true, pinned: false, ctaTarget: "", ctaLabel: "", publishAt: "", expiresAt: "", sendPush: false, pushBody: "", reannounce: false };
 function resetAdmDraft() {
-  Object.assign(ADM_DRAFT, { id: "", title: "", sub: "", body: "", image: "", category: "announcement", showPopup: true, inPatchNotes: true, pinned: false, ctaTarget: "", ctaLabel: "", publishAt: "", expiresAt: "", sendPush: false, pushTitle: "", pushBody: "", reannounce: false });
+  Object.assign(ADM_DRAFT, { id: "", title: "", sub: "", body: "", image: "", category: "announcement", showPopup: true, inPatchNotes: true, pinned: false, ctaTarget: "", ctaLabel: "", publishAt: "", expiresAt: "", sendPush: false, pushBody: "", reannounce: false });
 }
 function toLocalInput(ms) {
   if (!ms) return "";
@@ -86,10 +86,69 @@ function admNotifsTab(ds, adm) {
   const flt = (sheet && sheet.annFilter) || "all";
   const list = all.filter(a => flt === "all" ? true : flt === "live" ? a.status === "published" : flt === "sched" ? a.status === "scheduled" : (a.status === "draft" || a.status === "archived"));
   const editing = !!ADM_DRAFT.id;
+  const composing = editing || !!(sheet && sheet.annCompose);
   const busy = !!ds.busy;
   const imgPreview = ADM_DRAFT.image
     ? `<div class="adm-imgprev"><img alt="" src="${esc(ADM_DRAFT.image)}"><button class="btn small" data-act="admclearimg">Remove image</button></div>`
     : "";
+
+  if (composing) {
+    return `<div class="row"><button class="btn small" data-act="admbacknotifs">← All announcements</button></div>
+    <div class="sec adm-form">
+      <h3>${editing ? "Edit announcement" : "New announcement"}</h3>
+      <p class="muted">Save as a draft, schedule for later, or publish immediately to players.</p>
+      <div class="adm-group">
+        <div class="adm-gtitle">Content</div>
+        <div class="adm-two">
+          <label class="adm-lbl">Category<select data-adm-sel="category">
+            <option value="announcement"${ADM_DRAFT.category === "announcement" ? " selected" : ""}>Announcement</option>
+            <option value="patch"${ADM_DRAFT.category === "patch" ? " selected" : ""}>Patch Notes</option>
+            <option value="event"${ADM_DRAFT.category === "event" ? " selected" : ""}>Event</option>
+            <option value="maintenance"${ADM_DRAFT.category === "maintenance" ? " selected" : ""}>Maintenance / Notice</option>
+          </select></label>
+          <label class="adm-lbl">Action button<select data-adm-sel="ctaTarget">
+            <option value=""${!ADM_DRAFT.ctaTarget ? " selected" : ""}>None</option>
+            <option value="tavern"${ADM_DRAFT.ctaTarget === "tavern" ? " selected" : ""}>Open Tavern</option>
+            <option value="shop"${ADM_DRAFT.ctaTarget === "shop" ? " selected" : ""}>Open Shop</option>
+            <option value="alli"${ADM_DRAFT.ctaTarget === "alli" ? " selected" : ""}>Open Allies</option>
+            <option value="orders"${ADM_DRAFT.ctaTarget === "orders" ? " selected" : ""}>Open Orders</option>
+            <option value="patch"${ADM_DRAFT.ctaTarget === "patch" ? " selected" : ""}>View Patch Notes</option>
+          </select></label>
+        </div>
+        ${ADM_DRAFT.ctaTarget ? `<label class="adm-lbl">Button label (optional)<input type="text" maxlength="40" data-adm-input="ctaLabel" placeholder="e.g. Visit the Tavern" value="${esc(ADM_DRAFT.ctaLabel)}"></label>` : ""}
+        <label class="adm-lbl">Title<input type="text" maxlength="120" data-adm-input="title" placeholder="e.g. Daily Siege Update!" value="${esc(ADM_DRAFT.title)}"></label>
+        <label class="adm-lbl">Subtitle (optional)<input type="text" maxlength="160" data-adm-input="sub" placeholder="e.g. Balance changes &amp; bug fixes" value="${esc(ADM_DRAFT.sub)}"></label>
+        <label class="adm-lbl">Message<textarea rows="5" maxlength="4000" data-adm-input="body" placeholder="Write or paste your update here...&#10;- Bullet point 1&#10;- Bullet point 2">${esc(ADM_DRAFT.body)}</textarea></label>
+        <div class="adm-imgrow">
+          <label class="btn small wood adm-filebtn">Upload image<input id="adm-img-file" type="file" accept="image/*" hidden></label>
+          <input type="text" class="adm-urlin" data-adm-input="image" placeholder="…or paste https:// image URL" value="${ADM_DRAFT.image && ADM_DRAFT.image.startsWith("https://") ? esc(ADM_DRAFT.image) : ""}">
+        </div>
+        ${imgPreview}
+      </div>
+      <div class="adm-group">
+        <div class="adm-gtitle">Delivery &amp; Push</div>
+        <label class="adm-chk"><input type="checkbox" data-adm-check="showPopup" ${ADM_DRAFT.showPopup ? "checked" : ""}><span>Show as in-game popup on next open</span></label>
+        <label class="adm-chk"><input type="checkbox" data-adm-check="inPatchNotes" ${ADM_DRAFT.inPatchNotes ? "checked" : ""}><span>Keep in Patch Notes</span></label>
+        <label class="adm-chk"><input type="checkbox" data-adm-check="pinned" ${ADM_DRAFT.pinned ? "checked" : ""}><span>Pin to top of Patch Notes</span></label>
+        <label class="adm-chk"><input type="checkbox" data-adm-check="sendPush" ${ADM_DRAFT.sendPush ? "checked" : ""}><span>Send push notification${ADM_DRAFT.publishAt ? " (at scheduled time)" : ""}</span></label>
+        ${editing ? `<label class="adm-chk"><input type="checkbox" data-adm-check="reannounce" ${ADM_DRAFT.reannounce ? "checked" : ""}><span>Re-show popup to players who dismissed it</span></label>` : ""}
+        ${ADM_DRAFT.sendPush ? `<label class="adm-lbl">Custom push snippet (optional)<input type="text" maxlength="240" data-adm-input="pushBody" placeholder="Defaults to first lines of message" value="${esc(ADM_DRAFT.pushBody)}"></label>` : ""}
+      </div>
+      <div class="adm-group">
+        <div class="adm-gtitle">Schedule (optional)</div>
+        <div class="adm-two">
+          <label class="adm-lbl">Publish at<input type="datetime-local" data-adm-input="publishAt" value="${esc(ADM_DRAFT.publishAt)}"></label>
+          <label class="adm-lbl">Popup expires at<input type="datetime-local" data-adm-input="expiresAt" value="${esc(ADM_DRAFT.expiresAt)}"></label>
+        </div>
+      </div>
+      <div class="row adm-aacts">
+        <button class="btn small" data-act="admpreviewann">Preview</button>
+        <button class="btn small wood" data-act="admsaveann" data-v="draft" ${busy ? "disabled" : ""}>Save Draft</button>
+        ${ADM_DRAFT.publishAt ? `<button class="btn small wax" data-act="admsaveann" data-v="schedule" ${busy ? "disabled" : ""}>${ds.busy === "admann" ? "Saving…" : "Schedule"}</button>` : `<button class="btn small wax" data-act="admsaveann" data-v="publish" ${busy ? "disabled" : ""}>${ds.busy === "admann" ? "Saving…" : editing ? "Save & Publish" : ADM_DRAFT.sendPush ? "Publish & Push" : "Publish Now"}</button>`}
+        <button class="btn small" data-act="admcancelann">Cancel</button>
+      </div>
+    </div>`;
+  }
 
   const statusTag = a => {
     if (a.status === "published") return `<span class="adm-tag ok">Live</span>`;
@@ -102,7 +161,7 @@ function admNotifsTab(ds, adm) {
     const delArm = sheet && sheet.delAnnArm === a.id;
     const pushArm = sheet && sheet.pushAnnArm === a.id;
     const catLbl = (typeof ANN_CAT_LABEL === "object" && ANN_CAT_LABEL[a.category]) || "Announcement";
-    const schedLine = a.status === "scheduled" && a.publishAt ? ` · Goes live ${admDateTime(a.publishAt)}${a.pendingPush ? " (+push)" : ""}` : "";
+    const schedLine = a.status === "scheduled" && a.publishAt ? ` · Live ${admDateTime(a.publishAt)}${a.pendingPush ? " (+push)" : ""}` : "";
     const expLine = a.expiresAt ? ` · Expires ${admDateTime(a.expiresAt)}` : "";
     return `<div class="adm-acard${a.status === "published" ? "" : " dim"}">
       <div class="adm-atop">
@@ -110,15 +169,17 @@ function admNotifsTab(ds, adm) {
         <div class="adm-amain">
           <b>${a.pinned ? "📌 " : ""}${esc(a.title)} ${statusTag(a)} <span class="adm-tag">${esc(catLbl)}</span></b>
           ${a.sub ? `<div class="adm-wsub">${esc(a.sub)}</div>` : ""}
-          <div class="adm-wsub">Created ${admDate(a.createdAt)}${schedLine}${expLine}${a.pushSentAt ? ` · Push sent ${admDate(a.pushSentAt)} (${a.pushSentCount || 0})` : ""}</div>
+          <div class="adm-wsub">Created ${admDate(a.createdAt)}${schedLine}${expLine}${a.pushSentAt ? ` · Push ${admDate(a.pushSentAt)} (${a.pushSentCount || 0})` : ""}</div>
         </div>
       </div>
       <div class="row adm-aacts">
-        <button class="btn small" data-act="admpreviewann" data-v="${esc(a.id)}">Preview</button>
         <button class="btn small wood" data-act="admeditann" data-v="${esc(a.id)}">Edit</button>
-        <button class="btn small" data-act="admdupann" data-v="${esc(a.id)}">Duplicate</button>
-        <button class="btn small ${pushArm ? "wax" : "wood"}" data-act="admpushann" data-v="${esc(a.id)}" ${busy ? "disabled" : ""}>${pushArm ? "Tap again: send push" : "Send Push"}</button>
+        <button class="btn small" data-act="admpreviewann" data-v="${esc(a.id)}">Preview</button>
         <button class="btn small" data-act="admtoggleann" data-v="${esc(a.id)}" ${busy ? "disabled" : ""}>${a.status === "published" ? "Hide" : "Publish"}</button>
+      </div>
+      <div class="row adm-aacts adm-aacts-sec">
+        <button class="btn small" data-act="admdupann" data-v="${esc(a.id)}">Duplicate</button>
+        <button class="btn small ${pushArm ? "wax" : ""}" data-act="admpushann" data-v="${esc(a.id)}" ${busy ? "disabled" : ""}>${pushArm ? "Confirm push" : "Send Push"}</button>
         <button class="btn small ${delArm ? "wax" : ""}" data-act="admdelann" data-v="${esc(a.id)}" ${busy ? "disabled" : ""}>${delArm ? "Confirm delete" : "Delete"}</button>
       </div>
     </div>`;
@@ -126,58 +187,39 @@ function admNotifsTab(ds, adm) {
 
   const fBtn = (k, lbl) => `<button class="btn small ${flt === k ? "wax" : ""}" data-act="admfilter" data-v="${k}">${lbl}</button>`;
 
-  return `<div class="sec adm-form">
-    <h3>${editing ? "Edit announcement" : "Create announcement / push"}</h3>
-    <p class="muted">Save as a draft, schedule for a future date and time, or publish right away as an in-game popup, Patch Notes entry, and push notification.</p>
-    <div class="adm-two">
-      <label class="adm-lbl">Category<select data-adm-sel="category">
-        <option value="announcement"${ADM_DRAFT.category === "announcement" ? " selected" : ""}>Announcement</option>
-        <option value="patch"${ADM_DRAFT.category === "patch" ? " selected" : ""}>Patch Notes</option>
-        <option value="event"${ADM_DRAFT.category === "event" ? " selected" : ""}>Event</option>
-        <option value="maintenance"${ADM_DRAFT.category === "maintenance" ? " selected" : ""}>Maintenance / Notice</option>
-      </select></label>
-      <label class="adm-lbl">Action button (optional)<select data-adm-sel="ctaTarget">
-        <option value=""${!ADM_DRAFT.ctaTarget ? " selected" : ""}>None</option>
-        <option value="tavern"${ADM_DRAFT.ctaTarget === "tavern" ? " selected" : ""}>Open Tavern</option>
-        <option value="shop"${ADM_DRAFT.ctaTarget === "shop" ? " selected" : ""}>Open Shop</option>
-        <option value="alli"${ADM_DRAFT.ctaTarget === "alli" ? " selected" : ""}>Open Allies</option>
-        <option value="orders"${ADM_DRAFT.ctaTarget === "orders" ? " selected" : ""}>Open Orders</option>
-        <option value="patch"${ADM_DRAFT.ctaTarget === "patch" ? " selected" : ""}>View Patch Notes</option>
-      </select></label>
+  return `<div class="sec">
+    <div class="spread">
+      <h3>Announcements (${list.length})</h3>
+      <div class="row">
+        <button class="btn small wax" data-act="admnewann">+ New</button>
+        <button class="btn small wood" data-act="admrefreshanns" ${adm.annsLoading ? "disabled" : ""}>${adm.annsLoading ? "…" : "Refresh"}</button>
+      </div>
     </div>
-    ${ADM_DRAFT.ctaTarget ? `<label class="adm-lbl">Button label (optional)<input type="text" maxlength="40" data-adm-input="ctaLabel" placeholder="e.g. Visit the Tavern" value="${esc(ADM_DRAFT.ctaLabel)}"></label>` : ""}
-    <label class="adm-lbl">Title<input type="text" maxlength="120" data-adm-input="title" placeholder="e.g. Daily Siege v1.42 Update!" value="${esc(ADM_DRAFT.title)}"></label>
-    <label class="adm-lbl">Subtitle (optional)<input type="text" maxlength="160" data-adm-input="sub" placeholder="e.g. Balance changes &amp; bug fixes" value="${esc(ADM_DRAFT.sub)}"></label>
-    <label class="adm-lbl">Message<textarea rows="6" maxlength="4000" data-adm-input="body" placeholder="Write or paste your update here...&#10;- Bullet point 1&#10;- Bullet point 2">${esc(ADM_DRAFT.body)}</textarea></label>
-    <div class="adm-imgrow">
-      <label class="btn small wood adm-filebtn">Upload image<input id="adm-img-file" type="file" accept="image/*" hidden></label>
-      <input type="text" class="adm-urlin" data-adm-input="image" placeholder="…or paste https:// image URL" value="${ADM_DRAFT.image && ADM_DRAFT.image.startsWith("https://") ? esc(ADM_DRAFT.image) : ""}">
-    </div>
-    ${imgPreview}
-    <div class="adm-two">
-      <label class="adm-lbl">Schedule publish (optional)<input type="datetime-local" data-adm-input="publishAt" value="${esc(ADM_DRAFT.publishAt)}"></label>
-      <label class="adm-lbl">Popup expires at (optional)<input type="datetime-local" data-adm-input="expiresAt" value="${esc(ADM_DRAFT.expiresAt)}"></label>
-    </div>
-    <label class="adm-chk"><input type="checkbox" data-adm-check="showPopup" ${ADM_DRAFT.showPopup ? "checked" : ""}><span>Show as in-game popup on next open</span></label>
-    <label class="adm-chk"><input type="checkbox" data-adm-check="inPatchNotes" ${ADM_DRAFT.inPatchNotes ? "checked" : ""}><span>Keep in Patch Notes</span></label>
-    <label class="adm-chk"><input type="checkbox" data-adm-check="pinned" ${ADM_DRAFT.pinned ? "checked" : ""}><span>Pin to top of Patch Notes</span></label>
-    <label class="adm-chk"><input type="checkbox" data-adm-check="sendPush" ${ADM_DRAFT.sendPush ? "checked" : ""}><span>Send push notification to all devices${ADM_DRAFT.publishAt ? " (when scheduled time arrives)" : ""}</span></label>
-    ${editing ? `<label class="adm-chk"><input type="checkbox" data-adm-check="reannounce" ${ADM_DRAFT.reannounce ? "checked" : ""}><span>Re-show popup to players who already dismissed it</span></label>` : ""}
-    ${ADM_DRAFT.sendPush ? `<label class="adm-lbl">Custom push snippet (optional, defaults to message)<input type="text" maxlength="240" data-adm-input="pushBody" placeholder="Leave blank to use first lines of message" value="${esc(ADM_DRAFT.pushBody)}"></label>` : ""}
-    <div class="row adm-aacts">
-      <button class="btn small" data-act="admpreviewann">Preview</button>
-      <button class="btn small wood" data-act="admsaveann" data-v="draft" ${busy ? "disabled" : ""}>Save Draft</button>
-      ${ADM_DRAFT.publishAt ? `<button class="btn small wax" data-act="admsaveann" data-v="schedule" ${busy ? "disabled" : ""}>${ds.busy === "admann" ? "Saving…" : "Schedule"}</button>` : `<button class="btn small wax" data-act="admsaveann" data-v="publish" ${busy ? "disabled" : ""}>${ds.busy === "admann" ? "Saving…" : editing ? "Save & Publish" : ADM_DRAFT.sendPush ? "Publish & Push" : "Publish Now"}</button>`}
-      ${editing ? `<button class="btn small" data-act="admcancelann">Cancel</button>` : ""}
-    </div>
-  </div>
-  <div class="sec">
-    <div class="spread"><h3>Announcements (${list.length})</h3><button class="btn small wood" data-act="admrefreshanns" ${adm.annsLoading ? "disabled" : ""}>${adm.annsLoading ? "Loading…" : "Refresh"}</button></div>
-    <div class="row adm-aacts" style="margin:6px 0">${fBtn("all", `All (${all.length})`)}${fBtn("live", `Live (${all.filter(a => a.status === "published").length})`)}${fBtn("sched", `Scheduled (${all.filter(a => a.status === "scheduled").length})`)}${fBtn("draft", `Drafts (${all.filter(a => a.status === "draft" || a.status === "archived").length})`)}</div>
+    <div class="row adm-aacts adm-filters">${fBtn("all", `All (${all.length})`)}${fBtn("live", `Live (${all.filter(a => a.status === "published").length})`)}${fBtn("sched", `Scheduled (${all.filter(a => a.status === "scheduled").length})`)}${fBtn("draft", `Drafts (${all.filter(a => a.status === "draft" || a.status === "archived").length})`)}</div>
     ${adm.annsError ? `<p class="muted">${esc(adm.annsError)}</p>` : ""}
     ${adm.annsLoading && !all.length ? `<p class="muted">Loading announcements…</p>` : ""}
     ${!adm.annsLoading && !list.length && !adm.annsError ? `<p class="muted">No announcements in this view.</p>` : ""}
     <div class="adm-alist">${list.map(cardHTML).join("")}</div>
+  </div>`;
+}
+function admPracticeTab() {
+  const c = !!(sheet && sheet.confirm);
+  return `<div class="sec">
+    <h3>Practice sandbox</h3>
+    <p class="muted">Private bot sandbox for admin testing. Hidden from regular players.</p>
+    <div class="menu3">
+      <button class="btn wax big" data-act="testgo">Open practice mode<small>Practice game · day ${gameMode === "practice" ? DAY : practiceDay()} of 7</small></button>
+      <button class="btn wood big" data-act="pvstart">Preview a new player's first run<small>Register → tutorial → hero → banner → Day 1</small></button>
+      <button class="btn ${c ? "wax" : ""} small" data-act="newgame">${c ? "Tap again: restart practice from day 1" : "Restart practice from day 1"}</button>
+    </div>
+  </div>
+  <div class="sec">
+    <h3>Testing tools</h3>
+    <div class="row">
+      <button class="btn small" data-act="testnext">Skip to next day</button>
+      <button class="btn small" data-act="lab">Balance lab</button>
+      <button class="btn small" data-act="reset">Reset setup</button>
+    </div>
   </div>`;
 }
 
@@ -266,14 +308,21 @@ function adminSheet() {
     </div>`;
   }
 
-  const tab = (sheet && sheet.tab) === "notifs" ? "notifs" : "wars";
-  const tabsHTML = `<div class="adm-tabs"><button class="btn small ${tab === "wars" ? "wax" : "wood"}" data-act="admtab" data-v="wars">All Wars</button><button class="btn small ${tab === "notifs" ? "wax" : "wood"}" data-act="admtab" data-v="notifs">Notifications</button></div>`;
+  const tab = (sheet && sheet.tab) === "notifs" ? "notifs" : (sheet && sheet.tab) === "practice" ? "practice" : "wars";
+  const tabsHTML = `<div class="adm-tabs"><button class="btn small ${tab === "wars" ? "wax" : "wood"}" data-act="admtab" data-v="wars">All Wars</button><button class="btn small ${tab === "notifs" ? "wax" : "wood"}" data-act="admtab" data-v="notifs">Notifications</button><button class="btn small ${tab === "practice" ? "wax" : "wood"}" data-act="admtab" data-v="practice">Practice</button></div>`;
 
   if (tab === "notifs") {
-    return head(null, "Admin Portal", "Notification & Announcement Manager") + `<div class="body adm-body">
+    return head(null, "Admin Portal", "Notification Manager") + `<div class="body adm-body">
       ${tabsHTML}
       ${admNotifsTab(ds, adm)}
-      <div class="row"><button class="btn small" data-act="open" data-v="wars">← Back to Manage Wars</button></div>
+      <div class="row"><button class="btn small" data-act="menuback">← Back</button></div>
+    </div>`;
+  }
+  if (tab === "practice") {
+    return head(null, "Admin Portal", "Practice & testing tools") + `<div class="body adm-body">
+      ${tabsHTML}
+      ${admPracticeTab()}
+      <div class="row"><button class="btn small" data-act="menuback">← Back</button></div>
     </div>`;
   }
 
@@ -305,6 +354,6 @@ function adminSheet() {
         <button class="btn small wood" data-act="admwar" data-v="${esc(w.id)}">Inspect</button>
       </div>`).join("")}
     </div>
-    <div class="row"><button class="btn small" data-act="open" data-v="wars">← Back to Manage Wars</button></div>
+    <div class="row"><button class="btn small" data-act="menuback">← Back</button></div>
   </div>`;
 }

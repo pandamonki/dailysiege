@@ -11,10 +11,14 @@ const A = {
   battle: () => { if (isLive() && (LIVE.readOnly || !S)) return; sheet = null; startBattle(); }, // in the friends game this is a rehearsal: my orders against what I know of my rivals
   titlemenu: () => { menuOrigin = "title"; sheet = { type: "title", tab: "menu" }; },
   titleback: () => { sheet = { type: "title" }; },
-  menuback: () => { if (menuOrigin === "title") sheet = { type: "title", tab: "menu" }; else open("menu"); },
-  testmenu: () => { sheet = { type: "title", tab: "test" }; },
-  testgo: () => { PRACTICE_PICKED = true; if (gameMode !== "practice") setMode("practice"); sheet = null; render(); },
-  testnext: () => { if (gameMode !== "practice") setMode("practice"); A.nextday(); sheet = null; render(); },
+  menuback: () => {
+    if (typeof sheetStack !== "undefined" && sheetStack.length) { sheet = sheetStack.pop(); render(false); return; }
+    if (sheet && ["rival", "bcheck"].includes(sheet.type)) { close(); return; }
+    if (menuOrigin === "title") sheet = { type: "title", tab: "menu" }; else open("menu");
+  },
+  testmenu: () => { if (window.DS && DS.user && (!DS.isAdmin || !DS.isAdmin())) { toast("Practice mode is restricted to admins."); return; } sheet = { type: "admin", tab: "practice" }; },
+  testgo: () => { if (window.DS && DS.user && (!DS.isAdmin || !DS.isAdmin())) { toast("Practice mode is restricted to admins."); return; } PRACTICE_PICKED = true; if (gameMode !== "practice") setMode("practice"); sheet = null; render(); },
+  testnext: () => { if (window.DS && DS.user && (!DS.isAdmin || !DS.isAdmin())) { toast("Practice mode is restricted to admins."); return; } if (gameMode !== "practice") setMode("practice"); A.nextday(); sheet = null; render(); },
   playgo: () => { if (LIVE.db && LIVE.uid && LIVE.players && LIVE.players[LIVE.uid] && LIVE.config) { if (gameMode !== "friends") setMode("friends"); if (isLive() || inLobby()) { menuOrigin = "menu"; sheet = null; render(); return; } } open("game"); },
   copyinvite: () => { const u = GAME_URL(); const fb = () => toast("Copy this link: " + u); try { navigator.clipboard.writeText(u).then(() => toast("Invite link copied."), fb); } catch (e) { fb(); } },
   copycode: () => { const c = GAME_CODE(); if (!c) return; const fb = () => toast("War code: " + c); try { navigator.clipboard.writeText(c).then(() => toast("War code copied: " + c), fb); } catch (e) { fb(); } },
@@ -416,25 +420,25 @@ const A = {
       if (ok && sheet && sheet.type === "admin") { sheet = { type: "admin" }; render(); }
     }
   },
-  admtavernpush: async () => {
-    if (!sheet || sheet.type !== "admin") return;
-    if (!sheet.pushArm) { sheet.pushArm = true; return; }
-    sheet.pushArm = false;
-    if (window.DS && DS.adminBroadcastPush) {
-      await DS.adminBroadcastPush({
-        title: "Jared's Tavern is now open!",
-        body: "Come have a drink, place some bets and hire some questionable company (mercenaries...)",
-        tag: "tavern-open",
-      });
-    }
-  },
   admtab: v => {
-    sheet = { type: "admin", tab: v === "notifs" ? "notifs" : "wars" };
-    if (v === "notifs" && window.DS && DS.adminLoadAnnouncements) DS.adminLoadAnnouncements();
+    const t = v === "notifs" ? "notifs" : v === "practice" ? "practice" : "wars";
+    sheet = { type: "admin", tab: t };
+    if (t === "notifs" && window.DS && DS.adminLoadAnnouncements) DS.adminLoadAnnouncements();
+  },
+  admnewann: () => {
+    if (typeof resetAdmDraft === "function") resetAdmDraft();
+    if (sheet && sheet.type === "admin") sheet.annCompose = true;
+    render(false);
+    const b = document.querySelector("#paper .body"); if (b) b.scrollTop = 0;
+  },
+  admbacknotifs: () => {
+    if (typeof resetAdmDraft === "function") resetAdmDraft();
+    if (sheet && sheet.type === "admin") sheet.annCompose = false;
+    render(false);
   },
   admrefreshanns: () => { if (window.DS && DS.adminLoadAnnouncements) DS.adminLoadAnnouncements(); },
   admclearimg: () => { if (typeof ADM_DRAFT === "object") { ADM_DRAFT.image = ""; render(); } },
-  admcancelann: () => { if (typeof resetAdmDraft === "function") resetAdmDraft(); render(); },
+  admcancelann: () => { if (typeof resetAdmDraft === "function") resetAdmDraft(); if (sheet && sheet.type === "admin") sheet.annCompose = false; render(false); },
   admfilter: v => { if (sheet && sheet.type === "admin") sheet.annFilter = v || "all"; },
   admeditann: v => {
     const a = ((window.DS && DS.admin && DS.admin.anns) || []).find(x => x.id === v);
@@ -445,9 +449,11 @@ const A = {
       pinned: !!a.pinned, ctaTarget: a.ctaTarget || "", ctaLabel: a.ctaLabel || "",
       publishAt: typeof toLocalInput === "function" ? toLocalInput(a.publishAt) : "",
       expiresAt: typeof toLocalInput === "function" ? toLocalInput(a.expiresAt) : "",
-      sendPush: !!a.pendingPush, pushTitle: "", pushBody: a.pushBody || "", reannounce: false,
+      sendPush: !!a.pendingPush, pushBody: a.pushBody || "", reannounce: false,
     });
-    render();
+    if (sheet && sheet.type === "admin") sheet.annCompose = true;
+    render(false);
+    const b = document.querySelector("#paper .body"); if (b) b.scrollTop = 0;
   },
   admdupann: v => {
     const a = ((window.DS && DS.admin && DS.admin.anns) || []).find(x => x.id === v);
@@ -456,10 +462,12 @@ const A = {
       id: "", title: (a.title || "") + " (Copy)", sub: a.sub || "", body: a.body || "", image: a.image || "",
       category: a.category || "announcement", showPopup: a.showPopup !== false, inPatchNotes: a.inPatchNotes !== false,
       pinned: !!a.pinned, ctaTarget: a.ctaTarget || "", ctaLabel: a.ctaLabel || "",
-      publishAt: "", expiresAt: "", sendPush: false, pushTitle: "", pushBody: a.pushBody || "", reannounce: false,
+      publishAt: "", expiresAt: "", sendPush: false, pushBody: a.pushBody || "", reannounce: false,
     });
+    if (sheet && sheet.type === "admin") sheet.annCompose = true;
     toast("Copied into editor as a new draft.");
-    render();
+    render(false);
+    const b = document.querySelector("#paper .body"); if (b) b.scrollTop = 0;
   },
   admpreviewann: v => {
     if (v) {
@@ -483,7 +491,7 @@ const A = {
       expiresAt: parseLocal(ADM_DRAFT.expiresAt),
     });
     const res = await DS.adminSaveAnnouncement(payload);
-    if (res && typeof resetAdmDraft === "function") { resetAdmDraft(); render(); }
+    if (res && typeof resetAdmDraft === "function") { resetAdmDraft(); if (sheet && sheet.type === "admin") sheet.annCompose = false; render(false); }
   },
   admtoggleann: async v => {
     const a = ((window.DS && DS.admin && DS.admin.anns) || []).find(x => x.id === v);
@@ -515,6 +523,34 @@ const A = {
     if (sheet.pushAnnArm !== v) { sheet.pushAnnArm = v; sheet.delAnnArm = null; return; }
     sheet.pushAnnArm = null;
     if (window.DS && DS.adminSendAnnouncementPush) await DS.adminSendAnnouncementPush(v);
+  },
+  allytoggleplans: () => {
+    if (!S) return;
+    S.useAllyPlans = S.useAllyPlans === false ? true : false;
+    toast(S.useAllyPlans ? "Allies' shared plans will be used in Rehearse." : "Allies' shared plans paused for Rehearse.");
+  },
+  allyshareplan: async () => {
+    if (!window.DS || !DS.allianceBoard || !isLive()) return;
+    const snap = mySnapshot();
+    const safe = Object.assign({}, snap, { pbetray: {}, betrayAll: false, breaks: [], offers: {}, replies: {}, terms: {}, bids: {}, bets: {} });
+    const units = (safe.pieces || []).filter(p => p.kind === "unit").length;
+    const summary = `${CLASSES[safe.cls] ? CLASSES[safe.cls].name : safe.cls} · ${units} soldier${units === 1 ? "" : "s"} · ${safe.front || "assault"}`;
+    const r = await DS.allianceBoard({ action: "sharePlan", plan: safe, summary });
+    if (r && r.ok) toast("Battle plan shared with your allies for Rehearse.");
+  },
+  allypostnote: async () => {
+    if (!window.DS || !DS.allianceBoard || !isLive()) return;
+    const inp = document.getElementById("ally-note-in");
+    const text = (inp ? inp.value : "").trim();
+    if (!text) { toast("Write a message first."); return; }
+    if (inp) inp.blur();
+    const r = await DS.allianceBoard({ action: "postNote", text });
+    if (r && r.ok) { if (inp) inp.value = ""; toast("Posted to Alliance Notice Board."); }
+  },
+  allydelpost: async v => {
+    if (!window.DS || !DS.allianceBoard || !v) return;
+    const r = await DS.allianceBoard({ action: "deletePost", postId: v });
+    if (r && r.ok) toast("Removed from Alliance Notice Board.");
   },
 };
 function selectPlan() { const el = document.getElementById("plan"); if (!el) return; const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Plan selected. Copy it from here."); }

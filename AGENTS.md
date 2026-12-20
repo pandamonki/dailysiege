@@ -2,13 +2,12 @@
 
 Daily Siege is an asynchronous 7-day multiplayer siege game built with plain HTML, CSS, and classic JavaScript scripts, plus Firebase Auth, Firestore, and Cloud Functions.
 
-## Game status: in testing, not live
+## Game status: live
 
-The game is **not live yet**. It is still being tested, so there are no real players or wars to protect.
+The game is **live** with active wars and real players.
 
-- **Do not date-gate new features or rule changes.** Add no new `*_FROM` date flags, version flags, or compatibility branches for old saves or replays. Change the rules directly and replace the old behaviour.
-- Old saved battles, plans, and hero builds may break or be reset. Do not write migrations for them.
-- Remove old gates and legacy paths when a change makes them redundant, rather than adding to them.
+- **Protect active wars and saved battles.** Keep Firestore schemas additive and backward-compatible so live players and ongoing wars never break mid-week.
+- **Run full regression and performance checks before merging** (`node --test test/*.test.mjs`, `npm run lint`, `npm run build`, `npm run walkthrough`, and `npm run test:rules` when Firestore rules change).
 
 ## How to talk to the user
 

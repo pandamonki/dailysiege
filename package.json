@@ -24,6 +24,8 @@
     "test:war": "npm run build && npm run functions:sync && firebase emulators:exec --project demo-dailysiege \"node --test emulator-tests/war.spec.mjs\"",
     "selftest:browsers": "node tools/selftest-browsers.mjs",
     "balance": "node tools/balance.mjs",
+    "bench": "node tools/bench-sim.mjs",
+    "perf:browser": "node tools/perf-browser.mjs",
     "lint": "eslint ."
   },
   "devDependencies": {

@@ -237,15 +237,29 @@ function victoryHeroesHTML(R, win) {
   const corpses = p => [...new Set(bets.filter(h => h.pid === p).map(h => h.other))].map(v => `<span class="vcorpse" title="Betrayed">${img(v, "vbody")}${DAGGER_SVG}</span>`).join("");
   const par = {}, f = x => (par[x] == null || par[x] === x ? (par[x] = x) : (par[x] = f(par[x]))); (R.pacts0 || []).filter(k => !feud.has(k)).forEach(k => { const [a, b] = k.split("|"); par[f(a)] = f(b); });
   const fallen = R.order.filter(p => !stand.includes(p) && !victims.includes(p) && stand.some(q => f(q) === f(p)) && res(p).cls);
-  const many = stand.length + fallen.length > 1;
-  return `<div class="vheroes${many ? " many" : ""}${victims.length ? " bodies" : ""}">${stand.map(p => `<span class="vh">${img(p, "vhero dance")}${corpses(p)}</span>`).join("")}${fallen.map(p => `<span class="vh ghost" title="Fallen ally, still with you">${img(p, "vhero vghost")}${GHOST_TAIL}</span>`).join("")}</div>`;
+  const allies = [
+    ...stand.filter(p => p !== win.pid).map(p => ({ pid: p, ghost: false })),
+    ...fallen.map(p => ({ pid: p, ghost: true })),
+  ];
+  const many = allies.length > 0;
+  const allySpan = (a, side) => a.ghost
+    ? `<span class="vh vally ${side} ghost" title="Fallen ally, still with you">${img(a.pid, "vhero vghost")}${GHOST_TAIL}</span>`
+    : `<span class="vh vally ${side}">${img(a.pid, "vhero dance")}${corpses(a.pid)}</span>`;
+  const champSpan = `<span class="vh vchamp">${img(win.pid, "vhero dance")}${corpses(win.pid)}</span>`;
+  if (!many) return `<div class="vheroes${victims.length ? " bodies" : ""}">${champSpan}</div>`;
+  // Alliance win podium: winning player in the centre, allies flanking on left and right, slightly smaller and further behind
+  const left = [], right = [];
+  allies.forEach((a, i) => (i % 2 === 0 ? left : right).push(allySpan(a, i % 2 === 0 ? "vleft" : "vright")));
+  return `<div class="vheroes many podium${victims.length ? " bodies" : ""}">${left.join("")}${champSpan}${right.join("")}</div>`;
 }
 function victoryCeremony(R, done) {
   const win = (R.results || []).slice().sort((a, b) => a.place - b.place)[0]; if (!win) { done(); return; }
   const N = p => (R.names && R.names[p]) || (R.results.find(r => r.pid === p) || {}).name || "Someone", you = win.pid === R.me;
   const el = document.createElement("div"); el.className = "victory";
   const A = R.awards, aw = A ? [["🏆", "MVP", A.mvp.pid, `${A.mvp.pts} points`], ["⚔", "Most Hero Kills", A.hkills.pid, `${A.hkills.n} hero kill${A.hkills.n === 1 ? "" : "s"}`], ["☠", "Most Unit Kills", A.ukills.pid, `${A.ukills.n} unit kill${A.ukills.n === 1 ? "" : "s"}`], ["🥉", "Bronze Spoils", A.spoils.pid, `${A.spoils.g}g looted`]] : [];
-  el.innerHTML = `<canvas class="confetti"></canvas><div class="vbox"><div class="vt">${R.team ? "Victory, together!" : you ? "VICTORY!" : esc(N(win.pid)) + " wins!"}</div>${(() => { const tv = tauntOf(R, win.pid, "tv"); return tv ? `<div class="vbubble">${esc(tv)}</div>` : ""; })()}${victoryHeroesHTML(R, win)}<div class="vs">${R.team && R.team.length > 1 ? R.team.map(p => esc(N(p))).join(" · ") : `${esc(N(win.pid))} · ${esc(clsName(win.cls))}`}</div>
+  const heroesMarkup = victoryHeroesHTML(R, win);
+  const isTeamWin = !!(R.team && R.team.length > 1) || heroesMarkup.includes("podium");
+  el.innerHTML = `<canvas class="confetti"></canvas><div class="vbox"><div class="vt">${isTeamWin ? "Victory, together!" : you ? "VICTORY!" : esc(N(win.pid)) + " wins!"}</div>${(() => { const tv = tauntOf(R, win.pid, "tv"); return tv ? `<div class="vbubble">${esc(tv)}</div>` : ""; })()}${heroesMarkup}<div class="vs">${R.team && R.team.length > 1 ? R.team.map(p => esc(N(p))).join(" · ") : `${esc(N(win.pid))} · ${esc(clsName(win.cls))}`}</div>
     <div class="vawards">${aw.map(([g, t, p, d]) => `<div><span>${g}</span><b>${t}</b><small>${esc(N(p))}<br>${d}</small></div>`).join("")}</div><button class="btn wax" id="vgo">Continue →</button></div>`;
   document.body.appendChild(el); sting("win");
   const cv = el.querySelector("canvas"), c = cv.getContext && cv.getContext("2d"); let alive = true;

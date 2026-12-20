@@ -252,7 +252,7 @@ function liveChanged() {
         refreshLiveWorld(); sanitizePlace(); ensureDaySnap(rolled || S.day !== before); if (S.day !== before) queueSave(true);
       } }
     const newest = unseenBattle();
-    if (newest && mode === "plan" && (!sheet || AUTO_POPS.includes(sheet.type)) && LIVE.stateLoaded) { yieldToReport(); openCurtainFor(newest); return; }
+    if (newest && mode === "plan" && (!sheet || AUTO_POPS.includes(sheet.type)) && LIVE.stateLoaded) { yieldToReport(); openReportFor(newest); return; }
   }
   render();
 }

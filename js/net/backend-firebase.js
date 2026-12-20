@@ -268,9 +268,10 @@
     on(me.collection("orders").where(byDay, ">=", since), q => { g.orders = {}; q.forEach(d => { g.orders[d.id] = d.data(); }); });
     on(gr.collection("battles").where(byDay, ">=", since), q => { g.battles = {}; q.forEach(d => { g.battles[d.id] = d.data(); }); });
     const seat = g.seat || DS.user.uid;
-    g.dipMine = {}; g.dipPub = {};
+    g.dipMine = {}; g.dipPub = {}; g.allyBoard = {};
     on(gr.collection("diplomacy").where("visibleTo", "array-contains", seat), q => { g.dipMine = {}; q.forEach(d => { g.dipMine[d.id] = Object.assign({ id: d.id }, d.data()); }); });
     on(gr.collection("diplomacy").where("public", "==", true), q => { g.dipPub = {}; q.forEach(d => { g.dipPub[d.id] = Object.assign({ id: d.id }, d.data()); }); });
+    on(gr.collection("allianceBoard").where("visibleTo", "array-contains", seat), q => { g.allyBoard = {}; q.forEach(d => { g.allyBoard[d.id] = Object.assign({ id: d.id }, d.data()); }); });
   }
 
   // ---------- what the game sees ----------
@@ -311,7 +312,8 @@
       { const war = curWar(), day = g.game && g.game.planDay, merged = Object.assign({}, g.dipPub || {}, g.dipMine || {});
         const cur = Object.values(merged).filter(d => (d.war || 1) === war && (!day || d.day === day));
         LIVE.diplomacy = copy(cur);
-        LIVE.livePacts = day ? { [day]: copy(cur.filter(d => d.type === "pact").map(d => ({ members: d.members || [], transfers: d.transfers || [] }))) } : {}; }
+        LIVE.livePacts = day ? { [day]: copy(cur.filter(d => d.type === "pact").map(d => ({ members: d.members || [], transfers: d.transfers || [] }))) } : {};
+        LIVE.allianceBoard = copy(Object.values(g.allyBoard || {}).filter(d => (d.war || 1) === war).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))); }
       { const pw = curWar() - 1, pb = warBattles(g, pw); LIVE.prevWar = pw >= 1 && Object.keys(pb).length ? { war: pw, battles: pb } : null; } // the war that just ended, for its ceremony and highlights
       g.plCbs.forEach(f => f(pl)); g.btCbs.forEach(f => f(bt)); g.cfgCbs.forEach(f => f(cfg));
       if (DS.autoEnter && cfg) { DS.autoEnter = false; setTimeout(() => { try { if (typeof A === "object" && A.playgo) { A.playgo(); render(); } } catch (e) {} }, 60); } };
@@ -516,6 +518,13 @@
     DS.busy = "dip"; redraw();
     try { return await callServer("diplomacyAction", Object.assign({ gameId: G.id }, payload)); }
     catch (e) { say((e && e.message) || "Couldn't update alliance right now."); return null; }
+    finally { DS.busy = null; redraw(); }
+  };
+  DS.allianceBoard = async payload => {
+    if (!G || !G.id || DS.busy) return null;
+    DS.busy = "aboard"; redraw();
+    try { return await callServer("allianceBoardAction", Object.assign({ gameId: G.id }, payload)); }
+    catch (e) { say((e && e.message) || "Couldn't update alliance board right now."); return null; }
     finally { DS.busy = null; redraw(); }
   };
   // a device that replays a battle differently from the official result tells the host, so it can be looked into
