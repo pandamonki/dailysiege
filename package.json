@@ -25,6 +25,7 @@
     "selftest:browsers": "node tools/selftest-browsers.mjs",
     "balance": "node tools/balance.mjs",
     "bench": "node tools/bench-sim.mjs",
+    "audit": "node tools/sim-audit.mjs",
     "perf:browser": "node tools/perf-browser.mjs",
     "lint": "eslint ."
   },
