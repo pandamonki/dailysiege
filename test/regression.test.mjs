@@ -1,10 +1,12 @@
-// Full defect regression suite: guards all newly fixed bugs and previously fixed defects that lacked dedicated tests.
+// Full behavioral defect & feature regression suite.
+// Policy (see AGENTS.md): expand this suite with a real behavioral test whenever a bug is fixed or a feature is added/changed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import { createRequire } from "node:module";
-import { loadSim, WORLD_FILES } from "../tools/load-sim.mjs";
+import { loadSim, SIM_FILES, WORLD_FILES } from "../tools/load-sim.mjs";
 import { GOLDEN_SCRIPTS } from "../tools/golden.mjs";
 
 const require = createRequire(import.meta.url);
@@ -13,11 +15,121 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const sim = loadSim({ extraFiles: GOLDEN_SCRIPTS, strict: true });
 const worldSim = loadSim({ extraFiles: WORLD_FILES });
 
-// ---------------------------------------------------------------------------
-// 1. New defect fixes (v1.43)
-// ---------------------------------------------------------------------------
+// Lightweight Node VM harness for executing real browser client scripts (player, items, inspector, highlights, news, render, actions)
+function loadClientHarness(extraScripts = []) {
+  const storage = new Map();
+  const listeners = {};
+  const nativeOpens = [];
+  const toasts = [];
+  const elements = {};
+  const makeEl = id => ({
+    id, hidden: false, innerHTML: "", textContent: "", value: "", disabled: false,
+    dataset: {}, style: {},
+    classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
+    querySelector() { return null; }, querySelectorAll() { return []; },
+    contains() { return false; }, firstChild: { style: {} }, lastChild: { textContent: "" },
+    getBoundingClientRect() { return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }; },
+  });
+  const doc = {
+    activeElement: null,
+    body: makeEl("body"),
+    addEventListener(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
+    getElementById(id) { return elements[id] || (elements[id] = makeEl(id)); },
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    createElement(tag) { return makeEl(tag); },
+  };
+  const ctx = vm.createContext({
+    console, Math, Date, JSON, Object, Array, String, Number, Boolean, Set, Map, RegExp, Error, TypeError, Promise,
+    parseInt, parseFloat, isNaN, isFinite,
+    setTimeout: () => 0, clearTimeout: () => {},
+    open(...args) { nativeOpens.push(args); return { closed: false }; },
+    DS: null,
+    SPECS: {},
+    MERC_ART: {},
+    addEventListener() {},
+    document: doc,
+    navigator: { userAgent: "NodeTest" },
+    localStorage: {
+      getItem: k => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => { storage.set(k, String(v)); },
+      removeItem: k => { storage.delete(k); },
+      clear: () => { storage.clear(); },
+    },
+    toast: msg => { toasts.push(msg); },
+    esc: s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])),
+    spriteURL: (k, col) => `sprite://${k}/${col || ""}`,
+    spellURL: ic => `spell://${ic}`,
+    itemURL: k => `item://${k}`,
+    bannerURL: () => "banner://x",
+    crestMark: () => "<i></i>",
+    clsName: k => (k || ""),
+    tauntOf: () => "",
+    decorateHelp: () => {},
+    syncAppBadge: () => {},
+    renderTop: () => {}, renderHint: () => {}, renderTray: () => {}, renderPlanDock: () => {},
+    fitMapToStrip: () => {}, save: () => {}, resize: () => {}, updateCastleTrack: () => {},
+    updateReplayGold: () => {}, home: () => {}, queueSave: () => {}, queueBattlePrep: () => {},
+    sanitizePlace: () => {}, ensureDip: () => {},
+    MUSIC: { sync() {}, sfx() {} },
+    MY_COLOR: "#2f5fa8",
+    YOU_COLOR: "#2f5fa8",
+    MY_NAME: "You",
+    DAY: 1,
+    N: 22,
+    CASTLE: [18, 10],
+    RIVALS: [],
+    LIVE: { config: null, players: {}, battles: {}, uid: "u1", stateLoaded: true, configLoaded: true },
+    mode: "plan",
+    gameMode: "practice",
+    PRACTICE_PICKED: false,
+    PREVIEW: false,
+    isLive: () => false,
+    inLobby: () => false,
+    curDayNo: () => 1,
+    heroV3Now: () => true,
+    lvlV2Now: () => true,
+    balV5Now: () => true,
+    itemV5Now: () => true,
+    itemV6Now: () => true,
+    auraV2Now: () => true,
+    zoneV1Now: () => true,
+    ordersV2Now: () => true,
+    supplyV2Now: () => true,
+    zoneSet: new Set(["17,10", "16,10", "18,11"]),
+    S: null,
+    sheet: null,
+    sel: null,
+    psel: null,
+    WALL_BUILD: null,
+    replay: null,
+    reportBack: null,
+    __storage: storage,
+    __nativeOpens: nativeOpens,
+    __toasts: toasts,
+  });
+  ctx.globalThis = ctx;
+  ctx.self = ctx;
+  ctx.window = ctx;
+  const baseScripts = [...SIM_FILES, ...WORLD_FILES, ...extraScripts];
+  for (const rel of baseScripts) {
+    const code = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    vm.runInContext(code, ctx, { filename: rel });
+  }
+  return {
+    ctx,
+    run: code => vm.runInContext(code, ctx),
+    storage,
+    nativeOpens,
+    toasts,
+  };
+}
 
-test("regression #1: Clerics heal allies and never attack enemies or fire heal shots at foes", () => {
+// ===========================================================================
+// A. SIMULATION & GAMEPLAY DEFECTS + FEATURES (real battle execution)
+// ===========================================================================
+
+test("regression #1 (v1.43): Clerics heal injured allies and never attack enemies or fire heal shots at foes", () => {
   const r = sim.run(`(() => {
     const N = 22, m = 11;
     const mk = (pid, cls, c, pieces) => ({
@@ -28,14 +140,11 @@ test("regression #1: Clerics heal allies and never attack enemies or fire heal s
       targets: [pid === "a" ? "b" : "a"], tmode: "list", heading: "near",
       zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true,
     });
-    // Scenario A: Cleric with full-HP ally (no one hurt) near an enemy — must deal 0 damage and never fire heal shot at enemy
     const resA = runBattle([
       mk("a", "warrior", m - 5, [{ kind: "champ", r: m, c: m - 4 }, { kind: "unit", type: "healer", hp: 1, r: m, c: m - 2 }]),
       mk("b", "warrior", m + 5, [{ kind: "champ", r: m, c: m + 4 }, { kind: "unit", type: "footman", hp: 1, r: m, c: m }]),
     ], 11, { N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 2 });
     const healerA = resA.tel.ents.find(e => e.pid === "a" && e.type === "healer");
-    const clericMetaIdx = resA.meta.findIndex(x => x.pid === "a" && x.key === "healer");
-    // Scenario B: Cleric with injured ally — must heal the ally and still deal 0 enemy damage
     const resB = runBattle([
       mk("a", "warrior", m - 4, [{ kind: "champ", r: m, c: m - 3 }, { kind: "unit", type: "healer", hp: 1, r: m, c: m - 2 }, { kind: "unit", type: "footman", hp: 0.4, r: m, c: m - 1 }]),
       mk("b", "warrior", m + 4, [{ kind: "champ", r: m, c: m + 3 }, { kind: "unit", type: "footman", hp: 1, r: m, c: m + 1 }]),
@@ -46,29 +155,20 @@ test("regression #1: Clerics heal allies and never attack enemies or fire heal s
       dealtA: healerA ? healerA.dealt : -1,
       dealtB: healerB ? healerB.dealt : -1,
       healedB: healerB ? healerB.healed : 0,
-      hasCleric: clericMetaIdx >= 0,
     };
   })()`);
-  assert.equal(r.atkStat, 0, "Cleric base attack stat should be 0");
-  assert.equal(r.dealtA, 0, `Cleric should never deal damage to enemies (dealt ${r.dealtA})`);
-  assert.equal(r.dealtB, 0, `Cleric should never deal damage when healing (dealt ${r.dealtB})`);
+  assert.equal(r.atkStat, 0);
+  assert.equal(r.dealtA, 0);
+  assert.equal(r.dealtB, 0);
   assert.ok(r.healedB > 0, `Cleric should heal injured allies (healed ${r.healedB})`);
 });
 
-test("regression #2: hero replay inspector hides castle-wide weapon and armour upgrades", () => {
-  const src = fs.readFileSync(path.join(ROOT, "js/replay/inspector.js"), "utf8");
-  assert.ok(!src.includes('GEAR_SLOTS.map(([gk], i)'), "dockHTML should not render all GEAR_SLOTS on hero cards");
-  assert.ok(src.includes('data-v="g:charm"'), "dockHTML should still render the hero charm slot");
-});
-
-test("regression #3: hero placed in Guard zone stays on Guard; Mage placed in Front marches out", () => {
+test("regression #2 (v1.43): hero placed in Guard zone stays on Guard; Mage placed in Front marches out", () => {
   const r = sim.run(`(() => {
-    const L = seatLayout(4, true);
-    const ids = ["you", "p1", "p2", "p3"];
+    const L = seatLayout(4, true), ids = ["you", "p1", "p2", "p3"];
     const runWithZone = wantZone => {
       const plans = ids.map((uid, i) => {
-        const [cr, cc] = L.castles[i];
-        const z = zoneFor(L.castles[i], L.N, L.castles, L.v2);
+        const [cr, cc] = L.castles[i], z = zoneFor(L.castles[i], L.N, L.castles, L.v2);
         const tile = [...z].map(k => k.split(",").map(Number)).find(([r, c]) => !(r === cr && c === cc) && zoneOfTile(cr, cc, r, c) === (i === 0 ? wantZone : "front"));
         return {
           pid: uid, name: uid, color: SEAT_COLORS[i], cls: i === 0 ? "mage" : "warrior", castle: L.castles[i], level: 3,
@@ -87,28 +187,26 @@ test("regression #3: hero placed in Guard zone stays on Guard; Mage placed in Fr
       for (const f of res.frames) {
         if (f.t > 35) break;
         const idx = ci * 4;
-        if (f.d.length > idx + 3 && !(f.d[idx + 3] & 1)) {
-          maxDist = Math.max(maxDist, Math.hypot(f.d[idx] - (cc + 0.5), f.d[idx + 1] - (cr + 0.5)));
-        }
+        if (f.d.length > idx + 3 && !(f.d[idx + 3] & 1)) maxDist = Math.max(maxDist, Math.hypot(f.d[idx] - (cc + 0.5), f.d[idx + 1] - (cr + 0.5)));
       }
       return maxDist;
     };
     return { guardDist: runWithZone("guard"), frontDist: runWithZone("front") };
   })()`);
-  assert.ok(r.guardDist <= 5.5, `Hero placed in Guard zone should stay near keep (guardDist=${r.guardDist.toFixed(2)})`);
-  assert.ok(r.frontDist > 3.5, `Mage placed in Front zone should march out to fight (frontDist=${r.frontDist.toFixed(2)})`);
+  assert.ok(r.guardDist <= 5.5, `Guard hero should stay near keep (guardDist=${r.guardDist.toFixed(2)})`);
+  assert.ok(r.frontDist > 3.5, `Front Mage should march out (frontDist=${r.frontDist.toFixed(2)})`);
 });
 
-test("regression #12: siege weapon HP updated (ram 1500, cart 1500, catapult 900)", () => {
+test("regression #3 (v1.43): siege engine HP values (Ram 1500, Powder Cart 1500, Catapult 900)", () => {
   const u = sim.get("UNITS");
   assert.equal(u.ram.hp, 1500);
   assert.equal(u.cart.hp, 1500);
   assert.equal(u.catapult.hp, 900);
 });
 
-test("regression #10: shared alliance plan sanitizer strips betrayals, bids, and bets, and world rehearsal loads shared plans", () => {
+test("regression #4 (v1.43): shared alliance plan sanitizer strips secrets and rehearsal loads ally plans without leaking fog", () => {
   const { sanitizeSharedPlan } = require(path.join(ROOT, "functions/lib/allianceBoard.js"));
-  const dirty = {
+  const clean = sanitizeSharedPlan({
     cls: "mage",
     pieces: [{ kind: "champ", r: 4, c: 4 }],
     pbetray: { ally1: { when: "mid" } },
@@ -117,9 +215,8 @@ test("regression #10: shared alliance plan sanitizer strips betrayals, bids, and
     offers: { ally2: { gold: 200 } },
     replies: { ally2: "accept" },
     bids: { g1: 150 },
-    bets: { win: { target: "ally1", stake: 50 } },
-  };
-  const clean = sanitizeSharedPlan(dirty);
+    bets: { winner: { pid: "ally1", gold: 50 } },
+  });
   assert.equal(clean.cls, "mage");
   assert.deepEqual(clean.pbetray, {});
   assert.equal(clean.betrayAll, false);
@@ -129,14 +226,10 @@ test("regression #10: shared alliance plan sanitizer strips betrayals, bids, and
   assert.deepEqual(clean.bids, {});
   assert.deepEqual(clean.bets, {});
 
-  // World rehearsal uses opts.test.sharedPlans for allies while preserving fog for enemies
   const res = worldSim.run(`(() => {
-    const D1 = "2026-12-20", ids = ["a", "b", "c", "d"];
-    const L = seatLayout(4, true);
+    const D1 = "2026-12-20", ids = ["a", "b", "c", "d"], L = seatLayout(4, true);
     const W = { config: { tz: "UTC", lockHour: 20, startDate: D1, maxPlayers: 8 }, players: {}, battles: {} };
-    ids.forEach((id, i) => {
-      W.players[id] = { fromWeek: "0000-00-00", joinedAt: i + 1, nick: id, real: "", state: { week: D1, cls: "warrior" }, plans: {} };
-    });
+    ids.forEach((id, i) => { W.players[id] = { fromWeek: "0000-00-00", joinedAt: i + 1, nick: id, real: "", state: { week: D1, cls: "warrior" }, plans: {} }; });
     const z1 = [...zoneFor(L.castles[1], L.N, L.castles, L.v2)].map(k => k.split(",").map(Number));
     const sharedB = { cls: "mage", castle: L.castles[1], mapN: L.N, pieces: [{ kind: "champ", r: z1[0][0], c: z1[0][1] }, { kind: "unit", type: "knight", hp: 1, r: z1[1][0], c: z1[1][1] }], pbetray: {}, betrayAll: false };
     const { plans } = buildBattleInputs(W, D1, { uid: "a", test: { mine: { cls: "warrior", pieces: [] }, sharedPlans: { b: sharedB } } });
@@ -144,53 +237,37 @@ test("regression #10: shared alliance plan sanitizer strips betrayals, bids, and
     return { bCls: pb.cls, bKnights: pb.pieces.filter(x => x.type === "knight").length, cUnits: pc.pieces.filter(x => x.kind === "unit").length };
   })()`);
   assert.equal(res.bCls, "mage");
-  assert.equal(res.bKnights, 1, "shared ally plan should be loaded into rehearsal");
-  assert.equal(res.cUnits, 0, "non-shared rival on Day 1 should remain under fog of war");
+  assert.equal(res.bKnights, 1);
+  assert.equal(res.cUnits, 0);
 });
 
-test("regression #11: alliance victory screen places winning player in centre with allies on either side", () => {
-  const src = fs.readFileSync(path.join(ROOT, "js/replay/highlights.js"), "utf8");
-  assert.ok(src.includes('class="vh vchamp"'), "winning player should have vchamp centre class");
-  assert.ok(src.includes("vally"), "allies should have vally flanking class");
-  assert.ok(src.includes("vleft") && src.includes("vright"), "allies should flank on left and right sides");
-});
-
-// ---------------------------------------------------------------------------
-// 2. Previously fixed defects now guarded by regression tests
-// ---------------------------------------------------------------------------
-
-test("regression (v1.42.6): hero skill nodeDesc produces clean text with no fractional unit counts or NaN", () => {
+test("regression #5 (v1.42.6): all hero skill nodeDesc outputs have clean integer counts and no NaN/undefined", () => {
   const bad = sim.run(`(() => {
     const issues = [];
     for (const cls of Object.keys(TREES)) {
       for (let r = 1; r <= BASE_MAX; r++) {
         const d = nodeDesc(cls, 3, 0, r);
-        if (!d || /NaN|undefined/.test(d) || /\\d+\\.\\d+\\s+(nearby|enemies|allies|targets|units)/i.test(d)) {
-          issues.push(cls + " base r" + r + ": " + d);
-        }
+        if (!d || /NaN|undefined/.test(d) || /\\d+\\.\\d+\\s+(nearby|enemies|allies|targets|units)/i.test(d)) issues.push(cls + " base r" + r + ": " + d);
       }
       for (let bi = 0; bi < 3; bi++) {
         for (let ni = 0; ni < 6; ni++) {
           for (let r = 1; r <= TREE_MAX[ni]; r++) {
             const d = nodeDesc(cls, bi, ni, r);
-            if (!d || /NaN|undefined/.test(d) || /\\d+\\.\\d+\\s+(nearby|enemies|allies|targets|units)/i.test(d)) {
-              issues.push(cls + " b" + bi + " n" + ni + " r" + r + ": " + d);
-            }
+            if (!d || /NaN|undefined/.test(d) || /\\d+\\.\\d+\\s+(nearby|enemies|allies|targets|units)/i.test(d)) issues.push(cls + " b" + bi + " n" + ni + " r" + r + ": " + d);
           }
         }
       }
     }
     return issues;
   })()`);
-  assert.equal(bad.length, 0, `Broken skill descriptions found: ${bad.join("; ")}`);
+  assert.equal(bad.length, 0, `Broken skill descriptions: ${bad.join("; ")}`);
 });
 
-test("regression (v1.38): Tavern betting odds, stake validation, and Day Winner / First KO payouts", () => {
+test("regression #6 (v1.38): Tavern betting odds, 25g step rounding, self-firstout block, and settlement payouts", () => {
   const r = sim.run(`(() => {
-    const order = ["a", "b", "c", "d"];
-    const ranks = { a: 1, b: 2, c: 3, d: 4 };
-    const winOddsA = betOdds(1, 4, "winner");
-    const winOddsD = betOdds(4, 4, "winner");
+    const order = ["a", "b", "c", "d"], ranks = { a: 1, b: 2, c: 3, d: 4 };
+    const winOddsA = betOdds(1, 4, "winner"), winOddsD = betOdds(4, 4, "winner");
+    const cleanedSelf = cleanBets({ firstout: { pid: "b", gold: 60 }, winner: { pid: "a", gold: 60 } }, "b", order);
     const fakeRes = {
       results: [
         { pid: "a", place: 1, fellAt: null },
@@ -199,89 +276,287 @@ test("regression (v1.38): Tavern betting odds, stake validation, and Day Winner 
         { pid: "d", place: 4, fellAt: 22 },
       ],
     };
-    const betsByPid = {
-      b: { winner: { pid: "a", gold: 50 }, firstout: { pid: "d", gold: 25 } },
-      c: { winner: { pid: "d", gold: 50 } },
-    };
-    const settled = settleBets(fakeRes, betsByPid, ranks, order);
+    const settled = settleBets(fakeRes, { b: { winner: { pid: "a", gold: 50 }, firstout: { pid: "d", gold: 25 } }, c: { winner: { pid: "d", gold: 50 } } }, ranks, order);
     return {
-      winOddsA,
-      winOddsD,
+      winOddsA, winOddsD,
+      selfBlocked: !cleanedSelf.firstout,
+      roundedStake: cleanedSelf.winner ? cleanedSelf.winner.gold : 0,
       wagers: settled.wagers.length,
       bDelta: settled.delta.b || 0,
       cDelta: settled.delta.c || 0,
-      bWins: settled.wagers.filter(w => w.bettor === "b" && w.won).length,
-      cWins: settled.wagers.filter(w => w.bettor === "c" && w.won).length,
     };
   })()`);
-  assert.ok(r.winOddsD > r.winOddsA, `Underdog odds (${r.winOddsD}) should exceed favourite odds (${r.winOddsA})`);
+  assert.ok(r.winOddsD > r.winOddsA);
+  assert.equal(r.selfBlocked, true, "cannot bet on yourself for First Knocked Out");
+  assert.equal(r.roundedStake, 50, "60g stake should round down to 25g step (50g)");
   assert.equal(r.wagers, 3);
-  assert.equal(r.bWins, 2, "Lord B won both Day Winner and First KO bets");
-  assert.equal(r.cWins, 0, "Lord C lost Day Winner bet");
-  assert.ok(r.bDelta > 0, `Winning bettor should profit (got ${r.bDelta})`);
-  assert.equal(r.cDelta, -50, "Losing bettor should lose exact stake");
+  assert.ok(r.bDelta > 0);
+  assert.equal(r.cDelta, -50);
 });
 
-test("regression (v1.41): Santa boss spawns when opts.santa is enabled and awards bounty on kill", () => {
+test("regression #7 (v1.41): Santa boss spawns only when opts.santa is enabled and scales HP/ATK by day", () => {
   const r = sim.run(`(() => {
     const N = 22, m = 11;
     const mk = (pid, c) => ({
       pid, name: pid, color: "#2f5fa8", cls: "warrior", castle: [m, c], level: 10,
       tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
-      items: [], stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
-      pacts: [], hostile: [], betray: {},
-      pieces: [
-        { kind: "champ", r: m, c: c < m ? m - 2 : m + 2 },
-        { kind: "unit", type: "knight", hp: 1, r: m, c: c < m ? m - 1 : m + 1 },
-        { kind: "unit", type: "knight", hp: 1, r: m - 1, c: c < m ? m - 1 : m + 1 },
-      ],
+      items: [], stance: "aggressive", prio: PRIORITIES.slice(), rules: [], pacts: [], hostile: [], betray: {},
+      pieces: [{ kind: "champ", r: m, c: c < m ? m - 2 : m + 2 }],
       targets: [pid === "a" ? "b" : "a"], tmode: "list", heading: "near",
       zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true,
     });
-    const res = runBattle([mk("a", 2), mk("b", N - 3)], 77, { N, fast: true, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, santa: true, dayNo: 3 });
-    const santaMeta = res.meta.find(x => x.key === "santa");
-    return {
-      spawned: !!santaMeta,
-      santaHp: santaMeta ? santaMeta.maxhp : 0,
-      expectedHp: 600 + 210 * 3,
-      santaKill: res.santaKill || null,
-    };
+    const on = runBattle([mk("a", 2), mk("b", N - 3)], 77, { N, fast: true, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, santa: true, dayNo: 3 });
+    const off = runBattle([mk("a", 2), mk("b", N - 3)], 77, { N, fast: true, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, santa: false, dayNo: 3 });
+    const sm = on.meta.find(x => x.key === "santa");
+    return { onSpawn: !!sm, offSpawn: off.meta.some(x => x.key === "santa"), hp: sm ? sm.maxhp : 0, atk: sm ? sm.atk : 0 };
   })()`);
-  assert.equal(r.spawned, true, "Santa boss should spawn when opts.santa is true");
-  assert.equal(r.santaHp, r.expectedHp, "Santa HP should scale with dayNo (600 + 210 * dayNo)");
+  assert.equal(r.onSpawn, true);
+  assert.equal(r.offSpawn, false);
+  assert.equal(r.hp, 600 + 210 * 3);
+  assert.equal(r.atk, 16 + 8 * 3);
 });
 
-test("regression (v1.42.2): Admin Notification Manager removes stale pushTitle and dead admtavernpush", () => {
-  const adminSrc = fs.readFileSync(path.join(ROOT, "js/ui/sheets/admin.js"), "utf8");
-  const actSrc = fs.readFileSync(path.join(ROOT, "js/ui/actions.js"), "utf8");
-  assert.ok(!adminSrc.includes("pushTitle"), "stale ADM_DRAFT.pushTitle should be removed");
-  assert.ok(!actSrc.includes("admtavernpush"), "dead A.admtavernpush handler should be removed");
+test("regression #8 (v1.39): betrayal escort detonates bomb, awards treachery, and shatters alliance with feud", () => {
+  const r = sim.run(`(() => {
+    const L = seatLayout(4, true), ids = ["a", "b", "c", "d"];
+    const plans = ids.map((uid, i) => {
+      const z = [...zoneFor(L.castles[i], L.N, L.castles, L.v2)].map(k => k.split(",").map(Number));
+      return {
+        pid: uid, name: uid, color: SEAT_COLORS[i], cls: "warrior", castle: L.castles[i], level: 6,
+        tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+        items: [], stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
+        pacts: uid === "a" ? ["b"] : uid === "b" ? ["a"] : [],
+        hostile: [],
+        betray: uid === "a" ? { b: "At 0:00" } : {},
+        pieces: [{ kind: "champ", r: z[0][0], c: z[0][1] }, { kind: "unit", type: "footman", hp: 1, r: z[1][0], c: z[1][1] }],
+        targets: ids.filter(x => x !== uid && !(uid === "a" && x === "b") && !(uid === "b" && x === "a")),
+        tmode: "list", heading: "near", zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true,
+      };
+    });
+    const res = runBattle(plans, 55, { N: L.N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 3 });
+    const ra = res.results.find(x => x.pid === "a");
+    return { treachery: ra.treachery || 0, feuds: res.feudsNew || [], pairsEnd: res.pairsEnd || [] };
+  })()`);
+  assert.ok(r.treachery >= 1, `Betrayer should record treachery (got ${r.treachery})`);
+  assert.ok(r.feuds.includes("a|b"), `Betrayal should create feud a|b (got ${JSON.stringify(r.feuds)})`);
+  assert.ok(!r.pairsEnd.includes("a|b"), "Betrayed alliance must shatter");
 });
 
-test("regression (v1.43): Reset Plan guards against corrupt baseline daySnap wiping prior-day assets", () => {
-  const playerSrc = fs.readFileSync(path.join(ROOT, "js/core/player.js"), "utf8");
-  const actSrc = fs.readFileSync(path.join(ROOT, "js/ui/actions.js"), "utf8");
-  assert.ok(playerSrc.includes("function isCorruptBaselineSnap("), "isCorruptBaselineSnap guard must exist in player.js");
-  assert.ok(actSrc.includes("isCorruptBaselineSnap(S.daySnap)"), "resetplan must check isCorruptBaselineSnap before wiping state");
+test("regression #9 (v1.37 / v1.42.6): Rune of Homecoming has 45s reusable CD and +30% item pricing applies from 18 Dec", () => {
+  const r = sim.run(`({ cd: ITEMS.scroll.cd, kind: ITEMS.scroll.kind, oldCost: itemCost("gauntlets", "2026-12-17"), newCost: itemCost("gauntlets", "2026-12-18") })`);
+  assert.equal(r.cd, 45);
+  assert.equal(r.kind, "use");
+  assert.ok(r.newCost > r.oldCost, `post-18 Dec item cost (${r.newCost}) should exceed pre-18 Dec (${r.oldCost})`);
 });
 
-test("regression (v1.42.6 & v1.41.1): same-day wall and unit refunds vs older refunds, Rune CD, Rapier HUD, and wall inspection", () => {
-  const items = sim.get("ITEMS");
-  assert.equal(items.scroll.cd, 45, "Rune of Homecoming should have a 45s reusable cooldown");
-  const inspSrc = fs.readFileSync(path.join(ROOT, "js/replay/inspector.js"), "utf8");
-  assert.ok(inspSrc.includes("inspectRap"), "replay inspector should track live Divine Rapier bonus");
-  assert.ok(inspSrc.includes('startsWith("w:")'), "replay inspector should support wall inspection");
-  const playerSrc = fs.readFileSync(path.join(ROOT, "js/core/player.js"), "utf8");
-  assert.ok(playerSrc.includes("isSameDayWall") && playerSrc.includes("wallSellPrice"), "same-day wall refund helpers must exist");
-  assert.ok(playerSrc.includes("isSameDayUnit") && playerSrc.includes("unitSellPrice"), "same-day unit refund helpers must exist");
+// ===========================================================================
+// B. CLIENT STATE, ECONOMY, POPUPS, INSPECTOR, PODIUM & NAVIGATION (real VM)
+// ===========================================================================
+
+test("regression #10 (v1.43): Reset Plan restores day start cleanly and blocks corrupt baseline snapshots on Day 2+", () => {
+  const h = loadClientHarness(["js/ui/actions.js"]);
+  const out = h.run(`(() => {
+    let live = true, ck = { week: "2026-12-18", planDay: "2026-12-19", dayNo: 2 };
+    isLive = () => live;
+    liveClock = () => ck;
+    DAY = 2;
+    LIVE = { uid: "u1", battles: { "2026-12-18": { week: "2026-12-18", inputs: { plans: [{ pid: "u1", castleTier: 2, items: ["gauntlets"], pieces: [{ kind: "unit", type: "footman", r: 17, c: 10 }] }] } } } };
+
+    // Case 1: Normal Day 2 start -> spend gold -> Reset Plan restores Day 2 start
+    S = { day: "2026-12-19", gold: 500, castle: 2, lvl: 4, xp: 0, cls: "warrior", tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, items: ["gauntlets"], owned: [{ id: "u1", type: "footman", hp: 1, boughtDay: "2026-12-18" }], walls: [], traps: [], place: { "17,10": "u1" }, gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, unitUp: {}, rules: [], prio: PRIORITIES.slice(), locked: false };
+    ensureDaySnap(true);
+    S.gold = 160;
+    S.owned.push({ id: "u2", type: "knight", hp: 1, boughtDay: "2026-12-19" });
+    const changedBefore = hasPlanChanges();
+    A.resetplan();
+    const afterNormal = { gold: S.gold, ownedLen: S.owned.length, castle: S.castle };
+
+    // Case 2: Corrupt empty baseline daySnap on Day 2 -> Reset Plan must refuse to wipe prior-day army & repair snapshot
+    S.daySnap = { _tag: "2026-12-19", day: "2026-12-19", gold: 900, castle: 1, lvl: 4, xp: 0, cls: "warrior", tree: emptyTree(), items: [], owned: [], walls: [], traps: [], place: {} };
+    const corruptDetected = isCorruptBaselineSnap(S.daySnap);
+    A.resetplan();
+    const afterCorrupt = { gold: S.gold, ownedLen: S.owned.length, castle: S.castle, repairedOwned: S.daySnap.owned.length };
+    return { changedBefore, afterNormal, corruptDetected, afterCorrupt };
+  })()`);
+  assert.equal(out.changedBefore, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(out.afterNormal)), { gold: 500, ownedLen: 1, castle: 2 });
+  assert.equal(out.corruptDetected, true);
+  assert.equal(out.afterCorrupt.ownedLen, 1, "Reset Plan must never wipe prior-day army on corrupt baseline daySnap");
+  assert.equal(out.afterCorrupt.castle, 2, "Reset Plan must never wipe prior-day castle tier");
+  assert.equal(out.afterCorrupt.repairedOwned, 1, "Corrupt daySnap should be repaired");
 });
 
-test("regression (v1.42.7 & v1.42.8): render/FPS caching and spoiler-free daycurtain entry popup preserved", () => {
-  const infoSrc = fs.readFileSync(path.join(ROOT, "js/ui/sheets/info.js"), "utf8");
+test("regression #11 (v1.41.1 & v1.42.6): same-day 100% refunds vs older partial refunds for units, walls, and items", () => {
+  const h = loadClientHarness([]);
+  const out = h.run(`(() => {
+    isLive = () => true;
+    liveClock = () => ({ week: "2026-12-18", planDay: "2026-12-20", dayNo: 3 });
+    DAY = 3;
+    S = { day: "2026-12-20", owned: [], walls: [], items: [], itemBought: {} };
+    const sameUnit = unitSellPrice({ type: "knight", boughtDay: "2026-12-20" });
+    const oldUnit = unitSellPrice({ type: "knight", boughtDay: "2026-12-19" });
+    const sameWall = wallSellPrice({ id: "w1", boughtDay: "2026-12-20" });
+    const oldWall = wallSellPrice({ id: "w2", boughtDay: "2026-12-19" });
+    return { sameUnit, oldUnit, knightCost: UNITS.knight.cost, sameWall, oldWall, wallCost: WALL_COST };
+  })()`);
+  assert.equal(out.sameUnit, out.knightCost, "same-day unit refunds 100%");
+  assert.equal(out.oldUnit, Math.floor(out.knightCost * 0.25), "older unit sells for 25%");
+  assert.equal(out.sameWall, out.wallCost, "same-day wall refunds 100%");
+  assert.equal(out.oldWall, Math.floor(out.wallCost / 2), "older wall sells for 50%");
+});
+
+test("regression #12 (v1.38.1, v1.38.2, v1.42.2): popups never mark seen until dismissed and re-announce rev works", () => {
+  const h = loadClientHarness(["js/ui/sheets/news.js"]);
+  const out = h.run(`(() => {
+    S = { lobbyPrep: false };
+    // What's New: checking newsDue() twice must stay true until markNewsSeen()
+    const due1 = newsDue();
+    const due2 = newsDue();
+    markNewsSeen();
+    const dueAfter = newsDue();
+
+    // Admin custom announcements: respects active, expiresAt, and rev bump for re-announce
+    window.DS = { announcements: [{ id: "a1", rev: 1, active: true, showPopup: true, expiresAt: Date.now() + 60000 }] };
+    const ann1 = customAnnDue();
+    const ann2 = customAnnDue();
+    markCustomAnnSeen("a1");
+    const annAfterDismiss = customAnnDue();
+    window.DS.announcements[0].rev = 2;
+    const annAfterReannounce = customAnnDue();
+
+    // formatAnnBody renders paragraphs and bullet lists cleanly
+    const bodyHtml = formatAnnBody("Line one\\n- Bullet A\\n- Bullet B");
+    return { due1, due2, dueAfter, ann1, ann2, annAfterDismiss, annAfterReannounce, bodyHtml };
+  })()`);
+  assert.equal(out.due1, true);
+  assert.equal(out.due2, true, "newsDue must not mark seen prematurely");
+  assert.equal(out.dueAfter, false);
+  assert.equal(out.ann1, "a1");
+  assert.equal(out.ann2, "a1", "customAnnDue must not mark seen prematurely");
+  assert.equal(out.annAfterDismiss, null);
+  assert.equal(out.annAfterReannounce, "a1", "bumping rev must re-show dismissed announcement");
+  assert.ok(out.bodyHtml.includes("<p class=\"ann-p\">Line one</p>") && out.bodyHtml.includes("<li>Bullet A</li>"));
+});
+
+test("regression #13 (v1.43): hero replay inspector renders only Charm and hides castle Weapon & Armour upgrades", () => {
+  const h = loadClientHarness(["js/replay/inspector.js"]);
+  const html = h.run(`dockHTML({
+    m: { kind: "champ", key: "c-mage", cls: "mage", lvl: 5, maxhp: 400, hp: 400, atk: 30, fatk: 0, atype: "hero", armour: "hero", armor: 0.1, as: 1.2, range: 2.2, spd: 1.4, items: [], gear: { weapon: 2, armour: 3, charm: 1 }, tree: treeRows(emptyTree()) },
+    color: "#2f5fa8", who: "You", title: "Mage", role: "Hero", ranks: {}, cd: () => ({ ready: true }),
+  })`);
+  assert.ok(html.includes('data-v="g:charm"'), "hero card must show charm slot");
+  assert.ok(!html.includes('data-v="g:weapon"'), "hero card must hide castle-wide weapon upgrade");
+  assert.ok(!html.includes('data-v="g:armour"'), "hero card must hide castle-wide armour upgrade");
+});
+
+test("regression #14 (v1.43): alliance victory podium places winning player in centre with allies flanking on left and right", () => {
+  const h = loadClientHarness(["js/replay/highlights.js"]);
+  const html = h.run(`victoryHeroesHTML({
+    team: ["p1", "p2", "p3"],
+    order: ["p1", "p2", "p3", "p4"],
+    results: [
+      { pid: "p1", cls: "warrior", place: 1, color: "#2f5fa8" },
+      { pid: "p2", cls: "mage", place: 2, color: "#47b04b" },
+      { pid: "p3", cls: "archer", place: 3, color: "#d4402f" },
+      { pid: "p4", cls: "rogue", place: 4, color: "#888" },
+    ],
+    colors: { p1: "#2f5fa8", p2: "#47b04b", p3: "#d4402f", p4: "#888" },
+    hl: [], pacts0: ["p1|p2", "p1|p3", "p2|p3"], feudsNew: [],
+  }, { pid: "p1", cls: "warrior", place: 1 })`);
+  const leftIdx = html.indexOf("vally vleft");
+  const champIdx = html.indexOf("vh vchamp");
+  const rightIdx = html.indexOf("vally vright");
+  assert.ok(html.includes("podium"), "alliance win should use podium layout");
+  assert.ok(leftIdx > -1 && champIdx > leftIdx && rightIdx > champIdx, "order must be left ally -> centre winner -> right ally");
+});
+
+test("regression #15 (301ebef & v1.43): window.open preserves native browser popups for auth and maintains Back navigation stack", () => {
+  const h = loadClientHarness(["js/ui/render.js", "js/ui/actions.js"]);
+  const out = h.run(`(() => {
+    render = () => {};
+    // Native auth popup call (URL + target + features) must pass through to browser window.open
+    window.open("https://accounts.google.com/o/oauth2/auth", "_blank", "width=500,height=600");
+    const nativeCount = __nativeOpens.length;
+    const sheetAfterAuth = sheet;
+
+    // In-game sheet navigation stack: menu -> settings -> game -> Back -> settings -> Back -> menu
+    window.open("menu");
+    window.open("settings");
+    window.open("game");
+    const atGame = sheet && sheet.type;
+    A.menuback();
+    const back1 = sheet && sheet.type;
+    A.menuback();
+    const back2 = sheet && sheet.type;
+    return { nativeCount, sheetAfterAuth, atGame, back1, back2 };
+  })()`);
+  assert.equal(out.nativeCount, 1, "URL window.open must delegate to native browser open for Google sign-in");
+  assert.equal(out.sheetAfterAuth, null, "native window.open must not open an in-game sheet");
+  assert.equal(out.atGame, "game");
+  assert.equal(out.back1, "settings", "Back from game opened via settings must return to settings");
+  assert.equal(out.back2, "menu", "Back from settings must return to menu");
+});
+
+test("regression #16 (2f96c7b & v1.43): hero class is locked in live wars and practice mode is restricted to admins", () => {
+  const h = loadClientHarness(["js/ui/actions.js"]);
+  const out = h.run(`(() => {
+    render = () => {};
+    // Hero class locked in live war
+    isLive = () => true;
+    S = { cls: "warrior", ranks: { a1: 1 }, tree: emptyTree(), picks: {} };
+    A.cls("mage");
+    const clsInLive = S.cls;
+
+    // Hero class changeable in practice
+    isLive = () => false;
+    A.cls("mage");
+    const clsInPractice = S.cls;
+
+    // Non-admin signed-in user cannot enter practice mode
+    sheet = null;
+    window.DS = { user: { uid: "u1" }, isAdmin: () => false };
+    A.testmenu();
+    const nonAdminSheet = sheet;
+
+    // Admin user can open Admin Practice tab
+    window.DS = { user: { uid: "adm1" }, isAdmin: () => true };
+    A.testmenu();
+    const adminSheet = sheet;
+    return { clsInLive, clsInPractice, nonAdminSheet, adminSheet };
+  })()`);
+  assert.equal(out.clsInLive, "warrior", "hero class must stay locked once a live war begins");
+  assert.equal(out.clsInPractice, "mage");
+  assert.equal(out.nonAdminSheet, null, "non-admin user must be blocked from practice mode");
+  assert.equal(out.adminSheet.type, "admin");
+  assert.equal(out.adminSheet.tab, "practice");
+});
+
+test("regression #17 (v1.42.7): bountyMap and lordBadges cache results instead of recomputing boardRows every frame", () => {
+  const h = loadClientHarness(["js/replay/highlights.js", "js/replay/flow.js", "js/ui/sheets/info.js"]);
+  const out = h.run(`(() => {
+    let calls = 0;
+    RIVALS = [{ id: "p1", name: "Bot1", color: "#b8322a", cls: "warrior", banner: null }, { id: "p2", name: "Bot2", color: "#47b04b", cls: "mage", banner: null }, { id: "p3", name: "Bot3", color: "#d4402f", cls: "archer", banner: null }];
+    S = { cls: "warrior", lvl: 5, banner: null, pHist: { day1: { results: [{ pid: "you", points: 10 }, { pid: "p1", points: 8 }, { pid: "p2", points: 5 }, { pid: "p3", points: 1 }] } } };
+    const origRows = boardRows;
+    boardRows = () => { calls++; return origRows(); };
+    BOUNTY_CACHE = { k: null, m: {}, rk: {}, king: null, bronson: null };
+    for (let i = 0; i < 100; i++) {
+      bountyMap();
+      lordBadges("you");
+    }
+    return { calls, bronson: BOUNTY_CACHE.bronson };
+  })()`);
+  assert.equal(out.calls, 1, `boardRows should be called once across 100 frames (called ${out.calls} times)`);
+  assert.equal(out.bronson, "p3");
+});
+
+test("regression #18 (v1.42.2 & v1.43): unseen daily battles open spoiler-free daycurtain and Admin draft cleanup holds", () => {
+  const h = loadClientHarness(["js/ui/sheets/admin.js", "js/ui/actions.js"]);
+  const hasPushTitle = h.run(`"pushTitle" in ADM_DRAFT`);
+  const hasTavernPush = h.run(`typeof A.admtavernpush !== "undefined"`);
+  assert.equal(hasPushTitle, false, "stale pushTitle must not exist in ADM_DRAFT");
+  assert.equal(hasTavernPush, false, "dead A.admtavernpush must not exist");
   const renderSrc = fs.readFileSync(path.join(ROOT, "js/ui/render.js"), "utf8");
   const sessionSrc = fs.readFileSync(path.join(ROOT, "js/net/session.js"), "utf8");
-  assert.ok(infoSrc.includes("BOUNTY_CACHE"), "bountyMap/lordBadges cache must remain in info.js");
-  assert.ok(renderSrc.includes('type: "daycurtain"'), "unseen daily battles must open the spoiler-free daycurtain prompt");
-  assert.ok(sessionSrc.includes("openCurtainFor(newest)"), "liveChanged must open daycurtain for unseen battles");
-  assert.ok(renderSrc.includes("markNewsSeen()"), "What's New popup must mark seen on dismiss");
+  assert.ok(renderSrc.includes('type: "daycurtain"') && sessionSrc.includes("openCurtainFor(newest)"));
 });

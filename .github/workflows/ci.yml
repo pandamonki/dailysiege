@@ -55,6 +55,8 @@ jobs:
         run: node tools/selftest-browsers.mjs chromium firefox webkit
       - name: Walkthrough (a robot player plays a practice day through every screen)
         run: node tools/walkthrough.mjs chromium
+      - name: Browser performance & mobile layout check
+        run: node tools/perf-browser.mjs
 
   # The hosted game against the Firebase emulators: the security rules; three accounts in real browsers
   # registering, sealing orders, failing to read each other's secrets and getting a server-fought battle;
