@@ -415,50 +415,83 @@ function abilLines(k, r) {
 
 const PATCHES = [
   { v: "v1.47 · Betrayal Overhaul & Powder Cart", date: "2026-12-21", size: "large",
-    large: [
-      "Betrayal now starts immediately at battle start (no trigger conditions), locks your first target slot (or first two when betraying both allies) until betrayed allies fall, and sends your Front army alongside your hero with peel-off decoys.",
-      "Streamlined Alliances into Leave alliance vs Betray alliance: choose Betray Base (1 or both allies, exact 50% castle max HP pure damage) or Betray Hero (1 ally only, exact 50% hero max HP pure damage, then hunts their hero and castle).",
-      "Once revealed, only the traitor is cast out of the alliance while the remaining two stay allied, and betrayers wear a crimson TRAITOR badge for the rest of the war.",
-      "Powder Cart blast radius is now 1.5 tiles with a pulsing detonation warning ring, so carts destroyed outside a wall can no longer blast a castle behind it.",
+    sections: [
+      ["Betrayal", [
+        "Betrayal now starts immediately at battle start (no trigger conditions), locks your first target slot (or first two when betraying both allies) until betrayed allies fall, and sends your Front army alongside your hero with peel-off decoys.",
+        "Streamlined Alliances into Leave alliance vs Betray alliance: choose Betray Base (1 or both allies, exact 50% castle max HP pure damage) or Betray Hero (1 ally only, exact 50% hero max HP pure damage, then hunts their hero and castle).",
+        "Once revealed, only the traitor is cast out of the alliance while the remaining two stay allied, and betrayers wear a crimson TRAITOR badge for the rest of the war.",
+      ]],
+      ["Powder Cart", [
+        "Powder Cart blast radius is now 1.5 tiles with a pulsing detonation warning ring, so carts destroyed outside a wall can no longer blast a castle behind it.",
+      ]],
     ] },
   { v: "v1.46 · War profile, defences & totems", date: "2026-12-20", size: "large",
-    large: [
-      "Open War profile in the Muster Hall (or Menu → Current war) to edit your banner and preview or save victory, elimination, and per-target taunts even after sealing orders.",
-      "Towers and walls stay fixed once placed; ground traps can still be moved without disturbing a unit standing on them, and timber/stone walls connect cleanly on diagonals.",
-      "Grounding Totem and Totem of the Titan have updated carved sprites, healing pulses, shatter/fade animations, tap-to-inspect details, and battle-stat credit.",
-      "Patch notes now list releases and announcements together by date, newest first, with highlighted announcements keeping their pin beside the title.",
+    sections: [
+      ["War profile & patch notes", [
+        "Open War profile in the Muster Hall (or Menu → Current war) to edit your banner and preview or save victory, elimination, and per-target taunts even after sealing orders.",
+        "Patch notes now list releases and announcements together by date, newest first, with highlighted announcements keeping their pin beside the title.",
+      ]],
+      ["Defences & totems", [
+        "Towers and walls stay fixed once placed; ground traps can still be moved without disturbing a unit standing on them, and timber/stone walls connect cleanly on diagonals.",
+        "Grounding Totem and Totem of the Titan have updated carved sprites, healing pulses, shatter/fade animations, tap-to-inspect details, and battle-stat credit.",
+      ]],
     ] },
   { v: "v1.45 · Alliance Notice Board, Siege Buffs & Defences", date: "2026-12-20", size: "large",
-    large: [
-      "Alliance Notice Board: allied lords get a private Board tab inside Alliances to post coordination notices and share battle plans for Rehearse without leaking betrayals, bids, or bets.",
-      "Siege engine health increased: Battering Ram 750 → 1500 HP, Powder Cart 240 → 1500 HP, and Catapult 450 → 900 HP.",
-      "Alliance victory podium places the winning lord in the centre with allies flanking on the left and right, and Clerics now strictly heal injured allies without attacking.",
-      "Units and heroes can stand on traps (tap the unit, then Trap to move or sell the trap underneath), and stone wall end towers update cleanly as you extend or breach a line.",
+    sections: [
+      ["Alliances", [
+        "Alliance Notice Board: allied lords get a private Board tab inside Alliances to post coordination notices and share battle plans for Rehearse without leaking betrayals, bids, or bets.",
+        "Alliance victory podium places the winning lord in the centre with allies flanking on the left and right.",
+      ]],
+      ["Siege, Clerics & defences", [
+        "Siege engine health increased: Battering Ram 750 → 1500 HP, Powder Cart 240 → 1500 HP, and Catapult 450 → 900 HP.",
+        "Clerics now strictly heal injured allies without attacking enemies.",
+        "Units and heroes can stand on traps (tap the unit, then Trap to move or sell the trap underneath), and stone wall end towers update cleanly as you extend or breach a line.",
+      ]],
     ] },
   { v: "v1.44 · War menus & deployment", date: "2026-12-19", size: "large",
-    large: [
-      "Unified the title and map menu: Your wars handles switching and joining, Settings covers account, sound and alerts, Patch notes opens directly from the menu, and Practice against bots sits under Help & feedback.",
-      "Army → Deploy brings placement, reserve, wave purchases, and timing together (swapping from reserve keeps both soldiers), and Seal opens the relevant editor and returns you to review.",
-      "Registration now lets you pick an army colour, banner, and taunts upfront; Reset plan safely preserves earlier skills, items, and fought armies.",
-      "Rehearsals and replays now show accurate health bars as Lone Wolf starts or ends, even when rewinding.",
+    sections: [
+      ["Menus & registration", [
+        "Unified the title and map menu: Your wars handles switching and joining, Settings covers account, sound and alerts, Patch notes opens directly from the menu, and Practice against bots sits under Help & feedback.",
+        "Registration now lets you pick an army colour, banner, and taunts upfront; Reset plan safely preserves earlier skills, items, and fought armies.",
+      ]],
+      ["Deployment & replays", [
+        "Army → Deploy brings placement, reserve, wave purchases, and timing together (swapping from reserve keeps both soldiers), and Seal opens the relevant editor and returns you to review.",
+        "Rehearsals and replays now show accurate health bars as Lone Wolf starts or ends, even when rewinding.",
+      ]],
     ] },
   { v: "v1.43 · Orders, combat & battle reports", date: "2026-12-19", size: "large",
-    large: [
-      "Seals wait for server confirmation, missed days keep army orders without repeating wagers, rituals, or ultimates, and gifts, dowries, odds, and Rapier transfers settle once.",
-      "Fire Towers deal 4× damage to siege engines; Warrior taunts, shields, independent Rapier drops, and leaving an alliance (keeping the others allied) resolve consistently.",
-      "Reports show settled gold and combat stats, war highlights use saved clips, and Practice tracks real standings and replays from original orders.",
+    sections: [
+      ["Orders & economy", [
+        "Seals wait for server confirmation, missed days keep army orders without repeating wagers, rituals, or ultimates, and gifts, dowries, odds, and Rapier transfers settle once.",
+      ]],
+      ["Combat & reports", [
+        "Fire Towers deal 4× damage to siege engines; Warrior taunts, shields, independent Rapier drops, and leaving an alliance (keeping the others allied) resolve consistently.",
+        "Reports show settled gold and combat stats, war highlights use saved clips, and Practice tracks real standings and replays from original orders.",
+      ]],
     ] },
   { v: "v1.42 · Combat, alliances, map & mobile overhaul", date: "2026-12-18", size: "large",
-    large: [
-      "Alliances & combat AI: fallen castles' armies stay allied, heroes defend nearby allies and stay in base-defence fights, Guard heroes use a tighter 4.5-tile leash, Hold the Hill lasts 3 minutes, surround-slow shows a dashed ring, and armies route directly through allied flanks.",
-      "Map, walls & Rapier: mirror-symmetric castle seats and trees, auto-connecting diagonal walls with 100% same-day refunds and replay inspection, dedicated Rehearse button, open Divine Rapier with a golden beam and pre-battle spotlight, and clock-aligned hourly battles.",
-      "Mobile & controls: smoother 60fps planning and replays (eliminating green flashes and frame-skip stutter), auto-advance for hosts once everyone seals, lifesteal counting only real HP lost, reliable planning auto-saves, and an Admin Notification Manager.",
+    sections: [
+      ["Alliances & combat AI", [
+        "Fallen castles' armies stay allied, heroes defend nearby allies and stay in base-defence fights, and armies route directly through allied flanks when shorter.",
+        "Guard heroes use a tighter 4.5-tile leash, Hold the Hill lasts 3 minutes, surround-slow shows a dashed ring, and lifesteal counts only real HP lost.",
+      ]],
+      ["Map, walls & Divine Rapier", [
+        "Mirror-symmetric castle seats and trees, auto-connecting diagonal walls with 100% same-day refunds and replay inspection, and clock-aligned hourly battles.",
+        "Added a dedicated Rehearse button and opened Divine Rapier to any buyer with a golden beam and pre-battle spotlight.",
+      ]],
+      ["Mobile & host controls", [
+        "Smoother 60fps planning and replays (eliminating green flashes and frame-skip stutter), reliable planning auto-saves, auto-advance once everyone seals, and an Admin Notification Manager.",
+      ]],
     ] },
   { v: "v1.41 · Santa Has Come to Town", date: "2026-12-18", size: "large", img: "icons/ui/santa_event.jpg",
-    large: [
-      "Added Santa on the Hill neutral boss guarding the central hill every battle: scales by day, attacks with his candy-cane staff and chilling gift blast, and awards 60 + 30 × day gold plus a free tiered hero item to whoever lands the killing blow.",
-      "Added a seasonal winter battlefield theme with snowy terrain, decorated Christmas trees, gentle snowfall, and Christmas hats on every hero.",
-      "Items bought during the current planning phase now refund for the full price paid (older items and free gifts still sell for half price).",
+    sections: [
+      ["Santa on the Hill & winter map", [
+        "Armoured Santa guards the central hill every battle, awarding 60 + 30 × day gold plus a free tiered hero item to whoever lands the killing blow.",
+        "Seasonal snowy battlefield with decorated Christmas trees, gentle snowfall, and Christmas hats on every hero.",
+      ]],
+      ["Shop refunds", [
+        "Items bought during the current planning phase now refund for the full price paid (older items and free gifts still sell for half price).",
+      ]],
     ] },
   { v: "v1.40 · Mid-war seat expansion & bot takeover", date: "2026-12-18", size: "large",
     large: [
@@ -471,32 +504,29 @@ const PATCHES = [
       "Duration-scaled betrayal points (+2 base plus +1 per consecutive prior day allied, computed server-side from battle history), and removed the old +20% war-long feud damage bonus.",
     ] },
   { v: "v1.38 · Real-time alliances & Tavern odds", date: "2026-12-18", size: "large",
-    large: [
-      "Real-time Alliance Houses: invites, declines, and 3rd-member approvals resolve live during planning (including Day 1), with Public/Private visibility controls and private same-day anonymity.",
-      "Scouting hints on target lists (yesterday's build tags, Neighbours, and who hit you), tighter Front orders, and Enemy castle target priority for Hero, Melee, and Ranged.",
-      "Tuned Tavern betting odds (top 3 favourites pay 1.4×, 1.5×, and 1.6×; 4th pays 2.0× scaling up to 6.0×) and updated the guide and tutorial wizard.",
+    sections: [
+      ["Real-time alliances", [
+        "Invites, declines, and 3rd-member approvals resolve live during planning (including Day 1), with Public/Private visibility controls and private same-day anonymity.",
+      ]],
+      ["Targeting & Tavern", [
+        "Scouting hints on target lists (yesterday's build tags, Neighbours, and who hit you), tighter Front orders, and Enemy castle target priority for Hero, Melee, and Ranged.",
+        "Tuned Tavern betting odds (top 3 favourites pay 1.4×, 1.5×, and 1.6×; 4th pays 2.0× scaling up to 6.0×) and updated the guide and tutorial wizard.",
+      ]],
     ] },
-  { v: "v1.37: spoiler-free results, Sudden Death overhaul & open hosting", date: "2026-12-18", size: "large",
-    large: [
-      "New Tavern under Shop with Betting and Mercenaries tabs: place 25g-step wagers (no gold cap) on Day Winner or First Knocked Out with rank-based odds (top 3 pay under 2×; underdogs up to 6×), revealed publicly before battle and paid out at the end. Mercenaries move into the Tavern from Day 4.",
-      "Spoiler-free battle alerts and results: push notifications no longer announce the winner, and a spoiler-free screen lets you watch the replay before seeing the scoreboard.",
-      "Sudden Death moved to 5:00 with a 2-minute fight cap; reinforcement wave deadlines aligned to 1:30, 3:00, and 4:30.",
-      "Fairer Sudden Death hero entry health: living and mid-respawn heroes both enter based on remaining revives (100% HP with 2 left, 80%+ with 1 left, 60%+ with 0 left, ignoring remaining respawn timers). Armies from destroyed castles are disqualified from Sudden Death.",
-      "Any signed-in player can now create and host a new war directly from Manage Wars.",
-      "Heroes no longer heal at base during combat — they must stand still and stay out of combat for 2 seconds before slowly regenerating.",
-      "Unit kill gold rewards set to 5% of unit cost, hero kill gold per level reduced to 5g (from 9g), and top-3 leaderboard bounties doubled for keeps while paying 1/3rd for their heroes.",
-      "Share scorecards redesigned to match the in-game scoreboards with hero sprites, medals, K/D/A stats, and badges.",
-    ],
-    small: [
-      "Fixed the results popup failing to appear for players on launch.",
-      "Hero kill taunts now trigger on all enemy hero kills.",
-      "Item Shop page arrows remain unlocked after orders are sealed so you can browse items freely.",
-      "Leaderboard crowns and catch-up icons are hidden on Day 1 before ranks exist.",
-      "Fixed the Ideas / Feedback / Fixes tab bar being covered by list items.",
-      "Alliances are now named after their animal crest (e.g. Alliance of the Wolf, Alliance of the Eagle).",
-      "Added an Admin Portal in Manage Wars for site administrators, and separated mandatory patch notes into Large (login popup) and Small (changelog only) updates.",
-    ],
-  },
+  { v: "v1.37 · Tavern, spoiler-free results & Sudden Death", date: "2026-12-18", size: "large",
+    sections: [
+      ["Tavern & betting", [
+        "New Tavern under Shop with Betting and Mercenaries tabs: place 25g-step wagers on Day Winner or First Knocked Out with rank-based odds, revealed publicly before battle and paid out at the end.",
+        "Mercenaries move into the Tavern from Day 4 onward.",
+      ]],
+      ["Sudden Death & combat", [
+        "Sudden Death moved to 5:00 with a 2-minute cap and fairer revive-based hero entry health (100% / 80%+ / 60%+); reinforcement wave deadlines aligned to 1:30, 3:00, and 4:30.",
+        "Heroes must stand still out of combat for 2 seconds before regenerating at base; unit kill gold set to 5% of cost, hero kill scaling to 5g/level, and top-3 keep bounties doubled.",
+      ]],
+      ["Results & hosting", [
+        "Spoiler-free battle notifications and results screen so you can watch the replay first, redesigned share scorecards, and open hosting so any signed-in player can create a war.",
+      ]],
+    ] },
   { v: "v1.36: sharper skill tree identities", date: "2026-12-13", size: "large", fixes: [], balance: [
     "Warrior: Shield Bash grants a short self-shield; Berserker's Blood Rage increases damage taken per stack and Avatar of War no longer heals on cast; Tactician's Inspiring Presence replaces Fortify to boost nearby soldiers' damage.",
     "Shaman: Stormcharged replaces Thunderclap for bonus damage to slowed targets; Totemic's War Drum Pulse grants magic resist inside Grounding Totem; Ancestral's Spirit Leech heals on basic attacks as well as abilities.",
@@ -660,7 +690,10 @@ function patchSheet() {
   const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
   const html = entries.map(({ patch: p, notice: a, day }) => {
     const date = day ? ` <small class="muted">· ${shortDate.format(day)}</small>` : "";
-    if (p) return `<h3>${esc(p.v)} ${badge(p.size)}${date}</h3>${p.img ? `<div class="santa-ev-banner" style="margin:6px 0 8px"><img alt="" src="${p.img}"></div>` : ""}${sec("Large changes", p.large)}${sec("Small changes & fixes", p.small)}${sec("Bug fixes", p.fixes)}${sec("Balance", p.balance)}${sec("Game changes", p.changes)}`;
+    if (p) {
+      const customSecs = p.sections && p.sections.length ? p.sections.map(([t, a]) => sec(esc(t), a)).join("") : "";
+      return `<h3>${esc(p.v)} ${badge(p.size)}${date}</h3>${p.img ? `<div class="santa-ev-banner" style="margin:6px 0 8px"><img alt="" src="${p.img}"></div>` : ""}${customSecs}${sec("Large changes", p.large)}${sec("Small changes & fixes", p.small)}${sec("Bug fixes", p.fixes)}${sec("Balance", p.balance)}${sec("Game changes", p.changes)}`;
+    }
     const catLbl = (typeof ANN_CAT_LABEL === "object" && ANN_CAT_LABEL[a.category]) || "Announcement";
     const catCls = (typeof ANN_CAT_CLS === "object" && ANN_CAT_CLS[a.category]) || "ok";
     return `<h3>${a.pinned ? "📌 " : ""}${esc(a.title)} <span class="adm-tag ${catCls}">${esc(catLbl)}</span>${date}</h3>${a.sub ? `<p class="muted" style="margin:-2px 0 6px">${esc(a.sub)}</p>` : ""}${a.image ? `<div class="ann-banner" style="margin:6px 0 8px"><img alt="" src="${esc(a.image)}"></div>` : ""}<div class="sec"><div class="ann-text">${typeof formatAnnBody === "function" ? formatAnnBody(a.body) : `<p class="ann-p">${esc(a.body)}</p>`}</div></div>`;
