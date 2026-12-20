@@ -528,9 +528,9 @@ function drawQuipFx(e, time) { // a speech bubble over whoever struck the blow, 
 // Pixel-art Pillar of Fire explosion (used by Betrayal keep bombs, Powder Carts, and Goblin Sappers)
 function drawFirePillarFx(e, age) {
   const p = Math.max(0, Math.min(1, age / e.dur));
-  const sc = Math.max(.75, Math.min(1.25, (e.r || 2.6) / 2.5));
+  const sc = Math.max(.45, Math.min(.75, (e.r || 2.6) / 2.5 * .6));
   const cx = e.x * ts, cy = (e.y + .25) * ts;
-  const px = Math.max(2, Math.round(ts * .065));
+  const px = Math.max(2, Math.round(ts * .05));
   const snap = v => Math.round(v / px) * px;
   const rnd = (i, s2 = 0) => hash(Math.round(e.x * 31) + i * 17, Math.round(e.y * 29) + s2 * 13, 97);
   const rise = Math.min(1, p / .26);
@@ -551,7 +551,7 @@ function drawFirePillarFx(e, age) {
   };
   ctx.save();
   // 1. Ground scorch, shockwave ring & jagged radial fire rays
-  const ringR = e.r * ts * (.42 + .65 * Math.min(1, p * 1.9));
+  const ringR = e.r * ts * .6 * (.42 + .65 * Math.min(1, p * 1.9));
   ctx.globalAlpha = .72 * fade;
   ctx.strokeStyle = "#ffe8a6"; ctx.lineWidth = Math.max(2, px * 1.1 * fade);
   ctx.beginPath(); ctx.ellipse(cx, cy, ringR, ringR * .5, 0, 0, 7); ctx.stroke();
