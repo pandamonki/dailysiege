@@ -345,3 +345,23 @@ test("only verified admin emails can manage or delete feedback items", async () 
   await assertFails(updateDoc(doc(admin1, "feedback", "f1"), { authorUid: "adm1" }));
   await assertSucceeds(deleteDoc(doc(admin2, "feedback", "f1")));
 });
+
+test("allianceBoard is server-written only and readable only by listed alliance members", async () => {
+  await env.withSecurityRulesDisabled(ctx =>
+    setDoc(doc(ctx.firestore(), "games", G, "allianceBoard", "note1"), {
+      type: "note", war: 1, day: "2026-11-11", uid: A, text: "Hit C together",
+      visibleTo: [A, HOST], createdAt: now(),
+    })
+  );
+  // Listed alliance members can read
+  await assertSucceeds(getDoc(doc(db(A), "games", G, "allianceBoard", "note1")));
+  await assertSucceeds(getDoc(doc(db(HOST), "games", G, "allianceBoard", "note1")));
+  // Non-allied player in same game and outsider cannot read
+  await assertFails(getDoc(doc(db(B), "games", G, "allianceBoard", "note1")));
+  await assertFails(getDoc(doc(db(OUT), "games", G, "allianceBoard", "note1")));
+  await assertFails(getDoc(doc(anon(), "games", G, "allianceBoard", "note1")));
+  // Direct client writes are always denied
+  await assertFails(setDoc(doc(db(A), "games", G, "allianceBoard", "forged"), { type: "note", visibleTo: [A], text: "hi" }));
+  await assertFails(updateDoc(doc(db(A), "games", G, "allianceBoard", "note1"), { text: "edited" }));
+  await assertFails(deleteDoc(doc(db(A), "games", G, "allianceBoard", "note1")));
+});

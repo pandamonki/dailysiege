@@ -5,9 +5,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
+import { createRequire } from "node:module";
 import { loadSim, SIM_FILES, WORLD_FILES } from "../tools/load-sim.mjs";
 import { GOLDEN_SCRIPTS } from "../tools/golden.mjs";
 
+const require = createRequire(import.meta.url);
 const ROOT = path.resolve(import.meta.dirname, "..");
 
 const sim = loadSim({ extraFiles: GOLDEN_SCRIPTS, strict: true });
@@ -136,6 +138,40 @@ function loadClientHarness(extraScripts = []) {
 // A. SIMULATION & GAMEPLAY DEFECTS + FEATURES (real battle execution)
 // ===========================================================================
 
+test("regression #1 (v1.45): Clerics heal injured allies and never attack enemies or fire heal shots at foes", () => {
+  const r = sim.run(`(() => {
+    const N = 22, m = 11;
+    const mk = (pid, cls, c, pieces) => ({
+      pid, name: pid, color: pid === "a" ? "#2f5fa8" : "#b8322a", cls, castle: [m, c], level: 5,
+      tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+      items: [], stance: "aggressive", prio: PRIORITIES.slice(), rules: [], pieces,
+      pacts: [], hostile: [], betray: {},
+      targets: [pid === "a" ? "b" : "a"], tmode: "list", heading: "near",
+      zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true,
+    });
+    const resA = runBattle([
+      mk("a", "warrior", m - 5, [{ kind: "champ", r: m, c: m - 4 }, { kind: "unit", type: "healer", hp: 1, r: m, c: m - 2 }]),
+      mk("b", "warrior", m + 5, [{ kind: "champ", r: m, c: m + 4 }, { kind: "unit", type: "footman", hp: 1, r: m, c: m }]),
+    ], 11, { N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 2 });
+    const healerA = resA.tel.ents.find(e => e.pid === "a" && e.type === "healer");
+    const resB = runBattle([
+      mk("a", "warrior", m - 4, [{ kind: "champ", r: m, c: m - 3 }, { kind: "unit", type: "healer", hp: 1, r: m, c: m - 2 }, { kind: "unit", type: "footman", hp: 0.4, r: m, c: m - 1 }]),
+      mk("b", "warrior", m + 4, [{ kind: "champ", r: m, c: m + 3 }, { kind: "unit", type: "footman", hp: 1, r: m, c: m + 1 }]),
+    ], 13, { N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 2 });
+    const healerB = resB.tel.ents.find(e => e.pid === "a" && e.type === "healer");
+    return {
+      atkStat: UNITS.healer.atk,
+      dealtA: healerA ? healerA.dealt : -1,
+      dealtB: healerB ? healerB.dealt : -1,
+      healedB: healerB ? healerB.healed : 0,
+    };
+  })()`);
+  assert.equal(r.atkStat, 0);
+  assert.equal(r.dealtA, 0);
+  assert.equal(r.dealtB, 0);
+  assert.ok(r.healedB > 0, `Cleric should heal injured allies (healed ${r.healedB})`);
+});
+
 test("regression #2 (v1.43): hero placed in Guard zone stays on Guard; Mage placed in Front marches out", () => {
   const r = sim.run(`(() => {
     const L = seatLayout(4, true), ids = ["you", "p1", "p2", "p3"];
@@ -168,6 +204,50 @@ test("regression #2 (v1.43): hero placed in Guard zone stays on Guard; Mage plac
   })()`);
   assert.ok(r.guardDist <= 5.5, `Guard hero should stay near keep (guardDist=${r.guardDist.toFixed(2)})`);
   assert.ok(r.frontDist > 3.5, `Front Mage should march out (frontDist=${r.frontDist.toFixed(2)})`);
+});
+
+test("regression #3 (v1.45): siege engine HP values (Ram 1500, Powder Cart 1500, Catapult 900)", () => {
+  const u = sim.get("UNITS");
+  assert.equal(u.ram.hp, 1500);
+  assert.equal(u.cart.hp, 1500);
+  assert.equal(u.catapult.hp, 900);
+});
+
+test("regression #4 (v1.45): shared alliance plan sanitizer strips secrets and rehearsal loads ally plans without leaking fog", () => {
+  const { sanitizeSharedPlan } = require(path.join(ROOT, "functions/lib/allianceBoard.js"));
+  const clean = sanitizeSharedPlan({
+    cls: "mage",
+    pieces: [{ kind: "champ", r: 4, c: 4 }],
+    pbetray: { ally1: { when: "mid" } },
+    betrayAll: true,
+    breaks: ["ally1"],
+    offers: { ally2: { gold: 200 } },
+    replies: { ally2: "accept" },
+    bids: { g1: 150 },
+    bets: { winner: { pid: "ally1", gold: 50 } },
+  });
+  assert.equal(clean.cls, "mage");
+  assert.deepEqual(clean.pbetray, {});
+  assert.equal(clean.betrayAll, false);
+  assert.deepEqual(clean.breaks, []);
+  assert.deepEqual(clean.offers, {});
+  assert.deepEqual(clean.replies, {});
+  assert.deepEqual(clean.bids, {});
+  assert.deepEqual(clean.bets, {});
+
+  const res = worldSim.run(`(() => {
+    const D1 = "2026-12-20", ids = ["a", "b", "c", "d"], L = seatLayout(4, true);
+    const W = { config: { tz: "UTC", lockHour: 20, startDate: D1, maxPlayers: 8 }, players: {}, battles: {} };
+    ids.forEach((id, i) => { W.players[id] = { fromWeek: "0000-00-00", joinedAt: i + 1, nick: id, real: "", state: { week: D1, cls: "warrior" }, plans: {} }; });
+    const z1 = [...zoneFor(L.castles[1], L.N, L.castles, L.v2)].map(k => k.split(",").map(Number));
+    const sharedB = { cls: "mage", castle: L.castles[1], mapN: L.N, pieces: [{ kind: "champ", r: z1[0][0], c: z1[0][1] }, { kind: "unit", type: "knight", hp: 1, r: z1[1][0], c: z1[1][1] }], pbetray: {}, betrayAll: false };
+    const { plans } = buildBattleInputs(W, D1, { uid: "a", test: { mine: { cls: "warrior", pieces: [] }, sharedPlans: { b: sharedB } } });
+    const pb = plans.find(p => p.pid === "b"), pc = plans.find(p => p.pid === "c");
+    return { bCls: pb.cls, bKnights: pb.pieces.filter(x => x.type === "knight").length, cUnits: pc.pieces.filter(x => x.kind === "unit").length };
+  })()`);
+  assert.equal(res.bCls, "mage");
+  assert.equal(res.bKnights, 1);
+  assert.equal(res.cUnits, 0);
 });
 
 test("regression #5 (v1.42.6): all hero skill nodeDesc outputs have clean integer counts and no NaN/undefined", () => {
@@ -377,6 +457,27 @@ test("regression #13 (v1.43): hero replay inspector renders only Charm and hides
   assert.ok(html.includes('data-v="g:charm"'), "hero card must show charm slot");
   assert.ok(!html.includes('data-v="g:weapon"'), "hero card must hide castle-wide weapon upgrade");
   assert.ok(!html.includes('data-v="g:armour"'), "hero card must hide castle-wide armour upgrade");
+});
+
+test("regression #14 (v1.45): alliance victory podium places winning player in centre with allies flanking on left and right", () => {
+  const h = loadClientHarness(["js/replay/highlights.js"]);
+  const html = h.run(`victoryHeroesHTML({
+    team: ["p1", "p2", "p3"],
+    order: ["p1", "p2", "p3", "p4"],
+    results: [
+      { pid: "p1", cls: "warrior", place: 1, color: "#2f5fa8" },
+      { pid: "p2", cls: "mage", place: 2, color: "#47b04b" },
+      { pid: "p3", cls: "archer", place: 3, color: "#d4402f" },
+      { pid: "p4", cls: "rogue", place: 4, color: "#888" },
+    ],
+    colors: { p1: "#2f5fa8", p2: "#47b04b", p3: "#d4402f", p4: "#888" },
+    hl: [], pacts0: ["p1|p2", "p1|p3", "p2|p3"], feudsNew: [],
+  }, { pid: "p1", cls: "warrior", place: 1 })`);
+  const leftIdx = html.indexOf("vally vleft");
+  const champIdx = html.indexOf("vh vchamp");
+  const rightIdx = html.indexOf("vally vright");
+  assert.ok(html.includes("podium"), "alliance win should use podium layout");
+  assert.ok(leftIdx > -1 && champIdx > leftIdx && rightIdx > champIdx, "order must be left ally -> centre winner -> right ally");
 });
 
 test("regression #15 (301ebef): window.open preserves native browser popups for auth and maintains Back navigation stack", () => {
@@ -763,7 +864,12 @@ test("edge #28: Tavern betting negatives & reserved gold guard", () => {
   assert.equal(out.freeGold, 100, "avail() must subtract reserved gold offers");
 });
 
-test("edge #29: alliance negatives (feud block, 3-lord cap, no 1-side war)", () => {
+test("edge #29: alliance negatives (feud block, 3-lord cap, no 1-side war) & shared plan validation", () => {
+  const { sanitizeSharedPlan } = require(path.join(ROOT, "functions/lib/allianceBoard.js"));
+  assert.throws(() => sanitizeSharedPlan(null), /Invalid battle plan/);
+  assert.throws(() => sanitizeSharedPlan([]), /Invalid battle plan/);
+  assert.throws(() => sanitizeSharedPlan({ cls: "mage", pieces: Array.from({ length: 4000 }, (_, i) => ({ kind: "unit", id: "u" + i, type: "footman", r: 1, c: 1 })) }), /too large/);
+
   const r = worldSim.run(`(() => {
     const mk = (pid, offers = {}, replies = {}) => ({ pid, name: pid, breaks: [], offers, replies, terms: {}, pbetray: {}, auto: false });
     // 1. Feuded lords cannot ally

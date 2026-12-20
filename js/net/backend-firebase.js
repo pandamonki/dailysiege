@@ -286,9 +286,10 @@
     on(me.collection("orders").where(byDay, ">=", since), q => { g.orders = {}; q.forEach(d => { g.orders[d.id] = d.data(); }); });
     on(gr.collection("battles").where(byDay, ">=", since), q => { g.battles = {}; q.forEach(d => { g.battles[d.id] = d.data(); }); });
     const seat = g.seat || DS.user.uid;
-    g.dipMine = {}; g.dipPub = {};
+    g.dipMine = {}; g.dipPub = {}; g.allyBoard = {};
     on(gr.collection("diplomacy").where("visibleTo", "array-contains", seat), q => { g.dipMine = {}; q.forEach(d => { g.dipMine[d.id] = Object.assign({ id: d.id }, d.data()); }); });
     on(gr.collection("diplomacy").where("public", "==", true), q => { g.dipPub = {}; q.forEach(d => { g.dipPub[d.id] = Object.assign({ id: d.id }, d.data()); }); });
+    on(gr.collection("allianceBoard").where("visibleTo", "array-contains", seat), q => { g.allyBoard = {}; q.forEach(d => { g.allyBoard[d.id] = Object.assign({ id: d.id }, d.data()); }); });
   }
 
   // ---------- what the game sees ----------
@@ -329,7 +330,8 @@
       { const war = curWar(), day = g.game && g.game.planDay, merged = Object.assign({}, g.dipPub || {}, g.dipMine || {});
         const cur = Object.values(merged).filter(d => (d.war || 1) === war && (!day || d.day === day));
         LIVE.diplomacy = copy(cur);
-        LIVE.livePacts = day ? { [day]: copy(cur.filter(d => d.type === "pact").map(d => ({ members: d.members || [], transfers: d.transfers || [] }))) } : {}; }
+        LIVE.livePacts = day ? { [day]: copy(cur.filter(d => d.type === "pact").map(d => ({ members: d.members || [], transfers: d.transfers || [] }))) } : {};
+        LIVE.allianceBoard = copy(Object.values(g.allyBoard || {}).filter(d => (d.war || 1) === war).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))); }
       { const pw = curWar() - 1, pb = warBattles(g, pw); LIVE.prevWar = g.game?.hall?.some(h => h.war === pw) && Object.keys(pb).length ? { war: pw, battles: pb } : null; } // Abandoned wars have saved replays but no ceremony.
       g.plCbs.forEach(f => f(pl)); g.btCbs.forEach(f => f(bt)); g.cfgCbs.forEach(f => f(cfg));
       if (DS.autoEnter && g.cfgCbs.length) {
@@ -560,6 +562,13 @@
       say(`Welcome to the war! You replaced ${r.replacedBot} at Lv ${r.avgLvl} with ${r.avgGold}g.`);
       return r;
     } catch (e) { say("Couldn't claim seat: " + errMsg(e)); return null; }
+    finally { DS.busy = null; redraw(); }
+  };
+  DS.allianceBoard = async payload => {
+    if (!G || !G.id || DS.busy) return null;
+    DS.busy = "aboard"; redraw();
+    try { return await callServer("allianceBoardAction", Object.assign({ gameId: G.id }, payload)); }
+    catch (e) { say((e && e.message) || "Couldn't update alliance board right now."); return null; }
     finally { DS.busy = null; redraw(); }
   };
   DS.warAccounts = async () => {

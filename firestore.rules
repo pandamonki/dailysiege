@@ -15,6 +15,7 @@ rules_version = '2';
 //   games/{g}/players/{uid}/orders/{day}     that day's orders           owner only, until the lock
 //   games/{g}/battles/{day}                  results                     server writes, members read
 //   games/{g}/diplomacy/{docId}              alliance houses & offers    server writes, public or visibleTo members read
+//   games/{g}/allianceBoard/{docId}          alliance board              server writes, visibleTo members read
 //   feedback/{id}                            Ideas & Fixes board         signed-in read/create/vote, admins triage/delete
 //   announcements/{id}                       in-game announcements       server writes, signed-in read of live notices
 //
@@ -207,6 +208,15 @@ service cloud.firestore {
       match /diplomacy/{docId} {
         allow read: if isMember(g)
           && (resource.data.public == true || mySeat(g) in resource.data.visibleTo);
+        allow write: if false;
+      }
+
+      // Alliance notice board posts, written only by the server (allianceBoardAction).
+      // Members may read only documents whose visibleTo list includes their seat.
+      match /allianceBoard/{docId} {
+        allow read: if signedIn() && isMember(g)
+          && resource.data.visibleTo is list
+          && mySeat(g) in resource.data.visibleTo;
         allow write: if false;
       }
     }

@@ -2,8 +2,18 @@
 
 // ----- turning everyone's orders into a battle -----
 // (the work is in js/net/world.js, shared with the server; this hands it the live game as this device sees it)
+function sharedAllyPlans(dayKey) {
+  if (!isLive() || (S && S.useAllyPlans === false)) return null;
+  const posts = (LIVE && LIVE.allianceBoard) || [];
+  const out = {};
+  posts.forEach(p => {
+    if (p && p.type === "plan" && p.day === dayKey && p.uid && p.uid !== LIVE.uid && p.plan) out[p.uid] = p.plan;
+  });
+  return Object.keys(out).length ? out : null;
+}
 function liveBattlePlans(dayKey, opts = {}) {
-  return buildBattleInputs(LIVE, dayKey, { uid: LIVE.uid, nameOf, colours: teamColours(), test: opts.test ? { mine: mySnapshot() } : null });
+  const sharedPlans = opts.test ? sharedAllyPlans(dayKey) : null;
+  return buildBattleInputs(LIVE, dayKey, { uid: LIVE.uid, nameOf, colours: teamColours(), test: opts.test ? { mine: mySnapshot(), sharedPlans } : null });
 }
 const PAGE_T0 = Date.now(), SAVING_B = new Set(), LIVE_LOCAL_B = {}; let warnedB = false;
 function withLocalBattles(bt) { Object.keys(LIVE_LOCAL_B).forEach(d => { if (bt[d]) delete LIVE_LOCAL_B[d]; }); return Object.assign({}, LIVE_LOCAL_B, bt); }

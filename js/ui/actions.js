@@ -524,7 +524,34 @@ const A = {
     else if (v === "patch") sheet = { type: "patch" };
     else sheet = null;
   },
-
+  allytoggleplans: () => {
+    if (!S) return;
+    S.useAllyPlans = S.useAllyPlans === false ? true : false;
+    toast(S.useAllyPlans ? "Allies' shared plans will be used in Rehearse." : "Allies' shared plans paused for Rehearse.");
+  },
+  allyshareplan: async () => {
+    if (!window.DS || !DS.allianceBoard || !isLive()) return;
+    const snap = mySnapshot();
+    const safe = Object.assign({}, snap, { pbetray: {}, betrayAll: false, breaks: [], offers: {}, replies: {}, terms: {}, bids: {}, bets: {} });
+    const units = (safe.pieces || []).filter(p => p.kind === "unit").length;
+    const summary = `${CLASSES[safe.cls] ? CLASSES[safe.cls].name : safe.cls} · ${units} soldier${units === 1 ? "" : "s"} · ${safe.front || "assault"}`;
+    const r = await DS.allianceBoard({ action: "sharePlan", plan: safe, summary });
+    if (r && r.ok) toast("Battle plan shared with your allies for Rehearse.");
+  },
+  allypostnote: async () => {
+    if (!window.DS || !DS.allianceBoard || !isLive()) return;
+    const inp = document.getElementById("ally-note-in");
+    const text = (inp ? inp.value : "").trim();
+    if (!text) { toast("Write a message first."); return; }
+    if (inp) inp.blur();
+    const r = await DS.allianceBoard({ action: "postNote", text });
+    if (r && r.ok) { if (inp) inp.value = ""; toast("Posted to Alliance Notice Board."); }
+  },
+  allydelpost: async v => {
+    if (!window.DS || !DS.allianceBoard || !v) return;
+    const r = await DS.allianceBoard({ action: "deletePost", postId: v });
+    if (r && r.ok) toast("Removed from Alliance Notice Board.");
+  },
 };
 function selectPlan() { const el = document.getElementById("plan"); if (!el) return; const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Plan selected. Copy it from here."); }
 
