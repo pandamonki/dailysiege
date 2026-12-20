@@ -377,7 +377,9 @@ function runBattle(plans, seed, opts = {}) {
     sb.noRetreat = true;
   }
   order.forEach(pid => { const b = P[pid].blessing; if (b && BLESSINGS[b]) log(`${nm(pid)} invokes ${BLESSINGS[b][0]}!`, pid === mePid ? "you" : ""); });
+  const maxHpHistory = [];
   const meta = () => ents.map(e => ({ kind: e.kind, pid: e.pid, key: e.key, merc: !!e.merc, champ: e.kind === "champ", maxhp: e.maxhp, ...(e.maxhp0 != null ? { maxhp0: e.maxhp0 } : {}), tile: e.kind === "castle" ? [Math.floor(e.y), Math.floor(e.x)] : null,
+    maxHpHistory: maxHpHistory[e.id],
     atk: e.atk, ...(e.atk0 != null ? { atk0: e.atk0 } : {}), fatk: e.kind === "champ" ? (e.flatAtk || 0) : 0, fhp: e.kind === "champ" ? (e.flatHp || 0) : 0, range: e.range, as: e.as, spd: e.spd, armor: Math.min(.8, (e.armor || 0) + (e.dmgRed || 0)), atype: e.atype || null, armour: e.armour || null,
     lvl: e.kind === "champ" ? (e.lvl0 || 1) : (e.lvl || null), xp0: e.kind === "champ" ? (e.xp0 || 0) : null, lvlTo: e.kind === "champ" ? e.heroLvl : null, items: e.itemSet ? [...e.itemSet] : null, cls: e.cls || null, ranks: e.ranks0 || e.ranks || null, tree: e.tr0 || null, picks: e.picks || null, evade: e.evade || 0,
     ctier: e.kind === "castle" ? (P[e.pid].castleTier || 1) : null, banner: e.kind === "castle" ? (P[e.pid].banner || null) : null,
@@ -1394,6 +1396,9 @@ function runBattle(plans, seed, opts = {}) {
     let al = 0; order.forEach((pid, i) => { if (pid === mePid || P[mePid].pacts.has(pid)) al |= 1 << i; });
     const dd = new Array(ents.length * 4);
     ents.forEach((e, i) => {
+      // Keep the first maximum and subsequent changes (Lone Wolf, levels) alongside the replay's rounded HP.
+      const maxhp = Math.round(e.maxhp), history = maxHpHistory[i] || (maxHpHistory[i] = []);
+      if (!history.length || history[history.length - 1].maxhp !== maxhp) history.push({ t, maxhp });
       let fl = e.dead ? 1 : 0;
       if (fxv(e, "stun")) fl |= 2;
       if (fxv(e, "pinned")) fl |= 128;

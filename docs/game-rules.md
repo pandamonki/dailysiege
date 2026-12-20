@@ -489,6 +489,8 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   a lord who wins a mercenary band at the auction sees its lead sprite march over from the auction panel
   and stay as a small icon on the corner of their hero. Team colours come from `allianceGroups` in `js/replay/flow.js`.
 - In the replay, allied castles sit together in the side strip, outlined in the team colour (no lines across the map).
+- In rehearsals and replays, the map health bars and the selected unit panel use the current and maximum health at
+  the displayed moment. Castles start at full health. Lone Wolf scales both values together when its bonus changes.
 - Team crests (`js/render/crests.js`): each alliance has a shield cut into one slice per lord in that lord's colour, with a white animal head
   (wolf, eagle, lion, bear, stag or boar, picked from the members so it is the same on every phone and different between alliances), an
   aged-gold rim and a hanging ring. It sits above each allied castle (above the health and wave bars) and a smaller one above each allied

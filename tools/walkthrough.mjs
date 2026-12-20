@@ -637,7 +637,17 @@ for (const name of engines) {
     await tap('#sheet [data-act="seal"]'); if (!(await js(() => S.locked))) throw new Error("orders are not sealed"); });
   await step("watch the battle to the end", async () => { await tap('#sheet [data-act="battle"]'); await page.waitForTimeout(500); const go = page.locator('text=To battle'); if (await go.count()) await go.first().click();
     await page.waitForFunction(() => mode === "replay" && replay && replay.res, null, { timeout: 20000 });
-    await js(() => { replay.playing = false; replay.time = 20; updateReplayUI(); });
+    await js(() => {
+      replay.playing = false; replay.time = 0;
+      replay.res.meta.forEach((m, k) => {
+        if (m.kind !== "castle") return;
+        replay.sel = k; updateInspector();
+        const bar = document.getElementById("udbar"), hp = replay.res.frames[0].d[k * 4 + 2];
+        if (bar.firstChild.style.width !== "100%" || bar.lastChild.textContent !== hp + " / " + hp)
+          throw new Error("castle did not open at full health: " + bar.lastChild.textContent);
+      });
+      replay.sel = null; replay.time = 20; updateReplayUI();
+    });
     if ((await page.locator("#ctrack .ct").count()) !== (await js(() => replay.res.order.length))) throw new Error("the side strip does not show every lord");
     await js(() => { const k = replay.res.meta.findIndex(m => m.kind === "champ" && m.pid !== replay.res.me); A.rfollow(String(k)); }); await page.waitForTimeout(150);
     if (!(await js(() => replay.follow != null && replay.auto && replay.res.meta[replay.follow].kind === "champ"))) throw new Error("following a hero did not work");

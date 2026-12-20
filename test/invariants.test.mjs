@@ -1026,6 +1026,27 @@ test("Disrupt and Chain Lightning respect magic resistance while Piercing Shot u
   assert.deepEqual(r, [[52, 1], [66, 1], [38, 1]]);
 });
 
+test("replay HP follows Lone Wolf through damage, expiry and rewinding", () => {
+  const maxHp = loadSim({ extraFiles: ["js/replay/inspector.js"] }).get("replayMaxHp");
+  const battle = attacker => combatFixture(`
+    a.pacts = ["b"]; b.pacts = ["a"]; c.targets = ["b", "a"]; a.targets = b.targets = ["c"];
+    rams(${attacker}, 4);
+    c.castleTier = 2;
+    const x = fight([a, b, c], { dayNo: 6 });
+    const i = x.meta.findIndex(m => m.kind === "castle" && m.pid === "c");
+    const hit = x.frames.find(f => f.t > 1 && f.d[i * 4 + 2] > 0 && f.d[i * 4 + 2] < 828);
+    const hero = pid => x.meta.find(m => m.kind === "champ" && m.pid === pid);
+    return { castle: x.meta[i], solo: hero("c"), ally: hero("a"), hit, end: x.frames.at(-1).t };`);
+  const lost = battle("a"), won = battle("c");
+  assert.equal(lost.castle.maxhp, 828, "the Fortress fell with the bonus active");
+  assert.ok(lost.hit, "the Fortress took damage before falling");
+  assert.equal(maxHp(lost.castle, lost.hit), 828);
+  assert.deepEqual([1, .8, 0].map(t => maxHp(lost.castle, { t })), [828, 690, 690]);
+  assert.deepEqual([0, 1, won.end].map(t => maxHp(won.castle, { t })), [690, 828, 690]);
+  assert.deepEqual([0, 1].map(t => maxHp(won.solo, { t })), [700, 840]);
+  assert.equal(maxHp(won.ally, { t: won.end }), 700, "post-battle levels stay out of the replay");
+});
+
 test("Lone Wolf ends on the next tick when the last two standing lords are enemies", () => {
   const r = combatFixture(`
     a.pacts = ["b"]; b.pacts = ["a"]; c.targets = ["b", "a"]; a.targets = b.targets = ["c"]; rams(c, 4);
