@@ -384,7 +384,7 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v1.45 · War profile", date: "2026-12-20", size: "large",
+  { v: "v1.46 · War profile", date: "2026-12-20", size: "large",
     large: [
       "Open War profile in the Muster Hall to edit your registration. During play, find it under Menu → Current war.",
       "Preview and save victory and elimination taunts even after sealing orders. Clear a line to use a default.",
@@ -394,6 +394,21 @@ const PATCHES = [
       "Mini shields preview each pattern and emblem in your army colours. Your choices are highlighted in gold with a tick.",
       "Long skill and ultimate buttons wrap on narrow phones.",
       "Patch notes now show the newest updates first. Only pinned announcements stay at the top.",
+    ] },
+  { v: "v1.45.1 · Walls and traps", date: "2026-12-20", size: "small",
+    small: [
+      "Units and heroes can stand on traps. Tap the unit, then Trap to move or sell the trap underneath.",
+      "Decorative towers move to the ends as you extend a stone wall. Breaches leave bare ends beside the rubble.",
+      "Wall details now show the full 35g refund on the turn you build it and the 17g sale price on later turns.",
+    ] },
+  { v: "v1.45 · Alliance Notice Board & Siege Buffs", date: "2026-12-20", size: "large",
+    large: [
+      "Alliance Notice Board: allied lords get a private Board tab inside Alliances to post coordination notices and share battle plans for Rehearse without leaking betrayals, bids, or bets.",
+      "Siege engine health increased: Battering Ram 750 → 1500 HP, Powder Cart 240 → 1500 HP, and Catapult 450 → 900 HP.",
+      "Alliance victory podium places the winning lord in the centre with allies flanking on the left and right.",
+    ],
+    small: [
+      "Clerics now strictly heal injured allies and follow friendly troops, never attacking enemies.",
     ] },
   { v: "v1.44.3 · Battle health bars", date: "2026-12-20", size: "small",
     small: [

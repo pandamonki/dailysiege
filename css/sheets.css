@@ -674,6 +674,21 @@ body.inreplay .ud-tip { bottom: calc(var(--replay-udh, 118px) + env(safe-area-in
 .pd-b:hover:not(:disabled) { border-color: var(--gold) !important; }
 .pd-b span { font-size: 16px; line-height: 20px; color: var(--gold-hi); height: 22px; display: flex; align-items: center; } .pd-b span img.ui { width: 22px; height: 22px; border-radius: 5px; display: block; } .pd-b small { font-size: 10px; white-space: nowrap; color: #d7c39a; line-height: 1; }
 .pd-b:disabled { opacity: .35; cursor: default; }
+/* Keep the shared tile switch at the right edge, away from the sale confirmation. */
+.pd-shared .pd-act { max-width: none; }
+.pd-shared .pd-b { position: relative; min-width: 46px; }
+.pd-shared .pd-b .dot { position: absolute; right: -3px; top: -3px; }
+.pd-shared .pd-b[data-act="tsell"] { min-width: 56px; }
+.pd-shared .pd-b[data-act="pswitch"] { border-color: var(--gold) !important; }
+@media (max-width: 479px) {
+  .pd-shared { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .pd-shared .pd-por { width: 30px; height: 35px; }
+  .pd-shared .pd-info { grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: center; }
+  .pd-shared .pd-nm:has(+ .pd-stats) { display: grid; gap: 0; }
+  .pd-shared .pd-stats { grid-column: 2; grid-row: 1 / 3; }
+  .pd-shared .pd-b { flex: 1; height: 44px; }
+  .pd-shared .pd-b[data-act="pswitch"] { flex: 0 0 calc((100% - 16px) / 5); }
+}
 .ud.udp { --udh: 308px; } .ud-act { display: flex; gap: 5px; align-items: center; } .ud-act .pd-b { height: 40px; width: 42px; }
 body.pdx .ud-tip { bottom: calc(308px + env(safe-area-inset-bottom, 0px) + 8px); }
 
@@ -954,8 +969,6 @@ details.fg-host[open] > summary { margin-bottom: 8px; }
 .pd-stats .batk, .ud-stat .batk { color: #fff; }
 .iatk { color: #3fae4a; font-weight: 700; margin-left: 1px; }
 .pd-stats .iatk, .ud-stat .iatk, #ud .iatk { color: #7ee07e; }
-/* five quick buttons (the hero: Abilities, Items, Stats, Move, Orders): a little narrower each */
-.pd-act.n5 { max-width: 192px; gap: 2px; } .pd-act.n5 .pd-b { width: 37px; } .pd-act.n5 .pd-b small { font-size: 9.5px; }
 .pd-b span svg.pd-svg { width: 22px; height: 22px; display: block; }
 /* a lord's week in the war results: tabs, then stats or their final build */
 .wdet.wl { display: block; }

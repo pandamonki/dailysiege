@@ -1,14 +1,19 @@
 name: CI
 
-# Runs on pull requests only. A merge to main is not tested a second time here: the Deploy workflow
-# runs lint, the tests and the rules tests before it ships, unless the merged code is exactly what this
-# workflow already passed on the pull request (then Deploy skips them), so this saves Actions minutes.
+# Runs on pull requests only, and only runs the suites relevant to the files you changed:
+# - Always: lint, fast unit/syntax/CSS checks, and Vite build (~1 min)
+# - Sim/balance changes: full golden determinism + invariant tests and 3-engine browser self-test
+# - UI/render/asset changes: Chromium walkthrough (skips 3-engine sim self-test & Firebase emulators)
+# - Backend/rules/net changes: full Firebase emulator suite (rules, wars, e2e, 7-day war)
+#
+# Full cross-cutting checks (including the 200-battle anomaly audit) run in nightly.yml.
 on:
   pull_request:
     paths-ignore: ["**.md"]
 
 permissions:
   contents: read
+  pull-requests: read
 
 # A new push to a pull request cancels that pull request's older, now-pointless run.
 concurrency:
@@ -16,7 +21,45 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Inspect the PR's changed files so small UI tweaks don't wait on Firebase emulators or 3 browser engines.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sim: ${{ steps.filter.outputs.sim }}
+      ui: ${{ steps.filter.outputs.ui }}
+      backend: ${{ steps.filter.outputs.backend }}
+    steps:
+      - id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename'); then
+            echo "Changed files:"
+            echo "$files"
+            sim=false; ui=false; backend=false
+            if echo "$files" | grep -Eq '^(js/(sim|config|core|dev)/|js/net/world\.js$|selftest\.html$|test/|tools/(golden|load-sim|selftest-browsers)|functions/lib/game\.js$|package(-lock)?\.json$)'; then
+              sim=true
+            fi
+            if echo "$files" | grep -Eq '^(index\.html$|css/|js/(ui|render|replay|audio|net)/|js/main\.js$|app/|icons/|items/|audio/|sw\.src\.js$|vite\.config\.|tools/walkthrough\.mjs$|package(-lock)?\.json$)'; then
+              ui=true
+            fi
+            if echo "$files" | grep -Eq '^(firestore\.rules$|firestore\.indexes\.json$|firebase\.json$|functions/|emulator-tests/|js/net/|package(-lock)?\.json$)'; then
+              backend=true
+            fi
+          else
+            echo "::warning::Could not list PR files; running all suites as a fallback."
+            sim=true; ui=true; backend=true
+          fi
+          echo "sim=$sim" >> "$GITHUB_OUTPUT"
+          echo "ui=$ui" >> "$GITHUB_OUTPUT"
+          echo "backend=$backend" >> "$GITHUB_OUTPUT"
+          echo "Detected scopes -> sim=$sim ui=$ui backend=$backend"
+
   test:
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -26,19 +69,24 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm ci --prefix functions
+      - name: Install functions dependencies (for backend/full tests)
+        if: needs.changes.outputs.sim == 'true' || needs.changes.outputs.backend == 'true'
+        run: npm ci --prefix functions
       - run: npm run lint
-      - name: Golden determinism tests
+      - name: Fast unit, syntax & CSS checks
+        if: needs.changes.outputs.sim != 'true' && needs.changes.outputs.backend != 'true'
+        run: npm run test:fast
+      - name: Full golden determinism, invariant & unit tests
+        if: needs.changes.outputs.sim == 'true' || needs.changes.outputs.backend == 'true'
         run: npm test
       - run: npm run build
 
-  # The phone self-test page, run in three real browser engines. WebKit is the engine iPhones use,
-  # so this catches a device fighting a battle differently before a player ever sees it.
-  #
-  # It runs inside Microsoft's Playwright image, which already holds all three browsers and every
-  # system library they need, so nothing is downloaded from Ubuntu's package servers. Its version
-  # must match the "playwright" version pinned in package.json: bump the two together.
+  # Runs in Microsoft's Playwright container (all three browser engines pre-installed).
+  # - Sim changes run the 3-engine self-test (Chromium, Firefox, WebKit) + Chromium walkthrough.
+  # - UI-only changes skip the 3-engine sim self-test and run the Chromium walkthrough.
   browsers:
+    needs: changes
+    if: needs.changes.outputs.ui == 'true' || needs.changes.outputs.sim == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
@@ -52,18 +100,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - name: Self-test in Chromium, Firefox and WebKit
+      - name: Self-test in Chromium, Firefox and WebKit (sim changes)
+        if: needs.changes.outputs.sim == 'true'
         run: node tools/selftest-browsers.mjs chromium firefox webkit
       - name: Walkthrough (a robot player plays a practice day through every screen)
         run: node tools/walkthrough.mjs chromium
 
-  # The hosted game against the Firebase emulators: the security rules; three accounts in real browsers
-  # registering, sealing orders, failing to read each other's secrets and getting a server-fought battle;
-  # then a full seven-day war fought by the server and replayed in a browser.
-  #
-  # Chromium and the emulators are kept in the Actions cache, so they are downloaded once per version,
-  # not on every run. Chromium's system libraries already come with the GitHub runner.
+  # Runs only when Firestore rules, Cloud Functions, network code, or emulator tests change.
+  # Uses local Firebase emulators (demo-dailysiege), never live Firebase servers.
   firebase:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

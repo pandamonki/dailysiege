@@ -43,7 +43,13 @@ function sanitizePlace() {
   if (zoneSet?.size && (moved(S.placeCastle, S.placeN) || moved(S.daySnap?.placeCastle, S.daySnap?.placeN) || moved(S.sealedStart?.placeCastle, S.sealedStart?.placeN) || moved(S.sealedSnap?.castle, S.sealedSnap?.mapN))) {
     remapPlanningState(S, S.placeCastle || CASTLE, S.placeN || N, CASTLE, N, zoneSet);
   }
-  Object.keys(S.place || {}).forEach(k => { if (!zoneSet.has(k)) delete S.place[k]; });
+  Object.keys(S.place || {}).forEach(k => { if (!zoneSet.has(k) || isGroundTrap(findTrap(S.place[k]))) delete S.place[k]; });
+  const trapped = new Set();
+  for (const t of S.traps || []) if (t.tile) {
+    const ref = S.place[t.tile];
+    if (!isGroundTrap(t) || !zoneSet.has(t.tile) || trapped.has(t.tile) || (ref && ref !== "champ" && !findUnit(ref))) delete t.tile;
+    else trapped.add(t.tile);
+  }
   (S.walls || []).forEach(w => { const k = Object.keys(S.place).find(x => S.place[x] === w.id); if (k) { const [r, c] = k.split(",").map(Number); if (!wallTiles(r, c, w.dir).every(([a, b]) => zoneSet.has(`${a},${b}`))) delete S.place[k]; } });
   if (!Object.values(S.place).includes("champ")) { const sp = armySpots(CASTLE, N), k = sp.champ.join(","); if (zoneSet.has(k) && !S.place[k]) S.place[k] = "champ"; }
   if (CASTLE && zoneSet && zoneSet.size) { S.placeCastle = CASTLE.slice(); S.placeN = N; }

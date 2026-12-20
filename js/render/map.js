@@ -151,7 +151,7 @@ function paintTree(c, x, y, sp) {
 }
 function pine(c, x, y, k) { paintTree(c, x, y, pineSprite(Math.floor(k * 3))); }
 function oak(c, x, y) { paintTree(c, x, y, oakSprite(Math.round(x + y) % 2)); }
-function drawMapWall(c, r, q, tier, frac, color, t, dir, links) {
+function drawMapWall(c, r, q, tier, frac, color, t, dir, links, builtLinks) {
   const trees = wallTreeClips[r * N + q];
   let clipped = false;
   if (trees) {
@@ -164,7 +164,7 @@ function drawMapWall(c, r, q, tier, frac, color, t, dir, links) {
       c.clip(tree.clip, "evenodd");
     }
   }
-  drawWallTile(c, r, q, tier, frac, color, t, dir, links);
+  drawWallTile(c, r, q, tier, frac, color, t, dir, links, builtLinks);
   if (clipped) c.restore();
 }
 // the battleground at the centre of the map: 46 pixels across (about 2.9 tiles), drawn once

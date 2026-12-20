@@ -554,13 +554,68 @@ function combatGroupsHTML() {
       <div class="grp fixed"><div class="fx"><span class="ico">⚑</span><span class="gn"><b>Raiders</b><small>fixed</small></span></div><p class="muted">Head for the castle; fight back in melee.</p></div>
       <div class="grp fixed"><div class="fx"><span class="ico">⛫</span><span class="gn"><b>Rams & Powder Carts</b><small>fixed</small></span></div><p class="muted">Roll straight for the castle. Unstoppable.</p></div></div>`;
 }
+function alliancesBoardTab() {
+  const live = isLive();
+  if (!live) {
+    return `<div class="sec tight"><h3>Alliance Notice Board</h3><p class="muted">The Alliance Notice Board and shared rehearsal plans are available in a friends war once you form an alliance.</p></div>`;
+  }
+  const me = LIVE.uid;
+  const partners = Array.from(new Set([
+    ...carriedPartners(),
+    ...((LIVE.diplomacy || []).filter(d => d.type === "pact" && (d.members || []).includes(me)).flatMap(d => (d.members || []).filter(id => id !== me))),
+  ]));
+  if (!partners.length) {
+    return `<div class="sec tight"><h3>Alliance Notice Board</h3><p class="muted">You are fighting solo right now. Form an alliance in the <b>Diplomacy</b> tab to unlock private alliance notices and shared battle plans for Rehearse.</p></div>`;
+  }
+  const dayKey = liveClock().planDay;
+  const posts = (LIVE.allianceBoard || []).filter(p => p && (!p.visibleTo || p.visibleTo.includes(me)));
+  const plans = posts.filter(p => p.type === "plan" && p.day === dayKey);
+  const notes = posts.filter(p => p.type === "note").slice(0, 30);
+  const usePlans = !(S && S.useAllyPlans === false);
+  const busy = !!(window.DS && DS.busy);
+  const fmtTime = ms => { if (!ms) return ""; try { return new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; } };
+  const nameCol = uid => ({ name: uid === me ? "You" : nameOf(uid), col: teamColour(uid) });
+  return `<div class="sec tight">
+    <h3>Shared Battle Plans <span class="cnt${plans.length ? " ok" : ""}">${plans.length}</span></h3>
+    <p class="muted">Share your current army, hero build, and orders so your allies can load them when they tap <b>Rehearse</b>. Betrayals, disbands, bids, and tavern bets are never shared.</p>
+    <div class="row">
+      <button class="btn small wax" data-act="allyshareplan" ${busy ? "disabled" : ""}>${busy ? "Sharing…" : "Post my battle plan"}</button>
+      <button class="btn small ${usePlans ? "on" : ""}" data-act="allytoggleplans">Use in Rehearse: ${usePlans ? "On" : "Off"}</button>
+    </div>
+    ${plans.length ? `<div class="ab-list">${plans.map(p => {
+      const nc = nameCol(p.uid);
+      const units = ((p.plan && p.plan.pieces) || []).filter(pc => pc.kind === "unit").length;
+      const cls = p.plan && p.plan.cls && CLASSES[p.plan.cls] ? CLASSES[p.plan.cls].name : "";
+      return `<div class="ab-card">
+        <div class="ab-head">${crestMark(p.uid, nc.col, "bcrest")}<b>${esc(nc.name)}</b><span class="muted">${esc(cls)}${cls ? " · " : ""}${units} soldier${units === 1 ? "" : "s"} · ${fmtTime(p.createdAt)}</span>${p.uid === me ? `<button class="btn small" data-act="allydelpost" data-v="${esc(p.id)}" ${busy ? "disabled" : ""}>Remove</button>` : ""}</div>
+        ${p.summary ? `<div class="ab-txt muted">${esc(p.summary)}</div>` : ""}
+      </div>`;
+    }).join("")}</div>` : `<p class="muted">No teammates have posted a battle plan for today yet.</p>`}
+  </div>
+  <div class="sec tight">
+    <h3>Alliance Notice Board</h3>
+    <p class="muted">Visible only to your alliance: ${partners.map(id => `<b>${esc(nameOf(id))}</b>`).join(", ")}.</p>
+    <div class="ab-compose">
+      <input id="ally-note-in" type="text" maxlength="280" data-ally-input="1" placeholder="Coordinate targets, waves, or timing…">
+      <button class="btn small wood" data-act="allypostnote" ${busy ? "disabled" : ""}>Post</button>
+    </div>
+    ${notes.length ? `<div class="ab-list">${notes.map(n => {
+      const nc = nameCol(n.uid);
+      return `<div class="ab-card">
+        <div class="ab-head">${crestMark(n.uid, nc.col, "bcrest")}<b>${esc(nc.name)}</b><span class="muted">${fmtTime(n.createdAt)}</span>${n.uid === me ? `<button class="btn small" data-act="allydelpost" data-v="${esc(n.id)}" ${busy ? "disabled" : ""}>✕</button>` : ""}</div>
+        <div class="ab-txt">${esc(n.text)}</div>
+      </div>`;
+    }).join("")}</div>` : `<p class="muted">No messages yet. Post a note to coordinate with your allies.</p>`}
+  </div>`;
+}
 function ordersSheet() {
   ensureDip();
   if (sheet.grp === "alli") {
-    const atab = sheet.tab === "overview" ? "overview" : "alliances";
+    const atab = sheet.tab === "overview" ? "overview" : sheet.tab === "board" ? "board" : "alliances";
     const pend = pendingInvites().length;
-    const atabs = [["alliances", `Diplomacy${pend ? `<sup class="dot">${pend}</sup>` : ""}`], ["overview", "War Alliances"]];
-    const abody = atab === "overview" ? alliancesOverviewTab() : alliancesDiplomacyTab();
+    const boardN = isLive() ? ((LIVE.allianceBoard || []).filter(p => p && p.day === liveClock().planDay).length) : 0;
+    const atabs = [["alliances", `Diplomacy${pend ? `<sup class="dot">${pend}</sup>` : ""}`], ["board", `Board${boardN ? `<sup class="dot">${boardN}</sup>` : ""}`], ["overview", "War Alliances"]];
+    const abody = atab === "overview" ? alliancesOverviewTab() : atab === "board" ? alliancesBoardTab() : alliancesDiplomacyTab();
     return head(null, "Alliances", `${avail()} gold free${reserved() ? `, ${reserved()} offered` : ""}`) + `<div class="body">
       <div class="tabs">${atabs.map(([k, l]) => `<button class="${atab === k ? "on" : ""}" data-act="ctab" data-v="${k}">${l}</button>`).join("")}</div>${abody}</div>`;
   }
@@ -587,6 +642,10 @@ function ordersSheet() {
 function planJSON() {
   const place = {};
   Object.entries(S.place).forEach(([k, v]) => { const u = findUnit(v), t = findTrap(v); place[k] = v === "champ" ? "champion" : u ? `${u.type}:T${unitUpTier(S.unitUp, u.type)}` : t ? `trap:${t.type}` : v; });
+  for (const t of S.traps) if (isGroundTrap(t) && t.tile) {
+    const trap = `trap:${t.type}`;
+    place[t.tile] = place[t.tile] ? [place[t.tile], trap] : trap;
+  }
   return JSON.stringify({ day: DAY, class: S.cls, level: level(), ranks: S.ranks, upgrades: S.picks, castOn: S.triggers, gear: S.gear, defences: S.defences, placements: place, stance: S.stance, advanceOn: S.strategy.heading, attackMode: S.strategy.mode, priority: S.prio, combatPriorities: S.gprio, commands: S.rules,
     attackOrder: S.lists.hostile.map(id => PICK_ROLES[id] || (RIVALS.find(r => r.id === id) || {}).name), neutral: S.lists.neutral.map(id => (RIVALS.find(r => r.id === id) || {}).name),
     allianceOffers: Object.fromEntries(Object.keys(S.offers).map(id => [(RIVALS.find(r => r.id === id) || {}).name, S.offers[id]])),

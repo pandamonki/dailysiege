@@ -112,13 +112,18 @@ function remapPiecesToCastle(pieces, oldCastle, oldN, newCastle, newN, newZone) 
   const a1 = datan2((newN - 1) / 2 - newCastle[0], (newN - 1) / 2 - newCastle[1]);
   const da = a1 - a0, ca = dcos(da), sa = dsin(da);
   const zoneCoords = [...newZone].map(k => k.split(",").map(Number)).sort((p, q) => p[0] - q[0] || p[1] - q[1]);
-  const used = new Set();
+  const used = new Map(), trapAt = new Map();
+  const groundTrap = pc => pc.kind === "trap" && pc.type !== "tower";
+  pieces.forEach((pc, idx) => { if (groundTrap(pc)) trapAt.set(`${pc.r},${pc.c}`, idx); });
   // Resolve conflicts in the same order for saved plans and placement maps, regardless
-  // of Firestore map-key order. A hero gets first choice, then the other field pieces.
-  const order = pieces.map((pc, idx) => ({ pc, idx, prio: pc.kind === "champ" ? 0 : pc.kind === "wall" ? 2 : 1 }))
+  // of Firestore map-key order. Move paired traps with their units and lone traps last.
+  const order = pieces.map((pc, idx) => ({ pc, idx, prio: pc.kind === "champ" ? 0 : groundTrap(pc) ? 3 : pc.kind === "wall" ? 2 : 1 }))
     .sort((a, b) => a.prio - b.prio || a.pc.r - b.pc.r || a.pc.c - b.pc.c);
   const out = new Array(pieces.length);
   for (const { pc, idx } of order) {
+    if (out[idx]) continue;
+    // Only a full field needs to put a separate trap under an untrapped unit.
+    const share = groundTrap(pc) && used.size === zoneCoords.length;
     const dr = pc.r - oc[0], dc = pc.c - oc[1];
     // atan2 takes y then x. Rows are y and columns are x.
     const ir = newCastle[0] + dr * ca + dc * sa;
@@ -126,7 +131,8 @@ function remapPiecesToCastle(pieces, oldCastle, oldN, newCastle, newN, newZone) 
     const job = zoneOfTile(oc[0], oc[1], pc.r, pc.c);
     let best = null, bestDist = Infinity, bestJob = false;
     for (const [r, c] of zoneCoords) {
-      if (used.has(`${r},${c}`)) continue;
+      const tile = `${r},${c}`;
+      if (share ? !used.get(tile) : used.has(tile)) continue;
       if (pc.kind === "wall" && !wallTiles(r, c, pc.dir).every(([a, b]) => newZone.has(`${a},${b}`))) continue;
       const matches = zoneOfTile(newCastle[0], newCastle[1], r, c) === job;
       const dist = (r - ir) * (r - ir) + (c - ic) * (c - ic);
@@ -137,22 +143,34 @@ function remapPiecesToCastle(pieces, oldCastle, oldN, newCastle, newN, newZone) 
       }
     }
     if (best) {
-      used.add(`${best.r},${best.c}`);
+      const unit = pc.kind === "champ" || pc.kind === "unit";
+      const trapIdx = unit ? trapAt.get(`${pc.r},${pc.c}`) : undefined;
+      used.set(`${best.r},${best.c}`, unit && trapIdx == null);
       out[idx] = best;
+      if (trapIdx != null) out[trapIdx] = { ...pieces[trapIdx], r: best.r, c: best.c };
     }
   }
   return out.filter(Boolean);
 }
-function remapPlaceMap(place, walls, oldCastle, oldN, newCastle, newN, newZone) {
+function remapPlaceMap(place, walls, oldCastle, oldN, newCastle, newN, newZone, traps = []) {
   if (!place || !newCastle || !newZone || !newZone.size) return place || {};
   const wallById = Object.fromEntries((walls || []).map(w => [w.id, w]));
+  const towers = new Set(traps.filter(t => t.type === "tower").map(t => t.id));
   const arr = Object.entries(place).map(([k, ref]) => {
     const [r, c] = k.split(",").map(Number), w = wallById[ref];
-    return { kind: w ? "wall" : ref === "champ" ? "champ" : "piece", r, c, ref, ...(w ? { dir: w.dir } : {}) };
+    if (towers.has(ref)) return { kind: "trap", type: "tower", r, c, ref };
+    return { kind: w ? "wall" : ref === "champ" ? "champ" : "unit", r, c, ref, ...(w ? { dir: w.dir } : {}) };
   }).filter(pc => Number.isFinite(pc.r) && Number.isFinite(pc.c));
+  for (const trap of traps) {
+    if (trap.type === "tower" || !trap.tile) continue;
+    const [r, c] = trap.tile.split(",").map(Number);
+    if (Number.isFinite(r) && Number.isFinite(c)) arr.push({ kind: "trap", type: trap.type, r, c, trap });
+    delete trap.tile;
+  }
   const mapped = remapPiecesToCastle(arr, oldCastle, oldN, newCastle, newN, newZone);
   const next = {};
   mapped.forEach(pc => {
+    if (pc.trap) { pc.trap.tile = `${pc.r},${pc.c}`; return; }
     next[`${pc.r},${pc.c}`] = pc.ref;
     if (pc.kind === "wall" && wallById[pc.ref] && pc.dir) wallById[pc.ref].dir = pc.dir;
   });
@@ -169,7 +187,7 @@ function remapSavedOrder(plan, oldCastle, oldN, newCastle, newN, newZone) {
 function remapPlanningState(state, oldCastle, oldN, newCastle, newN, newZone) {
   for (const st of [state, state.daySnap, state.sealedStart]) {
     if (!st?.place) continue;
-    st.place = remapPlaceMap(st.place, st.walls, st.placeCastle || oldCastle, st.placeN || oldN, newCastle, newN, newZone);
+    st.place = remapPlaceMap(st.place, st.walls, st.placeCastle || oldCastle, st.placeN || oldN, newCastle, newN, newZone, st.traps);
     st.placeCastle = newCastle.slice();
     st.placeN = newN;
   }

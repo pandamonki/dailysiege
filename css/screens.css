@@ -285,6 +285,13 @@
 .vheroes { display: flex; justify-content: center; align-items: flex-end; gap: 4px; flex-wrap: wrap; }
 .vheroes .vh { display: block; }
 .vheroes.many .vhero { width: 92px; }
+.vheroes.podium { flex-wrap: nowrap; align-items: flex-end; gap: 0; margin: 4px auto 6px; }
+.vheroes.podium .vh.vchamp { z-index: 2; }
+.vheroes.podium .vh.vchamp .vhero { width: 120px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .55)); }
+.vheroes.podium .vh.vally { z-index: 1; margin-bottom: 16px; opacity: .92; }
+.vheroes.podium .vh.vally .vhero { width: 84px; filter: brightness(.92) drop-shadow(0 4px 8px rgba(0, 0, 0, .45)); }
+.vheroes.podium .vh.vally.vleft { margin-right: -12px; }
+.vheroes.podium .vh.vally.vright { margin-left: -12px; }
 .vheroes .vh.ghost { animation: vghostfloat 2.4s ease-in-out infinite; margin-bottom: 26px; }
 .vheroes .vh.ghost .vhero.vghost { animation: vghostcheer 1.2s ease-in-out infinite; opacity: .72; filter: grayscale(1) brightness(1.7) sepia(.25) hue-rotate(160deg) drop-shadow(0 0 6px rgba(170,225,255,.9));
   -webkit-mask-image: linear-gradient(to bottom, #000 58%, transparent 80%); mask-image: linear-gradient(to bottom, #000 58%, transparent 80%); }

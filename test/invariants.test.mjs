@@ -895,6 +895,26 @@ test("retreating ranged hero on Hero Hunt never deadlocks at castle without heal
   assert.ok(r.maxStuckSec < 12, `Archer hero stuck at castle without healing or attacking for ${r.maxStuckSec}s`);
 });
 
+test("a soldier can start on a Spike Pit and leave it armed for an enemy", () => {
+  const g = loadSim();
+  const result = g.run(`(() => {
+    globalThis.S = { owned: [{ id: "u1", type: "footman" }], place: { "15,10": "u1" },
+      traps: [{ id: "t1", type: "spike", tile: "15,10" }], walls: [], uorders: {} };
+    const mine = limitFormation(myPieces(), []).pieces;
+    const side = (pid, r, pieces) => ({ pid, name: pid, cls: "warrior", level: 10, castle: [r, 10],
+      castleTier: 3, pacts: [], gear: {}, ranks: {}, tree: emptyTree(), pieces, rules: [], items: [],
+      prio: PRIORITIES.slice(), hostile: [], betray: {}, stance: "aggressive", defences: {},
+      trapV2: true, ordV2: true, zoneV1: true, balV5: true, siegeV1: true, front: "siege", temper: "steady" });
+    const battle = runBattle([side("a", 2, [{ kind: "unit", type: "ram", r: 6, c: 10 }]), side("d", 18, mine)],
+      1926, { N: 21, dayNo: 4, heroV3: true, balV2: true, balV3: true, balV4: true, fast: true });
+    return { mine, soldier: battle.meta.some(m => m.pid === "d" && m.key === "footman"),
+      firedAt: battle.traps[0]?.usedT, damage: battle.tel.players.find(p => p.pid === "d").trapDmg };
+  })()`);
+  assert.equal(result.mine.filter(p => p.r === 15 && p.c === 10).length, 2);
+  assert.ok(result.soldier);
+  assert.ok(result.firedAt > 1 && result.damage > 0, "the enemy should spring the trap after approaching");
+});
+
 test("diagonally adjacent walls auto-seal their corner and force enemies to hack through", () => {
   const r = JSON.parse(sim.run(`(() => {
     const N = 13;

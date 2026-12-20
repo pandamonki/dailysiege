@@ -281,11 +281,17 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
 
 ## Defences (from 17 Nov)
 
-- **Traps**, up to 4, are permanent: buy once in Base → Defences, place them on the map, and each fires once every
-  battle. Move or sell them from the map. Spike Pit, Snare, Blade Trap, Bomb Trap, Sand Pit (siege engines only).
+- **Traps**, up to 4, are permanent. Buy them in Base → Defences. Each can fire once per battle against enemies.
+  One soldier, siege engine or hero can share a tile with one ground trap. Place them in either order.
+  Moving or selling one leaves the other in place. Walls and towers still need their own tile.
+  Tap the shared tile to select the unit, then tap **Trap** to manage the trap underneath it.
+  Available traps are Spike Pit, Snare, Blade Trap, Bomb Trap and Sand Pit (siege engines only).
 - **Walls**, up to 5: tap Walls in Defences, then tap tile after tile on the map, paying 35 gold each. Orthogonally or
   diagonally adjacent walls auto-connect, seal their shared corners against movement, and draw as one continuous wall.
-  They rebuild free each day and can be turned or sold (100% refund on the day built, 50% on later days) but not moved.
+  Only stone walls have decorative towers. They appear on lone tiles and at the ends of a wall, moving out as you
+  extend it. A breach leaves bare ends beside the rubble. These towers never fire or use a tower slot.
+  They rebuild free each day and can be turned or sold but not moved. **Refund** returns all 35 gold during the
+  planning phase when you build the wall. On later turns, **Sell** returns 17 gold (half the cost rounded down).
   Wall health depends on castle tier (Palisade 100, Timber 170, Stone 250).
 - **Towers**, up to 2 (Tower I and Tower II slots): Archer Tower Lv1 (150 gold) → Archer Tower Lv2 (100 gold, Fortress) →
   one Lv3 tower (150 gold, Citadel): Archer Tower Lv3, Fire, Bomb, Magic or Sniper. Each slot shows the tower's stats beside
@@ -560,6 +566,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   - Once everyone in the proposal approves, the alliance locks in immediately for tonight's battle ("Starting tonight"), automatically shields those allies from your Target list, and auto-expires any conflicting open proposals so other lords are freed up right away.
   - Bot lords answer live proposals immediately using their deterministic terms.
 - **Private vs Public alliance visibility (War Lobby setting):** Before the war starts, hosts choose in **Host controls → War setup** whether newly formed alliances are **Private** (default — only the alliance's members see it until tonight's battle reveal) or **Public** (all lords in the war see newly formed alliances live in War Alliances and receive push notifications so they can counter-ally before battle). Betrayals and disbands always remain secret in sealed orders until battle.
+- **Alliance Notice Board & Shared Battle Plans:** Allied lords have a private **Board** tab inside Alliances where they can post short coordination notices and voluntarily share a sanitized snapshot of their current battle plan (army, hero build, orders — with betrayals, disbands, bids, and tavern bets stripped). Teammates automatically load shared plans into their **Rehearse** simulations (with an on/off toggle) so allies can test coordinated pushes together without breaking fog of war.
 - Pacts carry over until disbanded or betrayed. Every member of an alliance is allied to every other member (`allyV2`, `js/sim/alliances.js`).
 - Final-day alliances (from 23 Nov, `finV2`): day 7 pacts no longer end at dawn. They hold into the battle, and the moment one alliance
   is all that is left standing (or all that is left in sudden death) its pacts break: a banner, "The last alliance breaks", announces it,

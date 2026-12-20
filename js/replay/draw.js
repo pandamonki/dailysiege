@@ -46,6 +46,26 @@ function drawTeamCrest(R, pid, cx, cy, w, time) {
   const tb = (replay.crestBreak || (replay.crestBreak = crestBreakTimes(R)))[pid], cols = g.ids.map(x => R.colors[x] || "#888");
   if (tb == null || time < tb) drawCrest(ctx, cols, g.animal, cx, cy, w); else drawCrestBreak(ctx, cols, g.animal, cx, cy, w, time - tb);
 }
+// Rubble breaks the spans but still marks where the wall was built. Rebuild
+// both sets from this frame so rewinding also undoes any hero barricades.
+function replayWalls(R, frame, time) {
+  const byOwner = Object.create(null), walls = [];
+  (R.wallMeta || []).forEach((w, wi) => {
+    const hp = frame.w ? frame.w[wi] : w.maxhp;
+    if (hp == null || (w.born != null && time < w.born)) return;
+    const group = byOwner[w.pid] ??= { built: [], live: [] };
+    const tile = [w.y, w.x];
+    group.built.push(tile);
+    if (hp > 0) group.live.push(tile);
+    walls.push({ w, wi, hp });
+  });
+  for (const wall of walls) {
+    const { w, hp } = wall, { built, live } = byOwner[w.pid];
+    wall.links = hp > 0 ? wallLinks(live, w.y, w.x) : 0;
+    wall.builtLinks = hp > 0 && live.length !== built.length ? wallLinks(built, w.y, w.x) : wall.links;
+  }
+  return walls;
+}
 function drawReplay(t) {
   const R = replay.res, fr = R.frames, time = replay.time;
   let i = Math.min(fr.length - 2, Math.max(0, Math.floor(time / FRAME_DT)));
@@ -59,12 +79,9 @@ function drawReplay(t) {
   // your traps until sprung
   R.traps.forEach(tr => { if (tr.pid === R.me && !(tr.t0 != null && time < tr.t0) && !(tr.usedT && time >= tr.usedT)) drawTrap(ctx, tr.type, tr.x * ts, (tr.y + .05) * ts, ts * .9); });
   const items = [];
-  const liveWallsByPid = {};
-  (R.wallMeta || []).forEach((w, wi) => { const hp = f0.w ? f0.w[wi] : w.maxhp; if (hp > 0 && !(w.born != null && time < w.born)) (liveWallsByPid[w.pid] = liveWallsByPid[w.pid] || []).push([w.y, w.x]); });
-  (R.wallMeta || []).forEach((w, wi) => { const hp = f0.w ? f0.w[wi] : w.maxhp; if (hp == null || (w.born != null && time < w.born)) return;
+  replayWalls(R, f0, time).forEach(({ w, wi, hp, links, builtLinks }) => {
     if (replay.sel === "w:" + wi) items.push([w.y + .19, () => { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .08; ctx.strokeRect(w.x * ts + 2, w.y * ts + 2, ts - 4, ts - 4); }]);
-    const links = hp > 0 ? wallLinks(liveWallsByPid[w.pid] || [], w.y, w.x) : 0;
-    items.push([w.y + .2, () => drawMapWall(ctx, w.y, w.x, w.tier, Math.max(0, hp) / w.maxhp, R.colors[w.pid], t, w.dir, links)]); });
+    items.push([w.y + .2, () => drawMapWall(ctx, w.y, w.x, w.tier, Math.max(0, hp) / w.maxhp, R.colors[w.pid], t, w.dir, links, builtLinks)]); });
   // a castle's waves for the replay: how many are still home, and while they can't go yet, how long until they can (the clock beside the bars).
   // Waves are WAVE_GAP apart; from waveV2 a castle below one of its WAVE_EMERGENCY marks with a wave owed sends it once WAVE_EMERGENCY_GAP has passed.
   const waveStatus = (wv, pid, frac, time) => {
