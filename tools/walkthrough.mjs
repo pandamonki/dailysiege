@@ -93,7 +93,7 @@ for (const name of engines) {
       await tap('#sheet .pop-list [data-v="patch"]');
       const headings = await page.locator("#sheet .body > h3").allTextContents();
       const position = label => headings.findIndex(h => h.includes(label));
-      const order = ["Newer notice", "v1.46.1 · Targeted taunts and Shaman totems", "v1.46 · War profile", "v1.45.1 · Walls and traps",
+      const order = ["Newer notice", "v1.46.1 · Defences, taunts and totems", "v1.46 · War profile", "v1.45.1 · Walls and traps",
         "v1.45 · Alliance Notice Board", "v1.44.2", "v1.44.1", "v1.42.1:", "Scheduled notice", "Morning notice", "v1.42:", "Pinned notice"].map(position);
       if (order[0] !== 0 || order.some((index, i) => i > 0 && index <= order[i - 1])) throw new Error("unexpected patch positions: " + order);
       if (!headings[position("Pinned notice")].includes("📌")) throw new Error("highlighted notice lost its pin");
@@ -315,7 +315,10 @@ for (const name of engines) {
   await step("a soldier can stand on a trap and the trap can move under the hero independently", async () => {
     const before = await js(() => JSON.stringify(S));
     try {
-      const [unit, trap, hero] = await js(() => [placedAt(S.owned.find(u => placedAt(u.id)).id), S.traps.find(t => t.type === "spike").tile, placedAt("champ")]);
+      const { unit, soldier, trap, id, hero, gold } = await js(() => {
+        const soldier = S.owned.find(u => placedAt(u.id)).id, spike = S.traps.find(t => t.type === "spike");
+        return { unit: placedAt(soldier), soldier, trap: spike.tile, id: spike.id, hero: placedAt("champ"), gold: S.gold };
+      });
       const pick = key => tapTile(...key.split(",").map(Number));
       const strip = act => tap('#pdock [data-act="' + act + '"]');
       if (await js(key => wallFree(...key.split(",").map(Number), "h"), trap)) throw new Error("wall can be built on a trap");
@@ -328,11 +331,12 @@ for (const name of engines) {
       }, trap);
       await pick(trap);
       await strip("pswitch");
-      await strip("move");
+      await tap(`#pdock [data-act="move"][data-v="${id}"]`);
       await pick(hero);
-      await js(([from, to]) => {
-        if (!findUnit(S.place[from]) || groundTrapAt(from) || S.place[to] !== "champ" || groundTrapAt(to)?.type !== "spike") throw new Error("trap did not move independently");
-      }, [trap, hero]);
+      await js(({ trap, soldier, hero, id, gold }) => {
+        if (S.place[trap] !== soldier || groundTrapAt(trap) || S.place[hero] !== "champ" || groundTrapAt(hero)?.id !== id || S.gold !== gold)
+          throw new Error("moving the trap changed a unit, the trap's identity or gold");
+      }, { trap, soldier, hero, id, gold });
       await pick(hero);
       await strip("pswitch");
       await strip("psell");
@@ -578,7 +582,8 @@ for (const name of engines) {
     await js(() => {
       const cv = document.createElement("canvas"); cv.width = cv.height = 16;
       const c = cv.getContext("2d"); c.scale(16 / ts, 16 / ts);
-      const crown = wallSprite(3, "tower").getContext("2d").getImageData(0, 1, 16, 3).data;
+      const tower = wallSprite(3, "tower"), crown = tower.getContext("2d").getImageData(0, 1, 16, 3).data;
+      const silhouette = tower.getContext("2d").getImageData(0, 0, 16, 10).data; // above the ground shadow
       const check = (tier, links, expected, hp = 1, builtLinks = links, dir = "h") => {
         c.clearRect(0, 0, ts, ts);
         drawWallTile(c, 0, 0, tier, hp, "#275799", 0, dir, links, builtLinks);
@@ -586,6 +591,10 @@ for (const name of engines) {
         // Compare only the opaque stones. A span can show through the gaps.
         const capped = crown.every((v, i) => crown[i | 3] !== 255 || top[i] === v);
         if (capped !== expected) throw new Error(`wrong cap at tier ${tier}, links ${links}, built ${builtLinks}, HP ${hp}`);
+        if (expected && !links) {
+          const drawn = c.getImageData(0, 0, 16, 10).data;
+          if (silhouette.some((v, i) => i % 4 === 3 && v !== drawn[i])) throw new Error(`lone stone tower has a ${dir} wall stub`);
+        }
         if (tier < 3 && (links === WL_E || links === WL_W)) {
           const plain = wallSprite(tier, "h").getContext("2d").getImageData(0, 1, 16, 3).data;
           if (plain.some((v, i) => v !== top[i])) throw new Error("wooden wall ends must stay plain");
@@ -609,6 +618,10 @@ for (const name of engines) {
           check(3, links, hp > 0 && (wi === 0 || wi === 4), hp, builtLinks);
         }
       }
+      cv.width = cv.height = 64;
+      c.imageSmoothingEnabled = false;
+      c.drawImage(tower, 0, 4, 64, 64);
+      if (wallPortrait(3) !== cv.toDataURL()) throw new Error("stone wall portrait should show just the tower");
     });
   });
   await step("diagonal walls join at the corner without crossing an L-shaped wall", async () => {
@@ -628,7 +641,11 @@ for (const name of engines) {
           const seen = c.getImageData(x + dx, y + dy, 1, 1).data;
           if (expected[3] !== 255 || expected.some((v, i) => v !== seen[i])) throw new Error("wall overlap reversed at tier " + tier);
         };
-        check(span, east ? 4 : 11, 11, 8, 0);
+        check(span, east ? 4 : 11, 11 + WALL_DIAG_PAD, 8, -WALL_DIAG_PAD);
+        // Measure the solid span at the tile boundary in both directions, excluding the outline.
+        const cross = c.getImageData(east ? 16 : 15, 0, 1, 32).data;
+        const width = cross.filter((value, i) => i % 4 === 3 && value === 255).length;
+        if (width < (tier === 1 ? 10 : 13)) throw new Error("thin diagonal wall at tier " + tier);
         check(end, east ? 5 : 10, 8, east ? 16 : 0, 16);
         if (tier >= 2) {
           // The first visible column of the span meets the post at its footing
@@ -660,15 +677,51 @@ for (const name of engines) {
     const ok = await js(([r, q]) => routeOpen(`${r},${q}`, null) && routeOpen(`${r},${q + 1}`, null), pair); if (!ok) throw new Error("no room for a wall pair");
     await tapTile(pair[0], pair[1]); await tapTile(pair[0], pair[1] + 1); await tap('#hint [data-act="wdone"]');
     if ((await js(() => S.walls.length)) - n0 < 2) throw new Error("walls were not built"); });
-  await step("wall details show and pay the full refund this turn and half on later turns", async () => {
+  const moveStructure = async id => {
+    const { from, blocked, to, gold } = await js(id => {
+      const from = placedAt(id), blocked = placedAt("champ");
+      const to = [...zoneSet].find(k => k !== from && canPlaceOnTile(id, k) && (!findWall(id) || routeOpen(k, id)));
+      return { from, blocked, to, gold: S.gold };
+    }, id);
+    const pick = key => tapTile(...key.split(",").map(Number));
+    await pick(from);
+    const move = `#pdock [data-act="move"][data-v="${id}"]`;
+    await tap(move);
+    await tap('#hint [data-act="cancel"]');
+    await js(({ id, from, gold }) => {
+      if (sel || placedAt(id) !== from || S.gold !== gold) throw new Error("cancelling a move changed the plan");
+    }, { id, from, gold });
+    await tap(move);
+    await pick(blocked);
+    await js(({ id, from, blocked }) => {
+      if (sel !== id || psel?.id !== id || S.place[from] !== id || S.place[blocked] !== "champ") throw new Error("occupied tile displaced a piece or cancelled Move");
+    }, { id, from, blocked });
+    await pick(to);
+    await js(({ id, from, to, gold }) => {
+      if (sel || PSELL || S.place[from] || S.place[to] !== id || S.gold !== gold) throw new Error("Move did not relocate just the selected building for free");
+      const piece = mySnapshot().pieces.find(p => p.r + "," + p.c === to);
+      if (findWall(id) ? piece?.kind !== "wall" : piece?.tk !== "towerS") throw new Error("orders lost the wall or upgraded tower at its destination");
+    }, { id, from, to, gold });
+    return to.split(",").map(Number);
+  };
+  await step("move the purchased Sniper Tower without losing its upgrade or spending gold", async () => {
+    const saved = await js(() => JSON.stringify(S));
+    try {
+      await moveStructure(await js(() => S.traps.find(t => t.tk === "towerS").id));
+    } finally {
+      await js(state => { S = JSON.parse(state); psel = sel = sheet = PSELL = null; render(); }, saved);
+    }
+  });
+  await step("moved walls still refund in full this turn and sell for half on later turns", async () => {
     const saved = await js(() => ({ walls: S.walls, place: S.place, gold: S.gold, cost: WALL_COST }));
     try {
       for (const [label, amount] of [["Refund", saved.cost], ["Sell", Math.floor(saved.cost / 2)]]) {
-        const { tile, gold } = await js(older => {
+        const { id, gold } = await js(older => {
           const wall = S.walls.at(-1);
           if (older) wall.boughtDay = String(DAY - 1);
-          return { tile: placedAt(wall.id).split(",").map(Number), gold: S.gold };
+          return { id: wall.id, gold: S.gold };
         }, label === "Sell");
+        const tile = await moveStructure(id);
         await tapTile(...tile);
         await tapTile(...tile);
         const button = '#sheet [data-act="wsell"]';
@@ -678,7 +731,7 @@ for (const name of engines) {
         if (await js(() => S.gold) !== gold + amount) throw new Error("wall payout differs from the offer");
       }
     } finally {
-      await js(({ walls, place, gold }) => { Object.assign(S, { walls, place, gold }); sheet = psel = null; render(); }, saved);
+      await js(({ walls, place, gold }) => { Object.assign(S, { walls, place, gold }); sheet = psel = sel = PSELL = null; render(); }, saved);
     }
   });
   await step("set the army plan and fall-back", async () => { await closeAll(); await tap('#cmdbar [data-act="openorders"]'); await tap('#sheet .tabs button:has-text("Strategy")');
@@ -750,6 +803,21 @@ for (const name of engines) {
   await step("seal the orders", async () => { await tap('.sealbar[data-v="seal"]'); await page.waitForTimeout(200);
     if (await page.locator('#sheet [data-act="seal"][disabled]').count()) throw new Error("the seal is disabled: " + (await js(() => document.querySelector("#sheet").innerText.replace(/\s+/g, " ").slice(0, 300))));
     await tap('#sheet [data-act="seal"]'); if (!(await js(() => S.locked))) throw new Error("orders are not sealed"); });
+  await step("sealed orders prevent moving walls, towers and ground traps", async () => {
+    await js(() => {
+      const picked = psel;
+      try {
+        for (const { id } of [...S.walls, ...S.traps]) {
+          psel = { t: findWall(id) ? "wall" : "trap", id };
+          renderPlanDock();
+          if (document.querySelector('#pdock [data-act="move"]:enabled')) throw new Error("Move still available after sealing");
+          const from = placedAt(id), to = [...zoneSet].find(k => k !== from && canPlaceOnTile(id, k) && (!findWall(id) || routeOpen(k, id)));
+          A.move(id);
+          if (sel || !to || !placeOnMap(id, to) || placedAt(id) !== from) throw new Error("sealed defence could be moved");
+        }
+      } finally { psel = picked; sel = null; renderPlanDock(); }
+    });
+  });
   await step("watch the battle to the end", async () => { await tap('#sheet [data-act="battle"]'); await page.waitForTimeout(500); const go = page.locator('text=To battle'); if (await go.count()) await go.first().click();
     await page.waitForFunction(() => mode === "replay" && replay && replay.res, null, { timeout: 20000 });
     await js(() => {

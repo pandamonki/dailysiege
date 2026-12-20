@@ -6,14 +6,7 @@ function drawCentreRing(t, color) {
   c.globalAlpha = .13 + Math.sin(t * 2) * .03; c.fillStyle = color || "#e2b33c"; c.beginPath(); c.ellipse(x, y, R, R * .78, 0, 0, 7); c.fill();
   c.globalAlpha = color ? .9 : .5; c.strokeStyle = color || "#e2b33c"; c.lineWidth = ts * .06; c.setLineDash([ts * .22, ts * .16]); c.lineDashOffset = -t * ts * .5; c.beginPath(); c.ellipse(x, y, R, R * .78, 0, 0, 7); c.stroke(); c.restore();
 }
-function wallRefAt(r, q, except) {
-  for (const w of (S.walls || [])) { if (w.id === except) continue; const k = placedAt(w.id); if (!k) continue; const [rr, cc] = k.split(",").map(Number); if (wallTiles(rr, cc, w.dir).some(([a, b]) => a === r && b === q)) return w.id; }
-  return null;
-}
 const myWallTiles = () => Object.entries(S.place).filter(([, ref]) => findWall(ref)).map(([k]) => k.split(",").map(Number)); // where my placed walls stand, as [row, col]
-function wallFree(r, c, dir, ref) {
-  return wallTiles(r, c, dir).every(([a, b]) => { const k = `${a},${b}`; if (!zoneSet.has(k) || groundTrapAt(k)) return false; if (S.place[k] && S.place[k] !== ref) return false; return !wallRefAt(a, b, ref); });
-}
 function draw(t) {
   if (!bg) return;
   if (camTarget) {

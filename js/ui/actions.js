@@ -135,7 +135,13 @@ const A = {
   bless: v => { S.bless = v || null; },
   ctab: v => { if (sheet.tab === "deployment") clearDeployChoice(); sheet.tab = v; sheet.keep = false; },
   pick: v => { sel = sel === v ? null : v; },
-  move: v => { if (armyLocked()) return; psel = null; if (inGarrison(v) && fieldCount() >= FIELD_MAX) { toast(FIELD_FULL); return; } sel = v; sheet = null; toast("Tap a glowing tile."); },
+  move: v => {
+    if (armyLocked() || (v !== "champ" && !findUnit(v) && !findWall(v) && !findTrap(v))) return;
+    if (inGarrison(v) && fieldCount() >= FIELD_MAX) { toast(FIELD_FULL); return; }
+    psel = findWall(v) ? { t: "wall", id: v } : findTrap(v) ? { t: "trap", id: v } : null;
+    PSELL = WALL_BUILD = null; PLACE_Q = [];
+    sel = v; sheet = null; toast("Tap a glowing tile.");
+  },
   usellask: id => { if (armyLocked() || !findUnit(id)) return; sheet = { type: "sellunit", id, prev: sheet && sheet.type !== "sellunit" ? sheet : null }; },
   usellno: () => { sheet = (sheet && sheet.prev) || null; },
   usell: id => { const u = findUnit(id); if (armyLocked() || !u) return; const full = isSameDayUnit(u), price = unitSellPrice(u); S.sells = (S.sells || 0) + 1; const k = placedAt(id); if (k) delete S.place[k]; unGarrison(id); if (S.uorders) delete S.uorders[id]; S.owned = S.owned.filter(x => x.id !== id); S.gold += price; const prev = sheet && sheet.prev; sheet = prev && prev.type === "castle" ? prev : (sheet && sheet.type === "castle" ? sheet : null); if (sheet && sheet.tsel === id) sheet.tsel = null; if (psel && psel.t === "unit" && psel.id === id) psel = null; toast(`${UNITS[u.type].name} ${full ? "refunded" : "sold"} for ${price}g.`); },

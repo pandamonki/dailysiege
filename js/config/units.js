@@ -10,7 +10,7 @@ const UNITS = {
   sniper:  { name: "Dwarven Sniper", cost: 300, hp: 170, atk: 48, note: "Slow, deadly shots from very far away. Great against light targets and heroes, poor against heavy armour." },
   ram:     { name: "Battering Ram", cost: 360, hp: 1500, atk: 125, note: "Pushes slowly at castles and ignores soldiers. Hits castles hard, taking about 5 seconds to bring down a tier 1 castle, then moves on to the next one. Very tough.", engine: true },
   cart:    { name: "Powder Cart", cost: 340, hp: 1500, atk: 0, note: "Rolls very slowly at a castle and blows up, enough to flatten a tier 1 castle. The blast hurts every soldier nearby, friend or foe, and also goes off if the cart is destroyed.", engine: true },
-  tower:   { name: "Archer Tower Lv1", cost: 150, hp: 270, atk: 15, note: "A stationary defender. Upgrade it to Archer Tower Lv2.", tower: true, noUpgrade: true },
+  tower:   { name: "Archer Tower Lv1", cost: 150, hp: 270, atk: 15, note: "Holds its ground in battle. Upgrade it to Archer Tower Lv2.", tower: true, noUpgrade: true },
   catapult: { name: "Catapult", cost: 360, hp: 900, atk: 110, note: "Very slow. Sets up two tiles from a castle, then hurls boulders at it. Hits castles hard from a distance, but cannot fight soldiers, so guard it.", engine: true },
 };
 const UNIT_TIER = { tower: 1, footman: 1, bowman: 1, knight: 3, raider: 2, healer: 2, mage: 2, sniper: 3, ram: 3, cart: 3, catapult: 3 }; // castle tier that unlocks each soldier
@@ -74,7 +74,7 @@ const TRAPS = {
   blade: { name: "Blade Trap",  cost: 90, note: `Fires a volley of blades across the lane at anyone who steps on it, dealing ${TRAP_DMG.blade} damage, ignoring armour, to each enemy in it. Fires once each battle.` },
   bomb:  { name: "Bomb Trap",  cost: 110, note: `Explodes when an enemy steps on it, dealing ${TRAP_DMG.bomb} damage, ignoring armour, to every enemy within ${BOMB_R} tiles. Best against clumps. Fires once each battle.` },
   sand:  { name: "Sand Pit",   cost: 80, note: `Only siege engines sink into it: a ram, catapult or powder cart is stuck for ${SAND_SECS} seconds. Soldiers walk over it. Sets itself again each battle.` },
-  tower: { name: "Archer Tower Lv1", cost: 150, note: "A stone tower that stands where you place it and shoots enemies in range. It never moves, so it holds the ground without pushing out. Upgrade each one: first to Archer Tower Lv2, then to one of five Lv3 towers: Archer, Fire, Bomb, Magic or Sniper. You can own 2. Towers work best close together and near your castle, backed by your soldiers: alone they can pick off a straggler or two but will not stop an army." },
+  tower: { name: "Archer Tower Lv1", cost: 150, note: "Move your tower for free while planning. In battle it holds its ground and shoots enemies in range. Upgrade to Archer Tower Lv2, then choose Archer, Fire, Bomb, Magic or Sniper at Lv3. You can own 2. Towers work best close together near your castle, backed by your soldiers." },
 };
 
 const UNIT_SIM = {

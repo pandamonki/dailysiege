@@ -78,6 +78,7 @@ practice games always stamp all of them (`js/sim/plans.js`).
   A tick marks rivals with a custom line. Each line follows the player, so two heroes of the same class can have different taunts.
   A player who takes a bot seat does not inherit the line for that bot. During registration, **Taunts by target** lists rivals by name without revealing their hero classes.
   A blank target uses your Elimination line. Blank defaults use the game's stock lines.
+  Hero kills and custom castle lines always trigger. A castle using the default skips its line if you spoke in the last four seconds.
   Tap a field to preview the line above your hero. Back lets you keep or discard unsaved edits.
 - **Save taunts** leaves your orders open or sealed as they were. The battle uses the last lines saved before it locks,
   even with orders carried over from an earlier day. If the server is resolving a battle, wait for the next planning day.
@@ -286,6 +287,10 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
 
 ## Defences (from 17 Nov)
 
+- **Move a defence** for free while planning. Tap a tower, wall or trap on the map, choose **Move**, then
+  tap a glowing tile in your field. **Cancel** leaves it in place. This works for purchases from any day and
+  keeps tower upgrades and wall refund values. The new wall layout must still leave a route to your castle.
+  If you already sealed, draft new orders and seal again to use the new positions.
 - **Traps**, up to 4, are permanent. Buy them in Base → Defences. Each can fire once per battle against enemies.
   One soldier, siege engine or hero can share a tile with one ground trap. Place them in either order.
   Moving or selling one leaves the other in place. Walls and towers still need their own tile.
@@ -293,14 +298,16 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
   Available traps are Spike Pit, Snare, Blade Trap, Bomb Trap and Sand Pit (siege engines only).
 - **Walls**, up to 5: tap Walls in Defences, then tap tile after tile on the map, paying 35 gold each. Orthogonally or
   diagonally adjacent walls auto-connect, seal their shared corners against movement, and draw as one continuous wall.
-  Only stone walls have decorative towers. They appear on lone tiles and at the ends of a wall, moving out as you
-  extend it. A breach leaves bare ends beside the rubble. These towers never fire or use a tower slot.
-  They rebuild free each day and can be turned or sold but not moved. **Refund** returns all 35 gold during the
+  A diagonal span shows the tops of the planks or a raised stone walkway. Each wall occupies one tile.
+  A lone stone wall shows just a decorative tower. As you build or move walls, stone spans connect to their
+  neighbours and the towers sit at the ends. A breach leaves bare ends beside the rubble. These towers never
+  fire or use a tower slot. Wooden walls have no towers and can be turned.
+  Walls rebuild free each day. **Refund** returns all 35 gold during the
   planning phase when you build the wall. On later turns, **Sell** returns 17 gold (half the cost rounded down).
   Wall health depends on castle tier (Palisade 100, Timber 170, Stone 250).
 - **Towers**, up to 2 (Tower I and Tower II slots): Archer Tower Lv1 (150 gold) → Archer Tower Lv2 (100 gold, Fortress) →
   one Lv3 tower (150 gold, Citadel): Archer Tower Lv3, Fire, Bomb, Magic or Sniper. Each slot shows the tower's stats beside
-  the picked upgrade's. Towers never move (pinned to their tile from 19 Nov) and can't be moved; sell and rebuy to relocate.
+  the picked upgrade's. You can also move a tower from its slot in Defences. Towers hold their position during battle.
 - The top of the Defences tab counts what you own against each limit: traps out of 4, towers out of 2, walls out of 5.
 - From 19 Nov **walls block everyone**, including their owner's and allies' soldiers, who route round through the gaps.
   The planning rules always keep a way through to every castle.

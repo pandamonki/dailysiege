@@ -25,9 +25,10 @@ const HELP = {
     ["Waves", "Follow the link to Army → Deploy to review and buy the next wave. Each adds 3 soldier places and a free Footman."],
   ]],
   traps: ["Defences", [
+    ["Move for free", "While planning, tap a tower, wall or trap, choose Move and tap a glowing tile in your field. You keep upgrades and refund values. Cancel leaves the defence in place."],
     ["Traps (max 4)", "Each trap can fire once per battle. One unit or your hero can stand on it safely. Place either first. Walls and towers need their own tile."],
-    ["Walls (max 5)", "35g each. Adjacent and diagonal walls connect and seal corners. The small towers at the ends of stone walls are decorative. Walls block everyone and rebuild free each day. Turn or sell from the map. Get 35g back on the turn you build a wall and 17g on later turns."],
-    ["Towers (max 2)", "Upgrade Archer Tower Lv1 → Lv2 → one of five Lv3 towers. Compare stats before upgrading. Can't be moved (sell and rebuy)."],
+    ["Walls (max 5)", "35g each. Adjacent and diagonal walls connect and seal corners. A lone stone wall looks like a decorative tower. Walls block everyone and rebuild free each day. Leave a way through to your castle. Get 35g back on the turn you build a wall and 17g on later turns."],
+    ["Towers (max 2)", "Upgrade Archer Tower Lv1 → Lv2 → one of five Lv3 towers. Compare stats before upgrading. Towers stay on their chosen tile during battle."],
   ]],
   armoury: ["Armoury", "Forge permanent upgrades for the week: weapon and armour for soldiers, a charm for your hero, plus castle bastion and tower. Higher tiers need a Fortress or Citadel."],
   banner: ["Coat of arms", "Tap a mini shield to choose a pattern or emblem. The large shield shows them together. Your banner flies over your castle and appears in replays and standings. Choose it during registration or change it on your first day."],
@@ -77,8 +78,8 @@ const HELP = {
   uorder: ["Unit orders", "Legacy battle setting. In current wars, placement on the map sets Guard vs Front."],
   rival: ["Rival castle", "Intel from yesterday's battle. Scout their army and hero from replays to plan your attack or alliance."],
   unit: ["Soldier", "Use Army → Deploy to place, swap or reserve soldiers. Select a soldier and open More for upgrades or resale. Soldiers bought today refund in full. Older soldiers sell for 25%."],
-  trap: ["Trap", "A permanent trap can fire once per battle. If a unit stands on it, tap the unit, then Trap to move the trap or sell it for half price."],
-  wall: ["Wall", "Walls block everyone. Enemies can chop through or walk around, and your units route around gaps. Diagonal walls connect and seal corners. Stone towers move to the ends as you build. They never fire or use tower slots. Breaches leave bare ends. Siege engines smash straight through. Tap a wall twice to turn or sell it. You get 35g back on the turn you build it and 17g later. Walls rebuild free each day."],
+  trap: ["Traps and towers", "Choose Move to reposition a trap or tower for free while planning. Towers keep their upgrades. Traps can fire once per battle. If a unit stands on a trap, tap the unit, then Trap to move or sell the trap without disturbing the unit."],
+  wall: ["Wall", "Tap a wall and choose Move to reposition it for free. Tap twice to turn a wooden wall. Walls block everyone and connect diagonally. Leave a way through to your castle. Stone towers mark the ends and never fire or use tower slots. Breaches leave bare ends. Siege engines smash straight through. Walls rebuild free each day. You get 35g back on the turn you build one and 17g later."],
   wars: ["Your wars", "Select a group and confirm Open group to switch on this device. Other wars keep running. Preview an invitation by code or link before joining, or create a group of your own."],
   camp: ["Tavern", [
     ["Betting", "Bet in 25g steps on the winner or the first lord knocked out. Bets last one battle. Day 1 pays 2.5×. Map seat order breaks ties on points. Odds scale by rank — top-3 favourites pay 1.4×, 1.5×, and 1.6×, 4th pays 2.0×, and underdogs scale up to 6.0×. All wagers are revealed publicly at the start of the battle replay, and winning payouts are paid at the end."],
@@ -110,7 +111,7 @@ function helpFor(s) {
   if (t === "warpanel" && s.page === "host") return HELP.host;
   if (t === "warpanel" && s.page === "identity" && isLive()) return ["Battle taunts", [
     ["Defaults", "Victory plays when you win a battle or the war. Elimination plays when you slay a hero or raze a castle."],
-    ["By target", "Write one line for all castles. Pick a rival to write a line for their hero. A tick marks each rival with a custom line. Clear a line to use your elimination taunt."],
+    ["By target", "Write one line for all castles. Pick a rival to write a line for their hero. A tick marks each rival with a custom line. Clear a line to use your elimination taunt. A custom castle line plays even just after a hero kill."],
     ["Save taunts", "Save before the next battle locks. Orders stay as they are and past replays keep their original taunts."],
   ]];
   if (t === "champ" && S.cls === "shaman") {
