@@ -362,7 +362,11 @@ function drawEffects(time) {
       for (let s = 0; s < 9; s++) { const a = s * 2.4 + e.id, ph = (p * 1.2 + s * .11) % 1, sx = px + Math.cos(a) * ts * .5 * (.4 + ph), sy = py - ph * ts * 1.6; ctx.fillStyle = `rgba(255,240,170,${.9 * (1 - ph) * fade + .1 * (1 - ph)})`; ctx.fillRect(sx - 2, sy - 2, 4, 4); }
       ctx.restore();
     } else if (e.ty === "aoe") {
-      if (age > e.dur) continue; const p = age / e.dur, r = e.r * ts * (.6 + .4 * Math.min(1, p * 3));
+      if (age > e.dur) continue;
+      if ((e.c === "#ffb347" && e.r >= 2.2) || (e.c === "#ff7a2a" && e.r >= 2.2) || (e.c === "#ff6a2a" && e.r >= 1.7)) {
+        drawFirePillarFx(e, age); continue;
+      }
+      const p = age / e.dur, r = e.r * ts * (.6 + .4 * Math.min(1, p * 3));
       ctx.fillStyle = hexA(e.c, .32 * (1 - p)); ctx.beginPath(); ctx.ellipse(e.x * ts, e.y * ts, r, r * .75, 0, 0, 7); ctx.fill();
       ctx.strokeStyle = hexA(e.c, .9 * (1 - p)); ctx.lineWidth = ts * .05; ctx.stroke();
     } else if (e.ty === "orbfx") { drawOrbFx(e, age, time);
@@ -518,6 +522,118 @@ function drawQuipFx(e, time) { // a speech bubble over whoever struck the blow, 
   ctx.fillStyle = "#f6ecd0"; ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, ts * .06); ctx.beginPath(); ctx.roundRect(-w / 2, -h, w, h, fs * .5); ctx.fill(); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(-fs * .35, -1); ctx.lineTo(0, fs * .6); ctx.lineTo(fs * .35, -1); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = "#f6ecd0"; ctx.fillRect(-fs * .33, -ctx.lineWidth - 1, fs * .66, ctx.lineWidth + 2);
   ctx.fillStyle = "#2b1b0c"; lines.forEach((l, i) => ctx.fillText(l, 0, -h + fs * .4 + fs * 1.2 * (i + .5)));
+  ctx.restore();
+}
+
+// Pixel-art Pillar of Fire explosion (used by Betrayal keep bombs, Powder Carts, and Goblin Sappers)
+function drawFirePillarFx(e, age) {
+  const p = Math.max(0, Math.min(1, age / e.dur));
+  const sc = Math.max(.75, Math.min(1.25, (e.r || 2.6) / 2.5));
+  const cx = e.x * ts, cy = (e.y + .25) * ts;
+  const px = Math.max(2, Math.round(ts * .065));
+  const snap = v => Math.round(v / px) * px;
+  const rnd = (i, s2 = 0) => hash(Math.round(e.x * 31) + i * 17, Math.round(e.y * 29) + s2 * 13, 97);
+  const rise = Math.min(1, p / .26);
+  const fade = p < .56 ? 1 : Math.max(0, 1 - (p - .56) / .44);
+  const smokeFade = p < .7 ? 1 : Math.max(0, 1 - (p - .7) / .3);
+  const H = ts * 2.85 * sc * (0.28 + 0.72 * rise);
+  const Wcol = ts * .72 * sc * (1 - p * .1);
+  // Helper: draw a pixel-quantized blocky puff circle
+  const pixPuff = (x, y, r, col, al = 1) => {
+    if (r < px * .4 || al <= .01) return;
+    ctx.fillStyle = col; ctx.globalAlpha = al;
+    const rr = Math.ceil(r / px);
+    const sx0 = snap(x), sy0 = snap(y);
+    for (let dy = -rr; dy <= rr; dy++) {
+      const span = Math.floor(Math.sqrt(Math.max(0, rr * rr - dy * dy)) + .35);
+      if (span >= 0) ctx.fillRect(sx0 - span * px, sy0 + dy * px, (span * 2 + 1) * px, px);
+    }
+  };
+  ctx.save();
+  // 1. Ground scorch, shockwave ring & jagged radial fire rays
+  const ringR = e.r * ts * (.42 + .65 * Math.min(1, p * 1.9));
+  ctx.globalAlpha = .72 * fade;
+  ctx.strokeStyle = "#ffe8a6"; ctx.lineWidth = Math.max(2, px * 1.1 * fade);
+  ctx.beginPath(); ctx.ellipse(cx, cy, ringR, ringR * .5, 0, 0, 7); ctx.stroke();
+  ctx.globalAlpha = .48 * fade;
+  ctx.strokeStyle = "#ff6a1a"; ctx.lineWidth = Math.max(2, px * 1.6 * fade);
+  ctx.beginPath(); ctx.ellipse(cx, cy, ringR * .82, ringR * .4, 0, 0, 7); ctx.stroke();
+  if (p < .78) {
+    const rf = 1 - p / .78;
+    for (let i = 0; i < 12; i++) {
+      const an = (i / 12) * Math.PI * 2 + (rnd(i, 1) - .5) * .35;
+      const len = ts * sc * (.95 + rnd(i, 2) * 1.1) * Math.min(1, p * 4.5);
+      const ex = cx + Math.cos(an) * len, ey = cy + Math.sin(an) * len * .48 - ts * .12;
+      ctx.globalAlpha = .92 * rf;
+      ctx.strokeStyle = i % 2 ? "#ff5c14" : "#ffae24"; ctx.lineWidth = Math.max(2, px * 1.5 * rf);
+      ctx.beginPath(); ctx.moveTo(cx, cy - ts * .08); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.strokeStyle = "#fff6cc"; ctx.lineWidth = Math.max(1.5, px * .7 * rf);
+      ctx.beginPath(); ctx.moveTo(cx, cy - ts * .08); ctx.lineTo(cx + (ex - cx) * .62, cy - ts * .08 + (ey - cy) * .62); ctx.stroke();
+    }
+  }
+  // 2. Back dark mushroom smoke crown (drawn behind fire column)
+  const capY = cy - H, capW = ts * 1.75 * sc * (.45 + .55 * Math.min(1, p * 2.2));
+  const smokeBack = [
+    [-.88, .12, .56], [.88, .1, .58], [-.48, -.3, .66], [.48, -.28, .68], [0, -.46, .72],
+    [-1.12, -.05, .44], [1.14, -.04, .45], [-.75, -.26, .48], [.78, -.24, .5]
+  ];
+  smokeBack.forEach(([ox, oy, rr], i) => {
+    const drift = p * ts * .2 * (ox >= 0 ? 1 : -1);
+    pixPuff(cx + ox * capW * .7 + drift, capY + oy * ts * sc * .85 - p * ts * .2, ts * sc * rr * (.65 + .35 * rise), i % 2 ? "#1e1622" : "#2c202c", .94 * smokeFade);
+  });
+  // 3. Towering vertical pillar of fire — layered by heat pass so the incandescent core flows seamlessly top-to-bottom!
+  const segs = 12, colPts = [];
+  for (let i = 0; i < segs; i++) {
+    const f = i / (segs - 1), sy = cy - f * H;
+    const wob = Math.sin(p * 14 + i * 1.2 + rnd(i) * 6) * ts * .1 * sc;
+    const taper = f < .18 ? 1.25 - f * 1.5 : f > .78 ? .85 + (f - .78) * 2.3 : .82 + Math.sin(f * 3.14) * .18;
+    colPts.push([cx + wob, sy, Wcol * taper, f]);
+  }
+  colPts.forEach(([x, y, r]) => pixPuff(x, y, r * 1.06, "#9e1c14", .9 * fade));
+  colPts.forEach(([x, y, r]) => pixPuff(x, y, r * .84, "#e85216", .95 * fade));
+  colPts.forEach(([x, y, r]) => pixPuff(x, y, r * .58, "#ff9d24", .97 * fade));
+  colPts.forEach(([x, y, r, f]) => pixPuff(x, y, r * (.34 + (f < .22 || f > .78 ? .1 : 0)), "#fff5c4", fade));
+  // 4. Under-lit fiery pockets inside the mushroom cap (also layered by heat)
+  const capFire = [[-.52, .12, .44], [.5, .1, .46], [0, .06, .54], [-.26, -.12, .4], [.28, -.14, .42]];
+  const capPts = capFire.map(([ox, oy, rr]) => [cx + ox * capW * .66, capY + oy * ts * sc * .72 - p * ts * .16, ts * sc * rr * rise]);
+  capPts.forEach(([fx, fy, r], i) => pixPuff(fx, fy, r, i % 2 ? "#c93216" : "#eb641a", .94 * fade));
+  capPts.forEach(([fx, fy, r]) => pixPuff(fx, fy + px, r * .66, "#ffb632", .96 * fade));
+  capPts.forEach(([fx, fy, r]) => pixPuff(fx, fy + px * 2, r * .34, "#fff6c4", fade));
+  // 5. Coiling dark charcoal smoke ring wrapping across the mid-column (signature silhouette!)
+  const midY = cy - H * .48;
+  for (let i = 0; i < 7; i++) {
+    const k = (i / 6) - .5;
+    const sx = cx + k * Wcol * 2.4 + Math.sin(p * 5 + i) * px;
+    const sy = midY - k * ts * .46 * sc;
+    const r = ts * sc * (.25 + .15 * (1 - Math.abs(k) * 1.4)) * (.7 + .3 * rise);
+    pixPuff(sx, sy + px * 1.5, r * .92, "#7d2818", .84 * smokeFade);
+    pixPuff(sx, sy, r, i % 2 ? "#241b26" : "#382a36", .94 * smokeFade);
+  }
+  // 6. Bright white-gold base flash at ground zero
+  if (p < .55) {
+    const bf = 1 - p / .55;
+    pixPuff(cx, cy - ts * .15, Wcol * 1.05 * bf, "#ffae2b", .9 * bf);
+    pixPuff(cx, cy - ts * .1, Wcol * .62 * bf, "#fffbe0", bf);
+  }
+  // 7. Flying dark debris rocks & glowing pixel embers
+  for (let i = 0; i < 10; i++) {
+    const an = (i / 10) * Math.PI * 2 + rnd(i, 3) * .5;
+    const spd = ts * sc * (1.2 + rnd(i, 4) * 1.6);
+    const rx = snap(cx + Math.cos(an) * spd * p);
+    const ry = snap(cy + Math.sin(an) * spd * .45 * p - Math.sin(p * Math.PI) * ts * sc * (1.1 + rnd(i, 5) * 1.2));
+    ctx.globalAlpha = smokeFade;
+    ctx.fillStyle = i % 2 ? "#2e221b" : "#4a3628";
+    ctx.fillRect(rx, ry, px * 1.6, px * 1.4);
+    ctx.fillStyle = "#ff8526";
+    ctx.fillRect(rx, ry, px * .6, px * .6);
+  }
+  for (let i = 0; i < 16; i++) {
+    const ex = snap(cx + (rnd(i, 6) - .5) * capW * 1.7 + Math.sin(p * 8 + i) * px * 2);
+    const ey = snap(cy - rnd(i, 7) * H * 1.25 - p * ts * 1.1);
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = i % 3 === 0 ? "#fff6c4" : i % 3 === 1 ? "#ffaa2b" : "#ff4b1f";
+    ctx.fillRect(ex, ey, px, px);
+  }
   ctx.restore();
 }
 
