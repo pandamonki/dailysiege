@@ -967,6 +967,40 @@ const combatFixture = body => JSON.parse(sim.run(`(() => {
   return JSON.stringify((() => { ${body} })());
 })()`));
 
+test("Grounding Totem reports its own casts and healing, pulses on real ticks and shatters only on damage", () => {
+  const r = combatFixture(`
+    a.level = b.level = 10;
+    a.cls = "shaman";
+    a.tree.b2[0] = a.tree.b2[5] = 1;
+    a.pieces = [champ(8, 10), unit("footman", 9, 10)];
+    b.pieces = [champ(8, 7)];
+    const x = fight([a, b], { duel: {} });
+    const same = battleHash(x) === battleHash(fight([a, b], { duel: {}, fast: true }));
+    const first = x.meta.findIndex(m => m.gt), titan = x.meta.findIndex(m => m.key === "relic");
+    const hero = x.meta.findIndex(m => m.pid === "a" && m.champ);
+    const ab = x.tel.ents.find(e => e.pid === "a" && e.kind === "champ").ab;
+    const pulses = x.events.filter(e => e.ty === "totemPulse");
+    const expired = x.events.filter(e => e.ty === "die" && [first, titan].includes(e.id));
+    // Splash from enemy mages breaks the first totem early.
+    b.pieces.push(...[9, 7, 10, 6, 11].map(r => unit("mage", r, 7)));
+    const y = fight([a, b], { duel: {} }), id = y.meta.findIndex(m => m.gt);
+    const broken = y.events.find(e => e.ty === "die" && e.id === id);
+    return { same, hero, ab, count: x.meta.filter(m => m.gt).length, born: x.meta[first].born,
+      titanBorn: x.meta[titan].born, expired, firstPulses: pulses.filter(e => e.id === first),
+      onlyGrounding: pulses.every(e => x.meta[e.id].gt), empty: pulses.some(e => !e.targets.length),
+      broken, stopped: !y.events.some(e => e.ty === "totemPulse" && e.id === id && e.t > broken.t) };`);
+  assert.ok(r.same);
+  assert.equal(r.ab["Grounding Totem"].casts, r.count);
+  assert.ok(r.ab["Grounding Totem"].heal > 0);
+  assert.equal(r.ab["Healing Totem"], undefined);
+  assert.ok(r.titanBorn > 0 && r.onlyGrounding && r.empty);
+  assert.deepEqual(r.firstPulses.map(e => e.t - r.born), [1, 2, 3, 4, 5, 6]);
+  for (const pulse of r.firstPulses) assert.deepEqual(pulse.targets, [r.hero], "a healthy footman gets no heal flash");
+  assert.equal(r.expired.length, 2);
+  assert.ok(r.expired.every(e => e.ex && !e.shatter));
+  assert.ok(r.broken.shatter && !r.broken.ex && r.stopped);
+});
+
 test("Fire Towers multiply damage against siege engines only", () => {
   const r = combatFixture(`
     a.pieces = [{ kind: "trap", type: "tower", tk: "towerF", r: 8, c: 8 }];

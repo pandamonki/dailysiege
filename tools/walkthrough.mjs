@@ -93,7 +93,7 @@ for (const name of engines) {
       await tap('#sheet .pop-list [data-v="patch"]');
       const headings = await page.locator("#sheet .body > h3").allTextContents();
       const position = label => headings.findIndex(h => h.includes(label));
-      const order = ["Newer notice", "v1.46.1 · Patch notes", "v1.46 · War profile", "v1.45.1 · Walls and traps",
+      const order = ["Newer notice", "v1.46.1 · Shaman totems and patch notes", "v1.46 · War profile", "v1.45.1 · Walls and traps",
         "v1.45 · Alliance Notice Board", "v1.44.2", "v1.44.1", "v1.42.1:", "Scheduled notice", "Morning notice", "v1.42:", "Pinned notice"].map(position);
       if (order[0] !== 0 || order.some((index, i) => i > 0 && index <= order[i - 1])) throw new Error("unexpected patch positions: " + order);
       if (!headings[position("Pinned notice")].includes("📌")) throw new Error("highlighted notice lost its pin");
@@ -873,6 +873,38 @@ for (const name of engines) {
       return during && N === planning.size && CASTLE.join() === planning.castle && JSON.stringify(S.place) === planning.placed;
     });
     if (!ok) throw new Error("watching the battle used the wrong map or changed orders");
+  });
+  await step("Shaman totems can be inspected separately in a replay, even after rewinding", async () => {
+    await js(() => {
+      const side = (pid, cls, tree, c, rows, type, col) => ({
+        pid, name: pid, me: pid === "a", color: pid === "a" ? "#2f5fa8" : "#c94746", cls, level: 12,
+        castle: pid === "a" ? [18, 10] : [2, 10],
+        pieces: [{ kind: "champ", r: 10, c }, ...rows.map(r => ({ kind: "unit", type, r, c: col }))],
+        ranks: {}, tree, gear: {}, defences: {}, items: [], pacts: [], rules: [], prio: ["Nearest enemy"],
+        balV5: true, lvlV2: true, tuneV1: true, stance: "aggressive", noRetreat: true, ultArm: true
+      });
+      const tree = emptyTree(); tree.base = 1; tree.b2 = [4, 4, 0, 2, 0, 1];
+      const plans = [side("a", "shaman", tree, 7, [9, 10, 11], "footman", 8),
+        side("b", "mage", emptyTree(), 13, [7, 8, 9, 11, 12, 13], "bowman", 12)];
+      const res = runBattle(plans, 9, { duel: {}, N: 21, heroV3: true, ultV2: true, balV2: true, balV3: true, balV4: true, dayNo: 4 });
+      res.names = { a: "You", b: "Rival" }; res.me = "a";
+      replay = { res, time: 0, playing: false, speed: 1, done: false, logN: -1, auto: false };
+      mode = "replay"; sheet = sel = camTarget = null; render(); buildReplayUI();
+      const titan = res.meta.findIndex(m => m.key === "relic");
+      const pulse = res.events.find(e => e.ty === "totemPulse" && e.targets.length && e.t > res.meta[titan].born);
+      const broken = res.events.find(e => e.shatter && res.meta[e.id].gt);
+      const inspect = (k, title, at) => {
+        replay.time = at; drawReplay(0);
+        const { d } = replayFrameAt(at);
+        pickInReplay(d[4 * k] + (k === titan ? titanOffset(k) : 0), d[4 * k + 1] - (k === titan ? .35 : .1));
+        if (replay.sel !== k || document.querySelector("#ud .ud-nm b")?.textContent !== title ||
+            !document.querySelector("#ud .ud-por img")) throw new Error("Missing or incorrect panel for " + title);
+      };
+      inspect(pulse.id, "Grounding Totem", pulse.t + .3);
+      inspect(titan, "Totem of the Titan", pulse.t + .3);
+      replay.time = broken.t + .2; drawReplay(0);
+      inspect(broken.id, "Grounding Totem", broken.t - .3);
+    });
   });
   await step("hosts can opt into auto-advance and players see the warning before sealing", async () => {
     // Use the in-memory database for these friends-war steps. The server tests cover fighting the battle.

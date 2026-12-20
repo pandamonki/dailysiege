@@ -150,16 +150,25 @@ function makeTreeKit(X) {
     for (let i = domes.length - 1; i >= 0; i--) if (domes[i].until <= now) domes.splice(i, 1);
   }
   // ----- totems and relics -----
+  const groundingName = treeNodeOf("shaman", 1, 0).name;
   function plantTotem(e) {
     const spring = rk(e, 1, 4) > 0, w = rk(e, 1, 2) ? Math.round(V(e, 1, 2, 0)) : 0;
     const o = add({ owner: e, pid: e.pid, kind: "totem", key: "totem", armour: "medium", x: e.x + .4, y: e.y + .2, maxhp: 120, atk: 0, range: 0, as: 1, spd: 0, armor: .2, life: T() + 7, v3: 1, gt: 1, ward: w, healAmt: V(e, 1, 0, 1) * (spring ? 1.5 : 1), red: V(e, 1, 0, 0) / 100 });
-    o.hp = o.maxhp; o.hx = o.x; o.hy = o.y; totems.push(o);
+    o.hp = o.maxhp; o.hx = o.x; o.hy = o.y; o.born = T(); totems.push(o);
+    X.abRec(e, groundingName).casts++;
     ev({ ty: "spell", sp: treeSp(e.cls, 1, 0), x: o.x, y: o.y, r: 2.5 });
   }
   function totemTick(e) {
     const now = T();
     if (now >= e.life || e.hp <= 0) { e.dead = true; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: 0, ex: 1 }); const k = totems.indexOf(e); if (k >= 0) totems.splice(k, 1); const q = relics.indexOf(e); if (q >= 0) relics.splice(q, 1); return; }
-    if (e.gt && X.tickN(10)) friendsNear(e.pid, e.x, e.y, 2.5).forEach(o => { if (o !== e && o.kind !== "totem") heal(o, e.healAmt, true, e); });
+    if (e.gt && X.tickN(10)) {
+      const targets = [];
+      for (const o of friendsNear(e.pid, e.x, e.y, 2.5)) {
+        if (o.kind === "totem") continue;
+        if (heal(o, e.healAmt, true, e, groundingName) > 0) targets.push(o.id);
+      }
+      ev({ ty: "totemPulse", id: e.id, targets });
+    }
     if (e.relic && now >= e.nextPulse) { e.nextPulse = now + 2; aoe(e.x, e.y, 2.5, "#7fe08a", .5);
       foes(e.owner, e.x, e.y, 2.5).forEach(o => { if (o.kind === "champ") setFx(o, "slow", 2, .3); else cc(o, "stun", .6); }); }
   }
@@ -464,7 +473,7 @@ function makeTreeKit(X) {
     const ideal = al.inCombat >= 3 && al.takingDmg >= 1 && al.avgHp >= .3 && (near.some(o => o.kind === "champ") || near.length >= 4);
     if (!ideal && !ultFallback(e, 3.5)) return false;
     const o = add({ owner: e, pid: e.pid, kind: "totem", key: "relic", armour: "heavy", x: e.x + .5, y: e.y, maxhp: e.maxhp * 2.5, atk: 0, range: 0, as: 1, spd: 0, armor: .2, life: T() + 8, v3: 1, relic: 1, nextPulse: T() + 2 });
-    o.hp = o.maxhp; o.hx = o.x; o.hy = o.y; relics.push(o); totems.push(o); return { x: o.x, y: o.y };
+    o.hp = o.maxhp; o.hx = o.x; o.hy = o.y; o.born = T(); relics.push(o); totems.push(o); return { x: o.x, y: o.y };
   };
   FN["shaman.2.1"] = (e, r) => {
     const ns = foes(e, e.x, e.y, 2).sort((a, b) => d(a, e) - d(b, e) || a.id - b.id).slice(0, 3); if (!ns.length) return false;

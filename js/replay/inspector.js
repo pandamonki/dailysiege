@@ -12,7 +12,9 @@ function pickInReplay(x, y) {
     const b = k * 4; if (b >= f.d.length) return;
     if (m.kind === "castle") { if (Math.floor(x) === m.tile[1] && (Math.floor(y) === m.tile[0] || Math.floor(y + .5) === m.tile[0])) { best = k; bd = 0; } return; }
     if (f.d[b + 3] & 1) return;
-    const dd = Math.sqrt((f.d[b] - x) ** 2 + (f.d[b + 1] - .1 - y) ** 2); if (dd < bd) { bd = dd; best = k; }
+    const titan = m.key === "relic", dx = titan ? titanOffset(k) : 0;
+    const dd = Math.hypot(f.d[b] + dx - x, f.d[b + 1] - (titan ? .35 : .1) - y);
+    if (dd < bd) { bd = dd; best = k; }
   });
   if (best == null && R.wallMeta) {
     const tx = Math.floor(x), ty = Math.floor(y);
@@ -27,8 +29,11 @@ function pickInReplay(x, y) {
 }
 const portraitURL = {};
 function portraitFor(m, color) {
-  if (m.kind === "castle" || !SPECS[m.key] && !MERC_ART[m.key]) return null; // castles have their own art; a summon or totem with no sprite of its own shows a letter, not a stand-in figure
   const id = m.key + "|" + color;
+  if (m.kind === "totem" && (m.gt || m.key === "relic")) {
+    return portraitURL[id] || (portraitURL[id] = totemSprite(m, color).toDataURL());
+  }
+  if (m.kind === "castle" || !SPECS[m.key] && !MERC_ART[m.key]) return null; // castles have their own art; a summon or totem with no sprite of its own shows a letter, not a stand-in figure
   if (portraitURL[id]) return portraitURL[id];
   const s = spr(m.key, color), cv = document.createElement("canvas"); cv.width = s.width * 4; cv.height = s.height * 4;
   const cx = cv.getContext("2d"); cx.imageSmoothingEnabled = false; cx.drawImage(s, 0, 0, cv.width, cv.height);
@@ -36,7 +41,20 @@ function portraitFor(m, color) {
 }
 // ----- unit panel (the permanent strip under the map during a replay) -----
 // Shows whatever is selected, or your own hero when nothing is. Read-only: slots can be tapped for details, never used.
-const UD_STATS = { atk: ["Attack", "Damage per hit, before the target's armour."], arm: ["Armour", "Armour type and the share of damage it blocks."], as: ["Attack speed", "Seconds between attacks. Lower is faster."], rng: ["Range", "How far it can attack, in tiles."], spd: ["Move speed", "Tiles walked per second."], evd: ["Dodge", "Chance to avoid a normal attack."], heal: ["Healing", "Health restored per cast."], lvl: ["Level", "Higher levels give more health and damage."], xp: ["Experience", "Heroes learn from every enemy that falls within 8 tiles. Fighting in the centre earns more."] };
+const UD_STATS = {
+  atk: ["Attack", "Damage per hit, before the target's armour."],
+  arm: ["Armour", "Armour type and the share of damage it blocks."],
+  as: ["Attack speed", "Seconds between attacks. Lower is faster."],
+  rng: ["Range", "How far it can attack, in tiles."],
+  spd: ["Move speed", "Tiles walked per second."],
+  evd: ["Dodge", "Chance to avoid a normal attack."],
+  heal: ["Healing", "Health restored per cast."],
+  pulse: ["Healing per second", "Each pulse restores up to this much health to each wounded ally in range."],
+  absorb: ["Damage absorbed", "For up to 8 seconds, the totem takes 40% of damage aimed at nearby allies, up to a quarter of its maximum health per second."],
+  aura: ["Protection radius", "Allies within this distance of the totem are protected."],
+  lvl: ["Level", "Higher levels give more health and damage."],
+  xp: ["Experience", "Heroes learn from every enemy that falls within 8 tiles. Fighting in the centre earns more."],
+};
 let cdIdx = null, xpIdx = null;
 function xpState(k, m, time) { // experience bar at this moment: { x, n, L, a, t }
   const R = replay.res, max = m.tree ? heroMaxLvl(true, !!R.lvlV2) : MAX_HERO_LVL;
@@ -84,7 +102,11 @@ function dockModel(k) {
     return { R, m, color, who, title: tierName, role: "Defence" };
   }
   const m = R.meta[k], color = R.colors[m.pid], who = R.names[m.pid] || "";
-  const title = m.kind === "champ" ? CLASSES[m.cls].name : m.kind === "castle" ? CASTLE_TIERS[(m.ctier || 1) - 1].name : m.kind === "summon" ? "Spirit Wolf" : m.kind === "totem" ? "Healing Totem" : m.key === "militia" ? "Militia" : m.key === "guard" ? "Castle Guard" : UNITS[m.key].name;
+  if (m.kind === "totem") {
+    const title = m.gt ? treeNodeOf("shaman", 1, 0).name : m.key === "relic" ? treeNodeOf("shaman", 1, 5).name : "Healing Totem";
+    return { R, m, color, who, title, role: "Summon" };
+  }
+  const title = m.kind === "champ" ? CLASSES[m.cls].name : m.kind === "castle" ? CASTLE_TIERS[(m.ctier || 1) - 1].name : m.kind === "summon" ? "Spirit Wolf" : m.key === "militia" ? "Militia" : m.key === "guard" ? "Castle Guard" : UNITS[m.key].name;
   const role = m.kind === "champ" ? CLASSES[m.cls].role : m.kind === "castle" ? "Stronghold" : m.kind === "unit" ? "Soldier" : "Summon";
   return { R, m, color, who, title, role };
 }
@@ -106,7 +128,12 @@ function heroLiveStats(k, m, time) {
 function dockStats(m) {
   const S = (id, ic, v, sub = "", eid = "") => `<button class="ud-stat"${eid ? ` id="${eid}"` : ""} data-act="dtip" data-v="s:${id}"><em>${ic}</em><b>${v}</b>${sub ? `<small>${sub}</small>` : ""}</button>`;
   if (m.kind === "wall") return S("arm", "🛡", "Fortified", `Tier ${m.tier || 1}`);
-  if (m.kind === "totem") return S("heal", "✚", `${Math.round(m.heal)}/s`) + S("arm", "🛡", ARMOUR_TYPES[m.armour] || "Medium");
+  if (m.kind === "totem") {
+    const armour = S("arm", "🛡", ARMOUR_TYPES[m.armour] || "Medium");
+    if (m.key === "relic") return S("absorb", "◆", "40%", "absorbed") + S("aura", "◎", "3 tiles") + armour;
+    if (m.gt) return S("pulse", "✚", `${Math.round(m.heal * 100) / 100}/s`) + S("aura", "◎", "2.5 tiles") + armour;
+    return S("heal", "✚", `${Math.round(m.heal)}/s`) + armour;
+  }
   return (m.kind === "unit" && m.heal ? S("heal", "✚", Math.round(m.heal), "per pulse") : S("atk", "⚔", m.fatk ? atkSplit(m.atk - m.fatk, m.fatk) : Math.round(m.atk), "", "udatk")) + S("arm", "🛡", ARMOUR_TYPES[m.armour] || "–", Math.round(m.armor * 100) + "%") + S("as", "⏱", m.as.toFixed(2) + "s")
     + S("rng", "➶", m.range > 1.5 ? m.range.toFixed(1) : "Melee") + (m.kind === "castle" || m.spd === 0 ? "" : S("spd", "👢", m.spd.toFixed(2)))
     + (m.evade ? S("evd", "≋", Math.round(m.evade * 100) + "%") : "");
@@ -131,8 +158,12 @@ function dockHTML(src, opts = {}) {
   } else if (m.kind === "castle") {
     const d = m.defences || {}, list = [d.walls ? DEFENCES.walls[d.walls - 1].name : null, d.tower ? DEFENCES.tower[d.tower - 1].name : null].filter(Boolean);
     bot = `<div class="ud-row ban"><img class="bico" alt="" src="${bannerURL(m.banner, color, 36, 48)}"><div class="ud-def">${list.length ? list.map(n => `<span>${esc(n)}</span>`).join("") : `<span class="off">No defences built</span>`}</div></div>`;
+  } else if (m.kind === "totem") {
+    const note = m.gt ? "Heals allies and reduces physical damage for 7s."
+      : m.key === "relic" ? "Stuns troops and slows heroes every 2s." : "Heals nearby friends until it falls.";
+    bot = `<div class="ud-note">${note}</div>`;
   } else {
-    const note = m.kind === "unit" && UNITS[m.key] ? UNITS[m.key].note : m.kind === "wall" ? "Blocks enemy movement until hacked down." : m.kind === "summon" ? "Called by a Shaman. Fights for a short while." : m.kind === "totem" ? "Heals nearby friends until it falls." : "";
+    const note = m.kind === "unit" && UNITS[m.key] ? UNITS[m.key].note : m.kind === "wall" ? "Blocks enemy movement until hacked down." : m.kind === "summon" ? "Called by a Shaman. Fights for a short while." : "";
     bot = `<div class="ud-note">${esc(note)}</div>`;
   }
   return `<div class="ud-top"><div class="ud-por" style="--c:${color}">${por}${m.lvl ? `<div class="ud-lv" id="udlv">${m.lvl}</div>` : ""}</div>

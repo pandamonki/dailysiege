@@ -25,13 +25,82 @@ function drawWolf(cx, by, color) {
     ctx.fillStyle = ch === "o" ? color : edge ? hexA(color, .85) : "#0b0a0e"; ctx.fillRect(x0 + c * px, y0 + r * px - bob, px, px); }));
   return y0 - ts * .05;
 }
-function drawTotem(cx, by, color) {
+// Both spells can land almost on top of one another. Move just the Titan's
+// artwork and tap target aside, leaving all combat positions and ranges intact.
+function titanOffset(k) {
+  // Totems never move. Check where they first coexist so the Titan stays put
+  // through seeks, the other totem expiring, and its own death animation.
+  const offsets = replay.titanOffsets ||= new Map(), meta = replay.res.meta;
+  if (offsets.has(k)) return offsets.get(k);
+  let offset = 0;
+  for (let i = 0; i < meta.length; i++) {
+    if (!meta[i].gt) continue;
+    const { d } = replayFrameAt(Math.max(meta[k].born, meta[i].born) + FRAME_DT);
+    if (Math.max(i, k) * 4 >= d.length || (d[i * 4 + 3] | d[k * 4 + 3]) & 1) continue;
+    const dx = d[k * 4] - d[i * 4], dy = d[k * 4 + 1] - d[i * 4 + 1];
+    if (Math.abs(dx) < .8 && Math.abs(dy) < .85) { offset = (dx < 0 ? -.8 : .8) - dx; break; }
+  }
+  offsets.set(k, offset);
+  return offset;
+}
+function drawTotem(cx, by, color, m, time, pulse = 0) {
+  if (m.gt || m.key === "relic") {
+    const titan = m.key === "relic", sprite = totemSprite(m, color), u = ts / PXU;
+    const rise = Math.min(1, Math.max(0, (time - m.born) / (titan ? .36 : .22)));
+    const h = Math.max(1, Math.ceil(sprite.height * (1 - (1 - rise) * (1 - rise))));
+    const x = Math.round(cx - sprite.width * u / 2), y = Math.round(by - h * u);
+    ctx.save();
+    ctx.fillStyle = "rgba(24,18,9,.38)";
+    ctx.beginPath(); ctx.ellipse(cx, by, ts * (titan ? .48 : .31), ts * .1, 0, 0, 7); ctx.fill();
+    if (titan) glow(cx, y + 8 * u, ts * .85, ts * .88, "#ffd34d", .52);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sprite, 0, 0, sprite.width, h, x, y, sprite.width * u, h * u);
+    if (h >= (titan ? 11 : 7)) {
+      const eyeY = y + (titan ? 10 : 6) * u;
+      const strength = .42 + .1 * Math.sin(time * 6) + pulse * .45;
+      for (const side of [-1, 1]) {
+        const eyeX = cx + side * (titan ? 4.5 : 2.5) * u;
+        glow(eyeX, eyeY, 4 * u, 3.2 * u, titan ? "#fff497" : "#42ff81", strength);
+      }
+    }
+    ctx.restore();
+    return y;
+  }
   ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.ellipse(cx, by, ts * .18, ts * .06, 0, 0, 7); ctx.fill();
   ctx.fillStyle = "#8a5a2b"; ctx.strokeStyle = "#1e140c"; ctx.lineWidth = ts * .03;
   ctx.fillRect(cx - ts * .1, by - ts * .7, ts * .2, ts * .7); ctx.strokeRect(cx - ts * .1, by - ts * .7, ts * .2, ts * .7);
   ctx.fillStyle = color; ctx.fillRect(cx - ts * .2, by - ts * .62, ts * .4, ts * .08);
   ctx.fillStyle = "#9cf09c"; ctx.beginPath(); ctx.arc(cx, by - ts * .78, ts * .1, 0, 7); ctx.fill();
   return by - ts * .9;
+}
+// The field is a true circle on the grid. Its centre and radius are measured
+// in simulation tiles, independently of the sprite's footprint.
+function drawGroundingField(x, y, pulse) {
+  ctx.save();
+  ctx.beginPath(); ctx.arc(x, y, 2.5 * ts, 0, Math.PI * 2);
+  ctx.fillStyle = hexA("#48df84", .09 + pulse * .07); ctx.fill();
+  ctx.strokeStyle = hexA("#155634", .5); ctx.lineWidth = ts * .063; ctx.stroke();
+  ctx.strokeStyle = hexA("#95ffad", .76 + pulse * .22); ctx.lineWidth = ts * .032; ctx.stroke();
+  if (pulse > 0) {
+    ctx.beginPath(); ctx.arc(x, y, 2.5 * ts * (1 - pulse * pulse), 0, Math.PI * 2);
+    ctx.strokeStyle = hexA("#baffbc", pulse * .78); ctx.lineWidth = ts * .055; ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawTotemHealing(cx, by, age, id) {
+  const u = ts / PXU;
+  ctx.save();
+  for (let i = 0; i < 3; i++) {
+    const p = (age - i * .1) / .58;
+    if (p < 0 || p >= 1) continue;
+    const dx = (i === 1 ? -1 : 1) * (4 + 2 * Math.sin(p * 4 + id + i));
+    const x = Math.round(cx + dx * u), y = Math.round(by - (.12 + p * .88) * ts);
+    ctx.globalAlpha = Math.min(1, p * 8, (1 - p) * 4);
+    ctx.fillStyle = "#106134"; ctx.fillRect(x - u, y - u, 3 * u, 3 * u);
+    ctx.fillStyle = "#64ff8e"; ctx.fillRect(x, y - u, u, 3 * u); ctx.fillRect(x - u, y, 3 * u, u);
+    ctx.fillStyle = "#efffc4"; ctx.fillRect(x, y, u, u);
+  }
+  ctx.restore();
 }
 // Team crests above allied castles and heroes. A lord's crest breaks the moment their last pact ends (a betrayal, or the last alliance splitting).
 function crestBreakTimes(R) {
@@ -78,7 +147,14 @@ function drawReplay(t) {
      ctx.strokeStyle = `rgba(214,60,40,${.55 + .25 * pu})`; ctx.fillStyle = "rgba(120,20,10,.14)"; ctx.lineWidth = ts * .1; ctx.setLineDash([ts * .35, ts * .22]); ctx.lineDashOffset = -t * ts * .6; ctx.beginPath(); ctx.arc(MID, MID, rr, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); } // the sudden-death arena
   // your traps until sprung
   R.traps.forEach(tr => { if (tr.pid === R.me && !(tr.t0 != null && time < tr.t0) && !(tr.usedT && time >= tr.usedT)) drawTrap(ctx, tr.type, tr.x * ts, (tr.y + .05) * ts, ts * .9); });
-  const items = [];
+  const items = [], pulses = new Map(), healed = new Map();
+  // Derive each effect from the replay clock, including after a pause or seek.
+  const E = R.events;
+  for (let j = lowerBound(E, time - .8); j < E.length && E[j].t <= time; j++) {
+    const e = E[j]; if (e.ty !== "totemPulse") continue;
+    pulses.set(e.id, 1 - (time - e.t) / .8);
+    for (const id of e.targets) healed.set(id, time - e.t);
+  }
   replayWalls(R, f0, time).forEach(({ w, wi, hp, links, builtLinks }) => {
     if (replay.sel === "w:" + wi) items.push([w.y + .19, () => { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .08; ctx.strokeRect(w.x * ts + 2, w.y * ts + 2, ts - 4, ts - 4); }]);
     items.push([w.y + .2, () => drawMapWall(ctx, w.y, w.x, w.tier, Math.max(0, hp) / w.maxhp, R.colors[w.pid], t, w.dir, links, builtLinks)]); });
@@ -104,13 +180,16 @@ function drawReplay(t) {
         if (!(fl & 1)) drawTeamCrest(R, m.pid, (m.tile[1] + .5) * ts, (m.tile[0] + .88) * ts - ts * 2.1, ts * .8, time); }]); return; }
     { atkIndex(); const dv = lastDie(k, time); const dead = (fl & 1) || (dv && f1.d.length > b + 3 && (f1.d[b + 3] & 1));
       if (dead) { if (dv && time - dv.t < deathLen(m)) items.push([dv.y - .4 + .3, () => drawDeath(m, k, color, dv, time - dv.t, t)]); return; } }
+    if (m.gt) drawGroundingField(x * ts, y * ts, pulses.get(k) || 0);
+    if (m.key === "relic") x += titanOffset(k);
+    if (healed.has(k)) items.push([Number.MAX_SAFE_INTEGER, () => drawTotemHealing(x * ts, (y + .45) * ts, healed.get(k), k)]);
     const pose = poseOf(k, time, x, y, f0, f1);
     items.push([y - .4, () => {
       const cx = x * ts, by = (y + .45) * ts;
       ctx.save(); if (fl & 8) ctx.globalAlpha = .35;
       let top;
       if (m.kind === "summon") top = drawWolf(cx, by, color);
-      else if (m.kind === "totem") top = drawTotem(cx, by, color);
+      else if (m.kind === "totem") top = drawTotem(cx, by, color, m, time, pulses.get(k));
       else {
         if (fl & 256) { // Divine Rapier bearer: radiant golden beam of light from above
           ctx.save();
@@ -177,15 +256,35 @@ function lastDie(k, time) {
   return lo > 0 ? arr[lo - 1] : null;
 }
 const deathLen = m => m.kind === "summon" ? .9 : m.kind === "totem" ? .8 : m.key === "cart" ? 1.2 : m.key === "ram" ? 1.5 : m.champ ? 2.4 : 1.6;
-// death animations: heroes and soldiers topple and fade as a soul drifts up; rams splinter; carts leave smoke and debris; wolves and totems dissolve
+// Totems shatter on damage and dissolve on expiry.
 function drawDeath(m, k, color, dv, age, t) {
-  const cx = dv.x * ts, by = (dv.y + .45) * ts, L = deathLen(m), flip = !!(replay.face || {})[k], dir = flip ? 1 : -1, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const cx = (dv.x + (m.key === "relic" ? titanOffset(k) : 0)) * ts, by = (dv.y + .45) * ts, L = deathLen(m), flip = !!(replay.face || {})[k], dir = flip ? 1 : -1, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
   const fade = cl((L - age) / .6), rnd = (i, s2 = 0) => hash(k * 131 + i, Math.round(dv.t * 10), s2);
   const puff = (st, dur, r0, r1, col, al, ox = 0, oy = 0) => { const p = (age - st) / dur; if (p < 0 || p > 1) return; ctx.fillStyle = hexA(col, al * (1 - p)); ctx.beginPath(); ctx.arc(cx + ox, by - ts * .12 + oy - p * ts * .12, ts * (r0 + (r1 - r0) * p), 0, 7); ctx.fill(); };
   ctx.save();
+  if (m.kind === "totem" && dv.shatter) {
+    // Split the actual carving into pieces and let them fall in short arcs.
+    const sprite = totemSprite(m, color), u = ts / PXU, p = cl(age / L);
+    const gold = m.key === "relic", flare = gold ? "#ffcc45" : "#69ff99";
+    ctx.imageSmoothingEnabled = false;
+    if (p < .4) glow(cx, by - ts * .48, ts * .95, ts * .9, flare, 1 - p / .4);
+    for (let i = 0; i < 6; i++) {
+      const row = i >> 1, sx = i % 2 ? sprite.width >> 1 : 0, sy = Math.floor(sprite.height * row / 3);
+      const w = sx ? sprite.width - sx : sprite.width >> 1, h = Math.floor(sprite.height * (row + 1) / 3) - sy;
+      const dx = (i % 2 ? 1 : -1) * (.36 + .62 * rnd(i)) * ts * p;
+      const dy = (2.8 * p - 1.3 - rnd(i, 1) * .9) * ts * p;
+      ctx.save(); ctx.globalAlpha = cl((1 - p) * 2.4);
+      ctx.translate(cx + (sx + w / 2 - sprite.width / 2) * u + dx, by + (sy + h / 2 - sprite.height) * u + dy);
+      ctx.rotate((rnd(i, 2) - .5) * 10 * p);
+      ctx.drawImage(sprite, sx, sy, w, h, -w * u / 2, -h * u / 2, w * u, h * u);
+      ctx.fillStyle = flare; ctx.fillRect(w * u / 2, -h * u / 2, u, u);
+      ctx.restore();
+    }
+    ctx.restore(); return;
+  }
   if (m.kind === "summon" || m.kind === "totem") {
     const p = cl(age / L); ctx.globalAlpha = 1 - p; ctx.translate(cx, by); ctx.scale(1 - .25 * p, 1 - .5 * p); ctx.translate(-cx, -by);
-    if (m.kind === "summon") drawWolf(cx, by, color); else drawTotem(cx, by, color);
+    if (m.kind === "summon") drawWolf(cx, by, color); else drawTotem(cx, by, color, m, dv.t);
     ctx.restore(); ctx.save();
     for (let i = 0; i < 6; i++) { const ph = cl((age - i * .05) / .7); if (ph <= 0 || ph >= 1) continue; ctx.fillStyle = hexA(m.kind === "summon" ? "#bfe3ff" : "#9cf09c", .8 * (1 - ph)); ctx.fillRect(cx + (rnd(i) - .5) * ts * .5 + Math.sin(ph * 6 + i) * ts * .05, by - ts * (.2 + ph * .8), ts * .06, ts * .06); }
     ctx.restore(); return;

@@ -380,6 +380,7 @@ function runBattle(plans, seed, opts = {}) {
   const maxHpHistory = [];
   const meta = () => ents.map(e => ({ kind: e.kind, pid: e.pid, key: e.key, merc: !!e.merc, champ: e.kind === "champ", maxhp: e.maxhp, ...(e.maxhp0 != null ? { maxhp0: e.maxhp0 } : {}), tile: e.kind === "castle" ? [Math.floor(e.y), Math.floor(e.x)] : null,
     maxHpHistory: maxHpHistory[e.id],
+    ...(e.gt ? { gt: true, born: e.born } : e.relic ? { born: e.born } : {}),
     atk: e.atk, ...(e.atk0 != null ? { atk0: e.atk0 } : {}), fatk: e.kind === "champ" ? (e.flatAtk || 0) : 0, fhp: e.kind === "champ" ? (e.flatHp || 0) : 0, range: e.range, as: e.as, spd: e.spd, armor: Math.min(.8, (e.armor || 0) + (e.dmgRed || 0)), atype: e.atype || null, armour: e.armour || null,
     lvl: e.kind === "champ" ? (e.lvl0 || 1) : (e.lvl || null), xp0: e.kind === "champ" ? (e.xp0 || 0) : null, lvlTo: e.kind === "champ" ? e.heroLvl : null, items: e.itemSet ? [...e.itemSet] : null, cls: e.cls || null, ranks: e.ranks0 || e.ranks || null, tree: e.tr0 || null, picks: e.picks || null, evade: e.evade || 0,
     ctier: e.kind === "castle" ? (P[e.pid].castleTier || 1) : null, banner: e.kind === "castle" ? (P[e.pid].banner || null) : null,
@@ -540,9 +541,15 @@ function runBattle(plans, seed, opts = {}) {
   }
 
   // ----- combat core -----
-  function heal(e, amt, quiet, src, ab) { if (e.dead || e.kind === "castle") return; if (HV3 && e.fx.grievous && e.fx.grievous.until > t) amt *= 1 - e.fx.grievous.val; const before = e.hp; e.hp = Math.min(e.maxhp, e.hp + amt);
+  function heal(e, amt, quiet, src, ab) {
+    if (e.dead || e.kind === "castle") return 0;
+    if (HV3 && e.fx.grievous && e.fx.grievous.until > t) amt *= 1 - e.fx.grievous.val;
+    const before = e.hp; e.hp = Math.min(e.maxhp, e.hp + amt);
     const got = e.hp - before, c = src && (src.owner || src);
-    if (c && got > 0) { const label = ab || curAb || (src.kind === "totem" ? "Healing Totem" : src.healer ? "Heal" : "Other"); c.tel.healed += got; abRec(c, label).heal += got; } if (!quiet && e.hp - before >= 1) txt(e, "+" + Math.round(e.hp - before), "#7ef08a"); }
+    if (c && got > 0) { const label = ab || curAb || (src.kind === "totem" ? "Healing Totem" : src.healer ? "Heal" : "Other"); c.tel.healed += got; abRec(c, label).heal += got; }
+    if (!quiet && got >= 1) txt(e, "+" + Math.round(got), "#7ef08a");
+    return got;
+  }
   function deal(src, tgt, amt, o = {}) {
     if (!live(tgt)) return 0;
     if (sdOn() && tgt.kind === "castle") return 0; // in sudden death the castles are out of the fight
@@ -672,7 +679,10 @@ function runBattle(plans, seed, opts = {}) {
     return pool[Math.floor(rng() * pool.length)];
   }
   function kill(e, src, trapPid) {
-    e.dead = true; e.hp = 0; e.tgt = null; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: src && src.x != null ? Math.sign(e.x - src.x) : 0 }); if (e.cart) boom(e);
+    e.dead = true; e.hp = 0; e.tgt = null;
+    // Only a totem destroyed by damage reaches kill. Expiry and cleanup have separate die events.
+    ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: src && src.x != null ? Math.sign(e.x - src.x) : 0, ...(e.gt || e.relic ? { shatter: true } : {}) });
+    if (e.cart) boom(e);
     e.tel.deaths++; if (e.tel.diedAt == null) e.tel.diedAt = t;
     if (HV3) kit.onKill(e, src);
     const kc = src && (src.owner || src);
