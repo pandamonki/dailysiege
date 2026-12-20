@@ -381,10 +381,7 @@ function liveChanged() {
     else { const before = S.day;
       const sv = LIVE.players[LIVE.uid] && LIVE.players[LIVE.uid].state;
       // A taunt saved on another device does not advance the army's savedAt.
-      if (sv?.banner && sv.war === S.war && sv.week === S.week &&
-          ((sv.banner.tv || "") !== (S.banner?.tv || "") || (sv.banner.te || "") !== (S.banner?.te || ""))) {
-        S.banner = { ...S.banner, ...wProfileTaunts(sv.banner) };
-      }
+      if (sv?.banner && sv.war === S.war && sv.week === S.week) syncProfileTaunts(S, sv.banner);
       if (sv && sv.war === S.war && sv.week === S.week && sv.day === S.day && !saving && !saveTimer && !sealPending() && (sv.savedAt || 0) > (S.savedAt || 0)) {
         S = JSON.parse(JSON.stringify(sv)); LIVE_S = S;
       } else if (sv && sv.war === S.war && sv.week === S.week && (sv.mapRev || 0) > (S.mapRev || 0)) {

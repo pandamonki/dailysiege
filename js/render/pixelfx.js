@@ -248,10 +248,64 @@ PIXFX.v3_archer_b3_t4 = { dur: .8, n: 8, box: () => [84, 80, 42, 46],
   } };
 
 // ----- Shaman -----
-function pxTotem(P, x, y, h, body, face, glow) { // a carved totem pole, base at (x, y)
-  P.rect(x - 4, y - h - 1, 9, h + 2, PXD); P.rect(x - 3, y - h, 7, h, body); P.rect(x + 2, y - h, 2, h, "#4a2e14"); P.rect(x - 3, y - h, 7, 2, face);
-  for (let r = 3; r < h - 2; r += 6) { P.rect(x - 2, y - h + r, 2, 2, glow); P.rect(x + 1, y - h + r, 2, 2, glow); P.rect(x - 1, y - h + r + 3, 3, 1, PXD); }
-  P.rect(x - 5, y - h + 3, 1, 3, face); P.rect(x + 5, y - h + 3, 1, 3, face);
+// One carving from planting through destruction. The sash uses the owner's colour.
+const GROUNDING_PX = [
+  "..#######..",
+  ".#hhhhhhh#.",
+  ".#bbbgbbb#.",
+  ".#hbbbbbh#.",
+  "##ssbbbss##",
+  "#beesbseeb#",
+  "#sgg#b#ggs#",
+  "##bbsbsbb##",
+  ".#hs###sh#.",
+  ".#bbbhbbb#.",
+  "..#######..",
+  "..#ccgcc#..",
+  "...#hbh#...",
+  "...#bbb#...",
+  "..#hbbbh#..",
+  "..#######..",
+];
+const TITAN_PX = [
+  "........#........",
+  "..#....#y#....#..",
+  ".#y#..#ywy#..#y#.",
+  ".#wy##ywgwy##yw#.",
+  ".#awwyygggyywwa#.",
+  "..#ayyyyyyyyya#..",
+  ".###############.",
+  "#ywyyaaayaaayywy#",
+  "#ya##ayyyyya##ay#",
+  "#a#ww##aya##ww#a#",
+  ".##yyy#aya#yyy##.",
+  ".#ayaaywywyaaya#.",
+  "..#yaaaayaaaay#..",
+  "..#ay#######ya#..",
+  "..#ayaaayaaaya#..",
+  "...#ayyyyyyya#...",
+  "...###########...",
+  "...#cccygyccc#...",
+  "....#aaywyaa#....",
+  "....#bsayasb#....",
+  "....#hbsasbh#....",
+  "...#yyyyyyyyy#...",
+  "..#yaaaaaaaaay#..",
+  "..#############..",
+];
+const totemArt = new Map();
+function totemSprite(m, color) {
+  const titan = m.key === "relic", id = (titan ? "gold" : "wood") + color;
+  if (totemArt.has(id)) return totemArt.get(id);
+  const rows = titan ? TITAN_PX : GROUNDING_PX;
+  const colors = { "#": PXD, s: "#5d3019", b: "#a35a2b", h: "#e69b49", e: "#eaffdf", g: "#59ff88",
+    a: "#bc681b", y: "#ffca3e", w: "#fff6c2", c: color };
+  const cv = document.createElement("canvas");
+  cv.width = rows[0].length; cv.height = rows.length;
+  const pen = pxPen(cv.getContext("2d"), 0, 0);
+  rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== ".") pen.px(x, y, colors[row[x]]); });
+  totemArt.set(id, cv);
+  return cv;
 }
 // Chain Lightning: a bolt from the sky hits the target and arcs on to two more.
 PIXFX.v3_shaman_b1_t2 = { dur: .5, n: 6, box: () => [72, 72, 36, 56],
@@ -278,12 +332,10 @@ PIXFX.v3_shaman_b1_t4 = { dur: 1.1, n: 10, box: R => { R = Math.min(R, 48); cons
     const grow = Math.min(1, (f + 1) / 3); [[-14, 0, 9], [0, -3, 12], [14, 0, 9], [-6, 3, 7], [8, 3, 7]].forEach(([x, y, r], k) => pxBlob(P, Math.round(x * grow), -52 + y, Math.round(r * grow), ["#8a96b0", "#5e6a88", "#3e4866"], "#262c42", k));
     if (f >= 2 && f < n - 1) for (let k = 0; k < 3; k++) { if ((f + k) % 2) continue; const tx = (pxHash(k, f) - .5) * R * 1.4, ty = (pxHash(k, f + 20) - .5) * R * .9; pxBolt(P, tx * .3, -46, tx, ty, f, k * 7, "#ffffff", "#9fd0ff"); pxSpot(P, Math.round(tx), Math.round(ty), "#ffffff"); }
   } };
-// Grounding Totem: a small totem is planted, a green rune pulse runs round it and healing motes rise.
-PIXFX.v3_shaman_b2_t1 = { dur: .9, n: 8, box: R => { R = Math.min(R, 40); const w = 2 * R + 14; return [w, R * 1.44 + 40, w / 2, R * .72 + 28]; },
+// The replay draws the carving. Only the burst beneath it is temporary.
+PIXFX.v3_shaman_b2_t1 = { under: true, dur: .9, n: 8, box: R => { const w = 2 * Math.min(R, 40) + 14; return [w, w + 20, w / 2, w / 2 + 20]; },
   draw(P, f, n, R) {
-    R = Math.min(R, 40); const h = Math.min(14, (f + 1) * 5);
-    pxTotem(P, 0, 4, h, "#8a5a2b", "#c9862f", "#7fe08a");
-    if (f >= 1 && f < n - 1) P.ell(Math.round(R * Math.min(1, f / 4)), i => i % 6 < 2 ? "#7fe08a" : null);
+    R = Math.min(R, 40);
     for (let k = 0; k < 7; k++) { if (f < 2 || (f === n - 1)) continue; const a = k * .9, x = Math.cos(a) * R * .7 * pxHash(k, 1), y = Math.sin(a) * R * .5 * pxHash(k, 1) - ((f * 3 + k * 4) % 20); pxSpot(P, Math.round(x), Math.round(y), k % 2 ? "#7fe08a" : "#d4ffd8"); }
   } };
 // Earthgrab Totem: roots burst out of the ground in a ring and twist.
@@ -296,11 +348,10 @@ PIXFX.v3_shaman_b2_t2 = { under: true, dur: .9, n: 8, box: R => { R = Math.min(R
     P.ell(R, i => f < 6 && i % 8 < 1 ? "#6a4a2a" : null);
   } };
 // Totem of the Titan: a tall gold-faced totem rises, a shock ring runs out, green motes pour upward.
-PIXFX.v3_shaman_b2_t4 = { dur: 1.0, n: 10, box: R => { R = Math.min(R, 48); const w = 2 * R + 14; return [w, R * 1.44 + 66, w / 2, R * .72 + 54]; },
+PIXFX.v3_shaman_b2_t4 = { under: true, dur: 1.0, n: 10, box: R => { R = Math.min(R, 48); const w = 2 * R + 14; return [w, R * 1.44 + 66, w / 2, R * .72 + 54]; },
   draw(P, f, n, R) {
-    R = Math.min(R, 48); const h = Math.min(30, (f + 1) * 8);
+    R = Math.min(R, 48);
     if (f >= 1 && f < n - 1) P.ell(Math.round(R * Math.min(1, f / 4)), i => i % 5 < 3 ? (f < 4 ? "#fff3c0" : "#7fe08a") : null);
-    pxTotem(P, 0, 6, h, "#7a4e2a", "#ffd34d", "#7fe08a"); if (f >= 3 && f < n - 1) P.rect(-6, 6 - h + 4, 13, 1, "#ffd34d");
     if (f >= 3 && f < n - 1) for (let k = 0; k < 8; k++) { const a = k * .8, x = Math.cos(a) * R * .6 * pxHash(k, 2), y = Math.sin(a) * R * .4 * pxHash(k, 2) - ((f * 3 + k * 5) % 30); pxSpot(P, Math.round(x), Math.round(y), k % 2 ? "#7fe08a" : "#ffe29a"); }
   } };
 // Ancestral Grasp: pale spirit hands reach up out of the ground, grip, and fade.

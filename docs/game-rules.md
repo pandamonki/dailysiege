@@ -72,9 +72,14 @@ practice games always stamp all of them (`js/sim/plans.js`).
   Finish registration to count in the roster. Use **Muster Hall → War profile** to edit and save changes before registration closes.
 - During play, open **Menu → Current war → War profile**. Your names, hero and army colour are fixed.
   You can still edit your banner on your first day, including the day you take a bot seat.
-- Edit your **Victory** and **Elimination** taunts throughout the war. Each line allows 40 characters.
-  Tap a field to preview it above your hero. Clear it to use a default line. Back lets you keep or discard unsaved edits.
-  Victory plays when you win a battle or the war. Elimination plays when you slay a hero or raze a castle.
+- Edit your battle taunts throughout the war. Each line allows 40 characters.
+  Under **Defaults**, **Victory** plays when you win a battle or the war. **Elimination** plays when you slay a hero or raze a castle.
+  Under **By target**, set one line for **All castles** and a separate line for each **Enemy hero**. Pick another rival to edit their line.
+  A tick marks rivals with a custom line. Each line follows the player, so two heroes of the same class can have different taunts.
+  A player who takes a bot seat does not inherit the line for that bot. During registration, **Taunts by target** lists rivals by name without revealing their hero classes.
+  A blank target uses your Elimination line. Blank defaults use the game's stock lines.
+  Hero kills and custom castle lines always trigger. A castle using the default skips its line if you spoke in the last four seconds.
+  Tap a field to preview the line above your hero. Back lets you keep or discard unsaved edits.
 - **Save taunts** leaves your orders open or sealed as they were. The battle uses the last lines saved before it locks,
   even with orders carried over from an earlier day. If the server is resolving a battle, wait for the next planning day.
   Replays, highlights and the crowning keep the lines recorded for that battle.
@@ -208,6 +213,7 @@ practice games always stamp all of them (`js/sim/plans.js`).
   - Rogue: **Shadow** (Glass-cannon assassin — Ambush hits for 2x, Vanish uses its shorter cooldown, and Cheap Shot adds +20% damage taken for 3s), **Venom** (Anti-sustain saboteur), **Duelist** (Skirmisher — En Garde replaces Backstab, granting bonus damage and dodge against enemies attacking the Rogue).
   - Mage: **Pyromancy** (Glass-cannon artillery — Searing Flames replaces Melt Armour, amplifying magic damage on burning targets and refreshing Ignite on basic attacks), **Frost** (Anti-dive warden — Frost Nova has 2.4-tile reach and a 9s cooldown, Shatter also applies to slowed targets, and Blizzard deals stronger damage), **Arcane** (Anti-magic support — Arcane Mastery focuses on spell reach and team magic resist, Disrupt fires a damaging silence pulse at spell range, and Arcane Siphon replaces Arcane Missiles to freeze enemy hero cooldowns and speed allied attacks every 3rd hit).
   - Ranger: **Marksman** (Backline carry), **Trapper** (Area-denial kiter — Spike Trap tosses a trap under a nearby enemy on an 8s cooldown, and Entangling Wire boosts damage to rooted or slowed enemies), **Sniper** (Giant-slayer).
+- **Shaman totems in replays** — Grounding Totem keeps its carved face and glowing green eyes for up to 7 seconds. Fireflies drift over a soft green glow that brightens once a second. Sparks rise only from allies who regain health. Tap the totem to see its 2.5-tile protection radius. Battle stats credit its casts and healing to Grounding Totem. Totem of the Titan is taller and gold. Destroyed totems shatter, while expired totems fade.
 - Resting at home (`HOME_HEAL` in `js/sim/battle.js`): a hero within 2.5 tiles of its own castle that has been stationary and neither attacking nor being attacked for 2 seconds slowly regenerates 6% of its health a second, until full or until movement or combat restarts the wait. Heroes cannot heal at base while in combat, in sudden death, or after their castle has fallen.
 
 ### Combat interactions
@@ -281,21 +287,26 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
 
 ## Defences (from 17 Nov)
 
+- **Towers and walls stay fixed** from the moment you place them, including on the day you buy them.
+  To change their position, sell or refund the structure and build a new one.
 - **Traps**, up to 4, are permanent. Buy them in Base → Defences. Each can fire once per battle against enemies.
   One soldier, siege engine or hero can share a tile with one ground trap. Place them in either order.
-  Moving or selling one leaves the other in place. Walls and towers still need their own tile.
+  Moving or selling one leaves the other in place. To move a ground trap for free during planning, select it,
+  tap **Move** and choose a glowing tile. Walls and towers need their own tile.
   Tap the shared tile to select the unit, then tap **Trap** to manage the trap underneath it.
   Available traps are Spike Pit, Snare, Blade Trap, Bomb Trap and Sand Pit (siege engines only).
 - **Walls**, up to 5: tap Walls in Defences, then tap tile after tile on the map, paying 35 gold each. Orthogonally or
   diagonally adjacent walls auto-connect, seal their shared corners against movement, and draw as one continuous wall.
-  Only stone walls have decorative towers. They appear on lone tiles and at the ends of a wall, moving out as you
-  extend it. A breach leaves bare ends beside the rubble. These towers never fire or use a tower slot.
-  They rebuild free each day and can be turned or sold but not moved. **Refund** returns all 35 gold during the
+  Each wall occupies one tile. Diagonal palisades are rows of stakes. Timber and stone walls have wider spans.
+  A lone stone wall shows just a decorative tower. As you build walls, stone spans connect to their
+  neighbours and the towers sit at the ends. A breach leaves bare ends beside the rubble. These towers never
+  fire or use a tower slot. Wooden walls have no towers and can be turned.
+  Walls rebuild free each day. **Refund** returns all 35 gold during the
   planning phase when you build the wall. On later turns, **Sell** returns 17 gold (half the cost rounded down).
   Wall health depends on castle tier (Palisade 100, Timber 170, Stone 250).
 - **Towers**, up to 2 (Tower I and Tower II slots): Archer Tower Lv1 (150 gold) → Archer Tower Lv2 (100 gold, Fortress) →
   one Lv3 tower (150 gold, Citadel): Archer Tower Lv3, Fire, Bomb, Magic or Sniper. Each slot shows the tower's stats beside
-  the picked upgrade's. Towers never move (pinned to their tile from 19 Nov) and can't be moved; sell and rebuy to relocate.
+  the picked upgrade's. Upgrading a tower keeps it on its original tile.
 - The top of the Defences tab counts what you own against each limit: traps out of 4, towers out of 2, walls out of 5.
 - From 19 Nov **walls block everyone**, including their owner's and allies' soldiers, who route round through the gaps.
   The planning rules always keep a way through to every castle.
@@ -446,8 +457,8 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - **Tap to continue** on the title screen and **Menu** on the map share navigation. The first action follows your
   progress from signing in and joining to registration, the Muster Hall, continuing the day or viewing the current war.
   **Your wars**, **Settings**, **Patch notes** and **Help & feedback** are separate choices. Back returns to the parent page.
-- The **Patch notes** screen lists pinned announcements first, then releases and announcements by publication date, newest first.
-  On the same day, releases appear in descending version order above that day's announcements.
+- **Patch notes** lists releases and announcements by publication date, newest first. A pin highlights an announcement
+  without changing its position. On the same day, releases appear in descending version order above that day's announcements.
 - **Settings** includes account access, music volume, effects and **Mute all** (shared with the title and map sound
   buttons). Device alerts cover unsealed orders an hour before lock, results, diplomacy and announcements. On iPhone,
   open the game from the Home Screen. Installation and permission guidance depend on the device. Signing out attempts

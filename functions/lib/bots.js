@@ -280,7 +280,13 @@ async function claimBotSeat(db, gameId, uid, { botId = null, nick, real, cls, ba
   const wantedC1 = banner && banner.c1 && SEAT_COLORS.includes(banner.c1) && !usedColours.has(banner.c1) ? banner.c1 : null;
   const botC1 = (bot.state && bot.state.banner && bot.state.banner.c1) || null;
   const c1 = wantedC1 || (botC1 && !usedColours.has(botC1) ? botC1 : SEAT_COLORS.find(c => !usedColours.has(c)) || SEAT_COLORS[idx % SEAT_COLORS.length]);
-  const cleanBanner = Object.assign(defaultBanner(), banner && typeof banner === "object" ? plain(banner) : {}, { c1 });
+  // A callable writes through the Admin SDK, so apply the same limits as a profile save.
+  const lines = plain(g().get("wProfileTaunts")(banner));
+  lines.th = lines.th.filter(row => row.uid !== uid && newUids.includes(row.uid));
+  const cleanBanner = { ...defaultBanner(), ...lines, c1 };
+  for (const key of ["pat", "em", "c2"]) {
+    if (typeof banner?.[key] === "string") cleanBanner[key] = banner[key];
+  }
 
   // Build starting castle placement on this exact seat
   const L = seatLayout(newUids.length, mapV2For(week));

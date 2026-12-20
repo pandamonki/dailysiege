@@ -19,6 +19,7 @@ const inZone = (r, c) => zoneSet.has(`${r},${c}`);
 const isGroundTrap = t => !!t && t.type !== "tower";
 const groundTrapAt = key => key && S.traps?.find(t => isGroundTrap(t) && t.tile === key);
 const placedAt = ref => findTrap(ref)?.tile || Object.keys(S.place).find(k => S.place[k] === ref);
+const fixedDefence = ref => !!((findWall(ref) || findTrap(ref)?.type === "tower") && placedAt(ref));
 function setMapTile(ref, key) {
   const trap = findTrap(ref);
   if (isGroundTrap(trap)) {
@@ -31,7 +32,7 @@ function setMapTile(ref, key) {
   if (key) S.place[key] = ref;
 }
 function canPlaceOnTile(ref, key) {
-  if (!zoneSet.has(key)) return false;
+  if (!zoneSet.has(key) || fixedDefence(ref)) return false;
   const [r, c] = key.split(",").map(Number), wall = findWall(ref);
   if (wall) return wallFree(r, c, wall.dir, ref);
   if (wallRefAt(r, c)) return false;
@@ -44,6 +45,8 @@ function canPlaceOnTile(ref, key) {
 function placeOnMap(ref, key) {
   if (armyLocked()) return "Draft new orders to change your army.";
   if (findUnit(ref)) return moveSoldier(ref, "f:" + key);
+  if (!findWall(ref) && !findTrap(ref) && ref !== "champ") return "That piece is no longer available.";
+  if (fixedDefence(ref)) return "Towers and walls stay where you build them.";
   if (!canPlaceOnTile(ref, key)) return "That tile isn't free.";
   if (findWall(ref) && !routeOpen(key, ref)) return NO_BLOCK;
   setMapTile(ref, key);
@@ -347,7 +350,12 @@ function canRank(k) {
 }
 
 // ----- banner, walls, carried alliances -----
-const TAUNT_MAX = 40, cleanTaunt = s => String(s == null ? "" : s).replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, TAUNT_MAX); // victory (tv) and elimination (te) taunts live on the banner, so they travel with the lord everywhere the banner goes
+// The banner carries victory (tv), default elimination (te), all castles (tc) and individual heroes (th).
+const TAUNT_MAX = 40, cleanTaunt = s => String(s == null ? "" : s).replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, TAUNT_MAX);
+function heroTaunt(banner, uid) {
+  const row = Array.isArray(banner?.th) && banner.th.find(v => v?.uid === uid);
+  return typeof row?.line === "string" ? cleanTaunt(row.line) : "";
+}
 function defaultBanner() { return { pat: "solid", c1: null, c2: "#ecdcb4", em: "none" }; }
 function dedupePlace(place) { // a piece can only stand on one tile; if an old tile survived a merged save, the later (newer) one wins
   const seen = new Set(); Object.keys(place || {}).reverse().forEach(k => { const ref = place[k]; if (seen.has(ref)) delete place[k]; else seen.add(ref); }); return place;

@@ -132,8 +132,18 @@ function runBattle(plans, seed, opts = {}) {
   const under = pid => RANKS[pid] != null && RANKS[pid] > Math.max(3, Math.ceil(nP / 2));
   const H = o => { hl.push({ t, ...o }); return o; };
   const champOf = pid => ents.find(e => e.pid === pid && e.kind === "champ");
-  // a taunt moment: who is speaking (their hero if it lives, else the fighter that did it) and why; hero kills bypass the 4s cooldown
-  const quip = (pid, k, who, force) => { if (fast || !P[pid]) return; if (!force && t - (P[pid].quipT ?? -9) < 4) return; const ch = champOf(pid); const sp = (who && !who.dead && who.pid === pid ? who : null) || (ch && !ch.dead ? ch : null) || who || (P[pid].castle && !P[pid].castle.dead ? P[pid].castle : null); if (!sp) return; P[pid].quipT = t; ev({ ty: "quip", pid, k, id: sp.id }); };
+  // Only a generic castle line can be suppressed by the 4s cooldown.
+  const quip = (pid, who, heroUid) => {
+    const player = P[pid];
+    if (fast || !player) return;
+    const k = heroUid ? (heroTaunt(player.banner, heroUid) ? "th" : "te") : (cleanTaunt(player.banner?.tc) ? "tc" : "te");
+    if (!heroUid && k === "te" && t - (player.quipT ?? -9) < 4) return;
+    const ch = champOf(pid);
+    const sp = (who && !who.dead && who.pid === pid ? who : null) || (ch && !ch.dead ? ch : null) || who || (player.castle && !player.castle.dead ? player.castle : null);
+    if (!sp) return;
+    player.quipT = t;
+    ev({ ty: "quip", pid, k, id: sp.id, ...(k === "th" ? { target: heroUid } : {}) });
+  };
   let firstBlood = false, santaKill = null;
   const swords = []; // Each Rapier stays with its last holder if nobody retrieves it.
   const respawnTime = lv => Math.min(20, 8 + .5 * lv); // a fallen hero is gone longer the higher their level, capped at 20s
@@ -380,6 +390,7 @@ function runBattle(plans, seed, opts = {}) {
   const maxHpHistory = [];
   const meta = () => ents.map(e => ({ kind: e.kind, pid: e.pid, key: e.key, merc: !!e.merc, champ: e.kind === "champ", maxhp: e.maxhp, ...(e.maxhp0 != null ? { maxhp0: e.maxhp0 } : {}), tile: e.kind === "castle" ? [Math.floor(e.y), Math.floor(e.x)] : null,
     maxHpHistory: maxHpHistory[e.id],
+    ...(e.gt ? { gt: true, born: e.born } : e.relic ? { born: e.born } : {}),
     atk: e.atk, ...(e.atk0 != null ? { atk0: e.atk0 } : {}), fatk: e.kind === "champ" ? (e.flatAtk || 0) : 0, fhp: e.kind === "champ" ? (e.flatHp || 0) : 0, range: e.range, as: e.as, spd: e.spd, armor: Math.min(.8, (e.armor || 0) + (e.dmgRed || 0)), atype: e.atype || null, armour: e.armour || null,
     lvl: e.kind === "champ" ? (e.lvl0 || 1) : (e.lvl || null), xp0: e.kind === "champ" ? (e.xp0 || 0) : null, lvlTo: e.kind === "champ" ? e.heroLvl : null, items: e.itemSet ? [...e.itemSet] : null, cls: e.cls || null, ranks: e.ranks0 || e.ranks || null, tree: e.tr0 || null, picks: e.picks || null, evade: e.evade || 0,
     ctier: e.kind === "castle" ? (P[e.pid].castleTier || 1) : null, banner: e.kind === "castle" ? (P[e.pid].banner || null) : null,
@@ -540,9 +551,15 @@ function runBattle(plans, seed, opts = {}) {
   }
 
   // ----- combat core -----
-  function heal(e, amt, quiet, src, ab) { if (e.dead || e.kind === "castle") return; if (HV3 && e.fx.grievous && e.fx.grievous.until > t) amt *= 1 - e.fx.grievous.val; const before = e.hp; e.hp = Math.min(e.maxhp, e.hp + amt);
+  function heal(e, amt, quiet, src, ab) {
+    if (e.dead || e.kind === "castle") return 0;
+    if (HV3 && e.fx.grievous && e.fx.grievous.until > t) amt *= 1 - e.fx.grievous.val;
+    const before = e.hp; e.hp = Math.min(e.maxhp, e.hp + amt);
     const got = e.hp - before, c = src && (src.owner || src);
-    if (c && got > 0) { const label = ab || curAb || (src.kind === "totem" ? "Healing Totem" : src.healer ? "Heal" : "Other"); c.tel.healed += got; abRec(c, label).heal += got; } if (!quiet && e.hp - before >= 1) txt(e, "+" + Math.round(e.hp - before), "#7ef08a"); }
+    if (c && got > 0) { const label = ab || curAb || (src.kind === "totem" ? "Healing Totem" : src.healer ? "Heal" : "Other"); c.tel.healed += got; abRec(c, label).heal += got; }
+    if (!quiet && got >= 1) txt(e, "+" + Math.round(got), "#7ef08a");
+    return got;
+  }
   function deal(src, tgt, amt, o = {}) {
     if (!live(tgt)) return 0;
     if (sdOn() && tgt.kind === "castle") return 0; // in sudden death the castles are out of the fight
@@ -672,7 +689,10 @@ function runBattle(plans, seed, opts = {}) {
     return pool[Math.floor(rng() * pool.length)];
   }
   function kill(e, src, trapPid) {
-    e.dead = true; e.hp = 0; e.tgt = null; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: src && src.x != null ? Math.sign(e.x - src.x) : 0 }); if (e.cart) boom(e);
+    e.dead = true; e.hp = 0; e.tgt = null;
+    // Only a totem destroyed by damage reaches kill. Expiry and cleanup have separate die events.
+    ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: src && src.x != null ? Math.sign(e.x - src.x) : 0, ...(e.gt || e.relic ? { shatter: true } : {}) });
+    if (e.cart) boom(e);
     e.tel.deaths++; if (e.tel.diedAt == null) e.tel.diedAt = t;
     if (HV3) kit.onKill(e, src);
     const kc = src && (src.owner || src);
@@ -690,7 +710,7 @@ function runBattle(plans, seed, opts = {}) {
       return;
     }
     if (e.kind === "champ" && V3) order.forEach(q => { if (q === e.pid) P[q].heroDied = true; else if (hostile(q, e.pid)) P[q].enemyHeroDied = true; });
-    if (e.kind === "champ" && kPid && kPid !== e.pid) quip(kPid, "te", kc && kc.pid === kPid ? kc : champOf(kPid), true);
+    if (e.kind === "champ" && kPid && kPid !== e.pid) quip(kPid, kc && kc.pid === kPid ? kc : champOf(kPid), e.pid);
     if (kc && kc.pid !== e.pid && e.kind !== "totem" && e.kind !== "castle") { kc.tel.kills++; if (e.kind === "champ") kc.tel.hkills++; else { kc.tel.ukills++; if (P[kc.pid]) P[kc.pid].ukills++; } }
     if (!opts.duel) { awardXp(e); awardGold(e, kc); if ((e.kind === "champ" || e.kind === "castle") && kc && kc.pid !== e.pid && RANKS[e.pid] && RANKS[e.pid] <= 3 && hostile(kc.pid, e.pid)) { const kh = champOf(kc.pid); if (kh) giveXp(kh, (e.kind === "castle" ? bountyGold(RANKS[e.pid], (champOf(e.pid) || {}).heroLvl) : bountyHeroGold(RANKS[e.pid], e.heroLvl)) * .8); } }
     if (e.kind === "champ") { const kp = kc && kc.pid; Object.keys(e.hitBy || {}).forEach(q => { if (q !== kp && t - e.hitBy[q] <= ASSIST_SECS && P[q]) P[q].assists = (P[q].assists || 0) + 1; }); e.hitBy = {}; } // an assist: hurt an enemy hero in the last few seconds before someone else slew it
@@ -721,7 +741,7 @@ function runBattle(plans, seed, opts = {}) {
       log(`${poss(pid)} army fights on without a castle.`);
     } else ents.forEach(e => { if (e.pid === pid && !e.dead) { e.dead = true; e.hp = 0; e.respawnAt = null; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: 0 }); } });
     if (by && (by === pid || !P[by] || !fighting(by))) by = null;
-    if (by) { P[by].castles++; if (BV5 && betrayedBy[pid] && betrayedBy[pid].has(by)) { P[by].bcastles = (P[by].bcastles || 0) + 1; log(`A betrayal kill! ${nm(by)} razed the castle of the ally they betrayed.`, "big"); } st(pid).fellTo = by; quip(by, "te", null); }
+    if (by) { P[by].castles++; if (BV5 && betrayedBy[pid] && betrayedBy[pid].has(by)) { P[by].bcastles = (P[by].bcastles || 0) + 1; log(`A betrayal kill! ${nm(by)} razed the castle of the ally they betrayed.`, "big"); } st(pid).fellTo = by; quip(by, null); }
     if (!OA) order.forEach(o => { P[o].pacts.delete(pid); });
     log(`${poss(pid)} castle has fallen${by ? ` to ${nm(by)}` : ""}.`, "big");
     { const revenge = by && hl.some(h => (h.kind === "betray" || h.kind === "bomb") && h.pid === pid && h.other === by);

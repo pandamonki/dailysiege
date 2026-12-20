@@ -967,6 +967,40 @@ const combatFixture = body => JSON.parse(sim.run(`(() => {
   return JSON.stringify((() => { ${body} })());
 })()`));
 
+test("Grounding Totem reports its own casts and healing, pulses on real ticks and shatters only on damage", () => {
+  const r = combatFixture(`
+    a.level = b.level = 10;
+    a.cls = "shaman";
+    a.tree.b2[0] = a.tree.b2[5] = 1;
+    a.pieces = [champ(8, 10), unit("footman", 9, 10)];
+    b.pieces = [champ(8, 7)];
+    const x = fight([a, b], { duel: {} });
+    const same = battleHash(x) === battleHash(fight([a, b], { duel: {}, fast: true }));
+    const first = x.meta.findIndex(m => m.gt), titan = x.meta.findIndex(m => m.key === "relic");
+    const hero = x.meta.findIndex(m => m.pid === "a" && m.champ);
+    const ab = x.tel.ents.find(e => e.pid === "a" && e.kind === "champ").ab;
+    const pulses = x.events.filter(e => e.ty === "totemPulse");
+    const expired = x.events.filter(e => e.ty === "die" && [first, titan].includes(e.id));
+    // Splash from enemy mages breaks the first totem early.
+    b.pieces.push(...[9, 7, 10, 6, 11].map(r => unit("mage", r, 7)));
+    const y = fight([a, b], { duel: {} }), id = y.meta.findIndex(m => m.gt);
+    const broken = y.events.find(e => e.ty === "die" && e.id === id);
+    return { same, hero, ab, count: x.meta.filter(m => m.gt).length, born: x.meta[first].born,
+      titanBorn: x.meta[titan].born, expired, firstPulses: pulses.filter(e => e.id === first),
+      onlyGrounding: pulses.every(e => x.meta[e.id].gt), empty: pulses.some(e => !e.targets.length),
+      broken, stopped: !y.events.some(e => e.ty === "totemPulse" && e.id === id && e.t > broken.t) };`);
+  assert.ok(r.same);
+  assert.equal(r.ab["Grounding Totem"].casts, r.count);
+  assert.ok(r.ab["Grounding Totem"].heal > 0);
+  assert.equal(r.ab["Healing Totem"], undefined);
+  assert.ok(r.titanBorn > 0 && r.onlyGrounding && r.empty);
+  assert.deepEqual(r.firstPulses.map(e => e.t - r.born), [1, 2, 3, 4, 5, 6]);
+  for (const pulse of r.firstPulses) assert.deepEqual(pulse.targets, [r.hero], "a healthy footman gets no heal flash");
+  assert.equal(r.expired.length, 2);
+  assert.ok(r.expired.every(e => e.ex && !e.shatter));
+  assert.ok(r.broken.shatter && !r.broken.ex && r.stopped);
+});
+
 test("Fire Towers multiply damage against siege engines only", () => {
   const r = combatFixture(`
     a.pieces = [{ kind: "trap", type: "tower", tk: "towerF", r: 8, c: 8 }];
@@ -1046,11 +1080,95 @@ test("Disrupt and Chain Lightning respect magic resistance while Piercing Shot u
   assert.deepEqual(r, [[52, 1], [66, 1], [38, 1]]);
 });
 
+test("targeted taunts keep one clean line per rival and cannot exceed the number of other seats", () => {
+  const get = loadSim({ extraFiles: WORLD_FILES, strict: true }).get;
+  const lines = get("wProfileTaunts"), max = get("MAX_LORDS") - 1;
+  assert.deepEqual(structuredClone(lines(null)), { tv: "", te: "", tc: "", th: [] });
+  assert.deepEqual(structuredClone(lines({ tc: 123, th: { fake: true } })), { tv: "", te: "", tc: "", th: [] });
+  const th = [null, { uid: 7, line: "no" }, { uid: " ", line: "no" }, { uid: "a", line: {} },
+    { uid: "x".repeat(129), line: "no" }, { uid: "b", line: " " }, { uid: "b", line: "  <First>\nline " },
+    { uid: "b", line: "duplicate" }, { uid: "c", line: "x".repeat(45) }];
+  assert.deepEqual(structuredClone(lines({ tc: "  All  castles!", th })), {
+    tv: "", te: "", tc: "All castles!", th: [{ uid: "b", line: "First line" }, { uid: "c", line: "x".repeat(40) }]
+  });
+  const all = Array.from({ length: max + 1 }, (_, i) => ({ uid: "bot_" + i, line: "Next!" }));
+  assert.deepEqual(structuredClone(lines({ th: all }).th), all.slice(0, max));
+});
+
+test("elimination bubbles distinguish castles, heroes with the same name and class, and the default", () => {
+  const r = combatFixture(`
+    a.level = 20;
+    b.name = c.name = d.name = "Twins";
+    a.banner = { te: "Default!", tc: "Rubble!", th: [{ uid: "c", line: "See you C!" }, { uid: "b", line: "Bye B!" }] };
+    const battle = fight(sides), fast = fight(sides, { fast: true });
+    const meta = battle.meta.filter(m => m.kind === "castle");
+    const quips = battle.events.filter(e => e.ty === "quip" && e.pid === "a").map(e => {
+      const death = battle.events.find(d => d.ty === "die" && d.t === e.t && battle.meta[d.id].kind === "champ");
+      return { ...e, victim: death && battle.meta[death.id].pid };
+    });
+    delete a.banner;
+    return { meta, quips, same: battleHash(battle) === battleHash(fast) && battleHash(battle) === battleHash(fight(sides)) };`);
+  const taunt = loadSim({ extraFiles: ["js/replay/draw.js"] }).get("tauntOf");
+  const seen = new Set();
+  for (const e of r.quips) {
+    const expected = { b: "Bye B!", c: "See you C!", d: "Default!" }[e.victim] || "Rubble!";
+    assert.equal(taunt(r, e.pid, e.k, Math.floor(e.t), e.target), expected);
+    seen.add(expected);
+  }
+  assert.equal(seen.size, 4);
+  assert.ok(r.same, "taunts cannot change scores or fast/full parity");
+});
+
+test("a custom castle taunt follows a quick hero kill while the default still respects the cooldown", () => {
+  const r = combatFixture(`
+    a.level = 20;
+    rams(a, 1);
+    a.banner = { te: "Default!", tc: "Rubble!", th: ids.slice(1).map(uid => ({ uid, line: "Bye!" })) };
+    const custom = fight(sides), fast = fight(sides, { fast: true });
+    a.banner.tc = "";
+    const fallback = fight(sides);
+    const quips = battle => battle.events.filter(e => e.ty === "quip" && e.pid === "a");
+    return { custom: quips(custom), fallback: quips(fallback),
+      same: battleHash(custom) === battleHash(fast) && battleHash(custom) === battleHash(fallback) };`);
+  const [hero, castle] = r.custom;
+  assert.equal(hero.k, "th");
+  assert.equal(castle.k, "tc");
+  assert.equal(hero.id, castle.id);
+  assert.ok(castle.t - hero.t < 3.2, "both bubbles are visible together");
+  assert.ok(!r.fallback.some(e => e.t === castle.t));
+  assert.ok(r.same);
+});
+
+test("replay stacks overlapping taunts and keeps every word of a 40-character line", () => {
+  const view = loadSim({ extraFiles: ["js/replay/draw.js"] });
+  const text = "123456789 123456789 123456789 1234567890";
+  const events = ["te", "tc"].map((k, t) => ({ ty: "quip", t, k, pid: "a", id: 0 }));
+  const meta = [{ kind: "castle", pid: "a", banner: { te: text, tc: "Rubble!" } }];
+  const boxes = [], lines = [];
+  let y;
+  const ctx = {
+    save() {}, restore() {}, scale() {}, beginPath() {}, fill() {}, stroke() {},
+    moveTo() {}, lineTo() {}, closePath() {}, fillRect() {}, measureText: s => ({ width: s.length }),
+    translate(x, top) { y = top; }, roundRect(x, dy, w, h) { boxes.push({ top: y + dy, bottom: y + dy + h }); },
+    fillText(line) { lines.push(line); }
+  };
+  Object.assign(view.context, { ctx, ts: 32, replay: { res: { events, meta } }, replayFrameAt: () => ({ d: [5, 6, 0, 0] }) });
+  view.get("drawLongFx")(2);
+  assert.equal(lines.join(" "), text + " Rubble!");
+  assert.ok(boxes[1].bottom < boxes[0].top);
+  view.get("drawLongFx")(3.5);
+  assert.equal(boxes[2].bottom, boxes[0].bottom, "the remaining bubble returns to the speaker");
+  const longWord = "a".repeat(15) + "🐉" + "b".repeat(23);
+  const wrapped = view.get("wrapWords")(longWord, 16);
+  assert.ok(wrapped[0].endsWith("🐉"));
+  assert.equal(wrapped.join(""), longWord);
+});
+
 test("sealed and carried orders take the current profile's taunts without rewriting past replays", () => {
   const get = loadSim({ extraFiles: [...WORLD_FILES, "js/replay/draw.js"] }).get;
   const startDate = "2026-12-14", day = "2026-12-17", next = "2026-12-18";
-  const order = { cls: "warrior", sealed: true, pieces: [], banner: { pat: "cross", em: "tower", tv: "Old", te: "Stale" } };
-  const before = structuredClone(order), profile = { pat: "solid", tv: "The crown fits!", te: "Mind the moat!" };
+  const order = { cls: "warrior", sealed: true, pieces: [], banner: { pat: "cross", em: "tower", tv: "Old", te: "Stale", tc: "Old castle", th: [{ uid: "b", line: "Old hero" }] } };
+  const before = structuredClone(order), profile = { pat: "solid", tv: "The crown fits!", te: "Mind the moat!", tc: "No more fort!", th: [{ uid: "b", line: "Bye B!" }] };
   const W = { config: { startDate }, battles: {}, players: {
     a: { fromWeek: startDate, joinedAt: 1, state: { banner: profile }, plans: { [day]: order } },
     b: { fromWeek: startDate, joinedAt: 2, state: { banner: { tv: "Stand in!" } }, plans: {} },
@@ -1059,8 +1177,10 @@ test("sealed and carried orders take the current profile's taunts without rewrit
   W.battles[day] = first;
   profile.tv = "Again!";
   profile.te = "";
+  profile.tc = "";
+  profile.th[0].line = "";
   const second = get("buildBattleInputs")(W, next).plans.find(p => p.pid === "a");
-  assert.deepEqual(structuredClone(second.banner), { pat: "cross", em: "tower", tv: "Again!", te: "" });
+  assert.deepEqual(structuredClone(second.banner), { pat: "cross", em: "tower", tv: "Again!", te: "", tc: "", th: [] });
   const rehearsal = get("buildBattleInputs")(W, next, { uid: "a", test: { mine: { ...order, banner: { pat: "cross" } } } });
   assert.equal(rehearsal.plans.find(p => p.pid === "a").banner.tv, "Again!");
   assert.deepEqual(order, before);
@@ -1069,8 +1189,14 @@ test("sealed and carried orders take the current profile's taunts without rewrit
   const taunt = get("tauntOf");
   assert.equal(taunt(replay, "a", "tv"), "The crown fits!");
   assert.equal(taunt(replay, "a", "te"), "Mind the moat!");
+  assert.equal(taunt(replay, "a", "tc"), "No more fort!");
+  assert.equal(taunt(replay, "a", "th", 10, "b"), "Bye B!");
+  assert.equal(taunt(replay, "a", "th", 10, "other"), "Mind the moat!");
   assert.equal(taunt(replay, "b", "tv"), "Stand in!");
-  assert.equal(taunt({ meta: [{ kind: "castle", pid: "a", banner: second.banner }] }, "a", "te"), taunt({}, "a", "te"));
+  const cleared = { meta: [{ kind: "castle", pid: "a", banner: second.banner }] };
+  for (const key of ["te", "tc", "th"]) assert.equal(taunt(cleared, "a", key, 15, "b"), taunt({}, "a", "te", 15));
+  second.banner.te = "Everyone!";
+  assert.equal(taunt(cleared, "a", "tc"), "Everyone!");
   assert.equal(get("battleHash")(replay), first.resultHash);
   assert.equal(get("fightDay")(W, day, 1).resultHash, first.resultHash, "new words cannot affect a battle's score or replay check");
 });

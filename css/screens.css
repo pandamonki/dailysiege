@@ -91,7 +91,7 @@
 .reg-banner { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-block: 1px dashed var(--line); }
 
 /* War profile */
-.wp-person, .wp-heading, .wp-line label { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.wp-person, .wp-line label { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .wp-person img { width: 32px; height: 43px; image-rendering: pixelated; }
 .wp-person span, .wp-desc { display: grid; flex: 1; min-width: 0; line-height: 1.2; }
 .wp-person b, .wp-desc b { font: 700 17px/1.17 var(--f-body); }
@@ -109,9 +109,11 @@
 }
 .wp-stage .vbubble::after { border-top-color: var(--team); bottom: -9px; }
 .wp-hero { width: 58px; height: 58px; object-fit: contain; image-rendering: pixelated; }
-.wp-heading h3 { font-size: 21px; }
-.wp-heading::before, .wp-heading::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, #a87839); }
-.wp-heading::after { transform: scaleX(-1); }
+.wp-register summary { cursor: pointer; min-height: 40px; padding-block: 9px; color: var(--wax); font-weight: 700; }
+.wp-register .warfield { margin-top: 9px; }
+.wp-rival { display: flex; align-items: center; gap: 9px; min-width: 0; margin-top: 6px; }
+.wp-rival img { width: 36px; height: 42px; object-fit: contain; image-rendering: pixelated; }
+.wp-rival select { min-width: 0; flex: 1; height: 44px; font-size: 16px; text-overflow: ellipsis; font-weight: 700; background-color: #fff9e8; }
 .wp-glyph { width: 26px; flex: none; display: inline-flex; }
 .wp-glyph svg { width: 100%; height: auto; }
 .wp-count { align-self: start; margin-top: 3px; font-variant-numeric: tabular-nums; }

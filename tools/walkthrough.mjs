@@ -75,11 +75,12 @@ for (const name of engines) {
     if (await page.locator('#sheet [data-v="patch"]').count()) throw new Error("duplicate Patch notes in Help");
     await page.keyboard.press("Escape");
     if (!(await js(() => sheet.type === "title" && sheet.tab === "menu"))) throw new Error("Escape did not restore the title menu"); });
-  await step("Patch notes show pinned notices first, then updates by publication date", async () => {
+  await step("Patch notes keep the newest updates above older pinned announcements", async () => {
     const saved = await js(() => {
       const previous = DS.announcements, at = (day, hour = 12) => new Date(2026, 11, day, hour).getTime();
+      const afterLatest = Date.parse(PATCHES[0].date + "T12:00:00") + 86400000;
       DS.announcements = [
-        { title: "Newer notice", active: true, createdAt: at(21) },
+        { title: "Newer notice", active: true, createdAt: afterLatest },
         { title: "Morning notice", active: true, createdAt: at(19, 9) },
         { title: "Scheduled notice", active: true, createdAt: at(17), publishedAt: at(19) },
         { title: "Pinned notice", active: true, pinned: true, createdAt: at(16) },
@@ -92,8 +93,10 @@ for (const name of engines) {
       await tap('#sheet .pop-list [data-v="patch"]');
       const headings = await page.locator("#sheet .body > h3").allTextContents();
       const position = label => headings.findIndex(h => h.includes(label));
-      const order = ["Pinned notice", "Newer notice", "v1.46 · War profile", "v1.45.1 · Walls and traps", "v1.45 · Alliance Notice Board", "v1.44.2", "v1.44.1", "v1.42.1:", "Scheduled notice", "Morning notice", "v1.42:"].map(position);
+      const order = ["Newer notice", "v1.46.1 · Defences, taunts and totems", "v1.46 · War profile", "v1.45.1 · Walls and traps",
+        "v1.45 · Alliance Notice Board", "v1.44.2", "v1.44.1", "v1.42.1:", "Scheduled notice", "Morning notice", "v1.42:", "Pinned notice"].map(position);
       if (order[0] !== 0 || order.some((index, i) => i > 0 && index <= order[i - 1])) throw new Error("unexpected patch positions: " + order);
+      if (!headings[position("Pinned notice")].includes("📌")) throw new Error("highlighted notice lost its pin");
       if (!headings[position("Scheduled notice")].includes("19 Dec")) throw new Error("scheduled notice shows its draft date");
       if (position("Inactive notice") !== -1 || position("Popup only") !== -1) throw new Error("hidden announcement in Patch notes");
       await tap('#sheet [data-act="menuback"]');
@@ -312,7 +315,10 @@ for (const name of engines) {
   await step("a soldier can stand on a trap and the trap can move under the hero independently", async () => {
     const before = await js(() => JSON.stringify(S));
     try {
-      const [unit, trap, hero] = await js(() => [placedAt(S.owned.find(u => placedAt(u.id)).id), S.traps.find(t => t.type === "spike").tile, placedAt("champ")]);
+      const { unit, soldier, trap, id, hero, gold } = await js(() => {
+        const soldier = S.owned.find(u => placedAt(u.id)).id, spike = S.traps.find(t => t.type === "spike");
+        return { unit: placedAt(soldier), soldier, trap: spike.tile, id: spike.id, hero: placedAt("champ"), gold: S.gold };
+      });
       const pick = key => tapTile(...key.split(",").map(Number));
       const strip = act => tap('#pdock [data-act="' + act + '"]');
       if (await js(key => wallFree(...key.split(",").map(Number), "h"), trap)) throw new Error("wall can be built on a trap");
@@ -325,11 +331,12 @@ for (const name of engines) {
       }, trap);
       await pick(trap);
       await strip("pswitch");
-      await strip("move");
+      await tap(`#pdock [data-act="move"][data-v="${id}"]`);
       await pick(hero);
-      await js(([from, to]) => {
-        if (!findUnit(S.place[from]) || groundTrapAt(from) || S.place[to] !== "champ" || groundTrapAt(to)?.type !== "spike") throw new Error("trap did not move independently");
-      }, [trap, hero]);
+      await js(({ trap, soldier, hero, id, gold }) => {
+        if (S.place[trap] !== soldier || groundTrapAt(trap) || S.place[hero] !== "champ" || groundTrapAt(hero)?.id !== id || S.gold !== gold)
+          throw new Error("moving the trap changed a unit, the trap's identity or gold");
+      }, { trap, soldier, hero, id, gold });
       await pick(hero);
       await strip("pswitch");
       await strip("psell");
@@ -568,6 +575,7 @@ for (const name of engines) {
     if (r.sizes !== 1) throw new Error("lord cards are not all the same size"); if (r.cols !== 2) throw new Error("lords are not two to a row"); if (!r.stack || !/Troll/.test(r.name)) throw new Error("the hired group did not land as an icon on the winner's hero"); });
   await step("compare and buy a tower upgrade", async () => { await closeAll(); await js(() => { S.castle = 3; const t = S.traps.find(x => x.type === "tower"); t.tk = "tower2"; render(); });
     await tap('#cmdbar [data-v="keep"]'); await tap('#sheet .tabs button:has-text("Defences")'); await tap('#sheet [data-act="dsel"][data-v="tw1"]');
+    if (await page.locator('#sheet [data-act="move"]').count()) throw new Error("the owned tower slot still offers Move");
     if (!(await page.locator("#sheet .cmp").count())) throw new Error("no stats comparison"); await tap('#sheet [data-act="tpick"][data-v="towerS"]');
     if (!(await js(() => /sniper/i.test(document.querySelector("#sheet .cmp").innerText)))) throw new Error("the comparison did not switch to the Sniper Tower");
     await tap('#sheet [data-act="tup"]'); if (!(await js(() => S.traps.some(t => t.tk === "towerS")))) throw new Error("the upgrade was not bought"); await closeAll(); });
@@ -575,7 +583,8 @@ for (const name of engines) {
     await js(() => {
       const cv = document.createElement("canvas"); cv.width = cv.height = 16;
       const c = cv.getContext("2d"); c.scale(16 / ts, 16 / ts);
-      const crown = wallSprite(3, "tower").getContext("2d").getImageData(0, 1, 16, 3).data;
+      const tower = wallSprite(3, "tower"), crown = tower.getContext("2d").getImageData(0, 1, 16, 3).data;
+      const silhouette = tower.getContext("2d").getImageData(0, 0, 16, 10).data; // above the ground shadow
       const check = (tier, links, expected, hp = 1, builtLinks = links, dir = "h") => {
         c.clearRect(0, 0, ts, ts);
         drawWallTile(c, 0, 0, tier, hp, "#275799", 0, dir, links, builtLinks);
@@ -583,6 +592,10 @@ for (const name of engines) {
         // Compare only the opaque stones. A span can show through the gaps.
         const capped = crown.every((v, i) => crown[i | 3] !== 255 || top[i] === v);
         if (capped !== expected) throw new Error(`wrong cap at tier ${tier}, links ${links}, built ${builtLinks}, HP ${hp}`);
+        if (expected && !links) {
+          const drawn = c.getImageData(0, 0, 16, 10).data;
+          if (silhouette.some((v, i) => i % 4 === 3 && v !== drawn[i])) throw new Error(`lone stone tower has a ${dir} wall stub`);
+        }
         if (tier < 3 && (links === WL_E || links === WL_W)) {
           const plain = wallSprite(tier, "h").getContext("2d").getImageData(0, 1, 16, 3).data;
           if (plain.some((v, i) => v !== top[i])) throw new Error("wooden wall ends must stay plain");
@@ -606,6 +619,10 @@ for (const name of engines) {
           check(3, links, hp > 0 && (wi === 0 || wi === 4), hp, builtLinks);
         }
       }
+      cv.width = cv.height = 64;
+      c.imageSmoothingEnabled = false;
+      c.drawImage(tower, 0, 4, 64, 64);
+      if (wallPortrait(3) !== cv.toDataURL()) throw new Error("stone wall portrait should show just the tower");
     });
   });
   await step("diagonal walls join at the corner without crossing an L-shaped wall", async () => {
@@ -613,7 +630,7 @@ for (const name of engines) {
       const elbow = [[0, 0], [0, 1], [1, 1]];
       if (wallLinks(elbow, 0, 0) !== WL_E || wallLinks(elbow, 1, 1) !== WL_N) throw new Error("extra diagonal on corner");
       for (const tier of [1, 2, 3]) for (const path of [[[0, 0], [1, 1]], [[0, 1], [1, 0]]]) {
-        const cv = document.createElement("canvas"); cv.width = cv.height = 32;
+        const cv = document.createElement("canvas"); cv.width = 32; cv.height = 48;
         const c = cv.getContext("2d");
         c.scale(16 / ts, 16 / ts);
         for (const [r, col] of path) drawWallTile(c, r, col, tier, 1, "#275799", 0, "h", wallLinks(path, r, col));
@@ -626,13 +643,35 @@ for (const name of engines) {
           if (expected[3] !== 255 || expected.some((v, i) => v !== seen[i])) throw new Error("wall overlap reversed at tier " + tier);
         };
         check(span, east ? 4 : 11, 11, 8, 0);
+        // Measure the solid span at the tile boundary in both directions, excluding the outline.
+        const cross = c.getImageData(east ? 16 : 15, 0, 1, 32).data;
+        const solid = Array.from({ length: 32 }, (_, row) => row).filter(row => cross[row * 4 + 3] === 255);
+        if (tier === 1 && solid.length !== 8) throw new Error("palisade stakes changed thickness");
+        if (tier >= 2 && solid.length < 13) throw new Error("thin diagonal wall at tier " + tier);
+        if (tier >= 2 && solid[0] + solid.at(-1) !== 32) throw new Error("diagonal is off the centreline of the posts");
         check(end, east ? 5 : 10, 8, east ? 16 : 0, 16);
         if (tier >= 2) {
-          // The first visible column of the span meets the post at its footing
-          // and cannot cover the cap of the upper post.
+          // The span covers the face of the upper post but stays under its cap.
+          // At the lower post the cap and the face both cover the incoming span.
           const join = east ? 10 : 5, dx = path[0][1] * 16;
-          check(end, join, 12, dx, 0);
+          check(span, east ? 2 : 13, 12, 8, 0);
           check(end, join, tier === 3 ? 5 : 4, dx, 0);
+          if (tier === 3) {
+            // Both shoulders meet directly under the crown on either slope.
+            check(span, east ? 11 : 4, 22, east ? -8 : 24, -16);
+            check(span, east ? 4 : 11, 6, 8, 0);
+          }
+          check(end, east ? 5 : 10, 4, east ? 16 : 0, 16);
+
+          // Extend downwards. The corner must meet the full width of the
+          // vertical walk and the old end post must disappear.
+          const turn = [...path, [2, path[1][1]]], x = path[1][1] * 16;
+          c.clearRect(0, 0, 2 * ts, 3 * ts);
+          for (const [r, col] of turn) drawWallTile(c, r, col, tier, 1, "#275799", 0, "h", wallLinks(turn, r, col));
+          if (c.getImageData(x + 5, 21, 6, 10).data.some((v, i) => i % 4 === 3 && v !== 255))
+            throw new Error("gap where the diagonal meets the vertical wall");
+          for (const edge of [3, 12]) if (c.getImageData(x + edge, 28, 1, 1).data[3])
+            throw new Error("a square post is still sticking out of the turn");
         }
       }
     });
@@ -657,6 +696,34 @@ for (const name of engines) {
     const ok = await js(([r, q]) => routeOpen(`${r},${q}`, null) && routeOpen(`${r},${q + 1}`, null), pair); if (!ok) throw new Error("no room for a wall pair");
     await tapTile(pair[0], pair[1]); await tapTile(pair[0], pair[1] + 1); await tap('#hint [data-act="wdone"]');
     if ((await js(() => S.walls.length)) - n0 < 2) throw new Error("walls were not built"); });
+  await step("placed walls and upgraded towers have no Move controls and reject relocation", async () => {
+    const saved = await js(() => JSON.stringify(S));
+    try {
+      const ids = await js(() => [S.traps.find(t => t.tk === "towerS").id, S.walls.at(-1).id]);
+      for (const id of ids) {
+        const tile = await js(id => placedAt(id).split(",").map(Number), id);
+        await tapTile(...tile);
+        if (!(await js(id => psel?.id === id, id)) || await page.locator('#pdock [data-act="move"]').count())
+          throw new Error("expected a fixed building in the map strip");
+        await tapTile(...tile);
+        if (!(await js(id => sheet?.id === id, id)) || await page.locator('#sheet [data-act="move"]').count())
+          throw new Error("expected fixed building details without Move");
+        await closeAll();
+        await js(id => {
+          const to = [...zoneSet].find(k => !S.place[k] && !groundTrapAt(k) && routeOpen(k, id));
+          if (!to || armyLocked()) throw new Error("need an empty tile and editable orders");
+          const layout = () => JSON.stringify([S.gold, S.place, S.castle, S.traps, S.walls]);
+          const before = layout();
+          A.move(id);
+          A.pick(id);
+          A.bench(id);
+          if (sel || !placeOnMap(id, to) || layout() !== before) throw new Error("relocation was allowed or changed a building, its upgrade or gold");
+        }, id);
+      }
+    } finally {
+      await js(state => { S = JSON.parse(state); psel = sel = sheet = PSELL = null; render(); }, saved);
+    }
+  });
   await step("wall details show and pay the full refund this turn and half on later turns", async () => {
     const saved = await js(() => ({ walls: S.walls, place: S.place, gold: S.gold, cost: WALL_COST }));
     try {
@@ -747,6 +814,21 @@ for (const name of engines) {
   await step("seal the orders", async () => { await tap('.sealbar[data-v="seal"]'); await page.waitForTimeout(200);
     if (await page.locator('#sheet [data-act="seal"][disabled]').count()) throw new Error("the seal is disabled: " + (await js(() => document.querySelector("#sheet").innerText.replace(/\s+/g, " ").slice(0, 300))));
     await tap('#sheet [data-act="seal"]'); if (!(await js(() => S.locked))) throw new Error("orders are not sealed"); });
+  await step("sealed orders prevent moving walls, towers and ground traps", async () => {
+    await js(() => {
+      const picked = psel;
+      try {
+        for (const { id } of [...S.walls, ...S.traps]) {
+          psel = { t: findWall(id) ? "wall" : "trap", id };
+          renderPlanDock();
+          if (document.querySelector('#pdock [data-act="move"]:enabled')) throw new Error("Move still available after sealing");
+          const from = placedAt(id), to = [...zoneSet].find(k => !S.place[k] && !groundTrapAt(k) && routeOpen(k, id));
+          A.move(id);
+          if (sel || !to || !placeOnMap(id, to) || placedAt(id) !== from) throw new Error("sealed defence could be moved");
+        }
+      } finally { psel = picked; sel = null; renderPlanDock(); }
+    });
+  });
   await step("watch the battle to the end", async () => { await tap('#sheet [data-act="battle"]'); await page.waitForTimeout(500); const go = page.locator('text=To battle'); if (await go.count()) await go.first().click();
     await page.waitForFunction(() => mode === "replay" && replay && replay.res, null, { timeout: 20000 });
     await js(() => {
@@ -871,6 +953,53 @@ for (const name of engines) {
     });
     if (!ok) throw new Error("watching the battle used the wrong map or changed orders");
   });
+  await step("Shaman totems can be inspected separately in a replay, even after rewinding", async () => {
+    await js(() => {
+      const side = (pid, cls, tree, c, rows, type, col) => ({
+        pid, name: pid, me: pid === "a", color: pid === "a" ? "#2f5fa8" : "#c94746", cls, level: 12,
+        castle: pid === "a" ? [18, 10] : [2, 10],
+        pieces: [{ kind: "champ", r: 10, c }, ...rows.map(r => ({ kind: "unit", type, r, c: col }))],
+        ranks: {}, tree, gear: {}, defences: {}, items: [], pacts: [], rules: [], prio: ["Nearest enemy"],
+        balV5: true, lvlV2: true, tuneV1: true, stance: "aggressive", noRetreat: true, ultArm: true
+      });
+      const tree = emptyTree(); tree.base = 1; tree.b2 = [4, 4, 0, 2, 0, 1];
+      const plans = [side("a", "shaman", tree, 7, [9, 10, 11], "footman", 8),
+        side("b", "mage", emptyTree(), 13, [7, 8, 9, 11, 12, 13], "bowman", 12)];
+      const res = runBattle(plans, 9, { duel: {}, N: 21, heroV3: true, ultV2: true, balV2: true, balV3: true, balV4: true, dayNo: 4 });
+      res.names = { a: "You", b: "Rival" }; res.me = "a";
+      replay = { res, time: 0, playing: false, speed: 1, done: false, logN: -1, auto: false };
+      mode = "replay"; sheet = sel = camTarget = null; render(); buildReplayUI();
+      const titan = res.meta.findIndex(m => m.key === "relic");
+      const pulse = res.events.find(e => e.ty === "totemPulse" && e.targets.length && e.t > res.meta[titan].born);
+      const broken = res.events.find(e => e.shatter && res.meta[e.id].gt);
+      // Sample the light alone, before the map and units obscure its edges.
+      ctx.save();
+      try {
+        ctx.resetTransform();
+        const brightness = strength => {
+          ctx.clearRect(0, 0, 6 * ts, 6 * ts);
+          drawGroundingField(3 * ts, 3 * ts, strength, 2, pulse.id);
+          const alpha = x => ctx.getImageData(x * ts, 3 * ts, 1, 1).data[3];
+          if (alpha(.5) > 20 || alpha(5.5) > 20) throw new Error("Grounding Totem has a hard edge at 2.5 tiles");
+          return alpha(3);
+        };
+        const resting = brightness(0);
+        if (!resting || brightness(.8) <= resting) throw new Error("Grounding Totem glow did not pulse");
+      } finally { ctx.restore(); }
+      const inspect = (k, title, at) => {
+        replay.time = at; drawReplay(0);
+        const { d } = replayFrameAt(at);
+        pickInReplay(d[4 * k] + (k === titan ? titanOffset(k) : 0), d[4 * k + 1] - (k === titan ? .35 : .1));
+        if (replay.sel !== k || document.querySelector("#ud .ud-nm b")?.textContent !== title ||
+            !document.querySelector("#ud .ud-por img")) throw new Error("Missing or incorrect panel for " + title);
+      };
+      inspect(pulse.id, "Grounding Totem", pulse.t + .3);
+      if (!document.querySelector("#ud").textContent.includes("2.5 tiles")) throw new Error("Grounding Totem range missing from inspector");
+      inspect(titan, "Totem of the Titan", pulse.t + .3);
+      replay.time = broken.t + .2; drawReplay(0);
+      inspect(broken.id, "Grounding Totem", broken.t - .3);
+    });
+  });
   await step("hosts can opt into auto-advance and players see the warning before sealing", async () => {
     // Use the in-memory database for these friends-war steps. The server tests cover fighting the battle.
     await page.reload(); await page.waitForFunction(() => window.__stateReady);
@@ -888,7 +1017,8 @@ for (const name of engines) {
     await js(() => {
       if (!LIVE.config?.autoStart || !LIVE.players.you) throw new Error("creating the war lost the setting");
       sheet = null; S.ob = 0; LIVE.players.you.pending = false; finishLobbyEdit(false);
-      LIVE.players.bot = { bot: true, fromWeek: "0000-00-00", joinedAt: Date.now() };
+      LIVE.players.bot = { nick: "Thorn", bot: true, fromWeek: "0000-00-00", joinedAt: Date.now(), state: { cls: "mage" } };
+      LIVE.players.rival = { nick: "Wren", bot: true, fromWeek: "0000-00-00", joinedAt: Date.now() + 1, state: { cls: "mage" } };
       LIVE.isOwner = false; renderLobby(); renderSheet();
       const hall = document.getElementById("lobby");
       if (hall.querySelector("#lobbyautostart") || !hall.innerText.includes("Auto-advance on")) throw new Error("guests must see the rule without host controls");
@@ -904,6 +1034,10 @@ for (const name of engines) {
     if (!await page.locator('#lobby .swatches.team').isVisible()) throw new Error("army colours are hidden");
     await page.fill("#lobby #taunt-tv", "Victory!");
     await page.fill("#lobby #taunt-te", "Yield!");
+    await tap("#lobby .wp-register summary");
+    await page.fill('#lobby [data-wp-register="tc"]', "Rubble!");
+    await page.fill('#lobby [data-wp-register="th"][data-uid="bot"]', "Your move!");
+    if ((await page.locator("#lobby .wp-register").innerText()).includes("Mage")) throw new Error("registration revealed a hero class");
     await tap('#lobby [data-act="lobbyban"]');
     if (await page.locator('#sheet #taunt-tv, #sheet #taunt-te').count()) throw new Error("duplicate taunt fields in banner editor");
     const checkShields = () => js(async () => {
@@ -923,6 +1057,7 @@ for (const name of engines) {
     await checkShields();
     await tap('#sheet [data-act="lobbydone"]');
     if (await page.inputValue("#lobby #taunt-tv") !== "Victory!" || await page.inputValue("#lobby #taunt-te") !== "Yield!" || await js(() => S.banner.pat !== "stripe" || S.banner.em !== "tower")) throw new Error("banner edit lost the registration draft");
+    if (await page.inputValue('#lobby [data-wp-register="tc"]') !== "Rubble!" || await page.inputValue('#lobby [data-uid="bot"][data-wp-register]') !== "Your move!") throw new Error("banner edit lost the target lines");
     await tap('#lobby [data-act="lobbyback"]');
     if (await js(() => JSON.stringify(S.banner)) !== bannerBefore) throw new Error("cancel kept the banner or taunts");
     await tap('#lobby [data-act="waropen"][data-v="host"]');
@@ -1010,6 +1145,38 @@ for (const name of engines) {
         saved.state.banner.tv === "The crown fits!" && saved.state.banner.te === "Was that your best wall?";
     }, orders);
     if (!intact || await page.inputValue("#wp-tv") !== "The crown fits!") throw new Error("taunt edits changed the seal or discarding changed saved taunts");
+  });
+  await step("War profile saves a castle line and separate rival lines with an elimination fallback", async () => {
+    const targets = '#sheet [data-act="wptab"][data-v="targets"]', bubble = page.locator("#sheet .wp-stage .vbubble");
+    const sealed = await js(() => JSON.stringify(S.sealedSnap));
+    await tap(targets);
+    if (await bubble.textContent() !== "Was that your best wall?" || await page.locator("#wp-target option").count() !== 2)
+      throw new Error("blank castle line did not use the default, or wrong targets");
+    await page.fill("#wp-tc", "Down it comes!");
+    await page.selectOption("#wp-target", "bot");
+    await page.fill("#wp-th", "A thorn in my side!");
+    await js(() => liveChanged());
+    await page.selectOption("#wp-target", "rival");
+    if (await page.inputValue("#wp-th") || await bubble.textContent() !== "Was that your best wall?") throw new Error("one mage inherited another mage's line");
+    await page.fill("#wp-th", "Fly away, Wren!");
+    await tap('#sheet [data-act="wptab"][data-v="defaults"]');
+    await tap(targets);
+    await page.selectOption("#wp-target", "bot");
+    if (await page.inputValue("#wp-th") !== "A thorn in my side!" || await page.inputValue("#wp-tc") !== "Down it comes!") throw new Error("switching targets lost edits");
+    await tap('#sheet [data-act="wpsave"]');
+    await page.locator("#sheet .wp-effect.saved").waitFor({ timeout: 5000 });
+    await tap(back); await tap(profile); await tap(targets);
+    await page.selectOption("#wp-target", "rival");
+    if (await page.inputValue("#wp-th") !== "Fly away, Wren!" || await page.inputValue("#wp-tc") !== "Down it comes!") throw new Error("target lines missing on reopen");
+    await tap('#sheet [data-act="wpclear"][data-v="th"]');
+    if (await bubble.textContent() !== "Was that your best wall?") throw new Error("clear did not restore the default preview");
+    await tap('#sheet [data-act="wpsave"]');
+    await page.locator("#sheet .wp-effect.saved").waitFor({ timeout: 5000 });
+    if (!await js(original => {
+      const saved = window.__warStore["players/you"].state.banner;
+      return saved.th.length === 1 && heroTaunt(saved, "bot") === "A thorn in my side!" && saved.tc === "Down it comes!" &&
+        saved.te === "Was that your best wall?" && S.locked && JSON.stringify(S.sealedSnap) === original;
+    }, sealed)) throw new Error("clearing one target changed another line or the seal");
   });
   await step("no script errors anywhere", async () => { if (errors.length) throw new Error(errors.length + " errors: " + errors.slice(0, 3).join(" ; ")); });
 

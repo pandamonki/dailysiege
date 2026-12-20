@@ -2,7 +2,7 @@
 // right at the top of the page body. One place for all the wording, so the pages stay consistent.
 
 const HELP = {
-  menu: ["Menu", "Open the current war for players, invitations and host controls. In Your wars, tap Open beside a group to review the switch. In Patch notes, the latest updates appear just below any pinned announcements."],
+  menu: ["Menu", "Open the current war for players, invitations and host controls. In Your wars, tap Open beside a group to review the switch. Patch notes show the newest updates first. A pin marks a highlighted announcement."],
   settings: ["Settings", "Manage your account and sound here. Mute all also changes the sound button on the title and map. Device alerts apply to this device. If removal is pending, open Device alerts and retry."],
   support: ["Help & feedback", "Read How to play, take the Tutorial wizard tour or practise against bots in a separate game. Post ideas and problems in Feedback. Diagnostics include your private army and orders, so share them privately."],
   game: ["Playing with friends", "Join a group by code or invitation link, then finish registration to get a seat. Other players see both names. Heroes stay secret until registration closes. Open War profile to edit your registration. You can still edit your banner on your first day and save taunts all week, even after sealing orders."],
@@ -25,9 +25,10 @@ const HELP = {
     ["Waves", "Follow the link to Army → Deploy to review and buy the next wave. Each adds 3 soldier places and a free Footman."],
   ]],
   traps: ["Defences", [
+    ["Placement", "Towers and walls are fixed as soon as you place them. You can move a ground trap for free while planning. Select it, choose Move and tap a glowing tile."],
     ["Traps (max 4)", "Each trap can fire once per battle. One unit or your hero can stand on it safely. Place either first. Walls and towers need their own tile."],
-    ["Walls (max 5)", "35g each. Adjacent and diagonal walls connect and seal corners. The small towers at the ends of stone walls are decorative. Walls block everyone and rebuild free each day. Turn or sell from the map. Get 35g back on the turn you build a wall and 17g on later turns."],
-    ["Towers (max 2)", "Upgrade Archer Tower Lv1 → Lv2 → one of five Lv3 towers. Compare stats before upgrading. Can't be moved (sell and rebuy)."],
+    ["Walls (max 5)", "35g each. Adjacent and diagonal walls connect and seal corners. A lone stone wall looks like a decorative tower. Walls block everyone and rebuild free each day. Leave a way through to your castle. Get 35g back on the turn you build a wall and 17g on later turns."],
+    ["Towers (max 2)", "Upgrade Archer Tower Lv1 → Lv2 → one of five Lv3 towers. Compare stats before upgrading. Towers stay on their chosen tile during battle."],
   ]],
   armoury: ["Armoury", "Forge permanent upgrades for the week: weapon and armour for soldiers, a charm for your hero, plus castle bastion and tower. Higher tiers need a Fortress or Citadel."],
   banner: ["Coat of arms", "Tap a mini shield to choose a pattern or emblem. The large shield shows them together. Your banner flies over your castle and appears in replays and standings. Choose it during registration or change it on your first day."],
@@ -77,8 +78,8 @@ const HELP = {
   uorder: ["Unit orders", "Legacy battle setting. In current wars, placement on the map sets Guard vs Front."],
   rival: ["Rival castle", "Intel from yesterday's battle. Scout their army and hero from replays to plan your attack or alliance."],
   unit: ["Soldier", "Use Army → Deploy to place, swap or reserve soldiers. Select a soldier and open More for upgrades or resale. Soldiers bought today refund in full. Older soldiers sell for 25%."],
-  trap: ["Trap", "A permanent trap can fire once per battle. If a unit stands on it, tap the unit, then Trap to move the trap or sell it for half price."],
-  wall: ["Wall", "Walls block everyone. Enemies can chop through or walk around, and your units route around gaps. Diagonal walls connect and seal corners. Stone towers move to the ends as you build. They never fire or use tower slots. Breaches leave bare ends. Siege engines smash straight through. Tap a wall twice to turn or sell it. You get 35g back on the turn you build it and 17g later. Walls rebuild free each day."],
+  trap: ["Traps and towers", "Towers stay where you build them. Traps can move for free while planning and fire once per battle. If a unit stands on a trap, tap the unit, then Trap to move or sell the trap without disturbing the unit."],
+  wall: ["Wall", "Walls stay where you build them. Tap twice to turn a wooden wall. Walls block everyone and connect diagonally. Leave a way through to your castle. Stone towers mark the ends and never fire or use tower slots. Breaches leave bare ends. Siege engines smash straight through. Walls rebuild free each day. You get 35g back on the turn you build one and 17g later."],
   wars: ["Your wars", "Select a group and confirm Open group to switch on this device. Other wars keep running. Preview an invitation by code or link before joining, or create a group of your own."],
   camp: ["Tavern", [
     ["Betting", "Bet in 25g steps on the winner or the first lord knocked out. Bets last one battle. Day 1 pays 2.5×. Map seat order breaks ties on points. Odds scale by rank — top-3 favourites pay 1.4×, 1.5×, and 1.6×, 4th pays 2.0×, and underdogs scale up to 6.0×. All wagers are revealed publicly at the start of the battle replay, and winning payouts are paid at the end."],
@@ -108,6 +109,15 @@ function helpFor(s) {
   if (!s) return null;
   const t = s.type;
   if (t === "warpanel" && s.page === "host") return HELP.host;
+  if (t === "warpanel" && s.page === "identity" && isLive()) return ["Battle taunts", [
+    ["Defaults", "Victory plays when you win a battle or the war. Elimination plays when you slay a hero or raze a castle."],
+    ["By target", "Write one line for all castles. Pick a rival to write a line for their hero. A tick marks each rival with a custom line. Clear a line to use your elimination taunt. A custom castle line plays even just after a hero kill."],
+    ["Save taunts", "Save before the next battle locks. Orders stay as they are and past replays keep their original taunts."],
+  ]];
+  if (t === "champ" && S.cls === "shaman") {
+    const [title, body] = HELP.champ;
+    return [title, [...body, ["Totems in battle", "Look for the soft green glow of Grounding Totem. It protects allies within 2.5 tiles for up to 7 seconds. Sparks rise from allies it heals. The tall golden carving is Totem of the Titan. Tap either to see its effects."]]];
+  }
   if (t === "castle") { const tab = s.lobby ? "banner" : (s.tab || "recruit"); return HELP[tab] || null; }
   if (t === "orders") { const tab = ["strategy", "tactics", "alliances", "rituals", "contracts"].includes(s.tab) ? s.tab : (s.grp === "alli" ? "alliances" : "strategy"); return HELP[tab === "strategy" && typeof zoneV1Now === "function" && zoneV1Now() ? "strategyZones" : tab]; }
   if (t === "seal") {

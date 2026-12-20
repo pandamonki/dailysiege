@@ -71,6 +71,23 @@ test("ground traps stay put through moves and swaps, and cannot share with anoth
   refused(game, 'placeOnMap("pit", keys[1])');
 });
 
+test("walls and towers stay fixed after first placement while traps can relocate", () => {
+  const game = army();
+  game.run(`
+    S.traps = [{ id: "tower", type: "tower", tk: "towerS" }, { id: "pit", type: "spike" }];
+    S.walls = [{ id: "wall", dir: "h" }];
+    S.place[keys[6]] = "wall";
+  `);
+  assert.equal(game.run('placeOnMap("tower", keys[7])'), null);
+  for (const id of ["wall", "tower"]) {
+    assert.equal(game.run(`canPlaceOnTile("${id}", keys[8])`), false);
+    refused(game, `placeOnMap("${id}", keys[8])`);
+  }
+  assert.equal(game.run('placeOnMap("pit", keys[0])'), null);
+  assert.equal(game.run('placeOnMap("pit", keys[8])'), null);
+  assert.equal(game.run('placedAt("pit") === keys[8] && placedAt("u0") === keys[0]'), true);
+});
+
 test("a guard swap preserves the role and rejects engines, unavailable tiles and sealed moves", () => {
   const game = army();
   game.run('S.uorders.u0 = "guard"; S.owned[7].type = "ram"');

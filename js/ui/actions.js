@@ -32,6 +32,11 @@ const A = {
     if (document.activeElement?.dataset?.warInput) document.activeElement.blur();
     openSheet("castle", { tab: "banner", fromProfile: true });
   },
+  wptab: tab => {
+    document.activeElement?.blur();
+    sheet.tauntTab = tab;
+    sheet.which = tab === "targets" ? "tc" : "tv";
+  },
   wpclear: key => {
     const el = document.getElementById("wp-" + key);
     el.value = ""; warInput(el); el.focus();
@@ -129,8 +134,14 @@ const A = {
   ultarm: () => { S.ultArm = !S.ultArm; },
   bless: v => { S.bless = v || null; },
   ctab: v => { if (sheet.tab === "deployment") clearDeployChoice(); sheet.tab = v; sheet.keep = false; },
-  pick: v => { sel = sel === v ? null : v; },
-  move: v => { if (armyLocked()) return; psel = null; if (inGarrison(v) && fieldCount() >= FIELD_MAX) { toast(FIELD_FULL); return; } sel = v; sheet = null; toast("Tap a glowing tile."); },
+  pick: v => { if (!armyLocked() && !fixedDefence(v)) sel = sel === v ? null : v; },
+  move: v => {
+    if (armyLocked() || fixedDefence(v) || (v !== "champ" && !findUnit(v) && !findWall(v) && !findTrap(v))) return;
+    if (inGarrison(v) && fieldCount() >= FIELD_MAX) { toast(FIELD_FULL); return; }
+    psel = null;
+    PSELL = WALL_BUILD = null; PLACE_Q = [];
+    sel = v; sheet = null; toast("Tap a glowing tile.");
+  },
   usellask: id => { if (armyLocked() || !findUnit(id)) return; sheet = { type: "sellunit", id, prev: sheet && sheet.type !== "sellunit" ? sheet : null }; },
   usellno: () => { sheet = (sheet && sheet.prev) || null; },
   usell: id => { const u = findUnit(id); if (armyLocked() || !u) return; const full = isSameDayUnit(u), price = unitSellPrice(u); S.sells = (S.sells || 0) + 1; const k = placedAt(id); if (k) delete S.place[k]; unGarrison(id); if (S.uorders) delete S.uorders[id]; S.owned = S.owned.filter(x => x.id !== id); S.gold += price; const prev = sheet && sheet.prev; sheet = prev && prev.type === "castle" ? prev : (sheet && sheet.type === "castle" ? sheet : null); if (sheet && sheet.tsel === id) sheet.tsel = null; if (psel && psel.t === "unit" && psel.id === id) psel = null; toast(`${UNITS[u.type].name} ${full ? "refunded" : "sold"} for ${price}g.`); },
@@ -153,7 +164,7 @@ const A = {
     if (isLive()) queueSave(true);
     toast("Plan reset to the start of today's planning phase.");
   },
-  bench: v => { if (armyLocked()) return; if (findUnit(v)) { const reason = reserveUnit(v); if (reason) return toast(reason); } else setMapTile(v, null); if (!sheet || sheet.type !== "castle") sheet = null; },
+  bench: v => { if (armyLocked() || fixedDefence(v)) return; if (findUnit(v)) { const reason = reserveUnit(v); if (reason) return toast(reason); } else setMapTile(v, null); if (!sheet || sheet.type !== "castle") sheet = null; },
   deploy: (v, k) => {
     if (armyLocked()) return;
     const err = placeOnMap(v, k);

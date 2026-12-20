@@ -153,8 +153,17 @@ function wBotDiplomacy(uid, dayKey, ids, rkm, feuds) {
 
 // ----- turning everyone's orders into a battle -----
 function wProfileTaunts(banner) {
-  const line = key => typeof banner?.[key] === "string" ? cleanTaunt(banner[key]) : "";
-  return { tv: line("tv"), te: line("te") };
+  const text = s => typeof s === "string" ? cleanTaunt(s) : "";
+  // Copy each override into the locked battle. Roster order, hero class and nickname can all change.
+  const th = [];
+  for (const row of Array.isArray(banner?.th) ? banner.th : []) {
+    const uid = row?.uid;
+    if (typeof uid !== "string" || !uid.trim() || uid.length > 128 || th.some(v => v.uid === uid)) continue;
+    const line = text(row.line);
+    if (line) th.push({ uid, line });
+    if (th.length === MAX_LORDS - 1) break;
+  }
+  return { tv: text(banner?.tv), te: text(banner?.te), tc: text(banner?.tc), th };
 }
 // opts (phones only): uid = whose device this is; nameOf, colours = how this device shows names and colours;
 // test = { mine } builds a practice fight from my unsaved orders against what is publicly known of my rivals.

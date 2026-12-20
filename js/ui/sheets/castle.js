@@ -40,7 +40,7 @@ const ISH_PAGE = 12;
 const TRAP_ICON = k => ({ spike: "trap_spike", snare: "trap_snare", bell: "trap_bell" }[k]);
 const trapImg = k => ART.trap[k] || (TRAP_ICON(k) ? `icons/ui/${TRAP_ICON(k)}.webp` : trapURL(k));
 // what each trap does in the battle (the numbers the battle uses)
-const TRAP_STATS = { spike: [["Damage", `${TRAP_DMG.spike}, ignores armour`], ["Hits", "The first enemy to step in"]], snare: [["Damage", "None"], ["Holds", "The first enemy, for 3 seconds"]], bomb: [["Damage", `${TRAP_DMG.bomb} to each enemy, ignores armour`], ["Hits", `Everyone within ${BOMB_R} tiles`]], sand: [["Damage", "None"], ["Holds", `Siege engines only, for ${SAND_SECS} seconds`]], tower: [["Health", `${UNITS.tower.hp}, more as you upgrade`], ["Damage", `${UNITS.tower.atk} a shot, from ${UNIT_SIM.tower.range} tiles`], ["Moves", "Never"]], blade: [["Damage", `${TRAP_DMG.blade} to each enemy`], ["Hits", "Everyone in a lane 2 to 4 tiles long"]] };
+const TRAP_STATS = { spike: [["Damage", `${TRAP_DMG.spike}, ignores armour`], ["Hits", "The first enemy to step in"]], snare: [["Damage", "None"], ["Holds", "The first enemy, for 3 seconds"]], bomb: [["Damage", `${TRAP_DMG.bomb} to each enemy, ignores armour`], ["Hits", `Everyone within ${BOMB_R} tiles`]], sand: [["Damage", "None"], ["Holds", `Siege engines only, for ${SAND_SECS} seconds`]], tower: [["Health", `${UNITS.tower.hp}, more as you upgrade`], ["Damage", `${UNITS.tower.atk} a shot, from ${UNIT_SIM.tower.range} tiles`], ["In battle", "Holds position"]], blade: [["Damage", `${TRAP_DMG.blade} to each enemy`], ["Hits", "Everyone in a lane 2 to 4 tiles long"]] };
 const canBanner = () => !isLive() || DAY === 1 || !!(LIVE.players && LIVE.players[LIVE.uid] && LIVE.players[LIVE.uid].startDay === liveClock().planDay);
 const ctNow = () => S.castle || 1;
 const rapierTaken = () => false;
@@ -137,26 +137,26 @@ function castleSheet() {
         <p class="muted">Spoken when you win the battle or knock out a rival hero or castle.</p></div>`}`;
   }
   if (tab === "traps") {
-    // Defences: traps are bought here and then placed (move or sell them from the map); walls are built straight onto the map; Tower I and Tower II are bought, upgraded and sold here
-    const wt = WALL_TIERS[ct - 1], lim = wallLimit(ct), have = S.walls.length, towers = S.traps.filter(x => x.type === "tower"), trapKeys = Object.keys(TRAPS).filter(k => k !== "tower");
+    // Traps can move. Towers and walls have a fixed tile after placement.
+    const locked = armyLocked(), wt = WALL_TIERS[ct - 1], lim = wallLimit(ct), have = S.walls.length, towers = S.traps.filter(x => x.type === "tower"), trapKeys = Object.keys(TRAPS).filter(k => k !== "tower");
     const dk = sheet.dsel && (trapKeys.includes(sheet.dsel) || ["wall+", "tw1", "tw2"].includes(sheet.dsel)) ? sheet.dsel : findTrap(sheet.dsel) && findTrap(sheet.dsel).type === "tower" ? "tw" + (towers.indexOf(findTrap(sheet.dsel)) + 1) : trapKeys[0];
     let det, bar;
     if (dk === "wall+") {
       det = udet(wt.name, null, `<div class="statrows">${rows([["Health", `${wt.hp} HP`], ["Size", "1 block"], ["Built", `${have} of ${lim}`], ["Rebuilds", "Free each day"]])}</div>`);
-      bar = have < lim ? castleOffer("wbuild", "Build walls", dis(avail() < WALL_COST), `<b>${WALL_COST}g</b> each`) : `<b>All ${lim} walls built</b>`; }
+      bar = have < lim ? castleOffer("wbuild", "Build walls", dis(locked || avail() < WALL_COST), `<b>${WALL_COST}g</b> each`) : `<b>All ${lim} walls built</b>`; }
     else if (dk === "tw1" || dk === "tw2") { const n = +dk[2], nm = `Tower ${["I", "II"][n - 1]}`, tw = towers[n - 1];
       // a tower slot works like the Train tab: its stats now beside the stats of the upgrade picked below, so nothing is bought blind
       if (tw) { const k = towerKey(tw), u = UNITS[k], up = TOWER_UP[k], where = placedAt(tw.id), to = up ? (up.to.includes(sheet.tpick) ? sheet.tpick : up.to[0]) : null, lk = up && ct < up.tier;
         const pick = up && up.to.length > 1 ? `<div class="ugrid shopg tpick">${up.to.map(x => tile("tpick", x, to === x, ART.tower[x] || spriteURL(x), UNITS[x].name.replace(/ Tower/, ""), { price: up.cost, lk })).join("")}</div>` : "";
         det = udet(`${nm}: ${u.name}`, null, `<p>${u.note}</p>${pick}${cmpBox(towerStats(k), to && towerStats(to), to ? UNITS[to].name : "")}${to ? `<p class="muted">${UNITS[to].note}</p>` : ""}${where ? "" : `<p class="muted">Not placed yet.</p>`}`);
-        bar = (where ? "" : `<button class="btn wax" data-act="move" data-v="${tw.id}" ${dis()}>Place it</button>`)
-          + castleOffer("tsell", "Sell", `data-v="${tw.id}" ${dis()}`, `<b>+${Math.floor(towerSpent(k) / 2)}g</b>`)
-          + (up ? castleOffer("tup", "Upgrade", `data-v="${tw.id}" data-k="${to}" ${dis(avail() < up.cost || lk)}`,
+        bar = where ? "" : `<button class="btn wax" data-act="move" data-v="${tw.id}" ${dis(locked)}>Place it</button>`;
+        bar += castleOffer("tsell", "Sell", `data-v="${tw.id}" ${dis(locked)}`, `<b>+${Math.floor(towerSpent(k) / 2)}g</b>`)
+          + (up ? castleOffer("tup", "Upgrade", `data-v="${tw.id}" data-k="${to}" ${dis(locked || avail() < up.cost || lk)}`,
             `${lk ? "Needs a " + tierName(up.tier) : UNITS[to].name} · <b>${up.cost}g</b>`) : ""); }
       else { const t = TRAPS.tower; det = udet(`${nm}: ${t.name}`, null, `<p>${t.note}</p><div class="statrows">${rows(towerStats("tower"))}</div>`);
-        bar = castleOffer("trap", "Buy", `data-v="tower" ${dis(avail() < t.cost || !trapRoom("tower"))}`, `${nm} · <b>${t.cost}g</b>`); } }
+        bar = castleOffer("trap", "Buy", `data-v="tower" ${dis(locked || avail() < t.cost || !trapRoom("tower"))}`, `${nm} · <b>${t.cost}g</b>`); } }
     else { const t = TRAPS[dk]; det = udet(t.name, null, `<p>${t.note}</p><div class="statrows">${rows(TRAP_STATS[dk] || [])}</div><p class="muted">Permanent · fires once per battle. You can place it under a unit or your hero.</p>`);
-      bar = castleOffer("trap", "Buy", `data-v="${dk}" ${dis(avail() < t.cost || !trapRoom(dk))}`, `${t.name} · <b>${t.cost}g</b>`); }
+      bar = castleOffer("trap", "Buy", `data-v="${dk}" ${dis(locked || avail() < t.cost || !trapRoom(dk))}`, `${t.name} · <b>${t.cost}g</b>`); }
     const twTile = n => { const tw = towers[n - 1]; return tile("dsel", "tw" + n, dk === "tw" + n, tw ? defenceArt(tw) : trapImg("tower"), `Tower ${["I", "II"][n - 1]}`, tw ? { own: 1 } : { price: TRAPS.tower.cost }); };
     // the three limits at a glance: traps, towers and walls owned out of the most allowed
     const cap = (img, label, n, max) => `<span class="dcap${n >= max ? " full" : ""}" title="${label}: ${n} of ${max}"><img alt="" src="${img}"><small>${label}</small><b>${n}/${max}</b></span>`;
@@ -169,11 +169,13 @@ function castleSheet() {
 }
 function wallSheet(id) {
   const w = findWall(id); if (!w) return head(null, "Wall", "") + `<div class="body"><p class="muted">That wall is gone.</p></div>`;
-  const ct = ctNow(), t = WALL_TIERS[ct - 1];
-  return head(null, t.name, `1 block · ${t.hp} HP · ${w.dir === "h" ? "running east–west" : "running north–south"}`) + `<div class="body">
+  const ct = ctNow(), t = WALL_TIERS[ct - 1], disabled = dis(armyLocked());
+  return head(null, t.name, `1 block · ${t.hp} HP · ${ct === 3 ? "joins nearby walls" : w.dir === "h" ? "running east–west" : "running north–south"}`) + `<div class="body">
     <div class="bpreview"><img class="wide" alt="" src="${wallURL(ct)}"></div>
     <p class="muted">Blocks movement. Rebuilds free each day.</p>
-    <div class="row"><button class="btn wood" data-act="wrot" data-v="${id}" ${dis()}>Turn</button>${castleOffer("wsell", isSameDayWall(w) ? "Refund" : "Sell", `data-v="${id}" ${dis()}`, `<b>+${wallSellPrice(w)}g</b>`)}</div></div>`;
+    <div class="row">
+      ${ct < 3 ? `<button class="btn wood" data-act="wrot" data-v="${id}" ${disabled}>Turn</button>` : ""}
+      ${castleOffer("wsell", isSameDayWall(w) ? "Refund" : "Sell", `data-v="${id}" ${disabled}`, `<b>+${wallSellPrice(w)}g</b>`)}</div></div>`;
 }
 const abilCD = (k, r) => r ? COOLDOWN[S.cls][k] * BAL.cd * (1 - .1 * (r - 1)) * (S.gear.charm >= 2 ? .8 : 1) : null;
 function champSheet() {
