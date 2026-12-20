@@ -75,11 +75,12 @@ for (const name of engines) {
     if (await page.locator('#sheet [data-v="patch"]').count()) throw new Error("duplicate Patch notes in Help");
     await page.keyboard.press("Escape");
     if (!(await js(() => sheet.type === "title" && sheet.tab === "menu"))) throw new Error("Escape did not restore the title menu"); });
-  await step("Patch notes show pinned notices first, then updates by publication date", async () => {
+  await step("Patch notes keep the newest updates above older pinned announcements", async () => {
     const saved = await js(() => {
       const previous = DS.announcements, at = (day, hour = 12) => new Date(2026, 11, day, hour).getTime();
+      const afterLatest = Date.parse(PATCHES[0].date + "T12:00:00") + 86400000;
       DS.announcements = [
-        { title: "Newer notice", active: true, createdAt: at(21) },
+        { title: "Newer notice", active: true, createdAt: afterLatest },
         { title: "Morning notice", active: true, createdAt: at(19, 9) },
         { title: "Scheduled notice", active: true, createdAt: at(17), publishedAt: at(19) },
         { title: "Pinned notice", active: true, pinned: true, createdAt: at(16) },
@@ -92,8 +93,10 @@ for (const name of engines) {
       await tap('#sheet .pop-list [data-v="patch"]');
       const headings = await page.locator("#sheet .body > h3").allTextContents();
       const position = label => headings.findIndex(h => h.includes(label));
-      const order = ["Pinned notice", "Newer notice", "v1.46 · War profile", "v1.45.1 · Walls and traps", "v1.45 · Alliance Notice Board", "v1.44.2", "v1.44.1", "v1.42.1:", "Scheduled notice", "Morning notice", "v1.42:"].map(position);
+      const order = ["Newer notice", "v1.46.1 · Patch notes", "v1.46 · War profile", "v1.45.1 · Walls and traps",
+        "v1.45 · Alliance Notice Board", "v1.44.2", "v1.44.1", "v1.42.1:", "Scheduled notice", "Morning notice", "v1.42:", "Pinned notice"].map(position);
       if (order[0] !== 0 || order.some((index, i) => i > 0 && index <= order[i - 1])) throw new Error("unexpected patch positions: " + order);
+      if (!headings[position("Pinned notice")].includes("📌")) throw new Error("highlighted notice lost its pin");
       if (!headings[position("Scheduled notice")].includes("19 Dec")) throw new Error("scheduled notice shows its draft date");
       if (position("Inactive notice") !== -1 || position("Popup only") !== -1) throw new Error("hidden announcement in Patch notes");
       await tap('#sheet [data-act="menuback"]');

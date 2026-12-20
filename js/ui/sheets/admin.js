@@ -344,7 +344,7 @@ function admReview(a, pushOnly = false) {
   const push = pushOnly || a.sendPush || a.pendingPush || a.delivery;
   const text = a.pushBody || a.body.replace(/^[\s\-•*]+/gm, "").replace(/\s+/g, " ").trim().slice(0, 220);
   const time = a.publishedAt || a.publishAt;
-  const channels = [a.showPopup && "Popup", a.inPatchNotes && (a.pinned ? "Pinned patch notes" : "Patch notes"), push && "Push"].filter(Boolean).join(" · ");
+  const channels = [a.showPopup && "Popup", a.inPatchNotes && (a.pinned ? "Highlighted in patch notes" : "Patch notes"), push && "Push"].filter(Boolean).join(" · ");
   const details = `<div class="sec adm-meta">${admKV("Audience", admAudience(a))}${admKV("Channels", channels)}
     ${admKV(a.publishedAt ? "Published" : "Publish", time ? admDateTime(time) : "Now")}${admKV("Time zone", admZone())}
     ${admKV("Expiry", a.expiresAt ? admDateTime(a.expiresAt) : "None")}${a.reannounce ? "<b>Show popup again to previous readers.</b>" : ""}</div>`;
@@ -384,7 +384,7 @@ function admEditor() {
       ${d.image.startsWith("data:") ? `<div class="adm-imgprev"><img src="${esc(d.image)}" alt="Attached image"></div>` : field("image", "Or paste an HTTPS image URL", 1000, "url")}</div>`;
   } else if (step === 2) {
     body = `<div class="adm-form"><h3>All groups</h3>${check("showPopup", "Show in-game popup")}${check("inPatchNotes", "Keep in patch notes")}
-      ${d.inPatchNotes ? check("pinned", "Pin to top of patch notes") : ""}
+      ${d.inPatchNotes ? check("pinned", "Show a pin beside the title in patch notes") : ""}
       ${d.showPopup && source?.id ? check("reannounce", "Show again to previous readers") : ""}
       ${source?.delivery || source?.pushSentAt ? "<p>This notice already requested a push.</p>" : check("sendPush", "Push to all registered devices")}
       ${d.sendPush ? field("pushBody", "Push text (defaults to message)", 240) : ""}

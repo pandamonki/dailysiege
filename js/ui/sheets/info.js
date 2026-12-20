@@ -384,6 +384,10 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.46.1 · Patch notes", date: "2026-12-20", size: "small",
+    small: [
+      "Patch notes show the newest updates first. Highlighted announcements keep their pin beside the title.",
+    ] },
   { v: "v1.46 · War profile", date: "2026-12-20", size: "large",
     large: [
       "Open War profile in the Muster Hall to edit your registration. During play, find it under Menu → Current war.",
@@ -393,7 +397,7 @@ const PATCHES = [
     small: [
       "Mini shields preview each pattern and emblem in your army colours. Your choices are highlighted in gold with a tick.",
       "Long skill and ultimate buttons wrap on narrow phones.",
-      "Patch notes now show the newest updates first. Only pinned announcements stay at the top.",
+      "Patch notes now show releases and announcements together by date.",
     ] },
   { v: "v1.45.1 · Walls and traps", date: "2026-12-20", size: "small",
     small: [
@@ -765,16 +769,16 @@ function patchSheet() {
   const sec = (t, a) => a && a.length ? `<div class="sec"><h3>${t}</h3><ul class="notes">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
   const badge = s => s === "large" ? `<span class="adm-tag host">Major</span>` : s === "small" ? `<span class="adm-tag">Small</span>` : "";
   // Release dates are calendar days. Compare them with the same local day shown on each notice.
-  const entries = PATCHES.map(patch => ({ patch, day: Date.parse(patch.date + "T00:00:00"), pinned: false, time: 0 }));
+  const entries = PATCHES.map(patch => ({ patch, day: Date.parse(patch.date + "T00:00:00"), time: 0 }));
   const notices = window.DS?.announcements;
   for (const notice of Array.isArray(notices) ? notices : []) {
     if (!notice?.active || notice.inPatchNotes === false) continue;
     const time = notice.publishedAt || notice.createdAt || 0;
     const day = time && new Date(time).setHours(0, 0, 0, 0);
-    entries.push({ notice, pinned: !!notice.pinned, day: day || 0, time });
+    entries.push({ notice, day: day || 0, time });
   }
-  // Keep same-day releases in version order, followed by that day's notices, newest first.
-  entries.sort((a, b) => b.pinned - a.pinned || b.day - a.day ||
+  // A pin marks the title. Keep same-day releases in PATCHES order, then newest notices first.
+  entries.sort((a, b) => b.day - a.day ||
     Number(!!b.patch) - Number(!!a.patch) || b.time - a.time);
   const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
   const html = entries.map(({ patch: p, notice: a, day }) => {

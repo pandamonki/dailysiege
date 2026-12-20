@@ -446,8 +446,8 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - **Tap to continue** on the title screen and **Menu** on the map share navigation. The first action follows your
   progress from signing in and joining to registration, the Muster Hall, continuing the day or viewing the current war.
   **Your wars**, **Settings**, **Patch notes** and **Help & feedback** are separate choices. Back returns to the parent page.
-- The **Patch notes** screen lists pinned announcements first, then releases and announcements by publication date, newest first.
-  On the same day, releases appear in descending version order above that day's announcements.
+- **Patch notes** lists releases and announcements by publication date, newest first. A pin highlights an announcement
+  without changing its position. On the same day, releases appear in descending version order above that day's announcements.
 - **Settings** includes account access, music volume, effects and **Mute all** (shared with the title and map sound
   buttons). Device alerts cover unsealed orders an hour before lock, results, diplomacy and announcements. On iPhone,
   open the game from the Home Screen. Installation and permission guidance depend on the device. Signing out attempts
