@@ -1288,7 +1288,7 @@ function runBattle(plans, seed, opts = {}) {
         }
       }
     }
-    // healer support (Cleric T1 heals 2 allies, T2 heals 3 and grants 15% damage reduction for 2s)
+    // healer support (Cleric T1 heals 2 allies, T2 heals 3 and grants 15% damage reduction for 2s; Clerics never attack enemies)
     if (e.healer) {
       const hurtList = friendsNear(e.pid, e.x, e.y, 5).filter(o => o !== e && o.hp / o.maxhp < .95 && o.kind !== "totem"), hurt = hurtList.length ? healPick(e, hurtList) : null;
       if (hurt) {
@@ -1301,6 +1301,16 @@ function runBattle(plans, seed, opts = {}) {
         } }
         return;
       }
+      if (e.order !== "guard") {
+        const farHurtList = friendsNear(e.pid, e.x, e.y, 99).filter(o => o !== e && o.hp / o.maxhp < .95 && o.kind !== "totem" && !o.tower);
+        const farHurt = farHurtList.length ? healPick(e, farHurtList) : null;
+        if (farHurt) { moveToward(e, farHurt.x, farHurt.y, e.range * .9); return; }
+      }
+      const mates = friendsNear(e.pid, e.x, e.y, e.order === "guard" ? 5 : 99).filter(o => o !== e && !o.healer && o.kind !== "totem" && !o.tower);
+      const follow = mates.length ? (mates.find(o => o.kind === "champ") || minBy(mates, o => d(o, e))) : null;
+      if (follow) moveToward(e, follow.x, follow.y, 1.3);
+      else moveToward(e, e.hx, e.hy, .3);
+      return;
     }
     // footmen pin down anything they engage (Phalanx Pin T2 raises slow to 50%)
     if (e.key === "footman") enemiesNear(e, e.x, e.y, .95).forEach(x => { if (x.kind !== "castle") setFx(x, "slow", .3, e.ut >= 2 ? .5 : .35); });

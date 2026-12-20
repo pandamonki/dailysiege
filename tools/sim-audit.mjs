@@ -239,5 +239,5 @@ if (!isMainThread) {
   console.log(`Heroes with 0 damage: ${agg.heroZeroDmg}/${agg.totalHeroes}`);
   console.log(`Class wins:`, agg.winsByCls);
   console.log(`Ability casts (all ${agg.battles} battles):`, agg.abilityCastsByCls);
-  if (agg.crashes.length || agg.nanOrBounds.length || agg.day7SharedWins > 0) process.exit(1);
+  if (agg.crashes.length || agg.nanOrBounds.length || agg.clericAttacks.length || agg.day7SharedWins > 0) process.exit(1);
 }

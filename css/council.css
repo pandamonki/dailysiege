@@ -59,6 +59,14 @@
 .tslot .grip { flex: 0 0 auto; cursor: grab; color: var(--ink-soft); touch-action: none; user-select: none; padding: 0 2px; }
 .tslot .tnm { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tslot .tnm small { margin-left: 6px; color: var(--ink-soft); }
+/* Alliance Notice Board & Shared Battle Plans */
+.ab-compose { display: flex; gap: 6px; margin: 6px 0 8px; }
+.ab-compose input { flex: 1 1 auto; min-width: 0; font: inherit; font-size: 14px; padding: 7px 9px; border-radius: 8px; border: 1.5px solid var(--wood-dark); background: rgba(255, 252, 240, .92); color: var(--ink); }
+.ab-list { display: grid; gap: 7px; margin-top: 8px; }
+.ab-card { display: grid; gap: 4px; padding: 8px 10px; border-radius: 9px; border: 1.5px solid rgba(92, 61, 32, .25); background: rgba(255, 250, 236, .72); }
+.ab-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+.ab-head .muted { margin-right: auto; font-size: 12px; }
+.ab-txt { font-size: 13.5px; line-height: 1.38; overflow-wrap: anywhere; }
 .tslot .req { flex: 0 0 auto; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
 .tslot .tx { flex: 0 0 32px; width: 32px; height: 32px; border-radius: 6px; border: 2px solid var(--wood-dark); background: rgba(255,250,230,.8); color: var(--ink); font-size: 14px; cursor: pointer; }
 .tslot .sw, .tbr .sw { flex: 0 0 auto; }
