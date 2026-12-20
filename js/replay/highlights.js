@@ -298,48 +298,42 @@ function drawBetrayCine(c) {
   if (c.phase === "traitor" || (c.phase === "fade" && c.bmode === "hero")) {
     const p = Math.min(1, c.pt / BETRAY_HOLD);
     if (c.bmode === "hero") {
+      // Traitor stands behind the victim hero and speaks the taunt; then a sharp sudden red cut slices across the victim as 50% pure damage lands
       const [vx, vy] = betrayVictimPos(c);
       const vsx = (vx * ts - cam.x) * cam.z, vsy = ((vy - .25) * ts - cam.y) * cam.z;
-      const ang = Math.atan2(vsy - sy, vsx - sx);
-      const pull = Math.min(1, p / .42);
-      const lunge = p < .42 ? 0 : Math.min(1, (p - .42) / .24);
-      const bx = sx + (vsx - sx) * (.2 + .78 * lunge), by = sy + (vsy - sy) * (.2 + .78 * lunge) - u * .15 * (1 - lunge);
-      ctx.save(); ctx.translate(bx, by); ctx.rotate(ang);
-      const len = u * (.55 + .45 * pull), w = Math.max(5, u * .12);
-      // Blade gleam & steel dagger
-      ctx.fillStyle = "#eef4fa"; ctx.strokeStyle = "#263038"; ctx.lineWidth = Math.max(1.5, w * .18);
-      ctx.beginPath(); ctx.moveTo(len * .65, 0); ctx.lineTo(-len * .2, -w * .65); ctx.lineTo(-len * .2, w * .65); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = "#d4a43a"; ctx.fillRect(-len * .28, -w * 1.15, w * .65, w * 2.3);
-      ctx.fillStyle = "#5c2e14"; ctx.fillRect(-len * .55, -w * .45, len * .3, w * .9);
-      ctx.restore();
-      // Diagonal crimson red slash cutting right across the victim hero when 50% pure damage lands
-      if (p >= .55) {
-        const q = Math.min(1, (p - .55) / .45), fade = Math.max(0, 1 - Math.max(0, q - .35) / .65);
-        const cutP = Math.min(1, q / .35);
-        const slR = u * .95;
-        const x0 = vsx - slR * .78, y0 = vsy - slR * .65;
-        const x1 = x0 + (slR * 1.56) * cutP, y1 = y0 + (slR * 1.3) * cutP;
-        ctx.save(); ctx.globalAlpha = fade;
-        // Outer crimson glow slash
+      if (p >= .64) {
+        const q = Math.min(1, (p - .64) / .36), fade = Math.max(0, 1 - Math.max(0, q - .38) / .62);
+        const cutP = Math.min(1, q / .18); // razor-fast sudden cut
+        const slR = u * 1.05;
+        const x0 = vsx - slR * .85, y0 = vsy - slR * .65;
+        const x1 = x0 + (slR * 1.7) * cutP, y1 = y0 + (slR * 1.3) * cutP;
+        ctx.save();
+        // Brief sudden crimson flash on the cut instant
+        if (q < .18) {
+          ctx.fillStyle = `rgba(255,40,40,${(.24 * (1 - q / .18)).toFixed(3)})`;
+          ctx.fillRect(0, 0, vw, vh);
+        }
+        ctx.globalAlpha = fade;
         ctx.lineCap = "round";
-        ctx.strokeStyle = "rgba(220,18,18,.88)"; ctx.lineWidth = Math.max(10, u * .26 * (1 - q * .35));
+        // Outer crimson glow slash
+        ctx.strokeStyle = "rgba(215,14,14,.92)"; ctx.lineWidth = Math.max(11, u * .26 * (1 - q * .35));
         ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-        // Bright red mid blade-cut
-        ctx.strokeStyle = "#ff2b2b"; ctx.lineWidth = Math.max(5, u * .14 * (1 - q * .35));
+        // Sharp red blade-cut
+        ctx.strokeStyle = "#ff2424"; ctx.lineWidth = Math.max(5.5, u * .14 * (1 - q * .35));
         ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
         // White-hot slash core
-        ctx.strokeStyle = "#fff4e0"; ctx.lineWidth = Math.max(2, u * .055 * (1 - q * .4));
+        ctx.strokeStyle = "#fff8ec"; ctx.lineWidth = Math.max(2.2, u * .055 * (1 - q * .4));
         ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-        // Crimson slash sparks flying off the cut
+        // Sudden crimson sparks flying off the cut
         for (let i = 0; i < 8; i++) {
-          const sa = -0.6 + i * .85, sd = u * (.25 + .75 * q);
-          ctx.fillStyle = i % 2 ? "#ff3030" : "#ffd27a";
+          const sa = -0.6 + i * .85, sd = u * (.22 + .82 * q);
+          ctx.fillStyle = i % 2 ? "#ff2a2a" : "#ffe082";
           ctx.fillRect(vsx + Math.cos(sa) * sd - 2.5, vsy + Math.sin(sa) * sd - 2.5, 5, 5);
         }
         ctx.fillStyle = "#ffe082"; ctx.font = `800 ${Math.round(24 * s)}px ${serif}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.lineWidth = 4; ctx.strokeStyle = "rgba(24,4,4,.92)";
-        ctx.strokeText("BACKSTAB! -50% HP", vsx, vsy - u * (.82 + .32 * q));
-        ctx.fillText("BACKSTAB! -50% HP", vsx, vsy - u * (.82 + .32 * q));
+        ctx.strokeText("BACKSTAB! -50% HP", vsx, vsy - u * (.82 + .28 * q));
+        ctx.fillText("BACKSTAB! -50% HP", vsx, vsy - u * (.82 + .28 * q));
         ctx.restore();
       }
     } else {

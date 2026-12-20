@@ -205,6 +205,17 @@ const A = {
   tauntdel: (v, k) => { if (v !== "tv" && v !== "te") return; S.banner = S.banner || defaultBanner(); const lk = v + "List", cur = cleanTauntList(S.banner[lk]); cur.splice(+k, 1); S.banner[lk] = cur; },
   tauntrival: () => { const idEl = document.getElementById("taunt-rival-id"), txEl = document.getElementById("taunt-rival-txt"); const rid = idEl && idEl.value, txt = cleanTaunt(txEl && txEl.value); if (!rid || !txt) return; S.banner = S.banner || defaultBanner(); S.banner.tBy = cleanTauntBy(S.banner.tBy); S.banner.tBy[rid] = { tv: txt, te: txt }; toast("Rival taunt saved."); },
   tauntrivaldel: v => { S.banner = S.banner || defaultBanner(); if (S.banner.tBy) delete S.banner.tBy[v]; },
+  pleave: () => { ensureDip(); const ids = carriedPartners(); if (!ids.length) return; if (ids.every(id => S.pactAct[id] === "break")) { S.pactAsk = null; ids.forEach(id => { S.pactAct[id] = "keep"; }); return; } S.pactAsk = "leave"; },
+  pleaveyes: () => { ensureDip(); S.pactAsk = null; carriedPartners().forEach(id => { S.pactAct[id] = "break"; delete S.pactMode[id]; delete S.pactTaunt[id]; S.lists.hostile = S.lists.hostile.filter(x => x !== id); }); },
+  pbetrayopen: () => { ensureDip(); S.pactAsk = null; const ids = carriedPartners(); if (!ids.length) return; ids.forEach((id, i) => { S.pactAct[id] = i === 0 ? "betray" : "keep"; if (i === 0) S.pactMode[id] = S.pactMode[id] || "base"; else delete S.pactMode[id]; }); },
+  pbetraycancel: () => { ensureDip(); S.pactAsk = null; carriedPartners().forEach(id => { S.pactAct[id] = "keep"; delete S.pactMode[id]; delete S.pactTaunt[id]; S.lists.hostile = S.lists.hostile.filter(x => x !== id); }); },
+  pbtgt: v => { ensureDip(); S.pactAsk = null; const ids = carriedPartners(); if (!ids.length) return;
+    const prevTaunt = ids.map(id => (S.pactTaunt || {})[id]).find(Boolean) || "";
+    if (v === "both") {
+      ids.forEach(id => { S.pactAct[id] = "betray"; S.pactMode[id] = "base"; if (prevTaunt) S.pactTaunt[id] = prevTaunt; });
+    } else if (ids.includes(v)) {
+      ids.forEach(id => { S.pactAct[id] = id === v ? "betray" : "keep"; if (id === v) { S.pactMode[id] = S.pactMode[id] || "base"; if (prevTaunt && !S.pactTaunt[id]) S.pactTaunt[id] = prevTaunt; } else { delete S.pactMode[id]; S.lists.hostile = S.lists.hostile.filter(x => x !== id); } });
+    } },
   pall: v => { ensureDip(); S.pactAsk = null; if (v === "on") { carriedPartners().forEach(id => { S.pactAct[id] = "betray"; S.pactMode[id] = "base"; }); } else { carriedPartners().forEach(id => { S.pactAct[id] = "keep"; delete S.pactMode[id]; }); } }, // betray both allied bases
   pact: (v, k) => { ensureDip(); if (v === "break" && breakV2Now() && S.pactAct[k] !== "break") { S.pactAsk = k; return; } S.pactAsk = null; // disbanding asks "are you sure?" first
     if (v === "betray") { const ht = betrayHeroTarget(); if (ht && ht !== k) return; S.pactMode[k] = S.pactMode[k] || "base"; }
@@ -481,7 +492,9 @@ document.addEventListener("input", e => {
   if (e.target.id === "rscrub" && replay) { replay.time = +e.target.value; updateReplayUI(); }
   if (e.target.dataset && e.target.dataset.act === "ptaunt" && e.target.dataset.k && !S.locked) {
     S.pactTaunt = S.pactTaunt || {};
-    S.pactTaunt[e.target.dataset.k] = String(e.target.value || "").slice(0, 60);
+    const val = String(e.target.value || "").slice(0, 60);
+    if (e.target.dataset.k === "both") carriedPartners().forEach(id => { S.pactTaunt[id] = val; });
+    else S.pactTaunt[e.target.dataset.k] = val;
     save();
   }
   if (e.target.id === "mvol" && typeof MUSIC !== "undefined" && MUSIC.setVol) {

@@ -154,11 +154,36 @@ function pactHTML() {
   const nm = id => esc((RIVALS.find(r => r.id === id) || {}).name || "an ally");
   if (pactsEndToday()) return `<div class="sec"><h3>Final day</h3><p>${ids.map(nm).join(", ")}: your pact${ids.length > 1 ? "s dissolve" : " dissolves"} at dawn. Only one lord can win the Daily Siege.</p></div>`;
   ensureDip();
-  const heroTgt = betrayHeroTarget(), allBases = betrayAllBasesOn();
-  const allBox = ids.length >= 2 ? `<div class="pact all"><b>Betray both bases</b><div class="optrow"><button class="btn small${allBases ? " on" : ""}" data-act="pall" data-v="${allBases ? "off" : "on"}" ${dis()}>${allBases ? "Betraying both bases" : "Betray both bases"}</button></div>
-    <p class="muted">Starts immediately. Your army escorts your hero to plant a bomb at each allied base, then detonates both together.</p></div>` : "";
-  return `<div class="sec"><h3>Alliances carried over</h3>${allBox}${ids.map(id => { const a = S.pactAct[id] || "keep", m = S.pactMode[id] || "base", lockedByHero = !!(heroTgt && heroTgt !== id), bt = (S.pactTaunt || {})[id] || "";
-    return `<div class="pact"><b>${nm(id)}</b><div class="optrow">${[["keep", "Keep"], ["break", breakV2Now() ? "Disband" : "Break it"], ["betray", "Betray"]].map(([k, l]) => `<button class="btn small${a === k ? " on" : ""}" data-act="pact" data-v="${k}" data-k="${id}" ${dis(k === "betray" && lockedByHero)}>${l}</button>`).join("")}</div>${S.pactAsk === id ? `<div class="warnbox"><b class="wt">Disband the alliance with ${nm(id)}?</b><p class="muted">Takes effect from tomorrow's battle. You still fight together tonight.</p><div class="row"><button class="btn wax" data-act="pactyes" data-k="${id}" ${dis()}>Yes, disband</button><button class="btn" data-act="pactno">Cancel</button></div></div>` : a === "break" && breakV2Now() ? `<p class="muted">Ends after tonight's battle.</p>` : ""}${a === "betray" ? `<div class="optrow">${BETRAY_MODES.map(([mk, ml]) => `<button class="btn small${m === mk ? " on" : ""}" data-act="pmode" data-v="${mk}" data-k="${id}" ${dis()}>${ml}</button>`).join("")}</div><label class="inline">Betrayal taunt<input type="text" maxlength="60" data-act="ptaunt" data-k="${id}" placeholder="${esc(DEFAULT_BETRAY_TAUNT)}" value="${esc(bt)}" ${dis()}></label><p class="muted">${m === "hero" ? "Immediate ambush: escorts your hero behind them to backstab for 50% max HP pure damage, then hunts their hero and castle. Hero betrayal can target only one ally." : "Immediate sabotage: escorts your hero to plant a bomb (50% castle HP) while units hold outside and override targets until they fall."}</p>` : lockedByHero ? `<p class="muted">Hero betrayal is set on another ally (only one hero betrayal per battle).</p>` : ""}</div>`; }).join("")}</div>`;
+  const bIds = ids.filter(id => S.pactAct[id] === "betray");
+  const leaving = ids.every(id => S.pactAct[id] === "break");
+  if (!bIds.length) {
+    return `<div class="sec"><h3>Your alliance</h3><div class="pact">
+      <b>Allied with ${ids.map(nm).join(" &amp; ")}</b>
+      <div class="optrow">
+        <button class="btn small${leaving ? " on" : ""}" data-act="pleave" ${dis()}>${leaving ? "Leaving after tonight" : "Leave alliance"}</button>
+        <button class="btn small wax" data-act="pbetrayopen" ${dis()}>Betray alliance</button>
+      </div>
+      ${S.pactAsk === "leave" ? `<div class="warnbox"><b class="wt">Leave the alliance?</b><p class="muted">${breakV2Now() ? "Takes effect from tomorrow's battle. You still fight together tonight." : "Breaks your alliance at the start of tonight's battle."}</p><div class="row"><button class="btn wax" data-act="pleaveyes" ${dis()}>Yes, leave</button><button class="btn" data-act="pactno">Cancel</button></div></div>` : ""}
+      ${leaving && S.pactAsk !== "leave" ? `<p class="muted">Ends after tonight's battle. <button class="btn small" data-act="pbetraycancel" ${dis()}>Stay in alliance</button></p>` : ""}
+    </div></div>`;
+  }
+  const isBoth = ids.length >= 2 && bIds.length >= 2;
+  const tid = bIds[0];
+  const mode = isBoth ? "base" : (S.pactMode[tid] || "base");
+  const tauntKey = isBoth ? "both" : tid;
+  const curTaunt = isBoth ? (ids.map(id => (S.pactTaunt || {})[id]).find(Boolean) || "") : ((S.pactTaunt || {})[tid] || "");
+  return `<div class="sec"><h3>Betray alliance</h3><div class="pact all">
+    <div class="spread"><b>Plan betrayal</b><button class="btn small" data-act="pbetraycancel" ${dis()}>Cancel betrayal</button></div>
+    ${ids.length >= 2 ? `<div><small class="muted">Who to betray</small><div class="optrow">
+      ${ids.map(id => `<button class="btn small${!isBoth && tid === id ? " on" : ""}" data-act="pbtgt" data-v="${id}" ${dis()}>${nm(id)}</button>`).join("")}
+      <button class="btn small${isBoth ? " on" : ""}" data-act="pbtgt" data-v="both" ${dis()}>Both</button>
+    </div></div>` : `<p class="muted">Target: <b>${nm(tid)}</b></p>`}
+    ${isBoth
+      ? `<p class="muted"><b>Betray both bases:</b> Starts immediately. Your army escorts your hero to plant a bomb at each allied base, then detonates both together.</p>`
+      : `<div><small class="muted">Method</small><div class="optrow">${BETRAY_MODES.map(([mk, ml]) => `<button class="btn small${mode === mk ? " on" : ""}" data-act="pmode" data-v="${mk}" data-k="${tid}" ${dis()}>${ml}</button>`).join("")}</div>
+         <p class="muted">${mode === "hero" ? "Immediate ambush: escorts your hero behind them for a sudden cut dealing 50% max HP pure damage, then hunts their hero and castle." : "Immediate sabotage: escorts your hero to plant a bomb (50% castle HP) while units hold outside and override targets until they fall."}</p></div>`}
+    <label class="inline">Betrayal taunt<input type="text" maxlength="60" data-act="ptaunt" data-k="${tauntKey}" placeholder="${esc(DEFAULT_BETRAY_TAUNT)}" value="${esc(curTaunt)}" ${dis()}></label>
+  </div></div>`;
 }
 function diplomacySection(R) {
   const D = R.dip; if (!D) return ""; const N = q => esc((R.names && R.names[q]) || "Someone"), li = [];
