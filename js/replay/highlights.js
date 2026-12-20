@@ -176,8 +176,8 @@ function sting(kind) {
 // except for a spotlight on them, plays the blade-backstab or detonator animation (including dying-hand press if killed with bombs
 // planted), displays the betrayal banner, cuts to each bombed base exploding (for base betrayals), then returns cam and resumes sim.
 const BETRAY_HOLD = 2.2, BETRAY_HERO_TAIL = .65, BETRAY_BASE_SLOW = .65;
-function makeBetrayCine(h, R) {
-  sting("betray");
+function makeBetrayCine(h, R, silent) {
+  if (!silent) sting("betray");
   const bmode = h.bmode || "base";
   const victims = h.victims && h.victims.length ? h.victims.slice() : (R.hl || []).filter(x => x.kind === "betray" && x.pid === h.pid && Math.abs(x.t - h.t) < .05).map(x => x.other);
   const bases = bmode === "base" ? (h.bases && h.bases.length ? h.bases.slice() : [{ pid: h.other, x: h.x, y: h.y, fuse: 1.4 }]) : [];
@@ -186,6 +186,58 @@ function makeBetrayCine(h, R) {
   const maxFuse = bases.length ? Math.max(...bases.map(b => b.fuse || 1.4)) : 0;
   const taunt = h.taunt || (typeof DEFAULT_BETRAY_TAUNT !== "undefined" ? DEFAULT_BETRAY_TAUNT : "Omae wa mou shindeiru");
   return { h, R, bmode, victims: victims.length ? victims : [h.other], bases, dying: !!h.dying, taunt, pt: 0, t0: h.t, ci, vi, endT: bmode === "base" ? h.t + maxFuse + .85 : h.t, phase: "traitor", baseIdx: 0 };
+}
+// Deterministic replay timeline with betrayal holds baked in, so betrayals can be rewatched and scrubbed frame-by-frame.
+function betrayTimeline(R) {
+  if (R._btl) return R._btl;
+  const bets = (R.hl || []).filter(h => h.kind === "betray").slice().sort((a, b) => a.t - b.t);
+  let acc = 0;
+  const segs = [];
+  for (const h of bets) {
+    if (segs.length && Math.abs(h.t - segs[segs.length - 1].t) < .05 && h.pid === segs[segs.length - 1].h.pid) continue;
+    const bmode = h.bmode || "base";
+    const bases = bmode === "base" ? (h.bases && h.bases.length ? h.bases : [{ pid: h.other, x: h.x, y: h.y, fuse: 1.4 }]) : [];
+    const maxFuse = bases.length ? Math.max(...bases.map(b => b.fuse || 1.4)) : 0;
+    const v0 = h.t + acc, v1 = v0 + BETRAY_HOLD;
+    segs.push({ h, t: h.t, v0, v1, bmode, tailEnd: bmode === "base" ? h.t + maxFuse + .85 : h.t + BETRAY_HERO_TAIL * .6 });
+    acc += BETRAY_HOLD;
+  }
+  return (R._btl = { segs, totalDur: (R.duration || 0) + acc });
+}
+function replayTotalDur(R) { return betrayTimeline(R).totalDur; }
+function replayTimelineAt(R, vt) {
+  const { segs, totalDur } = betrayTimeline(R);
+  const v = Math.max(0, Math.min(totalDur, vt));
+  let used = 0;
+  for (const s of segs) {
+    if (v < s.v0) break;
+    if (v <= s.v1) {
+      const c = makeBetrayCine(s.h, R, true);
+      c.pt = v - s.v0; c.phase = "traitor";
+      return { simT: s.t, cine: c, inHold: true, seg: s };
+    }
+    used += BETRAY_HOLD;
+  }
+  const simT = Math.max(0, Math.min(R.duration || 0, v - used));
+  for (let i = segs.length - 1; i >= 0; i--) {
+    const s = segs[i];
+    if (simT >= s.t && simT < s.tailEnd) {
+      const c = makeBetrayCine(s.h, R, true);
+      if (s.bmode === "hero") {
+        c.phase = "fade";
+        c.pt = BETRAY_HOLD + (simT - s.t) / .6;
+      } else {
+        c.phase = "bases";
+        c.pt = BETRAY_HOLD + (simT - s.t) / BETRAY_BASE_SLOW;
+        const el = simT - s.t;
+        let bi = 0;
+        for (let j = 0; j < c.bases.length; j++) if (j > 0 && el >= (c.bases[j - 1].fuse || 1.4) + .55) bi = j;
+        c.baseIdx = bi;
+      }
+      return { simT, cine: c, inHold: false, seg: s };
+    }
+  }
+  return { simT, cine: null, inHold: false, seg: null };
 }
 function betrayTraitorPos(c) {
   const h = c.h;

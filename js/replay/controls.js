@@ -39,7 +39,7 @@ function autoCam() {
   replay.camMode = mode;
 }
 function buildReplayUI() {
-  const d = replay.res.duration;
+  const d = typeof replayTotalDur === "function" ? replayTotalDur(replay.res) : replay.res.duration;
   document.getElementById("rbar").innerHTML = `
     <div class="rscrub-row">
       <input type="range" id="rscrub" min="0" max="${d.toFixed(1)}" step="0.1" value="0" aria-label="Battle time">
@@ -100,10 +100,13 @@ function updateReplayUI() {
   updateCastleTrack();
   updateReplayGold();
   if (!replay) return;
+  const totalDur = typeof replayTotalDur === "function" ? replayTotalDur(replay.res) : replay.res.duration;
+  if (replay.vtime == null) replay.vtime = replay.time || 0;
+  replay.vtime = Math.max(0, Math.min(totalDur, replay.vtime));
   replay.time = Math.max(0, Math.min(replay.res.duration, replay.time));
   const el = document.getElementById("rtime"); if (!el) return;
-  el.textContent = `${fmt(replay.time)} / ${fmt(replay.res.duration)}`;
-  const sc = document.getElementById("rscrub"); if (document.activeElement !== sc) sc.value = replay.time.toFixed(1);
+  el.textContent = `${fmt(replay.vtime)} / ${fmt(totalDur)}`;
+  const sc = document.getElementById("rscrub"); if (sc && document.activeElement !== sc) sc.value = replay.vtime.toFixed(1);
   const rpBtn = document.getElementById("rplay");
   if (rpBtn) { rpBtn.textContent = replay.playing ? "❚❚" : "▶"; rpBtn.className = "rbtn" + (replay.playing ? " on" : ""); }
   document.getElementById("rspeed").textContent = replay.speed + "×";

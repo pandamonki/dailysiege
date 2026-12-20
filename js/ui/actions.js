@@ -92,7 +92,7 @@ const A = {
   labcopy: () => { const txt = labCSV(), box = document.getElementById("csvbox");
     const fallback = () => { box.hidden = false; box.value = txt; box.select(); toast("Selected. Copy it from the box."); };
     try { navigator.clipboard.writeText(txt).then(() => toast("Telemetry copied."), fallback); } catch (e) { fallback(); } },
-  rplay: () => { if (replay.time >= replay.res.duration) replay.time = 0; replay.playing = !replay.playing; },
+  rplay: () => { const tot = typeof replayTotalDur === "function" ? replayTotalDur(replay.res) : replay.res.duration; if ((replay.vtime ?? replay.time) >= tot) { replay.vtime = 0; replay.time = 0; replay.cine = null; replay.camLock = null; replay.betrayFocus = null; replay.done = false; } replay.playing = !replay.playing; },
   rauto: () => { if (!replay) return; const onHero = replay.auto && replay.follow == null && replay.camLock !== "keep" && replay.camMode !== "base"; if (onHero) replay.camLock = "keep"; else { replay.follow = null; replay.camLock = null; replay.auto = true; } replay.camMode = null; replay.inspectKey = null; autoCam(); updateReplayUI(); },
   rspeed: () => { replay.speed = replay.speed >= 4 ? 1 : replay.speed * 2; },
   rrestart: () => { replay.time = 0; replay.playing = true; replay.done = false; sheet = null; },
@@ -626,7 +626,19 @@ document.addEventListener("pointerdown", e => {
 });
 document.addEventListener("input", e => {
   if (typeof warInput === "function") warInput(e.target);
-  if (e.target.id === "rscrub" && replay) { replay.time = +e.target.value; updateReplayUI(); }
+  if (e.target.id === "rscrub" && replay) {
+    replay.vtime = +e.target.value;
+    if (typeof replayTimelineAt === "function") {
+      const st = replayTimelineAt(replay.res, replay.vtime);
+      replay.time = st.simT;
+      replay.cine = st.cine;
+      if (st.cine && (st.cine.phase === "traitor" || st.cine.phase === "bases") && typeof applyBetrayCineCam === "function") applyBetrayCineCam(st.cine);
+      else if (replay.camLock === "betray" && (!st.seg || st.seg.bmode !== "hero")) { replay.camLock = null; replay.betrayFocus = null; replay.follow = null; replay.camMode = null; }
+    } else {
+      replay.time = replay.vtime;
+    }
+    updateReplayUI();
+  }
   if (e.target.dataset && e.target.dataset.act === "ptaunt" && e.target.dataset.k && !S.locked) {
     S.pactTaunt = S.pactTaunt || {};
     const val = String(e.target.value || "").slice(0, 60);

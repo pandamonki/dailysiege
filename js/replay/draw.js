@@ -183,11 +183,23 @@ function drawReplay(t) {
     const gap = R.waveGap || (owed ? WAVE_EMERGENCY_GAP : WAVE_GAP); // balance v5 battles: one flat gap
     return since < gap ? { total, left, cd: { rem: gap - since, of: gap, rush: !!owed } } : { total, left }; };
   const wv = R.waves ? { i: replay.waveI || (replay.waveI = (R.events || []).reduce((o, e) => { if (e.ty === "wave") (o[e.pid] = o[e.pid] || []).push([e.t, e.i]); return o; }, {})), total: WAVE_COUNT, n: R.waveCounts || null, t: replay.waveT || (replay.waveT = (R.events || []).reduce((o, e) => { if (e.ty === "wave") (o[e.pid] = o[e.pid] || []).push(e.t); return o; }, {})) } : null;
+  const bc = replay.cine && replay.cine.bmode === "hero" ? replay.cine : null;
+  const bcPre = bc ? replayFrameAt(Math.max(0, bc.t0 - .25)) : null;
   R.meta.forEach((m, k) => {
     const b = k * 4; if (b >= f0.d.length) return;
-    let x = f0.d[b], y = f0.d[b + 1]; const hp = f0.d[b + 2], fl = f0.d[b + 3];
+    let x = f0.d[b], y = f0.d[b + 1], hp = f0.d[b + 2]; const fl = f0.d[b + 3];
     if (f1.d.length > b && !(f1.d[b + 3] & 1)) { const x1 = f1.d[b], y1 = f1.d[b + 1]; if (Math.hypot(x1 - x, y1 - y) < 1.5) { x += (x1 - x) * a; y += (y1 - y) * a; } }
-    const color = R.colors[m.pid] || (m.pid === "neutral" ? "#d62828" : "#888888"), frac = hp / replayMaxHp(m, f0), fr = friendly(m.pid);
+    const maxhp = replayMaxHp(m, f0);
+    if (bc && (k === bc.ci || k === bc.vi)) {
+      const [btx, bty] = betrayTraitorPos(bc), [bvx, bvy] = betrayVictimPos(bc);
+      if (k === bc.ci) { x = btx; y = bty; }
+      if (k === bc.vi) {
+        x = bvx; y = bvy;
+        const preHp = bcPre && bcPre.d && bcPre.d.length > b + 2 ? Math.max(hp, bcPre.d[b + 2]) : hp;
+        hp = bc.pt >= BETRAY_HOLD * .64 ? Math.max(0, Math.min(preHp, preHp - maxhp * .5)) : preHp;
+      }
+    }
+    const color = R.colors[m.pid] || (m.pid === "neutral" ? "#d62828" : "#888888"), frac = hp / maxhp, fr = friendly(m.pid);
     if (m.kind === "castle") { if (replay.sel === k) items.push([m.tile[0] - .01, () => { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .08; ctx.strokeRect(m.tile[1] * ts + 2, m.tile[0] * ts - ts * .3, ts - 4, ts * 1.25); }]);
       items.push([m.tile[0], () => { drawCastle(m.tile[0], m.tile[1], color, t, R.names[m.pid], null, { frac, dead: fl & 1, friendly: fr, waves: wv ? waveStatus(wv, m.pid, frac, time) : null }, m.banner, m.ctier, typeof lordBadges === "function" ? lordBadges(m.pid) : null);
         if (!(fl & 1)) drawTeamCrest(R, m.pid, (m.tile[1] + .5) * ts, (m.tile[0] + .88) * ts - ts * 2.1, ts * .8, time); }]); return; }
@@ -197,6 +209,7 @@ function drawReplay(t) {
     if (m.key === "relic") x += titanOffset(k);
     if (healed.has(k)) items.push([Number.MAX_SAFE_INTEGER, () => drawTotemHealing(x * ts, (y + .45) * ts, healed.get(k), k)]);
     const pose = poseOf(k, time, x, y, f0, f1);
+    if (bc && k === bc.ci) { const [btx] = betrayTraitorPos(bc), [bvx] = betrayVictimPos(bc); pose.flip = bvx < btx; }
     items.push([y - .4, () => {
       const cx = x * ts, by = (y + .45) * ts;
       ctx.save(); if (fl & 8) ctx.globalAlpha = .35;

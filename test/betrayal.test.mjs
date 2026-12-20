@@ -360,6 +360,20 @@ test("betrayal cinematic state machine completes cleanly for 1-base, 2-base, dyi
     while (!done && steps < 400) { done = ctx.tickBetrayCine(c, 0.05); steps++; }
     assert.ok(done, `cinematic finished for ${h.bmode} (dying=${!!h.dying}, victims=${h.victims.length})`);
   }
+
+  // Baked replay timeline: scrubbing into, past, and back into a betrayal deterministically reproduces the cinematic
+  const hold = vm.runInContext("BETRAY_HOLD", ctx);
+  const Rtl = { duration: 40, meta: R.meta, hl: [cases[3]] };
+  assert.equal(ctx.replayTotalDur(Rtl), 40 + hold, "total replay duration includes baked betrayal hold");
+  const pre = ctx.replayTimelineAt(Rtl, 9.5);
+  assert.equal(pre.cine, null); assert.equal(pre.simT, 9.5);
+  const mid = ctx.replayTimelineAt(Rtl, 10 + hold * 0.5);
+  assert.ok(mid.inHold && mid.cine && mid.cine.phase === "traitor" && mid.simT === 10, "scrubbing into betrayal hold freezes sim and shows traitor spotlight");
+  assert.deepEqual(Array.from(ctx.betrayTraitorPos(mid.cine)), [5, 5], "traitor is already at behind-victim coordinates during the hold");
+  const post = ctx.replayTimelineAt(Rtl, 10 + hold + 5);
+  assert.equal(post.cine, null); assert.equal(post.simT, 15, "post-betrayal timeline maps cleanly back to sim time");
+  const rewatch = ctx.replayTimelineAt(Rtl, 10 + hold * 0.7);
+  assert.ok(rewatch.inHold && rewatch.cine && rewatch.cine.pt > hold * 0.64, "rewatching or scrubbing back reproduces the red-slash moment identically");
 });
 
 test("announcements render chronologically in patch notes and move down when newer patches are prepended", () => {

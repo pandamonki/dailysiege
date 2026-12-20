@@ -384,6 +384,11 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.47.3 · Betrayal replay timeline & hero positioning", date: "2026-12-21", size: "small",
+    small: [
+      "Hero betrayal now positions the traitor directly behind the victim from the start of the betrayal animation, dropping the victim's health bar at the exact moment of the red slash.",
+      "Betrayal animations are now baked into the replay timeline so they can be scrubbed frame-by-frame and rewatched every time you replay a battle.",
+    ] },
   { v: "v1.47.2 · Powder Cart blast radius", date: "2026-12-21", size: "small",
     small: [
       "Powder Cart blast radius is now 1.5 tiles (covering 1 tile around the cart) with a matching pulsing detonation ring, so carts destroyed outside a wall can no longer blast a castle behind it.",
