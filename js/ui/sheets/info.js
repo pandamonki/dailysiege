@@ -384,6 +384,10 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.44.4 · Stone walls", date: "20 Dec", size: "small",
+    small: [
+      "Decorative towers move to the ends as you extend a stone wall. Breaches leave bare ends beside the rubble.",
+    ] },
   { v: "v1.44.3 · Battle health bars", date: "20 Dec", size: "small",
     small: [
       "Rehearsals and replays now show the correct health for castles, heroes and troops as Lone Wolf starts or ends, even when you rewind.",

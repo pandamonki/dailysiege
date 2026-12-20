@@ -276,6 +276,8 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
   battle. Move or sell them from the map. Spike Pit, Snare, Blade Trap, Bomb Trap, Sand Pit (siege engines only).
 - **Walls**, up to 5: tap Walls in Defences, then tap tile after tile on the map, paying 35 gold each. Orthogonally or
   diagonally adjacent walls auto-connect, seal their shared corners against movement, and draw as one continuous wall.
+  Only stone walls have decorative towers. They appear on lone tiles and at the ends of a wall, moving out as you
+  extend it. A breach leaves bare ends beside the rubble. These towers never fire or use a tower slot.
   They rebuild free each day and can be turned or sold (100% refund on the day built, 50% on later days) but not moved.
   Wall health depends on castle tier (Palisade 100, Timber 170, Stone 250).
 - **Towers**, up to 2 (Tower I and Tower II slots): Archer Tower Lv1 (150 gold) → Archer Tower Lv2 (100 gold, Fortress) →

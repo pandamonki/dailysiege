@@ -29,7 +29,7 @@ function wallSprite(tier, dir) {
       }
       return;
     }
-    const post = dir === "post";
+    const post = dir === "post" || dir === "tower";
     const X = i => dir === "sw" ? 15 - i : i;
     const Y = i => diagonal ? 8 + i - wallInset(tier) : 8;
     if (tier === 1) {
@@ -64,13 +64,13 @@ function wallSprite(tier, dir) {
         px(x, y - 3, "#d9d2bf"); px(x, y - 2, "#8e8676");
         px(x, y + 4, "#655f55");
         const tooth = diagonal ? i % 4 : (i + 2) % 8;
-        if (!post && tooth < (diagonal ? 2 : 4)) {
+        if (dir !== "tower" && tooth < (diagonal ? 2 : 4)) {
           rect(x, y - 5, 1, 3, tooth === 3 ? "#8b8478" : "#bfb8a7");
           px(x, y - 5, "#e0dacb");
         }
       }
     }
-    if (post && tier === 3) {
+    if (dir === "tower" && tier === 3) {
       // A short crenellated cap in the same stone as the span.
       rect(2, 3, 12, 3, "#a49d8e"); rect(2, 3, 12, 1, "#c5bdaa");
       rect(2, 5, 12, 1, "#655f55");
@@ -95,11 +95,15 @@ function wallLinks(tiles, r, c) {
     (!n && !e && has(r - 1, c + 1) ? WL_NE : 0) | (!s && !e && has(r + 1, c + 1) ? WL_SE : 0) |
     (!s && !w && has(r + 1, c - 1) ? WL_SW : 0) | (!n && !w && has(r - 1, c - 1) ? WL_NW : 0);
 }
-function drawWallTile(c, r, q, tier, frac, color, t, dir, links) {
-  const x = q * ts, y = r * ts, u = ts / 16; tier = Math.max(1, Math.min(3, tier || 1)); links = links || 0;
+// A lone tile or an end has at most one direction bit set.
+const isWallEnd = links => (links & (links - 1)) === 0;
+function drawWallTile(c, r, q, tier, frac, color, t, dir, links = 0, builtLinks = links) {
+  const x = q * ts, y = r * ts, u = ts / 16; tier = Math.max(1, Math.min(3, tier || 1));
   const horizontal = links & (WL_E | WL_W);
   const through = links === (WL_N | WL_S) || links === (WL_NW | WL_SE) || links === (WL_NE | WL_SW);
-  const post = links && !through && links !== horizontal;
+  // Only stone gets towers. A breach can expose a face but cannot add a tower.
+  const tower = tier === 3 && isWallEnd(builtLinks) && isWallEnd(links);
+  const post = tower || (links && !through && links !== horizontal);
   const front = links ? links === horizontal : dir !== "v";
   c.save(); c.imageSmoothingEnabled = false;
   if (!through) {
@@ -111,13 +115,14 @@ function drawWallTile(c, r, q, tier, frac, color, t, dir, links) {
   // Straight arms end at the centre of a junction, underneath its post.
   c.fillStyle = color;
   if (horizontal || front) {
-    const left = post && !(links & WL_W) ? 8 : 0, right = post && !(links & WL_E) ? 8 : 16;
+    const left = post && horizontal === WL_E ? 8 : 0, right = post && horizontal === WL_W ? 8 : 16;
     c.drawImage(wallSprite(tier, "h"), left, 0, right - left, 16, x + left * u, y, (right - left) * u, ts);
     const start = left || (links & WL_W ? 0 : 1), end = right - (links & WL_E ? 0 : 1);
     c.fillRect(x + start * u, y + 13 * u, (end - start) * u, u);
   }
+  if (!links && !front) c.drawImage(wallSprite(tier, "v"), x, y, ts, ts);
+  if (post) c.drawImage(wallSprite(tier, tower ? "tower" : "post"), x, y, ts, ts);
   if (post || (!links && !front)) {
-    c.drawImage(wallSprite(tier, post ? "post" : "v"), x, y, ts, ts);
     c.fillRect(x + 5 * u, y + 13 * u, 6 * u, u);
   }
   // The map and replay draw rows from back to front. A southbound span covers
@@ -137,7 +142,10 @@ function drawWallTile(c, r, q, tier, frac, color, t, dir, links) {
 const WALL_PORTRAIT = {};
 function wallPortrait(tier) {
   tier = Math.max(1, Math.min(3, tier || 1)); if (WALL_PORTRAIT[tier]) return WALL_PORTRAIT[tier];
-  const sp = wallSprite(tier, "h"), cv = document.createElement("canvas"); cv.width = cv.height = 64; const c = cv.getContext("2d"); c.imageSmoothingEnabled = false; c.drawImage(sp, 0, 4, 64, 64);
+  const cv = document.createElement("canvas"); cv.width = cv.height = 64;
+  const c = cv.getContext("2d"); c.imageSmoothingEnabled = false;
+  c.drawImage(wallSprite(tier, "h"), 0, 4, 64, 64);
+  if (tier === 3) c.drawImage(wallSprite(tier, "tower"), 0, 4, 64, 64);
   return (WALL_PORTRAIT[tier] = cv.toDataURL());
 }
 const WALL_URL = {};

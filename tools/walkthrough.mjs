@@ -517,6 +517,43 @@ for (const name of engines) {
     if (!(await page.locator("#sheet .cmp").count())) throw new Error("no stats comparison"); await tap('#sheet [data-act="tpick"][data-v="towerS"]');
     if (!(await js(() => /sniper/i.test(document.querySelector("#sheet .cmp").innerText)))) throw new Error("the comparison did not switch to the Sniper Tower");
     await tap('#sheet [data-act="tup"]'); if (!(await js(() => S.traps.some(t => t.tk === "towerS")))) throw new Error("the upgrade was not bought"); await closeAll(); });
+  await step("only stone wall ends get towers as you build, and breaches never add towers", async () => {
+    await js(() => {
+      const cv = document.createElement("canvas"); cv.width = cv.height = 16;
+      const c = cv.getContext("2d"); c.scale(16 / ts, 16 / ts);
+      const crown = wallSprite(3, "tower").getContext("2d").getImageData(0, 1, 16, 3).data;
+      const check = (tier, links, expected, hp = 1, builtLinks = links, dir = "h") => {
+        c.clearRect(0, 0, ts, ts);
+        drawWallTile(c, 0, 0, tier, hp, "#275799", 0, dir, links, builtLinks);
+        const top = c.getImageData(0, 1, 16, 3).data;
+        // Compare only the opaque stones. A span can show through the gaps.
+        const capped = crown.every((v, i) => crown[i | 3] !== 255 || top[i] === v);
+        if (capped !== expected) throw new Error(`wrong cap at tier ${tier}, links ${links}, built ${builtLinks}, HP ${hp}`);
+        if (tier < 3 && (links === WL_E || links === WL_W)) {
+          const plain = wallSprite(tier, "h").getContext("2d").getImageData(0, 1, 16, 3).data;
+          if (plain.some((v, i) => v !== top[i])) throw new Error("wooden wall ends must stay plain");
+        }
+      };
+      for (const tier of [1, 2, 3]) {
+        for (const links of [0, WL_N, WL_S, WL_NE, WL_NW, WL_SE, WL_SW]) check(tier, links, tier === 3);
+        check(tier, 0, tier === 3, 1, 0, "v");
+        for (const links of [WL_N | WL_S, WL_NE | WL_SW, WL_NW | WL_SE, WL_E | WL_S, WL_W | WL_E | WL_N]) check(tier, links, false);
+        const row = [];
+        for (let end = 0; end < 5; end++) {
+          row.push([0, end]);
+          for (const [, col] of row) check(tier, wallLinks(row, 0, col), tier === 3 && (col === 0 || col === end));
+        }
+      }
+      const wallMeta = Array.from({ length: 5 }, (_, x) => ({ x, y: 0, pid: "blue" }));
+      for (const health of [[1, .4, 0, 1, 1], [0, 1, 1, 1, 0], [0, 0, 1, 0, 0], [1, 1, 1, 1, 1]]) {
+        const walls = replayWalls({ wallMeta }, { w: health }, 0);
+        if (walls.length !== health.length) throw new Error("missing wall or rubble");
+        for (const { wi, hp, links, builtLinks } of walls) {
+          check(3, links, hp > 0 && (wi === 0 || wi === 4), hp, builtLinks);
+        }
+      }
+    });
+  });
   await step("diagonal walls join at the corner without crossing an L-shaped wall", async () => {
     await js(() => {
       const elbow = [[0, 0], [0, 1], [1, 1]];
@@ -528,7 +565,7 @@ for (const name of engines) {
         for (const [r, col] of path) drawWallTile(c, r, col, tier, 1, "#275799", 0, "h", wallLinks(path, r, col));
         if (!c.getImageData(16, 16, 1, 1).data[3]) throw new Error("gap between diagonal walls");
         // Sample inside both intersections, where either drawing order would fill the pixel.
-        const east = path[0][1] === 0, span = wallSprite(tier, east ? "se" : "sw"), end = wallSprite(tier, "post");
+        const east = path[0][1] === 0, span = wallSprite(tier, east ? "se" : "sw"), end = wallSprite(tier, tier === 3 ? "tower" : "post");
         const check = (sprite, x, y, dx, dy) => {
           const expected = sprite.getContext("2d").getImageData(x, y, 1, 1).data;
           const seen = c.getImageData(x + dx, y + dy, 1, 1).data;
