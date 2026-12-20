@@ -629,7 +629,7 @@ for (const name of engines) {
       const elbow = [[0, 0], [0, 1], [1, 1]];
       if (wallLinks(elbow, 0, 0) !== WL_E || wallLinks(elbow, 1, 1) !== WL_N) throw new Error("extra diagonal on corner");
       for (const tier of [1, 2, 3]) for (const path of [[[0, 0], [1, 1]], [[0, 1], [1, 0]]]) {
-        const cv = document.createElement("canvas"); cv.width = cv.height = 32;
+        const cv = document.createElement("canvas"); cv.width = 32; cv.height = 48;
         const c = cv.getContext("2d");
         c.scale(16 / ts, 16 / ts);
         for (const [r, col] of path) drawWallTile(c, r, col, tier, 1, "#275799", 0, "h", wallLinks(path, r, col));
@@ -641,18 +641,30 @@ for (const name of engines) {
           const seen = c.getImageData(x + dx, y + dy, 1, 1).data;
           if (expected[3] !== 255 || expected.some((v, i) => v !== seen[i])) throw new Error("wall overlap reversed at tier " + tier);
         };
-        check(span, east ? 4 : 11, 11 + WALL_DIAG_PAD, 8, -WALL_DIAG_PAD);
+        check(span, east ? 4 : 11, 11, 8, 0);
         // Measure the solid span at the tile boundary in both directions, excluding the outline.
         const cross = c.getImageData(east ? 16 : 15, 0, 1, 32).data;
-        const width = cross.filter((value, i) => i % 4 === 3 && value === 255).length;
-        if (width < (tier === 1 ? 10 : 13)) throw new Error("thin diagonal wall at tier " + tier);
+        const solid = Array.from({ length: 32 }, (_, row) => row).filter(row => cross[row * 4 + 3] === 255);
+        if (solid.length < (tier === 1 ? 10 : 13)) throw new Error("thin diagonal wall at tier " + tier);
+        if (tier >= 2 && solid[0] + solid.at(-1) !== 32) throw new Error("diagonal is off the centreline of the posts");
         check(end, east ? 5 : 10, 8, east ? 16 : 0, 16);
         if (tier >= 2) {
-          // The first visible column of the span meets the post at its footing
-          // and cannot cover the cap of the upper post.
+          // The span covers the face of the upper post but stays under its cap.
+          // At the lower post the cap and the face both cover the incoming span.
           const join = east ? 10 : 5, dx = path[0][1] * 16;
-          check(end, join, 12, dx, 0);
+          check(span, east ? 2 : 13, 12, 8, 0);
           check(end, join, tier === 3 ? 5 : 4, dx, 0);
+          check(end, east ? 5 : 10, 4, east ? 16 : 0, 16);
+
+          // Extend downwards. The corner must meet the full width of the
+          // vertical walk and the old end post must disappear.
+          const turn = [...path, [2, path[1][1]]], x = path[1][1] * 16;
+          c.clearRect(0, 0, 2 * ts, 3 * ts);
+          for (const [r, col] of turn) drawWallTile(c, r, col, tier, 1, "#275799", 0, "h", wallLinks(turn, r, col));
+          if (c.getImageData(x + 5, 21, 6, 10).data.some((v, i) => i % 4 === 3 && v !== 255))
+            throw new Error("gap where the diagonal meets the vertical wall");
+          for (const edge of [3, 12]) if (c.getImageData(x + edge, 28, 1, 1).data[3])
+            throw new Error("a square post is still sticking out of the turn");
         }
       }
     });

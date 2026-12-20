@@ -1,14 +1,9 @@
 // One pixel grid for every direction, at the same scale as trees and soldiers.
 // A diagonal spans two rows. Its posts, planks and mortar joints stay upright.
 const WALL_EDGE = [38, 24, 12, 200];
-// Timber and stone start two columns out from a post's centre. At a 1:1
-// slope, lift the whole run by that inset so the first visible footing is flush.
-const wallInset = tier => tier === 1 ? 0 : 2;
-// Room above the diagonal for the walkway and far lip, including the outline.
-const WALL_DIAG_PAD = 5;
 function wallSprite(tier, dir) {
   const diagonal = dir === "se" || dir === "sw";
-  return terrainSprite(`wall${tier}${dir}`, 16, diagonal ? 32 + WALL_DIAG_PAD : 16, (px, rect) => {
+  return terrainSprite(`wall${tier}${dir}`, 16, diagonal ? 32 : 16, (px, rect) => {
     if (dir === "v") {
       // A view down the top of the wall. The front face belongs to the end post.
       if (tier === 3) {
@@ -33,7 +28,9 @@ function wallSprite(tier, dir) {
     }
     const post = dir === "post" || dir === "tower";
     const X = i => dir === "sw" ? 15 - i : i;
-    const Y = i => diagonal ? WALL_DIAG_PAD + 8 + i - wallInset(tier) : 8;
+    // Centre the solid span on y = x (mirrored for SW). The stone pixels run
+    // from y - 10 to y + 4, the timbers from y - 8 to y + 4.
+    const Y = i => diagonal ? i + (tier === 3 ? 11 : tier === 2 ? 10 : 8) : 8;
     if (tier === 1) {
       for (let i = post ? 4 : 0; i < (post ? 12 : 16); i += 4) {
         const x = X(i + 1), y = Y(i + 1), top = y - (i % 8 ? 4 : 3) - (diagonal ? 2 : 0);
@@ -61,30 +58,41 @@ function wallSprite(tier, dir) {
         px(x, y + 4, "#655e53");
       } else {
         if (diagonal) {
-          // Keep both parapets visible along the walk, as on the vertical wall.
-          rect(x, y - 8, 1, 5, "#867d70");
-          px(x, y - 8, "#d9d2bf"); px(x, y - 7, "#60584d");
-          px(x, y - 4, "#655e53");
+          // A pair of staggered courses below a projecting coping.
+          rect(x, y - 2, 1, 7, "#766e62");
+          const light = dir === "se";
+          for (let row = 0; row < 2; row++) {
+            if ((i + row * 4) % 8 !== 6) rect(x, y - 1 + row * 3, 1, 2, light ? "#ada595" : "#999184");
+          }
+          px(x, y + 4, "#635c51");
+          // A dark stone walkway with crosswise joints.
+          rect(x, y - 10, 1, 9, "#a39c8c");
+          for (let j = 0; j < 5; j++) {
+            const seam = (2 * i + j) % 8;
+            if (!seam) px(x, y - 8 + j, "#746d5e");
+            else if (seam === 1) px(x, y - 8 + j, "#bdb5a2");
+          }
+          for (const lip of [4, 10]) {
+            const joint = i % 4 === 3;
+            px(x, y - lip, joint ? "#b9b2a2" : "#e0dacb");
+            px(x, y - lip + 1, joint ? "#948c7d" : "#c5beaa");
+            px(x, y - lip + 2, "#6b6458");
+          }
+          continue;
         }
         // Two staggered courses, with a projecting coping and a recessed base.
         rect(x, y - 3, 1, 8, "#766f64");
         for (let row = 0; row < 2; row++) {
           const joint = (i + 2 + 4 * row) % 8, k = y - 1 + 3 * row;
           if (joint === 7) continue;
-          const dark = diagonal || (post && i >= 11);
+          const dark = post && i >= 11;
           rect(x, k, 1, 2, dark ? "#948d80" : "#a49d8f");
-          if (!diagonal) px(x, k, dark ? "#aea797" : "#bcb6a6");
+          px(x, k, dark ? "#aea797" : "#bcb6a6");
         }
         px(x, y - 3, "#d9d2bf"); px(x, y - 2, "#8e8676");
         px(x, y + 4, "#655f55");
-        const tooth = diagonal ? i % 4 : (i + 2) % 8;
-        if (diagonal && tooth < 2) {
-          for (const edge of [5, 10]) {
-            const top = y - edge - tooth;
-            rect(x, top, 1, 3 + tooth, tooth ? "#999183" : "#bfb8a7");
-            px(x, top, "#e0dacb");
-          }
-        } else if (!diagonal && dir !== "tower" && tooth < 4) {
+        const tooth = (i + 2) % 8;
+        if (dir !== "tower" && tooth < 4) {
           rect(x, y - 5, 1, 3, tooth === 3 ? "#8b8478" : "#bfb8a7");
           px(x, y - 5, "#e0dacb");
         }
@@ -104,6 +112,23 @@ function wallSprite(tier, dir) {
     }
   }, WALL_EDGE);
 }
+// Four columns of overlap carry the foot of the wall through the centre of a
+// tile. Cut the upper end across the slope under the parapet. Cache this at
+// native resolution so fractional zoom never opens gaps between columns.
+function wallRunSprite(tier, east, post) {
+  const key = "wallRun" + tier + (east ? "E" : "W") + (post ? "Start" : "");
+  if (TERRAIN_SPR[key]) return TERRAIN_SPR[key];
+  const span = wallSprite(tier, east ? "se" : "sw");
+  const cv = document.createElement("canvas"); cv.width = 20; cv.height = 29;
+  const c = cv.getContext("2d");
+  for (let i = -4; i < 16; i++) {
+    const col = (i + 16) % 16, sy = i < 0 ? 16 : 0;
+    const cut = post ? Math.max(tier === 3 ? 6 : 5, 10 - i) : i < 0 ? 12 : 0;
+    const end = i < 0 ? 16 : 29; // stop behind the next post, above its footing
+    c.drawImage(span, east ? col : 15 - col, sy + cut, 1, end - cut, east ? i + 4 : 15 - i, cut, 1, end - cut);
+  }
+  return (TERRAIN_SPR[key] = cv);
+}
 const rubbleSprite = () => terrainSprite("wallrubble", 16, 16, (px, rect) => { [[2, 10, 4, 3], [7, 11, 4, 2], [11, 9, 3, 3], [5, 8, 3, 2]].forEach(([x, y, w, h], i) => { rect(x, y, w, h, i % 2 ? "#8a857a" : "#6f6a5f"); rect(x, y, w, 1, "#a39d8f"); }); }, WALL_EDGE);
 // which neighbouring tiles hold a wall of the same owner, as a bitmask: N/E/S/W + diagonal NE/SE/SW/NW (so joined walls draw as one)
 const WL_N = 1, WL_E = 2, WL_S = 4, WL_W = 8, WL_NE = 16, WL_SE = 32, WL_SW = 64, WL_NW = 128;
@@ -120,7 +145,8 @@ const isWallEnd = links => (links & (links - 1)) === 0;
 function drawWallTile(c, r, q, tier, frac, color, t, dir, links = 0, builtLinks = links) {
   const x = q * ts, y = r * ts, u = ts / 16; tier = Math.max(1, Math.min(3, tier || 1));
   const horizontal = links & (WL_E | WL_W);
-  const through = links === (WL_N | WL_S) || links === (WL_NW | WL_SE) || links === (WL_NE | WL_SW);
+  const bend = tier >= 2 && (links === (WL_NW | WL_S) || links === (WL_NE | WL_S));
+  const through = bend || links === (WL_N | WL_S) || links === (WL_NW | WL_SE) || links === (WL_NE | WL_SW);
   // Only stone gets towers. A breach can expose a face but cannot add a tower.
   const tower = tier === 3 && isWallEnd(builtLinks) && isWallEnd(links);
   const post = tower || (links && !through && links !== horizontal);
@@ -142,19 +168,24 @@ function drawWallTile(c, r, q, tier, frac, color, t, dir, links = 0, builtLinks 
     c.fillRect(x + start * u, y + 13 * u, (end - start) * u, u);
   }
   if (!links && !front) c.drawImage(wallSprite(tier, "v"), x, y, ts, ts);
-  if (post) c.drawImage(wallSprite(tier, tower ? "tower" : "post"), x, y, ts, ts);
-  if (post || (!links && !front)) {
-    c.fillRect(x + 5 * u, y + 13 * u, 6 * u, u);
+  // Finish the incoming edge behind the near tower. At a bend, end it
+  // directly on the vertical walk instead of drawing a square post.
+  if (tier > 1 && (post || bend) && (links & (WL_NW | WL_NE))) {
+    const w = bend ? 3 : 5;
+    if (links & WL_NW) c.drawImage(wallSprite(tier, "se"), 0, 0, w, 6, x + 8 * u, y, w * u, 6 * u);
+    if (links & WL_NE) c.drawImage(wallSprite(tier, "sw"), 16 - w, 0, w, 6, x + (8 - w) * u, y, w * u, 6 * u);
+    if (bend) {
+      const start = tier === 3 ? 3 : 4;
+      c.fillStyle = "#483c30";
+      c.fillRect(x + (links & WL_NW ? 11 : 4) * u, y + start * u, u, (6 - start) * u);
+    }
   }
-  // The map and replay draw rows from back to front. A southbound span covers
-  // the far post's face, then the next row's near post covers the other end.
+  if (post) c.drawImage(wallSprite(tier, tower ? "tower" : "post"), x, y, ts, ts);
+  if ((post && !(links & (WL_S | WL_SE | WL_SW))) || (!links && !front)) c.fillRect(x + 5 * u, y + 13 * u, 6 * u, u);
+  // Draw outgoing spans over the face of the far tower, never over its crown.
+  if (links & WL_SE) c.drawImage(wallRunSprite(tier, true, post), x + 4 * u, y, 20 * u, 29 * u);
+  if (links & WL_SW) c.drawImage(wallRunSprite(tier, false, post), x - 8 * u, y, 20 * u, 29 * u);
   if (links & WL_S) c.drawImage(wallSprite(tier, "v"), x, y + 6 * u, ts, ts);
-  // Start below the cap of the far post. Through tiles use the full sprite.
-  const inset = post ? wallInset(tier) : 0;
-  const cap = inset ? (tier === 3 ? 6 : 5) : -WALL_DIAG_PAD;
-  const w = 16 - inset, h = 32 - cap, top = cap + WALL_DIAG_PAD;
-  if (links & WL_SE) c.drawImage(wallSprite(tier, "se"), inset, top, w, h, x + (8 + inset) * u, y + cap * u, w * u, h * u);
-  if (links & WL_SW) c.drawImage(wallSprite(tier, "sw"), 0, top, w, h, x - 8 * u, y + cap * u, w * u, h * u);
   if (frac < .55) { c.fillStyle = "rgba(20,12,6,.85)"; (!front ? [[7, 3], [8, 4], [7, 5], [8, 8], [9, 9]] : [[5, 6], [6, 7], [6, 8], [5, 9], [11, 6], [10, 7], [10, 8]]).forEach(([a, b]) => c.fillRect(x + a * u, y + b * u, u, u)); }
   if (frac < 1) { const bw = ts * .8; c.fillStyle = "rgba(20,12,6,.85)"; c.fillRect(x + ts * .1 - 1, y + ts * .9 - 1, bw + 2, ts * .07 + 2); c.fillStyle = frac > .5 ? "#47b04b" : "#d4402f"; c.fillRect(x + ts * .1, y + ts * .9, bw * frac, ts * .07); }
   c.restore();
