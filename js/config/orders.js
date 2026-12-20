@@ -10,8 +10,10 @@ const PRIORITIES = ["Lowest-HP enemy", "Enemy heroes", "Nearest enemy", "Enemy c
 const PRIORITY_OPTS = PRIORITIES.concat(["Enemies on the battleground", "Enemy bowmen", "Enemy footmen", "Enemy knights", "Enemy clerics", "Enemy raiders", "Enemy mages", "Enemy snipers", "Enemy siege weapons"]), PRIO_UNIT = { "Enemy bowmen": "bowman", "Enemy footmen": "footman", "Enemy knights": "knight", "Enemy clerics": "healer", "Enemy raiders": "raider", "Enemy mages": "mage", "Enemy snipers": "sniper" };
 const IFS = ["My hero's HP < 30%", "My castle is under attack", "An ally is attacked", "Only 3 players remain", "A trap is triggered", "Battle passes 2 minutes"];
 const THENS = ["Retreat hero to castle", "All units fall back to regroup", "Send units to help", "Switch to Aggressive", "Switch to Cautious", "Focus the leader"];
-const BETRAYALS = ["Never", "Halfway through the battle", "When 3 players remain", "When their castle drops below 30%", "At the 2-minute mark", "When they attack my target", "When their hero drops below 30%", "When their castle is under attack", "When their hero has fallen"];
-const BETRAY_WHEN = BETRAYALS.slice(1);
+const BETRAY_MODES = [["base", "Betray base"], ["hero", "Betray hero"]];
+const BETRAY_HERO_DMG = .5; // hero betrayal deals 50% of target hero's max HP as pure damage
+const BETRAY_DAY_BONUS = 1; // +1 extra treachery point per additional day allied together (2 base + 1 per extra day)
+const normBetrayMode = v => (v === "hero" ? "hero" : v ? "base" : null);
 
 // Combat groups (battles from 12 Nov 2026): what each kind of fighter picks first once an enemy is within reach, and who healers heal first.
 // A plan carries gprio = { hero, melee, ranged, heal } (each an ordered list of ids below).
@@ -57,19 +59,7 @@ let FIN_V2_FROM = "2026-11-23"; const finV2For = d => String(d) >= FIN_V2_FROM, 
 // to turn on an ally mid-fight is a betrayal. The other lord is told the next day.
 let BREAK_V2_FROM = "2026-11-25"; const breakV2For = d => String(d) >= BREAK_V2_FROM;
 const breakV2Now = () => { try { return typeof isLive === "function" && isLive() && typeof liveClock === "function" ? breakV2For(liveClock().planDay) : false; } catch (e) { return false; } };
-// betrayV2: a lord allied to two or more lords can betray the whole alliance at once. One trigger sends the hero to the nearest keep and, on arrival,
-// every bomb is planted at the same moment, so they all go off together.
-let BETRAY_V2_FROM = "2026-11-26"; const betrayV2For = d => String(d) >= BETRAY_V2_FROM;
-const betrayV2Now = () => { try { return typeof isLive === "function" && isLive() && typeof liveClock === "function" ? betrayV2For(liveClock().planDay) : false; } catch (e) { return false; } };
-// betrayV2 triggers: the time is picked from slots, like the wave deadlines ("At 1:30"), next to conditions that react to the ally. "At the 2-minute mark" and
-// "Halfway through the battle" still work in orders saved before.
-// the last slot is 4:30: sudden death starts at 5:00 (SD_AT), when the castles drop out of the fight and nobody can walk to a keep
-const BETRAY_SLOTS = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270].map(s => `At ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`), BETRAY_SLOT_RE = /^At (\d+):(\d\d)$/;
-const betraySlotSecs = trig => { const m = BETRAY_SLOT_RE.exec(trig || ""); return m ? +m[1] * 60 + +m[2] : null; };
-const BETRAY_WHEN_V2 = [...BETRAY_SLOTS, "When 3 players remain", "When another lord is knocked out", "When their castle drops below 30%", "When their castle is under attack", "When their army is gone", "When their hero is away from home", "When they attack my target", "When their hero drops below 30%", "When their hero has fallen"];
-const betrayWhenList = () => (betrayV2Now() ? BETRAY_WHEN_V2 : BETRAY_WHEN);
-const betrayDefault = () => (betrayV2Now() ? "At 1:30" : BETRAY_WHEN[0]);
-const BETRAY_ALL_WHEN = [...BETRAY_SLOTS, "When 3 players remain", "When another lord is knocked out"]; // triggers that do not depend on one victim
+// Betrayal is immediate from t = 0: players choose Betray Base (1 or both allies) or Betray Hero (1 ally only).
 const lvlV2Now = () => { try { return typeof isLive === "function" && isLive() && typeof liveClock === "function" ? lvlV2For(liveClock().planDay) : true; } catch (e) { return true; } };
 const WAVE_WHEN = [["timer", "At a set time"], ["castle_hit", "When my castle is attacked"], ["castle_low", "When my castle drops below half"], ["hero_dies", "When my hero dies"], ["army_dead", "When all my soldiers die"], ["enemy_hero", "When an enemy hero dies"], ["ult", "When any ultimate is cast"]];
 const WAVE_TIMES = [20, 30, 45, 60, 75, 90, 120, 150, 180, 210, 240, 270];

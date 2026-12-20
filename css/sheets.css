@@ -1039,3 +1039,11 @@ details.fg-host[open] > summary { margin-bottom: 8px; }
 .tv-open-hero { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; border: 1.5px solid var(--gold); background: linear-gradient(180deg, rgba(255, 248, 224, .92), rgba(242, 227, 190, .82)); }
 .tv-open-hero img { width: 68px; height: 68px; border-radius: 12px; border: 2px solid var(--gold); flex: none; box-shadow: 0 4px 12px rgba(0, 0, 0, .35); }
 .tv-open-hero p { margin: 0; font-size: 14.5px; line-height: 1.4; }
+
+/* Pinned announcements above patch notes */
+.ann-pin { display: grid; gap: 8px; padding: 10px 12px; margin-bottom: 14px; border-radius: 12px; border: 1.5px solid var(--gold); background: linear-gradient(180deg, rgba(255, 248, 224, .92), rgba(242, 227, 190, .82)); box-shadow: 0 2px 8px rgba(53, 32, 16, .16); }
+.ann-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: var(--f-head); font-size: 14px; color: var(--gold-dark); letter-spacing: .02em; }
+.ann-badge { display: inline-block; padding: 1px 7px; border-radius: 999px; font-family: var(--f-body); font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; background: rgba(214, 164, 60, .3); color: var(--gold-dark); }
+.ann-card { display: grid; gap: 4px; padding-top: 6px; border-top: 1px dashed rgba(92, 61, 32, .22); }
+.ann-card p { margin: 0; font-size: 13.5px; line-height: 1.4; }
+.ann-title { font-size: 14.5px; }

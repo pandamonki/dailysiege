@@ -205,10 +205,14 @@ const A = {
   tauntdel: (v, k) => { if (v !== "tv" && v !== "te") return; S.banner = S.banner || defaultBanner(); const lk = v + "List", cur = cleanTauntList(S.banner[lk]); cur.splice(+k, 1); S.banner[lk] = cur; },
   tauntrival: () => { const idEl = document.getElementById("taunt-rival-id"), txEl = document.getElementById("taunt-rival-txt"); const rid = idEl && idEl.value, txt = cleanTaunt(txEl && txEl.value); if (!rid || !txt) return; S.banner = S.banner || defaultBanner(); S.banner.tBy = cleanTauntBy(S.banner.tBy); S.banner.tBy[rid] = { tv: txt, te: txt }; toast("Rival taunt saved."); },
   tauntrivaldel: v => { S.banner = S.banner || defaultBanner(); if (S.banner.tBy) delete S.banner.tBy[v]; },
-  pall: v => { ensureDip(); if (v === "on") { S.pactAll = betrayDefault(); S.pactAsk = null; carriedPartners().forEach(id => { S.pactAct[id] = "betray"; S.pactWhen[id] = S.pactAll; }); } else { S.pactAll = null; carriedPartners().forEach(id => { S.pactAct[id] = "keep"; }); } }, // betray the whole alliance
-  pact: (v, k) => { ensureDip(); S.pactAll = null; if (v === "break" && breakV2Now() && S.pactAct[k] !== "break") { S.pactAsk = k; return; } S.pactAsk = null; // disbanding asks "are you sure?" first
-    S.pactAct[k] = v; if (v === "keep" || (v === "break" && breakV2Now())) S.lists.hostile = S.lists.hostile.filter(x => x !== k); if (v === "betray") S.pactWhen[k] = S.pactWhen[k] || betrayDefault(); },
-  pactyes: (v, k) => { ensureDip(); S.pactAct[k] = "break"; S.pactAsk = null; S.lists.hostile = S.lists.hostile.filter(x => x !== k); },
+  pall: v => { ensureDip(); S.pactAsk = null; if (v === "on") { carriedPartners().forEach(id => { S.pactAct[id] = "betray"; S.pactMode[id] = "base"; }); } else { carriedPartners().forEach(id => { S.pactAct[id] = "keep"; delete S.pactMode[id]; }); } }, // betray both allied bases
+  pact: (v, k) => { ensureDip(); if (v === "break" && breakV2Now() && S.pactAct[k] !== "break") { S.pactAsk = k; return; } S.pactAsk = null; // disbanding asks "are you sure?" first
+    if (v === "betray") { const ht = betrayHeroTarget(); if (ht && ht !== k) return; S.pactMode[k] = S.pactMode[k] || "base"; }
+    else { delete S.pactMode[k]; }
+    S.pactAct[k] = v; if (v === "keep" || (v === "break" && breakV2Now())) S.lists.hostile = S.lists.hostile.filter(x => x !== k); },
+  pmode: (v, k) => { ensureDip(); if (v !== "base" && v !== "hero") return; S.pactAct[k] = "betray"; S.pactMode[k] = v;
+    if (v === "hero") carriedPartners().forEach(id => { if (id !== k && S.pactAct[id] === "betray") { S.pactAct[id] = "keep"; delete S.pactMode[id]; S.lists.hostile = S.lists.hostile.filter(x => x !== id); } }); },
+  pactyes: (v, k) => { ensureDip(); S.pactAct[k] = "break"; delete S.pactMode[k]; S.pactAsk = null; S.lists.hostile = S.lists.hostile.filter(x => x !== k); },
   pactno: () => { S.pactAsk = null; },
   bcopy: () => { const t = window.__bcheck || ""; try { navigator.clipboard.writeText(t).then(() => toast("Copied. Paste it into your message."), () => toast("Couldn't copy. Take a screenshot instead.")); } catch (e) { toast("Couldn't copy. Take a screenshot instead."); } },
   gpage: v => { sheet.pg = (sheet.pg || 0) + (+v); },
@@ -456,13 +460,11 @@ document.addEventListener("change", e => {
   if (act === "rif") S.rules[+v].if = s.value;
   if (act === "rthen") S.rules[+v].then = s.value;
   if (act === "twhen") S.terms[k].when = s.value;
-  if (act === "pwhen") { ensureDip(); S.pactWhen[k] = s.value; }
   if (act === "tmode") S.terms[k].mode = s.value;
   if (act === "tmodeset") S.strategy.mode = s.value;
   if (act === "prioset") S.prio[+v] = s.value;
   if (act === "gprioset" && !S.locked) { const l = S.gprio[k].slice(); l[+v] = s.value; S.gprio[k] = cleanGprio({ ...S.gprio, [k]: l.filter(Boolean) })[k]; }
-  if (act === "pallwhen") { S.pactAll = s.value; carriedPartners().forEach(id => { S.pactWhen[id] = s.value; }); }
-  if (act === "pactset") { ensureDip(); S.pactAct[k] = s.value; if (s.value === "keep") S.lists.hostile = S.lists.hostile.filter(x => x !== k); if (s.value === "betray") S.pactWhen[k] = S.pactWhen[k] || betrayDefault(); }
+  if (act === "pactset") { ensureDip(); S.pactAct[k] = s.value; if (s.value === "keep") S.lists.hostile = S.lists.hostile.filter(x => x !== k); if (s.value === "betray") S.pactMode[k] = S.pactMode[k] || "base"; }
   if (act === "tmin") S.terms[k].min = +s.value;
   render();
 });

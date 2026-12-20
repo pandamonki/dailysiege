@@ -320,7 +320,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 
 - Placing (`placePts` in `js/sim/battle.js`): one point per place, so last scores 1 and first scores one per lord, plus 1 for winning (`PLACE_WIN_BONUS`); with 10 lords that is 11, 9, 8, 7, 6, 5, 4, 3, 2, 1.
 - Longest hill hold (at least 10 seconds): +1 point (`HILL_PTS`). Placement and hill points count 1.5 times on days 5, 6 and 7 (`DAY_WEIGHT_PICK`).
-- Betrayal: +2 points per ally betrayed whose bomb goes off (`TREACHERY_PTS`, e.g. +4 for betraying both allies in an alliance of 3), plus 25% of each victim's battle spoils.
+- Betrayal: +2 points plus +1 point per additional day allied together per betrayed ally (`TREACHERY_PTS`, `BETRAY_DAY_BONUS`, counted separately for each betrayed ally in a 3-lord alliance), plus 25% of each victim's battle spoils.
 - Contracts (`CONTRACT_PAY` in `js/config/contracts.js`): +1 easy, +2 hard, +3 against a rival (doubled on a Glory day), plus 80/130/200 gold. Take one from Orders > Contracts, or from the Daily Noticeboard (the ! above the map): it shows the day's effect (the twist; day 1 shows a welcome to the war instead), the alliance changes at the last battle, any new mercenary headliner, and the Daily Contract and Daily Target buttons. It pulses each new day, and until a contract and a target are picked. The contract board no longer pops up by itself.
 - Hero kills, unit kills, and castles razed do not award leaderboard points; instead they pay bonus gold (`25 + 5 × hero level` per hero slain, 5% of unit cost per bought soldier/tower/mercenary slain, `125g` per castle razed, plus top-3 leaderboard bounties: full doubled bounty for razing their keep and 1/3rd for slaying their hero) to strengthen your army for later battles.
 
@@ -426,16 +426,11 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   next one (`wActivePairs` in `js/net/world.js`). A disbanded ally cannot be targeted; only a betrayal turns on an ally mid-fight. The
   lord who was disbanded on gets a pop-up when they next plan ("Alliance disbanded"). Before that date Break it ended the pact at the start
   of the battle.
-- A pact can be disbanded cleanly or betrayed mid-battle with a bomb in the ally's keep (half its health). A lord can set Betray
-  on more than one ally: each armed betrayal sends the hero to that keep, so the bombs go off one after another. From 26 Nov (`betrayV2`) a lord with two or more carried allies can instead choose
-  **Betray the whole alliance** (Alliances > Betray all; trigger: halfway, 3 players left or the 2-minute mark): the hero heads for the nearest
-  allied keep and, on arriving, a bomb is planted in every allied keep at the same instant so they all go off together (`betrayAllStep` in
-  `js/sim/battle.js`, plan field `betrayAll`). It makes every ally a bitter enemy at once. From 26 Nov the Betray when list is picked like the wave deadlines: a time slot (At 0:00, 0:30, 1:00, 1:30, 2:00 or 2:30: battle time, so 0:00 is the start of the fight; there is no slot at 3:00 because sudden death starts then and the castles are out of the fight)
-  or a condition (3 players remain, another lord is knocked out, their castle drops below 30% or is under attack, their army is gone, their hero
-  is away from home, they attack my target, their hero drops below 30% or has fallen). The old Halfway and 2-minute mark still work in saved orders.
-  The betrayer scores
-  3 points and takes a quarter of the victim's battle spoils; the two deal 20% more damage to each other for the rest of the
-  war and can never share an alliance again.
+- A pact can be disbanded cleanly or betrayed immediately from battle start (`t = 0`, no activation conditions or time-slot dropdowns). Target orders are overridden until all betrayed allies are defeated.
+  - **Betray Base** (1 or both allies): At the start of the match, your Front units escort your hero to the allied keep without drawing third-party aggro. If an enemy intercepts an escort unit or hero, that escort unit peels off laterally as a decoy so the hero continues unimpeded. Outside the allied base, escort units hold ground while the hero walks in alone to plant the bomb (50% castle max HP pure damage). With two allies set to Betray Base, the hero plants silently at the first keep, travels to the second keep, and activates both bombs together (if the second keep falls or the traitor hero dies en route, the planted bomb triggers immediately with a dying-hand detonator showcase).
+  - **Betray Hero** (1 ally only — locks out betraying a second ally): Uses the same stealth escort approach to get up close to the allied hero, deals **50% of their max HP as pure betrayal damage**, and overrides target priority to focus the betrayed hero first and then their castle.
+  - **Betrayal cinematic:** Pauses the replay, cuts to the Traitor with the screen dimmed except for a spotlight on them, plays the blade-backstab or detonator (or dying-hand remote) animation, displays the betrayal banner, cuts to each bombed base exploding (for base betrayals), then returns the camera and resumes the sim.
+  - **Rewards & feud:** Each executed betrayal awards `+2` points plus `+1` per additional day allied together (counted for each betrayed ally) plus 25% of the victim's battle spoils; the two deal 20% more damage to each other for the rest of the war and can never share an alliance again.
 - Bots in friends wars (from 20 Nov, `wBotDiplomacy` in `js/net/world.js`): each day a bot has a 30% chance to invite a
   lord with a small dowry; it accepts invitations that pay its price (anything if it is in the bottom half of the board);
   a bot in the bottom half plans to betray about 1 pact in 5. Practice bots follow their own script (`js/sim/bots.js`).

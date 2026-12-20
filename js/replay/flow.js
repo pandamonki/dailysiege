@@ -11,7 +11,7 @@ function diplomacyReport(plans, persist, hl, me) {
   const offers = plans.filter(q => q.pid !== me && q.offers && q.offers[me] && (mine.replies || {})[q.pid]).map(q => ({ pid: q.pid, gold: q.offers[me].gold || 0, accepted: (mine.pacts || []).includes(q.pid) }));
   const old = (persist || []).map(s => (Array.isArray(s) ? s : s.split("|"))).filter(([a, b]) => a === me || b === me).map(([a, b]) => (a === me ? b : a));
   const broke = old.filter(o => by[o] && (by[o].breaks || []).includes(me) && !(mine.breaks || []).includes(o)).map(pid => ({ pid }));
-  return { offers, broke, bets: (hl || []).filter(h => h.kind === "betray" && h.other === me).map(h => ({ pid: h.pid, t: h.t })) };
+  return { offers, broke, bets: (hl || []).filter(h => h.kind === "betray" && (h.other === me || (h.victims && h.victims.includes(me)))).map(h => ({ pid: h.pid, t: h.t, bmode: h.bmode || "base" })) };
 }
 const RAPIER_ICON = `<svg class="rap" viewBox="0 0 16 16" aria-label="Divine Rapier"><title>Divine Rapier</title><path d="M13.6 1.4 15 1l-.4 1.4-6.1 6.1-1.2-1.2z" fill="#ffd24a" stroke="#8a5a00" stroke-width=".7" stroke-linejoin="round"/><path d="M5.2 8.2l2.6 2.6-1 1-2.6-2.6z" fill="#e0a020" stroke="#8a5a00" stroke-width=".7"/><path d="M4.4 11.6 2 14l.2.2 2.4-2.4z" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.2"/></svg>`;
 function introData(plans, persist, bets, names, final) {
@@ -61,7 +61,7 @@ function allianceGroups(pairs, order, me) {
 // the last alliance splitting ends them all). Teams keep their colour for the whole battle; a pair that has ended simply loses its link.
 function replayPairs(R, time) {
   const all = (R.pacts0 || []).map(k => (Array.isArray(k) ? k : String(k).split("|")).slice().sort().join("|")), gone = new Set();
-  (R.hl || []).forEach(h => { if (h.t > time) return; if (h.kind === "betray") gone.add([h.pid, h.other].sort().join("|")); else if (h.kind === "split") { const ids = [h.pid, ...(h.others || [])]; all.forEach(k => { if (k.split("|").every(x => ids.includes(x))) gone.add(k); }); } });
+  (R.hl || []).forEach(h => { if (h.t > time) return; if (h.kind === "betray") (h.victims && h.victims.length ? h.victims : [h.other]).forEach(v => gone.add([h.pid, v].sort().join("|"))); else if (h.kind === "split") { const ids = [h.pid, ...(h.others || [])]; all.forEach(k => { if (k.split("|").every(x => ids.includes(x))) gone.add(k); }); } });
   return all.filter(k => !gone.has(k));
 }
 function replayTeams(R) { return R.teamGroups || (R.teamGroups = allianceGroups(R.pacts0 || [], R.order, R.me)); }
@@ -74,7 +74,7 @@ function showIntro(it, done) {
   if (it.rapier) feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">⚔ <b>${nm(it.rapier)}</b> carries the Divine Rapier. Slay them and it can be yours.</li>`);
   it.fresh.forEach(k => { const [a, b] = k.split("|"); feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">✦ <b>${nm(a)}</b> and <b>${nm(b)}</b> have formed an alliance.</li>`); });
   it.broken.forEach(x => { const [a, b] = x.k.split("|"); feed.push(`<li class="broke" style="--d:${(d += .35).toFixed(2)}">✕ ${x.final ? `The alliance between <b>${nm(a)}</b> and <b>${nm(b)}</b> ended with the final day.` : x.by ? `<b>${nm(x.by)}</b> ended the pact with <b>${nm(x.by === a ? b : a)}</b>.` : `<b>${nm(a)}</b> and <b>${nm(b)}</b> are no longer allies.`}</li>`); });
-  it.bets.forEach(b => feed.push(`<li class="bet" style="--d:${(d += .35).toFixed(2)}">🗡 Last battle, <b>${nm(b.pid)}</b> betrayed <b>${nm(b.other)}</b> and blew up their keep.</li>`));
+  it.bets.forEach(b => feed.push(`<li class="bet" style="--d:${(d += .35).toFixed(2)}">🗡 Last battle, <b>${nm(b.pid)}</b> betrayed <b>${nm(b.other)}</b> and ${b.bmode === "hero" ? "backstabbed their hero" : "blew up their keep"}.</li>`));
   if (it.kept.length) feed.push(`<li style="--d:${(d += .35).toFixed(2)}">${it.kept.length === 1 ? "One pact" : it.kept.length + " pacts"} held from yesterday.</li>`);
   // design C: each alliance is a side with its own colour and header, then the lone lords
   const pids = it.cards.map(c => c.pid), meId = (it.cards.find(c => c.me) || {}).pid, pairsNow = [...it.kept, ...it.fresh], groups = allianceGroups(pairsNow, pids, meId), inGroup = new Set(groups.flatMap(g => g.ids));
@@ -213,7 +213,7 @@ function tavernWagersAnim(it, done) {
 let DAY_FOR_INTRO = 1, SAW_REPLAY = false;
 function startBattle() {
   let res, plansUsed, persist, bets = PRAC_BET, finalDay = false;
-  if (isLive()) { const ck = liveClock(), { N: size, plans, final, twist, offers, picks } = liveBattlePlans(ck.planDay, { test: true }); res = runBattle(plans, daySeed(ck.planDay) + 1, { N: size, finalDay: final, ultV2: ultV2For(ck.planDay), balV2: balV2For(ck.planDay), balV3: balV3For(ck.planDay), fairV1: fairV1For(ck.planDay), pickV1: pickV1For(ck.planDay), balV4: balV4For(ck.planDay), suddenV1: suddenV1For(ck.planDay), treesV1: treesV1For(ck.planDay), heroV3: heroV3For(ck.planDay), dayNo: ck.dayNo, twist }); res.contracts = settleContracts(res, picks, offers, twist); res.offers = offers; res.rehearsal = true; plansUsed = plans; persist = carriedPairs(ck.planDay); finalDay = final; bets = liveYesterdayBets(ck.planDay); DAY_FOR_INTRO = ck.dayNo; }
+  if (isLive()) { const ck = liveClock(), { N: size, plans, final, twist, offers, picks, pactDays } = liveBattlePlans(ck.planDay, { test: true }); res = runBattle(plans, daySeed(ck.planDay) + 1, { N: size, finalDay: final, ultV2: ultV2For(ck.planDay), balV2: balV2For(ck.planDay), balV3: balV3For(ck.planDay), fairV1: fairV1For(ck.planDay), pickV1: pickV1For(ck.planDay), balV4: balV4For(ck.planDay), suddenV1: suddenV1For(ck.planDay), treesV1: treesV1For(ck.planDay), heroV3: heroV3For(ck.planDay), dayNo: ck.dayNo, twist, pactDays }); res.contracts = settleContracts(res, picks, offers, twist); res.offers = offers; res.rehearsal = true; plansUsed = plans; persist = carriedPairs(ck.planDay); finalDay = final; bets = liveYesterdayBets(ck.planDay); DAY_FOR_INTRO = ck.dayNo; }
   else { persist = (S.pairs || []).slice(); const pl = buildPlans(); plansUsed = pl; finalDay = DAY === 7; DAY_FOR_INTRO = DAY; const prRanks = rankMap(PRACTICE_BOARD, pl.map(p => p.pid)); res = runBattle(pl, 7919 * DAY + 101, { finalDay: DAY === 7, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: heroV3Now(), dayNo: DAY, ranks: prRanks, twist: pracTwist() }); { const off = { you: pracOffers() }, cs = settleContracts(res, S.contract ? { you: S.contract } : {}, off, pracTwist()); res.contracts = cs; res.offers = off; applySavedContracts(res, { contracts: cs, offers: off }); } if (typeof settleBets === "function") { const bs = settleBets(res, Object.fromEntries(pl.map(p => [p.pid, p.bets || {}])), prRanks, pl.map(p => p.pid)); if (bs.wagers.length) { res.wagers = bs.wagers; Object.entries(bs.delta).forEach(([pid, dg]) => { const r = res.results.find(x => x.pid === pid); if (r && dg) r.gold = (r.gold || 0) + dg; }); } } res.board = PRACTICE_BOARD; S.pairs = res.pairsEnd.slice(); S.livePacts = []; S.liveDip = []; S.feuds = Array.from(new Set((S.feuds || []).concat(res.feudsNew || [])));
     S.allyLog = (DAY === 1 ? [] : (S.allyLog || []).filter(e => e.day < DAY)).concat([{ day: DAY, start: [...new Set(pl.flatMap(p => (p.pacts || []).map(o => [p.pid, o].sort().join("|"))))], end: res.pairsEnd.slice(), feuds: (res.feudsNew || []).slice(), by: Object.fromEntries(res.results.filter(r => r.treachery).map(r => [r.pid, r.treachery])), wolves: res.results.filter(r => r.lone).map(r => r.pid) }]); } // the alliance history the Allies screen shows
   res.names = Object.fromEntries(res.results.map(r => [r.pid, r.pid === res.me ? (isLive() ? MY_NAME : "You") : r.name]));
@@ -223,7 +223,7 @@ function startBattle() {
   flyTo(W / 2, W / 2, 0);
   render(); buildReplayUI();
   const intro = introData(plansUsed, persist, bets, res.names, finalDay);
-  if (!isLive()) PRAC_BET = res.hl.filter(h => h.kind === "betray").map(h => ({ pid: h.pid, other: h.other }));
+  if (!isLive()) PRAC_BET = res.hl.filter(h => h.kind === "betray").flatMap(h => (h.victims && h.victims.length ? h.victims : [h.other]).map(v => ({ pid: h.pid, other: v, bmode: h.bmode || "base" })));
   res.dip = diplomacyReport(plansUsed, persist, res.hl, res.me);
   showIntro(intro, () => tavernWagersAnim(intro, () => { if (replay) replay.playing = true; }));
 }

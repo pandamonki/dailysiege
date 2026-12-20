@@ -3,6 +3,12 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
+  { id: "1.41", size: "large", title: "Betrayal Overhaul & Pinned Announcements", sub: "Immediate stealth-escort betrayals, Hero vs Base betrayal, spotlight betrayal cinematics, and pinned announcements", items: [
+    ["Immediate stealth-escort betrayal", "Activation conditions are gone: betrayal starts immediately from battle start, overrides your targets until betrayed allies fall, and sends your Front units to escort your hero with peel-off decoys while holding outside the allied keep."],
+    ["Betray Base or Betray Hero", "Choose Betray Base on one or both allies (planting at each keep before detonating together, with a dying-hand trigger if slain en route) or Betray Hero on one ally to ambush up close for 50% max HP pure damage and hunt their hero then castle."],
+    ["Spotlight betrayal cinematic", "Replays now pause on betrayal, dim the screen with a spotlight on the Traitor, animate the blade backstab or detonator press, cut to each bombed keep exploding, then return cleanly to normal playback."],
+    ["Pinned Announcements", "Announcements are now pinned above chronological Patch Notes so major notices never scroll down as new patches land."],
+  ] },
   { id: "1.40", size: "large", title: "Week 2: A Battle of Good & Evil", sub: "Placeable base buildings, 4-tier economy, Santa on the Hill, new units, and pari-mutuel betting", items: [
     ["Placeable Barracks, Blacksmith & Shop", "Upgrade Barracks (units), Blacksmith (gear & unit upgrades), and Shop (hero items) across Tiers 1 to 3, place them on your expanded field to barricade paths, and tap any building to open its menu."],
     ["Rebalanced 4-tier economy & new units", "Gold flow and unit prices now scale across four item tiers (grouped by tier in the Shop). Recruit the new Tier 2 Spear Thrower, hire the suicidal Goblin Sapper Squad in the Tavern, and enjoy tougher 380 HP Raiders."],

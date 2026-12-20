@@ -20,8 +20,8 @@ function resolveAlliances(plans, o = {}) {
     if (!o.delayBreak && ((a.breaks || []).includes(y) || (b.breaks || []).includes(x))) { notes.push(`${a.name} and ${b.name} ended their alliance.`); return; }
     if (!canLink(a, b)) { notes.push(feudHit(a, b) && (o.feuds || []).length ? `${a.name} and ${b.name} had to part: there is bad blood between their camps after a betrayal.` : `${a.name} and ${b.name} had to part: at least two sides must stay in the fight.`); return; }
     link(a, b); notes.push(`${a.name} and ${b.name} are still allied.`);
-    if (a.pbetray && a.pbetray[y]) a.betray[y] = a.pbetray[y];
-    if (b.pbetray && b.pbetray[x]) b.betray[x] = b.pbetray[x];
+    if (a.pbetray && a.pbetray[y]) a.betray[y] = normBetrayMode(a.pbetray[y]);
+    if (b.pbetray && b.pbetray[x]) b.betray[x] = normBetrayMode(b.pbetray[x]);
   });
   // live real-time alliance houses formed during today's planning window
   const canLinkAll = extra => {
@@ -51,9 +51,9 @@ function resolveAlliances(plans, o = {}) {
     link(a, b);
     if (mutual) notes.push(`${a.name} and ${b.name} invited each other and ally for free.`);
     else { transfers.push({ from: a.pid, to: b.pid, gold: off.gold || 0 }); notes.push(`${b.name} accepted ${a.name}'s invitation${off.gold ? ` and a dowry of ${off.gold} gold` : ""}. They fight as allies.`); }
-    if (off.rigged) a.betray[b.pid] = "Halfway through the battle"; // rival lords only: they plan to turn on you
-    if (back && back.rigged) b.betray[a.pid] = "Halfway through the battle";
-    if (term && term.mode === "betray") b.betray[a.pid] = term.when || "Halfway through the battle";
+    if (off.rigged) a.betray[b.pid] = "base"; // rival lords only: they plan to turn on you
+    if (back && back.rigged) b.betray[a.pid] = "base";
+    if (term && term.mode === "betray") b.betray[a.pid] = normBetrayMode(term.bmode || term.when) || "base";
   };
   const refuse = ({ a, b }) => notes.push((o.feuds || []).includes([a.pid, b.pid].sort().join("|")) ? `${a.name} and ${b.name} cannot ally again after the betrayal.` : `${a.name} and ${b.name} could not ally: ${o.blocMax ? `an alliance holds at most ${o.blocMax} lords, ` : ""}at least two sides must stay in the fight, and betrayers never rejoin their victims.`);
   const accepted = []; // invitations that were accepted (or mutual), in a fixed order; v2 links them group by group below

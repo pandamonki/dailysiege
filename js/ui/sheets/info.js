@@ -339,7 +339,22 @@ function abilLines(k, r) {
   return lines;
 }
 
+const ANNOUNCEMENTS = [
+  { id: "week2-good-evil", title: "Week 2: A Battle of Good & Evil", date: "18 Dec",
+    body: "Placeable Barracks, Blacksmith, and Shop buildings, Santa on the Hill, pari-mutuel Tavern betting, and the Betrayal overhaul are live for Week 2 testing." },
+];
+
 const PATCHES = [
+  { v: "v1.41: Betrayal overhaul & pinned announcements", date: "20 Dec", size: "large",
+    large: [
+      "Overhauled Betrayal to start immediately at battle start (removing activation conditions), override target orders until betrayed allies fall, escort the hero with Front units that ignore third-party aggro, hold ground outside allied keeps, and peel off attacked units as decoys.",
+      "Added choice of Betray Base (1 or both allies; visits both keeps before detonating together, with a dying-hand remote trigger if killed en route) or Betray Hero (1 ally only; stealth ambush dealing 50% max HP pure damage, then prioritising their hero and castle).",
+      "Upgraded the Betrayal replay cinematic to pause the sim, dim the screen with a spotlight on the Traitor, animate a blade backstab or detonator press, show the betrayal banner, and cut to each bombed base exploding before returning cleanly.",
+      "Pinned Announcements permanently above chronological Patch Notes so major updates stay at the top.",
+    ],
+    small: [
+      "Treachery points now scale at +2 base plus +1 per additional day allied together, applied per betrayed ally.",
+    ] },
   { v: "v1.40.2: Powder Cart HP buff", date: "20 Dec", size: "small",
     small: [
       "Increased Powder Cart base health from 240 to 750 HP to match the Battering Ram.",
@@ -562,7 +577,8 @@ const PATCHES = [
 function patchSheet() {
   const sec = (t, a) => a && a.length ? `<div class="sec"><h3>${t}</h3><ul class="notes">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
   const badge = s => s === "large" ? `<span class="adm-tag host">Major</span>` : s === "small" ? `<span class="adm-tag">Small</span>` : "";
-  return head(null, "Patch notes", "What has changed in Daily Siege") + `<div class="body">${PATCHES.map(p => `<h3>${esc(p.v)} ${badge(p.size)} <small class="muted">· ${esc(p.date)}</small></h3>${sec("Large changes", p.large)}${sec("Small changes & fixes", p.small)}${sec("Bug fixes", p.fixes)}${sec("Balance", p.balance)}${sec("Game changes", p.changes)}`).join("")}
+  const annHTML = ANNOUNCEMENTS.length ? `<div class="ann-pin"><div class="ann-head"><b>Pinned Announcements</b><span class="ann-badge">Pinned</span></div>${ANNOUNCEMENTS.map(a => `<div class="ann-card"><div class="ann-title"><b>${esc(a.title)}</b>${a.date ? ` <small class="muted">· ${esc(a.date)}</small>` : ""}</div>${a.body ? `<p>${esc(a.body)}</p>` : ""}${a.items && a.items.length ? `<ul class="notes">${a.items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</div>`).join("")}</div>` : "";
+  return head(null, "Patch notes", "Announcements and what has changed in Daily Siege") + `<div class="body">${annHTML}${PATCHES.map(p => `<h3>${esc(p.v)} ${badge(p.size)} <small class="muted">· ${esc(p.date)}</small></h3>${sec("Large changes", p.large)}${sec("Small changes & fixes", p.small)}${sec("Bug fixes", p.fixes)}${sec("Balance", p.balance)}${sec("Game changes", p.changes)}`).join("")}
     <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
 }
 

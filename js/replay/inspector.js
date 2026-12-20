@@ -155,8 +155,8 @@ function tickReplay(ms) {
   const dt = Math.min(.1, (ms - lastMs) / 1000 || 0); lastMs = ms;
   if (!replay) return;
   if (replay.reel) { tickReel(dt); return; }
-  if (replay.cine) { // the betrayal cut-away: paused on the hero with the bomb, then the fuse and blast in slow motion
-    if (tickBetrayCine(replay.cine, dt)) { const w = replay.cineWas; replay.cine = null; replay.playing = true; if (!replay.auto && w) flyTo(w.x, w.y, w.z); } // back to the viewer's own camera (or the follow camera)
+  if (replay.cine) { // the betrayal cut-away: paused spotlight on the traitor, blade/detonator animation, then base blast(s)
+    if (tickBetrayCine(replay.cine, dt)) { const w = replay.cineWas; replay.cine = null; replay.playing = true; if (replay.auto) replay.camMode = null; else if (w) flyTo(w.x, w.y, w.z); }
     updateReplayUI(); return; }
   if (replay.playing) {
     const t0 = replay.time;
