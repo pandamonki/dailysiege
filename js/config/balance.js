@@ -18,6 +18,7 @@ const santaNow = () => { try { if (typeof isLive === "function" && isLive() && t
 const DAY_MS = 864e5;
 let SUPPLY_V2_FROM = "2026-11-16"; const supplyV2For = d => String(d) >= SUPPLY_V2_FROM;
 const FIELD_MAX = 6, WAVE_UNLOCK_COSTS = [60, 100, 150];
+const CAPTAIN_HP_MUL = 1.3, CAPTAIN_ATK_MUL = 1.3; // Captain slot: +30% HP and damage, plus 1 item slot
 
 // ---- castle tiers, walls, shop items, hero levelling, gold ----
 const CASTLE_TIERS = [

@@ -1,29 +1,370 @@
 // Drawing the replay: figures, poses, effects
 
-// spirit wolf: a pixel sprite, black body with a glowing rim in the owner's colour
-const WOLF_PX = [
-  "..........#..#....",
-  "..........####....",
-  "...###...#####....",
-  "..######.#o###....",
-  ".##########.######",
-  ".###############.#",
-  "..#############...",
-  "..#.#.......#.#...",
-  "..#.#.......#.#..."], WOLF_LEGS = [["..#.#.......#.#...", "..#.#.......#.#..."], [".#...#.....#...#..", "#...#.......#...#."]];
-function drawWolf(cx, by, color) {
-  const px = Math.max(2, Math.round(ts * .06)), w = WOLF_PX[0].length * px, h = WOLF_PX.length * px, x0 = Math.round(cx - w / 2), y0 = Math.round(by - h - ts * .02);
-  ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.ellipse(cx, by, ts * .3, ts * .08, 0, 0, 7); ctx.fill();
+// Spirit wolf: shaded spectral pixel sprite in the owner's colour with Idle, Run, Leap, and Howl animations.
+// Palette keys: K = dark outline, S = shadow, M = main spectral fur, L = bright highlight, G = glowing core/eye
+const WOLF_FRAMES = {
+  idle: [
+    [
+      ".....................KK..KK.",
+      "....................KMLKKMK.",
+      "...................KLLLLMMLK",
+      "..................KLLLLGLLLK",
+      "....KKK..........KLLLLLLMMMK",
+      "...KMLMK...KKKKKKLLLLLLLMLKK",
+      "..KMLMLMKKKMMLLLLLLLLLLMLK..",
+      ".KMLMLLLLMMMLLLLLLLLLMMMK...",
+      ".KMMLLLLLLLLLLLLLLLLMMK.....",
+      "..KSMMLLLLLLLLLLLLLLMK......",
+      "...KKSMMLLLLLLLLLLMMK.......",
+      ".....KSSMMMLMMMLLMMK........",
+      "......KSMK.KKK.KSMK.........",
+      "......KMK......KMLK.........",
+      ".....KSMK......KMK..........",
+      ".....KMK.......KMK..........",
+      ".....KK........KK...........",
+    ],
+    [
+      ".....................KK..KK.",
+      "....................KMLKKMK.",
+      "...................KLLLLMMLK",
+      "..................KLLLLGLLLK",
+      "...KKK...........KLLLLLLMMMK",
+      "..KMLMK....KKKKKKLLLLLLLMLKK",
+      ".KMLMLMKKKKMMLLLLLLLLLLMLK..",
+      ".KMLMLLLLMMMLLLLLLLLLMMMK...",
+      "..KMMLLLLLLLLLLLLLLLMMK.....",
+      "...KSMMLLLLLLLLLLLLLMK......",
+      "....KKSMMLLLLLLLLLLMMK......",
+      ".....KSSMMMLMMMLLMMK........",
+      "......KSMK.KKK.KSMK.........",
+      "......KMK......KMLK.........",
+      ".....KSMK......KMK..........",
+      ".....KMK.......KMK..........",
+      ".....KK........KK...........",
+    ],
+    [
+      "............................",
+      ".....................KK..KK.",
+      "....................KMLKKMK.",
+      "...................KLLLLMMLK",
+      "....KKK...........KLLLLGLLLK",
+      "...KMLMK...KKKKKKKLLLLLLMMMK",
+      "..KMLMLMKKKMMLLLLLLLLLLLMLKK",
+      ".KMLMLLLLMMMLLLLLLLLLLMLK...",
+      ".KMMLLLLLLLLLLLLLLLLMMK.....",
+      "..KSMMLLLLLLLLLLLLLLMK......",
+      "...KKSMMLLLLLLLLLLMMK.......",
+      ".....KSSMMMLMMMLLMMK........",
+      "......KSMK.KKK.KSMK.........",
+      "......KMK......KMLK.........",
+      ".....KSMK......KMK..........",
+      ".....KMK.......KMK..........",
+      ".....KK........KK...........",
+    ],
+    [
+      ".....................KK..KK.",
+      "....................KMLKKMK.",
+      "...................KLLLLMMLK",
+      "..................KLLLLGLLLK",
+      ".....KKK.........KLLLLLLMMMK",
+      "...KKMLMK..KKKKKKLLLLLLLMLKK",
+      "..KMLMLMKKKMMLLLLLLLLLLMLK..",
+      ".KMLMLLLLMMMLLLLLLLLLMMMK...",
+      ".KMMLLLLLLLLLLLLLLLLMMK.....",
+      "..KSMMLLLLLLLLLLLLLLMK......",
+      "...KKSMMLLLLLLLLLLMMK.......",
+      ".....KSSMMMLMMMLLMMK........",
+      "......KSMK.KKK.KSMK.........",
+      "......KMK......KMLK.........",
+      ".....KSMK......KMK..........",
+      ".....KMK.......KMK..........",
+      ".....KK........KK...........",
+    ],
+  ],
+  run: [
+    [
+      ".....................KK..KK.",
+      "....................KMLKKMK.",
+      "...................KLLLLMMLK",
+      "..................KLLLLGLLLK",
+      "...........KKKKKKKLLLLLLMMMK",
+      "..KKKKK..KKMMLLLLLLLLLLLMLKK",
+      ".KMLMLMKKMMLLLLLLLLLLLLMK...",
+      "KMMLLLLMMMLLLLLLLLLLLMMK....",
+      ".KKSMMLLLLLLLLLLLLLLMK......",
+      "...KKSMMLLLLLLLLLLMMK.......",
+      ".....KSSMMMLLMMMLMMK........",
+      ".....KSMK..KKK..KMLK........",
+      "....KSMK.........KMLK.......",
+      "...KSMK...........KMLK......",
+      "..KMK..............KMK......",
+      "..KK................KK......",
+      "............................",
+    ],
+    [
+      "............................",
+      "......................KK.KK.",
+      ".....................KMLKMK.",
+      "....................KLLLMMLK",
+      "............KKKKKK.KLLLGLLLK",
+      ".KKKKK....KKMMLLLLKLLLLLMMMK",
+      "KMLMLMKKKKMMLLLLLLLLLLLLMLKK",
+      ".KMMLLLLMMMLLLLLLLLLLLLMK...",
+      "..KKSMMLLLLLLLLLLLLLLMMK....",
+      "....KKSMMLLLLLLLLLLLMMK.....",
+      "......KSSMMMLMMMLLMMK.......",
+      ".......KSMK..KKK.KSMK.......",
+      "........KMK.....KMK.........",
+      ".......KSMK....KMK..........",
+      ".......KMK.....KK...........",
+      ".......KK...................",
+      "............................",
+    ],
+    [
+      "......................KK.KK.",
+      ".....................KMLKMK.",
+      "....................KLLLMMLK",
+      "...................KLLLGLLLK",
+      "...........KKKKKK.KLLLLLMMMK",
+      ".KKKKK...KKMMLLLLKLLLLLLMLKK",
+      "KMLMLMKKKMMLLLLLLLLLLLLMK...",
+      ".KMMLLLLMMMLLLLLLLLLLMMK....",
+      "..KKSMMLLLLLLLLLLLLLMK......",
+      "....KKSMMLLLLLLLLLLMK.......",
+      ".....KSSMMMLLMMMLLMK........",
+      "......KMK...KKK..KMK........",
+      ".....KMK..........KMK.......",
+      "....KMK............KMK......",
+      "...KMK..............KK......",
+      "...KK.......................",
+      "............................",
+    ],
+    [
+      ".....................KK..KK.",
+      "....................KMLKKMK.",
+      "...................KLLLLMMLK",
+      "..................KLLLLGLLLK",
+      "..........KKKKKK.KLLLLLLMMMK",
+      "..KKKK..KKMMLLLLKLLLLLLLMLKK",
+      ".KMLMLKKMMLLLLLLLLLLLLLMK...",
+      ".KMMLLLMMMLLLLLLLLLLLLMK....",
+      "..KKSMMLLLLLLLLLLLLLLMK.....",
+      "....KSSMMLLLLLLLLLLMMK......",
+      ".....KSSMMMLMMMLLMMK........",
+      "......KSMK.KKK.KSMK.........",
+      ".......KMK....KSMK..........",
+      "......KMK......KMK..........",
+      "......KK........KK..........",
+      "............................",
+      "............................",
+    ],
+  ],
+  leap: [
+    [
+      "............................",
+      "......................KK.KK.",
+      ".....................KMLKMK.",
+      "....................KLLLMMLK",
+      "...........KKKKKK..KLLLGLLLK",
+      "..KKKK...KKMMLLLLKKLLLLLMMMK",
+      ".KMLMLKKKMMLLLLLLLLLLLLLMLKK",
+      ".KMMLLLLMMMLLLLLLLLLLLLMK...",
+      "..KKSMMLLLLLLLLLLLLLLMMK....",
+      "....KSSMMLLLLLLLLLLMMK......",
+      ".....KSSMMMLMMMLLMMK........",
+      "....KSMK...KKK...KMLK.......",
+      "...KMK............KMLK......",
+      "..KMK..............KMLK.....",
+      ".KMK................KMK.....",
+      ".KK..................KK.....",
+      "............................",
+    ],
+    [
+      "......................KK.KK.",
+      ".....................KMLKMK.",
+      "....................KLLLMMLK",
+      "...................KLLLGLLLK",
+      "..........KKKKKK..KLLLLLMMMK",
+      ".KKKK...KKMMLLLLKKLLLLLLMLKK",
+      "KMLMLKKKMMLLLLLLLLLLLLLMK...",
+      ".KMMLLLMMMLLLLLLLLLLLLMK....",
+      "..KKSMMLLLLLLLLLLLLLLMK.....",
+      "...KSMMLLLLLLLLLLLLMMK......",
+      "..KSMK.KKMMMLLMMMLMK........",
+      ".KMK.....KKK....KMLK........",
+      "KMK..............KMLK.......",
+      "KK................KMLK......",
+      "...................KMK......",
+      "....................KK......",
+      "............................",
+    ],
+    [
+      ".......................KK.KK",
+      "......................KMLKMK",
+      ".....................KLLLMML",
+      "..........KKKKKK....KLLLGLLL",
+      ".KKKK...KKMMLLLLKK.KLLLLLMMM",
+      "KMLMLKKKMMLLLLLLLLKLLLLLLMLK",
+      ".KMMLLLMMMLLLLLLLLLLLLLLMK..",
+      "..KKSMMLLLLLLLLLLLLLLLLMK...",
+      "...KSMMLLLLLLLLLLLLLLMMK....",
+      "..KSMK..KKMMMLLMMMLMMK......",
+      ".KMK......KKK.....KMLK......",
+      "KMK................KMLK.....",
+      "KK..................KMK.....",
+      ".....................KK.....",
+      "............................",
+      "............................",
+      "............................",
+    ],
+  ],
+  howl: [
+    [
+      ".....................KK.....",
+      "....................KMLK....",
+      "...................KLLMLK...",
+      "..................KLLGLLK...",
+      "....KKK..........KLLLLMMK...",
+      "...KMLMK...KKKKKKLLLLLLMK...",
+      "..KMLMLMKKKMMLLLLLLLLLMK....",
+      ".KMLMLLLLMMMLLLLLLLLLMMK....",
+      ".KMMLLLLLLLLLLLLLLLLMMK.....",
+      "..KSMMLLLLLLLLLLLLLLMK......",
+      "...KKSMMLLLLLLLLLLMMK.......",
+      ".....KSSMMMLMMMLLMMK........",
+      "......KSMK.KKK.KSMK.........",
+      "......KMK......KMLK.........",
+      ".....KSMK......KMK..........",
+      ".....KMK.......KMK..........",
+      ".....KK........KK...........",
+    ],
+    [
+      ".....................KK.....",
+      "....................KMLK....",
+      "...................KLLMKK...",
+      "..................KLLGLLK...",
+      "...KKK...........KLLLLMMK...",
+      "..KMLMK....KKKKKKLLLLLLMK...",
+      ".KMLMLMKKKKMMLLLLLLLLLMK....",
+      ".KMLMLLLLMMMLLLLLLLLLMMK....",
+      "..KMMLLLLLLLLLLLLLLLMMK.....",
+      "...KSMMLLLLLLLLLLLLLMK......",
+      "....KKSMMLLLLLLLLLLMMK......",
+      ".....KSSMMMLMMMLLMMK........",
+      "......KSMK.KKK.KSMK.........",
+      "......KMK......KMLK.........",
+      ".....KSMK......KMK..........",
+      ".....KMK.......KMK..........",
+      ".....KK........KK...........",
+    ],
+  ],
+};
+const WOLF_CACHE = new Map();
+function wolfPalette(color) {
+  const c = String(color || "#66d8ff").replace("#", "");
+  const r = parseInt(c.slice(0, 2), 16) || 100, g = parseInt(c.slice(2, 4), 16) || 190, b = parseInt(c.slice(4, 6), 16) || 240;
+  const mix = (tr, tg, tb, f) => `rgb(${Math.round(r * (1 - f) + tr * f)},${Math.round(g * (1 - f) + tg * f)},${Math.round(b * (1 - f) + tb * f)})`;
+  return {
+    K: mix(10, 14, 24, .78),      // dark spectral outline
+    S: mix(18, 24, 42, .42),      // deep shaded fur
+    M: mix(255, 255, 255, .28),   // vibrant spectral body
+    L: mix(255, 255, 255, .66),   // luminous highlight
+    G: mix(255, 255, 255, .92),   // glowing eye & bright core
+  };
+}
+function wolfSprite(color, anim, idx) {
+  const key = `${color}|${anim}|${idx}`;
+  if (WOLF_CACHE.has(key)) return WOLF_CACHE.get(key);
+  const grid = WOLF_FRAMES[anim][idx], pal = wolfPalette(color);
+  const cv = document.createElement("canvas");
+  cv.width = grid[0].length; cv.height = grid.length;
+  const c = cv.getContext("2d");
+  for (let r = 0; r < grid.length; r++) {
+    const row = grid[r];
+    for (let x = 0; x < row.length; x++) {
+      const ch = row[x];
+      if (ch === ".") continue;
+      c.fillStyle = pal[ch] || pal.M;
+      c.fillRect(x, r, 1, 1);
+    }
+  }
+  WOLF_CACHE.set(key, cv);
+  return cv;
+}
+function drawWolf(cx, by, color, pose, m, time) {
+  const tm = time != null ? time : ((replay && replay.time) || 0);
+  const age = m && m.born != null ? Math.max(0, tm - m.born) : 99;
+  const flip = !!(pose && pose.flip);
+  const lunging = !!(pose && (pose.lunge > .08 || pose.flash));
+  const moving = !!(pose && pose.walk);
+  const howling = age < 1.1 && !lunging;
+  const anim = howling ? "howl" : lunging ? "leap" : moving ? "run" : "idle";
+  const frames = WOLF_FRAMES[anim];
+  const fps = anim === "run" ? 10 : anim === "leap" ? 8 : anim === "howl" ? 4 : 4;
+  const idx = Math.floor(tm * fps + (cx * .03)) % frames.length;
+  const sprCv = wolfSprite(color, anim, idx);
+  const scale = Math.max(1.5, ts * .042);
+  const w = sprCv.width * scale, h = sprCv.height * scale;
+  const bob = anim === "leap" ? -Math.sin(Math.min(1, (pose?.lunge || .5)) * Math.PI) * ts * .16 : anim === "run" ? (idx % 2 ? -scale * .9 : 0) : 0;
+  const y0 = Math.round(by - h - ts * .01 + bob);
+  // Ground shadow
+  ctx.fillStyle = "rgba(0,0,0,.32)";
+  ctx.beginPath(); ctx.ellipse(cx, by, ts * (anim === "leap" ? .24 : .34), ts * .085, 0, 0, 7); ctx.fill();
+  // Soft spectral aura glow in player's colour
   ctx.save(); ctx.globalCompositeOperation = "lighter";
-  const g = ctx.createRadialGradient(cx, y0 + h / 2, 0, cx, y0 + h / 2, w * .75); g.addColorStop(0, hexA(color, .55)); g.addColorStop(1, hexA(color, 0));
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, y0 + h / 2, w * .75, 0, 7); ctx.fill(); ctx.restore();
-  const fr = Math.floor(((replay && replay.time) || 0) * 7 + cx * .05) & 1, G = WOLF_PX.slice(0, 7).concat(WOLF_LEGS[fr]), bob = fr ? 0 : px * .5; // two-frame trot
-  const cell = (r, c) => G[r] && G[r][c] && G[r][c] !== ".";
-  for (let i = 0; i < 4; i++) { const ph = (((replay && replay.time) || 0) * 1.3 + i * .25 + cx * .01) % 1; ctx.fillStyle = hexA(color, .7 * (1 - ph)); ctx.fillRect(Math.round(x0 + px * (4 + i * 3.2)), Math.round(y0 - ph * ts * .5), px, px); } // spirit wisps
-  G.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === ".") return;
-    const edge = !cell(r - 1, c) || !cell(r + 1, c) || !cell(r, c - 1) || !cell(r, c + 1);
-    ctx.fillStyle = ch === "o" ? color : edge ? hexA(color, .85) : "#0b0a0e"; ctx.fillRect(x0 + c * px, y0 + r * px - bob, px, px); }));
+  const g = ctx.createRadialGradient(cx, y0 + h * .52, 0, cx, y0 + h * .52, w * .68);
+  g.addColorStop(0, hexA(color, .52)); g.addColorStop(.55, hexA(color, .2)); g.addColorStop(1, hexA(color, 0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, y0 + h * .52, w * .68, 0, 7); ctx.fill();
+  ctx.restore();
+  // Trailing dark & luminous spectral wisps (like the reference sheet)
+  const dir = flip ? -1 : 1;
+  ctx.save();
+  for (let i = 0; i < 5; i++) {
+    const ph = (tm * (anim === "run" ? 2.0 : 1.1) + i * .21 + (cx * .007)) % 1;
+    const wx = cx + dir * ((-.22 + i * .12) * w - ph * ts * (anim === "run" ? .36 : .14));
+    const wy = y0 + h * (.22 + (i % 3) * .12) - ph * ts * .28 + Math.sin(ph * 6 + i) * scale * .9;
+    const sz = Math.max(1.5, scale * (1.2 - ph * .7));
+    ctx.fillStyle = i % 2 ? hexA(color, .65 * (1 - ph)) : `rgba(18,22,34,${(.5 * (1 - ph)).toFixed(2)})`;
+    ctx.fillRect(Math.round(wx), Math.round(wy), Math.round(sz * 1.4), Math.round(sz));
+  }
+  if (anim === "run") { // subtle spectral paw-dust sparks
+    for (let i = 0; i < 3; i++) {
+      const ph = (tm * 2.6 + i * .33) % 1;
+      ctx.fillStyle = hexA(color, .55 * (1 - ph));
+      ctx.fillRect(Math.round(cx - dir * (w * .15 + ph * ts * .3)), Math.round(by - ph * ts * .14), Math.max(1.5, scale), Math.max(1.5, scale * .8));
+    }
+  }
+  ctx.restore();
+  // Pixel-art wolf sprite
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(Math.round(cx), Math.round(y0 + h));
+  if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(sprCv, -w / 2, -h, w, h);
+  // Howl soundwave arcs above snout
+  if (howling) {
+    const sx = w * .34, sy = -h * .92;
+    ctx.strokeStyle = hexA(color, .75); ctx.lineWidth = Math.max(1.2, scale * .55);
+    for (let k = 0; k < 2; k++) {
+      const r = ts * (.12 + k * .09 + ((tm * 1.8) % .1));
+      ctx.beginPath(); ctx.arc(sx, sy, r, -1.1, -.1); ctx.stroke();
+    }
+  }
+  ctx.restore();
   return y0 - ts * .05;
+}
+function captainTag(cx, yb, t) {
+  const r = ts * .13, y = yb - r * 1.15 + Math.sin(t * 3.5) * ts * .025;
+  ctx.save();
+  ctx.fillStyle = "#ffd34d"; ctx.strokeStyle = "#3a2206"; ctx.lineWidth = Math.max(1.2, ts * .035);
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? r * .46 : r;
+    const px = cx + Math.cos(a) * rad, py = y + Math.sin(a) * rad;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
 }
 // Both spells can land almost on top of one another. Move just the Titan's
 // artwork and tap target aside, leaving all combat positions and ranges intact.
@@ -214,7 +555,7 @@ function drawReplay(t) {
       const cx = x * ts, by = (y + .45) * ts;
       ctx.save(); if (fl & 8) ctx.globalAlpha = .35;
       let top;
-      if (m.kind === "summon") top = drawWolf(cx, by, color);
+      if (m.kind === "summon") top = drawWolf(cx, by, color, pose, m, time);
       else if (m.kind === "totem") top = drawTotem(cx, by, color, m, time, pulses.get(k));
       else {
         if (fl & 256) { // Divine Rapier bearer: radiant golden beam of light from above
@@ -235,18 +576,19 @@ function drawReplay(t) {
         } else { // soldiers: a ring in the army's colour on the ground, so rival armies stay apart in a crowd
           ctx.fillStyle = hexA(color, .28); ctx.strokeStyle = hexA(color, .95); ctx.lineWidth = Math.max(1.5, ts * .07); ctx.beginPath(); ctx.ellipse(cx, by - ts * .03, ts * .3, ts * .11, 0, 0, 7); ctx.fill(); ctx.stroke();
         }
-        if (m.champ && m.items) { drawHeroAuras(ctx, cx, by, ts, t, m.items, k); drawHeroOrbs(ctx, cx, by, ts, t, m.items, k, true); }
+        if ((m.champ || m.captain) && m.items) { drawHeroAuras(ctx, cx, by, ts, t, m.items, k); drawHeroOrbs(ctx, cx, by, ts, t, m.items, k, true); }
         if (fl & 4) glow(cx, by - ts * .5, ts * .7, ts * .8, "#ffe082", .7);
         if (pose.flash) glow(cx, by - ts * .5, ts * .6, ts * .7, pose.flash, .6);
-        top = drawSprite(m.key, color, cx, by, (m.kind === "boss" ? 1.25 : m.champ ? 1.15 : .95) * (m.champ ? avatarScale(k, time) : 1), m.champ ? Object.assign({}, pose, { aura: color }) : m.merc ? Object.assign({}, pose, { aura: "#ffd24a" }) : pose);
+        top = drawSprite(m.key, color, cx, by, (m.kind === "boss" ? 1.25 : m.champ ? 1.15 : m.captain ? 1.05 : .95) * (m.champ ? avatarScale(k, time) : 1), m.champ ? Object.assign({}, pose, { aura: color }) : (m.merc || m.captain) ? Object.assign({}, pose, { aura: "#ffd24a" }) : pose);
       }
-      if (m.champ && m.items) drawHeroOrbs(ctx, cx, by, ts, t, m.items, k, false);
+      if ((m.champ || m.captain) && m.items) drawHeroOrbs(ctx, cx, by, ts, t, m.items, k, false);
       if (fl & 16) { ctx.fillStyle = "rgba(140,200,255,.35)"; ctx.beginPath(); ctx.ellipse(cx, by - ts * .4, ts * .3, ts * .45, 0, 0, 7); ctx.fill(); }
       if (fl & 64) { ctx.strokeStyle = "rgba(190,225,255,.95)"; ctx.fillStyle = "rgba(150,200,255,.22)"; ctx.lineWidth = ts * .05; ctx.beginPath(); ctx.ellipse(cx, by - ts * .42, ts * .4, ts * .52, 0, 0, 7); ctx.fill(); ctx.stroke(); } // a shield from a skill
       if (fl & 32) { ctx.strokeStyle = "rgba(127,178,255,.9)"; ctx.lineWidth = ts * .05; ctx.beginPath(); ctx.arc(cx, by - ts * .45, ts * .42, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
       const yb = hpBar(cx, top, Math.max(0, Math.min(1, frac)), fr);
       if (m.champ) drawTeamCrest(R, m.pid, cx, yb - ts * .33 - ts * .26, ts * .44, time);
       if (m.merc) mercTag(cx, yb - ts * .03, t); // a gold coin floating over the head, so hired swords never pass for heroes
+      if (m.captain) captainTag(cx, yb - ts * .03, t); // golden star over the Captain
       if (m.champ) nameTag(cx, yb - ts * .02, R.names[m.pid], color, (m.lvl || 1) + ((atkIndex(), replay.lvlEv.get(k)) || []).filter(e => e.t <= time).length);
       if (m.kind === "boss") nameTag(cx, yb - ts * .02, "Santa", color, null);
       if (replay.sel === k) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .07; ctx.beginPath(); ctx.ellipse(cx, by - ts * .05, ts * .44, ts * .17, 0, 0, 7); ctx.stroke(); }
@@ -310,9 +652,9 @@ function drawDeath(m, k, color, dv, age, t) {
   }
   if (m.kind === "summon" || m.kind === "totem") {
     const p = cl(age / L); ctx.globalAlpha = 1 - p; ctx.translate(cx, by); ctx.scale(1 - .25 * p, 1 - .5 * p); ctx.translate(-cx, -by);
-    if (m.kind === "summon") drawWolf(cx, by, color); else drawTotem(cx, by, color, m, dv.t);
+    if (m.kind === "summon") drawWolf(cx, by, color, null, m, dv.t); else drawTotem(cx, by, color, m, dv.t);
     ctx.restore(); ctx.save();
-    for (let i = 0; i < 6; i++) { const ph = cl((age - i * .05) / .7); if (ph <= 0 || ph >= 1) continue; ctx.fillStyle = hexA(m.kind === "summon" ? "#bfe3ff" : "#9cf09c", .8 * (1 - ph)); ctx.fillRect(cx + (rnd(i) - .5) * ts * .5 + Math.sin(ph * 6 + i) * ts * .05, by - ts * (.2 + ph * .8), ts * .06, ts * .06); }
+    for (let i = 0; i < 6; i++) { const ph = cl((age - i * .05) / .7); if (ph <= 0 || ph >= 1) continue; ctx.fillStyle = hexA(m.kind === "summon" ? color : "#9cf09c", .8 * (1 - ph)); ctx.fillRect(cx + (rnd(i) - .5) * ts * .5 + Math.sin(ph * 6 + i) * ts * .05, by - ts * (.2 + ph * .8), ts * .06, ts * .06); }
     ctx.restore(); return;
   }
   if (m.key === "cart") { // the blast has already gone off: scorch, smoke and flung splinters

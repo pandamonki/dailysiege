@@ -156,12 +156,13 @@ practice games always stamp all of them (`js/sim/plans.js`).
   is out of date.)
 - In **Deploy**, open one wave at a time. Swipe to scroll, hold and drag, or select a soldier and then a destination
   on the field, in reserve or in an unlocked wave. Selecting an occupied place previews both names. Confirm **Swap
-  soldiers** to exchange them. Field positions and guard assignments stay with their places. Illegal moves change
+  soldiers** to exchange them. Field positions stay with their places. Illegal moves change
   neither soldier. **More** opens upgrades and the sale or refund action.
-- Guard tiles defend automatically. **Assign guard** can also keep one non-engine soldier on a Front tile at home.
-  That starred guard still uses one field place. **Move to Front** previews a free Front tile or clears the special
-  assignment if already there. If no tile is free, swap with a Front soldier. Sealed deployments are read-only
-  until you choose **Draft new orders**.
+- **Captain slot:** In **Deploy**, you can promote one non-engine field soldier to **Captain**. The Captain receives
+  **+30% max health and +30% attack damage** (`CAPTAIN_HP_MUL`, `CAPTAIN_ATK_MUL` in `js/config/balance.js`) and has
+  **one item slot** that can hold any shop item except Divine Rapier (same-day purchases refund in full; older items
+  sell for 50%). Guard tiles still defend automatically, and **Move to Front** previews a free Front tile. Sealed
+  deployments are read-only until you choose **Draft new orders**.
 - A Cleric has no attack: its stat shows how much it heals each pulse. Types: Footman, Bowman, Cleric, Raider, Knight, Battle Mage, Dwarven Sniper, and the siege engines Battering Ram,
   Powder Cart and Catapult (`js/config/units.js`). Mercenary groups can be hired by sealed bid from day 4.
 
@@ -432,7 +433,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - In the replay each castle shows one bar per unlocked wave: bright yellow when ready, dim amber while waiting out the gap since
   the last wave, dark grey once gone. A small stopwatch beside them drains over the wait; it turns red when an emergency
   wave is due and will rush out as soon as the wait ends.
-- The assigned guard has normal stats. Every castle also keeps its free guard.
+- Every castle keeps its free guard. A Captain receives +30% max health and attack damage and carries its equipped item into battle.
 - The top soldier count includes field, reserve and purchased wave soldiers. Capacity is six plus three per unlocked wave.
 - A lord is knocked out when their castle falls; their army fights on without a base.
 - **Sudden death** at 5 minutes (`SD_AT = 300`), capped at 2 minutes (`SD_LEN = 120`), if more than one side is left:

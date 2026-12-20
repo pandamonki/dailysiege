@@ -144,7 +144,7 @@ const A = {
   },
   usellask: id => { if (armyLocked() || !findUnit(id)) return; sheet = { type: "sellunit", id, prev: sheet && sheet.type !== "sellunit" ? sheet : null }; },
   usellno: () => { sheet = (sheet && sheet.prev) || null; },
-  usell: id => { const u = findUnit(id); if (armyLocked() || !u) return; const full = isSameDayUnit(u), price = unitSellPrice(u); S.sells = (S.sells || 0) + 1; const k = placedAt(id); if (k) delete S.place[k]; unGarrison(id); if (S.uorders) delete S.uorders[id]; S.owned = S.owned.filter(x => x.id !== id); S.gold += price; const prev = sheet && sheet.prev; sheet = prev && prev.type === "castle" ? prev : (sheet && sheet.type === "castle" ? sheet : null); if (sheet && sheet.tsel === id) sheet.tsel = null; if (psel && psel.t === "unit" && psel.id === id) psel = null; toast(`${UNITS[u.type].name} ${full ? "refunded" : "sold"} for ${price}g.`); },
+  usell: id => { const u = findUnit(id); if (armyLocked() || !u) return; const full = isSameDayUnit(u), price = unitSellPrice(u); S.sells = (S.sells || 0) + 1; const k = placedAt(id); if (k) delete S.place[k]; unGarrison(id); if (S.uorders) delete S.uorders[id]; if (S.captain === id) S.captain = null; S.owned = S.owned.filter(x => x.id !== id); S.gold += price; const prev = sheet && sheet.prev; sheet = prev && prev.type === "castle" ? prev : (sheet && sheet.type === "castle" ? sheet : null); if (sheet && sheet.tsel === id) sheet.tsel = null; if (psel && psel.t === "unit" && psel.id === id) psel = null; toast(`${UNITS[u.type].name} ${full ? "refunded" : "sold"} for ${price}g.`); },
   resetplanask: () => {
     if (!S || S.locked || !hasPlanChanges()) return;
     sheet = { type: "resetplan", start: S.daySnap };
@@ -230,7 +230,7 @@ const A = {
         Object.values(LASTP.mercs).forEach(h => { if (h.pid === "you") S.gold -= h.gold; });
       }
     }
-    S.ultArm = false; S.bless = null; S.contract = null; S.bids = {}; S.itemBought = {}; S.gain = S.gold - startingGold;
+    S.ultArm = false; S.bless = null; S.contract = null; S.bids = {}; S.itemBought = {}; S.captainItemBought = null; S.gain = S.gold - startingGold;
     { const mg = lvlV2Now() ? MIN_GAIN_V2 : MIN_GAIN, g = LASTP && LASTP.gain && LASTP.gain.you != null ? LASTP.gain.you : mg; S.lvl = Math.min(Math.max(MAX_HERO_LVL, heroMaxLvl(heroV3Now(), lvlV2Now())), (S.lvl || DAY) + Math.max(mg, g)); S.xp = (LASTP && LASTP.xp && LASTP.xp.you) || 0; } DAY++; pickReset(); S.locked = false; S.phase = "muster"; S.offers = Object.fromEntries(Object.entries(S.offers || {}).filter(([, o]) => o.day === DAY - 1)); S.replies = {}; S.owned.forEach(u => { u.hp = 1; });
     S.owned.forEach(u => { if (UNITS[u.type].cool) { if (placedAt(u.id)) { u.cool = UNITS[u.type].cool; delete S.place[placedAt(u.id)]; } else u.cool = Math.max(0, (u.cool || 0) - 1); } });
     LASTP = null;

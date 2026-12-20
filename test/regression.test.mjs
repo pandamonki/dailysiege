@@ -955,3 +955,34 @@ test("edge #30: map placement sanitization strips out-of-zone pieces, deduplicat
   assert.equal(out.u2Count, 1, "duplicate placement of same unit must be deduplicated");
   assert.equal(out.heroRestored, true, "missing hero must be restored automatically");
 });
+
+test("regression #31 (v1.48): Captain slot grants +30% HP/ATK and equips one item in battle; siege engines excluded", () => {
+  const basePlan = (pid, castle, piece) => ({
+    pid, name: pid, color: "#2f5fa8", cls: "warrior", castle,
+    ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+    level: 1, items: [], castleTier: 1, stance: "aggressive", prio: ["Nearest enemy"], rules: [],
+    pieces: [{ kind: "champ", r: castle[0] - 1, c: castle[1] }, piece],
+    targets: [], pacts: [], hostile: [], itemV5: true, itemV6: true, tuneV1: true, zoneV1: true, ordV2: true,
+  });
+  const res = sim.run(`runBattle(${JSON.stringify([
+    basePlan("a", [18, 10], { kind: "unit", id: "u1", type: "footman", hp: 1, r: 16, c: 10, captain: true, item: "gauntlets" }),
+    basePlan("b", [2, 10], { kind: "unit", id: "u2", type: "footman", hp: 1, r: 4, c: 10 }),
+  ])}, 101, { N: 22, fast: false, dayNo: 1 })`);
+  const cap = res.meta.find(m => m.pid === "a" && m.kind === "unit" && m.key === "footman");
+  const reg = res.meta.find(m => m.pid === "b" && m.kind === "unit" && m.key === "footman");
+  assert.ok(cap && reg, "both footmen should spawn");
+  assert.equal(cap.captain, true, "promoted footman should be marked as captain");
+  assert.equal(reg.captain, false, "normal footman should not be marked as captain");
+  assert.equal(Math.round(cap.maxhp), Math.round(reg.maxhp * 1.3), "captain should have +30% max HP");
+  assert.ok(cap.atk > reg.atk * 1.3 + 10, `captain with Gauntlets (${cap.atk}) should exceed +30% base ATK (${reg.atk * 1.3})`);
+  assert.deepEqual([...cap.items], ["gauntlets"], "captain should carry its equipped item");
+
+  const engRes = sim.run(`runBattle(${JSON.stringify([
+    basePlan("a", [18, 10], { kind: "unit", id: "u1", type: "ram", hp: 1, r: 16, c: 10, captain: true, item: "gauntlets" }),
+    basePlan("b", [2, 10], { kind: "unit", id: "u2", type: "ram", hp: 1, r: 4, c: 10 }),
+  ])}, 102, { N: 22, fast: false, dayNo: 1 })`);
+  const ramA = engRes.meta.find(m => m.pid === "a" && m.key === "ram");
+  const ramB = engRes.meta.find(m => m.pid === "b" && m.key === "ram");
+  assert.equal(ramA.captain, false, "siege engines must not receive captain status");
+  assert.equal(ramA.maxhp, ramB.maxhp, "siege engines must not receive captain HP bonus");
+});
