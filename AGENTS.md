@@ -37,9 +37,11 @@ GitHub Actions minutes are limited (2,000 a month on the free plan), and every p
 
 - **`docs/game-rules.md` is the source of truth for how the game works now.** Read it before describing or changing a rule, and check the code when in doubt. Update `docs/game-rules.md` and any affected in-game help text in `js/ui/help.js` in the same PR as any rule or feature change.
 - **Keep regression checks growing:** add a real behavioural test to `test/regression.test.mjs`, `test/invariants.test.mjs`, `tools/walkthrough.mjs`, or `emulator-tests/rules.spec.mjs` when a rule or feature lands. Pull request CI is path-aware so UI tweaks validate quickly, while the full cross-cutting deep audit (200-battle anomaly audit, 3-engine browser self-test, mobile layout/perf check, and 7-day emulator war) runs automatically in `.github/workflows/nightly.yml`.
-- **Mandatory patch notes (`js/ui/sheets/news.js`, `js/ui/sheets/info.js`):** every deployed change must include patch notes, separated into **Large changes** and **Small changes**.
-  - **Large changes** (`size: "large"`): add an entry at the top of `RELEASES` in `js/ui/sheets/news.js` (triggers the What's New popup on next login; new `id`, `size: "large"`, `title`, `sub`, and 2 to 5 short `[headline, one sentence]` items with no emoji) AND add a matching entry at the top of `PATCHES` in `js/ui/sheets/info.js` with `large` (and `small`, if any) arrays.
-  - **Small changes** (`size: "small"`): add an entry at the top of `PATCHES` in `js/ui/sheets/info.js` with `size: "small"` and `small` items only — do **not** add to `RELEASES` so small changes appear in the changelog without triggering a login popup.
+- **Patch notes (`js/ui/sheets/news.js`, `js/ui/sheets/info.js`):** keep patch notes grouped, concise, and easy for players to read:
+  - **Group related changes into a single entry:** instead of stacking separate `vX.Y.1`, `vX.Y.2`, `vX.Y.3` entries for follow-up tweaks to the same feature or unit (e.g. multiple siege-cart or betrayal iterations), update and consolidate them into one clean player-facing entry.
+  - **Skip minor/internal tweaks:** do not clutter patch notes with trivial polish, internal refactors, or micro-fixes that players don't need to read about.
+  - **Large changes** (`size: "large"`): add/update an entry at the top of `RELEASES` in `js/ui/sheets/news.js` (triggers the What's New popup on next login; `id`, `size: "large"`, `title`, `sub`, and 2 to 4 short `[headline, one sentence]` items with no emoji) AND a matching grouped entry at the top of `PATCHES` in `js/ui/sheets/info.js`.
+  - **Small changes** (`size: "small"`): add/update a single grouped entry at the top of `PATCHES` in `js/ui/sheets/info.js` — do **not** add to `RELEASES` so small changes appear in the changelog without triggering a login popup.
 
 ## Technical guardrails
 

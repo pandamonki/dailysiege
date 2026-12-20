@@ -414,33 +414,12 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v1.47.4 · Traitor badge, cast-out alliances & bomb fuse FX", date: "2026-12-21", size: "small",
-    small: [
-      "Once a betrayal fires, all non-Guard units prioritise the betrayed Castle (Base betrayal) or betrayed Hero then Castle (Hero betrayal), staying on target even if your own castle is attacked.",
-      "Revealing a betrayal now casts only the traitor out of the alliance while the remaining two allies stay allied (allowing secondary betrayals); a cast-out traitor cannot be betrayed unless a bomb was already planted at their base.",
-      "Added a post-match \"Branded a Traitor\" stamp animation and a war-long crimson TRAITOR badge (shown alongside King and Bronson).",
-      "Upgraded the betrayal bomb detonation fuse with a pulsing circular warning ring, contracting target ring, and sparks matching the Powder Cart style.",
-    ] },
-  { v: "v1.47.3 · Betrayal replay timeline & hero positioning", date: "2026-12-21", size: "small",
-    small: [
-      "Hero betrayal now positions the traitor directly behind the victim from the start of the betrayal animation, dropping the victim's health bar at the exact moment of the red slash.",
-      "Betrayal animations are now baked into the replay timeline so they can be scrubbed frame-by-frame and rewatched every time you replay a battle.",
-    ] },
-  { v: "v1.47.2 · Powder Cart blast radius", date: "2026-12-21", size: "small",
-    small: [
-      "Powder Cart blast radius is now 1.5 tiles (covering 1 tile around the cart) with a matching pulsing detonation ring, so carts destroyed outside a wall can no longer blast a castle behind it.",
-    ] },
-  { v: "v1.47.1 · Betrayal bomb pure damage & close escort", date: "2026-12-21", size: "small",
-    small: [
-      "Betrayal bombs now deal exact 50% castle max HP pure damage, bypassing castle armour.",
-      "Escort units now accompany the traitor hero right next to the allied castle (still peeling off if attacked) so they are immediately in position to finish the keep after detonation.",
-    ] },
-  { v: "v1.47 · Betrayal overhaul & fire pillar explosions", date: "2026-12-21", size: "large",
+  { v: "v1.47 · Betrayal Overhaul & Powder Cart", date: "2026-12-21", size: "large",
     large: [
-      "Overhauled Betrayal to start immediately at battle start (no activation conditions), override target orders until betrayed allies fall, escort the hero with Front units that ignore third-party aggro, hold ground outside allied keeps, and peel off attacked units as decoys.",
-      "Streamlined the Alliance menu into Leave alliance vs Betray alliance, with choice of Betray Base (1 or both allies; visits both keeps before detonating together, with a dying-hand remote trigger if slain en route) or Betray Hero (1 ally only; stands behind the victim for a sudden red slash dealing 50% max HP pure damage, then hunts their hero and castle).",
-      "Added custom betrayal taunts per target (defaulting to \"Omae wa mou shindeiru\") shown during the dimmed spotlight betrayal cinematic, plus a camera lock that stays on the betrayal fight until you retap Hero or Keep.",
-      "Upgraded bomb, Powder Cart, and Goblin Sapper explosions to an animated pixel-art pillar of fire, and restyled active green buttons with an ornate emerald finish.",
+      "Betrayal now starts immediately at battle start (no trigger conditions), locks your first target slot (or first two when betraying both allies) until betrayed allies fall, and sends your Front army alongside your hero with peel-off decoys.",
+      "Streamlined Alliances into Leave alliance vs Betray alliance: choose Betray Base (1 or both allies, exact 50% castle max HP pure damage) or Betray Hero (1 ally only, exact 50% hero max HP pure damage, then hunts their hero and castle).",
+      "Once revealed, only the traitor is cast out of the alliance while the remaining two stay allied, and betrayers wear a crimson TRAITOR badge for the rest of the war.",
+      "Powder Cart blast radius is now 1.5 tiles with a pulsing detonation warning ring, so carts destroyed outside a wall can no longer blast a castle behind it.",
     ] },
   { v: "v1.46.1 · Defences, taunts and totems", date: "2026-12-20", size: "small",
     small: [

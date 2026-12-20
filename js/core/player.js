@@ -413,6 +413,7 @@ const allyShielded = id => !pactsEndToday() && (carriedPartners().includes(id) ?
 // Betrayal plan: immediate from t = 0. Base betrayal can target 1 or both allies; Hero betrayal can target only 1 ally (and locks out betraying a second ally).
 const betrayHeroTarget = () => carriedPartners().find(id => (S.pactAct || {})[id] === "betray" && (S.pactMode || {})[id] === "hero") || null;
 const betrayAllBasesOn = () => { const ids = carriedPartners(); return ids.length >= 2 && !pactsEndToday() && ids.every(id => (S.pactAct || {})[id] === "betray" && ((S.pactMode || {})[id] || "base") === "base"); };
+const betrayLockedTargets = () => { if (pactsEndToday() || !Object.values(S.pactAct || {}).includes("betray")) return []; return Object.keys(pactPlan().pbetray || {}); };
 function pactPlan() { // what I've decided about each carried alliance: keep, disband/break, or betray ("base" | "hero") + optional custom taunt
   const ids = carriedPartners(), pbetray = {}, pbetrayTaunt = {};
   if (ids.some(id => (S.pactAct || {})[id] === "break")) return { breaks: ids, pbetray };

@@ -349,10 +349,12 @@ test("pactPlan enforces max 1 hero betrayal and locks out betraying a second all
 
   const planHero = JSON.parse(vm.runInContext("JSON.stringify(pactPlan())", ctx));
   assert.deepEqual(planHero.pbetray, { p1: "hero" }, "hero betrayal locks out betraying the 2nd ally");
+  assert.deepEqual(JSON.parse(vm.runInContext("JSON.stringify(betrayLockedTargets())", ctx)), ["p1"], "1 locked target slot for hero betrayal");
 
   vm.runInContext(`S.pactMode = { p1: "base", p2: "base" };`, ctx);
   const planBases = JSON.parse(vm.runInContext("JSON.stringify(pactPlan())", ctx));
   assert.deepEqual(planBases.pbetray, { p1: "base", p2: "base" }, "base betrayal allows both allies");
+  assert.deepEqual(JSON.parse(vm.runInContext("JSON.stringify(betrayLockedTargets())", ctx)), ["p1", "p2"], "2 locked target slots when betraying both allies");
 
   // Custom betrayal taunt per target
   vm.runInContext(`S.pactAct = { p1: "betray", p2: "keep" }; S.pactMode = { p1: "hero" }; S.pactTaunt = { p1: "Nothing personal, kid" };`, ctx);

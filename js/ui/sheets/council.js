@@ -127,7 +127,14 @@ function ensureDip() {
   Object.keys(S.replies).forEach(id => { if (!ids.includes(id)) delete S.replies[id]; });
   Object.keys(S.uorders).forEach(k => { const v = S.uorders[k]; if (!["army", "escort", "guard"].includes(v) && !ids.includes(v)) delete S.uorders[k]; });
   Object.keys(S.pactAct).forEach(id => { if (!ids.includes(id)) { delete S.pactAct[id]; delete S.pactMode[id]; delete S.pactTaunt[id]; } });
-  S.lists.hostile = S.lists.hostile.filter(id => !allyShielded(id));
+  syncBetrayTargets();
+}
+function syncBetrayTargets() {
+  if (!S.lists) return;
+  const locked = typeof betrayLockedTargets === "function" ? betrayLockedTargets() : [];
+  const rest = (S.lists.hostile || []).filter(id => !locked.includes(id) && !allyShielded(id));
+  S.lists.hostile = [...locked, ...rest].slice(0, pickMax());
+  S.lists.neutral = (S.lists.neutral || []).filter(id => !locked.includes(id));
 }
 const liveReserved = () => { const me = isLive() ? LIVE.uid : "you";
   const fromProps = openLiveProposals().filter(p => p.createdBy === me).reduce((a, p) => a + (p.gold || 0), 0);
@@ -246,9 +253,13 @@ const tgtName = id => { const r = RIVALS.find(x => x.id === id); return r ? r.na
 const tgtMark = id => { const r = RIVALS.find(x => x.id === id); return r ? crestMark(r.id, r.color) : `<i class="rico">${roleIco(id)}</i>`; };
 // the three target slots: filled ones can be dragged into order or cleared; empty ones say what to do
 function targetSlotsHTML() {
-  const hostile = S.lists.hostile, tags = id => (typeof lordTagsHTML === "function" ? lordTagsHTML(id) : "");
+  const hostile = S.lists.hostile, locked = typeof betrayLockedTargets === "function" ? betrayLockedTargets() : [], tags = id => (typeof lordTagsHTML === "function" ? lordTagsHTML(id) : "");
   return `<ol class="tslots" id="tgtlist">${[0, 1, 2].slice(0, pickMax()).map(i => { const id = hostile[i];
-    if (id && tgtName(id)) return `<li class="tgt tslot on" data-k="${id}"><span class="grip" aria-label="Drag to reorder">⠿</span><span class="ord">${i + 1}</span>${tgtMark(id)}<span class="tnm"><b>${esc(tgtName(id))}${PICK_ROLES[id] ? "" : tags(id)}</b>${PICK_ROLES[id] ? `<small>role</small>` : ""}</span><button class="tx" data-act="lmove" data-v="neutral" data-k="${id}" aria-label="Stop attacking ${esc(tgtName(id))}" ${dis()}>✕</button></li>`;
+    if (id && tgtName(id)) {
+      const isLk = locked.includes(id);
+      if (isLk) return `<li class="tgt tslot on locked" data-k="${id}"><span class="lock" title="Locked to betrayal target">🔒</span><span class="ord">${i + 1}</span>${tgtMark(id)}<span class="tnm"><b>${esc(tgtName(id))}${tags(id)}</b><small>betrayal</small></span><button class="btn small" data-act="sealgo" data-v="alliances" aria-label="Manage betrayal in Alliances">Allies</button></li>`;
+      return `<li class="tgt tslot on" data-k="${id}"><span class="grip" aria-label="Drag to reorder">⠿</span><span class="ord">${i + 1}</span>${tgtMark(id)}<span class="tnm"><b>${esc(tgtName(id))}${PICK_ROLES[id] ? "" : tags(id)}</b>${PICK_ROLES[id] ? `<small>role</small>` : ""}</span><button class="tx" data-act="lmove" data-v="neutral" data-k="${id}" aria-label="Stop attacking ${esc(tgtName(id))}" ${dis()}>✕</button></li>`;
+    }
     return `<li class="tslot empty"><span class="ord">${i + 1}</span><span class="tnm">${i === hostile.length ? (i === 0 ? "<b>Pick your first target</b>" : "<b>Pick your next target</b>") : ""}</span><small class="req">${i < TARGETS_NEED() ? "required" : "optional"}</small></li>`; }).join("")}</ol>`;
 }
 // Scouting hints from yesterday's public battle and map seat geometry (never leaks today's orders)
@@ -295,10 +306,10 @@ function scoutHintsHTML(id, ctx, max = 2) {
 }
 // the board as it stands: rank, points and a target button for every lord (used on the Strategy tab and the seal screen)
 function targetBoardHTML(compact) {
-  const rows = rankedRows(), hostile = S.lists.hostile, full = hostile.length >= pickMax(), bty = bountyMap(), bron = typeof weekBronson === "function" ? weekBronson(rows) : null, tags = id => (typeof lordTagsHTML === "function" ? lordTagsHTML(id, { bronson: bron }) : ""), sc = scoutContext();
-  return `<div class="tboard${compact ? " compact" : ""}">${rows.map((r, i) => { const n = hostile.indexOf(r.id) + 1, sh = r.me ? "" : scoutHintsHTML(r.id, sc, compact ? 1 : 2);
+  const rows = rankedRows(), hostile = S.lists.hostile, locked = typeof betrayLockedTargets === "function" ? betrayLockedTargets() : [], full = hostile.length >= pickMax(), bty = bountyMap(), bron = typeof weekBronson === "function" ? weekBronson(rows) : null, tags = id => (typeof lordTagsHTML === "function" ? lordTagsHTML(id, { bronson: bron }) : ""), sc = scoutContext();
+  return `<div class="tboard${compact ? " compact" : ""}">${rows.map((r, i) => { const n = hostile.indexOf(r.id) + 1, isLk = locked.includes(r.id), sh = r.me ? "" : scoutHintsHTML(r.id, sc, compact ? 1 : 2);
     return `<div class="tbr${r.me ? " me" : ""}${n ? " on" : ""}"><span class="rk">${i + 1}</span>${crestMark(r.id, r.color, "bcrest", r.banner)}<span class="nm"><b>${esc(r.me ? "You" : r.name)}</b>${tags(r.id)}${r.cls && !compact ? `<small>${esc(CLASSES[r.cls].name)}</small>` : ""}${sh ? `<span class="shints">${sh}</span>` : ""}</span><span class="pt">${r.pts} pts</span><span class="tby r${bountyRank(r.id)}"${bty[r.id] ? ` title="Bounty: gold for killing their hero or taking their castle"` : ""}>${bty[r.id] ? `♛ +${bty[r.id]}g` : ""}</span>
-      ${r.me ? `<span class="tbt self">—</span>` : !n && allyShielded(r.id) ? `<button class="tbt ally" data-act="sealgo" data-v="alliances" aria-label="${esc(r.name)} is your ally: open Alliances">${livePactPartners().includes(r.id) ? "🤝 Ally tonight" : "🤝 Ally"}</button>` : n ? `<button class="tbt on" data-act="lmove" data-v="neutral" data-k="${r.id}" ${dis()} aria-label="Stop attacking ${esc(r.name)}">Target ${n} ✕</button>` : `<button class="tbt" data-act="lmove" data-v="hostile" data-k="${r.id}" ${full ? "disabled" : dis()}>Target</button>`}</div>`; }).join("")}</div>`;
+      ${r.me ? `<span class="tbt self">—</span>` : isLk ? `<button class="tbt on" data-act="sealgo" data-v="alliances" aria-label="Locked to betrayal target: open Alliances">🔒 Target ${n}</button>` : !n && allyShielded(r.id) ? `<button class="tbt ally" data-act="sealgo" data-v="alliances" aria-label="${esc(r.name)} is your ally: open Alliances">${livePactPartners().includes(r.id) ? "🤝 Ally tonight" : "🤝 Ally"}</button>` : n ? `<button class="tbt on" data-act="lmove" data-v="neutral" data-k="${r.id}" ${dis()} aria-label="Stop attacking ${esc(r.name)}">Target ${n} ✕</button>` : `<button class="tbt" data-act="lmove" data-v="hostile" data-k="${r.id}" ${full ? "disabled" : dis()}>Target</button>`}</div>`; }).join("")}</div>`;
 }
 function pickTab() {
   const hostile = S.lists.hostile, roles = Object.keys(PICK_ROLES).filter(k => !hostile.includes(k)), full = hostile.length >= pickMax();

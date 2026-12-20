@@ -3,10 +3,10 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
-  { id: "1.47", size: "large", title: "Betrayal Overhaul", sub: "Immediate stealth-escort betrayals, Hero vs Base choice, custom taunts, and fire pillar explosions", items: [
-    ["Immediate stealth-escort betrayal", "Activation conditions are gone: betrayal starts immediately from battle start, overrides your targets until betrayed allies fall, and sends Front units to escort your hero with peel-off decoys."],
-    ["Betray Base or Betray Hero", "Choose Betray Base on one or both allies (with a dying-hand remote trigger if slain en route) or Betray Hero on one ally to stand behind them for a sudden cut dealing 50% max HP pure damage."],
-    ["Custom taunts, spotlight cinematic & fire pillars", "Set a custom betrayal taunt (defaulting to \"Omae wa mou shindeiru\") shown during the dimmed spotlight freeze, keep the camera on the betrayal fight, and watch new pixel-art fire pillar explosions."],
+  { id: "1.47", size: "large", title: "Betrayal Overhaul", sub: "Immediate stealth-escort betrayals, Hero vs Base choice, and cast-out alliances", items: [
+    ["Immediate betrayal", "Activation conditions are gone: betrayal starts immediately from battle start, locks your first target slot(s) until betrayed allies fall, and sends your Front army alongside your hero with peel-off decoys."],
+    ["Betray Base or Betray Hero", "Choose Betray Base on one or both allies (exact 50% castle max HP pure damage) or Betray Hero on one ally for an ambush dealing exact 50% hero max HP pure damage before hunting their hero and castle."],
+    ["Cast out & Traitor badge", "Revealing a betrayal casts only the traitor out of the alliance while the remaining two stay allied, and brands betrayers with a crimson TRAITOR badge for the rest of the war."],
   ] },
   { id: "1.46", size: "large", title: "War profile", sub: "Give your hero new lines during a war", items: [
     ["Edit your taunts", "Open Menu → Current war → War profile to preview your victory and elimination lines."],
