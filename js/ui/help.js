@@ -2,7 +2,7 @@
 // right at the top of the page body. One place for all the wording, so the pages stay consistent.
 
 const HELP = {
-  menu: ["Menu", "Open the current war for players, invitations and host controls. In Your wars, tap Open beside a group to review the switch. Open Patch notes to see what’s changed."],
+  menu: ["Menu", "Open the current war for players, invitations and host controls. In Your wars, tap Open beside a group to review the switch. In Patch notes, the latest updates appear just below any pinned announcements."],
   settings: ["Settings", "Manage your account and sound here. Mute all also changes the sound button on the title and map. Device alerts apply to this device. If removal is pending, open Device alerts and retry."],
   support: ["Help & feedback", "Read How to play, take the Tutorial wizard tour or practise against bots in a separate game. Post ideas and problems in Feedback. Diagnostics include your private army and orders, so share them privately."],
   game: ["Playing with friends", "Join a group by code or invitation link, then finish registration to get a seat. Other players see both names. Heroes stay secret until registration closes. Open War profile to edit your registration. You can still edit your banner on your first day and save taunts all week, even after sealing orders."],

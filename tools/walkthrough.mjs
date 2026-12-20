@@ -75,6 +75,30 @@ for (const name of engines) {
     if (await page.locator('#sheet [data-v="patch"]').count()) throw new Error("duplicate Patch notes in Help");
     await page.keyboard.press("Escape");
     if (!(await js(() => sheet.type === "title" && sheet.tab === "menu"))) throw new Error("Escape did not restore the title menu"); });
+  await step("Patch notes show pinned notices first, then updates by publication date", async () => {
+    const saved = await js(() => {
+      const previous = DS.announcements, at = (day, hour = 12) => new Date(2026, 11, day, hour).getTime();
+      DS.announcements = [
+        { title: "Newer notice", active: true, createdAt: at(21) },
+        { title: "Morning notice", active: true, createdAt: at(19, 9) },
+        { title: "Scheduled notice", active: true, createdAt: at(17), publishedAt: at(19) },
+        { title: "Pinned notice", active: true, pinned: true, createdAt: at(16) },
+        { title: "Inactive notice", active: false, createdAt: at(21) },
+        { title: "Popup only", active: true, inPatchNotes: false, createdAt: at(21) },
+      ];
+      return previous;
+    });
+    try {
+      await tap('#sheet .pop-list [data-v="patch"]');
+      const headings = await page.locator("#sheet .body > h3").allTextContents();
+      const position = label => headings.findIndex(h => h.includes(label));
+      const order = ["Pinned notice", "Newer notice", "v1.44.2", "v1.44.1", "v1.42.1:", "Scheduled notice", "Morning notice", "v1.42:"].map(position);
+      if (order[0] !== 0 || order.some((index, i) => i > 0 && index <= order[i - 1])) throw new Error("unexpected patch positions: " + order);
+      if (!headings[position("Scheduled notice")].includes("19 Dec")) throw new Error("scheduled notice shows its draft date");
+      if (position("Inactive notice") !== -1 || position("Popup only") !== -1) throw new Error("hidden announcement in Patch notes");
+      await tap('#sheet [data-act="menuback"]');
+    } finally { await js(previous => { DS.announcements = previous; }, saved); }
+  });
   await step("a practice game starts", async () => { await js(() => { try { localStorage.clear(); } catch { /* storage may be blocked: start from whatever is there */ } }); await page.goto(base); await page.waitForFunction(() => typeof runBattle === "function", null, { timeout: 30000 }); await page.waitForTimeout(800);
     if (await page.locator('[data-act="titlemenu"]').count()) await tap('[data-act="titlemenu"]');
     await tap('#sheet [data-v="support"]');
