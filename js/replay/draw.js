@@ -1,239 +1,149 @@
 // Drawing the replay: figures, poses, effects
 
-// Spirit wolf: shaded spectral pixel sprite in the owner's colour with Idle, Run, Leap, and Howl animations.
-// Palette keys: K = dark outline, S = deep shadow (far legs/belly), M = main spectral fur, L = bright highlight, G = glowing eye/core
+// Spirit wolf: chunky procedural pixel art matching the game's unit sprites (same pixel scale u = ts * .95 / 20 and #1e140c auto-outline).
+// Palette keys: L = bright spectral highlight, M = main player-coloured fur, S = shaded far legs/belly, G = glowing eye, D = dark snout tip
 const WOLF_FRAMES = {
   idle: [
     [
-      ".........................K...K......",
-      "........................KMK.KMK.....",
-      "........................KMLKKMLK....",
-      ".......................KLLLLLLLK....",
-      "......................KLLLLLLLLLK...",
-      ".....................KLLLLLLGLLMLKK.",
-      ".....................KLLLLLLLLLLLLMK",
-      "....................KLLLLLLLLLLLMLLK",
-      ".............KKKKKKKLLLLLLLLLLLKKKK.",
-      ".........KKKKMMLLLLLLLLLLLLLLMK.....",
-      ".....KK.KMMMLLLLLLLLLLLLLLLLMK......",
-      "...KKMLKMLLLLLLLLLLLLLLLLLLMK.......",
-      "..KMLMLLLLLLLLLLLLLLLLLLLLMK........",
-      ".KMLMLLLLLLLLLLLLLLLLLLLLMK.........",
-      ".KMMLLKSMLLLLLMMMMMMMMLLMK..........",
-      "..KKK.KSMMLLMKSSSSSSSSMLK...........",
-      ".....KSMMKSMK.KKKKKKKSMMK...........",
-      ".....KSMKKMK........KMKMK...........",
-      "....KSMK.KMK........KMKMK...........",
-      "....KMK..KMK........KMKMK...........",
-      "....KMK..KMK........KMKMK...........",
-      "....KKK..KKK........KKKKK...........",
-      "....................................",
+      "..............M.M.....",
+      "..............LML.....",
+      ".............LLLM.....",
+      "............LLLGLLMD..",
+      "............LLLLLLMM..",
+      "..LL....MMMMLLLLLLM...",
+      ".LLLM..MLLLLLLLLLM....",
+      ".LMMMLMLLLLLLLLMM.....",
+      "..SMMMMLLLLLLMMMS.....",
+      "...SSMMSSSSSSMMS......",
+      "....MM.SS...SSMM......",
+      "....MM.SS...SSMM......",
+      "....SS.SS...SSSS......",
     ],
     [
-      "....................................",
-      ".........................K...K......",
-      "........................KMK.KMK.....",
-      "........................KMLKKMLK....",
-      ".......................KLLLLLLLK....",
-      "......................KLLLLLLLLLK...",
-      ".....................KLLLLLLGLLMLKK.",
-      ".....................KLLLLLLLLLLLLMK",
-      "....KK..............KLLLLLLLLLLLMLLK",
-      "..KKMLK......KKKKKKKLLLLLLLLLLLKKKK.",
-      ".KMLMLK..KKKKMMLLLLLLLLLLLLLLMK.....",
-      ".KMLMLLKKMMMLLLLLLLLLLLLLLLLMK......",
-      "..KMMLLLLLLLLLLLLLLLLLLLLLLMK.......",
-      "...KSMMLLLLLLLLLLLLLLLLLLLMK........",
-      "....KSMMLLLLLLMMMMMMMMLLLMK.........",
-      ".....KSMMMLLMKSSSSSSSSMLK...........",
-      ".....KSMKKSMK.KKKKKKKSMMK...........",
-      "....KSMK.KMK........KMKMK...........",
-      "....KMK..KMK........KMKMK...........",
-      "....KMK..KMK........KMKMK...........",
-      "....KMK..KMK........KMKMK...........",
-      "....KKK..KKK........KKKKK...........",
-      "....................................",
+      "......................",
+      "..............M.M.....",
+      "..............LML.....",
+      ".............LLLM.....",
+      ".LL.........LLLGLLMD..",
+      ".LLLM.......LLLLLLMM..",
+      "..LMM...MMMMLLLLLLM...",
+      "..SMMLMMLLLLLLLLLM....",
+      "...SMMMLLLLLLLLMM.....",
+      "...SSMMSSSSSSMMS......",
+      "....MM.SS...SSMM......",
+      "....MM.SS...SSMM......",
+      "....SS.SS...SSSS......",
     ],
   ],
   run: [
     [
-      "....................................",
-      "....................................",
-      "..........................K...K.....",
-      ".........................KMK.KMK....",
-      ".........................KMLKKMLK...",
-      "........................KLLLLLLLK...",
-      ".......................KLLLLLLLLLK..",
-      "......................KLLLLLLGLLMLKK",
-      "...............KKKKKKKLLLLLLLLLLLLMK",
-      "......KKKKKKKKKMMLLLLLLLLLLLLLLLMLLK",
-      "..KKKKMMLMMLLLLLLLLLLLLLLLLLLLLKKKK.",
-      ".KMLMLLLLLLLLLLLLLLLLLLLLLLLLMK.....",
-      "KMMLLLLLLLLLLLLLLLLLLLLLLLLLMK......",
-      ".KKSMMLLLLLLLLLMMMMMMLLLLLLMK.......",
-      "...KKKSSMMLLMMKSSSSSSSMMLLMK........",
-      "......KSMMKSMK.KKKKKK.KSMMLK........",
-      ".....KSMK..KSK.........KSMMLK.......",
-      "....KSMK...KMK..........KSMMLK......",
-      "...KSMK....KK............KSMMK......",
-      "..KMK.....................KMMK......",
-      "..KK.......................KK.......",
-      "....................................",
-      "....................................",
+      "......................",
+      "...............M.M....",
+      "...............LML....",
+      "..............LLLM....",
+      ".............LLLGLLMD.",
+      "......MMMMMMMLLLLLLMM.",
+      "..LLLLLLLLLLLLLLLLLM..",
+      ".LLMMMLLLLLLLLLLLLMM..",
+      "...SSMMMSSSSSSMMMMS...",
+      "....MM.SS......MM.....",
+      "...MM..SS.......MM....",
+      "..SS.............SS...",
+      "......................",
     ],
     [
-      "....................................",
-      "....................................",
-      "....................................",
-      "...........................K...K....",
-      "..........................KMK.KMK...",
-      "..........................KMLKKMLK..",
-      ".........................KLLLLLLLK..",
-      "........................KLLLLLLLLLK.",
-      "................KKKKKK.KLLLLLLGLLMLK",
-      ".....KKKKKKKKKKKMMLLLLKLLLLLLLLLLLMK",
-      ".KKKKMMLMMLLLLLLLLLLLLLLLLLLLLLLMLKK",
-      "KMLMLLLLLLLLLLLLLLLLLLLLLLLLLLLKKKK.",
-      ".KKMMLLLLLLLLLLLLLLLLLLLLLLLLMK.....",
-      "...KKSMMLLLLLLLLMMMMMMLLLLLLMK......",
-      ".....KKKSSMMLLMKSSSSSSMMLLMK........",
-      "........KSMMKSMK.KKKK.KSMMK.........",
-      ".........KSMK.KSK....KSMK...........",
-      "..........KSMK.KK...KSMK............",
-      "..........KMK......KMK..............",
-      "..........KK.......KK...............",
-      "....................................",
-      "....................................",
-      "....................................",
+      "......................",
+      "......................",
+      "...............M.M....",
+      "...............LML....",
+      "..............LLLM....",
+      ".......MMMMMMLLLGLLMD.",
+      ".LLLLLLLLLLLLLLLLLLMM.",
+      "..LMMMLLLLLLLLLLLLLM..",
+      "....SSMMSSSSSSMMMMS...",
+      "......MM.SS..SSMM.....",
+      ".......MM...MM........",
+      ".......SS...SS........",
+      "......................",
     ],
     [
-      "....................................",
-      "..........................K...K.....",
-      ".........................KMK.KMK....",
-      ".........................KMLKKMLK...",
-      "........................KLLLLLLLK...",
-      ".......................KLLLLLLLLLK..",
-      "......................KLLLLLLGLLMLKK",
-      "..............KKKKKKKKLLLLLLLLLLLLMK",
-      ".....KKKKKKKKKMMLLLLLLLLLLLLLLLLMLKK",
-      ".KKKKMMLMMLLLLLLLLLLLLLLLLLLLLLKKKK.",
-      "KMLMLLLLLLLLLLLLLLLLLLLLLLLLLMK.....",
-      ".KKMMLLLLLLLLLLLLLLLLLLLLLLLMK......",
-      "...KKSMMLLLLLLLLMMMMMMLLLLLMK.......",
-      ".....KKKSSMMLLMKSSSSSSMMLLMK........",
-      ".......KSMMKSMK.KKKKK.KSMMLK........",
-      "......KSMK..KMK........KSMMLK.......",
-      ".....KSMK...KK..........KSMMK.......",
-      "....KMK..................KMMK.......",
-      "...KMK....................KK........",
-      "...KK...............................",
-      "....................................",
-      "....................................",
-      "....................................",
+      "...............M.M....",
+      "...............LML....",
+      "..............LLLM....",
+      ".............LLLGLLMD.",
+      "......MMMMMMMLLLLLLMM.",
+      ".LLLLLLLLLLLLLLLLLLM..",
+      "..LMMMLLLLLLLLLLLMM...",
+      "....SSMMSSSSSSMMMMS...",
+      ".....MM.SS.....MM.....",
+      "....MM..........MM....",
+      "...SS............SS...",
+      "......................",
+      "......................",
     ],
   ],
   leap: [
     [
-      "....................................",
-      "...........................K...K....",
-      "..........................KMK.KMK...",
-      "..........................KMLKKMLK..",
-      ".........................KLLLLLLLK..",
-      "........................KLLLLLLLLLK.",
-      ".......................KLLLLLLGLLMLK",
-      "...............KKKKKKKKLLLLLLLLLLLMK",
-      ".......KKKKKKKKMMLLLLLLLLLLLLLLLMLKK",
-      "..KKKKKMMLMMLLLLLLLLLLLLLLLLLLLKKKK.",
-      ".KMLMLLLLLLLLLLLLLLLLLLLLLLLLMK.....",
-      "KMMLLLLLLLLLLLLLLLLLLLLLLLLLMK......",
-      ".KKSMMLLLLLLLLLMMMMMMLLLLLLMK.......",
-      "...KKKSSMMLLMMKSSSSSSSMMLLMK........",
-      ".....KSMMKSMK..KKKKKK.KSMMLK........",
-      "....KSMK..KSK..........KSMMLK.......",
-      "...KSMK...KMK...........KSMMLK......",
-      "..KSMK....KK.............KSMMLK.....",
-      ".KMK......................KSMMK.....",
-      ".KK........................KKK......",
-      "....................................",
-      "....................................",
-      "....................................",
+      "...............M.M....",
+      "...............LML....",
+      "..............LLLM....",
+      ".............LLLGLLMD.",
+      "......MMMMMMMLLLLLLMM.",
+      ".LLLLLLLLLLLLLLLLLLM..",
+      "..LMMMLLLLLLLLLLLLMM..",
+      "...SSMMMSSSSSSMMMMS...",
+      "...MM.SS.......MM.....",
+      "..MM............MM....",
+      ".SS..............MM...",
+      "..................SS..",
+      "......................",
     ],
     [
-      "............................K...K...",
-      "...........................KMK.KMK..",
-      "...........................KMLKKMLK.",
-      "..........................KLLLLLLLK.",
-      ".........................KLLLLLLLLLK",
-      "...............KKKKKKK..KLLLLLLGLLML",
-      ".......KKKKKKKKMMLLLLLKKLLLLLLLLLLLM",
-      "..KKKKKMMLMMLLLLLLLLLLLLLLLLLLLLLLMK",
-      ".KMLMLLLLLLLLLLLLLLLLLLLLLLLLLLLKKK.",
-      "KMMLLLLLLLLLLLLLLLLLLLLLLLLLLMK.....",
-      ".KKSMMLLLLLLLLLMMMMMMLLLLLLLMK......",
-      "...KKKSSMMLLMMKSSSSSSSMMLLLMK.......",
-      "....KSMMKSMK...KKKKKK.KSMMLLK.......",
-      "...KSMK..KMK...........KSMMLLK......",
-      "..KSMK...KK.............KSMMLLK.....",
-      ".KMK.....................KSMMK......",
-      "KMK.......................KKK.......",
-      "KK..................................",
-      "....................................",
-      "....................................",
-      "....................................",
-      "....................................",
-      "....................................",
+      "................M.M...",
+      "................LML...",
+      "...............LLLM...",
+      "......MMMMMM..LLLGLLMD",
+      ".LLLLLLLLLLLLLLLLLLLMM",
+      "..LMMMLLLLLLLLLLLLLLM.",
+      "...SSMMMSSSSSSMMMMMM..",
+      "..MM..SS........MM....",
+      ".MM..............MM...",
+      "SS................SS..",
+      "......................",
+      "......................",
+      "......................",
     ],
   ],
   howl: [
     [
-      "............................KK......",
-      "...........................KMLK.....",
-      "..........................KLLMLK....",
-      ".........................KLLLLMLK...",
-      ".......................KKLLLLLMLK...",
-      "......................KMLKLLLGLLK...",
-      "......................KLLLLLLLLLK...",
-      ".....................KLLLLLLLLMK....",
-      "....................KLLLLLLLLLMK....",
-      ".............KKKKKKKLLLLLLLLLMK.....",
-      "...KK....KKKKMMLLLLLLLLLLLLLMK......",
-      "..KMLK..KMMMLLLLLLLLLLLLLLLMK.......",
-      ".KMLMLKKMLLLLLLLLLLLLLLLLLMK........",
-      ".KMMLLLLLLLLLLLLLLLLLLLLLMK.........",
-      "..KSMMKSMLLLLLMMMMMMMMLLMK..........",
-      "...KKK.KSMMLLMKSSSSSSSSMLK..........",
-      ".....KSMMKSMK.KKKKKKKSMMK...........",
-      ".....KSMKKMK........KMKMK...........",
-      "....KSMK.KMK........KMKMK...........",
-      "....KMK..KMK........KMKMK...........",
-      "....KMK..KMK........KMKMK...........",
-      "....KKK..KKK........KKKKK...........",
-      "....................................",
+      ".................LD...",
+      "................LLM...",
+      "...............LLLM...",
+      ".............MLLGLL...",
+      ".............LLLLLM...",
+      "..LL....MMMMLLLLLM....",
+      ".LLLM..MLLLLLLLLMM....",
+      ".LMMMLMLLLLLLLLMM.....",
+      "..SMMMMLLLLLLMMMS.....",
+      "...SSMMSSSSSSMMS......",
+      "....MM.SS...SSMM......",
+      "....MM.SS...SSMM......",
+      "....SS.SS...SSSS......",
     ],
     [
-      ".............................KK.....",
-      "............................KMLK....",
-      "...........................KLLMLK...",
-      "..........................KLLLLMLK..",
-      "........................KKLLLLLMLK..",
-      ".......................KMLKLLLGLLK..",
-      ".......................KLLLLLLLLLK..",
-      "......................KLLLLLLLLMK...",
-      "..KK.................KLLLLLLLLLMK...",
-      ".KMLK.........KKKKKKKLLLLLLLLLMK....",
-      "KMLMLK....KKKKMMLLLLLLLLLLLLLMK.....",
-      ".KMLMLLKKKMMMLLLLLLLLLLLLLLLMK......",
-      "..KMMLLLLLLLLLLLLLLLLLLLLLLMK.......",
-      "...KSMMLLLLLLLLLLLLLLLLLLLMK........",
-      "....KSMMLLLLLLMMMMMMMMLLLMK.........",
-      ".....KSMMMLLMKSSSSSSSSMLK...........",
-      ".....KSMKKSMK.KKKKKKKSMMK...........",
-      "....KSMK.KMK........KMKMK...........",
-      "....KMK..KMK........KMKMK...........",
-      "....KMK..KMK........KMKMK...........",
-      "....KMK..KMK........KMKMK...........",
-      "....KKK..KKK........KKKKK...........",
-      "....................................",
+      ".................LD...",
+      "................LLM...",
+      "...............LLLM...",
+      ".LL..........MLLGLL...",
+      ".LLLM........LLLLLM...",
+      "..LMM...MMMMLLLLLM....",
+      "..SMMLMMLLLLLLLLMM....",
+      "...SMMMLLLLLLLLMM.....",
+      "...SSMMLLLLLLMMMS.....",
+      "...SSMMSSSSSSMMS......",
+      "....MM.SS...SSMM......",
+      "....MM.SS...SSMM......",
+      "....SS.SS...SSSS......",
     ],
   ],
 };
@@ -243,28 +153,36 @@ function wolfPalette(color) {
   const r = parseInt(c.slice(0, 2), 16) || 100, g = parseInt(c.slice(2, 4), 16) || 190, b = parseInt(c.slice(4, 6), 16) || 240;
   const mix = (tr, tg, tb, f) => `rgb(${Math.round(r * (1 - f) + tr * f)},${Math.round(g * (1 - f) + tg * f)},${Math.round(b * (1 - f) + tb * f)})`;
   return {
-    K: mix(8, 12, 22, .80),       // crisp dark outline
-    S: mix(14, 22, 38, .48),      // deep shaded far legs & belly
-    M: mix(255, 255, 255, .22),   // rich player-coloured fur
-    L: mix(255, 255, 255, .64),   // bright spectral highlight
-    G: mix(255, 255, 255, .96),   // glowing white-tinted eye
+    S: mix(26, 20, 16, .38),      // shaded far legs & belly (warm game shadow)
+    M: mix(255, 255, 255, .18),   // vibrant player-coloured fur
+    L: mix(255, 255, 255, .56),   // bright spectral highlight & ruff
+    G: "#fffef5",                 // bright glowing eye
+    D: "#2a1a10",                 // dark nose tip (matches C.e in sprites.js)
   };
 }
 function wolfSprite(color, anim, idx) {
   const key = `${color}|${anim}|${idx}`;
   if (WOLF_CACHE.has(key)) return WOLF_CACHE.get(key);
   const grid = WOLF_FRAMES[anim][idx], pal = wolfPalette(color);
-  const cv = document.createElement("canvas");
-  cv.width = grid[0].length; cv.height = grid.length;
-  const c = cv.getContext("2d");
+  const W = grid[0].length + 2, H = grid.length + 2;
+  const g = Array.from({ length: H }, () => Array(W).fill(null));
   for (let r = 0; r < grid.length; r++) {
-    const row = grid[r];
-    for (let x = 0; x < row.length; x++) {
-      const ch = row[x];
-      if (ch === ".") continue;
-      c.fillStyle = pal[ch] || pal.M;
-      c.fillRect(x, r, 1, 1);
+    for (let x = 0; x < grid[r].length; x++) {
+      const ch = grid[r][x];
+      if (ch !== ".") g[r + 1][x + 1] = pal[ch] || pal.M;
     }
+  }
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const c = cv.getContext("2d");
+  // Same #1e140c 4-neighbor auto-outline as buildSprite() and mercSprite()
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let col = g[y][x];
+    if (!col) {
+      if ((g[y - 1] && g[y - 1][x]) || (g[y + 1] && g[y + 1][x]) || g[y][x - 1] || g[y][x + 1]) col = "#1e140c";
+      else continue;
+    }
+    c.fillStyle = col; c.fillRect(x, y, 1, 1);
   }
   WOLF_CACHE.set(key, cv);
   return cv;
@@ -281,39 +199,36 @@ function drawWolf(cx, by, color, pose, m, time) {
   const fps = anim === "run" ? 9 : anim === "leap" ? 8 : anim === "howl" ? 3.5 : 3;
   const idx = Math.floor(tm * fps + (cx * .02)) % frames.length;
   const sprCv = wolfSprite(color, anim, idx);
-  const scale = Math.max(1.25, ts * .034);
-  const w = sprCv.width * scale, h = sprCv.height * scale;
-  const bob = anim === "leap" ? -Math.sin(Math.min(1, (pose?.lunge || .5)) * Math.PI) * ts * .16 : anim === "run" ? (idx === 1 ? -scale * 1.1 : 0) : 0;
-  const y0 = Math.round(by - h - ts * .01 + bob);
-  // Ground shadow
-  ctx.fillStyle = "rgba(0,0,0,.32)";
-  ctx.beginPath(); ctx.ellipse(cx, by, ts * (anim === "leap" ? .26 : .36), ts * .085, 0, 0, 7); ctx.fill();
+  // Match exact unit pixel scale (drawSprite uses h = ts * .95 on SH = 20 -> u = ts * .0475)
+  const u = ts * .95 / SH;
+  const w = sprCv.width * u, h = sprCv.height * u;
+  const bob = anim === "leap" ? -Math.sin(Math.min(1, (pose?.lunge || .5)) * Math.PI) * ts * .16 : anim === "run" ? (idx === 1 ? -u : 0) : 0;
+  const y0 = Math.round(by - h + bob);
+  // Ground shadow (same style as drawSprite)
+  ctx.fillStyle = "rgba(0,0,0,.3)";
+  ctx.beginPath(); ctx.ellipse(cx, by - ts * .02, ts * (anim === "leap" ? .24 : .34), ts * .09, 0, 0, 7); ctx.fill();
   // Soft spectral aura glow in player's colour
   ctx.save(); ctx.globalCompositeOperation = "lighter";
-  const g = ctx.createRadialGradient(cx, y0 + h * .52, 0, cx, y0 + h * .52, w * .62);
-  g.addColorStop(0, hexA(color, .45)); g.addColorStop(.55, hexA(color, .16)); g.addColorStop(1, hexA(color, 0));
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, y0 + h * .52, w * .62, 0, 7); ctx.fill();
+  const g = ctx.createRadialGradient(cx, y0 + h * .52, 0, cx, y0 + h * .52, w * .58);
+  g.addColorStop(0, hexA(color, .44)); g.addColorStop(.6, hexA(color, .14)); g.addColorStop(1, hexA(color, 0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, y0 + h * .52, w * .58, 0, 7); ctx.fill();
   ctx.restore();
-  // Curved spectral wisps trailing from back, neck, and tail (like reference sheet)
-  const dir = flip ? -1 : 1;
+  // Pixel-aligned spectral wisps (exact sprite pixel size u)
+  const dir = flip ? -1 : 1, pu = Math.max(1.5, Math.round(u));
   ctx.save();
   for (let i = 0; i < 4; i++) {
     const ph = (tm * (anim === "run" ? 1.8 : 1.0) + i * .26 + (cx * .005)) % 1;
-    const bx = cx + dir * ((-.18 + i * .14) * w - ph * ts * (anim === "run" ? .32 : .12));
-    const byW = y0 + h * (.28 + (i % 2) * .12) - ph * ts * .22;
-    ctx.strokeStyle = i % 2 ? hexA(color, .58 * (1 - ph)) : `rgba(14,18,28,${(.48 * (1 - ph)).toFixed(2)})`;
-    ctx.lineWidth = Math.max(1.2, scale * (.9 - ph * .4));
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(bx, byW);
-    ctx.quadraticCurveTo(bx - dir * scale * 3.5, byW - scale * 2.2, bx - dir * scale * 6.5, byW - scale * .6);
-    ctx.stroke();
+    const wx = Math.round(cx + dir * ((-.2 + i * .14) * w - ph * ts * (anim === "run" ? .3 : .12)));
+    const wy = Math.round(y0 + h * (.22 + (i % 2) * .12) - ph * ts * .24);
+    ctx.fillStyle = i % 2 ? hexA(color, .68 * (1 - ph)) : `rgba(30,20,12,${(.45 * (1 - ph)).toFixed(2)})`;
+    ctx.fillRect(wx, wy, pu, pu);
+    if (ph < .65) ctx.fillRect(wx - dir * pu, wy + Math.round(pu * .4), pu, pu);
   }
-  if (anim === "run") { // subtle spectral paw sparks
+  if (anim === "run") { // crisp pixel paw-dust sparks
     for (let i = 0; i < 3; i++) {
       const ph = (tm * 2.4 + i * .33) % 1;
-      ctx.fillStyle = hexA(color, .6 * (1 - ph));
-      ctx.fillRect(Math.round(cx - dir * (w * .14 + ph * ts * .3)), Math.round(by - ph * ts * .15), Math.max(1.5, scale * .9), Math.max(1.5, scale * .7));
+      ctx.fillStyle = hexA(color, .62 * (1 - ph));
+      ctx.fillRect(Math.round(cx - dir * (w * .14 + ph * ts * .28)), Math.round(by - ph * ts * .14), pu, pu);
     }
   }
   ctx.restore();
@@ -323,14 +238,14 @@ function drawWolf(cx, by, color, pose, m, time) {
   ctx.translate(Math.round(cx), Math.round(y0 + h));
   if (flip) ctx.scale(-1, 1);
   ctx.drawImage(sprCv, -w / 2, -h, w, h);
-  // Howl soundwave arcs above snout
+  // Crisp pixel howl sparks above snout
   if (howling) {
-    const sx = w * .34, sy = -h * .95;
-    ctx.strokeStyle = hexA(color, .82); ctx.lineWidth = Math.max(1.3, scale * .55);
-    for (let k = 0; k < 2; k++) {
-      const r = ts * (.11 + k * .085 + ((tm * 1.6) % .08));
-      ctx.beginPath(); ctx.arc(sx, sy, r, -1.25, -.15); ctx.stroke();
-    }
+    const sx = Math.round(w * .34), sy = Math.round(-h * .96), pulse = Math.floor(tm * 5) % 2;
+    ctx.fillStyle = hexA(color, .88);
+    ctx.fillRect(sx, sy, pu, pu);
+    ctx.fillRect(sx + pu, sy - pu, pu, pu);
+    ctx.fillRect(sx + pu * (2 + pulse), sy - pu * 2, pu, pu);
+    ctx.fillRect(sx + pu * (3 + pulse), sy - pu, pu, pu);
   }
   ctx.restore();
   return y0 - ts * .05;
