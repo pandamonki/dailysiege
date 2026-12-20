@@ -213,6 +213,43 @@ test("regression #3 (v1.45): siege engine HP values (Ram 1500, Powder Cart 1500,
   assert.equal(u.catapult.hp, 900);
 });
 
+test("regression #3b (v1.47.1): Powder Cart blast radius is 1.5 tiles (cannot hit a castle 2 tiles away behind a wall)", () => {
+  const r = sim.run(`(() => {
+    const N = 22, m = 11;
+    const mk = (pid, c, pieces, unitUp = {}) => ({
+      pid, name: pid, color: pid === "a" ? "#2f5fa8" : "#b8322a", cls: "warrior", castle: [m, c], level: 5,
+      tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp,
+      items: [], stance: "aggressive", prio: PRIORITIES.slice(), rules: [], pieces,
+      pacts: [], hostile: [], betray: {},
+      targets: [pid === "a" ? "b" : "a"], tmode: "list", heading: "near",
+      zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true, wallV2: true,
+    });
+    // Cart spawns 2 tiles west of castle b behind a stone wall; sniper towers kill it outside the wall -> castle stays alive
+    const farRes = runBattle([
+      mk("a", 2, [{ kind: "unit", type: "cart", hp: 0.01, r: m, c: m - 2 }], { cart: 2 }),
+      mk("b", m, [
+        { kind: "wall", r: m, c: m - 1, dir: "v", tier: 3 },
+        { kind: "unit", type: "towerS", hp: 1, r: m - 1, c: m - 1 },
+        { kind: "unit", type: "towerS", hp: 1, r: m + 1, c: m - 1 },
+      ]),
+    ], 19, { N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 2 });
+    const farCastleHit = (farRes.hl || []).some(h => h.kind === "cart" && h.castle);
+    const farB = farRes.results.find(x => x.pid === "b");
+    // Cart spawns 1 tile west of castle b (inside 1.5-tile radius) -> explosion flattens castle b
+    const nearRes = runBattle([
+      mk("a", 2, [{ kind: "unit", type: "cart", hp: 0.01, r: m, c: m - 1 }], { cart: 2 }),
+      mk("b", m, [{ kind: "unit", type: "towerS", hp: 1, r: m - 1, c: m - 1 }]),
+    ], 19, { N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 2 });
+    const nearCastleHit = (nearRes.hl || []).some(h => h.kind === "cart" && h.castle);
+    const nearB = nearRes.results.find(x => x.pid === "b");
+    return { farCastleHit, farBPlace: farB.place, nearCastleHit, nearBPlace: nearB.place };
+  })()`);
+  assert.equal(r.farCastleHit, false, "Powder Cart killed 2 tiles away behind a wall must not hit the castle");
+  assert.equal(r.farBPlace, 1, "Castle 2 tiles behind wall must survive the Powder Cart blast");
+  assert.equal(r.nearCastleHit, true, "Powder Cart detonating 1 tile away (inside 1.5-tile radius) must hit the castle");
+  assert.equal(r.nearBPlace, 2, "Tier 1 castle 1 tile away must be destroyed by the Powder Cart blast");
+});
+
 test("regression #4 (v1.45): shared alliance plan sanitizer strips secrets and rehearsal loads ally plans without leaking fog", () => {
   const { sanitizeSharedPlan } = require(path.join(ROOT, "functions/lib/allianceBoard.js"));
   const clean = sanitizeSharedPlan({

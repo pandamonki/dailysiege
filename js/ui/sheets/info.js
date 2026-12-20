@@ -384,6 +384,10 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.47.1 · Powder Cart blast radius", date: "2026-12-21", size: "small",
+    small: [
+      "Powder Cart blast radius is now 1.5 tiles (covering 1 tile around the cart) with a matching pulsing detonation ring, so carts destroyed outside a wall can no longer blast a castle behind it.",
+    ] },
   { v: "v1.47 · Betrayal overhaul & fire pillar explosions", date: "2026-12-21", size: "large",
     large: [
       "Overhauled Betrayal to start immediately at battle start (no activation conditions), override target orders until betrayed allies fall, escort the hero with Front units that ignore third-party aggro, hold ground outside allied keeps, and peel off attacked units as decoys.",

@@ -698,11 +698,11 @@ function runBattle(plans, seed, opts = {}) {
     if (same.length && !(src && src.poison && src.poison.venom && same.length < 3)) { same[0].until = t + dur; return; }
     tgt.dots.push({ dps, until: t + dur, src, key, ab: curAb || DOT_AB[key] });
   }
-  function boom(e) { // the cart's blast: flattens a tier 1 castle and hurts every soldier in the area, friend or foe (no friendly fire at T2)
+  function boom(e) { // the cart's blast: flattens a tier 1 castle and hurts every soldier within a 1.5-tile radius, friend or foe (no friendly fire at T2)
     if (e.boomed) return; e.boomed = true;
-    const rad = e.ut >= 2 ? 3.2 : 2.6, cDmg = e.ut >= 2 ? 756 : 540, noFF = e.ut >= 2;
-    aoe(e.x, e.y, rad, "#ff7a2a", 1.1); aoe(e.x, e.y, 1.5, "#ffd27a", .8); log(`${poss(e.pid)} powder cart explodes!`, "big");
-    const near = ents.filter(o => !o.dead && o !== e && hyp(o.x - e.x, o.y - e.y) <= (o.kind === "castle" ? rad + .2 : rad));
+    const rad = 1.5, cDmg = e.ut >= 2 ? 756 : 540, noFF = e.ut >= 2;
+    aoe(e.x, e.y, rad, "#ff7a2a", 1.1); aoe(e.x, e.y, .9, "#ffd27a", .8); log(`${poss(e.pid)} powder cart explodes!`, "big");
+    const near = ents.filter(o => !o.dead && o !== e && hyp(o.x - e.x, o.y - e.y) <= rad);
     H({ kind: "cart", pid: e.pid, x: e.x, y: e.y, n: near.filter(o => o.kind !== "castle" && o.kind !== "totem").length, castle: near.some(o => o.kind === "castle" && hostile(e.pid, o.pid)), score: 97 }); // always makes the highlight reel
     near.forEach(o => {
       if (o.kind === "castle") { if (hostile(e.pid, o.pid)) { o.lastBy = e.pid; deal(e, o, cDmg, { aoe: 1, big: 1, atype: "siege" }); } }
@@ -1285,7 +1285,7 @@ function runBattle(plans, seed, opts = {}) {
         return; }
       if (e.ram) { if (d(e, e.tgt) <= 1.1) { e.atkT -= DT * (1 + fxv(e, "asbuf") + (P[e.pid].blessing === "fury" ? BLESS_FURY_AS : 0)); if (e.atkT <= 0) { e.atkT = e.as; atkEv(e, e.tgt, "m"); slash(e.tgt); deal(e, e.tgt, e.atk, { big: 1 }); } } else moveToward(e, e.tgt.x, e.tgt.y, .9); return; }
       if (e.fuseAt != null) { if (t >= e.fuseAt) { e.hp = 0; kill(e, null); } return; } // lit: it sits still and ticks down
-      if (d(e, e.tgt) <= 1.05) { e.fuseAt = +(t + 3).toFixed(2); ev({ ty: "fuse", x: e.x, y: e.y - .2, dur: 3, sc: .55, cart: 1 }); log(`${poss(e.pid)} powder cart is lit. Three seconds!`); } else moveToward(e, e.tgt.x, e.tgt.y, .9);
+      if (d(e, e.tgt) <= 1.05) { e.fuseAt = +(t + 3).toFixed(2); ev({ ty: "fuse", x: e.x, y: e.y, r: 1.5, dur: 3, sc: .55, cart: 1 }); log(`${poss(e.pid)} powder cart is lit. Three seconds!`); } else moveToward(e, e.tgt.x, e.tgt.y, .9);
       return;
     }
     // neutral mid-map boss (Santa on the Hill): guards the centre, attacks intruders, regenerates out of combat
