@@ -743,3 +743,187 @@ test("core loop #24: watching a replay (frame stepping, unit/wall inspector, and
   assert.equal(out.hasWatchBtn, true, "scoreboard must include Watch button");
   assert.equal(out.hasShareBtn, true, "scoreboard must include Share button");
 });
+
+// ===========================================================================
+// D. NEGATIVE SCENARIOS & EDGE CASES (economy, locks, trees, bets, alliances, map)
+// ===========================================================================
+
+test("edge #25: economy & shop negatives (insufficient gold, castle tier locks, duplicates, caps, missing sells)", () => {
+  const h = loadClientHarness(["js/ui/sheets/today.js", "js/ui/sheets/council.js", "js/ui/sheets/castle.js", "js/ui/actions.js"]);
+  const out = h.run(`(() => {
+    S = { gold: 20, castle: 1, cls: "warrior", owned: [], slots: SLOT_START, garrison: null, wavesOpen: 0, traps: [], walls: [], place: {}, gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, unitUp: {}, items: [], itemBought: {}, offers: {}, replies: {}, bids: {}, bets: {}, diplo: {}, lists: { hostile: [], neutral: [] }, strategy: {}, locked: false };
+    // Insufficient gold (20g) blocks every purchase and never lets gold go negative
+    A.buy("footman"); A.ibuy("gauntlets"); A.trap("spike"); A.castleup(); A.unitup("footman"); A.gear("weapon");
+    const afterBroke = { gold: S.gold, owned: S.owned.length, items: S.items.length, traps: S.traps.length, castle: S.castle, unitUp: S.unitUp.footman || 0, gear: S.gear.weapon };
+
+    // Rich at Tier 1 castle: Tier 2/3 units (raider, knight, ram) must be blocked
+    S.gold = 99999;
+    A.buy("raider"); A.buy("knight"); A.buy("ram");
+    const tierBlocked = S.owned.length;
+
+    // Duplicate item blocked, and ITEM_SLOTS cap (6) enforced
+    A.ibuy("gauntlets"); A.ibuy("gauntlets");
+    const dupCount = S.items.length;
+    ["whetstone", "jerkin", "sandals", "buckler", "herbs", "boots", "ringprot"].forEach(k => A.ibuy(k));
+    const cappedItems = S.items.length;
+
+    // TRAP_CAP (4) and TOWER_CAP (2) enforced
+    for (let i = 0; i < 6; i++) A.trap("spike");
+    for (let i = 0; i < 4; i++) A.trap("tower");
+    const spikes = S.traps.filter(t => t.type === "spike").length;
+    const towers = S.traps.filter(t => t.type === "tower").length;
+
+    // Selling non-existent unit or unowned item does nothing and never alters gold
+    const gBeforeBadSell = S.gold;
+    A.usell("nonexistent_id");
+    A.isell("rapier");
+    const goldUnchanged = S.gold === gBeforeBadSell;
+    return { afterBroke, tierBlocked, dupCount, cappedItems, spikes, towers, goldUnchanged };
+  })()`);
+  assert.deepEqual(JSON.parse(JSON.stringify(out.afterBroke)), { gold: 20, owned: 0, items: 0, traps: 0, castle: 1, unitUp: 0, gear: 0 });
+  assert.equal(out.tierBlocked, 0, "Tier 2/3 units must be blocked at Tier 1 castle");
+  assert.equal(out.dupCount, 1, "duplicate item purchase must be blocked");
+  assert.equal(out.cappedItems, 6, "item inventory must enforce ITEM_SLOTS cap of 6");
+  assert.equal(out.spikes, 4, "traps must enforce TRAP_CAP of 4");
+  assert.equal(out.towers, 2, "towers must enforce TOWER_CAP of 2");
+  assert.equal(out.goldUnchanged, true, "selling missing unit/item must not change gold");
+});
+
+test("edge #26: sealed orders block item buy/sell, skill learning, wave unlocks, contract picks, and Reset Plan", () => {
+  const h = loadClientHarness(["js/ui/sheets/today.js", "js/ui/sheets/council.js", "js/ui/sheets/castle.js", "js/ui/actions.js"]);
+  const out = h.run(`(() => {
+    sheet = { type: "champ" };
+    S = { day: "2026-12-20", gold: 2000, castle: 2, cls: "mage", lvl: 5, xp: 0, tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, items: ["gauntlets"], itemBought: { gauntlets: { day: "2026-12-20", paid: 130 } }, owned: [], slots: SLOT_START, garrison: null, wavesOpen: 0, traps: [], walls: [], place: {}, gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, unitUp: {}, offers: {}, replies: {}, bids: {}, bets: {}, diplo: {}, lists: { hostile: ["p1"], neutral: [] }, strategy: {}, contract: null, locked: true };
+    S.daySnap = Object.assign(planSnapshot(S), { _tag: planDayTag(), gold: 999 });
+    A.ibuy("whetstone");
+    A.isell("gauntlets");
+    A.tlearn("3.0");
+    A.wunlock();
+    A.cxpick("any");
+    A.resetplan();
+    return { gold: S.gold, items: S.items.slice(), spent: treeSpentAll(S.tree), waves: S.wavesOpen, contract: S.contract, locked: S.locked };
+  })()`);
+  assert.equal(out.gold, 2000, "sealed orders must block all gold-changing actions and resetplan");
+  assert.deepEqual(JSON.parse(JSON.stringify(out.items)), ["gauntlets"]);
+  assert.equal(out.spent, 0);
+  assert.equal(out.waves, 0);
+  assert.equal(out.contract, null);
+  assert.equal(out.locked, true);
+});
+
+test("edge #27: hero skill tree negatives (0 free points, branch before base, early ultimate, double ultimate)", () => {
+  const h = loadClientHarness(["js/ui/actions.js"]);
+  const out = h.run(`(() => {
+    sheet = { type: "champ" };
+    S = { cls: "mage", lvl: 1, xp: 0, tree: emptyTree(), locked: false };
+    // Cannot learn branch node before base skill
+    A.tlearn("0.0");
+    const branchBeforeBase = treeSpentAll(S.tree);
+    // Learn base skill at lvl 1 -> 0 free points left -> second learn must fail
+    A.tlearn("3.0");
+    A.tlearn("0.0");
+    const afterLvl1Cap = treeSpentAll(S.tree);
+    // At lvl 11 with 10 points in branch 0, ultimate (node 5) is still blocked until lvl 12
+    S.lvl = 11;
+    S.tree = emptyTree(); S.tree.base = 1; S.tree[TREE_BKEY[0]] = [2, 2, 2, 2, 2, 0];
+    A.tlearn("0.5");
+    const ultAtLvl11 = S.tree[TREE_BKEY[0]][5];
+    // At lvl 12+ with 10 points in branch 0, ultimate succeeds; second ultimate in branch 1 must be blocked
+    S.lvl = 25;
+    S.tree[TREE_BKEY[1]] = [2, 2, 2, 2, 2, 0];
+    A.tlearn("0.5");
+    const ult1 = S.tree[TREE_BKEY[0]][5];
+    A.tlearn("1.5");
+    const ult2 = S.tree[TREE_BKEY[1]][5];
+    return { branchBeforeBase, afterLvl1Cap, ultAtLvl11, ult1, ult2 };
+  })()`);
+  assert.equal(out.branchBeforeBase, 0, "cannot learn branch node before base skill");
+  assert.equal(out.afterLvl1Cap, 1, "cannot spend more skill points than hero level");
+  assert.equal(out.ultAtLvl11, 0, "cannot learn ultimate before level 12");
+  assert.equal(out.ult1, 1, "ultimate unlocks at level 12 with 10 branch points");
+  assert.equal(out.ult2, 0, "cannot learn a second ultimate in another branch");
+});
+
+test("edge #28: Tavern betting negatives & reserved gold guard", () => {
+  const h = loadClientHarness(["js/ui/sheets/council.js"]);
+  const out = h.run(`(() => {
+    const order = ["a", "b", "c", "d"];
+    const neg = cleanBets({ winner: { pid: "b", gold: -100 } }, "a", order);
+    const tiny = cleanBets({ winner: { pid: "b", gold: 10 } }, "a", order);
+    const ghost = cleanBets({ winner: { pid: "nobody", gold: 100 } }, "a", order);
+    const selfKo = cleanBets({ firstout: { pid: "a", gold: 100 } }, "a", order);
+    const rounded = cleanBets({ winner: { pid: "b", gold: 37 } }, "a", order);
+    // Reserved gold from offers reduces avail() so player cannot double-spend
+    S = { gold: 300, offers: { b: { gold: 200 } }, bids: {}, bets: {} };
+    const freeGold = avail();
+    return {
+      negEmpty: !neg.winner,
+      tinyEmpty: !tiny.winner,
+      ghostEmpty: !ghost.winner,
+      selfKoEmpty: !selfKo.firstout,
+      roundedGold: rounded.winner ? rounded.winner.gold : 0,
+      freeGold,
+    };
+  })()`);
+  assert.equal(out.negEmpty, true, "negative stake must be rejected");
+  assert.equal(out.tinyEmpty, true, "stake below 25g step must be rejected");
+  assert.equal(out.ghostEmpty, true, "bet on non-existent lord must be rejected");
+  assert.equal(out.selfKoEmpty, true, "betting on self for First Knocked Out must be rejected");
+  assert.equal(out.roundedGold, 25, "37g stake must round down to 25g step");
+  assert.equal(out.freeGold, 100, "avail() must subtract reserved gold offers");
+});
+
+test("edge #29: alliance negatives (feud block, 3-lord cap, no 1-side war) & shared plan validation", () => {
+  const { sanitizeSharedPlan } = require(path.join(ROOT, "functions/lib/allianceBoard.js"));
+  assert.throws(() => sanitizeSharedPlan(null), /Invalid battle plan/);
+  assert.throws(() => sanitizeSharedPlan([]), /Invalid battle plan/);
+  assert.throws(() => sanitizeSharedPlan({ cls: "mage", pieces: Array.from({ length: 4000 }, (_, i) => ({ kind: "unit", id: "u" + i, type: "footman", r: 1, c: 1 })) }), /too large/);
+
+  const r = worldSim.run(`(() => {
+    const mk = (pid, offers = {}, replies = {}) => ({ pid, name: pid, breaks: [], offers, replies, terms: {}, pbetray: {}, auto: false });
+    // 1. Feuded lords cannot ally
+    const feudRes = resolveAlliances([mk("a", { b: { gold: 0 } }), mk("b", {}, { a: "accept" }), mk("c"), mk("d")], { persist: [], feuds: ["a|b"], blocMax: BLOC_MAX });
+    // 2. 4-lord alliance cannot exceed 3-lord cap
+    const capRes = resolveAlliances([mk("a", { d: { gold: 0 } }), mk("b", { d: { gold: 0 } }), mk("c", { d: { gold: 0 } }), mk("d", {}, { a: "accept", b: "accept", c: "accept" }), mk("e")], { persist: ["a|b", "b|c", "a|c"], feuds: [], blocMax: BLOC_MAX });
+    // 3. In a 3-lord war, everyone cannot ally into 1 side (must keep >= 2 sides)
+    const oneSide = resolveAlliances([mk("a", { c: { gold: 0 } }), mk("b", { c: { gold: 0 } }), mk("c", {}, { a: "accept", b: "accept" })], { persist: ["a|b"], feuds: [], blocMax: BLOC_MAX });
+    const comps = (ids, pairs) => {
+      const par = {}, f = x => (par[x] == null || par[x] === x ? (par[x] = x) : (par[x] = f(par[x])));
+      ids.forEach(f);
+      (pairs || []).forEach(s => { const [x, y] = Array.isArray(s) ? s : String(s).split("|"); par[f(x)] = f(y); });
+      const g = {}; ids.forEach(id => { const r = f(id); (g[r] = g[r] || []).push(id); });
+      return Object.values(g);
+    };
+    const capGroups = comps(["a", "b", "c", "d", "e"], capRes.pairs);
+    const oneGroups = comps(["a", "b", "c"], oneSide.pairs);
+    return {
+      feudPairs: feudRes.pairs.length,
+      capGroupSize: capGroups.reduce((m, g) => Math.max(m, g.length), 0),
+      oneSideGroups: oneGroups.length,
+    };
+  })()`);
+  assert.equal(r.feudPairs, 0, "feuded lords must never be allowed to ally");
+  assert.ok(r.capGroupSize <= 3, `alliance size (${r.capGroupSize}) must never exceed 3`);
+  assert.ok(r.oneSideGroups >= 2, `war must always preserve at least 2 opposing sides (got ${r.oneSideGroups})`);
+});
+
+test("edge #30: map placement sanitization strips out-of-zone pieces, deduplicates units, and restores missing hero", () => {
+  const h = loadClientHarness(["js/core/state.js"]);
+  const out = h.run(`(() => {
+    N = 22;
+    CASTLE = [18, 10];
+    const sp = armySpots(CASTLE, N);
+    zoneSet = new Set([sp.champ.join(","), "16,10", "18,11", "17,9", "17,11"]);
+    S = { place: { "0,0": "u1", "18,11": "u2", "17,9": "u2" }, walls: [], owned: [{ id: "u1", type: "footman" }, { id: "u2", type: "bowman" }] };
+    sanitizePlace();
+    const vals = Object.values(S.place);
+    return {
+      outOfZoneRemoved: !S.place["0,0"],
+      u2Count: vals.filter(v => v === "u2").length,
+      heroRestored: vals.includes("champ"),
+    };
+  })()`);
+  assert.equal(out.outOfZoneRemoved, true, "out-of-zone piece must be stripped");
+  assert.equal(out.u2Count, 1, "duplicate placement of same unit must be deduplicated");
+  assert.equal(out.heroRestored, true, "missing hero must be restored automatically");
+});
