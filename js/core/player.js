@@ -19,6 +19,7 @@ const inZone = (r, c) => zoneSet.has(`${r},${c}`);
 const isGroundTrap = t => !!t && t.type !== "tower";
 const groundTrapAt = key => key && S.traps?.find(t => isGroundTrap(t) && t.tile === key);
 const placedAt = ref => findTrap(ref)?.tile || Object.keys(S.place).find(k => S.place[k] === ref);
+const fixedDefence = ref => !!((findWall(ref) || findTrap(ref)?.type === "tower") && placedAt(ref));
 function setMapTile(ref, key) {
   const trap = findTrap(ref);
   if (isGroundTrap(trap)) {
@@ -30,42 +31,13 @@ function setMapTile(ref, key) {
   if (old) delete S.place[old];
   if (key) S.place[key] = ref;
 }
-// Every wall occupies one tile. Its direction only affects the drawing.
-function wallRefAt(r, c, except) {
-  const id = S.place[`${r},${c}`];
-  return id && id !== except && findWall(id) ? id : null;
-}
-function wallFree(r, c, dir, ref) {
-  return wallTiles(r, c, dir).every(([a, b]) => {
-    const key = `${a},${b}`;
-    return zoneSet.has(key) && !groundTrapAt(key) && (!S.place[key] || S.place[key] === ref);
-  });
-}
-// New and moved walls join the same way. Clear the old tile before looking for neighbours.
-function setWallTile(wall, key) {
-  if (placedAt(wall.id) === key) return;
-  setMapTile(wall.id, key);
-  const [r, c] = key.split(",").map(Number);
-  const neighbours = (a, b) => [[a, b - 1], [a, b + 1], [a - 1, b], [a + 1, b]]
-    .map(([y, x]) => findWall(S.place[`${y},${x}`]));
-  const adjacent = neighbours(r, c);
-  if (adjacent[0] || adjacent[1]) wall.dir = "h";
-  else if (adjacent[2] || adjacent[3]) wall.dir = "v";
-  adjacent.forEach((other, i) => {
-    if (other && neighbours(...placedAt(other.id).split(",").map(Number)).filter(Boolean).length === 1) {
-      other.dir = i < 2 ? "h" : "v";
-    }
-  });
-}
 function canPlaceOnTile(ref, key) {
-  if (!zoneSet.has(key)) return false;
+  if (!zoneSet.has(key) || fixedDefence(ref)) return false;
   const [r, c] = key.split(",").map(Number), wall = findWall(ref);
   if (wall) return wallFree(r, c, wall.dir, ref);
   if (wallRefAt(r, c)) return false;
   const occupant = S.place[key], trap = groundTrapAt(key);
-  const defence = findTrap(ref);
-  if (!defence && ref !== "champ" && !findUnit(ref)) return false;
-  if (isGroundTrap(defence)) {
+  if (isGroundTrap(findTrap(ref))) {
     return (!trap || trap.id === ref) && (!occupant || occupant === "champ" || !!findUnit(occupant));
   }
   return (!occupant || occupant === ref) && (!trap || ref === "champ" || !!findUnit(ref));
@@ -73,12 +45,11 @@ function canPlaceOnTile(ref, key) {
 function placeOnMap(ref, key) {
   if (armyLocked()) return "Draft new orders to change your army.";
   if (findUnit(ref)) return moveSoldier(ref, "f:" + key);
+  if (!findWall(ref) && !findTrap(ref) && ref !== "champ") return "That piece is no longer available.";
+  if (fixedDefence(ref)) return "Towers and walls stay where you build them.";
   if (!canPlaceOnTile(ref, key)) return "That tile isn't free.";
-  const wall = findWall(ref);
-  if (wall) {
-    if (!routeOpen(key, ref)) return NO_BLOCK;
-    setWallTile(wall, key);
-  } else setMapTile(ref, key);
+  if (findWall(ref) && !routeOpen(key, ref)) return NO_BLOCK;
+  setMapTile(ref, key);
   return null;
 }
 const planDayTag = () => (typeof isLive === "function" && isLive() ? (S && S.day) || "" : String(typeof DAY !== "undefined" ? DAY : 1));

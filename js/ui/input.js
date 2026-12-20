@@ -9,8 +9,8 @@ function tapAt(clientX, clientY) {
   if (r < 0 || q < 0 || r >= N || q >= N) return;
   if (WALL_BUILD && !sel) { buildWallAt(r, q); render(); return; } // wall building: each tap puts down a new fence and pays for it
   const key = `${r},${q}`, near = sel ? null : pieceNear(wx / ts, wy / ts);
-  if (!sel && !near && r === CASTLE[0] && q === CASTLE[1]) { psel = { t: "castle" }; render(); return; } // a tap shows it in the strip; its buttons (Upgrade, Base, Army) open the rest (no second-tap castle menu)
-  const rhit = sel || near ? null : rivalNear(wx / ts, wy / ts, r, q);
+  if (!near && r === CASTLE[0] && q === CASTLE[1]) { sel = null; psel = { t: "castle" }; render(); return; } // a tap shows it in the strip; its buttons (Upgrade, Base, Army) open the rest (no second-tap castle menu)
+  const rhit = near ? null : rivalNear(wx / ts, wy / ts, r, q);
   if (rhit) {
     sel = null;
     const { rv, ru } = rhit, same = psel && psel.t === "rival" && psel.id === rv.id && psel.u === ru;
@@ -24,10 +24,10 @@ function tapAt(clientX, clientY) {
   }
   if (!inZone(r, q) && !wallRefAt(r, q) && !near) { if (sel) toast("You can only deploy inside your fenced field."); return; }
   if (sel) {
-    if (armyLocked()) return;
+    psel = null; if (S.locked) return;
     const err = placeOnMap(sel, key);
     if (err) { toast(err); return; }
-    sel = psel = null;
+    sel = null;
     while (PLACE_Q.length && !sel) { const nx = PLACE_Q.shift(); if (!placedAt(nx) && (findWall(nx) || findTrap(nx) || findUnit(nx))) sel = nx; }
     if (sel) toast(`Next: tap a tile for ${pieceName(sel)}. ${PLACE_Q.length ? `${PLACE_Q.length + 1} left.` : "Last one."}`);
     render(); return;
@@ -45,16 +45,14 @@ function tapAt(clientX, clientY) {
 const ptrs = new Map(); let drag = null, pinch = null, moved = false;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 function pieceNear(tx, ty) { // the placed piece closest to a point (in tiles), measured from the middle of its sprite so a finger on the head still counts
-  const r = Math.floor(ty), c = Math.floor(tx), key = `${r},${c}`;
-  const wall = wallRefAt(r, c);
-  if (wall) return wall; // a nearby soldier's touch radius can cover the whole wall when zoomed out
   let best = null, bd = Math.max(.62, 30 / (ts * cam.z));
   Object.entries(S.place).forEach(([k, ref]) => { if (findWall(ref)) return; const [r, c] = k.split(",").map(Number), dd = Math.hypot(tx - (c + .5), ty - (r + .42)); if (dd < bd) { bd = dd; best = ref; } });
   for (const trap of S.traps) if (isGroundTrap(trap) && trap.tile && !S.place[trap.tile]) {
     const [r, c] = trap.tile.split(",").map(Number), dd = Math.hypot(tx - (c + .5), ty - (r + .55));
     if (dd < bd) { bd = dd; best = trap.id; }
   }
-  return best || S.place[key] || groundTrapAt(key)?.id || null;
+  const r = Math.floor(ty), c = Math.floor(tx), key = `${r},${c}`;
+  return best || wallRefAt(r, c) || S.place[key] || groundTrapAt(key)?.id || null;
 }
 function rivalNear(tx, ty, r, q) { // closest rival hero or soldier (sprite-centre hit-testing like pieceNear), or rival castle
   const bd0 = Math.max(.62, 30 / (ts * cam.z));
@@ -124,15 +122,19 @@ cvs.addEventListener("keydown", e => {
 // wall building mode (from Base, Defences, Walls): every tap on a free tile in your field builds and places one fence for its price
 let WALL_BUILD = null; // { dir: "h" | "v" } while building
 function buildWallAt(r, q) {
-  if (armyLocked()) { WALL_BUILD = null; return; }
+  if (S.locked) { WALL_BUILD = null; return; }
   const key = `${r},${q}`, lim = wallLimit(ctNow());
   if (S.walls.length >= lim) { toast(`You have all ${lim} walls. Sell one on the map to build another.`); return; }
   if (avail() < WALL_COST) { toast(`A wall costs ${WALL_COST} gold.`); return; }
   if (!inZone(r, q)) { toast("Walls go inside your fenced field."); return; }
   if (!wallFree(r, q, WALL_BUILD.dir, null)) { toast("That tile isn't free."); return; }
   if (!routeOpen(key, null)) { toast(NO_BLOCK); return; }
-  const wall = { id: "w" + idc++, dir: WALL_BUILD.dir, boughtDay: planDayTag() };
-  S.gold -= WALL_COST; S.walls.push(wall); setWallTile(wall, key);
+  // a wall next to another of yours runs the same way as the join: side by side runs across, one above the other runs up and down; a lone neighbour turns to meet it
+  const at = (a, b) => { const ref = S.place[`${a},${b}`]; return ref && findWall(ref) ? findWall(ref) : null; }, side = [at(r, q - 1), at(r, q + 1)].filter(Boolean), updn = [at(r - 1, q), at(r + 1, q)].filter(Boolean);
+  const dir = side.length ? "h" : updn.length ? "v" : WALL_BUILD.dir;
+  S.gold -= WALL_COST; const id = "w" + idc++; S.walls.push({ id, dir, boughtDay: planDayTag() }); S.place[key] = id;
+  const lone = w => { const [a, b] = placedAt(w.id).split(",").map(Number); return [at(a - 1, b), at(a + 1, b), at(a, b - 1), at(a, b + 1)].filter(Boolean).length === 1; };
+  side.forEach(w => { if (lone(w)) w.dir = "h"; }); updn.forEach(w => { if (lone(w)) w.dir = "v"; });
   const left = lim - S.walls.length; toast(left ? `Wall built (−${WALL_COST}g). ${left} more allowed.` : `Wall built. That's all ${lim}.`);
   if (!left || avail() < WALL_COST) WALL_BUILD = null;
 }

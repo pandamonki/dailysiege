@@ -386,7 +386,7 @@ function abilLines(k, r) {
 const PATCHES = [
   { v: "v1.46.1 · Defences, taunts and totems", date: "2026-12-20", size: "small",
     small: [
-      "Tap a tower, wall or trap and choose Move to reposition it for free while planning. Upgrades and refund values stay the same.",
+      "Towers and walls stay fixed once placed. You can still move a ground trap without moving the unit standing on it.",
       "Timber and stone walls have thicker diagonals that line up with their ends. A lone stone wall shows just the tower.",
       "In War profile, open By target to write one taunt for all castles and a different one for each rival hero. Blank lines use your elimination taunt.",
       "Grounding Totem keeps its carved face and glowing eyes. A soft green glow pulses every second, and sparks rise from allies it heals.",

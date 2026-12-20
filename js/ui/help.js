@@ -25,7 +25,7 @@ const HELP = {
     ["Waves", "Follow the link to Army → Deploy to review and buy the next wave. Each adds 3 soldier places and a free Footman."],
   ]],
   traps: ["Defences", [
-    ["Move for free", "While planning, tap a tower, wall or trap, choose Move and tap a glowing tile in your field. You keep upgrades and refund values. Cancel leaves the defence in place."],
+    ["Placement", "Towers and walls are fixed as soon as you place them. You can move a ground trap for free while planning. Select it, choose Move and tap a glowing tile."],
     ["Traps (max 4)", "Each trap can fire once per battle. One unit or your hero can stand on it safely. Place either first. Walls and towers need their own tile."],
     ["Walls (max 5)", "35g each. Adjacent and diagonal walls connect and seal corners. A lone stone wall looks like a decorative tower. Walls block everyone and rebuild free each day. Leave a way through to your castle. Get 35g back on the turn you build a wall and 17g on later turns."],
     ["Towers (max 2)", "Upgrade Archer Tower Lv1 → Lv2 → one of five Lv3 towers. Compare stats before upgrading. Towers stay on their chosen tile during battle."],
@@ -78,8 +78,8 @@ const HELP = {
   uorder: ["Unit orders", "Legacy battle setting. In current wars, placement on the map sets Guard vs Front."],
   rival: ["Rival castle", "Intel from yesterday's battle. Scout their army and hero from replays to plan your attack or alliance."],
   unit: ["Soldier", "Use Army → Deploy to place, swap or reserve soldiers. Select a soldier and open More for upgrades or resale. Soldiers bought today refund in full. Older soldiers sell for 25%."],
-  trap: ["Traps and towers", "Choose Move to reposition a trap or tower for free while planning. Towers keep their upgrades. Traps can fire once per battle. If a unit stands on a trap, tap the unit, then Trap to move or sell the trap without disturbing the unit."],
-  wall: ["Wall", "Tap a wall and choose Move to reposition it for free. Tap twice to turn a wooden wall. Walls block everyone and connect diagonally. Leave a way through to your castle. Stone towers mark the ends and never fire or use tower slots. Breaches leave bare ends. Siege engines smash straight through. Walls rebuild free each day. You get 35g back on the turn you build one and 17g later."],
+  trap: ["Traps and towers", "Towers stay where you build them. Traps can move for free while planning and fire once per battle. If a unit stands on a trap, tap the unit, then Trap to move or sell the trap without disturbing the unit."],
+  wall: ["Wall", "Walls stay where you build them. Tap twice to turn a wooden wall. Walls block everyone and connect diagonally. Leave a way through to your castle. Stone towers mark the ends and never fire or use tower slots. Breaches leave bare ends. Siege engines smash straight through. Walls rebuild free each day. You get 35g back on the turn you build one and 17g later."],
   wars: ["Your wars", "Select a group and confirm Open group to switch on this device. Other wars keep running. Preview an invitation by code or link before joining, or create a group of your own."],
   camp: ["Tavern", [
     ["Betting", "Bet in 25g steps on the winner or the first lord knocked out. Bets last one battle. Day 1 pays 2.5×. Map seat order breaks ties on points. Odds scale by rank — top-3 favourites pay 1.4×, 1.5×, and 1.6×, 4th pays 2.0×, and underdogs scale up to 6.0×. All wagers are revealed publicly at the start of the battle replay, and winning payouts are paid at the end."],

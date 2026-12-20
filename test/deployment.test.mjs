@@ -9,8 +9,7 @@ function army() {
     const layout = seatLayout(4, true);
     N = layout.N; CASTLE = layout.castles[0];
     zoneSet = zoneFor(CASTLE, N, layout.castles, true);
-    CENTRE = (N - 1) / 2;
-    const RIVALS = layout.castles.slice(1).map(pos => ({ pos }));
+    const wallRefAt = () => null;
     const S = { place: {}, uorders: {}, wavesOpen: 2, owned: Array.from({ length: 8 }, (_, i) => ({ id: "u" + i, type: "footman" })) };
     ensureGarrison();
     const keys = [...zoneSet];
@@ -22,7 +21,7 @@ function army() {
 function refused(game, expr) {
   const before = game.run("JSON.stringify(S)");
   assert.ok(game.run(expr), expr + " should report a reason");
-  assert.equal(game.run("JSON.stringify(S)"), before, expr + " must leave the plan unchanged");
+  assert.equal(game.run("JSON.stringify(S)"), before, expr + " must leave both soldiers where they were");
 }
 test("two occupied waves exchange soldiers without granting a seventh field place", () => {
   const game = army();
@@ -72,26 +71,21 @@ test("ground traps stay put through moves and swaps, and cannot share with anoth
   refused(game, 'placeOnMap("pit", keys[1])');
 });
 
-test("a wall move checks the new route without its old tile and joins its new neighbours", () => {
+test("walls and towers stay fixed after first placement while traps can relocate", () => {
   const game = army();
   game.run(`
-    // Two gaps through the trees. A wall can switch gaps but cannot close the last one.
-    N = 11; CENTRE = 5; CASTLE = [1, 5]; RIVALS.length = 0;
-    treeTile = (r, c) => r === 3 && c !== 4 && c !== 6;
-    zoneSet = new Set(["3,4", "3,6", "4,6", "4,7", "4,8"]);
-    S.place = { "3,4": "first", "4,7": "second" };
-    S.walls = [{ id: "first", dir: "h", boughtDay: "1" }, { id: "second", dir: "h", boughtDay: "2" }];
-    S.traps = [{ id: "pit", type: "spike", tile: "4,8" }];
+    S.traps = [{ id: "tower", type: "tower", tk: "towerS" }, { id: "pit", type: "spike" }];
+    S.walls = [{ id: "wall", dir: "h" }];
+    S.place[keys[6]] = "wall";
   `);
-  assert.equal(game.run('placeOnMap("second", "3,6")'), game.run("NO_BLOCK"));
-  refused(game, 'placeOnMap("second", "3,6")');
-  refused(game, 'placeOnMap("second", "4,8")');
-  refused(game, 'placeOnMap("sold", "4,6")');
-  assert.equal(game.run('placeOnMap("first", "3,6")'), null);
-  assert.equal(game.run('placeOnMap("second", "4,6")'), null);
-  assert.equal(game.run('S.walls.every(w => w.dir === "v") && !S.place["3,4"] && !S.place["4,7"]'), true);
-  game.run("S.locked = true");
-  refused(game, 'placeOnMap("first", "3,4")');
+  assert.equal(game.run('placeOnMap("tower", keys[7])'), null);
+  for (const id of ["wall", "tower"]) {
+    assert.equal(game.run(`canPlaceOnTile("${id}", keys[8])`), false);
+    refused(game, `placeOnMap("${id}", keys[8])`);
+  }
+  assert.equal(game.run('placeOnMap("pit", keys[0])'), null);
+  assert.equal(game.run('placeOnMap("pit", keys[8])'), null);
+  assert.equal(game.run('placedAt("pit") === keys[8] && placedAt("u0") === keys[0]'), true);
 });
 
 test("a guard swap preserves the role and rejects engines, unavailable tiles and sealed moves", () => {

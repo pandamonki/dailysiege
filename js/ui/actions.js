@@ -134,11 +134,11 @@ const A = {
   ultarm: () => { S.ultArm = !S.ultArm; },
   bless: v => { S.bless = v || null; },
   ctab: v => { if (sheet.tab === "deployment") clearDeployChoice(); sheet.tab = v; sheet.keep = false; },
-  pick: v => { sel = sel === v ? null : v; },
+  pick: v => { if (!armyLocked() && !fixedDefence(v)) sel = sel === v ? null : v; },
   move: v => {
-    if (armyLocked() || (v !== "champ" && !findUnit(v) && !findWall(v) && !findTrap(v))) return;
+    if (armyLocked() || fixedDefence(v) || (v !== "champ" && !findUnit(v) && !findWall(v) && !findTrap(v))) return;
     if (inGarrison(v) && fieldCount() >= FIELD_MAX) { toast(FIELD_FULL); return; }
-    psel = findWall(v) ? { t: "wall", id: v } : findTrap(v) ? { t: "trap", id: v } : null;
+    psel = null;
     PSELL = WALL_BUILD = null; PLACE_Q = [];
     sel = v; sheet = null; toast("Tap a glowing tile.");
   },
@@ -164,7 +164,7 @@ const A = {
     if (isLive()) queueSave(true);
     toast("Plan reset to the start of today's planning phase.");
   },
-  bench: v => { if (armyLocked()) return; if (findUnit(v)) { const reason = reserveUnit(v); if (reason) return toast(reason); } else setMapTile(v, null); if (!sheet || sheet.type !== "castle") sheet = null; },
+  bench: v => { if (armyLocked() || fixedDefence(v)) return; if (findUnit(v)) { const reason = reserveUnit(v); if (reason) return toast(reason); } else setMapTile(v, null); if (!sheet || sheet.type !== "castle") sheet = null; },
   deploy: (v, k) => {
     if (armyLocked()) return;
     const err = placeOnMap(v, k);

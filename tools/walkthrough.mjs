@@ -575,6 +575,7 @@ for (const name of engines) {
     if (r.sizes !== 1) throw new Error("lord cards are not all the same size"); if (r.cols !== 2) throw new Error("lords are not two to a row"); if (!r.stack || !/Troll/.test(r.name)) throw new Error("the hired group did not land as an icon on the winner's hero"); });
   await step("compare and buy a tower upgrade", async () => { await closeAll(); await js(() => { S.castle = 3; const t = S.traps.find(x => x.type === "tower"); t.tk = "tower2"; render(); });
     await tap('#cmdbar [data-v="keep"]'); await tap('#sheet .tabs button:has-text("Defences")'); await tap('#sheet [data-act="dsel"][data-v="tw1"]');
+    if (await page.locator('#sheet [data-act="move"]').count()) throw new Error("the owned tower slot still offers Move");
     if (!(await page.locator("#sheet .cmp").count())) throw new Error("no stats comparison"); await tap('#sheet [data-act="tpick"][data-v="towerS"]');
     if (!(await js(() => /sniper/i.test(document.querySelector("#sheet .cmp").innerText)))) throw new Error("the comparison did not switch to the Sniper Tower");
     await tap('#sheet [data-act="tup"]'); if (!(await js(() => S.traps.some(t => t.tk === "towerS")))) throw new Error("the upgrade was not bought"); await closeAll(); });
@@ -695,51 +696,43 @@ for (const name of engines) {
     const ok = await js(([r, q]) => routeOpen(`${r},${q}`, null) && routeOpen(`${r},${q + 1}`, null), pair); if (!ok) throw new Error("no room for a wall pair");
     await tapTile(pair[0], pair[1]); await tapTile(pair[0], pair[1] + 1); await tap('#hint [data-act="wdone"]');
     if ((await js(() => S.walls.length)) - n0 < 2) throw new Error("walls were not built"); });
-  const moveStructure = async id => {
-    const { from, blocked, to, gold } = await js(id => {
-      const from = placedAt(id), blocked = placedAt("champ");
-      const to = [...zoneSet].find(k => k !== from && canPlaceOnTile(id, k) && (!findWall(id) || routeOpen(k, id)));
-      return { from, blocked, to, gold: S.gold };
-    }, id);
-    const pick = key => tapTile(...key.split(",").map(Number));
-    await pick(from);
-    const move = `#pdock [data-act="move"][data-v="${id}"]`;
-    await tap(move);
-    await tap('#hint [data-act="cancel"]');
-    await js(({ id, from, gold }) => {
-      if (sel || placedAt(id) !== from || S.gold !== gold) throw new Error("cancelling a move changed the plan");
-    }, { id, from, gold });
-    await tap(move);
-    await pick(blocked);
-    await js(({ id, from, blocked }) => {
-      if (sel !== id || psel?.id !== id || S.place[from] !== id || S.place[blocked] !== "champ") throw new Error("occupied tile displaced a piece or cancelled Move");
-    }, { id, from, blocked });
-    await pick(to);
-    await js(({ id, from, to, gold }) => {
-      if (sel || PSELL || S.place[from] || S.place[to] !== id || S.gold !== gold) throw new Error("Move did not relocate just the selected building for free");
-      const piece = mySnapshot().pieces.find(p => p.r + "," + p.c === to);
-      if (findWall(id) ? piece?.kind !== "wall" : piece?.tk !== "towerS") throw new Error("orders lost the wall or upgraded tower at its destination");
-    }, { id, from, to, gold });
-    return to.split(",").map(Number);
-  };
-  await step("move the purchased Sniper Tower without losing its upgrade or spending gold", async () => {
+  await step("placed walls and upgraded towers have no Move controls and reject relocation", async () => {
     const saved = await js(() => JSON.stringify(S));
     try {
-      await moveStructure(await js(() => S.traps.find(t => t.tk === "towerS").id));
+      const ids = await js(() => [S.traps.find(t => t.tk === "towerS").id, S.walls.at(-1).id]);
+      for (const id of ids) {
+        const tile = await js(id => placedAt(id).split(",").map(Number), id);
+        await tapTile(...tile);
+        if (!(await js(id => psel?.id === id, id)) || await page.locator('#pdock [data-act="move"]').count())
+          throw new Error("expected a fixed building in the map strip");
+        await tapTile(...tile);
+        if (!(await js(id => sheet?.id === id, id)) || await page.locator('#sheet [data-act="move"]').count())
+          throw new Error("expected fixed building details without Move");
+        await closeAll();
+        await js(id => {
+          const to = [...zoneSet].find(k => !S.place[k] && !groundTrapAt(k) && routeOpen(k, id));
+          if (!to || armyLocked()) throw new Error("need an empty tile and editable orders");
+          const layout = () => JSON.stringify([S.gold, S.place, S.castle, S.traps, S.walls]);
+          const before = layout();
+          A.move(id);
+          A.pick(id);
+          A.bench(id);
+          if (sel || !placeOnMap(id, to) || layout() !== before) throw new Error("relocation was allowed or changed a building, its upgrade or gold");
+        }, id);
+      }
     } finally {
       await js(state => { S = JSON.parse(state); psel = sel = sheet = PSELL = null; render(); }, saved);
     }
   });
-  await step("moved walls still refund in full this turn and sell for half on later turns", async () => {
+  await step("wall details show and pay the full refund this turn and half on later turns", async () => {
     const saved = await js(() => ({ walls: S.walls, place: S.place, gold: S.gold, cost: WALL_COST }));
     try {
       for (const [label, amount] of [["Refund", saved.cost], ["Sell", Math.floor(saved.cost / 2)]]) {
-        const { id, gold } = await js(older => {
+        const { tile, gold } = await js(older => {
           const wall = S.walls.at(-1);
           if (older) wall.boughtDay = String(DAY - 1);
-          return { id: wall.id, gold: S.gold };
+          return { tile: placedAt(wall.id).split(",").map(Number), gold: S.gold };
         }, label === "Sell");
-        const tile = await moveStructure(id);
         await tapTile(...tile);
         await tapTile(...tile);
         const button = '#sheet [data-act="wsell"]';
@@ -749,7 +742,7 @@ for (const name of engines) {
         if (await js(() => S.gold) !== gold + amount) throw new Error("wall payout differs from the offer");
       }
     } finally {
-      await js(({ walls, place, gold }) => { Object.assign(S, { walls, place, gold }); sheet = psel = sel = PSELL = null; render(); }, saved);
+      await js(({ walls, place, gold }) => { Object.assign(S, { walls, place, gold }); sheet = psel = null; render(); }, saved);
     }
   });
   await step("set the army plan and fall-back", async () => { await closeAll(); await tap('#cmdbar [data-act="openorders"]'); await tap('#sheet .tabs button:has-text("Strategy")');
@@ -829,7 +822,7 @@ for (const name of engines) {
           psel = { t: findWall(id) ? "wall" : "trap", id };
           renderPlanDock();
           if (document.querySelector('#pdock [data-act="move"]:enabled')) throw new Error("Move still available after sealing");
-          const from = placedAt(id), to = [...zoneSet].find(k => k !== from && canPlaceOnTile(id, k) && (!findWall(id) || routeOpen(k, id)));
+          const from = placedAt(id), to = [...zoneSet].find(k => !S.place[k] && !groundTrapAt(k) && routeOpen(k, id));
           A.move(id);
           if (sel || !to || !placeOnMap(id, to) || placedAt(id) !== from) throw new Error("sealed defence could be moved");
         }

@@ -29,9 +29,6 @@ function castleOffer(act, label, attrs, detail) {
   return `<div class="castle-offer"><span id="offer-${act}">${detail}</span>
     <button class="btn wax" data-act="${act}" ${attrs} aria-describedby="offer-${act}">${label}</button></div>`;
 }
-function defenceMoveButton(id) {
-  return `<button class="btn wax" data-act="move" data-v="${id}" ${dis(armyLocked())}>${placedAt(id) ? "Move" : "Place it"}</button>`;
-}
 function itemReturn(k) {
   return castleOffer("isell", itemBoughtToday(k) ? "Refund" : "Sell", `data-v="${k}" ${dis()}`, `<b>+${itemRefund(k)}g</b>`);
 }
@@ -140,20 +137,20 @@ function castleSheet() {
         <p class="muted">Spoken when you win the battle or knock out a rival hero or castle.</p></div>`}`;
   }
   if (tab === "traps") {
-    // Every defence can move from the map. Tower slots also offer placement and upgrades.
+    // Traps can move. Towers and walls have a fixed tile after placement.
     const locked = armyLocked(), wt = WALL_TIERS[ct - 1], lim = wallLimit(ct), have = S.walls.length, towers = S.traps.filter(x => x.type === "tower"), trapKeys = Object.keys(TRAPS).filter(k => k !== "tower");
     const dk = sheet.dsel && (trapKeys.includes(sheet.dsel) || ["wall+", "tw1", "tw2"].includes(sheet.dsel)) ? sheet.dsel : findTrap(sheet.dsel) && findTrap(sheet.dsel).type === "tower" ? "tw" + (towers.indexOf(findTrap(sheet.dsel)) + 1) : trapKeys[0];
     let det, bar;
     if (dk === "wall+") {
       det = udet(wt.name, null, `<div class="statrows">${rows([["Health", `${wt.hp} HP`], ["Size", "1 block"], ["Built", `${have} of ${lim}`], ["Rebuilds", "Free each day"]])}</div>`);
-      bar = have < lim ? castleOffer("wbuild", "Build walls", dis(locked || avail() < WALL_COST), `<b>${WALL_COST}g</b> each`) : `<b>All ${lim} walls built</b>${locked ? "" : " Tap a wall on the map to move it."}`; }
+      bar = have < lim ? castleOffer("wbuild", "Build walls", dis(locked || avail() < WALL_COST), `<b>${WALL_COST}g</b> each`) : `<b>All ${lim} walls built</b>`; }
     else if (dk === "tw1" || dk === "tw2") { const n = +dk[2], nm = `Tower ${["I", "II"][n - 1]}`, tw = towers[n - 1];
       // a tower slot works like the Train tab: its stats now beside the stats of the upgrade picked below, so nothing is bought blind
       if (tw) { const k = towerKey(tw), u = UNITS[k], up = TOWER_UP[k], where = placedAt(tw.id), to = up ? (up.to.includes(sheet.tpick) ? sheet.tpick : up.to[0]) : null, lk = up && ct < up.tier;
         const pick = up && up.to.length > 1 ? `<div class="ugrid shopg tpick">${up.to.map(x => tile("tpick", x, to === x, ART.tower[x] || spriteURL(x), UNITS[x].name.replace(/ Tower/, ""), { price: up.cost, lk })).join("")}</div>` : "";
         det = udet(`${nm}: ${u.name}`, null, `<p>${u.note}</p>${pick}${cmpBox(towerStats(k), to && towerStats(to), to ? UNITS[to].name : "")}${to ? `<p class="muted">${UNITS[to].note}</p>` : ""}${where ? "" : `<p class="muted">Not placed yet.</p>`}`);
-        bar = defenceMoveButton(tw.id)
-          + castleOffer("tsell", "Sell", `data-v="${tw.id}" ${dis(locked)}`, `<b>+${Math.floor(towerSpent(k) / 2)}g</b>`)
+        bar = where ? "" : `<button class="btn wax" data-act="move" data-v="${tw.id}" ${dis(locked)}>Place it</button>`;
+        bar += castleOffer("tsell", "Sell", `data-v="${tw.id}" ${dis(locked)}`, `<b>+${Math.floor(towerSpent(k) / 2)}g</b>`)
           + (up ? castleOffer("tup", "Upgrade", `data-v="${tw.id}" data-k="${to}" ${dis(locked || avail() < up.cost || lk)}`,
             `${lk ? "Needs a " + tierName(up.tier) : UNITS[to].name} · <b>${up.cost}g</b>`) : ""); }
       else { const t = TRAPS.tower; det = udet(`${nm}: ${t.name}`, null, `<p>${t.note}</p><div class="statrows">${rows(towerStats("tower"))}</div>`);
@@ -176,7 +173,7 @@ function wallSheet(id) {
   return head(null, t.name, `1 block · ${t.hp} HP · ${ct === 3 ? "joins nearby walls" : w.dir === "h" ? "running east–west" : "running north–south"}`) + `<div class="body">
     <div class="bpreview"><img class="wide" alt="" src="${wallURL(ct)}"></div>
     <p class="muted">Blocks movement. Rebuilds free each day.</p>
-    <div class="row">${defenceMoveButton(id)}
+    <div class="row">
       ${ct < 3 ? `<button class="btn wood" data-act="wrot" data-v="${id}" ${disabled}>Turn</button>` : ""}
       ${castleOffer("wsell", isSameDayWall(w) ? "Refund" : "Sell", `data-v="${id}" ${disabled}`, `<b>+${wallSellPrice(w)}g</b>`)}</div></div>`;
 }

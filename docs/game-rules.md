@@ -287,19 +287,18 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
 
 ## Defences (from 17 Nov)
 
-- **Move a defence** for free while planning. Tap a tower, wall or trap on the map, choose **Move**, then
-  tap a glowing tile in your field. **Cancel** leaves it in place. This works for purchases from any day and
-  keeps tower upgrades and wall refund values. The new wall layout must still leave a route to your castle.
-  If you already sealed, draft new orders and seal again to use the new positions.
+- **Towers and walls stay fixed** from the moment you place them, including on the day you buy them.
+  To change their position, sell or refund the structure and build a new one.
 - **Traps**, up to 4, are permanent. Buy them in Base → Defences. Each can fire once per battle against enemies.
   One soldier, siege engine or hero can share a tile with one ground trap. Place them in either order.
-  Moving or selling one leaves the other in place. Walls and towers still need their own tile.
+  Moving or selling one leaves the other in place. To move a ground trap for free during planning, select it,
+  tap **Move** and choose a glowing tile. Walls and towers need their own tile.
   Tap the shared tile to select the unit, then tap **Trap** to manage the trap underneath it.
   Available traps are Spike Pit, Snare, Blade Trap, Bomb Trap and Sand Pit (siege engines only).
 - **Walls**, up to 5: tap Walls in Defences, then tap tile after tile on the map, paying 35 gold each. Orthogonally or
   diagonally adjacent walls auto-connect, seal their shared corners against movement, and draw as one continuous wall.
   Each wall occupies one tile. Diagonal palisades are rows of stakes. Timber and stone walls have wider spans.
-  A lone stone wall shows just a decorative tower. As you build or move walls, stone spans connect to their
+  A lone stone wall shows just a decorative tower. As you build walls, stone spans connect to their
   neighbours and the towers sit at the ends. A breach leaves bare ends beside the rubble. These towers never
   fire or use a tower slot. Wooden walls have no towers and can be turned.
   Walls rebuild free each day. **Refund** returns all 35 gold during the
@@ -307,7 +306,7 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
   Wall health depends on castle tier (Palisade 100, Timber 170, Stone 250).
 - **Towers**, up to 2 (Tower I and Tower II slots): Archer Tower Lv1 (150 gold) → Archer Tower Lv2 (100 gold, Fortress) →
   one Lv3 tower (150 gold, Citadel): Archer Tower Lv3, Fire, Bomb, Magic or Sniper. Each slot shows the tower's stats beside
-  the picked upgrade's. You can also move a tower from its slot in Defences. Towers hold their position during battle.
+  the picked upgrade's. Upgrading a tower keeps it on its original tile.
 - The top of the Defences tab counts what you own against each limit: traps out of 4, towers out of 2, walls out of 5.
 - From 19 Nov **walls block everyone**, including their owner's and allies' soldiers, who route round through the gaps.
   The planning rules always keep a way through to every castle.

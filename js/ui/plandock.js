@@ -67,11 +67,11 @@ function planSrc(p) {
   }
   if (p.t === "wall" || p.t === "trap") {
     const w = p.t === "wall" ? findWall(p.id) : findTrap(p.id); if (!w) return null;
-    if (p.t === "trap" && w.type === "tower") { // Towers hold position in battle. Show their health and stats like a soldier's.
+    if (p.t === "trap" && w.type === "tower") { // a tower fights like a soldier that never moves: show its health and stats the same way
       const k = towerKey(w), b = UNITS[k], sim = UNIT_SIM[k] || {}, ty = UNIT_TYPES[k] || [];
-      return { m: { kind: "unit", key: k, tower: true, maxhp: b.hp, hp: b.hp, atk: b.atk, atype: ty[0], armour: ty[1], armor: sim.armor || 0, as: sim.as || 1, range: sim.range || 3.5, spd: 0 }, color: MY_COLOR, who: "You", title: b.name, role: "Holds position in battle", ranks: {}, cd: none };
+      return { m: { kind: "unit", key: k, tower: true, maxhp: b.hp, hp: b.hp, atk: b.atk, atype: ty[0], armour: ty[1], armor: sim.armor || 0, as: sim.as || 1, range: sim.range || 3.5, spd: 0 }, color: MY_COLOR, who: "You", title: b.name, role: "Stationary defender", ranks: {}, cd: none };
     }
-    return { thing: true, stats: defenceStats(p.t, w), title: p.t === "wall" ? WALL_TIERS[Math.min(3, S.castle || 1) - 1].name : trapName(w), role: p.t === "wall" ? "Wall · blocks the way" : "Fires once a battle", color: MY_COLOR, img: p.t === "wall" ? wallPortrait(Math.min(3, S.castle || 1)) : trapURL(w.type), note: p.t === "trap" ? TRAPS[w.type].note : "Blocks movement. Enemies walk around or chop through." };
+    return { thing: true, stats: defenceStats(p.t, w), title: p.t === "wall" ? WALL_TIERS[Math.min(3, S.castle || 1) - 1].name : trapName(w), role: p.t === "wall" ? "Wall · blocks the way" : (w.type === "tower" ? "Stationary defender" : "Fires once a battle"), color: MY_COLOR, img: p.t === "wall" ? wallPortrait(Math.min(3, S.castle || 1)) : w.type === "tower" ? spriteURL(towerKey(w)) : trapURL(w.type), note: p.t === "trap" ? (w.type === "tower" ? UNITS[towerKey(w)].note : TRAPS[w.type].note) : "Blocks movement. Enemies walk around or chop through." };
   }
   return null;
 }
@@ -79,7 +79,7 @@ function planSrc(p) {
 const STATS_SVG = `<svg class="pd-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18" stroke="#5a3a08" stroke-width="2" stroke-linecap="round"/><rect x="4.5" y="12" width="4" height="8" rx="1" fill="#d4402f" stroke="#3a1a08" stroke-width="1.2"/><rect x="10" y="6" width="4" height="14" rx="1" fill="#e2b33c" stroke="#3a1a08" stroke-width="1.2"/><rect x="15.5" y="9" width="4" height="11" rx="1" fill="#47b04b" stroke="#3a1a08" stroke-width="1.2"/></svg>`;
 // quick buttons for the picked thing: [act, v, k, icon, label, disabled, hint]
 function planActions(p, src) {
-  const lk = armyLocked(), A4 = (act, v, k, ic, lb, dd, hint) => [act, v, k, ic, lb, !!dd, hint || lb];
+  const lk = S.locked || (isLive() && LIVE.readOnly), A4 = (act, v, k, ic, lb, dd, hint) => [act, v, k, ic, lb, !!dd, hint || lb];
   if (src.rival) { const det = A4("open", "rival", p.id, UIIMG("allies"), "Details", false, "What you know about this lord");
     if (src.m.kind !== "champ") return [det]; const ok = !!src.scouted, no = "You haven't seen this hero fight yet";
     return [A4("rhero", p.id, "abilities", UIIMG("ultimate"), "Abilities", !ok, ok ? "Its skills, from yesterday's battle" : no), A4("rhero", p.id, "items", UIIMG("armoury"), "Items", !ok, ok ? "Its items and gear, from yesterday's battle" : no), det]; }
@@ -88,13 +88,12 @@ function planActions(p, src) {
     return [A4("trainunit", p.id, null, "⬆", "Upgrades", false, nx ? `Open Upgrades for ${UNITS[u.type].name} (T${ut + 1} costs ${nx.cost} gold)` : `${UNITS[u.type].name} is fully upgraded`), A4("move", p.id, null, "✥", "Move", lk, "Move to another tile"), A4("bench", p.id, null, "⌂", "Reserve", lk, "Send back to reserve"), A4("usellask", p.id, null, "🪙", full ? "Refund" : "Sell", lk, `${full ? "Full refund" : "Sell"} for ${unitSellPrice(u)} gold`)]; }
   if (p.t === "castle") { const nx = CASTLE_TIERS[ctNow()]; return [nx ? A4("castleup", null, null, "⬆", "Upgrade", lk || avail() < nx.cost, avail() < nx.cost ? `Upgrade to ${nx.name}: needs ${nx.cost} gold` : `Upgrade to ${nx.name} for ${nx.cost} gold`) : A4("opencastle", "keep", null, "⬆", "Max tier", true, "Fully upgraded"), A4("opencastle", "keep", null, UIIMG("base"), "Base", false, "Build and upgrade"), A4("opencastle", "recruit", null, UIIMG("army"), "Army", false, "Recruit and train")]; }
   if (p.t === "santa") return [];
-  // All defences can move during planning. Selling takes a second tap.
-  const move = A4("move", p.id, null, "✥", "Move", lk, "Move to another tile");
+  // defences: walls and towers stay where they stand (sell and rebuild to change them); traps can be moved. Selling takes a second tap.
   const sellAs = (act, gold, full) => PSELL === p.id ? A4(act, p.id, null, "✓", `Sure? +${gold}g`, lk, `${full ? "Refund" : "Sell"} it for ${gold} gold`) : A4("psell", p.id, null, "🪙", full ? "Refund" : "Sell", lk, `${full ? "Full refund" : "Sell"} for ${gold} gold`);
-  if (p.t === "wall") { const w = findWall(p.id), full = isSameDayWall(w), price = wallSellPrice(w); return [move, sellAs("wsell", price, full)]; }
+  if (p.t === "wall") { const w = findWall(p.id), full = isSameDayWall(w), price = wallSellPrice(w); return [sellAs("wsell", price, full)]; }
   const tr = findTrap(p.id);
-  if (tr && tr.type === "tower") { const up = TOWER_UP[towerKey(tr)]; return [A4("opencastle", "traps", p.id, "⬆", "Upgrade", false, up ? "Upgrade this tower" : "Fully upgraded: see its details"), move, sellAs("tsell", Math.floor(towerSpent(towerKey(tr)) / 2))]; }
-  return [move, sellAs("tsell", Math.floor(((TRAPS[tr && tr.type] || {}).cost || 0) / 2))];
+  if (tr && tr.type === "tower") { const up = TOWER_UP[towerKey(tr)]; return [A4("opencastle", "traps", p.id, "⬆", "Upgrade", false, up ? "Upgrade this tower" : "Fully upgraded: see its details"), sellAs("tsell", Math.floor(towerSpent(towerKey(tr)) / 2))]; }
+  return [A4("move", p.id, null, "✥", "Move", lk, "Move"), sellAs("tsell", Math.floor(((TRAPS[tr && tr.type] || {}).cost || 0) / 2))];
 }
 const pdBtn = ([act, v, k, ic, lb, off, hint]) => `<button class="pd-b" data-act="${act}" ${v != null ? `data-v="${v}"` : ""} ${k != null ? `data-k="${k}"` : ""} ${off ? "disabled" : ""} title="${esc(hint)}" aria-label="${esc(hint)}"><span>${ic}</span><small>${lb}</small></button>`;
 function renderPlanDock() {
@@ -106,8 +105,7 @@ function renderPlanDock() {
   let src = planSrc(psel);
   if (!src && !psel.dflt) { psel = { t: "champ", dflt: true }; src = planSrc(psel); }
   if (!src) { psel = null; el.innerHTML = `<span class="pd-hint">Tap a soldier, your hero, a castle or a rival to inspect it.</span>`; ud.hidden = true; tipEl.hidden = true; document.body.classList.remove("pdx"); return; }
-  const moving = sel === psel.id && (psel.t === "wall" || psel.t === "trap");
-  const acts = moving ? [] : planActions(psel, src.thing ? { rival: false } : src);
+  const acts = planActions(psel, src.thing ? { rival: false } : src);
   const other = !sel && !WALL_BUILD && sharedTileSelection(psel);
   if (other) {
     const label = other.t === "trap" ? "Trap" : other.t === "champ" ? "Hero" : "Unit";
