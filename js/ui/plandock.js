@@ -3,6 +3,17 @@
 
 let psel = null, PSELL = null; // what is picked on the map; a defence whose Sell button has been tapped once
 
+// The map selects the unit first. Switching the dock lets a player inspect
+// either piece without moving the other, including while orders are locked.
+function sharedTileSelection(p) {
+  if (!p || !["champ", "unit", "trap"].includes(p.t)) return null;
+  const key = placedAt(p.t === "champ" ? "champ" : p.id);
+  if (!key) return null;
+  const trap = groundTrapAt(key), ref = S.place[key];
+  if (!trap || (ref !== "champ" && !findUnit(ref))) return null;
+  return p.t === "trap" ? { t: ref === "champ" ? "champ" : "unit", id: ref } : { t: "trap", id: trap.id };
+}
+
 // a fence's health, or a trap's damage and effect, for the strip (towers are shown like soldiers instead)
 function defenceStats(kind, w) {
   const sp = (ic, v) => `<span>${ic} <b>${v}</b></span>`;
@@ -95,14 +106,21 @@ function renderPlanDock() {
   if (!src && !psel.dflt) { psel = { t: "champ", dflt: true }; src = planSrc(psel); }
   if (!src) { psel = null; el.innerHTML = `<span class="pd-hint">Tap a soldier, your hero, a castle or a rival to inspect it.</span>`; ud.hidden = true; tipEl.hidden = true; document.body.classList.remove("pdx"); return; }
   const acts = planActions(psel, src.thing ? { rival: false } : src);
+  const other = !sel && !WALL_BUILD && sharedTileSelection(psel);
+  if (other) {
+    const label = other.t === "trap" ? "Trap" : other.t === "champ" ? "Hero" : "Unit";
+    const icon = `<img class="ui" alt="" src="${pieceImg(other.id)}">`;
+    acts.push(["pswitch", null, null, icon, label, false, `Select ${label.toLowerCase()} on this tile, ${pieceName(other.id)}`]);
+  }
+  const dockClass = other ? "pd pd-shared" : "pd";
   if (src.thing) {
-    el.innerHTML = `<div class="pd"><div class="pd-main"><span class="pd-por" style="--c:${src.color}">${src.img ? `<img alt="" src="${src.img}">` : `<b class="gl">▦</b>`}</span><span class="pd-info"><span class="pd-nm"><b>${esc(src.title)}</b><small>${src.role}</small></span>${src.stats.bar ? `<span class="pd-bar"><i style="width:100%"></i><span>${src.stats.bar} / ${src.stats.bar}</span></span>` : ""}<span class="pd-stats">${src.stats.html}</span></span></div><div class="pd-act">${acts.map(pdBtn).join("")}</div></div>`;
+    el.innerHTML = `<div class="${dockClass}"><div class="pd-main"><span class="pd-por" style="--c:${src.color}">${src.img ? `<img alt="" src="${src.img}">` : `<b class="gl">▦</b>`}</span><span class="pd-info"><span class="pd-nm"><b>${esc(src.title)}</b><small>${src.role}</small></span>${src.stats.bar ? `<span class="pd-bar"><i style="width:100%"></i><span>${src.stats.bar} / ${src.stats.bar}</span></span>` : ""}<span class="pd-stats">${src.stats.html}</span></span></div><div class="pd-act">${acts.map(pdBtn).join("")}</div></div>`;
     ud.hidden = true; tipEl.hidden = true; document.body.classList.remove("pdx"); return;
   }
   const m = src.m, img = portraitFor(m, src.color), hpf = Math.max(0, Math.min(1, m.hp / m.maxhp));
   const st = `<span>${m.kind === "unit" && m.key === "healer" ? `✚ <b>${UNIT_SIM.healer.heal}</b>` : `⚔ <b>${m.fatk ? atkSplit(m.atk, m.fatk) : Math.round(m.atk)}</b>`}</span><span>🛡 <b>${ARMOUR_TYPES[m.armour] || "–"}</b></span>${m.kind === "castle" || m.tower ? `<span>➶ <b>${m.range.toFixed(1)}</b></span>` : `<span>👢 <b>${m.spd.toFixed(2)}</b></span>`}`;
-  el.innerHTML = `<div class="pd"><div class="pd-main"><span class="pd-por" style="--c:${src.color}">${img ? `<img alt="" src="${img}">` : m.kind === "castle" ? `<img class="art" alt="" src="icons/ui/castle${m.ctier}.webp">` : `<b class="gl">W</b>`}${m.lvl ? `<i class="lv">${m.lvl}</i>` : ""}</span>
+  el.innerHTML = `<div class="${dockClass}"><div class="pd-main"><span class="pd-por" style="--c:${src.color}">${img ? `<img alt="" src="${img}">` : m.kind === "castle" ? `<img class="art" alt="" src="icons/ui/castle${m.ctier}.webp">` : `<b class="gl">W</b>`}${m.lvl ? `<i class="lv">${m.lvl}</i>` : ""}</span>
     <span class="pd-info"><span class="pd-nm${src.rival && m.kind === "castle" ? " rival-castle" : ""}"><b>${esc(src.title)}</b>${m.kind === "unit" ? "" : `<small>${esc(src.role)}</small>`}</span><span class="pd-bar${src.rival ? " bad" : ""}"><i style="width:${hpf * 100}%"></i><span>${Math.round(m.hp)} / ${Math.round(m.maxhp)}</span></span><span class="pd-stats">${st}</span></span></div>
-    <div class="pd-act${acts.length > 4 ? " n5" : ""}">${acts.map(pdBtn).join("")}</div></div>`;
+    <div class="pd-act">${acts.map(pdBtn).join("")}</div></div>`;
   ud.hidden = true; tipEl.hidden = true; document.body.classList.remove("pdx"); // the strip stays small and fixed: no tap-to-expand panel over the map
 }

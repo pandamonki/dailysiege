@@ -22,22 +22,23 @@ function tapAt(clientX, clientY) {
     if (typeof santaNow === "function" ? santaNow() : (typeof SANTA_BOSS !== "undefined" && SANTA_BOSS)) { psel = { t: "santa" }; render(); return; }
     toast("The centre hill. Hold it for bonus points."); return;
   }
-  const pn = sel ? null : pieceNear(wx / ts, wy / ts);
-  if (!inZone(r, q) && !wallRefAt(r, q) && !pn) { if (sel) toast("You can only deploy inside your fenced field."); return; }
-  const wref = wallRefAt(r, q), here = pn || S.place[key] || wref;
+  if (!inZone(r, q) && !wallRefAt(r, q) && !near) { if (sel) toast("You can only deploy inside your fenced field."); return; }
   if (sel) {
     psel = null; if (S.locked) return;
-    const wl = findWall(sel);
-    if (wl) { if (!wallFree(r, q, wl.dir, sel)) { toast("That tile isn't free."); return; } if (!routeOpen(key, sel)) { toast(NO_BLOCK); return; } }
-    else { if (wref) { toast("A wall stands there."); return; } if (here && here !== sel) { toast("Someone already holds that ground."); return; } }
-    if (findUnit(sel)) { const err = moveSoldier(sel, "f:" + key); if (err) { toast(err); return; } }
-    else { const old = placedAt(sel); if (old) delete S.place[old]; S.place[key] = sel; }
+    const err = placeOnMap(sel, key);
+    if (err) { toast(err); return; }
     sel = null;
     while (PLACE_Q.length && !sel) { const nx = PLACE_Q.shift(); if (!placedAt(nx) && (findWall(nx) || findTrap(nx) || findUnit(nx))) sel = nx; }
     if (sel) toast(`Next: tap a tile for ${pieceName(sel)}. ${PLACE_Q.length ? `${PLACE_Q.length + 1} left.` : "Last one."}`);
     render(); return;
   }
-  if (here) { const ty = here === "champ" ? "champ" : findUnit(here) ? "unit" : findWall(here) ? "wall" : "trap"; if (psel && psel.t === ty && psel.id === here) { open(ty, here); return; } psel = { t: ty, id: here }; render(); return; }
+  if (near) {
+    const trap = psel?.t === "trap" && groundTrapAt(placedAt(near));
+    const here = trap && trap.id === psel.id ? trap.id : near;
+    const ty = here === "champ" ? "champ" : findUnit(here) ? "unit" : findWall(here) ? "wall" : "trap";
+    if (psel && psel.t === ty && psel.id === here) { open(ty, here); return; }
+    psel = { t: ty, id: here }; render(); return;
+  }
   if (S.locked) return;
   if (unplaced().length) open("deploy", key); else toast("Your reserve is empty. Recruit more at your castle.");
 }
@@ -46,7 +47,12 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 function pieceNear(tx, ty) { // the placed piece closest to a point (in tiles), measured from the middle of its sprite so a finger on the head still counts
   let best = null, bd = Math.max(.62, 30 / (ts * cam.z));
   Object.entries(S.place).forEach(([k, ref]) => { if (findWall(ref)) return; const [r, c] = k.split(",").map(Number), dd = Math.hypot(tx - (c + .5), ty - (r + .42)); if (dd < bd) { bd = dd; best = ref; } });
-  return best || wallRefAt(Math.floor(ty), Math.floor(tx)) || S.place[`${Math.floor(ty)},${Math.floor(tx)}`] || null;
+  for (const trap of S.traps) if (isGroundTrap(trap) && trap.tile && !S.place[trap.tile]) {
+    const [r, c] = trap.tile.split(",").map(Number), dd = Math.hypot(tx - (c + .5), ty - (r + .55));
+    if (dd < bd) { bd = dd; best = trap.id; }
+  }
+  const r = Math.floor(ty), c = Math.floor(tx), key = `${r},${c}`;
+  return best || wallRefAt(r, c) || S.place[key] || groundTrapAt(key)?.id || null;
 }
 function rivalNear(tx, ty, r, q) { // closest rival hero or soldier (sprite-centre hit-testing like pieceNear), or rival castle
   const bd0 = Math.max(.62, 30 / (ts * cam.z));

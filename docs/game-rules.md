@@ -272,11 +272,17 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
 
 ## Defences (from 17 Nov)
 
-- **Traps**, up to 4, are permanent: buy once in Base → Defences, place them on the map, and each fires once every
-  battle. Move or sell them from the map. Spike Pit, Snare, Blade Trap, Bomb Trap, Sand Pit (siege engines only).
+- **Traps**, up to 4, are permanent. Buy them in Base → Defences. Each can fire once per battle against enemies.
+  One soldier, siege engine or hero can share a tile with one ground trap. Place them in either order.
+  Moving or selling one leaves the other in place. Walls and towers still need their own tile.
+  Tap the shared tile to select the unit, then tap **Trap** to manage the trap underneath it.
+  Available traps are Spike Pit, Snare, Blade Trap, Bomb Trap and Sand Pit (siege engines only).
 - **Walls**, up to 5: tap Walls in Defences, then tap tile after tile on the map, paying 35 gold each. Orthogonally or
   diagonally adjacent walls auto-connect, seal their shared corners against movement, and draw as one continuous wall.
-  They rebuild free each day and can be turned or sold (100% refund on the day built, 50% on later days) but not moved.
+  Only stone walls have decorative towers. They appear on lone tiles and at the ends of a wall, moving out as you
+  extend it. A breach leaves bare ends beside the rubble. These towers never fire or use a tower slot.
+  They rebuild free each day and can be turned or sold but not moved. **Refund** returns all 35 gold during the
+  planning phase when you build the wall. On later turns, **Sell** returns 17 gold (half the cost rounded down).
   Wall health depends on castle tier (Palisade 100, Timber 170, Stone 250).
 - **Towers**, up to 2 (Tower I and Tower II slots): Archer Tower Lv1 (150 gold) → Archer Tower Lv2 (100 gold, Fortress) →
   one Lv3 tower (150 gold, Citadel): Archer Tower Lv3, Fire, Bomb, Magic or Sniper. Each slot shows the tower's stats beside

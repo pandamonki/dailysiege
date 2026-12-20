@@ -53,6 +53,24 @@ test("all combinations of field, reserve and wave swaps preserve positions and s
   }
 });
 
+test("ground traps stay put through moves and swaps, and cannot share with another trap or tower", () => {
+  const game = army();
+  game.run(`S.traps = [{ id: "pit", type: "spike" }, { id: "net", type: "snare" }, { id: "tower", type: "tower" }]`);
+  assert.equal(game.run('placeOnMap("pit", keys[0])'), null);
+  assert.equal(game.run('moveSoldier("u0", "swap:u1")'), null);
+  assert.equal(game.run('placedAt("pit") === placedAt("u1")'), true);
+  refused(game, 'placeOnMap("net", keys[0])');
+  refused(game, 'placeOnMap("u0", keys[0])');
+  assert.equal(game.run('reserveUnit("u1")'), null);
+  refused(game, 'placeOnMap("tower", keys[0])');
+  assert.equal(game.run('placeOnMap("tower", keys[8])'), null);
+  refused(game, 'placeOnMap("pit", keys[8])');
+  assert.equal(game.run('placeOnMap("u1", keys[0])'), null);
+  assert.equal(game.run('placedAt("pit") === keys[0] && placedAt("u1") === keys[0] && fieldCount() === FIELD_MAX'), true);
+  game.run("S.locked = true");
+  refused(game, 'placeOnMap("pit", keys[1])');
+});
+
 test("a guard swap preserves the role and rejects engines, unavailable tiles and sealed moves", () => {
   const game = army();
   game.run('S.uorders.u0 = "guard"; S.owned[7].type = "ram"');

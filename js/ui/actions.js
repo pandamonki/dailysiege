@@ -138,19 +138,11 @@ const A = {
     if (isLive()) queueSave(true);
     toast("Plan reset to the start of today's planning phase.");
   },
-  bench: v => { if (armyLocked()) return; if (findUnit(v)) { const reason = reserveUnit(v); if (reason) return toast(reason); } else { const k = placedAt(v); if (k) delete S.place[k]; } if (!sheet || sheet.type !== "castle") sheet = null; },
+  bench: v => { if (armyLocked()) return; if (findUnit(v)) { const reason = reserveUnit(v); if (reason) return toast(reason); } else setMapTile(v, null); if (!sheet || sheet.type !== "castle") sheet = null; },
   deploy: (v, k) => {
     if (armyLocked()) return;
-    if (findUnit(v)) {
-      const err = moveSoldier(v, "f:" + k);
-      if (err) toast(err); else sheet = null;
-      return;
-    }
-    const [r, c] = k.split(",").map(Number), wall = findWall(v);
-    if (wall && !wallFree(r, c, wall.dir, v)) return toast("That tile isn't free.");
-    if (wall && !routeOpen(k, v)) return toast(NO_BLOCK);
-    if (!zoneSet.has(k) || (S.place[k] && S.place[k] !== v) || wallRefAt(r, c, v)) return toast("That tile isn't free.");
-    const old = placedAt(v); if (old) delete S.place[old]; S.place[k] = v; sheet = null;
+    const err = placeOnMap(v, k);
+    if (err) toast(err); else sheet = null;
   },
   cls: v => {
     if (v === S.cls) return;
@@ -246,10 +238,11 @@ const A = {
   wn: v => { sheet.wn = Math.max(1, (sheet.wn || 1) + +v); },
   wbuild: () => { if (S.locked) return; sel = null; psel = null; sheet = null; WALL_BUILD = { dir: "h" }; toast(`Tap tiles in your field to build walls, ${WALL_COST} gold each.`); },
   psell: id => { PSELL = id; }, // the map strip's Sell: the first tap asks, the second (Sure?) sells
+  pswitch: () => { const other = sharedTileSelection(psel); if (other) { sel = PSELL = null; psel = other; } },
   wturn: () => { if (WALL_BUILD) WALL_BUILD.dir = WALL_BUILD.dir === "h" ? "v" : "h"; },
   wdone: () => { WALL_BUILD = null; },
   wrot: id => { const w = findWall(id), k = placedAt(id), nd = w.dir === "h" ? "v" : "h"; if (k) { const [r, c] = k.split(",").map(Number); if (!wallFree(r, c, nd, id)) { toast("It doesn't fit that way round."); return; } } w.dir = nd; },
-  tsell: id => { const t = findTrap(id); if (!t) return; const k = placedAt(id); if (k) delete S.place[k]; S.traps = S.traps.filter(x => x.id !== id); S.gold += Math.floor((t.type === "tower" ? towerSpent(towerKey(t)) : TRAPS[t.type].cost) / 2); if (!sheet || sheet.type !== "castle") sheet = null; },
+  tsell: id => { const t = findTrap(id); if (armyLocked() || !t) return; setMapTile(id, null); S.traps = S.traps.filter(x => x.id !== id); S.gold += Math.floor((t.type === "tower" ? towerSpent(towerKey(t)) : TRAPS[t.type].cost) / 2); if (!sheet || sheet.type !== "castle") sheet = null; },
   tup: (id, to) => { const t = findTrap(id); if (!t || t.type !== "tower" || S.locked) return; const up = TOWER_UP[towerKey(t)]; if (!up || !up.to.includes(to) || avail() < up.cost || ctNow() < up.tier) return; S.gold -= up.cost; t.tk = to; toast(`${UNITS[to].name} built.`); },
   wsell: id => { const w = findWall(id); if (!w) return; const full = isSameDayWall(w), price = wallSellPrice(w); const k = placedAt(id); if (k) delete S.place[k]; S.walls = S.walls.filter(x => x.id !== id); S.gold += price; sheet = null; toast(full ? `Wall refunded (+${price}g).` : `Wall sold (+${price}g).`); },
   shellat: v => { if (!S.locked) S.shellAt = Math.max(1, Math.min(10, (S.shellAt || 2) + +v)); },

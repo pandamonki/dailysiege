@@ -150,7 +150,7 @@ function castleSheet() {
             `${lk ? "Needs a " + tierName(up.tier) : UNITS[to].name} · <b>${up.cost}g</b>`) : ""); }
       else { const t = TRAPS.tower; det = udet(`${nm}: ${t.name}`, null, `<p>${t.note}</p><div class="statrows">${rows(towerStats("tower"))}</div>`);
         bar = castleOffer("trap", "Buy", `data-v="tower" ${dis(avail() < t.cost || !trapRoom("tower"))}`, `${nm} · <b>${t.cost}g</b>`); } }
-    else { const t = TRAPS[dk]; det = udet(t.name, null, `<p>${t.note}</p><div class="statrows">${rows(TRAP_STATS[dk] || [])}</div><p class="muted">Fires once per battle · permanent.</p>`);
+    else { const t = TRAPS[dk]; det = udet(t.name, null, `<p>${t.note}</p><div class="statrows">${rows(TRAP_STATS[dk] || [])}</div><p class="muted">Permanent · fires once per battle. You can place it under a unit or your hero.</p>`);
       bar = castleOffer("trap", "Buy", `data-v="${dk}" ${dis(avail() < t.cost || !trapRoom(dk))}`, `${t.name} · <b>${t.cost}g</b>`); }
     const twTile = n => { const tw = towers[n - 1]; return tile("dsel", "tw" + n, dk === "tw" + n, tw ? defenceArt(tw) : trapImg("tower"), `Tower ${["I", "II"][n - 1]}`, tw ? { own: 1 } : { price: TRAPS.tower.cost }); };
     // the three limits at a glance: traps, towers and walls owned out of the most allowed
@@ -168,7 +168,7 @@ function wallSheet(id) {
   return head(null, t.name, `1 block · ${t.hp} HP · ${w.dir === "h" ? "running east–west" : "running north–south"}`) + `<div class="body">
     <div class="bpreview"><img class="wide" alt="" src="${wallURL(ct)}"></div>
     <p class="muted">Blocks movement. Rebuilds free each day.</p>
-    <div class="row"><button class="btn wood" data-act="wrot" data-v="${id}" ${dis()}>Turn</button>${castleOffer("wsell", "Sell", `data-v="${id}" ${dis()}`, `<b>+${Math.floor(WALL_COST / 2)}g</b>`)}</div></div>`;
+    <div class="row"><button class="btn wood" data-act="wrot" data-v="${id}" ${dis()}>Turn</button>${castleOffer("wsell", isSameDayWall(w) ? "Refund" : "Sell", `data-v="${id}" ${dis()}`, `<b>+${wallSellPrice(w)}g</b>`)}</div></div>`;
 }
 const abilCD = (k, r) => r ? COOLDOWN[S.cls][k] * BAL.cd * (1 - .1 * (r - 1)) * (S.gear.charm >= 2 ? .8 : 1) : null;
 function champSheet() {

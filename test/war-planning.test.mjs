@@ -404,6 +404,48 @@ test("repeated phone redraws move a local edit, the reset position and the last 
   assert.deepEqual(s.sealedSnap.castle, [1, 9]);
 });
 
+test("a map resize keeps traps under heroes and soldiers in drafts, reset plans and seals", () => {
+  const g = loadSim({ strict: true }), layout = g.get("seatLayout")(6, true);
+  const castle = layout.castles[3], zone = g.get("zoneFor")(castle, layout.N, layout.castles, true);
+  const draft = {
+    place: { "8,13": "champ", "8,12": "A", "7,13": "T", "9,13": "W" },
+    walls: [{ id: "W", dir: "h" }],
+    traps: [{ id: "T", type: "tower" }, { id: "S", type: "spike", tile: "8,13" },
+      { id: "B", type: "bomb", tile: "8,12" }, { id: "N", type: "snare", tile: "8,14" }, { id: "P", type: "sand" }],
+  };
+  const state = { ...draft, daySnap: structuredClone(draft), sealedStart: structuredClone(draft),
+    sealedSnap: { pieces: [
+      { kind: "trap", type: "bomb", r: 8, c: 12 }, { kind: "trap", type: "snare", r: 8, c: 14 },
+      { kind: "champ", r: 8, c: 13 }, { kind: "unit", id: "A", r: 8, c: 12 },
+      { kind: "wall", dir: "h", r: 9, c: 13 }, { kind: "trap", type: "tower", r: 7, c: 13 },
+      { kind: "trap", type: "spike", r: 8, c: 13 },
+    ] } };
+  state.daySnap.traps[1].tile = "8,14";
+  state.daySnap.traps[3].tile = "8,13";
+  g.get("remapPlanningState")(state, [8, 15], 17, castle, layout.N, zone);
+  for (const st of [state, state.daySnap, state.sealedStart]) {
+    assert.deepEqual({ ...st.place }, { "3,9": "champ", "4,9": "A", "3,8": "T", "3,10": "W" });
+    assert.deepEqual(st.traps.map(t => t.tile), st === state.daySnap
+      ? [undefined, "2,9", "4,9", "3,9", undefined] : [undefined, "3,9", "4,9", "2,9", undefined]);
+  }
+  assert.deepEqual(Array.from(state.sealedSnap.pieces, p => [p.r, p.c].join(",")),
+    ["4,9", "2,9", "3,9", "4,9", "3,10", "3,8", "3,9"]);
+});
+
+test("resizing places a separate trap on free ground, or under an untrapped soldier if the field is full", () => {
+  const move = loadSim({ strict: true }).get("remapPiecesToCastle");
+  const pieces = [
+    { kind: "trap", type: "snare", r: 7, c: 12 }, { kind: "trap", type: "spike", r: 8, c: 13 },
+    { kind: "champ", r: 8, c: 13 }, { kind: "unit", r: 8, c: 12 },
+    { kind: "wall", dir: "h", r: 9, c: 13 }, { kind: "trap", type: "tower", r: 7, c: 13 },
+  ];
+  const zone = new Set(["3,9", "4,9", "3,8", "3,10"]);
+  const tiles = () => Array.from(move(pieces, [8, 15], 17, [1, 9], 19, zone), p => [p.r, p.c].join(","));
+  assert.deepEqual(tiles(), ["4,9", "3,9", "3,9", "4,9", "3,10", "3,8"]);
+  zone.add("2,9");
+  assert.deepEqual(tiles(), ["2,9", "3,9", "3,9", "4,9", "3,10", "3,8"]);
+});
+
 test("every 2–12 player expansion preserves jobs and legal placements for the hero, soldiers and wall", () => {
   const g = loadSim({ strict: true });
   const layout = g.get("seatLayout"), field = g.get("zoneFor"), spots = g.get("zoneSpots"), job = g.get("zoneOfTile");

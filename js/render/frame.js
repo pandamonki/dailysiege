@@ -12,7 +12,7 @@ function wallRefAt(r, q, except) {
 }
 const myWallTiles = () => Object.entries(S.place).filter(([, ref]) => findWall(ref)).map(([k]) => k.split(",").map(Number)); // where my placed walls stand, as [row, col]
 function wallFree(r, c, dir, ref) {
-  return wallTiles(r, c, dir).every(([a, b]) => { const k = `${a},${b}`; if (!zoneSet.has(k)) return false; if (S.place[k] && S.place[k] !== ref) return false; return !wallRefAt(a, b, ref); });
+  return wallTiles(r, c, dir).every(([a, b]) => { const k = `${a},${b}`; if (!zoneSet.has(k) || groundTrapAt(k)) return false; if (S.place[k] && S.place[k] !== ref) return false; return !wallRefAt(a, b, ref); });
 }
 function draw(t) {
   if (!bg) return;
@@ -31,10 +31,9 @@ function draw(t) {
   if (WALL_BUILD && !lift) { const pulse = .25 + Math.sin(t * 5) * .12; // wall building: every tile a new fence could go on glows
     zoneSet.forEach(k => { const [r, q] = k.split(",").map(Number); if (!wallFree(r, q, WALL_BUILD.dir, null)) return; ctx.fillStyle = `rgba(255,224,130,${pulse})`; ctx.fillRect(q * ts + 2, r * ts + 2, ts - 4, ts - 4); }); }
   if (lift) {
-    const pulse = .25 + Math.sin(t * 5) * .12, wl = findWall(lift);
+    const pulse = .25 + Math.sin(t * 5) * .12;
     zoneSet.forEach(k => { const [r, q] = k.split(",").map(Number);
-      if (wl) { if (!wallFree(r, q, wl.dir, lift)) return; }
-      else if (wallRefAt(r, q) || (S.place[k] && S.place[k] !== lift)) return;
+      if (!canPlaceOnTile(lift, k)) return;
       ctx.fillStyle = `rgba(255,224,130,${pulse})`; ctx.fillRect(q * ts + 2, r * ts + 2, ts - 4, ts - 4); });
   }
   if (S.phase === "orders" && S.lists) drawOrderArrows(t);
@@ -69,9 +68,26 @@ function draw(t) {
     else if (findWall(ref)) { const w = findWall(ref); wallTiles(r, q, w.dir).forEach(([a, b]) => items.push([a + .2, Wg(ref, () => { drawMapWall(ctx, a, b, Math.min(3, S.castle || 1), 1, MY_COLOR, t, w.dir, wallLinks(myWalls, a, b)); if (ring) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.strokeRect(b * ts + 3, a * ts + ts * .2, ts - 6, ts * .66); } })])); }
     else if (findTrap(ref)) items.push([r, Wg(ref, () => {
       if (ring) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.beginPath(); ctx.ellipse((q + .5) * ts, (r + .62) * ts, ts * .4, ts * .18, 0, 0, 7); ctx.stroke(); }
-      const tp = findTrap(ref); if (tp.type === "tower") drawSprite(towerKey(tp), MY_COLOR, (q + .5) * ts, (r + .95) * ts, .95); else drawTrap(ctx, tp.type, (q + .5) * ts, (r + .55) * ts, ts * .9); // a tower stands on the map as its own sprite, as in battle
+      drawSprite(towerKey(findTrap(ref)), MY_COLOR, (q + .5) * ts, (r + .95) * ts, .95);
     })]);
   });
+  // Leave room for the name and level above a hero in the next row.
+  for (const trap of S.traps) if (isGroundTrap(trap) && trap.tile) {
+    const [r, q] = trap.tile.split(",").map(Number), shared = !!S.place[trap.tile];
+    const heroBelow = S.place[`${r + 1},${q}`] === "champ";
+    const picked = sheet?.id === trap.id || sel === trap.id || psel?.id === trap.id;
+    items.push([r + .25, () => {
+      const x = (q + (shared ? .82 : .5)) * ts, y = (r + (heroBelow ? .35 : shared ? .72 : .55)) * ts;
+      if (shared || picked) {
+        ctx.beginPath();
+        ctx.ellipse(x, y, ts * (shared ? .19 : .4), ts * (shared ? .19 : .28), 0, 0, 7);
+        if (shared) { ctx.fillStyle = "#f6e2ad"; ctx.fill(); }
+        ctx.strokeStyle = picked ? "#ffe082" : "#48301c";
+        ctx.lineWidth = ts * (picked ? .055 : .035); ctx.stroke();
+      }
+      drawTrap(ctx, trap.type, x, y, ts * (shared ? .44 : .9));
+    }]);
+  }
   items.sort((a, b) => a[0] - b[0]).forEach(([, fn]) => fn());
   if (festiveMapNow()) drawSnowfall(t);
 }

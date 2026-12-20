@@ -653,6 +653,7 @@ body.inreplay .reset-plan-btn { display: none !important; }
 .castle-offer > span { font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
 .castle-offer b { white-space: nowrap; }
 .castle-offer .btn { flex: none; min-height: 44px; }
+#offer-wsell { margin-left: auto; }
 .abar > .btn[data-act="move"] { flex: none; }
 
 .sti { width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 3px; image-rendering: auto; }
