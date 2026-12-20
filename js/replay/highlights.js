@@ -218,7 +218,8 @@ function makeBetrayCine(h, R) {
   const ci = R.meta.findIndex(m => m.pid === h.pid && m.kind === "champ");
   const vi = bmode === "hero" ? R.meta.findIndex(m => m.pid === h.other && m.kind === "champ") : -1;
   const maxFuse = bases.length ? Math.max(...bases.map(b => b.fuse || 1.4)) : 0;
-  return { h, R, bmode, victims: victims.length ? victims : [h.other], bases, dying: !!h.dying, pt: 0, t0: h.t, ci, vi, endT: bmode === "base" ? h.t + maxFuse + .85 : h.t, phase: "traitor", baseIdx: 0 };
+  const taunt = h.taunt || (typeof DEFAULT_BETRAY_TAUNT !== "undefined" ? DEFAULT_BETRAY_TAUNT : "Omae wa mou shindeiru");
+  return { h, R, bmode, victims: victims.length ? victims : [h.other], bases, dying: !!h.dying, taunt, pt: 0, t0: h.t, ci, vi, endT: bmode === "base" ? h.t + maxFuse + .85 : h.t, phase: "traitor", baseIdx: 0 };
 }
 function betrayTraitorPos(c) {
   const h = c.h;
@@ -311,16 +312,34 @@ function drawBetrayCine(c) {
       ctx.fillStyle = "#d4a43a"; ctx.fillRect(-len * .28, -w * 1.15, w * .65, w * 2.3);
       ctx.fillStyle = "#5c2e14"; ctx.fillRect(-len * .55, -w * .45, len * .3, w * .9);
       ctx.restore();
-      // Crimson slash & -50% HP flash on impact
-      if (p >= .58) {
-        const q = Math.min(1, (p - .58) / .42), fade = 1 - q;
+      // Diagonal crimson red slash cutting right across the victim hero when 50% pure damage lands
+      if (p >= .55) {
+        const q = Math.min(1, (p - .55) / .45), fade = Math.max(0, 1 - Math.max(0, q - .35) / .65);
+        const cutP = Math.min(1, q / .35);
+        const slR = u * .95;
+        const x0 = vsx - slR * .78, y0 = vsy - slR * .65;
+        const x1 = x0 + (slR * 1.56) * cutP, y1 = y0 + (slR * 1.3) * cutP;
         ctx.save(); ctx.globalAlpha = fade;
-        ctx.strokeStyle = "#ff2e2e"; ctx.lineWidth = Math.max(4, u * .14 * fade);
-        ctx.beginPath(); ctx.arc(vsx, vsy, u * (.5 + .55 * q), ang - 1.2, ang + 1.2); ctx.stroke();
+        // Outer crimson glow slash
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "rgba(220,18,18,.88)"; ctx.lineWidth = Math.max(10, u * .26 * (1 - q * .35));
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        // Bright red mid blade-cut
+        ctx.strokeStyle = "#ff2b2b"; ctx.lineWidth = Math.max(5, u * .14 * (1 - q * .35));
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        // White-hot slash core
+        ctx.strokeStyle = "#fff4e0"; ctx.lineWidth = Math.max(2, u * .055 * (1 - q * .4));
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        // Crimson slash sparks flying off the cut
+        for (let i = 0; i < 8; i++) {
+          const sa = -0.6 + i * .85, sd = u * (.25 + .75 * q);
+          ctx.fillStyle = i % 2 ? "#ff3030" : "#ffd27a";
+          ctx.fillRect(vsx + Math.cos(sa) * sd - 2.5, vsy + Math.sin(sa) * sd - 2.5, 5, 5);
+        }
         ctx.fillStyle = "#ffe082"; ctx.font = `800 ${Math.round(24 * s)}px ${serif}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.lineWidth = 4; ctx.strokeStyle = "rgba(24,4,4,.9)";
-        ctx.strokeText("BACKSTAB! -50% HP", vsx, vsy - u * (.75 + .35 * q));
-        ctx.fillText("BACKSTAB! -50% HP", vsx, vsy - u * (.75 + .35 * q));
+        ctx.lineWidth = 4; ctx.strokeStyle = "rgba(24,4,4,.92)";
+        ctx.strokeText("BACKSTAB! -50% HP", vsx, vsy - u * (.82 + .32 * q));
+        ctx.fillText("BACKSTAB! -50% HP", vsx, vsy - u * (.82 + .32 * q));
         ctx.restore();
       }
     } else {
@@ -357,6 +376,29 @@ function drawBetrayCine(c) {
         ctx.beginPath(); ctx.arc(dx, dy - bh * .2, u * (.15 + .8 * q), 0, 7); ctx.stroke();
         ctx.restore();
       }
+    }
+  }
+  // 2b. Betrayal taunt speech bubble above the Traitor during the freeze
+  if ((c.phase === "traitor" || (c.phase === "fade" && c.bmode === "hero")) && c.taunt) {
+    const ta = Math.min(1, Math.max(0, (c.pt - .12) / .18));
+    if (ta > .01) {
+      const tpop = c.pt < .35 ? 1 + .18 * Math.max(0, 1 - (c.pt - .12) / .23) : 1;
+      const fs = Math.max(13, Math.round(16 * s));
+      ctx.save(); ctx.globalAlpha = ta;
+      ctx.font = `700 ${fs}px ${serif}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const lines = typeof wrapWords === "function" ? wrapWords(c.taunt, 24) : [c.taunt];
+      const tw = Math.min(vw - 32, Math.max(...lines.map(l => ctx.measureText(l).width)) + fs * 1.4);
+      const th2 = lines.length * fs * 1.25 + fs * .8;
+      const bx = Math.max(tw / 2 + 12, Math.min(vw - tw / 2 - 12, sx));
+      const by = Math.max(vh * .27 + th2, sy - u * .92);
+      ctx.translate(bx, by); ctx.scale(tpop, tpop);
+      ctx.fillStyle = "#fdf3dc"; ctx.strokeStyle = "#b82520"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.roundRect(-tw / 2, -th2, tw, th2, 10); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-8, -1); ctx.lineTo(0, 10); ctx.lineTo(8, -1); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#fdf3dc"; ctx.fillRect(-7, -3, 14, 4);
+      ctx.fillStyle = "#2b120c";
+      lines.forEach((l, i) => ctx.fillText(l, 0, -th2 + fs * .45 + fs * 1.25 * (i + .5), tw - 16));
+      ctx.restore();
     }
   }
   // 3. Betrayal banner

@@ -13,6 +13,8 @@ const THENS = ["Retreat hero to castle", "All units fall back to regroup", "Send
 const BETRAY_MODES = [["base", "Betray base"], ["hero", "Betray hero"]];
 const BETRAY_HERO_DMG = .5; // hero betrayal deals 50% of target hero's max HP as pure damage
 const BETRAY_DAY_BONUS = 1; // +1 extra treachery point per additional day allied together (2 base + 1 per extra day)
+const DEFAULT_BETRAY_TAUNT = "Omae wa mou shindeiru";
+const cleanBetrayTaunt = s => String(s || "").replace(/\s+/g, " ").trim().slice(0, 60) || DEFAULT_BETRAY_TAUNT;
 const normBetrayMode = v => (v === "hero" ? "hero" : v ? "base" : null);
 
 // Combat groups (battles from 12 Nov 2026): what each kind of fighter picks first once an enemy is within reach, and who healers heal first.

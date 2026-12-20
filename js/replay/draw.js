@@ -78,7 +78,7 @@ function drawReplay(t) {
     const b = k * 4; if (b >= f0.d.length) return;
     let x = f0.d[b], y = f0.d[b + 1]; const hp = f0.d[b + 2], fl = f0.d[b + 3];
     if (f1.d.length > b && !(f1.d[b + 3] & 1)) { const x1 = f1.d[b], y1 = f1.d[b + 1]; if (Math.hypot(x1 - x, y1 - y) < 1.5) { x += (x1 - x) * a; y += (y1 - y) * a; } }
-    const color = R.colors[m.pid], maxhp = m.kind === "champ" ? Math.max(heroLiveStats(k, m, time).maxhp, hp) : m.maxhp, frac = hp / maxhp, fr = friendly(m.pid);
+    const color = R.colors[m.pid] || (m.pid === "neutral" ? "#d62828" : "#888"), maxhp = m.kind === "champ" ? Math.max(heroLiveStats(k, m, time).maxhp, hp) : m.maxhp, frac = hp / maxhp, fr = friendly(m.pid);
     if (m.kind === "castle") { if (replay.sel === k) items.push([m.tile[0] - .01, () => { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .08; ctx.strokeRect(m.tile[1] * ts + 2, m.tile[0] * ts - ts * .3, ts - 4, ts * 1.25); }]);
       items.push([m.tile[0], () => { drawCastle(m.tile[0], m.tile[1], color, t, R.names[m.pid], null, { frac, dead: fl & 1, friendly: fr, waves: wv ? waveStatus(wv, m.pid, frac, time) : null }, m.banner, m.ctier, typeof lordBadges === "function" ? lordBadges(m.pid) : null);
         if (!(fl & 1)) drawTeamCrest(R, m.pid, (m.tile[1] + .5) * ts, (m.tile[0] + .88) * ts - ts * 2.1, ts * .8, time); }]); return; }

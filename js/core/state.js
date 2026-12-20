@@ -17,14 +17,14 @@ function freshState() {
     diplo: Object.fromEntries(RIVALS.map(r => [r.id, { rel: r.id === "p1" ? "ally" : "neutral", betray: "Never", clues: [] }])),
     locked: false,
     gear: { weapon: 1, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, unitUp: {},
-    castle: 1, buildings: { barracks: 1, blacksmith: 1, shop: 1 }, items: [], walls: [], banner: defaultBanner(), pairs: [], pactAct: {}, pactMode: {}, xp: 0,
+    castle: 1, buildings: { barracks: 1, blacksmith: 1, shop: 1 }, items: [], walls: [], banner: defaultBanner(), pairs: [], pactAct: {}, pactMode: {}, pactTaunt: {}, xp: 0,
   };
 }
 function newPlayerState() {
   return { gold: START_GOLD, cls: "warrior", ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: emptyTree(), picks: {}, triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] },
     owned: [], slots: SLOT_START, traps: [], place: defaultPlace([]), stance: "skirmish", prio: PRIORITIES.slice(), rules: [],
     diplo: {}, locked: false, phase: "muster", gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, unitUp: {},
-    castle: 1, buildings: { barracks: 1, blacksmith: 1, shop: 1 }, items: [], walls: [], banner: defaultBanner(), pairs: [], pactAct: {}, pactMode: {}, xp: 0, lvl: 1, gain: 0, ob: 1 };
+    castle: 1, buildings: { barracks: 1, blacksmith: 1, shop: 1 }, items: [], walls: [], banner: defaultBanner(), pairs: [], pactAct: {}, pactMode: {}, pactTaunt: {}, xp: 0, lvl: 1, gain: 0, ob: 1 };
 }
 function defaultPlace(ids) {
   const sp = typeof zoneV1Now === "function" && zoneV1Now() && zoneSet && zoneSet.size ? zoneSpots(CASTLE, N, zoneSet, Array(FIELD_MAX).fill("front")) : armySpots(CASTLE, N), out = { [sp.champ.join(",")]: "champ" };

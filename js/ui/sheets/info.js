@@ -339,18 +339,13 @@ function abilLines(k, r) {
   return lines;
 }
 
-const ANNOUNCEMENTS = [
-  { id: "week2-good-evil", title: "Week 2: A Battle of Good & Evil", date: "18 Dec",
-    body: "Placeable Barracks, Blacksmith, and Shop buildings, Santa on the Hill, pari-mutuel Tavern betting, and the Betrayal overhaul are live for Week 2 testing." },
-];
-
 const PATCHES = [
-  { v: "v1.41: Betrayal overhaul & pinned announcements", date: "20 Dec", size: "large",
+  { v: "v1.41: Betrayal overhaul & chronological announcements", date: "20 Dec", size: "large",
     large: [
       "Overhauled Betrayal to start immediately at battle start (removing activation conditions), override target orders until betrayed allies fall, escort the hero with Front units that ignore third-party aggro, hold ground outside allied keeps, and peel off attacked units as decoys.",
-      "Added choice of Betray Base (1 or both allies; visits both keeps before detonating together, with a dying-hand remote trigger if killed en route) or Betray Hero (1 ally only; stealth ambush dealing 50% max HP pure damage, then prioritising their hero and castle).",
-      "Upgraded the Betrayal replay cinematic to pause the sim, dim the screen with a spotlight on the Traitor, animate a blade backstab or detonator press, show the betrayal banner, and cut to each bombed base exploding before returning cleanly.",
-      "Pinned Announcements permanently above chronological Patch Notes so major updates stay at the top.",
+      "Added choice of Betray Base (1 or both allies; visits both keeps before detonating together, with a dying-hand remote trigger if killed en route) or Betray Hero (1 ally only; stealth ambush from behind dealing 50% max HP pure damage, then prioritising their hero and castle).",
+      "Added custom betrayal taunts per target (defaulting to \"Omae wa mou shindeiru\") shown during the dimmed spotlight betrayal cinematic with blade-backstab slash and detonator animations.",
+      "Announcements now appear chronologically alongside Patch Notes so older announcements move down naturally as new patches drop.",
     ],
     small: [
       "Treachery points now scale at +2 base plus +1 per additional day allied together, applied per betrayed ally.",
@@ -364,6 +359,8 @@ const PATCHES = [
       "Fixed the Army Upgrades tab so unit cards lay out in full without clipping behind the detail panel, and properly aligned Tier 1 and Tier 2 perk costs.",
       "Fixed jumpy sheet scrolling on mobile by locking sheet bodies to vertical scroll, aligning sticky action bars flush with the bottom, and skipping redundant background sheet redraws.",
     ] },
+  { v: "Announcement: Week 2 — A Battle of Good & Evil", date: "18 Dec", size: "announcement",
+    body: "Placeable Barracks, Blacksmith, and Shop buildings, Santa on the Hill, pari-mutuel Tavern betting, and the Betrayal overhaul are live for Week 2 testing." },
   { v: "v1.40: Week 2 — A Battle of Good & Evil", date: "18 Dec", size: "large",
     large: [
       "Added placeable Barracks, Blacksmith, and Shop buildings (Tiers 1–3) on an expanded map with wider base spacing; tap buildings on the map or in Base to open menus, upgrade tiers, or move them to barricade paths.",
@@ -576,9 +573,11 @@ const PATCHES = [
 ];
 function patchSheet() {
   const sec = (t, a) => a && a.length ? `<div class="sec"><h3>${t}</h3><ul class="notes">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
-  const badge = s => s === "large" ? `<span class="adm-tag host">Major</span>` : s === "small" ? `<span class="adm-tag">Small</span>` : "";
-  const annHTML = ANNOUNCEMENTS.length ? `<div class="ann-pin"><div class="ann-head"><b>Pinned Announcements</b><span class="ann-badge">Pinned</span></div>${ANNOUNCEMENTS.map(a => `<div class="ann-card"><div class="ann-title"><b>${esc(a.title)}</b>${a.date ? ` <small class="muted">· ${esc(a.date)}</small>` : ""}</div>${a.body ? `<p>${esc(a.body)}</p>` : ""}${a.items && a.items.length ? `<ul class="notes">${a.items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</div>`).join("")}</div>` : "";
-  return head(null, "Patch notes", "Announcements and what has changed in Daily Siege") + `<div class="body">${annHTML}${PATCHES.map(p => `<h3>${esc(p.v)} ${badge(p.size)} <small class="muted">· ${esc(p.date)}</small></h3>${sec("Large changes", p.large)}${sec("Small changes & fixes", p.small)}${sec("Bug fixes", p.fixes)}${sec("Balance", p.balance)}${sec("Game changes", p.changes)}`).join("")}
+  const badge = s => s === "announcement" ? `<span class="ann-badge">Announcement</span>` : s === "large" ? `<span class="adm-tag host">Major</span>` : s === "small" ? `<span class="adm-tag">Small</span>` : "";
+  const row = p => p.size === "announcement"
+    ? `<div class="ann-pin"><div class="ann-head"><b>${esc(p.v)}</b>${badge(p.size)}</div><div class="ann-card">${p.date ? `<small class="muted">${esc(p.date)}</small>` : ""}${p.body ? `<p>${esc(p.body)}</p>` : ""}${p.items && p.items.length ? `<ul class="notes">${p.items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</div></div>`
+    : `<h3>${esc(p.v)} ${badge(p.size)} <small class="muted">· ${esc(p.date)}</small></h3>${sec("Large changes", p.large)}${sec("Small changes & fixes", p.small)}${sec("Bug fixes", p.fixes)}${sec("Balance", p.balance)}${sec("Game changes", p.changes)}`;
+  return head(null, "Patch notes", "Announcements and what has changed in Daily Siege") + `<div class="body">${PATCHES.map(row).join("")}
     <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
 }
 

@@ -114,6 +114,8 @@ test("hero betrayal deals exact 50% max HP pure damage, awards treachery points,
   const bh = res.hl.find(h => h.kind === "betray" && h.pid === a.pid);
   assert.ok(bh, "hero betrayal highlight emitted");
   assert.equal(bh.bmode, "hero");
+  assert.equal(bh.taunt, "Omae wa mou shindeiru", "default betrayal taunt applied when none set");
+  assert.ok(Math.hypot(bh.tx - bh.vx, bh.ty - bh.vy) <= 1.1, "traitor slips right behind victim hero");
   const ra = res.results.find(r => r.pid === a.pid);
   assert.equal(ra.treachery, 1);
   assert.equal(ra.pts.betray, 4, "3 days allied => 2 + 2 = 4 treachery pts");
@@ -298,6 +300,11 @@ test("pactPlan enforces max 1 hero betrayal and locks out betraying a second all
   const planBases = JSON.parse(vm.runInContext("JSON.stringify(pactPlan())", ctx));
   assert.deepEqual(planBases.pbetray, { p1: "base", p2: "base" }, "base betrayal allows both allies");
 
+  // Custom betrayal taunt per target
+  vm.runInContext(`S.pactAct = { p1: "betray", p2: "keep" }; S.pactMode = { p1: "hero" }; S.pactTaunt = { p1: "Nothing personal, kid" };`, ctx);
+  const planTaunt = JSON.parse(vm.runInContext("JSON.stringify(pactPlan())", ctx));
+  assert.deepEqual(planTaunt.pbetrayTaunt, { p1: "Nothing personal, kid" }, "custom betrayal taunt preserved per target");
+
   // Negative: disbanded ally remains shielded from targets
   vm.runInContext(`S.pactAct = { p1: "break", p2: "keep" }; S.pactMode = {};`, ctx);
   assert.equal(vm.runInContext(`allyShielded("p1")`, ctx), true, "disbanded ally is still shielded tonight");
@@ -332,26 +339,27 @@ test("betrayal cinematic state machine completes cleanly for 1-base, 2-base, dyi
   }
 });
 
-test("pinned announcements render above patch notes and do not move down when new patches are prepended", () => {
+test("announcements render chronologically in patch notes and move down when newer patches are prepended", () => {
   const src = fs.readFileSync(path.join(ROOT, "js/ui/sheets/info.js"), "utf8");
-  const annStart = src.indexOf("const ANNOUNCEMENTS = [");
+  const patchStart = src.indexOf("const PATCHES = [");
   const patchEnd = src.indexOf("function goldSheet()");
   const ctx = vm.createContext({
     console, Object, Array, String, Number,
     esc: s => String(s ?? ""),
     head: (_, title) => `<header>${title}</header>`,
   });
-  vm.runInContext(src.slice(annStart, patchEnd), ctx, { filename: "js/ui/sheets/info.js" });
+  vm.runInContext(src.slice(patchStart, patchEnd), ctx, { filename: "js/ui/sheets/info.js" });
 
   const html1 = ctx.patchSheet();
+  const v141Idx = html1.indexOf("v1.41:");
   const annIdx1 = html1.indexOf("ann-pin");
-  const patchIdx1 = html1.indexOf("v1.40.2");
-  assert.ok(annIdx1 > 0 && patchIdx1 > annIdx1, "announcements appear before patch notes");
+  const v140Idx = html1.indexOf("v1.40:");
+  assert.ok(v141Idx > 0 && annIdx1 > v141Idx && v140Idx > annIdx1, "announcement sits chronologically between newer and older patches");
 
-  // Prepend a brand-new patch note and verify announcements stay pinned above it
+  // Prepend a brand-new patch note and verify the announcement moves down below it
   vm.runInContext(`PATCHES.unshift({ v: "v9.99: Future Patch", date: "31 Dec", size: "small", small: ["Future change."] });`, ctx);
   const html2 = ctx.patchSheet();
-  const annIdx2 = html2.indexOf("ann-pin");
   const futureIdx = html2.indexOf("v9.99: Future Patch");
-  assert.ok(annIdx2 > 0 && futureIdx > annIdx2, "pinned announcements stay above newly added patches");
+  const annIdx2 = html2.indexOf("ann-pin");
+  assert.ok(futureIdx > 0 && annIdx2 > futureIdx, "older announcement moves down chronologically when new patches drop");
 });

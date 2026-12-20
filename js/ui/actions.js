@@ -479,6 +479,11 @@ document.addEventListener("pointerdown", e => {
 });
 document.addEventListener("input", e => {
   if (e.target.id === "rscrub" && replay) { replay.time = +e.target.value; updateReplayUI(); }
+  if (e.target.dataset && e.target.dataset.act === "ptaunt" && e.target.dataset.k && !S.locked) {
+    S.pactTaunt = S.pactTaunt || {};
+    S.pactTaunt[e.target.dataset.k] = String(e.target.value || "").slice(0, 60);
+    save();
+  }
   if (e.target.id === "mvol" && typeof MUSIC !== "undefined" && MUSIC.setVol) {
     MUSIC.setVol(e.target.value);
     const v = document.getElementById("mvol-val"); if (v) v.textContent = e.target.value + "%";

@@ -726,8 +726,9 @@ function runBattle(plans, seed, opts = {}) {
       log(`${poss(target)} army swears revenge on ${obj(pid)} and hunts their hero.`);
     });
     const vNames = targets.map(lposs).join(" and ");
+    const taunt = cleanBetrayTaunt((p.betrayTaunt && targets.map(q => p.betrayTaunt[q]).find(Boolean)) || DEFAULT_BETRAY_TAUNT);
     log(opts2.dying ? `Betrayal! With their dying breath, ${nm(pid)} triggers the detonator on ${vNames} keep!` : `Betrayal! ${nm(pid)} triggers the detonator on ${vNames} keep!`, "big");
-    H({ kind: "betray", bmode: "base", pid, other: targets[0], victims: targets.slice(), bases, tx, ty, x: bases[0].x, y: bases[0].y, ...(opts2.dying ? { dying: true } : {}), score: 96 });
+    H({ kind: "betray", bmode: "base", pid, other: targets[0], victims: targets.slice(), bases, tx, ty, x: bases[0].x, y: bases[0].y, taunt, ...(opts2.dying ? { dying: true } : {}), score: 96 });
     ents.forEach(e => { if (!e.dead && (e.pid === pid || targets.includes(e.pid))) { e.rt = 0; e.peelOff = null; } });
   }
   function executeHeroBetrayal(pid, target) {
@@ -740,9 +741,15 @@ function runBattle(plans, seed, opts = {}) {
     p.feud.add(target); P[target].feud.add(pid); p.hostileTo.add(target);
     feudsNew.add([pid, target].sort().join("|"));
     treachery.push([pid, target]);
+    // Slip directly behind the victim hero's back before striking
+    const fx = (live(th.tgt) ? th.tgt.x - th.x : ctrX - th.x), fy = (live(th.tgt) ? th.tgt.y - th.y : ctrY - th.y);
+    const fl = hyp(fx, fy) || 1;
+    hero.x = Math.max(1, Math.min(NN - 1, th.x - (fx / fl) * .85));
+    hero.y = Math.max(1, Math.min(NN - 1, th.y - (fy / fl) * .85));
+    const taunt = cleanBetrayTaunt((p.betrayTaunt && p.betrayTaunt[target]) || DEFAULT_BETRAY_TAUNT);
     log(`Betrayal! ${nm(pid)} backstabs ${lposs(target)} hero for half their health!`, "big");
     log(`${poss(target)} army swears revenge on ${obj(pid)} and hunts their hero.`);
-    H({ kind: "betray", bmode: "hero", pid, other: target, victims: [target], tx: hero.x, ty: hero.y, vx: th.x, vy: th.y, x: th.x, y: th.y, score: 96 });
+    H({ kind: "betray", bmode: "hero", pid, other: target, victims: [target], tx: hero.x, ty: hero.y, vx: th.x, vy: th.y, x: th.x, y: th.y, taunt, score: 96 });
     slash(th, "#ff2a2a");
     deal(hero, th, th.maxhp * BETRAY_HERO_DMG, { aoe: 1, big: 1, atype: "pure", exact: 1, ab: "Betrayal" });
     ents.forEach(e => { if (!e.dead && (e.pid === pid || e.pid === target)) { e.rt = 0; e.peelOff = null; } });
