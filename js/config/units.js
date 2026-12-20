@@ -54,7 +54,7 @@ const UNIT_UPGRADES = {
   },
   cart:     {
     t1: { name: "Reinforced Kegs", cost: 220, tier: 3, desc: "+60% max health and +25% movement speed." },
-    t2: { name: "Black Powder Payload", cost: 340, tier: 3, desc: "+40% castle blast damage, wider blast, and no friendly fire." },
+    t2: { name: "Black Powder Payload", cost: 340, tier: 3, desc: "+40% castle blast damage and no friendly fire." },
   },
 };
 const UNIT_UP_KEYS = Object.keys(UNIT_UPGRADES);

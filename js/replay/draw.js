@@ -527,7 +527,7 @@ function drawEffects(time) {
       ctx.restore();
     } else if (e.ty === "aoe") {
       if (age > e.dur) continue;
-      if ((e.c === "#ffb347" && e.r >= 2.2) || (e.c === "#ff7a2a" && e.r >= 2.2) || (e.c === "#ff6a2a" && e.r >= 1.7)) {
+      if ((e.c === "#ffb347" && e.r >= 2.2) || (e.c === "#ff7a2a" && e.r >= 1.5) || (e.c === "#ff6a2a" && e.r >= 1.7)) {
         drawFirePillarFx(e, age); continue;
       }
       const p = age / e.dur, r = e.r * ts * (.6 + .4 * Math.min(1, p * 3));
@@ -535,13 +535,28 @@ function drawEffects(time) {
       ctx.strokeStyle = hexA(e.c, .9 * (1 - p)); ctx.lineWidth = ts * .05; ctx.stroke();
     } else if (e.ty === "orbfx") { drawOrbFx(e, age, time);
     } else if (e.ty === "ultfx") { if (age <= e.dur) drawUltFx(ctx, e, age, ts);
-    } else if (e.ty === "fuse") { // bomb about to go off: the keep pulses red, faster and brighter as the fuse burns down
+    } else if (e.ty === "fuse") { // bomb about to go off: pulses red, faster and brighter as the fuse burns down
       if (age > e.dur) continue; const p = age / e.dur, on = Math.sin(age * (8 + p * 22)) > 0, x = e.x * ts, y = e.y * ts;
-      ctx.save(); ctx.globalCompositeOperation = "lighter";
-      const sc = e.sc || 1, rr = ts * (1.3 + .5 * p) * sc, g = ctx.createRadialGradient(x, y - ts * .3, 0, x, y - ts * .3, rr);
-      g.addColorStop(0, `rgba(255,50,30,${on ? .75 : .2})`); g.addColorStop(1, "rgba(255,40,20,0)");
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - ts * .3, rr, 0, 7); ctx.fill(); ctx.restore();
-      if (on) { ctx.fillStyle = "rgba(255,30,20,.35)"; ctx.fillRect(x - ts * .9 * sc, y - ts * 1.2 * sc, ts * 1.8 * sc, ts * 1.5 * sc); }
+      ctx.save();
+      if (e.cart) {
+        const rad = ts * (e.r || 1.5);
+        ctx.fillStyle = `rgba(255,75,35,${on ? (.18 + .16 * p) : (.06 + .06 * p)})`;
+        ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = `rgba(255,${on ? 190 : 80},45,${on ? (.85 + .15 * p) : .45})`;
+        ctx.lineWidth = Math.max(1.5, ts * .07);
+        ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalCompositeOperation = "lighter";
+        const rr = ts * (.55 + .35 * p), g = ctx.createRadialGradient(x, y - ts * .2, 0, x, y - ts * .2, rr);
+        g.addColorStop(0, `rgba(255,140,40,${on ? .85 : .25})`); g.addColorStop(1, "rgba(255,50,20,0)");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - ts * .2, rr, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.globalCompositeOperation = "lighter";
+        const sc = e.sc || 1, rr = ts * (1.3 + .5 * p) * sc, g = ctx.createRadialGradient(x, y - ts * .3, 0, x, y - ts * .3, rr);
+        g.addColorStop(0, `rgba(255,50,30,${on ? .75 : .2})`); g.addColorStop(1, "rgba(255,40,20,0)");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - ts * .3, rr, 0, 7); ctx.fill(); ctx.restore();
+        if (on) { ctx.fillStyle = "rgba(255,30,20,.35)"; ctx.fillRect(x - ts * .9 * sc, y - ts * 1.2 * sc, ts * 1.8 * sc, ts * 1.5 * sc); }
+      }
     } else if (e.ty === "warn") {
       if (age > e.dur) continue; ctx.setLineDash([ts * .15, ts * .1]); ctx.strokeStyle = hexA(e.c, .5 + .4 * Math.sin(age * 12)); ctx.lineWidth = ts * .06;
       ctx.beginPath(); ctx.ellipse(e.x * ts, e.y * ts, e.r * ts, e.r * ts * .75, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]);

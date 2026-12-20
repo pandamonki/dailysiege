@@ -151,7 +151,7 @@ practice games always stamp all of them (`js/sim/plans.js`).
   - Knight (340g): T1 Plate Barding (260g, +50% HP); T2 Heavy Lance (380g, +50% ATK, 35% melee cleave within 1.1 tiles).
   - Battering Ram (360g): T1 Ironclad Roof (240g, -35% tower/ranged damage taken); T2 Siegebreaker Head (360g, +50% damage to castles and walls).
   - Catapult (360g): T1 Flaming Boulders (240g, 50% splash to defenders within 1.5 tiles); T2 Counterweight Arm (360g, +0.6 range, 25% faster firing).
-  - Powder Cart (340g): T1 Reinforced Kegs (220g, +60% HP, +25% move speed); T2 Black Powder Payload (340g, +40% castle blast, 3.2-tile radius, no friendly fire).
+  - Powder Cart (340g): T1 Reinforced Kegs (220g, +60% HP, +25% move speed); T2 Black Powder Payload (340g, +40% castle blast, no friendly fire). Blast radius is 1.5 tiles (covering the cart's tile and 1 tile around it).
 - **Every soldier starts every battle at full health.** (Older text that says fallen soldiers come back at half health
   is out of date.)
 - In **Deploy**, open one wave at a time. Swipe to scroll, hold and drag, or select a soldier and then a destination

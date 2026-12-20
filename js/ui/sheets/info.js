@@ -384,6 +384,10 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.47.2 · Powder Cart blast radius", date: "2026-12-21", size: "small",
+    small: [
+      "Powder Cart blast radius is now 1.5 tiles (covering 1 tile around the cart) with a matching pulsing detonation ring, so carts destroyed outside a wall can no longer blast a castle behind it.",
+    ] },
   { v: "v1.47.1 · Betrayal bomb pure damage & close escort", date: "2026-12-21", size: "small",
     small: [
       "Betrayal bombs now deal exact 50% castle max HP pure damage, bypassing castle armour.",
