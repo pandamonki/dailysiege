@@ -645,7 +645,8 @@ for (const name of engines) {
         // Measure the solid span at the tile boundary in both directions, excluding the outline.
         const cross = c.getImageData(east ? 16 : 15, 0, 1, 32).data;
         const solid = Array.from({ length: 32 }, (_, row) => row).filter(row => cross[row * 4 + 3] === 255);
-        if (solid.length < (tier === 1 ? 10 : 13)) throw new Error("thin diagonal wall at tier " + tier);
+        if (tier === 1 && solid.length !== 8) throw new Error("palisade stakes changed thickness");
+        if (tier >= 2 && solid.length < 13) throw new Error("thin diagonal wall at tier " + tier);
         if (tier >= 2 && solid[0] + solid.at(-1) !== 32) throw new Error("diagonal is off the centreline of the posts");
         check(end, east ? 5 : 10, 8, east ? 16 : 0, 16);
         if (tier >= 2) {
@@ -654,6 +655,11 @@ for (const name of engines) {
           const join = east ? 10 : 5, dx = path[0][1] * 16;
           check(span, east ? 2 : 13, 12, 8, 0);
           check(end, join, tier === 3 ? 5 : 4, dx, 0);
+          if (tier === 3) {
+            // Both shoulders meet directly under the crown on either slope.
+            check(span, east ? 11 : 4, 22, east ? -8 : 24, -16);
+            check(span, east ? 4 : 11, 6, 8, 0);
+          }
           check(end, east ? 5 : 10, 4, east ? 16 : 0, 16);
 
           // Extend downwards. The corner must meet the full width of the

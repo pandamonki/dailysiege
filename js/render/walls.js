@@ -33,8 +33,7 @@ function wallSprite(tier, dir) {
     const Y = i => diagonal ? i + (tier === 3 ? 11 : tier === 2 ? 10 : 8) : 8;
     if (tier === 1) {
       for (let i = post ? 4 : 0; i < (post ? 12 : 16); i += 4) {
-        const x = X(i + 1), y = Y(i + 1), top = y - (i % 8 ? 4 : 3) - (diagonal ? 2 : 0);
-        if (diagonal) rect(X(i + 3), top + 1, 1, y + 4 - top, "#56371e");
+        const x = X(i + 1), y = Y(i + 1), top = y - (i % 8 ? 4 : 3);
         rect(x - 1, top, 3, y + 5 - top, "#8a5e36");
         rect(x - 1, top, 1, y + 5 - top, "#b07945");
         rect(x + 1, top, 1, y + 5 - top, "#5a391d");
@@ -112,20 +111,21 @@ function wallSprite(tier, dir) {
     }
   }, WALL_EDGE);
 }
-// Four columns of overlap carry the foot of the wall through the centre of a
-// tile. Cut the upper end across the slope under the parapet. Cache this at
-// native resolution so fractional zoom never opens gaps between columns.
+// Stone spans reach across the full ten-pixel tower face, directly under the
+// parapet. Timber has a narrower, angled joint. Cache at native resolution
+// so fractional zoom never opens gaps between columns.
 function wallRunSprite(tier, east, post) {
   const key = "wallRun" + tier + (east ? "E" : "W") + (post ? "Start" : "");
   if (TERRAIN_SPR[key]) return TERRAIN_SPR[key];
   const span = wallSprite(tier, east ? "se" : "sw");
-  const cv = document.createElement("canvas"); cv.width = 20; cv.height = 29;
+  const overlap = tier === 3 ? 5 : 4;
+  const cv = document.createElement("canvas"); cv.width = 16 + overlap; cv.height = 29;
   const c = cv.getContext("2d");
-  for (let i = -4; i < 16; i++) {
+  for (let i = -overlap; i < 16; i++) {
     const col = (i + 16) % 16, sy = i < 0 ? 16 : 0;
-    const cut = post ? Math.max(tier === 3 ? 6 : 5, 10 - i) : i < 0 ? 12 : 0;
+    const cut = post ? (tier === 3 ? 6 : Math.max(5, 10 - i)) : (i < 0 ? 12 : 0);
     const end = i < 0 ? 16 : 29; // stop behind the next post, above its footing
-    c.drawImage(span, east ? col : 15 - col, sy + cut, 1, end - cut, east ? i + 4 : 15 - i, cut, 1, end - cut);
+    c.drawImage(span, east ? col : 15 - col, sy + cut, 1, end - cut, east ? i + overlap : 15 - i, cut, 1, end - cut);
   }
   return (TERRAIN_SPR[key] = cv);
 }
@@ -181,11 +181,23 @@ function drawWallTile(c, r, q, tier, frac, color, t, dir, links = 0, builtLinks 
     }
   }
   if (post) c.drawImage(wallSprite(tier, tower ? "tower" : "post"), x, y, ts, ts);
-  if ((post && !(links & (WL_S | WL_SE | WL_SW))) || (!links && !front)) c.fillRect(x + 5 * u, y + 13 * u, 6 * u, u);
-  // Draw outgoing spans over the face of the far tower, never over its crown.
-  if (links & WL_SE) c.drawImage(wallRunSprite(tier, true, post), x + 4 * u, y, 20 * u, 29 * u);
-  if (links & WL_SW) c.drawImage(wallRunSprite(tier, false, post), x - 8 * u, y, 20 * u, 29 * u);
+  if ((post && (tier === 1 || !(links & (WL_S | WL_SE | WL_SW)))) || (!links && !front)) c.fillRect(x + 5 * u, y + 13 * u, 6 * u, u);
   if (links & WL_S) c.drawImage(wallSprite(tier, "v"), x, y + 6 * u, ts, ts);
+  // Draw outgoing spans over the face of the far tower, never over its crown.
+  if (tier === 1) {
+    // A palisade is a row of stakes without a walkway or a stone footing.
+    if (links & WL_SE) c.drawImage(wallSprite(tier, "se"), x + 8 * u, y, ts, 2 * ts);
+    if (links & WL_SW) c.drawImage(wallSprite(tier, "sw"), x - 8 * u, y, ts, 2 * ts);
+  } else {
+    if (links & WL_SE) {
+      const run = wallRunSprite(tier, true, post);
+      c.drawImage(run, x + (24 - run.width) * u, y, run.width * u, run.height * u);
+    }
+    if (links & WL_SW) {
+      const run = wallRunSprite(tier, false, post);
+      c.drawImage(run, x - 8 * u, y, run.width * u, run.height * u);
+    }
+  }
   if (frac < .55) { c.fillStyle = "rgba(20,12,6,.85)"; (!front ? [[7, 3], [8, 4], [7, 5], [8, 8], [9, 9]] : [[5, 6], [6, 7], [6, 8], [5, 9], [11, 6], [10, 7], [10, 8]]).forEach(([a, b]) => c.fillRect(x + a * u, y + b * u, u, u)); }
   if (frac < 1) { const bw = ts * .8; c.fillStyle = "rgba(20,12,6,.85)"; c.fillRect(x + ts * .1 - 1, y + ts * .9 - 1, bw + 2, ts * .07 + 2); c.fillStyle = frac > .5 ? "#47b04b" : "#d4402f"; c.fillRect(x + ts * .1, y + ts * .9, bw * frac, ts * .07); }
   c.restore();

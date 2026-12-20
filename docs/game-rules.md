@@ -298,7 +298,7 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
   Available traps are Spike Pit, Snare, Blade Trap, Bomb Trap and Sand Pit (siege engines only).
 - **Walls**, up to 5: tap Walls in Defences, then tap tile after tile on the map, paying 35 gold each. Orthogonally or
   diagonally adjacent walls auto-connect, seal their shared corners against movement, and draw as one continuous wall.
-  A diagonal span shows the tops of the planks or a raised stone walkway. Each wall occupies one tile.
+  Each wall occupies one tile. Diagonal palisades are rows of stakes. Timber and stone walls have wider spans.
   A lone stone wall shows just a decorative tower. As you build or move walls, stone spans connect to their
   neighbours and the towers sit at the ends. A breach leaves bare ends beside the rubble. These towers never
   fire or use a tower slot. Wooden walls have no towers and can be turned.
