@@ -1,0 +1,816 @@
+// Full behavioral defect & feature regression suite.
+// Policy (see AGENTS.md): expand this suite with a real behavioral test whenever a bug is fixed or a feature is added/changed.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { createRequire } from "node:module";
+import { loadSim, SIM_FILES, WORLD_FILES } from "../tools/load-sim.mjs";
+import { GOLDEN_SCRIPTS } from "../tools/golden.mjs";
+
+const require = createRequire(import.meta.url);
+const ROOT = path.resolve(import.meta.dirname, "..");
+
+const sim = loadSim({ extraFiles: GOLDEN_SCRIPTS, strict: true });
+const worldSim = loadSim({ extraFiles: WORLD_FILES });
+
+// Lightweight Node VM harness for executing real browser client scripts (player, items, inspector, highlights, news, render, actions)
+function loadClientHarness(extraScripts = []) {
+  const storage = new Map();
+  const listeners = {};
+  const nativeOpens = [];
+  const toasts = [];
+  const elements = {};
+  const makeEl = id => ({
+    id, hidden: false, innerHTML: "", textContent: "", value: "", disabled: false,
+    dataset: {}, style: {},
+    classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
+    querySelector() { return null; }, querySelectorAll() { return []; },
+    contains() { return false; }, firstChild: { style: {} }, lastChild: { textContent: "" },
+    getBoundingClientRect() { return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 }; },
+  });
+  const doc = {
+    activeElement: null,
+    body: makeEl("body"),
+    addEventListener(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
+    getElementById(id) { return elements[id] || (elements[id] = makeEl(id)); },
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    createElement(tag) { return makeEl(tag); },
+  };
+  const ctx = vm.createContext({
+    console, Math, Date, JSON, Object, Array, String, Number, Boolean, Set, Map, RegExp, Error, TypeError, Promise,
+    parseInt, parseFloat, isNaN, isFinite,
+    setTimeout: () => 0, clearTimeout: () => {},
+    open(...args) { nativeOpens.push(args); return { closed: false }; },
+    DS: null,
+    SPECS: {},
+    MERC_ART: {},
+    addEventListener() {},
+    document: doc,
+    navigator: { userAgent: "NodeTest" },
+    localStorage: {
+      getItem: k => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => { storage.set(k, String(v)); },
+      removeItem: k => { storage.delete(k); },
+      clear: () => { storage.clear(); },
+    },
+    toast: msg => { toasts.push(msg); },
+    esc: s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])),
+    spriteURL: (k, col) => `sprite://${k}/${col || ""}`,
+    spellURL: ic => `spell://${ic}`,
+    itemURL: k => `item://${k}`,
+    bannerURL: () => "banner://x",
+    crestMark: () => "<i></i>",
+    rankCrownSVG: () => "",
+    clsName: k => (k || ""),
+    tauntOf: () => "",
+    decorateHelp: () => {},
+    syncAppBadge: () => {},
+    renderTop: () => {}, renderHint: () => {}, renderTray: () => {}, renderPlanDock: () => {},
+    fitMapToStrip: () => {}, save: () => {}, resize: () => {}, updateCastleTrack: () => {},
+    updateReplayGold: () => {}, home: () => {}, queueSave: () => {}, queueBattlePrep: () => {},
+    sanitizePlace: () => {}, ensureDip: () => {}, wallRefAt: () => null,
+    ART: { gear: { weapon: [], armour: [], charm: [] } },
+    openSheet: (type, opts) => { ctx.sheet = Object.assign({ type }, opts || {}); },
+    MUSIC: { sync() {}, sfx() {} },
+    MY_COLOR: "#2f5fa8",
+    YOU_COLOR: "#2f5fa8",
+    MY_NAME: "You",
+    DAY: 1,
+    N: 22,
+    CASTLE: [18, 10],
+    RIVALS: [],
+    LIVE: { config: null, players: {}, battles: {}, uid: "u1", stateLoaded: true, configLoaded: true },
+    mode: "plan",
+    gameMode: "practice",
+    PRACTICE_PICKED: false,
+    PREVIEW: false,
+    isLive: () => false,
+    inLobby: () => false,
+    battlePending: () => false,
+    sealPending: () => false,
+    curDayNo: () => 1,
+    heroV3Now: () => true,
+    lvlV2Now: () => true,
+    balV5Now: () => true,
+    itemV5Now: () => true,
+    itemV6Now: () => true,
+    auraV2Now: () => true,
+    zoneV1Now: () => true,
+    ordersV2Now: () => true,
+    supplyV2Now: () => true,
+    pickV1Now: () => true,
+    followIdx: () => -1,
+    zoneSet: new Set(["17,10", "16,10", "18,11"]),
+    S: null,
+    sheet: null,
+    sel: null,
+    psel: null,
+    WALL_BUILD: null,
+    replay: null,
+    reportBack: null,
+    saveTimer: null,
+    WAR_VIEW: null,
+    __storage: storage,
+    __nativeOpens: nativeOpens,
+    __toasts: toasts,
+  });
+  ctx.globalThis = ctx;
+  ctx.self = ctx;
+  ctx.window = ctx;
+  const baseScripts = [...SIM_FILES, ...WORLD_FILES, ...extraScripts];
+  for (const rel of baseScripts) {
+    const code = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    vm.runInContext(code, ctx, { filename: rel });
+  }
+  return {
+    ctx,
+    run: code => vm.runInContext(code, ctx),
+    storage,
+    nativeOpens,
+    toasts,
+  };
+}
+
+// ===========================================================================
+// A. SIMULATION & GAMEPLAY DEFECTS + FEATURES (real battle execution)
+// ===========================================================================
+
+test("regression #2 (v1.43): hero placed in Guard zone stays on Guard; Mage placed in Front marches out", () => {
+  const r = sim.run(`(() => {
+    const L = seatLayout(4, true), ids = ["you", "p1", "p2", "p3"];
+    const runWithZone = wantZone => {
+      const plans = ids.map((uid, i) => {
+        const [cr, cc] = L.castles[i], z = zoneFor(L.castles[i], L.N, L.castles, L.v2);
+        const tile = [...z].map(k => k.split(",").map(Number)).find(([r, c]) => !(r === cr && c === cc) && zoneOfTile(cr, cc, r, c) === (i === 0 ? wantZone : "front"));
+        return {
+          pid: uid, name: uid, color: SEAT_COLORS[i], cls: i === 0 ? "mage" : "warrior", castle: L.castles[i], level: 3,
+          tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+          items: [], stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
+          pacts: [], hostile: [], betray: {},
+          pieces: [{ kind: "champ", r: tile[0], c: tile[1] }],
+          targets: ids.filter(x => x !== uid), tmode: "list", heading: "near",
+          zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true,
+        };
+      });
+      const res = runBattle(plans, 42, { N: L.N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 1 });
+      const ci = res.meta.findIndex(m => m.pid === "you" && m.kind === "champ");
+      const [cr, cc] = L.castles[0];
+      let maxDist = 0;
+      for (const f of res.frames) {
+        if (f.t > 35) break;
+        const idx = ci * 4;
+        if (f.d.length > idx + 3 && !(f.d[idx + 3] & 1)) maxDist = Math.max(maxDist, Math.hypot(f.d[idx] - (cc + 0.5), f.d[idx + 1] - (cr + 0.5)));
+      }
+      return maxDist;
+    };
+    return { guardDist: runWithZone("guard"), frontDist: runWithZone("front") };
+  })()`);
+  assert.ok(r.guardDist <= 5.5, `Guard hero should stay near keep (guardDist=${r.guardDist.toFixed(2)})`);
+  assert.ok(r.frontDist > 3.5, `Front Mage should march out (frontDist=${r.frontDist.toFixed(2)})`);
+});
+
+test("regression #5 (v1.42.6): all hero skill nodeDesc outputs have clean integer counts and no NaN/undefined", () => {
+  const bad = sim.run(`(() => {
+    const issues = [];
+    for (const cls of Object.keys(TREES)) {
+      for (let r = 1; r <= BASE_MAX; r++) {
+        const d = nodeDesc(cls, 3, 0, r);
+        if (!d || /NaN|undefined/.test(d) || /\\d+\\.\\d+\\s+(nearby|enemies|allies|targets|units)/i.test(d)) issues.push(cls + " base r" + r + ": " + d);
+      }
+      for (let bi = 0; bi < 3; bi++) {
+        for (let ni = 0; ni < 6; ni++) {
+          for (let r = 1; r <= TREE_MAX[ni]; r++) {
+            const d = nodeDesc(cls, bi, ni, r);
+            if (!d || /NaN|undefined/.test(d) || /\\d+\\.\\d+\\s+(nearby|enemies|allies|targets|units)/i.test(d)) issues.push(cls + " b" + bi + " n" + ni + " r" + r + ": " + d);
+          }
+        }
+      }
+    }
+    return issues;
+  })()`);
+  assert.equal(bad.length, 0, `Broken skill descriptions: ${bad.join("; ")}`);
+});
+
+test("regression #6 (v1.38): Tavern betting odds, 25g step rounding, self-firstout block, and settlement payouts", () => {
+  const r = sim.run(`(() => {
+    const order = ["a", "b", "c", "d"], ranks = { a: 1, b: 2, c: 3, d: 4 };
+    const winOddsA = betOdds(1, 4, "winner"), winOddsD = betOdds(4, 4, "winner");
+    const cleanedSelf = cleanBets({ firstout: { pid: "b", gold: 60 }, winner: { pid: "a", gold: 60 } }, "b", order);
+    const fakeRes = {
+      results: [
+        { pid: "a", place: 1, fellAt: null },
+        { pid: "b", place: 2, fellAt: 80 },
+        { pid: "c", place: 3, fellAt: 55 },
+        { pid: "d", place: 4, fellAt: 22 },
+      ],
+    };
+    const settled = settleBets(fakeRes, { b: { winner: { pid: "a", gold: 50 }, firstout: { pid: "d", gold: 25 } }, c: { winner: { pid: "d", gold: 50 } } }, ranks, order);
+    return {
+      winOddsA, winOddsD,
+      selfBlocked: !cleanedSelf.firstout,
+      roundedStake: cleanedSelf.winner ? cleanedSelf.winner.gold : 0,
+      wagers: settled.wagers.length,
+      bDelta: settled.delta.b || 0,
+      cDelta: settled.delta.c || 0,
+    };
+  })()`);
+  assert.ok(r.winOddsD > r.winOddsA);
+  assert.equal(r.selfBlocked, true, "cannot bet on yourself for First Knocked Out");
+  assert.equal(r.roundedStake, 50, "60g stake should round down to 25g step (50g)");
+  assert.equal(r.wagers, 3);
+  assert.ok(r.bDelta > 0);
+  assert.equal(r.cDelta, -50);
+});
+
+test("regression #7 (v1.41): Santa boss spawns only when opts.santa is enabled and scales HP/ATK by day", () => {
+  const r = sim.run(`(() => {
+    const N = 22, m = 11;
+    const mk = (pid, c) => ({
+      pid, name: pid, color: "#2f5fa8", cls: "warrior", castle: [m, c], level: 10,
+      tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+      items: [], stance: "aggressive", prio: PRIORITIES.slice(), rules: [], pacts: [], hostile: [], betray: {},
+      pieces: [{ kind: "champ", r: m, c: c < m ? m - 2 : m + 2 }],
+      targets: [pid === "a" ? "b" : "a"], tmode: "list", heading: "near",
+      zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true,
+    });
+    const on = runBattle([mk("a", 2), mk("b", N - 3)], 77, { N, fast: true, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, santa: true, dayNo: 3 });
+    const off = runBattle([mk("a", 2), mk("b", N - 3)], 77, { N, fast: true, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, santa: false, dayNo: 3 });
+    const sm = on.meta.find(x => x.key === "santa");
+    return { onSpawn: !!sm, offSpawn: off.meta.some(x => x.key === "santa"), hp: sm ? sm.maxhp : 0, atk: sm ? sm.atk : 0 };
+  })()`);
+  assert.equal(r.onSpawn, true);
+  assert.equal(r.offSpawn, false);
+  assert.equal(r.hp, 600 + 210 * 3);
+  assert.equal(r.atk, 16 + 8 * 3);
+});
+
+test("regression #8 (v1.39): betrayal escort detonates bomb, awards treachery, and shatters alliance with feud", () => {
+  const r = sim.run(`(() => {
+    const L = seatLayout(4, true), ids = ["a", "b", "c", "d"];
+    const plans = ids.map((uid, i) => {
+      const z = [...zoneFor(L.castles[i], L.N, L.castles, L.v2)].map(k => k.split(",").map(Number));
+      return {
+        pid: uid, name: uid, color: SEAT_COLORS[i], cls: "warrior", castle: L.castles[i], level: 6,
+        tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+        items: [], stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
+        pacts: uid === "a" ? ["b"] : uid === "b" ? ["a"] : [],
+        hostile: [],
+        betray: uid === "a" ? { b: "At 0:00" } : {},
+        pieces: [{ kind: "champ", r: z[0][0], c: z[0][1] }, { kind: "unit", type: "footman", hp: 1, r: z[1][0], c: z[1][1] }],
+        targets: ids.filter(x => x !== uid && !(uid === "a" && x === "b") && !(uid === "b" && x === "a")),
+        tmode: "list", heading: "near", zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true,
+      };
+    });
+    const res = runBattle(plans, 55, { N: L.N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 3 });
+    const ra = res.results.find(x => x.pid === "a");
+    return { treachery: ra.treachery || 0, feuds: res.feudsNew || [], pairsEnd: res.pairsEnd || [] };
+  })()`);
+  assert.ok(r.treachery >= 1, `Betrayer should record treachery (got ${r.treachery})`);
+  assert.ok(r.feuds.includes("a|b"), `Betrayal should create feud a|b (got ${JSON.stringify(r.feuds)})`);
+  assert.ok(!r.pairsEnd.includes("a|b"), "Betrayed alliance must shatter");
+});
+
+test("regression #9 (v1.37 / v1.42.6): Rune of Homecoming has 45s reusable CD and +30% item pricing applies from 18 Dec", () => {
+  const r = sim.run(`({ cd: ITEMS.scroll.cd, kind: ITEMS.scroll.kind, oldCost: itemCost("gauntlets", "2026-12-17"), newCost: itemCost("gauntlets", "2026-12-18") })`);
+  assert.equal(r.cd, 45);
+  assert.equal(r.kind, "use");
+  assert.ok(r.newCost > r.oldCost, `post-18 Dec item cost (${r.newCost}) should exceed pre-18 Dec (${r.oldCost})`);
+});
+
+// ===========================================================================
+// B. CLIENT STATE, ECONOMY, POPUPS, INSPECTOR, PODIUM & NAVIGATION (real VM)
+// ===========================================================================
+
+test("regression #10 (v1.44.1): Reset Plan restores day start cleanly and blocks corrupt baseline snapshots on Day 2+", () => {
+  const h = loadClientHarness(["js/ui/sheets/today.js", "js/ui/sheets/council.js", "js/ui/sheets/castle.js", "js/net/session.js", "js/ui/actions.js"]);
+  const out = h.run(`(() => {
+    let live = true, ck = { week: "2026-12-18", planDay: "2026-12-19", dayNo: 2 };
+    isLive = () => live;
+    liveClock = () => ck;
+    save = () => {};
+    queueSave = () => {};
+    DAY = 2;
+    LIVE = { config: { war: 1 }, players: { u1: { state: {} } }, uid: "u1", battles: { "2026-12-18": { week: "2026-12-18", inputs: { plans: [{ pid: "u1", castleTier: 2, items: ["gauntlets"], pieces: [{ kind: "unit", type: "footman", r: 17, c: 10 }] }] } } } };
+
+    // Case 1: Normal Day 2 start -> spend gold -> Reset Plan restores Day 2 start
+    S = { war: 1, week: "2026-12-18", day: "2026-12-19", gold: 500, castle: 2, lvl: 4, xp: 0, cls: "warrior", tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, items: ["gauntlets"], owned: [{ id: "u1", type: "footman", hp: 1, boughtDay: "2026-12-18" }], walls: [], traps: [], place: { "17,10": "u1" }, gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, unitUp: {}, rules: [], prio: PRIORITIES.slice(), locked: false };
+    ensureDaySnap(true);
+    S.gold = 160;
+    S.owned.push({ id: "u2", type: "knight", hp: 1, boughtDay: "2026-12-19" });
+    const changedBefore = hasPlanChanges();
+    A.resetplan();
+    const afterNormal = { gold: S.gold, ownedLen: S.owned.length, castle: S.castle };
+
+    // Case 2: Corrupt empty baseline daySnap on Day 2 -> Reset Plan must refuse to wipe prior-day army & repair snapshot
+    S.daySnap = { _tag: "2026-12-19", day: "2026-12-19", gold: 900, castle: 1, lvl: 4, xp: 0, cls: "warrior", tree: emptyTree(), items: [], owned: [], walls: [], traps: [], place: {} };
+    const corruptDetected = !!resetPlanProblem();
+    A.resetplan();
+    const afterCorrupt = { gold: S.gold, ownedLen: S.owned.length, castle: S.castle };
+    return { changedBefore, afterNormal, corruptDetected, afterCorrupt };
+  })()`);
+  assert.equal(out.changedBefore, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(out.afterNormal)), { gold: 500, ownedLen: 1, castle: 2 });
+  assert.equal(out.corruptDetected, true);
+  assert.equal(out.afterCorrupt.ownedLen, 1, "Reset Plan must never wipe prior-day army on corrupt baseline daySnap");
+  assert.equal(out.afterCorrupt.castle, 2, "Reset Plan must never wipe prior-day castle tier");
+});
+
+test("regression #11 (v1.41.1 & v1.42.6): same-day 100% refunds vs older partial refunds for units, walls, and items", () => {
+  const h = loadClientHarness([]);
+  const out = h.run(`(() => {
+    isLive = () => true;
+    liveClock = () => ({ week: "2026-12-18", planDay: "2026-12-20", dayNo: 3 });
+    DAY = 3;
+    S = { day: "2026-12-20", owned: [], walls: [], items: [], itemBought: {} };
+    const sameUnit = unitSellPrice({ type: "knight", boughtDay: "2026-12-20" });
+    const oldUnit = unitSellPrice({ type: "knight", boughtDay: "2026-12-19" });
+    const sameWall = wallSellPrice({ id: "w1", boughtDay: "2026-12-20" });
+    const oldWall = wallSellPrice({ id: "w2", boughtDay: "2026-12-19" });
+    return { sameUnit, oldUnit, knightCost: UNITS.knight.cost, sameWall, oldWall, wallCost: WALL_COST };
+  })()`);
+  assert.equal(out.sameUnit, out.knightCost, "same-day unit refunds 100%");
+  assert.equal(out.oldUnit, Math.floor(out.knightCost * 0.25), "older unit sells for 25%");
+  assert.equal(out.sameWall, out.wallCost, "same-day wall refunds 100%");
+  assert.equal(out.oldWall, Math.floor(out.wallCost / 2), "older wall sells for 50%");
+});
+
+test("regression #12 (v1.38.1, v1.38.2, v1.42.2): popups never mark seen until dismissed and re-announce rev works", () => {
+  const h = loadClientHarness(["js/ui/sheets/news.js"]);
+  const out = h.run(`(() => {
+    S = { lobbyPrep: false };
+    // What's New: checking newsDue() twice must stay true until markNewsSeen()
+    const due1 = newsDue();
+    const due2 = newsDue();
+    markNewsSeen();
+    const dueAfter = newsDue();
+
+    // Admin custom announcements: respects active, expiresAt, and rev bump for re-announce
+    window.DS = { announcements: [{ id: "a1", rev: 1, active: true, showPopup: true, expiresAt: Date.now() + 60000 }] };
+    const ann1 = customAnnDue();
+    const ann2 = customAnnDue();
+    markCustomAnnSeen("a1");
+    const annAfterDismiss = customAnnDue();
+    window.DS.announcements[0].rev = 2;
+    const annAfterReannounce = customAnnDue();
+
+    // formatAnnBody renders paragraphs and bullet lists cleanly
+    const bodyHtml = formatAnnBody("Line one\\n- Bullet A\\n- Bullet B");
+    return { due1, due2, dueAfter, ann1, ann2, annAfterDismiss, annAfterReannounce, bodyHtml };
+  })()`);
+  assert.equal(out.due1, true);
+  assert.equal(out.due2, true, "newsDue must not mark seen prematurely");
+  assert.equal(out.dueAfter, false);
+  assert.equal(out.ann1, "a1");
+  assert.equal(out.ann2, "a1", "customAnnDue must not mark seen prematurely");
+  assert.equal(out.annAfterDismiss, null);
+  assert.equal(out.annAfterReannounce, "a1", "bumping rev must re-show dismissed announcement");
+  assert.ok(out.bodyHtml.includes("<p class=\"ann-p\">Line one</p>") && out.bodyHtml.includes("<li>Bullet A</li>"));
+});
+
+test("regression #13 (v1.43): hero replay inspector renders only Charm and hides castle Weapon & Armour upgrades", () => {
+  const h = loadClientHarness(["js/replay/inspector.js"]);
+  const html = h.run(`dockHTML({
+    m: { kind: "champ", key: "c-mage", cls: "mage", lvl: 5, maxhp: 400, hp: 400, atk: 30, fatk: 0, atype: "hero", armour: "hero", armor: 0.1, as: 1.2, range: 2.2, spd: 1.4, items: [], gear: { weapon: 2, armour: 3, charm: 1 }, tree: treeRows(emptyTree()) },
+    color: "#2f5fa8", who: "You", title: "Mage", role: "Hero", ranks: {}, cd: () => ({ ready: true }),
+  })`);
+  assert.ok(html.includes('data-v="g:charm"'), "hero card must show charm slot");
+  assert.ok(!html.includes('data-v="g:weapon"'), "hero card must hide castle-wide weapon upgrade");
+  assert.ok(!html.includes('data-v="g:armour"'), "hero card must hide castle-wide armour upgrade");
+});
+
+test("regression #15 (301ebef): window.open preserves native browser popups for auth and maintains Back navigation stack", () => {
+  const h = loadClientHarness(["js/ui/render.js", "js/ui/actions.js"]);
+  const out = h.run(`(() => {
+    render = () => {};
+    // Native auth popup call (URL + target + features) must pass through to browser window.open
+    window.open("https://accounts.google.com/o/oauth2/auth", "_blank", "width=500,height=600");
+    const nativeCount = __nativeOpens.length;
+    const sheetAfterAuth = sheet;
+
+    // In-game sheet navigation stack: menu -> settings -> game -> Back -> settings -> Back -> menu
+    window.open("menu");
+    window.open("settings");
+    window.open("game");
+    const atGame = sheet && sheet.type;
+    A.menuback();
+    const back1 = sheet && sheet.type;
+    A.menuback();
+    const back2 = sheet && sheet.type;
+    return { nativeCount, sheetAfterAuth, atGame, back1, back2 };
+  })()`);
+  assert.equal(out.nativeCount, 1, "URL window.open must delegate to native browser open for Google sign-in");
+  assert.equal(out.sheetAfterAuth, null, "native window.open must not open an in-game sheet");
+  assert.equal(out.atGame, "game");
+  assert.equal(out.back1, "settings", "Back from game opened via settings must return to settings");
+  assert.equal(out.back2, "menu", "Back from settings must return to menu");
+});
+
+test("regression #16 (v1.44): hero class is locked in live wars and changeable in practice", () => {
+  const h = loadClientHarness(["js/ui/actions.js"]);
+  const out = h.run(`(() => {
+    render = () => {};
+    // Hero class locked in live war
+    isLive = () => true;
+    S = { cls: "warrior", ranks: { a1: 1 }, tree: emptyTree(), picks: {} };
+    A.cls("mage");
+    const clsInLive = S.cls;
+
+    // Hero class changeable in practice
+    isLive = () => false;
+    A.cls("mage");
+    const clsInPractice = S.cls;
+
+    // Test menu opens title test tab
+    sheet = null;
+    A.testmenu();
+    const testSheet = sheet;
+    return { clsInLive, clsInPractice, testSheet };
+  })()`);
+  assert.equal(out.clsInLive, "warrior", "hero class must stay locked once a live war begins");
+  assert.equal(out.clsInPractice, "mage");
+  assert.equal(out.testSheet.type, "title");
+  assert.equal(out.testSheet.tab, "test");
+});
+
+test("regression #17 (v1.42.7): bountyMap and lordBadges cache results instead of recomputing boardRows every frame", () => {
+  const h = loadClientHarness(["js/core/practice.js", "js/replay/highlights.js", "js/replay/flow.js", "js/ui/sheets/info.js"]);
+  const out = h.run(`(() => {
+    let calls = 0;
+    DAY = 2;
+    RIVALS = [{ id: "p1", name: "Bot1", color: "#b8322a", cls: "warrior", banner: null }, { id: "p2", name: "Bot2", color: "#47b04b", cls: "mage", banner: null }, { id: "p3", name: "Bot3", color: "#d4402f", cls: "archer", banner: null }];
+    S = { cls: "warrior", lvl: 5, banner: null, pHist: { day1: { results: [{ pid: "you", points: 10 }, { pid: "p1", points: 8 }, { pid: "p2", points: 5 }, { pid: "p3", points: 1 }] } } };
+    const origRows = boardRows;
+    boardRows = () => { calls++; return origRows(); };
+    BOUNTY_CACHE = { k: null, m: {}, rk: {}, king: null, bronson: null };
+    for (let i = 0; i < 100; i++) {
+      bountyMap();
+      lordBadges("you");
+    }
+    return { calls, bronson: BOUNTY_CACHE.bronson };
+  })()`);
+  assert.equal(out.calls, 1, `boardRows should be called once across 100 frames (called ${out.calls} times)`);
+  assert.equal(out.bronson, "p3");
+});
+
+test("regression #18 (v1.42.2): unseen daily battles open spoiler-free daycurtain", () => {
+  const renderSrc = fs.readFileSync(path.join(ROOT, "js/ui/render.js"), "utf8");
+  const sessionSrc = fs.readFileSync(path.join(ROOT, "js/net/session.js"), "utf8");
+  assert.ok(renderSrc.includes('type: "daycurtain"') && sessionSrc.includes("openCurtainFor(newest)"));
+});
+
+// ===========================================================================
+// C. CORE PRODUCTION GAMEPLAY LOOP (end-to-end player actions & replay)
+// ===========================================================================
+
+test("core loop #19: recruiting units, deploying on map, benching, and selling with 100% same-day refund", () => {
+  const h = loadClientHarness(["js/ui/sheets/council.js", "js/ui/sheets/castle.js", "js/ui/actions.js"]);
+  const out = h.run(`(() => {
+    zoneSet = new Set(["17,10", "16,10", "18,11"]);
+    S = { gold: 1000, castle: 2, cls: "warrior", owned: [], slots: SLOT_START, traps: [], walls: [], place: { "17,10": "champ" }, gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, unitUp: {}, items: [], garrison: null, wavesOpen: 0, offers: {}, replies: {}, bids: {}, bets: {}, diplo: {}, lists: { hostile: [], neutral: [] }, strategy: { mode: "list", heading: "near", front: "assault", temper: "steady" }, locked: false };
+    const g0 = S.gold;
+    A.buy("footman");
+    const afterBuy = { gold: S.gold, owned: S.owned.length, id: S.owned[0] && S.owned[0].id, boughtDay: S.owned[0] && S.owned[0].boughtDay };
+    A.deploy(afterBuy.id, "16,10");
+    const deployedAt = placedAt(afterBuy.id);
+    A.bench(afterBuy.id);
+    const afterBench = placedAt(afterBuy.id) || null;
+    A.usell(afterBuy.id);
+    return { g0, footCost: UNITS.footman.cost, afterBuy, deployedAt, afterBench, finalGold: S.gold, finalOwned: S.owned.length, toasts: __toasts.slice() };
+  })()`);
+  assert.equal(out.afterBuy.owned, 1);
+  assert.equal(out.afterBuy.gold, out.g0 - out.footCost);
+  assert.equal(out.deployedAt, "16,10", `recruited unit must deploy to target tile (toasts=${JSON.stringify(out.toasts)})`);
+  assert.equal(out.afterBench, null, "benching must remove unit from map");
+  assert.equal(out.finalOwned, 0, "selling must remove unit from owned list");
+  assert.equal(out.finalGold, out.g0, "same-day unit sell must refund 100% of gold");
+});
+
+test("core loop #20: upgrading castle tier, unit-type perks, castle gear, and buying traps", () => {
+  const h = loadClientHarness(["js/ui/sheets/council.js", "js/ui/sheets/castle.js", "js/ui/actions.js"]);
+  const out = h.run(`(() => {
+    S = { gold: 2000, castle: 1, cls: "warrior", owned: [], slots: SLOT_START, traps: [], walls: [], place: {}, gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, unitUp: {}, items: [], offers: {}, replies: {}, bids: {}, bets: {}, diplo: {}, lists: { hostile: [], neutral: [] }, strategy: {}, locked: false };
+    const g0 = S.gold;
+    A.castleup();
+    A.unitup("footman");
+    A.gear("weapon");
+    A.trap("spike");
+    const spent = g0 - S.gold;
+    const expectedSpent = CASTLE_TIERS[1].cost + unitUpCost("footman", 1) + GEAR.weapon[0].cost + TRAPS.spike.cost;
+    return { castle: S.castle, footUp: S.unitUp.footman, weapon: S.gear.weapon, traps: S.traps.length, spent, expectedSpent };
+  })()`);
+  assert.equal(out.castle, 2, "castle must upgrade from Tier 1 to Tier 2");
+  assert.equal(out.footUp, 1, "Footman Tier 1 upgrade must unlock");
+  assert.equal(out.weapon, 1, "Weapon Tier 1 must forge");
+  assert.equal(out.traps, 1, "Spike Pit trap must be added");
+  assert.equal(out.spent, out.expectedSpent, "gold spent must match exact sum of upgrades");
+});
+
+test("core loop #21: hero skill tree learning and hero item buy/sell (same-day 100% vs older 50% refund)", () => {
+  const h = loadClientHarness(["js/ui/sheets/today.js", "js/ui/sheets/council.js", "js/ui/sheets/castle.js", "js/ui/actions.js"]);
+  const out = h.run(`(() => {
+    sheet = { type: "champ" };
+    S = { gold: 1000, castle: 2, cls: "mage", lvl: 6, xp: 0, tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, items: [], itemBought: {}, owned: [], traps: [], walls: [], place: {}, gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, unitUp: {}, offers: {}, replies: {}, bids: {}, bets: {}, diplo: {}, lists: { hostile: [], neutral: [] }, strategy: {}, locked: false };
+    // Learn base skill + first branch node
+    A.tlearn("3.0");
+    A.tlearn("0.0");
+    const spentPts = treeSpentAll(S.tree);
+    // Buy gauntlets and refund same day (100%)
+    const gBeforeBuy = S.gold;
+    A.ibuy("gauntlets");
+    const afterBuy = { gold: S.gold, items: S.items.slice() };
+    A.isell("gauntlets");
+    const afterSameDaySell = { gold: S.gold, items: S.items.slice() };
+    // Simulate older item (not bought today) -> sells for 50%
+    S.items.push("gauntlets");
+    S.itemBought = {};
+    const gBeforeOldSell = S.gold;
+    A.isell("gauntlets");
+    const oldRefund = S.gold - gBeforeOldSell;
+    return { spentPts, gBeforeBuy, afterBuy, afterSameDaySell, oldRefund, halfCost: Math.floor(itemCost("gauntlets") / 2) };
+  })()`);
+  assert.equal(out.spentPts, 2, "hero should spend 2 skill points (base + branch node)");
+  assert.equal(out.afterBuy.items.length, 1);
+  assert.equal(out.afterSameDaySell.items.length, 0);
+  assert.equal(out.afterSameDaySell.gold, out.gBeforeBuy, "same-day item sell must refund 100% of price paid");
+  assert.equal(out.oldRefund, out.halfCost, "older item sell must refund 50%");
+});
+
+test("core loop #22: placing orders, arming rituals, and sealing/unsealing orders", () => {
+  const h = loadClientHarness(["js/ui/sheets/council.js", "js/ui/sheets/castle.js", "js/ui/actions.js"]);
+  const out = h.run(`(() => {
+    noteSealed = () => {};
+    S = { gold: 1000, castle: 2, cls: "warrior", owned: [], slots: SLOT_START, garrison: null, wavesOpen: 0, traps: [], walls: [], place: {}, gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, unitUp: {}, items: [], offers: {}, replies: {}, bids: {}, bets: {}, diplo: {}, lists: { hostile: [], neutral: [] }, strategy: { mode: "list", heading: "near", front: "assault", temper: "steady" }, ultArm: false, bless: null, locked: false };
+    // Arm ultimate and weekly blessing
+    A.ultarm();
+    A.bless("valor");
+    // Sealing without a target must be blocked
+    A.seal();
+    const lockedWithoutTarget = S.locked;
+    // Pick a target and seal
+    S.lists.hostile = ["p1"];
+    A.seal();
+    const lockedWithTarget = S.locked;
+    // While locked, buying a unit must be refused
+    const ownedBeforeLockedBuy = S.owned.length;
+    A.buy("footman");
+    const ownedAfterLockedBuy = S.owned.length;
+    // Unseal restores editing
+    A.unseal();
+    return { ultArm: S.ultArm, bless: S.bless, lockedWithoutTarget, lockedWithTarget, ownedBeforeLockedBuy, ownedAfterLockedBuy, unlocked: !S.locked };
+  })()`);
+  assert.equal(out.ultArm, true);
+  assert.equal(out.bless, "valor");
+  assert.equal(out.lockedWithoutTarget, false, "cannot seal orders without picking a target");
+  assert.equal(out.lockedWithTarget, true, "sealing with a target locks orders");
+  assert.equal(out.ownedAfterLockedBuy, out.ownedBeforeLockedBuy, "locked orders must block army changes");
+  assert.equal(out.unlocked, true, "unsealing unlocks orders");
+});
+
+test("core loop #23: heroes engage enemy heroes, cast abilities, deal damage, and take castles in battle", () => {
+  const r = sim.run(`(() => {
+    const N = 22, m = 11;
+    const tr = emptyTree(); tr.base = 2; tr[TREE_BKEY[0]][0] = 2;
+    const mk = (pid, cls, c) => ({
+      pid, name: pid, color: pid === "a" ? "#2f5fa8" : "#b8322a", cls, castle: [m, c], level: 6,
+      tree: tr, ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+      items: ["gauntlets"], stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
+      pacts: [], hostile: [], betray: {},
+      pieces: [{ kind: "champ", r: m, c: c < m ? c + 2 : c - 2 }, { kind: "unit", type: "footman", hp: 1, r: m, c: c < m ? c + 3 : c - 3 }],
+      targets: [pid === "a" ? "b" : "a"], tmode: "list", heading: "near",
+      zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true,
+    });
+    const res = runBattle([mk("a", "warrior", 3), mk("b", "mage", N - 4)], 99, { N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 2 });
+    const heroEnts = res.tel.ents.filter(e => e.kind === "champ");
+    const totalDealt = heroEnts.reduce((s, e) => s + (e.dealt || 0), 0);
+    const spellEvents = (res.events || []).filter(e => e.ty === "spell" || e.ty === "aoe" || e.ty === "atk").length;
+    const winner = res.results.find(x => x.place === 1);
+    return { totalDealt, spellEvents, winnerPid: winner && winner.pid, frames: res.frames.length, duration: res.duration };
+  })()`);
+  assert.ok(r.totalDealt > 100, `Heroes must engage and deal combat damage (dealt ${r.totalDealt})`);
+  assert.ok(r.spellEvents > 5, `Battle must record attacks/spells (got ${r.spellEvents})`);
+  assert.ok(r.winnerPid === "a" || r.winnerPid === "b", "battle must produce a clear winner");
+  assert.ok(r.frames > 10 && r.duration > 0, "full replay must record frames and duration");
+});
+
+test("core loop #24: watching a replay (frame stepping, unit/wall inspector, and full scoreboard rendering)", () => {
+  const h = loadClientHarness(["js/core/practice.js", "js/ui/sheets/castle.js", "js/replay/highlights.js", "js/replay/flow.js", "js/replay/inspector.js", "js/ui/sheets/info.js"]);
+  const out = h.run(`(() => {
+    const N = 22, m = 11;
+    const mk = (pid, cls, c) => ({
+      pid, name: pid === "you" ? "You" : "Rival", color: pid === "you" ? "#2f5fa8" : "#b8322a", cls, castle: [m, c], level: 5,
+      tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: { weapon: 1, armour: 1, charm: 1 }, defences: {}, unitUp: {},
+      items: ["gauntlets"], stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
+      pacts: [], hostile: [], betray: {},
+      pieces: [{ kind: "champ", r: m, c: c < m ? c + 2 : c - 2 }, { kind: "wall", r: m, c: c < m ? c + 1 : c - 1, dir: "v" }],
+      targets: [pid === "you" ? "p1" : "you"], tmode: "list", heading: "near",
+      zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true,
+    });
+    const plans = [mk("you", "warrior", 3), mk("p1", "mage", N - 4)];
+    const res = runBattle(plans, 101, { N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 2 });
+    res.names = { you: "You", p1: "Rival" };
+    replay = { res, time: Math.min(5, res.duration / 2), playing: true, speed: 1, done: false, logN: -1, auto: true };
+    const heroIdx = res.meta.findIndex(x => x.pid === "you" && x.kind === "champ");
+    const heroHtml = dockHTML(replaySrc(heroIdx));
+    const wallHtml = res.wallMeta && res.wallMeta.length ? dockHTML(replaySrc("w:0")) : "";
+    // Render full scoreboard reportSheet for the finished practice match
+    sheet = { type: "report", id: "practice" };
+    S = { cls: "warrior", lvl: 5, banner: null, pHist: { day2: { day: 2, results: res.results, inputs: { plans } } } };
+    RIVALS = [{ id: "p1", name: "Rival", color: "#b8322a", cls: "mage", banner: null }];
+    LASTP = { id: "practice", day: 2, results: res.results, gain: { you: 2, p1: 2 }, xp: {}, gold: { you: 50, p1: 20 }, team: false, names: { you: "You", p1: "Rival" }, awards: res.awards, plans };
+    const reportHtml = reportSheet("practice");
+    return {
+      hasHeroTitle: heroHtml.includes("Warrior"),
+      hasCharmOnly: heroHtml.includes('data-v="g:charm"') && !heroHtml.includes('data-v="g:weapon"'),
+      hasWallInspect: wallHtml.includes("Blocks enemy movement"),
+      hasScoreboardCards: reportHtml.includes("rcard") && reportHtml.includes("You") && reportHtml.includes("Rival"),
+      hasWatchBtn: reportHtml.includes('data-act="rwatch"'),
+      hasShareBtn: reportHtml.includes('data-act="rshare"'),
+    };
+  })()`);
+  assert.equal(out.hasHeroTitle, true, "replay inspector must render hero card");
+  assert.equal(out.hasCharmOnly, true, "replay hero inspector must show Charm only");
+  assert.equal(out.hasWallInspect, true, "replay inspector must inspect walls");
+  assert.equal(out.hasScoreboardCards, true, "scoreboard must render lord cards");
+  assert.equal(out.hasWatchBtn, true, "scoreboard must include Watch button");
+  assert.equal(out.hasShareBtn, true, "scoreboard must include Share button");
+});
+
+// ===========================================================================
+// D. NEGATIVE SCENARIOS & EDGE CASES (economy, locks, trees, bets, alliances, map)
+// ===========================================================================
+
+test("edge #25: economy & shop negatives (insufficient gold, castle tier locks, duplicates, caps, missing sells)", () => {
+  const h = loadClientHarness(["js/ui/sheets/today.js", "js/ui/sheets/council.js", "js/ui/sheets/castle.js", "js/ui/actions.js"]);
+  const out = h.run(`(() => {
+    S = { gold: 20, castle: 1, cls: "warrior", owned: [], slots: SLOT_START, garrison: null, wavesOpen: 0, traps: [], walls: [], place: {}, gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, unitUp: {}, items: [], itemBought: {}, offers: {}, replies: {}, bids: {}, bets: {}, diplo: {}, lists: { hostile: [], neutral: [] }, strategy: {}, locked: false };
+    // Insufficient gold (20g) blocks every purchase and never lets gold go negative
+    A.buy("footman"); A.ibuy("gauntlets"); A.trap("spike"); A.castleup(); A.unitup("footman"); A.gear("weapon");
+    const afterBroke = { gold: S.gold, owned: S.owned.length, items: S.items.length, traps: S.traps.length, castle: S.castle, unitUp: S.unitUp.footman || 0, gear: S.gear.weapon };
+
+    // Rich at Tier 1 castle: Tier 2/3 units (raider, knight, ram) must be blocked
+    S.gold = 99999;
+    A.buy("raider"); A.buy("knight"); A.buy("ram");
+    const tierBlocked = S.owned.length;
+
+    // Duplicate item blocked, and ITEM_SLOTS cap (6) enforced
+    A.ibuy("gauntlets"); A.ibuy("gauntlets");
+    const dupCount = S.items.length;
+    ["whetstone", "jerkin", "sandals", "buckler", "herbs", "boots", "ringprot"].forEach(k => A.ibuy(k));
+    const cappedItems = S.items.length;
+
+    // TRAP_CAP (4) and TOWER_CAP (2) enforced
+    for (let i = 0; i < 6; i++) A.trap("spike");
+    for (let i = 0; i < 4; i++) A.trap("tower");
+    const spikes = S.traps.filter(t => t.type === "spike").length;
+    const towers = S.traps.filter(t => t.type === "tower").length;
+
+    // Selling non-existent unit or unowned item does nothing and never alters gold
+    const gBeforeBadSell = S.gold;
+    A.usell("nonexistent_id");
+    A.isell("rapier");
+    const goldUnchanged = S.gold === gBeforeBadSell;
+    return { afterBroke, tierBlocked, dupCount, cappedItems, spikes, towers, goldUnchanged };
+  })()`);
+  assert.deepEqual(JSON.parse(JSON.stringify(out.afterBroke)), { gold: 20, owned: 0, items: 0, traps: 0, castle: 1, unitUp: 0, gear: 0 });
+  assert.equal(out.tierBlocked, 0, "Tier 2/3 units must be blocked at Tier 1 castle");
+  assert.equal(out.dupCount, 1, "duplicate item purchase must be blocked");
+  assert.equal(out.cappedItems, 6, "item inventory must enforce ITEM_SLOTS cap of 6");
+  assert.equal(out.spikes, 4, "traps must enforce TRAP_CAP of 4");
+  assert.equal(out.towers, 2, "towers must enforce TOWER_CAP of 2");
+  assert.equal(out.goldUnchanged, true, "selling missing unit/item must not change gold");
+});
+
+test("edge #26: sealed orders block item buy/sell, skill learning, contract picks, and Reset Plan", () => {
+  const h = loadClientHarness(["js/ui/sheets/today.js", "js/ui/sheets/council.js", "js/ui/sheets/castle.js", "js/ui/actions.js"]);
+  const out = h.run(`(() => {
+    sheet = { type: "champ" };
+    S = { day: "2026-12-20", gold: 2000, castle: 2, cls: "mage", lvl: 5, xp: 0, tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, items: ["gauntlets"], itemBought: { gauntlets: { day: "2026-12-20", paid: 130 } }, owned: [], slots: SLOT_START, garrison: null, wavesOpen: 0, traps: [], walls: [], place: {}, gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, unitUp: {}, offers: {}, replies: {}, bids: {}, bets: {}, diplo: {}, lists: { hostile: ["p1"], neutral: [] }, strategy: {}, contract: null, locked: true };
+    S.daySnap = Object.assign(planSnapshot(S), { _tag: planDayTag(), gold: 999 });
+    A.ibuy("whetstone");
+    A.isell("gauntlets");
+    A.tlearn("3.0");
+    A.cxpick("any");
+    A.resetplan();
+    return { gold: S.gold, items: S.items.slice(), spent: treeSpentAll(S.tree), contract: S.contract, locked: S.locked };
+  })()`);
+  assert.equal(out.gold, 2000, "sealed orders must block all gold-changing actions and resetplan");
+  assert.deepEqual(JSON.parse(JSON.stringify(out.items)), ["gauntlets"]);
+  assert.equal(out.spent, 0);
+  assert.equal(out.contract, null);
+  assert.equal(out.locked, true);
+});
+
+test("edge #27: hero skill tree negatives (0 free points, branch before base, early ultimate, double ultimate)", () => {
+  const h = loadClientHarness(["js/ui/actions.js"]);
+  const out = h.run(`(() => {
+    sheet = { type: "champ" };
+    S = { cls: "mage", lvl: 1, xp: 0, tree: emptyTree(), locked: false };
+    // Cannot learn branch node before base skill
+    A.tlearn("0.0");
+    const branchBeforeBase = treeSpentAll(S.tree);
+    // Learn base skill at lvl 1 -> 0 free points left -> second learn must fail
+    A.tlearn("3.0");
+    A.tlearn("0.0");
+    const afterLvl1Cap = treeSpentAll(S.tree);
+    // At lvl 11 with 10 points in branch 0, ultimate (node 5) is still blocked until lvl 12
+    S.lvl = 11;
+    S.tree = emptyTree(); S.tree.base = 1; S.tree[TREE_BKEY[0]] = [2, 2, 2, 2, 2, 0];
+    A.tlearn("0.5");
+    const ultAtLvl11 = S.tree[TREE_BKEY[0]][5];
+    // At lvl 12+ with 10 points in branch 0, ultimate succeeds; second ultimate in branch 1 must be blocked
+    S.lvl = 25;
+    S.tree[TREE_BKEY[1]] = [2, 2, 2, 2, 2, 0];
+    A.tlearn("0.5");
+    const ult1 = S.tree[TREE_BKEY[0]][5];
+    A.tlearn("1.5");
+    const ult2 = S.tree[TREE_BKEY[1]][5];
+    return { branchBeforeBase, afterLvl1Cap, ultAtLvl11, ult1, ult2 };
+  })()`);
+  assert.equal(out.branchBeforeBase, 0, "cannot learn branch node before base skill");
+  assert.equal(out.afterLvl1Cap, 1, "cannot spend more skill points than hero level");
+  assert.equal(out.ultAtLvl11, 0, "cannot learn ultimate before level 12");
+  assert.equal(out.ult1, 1, "ultimate unlocks at level 12 with 10 branch points");
+  assert.equal(out.ult2, 0, "cannot learn a second ultimate in another branch");
+});
+
+test("edge #28: Tavern betting negatives & reserved gold guard", () => {
+  const h = loadClientHarness(["js/ui/sheets/council.js"]);
+  const out = h.run(`(() => {
+    const order = ["a", "b", "c", "d"];
+    const neg = cleanBets({ winner: { pid: "b", gold: -100 } }, "a", order);
+    const tiny = cleanBets({ winner: { pid: "b", gold: 10 } }, "a", order);
+    const ghost = cleanBets({ winner: { pid: "nobody", gold: 100 } }, "a", order);
+    const selfKo = cleanBets({ firstout: { pid: "a", gold: 100 } }, "a", order);
+    const rounded = cleanBets({ winner: { pid: "b", gold: 37 } }, "a", order);
+    // Reserved gold from offers reduces avail() so player cannot double-spend
+    S = { gold: 300, offers: { b: { gold: 200 } }, bids: {}, bets: {} };
+    const freeGold = avail();
+    return {
+      negEmpty: !neg.winner,
+      tinyEmpty: !tiny.winner,
+      ghostEmpty: !ghost.winner,
+      selfKoEmpty: !selfKo.firstout,
+      roundedGold: rounded.winner ? rounded.winner.gold : 0,
+      freeGold,
+    };
+  })()`);
+  assert.equal(out.negEmpty, true, "negative stake must be rejected");
+  assert.equal(out.tinyEmpty, true, "stake below 25g step must be rejected");
+  assert.equal(out.ghostEmpty, true, "bet on non-existent lord must be rejected");
+  assert.equal(out.selfKoEmpty, true, "betting on self for First Knocked Out must be rejected");
+  assert.equal(out.roundedGold, 25, "37g stake must round down to 25g step");
+  assert.equal(out.freeGold, 100, "avail() must subtract reserved gold offers");
+});
+
+test("edge #29: alliance negatives (feud block, 3-lord cap, no 1-side war)", () => {
+  const r = worldSim.run(`(() => {
+    const mk = (pid, offers = {}, replies = {}) => ({ pid, name: pid, breaks: [], offers, replies, terms: {}, pbetray: {}, auto: false });
+    // 1. Feuded lords cannot ally
+    const feudRes = resolveAlliances([mk("a", { b: { gold: 0 } }), mk("b", {}, { a: "accept" }), mk("c"), mk("d")], { persist: [], feuds: ["a|b"], blocMax: BLOC_MAX });
+    // 2. 4-lord alliance cannot exceed 3-lord cap
+    const capRes = resolveAlliances([mk("a", { d: { gold: 0 } }), mk("b", { d: { gold: 0 } }), mk("c", { d: { gold: 0 } }), mk("d", {}, { a: "accept", b: "accept", c: "accept" }), mk("e")], { persist: ["a|b", "b|c", "a|c"], feuds: [], blocMax: BLOC_MAX });
+    // 3. In a 3-lord war, everyone cannot ally into 1 side (must keep >= 2 sides)
+    const oneSide = resolveAlliances([mk("a", { c: { gold: 0 } }), mk("b", { c: { gold: 0 } }), mk("c", {}, { a: "accept", b: "accept" })], { persist: ["a|b"], feuds: [], blocMax: BLOC_MAX });
+    const comps = (ids, pairs) => {
+      const par = {}, f = x => (par[x] == null || par[x] === x ? (par[x] = x) : (par[x] = f(par[x])));
+      ids.forEach(f);
+      (pairs || []).forEach(s => { const [x, y] = Array.isArray(s) ? s : String(s).split("|"); par[f(x)] = f(y); });
+      const g = {}; ids.forEach(id => { const r = f(id); (g[r] = g[r] || []).push(id); });
+      return Object.values(g);
+    };
+    const capGroups = comps(["a", "b", "c", "d", "e"], capRes.pairs);
+    const oneGroups = comps(["a", "b", "c"], oneSide.pairs);
+    return {
+      feudPairs: feudRes.pairs.length,
+      capGroupSize: capGroups.reduce((m, g) => Math.max(m, g.length), 0),
+      oneSideGroups: oneGroups.length,
+    };
+  })()`);
+  assert.equal(r.feudPairs, 0, "feuded lords must never be allowed to ally");
+  assert.ok(r.capGroupSize <= 3, `alliance size (${r.capGroupSize}) must never exceed 3`);
+  assert.ok(r.oneSideGroups >= 2, `war must always preserve at least 2 opposing sides (got ${r.oneSideGroups})`);
+});
+
+test("edge #30: map placement sanitization strips out-of-zone pieces, deduplicates units, and restores missing hero", () => {
+  const h = loadClientHarness(["js/core/state.js"]);
+  const out = h.run(`(() => {
+    N = 22;
+    CASTLE = [18, 10];
+    const sp = armySpots(CASTLE, N);
+    zoneSet = new Set([sp.champ.join(","), "16,10", "18,11", "17,9", "17,11"]);
+    S = { place: { "0,0": "u1", "18,11": "u2", "17,9": "u2" }, walls: [], owned: [{ id: "u1", type: "footman" }, { id: "u2", type: "bowman" }] };
+    sanitizePlace();
+    const vals = Object.values(S.place);
+    return {
+      outOfZoneRemoved: !S.place["0,0"],
+      u2Count: vals.filter(v => v === "u2").length,
+      heroRestored: vals.includes("champ"),
+    };
+  })()`);
+  assert.equal(out.outOfZoneRemoved, true, "out-of-zone piece must be stripped");
+  assert.equal(out.u2Count, 1, "duplicate placement of same unit must be deduplicated");
+  assert.equal(out.heroRestored, true, "missing hero must be restored automatically");
+});
