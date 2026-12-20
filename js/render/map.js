@@ -358,10 +358,11 @@ function drawCastle(r, q, color, t, label, rel, st, ban, tier, crown, badges) {
     let tx = cx - tw / 2 + ts * .1;
     if (rel) { ctx.fillStyle = rel === "ally" ? "#47b04b" : "#d4402f"; ctx.beginPath(); ctx.arc(tx + ts * .1, ly + ts * .17, ts * .09, 0, 7); ctx.fill(); tx += ts * .25; }
     ctx.fillStyle = "#3a2614"; ctx.textBaseline = "middle"; ctx.textAlign = "start"; ctx.fillText(label, tx, ly + ts * .18);
-    if (badges && (badges.king || badges.bronson)) {
+    if (badges && (badges.king || badges.bronson || badges.traitor)) {
       const pills = [];
       if (badges.king) pills.push(["KING", "#f4c430", "#7a5208", "#3a2204"]);
       if (badges.bronson) pills.push(["BRONSON", "#a96428", "#5e3310", "#ffffff"]);
+      if (badges.traitor) pills.push(["TRAITOR", "#c81e1e", "#5a0808", "#fff5f5"]);
       const fs = Math.max(9, Math.round(ts * .21)), ph = ts * .27, pad = ts * .1, gap = ts * .06, py = ly + ts * .38;
       ctx.font = `800 ${fs}px Alegreya, Georgia, serif`;
       const widths = pills.map(p => ctx.measureText(p[0]).width + pad * 2);

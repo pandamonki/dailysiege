@@ -42,20 +42,48 @@ function rankedRows(rows = boardRows()) {
   const ranks = boardRanks(rows);
   return rows.map(r => ({ ...r, rank: ranks[r.id] || 0 })).sort((a, b) => a.rank - b.rank);
 }
-let BOUNTY_CACHE = { k: null, m: {}, rk: {}, king: null, bronson: null };
-function bountyMap() { // gold on the heads of the top three: base + board position + hero level x 5 (also caches KING & BRONSON badges)
+let BOUNTY_CACHE = { k: null, m: {}, rk: {}, king: null, bronson: null, traitors: new Set() };
+function weekTraitors() {
+  const out = new Set();
+  const live = typeof isLive === "function" && isLive();
+  if (live && typeof LIVE === "object" && LIVE && LIVE.battles) {
+    const ck = typeof liveClock === "function" ? liveClock() : null, wk = ck && ck.week;
+    Object.values(LIVE.battles).forEach(b => {
+      if (!b || (wk && b.week !== wk)) return;
+      (b.betrayals || []).forEach(x => { if (x && x.pid) out.add(x.pid); });
+      (b.results || []).forEach(r => { if (r && r.treachery) out.add(r.pid); });
+    });
+  } else if (typeof S === "object" && S) {
+    Object.values(S.pHist || {}).forEach(b => {
+      if (!b) return;
+      (b.betrayals || []).forEach(x => { if (x && x.pid) out.add(x.pid); });
+      (b.results || []).forEach(r => { if (r && r.treachery) out.add(r.pid); });
+    });
+    (S.allyLog || []).forEach(e => {
+      if (e && e.by) Object.keys(e.by).forEach(pid => { if (e.by[pid]) out.add(pid); });
+    });
+  }
+  if (typeof replay === "object" && replay && replay.res && replay.res.hl) {
+    replay.res.hl.forEach(h => { if (h.kind === "betray" && h.pid && (replay.time == null || h.t <= replay.time)) out.add(h.pid); });
+  }
+  return out;
+}
+function bountyMap() { // gold on the heads of the top three: base + board position + hero level x 5 (also caches KING, BRONSON & TRAITOR badges)
   const hallLen = (typeof LIVE === "object" && LIVE && LIVE.config && Array.isArray(LIVE.config.hall)) ? LIVE.config.hall.length : 0;
   const gid = (typeof window !== "undefined" && window.DS && DS.gameId) || "";
   const gm = typeof gameMode !== "undefined" ? gameMode : "";
   const live = typeof isLive === "function" && isLive();
-  const k = gm + "|" + gid + "|" + (live ? Object.keys(LIVE.battles).length : (typeof DAY !== "undefined" ? DAY : 0)) + "|" + (typeof RIVALS !== "undefined" ? RIVALS.length : 0) + "|" + hallLen;
+  const alLen = !live && typeof S === "object" && S && Array.isArray(S.allyLog) ? S.allyLog.length : 0;
+  const rpKey = typeof replay === "object" && replay && replay.res ? (replay.res.hl || []).filter(h => h.kind === "betray" && (replay.time == null || h.t <= replay.time)).length : 0;
+  const k = gm + "|" + gid + "|" + (live ? Object.keys(LIVE.battles).length : (typeof DAY !== "undefined" ? DAY : 0)) + "|" + (typeof RIVALS !== "undefined" ? RIVALS.length : 0) + "|" + hallLen + "|" + alLen + "|" + rpKey;
   if (BOUNTY_CACHE.k !== k) {
     const rows = rankedRows(), n = rows.length, m = {}, rk = {};
     const anyPts = rows.some(r => r.pts > 0);
     rows.forEach((r, i) => { if (i < 3 && anyPts) { m[r.id] = bountyGold(i + 1, r.lvl); rk[r.id] = i + 1; } });
     const bronson = n >= 2 && anyPts ? rows[n - 1].id : null;
     const king = live ? campaignKing() : null;
-    BOUNTY_CACHE = { k, m, rk, king, bronson };
+    const traitors = weekTraitors();
+    BOUNTY_CACHE = { k, m, rk, king, bronson, traitors };
   }
   return BOUNTY_CACHE.m;
 }
@@ -96,12 +124,14 @@ function lordBadges(pid, opts) {
   const live = typeof isLive === "function" && isLive();
   const king = !o.noKing && live && pid != null && pid === (canCache ? BOUNTY_CACHE.king : campaignKing());
   const bronson = !o.noBronson && pid != null && pid === (o.bronson !== undefined ? o.bronson : (canCache ? BOUNTY_CACHE.bronson : weekBronson()));
-  return { king, bronson };
+  const traitor = !o.noTraitor && pid != null && (o.traitors ? o.traitors.has(pid) : (canCache ? BOUNTY_CACHE.traitors.has(pid) : weekTraitors().has(pid)));
+  return { king, bronson, traitor };
 }
 function lordTagsHTML(pid, opts) {
   const b = lordBadges(pid, opts);
   return (b.king ? `<span class="lordtag king" title="Overall leader across wars">KING</span>` : "")
-    + (b.bronson ? `<span class="lordtag bronson" title="Bottom of this week's standings">BRONSON</span>` : "");
+    + (b.bronson ? `<span class="lordtag bronson" title="Bottom of this week's standings">BRONSON</span>` : "")
+    + (b.traitor ? `<span class="lordtag traitor" title="Branded a traitor for the rest of this war">TRAITOR</span>` : "");
 }
 function boardSheet() {
   const rows = rankedRows(boardRows(DAY)), n = rows.length, low = Math.max(1, Math.round(n * .3));
@@ -384,6 +414,13 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.47.4 · Traitor badge, cast-out alliances & bomb fuse FX", date: "2026-12-21", size: "small",
+    small: [
+      "Once a betrayal fires, all non-Guard units prioritise the betrayed Castle (Base betrayal) or betrayed Hero then Castle (Hero betrayal), staying on target even if your own castle is attacked.",
+      "Revealing a betrayal now casts only the traitor out of the alliance while the remaining two allies stay allied (allowing secondary betrayals); a cast-out traitor cannot be betrayed unless a bomb was already planted at their base.",
+      "Added a post-match \"Branded a Traitor\" stamp animation and a war-long crimson TRAITOR badge (shown alongside King and Bronson).",
+      "Upgraded the betrayal bomb detonation fuse with a pulsing circular warning ring, contracting target ring, and sparks matching the Powder Cart style.",
+    ] },
   { v: "v1.47.3 · Betrayal replay timeline & hero positioning", date: "2026-12-21", size: "small",
     small: [
       "Hero betrayal now positions the traitor directly behind the victim from the start of the betrayal animation, dropping the victim's health bar at the exact moment of the red slash.",

@@ -296,6 +296,37 @@ test("negative: target ally already eliminated before arrival -> hero betrayal n
   assert.ok(!res.feudsNew.includes("p0|p1"));
 });
 
+test("cast-out rule: traitor is cast out of a 3-lord alliance while remaining two stay allied and can execute a secondary betrayal", () => {
+  const m = buildRealisticMatch(4, 3, 1);
+  const [a, b, c] = m.plans;
+  a.pacts = [b.pid, c.pid]; b.pacts = [a.pid, c.pid]; c.pacts = [a.pid, b.pid];
+  // a betrays b immediately; b betrays c (secondary betrayal between remaining allies); c attempts to betray a (must be blocked once a is cast out)
+  a.betray = { [b.pid]: "base" };
+  b.betray = { [c.pid]: "base" };
+  // Place a right next to b so a reveals first and is cast out
+  a.pieces = [{ kind: "champ", r: b.castle[0], c: b.castle[1] }, { kind: "unit", type: "knight", lvl: 2, r: b.castle[0], c: b.castle[1] }];
+  const res = runBattle(m.plans, 61, { ...m.opts, fast: false });
+  const aBet = res.hl.find(h => h.kind === "betray" && h.pid === a.pid);
+  const bBet = res.hl.find(h => h.kind === "betray" && h.pid === b.pid);
+  assert.ok(aBet, "primary betrayal by a fired");
+  assert.ok(bBet && bBet.other === c.pid, "remaining allies b and c stayed allied, allowing secondary betrayal by b on c");
+  assert.ok(!res.pairsEnd.includes("p0|p1") && !res.pairsEnd.includes("p0|p2"), "traitor a is cast out of all alliance links");
+});
+
+test("cast-out rule: a cast-out traitor cannot be betrayed unless a bomb was already planted at their base", () => {
+  const m = buildRealisticMatch(4, 2, 0);
+  const [a, b, c] = m.plans;
+  a.pacts = [b.pid, c.pid]; b.pacts = [a.pid, c.pid]; c.pacts = [a.pid, b.pid];
+  // a betrays c immediately (right at c's castle), casting a out before b can reach a
+  a.betray = { [c.pid]: "base" };
+  b.betray = { [a.pid]: "hero" };
+  a.pieces = [{ kind: "champ", r: c.castle[0], c: c.castle[1] }];
+  const res = runBattle(m.plans, 62, { ...m.opts, fast: false });
+  assert.ok(res.hl.some(h => h.kind === "betray" && h.pid === a.pid), "a betrayed c and was cast out");
+  assert.ok(!res.hl.some(h => h.kind === "betray" && h.pid === b.pid && h.other === a.pid), "b cannot betray cast-out traitor a");
+  assert.ok(res.pairsEnd.includes("p1|p2"), "remaining allies b and c stay allied in pairsEnd");
+});
+
 // =========================================================================
 // 5. UI, pactPlan(), cinematic state machine, and pinned announcements
 // =========================================================================

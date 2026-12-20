@@ -253,7 +253,7 @@ const daySeed = dayKey => (+dayKey.replace(/-/g, "") % 1000003) * 7 + 13;
 // the last alliance splitting ends them all). Teams keep their colour for the whole battle; a pair that has ended simply loses its link.
 function replayPairs(R, time) {
   const all = (R.pacts0 || []).map(k => (Array.isArray(k) ? k : String(k).split("|")).slice().sort().join("|")), gone = new Set();
-  (R.hl || []).forEach(h => { if (h.t > time) return; if (h.kind === "betray") (h.victims && h.victims.length ? h.victims : [h.other]).forEach(v => gone.add([h.pid, v].sort().join("|"))); else if (h.kind === "split") { const ids = [h.pid, ...(h.others || [])]; all.forEach(k => { if (k.split("|").some(x => ids.includes(x))) gone.add(k); }); } });
+  (R.hl || []).forEach(h => { if (h.t > time) return; if (h.kind === "betray") { all.forEach(k => { if (k.split("|").includes(h.pid)) gone.add(k); }); } else if (h.kind === "split") { const ids = [h.pid, ...(h.others || [])]; all.forEach(k => { if (k.split("|").some(x => ids.includes(x))) gone.add(k); }); } });
   return all.filter(k => !gone.has(k));
 }
 const HL_WIN = { split: [1.5, 4], betray: [2, 3.8], bomb: [2, 3], burst: [2.5, 1.5], fall: [4, 2], upset: [4, 2.2], revenge: [4, 2.2], giantslayer: [3, 1.6], firstblood: [3, 1.5], rapierdrop: [2.5, 2], frenzy: [2, 2.5], rapierget: [2, 2.5], winner: [4.5, 2.5] };

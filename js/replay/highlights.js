@@ -474,6 +474,43 @@ function victoryCeremony(R, done) {
   el.querySelector("#vgo").addEventListener("click", () => { alive = false; el.remove(); done(); });
 }
 
+// Post-match ceremony: slam a crimson TRAITOR brand onto each player who executed a betrayal this battle
+function traitorBrandAnim(R, done) {
+  const bets = (R && R.hl || []).filter(h => h.kind === "betray");
+  const pids = [...new Set(bets.map(h => h.pid).filter(Boolean))];
+  if (!pids.length) { done(); return; }
+  const old = document.querySelector(".tbrand"); if (old) old.remove();
+  const N = p => (R.names && R.names[p]) || ((R.results || []).find(r => r.pid === p) || {}).name || "A lord";
+  const col = p => (R.colors && R.colors[p]) || ((R.results || []).find(r => r.pid === p) || {}).color || "#dc2626";
+  const resOf = p => (R.results || []).find(r => r.pid === p) || {};
+  const banOf = p => ((R.meta || []).find(m => m.kind === "castle" && m.pid === p) || {}).banner || null;
+  const el = document.createElement("div"); el.className = "tbrand";
+  el.innerHTML = `<div class="tbrand-box">
+    <div class="tbrand-eye">OATHBROKEN</div>
+    <div class="tbrand-title">Branded a Traitor</div>
+    <p class="tbrand-sub">Cast out of the alliance and marked with the crimson Traitor badge for the rest of the war.</p>
+    <div class="tbrand-list">${pids.map((pid, idx) => {
+      const r = resOf(pid), vs = [...new Set(bets.filter(h => h.pid === pid).flatMap(h => (h.victims && h.victims.length ? h.victims : [h.other])))];
+      const spr = r.cls ? `<img class="tbrand-spr" alt="" src="${spriteURL("c-" + r.cls, col(pid))}">` : "";
+      return `<div class="tbrand-card" style="--sd:${(.22 + idx * .32).toFixed(2)}s">
+        ${crestMark(pid, col(pid), "bcrest", banOf(pid))}${spr}
+        <div class="tbrand-meta">
+          <b>${esc(pid === R.me ? "You" : N(pid))}<span class="tbrand-stamp">TRAITOR</span></b>
+          <small>Betrayed ${vs.map(v => esc(v === R.me ? "you" : N(v))).join(" &amp; ")}</small>
+        </div>
+      </div>`;
+    }).join("")}</div>
+    <button class="btn wax" id="tbgo">Continue →</button>
+  </div>`;
+  document.body.appendChild(el);
+  const fast = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let alive = true;
+  const finish = () => { if (!alive) return; alive = false; el.remove(); done(); };
+  el.querySelector("#tbgo").addEventListener("click", finish);
+  if (fast) { el.classList.add("branded"); return; }
+  requestAnimationFrame(() => { el.classList.add("branded"); try { sting("betray"); } catch (e) {} });
+}
+
 // Dedicated post-battle Tavern Payouts ceremony: shows outcomes, busts losing bets, grows gold coin stacks for winners, and reorders by net profit
 function tavernPayoutAnim(R, done) {
   const wagers = (R && R.wagers) || [];

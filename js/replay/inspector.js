@@ -267,7 +267,7 @@ function tickReplay(ms) {
       else if (ev.ty === "spell") MUSIC.sfx("magic", .8);
       else if (ev.ty === "ultfx" || (ev.ty === "aoe" && ev.r >= 1.5)) MUSIC.sfx("boom", .8);
       else if (ev.ty === "sudden") MUSIC.sfx("horn", 1); } } catch (e) {}
-    if (replay.vtime >= totalDur) { replay.vtime = totalDur; replay.time = R.duration; replay.cine = null; replay.playing = false; if (!replay.done) { replay.done = true; const fin = () => { if (reportBack) leaveBattle(); else open("results"); }; const R0 = R, board = () => standingsAnim(R0, fin), payouts = () => (typeof tavernPayoutAnim === "function" ? tavernPayoutAnim(R0, board) : board()); if (replay.reel) fin(); else if (!R0.awards) payouts(); else victoryCeremony(R0, payouts); } }
+    if (replay.vtime >= totalDur) { replay.vtime = totalDur; replay.time = R.duration; replay.cine = null; replay.playing = false; if (!replay.done) { replay.done = true; const fin = () => { if (reportBack) leaveBattle(); else open("results"); }; const R0 = R, board = () => standingsAnim(R0, fin), payouts = () => (typeof tavernPayoutAnim === "function" ? tavernPayoutAnim(R0, board) : board()), brand = () => (typeof traitorBrandAnim === "function" ? traitorBrandAnim(R0, payouts) : payouts()); if (replay.reel) fin(); else if (!R0.awards) brand(); else victoryCeremony(R0, brand); } }
   }
   if (replay.cine && (replay.cine.phase === "traitor" || replay.cine.phase === "bases")) {
     applyBetrayCineCam(replay.cine);

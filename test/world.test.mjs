@@ -176,7 +176,8 @@ test("a betrayer who executes betrayal is paid: 2 pts + 1 per extra day allied (
   assert.equal(tr.treachery, 2, "both betrayed allies are counted");
   assert.equal(tr.pts.betray, 6, "betraying 2 allies each allied 2 days grants 3 + 3 = 6 points");
   assert.equal(tr.points, sim.get("placePts")(false, tr.place, ids.length) + 6, "total points include both betrayals");
-  assert.ok(!trioOn.pairsEnd.includes("b|c"), "entire 3-lord alliance shatters on betrayal, including b|c");
+  assert.ok(trioOn.pairsEnd.includes("b|c"), "traitor is cast out while the remaining two allies (b|c) stay allied");
+  assert.ok(!trioOn.pairsEnd.includes("a|b") && !trioOn.pairsEnd.includes("a|c"), "traitor loses all alliance links");
 });
 
 test("wPactAge counts consecutive prior days held and resets on break (anti-abuse)", () => {
