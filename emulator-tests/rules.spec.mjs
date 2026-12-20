@@ -353,9 +353,11 @@ test("allianceBoard is server-written only and readable only by listed alliance 
       visibleTo: [A, HOST], createdAt: now(),
     })
   );
-  // Listed alliance members can read
+  // Listed alliance members can read directly and via array-contains query
   await assertSucceeds(getDoc(doc(db(A), "games", G, "allianceBoard", "note1")));
   await assertSucceeds(getDoc(doc(db(HOST), "games", G, "allianceBoard", "note1")));
+  await assertSucceeds(getDocs(query(collection(db(A), "games", G, "allianceBoard"), where("visibleTo", "array-contains", A))));
+  await assertFails(getDocs(collection(db(A), "games", G, "allianceBoard")));
   // Non-allied player in same game and outsider cannot read
   await assertFails(getDoc(doc(db(B), "games", G, "allianceBoard", "note1")));
   await assertFails(getDoc(doc(db(OUT), "games", G, "allianceBoard", "note1")));
