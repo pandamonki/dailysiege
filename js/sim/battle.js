@@ -132,15 +132,16 @@ function runBattle(plans, seed, opts = {}) {
   const under = pid => RANKS[pid] != null && RANKS[pid] > Math.max(3, Math.ceil(nP / 2));
   const H = o => { hl.push({ t, ...o }); return o; };
   const champOf = pid => ents.find(e => e.pid === pid && e.kind === "champ");
-  // Hero kills bypass the 4s cooldown. Record a target only when its own line should play.
+  // Only a generic castle line can be suppressed by the 4s cooldown.
   const quip = (pid, who, heroUid) => {
     const player = P[pid];
-    if (fast || !player || (!heroUid && t - (player.quipT ?? -9) < 4)) return;
+    if (fast || !player) return;
+    const k = heroUid ? (heroTaunt(player.banner, heroUid) ? "th" : "te") : (cleanTaunt(player.banner?.tc) ? "tc" : "te");
+    if (!heroUid && k === "te" && t - (player.quipT ?? -9) < 4) return;
     const ch = champOf(pid);
     const sp = (who && !who.dead && who.pid === pid ? who : null) || (ch && !ch.dead ? ch : null) || who || (player.castle && !player.castle.dead ? player.castle : null);
     if (!sp) return;
     player.quipT = t;
-    const k = heroUid ? (heroTaunt(player.banner, heroUid) ? "th" : "te") : (player.banner?.tc ? "tc" : "te");
     ev({ ty: "quip", pid, k, id: sp.id, ...(k === "th" ? { target: heroUid } : {}) });
   };
   let firstBlood = false, santaKill = null;

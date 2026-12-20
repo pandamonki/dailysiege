@@ -1119,6 +1119,51 @@ test("elimination bubbles distinguish castles, heroes with the same name and cla
   assert.ok(r.same, "taunts cannot change scores or fast/full parity");
 });
 
+test("a custom castle taunt follows a quick hero kill while the default still respects the cooldown", () => {
+  const r = combatFixture(`
+    a.level = 20;
+    rams(a, 1);
+    a.banner = { te: "Default!", tc: "Rubble!", th: ids.slice(1).map(uid => ({ uid, line: "Bye!" })) };
+    const custom = fight(sides), fast = fight(sides, { fast: true });
+    a.banner.tc = "";
+    const fallback = fight(sides);
+    const quips = battle => battle.events.filter(e => e.ty === "quip" && e.pid === "a");
+    return { custom: quips(custom), fallback: quips(fallback),
+      same: battleHash(custom) === battleHash(fast) && battleHash(custom) === battleHash(fallback) };`);
+  const [hero, castle] = r.custom;
+  assert.equal(hero.k, "th");
+  assert.equal(castle.k, "tc");
+  assert.equal(hero.id, castle.id);
+  assert.ok(castle.t - hero.t < 3.2, "both bubbles are visible together");
+  assert.ok(!r.fallback.some(e => e.t === castle.t));
+  assert.ok(r.same);
+});
+
+test("replay stacks overlapping taunts and keeps every word of a 40-character line", () => {
+  const view = loadSim({ extraFiles: ["js/replay/draw.js"] });
+  const text = "123456789 123456789 123456789 1234567890";
+  const events = ["te", "tc"].map((k, t) => ({ ty: "quip", t, k, pid: "a", id: 0 }));
+  const meta = [{ kind: "castle", pid: "a", banner: { te: text, tc: "Rubble!" } }];
+  const boxes = [], lines = [];
+  let y;
+  const ctx = {
+    save() {}, restore() {}, scale() {}, beginPath() {}, fill() {}, stroke() {},
+    moveTo() {}, lineTo() {}, closePath() {}, fillRect() {}, measureText: s => ({ width: s.length }),
+    translate(x, top) { y = top; }, roundRect(x, dy, w, h) { boxes.push({ top: y + dy, bottom: y + dy + h }); },
+    fillText(line) { lines.push(line); }
+  };
+  Object.assign(view.context, { ctx, ts: 32, replay: { res: { events, meta } }, replayFrameAt: () => ({ d: [5, 6, 0, 0] }) });
+  view.get("drawLongFx")(2);
+  assert.equal(lines.join(" "), text + " Rubble!");
+  assert.ok(boxes[1].bottom < boxes[0].top);
+  view.get("drawLongFx")(3.5);
+  assert.equal(boxes[2].bottom, boxes[0].bottom, "the remaining bubble returns to the speaker");
+  const longWord = "a".repeat(15) + "🐉" + "b".repeat(23);
+  const wrapped = view.get("wrapWords")(longWord, 16);
+  assert.ok(wrapped[0].endsWith("🐉"));
+  assert.equal(wrapped.join(""), longWord);
+});
+
 test("sealed and carried orders take the current profile's taunts without rewriting past replays", () => {
   const get = loadSim({ extraFiles: [...WORLD_FILES, "js/replay/draw.js"] }).get;
   const startDate = "2026-12-14", day = "2026-12-17", next = "2026-12-18";
