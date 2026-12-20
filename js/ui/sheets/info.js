@@ -384,9 +384,8 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v1.45 · War profile and talents", date: "20 Dec", size: "large",
+  { v: "v1.45 · War profile", date: "20 Dec", size: "large",
     large: [
-      "From Day 4, use Hero → Abilities → Free respec to reassign all your skill points once per war.",
       "Open War profile in the Muster Hall to edit your registration. During play, find it under Menu → Current war.",
       "Preview and save victory and elimination taunts even after sealing orders. Clear a line to use a default.",
       "Save before the battle locks to use your new lines. Earlier replays keep their original lines.",

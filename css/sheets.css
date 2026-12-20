@@ -506,13 +506,6 @@ button.rrow { width: 100%; text-align: left; font: inherit; color: inherit; curs
 .warnbox .wt { color: #a5281b; font-size: 14px; } .warnbox ul { margin: 4px 0 0; padding-left: 18px; font-size: 13px; } .warnbox li { margin: 2px 0; }
 
 /* ----- skill-tree hero screen (docs/hero-skill-trees.md) ----- */
-.respec-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-.respec-row span { min-width: 0; }
-.respec-row b, .respec-row small { display: block; }
-.respec-row b { font: 700 16px/1.15 var(--f-body); }
-.respec-row small { font: 14px/1.25 var(--f-body); color: var(--ink-soft); }
-.respec-row .btn { min-height: 44px; flex-shrink: 0; }
-.respec-used { font: 14px/1.25 var(--f-body); color: var(--ink-soft); text-align: center; margin-bottom: 8px; }
 .tpoints { width: fit-content; margin-left: auto; display: flex; align-items: center; gap: 6px; align-self: flex-end; padding: 5px 13px; border-radius: 999px; background: linear-gradient(180deg, var(--wood-hi), var(--wood)); color: #f6ead0; border: 1.5px solid rgba(242, 207, 117, .55); font-weight: 700; box-shadow: 0 2px 6px rgba(53, 32, 16, .28); }
 .tpoints .plus { font-size: 20px; line-height: 1; } .tpoints b { font-size: 19px; } .tpoints small { font-size: 11px; font-weight: 500; }
 .tpoints.has { background: linear-gradient(180deg, var(--wax-hi), var(--wax)); color: #fff; border-color: var(--gold-hi); box-shadow: 0 3px 10px rgba(156, 43, 32, .4); }

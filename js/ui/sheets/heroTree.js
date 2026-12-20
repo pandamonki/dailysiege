@@ -59,27 +59,6 @@ function heroTabs(tab, free) {
   return `<div class="tabs scrolltabs three compact">${[["abilities", "Abilities", "ultimate"], ["items", "Items", "armoury"], ["stats", "Stats", "roster"]].map(([k, l, ic]) => `<button class="${tab === k ? "on" : ""}" data-act="ctab" data-v="${k}"><img class="tabi" alt="" src="icons/ui/${ic}.webp">${l}${k === "abilities" && free ? `<sup class="dot" title="Skill points to spend">${free}</sup>` : ""}</button>`).join("")}</div>`;
 }
 const gearLines = g => GEAR_SLOTS.map(([gk, gl]) => { const lv = (g || {})[gk], x = lv ? GEAR[gk][lv - 1] : null; return `<div class="gline${x ? "" : " none"}"><span>${gl}</span><b>${x ? esc(x.name) : "None"}</b>${x ? `<small>${esc(x.desc)}</small>` : ""}</div>`; }).join("");
-function respecRow() {
-  if (curDayNo() < RESPEC_DAY) return "";
-  const n = treeSpentAll(S.tree);
-  if (S.respecDay) return `<div class="respec-used">Free respec used on Day ${S.respecDay}</div>`;
-  const hint = S.locked ? "Reopen orders to use" : n ? "Once per war" : "No points to refund";
-  return `<div class="respec-row">
-    <span><b>${n} point${n === 1 ? "" : "s"} spent</b><small>${hint}</small></span>
-    <button class="btn small wax" data-act="respecask" ${canRespec() ? "" : "disabled"}>Free respec</button>
-  </div>`;
-}
-function respecSheet() {
-  const n = treeSpentAll(sheet.tree), ready = respecReady();
-  return head(null, "Reset talents?", "One free respec per war") + `<div class="body">
-    ${ready ? `<p>Refund <b>${n} skill point${n === 1 ? "" : "s"}</b> from your base skill and all three trees. Spend them again on your ${esc(cls().name)}.</p>
-      <p>Your level, items and gold stay the same.${S.ultArm ? " Your planned ultimate will be cancelled." : ""}</p>
-      ${isLive() && S.sealedSnap ? "<p>Your earlier orders stand until you seal again.</p>" : ""}`
-      : "<p>Your plan changed. Review your hero before resetting talents.</p>"}
-    <div class="decision-footer"><button class="btn" data-act="respeccancel">Cancel</button>
-      <button class="btn wax" data-act="respec" ${ready ? "" : "disabled"}>Use respec</button></div>
-  </div>`;
-}
 function champSheetV3() {
   const c = cls(), L = level(), nd = xpNeed(L), xp = Math.min(S.xp || 0, nd), free = freePts(), now = champNowV3();
   const tab = sheet.tab === "items" || sheet.tab === "stats" ? sheet.tab : "abilities";
@@ -92,7 +71,7 @@ function champSheetV3() {
     <div class="sgrid sgi">${sr(SI.hp, "Health", `${totHp}${ihp ? ` <span class="iatk">(+${Math.round(ihp)})</span>` : ""}`)}${sr(SI.atk, "Attack", atkSplit(now.atk, itemAtk(S.items)))}${sr(SI.atype, "Attack type", esc(ATK_TYPES[ty[0]].name))}${sr(SI.armour, "Armour type", esc(ARMOUR_TYPES[ty[1]] || "–"))}${sr(SI.block, "Damage blocked", Math.round(b.armor * 100) + "%")}${sr(SI.as, "Attack every", b.as + "s")}${sr(SI.range, "Range", b.range + " tiles")}${sr(SI.spd, "Move speed", spd.toFixed(2) + " tiles/s")}</div>
     ${typeInfo(ty, "hstats")}`;
   const td = treeDetailHTML(sel[0], sel[1]);
-  const abilities = `${respecRow()}<div class="tcols trunked${S.tree.base > 0 ? " tr-on" : ""}">${[0, 1, 2].map(bi => treeColumnHTML(bi, sel)).join("")}</div>${treeBaseHTML(sel)}
+  const abilities = `<div class="tcols trunked${S.tree.base > 0 ? " tr-on" : ""}">${[0, 1, 2].map(bi => treeColumnHTML(bi, sel)).join("")}</div>${treeBaseHTML(sel)}
     ${td.det}
     ${learned ? `<div class="ultplan"><button class="btn ${S.ultArm && !cool ? "wax" : "wood"}" data-act="ultarm" ${dis(cool)}>${ultBolt()}${cool ? "Ultimate recharging until tomorrow" : S.ultArm ? "Ultimate planned for tonight ✓ (tap to cancel)" : "Plan the ultimate for tonight"}</button></div>` : ""}
     ${abar(td.bar)}`;

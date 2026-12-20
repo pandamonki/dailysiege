@@ -623,43 +623,6 @@ for (const name of engines) {
   await step("learn a hero skill", async () => { await tap('#cmdbar [data-act="openhero"]'); const before = await js(() => freePts());
     if (before > 0 && await page.locator('#sheet [data-act="tnode"]').count()) { await page.locator('#sheet [data-act="tnode"]').last().click(); await page.waitForTimeout(150); const l = page.locator('#sheet [data-act="tlearn"]:not([disabled])'); if (await l.count()) { await l.first().click(); await page.waitForTimeout(150); if ((await js(() => freePts())) >= before) throw new Error("no point was spent"); } }
     await closeAll(); });
-  await step("Day 4 offers one free talent respec and keeps the hero's progress", async () => {
-    const ask = '#sheet [data-act="respecask"]';
-    await js(() => {
-      window.__beforeRespec = { state: S, day: DAY };
-      DAY = 3; S = { ...structuredClone(S), lvl: 8, tree: autoTree(8, 1, S.cls) };
-    });
-    try {
-      await tap('#cmdbar [data-act="openhero"]');
-      if (await page.locator(ask).count()) throw new Error("respec opened before Day 4");
-      const before = await js(() => {
-        DAY = 4;
-        Object.assign(S, { lvl: 12, xp: 42, tree: autoTree(12, 1, S.cls), ultArm: true, items: ["boots"], locked: true });
-        ensureDaySnap(true); render();
-        return { tree: S.tree, cls: S.cls, gold: S.gold };
-      });
-      if (await page.locator(ask + ":enabled").count()) throw new Error("sealed orders allowed a respec");
-      await js(() => { S.locked = false; render(); });
-      await tap(ask);
-      await tap('#sheet header [data-act="menuback"]');
-      if (!await js(tree => samePlanValue(S.tree, tree) && S.ultArm && !S.respecDay, before.tree))
-        throw new Error("Back changed the build or spent the respec");
-      await tap(ask);
-      await tap('#sheet [data-act="respec"]');
-      if (!await js(old => sheet?.type === "champ" && document.querySelector("#sheet .trunkn.sel") &&
-        S.respecDay === 4 && !S.ultArm && !spent() && freePts() === 12 && level() === 12 &&
-        S.xp === 42 && S.cls === old.cls && S.gold === old.gold && S.items.join() === "boots", before))
-        throw new Error("respec failed to refund all points or changed the hero's progress");
-      await tap('#sheet [data-act="tlearn"][data-v="3.0"]');
-      if (!await js(() => S.tree.base === 1 && freePts() === 11) || await page.locator(ask + ":enabled").count())
-        throw new Error("could not rebuild the hero or a second respec was available");
-    } finally {
-      await js(() => {
-        S = window.__beforeRespec.state; DAY = window.__beforeRespec.day;
-        delete window.__beforeRespec; sheet = null; render();
-      });
-    }
-  });
   await step("Seal reviews the plan and returns from a single editor", async () => {
     await closeAll(); await tap('.sealbar[data-v="seal"]');
     if (await page.locator('#sheet [data-act="testskip"], #sheet [data-act="ultarm"], #sheet [data-act="lmove"]').count()) throw new Error("second editor in Seal");

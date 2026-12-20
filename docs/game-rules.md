@@ -166,13 +166,6 @@ practice games always stamp all of them (`js/sim/plans.js`).
   (`js/config/trees.js`, `docs/hero-skill-trees.md`). Every level gives one skill point.
 - The class is chosen when registering and can be changed only while registration is open. Once the war begins it is
   fixed for the whole war; the next war's registration is the next chance to pick again.
-- **Free respec:** From Day 4 through Day 7, every player can use **Hero → Abilities → Free respec** once per war,
-  including in practice. Confirm to refund all points spent on the base skill and all three trees. Learn the base
-  skill first when rebuilding. The hero keeps their class, level, XP, items and gold. The respec cancels a planned
-  ultimate and keeps any cooldown already in effect.
-- Reopen sealed orders before changing talents. **Reset plan** restores both the opening talents and the unused respec
-  if you used it today. In a friends war, seal the new build to replace any standing orders. The build and its respec
-  use carry forward together.
 - Heroes are secret while registration is open. Once it closes, every lord's hero is public: the war-begins screen lists them all and
   each hero stands beside its castle on the Day 1 map. A lord's hero is saved on their public profile (`cls`).
 - A hero's sprite wears two tones of its lord's colour: the bright colour for trim, sashes and shields and a dark shade for the outfit
