@@ -804,7 +804,7 @@ function runBattle(plans, seed, opts = {}) {
       pending.push({ at: +(t + fuse).toFixed(2), ab: null, fn: () => {
         if (!P[target].alive || c.hp <= 0) return;
         c.lastBy = pid; aoe(c.x, c.y - .3, 2.6, "#ffb347", 1.4);
-        deal(null, c, c.maxhp * .5, { aoe: 1, big: 1, atype: "pure" });
+        deal(null, c, c.maxhp * .5, { aoe: 1, big: 1, atype: "pure", exact: 1, ab: "Betrayal" });
         log(`The bomb goes off! ${nm(pid)} blew up ${lposs(target)} keep.`, "big");
         treachery.push([pid, target]);
       } });
@@ -1398,30 +1398,21 @@ function runBattle(plans, seed, opts = {}) {
         if (e.atkT <= 0) { shot(e, hero, e.shot, 1, "heal"); heal(hero, e.healer, false, e); e.atkT = e.as; }
         return;
       }
-      // Base betrayal: hold ground / distract outside the allied base while hero walks in alone to plant
-      if (m.mode === "base" && live(hero) && d(hero, dest) <= 5.8) {
-        const threat = minBy(enemiesNear(e, e.x, e.y, 3.5).filter(x => x.kind !== "totem"), x => d(x, e));
-        if (threat) {
-          if (d(e, threat) > e.range) moveToward(e, threat.x, threat.y, e.range * .9);
-          else { e.atkT -= DT * Math.max(.2, 1 + fxv(e, "asbuf")); if (e.atkT <= 0) { e.atkT = e.as; atkEv(e, threat, e.range > 1.5 ? "r" : "m"); if (e.range > 1.5 || e.key === "spearman") shot(e, threat, e.shot || "#fff", 1, SHOT_STYLE[e.key]); else slash(threat); deal(e, threat, e.atk); } }
-          return;
-        }
-        const ox = ctrX - dest.x, oy = ctrY - dest.y, baseA = datan2(oy, ox);
-        const mates = ents.filter(x => !x.dead && x.pid === e.pid && isEscortUnit(x) && !(x.peelOff && x.peelOff.until > t));
-        const mi = Math.max(0, mates.indexOf(e)), mn = Math.max(1, mates.length);
-        const ang = baseA + (mi - (mn - 1) / 2) * .45;
-        const hx = dest.x + dcos(ang) * 4.6, hy = dest.y + dsin(ang) * 4.6;
-        if (hyp(e.x - hx, e.y - hy) > .8) goTo(e, hx, hy, .4, dest);
-        return;
-      }
-      // En route: escort hero closely without drawing aggro
+      // Escort hero tightly right up to the destination (including next to the allied castle) so the army is in place to finish the keep immediately on detonation; attacked units peel off above
       if (live(hero)) {
         const dx = dest.x - hero.x, dy = dest.y - hero.y, al = hyp(dx, dy) || 1;
         const mates = ents.filter(x => !x.dead && x.pid === e.pid && isEscortUnit(x) && !(x.peelOff && x.peelOff.until > t));
         const mi = Math.max(0, mates.indexOf(e)), mn = Math.max(1, mates.length);
-        const lat = (mi - (mn - 1) / 2) * .9;
-        const tx2 = hero.x + dx / al * 1.1 - dy / al * lat, ty2 = hero.y + dy / al * 1.1 + dx / al * lat;
-        goTo(e, tx2, ty2, .5, dest);
+        if (m.mode === "base" && d(hero, dest) <= 3.2) {
+          const baseA = datan2(hero.y - dest.y, hero.x - dest.x);
+          const ang = baseA + (mi - (mn - 1) / 2) * .45;
+          const hx = dest.x + dcos(ang) * 1.9, hy = dest.y + dsin(ang) * 1.9;
+          if (hyp(e.x - hx, e.y - hy) > .55) goTo(e, hx, hy, .35, dest);
+        } else {
+          const lat = (mi - (mn - 1) / 2) * .9;
+          const tx2 = hero.x + dx / al * 1.1 - dy / al * lat, ty2 = hero.y + dy / al * 1.1 + dx / al * lat;
+          goTo(e, tx2, ty2, .5, dest);
+        }
       } else if (p.castle && !p.castle.dead) {
         moveToward(e, p.castle.x, p.castle.y - .8, 1.5);
       }

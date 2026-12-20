@@ -104,6 +104,28 @@ test("benchmark: hero betrayal achieves >= 85% success rate across realistic bat
 // 2. Core mechanics & determinism
 // =========================================================================
 
+test("base betrayal bomb deals exact 50% castle max HP pure damage (bypassing castle armour)", () => {
+  const m = buildRealisticMatch(4, 2, 0);
+  const [a, b] = m.plans;
+  a.pacts = [b.pid]; b.pacts = [a.pid];
+  a.betray = { [b.pid]: "base" };
+  b.castleTier = 3;
+  a.pieces = [{ kind: "champ", r: b.castle[0], c: b.castle[1] }];
+  b.pieces = [{ kind: "champ", r: a.castle[0], c: a.castle[1] }];
+  const res = runBattle(m.plans, 77, { ...m.opts, fast: false });
+  const ev = res.hl.find(h => h.kind === "betray" && h.pid === a.pid && h.bmode === "base");
+  assert.ok(ev, "base betrayal highlight recorded");
+  const cIdx = res.meta.findIndex(x => x.kind === "castle" && x.pid === b.pid);
+  const cMax = res.meta[cIdx].maxhp;
+  const fuseT = ev.t + (ev.bases[0].fuse || 1.4);
+  const fBefore = res.frames.filter(f => f.t < fuseT - 0.1).pop();
+  const fAfter = res.frames.find(f => f.t >= fuseT + 0.05);
+  const hpBefore = fBefore.d[cIdx * 4 + 2];
+  const hpAfter = fAfter.d[cIdx * 4 + 2];
+  const drop = hpBefore - hpAfter;
+  assert.ok(drop >= cMax * 0.49 && drop <= cMax * 0.56, `expected exact ~50% pure bomb damage (${Math.round(cMax * 0.5)}), got ${Math.round(drop)} of ${Math.round(cMax)}`);
+});
+
 test("hero betrayal deals exact 50% max HP pure damage, awards treachery points, and overrides targets to victim hero then castle", () => {
   const m = buildRealisticMatch(4, 3, 2);
   const [a, b, c, d] = m.plans;
