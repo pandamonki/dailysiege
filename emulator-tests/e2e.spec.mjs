@@ -123,7 +123,10 @@ test("each lord seals secret orders", async () => {
     assert.ok(Object.values(build.place).includes(build.id));
     sealedBuilds.set(p, build);
   }
-  await P.host.evaluate(() => A.gear("weapon"));
+  await P.host.evaluate(() => {
+    A.gear("weapon");
+    A.trap("spike"); A.deploy(sel, placedAt("champ")); sel = null;
+  });
   const seal = (p, hostile) => p.evaluate(async hostile => {
     ensureDip(); S.lists.hostile = hostile; S.tgtOk = true;
     const savingSeal = A.seal(), waiting = !S.locked && sealPending();
@@ -216,6 +219,11 @@ test("the server fights the battle; every device gets the same result and replay
   assert.equal(docs[0], docs[1]); assert.equal(docs[1], docs[2]);
   const b = JSON.parse(docs[0]);
   assert.equal(b.day, 1); assert.equal(b.results.length, 3); assert.match(b.resultHash, /^[0-9a-f]{16}$/);
+  const hostPieces = b.inputs.plans.find(p => p.pid === U.host).pieces;
+  const hero = hostPieces.find(pc => pc.kind === "champ");
+  assert.ok(hostPieces.some(pc => pc.kind === "trap" && pc.type === "spike" && pc.r === hero.r && pc.c === hero.c),
+    "the server keeps the trap under the hero in the sealed formation");
+  assert.ok(await P.host.evaluate(() => groundTrapAt(placedAt("champ"))?.type === "spike"), "next day's draft keeps the trap in place");
   // yesterday's orders are now known to rivals (and only now): bob can see that alice marched on the host
   assert.equal(await P.bob.evaluate(([a, day]) => LIVE.players[a].plans[day].targets[0], [U.alice, planDay]), U.host);
   assert.ok(await P.bob.evaluate(a => !!RIVALS.find(r => r.id === a).seen, U.alice), "bob's map shows alice's army from yesterday");

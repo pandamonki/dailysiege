@@ -150,7 +150,7 @@ function castleSheet() {
             `${lk ? "Needs a " + tierName(up.tier) : UNITS[to].name} · <b>${up.cost}g</b>`) : ""); }
       else { const t = TRAPS.tower; det = udet(`${nm}: ${t.name}`, null, `<p>${t.note}</p><div class="statrows">${rows(towerStats("tower"))}</div>`);
         bar = castleOffer("trap", "Buy", `data-v="tower" ${dis(avail() < t.cost || !trapRoom("tower"))}`, `${nm} · <b>${t.cost}g</b>`); } }
-    else { const t = TRAPS[dk]; det = udet(t.name, null, `<p>${t.note}</p><div class="statrows">${rows(TRAP_STATS[dk] || [])}</div><p class="muted">Fires once per battle · permanent.</p>`);
+    else { const t = TRAPS[dk]; det = udet(t.name, null, `<p>${t.note}</p><div class="statrows">${rows(TRAP_STATS[dk] || [])}</div><p class="muted">Permanent · fires once per battle. You can place it under a unit or your hero.</p>`);
       bar = castleOffer("trap", "Buy", `data-v="${dk}" ${dis(avail() < t.cost || !trapRoom(dk))}`, `${t.name} · <b>${t.cost}g</b>`); }
     const twTile = n => { const tw = towers[n - 1]; return tile("dsel", "tw" + n, dk === "tw" + n, tw ? defenceArt(tw) : trapImg("tower"), `Tower ${["I", "II"][n - 1]}`, tw ? { own: 1 } : { price: TRAPS.tower.cost }); };
     // the three limits at a glance: traps, towers and walls owned out of the most allowed

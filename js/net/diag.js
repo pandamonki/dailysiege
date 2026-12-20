@@ -11,7 +11,7 @@ function diagReport() {
   safe("mode", () => ({ gameMode, live: isLive(), readOnly: !!LIVE.readOnly, uid: LIVE.uid ? String(LIVE.uid).slice(0, 6) + "…" : null }));
   safe("config", () => { const c = LIVE.config || {}; return { war: c.war, lobby: c.lobby, lobbyEnds: c.lobbyEnds, startDate: c.startDate, planDay: c.planDay, nextPlanDay: c.nextPlanDay, lockHour: c.lockHour, tz: c.tz, testSkew: c.testSkew, clockWar: c.clockWar, roster: c.roster && { war: c.roster.war, week: c.roster.week, n: (c.roster.uids || []).length }, skipDays: c.skipDays }; });
   safe("clock", () => liveClock());
-  safe("state", () => S && { week: S.week, day: S.day, lobbyPrep: !!S.lobbyPrep, locked: !!S.locked, gold: S.gold, owned: (S.owned || []).length, placed: Object.keys(S.place || {}).length, items: (S.items || []).length, walls: (S.walls || []).length, traps: (S.traps || []).length, hostile: ((S.lists || {}).hostile || []).length, pairs: (S.pairs || []).length });
+  safe("state", () => S && { week: S.week, day: S.day, lobbyPrep: !!S.lobbyPrep, locked: !!S.locked, gold: S.gold, owned: (S.owned || []).length, placed: Object.keys(S.place || {}).length + (S.traps || []).filter(t => t.tile).length, items: (S.items || []).length, walls: (S.walls || []).length, traps: (S.traps || []).length, hostile: ((S.lists || {}).hostile || []).length, pairs: (S.pairs || []).length });
   if (isLive() && S && !S.lobbyPrep) safe("reset", () => ({
     startDay: S.daySnap?._tag, startItems: S.daySnap?.items?.length, currentItems: S.items?.length,
     startSkills: S.daySnap?.tree && treeSpentAll(S.daySnap.tree), currentSkills: S.tree && treeSpentAll(S.tree),

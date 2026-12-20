@@ -14,7 +14,41 @@ const freePts = () => (heroV3Now() ? treeFree(S.tree, level()) : Math.max(0, lev
 const ultLearned = () => (heroV3Now() ? treeHasUlt(S.tree) : (S.ranks.ult || 0) > 0); // has the hero learned an ultimate (old abilities or skill tree)
 const opUsed = () => S.rules.length;
 const inZone = (r, c) => zoneSet.has(`${r},${c}`);
-const placedAt = ref => Object.keys(S.place).find(k => S.place[k] === ref);
+// Ground traps keep their own tile. S.place holds the soldier, hero or
+// structure above ground, so moving that piece never moves the trap.
+const isGroundTrap = t => !!t && t.type !== "tower";
+const groundTrapAt = key => key && S.traps?.find(t => isGroundTrap(t) && t.tile === key);
+const placedAt = ref => findTrap(ref)?.tile || Object.keys(S.place).find(k => S.place[k] === ref);
+function setMapTile(ref, key) {
+  const trap = findTrap(ref);
+  if (isGroundTrap(trap)) {
+    if (key) trap.tile = key;
+    else delete trap.tile;
+    return;
+  }
+  const old = placedAt(ref);
+  if (old) delete S.place[old];
+  if (key) S.place[key] = ref;
+}
+function canPlaceOnTile(ref, key) {
+  if (!zoneSet.has(key)) return false;
+  const [r, c] = key.split(",").map(Number), wall = findWall(ref);
+  if (wall) return wallFree(r, c, wall.dir, ref);
+  if (wallRefAt(r, c)) return false;
+  const occupant = S.place[key], trap = groundTrapAt(key);
+  if (isGroundTrap(findTrap(ref))) {
+    return (!trap || trap.id === ref) && (!occupant || occupant === "champ" || !!findUnit(occupant));
+  }
+  return (!occupant || occupant === ref) && (!trap || ref === "champ" || !!findUnit(ref));
+}
+function placeOnMap(ref, key) {
+  if (armyLocked()) return "Draft new orders to change your army.";
+  if (findUnit(ref)) return moveSoldier(ref, "f:" + key);
+  if (!canPlaceOnTile(ref, key)) return "That tile isn't free.";
+  if (findWall(ref) && !routeOpen(key, ref)) return NO_BLOCK;
+  setMapTile(ref, key);
+  return null;
+}
 const planDayTag = () => (typeof isLive === "function" && isLive() ? (S && S.day) || "" : String(typeof DAY !== "undefined" ? DAY : 1));
 const isSameDayUnit = u => !!(u && ((u.boughtDay && u.boughtDay === planDayTag()) || (!u.boughtDay && curDayNo() === 1)));
 const unitValue = u => UNITS[u.type].cost;
@@ -293,7 +327,7 @@ const unplaced = () => pieces().filter(p => !placedAt(p));
 const findUnit = id => S.owned.find(u => u.id === id);
 const trapCount = tower => S.traps.filter(t => (t.type === "tower") === tower).length, trapRoom = k => trapCount(k === "tower") < (k === "tower" ? TOWER_CAP : TRAP_CAP);
 const towerKey = t => t && t.tk && UNITS[t.tk] && UNITS[t.tk].tower ? t.tk : "tower", trapName = t => t.type === "tower" ? UNITS[towerKey(t)].name : TRAPS[t.type].name;
-const findTrap = id => S.traps.find(t => t.id === id);
+const findTrap = id => S.traps?.find(t => t.id === id);
 const findWall = id => (S.walls || []).find(w => w.id === id);
 function pieceName(ref) {
   if (ref === "champ") return `${cls().name} (your hero)`;
@@ -320,13 +354,18 @@ function dedupePlace(place) { // a piece can only stand on one tile; if an old t
 }
 function myPieces() {
   dedupePlace(S.place);
-  return Object.entries(S.place).map(([k, ref]) => {
+  const field = Object.entries(S.place).map(([k, ref]) => {
     const [r, c] = k.split(",").map(Number);
     if (ref === "champ") return { kind: "champ", r, c, order: S.uorders.champ || "army" };
     const u = findUnit(ref); if (u) return { kind: "unit", id: u.id, type: u.type, hp: u.hp ?? 1, r, c, order: S.uorders[u.id] || "army" };
     const w = findWall(ref); if (w) return { kind: "wall", r, c, dir: w.dir };
-    const tr = findTrap(ref); return tr ? { kind: "trap", type: tr.type, r, c, ...(tr.type === "tower" ? { tk: towerKey(tr) } : {}) } : null;
+    const tr = findTrap(ref); return tr?.type === "tower" ? { kind: "trap", type: tr.type, r, c, tk: towerKey(tr) } : null;
   }).filter(Boolean);
+  for (const trap of S.traps || []) if (isGroundTrap(trap) && trap.tile) {
+    const [r, c] = trap.tile.split(",").map(Number);
+    field.push({ kind: "trap", type: trap.type, r, c });
+  }
+  return field;
 }
 const finalToday = () => (typeof isLive === "function" && isLive() ? liveClock().dayNo : DAY) === 7;
 // zones v1 (prototype): where a soldier is placed sets its job. Practice always uses them; real wars from ZONE_V1_FROM

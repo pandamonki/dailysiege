@@ -384,8 +384,9 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v1.45.1 · Walls", date: "20 Dec", size: "small",
+  { v: "v1.45.1 · Walls and traps", date: "20 Dec", size: "small",
     small: [
+      "Units and heroes can stand on traps. Tap the unit, then Trap to move or sell the trap underneath.",
       "Decorative towers move to the ends as you extend a stone wall. Breaches leave bare ends beside the rubble.",
       "Wall details now show the full 35g refund on the turn you build it and the 17g sale price on later turns.",
     ] },

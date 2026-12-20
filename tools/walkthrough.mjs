@@ -56,7 +56,7 @@ for (const name of engines) {
   const tapTile = async (r, q) => { // centre the camera on a tile, then tap it like a finger would
     const pt = await js(([r, q]) => { camTarget = null; cam.z = 1.3; cam.x = (q + .5) * ts - innerWidth / 2 / cam.z; cam.y = (r + .5) * ts - 260 / cam.z; clampCam(); render(); const rc = document.getElementById("map").getBoundingClientRect(); return [rc.left + ((q + .5) * ts - cam.x) * cam.z, rc.top + ((r + .5) * ts - cam.y) * cam.z]; }, [r, q]);
     await page.mouse.click(pt[0], pt[1]); await page.waitForTimeout(150); };
-  const freeTiles = () => js(() => [...zoneSet].filter(k => !S.place[k] && !wallRefAt(...k.split(",").map(Number))).map(k => k.split(",").map(Number)));
+  const freeTiles = () => js(() => [...zoneSet].filter(k => !S.place[k] && !groundTrapAt(k) && !wallRefAt(...k.split(",").map(Number))).map(k => k.split(",").map(Number)));
   const step = async (title, fn) => { const before = errors.length; try { await fn(); if (errors.length > before) throw new Error("page error: " + errors.slice(before).join(" ; ")); results.push(["ok", title]); } catch (e) { results.push(["FAIL", title + ": " + (e && e.message || e).split("\n")[0]]); } };
 
   const checkMainMenu = async origin => {
@@ -285,6 +285,36 @@ for (const name of engines) {
   });
   await step("buy and place a trap", async () => { await tap('#cmdbar [data-v="keep"]'); await tap('#sheet .tabs button:has-text("Defences")'); await tap('#sheet [data-act="dsel"][data-v="spike"]'); await tap('#sheet [data-act="trap"][data-v="spike"]');
     const [r, q] = (await freeTiles())[0]; await tapTile(r, q); if (!(await js(() => S.traps.some(t => t.type === "spike" && placedAt(t.id))))) throw new Error("the trap is not on the map"); });
+  await step("a soldier can stand on a trap and the trap can move under the hero independently", async () => {
+    const before = await js(() => JSON.stringify(S));
+    try {
+      const [unit, trap, hero] = await js(() => [placedAt(S.owned.find(u => placedAt(u.id)).id), S.traps.find(t => t.type === "spike").tile, placedAt("champ")]);
+      const pick = key => tapTile(...key.split(",").map(Number));
+      const strip = act => tap('#pdock [data-act="' + act + '"]');
+      if (await js(key => wallFree(...key.split(",").map(Number), "h"), trap)) throw new Error("wall can be built on a trap");
+      await pick(unit);
+      await strip("move");
+      await pick(trap);
+      await js(key => {
+        const at = mySnapshot().pieces.filter(p => p.r + "," + p.c === key);
+        if (at.length !== 2 || !at.some(p => p.kind === "unit") || !at.some(p => p.type === "spike")) throw new Error("shared tile lost a piece in orders");
+      }, trap);
+      await pick(trap);
+      await strip("pswitch");
+      await strip("move");
+      await pick(hero);
+      await js(([from, to]) => {
+        if (!findUnit(S.place[from]) || groundTrapAt(from) || S.place[to] !== "champ" || groundTrapAt(to)?.type !== "spike") throw new Error("trap did not move independently");
+      }, [trap, hero]);
+      await pick(hero);
+      await strip("pswitch");
+      await strip("psell");
+      await strip("tsell");
+      if (!(await js(key => S.place[key] === "champ" && !groundTrapAt(key), hero))) throw new Error("selling the trap disturbed the hero");
+    } finally {
+      await js(state => { S = JSON.parse(state); psel = sel = sheet = PSELL = null; render(); }, before);
+    }
+  });
   await step("the Defences tab shows traps, towers and walls out of their limits", async () => { await closeAll(); await tap('#cmdbar [data-v="keep"]'); await tap('#sheet .tabs button:has-text("Defences")');
     const want = await js(() => [`${trapCount(false)}/${TRAP_CAP}`, `${trapCount(true)}/${TOWER_CAP}`, `${S.walls.length}/${wallLimit(ctNow())}`]);
     const got = await page.locator("#sheet .dcaps .dcap b").allInnerTexts(); if (got.join() !== want.join()) throw new Error(`limits show ${got.join(" ")}, expected ${want.join(" ")}`); await closeAll(); });

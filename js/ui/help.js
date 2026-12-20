@@ -25,7 +25,7 @@ const HELP = {
     ["Waves", "Follow the link to Army → Deploy to review and buy the next wave. Each adds 3 soldier places and a free Footman."],
   ]],
   traps: ["Defences", [
-    ["Traps (max 4)", "Permanent — buy once and each fires once every battle. Move or sell them from the map."],
+    ["Traps (max 4)", "Each trap can fire once per battle. One unit or your hero can stand on it safely. Place either first. Walls and towers need their own tile."],
     ["Walls (max 5)", "35g each. Adjacent and diagonal walls connect and seal corners. The small towers at the ends of stone walls are decorative. Walls block everyone and rebuild free each day. Turn or sell from the map. Get 35g back on the turn you build a wall and 17g on later turns."],
     ["Towers (max 2)", "Upgrade Archer Tower Lv1 → Lv2 → one of five Lv3 towers. Compare stats before upgrading. Can't be moved (sell and rebuy)."],
   ]],
@@ -77,7 +77,7 @@ const HELP = {
   uorder: ["Unit orders", "Legacy battle setting. In current wars, placement on the map sets Guard vs Front."],
   rival: ["Rival castle", "Intel from yesterday's battle. Scout their army and hero from replays to plan your attack or alliance."],
   unit: ["Soldier", "Use Army → Deploy to place, swap or reserve soldiers. Select a soldier and open More for upgrades or resale. Soldiers bought today refund in full. Older soldiers sell for 25%."],
-  trap: ["Trap", "Permanent trap that fires once every battle. Move it or sell it for half price from the map."],
+  trap: ["Trap", "A permanent trap can fire once per battle. If a unit stands on it, tap the unit, then Trap to move the trap or sell it for half price."],
   wall: ["Wall", "Walls block everyone. Enemies can chop through or walk around, and your units route around gaps. Diagonal walls connect and seal corners. Stone towers move to the ends as you build. They never fire or use tower slots. Breaches leave bare ends. Siege engines smash straight through. Tap a wall twice to turn or sell it. You get 35g back on the turn you build it and 17g later. Walls rebuild free each day."],
   wars: ["Your wars", "Select a group and confirm Open group to switch on this device. Other wars keep running. Preview an invitation by code or link before joining, or create a group of your own."],
   camp: ["Tavern", [

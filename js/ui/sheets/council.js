@@ -642,6 +642,10 @@ function ordersSheet() {
 function planJSON() {
   const place = {};
   Object.entries(S.place).forEach(([k, v]) => { const u = findUnit(v), t = findTrap(v); place[k] = v === "champ" ? "champion" : u ? `${u.type}:T${unitUpTier(S.unitUp, u.type)}` : t ? `trap:${t.type}` : v; });
+  for (const t of S.traps) if (isGroundTrap(t) && t.tile) {
+    const trap = `trap:${t.type}`;
+    place[t.tile] = place[t.tile] ? [place[t.tile], trap] : trap;
+  }
   return JSON.stringify({ day: DAY, class: S.cls, level: level(), ranks: S.ranks, upgrades: S.picks, castOn: S.triggers, gear: S.gear, defences: S.defences, placements: place, stance: S.stance, advanceOn: S.strategy.heading, attackMode: S.strategy.mode, priority: S.prio, combatPriorities: S.gprio, commands: S.rules,
     attackOrder: S.lists.hostile.map(id => PICK_ROLES[id] || (RIVALS.find(r => r.id === id) || {}).name), neutral: S.lists.neutral.map(id => (RIVALS.find(r => r.id === id) || {}).name),
     allianceOffers: Object.fromEntries(Object.keys(S.offers).map(id => [(RIVALS.find(r => r.id === id) || {}).name, S.offers[id]])),
