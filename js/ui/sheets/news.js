@@ -5,9 +5,9 @@
 const RELEASES = [
   { id: "1.43", size: "large", title: "Alliance Notice Board, Siege Buff & Bug Fixes", sub: "Coordinate with allies, tougher siege engines, and cleaner menus", items: [
     ["Alliance Notice Board & shared rehearsals", "Allied lords now have a private Notice Board tab to post notes and share their current battle plan so teammates can rehearse together without leaking betrayals or bets."],
-    ["Siege engines doubled in health", "Battering Rams, Powder Carts, and Catapults now have twice as much health so siege pushes survive defensive fire."],
-    ["Cleric healing & hero movement fixes", "Clerics now strictly follow and heal allies instead of throwing heal visuals at enemies, and heroes placed beside the castle march out with the army instead of getting stuck on Guard."],
-    ["Alliance victory podium & scoreboard entry", "Alliance wins now show the winning lord front and centre with allies flanking behind them, and unseen daily battles open straight to the scoreboard."],
+    ["Siege engines buffed in health", "Battering Rams and Powder Carts now have 1500 HP and Catapults have 900 HP so siege pushes survive defensive fire."],
+    ["Cleric healing & Reset Plan fixes", "Clerics now strictly follow and heal allies instead of throwing heal visuals at enemies, and Reset Plan protects prior-day armies from ever resetting to baseline."],
+    ["Alliance victory podium & cleaner menus", "Alliance wins now show the winning lord front and centre with allies flanking behind them, and menus use consistent Back navigation."],
   ] },
   { id: "1.42", size: "large", title: "Combat, Alliances & Map Overhaul", sub: "Key battle AI, alliance, map, and timing improvements", items: [
     ["Persistent alliances & allied routing", "Fallen castles' armies stay allied, heroes defend nearby allies under attack, and armies march directly through allied flanks when faster."],

@@ -114,6 +114,13 @@ const A = {
   resetplanask: () => { if (!S || S.locked || !hasPlanChanges()) return; sheet = { type: "resetplan" }; },
   resetplan: () => {
     if (!S || S.locked || !S.daySnap || S.daySnap._tag !== planDayTag()) return;
+    if (typeof isCorruptBaselineSnap === "function" && isCorruptBaselineSnap(S.daySnap)) {
+      S.daySnap = Object.assign(planSnapshot(S), { _tag: planDayTag() });
+      sheet = null;
+      if (isLive()) queueSave(true);
+      toast("Reset blocked: your start-of-day snapshot was outdated and has been repaired.");
+      return;
+    }
     const keep = {};
     SNAP_SKIP.forEach(k => { if (S[k] !== undefined) keep[k] = S[k]; });
     keep.sells = (S.sells || 0) + 1;

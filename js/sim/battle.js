@@ -357,7 +357,7 @@ function runBattle(plans, seed, opts = {}) {
         traps.push({ pid: pl.pid, type: pc.type, x: pc.c + .5, y: pc.r + .5, used: false, v2: !!pl.trapV2 });
       }
     });
-    if (p.zv) ents.filter(e => e.pid === pl.pid && (e.kind === "champ" || (e.kind === "unit" && !(UNITS[e.key] && UNITS[e.key].tower)))).forEach(e => setJob(e, e.order === "guard" ? "guard" : e.kind === "champ" ? "front" : zoneOfTile(cr, cc, Math.floor(e.y), Math.floor(e.x))));
+    if (p.zv) ents.filter(e => e.pid === pl.pid && (e.kind === "champ" || (e.kind === "unit" && !(UNITS[e.key] && UNITS[e.key].tower)))).forEach(e => setJob(e, e.order === "guard" ? "guard" : zoneOfTile(cr, cc, Math.floor(e.y), Math.floor(e.x))));
     // every castle keeps one free guard at home: it holds the gate and chases off raiders
     if (!opts.duel) {
       const gx = NN / 2 - p.castle.x, gy = NN / 2 - p.castle.y, GL = hyp(gx, gy) || 1, gm = 1 + .08 * (lvl - 1);

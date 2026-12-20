@@ -36,6 +36,24 @@ function day1FreshSnap() {
   try { sanitizePlace(); ensureDip(); } finally { S = prev; }
   return Object.assign(planSnapshot(base), { _tag: planDayTag(), _v: 2 });
 }
+function isCorruptBaselineSnap(snap) {
+  if (!snap || typeof snap !== "object") return true;
+  if (!(typeof isLive === "function" && isLive() && typeof liveClock === "function")) return false;
+  const ck = liveClock();
+  if (!ck || ck.dayNo <= 1) return false;
+  const emptyArmy = !(snap.owned || []).length && !(snap.items || []).length && (snap.castle || 1) <= 1
+    && !(snap.walls || []).length && !(snap.traps || []).length && treeSpentAll(snap.tree) === 0;
+  if (!emptyArmy) return false;
+  // Check if the player actually had carried assets from prior days or yesterday's battle
+  const hasCarried = !!(S && ((S.owned || []).some(u => !isSameDayUnit(u)) || (S.walls || []).some(w => !isSameDayWall(w))));
+  if (hasCarried) return true;
+  const prevKey = Object.keys((typeof LIVE === "object" && LIVE && LIVE.battles) || {}).filter(k => LIVE.battles[k].week === ck.week && k < ck.planDay).sort().pop();
+  const prevPlan = prevKey && LIVE.battles[prevKey].inputs && (LIVE.battles[prevKey].inputs.plans || []).find(p => p.pid === LIVE.uid);
+  if (!prevPlan || prevPlan.noOrders) return false;
+  const hadPrev = (prevPlan.pieces || []).some(pc => pc.kind === "unit" || pc.kind === "wall" || pc.kind === "trap")
+    || (prevPlan.items || []).length > 0 || (prevPlan.castleTier || 1) > 1 || treeSpentAll(prevPlan.tree) > 0;
+  return hadPrev;
+}
 function ensureDaySnap(force) {
   if (!S || S.lobbyPrep) return;
   const tag = planDayTag();
@@ -44,7 +62,7 @@ function ensureDaySnap(force) {
     S.daySnap = day1FreshSnap();
     return;
   }
-  if (!force && S.daySnap && S.daySnap._tag === tag) return;
+  if (!force && S.daySnap && S.daySnap._tag === tag && !isCorruptBaselineSnap(S.daySnap)) return;
   S.daySnap = Object.assign(planSnapshot(S), { _tag: tag });
 }
 function hasPlanChanges() {

@@ -364,17 +364,16 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v1.43: Alliance Notice Board, Siege HP x2 & QA fixes", date: "20 Dec", size: "large",
+  { v: "v1.43: Alliance Notice Board, Siege Buff & QA fixes", date: "20 Dec", size: "large",
     large: [
       "Added an Alliance Notice Board tab inside Alliances where teammates can post private notes and share sanitized battle plans (excluding betrayals, disbands, bids, and bets) for use in each other's Rehearse simulations.",
-      "Doubled base health for all three siege engines: Battering Ram (1500 HP), Powder Cart (480 HP), and Catapult (900 HP).",
+      "Increased base health for all three siege engines: Battering Ram (1500 HP), Powder Cart (1500 HP), and Catapult (900 HP).",
       "Updated the Alliance victory screen so the winning lord stands front and centre with allies slightly smaller and behind on either side, with the taunt anchored to the winning player.",
     ],
     small: [
       "Fixed Clerics falling through into enemy combat and throwing green heal visuals at foes when no nearby ally was injured; Clerics now follow allies and strictly heal.",
-      "Fixed heroes placed on tiles adjacent to the castle silently getting locked into Guard mode and standing at base all battle.",
+      "Protected Reset Plan from ever wiping a player's prior-day army, castle, items, or skills back to baseline if their start-of-day snapshot was outdated.",
       "Removed castle-wide soldier Weapon and Armour upgrades from Hero replay details so heroes only show their own Charm.",
-      "Reverted the unseen daily battle entry popup back to opening the scoreboard directly instead of the curtain menu.",
       "Updated Practice mode to show the same scoreboard and cumulative standings as a real match (plus Day 7 war-end crowning), and moved Practice mode under the Admin Portal.",
       "Cleaned up the Admin Notification Manager with a dedicated composer view, grouped delivery options, cleaner card actions, and consistent Back button navigation across menus.",
     ] },

@@ -61,44 +61,48 @@ test("regression #2: hero replay inspector hides castle-wide weapon and armour u
   assert.ok(src.includes('data-v="g:charm"'), "dockHTML should still render the hero charm slot");
 });
 
-test("regression #3: Wizard placed adjacent to castle is not silently trapped in Guard mode", () => {
+test("regression #3: hero placed in Guard zone stays on Guard; Mage placed in Front marches out", () => {
   const r = sim.run(`(() => {
     const L = seatLayout(4, true);
     const ids = ["you", "p1", "p2", "p3"];
-    const plans = ids.map((uid, i) => {
-      const [cr, cc] = L.castles[i];
-      const z = zoneFor(L.castles[i], L.N, L.castles, L.v2);
-      const adj = [...z].map(k => k.split(",").map(Number)).find(([r, c]) => !(r === cr && c === cc) && Math.hypot(r - cr, c - cc) <= ZONE_GUARD_R);
-      return {
-        pid: uid, name: uid, color: SEAT_COLORS[i], cls: i === 0 ? "mage" : "warrior", castle: L.castles[i], level: 3,
-        tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
-        items: [], stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
-        pacts: [], hostile: [], betray: {},
-        pieces: [{ kind: "champ", r: adj[0], c: adj[1] }, { kind: "unit", type: "footman", hp: 1, r: adj[0], c: adj[1] }],
-        targets: ids.filter(x => x !== uid), tmode: "list", heading: "near",
-        zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true,
-      };
-    });
-    const res = runBattle(plans, 42, { N: L.N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 1 });
-    const ci = res.meta.findIndex(m => m.pid === "you" && m.kind === "champ");
-    const [cr, cc] = L.castles[0];
-    let maxDist = 0;
-    for (const f of res.frames) {
-      if (f.t > 45) break;
-      const idx = ci * 4;
-      if (f.d.length > idx + 3 && !(f.d[idx + 3] & 1)) {
-        maxDist = Math.max(maxDist, Math.hypot(f.d[idx] - (cc + 0.5), f.d[idx + 1] - (cr + 0.5)));
+    const runWithZone = wantZone => {
+      const plans = ids.map((uid, i) => {
+        const [cr, cc] = L.castles[i];
+        const z = zoneFor(L.castles[i], L.N, L.castles, L.v2);
+        const tile = [...z].map(k => k.split(",").map(Number)).find(([r, c]) => !(r === cr && c === cc) && zoneOfTile(cr, cc, r, c) === (i === 0 ? wantZone : "front"));
+        return {
+          pid: uid, name: uid, color: SEAT_COLORS[i], cls: i === 0 ? "mage" : "warrior", castle: L.castles[i], level: 3,
+          tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+          items: [], stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
+          pacts: [], hostile: [], betray: {},
+          pieces: [{ kind: "champ", r: tile[0], c: tile[1] }],
+          targets: ids.filter(x => x !== uid), tmode: "list", heading: "near",
+          zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true,
+        };
+      });
+      const res = runBattle(plans, 42, { N: L.N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 1 });
+      const ci = res.meta.findIndex(m => m.pid === "you" && m.kind === "champ");
+      const [cr, cc] = L.castles[0];
+      let maxDist = 0;
+      for (const f of res.frames) {
+        if (f.t > 35) break;
+        const idx = ci * 4;
+        if (f.d.length > idx + 3 && !(f.d[idx + 3] & 1)) {
+          maxDist = Math.max(maxDist, Math.hypot(f.d[idx] - (cc + 0.5), f.d[idx + 1] - (cr + 0.5)));
+        }
       }
-    }
-    return { maxDist };
+      return maxDist;
+    };
+    return { guardDist: runWithZone("guard"), frontDist: runWithZone("front") };
   })()`);
-  assert.ok(r.maxDist > 3.5, `Wizard placed adjacent to castle should march out to fight (maxDist=${r.maxDist.toFixed(2)})`);
+  assert.ok(r.guardDist <= 5.5, `Hero placed in Guard zone should stay near keep (guardDist=${r.guardDist.toFixed(2)})`);
+  assert.ok(r.frontDist > 3.5, `Mage placed in Front zone should march out to fight (frontDist=${r.frontDist.toFixed(2)})`);
 });
 
-test("regression #12: siege weapon base HP is doubled (ram 1500, cart 480, catapult 900)", () => {
+test("regression #12: siege weapon HP updated (ram 1500, cart 1500, catapult 900)", () => {
   const u = sim.get("UNITS");
   assert.equal(u.ram.hp, 1500);
-  assert.equal(u.cart.hp, 480);
+  assert.equal(u.cart.hp, 1500);
   assert.equal(u.catapult.hp, 900);
 });
 
@@ -252,4 +256,32 @@ test("regression (v1.42.2): Admin Notification Manager removes stale pushTitle a
   const actSrc = fs.readFileSync(path.join(ROOT, "js/ui/actions.js"), "utf8");
   assert.ok(!adminSrc.includes("pushTitle"), "stale ADM_DRAFT.pushTitle should be removed");
   assert.ok(!actSrc.includes("admtavernpush"), "dead A.admtavernpush handler should be removed");
+});
+
+test("regression (v1.43): Reset Plan guards against corrupt baseline daySnap wiping prior-day assets", () => {
+  const playerSrc = fs.readFileSync(path.join(ROOT, "js/core/player.js"), "utf8");
+  const actSrc = fs.readFileSync(path.join(ROOT, "js/ui/actions.js"), "utf8");
+  assert.ok(playerSrc.includes("function isCorruptBaselineSnap("), "isCorruptBaselineSnap guard must exist in player.js");
+  assert.ok(actSrc.includes("isCorruptBaselineSnap(S.daySnap)"), "resetplan must check isCorruptBaselineSnap before wiping state");
+});
+
+test("regression (v1.42.6 & v1.41.1): same-day wall and unit refunds vs older refunds, Rune CD, Rapier HUD, and wall inspection", () => {
+  const items = sim.get("ITEMS");
+  assert.equal(items.scroll.cd, 45, "Rune of Homecoming should have a 45s reusable cooldown");
+  const inspSrc = fs.readFileSync(path.join(ROOT, "js/replay/inspector.js"), "utf8");
+  assert.ok(inspSrc.includes("inspectRap"), "replay inspector should track live Divine Rapier bonus");
+  assert.ok(inspSrc.includes('startsWith("w:")'), "replay inspector should support wall inspection");
+  const playerSrc = fs.readFileSync(path.join(ROOT, "js/core/player.js"), "utf8");
+  assert.ok(playerSrc.includes("isSameDayWall") && playerSrc.includes("wallSellPrice"), "same-day wall refund helpers must exist");
+  assert.ok(playerSrc.includes("isSameDayUnit") && playerSrc.includes("unitSellPrice"), "same-day unit refund helpers must exist");
+});
+
+test("regression (v1.42.7 & v1.42.8): render/FPS caching and spoiler-free daycurtain entry popup preserved", () => {
+  const infoSrc = fs.readFileSync(path.join(ROOT, "js/ui/sheets/info.js"), "utf8");
+  const renderSrc = fs.readFileSync(path.join(ROOT, "js/ui/render.js"), "utf8");
+  const sessionSrc = fs.readFileSync(path.join(ROOT, "js/net/session.js"), "utf8");
+  assert.ok(infoSrc.includes("BOUNTY_CACHE"), "bountyMap/lordBadges cache must remain in info.js");
+  assert.ok(renderSrc.includes('type: "daycurtain"'), "unseen daily battles must open the spoiler-free daycurtain prompt");
+  assert.ok(sessionSrc.includes("openCurtainFor(newest)"), "liveChanged must open daycurtain for unseen battles");
+  assert.ok(renderSrc.includes("markNewsSeen()"), "What's New popup must mark seen on dismiss");
 });
