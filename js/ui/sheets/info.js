@@ -384,6 +384,11 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.47.1 · Betrayal bomb pure damage & close escort", date: "2026-12-21", size: "small",
+    small: [
+      "Betrayal bombs now deal exact 50% castle max HP pure damage, bypassing castle armour.",
+      "Escort units now accompany the traitor hero right next to the allied castle (still peeling off if attacked) so they are immediately in position to finish the keep after detonation.",
+    ] },
   { v: "v1.47 · Betrayal overhaul & fire pillar explosions", date: "2026-12-21", size: "large",
     large: [
       "Overhauled Betrayal to start immediately at battle start (no activation conditions), override target orders until betrayed allies fall, escort the hero with Front units that ignore third-party aggro, hold ground outside allied keeps, and peel off attacked units as decoys.",

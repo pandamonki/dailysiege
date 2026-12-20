@@ -187,7 +187,7 @@ function pactHTML() {
     ${isBoth
       ? `<p class="muted"><b>Betray both bases:</b> Starts immediately. Your army escorts your hero to plant a bomb at each allied base, then detonates both together.</p>`
       : `<div><small class="muted">Method</small><div class="optrow">${BETRAY_MODES.map(([mk, ml]) => `<button class="btn small${mode === mk ? " on" : ""}" data-act="pmode" data-v="${mk}" data-k="${tid}" ${dis()}>${ml}</button>`).join("")}</div>
-         <p class="muted">${mode === "hero" ? "Immediate ambush: escorts your hero behind them for a sudden cut dealing 50% max HP pure damage, then hunts their hero and castle." : "Immediate sabotage: escorts your hero to plant a bomb (50% castle HP) while units hold outside and override targets until they fall."}</p></div>`}
+         <p class="muted">${mode === "hero" ? "Immediate ambush: escorts your hero behind them for a sudden cut dealing 50% max HP pure damage, then hunts their hero and castle." : "Immediate sabotage: your army escorts your hero right next to their keep (peeling off if attacked) to plant a bomb for exact 50% castle max HP pure damage and finish it off."}</p></div>`}
     <label class="inline">Betrayal taunt<input type="text" maxlength="60" data-act="ptaunt" data-k="${tauntKey}" placeholder="${esc(DEFAULT_BETRAY_TAUNT)}" value="${esc(curTaunt)}" ${dis()}></label>
   </div></div>`;
 }

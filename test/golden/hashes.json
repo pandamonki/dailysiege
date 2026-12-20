@@ -1,7 +1,7 @@
 {
  "note": "Recorded by `npm run golden:update`. Do not edit by hand.",
  "detmath": "9b576720fe65b1b9",
- "code": "2cd43baf36cce017",
+ "code": "ae48b2ec3ee2b241",
  "cases": [
   {
    "name": "#0: 2 lords, day 1",
@@ -15,7 +15,7 @@
   },
   {
    "name": "#2: 4 lords, day 3",
-   "outcome": "38c9c69afdd9b313"
+   "outcome": "1e94ebe3721a5332"
   },
   {
    "name": "#3: 5 lords, day 4",
@@ -107,7 +107,7 @@
   },
   {
    "name": "#23: 4 lords, day 6",
-   "outcome": "42e2b94bd3942d61"
+   "outcome": "3b2367cbba19f7cd"
   },
   {
    "name": "#24: 5 lords, day 7",
@@ -147,11 +147,11 @@
   },
   {
    "name": "#32: 6 lords, day 2",
-   "outcome": "313e51ad8aba1d40"
+   "outcome": "abcbdb7ab50af195"
   },
   {
    "name": "#33: 7 lords, day 3",
-   "outcome": "dd3880376f1b4e6f"
+   "outcome": "273de1319fad7ae0"
   },
   {
    "name": "#34: 8 lords, day 4",
@@ -187,7 +187,7 @@
   },
   {
    "name": "#41: 8 lords, day 5",
-   "outcome": "ae6bce806479f33f"
+   "outcome": "ab0e25e7cde00831"
   },
   {
    "name": "#42: 2 lords, day 7",
@@ -199,13 +199,13 @@
   },
   {
    "name": "#44: 4 lords, day 2",
-   "outcome": "cd8424865bc779ba"
+   "outcome": "360018818d991df6"
   },
   {
    "name": "#45: 5 lords, day 3",
-   "outcome": "d4ed4d9fc2a4d8c6",
-   "fullOutcome": "d4ed4d9fc2a4d8c6",
-   "replay": "77fa50242d9cf5bf"
+   "outcome": "989c9df767226c5e",
+   "fullOutcome": "989c9df767226c5e",
+   "replay": "a8cf73b319d3529e"
   },
   {
    "name": "#46: 6 lords, day 4",
@@ -217,7 +217,7 @@
   },
   {
    "name": "#48: 8 lords, day 6",
-   "outcome": "f4c2326ad2a97b0e"
+   "outcome": "f6e39246fb8cfac9"
   },
   {
    "name": "#49: 2 lords, day 1",
@@ -253,7 +253,7 @@
   },
   {
    "name": "#56: 9 lords, day 2",
-   "outcome": "37f55f61e09219c0"
+   "outcome": "beed4a2073b345fc"
   },
   {
    "name": "#57: 10 lords, day 3",
@@ -287,7 +287,7 @@
   },
   {
    "name": "#64: 5 lords, day 4",
-   "outcome": "843e5551c2e93ca2"
+   "outcome": "77b0190f4a7db24b"
   },
   {
    "name": "#65: 8 lords, day 5",
