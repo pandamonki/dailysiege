@@ -384,6 +384,10 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.44.4 · Coat of arms", date: "20 Dec", size: "small",
+    small: [
+      "Mini shields preview each pattern and emblem in your army colours. Your choices are highlighted in gold with a tick.",
+    ] },
   { v: "v1.44.3 · Battle health bars", date: "20 Dec", size: "small",
     small: [
       "Rehearsals and replays now show the correct health for castles, heroes and troops as Lone Wolf starts or ends, even when you rewind.",

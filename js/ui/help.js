@@ -30,7 +30,7 @@ const HELP = {
     ["Towers (max 2)", "Upgrade Archer Tower Lv1 → Lv2 → one of five Lv3 towers. Compare stats before upgrading. Can't be moved (sell and rebuy)."],
   ]],
   armoury: ["Armoury", "Forge permanent upgrades for the week: weapon and armour for soldiers, a charm for your hero, plus castle bastion and tower. Higher tiers need a Fortress or Citadel."],
-  banner: ["Coat of arms", "Design the banner that flies over your castle and appears in replays and standings. Choose it during registration or change it on your first day."],
+  banner: ["Coat of arms", "Tap a mini shield to choose a pattern or emblem. The large shield shows them together. Your banner flies over your castle and appears in replays and standings. Choose it during registration or change it on your first day."],
   shop: ["Shop", [
     ["Equipment", "Carry up to 6 items. Purchases from this planning phase refund in full. Older items sell for half price."],
     ["Gifts", "Take 60 gold instead if all six slots are full or you already own every item on offer."],

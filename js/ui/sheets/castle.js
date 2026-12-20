@@ -122,11 +122,16 @@ function castleSheet() {
   }
   if (tab === "banner") {
     const b = S.banner || defaultBanner(), ok = canBanner();
+    const options = (title, key, choices) => `<div class="sec"><h3>${title}</h3><div class="banner-options" role="group" aria-label="${title}">${choices.map(([value, name]) => {
+      // Show each feature in isolation. Only the large shield combines both choices.
+      const mini = key === "pat" ? { pat: value, c2: b.c2 } : { pat: "solid", em: value };
+      return `<button data-act="bset" data-v="${key}" data-k="${value}" aria-pressed="${b[key] === value}" ${ok ? "" : "disabled"}><img alt="" src="${bannerURL(mini, MY_COLOR)}">${name}</button>`;
+    }).join("")}</div></div>`;
     const sw = (key, cur) => `<div class="swatches">${BANNER_COLS.map(c => `<button class="swt${cur === c ? " on" : ""}" data-act="bset" data-v="${key}" data-k="${c}" style="background:${c}" aria-label="${c}"></button>`).join("")}</div>`;
     body = `${S.ob === 3 ? `<div class="obbox"><b>Step 2 of 2 · Design your banner</b><span>Choose a pattern, an emblem and a second colour.</span><button class="btn wax" data-act="obdone">${inLobby() ? "Finish" : "Finish: to the battlefield →"}</button></div>` : ""}${ok ? "" : `<p class="muted">Banners lock after Day 1.</p>`}
       <div class="bpreview"><img alt="Your coat of arms" src="${bannerURL(gameMode === "friends" ? { ...b, c1: MY_COLOR } : b, MY_COLOR, 120, 160)}"></div>
-      <div class="sec"><h3>Pattern</h3><div class="optrow">${BANNER_PATS.map(([k, n]) => `<button class="btn small${b.pat === k ? " on" : ""}" data-act="bset" data-v="pat" data-k="${k}" ${ok ? "" : "disabled"}>${n}</button>`).join("")}</div></div>
-      <div class="sec"><h3>Emblem</h3><div class="optrow">${BANNER_EMS.map(([k, n]) => `<button class="btn small${b.em === k ? " on" : ""}" data-act="bset" data-v="em" data-k="${k}" ${ok ? "" : "disabled"}>${n}</button>`).join("")}</div></div>
+      ${options("Pattern", "pat", BANNER_PATS)}
+      ${options("Emblem", "em", BANNER_EMS)}
       <div class="sec"><h3>Second colour</h3>${sw("c2", b.c2)}</div>
       ${sheet.lobby ? "" : `<div class="sec"><h3>Your taunts</h3>${tauntFields(b)}
         <p class="muted">Spoken when you win the battle or knock out a rival hero or castle.</p></div>`}`;

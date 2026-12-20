@@ -791,9 +791,23 @@ for (const name of engines) {
     await page.fill("#lobby #taunt-te", "Yield!");
     await tap('#lobby [data-act="lobbyban"]');
     if (await page.locator('#sheet #taunt-tv, #sheet #taunt-te').count()) throw new Error("duplicate taunt fields in banner editor");
+    const checkShields = () => js(async () => {
+      for (const [key, count] of [["pat", 6], ["em", 7]]) {
+        const buttons = [...document.querySelectorAll(`#sheet button[data-act="bset"][data-v="${key}"]`)];
+        if (buttons.length !== count || !buttons.some(b => b.dataset.k === S.banner[key])) throw new Error("missing banner choices for " + key);
+        await Promise.all(buttons.map(b => b.querySelector("img").decode()));
+        for (const b of buttons) {
+          if (!b.querySelector("img").offsetWidth || b.getAttribute("aria-pressed") !== String(b.dataset.k === S.banner[key]))
+            throw new Error("missing shield or wrong selection for " + b.dataset.k);
+        }
+      }
+    });
+    await checkShields();
     await tap('#sheet [data-act="bset"][data-v="pat"][data-k="stripe"]');
+    await tap('#sheet [data-act="bset"][data-v="em"][data-k="tower"]');
+    await checkShields();
     await tap('#sheet [data-act="lobbydone"]');
-    if (await page.inputValue("#lobby #taunt-tv") !== "Victory!" || await page.inputValue("#lobby #taunt-te") !== "Yield!" || await js(() => S.banner.pat !== "stripe")) throw new Error("banner edit lost the registration draft");
+    if (await page.inputValue("#lobby #taunt-tv") !== "Victory!" || await page.inputValue("#lobby #taunt-te") !== "Yield!" || await js(() => S.banner.pat !== "stripe" || S.banner.em !== "tower")) throw new Error("banner edit lost the registration draft");
     await tap('#lobby [data-act="lobbyback"]');
     if (await js(() => JSON.stringify(S.banner)) !== bannerBefore) throw new Error("cancel kept the banner or taunts");
     await tap('#lobby [data-act="waropen"][data-v="host"]');
