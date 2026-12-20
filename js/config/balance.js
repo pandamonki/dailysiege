@@ -50,6 +50,7 @@ const startGold = dayNo => { let g = START_GOLD; for (let d = 1; d < dayNo; d++)
 const curDayNo = () => (typeof isLive === "function" && isLive()) ? liveClock().dayNo : DAY; // the day being planned
 function catchUpGold(n, idxFromBottom) { const k = Math.max(1, Math.round(n * .3)); return idxFromBottom < k ? Math.round(175 + 200 * (1 - idxFromBottom / k)) : 0; }
 
+const RESPEC_DAY = 4; // One free talent reset per war, available from this planning day.
 const HERO_KILL_BASE = 25, HERO_KILL_PER_LVL = 5; // base hero kill gold: 25 + 5 per hero level
 const BOUNTY = { base: 40, rank: [100, 60, 40], perLvl: 12 }; // top-3 leaderboard bounty (full amount for their keep; 1/3rd for their hero)
 const bountyGold = (rank, lvl) => rank && rank <= 3 ? BOUNTY.base + BOUNTY.rank[rank - 1] + BOUNTY.perLvl * (lvl || 1) : 0;

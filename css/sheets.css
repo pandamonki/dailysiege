@@ -506,6 +506,13 @@ button.rrow { width: 100%; text-align: left; font: inherit; color: inherit; curs
 .warnbox .wt { color: #a5281b; font-size: 14px; } .warnbox ul { margin: 4px 0 0; padding-left: 18px; font-size: 13px; } .warnbox li { margin: 2px 0; }
 
 /* ----- skill-tree hero screen (docs/hero-skill-trees.md) ----- */
+.respec-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.respec-row span { min-width: 0; }
+.respec-row b, .respec-row small { display: block; }
+.respec-row b { font: 700 16px/1.15 var(--f-body); }
+.respec-row small { font: 14px/1.25 var(--f-body); color: var(--ink-soft); }
+.respec-row .btn { min-height: 44px; flex-shrink: 0; }
+.respec-used { font: 14px/1.25 var(--f-body); color: var(--ink-soft); text-align: center; margin-bottom: 8px; }
 .tpoints { width: fit-content; margin-left: auto; display: flex; align-items: center; gap: 6px; align-self: flex-end; padding: 5px 13px; border-radius: 999px; background: linear-gradient(180deg, var(--wood-hi), var(--wood)); color: #f6ead0; border: 1.5px solid rgba(242, 207, 117, .55); font-weight: 700; box-shadow: 0 2px 6px rgba(53, 32, 16, .28); }
 .tpoints .plus { font-size: 20px; line-height: 1; } .tpoints b { font-size: 19px; } .tpoints small { font-size: 11px; font-weight: 500; }
 .tpoints.has { background: linear-gradient(180deg, var(--wax-hi), var(--wax)); color: #fff; border-color: var(--gold-hi); box-shadow: 0 3px 10px rgba(156, 43, 32, .4); }
@@ -548,7 +555,7 @@ button.rrow { width: 100%; text-align: left; font: inherit; color: inherit; curs
 .tdet .req div { display: flex; gap: 8px; align-items: center; margin: 4px 0; font-size: 13.5px; }
 .tdet .req i { font-style: normal; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; color: #fff; flex: none; }
 .tdet .req .ok i { background: var(--verdant); } .tdet .req .no i { background: var(--wax); } .tdet .req .no { color: var(--wax); font-weight: 700; }
-.tlearn { width: 100%; margin-top: 8px; } .tlearn.off { opacity: .6; }
+.tlearn { width: 100%; margin-top: 8px; white-space: normal; } .tlearn.off { opacity: .6; }
 
 /* replay unit panel: compact strip under the map, read-only (slots open a detail card, they never cast) */
 body.inreplay main { padding-bottom: 0; }
@@ -750,6 +757,7 @@ body.pdx .ud-tip { bottom: calc(308px + env(safe-area-inset-bottom, 0px) + 8px);
 .castwhen { margin-top: 6px; } .castwhen select { min-width: 0; width: 100%; }
 .cwnote { display: block; margin-top: 2px; font-size: 12px; }
 .ultplan { display: grid; gap: 4px; }
+.ultplan .btn { white-space: normal; }
 .sgrid.sgi .sic { font-style: normal; display: inline-block; width: 20px; text-align: center; margin-right: 4px; }
 .sec h3:has(.cnt), .spread h3:has(.cnt) { display: flex; align-items: center; gap: 8px; }
 h3 .cnt { font: 700 13px/1 var(--f-body); font-style: normal; color: var(--parchment); background: var(--wood-dark); border-radius: 10px; padding: 3px 8px; letter-spacing: 0; text-transform: none; }

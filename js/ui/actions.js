@@ -1,6 +1,9 @@
 // Button actions and document-level event handlers
 
 // ================= actions =================
+function respecReady() {
+  return sheet?.type === "respec" && sheet.start === S?.daySnap && canRespec() && samePlanValue(sheet.tree, S.tree);
+}
 let idc = Date.now(), PLACE_Q = [], TWIST_POP = false; // PLACE_Q: more pieces to place one after another (several walls built at once)
 const A = {
   open: (v, k) => open(v, k),
@@ -433,6 +436,17 @@ const A = {
   rdel: v => { S.rules.splice(+v, 1); },
   abil: v => { sheet.ab = v; },
   tnode: v => { sheet.tn = v; },
+  respecask: () => {
+    if (sheet?.type === "champ" && canRespec()) openSheet("respec", { start: S.daySnap, tree: cleanTree(S.tree) });
+  },
+  respeccancel: () => menuBack(),
+  respec: () => {
+    if (!respecReady() || !respecHero()) return;
+    sheet = sheet.parentSheet;
+    sheet.tn = "3.0";
+    delete sheet.backScroll; delete sheet.backFocus;
+    toast("Points refunded. Learn your base skill first.");
+  },
   rtip: v => { sheet.rtip = sheet.rtip === v ? null : v; },
   tinfo: v => { sheet.tinfo = sheet.tinfo === v ? null : v; },
   tlearn: v => { const [bi, i] = v.split(".").map(Number); TREE_NAME_CLS = S.cls; if (bi === 3) { if (!S.locked && treeCanLearnBase(S.tree, level())) { S.tree.base = (S.tree.base | 0) + 1; sheet.tn = v; } return; } if (!S.locked && treeCanLearn(S.tree, TREE_BKEY[bi], i, level())) { S.tree[TREE_BKEY[bi]][i]++; sheet.tn = v; } },

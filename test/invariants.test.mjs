@@ -1026,6 +1026,32 @@ test("Disrupt and Chain Lightning respect magic resistance while Piercing Shot u
   assert.deepEqual(r, [[52, 1], [66, 1], [38, 1]]);
 });
 
+test("each hero gets one free respec from Day 4, with no extra points or ultimate cooldown reset", () => {
+  const g = loadSim();
+  Object.assign(g.context, { gameMode: "practice", isLive: () => false, heroV3Now: () => true });
+  for (const cls of Object.keys(g.get("CLASSES"))) {
+    const hero = { cls, lvl: 13, xp: 44, items: ["boots"], gold: 365, tree: g.get("autoTree")(12, 1, cls), ultArm: true, ultLast: 3 };
+    g.context.S = hero;
+    g.context.DAY = 3;
+    assert.equal(g.run("respecHero()"), false);
+    assert.equal(g.run("ultLearned() && freePts() === 1"), true);
+    g.context.DAY = 4;
+    const before = structuredClone(hero);
+    assert.equal(g.run("respecHero()"), true);
+    assert.deepEqual(structuredClone(hero), { ...before, tree: structuredClone(g.get("emptyTree")()), ultArm: false, respecDay: 4 });
+    assert.equal(g.run("freePts()"), 13);
+    assert.equal(g.run("treeCanLearn(S.tree, 'b1', 0, level())"), false, "the base skill is still required");
+    g.run("S.tree.base = 1");
+    assert.equal(g.run("respecHero()"), false);
+    g.context.DAY = 7;
+    assert.equal(g.run("respecHero()"), false, "the respec does not refill");
+    g.context.S = { ...before, tree: g.run("emptyTree()") };
+    assert.equal(g.run("respecHero()"), false, "an empty tree cannot waste a respec");
+    g.context.S.tree = before.tree;
+    assert.equal(g.run("respecHero()"), true, "an unused respec lasts to the final day");
+  }
+});
+
 test("sealed and carried orders take the current profile's taunts without rewriting past replays", () => {
   const get = loadSim({ extraFiles: [...WORLD_FILES, "js/replay/draw.js"] }).get;
   const startDate = "2026-12-14", day = "2026-12-17", next = "2026-12-18";

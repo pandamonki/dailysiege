@@ -91,7 +91,7 @@ function planningPhone() {
   return g;
 }
 
-async function afterItemBattle({ late = false, items = ["boots", "jerkin"] } = {}) {
+function planningWithActions() {
   const g = planningPhone(), { LIVE } = g.context;
   Object.assign(g.context, {
     window: {}, sheet: null, WALL_BUILD: null, sel: null, psel: null, sanitizePlace() {}, ctNow: () => g.context.S.castle,
@@ -100,6 +100,11 @@ async function afterItemBattle({ late = false, items = ["boots", "jerkin"] } = {
     g.run(readFileSync(new URL("../js/" + file + ".js", import.meta.url), "utf8"));
   }
   LIVE.players.B = { fromWeek: first, state: { cls: "rogue" }, plans: {} };
+  return g;
+}
+
+async function afterItemBattle({ late = false, items = ["boots", "jerkin"] } = {}) {
+  const g = planningWithActions(), { LIVE } = g.context;
   const before = g.context.S.gold;
   items.forEach(g.get("A.ibuy"));
   const spent = before - g.context.S.gold;
@@ -117,6 +122,47 @@ async function resetOnPhone(g) {
   await g.run("A.resetplan()");
   await g.run("MY_WRITES");
 }
+
+test("the Day 4 respec follows the hero build through reset, reload and the seal that fights", async () => {
+  for (const reseal of [false, true]) {
+    const g = planningWithActions(), { LIVE } = g.context, addDays = g.get("addDays");
+    g.context.heroV3Now = () => true;
+    const third = addDays(first, 2), fourth = addDays(first, 3);
+    for (let i = 0; i < 2; i++) LIVE.battles[addDays(first, i)] = { week: first, day: i + 1, gain: { A: 3 } };
+    LIVE.config.planDay = third;
+    g.run("rollover(); S.tree.base = 1; S.tree.b1[0] = 2");
+    await g.run("sealLiveOrders()");
+    LIVE.battles[third] = g.run("fightDay(LIVE, S.day, Date.now())");
+    LIVE.config.planDay = fourth;
+    g.run("rollover(); ensureDaySnap(true)");
+    const sealing = g.run("sealLiveOrders()");
+    assert.equal(g.run("respecHero()"), false, "the hero cannot change while sealing");
+    await sealing;
+    assert.equal(g.run("respecHero()"), false, "a sealed build cannot be reset");
+    assert.equal(g.run("A.unseal(); respecHero()"), true);
+    await resetOnPhone(g);
+    assert.equal(g.run("S.tree.b1[0]"), 2);
+    assert.equal(g.run("S.respecDay"), undefined);
+
+    assert.equal(g.run("respecHero()"), true);
+    g.run('sheet = { type: "champ" }; A.tlearn("3.0"); A.tlearn("1.0")');
+    await g.run("writeMine(true)");
+    g.run("S = JSON.parse(JSON.stringify(LIVE.players.A.state))");
+    assert.equal(g.run("S.respecDay"), 4);
+    assert.equal(g.run("respecHero()"), false, "a reload cannot grant a second respec");
+    if (reseal) await g.run("sealLiveOrders()");
+
+    const battle = LIVE.battles[fourth] = g.run("fightDay(LIVE, S.day, Date.now())");
+    const fought = battle.inputs.plans.find(p => p.pid === LIVE.uid);
+    assert.equal(fought.tree.b1[0], reseal ? 0 : 2);
+    assert.equal(fought.tree.b2[0], reseal ? 1 : 0);
+    assert.equal(LIVE.players.A.plans[fourth].respecDay, undefined);
+    LIVE.config.planDay = addDays(fourth, 1);
+    g.run("S = null; rollover(); ensureDaySnap(true)");
+    assert.deepEqual(g.get("S.tree"), fought.tree);
+    assert.equal(g.get("S.respecDay"), reseal ? 4 : undefined);
+  }
+});
 
 async function reboughtItems() {
   const { g, spent } = await afterItemBattle();

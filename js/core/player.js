@@ -11,6 +11,19 @@ const pracLvl = d => lvlV2Now() ? 1 + 3 * (d - 1) + Math.floor((d - 1) / 2) : 2 
 const level = () => Math.min(heroMaxLvl(heroV3Now(), lvlV2Now()), S && S.lvl != null ? S.lvl : heroV3Now() ? pracLvl(DAY) : DAY);
 const spent = () => (heroV3Now() ? treeSpentAll(S.tree) : S.ranks.a1 + S.ranks.a2 + S.ranks.a3 + S.ranks.ult + (S.ranks.a4 || 0));
 const freePts = () => (heroV3Now() ? treeFree(S.tree, level()) : Math.max(0, level() - spent()));
+function canRespec() {
+  if (!S || S.lobbyPrep || armyLocked() || S.respecDay || curDayNo() < RESPEC_DAY || !heroV3Now() || !treeSpentAll(S.tree)) return false;
+  if (!isLive()) return gameMode === "practice";
+  const ck = liveClock();
+  return !sealPending() && S.war === (LIVE.config.war || 1) && S.week === ck.week && S.day === ck.planDay;
+}
+function respecHero() {
+  if (!canRespec()) return false;
+  S.respecDay = curDayNo();
+  S.tree = emptyTree();
+  S.ultArm = false; // A new ultimate needs a new order. Any existing cooldown still applies.
+  return true;
+}
 const ultLearned = () => (heroV3Now() ? treeHasUlt(S.tree) : (S.ranks.ult || 0) > 0); // has the hero learned an ultimate (old abilities or skill tree)
 const opUsed = () => S.rules.length;
 const inZone = (r, c) => zoneSet.has(`${r},${c}`);
@@ -26,7 +39,7 @@ const wallSellPrice = w => (isSameDayWall(w) ? WALL_COST : Math.floor(WALL_COST 
 const PLAN_FIELDS = [
   "gold", "items", "itemBought", "shellAt", "gear", "castle", "defences", "unitUp",
   "owned", "walls", "traps", "place", "placeCastle", "placeN", "garrison", "wavesOpen",
-  "tree", "ranks", "picks", "triggers", "ultArm", "bless",
+  "tree", "respecDay", "ranks", "picks", "triggers", "ultArm", "bless",
   "stance", "strategy", "prio", "gprio", "rules", "uorders", "lists", "tgtOk",
   "offers", "replies", "terms", "pactAct", "pactWhen", "pactAll", "dipGold",
   "contract", "bets", "bids",

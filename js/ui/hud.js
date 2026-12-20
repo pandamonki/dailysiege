@@ -56,7 +56,7 @@ function dailyPlanStrip() {
   if (hero) pills.push(`<button class="ps-pill hot" data-act="placepiece" data-v="hero">Place hero</button>`);
   if (soldiers) pills.push(`<button class="ps-pill hot" data-act="sealgo" data-v="deploy">Deploy ${soldiers}</button>`);
   if (defences) pills.push(`<button class="ps-pill hot" data-act="placepiece" data-v="defence">Place ${defences} defence${defences === 1 ? "" : "s"}</button>`);
-  if (fp) pills.push(`<button class="ps-pill gold" data-act="openhero">${fp} skill pt${fp === 1 ? "" : "s"}</button>`);
+  if (fp) pills.push(`<button class="ps-pill gold" data-act="openhero">${fp} skill pt${fp === 1 ? "" : "s"}${curDayNo() === RESPEC_DAY && canRespec() ? " · Free respec" : ""}</button>`);
   try { if (cxOpen()) pills.push(`<button class="ps-pill gold" data-act="opentoday">Contract</button>`); } catch (e) {}
   try { if (!targetsReady()) pills.push(`<button class="ps-pill hot" data-act="sealgo" data-v="strategy">Targets</button>`); } catch (e) {}
   if (!pills.length) return `<div class="plan-strip ready"><span class="ps-ok">✓ ${autoStartOn() ? "Ready to seal your orders" : "Ready for tonight's siege"}</span></div>`;

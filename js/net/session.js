@@ -72,8 +72,8 @@ function payDays(ck) { // base pay once per day; spoils, catch-up, gold transfer
   }
   return changed;
 }
-// A player can sell items and units, but cannot unlearn a skill or sell
-// permanent upgrades from an earlier day. Stand-in heroes spend points automatically.
+// The opening snapshot must include yesterday's skills and permanent upgrades.
+// Today's respec only changes the draft. Stand-in heroes spend points automatically.
 function keepsBattleUpgrades(start, prior) {
   if (!prior || prior.noOrders) return true;
   if ((start.castle || 1) < (prior.castleTier || 1)) return false;

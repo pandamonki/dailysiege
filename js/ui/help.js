@@ -40,6 +40,7 @@ const HELP = {
   ]],
   champ: ["Hero", [
     ["Levelling & skills", "Your hero class is locked for the war once registration closes. Gains 3–4 levels per battle (up to 25), earning 1 skill point per level. Spend 1 point in your base skill (below the trees) to unlock all three trees. One ultimate per hero, unlocked at level 12 with 10 points in its tree."],
+    ["Free respec", "Once per war from Day 4, open Abilities to refund all your skill points. Learn your base skill first when rebuilding. Your class, level, items and gold stay the same. Reopen sealed orders first and seal again to use the new build."],
     ["Combat", "Hero attacks deal 145% damage to light, medium and heavy armour and 85% to heroes and fortifications before armour reductions. Heroes take 10% less damage from soldiers and summons. Skills cast automatically when their conditions are met."],
     ["Recovery", "Heroes heal 6% per second after resting at home for 2 seconds out of combat. They can respawn twice per battle. Both stop in sudden death."],
     ["Items & stats", "Equip up to 6 items. Green numbers show bonus attack. Each level adds 8% of base attack. Item bonuses stay fixed."],

@@ -486,13 +486,42 @@ test("auto-advance waits for the last human, then both players can fight again i
 
   // A human leaving can make the remaining player ready immediately against the bot.
   const third = await host.evaluate(async () => {
+    open("champ"); A.tlearn("3.0"); A.tlearn("0.0");
     ensureDip(); S.lists.hostile = [rosterFor(liveClock().week).find(p => p.bot).uid]; S.tgtOk = true;
+    open("seal");
     await sealLiveOrders();
     return S.day;
   });
   await guest.waitForFunction(([id, day]) => LIVE.players[id].sealedFor === day, [hostId, third], WAIT);
   await guest.evaluate(() => DS.leaveWar());
   await host.waitForFunction(day => LIVE.battles[day]?.results.length === 2, third, WAIT);
+});
+
+test("the live Day 4 respec changes the next battle without changing Day 3", async () => {
+  const host = P.quickHost;
+  const day = await host.evaluate(() => addDays(LIVE.config.startDate, 3));
+  await host.locator('#sheet [data-act="dayrep"]').click(WAIT);
+  await host.locator('#paper header [data-act="close"]').click(WAIT);
+  await host.waitForFunction(day => S.day === day && !S.locked, day, WAIT);
+  await host.evaluate(() => A.openhero("abilities"));
+  const click = selector => host.locator("#sheet " + selector).click(WAIT);
+  await click('[data-act="respecask"]');
+  await click('[data-act="respec"]');
+  assert.equal(await host.evaluate(() => spent() === 0 && S.respecDay === 4), true);
+  await click('[data-act="tlearn"][data-v="3.0"]');
+  await click('[data-act="tnode"][data-v="1.0"]');
+  await click('[data-act="tlearn"][data-v="1.0"]');
+  await host.evaluate(() => {
+    ensureDip(); S.lists.hostile = [rosterFor(liveClock().week).find(p => p.bot).uid]; S.tgtOk = true;
+    open("seal");
+  });
+  await click('[data-act="seal"]');
+  await host.waitForFunction(day => LIVE.battles[day], day, WAIT);
+  const builds = await host.evaluate(day => [addDays(day, -1), day].map(d => {
+    const { tree } = savedBattle(d).plans.find(p => p.pid === LIVE.uid);
+    return [tree.base, tree.b1[0], tree.b2[0]];
+  }), day);
+  assert.deepEqual(builds, [[1, 1, 0], [1, 0, 1]]);
 });
 
 test("the game is installable and opens with no connection", async () => {

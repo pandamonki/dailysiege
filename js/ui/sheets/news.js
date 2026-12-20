@@ -3,7 +3,8 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
-  { id: "1.45", size: "large", title: "War profile", sub: "Give your hero new lines during a war", items: [
+  { id: "1.45", size: "large", title: "War profile & talents", sub: "Change your taunts and rebuild your hero", items: [
+    ["Free talent respec", "From Day 4, open Hero → Abilities to refund all your skill points once per war."],
     ["Edit your taunts", "Open Menu → Current war → War profile to preview your victory and elimination lines."],
     ["Keep your orders sealed", "Save before the next battle locks to use your new lines without reopening orders."],
     ["Design your banner", "Mini shields show each pattern and emblem in your colours, with a gold tick on your picks."],
