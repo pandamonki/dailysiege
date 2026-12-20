@@ -384,6 +384,10 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.44.3 · Battle health bars", date: "20 Dec", size: "small",
+    small: [
+      "Rehearsals and replays now show the correct health for castles, heroes and troops as Lone Wolf starts or ends, even when you rewind.",
+    ] },
   { v: "v1.44.2 · Main menu", date: "20 Dec", size: "small",
     small: [
       "Open Patch notes directly from the title or map menu. Practice against bots is now beside the tutorial in Help & feedback.",
