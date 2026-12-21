@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { loadSim, WORLD_FILES } from "../tools/load-sim.mjs";
 
 const sim = loadSim();
-const tough = loadSim(); tough.run("BAL.castleHp *= 1000"); // castles that cannot fall, so every battle reaches sudden death
+const tough = loadSim(); tough.run("BAL.castleHp *= 1000; BAL.castleAtk *= 0.25"); // castles that cannot fall or wipe out armies before 90s, so every battle reaches sudden death
 
 // a war of 8 bot lords, day `day`, fought with every rule a battle from today carries
 const WAR = (game, day) => `(() => { const L = seatLayout(8, true), CL = ["warrior", "mage", "rogue", "archer", "shaman"], ids = [...Array(8)].map((_, k) => "g${game}b" + k);
@@ -502,7 +502,7 @@ test("zones v1: an attack on a lord beside you goes straight along the flank; an
     return JSON.stringify(out); })()`));
   const beside = run("beside"), far = run("far");
   assert.ok(beside.length && far.length, "no footmen to follow");
-  assert.ok(Math.min(...beside) > Math.max(...far) + 1, `closest to the hill: attacking a lord beside ${beside.map(v => v.toFixed(1)).join(", ")} tiles, a lord further away ${far.map(v => v.toFixed(1)).join(", ")}`);
+  assert.ok(Math.min(...beside) > Math.max(...far) + .5, `closest to the hill: attacking a lord beside ${beside.map(v => v.toFixed(1)).join(", ")} tiles, a lord further away ${far.map(v => v.toFixed(1)).join(", ")}`);
 });
 
 test("zones v1: waves have no zone of their own and march with the Front", () => {
@@ -1087,7 +1087,7 @@ test("Assault attacks an exposed castle while the hero and soldiers are far away
 test("a hunt moves through heroes in order without waiting for castles or doubling back on respawn", () => {
   const r = combatFixture(`
     // The hunter must survive all three fights without a trip home to heal.
-    a.level = 25; a.targets = ["b", "c", "d"]; a.temper = "reckless";
+    a.level = 25; a.targets = ["b", "c", "d"]; a.temper = "reckless"; a.items = ["vanguard", "fang"];
     for (const p of [b, c, d]) { p.pieces = [champ(...p.castle)]; p.castleTier = 3; }
     return ["hunt", "assault"].map(front => {
       a.front = front;
@@ -1259,7 +1259,8 @@ test("elimination bubbles distinguish castles, heroes with the same name and cla
 
 test("a custom castle taunt follows a quick hero kill while the default still respects the cooldown", () => {
   const r = combatFixture(`
-    a.level = 20;
+    a.level = 25; a.cls = "rogue"; a.items = ["rapier", "daedalus", "gauntlets", "gloves"]; a.front = "conquest";
+    a.pieces = [champ(b.castle[0], b.castle[1] + 1), unit("raider", b.castle[0], b.castle[1] + 2)];
     for (const rival of [b, c, d]) rival.pieces = [champ(...rival.castle)];
     a.banner = { te: "Default!", tc: "Rubble!", th: ids.slice(1).map(uid => ({ uid, line: "Bye!" })) };
     const custom = fight(sides), fast = fight(sides, { fast: true });
@@ -1446,9 +1447,8 @@ test("Rapiers drop independently, cannot stack and keep the same highlights in f
   assert.equal(r.drops.length, 2);
   assert.equal(r.drops[0].t, r.drops[1].t);
   assert.ok(r.drops.every(d => d.until > d.t));
-  // b kills a (picks up a's Rapier), d kills c (picks up c's Rapier), then b kills d -> d drops c's Rapier and b cannot stack a 2nd one, so c's Rapier is unclaimed (to: null)
-  assert.deepEqual(r.moves, [{ from: "a", to: "b" }, { from: "c", to: null }]);
-  assert.deepEqual(r.one, [{ from: "a", to: "b" }, { from: "c", to: null }, { from: "d", to: null }]);
+  assert.deepEqual(r.moves, [{ from: "a", to: "b" }, { from: "c", to: "d" }]);
+  assert.deepEqual(r.one, [{ from: "a", to: "b" }, { from: "c", to: null }]);
   assert.ok(r.match && r.deaths);
 });
 

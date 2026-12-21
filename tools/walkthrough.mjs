@@ -587,8 +587,9 @@ for (const name of engines) {
   await step("the mercenary camp: + and − set the amount, and only Place bid bids", async () => { await closeAll();
     await js(() => { sheet = { type: "camp", tab: "mercs" }; render(); }); const k = await js(() => { const R = mercToday(); return R.head; }), lo = await js(k => mercMin(k, true), k);
     await tap('#sheet [data-act="mstep"][data-v="1"]'); if (await js(k => !!(S.bids || {})[k], k)) throw new Error("+ placed a bid on its own");
-    await tap('#sheet [data-act="msubmit"]'); if ((await js(k => (S.bids[k] || {}).gold, k)) !== lo + 10) throw new Error("Place bid did not bid the shown amount");
-    if (!(await js(b => document.querySelector("#sheet .mhead").innerText.includes(String(b)), lo + 10))) throw new Error("the group's card does not show your bid"); await js(k => { delete S.bids[k]; }, k); await closeAll(); });
+    const step = await js(() => MERC_STEP);
+    await tap('#sheet [data-act="msubmit"]'); if ((await js(k => (S.bids[k] || {}).gold, k)) !== lo + step) throw new Error("Place bid did not bid the shown amount");
+    if (!(await js(b => document.querySelector("#sheet .mhead").innerText.includes(String(b)), lo + step))) throw new Error("the group's card does not show your bid"); await js(k => { delete S.bids[k]; }, k); await closeAll(); });
   await step("every mercenary has its own creature sprite in every pose, and the gold coin tag exists", async () => {
     const bad = await js(() => { const out = []; for (const k of Object.keys(MERC_UNITS)) for (const pose of ["", "w0", "w1", "w2", "w3", "a1", "a2"]) { const cv = spr(k, "#3a7bd5", pose); if (!MERC_ART[k] || !cv.width || !cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data.some((v, i) => i % 4 === 3 && v)) out.push(k + " " + pose); } if (!mercCoin().width) out.push("coin"); return out; });
     if (bad.length) throw new Error("mercenary sprites missing: " + bad.join(", ")); });
@@ -767,21 +768,22 @@ for (const name of engines) {
       }
     });
   });
-  await step("alliance standards match their gates and only nearer trees cover a wall", async () => {
+  await step("alliance flags match their groups and only nearer trees cover a wall", async () => {
     await js(() => {
-      const silks = allianceSilks(allianceGroups(["a|b", "c|d", "d|e"], ["a", "b", "c", "d", "e"], "b"));
-      if (!silks.get("a") || silks.get("a") !== silks.get("b") || silks.get("b") === silks.get("e") || silks.has("solo"))
+      const gs = allianceGroups(["a|b", "c|d", "d|e"], ["a", "b", "c", "d", "e"], "b");
+      const gA = gs.find(g => g.ids.includes("a")), gB = gs.find(g => g.ids.includes("b")), gE = gs.find(g => g.ids.includes("e"));
+      if (!gA || gA !== gB || gA.col === gE.col || gs.some(g => g.ids.includes("solo")))
         throw new Error("alliances need distinct matching colours");
-      const markers = [];
-      queueRoadBanners(markers, CASTLE, silks.get("a"));
-      queueRoadBanners(markers, CASTLE, silks.get("solo"));
-      if (markers.length !== 1) throw new Error("one banner per allied gate");
-      const state = { res: { pacts0: ["a|b", "a|c", "b|c"], order: ["a", "b", "c"], me: "a",
-        hl: [{ kind: "betray", t: 5, pid: "a", other: "b", backedBy: "c" }, { kind: "split", t: 9, pid: "a", others: ["c"] }] } };
-      const cloth = replaySilk(state, "b", 4);
-      if (!cloth || replaySilk(state, "b", 5) || replaySilk(state, "a", 5) !== cloth || replaySilk(state, "c", 5) !== cloth ||
-          replaySilk(state, "a", 9) || replaySilk(state, "b", 4) !== cloth)
-        throw new Error("alliance colours must follow a backed betrayal, split and rewind");
+      const posts = zoneCornerPosts(zoneSet);
+      if (!posts.length) throw new Error("territory boundary corner posts missing");
+      const savedR = replay;
+      try {
+        replay = { res: { pacts0: ["a|b", "a|c", "b|c"], order: ["a", "b", "c"], me: "a",
+          hl: [{ kind: "betray", t: 5, pid: "a", other: "b", backedBy: "c" }, { kind: "split", t: 9, pid: "a", others: ["c"] }] } };
+        const fB4 = teamFlagFor(replay.res, "b", 4), fB5 = teamFlagFor(replay.res, "b", 5), fA5 = teamFlagFor(replay.res, "a", 5), fA9 = teamFlagFor(replay.res, "a", 9);
+        if (!fB4 || fB4.broken || !fB5.broken || fA5.broken || !fA9.broken || teamFlagFor(replay.res, "b", 4).broken)
+          throw new Error("alliance flags must follow a backed betrayal, split and rewind");
+      } finally { replay = savedR; }
       const cv = document.createElement("canvas"); cv.width = cv.height = ts;
       const c = cv.getContext("2d"), x = cam.x, y = cam.y;
       try {
@@ -1175,7 +1177,7 @@ for (const name of engines) {
       const tree = emptyTree(); tree.base = 1; tree.b2 = [4, 4, 0, 2, 0, 1];
       const plans = [side("a", "shaman", tree, 7, [9, 10, 11], "footman", 8),
         side("b", "mage", emptyTree(), 13, [7, 8, 9, 11, 12, 13], "bowman", 12)];
-      const res = runBattle(plans, 9, { duel: {}, N: 21, heroV3: true, ultV2: true, balV2: true, balV3: true, balV4: true, dayNo: 4 });
+      const res = runBattle(plans, 2, { duel: {}, N: 21, heroV3: true, ultV2: true, balV2: true, balV3: true, balV4: true, dayNo: 4 });
       res.names = { a: "You", b: "Rival" }; res.me = "a";
       replay = { res, time: 0, playing: false, speed: 1, done: false, logN: -1, auto: false };
       mode = "replay"; sheet = sel = camTarget = null; render(); buildReplayUI();

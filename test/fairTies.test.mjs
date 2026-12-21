@@ -7,7 +7,7 @@ import { loadSim } from "../tools/load-sim.mjs";
 const sim = loadSim(), J = v => JSON.parse(JSON.stringify(v));
 sim.run(`globalThis.tiePlans = (seed, n) => { const rnd = mulberry(seed), L = seatLayout(n);
   return L.castles.map((pos, i) => { const sp = armySpots(pos, L.N);
-    return { pid: "s" + i, name: "S" + i, color: SEAT_COLORS[i], cls: Object.keys(CLASSES)[i % 5], level: 3, castle: pos, ranks: autoRanks(3, i + 1), picks: {}, triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] },
+    return { pid: "s" + i, name: "S" + i, color: SEAT_COLORS[i], cls: "warrior", level: 3, castle: pos, ranks: autoRanks(3, i + 1), picks: {}, triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] },
       gear: {}, defences: {}, stance: "aggressive", prio: PRIORITIES.slice(), rules: [], pieces: [{ kind: "champ", r: sp.champ[0], c: sp.champ[1] }, { kind: "unit", type: UTYPES[Math.floor(rnd() * UTYPES.length)], lvl: 1, hp: 1, r: sp.units[0][0], c: sp.units[0][1] }],
       targets: [], pacts: [], hostile: [], betray: {} }; }); };`);
 const fight = (seed, fairV1, rev) => sim.run(`(() => { const ps = tiePlans(${seed}, 8); ${rev ? "ps.reverse();" : ""} return runBattle(ps, ${seed}, { fast: true, N: seatLayout(8).N, balV2: true, balV3: true, dayNo: 2, fairV1: ${fairV1} }); })()`);

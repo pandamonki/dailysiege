@@ -1044,7 +1044,7 @@ function runBattle(plans, seed, opts = {}) {
     const distance = d(e, o);
     if (distance > reach || passIgnore(e, o)) return false;
     const p = P[e.pid];
-    if (!p.ordV2 || e.order === "guard" || (p.clashedWith && p.clashedWith[o.pid] > t) || (p.fallbackUntil > t && live(p.castle) && d(o, p.castle) <= 6)) return true;
+    if (!p.ordV2 || e.order === "guard" || (p.fallbackUntil > t && live(p.castle) && d(o, p.castle) <= 6)) return true;
     const pl = planOf(e);
     if (distance > SIEGE_REACH && (pl === "siege" || (pl === "hunt" && o.kind !== "champ") ||
         (holdsHill(e) && t < HOLD_END && !inCentre(o.x, o.y) && !inCentre(e.x, e.y)))) return false;
