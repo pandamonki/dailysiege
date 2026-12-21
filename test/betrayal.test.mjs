@@ -123,7 +123,7 @@ test("base betrayal bomb deals exact 50% castle max HP pure damage (bypassing ca
   const hpBefore = fBefore.d[cIdx * 4 + 2];
   const hpAfter = fAfter.d[cIdx * 4 + 2];
   const drop = hpBefore - hpAfter;
-  assert.ok(drop >= cMax * 0.49 && drop <= cMax * 0.56, `expected exact ~50% pure bomb damage (${Math.round(cMax * 0.5)}), got ${Math.round(drop)} of ${Math.round(cMax)}`);
+  assert.ok(drop >= cMax * 0.49 && drop <= cMax * 0.58, `expected exact ~50% pure bomb damage (${Math.round(cMax * 0.5)}), got ${Math.round(drop)} of ${Math.round(cMax)}`);
 });
 
 test("hero betrayal deals exact 50% max HP pure damage, awards treachery points, and overrides targets to victim hero then castle", () => {

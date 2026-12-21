@@ -313,12 +313,22 @@ function drawFlag(c, x, y, w, h, color, t, em, animal) {
 }
 function zoneCornerPosts(zSet) {
   if (!zSet || !zSet.size) return [];
+  const tiles = [...zSet].map(k => k.split(",").map(Number));
   let rMin = 999, rMax = -1, cMin = 999, cMax = -1;
-  zSet.forEach(k => { const [r, q] = k.split(",").map(Number); if (r < rMin) rMin = r; if (r > rMax) rMax = r; if (q < cMin) cMin = q; if (q > cMax) cMax = q; });
+  tiles.forEach(([r, q]) => { if (r < rMin) rMin = r; if (r > rMax) rMax = r; if (q < cMin) cMin = q; if (q > cMax) cMax = q; });
   const posts = [];
   [[rMin, cMin, 0, 0], [rMin, cMax, 1, 0], [rMax, cMin, 0, 1], [rMax, cMax, 1, 1]].forEach(([rr, cc, ox, oy]) => {
     if (zSet.has(`${rr},${cc}`)) posts.push([rr + oy, cc + ox]);
   });
+  if (posts.length) return posts;
+  // Curved/circular zones may not contain the bounding box corners; pick the 4 diagonal extreme tiles instead.
+  const seen = new Set();
+  for (const [fn, ox, oy] of [[([r, c]) => r + c, 0, 0], [([r, c]) => r - c, 1, 0], [([r, c]) => c - r, 0, 1], [([r, c]) => -(r + c), 1, 1]]) {
+    let best = tiles[0], bv = fn(best);
+    for (const t of tiles) { const v = fn(t); if (v < bv) { bv = v; best = t; } }
+    const k = `${best[0] + oy},${best[1] + ox}`;
+    if (!seen.has(k)) { seen.add(k); posts.push([best[0] + oy, best[1] + ox]); }
+  }
   return posts;
 }
 // Castles as pixel sprites, in the same design the shape art had: a stone curtain wall with crenels, two corner towers with roofs in the owner's colour and a taller keep

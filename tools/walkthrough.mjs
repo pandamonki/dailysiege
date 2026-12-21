@@ -587,7 +587,7 @@ for (const name of engines) {
   await step("the mercenary camp: + and − set the amount, and only Place bid bids", async () => { await closeAll();
     await js(() => { sheet = { type: "camp", tab: "mercs" }; render(); }); const k = await js(() => { const R = mercToday(); return R.head; }), lo = await js(k => mercMin(k, true), k);
     await tap('#sheet [data-act="mstep"][data-v="1"]'); if (await js(k => !!(S.bids || {})[k], k)) throw new Error("+ placed a bid on its own");
-    const step = await js(() => MERC_STEP);
+    const step = await js(() => MERC_BID_STEP);
     await tap('#sheet [data-act="msubmit"]'); if ((await js(k => (S.bids[k] || {}).gold, k)) !== lo + step) throw new Error("Place bid did not bid the shown amount");
     if (!(await js(b => document.querySelector("#sheet .mhead").innerText.includes(String(b)), lo + step))) throw new Error("the group's card does not show your bid"); await js(k => { delete S.bids[k]; }, k); await closeAll(); });
   await step("every mercenary has its own creature sprite in every pose, and the gold coin tag exists", async () => {
