@@ -177,19 +177,19 @@ test("adding a third ally pays both agreements once in either read order", () =>
   assert.deepEqual(run([third, first], { feuds: ["A|C"] }).transfers, first.transfers);
 });
 
-test("each member of a three-lord house can leave after tonight without splitting the remaining pair", () => {
+test("any member of a trio can switch today without splitting the remaining pair", () => {
   const house = ["A|B", "A|C", "B|C"];
   for (const leaver of ["A", "B", "C"]) {
     const plans = ["A", "B", "C", "D"].map(id => lord(id));
     const allies = ["A", "B", "C"].filter(id => id !== leaver);
     const departing = plans.find(p => p.pid === leaver);
-    departing.breaks = [allies[0]]; // third member joined after the order was sealed
-    assert.deepEqual(ally(plans, { persist: [leaver + "|" + allies[0]], livePacts: [{ members: ["A", "B", "C"] }], v2: true }), house);
-    assert.deepEqual([...departing.breaks].sort(), allies);
-    const active = sim.get("pairsAfterDepartures")(house, plans);
+    departing.pbetray = { [allies[0]]: "hero" };
+    const active = sim.get("pairsAfterDepartures")(house, [leaver]);
     assert.deepEqual(active, [allies.join("|")]);
-    assert.deepEqual(ally(plans, { persist: active, v2: true }), [allies.join("|")]);
-    assert.equal(departing.pacts.length, 0);
+    const livePacts = [{ members: [leaver, "D"] }];
+    assert.deepEqual(ally(plans, { persist: active, livePacts, v2: true }), [allies.join("|"), leaver + "|D"].sort());
+    assert.deepEqual([...departing.pacts], ["D"]);
+    assert.deepEqual(Object.keys(departing.betray), []);
   }
 });
 

@@ -592,6 +592,31 @@ for (const name of engines) {
   await step("every mercenary has its own creature sprite in every pose, and the gold coin tag exists", async () => {
     const bad = await js(() => { const out = []; for (const k of Object.keys(MERC_UNITS)) for (const pose of ["", "w0", "w1", "w2", "w3", "a1", "a2"]) { const cv = spr(k, "#3a7bd5", pose); if (!MERC_ART[k] || !cv.width || !cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data.some((v, i) => i % 4 === 3 && v)) out.push(k + " " + pose); } if (!mercCoin().width) out.push("coin"); return out; });
     if (bad.length) throw new Error("mercenary sprites missing: " + bad.join(", ")); });
+  await step("leave a new alliance immediately, then see a lord change sides before battle", async () => {
+    await closeAll();
+    const saved = await js(() => {
+      const state = JSON.stringify(S), id = RIVALS[0].id;
+      S.pairs = []; S.livePacts = [{ members: ["you", id], pairs: [[id, "you"].sort().join("|")] }];
+      sheet = { type: "orders", grp: "alli" }; render(false);
+      return state;
+    });
+    await tap('#sheet [data-act="pleave"]');
+    await tap('#sheet [data-act="pactno"]');
+    if (!(await js(() => allyShielded(RIVALS[0].id)))) throw new Error("cancel left the alliance");
+    await tap('#sheet [data-act="pleave"]');
+    await tap('#sheet [data-act="pleaveyes"]');
+    if (!(await js(() => !allyShielded(RIVALS[0].id) && document.querySelectorAll('#sheet [data-act="dippropose"]:enabled').length))) throw new Error("could not invite after leaving");
+    const move = await js(state => {
+      S = JSON.parse(state); sheet = null; render();
+      const names = { a: "Arlo", b: "Bran", c: "Cara", d: "Dara" };
+      const plans = Object.keys(names).map((pid, i) => ({ pid, name: names[pid], cls: "mage", color: SEAT_COLORS[i], banner: defaultBanner(), level: 3,
+        leftAlliance: pid === "a", pacts: pid === "a" ? ["c"] : pid === "c" ? ["a"] : [] }));
+      showIntro(introData(plans, ["a|b"], [], names, false), () => {});
+      const text = document.querySelector("#intro .imove")?.textContent;
+      document.getElementById("intro").remove(); return text;
+    }, saved);
+    if (!/Arlo.*Left Bran.*Joined Cara/s.test(move)) throw new Error("missing pre-battle switch");
+  });
   await step("the houses-gather screen: lords two to a row in same-size cards, and a hired group marches in and lands as an icon on its lord's hero", async () => {
     await closeAll();
     const r = await js(async () => { const names = { a: "You", b: "Brannoch", c: "Mira", d: "Tolliver", e: "Sable" }, cols = ["#3a7bd5", "#d53a3a", "#3ad56a", "#d5a03a", "#9a4ad5"], cls = ["warrior", "mage", "archer", "rogue", "shaman"];

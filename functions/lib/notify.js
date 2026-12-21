@@ -93,8 +93,8 @@ async function notifyPactLeft(db, gameRef, leaverSeat, partnerSeats, pubs, send)
     if (uid === leaverSeat || (pubs[uid] && pubs[uid].bot)) continue;
     msgs[uid] = {
       title: "Daily Siege: ally left your alliance",
-      body: `${label(pubs[leaverSeat])} joined another alliance before tonight's battle. You can invite another lord before dusk.`,
-      tag: "diplomacy",
+      body: `${label(pubs[leaverSeat])} left your alliance. You can invite another lord before orders lock.`,
+      tag: "ally-left-" + leaverSeat,
       link: "/",
     };
   }

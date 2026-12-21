@@ -118,6 +118,30 @@ test("the host starts a scheduled war early and everyone plans on the new first 
   assert.equal(await P.host.evaluate(async g => { try { await firebase.firestore().doc("games/" + g).update({ planDay: "2020-01-01" }); return "ok"; } catch (e) { return e.code; } }, gameId), "permission-denied");
 });
 
+test("a live departure reaches the old ally while the new private pact stays hidden", async () => {
+  const act = (p, payload) => p.evaluate(data => DS.diplomacy(data), payload);
+  const form = async (p, uid) => {
+    const offer = await act(P.alice, { action: "propose", targetUid: uid });
+    assert.equal(offer?.status, "open");
+    const pact = await act(p, { action: "approve", proposalId: offer.proposalId });
+    assert.equal(pact?.status, "accepted");
+    await P.alice.waitForFunction(id => allyShielded(id), uid, WAIT);
+    await p.waitForFunction(id => allyShielded(id), U.alice, WAIT);
+  };
+  await form(P.bob, U.bob);
+  await P.alice.evaluate(() => { sheet = { type: "orders", grp: "alli" }; render(false); });
+  await P.alice.click('#sheet [data-act="pleave"]');
+  await P.alice.click('#sheet [data-act="pleaveyes"]');
+  await P.alice.waitForFunction(() => !DS.busy && !currentPartners().length, null, WAIT);
+  await P.bob.waitForFunction(id => !allyShielded(id) && liveDiplomacy().some(d => d.type === "left" && d.leaver === id), U.alice, WAIT);
+  await form(P.host, U.host);
+  assert.equal(await P.bob.evaluate(() => livePactsNow().length), 0);
+  assert.equal(await P.host.evaluate(() => liveDiplomacy().some(d => d.type === "left")), false);
+  assert.equal((await act(P.alice, { action: "leave", day: planDay, partners: [U.host] }))?.status, "left");
+  await P.host.waitForFunction(() => !currentPartners().length, null, WAIT);
+  await P.alice.waitForFunction(() => !currentPartners().length, null, WAIT);
+});
+
 test("each lord seals secret orders", async () => {
   // Both guests buy the same build. Bob leaves his seal untouched as a control.
   for (const p of [P.alice, P.bob]) {

@@ -47,7 +47,8 @@ function buildPlans() {
   plans.forEach(q => { q.rank = board0[q.pid]; q.leader = q.rank === 1; });
   if (DAY === 1) S.feuds = [];
   plans.feuds = (S.feuds || []).slice();
-  const { transfers } = resolveAlliances(plans, { persist: S.pairs || [], livePacts: S.livePacts || [], final: false, prevDay: DAY - 1, feuds: plans.feuds, blocMax: BLOC_MAX, v2: true });
+  if (S.leftPairs?.length) plans[0].leftAlliance = true;
+  const { transfers } = resolveAlliances(plans, { persist: S.pairs || [], endedPairs: S.leftPairs, livePacts: S.livePacts || [], final: false, prevDay: DAY - 1, feuds: plans.feuds, blocMax: BLOC_MAX, v2: true });
   plans.transfers = transfers;
   if (DAY >= MERC_DAY) { const mer = resolveMercs(plans, { day: DAY, dayNo: DAY, v2: mercV2Now(), N, cool: id => mercWait(id) }); plans.notes = (plans.notes || []).concat(mer.notes); plans.mercs = mer.hires; }
   plans.forEach(p => { p.itemV5 = true; p.survV1 = true; p.siegeV1 = true; p.trapV2 = true; p.sdV2 = true; p.wallV2 = true; p.engV2 = true; p.ordV2 = true; p.skV2 = true; p.shellV2 = true; p.itemV6 = true; p.auraV2 = true; p.allyV2 = true; p.placeV2 = true; p.waveV2 = true; p.waveV3 = true; p.waveV4 = true; p.balV5 = true; p.finV2 = true; p.lvlV2 = true; p.zoneV1 = true; p.timeV1 = true; p.tuneV1 = true; }); // practice always fights with the flat items

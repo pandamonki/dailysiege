@@ -1,14 +1,21 @@
 // Resolving alliance offers and dowries
 
-// Leaving a house takes effect after tonight. The remaining allies stay together.
-function pairsAfterDepartures(pairs, plans) {
-  const leaving = new Set((plans || []).filter(p => (p.breaks || []).length).map(p => p.pid));
-  return pairs.filter(s => !(Array.isArray(s) ? s : s.split("|")).some(id => leaving.has(id)));
+// Carried pacts and today's signed agreements are separate. A new agreement
+// can bring former allies back together without restoring their old dowry.
+function pairsAfterDepartures(pairs, leavers) {
+  const leaving = new Set(leavers);
+  return pairs.filter(s => !s.split("|").some(id => leaving.has(id)));
+}
+function remainingPact(pact, leavers) {
+  const members = pact.members.filter(id => !leavers.includes(id));
+  const pairs = pairsAfterDepartures(pact.pairs, leavers);
+  const transfers = (pact.transfers || []).filter(t => members.includes(t.from) && members.includes(t.to));
+  return { members, pairs, transfers, visibleTo: members };
 }
 
 // alliances: offers (with a gold dowry) meet each player's terms; mutual offers ally for free
 function resolveAlliances(plans, o = {}) {
-  const by = Object.fromEntries(plans.map(p => [p.pid, p])), notes = [], transfers = [], pairs = [], done = new Set();
+  const by = Object.fromEntries(plans.map(p => [p.pid, p])), notes = [], transfers = [], pairs = [], done = new Set(o.endedPairs || []);
   plans.forEach(p => { p.pacts = []; p.betray = {}; p.betrayTaunt = {}; p.bombs = []; });
   const canLink = (a, b) => { // a match always needs two opposing sides: never let alliances merge everyone into one team
     const par = {}, f = x => (par[x] === undefined || par[x] === x ? (par[x] = x) : (par[x] = f(par[x])));
@@ -19,7 +26,7 @@ function resolveAlliances(plans, o = {}) {
   const feudHit = (a, b) => (o.feuds || []).some(k => { const [x, y] = k.split("|"); return (x === a.pid || x === b.pid || y === a.pid || y === b.pid); });
   const link = (a, b) => { a.pacts.push(b.pid); b.pacts.push(a.pid); pairs.push([a.pid, b.pid]); };
   if (o.final) { plans.notes = ["Final day: every alliance has ended. Only one banner can win."]; return { pairs, transfers }; }
-  // Yesterday's departures were applied before carrying these alliances over.
+  // Only carried alliances still standing at lock can be betrayed.
   (o.persist || []).forEach(s => {
     const [x, y] = s.split("|"), a = by[x], b = by[y]; if (!a || !b) return;
     const key = [x, y].sort().join("|"); done.add(key);
@@ -95,8 +102,6 @@ function resolveAlliances(plans, o = {}) {
       if (GA.length > 1 || GB.length > 1) notes.push(`${nm(GA)} and ${nm(GB)} now fight as one alliance.`);
     }
   }
-  // A new member may have joined after a departing lord sealed orders.
-  plans.forEach(p => { if ((p.breaks || []).length) p.breaks = p.pacts.slice(); });
   plans.notes = notes;
   return { pairs, transfers };
 }

@@ -2,7 +2,7 @@
 //
 // Stored under games/{g}/allianceBoard/{docId} (server-written only, readable only by seats in `visibleTo`).
 //   - type: "note" — short tactical message visible to current alliance members
-//   - type: "plan" — sanitized battle-plan snapshot (betrayals, disbands, bids, and bets stripped)
+//   - type: "plan" — sanitized battle-plan snapshot (betrayals, bids, and bets stripped)
 //                    so teammates can load each other's plans into Rehearse simulations.
 const { loadGame, SIM_FILES, WORLD_FILES } = require("./game");
 const { startDate } = require("./clock");
@@ -91,10 +91,9 @@ async function allianceBoardAction(db, gameId, callerUid, payload = {}, { now = 
   const config = Object.assign({}, cfg0, { startDate: startDate(cfg0) });
   const week = g().get("wWeekOf")({ config }, planDay);
   const byDay = FieldPath.documentId();
-  const [playersSnap, battlesSnap, dipSnap] = await Promise.all([
+  const [playersSnap, battlesSnap] = await Promise.all([
     gameRef.collection("players").get(),
     gameRef.collection("battles").where(byDay, ">=", week).get(),
-    gameRef.collection("diplomacy").where("day", "==", planDay).get(),
   ]);
   const players = {};
   playersSnap.forEach(d => { players[d.id] = d.data(); });
@@ -108,51 +107,49 @@ async function allianceBoardAction(db, gameId, callerUid, payload = {}, { now = 
   const rosterIds = roster.map(r => r.uid);
   if (!rosterIds.includes(seat)) throw failed("You are not seated in this war.");
 
-  const carried = g().get("wCarriedPairs")(W, planDay) || [];
-  const livePairs = [];
-  dipSnap.forEach(d => {
-    const x = d.data();
-    if ((x.war || 1) !== war || x.type !== "pact" || !Array.isArray(x.members)) return;
-    for (let i = 0; i < x.members.length; i++) {
-      for (let j = i + 1; j < x.members.length; j++) {
-        livePairs.push([x.members[i], x.members[j]].sort().join("|"));
-      }
-    }
-  });
-  const members = activeAllianceMembers(rosterIds, [...new Set(carried.concat(livePairs))], seat);
-  if (members.length < 2) throw failed("Join an alliance first to use the notice board.");
+  // Serialize posts with departures so a stale audience cannot regain access.
+  return db.runTransaction(async tx => {
+    const current = await tx.get(gameRef);
+    if (!current.exists || current.get("planDay") !== planDay || (current.get("war") || 1) !== war) throw failed("Planning has moved on.");
+    const dip = await tx.get(gameRef.collection("diplomacy").where("war", "==", war).where("day", "==", planDay));
+    W.diplomacy = dip.docs.map(d => d.data());
+    const carried = g().get("wActivePairs")(W, planDay);
+    const livePairs = W.diplomacy.filter(d => d.type === "pact").flatMap(d => d.pairs);
+    const members = activeAllianceMembers(rosterIds, [...new Set(carried.concat(livePairs))], seat);
+    if (members.length < 2) throw failed("Join an alliance first to use the notice board.");
 
-  if (action === "postNote") {
-    const text = String(payload.text || "").trim().replace(/\s+/g, " ").slice(0, 280);
-    if (!text) throw failed("Write a message first.");
-    const ref = boardCol.doc();
-    await ref.set({
-      type: "note",
+    if (action === "postNote") {
+      const text = String(payload.text || "").trim().replace(/\s+/g, " ").slice(0, 280);
+      if (!text) throw failed("Write a message first.");
+      const ref = boardCol.doc();
+      tx.set(ref, {
+        type: "note",
+        war,
+        day: planDay,
+        uid: seat,
+        text,
+        visibleTo: members,
+        createdAt: now,
+      });
+      return { ok: true, id: ref.id };
+    }
+
+    // action === "sharePlan"
+    const plan = sanitizeSharedPlan(payload.plan);
+    const summary = String(payload.summary || "").trim().slice(0, 120);
+    const docId = `plan_${war}_${planDay}_${seat}`;
+    tx.set(boardCol.doc(docId), {
+      type: "plan",
       war,
       day: planDay,
       uid: seat,
-      text,
+      plan,
+      summary,
       visibleTo: members,
       createdAt: now,
     });
-    return { ok: true, id: ref.id };
-  }
-
-  // action === "sharePlan"
-  const plan = sanitizeSharedPlan(payload.plan);
-  const summary = String(payload.summary || "").trim().slice(0, 120);
-  const docId = `plan_${war}_${planDay}_${seat}`;
-  await boardCol.doc(docId).set({
-    type: "plan",
-    war,
-    day: planDay,
-    uid: seat,
-    plan,
-    summary,
-    visibleTo: members,
-    createdAt: now,
+    return { ok: true, id: docId };
   });
-  return { ok: true, id: docId };
 }
 
 module.exports = { allianceBoardAction, sanitizeSharedPlan, activeAllianceMembers };

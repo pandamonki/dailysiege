@@ -414,7 +414,12 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v1.48.2 · Item attack", date: "2026-12-21", size: "small",
+  { v: "v1.49 · Change sides before battle", date: "2026-12-21", size: "large",
+    large: [
+      "Leave an alliance and join another during the same planning phase, even with sealed orders.",
+      "Former allies get a departure alert and lose access to each other’s shared plans. The other two members of a trio stay together.",
+      "The pre-battle screen shows which lords switched sides or chose to fight alone.",
+    ],
     small: [
       "Whetstone now adds 7 attack in battle. Gauntlets of Power and Daedalus each add 14, matching the shop.",
       "The Captain’s planning panel now counts bonus attack from items once.",

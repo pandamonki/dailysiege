@@ -379,7 +379,8 @@ test("only verified admin emails can manage or delete feedback items", async () 
     await assertFails(updateDoc(doc(d, "feedback", "f1"), { adminNote: "Soon" }));
     await assertFails(deleteDoc(doc(d, "feedback", "f1")));
   }
-  // Both verified admins can update status/adminNote and delete
+  const admin3 = dbWithEmail("adm4", "zmcolbert@protonmail.com", true);
+  await assertSucceeds(updateDoc(doc(admin3, "feedback", "f1"), { status: "planned" }));
   await assertSucceeds(updateDoc(doc(admin1, "feedback", "f1"), { status: "planned", adminNote: "On the roadmap" }));
   await assertSucceeds(updateDoc(doc(admin2, "feedback", "f1"), { status: "done" }));
   // Even admins cannot mutate authorUid/kind/createdAt

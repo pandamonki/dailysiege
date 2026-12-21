@@ -54,7 +54,7 @@ engine the server used, so later balance changes need no date gates.
   an earlier day, you keep all intervening payouts and rewards. A draft you never seal cannot replace a seal.
 - Your registered hero class and banner hold even if you miss the start of the war. If you miss a later day, the last sealed army
   and targets carry over. If you have never sealed, the deadline uses your latest draft.
-  Wagers, bids, contracts, rituals, planned ultimates and orders to leave or betray an alliance last one battle.
+  Wagers, bids, contracts, rituals, planned ultimates and orders to betray an alliance last one battle.
 - Practice is a private sandbox against bots, with skill-tree heroes by default. Standings start at zero. Completed days set the next
   battle's ranks, targets, bounties and odds. Watch and Highlights use the original battle inputs, including after a reload.
   Fighting the same practice day again replaces that day's score. Only advancing to the next day pays the results.
@@ -522,7 +522,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   war's standings with each lord's move since the day before (the sharer's row is highlighted). It opens the phone's share sheet; where
   that isn't available it saves the picture and copies the text.
 
-- Pre-battle screen ("The houses gather"): a line says whether you have allies; then each alliance is a coloured side with a header
+- Pre-battle screen ("The houses gather"): a line says whether you have allies. A departing lord’s name and hero move from yesterday’s allies to tonight’s allies or a solo slot. Reduced motion shows the same change without animation. Private pacts that ended before battle stay hidden. Then each alliance is a coloured side with a header
   ("Alliance of the Wolf", "Alliance of the Eagle", etc. matching its animal crest, lord count, new today / held from yesterday / grew today), separated by VS, then the lone lords
   ("Lone wolf" when exactly one stands alone). Lords sit two to a row in same-size tiles: banner, name, class and level, and the hero;
   a lord who wins a mercenary band at the auction sees its lead sprite march over from the auction panel
@@ -585,10 +585,10 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - **Real-time 3-seat Alliance Houses:** Alliance proposals, approvals, declines, and withdrawals happen live during each day's planning window (including Day 1) so no player wastes a turn waiting on an unanswered invite. An alliance holds at most 3 lords (`BLOC_MAX`) and there must always be at least two opposing sides.
   - A solo lord or 2-lord alliance can have at most 1 open outgoing proposal at a time (with an optional gold dowry paid at tonight's battle only if accepted).
   - Adding a 3rd lord to a 2-lord alliance works as one House proposal: either existing member proposes once, their ally approves first, and only then is the invite delivered to the 3rd lord. Private same-day alliances remain anonymous: an invited lord already in a private same-day alliance still receives the invite and may either decline or accept and switch alliances before battle (notifying their former partner right away).
-  - Once everyone in the proposal approves, the alliance locks in immediately for tonight's battle ("Starting tonight"), automatically shields those allies from your Target list, and auto-expires any conflicting open proposals so other lords are freed up right away.
+  - Once everyone in the proposal approves, the alliance takes effect immediately for tonight's battle ("Starting tonight"), automatically shields those allies from your Target list, and auto-expires any conflicting open proposals so other lords are freed up right away.
   - Bot lords answer live proposals immediately using their deterministic terms.
-- **Private vs Public alliance visibility (War Lobby setting):** Before the war starts, hosts choose in **Host controls → War setup** whether newly formed alliances are **Private** (default — only the alliance's members see it until tonight's battle reveal) or **Public** (all lords in the war see newly formed alliances live in War Alliances and receive push notifications so they can counter-ally before battle). Betrayals and disbands always remain secret in sealed orders until battle.
-- **Alliance Notice Board & Shared Battle Plans:** Allied lords have a private **Board** tab inside Alliances where they can post short coordination notices and voluntarily share a sanitized snapshot of their current battle plan (army, hero build, orders — with betrayals, disbands, bids, and tavern bets stripped). Teammates automatically load shared plans into their **Rehearse** simulations (with an on/off toggle) so allies can test coordinated pushes together without breaking fog of war.
+- **Private vs Public alliance visibility (War Lobby setting):** Before the war starts, hosts choose in **Host controls → War setup** whether newly formed alliances are **Private** (default — only the alliance's members see it until tonight's battle reveal) or **Public** (all lords in the war see newly formed alliances live in War Alliances and receive push notifications so they can counter-ally before battle). Departures from yesterday’s public lineup are visible immediately. Betrayals stay secret in sealed orders until battle.
+- **Alliance Notice Board & Shared Battle Plans:** Allied lords have a private **Board** tab inside Alliances where they can post short coordination notices and voluntarily share a sanitized snapshot of their current battle plan (army, hero build, orders — with betrayals, bids, and tavern bets stripped). Teammates automatically load shared plans into their **Rehearse** simulations (with an on/off toggle) so allies can test coordinated pushes together without breaking fog of war.
 - Pacts carry over until disbanded or betrayed. Every member of an alliance is allied to every other member (`allyV2`, `js/sim/alliances.js`).
 - Final-day alliances (from 23 Nov, `finV2`): day 7 pacts no longer end at dawn. They hold into the battle, and the moment one alliance
   is all that is left standing (or all that is left in sudden death) its pacts break: a banner, "The last alliance breaks", announces it,
@@ -600,8 +600,9 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   still standing
   (`LONE_WOLF_STEP`). It is checked every second of the battle, so it ends the moment a second lord stands alone (a pact
   broken by a betrayal or a fallen castle) or the lone wolf is in a pact, and the extra health goes with it.
-- Leaving an alliance takes effect after tonight’s battle. The leaving lord parts with all members. The others stay allied.
-  Each agreed dowry is paid once, even when the original pair invites a third member.
+- **Leave alliance** takes effect immediately during planning, even after sealing. You can make or join another alliance before the same lock.
+  Former allies get an in-game notice and, if enabled, a push alert. The other two members of a trio stay allied. Former allies lose access to each other’s board posts and shared rehearsal plans.
+  Proposals involving the departing lord expire. Only agreements still in force at lock pay their dowry, once per agreement. A new pact does not restore old dowries or sealed betrayals.
 - A fallen castle stops counting for Lone Wolf. Its surviving troops remain friendly until their pact breaks. The last
   alliance split ends friendships in both directions, including with fallen allies. Surviving attackers still earn castle
   gold, kill credit and progress towards contracts even though their lord can no longer win.

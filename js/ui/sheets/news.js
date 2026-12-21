@@ -3,6 +3,11 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
+  { id: "1.49", size: "large", title: "Change sides before battle", sub: "Your alliance can change right up to lock.", items: [
+    ["Leave immediately", "Open Allies to leave and find a new alliance today, even with sealed orders."],
+    ["Departure alerts", "Your former allies get a heads-up and the other two members of a trio stay together."],
+    ["Watch the lineup change", "Before battle, see who moved to another alliance or chose to fight alone."],
+  ] },
   { id: "1.48", size: "large", title: "Captain Slot & Spirit Wolves", sub: "Promote a field soldier to Captain with an item slot, plus redesigned Spirit Wolves", items: [
     ["Captain slot in Deploy", "The old guard assignment slot in Army → Deploy is now a Captain slot. Promote one non-engine field soldier for +30% health and damage plus one item slot."],
     ["Redesigned Spirit Wolves", "Shaman Spirit Wolves have new pixel-art idle, run, leap, and summon-howl animations tinted in their lord's colour."],

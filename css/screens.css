@@ -151,6 +151,19 @@
 .ht small.ab { color: var(--wax); } .hs { display: flex; gap: 10px; font-size: 13px; align-items: center; } .hs .ic { display: inline-flex; gap: 3px; align-items: center; } .hs svg { width: 14px; height: 14px; }
 .hgo, .iwrap .go { justify-self: center; font-size: 18px; padding: 10px 22px; font-family: var(--f-display); }
 .hwrap { padding-bottom: 8px; }
+.imove { display: grid; gap: 4px; background: #241807e6; border: 1px solid #ba9049; border-radius: 10px; padding: 6px 10px 9px; }
+.itraveller { width: 48%; display: flex; align-items: center; justify-content: center; gap: 5px; color: var(--gold-hi); transform: translateX(108.33%); animation: changeSide 1.45s var(--delay) ease-in-out both; }
+.itraveller img { width: 30px; height: 30px; image-rendering: pixelated; }
+.itraveller b { overflow-wrap: anywhere; }
+.iroute { display: grid; grid-template-columns: 1fr 18px 1fr; align-items: center; text-align: center; font-size: 14px; color: #f7c0ad; overflow-wrap: anywhere; }
+.iroute b { color: var(--gold-hi); }
+.iroute span:last-child { color: #cbefb8; }
+@keyframes changeSide {
+  0%, 20% { transform: translateX(0); }
+  55% { transform: translate(54.16%, -4px); }
+  90%, 100% { transform: translateX(108.33%); }
+}
+@media (prefers-reduced-motion: reduce) { .itraveller { animation: none; } }
 .igrid { position: relative; display: grid; gap: 6px; }
 .isum { margin: -6px 0 0; text-align: center; color: var(--parchment); font-size: 17px; }
 .iside { position: relative; z-index: 1; border: 3px solid var(--sc); border-radius: 12px; background: rgba(0,0,0,.22); overflow: hidden; }

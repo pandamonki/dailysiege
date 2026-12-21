@@ -127,7 +127,7 @@ for (const name of ["answer", "group"]) if (want(name)) {
       toMembers: to, gold: 150, approvals: { [from]: true, [ally]: true }, visibleTo: [from, ...to] }];
   }, name === "group");
   await show(allies);
-  await shot(name, ["#sheet .aans", "#sheet .invcard .row"], "#sheet .sec:has(.invcard)");
+  await shot(name, ["#sheet .aans", "#sheet .invcard .decision-footer"], "#sheet .sec:has(.invcard)");
   await js(() => { S.pairs = []; S.liveDip = []; });
 }
 if (want("wolf")) { // every lord but one is in an alliance: that one is the lone wolf
@@ -139,7 +139,7 @@ if (want("betray")) {
   await js(() => { const id = RIVALS[0].id; S.pairs = [["you", id].sort().join("|")]; S.pactAct[id] = "betray"; });
   await show(allies);
   await js(() => document.querySelector("#sheet .pact")?.scrollIntoView({ block: "center" })); await wait(200);
-  await shot("betray", ["#sheet .pact .optrow", '#sheet .pact select'], "#sheet .sec:has(.pact)");
+  await shot("betray", ['#sheet .pact [data-act="pleave"]', '#sheet .pact .optrow:has([data-act="pmode"])'], "#sheet .sec:has(.pact)");
   await js(() => { S.pairs = []; S.pactAct = {}; });
 }
 if (want("camp")) {

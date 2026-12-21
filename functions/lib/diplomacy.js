@@ -7,7 +7,7 @@
 // Private live alliances stay anonymous: outsiders proposing to a lord in a private same-day alliance
 // never get a size-cap error that leaks it. Once approved by the sender's ally (if any), the target
 // receives the invite and may either decline or accept (leaving their same-day alliance cleanly).
-// Betrayals and disbands remain secret in each lord's sealed orders until dusk.
+// Betrayals remain secret in each lord's sealed orders until dusk.
 const { FieldPath } = require("firebase-admin/firestore");
 const { loadGame, SIM_FILES, WORLD_FILES } = require("./game");
 const { startDate } = require("./clock");
@@ -61,11 +61,11 @@ function hasFeudBetween(groupA, groupB, feuds) {
 
 /**
  * Execute a real-time diplomacy action for `callerUid` in `gameId`.
- * Actions: "propose" | "approve" | "decline" | "withdraw".
+ * Actions: "propose" | "approve" | "decline" | "withdraw" | "leave".
  */
 async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now = Date.now() } = {}) {
   const action = String(payload.action || "");
-  if (!["propose", "approve", "decline", "withdraw"].includes(action)) throw failed("Unknown diplomacy action.");
+  if (!["propose", "approve", "decline", "withdraw", "leave"].includes(action)) throw failed("Unknown diplomacy action.");
 
   const gameRef = db.collection("games").doc(gameId);
   const [gameSnap, memSnap] = await Promise.all([gameRef.get(), gameRef.collection("members").doc(callerUid).get()]);
@@ -110,7 +110,6 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
   if (!rosterIds.includes(seat)) throw failed("You are not fighting in this war.");
 
   const BLOC_MAX = g().get("BLOC_MAX");
-  const carriedPairs = g().get("wActivePairs")(W, planDay);
   const feuds = g().get("wFeudsBefore")(W, planDay, week);
   const prevDay = g().get("addDays")(planDay, -1);
   const rkm = g().get("rankMap")(dayNo > 1 ? g().get("wStandings")(W, week, prevDay) : {}, rosterIds);
@@ -128,42 +127,84 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
   let result = null;
 
   await db.runTransaction(async tx => {
+    // Transactions can retry. Only notify for the committed attempt.
+    leftEvents.length = expiredEvents.length = 0;
+    notifyEvent = null;
+    const [current, membership] = await tx.getAll(gameRef, memSnap.ref);
+    if (!membership.exists || (membership.get("seat") || callerUid) !== seat) throw failed("Your seat has changed.");
+    if (!current.exists || current.get("planDay") !== planDay || (current.get("war") || 1) !== war ||
+        now >= current.get("nextLockAt")?.toMillis() || (payload.day && payload.day !== planDay)) {
+      throw failed("Orders are locked for tonight's battle.");
+    }
     const dipCol = gameRef.collection("diplomacy");
     const dipSnap = await tx.get(dipCol.where("war", "==", war).where("day", "==", planDay));
     const docs = dipSnap.docs.map(d => ({ id: d.id, ref: d.ref, data: d.data() }));
     const livePacts = docs.filter(d => d.data.type === "pact");
     const openProposals = docs.filter(d => d.data.type === "proposal" && d.data.status === "open");
 
+    W.diplomacy = docs.map(d => d.data);
+    const carriedPairs = g().get("wActivePairs")(W, planDay);
     const allPairs = carriedPairs.concat(livePacts.flatMap(d => d.data.pairs || []));
     const publicPairs = carriedPairs.concat(livePacts.filter(d => d.data.public).flatMap(d => d.data.pairs || []));
     const { groupOf } = connectedGroups(rosterIds, allPairs);
     const publicGraph = connectedGroups(rosterIds, publicPairs);
 
-    // If a lord accepting a new alliance is already in a same-day live pact (not carried over from yesterday),
-    // cleanly remove them from that live pact so they can switch before dusk.
-    const leaveSameDayPacts = (switchers, joiningGroup) => {
-      const updatedPairs = carriedPairs.slice();
+    // A private third lord can be left behind when a public pair accepts an invite.
+    // Remove only links across that boundary, including overlapping dowry records.
+    const leavePacts = async (switchers, joiningGroup) => {
+      const departures = switchers.map(leaver => ({
+        leaver, partners: groupOf(leaver).filter(u => !switchers.includes(u) && !joiningGroup.includes(u)),
+      })).filter(ev => ev.partners.length);
+      if (!departures.length) return allPairs;
+      const leavers = departures.map(ev => ev.leaver);
+      const board = await tx.get(gameRef.collection("allianceBoard").where("war", "==", war));
+      for (const post of board.docs) {
+        const author = post.get("uid"), readers = post.get("visibleTo");
+        const visibleTo = readers.filter(id => !departures.some(({ leaver, partners }) =>
+          (author === leaver && partners.includes(id)) || (id === leaver && partners.includes(author))));
+        if (visibleTo.length !== readers.length) tx.update(post.ref, { visibleTo });
+      }
+      for (const { leaver, partners } of departures) {
+        // Yesterday's pact is public. Never expose a private third member or the destination.
+        if (partners.some(id => carriedPairs.includes(pairKey(id, leaver)))) {
+          tx.set(dipCol.doc(), { type: "split", war, day: planDay, leaver, public: true, visibleTo: [] });
+        }
+        tx.set(dipCol.doc(), { type: "left", war, day: planDay, leaver, partners, createdAt: now,
+          public: false, visibleTo: [leaver, ...partners] });
+        leftEvents.push({ leaver, partners });
+      }
+      const updatedPairs = carriedPairs.filter(k => !departures.some(ev => ev.partners.some(id => pairKey(ev.leaver, id) === k)));
       for (const lp of livePacts) {
-        const mems = lp.data.members || [];
-        const leaving = mems.filter(u => switchers.includes(u));
-        // When a whole house accepts a third lord, its original agreement still pays.
-        if (!leaving.length || leaving.length === mems.length || mems.some(u => joiningGroup.includes(u))) {
-          updatedPairs.push(...(lp.data.pairs || []));
+        if (!lp.data.members.some(id => leavers.includes(id)) || lp.data.members.every(id => leavers.includes(id))) {
+          updatedPairs.push(...lp.data.pairs);
           continue;
         }
-        const rest = mems.filter(u => !switchers.includes(u));
-        if (rest.length >= 2) {
-          const nextP = allPairsOf(rest);
-          const nextTransfers = (lp.data.transfers || []).filter(t => rest.includes(t.from) && rest.includes(t.to));
-          tx.update(lp.ref, { members: rest, pairs: nextP, transfers: nextTransfers, visibleTo: rest });
-          updatedPairs.push(...nextP);
-        } else {
-          tx.delete(lp.ref);
+        const removed = leavers.length > 1 ? lp.data.members.filter(id => !leavers.includes(id)) : leavers;
+        const rest = g().get("remainingPact")(lp.data, removed);
+        if (rest.members.length < 2) tx.delete(lp.ref);
+        else {
+          tx.update(lp.ref, { ...rest });
+          updatedPairs.push(...rest.pairs);
         }
-        for (const leaver of leaving) leftEvents.push({ leaver, partners: rest });
       }
       return updatedPairs;
     };
+
+    if (action === "leave") {
+      const partners = groupOf(seat).filter(u => u !== seat);
+      if (!partners.length) throw failed("You are already standing alone.");
+      if (payload.partners && partners.join("|") !== payload.partners.slice().sort().join("|")) {
+        throw failed("Your alliance changed. Review it before leaving.");
+      }
+      await leavePacts([seat], []);
+      for (const { ref, data } of openProposals) {
+        if (data.fromMembers.includes(seat) || data.toMembers.includes(seat)) {
+          tx.update(ref, { status: "expired", expiredReason: "left", resolvedAt: now });
+        }
+      }
+      result = { status: "left" };
+      return;
+    }
 
     const finalizePact = (propRef, prop, basePairs) => {
       const members = [...new Set([...prop.fromMembers, ...prop.toMembers])].sort();
@@ -275,24 +316,26 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
         createdAt: now,
         ...(declinedBy ? { declinedBy, resolvedAt: now } : {}),
       };
-      tx.set(propRef, prop);
 
       if (declinedBy) {
+        tx.set(propRef, prop);
         result = { status: "declined", proposalId: propRef.id, declinedBy };
         return;
       }
       if (merged.every(u => approvals[u])) {
-        const basePairs = leaveSameDayPacts(toMembers, fromMembers);
+        const basePairs = await leavePacts(toMembers, fromMembers);
         const nextGraph = connectedGroups(rosterIds, basePairs);
         if (nextGraph.sideCount(allPairsOf(merged)) < 2) {
           tx.update(propRef, { status: "expired", expiredReason: "conflict", resolvedAt: now });
           throw failed("At least two opposing sides must remain in the war.");
         }
+        tx.set(propRef, prop);
         const { pactId, pact } = finalizePact(propRef, prop, basePairs);
         notifyEvent = { kind: "pact", pact, actor: seat };
         result = { status: "accepted", pactId, members: pact.members };
         return;
       }
+      tx.set(propRef, prop);
       notifyEvent = { kind: "proposal", proposal: prop, actor: seat };
       result = { status: "open", proposalId: propRef.id, awaitingAlly: !fromReady };
       return;
@@ -352,7 +395,7 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
       const updated = Object.assign({}, pd, { approvals, visibleTo: allM });
       if (allM.every(u => approvals[u])) {
         // Allow toMembers (or a solo lord) to leave any same-day live pact cleanly when accepting
-        const basePairs = leaveSameDayPacts(pd.toMembers, pd.fromMembers);
+        const basePairs = await leavePacts(pd.toMembers, pd.fromMembers);
         const curGraph = connectedGroups(rosterIds, basePairs);
         const curFrom = curGraph.groupOf(pd.createdBy);
         const curTo = curGraph.groupOf(pd.toMembers[0]);

@@ -37,7 +37,7 @@ function ordersFor(dayIndex, seat) {
   if (dayIndex >= 3 && rnd() < .6) { const ids = Object.keys(sim.get("MERCS")), m = ids[Math.floor(rnd() * ids.length)]; bids[m] = { gold: sim.get("MERCS")[m].min + 10 * seat, day }; }
   return JSON.parse(JSON.stringify({ cls: ["warrior", "mage", "archer", "shaman", "rogue"][seat % 5], ranks: g.ranks, picks: g.picks, triggers: g.triggers, gear: g.gear, defences: g.defences, stance: g.stance, prio: g.prio, rules: g.rules,
     pieces: g.pieces.filter(pc => !pc.merc), items: g.items, castleTier: g.castleTier, banner: { pat: "solid", c1: sim.get("SEAT_COLORS")[seat], c2: "#ecdcb4", em: "none" }, targets: others.filter(() => rnd() < .7), tmode: g.tmode, heading: g.heading,
-    offers, replies: Object.fromEntries(others.map(o => [o, rnd() < .6 ? "accept" : "refuse"])), terms: {}, bids, breaks: [], pbetray: rnd() < .3 ? { [others[0]]: "base" } : {}, blessing: g.blessing, ultArm: g.ultArm, formation: g.formation,
+    offers, replies: Object.fromEntries(others.map(o => [o, rnd() < .6 ? "accept" : "refuse"])), terms: {}, bids, pbetray: rnd() < .3 ? { [others[0]]: "base" } : {}, blessing: g.blessing, ultArm: g.ultArm, formation: g.formation,
     sealed: true, war: 1 }));
 }
 async function seedOrders(dayIndex) { // lords 3 and 6 skip some days (their last sealed orders carry forward); lord 8 never seals at all
