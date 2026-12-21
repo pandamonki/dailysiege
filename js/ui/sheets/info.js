@@ -413,7 +413,9 @@ function abilLines(k, r) {
 const PATCHES = [
   { v: "v1.50.2 · End-of-day builds", date: "2026-12-21", size: "small",
     small: [
-      "Scouting and reports now show each hero’s final level and items, including Rapier pickups and Santa gifts.",
+      "Scouting and reports show each hero’s final level and items. Rehearsals and missed turns include Santa gifts.",
+      "Rapier icons follow pickups and drops, even when you rewind.",
+      "Sell a wall from Defences or the map for 17 gold, or refund it for 35 gold on the day you build it.",
     ] },
   { v: "v1.50.1 · Reckless heroes", date: "2026-12-21", size: "small",
     small: [

@@ -81,14 +81,33 @@ test("both Rapier transfers affect standing orders, never a fresh inventory or a
     assert.deepEqual(plain(mine(battle).items), ["boots", "rapier"]);
     assert.deepEqual(plain(mine(battle, "b").items), pack);
   }
-  const state = { items: pack, gold: 0 }, pay = sim.get("payRapierTransfers");
-  pay(state, "b", rapiers);
+  const state = { items: pack, gold: 0 }, pay = sim.get("payBattleItems");
+  pay(state, "b", { rapiers });
   assert.deepEqual(plain(state.items), [...pack.slice(1), "rapier"]);
   assert.equal(state.gold, Math.floor(sim.get("itemCost")("boots") / 2));
   const swapped = { items: ["rapier", "boots"], gold: 0 };
-  pay(swapped, "a", [{ from: "a", to: "b" }, { from: "c", to: "a" }]);
+  pay(swapped, "a", { rapiers: [{ from: "a", to: "b" }, { from: "c", to: "a" }] });
   assert.deepEqual(plain(swapped.items), ["rapier", "boots"]);
   assert.equal(swapped.gold, 0);
+});
+
+test("missed days and rehearsals carry gifts once, leaving new seals and shared builds alone", () => {
+  const w = world(), a = w.players.a.plans, opts = { uid: "d", test: { mine: w.players.d.plans[D1] } };
+  a[D1].items = ["rapier", ...pack.slice(1)];
+  w.battles[D1] = { week: D1, gain: { a: 2 }, rapiers: [{ from: "a", to: "b" }], santaKill: { pid: "a", item: "thornmail" } };
+  const end = [...pack.slice(1), "thornmail"];
+  assert.deepEqual(plain(mine(build(w, D2, opts)).items), end);
+  assert.deepEqual(plain(mine(build(w, D2)).items), end);
+  w.battles[D2] = { week: D1, gain: { a: 2 }, santaKill: { pid: "a", item: "boots" } };
+  assert.deepEqual(plain(mine(build(w, D3)).items), end);
+  assert.equal(a[D1].items[0], "rapier");
+  a[D2] = { ...a[D1], items: ["herbs"] };
+  assert.deepEqual(plain(mine(build(w, D2)).items), ["herbs"]);
+  assert.deepEqual(plain(mine(build(w, D3)).items), ["herbs", "boots"]);
+  opts.test.sharedPlans = { a: a[D2] };
+  assert.deepEqual(plain(mine(build(w, D2, opts)).items), ["herbs"]);
+  a[D2].inventoryPending = [D1];
+  assert.deepEqual(plain(mine(build(w, D2)).items), ["herbs", "thornmail"]);
 });
 
 test("public builds settle Rapier transfers before gifts and retain the original replay inputs", () => {
@@ -110,6 +129,9 @@ test("public builds settle Rapier transfers before gifts and retain the original
   assert.deepEqual(battle, original);
   battle.santaKill.pid = "b"; // No room after the pickup. The gift pays gold instead.
   assert.deepEqual(plain(builds(battle)[1]), expected[1]);
+  const state = { items: pack, gold: 0 };
+  sim.get("payBattleItems")(state, "b", battle);
+  assert.equal(state.gold, Math.floor(sim.get("itemCost")("boots") / 2) + sim.get("itemCost")("thornmail"));
   battle.santaKill = { pid: "a", item: "jerkin" };
   assert.deepEqual(plain(builds(battle)[0].items), pack.slice(1));
 });

@@ -108,7 +108,7 @@ function wPactDays(W, dayKey) {
   return out;
 }
 const wFeudsBefore = (W, dayKey, week) => Array.from(new Set(Object.keys(W.battles).filter(k => k < dayKey && W.battles[k].week === week).flatMap(k => W.battles[k].feuds || [])));
-// A fresh seal already includes past transfers. Only apply battles since the
+// A fresh seal already includes past rewards. Only apply battles since the
 // inventory was saved. Bots rebuild from scratch, so they need the whole week.
 function wApplyDailyOrders(W, uid, plan, week, dayKey, sourceDay) {
   const carried = sourceDay !== dayKey;
@@ -121,8 +121,11 @@ function wApplyDailyOrders(W, uid, plan, week, dayKey, sourceDay) {
     if (b.week !== week || k >= dayKey) continue;
     if (plan.blessing && b.inputs && (b.inputs.plans || []).some(p => p.pid === uid && p.blessing)) plan.blessing = null;
     const pending = Array.isArray(plan.inventoryPending) && plan.inventoryPending.includes(k);
-    if ((W.players[uid].bot || k >= sourceDay || pending) && b.rapiers && b.rapiers.length) {
-      plan.items = settleRapierItems(plan.items, uid, b.rapiers).items;
+    if (W.players[uid].bot) {
+      // Bots buy a new kit daily. Only sword ownership follows them into the new kit.
+      if (b.rapiers?.length) plan.items = settleRapierItems(plan.items, uid, b.rapiers).items;
+    } else if ((k >= sourceDay || pending) && (b.rapiers?.length || b.santaKill?.pid === uid)) {
+      plan.items = settleBattleItems(plan.items, uid, b).items;
     }
   }
 }
@@ -208,6 +211,13 @@ function buildBattleInputs(W, dayKey, opts = {}) {
     // this battle's copy, keeping the orders and all earlier replays as they were.
     if (!p.bot && p.state?.banner) plan.banner = { ...(plan.banner || p.state.banner), ...wProfileTaunts(p.state.banner) };
     wApplyDailyOrders(W, p.uid, plan, week, dayKey, sourceDay);
+    // A rehearsal sees the bot's published kit, even when today's generated
+    // shopping list or yesterday's ranking would give it different equipment.
+    if (opts.test && p.bot && dayNo > 1) {
+      const prior = W.battles[addDays(dayKey, -1)];
+      const fought = prior?.inputs?.plans?.find(q => q.pid === p.uid);
+      if (fought) plan.items = settleBattleItems(fought.items, p.uid, prior).items;
+    }
     let champSeen = false; const unitSeen = new Set();
     let rawPieces = plan.pieces || [];
     if (rawPieces.length && typeof remapPiecesToCastle === "function") {

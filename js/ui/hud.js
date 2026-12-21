@@ -117,6 +117,7 @@ function renderHint() {
   else if (battlePending()) h.innerHTML = `The battle is being fought… results arrive within a few minutes.${window.DS && DS.isHost() ? ` <button data-act="dsresolve">Battle status</button>` : ""}`;
   else if (S.locked && autoStartOn()) h.textContent = autoStartNote(LIVE.config);
   else if (S.locked) h.innerHTML = isLive() ? `Orders sealed. The battle is fought at ${lockLabel(LIVE.config)}.` : "Orders sealed. The battle plays out at dusk.";
+  else if (WALL_BUILD?.sell) h.innerHTML = 'Tap a highlighted wall to sell it. <button data-act="wdone">Cancel</button>';
   else if (WALL_BUILD) h.innerHTML = `Building walls: tap a glowing tile (${WALL_COST}g each, ${S.walls.length} of ${wallLimit(ctNow())}) ${ctNow() < 3 ? `<button data-act="wturn">Turn ${WALL_BUILD.dir === "h" ? "│" : "─"}</button>` : ""} <button data-act="wdone">Done</button>`;
   else if (sel) h.innerHTML = `${placedAt(sel) ? "Move" : "Place"} <b>${esc(pieceName(sel))}</b> on a glowing tile <button data-act="cancel">Cancel</button>`;
   else h.innerHTML = "";

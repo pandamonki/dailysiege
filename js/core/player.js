@@ -84,32 +84,28 @@ function settleRapierItems(items, uid, transfers) {
   out.push("rapier");
   return { items: out, sold };
 }
-function payRapierTransfers(state, uid, transfers) {
-  const { items, sold } = settleRapierItems(state.items, uid, transfers);
-  state.items = items;
-  const refund = sold ? Math.floor(itemCost(sold) / 2) : 0;
-  state.gold += refund;
-  return refund;
-}
-function paySantaGift(state, item) {
-  const items = state.items || (state.items = []);
-  if (items.length < ITEM_SLOTS && !items.includes(item)) { items.push(item); return 0; }
-  const gold = itemCost(item);
-  state.gold += gold;
-  return gold;
-}
-// Settle swords first: losing one can make room for the gift.
-function payBattleItems(state, uid, battle) {
-  if (battle?.rapiers?.length) payRapierTransfers(state, uid, battle.rapiers);
+// Swords settle first. A lost sword can free a slot for Santa's gift.
+// Only the paying client needs prices. The server, rehearsals and reports
+// use the same inventory calculation without reading a device clock.
+function settleBattleItems(items, uid, battle) {
+  const result = settleRapierItems(items, uid, battle?.rapiers || []);
   const gift = battle?.santaKill;
-  if (gift && gift.pid === uid && ITEMS[gift.item]) paySantaGift(state, gift.item);
+  if (gift && gift.pid === uid && ITEMS[gift.item]) {
+    if (result.items.length < ITEM_SLOTS && !result.items.includes(gift.item)) result.items.push(gift.item);
+    else result.cashGift = gift.item;
+  }
+  return result;
 }
-// Reports and scouts use only the published battle. Keep the opening plan
-// intact for replays and never mix in purchases from the next planning day.
+function payBattleItems(state, uid, battle) {
+  const { items, sold, cashGift } = settleBattleItems(state.items, uid, battle);
+  state.items = items;
+  if (sold) state.gold += Math.floor(itemCost(sold) / 2);
+  if (cashGift) state.gold += itemCost(cashGift);
+}
+// Never mix purchases from the next planning day into a published build.
 function endOfDayBuild(plan, battle) {
-  const state = { items: (plan.items || []).slice(), gold: 0 };
-  payBattleItems(state, plan.pid, battle);
-  return { ...plan, items: state.items, level: (plan.level || 1) + (battle?.gain?.[plan.pid] || 0) };
+  const { items } = settleBattleItems(plan.items, plan.pid, battle);
+  return { ...plan, items, level: (plan.level || 1) + (battle?.gain?.[plan.pid] || 0) };
 }
 function endOfDayBuilds(battle) {
   return battle?.inputs?.plans?.map(plan => endOfDayBuild(plan, battle)) || null;

@@ -31,8 +31,12 @@ function draw(t) {
   if (!(mode === "replay" && replay)) drawCentreRing(t, null);
   if (mode === "replay" && replay) { drawReplay(t); drawSuddenOverlay(); drawLastAllyOverlay(); if (replay.reel) drawReel(); if (replay.cine) drawBetrayCine(replay.cine); if (festiveMapNow()) drawSnowfall(t); return; }
   const lift = sel;
-  if (WALL_BUILD && !lift) { const pulse = .25 + Math.sin(t * 5) * .12; // wall building: every tile a new fence could go on glows
-    zoneSet.forEach(k => { const [r, q] = k.split(",").map(Number); if (!wallFree(r, q, WALL_BUILD.dir, null)) return; ctx.fillStyle = `rgba(255,224,130,${pulse})`; ctx.fillRect(q * ts + 2, r * ts + 2, ts - 4, ts - 4); }); }
+  if (WALL_BUILD && !lift) { const pulse = .25 + Math.sin(t * 5) * .12; // Highlight eligible wall tiles.
+    zoneSet.forEach(k => { const [r, q] = k.split(",").map(Number);
+      if (WALL_BUILD.sell ? !findWall(S.place[k]) : !wallFree(r, q, WALL_BUILD.dir, null)) return;
+      ctx.fillStyle = `rgba(255,224,130,${pulse})`; ctx.fillRect(q * ts + 2, r * ts + 2, ts - 4, ts - 4);
+    });
+  }
   if (lift) {
     const pulse = .25 + Math.sin(t * 5) * .12;
     zoneSet.forEach(k => { const [r, q] = k.split(",").map(Number);
