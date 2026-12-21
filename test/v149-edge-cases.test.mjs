@@ -302,7 +302,7 @@ test("UI edge/negative: crestSVG handles null/array/unknown inputs, Armoury show
   assert.equal(out.f2Ok, true, "crestSVG handles colour array and torn left half");
   assert.equal(out.f3Ok, true, "crestSVG handles torn right half");
   assert.equal(out.castleHp, 750, "Fortress base HP is 750");
-  assert.equal(out.castleAtk, 50, "Castle base tower damage is 50");
+  assert.equal(out.castleAtk, 40, "Castle base tower damage is 40");
   assert.equal(out.castleRange, 4.5, "Castle base tower range is 4.5");
   assert.equal(out.rivalWallHp, 500, "Citadel rival Stone Wall HP is 500");
   assert.equal(out.rivalWallTitle, "Rival's Stone Wall");

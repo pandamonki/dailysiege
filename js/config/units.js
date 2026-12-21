@@ -10,7 +10,7 @@ const UNITS = {
   sniper:  { name: "Dwarven Sniper", cost: 300, hp: 272, atk: 48, note: "Slow, deadly shots from very far away. Great against light targets and heroes, poor against heavy armour." },
   ram:     { name: "Battering Ram", cost: 360, hp: 1500, atk: 125, note: "Pushes slowly at castles and ignores soldiers. Hits castles hard, taking about 5 seconds to bring down a tier 1 castle, then moves on to the next one. Very tough.", engine: true },
   cart:    { name: "Powder Cart", cost: 340, hp: 1500, atk: 0, note: "Rolls very slowly at a castle and blows up, enough to flatten a tier 1 castle. The blast hurts every soldier nearby, friend or foe, and also goes off if the cart is destroyed.", engine: true },
-  tower:   { name: "Archer Tower Lv1", cost: 150, hp: 540, atk: 38, note: "Stationary defender (max 2). Upgrades to Lv2, then Lv3: Archer, Fire, Bomb, Magic, or Sniper.", tower: true, noUpgrade: true },
+  tower:   { name: "Archer Tower Lv1", cost: 150, hp: 540, atk: 30, note: "Stationary defender (max 2). Upgrades to Lv2, then Lv3: Archer, Fire, Bomb, Magic, or Sniper.", tower: true, noUpgrade: true },
   catapult: { name: "Catapult", cost: 360, hp: 900, atk: 110, note: "Very slow. Sets up two tiles from a castle, then hurls boulders at it. Hits castles hard from a distance, but cannot fight soldiers, so guard it.", engine: true },
 };
 const UNIT_TIER = { tower: 1, footman: 1, bowman: 1, knight: 3, raider: 2, healer: 2, mage: 2, sniper: 3, ram: 3, cart: 3, catapult: 3 }; // castle tier that unlocks each soldier
@@ -100,12 +100,12 @@ const bodyOf = e => BODY[e.key] || [.3, 1.5];
 // Towers: each one you own is upgraded on its own. Archer Tower Lv1, then Lv2 (needs a Fortress), then one of five level 3 branches (needs a Citadel).
 // Each stage is a full unit entry so the battle, replays and sprites treat it like any other body; it just never moves.
 Object.assign(UNITS, {
-  tower2: { name: "Archer Tower Lv2", cost: 250, hp: 690, atk: 63, tower: true, noUpgrade: true, note: "Tougher, faster, and harder-hitting than Lv1. Upgrades at Lv3 into Archer, Fire, Bomb, Magic, or Sniper." },
-  towerA: { name: "Archer Tower Lv3", cost: 400, hp: 960, atk: 95, tower: true, noUpgrade: true, note: "The strongest plain arrow tower: tough, long reach and a quick, hard shot." },
-  towerB: { name: "Bomb Tower", cost: 400, hp: 840, atk: 95, tower: true, noUpgrade: true, note: "Lobs bombs that splash most of their damage on enemies next to the target. Ignores armour. Best against clumps." },
-  towerM: { name: "Magic Tower", cost: 400, hp: 720, atk: 95, tower: true, noUpgrade: true, note: "Fires magic bolts. Magic is good against light and heavy armour, but weak against castles and walls." },
-  towerF: { name: "Fire Tower", cost: 400, hp: 840, atk: 70, tower: true, noUpgrade: true, note: "Fires burning arrows. Weaker than an Archer Tower Lv3 against soldiers, but does four times the damage to siege engines: rams, catapults and powder carts. Build one to guard against siege." },
-  towerS: { name: "Sniper Tower", cost: 400, hp: 660, atk: 203, tower: true, noUpgrade: true, note: "Very long range, very high damage, slow shots. Great against light targets and heroes, poor against heavy armour." },
+  tower2: { name: "Archer Tower Lv2", cost: 250, hp: 690, atk: 50, tower: true, noUpgrade: true, note: "Tougher, faster, and harder-hitting than Lv1. Upgrades at Lv3 into Archer, Fire, Bomb, Magic, or Sniper." },
+  towerA: { name: "Archer Tower Lv3", cost: 400, hp: 960, atk: 76, tower: true, noUpgrade: true, note: "The strongest plain arrow tower: tough, long reach and a quick, hard shot." },
+  towerB: { name: "Bomb Tower", cost: 400, hp: 840, atk: 76, tower: true, noUpgrade: true, note: "Lobs bombs that splash most of their damage on enemies next to the target. Ignores armour. Best against clumps." },
+  towerM: { name: "Magic Tower", cost: 400, hp: 720, atk: 76, tower: true, noUpgrade: true, note: "Fires magic bolts. Magic is good against light and heavy armour, but weak against castles and walls." },
+  towerF: { name: "Fire Tower", cost: 400, hp: 840, atk: 56, tower: true, noUpgrade: true, note: "Fires burning arrows. Weaker than an Archer Tower Lv3 against soldiers, but does four times the damage to siege engines: rams, catapults and powder carts. Build one to guard against siege." },
+  towerS: { name: "Sniper Tower", cost: 400, hp: 660, atk: 162, tower: true, noUpgrade: true, note: "Very long range, very high damage, slow shots. Great against light targets and heroes, poor against heavy armour." },
 });
 Object.assign(UNIT_SIM, {
   tower2: { range: 3.5, as: 1.2, spd: 0, armor: .25, shot: "#c8d8ff" },

@@ -1010,8 +1010,8 @@ test("Fire Towers multiply damage against siege engines only", () => {
       return { first: UNITS[type].hp - x.frames[1].d[14], dealt: x.tel.ents[0].dealt };
     };
     return ["ram", "catapult", "cart", "knight"].map(shot);`);
-  assert.ok(r[0].dealt >= 680 - .001, `Fire Tower dealt ${r[0].dealt} to ram`);
-  assert.deepEqual(r.map(s => s.first), [227, 239, 252, 47]);
+  assert.ok(r[0].dealt >= 544.32 - .001, `Fire Tower dealt ${r[0].dealt} to ram`);
+  assert.deepEqual(r.map(s => s.first), [181, 192, 202, 38]);
 });
 
 test("Taunting Shout interrupts attacks and Spiked Bulwark reflects shielded melee damage", () => {
@@ -1308,11 +1308,11 @@ test("v1.49 balance stats: towers, castle HP/tower, soldiers, traps, walls, and 
       santaRapier,
     };`);
   assert.deepEqual(r.castles, [
-    { hp: 500, atk: 50, range: 4.5 },
-    { hp: 750, atk: 75, range: 4.5 },
-    { hp: 1000, atk: 100, range: 5.1 },
+    { hp: 500, atk: 40, range: 4.5 },
+    { hp: 750, atk: 60, range: 4.5 },
+    { hp: 1000, atk: 80, range: 5.1 },
   ]);
-  assert.deepEqual(r.tower, { hp: 540, atk: 38, range: 3.5, sAtk: 203, bRng: 3.3 });
+  assert.deepEqual(r.tower, { hp: 540, atk: 30, range: 3.5, sAtk: 162, bRng: 3.3 });
   assert.deepEqual(r.soldiers, { mage: 255, sniper: 272, healer: 300, raider: 368, knight: 630 });
   assert.deepEqual(r.ranges, { bowman: 2.3, healer: 2.1, mage: 2.3, sniper: 2.5, heroArcher: 2.75 });
   assert.deepEqual(r.traps, { spike: 300, blade: 180, bomb: 200 });
