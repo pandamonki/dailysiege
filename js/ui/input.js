@@ -13,6 +13,10 @@ function tapAt(clientX, clientY) {
   const rhit = near ? null : rivalNear(wx / ts, wy / ts, r, q);
   if (rhit) {
     sel = null;
+    if (rhit.rwall != null) {
+      const { rv, rwall } = rhit;
+      psel = { t: "rwall", id: rv.id, w: rwall }; render(); return;
+    }
     const { rv, ru } = rhit, same = psel && psel.t === "rival" && psel.id === rv.id && psel.u === ru;
     if (!same) { psel = { t: "rival", id: rv.id, u: ru }; render(); return; }
     if (ru != null && RARMY[ru] && RARMY[ru].champ && rivalHeroData(rv)) { sheet = { type: "rhero", id: rv.id, tab: "abilities" }; render(); return; }
@@ -45,16 +49,20 @@ function tapAt(clientX, clientY) {
 const ptrs = new Map(); let drag = null, pinch = null, moved = false;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 function pieceNear(tx, ty) { // the placed piece closest to a point (in tiles), measured from the middle of its sprite so a finger on the head still counts
+  const r = Math.floor(ty), c = Math.floor(tx), key = `${r},${c}`;
+  const exactWall = wallRefAt(r, c);
+  if (exactWall && (!S.place[key] || S.place[key] === exactWall)) return exactWall;
   let best = null, bd = Math.max(.62, 30 / (ts * cam.z));
-  Object.entries(S.place).forEach(([k, ref]) => { if (findWall(ref)) return; const [r, c] = k.split(",").map(Number), dd = Math.hypot(tx - (c + .5), ty - (r + .42)); if (dd < bd) { bd = dd; best = ref; } });
+  Object.entries(S.place).forEach(([k, ref]) => { if (findWall(ref)) return; const [pr, pc] = k.split(",").map(Number), dd = Math.hypot(tx - (pc + .5), ty - (pr + .42)); if (dd < bd) { bd = dd; best = ref; } });
   for (const trap of S.traps) if (isGroundTrap(trap) && trap.tile && !S.place[trap.tile]) {
-    const [r, c] = trap.tile.split(",").map(Number), dd = Math.hypot(tx - (c + .5), ty - (r + .55));
+    const [tr, tc] = trap.tile.split(",").map(Number), dd = Math.hypot(tx - (tc + .5), ty - (tr + .55));
     if (dd < bd) { bd = dd; best = trap.id; }
   }
-  const r = Math.floor(ty), c = Math.floor(tx), key = `${r},${c}`;
-  return best || wallRefAt(r, c) || S.place[key] || groundTrapAt(key)?.id || null;
+  return best || exactWall || S.place[key] || groundTrapAt(key)?.id || null;
 }
-function rivalNear(tx, ty, r, q) { // closest rival hero or soldier (sprite-centre hit-testing like pieceNear), or rival castle
+function rivalNear(tx, ty, r, q) { // closest rival hero or soldier (sprite-centre hit-testing like pieceNear), rival wall, or rival castle
+  const rwIdx = RWALLS.findIndex(w => wallTiles(w.r, w.c, w.dir).some(([a, b]) => a === r && b === q));
+  if (rwIdx >= 0) { const rv = RIVALS.find(x => x.id === RWALLS[rwIdx].rid); if (rv) return { rv, rwall: rwIdx }; }
   const bd0 = Math.max(.62, 30 / (ts * cam.z));
   if (seeArmies()) {
     let best = -1, bd = bd0;

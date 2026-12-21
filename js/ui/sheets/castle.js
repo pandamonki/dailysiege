@@ -78,22 +78,23 @@ function castleSheet() {
     body = `<div class="ugrid shopg trainl">${UNIT_UP_KEYS.map(k => { const lv = unitUpTier(S.unitUp, k), nd = lv < 2 ? unitUpDef(k, lv + 1) : null; return tile("upk", k, uk === k, spriteURL(k), UNITS[k].name, { pips: [lv, 2], lk: lv === 0 && ct < UNIT_TIER[k], price: nd && ct >= nd.tier ? nd.cost : null, tag: ownedCounts[k] ? ["d", `×${ownedCounts[k]}`] : null }); }).join("")}</div><div class="trainfoot">${det}${abar(bar)}</div>`; }
   if (tab === "deployment") body = deploymentTab();
   if (tab === "armoury") {
-    const slots = [["weapon", "Weapon", "⚔"], ["armour", "Armour", "⛨"], ["charm", "Charm", "✦"], ["walls", "Bastion", "▦"], ["tower", "Tower", "➶"]];
+    const slots = [["weapon", "Weapon", "⚔"], ["armour", "Armour", "⛨"], ["charm", "Charm", "✦"], ["walls", "Castle HP", "▦"], ["tower", "Castle Tower", "➶"]];
     const selG = sheet.gear || "weapon", isDef = selG === "walls" || selG === "tower";
     const list = isDef ? DEFENCES[selG] : GEAR[selG], tier = isDef ? S.defences[selG] : S.gear[selG], cur = tier ? list[tier - 1] : null, nx = list[tier];
     const need = nx ? UPGRADE_NEEDS[selG][tier] : 0, locked = nx && ct < need;
-    const effect = (k, tr) => { const g = { ...S.gear, [k]: tr };
-      if (!tr && k !== "weapon" && k !== "armour") return k === "walls" ? [["Castle HP", BAL.castleHp]] : k === "tower" ? [["Tower damage", 20], ["Tower range", "3 tiles"]] : [["Effect", "None yet"]];
+    const effect = (k, tr) => {
+      if (!tr && k !== "weapon" && k !== "armour") return k === "walls" ? [["Castle HP", Math.round(BAL.castleHp * CASTLE_TIERS[ct - 1].hp)]] : k === "tower" ? [["Castle tower dmg", BAL.castleAtk], ["Castle tower range", `${BAL.castleRange} tiles`]] : [["Effect", "None yet"]];
       if (k === "weapon") return [["Soldier attack", `+${15 * tr}%`], ...(tr >= 3 ? [["Lifesteal", "10% of health removed"]] : [])];
       if (k === "armour") return [["Soldier health", `+${15 * tr}%`], ...(tr >= 2 ? [["Damage taken", `−${[0, 0, 10, 20][tr]}%`]] : [])];
       if (k === "charm") return [["Hero move speed", "+15%"], ...(tr >= 2 ? [["Ability cooldowns", "20% shorter"]] : []), ...(tr >= 3 ? [["Revive", "Twice as fast, full health"]] : [])];
       if (k === "walls") return [["Castle HP", Math.round(BAL.castleHp * (1 + .25 * tr) * CASTLE_TIERS[ct - 1].hp)]];
-      return [["Tower damage", Math.round(20 * [1, 1.5, 2][tr])], ["Tower range", tr >= 2 ? "3.6 tiles" : "3 tiles"]]; };
+      return [["Castle tower dmg", Math.round(BAL.castleAtk * [1, 1.5, 2][tr])], ["Castle tower range", `${tr >= 2 ? BAL.castleRangeBallista : BAL.castleRange} tiles`]]; };
     const lines = L => L.map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join("");
     body = `<div class="abtiles five armoury-slots">${slots.map(([k, l, g]) => { const tt = (k === "walls" || k === "tower") ? S.defences[k] : S.gear[k], mx = (k === "walls" || k === "tower") ? 2 : 3;
       return `<button class="abt${selG === k ? " on" : ""}${tt ? "" : " off"}" data-act="gsel" data-v="${k}" aria-label="${l}"><img class="aico" alt="" src="${ART.gear[k]}"><span class="pips">${Array.from({ length: mx }, (_, i) => `<i class="pip${i < tt ? " on" : ""}"></i>`).join("")}</span><small>${l}</small></button>`; }).join("")}</div>
     <div class="abd">
-      <div class="spread"><b class="abn">${esc(cur ? cur.name : slots.find(x => x[0] === selG)[1])}</b><span class="muted">${isDef ? "Castle" : selG === "charm" ? "Hero" : "Soldiers"} · tier ${tier}/${list.length}</span></div>
+      <div class="spread"><b class="abn">${esc(cur ? cur.name : slots.find(x => x[0] === selG)[1])}</b><span class="muted">${isDef ? "Castle upgrade" : selG === "charm" ? "Hero" : "Soldiers"} · tier ${tier}/${list.length}</span></div>
+      ${isDef ? `<p class="muted" style="margin:2px 0 6px;font-size:.82rem">Upgrades your main castle keep (not placeable walls or towers).</p>` : ""}
       <div class="cmp"><div><span class="ilabel">Now</span>${lines(effect(selG, tier))}</div><div><span class="ilabel">${nx ? esc(nx.name) : "Next"}</span>${nx ? lines(effect(selG, tier + 1)) : `<p class="muted">Finest there is</p>`}</div></div>
     </div>
     ${nx ? abar(castleOffer(isDef ? "defend" : "gear", isDef ? "Build" : "Forge", `data-v="${selG}" ${dis(avail() < nx.cost || locked)}`,

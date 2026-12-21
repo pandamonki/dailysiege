@@ -172,10 +172,11 @@ function sting(kind) {
     else { [523, 659, 784, 1047].forEach((f, i) => note(f, i * .14, .5, "triangle", .35)); note(1319, .6, .9, "triangle", .35); for (let i = 0; i < 10; i++) note(300 + Math.random() * 600, .2 + Math.random() * .8, .12, "square", .05); }
   } catch (e) {}
 }
-// The betrayal cut-away (main replay and highlights): pauses the sim, cuts all cameras to the Traitor with the screen dimmed
-// except for a spotlight on them, plays the blade-backstab or detonator animation (including dying-hand press if killed with bombs
-// planted), displays the betrayal banner, cuts to each bombed base exploding (for base betrayals), then returns cam and resumes sim.
-const BETRAY_HOLD = 2.2, BETRAY_HERO_TAIL = .65, BETRAY_BASE_SLOW = .65;
+// The betrayal cut-away (main replay and highlights): pauses the sim, pans at default zoom to the primary Traitor hero first
+// for BETRAY_PRE_HOLD (2s) so the audience can take in the scene, then plays the blade-backstab or detonator animation,
+// displays the betrayal banner, pans to each bombed base exploding (for base betrayals), then returns cam and resumes sim.
+const BETRAY_PRE_HOLD = 2.0, BETRAY_ANIM_LEN = 2.2, BETRAY_HOLD = BETRAY_PRE_HOLD + BETRAY_ANIM_LEN, BETRAY_HERO_TAIL = .65, BETRAY_BASE_SLOW = .65;
+const betrayDefaultZoom = () => 1.7 * (typeof autoZoomMul === "function" ? autoZoomMul() : 1);
 function makeBetrayCine(h, R, silent) {
   if (!silent) sting("betray");
   const bmode = h.bmode || "base";
@@ -260,7 +261,7 @@ function tickBetrayCine(c, dt) { // returns true when the cut-away is over
     c.phase = "traitor";
     if (typeof replay !== "undefined" && replay) replay.time = h.t;
     const [tx, ty] = betrayTraitorPos(c);
-    if (typeof flyTo === "function" && typeof ts === "number") flyTo(tx * ts, (ty - .3) * ts, 2.45);
+    if (typeof flyTo === "function" && typeof ts === "number") flyTo(tx * ts, (ty - .3) * ts, betrayDefaultZoom());
     return false;
   }
   if (c.bmode === "hero") {
@@ -279,7 +280,7 @@ function tickBetrayCine(c, dt) { // returns true when the cut-away is over
     }
     c.baseIdx = bi;
     const b = c.bases[bi] || c.bases[0];
-    if (b && typeof flyTo === "function" && typeof ts === "number") flyTo(b.x * ts, (b.y - .3) * ts, 1.85);
+    if (b && typeof flyTo === "function" && typeof ts === "number") flyTo(b.x * ts, (b.y - .3) * ts, betrayDefaultZoom());
     return replay.time >= c.endT - .01;
   }
   return c.pt >= BETRAY_HOLD + 2.4;
@@ -290,19 +291,21 @@ function drawBetrayCine(c) {
   const sx = (tx * ts - cam.x) * cam.z, sy = ((ty - .25) * ts - cam.y) * cam.z;
   const u = ts * cam.z;
   ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  // 1. Dimmed screen with spotlight cutout on the Traitor
+  const animT = c.pt - BETRAY_PRE_HOLD;
+  // 1. Dimmed screen with spotlight cutout on the primary Traitor hero first (first 2s), then traitor+victim in hero mode
   let dimA = 0;
-  if (c.phase === "traitor") dimA = .74 * Math.min(1, c.pt / .22);
+  if (c.phase === "traitor") dimA = (animT < 0 ? .52 : .74) * Math.min(1, c.pt / .3);
   else if (c.phase === "fade") dimA = .74 * Math.max(0, 1 - (c.pt - BETRAY_HOLD) / BETRAY_HERO_TAIL);
   else if (c.phase === "bases") dimA = .74 * Math.max(0, 1 - (c.pt - BETRAY_HOLD) / .45);
   if (dimA > .01) {
     let spotX = sx, spotY = sy;
-    if (c.bmode === "hero") {
+    if (c.bmode === "hero" && animT >= 0) {
       const [vx, vy] = betrayVictimPos(c);
       const vsx = (vx * ts - cam.x) * cam.z, vsy = ((vy - .25) * ts - cam.y) * cam.z;
-      spotX = (sx + vsx) * .5; spotY = (sy + vsy) * .5;
+      const blend = Math.min(1, animT / .35);
+      spotX = sx + (vsx - sx) * .5 * blend; spotY = sy + (vsy - sy) * .5 * blend;
     }
-    const r0 = Math.max(42, u * (c.bmode === "hero" ? 1.35 : 1.05)), r1 = Math.max(120, u * 2.75);
+    const r0 = Math.max(46, u * (c.bmode === "hero" && animT >= 0 ? 1.55 : 1.25)), r1 = Math.max(130, u * 3.1);
     const g = ctx.createRadialGradient(spotX, spotY, r0 * .55, spotX, spotY, r1);
     g.addColorStop(0, "rgba(8,3,3,0)");
     g.addColorStop(.55, `rgba(10,3,3,${(dimA * .65).toFixed(3)})`);
@@ -312,9 +315,9 @@ function drawBetrayCine(c) {
     ctx.lineWidth = Math.max(2, 3 * s);
     ctx.beginPath(); ctx.arc(spotX, spotY, r0, 0, 7); ctx.stroke();
   }
-  // 2. Traitor betrayal animation (blade backstab OR detonator / dying-hand remote)
-  if (c.phase === "traitor" || (c.phase === "fade" && c.bmode === "hero")) {
-    const p = Math.min(1, c.pt / BETRAY_HOLD);
+  // 2. Traitor betrayal animation (starts after 2s scene-establish hold on the primary traitor hero)
+  if ((c.phase === "traitor" && animT >= 0) || (c.phase === "fade" && c.bmode === "hero")) {
+    const p = Math.min(1, Math.max(0, animT) / BETRAY_ANIM_LEN);
     if (c.bmode === "hero") {
       // Traitor stands behind the victim hero and speaks the taunt; then a sharp sudden red cut slices across the victim as 50% pure damage lands
       const [vx, vy] = betrayVictimPos(c);
@@ -390,11 +393,11 @@ function drawBetrayCine(c) {
       }
     }
   }
-  // 2b. Betrayal taunt speech bubble above the Traitor during the freeze
-  if ((c.phase === "traitor" || (c.phase === "fade" && c.bmode === "hero")) && c.taunt) {
-    const ta = Math.min(1, Math.max(0, (c.pt - .12) / .18));
+  // 2b. Betrayal taunt speech bubble above the Traitor (after the 2s scene hold)
+  if (((c.phase === "traitor" && animT >= 0) || (c.phase === "fade" && c.bmode === "hero")) && c.taunt) {
+    const ta = Math.min(1, Math.max(0, (animT - .12) / .18));
     if (ta > .01) {
-      const tpop = c.pt < .35 ? 1 + .18 * Math.max(0, 1 - (c.pt - .12) / .23) : 1;
+      const tpop = animT < .35 ? 1 + .18 * Math.max(0, 1 - (animT - .12) / .23) : 1;
       const fs = Math.max(13, Math.round(16 * s));
       ctx.save(); ctx.globalAlpha = ta;
       ctx.font = `700 ${fs}px ${serif}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -413,10 +416,10 @@ function drawBetrayCine(c) {
       ctx.restore();
     }
   }
-  // 3. Betrayal banner
-  const a = Math.min(1, c.pt / .15, (BETRAY_HOLD + 1.4 - c.pt) / .4);
+  // 3. Betrayal banner (appears after the 2s scene-establish hold)
+  const a = animT < 0 ? 0 : Math.min(1, animT / .15, (BETRAY_ANIM_LEN + 1.4 - animT) / .4);
   if (a > 0) {
-    const pop = c.pt < .3 ? 1 + .5 * (1 - c.pt / .3) ** 2 : 1, y = vh * .15, bh = (c.dying ? 110 : 96) * s;
+    const pop = animT < .3 ? 1 + .5 * (1 - animT / .3) ** 2 : 1, y = vh * .15, bh = (c.dying ? 110 : 96) * s;
     ctx.globalAlpha = a; ctx.fillStyle = "rgba(60,6,6,.9)"; ctx.fillRect(0, y - bh / 2, vw, bh); ctx.fillStyle = "#e0503f"; ctx.fillRect(0, y - bh / 2, vw, 4); ctx.fillRect(0, y + bh / 2 - 4, vw, 4);
     ctx.translate(vw / 2, y); ctx.scale(pop, pop); ctx.textBaseline = "middle"; ctx.textAlign = "center";
     ctx.font = `800 ${Math.round(34 * s)}px ${serif}`; ctx.lineWidth = 5; ctx.strokeStyle = "rgba(20,4,4,.9)";

@@ -1,6 +1,6 @@
-// Team crests: every alliance carries a shield cut into one slice per lord in that lord's colour, with a white animal head, an aged-gold rim
-// and a ring to hang it from. It sits above allied castles and heroes in the replay and heads each alliance on the muster screen. When
-// the alliance breaks, the crest cracks along the lines between lords and the pieces fall away.
+// Alliance flags: every alliance flies a coloured flag (using its prebattle team colour) with a white animal symbol on a wooden pole.
+// Used on the muster screen, council, allied castles, territory boundary flags, and above allied heroes. When the alliance breaks,
+// the flag tears in two and falls away.
 const CREST_ANIMALS = ["wolf", "eagle", "lion", "bear", "stag", "boar"];
 function allianceTitle(leaderName) {
   const clean = String(leaderName || "a lord").replace(/\s*\(Bot\)\s*$/i, "").trim();
@@ -21,44 +21,46 @@ const CREST_PATHS = {
   stag: "M12 22 7.5 16 8 11 12 9.5 16 11 16.5 16Z M8 11 4 8 3 3.5 M8 11 5.5 5 M8 11 9.5 4 M16 11 20 8 21 3.5 M16 11 18.5 5 M16 11 14.5 4",
   boar: crestPoly(crestMir([[12, 5.5], [14.5, 5.8], [17.5, 4], [19, 8.5], [20.5, 12.5], [20, 17], [16.5, 21], [12, 21.5]])) + crestPoly([[7.5, 11], [10.8, 12], [8.4, 13.2]]) + crestPoly([[16.5, 11], [13.2, 12], [15.6, 13.2]]) + crestPoly([[3.5, 16], [8, 18], [5.6, 20]]) + crestPoly([[20.5, 16], [16, 18], [18.4, 20]]) + crestPoly([[10.6, 17.4], [13.4, 17.4], [12, 19]]),
 };
-const CREST_SHIELD = "M-17 -20 H17 V3 C17 14 9 20 0 25 C-9 20 -17 14 -17 3 Z";
+const CREST_FLAG = "M-14 -19 L20 -16 C15 -10 15 -4 20 2 L-14 5 Z";
 let CREST_UID = 0;
-const crestWedge = (n, i) => { const pts = ["0 0"]; for (let s = 0; s <= 8; s++) { const a = -Math.PI / 2 + (i + s / 8) * 2 * Math.PI / n; pts.push((60 * Math.cos(a)).toFixed(1) + " " + (60 * Math.sin(a)).toFixed(1)); } return "M" + pts.join("L") + "Z"; };
+const crestColOf = colOrCols => (Array.isArray(colOrCols) ? (colOrCols[0] || "#3f9d58") : (colOrCols || "#3f9d58"));
 // which animal an alliance carries: from its members, the same on every phone, and different from the other alliances in the battle
 function crestAnimals(groups) {
   const used = new Set(), hash = s => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
   groups.slice().sort((a, b) => (a.ids.slice().sort().join() < b.ids.slice().sort().join() ? -1 : 1)).forEach(g => { let k = hash(g.ids.slice().sort().join("|")) % CREST_ANIMALS.length, tries = 0; while (used.has(k) && tries++ < CREST_ANIMALS.length) k = (k + 1) % CREST_ANIMALS.length; used.add(k); g.animal = CREST_ANIMALS[k]; });
   return groups;
 }
-// the crest as an SVG string (inline in the muster screen, or as an image on the map). only: a single slice, for the pieces of a breaking crest.
-function crestSVG(cols, animal, px, only, inline) {
-  const id = "cr" + (++CREST_UID), n = cols.length, cut = only != null && n > 1, k = 20 / 24, st = animal === "stag";
-  const slices = cols.map((c, i) => `<path d="${n === 1 ? "M-60 -60H60V60H-60Z" : crestWedge(n, i)}" fill="${c}" clip-path="url(#${id}s)"/>`).join("");
-  return `<svg ${inline ? 'class="crest" ' : ""}xmlns="http://www.w3.org/2000/svg" width="${px}" height="${Math.round(px * 1.2)}" viewBox="-22 -29 44 56"${inline ? ' aria-hidden="true"' : ""}>
-    <defs><clipPath id="${id}s"><path d="${CREST_SHIELD}"/></clipPath>${cut ? `<clipPath id="${id}w"><path d="${crestWedge(n, only)}"/></clipPath>` : ""}
-      <linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1e2a8"/><stop offset=".45" stop-color="#9b7a30"/><stop offset=".7" stop-color="#e6d391"/><stop offset="1" stop-color="#6b5424"/></linearGradient></defs>
-    <g${cut ? ` clip-path="url(#${id}w)"` : ""}><circle cx="0" cy="-25" r="3.1" fill="none" stroke="url(#${id}g)" stroke-width="1.6"/>
-    <path d="${CREST_SHIELD}" fill="#1e140c"/>${slices}
-    <path d="${CREST_SHIELD}" fill="none" stroke="url(#${id}g)" stroke-width="3.2" stroke-linejoin="round"/><path d="${CREST_SHIELD}" fill="none" stroke="rgba(30,20,8,.55)" stroke-width=".7" transform="scale(.84)"/>
-    <circle cy="1" r="12" fill="rgba(18,10,4,.42)"/><g transform="translate(${-12 * k} ${-12 * k + 1}) scale(${k})" fill="${st ? "none" : "#fff"}" fill-rule="evenodd" stroke="${st ? "#fff" : "#1e140c"}" stroke-width="${st ? 1.8 : .5}" stroke-linejoin="round" stroke-linecap="round"><path d="${CREST_PATHS[animal] || CREST_PATHS.wolf}"/></g></g></svg>`;
+// The alliance flag as an SVG string (inline in muster/council, or as an image on the map). only: 0 or 1 for the two torn halves when breaking.
+function crestSVG(colOrCols, animal, px, only, inline) {
+  const id = "cr" + (++CREST_UID), col = crestColOf(colOrCols), cut = only != null, k = 16 / 24, st = animal === "stag";
+  const halfClip = only === 0 ? "M-24 -28 H2 V26 H-24 Z" : "M2 -28 H26 V26 H2 Z";
+  return `<svg ${inline ? 'class="crest" ' : ""}xmlns="http://www.w3.org/2000/svg" width="${px}" height="${Math.round(px * 1.15)}" viewBox="-22 -26 46 52"${inline ? ' aria-hidden="true"' : ""}>
+    <defs>${cut ? `<clipPath id="${id}w"><path d="${halfClip}"/></clipPath>` : ""}</defs>
+    <g${cut ? ` clip-path="url(#${id}w)"` : ""}>
+      <rect x="-17" y="-21" width="3.4" height="44" rx="1.4" fill="#5a391c" stroke="#1e140c" stroke-width="1.1"/>
+      <circle cx="-15.3" cy="-22" r="2.6" fill="#e6c46a" stroke="#1e140c" stroke-width="1"/>
+      <path d="${CREST_FLAG}" fill="${col}" stroke="#1e140c" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="${CREST_FLAG}" fill="none" stroke="rgba(255,255,255,.32)" stroke-width="1" transform="translate(0 1) scale(.92)"/>
+      <g transform="translate(${1 - 12 * k} ${-7 - 12 * k}) scale(${k})" fill="${st ? "none" : "#fff"}" fill-rule="evenodd" stroke="${st ? "#fff" : "#1e140c"}" stroke-width="${st ? 1.8 : .6}" stroke-linejoin="round" stroke-linecap="round"><path d="${CREST_PATHS[animal] || CREST_PATHS.wolf}"/></g>
+    </g></svg>`;
 }
 // map drawing: the SVG becomes an image once and is reused
 const CREST_IMGS = new Map();
-function crestImage(cols, animal, only) {
-  const key = cols.join("") + animal + (only == null ? "" : "#" + only); let img = CREST_IMGS.get(key);
-  if (!img) { img = new Image(); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(crestSVG(cols, animal, 96, only, false)); CREST_IMGS.set(key, img); }
+function crestImage(colOrCols, animal, only) {
+  const col = crestColOf(colOrCols), key = col + "|" + animal + (only == null ? "" : "#" + only); let img = CREST_IMGS.get(key);
+  if (!img) { img = new Image(); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(crestSVG(col, animal, 96, only, false)); CREST_IMGS.set(key, img); }
   return img.complete && img.naturalWidth ? img : null;
 }
-// a whole crest centred on (cx, cy), w wide
-function drawCrest(c, cols, animal, cx, cy, w) { const img = crestImage(cols, animal); if (!img) return; c.drawImage(img, cx - w / 2, cy - w * .6, w, w * 1.2); }
-// the crest breaking: age seconds since the betrayal. Cracks run along the lines between lords, it shudders, then each slice falls away.
+// a whole alliance flag centred on (cx, cy), w wide
+function drawCrest(c, colOrCols, animal, cx, cy, w) { const img = crestImage(colOrCols, animal); if (!img) return; c.drawImage(img, cx - w / 2, cy - w * .58, w, w * 1.15); }
+// the alliance flag tearing in two: age seconds since the betrayal
 const CREST_BREAK_SECS = 1.7;
-function drawCrestBreak(c, cols, animal, cx, cy, w, age) {
-  const n = cols.length; if (age < 0 || age > CREST_BREAK_SECS) return; const h = w * 1.2, u = w / 44, k = Math.min(1, Math.max(0, (age - .3) / (CREST_BREAK_SECS - .3)));
-  for (let i = 0; i < n; i++) { const img = crestImage(cols, animal, i); if (!img) continue; const a = -Math.PI / 2 + (i + .5) * 2 * Math.PI / n, e = k * k;
-    c.save(); c.globalAlpha = 1 - Math.max(0, (k - .55) / .45); c.translate(cx + Math.cos(a) * w * .55 * e + (age < .3 ? Math.sin(age * 90) * w * .015 : 0), cy + Math.sin(a) * w * .3 * e + h * 1.1 * e); c.rotate((Math.cos(a) >= 0 ? 1 : -1) * (.4 + i * .15) * e);
+function drawCrestBreak(c, colOrCols, animal, cx, cy, w, age) {
+  if (age < 0 || age > CREST_BREAK_SECS) return; const h = w * 1.15, k = Math.min(1, Math.max(0, (age - .3) / (CREST_BREAK_SECS - .3))), e = k * k;
+  for (let i = 0; i < 2; i++) { const img = crestImage(colOrCols, animal, i); if (!img) continue; const dir = i === 0 ? -1 : 1;
+    c.save(); c.globalAlpha = 1 - Math.max(0, (k - .55) / .45); c.translate(cx + dir * w * .45 * e + (age < .3 ? Math.sin(age * 90) * w * .015 : 0), cy + h * 1.05 * e); c.rotate(dir * .55 * e);
     c.drawImage(img, -w / 2, -h / 2, w, h); c.restore(); }
-  if (age < .75) { c.save(); c.globalAlpha = Math.min(1, age / .12) * Math.max(0, 1 - Math.max(0, age - .45) / .3); c.strokeStyle = "#fff4d6"; c.lineWidth = Math.max(1, w * .035); c.lineCap = "round"; c.lineJoin = "round"; c.beginPath();
-    for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / n, ux = Math.cos(a), uy = Math.sin(a); c.moveTo(cx, cy + u); for (let s = 1; s <= 6; s++) { const j = (s % 2 ? 1.6 : -1.6) * (s < 6 ? 1 : 0); c.lineTo(cx + (ux * s * 4 - uy * j) * u, cy + (1 + uy * s * 4 + ux * j) * u); } }
+  if (age < .75) { c.save(); c.globalAlpha = Math.min(1, age / .12) * Math.max(0, 1 - Math.max(0, age - .45) / .3); c.strokeStyle = "#fff4d6"; c.lineWidth = Math.max(1, w * .04); c.lineCap = "round"; c.beginPath();
+    c.moveTo(cx, cy - h * .38); for (let s = 1; s <= 5; s++) c.lineTo(cx + (s % 2 ? 1 : -1) * w * .06, cy - h * .38 + s * h * .14);
     c.stroke(); c.restore(); }
 }

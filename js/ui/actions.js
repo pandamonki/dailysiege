@@ -422,19 +422,19 @@ const A = {
     if (sheet && sheet.betStake) delete sheet.betStake[v];
     toast("Wager cleared.");
   },
-  mbid: (v, k) => { ensureDip(); const m = MERCS[k]; if (!m || mercWait(k) || (mercV2Now() && !mercToday().open.includes(k))) return; const b = S.bids[k] && S.bids[k].day === planDayKey() ? S.bids[k].gold : 0, step = 10;
+  mbid: (v, k) => { ensureDip(); const m = MERCS[k]; if (!m || mercWait(k) || (mercV2Now() && !mercToday().open.includes(k))) return; const b = S.bids[k] && S.bids[k].day === planDayKey() ? S.bids[k].gold : 0, step = MERC_BID_STEP;
     const lo = mercMin(k, mercV2Now()), next = +v > 0 ? (b ? b + step : lo) : (b - step < lo ? 0 : b - step);
     const moved = next && mercV2Now() ? myBids().filter(([id]) => id !== k) : [], freed = moved.reduce((a, [, x]) => a + x.gold, 0); // one group a day: a new bid replaces the old one
     if (next - b > avail() + freed) { toast("Not enough gold."); return; }
-    if (moved.length) { moved.forEach(([id]) => delete S.bids[id]); toast(`Bid moved to the ${m.name}: one group a day.`); }
+    if (moved.length) { moved.forEach(([id]) => delete S.bids[id]); toast(`Max bid moved to the ${m.name}: one group a day.`); }
     if (next) S.bids[k] = { gold: next, day: planDayKey() }; else delete S.bids[k]; },
-  // headliner camp: + and - change the amount you are about to bid (from the group's minimum), and nothing is bid until you press the bid button
-  mstep: (v, k) => { if (!sheet || sheet.type !== "camp" || !MERCS[k]) return; const lo = mercMin(k, mercV2Now()), cur = mercDraft(k), next = Math.max(lo, cur + 10 * Math.sign(+v)), room = avail() + bidsReserved();
+  // headliner camp: + and - change your max bid (in MERC_BID_STEP steps from the group's minimum); reserved upfront until the auction resolves
+  mstep: (v, k) => { if (!sheet || sheet.type !== "camp" || !MERCS[k]) return; const lo = mercMin(k, mercV2Now()), cur = mercDraft(k), next = Math.max(lo, cur + MERC_BID_STEP * Math.sign(+v)), room = avail() + bidsReserved();
     if (next > cur && next > room) { toast("Not enough gold."); return; } (sheet.bidDraft || (sheet.bidDraft = {}))[k] = next; },
   msubmit: (_, k) => { ensureDip(); const m = MERCS[k]; if (!m || mercWait(k) || (mercV2Now() && !mercToday().open.includes(k))) return; const amt = mercDraft(k), b = S.bids[k] && S.bids[k].day === planDayKey() ? S.bids[k].gold : 0;
     const moved = myBids().filter(([id]) => id !== k), freed = moved.reduce((a, [, x]) => a + x.gold, 0);
     if (amt - b > avail() + freed) { toast("Not enough gold."); return; }
-    if (moved.length) { moved.forEach(([id]) => delete S.bids[id]); toast(`Bid moved to the ${m.name}: one group a day.`); } else toast(b ? `Bid changed to ${amt}g.` : `Bid of ${amt}g placed.`);
+    if (moved.length) { moved.forEach(([id]) => delete S.bids[id]); toast(`Max bid moved to the ${m.name}: one group a day.`); } else toast(b ? `Max bid changed to ${amt}g.` : `Max bid of ${amt}g set aside.`);
     S.bids[k] = { gold: amt, day: planDayKey() }; },
   mpick: v => { if (sheet && sheet.type === "camp" && MERCS[v]) sheet.pick = v; },
   mclear: (_, k) => { ensureDip(); delete S.bids[k]; if (sheet && sheet.bidDraft) delete sheet.bidDraft[k]; },

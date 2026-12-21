@@ -30,7 +30,7 @@ function introData(plans, persist, bets, names, final) {
   const wagers = typeof publicBetsList === "function" ? publicBetsList(betsByPid, ranksByPid, plans.map(pl => pl.pid)) : [];
   const rapiers = plans.filter(pl => (pl.items || []).includes("rapier")).map(pl => pl.pid);
   return { cards: ordered.map(pl => ({ pid: pl.pid, bloc: grp[fnd(pl.pid)].length > 1 ? fnd(pl.pid) : null, name: names[pid(pl)] || pl.name, color: pl.color, cls: pl.cls, level: pl.level, banner: pl.banner, tier: pl.castleTier || 1, me: !!pl.me })), fresh, kept, broken,
-    mercs: plans.flatMap(pl => (pl.pieces || []).filter(pc => pc.merc && pc.bid > 0).map(pc => ({ pid: pl.pid, id: pc.merc, gold: pc.bid }))), auction: Object.entries(plans.mercs || {}).filter(([id]) => MERCS[id]).map(([id, h]) => ({ id, winner: h.pid, gold: h.gold, bids: (h.all && h.all.length ? h.all : [{ pid: h.pid, gold: h.gold }]).slice().sort((a, b) => a.gold - b.gold) })), bets: (bets || []).map(h => ({ pid: h.pid, other: h.other })), wagers, final: !!final, fin2, names, rapiers };
+    mercs: plans.flatMap(pl => (pl.pieces || []).filter(pc => pc.merc && pc.bid > 0).map(pc => ({ pid: pl.pid, id: pc.merc, gold: pc.bid }))), auction: Object.entries(plans.mercs || {}).filter(([id]) => MERCS[id]).map(([id, h]) => ({ id, winner: h.pid, gold: h.gold, maxBid: h.maxBid ?? h.gold, min: h.min ?? MERCS[id].min, bids: (h.all && h.all.length ? h.all : [{ pid: h.pid, gold: h.gold }]).slice() })), bets: (bets || []).map(h => ({ pid: h.pid, other: h.other })), wagers, final: !!final, fin2, names, rapiers };
   function pid(pl) { return pl.pid; }
 }
 
@@ -74,7 +74,7 @@ function showIntro(it, done) {
   let ci = 0; const cardHTML = c => `<div class="icard${c.me ? " me" : ""}" data-pid="${c.pid}" style="--c:${c.color};--i:${ci++}"><img class="bn" alt="" src="${bannerURL(c.banner, c.color, 34, 46)}"><div class="tx"><b><span class="nmx">${esc(c.name)}</span>${raps.includes(c.pid) ? RAPIER_ICON : ""}${typeof lordTagsHTML === "function" ? lordTagsHTML(c.pid) : ""}</b><small>${esc(clsName(c.cls))} · Lv ${c.level}</small></div><div class="hw"><img class="hr" alt="" src="${spriteURL("c-" + c.cls, c.color)}"></div>${traitors.has(c.pid) ? `<span class="tag">TRAITOR</span>` : ""}</div>`;
   const side = (title, note, col, list, crest) => `<div class="iside" style="--sc:${col}"><div class="ihd">${crest || ""}<b>${title}</b><small>${note}</small></div><div class="ibody">${list.map(cardHTML).join("")}${list.length % 2 ? `<div class="iempty" aria-hidden="true"></div>` : ""}</div></div>`;
   const sideHTML = groups.map(g => { const own = pairsNow.filter(k => k.split("|").every(x => g.ids.includes(x))), nf = own.filter(k => it.fresh.includes(k)).length, age = nf === own.length ? "new today" : nf ? "grew today" : "held from yesterday", first = card(g.ids[0]);
-    return side(esc(allianceTitle(first ? first.name : "a lord")), `${g.ids.includes(meId) ? "Your alliance · " : ""}${g.ids.length} lords · ${age}`, g.col, g.ids.map(card).filter(Boolean), crestSVG(g.ids.map(x => (card(x) || {}).color || "#888"), g.animal, 26, null, true)); });
+    return side(esc(allianceTitle(first ? first.name : "a lord")), `${g.ids.includes(meId) ? "Your alliance · " : ""}${g.ids.length} lords · ${age}`, g.col, g.ids.map(card).filter(Boolean), crestSVG(g.col, g.animal, 28, null, true)); });
   const lone = it.cards.filter(c => !inGroup.has(c.pid)), wolf = groups.length && lone.length === 1;
   if (lone.length) sideHTML.push(side(wolf ? "Lone wolf" : "Lone lords", wolf ? `alone against ${inGroup.size} allied lords` : `${lone.length} lord${lone.length === 1 ? "" : "s"} · every one for themselves`, "#7a6338", lone));
   const sides = sideHTML.join(`<div class="ivs">VS</div>`), mine = groups.find(g => g.ids.includes(meId));
@@ -118,19 +118,62 @@ function marchMercs(el, grid, m) {
   run.onfinish = end; run.oncancel = end;
   return 650 + ms;
 }
-// the mercenary auction: each camp group in turn, every sealed bid revealed lowest to highest, then awarded to the winner
+// Ascending proxy auction: shows minimum bid and all players in, then raises in pass-throughs until players drop out and the winner takes the band at the final price.
 function runAuction(el, it, nm, card, fly) {
   const box = el.querySelector("#auc"); if (!box || !(it.auction || []).length) return;
   const live = () => el.isConnected, wait = ms => new Promise(r => setTimeout(r, ms)), chip = id => { const c = card(id); return `<i class="dot" style="background:${c ? c.color : "#999"}"></i>`; };
+  const step = typeof MERC_BID_STEP === "number" ? MERC_BID_STEP : 25;
   (async () => {
     await wait(1400);
-    for (const a of it.auction) { if (!live()) return; const mm = MERCS[a.id], sprites = [...new Set(mm.units)].map(t => `<img alt="" src="${spriteURL(t)}">`).join("");
-      box.classList.remove("out"); box.classList.add("show"); box.innerHTML = `<div class="ahead"><div class="asp">${sprites}</div><div><b>${esc(mm.name)}</b><small>${a.bids.length > 1 ? a.bids.length + " sealed bids" : "A single bid"} · opens at ${mm.min}g</small></div></div><ul class="abids"></ul><div class="asold"></div>`;
-      const ul = box.querySelector(".abids"); await wait(700);
-      for (let i = 0; i < a.bids.length; i++) { if (!live()) return; const b = a.bids[i], top = i === a.bids.length - 1;
-        ul.insertAdjacentHTML("beforeend", `<li class="${top ? "top" : ""}">${chip(b.pid)}<span>${nm(b.pid)}</span><em>${b.gold}g</em></li>`); await wait(top ? 900 : 650); }
-      if (!live()) return; box.querySelector(".asold").innerHTML = `⚔ <b>${nm(a.winner)}</b> wins the ${esc(mm.name)} for ${a.gold} gold`; box.classList.add("sold");
-      ul.querySelector("li.top").classList.add("won"); const march = fly({ pid: a.winner, id: a.id }) || 0; await wait(1000); box.classList.add("out"); await wait(450); box.classList.remove("sold", "show"); await wait(Math.max(0, march - 1450) + 300); }
+    for (const a of it.auction) {
+      if (!live()) return;
+      const mm = MERCS[a.id], sprites = [...new Set(mm.units)].map(t => `<img alt="" src="${spriteURL(t)}">`).join("");
+      const min = a.min ?? mm.min, finalPrice = a.gold, bidders = a.bids.slice();
+      box.classList.remove("out"); box.classList.add("show");
+      box.innerHTML = `<div class="ahead"><div class="asp">${sprites}</div><div><b>${esc(mm.name)}</b><small>Min ${min}g · ${bidders.length} ${bidders.length > 1 ? "bidders in" : "bidder in"} · <span class="auc-cur">Bid: ${min}g</span></small></div></div><ul class="abids"></ul><div class="asold"></div>`;
+      const ul = box.querySelector(".abids"), curEl = box.querySelector(".auc-cur");
+      bidders.forEach(b => ul.insertAdjacentHTML("beforeend", `<li data-pid="${b.pid}">${chip(b.pid)}<span>${nm(b.pid)}</span><em>In · ${min}g</em></li>`));
+      await wait(850);
+      if (bidders.length > 1 && finalPrice > min) {
+        // Build ascending price steps that hit dropout points and finalPrice cleanly
+        const levels = [];
+        let cur = min;
+        while (cur < finalPrice) {
+          const nextDrops = bidders.filter(b => b.gold >= cur && b.gold < finalPrice).map(b => b.gold + step);
+          const nextStop = Math.min(finalPrice, ...nextDrops);
+          const diff = nextStop - cur;
+          const jump = diff > step * 5 ? Math.ceil(diff / 5 / step) * step : step;
+          cur = Math.min(nextStop, cur + jump);
+          if (!levels.length || levels[levels.length - 1] !== cur) levels.push(cur);
+        }
+        for (const price of levels) {
+          if (!live()) return;
+          curEl.textContent = `Bid: ${price}g`;
+          let dropped = false;
+          bidders.forEach(b => {
+            const li = ul.querySelector(`li[data-pid="${b.pid}"]`); if (!li || li.classList.contains("dropped")) return;
+            if (b.gold < price) {
+              dropped = true; li.classList.add("dropped");
+              li.querySelector("em").textContent = `Out (max ${b.gold}g)`;
+            } else {
+              li.querySelector("em").textContent = `In · ${price}g`;
+            }
+          });
+          await wait(dropped ? 750 : 480);
+        }
+      }
+      if (!live()) return;
+      curEl.textContent = `Sold: ${finalPrice}g`;
+      bidders.forEach(b => {
+        const li = ul.querySelector(`li[data-pid="${b.pid}"]`); if (!li) return;
+        if (b.pid === a.winner) { li.classList.remove("dropped"); li.classList.add("top", "won"); li.querySelector("em").textContent = `Wins · ${finalPrice}g`; }
+        else if (!li.classList.contains("dropped")) { li.classList.add("dropped"); li.querySelector("em").textContent = `Out (max ${b.gold}g)`; }
+      });
+      const ret = Math.max(0, (a.maxBid ?? finalPrice) - finalPrice);
+      box.querySelector(".asold").innerHTML = `⚔ <b>${nm(a.winner)}</b> wins the ${esc(mm.name)} for ${finalPrice}g${ret ? ` (${ret}g returned)` : ""}`;
+      box.classList.add("sold");
+      const march = fly({ pid: a.winner, id: a.id }) || 0; await wait(1000); box.classList.add("out"); await wait(450); box.classList.remove("sold", "show"); await wait(Math.max(0, march - 1450) + 300);
+    }
     box.remove();
   })();
 }

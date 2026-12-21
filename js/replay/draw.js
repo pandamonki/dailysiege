@@ -361,10 +361,14 @@ function crestBreakTimes(R) {
     base.forEach(pid => { if (out[pid] == null && !has(pid)) out[pid] = h.t; }); });
   return out;
 }
+function teamFlagFor(R, pid, time) {
+  const g = replayTeams(R).find(q => q.ids.includes(pid)); if (!g) return null;
+  const tb = (replay.crestBreak || (replay.crestBreak = crestBreakTimes(R)))[pid];
+  return { col: g.col, animal: g.animal, broken: tb != null && time >= tb, age: tb != null ? time - tb : -1 };
+}
 function drawTeamCrest(R, pid, cx, cy, w, time) {
-  const g = replayTeams(R).find(q => q.ids.includes(pid)); if (!g) return;
-  const tb = (replay.crestBreak || (replay.crestBreak = crestBreakTimes(R)))[pid], cols = g.ids.map(x => R.colors[x] || "#888");
-  if (tb == null || time < tb) drawCrest(ctx, cols, g.animal, cx, cy, w); else drawCrestBreak(ctx, cols, g.animal, cx, cy, w, time - tb);
+  const tf = teamFlagFor(R, pid, time); if (!tf) return;
+  if (!tf.broken) drawCrest(ctx, tf.col, tf.animal, cx, cy, w); else drawCrestBreak(ctx, tf.col, tf.animal, cx, cy, w, tf.age);
 }
 // Rubble breaks the spans but still marks where the wall was built. Rebuild
 // both sets from this frame so rewinding also undoes any hero barricades.
@@ -434,13 +438,16 @@ function drawReplay(t) {
       if (k === bc.vi) {
         x = bvx; y = bvy;
         const preHp = bcPre && bcPre.d && bcPre.d.length > b + 2 ? Math.max(hp, bcPre.d[b + 2]) : hp;
-        hp = bc.pt >= BETRAY_HOLD * .64 ? Math.max(0, Math.min(preHp, preHp - maxhp * .5)) : preHp;
+        hp = bc.pt >= BETRAY_PRE_HOLD + BETRAY_ANIM_LEN * .64 ? Math.max(0, Math.min(preHp, preHp - maxhp * .5)) : preHp;
       }
     }
     const color = R.colors[m.pid] || (m.pid === "neutral" ? "#d62828" : "#888888"), frac = hp / maxhp, fr = friendly(m.pid);
     if (m.kind === "castle") { if (replay.sel === k) items.push([m.tile[0] - .01, () => { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .08; ctx.strokeRect(m.tile[1] * ts + 2, m.tile[0] * ts - ts * .3, ts - 4, ts * 1.25); }]);
-      items.push([m.tile[0], () => { drawCastle(m.tile[0], m.tile[1], color, t, R.names[m.pid], null, { frac, dead: fl & 1, friendly: fr, waves: wv ? waveStatus(wv, m.pid, frac, time) : null }, m.banner, m.ctier, typeof lordBadges === "function" ? lordBadges(m.pid) : null);
-        if (!(fl & 1)) drawTeamCrest(R, m.pid, (m.tile[1] + .5) * ts, (m.tile[0] + .88) * ts - ts * 2.1, ts * .8, time); }]); return; }
+      items.push([m.tile[0], () => {
+        const tf = teamFlagFor(R, m.pid, time), af = tf && !tf.broken ? tf : null;
+        drawCastle(m.tile[0], m.tile[1], color, t, R.names[m.pid], null, { frac, dead: fl & 1, friendly: fr, waves: wv ? waveStatus(wv, m.pid, frac, time) : null }, m.banner, m.ctier, null, typeof lordBadges === "function" ? lordBadges(m.pid) : null, af);
+        if (!(fl & 1) && tf && tf.broken) drawCrestBreak(ctx, tf.col, tf.animal, (m.tile[1] + .5) * ts, (m.tile[0] + .88) * ts - ts * 1.35, ts * .62, tf.age);
+      }]); return; }
     { atkIndex(); const dv = lastDie(k, time); const dead = (fl & 1) || (dv && f1.d.length > b + 3 && (f1.d[b + 3] & 1));
       if (dead) { if (dv && time - dv.t < deathLen(m)) items.push([dv.y - .4 + .3, () => drawDeath(m, k, color, dv, time - dv.t, t)]); return; } }
     if (m.gt) drawGroundingField(x * ts, y * ts, pulses.get(k) || 0, time - m.born, k);

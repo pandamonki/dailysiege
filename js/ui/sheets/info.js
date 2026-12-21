@@ -414,6 +414,24 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.49 · Proxy Mercenary Auctions, Stronger Defences & Alliance Flags", date: "2026-12-21", size: "large",
+    sections: [
+      ["Mercenaries & proxy auctions", [
+        "All mercenary units gained +300 HP and minimum bids dropped to 25%.",
+        "Replaced sealed-price bidding with ascending proxy bidding: reserve your max bid upfront, watch bidders drop out in passes, and pay only 25g above the second-highest bid (or the minimum if uncontested) with the rest returned.",
+      ]],
+      ["Combat, towers, castles & soldiers", [
+        "Castles now scale to 500 / 1,000 / 1,500 base HP by tier. All placeable towers got 2x damage, +1.5 range, and +100% HP; castle towers got 2x damage and +1.5 range; walls got +100% HP; traps deal 2x damage.",
+        "Increased HP for Battle Mage (+50%), Dwarven Sniper (+60%), Cleric (+50%), Raider (+60%), and Knight (+50%), and increased ranged soldier range by +0.5 tiles (soldiers only, not heroes).",
+        "Passing armies not on each other's initial target lists now ignore each other until primary targets are destroyed, unless attacking allies or one attacks the other to grow into a fight.",
+        "Fixed a Divine Rapier bug where Santa could drop a Rapier or a hero who died while holding a dropped Rapier could still receive it.",
+      ]],
+      ["Betrayal, flags & planning UI", [
+        "Betrayal heroes now initiate their betrayal approach 10–15 seconds into the match; betrayal cam keeps default zoom and shows the primary traitor hero for 2 seconds before triggering animations.",
+        "Replaced alliance crests with coloured animal flags matching prebattle colour groupings, used on castles and territory boundaries.",
+        "Planning screen now displays yellow wave bars above your castle, lets you select own and rival walls for inspection, and clearly labels Castle Bastions and Castle Arrow Slits as castle upgrades.",
+      ]],
+    ] },
   { v: "v1.48 · Captain Slot & Spirit Wolves", date: "2026-12-21", size: "large",
     sections: [
       ["Deploy & Captain", [

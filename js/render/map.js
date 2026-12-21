@@ -270,14 +270,22 @@ function paintBackground() {
   return b;
 }
 
-function drawFlag(c, x, y, w, h, color, t, em) {
-  c.strokeStyle = "#3a2614"; c.lineWidth = ts * .04;
+function drawFlag(c, x, y, w, h, color, t, em, animal) {
+  c.strokeStyle = "#3a2614"; c.lineWidth = Math.max(1.2, ts * .04);
   c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - h); c.stroke();
   c.fillStyle = color; c.beginPath(); c.moveTo(x, y - h);
   for (let i = 0; i <= 6; i++) c.lineTo(x + w * i / 6, y - h + Math.sin(t * 4 + i * .9) * h * .06 * (i / 6));
-  for (let i = 6; i >= 0; i--) c.lineTo(x + w * i / 6, y - h * .62 + Math.sin(t * 4 + i * .9) * h * .06 * (i / 6));
-  c.closePath(); c.fill(); c.strokeStyle = "rgba(0,0,0,.35)"; c.lineWidth = 1; c.stroke();
-  if (em && em !== "none") { const ex = x + w * .5, ey = y - h * .81 + Math.sin(t * 4 + 3) * h * .03, es = h * .14, dark = lumOf(color) > .5;
+  for (let i = 6; i >= 0; i--) c.lineTo(x + w * i / 6, y - h * .55 + Math.sin(t * 4 + i * .9) * h * .06 * (i / 6));
+  c.closePath(); c.fill(); c.strokeStyle = "rgba(0,0,0,.4)"; c.lineWidth = 1; c.stroke();
+  if (animal && typeof CREST_PATHS !== "undefined" && CREST_PATHS[animal]) {
+    const ex = x + w * .48, ey = y - h * .775 + Math.sin(t * 4 + 3) * h * .03, k = (h * .36) / 24, st = animal === "stag";
+    c.save(); c.translate(ex - 12 * k, ey - 12 * k); c.scale(k, k);
+    const p = new Path2D(CREST_PATHS[animal]);
+    c.fillStyle = st ? "transparent" : "#fff"; c.strokeStyle = st ? "#fff" : "#1e140c";
+    c.lineWidth = st ? 2.2 : .8; c.lineJoin = "round"; c.lineCap = "round";
+    if (!st) c.fill(p, "evenodd");
+    c.stroke(p); c.restore();
+  } else if (em && em !== "none") { const ex = x + w * .5, ey = y - h * .78 + Math.sin(t * 4 + 3) * h * .03, es = h * .14, dark = lumOf(color) > .5;
     c.save(); c.fillStyle = dark ? "#1e140c" : "#f4ead0"; c.strokeStyle = dark ? "#f4ead0" : "#1e140c"; c.lineWidth = Math.max(1, ts * .015); c.beginPath(); emblemPath(c, em, ex, ey, es); c.stroke(); c.fill(); c.restore(); }
 }
 // Castles as pixel sprites, in the same design the shape art had: a stone curtain wall with crenels, two corner towers with roofs in the owner's colour and a taller keep
@@ -312,7 +320,7 @@ function drawCrown(cx, cy, s, rank, t) {
   ctx.stroke(); ctx.fill(); ctx.fillStyle = edge; ctx.fillRect(cx - s, y + s * .3, s * 2, s * .25);
   ctx.fillStyle = "#c0392b"; ctx.beginPath(); ctx.arc(cx, y + s * .05, s * .14, 0, 7); ctx.fill(); ctx.restore();
 }
-function drawCastle(r, q, color, t, label, rel, st, ban, tier, crown, badges) {
+function drawCastle(r, q, color, t, label, rel, st, ban, tier, crown, badges, allyFlag) {
   const cx = (q + .5) * ts, by = (r + .88) * ts, w = ts * 1.05;
   const stone = "#a39d8f", dark = "#6f6a5f", light = "#bdb7a9";
   tier = tier || 1;
@@ -327,16 +335,19 @@ function drawCastle(r, q, color, t, label, rel, st, ban, tier, crown, badges) {
   { const px = ts / 20.8, sp = castleSprite(tier, color), sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; // the castle as a pixel sprite, standing on its tile
     ctx.drawImage(sp, cx - sp.width * px / 2, by - sp.height * px, sp.width * px, sp.height * px); ctx.imageSmoothingEnabled = sm; }
   paintBanner(ctx, ban ? { ...ban, c1: color } : { ...defaultBanner(), c1: color }, color, cx - ts * .14, by - ts * .96, ts * .28, ts * .38); // the lord's crest on the keep
-  drawFlag(ctx, cx, by - ts * 1.1, ts * .32, ts * .38, color, t + q, ban && ban.em);
-  if (!st) { drawSprite("guard", color, cx + ts * .78, by + ts * .02, .62); }
-  if (crown && CROWN_TONE[crown]) drawCrown(cx, by - ts * (st ? 1.85 : 1.62), ts * .22, crown, t);
+  if (allyFlag) drawFlag(ctx, cx, by - ts * 1.1, ts * .46, ts * .52, allyFlag.col, t + q, null, allyFlag.animal);
+  else drawFlag(ctx, cx, by - ts * 1.1, ts * .32, ts * .38, color, t + q, ban && ban.em);
+  if (!st || st.planOnly) { drawSprite("guard", color, cx + ts * .78, by + ts * .02, .62); }
+  if (crown && CROWN_TONE[crown]) drawCrown(cx, by - ts * (st && !st.planOnly ? 1.85 : st && st.waves ? 1.82 : 1.62), ts * .22, crown, t);
   if (st) {
     const bw = ts * 1.1, bh = ts * .12, bx = cx - bw / 2, byy = by - ts * 1.42;
-    ctx.fillStyle = "rgba(20,12,6,.9)"; ctx.fillRect(bx - 2, byy - 2, bw + 4, bh + 4);
-    ctx.fillStyle = st.friendly ? "#47b04b" : "#d4402f"; ctx.fillRect(bx, byy, bw * Math.max(0, st.frac), bh);
-    ctx.fillStyle = "rgba(255,255,255,.3)"; ctx.fillRect(bx, byy, bw * Math.max(0, st.frac), bh * .35);
+    if (!st.planOnly) {
+      ctx.fillStyle = "rgba(20,12,6,.9)"; ctx.fillRect(bx - 2, byy - 2, bw + 4, bh + 4);
+      ctx.fillStyle = st.friendly ? "#47b04b" : "#d4402f"; ctx.fillRect(bx, byy, bw * Math.max(0, st.frac), bh);
+      ctx.fillStyle = "rgba(255,255,255,.3)"; ctx.fillRect(bx, byy, bw * Math.max(0, st.frac), bh * .35);
+    }
     if (st.waves) { // reinforcement waves still in the garrison: one yellow bar each, grey once the wave has marched out
-      const n = st.waves.total, gap = ts * .05, gw = (bw - gap * (n - 1)) / n, gh = ts * .09, gy = byy - gh - ts * .08;
+      const n = st.waves.total, gap = ts * .05, gw = (bw - gap * (n - 1)) / n, gh = ts * .09, gy = st.planOnly ? byy - ts * .02 : byy - gh - ts * .08;
       const cd = st.waves.cd; // waiting out the gap since the last wave: the waves still home show dim amber, not ready yellow
       for (let i = 0; i < n; i++) { const x0 = bx + i * (gw + gap), home = i < st.waves.left; ctx.fillStyle = "rgba(20,12,6,.9)"; ctx.fillRect(x0 - 1.5, gy - 1.5, gw + 3, gh + 3); ctx.fillStyle = home ? (cd ? "#8a6a1e" : "#e8b923") : "#4a463f"; ctx.fillRect(x0, gy, gw, gh); if (home && !cd) { ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.fillRect(x0, gy, gw, gh * .35); } }
       if (cd) { // the cooldown clock, just right of the bars: its face drains as the wait runs down and the hand sweeps; red when an emergency wave is waiting to rush out

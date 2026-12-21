@@ -41,8 +41,33 @@ function draw(t) {
   // everything that stands on the map, drawn back to front
   const items = [];
   const bd = typeof lordBadges === "function" ? lordBadges : () => null;
-  RIVALS.forEach(rv => items.push([rv.pos[0], () => drawCastle(rv.pos[0], rv.pos[1], rv.color, t, rivalLabel(rv), S.lists ? (bucketOf(rv.id) === "neutral" ? null : bucketOf(rv.id)) : null, null, rv.banner, rv.ctier || 1, bountyRank(rv.id), bd(rv.id))]));
-  items.push([CASTLE[0], () => drawCastle(CASTLE[0], CASTLE[1], MY_COLOR, t, isLive() ? MY_NAME : "You", null, null, S.banner, S.castle || 1, bountyRank(isLive() ? LIVE.uid : "you"), bd(isLive() ? LIVE.uid : "you"))]);
+  const myId = isLive() ? LIVE.uid : "you";
+  const planAllyFlag = (() => {
+    if (typeof allianceGroups !== "function") return () => null;
+    const pairs = [...(S.pairs || []), ...(S.livePacts || [])];
+    if (!pairs.length) return () => null;
+    const ord = [myId, ...RIVALS.map(r => r.id)];
+    const gs = allianceGroups(pairs, ord, myId);
+    return pid => { const g = gs.find(x => x.ids.includes(pid)); return g ? { col: g.col, animal: g.animal } : null; };
+  })();
+  // Territory boundary flags at the outer corners of your deployment zone
+  if (zoneSet && zoneSet.size) {
+    let rMin = 999, rMax = -1, cMin = 999, cMax = -1;
+    zoneSet.forEach(k => { const [r, q] = k.split(",").map(Number); if (r < rMin) rMin = r; if (r > rMax) rMax = r; if (q < cMin) cMin = q; if (q > cMax) cMax = q; });
+    const myAF = planAllyFlag(myId);
+    [[rMin, cMin, 0, 0], [rMin, cMax, 1, 0], [rMax, cMin, 0, 1], [rMax, cMax, 1, 1]].forEach(([rr, cc, ox, oy], idx) => {
+      if (!zoneSet.has(`${rr},${cc}`)) return;
+      const fx = (cc + ox) * ts, fy = (rr + oy) * ts;
+      items.push([rr + oy - .02, () => {
+        if (myAF) drawFlag(ctx, fx, fy, ts * .38, ts * .46, myAF.col, t + idx, null, myAF.animal);
+        else drawFlag(ctx, fx, fy, ts * .3, ts * .38, MY_COLOR, t + idx, S.banner && S.banner.em);
+      }]);
+    });
+  }
+  const myWaveN = (S.waves || []).length;
+  const myPlanSt = myWaveN ? { planOnly: true, waves: { total: myWaveN, left: myWaveN } } : null;
+  RIVALS.forEach(rv => items.push([rv.pos[0], () => drawCastle(rv.pos[0], rv.pos[1], rv.color, t, rivalLabel(rv), S.lists ? (bucketOf(rv.id) === "neutral" ? null : bucketOf(rv.id)) : null, null, rv.banner, rv.ctier || 1, bountyRank(rv.id), bd(rv.id), planAllyFlag(rv.id))]));
+  items.push([CASTLE[0], () => drawCastle(CASTLE[0], CASTLE[1], MY_COLOR, t, isLive() ? MY_NAME : "You", null, myPlanSt, S.banner, S.castle || 1, bountyRank(myId), bd(myId), planAllyFlag(myId))]);
   if (typeof santaNow === "function" ? santaNow() : (typeof SANTA_BOSS !== "undefined" && SANTA_BOSS)) items.push([CENTRE + .15, () => {
     const selS = psel && psel.t === "santa";
     if (selS) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.beginPath(); ctx.ellipse(MID, MID + ts * .22, ts * .46, ts * .2, 0, 0, 7); ctx.stroke(); }
@@ -54,7 +79,7 @@ function draw(t) {
     if (!Object.values(S.place).includes("champ") && CLASSES[S.cls]) guard(CASTLE[0], CASTLE[1], "c-" + S.cls, MY_COLOR); }
   const rWallsByRid = {};
   RWALLS.forEach(w => { (rWallsByRid[w.rid] = rWallsByRid[w.rid] || []).push([w.r, w.c]); });
-  RWALLS.forEach(w => { const rv = RIVALS.find(x => x.id === w.rid); if (!rv) return; const mine = rWallsByRid[w.rid]; wallTiles(w.r, w.c, w.dir).forEach(([a, b]) => items.push([a + .2, () => drawMapWall(ctx, a, b, rv.ctier || 1, 1, rv.color, t, w.dir, wallLinks(mine, a, b))])); });
+  RWALLS.forEach((w, wi) => { const rv = RIVALS.find(x => x.id === w.rid); if (!rv) return; const mine = rWallsByRid[w.rid], selW = psel && psel.t === "rwall" && psel.w === wi; wallTiles(w.r, w.c, w.dir).forEach(([a, b]) => items.push([a + .2, () => { drawMapWall(ctx, a, b, rv.ctier || 1, 1, rv.color, t, w.dir, wallLinks(mine, a, b)); if (selW) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.strokeRect(b * ts + 3, a * ts + ts * .2, ts - 6, ts * .66); } }])); });
   if (seeArmies()) RARMY.forEach((u, ui) => {
     const rv = RIVALS.find(x => x.id === u.rid), friendly = (S.diplo[u.rid] || {}).rel === "ally";
     const selR = (sheet && (sheet.type === "rival" || sheet.type === "rhero") && sheet.id === u.rid) || (psel && psel.t === "rival" && psel.id === u.rid && psel.u === ui);
@@ -62,7 +87,7 @@ function draw(t) {
   });
   const Wg = (ref, fn) => fn, myWalls = myWallTiles();
   Object.entries(S.place).forEach(([key, ref]) => {
-    const [r, q] = key.split(",").map(Number), ring = (sheet && sheet.id === ref) || sel === ref;
+    const [r, q] = key.split(",").map(Number), ring = (sheet && sheet.id === ref) || sel === ref || (psel && psel.id === ref);
     if (ref === "champ") items.push([r + .1, Wg(ref, () => drawFigure("c-" + S.cls, MY_COLOR, r, q, true, 1, true, t, { ring, name: myName(), lvl: level(), items: S.items }))]);
     else if (findUnit(ref)) { const u = findUnit(ref); items.push([r + .1, Wg(ref, () => drawFigure(u.type, MY_COLOR, r, q, false, u.hp ?? 1, true, t, { ring, lvl: u.lvl }))]); }
     else if (findWall(ref)) { const w = findWall(ref); wallTiles(r, q, w.dir).forEach(([a, b]) => items.push([a + .2, Wg(ref, () => { drawMapWall(ctx, a, b, Math.min(3, S.castle || 1), 1, MY_COLOR, t, w.dir, wallLinks(myWalls, a, b)); if (ring) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.strokeRect(b * ts + 3, a * ts + ts * .2, ts - 6, ts * .66); } })])); }

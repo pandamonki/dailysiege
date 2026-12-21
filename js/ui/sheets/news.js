@@ -3,6 +3,12 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
+  { id: "1.49", size: "large", title: "Proxy Mercenary Auctions, Stronger Defences & Alliance Flags", sub: "Ascending proxy bidding, major tower/castle/soldier buffs, passing-army aggro, and alliance flags", items: [
+    ["Proxy mercenary auctions", "Mercenary min prices are cut to 25% and all mercs gain +300 HP. Set your max bid upfront; the ascending auction only charges 25g above the next highest bidder (or min if uncontested) and returns the rest."],
+    ["Stronger castles, towers, walls & soldiers", "Castles now scale to 500 / 1,000 / 1,500 HP, towers get 2x damage, +1.5 range, and +100% HP, traps deal 2x damage, walls have +100% HP, and soldiers get major HP and ranged reach buffs."],
+    ["Smart passing aggro & delayed betrayal", "Passing armies ignore each other unless targeted, attacking allies, or provoked into a fight. Betrayals now initiate 10–15s into battle, with default-zoom betrayal cam and a 2-second scene beat."],
+    ["Alliance flags & planning clarity", "Coloured animal alliance flags replace crests on castles and territory boundaries, yellow wave bars show in planning, walls are selectable, and Castle Bastions/Arrow Slits are clearly labelled."],
+  ] },
   { id: "1.48", size: "large", title: "Captain Slot & Spirit Wolves", sub: "Promote a field soldier to Captain with an item slot, plus redesigned Spirit Wolves", items: [
     ["Captain slot in Deploy", "The old guard assignment slot in Army → Deploy is now a Captain slot. Promote one non-engine field soldier for +30% health and damage plus one item slot."],
     ["Redesigned Spirit Wolves", "Shaman Spirit Wolves have new pixel-art idle, run, leap, and summon-howl animations tinted in their lord's colour."],

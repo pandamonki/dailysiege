@@ -30,7 +30,7 @@ const HELP = {
     ["Walls (max 5)", "35g each. Adjacent and diagonal walls connect and seal corners. A lone stone wall looks like a decorative tower. Walls block everyone and rebuild free each day. Leave a way through to your castle. Get 35g back on the turn you build a wall and 17g on later turns."],
     ["Towers (max 2)", "Upgrade Archer Tower Lv1 → Lv2 → one of five Lv3 towers. Compare stats before upgrading. Towers stay on their chosen tile during battle."],
   ]],
-  armoury: ["Armoury", "Forge permanent upgrades for the week: weapon and armour for soldiers, a charm for your hero, plus castle bastion and tower. Higher tiers need a Fortress or Citadel."],
+  armoury: ["Armoury", "Forge permanent upgrades for the week: weapon and armour for soldiers, a charm for your hero, plus Castle HP (Reinforced Keep / Castle Bastions) and Castle Tower (Castle Arrow Slits / Castle Ballista) upgrades for your main castle keep. Higher tiers need a Fortress or Citadel."],
   banner: ["Coat of arms", "Tap a mini shield to choose a pattern or emblem. The large shield shows them together. Your banner flies over your castle and appears in replays and standings. Choose it during registration or change it on your first day."],
   shop: ["Shop", [
     ["Equipment", "Carry up to 6 items. Purchases from this planning phase refund in full. Older items sell for half price."],
@@ -62,7 +62,7 @@ const HELP = {
   ]],
   alliances: ["Alliances", [
     ["Forming alliances", "Send a live alliance proposal with an optional dowry (paid at battle only if accepted). Proposals, approvals, and declines happen in real time during planning (including Day 1). Up to 3 lords per alliance, and every member must approve."],
-    ["Disband or betray", "Leaving takes effect after tonight's battle. Betrayal starts immediately with no trigger conditions and overrides your targets until betrayed allies fall (even if your own base is attacked). Choose Betray Base (1 or both allies: your army escorts your hero right next to the allied keep with peel-off decoys to plant a bomb for exact 50% castle max HP pure damage and focus the keep) or Betray Hero (1 ally only: ambush from behind for 50% max HP pure damage, then focus their hero and castle). Scores +2 pts (+1 per extra day allied) per betrayed ally plus 25% of their spoils, casts the traitor out of the alliance (leaving the other two allied), and brands them with a crimson TRAITOR badge for the rest of the war."],
+    ["Disband or betray", "Leaving takes effect after tonight's battle. Your hero initiates betrayal 10–15 seconds into the battle and locks your first target slot(s) until betrayed allies fall. Choose Betray Base (1 or both allies: exact 50% castle max HP pure damage) or Betray Hero (1 ally only: ambush from behind for 50% max HP pure damage, then hunt their hero and castle). Scores +2 pts (+1 per extra day allied) per betrayed ally plus 25% of their spoils, casts the traitor out of the alliance (leaving the other two allied), and brands them with a crimson TRAITOR badge for the rest of the war."],
     ["Winning & lone wolf", "Winning allies share top places by castle health (on Day 7, the last alliance breaks so one lord wins). The last lord outside all alliances gains 10% damage and health per allied lord still standing. Your castle and army keep the same health percentage when this bonus changes."],
   ]],
   contracts: ["Contracts", [
@@ -83,7 +83,7 @@ const HELP = {
   wars: ["Your wars", "Select a group and confirm Open group to switch on this device. Other wars keep running. Preview an invitation by code or link before joining, or create a group of your own."],
   camp: ["Tavern", [
     ["Betting", "Bet in 25g steps on the winner or the first lord knocked out. Bets last one battle. Day 1 pays 2.5×. Map seat order breaks ties on points. Odds scale by rank — top-3 favourites pay 1.4×, 1.5×, and 1.6×, 4th pays 2.0×, and underdogs scale up to 6.0×. All wagers are revealed publicly at the start of the battle replay, and winning payouts are paid at the end."],
-    ["Mercenaries", "From Day 4 onward, mercenaries drawn by your battles and bloodshed arrive at the tavern. Place a sealed bid on one band per day; the highest bidder hires them for tonight's battle."],
+    ["Mercenaries", "From Day 4 onward, mercenaries arrive at the tavern. Set your max bid (reserved upfront); in the ascending auction you only pay 25g above the next highest bidder (or the minimum if uncontested), and the rest is returned."],
   ]],
   invites: ["Invitations", "Lords asking to ally. Accept, decline, or decide later in Allies. Accepted pacts start at the next battle and pay any dowry."],
   gold: ["Treasury", [

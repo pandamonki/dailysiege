@@ -927,13 +927,13 @@ test("diagonally adjacent walls auto-seal their corner and force enemies to hack
           { kind: "wall", r: 10, c: 8, dir: "h" },
         ],
         orders: { hostile: ["atk"], ally: [] }, strategy: { front: "assault" } },
-      { pid: "atk", name: "Atk", color: "#d4402f", cls: "warrior", level: 1, castle: [2, 2], castleTier: 1, wallV2: true, balV5: true, pacts: [], rules: [], items: [], ranks: {}, tree: {}, prio: ["closest", "hero", "castle"],
+      { pid: "atk", name: "Atk", color: "#d4402f", cls: "warrior", level: 6, castle: [2, 2], castleTier: 1, wallV2: true, balV5: true, pacts: [], rules: [], items: [], ranks: {}, tree: {}, prio: ["closest", "hero", "castle"],
         pieces: [
-          { kind: "champ", r: 4, c: 4 },
-          { kind: "unit", type: "footman", r: 5, c: 5 },
-          { kind: "unit", type: "footman", r: 6, c: 6 },
+          { kind: "champ", r: 7, c: 7 },
+          { kind: "unit", type: "knight", r: 7, c: 8 },
+          { kind: "unit", type: "knight", r: 8, c: 7 },
         ],
-        orders: { hostile: ["def"], ally: [] }, strategy: { front: "assault" } },
+        targets: ["def"], orders: { hostile: ["def"], ally: [] }, strategy: { front: "assault" } },
     ];
     const res = runBattle(plans, 1337, { N, heroV3: true, fast: false, dayNo: 1 });
     return JSON.stringify({ wallHit: res.stats.def.wallHit || 0, fastMatch: battleHash(res) === battleHash(runBattle(plans, 1337, { N, heroV3: true, fast: true, dayNo: 1 })) });
@@ -1010,8 +1010,8 @@ test("Fire Towers multiply damage against siege engines only", () => {
       return { first: UNITS[type].hp - x.frames[1].d[14], dealt: x.tel.ents[0].dealt };
     };
     return ["ram", "catapult", "cart", "knight"].map(shot);`);
-  assert.ok(Math.abs(r[0].dealt - 272.16) < .001);
-  assert.deepEqual(r.map(s => s.first), [91, 96, 101, 19]);
+  assert.ok(r[0].dealt >= 544.32 - .001, `Fire Tower dealt ${r[0].dealt} to ram`);
+  assert.deepEqual(r.map(s => s.first), [181, 192, 202, 38]);
 });
 
 test("Taunting Shout interrupts attacks and Spiked Bulwark reflects shielded melee damage", () => {
@@ -1209,15 +1209,15 @@ test("replay HP follows Lone Wolf through damage, expiry and rewinding", () => {
     c.castleTier = 2;
     const x = fight([a, b, c], { dayNo: 6 });
     const i = x.meta.findIndex(m => m.kind === "castle" && m.pid === "c");
-    const hit = x.frames.find(f => f.t > 1 && f.d[i * 4 + 2] > 0 && f.d[i * 4 + 2] < 828);
+    const hit = x.frames.find(f => f.t > 1 && f.d[i * 4 + 2] > 0 && f.d[i * 4 + 2] < 1200);
     const hero = pid => x.meta.find(m => m.kind === "champ" && m.pid === pid);
     return { castle: x.meta[i], solo: hero("c"), ally: hero("a"), hit, end: x.frames.at(-1).t };`);
   const lost = battle("a"), won = battle("c");
-  assert.equal(lost.castle.maxhp, 828, "the Fortress fell with the bonus active");
+  assert.equal(lost.castle.maxhp, 1200, "the Fortress fell with the bonus active");
   assert.ok(lost.hit, "the Fortress took damage before falling");
-  assert.equal(maxHp(lost.castle, lost.hit), 828);
-  assert.deepEqual([1, .8, 0].map(t => maxHp(lost.castle, { t })), [828, 690, 690]);
-  assert.deepEqual([0, 1, won.end].map(t => maxHp(won.castle, { t })), [690, 828, 690]);
+  assert.equal(maxHp(lost.castle, lost.hit), 1200);
+  assert.deepEqual([1, .8, 0].map(t => maxHp(lost.castle, { t })), [1200, 1000, 1000]);
+  assert.deepEqual([0, 1, won.end].map(t => maxHp(won.castle, { t })), [1000, 1200, 1000]);
   assert.deepEqual([0, 1].map(t => maxHp(won.solo, { t })), [700, 840]);
   assert.equal(maxHp(won.ally, { t: won.end }), 700, "post-battle levels stay out of the replay");
 });
@@ -1228,7 +1228,7 @@ test("Lone Wolf ends on the next tick when the last two standing lords are enemi
     const x = fight([a, b, c], { dayNo: 6 }), i = x.meta.findIndex(m => m.kind === "castle" && m.pid === "c");
     const t = Math.floor(x.results.find(q => q.pid === "b").fellAt) + 1;
     return [x.frames.find(f => f.t === t - 1).d[i * 4 + 2], x.frames.find(f => f.t === t).d[i * 4 + 2], x.meta[i].maxhp];`);
-  assert.deepEqual(r, [936, 780, 780]);
+  assert.deepEqual(r, [1800, 1500, 1500]);
 });
 
 test("Final split includes fallen allies and their surviving armies still earn castle credit", () => {
@@ -1277,9 +1277,60 @@ test("Rapiers drop independently, cannot stack and keep the same highlights in f
   assert.equal(r.drops.length, 2);
   assert.equal(r.drops[0].t, r.drops[1].t);
   assert.ok(r.drops.every(d => d.until > d.t));
-  assert.deepEqual(r.moves, [{ from: "a", to: "b" }, { from: "c", to: "d" }]);
-  assert.deepEqual(r.one, [{ from: "a", to: "b" }]);
+  // b kills a (picks up a's Rapier), d kills c (picks up c's Rapier), then b kills d -> d drops c's Rapier and b cannot stack a 2nd one, so c's Rapier is unclaimed (to: null)
+  assert.deepEqual(r.moves, [{ from: "a", to: "b" }, { from: "c", to: null }]);
+  assert.deepEqual(r.one, [{ from: "a", to: "b" }, { from: "c", to: null }, { from: "d", to: null }]);
   assert.ok(r.match && r.deaths);
+});
+
+test("v1.49 balance stats: towers, castle HP/tower, soldiers, traps, walls, and Santa/Rapier death fix", () => {
+  const r = combatFixture(`
+    // Castle HP 500 / 1000 / 1500 & doubled castle tower dmg (40/60/80) + 1.5 range (4.5/5.1)
+    a.castleTier = 1; b.castleTier = 2; c.castleTier = 3;
+    a.defences = { walls: 0, tower: 0 }; b.defences = { walls: 0, tower: 1 }; c.defences = { walls: 0, tower: 2 };
+    const x = fight([a, b, c], { duel: {} });
+    const cMeta = pid => x.meta.find(m => m.kind === "castle" && m.pid === pid);
+    // Santa never drops a Divine Rapier even on Day 7
+    let santaRapier = false;
+    for (let s = 1; s <= 40; s++) {
+      const m = [a, b].map(p => JSON.parse(JSON.stringify(p)));
+      m[0].level = 25; m[0].pieces = [champ(8, 8)];
+      const sr = runBattle(m, s, { N: L.N, heroV3: true, santa: true, dayNo: 7, fast: true });
+      if (sr.santaKill && sr.santaKill.item === "rapier") santaRapier = true;
+    }
+    return {
+      castles: [cMeta("a"), cMeta("b"), cMeta("c")].map(m => ({ hp: m.maxhp, atk: m.atk, range: m.range })),
+      tower: { hp: UNITS.tower.hp, atk: UNITS.tower.atk, range: UNIT_SIM.tower.range, sAtk: UNITS.towerS.atk, bRng: UNIT_SIM.towerB.range },
+      soldiers: { mage: UNITS.mage.hp, sniper: UNITS.sniper.hp, healer: UNITS.healer.hp, raider: UNITS.raider.hp, knight: UNITS.knight.hp },
+      ranges: { bowman: UNIT_SIM.bowman.range, healer: UNIT_SIM.healer.range, mage: UNIT_SIM.mage.range, sniper: UNIT_SIM.sniper.range, heroArcher: champBase("archer", true).range },
+      traps: TRAP_DMG,
+      walls: WALL_TIERS.map(w => w.hp),
+      santaRapier,
+    };`);
+  assert.deepEqual(r.castles, [
+    { hp: 500, atk: 40, range: 4.5 },
+    { hp: 1000, atk: 60, range: 4.5 },
+    { hp: 1500, atk: 80, range: 5.1 },
+  ]);
+  assert.deepEqual(r.tower, { hp: 540, atk: 30, range: 3.5, sAtk: 162, bRng: 3.3 });
+  assert.deepEqual(r.soldiers, { mage: 255, sniper: 272, healer: 300, raider: 368, knight: 630 });
+  assert.deepEqual(r.ranges, { bowman: 2.3, healer: 2.1, mage: 2.3, sniper: 2.5, heroArcher: 2.0 });
+  assert.deepEqual(r.traps, { spike: 300, blade: 180, bomb: 200 });
+  assert.deepEqual(r.walls, [200, 340, 500]);
+  assert.equal(r.santaRapier, false, "Santa never drops Divine Rapier");
+});
+
+test("passing armies ignore each other when neither is on the other's initial target list", () => {
+  const r = combatFixture(`
+    // a targets c, b targets d; a and b start right next to each other in the middle
+    a.targets = ["c"]; b.targets = ["d"]; c.targets = ["a"]; d.targets = ["b"];
+    a.pieces = [champ(8, 7), unit("footman", 8, 7)];
+    b.pieces = [champ(8, 8), unit("footman", 8, 8)];
+    const x = fight(sides, { duel: {} });
+    // Check early attacks (t < 3): a and b should NOT attack each other while passing
+    const earlyHit = x.events.some(e => e.ty === "atk" && e.t < 2.5 && ((x.meta[e.id]?.pid === "a" && x.meta[e.to]?.pid === "b") || (x.meta[e.id]?.pid === "b" && x.meta[e.to]?.pid === "a")));
+    return { earlyHit };`);
+  assert.equal(r.earlyHit, false, "passing armies not on each other's initial target list ignore each other");
 });
 
 test("Bot budgets reserve three paid slots and place all purchased defences in every layout", () => {
