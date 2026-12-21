@@ -30,7 +30,7 @@ function introData(plans, persist, bets, names, final) {
   const wagers = typeof publicBetsList === "function" ? publicBetsList(betsByPid, ranksByPid, plans.map(pl => pl.pid)) : [];
   const rapiers = plans.filter(pl => (pl.items || []).includes("rapier")).map(pl => pl.pid);
   return { cards: ordered.map(pl => ({ pid: pl.pid, bloc: grp[fnd(pl.pid)].length > 1 ? fnd(pl.pid) : null, name: names[pid(pl)] || pl.name, color: pl.color, cls: pl.cls, level: pl.level, banner: pl.banner, tier: pl.castleTier || 1, me: !!pl.me })), fresh, kept, broken,
-    mercs: plans.flatMap(pl => (pl.pieces || []).filter(pc => pc.merc && pc.bid > 0).map(pc => ({ pid: pl.pid, id: pc.merc, gold: pc.bid }))), auction: Object.entries(plans.mercs || {}).filter(([id]) => MERCS[id]).map(([id, h]) => ({ id, winner: h.pid, gold: h.gold, maxBid: h.maxBid ?? h.gold, min: h.min ?? MERCS[id].min, bids: (h.all && h.all.length ? h.all : [{ pid: h.pid, gold: h.gold }]).slice() })), bets: (bets || []).map(h => ({ pid: h.pid, other: h.other })), wagers, final: !!final, fin2, names, rapiers };
+    mercs: plans.flatMap(pl => (pl.pieces || []).filter(pc => pc.merc && pc.bid > 0).map(pc => ({ pid: pl.pid, id: pc.merc, gold: pc.bid }))), auction: Object.entries(plans.mercs || {}).filter(([id]) => MERCS[id]).map(([id, h]) => ({ id, winner: h.pid, gold: h.gold, maxBid: h.maxBid ?? h.gold, min: h.min ?? MERCS[id].min, tied: !!h.tied, bids: (h.all && h.all.length ? h.all : [{ pid: h.pid, gold: h.gold }]).slice() })), bets: (bets || []).map(h => ({ pid: h.pid, other: h.other })), wagers, final: !!final, fin2, names, rapiers };
   function pid(pl) { return pl.pid; }
 }
 
@@ -163,6 +163,11 @@ function runAuction(el, it, nm, card, fly) {
         }
       }
       if (!live()) return;
+      if (a.tied) {
+        box.querySelector(".ahead").insertAdjacentHTML("afterend", `<div class="auc-quote">"I fight with the strongest!"</div>`);
+        await wait(950);
+        if (!live()) return;
+      }
       curEl.textContent = `Sold: ${finalPrice}g`;
       bidders.forEach(b => {
         const li = ul.querySelector(`li[data-pid="${b.pid}"]`); if (!li) return;

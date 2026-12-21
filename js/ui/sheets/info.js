@@ -418,7 +418,7 @@ const PATCHES = [
     sections: [
       ["Mercenaries & proxy auctions", [
         "All mercenary units gained +300 HP and minimum bids dropped to 25%.",
-        "Replaced sealed-price bidding with ascending proxy bidding: reserve your max bid upfront, watch bidders drop out in passes, and pay only 25g above the second-highest bid (or the minimum if uncontested) with the rest returned.",
+        "Replaced sealed-price bidding with ascending proxy bidding: reserve your max bid upfront, watch bidders drop out in passes, and pay only 25g above the second-highest bid (or the minimum if uncontested) with the rest returned. Equal max bids go to the highest-ranked lord.",
       ]],
       ["Combat, towers, castles & soldiers", [
         "Castles now scale to 500 / 1,000 / 1,500 base HP by tier. All placeable towers got 2x damage, +1.5 range, and +100% HP; castle towers got 2x damage and +1.5 range; walls got +100% HP; traps deal 2x damage.",

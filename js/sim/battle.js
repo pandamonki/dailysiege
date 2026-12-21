@@ -1121,9 +1121,27 @@ function runBattle(plans, seed, opts = {}) {
     if (TG && e.kind !== "totem") { const g = treeHit(x, y); if (g) { x += g.nx * (g.d + .05); y += g.ny * (g.d + .05); } } // a spot inside the trees can never be reached: aim just outside them instead of circling the trunk
     if (WV2 && walls.length && e.kind !== "totem" && hyp(x - e.x, y - e.y) > stop) { const wp = wallWaypoint(e, x, y); if (wp) { x = wp[0]; y = wp[1]; stop = Math.min(stop, .05); } }
     const dx = x - e.x, dy = y - e.y, dd = hyp(dx, dy); if (dd <= stop) return;
+    let ux = dx / dd, uy = dy / dd;
+    // Skirt around passing armies we are ignoring so armies curve past each other instead of walking through each other
+    if (e.kind !== "totem" && e.kind !== "castle" && !sdOn()) {
+      let sx = 0, sy = 0;
+      for (const o of ents) {
+        if (o.dead || o === e || o.kind === "castle" || o.kind === "totem" || !hostile(e.pid, o.pid)) continue;
+        const ox = e.x - o.x, oy = e.y - o.y, od = hyp(ox, oy);
+        if (od >= 2.6 || !passIgnore(e, o)) continue;
+        const w = (2.6 - od) / 2.6, inv = od > .01 ? 1 / od : 1;
+        // Push away + pass on the right so opposing armies naturally arc around opposite sides
+        sx += (ox * inv + (-uy) * .55) * w;
+        sy += (oy * inv + (ux) * .55) * w;
+      }
+      if (sx || sy) {
+        const bx = ux + sx * .95, by = uy + sy * .95, bl = hyp(bx, by);
+        if (bl > .05) { ux = bx / bl; uy = by / bl; }
+      }
+    }
     const inForm = (e.kind === "unit" || (e.kind === "champ" && (!P[e.pid].zv || e.job === "front"))) && !e.cart && !e.ram && P[e.pid] && P[e.pid].hold && (e.order || "army") === "army";
-    const sp = inForm ? Math.min(e.spd, P[e.pid].slow) : e.spd, step = Math.min(dd - stop, sp * (1 - fxv(e, "slow")) * (1 + (inForm ? 0 : (e.v3ms || 0)) + (P[e.pid] && P[e.pid].blessing === "fury" ? BLESS_FURY_MS : 0)) * DT), nx = e.x + dx / dd * step, ny = e.y + dy / dd * step;
-    if (TG && e.kind !== "totem") { const vx = dx / dd, vy = dy / dd, L = Math.min(TREE_LOOK, dd);
+    const sp = inForm ? Math.min(e.spd, P[e.pid].slow) : e.spd, step = Math.min(dd - stop, sp * (1 - fxv(e, "slow")) * (1 + (inForm ? 0 : (e.v3ms || 0)) + (P[e.pid] && P[e.pid].blessing === "fury" ? BLESS_FURY_MS : 0)) * DT), nx = e.x + ux * step, ny = e.y + uy * step;
+    if (TG && e.kind !== "totem") { const vx = ux, vy = uy, L = Math.min(TREE_LOOK, dd);
       if (treeHit(nx, ny) || !treeRayClear(e.x, e.y, vx, vy, L)) { // trees ahead: steer round them early, rather than walking into the trunks
         // turn the fewest degrees that give a clear way ahead, then keep turning that same way until past the trees (while the goal stays roughly the same way), so a soldier never dithers in front of them
         const keep = e.treeSide && e.treeUntil > t && vx * e.treeGx + vy * e.treeGy > .7 ? e.treeSide : 0, sides = keep ? [keep, -keep] : (e.id % 2 ? [1, -1] : [-1, 1]);

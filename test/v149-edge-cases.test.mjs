@@ -92,16 +92,16 @@ test("mercs edge: lone bidder pays minimum, 4-way bidding war pays 2nd+25, narro
   assert.equal(four.hires.troll.gold, 375, "winner pays 2nd highest (350) + 25 = 375");
   assert.equal(four.hires.troll.bidders, 4);
 
-  // 3-way exact tie at 250 -> winner pays 250 deterministically
+  // 3-way exact tie at 250 -> highest-ranked lord wins ("I fight with the strongest!") and pays 250
   sim.context.__p = [
-    { pid: "a", name: "A", castle: [2, 2], pieces: [], bids: { troll: { gold: 250, day: "D" } } },
-    { pid: "b", name: "B", castle: [14, 2], pieces: [], bids: { troll: { gold: 250, day: "D" } } },
-    { pid: "c", name: "C", castle: [2, 14], pieces: [], bids: { troll: { gold: 250, day: "D" } } },
+    { pid: "a", name: "A", rank: 4, level: 5, castle: [2, 2], pieces: [], bids: { troll: { gold: 250, day: "D" } } },
+    { pid: "b", name: "B", rank: 1, level: 3, castle: [14, 2], pieces: [], bids: { troll: { gold: 250, day: "D" } } },
+    { pid: "c", name: "C", rank: 2, level: 8, castle: [2, 14], pieces: [], bids: { troll: { gold: 250, day: "D" } } },
   ];
   const tie1 = J(sim.run(`resolveMercs(__p, { day: "D", dayNo: 4, v2: true, N: 17, cool: () => 0 })`));
-  const tie2 = J(sim.run(`resolveMercs(__p, { day: "D", dayNo: 4, v2: true, N: 17, cool: () => 0 })`));
-  assert.equal(tie1.hires.troll.pid, tie2.hires.troll.pid, "3-way tie must resolve deterministically");
+  assert.equal(tie1.hires.troll.pid, "b", "equal max bids go to highest-ranked lord (rank 1)");
   assert.equal(tie1.hires.troll.gold, 250, "tied winner pays the tied max bid");
+  assert.equal(tie1.hires.troll.tied, true, "tied flag triggers merc speech bubble");
 });
 
 test("mercs edge/negative: UI reserves max bid upfront, blocks overspend/below-min, and settlement deducts only final price", () => {
@@ -189,6 +189,22 @@ test("aggro edge: empty target list and home guards still engage nearby enemies 
     return { emptyHits, guardHits };`);
   assert.equal(res.emptyHits, true, "army with empty initial target list engages passing armies");
   assert.equal(res.guardHits, true, "guards always defend home against un-targeted intruders");
+});
+
+test("aggro edge: passing armies skirt laterally around each other instead of walking through each other", () => {
+  const res = combatFixture(`
+    // a (left) heads right toward c, b (right) heads left toward d — directly head-on along row 8
+    a.targets = ["c"]; b.targets = ["d"]; c.targets = ["a"]; d.targets = ["b"];
+    a.pieces = [champ(8, 6)];
+    b.pieces = [champ(8, 9)];
+    c.castle = [8, 14]; d.castle = [8, 2];
+    const x = fight(sides, { duel: {} });
+    const ai = x.meta.findIndex(m => m.pid === "a" && m.kind === "champ");
+    const bi = x.meta.findIndex(m => m.pid === "b" && m.kind === "champ");
+    const early = x.frames.filter(f => f.t > 0.4 && f.t <= 3.0);
+    const maxLatSep = Math.max(...early.map(f => Math.abs(f.d[ai * 4 + 1] - f.d[bi * 4 + 1])));
+    return { maxLatSep };`);
+  assert.ok(res.maxLatSep > 0.25, `passing armies should skirt laterally around each other (got maxLatSep=${res.maxLatSep})`);
 });
 
 // =========================================================================

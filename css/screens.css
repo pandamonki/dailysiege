@@ -239,6 +239,8 @@
 .auc .abids li.top { background: rgba(255,210,74,.16); } .auc .abids li.won { outline: 2px solid #ffd24a; animation: aWin .7s ease-out; }
 .auc .abids li.dropped { opacity: .45; } .auc .abids li.dropped em { color: #b9a48c; text-decoration: line-through; }
 .auc .auc-cur { color: #ffd24a; font-weight: 700; }
+.auc .auc-quote { position: relative; margin: 8px 0 2px; padding: 6px 10px; border-radius: 10px; background: #f6ecd0; color: #2b1b0c; border: 2px solid #c9962f; font-size: 13px; font-weight: 700; text-align: center; animation: aIn .3s ease-out; }
+.auc .auc-quote::before { content: ""; position: absolute; left: 22px; top: -8px; border: 6px solid transparent; border-bottom-color: #c9962f; border-top: 0; }
 .auc .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .auc .asold { margin-top: 6px; color: #ffd24a; font-size: 13px; min-height: 18px; animation: aIn .3s ease-out; }
 @keyframes aIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
