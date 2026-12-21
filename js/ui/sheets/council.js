@@ -652,7 +652,7 @@ function alliancesBoardTab() {
   const nameCol = uid => ({ name: uid === me ? "You" : nameOf(uid), col: teamColour(uid) });
   return `<div class="sec tight">
     <h3>Shared Battle Plans <span class="cnt${plans.length ? " ok" : ""}">${plans.length}</span></h3>
-    <p class="muted">Share your current army, hero build, and orders so your allies can load them when they tap <b>Rehearse</b>. Betrayals, bids, and tavern bets are never shared.</p>
+    <p class="muted">Share your current army, hero build, and orders so your allies can load them when they tap <b>Rehearse</b>. Allied targets, betrayals, bids and tavern bets stay private. This post is a snapshot, even if you change your sealed orders later.</p>
     <div class="row">
       <button class="btn small wax" data-act="allyshareplan" ${busy ? "disabled" : ""}>${busy ? "Sharing…" : "Post my battle plan"}</button>
       <button class="btn small ${usePlans ? "on" : ""}" data-act="allytoggleplans">Use in Rehearse: ${usePlans ? "On" : "Off"}</button>

@@ -392,6 +392,13 @@ Practice and real wars use these rules from the 26 Nov battle (`ZONE_V1_FROM` in
   castle's gate, then in along that castle's road (cutting straight across from gate to castle ran into the tree clumps)
   (`gateRoute`; `GATE_*`, `RING_GAP` in `js/config/orders.js`). The same goes for any fighter the army is walking to: one from a lord
   beside you is walked to straight.
+- **Tree cover and paving.** Five trunks form a shallow curve between neighbouring roads, one tile closer to the
+  castles than before. Trunks block movement and deployment. Tiled paths, posts and banners are scenery only.
+  The map draws objects by their footing, including the near and far sections of long wall spans.
+- **Alliance flags.** During planning, only alliances visible in Diplomacy get matching castle flags and one
+  roadside banner per castle. Roofs, personal shields and army colours stay individual. Solo lords use their own
+  flags. In battle the markings follow the starting alliances and disappear from a castle when it falls or its lord
+  loses the last pact. Rewinding to before the split restores the markings.
 - **Route lines:** while planning orders the map draws the Front's route to the #1 target: straight along the flank to a lord beside
   you, otherwise through the gates (or to the hill when holding it, ending in a ring). Later targets are drawn the same way, fainter. An empty Front (no soldiers, hero or waves) draws nothing; the Guard never does.
 - **Getting unstuck:** a soldier that has tried to walk for 2 seconds without getting anywhere takes a step to one side (the other side
@@ -602,7 +609,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   - Once everyone in the proposal approves, the alliance takes effect immediately for tonight's battle ("Starting tonight"), automatically shields those allies from your Target list, and auto-expires any conflicting open proposals so other lords are freed up right away.
   - Bot lords answer live proposals immediately using their deterministic terms.
 - **Private vs Public alliance visibility (War Lobby setting):** Before the war starts, hosts choose in **Host controls → War setup** whether newly formed alliances are **Private** (default — only the alliance's members see it until tonight's battle reveal) or **Public** (all lords in the war see newly formed alliances live in War Alliances and receive push notifications so they can counter-ally before battle). Departures from yesterday’s public lineup are visible immediately. Sealed betrayals remain private. A lord can choose to share the intended target with one ally through a private invitation.
-- **Alliance Notice Board & Shared Battle Plans:** Allied lords have a private **Board** tab inside Alliances where they can post short coordination notices and voluntarily share a sanitized snapshot of their current battle plan (army, hero build, orders — with betrayals, bids, and tavern bets stripped). Teammates automatically load shared plans into their **Rehearse** simulations (with an on/off toggle) so allies can test coordinated pushes together without breaking fog of war.
+- **Alliance Notice Board & Shared Battle Plans:** Allied lords have a private **Board** tab inside Alliances where they can post short coordination notices and voluntarily share a sanitized snapshot of their current battle plan (army, hero build, orders — with allied targets, betrayals, bids and tavern bets stripped on the server). Teammates automatically load shared plans into their **Rehearse** simulations (with an on/off toggle) so allies can test coordinated pushes together without breaking fog of war.
 - Pacts carry over until disbanded or betrayed. Every member of an alliance is allied to every other member (`allyV2`, `js/sim/alliances.js`).
 - Final-day alliances (from 23 Nov, `finV2`): day 7 pacts no longer end at dawn. They hold into the battle, and the moment one alliance
   is all that is left standing (or all that is left in sudden death) its pacts break: a banner, "The last alliance breaks", announces it,

@@ -602,7 +602,11 @@ const A = {
   allyshareplan: async () => {
     if (!window.DS || !DS.allianceBoard || !isLive()) return;
     const snap = mySnapshot();
-    const safe = Object.assign({}, snap, { pbetray: {}, betrayAll: false, breaks: [], offers: {}, replies: {}, terms: {}, bids: {}, bets: {} });
+    const hidden = new Set([...currentPartners(), ...Object.keys(snap.pbetray || {})]);
+    const safe = { ...snap, targets: snap.targets.filter(id => !hidden.has(id)),
+      pbetray: {}, betrayAll: false, breaks: [], offers: {}, replies: {}, terms: {}, bids: {}, bets: {} };
+    delete safe.pbetrayTaunt;
+    delete safe.sealedPlan;
     const units = (safe.pieces || []).filter(p => p.kind === "unit").length;
     const summary = `${CLASSES[safe.cls] ? CLASSES[safe.cls].name : safe.cls} · ${units} soldier${units === 1 ? "" : "s"} · ${safe.front || "assault"}`;
     const r = await DS.allianceBoard({ action: "sharePlan", plan: safe, summary });

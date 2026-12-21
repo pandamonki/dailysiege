@@ -311,10 +311,14 @@ test("leave a carried house, notify allies, then sign a new pact before the same
   const g = await makeGame("switch-house"), day = "2026-11-20", sent = [];
   const act = (uid, action, data = {}) => diplomacyAction(db, g.id, uid, { action, ...data },
     { now: 5000, send: (token, msg) => sent.push([token, msg.body]) });
-  const board = uid => allianceBoardAction(db, g.id, uid, { action: "sharePlan", plan: { cls: "mage" } });
+  const board = uid => allianceBoardAction(db, g.id, uid, { action: "sharePlan", plan: { cls: "mage", targets: ["lordA", "lordB", "host1"] } });
   await g.collection("battles").doc("2026-11-19").set({ week: "2026-11-18", pairsEnd: ["lordA|lordB"] });
   await db.collection("users").doc("lordA").set({ fcmTokens: ["a"] }, { merge: true });
   const a = await board("lordA"), b = await board("lordB2");
+  for (const post of [a, b]) {
+    const shared = await g.collection("allianceBoard").doc(post.id).get();
+    assert.deepEqual(shared.get("plan.targets"), ["host1"], "the server strips allies even without betrayal metadata");
+  }
   const invite = await act("lordA", "propose", { targetUid: "host1", gold: 100 });
   await assert.rejects(act("lordB2", "leave", { partners: ["host1"] }), /changed/);
   await act("lordB2", "leave", { partners: ["lordA"], day });

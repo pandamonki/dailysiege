@@ -116,56 +116,70 @@ function oakSprite(v) { // a round canopy of overlapping blobs with a highlight 
 }
 const bushSprite = v => terrainSprite("bush" + v, 10, 6, px => { for (let y = 0; y < 5; y++) for (let x = 0; x < 10; x++) { const dx = (x - 4.5) / 4.6, dy = (y - 2.8) / 2.4; if (dx * dx + dy * dy > 1 + (hash(x, y, 4 + v) - .5) * .3) continue; const l = (-dx - dy) * .5 + hash(x, y, 8) * .3; px(x, y, l > .4 ? "#6fb04e" : l > 0 ? "#3f8238" : "#2a5d2c"); } if (v) { px(3, 1, "#f4f0f0"); px(6, 2, "#f2d76a"); } });
 const rockSprite = v => terrainSprite("rock" + v, 10, 6, px => { for (let y = 0; y < 5; y++) for (let x = 0; x < 10; x++) { const dx = (x - 4.5) / 4.5, dy = (y - 2.9) / (2.1 + v * .3); if (dx * dx + dy * dy > 1 + (hash(x, y, 6 + v) - .5) * .25) continue; const l = (-dx - dy) * .55 + hash(x, y, 2) * .25; px(x, y, l > .45 ? "#c4c0b4" : l > .05 ? "#9b978c" : "#6f6c64"); } });
-// Trees stay on the cached background. Trace each sprite once so a wall can
-// pass behind its branches without painting back over units or order arrows.
-const treeShapes = new WeakMap(), wallTreeClips = [];
-function treeShape(sp) {
-  if (treeShapes.has(sp)) return treeShapes.get(sp);
-  const w = sp.width, h = sp.height, pixels = sp.getContext("2d").getImageData(0, 0, w, h).data;
-  const shape = new Path2D();
-  for (let y = 0; y < h; y++) {
-    let start = 0;
-    for (let x = 0; x <= w; x++) {
-      if (x < w && pixels[(y * w + x) * 4 + 3]) continue;
-      if (x > start) shape.rect(start, y, x - start, 1);
-      start = x + 1;
+// Entries use the point where a sprite touches the ground, in tile coordinates.
+// Sort the trees and posts once. Merge them with moving pieces at draw time.
+const mapScenery = [];
+let gateBannerRadius = 0;
+function queueTree(scene, x, foot, sp) {
+  const w = sp.width * ts / 16, h = sp.height * ts / 16;
+  const left = Math.round(x - w / 2), top = Math.round(foot - h);
+  scene.push([foot / ts, c => {
+    if (left + w < cam.x || left > cam.x + vw / cam.z || top + h < cam.y || top > cam.y + vh / cam.z) return;
+    c.imageSmoothingEnabled = false;
+    c.drawImage(sp, left, top, w, h);
+  }]);
+}
+function paintMapScene(c, items, scenery = mapScenery) {
+  items.sort((a, b) => a[0] - b[0]);
+  const smooth = c.imageSmoothingEnabled;
+  let i = 0;
+  for (const [foot, draw] of items) {
+    while (i < scenery.length && scenery[i][0] <= foot) scenery[i++][1](c);
+    draw(c);
+  }
+  while (i < scenery.length) scenery[i++][1](c);
+  c.imageSmoothingEnabled = smooth;
+}
+// A southbound wall spans two rows. Its near end may pass in front of a
+// different tree or soldier from its far end.
+function queueMapWall(items, r, q, tier, frac, color, t, dir, links, builtLinks) {
+  const draw = c => drawWallTile(c, r, q, tier, frac, color, t, dir, links, builtLinks);
+  const foot = r + .875;
+  if (frac <= 0 || !(links & (WL_S | WL_SE | WL_SW))) { items.push([foot, draw]); return; }
+  const part = row => c => {
+    c.save(); c.beginPath(); c.rect((q - 1) * ts, row * ts, ts * 3, ts); c.clip();
+    draw(c); c.restore();
+  };
+  items.push([foot, part(r)], [foot + .75, part(r + 1)]);
+}
+
+// Work on the same 16-pixel grid as the centre. All roads use the same
+// running bond, even where a diagonal meets the ring.
+function pavingPixel(x, y, winter) {
+  const row = Math.floor(y / 3), offset = x + (row & 1) * 2;
+  if (y - row * 3 === 2 || (offset & 3) === 3) return winter ? "#cad8e5" : "#94784c";
+  const k = hash(Math.floor(offset / 4), row, 61);
+  return winter ? (k > .66 ? "#b6c2ce" : k > .33 ? "#a4b1be" : "#909eab") : (k > .66 ? "#c4a674" : k > .33 ? "#b99a68" : "#a8895a");
+}
+function paintRoads(c, winter) {
+  const u = ts / 16, half = N * 8;
+  for (const [r, q] of castleTiles) {
+    const dx = (q + .5) * 16 - half, dy = (r + .5) * 16 - half, len = Math.hypot(dx, dy);
+    if (!len) continue;
+    for (let y = Math.min(0, dy) - 4; y < Math.max(0, dy) + 4; y++) {
+      for (let x = Math.min(0, dx) - 4; x < Math.max(0, dx) + 4; x++) {
+        const along = ((x + .5) * dx + (y + .5) * dy) / len;
+        const side = Math.abs((x + .5) * dy - (y + .5) * dx) / len;
+        if (along < 18 || along > len - 2 || side >= 4) continue;
+        c.fillStyle = pavingPixel(x + 23, y + 23, winter);
+        c.fillRect(MID + x * u, MID + y * u, u, u);
+        if (side >= 3) {
+          c.fillStyle = winter ? "#43536473" : "#5e4a2b73";
+          c.fillRect(MID + x * u, MID + y * u, u, u);
+        }
+      }
     }
   }
-  treeShapes.set(sp, shape);
-  return shape;
-}
-function paintTree(c, x, y, sp) {
-  const u = ts / 16, left = Math.round(x - sp.width * u / 2), top = Math.round(y - 18 * u);
-  c.drawImage(sp, left, top, sp.width * u, sp.height * u);
-  const clip = new Path2D(), right = left + sp.width * u;
-  // Surround the tree by enough room for a complete wall and both diagonal arms.
-  clip.rect(left - 2 * ts, top - 2 * ts, sp.width * u + 4 * ts, sp.height * u + 4 * ts);
-  clip.addPath(treeShape(sp), new DOMMatrix([u, 0, 0, u, left, top]));
-  // Compare the visible bottom of the trunk with the wall's foot (pixel 14).
-  // A southbound span reaches the next row and half a tile to either side.
-  const lastRow = Math.floor((top + sp.height * u - 14 * u) / ts), tree = { clip, left, top, right };
-  for (let r = Math.max(0, Math.floor(top / ts) - 1); r <= lastRow; r++) {
-    for (let q = Math.max(0, Math.floor(left / ts - .5)); q < Math.min(N, right / ts + .5); q++)
-      (wallTreeClips[r * N + q] ??= []).push(tree);
-  }
-}
-function pine(c, x, y, k) { paintTree(c, x, y, pineSprite(Math.floor(k * 3))); }
-function oak(c, x, y) { paintTree(c, x, y, oakSprite(Math.round(x + y) % 2)); }
-function drawMapWall(c, r, q, tier, frac, color, t, dir, links, builtLinks) {
-  const trees = wallTreeClips[r * N + q];
-  let clipped = false;
-  if (trees) {
-    const left = (q - (links & WL_SW ? .5 : 0)) * ts, right = (q + (links & WL_SE ? 1.5 : 1)) * ts;
-    const bottom = (r + (links & (WL_S | WL_SE | WL_SW) ? 2 : 1)) * ts;
-    for (const tree of trees) {
-      if (tree.top >= bottom || tree.right <= left || tree.left >= right) continue;
-      // Intersect the outside of each silhouette so overlapping trees stay solid.
-      if (!clipped) { c.save(); clipped = true; }
-      c.clip(tree.clip, "evenodd");
-    }
-  }
-  drawWallTile(c, r, q, tier, frac, color, t, dir, links, builtLinks);
-  if (clipped) c.restore();
 }
 // the battleground at the centre of the map: 46 pixels across (about 2.9 tiles), drawn once
 const centreSprite = () => {
@@ -176,10 +190,7 @@ const centreSprite = () => {
       if (d > R - 1.3) { px(x, y, xmas ? "#435364" : "#5e4a2b"); continue; }
       if (d > R - 2.4) { px(x, y, xmas ? ((x + y) % 3 ? "#8a99a8" : "#cddbe8") : ((x + y) % 3 ? "#8a6f45" : "#7d6440")); continue; }
       if (Math.abs(d - 11) < .7) { px(x, y, xmas ? "#6b7d8e" : "#8a6f45"); continue; }
-      const row = Math.floor(y / 3), sx = Math.floor((x + (row % 2) * 2) / 4), mortar = y % 3 === 2 || (x + (row % 2) * 2) % 4 === 3;
-      if (mortar) { px(x, y, xmas ? "#cad8e5" : "#94784c"); continue; }
-      const k = hash(sx, row, 61);
-      px(x, y, xmas ? (k > .66 ? "#b6c2ce" : k > .33 ? "#a4b1be" : "#909eab") : (k > .66 ? "#c4a674" : k > .33 ? "#b99a68" : "#a8895a")); }
+      px(x, y, pavingPixel(x, y, xmas)); }
     for (let k = -5; k <= 5; k++) { const a = xmas ? (Math.abs(k) < 2 ? "#ffd23f" : Math.abs(k) === 3 ? "#c93b3b" : "#e8f2fa") : (Math.abs(k) < 2 ? "#e3cf9e" : "#d5bd88"); px(C + k, C, a); px(C, C + k, a); }
     for (let k = -2; k <= 2; k++) { const dcol = xmas ? "#f4c94b" : "#d5bd88"; px(C + k, C + k, dcol); px(C + k, C - k, dcol); }
     px(C, C, xmas ? "#fff5b8" : "#f0e2b8");
@@ -223,22 +234,17 @@ function paintBackground() {
   }
   c.imageSmoothingEnabled = false;
   const u = ts / 16;
-  (xmas
-    ? [["rgba(46, 58, 74, .48)", .48], ["rgba(154, 148, 140, .72)", .36], ["rgba(204, 210, 218, .62)", .24]]
-    : hasArt
-      ? [["rgba(58, 42, 22, .45)", .48], ["rgba(182, 152, 102, .68)", .36], ["rgba(216, 190, 140, .58)", .24]]
-      : [["#6a5330", .5], ["#a8895a", .4], ["#b99a68", .3]]
-  ).forEach(([col, w]) => {
-    c.strokeStyle = col; c.lineWidth = ts * w; c.lineCap = "round";
-    castleTiles.forEach(([r, q]) => { c.beginPath(); c.moveTo((q + .5) * ts, (r + .5) * ts); c.lineTo(MID, MID); c.stroke(); });
-  });
+  paintRoads(c, xmas);
+  mapScenery.length = 0;
   { const sp = centreSprite(); c.drawImage(sp, Math.round(MID - sp.width / 2 * u), Math.round(MID - sp.height / 2 * u), sp.width * u, sp.height * u); }
   for (let i = 0; i < 8; i++) {
     const a = i / 8 * Math.PI * 2 + .2, x = MID + Math.cos(a) * ts * 1.1, y = MID + Math.sin(a) * ts * 1.1, sx = Math.round(x / u) * u, sy = Math.round(y / u) * u;
-    c.fillStyle = xmas ? "rgba(28,48,76,.28)" : "rgba(0,0,0,.28)"; c.fillRect(sx - u * 2, sy, u * 5, u); c.fillStyle = xmas ? "#2f3c4a" : "#3a3832"; c.fillRect(sx - u * 2, sy - u * 7, u * 4, u * 8);
-    c.fillStyle = xmas ? "#7f8f9e" : "#8f8b82"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u * 3, u * 7); c.fillStyle = xmas ? "#a8b8c6" : "#b8b4a8"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u, u * 7);
-    c.fillStyle = xmas ? "#eef5fb" : "#c9c5b9"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u * 3, xmas ? u * 1.6 : u);
-    if (xmas) { c.fillStyle = "#c8daea"; c.fillRect(sx - u * 2 + u * .5, sy - u * 5.4, u * 3, u * .6); }
+    mapScenery.push([sy / ts, c => {
+      c.fillStyle = xmas ? "rgba(28,48,76,.28)" : "rgba(0,0,0,.28)"; c.fillRect(sx - u * 2, sy, u * 5, u); c.fillStyle = xmas ? "#2f3c4a" : "#3a3832"; c.fillRect(sx - u * 2, sy - u * 7, u * 4, u * 8);
+      c.fillStyle = xmas ? "#7f8f9e" : "#8f8b82"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u * 3, u * 7); c.fillStyle = xmas ? "#a8b8c6" : "#b8b4a8"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u, u * 7);
+      c.fillStyle = xmas ? "#eef5fb" : "#c9c5b9"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u * 3, xmas ? u * 1.6 : u);
+      if (xmas) { c.fillStyle = "#c8daea"; c.fillRect(sx - u * 2 + u * .5, sy - u * 5.4, u * 3, u * .6); }
+    }]);
   }
   const ZT = zoneV1Now() ? { guard: "rgba(138,92,240,.34)", front: "rgba(41,198,232,.3)" } : null;
   zoneSet.forEach(k => { const [r, q] = k.split(",").map(Number);
@@ -249,27 +255,79 @@ function paintBackground() {
       if (zoneSet.has(`${r + dr},${q + dc}`) || (r + dr === CASTLE[0] && q + dc === CASTLE[1])) return;
       c.beginPath(); c.moveTo((q + x0) * ts, (r + y0) * ts); c.lineTo((q + x1) * ts, (r + y1) * ts); c.stroke(); });
     c.setLineDash([]); });
-  wallTreeClips.length = 0;
-  const scenery = []; // drawn back to front so nearer trees overlap the ones behind
   { const TG = treeGeom(castleTiles.length || 8, N), cc = TG.cc, n = TG.n, sec = TG.sec, ref = TG.ref, rMax = TG.half * 1.45 + 1;
     const free = (x, y) => { const tr = Math.floor(y / ts), tq = Math.floor(x / ts), k = `${tr},${tq}`; return !(isCentre(tr, tq) || roadTiles.has(k) || inZone(tr, tq) || occupied.has(k) || nearCastle(tr, tq)); };
     const shadow = (x, y) => { c.fillStyle = xmas ? "rgba(32,56,88,.24)" : "rgba(0,0,0,.24)"; c.beginPath(); c.ellipse(x, y, ts * .3, ts * .1, 0, 0, 7); c.fill(); };
+    gateBannerRadius = TG.rho - .68;
+    const tree = (x, y, sp) => { shadow(x, y); queueTree(mapScenery, x, y, sp); };
     let k = 0; for (let r = 1.6; r <= rMax; r += .62, k++) { const m = Math.max(1, Math.round(r * sec / .62));
       for (let j = 0; j < m; j++) { const ph = (j + .2 + hash(k, j, 61) * .6) / m * sec, rr = r + (hash(k, j, 62) - .5) * .37;
         for (let sI = 0; sI < n; sI++) { const th = ref + sI * sec + ph, x = MID + rr * Math.cos(th) * ts, y = MID + rr * Math.sin(th) * ts; // the forest: everything beyond the boundary
           if (rr < TG.rim(th) || x < ts * .3 || y < ts * .3 || x > W - ts * .3 || y > W - ts * .3 || !free(x, y)) continue;
-          scenery.push([y, () => { shadow(x, y); hash(k, j, 63) > .45 ? pine(c, x, y, hash(k, j, 64)) : oak(c, x, y); }]); } } }
+          tree(x, y, hash(k, j, 63) > .45 ? pineSprite(Math.floor(hash(k, j, 64) * 3)) : oakSprite(Math.round(x + y) % 2)); } } }
     for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) { // a thin line of trees along the very edge, so the whole map is ringed
       if (Math.min(r, q, N - 1 - r, N - 1 - q) > 0 || !free((q + .5) * ts, (r + .5) * ts)) continue;
       for (let i = 0; i < 2; i++) { const x = (q + .3 + hash(r, q, 72 + i) * .4) * ts, y = (r + .75 + hash(r, q, 74 + i) * .2) * ts;
-        scenery.push([y, () => { shadow(x, y); hash(r, q, 76 + i) > .45 ? pine(c, x, y, hash(r, q, 78)) : oak(c, x, y); }]); } }
-    TG.clumps.forEach(cl => { const x = cl.x * ts, y = (cl.y + .3) * ts, o = cl.k + 1; // the blockades: every one drawn the same way
-      [[-.16, -.05, 0], [.17, .12, 1]].forEach(([dx, dy, w]) => { const tx = x + dx * ts, ty = y + dy * ts; scenery.push([ty, () => { shadow(tx, ty); (o + w) % 2 ? pine(c, tx, ty, .3 + .2 * o) : oak(c, tx, ty); }]); }); });
+        tree(x, y, hash(r, q, 76 + i) > .45 ? pineSprite(Math.floor(hash(r, q, 78) * 3)) : oakSprite(Math.round(x + y) % 2)); } }
+    for (const cl of TG.clumps) tree(cl.x * ts, (cl.y + .45) * ts, cl.k === 1 || cl.k === 4 ? pineSprite(1) : oakSprite(0));
   }
-  scenery.sort((p, q) => p[0] - q[0]).forEach(([, fn]) => fn());
+  mapScenery.sort((a, b) => a[0] - b[0]);
   return b;
 }
 
+// One colour and shape per alliance, using the same member-based assignment
+// as the muster crests. Personal colours stay on roofs, shields and soldiers.
+const ALLIANCE_SILKS = [
+  ["#123970", "#1964b1", "#2c92ec", "#83d7ff", ["00100", "01110", "11111", "01110", "00100"]],
+  ["#7d201a", "#bd342a", "#eb4932", "#ff9974", ["00100", "00100", "11111", "00100", "00100"]],
+  ["#4c2071", "#8333ad", "#ad55dc", "#e2a1ff", ["01010", "01010", "01010", "01010", "01010"]],
+  ["#7d440e", "#c97a0c", "#f6b420", "#ffe980", ["00000", "00100", "01110", "11011", "10001"]],
+  ["#104832", "#168158", "#18ae72", "#81f2ac", ["10001", "01010", "00100", "01010", "10001"]],
+  ["#78204c", "#ae2467", "#e03a8a", "#ffadd8", ["11111", "10001", "10001", "10001", "11111"]]
+];
+function allianceSilks(groups) {
+  const flags = new Map();
+  for (const group of groups) {
+    const silk = ALLIANCE_SILKS[CREST_ANIMALS.indexOf(group.animal)];
+    for (const id of group.ids) flags.set(id, silk);
+  }
+  return flags;
+}
+function drawAllianceSilk(c, x, y, silk, roadside) {
+  const [dark, fold, cloth, lit, glyph] = silk;
+  const sprite = terrainSprite("silk" + cloth + roadside, roadside ? 10 : 12, 12, (px, rect) => {
+    const ink = "#372816";
+    if (roadside) {
+      rect(3, 10, 4, 2, ink); rect(4, 10, 2, 1, "#c0ae80");
+      rect(4, 0, 2, 10, ink); px(4, 0, "#ffe8a0");
+      rect(0, 1, 10, 2, ink); rect(1, 1, 8, 1, "#e2ac58");
+      rect(1, 2, 8, 7, ink); rect(2, 9, 6, 1, ink);
+      rect(2, 3, 6, 5, cloth); rect(2, 8, 6, 1, fold); rect(2, 3, 1, 5, fold);
+    } else {
+      rect(0, 0, 2, 12, ink); rect(1, 0, 1, 12, "#b78845"); px(1, 0, "#ffe8a0");
+      rect(2, 1, 10, 9, dark); rect(2, 2, 9, 7, cloth); rect(2, 2, 9, 1, lit);
+      rect(2, 3, 1, 6, fold); rect(3, 8, 8, 1, fold);
+    }
+    glyph.forEach((line, j) => {
+      for (let i = 0; i < 5; i++) if (line[i] === "1") px((roadside ? 3 : 4) + i, 3 + j, cloth === "#f6b420" ? "#513112" : "#fff7d8");
+    });
+  }, null);
+  const u = ts / 20;
+  c.save(); c.imageSmoothingEnabled = false;
+  c.drawImage(sprite, x - (roadside ? 5 : 1) * u, y - 12 * u, sprite.width * u, sprite.height * u);
+  c.restore();
+}
+function queueRoadBanners(items, [r, q], silk) {
+  if (!silk) return;
+  const dx = q - CENTRE, dy = r - CENTRE, len = Math.hypot(dx, dy);
+  if (!len) return;
+  const ux = dx / len, uy = dy / len;
+  // One standard per allied road, on the uphill side of the paving.
+  const offset = ux >= 0 ? -.75 : .75;
+  const x = N / 2 + ux * gateBannerRadius - uy * offset;
+  const y = N / 2 + uy * gateBannerRadius + ux * offset + .25;
+  items.push([y, c => drawAllianceSilk(c, x * ts, y * ts, silk, true)]);
+}
 function drawFlag(c, x, y, w, h, color, t, em) {
   c.strokeStyle = "#3a2614"; c.lineWidth = ts * .04;
   c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - h); c.stroke();
@@ -312,7 +370,7 @@ function drawCrown(cx, cy, s, rank, t) {
   ctx.stroke(); ctx.fill(); ctx.fillStyle = edge; ctx.fillRect(cx - s, y + s * .3, s * 2, s * .25);
   ctx.fillStyle = "#c0392b"; ctx.beginPath(); ctx.arc(cx, y + s * .05, s * .14, 0, 7); ctx.fill(); ctx.restore();
 }
-function drawCastle(r, q, color, t, label, rel, st, ban, tier, crown, badges) {
+function drawCastle(r, q, color, t, label, rel, st, ban, tier, crown, badges, silk) {
   const cx = (q + .5) * ts, by = (r + .88) * ts, w = ts * 1.05;
   const stone = "#a39d8f", dark = "#6f6a5f", light = "#bdb7a9";
   tier = tier || 1;
@@ -327,11 +385,12 @@ function drawCastle(r, q, color, t, label, rel, st, ban, tier, crown, badges) {
   { const px = ts / 20.8, sp = castleSprite(tier, color), sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; // the castle as a pixel sprite, standing on its tile
     ctx.drawImage(sp, cx - sp.width * px / 2, by - sp.height * px, sp.width * px, sp.height * px); ctx.imageSmoothingEnabled = sm; }
   paintBanner(ctx, ban ? { ...ban, c1: color } : { ...defaultBanner(), c1: color }, color, cx - ts * .14, by - ts * .96, ts * .28, ts * .38); // the lord's crest on the keep
-  drawFlag(ctx, cx, by - ts * 1.1, ts * .32, ts * .38, color, t + q, ban && ban.em);
+  if (silk) drawAllianceSilk(ctx, cx, by - ts * 1.08, silk, false);
+  else drawFlag(ctx, cx, by - ts * 1.1, ts * .32, ts * .38, color, t + q, ban && ban.em);
   if (!st) { drawSprite("guard", color, cx + ts * .78, by + ts * .02, .62); }
-  if (crown && CROWN_TONE[crown]) drawCrown(cx, by - ts * (st ? 1.85 : 1.62), ts * .22, crown, t);
+  if (crown && CROWN_TONE[crown]) drawCrown(cx, by - ts * (silk ? (st ? 2.25 : 1.84) : st ? 1.85 : 1.62), ts * .22, crown, t);
   if (st) {
-    const bw = ts * 1.1, bh = ts * .12, bx = cx - bw / 2, byy = by - ts * 1.42;
+    const bw = ts * 1.1, bh = ts * .12, bx = cx - bw / 2, byy = by - ts * (silk ? 1.84 : 1.42);
     ctx.fillStyle = "rgba(20,12,6,.9)"; ctx.fillRect(bx - 2, byy - 2, bw + 4, bh + 4);
     ctx.fillStyle = st.friendly ? "#47b04b" : "#d4402f"; ctx.fillRect(bx, byy, bw * Math.max(0, st.frac), bh);
     ctx.fillStyle = "rgba(255,255,255,.3)"; ctx.fillRect(bx, byy, bw * Math.max(0, st.frac), bh * .35);

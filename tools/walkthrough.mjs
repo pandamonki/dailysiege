@@ -762,19 +762,37 @@ for (const name of engines) {
       }
     });
   });
-  await step("only nearer trees cover a wall", async () => {
+  await step("alliance standards match their gates and only nearer trees cover a wall", async () => {
     await js(() => {
+      const silks = allianceSilks(allianceGroups(["a|b", "c|d", "d|e"], ["a", "b", "c", "d", "e"], "b"));
+      if (!silks.get("a") || silks.get("a") !== silks.get("b") || silks.get("b") === silks.get("e") || silks.has("solo"))
+        throw new Error("alliances need distinct matching colours");
+      const markers = [];
+      queueRoadBanners(markers, CASTLE, silks.get("a"));
+      queueRoadBanners(markers, CASTLE, silks.get("solo"));
+      if (markers.length !== 1) throw new Error("one banner per allied gate");
+      const state = { res: { pacts0: ["a|b", "a|c", "b|c"], order: ["a", "b", "c"], me: "a",
+        hl: [{ kind: "betray", t: 5, pid: "a", other: "b", backedBy: "c" }, { kind: "split", t: 9, pid: "a", others: ["c"] }] } };
+      const cloth = replaySilk(state, "b", 4);
+      if (!cloth || replaySilk(state, "b", 5) || replaySilk(state, "a", 5) !== cloth || replaySilk(state, "c", 5) !== cloth ||
+          replaySilk(state, "a", 9) || replaySilk(state, "b", 4) !== cloth)
+        throw new Error("alliance colours must follow a backed betrayal, split and rewind");
       const cv = document.createElement("canvas"); cv.width = cv.height = ts;
-      const c = cv.getContext("2d"), saved = wallTreeClips.slice();
+      const c = cv.getContext("2d"), x = cam.x, y = cam.y;
       try {
+        cam.x = cam.y = 0;
         for (const near of [true, false]) {
-          wallTreeClips.length = 0;
-          paintTree(c, ts / 2, ts * (near ? 1.1 : .7), pineSprite(0));
+          const scene = [], walls = [];
+          queueTree(scene, ts / 2, ts * (near ? 1.1 : .7), pineSprite(0));
+          queueMapWall(walls, 0, 0, 3, 1, "#275799", 0, "h", WL_NE);
+          const pixel = () => c.getImageData(ts / 2, ts / 2, 1, 1).data.join();
           c.clearRect(0, 0, ts, ts);
-          drawMapWall(c, 0, 0, 3, 1, "#275799", 0, "h", WL_NE);
-          if (!!c.getImageData(ts / 2, ts / 2, 1, 1).data[3] === near) throw new Error("tree and wall depth is reversed");
+          paintMapScene(c, walls, []);
+          const wall = pixel();
+          paintMapScene(c, walls, scene);
+          if ((pixel() === wall) === near) throw new Error("tree and wall depth is reversed");
         }
-      } finally { wallTreeClips.length = 0; Object.assign(wallTreeClips, saved); }
+      } finally { cam.x = x; cam.y = y; }
     });
   });
   await step("build two joined walls on the map", async () => { await closeAll(); await tap('#cmdbar [data-v="keep"]'); await tap('#sheet .tabs button:has-text("Defences")'); await tap('#sheet [data-act="dsel"][data-v="wall+"]'); await tap('#sheet [data-act="wbuild"]');

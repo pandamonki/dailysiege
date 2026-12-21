@@ -49,7 +49,7 @@ const HELP = {
   strategyZones: ["Strategy", [
     ["Zones", "Guard tiles defend home. The Front marches on your targets. Waves defend home first, then join the Front."],
     ["Targets", "Pick 1 to 3 targets in order (confirm or update each day). After them, your Front targets the lord above you. Compact scouting tags show who hit you yesterday, their build style, and direct Neighbours. ♛ marks bounty gold on the top three, KING marks the overall leader across wars, and BRONSON marks whoever is currently last this week."],
-    ["Routes", "March directly to neighbouring lords and through the gates for more distant targets."],
+    ["Routes", "March directly to neighbouring lords and through the gates for more distant targets. Trees block movement. The tiled roads and banners do not change speed or block troops."],
     ["Passing armies", "On the road, armies pass unless one is currently targeting the other. Later picks wait their turn. Your troops still fight back, defend nearby allies and contest the hill. Once your list runs out, they can fight anyone they meet."],
     ["Front plan", "Each Assault fighter marches to your current target’s nearest visible unit, hero or castle. Combat priorities still apply up close. Siege heads straight for the castle. Hold the Hill contests the centre until 3:00, then marches on your target. Holding the hill longest scores 1 point."],
     ["Hero Hunt", "Hunt heroes in target order. When one falls, move on even if their castle stands. A respawn won’t interrupt the next hunt. Raiders and siege engines still target castles."],
@@ -64,6 +64,7 @@ const HELP = {
     ["Target priority", "Sets who your Hero, Melee, Ranged, and Healers pick first once in range, including Enemy castle (activates within 5 tiles of your target's keep). Reach is 2 tiles melee, 3 ranged, and 5 once engaged with your target."],
   ]],
   alliances: ["Alliances", [
+    ["Flags on the map", "Known allies share a flag colour and symbol. One matching banner marks the road to each allied castle. Private alliances stay hidden from outsiders until battle. Solo lords fly their own flags."],
     ["Forming alliances", "Send a live alliance proposal with an optional dowry (paid only if still allied at lock). Proposals, approvals, and declines happen in real time during planning (including Day 1). Up to 3 lords per alliance, and every member must approve."],
     ["Leave alliance", "Leave immediately and make a new alliance before the same battle, even with sealed orders. Your former allies are notified and the other two members of a trio stay together. You lose access to each other’s shared plans. The pre-battle screen shows who changed sides."],
     ["Betray an ally", "Betrayal starts immediately with no trigger conditions and overrides your targets until betrayed allies fall (even if your own base is attacked). Choose Betray Base (1 or both allies: your army escorts your hero right next to the allied keep with peel-off decoys to plant a bomb for exact 50% castle max HP pure damage and focus the keep) or Betray Hero (1 ally only: ambush from behind for 50% max HP pure damage, then focus their hero and castle). Scores +2 pts (+1 per extra day allied) per betrayed ally plus 25% of their spoils, usually casts the traitor out, and brands them with a crimson TRAITOR badge for the rest of the war."],

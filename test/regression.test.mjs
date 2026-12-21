@@ -255,6 +255,8 @@ test("regression #4 (v1.45): shared alliance plan sanitizer strips secrets and r
   const clean = sanitizeSharedPlan({
     cls: "mage",
     pieces: [{ kind: "champ", r: 4, c: 4 }],
+    targets: ["ally1", "rival", "ally2", "second"],
+    pbetrayTaunt: { ally1: "Secret" },
     pbetray: { ally1: { when: "mid" } },
     betrayAll: true,
     breaks: ["ally1"],
@@ -262,7 +264,9 @@ test("regression #4 (v1.45): shared alliance plan sanitizer strips secrets and r
     replies: { ally2: "accept" },
     bids: { g1: 150 },
     bets: { winner: { pid: "ally1", gold: 50 } },
-  });
+  }, ["ally2"]);
+  assert.deepEqual(clean.targets, ["rival", "second"]);
+  assert.equal(clean.pbetrayTaunt, undefined);
   assert.equal(clean.cls, "mage");
   assert.deepEqual(clean.pbetray, {});
   assert.equal(clean.betrayAll, false);
