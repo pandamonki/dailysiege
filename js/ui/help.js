@@ -100,7 +100,7 @@ const HELP = {
     ["Placement", "1 point per place (last scores 1, 1st scores one per lord) plus 1 for winning."],
     ["Bonuses", "+1 for longest hill hold. Each betrayed ally knocked out scores +2 plus 1 per prior day allied. Contracts give +1, +2, or +3. Days 5–7 count 1.5× on placement and hill. Hero kills and castles razed pay bonus gold instead of points."],
   ]],
-  report: ["Battle report", "See standings, kills, damage and builds. Watch and Highlights use the original orders and battlefield, including in practice. In friends wars, new battles also keep their original rules. If the game can’t verify a replay, it shows a message and skips playback. Your score stays the same."],
+  report: ["Battle report", "See standings, kills, damage and builds. Watch and Highlights use the original orders and battlefield, including in practice. In friends wars, saved snapshots preserve the rules used to score each battle. If the game can’t verify a replay, it shows a message and skips playback. Your score stays the same."],
   results: ["Recap", "Battle gold includes contracts and bets. Tomorrow’s income also counts base pay, castle income, catch-up gold, dowries and successful hires."],
   deploy: ["Deploy here", "Choose a reserve soldier for this tile. Anyone left in reserve uses a field place and sits out."],
   spells: ["Spell book", "Every ability for every hero class with its recharge time. Useful for comparing classes or scouting rivals."],

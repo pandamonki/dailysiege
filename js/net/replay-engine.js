@@ -1,7 +1,10 @@
 // One verified engine per distinct set of simulation scripts, shared by all
-// battles. The one recovered result predates engineId. Match its exact server
-// fingerprint, never a date, war number, player, or client version.
+// battles. For recovered results that predate engineId, match the server's
+// exact fingerprint, never a date, war number, player, or client version.
 const RECOVERED_ENGINES = {
+  "e453bc2a92bd8004": "e8633613038869e5dbd33d708d63916cc5c90554dc095aa0617dea8763eb230c",
+  "ae3c773b67b77464": "2046b4e2322626c373ee806e51dcbd32bd94b79b2ef1e9af791789c06ba557ab",
+  "904ac770f720c9ef": "d6b626494a3463b7c9806e242b68942cc9c7dca6dabdcac3dc5b8b372c73e3f1",
   "7dab0beaeb44985c": "a6dc94523e6a9717827cac3232cec50e374d800424c75cb10737ee1cb7cb2ff7",
 };
 const ENGINE_LOADS = new Map();
