@@ -80,10 +80,12 @@ function champSheetV3() {
     ${S.ob === 2 ? `<div class="obbox"><b>Step 1 of 2 · Choose your hero</b><span>Pick your class for the whole war (locked once registration closes), then spend your first skill point in a tree.</span><button class="btn wax" data-act="obnext">Next: design your banner →</button></div>` : ""}
     ${heroTabs(tab, free)}${tab === "items" ? items : tab === "stats" ? stats : abilities}</div>`;
 }
-// ----- a rival's hero, as it fought yesterday (read only) -----
+// ----- a rival's hero, after the last battle (read only) -----
 function rivalHeroData(r) {
   if (!r || !seeArmies()) return null;
-  if (isLive()) { const p = r.seen; return p && p.cls ? { cls: p.cls, level: p.level || 1, tree: p.tree || null, ranks: p.ranks || {}, items: (p.items || []).filter(Boolean), gear: p.gear || {} } : null; }
+  const p = r.seen;
+  if (p?.cls) return { cls: p.cls, level: p.level, tree: p.tree || null, ranks: p.ranks || {}, items: (p.items || []).filter(Boolean), gear: p.gear || {} };
+  if (isLive()) return null;
   const pl = r._plan;
   if (pl) return { cls: r.cls, level: Math.min(heroMaxLvl(heroV3Now(), true), pracLvl(DAY)), tree: pl.tree || null, ranks: pl.ranks || {}, items: (pl.items || []).filter(Boolean), gear: pl.gear || {} };
   const i = RIVALS.indexOf(r), lv = Math.max(1, 2 * (DAY - 1) - 1), v3 = heroV3Now(); // fallback if no plan cached
@@ -118,9 +120,9 @@ function rivalHeroSheet(id) {
   }
   const slots = Array.from({ length: ITEM_SLOTS }, (_, i) => h.items[i] || null);
   const items = `<div class="sec"><h3>Items <span class="cnt">${h.items.length}/${ITEM_SLOTS}</span></h3><div class="islots tiny">${slots.map(k => k && ITEMS[k] ? `<div class="islot" title="${esc(itemDesc(k))}"><img alt="" src="${itemURL(k)}"><b>${esc(ITEMS[k].name)}</b></div>` : `<div class="islot empty"><span>Empty</span></div>`).join("")}</div>
-    ${h.items.length ? `<div class="islist">${h.items.filter(k => ITEMS[k]).map(k => `<div class="gline"><b>${esc(ITEMS[k].name)}</b><small>${esc(itemDesc(k))}</small></div>`).join("")}</div>` : `<p class="muted">No items bought.</p>`}</div>
+    ${h.items.length ? `<div class="islist">${h.items.filter(k => ITEMS[k]).map(k => `<div class="gline"><b>${esc(ITEMS[k].name)}</b><small>${esc(itemDesc(k))}</small></div>`).join("")}</div>` : `<p class="muted">No items.</p>`}</div>
 `;
-  return head(spriteURL("c-" + h.cls, r.color), `${esc(r.name)}'s ${c.name}`, `Level ${L} · as it fought yesterday`) + `<div class="body">${heroTabs(tab, 0)}${tab === "stats" ? statsTab : `${stats}${tab === "items" ? items : abil}`}
+  return head(spriteURL("c-" + h.cls, r.color), `${esc(r.name)}'s ${c.name}`, `Level ${L} · After the last battle`) + `<div class="body">${heroTabs(tab, 0)}${tab === "stats" ? statsTab : `${stats}${tab === "items" ? items : abil}`}
     <div class="row"><button class="btn small" data-act="open" data-v="rival" data-k="${esc(r.id)}" aria-label="About ${esc(r.name)}">About rival</button></div></div>`;
 }
 const champNowV3 = () => { const b = champBase(S.cls, balV5Now()), L = level(); return { hp: Math.round(b.hp * hpLvV3(L, lvlV2Now())), atk: Math.round(b.atk * atkLvV3(L, lvlV2Now())) }; };

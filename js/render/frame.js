@@ -14,6 +14,10 @@ const myWallTiles = () => Object.entries(S.place).filter(([, ref]) => findWall(r
 function wallFree(r, c, dir, ref) {
   return wallTiles(r, c, dir).every(([a, b]) => { const k = `${a},${b}`; if (!zoneSet.has(k) || groundTrapAt(k)) return false; if (S.place[k] && S.place[k] !== ref) return false; return !wallRefAt(a, b, ref); });
 }
+let planningSilks = new Map();
+function queueCentreFlag(items, t) {
+  items.push([N / 2 + .1, c => drawFlag(c, MID, MID + ts * .1, ts * .55, ts * .95, "#c9962f", t)]);
+}
 function draw(t) {
   if (!bg) return;
   if (camTarget) {
@@ -25,11 +29,14 @@ function draw(t) {
   const k = dpr * cam.z; ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
   ctx.imageSmoothingEnabled = true; ctx.drawImage(bg, 0, 0, W, W);
   if (!(mode === "replay" && replay)) drawCentreRing(t, null);
-  drawFlag(ctx, MID, MID + ts * .1, ts * .55, ts * .95, "#c9962f", t);
   if (mode === "replay" && replay) { drawReplay(t); drawSuddenOverlay(); drawLastAllyOverlay(); if (replay.reel) drawReel(); if (replay.cine) drawBetrayCine(replay.cine); if (festiveMapNow()) drawSnowfall(t); return; }
   const lift = sel;
-  if (WALL_BUILD && !lift) { const pulse = .25 + Math.sin(t * 5) * .12; // wall building: every tile a new fence could go on glows
-    zoneSet.forEach(k => { const [r, q] = k.split(",").map(Number); if (!wallFree(r, q, WALL_BUILD.dir, null)) return; ctx.fillStyle = `rgba(255,224,130,${pulse})`; ctx.fillRect(q * ts + 2, r * ts + 2, ts - 4, ts - 4); }); }
+  if (WALL_BUILD && !lift) { const pulse = .25 + Math.sin(t * 5) * .12; // Highlight eligible wall tiles.
+    zoneSet.forEach(k => { const [r, q] = k.split(",").map(Number);
+      if (WALL_BUILD.sell ? !findWall(S.place[k]) : !wallFree(r, q, WALL_BUILD.dir, null)) return;
+      ctx.fillStyle = `rgba(255,224,130,${pulse})`; ctx.fillRect(q * ts + 2, r * ts + 2, ts - 4, ts - 4);
+    });
+  }
   if (lift) {
     const pulse = .25 + Math.sin(t * 5) * .12;
     zoneSet.forEach(k => { const [r, q] = k.split(",").map(Number);
@@ -41,6 +48,7 @@ function draw(t) {
   // everything that stands on the map, drawn back to front
   const items = [];
   const bd = typeof lordBadges === "function" ? lordBadges : () => null;
+  queueCentreFlag(items, t);
   const myId = isLive() ? LIVE.uid : "you";
   const planAllyFlag = (() => {
     if (typeof allianceGroups !== "function") return () => null;
@@ -70,35 +78,44 @@ function draw(t) {
   }
   const myWaveN = (S.waves || []).length;
   const myPlanSt = myWaveN ? { planOnly: true, waves: { total: myWaveN, left: myWaveN } } : null;
-  RIVALS.forEach(rv => items.push([rv.pos[0], () => drawCastle(rv.pos[0], rv.pos[1], rv.color, t, rivalLabel(rv), S.lists ? (bucketOf(rv.id) === "neutral" ? null : bucketOf(rv.id)) : null, null, rv.banner, rv.ctier || 1, bountyRank(rv.id), bd(rv.id), planAllyFlag(rv.id))]));
-  items.push([CASTLE[0], () => drawCastle(CASTLE[0], CASTLE[1], MY_COLOR, t, isLive() ? MY_NAME : "You", null, myPlanSt, S.banner, S.castle || 1, bountyRank(myId), bd(myId), planAllyFlag(myId))]);
-  if (typeof santaNow === "function" ? santaNow() : (typeof SANTA_BOSS !== "undefined" && SANTA_BOSS)) items.push([CENTRE + .15, () => {
+  for (const rv of RIVALS) {
+    const rel = S.lists ? bucketOf(rv.id) : null;
+    items.push([rv.pos[0] + .88, () => drawCastle(...rv.pos, rv.color, t, rivalLabel(rv), rel === "neutral" ? null : rel, null, rv.banner, rv.ctier || 1, bountyRank(rv.id), bd(rv.id), planAllyFlag(rv.id))]);
+  }
+  items.push([CASTLE[0] + .88, () => drawCastle(...CASTLE, MY_COLOR, t, isLive() ? MY_NAME : "You", null, myPlanSt, S.banner, S.castle || 1, bountyRank(myId), bd(myId), planAllyFlag(myId))]);
+  if (typeof santaNow === "function" ? santaNow() : (typeof SANTA_BOSS !== "undefined" && SANTA_BOSS)) items.push([CENTRE + .75, () => {
     const selS = psel && psel.t === "santa";
     if (selS) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.beginPath(); ctx.ellipse(MID, MID + ts * .22, ts * .46, ts * .2, 0, 0, 7); ctx.stroke(); }
     drawSprite("santa", "#d62828", MID, MID + ts * .25, 1.25);
   }]);
   if (!seeArmies() && isLive()) { // before the first battle every lord's hero stands guard beside their castle (yours too, until you place it yourself)
-    const guard = (r, q, key, color) => { const dr = r < CENTRE ? 1 : -1, dq = q < CENTRE ? 1 : -1; items.push([r + dr + .1, () => drawFigure(key, color, r + dr, q + dq, true, 1, false, t, {})]); };
+    const guard = (r, q, key, color) => { const dr = r < CENTRE ? 1 : -1, dq = q < CENTRE ? 1 : -1; items.push([r + dr + .95, () => drawFigure(key, color, r + dr, q + dq, true, 1, false, t, {})]); };
     RIVALS.forEach(rv => { if (rv.cls && CLASSES[rv.cls]) guard(rv.pos[0], rv.pos[1], "c-" + rv.cls, rv.color); });
     if (!Object.values(S.place).includes("champ") && CLASSES[S.cls]) guard(CASTLE[0], CASTLE[1], "c-" + S.cls, MY_COLOR); }
   const rWallsByRid = {};
   RWALLS.forEach(w => { (rWallsByRid[w.rid] = rWallsByRid[w.rid] || []).push([w.r, w.c]); });
-  RWALLS.forEach((w, wi) => { const rv = RIVALS.find(x => x.id === w.rid); if (!rv) return; const mine = rWallsByRid[w.rid], selW = psel && psel.t === "rwall" && psel.w === wi; wallTiles(w.r, w.c, w.dir).forEach(([a, b]) => items.push([a + .2, () => { drawMapWall(ctx, a, b, rv.ctier || 1, 1, rv.color, t, w.dir, wallLinks(mine, a, b)); if (selW) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.strokeRect(b * ts + 3, a * ts + ts * .2, ts - 6, ts * .66); } }])); });
+  RWALLS.forEach((w, wi) => { const rv = RIVALS.find(x => x.id === w.rid); if (!rv) return; const mine = rWallsByRid[w.rid], selW = psel && psel.t === "rwall" && psel.w === wi; for (const [a, b] of wallTiles(w.r, w.c, w.dir)) { queueMapWall(items, a, b, rv.ctier || 1, 1, rv.color, t, w.dir, wallLinks(mine, a, b)); if (selW) items.push([a + .876, () => { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.strokeRect(b * ts + 3, a * ts + ts * .2, ts - 6, ts * .66); }]); } });
   if (seeArmies()) RARMY.forEach((u, ui) => {
     const rv = RIVALS.find(x => x.id === u.rid), friendly = (S.diplo[u.rid] || {}).rel === "ally";
     const selR = (sheet && (sheet.type === "rival" || sheet.type === "rhero") && sheet.id === u.rid) || (psel && psel.t === "rival" && psel.id === u.rid && psel.u === ui);
-    items.push([u.r + .1, () => drawFigure(u.key, rv.color, u.r, u.c, u.champ, u.hp, friendly, t, { ring: selR, name: u.champ ? rivalLabel(rv) : null, lvl: u.champ ? null : u.lvl })]);
+    items.push([u.r + .95, () => drawFigure(u.key, rv.color, u.r, u.c, u.champ, u.hp, friendly, t, { ring: selR, name: u.champ ? rivalLabel(rv) : null, lvl: u.champ ? null : u.lvl })]);
   });
-  const Wg = (ref, fn) => fn, myWalls = myWallTiles();
+  const myWalls = myWallTiles();
   Object.entries(S.place).forEach(([key, ref]) => {
     const [r, q] = key.split(",").map(Number), ring = (sheet && sheet.id === ref) || sel === ref || (psel && psel.id === ref);
-    if (ref === "champ") items.push([r + .1, Wg(ref, () => drawFigure("c-" + S.cls, MY_COLOR, r, q, true, 1, true, t, { ring, name: myName(), lvl: level(), items: S.items }))]);
-    else if (findUnit(ref)) { const u = findUnit(ref); items.push([r + .1, Wg(ref, () => drawFigure(u.type, MY_COLOR, r, q, false, u.hp ?? 1, true, t, { ring, lvl: u.lvl }))]); }
-    else if (findWall(ref)) { const w = findWall(ref); wallTiles(r, q, w.dir).forEach(([a, b]) => items.push([a + .2, Wg(ref, () => { drawMapWall(ctx, a, b, Math.min(3, S.castle || 1), 1, MY_COLOR, t, w.dir, wallLinks(myWalls, a, b)); if (ring) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.strokeRect(b * ts + 3, a * ts + ts * .2, ts - 6, ts * .66); } })])); }
-    else if (findTrap(ref)) items.push([r, Wg(ref, () => {
+    if (ref === "champ") items.push([r + .95, () => drawFigure("c-" + S.cls, MY_COLOR, r, q, true, 1, true, t, { ring, name: myName(), lvl: level(), items: S.items })]);
+    else if (findUnit(ref)) { const u = findUnit(ref); items.push([r + .95, () => drawFigure(u.type, MY_COLOR, r, q, false, u.hp ?? 1, true, t, { ring, lvl: u.lvl })]); }
+    else if (findWall(ref)) {
+      const w = findWall(ref);
+      for (const [a, b] of wallTiles(r, q, w.dir)) {
+        queueMapWall(items, a, b, Math.min(3, S.castle || 1), 1, MY_COLOR, t, w.dir, wallLinks(myWalls, a, b));
+        if (ring) items.push([a + .876, () => { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.strokeRect(b * ts + 3, a * ts + ts * .2, ts - 6, ts * .66); }]);
+      }
+    }
+    else if (findTrap(ref)) items.push([r + .95, () => {
       if (ring) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.beginPath(); ctx.ellipse((q + .5) * ts, (r + .62) * ts, ts * .4, ts * .18, 0, 0, 7); ctx.stroke(); }
       drawSprite(towerKey(findTrap(ref)), MY_COLOR, (q + .5) * ts, (r + .95) * ts, .95);
-    })]);
+    }]);
   });
   // Leave room for the name and level above a hero in the next row.
   for (const trap of S.traps) if (isGroundTrap(trap) && trap.tile) {
@@ -117,7 +134,7 @@ function draw(t) {
       drawTrap(ctx, trap.type, x, y, ts * (shared ? .44 : .9));
     }]);
   }
-  items.sort((a, b) => a[0] - b[0]).forEach(([, fn]) => fn());
+  paintMapScene(ctx, items);
   if (festiveMapNow()) drawSnowfall(t);
 }
 const SNOW_COLS = ["rgba(255,255,255,.35)", "rgba(255,255,255,.5)", "rgba(255,255,255,.65)"];

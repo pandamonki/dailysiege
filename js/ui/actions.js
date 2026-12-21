@@ -216,13 +216,13 @@ const A = {
     S.gold += baseIncome(DAY) + CASTLE_INCOME[ctNow() - 1] + ((LASTP && LASTP.gold && LASTP.gold.you) || 0);
     if (LASTP) {
       (LASTP.transfers || []).forEach(t => { if (t.from === "you") S.gold -= t.gold; if (t.to === "you") S.gold += t.gold; });
-      payRapierTransfers(S, "you", LASTP.rapiers || []);
+      payBattleItems(S, "you", LASTP);
       (LASTP.rapiers || []).forEach(r => { if (r.from === "neutral" && r.to && r.to !== "neutral") S.santaRapier = false; if (r.to === "neutral") S.santaRapier = true; });
-      if (LASTP.santaKill && LASTP.santaKill.pid === "you" && ITEMS[LASTP.santaKill.item]) paySantaGift(S, LASTP.santaKill.item);
-      S.pairs = pairsAfterDepartures(LASTP.pairsEnd, LASTP.plans);
+      S.pairs = LASTP.pairsEnd.slice();
+      S.leftPairs = [];
       S.feuds = Array.from(new Set((S.feuds || []).concat(LASTP.feudsNew || [])));
     }
-    S.bets = {}; S.livePacts = []; S.liveDip = []; S.pactAct = {}; S.pactMode = {}; S.pactTaunt = {}; S.pactAsk = null;
+    S.bets = {}; S.livePacts = []; S.liveDip = []; S.ignoredBacking = []; S.pactAct = {}; S.pactMode = {}; S.pactTaunt = {}; S.pactAsk = null;
     if (LASTP) {
       if ((LASTP.ults || []).includes("you")) S.ultLast = DAY;
       if (LASTP.blessed) S.blessDone = DAY;
@@ -264,6 +264,12 @@ const A = {
     sel = ids.shift(); PLACE_Q = ids; sheet = null; toast(n > 1 ? `${n} walls built. Tap a glowing tile for each one in turn.` : "Wall built. Tap a glowing tile to place it. Tap it afterwards to turn it."); },
   wn: v => { sheet.wn = Math.max(1, (sheet.wn || 1) + +v); },
   wbuild: () => { if (S.locked) return; sel = null; psel = null; sheet = null; WALL_BUILD = { dir: "h" }; toast(`Tap tiles in your field to build walls, ${WALL_COST} gold each.`); },
+  wpick: () => {
+    if (armyLocked() || sealPending()) return;
+    sheet = sel = PSELL = psel = null;
+    WALL_BUILD = { sell: true };
+    home();
+  },
   psell: id => { PSELL = id; }, // the map strip's Sell: the first tap asks, the second (Sure?) sells
   pswitch: () => { const other = sharedTileSelection(psel); if (other) { sel = PSELL = null; psel = other; } },
   wturn: () => { if (WALL_BUILD) WALL_BUILD.dir = WALL_BUILD.dir === "h" ? "v" : "h"; },
@@ -271,7 +277,7 @@ const A = {
   wrot: id => { const w = findWall(id), k = placedAt(id), nd = w.dir === "h" ? "v" : "h"; if (k) { const [r, c] = k.split(",").map(Number); if (!wallFree(r, c, nd, id)) { toast("It doesn't fit that way round."); return; } } w.dir = nd; },
   tsell: id => { const t = findTrap(id); if (armyLocked() || !t) return; setMapTile(id, null); S.traps = S.traps.filter(x => x.id !== id); S.gold += Math.floor((t.type === "tower" ? towerSpent(towerKey(t)) : TRAPS[t.type].cost) / 2); if (!sheet || sheet.type !== "castle") sheet = null; },
   tup: (id, to) => { const t = findTrap(id); if (!t || t.type !== "tower" || S.locked) return; const up = TOWER_UP[towerKey(t)]; if (!up || !up.to.includes(to) || avail() < up.cost || ctNow() < up.tier) return; S.gold -= up.cost; t.tk = to; toast(`${UNITS[to].name} built.`); },
-  wsell: id => { const w = findWall(id); if (!w) return; const full = isSameDayWall(w), price = wallSellPrice(w); const k = placedAt(id); if (k) delete S.place[k]; S.walls = S.walls.filter(x => x.id !== id); S.gold += price; sheet = null; toast(full ? `Wall refunded (+${price}g).` : `Wall sold (+${price}g).`); },
+  wsell: id => { const w = findWall(id); if (!w || armyLocked() || sealPending()) return; const full = isSameDayWall(w), price = wallSellPrice(w); const k = placedAt(id); if (k) delete S.place[k]; S.walls = S.walls.filter(x => x.id !== id); S.gold += price; sheet = psel = PSELL = null; toast(full ? `Wall refunded (+${price}g).` : `Wall sold (+${price}g).`); },
   shellat: v => { if (!S.locked) S.shellAt = Math.max(1, Math.min(10, (S.shellAt || 2) + +v)); },
   ibuy: k => { if (S.locked) return; const it = ITEMS[k]; if (!it || S.items.includes(k) || S.items.length >= ITEM_SLOTS || avail() < buyCost(k)) return; const paid = buyCost(k); S.gold -= paid; S.items.push(k); S.itemBought = S.itemBought || {}; S.itemBought[k] = { day: planDayTag(), paid }; toast(`${it.name} bought.`); },
   hitem: k => { sheet.hit = sheet.hit === k ? null : k; }, // hero screen: show (or hide) an item's details
@@ -283,8 +289,54 @@ const A = {
       const who = takenColours()[k]; if (who) { toast(`${TEAM_COLOR_NAMES[k] || "That colour"} is taken by ${who}.`); return; }
       S.banner = { ...(S.banner || defaultBanner()), c1: k }; MY_COLOR = k; save(); renderLobby(); return; }
     S.banner = { ...(S.banner || defaultBanner()), [v]: k === "seat" ? null : k }; },
-  pleave: () => { ensureDip(); const ids = carriedPartners(); if (!ids.length) return; if (ids.every(id => S.pactAct[id] === "break")) { S.pactAsk = null; ids.forEach(id => { S.pactAct[id] = "keep"; }); return; } S.pactAsk = "leave"; },
-  pleaveyes: () => { ensureDip(); S.pactAsk = null; carriedPartners().forEach(id => { S.pactAct[id] = "break"; delete S.pactMode[id]; delete S.pactTaunt[id]; }); syncBetrayTargets(); },
+  pleave: () => { S.pactAsk = currentPartners().join("|"); },
+  pleaveyes: async () => {
+    const partners = currentPartners();
+    if (!partners.length || S.pactAsk !== partners.join("|")) return;
+    S.pactAsk = null;
+    if (isLive()) {
+      const res = await DS.diplomacy({ action: "leave", partners, day: planDayKey() });
+      if (!res || res.status !== "left") return;
+    } else {
+      S.leftPairs = [...new Set([...(S.leftPairs || []), ...partners.map(id => [id, "you"].sort().join("|"))])];
+      S.pairs = pairsAfterDepartures(S.pairs || [], ["you"]);
+      S.livePacts = livePactsNow().map(p => remainingPact(p, ["you"])).filter(p => p.members.length > 1);
+      S.liveDip = liveDiplomacy().filter(d => !(d.visibleTo || []).includes("you"));
+    }
+    S.pactAct = {}; S.pactMode = {}; S.pactTaunt = {};
+    syncBetrayTargets();
+    toast("Alliance left. You can join another before battle.");
+  },
+  backinvite: async (target, partner) => {
+    const targets = betrayLockedTargets(), trio = currentPartners();
+    if (targets.length !== 1 || targets[0] !== target || trio.length !== 2 || !trio.includes(partner) || target === partner) return;
+    if (isLive()) {
+      const reply = await DS.diplomacy({ action: "inviteBacking", target, partner, day: planDayKey(), war: LIVE.config.war || 1 });
+      if (!reply) return;
+      toast(reply.status === "accepted" ? "Your ally agreed to stay with you." : "Private invitation sent.");
+    } else {
+      S.liveDip = liveDiplomacy().concat({ type: "backing", id: "practice-backing", inviter: "you", target, partner,
+        status: "accepted", visibleTo: ["you", partner], public: false });
+      toast("Your ally agreed to stay with you.");
+    }
+  },
+  backreply: async (action, invitationId) => {
+    // Dismiss only in the recipient’s private state. The shared invitation stays open.
+    if (action === "ignoreBacking") {
+      if (!pendingBacking().some(d => d.id === invitationId)) return;
+      S.ignoredBacking = [...(S.ignoredBacking || []), invitationId];
+      if (isLive()) queueSave(true);
+      toast("Invitation ignored.");
+      return;
+    }
+    if (isLive()) {
+      const reply = await DS.diplomacy({ action, invitationId, day: planDayKey(), war: LIVE.config.war || 1 });
+      if (!reply) return;
+    } else if (action === "withdrawBacking") {
+      S.liveDip = liveDiplomacy().filter(d => d.id !== invitationId);
+    }
+    toast(action === "acceptBacking" ? "Support agreed. Your orders are unchanged." : "Agreement withdrawn.");
+  },
   pbetrayopen: () => { ensureDip(); S.pactAsk = null; const ids = carriedPartners(); if (!ids.length) return; ids.forEach((id, i) => { S.pactAct[id] = i === 0 ? "betray" : "keep"; if (i === 0) S.pactMode[id] = S.pactMode[id] || "base"; else delete S.pactMode[id]; }); S.tgtOk = true; syncBetrayTargets(); },
   pbetraycancel: () => { ensureDip(); S.pactAsk = null; carriedPartners().forEach(id => { S.pactAct[id] = "keep"; delete S.pactMode[id]; delete S.pactTaunt[id]; }); syncBetrayTargets(); },
   pbtgt: v => { ensureDip(); S.pactAsk = null; const ids = carriedPartners(); if (!ids.length) return;
@@ -296,14 +348,9 @@ const A = {
     }
     S.tgtOk = true; syncBetrayTargets(); },
   pall: v => { ensureDip(); S.pactAsk = null; if (v === "on") { carriedPartners().forEach(id => { S.pactAct[id] = "betray"; S.pactMode[id] = "base"; }); S.tgtOk = true; } else { carriedPartners().forEach(id => { S.pactAct[id] = "keep"; delete S.pactMode[id]; }); } syncBetrayTargets(); }, // betray both allied bases
-  pact: (v, k) => { ensureDip(); if (v === "break" && S.pactAct[k] !== "break") { S.pactAsk = k; return; } S.pactAsk = null; // leaving asks "are you sure?" first
-    if (v === "betray") { const ht = betrayHeroTarget(); if (ht && ht !== k) return; S.pactMode[k] = S.pactMode[k] || "base"; S.tgtOk = true; }
-    else { delete S.pactMode[k]; }
-    S.pactAct[k] = v; syncBetrayTargets(); },
   pmode: (v, k) => { ensureDip(); if (v !== "base" && v !== "hero") return; S.pactAct[k] = "betray"; S.pactMode[k] = v;
     if (v === "hero") carriedPartners().forEach(id => { if (id !== k && S.pactAct[id] === "betray") { S.pactAct[id] = "keep"; delete S.pactMode[id]; } });
     S.tgtOk = true; syncBetrayTargets(); },
-  pactyes: () => { ensureDip(); S.pactAsk = null; const ids = carriedPartners(); ids.forEach(id => { S.pactAct[id] = "break"; delete S.pactMode[id]; delete S.pactTaunt[id]; }); syncBetrayTargets(); },
   pactno: () => { S.pactAsk = null; },
   bcopy: () => { const t = window.__bcheck || ""; try { navigator.clipboard.writeText(t).then(() => toast("Copied. Paste it into your message."), () => toast("Couldn't copy. Take a screenshot instead.")); } catch (e) { toast("Couldn't copy. Take a screenshot instead."); } },
   gpage: v => { sheet.pg = (sheet.pg || 0) + (+v); },
@@ -561,7 +608,11 @@ const A = {
   allyshareplan: async () => {
     if (!window.DS || !DS.allianceBoard || !isLive()) return;
     const snap = mySnapshot();
-    const safe = Object.assign({}, snap, { pbetray: {}, betrayAll: false, breaks: [], offers: {}, replies: {}, terms: {}, bids: {}, bets: {} });
+    const hidden = new Set([...currentPartners(), ...Object.keys(snap.pbetray || {})]);
+    const safe = { ...snap, targets: snap.targets.filter(id => !hidden.has(id)),
+      pbetray: {}, betrayAll: false, breaks: [], offers: {}, replies: {}, terms: {}, bids: {}, bets: {} };
+    delete safe.pbetrayTaunt;
+    delete safe.sealedPlan;
     const units = (safe.pieces || []).filter(p => p.kind === "unit").length;
     const summary = `${CLASSES[safe.cls] ? CLASSES[safe.cls].name : safe.cls} · ${units} soldier${units === 1 ? "" : "s"} · ${safe.front || "assault"}`;
     const r = await DS.allianceBoard({ action: "sharePlan", plan: safe, summary });

@@ -127,7 +127,7 @@ for (const name of ["answer", "group"]) if (want(name)) {
       toMembers: to, gold: 150, approvals: { [from]: true, [ally]: true }, visibleTo: [from, ...to] }];
   }, name === "group");
   await show(allies);
-  await shot(name, ["#sheet .aans", "#sheet .invcard .row"], "#sheet .sec:has(.invcard)");
+  await shot(name, ["#sheet .aans", "#sheet .invcard .decision-footer"], "#sheet .sec:has(.invcard)");
   await js(() => { S.pairs = []; S.liveDip = []; });
 }
 if (want("wolf")) { // every lord but one is in an alliance: that one is the lone wolf
@@ -139,7 +139,7 @@ if (want("betray")) {
   await js(() => { const id = RIVALS[0].id; S.pairs = [["you", id].sort().join("|")]; S.pactAct[id] = "betray"; });
   await show(allies);
   await js(() => document.querySelector("#sheet .pact")?.scrollIntoView({ block: "center" })); await wait(200);
-  await shot("betray", ["#sheet .pact .optrow", '#sheet .pact select'], "#sheet .sec:has(.pact)");
+  await shot("betray", ['#sheet .pact [data-act="pleave"]', '#sheet .pact .optrow:has([data-act="pmode"])'], "#sheet .sec:has(.pact)");
   await js(() => { S.pairs = []; S.pactAct = {}; });
 }
 if (want("camp")) {
@@ -172,7 +172,7 @@ if (want("replay") || want("report")) { // fight a real battle, then picture the
     await wait(2000); await js(() => { replay.playing = false; render(); }); await wait(400);
     await shot("replay", ["#map", "#rbar"], "screen");
   }
-  await js(() => { replay.time = Math.max(0, replay.res.duration - 1); replay.playing = true; });
+  await js(() => { replay.vtime = Math.max(0, replayTotalDur(replay.res) - 1); replay.playing = true; });
   await page.waitForFunction(() => !replay || replay.done, null, { timeout: 60000 });
   await wait(1500);
   for (let i = 0; i < 8; i++) { const c = page.locator('button:has-text("Continue"):visible'); if (await c.count()) { await c.first().click(); await wait(600); } }

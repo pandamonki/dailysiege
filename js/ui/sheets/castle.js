@@ -144,7 +144,9 @@ function castleSheet() {
     let det, bar;
     if (dk === "wall+") {
       det = udet(wt.name, null, `<div class="statrows">${rows([["Health", `${wt.hp} HP`], ["Size", "1 block"], ["Built", `${have} of ${lim}`], ["Rebuilds", "Free each day"]])}</div>`);
-      bar = have < lim ? castleOffer("wbuild", "Build walls", dis(locked || avail() < WALL_COST), `<b>${WALL_COST}g</b> each`) : `<b>All ${lim} walls built</b>`; }
+      bar = have < lim ? castleOffer("wbuild", "Build walls", dis(locked || avail() < WALL_COST), `<b>${WALL_COST}g</b> each`) : `<b>All ${lim} walls built</b>`;
+      if (have) bar = wallDraftAction() || bar + '<button class="btn wood" data-act="wpick">Sell a wall</button>';
+    }
     else if (dk === "tw1" || dk === "tw2") { const n = +dk[2], nm = `Tower ${["I", "II"][n - 1]}`, tw = towers[n - 1];
       // a tower slot works like the Train tab: its stats now beside the stats of the upgrade picked below, so nothing is bought blind
       if (tw) { const k = towerKey(tw), u = UNITS[k], up = TOWER_UP[k], where = placedAt(tw.id), to = up ? (up.to.includes(sheet.tpick) ? sheet.tpick : up.to[0]) : null, lk = up && ct < up.tier;
@@ -168,15 +170,21 @@ function castleSheet() {
   return head(null, sheet.grp === "army" ? "Army" : "Base", `Tier ${ct} ${tierName(ct)} · ${S.gold} gold in the treasury`) + `<div class="body${tab === "deployment" ? " dp-body" : ""}">
     <div class="tabs scrolltabs compact${sheet.grp ? " three" : ""}">${[["recruit", "Recruit"], ["garrison", "Upgrades"], ["deployment", "Deploy"], ["keep", "Castle"], ["traps", "Defences"], ["armoury", "Armoury"]].filter(([k]) => (sheet.grp === "army" ? ["recruit", "garrison", "deployment"] : ["keep", "traps", "armoury"]).includes(k) || !sheet.grp).map(([k, l]) => `<button class="${tab === k ? "on" : ""}" data-act="ctab" data-v="${k}"><img class="tabi" alt="" src="icons/ui/${{ recruit: "recruit", garrison: "roster", deployment: "units", keep: "castle" + ct, traps: "defences", armoury: "armoury", shop: "shop" }[k]}.webp">${l}</button>`).join("")}</div>${body}</div>`;
 }
+function wallDraftAction() {
+  if (isLive() && LIVE.readOnly) return '<p class="muted">Viewing only</p>';
+  if (sealPending()) return '<p class="muted">Saving orders…</p>';
+  return S.locked ? '<div class="row">Orders sealed <button class="btn small" data-act="unseal">Draft new orders</button></div>' : "";
+}
 function wallSheet(id) {
   const w = findWall(id); if (!w) return head(null, "Wall", "") + `<div class="body"><p class="muted">That wall is gone.</p></div>`;
-  const ct = ctNow(), t = WALL_TIERS[ct - 1], disabled = dis(armyLocked());
+  const ct = ctNow(), t = WALL_TIERS[ct - 1];
   return head(null, t.name, `1 block · ${t.hp} HP · ${ct === 3 ? "joins nearby walls" : w.dir === "h" ? "running east–west" : "running north–south"}`) + `<div class="body">
     <div class="bpreview"><img class="wide" alt="" src="${wallURL(ct)}"></div>
     <p class="muted">Blocks movement. Rebuilds free each day.</p>
+    ${wallDraftAction() || `
     <div class="row">
-      ${ct < 3 ? `<button class="btn wood" data-act="wrot" data-v="${id}" ${disabled}>Turn</button>` : ""}
-      ${castleOffer("wsell", isSameDayWall(w) ? "Refund" : "Sell", `data-v="${id}" ${disabled}`, `<b>+${wallSellPrice(w)}g</b>`)}</div></div>`;
+      ${ct < 3 ? `<button class="btn wood" data-act="wrot" data-v="${id}">Turn</button>` : ""}
+      ${castleOffer("wsell", isSameDayWall(w) ? "Refund" : "Sell", `data-v="${id}"`, `<b>+${wallSellPrice(w)}g</b>`)}</div>`}</div>`;
 }
 const abilCD = (k, r) => r ? COOLDOWN[S.cls][k] * BAL.cd * (1 - .1 * (r - 1)) * (S.gear.charm >= 2 ? .8 : 1) : null;
 function champSheet() {

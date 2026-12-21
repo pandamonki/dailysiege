@@ -93,8 +93,10 @@ for (const name of engines) {
       await tap('#sheet .pop-list [data-v="patch"]');
       const headings = await page.locator("#sheet .body > h3").allTextContents();
       const position = label => headings.findIndex(h => h.includes(label));
-      const order = ["Newer notice", "v1.46.1 · Defences, taunts and totems", "v1.46 · War profile", "v1.45.1 · Walls and traps",
-        "v1.45 · Alliance Notice Board", "v1.44.2", "v1.44.1", "v1.42.1:", "Scheduled notice", "Morning notice", "v1.42:", "Pinned notice"].map(position);
+      // Grouped releases may absorb follow-up patches. Check all current headings on either side of the dated notices.
+      const patches = await js(() => PATCHES.filter(p => p.date >= "2026-12-18").map(p => [p.date, p.v]));
+      const order = ["Newer notice", ...patches.filter(([d]) => d >= "2026-12-19").map(([, v]) => v),
+        "Scheduled notice", "Morning notice", ...patches.filter(([d]) => d === "2026-12-18").map(([, v]) => v), "Pinned notice"].map(position);
       if (order[0] !== 0 || order.some((index, i) => i > 0 && index <= order[i - 1])) throw new Error("unexpected patch positions: " + order);
       if (!headings[position("Pinned notice")].includes("📌")) throw new Error("highlighted notice lost its pin");
       if (!headings[position("Scheduled notice")].includes("19 Dec")) throw new Error("scheduled notice shows its draft date");
@@ -298,10 +300,32 @@ for (const name of engines) {
     });
     await closeAll();
   });
-  await step("the shop explains lifesteal and which crit item wins", async () => {
+  await step("the Captain’s planning panel shows item attack once", async () => {
+    await js(() => {
+      const unit = S.owned.find(u => placedAt(u.id) && !UNITS[u.type].engine && u.type !== "healer");
+      const { captain, captainItem } = S, pick = psel;
+      try {
+        S.captain = unit.id;
+        psel = { t: "unit", id: unit.id };
+        const base = String(unitStats(unit).atk);
+        for (const [item, bonus] of [["whetstone", "+7"], ["gauntlets", "+14"], ["daedalus", "+14"]]) {
+          S.captainItem = item;
+          renderPlanDock();
+          const stats = document.querySelector("#pdock .pd-stats");
+          if (stats.querySelector(".batk")?.textContent !== base || stats.querySelector(".iatk")?.textContent !== bonus)
+            throw new Error(`expected ${base} ${bonus} with ${item}, saw ${stats.textContent}`);
+        }
+      } finally { Object.assign(S, { captain, captainItem }); psel = pick; renderPlanDock(); }
+    });
+  });
+  await step("the shop explains attack bonuses, lifesteal and which crit item wins", async () => {
     await closeAll();
     await tap("#shopbtn");
-    for (const [item, rule] of [["fang", /13\.8%.*health.*spells and poison/i], ["crystalys", /Daedalus overrides Crystalys/i], ["daedalus", /overrides Crystalys/i]]) {
+    for (const [item, rule] of [
+      ["whetstone", /\+7 attack/], ["gauntlets", /\+14 attack/],
+      ["fang", /13\.8%.*health.*spells and poison/i], ["crystalys", /Daedalus overrides Crystalys/i],
+      ["daedalus", /\+14 attack.*25%.*2\.4×.*overrides Crystalys/i],
+    ]) {
       const card = `#sheet .shopg [data-act="ish"][data-v="${item}"]`;
       const next = '#sheet [aria-label="More items"]:enabled';
       while (!(await page.locator(card).count()) && await page.locator(next).count()) await tap(next);
@@ -412,8 +436,9 @@ for (const name of engines) {
       await tap('#sheet [data-act="wswap"]');
       if (await js(() => soldierLocation("b") !== "w:0:1" || soldierLocation("c") !== "w:0:0" || formationIssue())) throw new Error("drag failed to exchange wave positions");
       await tap('#sheet [data-drag="field0"]');
-      await tap('#sheet [data-act="wguard"]');
+      await tap('#sheet [data-act="wcap"]');
       await js(() => {
+        if (captainId() !== "field0") throw new Error("the selected soldier was not promoted");
         const guardTile = [...zoneSet].find(k => !S.place[k] && myZone(...k.split(",").map(Number)) === "guard");
         if (!guardTile || moveSoldier("field0", "f:" + guardTile)) throw new Error("no legal guard tile");
         render();
@@ -422,7 +447,10 @@ for (const name of engines) {
       await tap('#sheet [data-act="wfront"]');
       if (await js(() => !sheet.front || S.place[sheet.front] || myZone(...sheet.front.split(",").map(Number)) !== "front")) throw new Error("preview did not find a free Front tile");
       await tap('#sheet [data-act="wfrontgo"]');
-      if (await js(() => guardOf() || soldierRole("field0") !== "Front")) throw new Error("former guard stayed home");
+      if (await js(() => captainId() !== "field0" || soldierZone("field0") !== "front")) throw new Error("Captain did not move to the Front");
+      await tap('#sheet [data-drag="field0"]');
+      await tap('#sheet [data-act="wuncap"]');
+      if (await js(() => captainId() || soldierRole("field0") !== "Front")) throw new Error("removing Captain changed the soldier's role");
       await js(() => { S.locked = true; render(); });
       if (await page.locator('#sheet [data-drag], #sheet [data-act="wtime"]:enabled, #sheet [data-act="wrush"]:enabled').count()) throw new Error("sealed formation is editable");
     } finally { await js(saved => { S = JSON.parse(saved); sheet = null; render(); }, before); }
@@ -564,6 +592,69 @@ for (const name of engines) {
   await step("every mercenary has its own creature sprite in every pose, and the gold coin tag exists", async () => {
     const bad = await js(() => { const out = []; for (const k of Object.keys(MERC_UNITS)) for (const pose of ["", "w0", "w1", "w2", "w3", "a1", "a2"]) { const cv = spr(k, "#3a7bd5", pose); if (!MERC_ART[k] || !cv.width || !cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data.some((v, i) => i % 4 === 3 && v)) out.push(k + " " + pose); } if (!mercCoin().width) out.push("coin"); return out; });
     if (bad.length) throw new Error("mercenary sprites missing: " + bad.join(", ")); });
+  await step("invite the third ally, withdraw support and privately ignore an incoming invitation", async () => {
+    await closeAll();
+    const saved = await js(() => JSON.stringify(S));
+    try {
+      const [target, partner] = await js(() => {
+        const [a, b] = RIVALS.map(r => r.id);
+        S.pairs = [[a, b], ["you", a], ["you", b]].map(ids => ids.sort().join("|"));
+        S.pactAct = {}; S.livePacts = []; S.liveDip = [];
+        sheet = { type: "orders", grp: "alli" }; render(false);
+        return [a, b];
+      });
+      await tap('#sheet [data-act="pbetrayopen"]');
+      await tap('#sheet [data-act="pbtgt"][data-v="both"]');
+      if (await page.locator('#sheet [data-act="backinvite"]').count()) throw new Error("both targets offered an invitation");
+      await tap(`#sheet [data-act="pbtgt"][data-v="${target}"]`);
+      await tap(`#sheet [data-act="backinvite"][data-k="${partner}"]`);
+      const supported = await js(() => buildPlans()[0].backedBy);
+      if (supported !== partner) throw new Error("the invited bot did not back its ally");
+      const [sender, victim] = await js(ids => ids.map(id => RIVALS.find(r => r.id === id).name), [partner, target]);
+      const accepted = page.locator('#sheet .invcard:has([data-v="withdrawBacking"])');
+      if (await accepted.locator("b").innerText() !== `${sender} stays your ally if you betray ${victim}.` || await accepted.locator("p").count())
+        throw new Error("expected a one-sentence betrayal agreement");
+      if (await page.locator("#sheet .body").evaluate(el => el.scrollWidth > el.clientWidth + 1)) throw new Error("private card overflows");
+      await tap('#sheet [data-act="backreply"][data-v="withdrawBacking"]');
+      if (await js(() => buildPlans()[0].backedBy || backingInvites().length)) throw new Error("withdrawal left active support");
+      await js(([target, inviter]) => {
+        S.pactAct = {}; S.locked = true;
+        S.liveDip = [{ type: "backing", id: "incoming", inviter, partner: "you", target, status: "open", visibleTo: ["you", inviter] }];
+        render(false);
+      }, [target, partner]);
+      const card = page.locator('#sheet .invcard:has([data-v="ignoreBacking"])');
+      if (await card.locator("b").innerText() !== `${sender} plans to betray ${victim}. Want to join?`) throw new Error("wrong betrayal invitation");
+      if (!(await card.innerText()).includes(`Ignoring won’t notify ${sender}.`)) throw new Error("missing privacy tip");
+      await tap('#sheet [data-v="ignoreBacking"]');
+      if (!(await js(() => S.locked && S.liveDip[0].status === "open" && !pendingBacking().length)) || await card.count())
+        throw new Error("ignoring must hide the invitation privately and keep orders sealed");
+    } finally { await js(state => { S = JSON.parse(state); sheet = null; render(); }, saved); }
+  });
+  await step("leave a new alliance immediately, then see a lord change sides before battle", async () => {
+    await closeAll();
+    const saved = await js(() => {
+      const state = JSON.stringify(S), id = RIVALS[0].id;
+      S.pairs = []; S.livePacts = [{ members: ["you", id], pairs: [[id, "you"].sort().join("|")] }];
+      sheet = { type: "orders", grp: "alli" }; render(false);
+      return state;
+    });
+    await tap('#sheet [data-act="pleave"]');
+    await tap('#sheet [data-act="pactno"]');
+    if (!(await js(() => allyShielded(RIVALS[0].id)))) throw new Error("cancel left the alliance");
+    await tap('#sheet [data-act="pleave"]');
+    await tap('#sheet [data-act="pleaveyes"]');
+    if (!(await js(() => !allyShielded(RIVALS[0].id) && document.querySelectorAll('#sheet [data-act="dippropose"]:enabled').length))) throw new Error("could not invite after leaving");
+    const move = await js(state => {
+      S = JSON.parse(state); sheet = null; render();
+      const names = { a: "Arlo", b: "Bran", c: "Cara", d: "Dara" };
+      const plans = Object.keys(names).map((pid, i) => ({ pid, name: names[pid], cls: "mage", color: SEAT_COLORS[i], banner: defaultBanner(), level: 3,
+        leftAlliance: pid === "a", pacts: pid === "a" ? ["c"] : pid === "c" ? ["a"] : [] }));
+      showIntro(introData(plans, ["a|b"], [], names, false), () => {});
+      const text = document.querySelector("#intro .imove")?.textContent;
+      document.getElementById("intro").remove(); return text;
+    }, saved);
+    if (!/Arlo.*Left Bran.*Joined Cara/s.test(move)) throw new Error("missing pre-battle switch");
+  });
   await step("the houses-gather screen: lords two to a row in same-size cards, and a hired group marches in and lands as an icon on its lord's hero", async () => {
     await closeAll();
     const r = await js(async () => { const names = { a: "You", b: "Brannoch", c: "Mira", d: "Tolliver", e: "Sable" }, cols = ["#3a7bd5", "#d53a3a", "#3ad56a", "#d5a03a", "#9a4ad5"], cls = ["warrior", "mage", "archer", "rogue", "shaman"];
@@ -676,19 +767,37 @@ for (const name of engines) {
       }
     });
   });
-  await step("only nearer trees cover a wall", async () => {
+  await step("alliance standards match their gates and only nearer trees cover a wall", async () => {
     await js(() => {
+      const silks = allianceSilks(allianceGroups(["a|b", "c|d", "d|e"], ["a", "b", "c", "d", "e"], "b"));
+      if (!silks.get("a") || silks.get("a") !== silks.get("b") || silks.get("b") === silks.get("e") || silks.has("solo"))
+        throw new Error("alliances need distinct matching colours");
+      const markers = [];
+      queueRoadBanners(markers, CASTLE, silks.get("a"));
+      queueRoadBanners(markers, CASTLE, silks.get("solo"));
+      if (markers.length !== 1) throw new Error("one banner per allied gate");
+      const state = { res: { pacts0: ["a|b", "a|c", "b|c"], order: ["a", "b", "c"], me: "a",
+        hl: [{ kind: "betray", t: 5, pid: "a", other: "b", backedBy: "c" }, { kind: "split", t: 9, pid: "a", others: ["c"] }] } };
+      const cloth = replaySilk(state, "b", 4);
+      if (!cloth || replaySilk(state, "b", 5) || replaySilk(state, "a", 5) !== cloth || replaySilk(state, "c", 5) !== cloth ||
+          replaySilk(state, "a", 9) || replaySilk(state, "b", 4) !== cloth)
+        throw new Error("alliance colours must follow a backed betrayal, split and rewind");
       const cv = document.createElement("canvas"); cv.width = cv.height = ts;
-      const c = cv.getContext("2d"), saved = wallTreeClips.slice();
+      const c = cv.getContext("2d"), x = cam.x, y = cam.y;
       try {
+        cam.x = cam.y = 0;
         for (const near of [true, false]) {
-          wallTreeClips.length = 0;
-          paintTree(c, ts / 2, ts * (near ? 1.1 : .7), pineSprite(0));
+          const scene = [], walls = [];
+          queueTree(scene, ts / 2, ts * (near ? 1.1 : .7), pineSprite(0));
+          queueMapWall(walls, 0, 0, 3, 1, "#275799", 0, "h", WL_NE);
+          const pixel = () => c.getImageData(ts / 2, ts / 2, 1, 1).data.join();
           c.clearRect(0, 0, ts, ts);
-          drawMapWall(c, 0, 0, 3, 1, "#275799", 0, "h", WL_NE);
-          if (!!c.getImageData(ts / 2, ts / 2, 1, 1).data[3] === near) throw new Error("tree and wall depth is reversed");
+          paintMapScene(c, walls, []);
+          const wall = pixel();
+          paintMapScene(c, walls, scene);
+          if ((pixel() === wall) === near) throw new Error("tree and wall depth is reversed");
         }
-      } finally { wallTreeClips.length = 0; Object.assign(wallTreeClips, saved); }
+      } finally { cam.x = x; cam.y = y; }
     });
   });
   await step("build two joined walls on the map", async () => { await closeAll(); await tap('#cmdbar [data-v="keep"]'); await tap('#sheet .tabs button:has-text("Defences")'); await tap('#sheet [data-act="dsel"][data-v="wall+"]'); await tap('#sheet [data-act="wbuild"]');
@@ -724,6 +833,39 @@ for (const name of engines) {
       await js(state => { S = JSON.parse(state); psel = sel = sheet = PSELL = null; render(); }, saved);
     }
   });
+  await step("sell an older wall with no spending gold and reset the connected pair", async () => {
+    const saved = await js(() => JSON.stringify(S));
+    try {
+      const tile = await js(() => {
+        const w = S.walls.at(-1);
+        w.boughtDay = String(DAY - 1); S.gold = 0; ensureDaySnap(true);
+        S.locked = true; A.wsell(w.id);
+        if (!findWall(w.id) || S.gold) throw new Error("a sealed sale got through");
+        psel = { t: "wall", id: w.id }; render();
+        return placedAt(w.id).split(",").map(Number);
+      });
+      await tap('#pdock [data-act="unseal"]');
+      await tap('#cmdbar [data-v="keep"]');
+      await tap('#sheet .tabs button:has-text("Defences")');
+      await tap('#sheet [data-act="dsel"][data-v="wall+"]');
+      await tap('#sheet [data-act="wpick"]');
+      await tapTile(...tile);
+      await tap('#sheet [data-act="wsell"]');
+      await js(() => {
+        const start = S.daySnap, id = start.walls.at(-1).id, other = start.walls.at(-2).id;
+        if (S.gold !== 17 || findWall(id) || placedAt(id) || !placedAt(other)) throw new Error("wrong wall or payout");
+        A.resetplanask(); A.resetplan();
+        if (S.gold !== 0 || !placedAt(id) || !placedAt(other)) throw new Error("reset lost a wall or kept the payout");
+        render();
+      });
+      await tapTile(...tile);
+      await tap('#pdock [data-act="psell"]');
+      await tap('#pdock [data-act="wsell"]');
+      if (await js(() => S.gold !== 17)) throw new Error("map sale gave the wrong payout");
+    } finally {
+      await js(state => { S = JSON.parse(state); psel = sel = sheet = PSELL = WALL_BUILD = null; render(); }, saved);
+    }
+  });
   await step("wall details show and pay the full refund this turn and half on later turns", async () => {
     const saved = await js(() => ({ walls: S.walls, place: S.place, gold: S.gold, cost: WALL_COST }));
     try {
@@ -750,6 +892,13 @@ for (const name of engines) {
   await step("zones: the Front plan and the temper reach the battle plan, there are no flanks, and waves have no zone choice", async () => { await closeAll(); if (!(await js(() => zoneV1Now()))) return;
     await tap('#cmdbar [data-act="openorders"]'); await tap('#sheet .tabs button:has-text("Strategy")');
     if (!(await page.locator("#sheet .zjobs").count())) throw new Error("the Strategy tab does not show the army's jobs");
+    await tap('#sheet [data-act="zfront"][data-v="hunt"]');
+    if (!(await js(() => buildPlans()[0].front === "hunt")) || !(await page.locator("#sheet").innerText()).includes("When a hero falls"))
+      throw new Error("Hero Hunt must explain when it moves on and reach the battle plan");
+    await tap('#sheet [data-act="zfront"][data-v="assault"]');
+    const assaultText = await page.locator("#sheet").innerText();
+    if (!(await js(() => buildPlans()[0].front === "assault")) || assaultText.includes("When a hero falls") || !assaultText.includes("nearest unit, hero or castle"))
+      throw new Error("switching to Assault must explain the nearest target and clear the hunt instructions");
     await tap('#sheet [data-act="zfront"][data-v="hill"]'); await tap('#sheet .tabs button:has-text("Combat")'); await tap('#sheet [data-act="ztemper"][data-v="wary"]');
     const p = await js(() => { const q = buildPlans()[0]; return { front: q.front, temper: q.temper, flanks: q.flanks || null, flankBtns: document.querySelectorAll('#sheet [data-act="zflank"]').length, zones: ZONES }; });
     if (p.front !== "hill" || p.temper !== "wary" || p.flanks || p.flankBtns || p.zones.join() !== "guard,front") throw new Error("zone orders did not reach the plan, or flanks are still there: " + JSON.stringify(p));
@@ -829,10 +978,19 @@ for (const name of engines) {
       } finally { psel = picked; sel = null; renderPlanDock(); }
     });
   });
-  await step("watch the battle to the end", async () => { await tap('#sheet [data-act="battle"]'); await page.waitForTimeout(500); const go = page.locator('text=To battle'); if (await go.count()) await go.first().click();
-    await page.waitForFunction(() => mode === "replay" && replay && replay.res, null, { timeout: 20000 });
+  await step("watch the battle to the end", async () => {
+    await tap('#sheet [data-act="battle"]');
+    await tap("#igo");
+    for (const next of ["#rapgo", "#tvwgo"]) if (await page.locator(next).count()) await tap(next);
+    await page.waitForFunction(() => mode === "replay" && replay?.playing, null, { timeout: 20000 });
+    // The scrubber includes cinematic holds, which are absent from the simulation clock.
+    const seek = seconds => page.locator("#rscrub").evaluate((slider, t) => {
+      slider.value = String(t < 0 ? Number(slider.max) + t : t);
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    }, seconds);
+    await tap("#rplay");
+    await seek(0);
     await js(() => {
-      replay.playing = false; replay.time = 0;
       replay.res.meta.forEach((m, k) => {
         if (m.kind !== "castle") return;
         replay.sel = k; updateInspector();
@@ -840,8 +998,9 @@ for (const name of engines) {
         if (bar.firstChild.style.width !== "100%" || bar.lastChild.textContent !== hp + " / " + hp)
           throw new Error("castle did not open at full health: " + bar.lastChild.textContent);
       });
-      replay.sel = null; replay.time = 20; updateReplayUI();
+      replay.sel = null;
     });
+    await seek(20);
     if ((await page.locator("#ctrack .ct").count()) !== (await js(() => replay.res.order.length))) throw new Error("the side strip does not show every lord");
     await js(() => { const k = replay.res.meta.findIndex(m => m.kind === "champ" && m.pid !== replay.res.me); A.rfollow(String(k)); }); await page.waitForTimeout(150);
     if (!(await js(() => replay.follow != null && replay.auto && replay.res.meta[replay.follow].kind === "champ"))) throw new Error("following a hero did not work");
@@ -864,7 +1023,7 @@ for (const name of engines) {
     });
     { const ly = await js(() => { const rb = document.getElementById("rbar").getBoundingClientRect(), lv = document.querySelector('#rbar [data-act="rexit"]').getBoundingClientRect(), ud = document.getElementById("ud").getBoundingClientRect(); return { rbBot: Math.round(rb.bottom), lvTop: Math.round(lv.top), lvBot: Math.round(lv.bottom), udTop: Math.round(ud.top), ok: lv.height > 10 && rb.bottom <= ud.top + 1 && lv.bottom <= ud.top + 1 && lv.top >= 0 }; });
       if (!ly.ok) throw new Error("replay controls overlap the unit panel: " + JSON.stringify(ly)); }
-    await js(() => { replay.time = Math.max(0, replay.res.duration - 2); replay.playing = true; }); // skip to the last seconds
+    await seek(-2); await tap("#rplay");
     await page.waitForFunction(() => !replay || replay.done, null, { timeout: 30000 }); });
   await step("the battle report shows every lord and opens their builds", async () => { await page.waitForTimeout(1500); for (let i = 0; i < 6; i++) { const c = page.locator('button:has-text("Continue"):visible'); if (await c.count()) { await c.first().click(); await page.waitForTimeout(600); } }
     await closeAll(); await js(() => { sheet = { type: "report" }; render(); }); if ((await page.locator("#sheet .rrow.hs").count()) < 2) throw new Error("the scoreboard has too few lords");
@@ -938,7 +1097,8 @@ for (const name of engines) {
     if (!ok) throw new Error("a replay changed history or fought with new orders");
   });
   await step("an old battle uses the original map and restores the planning board on exit", async () => {
-    const ok = await js(async () => {
+    const engineId = require("../functions/lib/replay-engine.js").currentEngine().id;
+    const ok = await js(async engineId => {
       if (replay) leaveBattle();
       const planning = { size: N, castle: CASTLE.join(), placed: JSON.stringify(S.place) };
       const day = "2026-12-18", players = Object.fromEntries(["you", "a", "b", "c"].map((uid, i) =>
@@ -946,12 +1106,62 @@ for (const name of engines) {
       const war = { config: { startDate: day, tz: "UTC", lockHour: 20, maxPlayers: 4 }, players, battles: {} };
       LIVE.uid = "you"; LIVE.config = war.config;
       const b = LIVE.battles[day] = fightDay(war, day, 0);
-      await watchLiveBattle(day, "results");
+      b.engineId = engineId;
+      const url = new URL("assets/replays/" + engineId + ".js", location.href).href;
+      const cache = await caches.open(ENGINE_CACHE);
+      await cache.delete(url);
+      const original = b.resultHash, report = sheet = { type: "report", id: day };
+      const notify = DS.reportMismatch, fetch = window.fetch;
+      let loads = 0, mismatches = 0;
+      DS.reportMismatch = () => mismatches++;
+      window.fetch = (...args) => { if (args[0] === url) loads++; return fetch(...args); };
+      try {
+        b.resultHash = "bad-result";
+        await watchLiveBattle(day, "reel");
+        if (replay || sheet !== report || mismatches !== 1) throw new Error("Divergent replay reached playback");
+        b.resultHash = original;
+        await watchLiveBattle(day, "results");
+        if (!replay || loads !== 1) throw new Error("A second watch must reuse the verified engine");
+      } finally {
+        DS.reportMismatch = notify;
+        window.fetch = fetch;
+        b.resultHash = original;
+      }
       const during = N === b.inputs.N && N !== planning.size && CASTLE.join() === b.inputs.plans.find(p => p.pid === LIVE.uid).castle.join();
       leaveBattle();
       return during && N === planning.size && CASTLE.join() === planning.castle && JSON.stringify(S.place) === planning.placed;
-    });
+    }, engineId);
     if (!ok) throw new Error("watching the battle used the wrong map or changed orders");
+  });
+  await step("replay inventory follows a Rapier drop, full-pack pickup and rewind", async () => {
+    await js(() => {
+      const L = seatLayout(4, true), ids = ["a", "b", "c", "d"];
+      const plans = ids.map((pid, i) => ({
+        pid, name: pid, cls: i % 2 ? "rogue" : "mage", level: i % 2 ? 25 : 1, castle: L.castles[i],
+        pieces: [{ kind: "champ", r: i < 2 ? 6 : 10, c: 8 }], targets: [ids[i ^ 1]],
+        items: i % 2 ? ["gauntlets", "whetstone", "daedalus", "boots", "jerkin", "buckler"] : ["rapier"],
+        ranks: {}, tree: i % 2 ? { ...emptyTree(), base: 1, b1: [4, 4, 0, 0, 0, 0] } : emptyTree(),
+        unitUp: {}, gear: {}, pacts: [], rules: [], prio: PRIORITIES.slice(), front: "assault", temper: "steady",
+        balV5: true, itemV5: true, itemV6: true, tuneV1: true, timeV1: true, lvlV2: true, zoneV1: true, ordV2: true, skV2: true
+      }));
+      const res = runBattle(plans, 42, { N: L.N, duel: {}, heroV3: true, ultV2: true, balV2: true, balV3: true, balV4: true, dayNo: 1 });
+      res.names = Object.fromEntries(ids.map(id => [id, id])); res.me = "a";
+      replay = { res, time: 0, playing: false, speed: 1, auto: false };
+      mode = "replay"; sheet = sel = camTarget = null; render(); buildReplayUI();
+      const hero = pid => res.meta.findIndex(m => m.kind === "champ" && m.pid === pid);
+      const after = res.frames.find(f => f.d[4 * hero("b") + 3] & 256);
+      if (!after) throw new Error("fixture had no pickup");
+      const inspect = (pid, time, expected, count) => {
+        replay.sel = hero(pid); replay.time = time; updateInspector();
+        const items = [...document.querySelectorAll("#ud [data-it]")].map(el => el.dataset.it);
+        if (items.includes("rapier") !== expected || items.length !== count) throw new Error(pid + " at " + time + " held " + items);
+      };
+      inspect("a", 0, true, 1); inspect("a", after.t, false, 0);
+      inspect("b", 0, false, 6); inspect("b", after.t, true, 7);
+      replay.tip = "i:rapier"; inspect("b", 0, false, 6);
+      if (replay.tip) throw new Error("rewind kept a stale sword tooltip");
+      inspect("a", 0, true, 1);
+    });
   });
   await step("Shaman totems can be inspected separately in a replay, even after rewinding", async () => {
     await js(() => {
@@ -1177,6 +1387,27 @@ for (const name of engines) {
       return saved.th.length === 1 && heroTaunt(saved, "bot") === "A thorn in my side!" && saved.tc === "Down it comes!" &&
         saved.te === "Was that your best wall?" && S.locked && JSON.stringify(S.sealedSnap) === original;
     }, sealed)) throw new Error("clearing one target changed another line or the seal");
+  });
+  await step("scouting and the report agree on a Rapier pickup into a full pack", async () => {
+    await js(() => {
+      const { week, planDay } = liveClock(), day = addDays(planDay, -1);
+      const rival = { pid: "rival", cls: "mage", level: 7, pieces: [], items: ["boots", "jerkin", "herbs", "buckler", "net", "salve"] };
+      const plans = [{ pid: "you", cls: S.cls, items: ["rapier"] }, rival];
+      LIVE.players.rival.plans = { [day]: { ...rival, sealed: true } };
+      LIVE.battles[day] = { week, day: DAY - 1, inputs: { plans }, gain: { rival: 2 },
+        rapiers: [{ from: "you", to: "rival" }], santaKill: { pid: "you", item: "thornmail" },
+        results: plans.map(({ pid, cls }, i) => ({ pid, cls, points: 10 - i, place: i + 1 })) };
+      refreshLiveWorld();
+      sheet = { type: "report", id: day, rkit: { rival: true, you: true } }; renderSheet();
+    });
+    const kit = page.locator('#sheet .rcard:has([data-act="rinsp"][data-v="rival"])');
+    if (await kit.locator(".kt.it").count() !== 6 || !await kit.getByLabel("Divine Rapier").count() ||
+        !await page.locator("#sheet .rcard.me").getByLabel("Spiked Mail").count()) throw new Error("incorrect items in the report");
+    await tap('#sheet [data-act="rinsp"][data-v="rival"]');
+    if (!/level 9/i.test(await page.innerText("#sheet")) || !await page.locator('#sheet .islot[title="Divine Rapier"]').count()) throw new Error("incorrect final build");
+    await js(() => { sheet = { type: "rhero", id: "rival", tab: "items" }; renderSheet(); });
+    const text = await page.innerText("#sheet");
+    if (!text.includes("Level 9") || !text.includes("Divine Rapier") || text.includes("Boots of Speed")) throw new Error("scouting still shows the opening build");
   });
   await step("no script errors anywhere", async () => { if (errors.length) throw new Error(errors.length + " errors: " + errors.slice(0, 3).join(" ; ")); });
 

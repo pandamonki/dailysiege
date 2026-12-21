@@ -3,11 +3,22 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
-  { id: "1.49", size: "large", title: "Proxy Mercenary Auctions, Stronger Defences & Alliance Flags", sub: "Ascending proxy bidding, major tower/castle/soldier buffs, passing-army aggro, and alliance flags", items: [
-    ["Proxy mercenary auctions", "Mercenary min prices are cut to 25% and all mercs gain +300 HP. Set your max bid upfront; the ascending auction only charges 25g above the next highest bidder (or min if uncontested) and returns the rest."],
+  { id: "1.51", size: "large", title: "Proxy Mercenary Auctions, Stronger Defences & Alliance Flags", sub: "Ascending proxy bidding, major tower/castle/soldier buffs, passing-army skirting, Santa Rapier, and alliance flags", items: [
+    ["Proxy mercenary auctions", "Mercenary min prices are cut to 25% and merc HP is rebalanced. Set your max bid upfront; the ascending auction only charges 25g above the next highest bidder (or min if uncontested) and returns the rest."],
     ["Stronger castles, towers, walls & soldiers", "Castles now scale to 500 / 750 / 1,000 HP, towers get major damage/HP/range buffs (Sniper Tower 4.5 range) and smart counter-targeting, traps deal 2x damage, walls have +100% HP, and soldiers plus Archer hero gain HP and range."],
-    ["Smart passing aggro & delayed betrayal", "Passing armies ignore each other unless targeted, attacking allies, or provoked into a fight. Betrayals now initiate 10–15s into battle, with default-zoom betrayal cam and a 2-second scene beat."],
+    ["Passing-army skirting, delayed betrayal & Santa Rapier", "Passing armies skirt around each other unless targeted, attacking allies, or provoked. Betrayals now initiate 10–15s into battle with default-zoom cam and a 2-second beat, and Santa claims abandoned Divine Rapiers."],
     ["Alliance flags & planning clarity", "Coloured animal alliance flags replace crests on castles and territory boundaries, yellow wave bars show in planning, walls are selectable, and Castle Bastions/Arrow Slits are clearly labelled."],
+  ] },
+  { id: "1.50", size: "large", title: "Alliance flags", sub: "Follow the banners to see who stands together.", items: [
+    ["Matching flags", "Allied castles fly the same colour and symbol, with one matching banner beside each road."],
+    ["Tree cover", "Small groves curve back toward the castles, leaving the road open between them."],
+    ["Stone roads", "Tiled paths lead from the centre to every castle on grass and snow."],
+  ] },
+  { id: "1.49", size: "large", title: "Change sides before battle", sub: "Your alliance can change right up to lock.", items: [
+    ["Leave immediately", "Leave and join a new alliance today, even with sealed orders, and your former allies get a heads-up."],
+    ["Passing armies", "On the road, armies pass each other unless one is currently targeting the other or responding to an attack."],
+    ["Keep an ally", "When you betray one ally in a trio, the other can accept your private invite without attacking or quietly ignore it."],
+    ["Front plans", "Assault heads for your target’s closest unit, hero or castle. Hero Hunt moves on when each hero falls."],
   ] },
   { id: "1.48", size: "large", title: "Captain Slot & Spirit Wolves", sub: "Promote a field soldier to Captain with an item slot, plus redesigned Spirit Wolves", items: [
     ["Captain slot in Deploy", "The old guard assignment slot in Army → Deploy is now a Captain slot. Promote one non-engine field soldier for +30% health and damage plus one item slot."],

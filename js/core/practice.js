@@ -41,12 +41,14 @@ function setupPractice() {
   RIVALS = BOTS; RARMY = []; RWALLS = [];
   const ids = ["you", ...BOTS.map(b => b.id)], lvl = Math.min(heroMaxLvl(heroV3Now(), true), pracLvl(DAY));
   const board0 = rankMap(practiceBoard(), ids);
+  const seen = endOfDayBuilds(S?.pHist?.["day" + (DAY - 1)]);
   RIVALS.forEach((rv, i) => {
     const zone = zoneFor(rv.pos, L.N, L.castles, true);
     const pl = lordBotPlan({ uid: rv.id, cls: rv.cls, i: i + 1, ids, L, zone, dayNo: DAY, lvl, v2: true, v3: heroV3Now(), fair: true, pick: pickV1Now(), ranks: board0, sup: true, defV2: true, zv: zoneV1Now() });
     applyPracticeBotHistory(pl, rv.id);
     rv.ctier = pl.castleTier || 1;
     rv._plan = pl;
+    rv.seen = seen?.find(p => p.pid === rv.id) || null;
     pl.pieces.forEach(pc => {
       if (pc.kind === "champ") RARMY.push({ rid: rv.id, r: pc.r, c: pc.c, champ: true, key: "c-" + rv.cls, hp: 1 });
       else if (pc.kind === "unit") RARMY.push({ rid: rv.id, r: pc.r, c: pc.c, champ: false, key: pc.type, lvl: pc.lvl || 1, hp: 1 });

@@ -219,8 +219,8 @@ test("rapier negative: hero who dies holding a picked-up Rapier does not receive
     c.cls = "rogue"; c.level = 25; c.items = ["rapier", "daedalus"]; c.pieces = [champ(8, 12)]; c.targets = ["b"];
     const x = fight([a, b, c], { duel: {} });
     const stateA = { items: ["rapier"], gold: 0 }, stateB = { items: ["boots"], gold: 0 };
-    payRapierTransfers(stateA, "a", x.rapiers);
-    payRapierTransfers(stateB, "b", x.rapiers);
+    payBattleItems(stateA, "a", x);
+    payBattleItems(stateB, "b", x);
     return { rapiers: x.rapiers, aHas: stateA.items.includes("rapier"), bHas: stateB.items.includes("rapier") };`);
   assert.equal(res.bHas, false, "hero who died holding a dropped Rapier must NOT gain it");
   assert.equal(res.aHas, false, "original owner who died and lost their Rapier must NOT keep it");

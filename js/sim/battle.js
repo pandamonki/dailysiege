@@ -170,7 +170,7 @@ function runBattle(plans, seed, opts = {}) {
   // skill-tree heroes (battles with opts.heroV3): all their skills live in sim/heroTrees.js, which reaches the battle through these hooks
   const kit = HV3 ? makeTreeKit({ v4: V4, fixT: TV1, ents, DT, d, fxv, setFx, deal, heal, enemiesNear, friendsNear, minBy, ev, aoe, shot, slash, txt, add, pending, walls, traps, P, order, rng, NN, allied, hostile, log,
     t: () => t, sd: () => sdOn(), sdR: () => (sd && sd.r) || 0, tickN: n => tick % n === 0, tickNo: () => tick, getAb: () => curAb, setAb: v => { curAb = v; }, abRec, atkEv, vis, fighting, kill: (e, s) => kill(e, s), cd: cdNote, blink: (e, x, y) => blink(e, x, y), wallAt: (e, x, y) => wallAt(e, x, y), addDot: (a, b, c, d2, k) => addDot(a, b, c, d2, k),
-    poss: pid => poss(pid), goalPid: e => goalPid(e), isBounty: pid => !!RANKS[pid] && RANKS[pid] <= 3, onUlt: (e, name) => { P[e.pid].ultCast = true; anyUlt = true; txt(e, "BAN...KAI", "#ffd34d"); if (!hl.some(h => h.kind === "ult" && h.pid === e.pid && h.t === t)) H({ kind: "ult", ab: name, gen: 1, pid: e.pid, x: e.x, y: e.y, score: 50 }); } }) : null;
+    poss: pid => poss(pid), goalPid: e => goalPid(e), canEngage, isBounty: pid => !!RANKS[pid] && RANKS[pid] <= 3, onUlt: (e, name) => { P[e.pid].ultCast = true; anyUlt = true; txt(e, "BAN...KAI", "#ffd34d"); if (!hl.some(h => h.kind === "ult" && h.pid === e.pid && h.t === t)) H({ kind: "ult", ab: name, gen: 1, pid: e.pid, x: e.x, y: e.y, score: 50 }); } }) : null;
   // one soldier of a lord's, from a plan piece: used for the army at the start and for reinforcement waves
   function applyItemSet(e, itemList, pl, allowRapier = false) {
     const its = new Set((itemList || []).filter(k => ITEMS[k] && (allowRapier || k !== "rapier")));
@@ -179,7 +179,14 @@ function runBattle(plans, seed, opts = {}) {
     e.itemV5 = !!pl.itemV5; e.shellV2 = !!pl.shellV2; e.itemV6 = !!pl.itemV6; e.auraV2 = !!pl.auraV2;
     if (e.itemV5) { // flat items
       const IX = pl.tuneV1 ? ITEM_X : 1; // agency pass: items' stats ITEM_X stronger
-      its.forEach(k => { const st0 = e.itemV6 && k === "hpring" ? { hp: ITEM_V6.hpringHp } : e.itemV6 && k === "boots" ? { spd: ITEM_V6.bootsSpd } : ITEM_FLAT[k]; if (!st0) return; const st = IX === 1 ? st0 : Object.fromEntries(Object.entries(st0).map(([q, v]) => [q, v * IX])); if (st.atk) { e.atk += st.atk; e.flatAtk = (e.flatAtk || 0) + st.atk; } if (st.hp) { e.maxhp += st.hp; e.flatHp = (e.flatHp || 0) + st.hp; } if (st.spd) e.spd += st.spd; if (st.block) e.block = Math.max(e.block || 0, st.block); });
+      its.forEach(k => {
+        const st = e.itemV6 && k === "hpring" ? { hp: ITEM_V6.hpringHp } : e.itemV6 && k === "boots" ? { spd: ITEM_V6.bootsSpd } : ITEM_FLAT[k];
+        if (!st) return;
+        if (st.atk) { const atk = scaledItemAttack(st.atk, IX); e.atk += atk; e.flatAtk = (e.flatAtk || 0) + atk; }
+        if (st.hp) { const hp = st.hp * IX; e.maxhp += hp; e.flatHp = (e.flatHp || 0) + hp; }
+        if (st.spd) e.spd += st.spd * IX;
+        if (st.block) e.block = Math.max(e.block || 0, st.block * IX);
+      });
       e.hp = e.maxhp;
       if (its.has("fang")) e.lifesteal = (e.lifesteal || 0) + FANG_LIFESTEAL * IX; if (its.has("thornmail")) e.thorns = .15 * IX; if (its.has("talisman")) e.will = true;
       if (its.has("antimagic")) e.shellAt = Math.max(1, Math.min(10, Math.round(+pl.shellAt || 2)));
@@ -243,7 +250,7 @@ function runBattle(plans, seed, opts = {}) {
   // ----- set up players and armies -----
   plans.forEach(pl => {
     P[pl.pid] = { ...pl, stance: STANCE_FIX[pl.stance] || pl.stance, bombs: (pl.bombs || []).map(b => ({ ...b })), alive: true, place: 0, kills: 0, ukills: 0, castles: 0, gold: 0, fired: new Set(), retreat: false, defendAll: false, focusLeader: false, helpPid: null, helpUntil: 0,
-      targets: (pl.targets || []).slice(), ordV2: !!pl.ordV2, armyPlan: ARMY_PLANS.includes(pl.armyPlan) ? pl.armyPlan : "conquest", fallback: FALL_BACKS.includes(pl.fallback) ? pl.fallback : "none", fallbackUntil: 0, hitT: -9, castleHitT: -9, castleHitBy: null, trapT: -9, pacts: new Set(), hostileTo: new Set(pl.hostile), revenge: new Set(), feud: new Set(), bell: false, retreatT: -99, elimT: null };
+      targets: (pl.targets || []).slice(), huntIndex: 0, ordV2: !!pl.ordV2, armyPlan: ARMY_PLANS.includes(pl.armyPlan) ? pl.armyPlan : "conquest", fallback: FALL_BACKS.includes(pl.fallback) ? pl.fallback : "none", fallbackUntil: 0, hitT: -9, castleHitT: -9, castleHitBy: null, trapT: -9, pacts: new Set(), hostileTo: new Set(pl.hostile), revenge: new Set(), feud: new Set(), bell: false, retreatT: -99, elimT: null };
   });
   if (ZV) plans.forEach((pl, i) => { if (!pl.zoneV1) return; const p = P[pl.pid];
     p.zv = true; p.beside = new Set(sideNeighbours(plans.map(q => q.castle), i, NN).map(k => plans[k].pid)); p.front = FRONT_PLANS.includes(pl.front) ? pl.front : "assault"; p.temper = TEMPERS.includes(pl.temper) ? pl.temper : "steady";
@@ -815,9 +822,18 @@ function runBattle(plans, seed, opts = {}) {
   }
   const feudsNew = new Set(), betrayedBy = {}; // betrayedBy: victim -> the lords who betrayed them in this battle
   const treachery = []; // successful betrayals: [betrayer, victim]
-  function castOutTraitor(pid) {
-    const p = P[pid]; if (!p) return;
-    [...p.pacts].forEach(ally => { p.pacts.delete(ally); if (P[ally]) P[ally].pacts.delete(pid); });
+  // Until the betrayal is revealed all three still fight together. The two
+  // agreeing lords keep their link only if the trio is still intact.
+  const expelled = new Set();
+  function revealBetrayal(pid, target) {
+    const p = P[pid], partner = p.backedBy;
+    const backed = partner && p.pacts.has(partner) && p.pacts.has(target) && P[partner].pacts.has(target);
+    const out = backed ? target : pid;
+    expelled.add(out);
+    for (const ally of P[out].pacts) P[ally].pacts.delete(out);
+    P[out].pacts.clear();
+    if (backed) log(`${nm(partner)} sides with ${nm(pid)} against ${nm(target)}.`);
+    return backed ? { backedBy: partner } : {};
   }
   function detonateBetrayal(pid, opts2 = {}) {
     const p = P[pid], m = p && p.betrayMission; if (!m || m.done) return;
@@ -829,7 +845,7 @@ function runBattle(plans, seed, opts = {}) {
     const tx = opts2.tx != null ? opts2.tx : (hero ? hero.x : P[targets[0]].castle.x);
     const ty = opts2.ty != null ? opts2.ty : (hero ? hero.y : P[targets[0]].castle.y);
     const bases = [];
-    castOutTraitor(pid);
+    const backing = revealBetrayal(pid, targets[0]);
     targets.forEach((target, idx) => {
       (betrayedBy[target] || (betrayedBy[target] = new Set())).add(pid);
       P[target].revenge.add(pid); P[target].hostileTo.add(pid);
@@ -850,14 +866,14 @@ function runBattle(plans, seed, opts = {}) {
     const vNames = targets.map(lposs).join(" and ");
     const taunt = cleanBetrayTaunt((p.betrayTaunt && targets.map(q => p.betrayTaunt[q]).find(Boolean)) || DEFAULT_BETRAY_TAUNT);
     log(opts2.dying ? `Betrayal! With their dying breath, ${nm(pid)} triggers the detonator on ${vNames} keep!` : `Betrayal! ${nm(pid)} triggers the detonator on ${vNames} keep!`, "big");
-    H({ kind: "betray", bmode: "base", pid, other: targets[0], victims: targets.slice(), bases, tx, ty, x: bases[0].x, y: bases[0].y, taunt, ...(opts2.dying ? { dying: true } : {}), score: 96 });
+    H({ kind: "betray", bmode: "base", ...backing, pid, other: targets[0], victims: targets.slice(), bases, tx, ty, x: bases[0].x, y: bases[0].y, taunt, ...(opts2.dying ? { dying: true } : {}), score: 96 });
     ents.forEach(e => { if (!e.dead && (e.pid === pid || targets.includes(e.pid))) { e.rt = 0; e.peelOff = null; } });
   }
   function executeHeroBetrayal(pid, target) {
     const p = P[pid], m = p && p.betrayMission, hero = champOf(pid), th = champOf(target);
     if (!m || m.done || !p.pacts.has(target) || !P[target] || !P[target].alive || !live(hero) || !live(th)) return;
     m.done = true;
-    castOutTraitor(pid);
+    const backing = revealBetrayal(pid, target);
     (betrayedBy[target] || (betrayedBy[target] = new Set())).add(pid);
     P[target].revenge.add(pid); P[target].hostileTo.add(pid);
     p.feud.add(target); P[target].feud.add(pid); p.hostileTo.add(target);
@@ -871,7 +887,7 @@ function runBattle(plans, seed, opts = {}) {
     const taunt = cleanBetrayTaunt((p.betrayTaunt && p.betrayTaunt[target]) || DEFAULT_BETRAY_TAUNT);
     log(`Betrayal! ${nm(pid)} backstabs ${lposs(target)} hero for half their health!`, "big");
     log(`${poss(target)} army swears revenge on ${obj(pid)} and hunts their hero.`);
-    H({ kind: "betray", bmode: "hero", pid, other: target, victims: [target], tx: hero.x, ty: hero.y, vx: th.x, vy: th.y, x: th.x, y: th.y, taunt, score: 96 });
+    H({ kind: "betray", bmode: "hero", ...backing, pid, other: target, victims: [target], tx: hero.x, ty: hero.y, vx: th.x, vy: th.y, x: th.x, y: th.y, taunt, score: 96 });
     slash(th, "#ff2a2a");
     deal(hero, th, th.maxhp * BETRAY_HERO_DMG, { aoe: 1, big: 1, atype: "pure", exact: 1, ab: "Betrayal" });
     ents.forEach(e => { if (!e.dead && (e.pid === pid || e.pid === target)) { e.rt = 0; e.peelOff = null; } });
@@ -879,7 +895,7 @@ function runBattle(plans, seed, opts = {}) {
   }
 
   // ----- targeting -----
-  // targeting: fight whatever non-ally crosses your path, otherwise march on your chosen target.
+  // Targeting follows the current order. A later pick becomes active only when earlier picks are gone.
   // Reach is fixed: melee fighters (heroes too) stop for an enemy within 2 tiles, ranged ones within 3. Once a fighter is fighting an army
   // (its target, or whoever just struck it), it may pick any of that army's fighters within 5 tiles by its lord's priorities.
   const ENGAGE_MELEE = 2, ENGAGE_RANGED = 3, ENGAGED_R = 5;
@@ -925,7 +941,7 @@ function runBattle(plans, seed, opts = {}) {
     if (k === "@above") { if (p.rank == null) return null; const up = ranked.filter(q => P[q].rank < p.rank); return up.length ? up.reduce((a, b) => (P[b].rank > P[a].rank ? b : a)) : null; }
     return null;
   }
-  function goalPid(e) {
+  function goalPid(e, ordersOnly = false) {
     const p = P[e.pid], ok = q => !!q && !!P[q] && P[q].alive && q !== e.pid && hostile(e.pid, q);
     if (ok(e.order)) return e.order;
     if (p.betrayTargets && p.betrayTargets.size) {
@@ -936,9 +952,17 @@ function runBattle(plans, seed, opts = {}) {
     if (revs.length) return revs.reduce((a, b) => (d(P[b].castle, e) < d(P[a].castle, e) ? b : a));
     if (p.helpPid && t < p.helpUntil && P[p.helpPid] && P[p.helpPid].alive && ok(P[p.helpPid].castleHitBy)) return P[p.helpPid].castleHitBy;
     if (!p.sorted) { p.sorted = true; sortTargets(p); }
-    const listed = !PV && p.targets.find(ok); if (listed) return listed;
-    // nobody left on the hostile list: the army still has to fight, so it marches on the nearest non-allied castle
-    if (PV) for (const k of p.targets) { const q = PICK_ROLES[k] ? roleGoal(p, e, k, ok) : ok(k) ? k : null; if (q) return q; }
+    // The Front shares its place in a hunt, including later waves. A dead hero
+    // completes a pick even if another lord killed it. Stealth is temporary.
+    // Castle specialists still follow the original castle list.
+    const hunting = p.ordV2 && planOf(e) === "hunt" && !e.cart && !e.ram && e.key !== "raider" && e.purpose !== "castle";
+    for (let i = hunting ? p.huntIndex : 0; i < p.targets.length; i++) {
+      const k = p.targets[i];
+      const q = PV && PICK_ROLES[k] ? roleGoal(p, e, k, ok) : ok(k) ? k : null;
+      if (q && (!hunting || live(P[q].champ))) return q;
+      if (hunting) p.huntIndex = i + 1;
+    }
+    if (ordersOnly) return null; // A fallback march destination does not limit who can start a fight.
     if (PV && p.rank != null) { // the lord just above me on the board; the leader goes for whoever is next below
       const cs = order.filter(q => ok(q) && P[q].rank != null), up = cs.filter(q => P[q].rank < p.rank), down = cs.filter(q => P[q].rank > p.rank);
       if (up.length) return up.reduce((a, b) => (P[b].rank > P[a].rank ? b : a));
@@ -1003,20 +1027,29 @@ function runBattle(plans, seed, opts = {}) {
     if (attackingAlly(e.pid, o)) return false;
     return true;
   };
-  // orders v2: how close an enemy must be before this soldier stops for it. Front armies stick to their chosen target and Front plan instead of chasing passing third parties
-  const planReach = (e, o, reach) => {
-    if (passIgnore(e, o)) return 0;
-    const p = P[e.pid]; if (!p.ordV2 || e.order === "guard") return reach;
-    if (p.clashedWith && p.clashedWith[o.pid] > t) return reach;
-    if (p.fallbackUntil > t && p.castle && !p.castle.dead && d(o, p.castle) <= 6) return reach;
+  // Filter the start of a fight, never hostility or damage. An enemy can be
+  // a later pick on both lists and still be left alone on the road.
+  function canEngage(e, o) {
+    if (passIgnore(e, o)) return false;
+    const p = P[e.pid];
+    if (!p.ordV2 || e.order === "guard" || UNITS[e.key]?.tower || sdOn() || o.pid === "neutral") return true;
+    if (p.clashedWith && p.clashedWith[o.pid] > t) return true;
+    if (p.fallbackUntil > t && live(p.castle) && d(o, p.castle) <= 6) return true;
+    if (inCentre(o.x, o.y) && (inCentre(e.x, e.y) || (holdsHill(e) && t < HOLD_END))) return true;
+    if (hasAggro(e) && e.aggro.src.pid === o.pid) return true;
+    const current = goalPid(e, true);
+    return !current || current === o.pid || goalPid(o, true) === e.pid;
+  }
+  function inPlanReach(e, o, reach) {
+    const distance = d(e, o);
+    if (distance > reach || passIgnore(e, o)) return false;
+    const p = P[e.pid];
+    if (!p.ordV2 || e.order === "guard" || (p.clashedWith && p.clashedWith[o.pid] > t) || (p.fallbackUntil > t && live(p.castle) && d(o, p.castle) <= 6)) return true;
     const pl = planOf(e);
-    if (pl === "siege") return Math.min(reach, SIEGE_REACH);
-    if (pl === "hunt" && o.kind !== "champ") return Math.min(reach, SIEGE_REACH);
-    if (holdsHill(e) && t < HOLD_END) return inCentre(o.x, o.y) || inCentre(e.x, e.y) ? reach : Math.min(reach, SIEGE_REACH);
-    const g = goalPid(e);
-    if (g && o.pid !== g && !(pl === "hunt" && o.kind === "champ")) return Math.min(reach, THIRD_PARTY_REACH);
-    return reach;
-  };
+    if (distance > SIEGE_REACH && (pl === "siege" || (pl === "hunt" && o.kind !== "champ") ||
+        (holdsHill(e) && t < HOLD_END && !inCentre(o.x, o.y) && !inCentre(e.x, e.y)))) return false;
+    return canEngage(e, o);
+  }
   function groupPick(e) {
     const list = P[e.pid].gprio[grpOf(e)]; if (!list) return null; const eng = engagedPid(e);
     for (const cat of list) {
@@ -1028,7 +1061,7 @@ function runBattle(plans, seed, opts = {}) {
         if (!g) { const anyC = ents.filter(o => !o.dead && o.kind === "castle" && hostile(e.pid, o.pid) && d(o, e) <= reach); if (anyC.length) return minBy(anyC, o => d(o, e)); }
         continue;
       }
-      const pool = ents.filter(o => { if (o.dead || !hostile(e.pid, o.pid) || !fighting(o.pid) || !vis(o, e)) return false; const pr = planReach(e, o, reachFor(e, o, eng)); return pr > 0 && d(o, e) <= pr && (cat === "any" ? soldier(o) : cat === "lowhp" ? (soldier(o) || o.kind === "champ") : catOf(o) === cat); });
+      const pool = ents.filter(o => !o.dead && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e) && inPlanReach(e, o, reachFor(e, o, eng)) && (cat === "any" ? soldier(o) : cat === "lowhp" ? (soldier(o) || o.kind === "champ") : catOf(o) === cat));
       if (pool.length) return minBy(pool, cat === "lowhp" ? (o => o.hp / o.maxhp + d(o, e) * .03) : (o => d(o, e)));
     }
     return null;
@@ -1110,21 +1143,22 @@ function runBattle(plans, seed, opts = {}) {
     const atTargetCastle = !!(goalCastle && d(e, goalCastle) <= 4.5);
     const castleFocus = p.ordV2 && ((fpl === "siege" && !atTargetCastle) || (V3 && p.gprio && p.gprio[grpOf(e)] && p.gprio[grpOf(e)][0] === "castle" && !atTargetCastle));
     const hasFoe = V4 && live(e.tgt) && (e.tgt.kind !== "castle" || castleFocus) && hostile(e.pid, e.tgt.pid) && vis(e.tgt, e) && d(e.tgt, e) <= e.range + 1.2;
-    const aggroR = e.aggro ? (e.aggro.help && fpl !== "siege" ? (V4 ? AGGRO_R : 6) : (fpl === "siege" && atTargetCastle ? (V4 ? AGGRO_R : 6) : planReach(e, e.aggro.src, V4 ? AGGRO_R : 6))) : 0;
+    // Direct hits and nearby calls for help bypass the march filter.
+    const aggroR = V4 ? AGGRO_R : 6;
     if (e.aggro && e.aggro.until > t && live(e.aggro.src) && hostile(e.pid, e.aggro.src.pid) && vis(e.aggro.src, e) && d(e.aggro.src, e) <= aggroR && !hasFoe && (!guard || d(e.aggro.src, p.castle) <= GUARD_LEASH)) return e.aggro.src;
     if (hasFoe && e.aggro && e.aggro.until > t) return e.tgt;
     // pursuit: stay on a target that is fleeing or badly hurt, unless it has escaped far away (Front armies skip runners outside their plan/target)
     const chaseOk = o => !passIgnore(e, o) && (!p.ordV2 || guard || (fpl !== "siege" && (fpl !== "hunt" || o.kind === "champ") && (!goal || o.pid === goal || (fpl === "hunt" && o.kind === "champ"))));
     const cur = e.tgt;
-    if (live(cur) && cur.kind !== "castle" && hostile(e.pid, cur.pid) && vis(cur, e) && chaseOk(cur) && (cur.retreating || cur.hp / cur.maxhp < .35) && d(cur, e) <= (guard ? GUARD_LEASH : planReach(e, cur, 7)) && (!guard || d(cur, p.castle) <= GUARD_LEASH)) return cur;
-    const runners = ents.filter(o => !o.dead && o.retreating && o.kind !== "castle" && hostile(e.pid, o.pid) && vis(o, e) && chaseOk(o) && d(o, e) <= planReach(e, o, engageR(e) + 1.5));
+    if (live(cur) && cur.kind !== "castle" && hostile(e.pid, cur.pid) && vis(cur, e) && chaseOk(cur) && (cur.retreating || cur.hp / cur.maxhp < .35) && (guard ? d(cur, e) <= GUARD_LEASH : inPlanReach(e, cur, 7)) && (!guard || d(cur, p.castle) <= GUARD_LEASH)) return cur;
+    const runners = ents.filter(o => !o.dead && o.retreating && o.kind !== "castle" && hostile(e.pid, o.pid) && vis(o, e) && chaseOk(o) && inPlanReach(e, o, engageR(e) + 1.5));
     if (runners.length && !guard) return minBy(runners, o => o.hp / o.maxhp + d(o, e) * .1);
     if (V3 && p.gprio && !guard && !escort) { const t2 = groupPick(e); if (t2) return t2; } // per-group priorities: the lord's order of what this kind of fighter goes for
     const anchor = guard ? p.castle : escort ? p.champ : e, radius = guard ? GUARD_LEASH : engageR(e), eng = !guard && !escort && engagedPid(e);
-    const near = ents.filter(o => { if (o.dead || o.kind === "castle" || !hostile(e.pid, o.pid) || !fighting(o.pid) || !vis(o, e)) return false; const pr = guard || escort ? radius : planReach(e, o, reachFor(e, o, eng)); return pr > 0 && d(o, anchor) <= pr; });
+    const near = ents.filter(o => !o.dead && o.kind !== "castle" && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e) && (guard || escort ? d(o, anchor) <= radius : inPlanReach(e, o, reachFor(e, o, eng))));
     if (near.length) return byPrio(e, near);
     if (guard || escort) return null;
-    if (PV && !(p.ordV2 && (planOf(e) === "hunt" || planOf(e) === "slayer"))) { const cs = ents.filter(o => !o.dead && o.kind === "castle" && hostile(e.pid, o.pid) && (!goal || o.pid === goal) && d(o, e) <= PASSING_CASTLE); if (cs.length) return minBy(cs, o => Math.round(d(o, e) * 1e3) + fairTie(seed, e.pid, o.pid)); } // a rival castle on the way
+    if (PV && fpl !== "hunt" && fpl !== "slayer" && fpl !== "assault") { const cs = ents.filter(o => !o.dead && o.kind === "castle" && hostile(e.pid, o.pid) && (!goal || o.pid === goal) && d(o, e) <= PASSING_CASTLE); if (cs.length) return minBy(cs, o => Math.round(d(o, e) * 1e3) + fairTie(seed, e.pid, o.pid)); } // a rival castle on the way
     { const rv = [...p.revenge].filter(q => P[q] && fighting(q) && hostile(e.pid, q)).map(q => ents.find(o => !o.dead && o.kind === "champ" && o.pid === q && vis(o, e))).filter(Boolean); if (rv.length) return minBy(rv, o => d(o, e)); }
     if (holdsHill(e) && t < HOLD_END) { // contest the battleground: only fight what stands on the hill
       const onHill = ents.filter(o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e) && inCentre(o.x, o.y));
@@ -1132,9 +1166,22 @@ function runBattle(plans, seed, opts = {}) {
     }
     if (p.ordV2) { // orders v2: the army plan says what comes next once the fight in front of it is over
       const g = goalPid(e), pl = planOf(e);
-      if (pl === "hunt") { const hs = ents.filter(o => !o.dead && o.kind === "champ" && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e)); if (hs.length) return hs.find(o => o.pid === g) || minBy(hs, o => d(o, e)); } // hero to hero: the target lord's first, else the nearest still standing
+      if (pl === "hunt") {
+        const target = g && champOf(g);
+        if (live(target) && vis(target, e)) return target;
+        if (!goalPid(e, true)) {
+          const hs = ents.filter(o => !o.dead && o.kind === "champ" && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e));
+          if (hs.length) return minBy(hs, o => d(o, e));
+        }
+      }
       if (!g) return null;
       const theirs = ents.filter(o => !o.dead && o.pid === g && o.kind !== "totem" && vis(o, e)); if (!theirs.length) return null;
+      // Only choose a march destination here. Nearby combat and defensive calls take priority above.
+      // A half-tile margin keeps a moving pair of targets from repeatedly swapping the lead.
+      if (pl === "assault") {
+        const closest = minBy(theirs, o => d(o, e));
+        return theirs.includes(cur) && d(cur, e) <= d(closest, e) + .5 ? cur : closest;
+      }
       const rank = pl === "siege" ? (o => o.kind === "castle" ? 0 : 1) : pl === "slayer" ? (o => o.kind === "champ" ? 1 : o.kind === "castle" ? 2 : 0) : (o => o.kind === "champ" ? 0 : o.kind === "castle" ? 2 : 1); // conquest (and a hunt with no hero left): hero, army, castle
       const top = Math.min(...theirs.map(rank)); return minBy(theirs.filter(o => rank(o) === top), o => d(o, e));
     }
@@ -1559,7 +1606,7 @@ function runBattle(plans, seed, opts = {}) {
       if (e.kind === "champ") tryAbilities(e);
       return;
     }
-    // falling back to heal: every stance retreats when hurt enough, then returns to the fight (betrayers finish their initial betrayal target first)
+    // Army fallback is separate from a hero going home to heal. Reckless disables both.
     if (p.ordV2 && (e.kind === "unit" || (e.kind === "champ" && !e.retreating)) && !e.noRetreat && !e.cart && !e.ram && !e.cat && e.order !== "guard" && !hasBetrayTarget(p) && p.fallbackUntil > t && p.castle && p.castle.hp > 0) { // orders v2: the whole army falls back home and defends it
       const home = p.castle, foe = minBy(enemiesNear(e, home.x, home.y, 6), x => d(x, e));
       if (foe && d(e, home) <= 6.5) { e.tgt = foe; e.rt = .6; } else { if (d(e, home) > 1.8) moveToward(e, home.x, home.y - .9, 1.5); if (e.kind === "champ") tryAbilities(e); return; }
@@ -1588,7 +1635,14 @@ function runBattle(plans, seed, opts = {}) {
     }
     // healer support (Cleric T1 heals 2 allies, T2 heals 3 and grants 15% damage reduction for 2s; Clerics never attack enemies)
     if (e.healer) {
-      const hurtList = friendsNear(e.pid, e.x, e.y, 5).filter(o => o !== e && o.hp / o.maxhp < .95 && o.kind !== "totem"), hurt = hurtList.length ? healPick(e, hurtList) : null;
+      // Walk only with our own formation. Passing allies can receive a heal
+      // where we stand, but cannot lead a Cleric back to a different base.
+      const guard = e.order === "guard";
+      const inGroup = o => o.pid === e.pid && (o.order === "guard") === guard &&
+        (o.kind === "champ" || o.kind === "unit") && !UNITS[o.key]?.tower &&
+        (!guard || d(o, p.castle) <= GUARD_LEASH);
+      const hurtList = friendsNear(e.pid, e.x, e.y, 5).filter(o => o !== e && o.hp / o.maxhp < .95 && o.kind !== "totem");
+      const hurt = healPick(e, hurtList.filter(o => inGroup(o) || d(e, o) <= e.range));
       if (hurt) {
         if (d(e, hurt) > e.range) moveToward(e, hurt.x, hurt.y, e.range * .9);
         else { e.atkT -= DT * (1 + fxv(e, "asbuf") + (P[e.pid].blessing === "fury" ? BLESS_FURY_AS : 0)); if (e.atkT <= 0) {
@@ -1599,19 +1653,13 @@ function runBattle(plans, seed, opts = {}) {
         } }
         return;
       }
-      if (e.order !== "guard") {
-        const farHurtList = friendsNear(e.pid, e.x, e.y, 99).filter(o => o !== e && o.hp / o.maxhp < .95 && o.kind !== "totem" && !o.tower);
-        const farHurt = farHurtList.length ? healPick(e, farHurtList) : null;
-        if (farHurt) { moveToward(e, farHurt.x, farHurt.y, e.range * .9); return; }
-      }
-      const mates = friendsNear(e.pid, e.x, e.y, e.order === "guard" ? 5 : 99).filter(o => o !== e && !o.healer && o.kind !== "totem" && !o.tower);
-      const follow = mates.length ? (mates.find(o => o.kind === "champ") || minBy(mates, o => d(o, e))) : null;
+      const follow = minBy(ents.filter(o => !o.dead && !o.healer && !o.retreating && inGroup(o)), o => d(o, e));
       if (follow) moveToward(e, follow.x, follow.y, 1.3);
       else moveToward(e, e.hx, e.hy, .3);
       return;
     }
     // footmen pin down anything they engage (Phalanx Pin T2 raises slow to 50%)
-    if (e.key === "footman") enemiesNear(e, e.x, e.y, .95).forEach(x => { if (x.kind !== "castle") setFx(x, "slow", .3, e.ut >= 2 ? .5 : .35); });
+    if (e.key === "footman") enemiesNear(e, e.x, e.y, .95).filter(o => canEngage(e, o)).forEach(x => { if (x.kind !== "castle") setFx(x, "slow", .3, e.ut >= 2 ? .5 : .35); });
     // champion fighting styles
     if (e.kind === "champ" && !stand) {
       const near = r => minBy(enemiesNear(e, e.x, e.y, r).filter(x => x.kind !== "totem"), x => d(x, e));
@@ -1674,7 +1722,7 @@ function runBattle(plans, seed, opts = {}) {
       if (e.key === "bowman" && e.ut >= 2) {
         e.bshots = (e.bshots || 0) + 1;
         if (e.bshots % 3 === 0) {
-          const alt = minBy(enemiesNear(e, e.x, e.y, e.range + .45).filter(x => x !== o), x => d(e, x)) || (live(o) ? o : null);
+          const alt = minBy(enemiesNear(e, e.x, e.y, e.range + .45).filter(x => x !== o && canEngage(e, x)), x => d(e, x)) || (live(o) ? o : null);
           if (alt) { shot(e, alt, e.shot || "#fff", 1, "arrow"); deal(e, alt, e.atk * .75); }
         }
       }
@@ -1965,9 +2013,7 @@ function runBattle(plans, seed, opts = {}) {
     return { mvp: { pid: mv, pts: results.find(r => r.pid === mv).points }, hkills: { pid: mhk, n: P[mhk].kills }, ukills: { pid: muk, n: P[muk].ukills }, spoils: { pid: sp, g: Math.round(P[sp].gold) } }; })();
   // hero progress for the week: levels gained today (capped), and the experience carried into tomorrow
   const lvlOut = {}; ents.filter(e => e.kind === "champ").forEach(e => { lvlOut[e.pid] = { from: e.lvl0, gain: e.gains, xp: Math.max(0, Math.min(Math.round(e.xp), xpNeedX(e.heroLvl) - 1)) }; });
-  // Cast the traitor out of the alliance while keeping any remaining two allies allied (allowing a secondary betrayal)
-  const traitors = new Set(hl.filter(h => h.kind === "betray").map(h => h.pid));
-  const pairsEnd = BV ? (finalDay ? [] : pact0.filter(k => !feudsNew.has(k) && !k.split("|").some(u => traitors.has(u))))
+  const pairsEnd = BV ? (finalDay ? [] : pact0.filter(k => !feudsNew.has(k) && !k.split("|").some(u => expelled.has(u))))
     : []; if (!BV) order.forEach(a => order.forEach(b => { if (a < b && P[a].alive && P[b].alive && P[a].pacts.has(b)) pairsEnd.push(a + "|" + b); }));
   const trapsUsed = traps.filter(tr => tr.used && !tr.ranger).map(tr => tr.pid + "|" + Math.round(tr.y - .5) + "," + Math.round(tr.x - .5));
   // If Santa does not hold a Divine Rapier, he claims one abandoned dropped Rapier at battle end

@@ -379,7 +379,8 @@ test("only verified admin emails can manage or delete feedback items", async () 
     await assertFails(updateDoc(doc(d, "feedback", "f1"), { adminNote: "Soon" }));
     await assertFails(deleteDoc(doc(d, "feedback", "f1")));
   }
-  // Both verified admins can update status/adminNote and delete
+  const admin3 = dbWithEmail("adm4", "zmcolbert@protonmail.com", true);
+  await assertSucceeds(updateDoc(doc(admin3, "feedback", "f1"), { status: "planned" }));
   await assertSucceeds(updateDoc(doc(admin1, "feedback", "f1"), { status: "planned", adminNote: "On the roadmap" }));
   await assertSucceeds(updateDoc(doc(admin2, "feedback", "f1"), { status: "done" }));
   // Even admins cannot mutate authorUid/kind/createdAt
@@ -407,4 +408,16 @@ test("allianceBoard is server-written only and readable only by listed alliance 
   await assertFails(setDoc(doc(db(A), "games", G, "allianceBoard", "forged"), { type: "note", visibleTo: [A], text: "hi" }));
   await assertFails(updateDoc(doc(db(A), "games", G, "allianceBoard", "note1"), { text: "edited" }));
   await assertFails(deleteDoc(doc(db(A), "games", G, "allianceBoard", "note1")));
+});
+
+test("only the inviter and their chosen ally can read a private backing invitation", async () => {
+  const path = "games/" + G + "/diplomacy/secret";
+  const invite = { type: "backing", inviter: A, partner: B, target: HOST, visibleTo: [A, B], public: false, status: "open" };
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), path), invite));
+  for (const u of [A, B]) {
+    await assertSucceeds(getDoc(doc(db(u), path)));
+    await assertFails(updateDoc(doc(db(u), path), { status: "accepted" }));
+  }
+  for (const u of [HOST, OUT]) await assertFails(getDoc(doc(db(u), path)));
+  await assertFails(setDoc(doc(db(A), path + "2"), { ...invite, status: "accepted" }));
 });

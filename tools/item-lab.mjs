@@ -22,7 +22,7 @@ sim.run(`globalThis.itemLabPlans = function (seed, n) {
       gear: { weapon: gt(), armour: gt(), charm: gt() }, defences: { walls: rnd() < .3 ? 1 : 0, tower: rnd() < .3 ? 1 : 0 }, stance: pick(["aggressive", "skirmish", "cautious"]),
       prio: PRIORITIES.slice(rot).concat(PRIORITIES.slice(0, rot)), rules: [{ if: IFS[0], then: THENS[0] }], armyPlan: "conquest", fallback: "none",
       pieces: [{ kind: "champ", r: sp.champ[0], c: sp.champ[1] }, ...units], pacts: [], hostile: [], betray: {},
-      itemV5: true, survV1: true, siegeV1: true, trapV2: true, sdV2: true, wallV2: true, engV2: true, ordV2: true, skV2: true, shellV2: true, itemV6: ${!process.env.ITEMS_OLD} };
+      itemV5: true, survV1: true, siegeV1: true, trapV2: true, sdV2: true, wallV2: true, engV2: true, ordV2: true, skV2: true, shellV2: true, itemV6: ${!process.env.ITEMS_OLD}, tuneV1: ${!process.env.ITEMS_OLD} };
   });
 };
 globalThis.itemLabRun = function (seed, n, focus, add) {

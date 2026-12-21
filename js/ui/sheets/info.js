@@ -147,7 +147,7 @@ const signedGold = g => (g >= 0 ? "+" : "") + g;
 let LASTP = null, reportBack = null;
 function reportData(id) {
   if (id === "practice") return LASTP;
-  const b = LIVE.battles && LIVE.battles[id]; return b ? { id, day: b.day, results: b.results || [], gain: b.gain || {}, xp: b.xp || {}, gold: b.gold || {}, team: !!b.team, week: b.week, rapiers: b.rapiers, santaKill: b.santaKill || null, awards: b.awards || null, wagers: b.wagers || null, plans: (b.inputs && b.inputs.plans) || null } : null;
+  const b = LIVE.battles && LIVE.battles[id]; return b ? { id, day: b.day, results: b.results || [], gain: b.gain || {}, xp: b.xp || {}, gold: b.gold || {}, team: !!b.team, week: b.week, rapiers: b.rapiers, santaKill: b.santaKill || null, awards: b.awards || null, wagers: b.wagers || null, plans: endOfDayBuilds(b) } : null;
 }
 function wagersHTML(wagers, nm) {
   if (!Array.isArray(wagers) || !wagers.length) return "";
@@ -227,14 +227,11 @@ function ptsBreakHTML(r, cls = "pbreak") {
   return `<div class="${cls}"><b>+${tot} pts:</b> ${parts.join(", ")}</div>`;
 }
 function boardHTML(d, sorted, me, nm) {
-  const holders = new Set((d.plans || []).filter(p => (p.items || []).includes("rapier")).map(p => p.pid));
-  (d.rapiers || []).forEach(r => holders.delete(r.from));
-  (d.rapiers || []).forEach(r => holders.add(r.to));
   const ord = n => n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"), num = v => v >= 1000 ? (v / 1000).toFixed(1) + "k" : String(v), has = sorted.some(r => r.dmg != null);
   const col = pid => isLive() ? teamColour(pid) : pid === "you" ? MY_COLOR : ((RIVALS.find(x => x.id === pid) || {}).color || "#b8322a");
   const open = sheet.rkit || {}, all = sorted.every(r => open[r.pid]);
   const card = r => { const medal = r.place <= 3 ? `<span class="rk-c r${r.place}">${ord(r.place)}${rankCrownSVG(r.place)}</span>` : ord(r.place), pl = d.plans && d.plans.find(p => p.pid === r.pid), kit = pl ? heroKit(pl) : [], ns = kit.filter(x => !x.item).length, ni = kit.length - ns;
-    const chips = [r.deaths != null ? `⚔ Hero ${r.kills || 0}/${r.deaths}/${r.assists || 0}` : `⚔ Hero ${r.kills || 0}`, `☠ Units ${r.ukills || 0}`, `♜ ${r.castles || 0}`].concat(r.dmg != null ? [`💥 ${num(r.dmg)}`] : [], d.gain[r.pid] ? [`+${d.gain[r.pid]} lvl`] : [], d.gold[r.pid] != null ? [`<i class="coin"></i>${signedGold(d.gold[r.pid])}g`] : [], holders.has(r.pid) ? ["Rapier"] : [], d.santaKill && d.santaKill.pid === r.pid ? ["Santa"] : []);
+    const chips = [r.deaths != null ? `⚔ Hero ${r.kills || 0}/${r.deaths}/${r.assists || 0}` : `⚔ Hero ${r.kills || 0}`, `☠ Units ${r.ukills || 0}`, `♜ ${r.castles || 0}`].concat(r.dmg != null ? [`💥 ${num(r.dmg)}`] : [], d.gain[r.pid] ? [`+${d.gain[r.pid]} lvl`] : [], d.gold[r.pid] != null ? [`<i class="coin"></i>${signedGold(d.gold[r.pid])}g`] : [], pl?.items.includes("rapier") ? ["Rapier"] : [], d.santaKill && d.santaKill.pid === r.pid ? ["Santa"] : []);
     const tag = d.plans ? "button" : "div";
     return `<div class="rcard${open[r.pid] && kit.length ? " open" : ""}${r.pid === me ? " me" : ""}"><${tag}${d.plans ? ` data-act="rinsp" data-v="${r.pid}"` : ""} class="rrow hs${r.pid === me ? " me" : ""}${d.plans ? " tap" : ""}"><span class="rk">${medal}</span>${r.cls ? `<img class="rhero" alt="" src="${spriteURL("c-" + r.cls, col(r.pid))}">` : "<span></span>"}${crestMark(r.pid, col(r.pid), "bcrest", pl && pl.banner)}<span class="rn"><b>${esc(nm(r.pid))}${lordTagsHTML(r.pid)}</b></span><span class="pts">${r.points}<small>pts</small></span><span class="rc">${chips.map(c => `<em${c.includes('class="coin"') ? ' class="goldchip"' : ""}>${c}</em>`).join("")}</span>${ptsBreakHTML(r)}</${tag}>
       ${kit.length ? `<button class="kitbtn${open[r.pid] ? " on" : ""}" data-act="rkit" data-v="${r.pid}" aria-expanded="${!!open[r.pid]}">${open[r.pid] ? "▴" : "▾"} Build</button>` : ""}
@@ -414,16 +411,16 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v1.49 · Proxy Mercenary Auctions, Stronger Defences & Alliance Flags", date: "2026-12-21", size: "large",
+  { v: "v1.51 · Proxy Mercenary Auctions, Stronger Defences & Alliance Flags", date: "2026-12-22", size: "large",
     sections: [
       ["Mercenaries & proxy auctions", [
-        "All mercenary units gained +300 HP and minimum bids dropped to 25%.",
+        "Rebalanced mercenary HP and dropped minimum bids to 25%.",
         "Replaced sealed-price bidding with ascending proxy bidding: reserve your max bid upfront, watch bidders drop out in passes, and pay only 25g above the second-highest bid (or the minimum if uncontested) with the rest returned. Equal max bids go to the highest-ranked lord.",
       ]],
       ["Combat, towers, castles & soldiers", [
         "Castles now scale to 500 / 750 / 1,000 base HP by tier. All placeable towers got 2x damage, +1.5 range (Sniper Tower 4.5 range), +100% HP, and counter-priority targeting; castle towers got 2x damage and +1.5 range; walls got +100% HP; traps deal 2x damage.",
         "Increased HP for Battle Mage (+50%), Dwarven Sniper (+60%), Cleric (+50%), Raider (+60%), and Knight (+50%), increased ranged soldier range by +0.5 tiles, increased Archer hero range by +0.75 tiles, and raised Fortified damage for Hero (100%), Magic (80%), Blade (70%), and Precision (60%).",
-        "Passing armies not on each other's initial target lists now ignore each other until primary targets are destroyed, unless attacking allies or one attacks the other to grow into a fight.",
+        "Passing armies not on each other's initial target lists now skirt around and ignore each other until primary targets are destroyed, unless attacking allies or one attacks the other to grow into a fight.",
         "Santa on the Hill now claims an abandoned Divine Rapier if any dropped Rapier is left unclaimed at battle end. While wielding one, Santa gains +100 ATK, appears on the pre-battle Divine Rapier screen, and drops it on death for any hero to seize.",
         "Fixed a Divine Rapier bug where Santa could drop a Rapier as a gift item or a hero who died while holding a dropped Rapier could still receive it.",
       ]],
@@ -432,6 +429,47 @@ const PATCHES = [
         "Replaced alliance crests with coloured animal flags matching prebattle colour groupings, used on castles and territory boundaries.",
         "Planning screen now displays yellow wave bars above your castle, lets you select own and rival walls for inspection, and clearly labels Castle Bastions and Castle Arrow Slits as castle upgrades.",
       ]],
+    ] },
+  { v: "v1.50.2 · End-of-day builds", date: "2026-12-21", size: "small",
+    small: [
+      "Scouting and reports show each hero’s final level and items. Rehearsals and missed turns include Santa gifts.",
+      "Rapier icons follow pickups and drops, even when you rewind.",
+      "Sell a wall from Defences or the map for 17 gold, or refund it for 35 gold on the day you build it.",
+    ] },
+  { v: "v1.50.1 · Reckless heroes", date: "2026-12-21", size: "small",
+    small: [
+      "Reckless heroes now stay in the fight even below 12% health.",
+      "Shortened alliance notices, betrayal invites and shared plan instructions.",
+    ] },
+  { v: "v1.50 · Alliance flags", date: "2026-12-21", size: "large",
+    large: [
+      "Castles in a known alliance fly matching flags and mark each road with one banner. Personal shields and army colours stay yours.",
+      "Five trees curve back between neighbouring castles, one tile closer to the bases. Troops move around the new cover.",
+      "Stone paths match the centre circle on grass and snow.",
+    ],
+    small: [
+      "Clerics stay with their own Front or Guard and still heal nearby allies in rehearsals and battles.",
+      "Posting a battle plan now removes allied targets from the rehearsal copy, keeping betrayals private.",
+      "Trees, walls, banners and troops overlap according to where they stand, both in planning and during battle.",
+    ] },
+  { v: "v1.49 · Change sides before battle", date: "2026-12-21", size: "large",
+    large: [
+      "Leave an alliance and join another during the same planning phase, even with sealed orders.",
+      "Former allies get a departure alert and lose access to each other’s shared plans. The other two members of a trio stay together.",
+      "In a trio you can privately ask one ally to stay with you when you betray the other. Accepting keeps your alliance without ordering an attack. Ignoring leaves the invitation pending for the sender.",
+      "The pre-battle screen shows which lords switched sides or chose to fight alone.",
+      "Passing armies only start fights if one currently targets the other. They still fight back, defend nearby allies and contest the hill. Once your picks run out, anyone is fair game.",
+      "Assault marches to your current target’s closest unit, hero or castle. Hero Hunt moves on when each hero falls, even if their castle stands.",
+    ],
+    small: [
+      "Whetstone now adds 7 attack in battle. Gauntlets of Power and Daedalus each add 14, matching the shop.",
+      "The Captain’s planning panel now counts bonus attack from items once.",
+    ] },
+  { v: "v1.48.1 · Battle replays", date: "2026-12-21", size: "small",
+    small: [
+      "New battles with friends keep their original rules for Watch and Highlights, even after a balance update.",
+      "Restored the first four replays of the war that began on 17 December, including the corrected sudden-death places on Day 1.",
+      "If a replay doesn’t match the official result, the game shows a message and skips playback. Scores stay the same.",
     ] },
   { v: "v1.48 · Captain Slot & Spirit Wolves", date: "2026-12-21", size: "large",
     sections: [

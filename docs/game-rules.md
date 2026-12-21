@@ -7,11 +7,11 @@ key values.
 
 Menus, registration, planning and deployment checked against the code on 19 Dec 2026.
 
-## Dated rules
+## Historical rule dates
 
-Rules that change how battles play out start from a set battle day, so battles already fought replay exactly as they
-were fought. The battle code reads flags stamped on each lord's plan; `js/net/world.js` stamps them by date and
-practice games always stamp all of them (`js/sim/plans.js`).
+These earlier changes used flags on each lord's plan. `js/net/world.js` sets them by battle date and
+practice games always set all of them (`js/sim/plans.js`). New friends-war battles record which battle
+engine the server used, so later balance changes need no date gates.
 
 | From the battle of | Flag | What changes |
 |---|---|---|
@@ -53,8 +53,8 @@ practice games always stamp all of them (`js/sim/plans.js`).
   items, upgrades and unspent gold from that seal, even if you reset the reopened draft. If the seal was from
   an earlier day, you keep all intervening payouts and rewards. A draft you never seal cannot replace a seal.
 - Your registered hero class and banner hold even if you miss the start of the war. If you miss a later day, the last sealed army
-  and targets carry over. If you have never sealed, the deadline uses your latest draft.
-  Wagers, bids, contracts, rituals, planned ultimates and orders to leave or betray an alliance last one battle.
+  and targets carry over, including any Rapier transfers and Santa items earned since the last seal. If you have never sealed, the deadline uses your latest draft.
+  Wagers, bids, contracts, rituals, planned ultimates and orders to betray an alliance last one battle.
 - Practice is a private sandbox against bots, with skill-tree heroes by default. Standings start at zero. Completed days set the next
   battle's ranks, targets, bounties and odds. Watch and Highlights use the original battle inputs, including after a reload.
   Fighting the same practice day again replaces that day's score. Only advancing to the next day pays the results.
@@ -232,9 +232,12 @@ practice games always stamp all of them (`js/sim/plans.js`).
 
 The simulator keeps fractional values throughout a hit (`deal` and `heal` in `js/sim/battle.js`, `basic` and `onDealt` in `js/sim/heroTrees.js`).
 
-1. **Calculate attack.** Use `base attack × (1 + 0.08 × (level − 1)) + flat item bonuses`. Whetstone adds 6.9.
-   Gauntlets of Power and Daedalus each add 13.8. Each distinct item counts once. Skills that use attack include these bonuses
-   at their own rate. For example, Shield Bash adds half the hero's attack and Ambush doubles the sum of its base damage and attack.
+1. **Calculate attack.** Use `base attack × (1 + 0.08 × (level − 1)) + flat item bonuses`. Whetstone adds 7.
+   Gauntlets of Power and Daedalus each add 14. Round each scaled attack bonus to the nearest integer before adding it.
+   Each distinct item counts once, so all three add 35. Planning and replays show the combined item bonus in green
+   alongside the hero’s or Captain’s base attack.
+   Skills that use attack include these bonuses at their own rate. For example, Shield Bash adds half the hero's attack
+   and Ambush doubles the sum of its base damage and attack.
 2. **Calculate the hit.** Divine Rapier adds 100 to each weapon hit before crits and defences. It adds nothing to ability formulas,
    damage over time or reflections. Crystalys gives basic attacks a 25% chance of a 1.8× critical hit. Daedalus replaces that
    roll with a 25% chance of 2.4×. If the Ranger's Focused Aim scores a crit, its 1.75× takes priority over the item crit.
@@ -304,10 +307,12 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
   fire or use a tower slot. Wooden walls have no towers and can be turned.
   Walls rebuild free each day. **Refund** returns all 35 gold during the
   planning phase when you build the wall. On later turns, **Sell** returns 17 gold (half the cost rounded down).
+  Tap the wall on the map or use **Base → Defences → Walls → Sell a wall**, even at zero gold or the wall limit.
+  If orders are sealed, choose **Draft** first and seal again after selling.
   Wall health depends on castle tier (Palisade 200, Timber 340, Stone 500) and walls (own and rival) can be selected in planning to inspect.
 - **Castles & Castle upgrades:** Base castle HP scales by tier: **Castle 500**, **Fortress 750**, **Citadel 1,000** (`BAL.castleHp`, `CASTLE_TIERS`). Castle towers deal **40 / 60 / 80** damage (base / Castle Arrow Slits / Castle Ballista) at **4.5 / 4.5 / 5.1** tiles range. Armoury **Castle HP** (Reinforced Keep / Castle Bastions) and **Castle Tower** (Castle Arrow Slits / Castle Ballista) upgrade your main castle keep (not placeable walls or towers).
 - **Towers**, up to 2 (Tower I and Tower II slots): Archer Tower Lv1 (540 HP, 30 dmg, 3.5 range, 150g) → Archer Tower Lv2 (690 HP, 50 dmg, 3.5 range, 100g, Fortress) →
-  one Lv3 tower (150g, Citadel): Archer Tower Lv3 (960 HP, 76 dmg, 3.5 range), Fire (840 HP, 56 dmg, 3.5 range, 4× vs engines), Bomb (840 HP, 76 dmg, 3.3 range), Magic (720 HP, 76 dmg, 3.5 range) or Sniper (660 HP, 162 dmg, 4.5 range). Each tower prioritizes the target types it counters best within range (Fire → siege engines, Bomb → clumps, Magic → heavy/light, Sniper → light/heroes, Archer → light). Upgrading a tower keeps it on its original tile.
+  one Lv3 tower (150g, Citadel): Archer Tower Lv3 (960 HP, 76 dmg, 3.5 range), Fire (840 HP, 56 dmg, 3.5 range, 4× vs engines), Bomb (840 HP, 76 dmg, 3.3 range), Magic (720 HP, 76 dmg, 3.5 range) or Sniper (660 HP, 162 dmg, 4.5 range). Each tower prioritizes the target types it counters best within range (Fire → siege engines, Bomb → clumps, Magic → heavy/light, Sniper → light/heroes, Archer → light). Each slot shows the tower's stats beside the picked upgrade's. Upgrading a tower keeps it on its original tile.
 - **Traps** deal doubled pure damage: Spike Pit 300, Blade Trap 180, Bomb Trap 200.
 - The top of the Defences tab counts what you own against each limit: traps out of 4, towers out of 2, walls out of 5.
 - From 19 Nov **walls block everyone**, including their owner's and allies' soldiers, who route round through the gaps.
@@ -324,17 +329,23 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
   crowns or bounties until the board has points, so none on day 1: they appear after day 1's battle.
 - **Army plan:** what the army does once the fight in front of it is over.
   - Conquest (default): their hero, then their army, then their castle, then the next lord.
-  - Hero hunt: hero to hero; soldiers only when they are in the way.
+  - Hero hunt follows the heroes on the target list. When one falls, the hunt moves on even if the castle survives.
   - Siege: castle to castle, stopping only for what blocks the way.
   - Army slayer: their soldiers first, then their hero, then their castle.
   - A tick box holds the central hill for the first 2 minutes.
 - **Army falls back when:** never, castle under attack (3+ enemies within 3 tiles), a siege engine within 5 tiles of
   the castle, the hero falls, or the hero falls back. The army goes home, fights what is there, and returns to its plan
   4 seconds after the danger has passed.
-- **Hero stance:** sets when the hero alone goes home to heal (aggressive 12%, skirmish 30%, cautious 45% health).
+- **Hero retreat:** a Steady hero can go home to heal below 30% health and a Wary hero below 45%. A Reckless hero never retreats to heal.
   Soldiers never retreat on their own. Mage and Archer heroes take a short step back when a melee fighter hits them.
 - **Combat groups:** what the hero, melee, ranged and healers go for first within their reach (Hero, Melee, and Ranged can also prioritise **Enemy castle**, locking onto the target castle within 5 tiles or weapon range + 1.5).
-- **Reach and order commitment:** melee fighters, heroes included, stop for an enemy within 2 tiles, ranged fighters within 3 (`ENGAGE_MELEE`, `ENGAGE_RANGED` in `js/sim/battle.js`). Anyone who is struck answers the attacker (up to 4 tiles) unless already swinging at an enemy in range (or swinging at a castle under a Siege plan or 1st-priority Enemy castle). Once a fighter is fighting its target army, it may pick any fighter of that army within 5 tiles (`ENGAGED_R`) by its combat group's priorities. Front armies stick tightly to their chosen target and Front plan: passing third-party lords only stop them within 1.5 tiles (`THIRD_PARTY_REACH`), Siege and non-hero Hero Hunt only stop within 1.2 tiles (`SIEGE_REACH`), Hold the Hill marches straight to the hill until arriving, and Front armies do not chase third-party runners or divert to passing non-target castles.
+- **Reach and order commitment:** melee fighters, heroes included, stop for an enemy within 2 tiles, ranged fighters within 3 (`ENGAGE_MELEE`, `ENGAGE_RANGED` in `js/sim/battle.js`). Anyone who is struck answers the attacker (up to 4 tiles) unless already swinging at an enemy in range (or swinging at a castle under a Siege plan or 1st-priority Enemy castle). Once a fighter is fighting its target army, it may pick any fighter of that army within 5 tiles (`ENGAGED_R`) by its combat group's priorities. Siege and Hero Hunt against soldiers only stop within 1.2 tiles (`SIEGE_REACH`).
+- **Passing armies.** While the Front has orders left, it can start a fight on the road if either side currently targets the other.
+  A later pick only counts once it becomes active. Role picks use the lord they resolve to now. After the list runs out, the
+  Front can fight anyone it meets while marching on its fallback target.
+  - This applies to weapons and aimed hero skills. Splash damage can still hit bystanders and provoke a response.
+  - Being hit or called to defend a nearby ally still draws a response. Guards, home defence, hill contests and sudden death
+    keep their usual rules. Siege engines threatening a friendly castle can still draw defenders.
 - From 19 Nov an enemy siege engine within 3 tiles of a castle becomes the first target of that castle's defenders.
 - Before 20 Nov: a "heading", up to 5 if-then battle commands, and per-soldier orders (escort, attack a lord). These
   only apply to replays of older battles.
@@ -354,28 +365,44 @@ Practice and real wars use these rules from the 26 Nov battle (`ZONE_V1_FROM` in
   castle) stays home and defends; the **Front** (the rest of the field) marches on the #1 target. There are no flanks, so every
   lord's Front has the same size and shape. The hero takes the job of the zone it stands in. The map tints each zone and labels
   it, and the Strategy tab counts what each zone holds and warns about an empty Front.
-- **Up to three targets, in order.** The Front marches on the first still standing and, when its castle falls, on to the next; after
-  them, the lord just above you on the board. The targets carry over to the next day (`pickReset` keeps them), but each day they
+- **Up to three targets, in order.** The Front advances when a target’s castle falls. Hero Hunt can advance earlier when
+  the hero falls. After the list, the usual fallback is the lord just above you on the board. The targets carry over to the next day (`pickReset` keeps them), but each day they
   must be confirmed before sealing: the Strategy tab says they were kept from yesterday with a Keep these targets button, and any
   change to them counts as confirming. The map draws the route to the first target, then fainter lines on to the second and third.
   Each rival on the target list (and rival castle sheet) shows compact scouting hints from yesterday's public battle and map position (e.g., **Razed you** / **Hit you**, yesterday's build such as **Siege**, **Fortress**, **Hero carry**, **Swarm**, or **Hill**, and **Neighbour** for direct flank neighbours).
-- **The Front's plan:** Assault (fights what it meets), Siege (slips past armies to the castle), Hero hunt (heroes first) or Hold
-  the hill (takes the hill and holds it until 3:00, then marches on the target). Front plans guide movement and target choice.
-  They grant no damage bonus against other plans.
+- **The Front’s plan** sets where fighters march between engagements. Combat priorities still apply within reach.
+  - **Assault** sends each fighter toward the current lord’s closest visible unit, hero or castle, measured in a straight
+    line. To avoid turning back and forth, the fighter keeps a valid march destination until another is more than half a
+    tile closer. Nearby combat and defence can still interrupt the march.
+  - **Hero Hunt** works through the list in order. Once a hero is dead or missing when their turn comes, the Front and later
+    waves move on, whoever got the kill. A respawn does not interrupt the next hunt. Stealth alone never completes a pick.
+    Once the list runs out, hunters prefer the fallback lord’s visible hero, then the nearest visible enemy hero.
+    Raiders and siege engines keep following the castle list. Forced betrayal targets still take precedence.
+  - **Siege** heads straight for the target castle, slipping past armies.
+  - **Hold the Hill** contests the centre until 3:00, then marches on the target.
+  These plans grant no damage bonus against other plans.
 - **Surround slow (pinning):** when 2 hostile melee fighters engage the same target in melee range, the target is slowed by 30%; when 3 or more engage it, the slow increases to 50% (shown as a dashed orange ring and "Pinned!" callout; it never roots or stuns).
-- **Army temper** (whole army, hero included): Reckless (+15% damage, 15% more damage taken, never falls back, aggressive hero),
+- **Army temper** (whole army, hero included): Reckless (+15% damage dealt and taken, neither the army nor the hero retreats),
   Steady (falls back when 3 enemies reach the castle) or Wary (10% less damage, 20% less taken, falls back when 2 enemies reach the
   castle, cautious hero).
 - **Waves have no zone choice:** every wave joins the Front and follows the army's targets, Front plan and combat priorities once it
   has cleared the castle area.
-- **On the march** ranged soldiers and clerics stay behind their zone's melee line until they are near the fight. Only the Front
-  marches in formation.
+- **On the march** ranged soldiers stay behind their zone's melee line until they are near the fight. Only the Front marches in formation.
+- **Clerics** follow the nearest available hero or non-Cleric soldier in their own Front or Guard. They can move up to help a wounded
+  member of that group within 5 tiles. They can heal other allies already in range without chasing them to another base.
 - **Routes follow the target:** a lord beside you (the nearest castle on your left or on your right, looking at the hill;
   `sideNeighbours`) is attacked straight along the flank, castle to castle. Any other lord is attacked through the Front: out along
   your own road to your gate (where the road leaves your base, just inside the small tree clumps between bases), on to the target
   castle's gate, then in along that castle's road (cutting straight across from gate to castle ran into the tree clumps)
   (`gateRoute`; `GATE_*`, `RING_GAP` in `js/config/orders.js`). The same goes for any fighter the army is walking to: one from a lord
   beside you is walked to straight.
+- **Tree cover and paving.** Five trunks form a shallow curve between neighbouring roads, one tile closer to the
+  castles than before. Trunks block movement and deployment. Tiled paths, posts and banners are scenery only.
+  The map draws objects by their footing, including the near and far sections of long wall spans.
+- **Alliance flags.** During planning, only alliances visible in Diplomacy get matching castle flags and one
+  roadside banner per castle. Roofs, personal shields and army colours stay individual. Solo lords use their own
+  flags. In battle the markings follow the starting alliances and disappear from a castle when it falls or its lord
+  loses the last pact. Rewinding to before the split restores the markings.
 - **Route lines:** while planning orders the map draws the Front's route to the #1 target: straight along the flank to a lord beside
   you, otherwise through the gates (or to the hill when holding it, ending in a ring). Later targets are drawn the same way, fainter. An empty Front (no soldiers, hero or waves) draws nothing; the Guard never does.
 - **Getting unstuck:** a soldier that has tried to walk for 2 seconds without getting anywhere takes a step to one side (the other side
@@ -476,7 +503,8 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   Shop, Tavern, Rank and Log have shortcuts. Tap your hero for Abilities, Items, Stats or Move, your castle for
   Upgrade, Base or Army, or a wall to sell it.
 - **Today** points to map placement, Deploy for reserves, Hero for skill points and the contract and target editors.
-  **Rehearse** on the map tests a draft against previously known rivals before sealing.
+  **Rehearse** on the map tests a draft against previously known rivals before sealing. Rival inventories reflect
+  Rapier transfers and Santa gifts from the published battle. An ally’s shared plan can supply newer equipment.
 - **Seal Orders** opens a review of targets, formation, ultimate and weekly ritual. A missing hero,
   invalid formation or unconfirmed or protected targets block sealing. Reserve soldiers, unplaced defences,
   unused points and an unchosen contract are reminders. Open the relevant editor and use Back to return to review,
@@ -504,8 +532,15 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   - **Betting:** Wager in 25g steps (no cap beyond available gold) on **Day Winner** and/or **First Knocked Out** (cannot bet on yourself to be knocked out first). Odds are 2.5× on Day 1; from Day 2 onward, the top 3 favourites pay `1.4×`, `1.5×`, and `1.6×`, 4th pays `2.0×`, and underdogs scale up to `6.0×`. All wagers are revealed publicly on the pre-battle replay screen, and winning payouts settle at the end of the battle.
   - **Mercenaries:** Before Day 4 the tavern has no mercenaries in town yet; from Day 4 onward, mercenaries stay at the tavern for **ascending proxy auctions** (min bids at 25%, all mercs +300 HP). Players reserve their max bid upfront; the pre-battle auction raises in passes (25g steps) until bidders drop out, and the winner pays `min(maxBid, secondHighest + 25)` (or the minimum if uncontested), with the unused balance returned. On equal max bids, the mercenaries side with the highest-ranked lord ("I fight with the strongest!").
 
-- Watch replay and Highlights: the battle is fought again on the phone, which takes about a second, so it is done in the background while the
-  report is on screen and kept for the button. If it is not ready, a "Preparing the battle…" note appears at once while it runs.
+- **Watch and Highlights** rebuild the battle on your device from the original orders and battlefield.
+  Each new friends-war battle saves a short reference to the exact battle engine the server used.
+  Battles across all wars share one copy of each engine. Your device loads it when needed and can reuse
+  its cached copy, including when you watch the previous war. The first four battles of the war that
+  began on 17 December 2026 also have verified snapshots, including Day 1’s corrected sudden-death places.
+- The game can prepare a replay while you read the report. If it is still loading when you tap Watch
+  or Highlights, you'll see “Preparing the battle…”. Before playback, the game checks the outcome against
+  the server's saved result. If it can't load the engine or verify the outcome, it shows a message and
+  skips playback. Watching a replay never changes the score.
 
 - Share the day (battle report, under Watch and Highlights; `js/ui/share.js`): builds a 1080 × 1350 picture and a few lines of text
   from the saved battle: the day's winner (or the allies who won together) with their hero, the biggest upset (a lord who came into the
@@ -513,14 +548,15 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   war's standings with each lord's move since the day before (the sharer's row is highlighted). It opens the phone's share sheet; where
   that isn't available it saves the picture and copies the text.
 
-- Pre-battle screen ("The houses gather"): a line says whether you have allies; then each alliance is a coloured side with a header
+- Pre-battle screen ("The houses gather"): a line says whether you have allies. A departing lord’s name and hero move from yesterday’s allies to tonight’s allies or a solo slot. Reduced motion shows the same change without animation. Private pacts that ended before battle stay hidden. Then each alliance is a coloured side with a header
   ("Alliance of the Wolf", "Alliance of the Eagle", etc. matching its animal crest, lord count, new today / held from yesterday / grew today), separated by VS, then the lone lords
   ("Lone wolf" when exactly one stands alone). Lords sit two to a row in same-size tiles: banner, name, class and level, and the hero;
   a lord who wins a mercenary band at the auction sees its lead sprite march over from the auction panel
   and stay as a small icon on the corner of their hero. Team colours come from `allianceGroups` in `js/replay/flow.js`.
 - In the replay, allied castles sit together in the side strip, outlined in the team colour (no lines across the map).
 - In rehearsals and replays, the map health bars and the selected unit panel use the current and maximum health at
-  the displayed moment. Castles start at full health. Lone Wolf scales both values together when its bonus changes.
+  the displayed moment. The selected hero's Rapier icon follows pickups, drops and rewinds. A pickup into a full pack
+  shows the sword alongside all six active items until the sale at settlement. Castles start at full health. Lone Wolf scales both values together when its bonus changes.
 - Alliance flags (`js/render/crests.js`, `js/render/map.js`): each alliance flies a coloured flag using its pre-battle team colour (`TEAM_COLS`) with a white animal symbol (wolf, eagle, lion, bear, stag or boar) on allied castles, territory boundary flags, allied heroes, council cards, and the muster screen. When a lord's last pact ends (a betrayal, or the last alliance splitting), the flag tears in two and falls away over 1.7 seconds. Yellow reinforcement wave bars are also shown above your castle during planning.
 
 - Once registration closes, a screen shows every lord in the war and the hero they brought, before day 1 planning.
@@ -563,6 +599,10 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - In a friends war, the report of a battle this device hasn't shown yet opens first when you next plan, with Watch and
   Highlights for the replay. Every other pop-up (gift, invitations, tips, What's new, the mercenary camp) waits until it is
   closed, and if the result lands while the camp, the seal screen or Orders is open, the report takes its place.
+- Rival profiles, scouting hints and reports use the hero’s level and inventory at the end of the reported battle.
+  Rapier transfers settle before Santa gifts. A pickup can sell the oldest item in a full pack, and losing a Rapier can
+  free a slot for a gift. Net worth uses those final items. Army details describe the troops deployed.
+  Replays start from the original orders. The next day’s purchases stay private.
 - A card per lord: medal, colour, hero sprite, name, points, and chips for heroes killed / deaths / assists, soldiers
   killed, castles taken, damage dealt, levels and gold. Build opens their skills and items; tapping a lord shows net worth and damage to heroes, soldiers and castles, then skills, items, upgrades and army. Deaths, assists and damage are recorded from 20 Nov. An assist is damaging an enemy hero in the
   10 seconds (`ASSIST_SECS`) before another lord kills it.
@@ -572,10 +612,10 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - **Real-time 3-seat Alliance Houses:** Alliance proposals, approvals, declines, and withdrawals happen live during each day's planning window (including Day 1) so no player wastes a turn waiting on an unanswered invite. An alliance holds at most 3 lords (`BLOC_MAX`) and there must always be at least two opposing sides.
   - A solo lord or 2-lord alliance can have at most 1 open outgoing proposal at a time (with an optional gold dowry paid at tonight's battle only if accepted).
   - Adding a 3rd lord to a 2-lord alliance works as one House proposal: either existing member proposes once, their ally approves first, and only then is the invite delivered to the 3rd lord. Private same-day alliances remain anonymous: an invited lord already in a private same-day alliance still receives the invite and may either decline or accept and switch alliances before battle (notifying their former partner right away).
-  - Once everyone in the proposal approves, the alliance locks in immediately for tonight's battle ("Starting tonight"), automatically shields those allies from your Target list, and auto-expires any conflicting open proposals so other lords are freed up right away.
+  - Once everyone in the proposal approves, the alliance takes effect immediately for tonight's battle ("Starting tonight"), automatically shields those allies from your Target list, and auto-expires any conflicting open proposals so other lords are freed up right away.
   - Bot lords answer live proposals immediately using their deterministic terms.
-- **Private vs Public alliance visibility (War Lobby setting):** Before the war starts, hosts choose in **Host controls → War setup** whether newly formed alliances are **Private** (default — only the alliance's members see it until tonight's battle reveal) or **Public** (all lords in the war see newly formed alliances live in War Alliances and receive push notifications so they can counter-ally before battle). Betrayals and disbands always remain secret in sealed orders until battle.
-- **Alliance Notice Board & Shared Battle Plans:** Allied lords have a private **Board** tab inside Alliances where they can post short coordination notices and voluntarily share a sanitized snapshot of their current battle plan (army, hero build, orders — with betrayals, disbands, bids, and tavern bets stripped). Teammates automatically load shared plans into their **Rehearse** simulations (with an on/off toggle) so allies can test coordinated pushes together without breaking fog of war.
+- **Private vs Public alliance visibility (War Lobby setting):** Before the war starts, hosts choose in **Host controls → War setup** whether newly formed alliances are **Private** (default — only the alliance's members see it until tonight's battle reveal) or **Public** (all lords in the war see newly formed alliances live in War Alliances and receive push notifications so they can counter-ally before battle). Departures from yesterday’s public lineup are visible immediately. Sealed betrayals remain private. A lord can choose to share the intended target with one ally through a private invitation.
+- **Alliance Notice Board & Shared Battle Plans:** Allied lords have a private **Board** tab inside Alliances where they can post short coordination notices and voluntarily share a sanitized snapshot of their current battle plan (army, hero build, orders — with allied targets, betrayals, bids and tavern bets stripped on the server). Teammates automatically load shared plans into their **Rehearse** simulations (with an on/off toggle) so allies can test coordinated pushes together without breaking fog of war.
 - Pacts carry over until disbanded or betrayed. Every member of an alliance is allied to every other member (`allyV2`, `js/sim/alliances.js`).
 - Final-day alliances (from 23 Nov, `finV2`): day 7 pacts no longer end at dawn. They hold into the battle, and the moment one alliance
   is all that is left standing (or all that is left in sudden death) its pacts break: a banner, "The last alliance breaks", announces it,
@@ -587,19 +627,30 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   still standing
   (`LONE_WOLF_STEP`). It is checked every second of the battle, so it ends the moment a second lord stands alone (a pact
   broken by a betrayal or a fallen castle) or the lone wolf is in a pact, and the extra health goes with it.
-- Leaving an alliance takes effect after tonight’s battle. The leaving lord parts with all members. The others stay allied.
-  Each agreed dowry is paid once, even when the original pair invites a third member.
+- **Leave alliance** takes effect immediately during planning, even after sealing. You can make or join another alliance before the same lock.
+  Former allies get an in-game notice and, if enabled, a push alert. The other two members of a trio stay allied. Former allies lose access to each other’s board posts and shared rehearsal plans.
+  Proposals involving the departing lord expire. Only agreements still in force at lock pay their dowry, once per agreement. A new pact does not restore old dowries or sealed betrayals.
 - A fallen castle stops counting for Lone Wolf. Its surviving troops remain friendly until their pact breaks. The last
   alliance split ends friendships in both directions, including with fallen allies. Surviving attackers still earn castle
   gold, kill credit and progress towards contracts even though their lord can no longer win.
-- **Passing-army aggro:** If two hostile armies pass each other and neither lord is on the other's initial Target list, they ignore each other while any primary targets remain alive — unless one is attacking the other's allies. Once a lord's primary targets are all destroyed, they clash with any army they meet; and if one army attacks the other, both armies grow into a fight.
+- **Passing-army aggro:** If two hostile armies pass each other and neither lord is on the other's initial Target list, they ignore and skirt around each other while any primary targets remain alive — unless one is attacking the other's allies. Once a lord's primary targets are all destroyed, they clash with any army they meet; and if one army attacks the other, both armies grow into a fight.
 - **Divine Rapier:** Drops on death and is lost if unclaimed at battle end (a hero who dies holding a dropped Rapier never gains it). If Santa on the Hill is not currently holding a Rapier, he claims an unclaimed dropped Rapier at battle end. Santa's random gift drop never awards a Divine Rapier.
 - A pact can be disbanded cleanly or betrayed **10–15 seconds into the battle** (no activation conditions or time-slot dropdowns). Target orders are overridden until all betrayed allies are defeated.
   - **Betray Base** (1 or both allies): After the 10–15s opening beat, your Front units escort your hero right up next to the allied keep without drawing third-party aggro. If an enemy intercepts an escort unit or hero, that escort unit peels off laterally as a decoy so the hero and remaining army continue unimpeded. Your hero plants the bomb (exact 50% castle max HP pure damage, bypassing castle armour) with the escort right beside the keep ready to finish it off. With two allies set to Betray Base, the hero plants silently at the first keep, travels to the second keep, and activates both bombs together (if the second keep falls or the traitor hero dies en route, the planted bomb triggers immediately with a dying-hand detonator showcase).
   - **Betray Hero** (1 ally only — locks out betraying a second ally): Uses the same stealth escort approach (starting 10–15s in) to slip behind the allied hero, deals **50% of their max HP as pure betrayal damage**, and overrides target priority to focus the betrayed hero first and then their castle.
+  - **Private support in a trio:** When selecting a single returning ally for Betray Base or Betray Hero, the attacker can invite
+    the third member to stay allied. Only those two see the invitation, even in public wars. A new third member can support
+    a betrayal but cannot be its target. Bots accept immediately. People can accept or ignore without changing sealed orders.
+    Ignore hides the invitation only for the recipient. The sender still sees it as pending and gets a reply only on acceptance.
+    Either participant can withdraw an agreement before lock. A departure expires it, even if the trio reforms.
+  - The invitation only applies if accepted and the sealed betrayal matches that one target. A different target, choosing both,
+    or a sealed betrayal against the inviter by the supporter voids support. Until the strike, the trio fights together.
+    When it lands, the target loses both links and the other two stay allied into the next day, subject to the final-day rules.
+    Support alone grants no attack, points, spoils, feud or Traitor badge. If both independently plan to betray the same
+    target, the first reveal keeps them together and ends both links to the target. Without acceptance, normal betrayal rules apply.
   - **Custom betrayal taunt & cinematic:** While setting a betrayal you can enter a custom betrayal taunt tailored to that target (defaults to `"Omae wa mou shindeiru"`). On betrayal, the replay pauses at **default zoom level**, shows the primary traitor hero first for **2 seconds** so the audience can take in the scene, then shows their taunt speech bubble, plays the behind-the-back red slash cut or detonator (or dying-hand remote) animation, displays the betrayal banner, pans to each bombed base exploding (for base betrayals), and resumes the sim.
   - **Post-betrayal focus:** Once a betrayal occurs, all non-Guard units prioritise the betrayed Castle (Base betrayal) or betrayed Hero then Castle (Hero betrayal), ignoring home fallback even if your own castle is attacked until your betrayal targets fall.
-  - **Rewards, cast-out & Traitor badge:** Each executed betrayal awards `+2` points plus `+1` per consecutive prior day allied together (computed server-side via `wPactAge`) plus 25% of each victim's battle spoils. Once revealed, the traitor is cast out of the alliance while any remaining two allies stay allied (allowing a secondary betrayal); a cast-out traitor cannot be betrayed unless a bomb was already planted at their base. In post-match stats, betrayers are branded with a crimson **TRAITOR** badge for the rest of the war (like King and Bronson), and betrayers and victims can never share an alliance again in that war.
+  - **Rewards, cast-out & Traitor badge:** Each executed betrayal awards `+2` points plus `+1` per consecutive prior day allied together (computed server-side via `wPactAge`) plus 25% of each victim's battle spoils. Without private support, the revealed traitor is cast out of the alliance while any remaining two allies stay allied (allowing a secondary betrayal); a cast-out traitor cannot be betrayed unless a bomb was already planted at their base. In post-match stats, betrayers are branded with a crimson **TRAITOR** badge for the rest of the war (like King and Bronson), and betrayers and victims can never share an alliance again in that war.
 - Bots in friends wars (from 20 Nov, `wBotDiplomacy` in `js/net/world.js`): each day a bot has a 30% chance to invite a
   lord with a small dowry; it accepts invitations that pay its price (anything if it is in the bottom half of the board);
   a bot in the bottom half plans to betray about 1 pact in 5. Practice bots follow their own script (`js/sim/bots.js`).

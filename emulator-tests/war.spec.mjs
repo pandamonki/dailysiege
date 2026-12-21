@@ -4,6 +4,7 @@
 // the lords replays every battle and must arrive at the server's result hash.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { loadSim, WORLD_FILES } from "../tools/load-sim.mjs";
 
@@ -18,6 +19,7 @@ let pw; try { pw = createRequire(import.meta.url)("playwright"); } catch { pw = 
 const sim = loadSim({ extraFiles: [...WORLD_FILES, "js/dev/goldenCases.js"] });
 const { addDays, lockInstant } = { addDays: sim.get("addDays"), lockInstant: sim.get("lockInstant") };
 const GAME = "wargame0000000000001", LORDS = 12, SEATS = 10, uids = [...Array(LORDS)].map((_, i) => "bot" + String(i + 1).padStart(2, "0"));
+const HOSTING = "http://127.0.0.1:5000";
 const today = new Date().toISOString().slice(0, 10), D1 = addDays(today, -6), days = [...Array(7)].map((_, i) => addDays(D1, i)); // day 7 is today; every lock (00:00 UTC) is behind us
 let app, db, browser;
 const cfg = { tz: "UTC", lockHour: 0, lobby: true, lobbyEnds: Date.parse(addDays(D1, -1) + "T12:00:00Z"), startDate: D1, createdAt: 1, host: uids[0], war: 1, inviteCode: "war-invite-code", maxPlayers: SEATS };
@@ -35,7 +37,7 @@ function ordersFor(dayIndex, seat) {
   if (dayIndex >= 3 && rnd() < .6) { const ids = Object.keys(sim.get("MERCS")), m = ids[Math.floor(rnd() * ids.length)]; bids[m] = { gold: sim.get("MERCS")[m].min + 10 * seat, day }; }
   return JSON.parse(JSON.stringify({ cls: ["warrior", "mage", "archer", "shaman", "rogue"][seat % 5], ranks: g.ranks, picks: g.picks, triggers: g.triggers, gear: g.gear, defences: g.defences, stance: g.stance, prio: g.prio, rules: g.rules,
     pieces: g.pieces.filter(pc => !pc.merc), items: g.items, castleTier: g.castleTier, banner: { pat: "solid", c1: sim.get("SEAT_COLORS")[seat], c2: "#ecdcb4", em: "none" }, targets: others.filter(() => rnd() < .7), tmode: g.tmode, heading: g.heading,
-    offers, replies: Object.fromEntries(others.map(o => [o, rnd() < .6 ? "accept" : "refuse"])), terms: {}, bids, breaks: [], pbetray: rnd() < .3 ? { [others[0]]: sim.get("BETRAY_WHEN")[1] } : {}, blessing: g.blessing, ultArm: g.ultArm, formation: g.formation,
+    offers, replies: Object.fromEntries(others.map(o => [o, rnd() < .6 ? "accept" : "refuse"])), terms: {}, bids, pbetray: rnd() < .3 ? { [others[0]]: "base" } : {}, blessing: g.blessing, ultArm: g.ultArm, formation: g.formation,
     sealed: true, war: 1 }));
 }
 async function seedOrders(dayIndex) { // lords 3 and 6 skip some days (their last sealed orders carry forward); lord 8 never seals at all
@@ -139,6 +141,16 @@ test("every battle is saved with results for the ten seated lords, in war order"
   console.log("battle record sizes (bytes):", days.map(d => JSON.stringify(battles[d]).length).join(", "));
 });
 
+test("all seven battles reference the same hosted engine and its contents match the ID", async () => {
+  const ids = new Set(Object.values(battles).map(b => b.engineId));
+  assert.equal(ids.size, 1);
+  const [id] = ids;
+  assert.match(id, /^[0-9a-f]{64}$/);
+  const worker = await fetch(`${HOSTING}/assets/replays/${id}.js`);
+  assert.equal(worker.status, 200);
+  assert.equal(createHash("sha256").update(new Uint8Array(await worker.arrayBuffer())).digest("hex"), id);
+});
+
 test("the game's rules held across the war", () => {
   // carry-forward: lord 3 sealed nothing on day 2, so day 1's orders are fought again
   const seat = (day, u) => battles[day].inputs.plans.find(p => p.pid === u);
@@ -175,14 +187,28 @@ test("replaying each battle from its saved orders gives the server's result (Nod
 test("a browser signed in as one of the lords replays all seven battles to the server's result", async () => {
   browser = await pw.chromium.launch();
   const p = await (await browser.newContext()).newPage(), errors = []; p.on("pageerror", e => errors.push(String(e)));
-  await p.goto("http://127.0.0.1:5000/?emulator=1");
+  await p.goto(HOSTING + "/?emulator=1");
   await p.waitForFunction(() => window.DS && DS.available === true, null, { timeout: 30000 });
   const token = await getAuth(app).createCustomToken(uids[1]);
   await p.evaluate(t => firebase.auth().signInWithCustomToken(t), token);
   // the war is over, so its battles are the last war's (LIVE.prevWar); replays read them as the war they were fought in
   await p.waitForFunction(() => LIVE.uid && LIVE.playersLoaded && LIVE.prevWar && Object.keys(LIVE.prevWar.battles).length === 7, null, { timeout: 30000 });
-  const got = await p.evaluate(() => { const keep = LIVE.battles; LIVE.battles = LIVE.prevWar.battles; try { return Object.keys(LIVE.battles).sort().map(day => { const sv = savedBattle(day), res = runBattle(sv.plans, daySeed(day), { ...sv, finalDay: sv.final, fast: false });
-    return { day, same: battleHash(res) === LIVE.battles[day].resultHash, winner: res.results[0].pid === LIVE.battles[day].results[0].pid }; }); } finally { LIVE.battles = keep; } });
+  const got = await p.evaluate(async () => {
+    const wasViewing = !!WAR_VIEW, pageEngine = window.runBattle, rows = [];
+    viewPrevWar(true);
+    // A newer app can have different rules. Every replay must use the saved engine.
+    window.runBattle = () => { throw new Error("Replay used the page's battle engine"); };
+    try {
+      for (const day of Object.keys(LIVE.battles).sort()) {
+        const b = LIVE.battles[day], { res, hash } = await prepareLiveBattle(day);
+        rows.push({ day, same: hash === b.resultHash && battleHash(res) === b.resultHash, winner: res.results[0].pid === b.results[0].pid });
+      }
+      return rows;
+    } finally {
+      window.runBattle = pageEngine;
+      if (!wasViewing) viewPrevWar(false);
+    }
+  });
   assert.deepEqual(got, days.map(day => ({ day, same: true, winner: true })));
   const checks = await p.evaluate(() => {
     const pw = LIVE.prevWar, keep = LIVE.battles;
@@ -232,6 +258,16 @@ test("a second war fights and saves its own battles even on dates the first war 
   assert.equal(out[0] && out[0].fought, true, "war 2's first battle is fought");
   const mine = await gameRef().collection("battles").doc(days[0] + "~w2").get();
   assert.ok(mine.exists && mine.data().war === 2, "and saved as war 2's, beside the first war's");
+  assert.equal(mine.data().engineId, war1.engineId, "the same engine is reused across wars");
   assert.equal((await gameRef().collection("battles").doc(days[0]).get()).data().resultHash, war1.resultHash, "the first war's battle is untouched");
   const g = (await gameRef().get()).data(); assert.ok(g.roster && g.roster.war === 2, "the second war's lords are locked");
+});
+
+test("recovering a missed day pins the engine that fought it", async () => {
+  // Move war 2 to Day 3 with no Day 2 result. War 1's result for that date still exists.
+  await gameRef().update({ planDay: days[2] });
+  const recovered = await resolve.fightMissing(db, GAME);
+  assert.deepEqual(recovered.days.map(d => d.day), [days[1]]);
+  const saved = await gameRef().collection("battles").doc(days[1] + "~w2").get();
+  assert.equal(saved.get("engineId"), battles[days[0]].engineId);
 });

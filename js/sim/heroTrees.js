@@ -128,7 +128,7 @@ function makeTreeKit(X) {
         if (lowC && !prev) { txt(e, "Last Stand!", "#e0443a"); ev({ ty: "spell", sp: "shaman_a3", x: e.x, y: e.y - .2, r: 1.4 }); X.abRec(e, "Last Stand Offering").casts++; }
         if (lowC) as += V(e, 2, 3, 1) / 100;
       }
-      if (rk(e, 1, 0) && now >= e.nextTotem && foes(e, e.x, e.y, 5).length) { plantTotem(e); e.nextTotem = now + 10; }
+      if (rk(e, 1, 0) && now >= e.nextTotem && fighters(e, e.x, e.y, 5).length) { plantTotem(e); e.nextTotem = now + 10; }
       if (rk(e, 1, 3) && X.tickN(40)) { const up = totems.some(o => o.owner === e && o.gt && !o.dead); if (up) { const v = V(e, 1, 3, 0) / 100; friendsNear(e.pid, e.x, e.y, 4).filter(o => o.pid === e.pid && soldier(o)).forEach(o => setFx(o, "asbuf", 4, v)); } }
     }
     e.v3as = as; e.v3ms = ms;
@@ -347,8 +347,10 @@ function makeTreeKit(X) {
   function dropTrap(e, x, y, rank) { const tr = { pid: e.pid, type: "spike", ranger: true, rank, x, y, used: false, t0: T(), until: T() + 8 }; Object.defineProperty(tr, "owner", { value: e, enumerable: false }); traps.push(tr); } // the owner stays out of the saved result (it points at the whole battle)
   // ======================================================================== the skills ========================================================================
   const FN = {};
-  const nearest = (e, r) => minBy(foes(e, e.x, e.y, r), o => d(o, e));
-  const fighters = (e, x, y, r) => foes(e, x, y, r).filter(o => o.kind !== "castle"); // enemies a skill can be aimed at (castles are handled by forts)
+  // Choose skill targets by the same orders as weapon attacks. Splash and
+  // ongoing zones still hit bystanders, who can then retaliate.
+  const fighters = (e, x, y, r) => foes(e, x, y, r).filter(o => X.canEngage(e, o));
+  const nearest = (e, r) => minBy(fighters(e, e.x, e.y, r), o => d(o, e));
   // free casting (27 Nov): skills cast whenever they are ready and something is in reach. Ultimates still wait for a moment that
   // matters: an enemy hero within their reach, sudden death with any enemy in reach, or ULT_CROWD+ enemies in reach.
   // area spells are worth a cast on 2+ enemies or on a hero (28 Nov), as a player would use them
@@ -389,7 +391,7 @@ function makeTreeKit(X) {
   // the point near the caster where the most enemies stand, within `range` of the caster; each candidate is an enemy's position
   function densest(e, range, rad, need) {
     let best = null, bn = need - 1;
-    foes(e, e.x, e.y, range + rad).forEach(o => { if (d(o, e) > range) return; const n = foes(e, o.x, o.y, rad).length; if (n > bn) { best = o; bn = n; } });
+    fighters(e, e.x, e.y, range + rad).forEach(o => { if (d(o, e) > range) return; const n = foes(e, o.x, o.y, rad).length; if (n > bn) { best = o; bn = n; } });
     return best ? { x: best.x, y: best.y, n: bn, o: best } : null;
   }
   // ---- Warrior ----
@@ -466,7 +468,7 @@ function makeTreeKit(X) {
   FN["shaman.1.1"] = (e, r) => {
     if (!fighters(e, e.x, e.y, 2).length) return false;
     const n = ext([2, 3, 3], r), dur = V(e, 1, 1, 1);
-    foes(e, e.x, e.y, 2).sort((a, b) => d(a, e) - d(b, e) || a.id - b.id).slice(0, n).forEach(o => { cc(o, "root", dur); aoe(o.x, o.y, .6, "#8a5a2b", .6); }); return true;
+    fighters(e, e.x, e.y, 2).sort((a, b) => d(a, e) - d(b, e) || a.id - b.id).slice(0, n).forEach(o => { cc(o, "root", dur); aoe(o.x, o.y, .6, "#8a5a2b", .6); }); return true;
   };
   FN["shaman.1.5"] = e => { // Totem of the Titan: min 3 allies in combat taking damage, or fallback
     const al = liveAllies(e, 3), near = fighters(e, e.x, e.y, 3.5);
@@ -476,11 +478,11 @@ function makeTreeKit(X) {
     o.hp = o.maxhp; o.hx = o.x; o.hy = o.y; o.born = T(); relics.push(o); totems.push(o); return { x: o.x, y: o.y };
   };
   FN["shaman.2.1"] = (e, r) => {
-    const ns = foes(e, e.x, e.y, 2).sort((a, b) => d(a, e) - d(b, e) || a.id - b.id).slice(0, 3); if (!ns.length) return false;
+    const ns = fighters(e, e.x, e.y, 2).sort((a, b) => d(a, e) - d(b, e) || a.id - b.id).slice(0, 3); if (!ns.length) return false;
     let tot = 0; ns.forEach(o => { shot(o, e, "#c9a0ff", 2); tot += deal(e, o, V(e, 2, 1, 0) + e.atk * .5, { aoe: 1, big: 1 }); }); addShield(e, tot, 6); return true;
   };
   FN["shaman.2.2"] = (e, r) => {
-    const h = foes(e, e.x, e.y, 3).find(o => o.kind === "champ" && !fxv(o, "weaken")); if (!h) return false;
+    const h = fighters(e, e.x, e.y, 3).find(o => o.kind === "champ" && !fxv(o, "weaken")); if (!h) return false;
     setFx(h, "weaken", V(e, 2, 2, 0)); return { x: h.x, y: h.y };
   };
   FN["shaman.2.5"] = e => { // Spirit Wolves: summon early in a real clash (within 3.5 tiles) or when hurt in combat
@@ -615,7 +617,7 @@ function makeTreeKit(X) {
     const t = minBy(fighters(e, e.x, e.y, 2.5), o => d(o, e)); if (!t) return false;
     dropTrap(e, t.x, t.y, r); return { x: t.x, y: t.y };
   };
-  FN["archer.1.2"] = (e, r) => { const h = foes(e, e.x, e.y, 2).find(o => o.kind === "champ"); if (!h) return false; shot(e, h, "#c9a46a", 2); setFx(h, "root", V(e, 1, 2, 0)); txt(h, "Netted", "#e8cf9a"); return { x: h.x, y: h.y }; };
+  FN["archer.1.2"] = (e, r) => { const h = fighters(e, e.x, e.y, 2).find(o => o.kind === "champ"); if (!h) return false; shot(e, h, "#c9a46a", 2); setFx(h, "root", V(e, 1, 2, 0)); txt(h, "Netted", "#e8cf9a"); return { x: h.x, y: h.y }; };
   FN["archer.1.5"] = e => { // Barricade & Minefield: drop walls + 3 traps as melee/hero closes within 3.5 tiles
     const near = fighters(e, e.x, e.y, 3.5), melee = near.filter(o => (o.range || 1.1) < 1.5);
     const ideal = melee.length >= 2 || near.some(o => o.kind === "champ") || fighters(e, e.x, e.y, 4.5).length >= 4;
@@ -629,7 +631,7 @@ function makeTreeKit(X) {
     const rank = Math.max(1, rk(e, 1, 1)); [-1, 0, 1].forEach(s => dropTrap(e, e.x + ux * 3.3 + px * s * 1.1, e.y + uy * 3.3 + py * s * 1.1, rank)); return true;
   };
   FN["archer.2.1"] = (e, r) => {
-    const h = foes(e, e.x, e.y, 2).find(o => o.kind === "champ"); if (!h) return false;
+    const h = fighters(e, e.x, e.y, 2).find(o => o.kind === "champ"); if (!h) return false;
     const dmg = (V(e, 2, 1, 0) + e.atk * 2) * 1.5, cdTot = cdOf(e, 2, 1), key = "2.1"; setFx(e, "aim", 1.2);
     ev({ ty: "warn", x: h.x, y: h.y, r: .8, c: "#e6e6c8", dur: 1.2 });
     pending.push({ ab: "Headshot", at: +(T() + 1.2).toFixed(2), fn: () => {
@@ -640,7 +642,7 @@ function makeTreeKit(X) {
   };
   FN["archer.2.5"] = e => { // Dragon-Slayer Shot: long-range execute (up to 8 tiles), triggering from 55% HP on target/bounty hero (50% on others)
     const goal = X.goalPid ? X.goalPid(e) : null;
-    const hs = foes(e, e.x, e.y, 8).filter(o => o.kind === "champ"); if (!hs.length) return false;
+    const hs = fighters(e, e.x, e.y, 8).filter(o => o.kind === "champ"); if (!hs.length) return false;
     const prio = o => (o.pid === goal || X.isBounty(o.pid));
     const ready = hs.filter(o => (prio(o) && o.hp / o.maxhp <= .55) || o.hp / o.maxhp <= .5 || X.sd() || e.hp / e.maxhp <= .35);
     if (!ready.length) return false;
@@ -655,7 +657,7 @@ function makeTreeKit(X) {
   };
   // ---- base skills: one per class, whichever branch you grow (bi 3). Small and quick: the branches decide what the hero is for. ----
   FN["warrior.3.0"] = e => { // Ground Slam: a shockwave in a line toward the nearest enemy
-    const rg = 2, fs = foes(e, e.x, e.y, rg + .5).filter(o => o.kind !== "castle");
+    const rg = 2, fs = fighters(e, e.x, e.y, rg + .5).filter(o => o.kind !== "castle");
     const line = o => { const L = d(o, e) || 1, ux = (o.x - e.x) / L, uy = (o.y - e.y) / L; return { ux, uy, hit: fs.filter(q => { const px = q.x - e.x, py = q.y - e.y, pr = px * ux + py * uy; return pr > 0 && pr <= rg + .4 && Math.abs(px * uy - py * ux) <= .8; }) }; };
     let best = null; fs.forEach(o => { if (d(o, e) > rg) return; const l = line(o), sc = l.hit.length * 10 + (o.kind === "champ" ? 5 : 0) - d(o, e) / 10; if (!best || sc > best.sc) best = { o, l, sc }; });
     if (!best || !worth(best.l.hit)) return false;
@@ -666,7 +668,7 @@ function makeTreeKit(X) {
   FN["rogue.3.0"] = e => { // Flicker Strike
     // Flicker also sets the next weapon target. It must respect an active Taunting Shout.
     const pool = e.tauntBy ? [e.tauntBy] : ents;
-    const c = pool.filter(o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && !siege(o) && hostile(e.pid, o.pid) && X.fighting(o.pid) && X.vis(o, e) && d(o, e) <= FLICKER_R);
+    const c = pool.filter(o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && !siege(o) && hostile(e.pid, o.pid) && X.fighting(o.pid) && X.vis(o, e) && d(o, e) <= FLICKER_R && (e.tauntBy || X.canEngage(e, o)));
     const hs = c.filter(o => o.kind === "champ"), bl = c.filter(backline), t = minBy(hs.length ? hs : bl.length ? bl : c, o => d(o, e)); if (!t) return false;
     const L = d(e, t) || 1, nx = t.x + (t.x - e.x) / L * .5, ny = t.y + (t.y - e.y) / L * .5;
     if (e.order === "guard" && P[e.pid].castle && !P[e.pid].castle.dead && hyp(nx - P[e.pid].castle.x, ny - P[e.pid].castle.y) > GUARD_LEASH) return false;
@@ -714,7 +716,7 @@ function makeTreeKit(X) {
     return { x: first.x, y: first.y };
   };
   FN["archer.3.0"] = e => { // Piercing Shot
-    const rg = 2, fs = foes(e, e.x, e.y, rg).filter(o => o.kind !== "castle");
+    const rg = 2, fs = fighters(e, e.x, e.y, rg).filter(o => o.kind !== "castle");
     const line = o => { const L = d(o, e) || 1, ux = (o.x - e.x) / L, uy = (o.y - e.y) / L; return { ux, uy, hit: fs.filter(q => { const px = q.x - e.x, py = q.y - e.y, pr = px * ux + py * uy; return pr > 0 && pr <= rg + .3 && Math.abs(px * uy - py * ux) <= .6; }) }; };
     let best = null; fs.forEach(o => { const l = line(o), sc = l.hit.length * 10 + (o.kind === "champ" ? 5 : 0) - d(o, e) / 10; if (!best || sc > best.sc) best = { o, l, sc }; });
     if (!best || !worth(best.l.hit)) return false;

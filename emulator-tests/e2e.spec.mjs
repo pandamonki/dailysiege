@@ -42,7 +42,14 @@ const sealedBuilds = new Map();
 // The host's phone is in a time zone where it is mid-morning right now, whatever the real time is. The game runs on
 // the host's zone, so the test can let a lock pass "for real" by moving the battle time to earlier this morning.
 const off = ((10 - new Date().getUTCHours() + 36) % 24) - 12, HOST_TZ = off === 0 ? "UTC" : `Etc/GMT${off > 0 ? "-" : "+"}${Math.abs(off)}`;
-const replays = p => p.evaluate(() => Object.keys(LIVE.battles).sort().map(day => { const sv = savedBattle(day), res = runBattle(sv.plans, daySeed(day), { ...sv, finalDay: sv.final, fast: false }); return battleHash(res) === LIVE.battles[day].resultHash; }));
+const replays = p => p.evaluate(async () => {
+  const checks = [];
+  for (const day of Object.keys(LIVE.battles).sort()) {
+    const b = LIVE.battles[day], { res, hash } = await prepareLiveBattle(day);
+    checks.push(/^[0-9a-f]{64}$/.test(b.engineId) && hash === b.resultHash && battleHash(res) === b.resultHash);
+  }
+  return checks;
+});
 
 test("the first person to sign in owns the site and can open a war", async () => {
   P.host = await signIn("host@example.com", undefined, { timezoneId: HOST_TZ });
@@ -109,6 +116,30 @@ test("the host starts a scheduled war early and everyone plans on the new first 
   assert.equal(await P.alice.evaluate(() => rosterFor(liveClock().week).length), 3);
   // the clock belongs to the server: not even the host can move it
   assert.equal(await P.host.evaluate(async g => { try { await firebase.firestore().doc("games/" + g).update({ planDay: "2020-01-01" }); return "ok"; } catch (e) { return e.code; } }, gameId), "permission-denied");
+});
+
+test("a live departure reaches the old ally while the new private pact stays hidden", async () => {
+  const act = (p, payload) => p.evaluate(data => DS.diplomacy(data), payload);
+  const form = async (p, uid) => {
+    const offer = await act(P.alice, { action: "propose", targetUid: uid });
+    assert.equal(offer?.status, "open");
+    const pact = await act(p, { action: "approve", proposalId: offer.proposalId });
+    assert.equal(pact?.status, "accepted");
+    await P.alice.waitForFunction(id => allyShielded(id), uid, WAIT);
+    await p.waitForFunction(id => allyShielded(id), U.alice, WAIT);
+  };
+  await form(P.bob, U.bob);
+  await P.alice.evaluate(() => { sheet = { type: "orders", grp: "alli" }; render(false); });
+  await P.alice.click('#sheet [data-act="pleave"]');
+  await P.alice.click('#sheet [data-act="pleaveyes"]');
+  await P.alice.waitForFunction(() => !DS.busy && !currentPartners().length, null, WAIT);
+  await P.bob.waitForFunction(id => !allyShielded(id) && liveDiplomacy().some(d => d.type === "left" && d.leaver === id), U.alice, WAIT);
+  await form(P.host, U.host);
+  assert.equal(await P.bob.evaluate(() => livePactsNow().length), 0);
+  assert.equal(await P.host.evaluate(() => liveDiplomacy().some(d => d.type === "left")), false);
+  assert.equal((await act(P.alice, { action: "leave", day: planDay, partners: [U.host] }))?.status, "left");
+  await P.host.waitForFunction(() => !currentPartners().length, null, WAIT);
+  await P.alice.waitForFunction(() => !currentPartners().length, null, WAIT);
 });
 
 test("each lord seals secret orders", async () => {

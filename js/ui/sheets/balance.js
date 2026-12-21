@@ -1,6 +1,4 @@
-// Balance report (Host tools): every battle saved this war and last is fought again from its exact saved orders (battles always come out
-// the same), and the numbers are added up: soldiers and towers by damage and value, hero classes by placing, items, defences and bot builds.
-// Nothing new is stored: the report is worked out on this device each time it is opened.
+// The host's balance report only includes battles verified against the saved result.
 let BAL_RPT = null; // { done, total, rows: [one entry per lord per battle], units: {}, err }
 
 function balanceBattles() { // [dayKey, battle, which war] for every battle with saved orders, this war and the last
@@ -8,31 +6,43 @@ function balanceBattles() { // [dayKey, battle, which war] for every battle with
   add(LIVE.battles, "this"); if (LIVE.prevWar) add(LIVE.prevWar.battles, "last");
   return out.sort((a, b) => (a[0] < b[0] ? -1 : 1));
 }
-function balanceRun(dayKey, b) {
+async function balanceRun(dayKey, b) {
   const s = b.inputs, plans = JSON.parse(JSON.stringify(s.plans));
   if (s.feuds) plans.feuds = s.feuds.slice(); if (b.mercs) plans.mercs = b.mercs;
-  return { plans, res: runBattle(plans, daySeed(dayKey), { fast: true, N: s.N, finalDay: !!s.final, ultV2: !!s.ultV2, balV2: !!s.balV2, balV3: !!s.balV3, fairV1: !!s.fairV1, pickV1: !!s.pickV1, balV4: !!s.balV4, suddenV1: !!s.suddenV1, treesV1: !!s.treesV1, heroV3: !!s.heroV3, santa: !!s.santa, dayNo: s.dayNo || null, ranks: s.ranks || undefined, twist: s.twist || undefined }) };
+  const { res, hash } = await runSavedReplay(dayKey, b, { ...s, plans }, true);
+  return { plans, res, hash };
 }
-function balanceStart() {
-  const list = balanceBattles(); BAL_RPT = { done: 0, total: list.length, rows: [], units: {} };
-  const step = () => {
-    if (!BAL_RPT || BAL_RPT.done >= list.length) { render(); return; }
-    const [dayKey, b] = list[BAL_RPT.done];
+function balanceStart(list, key) {
+  const report = BAL_RPT = { key, done: 0, total: list.length, rows: [], units: {} };
+  const current = () => {
+    if (BAL_RPT !== report) return false;
+    if (sheet?.type === "balance" && key === balanceKey(balanceBattles())) return true;
+    BAL_RPT = null;
+    return false;
+  };
+  const step = async () => {
+    if (!current() || report.done >= list.length) return;
+    const [dayKey, b] = list[report.done];
     try {
-      const { plans, res } = balanceRun(dayKey, b), n = plans.length;
+      const { plans, res, hash } = await balanceRun(dayKey, b), n = plans.length;
+      if (!current()) return;
+      verifyReplayResult(dayKey, b, hash);
       res.tel.players.forEach(tp => { const pl = plans.find(p => p.pid === tp.pid) || {}, pcs = pl.pieces || [];
-        BAL_RPT.rows.push({ day: dayKey, pid: tp.pid, n, cls: tp.cls, place: tp.place, pts: tp.points, win: tp.place === 1, bot: !!pl.bot || !!(LIVE.players[tp.pid] || {}).bot, build: pl.build || null,
+        report.rows.push({ day: dayKey, pid: tp.pid, n, cls: tp.cls, place: tp.place, pts: tp.points, win: tp.place === 1, bot: !!pl.bot || !!(LIVE.players[tp.pid] || {}).bot, build: pl.build || null,
           items: (pl.items || []).filter(Boolean), traps: pcs.filter(x => x.kind === "trap" && x.type !== "tower").length, towers: pcs.filter(x => x.type === "tower").length, walls: pcs.filter(x => x.kind === "wall").length, trapDmg: tp.trapDmg || 0,
           heroDmg: res.tel.ents.filter(e => e.pid === tp.pid && e.kind === "champ").reduce((a, e) => a + (e.dealt || 0), 0) }); });
-      res.tel.ents.filter(e => e.kind === "unit").forEach(e => { const k = e.type, u = BAL_RPT.units[k] || (BAL_RPT.units[k] = { n: 0, dealt: 0, gold: 0, kills: 0, lived: 0, castle: 0 });
+      res.tel.ents.filter(e => e.kind === "unit").forEach(e => { const k = e.type, u = report.units[k] || (report.units[k] = { n: 0, dealt: 0, gold: 0, kills: 0, lived: 0, castle: 0 });
         u.n++; u.dealt += e.dealt || 0; u.gold += e.gold || 0; u.kills += e.kills || 0; u.lived += e.deaths ? 0 : 1; u.castle += e.toCastle || 0; });
-    } catch (e) { BAL_RPT.err = (BAL_RPT.err || 0) + 1; }
-    BAL_RPT.done++; if (sheet && sheet.type === "balance") render(); setTimeout(step, 0);
+    } catch (e) { if (!current()) return; report.err = (report.err || 0) + 1; }
+    report.done++; render();
+    if (report.done < list.length) setTimeout(step, 0);
   };
   setTimeout(step, 30);
 }
+const balanceKey = list => list.map(([day, b]) => replayKey(day, b)).join("|");
 function balanceSheet() {
-  if (!BAL_RPT) balanceStart();
+  const list = balanceBattles(), key = balanceKey(list);
+  if (BAL_RPT?.key !== key) balanceStart(list, key);
   const R = BAL_RPT, top = head(null, "Balance report", `${R.total} battle${R.total === 1 ? "" : "s"}, this war and the last`);
   if (!R.total) return top + `<div class="body"><p class="muted">No battles with saved orders yet. The report reads the real battles of your hosted game, and fills in after the first one is fought.</p></div>`;
   if (R.done < R.total) return top + `<div class="body"><p>Fighting every battle again from its saved orders… ${R.done} of ${R.total}</p><div class="pd-bar"><i style="width:${Math.round(R.done / R.total * 100)}%"></i><span>${Math.round(R.done / R.total * 100)}%</span></div></div>`;

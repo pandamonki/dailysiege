@@ -199,35 +199,81 @@ async function registerMe() {
   catch (e) { console.warn("register failed", e); toast("Couldn't save your registration. Check your connection and try again."); }
   finally { if (LIVE.db === db) { LIVE.registering = false; renderLobby(); } }
 }
-// Fighting a saved battle again on this phone takes a second or so, so it is done ahead of time while the report is being read (see queueBattlePrep)
-// and kept for the moment the lord presses Watch or Highlights. Each prepared fight is used once.
-const LIVE_PREP = new Map(); let PREP_TIMER = null;
-function prepareLiveBattle(dayKey) {
-  const saved = savedBattle(dayKey);
-  if (!saved) throw new Error("Missing battle inputs for " + dayKey);
-  const { plans, transfers, final } = saved, week = LIVE.battles[dayKey].week;
-  const before = standings(week, addDays(dayKey, -1));
-  const res = runBattle(plans, daySeed(dayKey), { ...saved, finalDay: final });
-  return { week, before, saved, plans, transfers, final, res, hash: (LIVE.battles[dayKey] || {}).resultHash };
+// A report owns at most one prepared replay. Once the sheet closes, its frames can be collected.
+const LIVE_PREP = new WeakMap(); let PREP_TIMER = null;
+const replayOwner = () => sheet || WAR_REEL || LIVE;
+function replayKey(dayKey, b = LIVE.battles[dayKey]) {
+  // Live updates can replace the battle object with an identical copy.
+  return JSON.stringify([warGroupId(), LIVE.uid, LIVE.config?.war, b?.war, dayKey, b?.at, b?.engineId, b?.resultHash]);
 }
-function queueBattlePrep(dayKey) { // when the report is on screen and idle, fight the battle behind it
-  if (!isLive() || !dayKey || LIVE_PREP.has(dayKey) || !LIVE.battles[dayKey] || !LIVE.namesLoaded) return;
-  clearTimeout(PREP_TIMER); PREP_TIMER = setTimeout(() => { PREP_TIMER = null; try { if (!LIVE_PREP.has(dayKey) && LIVE.battles[dayKey] && !replay) LIVE_PREP.set(dayKey, prepareLiveBattle(dayKey)); } catch (e) { console.warn("battle prep", e); } }, 900);
+async function prepareLiveBattle(dayKey) {
+  const battle = LIVE.battles[dayKey], saved = savedBattle(dayKey);
+  if (!saved) throw new Error("Missing battle inputs for " + dayKey);
+  const { plans, transfers, final } = saved, week = battle.week;
+  const before = standings(week, addDays(dayKey, -1));
+  const { res, hash } = await runSavedReplay(dayKey, battle, saved);
+  return { week, before, saved, plans, transfers, final, res, hash };
+}
+function livePrep(owner, dayKey) {
+  const key = replayKey(dayKey), prior = LIVE_PREP.get(owner);
+  if (prior?.key === key && prior.db === LIVE.db) return prior;
+  const prep = { key, db: LIVE.db, promise: prepareLiveBattle(dayKey) };
+  LIVE_PREP.set(owner, prep);
+  return prep;
+}
+function verifyReplayResult(dayKey, battle, hash) {
+  const want = battle.resultHash;
+  if (want && hash === want) return;
+  if (want && hash) window.DS?.reportMismatch?.(dayKey, hash, want);
+  throw new Error("Replay differs from the official result");
+}
+function queueBattlePrep(dayKey) {
+  if (!isLive() || !dayKey || !sheet || !LIVE.battles[dayKey] || !LIVE.namesLoaded) return;
+  const owner = sheet, key = replayKey(dayKey);
+  clearTimeout(PREP_TIMER);
+  PREP_TIMER = setTimeout(async () => {
+    if (sheet !== owner || sheet.id !== dayKey || replay || key !== replayKey(dayKey)) return;
+    const prep = livePrep(owner, dayKey);
+    try { await prep.promise; }
+    catch (e) { // Allow a fresh attempt when Watch is tapped after an offline preload.
+      if (LIVE_PREP.get(owner) === prep && !prep.watching) LIVE_PREP.delete(owner);
+    }
+  }, 900);
 }
 // the same "Preparing the battle…" note for the practice game, whose fight also takes a moment
 function withPrepNote(fn) { const note = document.createElement("div"); note.className = "prepnote"; note.textContent = "Preparing the battle…"; document.body.appendChild(note); requestAnimationFrame(() => setTimeout(() => { try { fn(); } finally { note.remove(); } }, 30)); }
 async function watchLiveBattle(dayKey, how) {
-  let P = LIVE_PREP.get(dayKey); LIVE_PREP.delete(dayKey);
-  if (P && P.hash !== (LIVE.battles[dayKey] || {}).resultHash) P = null; // a battle of another war on the same date, or one that changed: fight it again
-  if (!P) { // not fought ahead: say so first and let the screen paint, so the button answers at once
-    const note = document.createElement("div"); note.className = "prepnote"; note.textContent = "Preparing the battle…"; document.body.appendChild(note);
-    await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
-    try { P = prepareLiveBattle(dayKey); } finally { note.remove(); } }
+  clearTimeout(PREP_TIMER);
+  const owner = replayOwner(), id = sheet?.id, prep = livePrep(owner, dayKey);
+  if (prep.watching) return;
+  prep.watching = true;
+  const current = () => replayOwner() === owner && sheet?.id === id && LIVE_PREP.get(owner) === prep &&
+    LIVE.db === prep.db && prep.key === replayKey(dayKey) && !replay;
+  const note = document.createElement("div"); note.className = "prepnote"; note.textContent = "Preparing the battle…"; document.body.appendChild(note);
+  let P;
+  try {
+    P = await prep.promise;
+    if (!current()) return;
+    verifyReplayResult(dayKey, LIVE.battles[dayKey], P.hash);
+  } catch (e) {
+    if (!current()) return;
+    console.warn("Daily Siege replay unavailable", dayKey, e);
+    if (WAR_VIEW && (WAR_REEL || !sheet || sheet.type === "warend")) {
+      mode = "plan"; sheet = { type: "warend" }; endPrevView();
+    }
+    toast(P ? "Replay stopped because it didn't match the official result. The saved scores are unchanged."
+      : "Couldn't load this replay. Check your connection and try again.");
+    return;
+  } finally {
+    note.remove();
+    if (LIVE_PREP.get(owner) === prep) {
+      // Navigating away between clips also needs to put back the planning map.
+      if (owner === WAR_REEL && !current()) { mode = "plan"; endPrevView(); }
+      LIVE_PREP.delete(owner);
+    }
+  }
   const { week, before, saved, plans, transfers, final, res } = P;
-  { // the saved result is the official one; this device's replay must match it exactly, or what is shown would not be what was scored
-    const want = saved && LIVE.battles[dayKey].resultHash, got = want && battleHash(res);
-    if (want && got !== want) { console.warn("Daily Siege: this device replayed", dayKey, "differently", got, want); toast("This device replayed the battle differently from the official result. Scores shown are the official ones. Please tell the host."); if (window.DS && DS.reportMismatch) DS.reportMismatch(dayKey, got, want); } }
-  if (LIVE.battles[dayKey]) applySavedContracts(res, LIVE.battles[dayKey]); // Show settled gold and contract points.
+  applySavedContracts(res, LIVE.battles[dayKey]); // Check combat before adding settled gold and contract points.
   DAY_FOR_INTRO = weekdayOf(dayKey);
   res.names = Object.fromEntries(plans.map(p => [p.pid, p.pid === LIVE.uid ? (MY_NAME || "You") : p.name]));
   res.transfers = transfers; res.board = before; res.week = week;

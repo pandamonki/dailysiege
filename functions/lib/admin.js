@@ -1,7 +1,7 @@
 // Admin Portal server helpers: list all wars, inspect a war with player names, emails & stats.
 // Only called by admin-gated Cloud Functions in functions/index.js.
 
-const ADMIN_EMAILS = ["pandamonkidluffy@gmail.com", "joshuadeacon1993@gmail.com"];
+const ADMIN_EMAILS = ["pandamonkidluffy@gmail.com", "joshuadeacon1993@gmail.com", "zmcolbert@protonmail.com"];
 
 function isAdminAuth(auth) {
   if (!auth || !auth.token) return false;

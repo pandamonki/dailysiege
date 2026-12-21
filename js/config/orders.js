@@ -3,7 +3,7 @@
 const TRIGGERS = ["On cooldown", "On my top-priority target", "When 3+ enemies are near", "When my HP is under 30%", "When an ally is attacked", "When my castle is attacked"];
 
 const STANCES = [["aggressive", "Aggressive", "All in. Falls back only below 12% health"], ["skirmish", "Skirmish", "Fights, falls back once below 30% to heal, returns"], ["cautious", "Cautious", "Pulls back once below 45% to heal, returns"]];
-const RETREAT_AT = { aggressive: .12, skirmish: .3, cautious: .45, defensive: .45, opportunist: .3, duel: 0 };
+const RETREAT_AT = { reckless: 0, aggressive: .12, skirmish: .3, cautious: .45, defensive: .45, opportunist: .3, duel: 0 };
 const STANCE_FIX = { defensive: "cautious", opportunist: "skirmish" };
 
 const PRIORITIES = ["Lowest-HP enemy", "Enemy heroes", "Nearest enemy", "Enemy castles", "Whoever hit my castle", "The leader (bounty)"];
@@ -77,7 +77,7 @@ const ARMY_PLAN_INFO = { conquest: ["Conquest", "Hero, then army, then castle. T
   siege: ["Siege", "Castle to castle, fighting only what blocks the way"], slayer: ["Army slayer", "Soldiers, then hero, then castle"] };
 const FALL_BACK_INFO = { none: ["Never", "Never turn back"], castle: ["Castle under attack", "3+ enemies at your castle"], siege: ["Siege engine nears", "A ram, catapult or powder cart nears"],
   herodies: ["Hero falls", "Until your hero is back up"], heroback: ["Hero falls back", "Go home with your hero"] };
-const CASTLE_ALERT_N = 3, TERRITORY_R = 5, FALLBACK_LINGER = 8, SIEGE_REACH = 1.2, THIRD_PARTY_REACH = 1.5; // enemies at the castle (within 4.5 tiles) that count as an attack; how near an engine is "in your land"; seconds the army stays home after the danger passes; tight reach for siege/non-target passers-by
+const CASTLE_ALERT_N = 3, TERRITORY_R = 5, FALLBACK_LINGER = 8, SIEGE_REACH = 1.2; // enemies at the castle (within 4.5 tiles) that count as an attack; how near an engine is "in your land"; seconds the army stays home after the danger passes; tight reach for siege and non-hero targets on Hero Hunt
 // Zones v1 (plans stamped zoneV1, battles from ZONE_V1_FROM; practice always): where a soldier (or the hero) is placed sets its job for the battle.
 // The deploy field splits into two zones: the Guard (the tiles round the castle), which stays home, and the Front (the rest of the field),
 // which marches on the #1 target by its plan. Each wave picks a zone too. One army temper replaces the hero stance and the fall-back condition.
@@ -96,10 +96,10 @@ const ZONES = ["guard", "front"], ZONE_INFO = { guard: ["Guard", "Stays at home 
 const ZONE_COL = { guard: "#8a5cf0", front: "#29c6e8" }; // purple, cyan: easy to tell apart, and neither green like the grass
 const ZONE_INK = { guard: "#6a3fd0", front: "#127a91" }; // the same, dark enough for words on parchment
 const ZONE_GUARD_R = 1.5; // tiles from the castle that count as Guard; the rest of the field is the Front
-const FRONT_PLANS = ["assault", "siege", "hunt", "hill"], FRONT_INFO = { assault: ["Assault", "Marches on your target; ignores passers-by unless blocked"], siege: ["Siege", "Slips past armies and stays locked on the castle"], hunt: ["Hero hunt", "Goes straight for heroes, ignoring soldiers unless blocked"], hill: ["Hold the hill", "Marches straight to the hill until 3:00, then attacks your target"] };
-const FRONT_ARMY = { assault: "conquest", siege: "siege", hunt: "hunt", hill: "conquest" }; // which orders-v2 army plan each Front plan fights by
-const TEMPERS = ["reckless", "steady", "wary"], TEMPER_INFO = { reckless: ["Reckless", "+15% damage, 15% more damage taken, never falls back"], steady: ["Steady", "No change; the army falls back if the castle is attacked"], wary: ["Wary", "10% less damage, 20% less damage taken, falls back early"] };
-const TEMPER_DMG = { reckless: 1.15, steady: 1, wary: .9 }, TEMPER_TAKEN = { reckless: 1.15, steady: 1, wary: .8 }, TEMPER_STANCE = { reckless: "aggressive", steady: "skirmish", wary: "cautious" }, TEMPER_FALLBACK = { reckless: "none", steady: "castle", wary: "castle" }, TEMPER_ALERT = { reckless: 99, steady: 3, wary: 2 };
+const FRONT_PLANS = ["assault", "siege", "hunt", "hill"], FRONT_INFO = { assault: ["Assault", "Marches to the nearest unit, hero or castle of your current target"], siege: ["Siege", "Slips past armies and stays locked on the castle"], hunt: ["Hero hunt", "Moves to the next hero as soon as one falls"], hill: ["Hold the hill", "Marches straight to the hill until 3:00, then attacks your target"] };
+const FRONT_ARMY = { assault: "assault", siege: "siege", hunt: "hunt", hill: "conquest" }; // which orders-v2 army plan each Front plan fights by
+const TEMPERS = ["reckless", "steady", "wary"], TEMPER_INFO = { reckless: ["Reckless", "+15% damage dealt and taken. Your army and hero never retreat."], steady: ["Steady", "No change; the army falls back if the castle is attacked"], wary: ["Wary", "10% less damage, 20% less damage taken, falls back early"] };
+const TEMPER_DMG = { reckless: 1.15, steady: 1, wary: .9 }, TEMPER_TAKEN = { reckless: 1.15, steady: 1, wary: .8 }, TEMPER_STANCE = { reckless: "reckless", steady: "skirmish", wary: "cautious" }, TEMPER_FALLBACK = { reckless: "none", steady: "castle", wary: "castle" }, TEMPER_ALERT = { reckless: 99, steady: 3, wary: 2 };
 const RING_GAP = .8, STUCK_SECS = 2; // RING_GAP: how far inside the tree clumps between bases the gates stand. A soldier that has tried to walk for STUCK_SECS without getting anywhere may step through its own side's fence
 const GATE_OUT = 4.5, GATE_CONE = .6; // the Front marches out through its own gate (on the road toward the hill, just inside the tree clumps between bases; GATE_OUT tiles out
 // without trees), on to the target castle's gate, and in along that castle's road. GATE_CONE: how far off straight ahead a goal must be before it leaves by its gate

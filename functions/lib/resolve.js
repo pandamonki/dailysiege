@@ -5,6 +5,7 @@
 const { Timestamp, FieldPath, FieldValue } = require("firebase-admin/firestore");
 const { isDeepStrictEqual } = require("node:util");
 const { loadGame, SIM_FILES, WORLD_FILES } = require("./game");
+const { currentEngine } = require("./replay-engine");
 const { startDate } = require("./clock");
 const { notifyBattle, remindUnsealed } = require("./notify");
 
@@ -20,7 +21,19 @@ async function battleSaved(gameRef, day, war) {
 }
 const plain = v => JSON.parse(JSON.stringify(v)); // drops undefined, which the database refuses
 
+// Capture the engine alongside both ordinary and recovered results. Only the
+// digest is stored with a battle, regardless of how many wars use that engine.
+let engineId;
+function battleRecord(W, day, now, war) {
+  engineId ||= currentEngine().id;
+  return { ...plain(g().get("fightDay")(W, day, now)), war, engineId };
+}
+
 // Everything the battle needs, in the shape the game's own code expects (see js/net/world.js).
+const battleDiplomacy = (gameRef, war, day) => gameRef.collection("diplomacy")
+  .where("war", "==", war).where("day", "==", day);
+const battleAgreements = snap => snap.docs.filter(d => d.get("type") !== "proposal" &&
+  (d.get("type") !== "backing" || d.get("status") === "accepted")).map(d => d.data());
 async function loadWorld(gameRef, cfg, day, profiles = null) {
   const config = Object.assign({}, cfg, { startDate: startDate(cfg) }), war = cfg.war || 1;
   const week = g().get("wWeekOf")({ config }, day), byDay = FieldPath.documentId(); // documents are named by their date
@@ -28,9 +41,9 @@ async function loadWorld(gameRef, cfg, day, profiles = null) {
   const [pubs, battles, pacts] = await Promise.all([
     profiles || gameRef.collection("players").get(),
     gameRef.collection("battles").where(byDay, ">=", week).get(),
-    gameRef.collection("diplomacy").where("war", "==", war).where("day", "==", day).where("type", "==", "pact").get(),
+    battleDiplomacy(gameRef, war, day).get(),
   ]);
-  const W = { config, players: {}, battles: {}, livePacts: { [day]: pacts.docs.map(d => { const x = d.data(); return { members: x.members || [], transfers: x.transfers || [] }; }) } };
+  const W = { config, players: {}, battles: {}, diplomacy: battleAgreements(pacts) };
   battles.forEach(d => { const b = d.data(), k = dayOf(d.id); if ((b.war || 1) === war && k < day) W.battles[k] = b; });
   // bots made before bots had a class saved fought as Warriors: give each a class, nobody else's where possible, and save it so it stays put
   const heroes = Object.keys(g().get("CLASSES")), taken = {}; pubs.docs.forEach(d => { const c = d.get("cls"); if (c) taken[c] = (taken[c] || 0) + 1; });
@@ -128,7 +141,7 @@ function readyRoster(cfg, profiles) {
 // force (testing mode only): fight the day being planned now, whatever the time, and move the game's clock a day ahead (testSkew)
 async function resolveDue(db, gameId, { now = Date.now(), maxDays = 8, send = null, force = false, early = null } = {}) {
   const gameRef = db.collection("games").doc(gameId), done = [];
-  const { addDays, lockInstant, wRoster, wWeekOf, fightDay } = { addDays: g().get("addDays"), lockInstant: g().get("lockInstant"), wRoster: g().get("wRoster"), wWeekOf: g().get("wWeekOf"), fightDay: g().get("fightDay") };
+  const { addDays, lockInstant, wRoster, wWeekOf } = { addDays: g().get("addDays"), lockInstant: g().get("lockInstant"), wRoster: g().get("wRoster"), wWeekOf: g().get("wWeekOf") };
   for (let i = 0; i < maxDays; i++) {
     const snap = await gameRef.get(); if (!snap.exists) break;
     const settings = snap.data();
@@ -149,12 +162,15 @@ async function resolveDue(db, gameId, { now = Date.now(), maxDays = 8, send = nu
     const humans = early && seats.filter(s => !s.bot);
     if (early && !humans.every(({ uid }) => W.players[uid].plans[day]?.sealed === true)) break;
     // a battle needs two lords; with fewer, the day simply passes
-    const doc = lords >= 2 ? Object.assign(plain(fightDay(W, day, now)), { war: cfg.war || 1 }) : null;
+    const doc = lords >= 2 ? battleRecord(W, day, now, cfg.war || 1) : null;
     const next = addDays(day, 1), after = addDays(day, 2);
     const saved = doc ? await battleSaved(gameRef, day, cfg.war || 1) : false;
     const claimed = await db.runTransaction(async tx => {
       const cur = (await tx.get(gameRef)).data();
       if (!cur || cur.planDay !== day || (cur.war || 1) !== (cfg.war || 1)) return false; // someone else fought it, or a new war began
+      // A live departure or signing can race the simulation, especially at auto-start.
+      const currentDip = await tx.get(battleDiplomacy(gameRef, cfg.war || 1, day));
+      if (!isDeepStrictEqual(battleAgreements(currentDip), W.diplomacy)) return "retry";
       if (early) {
         // Simulation runs outside the transaction. If someone reopened, replaced
         // orders or changed seats during it, don't commit a stale battle.
@@ -178,6 +194,7 @@ async function resolveDue(db, gameId, { now = Date.now(), maxDays = 8, send = nu
       tx.update(gameRef, { ...(doc ? {} : { skipDays: FieldValue.arrayUnion(day) }), planDay: next, nextPlanDay: after, nextLockAt: Timestamp.fromMillis(lockInstant(next, cur.tz, cur.lockHour) - sk2), lockAfter: Timestamp.fromMillis(lockInstant(after, cur.tz, cur.lockHour) - sk2), clockWar: cur.war || 1, resolvedAt: Timestamp.fromMillis(now), ...(force ? { testSkew: skew } : {}) });
       return true;
     });
+    if (claimed === "retry") { i--; continue; }
     if (!claimed) break;
     const last = g().get("wWeekdayOf")(day, Object.assign({}, cfg, { startDate: startDate(cfg) })) === 7;
     if (force) { done.push({ day, fought: !!doc, lords }); if (last) await endWar(db, gameRef, now).catch(e => console.error("Daily Siege: ending the war failed", gameId, e)); break; }
@@ -259,13 +276,13 @@ function remindAll(db, send, { now = Date.now() } = {}) {
 async function fightMissing(db, gameId, { now = Date.now() } = {}) {
   const gameRef = db.collection("games").doc(gameId), snap = await gameRef.get(); if (!snap.exists) return { days: [], why: "" };
   const cfg = await lockRoster(gameRef, snap.data()), planDay = cfg.planDay; if (!planDay) return { days: [], why: "" };
-  const { addDays, wRoster, wWeekOf, fightDay } = { addDays: g().get("addDays"), wRoster: g().get("wRoster"), wWeekOf: g().get("wWeekOf"), fightDay: g().get("fightDay") };
+  const { addDays, wRoster, wWeekOf } = { addDays: g().get("addDays"), wRoster: g().get("wRoster"), wWeekOf: g().get("wWeekOf") };
   const week = wWeekOf({ config: Object.assign({}, cfg, { startDate: startDate(cfg) }) }, planDay), days = [], war = cfg.war || 1; let why = "";
   for (let d = week; d < planDay; d = addDays(d, 1)) {
     const ref = gameRef.collection("battles").doc(battleId(d, war)); if (await battleSaved(gameRef, d, war)) continue;
     const W = await loadWorld(gameRef, cfg, d), lords = wRoster(W, wWeekOf(W, d)).length;
     if (lords < 2) { why = `Only ${lords} lord${lords === 1 ? "" : "s"} counted for ${d}, and a battle needs two.`; continue; }
-    await ref.create(Object.assign(plain(fightDay(W, d, now)), { war })); days.push({ day: d, fought: true, lords });
+    await ref.create(battleRecord(W, d, now, war)); days.push({ day: d, fought: true, lords });
   }
   return { days, why };
 }

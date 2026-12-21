@@ -81,14 +81,59 @@ test("both Rapier transfers affect standing orders, never a fresh inventory or a
     assert.deepEqual(plain(mine(battle).items), ["boots", "rapier"]);
     assert.deepEqual(plain(mine(battle, "b").items), pack);
   }
-  const state = { items: pack, gold: 0 }, pay = sim.get("payRapierTransfers");
-  pay(state, "b", rapiers);
+  const state = { items: pack, gold: 0 }, pay = sim.get("payBattleItems");
+  pay(state, "b", { rapiers });
   assert.deepEqual(plain(state.items), [...pack.slice(1), "rapier"]);
   assert.equal(state.gold, Math.floor(sim.get("itemCost")("boots") / 2));
   const swapped = { items: ["rapier", "boots"], gold: 0 };
-  pay(swapped, "a", [{ from: "a", to: "b" }, { from: "c", to: "a" }]);
+  pay(swapped, "a", { rapiers: [{ from: "a", to: "b" }, { from: "c", to: "a" }] });
   assert.deepEqual(plain(swapped.items), ["rapier", "boots"]);
   assert.equal(swapped.gold, 0);
+});
+
+test("missed days and rehearsals carry gifts once, leaving new seals and shared builds alone", () => {
+  const w = world(), a = w.players.a.plans, opts = { uid: "d", test: { mine: w.players.d.plans[D1] } };
+  a[D1].items = ["rapier", ...pack.slice(1)];
+  w.battles[D1] = { week: D1, gain: { a: 2 }, rapiers: [{ from: "a", to: "b" }], santaKill: { pid: "a", item: "thornmail" } };
+  const end = [...pack.slice(1), "thornmail"];
+  assert.deepEqual(plain(mine(build(w, D2, opts)).items), end);
+  assert.deepEqual(plain(mine(build(w, D2)).items), end);
+  w.battles[D2] = { week: D1, gain: { a: 2 }, santaKill: { pid: "a", item: "boots" } };
+  assert.deepEqual(plain(mine(build(w, D3)).items), end);
+  assert.equal(a[D1].items[0], "rapier");
+  a[D2] = { ...a[D1], items: ["herbs"] };
+  assert.deepEqual(plain(mine(build(w, D2)).items), ["herbs"]);
+  assert.deepEqual(plain(mine(build(w, D3)).items), ["herbs", "boots"]);
+  opts.test.sharedPlans = { a: a[D2] };
+  assert.deepEqual(plain(mine(build(w, D2, opts)).items), ["herbs"]);
+  a[D2].inventoryPending = [D1];
+  assert.deepEqual(plain(mine(build(w, D2)).items), ["herbs", "thornmail"]);
+});
+
+test("public builds settle Rapier transfers before gifts and retain the original replay inputs", () => {
+  const builds = sim.get("endOfDayBuilds");
+  const battle = {
+    inputs: { plans: [
+      { pid: "a", level: 12, items: ["rapier", ...pack.slice(1)] },
+      { pid: "b", level: 10, items: pack.slice() },
+    ] },
+    gain: { a: 2, b: 3 }, rapiers: [{ from: "a", to: "b" }], santaKill: { pid: "a", item: "thornmail" },
+  };
+  const original = plain(battle);
+  const expected = [
+    { pid: "a", level: 14, items: [...pack.slice(1), "thornmail"] },
+    { pid: "b", level: 13, items: [...pack.slice(1), "rapier"] },
+  ];
+  assert.deepEqual(plain(builds(battle)), expected);
+  assert.deepEqual(plain(builds(battle)), expected);
+  assert.deepEqual(battle, original);
+  battle.santaKill.pid = "b"; // No room after the pickup. The gift pays gold instead.
+  assert.deepEqual(plain(builds(battle)[1]), expected[1]);
+  const state = { items: pack, gold: 0 };
+  sim.get("payBattleItems")(state, "b", battle);
+  assert.equal(state.gold, Math.floor(sim.get("itemCost")("boots") / 2) + sim.get("itemCost")("thornmail"));
+  battle.santaKill = { pid: "a", item: "jerkin" };
+  assert.deepEqual(plain(builds(battle)[0].items), pack.slice(1));
 });
 
 // Exercise the actual practice actions and snapshots. No browser rendering is required.
@@ -181,17 +226,30 @@ test("a gift replacement refunds a new purchase once and an older item at half p
   }
 });
 
+test("practice scouts see the completed battle even when bots rebuild for the next day", () => {
+  const game = practice();
+  game.run(`S.pHist = { day4: {
+    inputs: { plans: [{ pid: "p1", cls: "mage", level: 9, items: ["boots"] }] },
+    results: [], gain: { p1: 3 }, rapiers: [{ from: "you", to: "p1" }]
+  } };
+  setupPractice();
+  const rival = RIVALS.find(r => r.id === "p1");
+  rival._plan.items = ["jerkin"];`);
+  assert.deepEqual(plain(game.get("rival.seen.items")), ["boots", "rapier"]);
+  assert.equal(game.get("rival.seen.level"), 12);
+  assert.deepEqual(plain(game.get("S.pHist.day4.inputs.plans[0].items")), ["boots"]);
+});
+
 test("practice rollover clears bets, pays the dowry, carries the Rapier and honours a group departure", () => {
   const game = practice();
   game.run(`S.pairs = ["p1|you","p2|you","p1|p2"];
-    A.pact("break","p1"); A.pactyes();
+    A.pleave(); A.pleaveyes();
     S.bets = { winner: { pid: "p1", gold: 100, day: DAY - 1 } };
     const plans = buildPlans();
     LASTP = { plans, pairsEnd: S.pairs, transfers: [{ from: "you", to: "p1", gold: 100 }], rapiers: [{ from: "p2", to: "you" }] };`);
   assert.deepEqual(plain(game.get("plans[0].bets")), {});
-  assert.deepEqual(plain(game.get("plans[0].pacts")), ["p1", "p2"]);
-  assert.deepEqual(plain(game.get("plans[0].breaks")), ["p1", "p2"]);
-  assert.ok(game.get('allyShielded("p1") && allyShielded("p2")'));
+  assert.deepEqual(plain(game.get("plans[0].pacts")), []);
+  assert.ok(game.get('!allyShielded("p1") && !allyShielded("p2")'));
   game.run("A.nextday()");
   assert.deepEqual(plain(game.get("S.pairs")), ["p1|p2"]);
   assert.deepEqual(plain(game.get("S.bets")), {});

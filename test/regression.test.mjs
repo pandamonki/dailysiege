@@ -255,6 +255,8 @@ test("regression #4 (v1.45): shared alliance plan sanitizer strips secrets and r
   const clean = sanitizeSharedPlan({
     cls: "mage",
     pieces: [{ kind: "champ", r: 4, c: 4 }],
+    targets: ["ally1", "rival", "ally2", "second"],
+    pbetrayTaunt: { ally1: "Secret" },
     pbetray: { ally1: { when: "mid" } },
     betrayAll: true,
     breaks: ["ally1"],
@@ -262,7 +264,9 @@ test("regression #4 (v1.45): shared alliance plan sanitizer strips secrets and r
     replies: { ally2: "accept" },
     bids: { g1: 150 },
     bets: { winner: { pid: "ally1", gold: 50 } },
-  });
+  }, ["ally2"]);
+  assert.deepEqual(clean.targets, ["rival", "second"]);
+  assert.equal(clean.pbetrayTaunt, undefined);
   assert.equal(clean.cls, "mage");
   assert.deepEqual(clean.pbetray, {});
   assert.equal(clean.betrayAll, false);
@@ -974,7 +978,7 @@ test("regression #31 (v1.48): Captain slot grants +30% HP/ATK and equips one ite
   assert.equal(cap.captain, true, "promoted footman should be marked as captain");
   assert.equal(reg.captain, false, "normal footman should not be marked as captain");
   assert.equal(Math.round(cap.maxhp), Math.round(reg.maxhp * 1.3), "captain should have +30% max HP");
-  assert.ok(cap.atk > reg.atk * 1.3 + 10, `captain with Gauntlets (${cap.atk}) should exceed +30% base ATK (${reg.atk * 1.3})`);
+  assert.ok(Math.abs(cap.atk - reg.atk * 1.3 - 14) < 1e-6, "Gauntlets add 14 once after promotion");
   assert.deepEqual([...cap.items], ["gauntlets"], "captain should carry its equipped item");
 
   const engRes = sim.run(`runBattle(${JSON.stringify([
@@ -987,7 +991,7 @@ test("regression #31 (v1.48): Captain slot grants +30% HP/ATK and equips one ite
   assert.equal(ramA.maxhp, ramB.maxhp, "siege engines must not receive captain HP bonus");
 });
 
-test("regression #32 (v1.49): alliance flags replace crests, castle upgrades are clearly labelled, and walls are selectable", () => {
+test("regression #32 (v1.51): alliance flags replace crests, castle upgrades are clearly labelled, and walls are selectable", () => {
   const h = loadClientHarness(["js/render/crests.js", "js/ui/sheets/castle.js"]);
   const out = h.run(`(() => {
     const svg = crestSVG("#3f9d58", "wolf", 28, null, true);
@@ -1000,4 +1004,78 @@ test("regression #32 (v1.49): alliance flags replace crests, castle upgrades are
   assert.equal(out.isFlag, true, "crestSVG renders a coloured flag with pole and animal symbol");
   assert.ok(out.defWalls.some(n => /Castle Bastions/i.test(n)), "Castle Bastions clearly named as castle upgrade");
   assert.ok(out.defTower.some(n => /Castle Arrow Slits/i.test(n)), "Castle Arrow Slits clearly named as castle upgrade");
+});
+
+test("a saved engine reproduces the server's result after the current rules change", async () => {
+  const { currentEngine, replayEngine } = require("../functions/lib/replay-engine.js");
+  const { replayArchive } = await import("../tools/replay-archive.mjs");
+  const archive = [...replayArchive()];
+  assert.equal(new Set(archive.map(a => a.id)).size, archive.length, "no duplicate workers");
+  const original = currentEngine();
+  assert.equal(archive[0].id, original.id);
+  const changed = replayEngine([original.source, "UNITS.footman.hp = 1;"]);
+  assert.notEqual(original.id, changed.id);
+
+  const day = "2026-12-20", players = Object.fromEntries(["a", "b", "c", "d"].map((uid, i) =>
+    [uid, { fromWeek: day, joinedAt: i + 1, bot: true, state: { week: day, cls: "warrior" } }]));
+  const b = worldSim.get("fightDay")({ config: { startDate: day, tz: "UTC", lockHour: 20, maxPlayers: 4 }, players, battles: {} }, day, 0);
+  const replayWith = source => {
+    let result;
+    const worker = vm.createContext({ self: { postMessage(data) { result = structuredClone(data); } } });
+    vm.runInContext(source, worker);
+    const saved = structuredClone(b.inputs);
+    saved.plans.feuds = saved.feuds;
+    saved.plans.mercs = b.mercs;
+    worker.self.onmessage({ data: { day, saved, fast: false } });
+    return result;
+  };
+  assert.notEqual(replayWith(changed.source).hash, b.resultHash);
+  const match = replayWith(original.source);
+  assert.equal(match.hash, b.resultHash);
+  assert.ok(match.res.frames.length > 1);
+  assert.equal(match.res.results[0].pid, b.results[0].pid);
+  // Production builds and full checkouts also contain the pre-snapshot Day 4 recovery.
+  if (archive.length > 1) {
+    const { run } = loadClientHarness(["js/net/replay-engine.js"]);
+    const id = run('RECOVERED_ENGINES["7dab0beaeb44985c"]');
+    const recovered = archive.find(a => a.id === id);
+    assert.ok(recovered, "the verified recovery points at a deployable engine");
+    assert.equal(vm.runInNewContext(recovered.source + "\nUNITS.ram.hp", { self: {} }), 750);
+  }
+});
+
+test("recovered battles reproduce the original scores and health bars after rewinding", async t => {
+  const { replayArchive } = await import("../tools/replay-archive.mjs");
+  const archive = new Map(Array.from(replayArchive(), a => [a.id, a.source]));
+  if (archive.size === 1) return t.skip("Replay recovery requires a full Git checkout");
+  const { run } = loadClientHarness(["js/net/replay-engine.js", "js/replay/inspector.js"]);
+  const engines = run("RECOVERED_ENGINES"), maxHp = run("replayMaxHp");
+  const week = "2026-12-17";
+  // The recovered results select the workers. Expected scores are hashes of
+  // synthetic four-lord battles run on the original, unmodified server scripts.
+  for (const [day, resultHash, expected] of [
+    ["2026-12-17", "e453bc2a92bd8004", "25b2bd487d41ad83"],
+    ["2026-12-18", "ae3c773b67b77464", "4dbbba1e3786066c"],
+    ["2026-12-19", "904ac770f720c9ef", "721273322e44eab8"],
+  ]) {
+    const id = engines[resultHash];
+    assert.ok(archive.has(id), "missing recovered engine for " + day);
+    let replay;
+    const worker = vm.createContext({ self: { postMessage(data) { replay = structuredClone(data); } } });
+    vm.runInContext(archive.get(id), worker);
+    const players = Object.fromEntries(Array.from({ length: 4 }, (_, i) =>
+      ["lord" + i, { fromWeek: week, joinedAt: i + 1, bot: true, state: { week, cls: "warrior" } }]));
+    const b = worker.fightDay({ config: { startDate: week, tz: "UTC", lockHour: 20, maxPlayers: 4 }, players, battles: {} }, day, 0);
+    assert.equal(b.resultHash, expected, day);
+    const saved = structuredClone(b.inputs);
+    saved.plans.feuds = saved.feuds;
+    saved.plans.mercs = b.mercs;
+    worker.self.onmessage({ data: { day, saved, fast: false } });
+    assert.equal(replay.hash, b.resultHash, day);
+    const { frames, meta } = replay.res;
+    assert.ok(meta.every(m => maxHp(m, frames.at(-1)) > 0));
+    const hero = meta.find(m => m.kind === "champ" && m.maxhp > m.maxhp0);
+    assert.equal(maxHp(hero, frames.at(-1)), Math.round(hero.maxhp));
+    assert.equal(maxHp(hero, frames[0]), Math.round(hero.maxhp0));
+  }
 });

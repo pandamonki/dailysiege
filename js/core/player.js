@@ -84,19 +84,31 @@ function settleRapierItems(items, uid, transfers) {
   out.push("rapier");
   return { items: out, sold };
 }
-function payRapierTransfers(state, uid, transfers) {
-  const { items, sold } = settleRapierItems(state.items, uid, transfers);
-  state.items = items;
-  const refund = sold ? Math.floor(itemCost(sold) / 2) : 0;
-  state.gold += refund;
-  return refund;
+// Swords settle first. A lost sword can free a slot for Santa's gift.
+// Only the paying client needs prices. The server, rehearsals and reports
+// use the same inventory calculation without reading a device clock.
+function settleBattleItems(items, uid, battle) {
+  const result = settleRapierItems(items, uid, battle?.rapiers || []);
+  const gift = battle?.santaKill;
+  if (gift && gift.pid === uid && ITEMS[gift.item]) {
+    if (result.items.length < ITEM_SLOTS && !result.items.includes(gift.item)) result.items.push(gift.item);
+    else result.cashGift = gift.item;
+  }
+  return result;
 }
-function paySantaGift(state, item) {
-  const items = state.items || (state.items = []);
-  if (items.length < ITEM_SLOTS && !items.includes(item)) { items.push(item); return 0; }
-  const gold = itemCost(item);
-  state.gold += gold;
-  return gold;
+function payBattleItems(state, uid, battle) {
+  const { items, sold, cashGift } = settleBattleItems(state.items, uid, battle);
+  state.items = items;
+  if (sold) state.gold += Math.floor(itemCost(sold) / 2);
+  if (cashGift) state.gold += itemCost(cashGift);
+}
+// Never mix purchases from the next planning day into a published build.
+function endOfDayBuild(plan, battle) {
+  const { items } = settleBattleItems(plan.items, plan.pid, battle);
+  return { ...plan, items, level: (plan.level || 1) + (battle?.gain?.[plan.pid] || 0) };
+}
+function endOfDayBuilds(battle) {
+  return battle?.inputs?.plans?.map(plan => endOfDayBuild(plan, battle)) || null;
 }
 function planSnapshot(s) {
   const out = {};
@@ -417,15 +429,14 @@ function livePactPartners() { // lords I formed a live alliance with today (star
   livePactsNow().forEach(p => { const m = p.members || []; if (m.includes(me)) m.forEach(id => { if (id !== me && RIVALS.some(r => r.id === id)) out.add(id); }); });
   return [...out];
 }
-// A disbanded ally still fights beside you tonight. Only a planned betrayal makes them a target.
+const currentPartners = () => [...new Set([...carriedPartners(), ...livePactPartners()])].sort();
 const allyShielded = id => !pactsEndToday() && (carriedPartners().includes(id) ? (S.pactAct || {})[id] !== "betray" : livePactPartners().includes(id));
 // Betrayal plan: immediate from t = 0. Base betrayal can target 1 or both allies; Hero betrayal can target only 1 ally (and locks out betraying a second ally).
 const betrayHeroTarget = () => carriedPartners().find(id => (S.pactAct || {})[id] === "betray" && (S.pactMode || {})[id] === "hero") || null;
 const betrayAllBasesOn = () => { const ids = carriedPartners(); return ids.length >= 2 && !pactsEndToday() && ids.every(id => (S.pactAct || {})[id] === "betray" && ((S.pactMode || {})[id] || "base") === "base"); };
 const betrayLockedTargets = () => { if (pactsEndToday() || !Object.values(S.pactAct || {}).includes("betray")) return []; return Object.keys(pactPlan().pbetray || {}); };
-function pactPlan() { // what I've decided about each carried alliance: keep, disband/break, or betray ("base" | "hero") + optional custom taunt
+function pactPlan() { // what I've decided about each carried alliance: keep or betray ("base" | "hero") + optional custom taunt
   const ids = carriedPartners(), pbetray = {}, pbetrayTaunt = {};
-  if (ids.some(id => (S.pactAct || {})[id] === "break")) return { breaks: ids, pbetray };
   const heroId = betrayHeroTarget();
   ids.forEach(id => {
     if ((S.pactAct || {})[id] !== "betray") return;
@@ -434,5 +445,5 @@ function pactPlan() { // what I've decided about each carried alliance: keep, di
     const raw = (S.pactTaunt || {})[id];
     if (raw && String(raw).trim()) pbetrayTaunt[id] = cleanBetrayTaunt(raw);
   });
-  return { breaks: [], pbetray, ...(Object.keys(pbetrayTaunt).length ? { pbetrayTaunt } : {}) };
+  return { pbetray, ...(Object.keys(pbetrayTaunt).length ? { pbetrayTaunt } : {}) };
 }

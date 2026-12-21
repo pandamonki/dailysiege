@@ -7,6 +7,12 @@ function tapAt(clientX, clientY) {
   if (mode === "replay") { pickInReplay(wx / ts, wy / ts); return; }
   const q = Math.floor(wx / ts), r = Math.floor(wy / ts);
   if (r < 0 || q < 0 || r >= N || q >= N) return;
+  if (WALL_BUILD?.sell && !sel) {
+    const id = wallRefAt(r, q);
+    if (!id) return toast("Tap a highlighted wall.");
+    WALL_BUILD = null; psel = { t: "wall", id };
+    sheet = { type: "wall", id }; render(); return;
+  }
   if (WALL_BUILD && !sel) { buildWallAt(r, q); render(); return; } // wall building: each tap puts down a new fence and pays for it
   const key = `${r},${q}`, near = sel ? null : pieceNear(wx / ts, wy / ts);
   if (!near && r === CASTLE[0] && q === CASTLE[1]) { sel = null; psel = { t: "castle" }; render(); return; } // a tap shows it in the strip; its buttons (Upgrade, Base, Army) open the rest (no second-tap castle menu)
@@ -58,7 +64,8 @@ function pieceNear(tx, ty) { // the placed piece closest to a point (in tiles), 
     const [tr, tc] = trap.tile.split(",").map(Number), dd = Math.hypot(tx - (tc + .5), ty - (tr + .55));
     if (dd < bd) { bd = dd; best = trap.id; }
   }
-  return best || exactWall || S.place[key] || groundTrapAt(key)?.id || null;
+  // A nearby soldier's enlarged touch target must not cover a wall tile.
+  return exactWall || best || S.place[key] || groundTrapAt(key)?.id || null;
 }
 function rivalNear(tx, ty, r, q) { // closest rival hero or soldier (sprite-centre hit-testing like pieceNear), rival wall, or rival castle
   const rwIdx = RWALLS.findIndex(w => wallTiles(w.r, w.c, w.dir).some(([a, b]) => a === r && b === q));
@@ -128,7 +135,7 @@ cvs.addEventListener("keydown", e => {
 });
 
 // wall building mode (from Base, Defences, Walls): every tap on a free tile in your field builds and places one fence for its price
-let WALL_BUILD = null; // { dir: "h" | "v" } while building
+let WALL_BUILD = null; // { dir: "h" | "v" } while building, { sell: true } while selecting a wall
 function buildWallAt(r, q) {
   if (S.locked) { WALL_BUILD = null; return; }
   const key = `${r},${q}`, lim = wallLimit(ctNow());

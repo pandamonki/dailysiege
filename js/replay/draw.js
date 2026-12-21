@@ -357,7 +357,10 @@ function drawTotemHealing(cx, by, age, id) {
 function crestBreakTimes(R) {
   const norm = k => (Array.isArray(k) ? k : String(k).split("|")).slice().sort().join("|"), live = new Set((R.pacts0 || []).map(norm)), has = pid => [...live].some(k => k.split("|").includes(pid)), out = {}, base = new Set([...live].flatMap(k => k.split("|")));
   (R.hl || []).filter(h => h.kind === "betray" || h.kind === "split").sort((a, b) => a.t - b.t).forEach(h => {
-    if (h.kind === "betray") (h.victims && h.victims.length ? h.victims : [h.other]).forEach(v => live.delete([h.pid, v].sort().join("|"))); else { const ids = [h.pid, ...(h.others || [])]; [...live].forEach(k => { if (k.split("|").every(x => ids.includes(x))) live.delete(k); }); }
+    if (h.kind === "betray") {
+      const out = h.backedBy ? h.other : h.pid;
+      for (const k of live) if (k.split("|").includes(out)) live.delete(k);
+    } else { const ids = [h.pid, ...(h.others || [])]; [...live].forEach(k => { if (k.split("|").every(x => ids.includes(x))) live.delete(k); }); }
     base.forEach(pid => { if (out[pid] == null && !has(pid)) out[pid] = h.t; }); });
   return out;
 }
@@ -403,6 +406,7 @@ function drawReplay(t) {
   // your traps until sprung
   R.traps.forEach(tr => { if (tr.pid === R.me && !(tr.t0 != null && time < tr.t0) && !(tr.usedT && time >= tr.usedT)) drawTrap(ctx, tr.type, tr.x * ts, (tr.y + .05) * ts, ts * .9); });
   const items = [], pulses = new Map(), healed = new Map();
+  queueCentreFlag(items, t);
   // Derive each effect from the replay clock, including after a pause or seek.
   const E = R.events;
   for (let j = lowerBound(E, time - .8); j < E.length && E[j].t <= time; j++) {
@@ -411,8 +415,8 @@ function drawReplay(t) {
     for (const id of e.targets) healed.set(id, time - e.t);
   }
   replayWalls(R, f0, time).forEach(({ w, wi, hp, links, builtLinks }) => {
-    if (replay.sel === "w:" + wi) items.push([w.y + .19, () => { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .08; ctx.strokeRect(w.x * ts + 2, w.y * ts + 2, ts - 4, ts - 4); }]);
-    items.push([w.y + .2, () => drawMapWall(ctx, w.y, w.x, w.tier, Math.max(0, hp) / w.maxhp, R.colors[w.pid], t, w.dir, links, builtLinks)]); });
+    if (replay.sel === "w:" + wi) items.push([w.y + .87, () => { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .08; ctx.strokeRect(w.x * ts + 2, w.y * ts + 2, ts - 4, ts - 4); }]);
+    queueMapWall(items, w.y, w.x, w.tier, Math.max(0, hp) / w.maxhp, R.colors[w.pid], t, w.dir, links, builtLinks); });
   // a castle's waves for the replay: how many are still home, and while they can't go yet, how long until they can (the clock beside the bars).
   // Waves are WAVE_GAP apart; from waveV2 a castle below one of its WAVE_EMERGENCY marks with a wave owed sends it once WAVE_EMERGENCY_GAP has passed.
   const waveStatus = (wv, pid, frac, time) => {
@@ -442,7 +446,8 @@ function drawReplay(t) {
       }
     }
     const color = R.colors[m.pid] || (m.pid === "neutral" ? "#d62828" : "#888888"), frac = hp / maxhp, fr = friendly(m.pid);
-    if (m.kind === "castle") { if (replay.sel === k) items.push([m.tile[0] - .01, () => { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .08; ctx.strokeRect(m.tile[1] * ts + 2, m.tile[0] * ts - ts * .3, ts - 4, ts * 1.25); }]);
+    if (m.kind === "castle") {
+      if (replay.sel === k) items.push([m.tile[0] + .87, () => { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .08; ctx.strokeRect(m.tile[1] * ts + 2, m.tile[0] * ts - ts * .3, ts - 4, ts * 1.25); }]);
       const tf = teamFlagFor(R, m.pid, time), af = tf && !tf.broken ? tf : null;
       if (!(fl & 1) && typeof zoneFor === "function" && typeof zoneCornerPosts === "function") {
         if (!replay.zonePosts) {
@@ -456,18 +461,18 @@ function drawReplay(t) {
           }]);
         });
       }
-      items.push([m.tile[0], () => {
+      items.push([m.tile[0] + .88, () => {
         drawCastle(m.tile[0], m.tile[1], color, t, R.names[m.pid], null, { frac, dead: fl & 1, friendly: fr, waves: wv ? waveStatus(wv, m.pid, frac, time) : null }, m.banner, m.ctier, null, typeof lordBadges === "function" ? lordBadges(m.pid) : null, af);
         if (!(fl & 1) && tf && tf.broken) drawCrestBreak(ctx, tf.col, tf.animal, (m.tile[1] + .5) * ts, (m.tile[0] + .88) * ts - ts * 1.35, ts * .62, tf.age);
       }]); return; }
     { atkIndex(); const dv = lastDie(k, time); const dead = (fl & 1) || (dv && f1.d.length > b + 3 && (f1.d[b + 3] & 1));
-      if (dead) { if (dv && time - dv.t < deathLen(m)) items.push([dv.y - .4 + .3, () => drawDeath(m, k, color, dv, time - dv.t, t)]); return; } }
+      if (dead) { if (dv && time - dv.t < deathLen(m)) items.push([dv.y + .45, () => drawDeath(m, k, color, dv, time - dv.t, t)]); return; } }
     if (m.gt) drawGroundingField(x * ts, y * ts, pulses.get(k) || 0, time - m.born, k);
     if (m.key === "relic") x += titanOffset(k);
     if (healed.has(k)) items.push([Number.MAX_SAFE_INTEGER, () => drawTotemHealing(x * ts, (y + .45) * ts, healed.get(k), k)]);
     const pose = poseOf(k, time, x, y, f0, f1);
     if (bc && k === bc.ci) { const [btx] = betrayTraitorPos(bc), [bvx] = betrayVictimPos(bc); pose.flip = bvx < btx; }
-    items.push([y - .4, () => {
+    items.push([y + .45, () => {
       const cx = x * ts, by = (y + .45) * ts;
       ctx.save(); if (fl & 8) ctx.globalAlpha = .35;
       let top;
@@ -531,7 +536,7 @@ function drawReplay(t) {
     }]);
   });
   drawUnderFx(time); // ground effects go beneath the units
-  items.sort((p, q) => p[0] - q[0]).forEach(([, fn]) => fn());
+  paintMapScene(ctx, items);
   drawEffects(time);
 }
 function lastDie(k, time) {

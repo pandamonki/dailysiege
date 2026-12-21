@@ -35,6 +35,8 @@ function resultsSheet() {
     return `<li><b>${esc(N(other))}</b>${gold} · ${broke ? (broke.pid === R.me ? `you broke it at ${fmt(broke.t)}` : `<span class="bad">betrayed you at ${fmt(broke.t)}</span>`) : "kept"}</li>`; });
   bet.filter(h => !(R.transfers || []).some(t => (t.from === R.me || t.to === R.me) && [t.from, t.to].includes(h.pid) && [t.from, t.to].includes(h.other))).forEach(h =>
     pactLines.push(`<li class="muted">${esc(N(h.pid))} ${h.pid === R.me ? "betray" : "betrayed"} ${esc(h.other === R.me ? "you" : N(h.other))} at ${fmt(h.t)}</li>`));
+  bet.filter(h => h.backedBy).forEach(h =>
+    pactLines.push(`<li>${esc(N(h.backedBy))} sided with ${esc(N(h.pid))} against ${esc(N(h.other))}.</li>`));
   // gold: tomorrow's income for live games
   let goldLine = `<div class="stat"><b>${signedGold(me.gold || 0)}</b><span>battle gold including contracts and bets</span></div>`;
   { const lv = R.lvl && R.lvl[R.me]; if (lv) goldLine += `<div class="stat"><b>${lv.gain ? "+" + lv.gain : "0"}</b><span>hero level${lv.gain === 1 ? "" : "s"} gained${lv.gain ? ` (now ${lv.from + lv.gain})` : ""}</span></div>`; }

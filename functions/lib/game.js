@@ -12,33 +12,9 @@ const path = require("node:path");
 const REPO = path.join(__dirname, "..", ".."), COPIED = path.join(__dirname, "..", "game");
 const ROOT = fs.existsSync(path.join(REPO, "js", "sim", "battle.js")) ? REPO : COPIED;
 
-// The game files the server runs, in index.html order. `npm run functions:sync` copies exactly these.
-// The battle simulation and everything it reads:
-const SIM_FILES = [
-  "js/config/classes.js",
-  "js/config/units.js",
-  "js/config/mercs.js",
-  "js/config/orders.js",
-  "js/config/items.js",
-  "js/config/balance.js",
-  "js/config/spells.js",
-  "js/config/trees.js",
-  "js/config/seats.js",
-  "js/config/contracts.js",
-  "js/config/bets.js",
-  "js/core/util.js",
-  "js/core/detmath.js",
-  "js/core/layout.js",
-  "js/core/player.js",
-  "js/sim/bots.js",
-  "js/sim/alliances.js",
-  "js/sim/heroTrees.js",
-  "js/sim/battle.js",
-  "js/sim/hash.js",
-];
-// The game clock, and the code that turns a game's saved data into a battle:
+// One load order for the server, function packaging and the archived replay worker.
+const { SIM_FILES, WORLD_FILES } = require("./engine-files.json");
 const CLOCK_FILES = ["js/net/clock.js"];
-const WORLD_FILES = ["js/net/clock.js", "js/net/world.js"];
 
 /**
  * @param {string[]} files classic scripts to run, paths from the repo root

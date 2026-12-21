@@ -87,14 +87,20 @@ async function notifyProposal(db, gameRef, proposal, actorSeat, pubs, send, only
   return Object.keys(msgs).length ? deliver(db, gameRef, msgs, send) : 0;
 }
 
+// Keep the plot and all names off the lock screen.
+async function notifyBacking(db, gameRef, to, status, send) {
+  const body = status === "open" ? "A private invitation is waiting in Allies." : "A private invitation was " + status + ". Open Allies for details.";
+  return deliver(db, gameRef, { [to]: { title: "Daily Siege", body, tag: "diplomacy", link: "/" } }, send);
+}
+
 async function notifyPactLeft(db, gameRef, leaverSeat, partnerSeats, pubs, send) {
   const msgs = {};
   for (const uid of partnerSeats || []) {
     if (uid === leaverSeat || (pubs[uid] && pubs[uid].bot)) continue;
     msgs[uid] = {
       title: "Daily Siege: ally left your alliance",
-      body: `${label(pubs[leaverSeat])} joined another alliance before tonight's battle. You can invite another lord before dusk.`,
-      tag: "diplomacy",
+      body: `${label(pubs[leaverSeat])} left your alliance. You can invite another lord before orders lock.`,
+      tag: "ally-left-" + leaverSeat,
       link: "/",
     };
   }
@@ -142,4 +148,4 @@ async function notifyProposalDeclined(db, gameRef, proposal, actorSeat, pubs, se
   return deliver(db, gameRef, msgs, send);
 }
 
-module.exports = { battleMessages, notifyBattle, remindUnsealed, tokensFor, notifyProposal, notifyPactFormed, notifyProposalDeclined, notifyPactLeft };
+module.exports = { battleMessages, notifyBattle, remindUnsealed, tokensFor, notifyProposal, notifyPactFormed, notifyProposalDeclined, notifyPactLeft, notifyBacking };

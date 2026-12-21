@@ -47,7 +47,7 @@ function warSummary(pw) {
     if (r.place === 1) p.wins++; if ((r.points || 0) > p.best) p.best = r.points || 0; p.treachery += r.treachery || 0; if (r.survivor) p.survived++;
     if (r.color) p.color = r.color; if (r.cls) p.cls = r.cls; }));
   // saved results carry no colour or class: take them from each battle's plans (latest day wins, as heroes can change)
-  days.forEach(d => { const pl = (pw.battles[d].inputs && pw.battles[d].inputs.plans) || [];
+  days.forEach(d => { const pl = endOfDayBuilds(pw.battles[d]) || [];
     pl.forEach(q => { const p = per[q.pid]; if (!p) return; if (q.color) p.color = q.color; if (q.cls) p.cls = q.cls; if (!p.name && q.name) p.name = q.name; p.plan = q; }); }); // p.plan: their last battle's plan, for their build
   const rank = Object.values(per).sort((a, b) => b.pts - a.pts || b.wins - a.wins || (a.pid < b.pid ? -1 : 1));
   const through3 = {}; rank.forEach(p => { through3[p.pid] = p.daily.slice(0, 3).reduce((a, b) => a + b, 0); });
@@ -75,7 +75,7 @@ function lordWeekHTML(p) {
   else if (tab === "items") body = kit.filter(x => x.item).map(tile).join("") || `<p class="muted">No items.</p>`;
   else if (tab === "army") body = armyListHTML(pl);
   else body = upgradesListHTML(pl);
-  return `<div class="wdet wl">${tabs}<div class="wtab-body insp">${pl && tab !== "stats" ? `<p class="muted wnote">As they fought the last battle${pl.level ? `, hero level ${pl.level}` : ""}.</p>` : ""}${body}</div></div>`;
+  return `<div class="wdet wl">${tabs}<div class="wtab-body insp">${pl && tab !== "stats" ? `<p class="muted wnote">After the final battle${pl.level ? `, hero level ${pl.level}` : ""}.</p>` : ""}${body}</div></div>`;
 }
 function warEndSheet() {
   const pw = prevWar(); if (!pw) return head(null, "The war", "") + `<div class="body"><p class="muted">No finished war to show yet.</p></div>`;
@@ -185,7 +185,7 @@ function layoutFor(dayKey) { // the map as it stood for that battle, from its sa
   RWALLS = []; RARMY = []; RIVALS = s.plans.filter(p => p !== mine).map(p => ({ id: p.pid, name: nameOf(p.pid), pos: p.castle, color: p.color, banner: p.banner, cls: p.cls, trust: "Unknown" }));
   applyLayout(s.N, mine.castle, RIVALS.map(r => r.pos), mapV2For(LIVE.battles[dayKey].week || dayKey), { planning: false });
 }
-function watchPrevBattle(dayKey, how) { viewPrevWar(true); const lb = document.getElementById("lobby"); if (lb) lb.hidden = true; watchLiveBattle(dayKey, how); }
+function watchPrevBattle(dayKey, how) { viewPrevWar(true); const lb = document.getElementById("lobby"); if (lb) lb.hidden = true; return watchLiveBattle(dayKey, how); }
 function endPrevView() { if (!WAR_VIEW) return; viewPrevWar(false); const lb = document.getElementById("lobby"); if (lb) lb.hidden = false; liveChanged(); } // catch up on anything that changed while it played
 // Rank the saved daily clips without running any battles or switching maps.
 let WAR_REEL = null;
@@ -198,18 +198,19 @@ function warMoments(days) {
   return top;
 }
 function startWarReel() {
+  if (WAR_REEL) return;
   const pw = prevWar(); if (!pw) return; const days = Object.keys(pw.battles).sort().filter(d => pw.battles[d].inputs);
   if (!days.length) { toast("Nothing to show yet."); return; }
-  sheet = null; WAR_REEL = null; viewPrevWar(true); toast("Finding the war's five biggest moments…");
-  setTimeout(() => { // let the toast paint before preparing the first selected day
-    const top = warMoments(days), use = days.filter(d => top.some(m => m.d === d));
-    if (!use.length) { endPrevView(); toast("Nothing big happened in this war."); return; }
-    WAR_REEL = { days: use, i: 0, top }; watchPrevBattle(use[0], "reel"); }, 60);
+  viewPrevWar(true);
+  const top = warMoments(days), use = days.filter(d => top.some(m => m.d === d));
+  if (!use.length) { endPrevView(); toast("Nothing big happened in this war."); return; }
+  // Loading a clip can take a network round trip. Keep planning pop-ups out until playback starts.
+  sheet = null; mode = "battle"; WAR_REEL = { days: use, i: 0, top }; watchPrevBattle(use[0], "reel");
 }
 function warReelNext() { // called when one day's reel ends
   const r = WAR_REEL; if (!r) return false; r.i++;
   if (r.i >= r.days.length) { WAR_REEL = null; mode = "plan"; replay = null; endPrevView(); sheet = { type: "warend" }; render(); return true; }
-  replay = null; mode = "plan"; watchLiveBattle(r.days[r.i], "reel"); return true;
+  replay = null; mode = "battle"; watchLiveBattle(r.days[r.i], "reel"); return true;
 }
 // a day's reel inside the war reel keeps only the moments picked for the war's top five
 function warReelClips(clips) {
@@ -222,8 +223,9 @@ Object.assign(A, {
   wltab: v => { sheet.ltab = v; },
   warreel: () => startWarReel(),
   warcrown: () => warCrowning(),
-  warfinal: () => { const pw = prevWar(); if (!pw || pw.practice) return; const d = Object.keys(pw.battles).sort().pop(); sheet = null; watchPrevBattle(d, "play"); },
-  warfinalreel: () => { const pw = prevWar(); if (!pw || pw.practice) return; const d = Object.keys(pw.battles).sort().pop(); sheet = null; watchPrevBattle(d, "reel"); },
+  // Keep the curtain or results open until the saved fight has loaded and passed verification.
+  warfinal: () => { const pw = prevWar(); if (!pw || pw.practice) return; const d = Object.keys(pw.battles).sort().pop(); watchPrevBattle(d, "play"); },
+  warfinalreel: () => { const pw = prevWar(); if (!pw || pw.practice) return; const d = Object.keys(pw.battles).sort().pop(); watchPrevBattle(d, "reel"); },
   warfinalrep: () => { const pw = prevWar(); if (!pw || pw.practice) return; const d = Object.keys(pw.battles).sort().pop(); sheet = { type: "report", id: d, warEnd: true }; },
   sharewar: () => { if (typeof shareWar === "function") shareWar(); },
   practiceagain: () => { if (prevWar()?.practice) { sheet = { type: "warend", confirm: true }; A.newgame(); } },
