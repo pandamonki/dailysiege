@@ -154,7 +154,7 @@ function rivalSheet(id) {
   else if (live && r.seen) {
     const g = r.seen.gear || {}, items = GEAR_SLOTS.map(([gk]) => g[gk] ? GEAR[gk][g[gk] - 1].name : null).filter(Boolean);
     const units = (r.seen.pieces || []).filter(p => p.kind === "unit");
-    intel = `<p class="muted">From yesterday's battle (level ${DAY - 1}).</p><div class="iabl"><span>${clsName(r.seen.cls)}</span>${items.map(n => `<span>${esc(n)}</span>`).join("")}${units.map(u => `<span>${esc(UNITS[u.type].name)}${unitUpStars(unitUpTier(r.seen.unitUp, u.type))}</span>`).join("")}${!items.length && !units.length ? `<span class="off">No gear or soldiers</span>` : ""}</div>`;
+    intel = `<p class="muted">After the last battle · Level ${r.seen.level}</p><div class="iabl"><span>${clsName(r.seen.cls)}</span>${items.map(n => `<span>${esc(n)}</span>`).join("")}${units.map(u => `<span>${esc(UNITS[u.type].name)}${unitUpStars(unitUpTier(r.seen.unitUp, u.type))}</span>`).join("")}${!items.length && !units.length ? `<span class="off">No gear or soldiers</span>` : ""}</div>`;
   } else if (live) intel = `<p class="muted">They didn't fight yesterday, so there's nothing to see yet.</p>`;
   else intel = `<p class="muted">Their soldiers from yesterday are shown around their castle.</p>`;
   const b = bucketOf(id);
@@ -315,7 +315,7 @@ function scoutContext() {
     if (live) { const ck = liveClock(), k = Object.keys(LIVE.battles || {}).filter(x => LIVE.battles[x].week === ck.week).sort().pop(); b = k ? LIVE.battles[k] : null; }
     else b = S && S.pHist && S.pHist["day" + (DAY - 1)] || null;
   } catch (e) { b = null; }
-  const results = (b && b.results) || [], plans = (b && b.inputs && b.inputs.plans) || [];
+  const results = (b && b.results) || [], plans = endOfDayBuilds(b) || [];
   const myRes = results.find(x => x.pid === me) || null, planBy = {};
   plans.forEach(p => { if (p && p.pid) planBy[p.pid] = p; });
   const nbrs = new Set();

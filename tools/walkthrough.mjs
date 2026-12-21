@@ -1325,6 +1325,27 @@ for (const name of engines) {
         saved.te === "Was that your best wall?" && S.locked && JSON.stringify(S.sealedSnap) === original;
     }, sealed)) throw new Error("clearing one target changed another line or the seal");
   });
+  await step("scouting and the report agree on a Rapier pickup into a full pack", async () => {
+    await js(() => {
+      const { week, planDay } = liveClock(), day = addDays(planDay, -1);
+      const rival = { pid: "rival", cls: "mage", level: 7, pieces: [], items: ["boots", "jerkin", "herbs", "buckler", "net", "salve"] };
+      const plans = [{ pid: "you", cls: S.cls, items: ["rapier"] }, rival];
+      LIVE.players.rival.plans = { [day]: { ...rival, sealed: true } };
+      LIVE.battles[day] = { week, day: DAY - 1, inputs: { plans }, gain: { rival: 2 },
+        rapiers: [{ from: "you", to: "rival" }], santaKill: { pid: "you", item: "thornmail" },
+        results: plans.map(({ pid, cls }, i) => ({ pid, cls, points: 10 - i, place: i + 1 })) };
+      refreshLiveWorld();
+      sheet = { type: "report", id: day, rkit: { rival: true, you: true } }; renderSheet();
+    });
+    const kit = page.locator('#sheet .rcard:has([data-act="rinsp"][data-v="rival"])');
+    if (await kit.locator(".kt.it").count() !== 6 || !await kit.getByLabel("Divine Rapier").count() ||
+        !await page.locator("#sheet .rcard.me").getByLabel("Spiked Mail").count()) throw new Error("incorrect items in the report");
+    await tap('#sheet [data-act="rinsp"][data-v="rival"]');
+    if (!/level 9/i.test(await page.innerText("#sheet")) || !await page.locator('#sheet .islot[title="Divine Rapier"]').count()) throw new Error("incorrect final build");
+    await js(() => { sheet = { type: "rhero", id: "rival", tab: "items" }; renderSheet(); });
+    const text = await page.innerText("#sheet");
+    if (!text.includes("Level 9") || !text.includes("Divine Rapier") || text.includes("Boots of Speed")) throw new Error("scouting still shows the opening build");
+  });
   await step("no script errors anywhere", async () => { if (errors.length) throw new Error(errors.length + " errors: " + errors.slice(0, 3).join(" ; ")); });
 
   console.log(`\n[${name} walkthrough]\n` + results.map(([s, t]) => `${s === "ok" ? "  ✓" : "  ✗"} ${t}`).join("\n"));

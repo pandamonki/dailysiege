@@ -147,7 +147,7 @@ const signedGold = g => (g >= 0 ? "+" : "") + g;
 let LASTP = null, reportBack = null;
 function reportData(id) {
   if (id === "practice") return LASTP;
-  const b = LIVE.battles && LIVE.battles[id]; return b ? { id, day: b.day, results: b.results || [], gain: b.gain || {}, xp: b.xp || {}, gold: b.gold || {}, team: !!b.team, week: b.week, rapiers: b.rapiers, santaKill: b.santaKill || null, awards: b.awards || null, wagers: b.wagers || null, plans: (b.inputs && b.inputs.plans) || null } : null;
+  const b = LIVE.battles && LIVE.battles[id]; return b ? { id, day: b.day, results: b.results || [], gain: b.gain || {}, xp: b.xp || {}, gold: b.gold || {}, team: !!b.team, week: b.week, rapiers: b.rapiers, santaKill: b.santaKill || null, awards: b.awards || null, wagers: b.wagers || null, plans: endOfDayBuilds(b) } : null;
 }
 function wagersHTML(wagers, nm) {
   if (!Array.isArray(wagers) || !wagers.length) return "";
@@ -227,14 +227,11 @@ function ptsBreakHTML(r, cls = "pbreak") {
   return `<div class="${cls}"><b>+${tot} pts:</b> ${parts.join(", ")}</div>`;
 }
 function boardHTML(d, sorted, me, nm) {
-  const holders = new Set((d.plans || []).filter(p => (p.items || []).includes("rapier")).map(p => p.pid));
-  (d.rapiers || []).forEach(r => holders.delete(r.from));
-  (d.rapiers || []).forEach(r => holders.add(r.to));
   const ord = n => n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"), num = v => v >= 1000 ? (v / 1000).toFixed(1) + "k" : String(v), has = sorted.some(r => r.dmg != null);
   const col = pid => isLive() ? teamColour(pid) : pid === "you" ? MY_COLOR : ((RIVALS.find(x => x.id === pid) || {}).color || "#b8322a");
   const open = sheet.rkit || {}, all = sorted.every(r => open[r.pid]);
   const card = r => { const medal = r.place <= 3 ? `<span class="rk-c r${r.place}">${ord(r.place)}${rankCrownSVG(r.place)}</span>` : ord(r.place), pl = d.plans && d.plans.find(p => p.pid === r.pid), kit = pl ? heroKit(pl) : [], ns = kit.filter(x => !x.item).length, ni = kit.length - ns;
-    const chips = [r.deaths != null ? `⚔ Hero ${r.kills || 0}/${r.deaths}/${r.assists || 0}` : `⚔ Hero ${r.kills || 0}`, `☠ Units ${r.ukills || 0}`, `♜ ${r.castles || 0}`].concat(r.dmg != null ? [`💥 ${num(r.dmg)}`] : [], d.gain[r.pid] ? [`+${d.gain[r.pid]} lvl`] : [], d.gold[r.pid] != null ? [`<i class="coin"></i>${signedGold(d.gold[r.pid])}g`] : [], holders.has(r.pid) ? ["Rapier"] : [], d.santaKill && d.santaKill.pid === r.pid ? ["Santa"] : []);
+    const chips = [r.deaths != null ? `⚔ Hero ${r.kills || 0}/${r.deaths}/${r.assists || 0}` : `⚔ Hero ${r.kills || 0}`, `☠ Units ${r.ukills || 0}`, `♜ ${r.castles || 0}`].concat(r.dmg != null ? [`💥 ${num(r.dmg)}`] : [], d.gain[r.pid] ? [`+${d.gain[r.pid]} lvl`] : [], d.gold[r.pid] != null ? [`<i class="coin"></i>${signedGold(d.gold[r.pid])}g`] : [], pl?.items.includes("rapier") ? ["Rapier"] : [], d.santaKill && d.santaKill.pid === r.pid ? ["Santa"] : []);
     const tag = d.plans ? "button" : "div";
     return `<div class="rcard${open[r.pid] && kit.length ? " open" : ""}${r.pid === me ? " me" : ""}"><${tag}${d.plans ? ` data-act="rinsp" data-v="${r.pid}"` : ""} class="rrow hs${r.pid === me ? " me" : ""}${d.plans ? " tap" : ""}"><span class="rk">${medal}</span>${r.cls ? `<img class="rhero" alt="" src="${spriteURL("c-" + r.cls, col(r.pid))}">` : "<span></span>"}${crestMark(r.pid, col(r.pid), "bcrest", pl && pl.banner)}<span class="rn"><b>${esc(nm(r.pid))}${lordTagsHTML(r.pid)}</b></span><span class="pts">${r.points}<small>pts</small></span><span class="rc">${chips.map(c => `<em${c.includes('class="coin"') ? ' class="goldchip"' : ""}>${c}</em>`).join("")}</span>${ptsBreakHTML(r)}</${tag}>
       ${kit.length ? `<button class="kitbtn${open[r.pid] ? " on" : ""}" data-act="rkit" data-v="${r.pid}" aria-expanded="${!!open[r.pid]}">${open[r.pid] ? "▴" : "▾"} Build</button>` : ""}
@@ -414,6 +411,10 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.50.2 · End-of-day builds", date: "2026-12-21", size: "small",
+    small: [
+      "Scouting and reports now show each hero’s final level and items, including Rapier pickups and Santa gifts.",
+    ] },
   { v: "v1.50.1 · Reckless heroes", date: "2026-12-21", size: "small",
     small: [
       "Reckless heroes now stay in the fight even below 12% health.",

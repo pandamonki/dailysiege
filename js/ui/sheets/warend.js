@@ -47,7 +47,7 @@ function warSummary(pw) {
     if (r.place === 1) p.wins++; if ((r.points || 0) > p.best) p.best = r.points || 0; p.treachery += r.treachery || 0; if (r.survivor) p.survived++;
     if (r.color) p.color = r.color; if (r.cls) p.cls = r.cls; }));
   // saved results carry no colour or class: take them from each battle's plans (latest day wins, as heroes can change)
-  days.forEach(d => { const pl = (pw.battles[d].inputs && pw.battles[d].inputs.plans) || [];
+  days.forEach(d => { const pl = endOfDayBuilds(pw.battles[d]) || [];
     pl.forEach(q => { const p = per[q.pid]; if (!p) return; if (q.color) p.color = q.color; if (q.cls) p.cls = q.cls; if (!p.name && q.name) p.name = q.name; p.plan = q; }); }); // p.plan: their last battle's plan, for their build
   const rank = Object.values(per).sort((a, b) => b.pts - a.pts || b.wins - a.wins || (a.pid < b.pid ? -1 : 1));
   const through3 = {}; rank.forEach(p => { through3[p.pid] = p.daily.slice(0, 3).reduce((a, b) => a + b, 0); });
@@ -75,7 +75,7 @@ function lordWeekHTML(p) {
   else if (tab === "items") body = kit.filter(x => x.item).map(tile).join("") || `<p class="muted">No items.</p>`;
   else if (tab === "army") body = armyListHTML(pl);
   else body = upgradesListHTML(pl);
-  return `<div class="wdet wl">${tabs}<div class="wtab-body insp">${pl && tab !== "stats" ? `<p class="muted wnote">As they fought the last battle${pl.level ? `, hero level ${pl.level}` : ""}.</p>` : ""}${body}</div></div>`;
+  return `<div class="wdet wl">${tabs}<div class="wtab-body insp">${pl && tab !== "stats" ? `<p class="muted wnote">After the final battle${pl.level ? `, hero level ${pl.level}` : ""}.</p>` : ""}${body}</div></div>`;
 }
 function warEndSheet() {
   const pw = prevWar(); if (!pw) return head(null, "The war", "") + `<div class="body"><p class="muted">No finished war to show yet.</p></div>`;

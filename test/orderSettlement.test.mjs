@@ -91,6 +91,29 @@ test("both Rapier transfers affect standing orders, never a fresh inventory or a
   assert.equal(swapped.gold, 0);
 });
 
+test("public builds settle Rapier transfers before gifts and retain the original replay inputs", () => {
+  const builds = sim.get("endOfDayBuilds");
+  const battle = {
+    inputs: { plans: [
+      { pid: "a", level: 12, items: ["rapier", ...pack.slice(1)] },
+      { pid: "b", level: 10, items: pack.slice() },
+    ] },
+    gain: { a: 2, b: 3 }, rapiers: [{ from: "a", to: "b" }], santaKill: { pid: "a", item: "thornmail" },
+  };
+  const original = plain(battle);
+  const expected = [
+    { pid: "a", level: 14, items: [...pack.slice(1), "thornmail"] },
+    { pid: "b", level: 13, items: [...pack.slice(1), "rapier"] },
+  ];
+  assert.deepEqual(plain(builds(battle)), expected);
+  assert.deepEqual(plain(builds(battle)), expected);
+  assert.deepEqual(battle, original);
+  battle.santaKill.pid = "b"; // No room after the pickup. The gift pays gold instead.
+  assert.deepEqual(plain(builds(battle)[1]), expected[1]);
+  battle.santaKill = { pid: "a", item: "jerkin" };
+  assert.deepEqual(plain(builds(battle)[0].items), pack.slice(1));
+});
+
 // Exercise the actual practice actions and snapshots. No browser rendering is required.
 function practice() {
   const game = loadSim({ extraFiles: [...WORLD_FILES, "js/core/practice.js", "js/core/state.js", "js/sim/plans.js",
@@ -179,6 +202,20 @@ test("a gift replacement refunds a new purchase once and an older item at half p
       game.run("S = JSON.parse(JSON.stringify(S)); A.resetplan()");
     }
   }
+});
+
+test("practice scouts see the completed battle even when bots rebuild for the next day", () => {
+  const game = practice();
+  game.run(`S.pHist = { day4: {
+    inputs: { plans: [{ pid: "p1", cls: "mage", level: 9, items: ["boots"] }] },
+    results: [], gain: { p1: 3 }, rapiers: [{ from: "you", to: "p1" }]
+  } };
+  setupPractice();
+  const rival = RIVALS.find(r => r.id === "p1");
+  rival._plan.items = ["jerkin"];`);
+  assert.deepEqual(plain(game.get("rival.seen.items")), ["boots", "rapier"]);
+  assert.equal(game.get("rival.seen.level"), 12);
+  assert.deepEqual(plain(game.get("S.pHist.day4.inputs.plans[0].items")), ["boots"]);
 });
 
 test("practice rollover clears bets, pays the dowry, carries the Rapier and honours a group departure", () => {

@@ -282,7 +282,7 @@ function practiceInputs() {
     betrayals: yesterday?.betrayals || [] }));
 }
 function practiceReport(b) {
-  return b ? { ...b, plans: b.inputs.plans } : null;
+  return b ? { ...b, plans: endOfDayBuilds(b) } : null;
 }
 function playPractice(inputs, saved) {
   const { plans, feuds, notes, mercs, opts } = JSON.parse(JSON.stringify(inputs));

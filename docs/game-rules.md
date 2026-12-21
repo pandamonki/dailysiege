@@ -598,6 +598,10 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - In a friends war, the report of a battle this device hasn't shown yet opens first when you next plan, with Watch and
   Highlights for the replay. Every other pop-up (gift, invitations, tips, What's new, the mercenary camp) waits until it is
   closed, and if the result lands while the camp, the seal screen or Orders is open, the report takes its place.
+- Rival profiles, scouting hints and reports use the hero’s level and inventory at the end of the reported battle.
+  Rapier transfers settle before Santa gifts. A pickup can sell the oldest item in a full pack, and losing a Rapier can
+  free a slot for a gift. Net worth uses those final items. Army details describe the troops deployed.
+  Replays start from the original orders. The next day’s purchases stay private.
 - A card per lord: medal, colour, hero sprite, name, points, and chips for heroes killed / deaths / assists, soldiers
   killed, castles taken, damage dealt, levels and gold. Build opens their skills and items; tapping a lord shows net worth and damage to heroes, soldiers and castles, then skills, items, upgrades and army. Deaths, assists and damage are recorded from 20 Nov. An assist is damaging an enemy hero in the
   10 seconds (`ASSIST_SECS`) before another lord kills it.

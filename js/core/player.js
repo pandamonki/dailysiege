@@ -98,6 +98,22 @@ function paySantaGift(state, item) {
   state.gold += gold;
   return gold;
 }
+// Settle swords first: losing one can make room for the gift.
+function payBattleItems(state, uid, battle) {
+  if (battle?.rapiers?.length) payRapierTransfers(state, uid, battle.rapiers);
+  const gift = battle?.santaKill;
+  if (gift && gift.pid === uid && ITEMS[gift.item]) paySantaGift(state, gift.item);
+}
+// Reports and scouts use only the published battle. Keep the opening plan
+// intact for replays and never mix in purchases from the next planning day.
+function endOfDayBuild(plan, battle) {
+  const state = { items: (plan.items || []).slice(), gold: 0 };
+  payBattleItems(state, plan.pid, battle);
+  return { ...plan, items: state.items, level: (plan.level || 1) + (battle?.gain?.[plan.pid] || 0) };
+}
+function endOfDayBuilds(battle) {
+  return battle?.inputs?.plans?.map(plan => endOfDayBuild(plan, battle)) || null;
+}
 function planSnapshot(s) {
   const out = {};
   for (const k of PLAN_FIELDS) if (s[k] !== undefined) out[k] = s[k];

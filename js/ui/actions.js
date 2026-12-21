@@ -216,8 +216,7 @@ const A = {
     S.gold += baseIncome(DAY) + CASTLE_INCOME[ctNow() - 1] + ((LASTP && LASTP.gold && LASTP.gold.you) || 0);
     if (LASTP) {
       (LASTP.transfers || []).forEach(t => { if (t.from === "you") S.gold -= t.gold; if (t.to === "you") S.gold += t.gold; });
-      payRapierTransfers(S, "you", LASTP.rapiers || []);
-      if (LASTP.santaKill && LASTP.santaKill.pid === "you" && ITEMS[LASTP.santaKill.item]) paySantaGift(S, LASTP.santaKill.item);
+      payBattleItems(S, "you", LASTP);
       S.pairs = LASTP.pairsEnd.slice();
       S.leftPairs = [];
       S.feuds = Array.from(new Set((S.feuds || []).concat(LASTP.feudsNew || [])));
