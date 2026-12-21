@@ -1317,3 +1317,42 @@ test("Bot budgets reserve three paid slots and place all purchased defences in e
     return [early.wavesOpen, early.waveUnits.length, fullWave, count];`);
   assert.deepEqual(r, [1, 0, true, 77]);
 });
+
+test("a private ally can stay with a single betrayer without attacking or receiving credit", () => {
+  const get = loadSim({ extraFiles: [...WORLD_FILES, "js/replay/draw.js"] }).get;
+  for (const mode of ["base", "hero"]) {
+    const result = combatFixture(`
+      a.pieces = [champ(...b.castle)]; b.pieces = [champ(...b.castle)];
+      a.pbetray = { b: "${mode}" };
+      const plans = [a,b,c,d];
+      resolveAlliances(plans, { persist: ["a|b","a|c","b|c"], v2: true,
+        backing: [{ type: "backing", status: "accepted", inviter: "a", partner: "c", target: "b" }] });
+      const res = fight(plans), fast = fight(plans, { fast: true });
+      const h = res.hl.find(h => h.kind === "betray");
+      return { support: h?.backedBy, pairs: res.pairsEnd, feuds: res.feudsNew,
+        replay: { pacts0: res.pacts0, hl: [h] },
+        credit: res.results.find(p => p.pid === "c").treachery || 0, same: battleHash(res) === battleHash(fast) };`);
+    const { replay, ...outcome } = result;
+    assert.deepEqual(outcome, { support: "c", pairs: ["a|c"], feuds: ["a|b"], credit: 0, same: true }, mode);
+    const time = replay.hl[0].t;
+    assert.equal(get("replayPairs")(replay, time - .01).length, 3);
+    assert.deepEqual([...get("replayPairs")(replay, time)], ["a|c"]);
+    assert.deepEqual({ ...get("crestBreakTimes")(replay) }, { b: time });
+  }
+});
+
+test("only an accepted invitation matching a single active betrayal can preserve an alliance", () => {
+  const result = combatFixture(`
+    const plans = [a,b,c,d], backing = { type: "backing", inviter: "a", partner: "c", target: "b" };
+    const check = (status, targets, counter = {}, persist = ["a|b","a|c","b|c"]) => {
+      a.pbetray = targets; c.pbetray = counter;
+      resolveAlliances(plans, { persist, v2: true, backing: [{ ...backing, status }] });
+      return [a.backedBy || null, c.backedBy || null];
+    };
+    return [check("accepted", {b:"base"}, {b:"hero"}), check("accepted", {}, {}),
+      check("declined", {b:"base"}), check("withdrawn", {b:"hero"}), check("open", {b:"base"}),
+      check("accepted", {b:"base", c:"base"}), check("accepted", {c:"hero"}),
+      check("accepted", {b:"base"}, {a:"hero"}), check("accepted", {b:"base"}, {}, ["a|b"])];`);
+  assert.deepEqual(result[0], ["c", "a"]);
+  for (const pair of result.slice(1)) assert.deepEqual(pair, [null, null]);
+});

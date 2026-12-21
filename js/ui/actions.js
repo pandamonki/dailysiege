@@ -301,6 +301,28 @@ const A = {
     syncBetrayTargets();
     toast("Alliance left. You can join another before battle.");
   },
+  backinvite: async (target, partner) => {
+    const targets = betrayLockedTargets(), trio = currentPartners();
+    if (targets.length !== 1 || targets[0] !== target || trio.length !== 2 || !trio.includes(partner) || target === partner) return;
+    if (isLive()) {
+      const reply = await DS.diplomacy({ action: "inviteBacking", target, partner, day: planDayKey(), war: LIVE.config.war || 1 });
+      if (!reply) return;
+      toast(reply.status === "accepted" ? "Your ally agreed to stay with you." : "Private invitation sent.");
+    } else {
+      S.liveDip = liveDiplomacy().concat({ type: "backing", id: "practice-backing", inviter: "you", target, partner,
+        status: "accepted", visibleTo: ["you", partner], public: false });
+      toast("Your ally agreed to stay with you.");
+    }
+  },
+  backreply: async (action, invitationId) => {
+    if (isLive()) {
+      const reply = await DS.diplomacy({ action, invitationId, day: planDayKey(), war: LIVE.config.war || 1 });
+      if (!reply) return;
+    } else if (action === "withdrawBacking") {
+      S.liveDip = liveDiplomacy().filter(d => d.id !== invitationId);
+    }
+    toast(action === "acceptBacking" ? "Support agreed. Your orders are unchanged." : action === "declineBacking" ? "Invitation declined." : "Agreement withdrawn.");
+  },
   pbetrayopen: () => { ensureDip(); S.pactAsk = null; const ids = carriedPartners(); if (!ids.length) return; ids.forEach((id, i) => { S.pactAct[id] = i === 0 ? "betray" : "keep"; if (i === 0) S.pactMode[id] = S.pactMode[id] || "base"; else delete S.pactMode[id]; }); S.tgtOk = true; syncBetrayTargets(); },
   pbetraycancel: () => { ensureDip(); S.pactAsk = null; carriedPartners().forEach(id => { S.pactAct[id] = "keep"; delete S.pactMode[id]; delete S.pactTaunt[id]; }); syncBetrayTargets(); },
   pbtgt: v => { ensureDip(); S.pactAsk = null; const ids = carriedPartners(); if (!ids.length) return;

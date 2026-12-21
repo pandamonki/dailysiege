@@ -372,3 +372,27 @@ test("mid-war map resize (10 to 12 lords) remaps rivals' previous-day units, her
     pl.pieces.forEach(pc => assert.ok(z12.has(`${pc.r},${pc.c}`), `${pl.pid} piece inside 12-player zone`));
   }
 });
+
+test("only a live agreement for the sealed betrayal survives into battle inputs", () => {
+  const W = world(ids), yesterday = "2026-12-19", day = "2026-12-20";
+  W.config.startDate = yesterday;
+  W.battles[yesterday] = { week: yesterday, pairsEnd: ["a|b", "a|c", "b|c"], results: [] };
+  for (const p of Object.values(W.players)) {
+    p.state.week = yesterday;
+    p.plans = { [day]: p.plans[D1] };
+  }
+  W.players.a.plans[day].pbetray = { b: "base" };
+  const before = JSON.stringify(W.players);
+  const invite = { day, type: "backing", status: "accepted", inviter: "a", partner: "c", target: "b" };
+  W.diplomacy = [invite];
+  const attacker = () => buildBattleInputs(W, day).plans.find(p => p.pid === "a");
+  assert.equal(attacker().backedBy, "c");
+  assert.equal(fightDay(W, day, 1).inputs.plans.find(p => p.pid === "a").backedBy, "c");
+  invite.status = "withdrawn";
+  assert.equal(attacker().backedBy, undefined);
+  invite.status = "accepted";
+  W.diplomacy.push({ day, type: "split", leaver: "b" }, { day, type: "pact", members: ["a", "b", "c"] });
+  assert.equal(attacker().backedBy, undefined);
+  assert.deepEqual(J(attacker().betray), {});
+  assert.equal(JSON.stringify(W.players), before);
+});

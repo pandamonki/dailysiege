@@ -357,7 +357,10 @@ function drawTotemHealing(cx, by, age, id) {
 function crestBreakTimes(R) {
   const norm = k => (Array.isArray(k) ? k : String(k).split("|")).slice().sort().join("|"), live = new Set((R.pacts0 || []).map(norm)), has = pid => [...live].some(k => k.split("|").includes(pid)), out = {}, base = new Set([...live].flatMap(k => k.split("|")));
   (R.hl || []).filter(h => h.kind === "betray" || h.kind === "split").sort((a, b) => a.t - b.t).forEach(h => {
-    if (h.kind === "betray") (h.victims && h.victims.length ? h.victims : [h.other]).forEach(v => live.delete([h.pid, v].sort().join("|"))); else { const ids = [h.pid, ...(h.others || [])]; [...live].forEach(k => { if (k.split("|").every(x => ids.includes(x))) live.delete(k); }); }
+    if (h.kind === "betray") {
+      const out = h.backedBy ? h.other : h.pid;
+      for (const k of live) if (k.split("|").includes(out)) live.delete(k);
+    } else { const ids = [h.pid, ...(h.others || [])]; [...live].forEach(k => { if (k.split("|").every(x => ids.includes(x))) live.delete(k); }); }
     base.forEach(pid => { if (out[pid] == null && !has(pid)) out[pid] = h.t; }); });
   return out;
 }

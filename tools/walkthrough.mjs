@@ -592,6 +592,29 @@ for (const name of engines) {
   await step("every mercenary has its own creature sprite in every pose, and the gold coin tag exists", async () => {
     const bad = await js(() => { const out = []; for (const k of Object.keys(MERC_UNITS)) for (const pose of ["", "w0", "w1", "w2", "w3", "a1", "a2"]) { const cv = spr(k, "#3a7bd5", pose); if (!MERC_ART[k] || !cv.width || !cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data.some((v, i) => i % 4 === 3 && v)) out.push(k + " " + pose); } if (!mercCoin().width) out.push("coin"); return out; });
     if (bad.length) throw new Error("mercenary sprites missing: " + bad.join(", ")); });
+  await step("invite the third ally to stay through a betrayal and withdraw support", async () => {
+    await closeAll();
+    const saved = await js(() => JSON.stringify(S));
+    try {
+      const [target, partner] = await js(() => {
+        const [a, b] = RIVALS.map(r => r.id);
+        S.pairs = [[a, b], ["you", a], ["you", b]].map(ids => ids.sort().join("|"));
+        S.pactAct = {}; S.livePacts = []; S.liveDip = [];
+        sheet = { type: "orders", grp: "alli" }; render(false);
+        return [a, b];
+      });
+      await tap('#sheet [data-act="pbetrayopen"]');
+      await tap('#sheet [data-act="pbtgt"][data-v="both"]');
+      if (await page.locator('#sheet [data-act="backinvite"]').count()) throw new Error("both targets offered an invitation");
+      await tap(`#sheet [data-act="pbtgt"][data-v="${target}"]`);
+      await tap(`#sheet [data-act="backinvite"][data-k="${partner}"]`);
+      const supported = await js(() => buildPlans()[0].backedBy);
+      if (supported !== partner) throw new Error("the invited bot did not back its ally");
+      if (await page.locator("#sheet .body").evaluate(el => el.scrollWidth > el.clientWidth + 1)) throw new Error("private card overflows");
+      await tap('#sheet [data-act="backreply"][data-v="withdrawBacking"]');
+      if (await js(() => buildPlans()[0].backedBy || backingInvites().length)) throw new Error("withdrawal left active support");
+    } finally { await js(state => { S = JSON.parse(state); sheet = null; render(); }, saved); }
+  });
   await step("leave a new alliance immediately, then see a lord change sides before battle", async () => {
     await closeAll();
     const saved = await js(() => {

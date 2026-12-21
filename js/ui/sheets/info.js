@@ -418,6 +418,7 @@ const PATCHES = [
     large: [
       "Leave an alliance and join another during the same planning phase, even with sealed orders.",
       "Former allies get a departure alert and lose access to each other’s shared plans. The other two members of a trio stay together.",
+      "In a trio you can privately ask one ally to stay with you when you betray the other. Accepting keeps your alliance without ordering an attack.",
       "The pre-battle screen shows which lords switched sides or chose to fight alone.",
     ],
     small: [

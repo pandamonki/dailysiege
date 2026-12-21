@@ -240,7 +240,7 @@ function buildBattleInputs(W, dayKey, opts = {}) {
   const endedPairs = diplomacy.filter(d => d.type === "left").flatMap(d => d.partners.map(id => [id, d.leaver].sort().join("|")));
   // Only public departures from yesterday's alliances belong in the replay.
   for (const p of plans) if (diplomacy.some(d => d.type === "split" && d.leaver === p.pid)) p.leftAlliance = true;
-  const { pairs, transfers } = resolveAlliances(plans, { persist: wActivePairs(W, dayKey), livePacts, endedPairs, final: final && !finV2For(dayKey), prevDay: addDays(dayKey, -1), feuds: feuds0, blocMax: balV2For(dayKey) ? BLOC_MAX : 0, v2: AV2 });
+  const { pairs, transfers } = resolveAlliances(plans, { persist: wActivePairs(W, dayKey), livePacts, endedPairs, backing: diplomacy, final: final && !finV2For(dayKey), prevDay: addDays(dayKey, -1), feuds: feuds0, blocMax: balV2For(dayKey) ? BLOC_MAX : 0, v2: AV2 });
   plans.feuds = feuds0;
   let mercs = {}; if (dayNo >= MERC_DAY) { const mer = resolveMercs(plans, { day: dayKey, dayNo, v2: mercV2For(dayKey), N: L.N, cool: id => mercCool(id, null, k => { const b = W.battles[addDays(dayKey, -k)]; return b && b.week === week ? b : null; }) }); plans.notes = (plans.notes || []).concat(mer.notes); mercs = mer.hires; }
   plans.mercs = mercs;
@@ -253,11 +253,11 @@ function buildBattleInputs(W, dayKey, opts = {}) {
 const daySeed = dayKey => (+dayKey.replace(/-/g, "") % 1000003) * 7 + 13;
 
 // The server and full replays select the same moments. Only the clip keys and betrayal pairs go into the battle record.
-// The alliances in force at a moment of a replay: the pacts the battle began with, minus any betrayed or broken since (a betrayal ends that pair,
+// The alliances in force at a moment of a replay: the pacts the battle began with, minus any betrayed or broken since (a betrayal removes one lord,
 // the last alliance splitting ends them all). Teams keep their colour for the whole battle; a pair that has ended simply loses its link.
 function replayPairs(R, time) {
   const all = (R.pacts0 || []).map(k => (Array.isArray(k) ? k : String(k).split("|")).slice().sort().join("|")), gone = new Set();
-  (R.hl || []).forEach(h => { if (h.t > time) return; if (h.kind === "betray") { all.forEach(k => { if (k.split("|").includes(h.pid)) gone.add(k); }); } else if (h.kind === "split") { const ids = [h.pid, ...(h.others || [])]; all.forEach(k => { if (k.split("|").some(x => ids.includes(x))) gone.add(k); }); } });
+  (R.hl || []).forEach(h => { if (h.t > time) return; if (h.kind === "betray") { all.forEach(k => { if (k.split("|").includes(h.backedBy ? h.other : h.pid)) gone.add(k); }); } else if (h.kind === "split") { const ids = [h.pid, ...(h.others || [])]; all.forEach(k => { if (k.split("|").some(x => ids.includes(x))) gone.add(k); }); } });
   return all.filter(k => !gone.has(k));
 }
 const HL_WIN = { split: [1.5, 4], betray: [2, 3.8], bomb: [2, 3], burst: [2.5, 1.5], fall: [4, 2], upset: [4, 2.2], revenge: [4, 2.2], giantslayer: [3, 1.6], firstblood: [3, 1.5], rapierdrop: [2.5, 2], frenzy: [2, 2.5], rapierget: [2, 2.5], winner: [4.5, 2.5] };

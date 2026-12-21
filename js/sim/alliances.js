@@ -16,7 +16,7 @@ function remainingPact(pact, leavers) {
 // alliances: offers (with a gold dowry) meet each player's terms; mutual offers ally for free
 function resolveAlliances(plans, o = {}) {
   const by = Object.fromEntries(plans.map(p => [p.pid, p])), notes = [], transfers = [], pairs = [], done = new Set(o.endedPairs || []);
-  plans.forEach(p => { p.pacts = []; p.betray = {}; p.betrayTaunt = {}; p.bombs = []; });
+  plans.forEach(p => { delete p.backedBy; p.pacts = []; p.betray = {}; p.betrayTaunt = {}; p.bombs = []; });
   const canLink = (a, b) => { // a match always needs two opposing sides: never let alliances merge everyone into one team
     const par = {}, f = x => (par[x] === undefined || par[x] === x ? (par[x] = x) : (par[x] = f(par[x])));
     plans.forEach(q => f(q.pid)); pairs.concat([[a.pid, b.pid]]).forEach(([x, y]) => { par[f(x)] = f(y); });
@@ -101,6 +101,20 @@ function resolveAlliances(plans, o = {}) {
       mine.forEach(seal);
       if (GA.length > 1 || GB.length > 1) notes.push(`${nm(GA)} and ${nm(GB)} now fight as one alliance.`);
     }
+  }
+  // A private agreement is conditional on the actual orders at lock. Only a
+  // matching single betrayal can use it. Never copy an invitation into a plan.
+  for (const offer of o.backing || []) {
+    if (offer.type !== "backing" || offer.status !== "accepted") continue;
+    const { inviter, partner, target } = offer, a = by[inviter], c = by[partner];
+    if (!a || !c || !a.pacts.includes(partner) || !a.pacts.includes(target) || !c.pacts.includes(target)) continue;
+    if (!a.betray[target] || Object.keys(a.betray).length !== 1) continue;
+    // Bots accept immediately. A human's sealed counter-betrayal always wins.
+    if (c.auto) delete c.betray[inviter];
+    if (c.betray[inviter]) continue;
+    a.backedBy = partner;
+    // If both independently chose the same victim, either can reveal first.
+    if (c.betray[target]) c.backedBy = inviter;
   }
   plans.notes = notes;
   return { pairs, transfers };

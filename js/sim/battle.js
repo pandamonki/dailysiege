@@ -801,9 +801,18 @@ function runBattle(plans, seed, opts = {}) {
   }
   const feudsNew = new Set(), betrayedBy = {}; // betrayedBy: victim -> the lords who betrayed them in this battle
   const treachery = []; // successful betrayals: [betrayer, victim]
-  function castOutTraitor(pid) {
-    const p = P[pid]; if (!p) return;
-    [...p.pacts].forEach(ally => { p.pacts.delete(ally); if (P[ally]) P[ally].pacts.delete(pid); });
+  // Until the betrayal is revealed all three still fight together. The two
+  // agreeing lords keep their link only if the trio is still intact.
+  const expelled = new Set();
+  function revealBetrayal(pid, target) {
+    const p = P[pid], partner = p.backedBy;
+    const backed = partner && p.pacts.has(partner) && p.pacts.has(target) && P[partner].pacts.has(target);
+    const out = backed ? target : pid;
+    expelled.add(out);
+    for (const ally of P[out].pacts) P[ally].pacts.delete(out);
+    P[out].pacts.clear();
+    if (backed) log(`${nm(partner)} sides with ${nm(pid)} against ${nm(target)}.`);
+    return backed ? { backedBy: partner } : {};
   }
   function detonateBetrayal(pid, opts2 = {}) {
     const p = P[pid], m = p && p.betrayMission; if (!m || m.done) return;
@@ -815,7 +824,7 @@ function runBattle(plans, seed, opts = {}) {
     const tx = opts2.tx != null ? opts2.tx : (hero ? hero.x : P[targets[0]].castle.x);
     const ty = opts2.ty != null ? opts2.ty : (hero ? hero.y : P[targets[0]].castle.y);
     const bases = [];
-    castOutTraitor(pid);
+    const backing = revealBetrayal(pid, targets[0]);
     targets.forEach((target, idx) => {
       (betrayedBy[target] || (betrayedBy[target] = new Set())).add(pid);
       P[target].revenge.add(pid); P[target].hostileTo.add(pid);
@@ -836,14 +845,14 @@ function runBattle(plans, seed, opts = {}) {
     const vNames = targets.map(lposs).join(" and ");
     const taunt = cleanBetrayTaunt((p.betrayTaunt && targets.map(q => p.betrayTaunt[q]).find(Boolean)) || DEFAULT_BETRAY_TAUNT);
     log(opts2.dying ? `Betrayal! With their dying breath, ${nm(pid)} triggers the detonator on ${vNames} keep!` : `Betrayal! ${nm(pid)} triggers the detonator on ${vNames} keep!`, "big");
-    H({ kind: "betray", bmode: "base", pid, other: targets[0], victims: targets.slice(), bases, tx, ty, x: bases[0].x, y: bases[0].y, taunt, ...(opts2.dying ? { dying: true } : {}), score: 96 });
+    H({ kind: "betray", bmode: "base", ...backing, pid, other: targets[0], victims: targets.slice(), bases, tx, ty, x: bases[0].x, y: bases[0].y, taunt, ...(opts2.dying ? { dying: true } : {}), score: 96 });
     ents.forEach(e => { if (!e.dead && (e.pid === pid || targets.includes(e.pid))) { e.rt = 0; e.peelOff = null; } });
   }
   function executeHeroBetrayal(pid, target) {
     const p = P[pid], m = p && p.betrayMission, hero = champOf(pid), th = champOf(target);
     if (!m || m.done || !p.pacts.has(target) || !P[target] || !P[target].alive || !live(hero) || !live(th)) return;
     m.done = true;
-    castOutTraitor(pid);
+    const backing = revealBetrayal(pid, target);
     (betrayedBy[target] || (betrayedBy[target] = new Set())).add(pid);
     P[target].revenge.add(pid); P[target].hostileTo.add(pid);
     p.feud.add(target); P[target].feud.add(pid); p.hostileTo.add(target);
@@ -857,7 +866,7 @@ function runBattle(plans, seed, opts = {}) {
     const taunt = cleanBetrayTaunt((p.betrayTaunt && p.betrayTaunt[target]) || DEFAULT_BETRAY_TAUNT);
     log(`Betrayal! ${nm(pid)} backstabs ${lposs(target)} hero for half their health!`, "big");
     log(`${poss(target)} army swears revenge on ${obj(pid)} and hunts their hero.`);
-    H({ kind: "betray", bmode: "hero", pid, other: target, victims: [target], tx: hero.x, ty: hero.y, vx: th.x, vy: th.y, x: th.x, y: th.y, taunt, score: 96 });
+    H({ kind: "betray", bmode: "hero", ...backing, pid, other: target, victims: [target], tx: hero.x, ty: hero.y, vx: th.x, vy: th.y, x: th.x, y: th.y, taunt, score: 96 });
     slash(th, "#ff2a2a");
     deal(hero, th, th.maxhp * BETRAY_HERO_DMG, { aoe: 1, big: 1, atype: "pure", exact: 1, ab: "Betrayal" });
     ents.forEach(e => { if (!e.dead && (e.pid === pid || e.pid === target)) { e.rt = 0; e.peelOff = null; } });
@@ -1860,9 +1869,7 @@ function runBattle(plans, seed, opts = {}) {
     return { mvp: { pid: mv, pts: results.find(r => r.pid === mv).points }, hkills: { pid: mhk, n: P[mhk].kills }, ukills: { pid: muk, n: P[muk].ukills }, spoils: { pid: sp, g: Math.round(P[sp].gold) } }; })();
   // hero progress for the week: levels gained today (capped), and the experience carried into tomorrow
   const lvlOut = {}; ents.filter(e => e.kind === "champ").forEach(e => { lvlOut[e.pid] = { from: e.lvl0, gain: e.gains, xp: Math.max(0, Math.min(Math.round(e.xp), xpNeedX(e.heroLvl) - 1)) }; });
-  // Cast the traitor out of the alliance while keeping any remaining two allies allied (allowing a secondary betrayal)
-  const traitors = new Set(hl.filter(h => h.kind === "betray").map(h => h.pid));
-  const pairsEnd = BV ? (finalDay ? [] : pact0.filter(k => !feudsNew.has(k) && !k.split("|").some(u => traitors.has(u))))
+  const pairsEnd = BV ? (finalDay ? [] : pact0.filter(k => !feudsNew.has(k) && !k.split("|").some(u => expelled.has(u))))
     : []; if (!BV) order.forEach(a => order.forEach(b => { if (a < b && P[a].alive && P[b].alive && P[a].pacts.has(b)) pairsEnd.push(a + "|" + b); }));
   const trapsUsed = traps.filter(tr => tr.used && !tr.ranger).map(tr => tr.pid + "|" + Math.round(tr.y - .5) + "," + Math.round(tr.x - .5));
   order.forEach(pid => { const c = P[pid].castle; st(pid).castleEnd = c && c.maxhp ? Math.max(0, c.hp) / c.maxhp : 0; });

@@ -32,7 +32,8 @@ function battleRecord(W, day, now, war) {
 // Everything the battle needs, in the shape the game's own code expects (see js/net/world.js).
 const battleDiplomacy = (gameRef, war, day) => gameRef.collection("diplomacy")
   .where("war", "==", war).where("day", "==", day);
-const battleAgreements = snap => snap.docs.filter(d => d.get("type") !== "proposal").map(d => d.data());
+const battleAgreements = snap => snap.docs.filter(d => d.get("type") !== "proposal" &&
+  (d.get("type") !== "backing" || d.get("status") === "accepted")).map(d => d.data());
 async function loadWorld(gameRef, cfg, day, profiles = null) {
   const config = Object.assign({}, cfg, { startDate: startDate(cfg) }), war = cfg.war || 1;
   const week = g().get("wWeekOf")({ config }, day), byDay = FieldPath.documentId(); // documents are named by their date

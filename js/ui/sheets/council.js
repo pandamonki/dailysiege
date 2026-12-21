@@ -163,6 +163,47 @@ function rivalSheet(id) {
     <div class="sec"><h3>What you know</h3>${sh ? `<div class="shints">${sh}</div>` : ""}${intel}${rivalHeroData(r) ? `<div class="row"><button class="btn small wood" data-act="rhero" data-v="${esc(r.id)}" data-k="abilities">Hero skills</button><button class="btn small wood" data-act="rhero" data-v="${esc(r.id)}" data-k="items">Hero items</button></div>` : ""}</div>
     <div class="sec"><h3>Tonight</h3><div class="rvlist">${rivalRow(r, true)}</div></div></div>`;
 }
+// Only the sender and the invited ally can read a private backing request.
+function backingInvites() {
+  const me = isLive() ? LIVE.uid : "you";
+  return liveDiplomacy().filter(d => d.type === "backing" && (d.inviter === me || d.partner === me));
+}
+const pendingBacking = () => backingInvites().filter(d => d.partner === (isLive() ? LIVE.uid : "you") && d.status === "open");
+function backingCards() {
+  const me = isLive() ? LIVE.uid : "you", invites = backingInvites();
+  const nm = id => esc(RIVALS.find(r => r.id === id)?.name || "an ally");
+  const busy = isLive() && (DS_BUSY() || LIVE.readOnly);
+  const committed = invites.some(d => d.status === "accepted" || (d.status === "open" && d.inviter === me));
+  return invites.map(d => {
+    const mine = d.inviter === me, ally = mine ? d.partner : d.inviter;
+    if (d.status === "declined" && mine) return `<p class="muted">${nm(ally)} declined to back you against ${nm(d.target)}.</p>`;
+    if (d.status !== "open" && d.status !== "accepted") return "";
+    const incoming = !mine && d.status === "open", target = nm(d.target), name = nm(ally);
+    const title = d.status === "accepted" ? `Agreed with ${name}` : mine ? `Waiting for ${name}` : `${name} asks for your support`;
+    const conflict = !mine && betrayLockedTargets().includes(ally);
+    const strike = mine ? `you betray ${target}` : `${name} betrays ${target}`;
+    const condition = d.status === "accepted" ? strike : incoming ? `you accept and ${strike}` : `${name} accepts and ${strike}`;
+    const note = conflict ? "Your betrayal against them conflicts with this agreement." :
+      incoming && committed ? "Withdraw your other invitation or agreement first." :
+      mine && (betrayLockedTargets().length !== 1 || !betrayLockedTargets().includes(d.target)) ? "Your current plan doesn’t match this invitation. Only sealed orders count." : "";
+    const button = (action, label, primary = false) => `<button class="btn small${primary ? " wax" : ""}" data-act="backreply" data-v="${action}" data-k="${esc(d.id)}"${busy || (primary && (committed || conflict)) ? " disabled" : ""}>${label}</button>`;
+    return `<div class="sec tight"><h3>Private invitation</h3><div class="invcard"><b>${title}</b>
+      <p>If ${condition}, you and ${name} stay allied. ${target} becomes an enemy of both.</p>
+      <p class="muted">${mine ? "Your ally can keep their orders and doesn’t have to attack." : "You can keep your orders. You don’t have to attack."}</p>
+      ${note ? `<p class="muted">${note}</p>` : ""}
+      <div class="optrow">${incoming ? button("declineBacking", "Decline") + button("acceptBacking", "Stay allied", true) : button("withdrawBacking", d.status === "accepted" ? "End agreement" : "Withdraw invite")}</div>
+    </div></div>`;
+  }).join("");
+}
+function backingOffer(target, partners, nm, busy) {
+  if (partners.length !== 2) return "";
+  const partner = partners.find(id => id !== target), me = isLive() ? LIVE.uid : "you";
+  if (backingInvites().some(d => d.status === "accepted" || (d.inviter === me &&
+      (d.status === "open" || (d.status === "declined" && d.partner === partner))))) return "";
+  return `<div class="invcard"><b>Stay allied with ${nm(partner)}?</b>
+    <p class="muted">Privately tell ${nm(partner)} you plan to betray ${nm(target)}. If they accept, you stay allied when you strike. They don’t have to attack.</p>
+    <div class="optrow"><button class="btn small wax" data-act="backinvite" data-v="${esc(target)}" data-k="${esc(partner)}"${busy}>Invite ${nm(partner)}</button></div></div>`;
+}
 function pactHTML() {
   const ids = carriedPartners(), partners = currentPartners();
   if (!partners.length) return "";
@@ -195,6 +236,7 @@ function pactHTML() {
       ${ids.map(id => `<button class="btn small${!isBoth && tid === id ? " on" : ""}" data-act="pbtgt" data-v="${id}" ${dis()}>${nm(id)}</button>`).join("")}
       <button class="btn small${isBoth ? " on" : ""}" data-act="pbtgt" data-v="both" ${dis()}>Both</button>
     </div></div>` : `<p class="muted">Target: <b>${nm(tid)}</b></p>`}
+    ${isBoth ? "" : backingOffer(tid, partners, nm, busy)}
     ${isBoth
       ? `<p class="muted"><b>Betray both bases:</b> Starts immediately. Your army escorts your hero to plant a bomb at each allied base, then detonates both together.</p>`
       : `<div><small class="muted">Method</small><div class="optrow">${BETRAY_MODES.map(([mk, ml]) => `<button class="btn small${mode === mk ? " on" : ""}" data-act="pmode" data-v="${mk}" data-k="${tid}" ${dis()}>${ml}</button>`).join("")}</div>
@@ -509,7 +551,7 @@ function liveDiplomacyTab() {
     return allianceCardHTML(allianceTitle(t.lords[0].name), `${t.lords.length} lords`, t.lords, t.animal, me, act); };
   return `${finalToday() ? `<p class="twistnote">Final day: pacts hold into tonight's battle, then break when your alliance is the last standing.</p>` : ""}
     ${isLive() ? `<p class="muted">${pubMode ? "Public alliances: formed alliances are announced live to all lords." : "Private alliances: formed alliances stay secret from outsiders until tonight's battle."}</p>` : ""}
-    ${departedNotice(unseenDepartures())}${formingAlliancesHTML(true)}${pactHTML()}${incHTML}${outHTML}${pastHTML}
+    ${departedNotice(unseenDepartures())}${backingCards()}${formingAlliancesHTML(true)}${pactHTML()}${incHTML}${outHTML}${pastHTML}
     <div class="sec tight"><h3>${full ? "Alliance capacity" : myGroup.length > 1 ? `Invite a 3rd lord (${myGroup.length}/${BLOC_MAX})` : "Form or join an alliance"}</h3>
       ${full ? `<p class="muted">Your alliance is full (${BLOC_MAX} of ${BLOC_MAX} lords).</p>`
         : hasOpen ? `<p class="muted">Withdraw your open proposal before inviting someone else.</p>`
@@ -645,7 +687,7 @@ function ordersSheet() {
   ensureDip();
   if (sheet.grp === "alli") {
     const atab = sheet.tab === "overview" ? "overview" : sheet.tab === "board" ? "board" : "alliances";
-    const pend = pendingInvites().length;
+    const pend = pendingInvites().length + pendingBacking().length;
     const boardN = isLive() ? ((LIVE.allianceBoard || []).filter(p => p && p.day === liveClock().planDay).length) : 0;
     const atabs = [["alliances", `Diplomacy${pend ? `<sup class="dot">${pend}</sup>` : ""}`], ["board", `Board${boardN ? `<sup class="dot">${boardN}</sup>` : ""}`], ["overview", "War Alliances"]];
     const abody = atab === "overview" ? alliancesOverviewTab() : atab === "board" ? alliancesBoardTab() : alliancesDiplomacyTab();
@@ -705,6 +747,7 @@ function sealChecks() {
   if (day >= 2 && ct < 2) ck("warn", "Castle is still tier 1. A Fortress pays for itself in two days", "castle");
   else if (day >= 4 && ct < 3) ck("warn", "Castle is a Fortress. A Citadel opens tier 3 soldiers and gear", "castle");
   if (liveDipMode()) {
+    if (pendingBacking().length) ck("warn", "A private invitation is waiting in Allies.", "alliances");
     const pend = myPendingApprovals().length;
     if (pend) ck("warn", `<b>${pend} alliance proposal${pend > 1 ? "s" : ""} waiting for your reply</b>`, "alliances");
     const forming = livePactPartners(), carried = carriedPartners();

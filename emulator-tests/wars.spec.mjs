@@ -356,3 +356,58 @@ test("leaving overlapping private agreements preserves the other pair and alerts
   assert.deepEqual(docs.filter(d => d.type === "pact").map(d => [d.pairs, d.transfers]), [[["lordA|lordB"], []]]);
   await assert.rejects(act("host1", "leave"), /standing alone/);
 });
+
+test("backing is private, conditional on the trio, and never edits orders", async () => {
+  const { diplomacyAction } = require("./lib/diplomacy.js");
+  const g = await makeGame("backing-trio"), day = "2026-11-20", sent = [];
+  await g.update({ publicAlliances: true });
+  const act = (uid, action, data = {}) => diplomacyAction(db, g.id, uid, { action, day, war: 1, ...data },
+    { now: 5000, send: (token, msg) => sent.push([token, msg.body]) });
+  const req = { target: "host1", partner: "lordB" };
+  const ref = g.collection("battles").doc("2026-11-19");
+  await ref.set({ week: "2026-11-18", pairsEnd: ["host1|lordA"] });
+  await assert.rejects(act("lordA", "inviteBacking", req), /existing ally/);
+  await ref.update({ pairsEnd: ["host1|lordA", "host1|lordB", "lordA|lordB"] });
+  for (const uid of ["lordA", "lordB", "host1"]) await db.collection("users").doc(uid).set({ fcmTokens: [uid] }, { merge: true });
+  const sealed = g.collection("players").doc("lordB").collection("orders").doc(day);
+  await sealed.set({ sealed: true, targets: ["bot1"] });
+  await assert.rejects(act("lordA", "inviteBacking", { ...req, partner: "host1" }), /existing ally/);
+  await assert.rejects(act("lordA", "inviteBacking", { ...req, day: "2026-11-19" }), /locked/);
+  const offer = await act("lordA", "inviteBacking", req);
+  assert.equal(offer.status, "open");
+  const invitation = g.collection("diplomacy").doc(offer.invitationId);
+  assert.deepEqual((await invitation.get()).get("visibleTo"), ["lordA", "lordB"]);
+  assert.equal((await invitation.get()).get("public"), false);
+  await assert.rejects(act("host1", "acceptBacking", offer), /available/);
+  await assert.rejects(act("lordA", "acceptBacking", offer), /cannot change/);
+  await assert.rejects(act("lordA", "inviteBacking", req), /Withdraw/);
+  assert.equal((await act("lordB2", "acceptBacking", offer)).status, "accepted");
+  assert.deepEqual((await sealed.get()).data(), { sealed: true, targets: ["bot1"] });
+  assert.deepEqual(sent.map(([token]) => token), ["lordB", "lordA"]);
+  assert.ok(sent.every(([, body]) => !/host1|lordA|lordB|betray/i.test(body)));
+  const world = await resolve.loadWorld(g, (await g.get()).data(), day);
+  assert.equal(world.diplomacy.find(d => d.type === "backing").status, "accepted");
+  await act("lordB", "withdrawBacking", offer);
+  await assert.rejects(act("lordB", "acceptBacking", offer), /available/);
+  const second = await act("lordA", "inviteBacking", req);
+  await act("lordB", "acceptBacking", second);
+  await act("host1", "leave");
+  assert.equal((await g.collection("diplomacy").doc(second.invitationId).get()).get("status"), "expired");
+  await assert.rejects(act("lordB", "acceptBacking", second), /available/);
+});
+
+test("a new third member may decline support and cannot be the betrayal target", async () => {
+  const { diplomacyAction } = require("./lib/diplomacy.js");
+  const g = await makeGame("backing-newcomer"), day = "2026-11-20";
+  const act = (uid, action, data = {}) => diplomacyAction(db, g.id, uid, { action, day, war: 1, ...data }, { now: 5000 });
+  await g.collection("battles").doc("2026-11-19").set({ week: "2026-11-18", pairsEnd: ["host1|lordA"] });
+  const invite = await act("host1", "propose", { targetUid: "lordB" });
+  await act("lordA", "approve", invite);
+  await act("lordB", "approve", invite);
+  await assert.rejects(act("host1", "inviteBacking", { partner: "lordA", target: "lordB" }), /existing ally/);
+  const request = { partner: "lordB", target: "lordA" };
+  const offer = await act("host1", "inviteBacking", request);
+  assert.equal((await act("lordB", "declineBacking", offer)).status, "declined");
+  await assert.rejects(act("host1", "inviteBacking", request), /declined/);
+  assert.ok(!(await resolve.loadWorld(g, (await g.get()).data(), day)).diplomacy.some(d => d.type === "backing"));
+});

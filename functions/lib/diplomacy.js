@@ -7,11 +7,12 @@
 // Private live alliances stay anonymous: outsiders proposing to a lord in a private same-day alliance
 // never get a size-cap error that leaks it. Once approved by the sender's ally (if any), the target
 // receives the invite and may either decline or accept (leaving their same-day alliance cleanly).
-// Betrayals remain secret in each lord's sealed orders until dusk.
+// An optional "backing" invitation discloses only the intended target to one ally.
+// It never reads or changes sealed orders, and is private even in public wars.
 const { FieldPath } = require("firebase-admin/firestore");
 const { loadGame, SIM_FILES, WORLD_FILES } = require("./game");
 const { startDate } = require("./clock");
-const { notifyProposal, notifyPactFormed, notifyProposalDeclined, notifyPactLeft } = require("./notify");
+const { notifyProposal, notifyPactFormed, notifyProposalDeclined, notifyPactLeft, notifyBacking } = require("./notify");
 
 let game;
 const g = () => game || (game = loadGame([...SIM_FILES, ...WORLD_FILES]));
@@ -61,11 +62,12 @@ function hasFeudBetween(groupA, groupB, feuds) {
 
 /**
  * Execute a real-time diplomacy action for `callerUid` in `gameId`.
- * Actions: "propose" | "approve" | "decline" | "withdraw" | "leave".
+ * Handles house proposals, departures and private invitations to back a betrayal.
  */
 async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now = Date.now() } = {}) {
   const action = String(payload.action || "");
-  if (!["propose", "approve", "decline", "withdraw", "leave"].includes(action)) throw failed("Unknown diplomacy action.");
+  const backingAction = ["inviteBacking", "acceptBacking", "declineBacking", "withdrawBacking"].includes(action);
+  if (!backingAction && !["propose", "approve", "decline", "withdraw", "leave"].includes(action)) throw failed("Unknown diplomacy action.");
 
   const gameRef = db.collection("games").doc(gameId);
   const [gameSnap, memSnap] = await Promise.all([gameRef.get(), gameRef.collection("members").doc(callerUid).get()]);
@@ -149,6 +151,46 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
     const { groupOf } = connectedGroups(rosterIds, allPairs);
     const publicGraph = connectedGroups(rosterIds, publicPairs);
 
+    const invitations = docs.filter(d => d.data.type === "backing");
+    if (backingAction) {
+      if (payload.day !== planDay || payload.war !== war) throw failed("This invitation is for another battle.");
+      const trio = groupOf(seat);
+      const valid = (inviter, partner, target) => trio.length === 3 &&
+        [inviter, partner, target].every(id => trio.includes(id)) && new Set([inviter, partner, target]).size === 3 &&
+        carriedPairs.includes(pairKey(inviter, target));
+      const active = d => d.data.status === "open" || d.data.status === "accepted";
+      const mine = invitations.filter(d => active(d) && d.data.visibleTo.includes(seat));
+      if (action === "inviteBacking") {
+        const { partner, target } = payload;
+        if (!valid(seat, partner, target)) throw failed("Choose one existing ally to betray and invite the other.");
+        if (mine.some(d => d.data.inviter === seat || d.data.status === "accepted"))
+          throw failed("Withdraw your current invitation or agreement first.");
+        if (invitations.some(d => d.data.inviter === seat && d.data.partner === partner && d.data.status === "declined"))
+          throw failed("That ally has already declined today.");
+        const ref = dipCol.doc(), status = pubs[partner].bot ? "accepted" : "open";
+        tx.set(ref, { type: "backing", war, day: planDay, inviter: seat, partner, target,
+          status, createdAt: now, visibleTo: [seat, partner], public: false });
+        if (status === "open") notifyEvent = { kind: "backing", to: partner, status };
+        result = { status, invitationId: ref.id };
+        return;
+      }
+      const entry = mine.find(d => d.id === payload.invitationId);
+      if (!entry) throw failed("That invitation is no longer available.");
+      const { inviter, partner, target, status } = entry.data;
+      const withdraw = action === "withdrawBacking";
+      if (!valid(inviter, partner, target) || (status !== "open" && !withdraw) ||
+          (seat !== partner && !withdraw) || (withdraw && status === "open" && seat !== inviter))
+        throw failed("You cannot change that invitation.");
+      if (action === "acceptBacking" && mine.some(d => d.id !== entry.id && (d.data.inviter === seat || d.data.status === "accepted")))
+        throw failed("Withdraw your current invitation or agreement first.");
+      const next = withdraw ? "withdrawn" : action === "acceptBacking" ? "accepted" : "declined";
+      tx.update(entry.ref, { status: next, resolvedAt: now });
+      const to = seat === inviter ? partner : inviter;
+      if (!pubs[to].bot) notifyEvent = { kind: "backing", to, status: next };
+      result = { status: next };
+      return;
+    }
+
     // A private third lord can be left behind when a public pair accepts an invite.
     // Remove only links across that boundary, including overlapping dowry records.
     const leavePacts = async (switchers, joiningGroup) => {
@@ -158,6 +200,10 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
       if (!departures.length) return allPairs;
       const leavers = departures.map(ev => ev.leaver);
       const board = await tx.get(gameRef.collection("allianceBoard").where("war", "==", war));
+      for (const { ref, data } of invitations) {
+        if (["open", "accepted"].includes(data.status) && leavers.some(id => [data.inviter, data.target, data.partner].includes(id)))
+          tx.update(ref, { status: "expired", resolvedAt: now });
+      }
       for (const post of board.docs) {
         const author = post.get("uid"), readers = post.get("visibleTo");
         const visibleTo = readers.filter(id => !departures.some(({ leaver, partners }) =>
@@ -424,7 +470,8 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
       for (const ev of leftEvents) await notifyPactLeft(db, gameRef, ev.leaver, ev.partners, pubs, send);
       for (const ev of expiredEvents) await notifyProposalDeclined(db, gameRef, ev.proposal, ev.actor, pubs, send, ev.reason);
       if (notifyEvent) {
-        if (notifyEvent.kind === "proposal") await notifyProposal(db, gameRef, notifyEvent.proposal, notifyEvent.actor, pubs, send, notifyEvent.onlyTo || null);
+        if (notifyEvent.kind === "backing") await notifyBacking(db, gameRef, notifyEvent.to, notifyEvent.status, send);
+        else if (notifyEvent.kind === "proposal") await notifyProposal(db, gameRef, notifyEvent.proposal, notifyEvent.actor, pubs, send, notifyEvent.onlyTo || null);
         else if (notifyEvent.kind === "pact") await notifyPactFormed(db, gameRef, notifyEvent.pact, notifyEvent.actor, pubs, rosterIds, publicAlliances, send);
         else if (notifyEvent.kind === "declined") await notifyProposalDeclined(db, gameRef, notifyEvent.proposal, notifyEvent.actor, pubs, send);
       }
