@@ -971,7 +971,9 @@ function runBattle(plans, seed, opts = {}) {
     const p = P[pid]; if (!p) return false;
     for (const ally of [pid, ...p.pacts]) {
       const ap = P[ally];
-      if (ap && ap.alive && ap.castleHitBy === o.pid && t - ap.castleHitT < 8) return true;
+      if (!ap) continue;
+      if (ap.clashedWith && ap.clashedWith[o.pid] > t) return true;
+      if (ap.alive && ap.castleHitBy === o.pid && t - ap.castleHitT < 8) return true;
     }
     return false;
   };
