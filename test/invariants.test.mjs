@@ -1086,7 +1086,8 @@ test("Assault attacks an exposed castle while the hero and soldiers are far away
 
 test("a hunt moves through heroes in order without waiting for castles or doubling back on respawn", () => {
   const r = combatFixture(`
-    a.level = 20; a.targets = ["b", "c", "d"]; a.temper = "reckless";
+    // The hunter must survive all three fights without a trip home to heal.
+    a.level = 25; a.targets = ["b", "c", "d"]; a.temper = "reckless";
     for (const p of [b, c, d]) { p.pieces = [champ(...p.castle)]; p.castleTier = 3; }
     return ["hunt", "assault"].map(front => {
       a.front = front;
