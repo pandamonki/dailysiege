@@ -217,6 +217,7 @@ const A = {
     if (LASTP) {
       (LASTP.transfers || []).forEach(t => { if (t.from === "you") S.gold -= t.gold; if (t.to === "you") S.gold += t.gold; });
       payRapierTransfers(S, "you", LASTP.rapiers || []);
+      (LASTP.rapiers || []).forEach(r => { if (r.from === "neutral" && r.to && r.to !== "neutral") S.santaRapier = false; if (r.to === "neutral") S.santaRapier = true; });
       if (LASTP.santaKill && LASTP.santaKill.pid === "you" && ITEMS[LASTP.santaKill.item]) paySantaGift(S, LASTP.santaKill.item);
       S.pairs = pairsAfterDepartures(LASTP.pairsEnd, LASTP.plans);
       S.feuds = Array.from(new Set((S.feuds || []).concat(LASTP.feudsNew || [])));
