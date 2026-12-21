@@ -414,6 +414,17 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.50 · Alliance flags", date: "2026-12-21", size: "large",
+    large: [
+      "Castles in a known alliance fly matching flags and mark each road with one banner. Personal shields and army colours stay yours.",
+      "Five trees curve back between neighbouring castles, one tile closer to the bases. Troops move around the new cover.",
+      "Stone paths match the centre circle on grass and snow.",
+    ],
+    small: [
+      "Clerics stay with their own Front or Guard and still heal nearby allies in rehearsals and battles.",
+      "Posting a battle plan now removes allied targets from the rehearsal copy, keeping betrayals private.",
+      "Trees, walls, banners and troops overlap according to where they stand, both in planning and during battle.",
+    ] },
   { v: "v1.49 · Change sides before battle", date: "2026-12-21", size: "large",
     large: [
       "Leave an alliance and join another during the same planning phase, even with sealed orders.",

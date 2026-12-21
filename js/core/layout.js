@@ -37,8 +37,10 @@ function treeGeom(n, size, castles) {
   const isV2 = size > mapSizeFor(n);
   const cs = isV2 ? (castles && castles.length === n ? castles : seatLayout(n, true).castles) : null;
   const angs = cs ? cs.map(([r, c]) => datan2(r + .5 - cc, c + .5 - cc)) : null;
-  // a blockade spans about 40% of the gap between neighbouring bases at its distance from the centre: three trees when lords are few, one when they are many, so a ring of them never closes off the middle
-  const rho = Math.max(3.2, .55 * Rc), w = .4 * rho * sec, m = Math.max(1, Math.min(3, Math.round((w - 1.1) / .7) + 1)), sp = m > 1 ? Math.min(1, (w - 1.1) / (m - 1)) : 0, clumps = [];
+  // Five trunks bend gently back between the castles. The same centres drive
+  // movement, placement, the gate approach and both battlefield views.
+  const rho = Math.min(Rc - .5, Math.max(3.2, .55 * Rc) + 1), clumps = [];
+  const grove = [[-.14, -.47], [.10, -.20], [.57, 0], [.10, .20], [-.14, .47]];
   for (let i = 0; i < n; i++) {
     let am = ref + (i + .5) * sec;
     if (angs) {
@@ -47,14 +49,17 @@ function treeGeom(n, size, castles) {
       am = a1 + da / 2;
     }
     const ux = dcos(am), uy = dsin(am);
-    for (let k = 0; k < m; k++) { const o = (k - (m - 1) / 2) * sp; clumps.push({ x: cc + ux * rho - uy * o, y: cc + uy * rho + ux * o, r: .55, i, k }); }
+    grove.forEach(([back, across], k) => {
+      const rad = rho + back;
+      clumps.push({ x: cc + ux * rad - uy * across, y: cc + uy * rad + ux * across, r: .38, i, k });
+    });
   }
-  return { n, cc, half, sec, ref, rim, clumps };
+  return { n, cc, half, sec, ref, rim, clumps, rho };
 }
 // a tile whose middle stands in the trees (a blockade or the forest rim): nothing can be placed there in planning
 function treeTile(r, c, n, size) {
   const G = treeGeom(n, size), x = c + .5, y = r + .5;
-  if (G.clumps.some(k => hyp(x - k.x, y - k.y) < k.r + .2)) return true; // only the tiles a trunk stands on
+  if (G.clumps.some(k => hyp(x - k.x, y - k.y) < k.r + .22)) return true; // only the tiles a trunk stands on
   const dx = x - G.cc, dy = y - G.cc, rr = hyp(dx, dy); return rr > G.half - 1.5 && rr > G.rim(datan2(dy, dx)) - .2;
 }
 // Equal fields (v2): every lord in a war gets the same number of tiles. Each field (minus tiles a tree trunk stands on) is trimmed to the size of

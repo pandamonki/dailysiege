@@ -3,6 +3,11 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
+  { id: "1.50", size: "large", title: "Alliance flags", sub: "Follow the banners to see who stands together.", items: [
+    ["Matching flags", "Allied castles fly the same colour and symbol, with one matching banner beside each road."],
+    ["Tree cover", "Small groves curve back toward the castles, leaving the road open between them."],
+    ["Stone roads", "Tiled paths lead from the centre to every castle on grass and snow."],
+  ] },
   { id: "1.49", size: "large", title: "Change sides before battle", sub: "Your alliance can change right up to lock.", items: [
     ["Leave immediately", "Leave and join a new alliance today, even with sealed orders, and your former allies get a heads-up."],
     ["Passing armies", "On the road, armies pass each other unless one is currently targeting the other or responding to an attack."],

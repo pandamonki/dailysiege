@@ -98,6 +98,8 @@ function render(keepScroll = true) {
   if (sheet) sheet.keep = keepScroll;
   syncAppBadge();
   const rp = mode === "replay";
+  // Only pairs already visible on this player's Diplomacy screen belong on the map.
+  if (!rp) planningSilks = allianceSilks(allianceGroups(S ? allyPairsWithLive() : [], [], null));
   document.getElementById("hint").hidden = rp; document.getElementById("tray").hidden = rp;
   document.getElementById("rbar").hidden = !rp; document.getElementById("commands").hidden = rp;
   const inReel = !!(rp && replay && replay.reel);

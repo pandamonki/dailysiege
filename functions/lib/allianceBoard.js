@@ -20,13 +20,17 @@ const ALLOWED_PLAN_KEYS = [
   "castle", "mapN",
 ];
 
-function sanitizeSharedPlan(raw) {
+function sanitizeSharedPlan(raw, members = []) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw failed("Invalid battle plan.");
   const out = {};
   for (const k of ALLOWED_PLAN_KEYS) {
     if (raw[k] !== undefined) out[k] = raw[k];
   }
-  // Explicitly strip any secret diplomacy / betrayal / auction / betting state
+  // Betrayals also pin the victim to the ordinary target list. Check against
+  // the server's alliance, even if the client already omitted the betrayal.
+  const hidden = new Set([...members, ...Object.keys(raw.pbetray || {})]);
+  if (out.targets !== undefined) out.targets = Array.isArray(raw.targets)
+    ? raw.targets.filter(id => typeof id === "string" && !hidden.has(id)) : [];
   out.pbetray = {};
   out.betrayAll = false;
   out.breaks = [];
@@ -135,7 +139,7 @@ async function allianceBoardAction(db, gameId, callerUid, payload = {}, { now = 
     }
 
     // action === "sharePlan"
-    const plan = sanitizeSharedPlan(payload.plan);
+    const plan = sanitizeSharedPlan(payload.plan, members);
     const summary = String(payload.summary || "").trim().slice(0, 120);
     const docId = `plan_${war}_${planDay}_${seat}`;
     tx.set(boardCol.doc(docId), {

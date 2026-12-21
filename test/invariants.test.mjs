@@ -641,7 +641,7 @@ test("poison spreads: a Venom Rogue's Poisoned Blades pass a stack to a nearby e
     const side = (pid, cls, tree, pieces) => ({ pid, me: pid === "a", name: pid, color: "#2f5fa8", cls, level: 10, castle: L.castles[pid === "a" ? 0 : 4], ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree, picks: {}, triggers: {},
       gear: {}, defences: {}, stance: "aggressive", noRetreat: true, prio: PRIORITIES.slice(), rules: [], items: [], pacts: [], hostile: [], betray: {}, ...F, ...botCombat(2), pieces });
     const venom = { b1: [0, 0, 0, 0, 0, 0], b2: [2, 0, 0, 0, 0, 0], b3: [0, 0, 0, 0, 0, 0], base: 1 };
-    const res = runBattle([side("a", "rogue", venom, [{ kind: "champ", r: m, c: m - 1 }]), side("b", "warrior", emptyTree(), [{ kind: "champ", r: m, c: m + 4 }, ...[0, 1, 2].map(k => ({ kind: "unit", type: "knight", lvl: 3, hp: 1, r: m - 1 + k, c: m + 1 }))])], 5, { fast: false, duel: {}, N: L.N, ultV2: true, balV2: true, balV3: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 4 } /* no target-list rules: a lone duel */);
+    const res = runBattle([side("a", "rogue", venom, [{ kind: "champ", r: m, c: m - 1 }]), side("b", "warrior", emptyTree(), [{ kind: "champ", r: m, c: m + 6 }, ...[0, 1, 2].map(k => ({ kind: "unit", type: "knight", lvl: 3, hp: 1, r: m - 1 + k, c: m + 1 }))])], 5, { fast: false, duel: {}, N: L.N, ultV2: true, balV2: true, balV3: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 4 });
     return res.events.filter(e => e.ty === "shot" && e.c === "#7ad84a").length; })()`);
   assert.ok(n >= 2, `poison spread ${n} times against three knights side by side`);
 });
@@ -966,6 +966,59 @@ const combatFixture = body => JSON.parse(sim.run(`(() => {
   });
   return JSON.stringify((() => { ${body} })());
 })()`));
+
+test("Clerics follow their own Front or Guard and can heal passing allies without chasing them", () => {
+  const r = combatFixture(`
+    // Ally A is first in the roster, south of B. B marches due east.
+    a.pacts = ["b"]; b.pacts = ["a"];
+    a.targets = ["c"]; b.targets = ["d"]; c.targets = ["a"]; d.targets = ["b"];
+    b.pieces = [champ(8, 5), unit("healer", 8, 3)];
+    function opening() {
+      const x = fight(sides), i = 4 * x.meta.findIndex(m => m.key === "healer");
+      const frame = x.frames.find(f => f.t === 2);
+      return { x: frame.d[i], y: frame.d[i + 1], healed: x.events.some(v => v.sk === "heal" && v.t <= 1) };
+    }
+    const healthy = opening();
+    const other = { ...unit("knight", 13, 7), hp: .5 };
+    a.pieces.push(other);
+    const far = opening();
+    other.r = 11; other.c = 3;
+    const outside = opening();
+    other.r = 9;
+    const passing = opening();
+    a.pieces.pop();
+    b.pieces = [champ(8, 2), unit("healer", 8, 3), unit("knight", 8, 5)];
+    const heroAtHome = opening();
+    b.pieces = [champ(8, 5), unit("healer", 8, 2)];
+    return { healthy, far, outside, passing, heroAtHome, guard: opening() };`);
+  for (const key of ["healthy", "far", "outside", "heroAtHome"]) {
+    const { x, y } = r[key];
+    assert.ok(x > 4.5 && Math.abs(y - 8.5) < .2, key + " left the march at " + [x, y]);
+  }
+  assert.ok(r.passing.healed, "a wounded ally in range still receives healing");
+  assert.ok(r.guard.x < 3, "Guard Cleric stayed at home while the hero marched out");
+});
+
+test("every castle road stays open between five-tree gates on every war size", () => {
+  for (let n = 2; n <= 12; n++) {
+    const r = sim.run(`(() => {
+      const L = seatLayout(${n}, true), g = treeGeom(${n}, L.N, L.castles);
+      const clear = L.castles.every(([r, c]) => {
+        const dx = c + .5 - g.cc, dy = r + .5 - g.cc;
+        return g.clumps.every(t => {
+          const x = t.x - g.cc, y = t.y - g.cc;
+          return x * dx + y * dy < 0 || Math.abs(x * dy - y * dx) / hyp(dx, dy) > t.r + .22;
+        });
+      });
+      return { clear, count: g.clumps.length, curved: g.clumps.every(t => {
+        const dist = hyp(t.x - g.cc, t.y - g.cc);
+        return t.k === 2 ? dist > g.rho + .5 : dist < g.rho + .2;
+      }) };
+    })()`);
+    assert.equal(r.count, 5 * n);
+    assert.ok(r.clear && r.curved, `${n} seats must leave clear roads and a gentle bend`);
+  }
+});
 
 test("passing Fronts fight over a current pick in either direction, never a queued one", () => {
   const r = combatFixture(`
