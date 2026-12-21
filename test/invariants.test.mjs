@@ -998,18 +998,30 @@ test("passing Fronts fight over a current pick in either direction, never a queu
   assert.deepEqual(r.hill, ["a", "b"]);
 });
 
-test("Assault chooses the army while Hero Hunt chooses the hero", () => {
+test("Assault marches to the nearer fighter while Hero Hunt pursues the hero", () => {
   const r = combatFixture(`
     a.level = 20; a.targets = ["b"]; a.temper = "reckless"; a.pieces = [champ(12, 8)];
-    // The hero and soldier start equally far away, on opposite sides of the attacker.
-    b.pieces = [champ(12, 4), unit("footman", 12, 12)]; b.targets = ["a"];
-    return ["assault", "hunt"].map(front => {
-      a.front = front;
-      const x = fight([a, b]);
+    b.targets = ["a"];
+    // Opposite sides, both outside initial combat range. Move the hero closer in the last case.
+    return [["assault", 3, 11], ["hunt", 3, 11], ["assault", 5, 13]].map(([front, hero, soldier]) => {
+      a.front = front; b.pieces = [champ(12, hero), unit("footman", 12, soldier)];
+      const x = fight([a, b], { duel: {} });
       const death = x.events.find(e => e.ty === "die" && x.meta[e.id].pid === "b");
       return x.meta[death.id].kind;
     });`);
-  assert.deepEqual(r, ["unit", "champ"]);
+  assert.deepEqual(r, ["unit", "champ", "champ"]);
+});
+
+test("Assault attacks an exposed castle while the hero and soldiers are far away", () => {
+  const r = combatFixture(`
+    // Duel omits the free guard. The castle is three tiles west and both fighters are far east.
+    a.level = 20; a.temper = "reckless"; a.pieces = [champ(8, 4)];
+    b.pieces = [champ(8, 13), unit("footman", 8, 14)];
+    const x = fight([a, b], { duel: {} }), hero = x.meta.findIndex(m => m.pid === "a" && m.champ);
+    const first = x.events.find(e => e.ty === "atk" && e.id === hero);
+    return { west: first.dx < 0, damage: x.stats.b.castleBy.a,
+      same: battleHash(x) === battleHash(fight([a, b], { duel: {}, fast: true })) };`);
+  assert.ok(r.west && r.damage > 0 && r.same);
 });
 
 test("a hunt moves through heroes in order without waiting for castles or doubling back on respawn", () => {

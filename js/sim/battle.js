@@ -1064,7 +1064,7 @@ function runBattle(plans, seed, opts = {}) {
     const near = ents.filter(o => !o.dead && o.kind !== "castle" && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e) && (guard || escort ? d(o, anchor) <= radius : inPlanReach(e, o, reachFor(e, o, eng))));
     if (near.length) return byPrio(e, near);
     if (guard || escort) return null;
-    if (PV && !(p.ordV2 && (planOf(e) === "hunt" || planOf(e) === "slayer"))) { const cs = ents.filter(o => !o.dead && o.kind === "castle" && hostile(e.pid, o.pid) && (!goal || o.pid === goal) && d(o, e) <= PASSING_CASTLE); if (cs.length) return minBy(cs, o => Math.round(d(o, e) * 1e3) + fairTie(seed, e.pid, o.pid)); } // a rival castle on the way
+    if (PV && fpl !== "hunt" && fpl !== "slayer" && fpl !== "assault") { const cs = ents.filter(o => !o.dead && o.kind === "castle" && hostile(e.pid, o.pid) && (!goal || o.pid === goal) && d(o, e) <= PASSING_CASTLE); if (cs.length) return minBy(cs, o => Math.round(d(o, e) * 1e3) + fairTie(seed, e.pid, o.pid)); } // a rival castle on the way
     { const rv = [...p.revenge].filter(q => P[q] && fighting(q) && hostile(e.pid, q)).map(q => ents.find(o => !o.dead && o.kind === "champ" && o.pid === q && vis(o, e))).filter(Boolean); if (rv.length) return minBy(rv, o => d(o, e)); }
     if (holdsHill(e) && t < HOLD_END) { // contest the battleground: only fight what stands on the hill
       const onHill = ents.filter(o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e) && inCentre(o.x, o.y));
@@ -1082,6 +1082,12 @@ function runBattle(plans, seed, opts = {}) {
       }
       if (!g) return null;
       const theirs = ents.filter(o => !o.dead && o.pid === g && o.kind !== "totem" && vis(o, e)); if (!theirs.length) return null;
+      // Only choose a march destination here. Nearby combat and defensive calls take priority above.
+      // A half-tile margin keeps a moving pair of targets from repeatedly swapping the lead.
+      if (pl === "assault") {
+        const closest = minBy(theirs, o => d(o, e));
+        return theirs.includes(cur) && d(cur, e) <= d(closest, e) + .5 ? cur : closest;
+      }
       const rank = pl === "siege" ? (o => o.kind === "castle" ? 0 : 1) : pl === "slayer" ? (o => o.kind === "champ" ? 1 : o.kind === "castle" ? 2 : 0) : (o => o.kind === "champ" ? 0 : o.kind === "castle" ? 2 : 1); // conquest (and a hunt with no hero left): hero, army, castle
       const top = Math.min(...theirs.map(rank)); return minBy(theirs.filter(o => rank(o) === top), o => d(o, e));
     }

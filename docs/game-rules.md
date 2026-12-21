@@ -368,7 +368,9 @@ Practice and real wars use these rules from the 26 Nov battle (`ZONE_V1_FROM` in
   change to them counts as confirming. The map draws the route to the first target, then fainter lines on to the second and third.
   Each rival on the target list (and rival castle sheet) shows compact scouting hints from yesterday's public battle and map position (e.g., **Razed you** / **Hit you**, yesterday's build such as **Siege**, **Fortress**, **Hero carry**, **Swarm**, or **Hill**, and **Neighbour** for direct flank neighbours).
 - **The Front’s plan** sets where fighters march between engagements. Combat priorities still apply within reach.
-  - **Assault** seeks the target’s soldiers first, then the hero, then the castle.
+  - **Assault** sends each fighter toward the current lord’s closest visible unit, hero or castle, measured in a straight
+    line. To avoid turning back and forth, the fighter keeps a valid march destination until another is more than half a
+    tile closer. Nearby combat and defence can still interrupt the march.
   - **Hero Hunt** works through the list in order. Once a hero is dead or missing when their turn comes, the Front and later
     waves move on, whoever got the kill. A respawn does not interrupt the next hunt. Stealth alone never completes a pick.
     Once the list runs out, hunters prefer the fallback lord’s visible hero, then the nearest visible enemy hero.

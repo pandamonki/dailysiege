@@ -840,8 +840,9 @@ for (const name of engines) {
     if (!(await js(() => buildPlans()[0].front === "hunt")) || !(await page.locator("#sheet").innerText()).includes("When a hero falls"))
       throw new Error("Hero Hunt must explain when it moves on and reach the battle plan");
     await tap('#sheet [data-act="zfront"][data-v="assault"]');
-    if (!(await js(() => buildPlans()[0].front === "assault")) || (await page.locator("#sheet").innerText()).includes("When a hero falls"))
-      throw new Error("switching to Assault must clear the hunt instructions");
+    const assaultText = await page.locator("#sheet").innerText();
+    if (!(await js(() => buildPlans()[0].front === "assault")) || assaultText.includes("When a hero falls") || !assaultText.includes("nearest unit, hero or castle"))
+      throw new Error("switching to Assault must explain the nearest target and clear the hunt instructions");
     await tap('#sheet [data-act="zfront"][data-v="hill"]'); await tap('#sheet .tabs button:has-text("Combat")'); await tap('#sheet [data-act="ztemper"][data-v="wary"]');
     const p = await js(() => { const q = buildPlans()[0]; return { front: q.front, temper: q.temper, flanks: q.flanks || null, flankBtns: document.querySelectorAll('#sheet [data-act="zflank"]').length, zones: ZONES }; });
     if (p.front !== "hill" || p.temper !== "wary" || p.flanks || p.flankBtns || p.zones.join() !== "guard,front") throw new Error("zone orders did not reach the plan, or flanks are still there: " + JSON.stringify(p));
