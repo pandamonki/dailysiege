@@ -414,6 +414,11 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.50.1 · Reckless heroes", date: "2026-12-21", size: "small",
+    small: [
+      "Reckless heroes now stay in the fight even below 12% health.",
+      "Shortened alliance notices, betrayal invites and shared plan instructions.",
+    ] },
   { v: "v1.50 · Alliance flags", date: "2026-12-21", size: "large",
     large: [
       "Castles in a known alliance fly matching flags and mark each road with one banner. Personal shields and army colours stay yours.",

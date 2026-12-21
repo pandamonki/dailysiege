@@ -333,7 +333,7 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
 - **Army falls back when:** never, castle under attack (3+ enemies within 3 tiles), a siege engine within 5 tiles of
   the castle, the hero falls, or the hero falls back. The army goes home, fights what is there, and returns to its plan
   4 seconds after the danger has passed.
-- **Hero stance:** sets when the hero alone goes home to heal (aggressive 12%, skirmish 30%, cautious 45% health).
+- **Hero retreat:** a Steady hero can go home to heal below 30% health and a Wary hero below 45%. A Reckless hero never retreats to heal.
   Soldiers never retreat on their own. Mage and Archer heroes take a short step back when a melee fighter hits them.
 - **Combat groups:** what the hero, melee, ranged and healers go for first within their reach (Hero, Melee, and Ranged can also prioritise **Enemy castle**, locking onto the target castle within 5 tiles or weapon range + 1.5).
 - **Reach and order commitment:** melee fighters, heroes included, stop for an enemy within 2 tiles, ranged fighters within 3 (`ENGAGE_MELEE`, `ENGAGE_RANGED` in `js/sim/battle.js`). Anyone who is struck answers the attacker (up to 4 tiles) unless already swinging at an enemy in range (or swinging at a castle under a Siege plan or 1st-priority Enemy castle). Once a fighter is fighting its target army, it may pick any fighter of that army within 5 tiles (`ENGAGED_R`) by its combat group's priorities. Siege and Hero Hunt against soldiers only stop within 1.2 tiles (`SIEGE_REACH`).
@@ -379,7 +379,7 @@ Practice and real wars use these rules from the 26 Nov battle (`ZONE_V1_FROM` in
   - **Hold the Hill** contests the centre until 3:00, then marches on the target.
   These plans grant no damage bonus against other plans.
 - **Surround slow (pinning):** when 2 hostile melee fighters engage the same target in melee range, the target is slowed by 30%; when 3 or more engage it, the slow increases to 50% (shown as a dashed orange ring and "Pinned!" callout; it never roots or stuns).
-- **Army temper** (whole army, hero included): Reckless (+15% damage, 15% more damage taken, never falls back, aggressive hero),
+- **Army temper** (whole army, hero included): Reckless (+15% damage dealt and taken, neither the army nor the hero retreats),
   Steady (falls back when 3 enemies reach the castle) or Wary (10% less damage, 20% less taken, falls back when 2 enemies reach the
   castle, cautious hero).
 - **Waves have no zone choice:** every wave joins the Front and follows the army's targets, Front plan and combat priorities once it

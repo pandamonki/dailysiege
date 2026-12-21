@@ -1494,7 +1494,7 @@ function runBattle(plans, seed, opts = {}) {
       if (e.kind === "champ") tryAbilities(e);
       return;
     }
-    // falling back to heal: every stance retreats when hurt enough, then returns to the fight (betrayers finish their initial betrayal target first)
+    // Army fallback is separate from a hero going home to heal. Reckless disables both.
     if (p.ordV2 && (e.kind === "unit" || (e.kind === "champ" && !e.retreating)) && !e.noRetreat && !e.cart && !e.ram && !e.cat && e.order !== "guard" && !hasBetrayTarget(p) && p.fallbackUntil > t && p.castle && p.castle.hp > 0) { // orders v2: the whole army falls back home and defends it
       const home = p.castle, foe = minBy(enemiesNear(e, home.x, home.y, 6), x => d(x, e));
       if (foe && d(e, home) <= 6.5) { e.tgt = foe; e.rt = .6; } else { if (d(e, home) > 1.8) moveToward(e, home.x, home.y - .9, 1.5); if (e.kind === "champ") tryAbilities(e); return; }

@@ -967,6 +967,13 @@ const combatFixture = body => JSON.parse(sim.run(`(() => {
   return JSON.stringify((() => { ${body} })());
 })()`));
 
+test("Reckless disables both army fallback and hero retreat while Steady and Wary keep their thresholds", () => {
+  assert.equal(sim.run("TEMPER_FALLBACK.reckless"), "none");
+  for (const [temper, threshold] of Object.entries({ reckless: 0, steady: .3, wary: .45 })) {
+    assert.equal(sim.run(`RETREAT_AT[TEMPER_STANCE.${temper}]`), threshold, temper);
+  }
+});
+
 test("Clerics follow their own Front or Guard and can heal passing allies without chasing them", () => {
   const r = combatFixture(`
     // Ally A is first in the roster, south of B. B marches due east.
@@ -1079,7 +1086,8 @@ test("Assault attacks an exposed castle while the hero and soldiers are far away
 
 test("a hunt moves through heroes in order without waiting for castles or doubling back on respawn", () => {
   const r = combatFixture(`
-    a.level = 20; a.targets = ["b", "c", "d"]; a.temper = "reckless";
+    // The hunter must survive all three fights without a trip home to heal.
+    a.level = 25; a.targets = ["b", "c", "d"]; a.temper = "reckless";
     for (const p of [b, c, d]) { p.pieces = [champ(...p.castle)]; p.castleTier = 3; }
     return ["hunt", "assault"].map(front => {
       a.front = front;

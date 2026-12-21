@@ -610,6 +610,10 @@ for (const name of engines) {
       await tap(`#sheet [data-act="backinvite"][data-k="${partner}"]`);
       const supported = await js(() => buildPlans()[0].backedBy);
       if (supported !== partner) throw new Error("the invited bot did not back its ally");
+      const [sender, victim] = await js(ids => ids.map(id => RIVALS.find(r => r.id === id).name), [partner, target]);
+      const accepted = page.locator('#sheet .invcard:has([data-v="withdrawBacking"])');
+      if (await accepted.locator("b").innerText() !== `${sender} stays your ally if you betray ${victim}.` || await accepted.locator("p").count())
+        throw new Error("expected a one-sentence betrayal agreement");
       if (await page.locator("#sheet .body").evaluate(el => el.scrollWidth > el.clientWidth + 1)) throw new Error("private card overflows");
       await tap('#sheet [data-act="backreply"][data-v="withdrawBacking"]');
       if (await js(() => buildPlans()[0].backedBy || backingInvites().length)) throw new Error("withdrawal left active support");
@@ -619,7 +623,8 @@ for (const name of engines) {
         render(false);
       }, [target, partner]);
       const card = page.locator('#sheet .invcard:has([data-v="ignoreBacking"])');
-      if (!(await card.innerText()).includes("won’t know if you ignore")) throw new Error("missing privacy tip");
+      if (await card.locator("b").innerText() !== `${sender} plans to betray ${victim}. Want to join?`) throw new Error("wrong betrayal invitation");
+      if (!(await card.innerText()).includes(`Ignoring won’t notify ${sender}.`)) throw new Error("missing privacy tip");
       await tap('#sheet [data-v="ignoreBacking"]');
       if (!(await js(() => S.locked && S.liveDip[0].status === "open" && !pendingBacking().length)) || await card.count())
         throw new Error("ignoring must hide the invitation privately and keep orders sealed");
