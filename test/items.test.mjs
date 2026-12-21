@@ -44,19 +44,19 @@ const itemDuel = sim.run(`items => {
   return runBattle(plans, 77, { N, duel: {}, heroV3: true, balV4: true, dayNo: 4 });
 }`);
 
-test("attack bonuses display as whole numbers while battles keep the exact values", () => {
+test("the shop, planning and battle use the same whole attack bonuses", () => {
   const attack = items => itemDuel(items).meta.find(m => m.kind === "champ");
   const base = attack([]).atk0;
-  for (const [items, bonus, label] of [
-    [["whetstone"], 6.9, "+7"], [["gauntlets"], 13.8, "+14"], [["daedalus"], 13.8, "+14"],
-    [["whetstone", "gauntlets", "daedalus"], 34.5, "+35"],
+  for (const [items, bonus] of [
+    [["whetstone"], 7], [["gauntlets"], 14], [["daedalus"], 14],
+    [["whetstone", "gauntlets", "daedalus"], 35],
   ]) {
     const hero = attack(items);
-    if (items.length === 1) assert.ok(sim.get("itemDesc")(items[0]).startsWith(`${label} attack`), items[0]);
-    assert.ok(sim.get("atkSplit")(base, hero.fatk).includes(`<span class="iatk">${label}</span>`), `display for ${items}`);
-    assert.ok(Math.abs(sim.get("itemAtk")(items) - bonus) < 1e-6, `planning bonus for ${items}`);
+    if (items.length === 1) assert.ok(sim.get("itemDesc")(items[0]).startsWith(`+${bonus} attack`), items[0]);
+    assert.ok(sim.get("atkSplit")(base, hero.fatk).includes(`<span class="iatk">+${bonus}</span>`), `display for ${items}`);
+    assert.equal(sim.get("itemAtk")(items), bonus, `planning bonus for ${items}`);
     assert.ok(Math.abs(hero.atk0 - base - bonus) < 1e-6, `starting attack for ${items}`);
-    assert.ok(Math.abs(hero.fatk - bonus) < 1e-6, `replay bonus for ${items}`);
+    assert.equal(hero.fatk, bonus, `replay bonus for ${items}`);
   }
 });
 
@@ -136,7 +136,7 @@ test("itemHp/itemAtk/itemSpd and itemDesc reflect ITEM_X (tuneV1) and meta recor
     return { hp, atk, spd, desc, maxhp0: m.maxhp0, fhp: m.fhp, atk0: m.atk0, maxhpEnd: m.maxhp };
   })()`);
   assert.ok(Math.abs(r.hp - 299) < 1e-6, `vanguard hp ${r.hp}`);
-  assert.ok(Math.abs(r.atk - 13.8) < 1e-6, `gauntlets atk ${r.atk}`);
+  assert.equal(r.atk, 14, `gauntlets atk ${r.atk}`);
   assert.ok(Math.abs(r.spd - 0.483) < 1e-6, `boots spd ${r.spd}`);
   assert.match(r.desc, /\+299 health/);
   assert.ok(Math.abs(r.maxhp0 - 839) < 1e-6, `starting shaman+vanguard maxhp0 ${r.maxhp0}`);

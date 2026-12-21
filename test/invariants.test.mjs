@@ -1246,6 +1246,20 @@ test("Final split includes fallen allies and their surviving armies still earn c
   assert.equal(r.credited, 2);
 });
 
+test("attack items add whole bonuses once per distinct item in both battle modes", () => {
+  const result = combatFixture(`
+    a.pieces = [champ(8, 7)]; b.pieces = [champ(8, 8)];
+    return [false, true].map(fast => {
+      const hero = items => {
+        a.items = items;
+        return fight([a, b], { duel: {}, fast }).meta.find(m => m.pid === "a" && m.kind === "champ");
+      };
+      const base = hero([]), equipped = hero(["whetstone", "gauntlets", "daedalus", "daedalus"]);
+      return [equipped.atk0 - base.atk0, equipped.fatk];
+    });`);
+  assert.deepEqual(result, [[35, 35], [35, 35]]);
+});
+
 test("the Divine Rapier adds 100 to weapon hits before armour and leaves Chain Lightning unchanged", () => {
   const r = combatFixture(`
     a.pieces = [champ(8, 7)]; a.cls = "shaman"; a.level = 5; a.tree.b1 = [4, 1];

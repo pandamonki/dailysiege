@@ -35,7 +35,7 @@ const HELP = {
   shop: ["Shop", [
     ["Equipment", "Carry up to 6 items. Purchases from this planning phase refund in full. Older items sell for half price."],
     ["Gifts", "Take 60 gold instead if all six slots are full or you already own every item on offer."],
-    ["Damage", "The green number shows your combined item bonus. Attack values are rounded for display. Battles use the full values before crits. Daedalus replaces the Crystalys crit roll. A Focused Aim crit takes priority over either item."],
+    ["Damage", "Whetstone adds 7 attack. Gauntlets of Power and Daedalus each add 14. The green number shows their combined bonus before crits. Daedalus replaces the Crystalys crit roll. A Focused Aim crit takes priority over either item."],
     ["Defence & auras", "Only the strongest flat block applies. Different auras work together, but copies of the same aura do not stack."],
     ["Lifesteal", "Lifesteal uses the health your target loses after armour, block and shields. A Rogue with Vampiric Fang recovers up to 25.8 health for every 100 health taken."],
   ]],

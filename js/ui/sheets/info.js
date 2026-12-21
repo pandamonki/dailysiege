@@ -416,8 +416,8 @@ function abilLines(k, r) {
 const PATCHES = [
   { v: "v1.48.2 · Item attack", date: "2026-12-21", size: "small",
     small: [
-      "The Captain’s planning panel now counts bonus attack from items once. Battle damage is unchanged.",
-      "The shop, planning screen and replays show item attack bonuses as whole numbers again.",
+      "Whetstone now adds 7 attack in battle. Gauntlets of Power and Daedalus each add 14, matching the shop.",
+      "The Captain’s planning panel now counts bonus attack from items once.",
     ] },
   { v: "v1.48.1 · Battle replays", date: "2026-12-21", size: "small",
     small: [

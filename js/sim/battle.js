@@ -179,7 +179,14 @@ function runBattle(plans, seed, opts = {}) {
     e.itemV5 = !!pl.itemV5; e.shellV2 = !!pl.shellV2; e.itemV6 = !!pl.itemV6; e.auraV2 = !!pl.auraV2;
     if (e.itemV5) { // flat items
       const IX = pl.tuneV1 ? ITEM_X : 1; // agency pass: items' stats ITEM_X stronger
-      its.forEach(k => { const st0 = e.itemV6 && k === "hpring" ? { hp: ITEM_V6.hpringHp } : e.itemV6 && k === "boots" ? { spd: ITEM_V6.bootsSpd } : ITEM_FLAT[k]; if (!st0) return; const st = IX === 1 ? st0 : Object.fromEntries(Object.entries(st0).map(([q, v]) => [q, v * IX])); if (st.atk) { e.atk += st.atk; e.flatAtk = (e.flatAtk || 0) + st.atk; } if (st.hp) { e.maxhp += st.hp; e.flatHp = (e.flatHp || 0) + st.hp; } if (st.spd) e.spd += st.spd; if (st.block) e.block = Math.max(e.block || 0, st.block); });
+      its.forEach(k => {
+        const st = e.itemV6 && k === "hpring" ? { hp: ITEM_V6.hpringHp } : e.itemV6 && k === "boots" ? { spd: ITEM_V6.bootsSpd } : ITEM_FLAT[k];
+        if (!st) return;
+        if (st.atk) { const atk = scaledItemAttack(st.atk, IX); e.atk += atk; e.flatAtk = (e.flatAtk || 0) + atk; }
+        if (st.hp) { const hp = st.hp * IX; e.maxhp += hp; e.flatHp = (e.flatHp || 0) + hp; }
+        if (st.spd) e.spd += st.spd * IX;
+        if (st.block) e.block = Math.max(e.block || 0, st.block * IX);
+      });
       e.hp = e.maxhp;
       if (its.has("fang")) e.lifesteal = (e.lifesteal || 0) + FANG_LIFESTEAL * IX; if (its.has("thornmail")) e.thorns = .15 * IX; if (its.has("talisman")) e.will = true;
       if (its.has("antimagic")) e.shellAt = Math.max(1, Math.min(10, Math.round(+pl.shellAt || 2)));
