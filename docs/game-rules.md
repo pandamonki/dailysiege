@@ -53,7 +53,7 @@ engine the server used, so later balance changes need no date gates.
   items, upgrades and unspent gold from that seal, even if you reset the reopened draft. If the seal was from
   an earlier day, you keep all intervening payouts and rewards. A draft you never seal cannot replace a seal.
 - Your registered hero class and banner hold even if you miss the start of the war. If you miss a later day, the last sealed army
-  and targets carry over. If you have never sealed, the deadline uses your latest draft.
+  and targets carry over, including any Rapier transfers and Santa items earned since the last seal. If you have never sealed, the deadline uses your latest draft.
   Wagers, bids, contracts, rituals, planned ultimates and orders to betray an alliance last one battle.
 - Practice is a private sandbox against bots, with skill-tree heroes by default. Standings start at zero. Completed days set the next
   battle's ranks, targets, bounties and odds. Watch and Highlights use the original battle inputs, including after a reload.
@@ -307,6 +307,8 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
   fire or use a tower slot. Wooden walls have no towers and can be turned.
   Walls rebuild free each day. **Refund** returns all 35 gold during the
   planning phase when you build the wall. On later turns, **Sell** returns 17 gold (half the cost rounded down).
+  Tap the wall on the map or use **Base → Defences → Walls → Sell a wall**, even at zero gold or the wall limit.
+  If orders are sealed, choose **Draft** first and seal again after selling.
   Wall health depends on castle tier (Palisade 100, Timber 170, Stone 250).
 - **Towers**, up to 2 (Tower I and Tower II slots): Archer Tower Lv1 (150 gold) → Archer Tower Lv2 (100 gold, Fortress) →
   one Lv3 tower (150 gold, Citadel): Archer Tower Lv3, Fire, Bomb, Magic or Sniper. Each slot shows the tower's stats beside
@@ -500,7 +502,8 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   Shop, Tavern, Rank and Log have shortcuts. Tap your hero for Abilities, Items, Stats or Move, your castle for
   Upgrade, Base or Army, or a wall to sell it.
 - **Today** points to map placement, Deploy for reserves, Hero for skill points and the contract and target editors.
-  **Rehearse** on the map tests a draft against previously known rivals before sealing.
+  **Rehearse** on the map tests a draft against previously known rivals before sealing. Rival inventories reflect
+  Rapier transfers and Santa gifts from the published battle. An ally’s shared plan can supply newer equipment.
 - **Seal Orders** opens a review of targets, formation, ultimate and weekly ritual. A missing hero,
   invalid formation or unconfirmed or protected targets block sealing. Reserve soldiers, unplaced defences,
   unused points and an unchosen contract are reminders. Open the relevant editor and use Back to return to review,
@@ -551,7 +554,8 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   and stay as a small icon on the corner of their hero. Team colours come from `allianceGroups` in `js/replay/flow.js`.
 - In the replay, allied castles sit together in the side strip, outlined in the team colour (no lines across the map).
 - In rehearsals and replays, the map health bars and the selected unit panel use the current and maximum health at
-  the displayed moment. Castles start at full health. Lone Wolf scales both values together when its bonus changes.
+  the displayed moment. The selected hero's Rapier icon follows pickups, drops and rewinds. A pickup into a full pack
+  shows the sword alongside all six active items until the sale at settlement. Castles start at full health. Lone Wolf scales both values together when its bonus changes.
 - Team crests (`js/render/crests.js`): each alliance has a shield cut into one slice per lord in that lord's colour, with a white animal head
   (wolf, eagle, lion, bear, stag or boar, picked from the members so it is the same on every phone and different between alliances), an
   aged-gold rim and a hanging ring. It sits above each allied castle (above the health and wave bars) and a smaller one above each allied
@@ -598,6 +602,10 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - In a friends war, the report of a battle this device hasn't shown yet opens first when you next plan, with Watch and
   Highlights for the replay. Every other pop-up (gift, invitations, tips, What's new, the mercenary camp) waits until it is
   closed, and if the result lands while the camp, the seal screen or Orders is open, the report takes its place.
+- Rival profiles, scouting hints and reports use the hero’s level and inventory at the end of the reported battle.
+  Rapier transfers settle before Santa gifts. A pickup can sell the oldest item in a full pack, and losing a Rapier can
+  free a slot for a gift. Net worth uses those final items. Army details describe the troops deployed.
+  Replays start from the original orders. The next day’s purchases stay private.
 - A card per lord: medal, colour, hero sprite, name, points, and chips for heroes killed / deaths / assists, soldiers
   killed, castles taken, damage dealt, levels and gold. Build opens their skills and items; tapping a lord shows net worth and damage to heroes, soldiers and castles, then skills, items, upgrades and army. Deaths, assists and damage are recorded from 20 Nov. An assist is damaging an enemy hero in the
   10 seconds (`ASSIST_SECS`) before another lord kills it.

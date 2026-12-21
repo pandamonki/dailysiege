@@ -84,7 +84,7 @@ function planActions(p, src) {
   const lk = S.locked || (isLive() && LIVE.readOnly), A4 = (act, v, k, ic, lb, dd, hint) => [act, v, k, ic, lb, !!dd, hint || lb];
   if (src.rival) { const det = A4("open", "rival", p.id, UIIMG("allies"), "Details", false, "What you know about this lord");
     if (src.m.kind !== "champ") return [det]; const ok = !!src.scouted, no = "You haven't seen this hero fight yet";
-    return [A4("rhero", p.id, "abilities", UIIMG("ultimate"), "Abilities", !ok, ok ? "Its skills, from yesterday's battle" : no), A4("rhero", p.id, "items", UIIMG("armoury"), "Items", !ok, ok ? "Its items and gear, from yesterday's battle" : no), det]; }
+    return [A4("rhero", p.id, "abilities", UIIMG("ultimate"), "Abilities", !ok, ok ? "Its skills, from yesterday's battle" : no), A4("rhero", p.id, "items", UIIMG("armoury"), "Items", !ok, ok ? "Items after the last battle" : no), det]; }
   if (p.t === "champ") { const fp = freePts(); return [A4("openhero", "abilities", null, UIIMG("ultimate"), `Abilities${fp ? `<sup class="dot">${fp}</sup>` : ""}`, false, fp ? `Skills (${fp} point${fp === 1 ? "" : "s"} to spend)` : "Skills"), A4("openhero", "items", null, UIIMG("armoury"), "Items", false, "Items and gear"), A4("openhero", "stats", null, STATS_SVG, "Stats", false, "Health, attack, armour and speed"), A4("move", "champ", null, "✥", "Move", lk, "Move your hero to another tile")]; }
   if (p.t === "unit") { const u = findUnit(p.id), ut = unitUpTier(S.unitUp, u.type), nx = ut < 2 ? unitUpDef(u.type, ut + 1) : null, full = isSameDayUnit(u);
     return [A4("trainunit", p.id, null, "⬆", "Upgrades", false, nx ? `Open Upgrades for ${UNITS[u.type].name} (T${ut + 1} costs ${nx.cost} gold)` : `${UNITS[u.type].name} is fully upgraded`), A4("move", p.id, null, "✥", "Move", lk, "Move to another tile"), A4("bench", p.id, null, "⌂", "Reserve", lk, "Send back to reserve"), A4("usellask", p.id, null, "🪙", full ? "Refund" : "Sell", lk, `${full ? "Full refund" : "Sell"} for ${unitSellPrice(u)} gold`)]; }
@@ -92,7 +92,13 @@ function planActions(p, src) {
   if (p.t === "santa") return [];
   // defences: walls and towers stay where they stand (sell and rebuild to change them); traps can be moved. Selling takes a second tap.
   const sellAs = (act, gold, full) => PSELL === p.id ? A4(act, p.id, null, "✓", `Sure? +${gold}g`, lk, `${full ? "Refund" : "Sell"} it for ${gold} gold`) : A4("psell", p.id, null, "🪙", full ? "Refund" : "Sell", lk, `${full ? "Full refund" : "Sell"} for ${gold} gold`);
-  if (p.t === "wall") { const w = findWall(p.id), full = isSameDayWall(w), price = wallSellPrice(w); return [sellAs("wsell", price, full)]; }
+  if (p.t === "wall") {
+    if (isLive() && LIVE.readOnly) return [];
+    if (sealPending()) return [A4("noop", null, null, "…", "Saving", true, "Saving orders")];
+    if (S.locked) return [A4("unseal", null, null, "✎", "Draft", false, "Draft new orders to sell this wall")];
+    const w = findWall(p.id);
+    return [sellAs("wsell", wallSellPrice(w), isSameDayWall(w))];
+  }
   const tr = findTrap(p.id);
   if (tr && tr.type === "tower") { const up = TOWER_UP[towerKey(tr)]; return [A4("opencastle", "traps", p.id, "⬆", "Upgrade", false, up ? "Upgrade this tower" : "Fully upgraded: see its details"), sellAs("tsell", Math.floor(towerSpent(towerKey(tr)) / 2))]; }
   return [A4("move", p.id, null, "✥", "Move", lk, "Move"), sellAs("tsell", Math.floor(((TRAPS[tr && tr.type] || {}).cost || 0) / 2))];

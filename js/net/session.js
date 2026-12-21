@@ -8,7 +8,8 @@ function refreshLiveWorld() {
   const TC = teamColours(); MY_COLOR = TC[LIVE.uid] || SEAT_COLORS[me]; MY_NAME = (LIVE.names[LIVE.uid] && LIVE.names[LIVE.uid].name) || "You";
   const prev = ck.dayNo > 1 ? addDays(ck.planDay, -1) : null, pts = standings(ck.week);
   RIVALS = roster.map((p, i) => ({ p, i })).filter(x => x.i !== me).map(({ p, i }) => {
-    let seen = prev ? latestPlan(p, prev, true) : null;
+    const source = prev ? wPlanSource(LIVE, p, prev, true) : null;
+    let seen = source ? endOfDayBuild(source.plan, LIVE.battles[source.day]) : null;
     const pos = L.castles[i], z = zoneFor(pos, L.N, L.castles, L.v2);
     if (seen && Array.isArray(seen.pieces) && seen.pieces.length && typeof remapPiecesToCastle === "function") {
       const oc = seen.castle || null, oN = seen.mapN || null;
@@ -55,8 +56,7 @@ function payDays(ck) { // base pay once per day; spoils, catch-up, gold transfer
     for (const state of balances) {
       state.gold += pay;
       if (!b) continue;
-      if (b.rapiers?.length) payRapierTransfers(state, LIVE.uid, b.rapiers);
-      if (b.santaKill?.pid === LIVE.uid && ITEMS[b.santaKill.item]) paySantaGift(state, b.santaKill.item);
+      payBattleItems(state, LIVE.uid, b);
       for (const u of state.owned) {
         u.hp = 1;
         if (!UNITS[u.type].cool) continue;
@@ -90,8 +90,7 @@ function keepsOpeningBuild(start, source) {
   if (!prior || prior.noOrders) return true;
   if (!keepsBattleUpgrades(start, prior)) return false;
   const expected = { items: (prior.items || []).slice(), gold: 0 };
-  if (battle?.rapiers?.length) payRapierTransfers(expected, LIVE.uid, battle.rapiers);
-  if (battle?.santaKill?.pid === LIVE.uid && ITEMS[battle.santaKill.item]) paySantaGift(expected, battle.santaKill.item);
+  payBattleItems(expected, LIVE.uid, battle);
   // A permanent gift can legitimately replace a previous purchase, even if
   // a player filled the rest of the pack with new purchases before the swap.
   for (const swap of S.giftSwaps || []) {

@@ -1416,6 +1416,21 @@ test("the Divine Rapier adds 100 to weapon hits before armour and leaves Chain L
   assert.deepEqual(r, [[34, 66], [119, 66]]);
 });
 
+test("rehearsals give a bot its published inventory after a Rapier loss and Santa reward", () => {
+  const game = loadSim({ extraFiles: WORLD_FILES }), day = "2026-12-21";
+  const players = Object.fromEntries(["me", "bot", "b", "c"].map((uid, i) =>
+    [uid, { joinedAt: i, fromWeek: day, bot: i > 0, state: { cls: "warrior" } }]));
+  const items = ["rapier", "jerkin", "buckler", "net", "salve", "boots"];
+  const prior = { week: day, inputs: { plans: [{ pid: "bot", items }] }, gain: { bot: 2 },
+    rapiers: [{ from: "bot", to: "b" }], santaKill: { pid: "bot", item: "thornmail" } };
+  const world = { players, config: { startDate: day, lockHour: 20, tz: "UTC" }, battles: { [day]: prior } };
+  const rehearsal = game.get("buildBattleInputs")(world, "2026-12-22", { uid: "me", test: { mine: { cls: "mage", pieces: [] } } });
+  const bot = rehearsal.plans.find(p => p.pid === "bot");
+  assert.deepEqual([...bot.items], [...items.slice(1), "thornmail"]);
+  assert.equal(bot.level, 3);
+  assert.equal(items[0], "rapier");
+});
+
 test("Rapiers drop independently, cannot stack and keep the same highlights in fast mode", () => {
   const r = combatFixture(`
     sides.forEach((p, i) => {

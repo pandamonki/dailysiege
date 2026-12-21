@@ -833,6 +833,39 @@ for (const name of engines) {
       await js(state => { S = JSON.parse(state); psel = sel = sheet = PSELL = null; render(); }, saved);
     }
   });
+  await step("sell an older wall with no spending gold and reset the connected pair", async () => {
+    const saved = await js(() => JSON.stringify(S));
+    try {
+      const tile = await js(() => {
+        const w = S.walls.at(-1);
+        w.boughtDay = String(DAY - 1); S.gold = 0; ensureDaySnap(true);
+        S.locked = true; A.wsell(w.id);
+        if (!findWall(w.id) || S.gold) throw new Error("a sealed sale got through");
+        psel = { t: "wall", id: w.id }; render();
+        return placedAt(w.id).split(",").map(Number);
+      });
+      await tap('#pdock [data-act="unseal"]');
+      await tap('#cmdbar [data-v="keep"]');
+      await tap('#sheet .tabs button:has-text("Defences")');
+      await tap('#sheet [data-act="dsel"][data-v="wall+"]');
+      await tap('#sheet [data-act="wpick"]');
+      await tapTile(...tile);
+      await tap('#sheet [data-act="wsell"]');
+      await js(() => {
+        const start = S.daySnap, id = start.walls.at(-1).id, other = start.walls.at(-2).id;
+        if (S.gold !== 17 || findWall(id) || placedAt(id) || !placedAt(other)) throw new Error("wrong wall or payout");
+        A.resetplanask(); A.resetplan();
+        if (S.gold !== 0 || !placedAt(id) || !placedAt(other)) throw new Error("reset lost a wall or kept the payout");
+        render();
+      });
+      await tapTile(...tile);
+      await tap('#pdock [data-act="psell"]');
+      await tap('#pdock [data-act="wsell"]');
+      if (await js(() => S.gold !== 17)) throw new Error("map sale gave the wrong payout");
+    } finally {
+      await js(state => { S = JSON.parse(state); psel = sel = sheet = PSELL = WALL_BUILD = null; render(); }, saved);
+    }
+  });
   await step("wall details show and pay the full refund this turn and half on later turns", async () => {
     const saved = await js(() => ({ walls: S.walls, place: S.place, gold: S.gold, cost: WALL_COST }));
     try {
@@ -1100,6 +1133,36 @@ for (const name of engines) {
     }, engineId);
     if (!ok) throw new Error("watching the battle used the wrong map or changed orders");
   });
+  await step("replay inventory follows a Rapier drop, full-pack pickup and rewind", async () => {
+    await js(() => {
+      const L = seatLayout(4, true), ids = ["a", "b", "c", "d"];
+      const plans = ids.map((pid, i) => ({
+        pid, name: pid, cls: i % 2 ? "rogue" : "mage", level: i % 2 ? 25 : 1, castle: L.castles[i],
+        pieces: [{ kind: "champ", r: i < 2 ? 6 : 10, c: 8 }], targets: [ids[i ^ 1]],
+        items: i % 2 ? ["gauntlets", "whetstone", "daedalus", "boots", "jerkin", "buckler"] : ["rapier"],
+        ranks: {}, tree: i % 2 ? { ...emptyTree(), base: 1, b1: [4, 4, 0, 0, 0, 0] } : emptyTree(),
+        unitUp: {}, gear: {}, pacts: [], rules: [], prio: PRIORITIES.slice(), front: "assault", temper: "steady",
+        balV5: true, itemV5: true, itemV6: true, tuneV1: true, timeV1: true, lvlV2: true, zoneV1: true, ordV2: true, skV2: true
+      }));
+      const res = runBattle(plans, 42, { N: L.N, duel: {}, heroV3: true, ultV2: true, balV2: true, balV3: true, balV4: true, dayNo: 1 });
+      res.names = Object.fromEntries(ids.map(id => [id, id])); res.me = "a";
+      replay = { res, time: 0, playing: false, speed: 1, auto: false };
+      mode = "replay"; sheet = sel = camTarget = null; render(); buildReplayUI();
+      const hero = pid => res.meta.findIndex(m => m.kind === "champ" && m.pid === pid);
+      const after = res.frames.find(f => f.d[4 * hero("b") + 3] & 256);
+      if (!after) throw new Error("fixture had no pickup");
+      const inspect = (pid, time, expected, count) => {
+        replay.sel = hero(pid); replay.time = time; updateInspector();
+        const items = [...document.querySelectorAll("#ud [data-it]")].map(el => el.dataset.it);
+        if (items.includes("rapier") !== expected || items.length !== count) throw new Error(pid + " at " + time + " held " + items);
+      };
+      inspect("a", 0, true, 1); inspect("a", after.t, false, 0);
+      inspect("b", 0, false, 6); inspect("b", after.t, true, 7);
+      replay.tip = "i:rapier"; inspect("b", 0, false, 6);
+      if (replay.tip) throw new Error("rewind kept a stale sword tooltip");
+      inspect("a", 0, true, 1);
+    });
+  });
   await step("Shaman totems can be inspected separately in a replay, even after rewinding", async () => {
     await js(() => {
       const side = (pid, cls, tree, c, rows, type, col) => ({
@@ -1324,6 +1387,27 @@ for (const name of engines) {
       return saved.th.length === 1 && heroTaunt(saved, "bot") === "A thorn in my side!" && saved.tc === "Down it comes!" &&
         saved.te === "Was that your best wall?" && S.locked && JSON.stringify(S.sealedSnap) === original;
     }, sealed)) throw new Error("clearing one target changed another line or the seal");
+  });
+  await step("scouting and the report agree on a Rapier pickup into a full pack", async () => {
+    await js(() => {
+      const { week, planDay } = liveClock(), day = addDays(planDay, -1);
+      const rival = { pid: "rival", cls: "mage", level: 7, pieces: [], items: ["boots", "jerkin", "herbs", "buckler", "net", "salve"] };
+      const plans = [{ pid: "you", cls: S.cls, items: ["rapier"] }, rival];
+      LIVE.players.rival.plans = { [day]: { ...rival, sealed: true } };
+      LIVE.battles[day] = { week, day: DAY - 1, inputs: { plans }, gain: { rival: 2 },
+        rapiers: [{ from: "you", to: "rival" }], santaKill: { pid: "you", item: "thornmail" },
+        results: plans.map(({ pid, cls }, i) => ({ pid, cls, points: 10 - i, place: i + 1 })) };
+      refreshLiveWorld();
+      sheet = { type: "report", id: day, rkit: { rival: true, you: true } }; renderSheet();
+    });
+    const kit = page.locator('#sheet .rcard:has([data-act="rinsp"][data-v="rival"])');
+    if (await kit.locator(".kt.it").count() !== 6 || !await kit.getByLabel("Divine Rapier").count() ||
+        !await page.locator("#sheet .rcard.me").getByLabel("Spiked Mail").count()) throw new Error("incorrect items in the report");
+    await tap('#sheet [data-act="rinsp"][data-v="rival"]');
+    if (!/level 9/i.test(await page.innerText("#sheet")) || !await page.locator('#sheet .islot[title="Divine Rapier"]').count()) throw new Error("incorrect final build");
+    await js(() => { sheet = { type: "rhero", id: "rival", tab: "items" }; renderSheet(); });
+    const text = await page.innerText("#sheet");
+    if (!text.includes("Level 9") || !text.includes("Divine Rapier") || text.includes("Boots of Speed")) throw new Error("scouting still shows the opening build");
   });
   await step("no script errors anywhere", async () => { if (errors.length) throw new Error(errors.length + " errors: " + errors.slice(0, 3).join(" ; ")); });
 

@@ -149,7 +149,11 @@ function dockHTML(src, opts = {}) {
     const slot = a => `<button class="ud-sl${a.ult ? " ult" : ""}${a.off ? " off" : ""}" data-act="dtip" data-v="a:${a.key}" data-ab="${a.key}"><img alt="" src="${spellURL(a.ic, 96)}"><i class="ud-cd" hidden></i>${a.max > 1 && !src.hideRanks ? `<span class="rk">${a.rank}/${a.max}</span>` : ""}</button>`;
     const mini = a => `<button class="ud-mini" data-act="dtip" data-v="a:${a.key}" title="${esc(a.name)}"><img alt="" src="${spellURL(a.ic, 48)}"></button>`;
     const items = (m.items || []).filter(ik => ITEMS[ik]), cells = [];
-    for (let i = 0; i < ITEM_SLOTS; i++) { const ik = items[i]; cells.push(ik ? `<button class="ud-sl it" data-act="dtip" data-v="i:${ik}" data-it="${ik}"><img alt="" src="${itemURL(ik, 64)}"><i class="ud-cd" hidden></i></button>` : `<span class="ud-sl it empty"></span>`); }
+    // A pickup grants the bonus immediately. All six original items remain
+    // active until settlement, so show the extra sword while it is held.
+    if (opts.hasRapier === false && items.includes("rapier")) items.splice(items.indexOf("rapier"), 1);
+    if (opts.hasRapier && !items.includes("rapier")) items.unshift("rapier");
+    for (let i = 0; i < Math.max(ITEM_SLOTS, items.length); i++) { const ik = items[i]; cells.push(ik ? `<button class="ud-sl it" data-act="dtip" data-v="i:${ik}" data-it="${ik}"><img alt="" src="${itemURL(ik, 64)}"><i class="ud-cd" hidden></i></button>` : `<span class="ud-sl it empty"></span>`); }
     // The replay stores the lord's entire Armoury on the hero. Only the charm affects them.
     const tier = m.gear?.charm, charm = GEAR.charm[tier - 1];
     const charmHTML = charm ? `<span class="ud-sep"></span><button class="ud-sl it gear" data-act="dtip" data-v="g:charm" title="${esc(charm.name)}" aria-label="${esc(charm.name)}, tier ${tier} charm"><img alt="" src="${ART.gear.charm}"><b>${tier}</b></button>` : "";
@@ -196,8 +200,11 @@ function updateInspector() {
   const box = document.getElementById("ud"), tipEl = document.getElementById("udtip"); if (!box) return;
   if (!replay || replay.reel) { box.hidden = tipEl.hidden = true; return; }
   const k = dockTarget(), R = replay.res, isWall = typeof k === "string" && k.startsWith("w:"), m = isWall ? null : R.meta[k]; box.hidden = false;
-  if (replay.inspectKey !== k) { box.innerHTML = dockHTML(replaySrc(k)); replay.inspectKey = k; replay.dockK = k; replay.tip = null; replay.inspectLvl = null; replay.inspectRap = null; }
-  const f = replayFrameAt(replay.time);
+  const f = replayFrameAt(replay.time), hasRapier = m?.kind === "champ" && !!(f.d[k * 4 + 3] & 256);
+  if (replay.inspectKey !== k || (m?.kind === "champ" && replay.inspectRap !== hasRapier)) {
+    box.innerHTML = dockHTML(replaySrc(k), { hasRapier });
+    replay.inspectKey = k; replay.dockK = k; replay.tip = null; replay.inspectLvl = null; replay.inspectRap = hasRapier;
+  }
   if (isWall) {
     const wi = +k.slice(2), w = R.wallMeta[wi], hp = f.w ? (f.w[wi] ?? 0) : w.maxhp, dead = !(hp > 0);
     const friendly = w.pid === R.me || !!((f.al >> R.order.indexOf(w.pid)) & 1);
@@ -218,9 +225,9 @@ function updateInspector() {
   const st = []; if (fl & 2) st.push("Stunned"); if (fl & 16) st.push("Slowed"); if (fl & 32) st.push("Shielded"); if (fl & 4) st.push("Invulnerable"); if (fl & 8) st.push("Hidden");
   document.getElementById("udst").textContent = st.join(" · ");
   if (m.kind === "champ") {
-    const ls = heroLiveStats(k, m, replay.time), L = ls.lvl, hasRap = !!(fl & 256);
+    const ls = heroLiveStats(k, m, replay.time), L = ls.lvl;
     { const xs = xpState(k, m, replay.time), xb = document.getElementById("udxp"); if (xb) { xb.firstChild.style.width = (xs.max ? 100 : Math.min(100, xs.x / xs.n * 100)) + "%"; xb.lastChild.textContent = xs.max ? "Max level" : `XP ${Math.floor(xs.x)} / ${xs.n}`; xb.classList.toggle("gain", replay.time - xs.t < 1.2 && xs.a > 0); } }
-    if (replay.inspectLvl !== L || replay.inspectRap !== hasRap) { const first = replay.inspectLvl == null, lvlChanged = replay.inspectLvl !== L; replay.inspectLvl = L; replay.inspectRap = hasRap; if (!first && lvlChanged && !m.tree) { replay.inspectKey = null; return updateInspector(); } const lv = document.getElementById("udlv"); if (lv) lv.textContent = L; const sl = document.querySelector("#udlvl b"); if (sl) sl.textContent = "Level " + L; const sa = document.querySelector("#udatk b"); const fa = (m.fatk || 0) + (hasRap ? ITEM_ATK.rapier : 0); if (sa) sa.innerHTML = fa ? atkSplit(ls.atk - (m.fatk || 0), fa) : Math.round(ls.atk); }
+    if (replay.inspectLvl !== L) { const first = replay.inspectLvl == null; replay.inspectLvl = L; if (!first && !m.tree) { replay.inspectKey = null; return updateInspector(); } const lv = document.getElementById("udlv"); if (lv) lv.textContent = L; const sl = document.querySelector("#udlvl b"); if (sl) sl.textContent = "Level " + L; const sa = document.querySelector("#udatk b"); const fa = (m.fatk || 0) + (hasRapier ? ITEM_ATK.rapier : 0); if (sa) sa.innerHTML = fa ? atkSplit(ls.atk - (m.fatk || 0), fa) : Math.round(ls.atk); }
     box.querySelectorAll(".ud-sl[data-ab], .ud-sl[data-it]").forEach(el => { const key = el.dataset.ab || "i:" + el.dataset.it, c = cdState(k, key, replay.time), o = el.lastElementChild.className === "ud-cd" ? el.lastElementChild : el.querySelector(".ud-cd"); if (!o) return;
       o.hidden = !(c.left || c.used); el.classList.toggle("cool", !!(c.left || c.used)); if (c.used) { o.textContent = "USED"; o.className = "ud-cd used"; o.style.removeProperty("--p"); }
       else if (c.left) { o.textContent = Math.ceil(c.left); o.className = "ud-cd"; o.style.setProperty("--p", Math.round((1 - c.left / c.max) * 100) + "%"); } });
