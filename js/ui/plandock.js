@@ -70,7 +70,7 @@ function planSrc(p) {
   if (p.t === "santa") {
     const d = curDayNo(), hp = 600 + 210 * d, atk = 16 + 8 * d, gold = 60 + 30 * d, tier = d <= 2 ? 1 : d <= 5 ? 2 : 3;
     const sp = (ic, v) => `<span>${ic} <b>${v}</b></span>`;
-    return { thing: true, stats: { bar: hp, html: sp("⚔", atk) + sp("🪙", `+${gold}g`) + sp("🎁", `Tier ${tier} item`) }, title: "Santa on the Hill", role: `Day ${d} Neutral Boss`, color: "#d62828", img: typeof spriteURL === "function" ? spriteURL("santa", "#d62828") : "", note: "Slay Santa on the central hill to claim his gold bounty and a random item." };
+    return { thing: true, stats: { bar: hp, html: sp("⚔", `${atk}+100`) + sp("🪙", `+${gold}g`) + sp("🎁", `Tier ${tier} item`) }, title: "Santa on the Hill", role: `Day ${d} Neutral Boss · Divine Rapier`, color: "#d62828", img: typeof spriteURL === "function" ? spriteURL("santa", "#d62828") : "", note: "Wields a Divine Rapier (+100 ATK) that drops on death! Slay Santa on the central hill to claim his gold bounty, a random item, and a chance to seize his Rapier." };
   }
   if (p.t === "wall" || p.t === "trap") {
     const w = p.t === "wall" ? findWall(p.id) : findTrap(p.id); if (!w) return null;

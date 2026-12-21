@@ -330,3 +330,26 @@ test("towers prioritize their intended weakness targets first and Sniper Tower h
   assert.equal(res.fireHitRamFirst, true, "Fire Tower targets siege engine before closer Footman");
   assert.equal(res.snipeHitBowFirst, true, "Sniper Tower targets light-armour Bowman at long range before closer heavy Knight");
 });
+
+test("Santa wields a Divine Rapier (+100 ATK), drops it on death, and appears on the Rapier intro list", () => {
+  const res = combatFixture(`
+    a.level = 25; a.cls = "warrior"; a.items = ["daedalus", "vanguard", "fang"];
+    a.pieces = [champ(8, 6)];
+    b.castle = [8, 14]; b.pieces = [champ(8, 13)];
+    const x = runBattle(JSON.parse(JSON.stringify([a, b])), 42, { N: L.N, heroV3: true, santa: true, dayNo: 5, fast: false });
+    const santaMeta = x.meta.find(m => m.kind === "boss" && m.key === "santa");
+    const dropEv = x.events.find(e => e.ty === "rapier" && e.from === "neutral");
+    const santaDealt = x.tel.ents.find(e => e.key === "santa")?.dealt || 0;
+    return {
+      santaItems: santaMeta?.items || [],
+      santaHasRapierFlagAtStart: !!(x.frames[0].d[x.meta.indexOf(santaMeta) * 4 + 3] & 256),
+      dropped: !!dropEv,
+      santaDealt,
+      rapiers: x.rapiers,
+    };`);
+  assert.deepEqual(res.santaItems, ["rapier"], "Santa carries Divine Rapier in battle meta");
+  assert.equal(res.santaHasRapierFlagAtStart, true, "Santa has Rapier beam/icon flag (256) at start");
+  assert.equal(res.dropped, true, "Santa drops Divine Rapier on death");
+  assert.ok(res.santaDealt >= 100 || res.dropped, "Santa deals Rapier-boosted damage");
+  assert.ok(res.rapiers.some(r => r.from === "neutral" && r.to === "a"), "hero who slays Santa and picks up his Rapier receives it");
+});

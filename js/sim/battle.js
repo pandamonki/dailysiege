@@ -393,6 +393,11 @@ function runBattle(plans, seed, opts = {}) {
     const shp = 600 + 210 * dNo, satk = 16 + 8 * dNo;
     const sb = add({ pid: "neutral", kind: "boss", key: "santa", x: NN / 2, y: NN / 2, hx: NN / 2, hy: NN / 2, hp: shp, maxhp: shp, atk: satk, range: 1.4, as: 1.3 * BAL.swing, spd: 1.1 * BAL.move, armor: .15, atype: "hero", armour: "heavy", giftCd: 6 });
     sb.noRetreat = true;
+    const santaSword = { from: "neutral", to: "neutral", drop: null };
+    swords.push(santaSword);
+    sb.rapier = santaSword;
+    sb.itemSet = new Set(["rapier"]);
+    sb.flatAtk = ITEM_ATK.rapier;
   }
   order.forEach(pid => { const b = P[pid].blessing; if (b && BLESSINGS[b]) log(`${nm(pid)} invokes ${BLESSINGS[b][0]}!`, pid === mePid ? "you" : ""); });
   const maxHpHistory = [];
@@ -623,7 +628,7 @@ function runBattle(plans, seed, opts = {}) {
     if (tgt.rangedRed && src && src.range >= 1.5) m *= 1 - tgt.rangedRed; // Footman Tower Shields / Ram Ironclad Roof
     if (fxv(tgt, "mvuln") && atype === "magic") m *= 1 + fxv(tgt, "mvuln"); // Battle Mage Frostfire Bolts
     if (src) {
-      if (src.kind === "champ" && src.rapier && plain) amt += ITEM_ATK.rapier;
+      if ((src.kind === "champ" || src.kind === "boss") && src.rapier && plain) amt += ITEM_ATK.rapier;
       if (P[src.pid].frenzy && src.kind !== "castle") m *= 1.2; // Desperation Frenzy
       if (P[src.pid].blessing === "undying" && src.kind !== "castle" && src.hp < src.maxhp * .5) m *= BLESS_UNDYING_DMG;
       if (P[src.pid].blessing === "bastion" && (src.kind === "castle" || (UNITS[src.key] && UNITS[src.key].tower) || src.order === "guard" || src.job === "guard")) m *= BLESS_BASTION_DMG;
@@ -744,6 +749,13 @@ function runBattle(plans, seed, opts = {}) {
     const kc = src && (src.owner || src);
     const kPid = kc ? kc.pid : trapPid;
     if (e.kind === "boss" && e.key === "santa") {
+      if (e.rapier) {
+        const sword = e.rapier; e.rapier = null; sword.to = null;
+        sword.drop = { ty: "rapier", from: sword.from, x: e.x, y: e.y, until: null };
+        H({ kind: "rapierdrop", from: sword.from, pid: e.pid, other: kPid || null, x: e.x, y: e.y, score: 54 });
+        ev(sword.drop); txt(e, "Rapier dropped!", "#ffd34d");
+        log("Santa drops the Divine Rapier!", "big");
+      }
       if (kPid && P[kPid]) {
         const dNo = Math.max(1, Math.min(7, opts.dayNo || 1)), sg = 60 + 30 * dNo, drop = santaDropItem(kPid, dNo);
         P[kPid].gold += sg;
@@ -1957,5 +1969,5 @@ function runBattle(plans, seed, opts = {}) {
     : []; if (!BV) order.forEach(a => order.forEach(b => { if (a < b && P[a].alive && P[b].alive && P[a].pacts.has(b)) pairsEnd.push(a + "|" + b); }));
   const trapsUsed = traps.filter(tr => tr.used && !tr.ranger).map(tr => tr.pid + "|" + Math.round(tr.y - .5) + "," + Math.round(tr.x - .5));
   order.forEach(pid => { const c = P[pid].castle; st(pid).castleEnd = c && c.maxhp ? Math.max(0, c.hp) / c.maxhp : 0; });
-  return { stats: ST, twist: TW, ...(santaKill ? { santaKill } : {}), ...(lastAlly ? { lastAlly } : {}), ...(LV2 ? { lvlV2: true } : {}), ...(sdOn() ? { sudden: { t0: sd.t0, go: sd.go, ...(SD2 ? { r: sd.r } : {}) } } : {}), ...(V3 && !opts.duel ? { waves: true, waveCounts: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).length])), ...(plans.some(p => p.waveV2) ? { waveV2: true, ...(BV5 ? { waveGap: WAVE_GAP_V5 } : {}), ...(order.some(pid => (P[pid].waves || []).some(w => w.rush === false)) ? { waveRushOff: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).map((w, i) => (w.rush === false ? i : -1)).filter(i => i >= 0)]).filter(([, a]) => a.length)) } : {}) } : {}) } : {}), me: mePid, feudsNew: [...feudsNew], trapsUsed, awards, ultCast: order.filter(pid => P[pid].ultCast), lvl: lvlOut, rapiers: swords.filter(s => s.from !== s.to).map(({ from, to }) => ({ from, to })), pairsEnd, pacts0: pact0, team: teamWin, wallMeta: walls.map(w => ({ pid: w.pid, x: w.x0, y: w.y0, dir: w.dir, maxhp: w.maxhp, tier: w.tier, ...(w.born != null ? { born: w.born } : {}) })), tel, frames, events, cdlog, xplog, logs, hl, ranks: RANKS, meta: meta(), results, order, colors: Object.fromEntries(order.map(p => [p, P[p].color])), traps, duration: t };
+  return { stats: ST, twist: TW, ...(santaKill ? { santaKill } : {}), ...(lastAlly ? { lastAlly } : {}), ...(LV2 ? { lvlV2: true } : {}), ...(sdOn() ? { sudden: { t0: sd.t0, go: sd.go, ...(SD2 ? { r: sd.r } : {}) } } : {}), ...(V3 && !opts.duel ? { waves: true, waveCounts: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).length])), ...(plans.some(p => p.waveV2) ? { waveV2: true, ...(BV5 ? { waveGap: WAVE_GAP_V5 } : {}), ...(order.some(pid => (P[pid].waves || []).some(w => w.rush === false)) ? { waveRushOff: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).map((w, i) => (w.rush === false ? i : -1)).filter(i => i >= 0)]).filter(([, a]) => a.length)) } : {}) } : {}) } : {}), me: mePid, feudsNew: [...feudsNew], trapsUsed, awards, ultCast: order.filter(pid => P[pid].ultCast), lvl: lvlOut, rapiers: swords.filter(s => s.from !== s.to && !(s.from === "neutral" && !s.to)).map(({ from, to }) => ({ from, to })), pairsEnd, pacts0: pact0, team: teamWin, wallMeta: walls.map(w => ({ pid: w.pid, x: w.x0, y: w.y0, dir: w.dir, maxhp: w.maxhp, tier: w.tier, ...(w.born != null ? { born: w.born } : {}) })), tel, frames, events, cdlog, xplog, logs, hl, ranks: RANKS, meta: meta(), results, order, colors: Object.fromEntries(order.map(p => [p, P[p].color])), traps, duration: t };
 }

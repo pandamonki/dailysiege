@@ -29,6 +29,7 @@ function introData(plans, persist, bets, names, final) {
   const ranksByPid = Object.fromEntries(plans.map(pl => [pl.pid, pl.rank || 0]));
   const wagers = typeof publicBetsList === "function" ? publicBetsList(betsByPid, ranksByPid, plans.map(pl => pl.pid)) : [];
   const rapiers = plans.filter(pl => (pl.items || []).includes("rapier")).map(pl => pl.pid);
+  if (typeof santaNow === "function" ? santaNow() : (typeof SANTA_BOSS !== "undefined" && SANTA_BOSS)) rapiers.push("neutral");
   return { cards: ordered.map(pl => ({ pid: pl.pid, bloc: grp[fnd(pl.pid)].length > 1 ? fnd(pl.pid) : null, name: names[pid(pl)] || pl.name, color: pl.color, cls: pl.cls, level: pl.level, banner: pl.banner, tier: pl.castleTier || 1, me: !!pl.me })), fresh, kept, broken,
     mercs: plans.flatMap(pl => (pl.pieces || []).filter(pc => pc.merc && pc.bid > 0).map(pc => ({ pid: pl.pid, id: pc.merc, gold: pc.bid }))), auction: Object.entries(plans.mercs || {}).filter(([id]) => MERCS[id]).map(([id, h]) => ({ id, winner: h.pid, gold: h.gold, maxBid: h.maxBid ?? h.gold, min: h.min ?? MERCS[id].min, tied: !!h.tied, bids: (h.all && h.all.length ? h.all : [{ pid: h.pid, gold: h.gold }]).slice() })), bets: (bets || []).map(h => ({ pid: h.pid, other: h.other })), wagers, final: !!final, fin2, names, rapiers };
   function pid(pl) { return pl.pid; }
@@ -64,7 +65,7 @@ function showIntro(it, done) {
   const traitors = new Set(it.bets.map(b => b.pid));
   const feed = []; let d = 2.4;
   const raps = it.rapiers;
-  raps.forEach(rid => feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">⚔ <b>${nm(rid)}</b> carries the Divine Rapier. Slay them and it can be yours.</li>`));
+  raps.forEach(rid => feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">⚔ <b>${rid === "neutral" ? "Santa" : nm(rid)}</b> carries the Divine Rapier. Slay them and it can be yours.</li>`));
   it.fresh.forEach(k => { const [a, b] = k.split("|"); feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">✦ <b>${nm(a)}</b> and <b>${nm(b)}</b> have formed an alliance.</li>`); });
   it.broken.forEach(x => { const [a, b] = x.k.split("|"); feed.push(`<li class="broke" style="--d:${(d += .35).toFixed(2)}">✕ ${x.final ? `The alliance between <b>${nm(a)}</b> and <b>${nm(b)}</b> ended with the final day.` : x.by ? `<b>${nm(x.by)}</b> ended the pact with <b>${nm(x.by === a ? b : a)}</b>.` : `<b>${nm(a)}</b> and <b>${nm(b)}</b> are no longer allies.`}</li>`); });
   it.bets.forEach(b => feed.push(`<li class="bet" style="--d:${(d += .35).toFixed(2)}">🗡 Last battle, <b>${nm(b.pid)}</b> betrayed <b>${nm(b.other)}</b> and ${b.bmode === "hero" ? "backstabbed their hero" : "blew up their keep"}.</li>`));
@@ -192,9 +193,9 @@ function rapierIntroAnim(it, done) {
   const raps = it.rapiers;
   if (!raps.length) { done(); return; }
   const old = document.querySelector(".rapfx"); if (old) old.remove();
-  const holders = raps.map(id => (it.cards || []).find(c => c.pid === id)).filter(Boolean);
+  const holders = raps.map(id => id === "neutral" ? { pid: "neutral", name: "Santa", color: "#d62828", santa: true } : (it.cards || []).find(c => c.pid === id)).filter(Boolean);
   if (!holders.length) { done(); return; }
-  const nm = c => esc((it.names && it.names[c.pid]) || c.name || c.pid);
+  const nm = c => esc(c.santa ? "Santa" : (it.names && it.names[c.pid]) || c.name || c.pid);
   const title = holders.length === 1 ? `${nm(holders[0])} holds the Divine Rapier` : `${holders.map(nm).join(" & ")} hold the Divine Rapier`;
   const swordSrc = typeof itemURL === "function" ? itemURL("rapier") : "items/rapier.webp";
   const nextLabel = it.wagers && it.wagers.length ? "To the Tavern Book →" : "To battle →";
@@ -208,9 +209,9 @@ function rapierIntroAnim(it, done) {
     <div class="rapfx-title">${title}</div>
     <p class="rapfx-sub">It drops upon death and can be picked up by any hero. <b>Make it yours.</b></p>
     <div class="rapfx-holders">${holders.map(c => `<div class="rapfx-card" style="--rc:${c.color}">
-      <img class="bmini" alt="" src="${bannerURL(c.banner, c.color, 34, 46)}">
-      <img class="rapfx-spr" alt="" src="${spriteURL("c-" + c.cls, c.color)}">
-      <span class="rapfx-nm"><b>${nm(c)}</b><small>${esc(clsName(c.cls))} · Lv ${c.level}</small></span>
+      ${c.santa ? "" : `<img class="bmini" alt="" src="${bannerURL(c.banner, c.color, 34, 46)}">`}
+      <img class="rapfx-spr" alt="" src="${c.santa ? spriteURL("santa", "#d62828") : spriteURL("c-" + c.cls, c.color)}">
+      <span class="rapfx-nm"><b>${nm(c)}</b><small>${c.santa ? "Neutral Boss · Centre Hill" : `${esc(clsName(c.cls))} · Lv ${c.level}`}</small></span>
       <span class="rapfx-badge"><img alt="" src="${swordSrc}"><em>+100 ATK</em></span>
     </div>`).join("")}</div>
     <button class="btn wax rapfx-go" id="rapgo">${nextLabel}</button>
