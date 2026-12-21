@@ -421,6 +421,7 @@ const PATCHES = [
       "In a trio you can privately ask one ally to stay with you when you betray the other. Accepting keeps your alliance without ordering an attack. Ignoring leaves the invitation pending for the sender.",
       "The pre-battle screen shows which lords switched sides or chose to fight alone.",
       "Passing armies only start fights if one currently targets the other. They still fight back, defend nearby allies and contest the hill. Once your picks run out, anyone is fair game.",
+      "Assault targets soldiers, then the hero, then the castle. Hero Hunt moves on when each hero falls, even if their castle stands.",
     ],
     small: [
       "Whetstone now adds 7 attack in battle. Gauntlets of Power and Daedalus each add 14, matching the shop.",

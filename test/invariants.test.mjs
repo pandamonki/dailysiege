@@ -998,11 +998,43 @@ test("passing Fronts fight over a current pick in either direction, never a queu
   assert.deepEqual(r.hill, ["a", "b"]);
 });
 
+test("Assault chooses the army while Hero Hunt chooses the hero", () => {
+  const r = combatFixture(`
+    a.level = 20; a.targets = ["b"]; a.temper = "reckless"; a.pieces = [champ(12, 8)];
+    // The hero and soldier start equally far away, on opposite sides of the attacker.
+    b.pieces = [champ(12, 4), unit("footman", 12, 12)]; b.targets = ["a"];
+    return ["assault", "hunt"].map(front => {
+      a.front = front;
+      const x = fight([a, b]);
+      const death = x.events.find(e => e.ty === "die" && x.meta[e.id].pid === "b");
+      return x.meta[death.id].kind;
+    });`);
+  assert.deepEqual(r, ["unit", "champ"]);
+});
+
+test("a hunt moves through heroes in order without waiting for castles or doubling back on respawn", () => {
+  const r = combatFixture(`
+    a.level = 20; a.targets = ["b", "c", "d"]; a.temper = "reckless";
+    for (const p of [b, c, d]) { p.pieces = [champ(...p.castle)]; p.castleTier = 3; }
+    return ["hunt", "assault"].map(front => {
+      a.front = front;
+      const x = fight(sides), fast = fight(sides, { fast: true });
+      const deaths = x.events.filter(e => e.ty === "die").map(e => x.meta[e.id])
+        .filter(m => m.kind === "champ" || m.kind === "castle").map(m => [m.pid, m.kind]);
+      return { deaths, same: battleHash(x) === battleHash(fast) };
+    });`);
+  assert.deepEqual(r[0].deaths.slice(0, 3), [["b", "champ"], ["c", "champ"], ["d", "champ"]]);
+  const castle = r[1].deaths.findIndex(([, kind]) => kind === "castle");
+  assert.ok(castle > 0 && r[1].deaths.slice(0, castle + 1).every(([id]) => id === "b"));
+  assert.ok(r.every(x => x.same));
+});
+
 test("Grounding Totem reports its own casts and healing, pulses on real ticks and shatters only on damage", () => {
   const r = combatFixture(`
     a.level = b.level = 10;
     a.cls = "shaman";
     a.tree.b2[0] = a.tree.b2[5] = 1;
+    b.front = "hunt"; // Focus the shaman so the footman stays healthy for the pulse check.
     a.pieces = [champ(8, 10), unit("footman", 9, 10)];
     b.pieces = [champ(8, 7)];
     const x = fight([a, b], { duel: {} });

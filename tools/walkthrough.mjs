@@ -836,6 +836,12 @@ for (const name of engines) {
   await step("zones: the Front plan and the temper reach the battle plan, there are no flanks, and waves have no zone choice", async () => { await closeAll(); if (!(await js(() => zoneV1Now()))) return;
     await tap('#cmdbar [data-act="openorders"]'); await tap('#sheet .tabs button:has-text("Strategy")');
     if (!(await page.locator("#sheet .zjobs").count())) throw new Error("the Strategy tab does not show the army's jobs");
+    await tap('#sheet [data-act="zfront"][data-v="hunt"]');
+    if (!(await js(() => buildPlans()[0].front === "hunt")) || !(await page.locator("#sheet").innerText()).includes("When a hero falls"))
+      throw new Error("Hero Hunt must explain when it moves on and reach the battle plan");
+    await tap('#sheet [data-act="zfront"][data-v="assault"]');
+    if (!(await js(() => buildPlans()[0].front === "assault")) || (await page.locator("#sheet").innerText()).includes("When a hero falls"))
+      throw new Error("switching to Assault must clear the hunt instructions");
     await tap('#sheet [data-act="zfront"][data-v="hill"]'); await tap('#sheet .tabs button:has-text("Combat")'); await tap('#sheet [data-act="ztemper"][data-v="wary"]');
     const p = await js(() => { const q = buildPlans()[0]; return { front: q.front, temper: q.temper, flanks: q.flanks || null, flankBtns: document.querySelectorAll('#sheet [data-act="zflank"]').length, zones: ZONES }; });
     if (p.front !== "hill" || p.temper !== "wary" || p.flanks || p.flankBtns || p.zones.join() !== "guard,front") throw new Error("zone orders did not reach the plan, or flanks are still there: " + JSON.stringify(p));

@@ -326,7 +326,7 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
   crowns or bounties until the board has points, so none on day 1: they appear after day 1's battle.
 - **Army plan:** what the army does once the fight in front of it is over.
   - Conquest (default): their hero, then their army, then their castle, then the next lord.
-  - Hero hunt focuses on the current target’s hero. If that hero is down or hidden, the army stays on that lord until the castle falls.
+  - Hero hunt follows the heroes on the target list. When one falls, the hunt moves on even if the castle survives.
   - Siege: castle to castle, stopping only for what blocks the way.
   - Army slayer: their soldiers first, then their hero, then their castle.
   - A tick box holds the central hill for the first 2 minutes.
@@ -362,14 +362,20 @@ Practice and real wars use these rules from the 26 Nov battle (`ZONE_V1_FROM` in
   castle) stays home and defends; the **Front** (the rest of the field) marches on the #1 target. There are no flanks, so every
   lord's Front has the same size and shape. The hero takes the job of the zone it stands in. The map tints each zone and labels
   it, and the Strategy tab counts what each zone holds and warns about an empty Front.
-- **Up to three targets, in order.** The Front marches on the first still standing and, when its castle falls, on to the next; after
-  them, the lord just above you on the board. The targets carry over to the next day (`pickReset` keeps them), but each day they
+- **Up to three targets, in order.** The Front advances when a target’s castle falls. Hero Hunt can advance earlier when
+  the hero falls. After the list, the usual fallback is the lord just above you on the board. The targets carry over to the next day (`pickReset` keeps them), but each day they
   must be confirmed before sealing: the Strategy tab says they were kept from yesterday with a Keep these targets button, and any
   change to them counts as confirming. The map draws the route to the first target, then fainter lines on to the second and third.
   Each rival on the target list (and rival castle sheet) shows compact scouting hints from yesterday's public battle and map position (e.g., **Razed you** / **Hit you**, yesterday's build such as **Siege**, **Fortress**, **Hero carry**, **Swarm**, or **Hill**, and **Neighbour** for direct flank neighbours).
-- **The Front's plan:** Assault (engages the current enemy’s forces), Siege (slips past armies to the castle), Hero hunt (heroes first) or Hold
-  the hill (takes the hill and holds it until 3:00, then marches on the target). Front plans guide movement and target choice.
-  They grant no damage bonus against other plans.
+- **The Front’s plan** sets where fighters march between engagements. Combat priorities still apply within reach.
+  - **Assault** seeks the target’s soldiers first, then the hero, then the castle.
+  - **Hero Hunt** works through the list in order. Once a hero is dead or missing when their turn comes, the Front and later
+    waves move on, whoever got the kill. A respawn does not interrupt the next hunt. Stealth alone never completes a pick.
+    Once the list runs out, hunters prefer the fallback lord’s visible hero, then the nearest visible enemy hero.
+    Raiders and siege engines keep following the castle list. Forced betrayal targets still take precedence.
+  - **Siege** heads straight for the target castle, slipping past armies.
+  - **Hold the Hill** contests the centre until 3:00, then marches on the target.
+  These plans grant no damage bonus against other plans.
 - **Surround slow (pinning):** when 2 hostile melee fighters engage the same target in melee range, the target is slowed by 30%; when 3 or more engage it, the slow increases to 50% (shown as a dashed orange ring and "Pinned!" callout; it never roots or stuns).
 - **Army temper** (whole army, hero included): Reckless (+15% damage, 15% more damage taken, never falls back, aggressive hero),
   Steady (falls back when 3 enemies reach the castle) or Wary (10% less damage, 20% less taken, falls back when 2 enemies reach the

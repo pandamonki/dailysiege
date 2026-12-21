@@ -363,7 +363,7 @@ function pickTab() {
   // Start expanded when a choice is needed. Keep the player's choice through edits and live refreshes.
   if (sheet.targetsOpen == null) sheet.targetsOpen = !targetsReady();
   return `<div class="sec tight"><h3>Today's targets <span class="cnt${hostile.length >= TARGETS_NEED() ? " ok" : ""}">${hostile.length}/${pickMax()}</span></h3>
-      <p class="muted">In order · then ${fallbackLabel()}.</p>
+      <p class="muted">${S.strategy?.front === "hunt" ? "Hunt in order. When a hero falls, move on to the next." : `In order · then ${fallbackLabel()}.`}</p>
       ${zoneV1Now() && S.tgtOk === false && hostile.length ? `<div class="tkeep"><span>Kept from yesterday. Keep them, or change them below.</span><button class="btn small wax" data-act="tgtkeep" ${dis()}>Keep these targets</button></div>` : ""}
       ${targetSlotsHTML()}
       <details class="tgtfold"${sheet.targetsOpen ? " open" : ""}><summary>${hostile.length ? "Change or add targets" : "Choose targets &amp; roles"}</summary>

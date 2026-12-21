@@ -7,7 +7,7 @@ const RELEASES = [
     ["Leave immediately", "Leave and join a new alliance today, even with sealed orders, and your former allies get a heads-up."],
     ["Passing armies", "On the road, armies pass each other unless one is currently targeting the other or responding to an attack."],
     ["Keep an ally", "When you betray one ally in a trio, the other can accept your private invite without attacking or quietly ignore it."],
-    ["Watch the lineup change", "Before battle, see who moved to another alliance or chose to fight alone."],
+    ["Front plans", "Assault seeks soldiers first, while Hero Hunt moves to the next hero as soon as one falls."],
   ] },
   { id: "1.48", size: "large", title: "Captain Slot & Spirit Wolves", sub: "Promote a field soldier to Captain with an item slot, plus redesigned Spirit Wolves", items: [
     ["Captain slot in Deploy", "The old guard assignment slot in Army → Deploy is now a Captain slot. Promote one non-engine field soldier for +30% health and damage plus one item slot."],

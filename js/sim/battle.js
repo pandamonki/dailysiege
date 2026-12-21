@@ -250,7 +250,7 @@ function runBattle(plans, seed, opts = {}) {
   // ----- set up players and armies -----
   plans.forEach(pl => {
     P[pl.pid] = { ...pl, stance: STANCE_FIX[pl.stance] || pl.stance, bombs: (pl.bombs || []).map(b => ({ ...b })), alive: true, place: 0, kills: 0, ukills: 0, castles: 0, gold: 0, fired: new Set(), retreat: false, defendAll: false, focusLeader: false, helpPid: null, helpUntil: 0,
-      targets: (pl.targets || []).slice(), ordV2: !!pl.ordV2, armyPlan: ARMY_PLANS.includes(pl.armyPlan) ? pl.armyPlan : "conquest", fallback: FALL_BACKS.includes(pl.fallback) ? pl.fallback : "none", fallbackUntil: 0, hitT: -9, castleHitT: -9, castleHitBy: null, trapT: -9, pacts: new Set(), hostileTo: new Set(pl.hostile), revenge: new Set(), feud: new Set(), bell: false, retreatT: -99, elimT: null };
+      targets: (pl.targets || []).slice(), huntIndex: 0, ordV2: !!pl.ordV2, armyPlan: ARMY_PLANS.includes(pl.armyPlan) ? pl.armyPlan : "conquest", fallback: FALL_BACKS.includes(pl.fallback) ? pl.fallback : "none", fallbackUntil: 0, hitT: -9, castleHitT: -9, castleHitBy: null, trapT: -9, pacts: new Set(), hostileTo: new Set(pl.hostile), revenge: new Set(), feud: new Set(), bell: false, retreatT: -99, elimT: null };
   });
   if (ZV) plans.forEach((pl, i) => { if (!pl.zoneV1) return; const p = P[pl.pid];
     p.zv = true; p.beside = new Set(sideNeighbours(plans.map(q => q.castle), i, NN).map(k => plans[k].pid)); p.front = FRONT_PLANS.includes(pl.front) ? pl.front : "assault"; p.temper = TEMPERS.includes(pl.temper) ? pl.temper : "steady";
@@ -931,9 +931,16 @@ function runBattle(plans, seed, opts = {}) {
     if (revs.length) return revs.reduce((a, b) => (d(P[b].castle, e) < d(P[a].castle, e) ? b : a));
     if (p.helpPid && t < p.helpUntil && P[p.helpPid] && P[p.helpPid].alive && ok(P[p.helpPid].castleHitBy)) return P[p.helpPid].castleHitBy;
     if (!p.sorted) { p.sorted = true; sortTargets(p); }
-    const listed = !PV && p.targets.find(ok); if (listed) return listed;
-    // nobody left on the hostile list: the army still has to fight, so it marches on the nearest non-allied castle
-    if (PV) for (const k of p.targets) { const q = PICK_ROLES[k] ? roleGoal(p, e, k, ok) : ok(k) ? k : null; if (q) return q; }
+    // The Front shares its place in a hunt, including later waves. A dead hero
+    // completes a pick even if another lord killed it. Stealth is temporary.
+    // Castle specialists still follow the original castle list.
+    const hunting = p.ordV2 && planOf(e) === "hunt" && !e.cart && !e.ram && e.key !== "raider" && e.purpose !== "castle";
+    for (let i = hunting ? p.huntIndex : 0; i < p.targets.length; i++) {
+      const k = p.targets[i];
+      const q = PV && PICK_ROLES[k] ? roleGoal(p, e, k, ok) : ok(k) ? k : null;
+      if (q && (!hunting || live(P[q].champ))) return q;
+      if (hunting) p.huntIndex = i + 1;
+    }
     if (ordersOnly) return null; // A fallback march destination does not limit who can start a fight.
     if (PV && p.rank != null) { // the lord just above me on the board; the leader goes for whoever is next below
       const cs = order.filter(q => ok(q) && P[q].rank != null), up = cs.filter(q => P[q].rank < p.rank), down = cs.filter(q => P[q].rank > p.rank);
