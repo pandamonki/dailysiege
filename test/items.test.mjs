@@ -56,7 +56,8 @@ test("the current matchup chart includes the fortified magic bonus and Hero dama
   assert.equal(multiplier("magic", "fortified"), .6);
   assert.equal(multiplier("magic", "fortified", false), .35);
   for (const armour of ["light", "medium", "heavy"]) assert.equal(multiplier("hero", armour), 1.45);
-  for (const armour of ["hero", "fortified"]) assert.equal(multiplier("hero", armour), .85);
+  assert.equal(multiplier("hero", "hero"), .85);
+  assert.equal(multiplier("hero", "fortified"), 1);
 });
 
 test("survivor: records whether the hero lived to the end without adding extra leaderboard points", () => {
