@@ -53,16 +53,19 @@ test("Daedalus replaces Crystalys in either equipment order", () => {
 
 test("the current matchup chart includes the fortified magic bonus and Hero damage", () => {
   const multiplier = sim.get("typeMultiplier");
-  assert.equal(multiplier("magic", "fortified"), .6);
+  assert.equal(multiplier("magic", "fortified"), .8);
   assert.equal(multiplier("magic", "fortified", false), .35);
+  assert.equal(multiplier("blade", "fortified"), .7);
+  assert.equal(multiplier("precision", "fortified"), .6);
   for (const armour of ["light", "medium", "heavy"]) assert.equal(multiplier("hero", armour), 1.45);
   assert.equal(multiplier("hero", "hero"), .85);
   assert.equal(multiplier("hero", "fortified"), 1);
 });
 
 test("survivor: records whether the hero lived to the end without adding extra leaderboard points", () => {
-  const r = sim.run(`(() => { const c = goldenCase(2), run = st => { const pl = JSON.parse(JSON.stringify(c.plans)); if (st) pl.forEach(p => { p.survV1 = true; }); return runBattle(pl, c.seed, Object.assign({}, c.opts, { fast: true })).results; };
-    const a = run(false), b = run(true); return a.map(x => ({ d: b.find(y => y.pid === x.pid).points - x.points, s: !!b.find(y => y.pid === x.pid).survivor })); })()`);
+  const r = sim.run(`(() => { for (let idx = 0; idx < 10; idx++) { const c = goldenCase(idx), run = st => { const pl = JSON.parse(JSON.stringify(c.plans)); if (st) pl.forEach(p => { p.survV1 = true; }); return runBattle(pl, c.seed, Object.assign({}, c.opts, { fast: true })).results; };
+    const a = run(false), b = run(true), rows = a.map(x => ({ d: b.find(y => y.pid === x.pid).points - x.points, s: !!b.find(y => y.pid === x.pid).survivor }));
+    if (rows.some(x => x.s)) return rows; } return []; })()`);
   assert.ok(r.some(x => x.s), "someone survives in this battle"); assert.ok(r.every(x => x.d === 0), JSON.stringify(r));
 });
 

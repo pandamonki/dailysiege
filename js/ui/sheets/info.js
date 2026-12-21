@@ -422,7 +422,7 @@ const PATCHES = [
       ]],
       ["Combat, towers, castles & soldiers", [
         "Castles now scale to 500 / 750 / 1,000 base HP by tier. All placeable towers got 2x damage, +1.5 range (Sniper Tower 4.5 range), +100% HP, and counter-priority targeting; castle towers got 2x damage and +1.5 range; walls got +100% HP; traps deal 2x damage.",
-        "Increased HP for Battle Mage (+50%), Dwarven Sniper (+60%), Cleric (+50%), Raider (+60%), and Knight (+50%), increased ranged soldier range by +0.5 tiles, increased Archer hero range by +0.75 tiles, and raised Hero vs Fortified damage to 100%.",
+        "Increased HP for Battle Mage (+50%), Dwarven Sniper (+60%), Cleric (+50%), Raider (+60%), and Knight (+50%), increased ranged soldier range by +0.5 tiles, increased Archer hero range by +0.75 tiles, and raised Fortified damage for Hero (100%), Magic (80%), Blade (70%), and Precision (60%).",
         "Passing armies not on each other's initial target lists now ignore each other until primary targets are destroyed, unless attacking allies or one attacks the other to grow into a fight.",
         "Fixed a Divine Rapier bug where Santa could drop a Rapier or a hero who died while holding a dropped Rapier could still receive it.",
       ]],

@@ -67,16 +67,16 @@ const ATK_TYPES = {
 };
 const ARMOUR_TYPES = { light: "Light", medium: "Medium", heavy: "Heavy", fortified: "Fortified", hero: "Hero" };
 const TYPE_TABLE = {
-  blade:     { light: 1.15, medium: 1.25, heavy: .9,  fortified: .5,  hero: .9 },
+  blade:     { light: 1.15, medium: 1.25, heavy: .9,  fortified: .7,  hero: .9 },
   pierce:    { light: 1.5,  medium: .75,  heavy: .9,  fortified: .35, hero: .9 },
   magic:     { light: 1.25, medium: 1,    heavy: 1.25, fortified: .35, hero: .9 },
-  precision: { light: 1.5,  medium: .75,  heavy: .5,  fortified: .45, hero: .9 },
+  precision: { light: 1.5,  medium: .75,  heavy: .5,  fortified: .6,  hero: .9 },
   siege:     { light: .9,   medium: .75,  heavy: 1,   fortified: 1.6, hero: .8 },
   pure:      { light: 1,    medium: 1,    heavy: 1,   fortified: 1,   hero: 1 },
   hero:      { light: 1.45, medium: 1.45, heavy: 1.45, fortified: 1,   hero: .85 },
 };
 // The damage chart and combat use the same matchup, including the magic buff against fortifications.
-const MAGIC_VS_FORT = .6;
+const MAGIC_VS_FORT = .8;
 const typeMultiplier = (attack, armour, v4 = true) =>
   v4 && attack === "magic" && armour === "fortified" ? MAGIC_VS_FORT : TYPE_TABLE[attack][armour];
 // Hero class (plans stamped balV5, from BAL_V5_FROM): every hero attacks with the Hero type and wears Hero armour, whatever its class, so no
