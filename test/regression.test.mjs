@@ -974,7 +974,7 @@ test("regression #31 (v1.48): Captain slot grants +30% HP/ATK and equips one ite
   assert.equal(cap.captain, true, "promoted footman should be marked as captain");
   assert.equal(reg.captain, false, "normal footman should not be marked as captain");
   assert.equal(Math.round(cap.maxhp), Math.round(reg.maxhp * 1.3), "captain should have +30% max HP");
-  assert.ok(cap.atk > reg.atk * 1.3 + 10, `captain with Gauntlets (${cap.atk}) should exceed +30% base ATK (${reg.atk * 1.3})`);
+  assert.ok(Math.abs(cap.atk - reg.atk * 1.3 - 13.8) < 1e-6, "Gauntlets add 13.8 once after promotion");
   assert.deepEqual([...cap.items], ["gauntlets"], "captain should carry its equipped item");
 
   const engRes = sim.run(`runBattle(${JSON.stringify([

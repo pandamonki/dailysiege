@@ -300,10 +300,32 @@ for (const name of engines) {
     });
     await closeAll();
   });
-  await step("the shop explains lifesteal and which crit item wins", async () => {
+  await step("the Captain’s planning panel shows item attack once", async () => {
+    await js(() => {
+      const unit = S.owned.find(u => placedAt(u.id) && !UNITS[u.type].engine && u.type !== "healer");
+      const { captain, captainItem } = S, pick = psel;
+      try {
+        S.captain = unit.id;
+        psel = { t: "unit", id: unit.id };
+        const base = String(unitStats(unit).atk);
+        for (const [item, bonus] of [["whetstone", "+7"], ["gauntlets", "+14"], ["daedalus", "+14"]]) {
+          S.captainItem = item;
+          renderPlanDock();
+          const stats = document.querySelector("#pdock .pd-stats");
+          if (stats.querySelector(".batk")?.textContent !== base || stats.querySelector(".iatk")?.textContent !== bonus)
+            throw new Error(`expected ${base} ${bonus} with ${item}, saw ${stats.textContent}`);
+        }
+      } finally { Object.assign(S, { captain, captainItem }); psel = pick; renderPlanDock(); }
+    });
+  });
+  await step("the shop explains attack bonuses, lifesteal and which crit item wins", async () => {
     await closeAll();
     await tap("#shopbtn");
-    for (const [item, rule] of [["fang", /13\.8%.*health.*spells and poison/i], ["crystalys", /Daedalus overrides Crystalys/i], ["daedalus", /overrides Crystalys/i]]) {
+    for (const [item, rule] of [
+      ["whetstone", /\+7 attack/], ["gauntlets", /\+14 attack/],
+      ["fang", /13\.8%.*health.*spells and poison/i], ["crystalys", /Daedalus overrides Crystalys/i],
+      ["daedalus", /\+14 attack.*25%.*2\.4×.*overrides Crystalys/i],
+    ]) {
       const card = `#sheet .shopg [data-act="ish"][data-v="${item}"]`;
       const next = '#sheet [aria-label="More items"]:enabled';
       while (!(await page.locator(card).count()) && await page.locator(next).count()) await tap(next);

@@ -233,8 +233,10 @@ engine the server used, so later balance changes need no date gates.
 The simulator keeps fractional values throughout a hit (`deal` and `heal` in `js/sim/battle.js`, `basic` and `onDealt` in `js/sim/heroTrees.js`).
 
 1. **Calculate attack.** Use `base attack × (1 + 0.08 × (level − 1)) + flat item bonuses`. Whetstone adds 6.9.
-   Gauntlets of Power and Daedalus each add 13.8. Each distinct item counts once. Skills that use attack include these bonuses
-   at their own rate. For example, Shield Bash adds half the hero's attack and Ambush doubles the sum of its base damage and attack.
+   Gauntlets of Power and Daedalus each add 13.8. Each distinct item counts once. The shop rounds these bonuses to +7 and +14.
+   Planning and replays show the combined item bonus in green, rounded once and separate from the hero’s or Captain’s base attack.
+   Skills that use attack include these bonuses at their own rate. For example, Shield Bash adds half the hero's attack
+   and Ambush doubles the sum of its base damage and attack.
 2. **Calculate the hit.** Divine Rapier adds 100 to each weapon hit before crits and defences. It adds nothing to ability formulas,
    damage over time or reflections. Crystalys gives basic attacks a 25% chance of a 1.8× critical hit. Daedalus replaces that
    roll with a 25% chance of 2.4×. If the Ranger's Focused Aim scores a crit, its 1.75× takes priority over the item crit.

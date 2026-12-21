@@ -99,7 +99,9 @@ const ITEM_SPD = { sandals: .2, boots: .42 };
 const itemAtk = (items, day) => { const ix = itemScale(day); return [...new Set(items || [])].reduce((a, k) => a + (k === "rapier" ? ITEM_ATK.rapier : (ITEM_ATK[k] || 0) * ix), 0); };
 const itemHp = (items, day) => { const ix = itemScale(day); return [...new Set(items || [])].reduce((a, k) => a + (ITEM_HP[k] || 0) * ix, 0); };
 const itemSpd = (items, day) => { const ix = itemScale(day); return [...new Set(items || [])].reduce((a, k) => a + (ITEM_SPD[k] || 0) * ix, 0); };
-const atkSplit = (base, extra) => `<span class="batk">${Math.round(base)}</span>${extra ? `<span class="iatk">+${Math.round(extra * 10) / 10}</span>` : ""}`;
+// Round only for display. Battle damage and stacked bonuses use the exact values.
+const attackBonusLabel = extra => `+${Math.round(extra)}`;
+const atkSplit = (base, extra) => `<span class="batk">${Math.round(base)}</span>${extra ? `<span class="iatk">${attackBonusLabel(extra)}</span>` : ""}`;
 // day: a replayed battle is described as it was fought
 // Aura items v2 (plans stamped auraV2, battles from AURA_V2_FROM; AURA_V2 in sim/battle.js): no aura is stronger than 30%, and Mender's Charms from several heroes do not stack
 let AURA_V2_FROM = "2026-11-27"; const auraV2For = d => String(d) >= AURA_V2_FROM;
@@ -111,10 +113,10 @@ const ITEM_DESC_AURA2 = {
 };
 // Agency pass (tuneV1): stat items are ITEM_X (1.15x) stronger; show the real numbers in the shop and tooltips
 const ITEM_DESC_TUNE1 = {
-  whetstone: `+${(ITEM_ATK.whetstone * ITEM_X).toFixed(1)} attack. Stacks with other attack items and boosts skills that scale with attack.`,
+  whetstone: `${attackBonusLabel(ITEM_ATK.whetstone * ITEM_X)} attack at every level. Stacks with other attack items and boosts attack-based skills.`,
   jerkin: "+115 health.", sandals: "+0.23 tiles a second move speed.",
   buckler: "Blocks 2.4 damage from every normal hit you take. Damage block items do not stack (highest applies).", boots: "+0.48 tiles a second move speed. Catch the fleeing, or run from the strong.",
-  gauntlets: `+${(ITEM_ATK.gauntlets * ITEM_X).toFixed(1)} attack. Stacks with other attack items and boosts skills that scale with attack.`,
+  gauntlets: `${attackBonusLabel(ITEM_ATK.gauntlets * ITEM_X)} attack at every level. Stacks with other attack items and boosts attack-based skills.`,
   ringprot: "Blocks 4.8 damage from every normal hit you take. Damage block items do not stack (highest applies).",
   hpring: "+138 health, and you regenerate 5 health every second.",
   vanguard: "+299 health, and blocks 9.7 damage from every normal hit you take. Damage block items do not stack (highest applies).",
@@ -124,7 +126,7 @@ const ITEM_DESC_TUNE1 = {
   venomorb: "Poisons surviving targets for 3s. Deals at least 1 damage every 0.1s before shields. Hits refresh the duration. Works with other orbs.",
   corruptorb: "After a hit, the target takes 15% more damage from everyone for 3s. Works with other orbs.",
   shiva: "Blocks 4 damage from every normal hit (does not stack with other block items). When 2 or more foes are within 3 tiles: a freezing blast hits them for 140 damage and slows them 40% for 4s.",
-  daedalus: `+${(ITEM_ATK.daedalus * ITEM_X).toFixed(1)} attack. Basic attacks have a 25% chance to crit for 2.4× damage. Overrides Crystalys. Their chances do not stack.`,
+  daedalus: `${attackBonusLabel(ITEM_ATK.daedalus * ITEM_X)} attack at every level. Basic attacks have a 25% chance to crit for 2.4× damage, including this bonus. Overrides Crystalys.`,
 };
 const itemDesc = (k, day) => { const it = ITEMS[k]; if (!it) return ""; const d = day || (typeof isLive === "function" && isLive() ? liveClock().planDay : null);
   if ((!d || auraV2For(d)) && ITEM_DESC_AURA2[k]) return ITEM_DESC_AURA2[k];
