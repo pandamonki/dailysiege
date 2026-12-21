@@ -36,13 +36,13 @@ function goldenCase(i) {
       formation: !chance(.2), stance: pick(["aggressive", "skirmish", "cautious", "defensive", "opportunist"]), prio: PRIORITY_OPTS.slice(rot).concat(PRIORITY_OPTS.slice(0, rot)).slice(0, 5),
       rules: [...Array(int(0, 3))].map(() => ({ if: pick(IFS), then: pick(THENS) })), pieces,
       targets, tmode: pick(["list", "list", "highest", "lowest", "above", "below", "weakcastle", "toplevel", "weakhero", "closest"]), heading: pick(["near", "near", "hero", "castle", "centre"]),
-      rank: s + 1, leader: s === 0 && day > 1, offers, replies, terms: {}, bids, breaks: [], pbetray: {} };
+      rank: s + 1, leader: s === 0 && day > 1, offers, replies, terms: {}, bids, pbetray: {} };
   });
   // yesterday's alliances, some with a betrayal planned, and sometimes an old feud
   const persist = [], feuds = [];
   if (n >= 4 && day > 1 && !final) {
     const a = pids[int(0, n - 1)], b = pick(pids.filter(q => q !== a)); persist.push([a, b].sort().join("|"));
-    if (chance(.6)) plans.find(p => p.pid === a).pbetray[b] = pick(["base", "hero"]); else if (chance(.2)) plans.find(p => p.pid === a).breaks.push(b);
+    if (chance(.6)) plans.find(p => p.pid === a).pbetray[b] = pick(["base", "hero"]); else if (chance(.2)) persist.pop();
     if (chance(.3)) { const x = pick(pids.filter(q => q !== a && q !== b)), y = pick(pids.filter(q => q !== x && q !== a && q !== b)); if (x && y) feuds.push([x, y].sort().join("|")); }
   }
   if (day > 2 && chance(.3)) plans[n - 1].items = plans[n - 1].items.concat(["rapier"]);

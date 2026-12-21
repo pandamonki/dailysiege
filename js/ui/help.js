@@ -35,7 +35,7 @@ const HELP = {
   shop: ["Shop", [
     ["Equipment", "Carry up to 6 items. Purchases from this planning phase refund in full. Older items sell for half price."],
     ["Gifts", "Take 60 gold instead if all six slots are full or you already own every item on offer."],
-    ["Damage", "Flat attack bonuses add together before crits. Daedalus replaces the Crystalys crit roll. A Focused Aim crit takes priority over either item."],
+    ["Damage", "Whetstone adds 7 attack. Gauntlets of Power and Daedalus each add 14. The green number shows their combined bonus before crits. Daedalus replaces the Crystalys crit roll. A Focused Aim crit takes priority over either item."],
     ["Defence & auras", "Only the strongest flat block applies. Different auras work together, but copies of the same aura do not stack."],
     ["Lifesteal", "Lifesteal uses the health your target loses after armour, block and shields. A Rogue with Vampiric Fang recovers up to 25.8 health for every 100 health taken."],
   ]],
@@ -49,7 +49,10 @@ const HELP = {
   strategyZones: ["Strategy", [
     ["Zones", "Guard tiles defend home. The Front marches on your targets. Waves defend home first, then join the Front."],
     ["Targets", "Pick 1 to 3 targets in order (confirm or update each day). After them, your Front targets the lord above you. Compact scouting tags show who hit you yesterday, their build style, and direct Neighbours. ♛ marks bounty gold on the top three, KING marks the overall leader across wars, and BRONSON marks whoever is currently last this week."],
-    ["Front plan", "Choose Assault, Siege, Hero hunt, or Hold the hill (holds the centre until 3:00, then marches on your target). Your Front sticks tightly to its plan and chosen target instead of chasing passing third-party armies. Holding the hill longest scores 1 point. Side neighbours and allied flanks are marched directly; others through the middle."],
+    ["Routes", "March directly to neighbouring lords and through the gates for more distant targets."],
+    ["Passing armies", "On the road, armies pass unless one is currently targeting the other. Later picks wait their turn. Your troops still fight back, defend nearby allies and contest the hill. Once your list runs out, they can fight anyone they meet."],
+    ["Front plan", "Each Assault fighter marches to your current target’s nearest visible unit, hero or castle. Combat priorities still apply up close. Siege heads straight for the castle. Hold the Hill contests the centre until 3:00, then marches on your target. Holding the hill longest scores 1 point."],
+    ["Hero Hunt", "Hunt heroes in target order. When one falls, move on even if their castle stands. A respawn won’t interrupt the next hunt. Raiders and siege engines still target castles."],
     ["Surround slow", "When 2 melee attackers surround a fighter, they slow it by 30%; 3 or more slow it by 50% (marked with a dashed orange ring and Pinned! callout)."],
   ]],
   strategy: ["Strategy", [
@@ -61,8 +64,10 @@ const HELP = {
     ["Target priority", "Sets who your Hero, Melee, Ranged, and Healers pick first once in range, including Enemy castle (activates within 5 tiles of your target's keep). Reach is 2 tiles melee, 3 ranged, and 5 once engaged with your target."],
   ]],
   alliances: ["Alliances", [
-    ["Forming alliances", "Send a live alliance proposal with an optional dowry (paid at battle only if accepted). Proposals, approvals, and declines happen in real time during planning (including Day 1). Up to 3 lords per alliance, and every member must approve."],
-    ["Disband or betray", "Leaving takes effect after tonight's battle. Betrayal starts immediately with no trigger conditions and overrides your targets until betrayed allies fall (even if your own base is attacked). Choose Betray Base (1 or both allies: your army escorts your hero right next to the allied keep with peel-off decoys to plant a bomb for exact 50% castle max HP pure damage and focus the keep) or Betray Hero (1 ally only: ambush from behind for 50% max HP pure damage, then focus their hero and castle). Scores +2 pts (+1 per extra day allied) per betrayed ally plus 25% of their spoils, casts the traitor out of the alliance (leaving the other two allied), and brands them with a crimson TRAITOR badge for the rest of the war."],
+    ["Forming alliances", "Send a live alliance proposal with an optional dowry (paid only if still allied at lock). Proposals, approvals, and declines happen in real time during planning (including Day 1). Up to 3 lords per alliance, and every member must approve."],
+    ["Leave alliance", "Leave immediately and make a new alliance before the same battle, even with sealed orders. Your former allies are notified and the other two members of a trio stay together. You lose access to each other’s shared plans. The pre-battle screen shows who changed sides."],
+    ["Betray an ally", "Betrayal starts immediately with no trigger conditions and overrides your targets until betrayed allies fall (even if your own base is attacked). Choose Betray Base (1 or both allies: your army escorts your hero right next to the allied keep with peel-off decoys to plant a bomb for exact 50% castle max HP pure damage and focus the keep) or Betray Hero (1 ally only: ambush from behind for 50% max HP pure damage, then focus their hero and castle). Scores +2 pts (+1 per extra day allied) per betrayed ally plus 25% of their spoils, usually casts the traitor out, and brands them with a crimson TRAITOR badge for the rest of the war."],
+    ["Invite an ally", "In a trio, select one returning ally to betray. Invite the other privately. If they ignore it, you still see a pending invitation. Only acceptance sends you a reply. If they agree and you carry out that betrayal, the two of you stay allied and the target becomes an enemy. Support alone gives no attack, points or Traitor badge. Either of you can withdraw before lock. A departure or conflicting sealed betrayal voids the agreement."],
     ["Winning & lone wolf", "Winning allies share top places by castle health (on Day 7, the last alliance breaks so one lord wins). The last lord outside all alliances gains 10% damage and health per allied lord still standing. Your castle and army keep the same health percentage when this bonus changes."],
   ]],
   contracts: ["Contracts", [

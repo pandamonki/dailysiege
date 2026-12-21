@@ -4,10 +4,10 @@
 // (the work is in js/net/world.js, shared with the server; this hands it the live game as this device sees it)
 function sharedAllyPlans(dayKey) {
   if (!isLive() || (S && S.useAllyPlans === false)) return null;
-  const posts = (LIVE && LIVE.allianceBoard) || [];
+  const posts = (LIVE && LIVE.allianceBoard) || [], partners = currentPartners();
   const out = {};
   posts.forEach(p => {
-    if (p && p.type === "plan" && p.day === dayKey && p.uid && p.uid !== LIVE.uid && p.plan) out[p.uid] = p.plan;
+    if (p && p.type === "plan" && p.day === dayKey && partners.includes(p.uid) && p.plan) out[p.uid] = p.plan;
   });
   return Object.keys(out).length ? out : null;
 }

@@ -262,21 +262,15 @@ test("seats are shuffled for wars from SEAT_SHUFFLE_FROM: same lords, a fair dra
   assert.notDeepEqual(other, after, "a new war draws again");
 });
 
-test("an alliance disbanded in yesterday's orders ends today, and is still in force for the battle it was disbanded in", () => {
-  const wActivePairs = sim.get("wActivePairs"), wCarriedPairs = sim.get("wCarriedPairs"), D0 = "2026-11-25", D1 = addDays(D0, 1), D2 = addDays(D0, 2);
-  const W = { config: { tz: "UTC", lockHour: 20, startDate: D0, maxPlayers: 8 }, players: {}, battles: {
-    [D0]: { week: D0, pairsEnd: ["a|b", "c|d"], inputs: { plans: [{ pid: "a", breaks: ["b"] }, { pid: "b", breaks: [] }, { pid: "c", breaks: [] }, { pid: "d", breaks: [] }] } },
-    [D1]: { week: D0, pairsEnd: ["c|d"], inputs: { plans: [{ pid: "a", breaks: [] }, { pid: "c", breaks: [] }] } } } };
-  assert.deepEqual(J(wCarriedPairs(W, D1)), ["a|b", "c|d"]); // as they stood at the end of day 1
-  assert.deepEqual(J(wActivePairs(W, D1)), ["c|d"]); // a disbanded them in day 1's orders: ended for day 2
-  assert.deepEqual(J(wActivePairs(W, D2)), ["c|d"]);
-});
-
-test("departing allies still fight together tonight", () => {
-  const resolve = sim.get("resolveAlliances"), mk = (pid, breaks) => ({ pid, name: pid, breaks, offers: {}, replies: {}, terms: {}, pbetray: {}, auto: false });
-  const plans = [mk("a", ["b"]), mk("b", []), mk("c", []), mk("d", [])];
-  const r = resolve(plans, { persist: ["a|b"], final: false, prevDay: 1, feuds: [], blocMax: 4, v2: true });
-  assert.deepEqual(J(r.pairs), [["a", "b"]]);
+test("live departures affect today's battle without changing yesterday's record or the next day", () => {
+  const D2 = addDays(D1, 1), D3 = addDays(D1, 2);
+  const active = sim.get("wActivePairs"), carried = sim.get("wCarriedPairs");
+  const W = { config: { startDate: D1 }, diplomacy: [{ type: "split", day: D2, leaver: "a" }], battles: {
+    [D1]: { week: D1, pairsEnd: ["a|b", "c|d"] },
+    [D2]: { week: D1, pairsEnd: ["a|e", "c|d"] } } };
+  assert.deepEqual(J(carried(W, D2)), ["a|b", "c|d"]);
+  assert.deepEqual(J(active(W, D2)), ["c|d"]);
+  assert.deepEqual(J(active(W, D3)), ["a|e", "c|d"]);
 });
 
 test("immediate betrayal: betraying both allied bases visits both keeps and detonates them together", () => {
@@ -377,4 +371,28 @@ test("mid-war map resize (10 to 12 lords) remaps rivals' previous-day units, her
     assert.equal(pl.pieces.filter(pc => pc.kind === "wall").length, 1, `${pl.pid} keeps wall`);
     pl.pieces.forEach(pc => assert.ok(z12.has(`${pc.r},${pc.c}`), `${pl.pid} piece inside 12-player zone`));
   }
+});
+
+test("only a live agreement for the sealed betrayal survives into battle inputs", () => {
+  const W = world(ids), yesterday = "2026-12-19", day = "2026-12-20";
+  W.config.startDate = yesterday;
+  W.battles[yesterday] = { week: yesterday, pairsEnd: ["a|b", "a|c", "b|c"], results: [] };
+  for (const p of Object.values(W.players)) {
+    p.state.week = yesterday;
+    p.plans = { [day]: p.plans[D1] };
+  }
+  W.players.a.plans[day].pbetray = { b: "base" };
+  const before = JSON.stringify(W.players);
+  const invite = { day, type: "backing", status: "accepted", inviter: "a", partner: "c", target: "b" };
+  W.diplomacy = [invite];
+  const attacker = () => buildBattleInputs(W, day).plans.find(p => p.pid === "a");
+  assert.equal(attacker().backedBy, "c");
+  assert.equal(fightDay(W, day, 1).inputs.plans.find(p => p.pid === "a").backedBy, "c");
+  invite.status = "withdrawn";
+  assert.equal(attacker().backedBy, undefined);
+  invite.status = "accepted";
+  W.diplomacy.push({ day, type: "split", leaver: "b" }, { day, type: "pact", members: ["a", "b", "c"] });
+  assert.equal(attacker().backedBy, undefined);
+  assert.deepEqual(J(attacker().betray), {});
+  assert.equal(JSON.stringify(W.players), before);
 });

@@ -85,6 +85,9 @@ test("admin detail counts only current war results and uses official wins before
   await assert.rejects(checkWarAction(db, confirmation, "DELETE"));
   g.war++;
   await assert.rejects(checkWarAction(db, confirmation, "END"), /changed/);
+  for (const verified of [true, false]) {
+    assert.equal(isAdminAuth({ token: { email: "zmcolbert@protonmail.com", email_verified: verified } }), verified);
+  }
   assert.equal(isAdminAuth({ token: { email: "test@example.com", email_verified: true } }), false);
 });
 

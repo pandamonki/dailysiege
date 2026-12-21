@@ -271,7 +271,7 @@ service cloud.firestore {
       return signedIn()
         && request.auth.token.get('email_verified', false) == true
         && request.auth.token.get('email', '') is string
-        && request.auth.token.get('email', '').lower() in ['pandamonkidluffy@gmail.com', 'joshuadeacon1993@gmail.com'];
+        && request.auth.token.get('email', '').lower() in ['pandamonkidluffy@gmail.com', 'joshuadeacon1993@gmail.com', 'zmcolbert@protonmail.com'];
     }
 
     match /feedback/{id} {

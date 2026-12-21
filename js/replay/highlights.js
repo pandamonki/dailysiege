@@ -12,9 +12,10 @@ function hlText(h, R) {
     case "split": return ["The last alliance breaks!", `${[h.pid, ...(h.others || [])].map(p => you(p) ? "You" : N(p)).join(", ")} turn on each other: only one banner can win the war`];
     case "betray": {
       const vs = h.victims && h.victims.length ? h.victims : [h.other];
+      const title = h.backedBy ? `${V(h.backedBy, "back", "backs")} ${you(h.pid) ? "you" : N(h.pid)}` : "Betrayal!";
       const vTxt = vs.map(v => you(v) ? "you" : N(v)).join(" and ");
-      if (h.bmode === "hero") return ["Betrayal!", `${V(h.pid, "backstab", "backstabs")} ${vTxt}'s hero for half their health`];
-      return ["Betrayal!", `${V(h.pid, "turn", "turns")} on ${vTxt} and ${you(h.pid) ? "blow" : "blows"} up ${vs.length > 1 ? "their keeps" : you(vs[0]) ? "your keep" : "their keep"}`];
+      if (h.bmode === "hero") return [title, `${V(h.pid, "backstab", "backstabs")} ${vTxt}'s hero for half their health`];
+      return [title, `${V(h.pid, "turn", "turns")} on ${vTxt} and ${you(h.pid) ? "blow" : "blows"} up ${vs.length > 1 ? "their keeps" : you(vs[0]) ? "your keep" : "their keep"}`];
     }
     case "bomb": return ["Rigged dowry!", `${poss(h.pid)} ${h.gold} gold of barrels explodes in ${you(h.other) ? "your" : N(h.other) + "'s"} castle`];
     case "spree": return [h.streak || "Quad Squad", `${V(h.pid, "cut", "cuts")} down ${h.n} foes in ${Math.max(1, Math.round(h.t2 - h.t0))}s`];
@@ -441,7 +442,7 @@ function victoryHeroesHTML(R, win) {
   const stand = R.team && R.team.length > 1 ? R.team.slice() : [win.pid], feud = new Set(R.feudsNew || []);
   const bets = (R.hl || []).filter(h => h.kind === "betray" && stand.includes(h.pid)).flatMap(h => (h.victims && h.victims.length ? h.victims : [h.other]).map(v => ({ pid: h.pid, other: v }))).filter(x => R.results.some(r => r.pid === x.other)), victims = [...new Set(bets.map(h => h.other))];
   const corpses = p => [...new Set(bets.filter(h => h.pid === p).map(h => h.other))].map(v => `<span class="vcorpse" title="Betrayed">${img(v, "vbody")}${DAGGER_SVG}</span>`).join("");
-  const par = {}, f = x => (par[x] == null || par[x] === x ? (par[x] = x) : (par[x] = f(par[x]))); (R.pacts0 || []).filter(k => !feud.has(k)).forEach(k => { const [a, b] = k.split("|"); par[f(a)] = f(b); });
+  const par = {}, f = x => (par[x] == null || par[x] === x ? (par[x] = x) : (par[x] = f(par[x]))); (R.pairsEnd || R.pacts0 || []).filter(k => !feud.has(k)).forEach(k => { const [a, b] = k.split("|"); par[f(a)] = f(b); });
   const fallen = R.order.filter(p => !stand.includes(p) && !victims.includes(p) && stand.some(q => f(q) === f(p)) && res(p).cls);
   const allies = [
     ...stand.filter(p => p !== win.pid).map(p => ({ pid: p, ghost: false })),

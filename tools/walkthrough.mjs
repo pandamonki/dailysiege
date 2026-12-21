@@ -300,10 +300,32 @@ for (const name of engines) {
     });
     await closeAll();
   });
-  await step("the shop explains lifesteal and which crit item wins", async () => {
+  await step("the Captain’s planning panel shows item attack once", async () => {
+    await js(() => {
+      const unit = S.owned.find(u => placedAt(u.id) && !UNITS[u.type].engine && u.type !== "healer");
+      const { captain, captainItem } = S, pick = psel;
+      try {
+        S.captain = unit.id;
+        psel = { t: "unit", id: unit.id };
+        const base = String(unitStats(unit).atk);
+        for (const [item, bonus] of [["whetstone", "+7"], ["gauntlets", "+14"], ["daedalus", "+14"]]) {
+          S.captainItem = item;
+          renderPlanDock();
+          const stats = document.querySelector("#pdock .pd-stats");
+          if (stats.querySelector(".batk")?.textContent !== base || stats.querySelector(".iatk")?.textContent !== bonus)
+            throw new Error(`expected ${base} ${bonus} with ${item}, saw ${stats.textContent}`);
+        }
+      } finally { Object.assign(S, { captain, captainItem }); psel = pick; renderPlanDock(); }
+    });
+  });
+  await step("the shop explains attack bonuses, lifesteal and which crit item wins", async () => {
     await closeAll();
     await tap("#shopbtn");
-    for (const [item, rule] of [["fang", /13\.8%.*health.*spells and poison/i], ["crystalys", /Daedalus overrides Crystalys/i], ["daedalus", /overrides Crystalys/i]]) {
+    for (const [item, rule] of [
+      ["whetstone", /\+7 attack/], ["gauntlets", /\+14 attack/],
+      ["fang", /13\.8%.*health.*spells and poison/i], ["crystalys", /Daedalus overrides Crystalys/i],
+      ["daedalus", /\+14 attack.*25%.*2\.4×.*overrides Crystalys/i],
+    ]) {
       const card = `#sheet .shopg [data-act="ish"][data-v="${item}"]`;
       const next = '#sheet [aria-label="More items"]:enabled';
       while (!(await page.locator(card).count()) && await page.locator(next).count()) await tap(next);
@@ -570,6 +592,64 @@ for (const name of engines) {
   await step("every mercenary has its own creature sprite in every pose, and the gold coin tag exists", async () => {
     const bad = await js(() => { const out = []; for (const k of Object.keys(MERC_UNITS)) for (const pose of ["", "w0", "w1", "w2", "w3", "a1", "a2"]) { const cv = spr(k, "#3a7bd5", pose); if (!MERC_ART[k] || !cv.width || !cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data.some((v, i) => i % 4 === 3 && v)) out.push(k + " " + pose); } if (!mercCoin().width) out.push("coin"); return out; });
     if (bad.length) throw new Error("mercenary sprites missing: " + bad.join(", ")); });
+  await step("invite the third ally, withdraw support and privately ignore an incoming invitation", async () => {
+    await closeAll();
+    const saved = await js(() => JSON.stringify(S));
+    try {
+      const [target, partner] = await js(() => {
+        const [a, b] = RIVALS.map(r => r.id);
+        S.pairs = [[a, b], ["you", a], ["you", b]].map(ids => ids.sort().join("|"));
+        S.pactAct = {}; S.livePacts = []; S.liveDip = [];
+        sheet = { type: "orders", grp: "alli" }; render(false);
+        return [a, b];
+      });
+      await tap('#sheet [data-act="pbetrayopen"]');
+      await tap('#sheet [data-act="pbtgt"][data-v="both"]');
+      if (await page.locator('#sheet [data-act="backinvite"]').count()) throw new Error("both targets offered an invitation");
+      await tap(`#sheet [data-act="pbtgt"][data-v="${target}"]`);
+      await tap(`#sheet [data-act="backinvite"][data-k="${partner}"]`);
+      const supported = await js(() => buildPlans()[0].backedBy);
+      if (supported !== partner) throw new Error("the invited bot did not back its ally");
+      if (await page.locator("#sheet .body").evaluate(el => el.scrollWidth > el.clientWidth + 1)) throw new Error("private card overflows");
+      await tap('#sheet [data-act="backreply"][data-v="withdrawBacking"]');
+      if (await js(() => buildPlans()[0].backedBy || backingInvites().length)) throw new Error("withdrawal left active support");
+      await js(([target, inviter]) => {
+        S.pactAct = {}; S.locked = true;
+        S.liveDip = [{ type: "backing", id: "incoming", inviter, partner: "you", target, status: "open", visibleTo: ["you", inviter] }];
+        render(false);
+      }, [target, partner]);
+      const card = page.locator('#sheet .invcard:has([data-v="ignoreBacking"])');
+      if (!(await card.innerText()).includes("won’t know if you ignore")) throw new Error("missing privacy tip");
+      await tap('#sheet [data-v="ignoreBacking"]');
+      if (!(await js(() => S.locked && S.liveDip[0].status === "open" && !pendingBacking().length)) || await card.count())
+        throw new Error("ignoring must hide the invitation privately and keep orders sealed");
+    } finally { await js(state => { S = JSON.parse(state); sheet = null; render(); }, saved); }
+  });
+  await step("leave a new alliance immediately, then see a lord change sides before battle", async () => {
+    await closeAll();
+    const saved = await js(() => {
+      const state = JSON.stringify(S), id = RIVALS[0].id;
+      S.pairs = []; S.livePacts = [{ members: ["you", id], pairs: [[id, "you"].sort().join("|")] }];
+      sheet = { type: "orders", grp: "alli" }; render(false);
+      return state;
+    });
+    await tap('#sheet [data-act="pleave"]');
+    await tap('#sheet [data-act="pactno"]');
+    if (!(await js(() => allyShielded(RIVALS[0].id)))) throw new Error("cancel left the alliance");
+    await tap('#sheet [data-act="pleave"]');
+    await tap('#sheet [data-act="pleaveyes"]');
+    if (!(await js(() => !allyShielded(RIVALS[0].id) && document.querySelectorAll('#sheet [data-act="dippropose"]:enabled').length))) throw new Error("could not invite after leaving");
+    const move = await js(state => {
+      S = JSON.parse(state); sheet = null; render();
+      const names = { a: "Arlo", b: "Bran", c: "Cara", d: "Dara" };
+      const plans = Object.keys(names).map((pid, i) => ({ pid, name: names[pid], cls: "mage", color: SEAT_COLORS[i], banner: defaultBanner(), level: 3,
+        leftAlliance: pid === "a", pacts: pid === "a" ? ["c"] : pid === "c" ? ["a"] : [] }));
+      showIntro(introData(plans, ["a|b"], [], names, false), () => {});
+      const text = document.querySelector("#intro .imove")?.textContent;
+      document.getElementById("intro").remove(); return text;
+    }, saved);
+    if (!/Arlo.*Left Bran.*Joined Cara/s.test(move)) throw new Error("missing pre-battle switch");
+  });
   await step("the houses-gather screen: lords two to a row in same-size cards, and a hired group marches in and lands as an icon on its lord's hero", async () => {
     await closeAll();
     const r = await js(async () => { const names = { a: "You", b: "Brannoch", c: "Mira", d: "Tolliver", e: "Sable" }, cols = ["#3a7bd5", "#d53a3a", "#3ad56a", "#d5a03a", "#9a4ad5"], cls = ["warrior", "mage", "archer", "rogue", "shaman"];
@@ -756,6 +836,13 @@ for (const name of engines) {
   await step("zones: the Front plan and the temper reach the battle plan, there are no flanks, and waves have no zone choice", async () => { await closeAll(); if (!(await js(() => zoneV1Now()))) return;
     await tap('#cmdbar [data-act="openorders"]'); await tap('#sheet .tabs button:has-text("Strategy")');
     if (!(await page.locator("#sheet .zjobs").count())) throw new Error("the Strategy tab does not show the army's jobs");
+    await tap('#sheet [data-act="zfront"][data-v="hunt"]');
+    if (!(await js(() => buildPlans()[0].front === "hunt")) || !(await page.locator("#sheet").innerText()).includes("When a hero falls"))
+      throw new Error("Hero Hunt must explain when it moves on and reach the battle plan");
+    await tap('#sheet [data-act="zfront"][data-v="assault"]');
+    const assaultText = await page.locator("#sheet").innerText();
+    if (!(await js(() => buildPlans()[0].front === "assault")) || assaultText.includes("When a hero falls") || !assaultText.includes("nearest unit, hero or castle"))
+      throw new Error("switching to Assault must explain the nearest target and clear the hunt instructions");
     await tap('#sheet [data-act="zfront"][data-v="hill"]'); await tap('#sheet .tabs button:has-text("Combat")'); await tap('#sheet [data-act="ztemper"][data-v="wary"]');
     const p = await js(() => { const q = buildPlans()[0]; return { front: q.front, temper: q.temper, flanks: q.flanks || null, flankBtns: document.querySelectorAll('#sheet [data-act="zflank"]').length, zones: ZONES }; });
     if (p.front !== "hill" || p.temper !== "wary" || p.flanks || p.flankBtns || p.zones.join() !== "guard,front") throw new Error("zone orders did not reach the plan, or flanks are still there: " + JSON.stringify(p));

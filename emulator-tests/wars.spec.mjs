@@ -304,3 +304,113 @@ test("an early final battle ends the war once and reopens registration", async (
   assert.equal(cfg.lobbyEnds, undefined);
   assert.deepEqual(cfg.hall.map(h => h.war), [2]);
 });
+
+test("leave a carried house, notify allies, then sign a new pact before the same lock", async () => {
+  const { diplomacyAction } = require("./lib/diplomacy.js");
+  const { allianceBoardAction } = require("./lib/allianceBoard.js");
+  const g = await makeGame("switch-house"), day = "2026-11-20", sent = [];
+  const act = (uid, action, data = {}) => diplomacyAction(db, g.id, uid, { action, ...data },
+    { now: 5000, send: (token, msg) => sent.push([token, msg.body]) });
+  const board = uid => allianceBoardAction(db, g.id, uid, { action: "sharePlan", plan: { cls: "mage" } });
+  await g.collection("battles").doc("2026-11-19").set({ week: "2026-11-18", pairsEnd: ["lordA|lordB"] });
+  await db.collection("users").doc("lordA").set({ fcmTokens: ["a"] }, { merge: true });
+  const a = await board("lordA"), b = await board("lordB2");
+  const invite = await act("lordA", "propose", { targetUid: "host1", gold: 100 });
+  await assert.rejects(act("lordB2", "leave", { partners: ["host1"] }), /changed/);
+  await act("lordB2", "leave", { partners: ["lordA"], day });
+  assert.equal(sent.filter(([t, msg]) => t === "a" && msg.includes("lordB left")).length, 1);
+  await assert.rejects(act("lordB2", "approve", { proposalId: invite.proposalId }), /no longer open/);
+  await assert.rejects(board("lordB2"), /Join an alliance/);
+  for (const [post, uid] of [[a, "lordA"], [b, "lordB"]]) {
+    assert.deepEqual((await g.collection("allianceBoard").doc(post.id).get()).get("visibleTo"), [uid]);
+  }
+  const next = await act("lordB2", "propose", { targetUid: "host1" });
+  await act("host1", "approve", { proposalId: next.proposalId });
+  const W = await resolve.loadWorld(g, (await g.get()).data(), day);
+  const { loadGame, SIM_FILES, WORLD_FILES } = require("./lib/game.js");
+  const game = loadGame([...SIM_FILES, ...WORLD_FILES]);
+  const { plans } = game.get("buildBattleInputs")(W, day);
+  assert.deepEqual([...plans.find(p => p.pid === "lordB").pacts], ["host1"]);
+  assert.equal(plans.find(p => p.pid === "lordB").leftAlliance, true);
+  assert.deepEqual(W.diplomacy.filter(d => d.public).map(d => d.type), ["split"]);
+  await g.update({ nextLockAt: Timestamp.fromMillis(5000) });
+  await assert.rejects(act("lordB2", "leave"), /locked/);
+});
+
+test("leaving overlapping private agreements preserves the other pair and alerts each ally once", async () => {
+  const { diplomacyAction } = require("./lib/diplomacy.js");
+  const g = await makeGame("private-trio"), sent = [];
+  const act = (uid, action, data = {}) => diplomacyAction(db, g.id, uid, { action, ...data },
+    { now: 5000, send: (token, msg) => sent.push([token, msg.body]) });
+  for (const uid of ["lordA", "lordB"]) await db.collection("users").doc(uid).set({ fcmTokens: [uid] }, { merge: true });
+  const first = await act("host1", "propose", { targetUid: "lordA", gold: 100 });
+  await act("lordA", "approve", first);
+  const third = await act("host1", "propose", { targetUid: "lordB", gold: 200 });
+  await act("lordA", "approve", third);
+  await act("lordB", "approve", third);
+  sent.length = 0;
+  await act("host1", "leave");
+  assert.deepEqual(sent.map(([t]) => t).sort(), ["lordA", "lordB"]);
+  const docs = (await g.collection("diplomacy").get()).docs.map(d => d.data());
+  assert.ok(docs.every(d => !d.public));
+  assert.deepEqual(docs.filter(d => d.type === "pact").map(d => [d.pairs, d.transfers]), [[["lordA|lordB"], []]]);
+  await assert.rejects(act("host1", "leave"), /standing alone/);
+});
+
+test("backing is private, conditional on the trio, and never edits orders", async () => {
+  const { diplomacyAction } = require("./lib/diplomacy.js");
+  const g = await makeGame("backing-trio"), day = "2026-11-20", sent = [];
+  await g.update({ publicAlliances: true });
+  const act = (uid, action, data = {}) => diplomacyAction(db, g.id, uid, { action, day, war: 1, ...data },
+    { now: 5000, send: (token, msg) => sent.push([token, msg.body]) });
+  const req = { target: "host1", partner: "lordB" };
+  const ref = g.collection("battles").doc("2026-11-19");
+  await ref.set({ week: "2026-11-18", pairsEnd: ["host1|lordA"] });
+  await assert.rejects(act("lordA", "inviteBacking", req), /existing ally/);
+  await ref.update({ pairsEnd: ["host1|lordA", "host1|lordB", "lordA|lordB"] });
+  for (const uid of ["lordA", "lordB", "host1"]) await db.collection("users").doc(uid).set({ fcmTokens: [uid] }, { merge: true });
+  const sealed = g.collection("players").doc("lordB").collection("orders").doc(day);
+  await sealed.set({ sealed: true, targets: ["bot1"] });
+  await assert.rejects(act("lordA", "inviteBacking", { ...req, partner: "host1" }), /existing ally/);
+  await assert.rejects(act("lordA", "inviteBacking", { ...req, day: "2026-11-19" }), /locked/);
+  const offer = await act("lordA", "inviteBacking", req);
+  assert.equal(offer.status, "open");
+  const invitation = g.collection("diplomacy").doc(offer.invitationId);
+  assert.deepEqual((await invitation.get()).get("visibleTo"), ["lordA", "lordB"]);
+  assert.equal((await invitation.get()).get("public"), false);
+  await assert.rejects(act("host1", "acceptBacking", offer), /available/);
+  await assert.rejects(act("lordA", "acceptBacking", offer), /cannot change/);
+  await assert.rejects(act("lordA", "inviteBacking", req), /Withdraw/);
+  assert.equal((await act("lordB2", "acceptBacking", offer)).status, "accepted");
+  assert.deepEqual((await sealed.get()).data(), { sealed: true, targets: ["bot1"] });
+  assert.deepEqual(sent.map(([token]) => token), ["lordB", "lordA"]);
+  assert.ok(sent.every(([, body]) => !/host1|lordA|lordB|betray/i.test(body)));
+  const world = await resolve.loadWorld(g, (await g.get()).data(), day);
+  assert.equal(world.diplomacy.find(d => d.type === "backing").status, "accepted");
+  await act("lordB", "withdrawBacking", offer);
+  await assert.rejects(act("lordB", "acceptBacking", offer), /available/);
+  const second = await act("lordA", "inviteBacking", req);
+  await act("lordB", "acceptBacking", second);
+  await act("host1", "leave");
+  assert.equal((await g.collection("diplomacy").doc(second.invitationId).get()).get("status"), "expired");
+  await assert.rejects(act("lordB", "acceptBacking", second), /available/);
+});
+
+test("a new third member cannot be targeted or reveal an ignored invitation to the sender", async () => {
+  const { diplomacyAction } = require("./lib/diplomacy.js");
+  const g = await makeGame("backing-newcomer"), day = "2026-11-20";
+  const act = (uid, action, data = {}) => diplomacyAction(db, g.id, uid, { action, day, war: 1, ...data }, { now: 5000 });
+  await g.collection("battles").doc("2026-11-19").set({ week: "2026-11-18", pairsEnd: ["host1|lordA"] });
+  const invite = await act("host1", "propose", { targetUid: "lordB" });
+  await act("lordA", "approve", invite);
+  await act("lordB", "approve", invite);
+  await assert.rejects(act("host1", "inviteBacking", { partner: "lordA", target: "lordB" }), /existing ally/);
+  const request = { partner: "lordB", target: "lordA" };
+  const offer = await act("host1", "inviteBacking", request);
+  await assert.rejects(act("lordB", "declineBacking", offer), /Unknown diplomacy action/);
+  await assert.rejects(act("lordB", "ignoreBacking", offer), /Unknown diplomacy action/);
+  await assert.rejects(act("lordB", "withdrawBacking", offer), /cannot change/);
+  assert.equal((await g.collection("diplomacy").doc(offer.invitationId).get()).get("status"), "open");
+  await assert.rejects(act("host1", "inviteBacking", request), /Withdraw/);
+  assert.ok(!(await resolve.loadWorld(g, (await g.get()).data(), day)).diplomacy.some(d => d.type === "backing"));
+});

@@ -72,7 +72,7 @@ function renderCommands() {
       nb("opencastle", "recruit", UIIMG("army"), "Army") +
       nb("openhero", null, S.cls ? UIIMG("hero_" + S.cls) : "🧙", "Hero", freePts() ? `<sup class="dot">${freePts()}</sup>` : "") +
       nb("openorders", "ord", UIIMG("orders"), "Orders", cxOpen() ? `<sup class="dot">!</sup>` : "") +
-      nb("openorders", "alli", UIIMG("allies"), "Allies") +
+      nb("openorders", "alli", UIIMG("allies"), "Allies", pendingBacking().length ? '<sup class="dot">!</sup>' : "") +
     `</div><div class="sealrow">${rehearse}${seal}</div></div>`;
 }
 function renderCamp() {

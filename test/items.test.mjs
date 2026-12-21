@@ -27,23 +27,41 @@ test("the shop and replay explain crit priority, lifesteal and duplicate auras",
   const desc = sim.get("itemDesc");
   for (const day of [undefined, "2026-12-19"]) {
     assert.match(desc("crystalys", day), /25%.*1\.8×.*Daedalus overrides Crystalys/i);
-    assert.match(desc("daedalus", day), /13\.8 attack.*25%.*2\.4×.*overrides Crystalys/i);
+    assert.match(desc("daedalus", day), /\+14 attack.*25%.*2\.4×.*overrides Crystalys/i);
     assert.match(desc("fang", day), /13\.8%.*health.*spells and poison/i);
     assert.doesNotMatch(desc("fang", day), /overkill|stack|Rogue|Spirit Leech/i);
     for (const aura of ["banner", "standard", "pipe", "mender"]) assert.match(desc(aura, day), /do not stack/);
   }
 });
 
+const itemDuel = sim.run(`items => {
+  const { plans, N } = goldenCase(0), mid = Math.floor(N / 2);
+  plans.forEach((p, i) => Object.assign(p, {
+    cls: "warrior", level: 8, gear: {}, items: i ? [] : items, tree: emptyTree(), blessing: null,
+    pieces: [{ kind: "champ", r: mid, c: mid + i }],
+    timeV1: true, itemV5: true, itemV6: true, tuneV1: true, balV5: true, lvlV2: true,
+  }));
+  return runBattle(plans, 77, { N, duel: {}, heroV3: true, balV4: true, dayNo: 4 });
+}`);
+
+test("the shop, planning and battle use the same whole attack bonuses", () => {
+  const attack = items => itemDuel(items).meta.find(m => m.kind === "champ");
+  const base = attack([]).atk0;
+  for (const [items, bonus] of [
+    [["whetstone"], 7], [["gauntlets"], 14], [["daedalus"], 14],
+    [["whetstone", "gauntlets", "daedalus"], 35],
+  ]) {
+    const hero = attack(items);
+    if (items.length === 1) assert.ok(sim.get("itemDesc")(items[0]).startsWith(`+${bonus} attack`), items[0]);
+    assert.ok(sim.get("atkSplit")(base, hero.fatk).includes(`<span class="iatk">+${bonus}</span>`), `display for ${items}`);
+    assert.equal(sim.get("itemAtk")(items), bonus, `planning bonus for ${items}`);
+    assert.ok(Math.abs(hero.atk0 - base - bonus) < 1e-6, `starting attack for ${items}`);
+    assert.equal(hero.fatk, bonus, `replay bonus for ${items}`);
+  }
+});
+
 test("Daedalus replaces Crystalys in either equipment order", () => {
-  const fight = sim.run(`items => {
-    const { plans, N } = goldenCase(0), mid = Math.floor(N / 2);
-    plans.forEach((p, i) => Object.assign(p, {
-      cls: "warrior", level: 8, gear: {}, items: i ? [] : items, tree: emptyTree(), blessing: null,
-      pieces: [{ kind: "champ", r: mid, c: mid + i }],
-      timeV1: true, itemV5: true, itemV6: true, tuneV1: true, balV5: true, lvlV2: true,
-    }));
-    return runBattle(plans, 77, { N, duel: {}, heroV3: true, balV4: true, dayNo: 4 }).tel.ents[1].diedAt;
-  }`);
+  const fight = items => itemDuel(items).tel.ents[1].diedAt;
   const single = fight(["daedalus"]);
   // Gauntlets give the same flat attack, so this also checks that the crit multiplier matters.
   assert.ok(single > 0 && single < fight(["gauntlets", "crystalys"]));
@@ -118,7 +136,7 @@ test("itemHp/itemAtk/itemSpd and itemDesc reflect ITEM_X (tuneV1) and meta recor
     return { hp, atk, spd, desc, maxhp0: m.maxhp0, fhp: m.fhp, atk0: m.atk0, maxhpEnd: m.maxhp };
   })()`);
   assert.ok(Math.abs(r.hp - 299) < 1e-6, `vanguard hp ${r.hp}`);
-  assert.ok(Math.abs(r.atk - 13.8) < 1e-6, `gauntlets atk ${r.atk}`);
+  assert.equal(r.atk, 14, `gauntlets atk ${r.atk}`);
   assert.ok(Math.abs(r.spd - 0.483) < 1e-6, `boots spd ${r.spd}`);
   assert.match(r.desc, /\+299 health/);
   assert.ok(Math.abs(r.maxhp0 - 839) < 1e-6, `starting shaman+vanguard maxhp0 ${r.maxhp0}`);

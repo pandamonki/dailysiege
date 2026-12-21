@@ -9,7 +9,7 @@ function diplomacyReport(plans, persist, hl, me) {
   const by = Object.fromEntries(plans.map(q => [q.pid, q])), mine = by[me]; if (!mine) return null;
   const offers = plans.filter(q => q.pid !== me && q.offers && q.offers[me] && (mine.replies || {})[q.pid]).map(q => ({ pid: q.pid, gold: q.offers[me].gold || 0, accepted: (mine.pacts || []).includes(q.pid) }));
   const old = (persist || []).map(s => (Array.isArray(s) ? s : s.split("|"))).filter(([a, b]) => a === me || b === me).map(([a, b]) => (a === me ? b : a));
-  const broke = old.filter(o => by[o] && (by[o].breaks || []).includes(me) && !(mine.breaks || []).includes(o)).map(pid => ({ pid }));
+  const broke = old.filter(o => by[o] && by[o].leftAlliance && !(mine.pacts || []).includes(o)).map(pid => ({ pid }));
   return { offers, broke, bets: (hl || []).filter(h => h.kind === "betray" && (h.other === me || (h.victims && h.victims.includes(me)))).map(h => ({ pid: h.pid, t: h.t, bmode: h.bmode || "base" })) };
 }
 const RAPIER_ICON = `<svg class="rap" viewBox="0 0 16 16" aria-label="Divine Rapier"><title>Divine Rapier</title><path d="M13.6 1.4 15 1l-.4 1.4-6.1 6.1-1.2-1.2z" fill="#ffd24a" stroke="#8a5a00" stroke-width=".7" stroke-linejoin="round"/><path d="M5.2 8.2l2.6 2.6-1 1-2.6-2.6z" fill="#e0a020" stroke="#8a5a00" stroke-width=".7"/><path d="M4.4 11.6 2 14l.2.2 2.4-2.4z" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.2"/></svg>`;
@@ -19,7 +19,7 @@ function introData(plans, persist, bets, names, final) {
   const cur = new Set(); plans.forEach(pl => (pl.pacts || []).forEach(o => cur.add(key(pl.pid, o))));
   const old = new Set((persist || []).map(s => (Array.isArray(s) ? key(s[0], s[1]) : s.split("|").sort().join("|"))).filter(k => k.split("|").every(id => byId[id])));
   const fresh = [...cur].filter(k => !old.has(k)), kept = [...cur].filter(k => old.has(k));
-  const broken = [...old].filter(k => !cur.has(k)).map(k => { const [a, b] = k.split("|"), by = (byId[a].breaks || []).includes(b) ? a : (byId[b].breaks || []).includes(a) ? b : null; return { k, by, final: !!final, fin2 }; });
+  const broken = [...old].filter(k => !cur.has(k)).map(k => { const [a, b] = k.split("|"), by = byId[a].leftAlliance ? a : byId[b].leftAlliance ? b : null; return { k, by, final: !!final, fin2 }; });
   // alliances sit together: each alliance's lords side by side (the biggest alliance first, yours first among equals), then the lords standing alone
   const par = {}, fnd = x => (par[x] == null || par[x] === x ? (par[x] = x) : (par[x] = fnd(par[x]))); [...cur].forEach(k => { const [a, b] = k.split("|"); par[fnd(a)] = fnd(b); });
   const grp = {}; plans.forEach(pl => (grp[fnd(pl.pid)] = grp[fnd(pl.pid)] || []).push(pl));
@@ -65,8 +65,22 @@ function showIntro(it, done) {
   const feed = []; let d = 2.4;
   const raps = it.rapiers;
   raps.forEach(rid => feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">⚔ <b>${nm(rid)}</b> carries the Divine Rapier. Slay them and it can be yours.</li>`));
-  it.fresh.forEach(k => { const [a, b] = k.split("|"); feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">✦ <b>${nm(a)}</b> and <b>${nm(b)}</b> have formed an alliance.</li>`); });
-  it.broken.forEach(x => { const [a, b] = x.k.split("|"); feed.push(`<li class="broke" style="--d:${(d += .35).toFixed(2)}">✕ ${x.final ? `The alliance between <b>${nm(a)}</b> and <b>${nm(b)}</b> ended with the final day.` : x.by ? `<b>${nm(x.by)}</b> ended the pact with <b>${nm(x.by === a ? b : a)}</b>.` : `<b>${nm(a)}</b> and <b>${nm(b)}</b> are no longer allies.`}</li>`); });
+  // One move per departing lord, even when a trio loses two links.
+  // Compare battle lineups only. Private offers and short-lived pacts stay private.
+  const movers = [...new Set(it.broken.map(x => x.by).filter(Boolean))];
+  const moves = movers.map((id, i) => {
+    const lord = card(id);
+    const mates = keys => keys.map(k => k.split("|")).filter(pair => pair.includes(id)).map(pair => pair.find(x => x !== id));
+    const before = mates(it.broken.filter(x => x.by === id).map(x => x.k));
+    const after = mates([...it.fresh, ...it.kept]);
+    return `<div class="imove" style="--delay:${.25 + .18 * i}s">
+      <div class="itraveller"><img alt="" src="${spriteURL("c-" + lord.cls, lord.color)}"><b>${nm(id)}</b></div>
+      <div class="iroute"><span>Left ${before.map(nm).join(" &amp; ")}</span><b aria-hidden="true">→</b>
+        <span>${after.length ? "Joined " + after.map(nm).join(" &amp; ") : "Fights alone"}</span></div>
+    </div>`;
+  }).join("");
+  it.fresh.filter(k => !k.split("|").some(id => movers.includes(id))).forEach(k => { const [a, b] = k.split("|"); feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">✦ <b>${nm(a)}</b> and <b>${nm(b)}</b> have formed an alliance.</li>`); });
+  it.broken.filter(x => !x.by).forEach(x => { const [a, b] = x.k.split("|"); feed.push(`<li class="broke" style="--d:${(d += .35).toFixed(2)}"><b>${nm(a)}</b> and <b>${nm(b)}</b> are no longer allies.</li>`); });
   it.bets.forEach(b => feed.push(`<li class="bet" style="--d:${(d += .35).toFixed(2)}">🗡 Last battle, <b>${nm(b.pid)}</b> betrayed <b>${nm(b.other)}</b> and ${b.bmode === "hero" ? "backstabbed their hero" : "blew up their keep"}.</li>`));
   if (it.kept.length) feed.push(`<li style="--d:${(d += .35).toFixed(2)}">${it.kept.length === 1 ? "One pact" : it.kept.length + " pacts"} held from yesterday.</li>`);
   // design C: each alliance is a side with its own colour and header, then the lone lords
@@ -81,18 +95,18 @@ function showIntro(it, done) {
   const sumLine = mine ? `You are allied with ${mine.ids.filter(x => x !== meId).map(nm).join(" and ")}.` : groups.length ? "You have no allies today." : "No alliances stand today.";
   el.innerHTML = `<div class="iwrap"><h2>The houses gather</h2><p class="isub">${it.fin2 ? "The final day. Alliances hold until only one is left standing, then it breaks: only one banner will win the war." : it.final ? "The final day. Every alliance is void and only one banner will stand." : "Day " + DAY_FOR_INTRO + " of the war. Here is who stands where."}</p>
     <p class="isum">${sumLine}</p>
+    ${moves}
     <div class="igrid" id="igrid"><svg class="ilines" id="ilines"></svg>${sides}</div>
     ${(it.auction || []).length ? `<div class="auc" id="auc"></div>` : ""}
-    ${feed.length ? `<ul class="feed">${feed.join("")}</ul>` : `<p class="none">No alliances stand this round. It's every lord for themselves.</p>`}
+    ${feed.length ? `<ul class="feed">${feed.join("")}</ul>` : moves ? "" : `<p class="none">No alliances stand this round. It's every lord for themselves.</p>`}
     <button class="btn wax go" id="igo">${raps.length ? "Divine Rapier →" : it.wagers && it.wagers.length ? "To the Tavern Book →" : "To battle →"}</button></div>`;
   document.body.appendChild(el);
   const finish = () => { el.remove(); done(); }; el.querySelector("#igo").addEventListener("click", finish);
   requestAnimationFrame(() => {
-    const grid = el.querySelector("#igrid"), g = grid.getBoundingClientRect();
-    const rect = id => { const c = el.querySelector(`.icard[data-pid="${id}"]`); if (!c) return null; const r = c.getBoundingClientRect(); return { l: r.left - g.left, t: r.top - g.top, r: r.right - g.left, b: r.bottom - g.top }; };
+    if (!el.isConnected) return;
+    const grid = el.querySelector("#igrid");
     const fly = m => marchMercs(el, grid, m); // returns how long the march takes, in ms
     runAuction(el, it, nm, card, fly);
-    it.broken.forEach(x => { const [a, b] = x.k.split("|"), ra = rect(a), rb = rect(b); if (ra && rb) grid.insertAdjacentHTML("beforeend", `<span class="badge broke" style="left:${(ra.l + ra.r + rb.l + rb.r) / 4}px;top:${(ra.t + ra.b + rb.t + rb.b) / 4}px">✕</span>`); });
   });
 }
 // a won mercenary group sends its lead sprite marching out of the auction panel, name tag beside it, to become a small icon on its new lord's hero
@@ -258,7 +272,7 @@ function pracPactAge() {
 // Keep pre-fight inputs separate from the working plans that the simulation mutates.
 // JSON serialisation also drops named array properties, so save those explicitly.
 function practiceInputs() {
-  const persist = (S.pairs || []).slice(), board = practiceBoard(), plans = buildPlans();
+  const persist = (S.pHist?.["day" + (DAY - 1)]?.pairsEnd || S.pairs || []).slice(), board = practiceBoard(), plans = buildPlans();
   const opts = { N, finalDay: DAY === 7, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true,
     balV4: true, suddenV1: true, treesV1: true, heroV3: heroV3Now(), santa: SANTA_BOSS, dayNo: DAY,
     ranks: rankMap(board, plans.map(p => p.pid)), twist: pracTwist(), pactAge: pracPactAge() };
@@ -287,7 +301,7 @@ function playPractice(inputs, saved) {
   res.results.forEach(r => { r.gold += bs.delta[r.pid] || 0; });
   S.allyLog = (S.allyLog || []).filter(e => e.day < DAY).concat([{ day: DAY,
     start: [...new Set(inputs.plans.flatMap(p => (p.pacts || []).map(o => [p.pid, o].sort().join("|"))))],
-    end: pairsAfterDepartures(res.pairsEnd, inputs.plans), feuds: (res.feudsNew || []).slice(),
+    end: res.pairsEnd.slice(), feuds: (res.feudsNew || []).slice(),
     by: Object.fromEntries(res.results.filter(r => r.treachery).map(r => [r.pid, r.treachery])),
     wolves: res.results.filter(r => r.lone).map(r => r.pid) }]);
   const report = { id: "practice", day: DAY, results: res.results, inputs, contracts, offers, pairsEnd: res.pairsEnd, feudsNew: res.feudsNew,

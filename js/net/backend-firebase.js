@@ -331,7 +331,6 @@
       { const war = curWar(), day = g.game && g.game.planDay, merged = Object.assign({}, g.dipPub || {}, g.dipMine || {});
         const cur = Object.values(merged).filter(d => (d.war || 1) === war && (!day || d.day === day));
         LIVE.diplomacy = copy(cur);
-        LIVE.livePacts = day ? { [day]: copy(cur.filter(d => d.type === "pact").map(d => ({ members: d.members || [], transfers: d.transfers || [] }))) } : {};
         LIVE.allianceBoard = copy(Object.values(g.allyBoard || {}).filter(d => (d.war || 1) === war).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))); }
       { const pw = curWar() - 1, pb = warBattles(g, pw); LIVE.prevWar = g.game?.hall?.some(h => h.war === pw) && Object.keys(pb).length ? { war: pw, battles: pb } : null; } // Abandoned wars have saved replays but no ceremony.
       g.plCbs.forEach(f => f(pl)); g.btCbs.forEach(f => f(bt)); g.cfgCbs.forEach(f => f(cfg));
@@ -796,7 +795,7 @@
   };
 
   // ---------- ideas & fixes boards ----------
-  const FB_ADMINS = ["pandamonkidluffy@gmail.com", "joshuadeacon1993@gmail.com"];
+  const FB_ADMINS = ["pandamonkidluffy@gmail.com", "joshuadeacon1993@gmail.com", "zmcolbert@protonmail.com"];
   DS.isFeedbackAdmin = () => !!(DS.user && DS.user.email && DS.user.emailVerified && FB_ADMINS.includes(DS.user.email.toLowerCase()));
   DS.feedback = { items: [], loaded: false, loading: false, error: null, unsub: null };
   DS.watchFeedback = () => {

@@ -177,19 +177,19 @@ test("adding a third ally pays both agreements once in either read order", () =>
   assert.deepEqual(run([third, first], { feuds: ["A|C"] }).transfers, first.transfers);
 });
 
-test("each member of a three-lord house can leave after tonight without splitting the remaining pair", () => {
+test("any member of a trio can switch today without splitting the remaining pair", () => {
   const house = ["A|B", "A|C", "B|C"];
   for (const leaver of ["A", "B", "C"]) {
     const plans = ["A", "B", "C", "D"].map(id => lord(id));
     const allies = ["A", "B", "C"].filter(id => id !== leaver);
     const departing = plans.find(p => p.pid === leaver);
-    departing.breaks = [allies[0]]; // third member joined after the order was sealed
-    assert.deepEqual(ally(plans, { persist: [leaver + "|" + allies[0]], livePacts: [{ members: ["A", "B", "C"] }], v2: true }), house);
-    assert.deepEqual([...departing.breaks].sort(), allies);
-    const active = sim.get("pairsAfterDepartures")(house, plans);
+    departing.pbetray = { [allies[0]]: "hero" };
+    const active = sim.get("pairsAfterDepartures")(house, [leaver]);
     assert.deepEqual(active, [allies.join("|")]);
-    assert.deepEqual(ally(plans, { persist: active, v2: true }), [allies.join("|")]);
-    assert.equal(departing.pacts.length, 0);
+    const livePacts = [{ members: [leaver, "D"] }];
+    assert.deepEqual(ally(plans, { persist: active, livePacts, v2: true }), [allies.join("|"), leaver + "|D"].sort());
+    assert.deepEqual([...departing.pacts], ["D"]);
+    assert.deepEqual(Object.keys(departing.betray), []);
   }
 });
 
@@ -857,11 +857,11 @@ test("combat priority: Enemy castle is selectable for hero/melee/ranged (not hea
     p2.forEach(p => { p.gprio = { ...p.gprio, melee: ["castle", "melee", "hero"], ranged: ["castle", "ranged", "hero"] }; });
     const opts = { N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 3 };
     const a = runBattle(p1, 8801, { ...opts, fast: true }), bFull = runBattle(JSON.parse(JSON.stringify(p2)), 8801, { ...opts, fast: false }), bFast = runBattle(p2, 8801, { ...opts, fast: true });
-    return JSON.stringify({ same: battleHash(bFull) === battleHash(bFast), diff: battleHash(a) !== battleHash(bFast), reach: [SIEGE_REACH, THIRD_PARTY_REACH] });
+    return JSON.stringify({ same: battleHash(bFull) === battleHash(bFast), diff: battleHash(a) !== battleHash(bFast), siegeReach: SIEGE_REACH });
   })()`));
   assert.ok(r.same, "castle priority fast and full runs must match");
   assert.ok(r.diff, "prioritising Enemy castle must change battle outcomes");
-  assert.ok(r.reach[0] <= 1.2 && r.reach[1] <= 1.5, "tightened siege and third-party reach constants");
+  assert.ok(r.siegeReach <= 1.2, "tight siege reach");
 });
 
 test("retreating ranged hero on Hero Hunt never deadlocks at castle without healing or fighting", () => {
@@ -967,11 +967,86 @@ const combatFixture = body => JSON.parse(sim.run(`(() => {
   return JSON.stringify((() => { ${body} })());
 })()`));
 
+test("passing Fronts fight over a current pick in either direction, never a queued one", () => {
+  const r = combatFixture(`
+    a.targets = ["c", "b"]; b.targets = ["d", "a"];
+    a.pieces = [champ(11, 6)]; b.pieces = [champ(11, 7)];
+    a.cls = "rogue"; a.tree.base = 1; a.front = "hunt";
+    const opening = () => {
+      const x = fight(sides);
+      return [...new Set(x.events.filter(v => v.ty === "atk" && v.t < 1.2 && x.meta[v.id].kind === "champ")
+        .map(v => x.meta[v.id].pid).filter(q => q === "a" || q === "b"))].sort();
+    };
+    const passing = opening();
+    b.targets = ["a", "d"];
+    const oneWay = opening();
+    b.targets = ["d", "a"]; a.targets = [];
+    const exhausted = opening();
+    a.targets = ["d"]; b.targets = ["c"];
+    c.pieces = [champ(11, 8)]; c.targets = ["b"];
+    const bystander = opening();
+    a.pacts = ["c"]; c.pacts = ["a"];
+    const help = opening();
+    a.pacts = []; c.pacts = []; c.pieces = [champ(...c.castle)];
+    a.targets = ["c", "b"]; a.pieces = [champ(8, 7)]; b.pieces = [champ(8, 8)];
+    return { passing, oneWay, exhausted, bystander, help, hill: opening() };`);
+  assert.deepEqual(r.passing, [], "neither weapons nor Flicker should open a fight");
+  assert.deepEqual(r.oneWay, ["a", "b"]);
+  assert.ok(r.exhausted.includes("a"), "with no active pick the Front can start fights again");
+  assert.ok(!r.bystander.includes("a"), "a nearby fight alone should not provoke an attack");
+  assert.ok(r.help.includes("a"), "a nearby ally under attack calls for help");
+  assert.deepEqual(r.hill, ["a", "b"]);
+});
+
+test("Assault marches to the nearer fighter while Hero Hunt pursues the hero", () => {
+  const r = combatFixture(`
+    a.level = 20; a.targets = ["b"]; a.temper = "reckless"; a.pieces = [champ(12, 8)];
+    b.targets = ["a"];
+    // Opposite sides, both outside initial combat range. Move the hero closer in the last case.
+    return [["assault", 3, 11], ["hunt", 3, 11], ["assault", 5, 13]].map(([front, hero, soldier]) => {
+      a.front = front; b.pieces = [champ(12, hero), unit("footman", 12, soldier)];
+      const x = fight([a, b], { duel: {} });
+      const death = x.events.find(e => e.ty === "die" && x.meta[e.id].pid === "b");
+      return x.meta[death.id].kind;
+    });`);
+  assert.deepEqual(r, ["unit", "champ", "champ"]);
+});
+
+test("Assault attacks an exposed castle while the hero and soldiers are far away", () => {
+  const r = combatFixture(`
+    // Duel omits the free guard. The castle is three tiles west and both fighters are far east.
+    a.level = 20; a.temper = "reckless"; a.pieces = [champ(8, 4)];
+    b.pieces = [champ(8, 13), unit("footman", 8, 14)];
+    const x = fight([a, b], { duel: {} }), hero = x.meta.findIndex(m => m.pid === "a" && m.champ);
+    const first = x.events.find(e => e.ty === "atk" && e.id === hero);
+    return { west: first.dx < 0, damage: x.stats.b.castleBy.a,
+      same: battleHash(x) === battleHash(fight([a, b], { duel: {}, fast: true })) };`);
+  assert.ok(r.west && r.damage > 0 && r.same);
+});
+
+test("a hunt moves through heroes in order without waiting for castles or doubling back on respawn", () => {
+  const r = combatFixture(`
+    a.level = 20; a.targets = ["b", "c", "d"]; a.temper = "reckless";
+    for (const p of [b, c, d]) { p.pieces = [champ(...p.castle)]; p.castleTier = 3; }
+    return ["hunt", "assault"].map(front => {
+      a.front = front;
+      const x = fight(sides), fast = fight(sides, { fast: true });
+      const deaths = x.events.filter(e => e.ty === "die").map(e => x.meta[e.id])
+        .filter(m => m.kind === "champ" || m.kind === "castle").map(m => [m.pid, m.kind]);
+      return { deaths, same: battleHash(x) === battleHash(fast) };
+    });`);
+  assert.deepEqual(r[0].deaths.slice(0, 3), [["b", "champ"], ["c", "champ"], ["d", "champ"]]);
+  const castle = r[1].deaths.findIndex(([, kind]) => kind === "castle");
+  assert.ok(castle > 0 && r[1].deaths.slice(0, castle + 1).every(([id]) => id === "b"));
+  assert.ok(r.every(x => x.same));
+});
+
 test("Grounding Totem reports its own casts and healing, pulses on real ticks and shatters only on damage", () => {
   const r = combatFixture(`
     a.level = b.level = 10;
     a.cls = "shaman";
     a.tree.b2[0] = a.tree.b2[5] = 1;
+    b.front = "hunt"; // Focus the shaman so the footman stays healthy for the pulse check.
     a.pieces = [champ(8, 10), unit("footman", 9, 10)];
     b.pieces = [champ(8, 7)];
     const x = fight([a, b], { duel: {} });
@@ -1098,6 +1173,8 @@ test("targeted taunts keep one clean line per rival and cannot exceed the number
 test("elimination bubbles distinguish castles, heroes with the same name and class, and the default", () => {
   const r = combatFixture(`
     a.level = 20;
+    // Each rival holds their keep so the fights happen in succession.
+    for (const rival of [b, c, d]) rival.pieces = [champ(...rival.castle)];
     b.name = c.name = d.name = "Twins";
     a.banner = { te: "Default!", tc: "Rubble!", th: [{ uid: "c", line: "See you C!" }, { uid: "b", line: "Bye B!" }] };
     const battle = fight(sides), fast = fight(sides, { fast: true });
@@ -1122,7 +1199,7 @@ test("elimination bubbles distinguish castles, heroes with the same name and cla
 test("a custom castle taunt follows a quick hero kill while the default still respects the cooldown", () => {
   const r = combatFixture(`
     a.level = 20;
-    rams(a, 1);
+    for (const rival of [b, c, d]) rival.pieces = [champ(...rival.castle)];
     a.banner = { te: "Default!", tc: "Rubble!", th: ids.slice(1).map(uid => ({ uid, line: "Bye!" })) };
     const custom = fight(sides), fast = fight(sides, { fast: true });
     a.banner.tc = "";
@@ -1130,7 +1207,9 @@ test("a custom castle taunt follows a quick hero kill while the default still re
     const quips = battle => battle.events.filter(e => e.ty === "quip" && e.pid === "a");
     return { custom: quips(custom), fallback: quips(fallback),
       same: battleHash(custom) === battleHash(fast) && battleHash(custom) === battleHash(fallback) };`);
-  const [hero, castle] = r.custom;
+  const i = r.custom.findIndex((q, j) => q.k === "th" && r.custom[j + 1]?.k === "tc");
+  assert.ok(i >= 0, "the attacker must kill a hero and then raze a castle");
+  const [hero, castle] = r.custom.slice(i, i + 2);
   assert.equal(hero.k, "th");
   assert.equal(castle.k, "tc");
   assert.equal(hero.id, castle.id);
@@ -1246,6 +1325,20 @@ test("Final split includes fallen allies and their surviving armies still earn c
   assert.equal(r.credited, 2);
 });
 
+test("attack items add whole bonuses once per distinct item in both battle modes", () => {
+  const result = combatFixture(`
+    a.pieces = [champ(8, 7)]; b.pieces = [champ(8, 8)];
+    return [false, true].map(fast => {
+      const hero = items => {
+        a.items = items;
+        return fight([a, b], { duel: {}, fast }).meta.find(m => m.pid === "a" && m.kind === "champ");
+      };
+      const base = hero([]), equipped = hero(["whetstone", "gauntlets", "daedalus", "daedalus"]);
+      return [equipped.atk0 - base.atk0, equipped.fatk];
+    });`);
+  assert.deepEqual(result, [[35, 35], [35, 35]]);
+});
+
 test("the Divine Rapier adds 100 to weapon hits before armour and leaves Chain Lightning unchanged", () => {
   const r = combatFixture(`
     a.pieces = [champ(8, 7)]; a.cls = "shaman"; a.level = 5; a.tree.b1 = [4, 1];
@@ -1302,4 +1395,43 @@ test("Bot budgets reserve three paid slots and place all purchased defences in e
     }
     return [early.wavesOpen, early.waveUnits.length, fullWave, count];`);
   assert.deepEqual(r, [1, 0, true, 77]);
+});
+
+test("a private ally can stay with a single betrayer without attacking or receiving credit", () => {
+  const get = loadSim({ extraFiles: [...WORLD_FILES, "js/replay/draw.js"] }).get;
+  for (const mode of ["base", "hero"]) {
+    const result = combatFixture(`
+      a.pieces = [champ(...b.castle)]; b.pieces = [champ(...b.castle)];
+      a.pbetray = { b: "${mode}" };
+      const plans = [a,b,c,d];
+      resolveAlliances(plans, { persist: ["a|b","a|c","b|c"], v2: true,
+        backing: [{ type: "backing", status: "accepted", inviter: "a", partner: "c", target: "b" }] });
+      const res = fight(plans), fast = fight(plans, { fast: true });
+      const h = res.hl.find(h => h.kind === "betray");
+      return { support: h?.backedBy, pairs: res.pairsEnd, feuds: res.feudsNew,
+        replay: { pacts0: res.pacts0, hl: [h] },
+        credit: res.results.find(p => p.pid === "c").treachery || 0, same: battleHash(res) === battleHash(fast) };`);
+    const { replay, ...outcome } = result;
+    assert.deepEqual(outcome, { support: "c", pairs: ["a|c"], feuds: ["a|b"], credit: 0, same: true }, mode);
+    const time = replay.hl[0].t;
+    assert.equal(get("replayPairs")(replay, time - .01).length, 3);
+    assert.deepEqual([...get("replayPairs")(replay, time)], ["a|c"]);
+    assert.deepEqual({ ...get("crestBreakTimes")(replay) }, { b: time });
+  }
+});
+
+test("only an accepted invitation matching a single active betrayal can preserve an alliance", () => {
+  const result = combatFixture(`
+    const plans = [a,b,c,d], backing = { type: "backing", inviter: "a", partner: "c", target: "b" };
+    const check = (status, targets, counter = {}, persist = ["a|b","a|c","b|c"]) => {
+      a.pbetray = targets; c.pbetray = counter;
+      resolveAlliances(plans, { persist, v2: true, backing: [{ ...backing, status }] });
+      return [a.backedBy || null, c.backedBy || null];
+    };
+    return [check("accepted", {b:"base"}, {b:"hero"}), check("accepted", {}, {}),
+      check("declined", {b:"base"}), check("withdrawn", {b:"hero"}), check("open", {b:"base"}),
+      check("accepted", {b:"base", c:"base"}), check("accepted", {c:"hero"}),
+      check("accepted", {b:"base"}, {a:"hero"}), check("accepted", {b:"base"}, {}, ["a|b"])];`);
+  assert.deepEqual(result[0], ["c", "a"]);
+  for (const pair of result.slice(1)) assert.deepEqual(pair, [null, null]);
 });
