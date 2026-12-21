@@ -2,9 +2,11 @@
 
 // ================= state =================
 const weekdayNow = () => ((new Date().getDay() + 6) % 7) + 1;
-function practiceDay() { try { const v = +localStorage.getItem("lastbanner.pday"); if (v >= 1 && v <= 7) return v; } catch (e) {} return weekdayNow(); }
+function isPreviewHost() { try { return /--[a-z0-9-]+\.web\.app$/.test(location.hostname) || /[?&]preview\b/.test(location.search); } catch (e) { return false; } }
+function practiceDay() { try { const v = +localStorage.getItem("lastbanner.pday"); if (v >= 1 && v <= 7) return v; } catch (e) {} return isPreviewHost() ? 5 : weekdayNow(); }
 let DAY = practiceDay();
 const STORE = "lastbanner.v4";
+const storeKey = () => (isPreviewHost() ? "lastbanner.preview.d5" : STORE);
 function freshState() {
   return {
     gold: 420, cls: "mage",
@@ -54,13 +56,58 @@ function sanitizePlace() {
   if (!Object.values(S.place).includes("champ")) { const sp = armySpots(CASTLE, N), k = sp.champ.join(","); if (zoneSet.has(k) && !S.place[k]) S.place[k] = "champ"; }
   if (CASTLE && zoneSet && zoneSet.size) { S.placeCastle = CASTLE.slice(); S.placeN = N; }
 }
-function save() { if (WAR_VIEW || replay?.planningMap) return; if (typeof inLobby === "function" && inLobby()) { queueSave(false); return; } if (typeof isLive === "function" && isLive()) { queueSave(false); return; } try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} }
+function save() { if (WAR_VIEW || replay?.planningMap) return; if (typeof inLobby === "function" && inLobby()) { queueSave(false); return; } if (typeof isLive === "function" && isLive()) { queueSave(false); return; } try { localStorage.setItem(storeKey(), JSON.stringify(S)); } catch (e) {} }
 
+function previewDay5State() {
+  const fieldIds = ["u1", "u2", "u3", "u4", "u5", "u6"];
+  const place = defaultPlace(fieldIds);
+  const owned = [
+    { id: "u1", type: "knight", hp: 1 }, { id: "u2", type: "raider", hp: 1 },
+    { id: "u3", type: "sniper", hp: 1 }, { id: "u4", type: "mage", hp: 1 },
+    { id: "u5", type: "cleric", hp: 1 }, { id: "u6", type: "ram", hp: 1 },
+    { id: "u7", type: "footman", hp: 1 }, { id: "u8", type: "bowman", hp: 1 },
+    { id: "u9", type: "raider", hp: 1 }, { id: "u10", type: "cleric", hp: 1 },
+  ];
+  const traps = [{ id: "t1", type: "tower", tk: "tower2" }];
+  const walls = [];
+  const free = [...(zoneSet || [])].filter(k => !place[k] && k !== CASTLE.join(","));
+  const t1Tile = free.shift();
+  if (t1Tile) place[t1Tile] = "t1";
+  const spikeTile = free.shift();
+  if (spikeTile) traps.push({ id: "t2", type: "spike", tile: spikeTile });
+  const wallFree = free.filter(k => { const [r, c] = k.split(",").map(Number); return Math.abs(r - CASTLE[0]) > 1 || Math.abs(c - CASTLE[1]) > 1; });
+  for (let i = 0; i < 2 && wallFree.length; i++) {
+    const wk = wallFree.shift(), wid = "w" + (i + 1);
+    walls.push({ id: wid, dir: "h" });
+    place[wk] = wid;
+  }
+  return {
+    gold: 850, cls: "warrior", lvl: 14, xp: 0, gain: 0, ob: 0,
+    ranks: { a1: 2, a2: 2, a3: 2, ult: 1 },
+    tree: typeof autoTree === "function" ? autoTree(14, 1, "warrior") : emptyTree(),
+    picks: {}, triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[3], ult: TRIGGERS[0] },
+    owned, slots: FIELD_MAX, wavesOpen: 2,
+    garrison: [
+      { when: "time", at: 20, order: "front", rush: true, slots: ["u7", "u8"] },
+      { when: "time", at: 40, order: "front", rush: true, slots: ["u9", "u10"] },
+    ],
+    traps, place, walls,
+    stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
+    lists: { hostile: ["p3", "p4", "p5"], neutral: ["p6", "p7"] }, tgtOk: true,
+    diplo: Object.fromEntries(RIVALS.map(r => [r.id, { rel: r.id === "p1" || r.id === "p2" ? "ally" : "neutral", betray: "Never", clues: [] }])),
+    locked: false, ultArm: true, santaRapier: true,
+    gear: { weapon: 2, armour: 2, charm: 1 }, defences: { walls: 1, tower: 1 }, unitUp: {},
+    castle: 2, items: ["daedalus", "vanguard"], banner: defaultBanner(),
+    pairs: ["p1|you", "p2|you", "p1|p2", "p3|p4"], pactAct: {}, pactMode: {}, pactTaunt: {},
+  };
+}
 // Called once from main.js, after every script has loaded
 function initState() {
-  try { S = JSON.parse(localStorage.getItem(STORE)); } catch (e) { S = null; }
+  try { S = JSON.parse(localStorage.getItem(storeKey())); } catch (e) { S = null; }
+  if (isPreviewHost() && !S) DAY = 5;
   setupPractice();
-  if (!S) S = freshState();
+  if (!S) S = isPreviewHost() ? previewDay5State() : freshState();
+  if (isPreviewHost()) PRACTICE_PICKED = true;
   migrateS(S);
   S.gear = S.gear || { weapon: 0, armour: 0, charm: 0 }; S.defences = S.defences || { walls: 0, tower: 0 }; S.unitUp = S.unitUp || {};
   sanitizePlace(); ensureDip(); ensureDaySnap(false); window.__stateReady = true;

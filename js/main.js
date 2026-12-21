@@ -10,8 +10,8 @@ resize();
 { const [x, y] = zoneCentre(); cam.z = .9; Object.assign(cam, { x: x - vw / 2 / cam.z, y: y - vh / 2 / cam.z }); clampCam(); }
 render();
 requestAnimationFrame(loop);
-connectLive();
-{ const b = typeof fbInitialBoard === "function" ? fbInitialBoard() : null; if (b) open("feedback", b); else open("title"); }
+if (!isPreviewHost()) connectLive();
+{ const b = typeof fbInitialBoard === "function" ? fbInitialBoard() : null; if (b) open("feedback", b); else if (!isPreviewHost()) open("title"); else toast("Preview mode: Day 5 battle ready with bots — no sign-in needed."); }
 appBootDone();
 
 window.addEventListener("popstate", handleGameBack);

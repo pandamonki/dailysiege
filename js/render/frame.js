@@ -76,7 +76,7 @@ function draw(t) {
       addBoundaryFlags(rv._zposts, rv.color, rv.banner && rv.banner.em, planAllyFlag(rv.id));
     });
   }
-  const myWaveN = (S.waves || []).length;
+  const myWaveN = (S.garrison || []).filter(w => w && (w.slots || []).some(Boolean)).length;
   const myPlanSt = myWaveN ? { planOnly: true, waves: { total: myWaveN, left: myWaveN } } : null;
   for (const rv of RIVALS) {
     const rel = S.lists ? bucketOf(rv.id) : null;
