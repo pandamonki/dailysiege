@@ -7,11 +7,11 @@ key values.
 
 Menus, registration, planning and deployment checked against the code on 19 Dec 2026.
 
-## Dated rules
+## Historical rule dates
 
-Rules that change how battles play out start from a set battle day, so battles already fought replay exactly as they
-were fought. The battle code reads flags stamped on each lord's plan; `js/net/world.js` stamps them by date and
-practice games always stamp all of them (`js/sim/plans.js`).
+These earlier changes used flags on each lord's plan. `js/net/world.js` sets them by battle date and
+practice games always set all of them (`js/sim/plans.js`). New friends-war battles record which battle
+engine the server used, so later balance changes need no date gates.
 
 | From the battle of | Flag | What changes |
 |---|---|---|
@@ -503,8 +503,14 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   - **Betting:** Wager in 25g steps (no cap beyond available gold) on **Day Winner** and/or **First Knocked Out** (cannot bet on yourself to be knocked out first). Odds are 2.5× on Day 1; from Day 2 onward, the top 3 favourites pay `1.4×`, `1.5×`, and `1.6×`, 4th pays `2.0×`, and underdogs scale up to `6.0×`. All wagers are revealed publicly on the pre-battle replay screen, and winning payouts settle at the end of the battle.
   - **Mercenaries:** Before Day 4 the tavern has no mercenaries in town yet; from Day 4 onward, mercenaries drawn by the bloodshed stay at the tavern offering sealed-bid hire.
 
-- Watch replay and Highlights: the battle is fought again on the phone, which takes about a second, so it is done in the background while the
-  report is on screen and kept for the button. If it is not ready, a "Preparing the battle…" note appears at once while it runs.
+- **Watch and Highlights** rebuild the battle on your device from the original orders and battlefield.
+  Each new friends-war battle saves a short reference to the exact battle engine the server used.
+  Battles across all wars share one copy of each engine. Your device loads it when needed and can reuse
+  its cached copy, including when you watch the previous war.
+- The game can prepare a replay while you read the report. If it is still loading when you tap Watch
+  or Highlights, you'll see “Preparing the battle…”. Before playback, the game checks the outcome against
+  the server's saved result. If it can't load the engine or verify the outcome, it shows a message and
+  skips playback. Watching a replay never changes the score.
 
 - Share the day (battle report, under Watch and Highlights; `js/ui/share.js`): builds a 1080 × 1350 picture and a few lines of text
   from the saved battle: the day's winner (or the allies who won together) with their hero, the biggest upset (a lord who came into the

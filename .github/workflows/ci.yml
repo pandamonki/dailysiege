@@ -64,6 +64,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Verify replay recovery and archive retention before deployment.
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -80,6 +82,8 @@ jobs:
         if: needs.changes.outputs.sim == 'true' || needs.changes.outputs.backend == 'true'
         run: npm test
       - run: npm run build
+        env:
+          REQUIRE_REPLAY_HISTORY: "1"
 
   # Runs in Microsoft's Playwright container (all three browser engines pre-installed).
   # - Sim changes run the 3-engine self-test (Chromium, Firefox, WebKit) + Chromium walkthrough.

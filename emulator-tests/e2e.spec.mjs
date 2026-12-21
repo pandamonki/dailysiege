@@ -42,7 +42,14 @@ const sealedBuilds = new Map();
 // The host's phone is in a time zone where it is mid-morning right now, whatever the real time is. The game runs on
 // the host's zone, so the test can let a lock pass "for real" by moving the battle time to earlier this morning.
 const off = ((10 - new Date().getUTCHours() + 36) % 24) - 12, HOST_TZ = off === 0 ? "UTC" : `Etc/GMT${off > 0 ? "-" : "+"}${Math.abs(off)}`;
-const replays = p => p.evaluate(() => Object.keys(LIVE.battles).sort().map(day => { const sv = savedBattle(day), res = runBattle(sv.plans, daySeed(day), { ...sv, finalDay: sv.final, fast: false }); return battleHash(res) === LIVE.battles[day].resultHash; }));
+const replays = p => p.evaluate(async () => {
+  const checks = [];
+  for (const day of Object.keys(LIVE.battles).sort()) {
+    const b = LIVE.battles[day], { res, hash } = await prepareLiveBattle(day);
+    checks.push(/^[0-9a-f]{64}$/.test(b.engineId) && hash === b.resultHash && battleHash(res) === b.resultHash);
+  }
+  return checks;
+});
 
 test("the first person to sign in owns the site and can open a war", async () => {
   P.host = await signIn("host@example.com", undefined, { timezoneId: HOST_TZ });

@@ -5,6 +5,7 @@
 const { Timestamp, FieldPath, FieldValue } = require("firebase-admin/firestore");
 const { isDeepStrictEqual } = require("node:util");
 const { loadGame, SIM_FILES, WORLD_FILES } = require("./game");
+const { currentEngine } = require("./replay-engine");
 const { startDate } = require("./clock");
 const { notifyBattle, remindUnsealed } = require("./notify");
 
@@ -19,6 +20,14 @@ async function battleSaved(gameRef, day, war) {
   return false;
 }
 const plain = v => JSON.parse(JSON.stringify(v)); // drops undefined, which the database refuses
+
+// Capture the engine alongside both ordinary and recovered results. Only the
+// digest is stored with a battle, regardless of how many wars use that engine.
+let engineId;
+function battleRecord(W, day, now, war) {
+  engineId ||= currentEngine().id;
+  return { ...plain(g().get("fightDay")(W, day, now)), war, engineId };
+}
 
 // Everything the battle needs, in the shape the game's own code expects (see js/net/world.js).
 async function loadWorld(gameRef, cfg, day, profiles = null) {
@@ -128,7 +137,7 @@ function readyRoster(cfg, profiles) {
 // force (testing mode only): fight the day being planned now, whatever the time, and move the game's clock a day ahead (testSkew)
 async function resolveDue(db, gameId, { now = Date.now(), maxDays = 8, send = null, force = false, early = null } = {}) {
   const gameRef = db.collection("games").doc(gameId), done = [];
-  const { addDays, lockInstant, wRoster, wWeekOf, fightDay } = { addDays: g().get("addDays"), lockInstant: g().get("lockInstant"), wRoster: g().get("wRoster"), wWeekOf: g().get("wWeekOf"), fightDay: g().get("fightDay") };
+  const { addDays, lockInstant, wRoster, wWeekOf } = { addDays: g().get("addDays"), lockInstant: g().get("lockInstant"), wRoster: g().get("wRoster"), wWeekOf: g().get("wWeekOf") };
   for (let i = 0; i < maxDays; i++) {
     const snap = await gameRef.get(); if (!snap.exists) break;
     const settings = snap.data();
@@ -149,7 +158,7 @@ async function resolveDue(db, gameId, { now = Date.now(), maxDays = 8, send = nu
     const humans = early && seats.filter(s => !s.bot);
     if (early && !humans.every(({ uid }) => W.players[uid].plans[day]?.sealed === true)) break;
     // a battle needs two lords; with fewer, the day simply passes
-    const doc = lords >= 2 ? Object.assign(plain(fightDay(W, day, now)), { war: cfg.war || 1 }) : null;
+    const doc = lords >= 2 ? battleRecord(W, day, now, cfg.war || 1) : null;
     const next = addDays(day, 1), after = addDays(day, 2);
     const saved = doc ? await battleSaved(gameRef, day, cfg.war || 1) : false;
     const claimed = await db.runTransaction(async tx => {
@@ -259,13 +268,13 @@ function remindAll(db, send, { now = Date.now() } = {}) {
 async function fightMissing(db, gameId, { now = Date.now() } = {}) {
   const gameRef = db.collection("games").doc(gameId), snap = await gameRef.get(); if (!snap.exists) return { days: [], why: "" };
   const cfg = await lockRoster(gameRef, snap.data()), planDay = cfg.planDay; if (!planDay) return { days: [], why: "" };
-  const { addDays, wRoster, wWeekOf, fightDay } = { addDays: g().get("addDays"), wRoster: g().get("wRoster"), wWeekOf: g().get("wWeekOf"), fightDay: g().get("fightDay") };
+  const { addDays, wRoster, wWeekOf } = { addDays: g().get("addDays"), wRoster: g().get("wRoster"), wWeekOf: g().get("wWeekOf") };
   const week = wWeekOf({ config: Object.assign({}, cfg, { startDate: startDate(cfg) }) }, planDay), days = [], war = cfg.war || 1; let why = "";
   for (let d = week; d < planDay; d = addDays(d, 1)) {
     const ref = gameRef.collection("battles").doc(battleId(d, war)); if (await battleSaved(gameRef, d, war)) continue;
     const W = await loadWorld(gameRef, cfg, d), lords = wRoster(W, wWeekOf(W, d)).length;
     if (lords < 2) { why = `Only ${lords} lord${lords === 1 ? "" : "s"} counted for ${d}, and a battle needs two.`; continue; }
-    await ref.create(Object.assign(plain(fightDay(W, d, now)), { war })); days.push({ day: d, fought: true, lords });
+    await ref.create(battleRecord(W, d, now, war)); days.push({ day: d, fought: true, lords });
   }
   return { days, why };
 }
