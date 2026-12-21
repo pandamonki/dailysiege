@@ -857,11 +857,11 @@ test("combat priority: Enemy castle is selectable for hero/melee/ranged (not hea
     p2.forEach(p => { p.gprio = { ...p.gprio, melee: ["castle", "melee", "hero"], ranged: ["castle", "ranged", "hero"] }; });
     const opts = { N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 3 };
     const a = runBattle(p1, 8801, { ...opts, fast: true }), bFull = runBattle(JSON.parse(JSON.stringify(p2)), 8801, { ...opts, fast: false }), bFast = runBattle(p2, 8801, { ...opts, fast: true });
-    return JSON.stringify({ same: battleHash(bFull) === battleHash(bFast), diff: battleHash(a) !== battleHash(bFast), reach: [SIEGE_REACH, THIRD_PARTY_REACH] });
+    return JSON.stringify({ same: battleHash(bFull) === battleHash(bFast), diff: battleHash(a) !== battleHash(bFast), siegeReach: SIEGE_REACH });
   })()`));
   assert.ok(r.same, "castle priority fast and full runs must match");
   assert.ok(r.diff, "prioritising Enemy castle must change battle outcomes");
-  assert.ok(r.reach[0] <= 1.2 && r.reach[1] <= 1.5, "tightened siege and third-party reach constants");
+  assert.ok(r.siegeReach <= 1.2, "tight siege reach");
 });
 
 test("retreating ranged hero on Hero Hunt never deadlocks at castle without healing or fighting", () => {
@@ -966,6 +966,37 @@ const combatFixture = body => JSON.parse(sim.run(`(() => {
   });
   return JSON.stringify((() => { ${body} })());
 })()`));
+
+test("passing Fronts fight over a current pick in either direction, never a queued one", () => {
+  const r = combatFixture(`
+    a.targets = ["c", "b"]; b.targets = ["d", "a"];
+    a.pieces = [champ(11, 6)]; b.pieces = [champ(11, 7)];
+    a.cls = "rogue"; a.tree.base = 1; a.front = "hunt";
+    const opening = () => {
+      const x = fight(sides);
+      return [...new Set(x.events.filter(v => v.ty === "atk" && v.t < 1.2 && x.meta[v.id].kind === "champ")
+        .map(v => x.meta[v.id].pid).filter(q => q === "a" || q === "b"))].sort();
+    };
+    const passing = opening();
+    b.targets = ["a", "d"];
+    const oneWay = opening();
+    b.targets = ["d", "a"]; a.targets = [];
+    const exhausted = opening();
+    a.targets = ["d"]; b.targets = ["c"];
+    c.pieces = [champ(11, 8)]; c.targets = ["b"];
+    const bystander = opening();
+    a.pacts = ["c"]; c.pacts = ["a"];
+    const help = opening();
+    a.pacts = []; c.pacts = []; c.pieces = [champ(...c.castle)];
+    a.targets = ["c", "b"]; a.pieces = [champ(8, 7)]; b.pieces = [champ(8, 8)];
+    return { passing, oneWay, exhausted, bystander, help, hill: opening() };`);
+  assert.deepEqual(r.passing, [], "neither weapons nor Flicker should open a fight");
+  assert.deepEqual(r.oneWay, ["a", "b"]);
+  assert.ok(r.exhausted.includes("a"), "with no active pick the Front can start fights again");
+  assert.ok(!r.bystander.includes("a"), "a nearby fight alone should not provoke an attack");
+  assert.ok(r.help.includes("a"), "a nearby ally under attack calls for help");
+  assert.deepEqual(r.hill, ["a", "b"]);
+});
 
 test("Grounding Totem reports its own casts and healing, pulses on real ticks and shatters only on damage", () => {
   const r = combatFixture(`
@@ -1098,6 +1129,8 @@ test("targeted taunts keep one clean line per rival and cannot exceed the number
 test("elimination bubbles distinguish castles, heroes with the same name and class, and the default", () => {
   const r = combatFixture(`
     a.level = 20;
+    // Each rival holds their keep so the fights happen in succession.
+    for (const rival of [b, c, d]) rival.pieces = [champ(...rival.castle)];
     b.name = c.name = d.name = "Twins";
     a.banner = { te: "Default!", tc: "Rubble!", th: [{ uid: "c", line: "See you C!" }, { uid: "b", line: "Bye B!" }] };
     const battle = fight(sides), fast = fight(sides, { fast: true });
@@ -1122,7 +1155,7 @@ test("elimination bubbles distinguish castles, heroes with the same name and cla
 test("a custom castle taunt follows a quick hero kill while the default still respects the cooldown", () => {
   const r = combatFixture(`
     a.level = 20;
-    rams(a, 1);
+    for (const rival of [b, c, d]) rival.pieces = [champ(...rival.castle)];
     a.banner = { te: "Default!", tc: "Rubble!", th: ids.slice(1).map(uid => ({ uid, line: "Bye!" })) };
     const custom = fight(sides), fast = fight(sides, { fast: true });
     a.banner.tc = "";
@@ -1130,7 +1163,9 @@ test("a custom castle taunt follows a quick hero kill while the default still re
     const quips = battle => battle.events.filter(e => e.ty === "quip" && e.pid === "a");
     return { custom: quips(custom), fallback: quips(fallback),
       same: battleHash(custom) === battleHash(fast) && battleHash(custom) === battleHash(fallback) };`);
-  const [hero, castle] = r.custom;
+  const i = r.custom.findIndex((q, j) => q.k === "th" && r.custom[j + 1]?.k === "tc");
+  assert.ok(i >= 0, "the attacker must kill a hero and then raze a castle");
+  const [hero, castle] = r.custom.slice(i, i + 2);
   assert.equal(hero.k, "th");
   assert.equal(castle.k, "tc");
   assert.equal(hero.id, castle.id);

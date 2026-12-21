@@ -49,7 +49,8 @@ const HELP = {
   strategyZones: ["Strategy", [
     ["Zones", "Guard tiles defend home. The Front marches on your targets. Waves defend home first, then join the Front."],
     ["Targets", "Pick 1 to 3 targets in order (confirm or update each day). After them, your Front targets the lord above you. Compact scouting tags show who hit you yesterday, their build style, and direct Neighbours. ♛ marks bounty gold on the top three, KING marks the overall leader across wars, and BRONSON marks whoever is currently last this week."],
-    ["Front plan", "Choose Assault, Siege, Hero hunt, or Hold the hill (holds the centre until 3:00, then marches on your target). Your Front sticks tightly to its plan and chosen target instead of chasing passing third-party armies. Holding the hill longest scores 1 point. Side neighbours and allied flanks are marched directly; others through the middle."],
+    ["Passing armies", "On the road, armies pass unless one is currently targeting the other. Later picks wait their turn. Your troops still fight back, defend nearby allies and contest the hill. Once your list runs out, they can fight anyone they meet."],
+    ["Front plan", "Choose Assault, Siege, Hero hunt, or Hold the hill (holds the centre until 3:00, then marches on your target). Hero hunt focuses on your current target’s hero. Holding the hill longest scores 1 point. Side neighbours and allied flanks are marched directly; others through the middle."],
     ["Surround slow", "When 2 melee attackers surround a fighter, they slow it by 30%; 3 or more slow it by 50% (marked with a dashed orange ring and Pinned! callout)."],
   ]],
   strategy: ["Strategy", [

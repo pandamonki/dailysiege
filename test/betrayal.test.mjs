@@ -263,7 +263,8 @@ test("negative: traitor hero dies permanently (0 respawns) before reaching ally 
   a.betray = { [b.pid]: "base" };
   a.cls = "mage"; a.level = 1;
   a.pieces = [{ kind: "champ", r: a.castle[0], c: a.castle[1] }];
-  // Overwhelming enemy firing squad with Rapier right on a's castle kills lvl-1 traitor immediately (duel=true gives 0 respawns)
+  // The ambush must target the traitor now that passing armies ignore unrelated lords.
+  c.targets = [a.pid];
   c.cls = "rogue"; c.level = 25; c.items = ["rapier"];
   c.pieces = [
     { kind: "champ", r: a.castle[0], c: a.castle[1] },
@@ -274,6 +275,7 @@ test("negative: traitor hero dies permanently (0 respawns) before reaching ally 
     { kind: "unit", type: "knight", lvl: 3, r: a.castle[0], c: a.castle[1] },
   ];
   const res = runBattle(m.plans, 33, { ...m.opts, fast: false, duel: true });
+  assert.ok(res.events.some(e => e.ty === "die" && res.meta[e.id].kind === "champ" && res.meta[e.id].pid === a.pid));
   assert.equal(res.hl.filter(h => h.kind === "betray" && h.pid === a.pid).length, 0);
   assert.ok(!res.feudsNew.includes("p0|p1"));
 });

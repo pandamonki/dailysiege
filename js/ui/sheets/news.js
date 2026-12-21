@@ -4,8 +4,8 @@
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
   { id: "1.49", size: "large", title: "Change sides before battle", sub: "Your alliance can change right up to lock.", items: [
-    ["Leave immediately", "Open Allies to leave and find a new alliance today, even with sealed orders."],
-    ["Departure alerts", "Your former allies get a heads-up and the other two members of a trio stay together."],
+    ["Leave immediately", "Leave and join a new alliance today, even with sealed orders, and your former allies get a heads-up."],
+    ["Passing armies", "On the road, armies pass each other unless one is currently targeting the other or responding to an attack."],
     ["Keep an ally", "When you betray one ally in a trio, the other can accept your private invite without attacking or quietly ignore it."],
     ["Watch the lineup change", "Before battle, see who moved to another alliance or chose to fight alone."],
   ] },

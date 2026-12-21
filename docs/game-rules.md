@@ -326,7 +326,7 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
   crowns or bounties until the board has points, so none on day 1: they appear after day 1's battle.
 - **Army plan:** what the army does once the fight in front of it is over.
   - Conquest (default): their hero, then their army, then their castle, then the next lord.
-  - Hero hunt: hero to hero; soldiers only when they are in the way.
+  - Hero hunt focuses on the current target’s hero. If that hero is down or hidden, the army stays on that lord until the castle falls.
   - Siege: castle to castle, stopping only for what blocks the way.
   - Army slayer: their soldiers first, then their hero, then their castle.
   - A tick box holds the central hill for the first 2 minutes.
@@ -336,7 +336,13 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
 - **Hero stance:** sets when the hero alone goes home to heal (aggressive 12%, skirmish 30%, cautious 45% health).
   Soldiers never retreat on their own. Mage and Archer heroes take a short step back when a melee fighter hits them.
 - **Combat groups:** what the hero, melee, ranged and healers go for first within their reach (Hero, Melee, and Ranged can also prioritise **Enemy castle**, locking onto the target castle within 5 tiles or weapon range + 1.5).
-- **Reach and order commitment:** melee fighters, heroes included, stop for an enemy within 2 tiles, ranged fighters within 3 (`ENGAGE_MELEE`, `ENGAGE_RANGED` in `js/sim/battle.js`). Anyone who is struck answers the attacker (up to 4 tiles) unless already swinging at an enemy in range (or swinging at a castle under a Siege plan or 1st-priority Enemy castle). Once a fighter is fighting its target army, it may pick any fighter of that army within 5 tiles (`ENGAGED_R`) by its combat group's priorities. Front armies stick tightly to their chosen target and Front plan: passing third-party lords only stop them within 1.5 tiles (`THIRD_PARTY_REACH`), Siege and non-hero Hero Hunt only stop within 1.2 tiles (`SIEGE_REACH`), Hold the Hill marches straight to the hill until arriving, and Front armies do not chase third-party runners or divert to passing non-target castles.
+- **Reach and order commitment:** melee fighters, heroes included, stop for an enemy within 2 tiles, ranged fighters within 3 (`ENGAGE_MELEE`, `ENGAGE_RANGED` in `js/sim/battle.js`). Anyone who is struck answers the attacker (up to 4 tiles) unless already swinging at an enemy in range (or swinging at a castle under a Siege plan or 1st-priority Enemy castle). Once a fighter is fighting its target army, it may pick any fighter of that army within 5 tiles (`ENGAGED_R`) by its combat group's priorities. Siege and Hero Hunt against soldiers only stop within 1.2 tiles (`SIEGE_REACH`).
+- **Passing armies.** While the Front has orders left, it can start a fight on the road if either side currently targets the other.
+  A later pick only counts once it becomes active. Role picks use the lord they resolve to now. After the list runs out, the
+  Front can fight anyone it meets while marching on its fallback target.
+  - This applies to weapons and aimed hero skills. Splash damage can still hit bystanders and provoke a response.
+  - Being hit or called to defend a nearby ally still draws a response. Guards, home defence, hill contests and sudden death
+    keep their usual rules. Siege engines threatening a friendly castle can still draw defenders.
 - From 19 Nov an enemy siege engine within 3 tiles of a castle becomes the first target of that castle's defenders.
 - Before 20 Nov: a "heading", up to 5 if-then battle commands, and per-soldier orders (escort, attack a lord). These
   only apply to replays of older battles.
@@ -361,7 +367,7 @@ Practice and real wars use these rules from the 26 Nov battle (`ZONE_V1_FROM` in
   must be confirmed before sealing: the Strategy tab says they were kept from yesterday with a Keep these targets button, and any
   change to them counts as confirming. The map draws the route to the first target, then fainter lines on to the second and third.
   Each rival on the target list (and rival castle sheet) shows compact scouting hints from yesterday's public battle and map position (e.g., **Razed you** / **Hit you**, yesterday's build such as **Siege**, **Fortress**, **Hero carry**, **Swarm**, or **Hill**, and **Neighbour** for direct flank neighbours).
-- **The Front's plan:** Assault (fights what it meets), Siege (slips past armies to the castle), Hero hunt (heroes first) or Hold
+- **The Front's plan:** Assault (engages the current enemy’s forces), Siege (slips past armies to the castle), Hero hunt (heroes first) or Hold
   the hill (takes the hill and holds it until 3:00, then marches on the target). Front plans guide movement and target choice.
   They grant no damage bonus against other plans.
 - **Surround slow (pinning):** when 2 hostile melee fighters engage the same target in melee range, the target is slowed by 30%; when 3 or more engage it, the slow increases to 50% (shown as a dashed orange ring and "Pinned!" callout; it never roots or stuns).

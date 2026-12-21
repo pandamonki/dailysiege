@@ -420,6 +420,7 @@ const PATCHES = [
       "Former allies get a departure alert and lose access to each other’s shared plans. The other two members of a trio stay together.",
       "In a trio you can privately ask one ally to stay with you when you betray the other. Accepting keeps your alliance without ordering an attack. Ignoring leaves the invitation pending for the sender.",
       "The pre-battle screen shows which lords switched sides or chose to fight alone.",
+      "Passing armies only start fights if one currently targets the other. They still fight back, defend nearby allies and contest the hill. Once your picks run out, anyone is fair game.",
     ],
     small: [
       "Whetstone now adds 7 attack in battle. Gauntlets of Power and Daedalus each add 14, matching the shop.",
