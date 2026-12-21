@@ -71,8 +71,8 @@ function wCarriedPairs(W, dayKey) {
   const b = W.battles[addDays(dayKey, -1)]; return b && b.week === week && b.pairsEnd ? b.pairsEnd : [];
 }
 function wActivePairs(W, dayKey) {
-  const prev = W.battles[addDays(dayKey, -1)];
-  return pairsAfterDepartures(wCarriedPairs(W, dayKey), prev && prev.inputs && prev.inputs.plans);
+  const left = (W.diplomacy || []).filter(d => d.day === dayKey && d.type === "split").map(d => d.leaver);
+  return pairsAfterDepartures(wCarriedPairs(W, dayKey), left);
 }
 // Consecutive prior battles in this war where each active pair started and ended allied (server-computed, cannot be manipulated).
 function wPactAge(W, dayKey, week) {
@@ -84,7 +84,7 @@ function wPactAge(W, dayKey, week) {
     let n = 0;
     for (const d of prevDays) {
       const b = W.battles[d];
-      const start = new Set((b.pairs || []).map(norm)), end = new Set(pairsAfterDepartures(b.pairsEnd || [], b.inputs && b.inputs.plans).map(norm));
+      const start = new Set((b.pairs || []).map(norm)), end = new Set((b.pairsEnd || []).map(norm));
       if (start.has(pair) && end.has(pair)) n++;
       else break;
     }
@@ -112,7 +112,7 @@ const wFeudsBefore = (W, dayKey, week) => Array.from(new Set(Object.keys(W.battl
 // inventory was saved. Bots rebuild from scratch, so they need the whole week.
 function wApplyDailyOrders(W, uid, plan, week, dayKey, sourceDay) {
   const carried = sourceDay !== dayKey;
-  if (carried) Object.assign(plan, { blessing: null, ultArm: false, bets: {}, bids: {}, contract: null, breaks: [], pbetray: {}, betrayAll: false });
+  if (carried) Object.assign(plan, { blessing: null, ultArm: false, bets: {}, bids: {}, contract: null, pbetray: {}, betrayAll: false });
   const previous = W.battles[addDays(dayKey, -1)];
   if (previous && previous.week === week && previous.ults && previous.ults[uid]) plan.ultArm = false;
   plan.items = (plan.items || []).slice(0, ITEM_SLOTS);
@@ -228,15 +228,19 @@ function buildBattleInputs(W, dayKey, opts = {}) {
     return { uid: p.uid, i, plan, pieces, hs, noOrders };
   });
   const plans = raw.map(({ uid, i, plan, pieces, hs, noOrders }) => ({
-    pid: uid, me: uid === opts.uid, name: nameOf(uid), color: TC[uid] || SEAT_COLORS[i], cls: plan.cls, level: hs.lvl, xp0: hs.xp, ultArm: plan.ultArm, shellAt: plan.shellAt, blessing: plan.blessing || null, items: plan.items, castleTier: plan.castleTier || 1, banner: plan.banner || null, breaks: plan.breaks || [], pbetray: plan.pbetray || {}, ...(plan.pbetrayTaunt ? { pbetrayTaunt: plan.pbetrayTaunt } : {}), castle: L.castles[i], leader: rkm[uid] === 1,
+    pid: uid, me: uid === opts.uid, name: nameOf(uid), color: TC[uid] || SEAT_COLORS[i], cls: plan.cls, level: hs.lvl, xp0: hs.xp, ultArm: plan.ultArm, shellAt: plan.shellAt, blessing: plan.blessing || null, items: plan.items, castleTier: plan.castleTier || 1, banner: plan.banner || null, pbetray: plan.pbetray || {}, ...(plan.pbetrayTaunt ? { pbetrayTaunt: plan.pbetrayTaunt } : {}), castle: L.castles[i], leader: rkm[uid] === 1,
     ranks: heroV3For(dayKey) ? { a1: 0, a2: 0, a3: 0, ult: 0 } : plan.ranks || { a1: 0, a2: 0, a3: 0, ult: 0 }, ...(heroV3For(dayKey) ? { tree: cleanTree(plan.tree) } : {}), picks: plan.picks || {}, triggers: plan.triggers || {}, gear: plan.gear || {}, defences: plan.defences || {}, unitUp: plan.unitUp || {},
     ...(itemsV5For(dayKey) ? { itemV5: true } : {}), ...(trapsV2For(dayKey) ? { trapV2: true } : {}), ...(suddenV2For(dayKey) ? { sdV2: true, wallV2: true, engV2: true } : {}), ...(survFor(dayKey) ? { survV1: true } : {}), ...(shellV2For(dayKey) ? { shellV2: true } : {}), ...(itemsV6For(dayKey) ? { itemV6: true } : {}), ...(auraV2For(dayKey) ? { auraV2: true } : {}), ...(placeV2For(dayKey) ? { placeV2: true } : {}), ...(waveV2For(dayKey) ? { waveV2: true } : {}), ...(waveV3For(dayKey) ? { waveV3: true } : {}), ...(waveV4For(dayKey) ? { waveV4: true } : {}), ...(balV5For(dayKey) ? { balV5: true } : {}), ...(finV2For(dayKey) ? { finV2: true } : {}), ...(lvlV2For(dayKey) ? { lvlV2: true } : {}), ...(L.v2 ? { siegeV1: true } : {}), formation: plan.formation !== false, stance: plan.stance || "aggressive", gprio: plan.gprio || null, engage: plan.engage || 0, waves: plan.waves || null, prio: plan.prio || PRIORITIES.slice(), rules: plan.rules || [], pieces,
     targets: (plan.targets || []).filter(q => raw.some(x => x.uid === q) || (pickV1For(dayKey) && !!PICK_ROLES[q])), tmode: plan.tmode || "list", heading: plan.heading || "near", armyPlan: plan.armyPlan || null, fallback: plan.fallback || null, ...(timeV1For(dayKey) ? { timeV1: true } : {}), ...(tuneV1For(dayKey) ? { tuneV1: true } : {}), ...(zoneV1For(dayKey) ? { zoneV1: true, front: plan.front || "assault", temper: plan.temper || "steady" } : {}), ...(ordersV2For(dayKey) ? { ordV2: true } : {}), ...(skillsV2For(dayKey) ? { skV2: true } : {}), rank: rkm[uid], offers: plan.offers || {}, replies: plan.replies || {}, terms: plan.terms || {}, bids: plan.bids || {}, bets: cleanBets(plan.bets, uid, roster.map(q => q.uid), dayKey),
     ...(noOrders && !opts.test ? { noOrders: true } : {}) })); // noOrders: this lord sealed nothing all week, so these are the stand-in orders, not theirs
   const feuds0 = wFeudsBefore(W, dayKey, week), AV2 = allyV2For(dayKey);
   if (AV2) plans.forEach(q => { q.allyV2 = true; if ((roster.find(x => x.uid === q.pid) || {}).bot) Object.assign(q, wBotDiplomacy(q.pid, dayKey, roster.map(x => x.uid), rkm, feuds0)); }); // bots join the diplomacy from alliances v2
-  const livePacts = (W.livePacts && W.livePacts[dayKey]) || [];
-  const { pairs, transfers } = resolveAlliances(plans, { persist: wActivePairs(W, dayKey), livePacts, final: final && !finV2For(dayKey), prevDay: addDays(dayKey, -1), feuds: feuds0, blocMax: balV2For(dayKey) ? BLOC_MAX : 0, v2: AV2 });
+  const diplomacy = (W.diplomacy || []).filter(d => d.day === dayKey);
+  const livePacts = diplomacy.filter(d => d.type === "pact");
+  const endedPairs = diplomacy.filter(d => d.type === "left").flatMap(d => d.partners.map(id => [id, d.leaver].sort().join("|")));
+  // Only public departures from yesterday's alliances belong in the replay.
+  for (const p of plans) if (diplomacy.some(d => d.type === "split" && d.leaver === p.pid)) p.leftAlliance = true;
+  const { pairs, transfers } = resolveAlliances(plans, { persist: wActivePairs(W, dayKey), livePacts, endedPairs, final: final && !finV2For(dayKey), prevDay: addDays(dayKey, -1), feuds: feuds0, blocMax: balV2For(dayKey) ? BLOC_MAX : 0, v2: AV2 });
   plans.feuds = feuds0;
   let mercs = {}; if (dayNo >= MERC_DAY) { const mer = resolveMercs(plans, { day: dayKey, dayNo, v2: mercV2For(dayKey), N: L.N, cool: id => mercCool(id, null, k => { const b = W.battles[addDays(dayKey, -k)]; return b && b.week === week ? b : null; }) }); plans.notes = (plans.notes || []).concat(mer.notes); mercs = mer.hires; }
   plans.mercs = mercs;

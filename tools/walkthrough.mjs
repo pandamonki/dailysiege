@@ -93,8 +93,8 @@ for (const name of engines) {
       await tap('#sheet .pop-list [data-v="patch"]');
       const headings = await page.locator("#sheet .body > h3").allTextContents();
       const position = label => headings.findIndex(h => h.includes(label));
-      const order = ["Newer notice", "v1.46.1 · Defences, taunts and totems", "v1.46 · War profile", "v1.45.1 · Walls and traps",
-        "v1.45 · Alliance Notice Board", "v1.44.2", "v1.44.1", "v1.42.1:", "Scheduled notice", "Morning notice", "v1.42:", "Pinned notice"].map(position);
+      const order = ["Newer notice", "v1.49 · Change sides", "v1.48 · Captain", "v1.47 · Betrayal", "v1.46 · War profile",
+        "v1.45 · Alliance Notice Board", "v1.44 · War menus", "v1.43 · Orders", "Scheduled notice", "Morning notice", "v1.42 · Combat", "Pinned notice"].map(position);
       if (order[0] !== 0 || order.some((index, i) => i > 0 && index <= order[i - 1])) throw new Error("unexpected patch positions: " + order);
       if (!headings[position("Pinned notice")].includes("📌")) throw new Error("highlighted notice lost its pin");
       if (!headings[position("Scheduled notice")].includes("19 Dec")) throw new Error("scheduled notice shows its draft date");
@@ -412,7 +412,10 @@ for (const name of engines) {
       await tap('#sheet [data-act="wswap"]');
       if (await js(() => soldierLocation("b") !== "w:0:1" || soldierLocation("c") !== "w:0:0" || formationIssue())) throw new Error("drag failed to exchange wave positions");
       await tap('#sheet [data-drag="field0"]');
-      await tap('#sheet [data-act="wguard"]');
+      await tap('#sheet .dp-choice [data-act="wcap"]');
+      if (await js(() => captainId() !== "field0")) throw new Error("captain not assigned");
+      await tap('#sheet .dp-field [data-drag="field0"]');
+      await tap('#sheet .dp-choice [data-act="wuncap"]');
       await js(() => {
         const guardTile = [...zoneSet].find(k => !S.place[k] && myZone(...k.split(",").map(Number)) === "guard");
         if (!guardTile || moveSoldier("field0", "f:" + guardTile)) throw new Error("no legal guard tile");
@@ -422,7 +425,7 @@ for (const name of engines) {
       await tap('#sheet [data-act="wfront"]');
       if (await js(() => !sheet.front || S.place[sheet.front] || myZone(...sheet.front.split(",").map(Number)) !== "front")) throw new Error("preview did not find a free Front tile");
       await tap('#sheet [data-act="wfrontgo"]');
-      if (await js(() => guardOf() || soldierRole("field0") !== "Front")) throw new Error("former guard stayed home");
+      if (await js(() => captainId() || soldierRole("field0") !== "Front")) throw new Error("former guard stayed home");
       await js(() => { S.locked = true; render(); });
       if (await page.locator('#sheet [data-drag], #sheet [data-act="wtime"]:enabled, #sheet [data-act="wrush"]:enabled').count()) throw new Error("sealed formation is editable");
     } finally { await js(saved => { S = JSON.parse(saved); sheet = null; render(); }, before); }
@@ -564,6 +567,31 @@ for (const name of engines) {
   await step("every mercenary has its own creature sprite in every pose, and the gold coin tag exists", async () => {
     const bad = await js(() => { const out = []; for (const k of Object.keys(MERC_UNITS)) for (const pose of ["", "w0", "w1", "w2", "w3", "a1", "a2"]) { const cv = spr(k, "#3a7bd5", pose); if (!MERC_ART[k] || !cv.width || !cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data.some((v, i) => i % 4 === 3 && v)) out.push(k + " " + pose); } if (!mercCoin().width) out.push("coin"); return out; });
     if (bad.length) throw new Error("mercenary sprites missing: " + bad.join(", ")); });
+  await step("leave a new alliance immediately, then see a lord change sides before battle", async () => {
+    await closeAll();
+    const saved = await js(() => {
+      const state = JSON.stringify(S), id = RIVALS[0].id;
+      S.pairs = []; S.livePacts = [{ members: ["you", id], pairs: [[id, "you"].sort().join("|")] }];
+      sheet = { type: "orders", grp: "alli" }; render(false);
+      return state;
+    });
+    await tap('#sheet [data-act="pleave"]');
+    await tap('#sheet [data-act="pactno"]');
+    if (!(await js(() => allyShielded(RIVALS[0].id)))) throw new Error("cancel left the alliance");
+    await tap('#sheet [data-act="pleave"]');
+    await tap('#sheet [data-act="pleaveyes"]');
+    if (!(await js(() => !allyShielded(RIVALS[0].id) && document.querySelectorAll('#sheet [data-act="dippropose"]:enabled').length))) throw new Error("could not invite after leaving");
+    const move = await js(state => {
+      S = JSON.parse(state); sheet = null; render();
+      const names = { a: "Arlo", b: "Bran", c: "Cara", d: "Dara" };
+      const plans = Object.keys(names).map((pid, i) => ({ pid, name: names[pid], cls: "mage", color: SEAT_COLORS[i], banner: defaultBanner(), level: 3,
+        leftAlliance: pid === "a", pacts: pid === "a" ? ["c"] : pid === "c" ? ["a"] : [] }));
+      showIntro(introData(plans, ["a|b"], [], names, false), () => {});
+      const text = document.querySelector("#intro .imove")?.textContent;
+      document.getElementById("intro").remove(); return text;
+    }, saved);
+    if (!/Arlo.*Left Bran.*Joined Cara/s.test(move)) throw new Error("missing pre-battle switch");
+  });
   await step("the houses-gather screen: lords two to a row in same-size cards, and a hired group marches in and lands as an icon on its lord's hero", async () => {
     await closeAll();
     const r = await js(async () => { const names = { a: "You", b: "Brannoch", c: "Mira", d: "Tolliver", e: "Sable" }, cols = ["#3a7bd5", "#d53a3a", "#3ad56a", "#d5a03a", "#9a4ad5"], cls = ["warrior", "mage", "archer", "rogue", "shaman"];
@@ -864,7 +892,7 @@ for (const name of engines) {
     });
     { const ly = await js(() => { const rb = document.getElementById("rbar").getBoundingClientRect(), lv = document.querySelector('#rbar [data-act="rexit"]').getBoundingClientRect(), ud = document.getElementById("ud").getBoundingClientRect(); return { rbBot: Math.round(rb.bottom), lvTop: Math.round(lv.top), lvBot: Math.round(lv.bottom), udTop: Math.round(ud.top), ok: lv.height > 10 && rb.bottom <= ud.top + 1 && lv.bottom <= ud.top + 1 && lv.top >= 0 }; });
       if (!ly.ok) throw new Error("replay controls overlap the unit panel: " + JSON.stringify(ly)); }
-    await js(() => { replay.time = Math.max(0, replay.res.duration - 2); replay.playing = true; }); // skip to the last seconds
+    await js(() => { replay.vtime = Math.max(0, replayTotalDur(replay.res) - 2); replay.playing = true; }); // skip to the last seconds
     await page.waitForFunction(() => !replay || replay.done, null, { timeout: 30000 }); });
   await step("the battle report shows every lord and opens their builds", async () => { await page.waitForTimeout(1500); for (let i = 0; i < 6; i++) { const c = page.locator('button:has-text("Continue"):visible'); if (await c.count()) { await c.first().click(); await page.waitForTimeout(600); } }
     await closeAll(); await js(() => { sheet = { type: "report" }; render(); }); if ((await page.locator("#sheet .rrow.hs").count()) < 2) throw new Error("the scoreboard has too few lords");

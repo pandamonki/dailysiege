@@ -414,6 +414,12 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.49 · Change sides before battle", date: "2026-12-21", size: "large",
+    large: [
+      "Leave an alliance and join another during the same planning phase, even with sealed orders.",
+      "Former allies get a departure alert and lose access to each other’s shared plans. The other two members of a trio stay together.",
+      "The pre-battle screen shows which lords switched sides or chose to fight alone.",
+    ] },
   { v: "v1.48 · Captain Slot & Spirit Wolves", date: "2026-12-21", size: "large",
     sections: [
       ["Deploy & Captain", [

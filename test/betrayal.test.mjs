@@ -361,9 +361,8 @@ test("pactPlan enforces max 1 hero betrayal and locks out betraying a second all
   const planTaunt = JSON.parse(vm.runInContext("JSON.stringify(pactPlan())", ctx));
   assert.deepEqual(planTaunt.pbetrayTaunt, { p1: "Nothing personal, kid" }, "custom betrayal taunt preserved per target");
 
-  // Negative: disbanded ally remains shielded from targets
-  vm.runInContext(`S.pactAct = { p1: "break", p2: "keep" }; S.pactMode = {};`, ctx);
-  assert.equal(vm.runInContext(`allyShielded("p1")`, ctx), true, "disbanded ally is still shielded tonight");
+  vm.runInContext(`S.pactAct = { p1: "keep", p2: "keep" }; S.pactMode = {};`, ctx);
+  assert.equal(vm.runInContext(`allyShielded("p1")`, ctx), true, "a kept ally is shielded");
 });
 
 test("betrayal cinematic state machine completes cleanly for 1-base, 2-base, dying-hand, and hero betrayals", () => {

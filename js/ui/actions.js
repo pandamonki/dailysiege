@@ -218,7 +218,8 @@ const A = {
       (LASTP.transfers || []).forEach(t => { if (t.from === "you") S.gold -= t.gold; if (t.to === "you") S.gold += t.gold; });
       payRapierTransfers(S, "you", LASTP.rapiers || []);
       if (LASTP.santaKill && LASTP.santaKill.pid === "you" && ITEMS[LASTP.santaKill.item]) paySantaGift(S, LASTP.santaKill.item);
-      S.pairs = pairsAfterDepartures(LASTP.pairsEnd, LASTP.plans);
+      S.pairs = LASTP.pairsEnd.slice();
+      S.leftPairs = [];
       S.feuds = Array.from(new Set((S.feuds || []).concat(LASTP.feudsNew || [])));
     }
     S.bets = {}; S.livePacts = []; S.liveDip = []; S.pactAct = {}; S.pactMode = {}; S.pactTaunt = {}; S.pactAsk = null;
@@ -282,8 +283,24 @@ const A = {
       const who = takenColours()[k]; if (who) { toast(`${TEAM_COLOR_NAMES[k] || "That colour"} is taken by ${who}.`); return; }
       S.banner = { ...(S.banner || defaultBanner()), c1: k }; MY_COLOR = k; save(); renderLobby(); return; }
     S.banner = { ...(S.banner || defaultBanner()), [v]: k === "seat" ? null : k }; },
-  pleave: () => { ensureDip(); const ids = carriedPartners(); if (!ids.length) return; if (ids.every(id => S.pactAct[id] === "break")) { S.pactAsk = null; ids.forEach(id => { S.pactAct[id] = "keep"; }); return; } S.pactAsk = "leave"; },
-  pleaveyes: () => { ensureDip(); S.pactAsk = null; carriedPartners().forEach(id => { S.pactAct[id] = "break"; delete S.pactMode[id]; delete S.pactTaunt[id]; }); syncBetrayTargets(); },
+  pleave: () => { S.pactAsk = currentPartners().join("|"); },
+  pleaveyes: async () => {
+    const partners = currentPartners();
+    if (!partners.length || S.pactAsk !== partners.join("|")) return;
+    S.pactAsk = null;
+    if (isLive()) {
+      const res = await DS.diplomacy({ action: "leave", partners, day: planDayKey() });
+      if (!res || res.status !== "left") return;
+    } else {
+      S.leftPairs = [...new Set([...(S.leftPairs || []), ...partners.map(id => [id, "you"].sort().join("|"))])];
+      S.pairs = pairsAfterDepartures(S.pairs || [], ["you"]);
+      S.livePacts = livePactsNow().map(p => remainingPact(p, ["you"])).filter(p => p.members.length > 1);
+      S.liveDip = liveDiplomacy().filter(d => !(d.visibleTo || []).includes("you"));
+    }
+    S.pactAct = {}; S.pactMode = {}; S.pactTaunt = {};
+    syncBetrayTargets();
+    toast("Alliance left. You can join another before battle.");
+  },
   pbetrayopen: () => { ensureDip(); S.pactAsk = null; const ids = carriedPartners(); if (!ids.length) return; ids.forEach((id, i) => { S.pactAct[id] = i === 0 ? "betray" : "keep"; if (i === 0) S.pactMode[id] = S.pactMode[id] || "base"; else delete S.pactMode[id]; }); S.tgtOk = true; syncBetrayTargets(); },
   pbetraycancel: () => { ensureDip(); S.pactAsk = null; carriedPartners().forEach(id => { S.pactAct[id] = "keep"; delete S.pactMode[id]; delete S.pactTaunt[id]; }); syncBetrayTargets(); },
   pbtgt: v => { ensureDip(); S.pactAsk = null; const ids = carriedPartners(); if (!ids.length) return;
@@ -295,14 +312,9 @@ const A = {
     }
     S.tgtOk = true; syncBetrayTargets(); },
   pall: v => { ensureDip(); S.pactAsk = null; if (v === "on") { carriedPartners().forEach(id => { S.pactAct[id] = "betray"; S.pactMode[id] = "base"; }); S.tgtOk = true; } else { carriedPartners().forEach(id => { S.pactAct[id] = "keep"; delete S.pactMode[id]; }); } syncBetrayTargets(); }, // betray both allied bases
-  pact: (v, k) => { ensureDip(); if (v === "break" && S.pactAct[k] !== "break") { S.pactAsk = k; return; } S.pactAsk = null; // leaving asks "are you sure?" first
-    if (v === "betray") { const ht = betrayHeroTarget(); if (ht && ht !== k) return; S.pactMode[k] = S.pactMode[k] || "base"; S.tgtOk = true; }
-    else { delete S.pactMode[k]; }
-    S.pactAct[k] = v; syncBetrayTargets(); },
   pmode: (v, k) => { ensureDip(); if (v !== "base" && v !== "hero") return; S.pactAct[k] = "betray"; S.pactMode[k] = v;
     if (v === "hero") carriedPartners().forEach(id => { if (id !== k && S.pactAct[id] === "betray") { S.pactAct[id] = "keep"; delete S.pactMode[id]; } });
     S.tgtOk = true; syncBetrayTargets(); },
-  pactyes: () => { ensureDip(); S.pactAsk = null; const ids = carriedPartners(); ids.forEach(id => { S.pactAct[id] = "break"; delete S.pactMode[id]; delete S.pactTaunt[id]; }); syncBetrayTargets(); },
   pactno: () => { S.pactAsk = null; },
   bcopy: () => { const t = window.__bcheck || ""; try { navigator.clipboard.writeText(t).then(() => toast("Copied. Paste it into your message."), () => toast("Couldn't copy. Take a screenshot instead.")); } catch (e) { toast("Couldn't copy. Take a screenshot instead."); } },
   gpage: v => { sheet.pg = (sheet.pg || 0) + (+v); },

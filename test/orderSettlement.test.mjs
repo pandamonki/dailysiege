@@ -184,14 +184,13 @@ test("a gift replacement refunds a new purchase once and an older item at half p
 test("practice rollover clears bets, pays the dowry, carries the Rapier and honours a group departure", () => {
   const game = practice();
   game.run(`S.pairs = ["p1|you","p2|you","p1|p2"];
-    A.pact("break","p1"); A.pactyes();
+    A.pleave(); A.pleaveyes();
     S.bets = { winner: { pid: "p1", gold: 100, day: DAY - 1 } };
     const plans = buildPlans();
     LASTP = { plans, pairsEnd: S.pairs, transfers: [{ from: "you", to: "p1", gold: 100 }], rapiers: [{ from: "p2", to: "you" }] };`);
   assert.deepEqual(plain(game.get("plans[0].bets")), {});
-  assert.deepEqual(plain(game.get("plans[0].pacts")), ["p1", "p2"]);
-  assert.deepEqual(plain(game.get("plans[0].breaks")), ["p1", "p2"]);
-  assert.ok(game.get('allyShielded("p1") && allyShielded("p2")'));
+  assert.deepEqual(plain(game.get("plans[0].pacts")), []);
+  assert.ok(game.get('!allyShielded("p1") && !allyShielded("p2")'));
   game.run("A.nextday()");
   assert.deepEqual(plain(game.get("S.pairs")), ["p1|p2"]);
   assert.deepEqual(plain(game.get("S.bets")), {});
