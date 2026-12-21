@@ -6,7 +6,7 @@ const RELEASES = [
   { id: "1.49", size: "large", title: "Change sides before battle", sub: "Your alliance can change right up to lock.", items: [
     ["Leave immediately", "Open Allies to leave and find a new alliance today, even with sealed orders."],
     ["Departure alerts", "Your former allies get a heads-up and the other two members of a trio stay together."],
-    ["Keep an ally", "Choose one betrayal target in a trio and privately invite the other ally to stay with you without attacking."],
+    ["Keep an ally", "When you betray one ally in a trio, the other can accept your private invite without attacking or quietly ignore it."],
     ["Watch the lineup change", "Before battle, see who moved to another alliance or chose to fight alone."],
   ] },
   { id: "1.48", size: "large", title: "Captain Slot & Spirit Wolves", sub: "Promote a field soldier to Captain with an item slot, plus redesigned Spirit Wolves", items: [

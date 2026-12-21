@@ -611,7 +611,8 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   - **Betray Hero** (1 ally only — locks out betraying a second ally): Uses the same stealth escort approach to slip behind the allied hero, deals **50% of their max HP as pure betrayal damage**, and overrides target priority to focus the betrayed hero first and then their castle.
   - **Private support in a trio:** When selecting a single returning ally for Betray Base or Betray Hero, the attacker can invite
     the third member to stay allied. Only those two see the invitation, even in public wars. A new third member can support
-    a betrayal but cannot be its target. Bots accept immediately. People can accept or decline without changing sealed orders.
+    a betrayal but cannot be its target. Bots accept immediately. People can accept or ignore without changing sealed orders.
+    Ignore hides the invitation only for the recipient. The sender still sees it as pending and gets a reply only on acceptance.
     Either participant can withdraw an agreement before lock. A departure expires it, even if the trio reforms.
   - The invitation only applies if accepted and the sealed betrayal matches that one target. A different target, choosing both,
     or a sealed betrayal against the inviter by the supporter voids support. Until the strike, the trio fights together.

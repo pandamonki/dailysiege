@@ -166,7 +166,8 @@ function rivalSheet(id) {
 // Only the sender and the invited ally can read a private backing request.
 function backingInvites() {
   const me = isLive() ? LIVE.uid : "you";
-  return liveDiplomacy().filter(d => d.type === "backing" && (d.inviter === me || d.partner === me));
+  return liveDiplomacy().filter(d => d.type === "backing" && (d.inviter === me ||
+    (d.partner === me && !(d.status === "open" && S?.ignoredBacking?.includes(d.id)))));
 }
 const pendingBacking = () => backingInvites().filter(d => d.partner === (isLive() ? LIVE.uid : "you") && d.status === "open");
 function backingCards() {
@@ -176,7 +177,6 @@ function backingCards() {
   const committed = invites.some(d => d.status === "accepted" || (d.status === "open" && d.inviter === me));
   return invites.map(d => {
     const mine = d.inviter === me, ally = mine ? d.partner : d.inviter;
-    if (d.status === "declined" && mine) return `<p class="muted">${nm(ally)} declined to back you against ${nm(d.target)}.</p>`;
     if (d.status !== "open" && d.status !== "accepted") return "";
     const incoming = !mine && d.status === "open", target = nm(d.target), name = nm(ally);
     const title = d.status === "accepted" ? `Agreed with ${name}` : mine ? `Waiting for ${name}` : `${name} asks for your support`;
@@ -191,15 +191,15 @@ function backingCards() {
       <p>If ${condition}, you and ${name} stay allied. ${target} becomes an enemy of both.</p>
       <p class="muted">${mine ? "Your ally can keep their orders and doesn’t have to attack." : "You can keep your orders. You don’t have to attack."}</p>
       ${note ? `<p class="muted">${note}</p>` : ""}
-      <div class="optrow">${incoming ? button("declineBacking", "Decline") + button("acceptBacking", "Stay allied", true) : button("withdrawBacking", d.status === "accepted" ? "End agreement" : "Withdraw invite")}</div>
+      ${incoming ? `<p class="muted">${name} won’t know if you ignore this. It stays pending for them.</p>` : ""}
+      <div class="optrow">${incoming ? button("ignoreBacking", "Ignore") + button("acceptBacking", "Stay allied", true) : button("withdrawBacking", d.status === "accepted" ? "End agreement" : "Withdraw invite")}</div>
     </div></div>`;
   }).join("");
 }
 function backingOffer(target, partners, nm, busy) {
   if (partners.length !== 2) return "";
   const partner = partners.find(id => id !== target), me = isLive() ? LIVE.uid : "you";
-  if (backingInvites().some(d => d.status === "accepted" || (d.inviter === me &&
-      (d.status === "open" || (d.status === "declined" && d.partner === partner))))) return "";
+  if (backingInvites().some(d => d.status === "accepted" || (d.inviter === me && d.status === "open"))) return "";
   return `<div class="invcard"><b>Stay allied with ${nm(partner)}?</b>
     <p class="muted">Privately tell ${nm(partner)} you plan to betray ${nm(target)}. If they accept, you stay allied when you strike. They don’t have to attack.</p>
     <div class="optrow"><button class="btn small wax" data-act="backinvite" data-v="${esc(target)}" data-k="${esc(partner)}"${busy}>Invite ${nm(partner)}</button></div></div>`;

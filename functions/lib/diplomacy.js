@@ -66,7 +66,7 @@ function hasFeudBetween(groupA, groupB, feuds) {
  */
 async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now = Date.now() } = {}) {
   const action = String(payload.action || "");
-  const backingAction = ["inviteBacking", "acceptBacking", "declineBacking", "withdrawBacking"].includes(action);
+  const backingAction = ["inviteBacking", "acceptBacking", "withdrawBacking"].includes(action);
   if (!backingAction && !["propose", "approve", "decline", "withdraw", "leave"].includes(action)) throw failed("Unknown diplomacy action.");
 
   const gameRef = db.collection("games").doc(gameId);
@@ -165,8 +165,6 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
         if (!valid(seat, partner, target)) throw failed("Choose one existing ally to betray and invite the other.");
         if (mine.some(d => d.data.inviter === seat || d.data.status === "accepted"))
           throw failed("Withdraw your current invitation or agreement first.");
-        if (invitations.some(d => d.data.inviter === seat && d.data.partner === partner && d.data.status === "declined"))
-          throw failed("That ally has already declined today.");
         const ref = dipCol.doc(), status = pubs[partner].bot ? "accepted" : "open";
         tx.set(ref, { type: "backing", war, day: planDay, inviter: seat, partner, target,
           status, createdAt: now, visibleTo: [seat, partner], public: false });
@@ -183,7 +181,7 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
         throw failed("You cannot change that invitation.");
       if (action === "acceptBacking" && mine.some(d => d.id !== entry.id && (d.data.inviter === seat || d.data.status === "accepted")))
         throw failed("Withdraw your current invitation or agreement first.");
-      const next = withdraw ? "withdrawn" : action === "acceptBacking" ? "accepted" : "declined";
+      const next = withdraw ? "withdrawn" : "accepted";
       tx.update(entry.ref, { status: next, resolvedAt: now });
       const to = seat === inviter ? partner : inviter;
       if (!pubs[to].bot) notifyEvent = { kind: "backing", to, status: next };

@@ -146,7 +146,7 @@ function rollover() {
   S.sealedStart = null;
   const g0 = S.gold;
   payDays(ck);
-  S.ultArm = false; S.bless = null; S.locked = false; S.sealedSnap = null; S.contract = null; S.offers = Object.fromEntries(Object.entries(S.offers || {}).filter(([, o]) => o.day === addDays(ck.planDay, -1))); S.replies = {}; S.bids = {}; S.bets = {}; S.itemBought = {}; S.livePacts = []; S.liveDip = []; S.phase = "muster"; Object.values(S.diplo).forEach(d => { d.clues = []; });
+  S.ultArm = false; S.bless = null; S.locked = false; S.sealedSnap = null; S.contract = null; S.offers = Object.fromEntries(Object.entries(S.offers || {}).filter(([, o]) => o.day === addDays(ck.planDay, -1))); S.replies = {}; S.bids = {}; S.bets = {}; S.itemBought = {}; S.livePacts = []; S.liveDip = []; S.ignoredBacking = []; S.phase = "muster"; Object.values(S.diplo).forEach(d => { d.clues = []; });
   S.gain = S.gold - g0; S.day = ck.planDay; S.pactAct = {}; S.pactMode = {}; S.pactTaunt = {}; S.pactAsk = null; pickReset();
   { const hs = heroState(LIVE.uid, ck.week, ck.planDay); S.lvl = hs.lvl; S.xp = hs.xp; }
   return true;

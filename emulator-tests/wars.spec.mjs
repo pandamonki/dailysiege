@@ -396,7 +396,7 @@ test("backing is private, conditional on the trio, and never edits orders", asyn
   await assert.rejects(act("lordB", "acceptBacking", second), /available/);
 });
 
-test("a new third member may decline support and cannot be the betrayal target", async () => {
+test("a new third member cannot be targeted or reveal an ignored invitation to the sender", async () => {
   const { diplomacyAction } = require("./lib/diplomacy.js");
   const g = await makeGame("backing-newcomer"), day = "2026-11-20";
   const act = (uid, action, data = {}) => diplomacyAction(db, g.id, uid, { action, day, war: 1, ...data }, { now: 5000 });
@@ -407,7 +407,10 @@ test("a new third member may decline support and cannot be the betrayal target",
   await assert.rejects(act("host1", "inviteBacking", { partner: "lordA", target: "lordB" }), /existing ally/);
   const request = { partner: "lordB", target: "lordA" };
   const offer = await act("host1", "inviteBacking", request);
-  assert.equal((await act("lordB", "declineBacking", offer)).status, "declined");
-  await assert.rejects(act("host1", "inviteBacking", request), /declined/);
+  await assert.rejects(act("lordB", "declineBacking", offer), /Unknown diplomacy action/);
+  await assert.rejects(act("lordB", "ignoreBacking", offer), /Unknown diplomacy action/);
+  await assert.rejects(act("lordB", "withdrawBacking", offer), /cannot change/);
+  assert.equal((await g.collection("diplomacy").doc(offer.invitationId).get()).get("status"), "open");
+  await assert.rejects(act("host1", "inviteBacking", request), /Withdraw/);
   assert.ok(!(await resolve.loadWorld(g, (await g.get()).data(), day)).diplomacy.some(d => d.type === "backing"));
 });

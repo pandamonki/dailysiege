@@ -222,7 +222,7 @@ const A = {
       S.leftPairs = [];
       S.feuds = Array.from(new Set((S.feuds || []).concat(LASTP.feudsNew || [])));
     }
-    S.bets = {}; S.livePacts = []; S.liveDip = []; S.pactAct = {}; S.pactMode = {}; S.pactTaunt = {}; S.pactAsk = null;
+    S.bets = {}; S.livePacts = []; S.liveDip = []; S.ignoredBacking = []; S.pactAct = {}; S.pactMode = {}; S.pactTaunt = {}; S.pactAsk = null;
     if (LASTP) {
       if ((LASTP.ults || []).includes("you")) S.ultLast = DAY;
       if (LASTP.blessed) S.blessDone = DAY;
@@ -315,13 +315,21 @@ const A = {
     }
   },
   backreply: async (action, invitationId) => {
+    // Dismiss only in the recipient’s private state. The shared invitation stays open.
+    if (action === "ignoreBacking") {
+      if (!pendingBacking().some(d => d.id === invitationId)) return;
+      S.ignoredBacking = [...(S.ignoredBacking || []), invitationId];
+      if (isLive()) queueSave(true);
+      toast("Invitation ignored.");
+      return;
+    }
     if (isLive()) {
       const reply = await DS.diplomacy({ action, invitationId, day: planDayKey(), war: LIVE.config.war || 1 });
       if (!reply) return;
     } else if (action === "withdrawBacking") {
       S.liveDip = liveDiplomacy().filter(d => d.id !== invitationId);
     }
-    toast(action === "acceptBacking" ? "Support agreed. Your orders are unchanged." : action === "declineBacking" ? "Invitation declined." : "Agreement withdrawn.");
+    toast(action === "acceptBacking" ? "Support agreed. Your orders are unchanged." : "Agreement withdrawn.");
   },
   pbetrayopen: () => { ensureDip(); S.pactAsk = null; const ids = carriedPartners(); if (!ids.length) return; ids.forEach((id, i) => { S.pactAct[id] = i === 0 ? "betray" : "keep"; if (i === 0) S.pactMode[id] = S.pactMode[id] || "base"; else delete S.pactMode[id]; }); S.tgtOk = true; syncBetrayTargets(); },
   pbetraycancel: () => { ensureDip(); S.pactAsk = null; carriedPartners().forEach(id => { S.pactAct[id] = "keep"; delete S.pactMode[id]; delete S.pactTaunt[id]; }); syncBetrayTargets(); },

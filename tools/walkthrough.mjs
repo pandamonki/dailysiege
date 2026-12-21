@@ -592,7 +592,7 @@ for (const name of engines) {
   await step("every mercenary has its own creature sprite in every pose, and the gold coin tag exists", async () => {
     const bad = await js(() => { const out = []; for (const k of Object.keys(MERC_UNITS)) for (const pose of ["", "w0", "w1", "w2", "w3", "a1", "a2"]) { const cv = spr(k, "#3a7bd5", pose); if (!MERC_ART[k] || !cv.width || !cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data.some((v, i) => i % 4 === 3 && v)) out.push(k + " " + pose); } if (!mercCoin().width) out.push("coin"); return out; });
     if (bad.length) throw new Error("mercenary sprites missing: " + bad.join(", ")); });
-  await step("invite the third ally to stay through a betrayal and withdraw support", async () => {
+  await step("invite the third ally, withdraw support and privately ignore an incoming invitation", async () => {
     await closeAll();
     const saved = await js(() => JSON.stringify(S));
     try {
@@ -613,6 +613,16 @@ for (const name of engines) {
       if (await page.locator("#sheet .body").evaluate(el => el.scrollWidth > el.clientWidth + 1)) throw new Error("private card overflows");
       await tap('#sheet [data-act="backreply"][data-v="withdrawBacking"]');
       if (await js(() => buildPlans()[0].backedBy || backingInvites().length)) throw new Error("withdrawal left active support");
+      await js(([target, inviter]) => {
+        S.pactAct = {}; S.locked = true;
+        S.liveDip = [{ type: "backing", id: "incoming", inviter, partner: "you", target, status: "open", visibleTo: ["you", inviter] }];
+        render(false);
+      }, [target, partner]);
+      const card = page.locator('#sheet .invcard:has([data-v="ignoreBacking"])');
+      if (!(await card.innerText()).includes("won’t know if you ignore")) throw new Error("missing privacy tip");
+      await tap('#sheet [data-v="ignoreBacking"]');
+      if (!(await js(() => S.locked && S.liveDip[0].status === "open" && !pendingBacking().length)) || await card.count())
+        throw new Error("ignoring must hide the invitation privately and keep orders sealed");
     } finally { await js(state => { S = JSON.parse(state); sheet = null; render(); }, saved); }
   });
   await step("leave a new alliance immediately, then see a lord change sides before battle", async () => {
