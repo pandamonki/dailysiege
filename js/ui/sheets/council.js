@@ -179,19 +179,18 @@ function backingCards() {
     const mine = d.inviter === me, ally = mine ? d.partner : d.inviter;
     if (d.status !== "open" && d.status !== "accepted") return "";
     const incoming = !mine && d.status === "open", target = nm(d.target), name = nm(ally);
-    const title = d.status === "accepted" ? `Agreed with ${name}` : mine ? `Waiting for ${name}` : `${name} asks for your support`;
+    const title = incoming ? `${name} plans to betray ${target}. Want to join?` :
+      d.status === "open" ? `Waiting for ${name} to back your betrayal of ${target}.` :
+      mine ? `${name} will stay allied with you if you betray ${target}.` :
+      `You’ll stay allied with ${name} if they betray ${target}.`;
     const conflict = !mine && betrayLockedTargets().includes(ally);
-    const strike = mine ? `you betray ${target}` : `${name} betrays ${target}`;
-    const condition = d.status === "accepted" ? strike : incoming ? `you accept and ${strike}` : `${name} accepts and ${strike}`;
     const note = conflict ? "Your betrayal against them conflicts with this agreement." :
       incoming && committed ? "Withdraw your other invitation or agreement first." :
       mine && (betrayLockedTargets().length !== 1 || !betrayLockedTargets().includes(d.target)) ? "Your current plan doesn’t match this invitation. Only sealed orders count." : "";
     const button = (action, label, primary = false) => `<button class="btn small${primary ? " wax" : ""}" data-act="backreply" data-v="${action}" data-k="${esc(d.id)}"${busy || (primary && (committed || conflict)) ? " disabled" : ""}>${label}</button>`;
     return `<div class="sec tight"><h3>Private invitation</h3><div class="invcard"><b>${title}</b>
-      <p>If ${condition}, you and ${name} stay allied. ${target} becomes an enemy of both.</p>
-      <p class="muted">${mine ? "Your ally can keep their orders and doesn’t have to attack." : "You can keep your orders. You don’t have to attack."}</p>
+      ${incoming ? `<p class="muted">No attack needed. Ignoring won’t notify ${name}.</p>` : ""}
       ${note ? `<p class="muted">${note}</p>` : ""}
-      ${incoming ? `<p class="muted">${name} won’t know if you ignore this. It stays pending for them.</p>` : ""}
       <div class="optrow">${incoming ? button("ignoreBacking", "Ignore") + button("acceptBacking", "Stay allied", true) : button("withdrawBacking", d.status === "accepted" ? "End agreement" : "Withdraw invite")}</div>
     </div></div>`;
   }).join("");
@@ -200,8 +199,8 @@ function backingOffer(target, partners, nm, busy) {
   if (partners.length !== 2) return "";
   const partner = partners.find(id => id !== target), me = isLive() ? LIVE.uid : "you";
   if (backingInvites().some(d => d.status === "accepted" || (d.inviter === me && d.status === "open"))) return "";
-  return `<div class="invcard"><b>Stay allied with ${nm(partner)}?</b>
-    <p class="muted">Privately tell ${nm(partner)} you plan to betray ${nm(target)}. If they accept, you stay allied when you strike. They don’t have to attack.</p>
+  return `<div class="invcard"><b>Stay allied with ${nm(partner)} when you betray ${nm(target)}?</b>
+    <p class="muted">Your invite is private. No attack needed from ${nm(partner)}.</p>
     <div class="optrow"><button class="btn small wax" data-act="backinvite" data-v="${esc(target)}" data-k="${esc(partner)}"${busy}>Invite ${nm(partner)}</button></div></div>`;
 }
 function pactHTML() {

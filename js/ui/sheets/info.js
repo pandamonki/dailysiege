@@ -417,6 +417,7 @@ const PATCHES = [
   { v: "v1.50.1 · Reckless heroes", date: "2026-12-21", size: "small",
     small: [
       "Reckless heroes now stay in the fight even below 12% health.",
+      "Shortened private betrayal invites and confirmations.",
     ] },
   { v: "v1.50 · Alliance flags", date: "2026-12-21", size: "large",
     large: [

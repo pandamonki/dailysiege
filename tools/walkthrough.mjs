@@ -619,7 +619,9 @@ for (const name of engines) {
         render(false);
       }, [target, partner]);
       const card = page.locator('#sheet .invcard:has([data-v="ignoreBacking"])');
-      if (!(await card.innerText()).includes("won’t know if you ignore")) throw new Error("missing privacy tip");
+      const [sender, victim] = await js(ids => ids.map(id => RIVALS.find(r => r.id === id).name), [partner, target]);
+      if (await card.locator("b").innerText() !== `${sender} plans to betray ${victim}. Want to join?`) throw new Error("wrong betrayal invitation");
+      if (!(await card.innerText()).includes(`Ignoring won’t notify ${sender}.`)) throw new Error("missing privacy tip");
       await tap('#sheet [data-v="ignoreBacking"]');
       if (!(await js(() => S.locked && S.liveDip[0].status === "open" && !pendingBacking().length)) || await card.count())
         throw new Error("ignoring must hide the invitation privately and keep orders sealed");
