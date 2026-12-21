@@ -93,8 +93,10 @@ for (const name of engines) {
       await tap('#sheet .pop-list [data-v="patch"]');
       const headings = await page.locator("#sheet .body > h3").allTextContents();
       const position = label => headings.findIndex(h => h.includes(label));
-      const order = ["Newer notice", "v1.46.1 · Defences, taunts and totems", "v1.46 · War profile", "v1.45.1 · Walls and traps",
-        "v1.45 · Alliance Notice Board", "v1.44.2", "v1.44.1", "v1.42.1:", "Scheduled notice", "Morning notice", "v1.42:", "Pinned notice"].map(position);
+      // Grouped releases may absorb follow-up patches. Check all current headings on either side of the dated notices.
+      const patches = await js(() => PATCHES.filter(p => p.date >= "2026-12-18").map(p => [p.date, p.v]));
+      const order = ["Newer notice", ...patches.filter(([d]) => d >= "2026-12-19").map(([, v]) => v),
+        "Scheduled notice", "Morning notice", ...patches.filter(([d]) => d === "2026-12-18").map(([, v]) => v), "Pinned notice"].map(position);
       if (order[0] !== 0 || order.some((index, i) => i > 0 && index <= order[i - 1])) throw new Error("unexpected patch positions: " + order);
       if (!headings[position("Pinned notice")].includes("📌")) throw new Error("highlighted notice lost its pin");
       if (!headings[position("Scheduled notice")].includes("19 Dec")) throw new Error("scheduled notice shows its draft date");
@@ -412,8 +414,9 @@ for (const name of engines) {
       await tap('#sheet [data-act="wswap"]');
       if (await js(() => soldierLocation("b") !== "w:0:1" || soldierLocation("c") !== "w:0:0" || formationIssue())) throw new Error("drag failed to exchange wave positions");
       await tap('#sheet [data-drag="field0"]');
-      await tap('#sheet [data-act="wguard"]');
+      await tap('#sheet [data-act="wcap"]');
       await js(() => {
+        if (captainId() !== "field0") throw new Error("the selected soldier was not promoted");
         const guardTile = [...zoneSet].find(k => !S.place[k] && myZone(...k.split(",").map(Number)) === "guard");
         if (!guardTile || moveSoldier("field0", "f:" + guardTile)) throw new Error("no legal guard tile");
         render();
@@ -422,7 +425,10 @@ for (const name of engines) {
       await tap('#sheet [data-act="wfront"]');
       if (await js(() => !sheet.front || S.place[sheet.front] || myZone(...sheet.front.split(",").map(Number)) !== "front")) throw new Error("preview did not find a free Front tile");
       await tap('#sheet [data-act="wfrontgo"]');
-      if (await js(() => guardOf() || soldierRole("field0") !== "Front")) throw new Error("former guard stayed home");
+      if (await js(() => captainId() !== "field0" || soldierZone("field0") !== "front")) throw new Error("Captain did not move to the Front");
+      await tap('#sheet [data-drag="field0"]');
+      await tap('#sheet [data-act="wuncap"]');
+      if (await js(() => captainId() || soldierRole("field0") !== "Front")) throw new Error("removing Captain changed the soldier's role");
       await js(() => { S.locked = true; render(); });
       if (await page.locator('#sheet [data-drag], #sheet [data-act="wtime"]:enabled, #sheet [data-act="wrush"]:enabled').count()) throw new Error("sealed formation is editable");
     } finally { await js(saved => { S = JSON.parse(saved); sheet = null; render(); }, before); }
@@ -829,10 +835,19 @@ for (const name of engines) {
       } finally { psel = picked; sel = null; renderPlanDock(); }
     });
   });
-  await step("watch the battle to the end", async () => { await tap('#sheet [data-act="battle"]'); await page.waitForTimeout(500); const go = page.locator('text=To battle'); if (await go.count()) await go.first().click();
-    await page.waitForFunction(() => mode === "replay" && replay && replay.res, null, { timeout: 20000 });
+  await step("watch the battle to the end", async () => {
+    await tap('#sheet [data-act="battle"]');
+    await tap("#igo");
+    for (const next of ["#rapgo", "#tvwgo"]) if (await page.locator(next).count()) await tap(next);
+    await page.waitForFunction(() => mode === "replay" && replay?.playing, null, { timeout: 20000 });
+    // The scrubber includes cinematic holds, which are absent from the simulation clock.
+    const seek = seconds => page.locator("#rscrub").evaluate((slider, t) => {
+      slider.value = String(t < 0 ? Number(slider.max) + t : t);
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    }, seconds);
+    await tap("#rplay");
+    await seek(0);
     await js(() => {
-      replay.playing = false; replay.time = 0;
       replay.res.meta.forEach((m, k) => {
         if (m.kind !== "castle") return;
         replay.sel = k; updateInspector();
@@ -840,8 +855,9 @@ for (const name of engines) {
         if (bar.firstChild.style.width !== "100%" || bar.lastChild.textContent !== hp + " / " + hp)
           throw new Error("castle did not open at full health: " + bar.lastChild.textContent);
       });
-      replay.sel = null; replay.time = 20; updateReplayUI();
+      replay.sel = null;
     });
+    await seek(20);
     if ((await page.locator("#ctrack .ct").count()) !== (await js(() => replay.res.order.length))) throw new Error("the side strip does not show every lord");
     await js(() => { const k = replay.res.meta.findIndex(m => m.kind === "champ" && m.pid !== replay.res.me); A.rfollow(String(k)); }); await page.waitForTimeout(150);
     if (!(await js(() => replay.follow != null && replay.auto && replay.res.meta[replay.follow].kind === "champ"))) throw new Error("following a hero did not work");
@@ -864,7 +880,7 @@ for (const name of engines) {
     });
     { const ly = await js(() => { const rb = document.getElementById("rbar").getBoundingClientRect(), lv = document.querySelector('#rbar [data-act="rexit"]').getBoundingClientRect(), ud = document.getElementById("ud").getBoundingClientRect(); return { rbBot: Math.round(rb.bottom), lvTop: Math.round(lv.top), lvBot: Math.round(lv.bottom), udTop: Math.round(ud.top), ok: lv.height > 10 && rb.bottom <= ud.top + 1 && lv.bottom <= ud.top + 1 && lv.top >= 0 }; });
       if (!ly.ok) throw new Error("replay controls overlap the unit panel: " + JSON.stringify(ly)); }
-    await js(() => { replay.time = Math.max(0, replay.res.duration - 2); replay.playing = true; }); // skip to the last seconds
+    await seek(-2); await tap("#rplay");
     await page.waitForFunction(() => !replay || replay.done, null, { timeout: 30000 }); });
   await step("the battle report shows every lord and opens their builds", async () => { await page.waitForTimeout(1500); for (let i = 0; i < 6; i++) { const c = page.locator('button:has-text("Continue"):visible'); if (await c.count()) { await c.first().click(); await page.waitForTimeout(600); } }
     await closeAll(); await js(() => { sheet = { type: "report" }; render(); }); if ((await page.locator("#sheet .rrow.hs").count()) < 2) throw new Error("the scoreboard has too few lords");
@@ -938,7 +954,8 @@ for (const name of engines) {
     if (!ok) throw new Error("a replay changed history or fought with new orders");
   });
   await step("an old battle uses the original map and restores the planning board on exit", async () => {
-    const ok = await js(async () => {
+    const engineId = require("../functions/lib/replay-engine.js").currentEngine().id;
+    const ok = await js(async engineId => {
       if (replay) leaveBattle();
       const planning = { size: N, castle: CASTLE.join(), placed: JSON.stringify(S.place) };
       const day = "2026-12-18", players = Object.fromEntries(["you", "a", "b", "c"].map((uid, i) =>
@@ -946,11 +963,31 @@ for (const name of engines) {
       const war = { config: { startDate: day, tz: "UTC", lockHour: 20, maxPlayers: 4 }, players, battles: {} };
       LIVE.uid = "you"; LIVE.config = war.config;
       const b = LIVE.battles[day] = fightDay(war, day, 0);
-      await watchLiveBattle(day, "results");
+      b.engineId = engineId;
+      const url = new URL("assets/replays/" + engineId + ".js", location.href).href;
+      const cache = await caches.open(ENGINE_CACHE);
+      await cache.delete(url);
+      const original = b.resultHash, report = sheet = { type: "report", id: day };
+      const notify = DS.reportMismatch, fetch = window.fetch;
+      let loads = 0, mismatches = 0;
+      DS.reportMismatch = () => mismatches++;
+      window.fetch = (...args) => { if (args[0] === url) loads++; return fetch(...args); };
+      try {
+        b.resultHash = "bad-result";
+        await watchLiveBattle(day, "reel");
+        if (replay || sheet !== report || mismatches !== 1) throw new Error("Divergent replay reached playback");
+        b.resultHash = original;
+        await watchLiveBattle(day, "results");
+        if (!replay || loads !== 1) throw new Error("A second watch must reuse the verified engine");
+      } finally {
+        DS.reportMismatch = notify;
+        window.fetch = fetch;
+        b.resultHash = original;
+      }
       const during = N === b.inputs.N && N !== planning.size && CASTLE.join() === b.inputs.plans.find(p => p.pid === LIVE.uid).castle.join();
       leaveBattle();
       return during && N === planning.size && CASTLE.join() === planning.castle && JSON.stringify(S.place) === planning.placed;
-    });
+    }, engineId);
     if (!ok) throw new Error("watching the battle used the wrong map or changed orders");
   });
   await step("Shaman totems can be inspected separately in a replay, even after rewinding", async () => {

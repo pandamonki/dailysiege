@@ -986,3 +986,41 @@ test("regression #31 (v1.48): Captain slot grants +30% HP/ATK and equips one ite
   assert.equal(ramA.captain, false, "siege engines must not receive captain status");
   assert.equal(ramA.maxhp, ramB.maxhp, "siege engines must not receive captain HP bonus");
 });
+
+test("a saved engine reproduces the server's result after the current rules change", async () => {
+  const { currentEngine, replayEngine } = require("../functions/lib/replay-engine.js");
+  const { replayArchive } = await import("../tools/replay-archive.mjs");
+  const archive = [...replayArchive()];
+  assert.equal(new Set(archive.map(a => a.id)).size, archive.length, "no duplicate workers");
+  const original = currentEngine();
+  assert.equal(archive[0].id, original.id);
+  const changed = replayEngine([original.source, "UNITS.footman.hp = 1;"]);
+  assert.notEqual(original.id, changed.id);
+
+  const day = "2026-12-20", players = Object.fromEntries(["a", "b", "c", "d"].map((uid, i) =>
+    [uid, { fromWeek: day, joinedAt: i + 1, bot: true, state: { week: day, cls: "warrior" } }]));
+  const b = worldSim.get("fightDay")({ config: { startDate: day, tz: "UTC", lockHour: 20, maxPlayers: 4 }, players, battles: {} }, day, 0);
+  const replayWith = source => {
+    let result;
+    const worker = vm.createContext({ self: { postMessage(data) { result = structuredClone(data); } } });
+    vm.runInContext(source, worker);
+    const saved = structuredClone(b.inputs);
+    saved.plans.feuds = saved.feuds;
+    saved.plans.mercs = b.mercs;
+    worker.self.onmessage({ data: { day, saved, fast: false } });
+    return result;
+  };
+  assert.notEqual(replayWith(changed.source).hash, b.resultHash);
+  const match = replayWith(original.source);
+  assert.equal(match.hash, b.resultHash);
+  assert.ok(match.res.frames.length > 1);
+  assert.equal(match.res.results[0].pid, b.results[0].pid);
+  // Production builds and full checkouts also contain the pre-snapshot Day 4 recovery.
+  if (archive.length > 1) {
+    const { run } = loadClientHarness(["js/net/replay-engine.js"]);
+    const id = run('RECOVERED_ENGINES["7dab0beaeb44985c"]');
+    const recovered = archive.find(a => a.id === id);
+    assert.ok(recovered, "the verified recovery points at a deployable engine");
+    assert.equal(vm.runInNewContext(recovered.source + "\nUNITS.ram.hp", { self: {} }), 750);
+  }
+});

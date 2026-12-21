@@ -414,6 +414,11 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.48.1 · Battle replays", date: "2026-12-21", size: "small",
+    small: [
+      "New battles with friends keep their original rules for Watch and Highlights, even after a balance update.",
+      "If a replay doesn’t match the official result, the game shows a message and skips playback. Scores stay the same.",
+    ] },
   { v: "v1.48 · Captain Slot & Spirit Wolves", date: "2026-12-21", size: "large",
     sections: [
       ["Deploy & Captain", [

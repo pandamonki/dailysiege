@@ -10,7 +10,7 @@ Daily Siege is a zero-transpile, classic-script browser game paired with a Node-
 - **Two game modes:**
   - **Practice mode:** Local single-player 7-day sandbox against bots, stored in `localStorage` under `lastbanner.v4` (`js/core/state.js`, `js/core/practice.js`).
   - **Friends mode:** Online 7-day asynchronous wars up to `MAX_LORDS` (12) seats, using Firebase Auth, Firestore, Cloud Functions, and Web Push (`js/net/backend-firebase.js`, `functions/`).
-- **Single battle engine:** Both phones (replays and practice battles) and Cloud Functions (official daily battle resolution) execute the exact same `js/config/`, `js/core/`, `js/sim/`, and `js/net/world.js` scripts.
+- **Shared battle engine:** Cloud Functions and practice battles run the shared simulation scripts. Friends-war replays load the copy the server used to score the battle.
 
 ## 2. Directory & Layer Map
 
@@ -45,7 +45,7 @@ Daily Siege is a zero-transpile, classic-script browser game paired with a Node-
 
 ### Shared VM Execution (`functions/lib/game.js` & `tools/load-sim.mjs`)
 Because the game uses classic scripts without ES module exports, both Node tests and Cloud Functions load the exact script list in `index.html` order inside an isolated `node:vm` context:
-- `SIM_FILES` (19 files): `js/config/` (`classes`, `units`, `mercs`, `orders`, `items`, `balance`, `spells`, `trees`, `seats`, `contracts`) → `js/core/` (`util`, `detmath`, `layout`, `player`) → `js/sim/` (`bots`, `alliances`, `heroTrees`, `battle`, `hash`).
+- `SIM_FILES` (20 files): `js/config/` (`classes`, `units`, `mercs`, `orders`, `items`, `balance`, `spells`, `trees`, `seats`, `contracts`, `bets`) → `js/core/` (`util`, `detmath`, `layout`, `player`) → `js/sim/` (`bots`, `alliances`, `heroTrees`, `battle`, `hash`).
 - `WORLD_FILES` (2 files): `js/net/clock.js`, `js/net/world.js`.
 - `loadGame(files, { strict: true })` replaces `Math.random`, `Date.now`, and `Date` with throwing proxies so tests prove the sim never touches non-deterministic APIs.
 
@@ -58,6 +58,25 @@ Every function in `js/net/world.js` takes a plain `W = { config, players, battle
   - **Client (`fast: false`):** Records unit/castle positions every `FRAME_DT` (0.2s), events, combat logs, and highlights for playback.
 - `battleHash(res)` hashes `battleOutcome(res)` with `stableStringify` + `hashString` (two 32-bit FNV/cyrb mixes → 16-char hex). Fast and full runs must yield the exact same `battleHash`.
 - `replayHash(res)` hashes `frames`, `events`, `logs`, `hl`, `wallMeta`, and `traps` to catch visual/replay drift.
+
+### Replay snapshots
+
+The resolver saves `engineId` beside `resultHash` on each battle, including missed days fought later.
+`functions/lib/replay-engine.js` computes this ID from the simulation and world scripts in
+`engine-files.json` order plus the replay worker entry point. Keep the script separator and line-ending
+normalization stable. The executable contains no orders, battle results or account data.
+
+A Hosting deploy replaces the previous file tree. `tools/replay-archive.mjs` reads each relevant
+mainline revision using its own file list and worker, and emits one `assets/replays/<sha256>.js` per
+distinct engine. Production builds require full Git history. Shallow checkouts only build the current
+worker. The original Day 4 engine was recovered from commit `484cc99` and linked by the verified result
+fingerprint, leaving the battle document untouched.
+
+Workers stay out of the app's prefetch list. `js/net/replay-engine.js` checks the downloaded or cached
+bytes against the requested ID before launching the worker. It uses the archived seed function and
+checks the combat outcome before contract points or wager proceeds are added. Unpinned results without
+a known recovery can play only if the installed engine matches the saved outcome. A failed download or
+mismatch leaves the saved report available.
 
 ### Determinism Guardrails
 - `test/sim.test.mjs` enforces that `js/sim/`, `js/config/`, and `js/core/util.js` never reference DOM/storage/timers/network/`Math.random`/`Date`, that all sim-reachable files avoid engine-dependent `Math.*` functions (`sin`, `cos`, `tan`, `atan`, `atan2`, `exp`, `log`, `pow`, `hypot`, `cbrt`, `**`, `.toLocale*`, `localeCompare`, `Intl`), and that `js/sim/battle.js` never references page globals (`CENTRE`, `DAY`, `CASTLE`, `zoneSet`, `RIVALS`, `LIVE`).
@@ -116,7 +135,7 @@ Global options: `region: "australia-southeast1"` (Sydney, required for Cloud Sch
 ### Adding a new classic JS file
 1. Create the file under `js/...` with declarations only (no top-level side effects; startup lives in `js/main.js`).
 2. Add `<script src="..."></script>` in dependency order to `index.html`.
-3. If the simulation or `world.js` depends on it, also add it to `SIM_FILES` or `WORLD_FILES` in `functions/lib/game.js` and to `selftest.html` in the same relative order, then run `npm run functions:sync` before emulator tests or deploys.
+3. If the simulation or `world.js` depends on it, also add it to `SIM_FILES` or `WORLD_FILES` in `functions/lib/engine-files.json`. Include simulation scripts in `selftest.html` in the same relative order. Run `npm run functions:sync` before emulator tests or deploys.
 4. Run `npm test` (verifies `syntax.test.mjs` and `index.html` / `selftest.html` order sync).
 
 ### Changing battle rules, hero trees, items, units, or bots
