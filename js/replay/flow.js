@@ -19,7 +19,7 @@ function santaHasRapierNow() {
     const ck = liveClock();
     return wSantaHasRapier(LIVE, ck.week, ck.planDay);
   }
-  return !(typeof S !== "undefined" && S && S.santaRapier === false);
+  return !!(typeof S !== "undefined" && S && S.santaRapier);
 }
 function introData(plans, persist, bets, names, final, santaRapier) {
   const fin2 = !!final && plans.some(p => p.finV2); if (fin2) final = false; // finV2: day 7 pacts hold until one alliance is left
@@ -318,7 +318,7 @@ function pracPactAge() {
 function practiceInputs() {
   const persist = (S.pairs || []).slice(), board = practiceBoard(), plans = buildPlans();
   const opts = { N, finalDay: DAY === 7, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true,
-    balV4: true, suddenV1: true, treesV1: true, heroV3: heroV3Now(), santa: SANTA_BOSS, santaRapier: S?.santaRapier !== false, dayNo: DAY,
+    balV4: true, suddenV1: true, treesV1: true, heroV3: heroV3Now(), santa: SANTA_BOSS, santaRapier: !!(S && S.santaRapier), dayNo: DAY,
     ranks: rankMap(board, plans.map(p => p.pid)), twist: pracTwist(), pactAge: pracPactAge() };
   const yesterday = S.pHist && S.pHist["day" + (DAY - 1)];
   return JSON.parse(JSON.stringify({ plans, board, opts, seed: 7919 * DAY + 101, persist,

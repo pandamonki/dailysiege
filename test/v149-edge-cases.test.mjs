@@ -331,12 +331,12 @@ test("towers prioritize their intended weakness targets first and Sniper Tower h
   assert.equal(res.snipeHitBowFirst, true, "Sniper Tower targets light-armour Bowman at long range before closer heavy Knight");
 });
 
-test("Santa wields a Divine Rapier (+100 ATK), drops it on death, and appears on the Rapier intro list", () => {
+test("Santa starts without a Rapier, claims abandoned Rapiers at battle end, and wields/drops one (+100 ATK) when holding it", () => {
   const res = combatFixture(`
     a.level = 25; a.cls = "warrior"; a.items = ["daedalus", "vanguard", "fang"];
     a.pieces = [champ(8, 6)];
     b.castle = [8, 14]; b.pieces = [champ(8, 13)];
-    const x = runBattle(JSON.parse(JSON.stringify([a, b])), 42, { N: L.N, heroV3: true, santa: true, dayNo: 5, fast: false });
+    const x = runBattle(JSON.parse(JSON.stringify([a, b])), 42, { N: L.N, heroV3: true, santa: true, santaRapier: true, dayNo: 5, fast: false });
     const santaMeta = x.meta.find(m => m.kind === "boss" && m.key === "santa");
     const dropEv = x.events.find(e => e.ty === "rapier" && e.from === "neutral");
     const santaDealt = x.tel.ents.find(e => e.key === "santa")?.dealt || 0;
@@ -347,28 +347,28 @@ test("Santa wields a Divine Rapier (+100 ATK), drops it on death, and appears on
       santaDealt,
       rapiers: x.rapiers,
     };`);
-  assert.deepEqual(res.santaItems, ["rapier"], "Santa carries Divine Rapier in battle meta");
+  assert.deepEqual(res.santaItems, ["rapier"], "Santa carries Divine Rapier in battle meta when santaRapier=true");
   assert.equal(res.santaHasRapierFlagAtStart, true, "Santa has Rapier beam/icon flag (256) at start");
   assert.equal(res.dropped, true, "Santa drops Divine Rapier on death");
   assert.ok(res.santaDealt >= 100 || res.dropped, "Santa deals Rapier-boosted damage");
   assert.ok(res.rapiers.some(r => r.from === "neutral" && r.to === "a"), "hero who slays Santa and picks up his Rapier receives it");
 
-  // If Santa lost his Rapier earlier (santaRapier: false), he spawns without one, and claims an unclaimed dropped Rapier at battle end
+  // By default (santaRapier omitted/false), Santa spawns without one, and claims an abandoned dropped Rapier at battle end
   const recover = combatFixture(`
     a.cls = "mage"; a.level = 1; a.items = ["rapier"]; a.pieces = [champ(8, 2)]; a.targets = ["b"];
     b.cls = "rogue"; b.level = 25; b.items = ["rapier", "daedalus"]; b.pieces = [champ(8, 3)]; b.targets = ["a"];
-    const x = runBattle(JSON.parse(JSON.stringify([a, b])), 42, { N: L.N, heroV3: true, santa: true, santaRapier: false, dayNo: 5, fast: false });
+    const x = runBattle(JSON.parse(JSON.stringify([a, b])), 42, { N: L.N, heroV3: true, santa: true, dayNo: 5, fast: false });
     const santaMeta = x.meta.find(m => m.kind === "boss" && m.key === "santa");
     return { santaItems: santaMeta?.items || [], rapiers: x.rapiers };`);
-  assert.deepEqual(recover.santaItems, [], "Santa spawns without Rapier when santaRapier=false");
-  assert.ok(recover.rapiers.some(r => r.from === "a" && r.to === "neutral"), "Santa claims an unclaimed dropped Rapier at battle end");
+  assert.deepEqual(recover.santaItems, [], "Santa spawns without Rapier by default");
+  assert.ok(recover.rapiers.some(r => r.from === "a" && r.to === "neutral"), "Santa claims an abandoned dropped Rapier at battle end");
 
-  // World-level tracking across days: starts true -> lost when taken by a player -> recovered when claimed at battle end
+  // World-level tracking across days: starts false -> true when claiming an abandoned drop -> false when taken by a player
   const worldRes = loadClientHarness(["js/net/world.js"]).run(`(() => {
     const W = {
       battles: {
-        "2026-12-21": { week: "2026-12-21", rapiers: [{ from: "neutral", to: "p1" }] },
-        "2026-12-22": { week: "2026-12-21", rapiers: [{ from: "p2", to: "neutral" }] },
+        "2026-12-21": { week: "2026-12-21", rapiers: [{ from: "p2", to: "neutral" }] },
+        "2026-12-22": { week: "2026-12-21", rapiers: [{ from: "neutral", to: "p1" }] },
       },
     };
     return {
@@ -377,7 +377,7 @@ test("Santa wields a Divine Rapier (+100 ATK), drops it on death, and appears on
       day3: wSantaHasRapier(W, "2026-12-21", "2026-12-23"),
     };
   })()`);
-  assert.equal(worldRes.day1, true, "Santa starts the war holding a Divine Rapier");
-  assert.equal(worldRes.day2, false, "Santa no longer holds a Rapier after a player claims his");
-  assert.equal(worldRes.day3, true, "Santa holds a Rapier again after claiming an unclaimed drop");
+  assert.equal(worldRes.day1, false, "Santa starts the war without a Divine Rapier");
+  assert.equal(worldRes.day2, true, "Santa holds a Rapier after claiming an abandoned drop");
+  assert.equal(worldRes.day3, false, "Santa no longer holds a Rapier after a player takes his");
 });

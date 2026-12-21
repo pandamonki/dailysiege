@@ -424,7 +424,7 @@ const PATCHES = [
         "Castles now scale to 500 / 750 / 1,000 base HP by tier. All placeable towers got 2x damage, +1.5 range (Sniper Tower 4.5 range), +100% HP, and counter-priority targeting; castle towers got 2x damage and +1.5 range; walls got +100% HP; traps deal 2x damage.",
         "Increased HP for Battle Mage (+50%), Dwarven Sniper (+60%), Cleric (+50%), Raider (+60%), and Knight (+50%), increased ranged soldier range by +0.5 tiles, increased Archer hero range by +0.75 tiles, and raised Fortified damage for Hero (100%), Magic (80%), Blade (70%), and Precision (60%).",
         "Passing armies not on each other's initial target lists now ignore each other until primary targets are destroyed, unless attacking allies or one attacks the other to grow into a fight.",
-        "Santa on the Hill now wields a Divine Rapier (+100 ATK), appears on the pre-battle Divine Rapier screen, and drops his Rapier on death for any hero to seize. If Santa loses his Rapier, he reclaims one if any dropped Rapier is left unclaimed at battle end.",
+        "Santa on the Hill now claims an abandoned Divine Rapier if any dropped Rapier is left unclaimed at battle end. While wielding one, Santa gains +100 ATK, appears on the pre-battle Divine Rapier screen, and drops it on death for any hero to seize.",
         "Fixed a Divine Rapier bug where Santa could drop a Rapier as a gift item or a hero who died while holding a dropped Rapier could still receive it.",
       ]],
       ["Betrayal, flags & planning UI", [

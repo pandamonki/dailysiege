@@ -248,7 +248,7 @@ function buildBattleInputs(W, dayKey, opts = {}) {
   return { N: L.N, plans, pairs, transfers, final, mercs, feuds: plans.feuds, pactAge, week, dayNo, lords: roster.length, ranks: rkm, twist, offers, picks, santaRapier };
 }
 function wSantaHasRapier(W, week, dayKey) {
-  let has = true;
+  let has = false;
   Object.keys((W && W.battles) || {}).sort().forEach(k => {
     if (k >= dayKey) return;
     const b = W.battles[k];

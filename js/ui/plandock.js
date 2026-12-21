@@ -69,7 +69,7 @@ function planSrc(p) {
   }
   if (p.t === "santa") {
     const d = curDayNo(), hp = 600 + 210 * d, atk = 16 + 8 * d, gold = 60 + 30 * d, tier = d <= 2 ? 1 : d <= 5 ? 2 : 3;
-    const hasRap = typeof santaHasRapierNow === "function" ? santaHasRapierNow() : true;
+    const hasRap = typeof santaHasRapierNow === "function" ? santaHasRapierNow() : false;
     const sp = (ic, v) => `<span>${ic} <b>${v}</b></span>`;
     return { thing: true, stats: { bar: hp, html: sp("⚔", hasRap ? `${atk}+100` : atk) + sp("🪙", `+${gold}g`) + sp("🎁", `Tier ${tier} item`) }, title: "Santa on the Hill", role: `Day ${d} Neutral Boss${hasRap ? " · Divine Rapier" : ""}`, color: "#d62828", img: typeof spriteURL === "function" ? spriteURL("santa", "#d62828") : "", note: hasRap ? "Wields a Divine Rapier (+100 ATK) that drops on death! Slay Santa on the central hill to claim his gold bounty, a random item, and a chance to seize his Rapier." : "Slay Santa on the central hill to claim his gold bounty and a random item. If a Divine Rapier is left unclaimed at battle end, Santa will claim it for tomorrow." };
   }
