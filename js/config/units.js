@@ -113,7 +113,7 @@ Object.assign(UNIT_SIM, {
   towerB: { range: 3.3, as: 2.0, spd: 0, armor: .3, shot: "#ff9a4a", splash: .7 },
   towerM: { range: 3.5, as: 1.5, spd: 0, armor: .25, shot: "#c89aff" },
   towerF: { range: 3.5, as: 1.3, spd: 0, armor: .25, shot: "#ff6a2a", vsEngine: 4 },
-  towerS: { range: 5.0, as: 3.0, spd: 0, armor: .25, shot: "#ffe08a" },
+  towerS: { range: 4.5, as: 3.0, spd: 0, armor: .25, shot: "#ffe08a" },
 });
 Object.assign(UNIT_TYPES, { tower2: ["pierce", "heavy"], towerA: ["pierce", "heavy"], towerB: ["pure", "heavy"], towerM: ["magic", "heavy"], towerS: ["precision", "heavy"], towerF: ["pierce", "heavy"] });
 Object.assign(UNIT_TIER, { tower2: 1, towerA: 1, towerB: 1, towerM: 1, towerS: 1, towerF: 1 });

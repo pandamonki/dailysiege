@@ -421,7 +421,7 @@ const PATCHES = [
         "Replaced sealed-price bidding with ascending proxy bidding: reserve your max bid upfront, watch bidders drop out in passes, and pay only 25g above the second-highest bid (or the minimum if uncontested) with the rest returned. Equal max bids go to the highest-ranked lord.",
       ]],
       ["Combat, towers, castles & soldiers", [
-        "Castles now scale to 500 / 750 / 1,000 base HP by tier. All placeable towers got +150% damage, +1.5 range (Sniper Tower 5.0 range), +100% HP, and counter-priority targeting; castle towers got +150% damage and +1.5 range; walls got +100% HP; traps deal 2x damage.",
+        "Castles now scale to 500 / 750 / 1,000 base HP by tier. All placeable towers got +150% damage, +1.5 range (Sniper Tower 4.5 range), +100% HP, and counter-priority targeting; castle towers got +150% damage and +1.5 range; walls got +100% HP; traps deal 2x damage.",
         "Increased HP for Battle Mage (+50%), Dwarven Sniper (+60%), Cleric (+50%), Raider (+60%), and Knight (+50%), increased ranged soldier range by +0.5 tiles, and increased Archer hero range by +0.75 tiles.",
         "Passing armies not on each other's initial target lists now ignore each other until primary targets are destroyed, unless attacking allies or one attacks the other to grow into a fight.",
         "Fixed a Divine Rapier bug where Santa could drop a Rapier or a hero who died while holding a dropped Rapier could still receive it.",

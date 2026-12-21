@@ -27,8 +27,8 @@ function mercRoster(dayNo, cool) {
 }
 const MERC_UNITS = {
   trollw:  [{ name: "Troll Warlord", hp: 1200, atk: 38 }, { range: 1.2, as: 1.1, spd: 1.4, armor: .15, regen: 6 }, ["blade", "heavy"], [.5, 5]],
-  orc:     [{ name: "Orc Berserker", hp: 305, atk: 30 }, { range: 1.1, as: .9, spd: 2.1, armor: .05 }, ["blade", "medium"], [.36, 2.4]],
-  centaur: [{ name: "Centaur Archer", hp: 310, atk: 26 }, { range: 2.5, as: 1.1, spd: 2.2, armor: 0, shot: "#f1e6c0" }, ["pierce", "light"], [.34, 2.4]],
+  orc:     [{ name: "Orc Berserker", hp: 550, atk: 30 }, { range: 1.1, as: .9, spd: 2.1, armor: .05 }, ["blade", "medium"], [.36, 2.4]],
+  centaur: [{ name: "Centaur Archer", hp: 450, atk: 26 }, { range: 2.5, as: 1.1, spd: 2.2, armor: 0, shot: "#f1e6c0" }, ["pierce", "light"], [.34, 2.4]],
   delf:    [{ name: "Dark Elf Assassin", hp: 280, atk: 40 }, { range: 1.1, as: .7, spd: 2.6, armor: 0, hunter: 1 }, ["blade", "light"], [.3, 1.6]],
   ogre:    [{ name: "Ogre Breaker", hp: 950, atk: 110 }, { range: 1.2, as: 1.4, spd: .9, armor: .1, rammer: 1 }, ["siege", "heavy"], [.52, 5.5]],
   necro:   [{ name: "Necromancer", hp: 280, atk: 20 }, { range: 2.3, as: 1.3, spd: 1.3, armor: 0, shot: "#7fe08a", lifesteal: .3 }, ["magic", "light"], [.3, 1.4]],

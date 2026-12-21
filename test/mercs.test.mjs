@@ -61,8 +61,8 @@ test("proxy bidding caps winning price at winner's max bid and settles ties at t
 
 test("mercenary HP is balanced across single and multi-unit bands and min prices are reduced to 25%", () => {
   assert.equal(sim.run(`UNITS.trollw.hp`), 1200);
-  assert.equal(sim.run(`UNITS.orc.hp`), 305);
-  assert.equal(sim.run(`UNITS.centaur.hp`), 310);
+  assert.equal(sim.run(`UNITS.orc.hp`), 550);
+  assert.equal(sim.run(`UNITS.centaur.hp`), 450);
   assert.equal(sim.run(`UNITS.delf.hp`), 280);
   assert.equal(sim.run(`UNITS.ogre2.hp`), 900);
   assert.equal(sim.run(`UNITS.necro2.hp`), 440);

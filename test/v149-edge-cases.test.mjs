@@ -310,7 +310,7 @@ test("UI edge/negative: crestSVG handles null/array/unknown inputs, Armoury show
   assert.equal(out.rivalWallNoSell, true, "rival walls never expose a Sell action");
 });
 
-test("towers prioritize their intended weakness targets first and Sniper Tower has 5.0 range", () => {
+test("towers prioritize their intended weakness targets first and Sniper Tower has 4.5 range", () => {
   const res = combatFixture(`
     // Fire Tower with closer Footman (1 tile away) and farther Ram (2.5 tiles away) -> shoots Ram first!
     a.pieces = [{ kind: "trap", type: "tower", tk: "towerF", r: 8, c: 8 }];
@@ -319,14 +319,14 @@ test("towers prioritize their intended weakness targets first and Sniper Tower h
     const ramIdx = fire.meta.findIndex(m => m.key === "ram"), fmIdx = fire.meta.findIndex(m => m.key === "footman");
     const fireHitRamFirst = fire.frames[1].d[ramIdx * 4 + 2] < fire.meta[ramIdx].maxhp && fire.frames[1].d[fmIdx * 4 + 2] === fire.meta[fmIdx].maxhp;
 
-    // Sniper Tower (5.0 range) with closer Knight (heavy, 0.5x) and farther Bowman (light, 1.5x) at 4.2 tiles -> shoots Bowman first!
+    // Sniper Tower (4.5 range) with closer Knight (heavy, 0.5x) and farther Bowman (light, 1.5x) at 4.0 tiles -> shoots Bowman first!
     a.pieces = [{ kind: "trap", type: "tower", tk: "towerS", r: 8, c: 6 }];
     b.pieces = [unit("knight", 8, 7), unit("bowman", 8, 10)];
     const snipe = fight([a, b], { duel: {} });
     const bowIdx = snipe.meta.findIndex(m => m.key === "bowman"), knIdx = snipe.meta.findIndex(m => m.key === "knight");
     const snipeHitBowFirst = snipe.frames[1].d[bowIdx * 4 + 2] < snipe.meta[bowIdx].maxhp && snipe.frames[1].d[knIdx * 4 + 2] === snipe.meta[knIdx].maxhp;
     return { fireHitRamFirst, snipeHitBowFirst, sniperRange: UNIT_SIM.towerS.range };`);
-  assert.equal(res.sniperRange, 5.0, "Sniper Tower has 5.0 tile range");
+  assert.equal(res.sniperRange, 4.5, "Sniper Tower has 4.5 tile range");
   assert.equal(res.fireHitRamFirst, true, "Fire Tower targets siege engine before closer Footman");
   assert.equal(res.snipeHitBowFirst, true, "Sniper Tower targets light-armour Bowman at long range before closer heavy Knight");
 });
