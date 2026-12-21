@@ -69,8 +69,11 @@ normalization stable. The executable contains no orders, battle results or accou
 A Hosting deploy replaces the previous file tree. `tools/replay-archive.mjs` reads each relevant
 mainline revision using its own file list and worker, and emits one `assets/replays/<sha256>.js` per
 distinct engine. Production builds require full Git history. Shallow checkouts only build the current
-worker. The original Day 4 engine was recovered from commit `484cc99` and linked by the verified result
-fingerprint, leaving the battle document untouched.
+worker. Four battles fought before snapshots have been linked to their engines by the saved outcome
+fingerprints. Day 1's official result includes the sudden-death placement correction in `2edc388`.
+Days 2 through 4 use `1208442`, `9f76787` and `484cc99`. For the first three engines, the archive
+builder records maximum HP changes alongside frames so the inspector can rewind health bars. This
+leaves combat and the stored battle documents unchanged.
 
 Workers stay out of the app's prefetch list. `js/net/replay-engine.js` checks the downloaded or cached
 bytes against the requested ID before launching the worker. It uses the archived seed function and

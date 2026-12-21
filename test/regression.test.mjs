@@ -1024,3 +1024,39 @@ test("a saved engine reproduces the server's result after the current rules chan
     assert.equal(vm.runInNewContext(recovered.source + "\nUNITS.ram.hp", { self: {} }), 750);
   }
 });
+
+test("recovered battles reproduce the original scores and health bars after rewinding", async t => {
+  const { replayArchive } = await import("../tools/replay-archive.mjs");
+  const archive = new Map(Array.from(replayArchive(), a => [a.id, a.source]));
+  if (archive.size === 1) return t.skip("Replay recovery requires a full Git checkout");
+  const { run } = loadClientHarness(["js/net/replay-engine.js", "js/replay/inspector.js"]);
+  const engines = run("RECOVERED_ENGINES"), maxHp = run("replayMaxHp");
+  const week = "2026-12-17";
+  // The recovered results select the workers. Expected scores are hashes of
+  // synthetic four-lord battles run on the original, unmodified server scripts.
+  for (const [day, resultHash, expected] of [
+    ["2026-12-17", "e453bc2a92bd8004", "25b2bd487d41ad83"],
+    ["2026-12-18", "ae3c773b67b77464", "4dbbba1e3786066c"],
+    ["2026-12-19", "904ac770f720c9ef", "721273322e44eab8"],
+  ]) {
+    const id = engines[resultHash];
+    assert.ok(archive.has(id), "missing recovered engine for " + day);
+    let replay;
+    const worker = vm.createContext({ self: { postMessage(data) { replay = structuredClone(data); } } });
+    vm.runInContext(archive.get(id), worker);
+    const players = Object.fromEntries(Array.from({ length: 4 }, (_, i) =>
+      ["lord" + i, { fromWeek: week, joinedAt: i + 1, bot: true, state: { week, cls: "warrior" } }]));
+    const b = worker.fightDay({ config: { startDate: week, tz: "UTC", lockHour: 20, maxPlayers: 4 }, players, battles: {} }, day, 0);
+    assert.equal(b.resultHash, expected, day);
+    const saved = structuredClone(b.inputs);
+    saved.plans.feuds = saved.feuds;
+    saved.plans.mercs = b.mercs;
+    worker.self.onmessage({ data: { day, saved, fast: false } });
+    assert.equal(replay.hash, b.resultHash, day);
+    const { frames, meta } = replay.res;
+    assert.ok(meta.every(m => maxHp(m, frames.at(-1)) > 0));
+    const hero = meta.find(m => m.kind === "champ" && m.maxhp > m.maxhp0);
+    assert.equal(maxHp(hero, frames.at(-1)), Math.round(hero.maxhp));
+    assert.equal(maxHp(hero, frames[0]), Math.round(hero.maxhp0));
+  }
+});

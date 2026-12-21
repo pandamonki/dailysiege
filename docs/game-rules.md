@@ -506,7 +506,8 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - **Watch and Highlights** rebuild the battle on your device from the original orders and battlefield.
   Each new friends-war battle saves a short reference to the exact battle engine the server used.
   Battles across all wars share one copy of each engine. Your device loads it when needed and can reuse
-  its cached copy, including when you watch the previous war.
+  its cached copy, including when you watch the previous war. The first four battles of the war that
+  began on 17 December 2026 also have verified snapshots, including Day 1’s corrected sudden-death places.
 - The game can prepare a replay while you read the report. If it is still loading when you tap Watch
   or Highlights, you'll see “Preparing the battle…”. Before playback, the game checks the outcome against
   the server's saved result. If it can't load the engine or verify the outcome, it shows a message and
