@@ -5,7 +5,7 @@
 const RELEASES = [
   { id: "1.49", size: "large", title: "Proxy Mercenary Auctions, Stronger Defences & Alliance Flags", sub: "Ascending proxy bidding, major tower/castle/soldier buffs, passing-army aggro, and alliance flags", items: [
     ["Proxy mercenary auctions", "Mercenary min prices are cut to 25% and all mercs gain +300 HP. Set your max bid upfront; the ascending auction only charges 25g above the next highest bidder (or min if uncontested) and returns the rest."],
-    ["Stronger castles, towers, walls & soldiers", "Castles now scale to 500 / 1,000 / 1,500 HP, towers get 2x damage, +1.5 range, and +100% HP, traps deal 2x damage, walls have +100% HP, and soldiers get major HP and ranged reach buffs."],
+    ["Stronger castles, towers, walls & soldiers", "Castles now scale to 500 / 750 / 1,000 HP, towers get major damage/HP/range buffs (Sniper Tower 5.0 range) and smart counter-targeting, traps deal 2x damage, walls have +100% HP, and soldiers plus Archer hero gain HP and range."],
     ["Smart passing aggro & delayed betrayal", "Passing armies ignore each other unless targeted, attacking allies, or provoked into a fight. Betrayals now initiate 10–15s into battle, with default-zoom betrayal cam and a 2-second scene beat."],
     ["Alliance flags & planning clarity", "Coloured animal alliance flags replace crests on castles and territory boundaries, yellow wave bars show in planning, walls are selectable, and Castle Bastions/Arrow Slits are clearly labelled."],
   ] },

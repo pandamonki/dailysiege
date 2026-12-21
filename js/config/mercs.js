@@ -27,16 +27,16 @@ function mercRoster(dayNo, cool) {
 }
 const MERC_UNITS = {
   trollw:  [{ name: "Troll Warlord", hp: 1200, atk: 38 }, { range: 1.2, as: 1.1, spd: 1.4, armor: .15, regen: 6 }, ["blade", "heavy"], [.5, 5]],
-  orc:     [{ name: "Orc Berserker", hp: 530, atk: 30 }, { range: 1.1, as: .9, spd: 2.1, armor: .05 }, ["blade", "medium"], [.36, 2.4]],
-  centaur: [{ name: "Centaur Archer", hp: 510, atk: 26 }, { range: 2.5, as: 1.1, spd: 2.2, armor: 0, shot: "#f1e6c0" }, ["pierce", "light"], [.34, 2.4]],
-  delf:    [{ name: "Dark Elf Assassin", hp: 430, atk: 40 }, { range: 1.1, as: .7, spd: 2.6, armor: 0, hunter: 1 }, ["blade", "light"], [.3, 1.6]],
+  orc:     [{ name: "Orc Berserker", hp: 305, atk: 30 }, { range: 1.1, as: .9, spd: 2.1, armor: .05 }, ["blade", "medium"], [.36, 2.4]],
+  centaur: [{ name: "Centaur Archer", hp: 310, atk: 26 }, { range: 2.5, as: 1.1, spd: 2.2, armor: 0, shot: "#f1e6c0" }, ["pierce", "light"], [.34, 2.4]],
+  delf:    [{ name: "Dark Elf Assassin", hp: 280, atk: 40 }, { range: 1.1, as: .7, spd: 2.6, armor: 0, hunter: 1 }, ["blade", "light"], [.3, 1.6]],
   ogre:    [{ name: "Ogre Breaker", hp: 950, atk: 110 }, { range: 1.2, as: 1.4, spd: .9, armor: .1, rammer: 1 }, ["siege", "heavy"], [.52, 5.5]],
-  necro:   [{ name: "Necromancer", hp: 460, atk: 20 }, { range: 2.3, as: 1.3, spd: 1.3, armor: 0, shot: "#7fe08a", lifesteal: .3 }, ["magic", "light"], [.3, 1.4]],
-  skel:    [{ name: "Skeleton Guard", hp: 360, atk: 11 }, { range: 1.1, as: .9, spd: 1.7, armor: 0 }, ["blade", "light"], [.28, 1.2]],
+  necro:   [{ name: "Necromancer", hp: 280, atk: 20 }, { range: 2.3, as: 1.3, spd: 1.3, armor: 0, shot: "#7fe08a", lifesteal: .3 }, ["magic", "light"], [.3, 1.4]],
+  skel:    [{ name: "Skeleton Guard", hp: 110, atk: 11 }, { range: 1.1, as: .9, spd: 1.7, armor: 0 }, ["blade", "light"], [.28, 1.2]],
   // from MERC_V2_FROM (units1 holds the group as it was before): a tougher Bone Crew and a softer Ogre, so no single group decides a battle
   ogre2:   [{ name: "Ogre Breaker", hp: 900, atk: 80 }, { range: 1.2, as: 1.4, spd: .9, armor: .1, rammer: 1 }, ["siege", "heavy"], [.52, 5.5]],
-  necro2:  [{ name: "Necromancer", hp: 620, atk: 30 }, { range: 2.3, as: 1.3, spd: 1.3, armor: 0, shot: "#7fe08a", lifesteal: .3 }, ["magic", "light"], [.3, 1.4]],
-  skel2:   [{ name: "Skeleton Guard", hp: 470, atk: 18 }, { range: 1.1, as: .9, spd: 1.7, armor: .1 }, ["blade", "light"], [.28, 1.2]],
+  necro2:  [{ name: "Necromancer", hp: 440, atk: 30 }, { range: 2.3, as: 1.3, spd: 1.3, armor: 0, shot: "#7fe08a", lifesteal: .3 }, ["magic", "light"], [.3, 1.4]],
+  skel2:   [{ name: "Skeleton Guard", hp: 220, atk: 18 }, { range: 1.1, as: .9, spd: 1.7, armor: .1 }, ["blade", "light"], [.28, 1.2]],
 };
 Object.entries(MERC_UNITS).forEach(([k, [u, s, ty, body]]) => { UNITS[k] = Object.assign({ cost: 0, merc: true, note: "" }, u); UNIT_SIM[k] = s; UNIT_TYPES[k] = ty; BODY[k] = body; });
 // 0 when the group is free to hire on this day, otherwise the days still to wait. docs: a function that gives the finished battle of a given earlier day (or null)

@@ -50,18 +50,22 @@ function draw(t) {
     const gs = allianceGroups(pairs, ord, myId);
     return pid => { const g = gs.find(x => x.ids.includes(pid)); return g ? { col: g.col, animal: g.animal } : null; };
   })();
-  // Territory boundary flags at the outer corners of your deployment zone
-  if (zoneSet && zoneSet.size) {
-    let rMin = 999, rMax = -1, cMin = 999, cMax = -1;
-    zoneSet.forEach(k => { const [r, q] = k.split(",").map(Number); if (r < rMin) rMin = r; if (r > rMax) rMax = r; if (q < cMin) cMin = q; if (q > cMax) cMax = q; });
-    const myAF = planAllyFlag(myId);
-    [[rMin, cMin, 0, 0], [rMin, cMax, 1, 0], [rMax, cMin, 0, 1], [rMax, cMax, 1, 1]].forEach(([rr, cc, ox, oy], idx) => {
-      if (!zoneSet.has(`${rr},${cc}`)) return;
-      const fx = (cc + ox) * ts, fy = (rr + oy) * ts;
-      items.push([rr + oy - .02, () => {
-        if (myAF) drawFlag(ctx, fx, fy, ts * .38, ts * .46, myAF.col, t + idx, null, myAF.animal);
-        else drawFlag(ctx, fx, fy, ts * .3, ts * .38, MY_COLOR, t + idx, S.banner && S.banner.em);
+  // Territory boundary flags at the outer corners of every lord's deployment zone (yours + all rivals)
+  const addBoundaryFlags = (posts, color, em, af) => {
+    posts.forEach(([pr, pc], idx) => {
+      const fx = pc * ts, fy = pr * ts;
+      items.push([pr - .02, () => {
+        if (af) drawFlag(ctx, fx, fy, ts * .38, ts * .46, af.col, t + idx, null, af.animal);
+        else drawFlag(ctx, fx, fy, ts * .3, ts * .38, color, t + idx, em);
       }]);
+    });
+  };
+  if (zoneSet && zoneSet.size) addBoundaryFlags(zoneCornerPosts(zoneSet), MY_COLOR, S.banner && S.banner.em, planAllyFlag(myId));
+  if (typeof zoneFor === "function") {
+    const allC = [CASTLE, ...RIVALS.map(rv => rv.pos)], zk = `${N}|${allC.length}`;
+    RIVALS.forEach(rv => {
+      if (rv._zk !== zk) { rv._zk = zk; rv._zposts = zoneCornerPosts(zoneFor(rv.pos, N, allC, true)); }
+      addBoundaryFlags(rv._zposts, rv.color, rv.banner && rv.banner.em, planAllyFlag(rv.id));
     });
   }
   const myWaveN = (S.waves || []).length;

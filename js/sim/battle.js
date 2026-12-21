@@ -1029,7 +1029,28 @@ function runBattle(plans, seed, opts = {}) {
     }
     return minBy(hurt, o => o.hp / o.maxhp);
   }
+  // Stationary towers prioritize the enemies they counter best within firing range:
+  // Fire -> siege engines first; Bomb -> tightest clump; Magic/Sniper/Archer -> highest damage-type multiplier (e.g. heavy/light for Magic, light/heroes for Sniper, light for Archer).
+  function towerPick(e) {
+    const pool = ents.filter(o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e) && d(o, e) <= e.range);
+    if (!pool.length) return null;
+    if (e.vsEngine) {
+      const eng = pool.filter(o => o.cart || o.ram || o.cat);
+      if (eng.length) return minBy(eng, o => d(o, e));
+    }
+    if (e.splash) {
+      const sr = e.splashR || 1.3;
+      return minBy(pool, o => -pool.filter(x => d(x, o) <= sr).length * 10 + d(o, e));
+    }
+    const at = e.atype || "pierce";
+    return minBy(pool, o => {
+      const mul = o.armour && TYPE_TABLE[at] ? typeMultiplier(at, o.armour, V4) : 1;
+      const heroBonus = e.key === "towerS" && o.kind === "champ" ? .35 : 0;
+      return -(mul + heroBonus) * 10 + d(o, e) * .1;
+    });
+  }
   function pickTarget(e) {
+    if (UNITS[e.key] && UNITS[e.key].tower) return towerPick(e);
     if (e.kind === "boss") {
       if (hyp(e.x - ctrX, e.y - ctrY) > CTR_R + 1.8) return null;
       const near = ents.filter(o => !o.dead && o.pid !== "neutral" && o.kind !== "castle" && o.kind !== "totem" && vis(o, e) && hyp(o.x - ctrX, o.y - ctrY) <= CTR_R + 1.5);

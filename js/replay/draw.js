@@ -443,8 +443,20 @@ function drawReplay(t) {
     }
     const color = R.colors[m.pid] || (m.pid === "neutral" ? "#d62828" : "#888888"), frac = hp / maxhp, fr = friendly(m.pid);
     if (m.kind === "castle") { if (replay.sel === k) items.push([m.tile[0] - .01, () => { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .08; ctx.strokeRect(m.tile[1] * ts + 2, m.tile[0] * ts - ts * .3, ts - 4, ts * 1.25); }]);
+      const tf = teamFlagFor(R, m.pid, time), af = tf && !tf.broken ? tf : null;
+      if (!(fl & 1) && typeof zoneFor === "function" && typeof zoneCornerPosts === "function") {
+        if (!replay.zonePosts) {
+          const allC = R.meta.filter(x => x.kind === "castle" && x.tile).map(x => x.tile);
+          replay.zonePosts = Object.fromEntries(R.meta.filter(x => x.kind === "castle" && x.tile).map(x => [x.pid, zoneCornerPosts(zoneFor(x.tile, N, allC, true))]));
+        }
+        (replay.zonePosts[m.pid] || []).forEach(([pr, pc], idx) => {
+          items.push([pr - .02, () => {
+            if (af) drawFlag(ctx, pc * ts, pr * ts, ts * .38, ts * .46, af.col, t + idx, null, af.animal);
+            else drawFlag(ctx, pc * ts, pr * ts, ts * .3, ts * .38, color, t + idx, m.banner && m.banner.em);
+          }]);
+        });
+      }
       items.push([m.tile[0], () => {
-        const tf = teamFlagFor(R, m.pid, time), af = tf && !tf.broken ? tf : null;
         drawCastle(m.tile[0], m.tile[1], color, t, R.names[m.pid], null, { frac, dead: fl & 1, friendly: fr, waves: wv ? waveStatus(wv, m.pid, frac, time) : null }, m.banner, m.ctier, null, typeof lordBadges === "function" ? lordBadges(m.pid) : null, af);
         if (!(fl & 1) && tf && tf.broken) drawCrestBreak(ctx, tf.col, tf.animal, (m.tile[1] + .5) * ts, (m.tile[0] + .88) * ts - ts * 1.35, ts * .62, tf.age);
       }]); return; }

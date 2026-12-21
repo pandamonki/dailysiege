@@ -288,6 +288,16 @@ function drawFlag(c, x, y, w, h, color, t, em, animal) {
   } else if (em && em !== "none") { const ex = x + w * .5, ey = y - h * .78 + Math.sin(t * 4 + 3) * h * .03, es = h * .14, dark = lumOf(color) > .5;
     c.save(); c.fillStyle = dark ? "#1e140c" : "#f4ead0"; c.strokeStyle = dark ? "#f4ead0" : "#1e140c"; c.lineWidth = Math.max(1, ts * .015); c.beginPath(); emblemPath(c, em, ex, ey, es); c.stroke(); c.fill(); c.restore(); }
 }
+function zoneCornerPosts(zSet) {
+  if (!zSet || !zSet.size) return [];
+  let rMin = 999, rMax = -1, cMin = 999, cMax = -1;
+  zSet.forEach(k => { const [r, q] = k.split(",").map(Number); if (r < rMin) rMin = r; if (r > rMax) rMax = r; if (q < cMin) cMin = q; if (q > cMax) cMax = q; });
+  const posts = [];
+  [[rMin, cMin, 0, 0], [rMin, cMax, 1, 0], [rMax, cMin, 0, 1], [rMax, cMax, 1, 1]].forEach(([rr, cc, ox, oy]) => {
+    if (zSet.has(`${rr},${cc}`)) posts.push([rr + oy, cc + ox]);
+  });
+  return posts;
+}
 // Castles as pixel sprites, in the same design the shape art had: a stone curtain wall with crenels, two corner towers with roofs in the owner's colour and a taller keep
 // (the crest and the flag are painted on top). A Fortress adds side walls with turrets, a Citadel gold trim and finials. 20.8 sprite pixels to a tile.
 const CASTLE_SPR = {};

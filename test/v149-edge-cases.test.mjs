@@ -301,11 +301,32 @@ test("UI edge/negative: crestSVG handles null/array/unknown inputs, Armoury show
   assert.equal(out.f1Ok, true, "crestSVG falls back cleanly on null colour & unknown animal");
   assert.equal(out.f2Ok, true, "crestSVG handles colour array and torn left half");
   assert.equal(out.f3Ok, true, "crestSVG handles torn right half");
-  assert.equal(out.castleHp, 1000, "Fortress base HP is 1000");
-  assert.equal(out.castleAtk, 40, "Castle base tower damage is 40");
+  assert.equal(out.castleHp, 750, "Fortress base HP is 750");
+  assert.equal(out.castleAtk, 50, "Castle base tower damage is 50");
   assert.equal(out.castleRange, 4.5, "Castle base tower range is 4.5");
   assert.equal(out.rivalWallHp, 500, "Citadel rival Stone Wall HP is 500");
   assert.equal(out.rivalWallTitle, "Rival's Stone Wall");
   assert.equal(out.badRivalWallNull, true, "out-of-bounds rival wall index returns null safely");
   assert.equal(out.rivalWallNoSell, true, "rival walls never expose a Sell action");
+});
+
+test("towers prioritize their intended weakness targets first and Sniper Tower has 5.0 range", () => {
+  const res = combatFixture(`
+    // Fire Tower with closer Footman (1 tile away) and farther Ram (2.5 tiles away) -> shoots Ram first!
+    a.pieces = [{ kind: "trap", type: "tower", tk: "towerF", r: 8, c: 8 }];
+    b.pieces = [unit("footman", 8, 9), unit("ram", 8, 10)];
+    const fire = fight([a, b], { duel: {} });
+    const ramIdx = fire.meta.findIndex(m => m.key === "ram"), fmIdx = fire.meta.findIndex(m => m.key === "footman");
+    const fireHitRamFirst = fire.frames[1].d[ramIdx * 4 + 2] < fire.meta[ramIdx].maxhp && fire.frames[1].d[fmIdx * 4 + 2] === fire.meta[fmIdx].maxhp;
+
+    // Sniper Tower (5.0 range) with closer Knight (heavy, 0.5x) and farther Bowman (light, 1.5x) at 4.2 tiles -> shoots Bowman first!
+    a.pieces = [{ kind: "trap", type: "tower", tk: "towerS", r: 8, c: 6 }];
+    b.pieces = [unit("knight", 8, 7), unit("bowman", 8, 10)];
+    const snipe = fight([a, b], { duel: {} });
+    const bowIdx = snipe.meta.findIndex(m => m.key === "bowman"), knIdx = snipe.meta.findIndex(m => m.key === "knight");
+    const snipeHitBowFirst = snipe.frames[1].d[bowIdx * 4 + 2] < snipe.meta[bowIdx].maxhp && snipe.frames[1].d[knIdx * 4 + 2] === snipe.meta[knIdx].maxhp;
+    return { fireHitRamFirst, snipeHitBowFirst, sniperRange: UNIT_SIM.towerS.range };`);
+  assert.equal(res.sniperRange, 5.0, "Sniper Tower has 5.0 tile range");
+  assert.equal(res.fireHitRamFirst, true, "Fire Tower targets siege engine before closer Footman");
+  assert.equal(res.snipeHitBowFirst, true, "Sniper Tower targets light-armour Bowman at long range before closer heavy Knight");
 });

@@ -1010,8 +1010,8 @@ test("Fire Towers multiply damage against siege engines only", () => {
       return { first: UNITS[type].hp - x.frames[1].d[14], dealt: x.tel.ents[0].dealt };
     };
     return ["ram", "catapult", "cart", "knight"].map(shot);`);
-  assert.ok(r[0].dealt >= 544.32 - .001, `Fire Tower dealt ${r[0].dealt} to ram`);
-  assert.deepEqual(r.map(s => s.first), [181, 192, 202, 38]);
+  assert.ok(r[0].dealt >= 680 - .001, `Fire Tower dealt ${r[0].dealt} to ram`);
+  assert.deepEqual(r.map(s => s.first), [227, 239, 252, 47]);
 });
 
 test("Taunting Shout interrupts attacks and Spiked Bulwark reflects shielded melee damage", () => {
@@ -1209,15 +1209,15 @@ test("replay HP follows Lone Wolf through damage, expiry and rewinding", () => {
     c.castleTier = 2;
     const x = fight([a, b, c], { dayNo: 6 });
     const i = x.meta.findIndex(m => m.kind === "castle" && m.pid === "c");
-    const hit = x.frames.find(f => f.t > 1 && f.d[i * 4 + 2] > 0 && f.d[i * 4 + 2] < 1200);
+    const hit = x.frames.find(f => f.t > 1 && f.d[i * 4 + 2] > 0 && f.d[i * 4 + 2] < 900);
     const hero = pid => x.meta.find(m => m.kind === "champ" && m.pid === pid);
     return { castle: x.meta[i], solo: hero("c"), ally: hero("a"), hit, end: x.frames.at(-1).t };`);
   const lost = battle("a"), won = battle("c");
-  assert.equal(lost.castle.maxhp, 1200, "the Fortress fell with the bonus active");
+  assert.equal(lost.castle.maxhp, 900, "the Fortress fell with the bonus active");
   assert.ok(lost.hit, "the Fortress took damage before falling");
-  assert.equal(maxHp(lost.castle, lost.hit), 1200);
-  assert.deepEqual([1, .8, 0].map(t => maxHp(lost.castle, { t })), [1200, 1000, 1000]);
-  assert.deepEqual([0, 1, won.end].map(t => maxHp(won.castle, { t })), [1000, 1200, 1000]);
+  assert.equal(maxHp(lost.castle, lost.hit), 900);
+  assert.deepEqual([1, .8, 0].map(t => maxHp(lost.castle, { t })), [900, 750, 750]);
+  assert.deepEqual([0, 1, won.end].map(t => maxHp(won.castle, { t })), [750, 900, 750]);
   assert.deepEqual([0, 1].map(t => maxHp(won.solo, { t })), [700, 840]);
   assert.equal(maxHp(won.ally, { t: won.end }), 700, "post-battle levels stay out of the replay");
 });
@@ -1228,7 +1228,7 @@ test("Lone Wolf ends on the next tick when the last two standing lords are enemi
     const x = fight([a, b, c], { dayNo: 6 }), i = x.meta.findIndex(m => m.kind === "castle" && m.pid === "c");
     const t = Math.floor(x.results.find(q => q.pid === "b").fellAt) + 1;
     return [x.frames.find(f => f.t === t - 1).d[i * 4 + 2], x.frames.find(f => f.t === t).d[i * 4 + 2], x.meta[i].maxhp];`);
-  assert.deepEqual(r, [1800, 1500, 1500]);
+  assert.deepEqual(r, [1200, 1000, 1000]);
 });
 
 test("Final split includes fallen allies and their surviving armies still earn castle credit", () => {
@@ -1308,13 +1308,13 @@ test("v1.49 balance stats: towers, castle HP/tower, soldiers, traps, walls, and 
       santaRapier,
     };`);
   assert.deepEqual(r.castles, [
-    { hp: 500, atk: 40, range: 4.5 },
-    { hp: 1000, atk: 60, range: 4.5 },
-    { hp: 1500, atk: 80, range: 5.1 },
+    { hp: 500, atk: 50, range: 4.5 },
+    { hp: 750, atk: 75, range: 4.5 },
+    { hp: 1000, atk: 100, range: 5.1 },
   ]);
-  assert.deepEqual(r.tower, { hp: 540, atk: 30, range: 3.5, sAtk: 162, bRng: 3.3 });
+  assert.deepEqual(r.tower, { hp: 540, atk: 38, range: 3.5, sAtk: 203, bRng: 3.3 });
   assert.deepEqual(r.soldiers, { mage: 255, sniper: 272, healer: 300, raider: 368, knight: 630 });
-  assert.deepEqual(r.ranges, { bowman: 2.3, healer: 2.1, mage: 2.3, sniper: 2.5, heroArcher: 2.0 });
+  assert.deepEqual(r.ranges, { bowman: 2.3, healer: 2.1, mage: 2.3, sniper: 2.5, heroArcher: 2.75 });
   assert.deepEqual(r.traps, { spike: 300, blade: 180, bomb: 200 });
   assert.deepEqual(r.walls, [200, 340, 500]);
   assert.equal(r.santaRapier, false, "Santa never drops Divine Rapier");

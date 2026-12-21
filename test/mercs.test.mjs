@@ -59,14 +59,14 @@ test("proxy bidding caps winning price at winner's max bid and settles ties at t
   assert.equal(tied.hires.troll.gold, 250, "tie pays the tied max bid");
 });
 
-test("mercenary HP is increased by +300 and min prices are reduced to 25%", () => {
+test("mercenary HP is balanced across single and multi-unit bands and min prices are reduced to 25%", () => {
   assert.equal(sim.run(`UNITS.trollw.hp`), 1200);
-  assert.equal(sim.run(`UNITS.orc.hp`), 530);
-  assert.equal(sim.run(`UNITS.centaur.hp`), 510);
-  assert.equal(sim.run(`UNITS.delf.hp`), 430);
+  assert.equal(sim.run(`UNITS.orc.hp`), 305);
+  assert.equal(sim.run(`UNITS.centaur.hp`), 310);
+  assert.equal(sim.run(`UNITS.delf.hp`), 280);
   assert.equal(sim.run(`UNITS.ogre2.hp`), 900);
-  assert.equal(sim.run(`UNITS.necro2.hp`), 620);
-  assert.equal(sim.run(`UNITS.skel2.hp`), 470);
+  assert.equal(sim.run(`UNITS.necro2.hp`), 440);
+  assert.equal(sim.run(`UNITS.skel2.hp`), 220);
   assert.equal(sim.run(`MERCS.troll.min`), 70);
   assert.equal(sim.run(`MERCS.warhost.min`), 100);
 });
