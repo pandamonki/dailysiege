@@ -61,6 +61,7 @@ const HELP = {
   ]],
   tactics: ["Combat", [
     ["Army temper", "Sets aggression for your whole army (hero included): Reckless (+15% damage dealt and taken, never falls back), Steady (falls back when 3 enemies reach your castle), or Wary (-10% damage, -20% taken, falls back early)."],
+    ["Clerics", "Clerics follow their own Front or Guard. They can heal passing allies in range without leaving their group to chase them."],
     ["Target priority", "Sets who your Hero, Melee, Ranged, and Healers pick first once in range, including Enemy castle (activates within 5 tiles of your target's keep). Reach is 2 tiles melee, 3 ranged, and 5 once engaged with your target."],
   ]],
   alliances: ["Alliances", [

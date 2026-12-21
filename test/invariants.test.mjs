@@ -967,6 +967,38 @@ const combatFixture = body => JSON.parse(sim.run(`(() => {
   return JSON.stringify((() => { ${body} })());
 })()`));
 
+test("Clerics follow their own Front or Guard and can heal passing allies without chasing them", () => {
+  const r = combatFixture(`
+    // Ally A is first in the roster, south of B. B marches due east.
+    a.pacts = ["b"]; b.pacts = ["a"];
+    a.targets = ["c"]; b.targets = ["d"]; c.targets = ["a"]; d.targets = ["b"];
+    b.pieces = [champ(8, 5), unit("healer", 8, 3)];
+    function opening() {
+      const x = fight(sides), i = 4 * x.meta.findIndex(m => m.key === "healer");
+      const frame = x.frames.find(f => f.t === 2);
+      return { x: frame.d[i], y: frame.d[i + 1], healed: x.events.some(v => v.sk === "heal" && v.t <= 1) };
+    }
+    const healthy = opening();
+    const other = { ...unit("knight", 13, 7), hp: .5 };
+    a.pieces.push(other);
+    const far = opening();
+    other.r = 11; other.c = 3;
+    const outside = opening();
+    other.r = 9;
+    const passing = opening();
+    a.pieces.pop();
+    b.pieces = [champ(8, 2), unit("healer", 8, 3), unit("knight", 8, 5)];
+    const heroAtHome = opening();
+    b.pieces = [champ(8, 5), unit("healer", 8, 2)];
+    return { healthy, far, outside, passing, heroAtHome, guard: opening() };`);
+  for (const key of ["healthy", "far", "outside", "heroAtHome"]) {
+    const { x, y } = r[key];
+    assert.ok(x > 4.5 && Math.abs(y - 8.5) < .2, key + " left the march at " + [x, y]);
+  }
+  assert.ok(r.passing.healed, "a wounded ally in range still receives healing");
+  assert.ok(r.guard.x < 3, "Guard Cleric stayed at home while the hero marched out");
+});
+
 test("every castle road stays open between five-tree gates on every war size", () => {
   for (let n = 2; n <= 12; n++) {
     const r = sim.run(`(() => {

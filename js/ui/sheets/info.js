@@ -421,6 +421,7 @@ const PATCHES = [
       "Stone paths match the centre circle on grass and snow.",
     ],
     small: [
+      "Clerics stay with their own Front or Guard and still heal nearby allies in rehearsals and battles.",
       "Posting a battle plan now removes allied targets from the rehearsal copy, keeping betrayals private.",
       "Trees, walls, banners and troops overlap according to where they stand, both in planning and during battle.",
     ] },

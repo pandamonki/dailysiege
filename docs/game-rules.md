@@ -384,8 +384,9 @@ Practice and real wars use these rules from the 26 Nov battle (`ZONE_V1_FROM` in
   castle, cautious hero).
 - **Waves have no zone choice:** every wave joins the Front and follows the army's targets, Front plan and combat priorities once it
   has cleared the castle area.
-- **On the march** ranged soldiers and clerics stay behind their zone's melee line until they are near the fight. Only the Front
-  marches in formation.
+- **On the march** ranged soldiers stay behind their zone's melee line until they are near the fight. Only the Front marches in formation.
+- **Clerics** follow the nearest available hero or non-Cleric soldier in their own Front or Guard. They can move up to help a wounded
+  member of that group within 5 tiles. They can heal other allies already in range without chasing them to another base.
 - **Routes follow the target:** a lord beside you (the nearest castle on your left or on your right, looking at the hill;
   `sideNeighbours`) is attacked straight along the flank, castle to castle. Any other lord is attacked through the Front: out along
   your own road to your gate (where the road leaves your base, just inside the small tree clumps between bases), on to the target

@@ -1523,7 +1523,14 @@ function runBattle(plans, seed, opts = {}) {
     }
     // healer support (Cleric T1 heals 2 allies, T2 heals 3 and grants 15% damage reduction for 2s; Clerics never attack enemies)
     if (e.healer) {
-      const hurtList = friendsNear(e.pid, e.x, e.y, 5).filter(o => o !== e && o.hp / o.maxhp < .95 && o.kind !== "totem"), hurt = hurtList.length ? healPick(e, hurtList) : null;
+      // Walk only with our own formation. Passing allies can receive a heal
+      // where we stand, but cannot lead a Cleric back to a different base.
+      const guard = e.order === "guard";
+      const inGroup = o => o.pid === e.pid && (o.order === "guard") === guard &&
+        (o.kind === "champ" || o.kind === "unit") && !UNITS[o.key]?.tower &&
+        (!guard || d(o, p.castle) <= GUARD_LEASH);
+      const hurtList = friendsNear(e.pid, e.x, e.y, 5).filter(o => o !== e && o.hp / o.maxhp < .95 && o.kind !== "totem");
+      const hurt = healPick(e, hurtList.filter(o => inGroup(o) || d(e, o) <= e.range));
       if (hurt) {
         if (d(e, hurt) > e.range) moveToward(e, hurt.x, hurt.y, e.range * .9);
         else { e.atkT -= DT * (1 + fxv(e, "asbuf") + (P[e.pid].blessing === "fury" ? BLESS_FURY_AS : 0)); if (e.atkT <= 0) {
@@ -1534,13 +1541,7 @@ function runBattle(plans, seed, opts = {}) {
         } }
         return;
       }
-      if (e.order !== "guard") {
-        const farHurtList = friendsNear(e.pid, e.x, e.y, 99).filter(o => o !== e && o.hp / o.maxhp < .95 && o.kind !== "totem" && !o.tower);
-        const farHurt = farHurtList.length ? healPick(e, farHurtList) : null;
-        if (farHurt) { moveToward(e, farHurt.x, farHurt.y, e.range * .9); return; }
-      }
-      const mates = friendsNear(e.pid, e.x, e.y, e.order === "guard" ? 5 : 99).filter(o => o !== e && !o.healer && o.kind !== "totem" && !o.tower);
-      const follow = mates.length ? (mates.find(o => o.kind === "champ") || minBy(mates, o => d(o, e))) : null;
+      const follow = minBy(ents.filter(o => !o.dead && !o.healer && !o.retreating && inGroup(o)), o => d(o, e));
       if (follow) moveToward(e, follow.x, follow.y, 1.3);
       else moveToward(e, e.hx, e.hy, .3);
       return;
