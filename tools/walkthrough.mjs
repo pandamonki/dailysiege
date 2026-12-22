@@ -1417,7 +1417,7 @@ for (const name of engines) {
     const pvErrs = [];
     pvPage.on("pageerror", e => pvErrs.push(e.message));
     try {
-      await pvPage.goto(url + "?preview", { waitUntil: "domcontentloaded", timeout: 15000 });
+      await pvPage.goto(base + "?preview", { waitUntil: "domcontentloaded", timeout: 15000 });
       await pvPage.waitForFunction(() => window.__stateReady && window.__mapReady, { timeout: 10000 });
       await pvPage.waitForTimeout(300);
       const st = await pvPage.evaluate(() => ({ mode, sheet: sheet?.type || null, day: DAY, gold: S?.gold, waves: (S?.garrison || []).filter(w => (w.slots || []).some(Boolean)).length }));
