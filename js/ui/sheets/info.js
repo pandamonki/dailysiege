@@ -416,6 +416,10 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.50.6 · Clerics", date: "2026-12-22", size: "small",
+    small: [
+      "Fixed a bug that made Clerics attack enemies when taunted or while escorting a hero during a betrayal.",
+    ] },
   { v: "v1.50.5 · Rapier backpack and base defences", date: "2026-12-22", size: "small",
     sections: [
       ["Divine Rapier", ["Picking up a Divine Rapier with six items moves your cheapest item into the backpack. It stays yours and equips again when a slot opens."]],

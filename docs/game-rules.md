@@ -220,8 +220,9 @@ engine the server used, so later balance changes need no date gates.
 ### Combat interactions
 
 - Fire Towers deal four times their normal damage to rams, powder carts and catapults.
-- Taunting Shout draws nearby enemies onto the Warrior for three seconds, or 1.5 seconds for heroes. Siege engines, Santa and
-  enemies immune to crowd control ignore it. Spiked Bulwark reflects 15% of a melee hit after defences and before absorption
+- Taunting Shout draws nearby enemies onto the Warrior for three seconds, or 1.5 seconds for heroes. Taunted Clerics
+  pause healing and move into range without attacking. Siege engines, Santa and enemies immune to crowd control ignore it.
+  Spiked Bulwark reflects 15% of a melee hit after defences and before absorption
   if the Warrior has a shield when struck, including the hit that breaks it.
 - Each Divine Rapier drops separately. A hero without one tries to reach the nearest loose Rapier within **3 tiles**,
   including swords at the centre. The hero must get closer than **0.8 tiles** to pick it up. If another hero takes it,
@@ -654,7 +655,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   alliance split ends friendships in both directions, including with fallen allies. Surviving attackers still earn castle
   gold, kill credit and progress towards contracts even though their lord can no longer win.
 - A pact can be disbanded cleanly or betrayed after a deterministic **10–15 second delay** from battle start (no activation conditions or time-slot dropdowns). Target orders are overridden until all betrayed allies are defeated.
-  - **Betray Base** (1 or both allies): After the 10–15s delay, your Front units escort your hero right up next to the allied keep without drawing third-party aggro. If an enemy intercepts an escort unit or hero, that escort unit peels off laterally as a decoy so the hero and remaining army continue unimpeded. Your hero plants the bomb (exact 50% castle max HP pure damage, bypassing castle armour) with the escort right beside the keep ready to finish it off. With two allies set to Betray Base, the hero plants silently at the first keep, travels to the second keep, and activates both bombs together (if the second keep falls or the traitor hero dies en route, the planted bomb triggers immediately with a dying-hand detonator showcase).
+  - **Betray Base** (1 or both allies): After the 10–15s delay, your Front units escort your hero right up next to the allied keep without drawing third-party aggro. An intercepted fighter peels off as a decoy. If an enemy targets the hero, the nearest available fighter can break away to intercept. Clerics stay with the escort and heal the hero even when attacked. Your hero plants the bomb (exact 50% castle max HP pure damage, bypassing castle armour) with the escort right beside the keep ready to finish it off. With two allies set to Betray Base, the hero plants silently at the first keep, travels to the second keep, and activates both bombs together (if the second keep falls or the traitor hero dies en route, the planted bomb triggers immediately with a dying-hand detonator showcase).
   - **Betray Hero** (1 ally only — locks out betraying a second ally): Uses the same stealth escort approach to slip behind the allied hero, deals **50% of their max HP as pure betrayal damage**, and overrides target priority to focus the betrayed hero first and then their castle.
   - **Private support in a trio:** When selecting a single returning ally for Betray Base or Betray Hero, the attacker can invite
     the third member to stay allied. Only those two see the invitation, even in public wars. A new third member can support

@@ -1048,7 +1048,7 @@ function runBattle(plans, seed, opts = {}) {
   // "any" (nearest soldier), "lowhp" (the weakest soldier or hero in reach). "castle" marches on the castle of the lord the army is headed for (used by tests).
   const soldier = o => o.kind === "unit" || o.kind === "summon";
   const catOf = o => o.kind === "champ" ? "hero" : !soldier(o) ? null : o.healer ? "healer" : (o.cart || o.ram) ? "siege" : (o.range || 1.1) > 1.5 ? "ranged" : "melee";
-  const grpOf = e => e.kind === "champ" ? "hero" : (e.range || 1.1) > 1.5 ? "ranged" : "melee"; // a cleric's own attacks follow the ranged list
+  const grpOf = e => e.kind === "champ" ? "hero" : (e.range || 1.1) > 1.5 ? "ranged" : "melee";
   // Filter the start of a fight, never hostility or damage. An enemy can be
   // a later pick on both lists and still be left alone on the road.
   function canEngage(e, o, preview = false) {
@@ -1586,7 +1586,8 @@ function runBattle(plans, seed, opts = {}) {
       }
       // Escort unit (non-Guard Front unit)
       if (e.peelOff && (e.peelOff.until <= t || !live(e.peelOff.src) || !hostile(e.pid, e.peelOff.src.pid))) e.peelOff = null;
-      if (!e.peelOff) {
+      // Clerics stay with the escort to heal, even if a pursuer targets them directly.
+      if (!e.healer && !e.peelOff) {
         let pursuer = null;
         if (e.lastHostileHit && t - e.lastHostileHit.at < 2 && live(e.lastHostileHit.src) && hostile(e.pid, e.lastHostileHit.src.pid)) pursuer = e.lastHostileHit.src;
         if (!pursuer) pursuer = ents.find(o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && hostile(e.pid, o.pid) && o.tgt === e && d(o, e) <= 3.5) || null;
@@ -1597,7 +1598,7 @@ function runBattle(plans, seed, opts = {}) {
           if (heroThreat) {
             const alreadyHandled = ents.some(x => !x.dead && x.pid === e.pid && x.peelOff && x.peelOff.until > t && x.peelOff.src === heroThreat);
             if (!alreadyHandled) {
-              const mates = ents.filter(x => !x.dead && x.pid === e.pid && isEscortUnit(x) && !(x.peelOff && x.peelOff.until > t));
+              const mates = ents.filter(x => !x.dead && x.pid === e.pid && !x.healer && isEscortUnit(x) && !(x.peelOff && x.peelOff.until > t));
               if (mates.length && minBy(mates, x => d(x, heroThreat)) === e) {
                 pursuer = heroThreat;
                 provoke(heroThreat, e, 6);
@@ -1764,6 +1765,7 @@ function runBattle(plans, seed, opts = {}) {
       } else goTo(e, o.x, o.y, reach * .9, o);
       return;
     }
+    if (e.healer) return; // A taunt can draw a Cleric into range but cannot force an attack.
     if (fxv(e, "aim")) return; // a Sniper lining up a Headshot holds fire
     e.atkT -= DT * Math.max(.2, 1 + fxv(e, "asbuf") + (P[e.pid].frenzy ? .3 : 0) + (P[e.pid].blessing === "fury" ? BLESS_FURY_AS : 0) + (e.v3as || 0) - fxv(e, "asdown"));
     if (e.atkT <= 0) {
