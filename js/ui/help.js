@@ -92,7 +92,7 @@ const HELP = {
   wars: ["Your wars", "Select a group and confirm Open group to switch on this device. Other wars keep running. Preview an invitation by code or link before joining, or create a group of your own."],
   camp: ["Tavern", [
     ["Betting", "Bet in 25g steps on the winner or the first lord knocked out. Bets last one battle. Day 1 pays 2.5×. Map seat order breaks ties on points. Odds scale by rank — top-3 favourites pay 1.4×, 1.5×, and 1.6×, 4th pays 2.0×, and underdogs scale up to 6.0×. All wagers are revealed publicly at the start of the battle replay, and winning payouts are paid at the end."],
-    ["Mercenaries", "From Day 4 onward, mercenaries drawn by your battles and bloodshed arrive at the tavern. Place a sealed bid on one band per day; the highest bidder hires them for tonight's battle."],
+    ["Mercenaries", "From Day 4 onward, mercenaries arrive at the tavern. Set your max bid (reserved upfront); in the ascending auction you only pay 25g above the next highest bidder (or the minimum if uncontested), and the rest is returned. Equal max bids go to the highest-ranked lord."],
   ]],
   invites: ["Invitations", "Lords asking to ally. Accept, decline, or decide later in Allies. Accepted pacts start at the next battle and pay any dowry."],
   gold: ["Treasury", [

@@ -604,8 +604,9 @@ for (const name of engines) {
   await step("the mercenary camp: + and − set the amount, and only Place bid bids", async () => { await closeAll();
     await js(() => { sheet = { type: "camp", tab: "mercs" }; render(); }); const k = await js(() => { const R = mercToday(); return R.head; }), lo = await js(k => mercMin(k, true), k);
     await tap('#sheet [data-act="mstep"][data-v="1"]'); if (await js(k => !!(S.bids || {})[k], k)) throw new Error("+ placed a bid on its own");
-    await tap('#sheet [data-act="msubmit"]'); if ((await js(k => (S.bids[k] || {}).gold, k)) !== lo + 10) throw new Error("Place bid did not bid the shown amount");
-    if (!(await js(b => document.querySelector("#sheet .mhead").innerText.includes(String(b)), lo + 10))) throw new Error("the group's card does not show your bid"); await js(k => { delete S.bids[k]; }, k); await closeAll(); });
+    const step = await js(() => MERC_BID_STEP);
+    await tap('#sheet [data-act="msubmit"]'); if ((await js(k => (S.bids[k] || {}).gold, k)) !== lo + step) throw new Error("Place bid did not bid the shown amount");
+    if (!(await js(b => document.querySelector("#sheet .mhead").innerText.includes(String(b)), lo + step))) throw new Error("the group's card does not show your bid"); await js(k => { delete S.bids[k]; }, k); await closeAll(); });
   await step("every mercenary has its own creature sprite in every pose, and the gold coin tag exists", async () => {
     const bad = await js(() => { const out = []; for (const k of Object.keys(MERC_UNITS)) for (const pose of ["", "w0", "w1", "w2", "w3", "a1", "a2"]) { const cv = spr(k, "#3a7bd5", pose); if (!MERC_ART[k] || !cv.width || !cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data.some((v, i) => i % 4 === 3 && v)) out.push(k + " " + pose); } if (!mercCoin().width) out.push("coin"); return out; });
     if (bad.length) throw new Error("mercenary sprites missing: " + bad.join(", ")); });

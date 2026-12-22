@@ -164,7 +164,7 @@ engine the server used, so later balance changes need no date gates.
   sell for 50%). Guard tiles still defend automatically, and **Move to Front** previews a free Front tile. Sealed
   deployments are read-only until you choose **Draft new orders**.
 - A Cleric has no attack: its stat shows how much it heals each pulse. Types: Footman, Bowman, Cleric, Raider, Knight, Battle Mage, Dwarven Sniper, and the siege engines Battering Ram,
-  Powder Cart and Catapult (`js/config/units.js`). Mercenary groups can be hired by sealed bid from day 4.
+  Powder Cart and Catapult (`js/config/units.js`). Mercenary groups can be hired via ascending proxy auctions from day 4 (rebalanced merc HP, min prices reduced to 25%).
 
 ## Heroes
 
@@ -546,7 +546,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 
 - **Tavern (Betting & Mercenaries):** Accessible via the Tavern icon below Shop from Day 1 (`js/config/bets.js`, `js/ui/sheets/camp.js`).
   - **Betting:** Wager in 25g steps (no cap beyond available gold) on **Day Winner** and/or **First Knocked Out** (cannot bet on yourself to be knocked out first). Odds are 2.5× on Day 1; from Day 2 onward, the top 3 favourites pay `1.4×`, `1.5×`, and `1.6×`, 4th pays `2.0×`, and underdogs scale up to `6.0×`. All wagers are revealed publicly on the pre-battle replay screen, and winning payouts settle at the end of the battle.
-  - **Mercenaries:** Before Day 4 the tavern has no mercenaries in town yet; from Day 4 onward, mercenaries drawn by the bloodshed stay at the tavern offering sealed-bid hire.
+  - **Mercenaries:** Before Day 4 the tavern has no mercenaries in town yet; from Day 4 onward, mercenaries stay at the tavern for **ascending proxy auctions** (min bids at 25%, rebalanced merc HP). Players reserve their max bid upfront; the pre-battle auction raises in passes (25g steps) until bidders drop out, and the winner pays `min(maxBid, secondHighest + 25)` (or the minimum if uncontested), with the unused balance returned. On equal max bids, the mercenaries side with the highest-ranked lord ("I fight with the strongest!").
 
 - **Watch and Highlights** rebuild the battle on your device from the original orders and battlefield.
   Each new friends-war battle saves a short reference to the exact battle engine the server used.

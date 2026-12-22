@@ -420,6 +420,11 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.50.6 · Proxy mercenary auctions", date: "2026-12-22", size: "small",
+    small: [
+      "Mercenary bidding is now an ascending proxy auction in 25g steps: set your max bid upfront, pay only 25g above the next highest bidder (or the minimum if uncontested), and get the rest back.",
+      "Minimum mercenary bids are cut to 25%, multi-unit and single-unit mercenary HP is rebalanced (with +0.5 range on ranged mercs), and equal max bids go to the highest-ranked lord.",
+    ] },
   { v: "v1.50.5 · Rapier backpack and base defences", date: "2026-12-22", size: "small",
     sections: [
       ["Divine Rapier", ["Picking up a Divine Rapier with six items moves your cheapest item into the backpack. It stays yours and equips again when a slot opens."]],
