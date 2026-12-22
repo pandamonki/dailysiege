@@ -1006,6 +1006,25 @@ test("Clerics follow their own Front or Guard and can heal passing allies withou
   assert.ok(r.guard.x < 3, "Guard Cleric stayed at home while the hero marched out");
 });
 
+test("a Cleric under fire during a betrayal escort leaves the fighting to armed escorts", () => {
+  const r = combatFixture(`
+    // C's Mage catches A's Front as A turns to plant a bomb at B's castle.
+    a.pacts = ["b"]; b.pacts = ["a"]; a.betray = { b: "base" };
+    a.targets = ["c"]; b.targets = ["c"]; c.targets = ["a"];
+    b.pieces = [champ(8, 2)]; c.cls = "mage";
+    a.pieces.push(unit("healer", 11, 8), unit("sniper", 13, 5));
+    const x = fight([a, b, c]), cleric = x.tel.ents.find(e => e.type === "healer");
+    const bomb = x.hl.find(h => h.kind === "betray" && h.pid === "a");
+    // Seed 42 starts A's approach at 11.8s. Only decoys attack during the approach.
+    const attacks = x.events.filter(e => e.ty === "atk" && e.t >= 11.8 && e.t < bomb?.t)
+      .map(e => x.meta[e.id].key);
+    return { attacks, taken: cleric.taken, dealt: cleric.dealt };`);
+  assert.ok(r.taken > 0, "the pursuer hit the Cleric");
+  assert.ok(!r.attacks.includes("healer"), "the Cleric must never fire back");
+  assert.equal(r.dealt, 0);
+  assert.ok(r.attacks.includes("sniper"), "an armed escort can still peel off and shoot");
+});
+
 test("every castle road stays open between five-tree gates on every war size", () => {
   for (let n = 2; n <= 12; n++) {
     const r = sim.run(`(() => {
@@ -1251,6 +1270,28 @@ test("Taunting Shout interrupts attacks and Spiked Bulwark reflects shielded mel
   assert.ok(r.reflected > 0);
   assert.deepEqual(r.taunts[0], ["champ", 1.5]);
   assert.ok(r.taunts.every(([kind]) => kind === "champ"), "a ram must ignore the taunt");
+});
+
+test("Taunting Shout interrupts a Cleric without making it attack, even with Captain gear", () => {
+  const r = combatFixture(`
+    a.level = 5; a.tree = { ...emptyTree(), b1: [4, 1] };
+    a.pieces = [champ(8, 7)];
+    b.pieces = [unit("knight", 8, 8), { ...unit("healer", 8, 9), captain: true, item: "gauntlets" }];
+    const x = fight([a, b], { duel: {} });
+    const id = x.meta.findIndex(m => m.key === "healer");
+    const stats = x.tel.ents.find(e => e.type === "healer");
+    const taunt = x.events.find(v => v.ty === "taunt" && v.id === id);
+    return { attackBonus: x.meta[id].fatk, taunt,
+      attacks: x.events.filter(v => v.ty === "atk" && v.id === id).length,
+      heals: x.events.filter(v => v.ty === "shot" && v.sk === "heal").map(v => v.t),
+      dealt: stats.dealt, healed: stats.healed };`);
+  assert.ok(r.attackBonus > 0);
+  assert.equal(r.taunt.dur, 3);
+  assert.equal(r.attacks, 0);
+  assert.equal(r.dealt, 0);
+  const end = r.taunt.t + r.taunt.dur;
+  assert.ok(r.heals.every(t => t < r.taunt.t || t >= end), "the taunt still interrupts healing");
+  assert.ok(r.healed > 0 && r.heals.some(t => t >= end), "the Cleric resumes healing afterwards");
 });
 
 test("Anti-Magic Shell allows all five heroes' normal weapon hits and stops magic", () => {

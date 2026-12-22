@@ -63,7 +63,7 @@ const HELP = {
   ]],
   tactics: ["Combat", [
     ["Army temper", "Reckless gives +15% damage dealt and taken. Your army and hero never retreat, even at low health. Steady falls back when 3 enemies reach your castle. Wary deals 10% less damage, takes 20% less and falls back earlier."],
-    ["Clerics", "Clerics follow their own Front or Guard. They can heal passing allies in range without leaving their group to chase them."],
+    ["Clerics", "Clerics follow their own Front or Guard and heal passing allies in range. They never attack. A Warrior’s taunt interrupts healing. During a betrayal, Clerics stay with the hero to heal them."],
     ["Target priority", "Sets who your Hero, Melee, Ranged, and Healers pick first once in range, including Enemy castle (activates within 5 tiles of your target's keep). Reach is 2 tiles melee, 3 ranged, and 5 once engaged with your target."],
   ]],
   alliances: ["Alliances", [
