@@ -1583,7 +1583,8 @@ function runBattle(plans, seed, opts = {}) {
         if ((e.hp / e.maxhp >= (V4 ? BACK_AT : .8) && !(!p.ordV2 && p.fallbackUntil > t)) || (castleThreat && d(e, p.castle) <= 6) || (p.ordV2 && e.kind === "champ" && e.retreatSince != null && t - e.retreatSince > 18)) e.retreating = false;
         else {
           const atHome = d(e, p.castle) < 1.8;
-          if (!atHome) { setFx(e, "slow", .2, .45); moveToward(e, p.castle.x, p.castle.y - .9, 1); }
+          // The waypoint is .9 tiles off centre. Reach the 1.8-tile home threshold so the hero can stand still to heal.
+          if (!atHome) { setFx(e, "slow", .2, .45); moveToward(e, p.castle.x, p.castle.y - .9, .8); }
           else if (e.kind === "unit") heal(e, e.maxhp * .1 * DT, true);
           // while resting at home to heal, ignore enemies that aren't attacking the hero so ranged heroes don't reset their 2s home-heal wait
           const th = atHome ? minBy(enemiesNear(e, e.x, e.y, p.ordV2 && e.kind === "champ" ? 2.2 : e.range + .2).filter(x => !p.ordV2 || e.kind !== "champ" || x.tgt === e), x => d(x, e)) : null;
