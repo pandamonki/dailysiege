@@ -10,7 +10,7 @@ const UNITS = {
   sniper:  { name: "Dwarven Sniper", cost: 300, hp: 170, atk: 48, note: "Slow, deadly shots from very far away. Great against light targets and heroes, poor against heavy armour." },
   ram:     { name: "Battering Ram", cost: 360, hp: 1500, atk: 125, note: "Pushes slowly at castles and ignores soldiers. Hits castles hard, taking about 5 seconds to bring down a tier 1 castle, then moves on to the next one. Very tough.", engine: true },
   cart:    { name: "Powder Cart", cost: 340, hp: 1500, atk: 0, note: "Rolls very slowly at a castle and blows up, enough to flatten a tier 1 castle. The blast hurts every soldier nearby, friend or foe, and also goes off if the cart is destroyed.", engine: true },
-  tower:   { name: "Archer Tower Lv1", cost: 150, hp: 270, atk: 15, note: "A stationary defender. Upgrade it to Archer Tower Lv2.", tower: true, noUpgrade: true },
+  tower:   { name: "Archer Tower Lv1", cost: 150, hp: 540, atk: 30, note: "Stationary defender (max 2). Upgrades to Lv2, then Lv3: Archer, Fire, Bomb, Magic, or Sniper.", tower: true, noUpgrade: true },
   catapult: { name: "Catapult", cost: 360, hp: 900, atk: 110, note: "Very slow. Sets up two tiles from a castle, then hurls boulders at it. Hits castles hard from a distance, but cannot fight soldiers, so guard it.", engine: true },
 };
 const UNIT_TIER = { tower: 1, footman: 1, bowman: 1, knight: 3, raider: 2, healer: 2, mage: 2, sniper: 3, ram: 3, cart: 3, catapult: 3 }; // castle tier that unlocks each soldier
@@ -74,7 +74,7 @@ const TRAPS = {
   blade: { name: "Blade Trap",  cost: 90, note: `Fires a volley of blades across the lane at anyone who steps on it, dealing ${TRAP_DMG.blade} damage, ignoring armour, to each enemy in it. Fires once each battle.` },
   bomb:  { name: "Bomb Trap",  cost: 110, note: `Explodes when an enemy steps on it, dealing ${TRAP_DMG.bomb} damage, ignoring armour, to every enemy within ${BOMB_R} tiles. Best against clumps. Fires once each battle.` },
   sand:  { name: "Sand Pit",   cost: 80, note: `Only siege engines sink into it: a ram, catapult or powder cart is stuck for ${SAND_SECS} seconds. Soldiers walk over it. Sets itself again each battle.` },
-  tower: { name: "Archer Tower Lv1", cost: 150, note: "A stone tower that stands where you place it and shoots enemies in range. It never moves, so it holds the ground without pushing out. Upgrade each one: first to Archer Tower Lv2, then to one of five Lv3 towers: Archer, Fire, Bomb, Magic or Sniper. You can own 2. Towers work best close together and near your castle, backed by your soldiers: alone they can pick off a straggler or two but will not stop an army." },
+  tower: { name: "Archer Tower Lv1", cost: 150, note: "Stationary defender (max 2). Upgrades to Lv2, then specialize at Lv3 into Archer, Fire, Bomb, Magic, or Sniper." },
 };
 
 const UNIT_SIM = {
@@ -87,7 +87,7 @@ const UNIT_SIM = {
   sniper:  { range: 2.0, as: 2.4, spd: 1.0, armor: .1, shot: "#ffd27a" },
   ram:     { range: 1.1, as: 1.25, spd: .8, armor: .1 },
   cart:    { range: 1.0, as: 1, spd: .45, armor: 0 },
-  tower:   { range: 2.0, as: 1.3, spd: 0, armor: .25, shot: "#c8d8ff" },
+  tower:   { range: 3.5, as: 1.3, spd: 0, armor: .25, shot: "#c8d8ff" },
   catapult: { range: 2.0, as: 3.5, spd: .5, armor: .05, rammer: 1 }, // sets up two tiles from a castle, then lobs a boulder every 3.5 seconds
 };
 
@@ -100,20 +100,20 @@ const bodyOf = e => BODY[e.key] || [.3, 1.5];
 // Towers: each one you own is upgraded on its own. Archer Tower Lv1, then Lv2 (needs a Fortress), then one of five level 3 branches (needs a Citadel).
 // Each stage is a full unit entry so the battle, replays and sprites treat it like any other body; it just never moves.
 Object.assign(UNITS, {
-  tower2: { name: "Archer Tower Lv2", cost: 250, hp: 345, atk: 25, tower: true, noUpgrade: true, note: "Longer reach and a faster, harder shot than Lv1. Upgrade it again to pick one of five Lv3 towers." },
-  towerA: { name: "Archer Tower Lv3", cost: 400, hp: 480, atk: 38, tower: true, noUpgrade: true, note: "The strongest plain arrow tower: tough, long reach and a quick, hard shot." },
-  towerB: { name: "Bomb Tower", cost: 400, hp: 420, atk: 38, tower: true, noUpgrade: true, note: "Lobs bombs that splash most of their damage on enemies next to the target. Ignores armour. Best against clumps." },
-  towerM: { name: "Magic Tower", cost: 400, hp: 360, atk: 38, tower: true, noUpgrade: true, note: "Fires magic bolts. Magic is good against light and heavy armour, but weak against castles and walls." },
-  towerF: { name: "Fire Tower", cost: 400, hp: 420, atk: 28, tower: true, noUpgrade: true, note: "Fires burning arrows. Weaker than an Archer Tower Lv3 against soldiers, but does four times the damage to siege engines: rams, catapults and powder carts. Build one to guard against siege." },
-  towerS: { name: "Sniper Tower", cost: 400, hp: 330, atk: 81, tower: true, noUpgrade: true, note: "Very long range, very high damage, slow shots. Great against light targets and heroes, poor against heavy armour." },
+  tower2: { name: "Archer Tower Lv2", cost: 250, hp: 690, atk: 50, tower: true, noUpgrade: true, note: "Tougher, faster, and harder-hitting than Lv1. Upgrades at Lv3 into Archer, Fire, Bomb, Magic, or Sniper." },
+  towerA: { name: "Archer Tower Lv3", cost: 400, hp: 960, atk: 76, tower: true, noUpgrade: true, note: "The strongest plain arrow tower: tough, long reach and a quick, hard shot." },
+  towerB: { name: "Bomb Tower", cost: 400, hp: 840, atk: 76, tower: true, noUpgrade: true, note: "Lobs bombs that splash most of their damage on enemies next to the target. Ignores armour. Best against clumps." },
+  towerM: { name: "Magic Tower", cost: 400, hp: 720, atk: 76, tower: true, noUpgrade: true, note: "Fires magic bolts. Magic is good against light and heavy armour, but weak against castles and walls." },
+  towerF: { name: "Fire Tower", cost: 400, hp: 840, atk: 56, tower: true, noUpgrade: true, note: "Fires burning arrows. Weaker than an Archer Tower Lv3 against soldiers, but does four times the damage to siege engines: rams, catapults and powder carts. Build one to guard against siege." },
+  towerS: { name: "Sniper Tower", cost: 400, hp: 660, atk: 162, tower: true, noUpgrade: true, note: "Very long range, very high damage, slow shots. Great against light targets and heroes, poor against heavy armour." },
 });
 Object.assign(UNIT_SIM, {
-  tower2: { range: 2.0, as: 1.2, spd: 0, armor: .25, shot: "#c8d8ff" },
-  towerA: { range: 2.0, as: 1.1, spd: 0, armor: .3, shot: "#c8d8ff" },
-  towerB: { range: 1.8, as: 2.0, spd: 0, armor: .3, shot: "#ff9a4a", splash: .7 },
-  towerM: { range: 2.0, as: 1.5, spd: 0, armor: .25, shot: "#c89aff" },
-  towerF: { range: 2.0, as: 1.3, spd: 0, armor: .25, shot: "#ff6a2a", vsEngine: 4 },
-  towerS: { range: 2.0, as: 3.0, spd: 0, armor: .25, shot: "#ffe08a" },
+  tower2: { range: 3.5, as: 1.2, spd: 0, armor: .25, shot: "#c8d8ff" },
+  towerA: { range: 3.5, as: 1.1, spd: 0, armor: .3, shot: "#c8d8ff" },
+  towerB: { range: 3.3, as: 2.0, spd: 0, armor: .3, shot: "#ff9a4a", splash: .7 },
+  towerM: { range: 3.5, as: 1.5, spd: 0, armor: .25, shot: "#c89aff" },
+  towerF: { range: 3.5, as: 1.3, spd: 0, armor: .25, shot: "#ff6a2a", vsEngine: 4 },
+  towerS: { range: 4.5, as: 3.0, spd: 0, armor: .25, shot: "#ffe08a" },
 });
 Object.assign(UNIT_TYPES, { tower2: ["pierce", "heavy"], towerA: ["pierce", "heavy"], towerB: ["pure", "heavy"], towerM: ["magic", "heavy"], towerS: ["precision", "heavy"], towerF: ["pierce", "heavy"] });
 Object.assign(UNIT_TIER, { tower2: 1, towerA: 1, towerB: 1, towerM: 1, towerS: 1, towerF: 1 });

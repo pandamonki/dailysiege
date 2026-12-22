@@ -119,7 +119,7 @@ engine the server used, so later balance changes need no date gates.
 
 - Starting gold of 400 on day 1; base pay of 280 gold after day 1, growing 40 a day (280, 320, 360, 400, 440, 480); castle tiers add 90 (Fortress) or 170 (Citadel) a day
   (`js/config/balance.js`). Kill spoils, Santa bounties, contracts, dowries and the bottom-of-the-board catch-up (175–375 gold) come on top.
-- **Santa on the Hill (seasonal event):** Neutral boss guarding the central hill every battle (`SANTA_BOSS` in `js/config/balance.js`; HP `600 + 210 × day`, ATK `16 + 8 × day`). The lord who lands the killing blow earns `60 + 30 × day` gold plus a deterministic random hero item (Tier 1 on Days 1–2, Tier 2 on Days 3–5, Tier 3 on Days 6–7, or its gold value if all 6 slots are full). Paired with the reversible `FESTIVE_MAP` winter map/trees and `FESTIVE_HATS` hero hats visuals.
+- **Santa on the Hill (seasonal event):** Neutral boss guarding the central hill every battle (`SANTA_BOSS` in `js/config/balance.js`; HP `600 + 210 × day`, ATK `16 + 8 × day`). Santa starts each war without a Divine Rapier, but if any dropped Divine Rapier is left unclaimed at the end of a battle, Santa claims it for subsequent days — wielding it (`+100` ATK), appearing on the pre-battle Divine Rapier screen, and dropping it on death for any hero to seize. The lord who lands the killing blow earns `60 + 30 × day` gold plus a deterministic random non-Rapier hero item (Tier 1 on Days 1–2, Tier 2 on Days 3–5, Tier 3 on Days 6–7, or its gold value if all 6 slots are full). Paired with the reversible `FESTIVE_MAP` winter map/trees and `FESTIVE_HATS` hero hats visuals.
 - **Same-day refunds and Reset plan:** Soldiers, items, and walls bought during the current planning phase refund for 100% of their purchase price (older soldiers sell for 25%; older items and walls sell for 50%). **Reset plan** on the map undoes today's draft purchases, sales, upgrades, skill choices, placements and orders. It keeps earlier progress, rewards, banner edits and live alliances. Seal again to replace any standing orders.
 - In a friends war, Reset plan waits for unresolved battles. If the saved start is missing progress from the last battle,
   Reset leaves the plan and gold unchanged. The check accounts for Rapier transfers and claimed gift swaps.
@@ -223,7 +223,7 @@ engine the server used, so later balance changes need no date gates.
 - Taunting Shout draws nearby enemies onto the Warrior for three seconds, or 1.5 seconds for heroes. Siege engines, Santa and
   enemies immune to crowd control ignore it. Spiked Bulwark reflects 15% of a melee hit after defences and before absorption
   if the Warrior has a shield when struck, including the hit that breaks it.
-- Each Divine Rapier drops separately. A hero can own only one at a time. An unclaimed sword stays with its last holder.
+- Each Divine Rapier drops separately. A hero can own only one at a time. Unclaimed dropped swords are lost (and during Santa on the Hill, Santa claims one unclaimed dropped Rapier for subsequent days if not already holding one).
   A new owner with six items sells the oldest for half price to make room. A later sale or replacement stands.
 - Anti-Magic Shell leaves ordinary Hero weapon hits intact, including those from Mages and Shamans. Attacks with an explicit
   damage type use that type throughout the hit.
@@ -310,9 +310,10 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
   Tap the wall on the map or use **Base → Defences → Walls → Sell a wall**, even at zero gold or the wall limit.
   If orders are sealed, choose **Draft** first and seal again after selling.
   Wall health depends on castle tier (Palisade 100, Timber 170, Stone 250).
-- **Towers**, up to 2 (Tower I and Tower II slots): Archer Tower Lv1 (150 gold) → Archer Tower Lv2 (100 gold, Fortress) →
-  one Lv3 tower (150 gold, Citadel): Archer Tower Lv3, Fire, Bomb, Magic or Sniper. Each slot shows the tower's stats beside
-  the picked upgrade's. Upgrading a tower keeps it on its original tile.
+- **Castle towers:** Castle towers deal **40 / 60 / 80** damage (base / Arrow Slits / Ballista) at **4.5 / 4.5 / 5.1** tile range (`BAL.castleAtk`, `BAL.castleRange`, `BAL.castleRangeBallista`).
+- **Towers**, up to 2 (Tower I and Tower II slots): Archer Tower Lv1 (150 gold, 540 HP, 30 ATK, 3.5 range) → Archer Tower Lv2 (100 gold, Fortress, 690 HP, 50 ATK, 3.5 range) →
+  one Lv3 tower (150 gold, Citadel): Archer Tower Lv3 (960 HP, 76 ATK, 3.5 range), Fire (840 HP, 56 ATK, 3.5 range), Bomb (840 HP, 76 ATK, 3.3 range), Magic (720 HP, 76 ATK, 3.5 range) or Sniper (660 HP, 162 ATK, 4.5 range). Each slot shows the tower's stats beside
+  the picked upgrade's. Upgrading a tower keeps it on its original tile. Placeable towers automatically prioritize their intended counter targets in range (Fire targets siege engines, Bomb targets the tightest clump, Magic/Sniper/Archer target the highest damage-type multiplier, with Sniper favouring heroes).
 - The top of the Defences tab counts what you own against each limit: traps out of 4, towers out of 2, walls out of 5.
 - From 19 Nov **walls block everyone**, including their owner's and allies' soldiers, who route round through the gaps.
   The planning rules always keep a way through to every castle.
@@ -636,8 +637,8 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - A fallen castle stops counting for Lone Wolf. Its surviving troops remain friendly until their pact breaks. The last
   alliance split ends friendships in both directions, including with fallen allies. Surviving attackers still earn castle
   gold, kill credit and progress towards contracts even though their lord can no longer win.
-- A pact can be disbanded cleanly or betrayed immediately from battle start (`t = 0`, no activation conditions or time-slot dropdowns). Target orders are overridden until all betrayed allies are defeated.
-  - **Betray Base** (1 or both allies): At the start of the match, your Front units escort your hero right up next to the allied keep without drawing third-party aggro. If an enemy intercepts an escort unit or hero, that escort unit peels off laterally as a decoy so the hero and remaining army continue unimpeded. Your hero plants the bomb (exact 50% castle max HP pure damage, bypassing castle armour) with the escort right beside the keep ready to finish it off. With two allies set to Betray Base, the hero plants silently at the first keep, travels to the second keep, and activates both bombs together (if the second keep falls or the traitor hero dies en route, the planted bomb triggers immediately with a dying-hand detonator showcase).
+- A pact can be disbanded cleanly or betrayed after a deterministic **10–15 second delay** from battle start (no activation conditions or time-slot dropdowns). Target orders are overridden until all betrayed allies are defeated.
+  - **Betray Base** (1 or both allies): After the 10–15s delay, your Front units escort your hero right up next to the allied keep without drawing third-party aggro. If an enemy intercepts an escort unit or hero, that escort unit peels off laterally as a decoy so the hero and remaining army continue unimpeded. Your hero plants the bomb (exact 50% castle max HP pure damage, bypassing castle armour) with the escort right beside the keep ready to finish it off. With two allies set to Betray Base, the hero plants silently at the first keep, travels to the second keep, and activates both bombs together (if the second keep falls or the traitor hero dies en route, the planted bomb triggers immediately with a dying-hand detonator showcase).
   - **Betray Hero** (1 ally only — locks out betraying a second ally): Uses the same stealth escort approach to slip behind the allied hero, deals **50% of their max HP as pure betrayal damage**, and overrides target priority to focus the betrayed hero first and then their castle.
   - **Private support in a trio:** When selecting a single returning ally for Betray Base or Betray Hero, the attacker can invite
     the third member to stay allied. Only those two see the invitation, even in public wars. A new third member can support

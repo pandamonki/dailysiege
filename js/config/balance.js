@@ -88,7 +88,7 @@ const FINISH_AT = .5, FINISH_BONUS = 1; // Rogue execute bonus removed
 // castles send out militia waves through the battle (keeps fights going after the armies trade)
 const MILITIA = { first: 35, every: 25, count: 2, hp: 150, atk: 11 };
 // global balance knobs: movement speed, time between attacks, ability cooldowns, castle health
-const BAL = { move: .60, swing: 1.15, cd: 1.1, castleHp: 600 };
+const BAL = { move: .60, swing: 1.15, cd: 1.1, castleHp: 600, castleAtk: 40, castleRange: 4.5, castleRangeBallista: 5.1 };
 // Sudden death: at SD_AT (5:00) every surviving hero and soldier from a living castle is carried to the centre arena, a SD_COUNT second countdown runs, then it is a fight to the death capped at SD_LEN (2:00)
 const SD_AT = 300, SD_COUNT = 5, SD_LEN = 120;
 let SUDDEN_V1_FROM = "2026-11-15"; const suddenV1For = d => String(d) >= SUDDEN_V1_FROM;

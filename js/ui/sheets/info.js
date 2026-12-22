@@ -411,6 +411,13 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.50.3 · Tower buffs, delayed betrayal & Santa Rapier", date: "2026-12-22", size: "small",
+    small: [
+      "All placeable towers now have 2x damage, +100% HP, +1.5 tile range (Sniper Tower 4.5 range), and counter-priority targeting; castle towers deal 2x damage with +1.5 tile range.",
+      "Betrayal heroes now initiate their betrayal approach 10–15 seconds into the battle.",
+      "Santa on the Hill now claims an unclaimed dropped Divine Rapier at battle end (+100 ATK, shown on the pre-battle Rapier screen, drops on death).",
+      "Fixed Divine Rapier bugs where Santa could drop a Rapier as a gift item or a hero who died holding a dropped Rapier could still keep it.",
+    ] },
   { v: "v1.50.2 · End-of-day builds", date: "2026-12-21", size: "small",
     small: [
       "Scouting and reports show each hero’s final level and items. Rehearsals and missed turns include Santa gifts.",

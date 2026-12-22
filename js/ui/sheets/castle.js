@@ -83,12 +83,12 @@ function castleSheet() {
     const list = isDef ? DEFENCES[selG] : GEAR[selG], tier = isDef ? S.defences[selG] : S.gear[selG], cur = tier ? list[tier - 1] : null, nx = list[tier];
     const need = nx ? UPGRADE_NEEDS[selG][tier] : 0, locked = nx && ct < need;
     const effect = (k, tr) => { const g = { ...S.gear, [k]: tr };
-      if (!tr && k !== "weapon" && k !== "armour") return k === "walls" ? [["Castle HP", BAL.castleHp]] : k === "tower" ? [["Tower damage", 20], ["Tower range", "3 tiles"]] : [["Effect", "None yet"]];
+      if (!tr && k !== "weapon" && k !== "armour") return k === "walls" ? [["Castle HP", BAL.castleHp]] : k === "tower" ? [["Tower damage", BAL.castleAtk], ["Tower range", `${BAL.castleRange} tiles`]] : [["Effect", "None yet"]];
       if (k === "weapon") return [["Soldier attack", `+${15 * tr}%`], ...(tr >= 3 ? [["Lifesteal", "10% of health removed"]] : [])];
       if (k === "armour") return [["Soldier health", `+${15 * tr}%`], ...(tr >= 2 ? [["Damage taken", `−${[0, 0, 10, 20][tr]}%`]] : [])];
       if (k === "charm") return [["Hero move speed", "+15%"], ...(tr >= 2 ? [["Ability cooldowns", "20% shorter"]] : []), ...(tr >= 3 ? [["Revive", "Twice as fast, full health"]] : [])];
       if (k === "walls") return [["Castle HP", Math.round(BAL.castleHp * (1 + .25 * tr) * CASTLE_TIERS[ct - 1].hp)]];
-      return [["Tower damage", Math.round(20 * [1, 1.5, 2][tr])], ["Tower range", tr >= 2 ? "3.6 tiles" : "3 tiles"]]; };
+      return [["Tower damage", Math.round(BAL.castleAtk * [1, 1.5, 2][tr])], ["Tower range", `${tr >= 2 ? BAL.castleRangeBallista : BAL.castleRange} tiles`]]; };
     const lines = L => L.map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join("");
     body = `<div class="abtiles five armoury-slots">${slots.map(([k, l, g]) => { const tt = (k === "walls" || k === "tower") ? S.defences[k] : S.gear[k], mx = (k === "walls" || k === "tower") ? 2 : 3;
       return `<button class="abt${selG === k ? " on" : ""}${tt ? "" : " off"}" data-act="gsel" data-v="${k}" aria-label="${l}"><img class="aico" alt="" src="${ART.gear[k]}"><span class="pips">${Array.from({ length: mx }, (_, i) => `<i class="pip${i < tt ? " on" : ""}"></i>`).join("")}</span><small>${l}</small></button>`; }).join("")}</div>

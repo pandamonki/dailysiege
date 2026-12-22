@@ -13,7 +13,15 @@ function diplomacyReport(plans, persist, hl, me) {
   return { offers, broke, bets: (hl || []).filter(h => h.kind === "betray" && (h.other === me || (h.victims && h.victims.includes(me)))).map(h => ({ pid: h.pid, t: h.t, bmode: h.bmode || "base" })) };
 }
 const RAPIER_ICON = `<svg class="rap" viewBox="0 0 16 16" aria-label="Divine Rapier"><title>Divine Rapier</title><path d="M13.6 1.4 15 1l-.4 1.4-6.1 6.1-1.2-1.2z" fill="#ffd24a" stroke="#8a5a00" stroke-width=".7" stroke-linejoin="round"/><path d="M5.2 8.2l2.6 2.6-1 1-2.6-2.6z" fill="#e0a020" stroke="#8a5a00" stroke-width=".7"/><path d="M4.4 11.6 2 14l.2.2 2.4-2.4z" fill="#8a5a00" stroke="#8a5a00" stroke-width="1.2"/></svg>`;
-function introData(plans, persist, bets, names, final) {
+function santaHasRapierNow() {
+  if (typeof santaNow === "function" && !santaNow()) return false;
+  if (typeof isLive === "function" && isLive() && typeof LIVE !== "undefined" && typeof wSantaHasRapier === "function" && typeof liveClock === "function") {
+    const ck = liveClock();
+    return wSantaHasRapier(LIVE, ck.week, ck.planDay);
+  }
+  return !!(typeof S !== "undefined" && S && S.santaRapier);
+}
+function introData(plans, persist, bets, names, final, santaRapier) {
   const fin2 = !!final && plans.some(p => p.finV2); if (fin2) final = false; // finV2: day 7 pacts hold until one alliance is left
   const key = (a, b) => [a, b].sort().join("|"), byId = Object.fromEntries(plans.map(pl => [pl.pid, pl]));
   const cur = new Set(); plans.forEach(pl => (pl.pacts || []).forEach(o => cur.add(key(pl.pid, o))));
@@ -29,6 +37,8 @@ function introData(plans, persist, bets, names, final) {
   const ranksByPid = Object.fromEntries(plans.map(pl => [pl.pid, pl.rank || 0]));
   const wagers = typeof publicBetsList === "function" ? publicBetsList(betsByPid, ranksByPid, plans.map(pl => pl.pid)) : [];
   const rapiers = plans.filter(pl => (pl.items || []).includes("rapier")).map(pl => pl.pid);
+  const sRap = santaRapier != null ? santaRapier : santaHasRapierNow();
+  if (sRap && (typeof santaNow === "function" ? santaNow() : (typeof SANTA_BOSS !== "undefined" && SANTA_BOSS))) rapiers.push("neutral");
   return { cards: ordered.map(pl => ({ pid: pl.pid, bloc: grp[fnd(pl.pid)].length > 1 ? fnd(pl.pid) : null, name: names[pid(pl)] || pl.name, color: pl.color, cls: pl.cls, level: pl.level, banner: pl.banner, tier: pl.castleTier || 1, me: !!pl.me })), fresh, kept, broken,
     mercs: plans.flatMap(pl => (pl.pieces || []).filter(pc => pc.merc && pc.bid > 0).map(pc => ({ pid: pl.pid, id: pc.merc, gold: pc.bid }))), auction: Object.entries(plans.mercs || {}).filter(([id]) => MERCS[id]).map(([id, h]) => ({ id, winner: h.pid, gold: h.gold, bids: (h.all && h.all.length ? h.all : [{ pid: h.pid, gold: h.gold }]).slice().sort((a, b) => a.gold - b.gold) })), bets: (bets || []).map(h => ({ pid: h.pid, other: h.other })), wagers, final: !!final, fin2, names, rapiers };
   function pid(pl) { return pl.pid; }
@@ -64,7 +74,7 @@ function showIntro(it, done) {
   const traitors = new Set(it.bets.map(b => b.pid));
   const feed = []; let d = 2.4;
   const raps = it.rapiers;
-  raps.forEach(rid => feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">⚔ <b>${nm(rid)}</b> carries the Divine Rapier. Slay them and it can be yours.</li>`));
+  raps.forEach(rid => feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">⚔ <b>${rid === "neutral" ? "Santa" : nm(rid)}</b> carries the Divine Rapier. Slay them and it can be yours.</li>`));
   // One move per departing lord, even when a trio loses two links.
   // Compare battle lineups only. Private offers and short-lived pacts stay private.
   const movers = [...new Set(it.broken.map(x => x.by).filter(Boolean))];
@@ -158,9 +168,9 @@ function rapierIntroAnim(it, done) {
   const raps = it.rapiers;
   if (!raps.length) { done(); return; }
   const old = document.querySelector(".rapfx"); if (old) old.remove();
-  const holders = raps.map(id => (it.cards || []).find(c => c.pid === id)).filter(Boolean);
+  const holders = raps.map(id => id === "neutral" ? { pid: "neutral", name: "Santa", color: "#d62828", santa: true } : (it.cards || []).find(c => c.pid === id)).filter(Boolean);
   if (!holders.length) { done(); return; }
-  const nm = c => esc((it.names && it.names[c.pid]) || c.name || c.pid);
+  const nm = c => esc(c.santa ? "Santa" : (it.names && it.names[c.pid]) || c.name || c.pid);
   const title = holders.length === 1 ? `${nm(holders[0])} holds the Divine Rapier` : `${holders.map(nm).join(" & ")} hold the Divine Rapier`;
   const swordSrc = typeof itemURL === "function" ? itemURL("rapier") : "items/rapier.webp";
   const nextLabel = it.wagers && it.wagers.length ? "To the Tavern Book →" : "To battle →";
@@ -174,9 +184,9 @@ function rapierIntroAnim(it, done) {
     <div class="rapfx-title">${title}</div>
     <p class="rapfx-sub">It drops upon death and can be picked up by any hero. <b>Make it yours.</b></p>
     <div class="rapfx-holders">${holders.map(c => `<div class="rapfx-card" style="--rc:${c.color}">
-      <img class="bmini" alt="" src="${bannerURL(c.banner, c.color, 34, 46)}">
-      <img class="rapfx-spr" alt="" src="${spriteURL("c-" + c.cls, c.color)}">
-      <span class="rapfx-nm"><b>${nm(c)}</b><small>${esc(clsName(c.cls))} · Lv ${c.level}</small></span>
+      ${c.santa ? "" : `<img class="bmini" alt="" src="${bannerURL(c.banner, c.color, 34, 46)}">`}
+      <img class="rapfx-spr" alt="" src="${c.santa ? spriteURL("santa", "#d62828") : spriteURL("c-" + c.cls, c.color)}">
+      <span class="rapfx-nm"><b>${nm(c)}</b><small>${c.santa ? "Neutral Boss · Centre Hill" : `${esc(clsName(c.cls))} · Lv ${c.level}`}</small></span>
       <span class="rapfx-badge"><img alt="" src="${swordSrc}"><em>+100 ATK</em></span>
     </div>`).join("")}</div>
     <button class="btn wax rapfx-go" id="rapgo">${nextLabel}</button>
@@ -274,7 +284,7 @@ function pracPactAge() {
 function practiceInputs() {
   const persist = (S.pHist?.["day" + (DAY - 1)]?.pairsEnd || S.pairs || []).slice(), board = practiceBoard(), plans = buildPlans();
   const opts = { N, finalDay: DAY === 7, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true,
-    balV4: true, suddenV1: true, treesV1: true, heroV3: heroV3Now(), santa: SANTA_BOSS, dayNo: DAY,
+    balV4: true, suddenV1: true, treesV1: true, heroV3: heroV3Now(), santa: SANTA_BOSS, santaRapier: !!(S && S.santaRapier), dayNo: DAY,
     ranks: rankMap(board, plans.map(p => p.pid)), twist: pracTwist(), pactAge: pracPactAge() };
   const yesterday = S.pHist && S.pHist["day" + (DAY - 1)];
   return JSON.parse(JSON.stringify({ plans, board, opts, seed: 7919 * DAY + 101, persist,
@@ -318,8 +328,8 @@ function playPractice(inputs, saved) {
   return res;
 }
 function startBattle(watch) {
-  let res, plansUsed, persist, bets, finalDay = false;
-  if (isLive()) { const ck = liveClock(), { N: size, plans, final, twist, offers, picks, pactAge } = liveBattlePlans(ck.planDay, { test: true }); res = runBattle(plans, daySeed(ck.planDay) + 1, { N: size, finalDay: final, ultV2: ultV2For(ck.planDay), balV2: balV2For(ck.planDay), balV3: balV3For(ck.planDay), fairV1: fairV1For(ck.planDay), pickV1: pickV1For(ck.planDay), balV4: balV4For(ck.planDay), suddenV1: suddenV1For(ck.planDay), treesV1: treesV1For(ck.planDay), heroV3: heroV3For(ck.planDay), santa: santaFor(ck.planDay), dayNo: ck.dayNo, twist, pactAge }); res.contracts = settleContracts(res, picks, offers, twist); res.offers = offers; res.rehearsal = true; plansUsed = plans; persist = carriedPairs(ck.planDay); finalDay = final; bets = liveYesterdayBets(ck.planDay); DAY_FOR_INTRO = ck.dayNo; }
+  let res, plansUsed, persist, bets, finalDay = false, santaRap = undefined;
+  if (isLive()) { const ck = liveClock(), { N: size, plans, final, twist, offers, picks, pactAge, santaRapier } = liveBattlePlans(ck.planDay, { test: true }); res = runBattle(plans, daySeed(ck.planDay) + 1, { N: size, finalDay: final, ultV2: ultV2For(ck.planDay), balV2: balV2For(ck.planDay), balV3: balV3For(ck.planDay), fairV1: fairV1For(ck.planDay), pickV1: pickV1For(ck.planDay), balV4: balV4For(ck.planDay), suddenV1: suddenV1For(ck.planDay), treesV1: treesV1For(ck.planDay), heroV3: heroV3For(ck.planDay), santa: santaFor(ck.planDay), santaRapier, dayNo: ck.dayNo, twist, pactAge }); res.contracts = settleContracts(res, picks, offers, twist); res.offers = offers; res.rehearsal = true; plansUsed = plans; persist = carriedPairs(ck.planDay); finalDay = final; bets = liveYesterdayBets(ck.planDay); santaRap = santaRapier; DAY_FOR_INTRO = ck.dayNo; }
   else {
     const saved = watch ? LASTP : null;
     if (watch && !saved) { toast("No practice battle to watch."); return; }
@@ -327,7 +337,7 @@ function startBattle(watch) {
     res = playPractice(inputs, saved);
     plansUsed = inputs.plans.slice(); plansUsed.mercs = inputs.mercs;
     persist = inputs.persist; bets = inputs.betrayals;
-    finalDay = inputs.opts.finalDay; DAY_FOR_INTRO = inputs.opts.dayNo;
+    finalDay = inputs.opts.finalDay; santaRap = inputs.opts.santaRapier; DAY_FOR_INTRO = inputs.opts.dayNo;
   }
   res.names = Object.fromEntries(res.results.map(r => [r.pid, r.pid === res.me ? (isLive() ? MY_NAME : "You") : r.name]));
   replay = { res, time: 0, playing: false, speed: 1, done: false, logN: -1, auto: true };
@@ -336,7 +346,7 @@ function startBattle(watch) {
   render(); buildReplayUI();
   res.dip = diplomacyReport(plansUsed, persist, res.hl, res.me);
   if (watch === "reel") { startReel(false); return; }
-  const intro = introData(plansUsed, persist, bets, res.names, finalDay);
+  const intro = introData(plansUsed, persist, bets, res.names, finalDay, santaRap);
   showIntro(intro, () => rapierIntroAnim(intro, () => tavernWagersAnim(intro, () => { if (replay) replay.playing = true; })));
 }
 function liveYesterdayBets(dayKey) {
