@@ -60,11 +60,23 @@ function draw(t) {
   }
   const live = isLive();
   castle(live ? LIVE.uid : "you", CASTLE, MY_COLOR, live ? MY_NAME : "You", null, S.banner, S.castle || 1);
-  if (typeof santaNow === "function" ? santaNow() : (typeof SANTA_BOSS !== "undefined" && SANTA_BOSS)) items.push([CENTRE + .75, () => {
+  const hasSanta = typeof santaNow === "function" ? santaNow() : (typeof SANTA_BOSS !== "undefined" && SANTA_BOSS);
+  const santaRap = hasSanta && typeof santaHasRapierNow === "function" && santaHasRapierNow();
+  if (hasSanta) items.push([CENTRE + .75, () => {
     const selS = psel && psel.t === "santa";
+    if (santaRap) drawRapierBeam(MID, MID + ts * .25, t);
     if (selS) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.beginPath(); ctx.ellipse(MID, MID + ts * .22, ts * .46, ts * .2, 0, 0, 7); ctx.stroke(); }
-    drawSprite("santa", "#d62828", MID, MID + ts * .25, 1.25);
+    const top = drawSprite("santa", "#d62828", MID, MID + ts * .25, 1.25);
+    if (santaRap) drawRapierBadge(MID, top - ts * .34, t);
   }]);
+  const cRapN = typeof centerRapiersNow === "function" ? centerRapiersNow() : 0;
+  if (cRapN > 0) {
+    for (let i = 0; i < cRapN; i++) {
+      const ang = (i / cRapN) * 6.283185307179586, rad = cRapN === 1 && !hasSanta ? 0 : 1.1;
+      const rx = (N / 2 + dcos(ang) * rad) * ts, ry = (N / 2 + dsin(ang) * rad) * ts;
+      items.push([ry / ts + .2, () => drawGroundRapier(rx, ry, t)]);
+    }
+  }
   if (!seeArmies() && isLive()) { // before the first battle every lord's hero stands guard beside their castle (yours too, until you place it yourself)
     const guard = (r, q, key, color) => { const dr = r < CENTRE ? 1 : -1, dq = q < CENTRE ? 1 : -1; items.push([r + dr + .95, () => drawFigure(key, color, r + dr, q + dq, true, 1, false, t, {})]); };
     RIVALS.forEach(rv => { if (rv.cls && CLASSES[rv.cls]) guard(rv.pos[0], rv.pos[1], "c-" + rv.cls, rv.color); });
@@ -75,7 +87,8 @@ function draw(t) {
   if (seeArmies()) RARMY.forEach((u, ui) => {
     const rv = RIVALS.find(x => x.id === u.rid), friendly = (S.diplo[u.rid] || {}).rel === "ally";
     const selR = (sheet && (sheet.type === "rival" || sheet.type === "rhero") && sheet.id === u.rid) || (psel && psel.t === "rival" && psel.id === u.rid && psel.u === ui);
-    items.push([u.r + .95, () => drawFigure(u.key, rv.color, u.r, u.c, u.champ, u.hp, friendly, t, { ring: selR, name: u.champ ? rivalLabel(rv) : null, lvl: u.champ ? null : u.lvl })]);
+    const rRap = u.champ && typeof rivalHeroData === "function" && (rivalHeroData(rv)?.items || []).includes("rapier") ? ["rapier"] : null;
+    items.push([u.r + .95, () => drawFigure(u.key, rv.color, u.r, u.c, u.champ, u.hp, friendly, t, { ring: selR, name: u.champ ? rivalLabel(rv) : null, lvl: u.champ ? null : u.lvl, items: rRap })]);
   });
   const myWalls = myWallTiles();
   Object.entries(S.place).forEach(([key, ref]) => {

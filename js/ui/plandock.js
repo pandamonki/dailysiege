@@ -45,7 +45,7 @@ function planSrc(p) {
   }
   if (p.t === "castle") {
     const t = Math.max(1, Math.min(3, S.castle || 1)), d = S.defences || {};
-    return { m: { kind: "castle", ctier: t, maxhp: BAL.castleHp * (1 + .25 * (d.walls || 0)) * CASTLE_TIERS[t - 1].hp, hp: BAL.castleHp * (1 + .25 * (d.walls || 0)) * CASTLE_TIERS[t - 1].hp, atk: 20 * [1, 1.5, 2][d.tower || 0], atype: "pierce", armour: "fortified", armor: .25, as: 1.5, range: (d.tower || 0) >= 2 ? 3.6 : 3, defences: d, banner: S.banner }, color: MY_COLOR, who: "You", title: CASTLE_TIERS[t - 1].name, role: "Your stronghold", ranks: {}, cd: none };
+    return { m: { kind: "castle", ctier: t, maxhp: BAL.castleHp * (1 + .25 * (d.walls || 0)) * CASTLE_TIERS[t - 1].hp, hp: BAL.castleHp * (1 + .25 * (d.walls || 0)) * CASTLE_TIERS[t - 1].hp, atk: BAL.castleAtk * [1, 1.5, 2][d.tower || 0], atype: "pierce", armour: "fortified", armor: .25, as: 1.5, range: (d.tower || 0) >= 2 ? BAL.castleRangeBallista : BAL.castleRange, defences: d, banner: S.banner }, color: MY_COLOR, who: "You", title: CASTLE_TIERS[t - 1].name, role: "Your stronghold", ranks: {}, cd: none };
   }
   if (p.t === "rival") {
     const r = RIVALS.find(x => x.id === p.id); if (!r) return null;
@@ -60,12 +60,15 @@ function planSrc(p) {
     if (e) { const b = UNITS[e.key]; if (!b) return null; const sim = UNIT_SIM[e.key] || {}, ty = UNIT_TYPES[e.key] || [], ut = unitUpTier(r.seen && r.seen.unitUp, e.key), st = unitStats({ type: e.key }, r.seen && r.seen.unitUp);
       return { m: { kind: "unit", key: e.key, maxhp: st.hp, hp: st.hp * (e.hp ?? 1), atk: st.atk, atype: ty[0], armour: ty[1], armor: sim.armor || 0, as: sim.as || 1, range: sim.range || 1.1, spd: sim.spd || 1.4 }, color: r.color, who: r.name, title: `${b.name}${unitUpStars(ut)}`, role: `${r.name}'s soldier`, ranks: {}, cd: none, rival: true }; }
     const t = Math.max(1, Math.min(3, r.ctier || 1)), hp = BAL.castleHp * CASTLE_TIERS[t - 1].hp;
-    return { m: { kind: "castle", ctier: t, maxhp: hp, hp, atk: 20, atype: "pierce", armour: "fortified", armor: .25, as: 1.5, range: 3, defences: {}, banner: r.banner }, color: r.color, who: r.name, title: `${r.name}'s ${CASTLE_TIERS[t - 1].name}`, role: r.cls ? `${CLASSES[r.cls].name} lord` : "Class unknown", ranks: {}, cd: none, rival: true };
+    return { m: { kind: "castle", ctier: t, maxhp: hp, hp, atk: BAL.castleAtk, atype: "pierce", armour: "fortified", armor: .25, as: 1.5, range: BAL.castleRange, defences: {}, banner: r.banner }, color: r.color, who: r.name, title: `${r.name}'s ${CASTLE_TIERS[t - 1].name}`, role: r.cls ? `${CLASSES[r.cls].name} lord` : "Class unknown", ranks: {}, cd: none, rival: true };
   }
   if (p.t === "santa") {
     const d = curDayNo(), hp = 600 + 210 * d, atk = 16 + 8 * d, gold = 60 + 30 * d, tier = d <= 2 ? 1 : d <= 5 ? 2 : 3;
+    const hasRap = typeof santaHasRapierNow === "function" && santaHasRapierNow();
+    const atkHtml = hasRap && typeof atkSplit === "function" ? atkSplit(atk, typeof ITEM_ATK !== "undefined" ? ITEM_ATK.rapier : 100) : atk;
     const sp = (ic, v) => `<span>${ic} <b>${v}</b></span>`;
-    return { thing: true, stats: { bar: hp, html: sp("⚔", atk) + sp("🪙", `+${gold}g`) + sp("🎁", `Tier ${tier} item`) }, title: "Santa on the Hill", role: `Day ${d} Neutral Boss`, color: "#d62828", img: typeof spriteURL === "function" ? spriteURL("santa", "#d62828") : "", note: "Slay Santa on the central hill to claim his gold bounty and a random item." };
+    const rapChip = hasRap ? `<span><img class="ui" style="width:14px;height:14px;vertical-align:-2px;margin-right:2px" alt="" src="${typeof itemURL === "function" ? itemURL("rapier") : "items/rapier.webp"}"><b>Divine Rapier</b></span>` : "";
+    return { thing: true, rapier: hasRap, stats: { bar: hp, html: sp("⚔", atkHtml) + sp("🪙", `+${gold}g`) + sp("🎁", `Tier ${tier} item`) + rapChip }, title: "Santa on the Hill", role: `Day ${d} Neutral Boss`, color: "#d62828", img: typeof spriteURL === "function" ? spriteURL("santa", "#d62828") : "", note: hasRap ? "Wields the Divine Rapier (+100 ATK) and drops it on death. Slay Santa on the central hill to claim his gold bounty, a random item, and the Rapier." : "Slay Santa on the central hill to claim his gold bounty and a random item." };
   }
   if (p.t === "wall" || p.t === "trap") {
     const w = p.t === "wall" ? findWall(p.id) : findTrap(p.id); if (!w) return null;
@@ -122,13 +125,15 @@ function renderPlanDock() {
   }
   const dockClass = other ? "pd pd-shared" : "pd";
   if (src.thing) {
-    el.innerHTML = `<div class="${dockClass}"><div class="pd-main"><span class="pd-por" style="--c:${src.color}">${src.img ? `<img alt="" src="${src.img}">` : `<b class="gl">▦</b>`}</span><span class="pd-info"><span class="pd-nm"><b>${esc(src.title)}</b><small>${src.role}</small></span>${src.stats.bar ? `<span class="pd-bar"><i style="width:100%"></i><span>${src.stats.bar} / ${src.stats.bar}</span></span>` : ""}<span class="pd-stats">${src.stats.html}</span></span></div><div class="pd-act">${acts.map(pdBtn).join("")}</div></div>`;
+    const rapIc = src.rapier && typeof RAPIER_ICON !== "undefined" ? RAPIER_ICON : "";
+    el.innerHTML = `<div class="${dockClass}"><div class="pd-main"><span class="pd-por" style="--c:${src.color}">${src.img ? `<img alt="" src="${src.img}">` : `<b class="gl">▦</b>`}</span><span class="pd-info"><span class="pd-nm"><b>${esc(src.title)}${rapIc}</b><small>${src.role}</small></span>${src.stats.bar ? `<span class="pd-bar"><i style="width:100%"></i><span>${src.stats.bar} / ${src.stats.bar}</span></span>` : ""}<span class="pd-stats">${src.stats.html}</span></span></div><div class="pd-act">${acts.map(pdBtn).join("")}</div></div>`;
     ud.hidden = true; tipEl.hidden = true; document.body.classList.remove("pdx"); return;
   }
   const m = src.m, img = portraitFor(m, src.color), hpf = Math.max(0, Math.min(1, m.hp / m.maxhp));
+  const rapIc = m.kind === "champ" && Array.isArray(m.items) && m.items.includes("rapier") && typeof RAPIER_ICON !== "undefined" ? RAPIER_ICON : "";
   const st = `<span>${m.kind === "unit" && m.key === "healer" ? `✚ <b>${UNIT_SIM.healer.heal}</b>` : `⚔ <b>${m.fatk ? atkSplit(m.atk, m.fatk) : Math.round(m.atk)}</b>`}</span><span>🛡 <b>${ARMOUR_TYPES[m.armour] || "–"}</b></span>${m.kind === "castle" || m.tower ? `<span>➶ <b>${m.range.toFixed(1)}</b></span>` : `<span>👢 <b>${m.spd.toFixed(2)}</b></span>`}`;
   el.innerHTML = `<div class="${dockClass}"><div class="pd-main"><span class="pd-por" style="--c:${src.color}">${img ? `<img alt="" src="${img}">` : m.kind === "castle" ? `<img class="art" alt="" src="icons/ui/castle${m.ctier}.webp">` : `<b class="gl">W</b>`}${m.lvl ? `<i class="lv">${m.lvl}</i>` : ""}</span>
-    <span class="pd-info"><span class="pd-nm${src.rival && m.kind === "castle" ? " rival-castle" : ""}"><b>${esc(src.title)}</b>${m.kind === "unit" ? "" : `<small>${esc(src.role)}</small>`}</span><span class="pd-bar${src.rival ? " bad" : ""}"><i style="width:${hpf * 100}%"></i><span>${Math.round(m.hp)} / ${Math.round(m.maxhp)}</span></span><span class="pd-stats">${st}</span></span></div>
+    <span class="pd-info"><span class="pd-nm${src.rival && m.kind === "castle" ? " rival-castle" : ""}"><b>${esc(src.title)}${rapIc}</b>${m.kind === "unit" ? "" : `<small>${esc(src.role)}</small>`}</span><span class="pd-bar${src.rival ? " bad" : ""}"><i style="width:${hpf * 100}%"></i><span>${Math.round(m.hp)} / ${Math.round(m.maxhp)}</span></span><span class="pd-stats">${st}</span></span></div>
     <div class="pd-act">${acts.map(pdBtn).join("")}</div></div>`;
   ud.hidden = true; tipEl.hidden = true; document.body.classList.remove("pdx"); // the strip stays small and fixed: no tap-to-expand panel over the map
 }

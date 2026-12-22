@@ -499,8 +499,49 @@ function nameTag(cx, y, text, color, lvl) {
     ctx.fillStyle = "#3e2714"; ctx.font = `800 ${Math.round(ts * (lvl > 9 ? .17 : .21))}px Alegreya, Georgia, serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(lvl), bx, by2 + 1); ctx.textAlign = "start";
   }
 }
+function drawRapierBeam(cx, by, t) {
+  ctx.save();
+  const bh = ts * 4.2, bw = ts * .68, gr = ctx.createLinearGradient(cx, by - bh, cx, by + ts * .05);
+  gr.addColorStop(0, "rgba(255,228,110,0)");
+  gr.addColorStop(.45, "rgba(255,220,88,.22)");
+  gr.addColorStop(.85, "rgba(255,214,68,.44)");
+  gr.addColorStop(1, "rgba(255,232,128,.6)");
+  ctx.fillStyle = gr;
+  ctx.beginPath(); ctx.moveTo(cx - bw * .42, by - bh); ctx.lineTo(cx + bw * .42, by - bh); ctx.lineTo(cx + bw * .78, by + ts * .02); ctx.lineTo(cx - bw * .78, by + ts * .02); ctx.closePath(); ctx.fill();
+  glow(cx, by - ts * .25, ts * .95, ts * .45, "#ffd34d", .65 + Math.sin(t * 4) * .12);
+  ctx.restore();
+}
+function drawRapierBadge(cx, ry, t) {
+  const y = ry + Math.sin(t * 4.2) * ts * .06, rr = ts * .28;
+  ctx.save();
+  ctx.fillStyle = "rgba(255, 211, 77, .28)"; ctx.beginPath(); ctx.arc(cx, y, rr * 1.32, 0, 7); ctx.fill();
+  ctx.fillStyle = "rgba(38, 22, 4, .88)"; ctx.strokeStyle = "#ffd34d"; ctx.lineWidth = Math.max(1.5, ts * .045);
+  ctx.beginPath(); ctx.arc(cx, y, rr, 0, 7); ctx.fill(); ctx.stroke();
+  const im = typeof ITEM_ART !== "undefined" && ITEM_ART.rapier;
+  if (im && im.complete && im.naturalWidth > 0) {
+    ctx.beginPath(); ctx.arc(cx, y, rr * .9, 0, 7); ctx.clip();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(im, cx - rr * .92, y - rr * .92, rr * 1.84, rr * 1.84);
+  } else {
+    ctx.strokeStyle = "#ffe484"; ctx.lineWidth = Math.max(1.5, ts * .06);
+    ctx.beginPath(); ctx.moveTo(cx - rr * .45, y + rr * .45); ctx.lineTo(cx + rr * .45, y - rr * .45); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawGroundRapier(px, py, t) {
+  const pulse = .5 + .5 * Math.sin(t * 6);
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const g = ctx.createRadialGradient(px, py, 0, px, py, ts * (.55 + .2 * pulse));
+  g.addColorStop(0, "rgba(255,220,90,.75)"); g.addColorStop(1, "rgba(255,200,60,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, ts * .75, 0, 7); ctx.fill();
+  ctx.restore();
+  drawRapierBadge(px, py - ts * .12, t);
+}
 function drawFigure(key, color, r, q, isChamp, frac, friendly, t, extra) {
   const cx = (q + .5) * ts, by = (r + .95) * ts;
+  const hasRap = isChamp && extra && extra.items && extra.items.includes("rapier");
+  if (hasRap) drawRapierBeam(cx, by, t);
   if (isChamp) {
     glow(cx, by - ts * .5, ts * 1.0, ts * 1.05, color, .8 + Math.sin(t * 3 + q) * .12);
     ctx.strokeStyle = color; ctx.lineWidth = ts * .06; ctx.beginPath(); ctx.ellipse(cx, by - ts * .05, ts * .36, ts * .13, 0, 0, 7); ctx.stroke();
@@ -512,6 +553,7 @@ function drawFigure(key, color, r, q, isChamp, frac, friendly, t, extra) {
   if (fx) drawHeroOrbs(ctx, cx, by, ts, t, fx, q, false);
   const y = hpBar(cx, top, frac, friendly);
   if (extra && extra.name) nameTag(cx, y - ts * .02, extra.name, color, isChamp ? extra.lvl : null);
+  if (hasRap) drawRapierBadge(cx, y - ts * (extra && extra.name ? .56 : .34), t);
   if (extra && extra.lvl && !(isChamp && extra.name)) {
     const bx = cx + ts * .43, byy = y + ts * .045;
     ctx.fillStyle = "#ecdcb4"; ctx.beginPath(); ctx.arc(bx, byy, ts * .13, 0, 7); ctx.fill(); ctx.strokeStyle = "#3e2714"; ctx.lineWidth = 1; ctx.stroke();
