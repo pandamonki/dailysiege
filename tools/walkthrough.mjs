@@ -659,11 +659,14 @@ for (const name of engines) {
     await closeAll();
     const r = await js(async () => { const names = { a: "You", b: "Brannoch", c: "Mira", d: "Tolliver", e: "Sable" }, cols = ["#3a7bd5", "#d53a3a", "#3ad56a", "#d5a03a", "#9a4ad5"], cls = ["warrior", "mage", "archer", "rogue", "shaman"];
       const cards = Object.keys(names).map((pid, i) => ({ pid, bloc: null, name: names[pid], color: cols[i], cls: cls[i], level: 3 + i, banner: defaultBanner(), tier: 1 + (i % 3), me: pid === "a" }));
-      showIntro({ cards, fresh: [], kept: [], broken: [], mercs: [], bets: [], final: false, fin2: false, names, rapiers: [], auction: [{ id: "troll", winner: "c", gold: 300, bids: [{ pid: "b", gold: 270 }, { pid: "c", gold: 300 }] }] }, () => {});
+      showIntro({ cards, fresh: [], kept: [], broken: [], mercs: [], bets: [{ pid: "b", other: "d", bmode: "base" }], final: false, fin2: false, names, rapiers: [], auction: [{ id: "troll", winner: "c", gold: 300, bids: [{ pid: "b", gold: 270 }, { pid: "c", gold: 300 }] }] }, () => {});
       await new Promise(res => setTimeout(res, 9500));
-      const hs = new Set([...document.querySelectorAll("#intro .icard")].map(c => Math.round(c.getBoundingClientRect().height))), st = document.querySelector('#intro .icard[data-pid="c"] .hw .mbadge'), lefts = new Set([...document.querySelectorAll("#intro .icard")].map(c => Math.round(c.getBoundingClientRect().left))), out = { sizes: hs.size, cols: lefts.size, stack: !!st && !st.classList.contains("hid"), name: st ? st.title : "" };
+      const hs = new Set([...document.querySelectorAll("#intro .icard")].map(c => Math.round(c.getBoundingClientRect().height))), st = document.querySelector('#intro .icard[data-pid="c"] .hw .mbadge'), lefts = new Set([...document.querySelectorAll("#intro .icard")].map(c => Math.round(c.getBoundingClientRect().left)));
+      const inlineTags = document.querySelectorAll("#intro .icard .tx .lordtag").length;
+      const bTraitors = document.querySelectorAll('#intro .icard[data-pid="b"] .itags .lordtag.traitor').length;
+      const out = { sizes: hs.size, cols: lefts.size, stack: !!st && !st.classList.contains("hid"), name: st ? st.title : "", inlineTags, bTraitors };
       document.getElementById("intro").remove(); return out; });
-    if (r.sizes !== 1) throw new Error("lord cards are not all the same size"); if (r.cols !== 2) throw new Error("lords are not two to a row"); if (!r.stack || !/Troll/.test(r.name)) throw new Error("the hired group did not land as an icon on the winner's hero"); });
+    if (r.sizes !== 1) throw new Error("lord cards are not all the same size"); if (r.cols !== 2) throw new Error("lords are not two to a row"); if (!r.stack || !/Troll/.test(r.name)) throw new Error("the hired group did not land as an icon on the winner's hero"); if (r.inlineTags !== 0) throw new Error("badges are still inside the card name slot"); if (r.bTraitors !== 1) throw new Error(`expected 1 traitor badge on betrayer card, got ${r.bTraitors}`); });
   await step("compare and buy a tower upgrade", async () => { await closeAll(); await js(() => { S.castle = 3; const t = S.traps.find(x => x.type === "tower"); t.tk = "tower2"; render(); });
     await tap('#cmdbar [data-v="keep"]'); await tap('#sheet .tabs button:has-text("Defences")'); await tap('#sheet [data-act="dsel"][data-v="tw1"]');
     if (await page.locator('#sheet [data-act="move"]').count()) throw new Error("the owned tower slot still offers Move");
