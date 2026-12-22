@@ -1562,7 +1562,7 @@ test("v1.50.3: tower buffs, counter-priority targeting, delayed betrayal, and Sa
   const world = loadSim({ extraFiles: WORLD_FILES });
   const W = {
     battles: {
-      "2026-12-21": { week: "2026-12-21", rapiers: [{ from: "p2", to: "neutral" }, { from: "p3", to: "center" }] },
+      "2026-12-21": { week: "2026-12-21", rapiers: [{ from: "p2", to: "neutral" }, { from: "p3", to: "center" }, { from: "p6", to: null }] },
       "2026-12-22": { week: "2026-12-21", rapiers: [{ from: "neutral", to: "p1" }, { from: "center", to: "p4" }, { from: "p5", to: "center" }] },
     },
   };
@@ -1572,8 +1572,8 @@ test("v1.50.3: tower buffs, counter-priority targeting, delayed betrayal, and Sa
   assert.equal(wSantaHasRapier(W, "2026-12-21", "2026-12-22"), true);
   assert.equal(wSantaHasRapier(W, "2026-12-21", "2026-12-23"), false);
   assert.equal(wCenterRapiers(W, "2026-12-21", "2026-12-21"), 0);
-  assert.equal(wCenterRapiers(W, "2026-12-21", "2026-12-22"), 1);
-  assert.equal(wCenterRapiers(W, "2026-12-21", "2026-12-23"), 1);
+  assert.equal(wCenterRapiers(W, "2026-12-21", "2026-12-22"), 2);
+  assert.equal(wCenterRapiers(W, "2026-12-21", "2026-12-23"), 2);
 
   // 5. Betrayal never initiates before t = 10s
   const bDelay = combatFixture(`
