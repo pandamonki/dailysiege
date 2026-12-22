@@ -39,7 +39,7 @@ function treeGeom(n, size, castles) {
   const angs = cs ? cs.map(([r, c]) => datan2(r + .5 - cc, c + .5 - cc)) : null;
   // Five trunks bend gently back between the castles. The same centres drive
   // movement, placement, the gate approach and both battlefield views.
-  const rho = Math.min(Rc - .5, Math.max(3.2, .55 * Rc) + 1), clumps = [];
+  const baseRho = Math.min(Rc - .5, Math.max(3.2, .55 * Rc) + 1), clumps = [];
   const grove = [[-.14, -.47], [.10, -.20], [.57, 0], [.10, .20], [-.14, .47]];
   for (let i = 0; i < n; i++) {
     let am = ref + (i + .5) * sec;
@@ -49,12 +49,27 @@ function treeGeom(n, size, castles) {
       am = a1 + da / 2;
     }
     const ux = dcos(am), uy = dsin(am);
+    // Guarantee a minimum open base clearing around every castle across all map sizes (n=2..12)
+    // by pulling any intruding grove gently inward toward the centre while keeping a >2-tile gate.
+    let rho = baseRho;
+    if (cs) {
+      for (let step = 0; step < 12; step++) {
+        let tooClose = false;
+        for (const [back, across] of grove) {
+          const rad = rho + back, tx = cc + ux * rad - uy * across, ty = cc + uy * rad + ux * across;
+          for (const [cr, cq] of cs) if (hyp(tx - (cq + .5), ty - (cr + .5)) < 3.5) { tooClose = true; break; }
+          if (tooClose) break;
+        }
+        if (!tooClose || rho <= 3.0) break;
+        rho -= 0.25;
+      }
+    }
     grove.forEach(([back, across], k) => {
       const rad = rho + back;
       clumps.push({ x: cc + ux * rad - uy * across, y: cc + uy * rad + ux * across, r: .38, i, k });
     });
   }
-  return { n, cc, half, sec, ref, rim, clumps, rho };
+  return { n, cc, half, sec, ref, rim, clumps, rho: baseRho };
 }
 // a tile whose middle stands in the trees (a blockade or the forest rim): nothing can be placed there in planning
 function treeTile(r, c, n, size) {

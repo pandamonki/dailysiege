@@ -381,3 +381,27 @@ test("Santa starts without a Rapier, claims abandoned Rapiers at battle end, and
   assert.equal(worldRes.day2, true, "Santa holds a Rapier after claiming an abandoned drop");
   assert.equal(worldRes.day3, false, "Santa no longer holds a Rapier after a player takes his");
 });
+
+test("minimum base clearing within trees holds across all map sizes (n=2..12)", () => {
+  const rows = sim.run(`(() => {
+    const out = [];
+    for (let n = 2; n <= 12; n++) {
+      const L = seatLayout(n, true);
+      const G = treeGeom(n, L.N, L.castles);
+      const zoneMin = Math.min(...L.castles.map(c => zoneFor(c, L.N, L.castles, true).size));
+      const minClumpDist = Math.min(...L.castles.map(([r, c]) => Math.min(...G.clumps.map(cl => hyp(c + .5 - cl.x, r + .5 - cl.y)))));
+      let gateGap = 99;
+      for (let i = 0; i < n; i++) {
+        const g1 = G.clumps.filter(c => c.i === i), g2 = G.clumps.filter(c => c.i === (i + 1) % n);
+        for (const a of g1) for (const b of g2) gateGap = Math.min(gateGap, hyp(a.x - b.x, a.y - b.y) - 2 * a.r);
+      }
+      out.push({ n, zoneMin, minClumpDist, gateGap });
+    }
+    return out;
+  })()`);
+  for (const r of rows) {
+    assert.ok(r.zoneMin >= 25, `n=${r.n}: expected >=25 usable tiles, got ${r.zoneMin}`);
+    assert.ok(r.minClumpDist >= 3.5, `n=${r.n}: expected grove trees >=3.5 tiles from castle, got ${r.minClumpDist.toFixed(2)}`);
+    assert.ok(r.gateGap >= 2.0, `n=${r.n}: expected >=2.0 tile gate corridor, got ${r.gateGap.toFixed(2)}`);
+  }
+});
