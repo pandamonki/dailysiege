@@ -182,8 +182,8 @@ test("aggro edge: empty target list and home guards still engage nearby enemies 
 
     // Guard unit defending a's castle attacks un-targeted intruder b next to a's castle
     a.targets = ["c"]; b.targets = ["d"];
-    a.pieces = [champ(a.castle[0], a.castle[1]), { kind: "unit", type: "footman", order: "guard", r: a.castle[0], c: a.castle[1] + 1 }];
-    b.pieces = [champ(a.castle[0], a.castle[1] + 2)];
+    a.pieces = [champ(a.castle[0], a.castle[1]), { kind: "unit", type: "footman", order: "guard", r: a.castle[0] - 1, c: a.castle[1] + 1 }];
+    b.pieces = [champ(a.castle[0] - 1, a.castle[1])];
     const y = fight(sides, { duel: {} });
     const guardHits = y.events.some(e => e.ty === "atk" && e.t < 3 && y.meta[e.id]?.pid === "a" && y.meta[e.id]?.kind === "unit");
     return { emptyHits, guardHits };`);
@@ -333,9 +333,10 @@ test("towers prioritize their intended weakness targets first and Sniper Tower h
 
 test("Santa starts without a Rapier, claims abandoned Rapiers at battle end, and wields/drops one (+100 ATK) when holding it", () => {
   const res = combatFixture(`
+    const mid = Math.floor(L.N / 2);
     a.level = 25; a.cls = "warrior"; a.items = ["daedalus", "vanguard", "fang"];
-    a.pieces = [champ(8, 6)];
-    b.castle = [8, 14]; b.pieces = [champ(8, 13)];
+    a.pieces = [champ(mid, mid - 2)];
+    b.castle = [mid, mid + 6]; b.pieces = [champ(mid, mid + 5)];
     const x = runBattle(JSON.parse(JSON.stringify([a, b])), 42, { N: L.N, heroV3: true, santa: true, santaRapier: true, dayNo: 5, fast: false });
     const santaMeta = x.meta.find(m => m.kind === "boss" && m.key === "santa");
     const dropEv = x.events.find(e => e.ty === "rapier" && e.from === "neutral");
@@ -388,14 +389,24 @@ test("minimum base clearing within trees holds across all map sizes (n=2..12)", 
     for (let n = 2; n <= 12; n++) {
       const L = seatLayout(n, true);
       const G = treeGeom(n, L.N, L.castles);
-      const zoneMin = Math.min(...L.castles.map(c => zoneFor(c, L.N, L.castles, true).size));
+      const zones = L.castles.map(c => zoneFor(c, L.N, L.castles, true));
+      const zoneMin = Math.min(...zones.map(z => z.size));
+      const allZ = new Set(zones.flatMap(z => [...z]));
+      let bannerInZone = 0;
+      for (const [r, q] of L.castles) {
+        const dx = q - (L.N - 1) / 2, dy = r - (L.N - 1) / 2, len = hyp(dx, dy) || 1;
+        const ux = dx / len, uy = dy / len, offset = ux >= 0 ? -.75 : .75;
+        const br = Math.min(G.rho - .68, Math.max(CTR_R + .75, len - 5.6));
+        const bx = Math.floor(L.N / 2 + ux * br - uy * offset), by = Math.floor(L.N / 2 + uy * br + ux * offset + .25);
+        if (allZ.has(by + "," + bx)) bannerInZone++;
+      }
       const minClumpDist = Math.min(...L.castles.map(([r, c]) => Math.min(...G.clumps.map(cl => hyp(c + .5 - cl.x, r + .5 - cl.y)))));
       let gateGap = 99;
       for (let i = 0; i < n; i++) {
         const g1 = G.clumps.filter(c => c.i === i), g2 = G.clumps.filter(c => c.i === (i + 1) % n);
         for (const a of g1) for (const b of g2) gateGap = Math.min(gateGap, hyp(a.x - b.x, a.y - b.y) - 2 * a.r);
       }
-      out.push({ n, zoneMin, minClumpDist, gateGap });
+      out.push({ n, zoneMin, minClumpDist, gateGap, bannerInZone });
     }
     return out;
   })()`);
@@ -403,6 +414,7 @@ test("minimum base clearing within trees holds across all map sizes (n=2..12)", 
     assert.ok(r.zoneMin >= 25, `n=${r.n}: expected >=25 usable tiles, got ${r.zoneMin}`);
     assert.ok(r.minClumpDist >= 3.5, `n=${r.n}: expected grove trees >=3.5 tiles from castle, got ${r.minClumpDist.toFixed(2)}`);
     assert.ok(r.gateGap >= 2.0, `n=${r.n}: expected >=2.0 tile gate corridor, got ${r.gateGap.toFixed(2)}`);
+    assert.equal(r.bannerInZone, 0, `n=${r.n}: roadside banner overlapped deployment zone (${r.bannerInZone})`);
   }
 });
 

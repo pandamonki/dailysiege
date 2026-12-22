@@ -396,12 +396,12 @@ test("repeated phone redraws move a local edit, the reset position and the last 
     sanitizePlace();
   `);
   const s = JSON.parse(JSON.stringify(g.get("S")));
-  assert.deepEqual(s.place, { "3,9": "champ", "4,9": "A" });
-  assert.deepEqual(s.daySnap.place, { "3,9": "champ" });
-  assert.deepEqual(s.sealedStart.place, { "2,9": "champ" });
-  assert.deepEqual(s.sealedStart.placeCastle, [1, 9]);
-  assert.deepEqual(s.sealedSnap.pieces, [{ kind: "champ", r: 2, c: 9 }]);
-  assert.deepEqual(s.sealedSnap.castle, [1, 9]);
+  assert.deepEqual(s.place, { "4,12": "champ", "5,12": "A" });
+  assert.deepEqual(s.daySnap.place, { "4,12": "champ" });
+  assert.deepEqual(s.sealedStart.place, { "3,12": "champ" });
+  assert.deepEqual(s.sealedStart.placeCastle, [2, 12]);
+  assert.deepEqual(s.sealedSnap.pieces, [{ kind: "champ", r: 3, c: 12 }]);
+  assert.deepEqual(s.sealedSnap.castle, [2, 12]);
 });
 
 test("a map resize keeps traps under heroes and soldiers in drafts, reset plans and seals", () => {
@@ -424,12 +424,12 @@ test("a map resize keeps traps under heroes and soldiers in drafts, reset plans 
   state.daySnap.traps[3].tile = "8,13";
   g.get("remapPlanningState")(state, [8, 15], 17, castle, layout.N, zone);
   for (const st of [state, state.daySnap, state.sealedStart]) {
-    assert.deepEqual({ ...st.place }, { "3,9": "champ", "4,9": "A", "3,8": "T", "3,10": "W" });
+    assert.deepEqual({ ...st.place }, { "4,12": "champ", "5,12": "A", "4,11": "T", "4,13": "W" });
     assert.deepEqual(st.traps.map(t => t.tile), st === state.daySnap
-      ? [undefined, "2,9", "4,9", "3,9", undefined] : [undefined, "3,9", "4,9", "2,9", undefined]);
+      ? [undefined, "3,12", "5,12", "4,12", undefined] : [undefined, "4,12", "5,12", "3,12", undefined]);
   }
   assert.deepEqual(Array.from(state.sealedSnap.pieces, p => [p.r, p.c].join(",")),
-    ["4,9", "2,9", "3,9", "4,9", "3,10", "3,8", "3,9"]);
+    ["5,12", "3,12", "4,12", "5,12", "4,13", "4,11", "4,12"]);
 });
 
 test("resizing places a separate trap on free ground, or under an untrapped soldier if the field is full", () => {

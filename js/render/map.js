@@ -331,10 +331,11 @@ function queueRoadBanners(items, [r, q], silk) {
   const dx = q - CENTRE, dy = r - CENTRE, len = Math.hypot(dx, dy);
   if (!len) return;
   const ux = dx / len, uy = dy / len;
-  // One standard per allied road, on the uphill side of the paving.
+  // One standard per allied road, on the uphill side of the paving, always outside the Front deployment zone.
   const offset = ux >= 0 ? -.75 : .75;
-  const x = N / 2 + ux * gateBannerRadius - uy * offset;
-  const y = N / 2 + uy * gateBannerRadius + ux * offset + .25;
+  const br = Math.min(gateBannerRadius, Math.max(CTR_R + .75, len - 5.6));
+  const x = N / 2 + ux * br - uy * offset;
+  const y = N / 2 + uy * br + ux * offset + .25;
   items.push([y, c => drawAllianceSilk(c, x * ts, y * ts, silk, true)]);
 }
 function drawFlag(c, x, y, w, h, color, t, em, animal) {
