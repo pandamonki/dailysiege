@@ -768,22 +768,21 @@ for (const name of engines) {
       }
     });
   });
-  await step("alliance flags match their groups and only nearer trees cover a wall", async () => {
+  await step("alliance standards match their gates and only nearer trees cover a wall", async () => {
     await js(() => {
-      const gs = allianceGroups(["a|b", "c|d", "d|e"], ["a", "b", "c", "d", "e"], "b");
-      const gA = gs.find(g => g.ids.includes("a")), gB = gs.find(g => g.ids.includes("b")), gE = gs.find(g => g.ids.includes("e"));
-      if (!gA || gA !== gB || gA.col === gE.col || gs.some(g => g.ids.includes("solo")))
-        throw new Error("alliances need distinct matching colours");
-      const posts = zoneCornerPosts(zoneSet);
-      if (!posts.length) throw new Error("territory boundary corner posts missing");
-      const savedR = replay;
-      try {
-        replay = { res: { pacts0: ["a|b", "a|c", "b|c"], order: ["a", "b", "c"], me: "a",
-          hl: [{ kind: "betray", t: 5, pid: "a", other: "b", backedBy: "c" }, { kind: "split", t: 9, pid: "a", others: ["c"] }] } };
-        const fB4 = teamFlagFor(replay.res, "b", 4), fB5 = teamFlagFor(replay.res, "b", 5), fA5 = teamFlagFor(replay.res, "a", 5), fA9 = teamFlagFor(replay.res, "a", 9);
-        if (!fB4 || fB4.broken || !fB5.broken || fA5.broken || !fA9.broken || teamFlagFor(replay.res, "b", 4).broken)
-          throw new Error("alliance flags must follow a backed betrayal, split and rewind");
-      } finally { replay = savedR; }
+      const silks = allianceSilks(allianceGroups(["a|b", "c|d", "d|e"], ["a", "b", "c", "d", "e"], "b"));
+      if (!silks.get("a") || silks.get("a") !== silks.get("b") || silks.get("b").col === silks.get("e").col || !silks.get("a").animal || silks.has("solo"))
+        throw new Error("alliances need distinct matching colours and animal icons");
+      const markers = [];
+      queueRoadBanners(markers, CASTLE, silks.get("a"));
+      queueRoadBanners(markers, CASTLE, silks.get("solo"));
+      if (markers.length !== 1) throw new Error("one banner per allied gate");
+      const state = { res: { pacts0: ["a|b", "a|c", "b|c"], order: ["a", "b", "c"], me: "a",
+        hl: [{ kind: "betray", t: 5, pid: "a", other: "b", backedBy: "c" }, { kind: "split", t: 9, pid: "a", others: ["c"] }] } };
+      const cloth = replaySilk(state, "b", 4);
+      if (!cloth || replaySilk(state, "b", 5) || replaySilk(state, "a", 5) !== cloth || replaySilk(state, "c", 5) !== cloth ||
+          replaySilk(state, "a", 9) || replaySilk(state, "b", 4) !== cloth)
+        throw new Error("alliance colours must follow a backed betrayal, split and rewind");
       const cv = document.createElement("canvas"); cv.width = cv.height = ts;
       const c = cv.getContext("2d"), x = cam.x, y = cam.y;
       try {

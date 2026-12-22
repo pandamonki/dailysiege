@@ -275,23 +275,67 @@ function paintBackground() {
   return b;
 }
 
-// One colour and shape per alliance, using the same member-based assignment
-// as the muster crests. Personal colours stay on roofs, shields and soldiers.
-const ALLIANCE_SILKS = [
-  ["#123970", "#1964b1", "#2c92ec", "#83d7ff", ["00100", "01110", "11111", "01110", "00100"]],
-  ["#7d201a", "#bd342a", "#eb4932", "#ff9974", ["00100", "00100", "11111", "00100", "00100"]],
-  ["#4c2071", "#8333ad", "#ad55dc", "#e2a1ff", ["01010", "01010", "01010", "01010", "01010"]],
-  ["#7d440e", "#c97a0c", "#f6b420", "#ffe980", ["00000", "00100", "01110", "11011", "10001"]],
-  ["#104832", "#168158", "#18ae72", "#81f2ac", ["10001", "01010", "00100", "01010", "10001"]],
-  ["#78204c", "#ae2467", "#e03a8a", "#ffadd8", ["11111", "10001", "10001", "10001", "11111"]]
-];
+// One pixel-art castle flag & hanging roadside standard per alliance, using the exact
+// pre-battle colour grouping (TEAM_COLS) and animal icon (CREST_ANIMALS).
+const ALLIANCE_SILK_PALETTES = {
+  "#3f9d58": ["#1c542c", "#2c7840", "#3f9d58", "#86df9c"], // emerald green
+  "#3d8fb5": ["#1a4961", "#2b6b8a", "#3d8fb5", "#8bd3f5"], // sky blue
+  "#a463d4": ["#4e266d", "#7a42a3", "#a463d4", "#ddb3ff"], // royal purple
+  "#dd8b34": ["#6e3f0e", "#a8651e", "#dd8b34", "#ffd084"], // warm amber
+  "#d9577a": ["#6e1f36", "#a63a57", "#d9577a", "#ffa8be"], // rose crimson
+};
 function allianceSilks(groups) {
   const flags = new Map();
   for (const group of groups) {
-    const silk = ALLIANCE_SILKS[CREST_ANIMALS.indexOf(group.animal)];
+    const pal = ALLIANCE_SILK_PALETTES[group.col] || ALLIANCE_SILK_PALETTES["#3f9d58"];
+    const silk = { pal, animal: group.animal || "wolf", col: group.col || pal[2] };
     for (const id of group.ids) flags.set(id, silk);
   }
   return flags;
+}
+function drawAllianceSilk(c, x, y, silk, roadside) {
+  const [dark, fold, cloth, lit] = silk.pal;
+  const sprite = terrainSprite("silk" + cloth + roadside, roadside ? 10 : 12, 12, (px, rect) => {
+    const ink = "#372816";
+    if (roadside) {
+      rect(3, 10, 4, 2, ink); rect(4, 10, 2, 1, "#c0ae80");
+      rect(4, 0, 2, 10, ink); px(4, 0, "#ffe8a0");
+      rect(0, 1, 10, 2, ink); rect(1, 1, 8, 1, "#e2ac58");
+      rect(1, 2, 8, 7, ink); rect(2, 9, 6, 1, ink);
+      rect(2, 3, 6, 5, cloth); rect(2, 8, 6, 1, fold); rect(2, 3, 1, 5, fold);
+    } else {
+      rect(0, 0, 2, 12, ink); rect(1, 0, 1, 12, "#b78845"); px(1, 0, "#ffe8a0");
+      rect(2, 1, 10, 9, dark); rect(2, 2, 9, 7, cloth); rect(2, 2, 9, 1, lit);
+      rect(2, 3, 1, 6, fold); rect(3, 8, 8, 1, fold);
+    }
+  }, null);
+  const u = ts / 20;
+  c.save(); c.imageSmoothingEnabled = false;
+  c.drawImage(sprite, x - (roadside ? 5 : 1) * u, y - 12 * u, sprite.width * u, sprite.height * u);
+  if (silk.animal && typeof CREST_PATHS !== "undefined" && CREST_PATHS[silk.animal]) {
+    c.imageSmoothingEnabled = true;
+    const cx = roadside ? x : x + 5.5 * u;
+    const cy = roadside ? y - 6.3 * u : y - 6.4 * u;
+    const sz = (roadside ? 5.2 : 6.4) * u, k = sz / 24, st = silk.animal === "stag";
+    c.translate(cx - 12 * k, cy - 12 * k); c.scale(k, k);
+    const p = new Path2D(CREST_PATHS[silk.animal]);
+    c.fillStyle = st ? "transparent" : "#fff7d8"; c.strokeStyle = st ? "#fff7d8" : "#2a1b0e";
+    c.lineWidth = st ? 2.4 : .9; c.lineJoin = "round"; c.lineCap = "round";
+    if (!st) c.fill(p, "evenodd");
+    c.stroke(p);
+  }
+  c.restore();
+}
+function queueRoadBanners(items, [r, q], silk) {
+  if (!silk) return;
+  const dx = q - CENTRE, dy = r - CENTRE, len = Math.hypot(dx, dy);
+  if (!len) return;
+  const ux = dx / len, uy = dy / len;
+  // One standard per allied road, on the uphill side of the paving.
+  const offset = ux >= 0 ? -.75 : .75;
+  const x = N / 2 + ux * gateBannerRadius - uy * offset;
+  const y = N / 2 + uy * gateBannerRadius + ux * offset + .25;
+  items.push([y, c => drawAllianceSilk(c, x * ts, y * ts, silk, true)]);
 }
 function drawFlag(c, x, y, w, h, color, t, em, animal) {
   c.strokeStyle = "#3a2614"; c.lineWidth = Math.max(1.2, ts * .04);
@@ -363,7 +407,7 @@ function drawCrown(cx, cy, s, rank, t) {
   ctx.stroke(); ctx.fill(); ctx.fillStyle = edge; ctx.fillRect(cx - s, y + s * .3, s * 2, s * .25);
   ctx.fillStyle = "#c0392b"; ctx.beginPath(); ctx.arc(cx, y + s * .05, s * .14, 0, 7); ctx.fill(); ctx.restore();
 }
-function drawCastle(r, q, color, t, label, rel, st, ban, tier, crown, badges, allyFlag) {
+function drawCastle(r, q, color, t, label, rel, st, ban, tier, crown, badges, silk) {
   const cx = (q + .5) * ts, by = (r + .88) * ts, w = ts * 1.05;
   const stone = "#a39d8f", dark = "#6f6a5f", light = "#bdb7a9";
   tier = tier || 1;
@@ -378,12 +422,12 @@ function drawCastle(r, q, color, t, label, rel, st, ban, tier, crown, badges, al
   { const px = ts / 20.8, sp = castleSprite(tier, color), sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; // the castle as a pixel sprite, standing on its tile
     ctx.drawImage(sp, cx - sp.width * px / 2, by - sp.height * px, sp.width * px, sp.height * px); ctx.imageSmoothingEnabled = sm; }
   paintBanner(ctx, ban ? { ...ban, c1: color } : { ...defaultBanner(), c1: color }, color, cx - ts * .14, by - ts * .96, ts * .28, ts * .38); // the lord's crest on the keep
-  if (allyFlag) drawFlag(ctx, cx, by - ts * 1.1, ts * .46, ts * .52, allyFlag.col, t + q, null, allyFlag.animal);
+  if (silk) drawAllianceSilk(ctx, cx, by - ts * 1.08, silk, false);
   else drawFlag(ctx, cx, by - ts * 1.1, ts * .32, ts * .38, color, t + q, ban && ban.em);
   if (!st || st.planOnly) { drawSprite("guard", color, cx + ts * .78, by + ts * .02, .62); }
-  if (crown && CROWN_TONE[crown]) drawCrown(cx, by - ts * (st && !st.planOnly ? 1.85 : st && st.waves ? 1.82 : 1.62), ts * .22, crown, t);
+  if (crown && CROWN_TONE[crown]) drawCrown(cx, by - ts * (silk ? (st && !st.planOnly ? 2.25 : st && st.waves ? 2.12 : 1.84) : (st && !st.planOnly ? 1.85 : st && st.waves ? 1.82 : 1.62)), ts * .22, crown, t);
   if (st) {
-    const bw = ts * 1.1, bh = ts * .12, bx = cx - bw / 2, byy = by - ts * 1.42;
+    const bw = ts * 1.1, bh = ts * .12, bx = cx - bw / 2, byy = by - ts * (silk ? 1.84 : 1.42);
     if (!st.planOnly) {
       ctx.fillStyle = "rgba(20,12,6,.9)"; ctx.fillRect(bx - 2, byy - 2, bw + 4, bh + 4);
       ctx.fillStyle = st.friendly ? "#47b04b" : "#d4402f"; ctx.fillRect(bx, byy, bw * Math.max(0, st.frac), bh);

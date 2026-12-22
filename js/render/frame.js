@@ -50,39 +50,18 @@ function draw(t) {
   const bd = typeof lordBadges === "function" ? lordBadges : () => null;
   queueCentreFlag(items, t);
   const myId = isLive() ? LIVE.uid : "you";
-  const planAllyFlag = (() => {
-    if (typeof allianceGroups !== "function") return () => null;
-    const pairs = [...(S.pairs || []), ...(S.livePacts || [])];
-    if (!pairs.length) return () => null;
-    const ord = [myId, ...RIVALS.map(r => r.id)];
-    const gs = allianceGroups(pairs, ord, myId);
-    return pid => { const g = gs.find(x => x.ids.includes(pid)); return g ? { col: g.col, animal: g.animal } : null; };
-  })();
-  // Territory boundary flags at the outer corners of every lord's deployment zone (yours + all rivals)
-  const addBoundaryFlags = (posts, color, em, af) => {
-    posts.forEach(([pr, pc], idx) => {
-      const fx = pc * ts, fy = pr * ts;
-      items.push([pr - .02, () => {
-        if (af) drawFlag(ctx, fx, fy, ts * .38, ts * .46, af.col, t + idx, null, af.animal);
-        else drawFlag(ctx, fx, fy, ts * .3, ts * .38, color, t + idx, em);
-      }]);
-    });
-  };
-  if (zoneSet && zoneSet.size) addBoundaryFlags(zoneCornerPosts(zoneSet), MY_COLOR, S.banner && S.banner.em, planAllyFlag(myId));
-  if (typeof zoneFor === "function") {
-    const allC = [CASTLE, ...RIVALS.map(rv => rv.pos)], zk = `${N}|${allC.length}`;
-    RIVALS.forEach(rv => {
-      if (rv._zk !== zk) { rv._zk = zk; rv._zposts = zoneCornerPosts(zoneFor(rv.pos, N, allC, true)); }
-      addBoundaryFlags(rv._zposts, rv.color, rv.banner && rv.banner.em, planAllyFlag(rv.id));
-    });
-  }
   const myWaveN = (S.garrison || []).filter(w => w && (w.slots || []).some(Boolean)).length;
   const myPlanSt = myWaveN ? { planOnly: true, waves: { total: myWaveN, left: myWaveN } } : null;
+  const castle = (id, pos, color, label, rel, st, banner, tier) => {
+    const silk = planningSilks.get(id);
+    queueRoadBanners(items, pos, silk);
+    items.push([pos[0] + .88, () => drawCastle(...pos, color, t, label, rel, st, banner, tier, bountyRank(id), bd(id), silk)]);
+  };
   for (const rv of RIVALS) {
     const rel = S.lists ? bucketOf(rv.id) : null;
-    items.push([rv.pos[0] + .88, () => drawCastle(...rv.pos, rv.color, t, rivalLabel(rv), rel === "neutral" ? null : rel, null, rv.banner, rv.ctier || 1, bountyRank(rv.id), bd(rv.id), planAllyFlag(rv.id))]);
+    castle(rv.id, rv.pos, rv.color, rivalLabel(rv), rel === "neutral" ? null : rel, null, rv.banner, rv.ctier || 1);
   }
-  items.push([CASTLE[0] + .88, () => drawCastle(...CASTLE, MY_COLOR, t, isLive() ? MY_NAME : "You", null, myPlanSt, S.banner, S.castle || 1, bountyRank(myId), bd(myId), planAllyFlag(myId))]);
+  castle(myId, CASTLE, MY_COLOR, isLive() ? MY_NAME : "You", null, myPlanSt, S.banner, S.castle || 1);
   if (typeof santaNow === "function" ? santaNow() : (typeof SANTA_BOSS !== "undefined" && SANTA_BOSS)) items.push([CENTRE + .75, () => {
     const selS = psel && psel.t === "santa";
     if (selS) { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .06; ctx.beginPath(); ctx.ellipse(MID, MID + ts * .22, ts * .46, ts * .2, 0, 0, 7); ctx.stroke(); }

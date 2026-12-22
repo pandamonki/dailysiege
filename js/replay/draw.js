@@ -369,6 +369,12 @@ function teamFlagFor(R, pid, time) {
   const tb = (replay.crestBreak || (replay.crestBreak = crestBreakTimes(R)))[pid];
   return { col: g.col, animal: g.animal, broken: tb != null && time >= tb, age: tb != null ? time - tb : -1 };
 }
+function replaySilk(state, pid, time) {
+  const breaks = state.crestBreak ??= crestBreakTimes(state.res);
+  if (breaks[pid] != null && time >= breaks[pid]) return null;
+  const silks = state.silks ??= allianceSilks(replayTeams(state.res));
+  return silks.get(pid);
+}
 function drawTeamCrest(R, pid, cx, cy, w, time) {
   const tf = teamFlagFor(R, pid, time); if (!tf) return;
   if (!tf.broken) drawCrest(ctx, tf.col, tf.animal, cx, cy, w); else drawCrestBreak(ctx, tf.col, tf.animal, cx, cy, w, tf.age);
@@ -447,23 +453,13 @@ function drawReplay(t) {
     }
     const color = R.colors[m.pid] || (m.pid === "neutral" ? "#d62828" : "#888888"), frac = hp / maxhp, fr = friendly(m.pid);
     if (m.kind === "castle") {
+      const silk = !(fl & 1) && replaySilk(replay, m.pid, time);
+      queueRoadBanners(items, m.tile, silk);
       if (replay.sel === k) items.push([m.tile[0] + .87, () => { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .08; ctx.strokeRect(m.tile[1] * ts + 2, m.tile[0] * ts - ts * .3, ts - 4, ts * 1.25); }]);
-      const tf = teamFlagFor(R, m.pid, time), af = tf && !tf.broken ? tf : null;
-      if (!(fl & 1) && typeof zoneFor === "function" && typeof zoneCornerPosts === "function") {
-        if (!replay.zonePosts) {
-          const allC = R.meta.filter(x => x.kind === "castle" && x.tile).map(x => x.tile);
-          replay.zonePosts = Object.fromEntries(R.meta.filter(x => x.kind === "castle" && x.tile).map(x => [x.pid, zoneCornerPosts(zoneFor(x.tile, N, allC, true))]));
-        }
-        (replay.zonePosts[m.pid] || []).forEach(([pr, pc], idx) => {
-          items.push([pr - .02, () => {
-            if (af) drawFlag(ctx, pc * ts, pr * ts, ts * .38, ts * .46, af.col, t + idx, null, af.animal);
-            else drawFlag(ctx, pc * ts, pr * ts, ts * .3, ts * .38, color, t + idx, m.banner && m.banner.em);
-          }]);
-        });
-      }
+      const tf = !silk ? teamFlagFor(R, m.pid, time) : null;
       items.push([m.tile[0] + .88, () => {
-        drawCastle(m.tile[0], m.tile[1], color, t, R.names[m.pid], null, { frac, dead: fl & 1, friendly: fr, waves: wv ? waveStatus(wv, m.pid, frac, time) : null }, m.banner, m.ctier, null, typeof lordBadges === "function" ? lordBadges(m.pid) : null, af);
-        if (!(fl & 1) && tf && tf.broken) drawCrestBreak(ctx, tf.col, tf.animal, (m.tile[1] + .5) * ts, (m.tile[0] + .88) * ts - ts * 1.35, ts * .62, tf.age);
+        drawCastle(m.tile[0], m.tile[1], color, t, R.names[m.pid], null, { frac, dead: fl & 1, friendly: fr, waves: wv ? waveStatus(wv, m.pid, frac, time) : null }, m.banner, m.ctier, null, typeof lordBadges === "function" ? lordBadges(m.pid) : null, silk);
+        if (!(fl & 1) && tf && tf.broken) drawCrestBreak(ctx, tf.col, tf.animal, (m.tile[1] + .5) * ts, (m.tile[0] + .88) * ts - ts * 1.85, ts * .62, tf.age);
       }]); return; }
     { atkIndex(); const dv = lastDie(k, time); const dead = (fl & 1) || (dv && f1.d.length > b + 3 && (f1.d[b + 3] & 1));
       if (dead) { if (dv && time - dv.t < deathLen(m)) items.push([dv.y + .45, () => drawDeath(m, k, color, dv, time - dv.t, t)]); return; } }
