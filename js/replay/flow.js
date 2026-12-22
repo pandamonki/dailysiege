@@ -104,7 +104,15 @@ function showIntro(it, done) {
   if (it.kept.length) feed.push(`<li style="--d:${(d += .35).toFixed(2)}">${it.kept.length === 1 ? "One pact" : it.kept.length + " pacts"} held from yesterday.</li>`);
   // design C: each alliance is a side with its own colour and header, then the lone lords
   const pids = it.cards.map(c => c.pid), meId = (it.cards.find(c => c.me) || {}).pid, pairsNow = [...it.kept, ...it.fresh], groups = allianceGroups(pairsNow, pids, meId), inGroup = new Set(groups.flatMap(g => g.ids));
-  let ci = 0; const cardHTML = c => `<div class="icard${c.me ? " me" : ""}" data-pid="${c.pid}" style="--c:${c.color};--i:${ci++}"><img class="bn" alt="" src="${bannerURL(c.banner, c.color, 34, 46)}"><div class="tx"><b><span class="nmx">${esc(c.name)}</span>${raps.includes(c.pid) ? RAPIER_ICON : ""}${typeof lordTagsHTML === "function" ? lordTagsHTML(c.pid) : ""}</b><small>${esc(clsName(c.cls))} · Lv ${c.level}</small></div><div class="hw"><img class="hr" alt="" src="${spriteURL("c-" + c.cls, c.color)}"></div>${traitors.has(c.pid) ? `<span class="tag">TRAITOR</span>` : ""}</div>`;
+  const cardTags = pid => {
+    const tags = typeof lordTagsHTML === "function"
+      ? (traitors.has(pid)
+        ? lordTagsHTML(pid, { noTraitor: true }) + `<span class="lordtag traitor" title="Branded a traitor for the rest of this war">TRAITOR</span>`
+        : lordTagsHTML(pid))
+      : (traitors.has(pid) ? `<span class="lordtag traitor" title="Branded a traitor for the rest of this war">TRAITOR</span>` : "");
+    return tags ? `<span class="itags">${tags}</span>` : "";
+  };
+  let ci = 0; const cardHTML = c => `<div class="icard${c.me ? " me" : ""}" data-pid="${c.pid}" style="--c:${c.color};--i:${ci++}"><img class="bn" alt="" src="${bannerURL(c.banner, c.color, 34, 46)}"><div class="tx"><b><span class="nmx">${esc(c.name)}</span>${raps.includes(c.pid) ? RAPIER_ICON : ""}</b><small>${esc(clsName(c.cls))} · Lv ${c.level}</small></div><div class="hw"><img class="hr" alt="" src="${spriteURL("c-" + c.cls, c.color)}"></div>${cardTags(c.pid)}</div>`;
   const side = (title, note, col, list, crest) => `<div class="iside" style="--sc:${col}"><div class="ihd">${crest || ""}<b>${title}</b><small>${note}</small></div><div class="ibody">${list.map(cardHTML).join("")}${list.length % 2 ? `<div class="iempty" aria-hidden="true"></div>` : ""}</div></div>`;
   const sideHTML = groups.map(g => { const own = pairsNow.filter(k => k.split("|").every(x => g.ids.includes(x))), nf = own.filter(k => it.fresh.includes(k)).length, age = nf === own.length ? "new today" : nf ? "grew today" : "held from yesterday", first = card(g.ids[0]);
     return side(esc(allianceTitle(first ? first.name : "a lord")), `${g.ids.includes(meId) ? "Your alliance · " : ""}${g.ids.length} lords · ${age}`, g.col, g.ids.map(card).filter(Boolean), crestSVG(g.ids.map(x => (card(x) || {}).color || "#888"), g.animal, 26, null, true)); });
