@@ -12,6 +12,7 @@ const DEFENCES = {
 };
 
 const ITEM_SLOTS = 6;
+const RAPIER_SEEK_R = 3, RAPIER_PICKUP_R = .8;
 const ITEM_MULT = [1, 1.4, 1.8]; // shop price by item tier: everything is always on sale, higher tiers just cost more
 let ITEM_COST_V2_FROM = "2026-12-18"; const itemCostV2For = d => String(d) >= ITEM_COST_V2_FROM;
 const itemCostV2Now = day => { if (day) return itemCostV2For(day); try { if (typeof isLive === "function" && isLive() && typeof liveClock === "function") return itemCostV2For(liveClock().planDay); } catch (e) {} return true; };
@@ -44,7 +45,7 @@ const ITEMS = {
   crystalys:   { name: "Crystalys",          g: "◆", col: "#e0705a", cost: 120, tier: 2, kind: "passive", desc: "Your attacks have a 20% chance to crit for 1.6x damage." },
   banner:      { name: "Banner of Might",   g: "⚑", col: "#e2b33c", cost: 250, tier: 3, kind: "aura", desc: "Aura: allies within 3 tiles deal 12% more damage." },
   standard:    { name: "Iron Standard",      g: "⛨", col: "#7fb2ff", cost: 250, tier: 3, kind: "aura", desc: "Aura: allies within 3 tiles take 12% less damage." },
-  rapier:      { name: "Divine Rapier",     g: "⚔", col: "#ffd34d", cost: 1000, fixed: true, tier: 3, kind: "passive", desc: "+100 damage on weapon hits before crits. Drops on death. A hero can hold one. Unclaimed dropped swords go to Santa or the centre of the map." },
+  rapier:      { name: "Divine Rapier",     g: "⚔", col: "#ffd34d", cost: 1000, fixed: true, tier: 3, kind: "passive", desc: `+100 damage on weapon hits before crits. Drops on death. Heroes without one seek the nearest loose Rapier within ${RAPIER_SEEK_R} tiles. Unclaimed swords go to Santa or the centre.` },
   mender:      { name: "Mender's Charm",     g: "❀", col: "#9cf09c", cost: 150, tier: 3, kind: "aura", desc: "Aura: heals allies within 3 tiles for 4 health per second." },
   pipe:        { name: "Pipe of Insight",    g: "⌘", col: "#6aa8ff", cost: 250, tier: 3, kind: "aura", desc: "Aura: you and allies within 3 tiles take 25% less damage from enemy hero abilities and ultimates." },
   shiva:       { name: "Shiva's Guard",      g: "❅", col: "#9fe4ff", cost: 190, tier: 3, kind: "use", cd: 40, desc: "Take 6% less damage. When 2 or more foes are within 3 tiles: a freezing blast hits them for 140 damage and slows them 40% for 4s." },

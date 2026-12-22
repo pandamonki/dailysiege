@@ -1433,6 +1433,40 @@ test("rehearsals give a bot its published inventory after a Rapier loss and Sant
   assert.equal(items[0], "rapier");
 });
 
+test("heroes detour for the nearest loose Rapier within three tiles, then resume their march", () => {
+  const r = combatFixture(`
+    // A marches west towards B. The single centre sword is due east of the starting tile.
+    a.level = 25; a.temper = "reckless"; b.pieces = [champ(...b.castle)];
+    function opening(row, col, items = [], centerRapiers = 1) {
+      a.pieces = [champ(row, col)]; a.items = items;
+      const x = fight([a, b], { centerRapiers });
+      const i = x.meta.findIndex(m => m.pid === "a" && m.kind === "champ") * 4;
+      const heroX = t => x.frames.find(f => f.t === t).d[i];
+      return { at1: heroX(1), at5: heroX(5), pickup: x.hl.find(h => h.kind === "rapierget" && h.pid === "a") };
+    }
+    return { edge: opening(8, 5), outside: opening(7, 5), held: opening(8, 5, ["rapier"]), pair: opening(6, 7, [], 2) };`);
+  assert.ok(r.edge.at1 > 5.5, "at exactly three tiles the hero turns east");
+  const pickup = r.edge.pickup;
+  assert.ok(pickup && pickup.t > 1 && Math.hypot(pickup.x - 8.5, pickup.y - 8.5) < .8, "the hero must reach the sword to claim it");
+  assert.ok(r.edge.at5 < pickup.x, "the hero resumes marching west");
+  assert.ok(r.outside.at1 < 5.5, "just outside three tiles the hero keeps marching west");
+  assert.ok(r.held.at1 < 5.5, "a Rapier holder ignores the loose sword");
+  assert.ok(r.pair.pickup?.x < 8.5, "when both are in range the nearer western sword wins even though it spawned second");
+});
+
+test("a hero abandons the detour when another hero gets the Rapier first", () => {
+  const r = combatFixture(`
+    // Allies A and C both turn towards the centre. C starts one tile closer.
+    a.pieces = [champ(8, 5)]; c.pieces = [champ(6, 8)]; b.pieces = [champ(...b.castle)];
+    a.pacts = ["c"]; c.pacts = ["a"]; a.targets = c.targets = ["b"];
+    const full = fight([a, b, c], { centerRapiers: 1 }), fast = fight([a, b, c], { centerRapiers: 1, fast: true });
+    const i = full.meta.findIndex(m => m.pid === "a" && m.kind === "champ") * 4;
+    const heroX = t => full.frames.find(f => f.t === t).d[i];
+    return { east: heroX(1) > heroX(0), west: heroX(3) < heroX(0), first: full.hl.find(h => h.kind === "rapierget")?.pid,
+      same: battleHash(full) === battleHash(fast) };`);
+  assert.deepEqual(r, { east: true, west: true, first: "c", same: true });
+});
+
 test("Rapiers drop independently, cannot stack and keep the same highlights in fast mode", () => {
   const r = combatFixture(`
     sides.forEach((p, i) => {
