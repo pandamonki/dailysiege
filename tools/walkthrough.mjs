@@ -529,6 +529,23 @@ for (const name of engines) {
     await tap('#sheet [data-act="resetplan"]');
     const after = await js(() => ({ gold: S.gold, n: S.owned.length, disabled: document.getElementById("resetplanbtn").disabled }));
     if (after.gold !== before.gold || after.n !== before.n || !after.disabled) throw new Error(`Reset plan failed: ${JSON.stringify(after)} vs ${JSON.stringify(before)}`); });
+  await step("the hero and shop show one inactive backpack item until an equipped item is sold", async () => {
+    await js(() => {
+      const keep = S;
+      try {
+        S = newPlayerState(); S.ob = 0; S.tree.base = 1;
+        const gear = ["boots", "sandals", "fang", "herbs", "net", "hpring"];
+        applyBattleInventory(S, rapierInventory(gear, true));
+        A.openhero("items"); render();
+        const packed = () => document.querySelector('#sheet [data-packed="sandals"]');
+        if (!packed() || document.querySelectorAll('#sheet [data-act="hitem"]').length !== 6) throw new Error("wrong hero slots");
+        A.shop(); sheet.ish = "sandals"; render();
+        if (!packed() || !document.querySelector('#sheet [data-act="isell"][data-v="sandals"]')) throw new Error("stored item missing in shop");
+        A.isell("rapier"); render();
+        if (packed() || S.items.join() !== gear.join()) throw new Error("backpack did not return on sale");
+      } finally { S = keep; sheet = null; render(); }
+    });
+  });
   await step("Reset plan keeps previously learned skills, items and banner edits", async () => {
     const ok = await js(() => {
       const keep = S;
@@ -1136,7 +1153,7 @@ for (const name of engines) {
     }, engineId);
     if (!ok) throw new Error("watching the battle used the wrong map or changed orders");
   });
-  await step("replay inventory follows a Rapier drop, full-pack pickup and rewind", async () => {
+  await step("the replay shows six active items and follows the Rapier backpack through drops, pickups and rewinds", async () => {
     await js(() => {
       const L = seatLayout(4, true), ids = ["a", "b", "c", "d"];
       const plans = ids.map((pid, i) => ({
@@ -1147,6 +1164,8 @@ for (const name of engines) {
         unitUp: {}, gear: {}, pacts: [], rules: [], prio: PRIORITIES.slice(), front: "assault", temper: "steady",
         balV5: true, itemV5: true, itemV6: true, tuneV1: true, timeV1: true, lvlV2: true, zoneV1: true, ordV2: true, skV2: true
       }));
+      plans[2].items = ["herbs", "rapier", "buckler", "net", "boots", "salve"];
+      plans[2].rapierPack = "whetstone";
       const res = runBattle(plans, 42, { N: L.N, duel: {}, heroV3: true, ultV2: true, balV2: true, balV3: true, balV4: true, dayNo: 1 });
       res.names = Object.fromEntries(ids.map(id => [id, id])); res.me = "a";
       replay = { res, time: 0, playing: false, speed: 1, auto: false };
@@ -1154,16 +1173,26 @@ for (const name of engines) {
       const hero = pid => res.meta.findIndex(m => m.kind === "champ" && m.pid === pid);
       const after = res.frames.find(f => f.d[4 * hero("b") + 3] & 256);
       if (!after) throw new Error("fixture had no pickup");
-      const inspect = (pid, time, expected, count) => {
+      const inspect = (pid, time, expected, packed = null) => {
         replay.sel = hero(pid); replay.time = time; updateInspector();
         const items = [...document.querySelectorAll("#ud [data-it]")].map(el => el.dataset.it);
-        if (items.includes("rapier") !== expected || items.length !== count) throw new Error(pid + " at " + time + " held " + items);
+        const bag = document.querySelector("#ud [data-packed]");
+        if (items.join() !== expected.join() || (bag?.dataset.packed || null) !== packed) throw new Error(pid + " at " + time + " held " + items);
+        if (Number(document.querySelector("#udatk .iatk")?.textContent || 0) !== itemAtk(expected, "2026-12-21")) throw new Error("wrong item attack bonus at " + time);
       };
-      inspect("a", 0, true, 1); inspect("a", after.t, false, 0);
-      inspect("b", 0, false, 6); inspect("b", after.t, true, 7);
-      replay.tip = "i:rapier"; inspect("b", 0, false, 6);
-      if (replay.tip) throw new Error("rewind kept a stale sword tooltip");
-      inspect("a", 0, true, 1);
+      inspect("a", 0, ["rapier"]); inspect("a", after.t, []);
+      const opening = plans[1].items, equipped = opening.map(k => k === "whetstone" ? "rapier" : k);
+      inspect("b", 0, opening); inspect("b", after.t, equipped, "whetstone");
+      replay.tip = document.querySelector("#ud [data-packed]").dataset.v; updateInspector();
+      if (!/inactive/i.test(document.querySelector("#udtip").textContent)) throw new Error("backpack tooltip did not explain inactive item");
+      inspect("b", 0, opening);
+      if (replay.tip) throw new Error("rewind kept a stale backpack tooltip");
+      const dropped = res.frames.find(f => !(f.d[4 * hero("c") + 3] & 256));
+      if (!dropped) throw new Error("fixture had no backpack restoration");
+      inspect("c", 0, plans[2].items, "whetstone");
+      inspect("c", dropped.t, plans[2].items.map(k => k === "rapier" ? "whetstone" : k));
+      inspect("c", 0, plans[2].items, "whetstone");
+      inspect("a", 0, ["rapier"]);
     });
   });
   await step("Shaman totems can be inspected separately in a replay, even after rewinding", async () => {
@@ -1405,12 +1434,15 @@ for (const name of engines) {
     });
     const kit = page.locator('#sheet .rcard:has([data-act="rinsp"][data-v="rival"])');
     if (await kit.locator(".kt.it").count() !== 6 || !await kit.getByLabel("Divine Rapier").count() ||
+        !await kit.getByLabel("Boots of Speed").count() || !await kit.locator('[data-packed="jerkin"]').count() ||
         !await page.locator("#sheet .rcard.me").getByLabel("Spiked Mail").count()) throw new Error("incorrect items in the report");
     await tap('#sheet [data-act="rinsp"][data-v="rival"]');
-    if (!/level 9/i.test(await page.innerText("#sheet")) || !await page.locator('#sheet .islot[title="Divine Rapier"]').count()) throw new Error("incorrect final build");
+    if (!/level 9/i.test(await page.innerText("#sheet")) || !await page.locator('#sheet .islot[title="Divine Rapier"]').count() ||
+        !await page.locator('#sheet [data-packed="jerkin"]').count()) throw new Error("incorrect final build");
     await js(() => { sheet = { type: "rhero", id: "rival", tab: "items" }; renderSheet(); });
     const text = await page.innerText("#sheet");
-    if (!text.includes("Level 9") || !text.includes("Divine Rapier") || text.includes("Boots of Speed")) throw new Error("scouting still shows the opening build");
+    if (!text.includes("Level 9") || !text.includes("Divine Rapier") || !text.includes("Boots of Speed") ||
+        !await page.locator('#sheet [data-packed="jerkin"]').count()) throw new Error("scouting still shows the opening build");
   });
   await step("no script errors anywhere", async () => { if (errors.length) throw new Error(errors.length + " errors: " + errors.slice(0, 3).join(" ; ")); });
 

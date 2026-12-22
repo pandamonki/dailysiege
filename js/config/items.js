@@ -16,7 +16,30 @@ const RAPIER_SEEK_R = 3, RAPIER_PICKUP_R = .8;
 const ITEM_MULT = [1, 1.4, 1.8]; // shop price by item tier: everything is always on sale, higher tiers just cost more
 let ITEM_COST_V2_FROM = "2026-12-18"; const itemCostV2For = d => String(d) >= ITEM_COST_V2_FROM;
 const itemCostV2Now = day => { if (day) return itemCostV2For(day); try { if (typeof isLive === "function" && isLive() && typeof liveClock === "function") return itemCostV2For(liveClock().planDay); } catch (e) {} return true; };
-const itemCost = (k, day) => { const it = ITEMS[k], base = it.fixed ? it.cost : Math.round(it.cost * ITEM_MULT[it.tier - 1] / 5) * 5; return itemCostV2Now(day) ? Math.round(base * 1.3 / 5) * 5 : base; };
+const shopPrice = (k, adjusted = true) => { const it = ITEMS[k], base = it.fixed ? it.cost : Math.round(it.cost * ITEM_MULT[it.tier - 1] / 5) * 5; return adjusted ? Math.round(base * 1.3 / 5) * 5 : base; };
+const itemCost = (k, day) => shopPrice(k, itemCostV2Now(day));
+const ownsHeroItem = (state, k) => state.items.includes(k) || state.rapierPack === k;
+// Shared by battle, replay and settlement. Use shop prices, independent of the device clock and purchase history.
+function rapierInventory(items, holding, rapierPack = null) {
+  const valid = k => typeof k === "string" && Object.hasOwn(ITEMS, k);
+  const out = (Array.isArray(items) ? items.filter(valid) : []).slice(0, ITEM_SLOTS), slot = out.indexOf("rapier");
+  if (!valid(rapierPack) || rapierPack === "rapier" || out.includes(rapierPack)) rapierPack = null;
+  if (holding && slot < 0) {
+    if (out.length < ITEM_SLOTS) out.push("rapier");
+    else {
+      let cheapest = 0;
+      for (let i = 1; i < out.length; i++) if (shopPrice(out[i]) < shopPrice(out[cheapest])) cheapest = i;
+      rapierPack = out[cheapest];
+      out[cheapest] = "rapier";
+    }
+  } else if (!holding && slot >= 0) {
+    if (rapierPack) out[slot] = rapierPack;
+    else out.splice(slot, 1);
+    rapierPack = null;
+  }
+  if (rapierPack && out.length < ITEM_SLOTS) { out.push(rapierPack); rapierPack = null; }
+  return { items: out, rapierPack: holding ? rapierPack : null };
+}
 const ITEMS = {
   // cheap starter items: small bonuses at small prices, so a hero can carry three by day 2
   whetstone:   { name: "Whetstone",          g: "▲", col: "#b8b8c0", cost: 35,  tier: 1, kind: "passive", desc: "+7% attack damage." },
@@ -45,7 +68,7 @@ const ITEMS = {
   crystalys:   { name: "Crystalys",          g: "◆", col: "#e0705a", cost: 120, tier: 2, kind: "passive", desc: "Your attacks have a 20% chance to crit for 1.6x damage." },
   banner:      { name: "Banner of Might",   g: "⚑", col: "#e2b33c", cost: 250, tier: 3, kind: "aura", desc: "Aura: allies within 3 tiles deal 12% more damage." },
   standard:    { name: "Iron Standard",      g: "⛨", col: "#7fb2ff", cost: 250, tier: 3, kind: "aura", desc: "Aura: allies within 3 tiles take 12% less damage." },
-  rapier:      { name: "Divine Rapier",     g: "⚔", col: "#ffd34d", cost: 1000, fixed: true, tier: 3, kind: "passive", desc: `+100 damage on weapon hits before crits. Drops on death. Heroes without one seek the nearest loose Rapier within ${RAPIER_SEEK_R} tiles. Unclaimed swords go to Santa or the centre.` },
+  rapier:      { name: "Divine Rapier",     g: "⚔", col: "#ffd34d", cost: 1000, fixed: true, tier: 3, kind: "passive", desc: `+100 weapon damage before crits. Drops on death. Heroes without one seek it within ${RAPIER_SEEK_R} tiles. If all six slots are full, the cheapest item goes into the backpack until a slot opens. Unclaimed swords go to Santa or the centre.` },
   mender:      { name: "Mender's Charm",     g: "❀", col: "#9cf09c", cost: 150, tier: 3, kind: "aura", desc: "Aura: heals allies within 3 tiles for 4 health per second." },
   pipe:        { name: "Pipe of Insight",    g: "⌘", col: "#6aa8ff", cost: 250, tier: 3, kind: "aura", desc: "Aura: you and allies within 3 tiles take 25% less damage from enemy hero abilities and ultimates." },
   shiva:       { name: "Shiva's Guard",      g: "❅", col: "#9fe4ff", cost: 190, tier: 3, kind: "use", cd: 40, desc: "Take 6% less damage. When 2 or more foes are within 3 tiles: a freezing blast hits them for 140 damage and slows them 40% for 4s." },

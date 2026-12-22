@@ -464,6 +464,7 @@ function drawReplay(t) {
     items.push([y + .45, () => {
       const cx = x * ts, by = (y + .45) * ts;
       ctx.save(); if (fl & 8) ctx.globalAlpha = .35;
+      const equipped = (m.champ || m.captain) && replayEquipment(m, !!(fl & 256)).items;
       let top;
       if (m.kind === "summon") top = drawWolf(cx, by, color, pose, m, time);
       else if (m.kind === "totem") top = drawTotem(cx, by, color, m, time, pulses.get(k));
@@ -486,12 +487,12 @@ function drawReplay(t) {
         } else { // soldiers: a ring in the army's colour on the ground, so rival armies stay apart in a crowd
           ctx.fillStyle = hexA(color, .28); ctx.strokeStyle = hexA(color, .95); ctx.lineWidth = Math.max(1.5, ts * .07); ctx.beginPath(); ctx.ellipse(cx, by - ts * .03, ts * .3, ts * .11, 0, 0, 7); ctx.fill(); ctx.stroke();
         }
-        if ((m.champ || m.captain) && m.items) { drawHeroAuras(ctx, cx, by, ts, t, m.items, k); drawHeroOrbs(ctx, cx, by, ts, t, m.items, k, true); }
+        if (equipped) { drawHeroAuras(ctx, cx, by, ts, t, equipped, k); drawHeroOrbs(ctx, cx, by, ts, t, equipped, k, true); }
         if (fl & 4) glow(cx, by - ts * .5, ts * .7, ts * .8, "#ffe082", .7);
         if (pose.flash) glow(cx, by - ts * .5, ts * .6, ts * .7, pose.flash, .6);
         top = drawSprite(m.key, color, cx, by, (m.kind === "boss" ? 1.25 : m.champ ? 1.15 : m.captain ? 1.05 : .95) * (m.champ ? avatarScale(k, time) : 1), m.champ ? Object.assign({}, pose, { aura: color }) : (m.merc || m.captain) ? Object.assign({}, pose, { aura: "#ffd24a" }) : pose);
       }
-      if ((m.champ || m.captain) && m.items) drawHeroOrbs(ctx, cx, by, ts, t, m.items, k, false);
+      if (equipped) drawHeroOrbs(ctx, cx, by, ts, t, equipped, k, false);
       if (fl & 16) { ctx.fillStyle = "rgba(140,200,255,.35)"; ctx.beginPath(); ctx.ellipse(cx, by - ts * .4, ts * .3, ts * .45, 0, 0, 7); ctx.fill(); }
       if (fl & 64) { ctx.strokeStyle = "rgba(190,225,255,.95)"; ctx.fillStyle = "rgba(150,200,255,.22)"; ctx.lineWidth = ts * .05; ctx.beginPath(); ctx.ellipse(cx, by - ts * .42, ts * .4, ts * .52, 0, 0, 7); ctx.fill(); ctx.stroke(); } // a shield from a skill
       if (fl & 32) { ctx.strokeStyle = "rgba(127,178,255,.9)"; ctx.lineWidth = ts * .05; ctx.beginPath(); ctx.arc(cx, by - ts * .45, ts * .42, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }

@@ -14,7 +14,7 @@ const failed = msg => Object.assign(new Error(msg), { plain: true });
 
 const ALLOWED_PLAN_KEYS = [
   "cls", "tree", "ranks", "picks", "triggers", "gear", "defences", "unitUp",
-  "items", "castleTier", "banner", "stance", "prio", "gprio", "engage",
+  "items", "rapierPack", "castleTier", "banner", "stance", "prio", "gprio", "engage",
   "waves", "rules", "pieces", "targets", "tmode", "heading", "armyPlan",
   "fallback", "front", "temper", "formation", "ultArm", "shellAt", "blessing",
   "castle", "mapN",

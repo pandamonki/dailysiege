@@ -3,7 +3,7 @@
 const SPIN_DAYS = { 2: 1, 5: 2 };  // day of the week -> item tier on offer
 const SPIN_GOLD = 60;
 // A deferred gift can become entirely duplicates before it is opened.
-const spinGoldAvailable = () => !!S.spin && (S.items.length >= ITEM_SLOTS || S.spin.offer.every(k => S.items.includes(k)));
+const spinGoldAvailable = () => !!S.spin && (S.items.length >= ITEM_SLOTS || S.spin.offer.every(k => ownsHeroItem(S, k)));
 const spinPool = (tier, owned) => Object.keys(ITEMS).filter(k => { const it = ITEMS[k]; return it.tier === tier && !it.fixed && !it.unique && k !== "rapier" && !(owned || []).includes(k); });
 const spinHash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 // the three offered items are fixed by the player, the week, the day and the tier, so closing or reloading the game never rerolls them
@@ -41,7 +41,7 @@ function spinCheck() {
   S.spinSeen = S.spinSeen || {}; S.spinSeen[day] = 1; if (!plan) return false;
   if (!S.spinSeed) S.spinSeed = Math.floor(Math.random() * 1e9);
   const seed = (isLive() ? LIVE.uid + "|" + liveClock().week : "p" + S.spinSeed) + "|" + day + "|" + plan.tier;
-  S.spin = { tier: plan.tier, day, bonus: plan.bonus, offer: rollSpin(seed, plan.tier, S.items), week: isLive() ? liveClock().week : null, at: Date.now(), shown: true };
+  S.spin = { tier: plan.tier, day, bonus: plan.bonus, offer: rollSpin(seed, plan.tier, S.items.concat(S.rapierPack || [])), week: isLive() ? liveClock().week : null, at: Date.now(), shown: true };
   return true;
 }
 function endSpin() { S.spin = null; sheet = (sheet && sheet.back) || null; }
@@ -50,18 +50,23 @@ function endSpin() { S.spin = null; sheet = (sheet && sheet.back) || null; }
 function keepGiftOnReset(gift, replaced) {
   for (const snap of planBackups()) {
     const items = snap.items;
-    if (items.includes(gift)) continue;
-    const sold = items.includes(replaced) ? replaced : items.length >= ITEM_SLOTS && items.find(k => !S.items.includes(k));
+    if (ownsHeroItem(snap, gift)) continue;
+    // An item equipped in the draft may still be in the opening backpack.
+    // On reset the gift takes its place there, preserving six active slots.
+    const canSwap = k => k && !(k === "rapier" && snap.rapierPack);
+    const sold = canSwap(replaced) && ownsHeroItem(snap, replaced) ? replaced :
+      items.length >= ITEM_SLOTS && [...items, snap.rapierPack].find(k => canSwap(k) && !ownsHeroItem(S, k));
     if (sold) {
       if (isLive()) {
         const swaps = S.giftSwaps || (S.giftSwaps = []);
         if (!swaps.some(s => s.day === S.day && s.sold === sold && s.gift === gift)) swaps.push({ day: S.day, sold, gift });
       }
-      items.splice(items.indexOf(sold), 1);
       snap.gold += itemRefund(sold, snap);
       if (snap.itemBought) delete snap.itemBought[sold];
+      if (sold === snap.rapierPack) { snap.rapierPack = gift; continue; }
+      items.splice(items.indexOf(sold), 1);
     }
-    items.push(gift);
+    if (items.length < ITEM_SLOTS) items.push(gift);
   }
 }
 
@@ -78,11 +83,11 @@ function spinSheet() {
   const close = `<button class="x" data-act="close" aria-label="Close for now">✕</button>`;
   // slots full: the choice of what to replace comes first, so it is never hidden below the three items
   if (pend) return `<header><div><h2>Day ${sp.day} gift</h2><div class="sub">Your item slots are full</div></div>${close}</header><div class="body">
-    <p class="note gold"><b>Pick an item to swap for ${esc(ITEMS[pend].name)}.</b> Today's purchases refund in full. Older items sell for half price.</p>
-    <div class="islots rep">${S.items.map(j => `<button class="islot" data-act="spinrep" data-v="${j}"><img alt="" src="${itemURL(j)}"><b>${esc(ITEMS[j].name)}</b><span class="muted">+${itemRefund(j)}g</span></button>`).join("")}</div>
+    <p class="note gold"><b>Pick an item to swap for ${esc(ITEMS[pend].name)}.</b> Today's purchases refund in full. Older items sell for half price.${S.rapierPack ? " Your Rapier slot is reserved for the backpack item if you lose the sword." : ""}</p>
+    <div class="islots rep">${S.items.filter(j => j !== "rapier" || !S.rapierPack).map(j => `<button class="islot" data-act="spinrep" data-v="${j}"><img alt="" src="${itemURL(j)}"><b>${esc(ITEMS[j].name)}</b><span class="muted">+${itemRefund(j)}g</span></button>`).join("")}</div>
     <div class="row"><button class="btn" data-act="spinno">Choose differently</button></div></div>`;
   // The page redraws whenever any lord's data changes. renderSheet leaves this sheet alone while its markup is unchanged (see render.js), so a redraw never restarts the reels.
-  const stage = spinStage(), available = sp.offer.find(k => !S.items.includes(k));
+  const stage = spinStage(), available = sp.offer.find(k => !ownsHeroItem(S, k));
   const pick = sp.offer.includes(sheet.sel) ? sheet.sel : available || sp.offer[0];
   const loop = i => { const imgs = Array.from({ length: 8 }, (_, j) => pool[(j * 5 + i * 3 + j * j) % pool.length]); return `<div class="strip loop" style="--d:${(.5 + .07 * i).toFixed(2)}s;--end:-${8 * REEL_PX}px">${imgs.concat(imgs).map(k => `<img alt="" src="${itemURL(k, REEL_PX)}">`).join("")}</div>`; };
   const land = (k, i) => `<div class="strip" style="--d:${(1.5 + .55 * i).toFixed(2)}s;--end:-${(REEL_N - 1) * REEL_PX}px">${Array.from({ length: REEL_N }, (_, j) => `<img alt="" src="${itemURL(j === REEL_N - 1 ? k : pool[(j * 7 + i * 3 + j * j) % pool.length], REEL_PX)}">`).join("")}</div>`;
@@ -92,7 +97,7 @@ function spinSheet() {
   const desc = stage === "done" || stage === "stopping" ? `<div class="spindesc"><b>${esc(ITEMS[pick].name)}</b><span class="muted">${esc(itemDesc(pick))}</span></div>`
     : `<div class="spindesc"><b>${stage === "spin" ? "Spinning…" : "Roll for your gift"}</b><span class="muted">${stage === "spin" ? "Tap Stop to reveal" : `Tier ${sp.tier} gift`}</span></div>`;
   const btn = stage === "ready" ? `<button class="btn wax" data-act="spinroll">🎲 Roll</button>` : stage === "spin" ? `<button class="btn wax" data-act="spinstop">Stop</button>`
-    : S.items.includes(pick) ? '<button class="btn" disabled>Already owned</button>'
+    : ownsHeroItem(S, pick) ? '<button class="btn" disabled>Already owned</button>'
     : `<button class="btn wax" data-act="spinpick" data-v="${pick}" aria-label="Pick ${esc(ITEMS[pick].name)}">Pick item</button>`;
   return `<header><div><h2>Day ${sp.day} gift</h2><div class="sub">${sp.bonus ? "Underdog bonus: " : ""}one free tier ${sp.tier} item</div></div>${close}</header><div class="body">
     <div class="spin st-${stage}${stage === "stopping" ? " go" : ""}">

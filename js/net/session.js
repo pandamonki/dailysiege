@@ -89,16 +89,16 @@ function keepsOpeningBuild(start, source) {
   const prior = battle?.inputs?.plans?.find(p => p.pid === LIVE.uid) || source?.plan;
   if (!prior || prior.noOrders) return true;
   if (!keepsBattleUpgrades(start, prior)) return false;
-  const expected = { items: (prior.items || []).slice(), gold: 0 };
-  payBattleItems(expected, LIVE.uid, battle);
+  const expected = settleBattleItems(prior.items, LIVE.uid, battle, prior.rapierPack);
+  const owned = expected.rapierPack ? [...expected.items, expected.rapierPack] : expected.items;
   // A permanent gift can legitimately replace a previous purchase, even if
   // a player filled the rest of the pack with new purchases before the swap.
   for (const swap of S.giftSwaps || []) {
     if (swap.day < (source?.day || day)) continue;
-    const i = expected.items.indexOf(swap.sold);
-    if (i >= 0) expected.items[i] = swap.gift;
+    const i = owned.indexOf(swap.sold);
+    if (i >= 0) owned[i] = swap.gift;
   }
-  return expected.items.every(k => start.items.includes(k));
+  return owned.every(k => ownsHeroItem(start, k));
 }
 function resetPlanProblem() {
   const start = S.daySnap;

@@ -223,7 +223,7 @@ test("reset preserves a gift swapped for an old item after filling the pack with
   assert.equal(S.gold, gold);
 });
 
-test("reset keeps a late Rapier transfer and the refund for the oldest item in a full pack", async () => {
+test("reset keeps a late Rapier transfer and the cheapest item in the backpack", async () => {
   const pack = ["boots", "jerkin", "whetstone", "sandals", "buckler", "herbs"];
   const { g, battle } = await afterItemBattle({ late: true, items: pack }), { LIVE, S } = g.context;
   battle.rapiers = [{ from: "B", to: "A" }];
@@ -231,10 +231,23 @@ test("reset keeps a late Rapier transfer and the refund for the oldest item in a
   assert.equal(g.run("payDays(liveClock())"), true);
   const gold = S.gold;
   g.run('A.isell("jerkin"); A.gear("weapon")');
+  assert.equal(S.items.includes("sandals"), true, "selling an equipped item restores the stored one");
+  assert.equal(S.rapierPack, undefined);
   await resetOnPhone(g);
-  assert.deepEqual([...S.items], [...pack.slice(1), "rapier"]);
+  assert.deepEqual([...S.items], ["boots", "jerkin", "whetstone", "rapier", "buckler", "herbs"]);
+  assert.equal(S.rapierPack, "sandals");
+  assert.equal(S.daySnap.rapierPack, "sandals");
   assert.equal(S.gear.weapon, 0);
   assert.equal(S.gold, gold);
+  await g.run("sealLiveOrders()");
+  assert.equal(LIVE.players.A.plans[S.day].rapierPack, "sandals");
+  assert.equal(LIVE.players.A.state.sealedStart.rapierPack, "sandals");
+  LIVE.battles[S.day] = { week: first, rapiers: [{ from: "A", to: "B" }] };
+  LIVE.config.planDay = "2026-12-21";
+  g.run("rollover(); ensureDaySnap(true)");
+  assert.deepEqual([...S.items], pack);
+  assert.equal(S.rapierPack, undefined);
+  assert.equal(S.daySnap.rapierPack, undefined);
 });
 
 test("reset can reverse a sale and repurchase when the original items are in the opening plan", async () => {

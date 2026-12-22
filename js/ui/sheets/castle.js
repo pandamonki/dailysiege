@@ -50,6 +50,7 @@ function heroItemsHTML(slots) {
   const k = S.items.includes(sheet.hit) ? sheet.hit : null, it = k && ITEMS[k];
   return `<div class="sec tight"><div class="spread"><h3>Equipped items <span class="cnt${S.items.length ? " ok" : ""}">${S.items.length}/${ITEM_SLOTS}</span></h3></div>
       <div class="islots">${slots.map((x, idx) => x ? `<button class="islot${x === k ? " sel" : ""}" data-act="hitem" data-v="${x}" aria-label="${esc(ITEMS[x].name)}: details"><img alt="" src="${itemURL(x)}"><b>${esc(ITEMS[x].name)}</b></button>` : `<div class="islot empty"><span>Slot ${idx + 1}</span></div>`).join("")}</div>
+      ${S.rapierPack ? packedItemHTML(S.rapierPack) : ""}
       ${it ? `${udet(esc(it.name), null, `<p>${itemKindTag(it)} ${esc(itemDesc(k))}</p>`)}${itemReturn(k)}` : `<p class="muted">${S.items.length ? "Tap an equipped item above to inspect or sell it." : "No items equipped yet. Visit the Item Shop to outfit your hero."}</p>`}</div>`;
 }
 function castleSheet() {
@@ -109,14 +110,15 @@ function castleSheet() {
   if (tab === "shop") {
     const keys = Object.keys(ITEMS), pages = Math.ceil(keys.length / ISH_PAGE), ik = ITEMS[sheet.ish] ? sheet.ish : keys[0], it = ITEMS[ik];
     const pg = Math.max(0, Math.min(pages - 1, sheet.ipg != null ? sheet.ipg : Math.floor(keys.indexOf(ik) / ISH_PAGE)));
-    const own = S.items.includes(ik), lk = false, fullI = S.items.length >= ITEM_SLOTS;
+    const own = ownsHeroItem(S, ik), lk = false, fullI = S.items.length >= ITEM_SLOTS;
     return `<header><h2>Shop</h2><span class="gchip"><i class="coin"></i>${S.gold}</span><button class="x" data-act="close" aria-label="Close">✕</button></header><div class="body nshop">${myTwist() === "market" ? `<p class="twistnote">${TWISTS.market.icon} <b>Market Day</b>: every item is 25% off today.</p>` : ""}
       <div class="toprow"><div class="islots tiny">${Array.from({ length: ITEM_SLOTS }, (_, i) => S.items[i] || null).map(k => k ? `<button class="islot${k === ik ? " sel" : ""}" data-act="ish" data-v="${k}"><img alt="" src="${itemURL(k)}"></button>` : `<div class="islot empty"><span>·</span></div>`).join("")}</div>
 </div>
-      <div class="ugrid shopg">${keys.slice(pg * ISH_PAGE, pg * ISH_PAGE + ISH_PAGE).map(k => tile("ish", k, k === ik, itemURL(k), esc(ITEMS[k].name), S.items.includes(k) ? { own: 1 } : { price: buyCost(k) })).join("")}</div>
+      <div class="ugrid shopg">${keys.slice(pg * ISH_PAGE, pg * ISH_PAGE + ISH_PAGE).map(k => tile("ish", k, k === ik, itemURL(k), esc(ITEMS[k].name), ownsHeroItem(S, k) ? { own: 1 } : { price: buyCost(k) })).join("")}</div>
       <div class="pg below"><button class="btn small" data-act="ipg" data-v="${pg - 1}" ${pg <= 0 ? "disabled" : ""} aria-label="Previous items">‹</button><span>Page ${pg + 1} of ${pages}</span><button class="btn small" data-act="ipg" data-v="${pg + 1}" ${pg >= pages - 1 ? "disabled" : ""} aria-label="More items">›</button></div>
+      ${S.rapierPack ? packedItemHTML(S.rapierPack) : ""}
       ${udet(esc(it.name), own ? itemCost(ik) : null, `<p>${itemKindTag(it)} ${esc(itemDesc(ik))}</p>`)}
-      ${own && ik === "antimagic" && !shellV2Now() ? `<div class="sec tight"><h3>Shell timing</h3><div class="reach"><span class="stepper"><button class="btn small" data-act="shellat" data-v="-1" ${dis((S.shellAt || 2) <= 1 || S.locked)}>−</button><b>${S.shellAt || 2}s</b><button class="btn small" data-act="shellat" data-v="1" ${dis((S.shellAt || 2) >= 10 || S.locked)}>+</button></span><span class="muted">after you meet an enemy hero</span></div></div>` : ""}
+      ${S.items.includes(ik) && ik === "antimagic" && !shellV2Now() ? `<div class="sec tight"><h3>Shell timing</h3><div class="reach"><span class="stepper"><button class="btn small" data-act="shellat" data-v="-1" ${dis((S.shellAt || 2) <= 1 || S.locked)}>−</button><b>${S.shellAt || 2}s</b><button class="btn small" data-act="shellat" data-v="1" ${dis((S.shellAt || 2) >= 10 || S.locked)}>+</button></span><span class="muted">after you meet an enemy hero</span></div></div>` : ""}
       ${abar(own ? itemReturn(ik) : castleOffer("ibuy", "Buy", `data-v="${ik}" ${dis(lk || fullI || avail() < buyCost(ik))}`,
         `${lk ? "Held by a rival" : fullI ? "Slots full" : esc(it.name)} · <b>${buyCost(ik)}g</b>`))}</div>`;
   }

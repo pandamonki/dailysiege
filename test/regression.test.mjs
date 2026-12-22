@@ -823,6 +823,33 @@ test("edge #25: economy & shop negatives (insufficient gold, castle tier locks, 
   assert.equal(out.goldUnchanged, true, "selling missing unit/item must not change gold");
 });
 
+test("the Rapier backpack uses shop price and first-slot ties, and returns its item on a sale", () => {
+  const h = loadClientHarness(["js/ui/sheets/today.js", "js/ui/sheets/spin.js", "js/ui/actions.js"]);
+  const out = h.run(`(() => {
+    const initial = ["gauntlets", "hpring", "talisman", "vanguard", "daedalus", "banner"];
+    const picked = rapierInventory(initial, true);
+    const tie = rapierInventory(["boots", "jerkin", "herbs", "whetstone", "fang", "hpring"], true);
+    S = { ...picked, spin: { offer: ["gauntlets"] } };
+    sheet = { type: "spin" }; A.spinpick("gauntlets");
+    const duplicate = !!sheet.pend;
+    const sell = k => {
+      S = { gold: 0, items: picked.items.slice(), rapierPack: picked.rapierPack, itemBought: {} };
+      A.isell(k);
+      const paid = S.gold;
+      A.isell(k);
+      return { items: S.items, empty: !S.rapierPack, once: paid === itemRefund(k) && S.gold === paid };
+    };
+    return { initial, picked, duplicate, tie: tie.rapierPack, sword: sell("rapier"), gear: sell("banner"), stored: sell("gauntlets") };
+  })()`);
+  assert.equal(out.picked.rapierPack, "gauntlets", "a tier two talisman costs more than gauntlets after tier pricing");
+  assert.equal(out.tie, "jerkin");
+  assert.equal(out.duplicate, false, "a stored item is already owned when picking a gift");
+  assert.deepEqual([...out.sword.items], [...out.initial]);
+  assert.ok(out.gear.items.includes("rapier") && out.gear.items.includes("gauntlets"));
+  assert.deepEqual([...out.stored.items], [...out.picked.items]);
+  for (const sale of [out.sword, out.gear, out.stored]) assert.ok(sale.empty && sale.once && sale.items.length === 6);
+});
+
 test("edge #26: sealed orders block item buy/sell, skill learning, contract picks, and Reset Plan", () => {
   const h = loadClientHarness(["js/ui/sheets/today.js", "js/ui/sheets/council.js", "js/ui/sheets/castle.js", "js/ui/actions.js"]);
   const out = h.run(`(() => {

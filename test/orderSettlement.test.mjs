@@ -10,6 +10,7 @@ const ids = ["a", "b", "c", "d"];
 const build = sim.get("buildBattleInputs"), fight = sim.get("fightDay");
 const mine = (b, id = "a") => b.plans.find(p => p.pid === id);
 const pack = ["boots", "jerkin", "herbs", "buckler", "net", "salve"];
+const withRapier = ["boots", "rapier", "herbs", "buckler", "net", "salve"];
 function world() {
   const players = {};
   ids.forEach((id, i) => {
@@ -71,7 +72,8 @@ test("both Rapier transfers affect standing orders, never a fresh inventory or a
   w.battles[D1] = { week: D1, rapiers };
   const standing = build(w, D2);
   assert.deepEqual(plain(mine(standing).items), []);
-  assert.deepEqual(plain(mine(standing, "b").items), [...pack.slice(1), "rapier"]);
+  assert.deepEqual(plain(mine(standing, "b").items), withRapier);
+  assert.equal(mine(standing, "b").rapierPack, "jerkin");
   assert.deepEqual(plain(mine(standing, "c").items), []);
   assert.deepEqual(plain(mine(standing, "d").items), ["rapier"]);
   p.a.plans[D2] = { ...p.a.plans[D1], items: ["boots", "rapier"] }; // bought a replacement
@@ -83,12 +85,43 @@ test("both Rapier transfers affect standing orders, never a fresh inventory or a
   }
   const state = { items: pack, gold: 0 }, pay = sim.get("payBattleItems");
   pay(state, "b", { rapiers });
-  assert.deepEqual(plain(state.items), [...pack.slice(1), "rapier"]);
-  assert.equal(state.gold, Math.floor(sim.get("itemCost")("boots") / 2));
+  assert.deepEqual(plain(state.items), withRapier);
+  assert.equal(state.rapierPack, "jerkin");
+  assert.equal(state.gold, 0);
   const swapped = { items: ["rapier", "boots"], gold: 0 };
   pay(swapped, "a", { rapiers: [{ from: "a", to: "b" }, { from: "c", to: "a" }] });
   assert.deepEqual(plain(swapped.items), ["rapier", "boots"]);
   assert.equal(swapped.gold, 0);
+});
+
+test("a full inventory keeps its cheapest item through a Rapier trade and restores it before Santa pays out", () => {
+  const pay = sim.get("payBattleItems"), state = { items: pack, gold: 0 };
+  pay(state, "b", { rapiers: [{ from: "a", to: "b" }] });
+  pay(state, "b", { rapiers: [{ from: "b", to: "d" }, { from: "c", to: "b" }] });
+  assert.deepEqual(plain(state), { items: withRapier, rapierPack: "jerkin", gold: 0 });
+  const loss = { rapiers: [{ from: "b", to: "neutral" }], santaKill: { pid: "b", item: "thornmail" } };
+  pay(state, "b", loss);
+  assert.deepEqual(plain(state), { items: pack, gold: sim.get("itemCost")("thornmail") });
+  const tie = { items: ["boots", "whetstone", "jerkin", "salve", "net", "herbs"], gold: 0 };
+  pay(tie, "b", { rapiers: [{ from: "center", to: "b" }] });
+  assert.equal(tie.rapierPack, "whetstone", "equal prices use the first equipped slot");
+  assert.deepEqual(plain(tie.items), ["boots", "rapier", "jerkin", "salve", "net", "herbs"]);
+});
+
+test("missed days and new seals restore the stored item on a Rapier loss in battles and rehearsals", () => {
+  const w = world(), a = w.players.a.plans, opts = { uid: "d", test: { mine: w.players.d.plans[D1] } };
+  a[D1].items = pack;
+  w.battles[D1] = { week: D1, gain: { a: 2 }, rapiers: [{ from: "center", to: "a" }] };
+  w.battles[D2] = { week: D1, gain: { a: 2 }, rapiers: [{ from: "a", to: "b" }] };
+  for (const fresh of [false, true]) {
+    if (fresh) a[D2] = { ...a[D1], items: withRapier, rapierPack: "jerkin" };
+    for (const mode of [{}, opts]) {
+      const end = mine(build(w, D3, mode));
+      assert.deepEqual(plain(end.items), pack);
+      assert.equal(end.rapierPack, undefined);
+    }
+  }
+  assert.equal(a[D2].rapierPack, "jerkin", "the sealed order stays unchanged");
 });
 
 test("missed days and rehearsals carry gifts once, leaving new seals and shared builds alone", () => {
@@ -122,7 +155,7 @@ test("public builds settle Rapier transfers before gifts and retain the original
   const original = plain(battle);
   const expected = [
     { pid: "a", level: 14, items: [...pack.slice(1), "thornmail"] },
-    { pid: "b", level: 13, items: [...pack.slice(1), "rapier"] },
+    { pid: "b", level: 13, items: withRapier, rapierPack: "jerkin" },
   ];
   assert.deepEqual(plain(builds(battle)), expected);
   assert.deepEqual(plain(builds(battle)), expected);
@@ -131,7 +164,7 @@ test("public builds settle Rapier transfers before gifts and retain the original
   assert.deepEqual(plain(builds(battle)[1]), expected[1]);
   const state = { items: pack, gold: 0 };
   sim.get("payBattleItems")(state, "b", battle);
-  assert.equal(state.gold, Math.floor(sim.get("itemCost")("boots") / 2) + sim.get("itemCost")("thornmail"));
+  assert.equal(state.gold, sim.get("itemCost")("thornmail"));
   battle.santaKill = { pid: "a", item: "jerkin" };
   assert.deepEqual(plain(builds(battle)[0].items), pack.slice(1));
 });
@@ -165,6 +198,46 @@ test("a seal made during late settlement receives the missing Rapier without cha
   assert.equal(later.inventoryPending, undefined);
   w.players.a.plans[D2] = later;
   assert.deepEqual(plain(mine(build(w, D2)).items), []);
+});
+
+test("practice and sealed inventories retain the stored item across reload, reset and a later Rapier loss", () => {
+  const game = practice();
+  game.context.startItems = pack;
+  game.run(`S.items = startItems.slice();
+    payBattleItems(S, "you", { rapiers: [{ from: "p1", to: "you" }] });
+    ensureDaySnap(true);
+    S = JSON.parse(JSON.stringify(S));`);
+  for (const build of game.run("[mySnapshot(), buildPlans()[0]]")) {
+    assert.deepEqual(plain(build.items), withRapier);
+    assert.equal(build.rapierPack, "jerkin");
+  }
+  game.run(`payBattleItems(S, "you", { rapiers: [{ from: "you", to: "p1" }] });`);
+  assert.deepEqual(plain(game.get("S.items")), pack);
+  assert.equal(game.get("S.rapierPack"), undefined);
+  game.run("A.resetplan()");
+  assert.deepEqual(plain(game.get("S.items")), withRapier);
+  assert.equal(game.get("S.rapierPack"), "jerkin");
+  game.run(`S.pHist = { day1: { rapiers: [{ from: "you", to: "p1" }] }, day2: { rapiers: [{ from: "p1", to: "p2" }] } };
+    const bot = { items: startItems.slice() }; applyPracticeBotHistory(bot, "p1");`);
+  assert.deepEqual(plain(game.get("bot")), { items: pack });
+});
+
+test("selling a Rapier re-equips its item and a permanent gift can replace it in the opening backpack", () => {
+  const game = practice();
+  game.context.startItems = pack;
+  game.run(`S.items = startItems.slice();
+    payBattleItems(S, "you", { rapiers: [{ from: "p1", to: "you" }] });
+    ensureDaySnap(true); spinCheck();
+    const gift = S.spin.offer[0]; sheet = {type: "spin"};
+    A.spinpick(gift); A.spinrep("rapier");`);
+  assert.deepEqual(plain(game.get("S.items")), withRapier, "a gift cannot replace an occupied Rapier slot");
+  game.run('A.isell("rapier")');
+  assert.deepEqual(plain(game.get("S.items")), pack);
+  assert.equal(game.get("S.rapierPack"), undefined);
+  game.run('A.spinrep("jerkin"); A.resetplan()');
+  assert.deepEqual(plain(game.get("S.items")), withRapier);
+  assert.equal(game.get("S.rapierPack"), game.get("gift"));
+  assert.equal(game.get("S.gold"), game.get('1400 + itemRefund("jerkin")'));
 });
 
 test("reset after a reload undoes only today's draft, leaving earlier skills, items and live changes intact", () => {
