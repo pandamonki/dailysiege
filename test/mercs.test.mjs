@@ -26,14 +26,49 @@ test("resting groups move to the end of the tiles and can't be bid on", () => {
   assert.equal(r2.tiles.length, 3); assert.deepEqual(r2.open, ["necro"]);
 });
 
-test("a lord wins at most one group a day; the next highest bidder takes the other", () => {
+test("a lord wins at most one group a day; proxy bidding charges min when uncontested or 25g above 2nd highest", () => {
   const plans = [
-    { pid: "a", name: "A", castle: [2, 2], pieces: [], bids: { troll: { gold: 350, day: "D" }, elves: { gold: 300, day: "D" } } },
-    { pid: "b", name: "B", castle: [14, 14], pieces: [], bids: { troll: { gold: 290, day: "D" }, elves: { gold: 260, day: "D" } } },
+    { pid: "a", name: "A", castle: [2, 2], pieces: [], bids: { troll: { gold: 700, day: "D" }, elves: { gold: 300, day: "D" } } },
+    { pid: "b", name: "B", castle: [14, 14], pieces: [], bids: { troll: { gold: 200, day: "D" }, elves: { gold: 260, day: "D" } } },
   ];
   sim.context.__p = plans;
   const res = J(sim.run(`resolveMercs(__p, { day: "D", dayNo: 4, v2: true, N: 17, cool: () => 0 })`));
-  assert.equal(res.hires.troll.pid, "a"); assert.equal(res.hires.elves.pid, "b"); assert.equal(res.hires.elves.gold, 260);
+  // a wins troll against b (700 vs 200) -> pays 225g (475g returned); a is then skipped on elves so b is lone bidder -> pays min (65g)
+  assert.equal(res.hires.troll.pid, "a");
+  assert.equal(res.hires.troll.gold, 225);
+  assert.equal(res.hires.troll.maxBid, 700);
+  assert.equal(res.hires.elves.pid, "b");
+  assert.equal(res.hires.elves.gold, sim.run(`MERCS.elves.min`));
+});
+
+test("proxy bidding caps winning price at winner's max bid and settles ties at the tied max bid", () => {
+  const plans = [
+    { pid: "a", name: "A", castle: [2, 2], pieces: [], bids: { troll: { gold: 210, day: "D" } } },
+    { pid: "b", name: "B", castle: [14, 14], pieces: [], bids: { troll: { gold: 200, day: "D" } } },
+  ];
+  sim.context.__p = plans;
+  const tight = J(sim.run(`resolveMercs(__p, { day: "D", dayNo: 4, v2: true, N: 17, cool: () => 0 })`));
+  assert.equal(tight.hires.troll.pid, "a");
+  assert.equal(tight.hires.troll.gold, 210, "never pays more than own max bid");
+
+  sim.context.__p = [
+    { pid: "a", name: "A", castle: [2, 2], pieces: [], bids: { troll: { gold: 250, day: "D" } } },
+    { pid: "b", name: "B", castle: [14, 14], pieces: [], bids: { troll: { gold: 250, day: "D" } } },
+  ];
+  const tied = J(sim.run(`resolveMercs(__p, { day: "D", dayNo: 4, v2: true, N: 17, cool: () => 0 })`));
+  assert.equal(tied.hires.troll.gold, 250, "tie pays the tied max bid");
+});
+
+test("mercenary HP is balanced across single and multi-unit bands and min prices are reduced to 25%", () => {
+  assert.equal(sim.run(`UNITS.trollw.hp`), 1200);
+  assert.equal(sim.run(`UNITS.orc.hp`), 550);
+  assert.equal(sim.run(`UNITS.centaur.hp`), 450);
+  assert.equal(sim.run(`UNITS.delf.hp`), 280);
+  assert.equal(sim.run(`UNITS.ogre2.hp`), 900);
+  assert.equal(sim.run(`UNITS.necro2.hp`), 440);
+  assert.equal(sim.run(`UNITS.skel2.hp`), 220);
+  assert.equal(sim.run(`MERCS.troll.min`), 70);
+  assert.equal(sim.run(`MERCS.warhost.min`), 100);
 });
 
 test("groups that are not in today's camp can't be hired", () => {

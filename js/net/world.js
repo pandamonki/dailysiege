@@ -258,7 +258,21 @@ function buildBattleInputs(W, dayKey, opts = {}) {
   if (contractsFor(dayKey)) raw.forEach(({ uid, plan }) => { const o = wContractOffers(W, dayKey, uid); offers[uid] = o; const bot = W.players[uid] && W.players[uid].bot;
     const k = bot && !opts.test ? o[Math.floor(cxHash(dayKey + uid + "bot") * o.length)] : plan && plan.contract; if (k && o.includes(k)) picks[uid] = k; });
   const pactAge = wPactAge(W, dayKey, week);
-  return { N: L.N, plans, pairs, transfers, final, mercs, feuds: plans.feuds, pactAge, week, dayNo, lords: roster.length, ranks: rkm, twist, offers, picks };
+  const santaRapier = wSantaHasRapier(W, week, dayKey);
+  return { N: L.N, plans, pairs, transfers, final, mercs, feuds: plans.feuds, pactAge, week, dayNo, lords: roster.length, ranks: rkm, twist, offers, picks, santaRapier };
+}
+function wSantaHasRapier(W, week, dayKey) {
+  let has = false;
+  Object.keys((W && W.battles) || {}).sort().forEach(k => {
+    if (k >= dayKey) return;
+    const b = W.battles[k];
+    if (!b || b.week !== week || !Array.isArray(b.rapiers)) return;
+    b.rapiers.forEach(r => {
+      if (r.from === "neutral" && r.to && r.to !== "neutral") has = false;
+      if (r.to === "neutral") has = true;
+    });
+  });
+  return has;
 }
 const daySeed = dayKey => (+dayKey.replace(/-/g, "") % 1000003) * 7 + 13;
 
@@ -315,10 +329,10 @@ function battleHighlights(res) {
 
 // Fight the day's battle and build the record that is saved for it. `at` is the time to stamp on it.
 function fightDay(W, dayKey, at, opts) {
-  const { N: size, plans, pairs, transfers, final, mercs, feuds, pactAge, week, dayNo, ranks, twist, offers, picks } = buildBattleInputs(W, dayKey, opts);
+  const { N: size, plans, pairs, transfers, final, mercs, feuds, pactAge, week, dayNo, ranks, twist, offers, picks, santaRapier } = buildBattleInputs(W, dayKey, opts);
   // ranks: the standings going into the day. They set the bounty on the top three, so the official fight and every replay must use the same ones.
-  const inputs = JSON.parse(JSON.stringify({ N: size, final: !!final, ultV2: ultV2For(dayKey), balV2: balV2For(dayKey), balV3: balV3For(dayKey), fairV1: fairV1For(dayKey), pickV1: pickV1For(dayKey), balV4: balV4For(dayKey), suddenV1: suddenV1For(dayKey), treesV1: treesV1For(dayKey), heroV3: heroV3For(dayKey), santa: santaFor(dayKey), dayNo, ranks, ...(twist ? { twist } : {}), feuds: plans.feuds || [], ...(pactAge && Object.keys(pactAge).length ? { pactAge } : {}), plans: plans.map(p => Object.assign({}, p, { me: false })) })); // taken before the fight, which edits its plans as it goes
-  const res = runBattle(plans, daySeed(dayKey), { fast: true, collectMoments: true, N: size, finalDay: final, ultV2: ultV2For(dayKey), balV2: balV2For(dayKey), balV3: balV3For(dayKey), fairV1: fairV1For(dayKey), pickV1: pickV1For(dayKey), balV4: balV4For(dayKey), suddenV1: suddenV1For(dayKey), treesV1: treesV1For(dayKey), heroV3: heroV3For(dayKey), santa: santaFor(dayKey), dayNo, ranks, twist, pactAge });
+  const inputs = JSON.parse(JSON.stringify({ N: size, final: !!final, ultV2: ultV2For(dayKey), balV2: balV2For(dayKey), balV3: balV3For(dayKey), fairV1: fairV1For(dayKey), pickV1: pickV1For(dayKey), balV4: balV4For(dayKey), suddenV1: suddenV1For(dayKey), treesV1: treesV1For(dayKey), heroV3: heroV3For(dayKey), santa: santaFor(dayKey), santaRapier, dayNo, ranks, ...(twist ? { twist } : {}), feuds: plans.feuds || [], ...(pactAge && Object.keys(pactAge).length ? { pactAge } : {}), plans: plans.map(p => Object.assign({}, p, { me: false })) })); // taken before the fight, which edits its plans as it goes
+  const res = runBattle(plans, daySeed(dayKey), { fast: true, collectMoments: true, N: size, finalDay: final, ultV2: ultV2For(dayKey), balV2: balV2For(dayKey), balV3: balV3For(dayKey), fairV1: fairV1For(dayKey), pickV1: pickV1For(dayKey), balV4: balV4For(dayKey), suddenV1: suddenV1For(dayKey), treesV1: treesV1For(dayKey), heroV3: heroV3For(dayKey), santa: santaFor(dayKey), santaRapier, dayNo, ranks, twist, pactAge });
   const units = {}; res.tel.ents.filter(e => e.kind === "unit" && e.ref).forEach(e => { (units[e.pid] = units[e.pid] || {})[e.ref] = e.survived ? 1 : 0; });
   const doc = { week, day: dayNo, at, ...battleHighlights(res),
     results: res.results.map(({ name, color, cls, ...r }) => ({ ...r, fellAt: r.fellAt ?? null })), units, pairs: pairs.map(p => p.join("|")), pairsEnd: res.pairsEnd, transfers,

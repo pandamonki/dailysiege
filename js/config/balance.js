@@ -22,14 +22,14 @@ const CAPTAIN_HP_MUL = 1.3, CAPTAIN_ATK_MUL = 1.3; // Captain slot: +30% HP and 
 
 // ---- castle tiers, walls, shop items, hero levelling, gold ----
 const CASTLE_TIERS = [
-  { name: "Castle", cost: 0, hp: 1, note: "Where every lord begins. Earns base pay of 280 gold after day 1, growing 40 a day." },
-  { name: "Fortress", cost: 100, hp: 1.15, note: "+15% castle health and +90 gold a day, so it pays for itself in just over a day. Opens tier 2 gear, Arrow Slits, Bastions and stronger timber walls." },
-  { name: "Citadel", cost: 200, hp: 1.3, note: "+30% castle health and +170 gold a day in all. Opens tier 3 gear, the Ballista and stone walls." },
+  { name: "Castle", cost: 0, hp: 1, note: "500 base castle health. Where every lord begins. Earns base pay of 280 gold after day 1, growing 40 a day." },
+  { name: "Fortress", cost: 100, hp: 1.5, note: "750 base castle health and +90 gold a day, so it pays for itself in just over a day. Opens tier 2 gear, castle Arrow Slits, castle Bastions and stronger timber walls." },
+  { name: "Citadel", cost: 200, hp: 2, note: "1,000 base castle health and +170 gold a day in all. Opens tier 3 gear, the castle Ballista and stone walls." },
 ];
 const CASTLE_INCOME = [0, 90, 170]; // extra gold a day for each castle tier
 const UPGRADE_NEEDS = { weapon: [1, 2, 3], armour: [1, 2, 3], charm: [1, 2, 3], walls: [1, 2], tower: [2, 3] }; // castle tier each upgrade tier needs
-const WALL_TIERS = [{ name: "Palisade", hp: 100 }, { name: "Timber Wall", hp: 170 }, { name: "Stone Wall", hp: 250 }]; // from the defences update (plans stamped trapV2); earlier battles replay with WALL_HP_V1
-const WALL_HP_V1 = [200, 340, 520];
+const WALL_TIERS = [{ name: "Palisade", hp: 200 }, { name: "Timber Wall", hp: 340 }, { name: "Stone Wall", hp: 500 }]; // from the defences update (plans stamped trapV2); earlier battles replay with WALL_HP_V1
+const WALL_HP_V1 = [200, 340, 500];
 const WALL_COST = 35, WALL_CAP = 6, WALL_CAP_V2 = 5, TRAP_CAP_V2 = 4, wallLimit = tier => (typeof mapV2Now === "function" && mapV2Now() ? WALL_CAP_V2 : WALL_CAP); // from MAP_V2_FROM: 5 walls and 4 traps a battle
 const trapLimit = () => (typeof mapV2Now === "function" && mapV2Now() ? TRAP_CAP_V2 : Infinity);
 function wallTiles(r, c, dir) { return [[r, c]]; } // one block; dir only sets which way the barrier runs
@@ -63,20 +63,20 @@ const ATK_TYPES = {
   precision: { name: "Precision", note: "Daggers. Deadly to light armour, poor against heavy." },
   siege:     { name: "Siege",     note: "Axes and rams. Built for castles." },
   pure:      { name: "Pure",      note: "Traps and attrition. Ignores armour class." },
-  hero:      { name: "Hero",      note: "Strong against light, medium and heavy armour. Weaker against heroes and fortifications." },
+  hero:      { name: "Hero",      note: "Strong against light, medium and heavy armour. Full damage to fortifications, weaker against heroes." },
 };
 const ARMOUR_TYPES = { light: "Light", medium: "Medium", heavy: "Heavy", fortified: "Fortified", hero: "Hero" };
 const TYPE_TABLE = {
-  blade:     { light: 1.15, medium: 1.25, heavy: .9,  fortified: .5,  hero: .9 },
+  blade:     { light: 1.15, medium: 1.25, heavy: .9,  fortified: .7,  hero: .9 },
   pierce:    { light: 1.5,  medium: .75,  heavy: .9,  fortified: .35, hero: .9 },
   magic:     { light: 1.25, medium: 1,    heavy: 1.25, fortified: .35, hero: .9 },
-  precision: { light: 1.5,  medium: .75,  heavy: .5,  fortified: .45, hero: .9 },
+  precision: { light: 1.5,  medium: .75,  heavy: .5,  fortified: .6,  hero: .9 },
   siege:     { light: .9,   medium: .75,  heavy: 1,   fortified: 1.6, hero: .8 },
   pure:      { light: 1,    medium: 1,    heavy: 1,   fortified: 1,   hero: 1 },
-  hero:      { light: 1.45, medium: 1.45, heavy: 1.45, fortified: .85, hero: .85 },
+  hero:      { light: 1.45, medium: 1.45, heavy: 1.45, fortified: 1,   hero: .85 },
 };
 // The damage chart and combat use the same matchup, including the magic buff against fortifications.
-const MAGIC_VS_FORT = .6;
+const MAGIC_VS_FORT = .8;
 const typeMultiplier = (attack, armour, v4 = true) =>
   v4 && attack === "magic" && armour === "fortified" ? MAGIC_VS_FORT : TYPE_TABLE[attack][armour];
 // Hero class (plans stamped balV5, from BAL_V5_FROM): every hero attacks with the Hero type and wears Hero armour, whatever its class, so no
@@ -88,7 +88,7 @@ const FINISH_AT = .5, FINISH_BONUS = 1; // Rogue execute bonus removed
 // castles send out militia waves through the battle (keeps fights going after the armies trade)
 const MILITIA = { first: 35, every: 25, count: 2, hp: 150, atk: 11 };
 // global balance knobs: movement speed, time between attacks, ability cooldowns, castle health
-const BAL = { move: .60, swing: 1.15, cd: 1.1, castleHp: 600 };
+const BAL = { move: .60, swing: 1.15, cd: 1.1, castleHp: 500, castleAtk: 40, castleRange: 4.5, castleRangeBallista: 5.1 };
 // Sudden death: at SD_AT (5:00) every surviving hero and soldier from a living castle is carried to the centre arena, a SD_COUNT second countdown runs, then it is a fight to the death capped at SD_LEN (2:00)
 const SD_AT = 300, SD_COUNT = 5, SD_LEN = 120;
 let SUDDEN_V1_FROM = "2026-11-15"; const suddenV1For = d => String(d) >= SUDDEN_V1_FROM;

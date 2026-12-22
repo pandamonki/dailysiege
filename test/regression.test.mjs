@@ -991,6 +991,21 @@ test("regression #31 (v1.48): Captain slot grants +30% HP/ATK and equips one ite
   assert.equal(ramA.maxhp, ramB.maxhp, "siege engines must not receive captain HP bonus");
 });
 
+test("regression #32 (v1.51): alliance flags replace crests, castle upgrades are clearly labelled, and walls are selectable", () => {
+  const h = loadClientHarness(["js/render/crests.js", "js/ui/sheets/castle.js"]);
+  const out = h.run(`(() => {
+    const svg = crestSVG("#3f9d58", "wolf", 28, null, true);
+    return {
+      isFlag: svg.includes('fill="#3f9d58"') && svg.includes("<rect") && svg.includes(CREST_PATHS.wolf),
+      defWalls: DEFENCES.walls.map(d => d.name),
+      defTower: DEFENCES.tower.map(d => d.name),
+    };
+  })()`);
+  assert.equal(out.isFlag, true, "crestSVG renders a coloured flag with pole and animal symbol");
+  assert.ok(out.defWalls.some(n => /Castle Bastions/i.test(n)), "Castle Bastions clearly named as castle upgrade");
+  assert.ok(out.defTower.some(n => /Castle Arrow Slits/i.test(n)), "Castle Arrow Slits clearly named as castle upgrade");
+});
+
 test("a saved engine reproduces the server's result after the current rules change", async () => {
   const { currentEngine, replayEngine } = require("../functions/lib/replay-engine.js");
   const { replayArchive } = await import("../tools/replay-archive.mjs");

@@ -587,8 +587,9 @@ for (const name of engines) {
   await step("the mercenary camp: + and − set the amount, and only Place bid bids", async () => { await closeAll();
     await js(() => { sheet = { type: "camp", tab: "mercs" }; render(); }); const k = await js(() => { const R = mercToday(); return R.head; }), lo = await js(k => mercMin(k, true), k);
     await tap('#sheet [data-act="mstep"][data-v="1"]'); if (await js(k => !!(S.bids || {})[k], k)) throw new Error("+ placed a bid on its own");
-    await tap('#sheet [data-act="msubmit"]'); if ((await js(k => (S.bids[k] || {}).gold, k)) !== lo + 10) throw new Error("Place bid did not bid the shown amount");
-    if (!(await js(b => document.querySelector("#sheet .mhead").innerText.includes(String(b)), lo + 10))) throw new Error("the group's card does not show your bid"); await js(k => { delete S.bids[k]; }, k); await closeAll(); });
+    const step = await js(() => MERC_BID_STEP);
+    await tap('#sheet [data-act="msubmit"]'); if ((await js(k => (S.bids[k] || {}).gold, k)) !== lo + step) throw new Error("Place bid did not bid the shown amount");
+    if (!(await js(b => document.querySelector("#sheet .mhead").innerText.includes(String(b)), lo + step))) throw new Error("the group's card does not show your bid"); await js(k => { delete S.bids[k]; }, k); await closeAll(); });
   await step("every mercenary has its own creature sprite in every pose, and the gold coin tag exists", async () => {
     const bad = await js(() => { const out = []; for (const k of Object.keys(MERC_UNITS)) for (const pose of ["", "w0", "w1", "w2", "w3", "a1", "a2"]) { const cv = spr(k, "#3a7bd5", pose); if (!MERC_ART[k] || !cv.width || !cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data.some((v, i) => i % 4 === 3 && v)) out.push(k + " " + pose); } if (!mercCoin().width) out.push("coin"); return out; });
     if (bad.length) throw new Error("mercenary sprites missing: " + bad.join(", ")); });
@@ -770,8 +771,8 @@ for (const name of engines) {
   await step("alliance standards match their gates and only nearer trees cover a wall", async () => {
     await js(() => {
       const silks = allianceSilks(allianceGroups(["a|b", "c|d", "d|e"], ["a", "b", "c", "d", "e"], "b"));
-      if (!silks.get("a") || silks.get("a") !== silks.get("b") || silks.get("b") === silks.get("e") || silks.has("solo"))
-        throw new Error("alliances need distinct matching colours");
+      if (!silks.get("a") || silks.get("a") !== silks.get("b") || silks.get("b").col === silks.get("e").col || !silks.get("a").animal || silks.has("solo"))
+        throw new Error("alliances need distinct matching colours and animal icons");
       const markers = [];
       queueRoadBanners(markers, CASTLE, silks.get("a"));
       queueRoadBanners(markers, CASTLE, silks.get("solo"));
@@ -1175,7 +1176,7 @@ for (const name of engines) {
       const tree = emptyTree(); tree.base = 1; tree.b2 = [4, 4, 0, 2, 0, 1];
       const plans = [side("a", "shaman", tree, 7, [9, 10, 11], "footman", 8),
         side("b", "mage", emptyTree(), 13, [7, 8, 9, 11, 12, 13], "bowman", 12)];
-      const res = runBattle(plans, 9, { duel: {}, N: 21, heroV3: true, ultV2: true, balV2: true, balV3: true, balV4: true, dayNo: 4 });
+      const res = runBattle(plans, 2, { duel: {}, N: 21, heroV3: true, ultV2: true, balV2: true, balV3: true, balV4: true, dayNo: 4 });
       res.names = { a: "You", b: "Rival" }; res.me = "a";
       replay = { res, time: 0, playing: false, speed: 1, done: false, logN: -1, auto: false };
       mode = "replay"; sheet = sel = camTarget = null; render(); buildReplayUI();
@@ -1408,6 +1409,26 @@ for (const name of engines) {
     await js(() => { sheet = { type: "rhero", id: "rival", tab: "items" }; renderSheet(); });
     const text = await page.innerText("#sheet");
     if (!text.includes("Level 9") || !text.includes("Divine Rapier") || text.includes("Boots of Speed")) throw new Error("scouting still shows the opening build");
+  });
+  await step("preview mode skips sign-in and stacked popups and launches a Day 5 bot battle directly", async () => {
+    const pvCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const pvPage = await pvCtx.newPage();
+    const pvErrs = [];
+    pvPage.on("pageerror", e => pvErrs.push(e.message));
+    try {
+      await pvPage.goto(base + "?preview", { waitUntil: "domcontentloaded", timeout: 15000 });
+      await pvPage.waitForFunction(() => window.__stateReady && window.__mapReady, { timeout: 10000 });
+      await pvPage.waitForTimeout(300);
+      const st = await pvPage.evaluate(() => ({ mode, sheet: sheet?.type || null, day: DAY, gold: S?.gold, waves: (S?.garrison || []).filter(w => (w.slots || []).some(Boolean)).length }));
+      if (st.mode !== "plan" || st.day !== 5) throw new Error(`expected Day 5 planning mode, got ${JSON.stringify(st)}`);
+      if (st.sheet) throw new Error(`blocking popup appeared in preview mode: ${st.sheet}`);
+      if (st.waves < 2) throw new Error(`expected >=2 reinforcement waves in Day 5 preview, got ${st.waves}`);
+      await pvPage.locator('#commands [data-act="battle"]').click({ timeout: 5000 });
+      await pvPage.waitForFunction(() => mode === "replay", { timeout: 8000 });
+      if (pvErrs.length) throw new Error("preview errors: " + pvErrs.join(" ; "));
+    } finally {
+      await pvCtx.close();
+    }
   });
   await step("no script errors anywhere", async () => { if (errors.length) throw new Error(errors.length + " errors: " + errors.slice(0, 3).join(" ; ")); });
 

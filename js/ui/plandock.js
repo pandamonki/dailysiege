@@ -45,7 +45,7 @@ function planSrc(p) {
   }
   if (p.t === "castle") {
     const t = Math.max(1, Math.min(3, S.castle || 1)), d = S.defences || {};
-    return { m: { kind: "castle", ctier: t, maxhp: BAL.castleHp * (1 + .25 * (d.walls || 0)) * CASTLE_TIERS[t - 1].hp, hp: BAL.castleHp * (1 + .25 * (d.walls || 0)) * CASTLE_TIERS[t - 1].hp, atk: 20 * [1, 1.5, 2][d.tower || 0], atype: "pierce", armour: "fortified", armor: .25, as: 1.5, range: (d.tower || 0) >= 2 ? 3.6 : 3, defences: d, banner: S.banner }, color: MY_COLOR, who: "You", title: CASTLE_TIERS[t - 1].name, role: "Your stronghold", ranks: {}, cd: none };
+    return { m: { kind: "castle", ctier: t, maxhp: BAL.castleHp * (1 + .25 * (d.walls || 0)) * CASTLE_TIERS[t - 1].hp, hp: BAL.castleHp * (1 + .25 * (d.walls || 0)) * CASTLE_TIERS[t - 1].hp, atk: BAL.castleAtk * [1, 1.5, 2][d.tower || 0], atype: "pierce", armour: "fortified", armor: .25, as: 1.5, range: (d.tower || 0) >= 2 ? BAL.castleRangeBallista : BAL.castleRange, defences: d, banner: S.banner }, color: MY_COLOR, who: "You", title: CASTLE_TIERS[t - 1].name, role: "Your stronghold", ranks: {}, cd: none };
   }
   if (p.t === "rival") {
     const r = RIVALS.find(x => x.id === p.id); if (!r) return null;
@@ -60,12 +60,18 @@ function planSrc(p) {
     if (e) { const b = UNITS[e.key]; if (!b) return null; const sim = UNIT_SIM[e.key] || {}, ty = UNIT_TYPES[e.key] || [], ut = unitUpTier(r.seen && r.seen.unitUp, e.key), st = unitStats({ type: e.key }, r.seen && r.seen.unitUp);
       return { m: { kind: "unit", key: e.key, maxhp: st.hp, hp: st.hp * (e.hp ?? 1), atk: st.atk, atype: ty[0], armour: ty[1], armor: sim.armor || 0, as: sim.as || 1, range: sim.range || 1.1, spd: sim.spd || 1.4 }, color: r.color, who: r.name, title: `${b.name}${unitUpStars(ut)}`, role: `${r.name}'s soldier`, ranks: {}, cd: none, rival: true }; }
     const t = Math.max(1, Math.min(3, r.ctier || 1)), hp = BAL.castleHp * CASTLE_TIERS[t - 1].hp;
-    return { m: { kind: "castle", ctier: t, maxhp: hp, hp, atk: 20, atype: "pierce", armour: "fortified", armor: .25, as: 1.5, range: 3, defences: {}, banner: r.banner }, color: r.color, who: r.name, title: `${r.name}'s ${CASTLE_TIERS[t - 1].name}`, role: r.cls ? `${CLASSES[r.cls].name} lord` : "Class unknown", ranks: {}, cd: none, rival: true };
+    return { m: { kind: "castle", ctier: t, maxhp: hp, hp, atk: BAL.castleAtk, atype: "pierce", armour: "fortified", armor: .25, as: 1.5, range: BAL.castleRange, defences: {}, banner: r.banner }, color: r.color, who: r.name, title: `${r.name}'s ${CASTLE_TIERS[t - 1].name}`, role: r.cls ? `${CLASSES[r.cls].name} lord` : "Class unknown", ranks: {}, cd: none, rival: true };
+  }
+  if (p.t === "rwall") {
+    const w = RWALLS[p.w], r = w && RIVALS.find(x => x.id === w.rid); if (!w || !r) return null;
+    const tier = Math.max(1, Math.min(3, r.ctier || 1)), wt = WALL_TIERS[tier - 1];
+    return { thing: true, stats: { bar: wt.hp, html: `<span>⛨ <b>Fortified</b></span>` }, title: `${r.name}'s ${wt.name}`, role: "Rival wall · blocks the way", color: r.color, img: wallPortrait(tier), note: "Blocks movement. Enemies walk around or chop through.", rival: true };
   }
   if (p.t === "santa") {
     const d = curDayNo(), hp = 600 + 210 * d, atk = 16 + 8 * d, gold = 60 + 30 * d, tier = d <= 2 ? 1 : d <= 5 ? 2 : 3;
+    const hasRap = typeof santaHasRapierNow === "function" ? santaHasRapierNow() : false;
     const sp = (ic, v) => `<span>${ic} <b>${v}</b></span>`;
-    return { thing: true, stats: { bar: hp, html: sp("⚔", atk) + sp("🪙", `+${gold}g`) + sp("🎁", `Tier ${tier} item`) }, title: "Santa on the Hill", role: `Day ${d} Neutral Boss`, color: "#d62828", img: typeof spriteURL === "function" ? spriteURL("santa", "#d62828") : "", note: "Slay Santa on the central hill to claim his gold bounty and a random item." };
+    return { thing: true, stats: { bar: hp, html: sp("⚔", hasRap ? `${atk}+100` : atk) + sp("🪙", `+${gold}g`) + sp("🎁", `Tier ${tier} item`) }, title: "Santa on the Hill", role: `Day ${d} Neutral Boss${hasRap ? " · Divine Rapier" : ""}`, color: "#d62828", img: typeof spriteURL === "function" ? spriteURL("santa", "#d62828") : "", note: hasRap ? "Wields a Divine Rapier (+100 ATK) that drops on death! Slay Santa on the central hill to claim his gold bounty, a random item, and a chance to seize his Rapier." : "Slay Santa on the central hill to claim his gold bounty and a random item. If a Divine Rapier is left unclaimed at battle end, Santa will claim it for tomorrow." };
   }
   if (p.t === "wall" || p.t === "trap") {
     const w = p.t === "wall" ? findWall(p.id) : findTrap(p.id); if (!w) return null;
@@ -83,7 +89,7 @@ const STATS_SVG = `<svg class="pd-svg" viewBox="0 0 24 24" aria-hidden="true"><p
 function planActions(p, src) {
   const lk = S.locked || (isLive() && LIVE.readOnly), A4 = (act, v, k, ic, lb, dd, hint) => [act, v, k, ic, lb, !!dd, hint || lb];
   if (src.rival) { const det = A4("open", "rival", p.id, UIIMG("allies"), "Details", false, "What you know about this lord");
-    if (src.m.kind !== "champ") return [det]; const ok = !!src.scouted, no = "You haven't seen this hero fight yet";
+    if (p.t === "rwall" || !src.m || src.m.kind !== "champ") return [det]; const ok = !!src.scouted, no = "You haven't seen this hero fight yet";
     return [A4("rhero", p.id, "abilities", UIIMG("ultimate"), "Abilities", !ok, ok ? "Its skills, from yesterday's battle" : no), A4("rhero", p.id, "items", UIIMG("armoury"), "Items", !ok, ok ? "Items after the last battle" : no), det]; }
   if (p.t === "champ") { const fp = freePts(); return [A4("openhero", "abilities", null, UIIMG("ultimate"), `Abilities${fp ? `<sup class="dot">${fp}</sup>` : ""}`, false, fp ? `Skills (${fp} point${fp === 1 ? "" : "s"} to spend)` : "Skills"), A4("openhero", "items", null, UIIMG("armoury"), "Items", false, "Items and gear"), A4("openhero", "stats", null, STATS_SVG, "Stats", false, "Health, attack, armour and speed"), A4("move", "champ", null, "✥", "Move", lk, "Move your hero to another tile")]; }
   if (p.t === "unit") { const u = findUnit(p.id), ut = unitUpTier(S.unitUp, u.type), nx = ut < 2 ? unitUpDef(u.type, ut + 1) : null, full = isSameDayUnit(u);

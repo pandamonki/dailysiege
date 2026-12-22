@@ -243,12 +243,13 @@ function updateInspector() {
 }
 function applyBetrayCineCam(c) {
   if (!c) return;
+  const z = typeof betrayDefaultZoom === "function" ? betrayDefaultZoom() : 1.7 * (typeof autoZoomMul === "function" ? autoZoomMul() : 1);
   if (c.phase === "traitor") {
     const [tx, ty] = betrayTraitorPos(c);
-    flyTo(tx * ts, (ty - .3) * ts, 2.45);
+    flyTo(tx * ts, (ty - .3) * ts, z);
   } else if (c.phase === "bases") {
     const b = c.bases[c.baseIdx] || c.bases[0];
-    if (b) flyTo(b.x * ts, (b.y - .3) * ts, 1.85);
+    if (b) flyTo(b.x * ts, (b.y - .3) * ts, z);
   }
 }
 function tickReplay(ms) {

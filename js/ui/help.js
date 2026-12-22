@@ -30,7 +30,7 @@ const HELP = {
     ["Walls (max 5)", "35g each. Adjacent and diagonal walls connect and seal corners. A lone stone wall looks like a decorative tower. Walls block everyone and rebuild free each day. Leave a way through to your castle. Choose Sell a wall and tap a highlighted wall. Get 35g back the day you build it or 17g later."],
     ["Towers (max 2)", "Upgrade Archer Tower Lv1 → Lv2 → one of five Lv3 towers. Compare stats before upgrading. Towers stay on their chosen tile during battle."],
   ]],
-  armoury: ["Armoury", "Forge permanent upgrades for the week: weapon and armour for soldiers, a charm for your hero, plus castle bastion and tower. Higher tiers need a Fortress or Citadel."],
+  armoury: ["Armoury", "Forge permanent upgrades for the week: weapon and armour for soldiers, a charm for your hero, plus Castle HP (Reinforced Keep / Castle Bastions) and Castle Tower (Castle Arrow Slits / Castle Ballista) upgrades for your main castle keep. Higher tiers need a Fortress or Citadel."],
   banner: ["Coat of arms", "Tap a mini shield to choose a pattern or emblem. The large shield shows them together. Your banner flies over your castle and appears in replays and standings. Choose it during registration or change it on your first day."],
   shop: ["Shop", [
     ["Equipment", "Carry up to 6 items. Purchases from this planning phase refund in full. Older items sell for half price."],
@@ -41,7 +41,7 @@ const HELP = {
   ]],
   champ: ["Hero", [
     ["Levelling & skills", "Your hero class is locked for the war once registration closes. Gains 3–4 levels per battle (up to 25), earning 1 skill point per level. Spend 1 point in your base skill (below the trees) to unlock all three trees. One ultimate per hero, unlocked at level 12 with 10 points in its tree."],
-    ["Combat", "Hero attacks deal 145% damage to light, medium and heavy armour and 85% to heroes and fortifications before armour reductions. Heroes take 10% less damage from soldiers and summons. Skills cast automatically when their conditions are met."],
+    ["Combat", "Hero attacks deal 145% damage to light, medium and heavy armour, 100% to fortifications, and 85% to heroes before armour reductions. Heroes take 10% less damage from soldiers and summons. Skills cast automatically when their conditions are met."],
     ["Recovery", "Heroes heal 6% per second after resting at home for 2 seconds out of combat. They can respawn twice per battle. Both stop in sudden death."],
     ["Items & stats", "Equip up to 6 items. Green numbers show bonus attack. Each level adds 8% of base attack. Item bonuses stay fixed."],
   ]],
@@ -65,10 +65,10 @@ const HELP = {
     ["Target priority", "Sets who your Hero, Melee, Ranged, and Healers pick first once in range, including Enemy castle (activates within 5 tiles of your target's keep). Reach is 2 tiles melee, 3 ranged, and 5 once engaged with your target."],
   ]],
   alliances: ["Alliances", [
-    ["Flags on the map", "Known allies share a flag colour and symbol. One matching banner marks the road to each allied castle. Private alliances stay hidden from outsiders until battle. Solo lords fly their own flags."],
+    ["Flags on the map", "Known allies share a coloured animal flag on their castles and territory boundaries. Private alliances stay hidden from outsiders until battle. Solo lords fly their own flags."],
     ["Forming alliances", "Send a live alliance proposal with an optional dowry (paid only if still allied at lock). Proposals, approvals, and declines happen in real time during planning (including Day 1). Up to 3 lords per alliance, and every member must approve."],
     ["Leave alliance", "Leave immediately and make a new alliance before the same battle, even with sealed orders. Your former allies are notified and the other two members of a trio stay together. You lose access to each other’s shared plans. The pre-battle screen shows who changed sides."],
-    ["Betray an ally", "Betrayal starts immediately with no trigger conditions and overrides your targets until betrayed allies fall (even if your own base is attacked). Choose Betray Base (1 or both allies: your army escorts your hero right next to the allied keep with peel-off decoys to plant a bomb for exact 50% castle max HP pure damage and focus the keep) or Betray Hero (1 ally only: ambush from behind for 50% max HP pure damage, then focus their hero and castle). Scores +2 pts (+1 per extra day allied) per betrayed ally plus 25% of their spoils, usually casts the traitor out, and brands them with a crimson TRAITOR badge for the rest of the war."],
+    ["Betray an ally", "Your hero initiates betrayal 10–15 seconds into the battle and locks your first target slot(s) until betrayed allies fall. Choose Betray Base (1 or both allies: your army escorts your hero right next to the allied keep with peel-off decoys to plant a bomb for exact 50% castle max HP pure damage and focus the keep) or Betray Hero (1 ally only: ambush from behind for 50% max HP pure damage, then focus their hero and castle). Scores +2 pts (+1 per extra day allied) per betrayed ally plus 25% of their spoils, usually casts the traitor out, and brands them with a crimson TRAITOR badge for the rest of the war."],
     ["Invite an ally", "In a trio, select one returning ally to betray. Invite the other privately. If they ignore it, you still see a pending invitation. Only acceptance sends you a reply. If they agree and you carry out that betrayal, the two of you stay allied and the target becomes an enemy. Support alone gives no attack, points or Traitor badge. Either of you can withdraw before lock. A departure or conflicting sealed betrayal voids the agreement."],
     ["Winning & lone wolf", "Winning allies share top places by castle health (on Day 7, the last alliance breaks so one lord wins). The last lord outside all alliances gains 10% damage and health per allied lord still standing. Your castle and army keep the same health percentage when this bonus changes."],
   ]],
@@ -90,7 +90,7 @@ const HELP = {
   wars: ["Your wars", "Select a group and confirm Open group to switch on this device. Other wars keep running. Preview an invitation by code or link before joining, or create a group of your own."],
   camp: ["Tavern", [
     ["Betting", "Bet in 25g steps on the winner or the first lord knocked out. Bets last one battle. Day 1 pays 2.5×. Map seat order breaks ties on points. Odds scale by rank — top-3 favourites pay 1.4×, 1.5×, and 1.6×, 4th pays 2.0×, and underdogs scale up to 6.0×. All wagers are revealed publicly at the start of the battle replay, and winning payouts are paid at the end."],
-    ["Mercenaries", "From Day 4 onward, mercenaries drawn by your battles and bloodshed arrive at the tavern. Place a sealed bid on one band per day; the highest bidder hires them for tonight's battle."],
+    ["Mercenaries", "From Day 4 onward, mercenaries arrive at the tavern. Set your max bid (reserved upfront); in the ascending auction you only pay 25g above the next highest bidder (or the minimum if uncontested), and the rest is returned. Equal max bids go to the highest-ranked lord."],
   ]],
   invites: ["Invitations", "Lords asking to ally. Accept, decline, or decide later in Allies. Accepted pacts start at the next battle and pay any dowry."],
   gold: ["Treasury", [

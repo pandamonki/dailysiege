@@ -125,11 +125,11 @@ function mercsTabHTML() {
   const m = MERCS[pick], wait = mercWait(pick), mine = myBid(pick);
   const det = udet(esc(m.name), m.min, `<p>${esc(m.note)}</p>${mercStatsHTML(m, pick)}${wait ? `<p class="need">⏳ Resting after a battle: back in ${wait} day${wait > 1 ? "s" : ""}.</p>` : ""}`);
   const draft = mercDraft(pick), lo = mercMin(pick, true);
-  const bidBar = wait ? "" : abar(`<span class="stepper qty"><button class="btn small" data-act="mstep" data-k="${pick}" data-v="-1" ${dis(draft <= lo)} aria-label="Bid 10 less">−</button><b id="merc-amount">${draft}g</b><button class="btn small" data-act="mstep" data-k="${pick}" data-v="1" ${dis()} aria-label="Bid 10 more">+</button></span>${mine && mine === draft ? `<button class="btn" data-act="mclear" data-k="${pick}" ${dis()} aria-describedby="merc-amount">Withdraw bid</button>` : `<button class="btn wax" data-act="msubmit" data-k="${pick}" ${dis()} aria-describedby="merc-amount">${mine ? "Change bid" : "Place bid"}</button>`}`);
+  const bidBar = wait ? "" : abar(`<span class="stepper qty"><button class="btn small" data-act="mstep" data-k="${pick}" data-v="-1" ${dis(draft <= lo)} aria-label="Max bid ${MERC_BID_STEP} less">−</button><b id="merc-amount">${draft}g</b><button class="btn small" data-act="mstep" data-k="${pick}" data-v="1" ${dis()} aria-label="Max bid ${MERC_BID_STEP} more">+</button></span>${mine && mine === draft ? `<button class="btn" data-act="mclear" data-k="${pick}" ${dis()} aria-describedby="merc-amount">Withdraw bid</button>` : `<button class="btn wax" data-act="msubmit" data-k="${pick}" ${dis()} aria-describedby="merc-amount">${mine ? "Change max bid" : "Set max bid"}</button>`}`);
   const bid = myBids()[0];
   return `
-    <p class="note gold"><b>Mercenaries have arrived at the tavern!</b> ${R.head === MERC_HEAD[0] ? "Drawn by your battles and bloodshed, sell-swords are staying at the local tavern offering their services to the highest bidder." : `Today's new band is the ${esc(hm.name)} — stronger bands arrive every day.`}</p>
-    ${bid ? `<p class="muted">Your bid: <b>${esc(MERCS[bid[0]].name)}, ${bid[1].gold}g</b></p>` : ""}
+    <p class="note gold"><b>Mercenaries have arrived at the tavern!</b> Set your <b>max bid</b> (reserved upfront). In the auction you only pay ${MERC_BID_STEP}g above the next highest bidder (or the minimum if uncontested), and the rest is returned.</p>
+    ${bid ? `<p class="muted">Your max bid: <b>${esc(MERCS[bid[0]].name)}, up to ${bid[1].gold}g</b></p>` : ""}
     ${headCard}<div class="ugrid shopg mtiles">${tiles}</div>${det}${bidBar}`;
 }
 

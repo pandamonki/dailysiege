@@ -119,7 +119,7 @@ engine the server used, so later balance changes need no date gates.
 
 - Starting gold of 400 on day 1; base pay of 280 gold after day 1, growing 40 a day (280, 320, 360, 400, 440, 480); castle tiers add 90 (Fortress) or 170 (Citadel) a day
   (`js/config/balance.js`). Kill spoils, Santa bounties, contracts, dowries and the bottom-of-the-board catch-up (175–375 gold) come on top.
-- **Santa on the Hill (seasonal event):** Neutral boss guarding the central hill every battle (`SANTA_BOSS` in `js/config/balance.js`; HP `600 + 210 × day`, ATK `16 + 8 × day`). The lord who lands the killing blow earns `60 + 30 × day` gold plus a deterministic random hero item (Tier 1 on Days 1–2, Tier 2 on Days 3–5, Tier 3 on Days 6–7, or its gold value if all 6 slots are full). Paired with the reversible `FESTIVE_MAP` winter map/trees and `FESTIVE_HATS` hero hats visuals.
+- **Santa on the Hill (seasonal event):** Neutral boss guarding the central hill every battle (`SANTA_BOSS` in `js/config/balance.js`; HP `600 + 210 × day`, ATK `16 + 8 × day`). Santa starts each war without a Divine Rapier, but if any dropped Divine Rapier is left unclaimed at the end of a battle, Santa claims it for subsequent days — wielding it (`+100` ATK), appearing on the pre-battle Divine Rapier screen, and dropping it on death for any hero to seize. The lord who lands the killing blow earns `60 + 30 × day` gold plus a deterministic random non-Rapier hero item (Tier 1 on Days 1–2, Tier 2 on Days 3–5, Tier 3 on Days 6–7, or its gold value if all 6 slots are full). Paired with the reversible `FESTIVE_MAP` winter map/trees and `FESTIVE_HATS` hero hats visuals.
 - **Same-day refunds and Reset plan:** Soldiers, items, and walls bought during the current planning phase refund for 100% of their purchase price (older soldiers sell for 25%; older items and walls sell for 50%). **Reset plan** on the map undoes today's draft purchases, sales, upgrades, skill choices, placements and orders. It keeps earlier progress, rewards, banner edits and live alliances. Seal again to replace any standing orders.
 - In a friends war, Reset plan waits for unresolved battles. If the saved start is missing progress from the last battle,
   Reset leaves the plan and gold unchanged. The check accounts for Rapier transfers and claimed gift swaps.
@@ -163,8 +163,8 @@ engine the server used, so later balance changes need no date gates.
   **one item slot** that can hold any shop item except Divine Rapier (same-day purchases refund in full; older items
   sell for 50%). Guard tiles still defend automatically, and **Move to Front** previews a free Front tile. Sealed
   deployments are read-only until you choose **Draft new orders**.
-- A Cleric has no attack: its stat shows how much it heals each pulse. Types: Footman, Bowman, Cleric, Raider, Knight, Battle Mage, Dwarven Sniper, and the siege engines Battering Ram,
-  Powder Cart and Catapult (`js/config/units.js`). Mercenary groups can be hired by sealed bid from day 4.
+- A Cleric has no attack: its stat shows how much it heals each pulse. Types: Footman, Bowman, Cleric (300 HP, 2.1 range), Raider (368 HP), Knight (630 HP), Battle Mage (255 HP, 2.3 range), Dwarven Sniper (272 HP, 2.5 range), and the siege engines Battering Ram,
+  Powder Cart and Catapult (`js/config/units.js`). Ranged soldiers (not heroes) have +0.5 tile range (Bowman 2.3, Cleric 2.1, Battle Mage 2.3, Sniper 2.5). Mercenary groups can be hired via ascending proxy auctions from day 4 (all merc units +300 HP, min prices reduced to 25%).
 
 ## Heroes
 
@@ -309,10 +309,11 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
   planning phase when you build the wall. On later turns, **Sell** returns 17 gold (half the cost rounded down).
   Tap the wall on the map or use **Base → Defences → Walls → Sell a wall**, even at zero gold or the wall limit.
   If orders are sealed, choose **Draft** first and seal again after selling.
-  Wall health depends on castle tier (Palisade 100, Timber 170, Stone 250).
-- **Towers**, up to 2 (Tower I and Tower II slots): Archer Tower Lv1 (150 gold) → Archer Tower Lv2 (100 gold, Fortress) →
-  one Lv3 tower (150 gold, Citadel): Archer Tower Lv3, Fire, Bomb, Magic or Sniper. Each slot shows the tower's stats beside
-  the picked upgrade's. Upgrading a tower keeps it on its original tile.
+  Wall health depends on castle tier (Palisade 200, Timber 340, Stone 500) and walls (own and rival) can be selected in planning to inspect.
+- **Castles & Castle upgrades:** Base castle HP scales by tier: **Castle 500**, **Fortress 750**, **Citadel 1,000** (`BAL.castleHp`, `CASTLE_TIERS`). Castle towers deal **40 / 60 / 80** damage (base / Castle Arrow Slits / Castle Ballista) at **4.5 / 4.5 / 5.1** tiles range. Armoury **Castle HP** (Reinforced Keep / Castle Bastions) and **Castle Tower** (Castle Arrow Slits / Castle Ballista) upgrade your main castle keep (not placeable walls or towers).
+- **Towers**, up to 2 (Tower I and Tower II slots): Archer Tower Lv1 (540 HP, 30 dmg, 3.5 range, 150g) → Archer Tower Lv2 (690 HP, 50 dmg, 3.5 range, 100g, Fortress) →
+  one Lv3 tower (150g, Citadel): Archer Tower Lv3 (960 HP, 76 dmg, 3.5 range), Fire (840 HP, 56 dmg, 3.5 range, 4× vs engines), Bomb (840 HP, 76 dmg, 3.3 range), Magic (720 HP, 76 dmg, 3.5 range) or Sniper (660 HP, 162 dmg, 4.5 range). Each tower prioritizes the target types it counters best within range (Fire → siege engines, Bomb → clumps, Magic → heavy/light, Sniper → light/heroes, Archer → light). Each slot shows the tower's stats beside the picked upgrade's. Upgrading a tower keeps it on its original tile.
+- **Traps** deal doubled pure damage: Spike Pit 300, Blade Trap 180, Bomb Trap 200.
 - The top of the Defences tab counts what you own against each limit: traps out of 4, towers out of 2, walls out of 5.
 - From 19 Nov **walls block everyone**, including their owner's and allies' soldiers, who route round through the gaps.
   The planning rules always keep a way through to every castle.
@@ -529,7 +530,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 
 - **Tavern (Betting & Mercenaries):** Accessible via the Tavern icon below Shop from Day 1 (`js/config/bets.js`, `js/ui/sheets/camp.js`).
   - **Betting:** Wager in 25g steps (no cap beyond available gold) on **Day Winner** and/or **First Knocked Out** (cannot bet on yourself to be knocked out first). Odds are 2.5× on Day 1; from Day 2 onward, the top 3 favourites pay `1.4×`, `1.5×`, and `1.6×`, 4th pays `2.0×`, and underdogs scale up to `6.0×`. All wagers are revealed publicly on the pre-battle replay screen, and winning payouts settle at the end of the battle.
-  - **Mercenaries:** Before Day 4 the tavern has no mercenaries in town yet; from Day 4 onward, mercenaries drawn by the bloodshed stay at the tavern offering sealed-bid hire.
+  - **Mercenaries:** Before Day 4 the tavern has no mercenaries in town yet; from Day 4 onward, mercenaries stay at the tavern for **ascending proxy auctions** (min bids at 25%, all mercs +300 HP). Players reserve their max bid upfront; the pre-battle auction raises in passes (25g steps) until bidders drop out, and the winner pays `min(maxBid, secondHighest + 25)` (or the minimum if uncontested), with the unused balance returned. On equal max bids, the mercenaries side with the highest-ranked lord ("I fight with the strongest!").
 
 - **Watch and Highlights** rebuild the battle on your device from the original orders and battlefield.
   Each new friends-war battle saves a short reference to the exact battle engine the server used.
@@ -556,11 +557,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - In rehearsals and replays, the map health bars and the selected unit panel use the current and maximum health at
   the displayed moment. The selected hero's Rapier icon follows pickups, drops and rewinds. A pickup into a full pack
   shows the sword alongside all six active items until the sale at settlement. Castles start at full health. Lone Wolf scales both values together when its bonus changes.
-- Team crests (`js/render/crests.js`): each alliance has a shield cut into one slice per lord in that lord's colour, with a white animal head
-  (wolf, eagle, lion, bear, stag or boar, picked from the members so it is the same on every phone and different between alliances), an
-  aged-gold rim and a hanging ring. It sits above each allied castle (above the health and wave bars) and a smaller one above each allied
-  hero's name tag, and heads each alliance on the muster screen. When a lord's last pact ends (a betrayal, or the last alliance splitting)
-  their crest cracks along the lines between lords and the pieces fall away over 1.7 seconds.
+- Alliance flags (`js/render/crests.js`, `js/render/map.js`): each alliance flies a coloured flag using its pre-battle team colour (`TEAM_COLS`) with a white animal symbol (wolf, eagle, lion, bear, stag or boar) on allied castles, territory boundary flags, allied heroes, council cards, and the muster screen. When a lord's last pact ends (a betrayal, or the last alliance splitting), the flag tears in two and falls away over 1.7 seconds. Yellow reinforcement wave bars are also shown above your castle during planning.
 
 - Once registration closes, a screen shows every lord in the war and the hero they brought, before day 1 planning.
 - The shop bubble beside the map is black so the shop art blends into it. The hero's quick buttons no longer include Orders
@@ -636,9 +633,11 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - A fallen castle stops counting for Lone Wolf. Its surviving troops remain friendly until their pact breaks. The last
   alliance split ends friendships in both directions, including with fallen allies. Surviving attackers still earn castle
   gold, kill credit and progress towards contracts even though their lord can no longer win.
-- A pact can be disbanded cleanly or betrayed immediately from battle start (`t = 0`, no activation conditions or time-slot dropdowns). Target orders are overridden until all betrayed allies are defeated.
-  - **Betray Base** (1 or both allies): At the start of the match, your Front units escort your hero right up next to the allied keep without drawing third-party aggro. If an enemy intercepts an escort unit or hero, that escort unit peels off laterally as a decoy so the hero and remaining army continue unimpeded. Your hero plants the bomb (exact 50% castle max HP pure damage, bypassing castle armour) with the escort right beside the keep ready to finish it off. With two allies set to Betray Base, the hero plants silently at the first keep, travels to the second keep, and activates both bombs together (if the second keep falls or the traitor hero dies en route, the planted bomb triggers immediately with a dying-hand detonator showcase).
-  - **Betray Hero** (1 ally only — locks out betraying a second ally): Uses the same stealth escort approach to slip behind the allied hero, deals **50% of their max HP as pure betrayal damage**, and overrides target priority to focus the betrayed hero first and then their castle.
+- **Passing-army aggro:** If two hostile armies pass each other and neither lord is on the other's initial Target list, they ignore and skirt around each other while any primary targets remain alive — unless one is attacking the other's allies. Once a lord's primary targets are all destroyed, they clash with any army they meet; and if one army attacks the other, both armies grow into a fight.
+- **Divine Rapier:** Drops on death and is lost if unclaimed at battle end (a hero who dies holding a dropped Rapier never gains it). If Santa on the Hill is not currently holding a Rapier, he claims an unclaimed dropped Rapier at battle end. Santa's random gift drop never awards a Divine Rapier.
+- A pact can be disbanded cleanly or betrayed **10–15 seconds into the battle** (no activation conditions or time-slot dropdowns). Target orders are overridden until all betrayed allies are defeated.
+  - **Betray Base** (1 or both allies): After the 10–15s opening beat, your Front units escort your hero right up next to the allied keep without drawing third-party aggro. If an enemy intercepts an escort unit or hero, that escort unit peels off laterally as a decoy so the hero and remaining army continue unimpeded. Your hero plants the bomb (exact 50% castle max HP pure damage, bypassing castle armour) with the escort right beside the keep ready to finish it off. With two allies set to Betray Base, the hero plants silently at the first keep, travels to the second keep, and activates both bombs together (if the second keep falls or the traitor hero dies en route, the planted bomb triggers immediately with a dying-hand detonator showcase).
+  - **Betray Hero** (1 ally only — locks out betraying a second ally): Uses the same stealth escort approach (starting 10–15s in) to slip behind the allied hero, deals **50% of their max HP as pure betrayal damage**, and overrides target priority to focus the betrayed hero first and then their castle.
   - **Private support in a trio:** When selecting a single returning ally for Betray Base or Betray Hero, the attacker can invite
     the third member to stay allied. Only those two see the invitation, even in public wars. A new third member can support
     a betrayal but cannot be its target. Bots accept immediately. People can accept or ignore without changing sealed orders.
@@ -649,7 +648,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
     When it lands, the target loses both links and the other two stay allied into the next day, subject to the final-day rules.
     Support alone grants no attack, points, spoils, feud or Traitor badge. If both independently plan to betray the same
     target, the first reveal keeps them together and ends both links to the target. Without acceptance, normal betrayal rules apply.
-  - **Custom betrayal taunt & cinematic:** While setting a betrayal you can enter a custom betrayal taunt tailored to that target (defaults to `"Omae wa mou shindeiru"`). On betrayal, the replay pauses, cuts to the Traitor with the screen dimmed except for a spotlight on them, shows their taunt speech bubble, plays the behind-the-back red slash cut (no dagger) or detonator (or dying-hand remote) animation, displays the betrayal banner, cuts to each bombed base exploding (for base betrayals), then resumes the sim while keeping the camera focused on the betrayal fight until you retap Hero or Keep.
+  - **Custom betrayal taunt & cinematic:** While setting a betrayal you can enter a custom betrayal taunt tailored to that target (defaults to `"Omae wa mou shindeiru"`). On betrayal, the replay pauses at **default zoom level**, shows the primary traitor hero first for **2 seconds** so the audience can take in the scene, then shows their taunt speech bubble, plays the behind-the-back red slash cut or detonator (or dying-hand remote) animation, displays the betrayal banner, pans to each bombed base exploding (for base betrayals), and resumes the sim.
   - **Post-betrayal focus:** Once a betrayal occurs, all non-Guard units prioritise the betrayed Castle (Base betrayal) or betrayed Hero then Castle (Hero betrayal), ignoring home fallback even if your own castle is attacked until your betrayal targets fall.
   - **Rewards, cast-out & Traitor badge:** Each executed betrayal awards `+2` points plus `+1` per consecutive prior day allied together (computed server-side via `wPactAge`) plus 25% of each victim's battle spoils. Without private support, the revealed traitor is cast out of the alliance while any remaining two allies stay allied (allowing a secondary betrayal); a cast-out traitor cannot be betrayed unless a bomb was already planted at their base. In post-match stats, betrayers are branded with a crimson **TRAITOR** badge for the rest of the war (like King and Bronson), and betrayers and victims can never share an alliance again in that war.
 - Bots in friends wars (from 20 Nov, `wBotDiplomacy` in `js/net/world.js`): each day a bot has a 30% chance to invite a

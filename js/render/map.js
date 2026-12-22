@@ -275,26 +275,26 @@ function paintBackground() {
   return b;
 }
 
-// One colour and shape per alliance, using the same member-based assignment
-// as the muster crests. Personal colours stay on roofs, shields and soldiers.
-const ALLIANCE_SILKS = [
-  ["#123970", "#1964b1", "#2c92ec", "#83d7ff", ["00100", "01110", "11111", "01110", "00100"]],
-  ["#7d201a", "#bd342a", "#eb4932", "#ff9974", ["00100", "00100", "11111", "00100", "00100"]],
-  ["#4c2071", "#8333ad", "#ad55dc", "#e2a1ff", ["01010", "01010", "01010", "01010", "01010"]],
-  ["#7d440e", "#c97a0c", "#f6b420", "#ffe980", ["00000", "00100", "01110", "11011", "10001"]],
-  ["#104832", "#168158", "#18ae72", "#81f2ac", ["10001", "01010", "00100", "01010", "10001"]],
-  ["#78204c", "#ae2467", "#e03a8a", "#ffadd8", ["11111", "10001", "10001", "10001", "11111"]]
-];
+// One pixel-art castle flag & hanging roadside standard per alliance, using the exact
+// pre-battle colour grouping (TEAM_COLS) and animal icon (CREST_ANIMALS).
+const ALLIANCE_SILK_PALETTES = {
+  "#3f9d58": ["#1c542c", "#2c7840", "#3f9d58", "#86df9c"], // emerald green
+  "#3d8fb5": ["#1a4961", "#2b6b8a", "#3d8fb5", "#8bd3f5"], // sky blue
+  "#a463d4": ["#4e266d", "#7a42a3", "#a463d4", "#ddb3ff"], // royal purple
+  "#dd8b34": ["#6e3f0e", "#a8651e", "#dd8b34", "#ffd084"], // warm amber
+  "#d9577a": ["#6e1f36", "#a63a57", "#d9577a", "#ffa8be"], // rose crimson
+};
 function allianceSilks(groups) {
   const flags = new Map();
   for (const group of groups) {
-    const silk = ALLIANCE_SILKS[CREST_ANIMALS.indexOf(group.animal)];
+    const pal = ALLIANCE_SILK_PALETTES[group.col] || ALLIANCE_SILK_PALETTES["#3f9d58"];
+    const silk = { pal, animal: group.animal || "wolf", col: group.col || pal[2] };
     for (const id of group.ids) flags.set(id, silk);
   }
   return flags;
 }
 function drawAllianceSilk(c, x, y, silk, roadside) {
-  const [dark, fold, cloth, lit, glyph] = silk;
+  const [dark, fold, cloth, lit] = silk.pal;
   const sprite = terrainSprite("silk" + cloth + roadside, roadside ? 10 : 12, 12, (px, rect) => {
     const ink = "#372816";
     if (roadside) {
@@ -308,13 +308,22 @@ function drawAllianceSilk(c, x, y, silk, roadside) {
       rect(2, 1, 10, 9, dark); rect(2, 2, 9, 7, cloth); rect(2, 2, 9, 1, lit);
       rect(2, 3, 1, 6, fold); rect(3, 8, 8, 1, fold);
     }
-    glyph.forEach((line, j) => {
-      for (let i = 0; i < 5; i++) if (line[i] === "1") px((roadside ? 3 : 4) + i, 3 + j, cloth === "#f6b420" ? "#513112" : "#fff7d8");
-    });
   }, null);
   const u = ts / 20;
   c.save(); c.imageSmoothingEnabled = false;
   c.drawImage(sprite, x - (roadside ? 5 : 1) * u, y - 12 * u, sprite.width * u, sprite.height * u);
+  if (silk.animal && typeof CREST_PATHS !== "undefined" && CREST_PATHS[silk.animal]) {
+    c.imageSmoothingEnabled = true;
+    const cx = roadside ? x : x + 5.5 * u;
+    const cy = roadside ? y - 6.3 * u : y - 6.4 * u;
+    const sz = (roadside ? 5.2 : 6.4) * u, k = sz / 24, st = silk.animal === "stag";
+    c.translate(cx - 12 * k, cy - 12 * k); c.scale(k, k);
+    const p = new Path2D(CREST_PATHS[silk.animal]);
+    c.fillStyle = st ? "transparent" : "#fff7d8"; c.strokeStyle = st ? "#fff7d8" : "#2a1b0e";
+    c.lineWidth = st ? 2.4 : .9; c.lineJoin = "round"; c.lineCap = "round";
+    if (!st) c.fill(p, "evenodd");
+    c.stroke(p);
+  }
   c.restore();
 }
 function queueRoadBanners(items, [r, q], silk) {
@@ -322,21 +331,50 @@ function queueRoadBanners(items, [r, q], silk) {
   const dx = q - CENTRE, dy = r - CENTRE, len = Math.hypot(dx, dy);
   if (!len) return;
   const ux = dx / len, uy = dy / len;
-  // One standard per allied road, on the uphill side of the paving.
+  // One standard per allied road, on the uphill side of the paving, always outside the Front deployment zone.
   const offset = ux >= 0 ? -.75 : .75;
-  const x = N / 2 + ux * gateBannerRadius - uy * offset;
-  const y = N / 2 + uy * gateBannerRadius + ux * offset + .25;
+  const br = Math.min(gateBannerRadius, Math.max(CTR_R + .45, len - 5.3));
+  const x = N / 2 + ux * br - uy * offset;
+  const y = N / 2 + uy * br + ux * offset + .25;
   items.push([y, c => drawAllianceSilk(c, x * ts, y * ts, silk, true)]);
 }
-function drawFlag(c, x, y, w, h, color, t, em) {
-  c.strokeStyle = "#3a2614"; c.lineWidth = ts * .04;
+function drawFlag(c, x, y, w, h, color, t, em, animal) {
+  c.strokeStyle = "#3a2614"; c.lineWidth = Math.max(1.2, ts * .04);
   c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - h); c.stroke();
   c.fillStyle = color; c.beginPath(); c.moveTo(x, y - h);
   for (let i = 0; i <= 6; i++) c.lineTo(x + w * i / 6, y - h + Math.sin(t * 4 + i * .9) * h * .06 * (i / 6));
-  for (let i = 6; i >= 0; i--) c.lineTo(x + w * i / 6, y - h * .62 + Math.sin(t * 4 + i * .9) * h * .06 * (i / 6));
-  c.closePath(); c.fill(); c.strokeStyle = "rgba(0,0,0,.35)"; c.lineWidth = 1; c.stroke();
-  if (em && em !== "none") { const ex = x + w * .5, ey = y - h * .81 + Math.sin(t * 4 + 3) * h * .03, es = h * .14, dark = lumOf(color) > .5;
+  for (let i = 6; i >= 0; i--) c.lineTo(x + w * i / 6, y - h * .55 + Math.sin(t * 4 + i * .9) * h * .06 * (i / 6));
+  c.closePath(); c.fill(); c.strokeStyle = "rgba(0,0,0,.4)"; c.lineWidth = 1; c.stroke();
+  if (animal && typeof CREST_PATHS !== "undefined" && CREST_PATHS[animal]) {
+    const ex = x + w * .48, ey = y - h * .775 + Math.sin(t * 4 + 3) * h * .03, k = (h * .36) / 24, st = animal === "stag";
+    c.save(); c.translate(ex - 12 * k, ey - 12 * k); c.scale(k, k);
+    const p = new Path2D(CREST_PATHS[animal]);
+    c.fillStyle = st ? "transparent" : "#fff"; c.strokeStyle = st ? "#fff" : "#1e140c";
+    c.lineWidth = st ? 2.2 : .8; c.lineJoin = "round"; c.lineCap = "round";
+    if (!st) c.fill(p, "evenodd");
+    c.stroke(p); c.restore();
+  } else if (em && em !== "none") { const ex = x + w * .5, ey = y - h * .78 + Math.sin(t * 4 + 3) * h * .03, es = h * .14, dark = lumOf(color) > .5;
     c.save(); c.fillStyle = dark ? "#1e140c" : "#f4ead0"; c.strokeStyle = dark ? "#f4ead0" : "#1e140c"; c.lineWidth = Math.max(1, ts * .015); c.beginPath(); emblemPath(c, em, ex, ey, es); c.stroke(); c.fill(); c.restore(); }
+}
+function zoneCornerPosts(zSet) {
+  if (!zSet || !zSet.size) return [];
+  const tiles = [...zSet].map(k => k.split(",").map(Number));
+  let rMin = 999, rMax = -1, cMin = 999, cMax = -1;
+  tiles.forEach(([r, q]) => { if (r < rMin) rMin = r; if (r > rMax) rMax = r; if (q < cMin) cMin = q; if (q > cMax) cMax = q; });
+  const posts = [];
+  [[rMin, cMin, 0, 0], [rMin, cMax, 1, 0], [rMax, cMin, 0, 1], [rMax, cMax, 1, 1]].forEach(([rr, cc, ox, oy]) => {
+    if (zSet.has(`${rr},${cc}`)) posts.push([rr + oy, cc + ox]);
+  });
+  if (posts.length) return posts;
+  // Curved/circular zones may not contain the bounding box corners; pick the 4 diagonal extreme tiles instead.
+  const seen = new Set();
+  for (const [fn, ox, oy] of [[([r, c]) => r + c, 0, 0], [([r, c]) => r - c, 1, 0], [([r, c]) => c - r, 0, 1], [([r, c]) => -(r + c), 1, 1]]) {
+    let best = tiles[0], bv = fn(best);
+    for (const t of tiles) { const v = fn(t); if (v < bv) { bv = v; best = t; } }
+    const k = `${best[0] + oy},${best[1] + ox}`;
+    if (!seen.has(k)) { seen.add(k); posts.push([best[0] + oy, best[1] + ox]); }
+  }
+  return posts;
 }
 // Castles as pixel sprites, in the same design the shape art had: a stone curtain wall with crenels, two corner towers with roofs in the owner's colour and a taller keep
 // (the crest and the flag are painted on top). A Fortress adds side walls with turrets, a Citadel gold trim and finials. 20.8 sprite pixels to a tile.
@@ -387,15 +425,17 @@ function drawCastle(r, q, color, t, label, rel, st, ban, tier, crown, badges, si
   paintBanner(ctx, ban ? { ...ban, c1: color } : { ...defaultBanner(), c1: color }, color, cx - ts * .14, by - ts * .96, ts * .28, ts * .38); // the lord's crest on the keep
   if (silk) drawAllianceSilk(ctx, cx, by - ts * 1.08, silk, false);
   else drawFlag(ctx, cx, by - ts * 1.1, ts * .32, ts * .38, color, t + q, ban && ban.em);
-  if (!st) { drawSprite("guard", color, cx + ts * .78, by + ts * .02, .62); }
-  if (crown && CROWN_TONE[crown]) drawCrown(cx, by - ts * (silk ? (st ? 2.25 : 1.84) : st ? 1.85 : 1.62), ts * .22, crown, t);
+  if (!st || st.planOnly) { drawSprite("guard", color, cx + ts * .78, by + ts * .02, .62); }
+  if (crown && CROWN_TONE[crown]) drawCrown(cx, by - ts * (silk ? (st && !st.planOnly ? 2.25 : st && st.waves ? 2.12 : 1.84) : (st && !st.planOnly ? 1.85 : st && st.waves ? 1.82 : 1.62)), ts * .22, crown, t);
   if (st) {
     const bw = ts * 1.1, bh = ts * .12, bx = cx - bw / 2, byy = by - ts * (silk ? 1.84 : 1.42);
-    ctx.fillStyle = "rgba(20,12,6,.9)"; ctx.fillRect(bx - 2, byy - 2, bw + 4, bh + 4);
-    ctx.fillStyle = st.friendly ? "#47b04b" : "#d4402f"; ctx.fillRect(bx, byy, bw * Math.max(0, st.frac), bh);
-    ctx.fillStyle = "rgba(255,255,255,.3)"; ctx.fillRect(bx, byy, bw * Math.max(0, st.frac), bh * .35);
+    if (!st.planOnly) {
+      ctx.fillStyle = "rgba(20,12,6,.9)"; ctx.fillRect(bx - 2, byy - 2, bw + 4, bh + 4);
+      ctx.fillStyle = st.friendly ? "#47b04b" : "#d4402f"; ctx.fillRect(bx, byy, bw * Math.max(0, st.frac), bh);
+      ctx.fillStyle = "rgba(255,255,255,.3)"; ctx.fillRect(bx, byy, bw * Math.max(0, st.frac), bh * .35);
+    }
     if (st.waves) { // reinforcement waves still in the garrison: one yellow bar each, grey once the wave has marched out
-      const n = st.waves.total, gap = ts * .05, gw = (bw - gap * (n - 1)) / n, gh = ts * .09, gy = byy - gh - ts * .08;
+      const n = st.waves.total, gap = ts * .05, gw = (bw - gap * (n - 1)) / n, gh = ts * .09, gy = st.planOnly ? byy - ts * .02 : byy - gh - ts * .08;
       const cd = st.waves.cd; // waiting out the gap since the last wave: the waves still home show dim amber, not ready yellow
       for (let i = 0; i < n; i++) { const x0 = bx + i * (gw + gap), home = i < st.waves.left; ctx.fillStyle = "rgba(20,12,6,.9)"; ctx.fillRect(x0 - 1.5, gy - 1.5, gw + 3, gh + 3); ctx.fillStyle = home ? (cd ? "#8a6a1e" : "#e8b923") : "#4a463f"; ctx.fillRect(x0, gy, gw, gh); if (home && !cd) { ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.fillRect(x0, gy, gw, gh * .35); } }
       if (cd) { // the cooldown clock, just right of the bars: its face drains as the wait runs down and the hand sweeps; red when an emergency wave is waiting to rush out
