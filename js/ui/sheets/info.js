@@ -411,6 +411,11 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.50.4 · Passing armies", date: "2026-12-22", size: "small",
+    small: [
+      "Armies passing on the road steer around each other within 2.6 tiles. Later targets still wait their turn.",
+      "When one fighter hits another, both armies can fight each other at normal reach for 8 seconds after the last hit.",
+    ] },
   { v: "v1.50.3 · Tower buffs, delayed betrayal & Santa Rapier", date: "2026-12-22", size: "small",
     small: [
       "All placeable towers now have 2x damage, +100% HP, +1.5 tile range (Sniper Tower 4.5 range), and counter-priority targeting; castle towers deal 2x damage with +1.5 tile range.",

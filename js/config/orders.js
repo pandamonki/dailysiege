@@ -104,6 +104,7 @@ const RING_GAP = .8, STUCK_SECS = 2; // RING_GAP: how far inside the tree clumps
 const GATE_OUT = 4.5, GATE_CONE = .6; // the Front marches out through its own gate (on the road toward the hill, just inside the tree clumps between bases; GATE_OUT tiles out
 // without trees), on to the target castle's gate, and in along that castle's road. GATE_CONE: how far off straight ahead a goal must be before it leaves by its gate
 const GUARD_LEASH = 4.5; // a Guard soldier that has chased this far from its castle drops the chase and walks home
+const PASSING_R = 2.6, CLASH_SECS = 8; // steer around passing armies, allow retaliation after a hit
 const HILL_PTS = 1, HILL_MIN = 10; // the lord who held the hill longest (at least HILL_MIN seconds) scores this, times the day's weight
 // Weekly rituals (once per war week, lasting for a single battle)
 const BLESSINGS = {

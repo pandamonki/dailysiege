@@ -1027,6 +1027,24 @@ test("every castle road stays open between five-tree gates on every war size", (
   }
 });
 
+test("passing Fronts steer around queued rivals before contact and keep marching", () => {
+  const r = combatFixture(`
+    // The first targets are on opposite ends of the same road, away from the hill.
+    a.targets = ["c", "b"]; b.targets = ["d", "a"];
+    a.pieces = [champ(11, 6)]; b.pieces = [champ(11, 10)];
+    c.castle = [11, 14]; d.castle = [11, 2];
+    c.pieces = [champ(...c.castle)]; d.pieces = [champ(...d.castle)];
+    const full = fight(sides, { duel: {} }), fast = fight(sides, { duel: {}, fast: true });
+    const index = p => full.meta.findIndex(m => m.pid === p.pid && m.kind === "champ") * 4;
+    const i = index(a), j = index(b), at = t => full.frames.find(f => f.t === t).d;
+    return { straight: at(.6)[i + 1] === at(.6)[j + 1], gap: at(1.4)[i + 1] - at(1.4)[j + 1],
+      passed: at(3)[i] > at(3)[j], fought: full.events.some(e => e.ty === "atk" && e.t < 3),
+      same: battleHash(full) === battleHash(fast) };`);
+  assert.ok(r.straight && r.gap > .2, "turn right inside 2.6 tiles, before bodies collide");
+  assert.ok(r.passed && !r.fought, "neither queued pick should start a fight");
+  assert.ok(r.same, "the replay and fast simulation agree");
+});
+
 test("passing Fronts fight over a current pick in either direction, never a queued one", () => {
   const r = combatFixture(`
     a.targets = ["c", "b"]; b.targets = ["d", "a"];
@@ -1042,20 +1060,48 @@ test("passing Fronts fight over a current pick in either direction, never a queu
     const oneWay = opening();
     b.targets = ["d", "a"]; a.targets = [];
     const exhausted = opening();
+    a.targets = ["c"]; b.targets = ["d"]; c.pieces = [];
+    const huntDone = opening();
     a.targets = ["d"]; b.targets = ["c"];
     c.pieces = [champ(11, 8)]; c.targets = ["b"];
     const bystander = opening();
     a.pacts = ["c"]; c.pacts = ["a"];
     const help = opening();
     a.pacts = []; c.pacts = []; c.pieces = [champ(...c.castle)];
-    a.targets = ["c", "b"]; a.pieces = [champ(8, 7)]; b.pieces = [champ(8, 8)];
-    return { passing, oneWay, exhausted, bystander, help, hill: opening() };`);
+    a.pieces = [champ(8, 7)]; b.pieces = [champ(8, 8)];
+    return { passing, oneWay, exhausted, huntDone, bystander, help, hill: opening() };`);
   assert.deepEqual(r.passing, [], "neither weapons nor Flicker should open a fight");
   assert.deepEqual(r.oneWay, ["a", "b"]);
   assert.ok(r.exhausted.includes("a"), "with no active pick the Front can start fights again");
+  assert.ok(r.huntDone.includes("a"), "a finished Hero Hunt can clash even while the target castle stands");
   assert.ok(!r.bystander.includes("a"), "a nearby fight alone should not provoke an attack");
   assert.ok(r.help.includes("a"), "a nearby ally under attack calls for help");
-  assert.deepEqual(r.hill, ["a", "b"]);
+  assert.deepEqual(r.hill, ["a", "b"], "unlisted rivals can fight on the hill without a Hold order");
+});
+
+test("both armies can retaliate far from a clash for eight seconds after the last mobile hit", () => {
+  const r = combatFixture(`
+    // A and B march past each other in the north, well beyond help range of the fight on the hill.
+    a.castle = [26, 24]; b.castle = [26, 6]; c.castle = [4, 1]; d.castle = [3, 29];
+    a.targets = ["d"]; b.targets = ["c"]; c.targets = ["d"]; d.targets = ["c"];
+    c.pieces = [champ(...c.castle)]; d.pieces = [champ(...d.castle)];
+    a.unitUp = b.unitUp = { sniper: 1 };
+    function crossing(col, hp = .01, attacker = unit("bowman", 15, 14)) {
+      a.pieces = [unit("sniper", 3, 9), attacker];
+      b.pieces = [unit("sniper", 4, col), { ...unit("healer", 15, 15), hp }];
+      const x = fight(sides, { N: 31, duel: {}, treesV1: false });
+      const kill = x.events.find(e => e.ty === "die" && x.meta[e.id].key === "healer");
+      const shots = x.events.filter(e => e.ty === "atk" && x.meta[e.id].key === "sniper" && e.t < 10);
+      // Only count the opening volley, before either Sniper can provoke the other locally.
+      return { kill: kill.t, fired: shots.filter(e => e.t === shots[0].t).map(e => x.meta[e.id].pid).sort() };
+    }
+    const tower = { kind: "trap", type: "tower", tk: "towerF", r: 15, c: 14 };
+    return { early: crossing(21), late: crossing(22), refreshed: crossing(22, .15), tower: crossing(21, .01, tower) };`);
+  assert.deepEqual(r.early.fired, ["a", "b"], "both Snipers fire just inside the eight-second window");
+  assert.deepEqual(r.late.fired, [], "one more tile delays contact until the window has closed");
+  assert.ok(r.refreshed.kill > r.late.kill, "the tougher healer survives the first hit");
+  assert.deepEqual(r.refreshed.fired, ["a", "b"], "the next hit restarts the window");
+  assert.deepEqual(r.tower.fired, [], "a tower kill does not provoke the other army");
 });
 
 test("Assault marches to the nearer fighter while Hero Hunt pursues the hero", () => {

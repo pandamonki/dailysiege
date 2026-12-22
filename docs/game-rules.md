@@ -349,6 +349,9 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
   A later pick only counts once it becomes active. Role picks use the lord they resolve to now. After the list runs out, the
   Front can fight anyone it meets while marching on its fallback target.
   - This applies to weapons and aimed hero skills. Splash damage can still hit bystanders and provoke a response.
+  - Marching Fronts steer to the right around visible enemy fighters within 2.6 tiles when they would otherwise pass.
+  - A hit between opposing heroes, soldiers or summons lets both armies fight each other at normal reach for 8 seconds.
+    Each new hit between those armies restarts the timer. Tower and castle hits do not start or extend it.
   - Being hit or called to defend a nearby ally still draws a response. Guards, home defence, hill contests and sudden death
     keep their usual rules. Siege engines threatening a friendly castle can still draw defenders.
 - From 19 Nov an enemy siege engine within 3 tiles of a castle becomes the first target of that castle's defenders.

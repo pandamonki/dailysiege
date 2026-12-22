@@ -231,9 +231,10 @@ function runBattle(plans, seed, opts = {}) {
     e.hp = e.maxhp * (pc.hp ?? 1); [e.atype, e.armour] = UNIT_TYPES[pc.type]; if (pl.siegeV1 && e.ram) e.breaker = true; // rams, catapults and the Ogre Breaker smash walls in their way
     return e;
   }
+  const fieldFighter = e => e.kind === "champ" || e.kind === "summon" || (e.kind === "unit" && !UNITS[e.key]?.tower);
   // waves v4: an enemy that can move has come within WAVE_NEAR_R tiles of this castle, nearer to it than to its own castle (towers, castles and totems never count)
   function enemyAtGate(pid) { const c = P[pid].castle; if (!c || c.dead) return false;
-    return ents.some(o => !o.dead && (o.kind === "unit" || o.kind === "champ" || o.kind === "summon") && !(UNITS[o.key] && UNITS[o.key].tower) && hostile(pid, o.pid) && vis(o, c)
+    return ents.some(o => !o.dead && fieldFighter(o) && hostile(pid, o.pid) && vis(o, c)
       && d(o, c) <= WAVE_NEAR_R && (() => { const h = P[o.pid] && P[o.pid].castle; return !h || h.dead || d(o, c) < d(o, h); })()); }
   // a wave marches out of the castle gate
   function deployWave(p, i, rush) {
@@ -250,6 +251,7 @@ function runBattle(plans, seed, opts = {}) {
   // ----- set up players and armies -----
   plans.forEach(pl => {
     P[pl.pid] = { ...pl, stance: STANCE_FIX[pl.stance] || pl.stance, bombs: (pl.bombs || []).map(b => ({ ...b })), alive: true, place: 0, kills: 0, ukills: 0, castles: 0, gold: 0, fired: new Set(), retreat: false, defendAll: false, focusLeader: false, helpPid: null, helpUntil: 0,
+      clashUntil: new Map(),
       targets: (pl.targets || []).slice(), huntIndex: 0, ordV2: !!pl.ordV2, armyPlan: ARMY_PLANS.includes(pl.armyPlan) ? pl.armyPlan : "conquest", fallback: FALL_BACKS.includes(pl.fallback) ? pl.fallback : "none", fallbackUntil: 0, hitT: -9, castleHitT: -9, castleHitBy: null, trapT: -9, pacts: new Set(), hostileTo: new Set(pl.hostile), revenge: new Set(), feud: new Set(), bell: false, retreatT: -99, elimT: null };
   });
   if (ZV) plans.forEach((pl, i) => { if (!pl.zoneV1) return; const p = P[pl.pid];
@@ -702,7 +704,15 @@ function runBattle(plans, seed, opts = {}) {
     if (src && src.kind !== "castle" && src.kind !== "totem" && src.pid !== tgt.pid && !o.reflected) {
       const mobile = x => x.kind === "unit" || x.kind === "champ" || x.kind === "summon";
       if (mobile(tgt)) {
-        if (hostile(tgt.pid, src.pid)) tgt.lastHostileHit = { src, at: t };
+        if (hostile(tgt.pid, src.pid)) {
+          tgt.lastHostileHit = { src, at: t };
+          // Hits between fighters let both armies answer. A tower still only provokes a local response.
+          if (fieldFighter(src) && fieldFighter(tgt)) {
+            const until = tick + CLASH_SECS / DT;
+            P[src.pid].clashUntil.set(tgt.pid, until);
+            P[tgt.pid].clashUntil.set(src.pid, until);
+          }
+        }
         provoke(tgt, src);
         ents.forEach(x => { if (x !== tgt && !x.dead && mobile(x) && (x.pid === tgt.pid || allied(x.pid, tgt.pid)) && d(x, tgt) <= 4.5 && (x.order !== "guard" || (P[x.pid].castle && d(src, P[x.pid].castle) <= GUARD_LEASH))) provoke(x, src, 4, 1); });
       } else if (tgt.kind === "castle") { // a castle under fire calls its army (and nearby allies) to chase the attacker off (unless focused on a betrayal target)
@@ -947,7 +957,7 @@ function runBattle(plans, seed, opts = {}) {
     if (k === "@above") { if (p.rank == null) return null; const up = ranked.filter(q => P[q].rank < p.rank); return up.length ? up.reduce((a, b) => (P[b].rank > P[a].rank ? b : a)) : null; }
     return null;
   }
-  function goalPid(e, ordersOnly = false) {
+  function goalPid(e, ordersOnly = false, preview = false) {
     const p = P[e.pid], ok = q => !!q && !!P[q] && P[q].alive && q !== e.pid && hostile(e.pid, q);
     if (ok(e.order)) return e.order;
     if (p.betrayTargets && p.betrayTargets.size) {
@@ -966,7 +976,7 @@ function runBattle(plans, seed, opts = {}) {
       const k = p.targets[i];
       const q = PV && PICK_ROLES[k] ? roleGoal(p, e, k, ok) : ok(k) ? k : null;
       if (q && (!hunting || live(P[q].champ))) return q;
-      if (hunting) p.huntIndex = i + 1;
+      if (hunting && !preview) p.huntIndex = i + 1;
     }
     if (ordersOnly) return null; // A fallback march destination does not limit who can start a fight.
     if (PV && p.rank != null) { // the lord just above me on the board; the leader goes for whoever is next below
@@ -985,14 +995,15 @@ function runBattle(plans, seed, opts = {}) {
   const grpOf = e => e.kind === "champ" ? "hero" : (e.range || 1.1) > 1.5 ? "ranged" : "melee"; // a cleric's own attacks follow the ranged list
   // Filter the start of a fight, never hostility or damage. An enemy can be
   // a later pick on both lists and still be left alone on the road.
-  function canEngage(e, o) {
+  function canEngage(e, o, preview = false) {
     const p = P[e.pid];
     if (!p.ordV2 || e.order === "guard" || UNITS[e.key]?.tower || sdOn() || o.pid === "neutral") return true;
     if (p.fallbackUntil > t && live(p.castle) && d(o, p.castle) <= 6) return true;
     if (inCentre(o.x, o.y) && (inCentre(e.x, e.y) || (holdsHill(e) && t < HOLD_END))) return true;
     if (hasAggro(e) && e.aggro.src.pid === o.pid) return true;
-    const current = goalPid(e, true);
-    return !current || current === o.pid || goalPid(o, true) === e.pid;
+    if (p.clashUntil.get(o.pid) > tick) return true;
+    const current = goalPid(e, true, preview);
+    return !current || current === o.pid || goalPid(o, true, preview) === e.pid;
   }
   function inPlanReach(e, o, reach) {
     const distance = d(e, o);
@@ -1152,14 +1163,39 @@ function runBattle(plans, seed, opts = {}) {
     if (squishy.length) return minBy(squishy, o => d(o, e));
     return null;
   }
+  // Keep moving forward, bending to the right around armies we would pass on the road.
+  function passingDirection(e, ux, uy) {
+    let sx = 0, sy = 0;
+    for (const o of ents) {
+      if (o.dead || o.pid === e.pid || o === e.tgt) continue;
+      const ox = e.x - o.x, oy = e.y - o.y;
+      if (ox * ox + oy * oy >= PASSING_R * PASSING_R || !fieldFighter(o) || !hostile(e.pid, o.pid) || !vis(o, e)) continue;
+      // Looking ahead must never advance either army's Hero Hunt.
+      if (canEngage(e, o, true)) continue;
+      const dist = hyp(ox, oy), weight = (PASSING_R - dist) / PASSING_R, inv = dist > .01 ? 1 / dist : 1;
+      sx += (ox * inv - uy * .55) * weight;
+      sy += (oy * inv + ux * .55) * weight;
+    }
+    if (!sx && !sy) return null;
+    // Limit the combined push so a crowd cannot reverse the march.
+    const scale = Math.min(.95, .85 / hyp(sx, sy));
+    const x = ux + sx * scale, y = uy + sy * scale, len = hyp(x, y);
+    return [x / len, y / len];
+  }
   function moveToward(e, x, y, stop) {
     if (fxv(e, "stun") || fxv(e, "root") || fxv(e, "aim")) return;
     if (TG && e.kind !== "totem") { const g = treeHit(x, y); if (g) { x += g.nx * (g.d + .05); y += g.ny * (g.d + .05); } } // a spot inside the trees can never be reached: aim just outside them instead of circling the trunk
     if (WV2 && walls.length && e.kind !== "totem" && hyp(x - e.x, y - e.y) > stop) { const wp = wallWaypoint(e, x, y); if (wp) { x = wp[0]; y = wp[1]; stop = Math.min(stop, .05); } }
     const dx = x - e.x, dy = y - e.y, dd = hyp(dx, dy); if (dd <= stop) return;
+    let vx = dx / dd, vy = dy / dd;
+    if (e.job === "front" && !e.waveDef && !e.hunter && !sdOn() && !inBetrayApproach(e) &&
+        !e.retreating && !(e.fleeUntil > t) && !e.tauntBy && !e.wallTgt && !(e.detour?.until > t)) {
+      const dir = passingDirection(e, vx, vy);
+      if (dir) [vx, vy] = dir;
+    }
     const inForm = (e.kind === "unit" || (e.kind === "champ" && (!P[e.pid].zv || e.job === "front"))) && !e.cart && !e.ram && P[e.pid] && P[e.pid].hold && (e.order || "army") === "army";
-    const sp = inForm ? Math.min(e.spd, P[e.pid].slow) : e.spd, step = Math.min(dd - stop, sp * (1 - fxv(e, "slow")) * (1 + (inForm ? 0 : (e.v3ms || 0)) + (P[e.pid] && P[e.pid].blessing === "fury" ? BLESS_FURY_MS : 0)) * DT), nx = e.x + dx / dd * step, ny = e.y + dy / dd * step;
-    if (TG && e.kind !== "totem") { const vx = dx / dd, vy = dy / dd, L = Math.min(TREE_LOOK, dd);
+    const sp = inForm ? Math.min(e.spd, P[e.pid].slow) : e.spd, step = Math.min(dd - stop, sp * (1 - fxv(e, "slow")) * (1 + (inForm ? 0 : (e.v3ms || 0)) + (P[e.pid] && P[e.pid].blessing === "fury" ? BLESS_FURY_MS : 0)) * DT), nx = e.x + vx * step, ny = e.y + vy * step;
+    if (TG && e.kind !== "totem") { const L = Math.min(TREE_LOOK, dd);
       if (treeHit(nx, ny) || !treeRayClear(e.x, e.y, vx, vy, L)) { // trees ahead: steer round them early, rather than walking into the trunks
         // turn the fewest degrees that give a clear way ahead, then keep turning that same way until past the trees (while the goal stays roughly the same way), so a soldier never dithers in front of them
         const keep = e.treeSide && e.treeUntil > t && vx * e.treeGx + vy * e.treeGy > .7 ? e.treeSide : 0, sides = keep ? [keep, -keep] : (e.id % 2 ? [1, -1] : [-1, 1]);
