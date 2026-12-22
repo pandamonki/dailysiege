@@ -8,10 +8,16 @@ const sim = loadSim({ extraFiles: GOLDEN_SCRIPTS, strict: true });
 sim.run(`globalThis.__hero = (items, v5) => { const c = goldenCase(1), pl = JSON.parse(JSON.stringify(c.plans)); pl.forEach(p => { p.cls = "mage"; p.ranks = { a1: 0, a2: 0, a3: 0, ult: 0 }; p.tree = emptyTree(); }); pl[0].items = items; if (v5) pl.forEach(p => { p.itemV5 = true; });
   const bare = JSON.parse(JSON.stringify(pl)); bare[0].items = [];
   const at = (plans) => { const r = runBattle(plans, c.seed, Object.assign({}, c.opts, { fast: true, heroV3: true })); return r.meta.find(m => m.pid === plans[0].pid && m.kind === "champ"); };
-  const a = at(pl), b = at(bare); return { atk: a.atk - b.atk, hp: a.maxhp - b.maxhp, ratio: a.atk / b.atk }; };`);
+  // Different kills can leave the two mages at different levels. Compare at
+  // the equipped mage's level, scaling only the unequipped mage's base stats.
+  const a = at(pl), b = at(bare), v4 = !!pl[0].lvlV2;
+  const atk = b.atk * atkLvV3(a.lvlTo, v4) / atkLvV3(b.lvlTo, v4);
+  const hp = b.maxhp * hpLvV3(a.lvlTo, v4) / hpLvV3(b.lvlTo, v4);
+  return { startAtk: a.atk0 - b.atk0, startHp: a.maxhp0 - b.maxhp0, atk: a.atk - atk, hp: a.maxhp - hp, ratio: a.atk / atk }; };`);
 
 test("flat items: Gauntlets add 12 attack and a Ring of Health 140 health, whatever the hero's level", () => {
   const g = sim.run(`__hero(["gauntlets"], true)`), h = sim.run(`__hero(["hpring"], true)`);
+  assert.ok(Math.abs(g.startAtk - 12) < 1e-6 && Math.abs(h.startHp - 140) < 1e-6, "flat bonuses apply at deployment");
   assert.ok(Math.abs(g.atk - 12) < 1e-6, `gauntlets +${g.atk}`);
   assert.ok(Math.abs(h.hp - 140) < 1e-6, `ring +${h.hp}`);
 });
