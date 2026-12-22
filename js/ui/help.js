@@ -44,6 +44,7 @@ const HELP = {
     ["Combat", "Hero attacks deal 145% damage to light, medium and heavy armour and 85% to heroes and fortifications before armour reductions. Heroes take 10% less damage from soldiers and summons. Skills cast automatically when their conditions are met."],
     ["Recovery", "Heroes heal 6% per second after resting at home for 2 seconds out of combat. They can respawn twice per battle. Both stop in sudden death."],
     ["Items & stats", "Equip up to 6 items. Green numbers show bonus attack. Each level adds 8% of base attack. Item bonuses stay fixed."],
+    ["Divine Rapier", `If your hero has no Rapier, they’ll try to pick up the nearest one on the ground within ${RAPIER_SEEK_R} tiles. Another hero can get there first.`],
   ]],
   rhero: ["Rival hero", "Their skills, level and items after the last battle. Today's purchases stay private."],
   strategyZones: ["Strategy", [

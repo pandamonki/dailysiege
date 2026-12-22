@@ -223,7 +223,12 @@ engine the server used, so later balance changes need no date gates.
 - Taunting Shout draws nearby enemies onto the Warrior for three seconds, or 1.5 seconds for heroes. Siege engines, Santa and
   enemies immune to crowd control ignore it. Spiked Bulwark reflects 15% of a melee hit after defences and before absorption
   if the Warrior has a shield when struck, including the hit that breaks it.
-- Each Divine Rapier drops separately. A hero can own only one at a time. At battle end, Santa claims one unclaimed dropped Rapier if he does not already hold one, and any extra unclaimed dropped Rapiers are placed at the centre of the map for the next battle.
+- Each Divine Rapier drops separately. A hero without one tries to reach the nearest loose Rapier within **3 tiles**,
+  including swords at the centre. The hero must get closer than **0.8 tiles** to pick it up. If another hero takes it,
+  the hero looks for another nearby sword or resumes orders. A hero can hold only one.
+  Taunts, retreats and the approach to a betrayal take priority. Guards stay within their usual reach of home.
+  A hero blocked for 2 seconds resumes fighting for up to 2 seconds before trying again.
+  At battle end, Santa claims one unclaimed dropped Rapier if he does not already hold one, and any extras go to the centre for the next battle.
   A new owner with six items sells the oldest for half price to make room. A later sale or replacement stands.
 - Anti-Magic Shell leaves ordinary Hero weapon hits intact, including those from Mages and Shamans. Attacks with an explicit
   damage type use that type throughout the hit.

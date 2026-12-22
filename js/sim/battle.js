@@ -145,7 +145,7 @@ function runBattle(plans, seed, opts = {}) {
     ev({ ty: "quip", pid, k, id: sp.id, ...(k === "th" ? { target: heroUid } : {}) });
   };
   let firstBlood = false, santaKill = null;
-  const swords = []; // Each Rapier stays with its last holder if nobody retrieves it.
+  const swords = []; // One entry per Rapier, either held or on the ground.
   const respawnTime = lv => Math.min(20, 8 + .5 * lv); // a fallen hero is gone longer the higher their level, capped at 20s
   const nm = pid => (pid === "neutral" ? "Santa" : pid === mePid ? "You" : P[pid].name);
   const poss = pid => (pid === "neutral" ? "Santa's" : pid === mePid ? "Your" : P[pid].name + "'s");
@@ -1358,6 +1358,30 @@ function runBattle(plans, seed, opts = {}) {
     }
   }
 
+  // A short detour, never a reservation. Recheck each tick so a rival can win the race.
+  function seekRapier(e) {
+    if (fxv(e, "root") || fxv(e, "aim") || !fighting(e.pid)) return false;
+    let nearest = null, distance = Infinity;
+    for (const { drop } of swords) {
+      if (!drop) continue;
+      const dist = d(e, drop);
+      if (dist > RAPIER_SEEK_R || dist >= distance) continue;
+      if (e.order === "guard" && d(P[e.pid].castle, drop) > GUARD_LEASH) continue;
+      if (SD2 && sdOn() && hyp(drop.x - NN / 2, drop.y - NN / 2) > sd.r) continue;
+      nearest = drop; distance = dist;
+    }
+    if (!nearest) { e.rapierChase = null; return false; }
+    // If a wall or crowd blocks progress, fight normally for a while before trying again.
+    const chase = e.rapierChase;
+    if (!chase || chase.drop !== nearest || distance < chase.distance - .1 || t >= chase.since + 2 * STUCK_SECS) {
+      e.rapierChase = { drop: nearest, distance, since: t };
+    } else if (t >= chase.since + STUCK_SECS) return false;
+    e.tgt = null;
+    moveToward(e, nearest.x, nearest.y, 0);
+    tryAbilities(e);
+    return true;
+  }
+
   function think(e) {
     const p = P[e.pid];
     if (sdOn() && e.kind === "castle") return;
@@ -1622,6 +1646,7 @@ function runBattle(plans, seed, opts = {}) {
         return;
       }
     }
+    if (e.kind === "champ" && !e.rapier && swords.length && seekRapier(e)) return;
     e.rt -= DT;
     if (!live(e.tgt) || e.rt <= 0 || !vis(e.tgt, e) || !hostile(e.pid, e.tgt.pid)) { e.tgt = (e.cls === "rogue" && !P[e.pid].tuneV1 && ((HV3 && kit.stealthTarget(e)) || rogueTarget(e))) || pickTarget(e); /* agency pass: the Rogue picks targets by its lord's Combat settings, like every hero */ e.rt = .6; }
     engage(e);
@@ -1777,7 +1802,7 @@ function runBattle(plans, seed, opts = {}) {
       if (!sword.drop) continue;
       // Until another hero claims a loose sword its previous holder can recover it, but cannot also inherit a second one.
       const g = ents.find(h => h.kind === "champ" && !h.dead && !h.rapier && fighting(h.pid) &&
-        hyp(h.x - sword.drop.x, h.y - sword.drop.y) < .8 && !swords.some(s => s !== sword && s.to === h.pid));
+        d(h, sword.drop) < RAPIER_PICKUP_R && !swords.some(s => s !== sword && s.to === h.pid));
       if (!g) continue;
       g.rapier = sword; sword.to = g.pid; sword.drop.until = t; sword.drop = null;
       H({ kind: "rapierget", from: sword.from, pid: g.pid, x: g.x, y: g.y, score: 56 });
