@@ -34,12 +34,12 @@ test("the shop and replay explain crit priority, lifesteal and duplicate auras",
   }
 });
 
-const itemDuel = sim.run(`items => {
+const itemDuel = sim.run(`(items, survV1 = false) => {
   const { plans, N } = goldenCase(0), mid = Math.floor(N / 2);
   plans.forEach((p, i) => Object.assign(p, {
     cls: "warrior", level: 8, gear: {}, items: i ? [] : items, tree: emptyTree(), blessing: null,
     pieces: [{ kind: "champ", r: mid, c: mid + i }],
-    timeV1: true, itemV5: true, itemV6: true, tuneV1: true, balV5: true, lvlV2: true,
+    timeV1: true, itemV5: true, itemV6: true, tuneV1: true, balV5: true, lvlV2: true, survV1,
   }));
   return runBattle(plans, 77, { N, duel: {}, heroV3: true, balV4: true, dayNo: 4 });
 }`);
@@ -78,9 +78,13 @@ test("the current matchup chart includes the fortified magic bonus and Hero dama
 });
 
 test("survivor: records whether the hero lived to the end without adding extra leaderboard points", () => {
-  const r = sim.run(`(() => { const c = goldenCase(2), run = st => { const pl = JSON.parse(JSON.stringify(c.plans)); if (st) pl.forEach(p => { p.survV1 = true; }); return runBattle(pl, c.seed, Object.assign({}, c.opts, { fast: true })).results; };
-    const a = run(false), b = run(true); return a.map(x => ({ d: b.find(y => y.pid === x.pid).points - x.points, s: !!b.find(y => y.pid === x.pid).survivor })); })()`);
-  assert.ok(r.some(x => x.s), "someone survives in this battle"); assert.ok(r.every(x => x.d === 0), JSON.stringify(r));
+  // A duel ends with one living hero. In a siege, both sides can lose every hero.
+  const plain = itemDuel(["rapier"]), tracked = itemDuel(["rapier"], true);
+  const holder = tracked.meta.find(m => m.kind === "champ" && m.items.includes("rapier"));
+  for (const r of tracked.results) {
+    assert.equal(!!r.survivor, r.pid === holder.pid);
+    assert.equal(r.points, plain.results.find(p => p.pid === r.pid).points);
+  }
 });
 
 test("bigger fields (MAP_V2): the map is 4 tiles larger and the field grows; earlier wars keep the old layout", () => {
