@@ -405,3 +405,34 @@ test("minimum base clearing within trees holds across all map sizes (n=2..12)", 
     assert.ok(r.gateGap >= 2.0, `n=${r.n}: expected >=2.0 tile gate corridor, got ${r.gateGap.toFixed(2)}`);
   }
 });
+
+test("preview mode Day 5 state builds a valid formation with 2 waves, alliance, and no formation issues", () => {
+  const h = loadClientHarness(["js/core/layout.js", "js/core/state.js"]);
+  const out = h.run(`(() => {
+    const L = seatLayout(8, true);
+    applyLayout(L.N, L.castles[0], L.castles.slice(1), true);
+    globalThis.RIVALS = ["p1", "p2", "p3", "p4", "p5", "p6", "p7"].map((id, i) => ({ id, pos: L.castles[i + 1] }));
+    S = previewDay5State();
+    ensureGarrison();
+    return {
+      castle: S.castle,
+      lvl: S.lvl,
+      gold: S.gold,
+      owned: S.owned.length,
+      wavesOpen: S.wavesOpen,
+      populatedWaves: (S.garrison || []).filter(w => (w.slots || []).some(Boolean)).length,
+      pairs: S.pairs.length,
+      tgtOk: S.tgtOk,
+      santaRapier: S.santaRapier,
+      issue: formationIssue(),
+    };
+  })()`);
+  assert.equal(out.castle, 2, "Day 5 preview starts with Fortress");
+  assert.equal(out.lvl, 14, "Day 5 preview hero is Lv 14");
+  assert.equal(out.owned, 10, "Day 5 preview has 6 field + 4 wave units");
+  assert.equal(out.populatedWaves, 2, "Day 5 preview has 2 populated reinforcement waves");
+  assert.ok(out.pairs >= 3, "Day 5 preview has active alliance pairs");
+  assert.equal(out.tgtOk, true, "Day 5 preview targets are pre-confirmed");
+  assert.equal(out.santaRapier, true, "Day 5 preview equips Santa with a Divine Rapier");
+  assert.equal(out.issue, null, `Day 5 preview must have no formation issues (got: ${out.issue})`);
+});

@@ -1411,6 +1411,26 @@ for (const name of engines) {
     const text = await page.innerText("#sheet");
     if (!text.includes("Level 9") || !text.includes("Divine Rapier") || text.includes("Boots of Speed")) throw new Error("scouting still shows the opening build");
   });
+  await step("preview mode skips sign-in and stacked popups and launches a Day 5 bot battle directly", async () => {
+    const pvCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const pvPage = await pvCtx.newPage();
+    const pvErrs = [];
+    pvPage.on("pageerror", e => pvErrs.push(e.message));
+    try {
+      await pvPage.goto(url + "?preview", { waitUntil: "domcontentloaded", timeout: 15000 });
+      await pvPage.waitForFunction(() => window.__stateReady && window.__mapReady, { timeout: 10000 });
+      await pvPage.waitForTimeout(300);
+      const st = await pvPage.evaluate(() => ({ mode, sheet: sheet?.type || null, day: DAY, gold: S?.gold, waves: (S?.garrison || []).filter(w => (w.slots || []).some(Boolean)).length }));
+      if (st.mode !== "plan" || st.day !== 5) throw new Error(`expected Day 5 planning mode, got ${JSON.stringify(st)}`);
+      if (st.sheet) throw new Error(`blocking popup appeared in preview mode: ${st.sheet}`);
+      if (st.waves < 2) throw new Error(`expected >=2 reinforcement waves in Day 5 preview, got ${st.waves}`);
+      await pvPage.locator('#commands [data-act="battle"]').click({ timeout: 5000 });
+      await pvPage.waitForFunction(() => mode === "replay", { timeout: 8000 });
+      if (pvErrs.length) throw new Error("preview errors: " + pvErrs.join(" ; "));
+    } finally {
+      await pvCtx.close();
+    }
+  });
   await step("no script errors anywhere", async () => { if (errors.length) throw new Error(errors.length + " errors: " + errors.slice(0, 3).join(" ; ")); });
 
   console.log(`\n[${name} walkthrough]\n` + results.map(([s, t]) => `${s === "ok" ? "  ✓" : "  ✗"} ${t}`).join("\n"));
