@@ -408,6 +408,18 @@ function runBattle(plans, seed, opts = {}) {
       sb.flatAtk = ITEM_ATK.rapier;
     }
   }
+  const cRapN = !opts.duel ? Math.max(0, Math.floor(opts.centerRapiers || 0)) : 0;
+  if (cRapN > 0) {
+    for (let i = 0; i < cRapN; i++) {
+      const ang = (i / cRapN) * 6.283185307179586;
+      const rad = cRapN === 1 && !opts.santa ? 0 : 1.1;
+      const rx = NN / 2 + dcos(ang) * rad, ry = NN / 2 + dsin(ang) * rad;
+      const drop = { ty: "rapier", from: "center", x: rx, y: ry, until: null };
+      swords.push({ from: "center", to: null, drop });
+      ev(drop);
+    }
+    log(cRapN === 1 ? "A Divine Rapier awaits at the centre of the battlefield!" : `${cRapN} Divine Rapiers await at the centre of the battlefield!`, "big");
+  }
   order.forEach(pid => { const b = P[pid].blessing; if (b && BLESSINGS[b]) log(`${nm(pid)} invokes ${BLESSINGS[b][0]}!`, pid === mePid ? "you" : ""); });
   const maxHpHistory = [];
   // Delayed betrayal missions (10-15s into match): Base betrayal can target 1 or 2 allies; Hero betrayal targets 1 ally only.
@@ -1940,10 +1952,21 @@ function runBattle(plans, seed, opts = {}) {
   const pairsEnd = BV ? (finalDay ? [] : pact0.filter(k => !feudsNew.has(k) && !k.split("|").some(u => expelled.has(u))))
     : []; if (!BV) order.forEach(a => order.forEach(b => { if (a < b && P[a].alive && P[b].alive && P[a].pacts.has(b)) pairsEnd.push(a + "|" + b); }));
   const trapsUsed = traps.filter(tr => tr.used && !tr.ranger).map(tr => tr.pid + "|" + Math.round(tr.y - .5) + "," + Math.round(tr.x - .5));
-  // If Santa does not hold a Divine Rapier, he claims one abandoned dropped Rapier at battle end
-  if (opts.santa && !opts.duel && !opts.santaRapier) {
-    const loose = swords.find(s => s.drop && !s.to);
-    if (loose) { loose.to = "neutral"; log("Santa claims the unclaimed Divine Rapier from the battlefield!", "big"); }
+  // Unclaimed dropped Rapiers at battle end: Santa claims one if he does not already hold one; any extras are placed at the centre of the map for the next battle.
+  if (opts.santa && !opts.duel) {
+    const santaOwn = swords.find(s => s.drop && !s.to && s.from === "neutral");
+    if (santaOwn) {
+      santaOwn.to = "neutral";
+    } else if (!opts.santaRapier) {
+      const loose = swords.find(s => s.drop && !s.to);
+      if (loose) { loose.to = "neutral"; log("Santa claims the unclaimed Divine Rapier from the battlefield!", "big"); }
+    }
+  }
+  if (!opts.duel) {
+    const extras = swords.filter(s => s.drop && !s.to);
+    extras.forEach(s => { s.to = "center"; });
+    const added = extras.filter(s => s.from !== "center").length;
+    if (added > 0) log(added === 1 ? "An unclaimed Divine Rapier is drawn to the centre of the battlefield!" : `${added} unclaimed Divine Rapiers are drawn to the centre of the battlefield!`, "big");
   }
   order.forEach(pid => { const c = P[pid].castle; st(pid).castleEnd = c && c.maxhp ? Math.max(0, c.hp) / c.maxhp : 0; });
   return { stats: ST, twist: TW, ...(santaKill ? { santaKill } : {}), ...(lastAlly ? { lastAlly } : {}), ...(LV2 ? { lvlV2: true } : {}), ...(sdOn() ? { sudden: { t0: sd.t0, go: sd.go, ...(SD2 ? { r: sd.r } : {}) } } : {}), ...(V3 && !opts.duel ? { waves: true, waveCounts: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).length])), ...(plans.some(p => p.waveV2) ? { waveV2: true, ...(BV5 ? { waveGap: WAVE_GAP_V5 } : {}), ...(order.some(pid => (P[pid].waves || []).some(w => w.rush === false)) ? { waveRushOff: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).map((w, i) => (w.rush === false ? i : -1)).filter(i => i >= 0)]).filter(([, a]) => a.length)) } : {}) } : {}) } : {}), me: mePid, feudsNew: [...feudsNew], trapsUsed, awards, ultCast: order.filter(pid => P[pid].ultCast), lvl: lvlOut, rapiers: swords.filter(s => s.from !== s.to && !(s.from === "neutral" && !s.to)).map(({ from, to }) => ({ from, to })), pairsEnd, pacts0: pact0, team: teamWin, wallMeta: walls.map(w => ({ pid: w.pid, x: w.x0, y: w.y0, dir: w.dir, maxhp: w.maxhp, tier: w.tier, ...(w.born != null ? { born: w.born } : {}) })), tel, frames, events, cdlog, xplog, logs, hl, ranks: RANKS, meta: meta(), results, order, colors: Object.fromEntries(order.map(p => [p, P[p].color])), traps, duration: t };

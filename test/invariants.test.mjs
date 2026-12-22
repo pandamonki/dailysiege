@@ -1536,18 +1536,44 @@ test("v1.50.3: tower buffs, counter-priority targeting, delayed betrayal, and Sa
   assert.deepEqual(santa.recItems, []);
   assert.ok(santa.recRapiers.some(t => t.from === "a" && t.to === "neutral"));
 
-  // 4. World-level Santa Rapier tracking across days
+  // 4. World-level Santa & centre Rapier tracking across days, plus extra unclaimed Rapiers moving to centre
+  const extraCenter = combatFixture(`
+    // Santa already holds a Rapier; a drops a Rapier and b already holds one so a's Rapier is left unclaimed -> goes to center
+    a.cls = "mage"; a.level = 1; a.items = ["rapier"]; a.pieces = [champ(8, 2)]; a.targets = ["b"];
+    b.cls = "rogue"; b.level = 25; b.items = ["rapier", "daedalus"]; b.pieces = [champ(8, 3)]; b.targets = ["a"];
+    const x = runBattle(JSON.parse(JSON.stringify([a, b])), 42, { N: L.N, heroV3: true, santa: true, santaRapier: true, dayNo: 5, fast: false });
+    // Next day with centerRapiers: 1 -> spawns at centre, can be picked up, and fast/full hashes match
+    const mid = Math.floor(L.N / 2);
+    a.cls = "warrior"; a.level = 20; a.items = []; a.pieces = [champ(mid, mid)];
+    b.cls = "warrior"; b.level = 1; b.items = []; b.pieces = [champ(b.castle[0], b.castle[1])];
+    const yFull = runBattle(JSON.parse(JSON.stringify([a, b])), 43, { N: L.N, heroV3: true, santa: false, centerRapiers: 1, dayNo: 6, fast: false });
+    const yFast = runBattle(JSON.parse(JSON.stringify([a, b])), 43, { N: L.N, heroV3: true, santa: false, centerRapiers: 1, dayNo: 6, fast: true });
+    return {
+      extraRapiers: x.rapiers,
+      spawnEv: yFull.events.some(e => e.ty === "rapier" && e.from === "center" && e.t === 0),
+      pickedUp: yFull.rapiers.some(r => r.from === "center" && r.to === "a"),
+      same: battleHash(yFull) === battleHash(yFast),
+    };`);
+  assert.ok(extraCenter.extraRapiers.some(t => t.from === "a" && t.to === "center"), "extra unclaimed Rapier moves to center when Santa already holds one");
+  assert.equal(extraCenter.spawnEv, true, "centre Rapier spawns on the ground at t = 0");
+  assert.equal(extraCenter.pickedUp, true, "hero picks up centre Rapier in battle");
+  assert.equal(extraCenter.same, true, "centre Rapier battle matches in fast and full modes");
+
   const world = loadSim({ extraFiles: WORLD_FILES });
   const W = {
     battles: {
-      "2026-12-21": { week: "2026-12-21", rapiers: [{ from: "p2", to: "neutral" }] },
-      "2026-12-22": { week: "2026-12-21", rapiers: [{ from: "neutral", to: "p1" }] },
+      "2026-12-21": { week: "2026-12-21", rapiers: [{ from: "p2", to: "neutral" }, { from: "p3", to: "center" }] },
+      "2026-12-22": { week: "2026-12-21", rapiers: [{ from: "neutral", to: "p1" }, { from: "center", to: "p4" }, { from: "p5", to: "center" }] },
     },
   };
   const wSantaHasRapier = world.get("wSantaHasRapier");
+  const wCenterRapiers = world.get("wCenterRapiers");
   assert.equal(wSantaHasRapier(W, "2026-12-21", "2026-12-21"), false);
   assert.equal(wSantaHasRapier(W, "2026-12-21", "2026-12-22"), true);
   assert.equal(wSantaHasRapier(W, "2026-12-21", "2026-12-23"), false);
+  assert.equal(wCenterRapiers(W, "2026-12-21", "2026-12-21"), 0);
+  assert.equal(wCenterRapiers(W, "2026-12-21", "2026-12-22"), 1);
+  assert.equal(wCenterRapiers(W, "2026-12-21", "2026-12-23"), 1);
 
   // 5. Betrayal never initiates before t = 10s
   const bDelay = combatFixture(`

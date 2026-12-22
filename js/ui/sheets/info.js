@@ -415,7 +415,7 @@ const PATCHES = [
     small: [
       "All placeable towers now have 2x damage, +100% HP, +1.5 tile range (Sniper Tower 4.5 range), and counter-priority targeting; castle towers deal 2x damage with +1.5 tile range.",
       "Betrayal heroes now initiate their betrayal approach 10–15 seconds into the battle.",
-      "Santa on the Hill now claims an unclaimed dropped Divine Rapier at battle end (+100 ATK, shown on the pre-battle Rapier screen, drops on death).",
+      "Santa on the Hill now claims an unclaimed dropped Divine Rapier at battle end (+100 ATK, shown on the pre-battle Rapier screen, drops on death), and any extra unclaimed dropped Rapiers are placed at the centre of the map for the next battle.",
       "Fixed Divine Rapier bugs where Santa could drop a Rapier as a gift item or a hero who died holding a dropped Rapier could still keep it.",
     ] },
   { v: "v1.50.2 · End-of-day builds", date: "2026-12-21", size: "small",

@@ -217,7 +217,12 @@ const A = {
     if (LASTP) {
       (LASTP.transfers || []).forEach(t => { if (t.from === "you") S.gold -= t.gold; if (t.to === "you") S.gold += t.gold; });
       payBattleItems(S, "you", LASTP);
-      (LASTP.rapiers || []).forEach(r => { if (r.from === "neutral" && r.to && r.to !== "neutral") S.santaRapier = false; if (r.to === "neutral") S.santaRapier = true; });
+      (LASTP.rapiers || []).forEach(r => {
+        if (r.from === "neutral" && r.to && r.to !== "neutral") S.santaRapier = false;
+        if (r.to === "neutral") S.santaRapier = true;
+        if (r.from === "center" && r.to && r.to !== "center") S.centerRapiers = Math.max(0, (S.centerRapiers || 0) - 1);
+        if (r.to === "center") S.centerRapiers = (S.centerRapiers || 0) + 1;
+      });
       S.pairs = LASTP.pairsEnd.slice();
       S.leftPairs = [];
       S.feuds = Array.from(new Set((S.feuds || []).concat(LASTP.feudsNew || [])));
