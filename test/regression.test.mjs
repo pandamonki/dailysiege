@@ -1091,3 +1091,42 @@ test("recovered battles reproduce the original scores and health bars after rewi
     assert.equal(maxHp(hero, frames[0]), Math.round(hero.maxhp0));
   }
 });
+
+test("late-week 1.5x points banner shows on Battle Report and Daily Noticeboard on Days 5-7 only", () => {
+  const { run } = loadClientHarness(["js/ui/hud.js", "js/ui/sheets/info.js"]);
+  const out = run(`(() => {
+    const esc = s => String(s == null ? "" : s);
+    globalThis.esc = esc;
+    globalThis.isLive = () => false;
+    globalThis.pickV1Now = () => true;
+    globalThis.S = { contract: null, lists: { hostile: [] } };
+    globalThis.myOffers = () => [];
+    globalThis.targetsReady = () => false;
+    globalThis.lastAllyChanges = () => null;
+    globalThis.twistStripHTML = () => "<div class='twstrip'>Blood Moon</div>";
+    globalThis.head = (ic, t, s) => "<h2>" + t + "</h2>";
+    globalThis.sheet = {};
+    globalThis.RIVALS = [{ id: "r1", name: "Rival", color: "#c33" }];
+    globalThis.MY_COLOR = "#36c";
+    globalThis.LIVE = { battles: {} };
+    globalThis.spriteURL = () => "";
+    globalThis.crestMark = () => "";
+    globalThis.lordTagsHTML = () => "";
+    globalThis.rankCrownSVG = () => "";
+    globalThis.DAY = 4;
+    const nb4 = noticeboardHTML("hill");
+    globalThis.DAY = 5;
+    const nb5 = noticeboardHTML("bloodmoon");
+    const mkReport = day => {
+      LASTP = { id: "practice", day, results: [{ pid: "you", cls: "warrior", place: 1, points: day >= 5 ? 17 : 11, kills: 1, ukills: 2, castles: 1, gold: 100 }], gain: {}, xp: {}, gold: { you: 100 }, team: false, week: "practice" };
+      return reportSheet("practice");
+    };
+    const rep4 = mkReport(4);
+    const rep5 = mkReport(5);
+    return { nb4, nb5, rep4, rep5 };
+  })()`);
+  assert.ok(!out.nb4.includes("points tonight"), "Day 4 noticeboard must not show 1.5x points banner");
+  assert.ok(out.nb5.includes("1.5× points tonight"), "Day 5 noticeboard must show 1.5x points banner");
+  assert.ok(!out.rep4.includes("points day"), "Day 4 battle report must not show 1.5x points banner");
+  assert.ok(out.rep5.includes("1.5× points day"), "Day 5 battle report must show 1.5x points banner");
+});

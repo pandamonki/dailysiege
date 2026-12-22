@@ -197,9 +197,13 @@ function reportSheet(id) {
   const nm = pid => pid === me ? (isLive() ? MY_NAME : "You") : (isLive() ? nameOf(pid) : ((d.names && d.names[pid]) || (RIVALS.find(r => r.id === pid) || {}).name || "Someone"));
   if (sheet.insp && d.plans) return lordSheet(d, sheet.insp, nm);
   const sorted = d.results.slice().sort((a, b) => a.place - b.place || b.points - a.points), gain = d.gain[me] || 0;
+  const dayKey = id && id !== "practice" ? String(id).split("~")[0] : null;
+  const wt = (dayKey ? pickV1For(dayKey) : pickV1Now()) ? (DAY_WEIGHT_PICK[d.day] || 1) : dayWeight(dayKey ? balV2For(dayKey) : true, d.day);
+  const multNote = wt > 1 ? `<p class="twistnote"><b>${wt}× points day:</b> Placement and King of the Hill points counted ${wt}× on Day ${d.day}. Contracts and betrayals are not multiplied.</p>` : "";
   return head(null, `Day ${d.day} report`, d.team ? "Allies won the Daily Siege together" : "The battle has been fought") + `<div class="body">
     ${dayChips(id, d)}
     ${mine ? `<div class="rhead"><div class="rsum"><b>${mine.place === 1 ? (d.team ? "Victory, together" : "Victory") : ord(mine.place) + " of " + d.results.length}</b><span>${mine.points} pt${mine.points === 1 ? "" : "s"} · <i class="coin"></i> ${signedGold(d.gold[me] ?? mine.gold ?? 0)}g${gain ? ` · +${gain} lvl` : ""}</span></div>` : `<div class="rhead"><p class="muted">You weren't in this battle.</p>`}<div class="rbtns"><button class="btn wax" data-act="rwatch" data-v="${id}">Watch</button><button class="btn wood" data-act="rreelm" data-v="${id}">Highlights</button><button class="btn small wide" data-act="rshare" data-v="${id}">Share the day</button></div></div>
+    ${multNote}
     ${boardHTML(d, sorted, me, nm)}
     ${weekHTML(d, me, nm)}
     ${wagersHTML(d.wagers, nm)}

@@ -489,7 +489,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 ## Points
 
 - Placing (`placePts` in `js/sim/battle.js`): one point per place, so last scores 1 and first scores one per lord, plus 1 for winning (`PLACE_WIN_BONUS`); with 10 lords that is 11, 9, 8, 7, 6, 5, 4, 3, 2, 1.
-- Longest hill hold (at least 10 seconds): +1 point (`HILL_PTS`). Placement and hill points count 1.5 times on days 5, 6 and 7 (`DAY_WEIGHT_PICK`).
+- Longest hill hold (at least 10 seconds): +1 point (`HILL_PTS`). Placement and hill points count 1.5 times on days 5, 6 and 7 (`DAY_WEIGHT_PICK`), called out on both the Daily Noticeboard and the Battle Report.
 - Betrayal: +2 points plus +1 point per consecutive prior day the alliance held per betrayed ally (`TREACHERY_PTS`, `BETRAY_DAY_BONUS`, computed server-side from battle history via `wPactAge`), plus 25% of each victim's battle spoils.
 - Contracts (`CONTRACT_PAY` in `js/config/contracts.js`): +1 easy, +2 hard, +3 against a rival (doubled on a Glory day), plus 80/130/200 gold. Choose one under **Orders → Contracts** or follow the Daily Noticeboard shortcut.
   The noticeboard shows the twist (a welcome on day 1), alliance changes and links to contracts and targets.
