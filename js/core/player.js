@@ -61,7 +61,7 @@ const wallSellPrice = w => (isSameDayWall(w) ? WALL_COST : Math.floor(WALL_COST 
 // Only editable planning choices belong in a reset or a private copy of a seal.
 // Identity, progress, live diplomacy, history and save bookkeeping stay on S.
 const PLAN_FIELDS = [
-  "gold", "items", "itemBought", "shellAt", "gear", "castle", "defences", "unitUp",
+  "gold", "items", "rapierPack", "itemBought", "shellAt", "gear", "castle", "defences", "unitUp",
   "owned", "walls", "traps", "place", "placeCastle", "placeN", "garrison", "wavesOpen",
   "captain", "captainItem", "captainItemBought",
   "tree", "ranks", "picks", "triggers", "ultArm", "bless",
@@ -73,22 +73,15 @@ const captainId = () => (S && S.captain && findUnit(S.captain) && placedAt(S.cap
 const captainItemKey = () => (S && S.captainItem && ITEMS[S.captainItem] && S.captainItem !== "rapier") ? S.captainItem : null;
 const captainItemBoughtToday = () => !!(S && S.captainItem && S.captainItemBought && S.captainItemBought.key === S.captainItem && S.captainItemBought.day === planDayTag());
 const captainItemRefund = () => { const k = captainItemKey(); if (!k) return 0; return captainItemBoughtToday() ? (S.captainItemBought.paid ?? buyCost(k)) : Math.floor(itemCost(k) / 2); };
-// All sword transfers in one battle settle together. Trading one Rapier for another
-// keeps its slot. A new owner with a full inventory sells the oldest item.
-function settleRapierItems(items, uid, transfers) {
-  const out = (items || []).slice(0, ITEM_SLOTS);
+// All sword transfers settle together. Trading one Rapier for another keeps
+// both the sword's slot and any item it displaced.
+function settleRapierItems(items, uid, transfers, rapierPack = null) {
   const received = transfers.some(r => r.to === uid), sent = transfers.some(r => r.from === uid);
-  if (sent && !received) return { items: out.filter(k => k !== "rapier") };
-  if (!received || out.includes("rapier")) return { items: out };
-  const sold = out.length === ITEM_SLOTS ? out.shift() : null;
-  out.push("rapier");
-  return { items: out, sold };
+  return rapierInventory(items, received || (!sent && Array.isArray(items) && items.includes("rapier")), rapierPack);
 }
-// Swords settle first. A lost sword can free a slot for Santa's gift.
-// Only the paying client needs prices. The server, rehearsals and reports
-// use the same inventory calculation without reading a device clock.
-function settleBattleItems(items, uid, battle) {
-  const result = settleRapierItems(items, uid, battle?.rapiers || []);
+// A stored item returns before Santa checks for an open slot.
+function settleBattleItems(items, uid, battle, rapierPack = null) {
+  const result = settleRapierItems(items, uid, battle?.rapiers || [], rapierPack);
   const gift = battle?.santaKill;
   if (gift && gift.pid === uid && ITEMS[gift.item]) {
     if (result.items.length < ITEM_SLOTS && !result.items.includes(gift.item)) result.items.push(gift.item);
@@ -96,16 +89,21 @@ function settleBattleItems(items, uid, battle) {
   }
   return result;
 }
+function applyBattleInventory(target, { items, rapierPack }) {
+  target.items = items;
+  if (rapierPack) target.rapierPack = rapierPack;
+  else delete target.rapierPack;
+}
 function payBattleItems(state, uid, battle) {
-  const { items, sold, cashGift } = settleBattleItems(state.items, uid, battle);
-  state.items = items;
-  if (sold) state.gold += Math.floor(itemCost(sold) / 2);
-  if (cashGift) state.gold += itemCost(cashGift);
+  const result = settleBattleItems(state.items, uid, battle, state.rapierPack);
+  applyBattleInventory(state, result);
+  if (result.cashGift) state.gold += itemCost(result.cashGift);
 }
 // Never mix purchases from the next planning day into a published build.
 function endOfDayBuild(plan, battle) {
-  const { items } = settleBattleItems(plan.items, plan.pid, battle);
-  return { ...plan, items, level: (plan.level || 1) + (battle?.gain?.[plan.pid] || 0) };
+  const build = { ...plan, level: (plan.level || 1) + (battle?.gain?.[plan.pid] || 0) };
+  applyBattleInventory(build, settleBattleItems(plan.items, plan.pid, battle, plan.rapierPack));
+  return build;
 }
 function endOfDayBuilds(battle) {
   return battle?.inputs?.plans?.map(plan => endOfDayBuild(plan, battle)) || null;

@@ -115,7 +115,7 @@ function wApplyDailyOrders(W, uid, plan, week, dayKey, sourceDay) {
   if (carried) Object.assign(plan, { blessing: null, ultArm: false, bets: {}, bids: {}, contract: null, pbetray: {}, betrayAll: false });
   const previous = W.battles[addDays(dayKey, -1)];
   if (previous && previous.week === week && previous.ults && previous.ults[uid]) plan.ultArm = false;
-  plan.items = (plan.items || []).slice(0, ITEM_SLOTS);
+  applyBattleInventory(plan, settleRapierItems(plan.items, uid, [], plan.rapierPack));
   for (const k of Object.keys(W.battles).sort()) {
     const b = W.battles[k];
     if (b.week !== week || k >= dayKey) continue;
@@ -123,9 +123,9 @@ function wApplyDailyOrders(W, uid, plan, week, dayKey, sourceDay) {
     const pending = Array.isArray(plan.inventoryPending) && plan.inventoryPending.includes(k);
     if (W.players[uid].bot) {
       // Bots buy a new kit daily. Only sword ownership follows them into the new kit.
-      if (b.rapiers?.length) plan.items = settleRapierItems(plan.items, uid, b.rapiers).items;
+      if (b.rapiers?.length) applyBattleInventory(plan, settleRapierItems(plan.items, uid, b.rapiers, plan.rapierPack));
     } else if ((k >= sourceDay || pending) && (b.rapiers?.length || b.santaKill?.pid === uid)) {
-      plan.items = settleBattleItems(plan.items, uid, b).items;
+      applyBattleInventory(plan, settleBattleItems(plan.items, uid, b, plan.rapierPack));
     }
   }
 }
@@ -216,7 +216,7 @@ function buildBattleInputs(W, dayKey, opts = {}) {
     if (opts.test && p.bot && dayNo > 1) {
       const prior = W.battles[addDays(dayKey, -1)];
       const fought = prior?.inputs?.plans?.find(q => q.pid === p.uid);
-      if (fought) plan.items = settleBattleItems(fought.items, p.uid, prior).items;
+      if (fought) applyBattleInventory(plan, settleBattleItems(fought.items, p.uid, prior, fought.rapierPack));
     }
     let champSeen = false; const unitSeen = new Set();
     let rawPieces = plan.pieces || [];
@@ -238,7 +238,7 @@ function buildBattleInputs(W, dayKey, opts = {}) {
     return { uid: p.uid, i, plan, pieces, hs, noOrders };
   });
   const plans = raw.map(({ uid, i, plan, pieces, hs, noOrders }) => ({
-    pid: uid, me: uid === opts.uid, name: nameOf(uid), color: TC[uid] || SEAT_COLORS[i], cls: plan.cls, level: hs.lvl, xp0: hs.xp, ultArm: plan.ultArm, shellAt: plan.shellAt, blessing: plan.blessing || null, items: plan.items, castleTier: plan.castleTier || 1, banner: plan.banner || null, pbetray: plan.pbetray || {}, ...(plan.pbetrayTaunt ? { pbetrayTaunt: plan.pbetrayTaunt } : {}), castle: L.castles[i], leader: rkm[uid] === 1,
+    pid: uid, me: uid === opts.uid, name: nameOf(uid), color: TC[uid] || SEAT_COLORS[i], cls: plan.cls, level: hs.lvl, xp0: hs.xp, ultArm: plan.ultArm, shellAt: plan.shellAt, blessing: plan.blessing || null, items: plan.items, ...(plan.rapierPack ? { rapierPack: plan.rapierPack } : {}), castleTier: plan.castleTier || 1, banner: plan.banner || null, pbetray: plan.pbetray || {}, ...(plan.pbetrayTaunt ? { pbetrayTaunt: plan.pbetrayTaunt } : {}), castle: L.castles[i], leader: rkm[uid] === 1,
     ranks: heroV3For(dayKey) ? { a1: 0, a2: 0, a3: 0, ult: 0 } : plan.ranks || { a1: 0, a2: 0, a3: 0, ult: 0 }, ...(heroV3For(dayKey) ? { tree: cleanTree(plan.tree) } : {}), picks: plan.picks || {}, triggers: plan.triggers || {}, gear: plan.gear || {}, defences: plan.defences || {}, unitUp: plan.unitUp || {},
     ...(itemsV5For(dayKey) ? { itemV5: true } : {}), ...(trapsV2For(dayKey) ? { trapV2: true } : {}), ...(suddenV2For(dayKey) ? { sdV2: true, wallV2: true, engV2: true } : {}), ...(survFor(dayKey) ? { survV1: true } : {}), ...(shellV2For(dayKey) ? { shellV2: true } : {}), ...(itemsV6For(dayKey) ? { itemV6: true } : {}), ...(auraV2For(dayKey) ? { auraV2: true } : {}), ...(placeV2For(dayKey) ? { placeV2: true } : {}), ...(waveV2For(dayKey) ? { waveV2: true } : {}), ...(waveV3For(dayKey) ? { waveV3: true } : {}), ...(waveV4For(dayKey) ? { waveV4: true } : {}), ...(balV5For(dayKey) ? { balV5: true } : {}), ...(finV2For(dayKey) ? { finV2: true } : {}), ...(lvlV2For(dayKey) ? { lvlV2: true } : {}), ...(L.v2 ? { siegeV1: true } : {}), formation: plan.formation !== false, stance: plan.stance || "aggressive", gprio: plan.gprio || null, engage: plan.engage || 0, waves: plan.waves || null, prio: plan.prio || PRIORITIES.slice(), rules: plan.rules || [], pieces,
     targets: (plan.targets || []).filter(q => raw.some(x => x.uid === q) || (pickV1For(dayKey) && !!PICK_ROLES[q])), tmode: plan.tmode || "list", heading: plan.heading || "near", armyPlan: plan.armyPlan || null, fallback: plan.fallback || null, ...(timeV1For(dayKey) ? { timeV1: true } : {}), ...(tuneV1For(dayKey) ? { tuneV1: true } : {}), ...(zoneV1For(dayKey) ? { zoneV1: true, front: plan.front || "assault", temper: plan.temper || "steady" } : {}), ...(ordersV2For(dayKey) ? { ordV2: true } : {}), ...(skillsV2For(dayKey) ? { skV2: true } : {}), rank: rkm[uid], offers: plan.offers || {}, replies: plan.replies || {}, terms: plan.terms || {}, bids: plan.bids || {}, bets: cleanBets(plan.bets, uid, roster.map(q => q.uid), dayKey),

@@ -117,13 +117,17 @@ function replayMaxHp(m, frame) {
   while (i > 0 && history[i].t > frame.t) i--;
   return history[i].maxhp;
 }
-function heroLiveStats(k, m, time) {
+// The opening loadout and its Rapier swap are snapshots. Seek in either direction without changing them.
+function replayEquipment(m, holding) {
+  return m.rapierSwap && m.items.includes("rapier") !== holding ? m.rapierSwap : m;
+}
+function heroLiveStats(k, m, time, gear = m) {
   atkIndex();
   const gained = (replay.lvlEv.get(k) || []).filter(e => e.t <= time).length;
-  const L0 = m.lvl || 1, L = L0 + gained, fa = m.fatk || 0;
+  const L0 = m.lvl || 1, L = L0 + gained, fa = gear.fatk || 0;
   const v2 = !!(replay && replay.res && replay.res.lvlV2);
   const atkFn = m.tree ? (x => atkLvV3(x, v2)) : atkLv;
-  return { lvl: L, atk: (m.atk0 - fa) * (atkFn(L) / atkFn(L0)) + fa };
+  return { lvl: L, atk: (gear.atk0 - fa) * (atkFn(L) / atkFn(L0)) + fa };
 }
 function dockStats(m) {
   const S = (id, ic, v, sub = "", eid = "") => `<button class="ud-stat"${eid ? ` id="${eid}"` : ""} data-act="dtip" data-v="s:${id}"><em>${ic}</em><b>${v}</b>${sub ? `<small>${sub}</small>` : ""}</button>`;
@@ -141,19 +145,19 @@ function dockStats(m) {
 function replaySrc(k) { const d = dockModel(k); return { m: d.m, color: d.color, who: d.who, title: d.title, role: d.role, ranks: typeof k === "number" ? ranksNow(k, d.m) : {}, cd: key => typeof k === "number" ? cdState(k, key, replay.time) : { ready: true }, xp: typeof k === "number", follow: typeof k === "number" ? k : null }; }
 // src = what the panel shows: { m (a replay-meta-shaped unit), color, who, title, role, ranks, cd(key) }. Replays and the planning screen both build one.
 function dockHTML(src, opts = {}) {
-  const { m, color, who, title } = src, img = portraitFor(m, color);
+  const { color, who, title } = src, img = portraitFor(src.m, color);
+  const gear = opts.hasRapier == null ? src.m : replayEquipment(src.m, opts.hasRapier);
+  const m = gear === src.m ? src.m : { ...src.m, ...gear };
   const por = img ? `<img alt="" src="${img}">` : m.kind === "castle" ? `<img class="art" alt="" src="icons/ui/castle${m.ctier || 1}.webp">` : `<div class="gl">${m.kind === "totem" ? "✦" : m.kind === "wall" ? "▦" : "W"}</div>`;
   let bot = "";
   if (m.kind === "champ") {
     const { act, pas } = heroSkills(m, src.ranks), cap = Math.max(1, Math.min(3, 5 - act.length));
     const slot = a => `<button class="ud-sl${a.ult ? " ult" : ""}${a.off ? " off" : ""}" data-act="dtip" data-v="a:${a.key}" data-ab="${a.key}"><img alt="" src="${spellURL(a.ic, 96)}"><i class="ud-cd" hidden></i>${a.max > 1 && !src.hideRanks ? `<span class="rk">${a.rank}/${a.max}</span>` : ""}</button>`;
     const mini = a => `<button class="ud-mini" data-act="dtip" data-v="a:${a.key}" title="${esc(a.name)}"><img alt="" src="${spellURL(a.ic, 48)}"></button>`;
-    const items = (m.items || []).filter(ik => ITEMS[ik]), cells = [];
-    // A pickup grants the bonus immediately. All six original items remain
-    // active until settlement, so show the extra sword while it is held.
-    if (opts.hasRapier === false && items.includes("rapier")) items.splice(items.indexOf("rapier"), 1);
-    if (opts.hasRapier && !items.includes("rapier")) items.unshift("rapier");
-    for (let i = 0; i < Math.max(ITEM_SLOTS, items.length); i++) { const ik = items[i]; cells.push(ik ? `<button class="ud-sl it" data-act="dtip" data-v="i:${ik}" data-it="${ik}"><img alt="" src="${itemURL(ik, 64)}"><i class="ud-cd" hidden></i></button>` : `<span class="ud-sl it empty"></span>`); }
+    const initial = (m.items || []).filter(ik => ITEMS[ik]), cells = [];
+    const { items, rapierPack } = rapierInventory(initial, opts.hasRapier ?? initial.includes("rapier"), m.rapierPack);
+    for (let i = 0; i < ITEM_SLOTS; i++) { const ik = items[i]; cells.push(ik ? `<button class="ud-sl it" data-act="dtip" data-v="i:${ik}" data-it="${ik}"><img alt="" src="${itemURL(ik, 64)}"><i class="ud-cd" hidden></i></button>` : `<span class="ud-sl it empty"></span>`); }
+    if (rapierPack) cells.push(`<span class="ud-sep"></span><button class="ud-sl off" data-act="dtip" data-v="b:${rapierPack}" data-packed="${rapierPack}" aria-label="Backpack · ${esc(ITEMS[rapierPack].name)} · inactive"><img alt="" src="${itemURL(rapierPack, 64)}"><span class="rk">Bag</span></button>`);
     // The replay stores the lord's entire Armoury on the hero. Only the charm affects them.
     const tier = m.gear?.charm, charm = GEAR.charm[tier - 1];
     const charmHTML = charm ? `<span class="ud-sep"></span><button class="ud-sl it gear" data-act="dtip" data-v="g:charm" title="${esc(charm.name)}" aria-label="${esc(charm.name)}, tier ${tier} charm"><img alt="" src="${ART.gear.charm}"><b>${tier}</b></button>` : "";
@@ -183,6 +187,7 @@ function dockHTML(src, opts = {}) {
 function dockTip(src, key) {
   const { m } = src, [kind, id] = [key.slice(0, 1), key.slice(2)];
   if (kind === "s") { const s = UD_STATS[id]; return s ? { title: s[0], body: s[1], meta: "" } : null; }
+  if (kind === "b" && ITEMS[id]) return { img: itemURL(id, 96), title: ITEMS[id].name, sub: "Backpack", body: itemDesc(id, replay && replay.day), meta: "<span>Inactive until an item slot opens.</span>" };
   if (kind === "i") { const it = ITEMS[id]; if (!it) return null; const c = it.kind === "use" ? src.cd("i:" + id) : null;
     return { img: itemURL(id, 96), title: it.name, sub: `Tier ${it.tier}`, body: itemDesc(id, replay && replay.day), meta: it.kind === "use" ? `<span>Cooldown <b>${it.cd}s</b></span><span>${c.used ? "Used" : c.left ? `Ready in <b>${Math.ceil(c.left)}s</b>` : "<b>Ready</b>"}</span>` : `<span>Always active</span>` }; }
   if (kind === "g") {
@@ -225,9 +230,9 @@ function updateInspector() {
   const st = []; if (fl & 2) st.push("Stunned"); if (fl & 16) st.push("Slowed"); if (fl & 32) st.push("Shielded"); if (fl & 4) st.push("Invulnerable"); if (fl & 8) st.push("Hidden");
   document.getElementById("udst").textContent = st.join(" · ");
   if (m.kind === "champ") {
-    const ls = heroLiveStats(k, m, replay.time), L = ls.lvl;
+    const gear = replayEquipment(m, hasRapier), ls = heroLiveStats(k, m, replay.time, gear), L = ls.lvl;
     { const xs = xpState(k, m, replay.time), xb = document.getElementById("udxp"); if (xb) { xb.firstChild.style.width = (xs.max ? 100 : Math.min(100, xs.x / xs.n * 100)) + "%"; xb.lastChild.textContent = xs.max ? "Max level" : `XP ${Math.floor(xs.x)} / ${xs.n}`; xb.classList.toggle("gain", replay.time - xs.t < 1.2 && xs.a > 0); } }
-    if (replay.inspectLvl !== L) { const first = replay.inspectLvl == null; replay.inspectLvl = L; if (!first && !m.tree) { replay.inspectKey = null; return updateInspector(); } const lv = document.getElementById("udlv"); if (lv) lv.textContent = L; const sl = document.querySelector("#udlvl b"); if (sl) sl.textContent = "Level " + L; const sa = document.querySelector("#udatk b"); const fa = (m.fatk || 0) + (hasRapier ? ITEM_ATK.rapier : 0); if (sa) sa.innerHTML = fa ? atkSplit(ls.atk - (m.fatk || 0), fa) : Math.round(ls.atk); }
+    if (replay.inspectLvl !== L) { const first = replay.inspectLvl == null; replay.inspectLvl = L; if (!first && !m.tree) { replay.inspectKey = null; return updateInspector(); } const lv = document.getElementById("udlv"); if (lv) lv.textContent = L; const sl = document.querySelector("#udlvl b"); if (sl) sl.textContent = "Level " + L; const sa = document.querySelector("#udatk b"); const fa = (gear.fatk || 0) + (hasRapier ? ITEM_ATK.rapier : 0); if (sa) sa.innerHTML = fa ? atkSplit(ls.atk - (gear.fatk || 0), fa) : Math.round(ls.atk); }
     box.querySelectorAll(".ud-sl[data-ab], .ud-sl[data-it]").forEach(el => { const key = el.dataset.ab || "i:" + el.dataset.it, c = cdState(k, key, replay.time), o = el.lastElementChild.className === "ud-cd" ? el.lastElementChild : el.querySelector(".ud-cd"); if (!o) return;
       o.hidden = !(c.left || c.used); el.classList.toggle("cool", !!(c.left || c.used)); if (c.used) { o.textContent = "USED"; o.className = "ud-cd used"; o.style.removeProperty("--p"); }
       else if (c.left) { o.textContent = Math.ceil(c.left); o.className = "ud-cd"; o.style.setProperty("--p", Math.round((1 - c.left / c.max) * 100) + "%"); } });

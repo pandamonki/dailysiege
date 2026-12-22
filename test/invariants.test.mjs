@@ -1184,6 +1184,42 @@ test("Grounding Totem reports its own casts and healing, pulses on real ticks an
   assert.ok(r.broken.shatter && !r.broken.ex && r.stopped);
 });
 
+test("castles and towers hold fire across a shared base boundary but shoot an invading ram", () => {
+  const r = combatFixture(`
+    // Both towers are within range of the neighbouring castle. The ram crosses from west into south.
+    const map = seatLayout(8, true), armies = map.castles.map((castle, i) => ({ ...a, pid: "p" + i, castle, pieces: [], targets: [] }));
+    const [south, west] = armies;
+    south.pieces = [{ kind: "trap", type: "tower", tk: "towerS", r: 17, c: 8 }];
+    west.pieces = [{ kind: "trap", type: "tower", tk: "towerA", r: 16, c: 6 }, unit("ram", 17, 7), unit("knight", ...west.castle)];
+    west.targets = [south.pid];
+    const fields = map.castles.map(cs => zoneFor(cs, map.N, map.castles, true).add(cs.join(",")));
+    // Shot endpoints are drawn .35 tiles above the actual positions.
+    const base = (x, y) => fields.findIndex(f => f.has(Math.floor(y + .35) + "," + Math.floor(x)));
+    const x = fight(armies, { N: map.N, duel: {} }), shots = x.events.filter(e => e.ty === "shot");
+    return { legal: fields[0].has("17,8") && fields[1].has("16,6") && fields[1].has("17,7"),
+      home: [...new Set(shots.filter(s => base(s.x2, s.y2) === 0).map(s => s.sk || "castle"))].sort(),
+      forbidden: shots.filter(s => base(s.x2, s.y2) >= 0 && base(s.x1, s.y1) !== base(s.x2, s.y2)),
+      same: battleHash(x) === battleHash(fight(armies, { N: map.N, duel: {}, fast: true })) };`);
+  assert.ok(r.legal, "the two towers and ram start on legal deployment tiles");
+  assert.deepEqual(r.forbidden, [], "no castle or tower shot lands in another base");
+  assert.deepEqual(r.home, ["castle", "tsnipe"], "both defences shoot once the ram crosses over");
+  assert.ok(r.same, "the server and replay agree");
+});
+
+test("Bomb Tower splash hits open ground but spares a third army inside a neighbouring base", () => {
+  const r = combatFixture(`
+    // The Knight on open ground is one tile from both the sheltered ram and the exposed Footman.
+    a.pieces = [{ kind: "trap", type: "tower", tk: "towerB", r: 11, c: 6 }];
+    b.pieces = [unit("knight", 10, 6), unit("footman", 10, 7)]; b.pacts = ["c"];
+    c.pieces = [unit("ram", 10, 5)]; c.pacts = ["b"]; d.pieces = [];
+    const x = fight(sides, { duel: {} });
+    return ["knight", "footman", "ram"].map(key => {
+      const i = x.meta.findIndex(m => m.key === key) * 4 + 2;
+      return x.frames[1].d[i] < x.frames[0].d[i];
+    });`);
+  assert.deepEqual(r, [true, true, false], "only the two soldiers outside the base take damage");
+});
+
 test("Fire Towers multiply damage against siege engines only", () => {
   const r = combatFixture(`
     a.pieces = [{ kind: "trap", type: "tower", tk: "towerF", r: 8, c: 8 }];
@@ -1498,6 +1534,52 @@ test("heroes detour for the nearest loose Rapier within three tiles, then resume
   assert.ok(r.outside.at1 < 5.5, "just outside three tiles the hero keeps marching west");
   assert.ok(r.held.at1 < 5.5, "a Rapier holder ignores the loose sword");
   assert.ok(r.pair.pickup?.x < 8.5, "when both are in range the nearer western sword wins even though it spawned second");
+});
+
+test("a full Rapier pickup disables the packed item's stats, passives and active effect", () => {
+  const r = combatFixture(`
+    a.level = 25; a.temper = "reckless"; a.pieces = [champ(8, 8)];
+    b.level = 19; b.pieces = [champ(8, 9)];
+    // A takes the centre Rapier before the first attack. Each extra item is
+    // cheaper than the other five, so the resulting fight must be identical.
+    function opening(k) {
+      a.items = ["vanguard", "fang", "shiva", "hpring", "daedalus"];
+      if (k) a.items.splice(1, 0, k);
+      const x = fight([a, b], { centerRapiers: 1 }), m = x.meta.find(o => o.champ && o.pid === "a");
+      return { hash: battleHash(x), items: m.rapierSwap?.items, packed: m.rapierSwap?.rapierPack };
+    }
+    const control = opening(), cases = ["whetstone", "jerkin", "boots", "herbs", "net"].map(opening);
+    return { control, cases, fast: battleHash(fight([a, b], { centerRapiers: 1, fast: true })) };`);
+  assert.deepEqual(r.cases.map(x => x.packed), ["whetstone", "jerkin", "boots", "herbs", "net"]);
+  for (const x of r.cases) {
+    assert.deepEqual(x.items, ["vanguard", "rapier", "fang", "shiva", "hpring", "daedalus"]);
+    assert.equal(x.hash, r.control.hash, x.packed);
+  }
+  assert.equal(r.fast, r.control.hash);
+});
+
+test("taking a Rapier preserves damage and cooldowns, and dropping it restores the packed item for respawn", () => {
+  const r = combatFixture(`
+    a.level = 18; a.temper = "reckless"; a.pieces = [champ(8, 5)];
+    b.level = 25; b.temper = "reckless"; b.cls = "mage"; b.pieces = [champ(7, 5)];
+    a.items = ["vanguard", "whetstone", "boots", "gauntlets", "ringprot", "net"];
+    const x = fight([a, b], { centerRapiers: 1 });
+    const hero = m => m.pid === "a" && m.champ, i = x.meta.findIndex(hero) * 4;
+    const get = x.frames.findIndex(f => f.d[i + 3] & 256);
+    const nets = x.events.filter(e => e.s === "Netted" && e.t < ITEMS.net.cd);
+    a.level = 1; a.cls = "mage"; a.pieces = [champ(8, 8)];
+    b.cls = "warrior"; b.pieces = [champ(8, 9)];
+    a.items = ["vanguard", "rapier", "boots", "gauntlets", "ringprot", "whetstone"]; a.rapierPack = "jerkin";
+    const y = fight([a, b]), j = y.meta.findIndex(hero) * 4, m = y.meta.find(hero);
+    const respawn = y.frames.find(f => !(f.d[j + 3] & (256 | 1)));
+    return { start: x.frames[0].d[i + 2], before: x.frames[get - 1].d[i + 2], after: x.frames[get].d[i + 2],
+      nets: nets.length, netCd: x.cdlog.find(c => c.k === "i:net")?.t, netUse: nets[0]?.t,
+      restored: m.rapierSwap.items[1], hp: respawn.d[j + 2], expected: Math.round(m.maxhp0 + ITEM_HP.jerkin * ITEM_X) };`);
+  assert.ok(r.before < r.start && r.after === r.before, "a pickup never heals the hero");
+  assert.equal(r.nets, 1, "a retained Net keeps its cooldown");
+  assert.equal(r.netCd, r.netUse, "the replay records an item used on its first active tick");
+  assert.equal(r.restored, "jerkin");
+  assert.equal(r.hp, r.expected, "the restored Jerkin increases respawn health");
 });
 
 test("a hero abandons the detour when another hero gets the Rapier first", () => {

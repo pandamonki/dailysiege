@@ -84,10 +84,10 @@ function champSheetV3() {
 function rivalHeroData(r) {
   if (!r || !seeArmies()) return null;
   const p = r.seen;
-  if (p?.cls) return { cls: p.cls, level: p.level, tree: p.tree || null, ranks: p.ranks || {}, items: (p.items || []).filter(Boolean), gear: p.gear || {} };
+  if (p?.cls) return { cls: p.cls, level: p.level, tree: p.tree || null, ranks: p.ranks || {}, items: (p.items || []).filter(Boolean), rapierPack: p.rapierPack, gear: p.gear || {} };
   if (isLive()) return null;
   const pl = r._plan;
-  if (pl) return { cls: r.cls, level: Math.min(heroMaxLvl(heroV3Now(), true), pracLvl(DAY)), tree: pl.tree || null, ranks: pl.ranks || {}, items: (pl.items || []).filter(Boolean), gear: pl.gear || {} };
+  if (pl) return { cls: r.cls, level: Math.min(heroMaxLvl(heroV3Now(), true), pracLvl(DAY)), tree: pl.tree || null, ranks: pl.ranks || {}, items: (pl.items || []).filter(Boolean), rapierPack: pl.rapierPack, gear: pl.gear || {} };
   const i = RIVALS.indexOf(r), lv = Math.max(1, 2 * (DAY - 1) - 1), v3 = heroV3Now(); // fallback if no plan cached
   return { cls: r.cls, level: Math.min(heroMaxLvl(v3), lv), tree: v3 ? autoTree(lv, i + 3, r.cls) : null, ranks: autoRanks(Math.min(MAX_HERO_LVL, lv), i + 3), items: pracBotItems(i, Math.max(1, DAY - 1)), gear: { weapon: Math.floor(hash(i, 1, 21) * 3), armour: Math.floor(hash(i, 2, 22) * 3), charm: Math.floor(hash(i, 3, 23) * 2) } };
 }
@@ -120,7 +120,7 @@ function rivalHeroSheet(id) {
   }
   const slots = Array.from({ length: ITEM_SLOTS }, (_, i) => h.items[i] || null);
   const items = `<div class="sec"><h3>Items <span class="cnt">${h.items.length}/${ITEM_SLOTS}</span></h3><div class="islots tiny">${slots.map(k => k && ITEMS[k] ? `<div class="islot" title="${esc(itemDesc(k))}"><img alt="" src="${itemURL(k)}"><b>${esc(ITEMS[k].name)}</b></div>` : `<div class="islot empty"><span>Empty</span></div>`).join("")}</div>
-    ${h.items.length ? `<div class="islist">${h.items.filter(k => ITEMS[k]).map(k => `<div class="gline"><b>${esc(ITEMS[k].name)}</b><small>${esc(itemDesc(k))}</small></div>`).join("")}</div>` : `<p class="muted">No items.</p>`}</div>
+    ${h.items.length ? `<div class="islist">${h.items.filter(k => ITEMS[k]).map(k => `<div class="gline"><b>${esc(ITEMS[k].name)}</b><small>${esc(itemDesc(k))}</small></div>`).join("")}</div>` : `<p class="muted">No items.</p>`}${packedItemHTML(h.rapierPack)}</div>
 `;
   return head(spriteURL("c-" + h.cls, r.color), `${esc(r.name)}'s ${c.name}`, `Level ${L} · After the last battle`) + `<div class="body">${heroTabs(tab, 0)}${tab === "stats" ? statsTab : `${stats}${tab === "items" ? items : abil}`}
     <div class="row"><button class="btn small" data-act="open" data-v="rival" data-k="${esc(r.id)}" aria-label="About ${esc(r.name)}">About rival</button></div></div>`;

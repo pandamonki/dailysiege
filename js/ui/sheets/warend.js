@@ -72,7 +72,7 @@ function lordWeekHTML(p) {
       <div class="wgrid"><div><span>Days won</span><b>${p.wins}</b></div><div><span>Best day</span><b>${p.best} pts</b></div><div><span>Hero kills</span><b>${p.kills}</b></div><div><span>Unit kills</span><b>${p.ukills}</b></div><div><span>Castles taken</span><b>${p.castles}</b></div><div><span>Battle gold</span><b>${p.gold}g</b></div>${p.survived ? `<div><span>Survived</span><b>${p.survived}×</b></div>` : ""}${p.treachery ? `<div><span>Betrayals</span><b>${p.treachery}</b></div>` : ""}</div>
       <div class="wdays">${p.daily.map((v, k) => `<span><small>Day ${k + 1}</small><b>${v}</b></span>`).join("")}</div>`;
   else if (tab === "skills") body = kit.filter(x => !x.item).map(tile).join("") || `<p class="muted">No skills learned.</p>`;
-  else if (tab === "items") body = kit.filter(x => x.item).map(tile).join("") || `<p class="muted">No items.</p>`;
+  else if (tab === "items") body = (kit.filter(x => x.item).map(tile).join("") || `<p class="muted">No items.</p>`) + packedItemHTML(pl.rapierPack);
   else if (tab === "army") body = armyListHTML(pl);
   else body = upgradesListHTML(pl);
   return `<div class="wdet wl">${tabs}<div class="wtab-body insp">${pl && tab !== "stats" ? `<p class="muted wnote">After the final battle${pl.level ? `, hero level ${pl.level}` : ""}.</p>` : ""}${body}</div></div>`;

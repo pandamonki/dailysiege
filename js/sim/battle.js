@@ -82,8 +82,20 @@ function runBattle(plans, seed, opts = {}) {
   const mePid = (plans.find(p => p.me) || plans[0]).pid, NN = opts.N || N;
   let t = 0, tick = 0, over = false, anyUlt = false;
   const ents = [], events = [], cdlog = [], xplog = [], logs = [], frames = [], pending = [], traps = [], walls = [];
+  // Use the same deployment tiles as planning, plus the castle itself. Defences
+  // can fire at home and on open ground, regardless of who owns the target.
+  const castles = plans.map(p => p.castle), baseOwner = new Map();
+  for (const pl of plans) {
+    baseOwner.set(pl.castle.join(","), pl.pid);
+    for (const tile of zoneFor(pl.castle, NN, castles, NN > mapSizeFor(plans.length))) baseOwner.set(tile, pl.pid);
+  }
+  function defenceCanReach(e, o) {
+    const col = Math.floor(o.anchor ? o.anchor[0] : o.x), row = Math.floor(o.anchor ? o.anchor[1] : o.y);
+    const owner = baseOwner.get(row + "," + col);
+    return owner == null || owner === e.pid;
+  }
   // solid trees (from TREES_V1_FROM): the forest rim and the blockades between bases cannot be walked through; soldiers slide round them
-  const TG = TV ? treeGeom(plans.length, opts.N || N, plans.map(p => p.castle)) : null;
+  const TG = TV ? treeGeom(plans.length, NN, castles) : null;
   const treeHit = (x, y) => { if (!TG) return null;
     for (const c of TG.clumps) { const ex = x - c.x, ey = y - c.y; if (ex > c.r + .3 || ex < -c.r - .3 || ey > c.r + .3 || ey < -c.r - .3) continue; const dd = hyp(ex, ey), lim = c.r + .22; if (dd < lim) return { nx: dd ? ex / dd : 1, ny: dd ? ey / dd : 0, d: lim - dd }; }
     const dx = x - TG.cc, dy = y - TG.cc, r = hyp(dx, dy); if (r > TG.half - 1.5) { const lim = TG.rim(datan2(dy, dx)) - .12; if (r > lim) return { nx: -dx / r, ny: -dy / r, d: r - lim }; }
@@ -171,11 +183,9 @@ function runBattle(plans, seed, opts = {}) {
   const kit = HV3 ? makeTreeKit({ v4: V4, fixT: TV1, ents, DT, d, fxv, setFx, deal, heal, enemiesNear, friendsNear, minBy, ev, aoe, shot, slash, txt, add, pending, walls, traps, P, order, rng, NN, allied, hostile, log,
     t: () => t, sd: () => sdOn(), sdR: () => (sd && sd.r) || 0, tickN: n => tick % n === 0, tickNo: () => tick, getAb: () => curAb, setAb: v => { curAb = v; }, abRec, atkEv, vis, fighting, kill: (e, s) => kill(e, s), cd: cdNote, blink: (e, x, y) => blink(e, x, y), wallAt: (e, x, y) => wallAt(e, x, y), addDot: (a, b, c, d2, k) => addDot(a, b, c, d2, k),
     poss: pid => poss(pid), goalPid: e => goalPid(e), canEngage, isBounty: pid => !!RANKS[pid] && RANKS[pid] <= 3, onUlt: (e, name) => { P[e.pid].ultCast = true; anyUlt = true; txt(e, "BAN...KAI", "#ffd34d"); if (!hl.some(h => h.kind === "ult" && h.pid === e.pid && h.t === t)) H({ kind: "ult", ab: name, gen: 1, pid: e.pid, x: e.x, y: e.y, score: 50 }); } }) : null;
-  // one soldier of a lord's, from a plan piece: used for the army at the start and for reinforcement waves
   function applyItemSet(e, itemList, pl, allowRapier = false) {
     const its = new Set((itemList || []).filter(k => ITEMS[k] && (allowRapier || k !== "rapier")));
     e.itemSet = its;
-    if (allowRapier && its.has("rapier")) { e.rapier = { from: pl.pid, to: pl.pid, drop: null }; swords.push(e.rapier); }
     e.itemV5 = !!pl.itemV5; e.shellV2 = !!pl.shellV2; e.itemV6 = !!pl.itemV6; e.auraV2 = !!pl.auraV2;
     if (e.itemV5) { // flat items
       const IX = pl.tuneV1 ? ITEM_X : 1; // agency pass: items' stats ITEM_X stronger
@@ -207,10 +217,40 @@ function runBattle(plans, seed, opts = {}) {
       if (V4 && ITEM_BOOST !== 1) { const ab = { atk: 0, hp: 0, spd: 0, dr: 0 }; its.forEach(k => { const st = ITEM_STATS[k]; if (st) for (const q in st) ab[q] += st[q]; });
         e.atk *= 1 + (ITEM_BOOST - 1) * ab.atk; e.maxhp *= 1 + (ITEM_BOOST - 1) * ab.hp; e.hp = e.maxhp; e.spd *= 1 + (ITEM_BOOST - 1) * ab.spd; e.dmgRed = (e.dmgRed || 0) + (ITEM_BOOST - 1) * ab.dr; }
     }
-    e.cons = ["salve", "elixir", "net", "scroll", "shiva", "antimagic"].filter(k => its.has(k)).map(k => ({ k, ready: 0 }));
+    e.cons = ["salve", "elixir", "net", "scroll", "shiva", "antimagic"].filter(k => its.has(k)).map(k => ({ k, ready: 0, lr: 0 }));
     if (its.has("evasion")) e.evade = 1 - (1 - (e.evade || 0)) * .8;
     return its;
   }
+  // Prepare both sets of bonuses once. A hero recovering a sword during this fight
+  // gets the same loadout back, even if a cheaper item was bought after the original pickup.
+  function prepareRapier(e, pl, base, hp, spd) {
+    if (e.itemSet.has("rapier")) {
+      e.rapier = { from: pl.pid, to: pl.pid, drop: null };
+      swords.push(e.rapier);
+    }
+    if (e.itemSet.size !== ITEM_SLOTS || (e.rapier && !pl.rapierPack)) return;
+    const other = rapierInventory([...e.itemSet], !e.rapier, pl.rapierPack);
+    applyItemSet(base, other.items, pl, true);
+    // Talent and blessing multipliers apply after items. Leave skills, current health
+    // and active buffs alone. Both sets share the same cooldown for each usable item.
+    base.maxhp = e.maxhp * (base.maxhp / hp);
+    base.spd = e.spd * (base.spd / spd) * BAL.move;
+    base.atk0 = base.atk;
+    base.cons = base.cons.map(c => e.cons.find(o => o.k === c.k) || c);
+    base.rapierPack = other.rapierPack;
+    e.rapierPack = pl.rapierPack || null;
+    e.otherGear = base;
+  }
+  function swapRapierGear(e) {
+    const other = e.otherGear;
+    if (!other) return;
+    for (const key of ["itemSet", "rapierPack", "atk", "atk0", "flatAtk", "maxhp", "flatHp", "spd", "block", "dmgRed",
+      "lifesteal", "thorns", "will", "shellAt", "orbCols", "itemCrit", "cons", "evade"]) {
+      [e[key], other[key]] = [other[key], e[key]];
+    }
+    e.hp = Math.min(e.hp, e.maxhp);
+  }
+  // one soldier of a lord's, from a plan piece: used for the army at the start and for reinforcement waves
   function makeUnit(pl, pc, x, y) {
     const g = pl.gear || {}, base = UNITS[pc.type], s = UNIT_SIM[pc.type], isCart = pc.type === "cart", isTower = !!base.tower, tm = 1, fixed = isCart || !!base.merc || isTower;
     const isCap = !!(pc.captain && !fixed && !base.engine);
@@ -348,7 +388,7 @@ function runBattle(plans, seed, opts = {}) {
     else if (!id && loneId) log(`${nm(loneId)} ${loneId === mePid ? "are" : "is"} no longer the lone wolf.`);
     loneId = id; loneN = id ? n : 0;
     ents.forEach(e => { if (e.dead || !(e.maxhp > 0)) return; const want = e.pid === loneId ? 1 + LONE_WOLF_STEP * loneN : 1, had = e.lm || 1; // real extra health, so healing and percentages still work
-      if (want !== had) { const f = want / had; e.maxhp *= f; e.hp = Math.min(e.maxhp, e.hp * f); e.lm = want; } }); };
+      if (want !== had) { const f = want / had; e.maxhp *= f; if (e.otherGear) e.otherGear.maxhp *= f; e.hp = Math.min(e.maxhp, e.hp * f); e.lm = want; } }); };
   const loneMul = pid => (pid && pid === loneId ? 1 + LONE_WOLF_STEP * loneN : 1);
   plans.forEach(pl => {
     const p = P[pl.pid], [cr, cc] = pl.castle, def = pl.defences || {};
@@ -363,13 +403,16 @@ function runBattle(plans, seed, opts = {}) {
           cdMul: ((g.charm || 0) >= 2 ? .8 : 1) * (pl.blessing === "arcane" ? BLESS_ARCANE_CD : 1), phoenix: (g.charm || 0) >= 3, respawns: opts.duel ? 0 : 2, shot: b.shot, ranks: { ...pl.ranks }, ranks0: { ...pl.ranks }, picks: pl.picks, triggers: pl.triggers, cds: {} });
         e.hp = e.maxhp; if (!HV3) { ["a1", "a2", "a3"].forEach((k, j) => e.cds[k] = 2 + (TV1 ? fixedFrac(e.slot * 4 + j) : rng()) * 3); e.cds.ult = 10 + (TV1 ? fixedFrac(e.slot * 4 + 3) : rng()) * 8; }
         e.ultArm = pl.ultArm !== false; e.heroLvl = lvl; e.lvl0 = lvl; e.xp = pl.xp0 || 0; e.xp0 = e.xp; e.gains = 0;
-        const its = applyItemSet(e, pl.items, pl, true);
-        if (!HV3 && pl.cls === "archer" && pl.ranks.a3) { e.evade = ext([.1, .18, .25], pl.ranks.a3); e.counter = pl.picks.a3 === "Counter"; e.kite = pl.picks.a3 === "Kite"; if (its.has("evasion")) e.evade = 1 - (1 - e.evade) * .8; }
+        if (!HV3 && pl.cls === "archer" && pl.ranks.a3) { e.evade = ext([.1, .18, .25], pl.ranks.a3); e.counter = pl.picks.a3 === "Counter"; e.kite = pl.picks.a3 === "Kite"; }
+        const base = { kind: "champ", atk: e.atk, maxhp: e.maxhp, spd: e.spd, evade: e.evade, armor: e.armor };
+        applyItemSet(e, pl.items, pl, true);
+        const hp = e.maxhp, spd = e.spd;
         if (!HV3 && pl.cls === "rogue" && pl.ranks.a3) e.poison = { dps: ext([7, 10, 13], pl.ranks.a3), venom: pl.picks.a3 === "Venom", weaken: pl.picks.a3 === "Weaken" };
         [e.atype, e.armour] = heroTypes(pl.cls, BV5);
         if (HV3) { kit.setup(e, pl); e.hp = e.maxhp; }
         if (pl.blessing === "arcane") { e.maxhp *= BLESS_ARCANE_HP; e.hp = e.maxhp; }
         e.maxhp0 = e.maxhp; e.atk0 = e.atk;
+        prepareRapier(e, pl, base, hp, spd);
         p.champ = e;
       } else if (pc.kind === "unit") {
         if (pl.tuneV1 && pc.merc && UNITS[pc.type] && UNITS[pc.type].merc) { (p.mercLater = p.mercLater || []).push(pc); return; } // agency pass: mercenaries arrive MERC_ARRIVE seconds in
@@ -451,11 +494,21 @@ function runBattle(plans, seed, opts = {}) {
     }
   });
   const hasBetrayTarget = p => !!(p && p.betrayTargets && p.betrayTargets.size && [...p.betrayTargets].some(q => P[q] && P[q].alive && hostile(p.pid, q)));
+  function gearMeta(e) {
+    return { atk: e.atk, ...(e.atk0 != null ? { atk0: e.atk0 } : {}), fatk: (e.kind === "champ" || e.captain) ? (e.flatAtk || 0) : 0, fhp: (e.kind === "champ" || e.captain) ? (e.flatHp || 0) : 0,
+      spd: e.spd, armor: Math.min(.8, (e.armor || 0) + (e.dmgRed || 0)), evade: e.evade || 0, items: e.itemSet ? [...e.itemSet] : null, ...(e.rapierPack ? { rapierPack: e.rapierPack } : {}) };
+  }
+  function replayGear(e) {
+    if (!e.otherGear) return gearMeta(e);
+    // The frame's sword bit selects the loadout, including when scrubbing backwards.
+    const original = e.itemSet.has("rapier") === P[e.pid].items.includes("rapier");
+    return { ...gearMeta(original ? e : e.otherGear), rapierSwap: gearMeta(original ? e.otherGear : e) };
+  }
   const meta = () => ents.map(e => ({ kind: e.kind, pid: e.pid, key: e.key, merc: !!e.merc, champ: e.kind === "champ", maxhp: e.maxhp, ...(e.maxhp0 != null ? { maxhp0: e.maxhp0 } : {}), tile: e.kind === "castle" ? [Math.floor(e.y), Math.floor(e.x)] : null,
     maxHpHistory: maxHpHistory[e.id],
     ...(e.gt ? { gt: true, born: e.born } : (e.relic || e.kind === "summon") && e.born != null ? { born: e.born } : {}),
-    atk: e.atk, ...(e.atk0 != null ? { atk0: e.atk0 } : {}), fatk: (e.kind === "champ" || e.captain) ? (e.flatAtk || 0) : 0, fhp: (e.kind === "champ" || e.captain) ? (e.flatHp || 0) : 0, range: e.range, as: e.as, spd: e.spd, armor: Math.min(.8, (e.armor || 0) + (e.dmgRed || 0)), atype: e.atype || null, armour: e.armour || null,
-    lvl: e.kind === "champ" ? (e.lvl0 || 1) : (e.lvl || null), xp0: e.kind === "champ" ? (e.xp0 || 0) : null, lvlTo: e.kind === "champ" ? e.heroLvl : null, items: e.itemSet ? [...e.itemSet] : null, captain: !!e.captain, cls: e.cls || null, ranks: e.ranks0 || e.ranks || null, tree: e.tr0 || null, picks: e.picks || null, evade: e.evade || 0,
+    ...replayGear(e), range: e.range, as: e.as, atype: e.atype || null, armour: e.armour || null,
+    lvl: e.kind === "champ" ? (e.lvl0 || 1) : (e.lvl || null), xp0: e.kind === "champ" ? (e.xp0 || 0) : null, lvlTo: e.kind === "champ" ? e.heroLvl : null, captain: !!e.captain, cls: e.cls || null, ranks: e.ranks0 || e.ranks || null, tree: e.tr0 || null, picks: e.picks || null,
     ctier: e.kind === "castle" ? (P[e.pid].castleTier || 1) : null, banner: e.kind === "castle" ? (P[e.pid].banner || null) : null,
     gear: e.kind === "champ" ? (P[e.pid].gear || {}) : null, defences: e.kind === "castle" ? (P[e.pid].defences || {}) : null, heal: e.healer || e.healAmt || 0 }));
 
@@ -473,9 +526,11 @@ function runBattle(plans, seed, opts = {}) {
   function levelUp(h) {
     if (h.gains >= XPC) return; // a hero never gains more than 3 levels in one day (4 from lvlV2), from any source
     const L0 = h.heroLvl; h.heroLvl++; h.gains++;
-    const oh = h.maxhp, fh = h.flatHp || 0, fa = h.flatAtk || 0; h.maxhp = (h.maxhp - fh) * (hpLvX(h.heroLvl) / hpLvX(L0)) + fh; h.hp += h.maxhp - oh; h.atk = (h.atk - fa) * (atkLvX(h.heroLvl) / atkLvX(L0)) + fa; // flat item bonuses stay flat
+    const oh = h.maxhp, hpX = hpLvX(h.heroLvl) / hpLvX(L0), atkX = atkLvX(h.heroLvl) / atkLvX(L0);
+    const grow = g => { const fh = g.flatHp || 0, fa = g.flatAtk || 0; g.maxhp = (g.maxhp - fh) * hpX + fh; g.atk = (g.atk - fa) * atkX + fa; }; // flat item bonuses stay flat
+    grow(h); if (h.otherGear) grow(h.otherGear); h.hp += h.maxhp - oh;
     const k = HV3 ? null : autoPick(h); /* skill-tree heroes never skill themselves: the player spends points on the hero screen */ let nm2 = "";
-    if (k) { const o = vigMul(h.ranks.a4); h.ranks[k] = (h.ranks[k] || 0) + 1; nm2 = abName(h, k); if (k === "a4") { const f = vigMul(h.ranks.a4) / o, ob = h.maxhp; h.maxhp *= f; h.hp += h.maxhp - ob; h.atk *= f; } }
+    if (k) { const o = vigMul(h.ranks.a4); h.ranks[k] = (h.ranks[k] || 0) + 1; nm2 = abName(h, k); if (k === "a4") { const f = vigMul(h.ranks.a4) / o, ob = h.maxhp; h.maxhp *= f; h.hp += h.maxhp - ob; h.atk *= f; if (h.otherGear) { h.otherGear.maxhp *= f; h.otherGear.atk *= f; } } }
     ev({ ty: "lvl", id: h.id, L: h.heroLvl, ab: nm2, ak: k, x: h.x, y: h.y });
     txt(h, `Level ${h.heroLvl}!`, "#ffe082"); aoe(h.x, h.y, 1.1, "#ffe082", .9);
     log(`${poss(h.pid)} hero reaches level ${h.heroLvl}${nm2 ? ` and sharpens ${nm2}` : ""}.`, h.pid === mePid ? "you" : "");
@@ -552,7 +607,7 @@ function runBattle(plans, seed, opts = {}) {
         grp.forEach((o, i) => { const cs = P[o.pid].castle, a = i * 2.399, r = 1.1 + (i % 3) * .45; aoe(o.x, o.y, .7, "#b48cff", .5); o.x = cs.x + dcos(a) * r; o.y = cs.y + .4 + dsin(a) * r * .8; o.tgt = null; aoe(o.x, o.y, .7, "#b48cff", .5); });
         txt(e, "Homecoming!", "#d6c2ff"); }
     });
-    (e.cons || []).forEach(c => { if (c.lr !== c.ready) { if (c.lr !== undefined) cdNote(e, "i:" + c.k, c.ready); c.lr = c.ready; } }); // note each use for the replay panel
+    (e.cons || []).forEach(c => { if (c.lr !== c.ready) { cdNote(e, "i:" + c.k, c.ready); c.lr = c.ready; } }); // includes use on the first tick after leaving the backpack
   }
   // fences: soldiers can't walk through an enemy wall. They slide round it, and hack through if they get stuck.
   // Diagonally adjacent alive walls of the same owner auto-seal their shared corner (half-size 0.36 bridges both h and v hitboxes).
@@ -759,6 +814,7 @@ function runBattle(plans, seed, opts = {}) {
   function santaDropItem(kPid, dNo) {
     const tier = dNo <= 2 ? 1 : dNo <= 5 ? 2 : 3;
     const owned = new Set((P[kPid] && P[kPid].items) || []);
+    if (P[kPid]?.rapierPack) owned.add(P[kPid].rapierPack);
     let pool = Object.keys(ITEMS).filter(k => ITEMS[k].tier === tier && !owned.has(k) && !ITEMS[k].unique && !ITEMS[k].fixed && k !== "rapier");
     if (!pool.length) pool = Object.keys(ITEMS).filter(k => ITEMS[k].tier === Math.max(1, tier - 1) && !owned.has(k) && !ITEMS[k].unique && !ITEMS[k].fixed && k !== "rapier");
     if (!pool.length) return null;
@@ -809,7 +865,7 @@ function runBattle(plans, seed, opts = {}) {
         else { H({ kind: "spree", pid: kc.pid, t0: kp.kt[0][0], t2: t, n: kp.kt.length, x: e.x, y: e.y, score: Math.min(88, 46 + 5 * kp.kt.length), marks: [] }); sp = hl[hl.length - 1]; }
         let ti = STREAKS.length - 1; while (ti >= 0 && sum < STREAKS[ti][0]) ti--;
         if (ti > kp.tier) { kp.tier = ti; const nmS = STREAKS[ti][1]; sp.marks.push({ t, name: nmS, n: Math.round(sum) }); sp.streak = nmS; log(`${nm(kc.pid)}: ${nmS.toUpperCase()}! ${Math.round(sum)} kills in a row.`, "big"); } } }
-    if (e.kind === "champ" && e.rapier) { const sword = e.rapier; e.rapier = null; sword.to = null; sword.drop = { ty: "rapier", from: sword.from, x: e.x, y: e.y, until: null }; H({ kind: "rapierdrop", from: sword.from, pid: e.pid, other: src ? (src.owner || src).pid : null, x: e.x, y: e.y, score: 54 }); ev(sword.drop); txt(e, "Rapier dropped!", "#ffd34d"); log(`${poss(e.pid)} hero drops the Divine Rapier.`, "big"); }
+    if (e.kind === "champ" && e.rapier) { const sword = e.rapier; e.rapier = null; swapRapierGear(e); sword.to = null; sword.drop = { ty: "rapier", from: sword.from, x: e.x, y: e.y, until: null }; H({ kind: "rapierdrop", from: sword.from, pid: e.pid, other: src ? (src.owner || src).pid : null, x: e.x, y: e.y, score: 54 }); ev(sword.drop); txt(e, "Rapier dropped!", "#ffd34d"); log(`${poss(e.pid)} hero drops the Divine Rapier.`, "big"); }
     if (e.kind === "champ" && P[e.pid] && P[e.pid].betrayMission && !P[e.pid].betrayMission.done && P[e.pid].betrayMission.mode === "base" && P[e.pid].betrayMission.planted.length > 0) {
       detonateBetrayal(e.pid, { dying: true, tx: e.x, ty: e.y });
     }
@@ -1044,7 +1100,7 @@ function runBattle(plans, seed, opts = {}) {
   // Stationary towers prioritize the enemies they counter best within firing range:
   // Fire -> siege engines first; Bomb -> tightest clump; Magic/Sniper/Archer -> highest damage-type multiplier (e.g. heavy/light for Magic, light/heroes for Sniper, light for Archer).
   function towerPick(e) {
-    const pool = ents.filter(o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e) && d(o, e) <= e.range);
+    const pool = ents.filter(o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e) && d(o, e) <= e.range && defenceCanReach(e, o));
     if (!pool.length) return null;
     if (e.vsEngine) {
       const eng = pool.filter(o => o.cart || o.ram || o.cat);
@@ -1438,7 +1494,7 @@ function runBattle(plans, seed, opts = {}) {
     // castle towers
     if (e.kind === "castle") {
       e.atkT -= DT; if (e.atkT > 0) return;
-      const o = minBy(ents.filter(x => !x.dead && x.kind !== "castle" && hostile(e.pid, x.pid) && vis(x, e) && d(x, e) <= e.range), x => d(x, e));
+      const o = minBy(ents.filter(x => !x.dead && x.kind !== "castle" && hostile(e.pid, x.pid) && vis(x, e) && d(x, e) <= e.range && defenceCanReach(e, x)), x => d(x, e));
       if (o) { shot(e, o, e.shot); deal(e, o, e.atk); e.atkT = e.as; }
       return;
     }
@@ -1673,7 +1729,7 @@ function runBattle(plans, seed, opts = {}) {
         tryAbilities(e); return;
       }
     }
-    if (walls.length) {
+    if (walls.length && !UNITS[e.key]?.tower) {
       if (e.wallTgt && (e.wallTgt.hp <= 0 || t > e.wallUntil)) { e.wallTgt = null; e.blk = 0; }
       if (!e.wallTgt && (e.blk || 0) >= 8) { const w = !inCombat(e) && nearestWall(e); if (w) { e.wallTgt = w; e.wallUntil = t + 4; } e.blk = 0; }
       if (e.wallTgt) {
@@ -1691,6 +1747,9 @@ function runBattle(plans, seed, opts = {}) {
   function engage(e) {
     const p = P[e.pid];
     if (e.kind === "champ") tryAbilities(e);
+    // A cached target can cross a boundary. Taunt and fallback can also assign a target directly.
+    const tower = UNITS[e.key]?.tower;
+    if (tower && e.tgt && !defenceCanReach(e, e.tgt)) e.tgt = towerPick(e);
     const o = e.tgt;
     if (!live(o)) { if (e.order === "escort" && live(p.champ)) moveToward(e, p.champ.x, p.champ.y + .3, 1.1); else if (holdsHill(e) && t < HOLD_END && e.order !== "guard" && !e.militia && (e.kind === "champ" || e.kind === "unit")) { const a = e.id * 2.399, rr = .4 + (e.id % 4) * .35; moveToward(e, ctrX + dcos(a) * rr, ctrY + dsin(a) * rr, .15); } else moveToward(e, e.hx, e.hy, .2); return; }
     const reach = e.range + (o.kind === "castle" ? .45 : 0);
@@ -1715,7 +1774,7 @@ function runBattle(plans, seed, opts = {}) {
       if (e.key === "sniper" && e.ut >= 2 && rng() < .25) e.icm = Math.max(e.icm || 0, 2); // Headhunter 25% crit
       const dealt = HV3 && e.tr ? kit.basic(e, o) : deal(e, o, e.atk); if (e.itemCrit || e.icm) e.icm = 0;
       if (e.key === "mage" && e.ut >= 2 && live(o)) { setFx(o, "slow", 2, .25); setFx(o, "mvuln", 2, .15); }
-      if (e.splash) enemiesNear(e, o.x, o.y, e.splashR || 1.3).filter(x => x !== o && (!e.cat || x.kind !== "castle")).forEach(x => { deal(e, x, e.atk * e.splash, { aoe: 1 }); if (e.key === "mage" && e.ut >= 2 && live(x)) { setFx(x, "slow", 2, .25); setFx(x, "mvuln", 2, .15); } });
+      if (e.splash) enemiesNear(e, o.x, o.y, e.splashR || 1.3).filter(x => x !== o && (!e.cat || x.kind !== "castle") && (!tower || defenceCanReach(e, x))).forEach(x => { deal(e, x, e.atk * e.splash, { aoe: 1 }); if (e.key === "mage" && e.ut >= 2 && live(x)) { setFx(x, "slow", 2, .25); setFx(x, "mvuln", 2, .15); } });
       if (e.key === "knight" && e.ut >= 2) enemiesNear(e, o.x, o.y, 1.1).filter(x => x !== o && x.kind !== "castle").forEach(x => deal(e, x, e.atk * .35, { aoe: 1 }));
       if (e.key === "bowman" && e.ut >= 2) {
         e.bshots = (e.bshots || 0) + 1;
@@ -1841,7 +1900,7 @@ function runBattle(plans, seed, opts = {}) {
       const g = ents.find(h => h.kind === "champ" && !h.dead && !h.rapier && fighting(h.pid) &&
         d(h, sword.drop) < RAPIER_PICKUP_R && !swords.some(s => s !== sword && s.to === h.pid));
       if (!g) continue;
-      g.rapier = sword; sword.to = g.pid; sword.drop.until = t; sword.drop = null;
+      g.rapier = sword; swapRapierGear(g); sword.to = g.pid; sword.drop.until = t; sword.drop = null;
       H({ kind: "rapierget", from: sword.from, pid: g.pid, x: g.x, y: g.y, score: 56 });
       txt(g, "Divine Rapier!", "#ffd34d"); aoe(g.x, g.y, 1, "#ffd34d", .8); log(`${poss(g.pid)} hero seizes the Divine Rapier.`, "big");
     }
