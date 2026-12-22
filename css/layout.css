@@ -756,6 +756,7 @@ body.inreplay .reset-plan-btn { display: none !important; }
 }
 #twistpop[hidden] { display: none; }
 #twistpop .twstrip { margin: 0; background: none; padding: 0; }
+#twistpop .twistnote { margin: 8px 0 0; font-size: 13px; }
 #twistpop .nbwel { margin: 0 0 8px; font-size: 14px; text-align: center; }
 #twistpop .nbh { margin: 0 0 6px; font-family: var(--f-display); font-size: 21px; color: var(--wax); text-align: center; }
 #twistpop .nbsec { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line); }
