@@ -416,9 +416,10 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v1.50.5 · Rapier backpack", date: "2026-12-22", size: "small",
-    small: [
-      "Picking up a Divine Rapier with six items moves your cheapest item into the backpack. It stays yours and equips again when a slot opens.",
+  { v: "v1.50.5 · Rapier backpack and base defences", date: "2026-12-22", size: "small",
+    sections: [
+      ["Divine Rapier", ["Picking up a Divine Rapier with six items moves your cheapest item into the backpack. It stays yours and equips again when a slot opens."]],
+      ["Base defences", ["Castles and towers can still defend your base and fire onto open ground. Their shots and Bomb Tower splash can no longer hit targets inside another base."]],
     ] },
   { v: "v1.50.4 · Passing armies", date: "2026-12-22", size: "small",
     small: [

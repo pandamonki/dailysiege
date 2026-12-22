@@ -1184,6 +1184,42 @@ test("Grounding Totem reports its own casts and healing, pulses on real ticks an
   assert.ok(r.broken.shatter && !r.broken.ex && r.stopped);
 });
 
+test("castles and towers hold fire across a shared base boundary but shoot an invading ram", () => {
+  const r = combatFixture(`
+    // Both towers are within range of the neighbouring castle. The ram crosses from west into south.
+    const map = seatLayout(8, true), armies = map.castles.map((castle, i) => ({ ...a, pid: "p" + i, castle, pieces: [], targets: [] }));
+    const [south, west] = armies;
+    south.pieces = [{ kind: "trap", type: "tower", tk: "towerS", r: 17, c: 8 }];
+    west.pieces = [{ kind: "trap", type: "tower", tk: "towerA", r: 16, c: 6 }, unit("ram", 17, 7), unit("knight", ...west.castle)];
+    west.targets = [south.pid];
+    const fields = map.castles.map(cs => zoneFor(cs, map.N, map.castles, true).add(cs.join(",")));
+    // Shot endpoints are drawn .35 tiles above the actual positions.
+    const base = (x, y) => fields.findIndex(f => f.has(Math.floor(y + .35) + "," + Math.floor(x)));
+    const x = fight(armies, { N: map.N, duel: {} }), shots = x.events.filter(e => e.ty === "shot");
+    return { legal: fields[0].has("17,8") && fields[1].has("16,6") && fields[1].has("17,7"),
+      home: [...new Set(shots.filter(s => base(s.x2, s.y2) === 0).map(s => s.sk || "castle"))].sort(),
+      forbidden: shots.filter(s => base(s.x2, s.y2) >= 0 && base(s.x1, s.y1) !== base(s.x2, s.y2)),
+      same: battleHash(x) === battleHash(fight(armies, { N: map.N, duel: {}, fast: true })) };`);
+  assert.ok(r.legal, "the two towers and ram start on legal deployment tiles");
+  assert.deepEqual(r.forbidden, [], "no castle or tower shot lands in another base");
+  assert.deepEqual(r.home, ["castle", "tsnipe"], "both defences shoot once the ram crosses over");
+  assert.ok(r.same, "the server and replay agree");
+});
+
+test("Bomb Tower splash hits open ground but spares a third army inside a neighbouring base", () => {
+  const r = combatFixture(`
+    // The Knight on open ground is one tile from both the sheltered ram and the exposed Footman.
+    a.pieces = [{ kind: "trap", type: "tower", tk: "towerB", r: 11, c: 6 }];
+    b.pieces = [unit("knight", 10, 6), unit("footman", 10, 7)]; b.pacts = ["c"];
+    c.pieces = [unit("ram", 10, 5)]; c.pacts = ["b"]; d.pieces = [];
+    const x = fight(sides, { duel: {} });
+    return ["knight", "footman", "ram"].map(key => {
+      const i = x.meta.findIndex(m => m.key === key) * 4 + 2;
+      return x.frames[1].d[i] < x.frames[0].d[i];
+    });`);
+  assert.deepEqual(r, [true, true, false], "only the two soldiers outside the base take damage");
+});
+
 test("Fire Towers multiply damage against siege engines only", () => {
   const r = combatFixture(`
     a.pieces = [{ kind: "trap", type: "tower", tk: "towerF", r: 8, c: 8 }];

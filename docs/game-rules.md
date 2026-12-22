@@ -320,6 +320,10 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
   If orders are sealed, choose **Draft** first and seal again after selling.
   Wall health depends on castle tier (Palisade 100, Timber 170, Stone 250).
 - **Castle towers:** Castle towers deal **40 / 60 / 80** damage (base / Arrow Slits / Ballista) at **4.5 / 4.5 / 5.1** tile range (`BAL.castleAtk`, `BAL.castleRange`, `BAL.castleRangeBallista`).
+- **Base boundaries.** Castles and placed towers can fire into their own base and onto open ground within range.
+  They cannot shoot into any other lord’s deployment tiles or castle tile. This also blocks Bomb Tower splash.
+  A fighter crossing into another base is protected from that defence immediately, even if it was already targeted.
+  Soldiers, heroes and siege engines can still attack into bases.
 - **Towers**, up to 2 (Tower I and Tower II slots): Archer Tower Lv1 (150 gold, 540 HP, 30 ATK, 3.5 range) → Archer Tower Lv2 (100 gold, Fortress, 690 HP, 50 ATK, 3.5 range) →
   one Lv3 tower (150 gold, Citadel): Archer Tower Lv3 (960 HP, 76 ATK, 3.5 range), Fire (840 HP, 56 ATK, 3.5 range), Bomb (840 HP, 76 ATK, 3.3 range), Magic (720 HP, 76 ATK, 3.5 range) or Sniper (660 HP, 162 ATK, 4.5 range). Each slot shows the tower's stats beside
   the picked upgrade's. Upgrading a tower keeps it on its original tile. Placeable towers automatically prioritize their intended counter targets in range (Fire targets siege engines, Bomb targets the tightest clump, Magic/Sniper/Archer target the highest damage-type multiplier, with Sniper favouring heroes).

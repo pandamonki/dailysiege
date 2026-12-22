@@ -82,8 +82,20 @@ function runBattle(plans, seed, opts = {}) {
   const mePid = (plans.find(p => p.me) || plans[0]).pid, NN = opts.N || N;
   let t = 0, tick = 0, over = false, anyUlt = false;
   const ents = [], events = [], cdlog = [], xplog = [], logs = [], frames = [], pending = [], traps = [], walls = [];
+  // Use the same deployment tiles as planning, plus the castle itself. Defences
+  // can fire at home and on open ground, regardless of who owns the target.
+  const castles = plans.map(p => p.castle), baseOwner = new Map();
+  for (const pl of plans) {
+    baseOwner.set(pl.castle.join(","), pl.pid);
+    for (const tile of zoneFor(pl.castle, NN, castles, NN > mapSizeFor(plans.length))) baseOwner.set(tile, pl.pid);
+  }
+  function defenceCanReach(e, o) {
+    const col = Math.floor(o.anchor ? o.anchor[0] : o.x), row = Math.floor(o.anchor ? o.anchor[1] : o.y);
+    const owner = baseOwner.get(row + "," + col);
+    return owner == null || owner === e.pid;
+  }
   // solid trees (from TREES_V1_FROM): the forest rim and the blockades between bases cannot be walked through; soldiers slide round them
-  const TG = TV ? treeGeom(plans.length, opts.N || N, plans.map(p => p.castle)) : null;
+  const TG = TV ? treeGeom(plans.length, NN, castles) : null;
   const treeHit = (x, y) => { if (!TG) return null;
     for (const c of TG.clumps) { const ex = x - c.x, ey = y - c.y; if (ex > c.r + .3 || ex < -c.r - .3 || ey > c.r + .3 || ey < -c.r - .3) continue; const dd = hyp(ex, ey), lim = c.r + .22; if (dd < lim) return { nx: dd ? ex / dd : 1, ny: dd ? ey / dd : 0, d: lim - dd }; }
     const dx = x - TG.cc, dy = y - TG.cc, r = hyp(dx, dy); if (r > TG.half - 1.5) { const lim = TG.rim(datan2(dy, dx)) - .12; if (r > lim) return { nx: -dx / r, ny: -dy / r, d: r - lim }; }
@@ -1088,7 +1100,7 @@ function runBattle(plans, seed, opts = {}) {
   // Stationary towers prioritize the enemies they counter best within firing range:
   // Fire -> siege engines first; Bomb -> tightest clump; Magic/Sniper/Archer -> highest damage-type multiplier (e.g. heavy/light for Magic, light/heroes for Sniper, light for Archer).
   function towerPick(e) {
-    const pool = ents.filter(o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e) && d(o, e) <= e.range);
+    const pool = ents.filter(o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e) && d(o, e) <= e.range && defenceCanReach(e, o));
     if (!pool.length) return null;
     if (e.vsEngine) {
       const eng = pool.filter(o => o.cart || o.ram || o.cat);
@@ -1482,7 +1494,7 @@ function runBattle(plans, seed, opts = {}) {
     // castle towers
     if (e.kind === "castle") {
       e.atkT -= DT; if (e.atkT > 0) return;
-      const o = minBy(ents.filter(x => !x.dead && x.kind !== "castle" && hostile(e.pid, x.pid) && vis(x, e) && d(x, e) <= e.range), x => d(x, e));
+      const o = minBy(ents.filter(x => !x.dead && x.kind !== "castle" && hostile(e.pid, x.pid) && vis(x, e) && d(x, e) <= e.range && defenceCanReach(e, x)), x => d(x, e));
       if (o) { shot(e, o, e.shot); deal(e, o, e.atk); e.atkT = e.as; }
       return;
     }
@@ -1717,7 +1729,7 @@ function runBattle(plans, seed, opts = {}) {
         tryAbilities(e); return;
       }
     }
-    if (walls.length) {
+    if (walls.length && !UNITS[e.key]?.tower) {
       if (e.wallTgt && (e.wallTgt.hp <= 0 || t > e.wallUntil)) { e.wallTgt = null; e.blk = 0; }
       if (!e.wallTgt && (e.blk || 0) >= 8) { const w = !inCombat(e) && nearestWall(e); if (w) { e.wallTgt = w; e.wallUntil = t + 4; } e.blk = 0; }
       if (e.wallTgt) {
@@ -1735,6 +1747,9 @@ function runBattle(plans, seed, opts = {}) {
   function engage(e) {
     const p = P[e.pid];
     if (e.kind === "champ") tryAbilities(e);
+    // A cached target can cross a boundary. Taunt and fallback can also assign a target directly.
+    const tower = UNITS[e.key]?.tower;
+    if (tower && e.tgt && !defenceCanReach(e, e.tgt)) e.tgt = towerPick(e);
     const o = e.tgt;
     if (!live(o)) { if (e.order === "escort" && live(p.champ)) moveToward(e, p.champ.x, p.champ.y + .3, 1.1); else if (holdsHill(e) && t < HOLD_END && e.order !== "guard" && !e.militia && (e.kind === "champ" || e.kind === "unit")) { const a = e.id * 2.399, rr = .4 + (e.id % 4) * .35; moveToward(e, ctrX + dcos(a) * rr, ctrY + dsin(a) * rr, .15); } else moveToward(e, e.hx, e.hy, .2); return; }
     const reach = e.range + (o.kind === "castle" ? .45 : 0);
@@ -1759,7 +1774,7 @@ function runBattle(plans, seed, opts = {}) {
       if (e.key === "sniper" && e.ut >= 2 && rng() < .25) e.icm = Math.max(e.icm || 0, 2); // Headhunter 25% crit
       const dealt = HV3 && e.tr ? kit.basic(e, o) : deal(e, o, e.atk); if (e.itemCrit || e.icm) e.icm = 0;
       if (e.key === "mage" && e.ut >= 2 && live(o)) { setFx(o, "slow", 2, .25); setFx(o, "mvuln", 2, .15); }
-      if (e.splash) enemiesNear(e, o.x, o.y, e.splashR || 1.3).filter(x => x !== o && (!e.cat || x.kind !== "castle")).forEach(x => { deal(e, x, e.atk * e.splash, { aoe: 1 }); if (e.key === "mage" && e.ut >= 2 && live(x)) { setFx(x, "slow", 2, .25); setFx(x, "mvuln", 2, .15); } });
+      if (e.splash) enemiesNear(e, o.x, o.y, e.splashR || 1.3).filter(x => x !== o && (!e.cat || x.kind !== "castle") && (!tower || defenceCanReach(e, x))).forEach(x => { deal(e, x, e.atk * e.splash, { aoe: 1 }); if (e.key === "mage" && e.ut >= 2 && live(x)) { setFx(x, "slow", 2, .25); setFx(x, "mvuln", 2, .15); } });
       if (e.key === "knight" && e.ut >= 2) enemiesNear(e, o.x, o.y, 1.1).filter(x => x !== o && x.kind !== "castle").forEach(x => deal(e, x, e.atk * .35, { aoe: 1 }));
       if (e.key === "bowman" && e.ut >= 2) {
         e.bshots = (e.bshots || 0) + 1;
