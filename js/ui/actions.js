@@ -606,6 +606,30 @@ const A = {
   admstep: () => adminStep(),
   admsavedraft: () => adminSubmit(true),
   admsaveann: () => adminSubmit(false),
+  admbalrefresh: () => admBalLoad(),
+  admbalcat: v => { if (sheet?.tab === "balance") { sheet.balCat = v; adminScroll(0); } },
+  admbalcls: v => { if (sheet?.tab === "balance") { sheet.balCls = v; adminScroll(0); } },
+  admbalview: v => { if (sheet?.tab === "balance") { sheet.balView = v; sheet.error = ""; if (v === "json") sheet.balJsonText = JSON.stringify(validateBalanceOverrides(sheet.balDraft || {}).clean, null, 2); adminScroll(0); } },
+  admbalreset1: v => { if (sheet?.tab === "balance" && sheet.balDraft) { delete sheet.balDraft[v]; if (DS.localBalancePreview) applyBalanceOverrides(validateBalanceOverrides(sheet.balDraft).clean); } },
+  admbalresetall: () => admBalResetAll(),
+  admbalpreview: () => admBalTogglePreview(),
+  admbalpublish: () => admBalPublish(),
+  admbalcopy: () => {
+    const txt = JSON.stringify(validateBalanceOverrides(sheet?.balDraft || {}).clean, null, 2);
+    if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).then(() => toast("Copied JSON to clipboard.")).catch(() => toast("Select and copy the text box."));
+    else toast("Select and copy the text box.");
+  },
+  admbalimport: () => {
+    if (sheet?.tab !== "balance") return;
+    try {
+      const parsed = JSON.parse(sheet.balJsonText || "{}");
+      const { clean, errors } = validateBalanceOverrides(parsed);
+      if (errors.length) { toast(errors[0]); return; }
+      sheet.balDraft = { ...clean };
+      sheet.balView = "edit";
+      toast(`Loaded ${Object.keys(clean).length} override(s) into draft.`);
+    } catch { toast("Invalid JSON."); }
+  },
   anncta: (v, k) => {
     if (k && typeof markCustomAnnSeen === "function") markCustomAnnSeen(k);
     if (v === "tavern") sheet = { type: "camp" };

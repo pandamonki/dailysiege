@@ -4,11 +4,11 @@
 
 // The first day heroes use skill trees (battles on or after this day; earlier saved battles replay with the old abilities).
 let HERO_V3_FROM = "2026-11-12"; const heroV3For = d => String(d) >= HERO_V3_FROM;
-const MAX_HERO_LVL_V3 = 15, MAX_HERO_LVL_V4 = 25, TREE_ULT_LVL = 12; // the ultimate needs hero level 12 (day 4 for a hero that levels fast, day 5 for the rest)
+const MAX_HERO_LVL_V3 = 15; let MAX_HERO_LVL_V4 = 25, TREE_ULT_LVL = 12; // the ultimate needs hero level 12 (day 4 for a hero that levels fast, day 5 for the rest)
 const heroMaxLvl = (v3, v4) => (v3 ? (v4 ? MAX_HERO_LVL_V4 : MAX_HERO_LVL_V3) : MAX_HERO_LVL); // v4: faster levelling (lvlV2), up to level 25
 // per-level growth: level 15 is about the old level 21 with partial Vigour
 // faster levelling (lvlV2, v4 = true): each level after the first adds 7% of base health and 8% of base attack
-const HP_STEP_V4 = .07, ATK_STEP_V4 = .08;
+let HP_STEP_V4 = .07, ATK_STEP_V4 = .08;
 const hpLvV3 = (L, v4) => v4 ? 1 + HP_STEP_V4 * (L - 1) : 1 + .12 * (L - 1), atkLvV3 = (L, v4) => v4 ? 1 + ATK_STEP_V4 * (L - 1) : 1 + .09 * (L - 1);
 
 // node order inside a tree: T1 passive, T2 trigger, T2b side talent, T3 synergy, T3b side talent, T4 ultimate

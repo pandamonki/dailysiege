@@ -18,7 +18,7 @@ const santaNow = () => { try { if (typeof isLive === "function" && isLive() && t
 const DAY_MS = 864e5;
 let SUPPLY_V2_FROM = "2026-11-16"; const supplyV2For = d => String(d) >= SUPPLY_V2_FROM;
 const FIELD_MAX = 6, WAVE_UNLOCK_COSTS = [60, 100, 150];
-const CAPTAIN_HP_MUL = 1.3, CAPTAIN_ATK_MUL = 1.3; // Captain slot: +30% HP and damage, plus 1 item slot
+let CAPTAIN_HP_MUL = 1.3, CAPTAIN_ATK_MUL = 1.3; // Captain slot: +30% HP and damage, plus 1 item slot
 
 // ---- castle tiers, walls, shop items, hero levelling, gold ----
 const CASTLE_TIERS = [
@@ -30,7 +30,7 @@ const CASTLE_INCOME = [0, 90, 170]; // extra gold a day for each castle tier
 const UPGRADE_NEEDS = { weapon: [1, 2, 3], armour: [1, 2, 3], charm: [1, 2, 3], walls: [1, 2], tower: [2, 3] }; // castle tier each upgrade tier needs
 const WALL_TIERS = [{ name: "Palisade", hp: 100 }, { name: "Timber Wall", hp: 170 }, { name: "Stone Wall", hp: 250 }]; // from the defences update (plans stamped trapV2); earlier battles replay with WALL_HP_V1
 const WALL_HP_V1 = [200, 340, 520];
-const WALL_COST = 35, WALL_CAP = 6, WALL_CAP_V2 = 5, TRAP_CAP_V2 = 4, wallLimit = tier => (typeof mapV2Now === "function" && mapV2Now() ? WALL_CAP_V2 : WALL_CAP); // from MAP_V2_FROM: 5 walls and 4 traps a battle
+let WALL_COST = 35; const WALL_CAP = 6, WALL_CAP_V2 = 5, TRAP_CAP_V2 = 4, wallLimit = tier => (typeof mapV2Now === "function" && mapV2Now() ? WALL_CAP_V2 : WALL_CAP); // from MAP_V2_FROM: 5 walls and 4 traps a battle
 const trapLimit = () => (typeof mapV2Now === "function" && mapV2Now() ? TRAP_CAP_V2 : Infinity);
 function wallTiles(r, c, dir) { return [[r, c]]; } // one block; dir only sets which way the barrier runs
 
@@ -44,8 +44,8 @@ const CTR_BONUS = 1.25; // any hero standing on the battleground earns 25% more 
 const CTR_R = 2.0; // the centre: bonus XP and gold for whoever holds it
 const GOLD_KILL = { unit: 3, militia: 2, summon: 1, guard: 3 };
 const UNIT_KILL_GOLD_PCT = .05; // unit kill gold: 5% of unit cost
-const START_GOLD = 400; // day 1 starting gold
-const BASE_INCOME = 280, INCOME_RAMP = 40; // pay after battle 1, and how much it grows with each day of the week
+let START_GOLD = 400; // day 1 starting gold
+let BASE_INCOME = 280, INCOME_RAMP = 40; // pay after battle 1, and how much it grows with each day of the week
 const baseIncome = d => BASE_INCOME + INCOME_RAMP * (Math.max(1, d) - 1); // base pay earned after the battle of day d
 const startGold = dayNo => { let g = START_GOLD; for (let d = 1; d < dayNo; d++) g += baseIncome(d); return g; }; // what a lord who joins on day dayNo starts with
 const curDayNo = () => (typeof isLive === "function" && isLive()) ? liveClock().dayNo : DAY; // the day being planned

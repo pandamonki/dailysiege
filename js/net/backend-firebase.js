@@ -925,6 +925,25 @@
     if (annUnsub) { try { annUnsub(); } catch (e) {} annUnsub = null; }
   };
 
+  // Live balance overrides: readable by all clients, writable only via admin Cloud Functions.
+  let balUnsub = null;
+  DS.watchBalance = () => {
+    if (!DS.available || balUnsub) return;
+    try {
+      balUnsub = db.collection("config").doc("balance").onSnapshot(snap => {
+        const ov = snap.exists && snap.data()?.overrides;
+        DS.liveBalance = (ov && typeof ov === "object" && !Array.isArray(ov)) ? ov : {};
+        if (!DS.localBalancePreview && typeof applyBalanceOverrides === "function") {
+          applyBalanceOverrides(DS.liveBalance);
+          if (typeof render === "function") render();
+        }
+      }, err => {
+        balUnsub = null;
+        console.warn("balance snapshot", err);
+      });
+    } catch (e) {}
+  };
+
   // Site administrators are independent of a group's host role. Each open
   // Admin screen owns its requests and data, including any revealed contacts.
   DS.isAdmin = () => DS.isFeedbackAdmin();
@@ -934,11 +953,13 @@
       wars: "adminListWars", detail: "adminWarDetail", end: "adminEndWar", deleteGroup: "adminDeleteWar",
       notifs: "adminListAnnouncements", save: "adminSaveAnnouncement",
       remove: "adminDeleteAnnouncement", push: "adminSendAnnouncementPush",
+      balanceGet: "adminGetBalance", balanceSave: "adminSaveBalance",
     };
     if (!Object.hasOwn(calls, operation)) throw new Error("Unknown admin operation.");
     return callServer(calls[operation], data);
   };
   try {
+    DS.watchBalance();
     const startAnn = () => { if (DS.user && DS.watchAnnouncements) DS.watchAnnouncements(); };
     setInterval(startAnn, 4000);
   } catch (e) {}

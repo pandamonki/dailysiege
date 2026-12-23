@@ -433,4 +433,36 @@ async function sendAnnouncementPush(db, send, payload) {
   return deliverPush(db, send, ref, notice);
 }
 
-module.exports = { isAdminAuth, listAllWars, getWarDetail, checkWarAction, listAnnouncements, saveAnnouncement, deleteAnnouncement, sendAnnouncementPush, publishDueAnnouncements };
+const { loadGame, SIM_FILES } = require("./game");
+let balanceVm;
+const balVm = () => balanceVm || (balanceVm = loadGame(SIM_FILES));
+
+async function getBalanceConfig(db) {
+  const snap = await db.collection("config").doc("balance").get();
+  const d = snap.exists ? snap.data() : {};
+  return {
+    overrides: (d && typeof d.overrides === "object" && !Array.isArray(d.overrides)) ? d.overrides : {},
+    version: (d && d.version) || 0,
+    updatedAt: msOf(d && d.updatedAt),
+    updatedBy: (d && d.updatedBy) || "",
+  };
+}
+
+async function saveBalanceConfig(db, payload, actor) {
+  const raw = (payload && payload.overrides && typeof payload.overrides === "object" && !Array.isArray(payload.overrides)) ? payload.overrides : {};
+  const { clean, errors } = balVm().get("validateBalanceOverrides")(raw);
+  if (errors.length) throw fail(errors.slice(0, 3).join("; "));
+  const ref = db.collection("config").doc("balance");
+  return db.runTransaction(async tx => {
+    const snap = await tx.get(ref), current = snap.exists ? snap.data() : { version: 0 };
+    if (payload && payload.version != null && Number(payload.version) !== (current.version || 0)) {
+      throw fail("Someone else updated the balance settings. Refresh and try again.");
+    }
+    const now = Date.now(), version = (current.version || 0) + 1;
+    const doc = { overrides: clean, version, updatedAt: now, updatedBy: String(actor || "") };
+    tx.set(ref, doc);
+    return doc;
+  });
+}
+
+module.exports = { isAdminAuth, listAllWars, getWarDetail, checkWarAction, listAnnouncements, saveAnnouncement, deleteAnnouncement, sendAnnouncementPush, publishDueAnnouncements, getBalanceConfig, saveBalanceConfig };

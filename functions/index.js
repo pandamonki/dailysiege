@@ -24,7 +24,7 @@ const { setBots, expandWar, claimBotSeat } = require("./lib/bots");
 const { endWarNow, deleteGame, leaveGame, cleanBrokenWars } = require("./lib/wars");
 const { diplomacyAction } = require("./lib/diplomacy");
 const { allianceBoardAction } = require("./lib/allianceBoard");
-const { isAdminAuth, listAllWars, getWarDetail, checkWarAction, listAnnouncements, saveAnnouncement, deleteAnnouncement, sendAnnouncementPush, publishDueAnnouncements } = require("./lib/admin");
+const { isAdminAuth, listAllWars, getWarDetail, checkWarAction, listAnnouncements, saveAnnouncement, deleteAnnouncement, sendAnnouncementPush, publishDueAnnouncements, getBalanceConfig, saveBalanceConfig } = require("./lib/admin");
 const { REGION, TRIGGER_REGION } = require("./region");
 
 initializeApp();
@@ -261,6 +261,17 @@ exports.adminSendAnnouncementPush = onCall(async request => {
   adminOnly(request);
   const d = request.data || {}, id = String(d.id || "");
   return sendAnnouncementPush(getFirestore(), send, d).catch(warErr("adminSendAnnouncementPush", id));
+});
+
+exports.adminGetBalance = onCall(async request => {
+  adminOnly(request);
+  return getBalanceConfig(getFirestore()).catch(warErr("adminGetBalance", "balance"));
+});
+
+exports.adminSaveBalance = onCall(async request => {
+  adminOnly(request);
+  const actor = String((request.auth && request.auth.token && request.auth.token.email) || "");
+  return saveBalanceConfig(getFirestore(), request.data || {}, actor).catch(warErr("adminSaveBalance", "balance"));
 });
 
 exports.allianceBoardAction = onCall(async request => {

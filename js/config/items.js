@@ -116,10 +116,13 @@ const ITEM_DESC_V5 = {
 };
 // the stat bonuses a hero's flat items add on top of its own (scaled by ITEM_X from tuneV1)
 const itemScale = day => (day ? tuneV1For(day) : (typeof tuneV1Now === "function" ? tuneV1Now() : true)) ? ITEM_X : 1;
-const FANG_LIFESTEAL = .12;
+let FANG_LIFESTEAL = .12;
 const ITEM_ATK = { whetstone: 6, gauntlets: 12, daedalus: 12, rapier: 100 };
 const ITEM_HP = { jerkin: 100, hpring: 120, vanguard: 260 };
 const ITEM_SPD = { sandals: .2, boots: .42 };
+const ITEM_FLAT = { whetstone: { atk: ITEM_ATK.whetstone }, gauntlets: { atk: ITEM_ATK.gauntlets }, daedalus: { atk: ITEM_ATK.daedalus }, jerkin: { hp: ITEM_HP.jerkin }, hpring: { hp: 140 }, vanguard: { hp: ITEM_HP.vanguard, block: 8.4 }, sandals: { spd: ITEM_SPD.sandals }, boots: { spd: .35 }, buckler: { block: 2.1 }, ringprot: { block: 4.2 }, shiva: { block: 3.5 } };
+const ITEM_V6 = { salve: 220, hpringHp: ITEM_HP.hpring, hpringRegen: 8, bootsSpd: ITEM_SPD.boots, shellDur: 7.5, runeCd: 45, runeLow: .3, runeChannel: 1.5, will: .25, fireSplash: .5, fireR: 1.5, crys: [.25, 1.8], pipe: .6, pipeR: 4 };
+const ITEM_V7 = { herbs: 3, hpringRegen: 5, mender: 5 };
 // Each attack item grants a whole number before stacking, skill scaling or crits.
 const scaledItemAttack = (attack, scale) => Math.round(attack * scale);
 const itemAtk = (items, day) => { const ix = itemScale(day); return [...new Set(items || [])].reduce((a, k) => a + (k === "rapier" ? ITEM_ATK.rapier : scaledItemAttack(ITEM_ATK[k] || 0, ix)), 0); };
@@ -153,9 +156,33 @@ const ITEM_DESC_TUNE1 = {
   daedalus: `+${scaledItemAttack(ITEM_ATK.daedalus, ITEM_X)} attack at every level. Basic attacks have a 25% chance to crit for 2.4× damage, including this bonus. Overrides Crystalys.`,
 };
 const itemDesc = (k, day) => { const it = ITEMS[k]; if (!it) return ""; const d = day || (typeof isLive === "function" && isLive() ? liveClock().planDay : null);
-  if ((!d || auraV2For(d)) && ITEM_DESC_AURA2[k]) return ITEM_DESC_AURA2[k];
-  if ((!d || tuneV1For(d)) && ITEM_DESC_TUNE1[k]) return ITEM_DESC_TUNE1[k];
-  if ((!d || balV5For(d)) && ITEM_DESC_V7[k]) return ITEM_DESC_V7[k];
-  if ((!d || itemsV6For(d)) && ITEM_DESC_V6[k]) return ITEM_DESC_V6[k];
+  const ix = typeof ITEM_X === "number" ? ITEM_X : 1, r1 = v => +v.toFixed(1), r2 = v => +v.toFixed(2);
+  if ((!d || auraV2For(d)) && ITEM_DESC_AURA2[k]) {
+    if (k === "mender") return `You and allies within 3 tiles heal ${ITEM_V7.mender} health per second. Multiple Mender's Charms do not stack.`;
+    return ITEM_DESC_AURA2[k];
+  }
+  if ((!d || tuneV1For(d)) && ITEM_DESC_TUNE1[k]) {
+    if (k === "whetstone") return `+${scaledItemAttack(ITEM_ATK.whetstone, ix)} attack at every level. Stacks with other attack items and boosts attack-based skills.`;
+    if (k === "gauntlets") return `+${scaledItemAttack(ITEM_ATK.gauntlets, ix)} attack at every level. Stacks with other attack items and boosts attack-based skills.`;
+    if (k === "daedalus") return `+${scaledItemAttack(ITEM_ATK.daedalus, ix)} attack at every level. Basic attacks have a 25% chance to crit for 2.4× damage, including this bonus. Overrides Crystalys.`;
+    if (k === "jerkin") return `+${Math.round(ITEM_HP.jerkin * ix)} health.`;
+    if (k === "hpring") return `+${Math.round(ITEM_HP.hpring * ix)} health, and you regenerate ${ITEM_V7.hpringRegen} health every second.`;
+    if (k === "vanguard") return `+${Math.round(ITEM_HP.vanguard * ix)} health, and blocks ${r1(ITEM_FLAT.vanguard.block * ix)} damage from every normal hit you take. Damage block items do not stack (highest applies).`;
+    if (k === "sandals") return `+${r2(ITEM_SPD.sandals * ix)} tiles a second move speed.`;
+    if (k === "boots") return `+${r2(ITEM_SPD.boots * ix)} tiles a second move speed. Catch the fleeing, or run from the strong.`;
+    if (k === "buckler") return `Blocks ${r1(ITEM_FLAT.buckler.block * ix)} damage from every normal hit you take. Damage block items do not stack (highest applies).`;
+    if (k === "ringprot") return `Blocks ${r1(ITEM_FLAT.ringprot.block * ix)} damage from every normal hit you take. Damage block items do not stack (highest applies).`;
+    if (k === "fang") return `Heal for ${(FANG_LIFESTEAL * ix * 100).toFixed(1)}% of the health you take from enemies. Spells and poison count too.`;
+    if (k === "shiva") return `Blocks ${r1(ITEM_FLAT.shiva.block * ix)} damage from every normal hit (does not stack with other block items). When 2 or more foes are within 3 tiles: a freezing blast hits them for 140 damage and slows them 40% for 4s.`;
+    return ITEM_DESC_TUNE1[k];
+  }
+  if ((!d || balV5For(d)) && ITEM_DESC_V7[k]) {
+    if (k === "herbs") return `Regenerate ${ITEM_V7.herbs} health every second.`;
+    return ITEM_DESC_V7[k];
+  }
+  if ((!d || itemsV6For(d)) && ITEM_DESC_V6[k]) {
+    if (k === "salve") return `Below half health: heals ${ITEM_V6.salve} health.`;
+    return ITEM_DESC_V6[k];
+  }
   if (k === "antimagic" && (!d || shellV2For(d))) return it.descV2;
   if (!d || itemsV5For(d)) return ITEM_DESC_V5[k] || it.desc; return balV4For(d) && ITEM_DESC_V4[k] ? ITEM_DESC_V4[k] : it.desc; };
