@@ -40,8 +40,14 @@ async function runSavedReplay(dayKey, battle, saved, fast = false) {
   const id = battle.engineId ?? RECOVERED_ENGINES[battle.resultHash];
   if (id == null) {
     // Unpinned battles can only be shown if they reproduce the official result.
-    const res = runBattle(saved.plans, daySeed(dayKey), { ...saved, finalDay: saved.final, fast });
-    return { res, hash: battleHash(res) };
+    const prev = typeof ACTIVE_BALANCE_OVERRIDES === "object" ? { ...ACTIVE_BALANCE_OVERRIDES } : null;
+    if (typeof applyBalanceOverrides === "function") applyBalanceOverrides(saved.balanceOverrides || null);
+    try {
+      const res = runBattle(saved.plans, daySeed(dayKey), { ...saved, finalDay: saved.final, fast });
+      return { res, hash: battleHash(res) };
+    } finally {
+      if (typeof applyBalanceOverrides === "function") applyBalanceOverrides(prev);
+    }
   }
   if (typeof id !== "string" || !/^[a-f0-9]{64}$/.test(id)) throw new Error("Invalid replay engine");
   if (!ENGINE_LOADS.has(id)) {

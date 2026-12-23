@@ -24,9 +24,22 @@ const plain = v => JSON.parse(JSON.stringify(v)); // drops undefined, which the 
 // Capture the engine alongside both ordinary and recovered results. Only the
 // digest is stored with a battle, regardless of how many wars use that engine.
 let engineId;
-function battleRecord(W, day, now, war) {
+async function loadBalanceOverrides(db) {
+  try {
+    const snap = await db.collection("config").doc("balance").get();
+    const ov = snap.exists && snap.data()?.overrides;
+    return (ov && typeof ov === "object" && !Array.isArray(ov) && Object.keys(ov).length) ? ov : null;
+  } catch {
+    return null;
+  }
+}
+function battleRecord(W, day, now, war, balanceOverrides = null) {
   engineId ||= currentEngine().id;
-  return { ...plain(g().get("fightDay")(W, day, now)), war, engineId };
+  const apply = g().get("applyBalanceOverrides");
+  const applied = typeof apply === "function" ? plain(apply(balanceOverrides || null)) : {};
+  const rec = { ...plain(g().get("fightDay")(W, day, now)), war, engineId };
+  if (applied && Object.keys(applied).length && rec.inputs) rec.inputs.balanceOverrides = applied;
+  return rec;
 }
 
 // Everything the battle needs, in the shape the game's own code expects (see js/net/world.js).
@@ -162,7 +175,8 @@ async function resolveDue(db, gameId, { now = Date.now(), maxDays = 8, send = nu
     const humans = early && seats.filter(s => !s.bot);
     if (early && !humans.every(({ uid }) => W.players[uid].plans[day]?.sealed === true)) break;
     // a battle needs two lords; with fewer, the day simply passes
-    const doc = lords >= 2 ? battleRecord(W, day, now, cfg.war || 1) : null;
+    const balOv = lords >= 2 ? await loadBalanceOverrides(db) : null;
+    const doc = lords >= 2 ? battleRecord(W, day, now, cfg.war || 1, balOv) : null;
     const next = addDays(day, 1), after = addDays(day, 2);
     const saved = doc ? await battleSaved(gameRef, day, cfg.war || 1) : false;
     const claimed = await db.runTransaction(async tx => {
@@ -282,7 +296,8 @@ async function fightMissing(db, gameId, { now = Date.now() } = {}) {
     const ref = gameRef.collection("battles").doc(battleId(d, war)); if (await battleSaved(gameRef, d, war)) continue;
     const W = await loadWorld(gameRef, cfg, d), lords = wRoster(W, wWeekOf(W, d)).length;
     if (lords < 2) { why = `Only ${lords} lord${lords === 1 ? "" : "s"} counted for ${d}, and a battle needs two.`; continue; }
-    await ref.create(battleRecord(W, d, now, war)); days.push({ day: d, fought: true, lords });
+    const balOv = await loadBalanceOverrides(db);
+    await ref.create(battleRecord(W, d, now, war, balOv)); days.push({ day: d, fought: true, lords });
   }
   return { days, why };
 }

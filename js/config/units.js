@@ -67,7 +67,7 @@ const unitUpStars = n => (n === 2 ? " ★★" : n === 1 ? " ★" : "");
 // Plans fought from that day are stamped trapV2 and use the stronger damage; older battles replay with the old numbers.
 let TRAPS_V2_FROM = "2026-11-17"; const trapsV2For = d => String(d) >= TRAPS_V2_FROM;
 const TRAP_CAP = 4, TOWER_CAP = 2, TRAP_DMG = { spike: 150, blade: 90, bomb: 100 }, TRAP_DMG_V1 = { spike: 90, blade: 60 };
-const BOMB_R = 1.6, SAND_SECS = 6; // the bomb hits everything this close to whoever sets it off; the sand pit holds a siege engine this long
+let BOMB_R = 1.6, SAND_SECS = 6; // the bomb hits everything this close to whoever sets it off; the sand pit holds a siege engine this long
 const TRAPS = {
   spike: { name: "Spike Pit",  cost: 60, note: `Deals ${TRAP_DMG.spike} damage, ignoring armour, to the first enemy to step in. Fires once each battle.` },
   snare: { name: "Snare",      cost: 40, note: "Holds the first enemy to step in for 3 seconds. No damage. Sets itself again each battle." },

@@ -1222,3 +1222,41 @@ test("regression #32: rollover item reconciliation and Rapier backpack positive 
   assert.equal(out.negStalePack.rapierPack, null);
   assert.deepEqual([...out.negNoOrders.items], ["boots", "herbs"], "stand-in noOrders plan must not wipe player draft items");
 });
+
+test("balance overrides: validation, deterministic battle parity, and clean reset to defaults", () => {
+  const r = sim.run(`(() => {
+    const valOk = validateBalanceOverrides({ "UNITS.footman.hp": 900, "ITEMS.whetstone.cost": 35 });
+    const valBad = validateBalanceOverrides({ "UNKNOWN.key": 1, "UNITS.footman.hp": -5, "BAL.castleHp": "abc" });
+    const L = seatLayout(2, true);
+    const mk = (pid, i) => ({
+      pid, name: pid, color: SEAT_COLORS[i], cls: "warrior", castle: L.castles[i], level: 5,
+      tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+      items: ["whetstone"], stance: "aggressive", prio: PRIORITIES.slice(), rules: [], pacts: [], hostile: [], betray: {},
+      pieces: [{ kind: "champ", r: L.castles[i][0], c: L.castles[i][1] }, { kind: "unit", type: "footman", hp: 1, r: L.castles[i][0], c: L.castles[i][1] }],
+      targets: [pid === "a" ? "b" : "a"], tmode: "list", heading: "near", zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true,
+    });
+    const baseFast = battleHash(runBattle([mk("a", 0), mk("b", 1)], 99, { N: L.N, fast: true, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true }));
+    applyBalanceOverrides({ "UNITS.footman.hp": 1200, "ITEM_ATK.whetstone": 30, "BAL.castleHp": 900 });
+    const descAfter = itemDesc("whetstone");
+    const modFast = battleHash(runBattle([mk("a", 0), mk("b", 1)], 99, { N: L.N, fast: true, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true }));
+    const modFull = battleHash(runBattle([mk("a", 0), mk("b", 1)], 99, { N: L.N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true }));
+    applyBalanceOverrides(null);
+    const resetFast = battleHash(runBattle([mk("a", 0), mk("b", 1)], 99, { N: L.N, fast: true, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true }));
+    return {
+      okCleanKeys: Object.keys(valOk.clean),
+      okErrCount: valOk.errors.length,
+      badErrCount: valBad.errors.length,
+      descAfter,
+      baseFast, modFast, modFull, resetFast,
+      restoredHp: UNITS.footman.hp,
+    };
+  })()`);
+  assert.deepEqual([...r.okCleanKeys], ["UNITS.footman.hp"], "default values are stripped from sparse diff");
+  assert.equal(r.okErrCount, 0);
+  assert.equal(r.badErrCount, 3, "unknown, out-of-range, and non-numeric keys are rejected");
+  assert.ok(r.descAfter.includes("+35"), `whetstone tooltip should dynamically reflect 30 * 1.15 = 35 (got: ${r.descAfter})`);
+  assert.equal(r.modFast, r.modFull, "fast and full runs must match under balance overrides");
+  assert.notEqual(r.modFast, r.baseFast, "balance overrides must take effect in battle");
+  assert.equal(r.resetFast, r.baseFast, "resetting overrides must restore exact baseline hash");
+  assert.equal(r.restoredHp, 380, "Footman HP restored to default");
+});

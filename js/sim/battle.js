@@ -48,17 +48,13 @@ const ITEM_STATS = { whetstone: { atk: .07 }, gauntlets: { atk: .15 }, daedalus:
 // Flat items (plans stamped itemV5, from ITEMS_V5_FROM): the hero's stat items add flat amounts instead of percentages, so they matter most early in the
 // week and less as the hero levels. Lifesteal, crits, dodge, reflect, slows, splash and the area auras stay percentages. Damage-reduction items block a
 // flat amount from every normal hit (like Vanguard). The Iron Standard's aura gives STANDARD_V5 less damage taken.
-const ITEM_FLAT = { whetstone: { atk: ITEM_ATK.whetstone }, gauntlets: { atk: ITEM_ATK.gauntlets }, daedalus: { atk: ITEM_ATK.daedalus }, jerkin: { hp: 100 }, hpring: { hp: 140 }, vanguard: { hp: 260, block: 8.4 }, sandals: { spd: .2 }, boots: { spd: .35 }, buckler: { block: 2.1 }, ringprot: { block: 4.2 }, shiva: { block: 3.5 } };
+// ITEM_FLAT, ITEM_V6, ITEM_V7 live in js/config/items.js so the admin balance editor can override them cleanly.
 const ITEM_REGEN_V5 = { hpring: 10, herbs: 5 }, SALVE_V5 = 300, ELIXIR_V5 = .2, STANDARD_V5 = .18;
-// Items v6 (plans stamped itemV6, battles from ITEMS_V6_FROM): Salve and Ring of Health toned down; Shell, Rune, Will, Fire orb, Crystalys, Pipe and Boots boosted
-// Items v7 (plans stamped balV5): the cheap regeneration items were too strong for their price
-const ITEM_V7 = { herbs: 3, hpringRegen: 5, mender: 5 };
 // Aura items v2 (plans stamped auraV2): no aura effect is stronger than AURA_V2.cap, so the Pipe of Insight drops to 30%; a unit takes at most one Mender's Charm heal a pulse
 const AURA_V2 = { cap: .3 };
 // Home healing: a hero within HOME_HEAL_R tiles of its own castle that has been stationary and neither attacking nor being attacked for HOME_HEAL_WAIT seconds
 // slowly regenerates HOME_HEAL of its health a second. Any movement, attack, or incoming hit stops it and restarts the wait.
 const HOME_HEAL_R = 2.5, HOME_HEAL_WAIT = 2, HOME_HEAL = .06;
-const ITEM_V6 = { salve: 220, hpringHp: 120, hpringRegen: 8, bootsSpd: .42, shellDur: 7.5, runeCd: 45, runeLow: .3, runeChannel: 1.5, will: .25, fireSplash: .5, fireR: 1.5, crys: [.25, 1.8], pipe: .6, pipeR: 4 };
 const AGGRO_R = 4, RECALL_R = 6, RETREAT_END_V2 = .5, METEOR_CASTLE = 700, HIT_WINDOW = 2.5, BACK_AT = .6;
 const fairTie = (seed, a, b) => hash(seed, botSeed(String(a)) * 7919 + botSeed(String(b)), 17);
 // alliances v2 (plans stamped allyV2): winning allies share the top places by castle health left. Lone wolf: while exactly one lord still

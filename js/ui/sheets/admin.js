@@ -54,6 +54,9 @@ function adminCanClose() {
   if (sheet?.type !== "admin" || !adminAllowed()) return true;
   if (sheet.saving) { toast("Saving. Please wait."); return false; }
   const discard = !sheet.draft || JSON.stringify(sheet.draft) === sheet.original || window.confirm("Discard your unsaved announcement changes?");
+  if (sheet.tab === "balance" && typeof admBalDirtyCount === "function" && admBalDirtyCount() > 0) {
+    return window.confirm("Discard your unsaved balance changes?");
+  }
   if (discard && document.activeElement?.dataset?.admInput) document.activeElement.blur();
   return discard;
 }
@@ -70,7 +73,9 @@ function adminBack() {
   return true;
 }
 function adminList(tab) {
-  if (!adminAllowed() || !["wars", "notifs"].includes(tab)) return;
+  if (!adminAllowed()) return;
+  if (tab === "balance") { admBalOpen(); return; }
+  if (!["wars", "notifs"].includes(tab)) return;
   adminOpen({ tab, options: {} });
   adminLoad();
 }
@@ -410,7 +415,9 @@ function adminSheet() {
   if (!adminAllowed()) return admFrame("Admin", "Account changed", home);
   if (!sheet.tab) return admFrame("Admin", "Site administration · All groups", `<div class="way-list">
     ${menuLink("Wars", "admtab", "wars")}
-    ${menuLink("Announcements", "admtab", "notifs")}</div>` + home);
+    ${menuLink("Announcements", "admtab", "notifs")}
+    ${menuLink("Balance & Stats", "admtab", "balance")}</div>` + home);
+  if (sheet.tab === "balance") return admBalanceSheet();
   if (sheet.tab === "editor") return admEditor();
   if (sheet.tab === "notice") return admNoticeReview();
   if (sheet.tab === "confirmWar") return admWarConfirmation();

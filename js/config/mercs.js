@@ -1,5 +1,5 @@
 // Mercenary camp: groups of sell-swords that serve the highest proxy bidder for one battle, then rest for 2 days
-const MERC_DAY = 4, MERC_COOL = 2, MERC_BID_STEP = 25;
+let MERC_DAY = 4, MERC_COOL = 2, MERC_BID_STEP = 25;
 const MERCS = {
   troll:   { name: "Troll Warlord", min: 70, units: ["trollw"], note: "One huge brute that heals itself as it fights." },
   orcs:    { name: "Orc Berserkers", min: 65, units: ["orc", "orc", "orc", "orc"], note: "Four fast, hard-hitting melee raiders." },

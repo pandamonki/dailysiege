@@ -6,6 +6,7 @@ rules_version = '2';
 // or your private state, and nobody can change orders once the day's lock has passed.
 //
 //   config/app                               site ownership metadata
+//   config/balance                           live balance overrides (server writes, public get)
 //   users/{uid}                              a signed-in person's own settings
 //   invites/{code}                           invite code -> game (knowing the code is the invitation)
 //   games/{g}                                public game settings; the clock fields are server-owned
@@ -56,6 +57,12 @@ service cloud.firestore {
         && request.resource.data.owner == me()
         && request.resource.data.keys().hasOnly(['owner', 'hosts', 'createdAt'])
         && request.resource.data.hosts is list && request.resource.data.hosts.size() <= 20;
+    }
+
+    // Live balance overrides, written only by the server (Admin SDK).
+    match /config/balance {
+      allow get: if true;
+      allow list, write: if false;
     }
 
     match /users/{uid} {

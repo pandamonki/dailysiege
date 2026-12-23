@@ -1,0 +1,271 @@
+// Deterministic live balance override registry.
+// Pure data & getters/setters only: no DOM, Date, Math.random, or non-deterministic Math.*.
+// Captures baseline defaults at script load so applyBalanceOverrides(null) always restores exact defaults.
+
+const BALANCE_FIELDS = [];
+const BALANCE_FIELD_MAP = {};
+let ACTIVE_BALANCE_OVERRIDES = {};
+
+(function buildBalanceSchema() {
+  const add = (key, cat, group, groupLabel, label, min, max, step, get, set, meta) => {
+    const f = { key, cat, group, groupLabel, label, min, max, step, get, set, def: get(), ...(meta || {}) };
+    BALANCE_FIELDS.push(f);
+    BALANCE_FIELD_MAP[key] = f;
+  };
+  const prop = (obj, k) => [() => obj[k], v => { obj[k] = v; }];
+
+  // ---- 1. Units & Towers ----
+  Object.keys(UNITS).forEach(k => {
+    const u = UNITS[k];
+    if (u.merc) return;
+    const sim = UNIT_SIM[k] || {};
+    const grp = "unit_" + k, lbl = u.name || k;
+    const isTower = !!u.tower;
+    if (!isTower || k === "tower") {
+      add(`UNITS.${k}.cost`, "units", grp, lbl, "Cost (gold)", 0, 5000, 10, ...prop(u, "cost"));
+    }
+    add(`UNITS.${k}.hp`, "units", grp, lbl, "Health", 10, 20000, 10, ...prop(u, "hp"));
+    add(`UNITS.${k}.atk`, "units", grp, lbl, "Attack", 0, 5000, 1, ...prop(u, "atk"));
+    if (sim.range != null) add(`UNIT_SIM.${k}.range`, "units", grp, lbl, "Range (tiles)", 0.5, 10, 0.1, ...prop(sim, "range"));
+    if (sim.as != null) add(`UNIT_SIM.${k}.as`, "units", grp, lbl, "Attack interval (s)", 0.2, 10, 0.05, ...prop(sim, "as"));
+    if (!isTower && sim.spd != null) add(`UNIT_SIM.${k}.spd`, "units", grp, lbl, "Move speed", 0, 6, 0.05, ...prop(sim, "spd"));
+    if (sim.armor != null) add(`UNIT_SIM.${k}.armor`, "units", grp, lbl, "Armour (0-0.9)", 0, 0.9, 0.05, ...prop(sim, "armor"));
+    if (sim.heal != null) add(`UNIT_SIM.${k}.heal`, "units", grp, lbl, "Heal per pulse", 0, 500, 5, ...prop(sim, "heal"));
+    if (sim.splash != null) add(`UNIT_SIM.${k}.splash`, "units", grp, lbl, "Splash ratio", 0, 2, 0.05, ...prop(sim, "splash"));
+    if (sim.vsEngine != null) add(`UNIT_SIM.${k}.vsEngine`, "units", grp, lbl, "Siege engine multiplier", 1, 10, 0.5, ...prop(sim, "vsEngine"));
+    if (!isTower && UNIT_TIER[k] != null) {
+      add(`UNIT_TIER.${k}`, "units", grp, lbl, "Castle tier unlock", 1, 3, 1, () => UNIT_TIER[k], v => { UNIT_TIER[k] = Math.round(v); });
+    }
+    const up = UNIT_UPGRADES[k];
+    if (up) {
+      add(`UNIT_UPGRADES.${k}.t1.cost`, "units", grp, lbl, `T1 ${up.t1.name} cost`, 0, 5000, 10, ...prop(up.t1, "cost"));
+      add(`UNIT_UPGRADES.${k}.t1.tier`, "units", grp, lbl, `T1 ${up.t1.name} tier`, 1, 3, 1, () => up.t1.tier, v => { up.t1.tier = Math.round(v); });
+      add(`UNIT_UPGRADES.${k}.t2.cost`, "units", grp, lbl, `T2 ${up.t2.name} cost`, 0, 5000, 10, ...prop(up.t2, "cost"));
+      add(`UNIT_UPGRADES.${k}.t2.tier`, "units", grp, lbl, `T2 ${up.t2.name} tier`, 1, 3, 1, () => up.t2.tier, v => { up.t2.tier = Math.round(v); });
+    }
+  });
+  add("TOWER_UP.tower.cost", "units", "unit_tower", "Archer Tower Lv1", "Upgrade to Lv2 cost", 0, 5000, 10, ...prop(TOWER_UP.tower, "cost"));
+  add("TOWER_UP.tower2.cost", "units", "unit_tower2", "Archer Tower Lv2", "Upgrade to Lv3 cost", 0, 5000, 10, ...prop(TOWER_UP.tower2, "cost"));
+
+  // ---- 2. Heroes & Skill Trees ----
+  add("HERO.HP_STEP_V4", "heroes", "hero_global", "Hero Levelling", "HP growth / level", 0, 0.5, 0.01, () => HP_STEP_V4, v => { HP_STEP_V4 = v; });
+  add("HERO.ATK_STEP_V4", "heroes", "hero_global", "Hero Levelling", "ATK growth / level", 0, 0.5, 0.01, () => ATK_STEP_V4, v => { ATK_STEP_V4 = v; });
+  add("HERO.MAX_HERO_LVL_V4", "heroes", "hero_global", "Hero Levelling", "Max hero level", 5, 50, 1, () => MAX_HERO_LVL_V4, v => { MAX_HERO_LVL_V4 = Math.round(v); });
+  add("HERO.TREE_ULT_LVL", "heroes", "hero_global", "Hero Levelling", "Ultimate unlock level", 1, 30, 1, () => TREE_ULT_LVL, v => { TREE_ULT_LVL = Math.round(v); });
+
+  Object.keys(CHAMP_V3).forEach(cls => {
+    const cName = (CLASSES[cls] && CLASSES[cls].name) || cls;
+    const grp = "hero_" + cls;
+    const stat = (k, label, min, max, step) => {
+      const get = () => (CHAMP_V5[cls] && CHAMP_V5[cls][k] != null ? CHAMP_V5[cls][k] : CHAMP_V3[cls][k]);
+      const set = v => { CHAMP_V3[cls][k] = v; if (CHAMP_V5[cls] && CHAMP_V5[cls][k] != null) CHAMP_V5[cls][k] = v; };
+      add(`CHAMP.${cls}.${k}`, "heroes", grp, cName + " (Base Stats)", label, min, max, step, get, set, { cls });
+    };
+    stat("hp", "Base Health", 100, 5000, 10);
+    stat("atk", "Base Attack", 5, 500, 1);
+    stat("armor", "Armour (0-0.9)", 0, 0.9, 0.02);
+    stat("mres", "Magic Resist (0-0.9)", 0, 0.9, 0.02);
+    stat("range", "Range (tiles)", 0.5, 6, 0.1);
+    stat("as", "Attack interval (s)", 0.2, 5, 0.05);
+    stat("spd", "Move speed", 0.5, 5, 0.05);
+
+    const addNodeFields = (node, bi, ni, branchLabel) => {
+      const arr = node.w5 || node.w || node.v || [];
+      const nGrp = `tree_${cls}_${bi}`;
+      if (node.cd > 0) {
+        add(`TREE.${cls}.${bi}.${ni}.cd`, "heroes", nGrp, `${cName} · ${branchLabel}`, `${node.name} — Cooldown (s)`, 1, 120, 0.5, ...prop(node, "cd"), { cls, bi, ni, nodeName: node.name });
+      }
+      arr.forEach((vals, vi) => {
+        if (!Array.isArray(vals)) return;
+        vals.forEach((_, ri) => {
+          const get = () => (node.w5 || node.w || node.v)[vi][ri];
+          const set = v => {
+            if (node.w5 && node.w5[vi]) node.w5[vi][ri] = v;
+            else if (node.w && node.w[vi]) node.w[vi][ri] = v;
+            else if (node.v && node.v[vi]) node.v[vi][ri] = v;
+          };
+          const vTag = arr.length > 1 ? ` Val ${vi + 1}` : "";
+          add(`TREE.${cls}.${bi}.${ni}.v${vi}.r${ri}`, "heroes", nGrp, `${cName} · ${branchLabel}`, `${node.name}${vTag} R${ri + 1}`, 0, 2000, 0.5, get, set, { cls, bi, ni, vi, ri, nodeName: node.name });
+        });
+      });
+    };
+    if (BASE_NODE[cls]) addNodeFields(BASE_NODE[cls], BASE_BI, 0, "Base Skill");
+    (TREES[cls] || []).forEach((tr, bi) => tr.nodes.forEach((n, ni) => addNodeFields(n, bi, ni, tr.name)));
+  });
+
+  // ---- 3. Items, Gear & Defences ----
+  ITEM_MULT.forEach((_, i) => {
+    add(`ITEM_MULT.${i}`, "items", "item_global", "Shop Price Multipliers", `Tier ${i + 1} price mult`, 0.2, 5, 0.1, () => ITEM_MULT[i], v => { ITEM_MULT[i] = v; });
+  });
+  add("ITEM.FANG_LIFESTEAL", "items", "item_fang", "Vampiric Fang", "Base lifesteal (before 1.15x)", 0, 1, 0.01, () => FANG_LIFESTEAL, v => { FANG_LIFESTEAL = v; });
+
+  Object.keys(ITEMS).forEach(k => {
+    const it = ITEMS[k], grp = "item_" + k, lbl = it.name || k;
+    add(`ITEMS.${k}.cost`, "items", grp, lbl, "Base cost (gold)", 0, 5000, 5, ...prop(it, "cost"));
+    add(`ITEMS.${k}.tier`, "items", grp, lbl, "Shop tier", 1, 3, 1, () => it.tier, v => { it.tier = Math.round(v); });
+    if (it.cd != null) add(`ITEMS.${k}.cd`, "items", grp, lbl, "Cooldown (s)", 1, 180, 1, ...prop(it, "cd"));
+    if (ITEM_ATK[k] != null) add(`ITEM_ATK.${k}`, "items", grp, lbl, "Flat attack (before 1.15x)", 0, 500, 1, ...prop(ITEM_ATK, k));
+    if (ITEM_HP[k] != null) add(`ITEM_HP.${k}`, "items", grp, lbl, "Flat health (before 1.15x)", 0, 2000, 5, ...prop(ITEM_HP, k));
+    if (ITEM_SPD[k] != null) add(`ITEM_SPD.${k}`, "items", grp, lbl, "Flat speed (before 1.15x)", 0, 3, 0.02, ...prop(ITEM_SPD, k));
+    if (ITEM_FLAT[k] && ITEM_FLAT[k].block != null) add(`ITEM_FLAT.${k}.block`, "items", grp, lbl, "Damage block (before 1.15x)", 0, 100, 0.5, ...prop(ITEM_FLAT[k], "block"));
+  });
+  add("ITEM_V6.salve", "items", "item_salve", "Healing Salve", "Heal amount", 10, 2000, 10, ...prop(ITEM_V6, "salve"));
+  add("ITEM_V6.shellDur", "items", "item_antimagic", "Anti-Magic Shell", "Duration (s)", 1, 30, 0.5, ...prop(ITEM_V6, "shellDur"));
+  add("ITEM_V6.runeCd", "items", "item_scroll", "Rune of Homecoming", "Cooldown (s)", 5, 180, 1, ...prop(ITEM_V6, "runeCd"));
+  add("ITEM_V6.runeLow", "items", "item_scroll", "Rune of Homecoming", "Low HP trigger ratio", 0.05, 0.9, 0.05, ...prop(ITEM_V6, "runeLow"));
+  add("ITEM_V6.fireSplash", "items", "item_fireorb", "Orb of Fire", "Splash ratio", 0, 2, 0.05, ...prop(ITEM_V6, "fireSplash"));
+  add("ITEM_V6.fireR", "items", "item_fireorb", "Orb of Fire", "Splash radius (tiles)", 0.5, 5, 0.1, ...prop(ITEM_V6, "fireR"));
+  add("ITEM_V7.herbs", "items", "item_herbs", "Mending Herbs", "HP regen / sec", 0, 100, 0.5, ...prop(ITEM_V7, "herbs"));
+  add("ITEM_V7.hpringRegen", "items", "item_hpring", "Ring of Health", "HP regen / sec", 0, 100, 0.5, ...prop(ITEM_V7, "hpringRegen"));
+  add("ITEM_V7.mender", "items", "item_mender", "Mender's Charm", "Aura heal / sec", 0, 100, 0.5, ...prop(ITEM_V7, "mender"));
+
+  Object.keys(GEAR).forEach(slot => {
+    GEAR[slot].forEach((g, i) => {
+      add(`GEAR.${slot}.${i}.cost`, "items", "gear_upgrades", "Army & Hero Gear Costs", `${g.name} (T${i + 1}) cost`, 0, 5000, 10, ...prop(g, "cost"));
+    });
+  });
+  Object.keys(DEFENCES).forEach(slot => {
+    DEFENCES[slot].forEach((d, i) => {
+      add(`DEFENCES.${slot}.${i}.cost`, "items", "castle_defences", "Castle Defence Costs", `${d.name} (T${i + 1}) cost`, 0, 5000, 10, ...prop(d, "cost"));
+    });
+  });
+  Object.keys(TRAPS).forEach(k => {
+    if (k === "tower") return;
+    add(`TRAPS.${k}.cost`, "items", "traps", "Traps", `${TRAPS[k].name} cost`, 0, 2000, 5, ...prop(TRAPS[k], "cost"));
+  });
+  Object.keys(TRAP_DMG).forEach(k => {
+    add(`TRAP_DMG.${k}`, "items", "traps", "Traps", `${TRAPS[k].name} damage`, 0, 2000, 5, ...prop(TRAP_DMG, k));
+  });
+  add("TRAP.BOMB_R", "items", "traps", "Traps", "Bomb Trap radius (tiles)", 0.5, 5, 0.1, () => BOMB_R, v => { BOMB_R = v; });
+  add("TRAP.SAND_SECS", "items", "traps", "Traps", "Sand Pit hold duration (s)", 1, 20, 0.5, () => SAND_SECS, v => { SAND_SECS = v; });
+
+  // ---- 4. Mercenaries ----
+  add("MERC.MERC_DAY", "mercs", "merc_global", "Mercenary Camp Rules", "Camp opens on day", 1, 7, 1, () => MERC_DAY, v => { MERC_DAY = Math.round(v); });
+  add("MERC.MERC_COOL", "mercs", "merc_global", "Mercenary Camp Rules", "Rest cooldown (days)", 0, 7, 1, () => MERC_COOL, v => { MERC_COOL = Math.round(v); });
+  add("MERC.MERC_BID_STEP", "mercs", "merc_global", "Mercenary Camp Rules", "Min bid step (gold)", 5, 500, 5, () => MERC_BID_STEP, v => { MERC_BID_STEP = Math.round(v); });
+  Object.keys(MERCS).forEach(id => {
+    add(`MERCS.${id}.min`, "mercs", "merc_bids", "Minimum Bids", `${MERCS[id].name} min bid`, 0, 2000, 5, ...prop(MERCS[id], "min"));
+  });
+  ["trollw", "orc", "centaur", "delf", "ogre2", "necro2", "skel2"].forEach(k => {
+    const entry = MERC_UNITS[k];
+    if (!entry) return;
+    const [u, sim] = entry, grp = "merc_" + k, lbl = u.name;
+    add(`MERC_UNITS.${k}.hp`, "mercs", grp, lbl, "Health", 10, 10000, 10, ...prop(u, "hp"));
+    add(`MERC_UNITS.${k}.atk`, "mercs", grp, lbl, "Attack", 0, 2000, 1, ...prop(u, "atk"));
+    add(`MERC_UNITS.${k}.range`, "mercs", grp, lbl, "Range (tiles)", 0.5, 8, 0.1, ...prop(sim, "range"));
+    add(`MERC_UNITS.${k}.as`, "mercs", grp, lbl, "Attack interval (s)", 0.2, 6, 0.05, ...prop(sim, "as"));
+    add(`MERC_UNITS.${k}.spd`, "mercs", grp, lbl, "Move speed", 0.2, 6, 0.05, ...prop(sim, "spd"));
+    add(`MERC_UNITS.${k}.armor`, "mercs", grp, lbl, "Armour (0-0.9)", 0, 0.9, 0.05, ...prop(sim, "armor"));
+    if (sim.regen != null) add(`MERC_UNITS.${k}.regen`, "mercs", grp, lbl, "HP regen / sec", 0, 200, 1, ...prop(sim, "regen"));
+    if (sim.lifesteal != null) add(`MERC_UNITS.${k}.lifesteal`, "mercs", grp, lbl, "Lifesteal (0-1)", 0, 1, 0.05, ...prop(sim, "lifesteal"));
+  });
+
+  // ---- 5. Economy, Castle & Combat ----
+  add("ECON.START_GOLD", "economy", "econ_gold", "Gold & Income", "Day 1 starting gold", 0, 5000, 10, () => START_GOLD, v => { START_GOLD = Math.round(v); });
+  add("ECON.BASE_INCOME", "economy", "econ_gold", "Gold & Income", "Base daily pay", 0, 2000, 10, () => BASE_INCOME, v => { BASE_INCOME = Math.round(v); });
+  add("ECON.INCOME_RAMP", "economy", "econ_gold", "Gold & Income", "Daily income ramp", 0, 500, 5, () => INCOME_RAMP, v => { INCOME_RAMP = Math.round(v); });
+  WAVE_UNLOCK_COSTS.forEach((_, i) => {
+    add(`WAVE_UNLOCK_COSTS.${i}`, "economy", "econ_gold", "Gold & Income", `Wave ${i + 1} unlock cost`, 0, 2000, 10, () => WAVE_UNLOCK_COSTS[i], v => { WAVE_UNLOCK_COSTS[i] = Math.round(v); });
+  });
+  add("ECON.CAPTAIN_HP_MUL", "economy", "econ_gold", "Gold & Income", "Captain HP multiplier", 1, 3, 0.05, () => CAPTAIN_HP_MUL, v => { CAPTAIN_HP_MUL = v; });
+  add("ECON.CAPTAIN_ATK_MUL", "economy", "econ_gold", "Gold & Income", "Captain ATK multiplier", 1, 3, 0.05, () => CAPTAIN_ATK_MUL, v => { CAPTAIN_ATK_MUL = v; });
+
+  CASTLE_TIERS.forEach((ct, i) => {
+    if (i > 0) add(`CASTLE_TIERS.${i}.cost`, "economy", "econ_castle", "Castles & Walls", `${ct.name} upgrade cost`, 0, 5000, 10, ...prop(ct, "cost"));
+    add(`CASTLE_TIERS.${i}.hp`, "economy", "econ_castle", "Castles & Walls", `${ct.name} HP multiplier`, 0.5, 5, 0.05, ...prop(ct, "hp"));
+    if (i > 0) add(`CASTLE_INCOME.${i}`, "economy", "econ_castle", "Castles & Walls", `${ct.name} bonus gold / day`, 0, 2000, 10, () => CASTLE_INCOME[i], v => { CASTLE_INCOME[i] = Math.round(v); });
+  });
+  add("ECON.WALL_COST", "economy", "econ_castle", "Castles & Walls", "Wall segment cost", 0, 500, 5, () => WALL_COST, v => { WALL_COST = Math.round(v); });
+  WALL_TIERS.forEach((wt, i) => {
+    add(`WALL_TIERS.${i}.hp`, "economy", "econ_castle", "Castles & Walls", `${wt.name} HP`, 10, 5000, 10, ...prop(wt, "hp"));
+  });
+
+  add("BAL.castleHp", "economy", "econ_combat", "Global Combat & Militia", "Base castle HP", 100, 5000, 25, ...prop(BAL, "castleHp"));
+  add("BAL.castleAtk", "economy", "econ_combat", "Global Combat & Militia", "Base castle attack", 5, 500, 5, ...prop(BAL, "castleAtk"));
+  add("BAL.castleRange", "economy", "econ_combat", "Global Combat & Militia", "Castle range (tiles)", 1, 10, 0.1, ...prop(BAL, "castleRange"));
+  add("BAL.castleRangeBallista", "economy", "econ_combat", "Global Combat & Militia", "Ballista range (tiles)", 1, 12, 0.1, ...prop(BAL, "castleRangeBallista"));
+  add("BAL.move", "economy", "econ_combat", "Global Combat & Militia", "Global move speed mult", 0.2, 3, 0.05, ...prop(BAL, "move"));
+  add("BAL.swing", "economy", "econ_combat", "Global Combat & Militia", "Global swing interval mult", 0.2, 3, 0.05, ...prop(BAL, "swing"));
+  add("BAL.cd", "economy", "econ_combat", "Global Combat & Militia", "Global cooldown mult", 0.2, 3, 0.05, ...prop(BAL, "cd"));
+  add("MILITIA.first", "economy", "econ_combat", "Global Combat & Militia", "Militia first wave (s)", 5, 180, 5, ...prop(MILITIA, "first"));
+  add("MILITIA.every", "economy", "econ_combat", "Global Combat & Militia", "Militia wave interval (s)", 5, 180, 5, ...prop(MILITIA, "every"));
+  add("MILITIA.count", "economy", "econ_combat", "Global Combat & Militia", "Militia per wave", 0, 10, 1, () => MILITIA.count, v => { MILITIA.count = Math.round(v); });
+  add("MILITIA.hp", "economy", "econ_combat", "Global Combat & Militia", "Militia HP", 10, 2000, 10, ...prop(MILITIA, "hp"));
+  add("MILITIA.atk", "economy", "econ_combat", "Global Combat & Militia", "Militia attack", 1, 200, 1, ...prop(MILITIA, "atk"));
+
+  add("BOUNTY.base", "economy", "econ_bounty", "Leaderboard Bounties", "Bounty base gold", 0, 1000, 5, ...prop(BOUNTY, "base"));
+  add("BOUNTY.perLvl", "economy", "econ_bounty", "Leaderboard Bounties", "Bounty per hero level", 0, 200, 1, ...prop(BOUNTY, "perLvl"));
+  BOUNTY.rank.forEach((_, i) => {
+    add(`BOUNTY.rank.${i}`, "economy", "econ_bounty", "Leaderboard Bounties", `Rank #${i + 1} bonus`, 0, 1000, 5, () => BOUNTY.rank[i], v => { BOUNTY.rank[i] = Math.round(v); });
+  });
+
+  Object.keys(TYPE_TABLE).forEach(atkType => {
+    if (atkType === "pure") return;
+    const row = TYPE_TABLE[atkType];
+    const tName = (ATK_TYPES[atkType] && ATK_TYPES[atkType].name) || atkType;
+    Object.keys(row).forEach(arm => {
+      add(`TYPE_TABLE.${atkType}.${arm}`, "economy", "econ_types", "Damage Type Matchups", `${tName} vs ${ARMOUR_TYPES[arm] || arm}`, 0.1, 3, 0.05, ...prop(row, arm));
+    });
+  });
+})();
+
+function syncDerivedBalance() {
+  // Keep ITEM_FLAT & ITEM_V6 in sync with ITEM_ATK / ITEM_HP / ITEM_SPD
+  ITEM_FLAT.whetstone.atk = ITEM_ATK.whetstone;
+  ITEM_FLAT.gauntlets.atk = ITEM_ATK.gauntlets;
+  ITEM_FLAT.daedalus.atk = ITEM_ATK.daedalus;
+  ITEM_FLAT.jerkin.hp = ITEM_HP.jerkin;
+  ITEM_FLAT.vanguard.hp = ITEM_HP.vanguard;
+  ITEM_V6.hpringHp = ITEM_HP.hpring;
+  ITEM_FLAT.sandals.spd = ITEM_SPD.sandals;
+  ITEM_V6.bootsSpd = ITEM_SPD.boots;
+  // Keep MERC_UNITS mirrored into UNITS / UNIT_SIM
+  Object.entries(MERC_UNITS).forEach(([k, [u, s]]) => {
+    if (UNITS[k]) { UNITS[k].hp = u.hp; UNITS[k].atk = u.atk; }
+    if (UNIT_SIM[k]) Object.assign(UNIT_SIM[k], s);
+  });
+  // Keep trap notes reflecting live damage/radius/duration
+  TRAPS.spike.note = `Deals ${TRAP_DMG.spike} damage, ignoring armour, to the first enemy to step in. Fires once each battle.`;
+  TRAPS.blade.note = `Fires a volley of blades across the lane at anyone who steps on it, dealing ${TRAP_DMG.blade} damage, ignoring armour, to each enemy in it. Fires once each battle.`;
+  TRAPS.bomb.note = `Explodes when an enemy steps on it, dealing ${TRAP_DMG.bomb} damage, ignoring armour, to every enemy within ${BOMB_R} tiles. Best against clumps. Fires once each battle.`;
+  TRAPS.sand.note = `Only siege engines sink into it: a ram, catapult or powder cart is stuck for ${SAND_SECS} seconds. Soldiers walk over it. Sets itself again each battle.`;
+}
+
+function validateBalanceOverrides(raw) {
+  const clean = {}, errors = [];
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { clean, errors };
+  const keys = Object.keys(raw).sort();
+  for (const k of keys) {
+    const f = BALANCE_FIELD_MAP[k];
+    if (!f) { errors.push(`Unknown field: ${k}`); continue; }
+    const v = Number(raw[k]);
+    if (!Number.isFinite(v)) { errors.push(`${f.label}: not a number`); continue; }
+    if (v < f.min || v > f.max) { errors.push(`${f.label}: must be between ${f.min} and ${f.max}`); continue; }
+    const norm = Math.round(v * 10000) / 10000;
+    if (norm !== Math.round(f.def * 10000) / 10000) clean[k] = norm;
+  }
+  return { clean, errors };
+}
+
+function applyBalanceOverrides(overrides) {
+  for (let i = 0; i < BALANCE_FIELDS.length; i++) {
+    const f = BALANCE_FIELDS[i];
+    f.set(f.def);
+  }
+  const applied = {};
+  if (overrides && typeof overrides === "object" && !Array.isArray(overrides)) {
+    const keys = Object.keys(overrides).sort();
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i], f = BALANCE_FIELD_MAP[k];
+      if (!f) continue;
+      const v = Number(overrides[k]);
+      if (!Number.isFinite(v) || v < f.min || v > f.max) continue;
+      f.set(v);
+      const actual = f.get();
+      if (Math.round(actual * 10000) / 10000 !== Math.round(f.def * 10000) / 10000) applied[k] = actual;
+    }
+  }
+  syncDerivedBalance();
+  ACTIVE_BALANCE_OVERRIDES = applied;
+  return applied;
+}
