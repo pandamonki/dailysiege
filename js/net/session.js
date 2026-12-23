@@ -142,6 +142,12 @@ function rollover() {
   // already includes prior payouts. A player who never sealed keeps the draft.
   const prior = standingStart();
   if (prior) restorePlan(prior);
+  // Reconcile items with the orders that actually fought S.day so a stale sealed
+  // snapshot can never resurrect a Rapier or sold item across rollover.
+  const foughtPlan = LIVE.battles[S.day]?.inputs?.plans?.find(p => p.pid === LIVE.uid);
+  if (foughtPlan && !foughtPlan.noOrders && Array.isArray(foughtPlan.items)) {
+    applyBattleInventory(S, rapierInventory(foughtPlan.items, foughtPlan.items.includes("rapier"), foughtPlan.rapierPack));
+  }
   S.sealedStart = null;
   const g0 = S.gold;
   payDays(ck);

@@ -1130,3 +1130,95 @@ test("late-week 1.5x points banner shows on Battle Report and Daily Noticeboard 
   assert.ok(!out.rep4.includes("points day"), "Day 4 battle report must not show 1.5x points banner");
   assert.ok(out.rep5.includes("1.5× points day"), "Day 5 battle report must show 1.5x points banner");
 });
+
+test("regression #32: rollover item reconciliation and Rapier backpack positive & negative scenarios", () => {
+  const game = loadSim({ extraFiles: [...WORLD_FILES, "js/core/state.js"] });
+  game.run('const document = { addEventListener() {} }, window = { addEventListener() {} };');
+  game.run(fs.readFileSync(ROOT + "/js/net/roster.js", "utf8"));
+  game.run(fs.readFileSync(ROOT + "/js/net/session.js", "utf8"));
+  const out = game.run(`(() => {
+    const D1 = "2026-12-21", D2 = "2026-12-22", D3 = "2026-12-23";
+    gameMode = "friends"; LIVE_S = null; DAY = 5; globalThis.PAGE_T0 = 0; globalThis.pickReset = () => {};
+    const runRollover = ({ curItems, curPack, staleItems, stalePack, foughtItems, foughtPack, noOrders, rapiers }) => {
+      LIVE = {
+        uid: "a",
+        config: { war: 1, tz: "UTC", lockHour: 20, startDate: D1, planDay: D3, clockWar: 1 },
+        players: {
+          a: { fromWeek: D1, joinedAt: 1, state: { cls: "warrior" }, plans: {} },
+          b: { fromWeek: D1, joinedAt: 2, state: { cls: "mage" }, plans: {} },
+        },
+        battles: {
+          [D2]: {
+            week: D1, day: 2, at: 100,
+            inputs: { plans: [
+              { pid: "a", items: foughtItems, ...(foughtPack ? { rapierPack: foughtPack } : {}), ...(noOrders ? { noOrders: true } : {}), castleTier: 1 },
+              { pid: "b", items: [], castleTier: 1 },
+            ] },
+            results: [{ pid: "a", place: 1, points: 10 }, { pid: "b", place: 2, points: 5 }],
+            rapiers: rapiers || [], gold: { a: 100, b: 50 }, gain: { a: 2, b: 1 }, xp: { a: 0, b: 0 },
+          },
+        },
+        diplomacy: [],
+        db: { serverBattles: true },
+      };
+      const ck = { week: D1, planDay: D3, dayNo: 3, minsToLock: 60 };
+      liveClock = () => ck;
+      S = freshLiveState({ week: D1, planDay: D2, dayNo: 2 });
+      S.day = D2; S.paid = { [D1]: 2 };
+      S.items = curItems.slice();
+      if (curPack) S.rapierPack = curPack;
+      if (staleItems) {
+        S.sealedStart = { ...planSnapshot(S), _tag: D2, items: staleItems.slice() };
+        if (stalePack) S.sealedStart.rapierPack = stalePack;
+        else delete S.sealedStart.rapierPack;
+      }
+      rollover();
+      return { items: S.items.slice(), rapierPack: S.rapierPack || null };
+    };
+
+    const six = ["vanguard", "daedalus", "evasion", "fang", "standard", "banner"];
+    // POSITIVE 1: Six-slotted hero receives a Rapier in battle -> cheapest item (evasion) moves to stash
+    const posPickup = runRollover({ curItems: six, foughtItems: six, rapiers: [{ from: "b", to: "a" }] });
+    // POSITIVE 2: Hero with Rapier + stashed evasion loses Rapier in battle -> evasion re-equips and stash clears
+    const posDrop = runRollover({ curItems: posPickup.items, curPack: posPickup.rapierPack, foughtItems: posPickup.items, foughtPack: posPickup.rapierPack, rapiers: [{ from: "a", to: "center" }] });
+    // POSITIVE 3: Hero who fought with Rapier + stash and did not lose it keeps both across rollover
+    const posKeep = runRollover({ curItems: posPickup.items, curPack: posPickup.rapierPack, foughtItems: posPickup.items, foughtPack: posPickup.rapierPack, rapiers: [] });
+
+    // NEGATIVE 1: Stale sealedStart with removed Rapier and sold item cannot resurrect either
+    const negStaleRapier = runRollover({
+      curItems: ["vanguard", "daedalus", "evasion", "fang", "standard"],
+      staleItems: ["vanguard", "daedalus", "evasion", "rapier", "fang", "boots"],
+      foughtItems: ["vanguard", "daedalus", "evasion", "fang", "standard"],
+      rapiers: [],
+    });
+    // NEGATIVE 2: Stale sealedStart with Rapier + stale backpack cannot resurrect backpack either
+    const negStalePack = runRollover({
+      curItems: ["vanguard", "daedalus", "evasion", "fang", "standard"],
+      staleItems: posPickup.items,
+      stalePack: posPickup.rapierPack,
+      foughtItems: ["vanguard", "daedalus", "evasion", "fang", "standard"],
+      rapiers: [],
+    });
+    // NEGATIVE 3: Stand-in (noOrders) fought plan must not overwrite the player's own draft items
+    const negNoOrders = runRollover({
+      curItems: ["boots", "herbs"],
+      foughtItems: [],
+      noOrders: true,
+      rapiers: [],
+    });
+
+    return { posPickup, posDrop, posKeep, negStaleRapier, negStalePack, negNoOrders };
+  })()`);
+
+  assert.equal(out.posPickup.items.includes("rapier"), true, "six-slotted pickup equips Rapier");
+  assert.equal(out.posPickup.rapierPack, "evasion", "cheapest item moves to backpack stash");
+  assert.deepEqual([...out.posDrop.items], ["vanguard", "daedalus", "evasion", "fang", "standard", "banner"], "dropping Rapier re-equips stashed item");
+  assert.equal(out.posDrop.rapierPack, null, "backpack clears after re-equip");
+  assert.equal(out.posKeep.items.includes("rapier"), true, "kept Rapier stays equipped");
+  assert.equal(out.posKeep.rapierPack, "evasion", "kept Rapier retains stashed item");
+  assert.deepEqual([...out.negStaleRapier.items], ["vanguard", "daedalus", "evasion", "fang", "standard"], "stale sealedStart cannot resurrect removed Rapier or sold item");
+  assert.equal(out.negStaleRapier.rapierPack, null);
+  assert.deepEqual([...out.negStalePack.items], ["vanguard", "daedalus", "evasion", "fang", "standard"], "stale sealedStart cannot resurrect Rapier or stale backpack");
+  assert.equal(out.negStalePack.rapierPack, null);
+  assert.deepEqual([...out.negNoOrders.items], ["boots", "herbs"], "stand-in noOrders plan must not wipe player draft items");
+});

@@ -1894,7 +1894,7 @@ function runBattle(plans, seed, opts = {}) {
       }
       if (pid === mePid) log("Militia march out from your castle.", "you");
     });
-    for (const sword of swords) {
+    if (!(sdOn() && t < sd.go)) for (const sword of swords) {
       if (!sword.drop) continue;
       // Until another hero claims a loose sword its previous holder can recover it, but cannot also inherit a second one.
       const g = ents.find(h => h.kind === "champ" && !h.dead && !h.rapier && fighting(h.pid) &&
