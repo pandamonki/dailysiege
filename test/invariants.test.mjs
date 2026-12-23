@@ -1811,3 +1811,21 @@ test("only an accepted invitation matching a single active betrayal can preserve
   assert.deepEqual(result[0], ["c", "a"]);
   for (const pair of result.slice(1)) assert.deepEqual(pair, [null, null]);
 });
+
+test("an eliminated orphan hero holding a Rapier drops it when disqualified at Sudden Death", () => {
+  const r = combatFixture(`
+    // Castle A falls early while Hero A (allied with C) stays alive holding a Rapier.
+    // Castles B and C survive to Sudden Death so Sudden Death disqualifies orphan Hero A.
+    a.cls = "warrior"; a.level = 10; a.items = ["rapier", "vanguard", "hpring"]; a.pacts = ["c"];
+    a.pieces = [{ kind: "champ", r: c.castle[0], c: c.castle[1], order: "guard" }];
+    b.cls = "warrior"; b.level = 10; b.castleTier = 3; b.defences = { walls: 2, tower: 2 }; b.blessing = "bastion"; b.targets = ["a"];
+    b.pieces = [{ kind: "champ", r: b.castle[0], c: b.castle[1], order: "guard" }, unit("cart", a.castle[0], a.castle[1] + 1), unit("cart", a.castle[0] + 1, a.castle[1]), unit("cart", a.castle[0], a.castle[1] - 1)];
+    c.cls = "warrior"; c.level = 10; c.castleTier = 3; c.defences = { walls: 2, tower: 2 }; c.blessing = "bastion"; c.pacts = ["a"];
+    c.pieces = [{ kind: "champ", r: c.castle[0], c: c.castle[1], order: "guard" }];
+    const res = runBattle(JSON.parse(JSON.stringify([a, b, c])), 7, { N: L.N, heroV3: true, balV2: true, balV3: true, balV4: true, suddenV1: true, dayNo: 5, fast: true });
+    return { sudden: !!res.sudden, rapiers: res.rapiers, aFell: res.results.find(x => x.pid === "a")?.fellAt != null };
+  `);
+  assert.equal(r.sudden, true, "battle should reach Sudden Death");
+  assert.equal(r.aFell, true, "Castle A should fall before Sudden Death");
+  assert.ok(r.rapiers.some(t => t.from === "a" && t.to !== "a"), `orphan Hero A must lose Rapier when disqualified at Sudden Death (got ${JSON.stringify(r.rapiers)})`);
+});

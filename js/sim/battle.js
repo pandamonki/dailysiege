@@ -1838,7 +1838,18 @@ function runBattle(plans, seed, opts = {}) {
     });
     // Disqualify siege engines, totems, towers, and any surviving orphan heroes/units whose castle has been destroyed
     order.forEach(q => { if (!P[q].alive) P[q].orphan = false; });
-    ents.forEach(e => { if (e.dead) { e.respawnAt = null; return; } if (e.pid === "neutral" || !P[e.pid] || !P[e.pid].alive || e.orphan || e.cart || e.ram || e.cat || e.kind === "totem" || (SD2 && isTower(e))) { e.dead = true; e.hp = 0; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: 0, ex: 1 }); } });
+    ents.forEach(e => {
+      if (e.dead) { e.respawnAt = null; return; }
+      if (e.pid === "neutral" || !P[e.pid] || !P[e.pid].alive || e.orphan || e.cart || e.ram || e.cat || e.kind === "totem" || (SD2 && isTower(e))) {
+        if (e.kind === "champ" && e.rapier) {
+          const sword = e.rapier; e.rapier = null; swapRapierGear(e); sword.to = null;
+          sword.drop = { ty: "rapier", from: sword.from, x: e.x, y: e.y, until: null };
+          H({ kind: "rapierdrop", from: sword.from, pid: e.pid, other: null, x: e.x, y: e.y, score: 54 });
+          ev(sword.drop); log(`${poss(e.pid)} hero drops the Divine Rapier.`, "big");
+        }
+        e.dead = true; e.hp = 0; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: 0, ex: 1 });
+      }
+    });
     const cx = NN / 2, cy = NN / 2, AR = sdArenaR(pids.length, SD2), R = SD2 ? AR - 1 : 3 + pids.length * .4; sd.r = AR; // v2: lines start just inside the smaller ring and stack inward
     // seating: the board's 1st and 2nd face each other, 3rd and 4th face each other, and the weakest lords sit beside the top two so they don't just trade blows and leave the day to the bottom half
     const rk = q => RANKS[q] != null ? RANKS[q] : ((plans.find(p => p.pid === q) || {}).rank || idx[q] + 1), n = pids.length, byRank = pids.slice().sort((a, b) => rk(a) - rk(b) || idx[a] - idx[b]), seat = Array(n).fill(null), h = Math.floor(n / 2);
@@ -1894,7 +1905,7 @@ function runBattle(plans, seed, opts = {}) {
       }
       if (pid === mePid) log("Militia march out from your castle.", "you");
     });
-    for (const sword of swords) {
+    if (!(sdOn() && t < sd.go)) for (const sword of swords) {
       if (!sword.drop) continue;
       // Until another hero claims a loose sword its previous holder can recover it, but cannot also inherit a second one.
       const g = ents.find(h => h.kind === "champ" && !h.dead && !h.rapier && fighting(h.pid) &&

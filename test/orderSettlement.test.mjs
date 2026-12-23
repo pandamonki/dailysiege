@@ -331,3 +331,43 @@ test("practice rollover clears bets, pays the dowry, carries the Rapier and hono
   assert.equal(game.get("S.gain"), game.get("baseIncome(5) - 100"));
   assert.equal(game.get("LASTP"), null);
 });
+
+test("live rollover reconciles items with the fought battle so a stale snapshot cannot resurrect a Rapier or sold item", () => {
+  const game = loadSim({ extraFiles: [...WORLD_FILES, "js/core/state.js"] });
+  game.run('const document = { addEventListener() {} }, window = { addEventListener() {} };');
+  game.run(readFileSync(ROOT + "/js/net/roster.js", "utf8"));
+  game.run(readFileSync(ROOT + "/js/net/session.js", "utf8"));
+  game.run(`
+    gameMode = "friends"; LIVE_S = null; DAY = 6; const PAGE_T0 = 0;
+    const pickReset = () => {};
+    LIVE = {
+      uid: "a",
+      config: { war: 1, tz: "UTC", lockHour: 20, startDate: "${D1}", planDay: "${D3}", clockWar: 1 },
+      players: {
+        a: { fromWeek: "${D1}", joinedAt: 1, state: { cls: "warrior" }, plans: {} },
+        b: { fromWeek: "${D1}", joinedAt: 2, state: { cls: "mage" }, plans: {} },
+      },
+      battles: {
+        "${D2}": {
+          week: "${D1}", day: 2, at: 100,
+          inputs: { plans: [{ pid: "a", items: ["vanguard", "daedalus", "evasion"], castleTier: 1 }, { pid: "b", items: [], castleTier: 1 }] },
+          results: [{ pid: "a", place: 1, points: 10 }, { pid: "b", place: 2, points: 5 }],
+          rapiers: [], gold: { a: 100, b: 50 }, gain: { a: 2, b: 1 }, xp: { a: 0, b: 0 },
+        },
+      },
+      diplomacy: [],
+      db: { serverBattles: true },
+    };
+    const ck = { week: "${D1}", planDay: "${D3}", dayNo: 3, minsToLock: 60 };
+    liveClock = () => ck;
+    S = freshLiveState({ week: "${D1}", planDay: "${D2}", dayNo: 2 });
+    S.day = "${D2}";
+    S.paid = { "${D1}": 2 };
+    S.items = ["vanguard", "daedalus", "evasion"];
+    // Stale sealedStart still holds a removed Rapier and a sold item.
+    S.sealedStart = { ...planSnapshot(S), _tag: "${D2}", items: ["vanguard", "daedalus", "evasion", "rapier", "boots"] };
+    rollover();
+  `);
+  assert.deepEqual(plain(game.get("S.items")), ["vanguard", "daedalus", "evasion"]);
+  assert.equal(game.get("S.rapierPack"), undefined);
+});
