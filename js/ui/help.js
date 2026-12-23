@@ -80,7 +80,7 @@ const HELP = {
     ["Daily twist", "Each day's battlefield modifier is shown below. Tap the ! above the map for the Daily Noticeboard, alliance news and shortcuts."],
   ]],
   rituals: ["Rituals", [
-    ["Ultimate", "Arm your hero's ultimate for tonight. It casts automatically when the right moment comes for that skill, then rests for a day."],
+    ["Ultimate", "Arm it for tonight. After a 10–18 second charge it waits for the right fight. A freeze can delay it. Only a successful cast costs a day of rest."],
     ["Weekly ritual", "Choose one army-wide blessing to use once per war week, lasting a single battle."],
   ]],
   seal: ["Seal your orders", "Place your hero, fix formation problems and confirm eligible targets. Reserve soldiers sit out. Use each row’s button to make changes, then Back to review. Rehearse against the last known enemy builds, including loot from battle. Press the seal and wait for confirmation."],
@@ -112,8 +112,8 @@ const HELP = {
     ["Placement", "1 point per place (last scores 1, 1st scores one per lord) plus 1 for winning."],
     ["Bonuses", "+1 for longest hill hold. Each betrayed ally knocked out scores +2 plus 1 per prior day allied. Contracts give +1, +2, or +3. Days 5–7 count 1.5× on placement and hill. Hero kills and castles razed pay bonus gold instead of points."],
   ]],
-  report: ["Battle report", "See standings, kills, damage and end-of-day builds. Watch and Highlights use the original orders. Rapier icons follow pickups and drops as you rewind. In friends wars, saved snapshots preserve the rules used to score each battle. If the game can’t verify a replay, it shows a message and skips playback. Your score stays the same."],
-  results: ["Recap", "Battle gold includes contracts and bets. Tomorrow’s income also counts base pay, castle income, catch-up gold, dowries and successful hires."],
+  report: ["Battle report", "See standings, kills, damage and end-of-day builds. Tap the time beside your ultimate to watch the cast. Open another lord’s build to see theirs. Daily highlights always include your cast. Watch and Highlights use the original orders. Rapier icons follow pickups and drops as you rewind. In friends wars, saved snapshots preserve the rules used to score each battle. If the game can’t verify a replay, it shows a message and skips playback. Your score stays the same."],
+  results: ["Recap", "Tap a hero in the replay to see if their ultimate is unarmed, charging, waiting for combat or used. Tap the cast time on your recap to watch it. Battle gold includes contracts and bets. Tomorrow’s income also counts base pay, castle income, catch-up gold, dowries and successful hires."],
   deploy: ["Deploy here", "Choose a reserve soldier for this tile. Anyone left in reserve uses a field place and sits out."],
   spells: ["Spell book", "Every ability for every hero class with its recharge time. Useful for comparing classes or scouting rivals."],
 };

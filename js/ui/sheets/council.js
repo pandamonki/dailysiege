@@ -605,8 +605,8 @@ function ultPlanHTML() {
   const u = (heroV3Now() && treeUlt()) || CLASSES[S.cls].ult, learned = ultLearned(), cd = ultCooling(), armed = planUlt();
   const img = u && u.ic ? spellURL(u.ic, 64) : spellURL(S.cls + "_ult", 64);
   return `<div class="ritcard${armed ? " on" : ""}${!learned || cd ? " off" : ""}">${artImg(img, "ritart")}<div class="ritx"><small>${ultBolt()}Ultimate</small><b>${esc(learned ? u.name : "Not learned yet")}</b>
-      <span class="muted">${!learned ? "Unlock at Level 12 with 10 points in one branch." : cd ? "Recharging · ready tomorrow." : "Once per battle · 1-day rest."}</span></div></div>
-    ${learned && !cd ? `<button class="btn ${armed ? "wax" : "wood"}" data-act="ultarm" ${dis()}>${ultBolt()}${armed ? "Using it tonight ✓ (tap to cancel)" : "Use the ultimate tonight"}</button>` : !learned ? `<button class="btn small wood" data-act="openhero" data-v="abilities">Go to Hero Abilities →</button>` : ""}`;
+      <span class="muted">${!learned ? "Unlock at Level 12 with 10 points in one branch." : cd ? "Recharging · ready tomorrow." : "Charges for 10–18s, then waits for combat. Rests a day after casting."}</span></div></div>
+    ${learned && !cd ? `<button class="btn ${armed ? "wax" : "wood"}" data-act="ultarm" ${dis()}>${ultBolt()}${armed ? "Armed for tonight ✓ (tap to cancel)" : "Arm the ultimate tonight"}</button>` : !learned ? `<button class="btn small wood" data-act="openhero" data-v="abilities">Go to Hero Abilities →</button>` : ""}`;
 }
 // the weekly ritual: one per war week, for a single battle
 function blessPlanHTML() {
@@ -774,7 +774,7 @@ function sealSheet() {
   const auto = autoStartOn(), deadline = auto ? `Auto-advance on · deadline in ${countdown()}` : "";
   if (S.locked) return head(null, "Orders Sealed", deadline || "The battle plays out at dusk") + `<div class="body">
     ${waxSealHTML()}<p class="muted" style="text-align:center">${auto ? autoStartNote(LIVE.config) : "Locked at dusk. Draft changes any time before lock."}</p>
-    <p class="muted" style="text-align:center">${ultBolt()}Ultimate: ${planUlt() ? "<b>will be used</b>" : "not planned"} · Ritual: ${planBless() ? `<b>${esc(BLESSINGS[S.bless][0])}</b>` : "none"}${mercOpen() ? ` · Mercenaries: ${bidSummary() ? `<b>${esc(bidSummary())}</b>` : "no bids"}` : ""}</p>
+    <p class="muted" style="text-align:center">${ultBolt()}Ultimate: ${planUlt() ? "<b>armed</b>" : "not planned"} · Ritual: ${planBless() ? `<b>${esc(BLESSINGS[S.bless][0])}</b>` : "none"}${mercOpen() ? ` · Mercenaries: ${bidSummary() ? `<b>${esc(bidSummary())}</b>` : "no bids"}` : ""}</p>
     <div class="row" style="justify-content:center">${isLive() ? "" : `<button class="btn wax" data-act="battle">Watch tonight's battle</button>`}<button class="btn" data-act="unseal">Draft new orders</button></div>
     ${isLive() ? `<p class="muted" style="text-align:center">${auto ? "Saving a new draft pauses auto-advance until you seal again. Your last seal still counts at the deadline." : `Battle at ${lockLabel(LIVE.config)}.`}</p>` : ""}</div>`;
   const checks = sealChecks(), canSeal = !checks.some(c => c[0] === "need"), left = checks.filter(c => c[0] === "warn").length;

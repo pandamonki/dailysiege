@@ -1495,6 +1495,54 @@ for (const name of engines) {
     if (!text.includes("Level 9") || !text.includes("Divine Rapier") || !text.includes("Boots of Speed") ||
         !await page.locator('#sheet [data-packed="jerkin"]').count()) throw new Error("scouting still shows the opening build");
   });
+  await step("report cast times jump to the right hero, rewind accurately and keep the personal highlight", async () => {
+    const day = "2026-12-24", engineId = require("../functions/lib/replay-engine.js").currentEngine().id;
+    await page.clock.setFixedTime(Date.parse(day + "T21:00:00Z"));
+    await page.reload(); await page.waitForFunction(() => window.__stateReady);
+    const times = await js(({ day, engineId }) => {
+      window.DS = null;
+      const players = Object.fromEntries(["you", "a", "b", "c"].map((uid, i) => [uid, {
+        nick: uid, fromWeek: day, joinedAt: i + 1, bot: true, startLvl: 16, startLvlWeek: day,
+        state: { week: day, cls: ["shaman", "warrior", "archer", "mage"][i] }
+      }]));
+      const config = { war: 1, clockWar: 1, startDate: day, planDay: addDays(day, 1), tz: "UTC", lockHour: 20, maxPlayers: 4,
+        roster: { war: 1, week: day, ordered: true, uids: Object.keys(players) } };
+      const battle = { ...fightDay({ players, config, battles: {} }, day, 0), war: 1, engineId };
+      Object.assign(LIVE, { db: { ...sandboxDb({}).db, serverBattles: true }, uid: "you", config, configLoaded: true,
+        players, playersLoaded: true, namesLoaded: true, stateLoaded: false, battles: { [day]: battle } });
+      gameMode = "friends";
+      players.you.state = { ...freshLiveState(liveClock()), ob: 0 };
+      applyNicks(); liveChanged(); openReportFor(day);
+      return battle.ultTimes;
+    }, { day, engineId });
+    const rival = Object.keys(times).find(pid => pid !== "you");
+    if (!times.you || !rival) throw new Error("expected the Shaman and a rival to cast");
+    const jump = async pid => {
+      await tap(`#sheet [data-act="rult"][data-k="${pid}"]`);
+      await page.waitForFunction(() => replay && !sheet && replay.playing, null, { timeout: 10000 });
+      await js(({ pid, time }) => {
+        const r = replay;
+        if (r.stream || r.res.meta[followIdx()].pid !== pid || r.time < time || r.time > time + 2 ||
+            Math.abs(replayVirtualTime(r.res, r.time) - r.vtime) > .001 ||
+            !document.getElementById("udult")?.textContent.includes(ultimateTimeLabel(time)))
+          throw new Error("missed the selected ultimate");
+        r.playing = false;
+      }, { pid, time: times[pid] });
+    };
+    await jump("you");
+    await js(() => {
+      replay.time = replay.vtime = 1; updateReplayUI();
+      if (!document.getElementById("udult")?.textContent.includes("Charging")) throw new Error("rewind leaked a cast");
+      const clips = buildReel(replay.res).filter(c => c.h.kind === "ult" && c.h.pid === "you");
+      if (clips.length !== 1) throw new Error("missing or repeated personal cast");
+    });
+    await tap('#rbar [data-act="rreport"]');
+    await jump("you");
+    await tap('#rbar [data-act="rexit"]');
+    await tap(`#sheet [data-act="rinsp"][data-v="${rival}"]`);
+    await jump(rival);
+    await tap('#rbar [data-act="rexit"]');
+  });
   await step("a friends battle takes over at lock, joins live and restores normal replays after the report", async () => {
     const day = "2026-12-24", lock = Date.parse(day + "T20:00:00Z"), startsAt = lock + 3000;
     const engineId = require("../functions/lib/replay-engine.js").currentEngine().id;

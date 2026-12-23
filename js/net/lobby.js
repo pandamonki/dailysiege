@@ -293,6 +293,7 @@ async function watchLiveBattle(dayKey, how) {
   }
   mode = "replay"; sheet = null; sel = null; flyTo(W / 2, W / 2, 0); render(); buildReplayUI();
   res.dip = diplomacyReport(plans, carriedPairs(dayKey), res.hl, res.me);
+  if (how?.cast) { jumpToUltimate(how.cast); return; }
   if (how === "play") { replay.done = false; render(); const intro = introData(plans, carriedPairs(dayKey), liveYesterdayBets(dayKey), res.names, final, saved?.santaRapier, saved?.centerRapiers); showIntro(intro, () => rapierIntroAnim(intro, () => tavernWagersAnim(intro, () => { if (replay) replay.playing = true; }))); } else if (how === "reel") startReel(false); else open("results");
 }
 function openCurtainFor(k) { reportBack = k; sheet = { type: "daycurtain", id: k }; render(); queueBattlePrep(k); }

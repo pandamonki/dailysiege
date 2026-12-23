@@ -201,7 +201,12 @@ engine the server used, so later balance changes need no date gates.
 - **Ultimate:** needs hero level 12 and ten points in its own tree (the base skill does not count), so it is the 12th point at the
   earliest: day 4 for a hero that levels fast (13 on day 4 needs four levels every battle), day 5 for everyone. A hero can learn only
   one ultimate. The Mage's Arcane tree has Disrupt (a silence pulse) in place of the old Blink & Disrupt.
-- **Smart ultimate casting:** Every ultimate now triggers at its own high-impact tactical window rather than a generic 2-tile check, weighting enemies of your `#1 target` lord and bounty heroes higher, with a safety valve below 35% hero health in a hero fight or in sudden death so ultimates are never held unused (`js/sim/heroTrees.js`):
+- **Smart ultimate casting.** An armed ultimate starts with a 10–18 second cooldown. A Mage's cooldown freeze
+  can delay it. Once charged, the hero waits for the skill's combat conditions. A fight can end without a cast.
+  Only a successful cast uses the ultimate and makes it unavailable the next day in the same war.
+  - **Spirit Wolves** summons three wolves when an eligible enemy hero or at least four eligible enemies are within
+    3.5 tiles, or a hostile castle's centre is within 3.4 tiles. One eligible foe within 3.5 tiles is enough at
+    65% health or below, or in sudden death. Passing armies the Shaman cannot engage do not count.
   - **Survival & duel ultimates:** Avatar of War waits until below 55% health in combat; Blade Fury fires in a hero duel below 75% health (or while taking hits) or against 4+ melee foes.
   - **Protection & tempo ultimates:** Fortress Wall and Totem of the Titan require at least 3 nearby allies in combat with at least one actively taking damage; Time Warp fires when 2+ healthy allies clash within 5 tiles; Rallying Charge fires with 2+ healthy soldiers closing within 5 tiles. Heroes **stand and fight** (suppressing retreat, kiting flee, and low-health Rune of Homecoming recall) while Avatar of War, Blade Fury, Fortress Wall, or Totem of the Titan are active.
   - **Area-of-effect ultimates:** Meteor Strike, Blizzard, Chrono-Storm, Deadly Cloud, and Rain of Feathered Death target the densest in-combat clump within reach (and include enemy castles in clump scoring when in range).
@@ -623,10 +628,14 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - War results: podium, final standings and war prizes. Tap a lord for tabs: Stats (net worth, which is the gold in their final army, hero
   items, castle and defences; hero, unit and castle damage over the war; days won, kills, battle gold, each day's points), Skills, Items,
   Army and Upgrades as they fought the last battle.
-- Highlights reel: only ultimates that mattered are shown (a hero killed, or 4+ soldiers, within 5 seconds and 11 tiles of the cast),
-  the best three of the fight by hero kills (45 each) and soldier kills (7 each). Every clip runs at least 4 seconds, and an ultimate's
-  clip keeps the casting hero and everything that fell to it in frame. The reel ends on the Final placings (same rows as the results
-  screen: place, colour, name, class, points, hero kills, unit kills, castles).
+- In a replay or rehearsal, select a hero to check their learned ultimate. **Unarmed** means it was off for
+  that battle. **Charging** counts down, including pauses from cooldown freezes. **Waiting for combat** means
+  the opening cooldown has finished. **Used** shows the actual cast time. Rewinding restores the earlier status.
+- Daily **Highlights** always includes your own cast, even without kills or just before the end. It takes one
+  of up to three ultimate clips. Other casts qualify when a hero or at least four soldiers fall within five seconds
+  and 11 tiles. A hero counts for 45 and a soldier for 7 when ranking those clips. The camera frames the caster,
+  landing spot and summoned wolves. The shared Top 5 keeps the same picks for every viewer. The daily reel
+  ends with final placings, points, hero kills, unit kills and castles taken.
 - During a betrayal, a small banner names the traitor and their victims. A dagger drops into place
   above an open red and gold ring around the betrayed hero or each targeted castle. The action slows to 65% speed
   for 2.25 battle seconds for a hero strike, or until 0.85 seconds after the final bomb fuse runs out.
@@ -642,6 +651,10 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - If you missed a friends battle, the spoiler-free replay choices open first when you next plan, with Watch and
   Highlights for the replay. Every other pop-up (gift, invitations, tips, What's new, the mercenary camp) waits until it is
   closed, and if the result lands while the camp, the seal screen or Orders is open, the report takes its place.
+- The report and recap show the time of your ultimate to the tenth of a battle second. Tap **Watch** beside
+  it to replay the cast at normal speed, following your hero. A rival’s profile and expanded build offer the same
+  shortcut for their cast. The replay accounts for betrayal slow motion. An unused ultimate has no jump button.
+  The pre-battle screen, live stream and spoiler-free replay choices never show future cast times.
 - Rival profiles, scouting hints and reports use the hero’s level and inventory at the end of the reported battle.
   Rapier transfers and returns from the backpack settle before Santa gifts. If there is still no room for a gift,
   the lord receives its gold value. Net worth includes the backpack. Army details describe the troops deployed.

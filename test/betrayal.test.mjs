@@ -8,7 +8,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { loadSim, WORLD_FILES, ROOT } from "../tools/load-sim.mjs";
 
-const sim = loadSim({ extraFiles: WORLD_FILES });
+const sim = loadSim({ extraFiles: [...WORLD_FILES, "js/replay/highlights.js"] });
 const runBattle = sim.get("runBattle");
 const battleHash = sim.get("battleHash");
 const seatLayout = sim.get("seatLayout");
@@ -421,6 +421,65 @@ test("overlapping betrayals slow once, clip at the finish and round-trip between
   assert.equal(at(R, Infinity).simT, R.duration);
   assert.equal(virtual(R, Infinity), clock.totalDur);
   assert.equal(sim.get("replayTotalDur")({ duration: 25, hl: [] }), 25);
+});
+
+test("daily highlights reserve one ultimate per viewer across all five classes without changing the war reel", () => {
+  const { plans, opts } = buildRealisticMatch(8, 5, 2);
+  for (const p of plans.filter(p => p.cls === "shaman")) {
+    p.tree = { ...sim.get("emptyTree")(), base: 1, b3: [4, 4, 1, 1, 1, 1] };
+    p.ultArm = true;
+  }
+  const R = runBattle(plans, 1102, { ...opts, fast: false });
+  const build = sim.get("buildReel"), shared = build(R, false);
+  const ults = clips => clips.filter(c => c.h.kind === "ult");
+  const saved = sim.get("battleHighlights")(R).moments;
+  assert.equal(ults(shared).length, 3);
+  const seen = new Set();
+  for (const { pid, cls } of plans) {
+    const t = R.ultTimes[pid];
+    if (t == null) continue;
+    seen.add(cls);
+    const clips = build({ ...R, me: pid }), own = ults(clips).filter(c => c.h.pid === pid);
+    assert.equal(ults(clips).length, 3);
+    assert.equal(own.length, 1, cls);
+    const rivalScores = reel => Array.from(ults(reel).filter(c => c.h.pid !== pid), c => c.h.impact.score).sort((a, b) => b - a);
+    assert.deepEqual(rivalScores(clips), rivalScores(shared).slice(0, 2), "keep the two strongest other ultimates");
+    assert.equal(own[0].key, t);
+    assert.ok(own[0].a <= t && own[0].b > t);
+    if (pid === "p1") assert.equal(own[0].title, "Spirit Wolves!");
+  }
+  assert.equal(seen.size, 5);
+  assert.deepEqual(Array.from(build(R, false), c => [c.h.kind, c.h.t]), Array.from(saved, h => [h.kind, h.t]));
+  assert.deepEqual(sim.get("battleHighlights")(R).moments, saved);
+});
+
+test("a harmless last-second ultimate stays before the finale even when the shared reel drops it", () => {
+  const R = { me: "a", colors: {}, duration: 60, meta: [], ultTimes: { a: 59.1 }, hl: [
+    { kind: "ult", ab: "Last Stand", pid: "a", t: 59.1, x: 3, y: 4 },
+    { kind: "fall", pid: "b", other: "a", t: 59.5, x: 10, y: 9, rank: 2 },
+    { kind: "winner", pid: "a", t: 60 },
+  ] };
+  const build = sim.get("buildReel"), clips = build(R);
+  assert.deepEqual(Array.from(clips, c => c.h.kind), ["ult", "winner"]);
+  assert.equal(clips[0].title, "Last Stand!");
+  assert.equal(clips[0].key, 59.1);
+  assert.equal(clips[0].b - clips[0].a, 4);
+  assert.equal(clips[1].h.last.pid, "b");
+  assert.deepEqual(Array.from(build({ ...R, me: "b" }), c => c.h.kind), ["winner"]);
+});
+
+test("personal highlights frame the moving hero, target and late impact just once at the actual cast time", () => {
+  const R = { me: "a", colors: {}, duration: 30, meta: [{ kind: "champ", pid: "a" }], ultTimes: { a: 10.2 },
+    ultTargets: { a: [16, 5] }, frames: [{ t: 10, d: [5, 5, 100, 0] }, { t: 15.4, d: [1, 10, 100, 0] }],
+    hl: [{ kind: "ult", pid: "a", ab: "Meteor", t: 10.2, x: 5, y: 5, gen: 1 },
+      { kind: "ult", pid: "a", ab: "Meteor", t: 11.8, x: 12, y: 1, n: 3 }] };
+  const build = sim.get("buildReel"), clips = build(R);
+  assert.equal(clips.length, 1);
+  const { key, box, b } = clips[0];
+  assert.equal(key, 10.2);
+  assert.ok(b > 15.4);
+  assert.ok(box.x0 <= 1 && box.x1 >= 16 && box.y0 <= 1 && box.y1 >= 10);
+  assert.equal(build({ ...R, hl: [] })[0].key, 10.2, "the cast time alone can still anchor the clip");
 });
 
 test("announcements render chronologically in patch notes and move down when newer patches are prepended", () => {

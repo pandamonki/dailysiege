@@ -6,6 +6,7 @@
 // what an ultimate achieved, for its caption: " · 1 hero and 6 soldiers fell"
 const ultTally = h => { const im = h.impact; if (!im || !(im.heroes || im.units)) return ""; const parts = [im.heroes ? `${im.heroes} hero${im.heroes > 1 ? "es" : ""}` : "", im.units ? `${im.units} soldier${im.units > 1 ? "s" : ""}` : ""].filter(Boolean); return ` · ${parts.join(" and ")} fell`; };
 function hlText(h, R) {
+  if (h.personal && !h.ab) return ["Your ultimate!", ""];
   const N = p => (R.names && R.names[p]) || "Someone", you = p => p === R.me, V = (p, a, b) => `${N(p)} ${you(p) ? a : b}`;
   const poss = p => (you(p) ? "Your" : N(p) + "'s"), rk = p => (R.ranks && R.ranks[p] ? `#${R.ranks[p]} ` : "");
   switch (h.kind) {
@@ -35,25 +36,60 @@ function hlText(h, R) {
   }
   return ["", ""];
 }
-// the area a clip should keep in frame: the hero of interest, the spot the ultimate lands and everything that fell to it
-function clipBox(h, a, b, R, extra) {
-  const pts = [[h.x, h.y], ...((h.impact && h.impact.pts) || []), ...(extra || [])], ci = R.meta.findIndex(m => m.pid === h.pid && m.kind === "champ");
-  if (ci >= 0) for (let t = a; t <= b; t += .5) { try { const f = replayFrameAt(t), k = ci * 4; if (f && f.d[k] != null) pts.push([f.d[k], f.d[k + 1]]); } catch { /* no frame */ } }
+// Include the landing spot and the path of the caster and any summons, even if nobody died.
+function clipBox(h, a, b, R) {
+  const pts = [[h.x, h.y], ...(h.impact?.pts || [])], track = [];
+  const target = R.ultTargets?.[h.pid];
+  if (target) pts.push(target);
+  // Some casts also flag a later impact at a different position, such as Meteor.
+  for (const e of R.hl || []) if (e.kind === "ult" && e.pid === h.pid && e.t !== h.t) pts.push([e.x, e.y]);
+  R.meta.forEach((m, i) => {
+    if (m.pid === h.pid && (m.kind === "champ" || (m.kind === "summon" && m.born === h.t))) track.push(i * 4);
+  });
+  for (const f of R.frames || []) {
+    if (f.t > b) break;
+    if (f.t < a) continue;
+    for (const k of track) if (f.d[k] != null && !(f.d[k + 3] & 1)) pts.push([f.d[k], f.d[k + 1]]);
+  }
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), pad = 2.2;
   return { x0: Math.min(...xs) - pad, x1: Math.max(...xs) + pad, y0: Math.min(...ys) - pad, y1: Math.max(...ys) + pad };
 }
-function buildReel(R) {
+// Reserve one of the daily reel's ultimate slots for this viewer. The war reel uses the saved, shared picks.
+function dailyReelMoments(R) {
   const picked = reelMoments(R);
+  const t = R.ultTimes?.[R.me];
+  if (!Number.isFinite(t)) return picked;
+  const mine = h => h.kind === "ult" && h.pid === R.me;
+  const events = (R.hl || []).filter(mine), cast = events.find(h => h.t === t) || events[0];
+  const personal = { ...cast, kind: "ult", pid: R.me, t, gen: 1, personal: true };
+  if (!cast) {
+    const k = R.meta.findIndex(m => m.pid === R.me && m.kind === "champ") * 4;
+    const frame = R.frames?.find(f => f.t >= t) || R.frames?.at(-1);
+    if (k < 0 || !frame) return picked;
+    personal.x = frame.d[k]; personal.y = frame.d[k + 1];
+  }
+  personal.impact = ultImpact(personal, R);
+  const rivals = picked.filter(h => h.kind === "ult" && !mine(h))
+    .sort((a, b) => b.impact.score - a.impact.score).slice(0, REEL_ULT_MAX - 1);
+  const rest = picked.filter(h => h.kind !== "ult");
+  return [...rest, ...rivals, personal].sort((a, b) => (a.kind === "winner") - (b.kind === "winner") || a.t - b.t);
+}
+function buildReel(R, personal = true) {
+  const picked = personal ? dailyReelMoments(R) : reelMoments(R);
   const champIdx = pid => R.meta.findIndex(m => m.pid === pid && m.kind === "champ");
-  return picked.map(h => { const [a, b0, key] = hlWindow(h), b = Math.max(b0, a + 4), [title, sub] = hlText(h, R); // every clip runs at least 4 seconds
+  return picked.map(h => {
+    const [a0, b0, key] = hlWindow(h), [title, sub] = hlText(h, R);
+    // Back up for a last-second cast. Allow delayed attacks such as the final arrow wave at +5.2s to land.
+    const a = Math.max(0, h.personal ? Math.min(a0, R.duration - 4) : a0);
+    const b = Math.min(R.duration, Math.max(b0, a + 4, h.personal ? h.t + 6.2 : 0));
     const follow = ["spree", "burst", "firstblood", "giantslayer", "rapierdrop", "rapierget"].includes(h.kind) || (h.kind === "ult" && h.ab !== "Meteor") ? champIdx(h.kind === "giantslayer" || h.kind === "firstblood" ? h.other : h.pid) : -1;
-    const box = h.kind === "ult" ? clipBox(h, Math.max(0, a), Math.min(R.duration, b), R) : null; // ultimates frame the hero and the whole impact zone
-    return { h, a: Math.max(0, a), b: Math.min(R.duration, b), key, title, sub, follow, box, color: R.colors[h.kind === "fall" || h.kind === "upset" ? (h.other || h.pid) : h.kind === "revenge" ? h.other : h.pid] || "#ffe082" }; });
+    const box = h.kind === "ult" ? clipBox(h, a, b, R) : null;
+    return { h, a, b, key, title, sub, follow, box, color: R.colors[h.kind === "fall" || h.kind === "upset" ? (h.other || h.pid) : h.kind === "revenge" ? h.other : h.pid] || "#ffe082" }; });
 }
 const REEL_CARD = 1.3, REEL_INTRO = 2.2, REEL_OUTRO = 4;
 const REEL_ZOOM_OUT = 1.35 ** 3; // the reel's camera sits three zoom steps (the zoom buttons' x1.35) further out than it first did, so more of the action is in view
 function startReel(record) {
-  if (!replay) return; const clips = warReelClips(buildReel(replay.res));
+  if (!replay) return; const clips = warReelClips(buildReel(replay.res, !WAR_REEL));
   if (!clips.length) { if (WAR_REEL && warReelNext()) return; toast("Nothing big happened in this battle."); return; }
   replay.reel = { clips, i: -1, phase: "intro", pt: 0, rec: null }; replay.playing = false; replay.sel = null; sheet = null;
   render(); buildReelUI();

@@ -11,7 +11,10 @@ function autoCam() {
   { const hi = followIdx(); if (replay.hi !== hi) { replay.hi = hi; const fp = hi >= 0 ? R.meta[hi].pid : R.me; replay.ci = R.meta.findIndex(m => m.pid === fp && m.kind === "castle"); replay.camMode = null; } } // the followed hero (your own unless you picked another)
   const hb = replay.hi * 4, cb = replay.ci * 4, f0 = replayFrameAt(Math.max(0, replay.time - 3));
   const castleAlive = replay.ci >= 0 && f.d[cb + 2] > 0, heroDown = replay.hi < 0 || (f.d[hb + 3] & 1);
-  const hit = castleAlive && f0.d[cb + 2] - f.d[cb + 2] >= 1, arena = !!(R.sudden && replay.time >= R.sudden.t0);
+  // Don't let an automatic keep cut hide a cast the viewer just chose to see.
+  const focus = replay.castFocus;
+  if (focus && (focus.index !== replay.hi || replay.time < focus.time || replay.time >= focus.time + 3)) replay.castFocus = null;
+  const hit = !replay.castFocus && castleAlive && f0.d[cb + 2] - f.d[cb + 2] >= 1, arena = !!(R.sudden && replay.time >= R.sudden.t0);
   // my lord is out of the fight: follow another living hero (the one already followed, else the one nearest the middle), so zoom still works
   const up = i => i >= 0 && R.meta[i] && R.meta[i].kind === "champ" && !(f.d[i * 4 + 3] & 1);
   let fi = -1; if (heroDown && !castleAlive && !arena) { fi = up(replay.fi) ? replay.fi : -1; if (fi < 0) { let bd = 1e9; R.meta.forEach((m, i) => { if (!up(i)) return; const dd = Math.hypot(f.d[i * 4] - N / 2, f.d[i * 4 + 1] - N / 2); if (dd < bd) { bd = dd; fi = i; } }); } replay.fi = fi; }
@@ -113,7 +116,7 @@ function updateReplayUI() {
   replay.vtime = Math.max(0, Math.min(totalDur, replay.vtime));
   replay.time = Math.max(0, Math.min(replay.res.duration, replay.time));
   const el = document.getElementById("rtime"); if (!el) return;
-  el.textContent = `${fmt(replay.vtime)} / ${fmt(totalDur)}`;
+  el.textContent = `${fmt(replay.time)} / ${fmt(replay.res.duration)}`;
   const sc = document.getElementById("rscrub"); if (sc && document.activeElement !== sc) sc.value = replay.vtime.toFixed(1);
   const rpBtn = document.getElementById("rplay");
   if (rpBtn) { rpBtn.textContent = replay.playing ? "❚❚" : "▶"; rpBtn.className = "rbtn" + (replay.playing ? " on" : ""); }
