@@ -48,7 +48,7 @@ const GUIDE = [
     { sel: '#cmdbar [data-act="openorders"][data-v="ord"]', act: ["openorders", "ord"], ring: "#sheet .tabs", t: "Orders", p: "Choose a Front plan and confirm your targets in Strategy. Set temper and priorities in Combat. Take a daily challenge in Contracts. Arm your ultimate and weekly blessing in Rituals." },
     { t: "The battleground", p: "The central hill is worth fighting for.", shot: "hill", keys: ["Heroes on the hill earn +25% gold and XP; holding it longest scores +1 point"] },
     { t: "Scoring", p: "Score points from knock-out placement, longest hill hold, betrayals, and daily contracts. Hero kills and castles razed pay bonus gold instead of points. Days 5–7 count 1.5× on placement and hill. Most points after seven days wins." },
-    { t: "The live battle", p: "Open your war during the fight to watch live or from the beginning. Pause, rewind or speed up to catch up. Go live takes you to the current moment. You can finish watching even after results unlock." },
+    { t: "The live battle", p: "Watch live or from the beginning. Drag to pan, pinch to zoom or tap the house to follow your hero. Pause, rewind or speed up to catch up. Go live takes you to the current moment. You can finish watching even after results unlock." },
     { t: "The morning report", p: "If you miss the live battle, a spoiler-free prompt lets you watch the replay before seeing the scoreboard.", shot: "report",
       keys: ["Watch the battle unspoiled, play highlights, or skip to the scoreboard", "Tavern payouts and full standings", "Every lord's results — tap one for details"] },
     { t: "Watching the battle", p: "Replay the battle or jump straight to highlights.", shot: "replay",

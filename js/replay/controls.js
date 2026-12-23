@@ -84,7 +84,27 @@ function updateReplayGold() {
   if (add) add.textContent = earned > 0 ? `+${earned}` : "";
   if (increased && delta > 0) { pill.classList.remove("rgold-pop"); void pill.offsetWidth; pill.classList.add("rgold-pop"); }
 }
+function updateReplayCameraButton() {
+  const button = document.getElementById("rauto");
+  if (!button || !replay) return;
+  const target = replay.res.meta[replay.follow]?.pid;
+  const label = !replay.auto ? "Free"
+    : replay.camLock === "keep" || replay.camMode === "base" ? "Keep"
+    : replay.camMode === "arena" ? "Arena"
+    : replay.camMode === "other" ? "Fight"
+    : replay.camMode === "field" ? "Field"
+    : target && target !== replay.res.me ? replay.res.names?.[target] || "Hero" : "Hero";
+  // The glyph renderer replaces the camera emoji with artwork after this frame.
+  if (button.dataset.camera !== label) {
+    button.dataset.camera = label;
+    button.textContent = "🎥 " + label;
+    button.setAttribute("aria-label", "Camera · " + label);
+  }
+  button.classList.toggle("on", !!replay.auto);
+}
 function updateReplayUI() {
+  updateReplayCameraButton();
+  if (replay?.stream) return;
   updateCastleTrack();
   updateReplayGold();
   if (!replay) return;
@@ -98,7 +118,6 @@ function updateReplayUI() {
   const rpBtn = document.getElementById("rplay");
   if (rpBtn) { rpBtn.textContent = replay.playing ? "❚❚" : "▶"; rpBtn.className = "rbtn" + (replay.playing ? " on" : ""); }
   document.getElementById("rspeed").textContent = replay.speed + "×";
-  { const ra = document.getElementById("rauto"); if (ra) { ra.textContent = replay.auto ? ((replay.camLock === "keep" || replay.camMode === "base") ? "🎥 Keep" : replay.camMode === "arena" ? "🎥 Arena" : replay.camMode === "other" ? "🎥 Fight" : replay.camMode === "field" ? "🎥 Field" : replay.follow != null && replay.res.meta[replay.follow] && replay.res.meta[replay.follow].pid !== replay.res.me ? "🎥 " + ((replay.res.names || {})[replay.res.meta[replay.follow].pid] || "Hero") : "🎥 Hero") : "🎥 Free"; ra.className = "rbtn rauto" + (replay.auto ? " on" : ""); } }
   const L = replay.res.logs, n = lowerBound(L, replay.time + 1e-6);
   if (n !== replay.logN) {
     replay.logN = n;

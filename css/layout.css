@@ -823,13 +823,16 @@ body.inreplay .reset-plan-btn { display: none !important; }
 body.battle-stream > :not(main, #stream-status),
 body.battle-stream main > :not(.field, #rbar),
 body.battle-stream .field > :not(.frame),
-body.battle-stream .frame > :not(#map, #ctrack),
+body.battle-stream .frame > :not(#map, #ctrack, .zoom),
 body.battle-stream:not(.inreplay) main { display: none !important; }
 body.battle-stream.inreplay main.wrap {
   bottom: env(safe-area-inset-bottom, 0px);
   max-width: none;
 }
-body.battle-stream .field { pointer-events: none; }
+body.battle-stream.inreplay .zoom {
+  top: max(8px, env(safe-area-inset-top, 0px));
+  right: max(8px, env(safe-area-inset-right, 0px));
+}
 #stream-status {
   position: fixed;
   inset: 0;
@@ -870,10 +873,15 @@ body.battle-stream #rbar {
 .battle-stream #stream-seek { height: 28px; }
 .stream-buttons {
   display: grid;
-  grid-template-columns: repeat(4, 1fr) 1.5fr;
-  gap: 6px;
+  grid-template-columns: 1fr .85fr 1fr .85fr 1.45fr 1.4fr;
+  gap: 4px;
 }
 .stream-buttons .rbtn { height: 42px; padding: 0 3px; font-size: 15px; }
+.stream-buttons .rauto { font-size: 13px; }
+@media (max-width: 355px) {
+  .stream-buttons .rbtn { font-size: 13px; }
+  .stream-buttons .rauto { font-size: 11px; }
+}
 .stream-buttons .rbtn:disabled { opacity: .55; }
 #stream-jump.on::before {
   content: "";

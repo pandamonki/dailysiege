@@ -25,7 +25,10 @@ function clearBattleStream() {
   replay = sheet = reportBack = camTarget = null;
   mode = "plan";
   document.body.classList.remove("battle-stream", "inreplay");
-  document.querySelector(".field").inert = false;
+  ptrs.clear(); pinch = drag = null;
+  cvs.setAttribute("aria-label", s.mapLabel);
+  const home = document.querySelector('.zoom [data-act="zhome"]');
+  home.setAttribute("aria-label", s.homeLabel); home.title = s.homeTitle;
   document.getElementById("rbar").replaceChildren();
   const status = document.getElementById("stream-status");
   status.hidden = true;
@@ -61,7 +64,11 @@ function enterBattleStream(windowInfo, joining) {
   document.getElementById("ctrack").hidden = true;
   document.body.classList.remove("inreel", "inreplay");
   document.body.classList.add("battle-stream");
-  document.querySelector(".field").inert = true;
+  s.mapLabel = cvs.getAttribute("aria-label");
+  cvs.setAttribute("aria-label", "Live battlefield. Drag to pan, pinch or use the buttons to zoom.");
+  const home = document.querySelector('.zoom [data-act="zhome"]');
+  s.homeLabel = home.getAttribute("aria-label"); s.homeTitle = home.title;
+  home.setAttribute("aria-label", "Follow my hero"); home.title = "Follow my hero";
   const status = document.getElementById("stream-status");
   status.hidden = false;
   status.textContent = "Preparing the battle…";
@@ -194,6 +201,7 @@ function buildStreamControls(s) {
       <button class="rbtn" id="stream-play" aria-label="Pause">❚❚</button>
       <button class="rbtn" id="stream-forward" aria-label="Forward 10 seconds">+10s</button>
       <button class="rbtn" id="stream-speed" aria-label="Playback speed">1×</button>
+      <button class="rbtn rauto" data-act="rauto" id="rauto" aria-label="Auto camera">Auto</button>
       <button class="rbtn" id="stream-jump">Live</button>
     </div>`;
   const control = id => bar.querySelector("#stream-" + id);
@@ -220,6 +228,7 @@ function buildStreamControls(s) {
 }
 
 function updateStreamControls(s) {
+  updateReplayCameraButton();
   const limit = streamLimit(s);
   s.seek.max = limit;
   s.seek.value = replay.vtime;

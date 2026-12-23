@@ -675,7 +675,12 @@ const A = {
 function selectPlan() { const el = document.getElementById("plan"); if (!el) return; const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Plan selected. Copy it from here."); }
 
 document.addEventListener("click", e => {
-  if (LIVE.stream) return;
+  if (LIVE.stream) {
+    // Playback handles its own clicks. Only the map camera can use ordinary actions.
+    const b = e.target.closest(".zoom button, #rauto");
+    if (replay?.stream && b && !b.disabled && ["zin", "zout", "zall", "zhome", "rauto"].includes(b.dataset.act)) A[b.dataset.act]();
+    return;
+  }
   if (TWIST_POP && !e.target.closest("#twistbtn")) { TWIST_POP = false; renderHint(); }
   if (e.target.id === "veil") { close(); return; }
   const b = e.target.closest("[data-act]"); if (!b || b.tagName === "SELECT" || b.disabled) return;
@@ -690,6 +695,7 @@ document.addEventListener("toggle", e => {
   if (sheet?.type === "orders" && e.target.matches("#sheet .tgtfold")) sheet.targetsOpen = e.target.open;
 }, true);
 document.addEventListener("change", e => {
+  if (LIVE.stream) return;
   if (typeof warInput === "function") warInput(e.target);
   if (e.target.matches("input[type=checkbox][data-war-field]")) { render(); return; }
   const cb = e.target.closest("input[type=checkbox][data-act]"); if (cb) { const f = A[cb.dataset.act]; if (f && !S.locked) { f(cb.dataset.v, cb.dataset.k); render(); } return; }

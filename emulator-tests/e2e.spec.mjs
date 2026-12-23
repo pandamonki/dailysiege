@@ -15,7 +15,11 @@ const WAIT = { timeout: 30000 };
 async function watchStream(pages, day, join) {
   const windows = await Promise.all(pages.map(async p => {
     await p.waitForFunction(day => replay?.stream && replay.day === day, day, WAIT);
-    assert.equal(await p.locator("button:visible:not(#rbar button), input:visible:not(#rbar input), #sheet:visible, #commands:visible").count(), 0);
+    const controls = await p.locator(":is(button,input,select,[data-act]):visible").evaluateAll(els =>
+      els.map(el => el.closest("#rbar") ? el.id : el.closest(".zoom") ? el.dataset.act : el.outerHTML).sort());
+    assert.deepEqual(controls, ["rauto", "stream-back", "stream-forward", "stream-jump", "stream-play", "stream-seek", "stream-speed",
+      "zall", "zhome", "zin", "zout"], "only playback and camera controls should be visible");
+    assert.equal(await p.locator("#sheet:visible, #commands:visible, #ud:visible, #udtip:visible").count(), 0);
     return p.evaluate(() => LIVE.config.battleStream);
   }));
   for (const window of windows) assert.deepEqual(window, windows[0]);

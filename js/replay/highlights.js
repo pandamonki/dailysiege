@@ -244,10 +244,11 @@ function drawBetrayBanner() {
   const latest = active[active.length - 1], rows = active.slice(-2);
   const taunt = active.length === 1 && latest.taunt;
   const title = active.length > 1 ? active.length + " BETRAYALS" : latest.dying ? "DYING BETRAYAL" : "BETRAYAL";
-  const width = Math.min(330, vw - 24), height = 32 + 19 * (rows.length + (taunt ? 1 : 0));
+  const room = vw - (replay.stream ? 54 : 0); // leave the camera buttons clear
+  const width = Math.min(330, room - 24), height = 32 + 19 * (rows.length + (taunt ? 1 : 0));
   ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   for (const h of active) drawBetrayMarkers(h, R, replay.time);
-  ctx.translate(vw / 2, replay.stream ? 48 : replay.reel ? 30 : 38);
+  ctx.translate(Math.min(vw / 2, room - width / 2 - 12), replay.stream ? 48 : replay.reel ? 30 : 38);
   ctx.fillStyle = "rgba(53, 10, 9, .91)"; ctx.strokeStyle = "#ea8664"; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.roundRect(-width / 2, 0, width, height, 10); ctx.fill(); ctx.stroke();
   ctx.textAlign = "center"; ctx.textBaseline = "middle";

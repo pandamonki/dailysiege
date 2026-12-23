@@ -104,6 +104,7 @@ const HELP = {
   day: ["The war", [
     ["Seven battles", "Spend gold, place your army and seal before each deadline. Reset plan on the map undoes today's draft changes. You keep earlier skills, items, rewards and live alliances. If the saved start is incomplete, Reset leaves your plan unchanged. Check your build and seal it for the next battle."],
     ["Live battle", "At battle time, your war shows only the fight. Join late and choose Watch live or Watch from beginning. Pause, rewind or speed up to 4×. You can only go as far as the live clock. Tap Go live to catch up. Results and planning unlock when the shared battle ends."],
+    ["Live camera", "Drag to look around. Pinch, scroll or tap + and − to zoom. Tap the corners icon for the whole map or the house to follow your hero. The camera button switches between Hero and Keep. You can move the camera even while paused."],
     ["Auto-advance", "Hosts can turn this on during registration. The last human seal starts the live battle, or it starts at the deadline if anyone is still planning. Against bots alone, your seal is enough. You can plan again as soon as the fight ends."],
     ["Seats", "Hosts can expand a war to 12 seats. Friends can replace bots at the war’s average hero level and gold earned so far."],
   ]],

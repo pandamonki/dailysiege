@@ -42,7 +42,10 @@ engine the server used, so later balance changes need no date gates.
 - **Live battle.** At the scheduled lock the battlefield replaces every open war screen. Players already
   connected see a waiting screen while the server prepares the battle, then watch live. Join during a fight
   and choose **Watch live** or **Watch from beginning** before you see the battlefield.
-- The camera follows the action automatically. Pause, jump ten seconds either way, drag the time bar or
+- The camera starts on auto. Drag the battlefield to pan, pinch or scroll to zoom, or use the + and −
+  buttons. The corner icon shows the whole map. Home returns to your hero. The camera button switches
+  between following your hero and watching your keep. These controls also work while paused.
+- Pause, jump ten seconds either way, drag the time bar or
   play at 1×, 2× or 4×. You can only watch up to the current moment on the shared battle clock. Catching up
   returns you to 1×. **Go live** takes you straight there. Betrayal slow motion runs on the shared clock.
   Menus, orders and other war actions stay closed until the shared battle ends.

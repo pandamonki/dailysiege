@@ -1518,9 +1518,14 @@ for (const name of engines) {
     if (!await page.locator('#sheet [data-v="settings"]').isVisible()) throw new Error("menu unavailable before lock");
     const endsAt = startsAt + Math.round(battle.duration * 1000);
     const checkLocked = async () => {
+      const controls = await page.locator(":is(button,input,select,[data-act]):visible").evaluateAll(els =>
+        els.map(el => el.closest("#rbar") ? el.id : el.closest(".zoom") ? el.dataset.act : el.outerHTML).sort());
+      const expected = await js(() => !!replay?.stream) ? ["rauto", "stream-back", "stream-forward", "stream-jump", "stream-play",
+        "stream-seek", "stream-speed", "zall", "zhome", "zin", "zout"] : [];
+      if (controls.join() !== expected.join()) throw new Error("unexpected live battle controls: " + controls.join());
       if (!await page.locator("body.battle-stream #stream-status").isVisible() ||
-          await page.locator(":is(button,input,select):not(#rbar :is(button,input)):visible, #sheet:visible, #commands:visible").count() ||
-          await js(() => !!sheet || mode === "plan")) throw new Error("non-playback controls or planning available during the live battle");
+          await page.locator("#sheet:visible, #commands:visible, #ud:visible, #udtip:visible").count() ||
+          await js(() => !!sheet || mode === "plan" || replay?.sel != null)) throw new Error("planning or inspector available during the live battle");
     };
     // The deadline must interrupt the menu even before either server snapshot arrives.
     await page.clock.setFixedTime(lock);
@@ -1543,7 +1548,13 @@ for (const name of engines) {
     await checkLocked();
     const map = await page.locator("#map").boundingBox();
     if (!map) throw new Error("live battlefield missing");
-    await page.mouse.click(map.x + map.width / 2, map.y + map.height / 2);
+    const zoom = action => tap('.zoom [data-act="' + action + '"]');
+    const initialZoom = await js(() => cam.z);
+    await zoom("zin");
+    await page.waitForFunction(z => replay.auto && cam.z > z * 1.1, initialZoom, { timeout: 3000 });
+    await zoom("zout");
+    await page.waitForFunction(z => replay.auto && Math.abs(cam.z - z) < .01, initialZoom, { timeout: 3000 });
+    await at(8);
     await page.keyboard.press("Escape");
     await page.goBack({ timeout: 3000 });
     await tap("#stream-play");
@@ -1554,6 +1565,36 @@ for (const name of engines) {
     await tap("#stream-play");
     await tap("#stream-back");
     await at(3, 13, false);
+    // Camera gestures should work on a paused frame without changing playback or selecting a unit.
+    await zoom("zall");
+    await page.waitForFunction(() => !replay.auto && !camTarget && Math.abs(cam.z - minZoom()) < .001, null, { timeout: 3000 });
+    const castle = await js(() => {
+      const [r, q] = replay.res.meta.find(m => m.kind === "castle" && m.pid === replay.res.me).tile;
+      return { x: ((q + .5) * ts - cam.x) * cam.z, y: ((r + .25) * ts - cam.y) * cam.z };
+    });
+    await page.locator("#map").click({ position: castle, timeout: 3000 });
+    await checkLocked();
+    await page.locator("#map").evaluate(canvas => {
+      const rect = canvas.getBoundingClientRect();
+      const finger = (type, id, dx) => canvas.dispatchEvent(new PointerEvent("pointer" + type, {
+        pointerType: "touch", pointerId: id, isPrimary: id === 1, clientX: rect.left + rect.width / 2 + dx, clientY: rect.top + rect.height / 2,
+      }));
+      finger("down", 1, -40); finger("down", 2, 40); finger("move", 2, 100); finger("up", 2, 100); finger("up", 1, -40);
+    });
+    if (!await js(() => !replay.auto && cam.z > minZoom() * 1.5)) throw new Error("pinch did not zoom the paused battlefield");
+    await zoom("zhome");
+    if (!await js(() => replay.auto && replay.camMode === "hero")) throw new Error("Home did not follow the hero");
+    await tap("#rauto");
+    if (!await js(() => replay.camLock === "keep" && replay.camMode === "base")) throw new Error("camera did not switch to the keep");
+    const x = map.x + map.width / 2, y = map.y + map.height / 2, before = await js(() => cam.x);
+    await page.mouse.move(x, y); await page.mouse.down();
+    await page.mouse.move(x + 64, y, { steps: 5 }); await page.mouse.up();
+    if (!await js(left => !replay.auto && !replay.camLock && cam.x < left, before) || !/Free/.test(await page.innerText("#rauto")))
+      throw new Error("drag did not pan the camera in free view");
+    await tap("#rauto");
+    if (!await js(() => replay.auto && replay.camMode === "hero")) throw new Error("camera did not resume following the hero");
+    await at(3, 13, false);
+    await checkLocked();
     await page.locator("#stream-seek").fill("8");
     await at(8, 13, false);
     await tap("#stream-forward");

@@ -5,6 +5,7 @@
 const RELEASES = [
   { id: "1.51", size: "large", title: "Live battles", sub: "Watch your war together at battle time.", items: [
     ["Joining late?", "Watch live or start from the beginning."],
+    ["Camera controls", "Drag and zoom freely or follow your hero and keep, even while paused."],
     ["Catch up", "Pause, rewind or speed up to 4× without going ahead of the live battle."],
     ["Betrayals", "A dagger marks the victim in slow motion while you keep your camera on the fight."],
     ["After the fight", "Results and planning unlock when the battle ends, even if you’re still watching."],

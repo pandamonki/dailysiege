@@ -424,6 +424,7 @@ const PATCHES = [
     sections: [["Watch together", [
       "At battle time the fight fills the screen. Join late and choose Watch live or Watch from beginning.",
       "Pause, rewind or speed up to 4×. Go live catches you up to the shared clock. No one can skip ahead.",
+      "Drag and zoom around the battlefield, see the whole map or switch between your hero and keep, even while paused.",
       "Orders and results unlock when the fight ends. If you’re still watching, finish at your own pace or tap Results.",
     ]], ["Betrayals", [
       "A banner names the traitor. A dagger and a red and gold ring mark each victim as the action slows, leaving your camera on your chosen view.",
