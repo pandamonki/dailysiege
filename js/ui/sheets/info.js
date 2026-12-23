@@ -147,7 +147,20 @@ const signedGold = g => (g >= 0 ? "+" : "") + g;
 let LASTP = null, reportBack = null;
 function reportData(id) {
   if (id === "practice") return LASTP;
-  const b = LIVE.battles && LIVE.battles[id]; return b ? { id, day: b.day, results: b.results || [], gain: b.gain || {}, xp: b.xp || {}, gold: b.gold || {}, team: !!b.team, week: b.week, rapiers: b.rapiers, santaKill: b.santaKill || null, awards: b.awards || null, wagers: b.wagers || null, plans: endOfDayBuilds(b) } : null;
+  const b = LIVE.battles && LIVE.battles[id]; return b ? { id, day: b.day, results: b.results || [], ultTimes: b.ultTimes, gain: b.gain || {}, xp: b.xp || {}, gold: b.gold || {}, team: !!b.team, week: b.week, rapiers: b.rapiers, santaKill: b.santaKill || null, awards: b.awards || null, wagers: b.wagers || null, plans: endOfDayBuilds(b) } : null;
+}
+function ultimateReplayButton(day, pid, time, name) {
+  if (!Number.isFinite(time)) return "";
+  const label = ultimateTimeLabel(time), title = name || "Ultimate";
+  return `<button class="ult-watch" data-act="rult" data-v="${esc(day)}" data-k="${esc(pid)}" aria-label="Watch ${esc(title)} at ${label}">
+    <img alt="" src="icons/ui/ultimate.webp"><b>${esc(title)}</b><time>${label}</time><span>▶ Watch</span>
+  </button>`;
+}
+function reportUltimate(d, pid) {
+  const time = d.ultTimes?.[pid];
+  if (!Number.isFinite(time)) return "";
+  const skill = heroKit(d.plans?.find(p => p.pid === pid)).find(s => s.ult);
+  return ultimateReplayButton(d.id, pid, time, skill?.name);
 }
 function wagersHTML(wagers, nm) {
   if (!Array.isArray(wagers) || !wagers.length) return "";
@@ -203,6 +216,7 @@ function reportSheet(id) {
   return head(null, `Day ${d.day} report`, d.team ? "Allies won the Daily Siege together" : "The battle has been fought") + `<div class="body">
     ${dayChips(id, d)}
     ${mine ? `<div class="rhead"><div class="rsum"><b>${mine.place === 1 ? (d.team ? "Victory, together" : "Victory") : ord(mine.place) + " of " + d.results.length}</b><span>${mine.points} pt${mine.points === 1 ? "" : "s"} · <i class="coin"></i> ${signedGold(d.gold[me] ?? mine.gold ?? 0)}g${gain ? ` · +${gain} lvl` : ""}</span></div>` : `<div class="rhead"><p class="muted">You weren't in this battle.</p>`}<div class="rbtns"><button class="btn wax" data-act="rwatch" data-v="${id}">Watch</button><button class="btn wood" data-act="rreelm" data-v="${id}">Highlights</button><button class="btn small wide" data-act="rshare" data-v="${id}">Share the day</button></div></div>
+    ${reportUltimate(d, me)}
     ${multNote}
     ${boardHTML(d, sorted, me, nm)}
     ${weekHTML(d, me, nm)}
@@ -239,7 +253,7 @@ function boardHTML(d, sorted, me, nm) {
     const tag = d.plans ? "button" : "div";
     return `<div class="rcard${open[r.pid] && kit.length ? " open" : ""}${r.pid === me ? " me" : ""}"><${tag}${d.plans ? ` data-act="rinsp" data-v="${r.pid}"` : ""} class="rrow hs${r.pid === me ? " me" : ""}${d.plans ? " tap" : ""}"><span class="rk">${medal}</span>${r.cls ? `<img class="rhero" alt="" src="${spriteURL("c-" + r.cls, col(r.pid))}">` : "<span></span>"}${crestMark(r.pid, col(r.pid), "bcrest", pl && pl.banner)}<span class="rn"><b>${esc(nm(r.pid))}${lordTagsHTML(r.pid)}</b></span><span class="pts">${r.points}<small>pts</small></span><span class="rc">${chips.map(c => `<em${c.includes('class="coin"') ? ' class="goldchip"' : ""}>${c}</em>`).join("")}</span>${ptsBreakHTML(r)}</${tag}>
       ${kit.length ? `<button class="kitbtn${open[r.pid] ? " on" : ""}" data-act="rkit" data-v="${r.pid}" aria-expanded="${!!open[r.pid]}">${open[r.pid] ? "▴" : "▾"} Build</button>` : ""}
-      ${open[r.pid] && kit.length ? `<div class="kitwrap"><small class="muted">${ns} skill${ns === 1 ? "" : "s"} · ${ni} item${ni === 1 ? "" : "s"}</small>${heroKitTiles(pl, r.pid)}</div>` : ""}</div>`; };
+      ${open[r.pid] && kit.length ? `<div class="kitwrap">${reportUltimate(d, r.pid)}<small class="muted">${ns} skill${ns === 1 ? "" : "s"} · ${ni} item${ni === 1 ? "" : "s"}</small>${heroKitTiles(pl, r.pid)}</div>` : ""}</div>`; };
   return `<div class="sec tight">${d.plans ? `<div class="rtools"><button class="btn small" data-act="rkit" data-v="*">${all ? "Hide all builds" : "Show all builds"}</button></div>` : ""}${sorted.map(card).join("")}
     <p class="muted legend">⚔ ${has ? "Hero K/D/A" : "Hero kills"} · ☠ Unit kills · ♜ Castles${has ? " · 💥 Damage" : ""}</p></div>`;
 }
@@ -306,6 +320,7 @@ function lordSheet(d, pid, nm) {
     + [["walls", "Bastion"], ["tower", "Tower"]].map(([k, l]) => `<div class="irow"><span>${l}</span><b>${def[k] ? esc(DEFENCES[k][def[k] - 1].name) : "None"}</b>${pips(def[k] || 0, 2)}</div>`).join("");
   return head(`icons/ui/hero_${pl.cls}.webp`, nm(pid), `${C.name} · level ${pl.level} · ${tierName(pl.castleTier || 1)}`) + `<div class="body insp">
     <button class="btn small" data-act="rinspx">← Scoreboard</button>
+    ${reportUltimate(d, pid)}
     <div class="sec"><h3>This battle</h3>${worthStatsHTML(planWorth(pl), dmgSplit(d.results.find(r => r.pid === pid)))}</div>
     <div class="sec"><h3>Hero abilities</h3>${pl.tree ? heroKit(pl).filter(x => !x.item).map(x => `<div class="irow ab"><img alt="" src="${x.img}"><span><b>${esc(x.name)}</b><small class="muted">${esc(x.desc)}</small></span><small>${esc(x.sub)}</small></div>`).join("") || `<p class="muted">No skills learned.</p>` : abil.map(([k, n, ds, m]) => `<div class="irow ab">${art(k) ? `<img alt="" src="${art(k)}">` : ""}<span><b>${esc(n)}</b><small class="muted">${esc(ds)}</small></span>${pips(rk[k] || 0, m)}</div>`).join("")}${pl.tree ? "" : `<div class="irow ab"><span><b>Vigour</b><small class="muted">+2% health and damage per rank</small></span>${pips(rk.a4 || 0, 6)}</div>`}</div>
     <div class="sec"><h3>Items</h3>${(pl.items || []).length ? `<div class="islots tiny">${pl.items.map(k => ITEMS[k] ? `<div class="islot" title="${esc(ITEMS[k].name)}"><img alt="" src="${itemURL(k)}"><small>${esc(ITEMS[k].name)}</small></div>` : "").join("")}</div>` : `<p class="muted">No items.</p>`}${packedItemHTML(pl.rapierPack)}</div>
@@ -420,6 +435,18 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.51 · Live battles", date: "2026-12-23", size: "large",
+    sections: [["Watch together", [
+      "At battle time the fight fills the screen. Join late and choose Watch live or Watch from beginning.",
+      "Pause, rewind or speed up to 4×. Go live catches you up to the shared clock. No one can skip ahead.",
+      "Drag and zoom around the battlefield, see the whole map or switch between your hero and keep, even while paused.",
+      "Orders and results unlock when the fight ends. If you’re still watching, finish at your own pace or tap Results.",
+    ]], ["Hero ultimates", [
+      "Check any hero in a replay to see if their ultimate is unarmed, charging, waiting for combat or used.",
+      "Your daily highlights always include your cast. Tap its time in the report to watch it or open another lord’s build to see theirs.",
+    ]], ["Betrayals", [
+      "A banner names the traitor. A dagger and a red and gold ring mark each victim as the action slows, leaving your camera on your chosen view.",
+    ]]] },
   { v: "v1.50.7 · Defensive fire", date: "2026-12-23", size: "small",
     small: [
       "Your castle and towers only fire at enemies marching against you or targeting your hero, troops or defences. Passing armies are safe from shots and Bomb Tower splash.",

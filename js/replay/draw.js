@@ -431,22 +431,11 @@ function drawReplay(t) {
     const gap = R.waveGap || (owed ? WAVE_EMERGENCY_GAP : WAVE_GAP); // balance v5 battles: one flat gap
     return since < gap ? { total, left, cd: { rem: gap - since, of: gap, rush: !!owed } } : { total, left }; };
   const wv = R.waves ? { i: replay.waveI || (replay.waveI = (R.events || []).reduce((o, e) => { if (e.ty === "wave") (o[e.pid] = o[e.pid] || []).push([e.t, e.i]); return o; }, {})), total: WAVE_COUNT, n: R.waveCounts || null, t: replay.waveT || (replay.waveT = (R.events || []).reduce((o, e) => { if (e.ty === "wave") (o[e.pid] = o[e.pid] || []).push(e.t); return o; }, {})) } : null;
-  const bc = replay.cine && replay.cine.bmode === "hero" ? replay.cine : null;
-  const bcPre = bc ? replayFrameAt(Math.max(0, bc.t0 - .25)) : null;
   R.meta.forEach((m, k) => {
     const b = k * 4; if (b >= f0.d.length) return;
     let x = f0.d[b], y = f0.d[b + 1], hp = f0.d[b + 2]; const fl = f0.d[b + 3];
     if (f1.d.length > b && !(f1.d[b + 3] & 1)) { const x1 = f1.d[b], y1 = f1.d[b + 1]; if (Math.hypot(x1 - x, y1 - y) < 1.5) { x += (x1 - x) * a; y += (y1 - y) * a; } }
     const maxhp = replayMaxHp(m, f0);
-    if (bc && (k === bc.ci || k === bc.vi)) {
-      const [btx, bty] = betrayTraitorPos(bc), [bvx, bvy] = betrayVictimPos(bc);
-      if (k === bc.ci) { x = btx; y = bty; }
-      if (k === bc.vi) {
-        x = bvx; y = bvy;
-        const preHp = bcPre && bcPre.d && bcPre.d.length > b + 2 ? Math.max(hp, bcPre.d[b + 2]) : hp;
-        hp = bc.pt >= BETRAY_HOLD * .64 ? Math.max(0, Math.min(preHp, preHp - maxhp * .5)) : preHp;
-      }
-    }
     const color = R.colors[m.pid] || (m.pid === "neutral" ? "#d62828" : "#888888"), frac = hp / maxhp, fr = friendly(m.pid);
     if (m.kind === "castle") {
       const silk = !(fl & 1) && replaySilk(replay, m.pid, time);
@@ -460,7 +449,6 @@ function drawReplay(t) {
     if (m.key === "relic") x += titanOffset(k);
     if (healed.has(k)) items.push([Number.MAX_SAFE_INTEGER, () => drawTotemHealing(x * ts, (y + .45) * ts, healed.get(k), k)]);
     const pose = poseOf(k, time, x, y, f0, f1);
-    if (bc && k === bc.ci) { const [btx] = betrayTraitorPos(bc), [bvx] = betrayVictimPos(bc); pose.flip = bvx < btx; }
     items.push([y + .45, () => {
       const cx = x * ts, by = (y + .45) * ts;
       ctx.save(); if (fl & 8) ctx.globalAlpha = .35;
@@ -801,7 +789,7 @@ function drawEffects(time) {
       ctx.strokeStyle = hexA(e.c, .9 * (1 - p)); ctx.lineWidth = ts * .05; ctx.stroke();
     } else if (e.ty === "orbfx") { drawOrbFx(e, age, time);
     } else if (e.ty === "ultfx") { if (age <= e.dur) drawUltFx(ctx, e, age, ts);
-    } else if (e.ty === "fuse") { // bomb about to go off: pulses red, faster and brighter as the fuse burns down
+    } else if (e.ty === "fuse") { // a powder cart or a betrayal bomb
       if (age > e.dur) continue; const p = age / e.dur, on = Math.sin(age * (8 + p * 22)) > 0, x = e.x * ts, y = e.y * ts;
       ctx.save();
       if (e.cart) {
@@ -817,25 +805,8 @@ function drawEffects(time) {
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - ts * .2, rr, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       } else {
-        const sc = e.sc || 1, rad = ts * 1.9 * sc;
-        // Pulsing circular detonation ring (like Powder Cart, scaled for castle bomb) accelerating as fuse burns down
-        ctx.fillStyle = `rgba(255,62,28,${on ? (.22 + .18 * p) : (.07 + .07 * p)})`;
-        ctx.beginPath(); ctx.arc(x, y - ts * .15, rad, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = `rgba(255,${on ? 205 : 70},40,${on ? (.9 + .1 * p) : .48})`;
-        ctx.lineWidth = Math.max(2, ts * .085);
-        ctx.beginPath(); ctx.arc(x, y - ts * .15, rad, 0, Math.PI * 2); ctx.stroke();
-        // Inner contracting ring converging on the bomb
-        const inRad = rad * Math.max(.18, 1 - ((age * (1.8 + p * 2.2)) % 1));
-        ctx.strokeStyle = `rgba(255,230,120,${on ? .75 : .25})`;
-        ctx.lineWidth = Math.max(1.2, ts * .045);
-        ctx.beginPath(); ctx.arc(x, y - ts * .15, inRad, 0, Math.PI * 2); ctx.stroke();
-        // Bright flashing bomb core + sparks
-        ctx.globalCompositeOperation = "lighter";
-        const rr = ts * (.85 + .5 * p) * sc, g = ctx.createRadialGradient(x, y - ts * .25, 0, x, y - ts * .25, rr);
-        g.addColorStop(0, `rgba(255,210,80,${on ? .92 : .32})`);
-        g.addColorStop(.5, `rgba(255,70,25,${on ? .65 : .2})`);
-        g.addColorStop(1, "rgba(255,40,15,0)");
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - ts * .25, rr, 0, Math.PI * 2); ctx.fill();
+        // The betrayal marker draws the same ring as a hero strike. Keep just
+        // the fuse sparks here, so the keep and its health bar stay visible.
         for (let s = 0; s < 5; s++) {
           const sa = age * 5 + s * 1.26, sr = ts * (.25 + .55 * ((age * 2.4 + s * .2) % 1));
           ctx.fillStyle = s % 2 ? "#ffe880" : "#ff5a2a";

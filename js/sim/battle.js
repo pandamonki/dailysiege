@@ -139,6 +139,16 @@ function runBattle(plans, seed, opts = {}) {
   const top3 = pid => RANKS[pid] != null && RANKS[pid] <= 3;
   const under = pid => RANKS[pid] != null && RANKS[pid] > Math.max(3, Math.ceil(nP / 2));
   const H = o => { hl.push({ t, ...o }); return o; };
+  // Record successful casts even when fast battles omit replay events and cooldown logs.
+  const ultTimes = {}, ultTargets = {};
+  function onUlt(e, name, res) {
+    ultTimes[e.pid] = t;
+    // Frame the impact in the replay without moving the caster's scored highlight.
+    if (!fast && res?.x != null && res.y != null) ultTargets[e.pid] = [res.x, res.y];
+    anyUlt = true;
+    txt(e, "BAN...KAI", "#ffd34d");
+    if (!hl.some(h => h.kind === "ult" && h.pid === e.pid && h.t === t)) H({ kind: "ult", ab: name, gen: 1, pid: e.pid, x: e.x, y: e.y, score: 50 });
+  }
   const champOf = pid => ents.find(e => e.pid === pid && e.kind === "champ");
   // Only a generic castle line can be suppressed by the 4s cooldown.
   const quip = (pid, who, heroUid) => {
@@ -178,7 +188,7 @@ function runBattle(plans, seed, opts = {}) {
   // skill-tree heroes (battles with opts.heroV3): all their skills live in sim/heroTrees.js, which reaches the battle through these hooks
   const kit = HV3 ? makeTreeKit({ v4: V4, fixT: TV1, ents, DT, d, fxv, setFx, deal, heal, enemiesNear, friendsNear, minBy, ev, aoe, shot, slash, txt, add, pending, walls, traps, P, order, rng, NN, allied, hostile, log,
     t: () => t, sd: () => sdOn(), sdR: () => (sd && sd.r) || 0, tickN: n => tick % n === 0, tickNo: () => tick, getAb: () => curAb, setAb: v => { curAb = v; }, abRec, atkEv, vis, fighting, kill: (e, s) => kill(e, s), cd: cdNote, blink: (e, x, y) => blink(e, x, y), wallAt: (e, x, y) => wallAt(e, x, y), addDot: (a, b, c, d2, k) => addDot(a, b, c, d2, k),
-    poss: pid => poss(pid), goalPid: e => goalPid(e), canEngage, isBounty: pid => !!RANKS[pid] && RANKS[pid] <= 3, onUlt: (e, name) => { P[e.pid].ultCast = true; anyUlt = true; txt(e, "BAN...KAI", "#ffd34d"); if (!hl.some(h => h.kind === "ult" && h.pid === e.pid && h.t === t)) H({ kind: "ult", ab: name, gen: 1, pid: e.pid, x: e.x, y: e.y, score: 50 }); } }) : null;
+    poss: pid => poss(pid), goalPid: e => goalPid(e), canEngage, isBounty: pid => !!RANKS[pid] && RANKS[pid] <= 3, onUlt }) : null;
   function applyItemSet(e, itemList, pl, allowRapier = false) {
     const its = new Set((itemList || []).filter(k => ITEMS[k] && (allowRapier || k !== "rapier")));
     e.itemSet = its;
@@ -397,7 +407,12 @@ function runBattle(plans, seed, opts = {}) {
         const e = add({ order: pl.ordV2 ? "army" : pc.order || "army", pid: pl.pid, kind: "champ", cls: pl.cls, key: "c-" + pl.cls, x: pc.c + .5, y: pc.r + .5, maxhp: b.hp * hpMul, atk: b.atk * atkMul, range: b.range, as: b.as,
           spd: b.spd * ((g.charm || 0) >= 1 ? 1.15 : 1), armor: b.armor,
           cdMul: ((g.charm || 0) >= 2 ? .8 : 1) * (pl.blessing === "arcane" ? BLESS_ARCANE_CD : 1), phoenix: (g.charm || 0) >= 3, respawns: opts.duel ? 0 : 2, shot: b.shot, ranks: { ...pl.ranks }, ranks0: { ...pl.ranks }, picks: pl.picks, triggers: pl.triggers, cds: {} });
-        e.hp = e.maxhp; if (!HV3) { ["a1", "a2", "a3"].forEach((k, j) => e.cds[k] = 2 + (TV1 ? fixedFrac(e.slot * 4 + j) : rng()) * 3); e.cds.ult = 10 + (TV1 ? fixedFrac(e.slot * 4 + 3) : rng()) * 8; }
+        e.hp = e.maxhp;
+        if (!HV3) {
+          ["a1", "a2", "a3"].forEach((k, j) => e.cds[k] = 2 + (TV1 ? fixedFrac(e.slot * 4 + j) : rng()) * 3);
+          e.cds.ult = 10 + (TV1 ? fixedFrac(e.slot * 4 + 3) : rng()) * 8;
+          if (e.ranks.ult) e.ultReadyAt = e.cds.ult;
+        }
         e.ultArm = pl.ultArm !== false; e.heroLvl = lvl; e.lvl0 = lvl; e.xp = pl.xp0 || 0; e.xp0 = e.xp; e.gains = 0;
         if (!HV3 && pl.cls === "archer" && pl.ranks.a3) { e.evade = ext([.1, .18, .25], pl.ranks.a3); e.counter = pl.picks.a3 === "Counter"; e.kite = pl.picks.a3 === "Kite"; }
         const base = { kind: "champ", atk: e.atk, maxhp: e.maxhp, spd: e.spd, evade: e.evade, armor: e.armor };
@@ -502,6 +517,7 @@ function runBattle(plans, seed, opts = {}) {
   }
   const meta = () => ents.map(e => ({ kind: e.kind, pid: e.pid, key: e.key, merc: !!e.merc, champ: e.kind === "champ", maxhp: e.maxhp, ...(e.maxhp0 != null ? { maxhp0: e.maxhp0 } : {}), tile: e.kind === "castle" ? [Math.floor(e.y), Math.floor(e.x)] : null,
     maxHpHistory: maxHpHistory[e.id],
+    ...(e.ultReadyAt != null ? { ultArm: e.ultArm, ultReadyAt: e.ultReadyAt } : {}),
     ...(e.gt ? { gt: true, born: e.born } : (e.relic || e.kind === "summon") && e.born != null ? { born: e.born } : {}),
     ...replayGear(e), range: e.range, as: e.as, atype: e.atype || null, armour: e.armour || null,
     lvl: e.kind === "champ" ? (e.lvl0 || 1) : (e.lvl || null), xp0: e.kind === "champ" ? (e.xp0 || 0) : null, lvlTo: e.kind === "champ" ? e.heroLvl : null, captain: !!e.captain, cls: e.cls || null, ranks: e.ranks0 || e.ranks || null, tree: e.tr0 || null, picks: e.picks || null,
@@ -1405,7 +1421,9 @@ function runBattle(plans, seed, opts = {}) {
       const escape = e.cls === "mage" && k === "a3" && e.picks.a3 === "Escape" && e.hp / e.maxhp < .3;
       if (!escape && !triggerOk(e, k)) continue;
       const fn = ABIL[e.cls][k]; if (!fn) continue;
-      curAb = abName(e, k); const ok = fn(e); if (ok) { abRec(e, curAb).casts++; if (k === "ult") { P[e.pid].ultCast = true; anyUlt = true; txt(e, "BAN...KAI", "#ffd34d"); if (!hl.some(h => h.kind === "ult" && h.pid === e.pid && h.t === t)) H({ kind: "ult", ab: curAb, gen: 1, pid: e.pid, x: e.x, y: e.y, score: 50 }); } } curAb = null;
+      curAb = abName(e, k); const ok = fn(e);
+      if (ok) { abRec(e, curAb).casts++; if (k === "ult") onUlt(e, curAb); }
+      curAb = null;
       if (!ok) continue;
       { const sp = e.cls + "_" + k, art = SPELL_ART[sp]; if (art) { const at = art.at === "t" && live(e.tgt) ? e.tgt : e; ev({ ty: "spell", sp, x: at.x, y: at.y - .2, r: art.r }); } atkEv(e, live(e.tgt) ? e.tgt : e, "c"); }
       e.cds[k] = k === "ult" ? 1e9 : t + COOLDOWN[e.cls][k] * BAL.cd * (1 - .1 * (e.ranks[k] - 1)) * e.cdMul; e.castLock = t + .4; cdNote(e, k, e.cds[k]); // the ultimate is once per fight
@@ -2114,5 +2132,58 @@ function runBattle(plans, seed, opts = {}) {
     if (added > 0) log(added === 1 ? "An unclaimed Divine Rapier is drawn to the centre of the battlefield!" : `${added} unclaimed Divine Rapiers are drawn to the centre of the battlefield!`, "big");
   }
   order.forEach(pid => { const c = P[pid].castle; st(pid).castleEnd = c && c.maxhp ? Math.max(0, c.hp) / c.maxhp : 0; });
-  return { stats: ST, twist: TW, ...(santaKill ? { santaKill } : {}), ...(lastAlly ? { lastAlly } : {}), ...(LV2 ? { lvlV2: true } : {}), ...(sdOn() ? { sudden: { t0: sd.t0, go: sd.go, ...(SD2 ? { r: sd.r } : {}) } } : {}), ...(V3 && !opts.duel ? { waves: true, waveCounts: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).length])), ...(plans.some(p => p.waveV2) ? { waveV2: true, ...(BV5 ? { waveGap: WAVE_GAP_V5 } : {}), ...(order.some(pid => (P[pid].waves || []).some(w => w.rush === false)) ? { waveRushOff: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).map((w, i) => (w.rush === false ? i : -1)).filter(i => i >= 0)]).filter(([, a]) => a.length)) } : {}) } : {}) } : {}), me: mePid, feudsNew: [...feudsNew], trapsUsed, awards, ultCast: order.filter(pid => P[pid].ultCast), lvl: lvlOut, rapiers: swords.filter(s => s.from !== s.to && !(s.from === "neutral" && !s.to)).map(({ from, to }) => ({ from, to })), pairsEnd, pacts0: pact0, team: teamWin, wallMeta: walls.map(w => ({ pid: w.pid, x: w.x0, y: w.y0, dir: w.dir, maxhp: w.maxhp, tier: w.tier, ...(w.born != null ? { born: w.born } : {}) })), tel, frames, events, cdlog, xplog, logs, hl, ranks: RANKS, meta: meta(), results, order, colors: Object.fromEntries(order.map(p => [p, P[p].color])), traps, duration: t };
+  return { stats: ST, twist: TW, ...(santaKill ? { santaKill } : {}), ...(lastAlly ? { lastAlly } : {}), ...(LV2 ? { lvlV2: true } : {}), ...(sdOn() ? { sudden: { t0: sd.t0, go: sd.go, ...(SD2 ? { r: sd.r } : {}) } } : {}), ...(V3 && !opts.duel ? { waves: true, waveCounts: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).length])), ...(plans.some(p => p.waveV2) ? { waveV2: true, ...(BV5 ? { waveGap: WAVE_GAP_V5 } : {}), ...(order.some(pid => (P[pid].waves || []).some(w => w.rush === false)) ? { waveRushOff: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).map((w, i) => (w.rush === false ? i : -1)).filter(i => i >= 0)]).filter(([, a]) => a.length)) } : {}) } : {}) } : {}), me: mePid, feudsNew: [...feudsNew], trapsUsed, awards, ultCast: order.filter(pid => Object.hasOwn(ultTimes, pid)), ultTimes, ...(!fast ? { ultTargets } : {}), lvl: lvlOut, rapiers: swords.filter(s => s.from !== s.to && !(s.from === "neutral" && !s.to)).map(({ from, to }) => ({ from, to })), pairsEnd, pacts0: pact0, team: teamWin, wallMeta: walls.map(w => ({ pid: w.pid, x: w.x0, y: w.y0, dir: w.dir, maxhp: w.maxhp, tier: w.tier, ...(w.born != null ? { born: w.born } : {}) })), tel, frames, events, cdlog, xplog, logs, hl, ranks: RANKS, meta: meta(), results, order, colors: Object.fromEntries(order.map(p => [p, P[p].color])), traps, duration: t };
+}
+
+// The server and every viewer share the same replay clock. Betrayals slow
+// combat continuously, with overlapping intervals slowed only once.
+const BETRAY_SLOW = .65;
+const BETRAY_TIMELINES = new WeakMap();
+function betrayalEnd(h) {
+  if (h.bmode === "hero") return h.t + 2.25;
+  const fuse = h.bases?.length ? Math.max(...h.bases.map(b => b.fuse ?? 1.4)) : 1.4;
+  return h.t + (fuse + .85);
+}
+function betrayTimeline(R) {
+  const cached = BETRAY_TIMELINES.get(R);
+  if (cached) return cached;
+  const segs = [];
+  const events = (R.hl || []).filter(h => h.kind === "betray").sort((a, b) => a.t - b.t);
+  for (const h of events) {
+    const t = Math.max(0, h.t), end = Math.min(R.duration, betrayalEnd(h));
+    if (end <= t) continue;
+    const prev = segs[segs.length - 1];
+    if (prev && t <= prev.end) prev.end = Math.max(prev.end, end);
+    else segs.push({ t, end });
+  }
+  let extra = 0;
+  for (const seg of segs) {
+    seg.v0 = seg.t + extra;
+    extra += (seg.end - seg.t) * (1 / BETRAY_SLOW - 1);
+    seg.v1 = seg.end + extra;
+  }
+  const timeline = { totalDur: R.duration + extra, segs, events };
+  BETRAY_TIMELINES.set(R, timeline);
+  return timeline;
+}
+function replayTotalDur(R) { return betrayTimeline(R).totalDur; }
+function replayTimelineAt(R, vtime) {
+  const { totalDur, segs } = betrayTimeline(R);
+  if (vtime >= totalDur) return { simT: R.duration };
+  for (let i = segs.length - 1; i >= 0; i--) {
+    const s = segs[i];
+    if (vtime >= s.v1) return { simT: s.end + (vtime - s.v1) };
+    if (vtime >= s.v0) return { simT: s.t + (vtime - s.v0) * BETRAY_SLOW };
+  }
+  return { simT: Math.max(0, vtime) };
+}
+function replayVirtualTime(R, simT) {
+  const { totalDur, segs } = betrayTimeline(R);
+  if (simT >= R.duration) return totalDur;
+  for (let i = segs.length - 1; i >= 0; i--) {
+    const s = segs[i];
+    if (simT >= s.end) return s.v1 + (simT - s.end);
+    if (simT >= s.t) return s.v0 + (simT - s.t) / BETRAY_SLOW;
+  }
+  return Math.max(0, simT);
 }

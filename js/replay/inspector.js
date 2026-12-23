@@ -63,10 +63,18 @@ function xpState(k, m, time) { // experience bar at this moment: { x, n, L, a, t
   const L = c ? c.L : (m.lvl || 1), n = c ? c.n : (R.lvlV2 ? xpNeedV2 : xpNeed)(L); return { x: c ? c.x : (m.xp0 || 0), n, L, a: c ? c.a : 0, t: c ? c.t : -99, max: L >= max };
 }
 function cdState(id, key, time) { // { ready, left, max, used } for a skill or item at this moment of the replay
-  const R = replay.res; if (!R.cdlog) return { ready: true };
-  if (!cdIdx || cdIdx.R !== R) { cdIdx = { R, m: {} }; R.cdlog.forEach(c => (cdIdx.m[c.id + "|" + c.k] = cdIdx.m[c.id + "|" + c.k] || []).push(c)); }
-  const a = cdIdx.m[id + "|" + key]; if (!a) return { ready: true };
+  const R = replay.res, m = R.meta[id];
+  if (!cdIdx || cdIdx.R !== R) { cdIdx = { R, m: {} }; (R.cdlog || []).forEach(c => (cdIdx.m[c.id + "|" + c.k] = cdIdx.m[c.id + "|" + c.k] || []).push(c)); }
+  const a = cdIdx.m[id + "|" + key] || [];
   let c = null; for (let i = 0; i < a.length && a[i].t <= time; i++) c = a[i];
+  // Freeze ticks can delay the opening cooldown. Only use changes the replay has reached.
+  if (m.ultReadyAt != null && (key === "ult" || /^[012]\.5$/.test(key))) {
+    if (!m.ultArm) return { ultStatus: "Unarmed" };
+    const at = R.ultTimes?.[m.pid], left = (c ? c.r : m.ultReadyAt) - time;
+    if (at != null && at <= time) return { used: true, ultStatus: "Used at " + ultimateTimeLabel(at) };
+    if (left > 0) return { left, max: m.ultReadyAt, ultStatus: "Charging · " + Math.ceil(left) + "s" };
+    return { ready: true, ultStatus: "Waiting for combat" };
+  }
   if (!c) return { ready: true };
   if (c.r >= 1e8) return { used: true };
   return c.r > time ? { left: c.r - time, max: c.r - c.t } : { ready: true };
@@ -149,9 +157,14 @@ function dockHTML(src, opts = {}) {
   const gear = opts.hasRapier == null ? src.m : replayEquipment(src.m, opts.hasRapier);
   const m = gear === src.m ? src.m : { ...src.m, ...gear };
   const por = img ? `<img alt="" src="${img}">` : m.kind === "castle" ? `<img class="art" alt="" src="icons/ui/castle${m.ctier || 1}.webp">` : `<div class="gl">${m.kind === "totem" ? "✦" : m.kind === "wall" ? "▦" : "W"}</div>`;
-  let bot = "";
+  let bot = "", progress = opts.actions || "";
   if (m.kind === "champ") {
     const { act, pas } = heroSkills(m, src.ranks), cap = Math.max(1, Math.min(3, 5 - act.length));
+    if (src.xp && !progress) {
+      const ult = act.find(a => a.ult && !a.off), status = ult && src.cd(ult.key).ultStatus;
+      progress = `<div class="ud-xp" id="udxp" data-act="dtip" data-v="s:xp"><i></i><span></span></div>`;
+      if (status) progress = `<div class="ud-progress">${progress}<button class="ud-ult" data-act="dtip" data-v="a:${ult.key}"><img src="icons/ui/ultimate.webp" alt="${esc(ult.name)}"><span id="udult">${status}</span></button></div>`;
+    }
     const slot = a => `<button class="ud-sl${a.ult ? " ult" : ""}${a.off ? " off" : ""}" data-act="dtip" data-v="a:${a.key}" data-ab="${a.key}"><img alt="" src="${spellURL(a.ic, 96)}"><i class="ud-cd" hidden></i>${a.max > 1 && !src.hideRanks ? `<span class="rk">${a.rank}/${a.max}</span>` : ""}</button>`;
     const mini = a => `<button class="ud-mini" data-act="dtip" data-v="a:${a.key}" title="${esc(a.name)}"><img alt="" src="${spellURL(a.ic, 48)}"></button>`;
     const initial = (m.items || []).filter(ik => ITEMS[ik]), cells = [];
@@ -180,7 +193,7 @@ function dockHTML(src, opts = {}) {
   }
   return `<div class="ud-top"><div class="ud-por" style="--c:${color}">${por}${m.lvl ? `<div class="ud-lv" id="udlv">${m.lvl}</div>` : ""}</div>
     <div class="ud-id"><div class="ud-nm"><b>${esc(title)}</b><span class="ud-who">${crestMark(m.pid, color, "bcrest", m.banner)}${esc(who)}</span><span class="ud-st" id="udst"></span>${src.follow != null && m.kind === "champ" ? (followIdx() === src.follow && replay.auto && replay.camLock !== "keep" ? `<span class="ud-fol on">🎥 Following</span>` : `<button class="ud-fol" data-act="rfollow" data-v="${src.follow}">🎥 Follow</button>`) : ""}</div>
-    <div class="ud-bar" id="udbar"><i></i><span></span></div>${opts.actions || (src.xp && m.kind === "champ" ? `<div class="ud-xp" id="udxp" data-act="dtip" data-v="s:xp"><i></i><span></span></div>` : "")}</div></div>
+    <div class="ud-bar" id="udbar"><i></i><span></span></div>${progress}</div></div>
     <div class="ud-stats">${dockStats(m)}</div>${bot}`;
 }
 // the card that opens when a stat, skill or item is tapped
@@ -196,14 +209,19 @@ function dockTip(src, key) {
   }
   if (kind === "p") { const sk = heroSkills(m, src.ranks); return { title: "Passive skills", body: sk.pas.map(a => `${a.name}${a.max > 1 ? " " + a.rank + "/" + a.max : ""}`).join(" · "), meta: "<span>Always active</span>" }; }
   if (kind === "a") { const sk = heroSkills(m, src.ranks), a = [...sk.act, ...sk.pas].find(x => x.key === id); if (!a) return null;
-    const act = sk.act.includes(a), c = act && !a.off ? src.cd(a.key) : null;
+    const act = sk.act.includes(a);
+    let meta = act ? "<span>Not learned</span>" : "<span>Passive</span>";
+    if (act && !a.off) {
+      const c = src.cd(a.key), status = c.ultStatus ? `<b>${c.ultStatus}</b>` : c.used ? "<b>Used</b>" : c.left ? `Ready in <b>${Math.ceil(c.left)}s</b>` : "<b>Ready</b>";
+      meta = `${a.cd ? `<span>Cooldown <b>${Math.round(a.cd)}s</b></span>` : ""}<span>${a.ult ? "Once per fight · " : ""}${status}</span>`;
+    }
     return { img: spellURL(a.ic, 96), title: a.name, sub: a.max > 1 ? `Rank ${a.rank} of ${a.max}` : a.ult ? "Ultimate" : "", body: a.desc,
-      meta: act ? (a.off ? "<span>Not learned</span>" : `${a.cd ? `<span>Cooldown <b>${Math.round(a.cd)}s</b></span>` : ""}<span>${a.ult ? "Once per fight · " : ""}${c.used ? "<b>Used</b>" : c.left ? `Ready in <b>${Math.ceil(c.left)}s</b>` : "<b>Ready</b>"}</span>`) : "<span>Passive</span>" }; }
+      meta }; }
   return null;
 }
 function updateInspector() {
   const box = document.getElementById("ud"), tipEl = document.getElementById("udtip"); if (!box) return;
-  if (!replay || replay.reel) { box.hidden = tipEl.hidden = true; return; }
+  if (!replay || replay.reel || replay.stream) { box.hidden = tipEl.hidden = true; return; }
   const k = dockTarget(), R = replay.res, isWall = typeof k === "string" && k.startsWith("w:"), m = isWall ? null : R.meta[k]; box.hidden = false;
   const f = replayFrameAt(replay.time), hasRapier = m?.kind === "champ" && !!(f.d[k * 4 + 3] & 256);
   if (replay.inspectKey !== k || (m?.kind === "champ" && replay.inspectRap !== hasRapier)) {
@@ -234,6 +252,11 @@ function updateInspector() {
     { const xs = xpState(k, m, replay.time), xb = document.getElementById("udxp"); if (xb) { xb.firstChild.style.width = (xs.max ? 100 : Math.min(100, xs.x / xs.n * 100)) + "%"; xb.lastChild.textContent = xs.max ? "Max level" : `XP ${Math.floor(xs.x)} / ${xs.n}`; xb.classList.toggle("gain", replay.time - xs.t < 1.2 && xs.a > 0); } }
     if (replay.inspectLvl !== L) { const first = replay.inspectLvl == null; replay.inspectLvl = L; if (!first && !m.tree) { replay.inspectKey = null; return updateInspector(); } const lv = document.getElementById("udlv"); if (lv) lv.textContent = L; const sl = document.querySelector("#udlvl b"); if (sl) sl.textContent = "Level " + L; const sa = document.querySelector("#udatk b"); const fa = (gear.fatk || 0) + (hasRapier ? ITEM_ATK.rapier : 0); if (sa) sa.innerHTML = fa ? atkSplit(ls.atk - (gear.fatk || 0), fa) : Math.round(ls.atk); }
     box.querySelectorAll(".ud-sl[data-ab], .ud-sl[data-it]").forEach(el => { const key = el.dataset.ab || "i:" + el.dataset.it, c = cdState(k, key, replay.time), o = el.lastElementChild.className === "ud-cd" ? el.lastElementChild : el.querySelector(".ud-cd"); if (!o) return;
+      if (c.ultStatus) {
+        const label = document.getElementById("udult");
+        if (label && label.textContent !== c.ultStatus) label.textContent = c.ultStatus;
+        el.classList.toggle("off", !m.ultArm);
+      }
       o.hidden = !(c.left || c.used); el.classList.toggle("cool", !!(c.left || c.used)); if (c.used) { o.textContent = "USED"; o.className = "ud-cd used"; o.style.removeProperty("--p"); }
       else if (c.left) { o.textContent = Math.ceil(c.left); o.className = "ud-cd"; o.style.setProperty("--p", Math.round((1 - c.left / c.max) * 100) + "%"); } });
   } else if (m.captain) {
@@ -246,40 +269,21 @@ function updateInspector() {
   const html = `${t.img ? `<img alt="" src="${t.img}">` : ""}<div><h4>${esc(t.title)}<small>${esc(t.sub || "")}</small></h4><p>${esc(t.body)}</p>${t.meta ? `<div class="meta">${t.meta}</div>` : ""}</div>`;
   if (tipEl.dataset.h !== html) { tipEl.innerHTML = html; tipEl.dataset.h = html; } tipEl.className = "ud-tip" + (t.img ? "" : " noimg"); tipEl.hidden = false;
 }
-function applyBetrayCineCam(c) {
-  if (!c) return;
-  if (c.phase === "traitor") {
-    const [tx, ty] = betrayTraitorPos(c);
-    flyTo(tx * ts, (ty - .3) * ts, 2.45);
-  } else if (c.phase === "bases") {
-    const b = c.bases[c.baseIdx] || c.bases[0];
-    if (b) flyTo(b.x * ts, (b.y - .3) * ts, 1.85);
-  }
-}
 function tickReplay(ms) {
   const dt = Math.min(.1, (ms - lastMs) / 1000 || 0); lastMs = ms;
   if (!replay) return;
   if (replay.reel) { tickReel(dt); return; }
-  const R = replay.res, totalDur = typeof replayTotalDur === "function" ? replayTotalDur(R) : R.duration;
+  const R = replay.res, stream = replay.stream && LIVE.stream;
+  if (stream && !stream.ended && streamNow() >= stream.endsAt) { liveChanged(); return; }
+  const totalDur = replayTotalDur(R);
   if (replay.vtime == null) replay.vtime = replay.time || 0;
   if (replay.playing) {
     const vt0 = replay.vtime, t0 = replay.time;
-    const curState = typeof replayTimelineAt === "function" ? replayTimelineAt(R, vt0) : { simT: vt0, cine: null, inHold: false, seg: null };
-    const rate = curState.inHold ? 1 : (curState.cine && curState.cine.phase === "bases") ? BETRAY_BASE_SLOW : replay.speed;
-    replay.vtime = Math.min(totalDur, vt0 + dt * rate);
-    const nextState = typeof replayTimelineAt === "function" ? replayTimelineAt(R, replay.vtime) : { simT: replay.vtime, cine: null, inHold: false, seg: null };
-    // Play betrayal sting whenever playback crosses into a betrayal hold (works on rewatches too)
-    if (nextState.inHold && nextState.seg && vt0 < nextState.seg.v0) sting("betray");
-    // Engage betrayal fight camera lock right as a hero betrayal hold finishes
-    if (curState.inHold && curState.seg && curState.seg.bmode === "hero" && !nextState.inHold && replay.vtime >= curState.seg.v1) {
-      const c = curState.cine;
-      if (c && (c.ci >= 0 || c.vi >= 0)) {
-        replay.auto = true; replay.camLock = "betray"; replay.betrayFocus = { ci: c.ci, vi: c.vi };
-        replay.follow = c.ci >= 0 ? c.ci : c.vi; replay.camMode = null;
-      }
-    }
-    replay.time = nextState.simT;
-    replay.cine = nextState.cine;
+    // Live viewers follow the server clock even after sleeping or dropping frames.
+    const next = vt0 + dt * replay.speed;
+    replay.vtime = stream ? streamPosition(stream, replay.atLive ? Infinity : next) : Math.min(totalDur, next);
+    replay.time = replayTimelineAt(R, replay.vtime).simT;
+    betrayalSting(R, t0, replay.time);
     try { const E = R.events || [], me = R.me; if (replay.time > t0 && replay.time - t0 < .6) for (let i = lowerBound(E, t0); i < E.length && E[i].t <= replay.time; i++) if (E[i].t > t0) { const ev = E[i]; // the sounds of the fight: one per kind of event, rate-limited inside MUSIC.sfx
       if (ev.ty === "lvl") { const m = R.meta[ev.id]; MUSIC.sfx("levelup", m && m.pid === me ? 1 : .3); }
       else if (ev.ty === "atk") MUSIC.sfx(ev.k === "r" ? "twang" : ev.k === "c" ? "magic" : "clash", .5);
@@ -287,14 +291,14 @@ function tickReplay(ms) {
       else if (ev.ty === "spell") MUSIC.sfx("magic", .8);
       else if (ev.ty === "ultfx" || (ev.ty === "aoe" && ev.r >= 1.5)) MUSIC.sfx("boom", .8);
       else if (ev.ty === "sudden") MUSIC.sfx("horn", 1); } } catch (e) {}
-    if (replay.vtime >= totalDur) { replay.vtime = totalDur; replay.time = R.duration; replay.cine = null; replay.playing = false; if (!replay.done) { replay.done = true; const fin = () => { if (reportBack) leaveBattle(); else open("results"); }; const R0 = R, board = () => standingsAnim(R0, fin), payouts = () => (typeof tavernPayoutAnim === "function" ? tavernPayoutAnim(R0, board) : board()), brand = () => (typeof traitorBrandAnim === "function" ? traitorBrandAnim(R0, payouts) : payouts()); if (replay.reel) fin(); else if (!R0.awards) brand(); else victoryCeremony(R0, brand); } }
-  }
-  if (replay.cine && (replay.cine.phase === "traitor" || replay.cine.phase === "bases")) {
-    applyBetrayCineCam(replay.cine);
-    updateReplayUI(); return;
+    if (!stream && replay.vtime >= totalDur) { replay.vtime = totalDur; replay.time = R.duration; replay.playing = false; if (!replay.done) { replay.done = true; const fin = () => { if (reportBack) leaveBattle(); else open("results"); }; const R0 = R, board = () => standingsAnim(R0, fin), payouts = () => (typeof tavernPayoutAnim === "function" ? tavernPayoutAnim(R0, board) : board()), brand = () => (typeof traitorBrandAnim === "function" ? traitorBrandAnim(R0, payouts) : payouts()); if (replay.reel) fin(); else if (!R0.awards) brand(); else victoryCeremony(R0, brand); } }
   }
   { const sdn = R && R.sudden, inArena = !!(sdn && replay.time >= sdn.t0); // sudden death always swings the camera to the arena once, even if the viewer was steering it themselves
     if (inArena && !replay.sdCam) { replay.auto = true; replay.camLock = null; replay.camMode = null; } replay.sdCam = inArena; }
   if (replay.auto) autoCam();
+  if (stream) {
+    if (stream.ended && replay.atLive) { liveChanged(); return; }
+    updateCastleTrack(); updateStreamControls(stream); return;
+  }
   updateReplayUI();
 }

@@ -164,18 +164,21 @@ if (want("camp")) {
 
 if (want("replay") || want("report")) { // fight a real battle, then picture the replay and the report
   await quiet();
-  await page.locator('.sealbar[data-act="battle"]').click(); await wait(500);
-  const go = page.locator("text=To battle"); if (await go.count()) await go.first().click();
-  await page.waitForFunction(() => mode === "replay" && replay && replay.res, null, { timeout: 30000 });
-  if (want("replay")) { // just before the first hero falls, while the camera follows your hero
-    await js(() => { const h = replay.res.hl.find(x => x.kind === "firstblood") || replay.res.hl[0]; replay.time = Math.max(0, (h ? h.t : 30) - 2.5); replay.speed = 1; replay.playing = true; });
-    await wait(2000); await js(() => { replay.playing = false; render(); }); await wait(400);
-    await shot("replay", ["#map", "#rbar"], "screen");
-  }
-  await js(() => { replay.vtime = Math.max(0, replayTotalDur(replay.res) - 1); replay.playing = true; });
-  await page.waitForFunction(() => !replay || replay.done, null, { timeout: 60000 });
-  await wait(1500);
-  for (let i = 0; i < 8; i++) { const c = page.locator('button:has-text("Continue"):visible'); if (await c.count()) { await c.first().click(); await wait(600); } }
+  // Use a real cast in both pictures so the guide shows the same hero and replay time.
+  await js(() => {
+    const inputs = practiceInputs();
+    Object.assign(inputs.plans[0], { cls: "shaman", level: 13, ultArm: true,
+      tree: { ...emptyTree(), base: 1, b3: [4, 4, 1, 1, 1, 1] } });
+    playPractice(inputs);
+    if (!LASTP.ultTimes.you) throw new Error("The guide Shaman did not cast");
+    startBattle({ cast: "you" });
+    replay.time += .6;
+    replay.vtime = replayVirtualTime(replay.res, replay.time);
+    replay.playing = false;
+  });
+  await wait(600);
+  if (want("replay")) await shot("replay", ["#map", "#rbar", "#ud .ud-ult"], "screen");
+  await js(() => leaveBattle());
   if (want("report")) {
     // The morning prompt precedes the scoreboard. Include a settled example from this battle.
     await show({ type: "report", id: "practice" });
@@ -185,10 +188,10 @@ if (want("replay") || want("report")) { // fight a real battle, then picture the
       const ids = LASTP.results.map(r => r.pid), winner = LASTP.results.find(r => r.place === 1).pid;
       const bets = { you: { winner: { pid: winner, gold: 50 } } };
       const paid = settleBets(LASTP, bets, {}, ids).wagers;
-      body.replaceChildren(prompt.querySelector(".row"), ...[...body.querySelectorAll(".rcard")].slice(0, 2));
-      body.firstElementChild.insertAdjacentHTML("afterend", wagersHTML(paid, id => LASTP.names[id]));
+      body.replaceChildren(prompt.querySelector(".row"), body.querySelector(".ult-watch"), ...[...body.querySelectorAll(".rcard")].slice(0, 2));
+      body.querySelector(".ult-watch").insertAdjacentHTML("afterend", wagersHTML(paid, id => LASTP.names[id]));
     });
-    await shot("report", ["#sheet .row", "#sheet .tv-payouts", ["#sheet .rcard", "all"]], "sheet");
+    await shot("report", ["#sheet .row", "#sheet .ult-watch", "#sheet .tv-payouts", ["#sheet .rcard", "all"]], "sheet");
   }
 }
 

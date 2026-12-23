@@ -386,7 +386,7 @@ function playPractice(inputs, saved) {
     gain: Object.fromEntries(Object.entries(res.lvl).map(([k, v]) => [k, v.gain])),
     xp: Object.fromEntries(Object.entries(res.lvl).map(([k, v]) => [k, v.xp])),
     gold: Object.fromEntries(res.results.map(r => [r.pid, r.gold])), team: !!res.team,
-    names: Object.fromEntries(inputs.plans.map(p => [p.pid, p.name])), ults: res.ultCast, awards: res.awards,
+    names: Object.fromEntries(inputs.plans.map(p => [p.pid, p.name])), ults: res.ultCast, ultTimes: res.ultTimes, awards: res.awards,
     wagers: bs.wagers, trapsUsed: res.trapsUsed, blessed: !!inputs.plans[0].blessing, mercs, rapiers: res.rapiers,
     transfers: inputs.transfers, santaKill: res.santaKill || null,
     betrayals: res.hl.filter(h => h.kind === "betray").flatMap(h => (h.victims && h.victims.length ? h.victims : [h.other]).map(v => ({ pid: h.pid, other: v, bmode: h.bmode || "base" }))) };
@@ -413,15 +413,40 @@ function startBattle(watch) {
   flyTo(W / 2, W / 2, 0);
   render(); buildReplayUI();
   res.dip = diplomacyReport(plansUsed, persist, res.hl, res.me);
+  if (watch?.cast) { jumpToUltimate(watch.cast); return; }
   if (watch === "reel") { startReel(false); return; }
   const intro = introData(plansUsed, persist, bets, res.names, finalDay, santaRap, centerRap);
   showIntro(intro, () => rapierIntroAnim(intro, () => tavernWagersAnim(intro, () => { if (replay) replay.playing = true; })));
+}
+// The saved time is a combat tick. The scrubber also includes slow motion.
+function ultimateTimeLabel(seconds) {
+  const ticks = Math.round(seconds * 10);
+  return fmt(ticks / 10) + "." + ticks % 10;
+}
+function jumpToUltimate(pid) {
+  if (!replay || replay.stream || LIVE.stream) return;
+  const R = replay.res, time = R.ultTimes?.[pid];
+  const index = R.meta.findIndex(m => m.kind === "champ" && m.pid === pid);
+  if (!Number.isFinite(time) || index < 0) { open("results"); return; }
+  sheet = null;
+  Object.assign(replay, { time, vtime: replayVirtualTime(R, time), playing: true, speed: 1, done: false,
+    sel: index, tip: null, follow: pid === R.me ? null : index, auto: true, camLock: null,
+    camMode: null, castFocus: { index, time } });
+  autoCam();
+  updateReplayUI();
+}
+function watchReport(id, how) {
+  reportBack = id;
+  if (id === "practice") { withPrepNote(() => startBattle(how)); return; }
+  try { localStorage.setItem(seenKey(), id); } catch (e) {}
+  watchLiveBattle(id, how);
 }
 function liveYesterdayBets(dayKey) {
   const b = LIVE.battles[addDays(dayKey, -1)];
   return b && weekdayOf(dayKey) > 1 ? b.betrayals || [] : [];
 }
 function leaveBattle() {
+  if (replay?.stream) return;
   const map = replay && replay.planningMap;
   SAW_REPLAY = true; mode = "plan"; replay = null; camTarget = null;
   ptrs.clear(); pinch = null; drag = null;

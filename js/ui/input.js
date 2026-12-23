@@ -2,6 +2,7 @@
 
 // ----- map input: tap, drag to pan, pinch or wheel to zoom -----
 function tapAt(clientX, clientY) {
+  if (LIVE.stream) return; // Stream gestures move the camera, never select a unit or open an inspector.
   const rc = cvs.getBoundingClientRect();
   const wx = cam.x + (clientX - rc.left) / cam.z, wy = cam.y + (clientY - rc.top) / cam.z;
   if (mode === "replay") { pickInReplay(wx / ts, wy / ts); return; }
@@ -96,7 +97,7 @@ cvs.addEventListener("pointermove", e => {
   } else if (drag) {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!moved && Math.hypot(dx, dy) > 14) moved = true;
-    if (moved && replay && (replay.auto || replay.camLock)) { replay.auto = false; replay.camLock = null; replay.inspectKey = null; updateReplayUI(); }
+    if (moved && replay && (replay.auto || replay.camLock)) { camTarget = null; replay.auto = false; replay.camLock = null; replay.inspectKey = null; updateReplayUI(); }
     if (moved) { cam.x = drag.cx - dx / cam.z; cam.y = drag.cy - dy / cam.z; clampCam(); }
   }
 });
@@ -117,6 +118,14 @@ cvs.addEventListener("wheel", e => {
   const rc = cvs.getBoundingClientRect(); zoomAt(e.clientX - rc.left, e.clientY - rc.top, cam.z * Math.exp(-e.deltaY * .0015));
 }, { passive: false });
 cvs.addEventListener("keydown", e => {
+  if (replay?.stream) {
+    if (["+", "=", "-"].includes(e.key)) {
+      e.preventDefault(); A[e.key === "-" ? "zout" : "zin"](); return;
+    }
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+      camTarget = null; replay.auto = false; replay.camLock = null; updateReplayUI();
+    }
+  }
   const step = 40 / cam.z;
   if (e.key === "ArrowLeft") cam.x -= step; else if (e.key === "ArrowRight") cam.x += step;
   else if (e.key === "ArrowUp") cam.y -= step; else if (e.key === "ArrowDown") cam.y += step;

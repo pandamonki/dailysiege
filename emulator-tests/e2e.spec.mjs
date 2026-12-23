@@ -10,6 +10,51 @@ const BASE = "http://127.0.0.1:5000/", AUTH = "http://127.0.0.1:9099", PROJECT =
 let browser; const P = {}; // pages by name
 const WAIT = { timeout: 30000 };
 
+// Run the real published stream on every device. Shorten only its remaining
+// window in the emulator so tests can also exercise the next planning day.
+async function watchStream(pages, day, join) {
+  const windows = await Promise.all(pages.map(async p => {
+    await p.waitForFunction(day => replay?.stream && replay.day === day, day, WAIT);
+    const controls = await p.locator(":is(button,input,select,[data-act]):visible").evaluateAll(els =>
+      els.map(el => el.closest("#rbar") ? el.id : el.closest(".zoom") ? el.dataset.act : el.outerHTML).sort());
+    assert.deepEqual(controls, ["rauto", "stream-back", "stream-forward", "stream-jump", "stream-play", "stream-seek", "stream-speed",
+      "zall", "zhome", "zin", "zout"], "only playback and camera controls should be visible");
+    assert.equal(await p.locator("#sheet:visible, #commands:visible, #ud:visible, #udtip:visible").count(), 0);
+    return p.evaluate(() => LIVE.config.battleStream);
+  }));
+  for (const window of windows) assert.deepEqual(window, windows[0]);
+  const guest = pages[1];
+  if (join) {
+    await guest.reload();
+    await guest.locator("#stream-live").waitFor(WAIT);
+    assert.equal(await guest.locator("#stream-beginning").isVisible(), true);
+    assert.equal(await guest.locator("#map").isVisible(), false, "no spoilers before the choice");
+    await guest.locator("#stream-" + join).click(WAIT);
+    if (join === "beginning") {
+      await guest.locator("#stream-play").click(WAIT);
+      assert.ok(await guest.evaluate(() => !replay.playing && replay.time < 2 && !replay.atLive));
+    } else {
+      assert.ok(await guest.evaluate(() => replay.atLive && replay.time <= streamLimit(LIVE.stream)));
+    }
+  }
+  const id = await pages[0].evaluate(() => DS.gameId);
+  const firestore = process.env.FIRESTORE_EMULATOR_HOST;
+  assert.ok(firestore, "only shorten the clock on the emulator");
+  const url = `http://${firestore}/v1/projects/${PROJECT}/databases/(default)/documents/games/${id}`;
+  const patch = await fetch(url + "?updateMask.fieldPaths=battleStream.endsAt", {
+    method: "PATCH", headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
+    body: JSON.stringify({ fields: { battleStream: { mapValue: { fields: {
+      endsAt: { timestampValue: new Date(Date.now() + 2000).toISOString() },
+    } } } } }),
+  });
+  assert.ok(patch.ok, await patch.text());
+  if (join === "beginning") {
+    await guest.waitForFunction(() => LIVE.stream?.ended && !replay.playing && !sheet, null, WAIT);
+    await guest.locator("#stream-jump").click(WAIT);
+  }
+  for (const p of pages) await p.waitForFunction(day => sheet?.type === "report" && sheet.id === day && !LIVE.stream, day, WAIT);
+}
+
 // Sign in the way a player does: ask for an emailed link, then open it. (The emulator hands the link over directly.)
 async function signIn(email, startUrl = BASE + "?emulator=1", ctxOptions = {}) {
   const ctx = await browser.newContext(ctxOptions), p = await ctx.newPage();
@@ -291,7 +336,11 @@ test("when the lock passes, orders freeze and everyone is told the battle is bei
   // the host moves the battle time to earlier this morning (in the game's zone), so today's lock is now behind us
   await P.host.evaluate(() => saveConfig({ lockHour: tzNow(LIVE.config.tz).h }));
   for (const p of [P.host, P.alice, P.bob]) await p.waitForFunction(day => liveClock().planDay > day && battlePending() === day, planDay, WAIT);
-  assert.match(await P.bob.evaluate(() => { render(); return document.getElementById("hint").textContent; }), /battle is being fought/);
+  // Moving the hour to the start of this hour can put us inside the live window
+  // or already in recovery, depending on the minute the suite happens to run.
+  assert.match(await P.bob.evaluate(() => {
+    render(); return document.getElementById(LIVE.stream ? "stream-status" : "hint").textContent;
+  }), /Preparing the battle|battle is being fought/);
   await assert.rejects(P.alice.evaluate(() => saveWarTaunts({ tv: "Too late", te: "" })), /battle is changing over/);
   assert.equal(await write(P.alice, `games/${gameId}/players/${U.alice}/orders/${planDay}`, { sealed: true, targets: [], war: 1 }), "permission-denied", "day 1's orders can no longer be changed");
   await P.alice.addScriptTag({ url: BASE + "js/vendor/firebase/firebase-functions-compat.js" });
@@ -300,6 +349,12 @@ test("when the lock passes, orders freeze and everyone is told the battle is bei
 
 test("the server fights the battle; every device gets the same result and replays it identically", async () => {
   await P.host.evaluate(() => DS.resolveNow());
+  await P.host.waitForFunction(day => LIVE.battles[day] && LIVE.config.planDay > day, planDay, WAIT);
+  if (await P.host.evaluate(day => LIVE.config.battleStream?.day === day, planDay)) {
+    const pages = [P.host, P.alice, P.bob];
+    await watchStream(pages, planDay);
+    for (const p of pages) await p.locator('#paper header [data-act="close"]').click(WAIT);
+  }
   for (const p of [P.host, P.alice, P.bob]) await p.waitForFunction(day => LIVE.battles[day] && !battlePending() && S.day === liveClock().planDay, planDay, WAIT);
   const docs = []; for (const p of [P.host, P.alice, P.bob]) { docs.push(await p.evaluate(day => JSON.stringify(LIVE.battles[day]), planDay)); assert.deepEqual(await replays(p), [true]); }
   assert.equal(docs[0], docs[1]); assert.equal(docs[1], docs[2]);
@@ -505,7 +560,7 @@ test("the host can delete the war: it is gone for everyone, with its invite link
   assert.equal(await P.host.evaluate(async ([g, uid]) => { const u = await firebase.firestore().doc("users/" + uid).get({ source: "server" }); return (u.get("games") || []).includes(g) || u.get("gameId") === g; }, [gameId, U.host]), false, "and off the host's list"); // the uid from the test, as above
 });
 
-test("auto-advance waits for the last human, then both players can fight again immediately", async () => {
+test("auto-advance waits for the last human, streams to both players and then reopens planning", async () => {
   const host = P.quickHost = await signIn("quick-host@example.com", undefined, { timezoneId: HOST_TZ });
   await host.evaluate(() => openWarPanel("create"));
   const option = host.locator("#sheet #lobbyautostart");
@@ -548,9 +603,9 @@ test("auto-advance waits for the last human, then both players can fight again i
     assert.equal(await guest.evaluate(day => LIVE.battles[day], day), undefined, "the guest is still planning");
     await guest.locator('[data-act="seal"]').click(WAIT);
 
-    // No manual resolve or clock changes. The server sends the result to both open seal screens.
+    // No manual resolve. Both open seal screens give way to the same live battle.
+    await watchStream([host, guest], day, n === 1 ? "beginning" : "live");
     for (const p of [host, guest]) {
-      await p.locator(`[data-act="dayrep"][data-v="${day}"]`).click(WAIT);
       assert.equal(await p.locator("#paper header h2").innerText(), `Day ${n} report`);
       assert.equal(await p.evaluate(day => LIVE.battles[day].results.length, day), 3, "the bot fought too");
       await p.locator('#paper header [data-act="close"]').click(WAIT);

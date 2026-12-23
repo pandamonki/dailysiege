@@ -69,7 +69,12 @@ function makeTreeKit(X) {
     for (let bi = 0; bi < 3; bi++) if (rk(e, bi, 5)) e.kc.push([bi, 5]);
     for (let bi = 0; bi < 3; bi++) [1, 2].forEach(i => { if (rk(e, bi, i) && TREES[c][bi].nodes[i].kind === "trigger") e.kc.push([bi, i]); });
     if (rk(e, 3, 0)) e.kc.push([3, 0]); // the base skill, last: the branches' skills get the first chance each tick
-    e.kc.forEach(([bi, i], j) => { const r = X.fixT ? fixedFrac(e.slot * 7 + j + 1) : rng(); e.cds[bi + "." + i] = i === 5 ? 10 + r * 8 : 2 + r * 3; }); // fixed timing: by place, not by the dice
+    e.kc.forEach(([bi, i], j) => {
+      const r = X.fixT ? fixedFrac(e.slot * 7 + j + 1) : rng(); // fixed timing follows the hero's place
+      const key = bi + "." + i;
+      e.cds[key] = i === 5 ? 10 + r * 8 : 2 + r * 3;
+      if (i === 5) e.ultReadyAt = e.cds[key]; // keep the opening cooldown for replay after casting
+    });
     e.nextTotem = 6; e.v3as = 0; e.v3ms = 0;
     if (c === "rogue" && rk(e, 0, 0)) hide(e, 1e6, true);
   }
@@ -91,7 +96,7 @@ function makeTreeKit(X) {
       X.setAb(node.name); const res = fn(e, rk(e, bi, i)); X.setAb(null);
       if (!res) continue;
       X.abRec(e, node.name).casts++;
-      if (i === 5) X.onUlt(e, node.name);
+      if (i === 5) X.onUlt(e, node.name, res);
       const sp = treeSp(e.cls, bi, i), art = SPELL_ART[sp];
       if (art) { const at = res.x != null ? res : art.at === "t" && live(e.tgt) ? e.tgt : e; ev({ ty: "spell", sp, x: at.x, y: at.y - .2, r: art.r }); }
       X.atkEv(e, live(e.tgt) ? e.tgt : e, "c");
@@ -110,7 +115,11 @@ function makeTreeKit(X) {
     if (e.kind !== "champ" || !e.tr) { if (e.cad !== undefined || e.kind === "unit" || e.kind === "summon") e.v3ms = (e.cad || 0) + fxv(e, "msbuf"); return; }
     const c = e.cls; let as = 0, ms = fxv(e, "msbuf");
     if (e.sh && e.sh.length && X.tickN(10)) e.sh = e.sh.filter(s => s.until > now && s.amt > .01);
-    if (fxv(e, "cdfreeze")) for (const k in e.cds) if (e.cds[k] < 1e8) e.cds[k] += DT;
+    if (fxv(e, "cdfreeze")) for (const k in e.cds) if (e.cds[k] < 1e8) {
+      e.cds[k] += DT;
+      // Keep the replay's countdown correct at every frozen tick, including after a rewind.
+      if (e.ultArm && e.cds[k] > now && k.endsWith(".5")) X.cd(e, k, e.cds[k]);
+    }
     if (e.stealth && !fxv(e, "vanish")) e.stealth = false;
     if (c === "warrior") {
       if (e.br && e.br.until < now) e.br = null;

@@ -43,7 +43,18 @@ service cloud.firestore {
     function unchanged(keys) { return !request.resource.data.diff(resource.data).affectedKeys().hasAny(keys); }
     function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
     // fields only the server may set: the day being planned and the instants orders lock
-    function serverFields() { return ['planDay', 'nextLockAt', 'nextPlanDay', 'lockAfter', 'clockWar', 'startDate', 'resolvedAt', 'remindedFor', 'testSkew', 'hall', 'roster', 'skipDays']; }
+    function serverFields() { return ['planDay', 'nextLockAt', 'nextPlanDay', 'lockAfter', 'clockWar', 'startDate', 'resolvedAt', 'remindedFor', 'testSkew', 'hall', 'roster', 'skipDays', 'battleStream']; }
+
+    // Freeze this group's edits from lock through the final frame. A stalled
+    // resolution releases after ten minutes (see functions/lib/clock.js).
+    // The Day 7 stream still counts when registration reopens for the next war.
+    function betweenBattles(gm) {
+      let lock = gm.get('nextLockAt', null);
+      let stream = gm.get('battleStream', null);
+      return (stream == null || request.time >= stream.endsAt)
+        && (lock == null || gm.get('clockWar', gm.war) != gm.war
+          || request.time < lock || request.time >= lock + duration.value(10, 'm'));
+    }
 
     // ---- site ----
     // The first person to sign in after the site is deployed claims it.
@@ -76,8 +87,9 @@ service cloud.firestore {
       allow create, update: if signedIn() && code.size() >= 8
         && request.resource.data.keys().hasOnly(['gameId', 'createdAt'])
         && getAfter(gamePath(request.resource.data.gameId)).data.host == me()
-        && getAfter(gamePath(request.resource.data.gameId)).data.inviteCode == code;
-      allow delete: if signedIn() && game(resource.data.gameId).host == me();
+        && getAfter(gamePath(request.resource.data.gameId)).data.inviteCode == code
+        && betweenBattles(getAfter(gamePath(request.resource.data.gameId)).data);
+      allow delete: if isHost(resource.data.gameId) && betweenBattles(game(resource.data.gameId));
     }
 
     // ---- games ----
@@ -91,6 +103,7 @@ service cloud.firestore {
         && !request.resource.data.keys().hasAny(serverFields())
         && validGame();
       allow update: if isHost(g)
+        && betweenBattles(resource.data)
         && unchanged(serverFields())
         && unchanged(['host', 'createdBy'])
         && (request.resource.data.get('autoStart', false) == resource.data.get('autoStart', false) || registrationOpen())
@@ -123,7 +136,7 @@ service cloud.firestore {
           && !wasRemoved(uid)
           && !exists(/databases/$(database)/documents/games/$(g)/banned/$(uid));
         allow update: if false;
-        allow delete: if signedIn() && (me() == uid || isHost(g));
+        allow delete: if signedIn() && (me() == uid || isHost(g)) && betweenBattles(game(g));
 
         function wasRemoved(uid) {
           let p = /databases/$(database)/documents/games/$(g)/players/$(uid);
@@ -134,16 +147,18 @@ service cloud.firestore {
       // Accounts that may not rejoin: removed by the host, or replaced by the same lord's new account.
       match /banned/{uid} {
         allow read: if signedIn() && (me() == uid || isHost(g));
-        allow create, update: if isHost(g) && uid != me(); // barring an account that is already barred is harmless
+        allow create, update: if isHost(g) && uid != me() && betweenBattles(game(g));
         allow delete: if false;
       }
 
       // Public profile. Everything here is visible to every lord in the game, so it never holds orders, gold or army.
       match /players/{uid} {
         allow read: if isMember(g);
-        allow create: if signedIn() && me() == uid && isMemberAfter(g) && validProfile();
-        allow update: if (owns(g, uid) && validProfile() && namesOk() && joinedOk())
-          || (isHost(g) && onlyChanges(['left', 'kicked', 'fromWeek', 'pending']));
+        allow create: if signedIn() && me() == uid && isMemberAfter(g)
+          && betweenBattles(getAfter(gamePath(g)).data) && validProfile();
+        allow update: if betweenBattles(game(g))
+          && ((owns(g, uid) && validProfile() && namesOk() && joinedOk())
+            || (isHost(g) && onlyChanges(['left', 'kicked', 'fromWeek', 'pending'])));
         allow delete: if false;
 
         function validProfile() {
@@ -212,7 +227,8 @@ service cloud.firestore {
 
         // Gold, army, items, everything not yet revealed by a battle.
         match /private/{doc} {
-          allow read, write: if owns(g, uid) && doc == 'state';
+          allow read: if owns(g, uid) && doc == 'state';
+          allow write: if owns(g, uid) && doc == 'state' && betweenBattles(game(g));
         }
 
         // One day's orders. Readable only by their owner, and frozen the moment that day's lock passes:
@@ -225,9 +241,10 @@ service cloud.firestore {
 
           function ordersOpen(day) {
             let gm = game(g);
-            return (day == gm.planDay && request.time < gm.nextLockAt)
-              // after tonight's lock but before the server has fought the battle, tomorrow's orders may already be drafted
-              || (day == gm.nextPlanDay && request.time >= gm.nextLockAt && request.time < gm.lockAfter);
+            return betweenBattles(gm) && gm.get('clockWar', gm.war) == gm.war
+              && ((day == gm.planDay && request.time < gm.nextLockAt)
+                // A stalled server may leave the previous day's clock in place.
+                || (day == gm.nextPlanDay && request.time >= gm.nextLockAt && request.time < gm.lockAfter));
           }
         }
       }

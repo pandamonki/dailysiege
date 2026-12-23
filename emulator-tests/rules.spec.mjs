@@ -35,6 +35,7 @@ beforeEach(async () => {
   });
 });
 const setClock = patch => env.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(), "games", G), patch));
+const stream = (start, end) => ({ war: 1, day: "2026-11-11", startsAt: Timestamp.fromMillis(start), endsAt: Timestamp.fromMillis(end) });
 
 test("players can query live announcements only, with no access to scheduled, draft or hidden notices", async () => {
   await env.withSecurityRulesDisabled(async ctx => {
@@ -82,9 +83,41 @@ test("orders cannot be written once the lock has passed", async () => {
   await setClock({ nextLockAt: Timestamp.fromMillis(now() - 1000) });
   await assertFails(setDoc(doc(db(A), "games", G, "players", A, "orders", "2026-11-12"), { sealed: true }));
 });
-test("after the lock, tomorrow's orders can be drafted while the server fights tonight's battle", async () => {
+test("the lock pauses edits while the battle loads, but a stalled server releases tomorrow's draft after ten minutes", async () => {
+  const mine = doc(db(A), "games", G, "players", A);
   await setClock({ nextLockAt: Timestamp.fromMillis(now() - 1000) });
-  await assertSucceeds(setDoc(doc(db(A), "games", G, "players", A, "orders", "2026-11-13"), { sealed: false }));
+  await assertFails(setDoc(doc(mine, "orders", "2026-11-13"), { sealed: false }));
+  await assertFails(updateDoc(mine, { sealedFor: "2026-11-13" }));
+  await assertFails(updateDoc(doc(mine, "private", "state"), { gold: 20 }));
+  await setClock({ nextLockAt: Timestamp.fromMillis(now() - 601000) });
+  await assertSucceeds(setDoc(doc(mine, "orders", "2026-11-13"), { sealed: false }));
+  await assertFails(setDoc(doc(mine, "orders", "2026-11-12"), { sealed: false }));
+});
+test("the stream and its lead-in allow viewing only, even with tomorrow's clock already in place", async () => {
+  const alice = db(A), h = db(HOST), mine = doc(alice, "games", G, "players", A);
+  for (const start of [now() + 60000, now() - 60000]) {
+    await setClock({ battleStream: stream(start, now() + hour) });
+    await assertSucceeds(getDoc(doc(alice, "games", G, "battles", "2026-11-11")));
+    await assertSucceeds(getDoc(doc(mine, "private", "state")));
+    await assertFails(updateDoc(doc(mine, "private", "state"), { gold: 0 }));
+    await assertFails(updateDoc(mine, { sealedFor: "2026-11-12" }));
+    await assertFails(setDoc(doc(mine, "orders", "2026-11-12"), { sealed: true }));
+    await assertFails(updateDoc(doc(h, "games", G), { lockHour: 21 }));
+    await assertFails(updateDoc(doc(h, "games", G, "players", A), { left: true }));
+    await assertFails(deleteDoc(doc(alice, "games", G, "members", A)));
+  }
+  await assertSucceeds(newGame(A, "other-group", "free-invite"));
+  await setClock({ battleStream: stream(now() - hour, now() - 1) });
+  await assertSucceeds(setDoc(doc(mine, "orders", "2026-11-12"), { sealed: true }));
+  await assertSucceeds(updateDoc(mine, { sealedFor: "2026-11-12" }));
+  await assertSucceeds(updateDoc(doc(mine, "private", "state"), { gold: 20 }));
+});
+test("Day 7 protects registration until the stream ends, even after the old clock clears", async () => {
+  const mine = doc(db(A), "games", G, "players", A);
+  await setClock({ war: 2, planDay: deleteField(), nextLockAt: deleteField(), lobbyEnds: null, battleStream: stream(now() - 1, now() + hour) });
+  await assertFails(updateDoc(mine, { nick: "New lord" }));
+  await setClock({ battleStream: stream(now() - hour, now() - 1) });
+  await assertSucceeds(updateDoc(mine, { nick: "New lord" }));
 });
 test("tomorrow's orders cannot be written before tonight's lock, nor any other day's", async () => {
   await assertFails(setDoc(doc(db(A), "games", G, "players", A, "orders", "2026-11-13"), { sealed: true }));
@@ -280,6 +313,7 @@ test("only the host can choose auto-advance and only while registration is open"
   await assertFails(updateDoc(game, { autoStart: false }));
 });
 test("nobody, not even the host, can move the lock or the day being planned", async () => {
+  await assertFails(updateDoc(doc(db(HOST), "games", G), { battleStream: stream(now(), now() + hour) }));
   await assertFails(updateDoc(doc(db(HOST), "games", G), { nextLockAt: Timestamp.fromMillis(now() + 99 * hour) }));
   await assertFails(updateDoc(doc(db(HOST), "games", G), { planDay: "2026-11-11" }));
   await assertFails(updateDoc(doc(db(HOST), "games", G), { nextPlanDay: "2026-11-12" }));
@@ -313,6 +347,7 @@ test("any signed-in player can create a game, while signed-out users cannot", as
   await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), "games", "game3b"), { host: A, war: 1, inviteCode: "anon-invite", maxPlayers: 8, tz: "UTC", lockHour: 20, lobby: true, createdAt: 1 }));
 });
 test("a new game cannot be created with the clock already set, or for another host", async () => {
+  await assertFails(newGame(HOST, "fake-stream", "fake-invite", { battleStream: stream(now(), now() + hour) }));
   await assertFails(newGame(HOST, "game4", "fourth-invite", { planDay: "2026-01-01" }));
   await assertFails(newGame(HOST, "game5", "fifth-invite", { host: A }));
 });

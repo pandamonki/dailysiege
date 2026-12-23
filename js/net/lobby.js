@@ -9,9 +9,17 @@ async function connectLive() {
   if (!db || !user) { render(); return; }
   LIVE.uid = await user.id(); LIVE.isOwner = await user.isOwner();
   if (!LIVE.uid) { render(); return; }
-  db.doc("game/config").onSnapshot(s => { if (WAR_VIEW) { WAR_VIEW.cfg = s.exists ? s.data() : null; return; } if (PREVIEW) { PREVIEW.keep.config = s.exists ? s.data() : null; PREVIEW.keep.configLoaded = true; return; } LIVE.config = s.exists ? s.data() : null; LIVE.configLoaded = true; liveChanged(); }, () => { LIVE.configLoaded = true; render(); });
-  db.collection("players").onSnapshot(q => { const pl = {}; q.docs.forEach(d => { pl[d.id] = d.data(); }); if (PREVIEW) { PREVIEW.keep.players = pl; PREVIEW.keep.playersLoaded = true; return; } LIVE.players = pl; LIVE.playersLoaded = true; refreshNames(); liveChanged(); }, () => render());
-  db.collection("battles").onSnapshot(q => { const bt = {}; q.docs.forEach(d => { bt[d.id] = d.data(); }); if (WAR_VIEW) { WAR_VIEW.battles = withLocalBattles(bt); return; } if (PREVIEW) { PREVIEW.keep.battles = bt; return; } LIVE.battles = withLocalBattles(bt); liveChanged(); }, () => {});
+  // Consume the backend's players, results and clock snapshots together. A result
+  // must not open a report for one callback before the stream clock arrives.
+  let queued = false;
+  function changed() {
+    if (queued) return;
+    queued = true;
+    queueMicrotask(() => { queued = false; if (db === LIVE.db) liveChanged(); });
+  }
+  db.doc("game/config").onSnapshot(s => { if (WAR_VIEW) { WAR_VIEW.cfg = s.exists ? s.data() : null; changed(); return; } if (PREVIEW) { PREVIEW.keep.config = s.exists ? s.data() : null; PREVIEW.keep.configLoaded = true; return; } LIVE.config = s.exists ? s.data() : null; LIVE.configLoaded = true; changed(); }, () => { LIVE.configLoaded = true; render(); });
+  db.collection("players").onSnapshot(q => { const pl = {}; q.docs.forEach(d => { pl[d.id] = d.data(); }); if (PREVIEW) { PREVIEW.keep.players = pl; PREVIEW.keep.playersLoaded = true; return; } LIVE.players = pl; LIVE.playersLoaded = true; refreshNames(); changed(); }, () => render());
+  db.collection("battles").onSnapshot(q => { const bt = {}; q.docs.forEach(d => { bt[d.id] = d.data(); }); if (WAR_VIEW) { WAR_VIEW.battles = withLocalBattles(bt); return; } if (PREVIEW) { PREVIEW.keep.battles = bt; return; } LIVE.battles = withLocalBattles(bt); changed(); }, () => {});
   clearInterval(liveTimer); liveTimer = setInterval(() => { if (isLive() || inLobby() || LIVE.wasLobby) liveChanged(); }, 30000);
 }
 async function createGame(lockHour, closeHours, publicAlliances, autoStart = false) {
@@ -241,13 +249,13 @@ function queueBattlePrep(dayKey) {
   }, 900);
 }
 // the same "Preparing the battle…" note for the practice game, whose fight also takes a moment
-function withPrepNote(fn) { const note = document.createElement("div"); note.className = "prepnote"; note.textContent = "Preparing the battle…"; document.body.appendChild(note); requestAnimationFrame(() => setTimeout(() => { try { fn(); } finally { note.remove(); } }, 30)); }
+function withPrepNote(fn) { const note = document.createElement("div"); note.className = "prepnote"; note.textContent = "Preparing the battle…"; document.body.appendChild(note); requestAnimationFrame(() => setTimeout(() => { try { if (!LIVE.stream) fn(); } finally { note.remove(); } }, 30)); }
 async function watchLiveBattle(dayKey, how) {
   clearTimeout(PREP_TIMER);
   const owner = replayOwner(), id = sheet?.id, prep = livePrep(owner, dayKey);
   if (prep.watching) return;
   prep.watching = true;
-  const current = () => replayOwner() === owner && sheet?.id === id && LIVE_PREP.get(owner) === prep &&
+  const current = () => !LIVE.stream && replayOwner() === owner && sheet?.id === id && LIVE_PREP.get(owner) === prep &&
     LIVE.db === prep.db && prep.key === replayKey(dayKey) && !replay;
   const note = document.createElement("div"); note.className = "prepnote"; note.textContent = "Preparing the battle…"; document.body.appendChild(note);
   let P;
@@ -285,6 +293,7 @@ async function watchLiveBattle(dayKey, how) {
   }
   mode = "replay"; sheet = null; sel = null; flyTo(W / 2, W / 2, 0); render(); buildReplayUI();
   res.dip = diplomacyReport(plans, carriedPairs(dayKey), res.hl, res.me);
+  if (how?.cast) { jumpToUltimate(how.cast); return; }
   if (how === "play") { replay.done = false; render(); const intro = introData(plans, carriedPairs(dayKey), liveYesterdayBets(dayKey), res.names, final, saved?.santaRapier, saved?.centerRapiers); showIntro(intro, () => rapierIntroAnim(intro, () => tavernWagersAnim(intro, () => { if (replay) replay.playing = true; }))); } else if (how === "reel") startReel(false); else open("results");
 }
 function openCurtainFor(k) { reportBack = k; sheet = { type: "daycurtain", id: k }; render(); queueBattlePrep(k); }

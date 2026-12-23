@@ -17,7 +17,7 @@ const { setGlobalOptions } = require("firebase-functions/v2");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, Timestamp, FieldValue } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
-const { clockFor } = require("./lib/clock");
+const { clockFor, battleInProgress } = require("./lib/clock");
 const { getMessaging } = require("firebase-admin/messaging");
 const { resolveDue, resolveAllDue, checkEarlyAutoStart, explainNotDue, fightMissing, reassignSeat, remindAll, testMode, diagnose, lockRoster, lockClosedLobbies } = require("./lib/resolve");
 const { setBots, expandWar, claimBotSeat } = require("./lib/bots");
@@ -54,7 +54,7 @@ exports.keepGameClock = onDocumentWritten({ document: "games/{gameId}", region: 
     catch (e) { if (e.code === 9 || e.code === 5) return; throw e; }
   }
   if (want && want.startDate) await lockRoster(getFirestore().doc(event.data.after.ref.path), Object.assign({}, after, patch, { startDate: want.startDate })).catch(e => console.error("Daily Siege: locking the roster failed", e)); // registration has closed: fix the war's lords
-  // Tomorrow's orders can already be sealed between the scheduled lock and today's result.
+  // After a stalled lock, tomorrow's orders may already be sealed when the clock catches up.
   if (after.autoStart && after.startDate && before && (before.planDay !== after.planDay || !before.startDate)) {
     await checkEarlyAutoStart(getFirestore(), event.params.gameId, { day: after.planDay, war: after.war, send });
   }
@@ -90,17 +90,18 @@ exports.resolveDueBattles = onSchedule({ schedule: "*/5 * * * *", retryCount: 0 
   if (pubAnns.length) console.log("Daily Siege published announcements", JSON.stringify(pubAnns));
 });
 
-async function hostOnly(request) {
+async function hostOnly(request, { recovery = false } = {}) {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
   const gameId = String((request.data && request.data.gameId) || "");
   if (!/^[A-Za-z0-9_-]{6,64}$/.test(gameId)) throw new HttpsError("invalid-argument", "Which game?");
   const snap = await getFirestore().collection("games").doc(gameId).get();
   if (!snap.exists || snap.get("host") !== request.auth.uid) throw new HttpsError("permission-denied", "Only the host can do that.");
+  if (!recovery && battleInProgress(snap.data())) throw new HttpsError("failed-precondition", "Wait for the battle to finish.");
   return gameId;
 }
 
 exports.resolveNow = onCall(async request => {
-  const gameId = await hostOnly(request);
+  const gameId = await hostOnly(request, { recovery: true });
   try { let days = await resolveDue(getFirestore(), gameId, { send }), note = "";
     if (!days.length) { const m = await fightMissing(getFirestore(), gameId); days = m.days; note = days.length ? "" : (m.why + " " + await explainNotDue(getFirestore(), gameId)).trim(); }
     const diag = await diagnose(getFirestore(), gameId).catch(e => ({ error: (e && e.message) || "error" })); // what the server sees, for the host's Battle check

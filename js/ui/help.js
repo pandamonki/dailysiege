@@ -71,6 +71,7 @@ const HELP = {
     ["Forming alliances", "Send a live alliance proposal with an optional dowry (paid only if still allied at lock). Proposals, approvals, and declines happen in real time during planning (including Day 1). Up to 3 lords per alliance, and every member must approve."],
     ["Leave alliance", "Leave immediately and make a new alliance before the same battle, even with sealed orders. Your former allies are notified and the other two members of a trio stay together. You lose access to each other’s shared plans. The pre-battle screen shows who changed sides."],
     ["Betray an ally", "Your hero initiates betrayal 10–15 seconds into the battle and overrides your targets until betrayed allies fall (even if your own base is attacked). Choose Betray Base (1 or both allies: your army escorts your hero right next to the allied keep with peel-off decoys to plant a bomb for exact 50% castle max HP pure damage and focus the keep) or Betray Hero (1 ally only: ambush from behind for 50% max HP pure damage, then focus their hero and castle). Scores +2 pts (+1 per extra day allied) per betrayed ally plus 25% of their spoils, usually casts the traitor out, and brands them with a crimson TRAITOR badge for the rest of the war."],
+    ["Watching a betrayal", "A dagger points to the betrayed hero or castle inside a red and gold ring. A banner names the traitor and shows their taunt. The action slows briefly while your camera stays on your chosen view."],
     ["Invite an ally", "In a trio, select one returning ally to betray. Invite the other privately. If they ignore it, you still see a pending invitation. Only acceptance sends you a reply. If they agree and you carry out that betrayal, the two of you stay allied and the target becomes an enemy. Support alone gives no attack, points or Traitor badge. Either of you can withdraw before lock. A departure or conflicting sealed betrayal voids the agreement."],
     ["Winning & lone wolf", "Winning allies share top places by castle health (on Day 7, the last alliance breaks so one lord wins). The last lord outside all alliances gains 10% damage and health per allied lord still standing. Your castle and army keep the same health percentage when this bonus changes."],
   ]],
@@ -79,7 +80,7 @@ const HELP = {
     ["Daily twist", "Each day's battlefield modifier is shown below. Tap the ! above the map for the Daily Noticeboard, alliance news and shortcuts."],
   ]],
   rituals: ["Rituals", [
-    ["Ultimate", "Arm your hero's ultimate for tonight. It casts automatically when the right moment comes for that skill, then rests for a day."],
+    ["Ultimate", "Arm it for tonight. After a 10–18 second charge it waits for the right fight. A freeze can delay it. Only a successful cast costs a day of rest."],
     ["Weekly ritual", "Choose one army-wide blessing to use once per war week, lasting a single battle."],
   ]],
   seal: ["Seal your orders", "Place your hero, fix formation problems and confirm eligible targets. Reserve soldiers sit out. Use each row’s button to make changes, then Back to review. Rehearse against the last known enemy builds, including loot from battle. Press the seal and wait for confirmation."],
@@ -102,15 +103,17 @@ const HELP = {
   bounties: ["Battle bounties", "Gold is awarded to whoever lands the killing blow on an enemy soldier, hero, or castle, plus top-3 leader bounties and centre hill bonuses."],
   day: ["The war", [
     ["Seven battles", "Spend gold, place your army and seal before each deadline. Reset plan on the map undoes today's draft changes. You keep earlier skills, items, rewards and live alliances. If the saved start is incomplete, Reset leaves your plan unchanged. Check your build and seal it for the next battle."],
-    ["Auto-advance", "Hosts can turn this on during registration. The last human seal starts the battle, or it starts at the deadline if anyone is still planning. Against bots alone, your seal is enough. There is no cooldown between battles."],
+    ["Live battle", "At battle time, your war shows only the fight. Join late and choose Watch live or Watch from beginning. Pause, rewind or speed up to 4×. You can only go as far as the live clock. Tap Go live to catch up. Results and planning unlock when the shared battle ends."],
+    ["Live camera", "Drag to look around. Pinch, scroll or tap + and − to zoom. Tap the corners icon for the whole map or the house to follow your hero. The camera button switches between Hero and Keep. You can move the camera even while paused."],
+    ["Auto-advance", "Hosts can turn this on during registration. The last human seal starts the live battle, or it starts at the deadline if anyone is still planning. Against bots alone, your seal is enough. You can plan again as soon as the fight ends."],
     ["Seats", "Hosts can expand a war to 12 seats. Friends can replace bots at the war’s average hero level and gold earned so far."],
   ]],
   board: ["Leaderboard", [
     ["Placement", "1 point per place (last scores 1, 1st scores one per lord) plus 1 for winning."],
     ["Bonuses", "+1 for longest hill hold. Each betrayed ally knocked out scores +2 plus 1 per prior day allied. Contracts give +1, +2, or +3. Days 5–7 count 1.5× on placement and hill. Hero kills and castles razed pay bonus gold instead of points."],
   ]],
-  report: ["Battle report", "See standings, kills, damage and end-of-day builds. Watch and Highlights use the original orders. Rapier icons follow pickups and drops as you rewind. In friends wars, saved snapshots preserve the rules used to score each battle. If the game can’t verify a replay, it shows a message and skips playback. Your score stays the same."],
-  results: ["Recap", "Battle gold includes contracts and bets. Tomorrow’s income also counts base pay, castle income, catch-up gold, dowries and successful hires."],
+  report: ["Battle report", "See standings, kills, damage and end-of-day builds. Tap the time beside your ultimate to watch the cast. Open another lord’s build to see theirs. Daily highlights always include your cast. Watch and Highlights use the original orders. Rapier icons follow pickups and drops as you rewind. In friends wars, saved snapshots preserve the rules used to score each battle. If the game can’t verify a replay, it shows a message and skips playback. Your score stays the same."],
+  results: ["Recap", "Tap a hero in the replay to see if their ultimate is unarmed, charging, waiting for combat or used. Tap the cast time on your recap to watch it. Battle gold includes contracts and bets. Tomorrow’s income also counts base pay, castle income, catch-up gold, dowries and successful hires."],
   deploy: ["Deploy here", "Choose a reserve soldier for this tile. Anyone left in reserve uses a field place and sits out."],
   spells: ["Spell book", "Every ability for every hero class with its recharge time. Useful for comparing classes or scouting rivals."],
 };

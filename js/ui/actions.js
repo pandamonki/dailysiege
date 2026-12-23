@@ -92,16 +92,16 @@ const A = {
   labcopy: () => { const txt = labCSV(), box = document.getElementById("csvbox");
     const fallback = () => { box.hidden = false; box.value = txt; box.select(); toast("Selected. Copy it from the box."); };
     try { navigator.clipboard.writeText(txt).then(() => toast("Telemetry copied."), fallback); } catch (e) { fallback(); } },
-  rplay: () => { const tot = typeof replayTotalDur === "function" ? replayTotalDur(replay.res) : replay.res.duration; if ((replay.vtime ?? replay.time) >= tot) { replay.vtime = 0; replay.time = 0; replay.cine = null; replay.camLock = null; replay.betrayFocus = null; replay.done = false; } replay.playing = !replay.playing; },
+  rplay: () => { const tot = typeof replayTotalDur === "function" ? replayTotalDur(replay.res) : replay.res.duration; if ((replay.vtime ?? replay.time) >= tot) { replay.vtime = 0; replay.time = 0; replay.camLock = null; replay.done = false; } replay.playing = !replay.playing; },
   rauto: () => { if (!replay) return; const onHero = replay.auto && replay.follow == null && replay.camLock !== "keep" && replay.camMode !== "base"; if (onHero) replay.camLock = "keep"; else { replay.follow = null; replay.camLock = null; replay.auto = true; } replay.camMode = null; replay.inspectKey = null; autoCam(); updateReplayUI(); },
   rspeed: () => { replay.speed = replay.speed >= 4 ? 1 : replay.speed * 2; },
-  rrestart: () => { replay.time = 0; replay.playing = true; replay.done = false; sheet = null; },
+  rrestart: () => { replay.time = replay.vtime = 0; replay.playing = true; replay.done = false; sheet = null; },
   rreport: () => open("results"),
   reel: () => startReel(false),
   reelrec: () => startReel(true),
   reelskip: () => { const r = replay && replay.reel; if (!r) return; if (r.phase === "outro") stopReel(!r.rec); else nextClip(r); },
   reelstop: () => { if (WAR_REEL) { WAR_REEL = null; stopReel(false); leaveBattle(); return; } stopReel(true); },
-  rjump: v => { replay.time = +v; replay.playing = true; replay.done = false; sheet = null; },
+  rjump: v => { replay.time = +v; replay.vtime = replayVirtualTime(replay.res, replay.time); replay.playing = true; replay.done = false; sheet = null; },
   rfollow: v => { if (!replay) return; const k = +v, R = replay.res; replay.follow = R.meta[k] && R.meta[k].pid === R.me ? null : k; replay.sel = k; replay.tip = null; replay.auto = true; replay.camLock = null; replay.camMode = null; replay.inspectKey = null; autoCam(); updateReplayUI(); }, // follow any hero with the camera
   rlook: v => { if (!replay) return; const k = +v, m = replay.res.meta[k]; if (!m || !m.tile) return; replay.sel = k; replay.tip = null; replay.auto = false; replay.camLock = null; flyTo((m.tile[1] + .5) * ts, m.tile[0] * ts, 1.35); updateReplayUI(); },
   unselect: () => { if (replay) { replay.sel = null; replay.tip = null; } },
@@ -372,10 +372,11 @@ const A = {
   gch: v => { const first = S && S.ob === 1, list = guidePages("book").filter(p => !first || p.ch === "basics"); sheet.pg = Math.max(0, list.findIndex(p => p.ch === v)); },
   rep: () => { reportBack = isLive() ? latestBattleKey() : (LASTP ? "practice" : null); open("report", reportBack || undefined); },
   dayrep: v => { openReportFor(v); },
-  rwatch: v => { if (v && v !== "practice") { try { localStorage.setItem(seenKey(), v); } catch (e) {} } reportBack = v; if (v === "practice") withPrepNote(() => startBattle("play")); else watchLiveBattle(v, "play"); },
-  rreelm: v => { if (v && v !== "practice") { try { localStorage.setItem(seenKey(), v); } catch (e) {} } reportBack = v; if (v === "practice") withPrepNote(() => startBattle("reel")); else watchLiveBattle(v, "reel"); },
+  rwatch: id => watchReport(id, "play"),
+  rreelm: id => watchReport(id, "reel"),
+  rult: (id, pid) => { if (replay) jumpToUltimate(pid); else watchReport(id, { cast: pid }); },
   rshare: v => { shareDay(v); return false; },
-  rsb: () => { sheet.sb = !sheet.sb; }, rday: v => { sheet.id = v; sheet.insp = null; }, rinsp: v => { sheet.insp = v; }, rinspx: () => { sheet.insp = null; },
+  rsb: () => { sheet.sb = !sheet.sb; }, rday: v => { sheet.id = v; sheet.insp = null; }, rinsp: v => { sheet = { ...sheet, insp: v }; }, rinspx: () => { sheet = { ...sheet, insp: null }; },
   rclose: () => { reportBack = null; sheet = null; if (typeof WAR_VIEW !== "undefined" && WAR_VIEW && !WAR_REEL) { endPrevView(); return; } if (typeof finishHeldRollover === "function") finishHeldRollover(); }, // the finished war's day 7 report goes on to the war results
   stance: v => { S.stance = v; },
   formation: () => { S.formation = S.formation === false; },
@@ -675,6 +676,12 @@ const A = {
 function selectPlan() { const el = document.getElementById("plan"); if (!el) return; const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Plan selected. Copy it from here."); }
 
 document.addEventListener("click", e => {
+  if (LIVE.stream) {
+    // Playback handles its own clicks. Only the map camera can use ordinary actions.
+    const b = e.target.closest(".zoom button, #rauto");
+    if (replay?.stream && b && !b.disabled && ["zin", "zout", "zall", "zhome", "rauto"].includes(b.dataset.act)) A[b.dataset.act]();
+    return;
+  }
   if (TWIST_POP && !e.target.closest("#twistbtn")) { TWIST_POP = false; renderHint(); }
   if (e.target.id === "veil") { close(); return; }
   const b = e.target.closest("[data-act]"); if (!b || b.tagName === "SELECT" || b.disabled) return;
@@ -689,6 +696,7 @@ document.addEventListener("toggle", e => {
   if (sheet?.type === "orders" && e.target.matches("#sheet .tgtfold")) sheet.targetsOpen = e.target.open;
 }, true);
 document.addEventListener("change", e => {
+  if (LIVE.stream) return;
   if (typeof warInput === "function") warInput(e.target);
   if (e.target.matches("input[type=checkbox][data-war-field]")) { render(); return; }
   const cb = e.target.closest("input[type=checkbox][data-act]"); if (cb) { const f = A[cb.dataset.act]; if (f && !S.locked) { f(cb.dataset.v, cb.dataset.k); render(); } return; }
@@ -718,18 +726,11 @@ document.addEventListener("pointerdown", e => {
   document.addEventListener("pointermove", move); document.addEventListener("pointerup", up); document.addEventListener("pointercancel", up);
 });
 document.addEventListener("input", e => {
+  if (LIVE.stream) return;
   if (typeof warInput === "function") warInput(e.target);
   if (e.target.id === "rscrub" && replay) {
     replay.vtime = +e.target.value;
-    if (typeof replayTimelineAt === "function") {
-      const st = replayTimelineAt(replay.res, replay.vtime);
-      replay.time = st.simT;
-      replay.cine = st.cine;
-      if (st.cine && (st.cine.phase === "traitor" || st.cine.phase === "bases") && typeof applyBetrayCineCam === "function") applyBetrayCineCam(st.cine);
-      else if (replay.camLock === "betray" && (!st.seg || st.seg.bmode !== "hero")) { replay.camLock = null; replay.betrayFocus = null; replay.follow = null; replay.camMode = null; }
-    } else {
-      replay.time = replay.vtime;
-    }
+    replay.time = replayTimelineAt(replay.res, replay.vtime).simT;
     updateReplayUI();
   }
   if (e.target.dataset && e.target.dataset.act === "ptaunt" && e.target.dataset.k && !S.locked) {

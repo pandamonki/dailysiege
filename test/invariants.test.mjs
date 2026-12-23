@@ -1178,6 +1178,105 @@ test("a hunt moves through heroes in order without waiting for castles or doubli
   assert.ok(r.every(x => x.same));
 });
 
+test("every hero class records its opening cooldown and actual ultimate cast in fast and full battles", () => {
+  const rows = combatFixture(`
+    a.level = b.level = 15;
+    a.pieces = [champ(8, 7)]; b.pieces = [champ(8, 9)];
+    a.noRetreat = b.noRetreat = true;
+    a.ultArm = true;
+    return Object.entries({ warrior: 2, mage: 1, archer: 3, shaman: 3, rogue: 3 }).map(([cls, branch]) => {
+      a.cls = cls;
+      a.tree = { ...emptyTree(), base: 1, ["b" + branch]: [4, 4, 2, 2, 1, 1] };
+      const full = fight([a, b], { duel: {} }), fast = fight([a, b], { duel: {}, fast: true });
+      const id = full.meta.findIndex(m => m.champ && m.pid === "a");
+      const cast = full.cdlog.find(e => e.id === id && e.k === (branch - 1) + ".5" && e.r === 1e9);
+      const meteor = full.events.find(e => e.ty === "ultfx" && e.k === "meteorfall");
+      return { cls, t: cast?.t, armed: full.meta[id].ultArm, opening: full.meta[id].ultReadyAt,
+        fastOpening: fast.meta[id].ultReadyAt, times: full.ultTimes, fastTimes: fast.ultTimes,
+        target: full.ultTargets.a, fastTargets: fast.ultTargets, meteor, sameHighlights: stableStringify(full.hl) === stableStringify(fast.hl),
+        recorded: full.ultCast, wolves: full.meta.filter(m => m.key === "wolf").map(m => m.born),
+        otherMarked: full.meta.some((m, i) => i !== id && ("ultArm" in m || "ultReadyAt" in m)) };
+    });`);
+  const opening = 10 + sim.get("fixedFrac")(2 * 7 + 1) * 8; // each hero follows its castle in slot two
+  for (const r of rows) {
+    assert.equal(r.armed, true, r.cls);
+    assert.equal(r.otherMarked, false, r.cls);
+    assert.equal(r.opening, opening, r.cls);
+    assert.ok(r.t >= r.opening, r.cls);
+    assert.equal(r.fastOpening, r.opening, r.cls);
+    assert.deepEqual(r.times, { a: r.t }, r.cls);
+    assert.deepEqual(r.fastTimes, r.times, r.cls);
+    assert.deepEqual(r.recorded, ["a"], r.cls);
+    assert.ok(r.sameHighlights, r.cls);
+    assert.equal(r.fastTargets, undefined);
+    if (r.cls === "mage") assert.deepEqual(r.target, [r.meteor.x, r.meteor.y]);
+    if (r.cls === "shaman") {
+      assert.equal(r.target, undefined);
+      assert.deepEqual(r.wolves, [r.t, r.t, r.t]);
+    }
+  }
+});
+
+test("Spirit Wolves distinguishes unarmed, waiting and cast while preserving lord order", () => {
+  const r = combatFixture(`
+    a.level = b.level = 15;
+    a.cls = "shaman"; a.tree = { ...emptyTree(), base: 1, b3: [4, 4, 2, 2, 1, 1] };
+    a.pieces = [champ(8, 7)]; b.pieces = [champ(8, 9)];
+    b.tree = { ...emptyTree(), base: 1, b2: [4, 4, 2, 2, 1, 1] };
+    b.ultArm = true;
+    function check(armed) {
+      a.ultArm = armed;
+      const full = fight([b, a], { duel: {} }), fast = fight([b, a], { duel: {}, fast: true });
+      const m = full.meta.find(o => o.champ && o.pid === "a");
+      return { armed: m.ultArm, opening: m.ultReadyAt, duration: full.duration, times: full.ultTimes,
+        fastTimes: fast.ultTimes, recorded: full.ultCast, wolves: full.meta.filter(o => o.key === "wolf").length };
+    }
+    const off = check(false), both = check(true);
+    b.pieces = [unit("knight", 8, 9), unit("knight", 9, 9), unit("knight", 7, 9)];
+    return { off, both, waiting: check(true) };`);
+  for (const fight of Object.values(r)) assert.deepEqual(fight.fastTimes, fight.times);
+  assert.equal(r.off.armed, false);
+  assert.equal(r.off.opening, r.both.opening);
+  assert.deepEqual(Object.keys(r.off.times), ["b"]);
+  assert.equal(r.off.wolves, 0);
+  assert.equal(r.waiting.armed, true);
+  assert.ok(r.waiting.duration > r.waiting.opening);
+  assert.deepEqual(r.waiting.times, {});
+  assert.equal(r.waiting.wolves, 0);
+  assert.ok(r.both.times.a < r.both.times.b);
+  assert.deepEqual(r.both.recorded, ["b", "a"]);
+});
+
+test("Arcane Siphon records each frozen tick of an armed ultimate before it fires", () => {
+  const r = combatFixture(`
+    a.level = 15; b.level = 12;
+    a.noRetreat = b.noRetreat = true;
+    a.cls = "shaman"; a.tree = { ...emptyTree(), base: 1, b3: [4, 4, 2, 2, 1, 1] };
+    b.cls = "mage"; b.tree = { ...emptyTree(), base: 1, b3: [4, 1, 0, 0, 1, 0] };
+    a.pieces = [champ(8, 7)]; b.pieces = [champ(8, 9)];
+    a.ultArm = true;
+    const full = fight([a, b], { duel: {} }), fast = fight([a, b], { duel: {}, fast: true });
+    const id = full.meta.findIndex(m => m.pid === "a" && m.champ);
+    const updates = x => x.cdlog.filter(c => c.id === id && c.k === "2.5");
+    a.ultArm = false;
+    return { opening: full.meta[id].ultReadyAt, cast: full.ultTimes.a, changes: updates(full),
+      fastCast: fast.ultTimes.a, fastLog: fast.cdlog, off: updates(fight([a, b], { duel: {} })) };`);
+  assert.equal(r.fastCast, r.cast);
+  assert.deepEqual(r.fastLog, []);
+  assert.deepEqual(r.off, []);
+  const spent = r.changes.pop();
+  assert.equal(spent.r, 1e9);
+  assert.equal(spent.t, r.cast);
+  assert.ok(r.changes.length > 1);
+  let ready = r.opening;
+  for (const change of r.changes) {
+    ready += .1;
+    assert.equal(change.r, ready);
+    assert.ok(change.t < ready && change.t < r.cast);
+  }
+  assert.ok(r.cast >= ready && r.cast < ready + .1);
+});
+
 test("Grounding Totem reports its own casts and healing, pulses on real ticks and shatters only on damage", () => {
   const r = combatFixture(`
     a.level = b.level = 10;

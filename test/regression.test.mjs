@@ -500,6 +500,49 @@ test("regression #13 (v1.43): hero replay inspector renders only Charm and hides
   assert.ok(!html.includes('data-v="g:armour"'), "hero card must hide castle-wide armour upgrade");
 });
 
+test("replay inspector follows an ultimate through charging, a freeze, combat, casting and rewind", () => {
+  const { run } = loadClientHarness(["js/replay/flow.js", "js/replay/draw.js", "js/replay/inspector.js"]);
+  run(`
+    const hero = { pid: "rival", kind: "champ", cls: "shaman", lvl: 15, atk: 30, atk0: 30, armor: .1, as: 1.2, range: 2, spd: 1.4,
+      items: [], maxHpHistory: [{ t: 0, maxhp: 400 }], tree: treeRows({ ...emptyTree(), b3: [4, 4, 2, 2, 1, 1] }),
+      ultArm: true, ultReadyAt: 12.5 };
+    replay = { time: 0, sel: 0, res: { meta: [hero], me: "you", order: ["you", "rival"], colors: {}, names: {},
+      frames: [{ t: 0, d: [0, 0, 400, 0] }, { t: 90 }], ultTimes: { rival: 72.2, you: 10 },
+      cdlog: [{ id: 0, k: "2.5", t: 10, r: 12.6 }, { id: 0, k: "2.5", t: 72.2, r: 1e9 }] } };
+    const box = document.getElementById("ud"), tip = document.getElementById("udtip");
+    const overlay = { className: "ud-cd", style: { setProperty() {}, removeProperty() {} } };
+    box.querySelectorAll = () => [{ dataset: { ab: "2.5" }, lastElementChild: overlay, querySelector: () => overlay, classList: box.classList }];
+    updateInspector();
+    replay.tip = "a:2.5";
+  `);
+  assert.match(run("box.innerHTML"), /id="udult">Charging · 13s/);
+  assert.match(run("dockTip(replaySrc(0), 'a:2.1').meta"), /<b>Ready<\/b>/, "ordinary skill is unaffected");
+  for (const [time, status] of [[12.55, "Charging · 1s"], [12.6, "Waiting for combat"], [72.2, "Used at 1:12.2"], [71, "Waiting for combat"], [9.55, "Charging · 3s"]]) {
+    run(`replay.time = ${time}; updateInspector()`);
+    assert.equal(run('document.getElementById("udult").textContent'), status);
+    assert.ok(run("tip.innerHTML").includes(status));
+    assert.equal(run("tip.innerHTML").includes("1:12.2"), time >= 72.2, "hide future cast time");
+  }
+  run("replay.stream = true; updateInspector()");
+  assert.equal(run("box.hidden && tip.hidden"), true);
+});
+
+test("unarmed ultimates in every skill tree stay unarmed in the replay inspector and tooltip", () => {
+  const { run } = loadClientHarness(["js/replay/flow.js", "js/replay/inspector.js"]);
+  const cards = run(`Object.keys(TREES).flatMap(cls => [0, 1, 2].map(b => {
+    const m = { pid: "you", kind: "champ", cls, atk: 22, armor: 0, as: 1, range: 2, spd: 1.2, items: [],
+      tree: treeRows({ ...emptyTree(), ["b" + (b + 1)]: [4, 4, 2, 2, 1, 1] }), ultArm: false, ultReadyAt: 14 };
+    replay = { time: 30, res: { meta: [m], colors: {}, names: {}, ultTimes: {} } };
+    const src = replaySrc(0);
+    return { cls, html: dockHTML(src), tip: dockTip(src, "a:" + b + ".5").meta };
+  }))`);
+  for (const { cls, html, tip } of cards) {
+    assert.match(html, /id="udult">Unarmed/, cls);
+    assert.match(tip, /Unarmed/, cls);
+    assert.doesNotMatch(tip, /Ready/, cls);
+  }
+});
+
 test("regression #14 (v1.45): alliance victory podium places winning player in centre with allies flanking on left and right", () => {
   const h = loadClientHarness(["js/replay/highlights.js"]);
   const html = h.run(`victoryHeroesHTML({

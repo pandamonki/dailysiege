@@ -5,7 +5,7 @@
 //   - type: "plan" — sanitized battle-plan snapshot (betrayals, bids, and bets stripped)
 //                    so teammates can load each other's plans into Rehearse simulations.
 const { loadGame, SIM_FILES, WORLD_FILES } = require("./game");
-const { startDate } = require("./clock");
+const { startDate, battleInProgress } = require("./clock");
 
 let game;
 const g = () => game || (game = loadGame([...SIM_FILES, ...WORLD_FILES]));
@@ -75,6 +75,11 @@ async function allianceBoardAction(db, gameId, callerUid, payload = {}, { now = 
   const war = cfg0.war || 1;
   const planDay = cfg0.planDay;
   if (!planDay || !startDate(cfg0) || (cfg0.clockWar || war) !== war) throw failed("The war has not started yet.");
+  const checkPlanning = cfg => {
+    if (!cfg || cfg.planDay !== planDay || (cfg.war || 1) !== war) throw failed("Planning has moved on.");
+    if (battleInProgress(cfg, now)) throw failed("Wait for the battle to finish.");
+  };
+  checkPlanning(cfg0);
 
   const seat = memSnap.get("seat") || callerUid;
   const boardCol = gameRef.collection("allianceBoard");
@@ -83,11 +88,14 @@ async function allianceBoardAction(db, gameId, callerUid, payload = {}, { now = 
     const postId = String(payload.postId || "");
     if (!postId || postId.length > 120) throw failed("Missing post id.");
     const ref = boardCol.doc(postId);
-    const snap = await ref.get();
-    if (!snap.exists) return { ok: true };
-    if (snap.get("uid") !== seat) throw failed("You can only remove your own posts.");
-    await ref.delete();
-    return { ok: true };
+    return db.runTransaction(async tx => {
+      const [current, snap] = await tx.getAll(gameRef, ref);
+      checkPlanning(current.data());
+      if (!snap.exists) return { ok: true };
+      if (snap.get("uid") !== seat) throw failed("You can only remove your own posts.");
+      tx.delete(ref);
+      return { ok: true };
+    });
   }
 
   // Compute caller's current active alliance members for planDay
@@ -114,7 +122,7 @@ async function allianceBoardAction(db, gameId, callerUid, payload = {}, { now = 
   // Serialize posts with departures so a stale audience cannot regain access.
   return db.runTransaction(async tx => {
     const current = await tx.get(gameRef);
-    if (!current.exists || current.get("planDay") !== planDay || (current.get("war") || 1) !== war) throw failed("Planning has moved on.");
+    checkPlanning(current.data());
     const dip = await tx.get(gameRef.collection("diplomacy").where("war", "==", war).where("day", "==", planDay));
     W.diplomacy = dip.docs.map(d => d.data());
     const carried = g().get("wActivePairs")(W, planDay);

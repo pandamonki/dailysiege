@@ -18,8 +18,8 @@ function liveBattlePlans(dayKey, opts = {}) {
 const PAGE_T0 = Date.now(), SAVING_B = new Set(), LIVE_LOCAL_B = {}; let warnedB = false;
 function withLocalBattles(bt) { Object.keys(LIVE_LOCAL_B).forEach(d => { if (bt[d]) delete LIVE_LOCAL_B[d]; }); return Object.assign({}, LIVE_LOCAL_B, bt); }
 // Saved inputs include every rule used by the server. Clone the plans because combat edits them.
-function savedBattle(dayKey) {
-  const b = LIVE.battles[dayKey], s = b?.inputs;
+function savedBattle(dayKey, b = LIVE.battles[dayKey]) {
+  const s = b?.inputs;
   if (!s) return null;
   const plans = JSON.parse(JSON.stringify(s.plans));
   plans.forEach(p => { p.me = p.pid === LIVE.uid; p.name = nameOf(p.pid); });

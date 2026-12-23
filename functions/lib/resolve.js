@@ -6,7 +6,7 @@ const { Timestamp, FieldPath, FieldValue } = require("firebase-admin/firestore")
 const { isDeepStrictEqual } = require("node:util");
 const { loadGame, SIM_FILES, WORLD_FILES } = require("./game");
 const { currentEngine } = require("./replay-engine");
-const { startDate } = require("./clock");
+const { startDate, STREAM_GRACE_MS } = require("./clock");
 const { notifyBattle, remindUnsealed } = require("./notify");
 
 let game;
@@ -152,12 +152,14 @@ function readyRoster(cfg, profiles) {
  * @returns {Promise<{ day: string, fought: boolean, lords: number }[]>} the days moved past
  */
 // force (testing mode only): fight the day being planned now, whatever the time, and move the game's clock a day ahead (testSkew)
-async function resolveDue(db, gameId, { now = Date.now(), maxDays = 8, send = null, force = false, early = null } = {}) {
+async function resolveDue(db, gameId, { now: fixedTime, maxDays = 8, send = null, force = false, early = null } = {}) {
+  const now = fixedTime ?? Date.now();
   const gameRef = db.collection("games").doc(gameId), done = [];
   const { addDays, lockInstant, wRoster, wWeekOf } = { addDays: g().get("addDays"), lockInstant: g().get("lockInstant"), wRoster: g().get("wRoster"), wWeekOf: g().get("wWeekOf") };
   for (let i = 0; i < maxDays; i++) {
     const snap = await gameRef.get(); if (!snap.exists) break;
     const settings = snap.data();
+    if (settings.battleStream?.war === (settings.war || 1) && now < settings.battleStream.endsAt.toMillis()) break;
     if (early && !canAutoStart(settings, early, now)) break;
     const cfg = await lockRoster(gameRef, settings, { now }), day = cfg.planDay;
     if (!day) break;
@@ -204,8 +206,20 @@ async function resolveDue(db, gameId, { now = Date.now(), maxDays = 8, send = nu
       }
       const skew = (cur.testSkew || 0) + (force ? 1 : 0), sk2 = skew * 864e5;
       const battleRef = gameRef.collection("battles").doc(battleId(day, cur.war || 1));
-      if (doc && !saved && !(await tx.get(battleRef)).exists) tx.create(battleRef, doc);
-      tx.update(gameRef, { ...(doc ? {} : { skipDays: FieldValue.arrayUnion(day) }), planDay: next, nextPlanDay: after, nextLockAt: Timestamp.fromMillis(lockInstant(next, cur.tz, cur.lockHour) - sk2), lockAfter: Timestamp.fromMillis(lockInstant(after, cur.tz, cur.lockHour) - sk2), clockWar: cur.war || 1, resolvedAt: Timestamp.fromMillis(now), ...(force ? { testSkew: skew } : {}) });
+      let battleStream = FieldValue.delete();
+      if (doc && !saved && !(await tx.get(battleRef)).exists) {
+        tx.create(battleRef, doc);
+        // Give viewers three seconds to load the fight after publication. The saved
+        // duration includes slow motion so planning stays closed until the last frame.
+        // A delayed recovery or a host's test skip must not interrupt today's planning.
+        const published = fixedTime ?? Date.now();
+        if (!force && lockAt !== null && published < lockAt + STREAM_GRACE_MS) {
+          const starts = published + 3000;
+          battleStream = { day, war: doc.war, startsAt: Timestamp.fromMillis(starts),
+            endsAt: Timestamp.fromMillis(starts + Math.round(doc.duration * 1000)) };
+        }
+      }
+      tx.update(gameRef, { battleStream, ...(doc ? {} : { skipDays: FieldValue.arrayUnion(day) }), planDay: next, nextPlanDay: after, nextLockAt: Timestamp.fromMillis(lockInstant(next, cur.tz, cur.lockHour) - sk2), lockAfter: Timestamp.fromMillis(lockInstant(after, cur.tz, cur.lockHour) - sk2), clockWar: cur.war || 1, resolvedAt: Timestamp.fromMillis(now), ...(force ? { testSkew: skew } : {}) });
       return true;
     });
     if (claimed === "retry") { i--; continue; }
@@ -240,8 +254,8 @@ async function endWar(db, gameRef, now) {
 }
 
 // Every game whose lock time has passed.
-async function resolveAllDue(db, { now = Date.now(), send = null } = {}) {
-  const due = await db.collection("games").where("nextLockAt", "<=", Timestamp.fromMillis(now)).get(), out = {};
+async function resolveAllDue(db, { now, send = null } = {}) {
+  const due = await db.collection("games").where("nextLockAt", "<=", Timestamp.fromMillis(now ?? Date.now())).get(), out = {};
   for (const d of due.docs) { try { out[d.id] = await resolveDue(db, d.id, { now, send }); } catch (e) { console.error("Daily Siege: battle failed for game", d.id, e); out[d.id] = { error: String((e && e.message) || e) }; } }
   return out;
 }

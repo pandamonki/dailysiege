@@ -6,6 +6,7 @@
 // what an ultimate achieved, for its caption: " · 1 hero and 6 soldiers fell"
 const ultTally = h => { const im = h.impact; if (!im || !(im.heroes || im.units)) return ""; const parts = [im.heroes ? `${im.heroes} hero${im.heroes > 1 ? "es" : ""}` : "", im.units ? `${im.units} soldier${im.units > 1 ? "s" : ""}` : ""].filter(Boolean); return ` · ${parts.join(" and ")} fell`; };
 function hlText(h, R) {
+  if (h.personal && !h.ab) return ["Your ultimate!", ""];
   const N = p => (R.names && R.names[p]) || "Someone", you = p => p === R.me, V = (p, a, b) => `${N(p)} ${you(p) ? a : b}`;
   const poss = p => (you(p) ? "Your" : N(p) + "'s"), rk = p => (R.ranks && R.ranks[p] ? `#${R.ranks[p]} ` : "");
   switch (h.kind) {
@@ -35,38 +36,77 @@ function hlText(h, R) {
   }
   return ["", ""];
 }
-// the area a clip should keep in frame: the hero of interest, the spot the ultimate lands and everything that fell to it
-function clipBox(h, a, b, R, extra) {
-  const pts = [[h.x, h.y], ...((h.impact && h.impact.pts) || []), ...(extra || [])], ci = R.meta.findIndex(m => m.pid === h.pid && m.kind === "champ");
-  if (ci >= 0) for (let t = a; t <= b; t += .5) { try { const f = replayFrameAt(t), k = ci * 4; if (f && f.d[k] != null) pts.push([f.d[k], f.d[k + 1]]); } catch { /* no frame */ } }
+// Include the landing spot and the path of the caster and any summons, even if nobody died.
+function clipBox(h, a, b, R) {
+  const pts = [[h.x, h.y], ...(h.impact?.pts || [])], track = [];
+  const target = R.ultTargets?.[h.pid];
+  if (target) pts.push(target);
+  // Some casts also flag a later impact at a different position, such as Meteor.
+  for (const e of R.hl || []) if (e.kind === "ult" && e.pid === h.pid && e.t !== h.t) pts.push([e.x, e.y]);
+  R.meta.forEach((m, i) => {
+    if (m.pid === h.pid && (m.kind === "champ" || (m.kind === "summon" && m.born === h.t))) track.push(i * 4);
+  });
+  for (const f of R.frames || []) {
+    if (f.t > b) break;
+    if (f.t < a) continue;
+    for (const k of track) if (f.d[k] != null && !(f.d[k + 3] & 1)) pts.push([f.d[k], f.d[k + 1]]);
+  }
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), pad = 2.2;
   return { x0: Math.min(...xs) - pad, x1: Math.max(...xs) + pad, y0: Math.min(...ys) - pad, y1: Math.max(...ys) + pad };
 }
-function buildReel(R) {
+// Reserve one of the daily reel's ultimate slots for this viewer. The war reel uses the saved, shared picks.
+function dailyReelMoments(R) {
   const picked = reelMoments(R);
+  const t = R.ultTimes?.[R.me];
+  if (!Number.isFinite(t)) return picked;
+  const mine = h => h.kind === "ult" && h.pid === R.me;
+  const events = (R.hl || []).filter(mine), cast = events.find(h => h.t === t) || events[0];
+  const personal = { ...cast, kind: "ult", pid: R.me, t, gen: 1, personal: true };
+  if (!cast) {
+    const k = R.meta.findIndex(m => m.pid === R.me && m.kind === "champ") * 4;
+    const frame = R.frames?.find(f => f.t >= t) || R.frames?.at(-1);
+    if (k < 0 || !frame) return picked;
+    personal.x = frame.d[k]; personal.y = frame.d[k + 1];
+  }
+  personal.impact = ultImpact(personal, R);
+  const rivals = picked.filter(h => h.kind === "ult" && !mine(h))
+    .sort((a, b) => b.impact.score - a.impact.score).slice(0, REEL_ULT_MAX - 1);
+  const rest = picked.filter(h => h.kind !== "ult");
+  return [...rest, ...rivals, personal].sort((a, b) => (a.kind === "winner") - (b.kind === "winner") || a.t - b.t);
+}
+function buildReel(R, personal = true) {
+  const picked = personal ? dailyReelMoments(R) : reelMoments(R);
   const champIdx = pid => R.meta.findIndex(m => m.pid === pid && m.kind === "champ");
-  return picked.map(h => { const [a, b0, key] = hlWindow(h), b = Math.max(b0, a + 4), [title, sub] = hlText(h, R); // every clip runs at least 4 seconds
-    const follow = ["spree", "burst", "betray", "firstblood", "giantslayer", "rapierdrop", "rapierget"].includes(h.kind) || (h.kind === "ult" && h.ab !== "Meteor") ? champIdx(h.kind === "giantslayer" || h.kind === "firstblood" ? h.other : h.pid) : -1;
-    const box = h.kind === "ult" ? clipBox(h, Math.max(0, a), Math.min(R.duration, b), R) : null; // ultimates frame the hero and the whole impact zone
-    return { h, a: Math.max(0, a), b: Math.min(R.duration, b), key, title, sub, follow, box, color: R.colors[h.kind === "fall" || h.kind === "upset" ? (h.other || h.pid) : h.kind === "revenge" ? h.other : h.pid] || "#ffe082" }; });
+  return picked.map(h => {
+    const [a0, b0, key] = hlWindow(h), [title, sub] = hlText(h, R);
+    // Back up for a last-second cast. Allow delayed attacks such as the final arrow wave at +5.2s to land.
+    const a = Math.max(0, h.personal ? Math.min(a0, R.duration - 4) : a0);
+    const b = Math.min(R.duration, Math.max(b0, a + 4, h.personal ? h.t + 6.2 : 0));
+    const follow = ["spree", "burst", "firstblood", "giantslayer", "rapierdrop", "rapierget"].includes(h.kind) || (h.kind === "ult" && h.ab !== "Meteor") ? champIdx(h.kind === "giantslayer" || h.kind === "firstblood" ? h.other : h.pid) : -1;
+    const box = h.kind === "ult" ? clipBox(h, a, b, R) : null;
+    return { h, a, b, key, title, sub, follow, box, color: R.colors[h.kind === "fall" || h.kind === "upset" ? (h.other || h.pid) : h.kind === "revenge" ? h.other : h.pid] || "#ffe082" }; });
 }
 const REEL_CARD = 1.3, REEL_INTRO = 2.2, REEL_OUTRO = 4;
 const REEL_ZOOM_OUT = 1.35 ** 3; // the reel's camera sits three zoom steps (the zoom buttons' x1.35) further out than it first did, so more of the action is in view
 function startReel(record) {
-  if (!replay) return; const clips = warReelClips(buildReel(replay.res));
+  if (!replay) return; const clips = warReelClips(buildReel(replay.res, !WAR_REEL));
   if (!clips.length) { if (WAR_REEL && warReelNext()) return; toast("Nothing big happened in this battle."); return; }
   replay.reel = { clips, i: -1, phase: "intro", pt: 0, rec: null }; replay.playing = false; replay.sel = null; sheet = null;
   render(); buildReelUI();
   if (record) startRecording();
 }
 function stopReel(toRecap) {
-  if (!replay || !replay.reel) return; const rec = replay.reel.rec; replay.reel = null; replay.cine = null;
+  if (!replay || !replay.reel) return; const rec = replay.reel.rec; replay.reel = null;
+  replay.vtime = replayVirtualTime(replay.res, replay.time);
   if (rec && rec.mr.state !== "inactive") rec.mr.stop();
   buildReplayUI(); if (WAR_REEL && warReelNext()) return; if (reportBack) leaveBattle(); else if (toRecap) open("results"); else render();
 }
 // the camera position that keeps a box of tiles in view: [world x px, world y px, zoom]
 function boxView(b) { const bw = (b.x1 - b.x0) * ts, bh = (b.y1 - b.y0) * ts, z = Math.max(minZoom(), Math.min(2.2, vw / bw, vh / bh)); return [(b.x0 + b.x1) / 2 * ts, (b.y0 + b.y1) / 2 * ts, z]; }
-function reelSpeed(c, time) { const d = time - c.key; return d > -.7 && d < .9 ? .4 : 1; }
+function reelSpeed(c, time) {
+  if (c.h.kind === "betray") return time >= c.h.t && time < betrayalEnd(c.h) ? BETRAY_SLOW : 1;
+  const d = time - c.key; return d > -.7 && d < .9 ? .4 : 1;
+}
 function reelFocus(c, time) {
   if (c.follow >= 0) { const f = replayFrameAt(time), b = c.follow * 4; if (f && f.d[b] != null && !(f.d[b + 3] & 1)) return [f.d[b], f.d[b + 1]]; }
   return [c.h.x, c.h.y];
@@ -77,13 +117,11 @@ function tickReel(dt) {
   else if (r.phase === "card" && r.pt >= REEL_CARD) { r.phase = "clip"; r.pt = 0; }
   else if (r.phase === "clip") {
     const c = r.clips[r.i];
-    if (c.h.kind === "betray" && !c.cineDone) { // the betrayal: play up to the moment, then pause and cut to the bomb (see tickBetrayCine)
-      if (!replay.cine && replay.time >= c.h.t - .05) replay.cine = makeBetrayCine(c.h, replay.res);
-      if (replay.cine) { if (tickBetrayCine(replay.cine, dt)) { replay.cine = null; c.cineDone = true; } return; }
-    }
-    replay.time = Math.min(c.b, replay.time + dt * (c.h.kind === "betray" ? 1 : reelSpeed(c, replay.time)));
+    const from = replay.time;
+    replay.time = Math.min(c.b, from + dt * reelSpeed(c, from));
+    betrayalSting(replay.res, from, replay.time);
     if (c.box) { const [bx, by, bz] = boxView(c.box); flyTo(bx, by, bz); if (replay.time >= c.b) nextClip(r); return; }
-    const [x, y] = reelFocus(c, replay.time); flyTo(x * ts, (y - .3) * ts, (c.h.kind === "winner" || c.h.kind === "fall" || c.h.kind === "upset" || c.h.kind === "revenge" || c.h.kind === "bomb" ? 1.45 : 1.75) / REEL_ZOOM_OUT);
+    const [x, y] = reelFocus(c, replay.time); flyTo(x * ts, (y - .3) * ts, (c.h.kind === "betray" ? 1.6 : c.h.kind === "winner" || c.h.kind === "fall" || c.h.kind === "upset" || c.h.kind === "revenge" || c.h.kind === "bomb" ? 1.45 : 1.75) / REEL_ZOOM_OUT);
     if (replay.time >= c.b) nextClip(r);
   } else if (r.phase === "outro" && r.pt >= REEL_OUTRO) { const rec = r.rec; stopReel(!rec); }
 }
@@ -91,7 +129,6 @@ function nextClip(r) {
   r.i++; r.pt = 0;
   if (r.i >= r.clips.length) { r.phase = "outro"; flyTo(W / 2, W / 2, 0); return; }
   const c = r.clips[r.i]; r.phase = "card"; replay.time = c.a;
-  replay.cine = null; c.cineDone = false;
   const [x, y] = c.box ? boxView(c.box) : reelFocus(c, c.a), z = c.box ? boxView(c.box)[2] : Math.max(minZoom(), Math.min(2.4, 1.6 / REEL_ZOOM_OUT)); camTarget = null; Object.assign(cam, c.box ? { x: x - vw / 2 / z, y: y - vh / 2 / z, z } : { x: x * ts - vw / 2 / z, y: (y - .3) * ts - vh / 2 / z, z }); clampCam();
   const el = document.getElementById("reelstep"); if (el) el.textContent = `${r.i + 1} / ${r.clips.length}`;
 }
@@ -160,7 +197,7 @@ function drawReel() {
 }
 function lighten(hex) { const n = parseInt(hex.slice(1), 16), f = v => Math.min(255, Math.round(v + (255 - v) * .45)); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; }
 
-// ----- broadcast flourishes: a short synthesised sting, the betrayal cinematic and the victory ceremony -----
+// ----- broadcast flourishes: a short synthesised sting, the betrayal banner and the victory ceremony -----
 function sting(kind) {
   try { const g = MUSIC.effectsOutput(); if (!g) return; const a = g.context, now = a.currentTime;
     const note = (f, t0, dur, type, vol) => { const o = a.createOscillator(), e = a.createGain(); o.type = type; o.frequency.value = f; e.gain.setValueAtTime(0, now + t0); e.gain.linearRampToValueAtTime(vol, now + t0 + .02); e.gain.exponentialRampToValueAtTime(.001, now + t0 + dur); o.connect(e); e.connect(g); o.start(now + t0); o.stop(now + t0 + dur + .05); };
@@ -173,266 +210,108 @@ function sting(kind) {
     else { [523, 659, 784, 1047].forEach((f, i) => note(f, i * .14, .5, "triangle", .35)); note(1319, .6, .9, "triangle", .35); for (let i = 0; i < 10; i++) note(300 + Math.random() * 600, .2 + Math.random() * .8, .12, "square", .05); }
   } catch (e) {}
 }
-// The betrayal cut-away (main replay and highlights): pauses the sim, cuts all cameras to the Traitor with the screen dimmed
-// except for a spotlight on them, plays the blade-backstab or detonator animation (including dying-hand press if killed with bombs
-// planted), displays the betrayal banner, cuts to each bombed base exploding (for base betrayals), then returns cam and resumes sim.
-const BETRAY_HOLD = 2.2, BETRAY_HERO_TAIL = .65, BETRAY_BASE_SLOW = .65;
-function makeBetrayCine(h, R, silent) {
-  if (!silent) sting("betray");
-  const bmode = h.bmode || "base";
-  const victims = h.victims && h.victims.length ? h.victims.slice() : (R.hl || []).filter(x => x.kind === "betray" && x.pid === h.pid && Math.abs(x.t - h.t) < .05).map(x => x.other);
-  const bases = bmode === "base" ? (h.bases && h.bases.length ? h.bases.slice() : [{ pid: h.other, x: h.x, y: h.y, fuse: 1.4 }]) : [];
-  const ci = R.meta.findIndex(m => m.pid === h.pid && m.kind === "champ");
-  const vi = bmode === "hero" ? R.meta.findIndex(m => m.pid === h.other && m.kind === "champ") : -1;
-  const maxFuse = bases.length ? Math.max(...bases.map(b => b.fuse || 1.4)) : 0;
-  const taunt = h.taunt || (typeof DEFAULT_BETRAY_TAUNT !== "undefined" ? DEFAULT_BETRAY_TAUNT : "Omae wa mou shindeiru");
-  return { h, R, bmode, victims: victims.length ? victims : [h.other], bases, dying: !!h.dying, taunt, pt: 0, t0: h.t, ci, vi, endT: bmode === "base" ? h.t + maxFuse + .85 : h.t, phase: "traitor", baseIdx: 0 };
+// A small, time-based banner survives recording and rewinding without moving the camera.
+function activeBetrayals(R, time) {
+  return betrayTimeline(R).events.filter(h => h.t <= time && time < betrayalEnd(h));
 }
-// Deterministic replay timeline with betrayal holds baked in, so betrayals can be rewatched and scrubbed frame-by-frame.
-function betrayTimeline(R) {
-  if (R._btl) return R._btl;
-  const bets = (R.hl || []).filter(h => h.kind === "betray").slice().sort((a, b) => a.t - b.t);
-  let acc = 0;
-  const segs = [];
-  for (const h of bets) {
-    if (segs.length && Math.abs(h.t - segs[segs.length - 1].t) < .05 && h.pid === segs[segs.length - 1].h.pid) continue;
-    const bmode = h.bmode || "base";
-    const bases = bmode === "base" ? (h.bases && h.bases.length ? h.bases : [{ pid: h.other, x: h.x, y: h.y, fuse: 1.4 }]) : [];
-    const maxFuse = bases.length ? Math.max(...bases.map(b => b.fuse || 1.4)) : 0;
-    const v0 = h.t + acc, v1 = v0 + BETRAY_HOLD;
-    segs.push({ h, t: h.t, v0, v1, bmode, tailEnd: bmode === "base" ? h.t + maxFuse + .85 : h.t + BETRAY_HERO_TAIL * .6 });
-    acc += BETRAY_HOLD;
-  }
-  return (R._btl = { segs, totalDur: (R.duration || 0) + acc });
+function betrayalSting(R, from, to) {
+  if (to - from < .6 && betrayTimeline(R).events.some(h => from < h.t && h.t <= to)) sting("betray");
 }
-function replayTotalDur(R) { return betrayTimeline(R).totalDur; }
-function replayTimelineAt(R, vt) {
-  const { segs, totalDur } = betrayTimeline(R);
-  const v = Math.max(0, Math.min(totalDur, vt));
-  let used = 0;
-  for (const s of segs) {
-    if (v < s.v0) break;
-    if (v <= s.v1) {
-      const c = makeBetrayCine(s.h, R, true);
-      c.pt = v - s.v0; c.phase = "traitor";
-      return { simT: s.t, cine: c, inHold: true, seg: s };
-    }
-    used += BETRAY_HOLD;
+// A screen-sized blade stays readable at any zoom. The replay clock drives
+// the short drop and the pulse, so both pause and rewind with the fight.
+function drawBetrayDagger() {
+  const parts = drawBetrayDagger.art ??= [
+    ["M-4 0V13L0 20L4 13V0Z", "#8aa2b9"],
+    ["M-3 1V13L0 18V1Z", "#fffcea", false],
+    ["M-2 -10H2V0H-2Z", "#953133"],
+    ["M0 -14L3 -11L0 -8L-3 -11Z", "#ffcc63"],
+    ["M-9 -3L-4 -2L0 -4L4 -2L9 -3L8 1H-8Z", "#ffcc63"],
+    ["M0 -3L2 0L0 2L-2 0Z", "#d02030"],
+  ].map(([path, fill, outline = true]) => ({ path: new Path2D(path), fill, outline }));
+  ctx.strokeStyle = "#391018"; ctx.lineWidth = 1.6;
+  for (const part of parts) {
+    ctx.fillStyle = part.fill; ctx.fill(part.path);
+    if (part.outline) ctx.stroke(part.path);
   }
-  const simT = Math.max(0, Math.min(R.duration || 0, v - used));
-  for (let i = segs.length - 1; i >= 0; i--) {
-    const s = segs[i];
-    if (simT >= s.t && simT < s.tailEnd) {
-      const c = makeBetrayCine(s.h, R, true);
-      if (s.bmode === "hero") {
-        c.phase = "fade";
-        c.pt = BETRAY_HOLD + (simT - s.t) / .6;
-      } else {
-        c.phase = "bases";
-        c.pt = BETRAY_HOLD + (simT - s.t) / BETRAY_BASE_SLOW;
-        const el = simT - s.t;
-        let bi = 0;
-        for (let j = 0; j < c.bases.length; j++) if (j > 0 && el >= (c.bases[j - 1].fuse || 1.4) + .55) bi = j;
-        c.baseIdx = bi;
-      }
-      return { simT, cine: c, inHold: false, seg: s };
-    }
-  }
-  return { simT, cine: null, inHold: false, seg: null };
 }
-function betrayTraitorPos(c) {
-  const h = c.h;
-  if (Number.isFinite(h.tx) && Number.isFinite(h.ty)) return [h.tx, h.ty];
-  const f = typeof replayFrameAt === "function" ? replayFrameAt(h.t) : null, k = c.ci * 4;
-  if (c.ci >= 0 && f && f.d && f.d[k] != null && Number.isFinite(f.d[k])) return [f.d[k], f.d[k + 1]];
-  return [h.x || 0, h.y || 0];
-}
-function betrayVictimPos(c) {
-  const h = c.h;
-  if (Number.isFinite(h.vx) && Number.isFinite(h.vy)) return [h.vx, h.vy];
-  const f = typeof replayFrameAt === "function" ? replayFrameAt(h.t) : null, k = c.vi * 4;
-  if (c.vi >= 0 && f && f.d && f.d[k] != null && Number.isFinite(f.d[k])) return [f.d[k], f.d[k + 1]];
-  return [h.x || 0, h.y || 0];
-}
-function tickBetrayCine(c, dt) { // returns true when the cut-away is over
-  c.pt += dt;
-  const h = c.h;
-  if (c.pt < BETRAY_HOLD) {
-    c.phase = "traitor";
-    if (typeof replay !== "undefined" && replay) replay.time = h.t;
-    const [tx, ty] = betrayTraitorPos(c);
-    if (typeof flyTo === "function" && typeof ts === "number") flyTo(tx * ts, (ty - .3) * ts, 2.45);
-    return false;
+function drawBetrayRing(cx, cy, tile, age) {
+  const r = Math.max(27, tile, Math.min(43, 1.45 * tile));
+  const pulse = .5 + .5 * Math.cos(age * 6.2);
+  ctx.save(); ctx.translate(cx, cy); ctx.lineJoin = "round";
+  // Leave the centre entirely clear, even when two victims stand together.
+  for (let i = 0; i < 4; i++) {
+    ctx.rotate(Math.PI / 2);
+    ctx.beginPath(); ctx.arc(0, 0, r, .15, Math.PI / 2 - .15);
+    ctx.strokeStyle = "#530b19"; ctx.lineWidth = 3.5; ctx.stroke();
+    ctx.strokeStyle = `rgb(255,${Math.round(48 + pulse * 30)},65)`; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(r - 6, 0); ctx.lineTo(r + 1, -3); ctx.lineTo(r + 6, 0); ctx.lineTo(r + 1, 3); ctx.closePath();
+    ctx.fillStyle = "#ffcc63"; ctx.fill(); ctx.strokeStyle = "#391018"; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(r - 4, 0); ctx.lineTo(r + 1, -2); ctx.lineTo(r + 1, 0);
+    ctx.fillStyle = "#fff6c7"; ctx.fill();
   }
-  if (c.bmode === "hero") {
-    c.phase = "fade";
-    const over = c.pt - BETRAY_HOLD;
-    if (typeof replay !== "undefined" && replay) replay.time = Math.min(replay.res ? replay.res.duration : h.t + .5, h.t + Math.min(.4, over * .6));
-    return over >= BETRAY_HERO_TAIL;
-  }
-  c.phase = "bases";
-  if (typeof replay !== "undefined" && replay) {
-    replay.time = Math.min(c.endT, replay.time + dt * BETRAY_BASE_SLOW);
-    const el = replay.time - h.t;
-    let bi = 0;
-    for (let i = 0; i < c.bases.length; i++) {
-      if (i > 0 && el >= (c.bases[i - 1].fuse || 1.4) + .55) bi = i;
-    }
-    c.baseIdx = bi;
-    const b = c.bases[bi] || c.bases[0];
-    if (b && typeof flyTo === "function" && typeof ts === "number") flyTo(b.x * ts, (b.y - .3) * ts, 1.85);
-    return replay.time >= c.endT - .01;
-  }
-  return c.pt >= BETRAY_HOLD + 2.4;
+  const drop = Math.max(0, 1 - age / .22);
+  ctx.translate(0, -r - 12 - 3 * pulse - 12 * drop * drop);
+  drawBetrayDagger();
+  ctx.restore();
 }
-function drawBetrayCine(c) {
-  const R = c.R, N = p => (R.names && R.names[p]) || "A lord", col = p => (R.colors && R.colors[p]) || "#e0503f", s = Math.min(1, vw / 420), serif = "Alegreya, Georgia, serif";
-  const [tx, ty] = betrayTraitorPos(c);
-  const sx = (tx * ts - cam.x) * cam.z, sy = ((ty - .25) * ts - cam.y) * cam.z;
-  const u = ts * cam.z;
+// A moving hero carries the ring. If the hero falls, mark the strike itself.
+function drawBetrayMarkers(h, R, time) {
+  const tile = ts * cam.z;
+  function pin(x, y) {
+    const px = (x * ts - cam.x) * cam.z, py = (y * ts - cam.y) * cam.z;
+    if (px < 0 || px > vw || py < 0 || py > vh) return;
+    drawBetrayRing(px, py - .15 * tile, tile, time - h.t);
+  }
+  if (h.bmode !== "hero") {
+    for (const base of h.bases?.length ? h.bases : [h]) pin(base.x, base.y);
+    return;
+  }
+  const k = R.meta.findIndex(m => m.kind === "champ" && m.pid === h.other) * 4;
+  const f = replayFrameAt(time);
+  if (k >= 0 && !(f.d[k + 3] & 1)) pin(f.d[k], f.d[k + 1]);
+  else pin(h.x, h.y);
+}
+function drawBetrayBanner() {
+  if (replay.reel && replay.reel.phase !== "clip") return;
+  const R = replay.res, active = activeBetrayals(R, replay.time);
+  if (!active.length) return;
+
+  // Share the banner when multiple alliances break at once.
+  const latest = active[active.length - 1], rows = active.slice(-2);
+  const taunt = active.length === 1 && latest.taunt;
+  const title = active.length > 1 ? active.length + " BETRAYALS" : latest.dying ? "DYING BETRAYAL" : "BETRAYAL";
+  const room = vw - (replay.stream ? 54 : 0); // leave the camera buttons clear
+  const width = Math.min(330, room - 24), height = 32 + 19 * (rows.length + (taunt ? 1 : 0));
   ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  // 1. Dimmed screen with spotlight cutout on the Traitor
-  let dimA = 0;
-  if (c.phase === "traitor") dimA = .74 * Math.min(1, c.pt / .22);
-  else if (c.phase === "fade") dimA = .74 * Math.max(0, 1 - (c.pt - BETRAY_HOLD) / BETRAY_HERO_TAIL);
-  else if (c.phase === "bases") dimA = .74 * Math.max(0, 1 - (c.pt - BETRAY_HOLD) / .45);
-  if (dimA > .01) {
-    let spotX = sx, spotY = sy;
-    if (c.bmode === "hero") {
-      const [vx, vy] = betrayVictimPos(c);
-      const vsx = (vx * ts - cam.x) * cam.z, vsy = ((vy - .25) * ts - cam.y) * cam.z;
-      spotX = (sx + vsx) * .5; spotY = (sy + vsy) * .5;
+  for (const h of active) drawBetrayMarkers(h, R, replay.time);
+  ctx.translate(Math.min(vw / 2, room - width / 2 - 12), replay.stream ? 48 : replay.reel ? 30 : 38);
+  ctx.fillStyle = "rgba(53, 10, 9, .91)"; ctx.strokeStyle = "#ea8664"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(-width / 2, 0, width, height, 10); ctx.fill(); ctx.stroke();
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = "800 13px Cinzel, Georgia, serif"; ctx.fillStyle = "#ffd694";
+  ctx.fillText(title, 0, 15);
+  rows.forEach((h, i) => {
+    const victims = h.victims?.length ? h.victims : [h.other];
+    const name = p => [R.names?.[p] || "A lord", lighten(R.colors?.[p] || "#e0503f")];
+    const parts = [name(h.pid), [h.bmode === "hero" ? " backstabbed " : " betrayed "], name(victims[0])];
+    if (victims.length > 1) parts.push([" and "], name(victims[1]));
+    ctx.save(); ctx.font = "700 16px Alegreya, Georgia, serif"; ctx.textAlign = "left";
+    const total = parts.reduce((w, [text]) => w + ctx.measureText(text).width, 0);
+    ctx.scale(Math.min(1, (width - 18) / total), 1);
+    let x = -total / 2;
+    for (const [text, color] of parts) {
+      ctx.fillStyle = color || "#fff0de"; ctx.fillText(text, x, 34 + i * 19);
+      x += ctx.measureText(text).width;
     }
-    const r0 = Math.max(42, u * (c.bmode === "hero" ? 1.35 : 1.05)), r1 = Math.max(120, u * 2.75);
-    const g = ctx.createRadialGradient(spotX, spotY, r0 * .55, spotX, spotY, r1);
-    g.addColorStop(0, "rgba(8,3,3,0)");
-    g.addColorStop(.55, `rgba(10,3,3,${(dimA * .65).toFixed(3)})`);
-    g.addColorStop(1, `rgba(6,2,2,${dimA.toFixed(3)})`);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, vw, vh);
-    ctx.strokeStyle = `rgba(255,95,70,${(dimA * .85).toFixed(3)})`;
-    ctx.lineWidth = Math.max(2, 3 * s);
-    ctx.beginPath(); ctx.arc(spotX, spotY, r0, 0, 7); ctx.stroke();
-  }
-  // 2. Traitor betrayal animation (blade backstab OR detonator / dying-hand remote)
-  if (c.phase === "traitor" || (c.phase === "fade" && c.bmode === "hero")) {
-    const p = Math.min(1, c.pt / BETRAY_HOLD);
-    if (c.bmode === "hero") {
-      // Traitor stands behind the victim hero and speaks the taunt; then a sharp sudden red cut slices across the victim as 50% pure damage lands
-      const [vx, vy] = betrayVictimPos(c);
-      const vsx = (vx * ts - cam.x) * cam.z, vsy = ((vy - .25) * ts - cam.y) * cam.z;
-      if (p >= .64) {
-        const q = Math.min(1, (p - .64) / .36), fade = Math.max(0, 1 - Math.max(0, q - .38) / .62);
-        const cutP = Math.min(1, q / .18); // razor-fast sudden cut
-        const slR = u * 1.05;
-        const x0 = vsx - slR * .85, y0 = vsy - slR * .65;
-        const x1 = x0 + (slR * 1.7) * cutP, y1 = y0 + (slR * 1.3) * cutP;
-        ctx.save();
-        // Brief sudden crimson flash on the cut instant
-        if (q < .18) {
-          ctx.fillStyle = `rgba(255,40,40,${(.24 * (1 - q / .18)).toFixed(3)})`;
-          ctx.fillRect(0, 0, vw, vh);
-        }
-        ctx.globalAlpha = fade;
-        ctx.lineCap = "round";
-        // Outer crimson glow slash
-        ctx.strokeStyle = "rgba(215,14,14,.92)"; ctx.lineWidth = Math.max(11, u * .26 * (1 - q * .35));
-        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-        // Sharp red blade-cut
-        ctx.strokeStyle = "#ff2424"; ctx.lineWidth = Math.max(5.5, u * .14 * (1 - q * .35));
-        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-        // White-hot slash core
-        ctx.strokeStyle = "#fff8ec"; ctx.lineWidth = Math.max(2.2, u * .055 * (1 - q * .4));
-        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-        // Sudden crimson sparks flying off the cut
-        for (let i = 0; i < 8; i++) {
-          const sa = -0.6 + i * .85, sd = u * (.22 + .82 * q);
-          ctx.fillStyle = i % 2 ? "#ff2a2a" : "#ffe082";
-          ctx.fillRect(vsx + Math.cos(sa) * sd - 2.5, vsy + Math.sin(sa) * sd - 2.5, 5, 5);
-        }
-        ctx.fillStyle = "#ffe082"; ctx.font = `800 ${Math.round(24 * s)}px ${serif}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.lineWidth = 4; ctx.strokeStyle = "rgba(24,4,4,.92)";
-        ctx.strokeText("BACKSTAB! -50% HP", vsx, vsy - u * (.82 + .28 * q));
-        ctx.fillText("BACKSTAB! -50% HP", vsx, vsy - u * (.82 + .28 * q));
-        ctx.restore();
-      }
-    } else {
-      // Detonator plunger (or dying-hand remote press)
-      const press = p < .5 ? 0 : Math.min(1, (p - .5) / .18);
-      const fallRot = c.dying ? Math.min(1, p / .48) * 1.15 : 0;
-      const dx = sx + u * (c.dying ? .55 : .42), dy = sy + u * (c.dying ? .18 : -.12);
-      ctx.save(); ctx.translate(dx, dy); ctx.rotate(fallRot * .35);
-      const bw = Math.max(22, u * .44), bh = Math.max(24, u * .48);
-      if (c.dying) {
-        // Outstretched hand + handheld remote with glowing red button
-        ctx.fillStyle = "#322b28"; ctx.strokeStyle = "#d4a43a"; ctx.lineWidth = 2;
-        ctx.fillRect(-bw * .45, -bh * .5, bw * .9, bh); ctx.strokeRect(-bw * .45, -bh * .5, bw * .9, bh);
-        ctx.fillStyle = "#888"; ctx.fillRect(bw * .18, -bh * .9, 3, bh * .42);
-        const btnY = -bh * .12 + press * 5;
-        ctx.fillStyle = press > .5 ? "#ffea66" : "#ff3628";
-        ctx.beginPath(); ctx.arc(0, btnY, bw * .24, 0, 7); ctx.fill();
-      } else {
-        // Plunger detonator box
-        const rodH = bh * (.55 - .38 * press);
-        ctx.strokeStyle = "#d6dde5"; ctx.lineWidth = Math.max(3, bw * .14);
-        ctx.beginPath(); ctx.moveTo(0, -bh * .35); ctx.lineTo(0, -bh * .35 - rodH); ctx.stroke();
-        ctx.fillStyle = "#e0503f"; ctx.fillRect(-bw * .48, -bh * .35 - rodH - 6, bw * .96, 8);
-        ctx.fillStyle = "#5c3318"; ctx.strokeStyle = "#d4a43a"; ctx.lineWidth = 2;
-        ctx.fillRect(-bw * .5, -bh * .35, bw, bh * .85); ctx.strokeRect(-bw * .5, -bh * .35, bw, bh * .85);
-      }
-      ctx.restore();
-      if (p >= .62) {
-        const q = Math.min(1, (p - .62) / .38), fade = 1 - q;
-        ctx.save(); ctx.globalAlpha = fade;
-        ctx.strokeStyle = "#ffd34d"; ctx.lineWidth = Math.max(2, 4 * fade);
-        ctx.beginPath(); ctx.arc(dx, dy - bh * .2, u * (.3 + 1.2 * q), 0, 7); ctx.stroke();
-        ctx.strokeStyle = "#ff5a3a";
-        ctx.beginPath(); ctx.arc(dx, dy - bh * .2, u * (.15 + .8 * q), 0, 7); ctx.stroke();
-        ctx.restore();
-      }
-    }
-  }
-  // 2b. Betrayal taunt speech bubble above the Traitor during the freeze
-  if ((c.phase === "traitor" || (c.phase === "fade" && c.bmode === "hero")) && c.taunt) {
-    const ta = Math.min(1, Math.max(0, (c.pt - .12) / .18));
-    if (ta > .01) {
-      const tpop = c.pt < .35 ? 1 + .18 * Math.max(0, 1 - (c.pt - .12) / .23) : 1;
-      const fs = Math.max(13, Math.round(16 * s));
-      ctx.save(); ctx.globalAlpha = ta;
-      ctx.font = `700 ${fs}px ${serif}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      const lines = typeof wrapWords === "function" ? wrapWords(c.taunt, 24) : [c.taunt];
-      const tw = Math.min(vw - 32, Math.max(...lines.map(l => ctx.measureText(l).width)) + fs * 1.4);
-      const th2 = lines.length * fs * 1.25 + fs * .8;
-      const bx = Math.max(tw / 2 + 12, Math.min(vw - tw / 2 - 12, sx));
-      const by = Math.max(vh * .27 + th2, sy - u * .92);
-      ctx.translate(bx, by); ctx.scale(tpop, tpop);
-      ctx.fillStyle = "#fdf3dc"; ctx.strokeStyle = "#b82520"; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.roundRect(-tw / 2, -th2, tw, th2, 10); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-8, -1); ctx.lineTo(0, 10); ctx.lineTo(8, -1); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = "#fdf3dc"; ctx.fillRect(-7, -3, 14, 4);
-      ctx.fillStyle = "#2b120c";
-      lines.forEach((l, i) => ctx.fillText(l, 0, -th2 + fs * .45 + fs * 1.25 * (i + .5), tw - 16));
-      ctx.restore();
-    }
-  }
-  // 3. Betrayal banner
-  const a = Math.min(1, c.pt / .15, (BETRAY_HOLD + 1.4 - c.pt) / .4);
-  if (a > 0) {
-    const pop = c.pt < .3 ? 1 + .5 * (1 - c.pt / .3) ** 2 : 1, y = vh * .15, bh = (c.dying ? 110 : 96) * s;
-    ctx.globalAlpha = a; ctx.fillStyle = "rgba(60,6,6,.9)"; ctx.fillRect(0, y - bh / 2, vw, bh); ctx.fillStyle = "#e0503f"; ctx.fillRect(0, y - bh / 2, vw, 4); ctx.fillRect(0, y + bh / 2 - 4, vw, 4);
-    ctx.translate(vw / 2, y); ctx.scale(pop, pop); ctx.textBaseline = "middle"; ctx.textAlign = "center";
-    ctx.font = `800 ${Math.round(34 * s)}px ${serif}`; ctx.lineWidth = 5; ctx.strokeStyle = "rgba(20,4,4,.9)";
-    const title = c.dying ? "DYING BETRAYAL!" : "BETRAYAL!";
-    ctx.strokeText(title, 0, -22 * s); ctx.fillStyle = "#fff"; ctx.fillText(title, 0, -22 * s);
-    const fs = Math.round(19 * s); ctx.font = `700 ${fs}px ${serif}`; const vs = c.victims && c.victims.length ? c.victims : [c.h.other], sw = 16 * s, gap = 6 * s;
-    const mid = c.bmode === "hero" ? " backstabbed " : " betrayed ", and = " and ";
-    const parts = [[N(c.h.pid), col(c.h.pid)], [mid], ...vs.flatMap((v, i) => (i ? [[and], [N(v), col(v)]] : [[N(v), col(v)]]))].map(([txt, cl]) => ({ txt, cl, w: ctx.measureText(txt).width + (cl ? sw + gap : 0) }));
-    const total = parts.reduce((acc, p) => acc + p.w, 0), k = Math.min(1, (vw - 24) / total);
-    ctx.scale(k, k); let x = -total / 2, yy = 24 * s; ctx.textAlign = "left";
-    parts.forEach(p => { if (p.cl) { ctx.fillStyle = p.cl; ctx.fillRect(x, yy - sw / 2, sw, sw); ctx.strokeStyle = "rgba(0,0,0,.7)"; ctx.lineWidth = 1.5; ctx.strokeRect(x, yy - sw / 2, sw, sw); ctx.fillStyle = lighten(p.cl); ctx.fillText(p.txt, x + sw + gap, yy); } else { ctx.fillStyle = "#ffd9d0"; ctx.fillText(p.txt, x, yy); } x += p.w; });
+    ctx.restore();
+  });
+  if (taunt) {
+    ctx.font = "italic 14px Alegreya, Georgia, serif"; ctx.fillStyle = "#ffdfc9";
+    ctx.fillText("“" + taunt + "”", 0, 54, width - 18);
   }
   ctx.restore();
 }
-function drawBetrayBanner(c) { drawBetrayCine(c); }
+
 // The heroes on the victory screen: the winner (and every ally who won with them) dancing; the winner's allies whose castles fell float
 // beside them as ghosts (a wispy tail for legs), still cheering the alliance on; and a winner who betrayed an ally this battle has that hero lying face down at their feet with a dagger in its back.
 const DAGGER_SVG = `<svg class="vknife" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2 9.3 3v6.6H6.7V3z" fill="#e4e8ee" stroke="#3b4650" stroke-width=".7" stroke-linejoin="round"/><path d="M8 2v7.4" stroke="#9aa4ae" stroke-width=".5"/><rect x="4.6" y="9.6" width="6.8" height="1.5" rx=".6" fill="#c9a24a" stroke="#5a3a08" stroke-width=".6"/><rect x="7" y="11.1" width="2" height="3.4" rx=".5" fill="#6a3a1c" stroke="#2a160a" stroke-width=".6"/></svg>`;
@@ -471,7 +350,7 @@ function victoryCeremony(R, done) {
   document.body.appendChild(el); sting("win");
   const cv = el.querySelector("canvas"), c = cv.getContext && cv.getContext("2d"); let alive = true;
   if (c) { cv.width = innerWidth; cv.height = innerHeight; const P = Array.from({ length: 140 }, () => ({ x: Math.random() * cv.width, y: -Math.random() * cv.height, v: 2 + Math.random() * 4, s: 4 + Math.random() * 6, a: Math.random() * 6, col: ["#e2b33c", "#d4402f", "#47b04b", "#5aa0d8", "#fff"][Math.floor(Math.random() * 5)] }));
-    (function frame() { if (!alive) return; c.clearRect(0, 0, cv.width, cv.height); P.forEach(p => { p.y += p.v; p.x += Math.sin(p.a += .05) * 1.5; if (p.y > cv.height) { p.y = -10; p.x = Math.random() * cv.width; } c.fillStyle = p.col; c.fillRect(p.x, p.y, p.s, p.s * .6); }); requestAnimationFrame(frame); })(); }
+    (function frame() { if (!alive || !el.isConnected) return; c.clearRect(0, 0, cv.width, cv.height); P.forEach(p => { p.y += p.v; p.x += Math.sin(p.a += .05) * 1.5; if (p.y > cv.height) { p.y = -10; p.x = Math.random() * cv.width; } c.fillStyle = p.col; c.fillRect(p.x, p.y, p.s, p.s * .6); }); requestAnimationFrame(frame); })(); }
   el.querySelector("#vgo").addEventListener("click", () => { alive = false; el.remove(); done(); });
 }
 
