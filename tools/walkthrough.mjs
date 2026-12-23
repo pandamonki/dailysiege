@@ -1032,8 +1032,8 @@ for (const name of engines) {
     }
     // Step across the start of each betrayal on a free camera. Use the real replay tick and canvas.
     await js(() => {
-      const original = replay, target = camTarget, camera = { ...cam }, ms = lastMs, fill = ctx.fillText, paint = symPaint;
-      const [pid, other] = replay.res.order, labels = [];
+      const original = replay, target = camTarget, camera = { ...cam }, ms = lastMs, fill = ctx.fillText;
+      const [pid, other] = replay.res.order, labels = [], radii = new Set();
       try {
         ctx.fillText = function (text, ...args) { labels.push(String(text)); fill.call(this, text, ...args); };
         for (const bmode of ["hero", "base"]) {
@@ -1055,16 +1055,29 @@ for (const name of engines) {
             throw new Error(bmode + " betrayal notification missing or shown outside the event");
           if (replay.auto || replay.follow !== original.follow || camTarget || cam.x !== camera.x || cam.y !== camera.y || cam.z !== camera.z)
             throw new Error(bmode + " betrayal moved the viewer's camera");
-          // Fit the entire field to count one pin for each victim, including both bombed keeps.
+          // Fit the entire field and isolate the ring paths from the dagger artwork.
           Object.assign(cam, { x: 0, y: 0, z: Math.min(vw, vh) / W });
-          let pins = 0;
-          symPaint = (c, icon, ...args) => { if (icon === "dagger") pins++; paint(c, icon, ...args); };
-          drawBetrayBanner();
-          if (pins !== h.victims.length) throw new Error(bmode + " betrayal did not mark every victim");
-          symPaint = paint; Object.assign(cam, camera);
+          const { beginPath, arc, stroke, fill: fillPath } = ctx, dagger = drawBetrayDagger, segments = [], tile = ts * cam.z;
+          const k = res.meta.findIndex(m => m.kind === "champ" && m.pid === other) * 4, d = replayFrameAt(replay.time).d;
+          const victims = h.bases || [d[k + 3] & 1 ? h : { x: d[k], y: d[k + 1] }];
+          let daggers = 0, ring = false, fills = 0, strokes = 0;
+          ctx.save(); ctx.resetTransform();
+          try {
+            drawBetrayDagger = () => daggers++;
+            ctx.beginPath = () => { ring = false; beginPath.call(ctx); }; // Ignore the gold accents between arcs.
+            ctx.fill = () => { if (ring) fills++; }; ctx.stroke = () => { if (ring) strokes++; };
+            ctx.arc = (x, y, r, start, end) => {
+              ring = true;
+              if (r > 0 && start < end && end - start < Math.PI / 2) { radii.add(r); segments.push(ctx.getTransform()); }
+            };
+            drawBetrayMarkers(h, res, replay.time);
+          } finally { ctx.restore(); Object.assign(ctx, { beginPath, arc, stroke, fill: fillPath }); drawBetrayDagger = dagger; Object.assign(cam, camera); }
+          if (fills || radii.size !== 1 || daggers !== victims.length || segments.length !== 4 * victims.length || strokes < 2 * segments.length ||
+              victims.some(({ x, y }) => segments.filter(p => Math.abs(p.e - x * tile) < .01 && Math.abs(p.f - y * tile) < tile).length !== 4))
+            throw new Error(bmode + " betrayal needs one dagger and four unfilled ring segments around each victim");
         }
       } finally {
-        symPaint = paint; ctx.fillText = fill; lastMs = ms; replay = original; camTarget = target; Object.assign(cam, camera); updateReplayUI();
+        ctx.fillText = fill; lastMs = ms; replay = original; camTarget = target; Object.assign(cam, camera); updateReplayUI();
       }
     });
     if (!(await page.locator("#ud .ud-fol").count())) throw new Error("the unit panel has no Follow");

@@ -426,7 +426,7 @@ const PATCHES = [
       "Pause, rewind or speed up to 4×. Go live catches you up to the shared clock. No one can skip ahead.",
       "Orders and results unlock when the fight ends. If you’re still watching, finish at your own pace or tap Results.",
     ]], ["Betrayals", [
-      "A banner names the traitor and a red dagger marks each victim. The action slows briefly and your camera stays on your chosen view.",
+      "A banner names the traitor. A dagger and a red and gold ring mark each victim as the action slows, leaving your camera on your chosen view.",
     ]]] },
   { v: "v1.50.7 · Defensive fire", date: "2026-12-23", size: "small",
     small: [

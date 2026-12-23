@@ -789,7 +789,7 @@ function drawEffects(time) {
       ctx.strokeStyle = hexA(e.c, .9 * (1 - p)); ctx.lineWidth = ts * .05; ctx.stroke();
     } else if (e.ty === "orbfx") { drawOrbFx(e, age, time);
     } else if (e.ty === "ultfx") { if (age <= e.dur) drawUltFx(ctx, e, age, ts);
-    } else if (e.ty === "fuse") { // bomb about to go off: pulses red, faster and brighter as the fuse burns down
+    } else if (e.ty === "fuse") { // a powder cart or a betrayal bomb
       if (age > e.dur) continue; const p = age / e.dur, on = Math.sin(age * (8 + p * 22)) > 0, x = e.x * ts, y = e.y * ts;
       ctx.save();
       if (e.cart) {
@@ -805,25 +805,8 @@ function drawEffects(time) {
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - ts * .2, rr, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       } else {
-        const sc = e.sc || 1, rad = ts * 1.9 * sc;
-        // Pulsing circular detonation ring (like Powder Cart, scaled for castle bomb) accelerating as fuse burns down
-        ctx.fillStyle = `rgba(255,62,28,${on ? (.22 + .18 * p) : (.07 + .07 * p)})`;
-        ctx.beginPath(); ctx.arc(x, y - ts * .15, rad, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = `rgba(255,${on ? 205 : 70},40,${on ? (.9 + .1 * p) : .48})`;
-        ctx.lineWidth = Math.max(2, ts * .085);
-        ctx.beginPath(); ctx.arc(x, y - ts * .15, rad, 0, Math.PI * 2); ctx.stroke();
-        // Inner contracting ring converging on the bomb
-        const inRad = rad * Math.max(.18, 1 - ((age * (1.8 + p * 2.2)) % 1));
-        ctx.strokeStyle = `rgba(255,230,120,${on ? .75 : .25})`;
-        ctx.lineWidth = Math.max(1.2, ts * .045);
-        ctx.beginPath(); ctx.arc(x, y - ts * .15, inRad, 0, Math.PI * 2); ctx.stroke();
-        // Bright flashing bomb core + sparks
-        ctx.globalCompositeOperation = "lighter";
-        const rr = ts * (.85 + .5 * p) * sc, g = ctx.createRadialGradient(x, y - ts * .25, 0, x, y - ts * .25, rr);
-        g.addColorStop(0, `rgba(255,210,80,${on ? .92 : .32})`);
-        g.addColorStop(.5, `rgba(255,70,25,${on ? .65 : .2})`);
-        g.addColorStop(1, "rgba(255,40,15,0)");
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - ts * .25, rr, 0, Math.PI * 2); ctx.fill();
+        // The betrayal marker draws the same ring as a hero strike. Keep just
+        // the fuse sparks here, so the keep and its health bar stay visible.
         for (let s = 0; s < 5; s++) {
           const sa = age * 5 + s * 1.26, sr = ts * (.25 + .55 * ((age * 2.4 + s * .2) % 1));
           ctx.fillStyle = s % 2 ? "#ffe880" : "#ff5a2a";

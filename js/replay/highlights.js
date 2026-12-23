@@ -181,25 +181,52 @@ function activeBetrayals(R, time) {
 function betrayalSting(R, from, to) {
   if (to - from < .6 && betrayTimeline(R).events.some(h => from < h.t && h.t <= to)) sting("betray");
 }
-// Mark the victim in place. The pin stays legible at the usual zoom and goes
-// off screen with its target. A fallen hero leaves the pin at the strike.
+// A screen-sized blade stays readable at any zoom. The replay clock drives
+// the short drop and the pulse, so both pause and rewind with the fight.
+function drawBetrayDagger() {
+  const parts = drawBetrayDagger.art ??= [
+    ["M-4 0V13L0 20L4 13V0Z", "#8aa2b9"],
+    ["M-3 1V13L0 18V1Z", "#fffcea", false],
+    ["M-2 -10H2V0H-2Z", "#953133"],
+    ["M0 -14L3 -11L0 -8L-3 -11Z", "#ffcc63"],
+    ["M-9 -3L-4 -2L0 -4L4 -2L9 -3L8 1H-8Z", "#ffcc63"],
+    ["M0 -3L2 0L0 2L-2 0Z", "#d02030"],
+  ].map(([path, fill, outline = true]) => ({ path: new Path2D(path), fill, outline }));
+  ctx.strokeStyle = "#391018"; ctx.lineWidth = 1.6;
+  for (const part of parts) {
+    ctx.fillStyle = part.fill; ctx.fill(part.path);
+    if (part.outline) ctx.stroke(part.path);
+  }
+}
+function drawBetrayRing(cx, cy, tile, age) {
+  const r = Math.max(27, tile, Math.min(43, 1.45 * tile));
+  const pulse = .5 + .5 * Math.cos(age * 6.2);
+  ctx.save(); ctx.translate(cx, cy); ctx.lineJoin = "round";
+  // Leave the centre entirely clear, even when two victims stand together.
+  for (let i = 0; i < 4; i++) {
+    ctx.rotate(Math.PI / 2);
+    ctx.beginPath(); ctx.arc(0, 0, r, .15, Math.PI / 2 - .15);
+    ctx.strokeStyle = "#530b19"; ctx.lineWidth = 3.5; ctx.stroke();
+    ctx.strokeStyle = `rgb(255,${Math.round(48 + pulse * 30)},65)`; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(r - 6, 0); ctx.lineTo(r + 1, -3); ctx.lineTo(r + 6, 0); ctx.lineTo(r + 1, 3); ctx.closePath();
+    ctx.fillStyle = "#ffcc63"; ctx.fill(); ctx.strokeStyle = "#391018"; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(r - 4, 0); ctx.lineTo(r + 1, -2); ctx.lineTo(r + 1, 0);
+    ctx.fillStyle = "#fff6c7"; ctx.fill();
+  }
+  const drop = Math.max(0, 1 - age / .22);
+  ctx.translate(0, -r - 12 - 3 * pulse - 12 * drop * drop);
+  drawBetrayDagger();
+  ctx.restore();
+}
+// A moving hero carries the ring. If the hero falls, mark the strike itself.
 function drawBetrayMarkers(h, R, time) {
-  const hero = h.bmode === "hero";
+  const tile = ts * cam.z;
   function pin(x, y) {
     const px = (x * ts - cam.x) * cam.z, py = (y * ts - cam.y) * cam.z;
     if (px < 0 || px > vw || py < 0 || py > vh) return;
-    const rise = (hero ? 1.1 : 1.55) * ts * cam.z + 19;
-    ctx.save();
-    ctx.translate(px, py - rise - 2 * Math.sin((time - h.t) * 7));
-    ctx.beginPath(); ctx.arc(0, 0, 12, 2, Math.PI - 2);
-    ctx.lineTo(0, 18); ctx.closePath();
-    ctx.fillStyle = "#a51f1b"; ctx.fill();
-    ctx.strokeStyle = "#42130e"; ctx.lineWidth = 3.5; ctx.stroke();
-    ctx.strokeStyle = "#ffcf78"; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.rotate(Math.PI * 1.22); symPaint(ctx, "dagger", 0, 0, 10, "#fff8dc");
-    ctx.restore();
+    drawBetrayRing(px, py - .15 * tile, tile, time - h.t);
   }
-  if (!hero) {
+  if (h.bmode !== "hero") {
     for (const base of h.bases?.length ? h.bases : [h]) pin(base.x, base.y);
     return;
   }

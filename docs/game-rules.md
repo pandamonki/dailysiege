@@ -624,8 +624,8 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   the best three of the fight by hero kills (45 each) and soldier kills (7 each). Every clip runs at least 4 seconds, and an ultimate's
   clip keeps the casting hero and everything that fell to it in frame. The reel ends on the Final placings (same rows as the results
   screen: place, colour, name, class, points, hero kills, unit kills, castles).
-- During a betrayal, a small banner names the traitor and their victims. A red dagger marker appears
-  over the betrayed hero or each targeted castle on the battlefield. The action slows to 65% speed
+- During a betrayal, a small banner names the traitor and their victims. A dagger drops into place
+  above an open red and gold ring around the betrayed hero or each targeted castle. The action slows to 65% speed
   for 2.25 battle seconds for a hero strike, or until 0.85 seconds after the final bomb fuse runs out.
   Overlapping betrayals share one slowdown. The fight keeps moving in the live battle, replays and highlights.
   The betrayal leaves the camera, zoom, and playback controls alone.
