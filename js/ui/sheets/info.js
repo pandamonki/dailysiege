@@ -420,6 +420,10 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.50.7 · Defensive fire", date: "2026-12-23", size: "small",
+    small: [
+      "Your castle and towers only fire at enemies marching against you or targeting your hero, troops or defences. Passing armies are safe from shots and Bomb Tower splash.",
+    ] },
   { v: "v1.50.6 · Proxy mercenary auctions", date: "2026-12-22", size: "small",
     small: [
       "Mercenary bidding is now an ascending proxy auction in 25g steps: set your max bid upfront, pay only 25g above the next highest bidder (or the minimum if uncontested), and get the rest back.",
