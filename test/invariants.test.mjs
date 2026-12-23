@@ -918,6 +918,7 @@ test("a soldier can start on a Spike Pit and leave it armed for an enemy", () =>
 test("diagonally adjacent walls auto-seal their corner and force enemies to hack through", () => {
   const r = JSON.parse(sim.run(`(() => {
     const N = 13;
+    // Give the fighters explicit castle orders so the approach does not depend on who draws defensive fire.
     const plans = [
       { pid: "def", name: "Def", color: "#2f5fa8", cls: "warrior", level: 1, castle: [10, 10], castleTier: 2, wallV2: true, balV5: true, pacts: [], rules: [], items: [], ranks: {}, tree: {}, prio: ["closest", "hero", "castle"],
         pieces: [
@@ -926,18 +927,22 @@ test("diagonally adjacent walls auto-seal their corner and force enemies to hack
           { kind: "wall", r: 9, c: 9, dir: "h" },
           { kind: "wall", r: 10, c: 8, dir: "h" },
         ],
-        orders: { hostile: ["atk"], ally: [] }, strategy: { front: "assault" } },
+        targets: ["atk"], ordV2: true, armyPlan: "siege" },
       { pid: "atk", name: "Atk", color: "#d4402f", cls: "warrior", level: 1, castle: [2, 2], castleTier: 1, wallV2: true, balV5: true, pacts: [], rules: [], items: [], ranks: {}, tree: {}, prio: ["closest", "hero", "castle"],
         pieces: [
           { kind: "champ", r: 4, c: 4 },
           { kind: "unit", type: "footman", r: 5, c: 5 },
           { kind: "unit", type: "footman", r: 6, c: 6 },
         ],
-        orders: { hostile: ["def"], ally: [] }, strategy: { front: "assault" } },
+        targets: ["def"], ordV2: true, armyPlan: "siege" },
     ];
     const res = runBattle(plans, 1337, { N, heroV3: true, fast: false, dayNo: 1 });
-    return JSON.stringify({ wallHit: res.stats.def.wallHit || 0, fastMatch: battleHash(res) === battleHash(runBattle(plans, 1337, { N, heroV3: true, fast: true, dayNo: 1 })) });
+    const slippedThrough = res.frames.some(f => f.w.every(hp => hp > 0) && res.meta.some((m, i) =>
+      m.pid === "atk" && i * 4 < f.d.length && !(f.d[i * 4 + 3] & 1) &&
+      [[10, 9], [9, 10]].some(([x, y]) => Math.abs(f.d[i * 4] - x) < .35 && Math.abs(f.d[i * 4 + 1] - y) < .35)));
+    return JSON.stringify({ slippedThrough, wallHit: res.stats.def.wallHit || 0, fastMatch: battleHash(res) === battleHash(runBattle(plans, 1337, { N, heroV3: true, fast: true, dayNo: 1 })) });
   })()`));
+  assert.equal(r.slippedThrough, false, "attackers must stay out of both sealed corners while the walls stand");
   assert.ok(r.wallHit > 0, `expected attackers to hack diagonal walls, got wallHit=${r.wallHit}`);
   assert.ok(r.fastMatch, "diagonal wall fast and full runs must match");
 });
@@ -966,6 +971,27 @@ const combatFixture = body => JSON.parse(sim.run(`(() => {
   });
   return JSON.stringify((() => { ${body} })());
 })()`));
+
+test("a neighbouring tower lets both Footmen follow their Rogue to the named rival", () => {
+  const r = combatFixture(`
+    const map = seatLayout(10, true), ids = [..."abcdefghij"];
+    const armies = map.castles.map(([r, c], i) => ({
+      ...a, pid: ids[i], castle: [r, c], level: 3, tree: { ...emptyTree(), base: 1 },
+      pieces: [champ(r, c + 1)], targets: [ids[(i + 4) % ids.length]]
+    }));
+    const [front, neighbour] = armies, rival = armies[5];
+    front.cls = "rogue"; front.tree.b1[0] = front.tree.b1[1] = 1;
+    front.targets = [rival.pid];
+    front.pieces = [champ(18, 13), unit("footman", 20, 11), unit("footman", 19, 11)];
+    // The tower covers the road out of the southern base. The Rogue passes first.
+    neighbour.pieces.push({ kind: "trap", type: "tower", tk: "tower", r: 17, c: 8 });
+    const x = fight(armies, { N: map.N }), [row, col] = rival.castle;
+    const reached = x.meta.filter((m, j) => m.pid === front.pid && (m.champ || m.key === "footman") &&
+      x.frames.some(f => f.t < 25 && !(f.d[4 * j + 3] & 1) &&
+        hyp(f.d[4 * j] - col - .5, f.d[4 * j + 1] - row - .5) < 4.5));
+    return reached.map(m => m.key);`);
+  assert.deepEqual(r, ["c-rogue", "footman", "footman"]);
+});
 
 test("Reckless disables both army fallback and hero retreat while Steady and Wary keep their thresholds", () => {
   assert.equal(sim.run("TEMPER_FALLBACK.reckless"), "none");
@@ -1088,9 +1114,12 @@ test("both armies can retaliate far from a clash for eight seconds after the las
     a.unitUp = b.unitUp = { sniper: 1 };
     function crossing(col, hp = .01, attacker = unit("bowman", 15, 14)) {
       a.pieces = [unit("sniper", 3, 9), attacker];
-      b.pieces = [unit("sniper", 4, col), { ...unit("healer", 15, 15), hp }];
+      // The Footman targets the tower on the hill and dies before landing a hit.
+      // Neither side's march orders target the other, so the Snipers should still pass.
+      const victim = attacker.type === "tower" ? unit("footman", 15, 16) : unit("healer", 15, 15);
+      b.pieces = [unit("sniper", 4, col), { ...victim, hp }];
       const x = fight(sides, { N: 31, duel: {}, treesV1: false });
-      const kill = x.events.find(e => e.ty === "die" && x.meta[e.id].key === "healer");
+      const kill = x.events.find(e => e.ty === "die" && x.meta[e.id].key === victim.type);
       const shots = x.events.filter(e => e.ty === "atk" && x.meta[e.id].key === "sniper" && e.t < 10);
       // Only count the opening volley, before either Sniper can provoke the other locally.
       return { kill: kill.t, fired: shots.filter(e => e.t === shots[0].t).map(e => x.meta[e.id].pid).sort() };
@@ -1101,6 +1130,7 @@ test("both armies can retaliate far from a clash for eight seconds after the las
   assert.deepEqual(r.late.fired, [], "one more tile delays contact until the window has closed");
   assert.ok(r.refreshed.kill > r.late.kill, "the tougher healer survives the first hit");
   assert.deepEqual(r.refreshed.fired, ["a", "b"], "the next hit restarts the window");
+  assert.ok(r.tower.kill < 1, "the tower answers the Footman targeting it");
   assert.deepEqual(r.tower.fired, [], "a tower kill does not provoke the other army");
 });
 
@@ -1184,6 +1214,39 @@ test("Grounding Totem reports its own casts and healing, pulses on real ticks an
   assert.ok(r.broken.shatter && !r.broken.ex && r.stopped);
 });
 
+test("castles and towers ignore passing rams until the owner is their active target", () => {
+  const r = combatFixture(`
+    // A targets B. Only B's orders should decide if A's defences can shoot.
+    a.targets = ["b"]; a.pieces = [{ kind: "trap", type: "tower", tk: "towerF", r: 12, c: 8 }];
+    b.pieces = [unit("ram", 11, 8)]; c.pieces = []; d.pieces = [];
+    const shots = targets => {
+      b.targets = targets;
+      const x = fight(sides, { duel: {} });
+      return x.events.filter(e => e.ty === "shot" && e.t < 1).map(e => e.sk || "castle").sort();
+    };
+    return { queued: shots(["c", "a"]), active: shots(["a", "c"]), role: shots(["@neararmy"]) };`);
+  assert.deepEqual(r.queued, []);
+  assert.deepEqual(r.active, ["castle", "tfire"]);
+  assert.deepEqual(r.role, r.active, "the nearest castle to this ram is A");
+});
+
+test("defences stop firing when an attacker falls back to protect its own base", () => {
+  const r = combatFixture(`
+    a.pieces = [{ kind: "trap", type: "tower", tk: "towerA", r: 13, c: 7 }];
+    b.targets = ["a"]; b.pieces = [unit("knight", 12, 8)];
+    // Two rams at B call the Wary Knight home at 1s. A Steady Knight keeps attacking.
+    c.pieces = []; d.targets = ["b"]; d.pieces = [unit("ram", 8, 4), unit("ram", 9, 4)];
+    return ["wary", "steady"].map(temper => {
+      b.temper = temper;
+      const x = fight(sides, { duel: {} });
+      const shots = x.events.filter(e => e.ty === "shot" && e.x1 > 6 && e.t < 4);
+      const sources = list => [...new Set(list.map(e => e.sk || "castle"))].sort();
+      return [sources(shots.filter(e => e.t < 1)), sources(shots.filter(e => e.t >= 1))];
+    });`);
+  const both = ["castle", "tarrow"];
+  assert.deepEqual(r, [[both, []], [both, both]]);
+});
+
 test("castles and towers hold fire across a shared base boundary but shoot an invading ram", () => {
   const r = combatFixture(`
     // Both towers are within range of the neighbouring castle. The ram crosses from west into south.
@@ -1206,18 +1269,19 @@ test("castles and towers hold fire across a shared base boundary but shoot an in
   assert.ok(r.same, "the server and replay agree");
 });
 
-test("Bomb Tower splash hits open ground but spares a third army inside a neighbouring base", () => {
+test("Bomb Tower splash spares passing units and those inside a neighbouring base", () => {
   const r = combatFixture(`
-    // The Knight on open ground is one tile from both the sheltered ram and the exposed Footman.
+    // All three neighbours are one tile from the Knight. Only the Footman is an exposed attacker.
     a.pieces = [{ kind: "trap", type: "tower", tk: "towerB", r: 11, c: 6 }];
     b.pieces = [unit("knight", 10, 6), unit("footman", 10, 7)]; b.pacts = ["c"];
-    c.pieces = [unit("ram", 10, 5)]; c.pacts = ["b"]; d.pieces = [];
+    c.pieces = [unit("ram", 10, 5)]; c.pacts = ["b"];
+    d.pieces = [unit("catapult", 9, 6)]; d.targets = ["c", "a"];
     const x = fight(sides, { duel: {} });
-    return ["knight", "footman", "ram"].map(key => {
+    return ["knight", "footman", "ram", "catapult"].map(key => {
       const i = x.meta.findIndex(m => m.key === key) * 4 + 2;
       return x.frames[1].d[i] < x.frames[0].d[i];
     });`);
-  assert.deepEqual(r, [true, true, false], "only the two soldiers outside the base take damage");
+  assert.deepEqual(r, [true, true, false, false], "the sheltered ram and passing catapult escape the blast");
 });
 
 test("Fire Towers multiply damage against siege engines only", () => {
