@@ -3,6 +3,12 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
+  { id: "1.51", size: "large", title: "Live battles", sub: "Watch your war together at battle time.", items: [
+    ["Joining late?", "Watch live or start from the beginning."],
+    ["Catch up", "Pause, rewind or speed up to 4× without going ahead of the live battle."],
+    ["Betrayals", "A dagger marks the victim in slow motion while you keep your camera on the fight."],
+    ["After the fight", "Results and planning unlock when the battle ends, even if you’re still watching."],
+  ] },
   { id: "1.50", size: "large", title: "Alliance flags", sub: "Follow the banners to see who stands together.", items: [
     ["Matching flags", "Allied castles fly the same colour and symbol, with one matching banner beside each road."],
     ["Tree cover", "Small groves curve back toward the castles, leaving the road open between them."],

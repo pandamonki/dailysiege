@@ -38,15 +38,26 @@ engine the server used, so later balance changes need no date gates.
 ## The war
 
 - A war lasts seven battles. Each game day lords spend gold, place soldiers and seal their orders before the deadline.
-  The server fights the battle and everyone can watch the replay.
+  The server fights the battle and everyone in the group can watch it live.
+- **Live battle.** At the scheduled lock the battlefield replaces every open war screen. Players already
+  connected see a waiting screen while the server prepares the battle, then watch live. Join during a fight
+  and choose **Watch live** or **Watch from beginning** before you see the battlefield.
+- The camera follows the action automatically. Pause, jump ten seconds either way, drag the time bar or
+  play at 1×, 2× or 4×. You can only watch up to the current moment on the shared battle clock. Catching up
+  returns you to 1×. **Go live** takes you straight there. Betrayal slow motion runs on the shared clock.
+  Menus, orders and other war actions stay closed until the shared battle ends.
+- Live viewers then see the report. If you paused or fell behind, keep watching at your own pace or choose
+  **Results**. The full replay and highlights remain available. Practice games keep their usual controls.
+- If the server misses two scheduled checks (ten minutes), the waiting screen clears for recovery.
+  Old catch-up battles and host test skips go straight to the usual replay options.
 - Up to 12 lords; new hosted wars default to 10 (`js/config/seats.js`). Empty seats can be filled with bot lords.
 - The server fixes Day 1 once play starts. Moving the battle hour later cannot reopen a day already fought.
   A player appears sealed only after the order for that day has saved.
 - **Auto-advance when everyone seals** is off by default. Hosts can choose it when creating a group or under
   **Host controls → War setup** during registration. The setting carries over to the next war in the group.
   With it on, the battle starts as soon as every human fighting that day has saved sealed orders. At least one
-  human and one opponent are required. Bots count as opponents and never delay a battle. There is no cooldown,
-  so a human playing against bots can play all seven battles in one sitting.
+  human and one opponent are required. Bots count as opponents and never delay a battle. Early battles use
+  the same live screen. Planning resumes after the fight, so you can still play seven days in one sitting.
 - Each day keeps its scheduled deadline even if earlier battles started early. If anyone is still planning, the
   server fights at that deadline. Saving a reopened draft pauses auto-advance until the player seals again.
   The last sealed orders still count at the deadline. The next day starts with the army, reserves, hero skills,
@@ -599,7 +610,10 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 
 ## The end of a war
 
-- After the war's last battle a spoiler-free **Final battle** screen opens first (`warCurtainSheet` in `js/ui/sheets/warend.js`) so you can watch Day 7 or its highlights unspoiled, or skip straight to results; finishing or closing it plays the **Crowning** ceremony first and then opens the war results (with a **Share the war** card for group chat). Practice mode plays the same ceremony and war results after Day 7.
+- Day 7 stays on the live battle until the final frame, even if the server has already opened the next lobby.
+  Live viewers then see the **Crowning** ceremony and war results. Anyone who missed the stream gets the
+  spoiler-free **Final battle** screen with the full replay, highlights and a shortcut to the ceremony.
+  Practice mode plays the same ceremony and war results after Day 7.
 - The crowning plays over the war results the first time they open, and again from the Crowning button: the other lords bow in a line
   under a podium, trumpets, a bronze crown on 3rd, silver on 2nd, then a drum roll and the gold crown on 1st with confetti and the
   winner's victory taunt. Each cheers when crowned; then the winner dances while 2nd and 3rd shake their heads.
@@ -610,8 +624,11 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   the best three of the fight by hero kills (45 each) and soldier kills (7 each). Every clip runs at least 4 seconds, and an ultimate's
   clip keeps the casting hero and everything that fell to it in frame. The reel ends on the Final placings (same rows as the results
   screen: place, colour, name, class, points, hero kills, unit kills, castles).
-- Betrayal cut-away (main replay and highlights): the replay pauses and a banner names the betrayer and the betrayed in their colours,
-  the camera cuts to the hero with the bomb for 2 seconds, then the fuse and blast play in slow motion on the castle, then the camera returns.
+- During a betrayal, a small banner names the traitor and their victims. A red dagger marker appears
+  over the betrayed hero or each targeted castle on the battlefield. The action slows to 65% speed
+  for 2.25 battle seconds for a hero strike, or until 0.85 seconds after the final bomb fuse runs out.
+  Overlapping betrayals share one slowdown. The fight keeps moving in the live battle, replays and highlights.
+  The betrayal leaves the camera, zoom, and playback controls alone.
 - Top 5 moments selects up to five highlights from the daily reels, at most two of a kind, in chronological order.
   The server saves clip times and betrayal pairs with the result. Browsers only replay days selected for viewing.
 - Open **History → Hall of fame** for overall standings. At the end of each war, first place earns **3 war points**, second earns **2** and third earns **1**. These scores accumulate across wars.
@@ -619,7 +636,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 
 ## Battle report
 
-- In a friends war, the report of a battle this device hasn't shown yet opens first when you next plan, with Watch and
+- If you missed a friends battle, the spoiler-free replay choices open first when you next plan, with Watch and
   Highlights for the replay. Every other pop-up (gift, invitations, tips, What's new, the mercenary camp) waits until it is
   closed, and if the result lands while the camp, the seal screen or Orders is open, the report takes its place.
 - Rival profiles, scouting hints and reports use the hero’s level and inventory at the end of the reported battle.
@@ -669,7 +686,8 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
     When it lands, the target loses both links and the other two stay allied into the next day, subject to the final-day rules.
     Support alone grants no attack, points, spoils, feud or Traitor badge. If both independently plan to betray the same
     target, the first reveal keeps them together and ends both links to the target. Without acceptance, normal betrayal rules apply.
-  - **Custom betrayal taunt & cinematic:** While setting a betrayal you can enter a custom betrayal taunt tailored to that target (defaults to `"Omae wa mou shindeiru"`). On betrayal, the replay pauses, cuts to the Traitor with the screen dimmed except for a spotlight on them, shows their taunt speech bubble, plays the behind-the-back red slash cut (no dagger) or detonator (or dying-hand remote) animation, displays the betrayal banner, cuts to each bombed base exploding (for base betrayals), then resumes the sim while keeping the camera focused on the betrayal fight until you retap Hero or Keep.
+  - **Custom betrayal taunt.** You can set a taunt for each target. The default is "Omae wa mou shindeiru".
+    It appears in the betrayal banner. When betrayals overlap, the banner prioritises names over taunts.
   - **Post-betrayal focus:** Once a betrayal occurs, all non-Guard units prioritise the betrayed Castle (Base betrayal) or betrayed Hero then Castle (Hero betrayal), ignoring home fallback even if your own castle is attacked until your betrayal targets fall.
   - **Rewards, cast-out & Traitor badge:** Each executed betrayal awards `+2` points plus `+1` per consecutive prior day allied together (computed server-side via `wPactAge`) plus 25% of each victim's battle spoils. Without private support, the revealed traitor is cast out of the alliance while any remaining two allies stay allied (allowing a secondary betrayal); a cast-out traitor cannot be betrayed unless a bomb was already planted at their base. In post-match stats, betrayers are branded with a crimson **TRAITOR** badge for the rest of the war (like King and Bronson), and betrayers and victims can never share an alliance again in that war.
 - Bots in friends wars (from 20 Nov, `wBotDiplomacy` in `js/net/world.js`): each day a bot has a 30% chance to invite a

@@ -5,7 +5,7 @@
 // the game works its orders out each day (lordBotPlan in js/sim/bots.js), the same on the server and on every phone.
 const { FieldValue } = require("firebase-admin/firestore");
 const { loadGame, SIM_FILES, WORLD_FILES } = require("./game");
-const { startDate } = require("./clock");
+const { startDate, battleInProgress } = require("./clock");
 const { lockRoster, loadWorld } = require("./resolve");
 
 let game;
@@ -231,6 +231,7 @@ async function claimBotSeat(db, gameId, uid, { botId = null, nick, real, cls, ba
   if (!snap.exists) throw plainErr("That game does not exist.");
   if (!memSnap.exists || banSnap.exists) throw plainErr("You need a valid invite to join this war.");
   let cfg = snap.data();
+  if (battleInProgress(cfg, now)) throw plainErr("Wait for the battle to finish.");
   if (cfg.lobby && !cfg.startDate) throw plainErr("Registration is still open. Register in the Muster Hall instead.");
   const planDay = cfg.planDay;
   if (!planDay || !startDate(cfg)) throw plainErr("The war has not started yet.");

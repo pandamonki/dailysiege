@@ -14,18 +14,6 @@ function autoCam() {
   const hit = castleAlive && f0.d[cb + 2] - f.d[cb + 2] >= 1, arena = !!(R.sudden && replay.time >= R.sudden.t0);
   // my lord is out of the fight: follow another living hero (the one already followed, else the one nearest the middle), so zoom still works
   const up = i => i >= 0 && R.meta[i] && R.meta[i].kind === "champ" && !(f.d[i * 4 + 3] & 1);
-  if (replay.camLock === "betray" && !arena && replay.betrayFocus) {
-    const { ci, vi } = replay.betrayFocus, cUp = up(ci), vUp = up(vi);
-    if (cUp || vUp) {
-      const bx = cUp && vUp ? (f.d[ci * 4] + f.d[vi * 4]) * .5 : cUp ? f.d[ci * 4] : f.d[vi * 4];
-      const by = cUp && vUp ? (f.d[ci * 4 + 1] + f.d[vi * 4 + 1]) * .5 : cUp ? f.d[ci * 4 + 1] : f.d[vi * 4 + 1];
-      if (Number.isFinite(bx) && Number.isFinite(by)) {
-        const bz = 1.75 * autoZoomMul(); replay.zbase = 1.75;
-        flyTo(bx * ts, (by - .3) * ts, bz); replay.camMode = "betray"; return;
-      }
-    }
-    replay.camLock = null; replay.betrayFocus = null; replay.follow = null; replay.camMode = null;
-  }
   let fi = -1; if (heroDown && !castleAlive && !arena) { fi = up(replay.fi) ? replay.fi : -1; if (fi < 0) { let bd = 1e9; R.meta.forEach((m, i) => { if (!up(i)) return; const dd = Math.hypot(f.d[i * 4] - N / 2, f.d[i * 4 + 1] - N / 2); if (dd < bd) { bd = dd; fi = i; } }); } replay.fi = fi; }
   const mode = arena ? "arena" : (replay.camLock === "keep" && replay.ci >= 0) ? "base" : hit ? "base" : heroDown ? (castleAlive ? "base" : fi >= 0 ? "other" : "field") : "hero";
   let x, y, z = 1.7;
@@ -110,7 +98,7 @@ function updateReplayUI() {
   const rpBtn = document.getElementById("rplay");
   if (rpBtn) { rpBtn.textContent = replay.playing ? "❚❚" : "▶"; rpBtn.className = "rbtn" + (replay.playing ? " on" : ""); }
   document.getElementById("rspeed").textContent = replay.speed + "×";
-  { const ra = document.getElementById("rauto"); if (ra) { ra.textContent = replay.auto ? (replay.camLock === "betray" ? "🎥 Betrayal" : (replay.camLock === "keep" || replay.camMode === "base") ? "🎥 Keep" : replay.camMode === "arena" ? "🎥 Arena" : replay.camMode === "other" ? "🎥 Fight" : replay.camMode === "field" ? "🎥 Field" : replay.follow != null && replay.res.meta[replay.follow] && replay.res.meta[replay.follow].pid !== replay.res.me ? "🎥 " + ((replay.res.names || {})[replay.res.meta[replay.follow].pid] || "Hero") : "🎥 Hero") : "🎥 Free"; ra.className = "rbtn rauto" + (replay.auto ? " on" : ""); } }
+  { const ra = document.getElementById("rauto"); if (ra) { ra.textContent = replay.auto ? ((replay.camLock === "keep" || replay.camMode === "base") ? "🎥 Keep" : replay.camMode === "arena" ? "🎥 Arena" : replay.camMode === "other" ? "🎥 Fight" : replay.camMode === "field" ? "🎥 Field" : replay.follow != null && replay.res.meta[replay.follow] && replay.res.meta[replay.follow].pid !== replay.res.me ? "🎥 " + ((replay.res.names || {})[replay.res.meta[replay.follow].pid] || "Hero") : "🎥 Hero") : "🎥 Free"; ra.className = "rbtn rauto" + (replay.auto ? " on" : ""); } }
   const L = replay.res.logs, n = lowerBound(L, replay.time + 1e-6);
   if (n !== replay.logN) {
     replay.logN = n;

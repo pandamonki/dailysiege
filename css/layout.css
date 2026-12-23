@@ -818,3 +818,84 @@ body.inreplay .reset-plan-btn { display: none !important; }
   font: 700 18px var(--f-body);
   pointer-events: none;
 }
+
+/* The live fight has its own playback bar. All other war surfaces stay hidden. */
+body.battle-stream > :not(main, #stream-status),
+body.battle-stream main > :not(.field, #rbar),
+body.battle-stream .field > :not(.frame),
+body.battle-stream .frame > :not(#map, #ctrack),
+body.battle-stream:not(.inreplay) main { display: none !important; }
+body.battle-stream.inreplay main.wrap {
+  bottom: env(safe-area-inset-bottom, 0px);
+  max-width: none;
+}
+body.battle-stream .field { pointer-events: none; }
+#stream-status {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  background: linear-gradient(#190f07b3, #180d06eb), url("../icons/ui/map_painted.jpg") center / cover;
+  color: #ffe3a4;
+  font: 600 18px Cinzel, Georgia, serif;
+  text-align: center;
+  overflow-y: auto;
+  padding: 16px;
+}
+.stream-choice {
+  width: min(300px, 84vw);
+  display: grid;
+  gap: 10px;
+  justify-self: center;
+}
+.stream-choice img {
+  justify-self: center;
+  height: min(18vh, 110px);
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 0 3px #271a11, 0 0 0 4px var(--gold-dark);
+  margin-bottom: 7px;
+  filter: drop-shadow(0 4px 8px #0009);
+}
+.stream-choice span { font-size: 14px; letter-spacing: 2px; color: var(--gold-hi); }
+.stream-choice h2 { font: 600 24px/1.15 Cinzel, Georgia, serif; margin: 0 0 12px; color: #ffefcf; }
+.stream-choice .btn { min-height: 48px; font-size: clamp(14px, 4.3vw, 17px); white-space: normal; }
+#stream-beginning { border-image-source: url("../icons/ui/wc3/btn_wood.webp"); }
+body.battle-stream #rbar {
+  border-top: 1px solid var(--gold-dark);
+  padding-block: 5px 9px;
+}
+.battle-stream #rbar > * { width: min(100%, 520px); margin-inline: auto; }
+.battle-stream #rbar .rtime { min-width: 40px; text-align: center; font-size: 14px; }
+.battle-stream #stream-seek { height: 28px; }
+.stream-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr) 1.5fr;
+  gap: 6px;
+}
+.stream-buttons .rbtn { height: 42px; padding: 0 3px; font-size: 15px; }
+.stream-buttons .rbtn:disabled { opacity: .55; }
+#stream-jump.on::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff6657;
+  margin-right: 3px;
+}
+.inreplay #stream-status {
+  pointer-events: none;
+  inset: calc(env(safe-area-inset-top, 0px) + 10px) auto auto 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 13px;
+  background: #21150dec;
+  border: 1px solid #d4ac64;
+  border-radius: 20px;
+  font-size: 13px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  box-shadow: 0 2px 5px #0006;
+}

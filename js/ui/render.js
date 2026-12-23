@@ -47,6 +47,7 @@ function sheetBack() {
   if (sheet.parentSheet) menuBack(); else close();
 }
 function handleGameBack() {
+  if (LIVE.stream) return;
   if (dismissingHistory) { dismissingHistory = false; syncSheetHistory(); return; }
   if (history.state?.siegeMenu) return;
   sheetBack();
@@ -91,6 +92,7 @@ function renderSheet() {
   renderedSheet = sheet;
 }
 function render(keepScroll = true) {
+  if (LIVE.stream) return;
   // after a war: spoiler-free Day 7 curtain first, then the Crowning Ceremony followed by the War Results
   try { if (!sheet && !reportBack && warEndDue()) { if (!warReportFirst()) { openWarEnd(); return; } } } catch (e) {}
   const noSheet = mode === "plan" && !sheet; let tipK = null, annId = null; try { if (mode === "plan" && !sheet && !reportBack && !document.getElementById("wizring") && S && !S.ob) { const ub = unseenBattle(); if (ub) { if (LIVE.stateLoaded) { reportBack = ub; sheet = { type: "daycurtain", id: ub }; queueBattlePrep(ub); } } else if (typeof customAnnDue === "function" && (annId = customAnnDue())) { sheet = { type: "announcement", id: annId }; } else if (typeof santaEventDue === "function" && santaEventDue()) { sheet = { type: "santaevent" }; } else if (spinCheck()) { sheet = { type: "spin" }; } else if (inviteDue()) { S.invSeen = planDayKey(); sheet = { type: "invites" }; } else if (unseenDepartures().length) { const events = unseenDepartures(); S.seenDepartures = liveDiplomacy().filter(d => d.type === "left").map(d => d.id); sheet = { type: "parted", events }; } else if (typeof tavernOpenDue === "function" && tavernOpenDue()) { sheet = { type: "tavernopen" }; } else if ((tipK = appTipDue())) { sheet = { type: "apptip", k: tipK }; } else if (!appTipBlocksNews() && newsDue()) { sheet = { type: "whatsnew" }; } else if (mercDue()) { S.mercSeen = mercSeenKey(); S.mercIntro = true; sheet = { type: "camp", news: true }; } } } catch (e) {}
@@ -121,6 +123,7 @@ let wizCtx = null, wizQueued = false, menuOrigin = "title"; // the screen the pl
 const _browserOpen = typeof window !== "undefined" && typeof window.open === "function" ? window.open.bind(window) : null;
 window.open = function (type, id) {
   if (_browserOpen && (arguments.length > 2 || typeof type !== "string" || !/^[a-z]+$/.test(type))) return _browserOpen.apply(window, arguments);
+  if (LIVE.stream) return;
   if (sheet && sheet.type === "whatsnew" && typeof markNewsSeen === "function") markNewsSeen();
   if (type === "title" || type === "menu") {
     wizCtx = sheet && !["title", "menu"].includes(sheet.type) ? { type: sheet.type, grp: sheet.grp, tab: sheet.tab } : null;

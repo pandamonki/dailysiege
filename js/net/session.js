@@ -204,8 +204,10 @@ function enterPractice() {
   setupPractice(); sanitizePlace(); ensureDip(); ensureDaySnap(false);
 }
 function setMode(m) {
+  if (LIVE.stream) return;
   if (gameMode === "practice") PRACTICE_S = S; else if (S && S.week) LIVE_S = S;
   gameMode = m; try { localStorage.setItem("lastbanner.mode", m); } catch (e) {}
+  if (m === "friends" && syncBattleStream(true)) return;
   if (m === "friends" && enterLive()) { home(); toast("Friends game"); }
   else { gameMode = "practice"; enterPractice(); home(); }
   syncLobby();
@@ -256,6 +258,7 @@ function stateGuard() {
   toast("Your saved army was restored."); try { render(); } catch (e) {} return true;
 }
 function queueSave(full) {
+  if (LIVE.stream) return;
   if (inLobby() && (LIVE.lobbyEdit || LIVE.registering)) return;
   if (inLobby()) { clearTimeout(saveTimer); saveTimer = setTimeout(async () => { saveTimer = null; if (stateGuard()) return; try { await myWrite(r => r.update({ state: S })); } catch (e) { toast("Couldn't save your choices. Check your connection."); } }, 500); return; }
   if (!isLive() || LIVE.readOnly || sealPending()) return;
@@ -297,7 +300,7 @@ function sendPlan(ck, state, snap) {
   return myWrite(ref => ref.set(doc, ck.planDay));
 }
 async function sealLiveOrders() {
-  if (sealPending() || LIVE.readOnly || stateGuard()) return;
+  if (LIVE.stream || sealPending() || LIVE.readOnly || stateGuard()) return;
   const ck = liveClock();
   if (S.day !== ck.planDay || holdingDayRollover()) { toast("The day changed. Review today's orders first."); liveChanged(); return; }
   clearTimeout(saveTimer); saveTimer = null;
@@ -332,7 +335,7 @@ async function sealLiveOrders() {
   }
 }
 async function writeMine(full) {
-  if (WAR_VIEW || replay?.planningMap || !isLive() || sealPending()) return; // a delayed autosave can fire after this device has left the game (signed out, removed, reconnecting)
+  if (LIVE.stream || WAR_VIEW || replay?.planningMap || !isLive() || sealPending()) return; // a delayed autosave can fire after this device has left the game (signed out, removed, reconnecting)
   if (holdingDayRollover()) { if (full) toast("Close the battle report first so today's orders can save."); return; } // don't overwrite state while waiting for the player to finish the previous day's replay/scoreboard
   if (saving) { saveAgain = true; return; }
   if (stateGuard()) return;
@@ -379,6 +382,7 @@ function unseenBattle() {
 const AUTO_POPS = ["spin", "invites", "camp", "seal", "orders"];
 function yieldToReport() { if (!sheet) return; if (sheet.type === "camp" && S) { S.mercSeen = null; S.mercIntro = false; } if (sheet.type === "invites" && S) S.invSeen = null; }
 function liveChanged() {
+  if (typeof syncBattleStream === "function" && syncBattleStream()) return;
   if (WAR_VIEW || replay?.planningMap) return; // Catch up after the saved map has been put away.
   syncLobby();
   if (gameMode === "friends" && isLive()) {

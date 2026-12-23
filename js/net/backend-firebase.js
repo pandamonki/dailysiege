@@ -24,7 +24,7 @@
   const SDK = ["app", "auth", "firestore"].map(n => `js/vendor/firebase/firebase-${n}-compat.js`);
   const FUNCTIONS_REGION = "australia-southeast1"; // must match REGION in functions/region.js
   const DEMO = { apiKey: "demo-key", authDomain: "demo-dailysiege.firebaseapp.com", projectId: "demo-dailysiege", appId: "demo" };
-  const SERVER_KEYS = ["planDay", "nextPlanDay", "nextLockAt", "lockAfter", "clockWar", "startDate", "resolvedAt", "remindedFor", "testSkew", "hall", "roster", "skipDays"]; // only the server writes these
+  const SERVER_KEYS = ["planDay", "nextPlanDay", "nextLockAt", "lockAfter", "clockWar", "startDate", "resolvedAt", "remindedFor", "testSkew", "hall", "roster", "skipDays", "battleStream"]; // only the server writes these
   const HIDDEN_KEYS = ["nextLockAt", "lockAfter", "resolvedAt", "remindedFor"];                                       // timestamps the game has no use for
   const CONFIG_KEYS = ["tz", "lockHour", "lobby", "lobbyEnds", "createdAt", "maxPlayers", "capFrom", "capPrev", "nextClose", "publicAlliances", "autoStart"]; // what the host's settings screen may change
   const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
@@ -94,6 +94,7 @@
     })());
   }
   function onAuthChange() { // signed in or out after start-up: reconnect the game to the new account
+    clearBattleStream();
     stopGame();
     if (typeof finishLobbyEdit === "function") { finishLobbyEdit(false); LIVE.registering = false; LIVE.joining = false; }
     if (typeof sheet !== "undefined") sheet = DS.user ? { type: "game" } : { type: "title", tab: "menu" };
@@ -293,7 +294,13 @@
   }
 
   // ---------- what the game sees ----------
-  function configView(g) { if (!g.game) return null; const c = copy(Object.fromEntries(Object.entries(g.game).filter(([k]) => !HIDDEN_KEYS.includes(k)))); return c; }
+  function configView(g) {
+    if (!g.game) return null;
+    const c = copy(Object.fromEntries(Object.entries(g.game).filter(([k]) => !HIDDEN_KEYS.includes(k))));
+    const stream = g.game.battleStream;
+    if (stream) c.battleStream = { ...c.battleStream, startsAt: stream.startsAt.toMillis(), endsAt: stream.endsAt.toMillis() };
+    return c;
+  }
   // battles are saved by date, or "date~wN" from a war's second war on (so wars never clash): the game sees them by date, one war at a time
   const dayOf = id => String(id).split("~")[0];
   const warBattles = (g, war) => Object.fromEntries(Object.entries(g.battles || {}).filter(([, b]) => (b.war || 1) === war).map(([k, b]) => [dayOf(k), copy(b)]));
@@ -443,7 +450,7 @@
       throw new Error("unknown path " + path);
     };
     const collection = name => ({ onSnapshot: ok => { const list = name === "players" ? g.plCbs : g.btCbs; list.push(ok); if (g.started) ok(snapCol(name === "players" ? playersView(g) : battlesView(g))); } });
-    return { doc, collection, serverBattles: true, same };
+    return { doc, collection, serverBattles: true, serverNow: () => Date.now() + clockSkew, same };
   }
   const userFacade = { id: async () => { if (!DS.user) return null; if (G && G.ready) await G.ready; return (G && G.seat) || DS.user.uid; }, /* waits until it is known which seat this account plays */ isOwner: async () => !!(G && DS.user && (G.game ? G.game.host === DS.user.uid : G.owner)), // host of this game, or (with no game yet) allowed to start one
     profiles: async ids => Object.fromEntries(ids.map(id => { const p = (G && G.pubs && G.pubs[id]) || {}; return [id, { name: (typeof lordLabel === "function" && lordLabel(p)) || (DS.user && id === DS.user.uid && DS.user.displayName) || "A lord" }]; })) };

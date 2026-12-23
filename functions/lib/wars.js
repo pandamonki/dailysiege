@@ -9,7 +9,7 @@
 //                                not barred), every account tied to that castle loses access, and the game is off their lists. The host cannot leave their own game.
 const { FieldValue } = require("firebase-admin/firestore");
 const { endWar } = require("./resolve");
-const { startDate } = require("./clock");
+const { startDate, battleInProgress } = require("./clock");
 
 const failed = msg => Object.assign(new Error(msg), { plain: true });
 
@@ -55,6 +55,7 @@ async function leaveGame(db, gameId, uid) {
   if (snap.get("host") === uid) throw failed("You're the host: end or delete the war instead.");
   const mem = await ref.collection("members").doc(uid).get();
   if (!mem.exists) throw failed("You're not in this game.");
+  if (battleInProgress(snap.data())) throw failed("Wait for the battle to finish.");
   const seat = mem.get("seat") || uid, pub = ref.collection("players").doc(seat), b = db.batch();
   if ((await pub.get()).exists) b.update(pub, { left: true }); // out of the war from the next battle; their battles so far stay in the history
   const accounts = new Set([uid, seat]); // every account tied to this castle: this one, the castle's first account and any replacement

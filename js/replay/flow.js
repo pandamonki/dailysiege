@@ -422,6 +422,7 @@ function liveYesterdayBets(dayKey) {
   return b && weekdayOf(dayKey) > 1 ? b.betrayals || [] : [];
 }
 function leaveBattle() {
+  if (replay?.stream) return;
   const map = replay && replay.planningMap;
   SAW_REPLAY = true; mode = "plan"; replay = null; camTarget = null;
   ptrs.clear(); pinch = null; drag = null;

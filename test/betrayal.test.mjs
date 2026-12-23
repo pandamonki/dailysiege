@@ -1,5 +1,5 @@
 // Betrayal overhaul: success-rate benchmarks, edge cases, negative scenarios,
-// cinematic state machine, and pinned announcements above patch notes.
+// replay timing, and pinned announcements above patch notes.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -168,6 +168,9 @@ test("determinism: fast=true and fast=false produce identical battleHash for 1-b
     const fast = runBattle(m1.plans, 777, { ...m1.opts, fast: true });
     const full = runBattle(m2.plans, 777, { ...m2.opts, fast: false });
     assert.equal(battleHash(fast), battleHash(full), `hash mismatch for ${kind}`);
+    const replayTotalDur = sim.get("replayTotalDur");
+    assert.equal(replayTotalDur(fast), replayTotalDur(full), `stream duration mismatch for ${kind}`);
+    assert.ok(replayTotalDur(full) > full.duration, `slow motion missing for ${kind}`);
   }
 });
 
@@ -340,7 +343,7 @@ test("cast-out rule: a cast-out traitor cannot be betrayed unless a bomb was alr
 });
 
 // =========================================================================
-// 5. UI, pactPlan(), cinematic state machine, and pinned announcements
+// 5. UI, pactPlan(), replay timing, and pinned announcements
 // =========================================================================
 
 test("pactPlan enforces max 1 hero betrayal and locks out betraying a second ally", () => {
@@ -377,47 +380,47 @@ test("pactPlan enforces max 1 hero betrayal and locks out betraying a second all
   assert.equal(vm.runInContext(`allyShielded("p1")`, ctx), true, "a kept ally is shielded");
 });
 
-test("betrayal cinematic state machine completes cleanly for 1-base, 2-base, dying-hand, and hero betrayals", () => {
-  const ctx = vm.createContext({
-    console, Math, JSON, Object, Array, Set, Map, Number, String, Boolean,
-    ts: 32, cam: { x: 0, y: 0, z: 1 }, vw: 800, vh: 600,
-    flyTo: (x, y, z) => { assert.ok(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z), "finite cam coords"); },
-    replayFrameAt: () => ({ d: [5, 5, 100, 0, 6, 6, 100, 0] }),
-    replay: { time: 10, res: { duration: 120, meta: [{ pid: "a", kind: "champ" }, { pid: "b", kind: "champ" }], hl: [] } },
-  });
-  const hlSrc = fs.readFileSync(path.join(ROOT, "js/replay/highlights.js"), "utf8");
-  const start = hlSrc.indexOf("const BETRAY_HOLD");
-  const end = hlSrc.indexOf("function drawBetrayCine");
-  vm.runInContext("const sting = () => {};\n" + hlSrc.slice(start, end), ctx, { filename: "js/replay/highlights.js" });
-
-  const R = { meta: [{ pid: "a", kind: "champ" }, { pid: "b", kind: "champ" }], hl: [] };
-  const cases = [
-    { kind: "betray", bmode: "base", pid: "a", other: "b", victims: ["b"], bases: [{ pid: "b", x: 10, y: 10, fuse: 1.4 }], tx: 9, ty: 9, x: 10, y: 10, t: 10 },
-    { kind: "betray", bmode: "base", pid: "a", other: "b", victims: ["b", "c"], bases: [{ pid: "b", x: 10, y: 10, fuse: 1.4 }, { pid: "c", x: 18, y: 18, fuse: 2.6 }], tx: 17, ty: 17, x: 10, y: 10, t: 10 },
-    { kind: "betray", bmode: "base", dying: true, pid: "a", other: "b", victims: ["b"], bases: [{ pid: "b", x: 10, y: 10, fuse: 1.4 }], tx: 12, ty: 12, x: 10, y: 10, t: 10 },
-    { kind: "betray", bmode: "hero", pid: "a", other: "b", victims: ["b"], tx: 5, ty: 5, vx: 6, vy: 6, x: 6, y: 6, t: 10 },
-  ];
-  for (const h of cases) {
-    ctx.replay.time = h.t;
-    const c = ctx.makeBetrayCine(h, R);
-    let done = false, steps = 0;
-    while (!done && steps < 400) { done = ctx.tickBetrayCine(c, 0.05); steps++; }
-    assert.ok(done, `cinematic finished for ${h.bmode} (dying=${!!h.dying}, victims=${h.victims.length})`);
+test("betrayals run at 0.65× without freezing, through the last bomb fuse or the hero strike", () => {
+  const timeline = sim.get("betrayTimeline"), at = sim.get("replayTimelineAt");
+  for (const [event, length] of [
+    [{ bmode: "hero" }, 2.25],
+    [{ bmode: "base", bases: [{ fuse: 1.4 }] }, 2.25],
+    [{ bmode: "base", bases: [{ fuse: 2.6 }, { fuse: 1.4 }] }, 3.45],
+    [{ bmode: "base", dying: true, bases: [{ fuse: 1.4 }] }, 2.25],
+  ]) {
+    const R = { duration: 40, hl: [{ kind: "betray", t: 10, ...event }] };
+    const { totalDur, segs } = timeline(R);
+    assert.equal(segs.length, 1);
+    const seg = segs[0];
+    assert.equal(seg.t, 10);
+    assert.equal(seg.end, 10 + length);
+    assert.ok(Math.abs(totalDur - (40 - length + length / .65)) < 1e-10);
+    assert.equal(at(R, 9.5).simT, 9.5);
+    assert.equal(at(R, 11).simT, 10.65);
+    assert.equal(at(R, seg.v1).simT, seg.end);
+    assert.equal(at(R, seg.v1 + 1).simT, seg.end + 1);
   }
+});
 
-  // Baked replay timeline: scrubbing into, past, and back into a betrayal deterministically reproduces the cinematic
-  const hold = vm.runInContext("BETRAY_HOLD", ctx);
-  const Rtl = { duration: 40, meta: R.meta, hl: [cases[3]] };
-  assert.equal(ctx.replayTotalDur(Rtl), 40 + hold, "total replay duration includes baked betrayal hold");
-  const pre = ctx.replayTimelineAt(Rtl, 9.5);
-  assert.equal(pre.cine, null); assert.equal(pre.simT, 9.5);
-  const mid = ctx.replayTimelineAt(Rtl, 10 + hold * 0.5);
-  assert.ok(mid.inHold && mid.cine && mid.cine.phase === "traitor" && mid.simT === 10, "scrubbing into betrayal hold freezes sim and shows traitor spotlight");
-  assert.deepEqual(Array.from(ctx.betrayTraitorPos(mid.cine)), [5, 5], "traitor is already at behind-victim coordinates during the hold");
-  const post = ctx.replayTimelineAt(Rtl, 10 + hold + 5);
-  assert.equal(post.cine, null); assert.equal(post.simT, 15, "post-betrayal timeline maps cleanly back to sim time");
-  const rewatch = ctx.replayTimelineAt(Rtl, 10 + hold * 0.7);
-  assert.ok(rewatch.inHold && rewatch.cine && rewatch.cine.pt > hold * 0.64, "rewatching or scrubbing back reproduces the red-slash moment identically");
+test("overlapping betrayals slow once, clip at the finish and round-trip between replay and battle time", () => {
+  const timeline = sim.get("betrayTimeline"), at = sim.get("replayTimelineAt"), virtual = sim.get("replayVirtualTime");
+  const hero = t => ({ kind: "betray", bmode: "hero", t });
+  const R = Object.freeze({ duration: 20, hl: Object.freeze([hero(19), hero(6), { kind: "ult", t: 10 }, hero(5), hero(6)]) });
+  const original = JSON.stringify(R);
+  const clock = timeline(R);
+  assert.deepEqual(Array.from(clock.events, h => h.t), [5, 6, 6, 19]);
+  assert.deepEqual(Array.from(clock.segs, s => [s.t, s.end]), [[5, 8.25], [19, 20]]);
+  assert.ok(Math.abs(clock.totalDur - (20 - 4.25 + 4.25 / .65)) < 1e-10);
+  assert.equal(clock.segs[1].v1, clock.totalDur);
+  assert.equal(timeline(R), clock, "reuse the timeline across frames");
+  assert.equal(JSON.stringify(R), original, "saved results and highlight order stay untouched");
+  for (const t of [20, 19.5, 19, 17, 8.25, 6.5, 5, 4, 0]) {
+    assert.ok(Math.abs(at(R, virtual(R, t)).simT - t) < 1e-10, "seek to " + t);
+  }
+  assert.equal(at(R, -1).simT, 0);
+  assert.equal(at(R, Infinity).simT, R.duration);
+  assert.equal(virtual(R, Infinity), clock.totalDur);
+  assert.equal(sim.get("replayTotalDur")({ duration: 25, hl: [] }), 25);
 });
 
 test("announcements render chronologically in patch notes and move down when newer patches are prepended", () => {

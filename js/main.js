@@ -15,3 +15,7 @@ connectLive();
 appBootDone();
 
 window.addEventListener("popstate", handleGameBack);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && LIVE.db?.serverBattles) liveChanged();
+});
+window.addEventListener("pageshow", e => { if (e.persisted && LIVE.db?.serverBattles) liveChanged(); });

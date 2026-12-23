@@ -1004,7 +1004,7 @@ for (const name of engines) {
     await tap("#igo");
     for (const next of ["#rapgo", "#tvwgo"]) if (await page.locator(next).count()) await tap(next);
     await page.waitForFunction(() => mode === "replay" && replay?.playing, null, { timeout: 20000 });
-    // The scrubber includes cinematic holds, which are absent from the simulation clock.
+    // The scrubber includes the extra playback time from slow motion.
     const seek = seconds => page.locator("#rscrub").evaluate((slider, t) => {
       slider.value = String(t < 0 ? Number(slider.max) + t : t);
       slider.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1029,7 +1029,44 @@ for (const name of engines) {
       if (!cr.ok || !cr.svg) throw new Error("the team crests are wrong"); }
     { const hl = await js(() => { const c = buildReel(replay.res).filter(x => x.h.kind === "ult"); return { n: c.length, short: c.filter(x => x.b - x.a < 3.9 && x.b < replay.res.duration - .1).length, boxed: c.every(x => !!x.box) }; }); // highlights: the best three ultimates, framed, at least 4 seconds
       if (hl.n > 3) throw new Error("the highlights show more than 3 ultimates"); if (hl.short) throw new Error("a highlight ultimate clip is under 4 seconds"); if (!hl.boxed) throw new Error("an ultimate clip has no framing box");
-      await js(() => { const R = replay.res, h = { kind: "betray", pid: R.order[0], other: R.order[1], t: 30, x: 10, y: 10 }, c = makeBetrayCine(h, R); let n = 0; while (!tickBetrayCine(c, .1) && n++ < 300); drawBetrayBanner(c); if (n >= 300) throw new Error("the betrayal cut-away never ended"); }); }
+    }
+    // Step across the start of each betrayal on a free camera. Use the real replay tick and canvas.
+    await js(() => {
+      const original = replay, target = camTarget, camera = { ...cam }, ms = lastMs, fill = ctx.fillText, paint = symPaint;
+      const [pid, other] = replay.res.order, labels = [];
+      try {
+        ctx.fillText = function (text, ...args) { labels.push(String(text)); fill.call(this, text, ...args); };
+        for (const bmode of ["hero", "base"]) {
+          const h = { kind: "betray", bmode, pid, other, t: 5, victims: [other], taunt: "A false truce!", x: 10, y: 10 };
+          if (bmode === "base") {
+            h.victims.push(original.res.order[2]);
+            h.bases = [{ pid: other, x: 10, y: 10, fuse: 1.4 }, { pid: h.victims[1], x: 6, y: 5, fuse: 2 }];
+          }
+          const res = { ...original.res, hl: [h] }, duration = bmode === "hero" ? 2.25 : 2.85;
+          replay = { ...original, res, time: 4.9, vtime: 4.9, auto: false, playing: true, speed: 1 };
+          camTarget = null;
+          for (let i = 0; i < 11; i++) tickReplay(lastMs + 100);
+          if (Math.abs(replay.time - 5.65) > .001 || Math.abs(replayTotalDur(res) - res.duration - duration * (1 / .65 - 1)) > .001)
+            throw new Error(bmode + " betrayal did not keep the battle moving at 0.65×");
+          labels.length = 0;
+          draw(0);
+          if (!labels.includes("BETRAYAL") || !labels.some(text => text.includes(h.taunt)) || !activeBetrayals(res, replay.time).includes(h) ||
+              activeBetrayals(res, h.t - .01).length || activeBetrayals(res, h.t + duration + .01).length)
+            throw new Error(bmode + " betrayal notification missing or shown outside the event");
+          if (replay.auto || replay.follow !== original.follow || camTarget || cam.x !== camera.x || cam.y !== camera.y || cam.z !== camera.z)
+            throw new Error(bmode + " betrayal moved the viewer's camera");
+          // Fit the entire field to count one pin for each victim, including both bombed keeps.
+          Object.assign(cam, { x: 0, y: 0, z: Math.min(vw, vh) / W });
+          let pins = 0;
+          symPaint = (c, icon, ...args) => { if (icon === "dagger") pins++; paint(c, icon, ...args); };
+          drawBetrayBanner();
+          if (pins !== h.victims.length) throw new Error(bmode + " betrayal did not mark every victim");
+          symPaint = paint; Object.assign(cam, camera);
+        }
+      } finally {
+        symPaint = paint; ctx.fillText = fill; lastMs = ms; replay = original; camTarget = target; Object.assign(cam, camera); updateReplayUI();
+      }
+    });
     if (!(await page.locator("#ud .ud-fol").count())) throw new Error("the unit panel has no Follow");
     await js(() => {
       const src = replaySrc(replay.follow), panel = document.createElement("div");
@@ -1444,6 +1481,112 @@ for (const name of engines) {
     const text = await page.innerText("#sheet");
     if (!text.includes("Level 9") || !text.includes("Divine Rapier") || !text.includes("Boots of Speed") ||
         !await page.locator('#sheet [data-packed="jerkin"]').count()) throw new Error("scouting still shows the opening build");
+  });
+  await step("a friends battle takes over at lock, joins live and restores normal replays after the report", async () => {
+    const day = "2026-12-24", lock = Date.parse(day + "T20:00:00Z"), startsAt = lock + 3000;
+    const engineId = require("../functions/lib/replay-engine.js").currentEngine().id;
+    await page.clock.setFixedTime(lock - 250);
+    await page.reload(); await page.waitForFunction(() => window.__stateReady);
+    const battle = await js(({ day, lock, engineId }) => {
+      window.DS = null;
+      localStorage.removeItem(seenKey());
+      const players = Object.fromEntries(["you", "a", "b", "c"].map((uid, i) =>
+        [uid, { nick: uid, fromWeek: day, joinedAt: i + 1, bot: i > 0, state: { week: day, cls: "warrior" } }]));
+      const config = { war: 1, clockWar: 1, startDate: day, planDay: day, tz: "UTC", lockHour: 20, maxPlayers: 4,
+        roster: { war: 1, week: day, ordered: true, uids: Object.keys(players) } };
+      Object.assign(LIVE, { db: { ...sandboxDb({}).db, serverBattles: true }, uid: "you", config, configLoaded: true,
+        players, playersLoaded: true, namesLoaded: true, stateLoaded: false, battles: {} });
+      gameMode = "friends";
+      players.you.state = { ...freshLiveState(liveClock()), ob: 0 };
+      applyNicks(); sheet = { type: "menu" }; liveChanged();
+      players.you.plans = { [day]: { ...mySnapshot(), targets: ["a"], sealed: true } };
+      return { ...fightDay(LIVE, day, lock), engineId, war: config.war };
+    }, { day, lock, engineId });
+    if (!await page.locator('#sheet [data-v="settings"]').isVisible()) throw new Error("menu unavailable before lock");
+    const endsAt = startsAt + Math.round(battle.duration * 1000);
+    const checkLocked = async () => {
+      if (!await page.locator("body.battle-stream #stream-status").isVisible() ||
+          await page.locator(":is(button,input,select):not(#rbar :is(button,input)):visible, #sheet:visible, #commands:visible").count() ||
+          await js(() => !!sheet || mode === "plan")) throw new Error("non-playback controls or planning available during the live battle");
+    };
+    // The deadline must interrupt the menu even before either server snapshot arrives.
+    await page.clock.setFixedTime(lock);
+    await page.locator("body.battle-stream").waitFor({ timeout: 3000 });
+    await checkLocked();
+    await js(stream => {
+      Object.assign(LIVE.config, { battleStream: stream, planDay: addDays(stream.day, 1) });
+      liveChanged();
+    }, { day, war: 1, startsAt, endsAt });
+    await checkLocked();
+    // Already present at lock, so even delayed delivery should start live without a join prompt.
+    const at = (time, limit = time, playing = true) => page.waitForFunction(({ time, limit, playing }) =>
+      mode === "replay" && replay?.stream && replay.playing === playing && Math.abs(replay.vtime - time) < .001 &&
+      Math.abs(Number(document.getElementById("stream-seek")?.max) - limit) < .001 &&
+      (!playing || (replay.atLive && replay.speed === 1 && document.getElementById("stream-forward").disabled)),
+      { time, limit, playing }, { timeout: 10000 });
+    await page.clock.setFixedTime(startsAt + 8000);
+    await js(doc => { LIVE.battles[LIVE.config.battleStream.day] = doc; liveChanged(); }, battle);
+    await at(8);
+    await checkLocked();
+    const map = await page.locator("#map").boundingBox();
+    if (!map) throw new Error("live battlefield missing");
+    await page.mouse.click(map.x + map.width / 2, map.y + map.height / 2);
+    await page.keyboard.press("Escape");
+    await page.goBack({ timeout: 3000 });
+    await tap("#stream-play");
+    await page.clock.setFixedTime(startsAt + 13000);
+    await at(8, 13, false);
+    await tap("#stream-jump");
+    await at(13);
+    await tap("#stream-play");
+    await tap("#stream-back");
+    await at(3, 13, false);
+    await page.locator("#stream-seek").fill("8");
+    await at(8, 13, false);
+    await tap("#stream-forward");
+    await at(13, 13, false);
+    // The handler must clamp seeks even if the slider's HTML limit is overridden.
+    await page.locator("#stream-seek").evaluate(input => {
+      input.max = "999"; input.value = "999";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await at(13, 13, false);
+    await tap("#stream-back");
+    await tap("#stream-play");
+    await page.waitForFunction(() => replay.playing && replay.vtime > 3 && replay.vtime < 13, null, { timeout: 3000 });
+    for (const speed of [2, 4, 1, 2, 4]) {
+      await tap("#stream-speed");
+      if (await js(() => replay.speed) !== speed) throw new Error("playback speed did not reach " + speed + "×");
+    }
+    // Catching up at 4× must return to real time at the live edge.
+    await page.locator("#stream-seek").fill("12.5");
+    await at(13);
+    // Live viewers share a playback clock even while events advance in slow motion.
+    await js(() => {
+      const actual = replay.res, [pid, other] = actual.order;
+      try {
+        replay.res = LIVE.stream.ready.res = { ...actual, hl: [{ kind: "betray", bmode: "hero", pid, other, t: 12 }] };
+        tickReplay(lastMs);
+        if (!replay.atLive || Math.abs(replay.vtime - 13) > .001 || Math.abs(replay.time - 12.65) > .001)
+          throw new Error("live playback skipped slow motion or fell behind the shared clock");
+      } finally { replay.res = LIVE.stream.ready.res = actual; tickReplay(lastMs); }
+    });
+    // A fast phone must stay on the server clock and cannot open results early.
+    await js(() => { LIVE.db.serverNow = () => Date.now() - 60000; });
+    await page.clock.setFixedTime(startsAt + 74000);
+    await at(14);
+    await checkLocked();
+    // A suspended tab must catch up without another listener update.
+    await page.clock.setFixedTime(endsAt + 60000 - 1000);
+    await at(battle.duration - 1);
+    await checkLocked();
+    await page.clock.setFixedTime(endsAt + 60000);
+    await page.waitForFunction(day => !document.body.classList.contains("battle-stream") && !replay &&
+      mode === "plan" && sheet?.type === "report" && sheet.id === day, day, { timeout: 5000 });
+    await tap('#sheet [data-act="rwatch"]');
+    await page.locator("#rplay").waitFor({ timeout: 10000 });
+    if (!await page.locator("#rscrub").isVisible() || !await js(() => replay && !replay.stream))
+      throw new Error("normal replay controls did not return after the battle");
   });
   await step("no script errors anywhere", async () => { if (errors.length) throw new Error(errors.length + " errors: " + errors.slice(0, 3).join(" ; ")); });
 

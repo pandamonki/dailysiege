@@ -19,7 +19,7 @@ function queueCentreFlag(items, t) {
   items.push([N / 2 + .1, c => drawFlag(c, MID, MID + ts * .1, ts * .55, ts * .95, "#c9962f", t)]);
 }
 function draw(t) {
-  if (!bg) return;
+  if (!bg || (LIVE.stream && !replay?.stream)) return;
   if (camTarget) {
     const k = .18; cam.x += (camTarget.x - cam.x) * k; cam.y += (camTarget.y - cam.y) * k; cam.z += (camTarget.z - cam.z) * k;
     if (Math.abs(camTarget.z - cam.z) < .002 && Math.abs(camTarget.x - cam.x) < .5 && Math.abs(camTarget.y - cam.y) < .5) { Object.assign(cam, camTarget); camTarget = null; }
@@ -29,7 +29,7 @@ function draw(t) {
   const k = dpr * cam.z; ctx.setTransform(k, 0, 0, k, -cam.x * k, -cam.y * k);
   ctx.imageSmoothingEnabled = true; ctx.drawImage(bg, 0, 0, W, W);
   if (!(mode === "replay" && replay)) drawCentreRing(t, null);
-  if (mode === "replay" && replay) { drawReplay(t); drawSuddenOverlay(); drawLastAllyOverlay(); if (replay.reel) drawReel(); if (replay.cine) drawBetrayCine(replay.cine); if (festiveMapNow()) drawSnowfall(t); return; }
+  if (mode === "replay" && replay) { drawReplay(t); drawSuddenOverlay(); drawLastAllyOverlay(); if (replay.reel) drawReel(); drawBetrayBanner(); if (festiveMapNow()) drawSnowfall(t); return; }
   const lift = sel;
   if (WALL_BUILD && !lift) { const pulse = .25 + Math.sin(t * 5) * .12; // Highlight eligible wall tiles.
     zoneSet.forEach(k => { const [r, q] = k.split(",").map(Number);

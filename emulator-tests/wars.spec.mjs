@@ -178,6 +178,16 @@ async function seal(g, uid, forDay = day) {
   await b.commit();
 }
 const checkEarly = (g, options) => resolve.checkEarlyAutoStart(db, g.id, { now, day, war: 2, ...options });
+async function assertStream(g, published, forDay = day) {
+  const stream = (await g.get()).get("battleStream");
+  const battle = await g.collection("battles").doc(forDay + "~w2").get();
+  assert.equal(stream.day, forDay);
+  assert.equal(stream.war, 2);
+  assert.equal(stream.startsAt.toMillis(), published + 3000);
+  assert.ok(battle.get("duration") > 0);
+  assert.equal(stream.endsAt.toMillis() - stream.startsAt.toMillis(), Math.round(battle.get("duration") * 1000));
+  return stream.endsAt.toMillis();
+}
 
 test("auto-start waits for every active human's public seal and saved orders for this day and war", async () => {
   const g = await planningGame("early-seals", ["host1", "lordA", "bot1"], { autoStart: true });
@@ -213,6 +223,7 @@ test("auto-start waits for every active human's public seal and saved orders for
   assert.deepEqual(plans.map(p => p.pid).sort(), ["bot1", "host1", "lordA"]);
   assert.equal(plans.find(p => p.pid === "lordA").cls, "mage", "the last seal is included in the replay");
   assert.equal((await g.get()).get("planDay"), tomorrow);
+  await assertStream(g, now);
 });
 
 test("auto-start snapshots taunts saved after sealing, even during the fight calculation", async () => {
@@ -243,7 +254,7 @@ test("auto-start snapshots taunts saved after sealing, even during the fight cal
   await player.update({ "banner.th": [], "banner.tc": "New castle" });
   await seal(g, "host1", tomorrow);
   await seal(g, "lordA", tomorrow);
-  await resolve.checkEarlyAutoStart(db, g.id, { now, day: tomorrow, war: 2 });
+  await resolve.checkEarlyAutoStart(db, g.id, { now: await assertStream(g, now), day: tomorrow, war: 2 });
   const next = await g.collection("battles").doc(tomorrow + "~w2").get();
   const nextBanner = next.get("inputs.plans").find(p => p.pid === "host1").banner;
   assert.deepEqual(nextBanner.th, []);
@@ -252,7 +263,7 @@ test("auto-start snapshots taunts saved after sealing, even during the fight cal
   assert.deepEqual((await order.get()).get("banner"), banner);
 });
 
-test("auto-start is off by default and lets one human play consecutive days against a bot without waiting", async () => {
+test("auto-start is off by default and can start another battle as soon as the stream ends", async () => {
   const g = await planningGame("early-solo", ["host1", "bot1", "lordA"]);
   await g.collection("players").doc("lordA").update({ left: true });
   await seal(g, "host1");
@@ -264,9 +275,12 @@ test("auto-start is off by default and lets one human play consecutive days agai
   const cfg = (await g.get()).data();
   assert.equal(cfg.planDay, tomorrow);
   assert.equal(cfg.nextLockAt.toMillis(), lock + 864e5, "the next scheduled lock stays in place");
+  const end = await assertStream(g, now);
   await seal(g, "host1", tomorrow);
-  assert.deepEqual(await checkEarly(g), [], "a delayed duplicate cannot fight the next day");
-  assert.deepEqual(await checkEarly(g, { day: tomorrow }), [{ day: tomorrow, fought: true, lords: 2 }]);
+  assert.deepEqual(await checkEarly(g, { now: end - 1, day: tomorrow }), [], "another seal cannot cut off a stream");
+  assert.deepEqual(await checkEarly(g, { now: end }), [], "a delayed duplicate cannot fight the next day");
+  assert.deepEqual(await checkEarly(g, { now: end, day: tomorrow }), [{ day: tomorrow, fought: true, lords: 2 }]);
+  await assertStream(g, end, tomorrow);
   assert.equal((await g.collection("battles").get()).size, 2);
 });
 
@@ -292,6 +306,19 @@ test("the scheduled lock still resolves an auto-start war when a player misses t
   assert.deepEqual(await resolve.resolveDue(db, g.id, { now: lock }), [{ day, fought: true, lords: 2 }]);
   assert.deepEqual(await checkEarly(g, { now: lock + 1 }), []);
   assert.equal((await g.get()).get("planDay"), tomorrow);
+  await assertStream(g, lock);
+});
+
+test("late recovery, forced tests and a day without an opponent never open a stream", async () => {
+  for (const [id, opts, fought] of [
+    ["late", { now: lock + 60 * 60_000 }, true],
+    ["forced", { now, force: true }, true],
+    ["alone", { now: lock }, false],
+  ]) {
+    const g = await planningGame("stream-" + id, fought ? ["host1", "bot1"] : ["host1"]);
+    assert.deepEqual(await resolve.resolveDue(db, g.id, opts), [{ day, fought, lords: fought ? 2 : 1 }]);
+    assert.equal((await g.get()).get("battleStream"), undefined);
+  }
 });
 
 test("an early final battle ends the war once and reopens registration", async () => {
@@ -303,6 +330,30 @@ test("an early final battle ends the war once and reopens registration", async (
   assert.equal(cfg.war, 3);
   assert.equal(cfg.lobbyEnds, undefined);
   assert.deepEqual(cfg.hall.map(h => h.war), [2]);
+  await assertStream(g, now);
+});
+
+test("the alliance board and diplomacy reopen at the shared stream end", async () => {
+  const { diplomacyAction } = require("./lib/diplomacy.js");
+  const { allianceBoardAction } = require("./lib/allianceBoard.js");
+  const g = await makeGame("battle-stream-alliances");
+  const propose = at => diplomacyAction(db, g.id, "lordA", { action: "propose", targetUid: "host1" }, { now: at });
+  const remove = at => allianceBoardAction(db, g.id, "lordA", { action: "deletePost", postId: "note" }, { now: at });
+  const note = g.collection("allianceBoard").doc("note");
+  await note.set({ uid: "lordA", text: "Ready" });
+  await g.update({ nextLockAt: Timestamp.fromMillis(5000) });
+  await assert.rejects(remove(5000), /battle/);
+  await g.update({ nextLockAt: Timestamp.fromMillis(5000 + 864e5), battleStream: {
+    day: "2026-11-19", war: 1, startsAt: Timestamp.fromMillis(8000), endsAt: Timestamp.fromMillis(60000),
+  } });
+  for (const at of [5000, 59999]) {
+    await assert.rejects(propose(at), /locked/);
+    await assert.rejects(remove(at), /battle/);
+  }
+  assert.ok((await note.get()).exists);
+  await remove(60000);
+  assert.equal((await note.get()).exists, false);
+  assert.ok((await propose(60000)).proposalId);
 });
 
 test("leave a carried house, notify allies, then sign a new pact before the same lock", async () => {

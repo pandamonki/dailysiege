@@ -5,6 +5,16 @@ const { loadGame, CLOCK_FILES } = require("./game");
 let game;
 const g = () => game || (game = loadGame(CLOCK_FILES));
 
+// Matches Firestore's betweenBattles check. Hold edits at lock while the server
+// works, but release a stalled lock for recovery. Day 7 streams into the lobby.
+const STREAM_GRACE_MS = 10 * 60_000;
+function battleInProgress(cfg, now = Date.now()) {
+  if (cfg.battleStream && now < cfg.battleStream.endsAt.toMillis()) return true;
+  if (!cfg.nextLockAt || (cfg.clockWar && cfg.clockWar !== cfg.war)) return false;
+  const lock = cfg.nextLockAt.toMillis();
+  return now >= lock && now < lock + STREAM_GRACE_MS;
+}
+
 // The date of Day 1's battle, or null while registration has no closing time.
 // (The phones wait until the closing time has passed; the server can work the date out ahead of time.)
 function startDate(cfg) {
@@ -45,4 +55,4 @@ function clockFor(cfg, prev, { now = Date.now(), before = null } = {}) {
   return { planDay, nextPlanDay, nextLockAt: lockInstant(planDay, cfg.tz, cfg.lockHour) - sk, lockAfter: lockInstant(nextPlanDay, cfg.tz, cfg.lockHour) - sk, clockWar: war, ...(pinned ? { startDate: start } : {}), ...(cfg.testSkew ? { testSkew: skew } : {}) };
 }
 
-module.exports = { clockFor, startDate };
+module.exports = { clockFor, startDate, battleInProgress, STREAM_GRACE_MS };

@@ -246,40 +246,21 @@ function updateInspector() {
   const html = `${t.img ? `<img alt="" src="${t.img}">` : ""}<div><h4>${esc(t.title)}<small>${esc(t.sub || "")}</small></h4><p>${esc(t.body)}</p>${t.meta ? `<div class="meta">${t.meta}</div>` : ""}</div>`;
   if (tipEl.dataset.h !== html) { tipEl.innerHTML = html; tipEl.dataset.h = html; } tipEl.className = "ud-tip" + (t.img ? "" : " noimg"); tipEl.hidden = false;
 }
-function applyBetrayCineCam(c) {
-  if (!c) return;
-  if (c.phase === "traitor") {
-    const [tx, ty] = betrayTraitorPos(c);
-    flyTo(tx * ts, (ty - .3) * ts, 2.45);
-  } else if (c.phase === "bases") {
-    const b = c.bases[c.baseIdx] || c.bases[0];
-    if (b) flyTo(b.x * ts, (b.y - .3) * ts, 1.85);
-  }
-}
 function tickReplay(ms) {
   const dt = Math.min(.1, (ms - lastMs) / 1000 || 0); lastMs = ms;
   if (!replay) return;
   if (replay.reel) { tickReel(dt); return; }
-  const R = replay.res, totalDur = typeof replayTotalDur === "function" ? replayTotalDur(R) : R.duration;
+  const R = replay.res, stream = replay.stream && LIVE.stream;
+  if (stream && !stream.ended && streamNow() >= stream.endsAt) { liveChanged(); return; }
+  const totalDur = replayTotalDur(R);
   if (replay.vtime == null) replay.vtime = replay.time || 0;
   if (replay.playing) {
     const vt0 = replay.vtime, t0 = replay.time;
-    const curState = typeof replayTimelineAt === "function" ? replayTimelineAt(R, vt0) : { simT: vt0, cine: null, inHold: false, seg: null };
-    const rate = curState.inHold ? 1 : (curState.cine && curState.cine.phase === "bases") ? BETRAY_BASE_SLOW : replay.speed;
-    replay.vtime = Math.min(totalDur, vt0 + dt * rate);
-    const nextState = typeof replayTimelineAt === "function" ? replayTimelineAt(R, replay.vtime) : { simT: replay.vtime, cine: null, inHold: false, seg: null };
-    // Play betrayal sting whenever playback crosses into a betrayal hold (works on rewatches too)
-    if (nextState.inHold && nextState.seg && vt0 < nextState.seg.v0) sting("betray");
-    // Engage betrayal fight camera lock right as a hero betrayal hold finishes
-    if (curState.inHold && curState.seg && curState.seg.bmode === "hero" && !nextState.inHold && replay.vtime >= curState.seg.v1) {
-      const c = curState.cine;
-      if (c && (c.ci >= 0 || c.vi >= 0)) {
-        replay.auto = true; replay.camLock = "betray"; replay.betrayFocus = { ci: c.ci, vi: c.vi };
-        replay.follow = c.ci >= 0 ? c.ci : c.vi; replay.camMode = null;
-      }
-    }
-    replay.time = nextState.simT;
-    replay.cine = nextState.cine;
+    // Live viewers follow the server clock even after sleeping or dropping frames.
+    const next = vt0 + dt * replay.speed;
+    replay.vtime = stream ? streamPosition(stream, replay.atLive ? Infinity : next) : Math.min(totalDur, next);
+    replay.time = replayTimelineAt(R, replay.vtime).simT;
+    betrayalSting(R, t0, replay.time);
     try { const E = R.events || [], me = R.me; if (replay.time > t0 && replay.time - t0 < .6) for (let i = lowerBound(E, t0); i < E.length && E[i].t <= replay.time; i++) if (E[i].t > t0) { const ev = E[i]; // the sounds of the fight: one per kind of event, rate-limited inside MUSIC.sfx
       if (ev.ty === "lvl") { const m = R.meta[ev.id]; MUSIC.sfx("levelup", m && m.pid === me ? 1 : .3); }
       else if (ev.ty === "atk") MUSIC.sfx(ev.k === "r" ? "twang" : ev.k === "c" ? "magic" : "clash", .5);
@@ -287,14 +268,14 @@ function tickReplay(ms) {
       else if (ev.ty === "spell") MUSIC.sfx("magic", .8);
       else if (ev.ty === "ultfx" || (ev.ty === "aoe" && ev.r >= 1.5)) MUSIC.sfx("boom", .8);
       else if (ev.ty === "sudden") MUSIC.sfx("horn", 1); } } catch (e) {}
-    if (replay.vtime >= totalDur) { replay.vtime = totalDur; replay.time = R.duration; replay.cine = null; replay.playing = false; if (!replay.done) { replay.done = true; const fin = () => { if (reportBack) leaveBattle(); else open("results"); }; const R0 = R, board = () => standingsAnim(R0, fin), payouts = () => (typeof tavernPayoutAnim === "function" ? tavernPayoutAnim(R0, board) : board()), brand = () => (typeof traitorBrandAnim === "function" ? traitorBrandAnim(R0, payouts) : payouts()); if (replay.reel) fin(); else if (!R0.awards) brand(); else victoryCeremony(R0, brand); } }
-  }
-  if (replay.cine && (replay.cine.phase === "traitor" || replay.cine.phase === "bases")) {
-    applyBetrayCineCam(replay.cine);
-    updateReplayUI(); return;
+    if (!stream && replay.vtime >= totalDur) { replay.vtime = totalDur; replay.time = R.duration; replay.playing = false; if (!replay.done) { replay.done = true; const fin = () => { if (reportBack) leaveBattle(); else open("results"); }; const R0 = R, board = () => standingsAnim(R0, fin), payouts = () => (typeof tavernPayoutAnim === "function" ? tavernPayoutAnim(R0, board) : board()), brand = () => (typeof traitorBrandAnim === "function" ? traitorBrandAnim(R0, payouts) : payouts()); if (replay.reel) fin(); else if (!R0.awards) brand(); else victoryCeremony(R0, brand); } }
   }
   { const sdn = R && R.sudden, inArena = !!(sdn && replay.time >= sdn.t0); // sudden death always swings the camera to the arena once, even if the viewer was steering it themselves
     if (inArena && !replay.sdCam) { replay.auto = true; replay.camLock = null; replay.camMode = null; } replay.sdCam = inArena; }
   if (replay.auto) autoCam();
+  if (stream) {
+    if (stream.ended && replay.atLive) { liveChanged(); return; }
+    updateCastleTrack(); updateStreamControls(stream); return;
+  }
   updateReplayUI();
 }

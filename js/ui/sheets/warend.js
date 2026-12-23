@@ -120,7 +120,7 @@ function warCrowning(pw, done) {
   // confetti, kept for the gold crown
   const cv = el.querySelector("canvas"), cx = cv.getContext && cv.getContext("2d"); let P = [];
   const burst = () => { if (!cx) return; cv.width = innerWidth; cv.height = innerHeight; P = Array.from({ length: 220 }, () => ({ x: cv.width / 2 + (Math.random() - .5) * 120, y: cv.height * .35, vx: (Math.random() - .5) * 14, vy: -6 - Math.random() * 10, s: 4 + Math.random() * 6, a: Math.random() * 6, col: ["#f4c430", "#d4402f", "#47b04b", "#5aa0d8", "#fff", "#cd7f32"][Math.floor(Math.random() * 6)] }));
-    (function frame() { if (!alive) return; cx.clearRect(0, 0, cv.width, cv.height); P.forEach(q => { q.vy += .25; q.vx *= .99; q.x += q.vx + Math.sin(q.a += .08); q.y += Math.min(q.vy, 5); if (q.y > cv.height + 10) { q.y = -10; q.x = Math.random() * cv.width; q.vy = 2; q.vx = 0; } cx.fillStyle = q.col; cx.fillRect(q.x, q.y, q.s, q.s * .6); }); requestAnimationFrame(frame); })(); };
+    (function frame() { if (!alive || !el.isConnected) return; cx.clearRect(0, 0, cv.width, cv.height); P.forEach(q => { q.vy += .25; q.vx *= .99; q.x += q.vx + Math.sin(q.a += .08); q.y += Math.min(q.vy, 5); if (q.y > cv.height + 10) { q.y = -10; q.x = Math.random() * cv.width; q.vy = 2; q.vx = 0; } cx.fillStyle = q.col; cx.fillRect(q.x, q.y, q.s, q.s * .6); }); requestAnimationFrame(frame); })(); };
   try { sting("fanfare"); } catch (e) {}
   el.classList.add("bowing");
   at(1700, () => crown(3));
@@ -179,11 +179,11 @@ function restoreMap(m) {
   RIVALS = m.rivals; RWALLS = m.rwalls; RARMY = m.rarmy;
   applyLayout(m.N, m.castle, RIVALS.map(r => r.pos), m.v2, { planning: false });
 }
-function layoutFor(dayKey) { // the map as it stood for that battle, from its saved castles
-  const s = LIVE.battles[dayKey] && LIVE.battles[dayKey].inputs; if (!s) return;
+function layoutFor(dayKey, battle = LIVE.battles[dayKey]) { // the map as it stood for that battle, from its saved castles
+  const s = battle?.inputs; if (!s) return;
   const mine = s.plans.find(p => p.pid === LIVE.uid) || s.plans[0];
   RWALLS = []; RARMY = []; RIVALS = s.plans.filter(p => p !== mine).map(p => ({ id: p.pid, name: nameOf(p.pid), pos: p.castle, color: p.color, banner: p.banner, cls: p.cls, trust: "Unknown" }));
-  applyLayout(s.N, mine.castle, RIVALS.map(r => r.pos), mapV2For(LIVE.battles[dayKey].week || dayKey), { planning: false });
+  applyLayout(s.N, mine.castle, RIVALS.map(r => r.pos), mapV2For(battle.week || dayKey), { planning: false });
 }
 function watchPrevBattle(dayKey, how) { viewPrevWar(true); const lb = document.getElementById("lobby"); if (lb) lb.hidden = true; return watchLiveBattle(dayKey, how); }
 function endPrevView() { if (!WAR_VIEW) return; viewPrevWar(false); const lb = document.getElementById("lobby"); if (lb) lb.hidden = false; liveChanged(); } // catch up on anything that changed while it played

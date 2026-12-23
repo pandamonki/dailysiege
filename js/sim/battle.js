@@ -2116,3 +2116,56 @@ function runBattle(plans, seed, opts = {}) {
   order.forEach(pid => { const c = P[pid].castle; st(pid).castleEnd = c && c.maxhp ? Math.max(0, c.hp) / c.maxhp : 0; });
   return { stats: ST, twist: TW, ...(santaKill ? { santaKill } : {}), ...(lastAlly ? { lastAlly } : {}), ...(LV2 ? { lvlV2: true } : {}), ...(sdOn() ? { sudden: { t0: sd.t0, go: sd.go, ...(SD2 ? { r: sd.r } : {}) } } : {}), ...(V3 && !opts.duel ? { waves: true, waveCounts: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).length])), ...(plans.some(p => p.waveV2) ? { waveV2: true, ...(BV5 ? { waveGap: WAVE_GAP_V5 } : {}), ...(order.some(pid => (P[pid].waves || []).some(w => w.rush === false)) ? { waveRushOff: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).map((w, i) => (w.rush === false ? i : -1)).filter(i => i >= 0)]).filter(([, a]) => a.length)) } : {}) } : {}) } : {}), me: mePid, feudsNew: [...feudsNew], trapsUsed, awards, ultCast: order.filter(pid => P[pid].ultCast), lvl: lvlOut, rapiers: swords.filter(s => s.from !== s.to && !(s.from === "neutral" && !s.to)).map(({ from, to }) => ({ from, to })), pairsEnd, pacts0: pact0, team: teamWin, wallMeta: walls.map(w => ({ pid: w.pid, x: w.x0, y: w.y0, dir: w.dir, maxhp: w.maxhp, tier: w.tier, ...(w.born != null ? { born: w.born } : {}) })), tel, frames, events, cdlog, xplog, logs, hl, ranks: RANKS, meta: meta(), results, order, colors: Object.fromEntries(order.map(p => [p, P[p].color])), traps, duration: t };
 }
+
+// The server and every viewer share the same replay clock. Betrayals slow
+// combat continuously, with overlapping intervals slowed only once.
+const BETRAY_SLOW = .65;
+const BETRAY_TIMELINES = new WeakMap();
+function betrayalEnd(h) {
+  if (h.bmode === "hero") return h.t + 2.25;
+  const fuse = h.bases?.length ? Math.max(...h.bases.map(b => b.fuse ?? 1.4)) : 1.4;
+  return h.t + (fuse + .85);
+}
+function betrayTimeline(R) {
+  const cached = BETRAY_TIMELINES.get(R);
+  if (cached) return cached;
+  const segs = [];
+  const events = (R.hl || []).filter(h => h.kind === "betray").sort((a, b) => a.t - b.t);
+  for (const h of events) {
+    const t = Math.max(0, h.t), end = Math.min(R.duration, betrayalEnd(h));
+    if (end <= t) continue;
+    const prev = segs[segs.length - 1];
+    if (prev && t <= prev.end) prev.end = Math.max(prev.end, end);
+    else segs.push({ t, end });
+  }
+  let extra = 0;
+  for (const seg of segs) {
+    seg.v0 = seg.t + extra;
+    extra += (seg.end - seg.t) * (1 / BETRAY_SLOW - 1);
+    seg.v1 = seg.end + extra;
+  }
+  const timeline = { totalDur: R.duration + extra, segs, events };
+  BETRAY_TIMELINES.set(R, timeline);
+  return timeline;
+}
+function replayTotalDur(R) { return betrayTimeline(R).totalDur; }
+function replayTimelineAt(R, vtime) {
+  const { totalDur, segs } = betrayTimeline(R);
+  if (vtime >= totalDur) return { simT: R.duration };
+  for (let i = segs.length - 1; i >= 0; i--) {
+    const s = segs[i];
+    if (vtime >= s.v1) return { simT: s.end + (vtime - s.v1) };
+    if (vtime >= s.v0) return { simT: s.t + (vtime - s.v0) * BETRAY_SLOW };
+  }
+  return { simT: Math.max(0, vtime) };
+}
+function replayVirtualTime(R, simT) {
+  const { totalDur, segs } = betrayTimeline(R);
+  if (simT >= R.duration) return totalDur;
+  for (let i = segs.length - 1; i >= 0; i--) {
+    const s = segs[i];
+    if (simT >= s.end) return s.v1 + (simT - s.end);
+    if (simT >= s.t) return s.v0 + (simT - s.t) / BETRAY_SLOW;
+  }
+  return Math.max(0, simT);
+}

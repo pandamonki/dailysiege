@@ -11,7 +11,7 @@
 // It never reads or changes sealed orders, and is private even in public wars.
 const { FieldPath } = require("firebase-admin/firestore");
 const { loadGame, SIM_FILES, WORLD_FILES } = require("./game");
-const { startDate } = require("./clock");
+const { startDate, battleInProgress } = require("./clock");
 const { notifyProposal, notifyPactFormed, notifyProposalDeclined, notifyPactLeft, notifyBacking } = require("./notify");
 
 let game;
@@ -78,9 +78,8 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
   const war = cfg0.war || 1;
   const planDay = cfg0.planDay;
   if (!planDay || !startDate(cfg0) || (cfg0.clockWar || war) !== war) throw failed("The war has not started yet.");
-  if (cfg0.nextLockAt && typeof cfg0.nextLockAt.toMillis === "function" && now >= cfg0.nextLockAt.toMillis()) {
-    throw failed("Orders are locked for tonight's battle.");
-  }
+  const locked = cfg => now >= cfg.nextLockAt?.toMillis() || battleInProgress(cfg, now);
+  if (locked(cfg0)) throw failed("Orders are locked for tonight's battle.");
 
   const seat = memSnap.get("seat") || callerUid;
   const config = Object.assign({}, cfg0, { startDate: startDate(cfg0) });
@@ -135,7 +134,7 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
     const [current, membership] = await tx.getAll(gameRef, memSnap.ref);
     if (!membership.exists || (membership.get("seat") || callerUid) !== seat) throw failed("Your seat has changed.");
     if (!current.exists || current.get("planDay") !== planDay || (current.get("war") || 1) !== war ||
-        now >= current.get("nextLockAt")?.toMillis() || (payload.day && payload.day !== planDay)) {
+        locked(current.data()) || (payload.day && payload.day !== planDay)) {
       throw failed("Orders are locked for tonight's battle.");
     }
     const dipCol = gameRef.collection("diplomacy");

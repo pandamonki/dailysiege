@@ -420,6 +420,14 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.51 · Live battles", date: "2026-12-23", size: "large",
+    sections: [["Watch together", [
+      "At battle time the fight fills the screen. Join late and choose Watch live or Watch from beginning.",
+      "Pause, rewind or speed up to 4×. Go live catches you up to the shared clock. No one can skip ahead.",
+      "Orders and results unlock when the fight ends. If you’re still watching, finish at your own pace or tap Results.",
+    ]], ["Betrayals", [
+      "A banner names the traitor and a red dagger marks each victim. The action slows briefly and your camera stays on your chosen view.",
+    ]]] },
   { v: "v1.50.7 · Defensive fire", date: "2026-12-23", size: "small",
     small: [
       "Your castle and towers only fire at enemies marching against you or targeting your hero, troops or defences. Passing armies are safe from shots and Bomb Tower splash.",

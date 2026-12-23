@@ -15,8 +15,8 @@ function battleMessages(doc, pubs) {
   const dayKey = doc.dayKey;
   for (const r of doc.results || []) {
     const invites = plans.filter(p => p.pid !== r.pid && p.offers && p.offers[r.pid] && (!dayKey || p.offers[r.pid].day === dayKey)).map(p => label(pubs[p.pid]));
-    const outcome = "The battle has been fought. Tap to watch the replay!";
-    out[r.pid] = { title: `Daily Siege: day ${day} battle ready`, body: outcome + (invites.length ? ` ${list(invites)} invited you to an alliance.` : "") + (doc.inputs && doc.inputs.final ? "" : " Tomorrow's planning is open."), tag: "battle", link: "/" };
+    const body = "Tap to watch the battle." + (invites.length ? ` ${list(invites)} invited you to an alliance.` : "");
+    out[r.pid] = { title: `Daily Siege: day ${day} battle ready`, body, tag: "battle", link: "/" };
   }
   return out;
 }

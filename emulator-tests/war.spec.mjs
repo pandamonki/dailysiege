@@ -20,7 +20,8 @@ const sim = loadSim({ extraFiles: [...WORLD_FILES, "js/dev/goldenCases.js"] });
 const { addDays, lockInstant } = { addDays: sim.get("addDays"), lockInstant: sim.get("lockInstant") };
 const GAME = "wargame0000000000001", LORDS = 12, SEATS = 10, uids = [...Array(LORDS)].map((_, i) => "bot" + String(i + 1).padStart(2, "0"));
 const HOSTING = "http://127.0.0.1:5000";
-const today = new Date().toISOString().slice(0, 10), D1 = addDays(today, -6), days = [...Array(7)].map((_, i) => addDays(D1, i)); // day 7 is today; every lock (00:00 UTC) is behind us
+// Finish yesterday so the browser can open ordinary replays even if CI runs during the first minutes after midnight.
+const today = new Date().toISOString().slice(0, 10), D1 = addDays(today, -7), days = [...Array(7)].map((_, i) => addDays(D1, i));
 let app, db, browser;
 const cfg = { tz: "UTC", lockHour: 0, lobby: true, lobbyEnds: Date.parse(addDays(D1, -1) + "T12:00:00Z"), startDate: D1, createdAt: 1, host: uids[0], war: 1, inviteCode: "war-invite-code", maxPlayers: SEATS };
 const gameRef = () => db.collection("games").doc(GAME);
@@ -174,6 +175,7 @@ test("replaying each battle from its saved orders gives the server's result (Nod
     const b = battles[day], plans = JSON.parse(JSON.stringify(b.inputs.plans)); plans.feuds = b.inputs.feuds; plans.mercs = b.mercs;
     const res = sim.get("runBattle")(plans, sim.get("daySeed")(day), { ...b.inputs, finalDay: b.inputs.final, fast: false }); // a full replay run, as a phone does
     assert.equal(sim.get("battleHash")(res), b.resultHash, day);
+    assert.equal(b.duration, sim.get("replayTotalDur")(res), "stream length matches replay including slow motion");
     const highlights = JSON.parse(JSON.stringify(sim.get("battleHighlights")(res)));
     assert.deepEqual(b.moments, highlights.moments, "saved moments match the full replay");
     assert.deepEqual(b.betrayals, highlights.betrayals);
@@ -235,7 +237,8 @@ test("after each battle every lord's devices are notified without spoiling the w
   const day2 = pushes.filter(p => p.title === "Daily Siege: day 2 battle ready");
   assert.deepEqual(day2.map(p => p.token).sort(), ["phone-1a", "phone-1b", "phone-2"]);
   const b2 = day2.find(p => p.token === "phone-2").body;
-  assert.match(b2, /The battle has been fought/);
+  assert.match(b2, /Tap to watch the battle/);
+  assert.ok(!/planning is open/i.test(b2), "players can watch immediately but cannot plan until the battle ends");
   assert.ok(!/won the day|placed/i.test(b2), "notification does not spoil the winner or placement");
   assert.equal(pushes.filter(p => p.tag === "battle" && p.link === "/?war=" + GAME).length, 6 * 3, "days 2 to 7, three live devices");
   assert.ok(pushes.some(p => /invited you to an alliance/.test(p.body)), "an alliance invitation is mentioned to its recipient");
