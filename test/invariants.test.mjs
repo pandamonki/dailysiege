@@ -786,18 +786,14 @@ test("balance pass: damage block reduced 30% & non-stacking, Healing Wave 12s, T
       teleportCd: BASE_NODE.mage.cd,
       singleTaken: rSingle.tel.ents.find(e => e.pid === "a" && e.kind === "champ").taken,
       stackTaken: rStack.tel.ents.find(e => e.pid === "a" && e.kind === "champ").taken,
-      whetOld: itemCost("whetstone", "2026-12-17"),
-      whetNew: itemCost("whetstone", "2026-12-18"),
-      rapierOld: itemCost("rapier", "2026-12-17"),
-      rapierNew: itemCost("rapier", "2026-12-18"),
+      whetCost: itemCost("whetstone"),
+      rapierCost: itemCost("rapier"),
     });
   })()`));
   assert.equal(r.healWaveCd, 12, "Shaman Healing Wave cooldown should be 12s");
   assert.equal(r.teleportCd, 12, "Mage Teleport cooldown should be 12s");
-  assert.equal(r.whetOld, 35, "Whetstone keeps old price on 2026-12-17");
-  assert.equal(r.whetNew, 45, "Whetstone increases by 30% (rounded to 5) on 2026-12-18");
-  assert.equal(r.rapierOld, 1000, "Rapier keeps old price on 2026-12-17");
-  assert.equal(r.rapierNew, 1300, "Rapier increases by 30% on 2026-12-18");
+  assert.equal(r.whetCost, 45, "Whetstone uses direct shop price 45g");
+  assert.equal(r.rapierCost, 1300, "Rapier uses direct shop price 1300g");
   // With non-stacking block, adding ringprot + buckler on top of vanguard gives no extra flat block (shiva only adds active blast, so test buckler + ringprot vs ringprot alone)
   const r2 = JSON.parse(sim.run(`(() => {
     const L = seatLayout(8), m = Math.floor(L.N / 2), F = { skV2: true, balV5: true, lvlV2: true, tuneV1: true, itemV5: true, itemV6: true };

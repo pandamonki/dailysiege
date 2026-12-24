@@ -392,11 +392,11 @@ test("regression #8 (v1.39): betrayal escort detonates bomb, awards treachery, a
   assert.ok(!r.pairsEnd.includes("a|b"), "Betrayed alliance must shatter");
 });
 
-test("regression #9 (v1.37 / v1.42.6): Rune of Homecoming has 45s reusable CD and +30% item pricing applies from 18 Dec", () => {
-  const r = sim.run(`({ cd: ITEMS.scroll.cd, kind: ITEMS.scroll.kind, oldCost: itemCost("gauntlets", "2026-12-17"), newCost: itemCost("gauntlets", "2026-12-18") })`);
+test("regression #9 (v1.37 / direct item pricing): Rune of Homecoming has 45s reusable CD and itemCost uses direct ITEMS.cost", () => {
+  const r = sim.run(`({ cd: ITEMS.scroll.cd, kind: ITEMS.scroll.kind, cost: itemCost("gauntlets"), raw: ITEMS.gauntlets.cost })`);
   assert.equal(r.cd, 45);
   assert.equal(r.kind, "use");
-  assert.ok(r.newCost > r.oldCost, `post-18 Dec item cost (${r.newCost}) should exceed pre-18 Dec (${r.oldCost})`);
+  assert.equal(r.cost, r.raw, "itemCost should equal ITEMS.cost directly");
 });
 
 // ===========================================================================
@@ -1268,7 +1268,7 @@ test("regression #32: rollover item reconciliation and Rapier backpack positive 
 
 test("balance overrides: validation, deterministic battle parity, and clean reset to defaults", () => {
   const r = sim.run(`(() => {
-    const valOk = validateBalanceOverrides({ "UNITS.footman.hp": 900, "ITEMS.whetstone.cost": 35 });
+    const valOk = validateBalanceOverrides({ "UNITS.footman.hp": 900, "ITEMS.whetstone.cost": 45 });
     const valBad = validateBalanceOverrides({ "UNKNOWN.key": 1, "UNITS.footman.hp": -5, "BAL.castleHp": "abc" });
     const L = seatLayout(2, true);
     const mk = (pid, i) => ({
@@ -1302,4 +1302,26 @@ test("balance overrides: validation, deterministic battle parity, and clean rese
   assert.notEqual(r.modFast, r.baseFast, "balance overrides must take effect in battle");
   assert.equal(r.resetFast, r.baseFast, "resetting overrides must restore exact baseline hash");
   assert.equal(r.restoredHp, 380, "Footman HP restored to default");
+});
+
+test("balance overrides: all item effect stats (including Talisman of Will) are editable and update tooltips", () => {
+  const r = sim.run(`(() => {
+    const before = itemDesc("talisman");
+    const evBefore = itemDesc("evasion");
+    applyBalanceOverrides({ "ITEM_V6.will": 0.5, "ITEM_FX.evade": 0.35, "ITEM_FX.shivaDmg": 220, "ITEM_FX.frostSlow": 0.45 });
+    const after = itemDesc("talisman");
+    const evAfter = itemDesc("evasion");
+    const shAfter = itemDesc("shiva");
+    const frAfter = itemDesc("frostdagger");
+    applyBalanceOverrides(null);
+    const reset = itemDesc("talisman");
+    return { before, after, evBefore, evAfter, shAfter, frAfter, reset };
+  })()`);
+  assert.match(r.before, /75% shorter/);
+  assert.match(r.after, /50% shorter/);
+  assert.match(r.evBefore, /20% chance/);
+  assert.match(r.evAfter, /35% chance/);
+  assert.match(r.shAfter, /220 damage/);
+  assert.match(r.frAfter, /45%/);
+  assert.match(r.reset, /75% shorter/);
 });

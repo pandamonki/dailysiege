@@ -94,14 +94,11 @@ let ACTIVE_BALANCE_OVERRIDES = {};
   });
 
   // ---- 3. Items, Gear & Defences ----
-  ITEM_MULT.forEach((_, i) => {
-    add(`ITEM_MULT.${i}`, "items", "item_global", "Shop Price Multipliers", `Tier ${i + 1} price mult`, 0.2, 5, 0.1, () => ITEM_MULT[i], v => { ITEM_MULT[i] = v; });
-  });
   add("ITEM.FANG_LIFESTEAL", "items", "item_fang", "Vampiric Fang", "Base lifesteal (before 1.15x)", 0, 1, 0.01, () => FANG_LIFESTEAL, v => { FANG_LIFESTEAL = v; });
 
   Object.keys(ITEMS).forEach(k => {
     const it = ITEMS[k], grp = "item_" + k, lbl = it.name || k;
-    add(`ITEMS.${k}.cost`, "items", grp, lbl, "Base cost (gold)", 0, 5000, 5, ...prop(it, "cost"));
+    add(`ITEMS.${k}.cost`, "items", grp, lbl, "Cost (gold)", 0, 5000, 5, ...prop(it, "cost"));
     add(`ITEMS.${k}.tier`, "items", grp, lbl, "Shop tier", 1, 3, 1, () => it.tier, v => { it.tier = Math.round(v); });
     if (it.cd != null) add(`ITEMS.${k}.cd`, "items", grp, lbl, "Cooldown (s)", 1, 180, 1, ...prop(it, "cd"));
     if (ITEM_ATK[k] != null) add(`ITEM_ATK.${k}`, "items", grp, lbl, "Flat attack (before 1.15x)", 0, 500, 1, ...prop(ITEM_ATK, k));
@@ -118,6 +115,42 @@ let ACTIVE_BALANCE_OVERRIDES = {};
   add("ITEM_V7.herbs", "items", "item_herbs", "Mending Herbs", "HP regen / sec", 0, 100, 0.5, ...prop(ITEM_V7, "herbs"));
   add("ITEM_V7.hpringRegen", "items", "item_hpring", "Ring of Health", "HP regen / sec", 0, 100, 0.5, ...prop(ITEM_V7, "hpringRegen"));
   add("ITEM_V7.mender", "items", "item_mender", "Mender's Charm", "Aura heal / sec", 0, 100, 0.5, ...prop(ITEM_V7, "mender"));
+  // every remaining item effect number (each field joins its item's card)
+  const fx = (key, item, label, min, max, step, get, set) => add(key, "items", "item_" + item, (ITEMS[item] && ITEMS[item].name) || item, label, min, max, step, get, set);
+  const fxp = (item, k, label, min, max, step) => fx(`ITEM_FX.${k}`, item, label, min, max, step, ...prop(ITEM_FX, k));
+  fx("ITEM_V6.runeChannel", "scroll", "Channel time (s)", 0, 10, 0.1, ...prop(ITEM_V6, "runeChannel"));
+  fxp("scroll", "runeR", "Allies taken home within (tiles)", 0, 10, 0.1);
+  fx("ITEM_V6.will", "talisman", "CC duration multiplier (0.25 = 75% shorter)", 0, 1, 0.05, ...prop(ITEM_V6, "will"));
+  fx("ITEM_V6.crys.0", "crystalys", "Crit chance (0-1)", 0, 1, 0.01, () => ITEM_V6.crys[0], v => { ITEM_V6.crys[0] = v; });
+  fx("ITEM_V6.crys.1", "crystalys", "Crit damage multiplier", 1, 5, 0.05, () => ITEM_V6.crys[1], v => { ITEM_V6.crys[1] = v; });
+  fx("ITEM_FX.daedalusCrit.0", "daedalus", "Crit chance (0-1)", 0, 1, 0.01, () => ITEM_FX.daedalusCrit[0], v => { ITEM_FX.daedalusCrit[0] = v; });
+  fx("ITEM_FX.daedalusCrit.1", "daedalus", "Crit damage multiplier", 1, 6, 0.05, () => ITEM_FX.daedalusCrit[1], v => { ITEM_FX.daedalusCrit[1] = v; });
+  fx("ITEM_V6.pipe", "pipe", "Ability damage cut (capped by aura cap)", 0, 1, 0.05, ...prop(ITEM_V6, "pipe"));
+  fx("ITEM_V6.pipeR", "pipe", "Aura radius (tiles)", 0.5, 8, 0.1, ...prop(ITEM_V6, "pipeR"));
+  fx("ITEM.STANDARD_V5", "standard", "Damage taken cut (0-1)", 0, 0.9, 0.01, () => STANDARD_V5, v => { STANDARD_V5 = v; });
+  fxp("standard", "standardR", "Aura radius (tiles)", 0.5, 8, 0.1);
+  fxp("banner", "banner", "Damage bonus (0-1, capped by aura cap)", 0, 1, 0.01);
+  fxp("banner", "bannerR", "Aura radius (tiles)", 0.5, 8, 0.1);
+  fxp("mender", "menderR", "Aura radius (tiles)", 0.5, 8, 0.1);
+  add("AURA_V2.cap", "items", "item_global", "Global Item Rules", "Aura cap (strongest any aura can be)", 0, 1, 0.01, ...prop(AURA_V2, "cap"));
+  fx("ITEM.ELIXIR_V5", "elixir", "Seconds off attack interval", 0, 2, 0.05, () => ELIXIR_V5, v => { ELIXIR_V5 = v; });
+  fxp("elixir", "elixirDur", "Duration (s)", 0, 30, 0.5);
+  fxp("salve", "salveAt", "Triggers below health (0-1)", 0.05, 1, 0.05);
+  fxp("thornmail", "thorns", "Melee reflect (0-1, before 1.15x)", 0, 1, 0.01);
+  fxp("evasion", "evade", "Dodge chance (0-1)", 0, 0.9, 0.01);
+  fxp("frostdagger", "frostSlow", "Slow (0-1)", 0, 0.9, 0.05);
+  fxp("frostdagger", "frostDur", "Slow duration (s)", 0, 10, 0.1);
+  fxp("venomorb", "venomDps", "Poison damage / sec", 0, 200, 1);
+  fxp("venomorb", "venomDur", "Poison duration (s)", 0, 15, 0.5);
+  fxp("corruptorb", "corruptVuln", "Extra damage taken (0-1)", 0, 1, 0.01);
+  fxp("corruptorb", "corruptDur", "Duration (s)", 0, 15, 0.5);
+  fxp("shiva", "shivaDmg", "Blast damage", 0, 2000, 5);
+  fxp("shiva", "shivaR", "Blast radius (tiles)", 0.5, 8, 0.1);
+  fxp("shiva", "shivaSlow", "Blast slow (0-1)", 0, 0.9, 0.05);
+  fxp("shiva", "shivaSlowDur", "Slow duration (s)", 0, 15, 0.5);
+  fx("ITEM_FX.shivaMin", "shiva", "Foes needed to trigger", 1, 10, 1, () => ITEM_FX.shivaMin, v => { ITEM_FX.shivaMin = Math.round(v); });
+  fxp("net", "netR", "Reach (tiles)", 0.5, 10, 0.1);
+  fxp("net", "netRoot", "Root duration (s)", 0, 10, 0.1);
 
   Object.keys(GEAR).forEach(slot => {
     GEAR[slot].forEach((g, i) => {
@@ -164,6 +197,10 @@ let ACTIVE_BALANCE_OVERRIDES = {};
   add("ECON.START_GOLD", "economy", "econ_gold", "Gold & Income", "Day 1 starting gold", 0, 5000, 10, () => START_GOLD, v => { START_GOLD = Math.round(v); });
   add("ECON.BASE_INCOME", "economy", "econ_gold", "Gold & Income", "Base daily pay", 0, 2000, 10, () => BASE_INCOME, v => { BASE_INCOME = Math.round(v); });
   add("ECON.INCOME_RAMP", "economy", "econ_gold", "Gold & Income", "Daily income ramp", 0, 500, 5, () => INCOME_RAMP, v => { INCOME_RAMP = Math.round(v); });
+  add("ECON.HERO_KILL_BASE", "economy", "econ_gold", "Gold & Income", "Hero kill base gold", 0, 500, 5, () => HERO_KILL_BASE, v => { HERO_KILL_BASE = Math.round(v); });
+  add("ECON.HERO_KILL_PER_LVL", "economy", "econ_gold", "Gold & Income", "Hero kill gold / level", 0, 100, 1, () => HERO_KILL_PER_LVL, v => { HERO_KILL_PER_LVL = Math.round(v); });
+  add("ECON.UNIT_KILL_GOLD_PCT", "economy", "econ_gold", "Gold & Income", "Unit kill gold (% of cost)", 0, 0.5, 0.01, () => UNIT_KILL_GOLD_PCT, v => { UNIT_KILL_GOLD_PCT = v; });
+  add("ECON.CTR_BONUS", "economy", "econ_gold", "Gold & Income", "Centre gold & XP mult", 1, 3, 0.05, () => CTR_BONUS, v => { CTR_BONUS = v; });
   WAVE_UNLOCK_COSTS.forEach((_, i) => {
     add(`WAVE_UNLOCK_COSTS.${i}`, "economy", "econ_gold", "Gold & Income", `Wave ${i + 1} unlock cost`, 0, 2000, 10, () => WAVE_UNLOCK_COSTS[i], v => { WAVE_UNLOCK_COSTS[i] = Math.round(v); });
   });
