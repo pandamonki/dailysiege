@@ -111,11 +111,11 @@ test("bigger fields are equal: every lord in a war has the same number of tiles 
 });
 
 // Aura items v2 (plans stamped auraV2): late-game prices, no aura above 30%, Mender's Charms do not stack
-test("auraV2: the Banner, Iron Standard and Pipe are late-game items (400-500g before 18 Dec, +30% after)", () => {
+test("auraV2: the Banner, Iron Standard and Pipe are late-game items (520-650g direct price)", () => {
   for (const k of ["banner", "standard", "pipe"]) {
-    const cOld = sim.run(`itemCost(${JSON.stringify(k)}, "2026-12-17")`), c = sim.run(`itemCost(${JSON.stringify(k)})`), tier = sim.run(`ITEMS.${k}.tier`);
+    const c = sim.run(`itemCost(${JSON.stringify(k)})`), tier = sim.run(`ITEMS.${k}.tier`);
     assert.equal(tier, 3, `${k} tier`);
-    assert.ok(cOld >= 400 && cOld <= 500, `${k} old cost ${cOld}`);
+    assert.equal(c, sim.run(`ITEMS.${k}.cost`), `${k} uses direct cost`);
     assert.ok(c >= 520 && c <= 650, `${k} costs ${c}`);
   }
 });

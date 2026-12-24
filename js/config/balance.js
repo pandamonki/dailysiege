@@ -40,10 +40,10 @@ const XP_V2 = [130, 0], xpNeedV2 = L => XP_V2[0] + XP_V2[1] * (L - 1); // lvlV2:
 const xpCapFor = d => (lvlV2For(d) ? XP_CAP_V2 : XP_CAP), xpCapNow = () => (lvlV2Now() ? XP_CAP_V2 : XP_CAP);
 const XP_CAP = 3, xpNeed = L => 90 + 45 * (L - 1), hpLv = L => 1 + .08 * (L - 1), atkLv = L => 1 + .06 * (L - 1);
 const HOLD_END = 180; // orders to hold the battleground last 3 minutes, then armies march on castles
-const CTR_BONUS = 1.25; // any hero standing on the battleground earns 25% more gold and XP, held or contested
+let CTR_BONUS = 1.25; // any hero standing on the battleground earns 25% more gold and XP, held or contested
 const CTR_R = 2.0; // the centre: bonus XP and gold for whoever holds it
 const GOLD_KILL = { unit: 3, militia: 2, summon: 1, guard: 3 };
-const UNIT_KILL_GOLD_PCT = .05; // unit kill gold: 5% of unit cost
+let UNIT_KILL_GOLD_PCT = .05; // unit kill gold: 5% of unit cost
 let START_GOLD = 400; // day 1 starting gold
 let BASE_INCOME = 280, INCOME_RAMP = 40; // pay after battle 1, and how much it grows with each day of the week
 const baseIncome = d => BASE_INCOME + INCOME_RAMP * (Math.max(1, d) - 1); // base pay earned after the battle of day d
@@ -51,7 +51,7 @@ const startGold = dayNo => { let g = START_GOLD; for (let d = 1; d < dayNo; d++)
 const curDayNo = () => (typeof isLive === "function" && isLive()) ? liveClock().dayNo : DAY; // the day being planned
 function catchUpGold(n, idxFromBottom) { const k = Math.max(1, Math.round(n * .3)); return idxFromBottom < k ? Math.round(175 + 200 * (1 - idxFromBottom / k)) : 0; }
 
-const HERO_KILL_BASE = 25, HERO_KILL_PER_LVL = 5; // base hero kill gold: 25 + 5 per hero level
+let HERO_KILL_BASE = 25, HERO_KILL_PER_LVL = 5; // base hero kill gold: 25 + 5 per hero level
 const BOUNTY = { base: 40, rank: [100, 60, 40], perLvl: 12 }; // top-3 leaderboard bounty (full amount for their keep; 1/3rd for their hero)
 const bountyGold = (rank, lvl) => rank && rank <= 3 ? BOUNTY.base + BOUNTY.rank[rank - 1] + BOUNTY.perLvl * (lvl || 1) : 0;
 const bountyHeroGold = (rank, lvl) => Math.round(bountyGold(rank, lvl) / 3);
