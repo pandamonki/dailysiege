@@ -596,17 +596,18 @@ function alliancesOverviewTab() {
 }
 function alliancesTab() { return alliancesDiplomacyTab(); }
 const planDayKey = () => (isLive() ? liveClock().planDay : DAY);
-const ultCooling = () => { if (!isLive()) return S.ultLast != null && S.ultLast === DAY - 1; const ck = liveClock(), b = LIVE.battles[addDays(ck.planDay, -1)]; return !!(b && b.week === ck.week && b.ults && b.ults[LIVE.uid]); };
+const ultCooling = () => false;
 const blessLocked = () => { if (!isLive()) return S.blessDone != null && S.blessDone < DAY; const ck = liveClock(); return Object.keys(LIVE.battles).some(k => { const b = LIVE.battles[k]; return b.week === ck.week && k < ck.planDay && b.inputs && (b.inputs.plans || []).some(p => p.pid === LIVE.uid && p.blessing); }); };
-const planUlt = () => !!S.ultArm && !ultCooling() && ultLearned();
+const planUlt = () => (typeof ultLearned === "function" && typeof heroV3Now === "function" ? ultLearned() : true);
 const planBless = () => (blessLocked() || !BLESSINGS[S.bless] ? null : S.bless);
-// the ultimate: plan it for tonight and say when to cast it (used on the Rituals tab and the seal screen)
+// the ultimate: automatic on cooldown once learned (shown on the Rituals tab)
 function ultPlanHTML() {
-  const u = (heroV3Now() && treeUlt()) || CLASSES[S.cls].ult, learned = ultLearned(), cd = ultCooling(), armed = planUlt();
+  const u = (heroV3Now() && treeUlt()) || CLASSES[S.cls].ult, learned = ultLearned();
   const img = u && u.ic ? spellURL(u.ic, 64) : spellURL(S.cls + "_ult", 64);
-  return `<div class="ritcard${armed ? " on" : ""}${!learned || cd ? " off" : ""}">${artImg(img, "ritart")}<div class="ritx"><small>${ultBolt()}Ultimate</small><b>${esc(learned ? u.name : "Not learned yet")}</b>
-      <span class="muted">${!learned ? "Unlock at Level 12 with 10 points in one branch." : cd ? "Recharging · ready tomorrow." : "Charges for 10–18s, then waits for combat. Rests a day after casting."}</span></div></div>
-    ${learned && !cd ? `<button class="btn ${armed ? "wax" : "wood"}" data-act="ultarm" ${dis()}>${ultBolt()}${armed ? "Armed for tonight ✓ (tap to cancel)" : "Arm the ultimate tonight"}</button>` : !learned ? `<button class="btn small wood" data-act="openhero" data-v="abilities">Go to Hero Abilities →</button>` : ""}`;
+  const cdSec = u && u.cd ? Math.round(u.cd * BAL.cd) : null;
+  return `<div class="ritcard${learned ? " on" : " off"}">${artImg(img, "ritart")}<div class="ritx"><small>${ultBolt()}Ultimate</small><b>${esc(learned ? u.name : "Not learned yet")}</b>
+      <span class="muted">${!learned ? "Unlock at Level 12 with 10 points in one branch." : `Fires automatically on cooldown (${cdSec ? cdSec + "s recharge" : "cooldown-based"}) and can trigger multiple times per battle.`}</span></div></div>
+    ${!learned ? `<button class="btn small wood" data-act="openhero" data-v="abilities">Go to Hero Abilities →</button>` : ""}`;
 }
 // the weekly ritual: one per war week, for a single battle
 function blessPlanHTML() {
@@ -735,7 +736,7 @@ function sealChecks() {
   else ck(un ? "warn" : "ok", un ? `<b>${un} soldier${un > 1 ? "s" : ""} not placed</b>, so ${un > 1 ? "they" : "it"} won't fight` : `All ${S.owned.length} soldier${S.owned.length === 1 ? "" : "s"} placed or in waves`, "deploy");
   const jobs = myJobs(), front = FRONT_INFO[S.strategy?.front] || FRONT_INFO.assault;
   ck("info", `${esc(front[0])} · ${jobs.front} Front · ${jobs.guard} Guard${placedAt("champ") ? " · Hero " + (jobs.hero === "front" ? "at Front" : "on Guard") : ""}`, "strategy");
-  ck("info", `Ultimate ${planUlt() ? "armed" : "off"} · ${planBless() ? esc(BLESSINGS[S.bless][0]) : "No ritual"}`, "rituals");
+  ck("info", `Ultimate ${planUlt() ? "active" : "not learned"} · ${planBless() ? esc(BLESSINGS[S.bless][0]) : "No ritual"}`, "rituals");
   const wt = (S.walls || []).concat(S.traps).filter(x => !placedAt(x.id)).length;
   if ((S.walls || []).length || S.traps.length) ck(wt ? "warn" : "ok", wt ? `<b>${wt} wall${wt > 1 ? "s or traps" : " or trap"} not set</b> on the field` : "Walls and traps are set", "map");
   { const at = S.lists.hostile.filter(allyShielded); if (at.length) ck("need", `<b>${at.map(id => esc(tgtName(id))).join(", ")} ${at.length > 1 ? "are allies" : "is an ally"}</b>: take them off your targets, or set the pact to Betray`, "strategy"); }
@@ -774,7 +775,7 @@ function sealSheet() {
   const auto = autoStartOn(), deadline = auto ? `Auto-advance on · deadline in ${countdown()}` : "";
   if (S.locked) return head(null, "Orders Sealed", deadline || "The battle plays out at dusk") + `<div class="body">
     ${waxSealHTML()}<p class="muted" style="text-align:center">${auto ? autoStartNote(LIVE.config) : "Locked at dusk. Draft changes any time before lock."}</p>
-    <p class="muted" style="text-align:center">${ultBolt()}Ultimate: ${planUlt() ? "<b>armed</b>" : "not planned"} · Ritual: ${planBless() ? `<b>${esc(BLESSINGS[S.bless][0])}</b>` : "none"}${mercOpen() ? ` · Mercenaries: ${bidSummary() ? `<b>${esc(bidSummary())}</b>` : "no bids"}` : ""}</p>
+    <p class="muted" style="text-align:center">${ultBolt()}Ultimate: ${planUlt() ? "<b>active</b>" : "not learned"} · Ritual: ${planBless() ? `<b>${esc(BLESSINGS[S.bless][0])}</b>` : "none"}${mercOpen() ? ` · Mercenaries: ${bidSummary() ? `<b>${esc(bidSummary())}</b>` : "no bids"}` : ""}</p>
     <div class="row" style="justify-content:center">${isLive() ? "" : `<button class="btn wax" data-act="battle">Watch tonight's battle</button>`}<button class="btn" data-act="unseal">Draft new orders</button></div>
     ${isLive() ? `<p class="muted" style="text-align:center">${auto ? "Saving a new draft pauses auto-advance until you seal again. Your last seal still counts at the deadline." : `Battle at ${lockLabel(LIVE.config)}.`}</p>` : ""}</div>`;
   const checks = sealChecks(), canSeal = !checks.some(c => c[0] === "need"), left = checks.filter(c => c[0] === "warn").length;

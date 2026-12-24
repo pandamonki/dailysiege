@@ -1325,3 +1325,46 @@ test("balance overrides: all item effect stats (including Talisman of Will) are 
   assert.match(r.frAfter, /45%/);
   assert.match(r.reset, /75% shorter/);
 });
+
+test("hero ultimates: cooldown-based multi-cast in one match and configurable via balance overrides", () => {
+  const r = sim.run(`(() => {
+    const ultFields = BALANCE_FIELDS.filter(f => f.ni === 5 && f.key.endsWith(".cd"));
+    const L = seatLayout(2, true), m = Math.floor(L.N / 2);
+    const mk = (pid, cls, branch, c) => ({
+      pid, name: pid, color: "#2f5fa8", cls, level: 15, castle: L.castles[pid === "a" ? 0 : 1],
+      tree: { ...emptyTree(), base: 1, ["b" + branch]: [4, 4, 2, 2, 1, 1] },
+      ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+      items: ["vanguard", "hpring"], stance: "aggressive", noRetreat: true, prio: PRIORITIES.slice(), rules: [],
+      pacts: [], hostile: [], betray: {}, pieces: [{ kind: "champ", r: m, c }],
+      targets: [pid === "a" ? "b" : "a"], tmode: "list", heading: "near",
+      zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true, itemV6: true, skV2: true, lvlV2: true,
+    });
+    // Override Spirit Wolves CD to 8s so it casts multiple times in a single duel
+    applyBalanceOverrides({ "TREE.shaman.2.5.cd": 8 });
+    const res = runBattle([mk("a", "shaman", 3, m - 1), mk("b", "warrior", 1, m + 1)], 101, { N: L.N, duel: {}, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true });
+    const id = res.meta.findIndex(x => x.pid === "a" && x.kind === "champ");
+    const casts = res.cdlog.filter(x => x.id === id && x.k === "2.5" && x.r > x.t + 5).length;
+    applyBalanceOverrides(null);
+    return { ultFieldCount: ultFields.length, casts, defaultCd: TREES.shaman[2].nodes[5].cd };
+  })()`);
+  assert.equal(r.ultFieldCount, 15, "all 15 hero ultimates should have configurable cooldown fields");
+  assert.ok(r.casts >= 2, `Spirit Wolves with 8s override CD should cast multiple times in one match (got ${r.casts})`);
+  assert.equal(r.defaultCd, 50, "default cooldown restored cleanly after reset");
+});
+
+test("hero skill values match descriptions 1-to-1 with no hidden talent multiplier", () => {
+  const r = sim.run(`(() => {
+    const hasTalentX = typeof TALENT_X !== "undefined";
+    const gsField = BALANCE_FIELD_MAP["TREE.warrior.3.0.v0.r0"];
+    const gsDef = gsField.get();
+    const gsDescBefore = nodeDesc("warrior", 3, 0, 1, 5);
+    applyBalanceOverrides({ "TREE.warrior.3.0.v0.r0": 50 });
+    const gsDescAfter = nodeDesc("warrior", 3, 0, 1, 5);
+    applyBalanceOverrides(null);
+    return { hasTalentX, gsDef, gsDescBefore, gsDescAfter };
+  })()`);
+  assert.equal(r.hasTalentX, false, "TALENT_X multiplier should be removed");
+  assert.equal(r.gsDef, 37.5, "Ground Slam R1 config default should be 37.5");
+  assert.match(r.gsDescBefore, /for 37\.5 \+ attack/, "Ground Slam R1 description should match config value directly");
+  assert.match(r.gsDescAfter, /for 50 \+ attack/, "Overriding Ground Slam R1 to 50 should show 50 directly in description");
+});

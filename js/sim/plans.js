@@ -7,7 +7,6 @@ function applyPracticeBotHistory(plan, uid) {
     const report = S.pHist["day" + d];
     if (!report) continue;
     if (report.rapiers?.length) applyBattleInventory(plan, settleRapierItems(plan.items, uid, report.rapiers, plan.rapierPack));
-    if (d === DAY - 1 && (report.ults || []).includes(uid)) plan.ultArm = false;
   }
 }
 

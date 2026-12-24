@@ -112,9 +112,8 @@ const wFeudsBefore = (W, dayKey, week) => Array.from(new Set(Object.keys(W.battl
 // inventory was saved. Bots rebuild from scratch, so they need the whole week.
 function wApplyDailyOrders(W, uid, plan, week, dayKey, sourceDay) {
   const carried = sourceDay !== dayKey;
-  if (carried) Object.assign(plan, { blessing: null, ultArm: false, bets: {}, bids: {}, contract: null, pbetray: {}, betrayAll: false });
-  const previous = W.battles[addDays(dayKey, -1)];
-  if (previous && previous.week === week && previous.ults && previous.ults[uid]) plan.ultArm = false;
+  if (carried) Object.assign(plan, { blessing: null, bets: {}, bids: {}, contract: null, pbetray: {}, betrayAll: false });
+  plan.ultArm = true;
   applyBattleInventory(plan, settleRapierItems(plan.items, uid, [], plan.rapierPack));
   for (const k of Object.keys(W.battles).sort()) {
     const b = W.battles[k];
@@ -316,9 +315,9 @@ function ultImpact(h, R) {
 }
 function reelMoments(R) {
   const hl = (R.hl || []).filter(h => h.kind !== "winner" && h.kind !== "ult" && !(h.kind === "fall" && !(h.rank && h.rank <= 3)));
-  // Only ultimates that mattered (a hero killed, or a crowd of soldiers), the best three of the fight; one clip per cast
+  // Only ultimates that mattered (a hero killed, or a crowd of soldiers), the best three of the fight; at most one clip per lord
   const ults = (R.hl || []).filter(h => h.kind === "ult").map(h => ({ ...h, impact: ultImpact(h, R) })).filter(h => h.impact.heroes > 0 || h.impact.units >= REEL_ULT_MIN_UNITS)
-    .sort((a, b) => b.impact.score - a.impact.score).filter((h, i, all) => !all.slice(0, i).some(o => o.pid === h.pid && Math.abs(o.t - h.t) < 5)).slice(0, REEL_ULT_MAX);
+    .sort((a, b) => b.impact.score - a.impact.score).filter((h, i, all) => !all.slice(0, i).some(o => o.pid === h.pid)).slice(0, REEL_ULT_MAX);
   const picked = ults.slice();
   hl.sort((a, b) => b.score - a.score).forEach(h => {
     if (picked.filter(p => p.kind !== "ult").length >= 6 || picked.filter(p => p.kind === h.kind).length >= 2) return; const [a, b] = hlWindow(h);

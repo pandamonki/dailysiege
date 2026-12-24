@@ -27,132 +27,132 @@ const TN = (name, kind, ic, desc, v, art, cd) => ({ name, kind, ic, desc, v: v |
 const TREES = {
   warrior: [
     { id: "vanguard", name: "Vanguard", role: "Protector", nodes: [
-      TN("Iron Clad", "passive", "warrior_a2", "+{0}% max health. Take {1}% less physical damage.", [[6, 10, 15], [4, 7, 10]]),
-      TN("Taunting Shout", "trigger", "warrior_a3", "Taunts enemies within 2 tiles for 3s (half on heroes) and shields you for {0}% max health for 6s. Casts itself when an enemy is within 2 tiles.", [[8, 11, 15]], ["#e2a33c", "horn", "ring", 2], 14),
-      TN("Shield Bash", "trigger", "warrior_a1", "Bashes the nearest enemy hero (or else enemy) within reach for {0} + attack x.5, stuns it for .5s, and shields you for {1}% max health for 4s. Casts itself when one is within reach.", [[30, 45], [6, 10]], ["#7fb2ff", "shield", "burst", 1.2, "t"], 12),
-      TN("Unyielding Stance", "synergy", "warrior_a2", "While you hold a shield, your soldiers within 2 tiles take {0}% less damage, and each Taunting Shout shields them for {1}% of your shield.", [[8, 12], [10, 15]]),
+      TN("Iron Clad", "passive", "warrior_a2", "+{0}% max health. Take {1}% less physical damage.", [[7.5, 12.5, 18.75], [5, 8.75, 12.5]]),
+      TN("Taunting Shout", "trigger", "warrior_a3", "Taunts enemies within 2 tiles for 3s (half on heroes) and shields you for {0}% max health for 6s. Casts itself when an enemy is within 2 tiles.", [[10, 13.75, 18.75]], ["#e2a33c", "horn", "ring", 2], 14),
+      TN("Shield Bash", "trigger", "warrior_a1", "Bashes the nearest enemy hero (or else enemy) within reach for {0} + attack x.5, stuns it for .5s, and shields you for {1}% max health for 4s. Casts itself when one is within reach.", [[37.5, 56.25], [7.5, 12.5]], ["#7fb2ff", "shield", "burst", 1.2, "t"], 12),
+      TN("Unyielding Stance", "synergy", "warrior_a2", "While you hold a shield, your soldiers within 2 tiles take {0}% less damage, and each Taunting Shout shields them for {1}% of your shield.", [[10, 15], [12.5, 18.75]]),
       TN("Spiked Bulwark", "passive", "warrior_a2", "While you hold a shield, reflect 15% of melee damage taken."),
-      TN("Fortress Wall", "ultimate", "warrior_ult", "A dome of radius 2.5 for 7s. Allies inside take 60% less damage from ranged attackers and heal 3% max health a second; you stand and fight while inside. Fires when 3+ nearby allies are in combat and taking damage (or when low health or in sudden death).", [], ["#7fb2ff", "shield", "shield", 2.5]),
+      TN("Fortress Wall", "ultimate", "warrior_ult", "A dome of radius 2.5 for 7s. Allies inside take 60% less damage from ranged attackers and heal 3% max health a second; you stand and fight while inside. Fires when 3+ nearby allies are in combat and taking damage (or when low health or in sudden death).", [], ["#7fb2ff", "shield", "shield", 2.5], 55),
     ] },
     { id: "berserker", name: "Berserker", role: "Reckless carry", nodes: [
-      TN("Cleave", "passive", "warrior_a1", "Basic attacks also hit up to 2 enemies within 1.2 tiles of the target for {0}% damage.", [[20, 28, 35]]),
-      TN("Executioner's Whirlwind", "trigger", "warrior_a1", "Spin for 2s, hitting everything within 1.6 tiles for {0} + attack x.4 every .5s. A hero kill refunds half the cooldown. Casts itself when 2+ enemies or an enemy hero are within 1.5 tiles.", [[22, 30, 38]], ["#d9d9e0", "slash", "arc", 1.8], 10),
-      TN("Bloodthirst", "passive", "warrior_a1", "Each kill heals you for {0}% of your max health.", [[3, 5]]),
-      TN("Blood Rage", "synergy", "warrior_a3", "Kills by you or your melee soldiers within 3 tiles give +{0}% attack speed, up to 6 stacks (6s), but you take 3% more damage per stack.", [[4, 5]]),
+      TN("Cleave", "passive", "warrior_a1", "Basic attacks also hit up to 2 enemies within 1.2 tiles of the target for {0}% damage.", [[25, 35, 43.75]]),
+      TN("Executioner's Whirlwind", "trigger", "warrior_a1", "Spin for 2s, hitting everything within 1.6 tiles for {0} + attack x.4 every .5s. A hero kill refunds half the cooldown. Casts itself when 2+ enemies or an enemy hero are within 1.5 tiles.", [[27.5, 37.5, 47.5]], ["#d9d9e0", "slash", "arc", 1.8], 10),
+      TN("Bloodthirst", "passive", "warrior_a1", "Each kill heals you for {0}% of your max health.", [[3.75, 6.25]]),
+      TN("Blood Rage", "synergy", "warrior_a3", "Kills by you or your melee soldiers within 3 tiles give +{0}% attack speed, up to 6 stacks (6s), but you take 3% more damage per stack.", [[5, 6.25]]),
       TN("Unstoppable", "passive", "warrior_a3", "Slows and roots on you last 40% shorter. Below 30% health you deal +15% damage."),
-      TN("Avatar of War", "ultimate", "warrior_ult", "For 5s you cannot drop below 1 health, ignore crowd control, stand and fight, attack 50% faster, and your attacks splash and stun soldiers. Fires below 55% health in combat (or in sudden death).", [], ["#ffe082", "sunburst", "pillar", 1.4]),
+      TN("Avatar of War", "ultimate", "warrior_ult", "For 5s you cannot drop below 1 health, ignore crowd control, stand and fight, attack 50% faster, and your attacks splash and stun soldiers. Fires below 55% health in combat (or in sudden death).", [], ["#ffe082", "sunburst", "pillar", 1.4], 50),
     ] },
     { id: "tactician", name: "Tactician", role: "Siege commander", nodes: [
-      TN("Marching Cadence", "passive", "warrior_a3", "Your soldiers move +{0}% faster until their first attack or first hit taken.", [[8, 14, 20]]),
-      TN("Command Banner", "trigger", "warrior_a3", "Plants a banner for 10s. Allies within 3.5 tiles of it deal +{0}% damage to the toughest enemy near the banner. Casts itself when an enemy is within 3 tiles.", [[12, 18, 25]], ["#e2a33c", "horn", "ring", 3.5], 15),
-      TN("Inspiring Presence", "passive", "warrior_a3", "Your soldiers within 3 tiles of you deal +{0}% damage, and while 2+ own soldiers are within 3 tiles you take 12% less damage.", [[14, 24]]),
-      TN("Sapper Coordination", "synergy", "warrior_a1", "Inside a Command Banner, units deal +{0}% damage to castles and walls.", [[15, 25]]),
+      TN("Marching Cadence", "passive", "warrior_a3", "Your soldiers move +{0}% faster until their first attack or first hit taken.", [[10, 17.5, 25]]),
+      TN("Command Banner", "trigger", "warrior_a3", "Plants a banner for 10s. Allies within 3.5 tiles of it deal +{0}% damage to the toughest enemy near the banner. Casts itself when an enemy is within 3 tiles.", [[15, 22.5, 31.25]], ["#e2a33c", "horn", "ring", 3.5], 15),
+      TN("Inspiring Presence", "passive", "warrior_a3", "Your soldiers within 3 tiles of you deal +{0}% damage, and while 2+ own soldiers are within 3 tiles you take 12% less damage.", [[17.5, 30]]),
+      TN("Sapper Coordination", "synergy", "warrior_a1", "Inside a Command Banner, units deal +{0}% damage to castles and walls.", [[18.75, 31.25]]),
       TN("Fear", "passive", "warrior_a3", "Planting a Command Banner stuns enemy soldiers within 2 tiles for 1s."),
-      TN("Rallying Charge", "ultimate", "warrior_ult", "For 8s your soldiers gain +60% speed, +30% damage and crowd-control immunity, and each first strike stuns for .8s. Fires with 2+ healthy soldiers closing on enemies or a castle within 5 tiles (or in sudden death).", [], ["#e2a33c", "horn", "ring", 4]),
+      TN("Rallying Charge", "ultimate", "warrior_ult", "For 8s your soldiers gain +60% speed, +30% damage and crowd-control immunity, and each first strike stuns for .8s. Fires with 2+ healthy soldiers closing on enemies or a castle within 5 tiles (or in sudden death).", [], ["#e2a33c", "horn", "ring", 4], 50),
     ] },
   ],
   shaman: [
     { id: "storm", name: "Storm", role: "Swarm-breaker", nodes: [
-      TN("Static Surge", "passive", "shaman_a2", "Basic attacks deal +{0}% damage and arc to 1 enemy within 2 tiles for {1}%.", [[4, 7, 10], [30, 40, 50]]),
-      TN("Chain Lightning", "trigger", "shaman_a2", "A bolt chains up to {0} targets for {1} + attack x.5 magic damage (x.85 per jump) and slows them 20% for 4s. Casts itself on an enemy hero, or where 2+ enemies stand together, within 4.5 tiles.", [[3, 4, 4], [80, 100, 120]], ["#9fd0ff", "bolt", "bolt", 1, "t"], 10),
-      TN("Stormcharged", "passive", "shaman_a2", "Your attacks and spells deal +{0}% damage to slowed enemies.", [[15, 25]]),
-      TN("Conductive Discharge", "synergy", "shaman_a2", "Targets hit by Chain Lightning take +{0}% damage from allied bowmen, mages, snipers and centaurs for 8s.", [[12, 20]]),
+      TN("Static Surge", "passive", "shaman_a2", "Basic attacks deal +{0}% damage and arc to 1 enemy within 2 tiles for {1}%.", [[5, 8.75, 12.5], [37.5, 50, 62.5]]),
+      TN("Chain Lightning", "trigger", "shaman_a2", "A bolt chains up to {0} targets for {1} + attack x.5 magic damage (x.85 per jump) and slows them 20% for 4s. Casts itself on an enemy hero, or where 2+ enemies stand together, within 4.5 tiles.", [[3, 4, 4], [100, 125, 150]], ["#9fd0ff", "bolt", "bolt", 1, "t"], 10),
+      TN("Stormcharged", "passive", "shaman_a2", "Your attacks and spells deal +{0}% damage to slowed enemies.", [[18.75, 31.25]]),
+      TN("Conductive Discharge", "synergy", "shaman_a2", "Targets hit by Chain Lightning take +{0}% damage from allied bowmen, mages, snipers and centaurs for 8s.", [[15, 25]]),
       TN("Overload", "passive", "shaman_a2", "Chain Lightning jumps to 2 more targets."),
-      TN("Chrono-Storm", "ultimate", "shaman_ult", "A storm of radius 3 for 6s that pulls enemies in, burns them and cuts their attack speed by 40%. Drops on the densest fighting clump (and castles if in reach) within 4.5 tiles, or when low health or in sudden death.", [], ["#9fd0ff", "bolt", "nova", 3, "t"]),
+      TN("Chrono-Storm", "ultimate", "shaman_ult", "A storm of radius 3 for 6s that pulls enemies in, burns them and cuts their attack speed by 40%. Drops on the densest fighting clump (and castles if in reach) within 4.5 tiles, or when low health or in sudden death.", [], ["#9fd0ff", "bolt", "nova", 3, "t"], 55),
     ] },
     { id: "totemic", name: "Totemic", role: "Zone anchor", nodes: [
-      TN("Grounding Totem", "passive", "shaman_a1", "Every 10s in combat, plants a totem for 7s. Allies within 2.5 tiles take {0}% less physical damage and heal {1} a second.", [[6, 9, 12], [5, 8, 11]], ["#7fe08a", "totem", "heal", 2.5]),
-      TN("Earthgrab Totem", "trigger", "shaman_a1", "Roots up to {0} nearby enemies for {1}s (half on heroes and siege). Casts itself when an enemy comes within 3 tiles.", [[2, 3, 3], [2, 2.5, 3]], ["#8a5a2b", "totem", "ring", 3], 16),
-      TN("Ward Totem", "passive", "shaman_a1", "Each Grounding Totem blocks the first {0} enemy hero attacks aimed at allies inside it.", [[1, 2]]),
-      TN("War Drum Pulse", "synergy", "shaman_a3", "While a Grounding Totem stands, every 4s your soldiers within 4 tiles gain +{0}% attack speed for 4s, and allies inside the totem gain +{1}% magic resist.", [[12, 20], [10, 18]]),
+      TN("Grounding Totem", "passive", "shaman_a1", "Every 10s in combat, plants a totem for 7s. Allies within 2.5 tiles take {0}% less physical damage and heal {1} a second.", [[7.5, 11.25, 15], [6.25, 10, 13.75]], ["#7fe08a", "totem", "heal", 2.5]),
+      TN("Earthgrab Totem", "trigger", "shaman_a1", "Roots up to {0} nearby enemies for {1}s (half on heroes and siege). Casts itself when an enemy comes within 3 tiles.", [[2, 3, 3], [2.5, 3.125, 3.75]], ["#8a5a2b", "totem", "ring", 3], 16),
+      TN("Ward Totem", "passive", "shaman_a1", "Each Grounding Totem blocks the first {0} enemy hero attacks aimed at allies inside it.", [[1, 3]]),
+      TN("War Drum Pulse", "synergy", "shaman_a3", "While a Grounding Totem stands, every 4s your soldiers within 4 tiles gain +{0}% attack speed for 4s, and allies inside the totem gain +{1}% magic resist.", [[15, 25], [12.5, 22.5]]),
       TN("Healing Spring", "passive", "shaman_a1", "Grounding Totem heals 50% more."),
-      TN("Totem of the Titan", "ultimate", "shaman_a1", "A relic for 8s that soaks 40% of damage aimed at nearby allies and pulses stuns; you stand and fight beside it. Fires when 3+ nearby allies are in combat and taking damage (or when low health or in sudden death).", [], ["#7fe08a", "totem", "heal", 3]),
+      TN("Totem of the Titan", "ultimate", "shaman_a1", "A relic for 8s that soaks 40% of damage aimed at nearby allies and pulses stuns; you stand and fight beside it. Fires when 3+ nearby allies are in combat and taking damage (or when low health or in sudden death).", [], ["#7fe08a", "totem", "heal", 3], 55),
     ] },
     { id: "ancestral", name: "Ancestral", role: "Life-drain bruiser", nodes: [
-      TN("Spirit Leech", "passive", "shaman_a3", "Heal for {0}% of health lost to your direct hits. Stacks with Vampiric Fang. Damage over time is excluded.", [[6, 10, 15]]),
-      TN("Ancestral Grasp", "trigger", "shaman_a3", "Drains the 3 nearest enemies within 3 tiles for {0} + attack x.5 and shields you for the total for 6s. Casts itself when an enemy is within 3 tiles.", [[50, 65, 80]], ["#c9a0ff", "blood", "swirl", 3], 13),
-      TN("Hex", "trigger", "shaman_a3", "An enemy hero deals 20% less damage for {0}s. Casts itself when an enemy hero is within 3 tiles.", [[2, 3]], ["#c9a0ff", "skull", "swirl", 1.2, "t"], 12),
-      TN("Last Stand Offering", "synergy", "shaman_a3", "While your castle or you are below 45% health, Spirit Leech is x{0} and you attack {1}% faster.", [[1.5, 2], [15, 25]]),
+      TN("Spirit Leech", "passive", "shaman_a3", "Heal for {0}% of health lost to your direct hits. Stacks with Vampiric Fang. Damage over time is excluded.", [[7.5, 12.5, 18.75]]),
+      TN("Ancestral Grasp", "trigger", "shaman_a3", "Drains the 3 nearest enemies within 3 tiles for {0} + attack x.5 and shields you for the total for 6s. Casts itself when an enemy is within 3 tiles.", [[62.5, 81.25, 100]], ["#c9a0ff", "blood", "swirl", 3], 13),
+      TN("Hex", "trigger", "shaman_a3", "An enemy hero deals 20% less damage for {0}s. Casts itself when an enemy hero is within 3 tiles.", [[2.5, 3.75]], ["#c9a0ff", "skull", "swirl", 1.2, "t"], 12),
+      TN("Last Stand Offering", "synergy", "shaman_a3", "While your castle or you are below 45% health, Spirit Leech is x{0} and you attack {1}% faster.", [[1.875, 2.5], [18.75, 31.25]]),
       TN("Blood Pact", "passive", "shaman_a3", "Your soldiers within 4 tiles heal for 10% of the health they take from enemies. Stacks with lifesteal."),
-      TN("Spirit Wolves", "ultimate", "shaman_ult", "Stuns enemies within 2 tiles and summons 3 wolves for 30s that heal you for 15% of the health their bites take. Triggers within 3.5 tiles of an enemy hero or 4 foes you can fight, or near a hostile castle. One nearby foe is enough at 65% health or less, or in sudden death.", [], ["#c9d6e3", "wolf", "swirl", 2.2]),
+      TN("Spirit Wolves", "ultimate", "shaman_ult", "Stuns enemies within 2 tiles and summons 3 wolves for 30s that heal you for 15% of the health their bites take. Triggers within 3.5 tiles of an enemy hero or 4 foes you can fight, or near a hostile castle. One nearby foe is enough at 65% health or less, or in sudden death.", [], ["#c9d6e3", "wolf", "swirl", 2.2], 50),
     ] },
   ],
   rogue: [
     { id: "shadow", name: "Shadow", role: "Infiltration", nodes: [
-      TN("Shadowstep", "passive", "rogue_a2", "Begin the battle and every respawn in stealth, and move +{0}% faster while hidden. Stealth breaks when you strike, and enemies within 1 tile can still see you.", [[4, 7, 10]]),
-      TN("Ambush", "trigger", "rogue_a1", "Your first strike from stealth hits for ({0} + attack) x2 and stuns for {1}s (half on heroes).", [[40, 60, 80], [1, 1.25, 1.5]], ["#d34a4a", "dagger", "arc", 1, "t"]),
-      TN("Smoke Bomb", "trigger", "rogue_a2", "Blinds nearby enemies (40% miss) for {0}s and makes them drop you as a target. Casts itself when an enemy is within 2 tiles.", [[2, 3]], ["#9a9aa8", "smoke", "smoke", 2], 16),
+      TN("Shadowstep", "passive", "rogue_a2", "Begin the battle and every respawn in stealth, and move +{0}% faster while hidden. Stealth breaks when you strike, and enemies within 1 tile can still see you.", [[5, 8.75, 12.5]]),
+      TN("Ambush", "trigger", "rogue_a1", "Your first strike from stealth hits for ({0} + attack) x2 and stuns for {1}s (half on heroes).", [[50, 75, 100], [1.25, 1.5625, 1.875]], ["#d34a4a", "dagger", "arc", 1, "t"]),
+      TN("Smoke Bomb", "trigger", "rogue_a2", "Blinds nearby enemies (40% miss) for {0}s and makes them drop you as a target. Casts itself when an enemy is within 2 tiles.", [[2.5, 3.75]], ["#9a9aa8", "smoke", "smoke", 2], 16),
       TN("Vanish", "synergy", "rogue_a2", "A kill hides you for 3s and re-arms Ambush. Cooldown {0}s (hero kills ignore it).", [[12, 9]]),
       TN("Cheap Shot", "passive", "rogue_a1", "Ambush also silences its target for 1.5s and makes it take 20% more damage for 3s."),
-      TN("Shadow Dance", "ultimate", "rogue_ult", "Untargetable for 4s while delivering 5 strikes across enemies (wounded backliners and #1 target first) for 80% of Ambush damage each. Fires within 4.5 tiles on wounded backliners or a multi-target clash.", [], ["#b02a5a", "skull", "streak", 1, "t"]),
+      TN("Shadow Dance", "ultimate", "rogue_ult", "Untargetable for 4s while delivering 5 strikes across enemies (wounded backliners and #1 target first) for 80% of Ambush damage each. Fires within 4.5 tiles on wounded backliners or a multi-target clash.", [], ["#b02a5a", "skull", "streak", 1, "t"], 45),
     ] },
     { id: "venom", name: "Venom", role: "Poison", nodes: [
-      TN("Poisoned Blades", "passive", "rogue_a3", "Each hit adds a poison stack: {0} damage a second per stack for 6s, up to 5 stacks. Every 2nd hit also spreads a stack to the nearest other enemy within 1.5 tiles. Poisoned enemies are healed {1}% less.", [[3, 4, 5], [15, 22, 30]]),
-      TN("Caltrop Bomb", "trigger", "rogue_a3", "Throws a zone of radius 1.2 for 5s dealing {0} a second and slowing {1}%. Adds poison. Casts itself when 2+ enemies or an enemy hero are within 2.5 tiles.", [[6, 9, 12], [40, 50, 60]], ["#7ad84a", "drop", "swirl", 1.2], 14),
-      TN("Crippling Poison", "passive", "rogue_a3", "Poisoned enemies move {0}% slower.", [[10, 15]]),
-      TN("Corrosive Agent", "synergy", "rogue_a3", "Poisoned enemies take +{0}% physical damage from all sources.", [[8, 12]]),
+      TN("Poisoned Blades", "passive", "rogue_a3", "Each hit adds a poison stack: {0} damage a second per stack for 6s, up to 5 stacks. Every 2nd hit also spreads a stack to the nearest other enemy within 1.5 tiles. Poisoned enemies are healed {1}% less.", [[3.75, 5, 6.25], [18.75, 27.5, 37.5]]),
+      TN("Caltrop Bomb", "trigger", "rogue_a3", "Throws a zone of radius 1.2 for 5s dealing {0} a second and slowing {1}%. Adds poison. Casts itself when 2+ enemies or an enemy hero are within 2.5 tiles.", [[7.5, 11.25, 15], [50, 62.5, 75]], ["#7ad84a", "drop", "swirl", 1.2], 14),
+      TN("Crippling Poison", "passive", "rogue_a3", "Poisoned enemies move {0}% slower.", [[12.5, 18.75]]),
+      TN("Corrosive Agent", "synergy", "rogue_a3", "Poisoned enemies take +{0}% physical damage from all sources.", [[10, 15]]),
       TN("Weakening Toxin", "passive", "rogue_a3", "Enemies at 5 poison stacks deal 20% less damage. This reduction does not stack with Hex."),
-      TN("Deadly Cloud", "ultimate", "rogue_ult", "A poison cloud of radius 2 for 7s that blinds enemies and adds 2 stacks a second. Drops on the densest fighting clump within 3.5 tiles, or when low health or in sudden death.", [], ["#7ad84a", "drop", "smoke", 2, "t"]),
+      TN("Deadly Cloud", "ultimate", "rogue_ult", "A poison cloud of radius 2 for 7s that blinds enemies and adds 2 stacks a second. Drops on the densest fighting clump within 3.5 tiles, or when low health or in sudden death.", [], ["#7ad84a", "drop", "smoke", 2, "t"], 45),
     ] },
     { id: "duelist", name: "Duelist", role: "Skirmisher", nodes: [
-      TN("Reflexes", "passive", "rogue_a1", "+{0}% chance to dodge non-area physical attacks.", [[8, 14, 20]]),
-      TN("Riposte", "trigger", "rogue_a1", "On a dodge, counter-attacks for attack x{0} and slows the attacker's attacks 30% for 4s.", [[1, 1.25, 1.5]], ["#d34a4a", "dagger", "arc", 1, "t"]),
-      TN("En Garde", "passive", "rogue_a1", "Against an enemy that is attacking you, deal +{0}% damage and gain +{1}% dodge.", [[12, 20], [5, 10]]),
-      TN("Flurry", "synergy", "rogue_a1", "Each dodge gives +{0}% attack speed for 5s, up to 5 stacks.", [[5, 8]]),
+      TN("Reflexes", "passive", "rogue_a1", "+{0}% chance to dodge non-area physical attacks.", [[10, 17.5, 25]]),
+      TN("Riposte", "trigger", "rogue_a1", "On a dodge, counter-attacks for attack x{0} and slows the attacker's attacks 30% for 4s.", [[1.25, 1.5625, 1.875]], ["#d34a4a", "dagger", "arc", 1, "t"]),
+      TN("En Garde", "passive", "rogue_a1", "Against an enemy that is attacking you, deal +{0}% damage and gain +{1}% dodge.", [[15, 25], [6.25, 12.5]]),
+      TN("Flurry", "synergy", "rogue_a1", "Each dodge gives +{0}% attack speed for 5s, up to 5 stacks.", [[6.25, 10]]),
       TN("Evasive Roll", "passive", "rogue_a2", "Once per life, below 30% health, vanish for 1.5s and step 1.5 tiles away."),
-      TN("Blade Fury", "ultimate", "rogue_ult", "For 5s stand and fight, dodge every direct attack, and deliver 8 armour-ignoring strikes to the nearest enemy hero (or else enemy). Fires in a hero duel below 75% health (or while taking hits), against 4+ melee foes, or in sudden death.", [], ["#b02a5a", "dagger", "streak", 1, "t"]),
+      TN("Blade Fury", "ultimate", "rogue_ult", "For 5s stand and fight, dodge every direct attack, and deliver 8 armour-ignoring strikes to the nearest enemy hero (or else enemy). Fires in a hero duel below 75% health (or while taking hits), against 4+ melee foes, or in sudden death.", [], ["#b02a5a", "dagger", "streak", 1, "t"], 45),
     ] },
   ],
   mage: [
     { id: "pyromancy", name: "Pyromancy", role: "Glass-cannon artillery", nodes: [
-      TN("Ignite", "passive", "mage_a1", "Spells and abilities add a burn worth {0}% of their damage over 4s.", [[8, 12, 15]]),
-      TN("Fireball", "trigger", "mage_a1", "Blasts enemies for {0} + attack in radius 1.3. Soldiers are stunned .5s. Casts itself on 2+ enemies or an enemy hero within 3.2 tiles.", [[90, 125, 165]], ["#ff7a2a", "fire", "burst", 1.3, "t"], 8),
-      TN("Combustion", "passive", "mage_a1", "When a burning enemy dies it explodes for {0} magic damage within 1 tile.", [[30, 45]]),
-      TN("Searing Flames", "synergy", "mage_a1", "Burning enemies take +{0}% magic damage, and your basic attacks refresh Ignite.", [[12, 20]]),
+      TN("Ignite", "passive", "mage_a1", "Spells and abilities add a burn worth {0}% of their damage over 4s.", [[10, 15, 18.75]]),
+      TN("Fireball", "trigger", "mage_a1", "Blasts enemies for {0} + attack in radius 1.3. Soldiers are stunned .5s. Casts itself on 2+ enemies or an enemy hero within 3.2 tiles.", [[112.5, 156.25, 206.25]], ["#ff7a2a", "fire", "burst", 1.3, "t"], 8),
+      TN("Combustion", "passive", "mage_a1", "When a burning enemy dies it explodes for {0} magic damage within 1 tile.", [[37.5, 56.25]]),
+      TN("Searing Flames", "synergy", "mage_a1", "Burning enemies take +{0}% magic damage, and your basic attacks refresh Ignite.", [[15, 25]]),
       TN("Pyroblast", "passive", "mage_a1", "Fireball deals 50% more to its centre target if that is a hero."),
-      TN("Meteor Strike", "ultimate", "mage_ult", "A meteor (1.6s warning) that stuns, wrecks castles and walls, and leaves burning ground. Drops on the densest fighting clump (and castles if in reach) within 4.5 tiles, or on a target castle.", [], ["#ff5a2a", "meteor", "meteor", 3, "t"]),
+      TN("Meteor Strike", "ultimate", "mage_ult", "A meteor (1.6s warning) that stuns, wrecks castles and walls, and leaves burning ground. Drops on the densest fighting clump (and castles if in reach) within 4.5 tiles, or on a target castle.", [], ["#ff5a2a", "meteor", "meteor", 3, "t"], 55),
     ] },
     { id: "frost", name: "Frost", role: "Anti-dive warden", nodes: [
-      TN("Chilling Touch", "passive", "mage_a2", "Basic attacks slow movement and attack speed by {0}% for 3s.", [[8, 12, 15]]),
-      TN("Frost Nova", "trigger", "mage_a2", "Blasts radius 2.4 for {0} + attack x.5 and roots for {1}s (half on heroes). Casts itself when 2+ enemies or an enemy hero come within 2.4 tiles.", [[45, 60, 75], [1.5, 2, 2.5]], ["#8fd8ff", "snow", "nova", 2.4], 9),
-      TN("Shatter", "passive", "mage_a2", "Rooted, frozen, or slowed enemies take +{0}% damage from all sources.", [[12, 20]]),
-      TN("Ice Barrier", "synergy", "mage_a2", "Each Frost Nova shields you for {0}% max health and nearby allies for {1}% of theirs for 5s.", [[12, 20], [6, 10]]),
+      TN("Chilling Touch", "passive", "mage_a2", "Basic attacks slow movement and attack speed by {0}% for 3s.", [[10, 15, 18.75]]),
+      TN("Frost Nova", "trigger", "mage_a2", "Blasts radius 2.4 for {0} + attack x.5 and roots for {1}s (half on heroes). Casts itself when 2+ enemies or an enemy hero come within 2.4 tiles.", [[56.25, 75, 93.75], [1.875, 2.5, 3.125]], ["#8fd8ff", "snow", "nova", 2.4], 9),
+      TN("Shatter", "passive", "mage_a2", "Rooted, frozen, or slowed enemies take +{0}% damage from all sources.", [[15, 25]]),
+      TN("Ice Barrier", "synergy", "mage_a2", "Each Frost Nova shields you for {0}% max health and nearby allies for {1}% of theirs for 5s.", [[15, 25], [7.5, 12.5]]),
       TN("Cold Snap", "passive", "mage_a2", "Once per life, below 35% health, Frost Nova is ready again."),
-      TN("Blizzard", "ultimate", "mage_ult", "An 8s blizzard of radius 4 that slows 50%, cuts attack speed 30% and freezes enemies with damage. Drops on the densest fighting clump (and castles if in reach) within 4.5 tiles, or when low health or in sudden death.", [], ["#8fd8ff", "snow", "nova", 4, "t"]),
+      TN("Blizzard", "ultimate", "mage_ult", "An 8s blizzard of radius 4 that slows 50%, cuts attack speed 30% and freezes enemies with damage. Drops on the densest fighting clump (and castles if in reach) within 4.5 tiles, or when low health or in sudden death.", [], ["#8fd8ff", "snow", "nova", 4, "t"], 55),
     ] },
     { id: "arcane", name: "Arcane", role: "Anti-magic support", nodes: [
-      TN("Arcane Mastery", "passive", "mage_a3", "+{0} tiles of attack and spell reach. Your units within 3.5 tiles gain +{1}% magic resist.", [[.3, .5, .7], [8, 13, 18]]),
-      TN("Disrupt", "trigger", "mage_a3", "Fires a disrupting pulse at an enemy hero or clump within spell range, dealing {1} + attack x.4 magic damage and silencing enemies in radius 1.8 for {0}s.", [[.8, 1.4, 2], [35, 55, 75]], ["#b48cff", "bolt", "nova", 1.8, "t"], 16),
-      TN("Mana Shield", "trigger", "mage_a3", "Gains a shield of {0}% max health for 6s. Casts itself when an enemy is within 3 tiles and you hold no shield.", [[15, 25]], ["#c9a0ff", "shield", "shield", 1], 30),
-      TN("Empowered Synergies", "synergy", "mage_a3", "Your spells ignore {0}% of the target's magic resist and damage reduction. Your other abilities recharge {1}% faster.", [[20, 30], [10, 15]]),
+      TN("Arcane Mastery", "passive", "mage_a3", "+{0} tiles of attack and spell reach. Your units within 3.5 tiles gain +{1}% magic resist.", [[.375, .625, .875], [10, 16.25, 22.5]]),
+      TN("Disrupt", "trigger", "mage_a3", "Fires a disrupting pulse at an enemy hero or clump within spell range, dealing {1} + attack x.4 magic damage and silencing enemies in radius 1.8 for {0}s.", [[1, 1.75, 2.5], [43.75, 68.75, 93.75]], ["#b48cff", "bolt", "nova", 1.8, "t"], 16),
+      TN("Mana Shield", "trigger", "mage_a3", "Gains a shield of {0}% max health for 6s. Casts itself when an enemy is within 3 tiles and you hold no shield.", [[18.75, 31.25]], ["#c9a0ff", "shield", "shield", 1], 30),
+      TN("Empowered Synergies", "synergy", "mage_a3", "Your spells ignore {0}% of the target's magic resist and damage reduction. Your other abilities recharge {1}% faster.", [[25, 37.5], [12.5, 18.75]]),
       TN("Arcane Siphon", "passive", "mage_a3", "Every 3rd basic attack siphons an enemy hero for 75% attack damage, freezes its cooldowns for 1.5s, and speeds nearby allies' attacks by 25% for 3.5s."),
-      TN("Time Warp", "ultimate", "mage_ult", "For 6s allies in radius 5 gain +50% speed and enemy heroes' cooldowns freeze. Fires when 2+ healthy allies are clashing with an enemy hero or 4+ enemies within 5 tiles (or when low health or in sudden death).", [], ["#c9a0ff", "blink", "nova", 5]),
+      TN("Time Warp", "ultimate", "mage_ult", "For 6s allies in radius 5 gain +50% speed and enemy heroes' cooldowns freeze. Fires when 2+ healthy allies are clashing with an enemy hero or 4+ enemies within 5 tiles (or when low health or in sudden death).", [], ["#c9a0ff", "blink", "nova", 5], 50),
     ] },
   ],
   archer: [
     { id: "marksman", name: "Marksman", role: "Backline carry", nodes: [
-      TN("Eagle Eye", "passive", "archer_a1", "+{0} tiles of range and +{1}% damage.", [[.2, .35, .5], [5, 9, 12]]),
-      TN("Arrow Volley", "trigger", "archer_a2", "Rains arrows (radius 1.5) for {0} + attack x.5 and slows 30% for 3s. Casts itself on 2+ enemies or an enemy hero within range + 0.5 tiles.", [[30, 42, 55]], ["#c8e07a", "volley", "rain", 1.6, "t"], 9),
-      TN("Ricochet", "passive", "archer_a1", "Basic attacks have a {0}% chance to bounce to another enemy for 50% damage.", [[15, 25]]),
-      TN("Pinning Shot", "synergy", "archer_a1", "Targets hit by Arrow Volley take +{0}% damage from all pierce sources for 6s.", [[10, 15]]),
+      TN("Eagle Eye", "passive", "archer_a1", "+{0} tiles of range and +{1}% damage.", [[.25, .4375, .625], [6.25, 11.25, 15]]),
+      TN("Arrow Volley", "trigger", "archer_a2", "Rains arrows (radius 1.5) for {0} + attack x.5 and slows 30% for 3s. Casts itself on 2+ enemies or an enemy hero within range + 0.5 tiles.", [[37.5, 52.5, 68.75]], ["#c8e07a", "volley", "rain", 1.6, "t"], 9),
+      TN("Ricochet", "passive", "archer_a1", "Basic attacks have a {0}% chance to bounce to another enemy for 50% damage.", [[18.75, 31.25]]),
+      TN("Pinning Shot", "synergy", "archer_a1", "Targets hit by Arrow Volley take +{0}% damage from all pierce sources for 6s.", [[12.5, 18.75]]),
       TN("Barrage", "passive", "archer_a2", "Arrow Volley fires a second volley for half damage."),
-      TN("Rain of Feathered Death", "ultimate", "archer_ult", "A huge arrow storm (radius 3.4, 14 waves) that also cuts enemies' attack speed by 40%. Drops on the densest fighting clump (and castles if in reach) within range + 1, or when low health or in sudden death.", [], ["#ffd36a", "rain", "rain", 2.5, "t"]),
+      TN("Rain of Feathered Death", "ultimate", "archer_ult", "A huge arrow storm (radius 3.4, 14 waves) that also cuts enemies' attack speed by 40%. Drops on the densest fighting clump (and castles if in reach) within range + 1, or when low health or in sudden death.", [], ["#ffd36a", "rain", "rain", 2.5, "t"], 55),
     ] },
     { id: "trapper", name: "Trapper", role: "Area-denial kiter", nodes: [
-      TN("Fleet Footed", "passive", "archer_a3", "+{0}% move speed and +{1}% dodge against melee. After a dodge, step 0.5 tiles away (2.5s cooldown).", [[6, 10, 15], [8, 12, 15]]),
-      TN("Spike Trap", "trigger", "archer_a1", "Tosses a trap (8s) under a nearby enemy that deals {0} + attack and roots for {1}s (half on heroes). Casts itself when an enemy comes within 2.5 tiles.", [[40, 60, 80], [1.5, 2, 2.5]], ["#c7ccd1", "dagger", "burst", 1], 8),
-      TN("Net Shot", "trigger", "archer_a1", "Roots an enemy hero for {0}s. Casts itself when an enemy hero is in range.", [[1, 1.5]], ["#c9a46a", "feather", "ring", 1, "t"], 14),
-      TN("Entangling Wire", "synergy", "archer_a3", "When a Spike Trap goes off, enemies within {0} tiles are slowed {1}% for 4s, and you deal +{2}% damage to rooted or slowed enemies.", [[1, 1.4], [35, 50], [25, 40]]),
+      TN("Fleet Footed", "passive", "archer_a3", "+{0}% move speed and +{1}% dodge against melee. After a dodge, step 0.5 tiles away (2.5s cooldown).", [[7.5, 12.5, 18.75], [10, 15, 18.75]]),
+      TN("Spike Trap", "trigger", "archer_a1", "Tosses a trap (8s) under a nearby enemy that deals {0} + attack and roots for {1}s (half on heroes). Casts itself when an enemy comes within 2.5 tiles.", [[50, 75, 100], [1.875, 2.5, 3.125]], ["#c7ccd1", "dagger", "burst", 1], 8),
+      TN("Net Shot", "trigger", "archer_a1", "Roots an enemy hero for {0}s. Casts itself when an enemy hero is in range.", [[1.25, 1.875]], ["#c9a46a", "feather", "ring", 1, "t"], 14),
+      TN("Entangling Wire", "synergy", "archer_a3", "When a Spike Trap goes off, enemies within {0} tiles are slowed {1}% for 4s, and you deal +{2}% damage to rooted or slowed enemies.", [[1.25, 1.75], [43.75, 62.5], [31.25, 50]]),
       TN("Quick Hands", "passive", "archer_a3", "Spike Trap recharges 30% faster."),
-      TN("Barricade & Minefield", "ultimate", "archer_ult", "Raises 2 walls toward the enemy and lays 3 spike traps in front. Fires as 2+ melee foes or an enemy hero close within 3.5 tiles, or 4+ enemies within 4.5 tiles.", [], ["#c9a46a", "feather", "ring", 2.5]),
+      TN("Barricade & Minefield", "ultimate", "archer_ult", "Raises 2 walls toward the enemy and lays 3 spike traps in front. Fires as 2+ melee foes or an enemy hero close within 3.5 tiles, or 4+ enemies within 4.5 tiles.", [], ["#c9a46a", "feather", "ring", 2.5], 50),
     ] },
     { id: "sniper", name: "Sniper", role: "Giant-slayer", nodes: [
-      TN("Focused Aim", "passive", "archer_a1", "Each consecutive basic attack on one target adds +{0}% crit chance, up to 5 stacks. A Focused Aim crit deals 1.75× damage and takes priority over item crits.", [[4, 7, 10]]),
-      TN("Headshot", "trigger", "archer_a1", "Aims for 1.2s then fires ({0} + attack x2) x1.5. Always crits and silences for 1s. Cancelled if the target escapes. Casts itself when an enemy hero is in range.", [[70, 100, 130]], ["#e6e6c8", "arrow", "streak", 1, "t"], 16),
-      TN("Hunter's Mark", "passive", "archer_a1", "The Headshot target takes +{0}% damage from all sources for 6s.", [[8, 12]]),
-      TN("Armour Piercer", "synergy", "archer_a1", "Headshot ignores {0}% of armour and adds a bleed of 2% of the target's max health a second for 5s.", [[30, 50]]),
+      TN("Focused Aim", "passive", "archer_a1", "Each consecutive basic attack on one target adds +{0}% crit chance, up to 5 stacks. A Focused Aim crit deals 1.75× damage and takes priority over item crits.", [[5, 8.75, 12.5]]),
+      TN("Headshot", "trigger", "archer_a1", "Aims for 1.2s then fires ({0} + attack x2) x1.5. Always crits and silences for 1s. Cancelled if the target escapes. Casts itself when an enemy hero is in range.", [[87.5, 125, 162.5]], ["#e6e6c8", "arrow", "streak", 1, "t"], 16),
+      TN("Hunter's Mark", "passive", "archer_a1", "The Headshot target takes +{0}% damage from all sources for 6s.", [[10, 15]]),
+      TN("Armour Piercer", "synergy", "archer_a1", "Headshot ignores {0}% of armour and adds a bleed of 2% of the target's max health a second for 5s.", [[37.5, 62.5]]),
       TN("Bounty Hunter", "passive", "archer_a1", "Your lord earns 50% more gold from your kills of enemy heroes."),
-      TN("Dragon-Slayer Shot", "ultimate", "archer_ult", "A telegraphed bolt for 500 + attack x6, hurting the line behind it. Capped at half the target hero's health. Fires up to 8 tiles at a #1 target or bounty hero at 55% health or below (50% for other heroes), or in sudden death.", [], ["#e6e6c8", "arrow", "streak", 1.4, "t"]),
+      TN("Dragon-Slayer Shot", "ultimate", "archer_ult", "A telegraphed bolt for 500 + attack x6, hurting the line behind it. Capped at half the target hero's health. Fires up to 8 tiles at a #1 target or bounty hero at 55% health or below (50% for other heroes), or in sudden death.", [], ["#e6e6c8", "arrow", "streak", 1.4, "t"], 45),
     ] },
   ],
 };
@@ -160,11 +160,11 @@ const TREES = {
 // The base skill: one per class, the same whichever branch you grow. Three ranks, one point opens the branches. It is a short, small skill
 // (a few seconds' recharge that does not shrink with rank) so it never replaces what the branches are for. Casts itself like a trigger skill.
 const BASE_NODE = {
-  warrior: TN("Ground Slam", "trigger", "", "Slams the ground and sends a shockwave 2.5 tiles toward the nearest enemy, hitting everything in the line for {0} + attack x.6 and slowing it 25% for 2s. Casts itself when the line would hit 2+ enemies or an enemy hero.", [[30, 48, 66]], ["#e2a33c", "slash", "arc", 1.6], 10),
-  shaman: TN("Healing Wave", "trigger", "", "A chain of light heals the most wounded ally within 3.2 tiles for {0} + attack x.6, then bounces to up to {1} more wounded allies within 2.5 tiles, each healed 20% less than the last. The chain also heals you. Casts itself when you or an ally nearby is below 70% health.", [[45, 70, 95], [2, 3, 3]], ["#ffe96a", "bolt", "bolt", 1, "t"], 12),
-  rogue: TN("Flicker Strike", "trigger", "", "Steps behind the nearest enemy hero (else backline unit, else any enemy) within 1.5 tiles and strikes it for attack x{0}. Stealth is kept.", [[.8, 1.1, 1.4]], ["#9a6bd6", "dagger", "arc", 1, "t"], 10),
-  mage: TN("Teleport", "trigger", "", "Teleports 1.5 tiles toward your castle (or to safe space away from enemies in sudden death) and shields you for {0}% max health for 3s. Casts itself when you are overwhelmed: 3+ enemies within 2 tiles, 20% of your health lost in 2s, or below 40% health with an enemy close.", [[6, 10, 14]], ["#b48cff", "blink", "burst", 1.2], 12),
-  archer: TN("Piercing Shot", "trigger", "", "Fires an arrow through every enemy in a line for {0} + attack x.5 pierce damage. Casts itself when the arrow would hit 2+ enemies or an enemy hero.", [[20, 34, 48]], ["#e6e6c8", "arrow", "streak", 1, "t"], 8),
+  warrior: TN("Ground Slam", "trigger", "", "Slams the ground and sends a shockwave 2.5 tiles toward the nearest enemy, hitting everything in the line for {0} + attack x.6 and slowing it 25% for 2s. Casts itself when the line would hit 2+ enemies or an enemy hero.", [[37.5, 60, 82.5]], ["#e2a33c", "slash", "arc", 1.6], 10),
+  shaman: TN("Healing Wave", "trigger", "", "A chain of light heals the most wounded ally within 3.2 tiles for {0} + attack x.6, then bounces to up to {1} more wounded allies within 2.5 tiles, each healed 20% less than the last. The chain also heals you. Casts itself when you or an ally nearby is below 70% health.", [[56.25, 87.5, 118.75], [2, 3, 3]], ["#ffe96a", "bolt", "bolt", 1, "t"], 12),
+  rogue: TN("Flicker Strike", "trigger", "", "Steps behind the nearest enemy hero (else backline unit, else any enemy) within 1.5 tiles and strikes it for attack x{0}. Stealth is kept.", [[1, 1.375, 1.75]], ["#9a6bd6", "dagger", "arc", 1, "t"], 10),
+  mage: TN("Teleport", "trigger", "", "Teleports 1.5 tiles toward your castle (or to safe space away from enemies in sudden death) and shields you for {0}% max health for 3s. Casts itself when you are overwhelmed: 3+ enemies within 2 tiles, 20% of your health lost in 2s, or below 40% health with an enemy close.", [[7.5, 12.5, 17.5]], ["#b48cff", "blink", "burst", 1.2], 12),
+  archer: TN("Piercing Shot", "trigger", "", "Fires an arrow through every enemy in a line for {0} + attack x.5 pierce damage. Casts itself when the arrow would hit 2+ enemies or an enemy hero.", [[25, 42.5, 60]], ["#e6e6c8", "arrow", "streak", 1, "t"], 8),
 };
 Object.keys(BASE_NODE).forEach(cls => { BASE_NODE[cls].ic = `${cls}_base`; });
 // a node of a tree; bi 3 is the class's base skill
@@ -175,35 +175,35 @@ const treeMaxOf = (bi, i) => (bi === BASE_BI ? BASE_MAX : TREE_MAX[i]);
 // least about two thirds of the first rank, so a point spent on rank 2 is worth nearly as much as the point that bought rank 1.
 // Four-rank skills list all four ranks. Older battles keep the values in TREES above.
 let SKILLS_V2_FROM = "2026-11-20"; const skillsV2For = d => String(d) >= SKILLS_V2_FROM;
-// Shadowstep (rogue): the values are 0.8 of what fights, because the agency pass makes every talent TALENT_X (1.25) stronger: 4, 6, 8 and 10% faster while hidden.
+// Shadowstep (rogue): 4, 6, 8 and 10% faster while hidden.
 const ULT_CROWD = 4; // free casting: an ultimate also fires with this many enemies in its reach (or any enemy hero, or any enemy in sudden death)
 const FLICKER_R = 1.5, TELEPORT_R = 1.5, EVASIVE_ROLL_R = 1.5, FLEET_STEP_R = .5, FLEET_STEP_CD = 2.5; // mobility distances (tiles) and Fleet Footed step cooldown (s)
 const TREE_V2 = {
-  warrior: { "Iron Clad": [[5, 10, 15, 20], [3, 6, 9, 12]], "Taunting Shout": [[6, 10, 14, 18]], "Shield Bash": [[30, 55], [4, 7]], "Unyielding Stance": [[7, 14], [10, 20]],
-    "Cleave": [[15, 25, 35, 45]], "Executioner's Whirlwind": [[20, 30, 40, 50]], "Bloodthirst": [[3, 5]], "Blood Rage": [[4, 7]],
-    "Marching Cadence": [[8, 14, 20, 26]], "Command Banner": [[10, 17, 24, 31]], "Inspiring Presence": [[14, 24]], "Sapper Coordination": [[15, 25]] },
-  shaman: { "Static Surge": [[4, 7, 10, 13], [24, 40, 56, 72]], "Chain Lightning": [[3, 4, 4, 5], [60, 100, 140, 180]], "Stormcharged": [[10, 18]], "Conductive Discharge": [[12, 20]],
-    "Grounding Totem": [[5, 9, 13, 17], [4, 8, 12, 16]], "Earthgrab Totem": [[2, 3, 4, 5], [2, 2.5, 3, 3.5]], "Ward Totem": [[1, 2]], "War Drum Pulse": [[12, 20], [8, 14]],
-    "Spirit Leech": [[4, 7, 10, 13]], "Ancestral Grasp": [[40, 70, 100, 130]], "Hex": [[2, 3.5]], "Last Stand Offering": [[1.5, 2], [15, 25]] },
-  rogue: { "Shadowstep": [[3.2, 4.8, 6.4, 8]], "Ambush": [[30, 55, 80, 105], [1, 1.25, 1.5, 1.75]], "Smoke Bomb": [[2, 3.5]], "Vanish": [[12, 9]],
-    "Poisoned Blades": [[3, 5, 7, 9], [15, 25, 35, 45]], "Caltrop Bomb": [[5, 9, 13, 17], [40, 50, 60, 70]], "Crippling Poison": [[10, 18]], "Corrosive Agent": [[8, 14]],
-    "Reflexes": [[8, 14, 20, 26]], "Riposte": [[.75, 1.25, 1.75, 2.25]], "En Garde": [[15, 25], [6, 12]], "Flurry": [[5, 9]] },
-  mage: { "Ignite": [[6, 10, 14, 18]], "Fireball": [[70, 120, 170, 220]], "Combustion": [[30, 55]], "Searing Flames": [[12, 20]],
-    "Chilling Touch": [[6, 10, 14, 18]], "Frost Nova": [[35, 60, 85, 110], [1.5, 2, 2.5, 3]], "Shatter": [[12, 20]], "Ice Barrier": [[12, 20], [6, 10]],
-    "Arcane Mastery": [[.3, .5, .7, .9], [8, 13, 18, 23]], "Disrupt": [[.8, 1.4, 2, 2.6], [35, 55, 75, 95]], "Mana Shield": [[15, 25]], "Empowered Synergies": [[20, 35], [10, 17]] },
-  archer: { "Eagle Eye": [[.2, .35, .5, .65], [4, 8, 12, 16]], "Arrow Volley": [[25, 45, 65, 85]], "Ricochet": [[15, 25]], "Pinning Shot": [[10, 17]],
-    "Fleet Footed": [[5, 10, 15, 20], [6, 10, 14, 18]], "Spike Trap": [[30, 55, 80, 105], [1.5, 2, 2.5, 3]], "Net Shot": [[1, 1.7]], "Entangling Wire": [[1, 1.5], [30, 50], [25, 40]],
-    "Focused Aim": [[4, 7, 10, 13]], "Headshot": [[60, 105, 150, 195]], "Hunter's Mark": [[8, 14]], "Armour Piercer": [[30, 50]] },
+  warrior: { "Iron Clad": [[6.25, 12.5, 18.75, 25], [3.75, 7.5, 11.25, 15]], "Taunting Shout": [[7.5, 12.5, 17.5, 22.5]], "Shield Bash": [[37.5, 68.75], [5, 8.75]], "Unyielding Stance": [[8.75, 17.5], [12.5, 25]],
+    "Cleave": [[18.75, 31.25, 43.75, 56.25]], "Executioner's Whirlwind": [[25, 37.5, 50, 62.5]], "Bloodthirst": [[3.75, 6.25]], "Blood Rage": [[5, 8.75]],
+    "Marching Cadence": [[10, 17.5, 25, 32.5]], "Command Banner": [[12.5, 21.25, 30, 38.75]], "Inspiring Presence": [[17.5, 30]], "Sapper Coordination": [[18.75, 31.25]] },
+  shaman: { "Static Surge": [[5, 8.75, 12.5, 16.25], [30, 50, 70, 90]], "Chain Lightning": [[3, 4, 4, 5], [75, 125, 175, 225]], "Stormcharged": [[12.5, 22.5]], "Conductive Discharge": [[15, 25]],
+    "Grounding Totem": [[6.25, 11.25, 16.25, 21.25], [5, 10, 15, 20]], "Earthgrab Totem": [[2, 3, 4, 5], [2.5, 3.125, 3.75, 4.375]], "Ward Totem": [[1, 3]], "War Drum Pulse": [[15, 25], [10, 17.5]],
+    "Spirit Leech": [[5, 8.75, 12.5, 16.25]], "Ancestral Grasp": [[50, 87.5, 125, 162.5]], "Hex": [[2.5, 4.375]], "Last Stand Offering": [[1.875, 2.5], [18.75, 31.25]] },
+  rogue: { "Shadowstep": [[4, 6, 8, 10]], "Ambush": [[37.5, 68.75, 100, 131.25], [1.25, 1.5625, 1.875, 2.1875]], "Smoke Bomb": [[2.5, 4.375]], "Vanish": [[12, 9]],
+    "Poisoned Blades": [[3.75, 6.25, 8.75, 11.25], [18.75, 31.25, 43.75, 56.25]], "Caltrop Bomb": [[6.25, 11.25, 16.25, 21.25], [50, 62.5, 75, 87.5]], "Crippling Poison": [[12.5, 22.5]], "Corrosive Agent": [[10, 17.5]],
+    "Reflexes": [[10, 17.5, 25, 32.5]], "Riposte": [[.9375, 1.5625, 2.1875, 2.8125]], "En Garde": [[18.75, 31.25], [7.5, 15]], "Flurry": [[6.25, 11.25]] },
+  mage: { "Ignite": [[7.5, 12.5, 17.5, 22.5]], "Fireball": [[87.5, 150, 212.5, 275]], "Combustion": [[37.5, 68.75]], "Searing Flames": [[15, 25]],
+    "Chilling Touch": [[7.5, 12.5, 17.5, 22.5]], "Frost Nova": [[43.75, 75, 106.25, 137.5], [1.875, 2.5, 3.125, 3.75]], "Shatter": [[15, 25]], "Ice Barrier": [[15, 25], [7.5, 12.5]],
+    "Arcane Mastery": [[.375, .625, .875, 1.125], [10, 16.25, 22.5, 28.75]], "Disrupt": [[1, 1.75, 2.5, 3.25], [43.75, 68.75, 93.75, 118.75]], "Mana Shield": [[18.75, 31.25]], "Empowered Synergies": [[25, 43.75], [12.5, 21.25]] },
+  archer: { "Eagle Eye": [[.25, .4375, .625, .8125], [5, 10, 15, 20]], "Arrow Volley": [[31.25, 56.25, 81.25, 106.25]], "Ricochet": [[18.75, 31.25]], "Pinning Shot": [[12.5, 21.25]],
+    "Fleet Footed": [[6.25, 12.5, 18.75, 25], [7.5, 12.5, 17.5, 22.5]], "Spike Trap": [[37.5, 68.75, 100, 131.25], [1.875, 2.5, 3.125, 3.75]], "Net Shot": [[1.25, 2.125]], "Entangling Wire": [[1.25, 1.875], [37.5, 62.5], [31.25, 50]],
+    "Focused Aim": [[5, 8.75, 12.5, 16.25]], "Headshot": [[75, 131.25, 187.5, 243.75]], "Hunter's Mark": [[10, 17.5]], "Armour Piercer": [[37.5, 62.5]] },
 };
 Object.keys(TREE_V2).forEach(cls => TREES[cls].forEach(tr => tr.nodes.forEach(n => { if (TREE_V2[cls][n.name]) n.w = TREE_V2[cls][n.name]; })));
 // Skill rebalance with balance v5 (plans stamped balV5, battles from BAL_V5_FROM): measured with 600 bot wars a round (win rate by main tree).
 // Berserker and the Sniper were ahead, Pyromancy, Arcane, Storm, Shadow, Venom and Tactician behind. Nodes not listed keep their TREE_V2 values.
 const TREE_V5 = {
-  warrior: { "Taunting Shout": [[5, 8, 11, 14]], "Cleave": [[12, 20, 28, 36]], "Executioner's Whirlwind": [[5, 9, 13, 17]], "Bloodthirst": [[3, 5]], "Blood Rage": [[4, 7]], "Marching Cadence": [[10, 17, 24, 31]], "Command Banner": [[16, 26, 36, 46]], "Sapper Coordination": [[25, 40]] },
-  archer: { "Eagle Eye": [[.2, .35, .5, .65], [3, 6, 9, 12]], "Headshot": [[60, 105, 150, 195]], "Spike Trap": [[55, 90, 125, 160], [1.5, 2, 2.5, 3]] },
-  rogue: { "Ambush": [[50, 85, 120, 155], [1, 1.25, 1.5, 1.75]], "Poisoned Blades": [[3, 5, 7, 9], [15, 25, 35, 45]], "Vanish": [[8, 5]], "Smoke Bomb": [[3, 4.5]] }, // 27 Nov: less duel burst, more health and armour (CHAMP_V5)
-  mage: { "Fireball": [[65, 105, 145, 185]], "Frost Nova": [[55, 85, 115, 145], [1.5, 2, 2.5, 3]], "Arcane Mastery": [[.4, .6, .8, 1], [10, 15, 20, 25]], "Disrupt": [[1, 1.6, 2.2, 2.8], [45, 70, 95, 120]], "Mana Shield": [[25, 40]], "Empowered Synergies": [[30, 45], [15, 25]] },
-  shaman: { "Grounding Totem": [[7, 12, 17, 22], [6, 11, 16, 21]], "War Drum Pulse": [[15, 24], [8, 14]], "Static Surge": [[5, 9, 13, 17], [30, 45, 60, 75]], "Chain Lightning": [[3, 4, 4, 5], [60, 100, 140, 180]] },
+  warrior: { "Taunting Shout": [[6.25, 10, 13.75, 17.5]], "Cleave": [[15, 25, 35, 45]], "Executioner's Whirlwind": [[6.25, 11.25, 16.25, 21.25]], "Bloodthirst": [[3.75, 6.25]], "Blood Rage": [[5, 8.75]], "Marching Cadence": [[12.5, 21.25, 30, 38.75]], "Command Banner": [[20, 32.5, 45, 57.5]], "Sapper Coordination": [[31.25, 50]] },
+  archer: { "Eagle Eye": [[.25, .4375, .625, .8125], [3.75, 7.5, 11.25, 15]], "Headshot": [[75, 131.25, 187.5, 243.75]], "Spike Trap": [[68.75, 112.5, 156.25, 200], [1.875, 2.5, 3.125, 3.75]] },
+  rogue: { "Ambush": [[62.5, 106.25, 150, 193.75], [1.25, 1.5625, 1.875, 2.1875]], "Poisoned Blades": [[3.75, 6.25, 8.75, 11.25], [18.75, 31.25, 43.75, 56.25]], "Vanish": [[8, 5]], "Smoke Bomb": [[3.75, 5.625]] }, // 27 Nov: less duel burst, more health and armour (CHAMP_V5)
+  mage: { "Fireball": [[81.25, 131.25, 181.25, 231.25]], "Frost Nova": [[68.75, 106.25, 143.75, 181.25], [1.875, 2.5, 3.125, 3.75]], "Arcane Mastery": [[.5, .75, 1, 1.25], [12.5, 18.75, 25, 31.25]], "Disrupt": [[1.25, 2, 2.75, 3.5], [56.25, 87.5, 118.75, 150]], "Mana Shield": [[31.25, 50]], "Empowered Synergies": [[37.5, 56.25], [18.75, 31.25]] },
+  shaman: { "Grounding Totem": [[8.75, 15, 21.25, 27.5], [7.5, 13.75, 20, 26.25]], "War Drum Pulse": [[18.75, 30], [10, 17.5]], "Static Surge": [[6.25, 11.25, 16.25, 21.25], [37.5, 56.25, 75, 93.75]], "Chain Lightning": [[3, 4, 4, 5], [75, 125, 175, 225]] },
 };
 Object.keys(TREE_V5).forEach(cls => TREES[cls].forEach(tr => tr.nodes.forEach(n => { if (TREE_V5[cls][n.name]) n.w5 = TREE_V5[cls][n.name]; })));
 // which values the screens show: the coming battle's (live wars before SKILLS_V2_FROM show the old ones; practice always the new)
@@ -256,10 +256,7 @@ const treeCanLearnBase = (tr, L) => treeFree(tr, L) >= 1 && ((tr && tr.base) | 0
 // the value of a node at a rank: nodeVal(cls, treeIndex, nodeIndex, valueIndex, rank)
 const nodeVals = (n, v2) => (v2 === 5 && n.w5 ? n.w5 : v2 && n.w ? n.w : n.v); // v2: false (first values), true (TREE_V2) or 5 (TREE_V5 over TREE_V2)
 const nodeVal = (cls, bi, i, vi, rank, v2 = treeV2Now()) => ext(nodeVals(treeNodeOf(cls, bi, i), v2)[vi], rank);
-// Value indices that are integer counts or unscaled cooldowns in the sim (not multiplied by TALENT_X, or rounded in sim)
-const NODE_DESC_RAW = { "Earthgrab Totem": [0], "Chain Lightning": [0], "Healing Wave": [1], "Vanish": [0] };
-const NODE_DESC_ROUND = { "Ward Totem": [0] };
-const nodeDesc = (cls, bi, i, rank, v2 = treeV2Now()) => { const n = treeNodeOf(cls, bi, i), tx = typeof tuneV1Now === "function" && tuneV1Now() ? TALENT_X : 1, raw = NODE_DESC_RAW[n.name], rnd = NODE_DESC_ROUND[n.name]; return (v2 === 5 && n.desc5 ? n.desc5 : n.desc).replace(/\{(\d)\}/g, (_, k) => { const vi = +k, a = nodeVals(n, v2)[vi]; if (!a) return "?"; const mul = raw && raw.includes(vi) ? 1 : tx; let x = ext(a, Math.max(1, rank || 1)) * mul; if (rnd && rnd.includes(vi)) x = Math.round(x); return Number.isInteger(x) ? x : +x.toFixed(mul === 1 ? 2 : 1); }); }; // tx: the agency pass's stronger talents, shown as they fight
+const nodeDesc = (cls, bi, i, rank, v2 = treeV2Now()) => { const n = treeNodeOf(cls, bi, i); return (v2 === 5 && n.desc5 ? n.desc5 : n.desc).replace(/\{(\d)\}/g, (_, k) => { const a = nodeVals(n, v2)[+k]; if (!a) return "?"; const x = ext(a, Math.max(1, rank || 1)); return Number.isInteger(x) ? x : +x.toFixed(2); }); };
 // spell animations for every active skill: the sim plays "v3_<class>_<tree>_<node>" through the usual SPELL_ART effects
 const treeSp = (cls, bi, i) => (bi === BASE_BI ? `v3_${cls}_base` : `v3_${cls}_${TREE_BKEY[bi]}_${TREE_NODE[i]}`);
 Object.keys(BASE_NODE).forEach(cls => { const n = BASE_NODE[cls]; SPELL_ART[treeSp(cls, BASE_BI, 0)] = { n: n.name, c: n.art[0], sym: n.art[1], fx: n.art[2], r: n.art[3], ...(n.art[4] ? { at: n.art[4] } : {}) }; });

@@ -605,7 +605,7 @@ test("bot heroes: always lead the Front, never stand in the Guard, and never sha
 });
 
 test("Rogue pace: 2 tiles a second (Archer 1.9), at most 10% faster while hidden, and mobility spells match reduced ranges", () => {
-  const r = JSON.parse(sim.run(`JSON.stringify({ rogue: CHAMP_V3.rogue.spd, archer: CHAMP_V3.archer.spd, mage: CHAMP_V3.mage.spd, flick: FLICKER_R, tp: TELEPORT_R, roll: EVASIVE_ROLL_R, fleetR: FLEET_STEP_R, fleetCd: FLEET_STEP_CD, shadow: Math.max(...TREE_V2.rogue.Shadowstep[0]) * TALENT_X })`));
+  const r = JSON.parse(sim.run(`JSON.stringify({ rogue: CHAMP_V3.rogue.spd, archer: CHAMP_V3.archer.spd, mage: CHAMP_V3.mage.spd, flick: FLICKER_R, tp: TELEPORT_R, roll: EVASIVE_ROLL_R, fleetR: FLEET_STEP_R, fleetCd: FLEET_STEP_CD, shadow: Math.max(...TREE_V2.rogue.Shadowstep[0]) })`));
   assert.deepEqual([r.rogue, r.archer], [2, 1.9]);
   assert.equal(r.flick, 1.5);
   assert.equal(r.tp, 1.5);
@@ -1185,7 +1185,7 @@ test("every hero class records its opening cooldown and actual ultimate cast in 
       a.tree = { ...emptyTree(), base: 1, ["b" + branch]: [4, 4, 2, 2, 1, 1] };
       const full = fight([a, b], { duel: {} }), fast = fight([a, b], { duel: {}, fast: true });
       const id = full.meta.findIndex(m => m.champ && m.pid === "a");
-      const cast = full.cdlog.find(e => e.id === id && e.k === (branch - 1) + ".5" && e.r === 1e9);
+      const cast = full.cdlog.find(e => e.id === id && e.k === (branch - 1) + ".5" && e.r > e.t + 10);
       const meteor = full.events.find(e => e.ty === "ultfx" && e.k === "meteorfall");
       return { cls, t: cast?.t, armed: full.meta[id].ultArm, opening: full.meta[id].ultReadyAt,
         fastOpening: fast.meta[id].ultReadyAt, times: full.ultTimes, fastTimes: fast.ultTimes,
@@ -1213,28 +1213,22 @@ test("every hero class records its opening cooldown and actual ultimate cast in 
   }
 });
 
-test("Spirit Wolves distinguishes unarmed, waiting and cast while preserving lord order", () => {
+test("Spirit Wolves distinguishes waiting and cast while preserving lord order", () => {
   const r = combatFixture(`
     a.level = b.level = 15;
     a.cls = "shaman"; a.tree = { ...emptyTree(), base: 1, b3: [4, 4, 2, 2, 1, 1] };
     a.pieces = [champ(8, 7)]; b.pieces = [champ(8, 9)];
     b.tree = { ...emptyTree(), base: 1, b2: [4, 4, 2, 2, 1, 1] };
-    b.ultArm = true;
-    function check(armed) {
-      a.ultArm = armed;
+    function check() {
       const full = fight([b, a], { duel: {} }), fast = fight([b, a], { duel: {}, fast: true });
       const m = full.meta.find(o => o.champ && o.pid === "a");
       return { armed: m.ultArm, opening: m.ultReadyAt, duration: full.duration, times: full.ultTimes,
         fastTimes: fast.ultTimes, recorded: full.ultCast, wolves: full.meta.filter(o => o.key === "wolf").length };
     }
-    const off = check(false), both = check(true);
+    const both = check();
     b.pieces = [unit("knight", 8, 9), unit("knight", 9, 9), unit("knight", 7, 9)];
-    return { off, both, waiting: check(true) };`);
+    return { both, waiting: check() };`);
   for (const fight of Object.values(r)) assert.deepEqual(fight.fastTimes, fight.times);
-  assert.equal(r.off.armed, false);
-  assert.equal(r.off.opening, r.both.opening);
-  assert.deepEqual(Object.keys(r.off.times), ["b"]);
-  assert.equal(r.off.wolves, 0);
   assert.equal(r.waiting.armed, true);
   assert.ok(r.waiting.duration > r.waiting.opening);
   assert.deepEqual(r.waiting.times, {});
@@ -1243,29 +1237,24 @@ test("Spirit Wolves distinguishes unarmed, waiting and cast while preserving lor
   assert.deepEqual(r.both.recorded, ["b", "a"]);
 });
 
-test("Arcane Siphon records each frozen tick of an armed ultimate before it fires", () => {
+test("Arcane Siphon records each frozen tick of an ultimate before it fires", () => {
   const r = combatFixture(`
     a.level = 15; b.level = 12;
     a.noRetreat = b.noRetreat = true;
     a.cls = "shaman"; a.tree = { ...emptyTree(), base: 1, b3: [4, 4, 2, 2, 1, 1] };
     b.cls = "mage"; b.tree = { ...emptyTree(), base: 1, b3: [4, 1, 0, 0, 1, 0] };
     a.pieces = [champ(8, 7)]; b.pieces = [champ(8, 9)];
-    a.ultArm = true;
     const full = fight([a, b], { duel: {} }), fast = fight([a, b], { duel: {}, fast: true });
     const id = full.meta.findIndex(m => m.pid === "a" && m.champ);
     const updates = x => x.cdlog.filter(c => c.id === id && c.k === "2.5");
-    a.ultArm = false;
     return { opening: full.meta[id].ultReadyAt, cast: full.ultTimes.a, changes: updates(full),
-      fastCast: fast.ultTimes.a, fastLog: fast.cdlog, off: updates(fight([a, b], { duel: {} })) };`);
+      fastCast: fast.ultTimes.a, fastLog: fast.cdlog };`);
   assert.equal(r.fastCast, r.cast);
   assert.deepEqual(r.fastLog, []);
-  assert.deepEqual(r.off, []);
-  const spent = r.changes.pop();
-  assert.equal(spent.r, 1e9);
-  assert.equal(spent.t, r.cast);
-  assert.ok(r.changes.length > 1);
+  const castIdx = r.changes.findIndex(c => c.t === r.cast && c.r > c.t + 10);
+  assert.ok(castIdx > 1, "should record frozen ticks before the cast");
   let ready = r.opening;
-  for (const change of r.changes) {
+  for (const change of r.changes.slice(0, castIdx)) {
     ready += .1;
     assert.equal(change.r, ready);
     assert.ok(change.t < ready && change.t < r.cast);

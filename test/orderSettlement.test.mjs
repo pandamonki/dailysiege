@@ -34,7 +34,7 @@ test("a reopened seal stands for the day, but two missed days never replay wager
     const plan = mine(result.inputs);
     assert.deepEqual(plain(plan.targets), ["d"]);
     assert.equal(plan.blessing, null);
-    assert.equal(plan.ultArm, false);
+    assert.equal(plan.ultArm, true);
     assert.deepEqual(plain(plan.bets), {});
     assert.equal(result.wagers, undefined);
   }
@@ -42,11 +42,11 @@ test("a reopened seal stands for the day, but two missed days never replay wager
   assert.equal(sealedPlan.blessing, "bastion");
 });
 
-test("a fresh seal cannot reuse a ritual or skip the battle after an ultimate", () => {
+test("a fresh seal cannot reuse a ritual, while ultimates stay active every day on cooldown", () => {
   const w = world(), orders = w.players.a.plans;
   w.battles[D1] = { week: D1, ults: { a: 1 }, inputs: { plans: [{ pid: "a", blessing: "bastion" }] } };
   orders[D2] = orders[D3] = { ...orders[D1], ultArm: true, blessing: "bastion" };
-  assert.equal(mine(build(w, D2)).ultArm, false);
+  assert.equal(mine(build(w, D2)).ultArm, true);
   assert.equal(mine(build(w, D2)).blessing, null);
   w.battles[D2] = { week: D1 };
   assert.equal(mine(build(w, D3)).ultArm, true);

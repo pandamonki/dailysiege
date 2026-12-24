@@ -25,7 +25,7 @@ function treeNodeState(bi, i) {
 function treeNodeHTML(bi, i, sel) {
   const node = TREES[S.cls][bi].nodes[i], s = treeNodeState(bi, i), side = i === 2 || i === 4, ult = i === 5;
   const badge = s.st === "locked" ? `<i class="miss">${s.miss ? "+" + s.miss : "🔒"}</i>` : `<i class="rk">${s.rank}/${TREE_MAX[i]}</i>`;
-  const cdv = node.kind === "trigger" && node.cd ? Math.round(node.cd * BAL.cd) : 0, cdc = cdv ? `<i class="cdt" title="Recharge about ${cdv}s">${CLOCK_SVG}${cdv}s</i>` : ult ? `<i class="cdt u" title="Once per battle">1×</i>` : "";
+  const cdv = (node.kind === "trigger" || ult) && node.cd ? Math.round(node.cd * BAL.cd) : 0, cdc = cdv ? `<i class="cdt${ult ? " u" : ""}" title="Recharge about ${cdv}s">${CLOCK_SVG}${cdv}s</i>` : "";
   return `<button class="tn st-${s.st}${i === 0 ? " base" : ""}${side ? " side" : ""}${ult ? " ult" : ""}${sel ? " sel" : ""}" data-act="tnode" data-v="${nodeKey(bi, i)}" aria-label="${esc(node.name)}, ${s.rank} of ${TREE_MAX[i]}"><span class="ti"><img alt="" src="${spellURL(node.ic, 96)}">${badge}${cdc}</span><span class="tl">${esc(node.name)}</span></button>`;
 }
 // the class's base skill is the trunk of the tree: one node under the three trees, with a line up into each of them. One point in it opens every tree.
@@ -45,7 +45,7 @@ function treeDetailHTML(bi, i) {
   const now = nodeDesc(S.cls, bi, i, Math.max(1, rank)), nxt = rank >= 1 && rank < max && node.v.length ? nodeDesc(S.cls, bi, i, rank + 1) : null;
   const reqs = need.maxed ? [] : [...need.list, { ok: free > 0, text: free > 0 ? `1 skill point (${free} free)` : "1 skill point" }];
   const unmet = reqs.filter(x => !x.ok);
-  const cd = node.kind === "trigger" && node.cd ? `<div class="cdrow"><span class="cdt big">${CLOCK_SVG}${Math.round(node.cd * BAL.cd)}s</span><span class="muted">recharge</span></div>` : !base && i === 5 ? `<div class="cdrow"><span class="cdt big u">1×</span><span class="muted">once per battle · 1-day rest</span></div>` : "";
+  const cd = (node.kind === "trigger" || (!base && i === 5)) && node.cd ? `<div class="cdrow"><span class="cdt big${!base && i === 5 ? " u" : ""}">${CLOCK_SVG}${Math.round(node.cd * BAL.cd)}s</span><span class="muted">recharge</span></div>` : "";
   const label = need.maxed ? "Fully learned" : canL ? (rank ? `Level up · 1 pt (${free} left)` : `Learn ${esc(node.name)} · 1 pt`) : unmet.some(x => !/skill point/.test(x.text)) ? "Locked" : "No skill point to spend";
   return {
     det: `<div class="det tdet"><img class="tdico" alt="" src="${spellURL(node.ic, 96)}"><h3><span>${esc(node.name)}</span><em>${kindName} · ${rank}/${max}</em></h3>
@@ -73,7 +73,6 @@ function champSheetV3() {
   const td = treeDetailHTML(sel[0], sel[1]);
   const abilities = `<div class="tcols trunked${S.tree.base > 0 ? " tr-on" : ""}">${[0, 1, 2].map(bi => treeColumnHTML(bi, sel)).join("")}</div>${treeBaseHTML(sel)}
     ${td.det}
-    ${learned ? `<div class="ultplan"><button class="btn ${S.ultArm && !cool ? "wax" : "wood"}" data-act="ultarm" ${dis(cool)}>${ultBolt()}${cool ? "Ultimate recharging until tomorrow" : S.ultArm ? "Ultimate planned for tonight ✓ (tap to cancel)" : "Plan the ultimate for tonight"}</button></div>` : ""}
     ${abar(td.bar)}`;
   const items = `${heroItemsHTML(slots)}${abar(`<button class="btn wax shopgo" data-act="shop"><img alt="" src="icons/ui/shop.webp">Open Item Shop</button>`)}`;
   return head(spriteURL("c-" + S.cls), `${c.name} Hero`, `Level ${L} of ${heroMaxLvl(true, lvlV2Now())}`) + `<div class="body">
@@ -113,7 +112,7 @@ function rivalHeroSheet(id) {
     const bs = h.tree.base | 0, bn = BASE_NODE[h.cls], onBase = (sheet.tn || "") === "3.0"; if (onBase) { sb = 3; si = 0; }
     const node = onBase ? bn : TREES[h.cls][sb].nodes[si], rank = onBase ? bs : rows[sb][si] || 0, kind = onBase ? "Base skill" : si === 2 || si === 4 ? "Side talent" : si === 3 ? "Synergy" : { passive: "Passive", trigger: "Trigger", synergy: "Synergy", ultimate: ultBolt() + "Ultimate" }[node.kind] || "";
     abil = `<div class="tcols trunked${bs ? " tr-on" : ""}">${[0, 1, 2].map(col).join("")}</div><div class="trunk${bs ? " on" : ""}"><span class="tbar"></span><button class="tn st-${bs ? "learned" : "locked"} trunkn${sb === 3 ? " sel" : ""}" data-act="tnode" data-v="3.0" aria-label="${esc(bn.name)}, ${bs} of ${BASE_MAX}"><span class="ti"><img alt="" src="${spellURL(bn.ic, 96)}">${bs ? `<i class="rk">${bs}/${BASE_MAX}</i>` : ""}</span><span class="tl">${esc(bn.name)}</span></button></div>
-      <div class="det tdet"><img class="tdico" alt="" src="${spellURL(node.ic, 96)}"><h3><span>${esc(node.name)}</span><em>${kind} · ${rank}/${treeMaxOf(sb, si)}</em></h3><p>${esc(nodeDesc(h.cls, sb, si, Math.max(1, rank)))}</p>${rank ? "" : `<p class="muted">Not learned.</p>`}${node.kind === "trigger" && node.cd ? `<div class="row muted">Recharge about ${Math.round(node.cd * BAL.cd)}s</div>` : ""}</div>`;
+      <div class="det tdet"><img class="tdico" alt="" src="${spellURL(node.ic, 96)}"><h3><span>${esc(node.name)}</span><em>${kind} · ${rank}/${treeMaxOf(sb, si)}</em></h3><p>${esc(nodeDesc(h.cls, sb, si, Math.max(1, rank)))}</p>${rank ? "" : `<p class="muted">Not learned.</p>`}${node.cd ? `<div class="row muted">Recharge about ${Math.round(node.cd * BAL.cd)}s</div>` : ""}</div>`;
   } else {
     const list = [...c.abilities.map(a => [a.key, a.name, a.desc]), ["ult", c.ult.name, c.ult.desc]];
     abil = list.map(([k, n, d]) => { const rr = h.ranks[k] || 0, mx = rankMax(k); return `<div class="det rrow${rr ? "" : " off"}"><img class="tdico" alt="" src="${spellURL(h.cls + "_" + k, 96)}"><h3><span>${esc(n)}</span><em>Rank ${rr}/${mx}</em></h3><p>${esc(d)}</p></div>`; }).join("");
@@ -128,7 +127,7 @@ function rivalHeroSheet(id) {
 const champNowV3 = () => { const b = champBase(S.cls, balV5Now()), L = level(); return { hp: Math.round(b.hp * hpLvV3(L, lvlV2Now())), atk: Math.round(b.atk * atkLvV3(L, lvlV2Now())) }; };
 // the ultimate a v3 hero has learned, for the orders screen and the top bar
 function treeUlt() {
-  for (let bi = 0; bi < 3; bi++) if (S.tree && S.tree[TREE_BKEY[bi]][5] > 0) { const n = TREES[S.cls][bi].nodes[5]; return { name: n.name, desc: nodeDesc(S.cls, bi, 5, 1), ic: n.ic }; }
+  for (let bi = 0; bi < 3; bi++) if (S.tree && S.tree[TREE_BKEY[bi]][5] > 0) { const n = TREES[S.cls][bi].nodes[5]; return { name: n.name, desc: nodeDesc(S.cls, bi, 5, 1), ic: n.ic, cd: n.cd }; }
   return null;
 }
 const ultBolt = () => `<img class="sico" alt="" src="icons/ui/ultimate.webp"> `; // the lightning bolt that marks every ultimate

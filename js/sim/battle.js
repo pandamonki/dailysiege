@@ -141,9 +141,9 @@ function runBattle(plans, seed, opts = {}) {
   // Record successful casts even when fast battles omit replay events and cooldown logs.
   const ultTimes = {}, ultTargets = {};
   function onUlt(e, name, res) {
-    ultTimes[e.pid] = t;
-    // Frame the impact in the replay without moving the caster's scored highlight.
-    if (!fast && res?.x != null && res.y != null) ultTargets[e.pid] = [res.x, res.y];
+    if (ultTimes[e.pid] == null) ultTimes[e.pid] = t;
+    // Frame the first impact in the replay without moving the caster's scored highlight.
+    if (!fast && !ultTargets[e.pid] && res?.x != null && res.y != null) ultTargets[e.pid] = [res.x, res.y];
     anyUlt = true;
     txt(e, "BAN...KAI", "#ffd34d");
     if (!hl.some(h => h.kind === "ult" && h.pid === e.pid && h.t === t)) H({ kind: "ult", ab: name, gen: 1, pid: e.pid, x: e.x, y: e.y, score: 50 });
@@ -412,7 +412,7 @@ function runBattle(plans, seed, opts = {}) {
           e.cds.ult = 10 + (TV1 ? fixedFrac(e.slot * 4 + 3) : rng()) * 8;
           if (e.ranks.ult) e.ultReadyAt = e.cds.ult;
         }
-        e.ultArm = pl.ultArm !== false; e.heroLvl = lvl; e.lvl0 = lvl; e.xp = pl.xp0 || 0; e.xp0 = e.xp; e.gains = 0;
+        e.ultArm = true; e.heroLvl = lvl; e.lvl0 = lvl; e.xp = pl.xp0 || 0; e.xp0 = e.xp; e.gains = 0;
         if (!HV3 && pl.cls === "archer" && pl.ranks.a3) { e.evade = ext([.1, .18, .25], pl.ranks.a3); e.counter = pl.picks.a3 === "Counter"; e.kite = pl.picks.a3 === "Kite"; }
         const base = { kind: "champ", atk: e.atk, maxhp: e.maxhp, spd: e.spd, evade: e.evade, armor: e.armor };
         applyItemSet(e, pl.items, pl, true);
@@ -1416,7 +1416,7 @@ function runBattle(plans, seed, opts = {}) {
     if (fxv(e, "silence") || (e.castLock || 0) > t) return;
     const k0 = ["ult", "a1", "a2", "a3"];
     for (const k of k0) {
-      if (!e.ranks[k] || PASSIVE[e.cls] === k || e.cds[k] > t || (k === "ult" && !e.ultArm)) continue;
+      if (!e.ranks[k] || PASSIVE[e.cls] === k || e.cds[k] > t) continue;
       const escape = e.cls === "mage" && k === "a3" && e.picks.a3 === "Escape" && e.hp / e.maxhp < .3;
       if (!escape && !triggerOk(e, k)) continue;
       const fn = ABIL[e.cls][k]; if (!fn) continue;

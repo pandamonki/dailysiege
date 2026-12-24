@@ -16,8 +16,7 @@ function underdogChip() {
 }
 function ultChip() {
   if (!ultLearned()) return ["⚡", "Ult", "off", "Ultimate not learned yet"];
-  if (ultCooling()) return ["⚡", "1d", "off", "Ultimate recharging, ready tomorrow"];
-  return S.ultArm ? ["⚡", "Set", "ok", "Ultimate planned for tonight"] : ["⚡", "Ready", "ok", "Ultimate ready. Plan it in Orders"];
+  return ["⚡", "Ult", "ok", "Ultimate active in battle (recharges on cooldown)"];
 }
 const UIIMG = (n, alt = "") => `<img class="ui" alt="${alt}" src="icons/ui/${n}.webp">`;
 function soundIcon(muted) {
