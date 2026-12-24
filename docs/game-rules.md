@@ -32,7 +32,7 @@ engine the server used, so later balance changes need no date gates.
 | 27 Nov | `auraV2` | Aura items v2: no aura is stronger than 30% (Pipe of Insight 60% to 30%), and Mender's Charms from several heroes do not stack |
 | 23 Nov | `lvlV2` | Faster levelling: 3 to 4 levels a battle, up to level 25, smaller steps per level |
 | 26 Nov | `timeV1` | Fixed timing: opening swings and hero skill cooldowns by place in the line-up, not the battle's dice (see The battle) |
-| 26 Nov | `tuneV1` | Agency pass: talents 25% and item stats 15% stronger, bots answer yesterday's attacker, mercenaries arrive 10s in, the Rogue follows Combat settings (see Agency pass) |
+| 26 Nov | `tuneV1` | Agency pass: item stats 15% stronger, bots answer yesterday's attacker, mercenaries arrive 10s in, the Rogue follows Combat settings (see Agency pass) |
 | 26 Nov | `zoneV1` | Zones: placement sets each soldier's job, one #1 target, Front plans, army temper, hill points, sudden-death damage tiebreak (see Zones) |
 
 ## The war
@@ -201,9 +201,7 @@ engine the server used, so later balance changes need no date gates.
 - **Ultimate:** needs hero level 12 and ten points in its own tree (the base skill does not count), so it is the 12th point at the
   earliest: day 4 for a hero that levels fast (13 on day 4 needs four levels every battle), day 5 for everyone. A hero can learn only
   one ultimate. The Mage's Arcane tree has Disrupt (a silence pulse) in place of the old Blink & Disrupt.
-- **Smart ultimate casting.** An armed ultimate starts with a 10–18 second cooldown. A Mage's cooldown freeze
-  can delay it. Once charged, the hero waits for the skill's combat conditions. A fight can end without a cast.
-  Only a successful cast uses the ultimate and makes it unavailable the next day in the same war.
+- **Smart ultimate casting.** Every learned ultimate fires automatically on cooldown (no arming or next-day rest required). It starts with a 10–18 second opening charge (delayable by a Mage's cooldown freeze), waits for the skill's combat conditions, and then goes on its ability cooldown so it can be cast multiple times in a battle.
   - **Spirit Wolves** summons three wolves when an eligible enemy hero or at least four eligible enemies are within
     3.5 tiles, or a hostile castle's centre is within 3.4 tiles. One eligible foe within 3.5 tiles is enough at
     65% health or below, or in sudden death. Passing armies the Shaman cannot engage do not count.
@@ -460,7 +458,7 @@ Practice and real wars use these rules from the 26 Nov battle (`ZONE_V1_FROM` in
 
 Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orders.js`).
 
-- **Talents:** every skill-tree value is 25% stronger (`TALENT_X`), and the hero screen shows the stronger values.
+- **Talents:** the 25% agency-pass talent boost is baked directly into the skill-tree values in `js/config/trees.js`, so config values, the admin editor, hero tooltips, and the sim all use the same numbers directly.
 - The [damage and lifesteal](#damage-and-lifesteal) and [item](#other-item-effects) figures above already include the 15% bonus
   to item health, attack, block, speed, lifesteal and thorns (`ITEM_X`). Divine Rapier's 100 bonus damage stays fixed.
 - **Mercenaries arrive 10 seconds in:** hired mercenaries march out of their lord's castle 10 seconds into the battle (`MERC_ARRIVE`),

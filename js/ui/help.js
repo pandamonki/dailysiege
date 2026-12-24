@@ -80,7 +80,7 @@ const HELP = {
     ["Daily twist", "Each day's battlefield modifier is shown below. Tap the ! above the map for the Daily Noticeboard, alliance news and shortcuts."],
   ]],
   rituals: ["Rituals", [
-    ["Ultimate", "Arm it for tonight. After a 10–18 second charge it waits for the right fight. A freeze can delay it. Only a successful cast costs a day of rest."],
+    ["Ultimate", "Fires automatically once learned. After a 10–18 second opening charge it waits for the right fight, then recharges on cooldown so it can trigger multiple times in a battle. A freeze can delay it."],
     ["Weekly ritual", "Choose one army-wide blessing to use once per war week, lasting a single battle."],
   ]],
   seal: ["Seal your orders", "Place your hero, fix formation problems and confirm eligible targets. Reserve soldiers sit out. Use each row’s button to make changes, then Back to review. Rehearse against the last known enemy builds, including loot from battle. Press the seal and wait for confirmation."],

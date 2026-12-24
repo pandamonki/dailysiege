@@ -73,7 +73,7 @@ let ACTIVE_BALANCE_OVERRIDES = {};
       const arr = node.w5 || node.w || node.v || [];
       const nGrp = `tree_${cls}_${bi}`;
       if (node.cd > 0) {
-        add(`TREE.${cls}.${bi}.${ni}.cd`, "heroes", nGrp, `${cName} · ${branchLabel}`, `${node.name} — Cooldown (s)`, 1, 120, 0.5, ...prop(node, "cd"), { cls, bi, ni, nodeName: node.name });
+        add(`TREE.${cls}.${bi}.${ni}.cd`, "heroes", nGrp, `${cName} · ${branchLabel}`, `${node.name} — Cooldown (s)`, 1, 240, 0.5, ...prop(node, "cd"), { cls, bi, ni, nodeName: node.name });
       }
       arr.forEach((vals, vi) => {
         if (!Array.isArray(vals)) return;

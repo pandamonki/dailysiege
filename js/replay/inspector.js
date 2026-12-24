@@ -70,9 +70,15 @@ function cdState(id, key, time) { // { ready, left, max, used } for a skill or i
   // Freeze ticks can delay the opening cooldown. Only use changes the replay has reached.
   if (m.ultReadyAt != null && (key === "ult" || /^[012]\.5$/.test(key))) {
     if (!m.ultArm) return { ultStatus: "Unarmed" };
-    const at = R.ultTimes?.[m.pid], left = (c ? c.r : m.ultReadyAt) - time;
-    if (at != null && at <= time) return { used: true, ultStatus: "Used at " + ultimateTimeLabel(at) };
-    if (left > 0) return { left, max: m.ultReadyAt, ultStatus: "Charging · " + Math.ceil(left) + "s" };
+    if (c && c.r >= 1e8) {
+      const at = R.ultTimes?.[m.pid];
+      return { used: true, ultStatus: at != null ? "Used at " + ultimateTimeLabel(at) : "Used" };
+    }
+    const left = (c ? c.r : m.ultReadyAt) - time;
+    if (left > 0) {
+      const max = c ? Math.max(0.1, c.r - c.t) : m.ultReadyAt;
+      return { left, max, ultStatus: (c && c.r > m.ultReadyAt + 5 ? "Recharging · " : "Charging · ") + Math.ceil(left) + "s" };
+    }
     return { ready: true, ultStatus: "Waiting for combat" };
   }
   if (!c) return { ready: true };
