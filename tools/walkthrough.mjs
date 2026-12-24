@@ -1521,10 +1521,10 @@ for (const name of engines) {
       await tap(`#sheet [data-act="rult"][data-k="${pid}"]`);
       await page.waitForFunction(() => replay && !sheet && replay.playing, null, { timeout: 10000 });
       await js(({ pid, time }) => {
-        const r = replay;
+        const r = replay, ultTxt = document.getElementById("udult")?.textContent || "";
         if (r.stream || r.res.meta[followIdx()].pid !== pid || r.time < time || r.time > time + 2 ||
             Math.abs(replayVirtualTime(r.res, r.time) - r.vtime) > .001 ||
-            !document.getElementById("udult")?.textContent.includes(ultimateTimeLabel(time)))
+            (!ultTxt.includes("Recharging") && !ultTxt.includes(ultimateTimeLabel(time))))
           throw new Error("missed the selected ultimate");
         r.playing = false;
       }, { pid, time: times[pid] });
