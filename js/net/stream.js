@@ -1,9 +1,21 @@
 // During a friends battle the server clock owns the screen. The server publishes
 // one window for every viewer, including those joining during Day 7's next lobby.
-let streamAlarm = null;
+let streamAlarm = null, streamDismissed = null;
 const STREAM_WAIT_MS = 10 * 60000; // two scheduled sweeps, matching functions/lib/clock.js
+const STREAM_VIEWER_TTL_MS = 90000;
+const STREAM_HEARTBEAT_MS = 30000;
 // Use the server time measured on connection, including on phones whose clock is ahead.
 function streamNow() { return LIVE.db?.serverNow?.() ?? Date.now(); }
+function isStreamDismissed(win) {
+  return !!(streamDismissed && win && streamDismissed.db === LIVE.db && streamDismissed.uid === LIVE.uid &&
+    streamDismissed.war === win.war && streamDismissed.day === win.day);
+}
+function liveStreamAvailable() {
+  const now = streamNow(), cfg = WAR_VIEW ? WAR_VIEW.cfg : LIVE.config;
+  if (!LIVE.db?.serverBattles || !LIVE.uid || !cfg || (gameMode === "practice" && PRACTICE_PICKED)) return null;
+  const win = battleWindow(cfg, now);
+  return win && win.startsAt && now < win.endsAt && isStreamDismissed(win) ? win : null;
+}
 function battleWindow(cfg, now) {
   const stream = cfg?.battleStream, war = cfg?.war || 1;
   if (stream && (stream.war === war || stream.war === war - 1) && now < stream.endsAt) return stream;
@@ -16,11 +28,87 @@ function battleWindow(cfg, now) {
   return null;
 }
 
+function startStreamViewerWatch(s) {
+  if (!s.war || !s.day || s.unsubViewers || !LIVE.db?.watchStreamViewers) return;
+  s.unsubViewers = LIVE.db.watchStreamViewers(s.war, s.day, list => {
+    if (LIVE.stream !== s) return;
+    s.viewers = list;
+    updateStreamViewers(s);
+  });
+}
+
+function startStreamPresence(s) {
+  if (!s.war || !s.day || s.presenceActive || !LIVE.db?.setStreamViewer) return;
+  s.presenceActive = true;
+  LIVE.db.setStreamViewer(s.war, s.day);
+  s.heartbeat = setInterval(() => {
+    if (LIVE.stream !== s) return;
+    LIVE.db?.setStreamViewer?.(s.war, s.day);
+    updateStreamViewers(s);
+  }, STREAM_HEARTBEAT_MS);
+  s.onPageHide = () => { s.db?.clearStreamViewer?.(); };
+  window.addEventListener("pagehide", s.onPageHide);
+}
+
+function stopStreamPresence(s) {
+  clearInterval(s.heartbeat);
+  s.heartbeat = null;
+  if (s.onPageHide) {
+    window.removeEventListener("pagehide", s.onPageHide);
+    s.onPageHide = null;
+  }
+  if (s.unsubViewers) {
+    try { s.unsubViewers(); } catch (_) {}
+    s.unsubViewers = null;
+  }
+  if (s.presenceActive) {
+    s.presenceActive = false;
+    s.db?.clearStreamViewer?.();
+  }
+}
+
+function activeViewerCounts(s) {
+  const now = streamNow();
+  const myUid = (typeof window !== "undefined" && window.DS?.user?.uid) || s.uid;
+  const active = (s.viewers || []).filter(v => !v.at || now - v.at <= STREAM_VIEWER_TTL_MS);
+  const others = active.filter(v => v.uid !== myUid).length;
+  return { total: active.length, others };
+}
+
+function viewerLabel(s, inPlayer) {
+  if (!Array.isArray(s.viewers)) return "";
+  const { total, others } = activeViewerCounts(s);
+  if (inPlayer) {
+    if (others === 0) return "Just you";
+    return others === 1 ? "1 other viewing" : `${others} others viewing`;
+  }
+  if (total === 0) return "No one else viewing yet";
+  return total === 1 ? "1 lord viewing now" : `${total} lords viewing now`;
+}
+
+function updateStreamViewers(s) {
+  if (LIVE.stream !== s) return;
+  if (replay?.stream && s.ready) {
+    const status = document.getElementById("stream-status");
+    const v = viewerLabel(s, true);
+    const text = "Day " + s.ready.battle.day + (v ? " · " + v : "");
+    if (status && status.textContent !== text) status.textContent = text;
+  } else if (s.prompt) {
+    const el = document.getElementById("stream-viewers-menu");
+    if (el) {
+      const v = viewerLabel(s, false);
+      el.textContent = v;
+      el.hidden = !v;
+    }
+  }
+}
+
 function clearBattleStream() {
   clearTimeout(streamAlarm);
   const s = LIVE.stream;
   if (!s) return;
   clearTimeout(s.retry);
+  stopStreamPresence(s);
   LIVE.stream = null;
   replay = sheet = reportBack = camTarget = null;
   mode = "plan";
@@ -34,7 +122,38 @@ function clearBattleStream() {
   status.hidden = true;
   status.replaceChildren();
   document.getElementById("ctrack").hidden = true;
+  document.getElementById("ud").hidden = true;
+  document.getElementById("udtip").hidden = true;
   if (s.map) restoreMap(s.map);
+}
+
+function leaveBattleStream(s, { openReport = false } = {}) {
+  if (LIVE.stream !== s) return;
+  const { day, war, endsAt } = s;
+  const connected = LIVE.db?.serverBattles && LIVE.uid && LIVE.config;
+  if (endsAt && streamNow() < endsAt) {
+    streamDismissed = { db: LIVE.db, uid: LIVE.uid, war, day };
+  }
+  clearBattleStream();
+  if (connected && !LIVE.players[LIVE.uid]) {
+    gameMode = "practice"; enterPractice();
+    sheet = { type: "game" };
+    render();
+    return;
+  }
+  if (connected) {
+    if (LIVE.prevWar?.war === war) {
+      try { localStorage.setItem(WAREND_SEEN() + ".r", "1"); } catch (_) {}
+      if (openReport) { openWarEnd(); return; }
+    } else if (LIVE.battles[day] && LIVE.players[LIVE.uid]) {
+      try { localStorage.setItem(seenKey(), day); } catch (_) {}
+      if (openReport) {
+        reportBack = day;
+        sheet = { type: "report", id: day };
+      }
+    }
+  }
+  liveChanged();
 }
 
 function enterBattleStream(windowInfo, joining) {
@@ -47,7 +166,7 @@ function enterBattleStream(windowInfo, joining) {
     if (LIVE_S) S = LIVE_S;
   }
   const choose = !!windowInfo.startsAt && (joining || !LIVE.stateLoaded || sheet?.type === "title");
-  const s = LIVE.stream = { ...windowInfo, db: LIVE.db, uid: LIVE.uid, choose };
+  const s = LIVE.stream = { ...windowInfo, db: LIVE.db, uid: LIVE.uid, choose, viewers: null };
   clearTimeout(PREP_TIMER);
   clearTimeout(saveTimer); saveTimer = null;
   yieldToReport();
@@ -59,19 +178,21 @@ function enterBattleStream(windowInfo, joining) {
   document.activeElement?.blur();
   document.querySelectorAll("#intro, #heropick, #wiz, #wizring, .rapfx, .tvfx, .victory, .tbrand, .standfx, .crowning, .prepnote").forEach(el => el.remove());
   document.getElementById("toast").hidden = true;
+  document.getElementById("ud").hidden = true;
   document.getElementById("udtip").hidden = true;
   document.getElementById("rbar").replaceChildren();
   document.getElementById("ctrack").hidden = true;
   document.body.classList.remove("inreel", "inreplay");
   document.body.classList.add("battle-stream");
   s.mapLabel = cvs.getAttribute("aria-label");
-  cvs.setAttribute("aria-label", "Live battlefield. Drag to pan, pinch or use the buttons to zoom.");
+  cvs.setAttribute("aria-label", "Live battlefield. Drag to pan, pinch or use the buttons to zoom. Tap any unit or castle for details.");
   const home = document.querySelector('.zoom [data-act="zhome"]');
   s.homeLabel = home.getAttribute("aria-label"); s.homeTitle = home.title;
   home.setAttribute("aria-label", "Follow my hero"); home.title = "Follow my hero";
   const status = document.getElementById("stream-status");
   status.hidden = false;
   status.textContent = "Preparing the battle…";
+  startStreamViewerWatch(s);
   return s;
 }
 
@@ -102,6 +223,7 @@ function syncBattleStream(joining = false) {
   const now = streamNow(), cfg = WAR_VIEW ? WAR_VIEW.cfg : LIVE.config;
   const connected = LIVE.db?.serverBattles && LIVE.uid && cfg && !(gameMode === "practice" && PRACTICE_PICKED);
   const next = connected && battleWindow(cfg, now);
+  if (joining) streamDismissed = null;
   let s = LIVE.stream;
   if (s && (s.db !== LIVE.db || s.uid !== LIVE.uid || s.day !== next?.day || s.war !== next?.war)) {
     const watched = replay?.stream && now >= s.endsAt && s.db === LIVE.db && s.uid === LIVE.uid;
@@ -128,10 +250,11 @@ function syncBattleStream(joining = false) {
     }
     s = null;
   }
-  if (!next) return false;
+  if (!next) { streamDismissed = null; return false; }
   const wakeAt = next.lock || (now < next.startsAt ? next.startsAt : next.endsAt);
   streamAlarm = setTimeout(liveChanged, Math.min(2147483647, wakeAt - now));
   if (next.lock) return false;
+  if (!s && isStreamDismissed(next)) return false;
   if (!s) s = enterBattleStream(next, joining);
   // Result snapshot, game clock and next-war lobby can arrive in any order.
   if (!next.startsAt) return true;
@@ -153,11 +276,15 @@ function offerStreamStart(s) {
     <img src="icons/ui/castle3.webp" alt="">
     <span>Day ${s.ready.battle.day}</span>
     <h2>Battle in progress</h2>
+    <p class="stream-viewers" id="stream-viewers-menu" hidden></p>
     <button class="btn wax" id="stream-live">Watch live</button>
-    <button class="btn wood" id="stream-beginning">Watch from beginning</button>
+    <button class="btn wood" id="stream-beginning">Watch replay</button>
+    <button class="btn" id="stream-skip">Skip to scoreboard</button>
   </div>`;
   el.querySelector("#stream-live").onclick = () => playStream(s, true);
   el.querySelector("#stream-beginning").onclick = () => playStream(s, false);
+  el.querySelector("#stream-skip").onclick = () => leaveBattleStream(s, { openReport: true });
+  updateStreamViewers(s);
 }
 
 function playStream(s, live) {
@@ -169,9 +296,11 @@ function playStream(s, live) {
   mode = "replay";
   document.body.classList.add("inreplay");
   document.getElementById("stream-status").textContent = "Day " + battle.day;
+  startStreamPresence(s);
+  updateStreamViewers(s);
   buildStreamControls(s);
   layoutFor(s.day, battle);
-  resize(); autoCam(); MUSIC.sync();
+  resize(); autoCam(); updateInspector(); MUSIC.sync();
 }
 
 function streamLimit(s) {
@@ -203,6 +332,7 @@ function buildStreamControls(s) {
       <button class="rbtn" id="stream-speed" aria-label="Playback speed">1×</button>
       <button class="rbtn rauto" data-act="rauto" id="rauto" aria-label="Auto camera">Auto</button>
       <button class="rbtn" id="stream-jump">Live</button>
+      <button class="rbtn leave" id="stream-leave">Leave</button>
     </div>`;
   const control = id => bar.querySelector("#stream-" + id);
   const seek = t => {
@@ -210,6 +340,7 @@ function buildStreamControls(s) {
     replay.time = replayTimelineAt(replay.res, replay.vtime).simT;
     replay.camMode = null; replay.fi = null;
     updateStreamControls(s);
+    updateInspector();
   };
   s.seek = control("seek");
   s.seek.oninput = () => seek(s.seek.valueAsNumber);
@@ -224,6 +355,7 @@ function buildStreamControls(s) {
     if (s.ended) { s.leave = true; liveChanged(); return; }
     replay.playing = true; seek(Infinity);
   };
+  control("leave").onclick = () => leaveBattleStream(s, { openReport: false });
   updateStreamControls(s);
 }
 

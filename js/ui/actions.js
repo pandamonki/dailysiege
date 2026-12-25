@@ -107,6 +107,7 @@ const A = {
   unselect: () => { if (replay) { replay.sel = null; replay.tip = null; } },
   dtip: v => { if (replay) replay.tip = replay.tip === v ? null : v; },
   rexit: () => leaveBattle(),
+  rejoinstream: () => { if (typeof syncBattleStream === "function") syncBattleStream(true); },
   gear: k => { const nx = GEAR[k][S.gear[k]]; if (nx && avail() >= nx.cost && ctNow() >= UPGRADE_NEEDS[k][S.gear[k]]) { S.gold -= nx.cost; S.gear[k]++; toast(`${nx.name} forged.`); } },
   defend: k => { const nx = DEFENCES[k][S.defences[k]]; if (nx && avail() >= nx.cost && ctNow() >= UPGRADE_NEEDS[k][S.defences[k]]) { S.gold -= nx.cost; S.defences[k]++; toast(`${nx.name} built.`); } },
   zin: () => { if (replay && replay.auto) { autoZoomBy(AUTO_ZOOM_STEP); return; } camTarget = null; const { top, bottom } = hudInsets(); zoomAt(vw / 2, top + Math.max(180, vh - top - bottom) / 2, cam.z * 1.35); },
@@ -679,9 +680,17 @@ function selectPlan() { const el = document.getElementById("plan"); if (!el) ret
 
 document.addEventListener("click", e => {
   if (LIVE.stream) {
-    // Playback handles its own clicks. Only the map camera can use ordinary actions.
-    const b = e.target.closest(".zoom button, #rauto");
-    if (replay?.stream && b && !b.disabled && ["zin", "zout", "zall", "zhome", "rauto"].includes(b.dataset.act)) A[b.dataset.act]();
+    // Playback handles its own bar clicks. Map camera and unit inspector buttons use ordinary actions.
+    if (replay?.stream) {
+      const b = e.target.closest(".zoom button, #rauto, #ud [data-act]");
+      if (b && !b.disabled && ["zin", "zout", "zall", "zhome", "rauto", "dtip", "rfollow"].includes(b.dataset.act)) {
+        A[b.dataset.act](b.dataset.v, b.dataset.k);
+        updateInspector();
+      } else if (replay.tip && !e.target.closest("#ud, #udtip")) {
+        replay.tip = null;
+        updateInspector();
+      }
+    }
     return;
   }
   if (TWIST_POP && !e.target.closest("#twistbtn")) { TWIST_POP = false; renderHint(); }

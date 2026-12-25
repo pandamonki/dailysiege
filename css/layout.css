@@ -819,14 +819,15 @@ body.inreplay .reset-plan-btn { display: none !important; }
   pointer-events: none;
 }
 
-/* The live fight has its own playback bar. All other war surfaces stay hidden. */
-body.battle-stream > :not(main, #stream-status),
+/* The live fight has its own playback bar and unit inspector. All other war surfaces stay hidden. */
+body.battle-stream > :not(main, #stream-status, #ud, #udtip),
 body.battle-stream main > :not(.field, #rbar),
 body.battle-stream .field > :not(.frame),
 body.battle-stream .frame > :not(#map, #ctrack, .zoom),
-body.battle-stream:not(.inreplay) main { display: none !important; }
+body.battle-stream:not(.inreplay) main,
+body.battle-stream:not(.inreplay) #ud,
+body.battle-stream:not(.inreplay) #udtip { display: none !important; }
 body.battle-stream.inreplay main.wrap {
-  bottom: env(safe-area-inset-bottom, 0px);
   max-width: none;
 }
 body.battle-stream.inreplay .zoom {
@@ -861,25 +862,31 @@ body.battle-stream.inreplay .zoom {
   filter: drop-shadow(0 4px 8px #0009);
 }
 .stream-choice span { font-size: 14px; letter-spacing: 2px; color: var(--gold-hi); }
-.stream-choice h2 { font: 600 24px/1.15 Cinzel, Georgia, serif; margin: 0 0 12px; color: #ffefcf; }
+.stream-choice h2 { font: 600 24px/1.15 Cinzel, Georgia, serif; margin: 0 0 4px; color: #ffefcf; }
+.stream-viewers {
+  margin: 0 0 6px;
+  font: 600 13px var(--f-body);
+  letter-spacing: .04em;
+  color: #e4cfa0;
+}
 .stream-choice .btn { min-height: 48px; font-size: clamp(14px, 4.3vw, 17px); white-space: normal; }
 #stream-beginning { border-image-source: url("../icons/ui/wc3/btn_wood.webp"); }
 body.battle-stream #rbar {
   border-top: 1px solid var(--gold-dark);
   padding-block: 5px 9px;
 }
-.battle-stream #rbar > * { width: min(100%, 520px); margin-inline: auto; }
+.battle-stream #rbar > * { width: min(100%, 560px); margin-inline: auto; }
 .battle-stream #rbar .rtime { min-width: 40px; text-align: center; font-size: 14px; }
 .battle-stream #stream-seek { height: 28px; }
 .stream-buttons {
   display: grid;
-  grid-template-columns: 1fr .85fr 1fr .85fr 1.45fr 1.4fr;
+  grid-template-columns: .9fr .8fr .9fr .8fr 1.35fr 1.3fr 1.15fr;
   gap: 4px;
 }
-.stream-buttons .rbtn { height: 42px; padding: 0 3px; font-size: 15px; }
-.stream-buttons .rauto { font-size: 13px; }
-@media (max-width: 355px) {
-  .stream-buttons .rbtn { font-size: 13px; }
+.stream-buttons .rbtn { height: 42px; padding: 0 3px; font-size: 14px; }
+.stream-buttons .rauto { font-size: 12.5px; }
+@media (max-width: 390px) {
+  .stream-buttons .rbtn { font-size: 12.5px; }
   .stream-buttons .rauto { font-size: 11px; }
 }
 .stream-buttons .rbtn:disabled { opacity: .55; }

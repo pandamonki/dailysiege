@@ -41,14 +41,19 @@ engine the server used, so later balance changes need no date gates.
   The server fights the battle and everyone in the group can watch it live.
 - **Live battle.** At the scheduled lock the battlefield replaces every open war screen. Players already
   connected see a waiting screen while the server prepares the battle, then watch live. Join during a fight
-  and choose **Watch live** or **Watch from beginning** before you see the battlefield.
+  and choose **Watch live**, **Watch replay**, or **Skip to scoreboard** before you see the battlefield.
+  Both the choice screen and the live player show how many other lords are viewing.
+- Tap any hero, soldier, wall, totem, or castle during the live battle to inspect its live health, stats,
+  skills, cooldowns, and items in the unit details panel underneath (future ultimate cast times stay hidden).
+  Tap **Leave** at any point to exit the live player and return to the game (with a **Watch live** shortcut
+  to rejoin while the battle is still airing).
 - The camera starts on auto. Drag the battlefield to pan, pinch or scroll to zoom, or use the + and −
   buttons. The corner icon shows the whole map. Home returns to your hero. The camera button switches
   between following your hero and watching your keep. These controls also work while paused.
 - Pause, jump ten seconds either way, drag the time bar or
   play at 1×, 2× or 4×. You can only watch up to the current moment on the shared battle clock. Catching up
   returns you to 1×. **Go live** takes you straight there. Betrayal slow motion runs on the shared clock.
-  Menus, orders and other war actions stay closed until the shared battle ends.
+  Orders and war edits stay locked on the server until the shared battle ends.
 - Live viewers then see the report. If you paused or fell behind, keep watching at your own pace or choose
   **Results**. The full replay and highlights remain available. Practice games keep their usual controls.
 - If the server misses two scheduled checks (ten minutes), the waiting screen clears for recovery.

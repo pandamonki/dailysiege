@@ -114,6 +114,7 @@ function renderHint() {
   renderCamp();
   const h = document.getElementById("hint");
   if (isLive() && LIVE.readOnly) h.innerHTML = "Read-only view of this war.";
+  else if (typeof liveStreamAvailable === "function" && liveStreamAvailable()) h.innerHTML = `Battle in progress. <button data-act="rejoinstream">Watch live</button>`;
   else if (skippedNote()) h.innerHTML = skippedNote();
   else if (battlePending()) h.innerHTML = `The battle is being fought… results arrive within a few minutes.${window.DS && DS.isHost() ? ` <button data-act="dsresolve">Battle status</button>` : ""}`;
   else if (S.locked && autoStartOn()) h.textContent = autoStartNote(LIVE.config);

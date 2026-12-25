@@ -2,7 +2,7 @@
 import { test, before, after, beforeEach } from "node:test";
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, getDocs, collection, query, where, writeBatch, Timestamp } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, getDocs, collection, query, where, writeBatch, Timestamp, serverTimestamp } from "firebase/firestore";
 
 let env;
 const G = "game1", CODE = "invite-code-1", HOST = "host", A = "alice", B = "bob", OUT = "mallory";
@@ -455,4 +455,22 @@ test("only the inviter and their chosen ally can read a private backing invitati
   }
   for (const u of [HOST, OUT]) await assertFails(getDoc(doc(db(u), path)));
   await assertFails(setDoc(doc(db(A), path + "2"), { ...invite, status: "accepted" }));
+});
+
+test("streamViewers allows members to publish and read own live viewer presence during an active battle stream", async () => {
+  await setClock({ battleStream: { day: "2026-11-11", war: 1, startsAt: Timestamp.fromMillis(now() - 5000), endsAt: Timestamp.fromMillis(now() + 60000) } });
+  const aRef = doc(db(A), "games", G, "streamViewers", A);
+  const bRef = doc(db(A), "games", G, "streamViewers", B);
+  await assertSucceeds(setDoc(aRef, { war: 1, day: "2026-11-11", at: serverTimestamp() }));
+  await assertSucceeds(getDocs(collection(db(B), "games", G, "streamViewers")));
+  // Cannot forge another user's presence, invalid timestamps, or extra fields
+  await assertFails(setDoc(bRef, { war: 1, day: "2026-11-11", at: serverTimestamp() }));
+  await assertFails(setDoc(aRef, { war: 1, day: "2026-11-11", at: Timestamp.fromMillis(now() + hour) }));
+  await assertFails(setDoc(aRef, { war: 1, day: "2026-11-11", at: serverTimestamp(), extra: true }));
+  // Non-members cannot read or write
+  await assertFails(getDocs(collection(db(OUT), "games", G, "streamViewers")));
+  await assertFails(setDoc(doc(db(OUT), "games", G, "streamViewers", OUT), { war: 1, day: "2026-11-11", at: serverTimestamp() }));
+  // Own presence can be deleted, not another's
+  await assertFails(deleteDoc(doc(db(B), "games", G, "streamViewers", A)));
+  await assertSucceeds(deleteDoc(aRef));
 });
