@@ -1369,3 +1369,57 @@ test("hero skill values match descriptions 1-to-1 with no hidden talent multipli
   assert.match(r.gsDescBefore, /for 37\.5 \+ attack/, "Ground Slam R1 description should match config value directly");
   assert.match(r.gsDescAfter, /for 50 \+ attack/, "Overriding Ground Slam R1 to 50 should show 50 directly in description");
 });
+
+test("live balance sync: DS.init subscribes to config/balance via fs and applies overrides to itemCost immediately", async () => {
+  const src = fs.readFileSync(path.join(ROOT, "js", "net", "backend-firebase.js"), "utf8");
+  assert.doesNotMatch(src, /\bdb\.collection\(/, "backend-firebase.js must use fs.collection(), never undefined db.collection()");
+  assert.match(src, /fs\.collection\("config"\)\.doc\("balance"\)\.onSnapshot\(/, "watchBalance must subscribe to config/balance via fs");
+  const { run } = loadClientHarness([]);
+  const result = await run(`(async () => {
+    let balCb = null, renders = 0;
+    globalThis.render = () => { renders++; };
+    globalThis.window = globalThis;
+    globalThis.location = { hostname: "daily-siege.firebaseapp.com", pathname: "/", search: "", hash: "", href: "https://daily-siege.firebaseapp.com/", replace() {} };
+    globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+    globalThis.navigator = {};
+    globalThis.document.head = { appendChild(el) { if (el.onload) el.onload(); } };
+    globalThis.document.createElement = () => ({});
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ projectId: "daily-siege", authDomain: "daily-siege.firebaseapp.com", apiKey: "test" }) });
+    globalThis.setInterval = () => 1;
+    globalThis.setTimeout = () => 1;
+    globalThis.firebase = {
+      initializeApp() {},
+      auth: () => ({
+        isSignInWithEmailLink: () => false,
+        getRedirectResult: async () => null,
+        onAuthStateChanged(cb) { cb(null); },
+      }),
+      firestore: () => ({
+        collection(col) {
+          return {
+            doc(id) {
+              return {
+                onSnapshot(cb) {
+                  if (col === "config" && id === "balance") balCb = cb;
+                  return () => {};
+                },
+              };
+            },
+          };
+        },
+      }),
+    };
+    ${src}
+    const ok = !!(await window.claude.use("user"));
+    const before = itemCost("rapier");
+    if (balCb) balCb({ exists: true, data: () => ({ overrides: { "ITEMS.rapier.cost": 2800 } }) });
+    const after = itemCost("rapier");
+    applyBalanceOverrides(null);
+    return { ok, subscribed: typeof balCb === "function", before, after, renders };
+  })()`);
+  assert.equal(result.ok, true, "DS.init() should succeed");
+  assert.equal(result.subscribed, true, "DS.init() must subscribe to config/balance automatically");
+  assert.equal(result.before, 1300, "Rapier starts at default 1300g");
+  assert.equal(result.after, 2800, "Live config/balance snapshot must update itemCost immediately");
+  assert.ok(result.renders >= 1, "Receiving live balance overrides must trigger render()");
+});
