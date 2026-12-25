@@ -977,6 +977,26 @@
     } catch (e) {}
   };
 
+  // Live temporary special events config: readable by all clients, writable only via admin Cloud Functions.
+  let evUnsub = null;
+  DS.watchEvents = () => {
+    if (!DS.available || !fs || evUnsub) return;
+    try {
+      evUnsub = fs.collection("config").doc("events").onSnapshot(snap => {
+        const ev = snap.exists && snap.data()?.events;
+        DS.liveEvents = (ev && typeof ev === "object" && !Array.isArray(ev)) ? ev : null;
+        if (typeof applyEventConfig === "function") {
+          applyEventConfig(DS.liveEvents);
+          if (typeof refreshEventVisuals === "function") refreshEventVisuals();
+          if (typeof render === "function") render();
+        }
+      }, err => {
+        evUnsub = null;
+        console.warn("events snapshot", err);
+      });
+    } catch (e) {}
+  };
+
   // Site administrators are independent of a group's host role. Each open
   // Admin screen owns its requests and data, including any revealed contacts.
   DS.isAdmin = () => DS.isFeedbackAdmin();
@@ -987,6 +1007,7 @@
       notifs: "adminListAnnouncements", save: "adminSaveAnnouncement",
       remove: "adminDeleteAnnouncement", push: "adminSendAnnouncementPush",
       balanceGet: "adminGetBalance", balanceSave: "adminSaveBalance",
+      eventsGet: "adminGetEvents", eventsSave: "adminSaveEvents",
     };
     if (!Object.hasOwn(calls, operation)) throw new Error("Unknown admin operation.");
     return callServer(calls[operation], data);
@@ -994,6 +1015,7 @@
   try {
     const startWatchers = () => {
       if (DS.available && DS.watchBalance) DS.watchBalance();
+      if (DS.available && DS.watchEvents) DS.watchEvents();
       if (DS.user && DS.watchAnnouncements) DS.watchAnnouncements();
     };
     startWatchers();

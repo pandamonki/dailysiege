@@ -33,10 +33,21 @@ async function loadBalanceOverrides(db) {
     return null;
   }
 }
-function battleRecord(W, day, now, war, balanceOverrides = null) {
+async function loadEventConfig(db) {
+  try {
+    const snap = await db.collection("config").doc("events").get();
+    const ev = snap.exists && snap.data()?.events;
+    return (ev && typeof ev === "object" && !Array.isArray(ev)) ? ev : null;
+  } catch {
+    return null;
+  }
+}
+function battleRecord(W, day, now, war, balanceOverrides = null, eventConfig = null) {
   engineId ||= currentEngine().id;
   const apply = g().get("applyBalanceOverrides");
   const applied = typeof apply === "function" ? plain(apply(balanceOverrides || null)) : {};
+  const applyEv = g().get("applyEventConfig");
+  if (typeof applyEv === "function") applyEv(eventConfig || null);
   const rec = { ...plain(g().get("fightDay")(W, day, now)), war, engineId };
   if (applied && Object.keys(applied).length && rec.inputs) rec.inputs.balanceOverrides = applied;
   return rec;
@@ -177,8 +188,8 @@ async function resolveDue(db, gameId, { now: fixedTime, maxDays = 8, send = null
     const humans = early && seats.filter(s => !s.bot);
     if (early && !humans.every(({ uid }) => W.players[uid].plans[day]?.sealed === true)) break;
     // a battle needs two lords; with fewer, the day simply passes
-    const balOv = lords >= 2 ? await loadBalanceOverrides(db) : null;
-    const doc = lords >= 2 ? battleRecord(W, day, now, cfg.war || 1, balOv) : null;
+    const [balOv, evCfg] = lords >= 2 ? await Promise.all([loadBalanceOverrides(db), loadEventConfig(db)]) : [null, null];
+    const doc = lords >= 2 ? battleRecord(W, day, now, cfg.war || 1, balOv, evCfg) : null;
     const next = addDays(day, 1), after = addDays(day, 2);
     const saved = doc ? await battleSaved(gameRef, day, cfg.war || 1) : false;
     const claimed = await db.runTransaction(async tx => {

@@ -6,6 +6,7 @@
     "js/config/orders.js",
     "js/config/items.js",
     "js/config/balance.js",
+    "js/config/events.js",
     "js/config/spells.js",
     "js/config/trees.js",
     "js/config/seats.js",

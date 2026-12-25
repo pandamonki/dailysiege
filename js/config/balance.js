@@ -13,8 +13,16 @@ const FESTIVE_HATS = true; // seasonal Christmas hats overlay on all hero sprite
 const FESTIVE_MAP = true;  // seasonal Christmas snowy map and festive trees visual
 const SANTA_BOSS = true;   // neutral Santa boss guarding the central hill
 const SANTA_EVENT_FROM = "2026-12-19"; // activates in the planning phase after the 18 Dec battle
-const santaFor = d => SANTA_BOSS && String(d) >= SANTA_EVENT_FROM;
-const santaNow = () => { try { if (typeof isLive === "function" && isLive() && typeof liveClock === "function") return santaFor(liveClock().planDay); } catch (e) {} return SANTA_BOSS; };
+const currentEventDay = () => {
+  try {
+    if (typeof isLive === "function" && isLive() && typeof liveClock === "function") return liveClock().planDay;
+    if (typeof localDateKey === "function") return localDateKey();
+  } catch (e) {}
+  return "";
+};
+const santaFor = d => SANTA_BOSS && (typeof anyEventFeatureActive === "function" ? anyEventFeatureActive("santaBoss", d) : String(d) >= SANTA_EVENT_FROM);
+const santaNow = () => santaFor(currentEventDay());
+const festiveHatsNow = () => FESTIVE_HATS && (typeof anyEventFeatureActive === "function" ? anyEventFeatureActive("festiveHats", currentEventDay()) : santaNow());
 const DAY_MS = 864e5;
 let SUPPLY_V2_FROM = "2026-11-16"; const supplyV2For = d => String(d) >= SUPPLY_V2_FROM;
 const FIELD_MAX = 6, WAVE_UNLOCK_COSTS = [60, 100, 150];

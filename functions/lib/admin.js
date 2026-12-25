@@ -465,4 +465,34 @@ async function saveBalanceConfig(db, payload, actor) {
   });
 }
 
-module.exports = { isAdminAuth, listAllWars, getWarDetail, checkWarAction, listAnnouncements, saveAnnouncement, deleteAnnouncement, sendAnnouncementPush, publishDueAnnouncements, getBalanceConfig, saveBalanceConfig };
+async function getEventsConfig(db) {
+  const snap = await db.collection("config").doc("events").get();
+  const d = snap.exists ? snap.data() : {};
+  const raw = (d && typeof d.events === "object" && !Array.isArray(d.events)) ? d.events : null;
+  const events = balVm().get("normalizeEventConfig")(raw);
+  return {
+    events,
+    version: (d && d.version) || 0,
+    updatedAt: msOf(d && d.updatedAt),
+    updatedBy: (d && d.updatedBy) || "",
+  };
+}
+
+async function saveEventsConfig(db, payload, actor) {
+  const raw = (payload && payload.events && typeof payload.events === "object" && !Array.isArray(payload.events)) ? payload.events : {};
+  const { clean, errors } = balVm().get("validateEventConfig")(raw);
+  if (errors.length) throw fail(errors.slice(0, 3).join("; "));
+  const ref = db.collection("config").doc("events");
+  return db.runTransaction(async tx => {
+    const snap = await tx.get(ref), current = snap.exists ? snap.data() : { version: 0 };
+    if (payload && payload.version != null && Number(payload.version) !== (current.version || 0)) {
+      throw fail("Someone else updated special events. Refresh and try again.");
+    }
+    const now = Date.now(), version = (current.version || 0) + 1;
+    const doc = { events: clean, version, updatedAt: now, updatedBy: String(actor || "") };
+    tx.set(ref, doc);
+    return doc;
+  });
+}
+
+module.exports = { isAdminAuth, listAllWars, getWarDetail, checkWarAction, listAnnouncements, saveAnnouncement, deleteAnnouncement, sendAnnouncementPush, publishDueAnnouncements, getBalanceConfig, saveBalanceConfig, getEventsConfig, saveEventsConfig };

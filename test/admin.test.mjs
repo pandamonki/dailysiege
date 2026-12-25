@@ -218,3 +218,86 @@ test("admin editor review preserves the chosen time and only submits the reviewe
   assert.equal(requests[0].data.publishAt, new Date(when).getTime());
   assert.equal(requests[0].data.pushBody, "Unreviewed");
 });
+
+test("special events config toggles Christmas, schedules date windows, and supports custom events", async () => {
+  const { loadSim } = await import("../tools/load-sim.mjs");
+  const sim = loadSim({ strict: true });
+
+  // Defaults match existing Christmas behaviour from 2026-12-19 onward
+  assert.equal(sim.run(`santaFor("2026-12-18")`), false);
+  assert.equal(sim.run(`santaFor("2026-12-19")`), true);
+  assert.equal(sim.run(`anyEventFeatureActive("festiveMap", "2026-12-25")`), true);
+  assert.equal(sim.run(`anyEventFeatureActive("festiveHats", "2026-12-25")`), true);
+  assert.equal(sim.run(`isEventActive("new_year", "2027-01-01")`), false);
+  assert.equal(sim.run(`isEventActive("easter", "2027-03-28")`), false);
+
+  // Disabling Christmas turns off Santa, snowy map, and festive hats immediately
+  sim.run(`applyEventConfig({ christmas: { enabled: false, startDate: "2026-12-19", endDate: "" } })`);
+  assert.equal(sim.run(`santaFor("2026-12-25")`), false);
+  assert.equal(sim.run(`anyEventFeatureActive("festiveMap", "2026-12-25")`), false);
+  assert.equal(sim.run(`anyEventFeatureActive("festiveHats", "2026-12-25")`), false);
+  assert.equal(sim.run(`eventStatusOn(ACTIVE_EVENTS.christmas, "2026-12-25")`), "disabled");
+
+  // Scheduling Christmas for next year with start & end dates + sub-feature toggle
+  sim.run(`applyEventConfig({
+    christmas: { enabled: true, startDate: "2027-12-19", endDate: "2027-12-26", features: { santaBoss: false, festiveMap: true, festiveHats: true } },
+    new_year: { enabled: true, startDate: "2026-12-31", endDate: "2027-01-02" },
+    easter: { enabled: true, startDate: "2027-03-26", endDate: "2027-03-29" },
+    winter_july: { name: "Winter in July", summary: "Mid-year snow!", enabled: true, startDate: "2027-07-01", endDate: "2027-07-07", features: { festiveMap: true } }
+  })`);
+  assert.equal(sim.run(`eventStatusOn(ACTIVE_EVENTS.christmas, "2027-12-18")`), "scheduled");
+  assert.equal(sim.run(`eventStatusOn(ACTIVE_EVENTS.christmas, "2027-12-25")`), "active");
+  assert.equal(sim.run(`eventStatusOn(ACTIVE_EVENTS.christmas, "2027-12-27")`), "ended");
+  assert.equal(sim.run(`santaFor("2027-12-25")`), false);
+  assert.equal(sim.run(`anyEventFeatureActive("festiveMap", "2027-12-25")`), true);
+  assert.equal(sim.run(`isEventActive("new_year", "2027-01-01")`), true);
+  assert.equal(sim.run(`isEventActive("new_year", "2027-01-03")`), false);
+  assert.equal(sim.run(`isEventActive("easter", "2027-03-28")`), true);
+  assert.equal(sim.run(`anyEventFeatureActive("festiveMap", "2027-07-03")`), true);
+  assert.equal(sim.run(`anyEventFeatureActive("festiveMap", "2027-07-08")`), false);
+
+  // Validation catches bad dates, reversed ranges, and unnamed custom events
+  assert.ok(sim.run(`validateEventConfig({ christmas: { enabled: true, startDate: "2027-12-26", endDate: "2027-12-19" } }).errors.length > 0`));
+  assert.ok(sim.run(`validateEventConfig({ christmas: { enabled: true, startDate: "2027-02-30", endDate: "" } }).errors.length > 0`));
+  assert.ok(sim.run(`validateEventConfig({ custom_1: { name: "   ", enabled: true, startDate: "", endDate: "" } }).errors.length > 0`));
+  assert.ok(sim.run(`validateEventConfig({ "BAD ID!": { name: "Oops", enabled: true } }).errors.length > 0`));
+});
+
+test("server getEventsConfig and saveEventsConfig enforce validation and optimistic versioning", async () => {
+  const { getEventsConfig, saveEventsConfig } = await import("../functions/lib/admin.js");
+  const store = new Map();
+  const db = {
+    collection: col => ({
+      doc: id => {
+        const key = `${col}/${id}`;
+        return {
+          key,
+          get: async () => ({ exists: store.has(key), data: () => store.get(key) }),
+        };
+      },
+    }),
+    runTransaction: async fn => fn({
+      get: async ref => ({ exists: store.has(ref.key), data: () => store.get(ref.key) }),
+      set: (ref, doc) => { store.set(ref.key, structuredClone(doc)); },
+    }),
+  };
+
+  const initial = await getEventsConfig(db);
+  assert.equal(initial.version, 0);
+  assert.equal(initial.events.christmas.enabled, true);
+
+  const saved = await saveEventsConfig(db, {
+    version: 0,
+    events: {
+      christmas: { enabled: false, startDate: "2026-12-19", endDate: "2026-12-26", features: { santaBoss: true, festiveMap: true, festiveHats: true } },
+      easter: { enabled: true, startDate: "2027-03-26", endDate: "2027-03-29" },
+    },
+  }, "admin@example.com");
+  assert.equal(saved.version, 1);
+  assert.equal(saved.events.christmas.enabled, false);
+  assert.equal(saved.events.easter.enabled, true);
+  assert.equal(saved.updatedBy, "admin@example.com");
+
+  // Stale version fails
+  await assert.rejects(() => saveEventsConfig(db, { version: 0, events: {} }, "admin@example.com"), /Refresh and try again/);
+});
