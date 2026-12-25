@@ -274,7 +274,7 @@ test("auto-start is off by default and can start another battle as soon as the s
   assert.deepEqual(await checkEarly(g), [{ day, fought: true, lords: 2 }]);
   const cfg = (await g.get()).data();
   assert.equal(cfg.planDay, tomorrow);
-  assert.equal(cfg.nextLockAt.toMillis(), lock + 864e5, "the next scheduled lock stays in place");
+  assert.equal(cfg.nextLockAt.toMillis(), lock, "early auto-advance pulls the next deadline to the next daily slot");
   const end = await assertStream(g, now);
   await seal(g, "host1", tomorrow);
   assert.deepEqual(await checkEarly(g, { now: end - 1, day: tomorrow }), [], "another seal cannot cut off a stream");
