@@ -2,7 +2,14 @@
 
 // ----- map input: tap, drag to pan, pinch or wheel to zoom -----
 function tapAt(clientX, clientY) {
-  if (LIVE.stream) return; // Stream gestures move the camera, never select a unit or open an inspector.
+  if (LIVE.stream) {
+    if (replay?.stream) {
+      const rc = cvs.getBoundingClientRect();
+      const wx = cam.x + (clientX - rc.left) / cam.z, wy = cam.y + (clientY - rc.top) / cam.z;
+      pickInReplay(wx / ts, wy / ts);
+    }
+    return;
+  }
   const rc = cvs.getBoundingClientRect();
   const wx = cam.x + (clientX - rc.left) / cam.z, wy = cam.y + (clientY - rc.top) / cam.z;
   if (mode === "replay") { pickInReplay(wx / ts, wy / ts); return; }

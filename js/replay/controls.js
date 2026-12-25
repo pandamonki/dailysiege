@@ -107,7 +107,7 @@ function updateReplayCameraButton() {
 }
 function updateReplayUI() {
   updateReplayCameraButton();
-  if (replay?.stream) return;
+  if (replay?.stream) { updateInspector(); return; }
   updateCastleTrack();
   updateReplayGold();
   if (!replay) return;

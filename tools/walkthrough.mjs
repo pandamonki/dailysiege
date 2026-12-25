@@ -1555,7 +1555,10 @@ for (const name of engines) {
         [uid, { nick: uid, fromWeek: day, joinedAt: i + 1, bot: i > 0, state: { week: day, cls: "warrior" } }]));
       const config = { war: 1, clockWar: 1, startDate: day, planDay: day, tz: "UTC", lockHour: 20, maxPlayers: 4,
         roster: { war: 1, week: day, ordered: true, uids: Object.keys(players) } };
-      Object.assign(LIVE, { db: { ...sandboxDb({}).db, serverBattles: true }, uid: "you", config, configLoaded: true,
+      Object.assign(LIVE, { db: { ...sandboxDb({}).db, serverBattles: true,
+        watchStreamViewers: (war, day, cb) => { window.__setViewers = cb; cb([{ uid: "a", at: Date.now() }, { uid: "b", at: Date.now() }]); return () => {}; },
+        setStreamViewer: () => Promise.resolve(), clearStreamViewer: () => Promise.resolve() },
+        uid: "you", config, configLoaded: true,
         players, playersLoaded: true, namesLoaded: true, stateLoaded: false, battles: {} });
       gameMode = "friends";
       players.you.state = { ...freshLiveState(liveClock()), ob: 0 };
@@ -1566,14 +1569,17 @@ for (const name of engines) {
     if (!await page.locator('#sheet [data-v="settings"]').isVisible()) throw new Error("menu unavailable before lock");
     const endsAt = startsAt + Math.round(battle.duration * 1000);
     const checkLocked = async () => {
+      const inStream = await js(() => !!replay?.stream);
       const controls = await page.locator(":is(button,input,select,[data-act]):visible").evaluateAll(els =>
-        els.map(el => el.closest("#rbar") ? el.id : el.closest(".zoom") ? el.dataset.act : el.outerHTML).sort());
-      const expected = await js(() => !!replay?.stream) ? ["rauto", "stream-back", "stream-forward", "stream-jump", "stream-play",
+        els.filter(el => !el.closest("#ud")).map(el => el.closest("#rbar") ? el.id : el.closest(".zoom") ? el.dataset.act : el.outerHTML).sort());
+      const expected = inStream ? ["rauto", "stream-back", "stream-forward", "stream-jump", "stream-leave", "stream-play",
         "stream-seek", "stream-speed", "zall", "zhome", "zin", "zout"] : [];
       if (controls.join() !== expected.join()) throw new Error("unexpected live battle controls: " + controls.join());
       if (!await page.locator("body.battle-stream #stream-status").isVisible() ||
-          await page.locator("#sheet:visible, #commands:visible, #ud:visible, #udtip:visible").count() ||
-          await js(() => !!sheet || mode === "plan" || replay?.sel != null)) throw new Error("planning or inspector available during the live battle");
+          await page.locator("#sheet:visible, #commands:visible").count() ||
+          await js(() => !!sheet || mode === "plan")) throw new Error("planning sheet available during the live battle");
+      if (inStream && !await page.locator("#ud:visible").count()) throw new Error("unit details panel missing during live battle");
+      if (!inStream && await page.locator("#ud:visible, #udtip:visible").count()) throw new Error("unit details visible before playback");
     };
     // The deadline must interrupt the menu even before either server snapshot arrives.
     await page.clock.setFixedTime(lock);
@@ -1594,6 +1600,8 @@ for (const name of engines) {
     await js(doc => { LIVE.battles[LIVE.config.battleStream.day] = doc; liveChanged(); }, battle);
     await at(8);
     await checkLocked();
+    if (!/2 others viewing/.test(await page.innerText("#stream-status")))
+      throw new Error("live viewer count missing from stream status");
     const map = await page.locator("#map").boundingBox();
     if (!map) throw new Error("live battlefield missing");
     const zoom = action => tap('.zoom [data-act="' + action + '"]');
@@ -1613,7 +1621,7 @@ for (const name of engines) {
     await tap("#stream-play");
     await tap("#stream-back");
     await at(3, 13, false);
-    // Camera gestures should work on a paused frame without changing playback or selecting a unit.
+    // Camera gestures and unit selection should work on a paused frame without changing playback.
     await zoom("zall");
     await page.waitForFunction(() => !replay.auto && !camTarget && Math.abs(cam.z - minZoom()) < .001, null, { timeout: 3000 });
     const castle = await js(() => {
@@ -1621,7 +1629,30 @@ for (const name of engines) {
       return { x: ((q + .5) * ts - cam.x) * cam.z, y: ((r + .25) * ts - cam.y) * cam.z };
     });
     await page.locator("#map").click({ position: castle, timeout: 3000 });
+    if (!await js(() => replay.sel != null && replay.res.meta[replay.sel]?.kind === "castle"))
+      throw new Error("tapping castle did not select it in live battle unit inspector");
     await checkLocked();
+    // Leaving the live battle returns to planning with a Watch live shortcut; rejoining shows the choice menu with Watch live, Watch replay, and Skip to scoreboard.
+    await tap("#stream-leave");
+    await page.waitForFunction(() => !LIVE.stream && mode === "plan", null, { timeout: 3000 });
+    await tap('#hint [data-act="rejoinstream"]');
+    await page.locator("#stream-live").waitFor({ timeout: 3000 });
+    if (!await page.locator("#stream-beginning").isVisible() || !await page.locator("#stream-skip").isVisible())
+      throw new Error("stream choice menu missing Watch replay or Skip to scoreboard");
+    if (!/2 lords viewing now/.test(await page.innerText("#stream-viewers-menu")))
+      throw new Error("viewer count missing from stream choice menu");
+    await tap("#stream-skip");
+    await page.waitForFunction(day => !LIVE.stream && sheet?.type === "report" && sheet.id === day, day, { timeout: 3000 });
+    await tap('#paper header [data-act="close"]');
+    await tap('#hint [data-act="rejoinstream"]');
+    await page.locator("#stream-live").waitFor({ timeout: 3000 });
+    await tap("#stream-live");
+    await at(13);
+    await tap("#stream-play");
+    await tap("#stream-back");
+    await at(3, 13, false);
+    await zoom("zall");
+    await page.waitForFunction(() => !replay.auto && !camTarget && Math.abs(cam.z - minZoom()) < .001, null, { timeout: 3000 });
     await page.locator("#map").evaluate(canvas => {
       const rect = canvas.getBoundingClientRect();
       const finger = (type, id, dx) => canvas.dispatchEvent(new PointerEvent("pointer" + type, {

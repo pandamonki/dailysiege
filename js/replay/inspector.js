@@ -227,7 +227,7 @@ function dockTip(src, key) {
 }
 function updateInspector() {
   const box = document.getElementById("ud"), tipEl = document.getElementById("udtip"); if (!box) return;
-  if (!replay || replay.reel || replay.stream) { box.hidden = tipEl.hidden = true; return; }
+  if (!replay || replay.reel) { box.hidden = tipEl.hidden = true; return; }
   const k = dockTarget(), R = replay.res, isWall = typeof k === "string" && k.startsWith("w:"), m = isWall ? null : R.meta[k]; box.hidden = false;
   const f = replayFrameAt(replay.time), hasRapier = m?.kind === "champ" && !!(f.d[k * 4 + 3] & 256);
   if (replay.inspectKey !== k || (m?.kind === "champ" && replay.inspectRap !== hasRapier)) {
@@ -304,7 +304,7 @@ function tickReplay(ms) {
   if (replay.auto) autoCam();
   if (stream) {
     if (stream.ended && replay.atLive) { liveChanged(); return; }
-    updateCastleTrack(); updateStreamControls(stream); return;
+    updateCastleTrack(); updateStreamControls(stream); updateInspector(); return;
   }
   updateReplayUI();
 }

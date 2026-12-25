@@ -16,10 +16,11 @@ async function watchStream(pages, day, join) {
   const windows = await Promise.all(pages.map(async p => {
     await p.waitForFunction(day => replay?.stream && replay.day === day, day, WAIT);
     const controls = await p.locator(":is(button,input,select,[data-act]):visible").evaluateAll(els =>
-      els.map(el => el.closest("#rbar") ? el.id : el.closest(".zoom") ? el.dataset.act : el.outerHTML).sort());
-    assert.deepEqual(controls, ["rauto", "stream-back", "stream-forward", "stream-jump", "stream-play", "stream-seek", "stream-speed",
+      els.filter(el => !el.closest("#ud")).map(el => el.closest("#rbar") ? el.id : el.closest(".zoom") ? el.dataset.act : el.outerHTML).sort());
+    assert.deepEqual(controls, ["rauto", "stream-back", "stream-forward", "stream-jump", "stream-leave", "stream-play", "stream-seek", "stream-speed",
       "zall", "zhome", "zin", "zout"], "only playback and camera controls should be visible");
-    assert.equal(await p.locator("#sheet:visible, #commands:visible, #ud:visible, #udtip:visible").count(), 0);
+    assert.equal(await p.locator("#sheet:visible, #commands:visible").count(), 0);
+    assert.equal(await p.locator("#ud:visible").count(), 1, "unit details panel should be visible during live battle");
     return p.evaluate(() => LIVE.config.battleStream);
   }));
   for (const window of windows) assert.deepEqual(window, windows[0]);
@@ -28,6 +29,7 @@ async function watchStream(pages, day, join) {
     await guest.reload();
     await guest.locator("#stream-live").waitFor(WAIT);
     assert.equal(await guest.locator("#stream-beginning").isVisible(), true);
+    assert.equal(await guest.locator("#stream-skip").isVisible(), true);
     assert.equal(await guest.locator("#map").isVisible(), false, "no spoilers before the choice");
     await guest.locator("#stream-" + join).click(WAIT);
     if (join === "beginning") {

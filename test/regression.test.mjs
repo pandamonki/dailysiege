@@ -523,8 +523,9 @@ test("replay inspector follows an ultimate through charging, a freeze, combat, c
     assert.ok(run("tip.innerHTML").includes(status));
     assert.equal(run("tip.innerHTML").includes("1:12.2"), time >= 72.2, "hide future cast time");
   }
-  run("replay.stream = true; updateInspector()");
-  assert.equal(run("box.hidden && tip.hidden"), true);
+  run("replay.stream = true; replay.time = 12.6; updateInspector()");
+  assert.equal(run("box.hidden"), false, "unit inspector stays visible during live stream");
+  assert.equal(run("tip.innerHTML.includes('1:12.2')"), false, "live stream inspector hides future cast time");
 });
 
 test("unarmed ultimates in every skill tree stay unarmed in the replay inspector and tooltip", () => {

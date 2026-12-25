@@ -437,10 +437,10 @@ function abilLines(k, r) {
 const PATCHES = [
   { v: "v1.51 · Live battles", date: "2026-12-23", size: "large",
     sections: [["Watch together", [
-      "At battle time the fight fills the screen. Join late and choose Watch live or Watch from beginning.",
-      "Pause, rewind or speed up to 4×. Go live catches you up to the shared clock. No one can skip ahead.",
+      "At battle time the fight fills the screen. Join during a battle to choose Watch live, Watch replay, or Skip to scoreboard, and see how many lords are viewing.",
+      "Tap any hero, soldier, wall or castle during the live battle to inspect its stats, skills, cooldowns and items in the unit details panel underneath.",
+      "Pause, rewind or speed up to 4×, tap Go live to catch up to the shared clock, or tap Leave at any point to return to the game.",
       "Drag and zoom around the battlefield, see the whole map or switch between your hero and keep, even while paused.",
-      "Orders and results unlock when the fight ends. If you’re still watching, finish at your own pace or tap Results.",
     ]], ["Hero ultimates", [
       "Check any hero in a replay to see if their ultimate is unarmed, charging, waiting for combat or used.",
       "Your daily highlights always include your cast. Tap its time in the report to watch it or open another lord’s build to see theirs.",

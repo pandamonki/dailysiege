@@ -450,7 +450,31 @@
       throw new Error("unknown path " + path);
     };
     const collection = name => ({ onSnapshot: ok => { const list = name === "players" ? g.plCbs : g.btCbs; list.push(ok); if (g.started) ok(snapCol(name === "players" ? playersView(g) : battlesView(g))); } });
-    return { doc, collection, serverBattles: true, serverNow: () => Date.now() + clockSkew, same };
+    const watchStreamViewers = (war, day, cb) => {
+      if (G !== g || !g.id || !DS.user) return () => {};
+      return fs.collection("games").doc(g.id).collection("streamViewers").onSnapshot(snap => {
+        if (G !== g) return;
+        const list = [];
+        snap.forEach(d => {
+          const data = d.data();
+          if (data && data.war === war && data.day === day) {
+            list.push({ uid: d.id, at: data.at ? data.at.toMillis() : Date.now() + clockSkew });
+          }
+        });
+        cb(list);
+      }, () => {});
+    };
+    const setStreamViewer = (war, day) => {
+      if (G !== g || !g.id || !DS.user) return Promise.resolve();
+      return fs.collection("games").doc(g.id).collection("streamViewers").doc(DS.user.uid)
+        .set({ war, day, at: fb.firestore.FieldValue.serverTimestamp() }).catch(() => {});
+    };
+    const clearStreamViewer = () => {
+      if (G !== g || !g.id || !DS.user) return Promise.resolve();
+      return fs.collection("games").doc(g.id).collection("streamViewers").doc(DS.user.uid)
+        .delete().catch(() => {});
+    };
+    return { doc, collection, serverBattles: true, serverNow: () => Date.now() + clockSkew, same, watchStreamViewers, setStreamViewer, clearStreamViewer };
   }
   const userFacade = { id: async () => { if (!DS.user) return null; if (G && G.ready) await G.ready; return (G && G.seat) || DS.user.uid; }, /* waits until it is known which seat this account plays */ isOwner: async () => !!(G && DS.user && (G.game ? G.game.host === DS.user.uid : G.owner)), // host of this game, or (with no game yet) allowed to start one
     profiles: async ids => Object.fromEntries(ids.map(id => { const p = (G && G.pubs && G.pubs[id]) || {}; return [id, { name: (typeof lordLabel === "function" && lordLabel(p)) || (DS.user && id === DS.user.uid && DS.user.displayName) || "A lord" }]; })) };
