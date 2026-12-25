@@ -301,3 +301,53 @@ test("server getEventsConfig and saveEventsConfig enforce validation and optimis
   // Stale version fails
   await assert.rejects(() => saveEventsConfig(db, { version: 0, events: {} }, "admin@example.com"), /Refresh and try again/);
 });
+
+test("balance portal covers castle/Santa/contract gold, item scale, and all T3b/ultimate skill effects", async () => {
+  const { loadSim } = await import("../tools/load-sim.mjs");
+  const sim = loadSim({ strict: true });
+
+  const mustExist = [
+    "ECON.CASTLE_KILL_GOLD", "ECON.SANTA_GOLD_BASE", "ECON.SANTA_GOLD_PER_DAY",
+    "ECON.CATCHUP_GOLD_BASE", "ECON.CATCHUP_GOLD_EXTRA",
+    "GOLD_KILL.militia", "GOLD_KILL.summon", "GOLD_KILL.guard",
+    "CONTRACT_PAY.1.gold", "CONTRACT_PAY.2.gold", "CONTRACT_PAY.3.gold",
+    "CONTRACT_PAY.1.pts", "CONTRACT_PAY.2.pts", "CONTRACT_PAY.3.pts",
+    "HERO.XP_PER_LVL", "HERO.MIN_GAIN_V2", "HERO.XP_CAP_V2",
+    "ECON.HERO_GUARD", "ECON.MAGIC_VS_FORT", "ECON.HOLD_END", "ECON.SD_AT",
+    "ITEM.ITEM_X", "ITEM.RAPIER_SEEK_R", "MERC.MERC_ARRIVE",
+    "SKILL_FX.fortressDur", "SKILL_FX.meteorDmg", "SKILL_FX.meteorCastle",
+    "SKILL_FX.rainDmg", "SKILL_FX.dragonDmg", "SKILL_FX.wolfHp", "SKILL_FX.bfuryAtkMul",
+    "AVATAR_V5.dur", "AVATAR_V5.splash",
+  ];
+  for (const k of mustExist) {
+    assert.ok(sim.run(`Boolean(BALANCE_FIELD_MAP[${JSON.stringify(k)}])`), `missing balance field: ${k}`);
+  }
+  // Every T3b side talent and every T4 ultimate (except Barricade & Minefield which scales from Spike Trap/Walls) has editable fields
+  const uncovered = sim.run(`(() => {
+    const out = [];
+    for (const cls of Object.keys(TREES)) {
+      TREES[cls].forEach((tr, bi) => {
+        for (const ni of [4, 5]) {
+          const n = tr.nodes[ni];
+          if (cls === "archer" && bi === 1 && ni === 5) continue;
+          const fs = BALANCE_FIELDS.filter(f => f.cls === cls && f.bi === bi && f.ni === ni && !f.key.endsWith(".cd"));
+          if (!fs.length) out.push(cls + "." + bi + "." + ni + ":" + n.name);
+        }
+      });
+    }
+    return out;
+  })()`);
+  assert.deepEqual([...uncovered], [], "uncovered T3b/ultimate nodes: " + uncovered.join(", "));
+
+  // Applying and resetting overrides works cleanly
+  sim.run(`applyBalanceOverrides({ "ECON.CASTLE_KILL_GOLD": 200, "CONTRACT_PAY.3.gold": 250, "SKILL_FX.meteorDmg": 800, "ITEM.ITEM_X": 1.25 })`);
+  assert.equal(sim.run(`CASTLE_KILL_GOLD`), 200);
+  assert.equal(sim.run(`CONTRACT_PAY[3].gold`), 250);
+  assert.equal(sim.run(`SKILL_FX.meteorDmg`), 800);
+  assert.equal(sim.run(`ITEM_X`), 1.25);
+  sim.run(`applyBalanceOverrides(null)`);
+  assert.equal(sim.run(`CASTLE_KILL_GOLD`), 125);
+  assert.equal(sim.run(`CONTRACT_PAY[3].gold`), 200);
+  assert.equal(sim.run(`SKILL_FX.meteorDmg`), 600);
+  assert.equal(sim.run(`ITEM_X`), 1.15);
+});

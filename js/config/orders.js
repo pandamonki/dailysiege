@@ -90,7 +90,7 @@ const fixedFrac = k => { const x = k * .6180339887498949; return x - Math.floor(
 // Agency pass (plans stamped tuneV1, battles from TUNE_V1_FROM; practice always): talents and items count for more.
 // In real wars from the 26 Nov battle.
 let TUNE_V1_FROM = "2026-11-26"; const tuneV1For = d => String(d) >= TUNE_V1_FROM;
-const ITEM_X = 1.15, MERC_ARRIVE = 10; // MERC_ARRIVE: hired mercenaries march out of the castle this many seconds into the battle, not at the start; ITEM_X: the stats items add (health, attack, block, speed, lifesteal, thorns) are this much stronger
+let ITEM_X = 1.15, MERC_ARRIVE = 10; // MERC_ARRIVE: hired mercenaries march out of the castle this many seconds into the battle, not at the start; ITEM_X: the stats items add (health, attack, block, speed, lifesteal, thorns) are this much stronger
 let ZONE_V1_FROM = "2026-11-26"; const zoneV1For = d => String(d) >= ZONE_V1_FROM;
 const ZONES = ["guard", "front"], ZONE_INFO = { guard: ["Guard", "Stays at home and defends the castle"], front: ["Front", "Marches on your #1 target"] };
 const ZONE_COL = { guard: "#8a5cf0", front: "#29c6e8" }; // purple, cyan: easy to tell apart, and neither green like the grass

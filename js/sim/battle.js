@@ -568,7 +568,7 @@ function runBattle(plans, seed, opts = {}) {
     if (!kc || !P[kc.pid] || kc.pid === v.pid || v.kind === "totem" || !hostile(kc.pid, v.pid)) return;
     const uCost = (UNITS[v.key] && UNITS[v.key].cost) || (typeof MERCS !== "undefined" && MERCS[v.key] && MERCS[v.key].min) || 0;
     const uGold = uCost > 0 ? Math.max(1, Math.round(uCost * UNIT_KILL_GOLD_PCT)) : GOLD_KILL.unit;
-    let g = v.kind === "champ" ? Math.round((HERO_KILL_BASE + HERO_KILL_PER_LVL * v.heroLvl) * (1 + .08 * Math.max(0, v.heroLvl - (champOf(kc.pid) ? champOf(kc.pid).heroLvl : v.heroLvl)))) : v.kind === "castle" ? 125 : v.militia ? GOLD_KILL.militia : v.kind === "summon" ? GOLD_KILL.summon : v.key === "guard" ? GOLD_KILL.guard : uGold;
+    let g = v.kind === "champ" ? Math.round((HERO_KILL_BASE + HERO_KILL_PER_LVL * v.heroLvl) * (1 + .08 * Math.max(0, v.heroLvl - (champOf(kc.pid) ? champOf(kc.pid).heroLvl : v.heroLvl)))) : v.kind === "castle" ? CASTLE_KILL_GOLD : v.militia ? GOLD_KILL.militia : v.kind === "summon" ? GOLD_KILL.summon : v.key === "guard" ? GOLD_KILL.guard : uGold;
     const rk = RANKS[v.pid]; if ((v.kind === "champ" || v.kind === "castle") && rk && rk <= 3) g += v.kind === "castle" ? bountyGold(rk, (champOf(v.pid) || {}).heroLvl) : bountyHeroGold(rk, v.heroLvl); // dynamic leader bounty: full for keep, 1/3rd for hero
     if (HV3) g *= kit.goldMul(kc, v);
     if (inCentre(v.x, v.y)) g *= 1.5;
@@ -849,7 +849,7 @@ function runBattle(plans, seed, opts = {}) {
         log("Santa drops the Divine Rapier!", "big");
       }
       if (kPid && P[kPid]) {
-        const dNo = Math.max(1, Math.min(7, opts.dayNo || 1)), sg = 60 + 30 * dNo, drop = santaDropItem(kPid, dNo);
+        const dNo = Math.max(1, Math.min(7, opts.dayNo || 1)), sg = SANTA_GOLD_BASE + SANTA_GOLD_PER_DAY * dNo, drop = santaDropItem(kPid, dNo);
         P[kPid].gold += sg;
         ev({ ty: "gold", pid: kPid, g: sg, x: e.x, y: e.y, k: "h" });
         santaKill = { pid: kPid, gold: sg, item: drop };

@@ -228,6 +228,44 @@ const champBase = (cls, v5) => (v5 && CHAMP_V5[cls] ? { ...CHAMP_V3[cls], ...CHA
 // Avatar of War (Berserker ultimate): pure reckless survival — no free heal on cast, must survive through Bloodthirst kills.
 const AVATAR_V5 = { dur: 5, heal: 0, splash: .35 };
 
+// Tunable numbers for T3b side talents and T4 ultimates (editable in Admin, Balance & Stats).
+const SKILL_FX = {
+  // Warrior
+  bulwarkReflect: .15,
+  fortressDur: 7, fortressR: 2.5, fortressRangedCut: .6, fortressHealPct: .03,
+  unstopCc: .4, unstopHp: .3, unstopDmg: .15,
+  avatarAs: .5,
+  fearR: 2, fearStun: 1,
+  rallyDur: 8, rallyMs: .6, rallyAtk: .3, rallyStun: .8,
+  // Shaman
+  overloadJumps: 2,
+  stormDur: 6, stormR: 3, stormDps: 45, stormAtk: .3, stormAsDown: .4,
+  springMul: 1.5,
+  titanDur: 8, titanHpMul: 2.5, titanSoak: .4, titanPulse: 2,
+  bloodPactR: 4, bloodPactLs: .1,
+  wolfStun: 1.5, wolfHp: 630, wolfAtk: 48, wolfDur: 30, wolfHeal: .15,
+  // Rogue
+  cheapSil: 1.5, cheapVuln: .2, cheapVulnDur: 3,
+  sdanceDur: 4, sdanceStrikes: 5, sdanceMul: .8,
+  weakenStacks: 5,
+  cloudDur: 7, cloudR: 2, cloudDps: 30, cloudAtk: .4, cloudBlind: .4,
+  rollHp: .3, rollDur: 1.5, rollR: 1.5,
+  bfuryDur: 5, bfuryStrikes: 8, bfuryAtkMul: 1.4,
+  // Mage
+  pyroMul: 1.5,
+  meteorR: 3, meteorDmg: 600, meteorAtk: 3, meteorCastle: 700, meteorStun: 1.5, meteorBurnDps: 35, meteorBurnDur: 6,
+  coldSnapHp: .35,
+  blizzDur: 8, blizzR: 4, blizzDps: 38, blizzAtk: .45, blizzSlow: .5, blizzAsDown: .3,
+  siphonAtk: .75, siphonFreeze: 1.5, siphonAs: .25, siphonDur: 3.5,
+  warpDur: 6, warpR: 5, warpBuf: .5,
+  // Archer
+  barrageMul: .5,
+  rainR: 3.4, rainWaves: 14, rainDmg: 106, rainAsDown: .4,
+  quickHandsCut: .3,
+  bountyMul: 1.5,
+  dragonDmg: 500, dragonAtk: 6, dragonExecMul: 1.5, dragonCap: .5, dragonLineDmg: 150,
+};
+
 // ----- learning rules -----
 const emptyTree = () => ({ b1: [0, 0, 0, 0, 0, 0], b2: [0, 0, 0, 0, 0, 0], b3: [0, 0, 0, 0, 0, 0], base: 0 });
 const cleanTree = tr => { const o = emptyTree(); TREE_BKEY.forEach(b => { const a = tr && tr[b]; if (Array.isArray(a)) o[b] = TREE_MAX.map((m, i) => Math.max(0, Math.min(m, a[i] | 0))); }); o.base = Math.max(0, Math.min(BASE_MAX, (tr && tr.base) | 0)); return o; };
