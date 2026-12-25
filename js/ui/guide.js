@@ -30,7 +30,7 @@ const GUIDE = [
     { mode: "tour", sel: "#map", t: "The map", p: "Drag to pan, pinch to zoom, and tap Home to return. Guard tiles round your castle defend home; Front tiles march on your targets." },
     { mode: "tour", sel: ".pdock", t: "The unit strip", p: "Tap any soldier, hero, castle, defence, or rival to see its stats and quick actions here." },
     { sel: '.sealbar[data-v="seal"]', t: "Seal your orders", p: "Try Rehearse on the map. Open Seal Orders to check your plan. Tap a row’s button to make changes and use Back to return. Press the seal and wait for confirmation. Saving a new draft pauses auto-advance. Your previous seal stands at the deadline until you seal again." },
-    { t: "When does battle start?", p: "The host can turn on auto-advance during registration. The last human seal then starts the battle. Against bots alone, that’s yours. There’s no wait between battles. If anyone is still planning, battle starts at the scheduled deadline." },
+    { t: "When does battle start?", p: "The host can turn on auto-advance during registration. The last human seal then starts the battle. Against bots alone, that’s yours. By default there’s no wait between battles, though the host can optionally set a minimum wait in war settings. If anyone is still planning, battle starts at the scheduled deadline." },
   ] },
   { id: "army", name: "Army", pages: [
     { sel: '#cmdbar [data-act="opencastle"][data-v="keep"]', act: ["opencastle", "keep"], ring: "#sheet .tabs", t: "Base", p: "Upgrade your castle for more health, daily gold, and stronger units. Forge upgrades in Armoury and build walls, traps and towers under Defences. Follow the castle’s wave link to Army → Deploy." },

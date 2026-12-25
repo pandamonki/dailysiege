@@ -191,3 +191,33 @@ test("group deletion needs the exact group ID on a fresh review", async () => {
   assert.equal(deleted, 1);
 });
 
+test("auto-advance minimum wait defaults to off (0), saves from War Setup, and shows cooldown when active", async () => {
+  const g = lobby(), c = g.LIVE.config;
+  g.DS.saveWarSetup = (_, patch) => Object.assign(c, patch);
+  g.openWarPanel("schedule");
+  assert.doesNotMatch(g.warPanelSheet(), /id="lobbyautogap"/);
+  g.warInput({ dataset: { warField: "autoStart" }, checked: true, value: "on" });
+  assert.match(g.warPanelSheet(), /id="lobbyautogap"/);
+  await g.saveWarSetup();
+  assert.equal(c.autoStart, true);
+  assert.equal(c.autoStartGap, 0);
+
+  g.warInput({ dataset: { warField: "autoStartGap" }, value: "4" });
+  await g.saveWarSetup();
+  assert.equal(c.autoStartGap, 4);
+  assert.match(g.autoStartNote(c), /at least 4 hours after the last battle/);
+
+  // Active cooldown on Day 2+ shows cooldown notice; Day 1 ignores resolvedAt
+  const day1 = { ...c, startDate: "2026-12-20", planDay: "2026-12-20", resolvedAt: Date.now() - 60000 };
+  assert.equal(g.autoStartCooldownUntil(day1), 0);
+  const day2 = { ...c, startDate: "2026-12-20", planDay: "2026-12-21", resolvedAt: Date.now() - 60000 };
+  assert.ok(g.autoStartCooldownUntil(day2) > Date.now());
+  assert.match(g.autoStartNote(day2), /Auto-advance cooldown/);
+
+  // Turning autoStart back off resets autoStartGap to 0
+  g.warInput({ dataset: { warField: "autoStart" }, checked: false, value: "off" });
+  await g.saveWarSetup();
+  assert.equal(c.autoStart, false);
+  assert.equal(c.autoStartGap, 0);
+});
+

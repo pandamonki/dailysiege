@@ -52,6 +52,9 @@ let ACTIVE_BALANCE_OVERRIDES = {};
   add("HERO.ATK_STEP_V4", "heroes", "hero_global", "Hero Levelling", "ATK growth / level", 0, 0.5, 0.01, () => ATK_STEP_V4, v => { ATK_STEP_V4 = v; });
   add("HERO.MAX_HERO_LVL_V4", "heroes", "hero_global", "Hero Levelling", "Max hero level", 5, 50, 1, () => MAX_HERO_LVL_V4, v => { MAX_HERO_LVL_V4 = Math.round(v); });
   add("HERO.TREE_ULT_LVL", "heroes", "hero_global", "Hero Levelling", "Ultimate unlock level", 1, 30, 1, () => TREE_ULT_LVL, v => { TREE_ULT_LVL = Math.round(v); });
+  add("HERO.XP_PER_LVL", "heroes", "hero_global", "Hero Levelling", "XP required per level", 20, 1000, 10, () => XP_V2[0], v => { XP_V2[0] = Math.round(v); });
+  add("HERO.MIN_GAIN_V2", "heroes", "hero_global", "Hero Levelling", "Min levels gained / battle", 0, 10, 1, () => MIN_GAIN_V2, v => { MIN_GAIN_V2 = Math.round(v); });
+  add("HERO.XP_CAP_V2", "heroes", "hero_global", "Hero Levelling", "Max levels gained / battle", 1, 15, 1, () => XP_CAP_V2, v => { XP_CAP_V2 = Math.round(v); });
 
   Object.keys(CHAMP_V3).forEach(cls => {
     const cName = (CLASSES[cls] && CLASSES[cls].name) || cls;
@@ -93,6 +96,109 @@ let ACTIVE_BALANCE_OVERRIDES = {};
     (TREES[cls] || []).forEach((tr, bi) => tr.nodes.forEach((n, ni) => addNodeFields(n, bi, ni, tr.name)));
   });
 
+  // T3b side talents & T4 ultimates (attached to their exact tree nodes in the visual skill tree editor)
+  const sfx = (cls, bi, ni, key, label, min, max, step, round = false) => {
+    const tr = TREES[cls][bi], node = tr.nodes[ni], cName = (CLASSES[cls] && CLASSES[cls].name) || cls;
+    const get = () => SKILL_FX[key], set = v => { SKILL_FX[key] = round ? Math.round(v) : v; };
+    add(`SKILL_FX.${key}`, "heroes", `tree_${cls}_${bi}`, `${cName} · ${tr.name}`, `${node.name} — ${label}`, min, max, step, get, set, { cls, bi, ni, nodeName: node.name });
+  };
+  const sfxObj = (cls, bi, ni, fullKey, obj, propKey, label, min, max, step) => {
+    const tr = TREES[cls][bi], node = tr.nodes[ni], cName = (CLASSES[cls] && CLASSES[cls].name) || cls;
+    add(fullKey, "heroes", `tree_${cls}_${bi}`, `${cName} · ${tr.name}`, `${node.name} — ${label}`, min, max, step, ...prop(obj, propKey), { cls, bi, ni, nodeName: node.name });
+  };
+  // Warrior T3b & Ultimates
+  sfx("warrior", 0, 4, "bulwarkReflect", "Melee reflect (0-1)", 0, 1, 0.01);
+  sfx("warrior", 0, 5, "fortressDur", "Duration (s)", 1, 30, 0.5);
+  sfx("warrior", 0, 5, "fortressR", "Dome radius (tiles)", 0.5, 8, 0.1);
+  sfx("warrior", 0, 5, "fortressRangedCut", "Ranged damage cut (0-0.95)", 0, 0.95, 0.05);
+  sfx("warrior", 0, 5, "fortressHealPct", "Heal / sec (% max HP, 0-0.3)", 0, 0.3, 0.005);
+  sfx("warrior", 1, 4, "unstopCc", "Slow/root reduction (0-0.9)", 0, 0.9, 0.05);
+  sfx("warrior", 1, 4, "unstopHp", "Low HP threshold (0-1)", 0.05, 0.9, 0.05);
+  sfx("warrior", 1, 4, "unstopDmg", "Low HP bonus damage (0-1)", 0, 1, 0.05);
+  sfxObj("warrior", 1, 5, "AVATAR_V5.dur", AVATAR_V5, "dur", "Duration (s)", 1, 20, 0.5);
+  sfxObj("warrior", 1, 5, "AVATAR_V5.splash", AVATAR_V5, "splash", "Splash ratio (0-2)", 0, 2, 0.05);
+  sfx("warrior", 1, 5, "avatarAs", "Attack speed bonus (0-2)", 0, 2, 0.05);
+  sfx("warrior", 2, 4, "fearR", "Stun radius (tiles)", 0.5, 6, 0.1);
+  sfx("warrior", 2, 4, "fearStun", "Stun duration (s)", 0.1, 5, 0.1);
+  sfx("warrior", 2, 5, "rallyDur", "Duration (s)", 1, 25, 0.5);
+  sfx("warrior", 2, 5, "rallyMs", "Move speed bonus (0-2)", 0, 2, 0.05);
+  sfx("warrior", 2, 5, "rallyAtk", "Attack bonus (0-2)", 0, 2, 0.05);
+  sfx("warrior", 2, 5, "rallyStun", "First-strike stun (s)", 0, 4, 0.1);
+  // Shaman T3b & Ultimates
+  sfx("shaman", 0, 4, "overloadJumps", "Extra chain targets", 0, 8, 1, true);
+  sfx("shaman", 0, 5, "stormDur", "Duration (s)", 1, 20, 0.5);
+  sfx("shaman", 0, 5, "stormR", "Storm radius (tiles)", 0.5, 8, 0.1);
+  sfx("shaman", 0, 5, "stormDps", "Base DPS", 0, 500, 5);
+  sfx("shaman", 0, 5, "stormAtk", "Attack scaling", 0, 3, 0.05);
+  sfx("shaman", 0, 5, "stormAsDown", "Attack slow (0-0.9)", 0, 0.9, 0.05);
+  sfx("shaman", 1, 4, "springMul", "Totem heal multiplier", 1, 4, 0.1);
+  sfx("shaman", 1, 5, "titanDur", "Duration (s)", 1, 25, 0.5);
+  sfx("shaman", 1, 5, "titanHpMul", "Relic HP mult (× hero HP)", 0.5, 10, 0.1);
+  sfx("shaman", 1, 5, "titanSoak", "Ally damage soak (0-0.9)", 0, 0.9, 0.05);
+  sfx("shaman", 1, 5, "titanPulse", "Stun pulse interval (s)", 0.5, 10, 0.25);
+  sfx("shaman", 2, 4, "bloodPactR", "Aura radius (tiles)", 0.5, 8, 0.25);
+  sfx("shaman", 2, 4, "bloodPactLs", "Soldier lifesteal (0-1)", 0, 1, 0.01);
+  sfx("shaman", 2, 5, "wolfStun", "Cast stun duration (s)", 0, 5, 0.1);
+  sfx("shaman", 2, 5, "wolfHp", "Wolf HP", 50, 5000, 10);
+  sfx("shaman", 2, 5, "wolfAtk", "Wolf attack", 5, 500, 2);
+  sfx("shaman", 2, 5, "wolfDur", "Wolf duration (s)", 5, 90, 1);
+  sfx("shaman", 2, 5, "wolfHeal", "Owner heal from wolf hits (0-1)", 0, 1, 0.01);
+  // Rogue T3b & Ultimates
+  sfx("rogue", 0, 4, "cheapSil", "Silence duration (s)", 0, 6, 0.1);
+  sfx("rogue", 0, 4, "cheapVuln", "Extra damage taken (0-1)", 0, 1, 0.02);
+  sfx("rogue", 0, 4, "cheapVulnDur", "Debuff duration (s)", 0.5, 12, 0.25);
+  sfx("rogue", 0, 5, "sdanceDur", "Duration (s)", 1, 15, 0.5);
+  sfx("rogue", 0, 5, "sdanceStrikes", "Number of strikes", 1, 15, 1, true);
+  sfx("rogue", 0, 5, "sdanceMul", "Ambush damage ratio", 0.1, 3, 0.05);
+  sfx("rogue", 1, 4, "weakenStacks", "Poison stacks required", 1, 10, 1, true);
+  sfx("rogue", 1, 5, "cloudDur", "Duration (s)", 1, 20, 0.5);
+  sfx("rogue", 1, 5, "cloudR", "Cloud radius (tiles)", 0.5, 6, 0.1);
+  sfx("rogue", 1, 5, "cloudDps", "Base DPS", 0, 400, 5);
+  sfx("rogue", 1, 5, "cloudAtk", "Attack scaling", 0, 3, 0.05);
+  sfx("rogue", 1, 5, "cloudBlind", "Blind miss chance (0-0.9)", 0, 0.9, 0.05);
+  sfx("rogue", 2, 4, "rollHp", "Trigger HP ratio (0-1)", 0.05, 0.9, 0.05);
+  sfx("rogue", 2, 4, "rollDur", "Vanish duration (s)", 0.2, 6, 0.1);
+  sfx("rogue", 2, 4, "rollR", "Step-back distance (tiles)", 0.2, 5, 0.1);
+  sfx("rogue", 2, 5, "bfuryDur", "Duration (s)", 1, 15, 0.5);
+  sfx("rogue", 2, 5, "bfuryStrikes", "Number of strikes", 1, 20, 1, true);
+  sfx("rogue", 2, 5, "bfuryAtkMul", "Attack mult per strike", 0.2, 5, 0.05);
+  // Mage T3b & Ultimates
+  sfx("mage", 0, 4, "pyroMul", "Centre hero damage mult", 1, 4, 0.05);
+  sfx("mage", 0, 5, "meteorR", "Impact radius (tiles)", 0.5, 8, 0.1);
+  sfx("mage", 0, 5, "meteorDmg", "Base impact damage", 50, 3000, 25);
+  sfx("mage", 0, 5, "meteorAtk", "Attack scaling", 0, 10, 0.25);
+  sfx("mage", 0, 5, "meteorCastle", "Castle damage", 50, 3000, 25);
+  sfx("mage", 0, 5, "meteorStun", "Stun duration (s)", 0, 6, 0.1);
+  sfx("mage", 0, 5, "meteorBurnDps", "Burning ground DPS", 0, 300, 5);
+  sfx("mage", 0, 5, "meteorBurnDur", "Burning ground duration (s)", 1, 20, 0.5);
+  sfx("mage", 1, 4, "coldSnapHp", "Trigger HP ratio (0-1)", 0.05, 0.9, 0.05);
+  sfx("mage", 1, 5, "blizzDur", "Duration (s)", 1, 20, 0.5);
+  sfx("mage", 1, 5, "blizzR", "Blizzard radius (tiles)", 0.5, 8, 0.1);
+  sfx("mage", 1, 5, "blizzDps", "Base DPS", 0, 400, 5);
+  sfx("mage", 1, 5, "blizzAtk", "Attack scaling", 0, 3, 0.05);
+  sfx("mage", 1, 5, "blizzSlow", "Move slow (0-0.9)", 0, 0.9, 0.05);
+  sfx("mage", 1, 5, "blizzAsDown", "Attack slow (0-0.9)", 0, 0.9, 0.05);
+  sfx("mage", 2, 4, "siphonAtk", "Siphon attack mult", 0.1, 3, 0.05);
+  sfx("mage", 2, 4, "siphonFreeze", "CD freeze duration (s)", 0, 6, 0.1);
+  sfx("mage", 2, 4, "siphonAs", "Ally attack speed buff (0-1)", 0, 1, 0.05);
+  sfx("mage", 2, 4, "siphonDur", "Ally buff duration (s)", 0.5, 12, 0.25);
+  sfx("mage", 2, 5, "warpDur", "Duration (s)", 1, 20, 0.5);
+  sfx("mage", 2, 5, "warpR", "Zone radius (tiles)", 1, 10, 0.25);
+  sfx("mage", 2, 5, "warpBuf", "Ally speed & attack buff (0-2)", 0, 2, 0.05);
+  // Archer (Ranger) T3b & Ultimates
+  sfx("archer", 0, 4, "barrageMul", "Second volley damage mult", 0.1, 2, 0.05);
+  sfx("archer", 0, 5, "rainR", "Storm radius (tiles)", 0.5, 8, 0.1);
+  sfx("archer", 0, 5, "rainWaves", "Number of arrow waves", 1, 30, 1, true);
+  sfx("archer", 0, 5, "rainDmg", "Damage per wave", 10, 500, 2);
+  sfx("archer", 0, 5, "rainAsDown", "Attack slow (0-0.9)", 0, 0.9, 0.05);
+  sfx("archer", 1, 4, "quickHandsCut", "Spike Trap CD reduction (0-0.8)", 0, 0.8, 0.05);
+  sfx("archer", 2, 4, "bountyMul", "Hero kill gold multiplier", 1, 4, 0.1);
+  sfx("archer", 2, 5, "dragonDmg", "Base bolt damage", 50, 3000, 25);
+  sfx("archer", 2, 5, "dragonAtk", "Attack scaling", 0, 15, 0.5);
+  sfx("archer", 2, 5, "dragonExecMul", "Low-HP execute mult", 1, 4, 0.1);
+  sfx("archer", 2, 5, "dragonCap", "Max target HP cap (0.1-1)", 0.1, 1, 0.05);
+  sfx("archer", 2, 5, "dragonLineDmg", "Collateral line damage", 0, 1000, 10);
+
   // ---- 3. Items, Gear & Defences ----
   add("ITEM.FANG_LIFESTEAL", "items", "item_fang", "Vampiric Fang", "Base lifesteal (before 1.15x)", 0, 1, 0.01, () => FANG_LIFESTEAL, v => { FANG_LIFESTEAL = v; });
 
@@ -100,8 +206,8 @@ let ACTIVE_BALANCE_OVERRIDES = {};
     const it = ITEMS[k], grp = "item_" + k, lbl = it.name || k;
     add(`ITEMS.${k}.cost`, "items", grp, lbl, "Cost (gold)", 0, 5000, 5, ...prop(it, "cost"));
     add(`ITEMS.${k}.tier`, "items", grp, lbl, "Shop tier", 1, 3, 1, () => it.tier, v => { it.tier = Math.round(v); });
-    if (it.cd != null) add(`ITEMS.${k}.cd`, "items", grp, lbl, "Cooldown (s)", 1, 180, 1, ...prop(it, "cd"));
-    if (ITEM_ATK[k] != null) add(`ITEM_ATK.${k}`, "items", grp, lbl, "Flat attack (before 1.15x)", 0, 500, 1, ...prop(ITEM_ATK, k));
+    if (it.cd != null && k !== "scroll") add(`ITEMS.${k}.cd`, "items", grp, lbl, "Cooldown (s)", 1, 180, 1, ...prop(it, "cd"));
+    if (ITEM_ATK[k] != null) add(`ITEM_ATK.${k}`, "items", grp, lbl, k === "rapier" ? "Bonus weapon attack (not scaled)" : "Flat attack (before 1.15x)", 0, 500, 1, ...prop(ITEM_ATK, k));
     if (ITEM_HP[k] != null) add(`ITEM_HP.${k}`, "items", grp, lbl, "Flat health (before 1.15x)", 0, 2000, 5, ...prop(ITEM_HP, k));
     if (ITEM_SPD[k] != null) add(`ITEM_SPD.${k}`, "items", grp, lbl, "Flat speed (before 1.15x)", 0, 3, 0.02, ...prop(ITEM_SPD, k));
     if (ITEM_FLAT[k] && ITEM_FLAT[k].block != null) add(`ITEM_FLAT.${k}.block`, "items", grp, lbl, "Damage block (before 1.15x)", 0, 100, 0.5, ...prop(ITEM_FLAT[k], "block"));
@@ -133,6 +239,8 @@ let ACTIVE_BALANCE_OVERRIDES = {};
   fxp("banner", "bannerR", "Aura radius (tiles)", 0.5, 8, 0.1);
   fxp("mender", "menderR", "Aura radius (tiles)", 0.5, 8, 0.1);
   add("AURA_V2.cap", "items", "item_global", "Global Item Rules", "Aura cap (strongest any aura can be)", 0, 1, 0.01, ...prop(AURA_V2, "cap"));
+  add("ITEM.ITEM_X", "items", "item_global", "Global Item Rules", "Stat item scale multiplier", 0.5, 3, 0.05, () => ITEM_X, v => { ITEM_X = v; });
+  fx("ITEM.RAPIER_SEEK_R", "rapier", "Seek radius (tiles)", 0.5, 10, 0.25, () => RAPIER_SEEK_R, v => { RAPIER_SEEK_R = v; });
   fx("ITEM.ELIXIR_V5", "elixir", "Seconds off attack interval", 0, 2, 0.05, () => ELIXIR_V5, v => { ELIXIR_V5 = v; });
   fxp("elixir", "elixirDur", "Duration (s)", 0, 30, 0.5);
   fxp("salve", "salveAt", "Triggers below health (0-1)", 0.05, 1, 0.05);
@@ -176,6 +284,7 @@ let ACTIVE_BALANCE_OVERRIDES = {};
   add("MERC.MERC_DAY", "mercs", "merc_global", "Mercenary Camp Rules", "Camp opens on day", 1, 7, 1, () => MERC_DAY, v => { MERC_DAY = Math.round(v); });
   add("MERC.MERC_COOL", "mercs", "merc_global", "Mercenary Camp Rules", "Rest cooldown (days)", 0, 7, 1, () => MERC_COOL, v => { MERC_COOL = Math.round(v); });
   add("MERC.MERC_BID_STEP", "mercs", "merc_global", "Mercenary Camp Rules", "Min bid step (gold)", 5, 500, 5, () => MERC_BID_STEP, v => { MERC_BID_STEP = Math.round(v); });
+  add("MERC.MERC_ARRIVE", "mercs", "merc_global", "Mercenary Camp Rules", "Arrival delay in battle (s)", 0, 60, 1, () => MERC_ARRIVE, v => { MERC_ARRIVE = Math.round(v); });
   Object.keys(MERCS).forEach(id => {
     add(`MERCS.${id}.min`, "mercs", "merc_bids", "Minimum Bids", `${MERCS[id].name} min bid`, 0, 2000, 5, ...prop(MERCS[id], "min"));
   });
@@ -200,6 +309,14 @@ let ACTIVE_BALANCE_OVERRIDES = {};
   add("ECON.HERO_KILL_BASE", "economy", "econ_gold", "Gold & Income", "Hero kill base gold", 0, 500, 5, () => HERO_KILL_BASE, v => { HERO_KILL_BASE = Math.round(v); });
   add("ECON.HERO_KILL_PER_LVL", "economy", "econ_gold", "Gold & Income", "Hero kill gold / level", 0, 100, 1, () => HERO_KILL_PER_LVL, v => { HERO_KILL_PER_LVL = Math.round(v); });
   add("ECON.UNIT_KILL_GOLD_PCT", "economy", "econ_gold", "Gold & Income", "Unit kill gold (% of cost)", 0, 0.5, 0.01, () => UNIT_KILL_GOLD_PCT, v => { UNIT_KILL_GOLD_PCT = v; });
+  add("ECON.CASTLE_KILL_GOLD", "economy", "econ_gold", "Gold & Income", "Castle kill gold reward", 0, 1000, 5, () => CASTLE_KILL_GOLD, v => { CASTLE_KILL_GOLD = Math.round(v); });
+  add("ECON.SANTA_GOLD_BASE", "economy", "econ_gold", "Gold & Income", "Santa kill base gold", 0, 1000, 5, () => SANTA_GOLD_BASE, v => { SANTA_GOLD_BASE = Math.round(v); });
+  add("ECON.SANTA_GOLD_PER_DAY", "economy", "econ_gold", "Gold & Income", "Santa kill gold / day", 0, 300, 5, () => SANTA_GOLD_PER_DAY, v => { SANTA_GOLD_PER_DAY = Math.round(v); });
+  add("ECON.CATCHUP_GOLD_BASE", "economy", "econ_gold", "Gold & Income", "Catch-up base gold (bottom 30%)", 0, 1000, 5, () => CATCHUP_GOLD_BASE, v => { CATCHUP_GOLD_BASE = Math.round(v); });
+  add("ECON.CATCHUP_GOLD_EXTRA", "economy", "econ_gold", "Gold & Income", "Catch-up extra gold (lowest rank)", 0, 1000, 5, () => CATCHUP_GOLD_EXTRA, v => { CATCHUP_GOLD_EXTRA = Math.round(v); });
+  add("GOLD_KILL.militia", "economy", "econ_gold", "Gold & Income", "Militia kill gold", 0, 50, 1, () => GOLD_KILL.militia, v => { GOLD_KILL.militia = Math.round(v); });
+  add("GOLD_KILL.summon", "economy", "econ_gold", "Gold & Income", "Summon kill gold", 0, 50, 1, () => GOLD_KILL.summon, v => { GOLD_KILL.summon = Math.round(v); });
+  add("GOLD_KILL.guard", "economy", "econ_gold", "Gold & Income", "Guard kill gold", 0, 50, 1, () => GOLD_KILL.guard, v => { GOLD_KILL.guard = Math.round(v); });
   add("ECON.CTR_BONUS", "economy", "econ_gold", "Gold & Income", "Centre gold & XP mult", 1, 3, 0.05, () => CTR_BONUS, v => { CTR_BONUS = v; });
   WAVE_UNLOCK_COSTS.forEach((_, i) => {
     add(`WAVE_UNLOCK_COSTS.${i}`, "economy", "econ_gold", "Gold & Income", `Wave ${i + 1} unlock cost`, 0, 2000, 10, () => WAVE_UNLOCK_COSTS[i], v => { WAVE_UNLOCK_COSTS[i] = Math.round(v); });
@@ -229,6 +346,18 @@ let ACTIVE_BALANCE_OVERRIDES = {};
   add("MILITIA.count", "economy", "econ_combat", "Global Combat & Militia", "Militia per wave", 0, 10, 1, () => MILITIA.count, v => { MILITIA.count = Math.round(v); });
   add("MILITIA.hp", "economy", "econ_combat", "Global Combat & Militia", "Militia HP", 10, 2000, 10, ...prop(MILITIA, "hp"));
   add("MILITIA.atk", "economy", "econ_combat", "Global Combat & Militia", "Militia attack", 1, 200, 1, ...prop(MILITIA, "atk"));
+  add("ECON.HERO_GUARD", "economy", "econ_combat", "Global Combat & Militia", "Soldier damage to heroes mult", 0.3, 1.5, 0.05, () => HERO_GUARD, v => { HERO_GUARD = v; });
+  add("ECON.MAGIC_VS_FORT", "economy", "econ_combat", "Global Combat & Militia", "Magic vs fortifications mult", 0.1, 2, 0.05, () => MAGIC_VS_FORT, v => { MAGIC_VS_FORT = v; });
+  add("ECON.HOLD_END", "economy", "econ_combat", "Global Combat & Militia", "Hold battleground time (s)", 30, 300, 10, () => HOLD_END, v => { HOLD_END = Math.round(v); });
+  add("ECON.SD_AT", "economy", "econ_combat", "Global Combat & Militia", "Sudden Death start time (s)", 120, 600, 10, () => SD_AT, v => { SD_AT = Math.round(v); });
+
+  if (typeof CONTRACT_PAY !== "undefined") {
+    [["1", "Easy (T1)"], ["2", "Hard (T2)"], ["3", "Rival (T3)"]].forEach(([tier, name]) => {
+      if (!CONTRACT_PAY[tier]) return;
+      add(`CONTRACT_PAY.${tier}.gold`, "economy", "econ_contracts", "Daily Contracts", `${name} gold reward`, 0, 1000, 5, () => CONTRACT_PAY[tier].gold, v => { CONTRACT_PAY[tier].gold = Math.round(v); });
+      add(`CONTRACT_PAY.${tier}.pts`, "economy", "econ_contracts", "Daily Contracts", `${name} points reward`, 0, 10, 1, () => CONTRACT_PAY[tier].pts, v => { CONTRACT_PAY[tier].pts = Math.round(v); });
+    });
+  }
 
   add("BOUNTY.base", "economy", "econ_bounty", "Leaderboard Bounties", "Bounty base gold", 0, 1000, 5, ...prop(BOUNTY, "base"));
   add("BOUNTY.perLvl", "economy", "econ_bounty", "Leaderboard Bounties", "Bounty per hero level", 0, 200, 1, ...prop(BOUNTY, "perLvl"));
@@ -256,6 +385,7 @@ function syncDerivedBalance() {
   ITEM_V6.hpringHp = ITEM_HP.hpring;
   ITEM_FLAT.sandals.spd = ITEM_SPD.sandals;
   ITEM_V6.bootsSpd = ITEM_SPD.boots;
+  if (ITEMS.scroll) ITEMS.scroll.cd = ITEM_V6.runeCd;
   // Keep MERC_UNITS mirrored into UNITS / UNIT_SIM
   Object.entries(MERC_UNITS).forEach(([k, [u, s]]) => {
     if (UNITS[k]) { UNITS[k].hp = u.hp; UNITS[k].atk = u.atk; }

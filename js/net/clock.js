@@ -9,6 +9,7 @@ function tzNow(tz, ms) {
   return { date: `${p.year}-${p.month}-${p.day}`, h: +p.hour % 24, m: +p.minute };
 }
 const addDays = (key, n) => { const d = new Date(key + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const localDateKey = (ms) => { const d = ms ? new Date(ms) : new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const dayDiff = (a, b) => Math.round((Date.parse(a + "T00:00:00Z") - Date.parse(b + "T00:00:00Z")) / 864e5);
 function firstBattleDate(c) { // the date of Day 1's battle once registration closes; late closes push it a day so nobody is rushed
   const now = tzNow(c.tz, c.lobbyEnds), lock = c.lockHour; let pd = now.h >= lock ? addDays(now.date, 1) : now.date, mins = lock * 60 - (now.h * 60 + now.m);

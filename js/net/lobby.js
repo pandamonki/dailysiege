@@ -22,8 +22,8 @@ async function connectLive() {
   db.collection("battles").onSnapshot(q => { const bt = {}; q.docs.forEach(d => { bt[d.id] = d.data(); }); if (WAR_VIEW) { WAR_VIEW.battles = withLocalBattles(bt); return; } if (PREVIEW) { PREVIEW.keep.battles = bt; return; } LIVE.battles = withLocalBattles(bt); changed(); }, () => {});
   clearInterval(liveTimer); liveTimer = setInterval(() => { if (isLive() || inLobby() || LIVE.wasLobby) liveChanged(); }, 30000);
 }
-async function createGame(lockHour, closeHours, publicAlliances, autoStart = false) {
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", cfg = { tz, lockHour, lobby: true, lobbyEnds: closeHours ? Date.now() + closeHours * 36e5 : null, createdAt: Date.now(), host: LIVE.uid, publicAlliances: !!publicAlliances, autoStart };
+async function createGame(lockHour, closeHours, publicAlliances, autoStart = false, autoStartGap = 0) {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", cfg = { tz, lockHour, lobby: true, lobbyEnds: closeHours ? Date.now() + closeHours * 36e5 : null, createdAt: Date.now(), host: LIVE.uid, publicAlliances: !!publicAlliances, autoStart, autoStartGap: autoStart ? Math.max(0, Math.min(24, Math.round(+autoStartGap || 0))) : 0 };
   try { await LIVE.db.doc("game/config").set(cfg); LIVE.config = cfg; await joinGame(); }
   catch (e) { console.warn(e); toast("Couldn't start the game" + (e && (e.code || e.message) ? " (" + (e.code || e.message) + ")" : "") + ". Reload the page and try again."); }
 }
@@ -138,14 +138,34 @@ function finishLobbyEdit(cancel) {
   LIVE.lobbyEdit = null;
   delete NAME_DRAFT.mynick; delete NAME_DRAFT.myreal;
 }
-function autoStartField(enabled) {
+const AUTO_START_GAPS = [[0, "Off (no wait)"], [1, "1 hour"], [2, "2 hours"], [4, "4 hours"], [6, "6 hours"], [8, "8 hours"], [12, "12 hours"], [24, "24 hours"]];
+function autoStartField(enabled, gap = "0") {
   if (!LIVE.db?.serverBattles) return "";
+  const gapVal = String(+gap || 0);
+  const gapSel = enabled ? warSelect("lobbyautogap", "Minimum wait between auto-advance battles", AUTO_START_GAPS, gapVal, "autoStartGap") : "";
   return `<label class="inline war-auto-start"><input type="checkbox" id="lobbyautostart" data-war-field="autoStart" aria-describedby="autostartnote"${enabled ? " checked" : ""}>
     <span>Auto-advance when everyone seals</span></label>
-    <p class="muted" id="autostartnote">Start each battle as soon as all human players seal. Bots never delay it. The scheduled time stays the deadline. This setting locks when registration closes.</p>`;
+    ${gapSel}
+    <p class="muted" id="autostartnote">Start each battle as soon as all human players seal. Bots never delay it. Optionally set a minimum wait between battles (off by default). The scheduled time stays the deadline. These settings lock when registration closes.</p>`;
 }
 const autoStartOn = () => isLive() && !!LIVE.config.autoStart;
-const autoStartNote = cfg => `The battle starts as soon as all human players seal, or at the scheduled ${lockLabel(cfg)} deadline.`;
+function autoStartCooldownUntil(cfg) {
+  const gap = +(cfg && cfg.autoStartGap) || 0;
+  if (!(gap > 0) || !cfg.resolvedAt) return 0;
+  if (cfg.startDate && cfg.planDay === cfg.startDate) return 0;
+  const ms = typeof cfg.resolvedAt.toMillis === "function" ? cfg.resolvedAt.toMillis() : Number(cfg.resolvedAt) || 0;
+  return ms > 0 ? ms + gap * 36e5 : 0;
+}
+function autoStartNote(cfg) {
+  const gap = +(cfg && cfg.autoStartGap) || 0;
+  if (!(gap > 0)) return `The battle starts as soon as all human players seal, or at the scheduled ${lockLabel(cfg)} deadline.`;
+  const gapTxt = gap === 1 ? "1 hour" : `${gap} hours`;
+  const until = autoStartCooldownUntil(cfg);
+  if (until > Date.now()) {
+    return `Auto-advance cooldown (${gapTxt} min between battles): next battle can auto-start after ${warDate(until)} local, or at the ${lockLabel(cfg)} deadline.`;
+  }
+  return `The battle starts as soon as all human players seal (at least ${gapTxt} after the last battle), or at the scheduled ${lockLabel(cfg)} deadline.`;
+}
 const warBattleRule = cfg => cfg.autoStart ? `<b>Auto-advance on.</b> ${autoStartNote(cfg)}` : `Daily battles at ${lockLabel(cfg)} your time`;
 function renderLobby() {
   if (!inLobby()) return;
@@ -373,13 +393,13 @@ function warInput(el) {
 // Save a snapshot of the setup and seat IDs. A redraw never becomes a new
 // confirmation, and a stale review cannot be applied to another war.
 function warSettingsKey(c) {
-  return JSON.stringify([c.host, c.war || 1, c.tz, c.lockHour, c.lobbyEnds || null, c.maxPlayers || 8, !!c.publicAlliances, !!c.autoStart, +c.nextClose || 0, c.startDate || null, c.startDate ? c.planDay : null, c.inviteCode]);
+  return JSON.stringify([c.host, c.war || 1, c.tz, c.lockHour, c.lobbyEnds || null, c.maxPlayers || 8, !!c.publicAlliances, !!c.autoStart, +c.autoStartGap || 0, +c.nextClose || 0, c.startDate || null, c.startDate ? c.planDay : null, c.inviteCode]);
 }
 function warRosterKey() {
   return JSON.stringify(warSeats().roster.map(p => [p.uid, !!p.bot, lordLabel(p)]));
 }
 function warDraft(c) {
-  return { hour: String(c.lockHour), tz: c.tz, close: "", seats: String(c.maxPlayers || 8), public: c.publicAlliances ? "1" : "0", autoStart: !!c.autoStart, next: String(+c.nextClose || 0) };
+  return { hour: String(c.lockHour), tz: c.tz, close: "", seats: String(c.maxPlayers || 8), public: c.publicAlliances ? "1" : "0", autoStart: !!c.autoStart, autoStartGap: String(+c.autoStartGap || 0), next: String(+c.nextClose || 0) };
 }
 function warDirty(s) { return !!s.draft && JSON.stringify(s.draft) !== s.initial; }
 function canCloseWarSheet() {
@@ -435,6 +455,7 @@ function draftConfig(s) {
   const cfg = { lockHour: +d.hour, tz: d.tz, nextClose: +d.next };
   if (s.lobby || s.page === "create") {
     cfg.maxPlayers = +d.seats; cfg.publicAlliances = d.public === "1"; cfg.autoStart = d.autoStart;
+    cfg.autoStartGap = d.autoStart ? Math.max(0, Math.min(24, Math.round(+d.autoStartGap || 0))) : 0;
     if (d.close !== "") cfg.lobbyEnds = +d.close ? Date.now() + +d.close * 36e5 : null;
   }
   return cfg;
@@ -458,7 +479,7 @@ function warSetup(s) {
       ${warSelect("lobbyseats", "Seats", Array.from({length:MAX_LORDS - 1}, (_, i) => [i + 2, `${i + 2} lords`]).filter(([n]) => n >= count || n === +d.seats), d.seats, "seats")}
       ${!create ? `<p class="muted">${count} players registered. Bots give way to players.</p>` : ""}
       ${warSelect("lobbyallyvis", "Alliance visibility · locks at start", [[0,"Private until battle"],[1,"Public immediately"]], d.public, "public")}
-      ${autoStartField(d.autoStart)}` : c.autoStart ? `<p class="muted">${warBattleRule(c)}</p>` : ""}
+      ${autoStartField(d.autoStart, d.autoStartGap)}` : c.autoStart ? `<p class="muted">${warBattleRule(c)}</p>` : ""}
     ${warSelect("lobbynext", "After day 7", [[0, "Wait for host"],[24,"Close registration after 24 hours"]], d.next, "next")}
     <p>${warTiming(proposed)}</p>
     ${s.saving ? '<p role="status">Saving…</p>' : ""}
@@ -486,7 +507,7 @@ async function saveWarSetup(start = false) {
     if (s.page === "create") {
       const cfg = { ...draftConfig(s), lobby: true, createdAt: Date.now() };
       if (window.DS?.createGroup) await DS.createGroup(cfg);
-      else await createGame(cfg.lockHour, +s.draft.close, cfg.publicAlliances, cfg.autoStart);
+      else await createGame(cfg.lockHour, +s.draft.close, cfg.publicAlliances, cfg.autoStart, cfg.autoStartGap);
       return;
     }
     const patch = start ? { lobbyEnds: Date.now() } : draftConfig(s);

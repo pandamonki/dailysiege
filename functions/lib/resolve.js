@@ -33,10 +33,21 @@ async function loadBalanceOverrides(db) {
     return null;
   }
 }
-function battleRecord(W, day, now, war, balanceOverrides = null) {
+async function loadEventConfig(db) {
+  try {
+    const snap = await db.collection("config").doc("events").get();
+    const ev = snap.exists && snap.data()?.events;
+    return (ev && typeof ev === "object" && !Array.isArray(ev)) ? ev : null;
+  } catch {
+    return null;
+  }
+}
+function battleRecord(W, day, now, war, balanceOverrides = null, eventConfig = null) {
   engineId ||= currentEngine().id;
   const apply = g().get("applyBalanceOverrides");
   const applied = typeof apply === "function" ? plain(apply(balanceOverrides || null)) : {};
+  const applyEv = g().get("applyEventConfig");
+  if (typeof applyEv === "function") applyEv(eventConfig || null);
   const rec = { ...plain(g().get("fightDay")(W, day, now)), war, engineId };
   if (applied && Object.keys(applied).length && rec.inputs) rec.inputs.balanceOverrides = applied;
   return rec;
@@ -125,10 +136,21 @@ function checkEarlyAutoStart(db, gameId, { day, war, now, send } = {}) {
   return resolveDue(db, gameId, { now, send, maxDays: 1, early: { day, war } });
 }
 
+function autoStartNextAt(cfg) {
+  const gap = Number(cfg && cfg.autoStartGap) || 0;
+  if (!(gap > 0) || !cfg.resolvedAt) return 0;
+  // Day 1 of a new war has no prior battle in this war, so never wait on a previous war's resolvedAt.
+  if (cfg.startDate && cfg.planDay === cfg.startDate) return 0;
+  const ms = typeof cfg.resolvedAt.toMillis === "function" ? cfg.resolvedAt.toMillis() : Number(cfg.resolvedAt) || 0;
+  return ms > 0 ? ms + gap * 36e5 : 0;
+}
+
 function canAutoStart(cfg, event, now) {
   if (cfg.autoStart !== true || !cfg.planDay || cfg.clockWar !== cfg.war) return false;
   if (event.day !== undefined && event.day !== cfg.planDay) return false;
   if (event.war !== undefined && event.war !== cfg.war) return false;
+  const nextAt = autoStartNextAt(cfg);
+  if (nextAt && now < nextAt) return false;
   // A scheduled close can precede the next roster sweep by up to five minutes.
   if (cfg.startDate) return true;
   return cfg.lobbyEnds && cfg.lobbyEnds <= now && startDate(cfg) === cfg.planDay;
@@ -177,8 +199,8 @@ async function resolveDue(db, gameId, { now: fixedTime, maxDays = 8, send = null
     const humans = early && seats.filter(s => !s.bot);
     if (early && !humans.every(({ uid }) => W.players[uid].plans[day]?.sealed === true)) break;
     // a battle needs two lords; with fewer, the day simply passes
-    const balOv = lords >= 2 ? await loadBalanceOverrides(db) : null;
-    const doc = lords >= 2 ? battleRecord(W, day, now, cfg.war || 1, balOv) : null;
+    const [balOv, evCfg] = lords >= 2 ? await Promise.all([loadBalanceOverrides(db), loadEventConfig(db)]) : [null, null];
+    const doc = lords >= 2 ? battleRecord(W, day, now, cfg.war || 1, balOv, evCfg) : null;
     const next = addDays(day, 1), after = addDays(day, 2);
     const saved = doc ? await battleSaved(gameRef, day, cfg.war || 1) : false;
     const claimed = await db.runTransaction(async tx => {
@@ -191,6 +213,8 @@ async function resolveDue(db, gameId, { now: fixedTime, maxDays = 8, send = null
         // Simulation runs outside the transaction. If someone reopened, replaced
         // orders or changed seats during it, don't commit a stale battle.
         if (cur.autoStart !== true || cur.startDate !== cfg.startDate || cur.clockWar !== cur.war) return false;
+        const nextAt = autoStartNextAt(cur);
+        if (nextAt && now < nextAt) return false;
         const players = gameRef.collection("players"), current = await tx.get(players);
         if (!isDeepStrictEqual(readyRoster(cur, current), seats)) return false;
         const orders = await tx.getAll(...humans.map(({ uid }) => players.doc(uid).collection("orders").doc(day)));
@@ -204,7 +228,13 @@ async function resolveDue(db, gameId, { now: fixedTime, maxDays = 8, send = null
           plan.banner = { ...plan.banner, ...plain(profileTaunts(banner)) };
         }
       }
-      const skew = (cur.testSkew || 0) + (force ? 1 : 0), sk2 = skew * 864e5;
+      let skew = (cur.testSkew || 0) + (force ? 1 : 0);
+      if (early && cur.tz && cur.lockHour !== undefined) {
+        const nextLock = lockInstant(next, cur.tz, cur.lockHour);
+        // Pull the next day's fallback deadline back to the next daily battle slot (at least 3h ahead so nobody is rushed).
+        while (nextLock - (skew + 1) * 864e5 > now + 3 * 36e5) skew++;
+      }
+      const sk2 = skew * 864e5;
       const battleRef = gameRef.collection("battles").doc(battleId(day, cur.war || 1));
       let battleStream = FieldValue.delete();
       if (doc && !saved && !(await tx.get(battleRef)).exists) {
@@ -219,7 +249,7 @@ async function resolveDue(db, gameId, { now: fixedTime, maxDays = 8, send = null
             endsAt: Timestamp.fromMillis(starts + Math.round(doc.duration * 1000)) };
         }
       }
-      tx.update(gameRef, { battleStream, ...(doc ? {} : { skipDays: FieldValue.arrayUnion(day) }), planDay: next, nextPlanDay: after, nextLockAt: Timestamp.fromMillis(lockInstant(next, cur.tz, cur.lockHour) - sk2), lockAfter: Timestamp.fromMillis(lockInstant(after, cur.tz, cur.lockHour) - sk2), clockWar: cur.war || 1, resolvedAt: Timestamp.fromMillis(now), ...(force ? { testSkew: skew } : {}) });
+      tx.update(gameRef, { battleStream, ...(doc ? {} : { skipDays: FieldValue.arrayUnion(day) }), planDay: next, nextPlanDay: after, nextLockAt: Timestamp.fromMillis(lockInstant(next, cur.tz, cur.lockHour) - sk2), lockAfter: Timestamp.fromMillis(lockInstant(after, cur.tz, cur.lockHour) - sk2), clockWar: cur.war || 1, resolvedAt: Timestamp.fromMillis(now), ...(skew !== (cur.testSkew || 0) ? { testSkew: skew } : {}) });
       return true;
     });
     if (claimed === "retry") { i--; continue; }
@@ -253,10 +283,24 @@ async function endWar(db, gameRef, now) {
   await b.commit();
 }
 
-// Every game whose lock time has passed.
+// Every game whose lock time has passed, plus auto-advance games whose cooldown has now elapsed.
 async function resolveAllDue(db, { now, send = null } = {}) {
-  const due = await db.collection("games").where("nextLockAt", "<=", Timestamp.fromMillis(now ?? Date.now())).get(), out = {};
-  for (const d of due.docs) { try { out[d.id] = await resolveDue(db, d.id, { now, send }); } catch (e) { console.error("Daily Siege: battle failed for game", d.id, e); out[d.id] = { error: String((e && e.message) || e) }; } }
+  const at = now ?? Date.now();
+  const due = await db.collection("games").where("nextLockAt", "<=", Timestamp.fromMillis(at)).get(), out = {};
+  for (const d of due.docs) { try { out[d.id] = await resolveDue(db, d.id, { now: at, send }); } catch (e) { console.error("Daily Siege: battle failed for game", d.id, e); out[d.id] = { error: String((e && e.message) || e) }; } }
+  const auto = await db.collection("games").where("autoStart", "==", true).get();
+  for (const d of auto.docs) {
+    if (out[d.id]?.length) continue;
+    const cfg = d.data();
+    if (!canAutoStart(cfg, {}, at)) continue;
+    try {
+      const res = await checkEarlyAutoStart(db, d.id, { day: cfg.planDay, war: cfg.war, now: at, send });
+      if (res.length) out[d.id] = res;
+    } catch (e) {
+      console.error("Daily Siege: delayed auto-start failed for game", d.id, e);
+      out[d.id] = { error: String((e && e.message) || e) };
+    }
+  }
   return out;
 }
 
@@ -343,4 +387,4 @@ async function diagnose(db, gameId, { now = Date.now() } = {}) {
 }
 
 const testMode = () => !!g().get("TEST_MODE");
-module.exports = { endWar, testMode, fightMissing, explainNotDue, diagnose, lockRoster, lockClosedLobbies, resolveDue, resolveAllDue, checkEarlyAutoStart, reassignSeat, loadWorld, remindAll };
+module.exports = { endWar, testMode, fightMissing, explainNotDue, diagnose, lockRoster, lockClosedLobbies, resolveDue, resolveAllDue, checkEarlyAutoStart, autoStartNextAt, canAutoStart, reassignSeat, loadWorld, remindAll };

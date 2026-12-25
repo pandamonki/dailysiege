@@ -7,6 +7,7 @@ rules_version = '2';
 //
 //   config/app                               site ownership metadata
 //   config/balance                           live balance overrides (server writes, public get)
+//   config/events                            live temporary special events config (server writes, public get)
 //   users/{uid}                              a signed-in person's own settings
 //   invites/{code}                           invite code -> game (knowing the code is the invitation)
 //   games/{g}                                public game settings; the clock fields are server-owned
@@ -77,6 +78,12 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
+    // Live temporary special events config, written only by the server (Admin SDK).
+    match /config/events {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
     match /users/{uid} {
       allow read, write: if signedIn() && me() == uid;
     }
@@ -108,6 +115,7 @@ service cloud.firestore {
         && unchanged(serverFields())
         && unchanged(['host', 'createdBy'])
         && (request.resource.data.get('autoStart', false) == resource.data.get('autoStart', false) || registrationOpen())
+        && (request.resource.data.get('autoStartGap', 0) == resource.data.get('autoStartGap', 0) || registrationOpen())
         && (request.resource.data.war == resource.data.war || request.resource.data.war == resource.data.war + 1)
         && validGame();
       allow delete: if false;
@@ -125,7 +133,8 @@ service cloud.firestore {
           && d.inviteCode is string && d.inviteCode.size() >= 8 && d.inviteCode.size() <= 64
           && d.get('maxPlayers', 8) is int && d.get('maxPlayers', 8) >= 2 && d.get('maxPlayers', 8) <= 12
           && d.get('publicAlliances', false) is bool
-          && d.get('autoStart', false) is bool;
+          && d.get('autoStart', false) is bool
+          && d.get('autoStartGap', 0) is int && d.get('autoStartGap', 0) >= 0 && d.get('autoStartGap', 0) <= 24;
       }
 
       // "I hold the invite." Created by showing the game's current invite code; removed by leaving or being removed by the host.

@@ -12,7 +12,7 @@ const DEFENCES = {
 };
 
 const ITEM_SLOTS = 6;
-const RAPIER_SEEK_R = 3, RAPIER_PICKUP_R = .8;
+let RAPIER_SEEK_R = 3; const RAPIER_PICKUP_R = .8;
 // Recommended shop price ranges per item tier (T2 starts at Day 4 income, T3 starts at Day 6 income).
 const itemTierPriceRange = tier => {
   const d4 = (typeof baseIncome === "function" ? baseIncome(4) : 400) + ((typeof CASTLE_INCOME !== "undefined" && CASTLE_INCOME[2]) || 0);

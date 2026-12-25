@@ -618,6 +618,15 @@ const A = {
   admbalresetall: () => admBalResetAll(),
   admbalpreview: () => admBalTogglePreview(),
   admbalpublish: () => admBalPublish(),
+  admevrefresh: () => admEvLoad(),
+  admevtoggle: v => admEvToggleQuick(v),
+  admevedit: v => admEvEdit(v),
+  admevnew: () => admEvNew(),
+  admevdel: v => admEvDelete(v),
+  admevlist: () => admEvCloseEdit(),
+  admevclear: v => { if (sheet?.tab === "events" && sheet.evDraft?.[sheet.evEditId] && (v === "startDate" || v === "endDate")) { sheet.evDraft[sheet.evEditId][v] = ""; sheet.error = ""; } },
+  admevdiscard: () => admEvDiscard(),
+  admevsave: () => admEvSave(),
   admbalcopy: () => {
     const txt = JSON.stringify(validateBalanceOverrides(sheet?.balDraft || {}).clean, null, 2);
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).then(() => toast("Copied JSON to clipboard.")).catch(() => toast("Select and copy the text box."));

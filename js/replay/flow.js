@@ -352,7 +352,7 @@ function pracPactAge() {
 function practiceInputs() {
   const persist = (S.pHist?.["day" + (DAY - 1)]?.pairsEnd || S.pairs || []).slice(), board = practiceBoard(), plans = buildPlans();
   const opts = { N, finalDay: DAY === 7, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true,
-    balV4: true, suddenV1: true, treesV1: true, heroV3: heroV3Now(), santa: SANTA_BOSS, santaRapier: !!(S && S.santaRapier), centerRapiers: Math.max(0, (S && S.centerRapiers) || 0), dayNo: DAY,
+    balV4: true, suddenV1: true, treesV1: true, heroV3: heroV3Now(), santa: typeof santaNow === "function" ? santaNow() : SANTA_BOSS, santaRapier: !!(S && S.santaRapier), centerRapiers: Math.max(0, (S && S.centerRapiers) || 0), dayNo: DAY,
     ranks: rankMap(board, plans.map(p => p.pid)), twist: pracTwist(), pactAge: pracPactAge() };
   const yesterday = S.pHist && S.pHist["day" + (DAY - 1)];
   return JSON.parse(JSON.stringify({ plans, board, opts, seed: 7919 * DAY + 101, persist,

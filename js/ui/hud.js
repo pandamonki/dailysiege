@@ -47,6 +47,10 @@ function renderTop() {
 }
 function dailyPlanStrip() {
   if (!S || (isLive() && LIVE.readOnly)) return "";
+  const liveWin = typeof liveStreamAvailable === "function" && liveStreamAvailable();
+  if (liveWin) {
+    return `<div class="plan-strip"><span class="ps-ok">Today's battle is still in progress. Orders can't be saved until it completes.</span><button class="ps-pill gold" data-act="rejoinstream">Watch live</button></div>`;
+  }
   if (S.locked) return `<div class="plan-strip locked"><span class="ps-ok">✓ Orders sealed · ${autoStartOn() ? "deadline" : "battle"} in ${countdown()}</span></div>`;
   const pills = [];
   const pending = unplaced(), soldiers = pending.filter(p => findUnit(p)).length;
@@ -62,8 +66,11 @@ function dailyPlanStrip() {
   return `<div class="plan-strip"><span class="ps-lbl">Today</span><div class="ps-list">${pills.join("")}</div></div>`;
 }
 function renderCommands() {
+  const liveWin = typeof liveStreamAvailable === "function" && liveStreamAvailable();
   const rehearse = `<button class="sealbar rehearse" data-act="battle"><b>REHEARSE</b><small>test battle</small></button>`;
-  const seal = `<button class="sealbar ${S.locked ? "sealed" : "wax"}" data-act="open" data-v="seal"><b>${S.locked ? "ORDERS SEALED ✓" : S.sealedSnap && isLive() ? "SEAL NEW ORDERS" : "SEAL ORDERS"}</b><small>${S.locked ? "tap to review" : S.sealedSnap && isLive() ? "previous orders still stand" : autoStartOn() ? `Auto-advance · ${countdown()} left` : countdown()}</small></button>`;
+  const seal = liveWin
+    ? `<button class="sealbar" data-act="rejoinstream"><b>WATCH LIVE</b><small>battle in progress</small></button>`
+    : `<button class="sealbar ${S.locked ? "sealed" : "wax"}" data-act="open" data-v="seal"><b>${S.locked ? "ORDERS SEALED ✓" : S.sealedSnap && isLive() ? "SEAL NEW ORDERS" : "SEAL ORDERS"}</b><small>${S.locked ? "tap to review" : S.sealedSnap && isLive() ? "previous orders still stand" : autoStartOn() ? `Auto-advance · ${countdown()} left` : countdown()}</small></button>`;
   const nb = (act, v, ico, label, extra = "") => `<button class="nb2" data-act="${act}" ${v != null ? `data-v="${v}"` : ""}><span class="ni">${ico}</span><span>${label}${extra}</span></button>`;
   document.getElementById("cmdbar").innerHTML =
     `<div class="dock-shell">${dailyPlanStrip()}<div class="dock-nav">` +
@@ -114,7 +121,7 @@ function renderHint() {
   renderCamp();
   const h = document.getElementById("hint");
   if (isLive() && LIVE.readOnly) h.innerHTML = "Read-only view of this war.";
-  else if (typeof liveStreamAvailable === "function" && liveStreamAvailable()) h.innerHTML = `Battle in progress. <button data-act="rejoinstream">Watch live</button>`;
+  else if (typeof liveStreamAvailable === "function" && liveStreamAvailable()) h.innerHTML = `Today's battle is still in progress. Orders cannot be saved until it completes. <button data-act="rejoinstream">Watch live</button>`;
   else if (skippedNote()) h.innerHTML = skippedNote();
   else if (battlePending()) h.innerHTML = `The battle is being fought… results arrive within a few minutes.${window.DS && DS.isHost() ? ` <button data-act="dsresolve">Battle status</button>` : ""}`;
   else if (S.locked && autoStartOn()) h.textContent = autoStartNote(LIVE.config);

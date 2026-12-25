@@ -218,3 +218,136 @@ test("admin editor review preserves the chosen time and only submits the reviewe
   assert.equal(requests[0].data.publishAt, new Date(when).getTime());
   assert.equal(requests[0].data.pushBody, "Unreviewed");
 });
+
+test("special events config toggles Christmas, schedules date windows, and supports custom events", async () => {
+  const { loadSim } = await import("../tools/load-sim.mjs");
+  const sim = loadSim({ strict: true });
+
+  // Defaults match existing Christmas behaviour from 2026-12-19 onward
+  assert.equal(sim.run(`santaFor("2026-12-18")`), false);
+  assert.equal(sim.run(`santaFor("2026-12-19")`), true);
+  assert.equal(sim.run(`anyEventFeatureActive("festiveMap", "2026-12-25")`), true);
+  assert.equal(sim.run(`anyEventFeatureActive("festiveHats", "2026-12-25")`), true);
+  assert.equal(sim.run(`isEventActive("new_year", "2027-01-01")`), false);
+  assert.equal(sim.run(`isEventActive("easter", "2027-03-28")`), false);
+
+  // Disabling Christmas turns off Santa, snowy map, and festive hats immediately
+  sim.run(`applyEventConfig({ christmas: { enabled: false, startDate: "2026-12-19", endDate: "" } })`);
+  assert.equal(sim.run(`santaFor("2026-12-25")`), false);
+  assert.equal(sim.run(`anyEventFeatureActive("festiveMap", "2026-12-25")`), false);
+  assert.equal(sim.run(`anyEventFeatureActive("festiveHats", "2026-12-25")`), false);
+  assert.equal(sim.run(`eventStatusOn(ACTIVE_EVENTS.christmas, "2026-12-25")`), "disabled");
+
+  // Scheduling Christmas for next year with start & end dates + sub-feature toggle
+  sim.run(`applyEventConfig({
+    christmas: { enabled: true, startDate: "2027-12-19", endDate: "2027-12-26", features: { santaBoss: false, festiveMap: true, festiveHats: true } },
+    new_year: { enabled: true, startDate: "2026-12-31", endDate: "2027-01-02" },
+    easter: { enabled: true, startDate: "2027-03-26", endDate: "2027-03-29" },
+    winter_july: { name: "Winter in July", summary: "Mid-year snow!", enabled: true, startDate: "2027-07-01", endDate: "2027-07-07", features: { festiveMap: true } }
+  })`);
+  assert.equal(sim.run(`eventStatusOn(ACTIVE_EVENTS.christmas, "2027-12-18")`), "scheduled");
+  assert.equal(sim.run(`eventStatusOn(ACTIVE_EVENTS.christmas, "2027-12-25")`), "active");
+  assert.equal(sim.run(`eventStatusOn(ACTIVE_EVENTS.christmas, "2027-12-27")`), "ended");
+  assert.equal(sim.run(`santaFor("2027-12-25")`), false);
+  assert.equal(sim.run(`anyEventFeatureActive("festiveMap", "2027-12-25")`), true);
+  assert.equal(sim.run(`isEventActive("new_year", "2027-01-01")`), true);
+  assert.equal(sim.run(`isEventActive("new_year", "2027-01-03")`), false);
+  assert.equal(sim.run(`isEventActive("easter", "2027-03-28")`), true);
+  assert.equal(sim.run(`anyEventFeatureActive("festiveMap", "2027-07-03")`), true);
+  assert.equal(sim.run(`anyEventFeatureActive("festiveMap", "2027-07-08")`), false);
+
+  // Validation catches bad dates, reversed ranges, and unnamed custom events
+  assert.ok(sim.run(`validateEventConfig({ christmas: { enabled: true, startDate: "2027-12-26", endDate: "2027-12-19" } }).errors.length > 0`));
+  assert.ok(sim.run(`validateEventConfig({ christmas: { enabled: true, startDate: "2027-02-30", endDate: "" } }).errors.length > 0`));
+  assert.ok(sim.run(`validateEventConfig({ custom_1: { name: "   ", enabled: true, startDate: "", endDate: "" } }).errors.length > 0`));
+  assert.ok(sim.run(`validateEventConfig({ "BAD ID!": { name: "Oops", enabled: true } }).errors.length > 0`));
+});
+
+test("server getEventsConfig and saveEventsConfig enforce validation and optimistic versioning", async () => {
+  const { getEventsConfig, saveEventsConfig } = await import("../functions/lib/admin.js");
+  const store = new Map();
+  const db = {
+    collection: col => ({
+      doc: id => {
+        const key = `${col}/${id}`;
+        return {
+          key,
+          get: async () => ({ exists: store.has(key), data: () => store.get(key) }),
+        };
+      },
+    }),
+    runTransaction: async fn => fn({
+      get: async ref => ({ exists: store.has(ref.key), data: () => store.get(ref.key) }),
+      set: (ref, doc) => { store.set(ref.key, structuredClone(doc)); },
+    }),
+  };
+
+  const initial = await getEventsConfig(db);
+  assert.equal(initial.version, 0);
+  assert.equal(initial.events.christmas.enabled, true);
+
+  const saved = await saveEventsConfig(db, {
+    version: 0,
+    events: {
+      christmas: { enabled: false, startDate: "2026-12-19", endDate: "2026-12-26", features: { santaBoss: true, festiveMap: true, festiveHats: true } },
+      easter: { enabled: true, startDate: "2027-03-26", endDate: "2027-03-29" },
+    },
+  }, "admin@example.com");
+  assert.equal(saved.version, 1);
+  assert.equal(saved.events.christmas.enabled, false);
+  assert.equal(saved.events.easter.enabled, true);
+  assert.equal(saved.updatedBy, "admin@example.com");
+
+  // Stale version fails
+  await assert.rejects(() => saveEventsConfig(db, { version: 0, events: {} }, "admin@example.com"), /Refresh and try again/);
+});
+
+test("balance portal covers castle/Santa/contract gold, item scale, and all T3b/ultimate skill effects", async () => {
+  const { loadSim } = await import("../tools/load-sim.mjs");
+  const sim = loadSim({ strict: true });
+
+  const mustExist = [
+    "ECON.CASTLE_KILL_GOLD", "ECON.SANTA_GOLD_BASE", "ECON.SANTA_GOLD_PER_DAY",
+    "ECON.CATCHUP_GOLD_BASE", "ECON.CATCHUP_GOLD_EXTRA",
+    "GOLD_KILL.militia", "GOLD_KILL.summon", "GOLD_KILL.guard",
+    "CONTRACT_PAY.1.gold", "CONTRACT_PAY.2.gold", "CONTRACT_PAY.3.gold",
+    "CONTRACT_PAY.1.pts", "CONTRACT_PAY.2.pts", "CONTRACT_PAY.3.pts",
+    "HERO.XP_PER_LVL", "HERO.MIN_GAIN_V2", "HERO.XP_CAP_V2",
+    "ECON.HERO_GUARD", "ECON.MAGIC_VS_FORT", "ECON.HOLD_END", "ECON.SD_AT",
+    "ITEM.ITEM_X", "ITEM.RAPIER_SEEK_R", "MERC.MERC_ARRIVE",
+    "SKILL_FX.fortressDur", "SKILL_FX.meteorDmg", "SKILL_FX.meteorCastle",
+    "SKILL_FX.rainDmg", "SKILL_FX.dragonDmg", "SKILL_FX.wolfHp", "SKILL_FX.bfuryAtkMul",
+    "AVATAR_V5.dur", "AVATAR_V5.splash",
+  ];
+  for (const k of mustExist) {
+    assert.ok(sim.run(`Boolean(BALANCE_FIELD_MAP[${JSON.stringify(k)}])`), `missing balance field: ${k}`);
+  }
+  // Every T3b side talent and every T4 ultimate (except Barricade & Minefield which scales from Spike Trap/Walls) has editable fields
+  const uncovered = sim.run(`(() => {
+    const out = [];
+    for (const cls of Object.keys(TREES)) {
+      TREES[cls].forEach((tr, bi) => {
+        for (const ni of [4, 5]) {
+          const n = tr.nodes[ni];
+          if (cls === "archer" && bi === 1 && ni === 5) continue;
+          const fs = BALANCE_FIELDS.filter(f => f.cls === cls && f.bi === bi && f.ni === ni && !f.key.endsWith(".cd"));
+          if (!fs.length) out.push(cls + "." + bi + "." + ni + ":" + n.name);
+        }
+      });
+    }
+    return out;
+  })()`);
+  assert.deepEqual([...uncovered], [], "uncovered T3b/ultimate nodes: " + uncovered.join(", "));
+
+  // Applying and resetting overrides works cleanly
+  sim.run(`applyBalanceOverrides({ "ECON.CASTLE_KILL_GOLD": 200, "CONTRACT_PAY.3.gold": 250, "SKILL_FX.meteorDmg": 800, "ITEM.ITEM_X": 1.25 })`);
+  assert.equal(sim.run(`CASTLE_KILL_GOLD`), 200);
+  assert.equal(sim.run(`CONTRACT_PAY[3].gold`), 250);
+  assert.equal(sim.run(`SKILL_FX.meteorDmg`), 800);
+  assert.equal(sim.run(`ITEM_X`), 1.25);
+  sim.run(`applyBalanceOverrides(null)`);
+  assert.equal(sim.run(`CASTLE_KILL_GOLD`), 125);
+  assert.equal(sim.run(`CONTRACT_PAY[3].gold`), 200);
+  assert.equal(sim.run(`SKILL_FX.meteorDmg`), 600);
+  assert.equal(sim.run(`ITEM_X`), 1.15);
+});

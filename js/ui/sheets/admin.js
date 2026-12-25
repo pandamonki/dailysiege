@@ -57,6 +57,9 @@ function adminCanClose() {
   if (sheet.tab === "balance" && typeof admBalDirtyCount === "function" && admBalDirtyCount() > 0) {
     return window.confirm("Discard your unsaved balance changes?");
   }
+  if (sheet.tab === "events" && typeof admEvDirty === "function" && admEvDirty()) {
+    return window.confirm("Discard your unsaved special event changes?");
+  }
   if (discard && document.activeElement?.dataset?.admInput) document.activeElement.blur();
   return discard;
 }
@@ -75,6 +78,7 @@ function adminBack() {
 function adminList(tab) {
   if (!adminAllowed()) return;
   if (tab === "balance") { admBalOpen(); return; }
+  if (tab === "events") { admEvOpen(); return; }
   if (!["wars", "notifs"].includes(tab)) return;
   adminOpen({ tab, options: {} });
   adminLoad();
@@ -416,8 +420,10 @@ function adminSheet() {
   if (!sheet.tab) return admFrame("Admin", "Site administration · All groups", `<div class="way-list">
     ${menuLink("Wars", "admtab", "wars")}
     ${menuLink("Announcements", "admtab", "notifs")}
+    ${menuLink("Special Events", "admtab", "events")}
     ${menuLink("Balance & Stats", "admtab", "balance")}</div>` + home);
   if (sheet.tab === "balance") return admBalanceSheet();
+  if (sheet.tab === "events") return admEventsSheet();
   if (sheet.tab === "editor") return admEditor();
   if (sheet.tab === "notice") return admNoticeReview();
   if (sheet.tab === "confirmWar") return admWarConfirmation();

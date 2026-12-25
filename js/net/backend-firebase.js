@@ -26,7 +26,7 @@
   const DEMO = { apiKey: "demo-key", authDomain: "demo-dailysiege.firebaseapp.com", projectId: "demo-dailysiege", appId: "demo" };
   const SERVER_KEYS = ["planDay", "nextPlanDay", "nextLockAt", "lockAfter", "clockWar", "startDate", "resolvedAt", "remindedFor", "testSkew", "hall", "roster", "skipDays", "battleStream"]; // only the server writes these
   const HIDDEN_KEYS = ["nextLockAt", "lockAfter", "resolvedAt", "remindedFor"];                                       // timestamps the game has no use for
-  const CONFIG_KEYS = ["tz", "lockHour", "lobby", "lobbyEnds", "createdAt", "maxPlayers", "capFrom", "capPrev", "nextClose", "publicAlliances", "autoStart"]; // what the host's settings screen may change
+  const CONFIG_KEYS = ["tz", "lockHour", "lobby", "lobbyEnds", "createdAt", "maxPlayers", "capFrom", "capPrev", "nextClose", "publicAlliances", "autoStart", "autoStartGap"]; // what the host's settings screen may change
   const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   // Firestore returns map keys sorted alphabetically; canonicalize keys before comparing so unchanged docs aren't rewritten as no-ops.
   const canon = v => (v && typeof v === "object" ? (typeof v.toJSON === "function" ? v.toJSON() : Array.isArray(v) ? v.map(x => (x === undefined ? null : canon(x))) : Object.fromEntries(Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => [k, canon(v[k])]))) : v);
@@ -301,6 +301,8 @@
     const c = copy(Object.fromEntries(Object.entries(g.game).filter(([k]) => !HIDDEN_KEYS.includes(k))));
     const stream = g.game.battleStream;
     if (stream) c.battleStream = { ...c.battleStream, startsAt: stream.startsAt.toMillis(), endsAt: stream.endsAt.toMillis() };
+    const resAt = g.game.resolvedAt;
+    if (resAt) c.resolvedAt = typeof resAt.toMillis === "function" ? resAt.toMillis() : Number(resAt) || 0;
     return c;
   }
   // battles are saved by date, or "date~wN" from a war's second war on (so wars never clash): the game sees them by date, one war at a time
@@ -977,6 +979,26 @@
     } catch (e) {}
   };
 
+  // Live temporary special events config: readable by all clients, writable only via admin Cloud Functions.
+  let evUnsub = null;
+  DS.watchEvents = () => {
+    if (!DS.available || !fs || evUnsub) return;
+    try {
+      evUnsub = fs.collection("config").doc("events").onSnapshot(snap => {
+        const ev = snap.exists && snap.data()?.events;
+        DS.liveEvents = (ev && typeof ev === "object" && !Array.isArray(ev)) ? ev : null;
+        if (typeof applyEventConfig === "function") {
+          applyEventConfig(DS.liveEvents);
+          if (typeof refreshEventVisuals === "function") refreshEventVisuals();
+          if (typeof render === "function") render();
+        }
+      }, err => {
+        evUnsub = null;
+        console.warn("events snapshot", err);
+      });
+    } catch (e) {}
+  };
+
   // Site administrators are independent of a group's host role. Each open
   // Admin screen owns its requests and data, including any revealed contacts.
   DS.isAdmin = () => DS.isFeedbackAdmin();
@@ -987,6 +1009,7 @@
       notifs: "adminListAnnouncements", save: "adminSaveAnnouncement",
       remove: "adminDeleteAnnouncement", push: "adminSendAnnouncementPush",
       balanceGet: "adminGetBalance", balanceSave: "adminSaveBalance",
+      eventsGet: "adminGetEvents", eventsSave: "adminSaveEvents",
     };
     if (!Object.hasOwn(calls, operation)) throw new Error("Unknown admin operation.");
     return callServer(calls[operation], data);
@@ -994,6 +1017,7 @@
   try {
     const startWatchers = () => {
       if (DS.available && DS.watchBalance) DS.watchBalance();
+      if (DS.available && DS.watchEvents) DS.watchEvents();
       if (DS.user && DS.watchAnnouncements) DS.watchAnnouncements();
     };
     startWatchers();
