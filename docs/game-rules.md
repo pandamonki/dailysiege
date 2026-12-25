@@ -64,8 +64,12 @@ engine the server used, so later balance changes need no date gates.
 - **Auto-advance when everyone seals** is off by default. Hosts can choose it when creating a group or under
   **Host controls → War setup** during registration. The setting carries over to the next war in the group.
   With it on, the battle starts as soon as every human fighting that day has saved sealed orders. At least one
-  human and one opponent are required. Bots count as opponents and never delay a battle. Early battles use
-  the same live screen. Planning resumes after the fight, so you can still play seven days in one sitting.
+  human and one opponent are required. Bots count as opponents and never delay a battle. Hosts can also set an
+  optional **minimum wait between auto-advance battles** (off by default, or 1–24 hours) during registration so
+  battles cannot chain back-to-back faster than that cooldown; if everyone seals during the wait, the scheduled
+  5-minute sweep starts the battle once the wait passes (or at the scheduled deadline, whichever comes first).
+  Early battles use the same live screen. Planning resumes after the fight, so with no wait set you can still
+  play seven days in one sitting.
 - Each day keeps its scheduled deadline even if earlier battles started early. If anyone is still planning, the
   server fights at that deadline. Saving a reopened draft pauses auto-advance until the player seals again.
   The last sealed orders still count at the deadline. The next day starts with the army, reserves, hero skills,
