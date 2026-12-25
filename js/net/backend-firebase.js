@@ -89,7 +89,9 @@
           if (DS.user && retBoard) LS.set("ds.board", null);
           setTimeout(() => { try { if (DS.user) { if (retBoard) open("feedback", retBoard); else A.playgo(); } else open("game"); render(); } catch (e) {} }, 50);
         }
-        DS.available = true; return true;
+        DS.available = true;
+        if (DS.watchBalance) DS.watchBalance();
+        return true;
       } catch (e) { console.warn("Daily Siege: Firebase did not start", e); DS.available = false; DS.error = "The friends game could not be reached. Check your connection and reload."; return false; }
     })());
   }
@@ -959,9 +961,9 @@
   // Live balance overrides: readable by all clients, writable only via admin Cloud Functions.
   let balUnsub = null;
   DS.watchBalance = () => {
-    if (!DS.available || balUnsub) return;
+    if (!DS.available || !fs || balUnsub) return;
     try {
-      balUnsub = db.collection("config").doc("balance").onSnapshot(snap => {
+      balUnsub = fs.collection("config").doc("balance").onSnapshot(snap => {
         const ov = snap.exists && snap.data()?.overrides;
         DS.liveBalance = (ov && typeof ov === "object" && !Array.isArray(ov)) ? ov : {};
         if (!DS.localBalancePreview && typeof applyBalanceOverrides === "function") {
@@ -990,8 +992,11 @@
     return callServer(calls[operation], data);
   };
   try {
-    DS.watchBalance();
-    const startAnn = () => { if (DS.user && DS.watchAnnouncements) DS.watchAnnouncements(); };
-    setInterval(startAnn, 4000);
+    const startWatchers = () => {
+      if (DS.available && DS.watchBalance) DS.watchBalance();
+      if (DS.user && DS.watchAnnouncements) DS.watchAnnouncements();
+    };
+    startWatchers();
+    setInterval(startWatchers, 4000);
   } catch (e) {}
 })();
