@@ -48,7 +48,9 @@ async function admBalLoad() {
   try {
     const data = await DS.adminCall("balanceGet", {});
     if (page !== sheet || page.request !== request || !adminAllowed()) return;
-    const ov = (data && typeof data.overrides === "object" && !Array.isArray(data.overrides)) ? data.overrides : {};
+    const rawOv = (data && typeof data.overrides === "object" && !Array.isArray(data.overrides)) ? data.overrides : {};
+    // Drop any retired keys no longer in BALANCE_FIELD_MAP so older saved versions never block publishing.
+    const ov = Object.fromEntries(Object.entries(rawOv).filter(([k]) => Object.hasOwn(BALANCE_FIELD_MAP, k)));
     page.balLive = { ...ov };
     page.balDraft = { ...ov };
     page.balVersion = data?.version || 0;
@@ -151,16 +153,25 @@ function admBalTogglePreview() {
 
 async function admBalPublish() {
   if (!adminAllowed() || sheet.tab !== "balance" || sheet.saving || !sheet.balDraft) return;
-  const { clean, errors } = validateBalanceOverrides(sheet.balDraft);
-  if (errors.length) { sheet.error = errors.slice(0, 3).join("; "); render(); return; }
+  const known = Object.fromEntries(Object.entries(sheet.balDraft).filter(([k]) => Object.hasOwn(BALANCE_FIELD_MAP, k)));
+  const { clean, errors } = validateBalanceOverrides(known);
+  if (errors.length) {
+    sheet.error = errors.slice(0, 3).join("; ");
+    toast(sheet.error, 5000);
+    adminScroll(0);
+    render();
+    return;
+  }
   const page = sheet;
   page.saving = true; page.error = "";
   render();
   try {
     const res = await DS.adminCall("balanceSave", { overrides: clean, version: page.balVersion });
     if (page !== sheet || !adminAllowed()) return;
-    page.balLive = { ...(res.overrides || {}) };
-    page.balDraft = { ...(res.overrides || {}) };
+    const savedRaw = (res && typeof res.overrides === "object" && !Array.isArray(res.overrides)) ? res.overrides : {};
+    const saved = Object.fromEntries(Object.entries(savedRaw).filter(([k]) => Object.hasOwn(BALANCE_FIELD_MAP, k)));
+    page.balLive = { ...saved };
+    page.balDraft = { ...saved };
     page.balVersion = res.version || (page.balVersion + 1);
     page.balUpdatedAt = res.updatedAt || Date.now();
     page.balUpdatedBy = res.updatedBy || "";
@@ -172,6 +183,8 @@ async function admBalPublish() {
   } catch (e) {
     if (page !== sheet || !adminAllowed()) return;
     page.error = e.message || "Could not publish balance settings.";
+    toast(page.error, 5000);
+    adminScroll(0);
   }
   page.saving = false;
   render();
