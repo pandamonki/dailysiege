@@ -301,6 +301,10 @@ function sendPlan(ck, state, snap) {
 }
 async function sealLiveOrders() {
   if (LIVE.stream || sealPending() || LIVE.readOnly || stateGuard()) return;
+  if (typeof liveStreamAvailable === "function" && liveStreamAvailable()) {
+    toast("Today's battle is still in progress. Orders cannot be saved until it completes.");
+    return;
+  }
   const ck = liveClock();
   if (S.day !== ck.planDay || holdingDayRollover()) { toast("The day changed. Review today's orders first."); liveChanged(); return; }
   clearTimeout(saveTimer); saveTimer = null;
@@ -336,6 +340,10 @@ async function sealLiveOrders() {
 }
 async function writeMine(full) {
   if (LIVE.stream || WAR_VIEW || replay?.planningMap || !isLive() || sealPending()) return; // a delayed autosave can fire after this device has left the game (signed out, removed, reconnecting)
+  if (typeof liveStreamAvailable === "function" && liveStreamAvailable()) {
+    if (full) toast("Today's battle is still in progress. Orders cannot be saved until it completes.");
+    return;
+  }
   if (holdingDayRollover()) { if (full) toast("Close the battle report first so today's orders can save."); return; } // don't overwrite state while waiting for the player to finish the previous day's replay/scoreboard
   if (saving) { saveAgain = true; return; }
   if (stateGuard()) return;

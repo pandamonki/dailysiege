@@ -70,8 +70,9 @@ engine the server used, so later balance changes need no date gates.
   5-minute sweep starts the battle once the wait passes (or at the scheduled deadline, whichever comes first).
   Early battles use the same live screen. Planning resumes after the fight, so with no wait set you can still
   play seven days in one sitting.
-- Each day keeps its scheduled deadline even if earlier battles started early. If anyone is still planning, the
-  server fights at that deadline. Saving a reopened draft pauses auto-advance until the player seals again.
+- After an early auto-advance battle, the next day's fallback deadline updates to the next daily battle slot (at
+  least three hours ahead so nobody is rushed). If anyone is still planning, the server fights at that deadline.
+  Saving a reopened draft pauses auto-advance until the player seals again.
   The last sealed orders still count at the deadline. The next day starts with the army, reserves, hero skills,
   items, upgrades and unspent gold from that seal, even if you reset the reopened draft. If the seal was from
   an earlier day, you keep all intervening payouts and rewards. A draft you never seal cannot replace a seal.

@@ -133,6 +133,12 @@ function leaveBattleStream(s, { openReport = false } = {}) {
   const connected = LIVE.db?.serverBattles && LIVE.uid && LIVE.config;
   if (endsAt && streamNow() < endsAt) {
     streamDismissed = { db: LIVE.db, uid: LIVE.uid, war, day };
+    clearTimeout(streamAlarm);
+    streamAlarm = setTimeout(() => {
+      if (isStreamDismissed({ war, day })) streamDismissed = null;
+      if (typeof render === "function") render();
+      if (typeof queueSave === "function" && isLive() && !LIVE.readOnly) queueSave(true);
+    }, Math.max(500, endsAt - streamNow() + 600));
   }
   clearBattleStream();
   if (connected && !LIVE.players[LIVE.uid]) {

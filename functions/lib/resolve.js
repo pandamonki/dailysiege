@@ -228,7 +228,13 @@ async function resolveDue(db, gameId, { now: fixedTime, maxDays = 8, send = null
           plan.banner = { ...plan.banner, ...plain(profileTaunts(banner)) };
         }
       }
-      const skew = (cur.testSkew || 0) + (force ? 1 : 0), sk2 = skew * 864e5;
+      let skew = (cur.testSkew || 0) + (force ? 1 : 0);
+      if (early && cur.tz && cur.lockHour !== undefined) {
+        const nextLock = lockInstant(next, cur.tz, cur.lockHour);
+        // Pull the next day's fallback deadline back to the next daily battle slot (at least 3h ahead so nobody is rushed).
+        while (nextLock - (skew + 1) * 864e5 > now + 3 * 36e5) skew++;
+      }
+      const sk2 = skew * 864e5;
       const battleRef = gameRef.collection("battles").doc(battleId(day, cur.war || 1));
       let battleStream = FieldValue.delete();
       if (doc && !saved && !(await tx.get(battleRef)).exists) {
@@ -243,7 +249,7 @@ async function resolveDue(db, gameId, { now: fixedTime, maxDays = 8, send = null
             endsAt: Timestamp.fromMillis(starts + Math.round(doc.duration * 1000)) };
         }
       }
-      tx.update(gameRef, { battleStream, ...(doc ? {} : { skipDays: FieldValue.arrayUnion(day) }), planDay: next, nextPlanDay: after, nextLockAt: Timestamp.fromMillis(lockInstant(next, cur.tz, cur.lockHour) - sk2), lockAfter: Timestamp.fromMillis(lockInstant(after, cur.tz, cur.lockHour) - sk2), clockWar: cur.war || 1, resolvedAt: Timestamp.fromMillis(now), ...(force ? { testSkew: skew } : {}) });
+      tx.update(gameRef, { battleStream, ...(doc ? {} : { skipDays: FieldValue.arrayUnion(day) }), planDay: next, nextPlanDay: after, nextLockAt: Timestamp.fromMillis(lockInstant(next, cur.tz, cur.lockHour) - sk2), lockAfter: Timestamp.fromMillis(lockInstant(after, cur.tz, cur.lockHour) - sk2), clockWar: cur.war || 1, resolvedAt: Timestamp.fromMillis(now), ...(skew !== (cur.testSkew || 0) ? { testSkew: skew } : {}) });
       return true;
     });
     if (claimed === "retry") { i--; continue; }
@@ -286,7 +292,7 @@ async function resolveAllDue(db, { now, send = null } = {}) {
   for (const d of auto.docs) {
     if (out[d.id]?.length) continue;
     const cfg = d.data();
-    if (!(Number(cfg.autoStartGap) > 0) || !canAutoStart(cfg, {}, at)) continue;
+    if (!canAutoStart(cfg, {}, at)) continue;
     try {
       const res = await checkEarlyAutoStart(db, d.id, { day: cfg.planDay, war: cfg.war, now: at, send });
       if (res.length) out[d.id] = res;

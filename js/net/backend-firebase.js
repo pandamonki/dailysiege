@@ -301,6 +301,8 @@
     const c = copy(Object.fromEntries(Object.entries(g.game).filter(([k]) => !HIDDEN_KEYS.includes(k))));
     const stream = g.game.battleStream;
     if (stream) c.battleStream = { ...c.battleStream, startsAt: stream.startsAt.toMillis(), endsAt: stream.endsAt.toMillis() };
+    const resAt = g.game.resolvedAt;
+    if (resAt) c.resolvedAt = typeof resAt.toMillis === "function" ? resAt.toMillis() : Number(resAt) || 0;
     return c;
   }
   // battles are saved by date, or "date~wN" from a war's second war on (so wars never clash): the game sees them by date, one war at a time
