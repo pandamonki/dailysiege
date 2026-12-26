@@ -295,7 +295,7 @@ function runBattle(plans, seed, opts = {}) {
   }
   // ----- set up players and armies -----
   plans.forEach(pl => {
-    P[pl.pid] = { ...pl, stance: STANCE_FIX[pl.stance] || pl.stance, bombs: (pl.bombs || []).map(b => ({ ...b })), alive: true, place: 0, kills: 0, ukills: 0, castles: 0, gold: 0, fired: new Set(), retreat: false, defendAll: false, focusLeader: false, helpPid: null, helpUntil: 0,
+    P[pl.pid] = { ...pl, stance: STANCE_FIX[pl.stance] || pl.stance, bombs: (pl.bombs || []).map(b => ({ ...b })), alive: true, place: 0, kills: 0, ukills: 0, castles: 0, gold: 0, gbrk: { units: 0, heroes: 0, castles: 0, bounty: 0, hill: 0, santa: 0, betray: 0 }, fired: new Set(), retreat: false, defendAll: false, focusLeader: false, helpPid: null, helpUntil: 0,
       clashUntil: new Map(),
       targets: (pl.targets || []).slice(), huntIndex: 0, ordV2: !!pl.ordV2, armyPlan: ARMY_PLANS.includes(pl.armyPlan) ? pl.armyPlan : "conquest", fallback: FALL_BACKS.includes(pl.fallback) ? pl.fallback : "none", fallbackUntil: 0, hitT: -9, castleHitT: -9, castleHitBy: null, trapT: -9, pacts: new Set(), hostileTo: new Set(pl.hostile), revenge: new Set(), feud: new Set(), bell: false, retreatT: -99, elimT: null };
   });
@@ -450,7 +450,7 @@ function runBattle(plans, seed, opts = {}) {
   if (HV3) kit.postSetup();
   // Neutral mid-map boss: Santa on the Hill (scales by dayNo; slaying him grants gold + random tiered item)
   if (opts.santa && !opts.duel) {
-    P.neutral = { pid: "neutral", name: "Santa", color: "#d62828", alive: false, orphan: false, pacts: new Set(), hostileTo: new Set(), revenge: new Set(), feud: new Set(), bombs: [], targets: [], fired: new Set(), gold: 0, kills: 0, ukills: 0, castles: 0, hitT: -9, castleHitT: -9, trapT: -9 };
+    P.neutral = { pid: "neutral", name: "Santa", color: "#d62828", alive: false, orphan: false, pacts: new Set(), hostileTo: new Set(), revenge: new Set(), feud: new Set(), bombs: [], targets: [], fired: new Set(), gold: 0, gbrk: { units: 0, heroes: 0, castles: 0, bounty: 0, hill: 0, santa: 0, betray: 0 }, kills: 0, ukills: 0, castles: 0, hitT: -9, castleHitT: -9, trapT: -9 };
     const dNo = Math.max(1, Math.min(7, opts.dayNo || 1));
     const shp = 600 + 210 * dNo, satk = 16 + 8 * dNo;
     const sb = add({ pid: "neutral", kind: "boss", key: "santa", x: NN / 2, y: NN / 2, hx: NN / 2, hy: NN / 2, hp: shp, maxhp: shp, atk: satk, range: 1.4, as: 1.3 * BAL.swing, spd: 1.1 * BAL.move, armor: .15, atype: "hero", armour: "heavy", giftCd: 6 });
@@ -568,20 +568,29 @@ function runBattle(plans, seed, opts = {}) {
     if (!kc || !P[kc.pid] || kc.pid === v.pid || v.kind === "totem" || !hostile(kc.pid, v.pid)) return;
     const uCost = (UNITS[v.key] && UNITS[v.key].cost) || (typeof MERCS !== "undefined" && MERCS[v.key] && MERCS[v.key].min) || 0;
     const uGold = uCost > 0 ? Math.max(1, Math.round(uCost * UNIT_KILL_GOLD_PCT)) : GOLD_KILL.unit;
-    let g = v.kind === "champ" ? Math.round((HERO_KILL_BASE + HERO_KILL_PER_LVL * v.heroLvl) * (1 + .08 * Math.max(0, v.heroLvl - (champOf(kc.pid) ? champOf(kc.pid).heroLvl : v.heroLvl)))) : v.kind === "castle" ? CASTLE_KILL_GOLD : v.militia ? GOLD_KILL.militia : v.kind === "summon" ? GOLD_KILL.summon : v.key === "guard" ? GOLD_KILL.guard : uGold;
-    const rk = RANKS[v.pid]; if ((v.kind === "champ" || v.kind === "castle") && rk && rk <= 3) g += v.kind === "castle" ? bountyGold(rk, (champOf(v.pid) || {}).heroLvl) : bountyHeroGold(rk, v.heroLvl); // dynamic leader bounty: full for keep, 1/3rd for hero
+    const baseG = v.kind === "champ" ? Math.round((HERO_KILL_BASE + HERO_KILL_PER_LVL * v.heroLvl) * (1 + .08 * Math.max(0, v.heroLvl - (champOf(kc.pid) ? champOf(kc.pid).heroLvl : v.heroLvl)))) : v.kind === "castle" ? CASTLE_KILL_GOLD : v.militia ? GOLD_KILL.militia : v.kind === "summon" ? GOLD_KILL.summon : v.key === "guard" ? GOLD_KILL.guard : uGold;
+    const rk = RANKS[v.pid], bG = ((v.kind === "champ" || v.kind === "castle") && rk && rk <= 3) ? (v.kind === "castle" ? bountyGold(rk, (champOf(v.pid) || {}).heroLvl) : bountyHeroGold(rk, v.heroLvl)) : 0; // dynamic leader bounty: full for keep, 1/3rd for hero
+    let g = baseG + bG;
     if (HV3) g *= kit.goldMul(kc, v);
     if (inCentre(v.x, v.y)) g *= 1.5;
     if (TW === "bloodmoon" && v.kind === "champ") g *= TWIST_BLOODMOON;
     { const kh = champOf(kc.pid); if (kh && live(kh) && inCentre(kh.x, kh.y)) g *= CTR_BONUS; }
     g = Math.round(g); P[kc.pid].gold += g;
+    if (g > 0 && P[kc.pid].gbrk) {
+      const cat = v.kind === "champ" ? "heroes" : v.kind === "castle" ? "castles" : "units";
+      if (bG > 0 && baseG + bG > 0) {
+        const bPart = Math.round(g * (bG / (baseG + bG)));
+        P[kc.pid].gbrk.bounty += bPart;
+        P[kc.pid].gbrk[cat] += g - bPart;
+      } else P[kc.pid].gbrk[cat] += g;
+    }
     if (g > 0) ev({ ty: "gold", pid: kc.pid, g, x: v.x, y: v.y, k: v.kind === "champ" ? "h" : v.kind === "castle" ? "c" : "u" });
   }
   function centreTick() {
     const near = ents.filter(e => !e.dead && e.pid !== "neutral" && (e.kind === "champ" || e.kind === "unit") && fighting(e.pid) && inCentre(e.x, e.y));
     const pids = [...new Set(near.map(e => e.pid))], hold = pids.length && pids.every(a => pids.every(b => allied(a, b))) ? pids : [];
     near.forEach(e => { if (e.kind === "champ") st(e.pid).onHill = (st(e.pid).onHill || 0) + 2; });
-    const hm = TW === "hill" ? TWIST_HILL : 1; hold.forEach(pid => { const hg = 2 * hm; P[pid].gold += hg; ev({ ty: "gold", pid, g: hg, hill: 1 }); st(pid).hold += 2; const h = champOf(pid); if (h && live(h) && inCentre(h.x, h.y)) giveXp(h, (top3(pid) ? 2.5 : 3) * hm); });
+    const hm = TW === "hill" ? TWIST_HILL : 1; hold.forEach(pid => { const hg = 2 * hm; P[pid].gold += hg; if (P[pid].gbrk) P[pid].gbrk.hill += hg; ev({ ty: "gold", pid, g: hg, hill: 1 }); st(pid).hold += 2; const h = champOf(pid); if (h && live(h) && inCentre(h.x, h.y)) giveXp(h, (top3(pid) ? 2.5 : 3) * hm); });
     ctrHolder = hold.length ? hold[0] : null;
   }
   function itemTick(e) {
@@ -851,6 +860,7 @@ function runBattle(plans, seed, opts = {}) {
       if (kPid && P[kPid]) {
         const dNo = Math.max(1, Math.min(7, opts.dayNo || 1)), sg = SANTA_GOLD_BASE + SANTA_GOLD_PER_DAY * dNo, drop = santaDropItem(kPid, dNo);
         P[kPid].gold += sg;
+        if (P[kPid].gbrk) P[kPid].gbrk.santa += sg;
         ev({ ty: "gold", pid: kPid, g: sg, x: e.x, y: e.y, k: "h" });
         santaKill = { pid: kPid, gold: sg, item: drop };
         txt(e, `Santa slain! +${sg}g`, "#ffd34d");
@@ -2087,6 +2097,8 @@ function runBattle(plans, seed, opts = {}) {
     const extraDays = PACT_AGE[pk] != null ? Math.max(0, PACT_AGE[pk]) : Math.max(0, (PACT_DAYS[pk] || 1) - 1);
     treachPts[by] = (treachPts[by] || 0) + TREACHERY_PTS + extraDays * BETRAY_DAY_BONUS;
     const take = Math.round(P[vic].gold * TREACHERY_LOOT); P[by].gold += take; P[vic].gold -= take;
+    if (take && P[by].gbrk) P[by].gbrk.betray += take;
+    if (take && P[vic].gbrk) P[vic].gbrk.betray -= take;
   }); // +2 pts + 1 per additional day allied together (per betrayed ally) + 25% of each victim's spoils
   const W8 = PV ? (DAY_WEIGHT_PICK[opts.dayNo] || 1) : dayWeight(BV, opts.dayNo);
   const hillTop = ZV ? (() => { const hs = order.map(q => st(q).hold || 0), mx = Math.max(0, ...hs); return mx >= HILL_MIN ? order.filter((q, i) => hs[i] === mx) : []; })() : []; // zones v1: whoever held the hill longest (a tie shares it)
@@ -2131,7 +2143,8 @@ function runBattle(plans, seed, opts = {}) {
     if (added > 0) log(added === 1 ? "An unclaimed Divine Rapier is drawn to the centre of the battlefield!" : `${added} unclaimed Divine Rapiers are drawn to the centre of the battlefield!`, "big");
   }
   order.forEach(pid => { const c = P[pid].castle; st(pid).castleEnd = c && c.maxhp ? Math.max(0, c.hp) / c.maxhp : 0; });
-  return { stats: ST, twist: TW, ...(santaKill ? { santaKill } : {}), ...(lastAlly ? { lastAlly } : {}), ...(LV2 ? { lvlV2: true } : {}), ...(sdOn() ? { sudden: { t0: sd.t0, go: sd.go, ...(SD2 ? { r: sd.r } : {}) } } : {}), ...(V3 && !opts.duel ? { waves: true, waveCounts: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).length])), ...(plans.some(p => p.waveV2) ? { waveV2: true, ...(BV5 ? { waveGap: WAVE_GAP_V5 } : {}), ...(order.some(pid => (P[pid].waves || []).some(w => w.rush === false)) ? { waveRushOff: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).map((w, i) => (w.rush === false ? i : -1)).filter(i => i >= 0)]).filter(([, a]) => a.length)) } : {}) } : {}) } : {}), me: mePid, feudsNew: [...feudsNew], trapsUsed, awards, ultCast: order.filter(pid => Object.hasOwn(ultTimes, pid)), ultTimes, ...(!fast ? { ultTargets } : {}), lvl: lvlOut, rapiers: swords.filter(s => s.from !== s.to && !(s.from === "neutral" && !s.to)).map(({ from, to }) => ({ from, to })), pairsEnd, pacts0: pact0, team: teamWin, wallMeta: walls.map(w => ({ pid: w.pid, x: w.x0, y: w.y0, dir: w.dir, maxhp: w.maxhp, tier: w.tier, ...(w.born != null ? { born: w.born } : {}) })), tel, frames, events, cdlog, xplog, logs, hl, ranks: RANKS, meta: meta(), results, order, colors: Object.fromEntries(order.map(p => [p, P[p].color])), traps, duration: t };
+  const goldBreak = Object.fromEntries(order.map(pid => [pid, Object.fromEntries(Object.entries(P[pid].gbrk || {}).filter(([, v]) => v))]));
+  return { stats: ST, twist: TW, goldBreak, ...(santaKill ? { santaKill } : {}), ...(lastAlly ? { lastAlly } : {}), ...(LV2 ? { lvlV2: true } : {}), ...(sdOn() ? { sudden: { t0: sd.t0, go: sd.go, ...(SD2 ? { r: sd.r } : {}) } } : {}), ...(V3 && !opts.duel ? { waves: true, waveCounts: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).length])), ...(plans.some(p => p.waveV2) ? { waveV2: true, ...(BV5 ? { waveGap: WAVE_GAP_V5 } : {}), ...(order.some(pid => (P[pid].waves || []).some(w => w.rush === false)) ? { waveRushOff: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).map((w, i) => (w.rush === false ? i : -1)).filter(i => i >= 0)]).filter(([, a]) => a.length)) } : {}) } : {}) } : {}), me: mePid, feudsNew: [...feudsNew], trapsUsed, awards, ultCast: order.filter(pid => Object.hasOwn(ultTimes, pid)), ultTimes, ...(!fast ? { ultTargets } : {}), lvl: lvlOut, rapiers: swords.filter(s => s.from !== s.to && !(s.from === "neutral" && !s.to)).map(({ from, to }) => ({ from, to })), pairsEnd, pacts0: pact0, team: teamWin, wallMeta: walls.map(w => ({ pid: w.pid, x: w.x0, y: w.y0, dir: w.dir, maxhp: w.maxhp, tier: w.tier, ...(w.born != null ? { born: w.born } : {}) })), tel, frames, events, cdlog, xplog, logs, hl, ranks: RANKS, meta: meta(), results, order, colors: Object.fromEntries(order.map(p => [p, P[p].color])), traps, duration: t };
 }
 
 // The server and every viewer share the same replay clock. Betrayals slow

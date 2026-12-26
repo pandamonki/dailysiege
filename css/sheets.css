@@ -910,6 +910,10 @@ h3 .cnt { font: 700 13px/1 var(--f-body); font-style: normal; color: var(--parch
 .pbreak.vbreak { margin-top: 5px; font-size: 13px; color: var(--ink); }
 .pbreak.vbreak b { font-family: var(--f-body); font-size: inherit; display: inline; color: var(--wax); font-weight: 700; }
 .place .pbreak { margin-top: 2px; font-size: 11.5px; }
+.rrow.hs .gbreak { grid-area: 4 / 1 / 5 / 6; margin-top: 2px; }
+.gbreak { font-size: 11.5px; color: var(--ink-soft); line-height: 1.3; font-variant-numeric: tabular-nums; }
+.gbreak b { color: var(--gold-dark); font-weight: 700; }
+.place .gbreak { margin-top: 1px; font-size: 11px; }
 .kitbtn { position: absolute; right: 38px; top: 9px; padding: 1px 8px; border: 1px solid var(--wood-dark); border-radius: 10px; background: var(--parchment-2); color: var(--ink); font: inherit; font-size: 11.5px; cursor: pointer; }
 .kitbtn.on { background: var(--wood-dark); color: var(--parchment); }
 .rcard.open { margin-bottom: 6px; border: 1px solid rgba(62,39,20,.35); border-radius: 8px; background: rgba(255,250,230,.45); overflow: hidden; } .rcard.open.me { border-color: #2f5fa8; background: rgba(47,95,168,.1); }

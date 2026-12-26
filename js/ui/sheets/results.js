@@ -38,7 +38,8 @@ function resultsSheet() {
   bet.filter(h => h.backedBy).forEach(h =>
     pactLines.push(`<li>${esc(N(h.backedBy))} sided with ${esc(N(h.pid))} against ${esc(N(h.other))}.</li>`));
   // gold: tomorrow's income for live games
-  let goldLine = `<div class="stat"><b>${signedGold(me.gold || 0)}</b><span>battle gold including contracts and bets</span></div>`;
+  const myGb = R.goldBreak && R.goldBreak[R.me], myGParts = typeof goldParts === "function" ? goldParts(myGb) : [];
+  let goldLine = `<div class="stat"><b>${signedGold(me.gold || 0)}</b><span>battle gold${myGParts.length ? ` (${myGParts.join(", ")})` : " including contracts and bets"}</span></div>`;
   { const lv = R.lvl && R.lvl[R.me]; if (lv) goldLine += `<div class="stat"><b>${lv.gain ? "+" + lv.gain : "0"}</b><span>hero level${lv.gain === 1 ? "" : "s"} gained${lv.gain ? ` (now ${lv.from + lv.gain})` : ""}</span></div>`; }
   if (isLive() && replay.day && R.board && dayNo < 7) {
     const { base, castle, catchUp, dowry, hires, total } = incomeFor(R.me, R.week, replay.day);
@@ -72,7 +73,7 @@ function resultsSheet() {
     ${diplomacySection(R)}
     ${pactLines.length ? `<div class="sec"><h3>Pacts</h3><ul class="pacts">${pactLines.join("")}</ul></div>` : ""}
     ${board ? `<div class="sec"><h3>${isLive() ? "This week's leaderboard" : "Practice standings"}</h3>${board}</div>` : ""}
-    <div class="sec"><h3>Final placings</h3>${R.results.map(r => `<div class="place${r.pid === R.me ? " me" : ""}"><span class="ord">${ord(r.place)}</span>${crestMark(r.pid, r.color, "bcrest", banOf(r.pid))}<span><b>${esc(N(r.pid))}</b> · ${CLASSES[r.cls].name}<br><span class="muted">${r.fellAt != null ? `Castle fell at ${fmt(r.fellAt)}` : "Still standing"}${r.survivor ? " · hero survived +1" : ""}</span>${ptsBreakHTML(r)}</span><span class="pts">${r.points}<small>${r.kills || 0} hero · ${r.ukills || 0} unit · ${r.castles || 0} castle${r.castles === 1 ? "" : "s"}</small></span></div>`).join("")}
+    <div class="sec"><h3>Final placings</h3>${R.results.map(r => `<div class="place${r.pid === R.me ? " me" : ""}"><span class="ord">${ord(r.place)}</span>${crestMark(r.pid, r.color, "bcrest", banOf(r.pid))}<span><b>${esc(N(r.pid))}</b> · ${CLASSES[r.cls].name}<br><span class="muted">${r.fellAt != null ? `Castle fell at ${fmt(r.fellAt)}` : "Still standing"}${r.survivor ? " · hero survived +1" : ""}</span>${ptsBreakHTML(r)}${typeof goldBreakHTML === "function" ? goldBreakHTML(R.goldBreak && R.goldBreak[r.pid], r.gold) : ""}</span><span class="pts">${r.points}<small>${r.kills || 0} hero · ${r.ukills || 0} unit · ${r.castles || 0} castle${r.castles === 1 ? "" : "s"}</small></span></div>`).join("")}
     ${wt > 1 ? `<p class="muted"><b>Points ×${wt} today</b></p>` : ""}</div>
     <div class="row"><button class="btn wood" data-act="rrestart">Watch full replay</button>${isLive() ? "" : `<button class="btn" data-act="lab">Battle stats</button>`}<button class="btn wax" data-act="rexit">Back to planning</button></div></div>`;
 }
