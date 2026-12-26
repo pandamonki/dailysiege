@@ -1493,7 +1493,7 @@ test("elimination bubbles distinguish castles, heroes with the same name and cla
 test("a custom castle taunt follows a quick hero kill while the default still respects the cooldown", () => {
   const r = combatFixture(`
     a.level = 25; a.cls = "rogue"; a.items = ["rapier", "daedalus", "mkb", "warblade", "stormedge", "banner"]; a.front = "conquest";
-    a.pieces = [champ(b.castle[0], b.castle[1] + 1), unit("raider", b.castle[0], b.castle[1] + 2)];
+    a.pieces = [champ(b.castle[0], b.castle[1] + 1)];
     for (const rival of [b, c, d]) rival.pieces = [champ(...rival.castle)];
     a.banner = { te: "Default!", tc: "Rubble!", th: ids.slice(1).map(uid => ({ uid, line: "Bye!" })) };
     const custom = fight(sides), fast = fight(sides, { fast: true });
@@ -1634,7 +1634,7 @@ test("attack items add whole bonuses once per distinct item in both battle modes
   assert.deepEqual(result, [[46, 46], [46, 46]]);
 });
 
-test("the Divine Rapier adds 53 to weapon hits before armour and leaves Chain Lightning unchanged", () => {
+test("the Divine Rapier adds 100 to weapon hits before armour and leaves Chain Lightning unchanged", () => {
   const r = combatFixture(`
     a.pieces = [champ(8, 7)]; a.cls = "shaman"; a.level = 5; a.tree.b1 = [4, 1];
     b.pieces = [champ(8, 9)]; b.cls = "mage";
@@ -1647,7 +1647,7 @@ test("the Divine Rapier adds 53 to weapon hits before armour and leaves Chain Li
       return [start - hit.d[hp], Number(x.events.find(e => e.ty === "txt" && e.t === cast.t).s)];
     });`);
   // Hero damage against Hero armour is 85%. The Mage has no further armour.
-  assert.deepEqual(r, [[34, 66], [79, 66]]);
+  assert.deepEqual(r, [[34, 66], [119, 66]]);
 });
 
 test("rehearsals give a bot its published inventory after a Rapier loss and Santa reward", () => {

@@ -97,7 +97,7 @@ const ITEMS = {
   daedalus:     { name: "Daedalus",           g: "✠", col: "#ff7a3a", cost: 1740, tier: 4, kind: "passive", desc: "+32 attack damage. Your attacks have a 25% chance to crit for 2.2x damage." },
   cuirass:      { name: "Aegis Cuirass",      g: "⛨", col: "#ffd86a", cost: 1800, tier: 4, kind: "aura", desc: "+167 health, +18% armour, and Aura: allies within 3 tiles gain +11% attack speed." },
   chronorelic:  { name: "Chrono Relic",       g: "⏳", col: "#58e8c0", cost: 1850, tier: 4, kind: "passive", desc: "+138 health and 25% shorter ability and item cooldowns." },
-  rapier:       { name: "Divine Rapier",      g: "⚔", col: "#ffd34d", cost: 3000, fixed: true, tier: 4, kind: "passive", desc: `+53 weapon damage before crits. Drops on death. Heroes without one seek it within ${RAPIER_SEEK_R} tiles. If all six slots are full, the cheapest item goes into the backpack until a slot opens. Unclaimed swords go to the centre.` },
+  rapier:       { name: "Divine Rapier",      g: "⚔", col: "#ffd34d", cost: 3000, fixed: true, tier: 4, kind: "passive", desc: `+100 weapon damage before crits. Drops on death. Heroes without one seek it within ${RAPIER_SEEK_R} tiles. If all six slots are full, the cheapest item goes into the backpack until a slot opens. Unclaimed swords go to the centre.` },
 };
 // From BAL_V4_FROM the stat items are twice as strong for the hero (ITEM_BOOST in sim/battle.js) and the area-buff items are stronger (AURA_BOOST). These are the texts shown then.
 const ITEM_DESC_V4 = {
@@ -142,7 +142,7 @@ const ITEM_DESC_V5 = {
 // the stat bonuses a hero's flat items add on top of its own (scaled by ITEM_X from tuneV1)
 const itemScale = day => (day ? tuneV1For(day) : (typeof tuneV1Now === "function" ? tuneV1Now() : true)) ? ITEM_X : 1;
 let FANG_LIFESTEAL = .12;
-const ITEM_ATK = { whetstone: 4, gauntlets: 8, broadsword: 15, warblade: 18, stormedge: 13, basher: 17, mkb: 20, daedalus: 28, rapier: 53 };
+const ITEM_ATK = { whetstone: 4, gauntlets: 8, broadsword: 15, warblade: 18, stormedge: 13, basher: 17, mkb: 20, daedalus: 28, rapier: 100 };
 const ITEM_HP = { jerkin: 70, hpring: 85, hauberk: 100, wardcloak: 120, chronorelic: 120, mirrorshield: 135, cuirass: 145, vanguard: 180, heart: 315 };
 const ITEM_SPD = { sandals: .2, boots: .42 };
 const ITEM_AS = { gloves: .08, zeal: .15, warblade: .07, stormedge: .27 };

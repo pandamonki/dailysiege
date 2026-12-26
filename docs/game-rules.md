@@ -273,7 +273,7 @@ The simulator keeps fractional values throughout a hit (`deal` and `heal` in `js
    alongside the hero’s or Captain’s base attack.
    Skills that use attack include these bonuses at their own rate. For example, Shield Bash adds half the hero's attack
    and Ambush doubles the sum of its base damage and attack.
-2. **Calculate the hit.** Divine Rapier adds 53 to each weapon hit before crits and defences. It adds nothing to ability formulas,
+2. **Calculate the hit.** Divine Rapier adds 100 to each weapon hit before crits and defences. It adds nothing to ability formulas,
    damage over time or reflections. Crystalys gives basic attacks a 25% chance of a 1.8× critical hit. Daedalus replaces that
    roll with a 25% chance of 2.2×. If the Ranger's Focused Aim scores a crit, its 1.75× takes priority over the item crit.
 3. **Multiply the applicable bonuses and reductions.** These include crits, damage buffs, army temper, the type matchup and
