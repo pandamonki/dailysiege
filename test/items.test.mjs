@@ -25,16 +25,16 @@ test("without the stamp, Gauntlets are still a percentage", () => {
   const g = sim.run(`__hero(["gauntlets"], false)`);
   assert.ok(g.ratio > 1.1, `ratio ${g.ratio}`);
 });
-test("the Iron Standard aura gives 13% with flat items", () => {
-  assert.equal(sim.get("STANDARD_V5"), .13);
+test("the Iron Standard aura gives 18% with flat items", () => {
+  assert.equal(sim.get("STANDARD_V5"), .18);
 });
 
 test("the shop and replay explain crit priority, lifesteal and duplicate auras", () => {
   const desc = sim.get("itemDesc");
   for (const day of [undefined, "2026-12-19"]) {
-    assert.match(desc("crystalys", day), /25%.*1\.55×.*Daedalus overrides Crystalys/i);
-    assert.match(desc("daedalus", day), /\+32 attack.*25%.*1\.85×.*overrides Crystalys/i);
-    assert.match(desc("fang", day), /9\.2%.*health.*spells and poison/i);
+    assert.match(desc("crystalys", day), /25%.*1\.8×.*Daedalus overrides Crystalys/i);
+    assert.match(desc("daedalus", day), /\+32 attack.*25%.*2\.2×.*overrides Crystalys/i);
+    assert.match(desc("fang", day), /13\.8%.*health.*spells and poison/i);
     assert.doesNotMatch(desc("fang", day), /overkill|stack|Rogue|Spirit Leech/i);
     for (const aura of ["banner", "standard", "pipe", "mender"]) assert.match(desc(aura, day), /do not stack/);
   }
@@ -122,7 +122,7 @@ test("auraV2: the Banner, Iron Standard and Pipe are Tier 3 late-game items", ()
 test("auraV2: no aura item is stronger than 30%", () => {
   const cap = sim.get("AURA_V2").cap; assert.equal(cap, .3);
   assert.ok(sim.get("STANDARD_V5") <= cap, "Iron Standard"); assert.ok(.12 * sim.get("AURA_BOOST") <= cap, "Banner of Might");
-  assert.match(sim.run(`itemDesc("pipe", "2026-11-27")`), /21% less damage/);
+  assert.match(sim.run(`itemDesc("pipe", "2026-11-27")`), /30% less damage/);
   assert.match(sim.run(`itemDesc("mender", "2026-11-27")`), /do not stack/);
 });
 test("auraV2 starts on its battle day, so earlier battles replay as fought", () => {
@@ -147,7 +147,7 @@ test("itemHp/itemAtk/itemSpd and itemDesc reflect ITEM_X (tuneV1) and meta recor
   })()`);
   assert.ok(Math.abs(r.hp - 207) < 1e-6, `vanguard hp ${r.hp}`);
   assert.equal(r.atk, 9, `gauntlets atk ${r.atk}`);
-  assert.ok(Math.abs(r.spd - 0.345) < 1e-6, `boots spd ${r.spd}`);
+  assert.ok(Math.abs(r.spd - 0.483) < 1e-6, `boots spd ${r.spd}`);
   assert.match(r.desc, /\+207 health/);
   assert.ok(Math.abs(r.maxhp0 - 747) < 1e-6, `starting shaman+vanguard maxhp0 ${r.maxhp0}`);
   assert.ok(Math.abs(r.fhp - 207) < 1e-6, `fhp ${r.fhp}`);

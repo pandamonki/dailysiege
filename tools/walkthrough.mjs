@@ -323,8 +323,8 @@ for (const name of engines) {
     await tap("#shopbtn");
     for (const [item, rule, tier] of [
       ["whetstone", /\+7 attack/, 1], ["gauntlets", /\+14 attack/, 1],
-      ["fang", /9\.2%.*health.*spells and poison/i, 2], ["crystalys", /Daedalus overrides Crystalys/i, 2],
-      ["daedalus", /\+32 attack.*25%.*1\.85×.*overrides Crystalys/i, 4],
+      ["fang", /13\.8%.*health.*spells and poison/i, 2], ["crystalys", /Daedalus overrides Crystalys/i, 2],
+      ["daedalus", /\+32 attack.*25%.*2\.2×.*overrides Crystalys/i, 4],
     ]) {
       await tap(`#sheet [data-act="itier"][data-v="${tier}"]`);
       const card = `#sheet .shopg [data-act="ish"][data-v="${item}"]`;

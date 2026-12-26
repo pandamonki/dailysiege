@@ -1318,13 +1318,13 @@ test("balance overrides: all item effect stats (including Talisman of Will) are 
     const reset = itemDesc("talisman");
     return { before, after, evBefore, evAfter, shAfter, frAfter, reset };
   })()`);
-  assert.match(r.before, /28% shorter/);
+  assert.match(r.before, /40% shorter/);
   assert.match(r.after, /50% shorter/);
-  assert.match(r.evBefore, /14% chance/);
+  assert.match(r.evBefore, /20% chance/);
   assert.match(r.evAfter, /35% chance/);
   assert.match(r.shAfter, /220 damage/);
   assert.match(r.frAfter, /45%/);
-  assert.match(r.reset, /28% shorter/);
+  assert.match(r.reset, /40% shorter/);
 });
 
 test("hero ultimates: cooldown-based multi-cast in one match and configurable via balance overrides", () => {

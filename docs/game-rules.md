@@ -274,8 +274,8 @@ The simulator keeps fractional values throughout a hit (`deal` and `heal` in `js
    Skills that use attack include these bonuses at their own rate. For example, Shield Bash adds half the hero's attack
    and Ambush doubles the sum of its base damage and attack.
 2. **Calculate the hit.** Divine Rapier adds 53 to each weapon hit before crits and defences. It adds nothing to ability formulas,
-   damage over time or reflections. Crystalys gives basic attacks a 25% chance of a 1.55× critical hit. Daedalus replaces that
-   roll with a 25% chance of 1.85×. If the Ranger's Focused Aim scores a crit, its 1.75× takes priority over the item crit.
+   damage over time or reflections. Crystalys gives basic attacks a 25% chance of a 1.8× critical hit. Daedalus replaces that
+   roll with a 25% chance of 2.2×. If the Ranger's Focused Aim scores a crit, its 1.75× takes priority over the item crit.
 3. **Multiply the applicable bonuses and reductions.** These include crits, damage buffs, army temper, the type matchup and
    the target's defences. From 1:40, hits through `deal` gain another 25% damage (`SUDDEN`). Armour and ordinary damage reduction
    add together, reduced by armour penetration and capped at 80%. Other effects such as Iron Standard apply separately.
@@ -290,7 +290,7 @@ and 85% to Hero or fortified armour (including castles and walls). Hero armour t
 80% from siege and 100% from pure damage. Soldiers and summons deal a further 10% less to heroes (`HERO_GUARD`).
 Magic deals 60% damage against fortified armour.
 
-**Vampiric Fang** gives 9.2% lifesteal. The Rogue has 12% naturally, so a Rogue with Fang heals for 21.2% of health lost
+**Vampiric Fang** gives 13.8% lifesteal. The Rogue has 12% naturally, so a Rogue with Fang heals for 25.8% of health lost
 by each target. Basic attacks, abilities, splash, damage over time and reflected damage can all trigger it. Castles count.
 Walls use a separate calculation (`hitWall`) and give no lifesteal.
 
@@ -300,25 +300,25 @@ The Shaman's **Spirit Leech** heals alongside Fang for 5%, 8.75%, 12.5% or 16.25
 Last Stand Offering multiplies only the Spirit Leech portion of the heal. Spirit Wolves and Blood Pact also use actual health lost.
 
 For example, a Rogue with Fang lands a hit worth 100 damage after defences. Against a target with 100 or more health,
-the Rogue can recover 21.2 health. Against a target with only 20 health left, the same hit can restore just 4.24.
+the Rogue can recover 25.8 health. Against a target with only 20 health left, the same hit can restore just 5.16.
 
 ### Other item effects
 
-- **Block** values after the 15% item bonus are 3.2 for Iron Buckler, 4.8 for Ring of Protection, 6.8 for Vanguard,
-  8.1 for Mirror Shield, and 9.7 for Shiva's Guard (ranged heroes receive 70% of flat damage block). These apply to weapon hits only. Monkey King Bar (`mkb`) grants flat attack and **True Strike** (normal attacks cannot be dodged or missed). Combined item + skill dodge is capped at 40% (excluding Blade Fury) and combined damage reduction is capped at 75% (excluding Anti-Magic Shell immunity).
+- **Block** values after the 15% item bonus are 4.6 for Iron Buckler, 6.9 for Ring of Protection, 9.7 for Vanguard,
+  11.5 for Mirror Shield, and 13.8 for Shiva's Guard (ranged heroes receive 70% of flat damage block). These apply to weapon hits only. Monkey King Bar (`mkb`) grants flat attack and **True Strike** (normal attacks cannot be dodged or missed). Combined item + skill dodge is capped at 40% (excluding Blade Fury) and combined damage reduction is capped at 75% (excluding Anti-Magic Shell immunity).
 - **Orbs** work together when a hit leaves the target alive. Further hits refresh Orb of Poison's 3-second duration.
-  Its base rate of 5.5 damage per second gives 0.55 per tick. The minimum raises that to at least 1 damage every 0.1s before shields.
-  Orb of Corruption makes the target take 14% more damage for 3s starting after the triggering hit.
-  On a normal hit, Orb of Fire starts each splash at 28% of the main hit's damage. Foes within 1.5 tiles
+  Its base rate of 8 damage per second gives 0.8 per tick. The minimum raises that to at least 1 damage every 0.1s before shields.
+  Orb of Corruption makes the target take 20% more damage for 3s starting after the triggering hit.
+  On a normal hit, Orb of Fire starts each splash at 40% of the main hit's damage. Foes within 1.5 tiles
   each take a separate hit with its own multipliers and defences.
 - **Aura items** affect the holder, their troops and nearby allies, excluding castles. Within 3 tiles, Banner of Might adds
-  17% damage, Iron Standard cuts incoming damage by 13%, Aegis Cuirass adds 11% attack speed, and Mender's Charm restores 8.5 health per second. Pipe of Insight
-  cuts hero ability damage by 21% within 4 tiles. Different auras combine. Copies of an aura never stack (`auraV2`).
-- **Healing Salve** restores 155 health below half health. Mending Herbs restore 2 per second. Ring of Health adds 98
-  maximum health and restores 3.5 per second. Boots of Speed add 0.35 tiles per second.
-- **Anti-Magic Shell** activates on engagement with an enemy hero when ready. For 4.5s it sets the damage multiplier
+  24% damage, Iron Standard cuts incoming damage by 18%, Aegis Cuirass adds 11% attack speed, and Mender's Charm restores 12 health per second. Pipe of Insight
+  cuts hero ability damage by 30% within 4 tiles. Different auras combine. Copies of an aura never stack (`auraV2`).
+- **Healing Salve** restores 220 health below half health. Mending Herbs restore 3 per second. Ring of Health adds 98
+  maximum health and restores 5 per second. Boots of Speed add 0.48 tiles per second.
+- **Anti-Magic Shell** activates on engagement with an enemy hero when ready. For 6.5s it sets the damage multiplier
   for hero abilities, ultimates and magic attacks to zero. The 1 damage minimum still applies before shields.
-  Talisman of Will shortens stuns, roots, slows and silences by 28%.
+  Talisman of Will shortens stuns, roots, slows and silences by 40%.
 - **Rune of Homecoming** can trigger more than 4 tiles from home when the castle comes under attack or the hero drops below
   30% health. After a 1s channel the hero and nearby allies within 4 tiles return to their own castles. Cooldown is 30s.
 - Since 18 Dec 2026 (`ITEM_COST_V2_FROM`), shop prices include a 30% increase rounded to the nearest 5 gold.

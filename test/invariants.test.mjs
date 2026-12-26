@@ -1492,8 +1492,8 @@ test("elimination bubbles distinguish castles, heroes with the same name and cla
 
 test("a custom castle taunt follows a quick hero kill while the default still respects the cooldown", () => {
   const r = combatFixture(`
-    a.level = 25; a.cls = "rogue"; a.items = ["rapier", "daedalus", "mkb", "warblade"]; a.front = "conquest";
-    a.pieces = [champ(b.castle[0], b.castle[1] + 1), unit("raider", b.castle[0], b.castle[1] + 2), unit("raider", b.castle[0] + 1, b.castle[1] + 1)];
+    a.level = 25; a.cls = "rogue"; a.items = ["rapier", "daedalus", "mkb", "warblade", "stormedge", "banner"]; a.front = "conquest";
+    a.pieces = [champ(b.castle[0], b.castle[1] + 1), unit("raider", b.castle[0], b.castle[1] + 2)];
     for (const rival of [b, c, d]) rival.pieces = [champ(...rival.castle)];
     a.banner = { te: "Default!", tc: "Rubble!", th: ids.slice(1).map(uid => ({ uid, line: "Bye!" })) };
     const custom = fight(sides), fast = fight(sides, { fast: true });

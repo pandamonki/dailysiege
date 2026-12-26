@@ -230,7 +230,7 @@ let ACTIVE_BALANCE_OVERRIDES = {};
   const fxp = (item, k, label, min, max, step) => fx(`ITEM_FX.${k}`, item, label, min, max, step, ...prop(ITEM_FX, k));
   fx("ITEM_V6.runeChannel", "scroll", "Channel time (s)", 0, 10, 0.1, ...prop(ITEM_V6, "runeChannel"));
   fxp("scroll", "runeR", "Allies taken home within (tiles)", 0, 10, 0.1);
-  fx("ITEM_V6.will", "talisman", "CC duration multiplier (0.72 = 28% shorter)", 0, 1, 0.01, ...prop(ITEM_V6, "will"));
+  fx("ITEM_V6.will", "talisman", "CC duration multiplier (0.6 = 40% shorter)", 0, 1, 0.01, ...prop(ITEM_V6, "will"));
   fx("ITEM_V6.crys.0", "crystalys", "Crit chance (0-1)", 0, 1, 0.01, () => ITEM_V6.crys[0], v => { ITEM_V6.crys[0] = v; });
   fx("ITEM_V6.crys.1", "crystalys", "Crit damage multiplier", 1, 5, 0.05, () => ITEM_V6.crys[1], v => { ITEM_V6.crys[1] = v; });
   fx("ITEM_FX.daedalusCrit.0", "daedalus", "Crit chance (0-1)", 0, 1, 0.01, () => ITEM_FX.daedalusCrit[0], v => { ITEM_FX.daedalusCrit[0] = v; });
