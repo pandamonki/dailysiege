@@ -125,7 +125,7 @@ test("lifesteal and Spirit Leech heal only from HP lost, including during Avatar
   };
   const checkHeal = (hero, expected) => assert.ok(Math.abs(hero.healed - expected) < 1e-6, `${hero.cls} healed ${hero.healed}, expected ${expected}`);
   const rogue = level => hero("attacker", "rogue", level, ["fang", "gauntlets"]);
-  const rate = .12 + .12 * sim.get("ITEM_X"), hp = sim.get("champBase")("warrior", true).hp;
+  const rate = .12 + sim.get("FANG_LIFESTEAL") * sim.get("ITEM_X"), hp = sim.get("champBase")("warrior", true).hp;
   const [survivor, weak] = duel(rogue(1), 10);
   assert.ok(survivor.survived && survivor.taken > 0);
   checkHeal(weak, survivor.taken * rate); // after armour and Buckler
@@ -1492,8 +1492,8 @@ test("elimination bubbles distinguish castles, heroes with the same name and cla
 
 test("a custom castle taunt follows a quick hero kill while the default still respects the cooldown", () => {
   const r = combatFixture(`
-    a.level = 25; a.cls = "rogue"; a.items = ["rapier", "daedalus", "gauntlets"]; a.front = "conquest";
-    a.pieces = [champ(b.castle[0], b.castle[1] + 1), unit("raider", b.castle[0], b.castle[1] + 2), unit("raider", b.castle[0] + 1, b.castle[1] + 1)];
+    a.level = 25; a.cls = "rogue"; a.items = ["rapier", "daedalus", "mkb", "warblade", "stormedge", "banner"]; a.front = "conquest";
+    a.pieces = [champ(b.castle[0], b.castle[1] + 1)];
     for (const rival of [b, c, d]) rival.pieces = [champ(...rival.castle)];
     a.banner = { te: "Default!", tc: "Rubble!", th: ids.slice(1).map(uid => ({ uid, line: "Bye!" })) };
     const custom = fight(sides), fast = fight(sides, { fast: true });
@@ -1631,10 +1631,10 @@ test("attack items add whole bonuses once per distinct item in both battle modes
       const base = hero([]), equipped = hero(["whetstone", "gauntlets", "daedalus", "daedalus"]);
       return [equipped.atk0 - base.atk0, equipped.fatk];
     });`);
-  assert.deepEqual(result, [[67, 67], [67, 67]]);
+  assert.deepEqual(result, [[46, 46], [46, 46]]);
 });
 
-test("the Divine Rapier adds 75 to weapon hits before armour and leaves Chain Lightning unchanged", () => {
+test("the Divine Rapier adds 100 to weapon hits before armour and leaves Chain Lightning unchanged", () => {
   const r = combatFixture(`
     a.pieces = [champ(8, 7)]; a.cls = "shaman"; a.level = 5; a.tree.b1 = [4, 1];
     b.pieces = [champ(8, 9)]; b.cls = "mage";
@@ -1647,7 +1647,7 @@ test("the Divine Rapier adds 75 to weapon hits before armour and leaves Chain Li
       return [start - hit.d[hp], Number(x.events.find(e => e.ty === "txt" && e.t === cast.t).s)];
     });`);
   // Hero damage against Hero armour is 85%. The Mage has no further armour.
-  assert.deepEqual(r, [[34, 66], [98, 66]]);
+  assert.deepEqual(r, [[34, 66], [119, 66]]);
 });
 
 test("rehearsals give a bot its published inventory after a Rapier loss and Santa reward", () => {
