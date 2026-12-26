@@ -313,81 +313,13 @@ function runBattle(plans, seed, opts = {}) {
   const setJob = (e, z) => { e.job = z === "guard" ? "guard" : "front"; if (e.job === "guard") e.order = "guard"; };
   // the army plan this fighter goes by: the Front's plan
   const planOf = e => P[e.pid].armyPlan;
-  // zones v1: walk toward (x, y), round the hill if need be; a soldier that keeps trying and getting nowhere (pinned on its own fence, or between trees and a fence) may step through its own side's fences for a moment
-  // zones v1: a castle's gate, GATE_OUT tiles out from it toward the hill, where the road leaves its base through the trees
-  const gateR = TG && TG.clumps.length ? Math.max(CTR_R + .8, Math.min(...TG.clumps.map(c => hyp(c.x - TG.cc, c.y - TG.cc) - c.r)) - RING_GAP) : null; // how far from the middle the gates stand: just inside the tree clumps
-  const gateOf = c => { const dx = ctrX - c.x, dy = ctrY - c.y, L = hyp(dx, dy) || 1, k = gateR != null ? Math.max(0, L - gateR) : Math.min(GATE_OUT, L * .6); return { x: c.x + dx / L * k, y: c.y + dy / L * k, fx: dx / L, fy: dy / L }; };
-  // the Front marches out through its own gate into the middle, then comes at a lord's base through that lord's gate (cutting straight
-  // across from gate to castle ran into the tree clumps). A lord beside it is attacked straight along the flank instead.
-  // o: what it is walking to; returns a waypoint, or null to walk straight
-  const midXY = NN / 2;
-  const ringOrder = plans.slice().sort((a, b) => datan2(a.castle[0] + .5 - midXY, a.castle[1] + .5 - midXY) - datan2(b.castle[0] + .5 - midXY, b.castle[1] + .5 - midXY)).map(p => p.pid);
-  const flankPt = pid => { const c = P[pid].castle; return [midXY + (c.x - midXY) * .78, midXY + (c.y - midXY) * .78]; };
-  // If 1 or 2 intermediate seats along the ring between fromPid and toPid are all allied (or eliminated) and the flank arc is shorter than going through the middle, return those waypoints.
-  const alliedFlank = (fromPid, toPid) => {
-    const m = ringOrder.length; if (m < 4 || !toPid || fromPid === toPid) return null;
-    const i0 = ringOrder.indexOf(fromPid), i1 = ringOrder.indexOf(toPid); if (i0 < 0 || i1 < 0) return null;
-    const c0 = P[fromPid].castle, c1 = P[toPid].castle; if (!c0 || !c1) return null;
-    const g0 = gateOf(c0), g1 = gateOf(c1);
-    const viaCtr = hyp(c0.x - g0.x, c0.y - g0.y) + hyp(g0.x - g1.x, g0.y - g1.y) + hyp(g1.x - c1.x, g1.y - c1.y);
-    let best = null, bestLen = viaCtr - .25;
-    for (const step of [1, -1]) {
-      const mids = [];
-      for (let k = 1; k <= 2; k++) {
-        const idx2 = (i0 + step * k + m) % m;
-        if (idx2 === i1) break;
-        mids.push(ringOrder[idx2]);
-      }
-      if (!mids.length || (i0 + step * (mids.length + 1) + m) % m !== i1) continue;
-      if (!mids.every(mid => allied(fromPid, mid) || !P[mid].alive)) continue;
-      const pts = mids.map(flankPt);
-      let len = hyp(c0.x - pts[0][0], c0.y - pts[0][1]) + hyp(pts[pts.length - 1][0] - c1.x, pts[pts.length - 1][1] - c1.y);
-      for (let k = 0; k < pts.length - 1; k++) len += hyp(pts[k][0] - pts[k + 1][0], pts[k][1] - pts[k + 1][1]);
-      if (len < bestLen) { bestLen = len; best = pts; }
-    }
-    return best;
+  // Holistic smart pathing: goTo routes via the unified A* pathfinder in moveToward,
+  // preferring open roads / the middle / allied flanks over marching through third-party hostile bases.
+  const goTo = (e, x, y, stop, o) => {
+    const p = P[e.pid];
+    const avoidThirdParty = !!(ZV && p && p.zv && e.job === "front" && !sdOn() && o && o.pid && o.pid !== e.pid && !p.beside.has(o.pid));
+    moveToward(e, x, y, stop, o, avoidThirdParty);
   };
-  const gateRoute = (e, x, y, o) => { const p = P[e.pid]; if (!p.zv || e.job !== "front" || sdOn() || !p.castle || p.castle.dead || (o && p.beside.has(o.pid))) return null;
-    if (o && o.pid && o.pid !== e.pid && P[o.pid] && P[o.pid].castle) {
-      // If currently at or near another castle (e.g. a freshly razed enemy or an ally), check direct neighbour or allied/fallen flank from there first
-      let nearPid = null, nearD = 5.5;
-      for (const pid2 of order) { const c2 = P[pid2] && P[pid2].castle; if (!c2) continue; const dc = hyp(e.x - c2.x, e.y - c2.y); if (dc < nearD) { nearD = dc; nearPid = pid2; } }
-      if (nearPid && nearPid !== e.pid && nearPid !== o.pid) {
-        const m = ringOrder.length, i0 = ringOrder.indexOf(nearPid), i1 = ringOrder.indexOf(o.pid);
-        if (i0 >= 0 && i1 >= 0 && ((i0 + 1) % m === i1 || (i0 - 1 + m) % m === i1)) return null; // next-door base: march straight along the flank
-        const flankFromHere = alliedFlank(nearPid, o.pid);
-        if (flankFromHere) {
-          const q = P[o.pid].castle, de = hyp(e.x - q.x, e.y - q.y);
-          for (const pt of flankFromHere) { const dp = hyp(pt[0] - q.x, pt[1] - q.y); if (de > dp + .6 && hyp(e.x - pt[0], e.y - pt[1]) > 1.2) return pt; }
-          return null;
-        }
-      }
-      const flank = alliedFlank(e.pid, o.pid);
-      if (flank) {
-        const q = P[o.pid].castle, de = hyp(e.x - q.x, e.y - q.y);
-        for (const pt of flank) {
-          const dp = hyp(pt[0] - q.x, pt[1] - q.y);
-          if (de > dp + .6 && hyp(e.x - pt[0], e.y - pt[1]) > 1.2) return pt;
-        }
-        return null;
-      }
-    }
-    const my = gateOf(p.castle), out = (e.x - p.castle.x) * my.fx + (e.y - p.castle.y) * my.fy;
-    const gd = hyp(my.x - p.castle.x, my.y - p.castle.y); if (out >= gd - .5) e.outGate = true; else if (hyp(e.x - p.castle.x, e.y - p.castle.y) < 2) e.outGate = false; // once through its gate it heads on (not back to it) until it is home again
-    if (!e.outGate && out < gd - .5 && hyp(x - e.x, y - e.y) > 3 && hyp(x - p.castle.x, y - p.castle.y) > hyp(my.x - p.castle.x, my.y - p.castle.y) + 1 && ((x - p.castle.x) * my.fx + (y - p.castle.y) * my.fy) < hyp(x - p.castle.x, y - p.castle.y) * dcos(GATE_CONE)) { // still inside my base, the goal outside it and off to one side: out through my gate first,
-      const lat = (e.x - p.castle.x) * my.fy - (e.y - p.castle.y) * my.fx, k = Math.min(gd, Math.max(0, out) + 1); // keeping to my road (clear of trees) once on it
-      return Math.abs(lat) > .5 ? [p.castle.x + my.fx * k, p.castle.y + my.fy * k] : [my.x, my.y]; }
-    const q = o && P[o.pid] && P[o.pid].castle; if (!q || q.dead || o.pid === e.pid || hyp(o.x - q.x, o.y - q.y) > hyp(gateOf(q).x - q.x, gateOf(q).y - q.y) + 1) return null; // only a goal inside a lord's base is come at through its gate
-    const g = gateOf(q), gq = hyp(g.x - q.x, g.y - q.y), rq = hyp(e.x - q.x, e.y - q.y); if (rq <= gq + .3) return null; // already inside their base
-    // to their gate first (gate to gate stays inside the tree clumps between bases), then in along their road; a cut straight across ran into the clumps
-    const on = (e.x - q.x) * g.fy - (e.y - q.y) * g.fx; return hyp(e.x - g.x, e.y - g.y) < 1 || (Math.abs(on) < .6 && ((e.x - q.x) * g.fx + (e.y - q.y) * g.fy) > 0) ? null : [g.x, g.y]; };
-  const goTo = (e, x, y, stop, o) => { if (!ZV) { moveToward(e, x, y, stop); return; } const w = gateRoute(e, x, y, o);
-    if (!e.mv || t - e.mv.t >= 1) { const moved = e.mv ? hyp(e.x - e.mv.x, e.y - e.mv.y) : 1; e.stuckN = moved < .15 && hyp(x - e.x, y - e.y) > stop + .5 ? (e.stuckN || 0) + 1 : 0; e.mv = { t, x: e.x, y: e.y };
-      if (e.stuckN >= STUCK_SECS) { // pinned (between trees and a fence, say): through its own side's fences for a moment, and a step aside, each time the other way
-        if (walls.some(q => q.hp > 0 && !hostile(e.pid, q.pid) && hyp(q.x0 + .5 - e.x, q.y0 + .5 - e.y) < 2.2)) e.ghostT = t + 1.5;
-        const gx = x - e.x, gy = y - e.y, gl = hyp(gx, gy) || 1, sd = (e.sideN = (e.sideN || 0) + 1) % 2 ? 1 : -1; e.detour = { x: e.x - gy / gl * 1.6 * sd - gx / gl * .6, y: e.y + gx / gl * 1.6 * sd - gy / gl * .6, until: t + 1.2 }; e.wp = null; e.stuckN = 0; } }
-    if (e.detour && t < e.detour.until) { moveToward(e, e.detour.x, e.detour.y, .2); return; }
-    if (w) moveToward(e, w[0], w[1], .2); else moveToward(e, x, y, stop); };
   const holdsHill = e => { const p = P[e.pid]; return p.zv ? e.job === "front" && p.front === "hill" : p.heading === "centre"; };
   plans.forEach(pl => pl.pacts.forEach(o => { if (P[o]) { P[pl.pid].pacts.add(o); P[o].pacts.add(pl.pid); } }));
   (plans.feuds || []).forEach(k => { const [a, b] = k.split("|"); if (P[a] && P[b]) { P[a].feud.add(b); P[b].feud.add(a); P[a].hostileTo.add(b); P[b].hostileTo.add(a); P[a].pacts.delete(b); P[b].pacts.delete(a); } }); // betrayers and their victims stay rivals for the rest of the war
@@ -663,61 +595,18 @@ function runBattle(plans, seed, opts = {}) {
     return null;
   };
   const nearestWall = e => minBy(walls.filter(w => w.hp > 0 && hostile(e.pid, w.pid) && hyp(w.x0 + .5 - e.x, w.y0 + .5 - e.y) <= 2), w => hyp(w.x0 + .5 - e.x, w.y0 + .5 - e.y));
-  // walls v2: a soldier whose straight line home or to its target runs into a friendly fence finds a way round on the tile grid (fences and trees block; enemy fences are left to be hacked)
-  const treeTileAt = TG ? Array.from({ length: NN }, (_, r) => Array.from({ length: NN }, (_, c) => !!treeHit(c + .5, r + .5))) : null;
-  const friendWallOn = (e, x, y) => walls.some(w => w.hp > 0 && !hostile(e.pid, w.pid) && Math.abs(x - w.x0 - .5) < (w.dir === "v" ? .3 : .72) && Math.abs(y - w.y0 - .5) < (w.dir === "v" ? .72 : .3)) || getWallDiags().some(d0 => d0.a.hp > 0 && d0.b.hp > 0 && !hostile(e.pid, d0.a.pid) && Math.abs(x - d0.cx) < .36 && Math.abs(y - d0.cy) < .36);
-  const segBox = (x0, y0, x1, y1, cx, cy, lx, ly) => { // does the segment pass through the box (slab test)?
-    let lo = 0, hi = 1; const d = [x1 - x0, y1 - y0], o = [x0 - cx, y0 - cy], h = [lx, ly];
-    for (let a = 0; a < 2; a++) { if (Math.abs(d[a]) < 1e-9) { if (Math.abs(o[a]) >= h[a]) return false; continue; } let t1 = (-h[a] - o[a]) / d[a], t2 = (h[a] - o[a]) / d[a]; if (t1 > t2) [t1, t2] = [t2, t1]; lo = Math.max(lo, t1); hi = Math.min(hi, t2); if (lo >= hi) return false; }
-    return true; };
-  const lineHitsFriendWall = (e, x0, y0, x1, y1) => walls.some(w => w.hp > 0 && !hostile(e.pid, w.pid) && Math.abs(w.x0 + .5 - x0) < 5 && Math.abs(w.y0 + .5 - y0) < 5 && segBox(x0, y0, x1, y1, w.x0 + .5, w.y0 + .5, w.dir === "v" ? .3 : .72, w.dir === "v" ? .72 : .3)) || getWallDiags().some(d0 => d0.a.hp > 0 && d0.b.hp > 0 && !hostile(e.pid, d0.a.pid) && Math.abs(d0.cx - x0) < 5 && Math.abs(d0.cy - y0) < 5 && segBox(x0, y0, x1, y1, d0.cx, d0.cy, .36, .36));
-  const lineHitsEnemyWall = (e, x0, y0, x1, y1) => walls.find(w => w.hp > 0 && hostile(e.pid, w.pid) && Math.abs(w.x0 + .5 - x0) < 3 && Math.abs(w.y0 + .5 - y0) < 3 && segBox(x0, y0, x1, y1, w.x0 + .5, w.y0 + .5, w.dir === "v" ? .3 : .72, w.dir === "v" ? .72 : .3)) || null;
-  function wallPath(e, gx, gy, includeEnemy = false, maxNodes = 9999) { // breadth-first over tiles from the soldier's tile to the goal's; returns tile centres, or null if there is no way
-    const cl = v => Math.max(0, Math.min(NN - 1, Math.floor(v))), sr = cl(e.y), sc = cl(e.x), tr = cl(gy), tc = cl(gx), blocked = new Set();
-    walls.forEach(w => { if (w.hp > 0 && (includeEnemy || !hostile(e.pid, w.pid))) blocked.add(w.y0 * NN + w.x0); });
-    const lo = TG ? 1 : 0, free = (r, c) => r >= lo && c >= lo && r < NN - lo && c < NN - lo && !blocked.has(r * NN + c) && !(treeTileAt && treeTileAt[r][c]); // with the forest rim, the outermost ring of tiles can't be stood in
-    const prev = new Map(), q = []; // start from the soldier's tile, or, if a fence stands in it, from the neighbouring tiles it can walk straight into
-    const hitFn = includeEnemy ? (en, a, b, c, d) => lineHitsFriendWall(en, a, b, c, d) || !!lineHitsEnemyWall(en, a, b, c, d) : lineHitsFriendWall;
-    if (free(sr, sc)) { prev.set(sr * NN + sc, -1); q.push(sr * NN + sc); }
-    else for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const r2 = sr + dr, c2 = sc + dc; if ((dr || dc) && free(r2, c2) && !hitFn(e, e.x, e.y, c2 + .5, r2 + .5)) { prev.set(r2 * NN + c2, -1); q.push(r2 * NN + c2); } }
-    for (let qi = 0; qi < q.length && qi < maxNodes; qi++) { const k = q[qi], r = Math.floor(k / NN), c = k % NN; if (r === tr && c === tc) break;
-      for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const r2 = r + dr, c2 = c + dc, k2 = r2 * NN + c2; if (!prev.has(k2) && (free(r2, c2) || (r2 === tr && c2 === tc))) { prev.set(k2, k); q.push(k2); } } }
-    const end = tr * NN + tc; if (!prev.has(end)) return null;
-    const out = []; for (let k = end; k !== -1; k = prev.get(k)) out.push([k % NN + .5, Math.floor(k / NN) + .5]); return out.reverse();
-  }
-  function wallWaypoint(e, x, y) { // where to head next instead of (x, y), or null to go straight; routes around friendly walls, and routes around enemy walls if a short local detour exists else attacks them
-    if (!walls.some(w => w.hp > 0)) return null;
-    const L0 = hyp(x - e.x, y - e.y), k0 = Math.min(1, 4 / L0);
-    if (lineHitsFriendWall(e, e.x, e.y, e.x + (x - e.x) * k0, e.y + (y - e.y) * k0)) {
-      const gk = Math.floor(x) + "," + Math.floor(y) + "f";
-      if (!e.wp || e.wp.gk !== gk || t >= e.wp.until) { const pth = wallPath(e, x, y, false); e.wp = pth ? { gk, until: t + 1, pth } : { gk, until: t + 1, pth: null }; }
-      const pth = e.wp.pth; if (!pth || !pth.length) { e.ghostT = t + 1; return null; }
-      let best = null; for (let i = pth.length - 1; i >= 0; i--) { const [px, py] = pth[i]; if (!lineHitsFriendWall(e, e.x, e.y, px, py)) { best = pth[i]; break; } }
-      return best || pth[Math.min(1, pth.length - 1)];
-    }
-    if (!e.wallTgt && !UNITS[e.key]?.tower) {
-      const ke = Math.min(1, 2.2 / L0), ew = lineHitsEnemyWall(e, e.x, e.y, e.x + (x - e.x) * ke, e.y + (y - e.y) * ke);
-      if (ew) {
-        const gk = Math.floor(x) + "," + Math.floor(y) + "e";
-        if (!e.wp || e.wp.gk !== gk || t >= e.wp.until) {
-          const aimX = e.x + (x - e.x) * Math.min(1, 5 / L0), aimY = e.y + (y - e.y) * Math.min(1, 5 / L0);
-          const pth = wallPath(e, aimX, aimY, true, 90);
-          const okPath = pth && pth.length <= 12;
-          e.wp = { gk, until: t + 1.2, pth: okPath ? pth : null };
-        }
-        const pth = e.wp.pth;
-        if (pth && pth.length) return pth[Math.min(1, pth.length - 1)];
-        if (!inCombat(e)) { e.wallTgt = ew; e.wallUntil = t + 4; }
-        return null;
-      }
-    }
-    e.wp = null; return null;
-  }
+  const wallHitDmg = e => e.atk * (1 + fxv(e, "atkbuf")) * typeMultiplier(e.atype || "blade", "fortified", V4) * (e.key === "raider" ? (e.ut >= 1 ? 1.96 : 1.4) : 1) * (e.key === "ram" && e.ut >= 2 ? 1.5 : 1) * (HV3 ? kit.wallMul(e) : 1) * (P[e.pid] && P[e.pid].blessing === "siege" ? BLESS_SIEGE : 1);
+  const wallDps = e => {
+    if (!(e.atk > 0) || !(e.as > 0)) return 0;
+    const asRate = Math.max(.2, 1 + fxv(e, "asbuf") + (e.itemAs || 0));
+    return (wallHitDmg(e) / e.as) * asRate;
+  };
+  const nav = createPathfinder({ NN, TG, treeHit, walls, getWallDiags, ents, P, baseOwner, hostile, sdOn, sd: () => sd, wallDps, WV2 });
   function hitWall(e, w) {
     e.dealT = t;
-    const wx = w.x0 + .5, wy = w.y0 + .5, wd = e.atk * (1 + fxv(e, "atkbuf")) * typeMultiplier(e.atype || "blade", "fortified", V4) * (e.key === "raider" ? (e.ut >= 1 ? 1.96 : 1.4) : 1) * (e.key === "ram" && e.ut >= 2 ? 1.5 : 1) * (HV3 ? kit.wallMul(e) : 1) * (P[e.pid] && P[e.pid].blessing === "siege" ? BLESS_SIEGE : 1); st(w.pid).wallHit += Math.min(wd, Math.max(0, w.hp)); w.hp -= wd;
+    const wx = w.x0 + .5, wy = w.y0 + .5, wd = wallHitDmg(e); st(w.pid).wallHit += Math.min(wd, Math.max(0, w.hp)); w.hp -= wd;
     ev({ ty: "slash", x: wx, y: wy, c: "#d9c9a0" });
-    if (w.hp <= 0) { w.hp = 0; aoe(wx, wy, .9, "#a08050", .6); }
+    if (w.hp <= 0) { w.hp = 0; nav.bump(); aoe(wx, wy, .9, "#a08050", .6); }
   }
 
   // ----- combat core -----
@@ -882,6 +771,7 @@ function runBattle(plans, seed, opts = {}) {
   }
   function kill(e, src, trapPid) {
     e.dead = true; e.hp = 0; e.tgt = null;
+    if (e.kind === "castle" || e.anchor) nav.bump();
     // Only a totem destroyed by damage reaches kill. Expiry and cleanup have separate die events.
     ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: src && src.x != null ? Math.sign(e.x - src.x) : 0, ...(e.gt || e.relic ? { shatter: true } : {}) });
     if (e.cart) boom(e);
@@ -1327,27 +1217,67 @@ function runBattle(plans, seed, opts = {}) {
     const x = ux + sx * scale, y = uy + sy * scale, len = hyp(x, y);
     return [x / len, y / len];
   }
-  function moveToward(e, x, y, stop) {
+  function moveToward(e, x, y, stop, goalObj = null, avoidThirdParty = false) {
     if (fxv(e, "stun") || fxv(e, "root") || fxv(e, "aim")) return;
     if (TG && e.kind !== "totem") { const g = treeHit(x, y); if (g) { x += g.nx * (g.d + .05); y += g.ny * (g.d + .05); } } // a spot inside the trees can never be reached: aim just outside them instead of circling the trunk
-    if (WV2 && walls.length && e.kind !== "totem" && hyp(x - e.x, y - e.y) > stop) { const wp = wallWaypoint(e, x, y); if (wp) { x = wp[0]; y = wp[1]; stop = Math.min(stop, .05); } }
+    const distGoal = hyp(x - e.x, y - e.y);
+    if (distGoal <= stop) return;
+
+    // Holistic A* pathing around trees, castles, towers, and walls
+    if (e.kind !== "totem" && !(e.ghostT > t) && distGoal > .35) {
+      const ver = nav.version();
+      const tr = Math.floor(y), tc = Math.floor(x);
+      const gk = (goalObj ? goalObj.id : "") + (avoidThirdParty ? ":f" : "");
+      const np = e.navPath;
+      const stale = !np || np.ver !== ver || np.gk !== gk || t >= np.until ||
+        Math.abs(np.tr - tr) + Math.abs(np.tc - tc) >= 2;
+      if (stale) {
+        if (!avoidThirdParty && nav.losClear(e, e.x, e.y, x, y, goalObj, false)) {
+          e.navPath = { ver, gk, tr, tc, until: t + .6 + (e.id % 5) * .08, pts: null, idx: 0, breachWall: null };
+        } else {
+          const res = nav.findPath(e, x, y, goalObj, avoidThirdParty);
+          if (res.trappedFriendly) {
+            e.ghostT = t + 1.5;
+            e.navPath = null;
+          } else {
+            e.navPath = { ver, gk, tr, tc, until: t + 1.2 + (e.id % 5) * .1, pts: res.pts, idx: 0, breachWall: res.breachWall };
+          }
+        }
+      }
+      const cur = e.navPath;
+      if (cur && cur.pts && cur.pts.length) {
+        // If the optimal path intentionally routes through an enemy wall, engage it upon arrival
+        const bw = cur.breachWall;
+        if (bw && bw.hp > 0 && !e.wallTgt && !UNITS[e.key]?.tower && (!(e.ram || e.cat) || e.breaker) &&
+            hyp(e.x - (bw.x0 + .5), e.y - (bw.y0 + .5)) <= Math.max(e.range + .85, 1.5) &&
+            (e.breaker || !inCombat(e))) {
+          e.wallTgt = bw;
+          e.wallUntil = t + 4;
+        }
+        const pts = cur.pts;
+        while (cur.idx < pts.length - 1 && hyp(pts[cur.idx][0] - e.x, pts[cur.idx][1] - e.y) < .48) cur.idx++;
+        x = pts[cur.idx][0];
+        y = pts[cur.idx][1];
+        if (cur.idx < pts.length - 1) stop = Math.min(stop, .05);
+      }
+    }
+
     const dx = x - e.x, dy = y - e.y, dd = hyp(dx, dy); if (dd <= stop) return;
     let vx = dx / dd, vy = dy / dd;
     if (e.job === "front" && !e.waveDef && !e.hunter && !sdOn() && !inBetrayApproach(e) &&
-        !e.retreating && !(e.fleeUntil > t) && !e.tauntBy && !e.wallTgt && !(e.detour?.until > t)) {
+        !e.retreating && !(e.fleeUntil > t) && !e.tauntBy && !e.wallTgt) {
       const dir = passingDirection(e, vx, vy);
       if (dir) [vx, vy] = dir;
     }
     const inForm = (e.kind === "unit" || (e.kind === "champ" && (!P[e.pid].zv || e.job === "front"))) && !e.cart && !e.ram && P[e.pid] && P[e.pid].hold && (e.order || "army") === "army";
     const sp = inForm ? Math.min(e.spd, P[e.pid].slow) : e.spd, step = Math.min(dd - stop, sp * (1 - fxv(e, "slow")) * (1 + (inForm ? 0 : (e.v3ms || 0)) + (P[e.pid] && P[e.pid].blessing === "fury" ? BLESS_FURY_MS : 0)) * DT), nx = e.x + vx * step, ny = e.y + vy * step;
     if (TG && e.kind !== "totem") { const L = Math.min(TREE_LOOK, dd);
-      if (treeHit(nx, ny) || !treeRayClear(e.x, e.y, vx, vy, L)) { // trees ahead: steer round them early, rather than walking into the trunks
-        // turn the fewest degrees that give a clear way ahead, then keep turning that same way until past the trees (while the goal stays roughly the same way), so a soldier never dithers in front of them
+      if (treeHit(nx, ny) || !treeRayClear(e.x, e.y, vx, vy, L)) { // micro-guard: smoothly slide clear of trunks
         const keep = e.treeSide && e.treeUntil > t && vx * e.treeGx + vy * e.treeGy > .7 ? e.treeSide : 0, sides = keep ? [keep, -keep] : (e.id % 2 ? [1, -1] : [-1, 1]);
         let pick = null;
         for (const s of (keep ? [keep] : [0])) for (const [c, sn] of TREE_TURNS) { for (const g of (s ? [s] : sides)) { const rx = vx * c - vy * sn * g, ry = vy * c + vx * sn * g; if (treeRayClear(e.x, e.y, rx, ry, Math.min(TREE_LOOK, dd)) && !treeHit(e.x + rx * step, e.y + ry * step)) { pick = [rx, ry, g]; break; } } if (pick) break; }
-        if (!pick && keep) for (const [c, sn] of TREE_TURNS) { const g = -keep, rx = vx * c - vy * sn * g, ry = vy * c + vx * sn * g; if (!treeHit(e.x + rx * step, e.y + ry * step)) { pick = [rx, ry, g]; break; } } // that way is shut: go the other
-        if (!pick) for (const [c, sn] of TREE_TURNS) { for (const g of sides) { const rx = vx * c - vy * sn * g, ry = vy * c + vx * sn * g; if (!treeHit(e.x + rx * step, e.y + ry * step)) { pick = [rx, ry, g]; break; } } if (pick) break; } // hemmed in: any step that is not into a trunk
+        if (!pick && keep) for (const [c, sn] of TREE_TURNS) { const g = -keep, rx = vx * c - vy * sn * g, ry = vy * c + vx * sn * g; if (!treeHit(e.x + rx * step, e.y + ry * step)) { pick = [rx, ry, g]; break; } }
+        if (!pick) for (const [c, sn] of TREE_TURNS) { for (const g of sides) { const rx = vx * c - vy * sn * g, ry = vy * c + vx * sn * g; if (!treeHit(e.x + rx * step, e.y + ry * step)) { pick = [rx, ry, g]; break; } } if (pick) break; }
         if (pick) { e.x += pick[0] * step; e.y += pick[1] * step; e.moveT = t; e.treeSide = pick[2]; e.treeUntil = t + 1; if (!keep || pick[2] !== keep) { e.treeGx = vx; e.treeGy = vy; } }
         else { const h = treeHit(e.x, e.y); if (h) { e.x += h.nx * (h.d + .01); e.y += h.ny * (h.d + .01); e.moveT = t; } }
         return; } }
@@ -1605,11 +1535,11 @@ function runBattle(plans, seed, opts = {}) {
         if (d(e, e.tgt) <= e.range + .05) {
           if (e.setAt == null) { e.setAt = +(t + 2).toFixed(2); log(`${poss(e.pid)} catapult sets up.`); }
           if (t >= e.setAt) { e.atkT -= DT * (1 + fxv(e, "asbuf")); if (e.atkT <= 0) { e.atkT = e.as; atkEv(e, e.tgt, "m"); shot(e, e.tgt, "#8a8478", 1, "rock"); deal(e, e.tgt, e.atk, { big: 1 }); if (e.splash) enemiesNear(e, e.tgt.x, e.tgt.y, e.splashR || 1.5).filter(x => x !== e.tgt && x.kind !== "castle").forEach(x => deal(e, x, e.atk * e.splash, { aoe: 1 })); } }
-        } else { e.setAt = null; moveToward(e, e.tgt.x, e.tgt.y, e.range); }
+        } else { e.setAt = null; moveToward(e, e.tgt.x, e.tgt.y, e.range, e.tgt); }
         return; }
-      if (e.ram) { if (d(e, e.tgt) <= 1.1) { e.atkT -= DT * (1 + fxv(e, "asbuf") + (P[e.pid].blessing === "fury" ? BLESS_FURY_AS : 0)); if (e.atkT <= 0) { e.atkT = e.as; atkEv(e, e.tgt, "m"); slash(e.tgt); deal(e, e.tgt, e.atk, { big: 1 }); } } else moveToward(e, e.tgt.x, e.tgt.y, .9); return; }
+      if (e.ram) { if (d(e, e.tgt) <= 1.1) { e.atkT -= DT * (1 + fxv(e, "asbuf") + (P[e.pid].blessing === "fury" ? BLESS_FURY_AS : 0)); if (e.atkT <= 0) { e.atkT = e.as; atkEv(e, e.tgt, "m"); slash(e.tgt); deal(e, e.tgt, e.atk, { big: 1 }); } } else moveToward(e, e.tgt.x, e.tgt.y, .9, e.tgt); return; }
       if (e.fuseAt != null) { if (t >= e.fuseAt) { e.hp = 0; kill(e, null); } return; } // lit: it sits still and ticks down
-      if (d(e, e.tgt) <= 1.05) { e.fuseAt = +(t + 3).toFixed(2); ev({ ty: "fuse", x: e.x, y: e.y, r: 1.5, dur: 3, sc: .55, cart: 1 }); log(`${poss(e.pid)} powder cart is lit. Three seconds!`); } else moveToward(e, e.tgt.x, e.tgt.y, .9);
+      if (d(e, e.tgt) <= 1.05) { e.fuseAt = +(t + 3).toFixed(2); ev({ ty: "fuse", x: e.x, y: e.y, r: 1.5, dur: 3, sc: .55, cart: 1 }); log(`${poss(e.pid)} powder cart is lit. Three seconds!`); } else moveToward(e, e.tgt.x, e.tgt.y, .9, e.tgt);
       return;
     }
     // neutral mid-map boss (Santa on the Hill): guards the centre, attacks intruders, regenerates out of combat
@@ -1738,13 +1668,13 @@ function runBattle(plans, seed, opts = {}) {
           goTo(e, tx2, ty2, .5, dest);
         }
       } else if (p.castle && !p.castle.dead) {
-        moveToward(e, p.castle.x, p.castle.y - .8, 1.5);
+        moveToward(e, p.castle.x, p.castle.y - .8, 1.5, p.castle);
       }
       return;
     }
     // retreating champion
     if (e.kind === "champ" && p.retreat) {
-      if (d(e, p.castle) >= 1.5) moveToward(e, p.castle.x, p.castle.y - .8, .3);
+      if (d(e, p.castle) >= 1.5) moveToward(e, p.castle.x, p.castle.y - .8, .3, p.castle);
       if (e.hp / e.maxhp > (V4 ? RETREAT_END_V2 : .75)) p.retreat = false;
       if (e.kind === "champ") tryAbilities(e);
       return;
@@ -1752,7 +1682,7 @@ function runBattle(plans, seed, opts = {}) {
     // Army fallback is separate from a hero going home to heal. Reckless disables both.
     if (fallingBack(e)) { // orders v2: the whole army falls back home and defends it
       const home = p.castle, foe = minBy(enemiesNear(e, home.x, home.y, HOME_DEFENCE_R), x => d(x, e));
-      if (foe && d(e, home) <= REJOIN_DEFENCE_R) { e.tgt = foe; e.rt = .6; } else { if (d(e, home) > 1.8) moveToward(e, home.x, home.y - .9, 1.5); if (e.kind === "champ") tryAbilities(e); return; }
+      if (foe && d(e, home) <= REJOIN_DEFENCE_R) { e.tgt = foe; e.rt = .6; } else { if (d(e, home) > 1.8) moveToward(e, home.x, home.y - .9, 1.5, home); if (e.kind === "champ") tryAbilities(e); return; }
     }
     const stand = HV3 && e.kind === "champ" && kit.standGround(e);
     if (stand) { e.retreating = false; e.fleeUntil = 0; }
@@ -1767,7 +1697,7 @@ function runBattle(plans, seed, opts = {}) {
         else {
           const atHome = d(e, p.castle) < 1.8;
           // The waypoint is .9 tiles off centre. Reach the 1.8-tile home threshold so the hero can stand still to heal.
-          if (!atHome) { setFx(e, "slow", .2, .45); moveToward(e, p.castle.x, p.castle.y - .9, .8); }
+          if (!atHome) { setFx(e, "slow", .2, .45); moveToward(e, p.castle.x, p.castle.y - .9, .8, p.castle); }
           else if (e.kind === "unit") heal(e, e.maxhp * .1 * DT, true);
           // while resting at home to heal, ignore enemies that aren't attacking the hero so ranged heroes don't reset their 2s home-heal wait
           const th = atHome ? minBy(enemiesNear(e, e.x, e.y, p.ordV2 && e.kind === "champ" ? 2.2 : e.range + .2).filter(x => !p.ordV2 || e.kind !== "champ" || x.tgt === e), x => d(x, e)) : null;
@@ -1848,7 +1778,7 @@ function runBattle(plans, seed, opts = {}) {
       if (e.range < 1.5 && o.kind !== "castle" && d(e, o) < 4) { // melee spread around the target to box it in
         const mates = ents.filter(x => !x.dead && x.pid === e.pid && x.tgt === o && x.range < 1.5), n = Math.max(3, mates.length), i = mates.indexOf(e);
         const base = datan2(mates[0].y - o.y, mates[0].x - o.x), a = base + (i < 0 ? 0 : i) * 2 * Math.PI / n;
-        moveToward(e, o.x + dcos(a) * reach * .8, o.y + dsin(a) * reach * .8, .05);
+        moveToward(e, o.x + dcos(a) * reach * .8, o.y + dsin(a) * reach * .8, .05, o);
       } else if (ZV && e.kind === "unit" && e.range > 1.5 && e.job && e.job !== "guard" && P[e.pid].zv && d(e, o) > e.range + 2) { // zones v1: on the march, ranged soldiers and clerics keep behind their nearby melee line
         const lead = ents.filter(x => !x.dead && x.pid === e.pid && x.kind === "unit" && x.job === e.job && x.range < 1.5 && !x.cart && !x.ram && !x.cat && x.order !== "guard" && d(x, e) <= 4.5);
         if (!lead.length || d(e, o) >= Math.min(...lead.map(x => d(x, o))) + .9) goTo(e, o.x, o.y, reach * .9, o);
@@ -1942,7 +1872,7 @@ function runBattle(plans, seed, opts = {}) {
     // Disqualify siege engines, totems, towers, and any surviving orphan heroes/units whose castle has been destroyed
     order.forEach(q => { if (!P[q].alive) P[q].orphan = false; });
     ents.forEach(e => { if (e.dead) { e.respawnAt = null; return; } if (e.pid === "neutral" || !P[e.pid] || !P[e.pid].alive || e.orphan || e.cart || e.ram || e.cat || e.kind === "totem" || (SD2 && isTower(e))) { e.dead = true; e.hp = 0; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: 0, ex: 1 }); } });
-    const cx = NN / 2, cy = NN / 2, AR = sdArenaR(pids.length, SD2), R = SD2 ? AR - 1 : 3 + pids.length * .4; sd.r = AR; // v2: lines start just inside the smaller ring and stack inward
+    const cx = NN / 2, cy = NN / 2, AR = sdArenaR(pids.length, SD2), R = SD2 ? AR - 1 : 3 + pids.length * .4; sd.r = AR; nav.bump(); // v2: lines start just inside the smaller ring and stack inward
     // seating: the board's 1st and 2nd face each other, 3rd and 4th face each other, and the weakest lords sit beside the top two so they don't just trade blows and leave the day to the bottom half
     const rk = q => RANKS[q] != null ? RANKS[q] : ((plans.find(p => p.pid === q) || {}).rank || idx[q] + 1), n = pids.length, byRank = pids.slice().sort((a, b) => rk(a) - rk(b) || idx[a] - idx[b]), seat = Array(n).fill(null), h = Math.floor(n / 2);
     const put = (q, s) => { if (q != null && s != null && seat[s] == null) { seat[s] = q; return true; } return false; };
