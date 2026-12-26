@@ -469,7 +469,7 @@ const PATCHES = [
       "Leaderboard rank bounties now scale up across the 7-day war, and castle kill gold scales with the defeated lord's hero level.",
       "Snare traps now trigger only on enemy heroes within 1.5 tiles, rooting heroes in the area for 3 seconds.",
       "Battles now auto-tiebreak immediately when no mobile units, hero respawns, or reinforcement waves remain.",
-      "Units now route around open enemy walls and immediately attack sealed walls; bots now purchase across the full item shop.",
+      "Upgraded unit movement with full-map smart pathing around trees, castles, towers, and wall blockades: soldiers and Powder Carts route around open wall gaps, smash through sealed castles, and siege breakers push straight through enemy walls; bots now purchase across the full item shop.",
     ]], ["Visuals & UX", [
       "Returned to the regular map by default and cached live event settings to eliminate the winter map flash on open.",
       "Added procedural non-sprite shots for Lv1 and Lv2 towers, a dedicated compact Fire Orb splash animation, and distinct target-hit effects for Frost, Poison, Corruption, and Fire orbs.",
