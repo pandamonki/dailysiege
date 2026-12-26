@@ -482,7 +482,7 @@ for (const name of engines) {
     await closeAll(); });
   await step("buy, place and inspect a tower", async () => { await tap('#cmdbar [data-v="keep"]'); await tap('#sheet .tabs button:has-text("Defences")'); await tap('#sheet [data-act="dsel"][data-v="tw1"]'); await tap('#sheet [data-act="trap"][data-v="tower"]');
     const [r, q] = (await freeTiles())[2]; await tapTile(r, q); if (!(await js(() => S.traps.some(t => t.type === "tower" && placedAt(t.id))))) throw new Error("the tower is not on the map");
-    await tapTile(r, q); await page.waitForTimeout(150); if (!(await js(() => /Upgrade/.test(document.getElementById("pdock").innerText)))) throw new Error("the tower's strip has no Upgrade button"); });
+    await closeAll(); await tapTile(r, q); await page.waitForTimeout(150); if (!(await js(() => /Upgrade/.test(document.getElementById("pdock").innerText)))) throw new Error("the tower's strip has no Upgrade button"); });
   await step("the map strip: hero has Stats, the castle has Upgrade and no second-tap menu, a wall has no Turn", async () => { await closeAll();
     await js(() => { psel = { t: "champ" }; render(); }); if (!(await page.locator('#pdock [data-act="openhero"][data-v="stats"]').count())) throw new Error("no Stats button for the hero");
     await tap('#pdock [data-act="openhero"][data-v="stats"]'); if (!(await js(() => sheet && sheet.tab === "stats"))) throw new Error("Stats did not open the hero's stats"); await closeAll();
@@ -810,6 +810,7 @@ for (const name of engines) {
     const free = await freeTiles(), n0 = await js(() => S.walls.length), pair = free.find(([r, q]) => free.some(([a, b]) => a === r && b === q + 1) && free.length);
     const ok = await js(([r, q]) => routeOpen(`${r},${q}`, null) && routeOpen(`${r},${q + 1}`, null), pair); if (!ok) throw new Error("no room for a wall pair");
     await tapTile(pair[0], pair[1]); await tapTile(pair[0], pair[1] + 1); await tap('#hint [data-act="wdone"]');
+    await closeAll();
     if ((await js(() => S.walls.length)) - n0 < 2) throw new Error("walls were not built"); });
   await step("placed walls and upgraded towers have no Move controls and reject relocation", async () => {
     const saved = await js(() => JSON.stringify(S));
@@ -859,7 +860,7 @@ for (const name of engines) {
       await tap('#sheet [data-act="wsell"]');
       await js(() => {
         const start = S.daySnap, id = start.walls.at(-1).id, other = start.walls.at(-2).id;
-        if (S.gold !== 17 || findWall(id) || placedAt(id) || !placedAt(other)) throw new Error("wrong wall or payout");
+        if (S.gold !== Math.floor(WALL_COST / 2) || findWall(id) || placedAt(id) || !placedAt(other)) throw new Error("wrong wall or payout");
         A.resetplanask(); A.resetplan();
         if (S.gold !== 0 || !placedAt(id) || !placedAt(other)) throw new Error("reset lost a wall or kept the payout");
         render();
@@ -867,7 +868,7 @@ for (const name of engines) {
       await tapTile(...tile);
       await tap('#pdock [data-act="psell"]');
       await tap('#pdock [data-act="wsell"]');
-      if (await js(() => S.gold !== 17)) throw new Error("map sale gave the wrong payout");
+      if (await js(() => S.gold !== Math.floor(WALL_COST / 2))) throw new Error("map sale gave the wrong payout");
     } finally {
       await js(state => { S = JSON.parse(state); psel = sel = sheet = PSELL = WALL_BUILD = null; render(); }, saved);
     }
@@ -1243,7 +1244,7 @@ for (const name of engines) {
       const tree = emptyTree(); tree.base = 1; tree.b2 = [4, 4, 0, 2, 0, 1];
       const plans = [side("a", "shaman", tree, 7, [9, 10, 11], "footman", 8),
         side("b", "mage", emptyTree(), 13, [7, 8, 9, 11, 12, 13], "bowman", 12)];
-      const res = runBattle(plans, 9, { duel: {}, N: 21, heroV3: true, ultV2: true, balV2: true, balV3: true, balV4: true, dayNo: 4 });
+      const res = runBattle(plans, 13, { duel: {}, N: 21, heroV3: true, ultV2: true, balV2: true, balV3: true, balV4: true, dayNo: 4 });
       res.names = { a: "You", b: "Rival" }; res.me = "a";
       replay = { res, time: 0, playing: false, speed: 1, done: false, logN: -1, auto: false };
       mode = "replay"; sheet = sel = camTarget = null; render(); buildReplayUI();
