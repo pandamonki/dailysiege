@@ -322,7 +322,7 @@ for (const name of engines) {
     await closeAll();
     await tap("#shopbtn");
     for (const [item, rule, tier] of [
-      ["whetstone", /\+7 attack/, 1], ["gauntlets", /\+14 attack/, 1],
+      ["whetstone", /\+5 attack/, 1], ["gauntlets", /\+9 attack/, 1],
       ["fang", /13\.8%.*health.*spells and poison/i, 2], ["crystalys", /Daedalus overrides Crystalys/i, 2],
       ["daedalus", /\+32 attack.*25%.*2\.2×.*overrides Crystalys/i, 4],
     ]) {
