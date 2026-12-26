@@ -40,13 +40,13 @@ function tapAt(clientX, clientY) {
   if (sel) {
     psel = null; if (S.locked) return;
     const placedId = sel;
-    const wasDefence = !!(findTrap(placedId) || findWall(placedId));
+    const wasNewDefence = !placedAt(placedId) && !!(findTrap(placedId) || findWall(placedId));
     const err = placeOnMap(placedId, key);
     if (err) { toast(err); return; }
     sel = null;
     while (PLACE_Q.length && !sel) { const nx = PLACE_Q.shift(); if (!placedAt(nx) && (findWall(nx) || findTrap(nx) || findUnit(nx))) sel = nx; }
     if (sel) toast(`Next: tap a tile for ${pieceName(sel)}. ${PLACE_Q.length ? `${PLACE_Q.length + 1} left.` : "Last one."}`);
-    else if (wasDefence) sheet = { type: "castle", tab: "traps", grp: "base" };
+    else if (wasNewDefence) sheet = { type: "castle", tab: "traps", grp: "base" };
     render(); return;
   }
   if (near) {
