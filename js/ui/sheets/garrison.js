@@ -54,17 +54,8 @@ function wavePicker(w, i) {
       <button class="btn small" data-act="wdefault" data-k="${i}" ${armyLocked() ? "disabled" : ""}>Reset timing</button></div>`;
 }
 function lockedWave(i) {
-  const next = i === wavesOpen(), cost = waveUnlockCost(), label = `Wave ${i + 1}`;
-  if (!next || armyLocked()) return `<div class="dp-locked"><b>${label}</b><span>${next ? `Locked · ${cost}g` : `Unlock Wave ${i} first`}</span></div>`;
-  if (sheet.unlock !== i) return `<label class="dp-wave dp-wave-summary">
-    <button class="btn small dp-locked next" data-act="wreview" data-k="${i}" aria-label="Unlock ${label} for ${cost}g">Unlock</button>
-    <span class="dp-line"><b>${label}</b>${cost}g</span></label>`;
-  const short = cost - avail();
-  return `<div class="dp-wave dp-confirm" tabindex="-1">
-    <b>Unlock ${label} for ${cost}g?</b>
-    <span>Includes a free Footman and room for ${WAVE_SLOTS} recruits.${short > 0 ? ` You need ${short}g more.` : ""}</span>
-    <div class="decision-footer"><button class="btn" data-act="wcancel">Cancel</button>
-      <button class="btn wax" data-act="wunlock" data-k="${i}" aria-label="Confirm unlocking ${label} for ${cost}g" ${short > 0 ? "disabled" : ""}>Confirm</button></div></div>`;
+  const label = `Wave ${i + 1}`, need = tierName(i + 1);
+  return `<div class="dp-locked"><b>${label}</b><span>Unlocked free with ${need} (Castle T${i + 1})</span></div>`;
 }
 function garrisonWaveHTML(w, i, selected) {
   if (!waveOpen(i)) return lockedWave(i);

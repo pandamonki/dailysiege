@@ -206,10 +206,10 @@ test("regression #2 (v1.43): hero placed in Guard zone stays on Guard; Mage plac
   assert.ok(r.frontDist > 3.5, `Front Mage should march out (frontDist=${r.frontDist.toFixed(2)})`);
 });
 
-test("regression #3 (v1.45): siege engine HP values (Ram 1500, Powder Cart 1500, Catapult 900)", () => {
+test("regression #3 (v1.45): siege engine HP values (Ram 1500, Powder Cart 1300, Catapult 900)", () => {
   const u = sim.get("UNITS");
   assert.equal(u.ram.hp, 1500);
-  assert.equal(u.cart.hp, 1500);
+  assert.equal(u.cart.hp, 1300);
   assert.equal(u.catapult.hp, 900);
 });
 
@@ -392,9 +392,9 @@ test("regression #8 (v1.39): betrayal escort detonates bomb, awards treachery, a
   assert.ok(!r.pairsEnd.includes("a|b"), "Betrayed alliance must shatter");
 });
 
-test("regression #9 (v1.37 / direct item pricing): Rune of Homecoming has 45s reusable CD and itemCost uses direct ITEMS.cost", () => {
+test("regression #9 (v1.37 / direct item pricing): Rune of Homecoming has 30s reusable CD and itemCost uses direct ITEMS.cost", () => {
   const r = sim.run(`({ cd: ITEMS.scroll.cd, kind: ITEMS.scroll.kind, cost: itemCost("gauntlets"), raw: ITEMS.gauntlets.cost })`);
-  assert.equal(r.cd, 45);
+  assert.equal(r.cd, 30);
   assert.equal(r.kind, "use");
   assert.equal(r.cost, r.raw, "itemCost should equal ITEMS.cost directly");
 });
@@ -872,7 +872,7 @@ test("the Rapier backpack uses shop price and first-slot ties, and returns its i
   const out = h.run(`(() => {
     const initial = ["gauntlets", "hpring", "talisman", "vanguard", "daedalus", "banner"];
     const picked = rapierInventory(initial, true);
-    const tie = rapierInventory(["boots", "jerkin", "herbs", "whetstone", "fang", "hpring"], true);
+    const tie = rapierInventory(["boots", "herbs", "buckler", "fang", "hpring", "vanguard"], true);
     S = { ...picked, spin: { offer: ["gauntlets"] } };
     sheet = { type: "spin" }; A.spinpick("gauntlets");
     const duplicate = !!sheet.pend;
@@ -886,7 +886,7 @@ test("the Rapier backpack uses shop price and first-slot ties, and returns its i
     return { initial, picked, duplicate, tie: tie.rapierPack, sword: sell("rapier"), gear: sell("banner"), stored: sell("gauntlets") };
   })()`);
   assert.equal(out.picked.rapierPack, "gauntlets", "a tier two talisman costs more than gauntlets after tier pricing");
-  assert.equal(out.tie, "jerkin");
+  assert.equal(out.tie, "herbs");
   assert.equal(out.duplicate, false, "a stored item is already owned when picking a gift");
   assert.deepEqual([...out.sword.items], [...out.initial]);
   assert.ok(out.gear.items.includes("rapier") && out.gear.items.includes("gauntlets"));
@@ -1255,11 +1255,11 @@ test("regression #32: rollover item reconciliation and Rapier backpack positive 
   })()`);
 
   assert.equal(out.posPickup.items.includes("rapier"), true, "six-slotted pickup equips Rapier");
-  assert.equal(out.posPickup.rapierPack, "evasion", "cheapest item moves to backpack stash");
+  assert.equal(out.posPickup.rapierPack, "fang", "cheapest item moves to backpack stash");
   assert.deepEqual([...out.posDrop.items], ["vanguard", "daedalus", "evasion", "fang", "standard", "banner"], "dropping Rapier re-equips stashed item");
   assert.equal(out.posDrop.rapierPack, null, "backpack clears after re-equip");
   assert.equal(out.posKeep.items.includes("rapier"), true, "kept Rapier stays equipped");
-  assert.equal(out.posKeep.rapierPack, "evasion", "kept Rapier retains stashed item");
+  assert.equal(out.posKeep.rapierPack, "fang", "kept Rapier retains stashed item");
   assert.deepEqual([...out.negStaleRapier.items], ["vanguard", "daedalus", "evasion", "fang", "standard"], "stale sealedStart cannot resurrect removed Rapier or sold item");
   assert.equal(out.negStaleRapier.rapierPack, null);
   assert.deepEqual([...out.negStalePack.items], ["vanguard", "daedalus", "evasion", "fang", "standard"], "stale sealedStart cannot resurrect Rapier or stale backpack");
@@ -1269,7 +1269,7 @@ test("regression #32: rollover item reconciliation and Rapier backpack positive 
 
 test("balance overrides: validation, deterministic battle parity, and clean reset to defaults", () => {
   const r = sim.run(`(() => {
-    const valOk = validateBalanceOverrides({ "UNITS.footman.hp": 900, "ITEMS.whetstone.cost": 45 });
+    const valOk = validateBalanceOverrides({ "UNITS.footman.hp": 900, "ITEMS.whetstone.cost": 140 });
     const valBad = validateBalanceOverrides({ "UNKNOWN.key": 1, "UNITS.footman.hp": -5, "BAL.castleHp": "abc" });
     const L = seatLayout(2, true);
     const mk = (pid, i) => ({
@@ -1318,13 +1318,13 @@ test("balance overrides: all item effect stats (including Talisman of Will) are 
     const reset = itemDesc("talisman");
     return { before, after, evBefore, evAfter, shAfter, frAfter, reset };
   })()`);
-  assert.match(r.before, /75% shorter/);
+  assert.match(r.before, /40% shorter/);
   assert.match(r.after, /50% shorter/);
   assert.match(r.evBefore, /20% chance/);
   assert.match(r.evAfter, /35% chance/);
   assert.match(r.shAfter, /220 damage/);
   assert.match(r.frAfter, /45%/);
-  assert.match(r.reset, /75% shorter/);
+  assert.match(r.reset, /40% shorter/);
 });
 
 test("hero ultimates: cooldown-based multi-cast in one match and configurable via balance overrides", () => {
@@ -1350,7 +1350,7 @@ test("hero ultimates: cooldown-based multi-cast in one match and configurable vi
   })()`);
   assert.equal(r.ultFieldCount, 15, "all 15 hero ultimates should have configurable cooldown fields");
   assert.ok(r.casts >= 2, `Spirit Wolves with 8s override CD should cast multiple times in one match (got ${r.casts})`);
-  assert.equal(r.defaultCd, 50, "default cooldown restored cleanly after reset");
+  assert.equal(r.defaultCd, 180, "default cooldown restored cleanly after reset");
 });
 
 test("hero skill values match descriptions 1-to-1 with no hidden talent multiplier", () => {
@@ -1365,8 +1365,8 @@ test("hero skill values match descriptions 1-to-1 with no hidden talent multipli
     return { hasTalentX, gsDef, gsDescBefore, gsDescAfter };
   })()`);
   assert.equal(r.hasTalentX, false, "TALENT_X multiplier should be removed");
-  assert.equal(r.gsDef, 37.5, "Ground Slam R1 config default should be 37.5");
-  assert.match(r.gsDescBefore, /for 37\.5 \+ attack/, "Ground Slam R1 description should match config value directly");
+  assert.equal(r.gsDef, 40, "Ground Slam R1 config default should be 40");
+  assert.match(r.gsDescBefore, /for 40 \+ attack/, "Ground Slam R1 description should match config value directly");
   assert.match(r.gsDescAfter, /for 50 \+ attack/, "Overriding Ground Slam R1 to 50 should show 50 directly in description");
 });
 
@@ -1419,7 +1419,81 @@ test("live balance sync: DS.init subscribes to config/balance via fs and applies
   })()`);
   assert.equal(result.ok, true, "DS.init() should succeed");
   assert.equal(result.subscribed, true, "DS.init() must subscribe to config/balance automatically");
-  assert.equal(result.before, 1300, "Rapier starts at default 1300g");
+  assert.equal(result.before, 3000, "Rapier starts at default 3000g");
   assert.equal(result.after, 2800, "Live config/balance snapshot must update itemCost immediately");
   assert.ok(result.renders >= 1, "Receiving live balance overrides must trigger render()");
+});
+
+test("phases 1-3: talent tree lock, MKB true strike, Vanguard ranged 70%, snare hero-only AoE, day bounty, level castle gold, temper 0%, free waves, winter default off", () => {
+  const r = sim.run(`(() => {
+    // 1. Talent tree: 4/4 T1 + 1/4 T2 cannot unlock T3; 4/4 T1 + 2/4 T2 unlocks T3
+    TREE_NAME_CLS = "warrior";
+    const tr1 = { ...emptyTree(), base: 1, b1: [4, 1, 0, 0, 0, 0] };
+    const tr2 = { ...emptyTree(), base: 1, b1: [4, 2, 0, 0, 0, 0] };
+    const canT3At5 = treeCanLearn(tr1, "b1", 3, 10);
+    const canT3At6 = treeCanLearn(tr2, "b1", 3, 10);
+
+    // 2. Tempers have no % damage modifiers
+    const tempersNeutral = TEMPERS.every(k => TEMPER_DMG[k] === 1 && TEMPER_TAKEN[k] === 1);
+
+    // 3. Day-scaled bounties & level-scaled castle kill gold
+    const bDay1 = bountyGold(1, 5, 1), bDay7 = bountyGold(1, 5, 7);
+    const cLv1 = castleKillGold(1), cLv15 = castleKillGold(15);
+
+    // 4. Winter / Christmas defaults off
+    const xmasDefault = EVENT_CATALOG_MAP.christmas.defaultEnabled;
+
+    // 5. MKB exists with True Strike and stats; Riposte scaled back
+    const hasMkb = !!ITEMS.mkb && ITEM_ATK.mkb > 0;
+    const ripR4 = TREE_V2.rogue.Riposte[0][3];
+
+    // 6. Snare trap triggers only on heroes within 1.5 tiles (not soldiers)
+    const L = seatLayout(2, true), m = Math.floor(L.N / 2);
+    const mk = (pid, c, pieces, items = []) => ({
+      pid, name: pid, color: "#2f5fa8", cls: "warrior", castle: [m, c], level: 5,
+      tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+      items, stance: "aggressive", prio: PRIORITIES.slice(), rules: [], pieces,
+      pacts: [], hostile: [], betray: {}, targets: [pid === "a" ? "b" : "a"], tmode: "list", heading: "near",
+      zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true, itemV6: true, trapV2: true,
+    });
+    const snareOnlyUnit = runBattle([
+      mk("a", 2, [{ kind: "unit", type: "footman", hp: 1, r: m, c: m - 1 }]),
+      mk("b", L.N - 3, [{ kind: "trap", type: "snare", r: m, c: m }]),
+    ], 55, { N: L.N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true });
+    const snaredUnit = snareOnlyUnit.events.some(e => e.ty === "txt" && e.s === "Snared");
+
+    const snareHero = runBattle([
+      mk("a", 2, [{ kind: "champ", r: m, c: m - 1 }]),
+      mk("b", L.N - 3, [{ kind: "trap", type: "snare", r: m, c: m }]),
+    ], 55, { N: L.N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true });
+    const snaredHero = snareHero.events.some(e => e.ty === "txt" && e.s === "Snared");
+
+    // 7. Auto-tiebreak ends battle quickly when no units or hero respawns remain (towers only)
+    const emptyRes = runBattle([
+      mk("a", 2, []),
+      mk("b", L.N - 3, []),
+    ], 55, { N: L.N, fast: true, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true });
+
+    // 8. MKB True Strike prevents dodges against high-evasion Rogue
+    const duelMkb = runBattle([
+      { ...mk("a", 1, [{ kind: "champ", r: m, c: m - 1 }], ["mkb"]), castle: [1, 1], noRetreat: true },
+      { ...mk("b", L.N - 2, [{ kind: "champ", r: m, c: m }], ["evasion"]), castle: [L.N - 2, L.N - 2], noRetreat: true, cls: "rogue", tree: { ...emptyTree(), base: 1, b3: [4, 2, 2, 0, 0, 0] } },
+    ], 77, { N: L.N, duel: {}, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true });
+    const rogueId = duelMkb.meta.findIndex(x => x.pid === "b" && x.kind === "champ");
+    const mkbDodged = duelMkb.events.some(e => e.ty === "txt" && e.s === "Dodge" && Math.abs(e.x - m) < 3 && rogueId >= 0);
+
+    return { canT3At5, canT3At6, tempersNeutral, bDay1, bDay7, cLv1, cLv15, xmasDefault, hasMkb, ripR4, snaredUnit, snaredHero, emptyDur: emptyRes.duration, mkbDodged };
+  })()`);
+  assert.equal(r.canT3At5, false, "4/4 T1 + 1/4 T2 must NOT unlock T3");
+  assert.equal(r.canT3At6, true, "4/4 T1 + 2/4 T2 unlocks T3");
+  assert.equal(r.tempersNeutral, true, "Army tempers must have no % damage dealt/taken modifiers");
+  assert.ok(r.bDay7 > r.bDay1, `Day 7 bounty (${r.bDay7}) must exceed Day 1 bounty (${r.bDay1})`);
+  assert.ok(r.cLv15 > r.cLv1, `Lv15 castle kill gold (${r.cLv15}) must exceed Lv1 (${r.cLv1})`);
+  assert.equal(r.xmasDefault, false, "Christmas seasonal event must default to disabled");
+  assert.equal(r.hasMkb, true, "Monkey King Bar must be registered");
+  assert.ok(r.ripR4 <= 1.6, `Rogue Riposte R4 (${r.ripR4}) must be scaled back`);
+  assert.equal(r.snaredUnit, false, "Snare trap must NOT trigger on regular soldiers");
+  assert.equal(r.snaredHero, true, "Snare trap must trigger on enemy heroes within 1.5 tiles");
+  assert.ok(r.emptyDur < 10, `Empty battlefield must auto-tiebreak immediately (got ${r.emptyDur}s)`);
+  assert.equal(r.mkbDodged, false, "MKB True Strike must bypass dodge and evasion");
 });

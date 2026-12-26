@@ -14,7 +14,7 @@ const hpLvV3 = (L, v4) => v4 ? 1 + HP_STEP_V4 * (L - 1) : 1 + .12 * (L - 1), atk
 // node order inside a tree: T1 passive, T2 trigger, T2b side talent, T3 synergy, T3b side talent, T4 ultimate
 const TREE_NODE = ["t1", "t2", "t2b", "t3", "t3b", "t4"];
 const TREE_MAX = [4, 4, 2, 2, 1, 1];   // ranks
-const TREE_NEED = [0, 2, 2, 5, 5, 10]; // points already spent in this tree (side talents count; the base skill does not). With the base skill's one point, the ultimate is the 12th point overall
+const TREE_NEED = [0, 2, 2, 6, 6, 10]; // points already spent in this tree (side talents count; the base skill does not). T3/T3b also require 2+ points in layer 2 (T2/T2b)
 const TREE_PRE = [-1, 0, 0, 1, 1, 3];  // index of the node that needs at least one rank first
 const TREE_BKEY = ["b1", "b2", "b3"];
 const BASE_BI = 3, BASE_MAX = 3; // the base skill is a fourth "row" of the tree: tree.base is its rank, and e.tr[3][0] in the sim. One point in it opens the three branches.
@@ -44,7 +44,7 @@ const TREES = {
     ] },
     { id: "tactician", name: "Tactician", role: "Siege commander", nodes: [
       TN("Marching Cadence", "passive", "warrior_a3", "Your soldiers move +{0}% faster until their first attack or first hit taken.", [[10, 17.5, 25]]),
-      TN("Command Banner", "trigger", "warrior_a3", "Plants a banner for 10s. Allies within 3.5 tiles of it deal +{0}% damage to the toughest enemy near the banner. Casts itself when an enemy is within 3 tiles.", [[15, 22.5, 31.25]], ["#e2a33c", "horn", "ring", 3.5], 15),
+      TN("Command Banner", "trigger", "warrior_a3", "Plants a banner for 10s. Allies within 3.5 tiles of it deal +{0}% damage to the toughest enemy near the banner. Casts itself when an enemy is within 3 tiles.", [[15, 22.5, 31.25]], ["#e2a33c", "horn", "ring", 3.5], 16),
       TN("Inspiring Presence", "passive", "warrior_a3", "Your soldiers within 3 tiles of you deal +{0}% damage, and while 2+ own soldiers are within 3 tiles you take 12% less damage.", [[17.5, 30]]),
       TN("Sapper Coordination", "synergy", "warrior_a1", "Inside a Command Banner, units deal +{0}% damage to castles and walls.", [[18.75, 31.25]]),
       TN("Fear", "passive", "warrior_a3", "Planting a Command Banner stuns enemy soldiers within 2 tiles for 1s."),
@@ -66,15 +66,15 @@ const TREES = {
       TN("Ward Totem", "passive", "shaman_a1", "Each Grounding Totem blocks the first {0} enemy hero attacks aimed at allies inside it.", [[1, 3]]),
       TN("War Drum Pulse", "synergy", "shaman_a3", "While a Grounding Totem stands, every 4s your soldiers within 4 tiles gain +{0}% attack speed for 4s, and allies inside the totem gain +{1}% magic resist.", [[15, 25], [12.5, 22.5]]),
       TN("Healing Spring", "passive", "shaman_a1", "Grounding Totem heals 50% more."),
-      TN("Totem of the Titan", "ultimate", "shaman_a1", "A relic for 8s that soaks 40% of damage aimed at nearby allies and pulses stuns; you stand and fight beside it. Fires when 3+ nearby allies are in combat and taking damage (or when low health or in sudden death).", [], ["#7fe08a", "totem", "heal", 3], 55),
+      TN("Totem of the Titan", "ultimate", "shaman_a1", "A relic for 8s that soaks 80% of damage aimed at nearby allies and pulses stuns; you stand and fight beside it. Fires when 3+ nearby allies are in combat and taking damage (or when low health or in sudden death).", [], ["#7fe08a", "totem", "heal", 3], 70),
     ] },
     { id: "ancestral", name: "Ancestral", role: "Life-drain bruiser", nodes: [
       TN("Spirit Leech", "passive", "shaman_a3", "Heal for {0}% of health lost to your direct hits. Stacks with Vampiric Fang. Damage over time is excluded.", [[7.5, 12.5, 18.75]]),
       TN("Ancestral Grasp", "trigger", "shaman_a3", "Drains the 3 nearest enemies within 3 tiles for {0} + attack x.5 and shields you for the total for 6s. Casts itself when an enemy is within 3 tiles.", [[62.5, 81.25, 100]], ["#c9a0ff", "blood", "swirl", 3], 13),
-      TN("Hex", "trigger", "shaman_a3", "An enemy hero deals 20% less damage for {0}s. Casts itself when an enemy hero is within 3 tiles.", [[2.5, 3.75]], ["#c9a0ff", "skull", "swirl", 1.2, "t"], 12),
+      TN("Hex", "trigger", "shaman_a3", "An enemy hero deals 20% less damage for {0}s. Casts itself when an enemy hero is within 3 tiles.", [[2.5, 3.75]], ["#c9a0ff", "skull", "swirl", 1.2, "t"], 13),
       TN("Last Stand Offering", "synergy", "shaman_a3", "While your castle or you are below 45% health, Spirit Leech is x{0} and you attack {1}% faster.", [[1.875, 2.5], [18.75, 31.25]]),
       TN("Blood Pact", "passive", "shaman_a3", "Your soldiers within 4 tiles heal for 10% of the health they take from enemies. Stacks with lifesteal."),
-      TN("Spirit Wolves", "ultimate", "shaman_ult", "Stuns enemies within 2 tiles and summons 3 wolves for 30s that heal you for 15% of the health their bites take. Triggers within 3.5 tiles of an enemy hero or 4 foes you can fight, or near a hostile castle. One nearby foe is enough at 65% health or less, or in sudden death.", [], ["#c9d6e3", "wolf", "swirl", 2.2], 50),
+      TN("Spirit Wolves", "ultimate", "shaman_ult", "Stuns enemies within 2 tiles and summons 3 wolves for 45s that heal you for 15% of the health their bites take. Triggers within 3.5 tiles of an enemy hero or 4 foes you can fight, or near a hostile castle. One nearby foe is enough at 65% health or less, or in sudden death.", [], ["#c9d6e3", "wolf", "swirl", 2.2], 180),
     ] },
   ],
   rogue: [
@@ -160,8 +160,8 @@ const TREES = {
 // The base skill: one per class, the same whichever branch you grow. Three ranks, one point opens the branches. It is a short, small skill
 // (a few seconds' recharge that does not shrink with rank) so it never replaces what the branches are for. Casts itself like a trigger skill.
 const BASE_NODE = {
-  warrior: TN("Ground Slam", "trigger", "", "Slams the ground and sends a shockwave 2.5 tiles toward the nearest enemy, hitting everything in the line for {0} + attack x.6 and slowing it 25% for 2s. Casts itself when the line would hit 2+ enemies or an enemy hero.", [[37.5, 60, 82.5]], ["#e2a33c", "slash", "arc", 1.6], 10),
-  shaman: TN("Healing Wave", "trigger", "", "A chain of light heals the most wounded ally within 3.2 tiles for {0} + attack x.6, then bounces to up to {1} more wounded allies within 2.5 tiles, each healed 20% less than the last. The chain also heals you. Casts itself when you or an ally nearby is below 70% health.", [[56.25, 87.5, 118.75], [2, 3, 3]], ["#ffe96a", "bolt", "bolt", 1, "t"], 12),
+  warrior: TN("Ground Slam", "trigger", "", "Slams the ground and sends a shockwave 2.5 tiles toward the nearest enemy, hitting everything in the line for {0} + attack x.6 and slowing it 25% for 2s. Casts itself when the line would hit 2+ enemies or an enemy hero.", [[40, 80, 120]], ["#e2a33c", "slash", "arc", 1.6], 10),
+  shaman: TN("Healing Wave", "trigger", "", "A chain of light heals the most wounded ally within 3.2 tiles for {0} + attack x.6, then bounces to up to {1} more wounded allies within 2.5 tiles, each healed 20% less than the last. The chain also heals you. Casts itself when you or an ally nearby is below 70% health.", [[60, 90, 120], [2, 2, 3]], ["#ffe96a", "bolt", "bolt", 1, "t"], 12),
   rogue: TN("Flicker Strike", "trigger", "", "Steps behind the nearest enemy hero (else backline unit, else any enemy) within 1.5 tiles and strikes it for attack x{0}. Stealth is kept.", [[1, 1.375, 1.75]], ["#9a6bd6", "dagger", "arc", 1, "t"], 10),
   mage: TN("Teleport", "trigger", "", "Teleports 1.5 tiles toward your castle (or to safe space away from enemies in sudden death) and shields you for {0}% max health for 3s. Casts itself when you are overwhelmed: 3+ enemies within 2 tiles, 20% of your health lost in 2s, or below 40% health with an enemy close.", [[7.5, 12.5, 17.5]], ["#b48cff", "blink", "burst", 1.2], 12),
   archer: TN("Piercing Shot", "trigger", "", "Fires an arrow through every enemy in a line for {0} + attack x.5 pierce damage. Casts itself when the arrow would hit 2+ enemies or an enemy hero.", [[25, 42.5, 60]], ["#e6e6c8", "arrow", "streak", 1, "t"], 8),
@@ -179,15 +179,15 @@ let SKILLS_V2_FROM = "2026-11-20"; const skillsV2For = d => String(d) >= SKILLS_
 const ULT_CROWD = 4; // free casting: an ultimate also fires with this many enemies in its reach (or any enemy hero, or any enemy in sudden death)
 const FLICKER_R = 1.5, TELEPORT_R = 1.5, EVASIVE_ROLL_R = 1.5, FLEET_STEP_R = .5, FLEET_STEP_CD = 2.5; // mobility distances (tiles) and Fleet Footed step cooldown (s)
 const TREE_V2 = {
-  warrior: { "Iron Clad": [[6.25, 12.5, 18.75, 25], [3.75, 7.5, 11.25, 15]], "Taunting Shout": [[7.5, 12.5, 17.5, 22.5]], "Shield Bash": [[37.5, 68.75], [5, 8.75]], "Unyielding Stance": [[8.75, 17.5], [12.5, 25]],
+  warrior: { "Iron Clad": [[6.25, 12.5, 18.75, 25], [3.75, 7.5, 11.25, 15]], "Taunting Shout": [[7.5, 12.5, 17.5, 22.5]], "Shield Bash": [[45, 90], [5, 8.75]], "Unyielding Stance": [[8.75, 17.5], [12.5, 25]],
     "Cleave": [[18.75, 31.25, 43.75, 56.25]], "Executioner's Whirlwind": [[25, 37.5, 50, 62.5]], "Bloodthirst": [[3.75, 6.25]], "Blood Rage": [[5, 8.75]],
-    "Marching Cadence": [[10, 17.5, 25, 32.5]], "Command Banner": [[12.5, 21.25, 30, 38.75]], "Inspiring Presence": [[17.5, 30]], "Sapper Coordination": [[18.75, 31.25]] },
+    "Marching Cadence": [[10, 17.5, 25, 32.5]], "Command Banner": [[12.5, 21.25, 30, 38.75]], "Inspiring Presence": [[12, 24]], "Sapper Coordination": [[18.75, 31.25]] },
   shaman: { "Static Surge": [[5, 8.75, 12.5, 16.25], [30, 50, 70, 90]], "Chain Lightning": [[3, 4, 4, 5], [75, 125, 175, 225]], "Stormcharged": [[12.5, 22.5]], "Conductive Discharge": [[15, 25]],
-    "Grounding Totem": [[6.25, 11.25, 16.25, 21.25], [5, 10, 15, 20]], "Earthgrab Totem": [[2, 3, 4, 5], [2.5, 3.125, 3.75, 4.375]], "Ward Totem": [[1, 3]], "War Drum Pulse": [[15, 25], [10, 17.5]],
-    "Spirit Leech": [[5, 8.75, 12.5, 16.25]], "Ancestral Grasp": [[50, 87.5, 125, 162.5]], "Hex": [[2.5, 4.375]], "Last Stand Offering": [[1.875, 2.5], [18.75, 31.25]] },
+    "Grounding Totem": [[6.25, 11.25, 16.25, 21.25], [5, 10, 15, 20]], "Earthgrab Totem": [[2, 3, 4, 5], [2.5, 3, 3.5, 4]], "Ward Totem": [[2, 3]], "War Drum Pulse": [[15, 25], [10, 17.5]],
+    "Spirit Leech": [[5, 8.75, 12.5, 16.25]], "Ancestral Grasp": [[50, 87.5, 125, 162.5]], "Hex": [[2.5, 4.375]], "Last Stand Offering": [[1.5, 2], [12.5, 25]] },
   rogue: { "Shadowstep": [[4, 6, 8, 10]], "Ambush": [[37.5, 68.75, 100, 131.25], [1.25, 1.5625, 1.875, 2.1875]], "Smoke Bomb": [[2.5, 4.375]], "Vanish": [[12, 9]],
     "Poisoned Blades": [[3.75, 6.25, 8.75, 11.25], [18.75, 31.25, 43.75, 56.25]], "Caltrop Bomb": [[6.25, 11.25, 16.25, 21.25], [50, 62.5, 75, 87.5]], "Crippling Poison": [[12.5, 22.5]], "Corrosive Agent": [[10, 17.5]],
-    "Reflexes": [[10, 17.5, 25, 32.5]], "Riposte": [[.9375, 1.5625, 2.1875, 2.8125]], "En Garde": [[18.75, 31.25], [7.5, 15]], "Flurry": [[6.25, 11.25]] },
+    "Reflexes": [[10, 17.5, 25, 32.5]], "Riposte": [[.65, .95, 1.25, 1.55]], "En Garde": [[18.75, 31.25], [7.5, 15]], "Flurry": [[6.25, 11.25]] },
   mage: { "Ignite": [[7.5, 12.5, 17.5, 22.5]], "Fireball": [[87.5, 150, 212.5, 275]], "Combustion": [[37.5, 68.75]], "Searing Flames": [[15, 25]],
     "Chilling Touch": [[7.5, 12.5, 17.5, 22.5]], "Frost Nova": [[43.75, 75, 106.25, 137.5], [1.875, 2.5, 3.125, 3.75]], "Shatter": [[15, 25]], "Ice Barrier": [[15, 25], [7.5, 12.5]],
     "Arcane Mastery": [[.375, .625, .875, 1.125], [10, 16.25, 22.5, 28.75]], "Disrupt": [[1, 1.75, 2.5, 3.25], [43.75, 68.75, 93.75, 118.75]], "Mana Shield": [[18.75, 31.25]], "Empowered Synergies": [[25, 43.75], [12.5, 21.25]] },
@@ -199,11 +199,11 @@ Object.keys(TREE_V2).forEach(cls => TREES[cls].forEach(tr => tr.nodes.forEach(n 
 // Skill rebalance with balance v5 (plans stamped balV5, battles from BAL_V5_FROM): measured with 600 bot wars a round (win rate by main tree).
 // Berserker and the Sniper were ahead, Pyromancy, Arcane, Storm, Shadow, Venom and Tactician behind. Nodes not listed keep their TREE_V2 values.
 const TREE_V5 = {
-  warrior: { "Taunting Shout": [[6.25, 10, 13.75, 17.5]], "Cleave": [[15, 25, 35, 45]], "Executioner's Whirlwind": [[6.25, 11.25, 16.25, 21.25]], "Bloodthirst": [[3.75, 6.25]], "Blood Rage": [[5, 8.75]], "Marching Cadence": [[12.5, 21.25, 30, 38.75]], "Command Banner": [[20, 32.5, 45, 57.5]], "Sapper Coordination": [[31.25, 50]] },
+  warrior: { "Taunting Shout": [[6.25, 10, 13.75, 17.5]], "Cleave": [[15, 25, 35, 45]], "Executioner's Whirlwind": [[6.25, 11.25, 16.25, 21.25]], "Bloodthirst": [[3.75, 6.25]], "Blood Rage": [[5, 8.75]], "Marching Cadence": [[12.5, 21.25, 30, 38.75]], "Command Banner": [[8, 18, 26, 34]], "Sapper Coordination": [[20, 40]] },
   archer: { "Eagle Eye": [[.25, .4375, .625, .8125], [3.75, 7.5, 11.25, 15]], "Headshot": [[75, 131.25, 187.5, 243.75]], "Spike Trap": [[68.75, 112.5, 156.25, 200], [1.875, 2.5, 3.125, 3.75]] },
   rogue: { "Ambush": [[62.5, 106.25, 150, 193.75], [1.25, 1.5625, 1.875, 2.1875]], "Poisoned Blades": [[3.75, 6.25, 8.75, 11.25], [18.75, 31.25, 43.75, 56.25]], "Vanish": [[8, 5]], "Smoke Bomb": [[3.75, 5.625]] }, // 27 Nov: less duel burst, more health and armour (CHAMP_V5)
   mage: { "Fireball": [[81.25, 131.25, 181.25, 231.25]], "Frost Nova": [[68.75, 106.25, 143.75, 181.25], [1.875, 2.5, 3.125, 3.75]], "Arcane Mastery": [[.5, .75, 1, 1.25], [12.5, 18.75, 25, 31.25]], "Disrupt": [[1.25, 2, 2.75, 3.5], [56.25, 87.5, 118.75, 150]], "Mana Shield": [[31.25, 50]], "Empowered Synergies": [[37.5, 56.25], [18.75, 31.25]] },
-  shaman: { "Grounding Totem": [[8.75, 15, 21.25, 27.5], [7.5, 13.75, 20, 26.25]], "War Drum Pulse": [[18.75, 30], [10, 17.5]], "Static Surge": [[6.25, 11.25, 16.25, 21.25], [37.5, 56.25, 75, 93.75]], "Chain Lightning": [[3, 4, 4, 5], [75, 125, 175, 225]] },
+  shaman: { "Grounding Totem": [[5, 10, 15, 20], [6, 12, 18, 24]], "War Drum Pulse": [[18.75, 30], [10, 17.5]], "Static Surge": [[6, 11, 16, 21], [30, 45, 60, 75]], "Chain Lightning": [[3, 4, 4, 5], [75, 125, 175, 225]] },
 };
 Object.keys(TREE_V5).forEach(cls => TREES[cls].forEach(tr => tr.nodes.forEach(n => { if (TREE_V5[cls][n.name]) n.w5 = TREE_V5[cls][n.name]; })));
 // which values the screens show: the coming battle's (live wars before SKILLS_V2_FROM show the old ones; practice always the new)
@@ -217,7 +217,7 @@ TREE_ART_CLASSES.forEach(cls => TREES[cls].forEach((tr, bi) => tr.nodes.forEach(
 const CHAMP_V3 = {
   warrior: { hp: 760, atk: 28, armor: .28, mres: 0,   range: 1.1, as: 1.0, spd: 1.7 },
   shaman:  { hp: 540, atk: 25, armor: .18, mres: .10, range: 1.6, as: 1.1, spd: 1.6, shot: "#8fd3ff" },
-  archer:  { hp: 500, atk: 26, armor: .05, mres: 0,   range: 2.0, as: .9,  spd: 1.9, shot: "#f1e6c0" },
+  archer:  { hp: 500, atk: 26, armor: .05, mres: 0,   range: 3.0, as: .9,  spd: 1.9, shot: "#f1e6c0" },
   mage:    { hp: 420, atk: 29, armor: 0,   mres: .20, range: 1.8, as: 1.2, spd: 1.6, shot: "#ff8a2a" },
   rogue:   { hp: 480, atk: 30, armor: .08, mres: .05, range: 1.1, as: .8,  spd: 2.0 }, // the quickest hero, a little ahead of the Archer (1.9)
 };
@@ -231,19 +231,19 @@ const AVATAR_V5 = { dur: 5, heal: 0, splash: .35 };
 // Tunable numbers for T3b side talents and T4 ultimates (editable in Admin, Balance & Stats).
 const SKILL_FX = {
   // Warrior
-  bulwarkReflect: .15,
-  fortressDur: 7, fortressR: 2.5, fortressRangedCut: .6, fortressHealPct: .03,
+  bulwarkReflect: .2,
+  fortressDur: 7, fortressR: 2.5, fortressRangedCut: .8, fortressHealPct: .05,
   unstopCc: .4, unstopHp: .3, unstopDmg: .15,
   avatarAs: .5,
-  fearR: 2, fearStun: 1,
-  rallyDur: 8, rallyMs: .6, rallyAtk: .3, rallyStun: .8,
+  fearR: 3, fearStun: 1,
+  rallyDur: 8, rallyMs: .6, rallyAtk: .5, rallyStun: .8,
   // Shaman
   overloadJumps: 2,
-  stormDur: 6, stormR: 3, stormDps: 45, stormAtk: .3, stormAsDown: .4,
-  springMul: 1.5,
-  titanDur: 8, titanHpMul: 2.5, titanSoak: .4, titanPulse: 2,
+  stormDur: 6, stormR: 3, stormDps: 90, stormAtk: .3, stormAsDown: .4,
+  springMul: 1.4,
+  titanDur: 8, titanHpMul: 2.5, titanSoak: .8, titanPulse: 2,
   bloodPactR: 4, bloodPactLs: .1,
-  wolfStun: 1.5, wolfHp: 630, wolfAtk: 48, wolfDur: 30, wolfHeal: .15,
+  wolfStun: 1.5, wolfHp: 630, wolfAtk: 48, wolfDur: 45, wolfHeal: .15,
   // Rogue
   cheapSil: 1.5, cheapVuln: .2, cheapVulnDur: 3,
   sdanceDur: 4, sdanceStrikes: 5, sdanceMul: .8,
@@ -280,6 +280,7 @@ function treeNeeds(tr, b, i, L) {
   const bn = BASE_NODE[TREE_NAME_CLS], hasBase = ((tr && tr.base) | 0) > 0; out.push({ ok: hasBase, text: `Learn ${bn ? bn.name : "the base skill"} first`, miss: hasBase ? 0 : 1, base: 1 });
   if (TREE_NEED[i] > 0) out.push({ ok: sp >= TREE_NEED[i], text: `Spend ${TREE_NEED[i]} points in this tree${i === 5 ? " (the base skill does not count)" : ""} (${Math.min(sp, TREE_NEED[i])} of ${TREE_NEED[i]})`, miss: Math.max(0, TREE_NEED[i] - sp) });
   if (TREE_PRE[i] >= 0) out.push({ ok: row[TREE_PRE[i]] > 0, text: `Learn ${TREE_NAME_OF(b, TREE_PRE[i])}`, miss: row[TREE_PRE[i]] > 0 ? 0 : 1 });
+  if (i === 3 || i === 4) { const l2 = (row[1] || 0) + (row[2] || 0); out.push({ ok: l2 >= 2, text: `Spend 2 points in tier 2 (${Math.min(l2, 2)} of 2)`, miss: Math.max(0, 2 - l2) }); }
   if (i === 5) { out.push({ ok: L >= TREE_ULT_LVL, text: `Hero level ${TREE_ULT_LVL} (now ${L})`, miss: 0 }); out.push({ ok: !treeHasUlt(tr), text: "Only one ultimate per hero", miss: 0 }); }
   return { maxed: false, list: out };
 }

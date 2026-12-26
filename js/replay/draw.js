@@ -655,19 +655,31 @@ function drawTauntFx(e, time) {
   ctx.save(); ctx.globalAlpha = .55 * Math.min(1, (e.dur - age) / .5); ctx.setLineDash([ts * .14, ts * .1]); ctx.lineDashOffset = -time * ts; ctx.strokeStyle = "#ff6a4a"; ctx.lineWidth = ts * .05; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
   ctx.globalAlpha = 1; ctx.font = `700 ${Math.round(ts * .34)}px Alegreya, Georgia, serif`; ctx.textAlign = "center"; ctx.fillStyle = "#ff6a4a"; ctx.strokeStyle = "#1e140c"; ctx.lineWidth = 3; ctx.strokeText("!", x1, y1 - ts * .7 - Math.sin(time * 8) * 2); ctx.fillText("!", x1, y1 - ts * .7 - Math.sin(time * 8) * 2); ctx.restore();
 }
-const SHOT_DUR = { rock: .8, arrow: .28, bullet: .1, orb: .32, spirit: .36, heal: .42, bone: .32, tarrow: .3, tfire: .36, tbomb: .62, tarc: .22, tsnipe: .12 };
-// level 3 towers: big, bright shots so it is plain they are firing (a flash on the tower, a glowing projectile, a burst where it lands)
-const TOWER_SHOT = { tarrow: 1, tfire: 1, tbomb: 1, tarc: 1, tsnipe: 1 };
+const SHOT_DUR = { rock: .8, arrow: .28, bullet: .1, orb: .32, spirit: .36, heal: .42, bone: .32, tarrow1: .26, tarrow2: .28, tarrow: .3, tfire: .36, tbomb: .62, tarc: .22, tsnipe: .12 };
+// towers: crisp procedural non-sprite shots (muzzle flash on the tower, glowing projectile, impact burst)
+const TOWER_SHOT = { tarrow1: 1, tarrow2: 1, tarrow: 1, tfire: 1, tbomb: 1, tarc: 1, tsnipe: 1 };
 function drawTowerShot(e, age) {
-  const sk = e.sk, dur = SHOT_DUR[sk], u = ts, x1 = e.x1 * ts, y1 = (e.y1 - .55) * ts, x2 = e.x2 * ts, y2 = e.y2 * ts, dx = x2 - x1, dy = y2 - y1, p = Math.min(1, age / dur), q = Math.max(0, (age - dur) / .5), col = e.c || "#fff";
-  const arcH = sk === "tbomb" ? .5 * Math.hypot(dx, dy) + ts * .7 : sk === "tarrow" ? .1 * Math.hypot(dx, dy) : 0, at = pp => [x1 + dx * pp, y1 + dy * pp - arcH * 4 * pp * (1 - pp)];
+  const sk = e.sk, dur = SHOT_DUR[sk], u = ts, x1 = e.x1 * ts, y1 = (e.y1 - .55) * ts, x2 = e.x2 * ts, y2 = e.y2 * ts, dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, p = Math.min(1, age / dur), q = Math.max(0, (age - dur) / .45), col = e.c || "#fff";
+  const basic = sk === "tarrow1" || sk === "tarrow2";
+  const arcH = sk === "tbomb" ? .5 * L + ts * .7 : (sk === "tarrow" || basic) ? .11 * L : 0, at = pp => [x1 + dx * pp, y1 + dy * pp - arcH * 4 * pp * (1 - pp)];
   const glow = (x, y, r, c, a) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, hexA(c, a)); g.addColorStop(1, hexA(c, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
   const rr = i => hash(Math.round(e.x1 * 40) + i, Math.round(e.y2 * 40), Math.round(e.t * 10));
   ctx.save(); ctx.globalCompositeOperation = "lighter";
-  if (age < .2) { const f = 1 - age / .2; glow(x1, y1, u * (.55 + .4 * (1 - f)), col, .9 * f); ctx.strokeStyle = hexA("#ffffff", .8 * f); ctx.lineWidth = u * .05; ctx.beginPath(); ctx.arc(x1, y1, u * (.2 + .45 * (1 - f)), 0, 7); ctx.stroke(); } // muzzle flash on the tower
+  if (age < .18) { const f = 1 - age / .18, mR = basic ? (sk === "tarrow2" ? .36 : .28) : .55; glow(x1, y1, u * (mR + .25 * (1 - f)), basic ? "#ffe8a0" : col, (basic ? .65 : .9) * f); if (!basic) { ctx.strokeStyle = hexA("#ffffff", .8 * f); ctx.lineWidth = u * .05; ctx.beginPath(); ctx.arc(x1, y1, u * (.2 + .45 * (1 - f)), 0, 7); ctx.stroke(); } } // muzzle flash on the tower
   if (p < 1) {
     const [px, py] = at(p);
-    if (sk === "tarc") { // a crackling bolt of lightning straight to the target
+    if (basic) { // Lv1 single heavy bolt, Lv2 twin bolts: pure procedural streaks + fletched tips
+      const [qx, qy] = at(Math.min(1, p + .04)), ang = Math.atan2(qy - py, qx - px);
+      const offs = sk === "tarrow2" ? [-.09, .09] : [0], nx = -dy / L, ny = dx / L;
+      offs.forEach(o => {
+        const ox = nx * o * u, oy = ny * o * u;
+        for (let i = 3; i > 0; i--) { const [tx, ty] = at(Math.max(0, p - i * .05)); glow(tx + ox, ty + oy, u * (.11 - i * .02), "#ffe39a", .5 - i * .12); }
+        ctx.save(); ctx.translate(px + ox, py + oy); ctx.rotate(ang);
+        ctx.strokeStyle = "#f2c97d"; ctx.lineWidth = u * .045; ctx.beginPath(); ctx.moveTo(-u * .32, 0); ctx.lineTo(0, 0); ctx.stroke();
+        ctx.fillStyle = "#fff8dc"; ctx.beginPath(); ctx.moveTo(u * .1, 0); ctx.lineTo(-u * .03, -u * .05); ctx.lineTo(-u * .03, u * .05); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      });
+    } else if (sk === "tarc") { // a crackling bolt of lightning straight to the target
       ctx.strokeStyle = hexA(col, .9); ctx.lineWidth = u * .07; ctx.lineJoin = "round"; for (let k = 0; k < 2; k++) { ctx.beginPath(); ctx.moveTo(x1, y1); for (let i = 1; i < 7; i++) { const f = i / 7, j = (rr(i + k * 9 + Math.floor(age * 30)) - .5) * u * .45; ctx.lineTo(x1 + dx * f - dy / Math.hypot(dx, dy) * j, y1 + dy * f + dx / Math.hypot(dx, dy) * j); } ctx.lineTo(x2, y2); ctx.stroke(); ctx.lineWidth = u * .025; ctx.strokeStyle = "rgba(255,255,255,.9)"; }
       glow(x2, y2, u * .5, col, .7);
     } else if (sk === "tsnipe") { // a thick white-hot tracer
@@ -787,6 +799,7 @@ function drawEffects(time) {
       const p = age / e.dur, r = e.r * ts * (.6 + .4 * Math.min(1, p * 3));
       ctx.fillStyle = hexA(e.c, .32 * (1 - p)); ctx.beginPath(); ctx.ellipse(e.x * ts, e.y * ts, r, r * .75, 0, 0, 7); ctx.fill();
       ctx.strokeStyle = hexA(e.c, .9 * (1 - p)); ctx.lineWidth = ts * .05; ctx.stroke();
+    } else if (e.ty === "fireorb") { if (age <= (e.dur || .35)) drawFireOrbFx(e, age);
     } else if (e.ty === "orbfx") { drawOrbFx(e, age, time);
     } else if (e.ty === "ultfx") { if (age <= e.dur) drawUltFx(ctx, e, age, ts);
     } else if (e.ty === "fuse") { // a powder cart or a betrayal bomb
@@ -865,16 +878,65 @@ function drawEffects(time) {
   }
 }
 
-// each orb the hero owns flies out at the target: a comet in the orb's colour that bursts on impact
+// dedicated compact Fire Orb splash animation (distinct from the giant keep/powder-cart fire pillar)
+function drawFireOrbFx(e, age) {
+  const dur = e.dur || .35, p = Math.min(1, age / dur), fade = 1 - p, x = e.x * ts, y = (e.y - .15) * ts, R = Math.min(e.r || 1.3, 1.8) * ts * (.35 + .65 * Math.sin(p * Math.PI / 2));
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  const g = ctx.createRadialGradient(x, y, 0, x, y, R);
+  g.addColorStop(0, `rgba(255,244,180,${.75 * fade})`);
+  g.addColorStop(.45, `rgba(255,130,38,${.5 * fade})`);
+  g.addColorStop(1, "rgba(255,70,20,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, R, R * .75, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = `rgba(255,180,70,${.85 * fade})`; ctx.lineWidth = Math.max(1.5, ts * .045 * fade);
+  ctx.beginPath(); ctx.ellipse(x, y, R * .92, R * .68, 0, 0, 7); ctx.stroke();
+  for (let s = 0; s < 6; s++) {
+    const a = s * 1.047 + (e.x * 3.1), d = R * (.3 + .75 * p), sx = x + Math.cos(a) * d, sy = y + Math.sin(a) * d * .7 - p * ts * .25;
+    ctx.fillStyle = s % 2 ? `rgba(255,235,140,${fade})` : `rgba(255,105,30,${fade})`;
+    ctx.fillRect(sx - 2, sy - 2, 4, 4);
+  }
+  ctx.restore();
+}
+
+// each orb the hero owns flies out at the target and plays a distinct impact effect on target hit
 function drawOrbFx(e, age, time) {
-  if (age > .42) return; const fr = replayFrameAt(time), ok = fr && fr.d && fr.d.length > e.id * 4 + 1; if (!ok) return;
-  const sx = fr.d[e.id * 4] * ts, sy = (fr.d[e.id * 4 + 1] - .35) * ts, ex = e.x * ts, ey = e.y * ts, p = Math.min(1, age / .3);
+  if (age > .46) return; const fr = replayFrameAt(time), ok = fr && fr.d && fr.d.length > e.id * 4 + 1; if (!ok) return;
+  const sx = fr.d[e.id * 4] * ts, sy = (fr.d[e.id * 4 + 1] - .35) * ts, ex = e.x * ts, ey = e.y * ts, p = Math.min(1, age / .24);
   e.cs.forEach((col, i) => {
+    const k = (e.ks && e.ks[i]) || "";
     const n = e.cs.length, off = (i - (n - 1) / 2) * ts * .22, dx = ex - sx, dy = ey - sy, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
     const at = q => { const arc = Math.sin(q * Math.PI) * off; return [sx + dx * q + nx * arc, sy + dy * q + ny * arc]; };
-    if (p < 1) { for (let j = 5; j >= 1; j--) { const [tx, ty] = at(Math.max(0, p - j * .05)); orbGlow(ctx, tx, ty, ts * .05 * (1 - j * .12), col, .5 - j * .08); } const [px, py] = at(p); orbGlow(ctx, px, py, ts * .07, col); }
-    else { const q = Math.min(1, (age - .3) / .12); ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.strokeStyle = hexA(col, 1 - q); ctx.lineWidth = ts * .05; ctx.beginPath(); ctx.arc(ex, ey, ts * (.12 + q * .35), 0, 7); ctx.stroke();
-      for (let s = 0; s < 5; s++) { const a = s * 1.257 + i, rr = ts * (.1 + q * .4); ctx.fillStyle = hexA(col, 1 - q); ctx.fillRect(ex + Math.cos(a) * rr - 2, ey + Math.sin(a) * rr - 2, 4, 4); } ctx.restore(); }
+    if (p < 1) {
+      for (let j = 4; j >= 1; j--) { const [tx, ty] = at(Math.max(0, p - j * .055)); orbGlow(ctx, tx, ty, ts * .045 * (1 - j * .14), col, .5 - j * .09); }
+      const [px, py] = at(p); orbGlow(ctx, px, py, ts * .065, col);
+    } else {
+      const q = Math.min(1, (age - .24) / .22), fade = 1 - q;
+      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      if (k === "frostdagger") { // crystalline frost burst + icy shards
+        ctx.strokeStyle = hexA("#b8ecff", fade); ctx.lineWidth = ts * .045;
+        ctx.beginPath(); ctx.arc(ex, ey, ts * (.14 + q * .34), 0, 7); ctx.stroke();
+        for (let s = 0; s < 6; s++) {
+          const a = s * 1.047 + .2, r0 = ts * (.08 + q * .16), r1 = ts * (.2 + q * .42);
+          ctx.strokeStyle = hexA(s % 2 ? "#ffffff" : "#8fd3ff", fade); ctx.lineWidth = ts * .03;
+          ctx.beginPath(); ctx.moveTo(ex + Math.cos(a) * r0, ey + Math.sin(a) * r0); ctx.lineTo(ex + Math.cos(a) * r1, ey + Math.sin(a) * r1); ctx.stroke();
+        }
+      } else if (k === "venomorb") { // bubbling poison droplets rising on target
+        for (let s = 0; s < 5; s++) {
+          const a = s * 1.257 + .5, rx = Math.cos(a) * ts * (.12 + q * .26), ry = Math.sin(a) * ts * .14 - q * ts * (.18 + (s % 2) * .12);
+          ctx.fillStyle = hexA(s % 2 ? "#b9f07a" : "#7ab83a", fade);
+          ctx.beginPath(); ctx.arc(ex + rx, ey + ry, ts * (.055 - q * .025), 0, 7); ctx.fill();
+        }
+      } else if (k === "corruptorb") { // dark purple armour-shatter cross & inward pulse
+        ctx.strokeStyle = hexA("#c97aff", fade); ctx.lineWidth = ts * .05;
+        const r = ts * (.32 - q * .12);
+        ctx.beginPath(); ctx.moveTo(ex - r, ey - r); ctx.lineTo(ex + r, ey + r); ctx.moveTo(ex + r, ey - r); ctx.lineTo(ex - r, ey + r); ctx.stroke();
+        ctx.strokeStyle = hexA("#b050e0", fade * .8); ctx.lineWidth = ts * .035;
+        ctx.beginPath(); ctx.arc(ex, ey, ts * (.16 + q * .28), 0, 7); ctx.stroke();
+      } else { // fireorb or fallback spark ring
+        ctx.strokeStyle = hexA(col, fade); ctx.lineWidth = ts * .05; ctx.beginPath(); ctx.arc(ex, ey, ts * (.12 + q * .32), 0, 7); ctx.stroke();
+        for (let s = 0; s < 5; s++) { const a = s * 1.257 + i, rr = ts * (.1 + q * .36); ctx.fillStyle = hexA(col, fade); ctx.fillRect(ex + Math.cos(a) * rr - 2, ey + Math.sin(a) * rr - 2, 4, 4); }
+      }
+      ctx.restore();
+    }
   });
 }
 // the Anti-Magic Shell: a shimmering bubble round the hero for its five seconds

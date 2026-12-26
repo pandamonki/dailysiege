@@ -18,14 +18,25 @@ function autoCam() {
   // my lord is out of the fight: follow another living hero (the one already followed, else the one nearest the middle), so zoom still works
   const up = i => i >= 0 && R.meta[i] && R.meta[i].kind === "champ" && !(f.d[i * 4 + 3] & 1);
   let fi = -1; if (heroDown && !castleAlive && !arena) { fi = up(replay.fi) ? replay.fi : -1; if (fi < 0) { let bd = 1e9; R.meta.forEach((m, i) => { if (!up(i)) return; const dd = Math.hypot(f.d[i * 4] - N / 2, f.d[i * 4 + 1] - N / 2); if (dd < bd) { bd = dd; fi = i; } }); } replay.fi = fi; }
-  const mode = arena ? "arena" : (replay.camLock === "keep" && replay.ci >= 0) ? "base" : hit ? "base" : heroDown ? (castleAlive ? "base" : fi >= 0 ? "other" : "field") : "hero";
+  const betray = typeof activeBetrayals === "function" ? activeBetrayals(R, replay.time).find(h => replay.time < h.t + 2.0) : null;
+  const mode = betray ? "betray" : arena ? "arena" : (replay.camLock === "keep" && replay.ci >= 0) ? "base" : hit ? "base" : heroDown ? (castleAlive ? "base" : fi >= 0 ? "other" : "field") : "hero";
   let x, y, z = 1.7;
-  if (mode === "arena") { // the whole arena and every army in one screen
+  if (mode === "betray") {
+    const ti = R.meta.findIndex(m => m.pid === betray.pid && m.kind === "champ");
+    const tci = R.meta.findIndex(m => m.pid === betray.pid && m.kind === "castle");
+    if (ti >= 0 && !(f.d[ti * 4 + 3] & 1)) { x = f.d[ti * 4]; y = f.d[ti * 4 + 1]; }
+    else if (tci >= 0) { x = f.d[tci * 4]; y = f.d[tci * 4 + 1]; }
+    else { x = betray.x; y = betray.y; }
+    z = 1.45;
+  } else if (mode === "arena") { // the whole arena and every army in one screen
     const E = (R.sudden.r || sdArenaR(R.order.length, false)) + 1, fit = Math.min(vw, vh * .8) / (2 * E * ts); z = Math.max(minZoom(), Math.min(2.6, fit)); x = N / 2; y = N / 2 + .3; } // centred, so the countdown sits over the middle of the arena
   else if (mode === "base") { x = f.d[cb]; y = f.d[cb + 1]; z = 1.35; } else if (mode === "hero") { x = f.d[hb]; y = f.d[hb + 1]; } else if (mode === "other") { x = f.d[fi * 4]; y = f.d[fi * 4 + 1]; } else { x = y = 0; z = 0; }
   if (mode !== "field" && !(Number.isFinite(x) && Number.isFinite(y))) return; // nothing to follow yet (the first frame has no positions)
   if (z) { replay.zbase = z; z *= mode === "arena" ? autoZoomMul() / AUTO_ZOOM_START : autoZoomMul(); } // the arena already fits the whole ring // the viewer's own zoom is kept on top of the camera's, so zooming does not break the auto camera
-  if (mode === "field") { flyTo(W / 2, W / 2, 0); } else if (mode !== replay.camMode) { const zz = Math.max(minZoom(), Math.min(MAX_ZOOM, z)); camTarget = null; Object.assign(cam, { x: x * ts - vw / 2 / zz, y: (y - .3) * ts - vh / 2 / zz, z: zz }); clampCam(); }
+  const slowPan = mode === "betray" || replay.camMode === "betray";
+  if (mode === "field") { flyTo(W / 2, W / 2, 0, slowPan ? .05 : 0); }
+  else if (slowPan) { flyTo(x * ts, (y - .3) * ts, z, mode === "betray" ? .045 : .055); }
+  else if (mode !== replay.camMode) { const zz = Math.max(minZoom(), Math.min(MAX_ZOOM, z)); camTarget = null; Object.assign(cam, { x: x * ts - vw / 2 / zz, y: (y - .3) * ts - vh / 2 / zz, z: zz }); clampCam(); }
   else flyTo(x * ts, (y - .3) * ts, z);
   replay.camMode = mode;
 }

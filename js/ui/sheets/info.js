@@ -455,6 +455,24 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.52 · Combat, Economy & Visual Polish", date: "2026-12-27", size: "large",
+    sections: [["Combat & Items", [
+      "Added Monkey King Bar (Tier 3) with True Strike so normal attacks bypass dodge, evasion, and blind.",
+      "Capped combined item + skill dodge at 40% (excluding Blade Fury) and combined damage reduction at 75% (excluding Anti-Magic Shell).",
+      "Flat damage block items (Vanguard, Buckler, Ring of Protection, Shiva) now apply at 70% effectiveness for ranged heroes.",
+      "Scaled back Rogue Riposte damage and cooldown, fixed Talent Tree tier 3 unlock requirements, and made Army Tempers pure strategy with no damage percentage modifiers.",
+    ]], ["Economy, Waves & Traps", [
+      "Reinforcement waves now unlock free with Castle Tier (T1 = Wave 1, T2 = Wave 2, T3 = Wave 3).",
+      "Leaderboard rank bounties now scale up across the 7-day war, and castle kill gold scales with the defeated lord's hero level.",
+      "Snare traps now trigger only on enemy heroes within 1.5 tiles, rooting heroes in the area for 3 seconds.",
+      "Battles now auto-tiebreak immediately when no mobile units, hero respawns, or reinforcement waves remain.",
+      "Units now route around open enemy walls and immediately attack sealed walls; bots now purchase across the full item shop.",
+    ]], ["Visuals & UX", [
+      "Returned to the regular map by default and cached live event settings to eliminate the winter map flash on open.",
+      "Added procedural non-sprite shots for Lv1 and Lv2 towers, a dedicated compact Fire Orb splash animation, and distinct target-hit effects for Frost, Poison, Corruption, and Fire orbs.",
+      "Reinstated Traitor Cam with a slow pan to the traitor on betrayal and a smooth return 2 seconds later.",
+      "Placing a trap, tower, or wall now returns you directly to the Base Defences tab.",
+    ]]] },
   { v: "v1.51 · Live battles", date: "2026-12-23", size: "large",
     sections: [["Watch together", [
       "At battle time the fight fills the screen. Join during a battle to choose Watch live, Watch replay, or Skip to scoreboard, and see how many lords are viewing.",

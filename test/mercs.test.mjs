@@ -87,9 +87,9 @@ test("rejects below-min, wrong-day, resting, and off-camp bids", () => {
 test("mercenary HP is balanced across single and multi-unit bands and min prices are reduced to 25%", () => {
   assert.equal(sim.run(`UNITS.trollw.hp`), 1200);
   assert.equal(sim.run(`UNITS.orc.hp`), 550);
-  assert.equal(sim.run(`UNITS.centaur.hp`), 450);
-  assert.equal(sim.run(`UNITS.delf.hp`), 280);
-  assert.equal(sim.run(`UNITS.ogre2.hp`), 900);
+  assert.equal(sim.run(`UNITS.centaur.hp`), 560);
+  assert.equal(sim.run(`UNITS.delf.hp`), 380);
+  assert.equal(sim.run(`UNITS.ogre2.hp`), 1100);
   assert.equal(sim.run(`UNITS.necro2.hp`), 440);
   assert.equal(sim.run(`UNITS.skel2.hp`), 220);
   assert.equal(sim.run(`MERCS.troll.min`), 70);

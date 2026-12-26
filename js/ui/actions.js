@@ -244,7 +244,7 @@ const A = {
     try { localStorage.setItem("lastbanner.pday", String(DAY)); } catch (e) {}
     setupPractice(); ensureDaySnap(true);
     toast(`Day ${DAY}. ${S.gain >= 0 ? "+" : ""}${S.gain} gold.`); sheet = null; },
-  castleup: () => { const nx = CASTLE_TIERS[ctNow()]; if (nx && avail() >= nx.cost) { S.gold -= nx.cost; S.castle = ctNow() + 1; toast(`${nx.name} raised. Daily income is now ${baseIncome(curDayNo()) + CASTLE_INCOME[ctNow() - 1]} gold.`); } },
+  castleup: () => { const nx = CASTLE_TIERS[ctNow()]; if (nx && avail() >= nx.cost) { S.gold -= nx.cost; S.castle = ctNow() + 1; ensureGarrison(); toast(`${nx.name} raised! Wave ${ctNow()} unlocked free. Daily income is now ${baseIncome(curDayNo()) + CASTLE_INCOME[ctNow() - 1]} gold.`); } },
   spinpick: k => {
     const sp = S.spin; if (!sp || !sp.offer.includes(k)) return;
     if (ownsHeroItem(S, k)) { toast("You already own that item. Pick another gift."); return; }
@@ -279,7 +279,7 @@ const A = {
   psell: id => { PSELL = id; }, // the map strip's Sell: the first tap asks, the second (Sure?) sells
   pswitch: () => { const other = sharedTileSelection(psel); if (other) { sel = PSELL = null; psel = other; } },
   wturn: () => { if (WALL_BUILD) WALL_BUILD.dir = WALL_BUILD.dir === "h" ? "v" : "h"; },
-  wdone: () => { WALL_BUILD = null; },
+  wdone: () => { WALL_BUILD = null; sheet = { type: "castle", tab: "traps", grp: "base" }; },
   wrot: id => { const w = findWall(id), k = placedAt(id), nd = w.dir === "h" ? "v" : "h"; if (k) { const [r, c] = k.split(",").map(Number); if (!wallFree(r, c, nd, id)) { toast("It doesn't fit that way round."); return; } } w.dir = nd; },
   tsell: id => { const t = findTrap(id); if (armyLocked() || !t) return; setMapTile(id, null); S.traps = S.traps.filter(x => x.id !== id); S.gold += Math.floor((t.type === "tower" ? towerSpent(towerKey(t)) : TRAPS[t.type].cost) / 2); if (!sheet || sheet.type !== "castle") sheet = null; },
   tup: (id, to) => { const t = findTrap(id); if (!t || t.type !== "tower" || S.locked) return; const up = TOWER_UP[towerKey(t)]; if (!up || !up.to.includes(to) || avail() < up.cost || ctNow() < up.tier) return; S.gold -= up.cost; t.tk = to; toast(`${UNITS[to].name} built.`); },

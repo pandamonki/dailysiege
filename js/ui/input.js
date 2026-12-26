@@ -39,11 +39,14 @@ function tapAt(clientX, clientY) {
   if (!inZone(r, q) && !wallRefAt(r, q) && !near) { if (sel) toast("You can only deploy inside your fenced field."); return; }
   if (sel) {
     psel = null; if (S.locked) return;
-    const err = placeOnMap(sel, key);
+    const placedId = sel;
+    const wasDefence = !!(findTrap(placedId) || findWall(placedId));
+    const err = placeOnMap(placedId, key);
     if (err) { toast(err); return; }
     sel = null;
     while (PLACE_Q.length && !sel) { const nx = PLACE_Q.shift(); if (!placedAt(nx) && (findWall(nx) || findTrap(nx) || findUnit(nx))) sel = nx; }
     if (sel) toast(`Next: tap a tile for ${pieceName(sel)}. ${PLACE_Q.length ? `${PLACE_Q.length + 1} left.` : "Last one."}`);
+    else if (wasDefence) sheet = { type: "castle", tab: "traps", grp: "base" };
     render(); return;
   }
   if (near) {
@@ -159,5 +162,5 @@ function buildWallAt(r, q) {
   const lone = w => { const [a, b] = placedAt(w.id).split(",").map(Number); return [at(a - 1, b), at(a + 1, b), at(a, b - 1), at(a, b + 1)].filter(Boolean).length === 1; };
   side.forEach(w => { if (lone(w)) w.dir = "h"; }); updn.forEach(w => { if (lone(w)) w.dir = "v"; });
   const left = lim - S.walls.length; toast(left ? `Wall built (−${WALL_COST}g). ${left} more allowed.` : `Wall built. That's all ${lim}.`);
-  if (!left || avail() < WALL_COST) WALL_BUILD = null;
+  if (!left || avail() < WALL_COST) { WALL_BUILD = null; sheet = { type: "castle", tab: "traps", grp: "base" }; }
 }

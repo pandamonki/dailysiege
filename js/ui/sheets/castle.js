@@ -33,14 +33,13 @@ function itemReturn(k) {
   return castleOffer("isell", itemBoughtToday(k) ? "Refund" : "Sell", `data-v="${k}" ${dis()}`, `<b>+${itemRefund(k)}g</b>`);
 }
 function waveOffer(full) {
-  const cost = waveUnlockCost();
-  return castleOffer("waveshow", "Deploy", "", cost == null ? "Manage waves" : `${full ? "Army full · " : ""}Unlock Wave ${wavesOpen() + 1} · <b>${cost}g</b>`);
+  return castleOffer("waveshow", "Deploy", "", full ? "Army full · Manage waves" : "Manage waves");
 }
 const ISH_PAGE = 12;
 const TRAP_ICON = k => ({ spike: "trap_spike", snare: "trap_snare", bell: "trap_bell" }[k]);
 const trapImg = k => ART.trap[k] || (TRAP_ICON(k) ? `icons/ui/${TRAP_ICON(k)}.webp` : trapURL(k));
 // what each trap does in the battle (the numbers the battle uses)
-const TRAP_STATS = { spike: [["Damage", `${TRAP_DMG.spike}, ignores armour`], ["Hits", "The first enemy to step in"]], snare: [["Damage", "None"], ["Holds", "The first enemy, for 3 seconds"]], bomb: [["Damage", `${TRAP_DMG.bomb} to each enemy, ignores armour`], ["Hits", `Everyone within ${BOMB_R} tiles`]], sand: [["Damage", "None"], ["Holds", `Siege engines only, for ${SAND_SECS} seconds`]], tower: [["Health", `${UNITS.tower.hp}, more as you upgrade`], ["Damage", `${UNITS.tower.atk} a shot, from ${UNIT_SIM.tower.range} tiles`], ["In battle", "Holds position"]], blade: [["Damage", `${TRAP_DMG.blade} to each enemy`], ["Hits", "Everyone in a lane 2 to 4 tiles long"]] };
+const TRAP_STATS = { spike: [["Damage", `${TRAP_DMG.spike}, ignores armour`], ["Hits", "The first enemy to step in"]], snare: [["Damage", "None"], ["Holds", `Enemy heroes within ${SNARE_R} tiles, for ${SNARE_SECS}s`]], bomb: [["Damage", `${TRAP_DMG.bomb} to each enemy, ignores armour`], ["Hits", `Everyone within ${BOMB_R} tiles`]], sand: [["Damage", "None"], ["Holds", `Siege engines only, for ${SAND_SECS} seconds`]], tower: [["Health", `${UNITS.tower.hp}, more as you upgrade`], ["Damage", `${UNITS.tower.atk} a shot, from ${UNIT_SIM.tower.range} tiles`], ["In battle", "Holds position"]], blade: [["Damage", `${TRAP_DMG.blade} to each enemy`], ["Hits", "Everyone in a lane 2 to 4 tiles long"]] };
 const canBanner = () => !isLive() || DAY === 1 || !!(LIVE.players && LIVE.players[LIVE.uid] && LIVE.players[LIVE.uid].startDay === liveClock().planDay);
 const ctNow = () => S.castle || 1;
 const rapierTaken = () => false;

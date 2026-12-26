@@ -279,6 +279,8 @@ let ACTIVE_BALANCE_OVERRIDES = {};
   });
   add("TRAP.BOMB_R", "items", "traps", "Traps", "Bomb Trap radius (tiles)", 0.5, 5, 0.1, () => BOMB_R, v => { BOMB_R = v; });
   add("TRAP.SAND_SECS", "items", "traps", "Traps", "Sand Pit hold duration (s)", 1, 20, 0.5, () => SAND_SECS, v => { SAND_SECS = v; });
+  add("TRAP.SNARE_R", "items", "traps", "Traps", "Snare Trap trigger/AoE radius (tiles)", 0.5, 4, 0.1, () => SNARE_R, v => { SNARE_R = v; });
+  add("TRAP.SNARE_SECS", "items", "traps", "Traps", "Snare Trap hero root duration (s)", 1, 10, 0.5, () => SNARE_SECS, v => { SNARE_SECS = v; });
 
   // ---- 4. Mercenaries ----
   add("MERC.MERC_DAY", "mercs", "merc_global", "Mercenary Camp Rules", "Camp opens on day", 1, 7, 1, () => MERC_DAY, v => { MERC_DAY = Math.round(v); });
@@ -309,7 +311,8 @@ let ACTIVE_BALANCE_OVERRIDES = {};
   add("ECON.HERO_KILL_BASE", "economy", "econ_gold", "Gold & Income", "Hero kill base gold", 0, 500, 5, () => HERO_KILL_BASE, v => { HERO_KILL_BASE = Math.round(v); });
   add("ECON.HERO_KILL_PER_LVL", "economy", "econ_gold", "Gold & Income", "Hero kill gold / level", 0, 100, 1, () => HERO_KILL_PER_LVL, v => { HERO_KILL_PER_LVL = Math.round(v); });
   add("ECON.UNIT_KILL_GOLD_PCT", "economy", "econ_gold", "Gold & Income", "Unit kill gold (% of cost)", 0, 0.5, 0.01, () => UNIT_KILL_GOLD_PCT, v => { UNIT_KILL_GOLD_PCT = v; });
-  add("ECON.CASTLE_KILL_GOLD", "economy", "econ_gold", "Gold & Income", "Castle kill gold reward", 0, 1000, 5, () => CASTLE_KILL_GOLD, v => { CASTLE_KILL_GOLD = Math.round(v); });
+  add("ECON.CASTLE_KILL_GOLD", "economy", "econ_gold", "Gold & Income", "Castle kill base gold", 0, 1000, 5, () => CASTLE_KILL_GOLD, v => { CASTLE_KILL_GOLD = Math.round(v); });
+  add("ECON.CASTLE_KILL_PER_LVL", "economy", "econ_gold", "Gold & Income", "Castle kill gold / victim level", 0, 100, 1, () => CASTLE_KILL_PER_LVL, v => { CASTLE_KILL_PER_LVL = Math.round(v); });
   add("ECON.SANTA_GOLD_BASE", "economy", "econ_gold", "Gold & Income", "Santa kill base gold", 0, 1000, 5, () => SANTA_GOLD_BASE, v => { SANTA_GOLD_BASE = Math.round(v); });
   add("ECON.SANTA_GOLD_PER_DAY", "economy", "econ_gold", "Gold & Income", "Santa kill gold / day", 0, 300, 5, () => SANTA_GOLD_PER_DAY, v => { SANTA_GOLD_PER_DAY = Math.round(v); });
   add("ECON.CATCHUP_GOLD_BASE", "economy", "econ_gold", "Gold & Income", "Catch-up base gold (bottom 30%)", 0, 1000, 5, () => CATCHUP_GOLD_BASE, v => { CATCHUP_GOLD_BASE = Math.round(v); });
@@ -361,6 +364,7 @@ let ACTIVE_BALANCE_OVERRIDES = {};
 
   add("BOUNTY.base", "economy", "econ_bounty", "Leaderboard Bounties", "Bounty base gold", 0, 1000, 5, ...prop(BOUNTY, "base"));
   add("BOUNTY.perLvl", "economy", "econ_bounty", "Leaderboard Bounties", "Bounty per hero level", 0, 200, 1, ...prop(BOUNTY, "perLvl"));
+  add("BOUNTY.dayScale", "economy", "econ_bounty", "Leaderboard Bounties", "Rank bonus growth / day", 0, 1, 0.05, ...prop(BOUNTY, "dayScale"));
   BOUNTY.rank.forEach((_, i) => {
     add(`BOUNTY.rank.${i}`, "economy", "econ_bounty", "Leaderboard Bounties", `Rank #${i + 1} bonus`, 0, 1000, 5, () => BOUNTY.rank[i], v => { BOUNTY.rank[i] = Math.round(v); });
   });
@@ -380,6 +384,7 @@ function syncDerivedBalance() {
   ITEM_FLAT.whetstone.atk = ITEM_ATK.whetstone;
   ITEM_FLAT.gauntlets.atk = ITEM_ATK.gauntlets;
   ITEM_FLAT.daedalus.atk = ITEM_ATK.daedalus;
+  if (ITEM_FLAT.mkb) ITEM_FLAT.mkb.atk = ITEM_ATK.mkb;
   ITEM_FLAT.jerkin.hp = ITEM_HP.jerkin;
   ITEM_FLAT.vanguard.hp = ITEM_HP.vanguard;
   ITEM_V6.hpringHp = ITEM_HP.hpring;
@@ -395,6 +400,7 @@ function syncDerivedBalance() {
   TRAPS.spike.note = `Deals ${TRAP_DMG.spike} damage, ignoring armour, to the first enemy to step in. Fires once each battle.`;
   TRAPS.blade.note = `Fires a volley of blades across the lane at anyone who steps on it, dealing ${TRAP_DMG.blade} damage, ignoring armour, to each enemy in it. Fires once each battle.`;
   TRAPS.bomb.note = `Explodes when an enemy steps on it, dealing ${TRAP_DMG.bomb} damage, ignoring armour, to every enemy within ${BOMB_R} tiles. Best against clumps. Fires once each battle.`;
+  TRAPS.snare.note = `Triggers on enemy heroes within ${SNARE_R} tiles, rooting enemy heroes in the area for ${SNARE_SECS} seconds. No damage. Sets itself again each battle.`;
   TRAPS.sand.note = `Only siege engines sink into it: a ram, catapult or powder cart is stuck for ${SAND_SECS} seconds. Soldiers walk over it. Sets itself again each battle.`;
 }
 
@@ -408,7 +414,7 @@ function validateBalanceOverrides(raw) {
     const v = Number(raw[k]);
     if (!Number.isFinite(v)) { errors.push(`${f.label}: not a number`); continue; }
     if (v < f.min || v > f.max) { errors.push(`${f.label}: must be between ${f.min} and ${f.max}`); continue; }
-    const norm = Math.round(v * 10000) / 10000;
+    const norm = Math.round((f.step === 1 ? Math.round(v) : v) * 10000) / 10000;
     if (norm !== Math.round(f.def * 10000) / 10000) clean[k] = norm;
   }
   return { clean, errors };

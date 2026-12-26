@@ -172,9 +172,9 @@ const garrisonCount = () => garrisonIds().length;
 const mapV2Now = () => (typeof isLive === "function" && isLive() ? mapV2For(liveClock().week) : true); // the bigger fields, wall and trap limits (practice always)
 const balV5Now = () => (typeof isLive === "function" && isLive() ? balV5For(liveClock().planDay) : true); // flat 20s waves, hero class, home healing, betrayal castle bonus
 const waveV4Now = () => (typeof isLive === "function" && isLive() ? waveV4For(liveClock().planDay) : true); // "castle attacked" becomes "enemies reach my castle"
-const wavesOpen = () => Math.max(0, Math.min(WAVE_COUNT, Math.floor(Number(S.wavesOpen) || 0)));
+const wavesOpen = () => Math.max(1, Math.min(WAVE_COUNT, Math.floor(Number(S.castle) || 1)));
 const waveOpen = i => Number.isInteger(i) && i >= 0 && i < wavesOpen();
-const waveUnlockCost = () => WAVE_UNLOCK_COSTS[wavesOpen()];
+const waveUnlockCost = () => null;
 const garrisonCap = () => WAVE_SLOTS * wavesOpen();
 const armyCount = () => S.owned.length, armyRoom = () => FIELD_MAX + garrisonCap();
 const supplyFull = () => armyCount() >= armyRoom();

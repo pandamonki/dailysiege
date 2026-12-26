@@ -34,11 +34,12 @@ function clampView(c) { // keep a view (the camera, or where it is flying to) on
 }
 function clampCam() { clampView(cam); }
 function zoomAt(sx, sy, z) { const wx = cam.x + sx / cam.z, wy = cam.y + sy / cam.z; cam.z = z; clampCam(); cam.x = wx - sx / cam.z; cam.y = wy - sy / cam.z; clampCam(); }
-function flyTo(wx, wy, z) {
+function flyTo(wx, wy, z, k) {
   if (!Number.isFinite(wx) || !Number.isFinite(wy)) return;
   const { top, bottom } = hudInsets(), cy = top + Math.max(180, vh - top - bottom) / 2;
   const zz = Math.max(minZoom(), Math.min(MAX_ZOOM, z));
   const tgt = clampView({ x: wx - vw / 2 / zz, y: wy - cy / zz, z: zz }); // centre in the clear window between top HUD and bottom dock
+  if (k) tgt.k = k;
   if (still) { Object.assign(cam, tgt); clampCam(); } else camTarget = tgt;
 }
 function zoneCentre() { let r = 0, q = 0; zoneSet.forEach(k => { const [a, b] = k.split(",").map(Number); r += a; q += b; }); const n = zoneSet.size || 1; return [(q / n + .5) * ts, (r / n + .5) * ts]; }
