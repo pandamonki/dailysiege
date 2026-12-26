@@ -192,15 +192,20 @@ function runBattle(plans, seed, opts = {}) {
     const its = new Set((itemList || []).filter(k => ITEMS[k] && (allowRapier || k !== "rapier")));
     e.itemSet = its;
     e.itemV5 = !!pl.itemV5; e.shellV2 = !!pl.shellV2; e.itemV6 = !!pl.itemV6; e.auraV2 = !!pl.auraV2;
+    e.itemAs = 0; e.itemCdr = 1;
     if (e.itemV5) { // flat items
       const IX = pl.tuneV1 ? ITEM_X : 1; // agency pass: items' stats ITEM_X stronger
       its.forEach(k => {
         const st = e.itemV6 && k === "hpring" ? { hp: ITEM_V6.hpringHp } : e.itemV6 && k === "boots" ? { spd: ITEM_V6.bootsSpd } : ITEM_FLAT[k];
-        if (!st) return;
-        if (st.atk) { const atk = scaledItemAttack(st.atk, IX); e.atk += atk; e.flatAtk = (e.flatAtk || 0) + atk; }
-        if (st.hp) { const hp = st.hp * IX; e.maxhp += hp; e.flatHp = (e.flatHp || 0) + hp; }
-        if (st.spd) e.spd += st.spd * IX;
-        if (st.block) e.block = Math.max(e.block || 0, st.block * IX);
+        if (st) {
+          if (st.atk) { const atk = scaledItemAttack(st.atk, IX); e.atk += atk; e.flatAtk = (e.flatAtk || 0) + atk; }
+          if (st.hp) { const hp = st.hp * IX; e.maxhp += hp; e.flatHp = (e.flatHp || 0) + hp; }
+          if (st.spd) e.spd += st.spd * IX;
+          if (st.block) e.block = Math.max(e.block || 0, st.block * IX);
+        }
+        if (ITEM_AS[k]) e.itemAs += ITEM_AS[k];
+        if (ITEM_ARMOR[k]) e.armor = (e.armor || 0) + ITEM_ARMOR[k];
+        if (ITEM_MRES[k]) e.mres = (e.mres || 0) + ITEM_MRES[k];
       });
       e.hp = e.maxhp;
       if (its.has("fang")) e.lifesteal = (e.lifesteal || 0) + FANG_LIFESTEAL * IX; if (its.has("thornmail")) e.thorns = ITEM_FX.thorns * IX; if (its.has("talisman")) e.will = true;
@@ -222,9 +227,10 @@ function runBattle(plans, seed, opts = {}) {
       if (V4 && ITEM_BOOST !== 1) { const ab = { atk: 0, hp: 0, spd: 0, dr: 0 }; its.forEach(k => { const st = ITEM_STATS[k]; if (st) for (const q in st) ab[q] += st[q]; });
         e.atk *= 1 + (ITEM_BOOST - 1) * ab.atk; e.maxhp *= 1 + (ITEM_BOOST - 1) * ab.hp; e.hp = e.maxhp; e.spd *= 1 + (ITEM_BOOST - 1) * ab.spd; e.dmgRed = (e.dmgRed || 0) + (ITEM_BOOST - 1) * ab.dr; }
     }
-    e.cons = ["salve", "elixir", "net", "scroll", "shiva", "antimagic"].filter(k => its.has(k)).map(k => ({ k, ready: 0, lr: 0 }));
+    e.cons = ["salve", "elixir", "net", "scroll", "shiva", "antimagic", "mirrorshield"].filter(k => its.has(k)).map(k => ({ k, ready: 0, lr: 0 }));
     if (its.has("evasion")) e.evade = 1 - (1 - (e.evade || 0)) * (1 - ITEM_FX.evade);
     if (its.has("mkb")) e.trueStrike = true;
+    if (its.has("chronorelic")) { e.itemCdr = 1 - ITEM_FX.chronoCdr; e.cdMul = (e.cdMul || 1) * e.itemCdr; }
     return its;
   }
   // Prepare both sets of bonuses once. A hero recovering a sword during this fight
@@ -602,23 +608,27 @@ function runBattle(plans, seed, opts = {}) {
       if (s.has("standard")) friendsNear(e.pid, e.x, e.y, ITEM_FX.standardR).forEach(o => setFx(o, "guard", 1.3, ac(e.itemV5 ? STANDARD_V5 : Math.min(.6, .12 * AB))));
       if (s.has("hpring") && e.hp < e.maxhp) heal(e, BV5 ? ITEM_V7.hpringRegen : e.itemV6 ? ITEM_V6.hpringRegen : e.itemV5 ? ITEM_REGEN_V5.hpring : e.maxhp * .012, true, e, "Ring of Health");
       if (s.has("herbs") && e.hp < e.maxhp) heal(e, BV5 ? ITEM_V7.herbs : e.itemV5 ? ITEM_REGEN_V5.herbs : e.maxhp * .006, true, e, "Mending Herbs");
+      if (s.has("heart") && e.hp < e.maxhp) heal(e, ITEM_V7.heart, true, e, "Titan's Heart");
+      if (s.has("cuirass")) friendsNear(e.pid, e.x, e.y, ITEM_FX.cuirassR).forEach(o => setFx(o, "asbuf", 1.3, ac(ITEM_FX.cuirassAs)));
       if (s.has("pipe")) friendsNear(e.pid, e.x, e.y, e.itemV6 ? ITEM_V6.pipeR : 3).forEach(o => setFx(o, "spellward", 1.3, ac(e.itemV6 ? ITEM_V6.pipe : Math.min(.6, .25 * AB))));
       if (s.has("mender")) friendsNear(e.pid, e.x, e.y, ITEM_FX.menderR).forEach(o => { if (e.auraV2) { if (o.mendTick === tick) return; o.mendTick = tick; } if (o.hp < o.maxhp) heal(o, BV5 ? ITEM_V7.mender : 4 * AB, true, e, "Mender's Charm"); });
     }
     if (s.has("antimagic") && e.shellV2) e.engT = shellEngaged(e) ? t : null; // shell v2: it fires the moment you engage an enemy hero, whenever it is off cooldown
     else if (s.has("antimagic")) { if (enemiesNear(e, e.x, e.y, 7).some(x => x.kind === "champ")) { if (e.engT == null) e.engT = t; } else e.engT = null; } // the clock on the Shell starts when an enemy hero comes into view
+    const cdr = e.itemCdr || 1;
     (e.cons || []).forEach(c => {
       if (t < c.ready) return;
-      if (c.k === "salve" && e.hp / e.maxhp < ITEM_FX.salveAt) { c.ready = t + ITEMS[c.k].cd; heal(e, e.itemV6 ? ITEM_V6.salve : e.itemV5 ? SALVE_V5 : e.maxhp * .35, false, e, "Healing Salve"); txt(e, "Salve", "#9cf09c"); }
-      else if (c.k === "elixir" && live(e.tgt) && d(e, e.tgt) <= e.range + 1) { c.ready = t + ITEMS[c.k].cd; setFx(e, "asbuf", ITEM_FX.elixirDur, e.itemV5 ? ELIXIR_V5 / Math.max(.3, e.as - ELIXIR_V5) : .25); txt(e, "Fury!", "#ff8a7a"); }
-      else if (c.k === "net") { const v = minBy(enemiesNear(e, e.x, e.y, ITEM_FX.netR).filter(x => x.kind === "champ"), x => d(x, e)); if (v) { c.ready = t + ITEMS[c.k].cd; setFx(v, "root", ITEM_FX.netRoot); shot(e, v, "#c9a46a", 2); txt(v, "Netted", "#e8cf9a"); } }
-      else if (c.k === "shiva") { const vs = enemiesNear(e, e.x, e.y, ITEM_FX.shivaR); if (vs.length >= ITEM_FX.shivaMin) { c.ready = t + ITEMS[c.k].cd; aoe(e.x, e.y, ITEM_FX.shivaR, "#9fe4ff", .6); vs.forEach(x => { deal(e, x, ITEM_FX.shivaDmg, { aoe: 1, ab: "Shiva's Guard" }); if (live(x)) setFx(x, "slow", ITEM_FX.shivaSlowDur, ITEM_FX.shivaSlow); }); txt(e, "Shiva's Guard", "#bdeeff"); } }
-      else if (c.k === "antimagic" && e.engT != null && (e.shellV2 || t - e.engT >= e.shellAt - 1e-6)) { const sd = e.itemV6 ? ITEM_V6.shellDur : 5; c.ready = t + ITEMS[c.k].cd; setFx(e, "shell", sd, e.itemV6 ? 1 : .7); if (e.itemV6) e.shellFull = 1; ev({ ty: "shell", id: e.id, dur: sd }); txt(e, "Anti-Magic Shell", "#9ff0e0"); }
+      if (c.k === "salve" && e.hp / e.maxhp < ITEM_FX.salveAt) { c.ready = t + ITEMS[c.k].cd * cdr; heal(e, e.itemV6 ? ITEM_V6.salve : e.itemV5 ? SALVE_V5 : e.maxhp * .35, false, e, "Healing Salve"); txt(e, "Salve", "#9cf09c"); }
+      else if (c.k === "elixir" && live(e.tgt) && d(e, e.tgt) <= e.range + 1) { c.ready = t + ITEMS[c.k].cd * cdr; setFx(e, "asbuf", ITEM_FX.elixirDur, e.itemV5 ? ELIXIR_V5 / Math.max(.3, e.as - ELIXIR_V5) : .25); txt(e, "Fury!", "#ff8a7a"); }
+      else if (c.k === "net") { const v = minBy(enemiesNear(e, e.x, e.y, ITEM_FX.netR).filter(x => x.kind === "champ"), x => d(x, e)); if (v) { c.ready = t + ITEMS[c.k].cd * cdr; setFx(v, "root", ITEM_FX.netRoot); shot(e, v, "#c9a46a", 2); txt(v, "Netted", "#e8cf9a"); } }
+      else if (c.k === "shiva") { const vs = enemiesNear(e, e.x, e.y, ITEM_FX.shivaR); if (vs.length >= ITEM_FX.shivaMin) { c.ready = t + ITEMS[c.k].cd * cdr; aoe(e.x, e.y, ITEM_FX.shivaR, "#9fe4ff", .6); vs.forEach(x => { deal(e, x, ITEM_FX.shivaDmg, { aoe: 1, ab: "Shiva's Guard" }); if (live(x)) setFx(x, "slow", ITEM_FX.shivaSlowDur, ITEM_FX.shivaSlow); }); txt(e, "Shiva's Guard", "#bdeeff"); } }
+      else if (c.k === "antimagic" && e.engT != null && (e.shellV2 || t - e.engT >= e.shellAt - 1e-6)) { const sd = e.itemV6 ? ITEM_V6.shellDur : 5; c.ready = t + ITEMS[c.k].cd * cdr; setFx(e, "shell", sd, e.itemV6 ? 1 : .7); if (e.itemV6) e.shellFull = 1; ev({ ty: "shell", id: e.id, dur: sd }); txt(e, "Anti-Magic Shell", "#9ff0e0"); }
+      else if (c.k === "mirrorshield" && e.hp / e.maxhp < ITEM_FX.mirrorAt) { c.ready = t + ITEMS[c.k].cd * cdr; setFx(e, "mirror", ITEM_FX.mirrorDur, ITEM_FX.mirrorReflect); if (HV3 && kit.addShield) kit.addShield(e, ITEM_FX.mirrorShield, ITEM_FX.mirrorDur); aoe(e.x, e.y, 1.1, "#d098ff", .5); txt(e, "Mirror Shield", "#e4c4ff"); }
       else if (c.k === "scroll" && e.itemV6) { // Rune of Homecoming v6: whenever off cooldown, as the castle comes under attack or the hero runs low, a 1.5s channel, then home
         if (e.orphan || !p.castle || p.castle.dead || d(e, p.castle) <= 4 || e.runeAt != null || (sdOn() && t >= SD_AT)) return; // no way home once sudden death is called
         const castleHit = t - (p.castleHitT == null ? -99 : p.castleHitT) < .3, lowHp = e.hp / e.maxhp < ITEM_V6.runeLow && !(HV3 && e.kind === "champ" && kit.standGround(e));
         if (!(castleHit || lowHp)) return;
-        c.ready = t + ITEM_V6.runeCd; e.runeAt = t + ITEM_V6.runeChannel; ev({ ty: "rune", id: e.id, dur: ITEM_V6.runeChannel }); txt(e, "Homecoming...", "#d6c2ff");
+        c.ready = t + ITEM_V6.runeCd * cdr; e.runeAt = t + ITEM_V6.runeChannel; ev({ ty: "rune", id: e.id, dur: ITEM_V6.runeChannel }); txt(e, "Homecoming...", "#d6c2ff");
         pending.push({ ab: null, at: +(t + ITEM_V6.runeChannel).toFixed(2), fn: () => { e.runeAt = null; if (e.dead || !p.castle || p.castle.dead || (sdOn() && t >= SD_AT)) return;
           const grp = [e].concat(friendsNear(e.pid, e.x, e.y, ITEM_FX.runeR).filter(o => o !== e && o.kind !== "totem" && P[o.pid] && P[o.pid].castle && !P[o.pid].castle.dead));
           grp.forEach((o, i) => { const cs = P[o.pid].castle, a = i * 2.399, r = 1.1 + (i % 3) * .45; aoe(o.x, o.y, .7, "#b48cff", .5); ev({ ty: "runeport", x: o.x, y: o.y }); o.x = cs.x + dcos(a) * r; o.y = cs.y + .4 + dsin(a) * r * .8; o.tgt = null; aoe(o.x, o.y, .7, "#b48cff", .5); ev({ ty: "runeport", x: o.x, y: o.y }); });
@@ -803,6 +813,7 @@ function runBattle(plans, seed, opts = {}) {
     tgt.hp = heldAtOne ? 1 : tgt.hp - dmg; tgt.hitT = t;
     tgt.tel.taken += eff;
     if (tgt.thorns && src && src.range < 1.5 && src.kind !== "castle" && live(src) && !o.reflected) deal(tgt, src, dmg * tgt.thorns, { aoe: 1, reflected: 1, ab: "Spiked Mail" });
+    if (fxv(tgt, "mirror") && src && src.kind !== "castle" && live(src) && !o.reflected) deal(tgt, src, beforeShield * fxv(tgt, "mirror"), { aoe: 1, reflected: 1, ab: "Mirror Shield" });
     if (HV3 && beforeShield > dmg) kit.onShieldHit(tgt, src, beforeShield, o);
     if (HV3 && dmg > 0) { if (src) kit.onDealt(src, tgt, dmg, o, hpLost); kit.onDamaged(tgt, src, dmg, o); }
     if (src && src.kind !== "castle" && src.kind !== "totem" && src.pid !== tgt.pid && !o.reflected) {
@@ -1845,7 +1856,7 @@ function runBattle(plans, seed, opts = {}) {
       return;
     }
     if (fxv(e, "aim")) return; // a Sniper lining up a Headshot holds fire
-    e.atkT -= DT * Math.max(.2, 1 + fxv(e, "asbuf") + (P[e.pid].frenzy ? .3 : 0) + (P[e.pid].blessing === "fury" ? BLESS_FURY_AS : 0) + (e.v3as || 0) - fxv(e, "asdown"));
+    e.atkT -= DT * Math.max(.2, 1 + fxv(e, "asbuf") + (e.itemAs || 0) + (P[e.pid].frenzy ? .3 : 0) + (P[e.pid].blessing === "fury" ? BLESS_FURY_AS : 0) + (e.v3as || 0) - fxv(e, "asdown"));
     if (e.atkT <= 0) {
       e.atkT = e.as; atkEv(e, o, e.range > 1.5 ? "r" : "m");
       if (e.range > 1.5) shot(e, o, e.shot || "#fff", 1, SHOT_STYLE[e.kind === "champ" ? e.cls : e.key]); else slash(o);
@@ -1867,7 +1878,19 @@ function runBattle(plans, seed, opts = {}) {
       if (e.cls === "archer" && (!V4 || t - e.hitT < 1)) { const th = minBy(enemiesNear(e, e.x, e.y, 2.6).filter(x => x.range < 2.5), x => d(x, e)); if (th) e.fleeUntil = t + .6; } // from BAL_V4 only while being hit
       if (dealt && e.itemSet && e.itemSet.size && live(o)) { if (e.itemSet.has("frostdagger")) setFx(o, "slow", ITEM_FX.frostDur, ITEM_FX.frostSlow); if (e.itemSet.has("venomorb")) addDot(o, e, ITEM_FX.venomDps, ITEM_FX.venomDur, "orb");
         if (e.itemSet.has("corruptorb")) setFx(o, "vuln", ITEM_FX.corruptDur, ITEM_FX.corruptVuln);
-        if (e.itemSet.has("fireorb")) { const fr = e.itemV6 ? ITEM_V6.fireR : 1.3, sp = enemiesNear(e, o.x, o.y, fr).filter(x => x !== o); ev({ ty: "fireorb", x: o.x, y: o.y, r: fr, dur: .35 }); sp.forEach(x => deal(e, x, dealt * (e.itemV6 ? ITEM_V6.fireSplash : .35), { aoe: 1, ab: "Orb of Fire" })); } }
+        if (e.itemSet.has("fireorb")) { const fr = e.itemV6 ? ITEM_V6.fireR : 1.3, sp = enemiesNear(e, o.x, o.y, fr).filter(x => x !== o); ev({ ty: "fireorb", x: o.x, y: o.y, r: fr, dur: .35 }); sp.forEach(x => deal(e, x, dealt * (e.itemV6 ? ITEM_V6.fireSplash : .35), { aoe: 1, ab: "Orb of Fire" })); }
+        if (e.itemSet.has("sparkstone")) { e.sparkN = (e.sparkN || 0) + 1; if (e.sparkN % ITEM_FX.sparkEvery === 0 && live(o)) { shot(e, o, "#70c8ff", 1.5); deal(e, o, ITEM_FX.sparkDmg, { aoe: 1, ab: "Sparkstone", atype: "magic" }); } }
+        if (e.itemSet.has("maelstrom") && rng() < ITEM_FX.maelChance) {
+          let cur = o; const hit = new Set([o]);
+          deal(e, o, ITEM_FX.maelDmg, { aoe: 1, ab: "Maelstrom", atype: "magic" }); shot(e, o, "#64d8ff", 2);
+          for (let j = 1; j < ITEM_FX.maelJumps; j++) {
+            const nx = minBy(enemiesNear(e, cur.x, cur.y, ITEM_FX.maelR).filter(x => !hit.has(x) && x.kind !== "castle"), x => d(cur, x));
+            if (!nx) break; hit.add(nx); shot(cur, nx, "#64d8ff", 2); deal(e, nx, ITEM_FX.maelDmg, { aoe: 1, ab: "Maelstrom", atype: "magic" }); cur = nx;
+          }
+        }
+        if (e.itemSet.has("basher") && live(o) && o.kind !== "castle" && !(e.bashT > t) && rng() < ITEM_FX.bashChance) {
+          e.bashT = t + ITEM_FX.bashCd; setFx(o, "stun", ITEM_FX.bashStun); deal(e, o, ITEM_FX.bashDmg, { aoe: 1, ab: "Skullbasher" }); txt(o, "Bash!", "#ff8a6a");
+        } }
       if (dealt && e.poison) { addDot(o, e, e.poison.dps, 4, "poison"); if (e.poison.weaken) setFx(o, "weaken", 4); }
     }
   }

@@ -309,7 +309,7 @@ function admBalItemView() {
       </div>`;
   }
 
-  const tiers = [1, 2, 3].map(tier => {
+  const tiers = [1, 2, 3, 4].map(tier => {
     const keys = Object.keys(ITEMS).filter(k => ITEMS[k].tier === tier);
     if (!keys.length) return "";
     const tiles = keys.map(k => {

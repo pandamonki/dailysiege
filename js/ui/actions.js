@@ -131,7 +131,7 @@ const A = {
   wizard: () => { const at = wizStartStep(); sheet = null; render(); setTimeout(() => startWizard(true, at), 100); },
   ulti: () => { S.phase = "orders"; ensureDip(); sheet = { type: "orders", tab: "rituals", grp: "ord" }; },
   upick: v => { sheet.pick = v; },
-  upk: v => { sheet.upk = v; }, dsel: v => { sheet.dsel = v; sheet.tpick = null; }, tpick: v => { sheet.tpick = v; }, rkit: v => { const o = sheet.rkit || (sheet.rkit = {}); if (v === "*") { const ids = (reportData(sheet.id || (isLive() ? latestBattleKey() : "practice")) || { results: [] }).results.map(r => r.pid), all = ids.every(k => o[k]); ids.forEach(k => { o[k] = !all; }); } else o[v] = !o[v]; }, ish: v => { sheet.ish = v; sheet.ipg = null; }, ipg: v => { sheet.ipg = +v; },
+  upk: v => { sheet.upk = v; }, dsel: v => { sheet.dsel = v; sheet.tpick = null; }, tpick: v => { sheet.tpick = v; }, rkit: v => { const o = sheet.rkit || (sheet.rkit = {}); if (v === "*") { const ids = (reportData(sheet.id || (isLive() ? latestBattleKey() : "practice")) || { results: [] }).results.map(r => r.pid), all = ids.every(k => o[k]); ids.forEach(k => { o[k] = !all; }); } else o[v] = !o[v]; }, ish: v => { sheet.ish = v; if (ITEMS[v]) sheet.itier = ITEMS[v].tier || 1; sheet.ipg = null; }, itier: v => { sheet.itier = +v; sheet.ish = null; sheet.ipg = 0; }, ipg: v => { sheet.ipg = +v; },
   ultarm: () => { S.ultArm = !S.ultArm; },
   bless: v => { S.bless = v || null; },
   ctab: v => { if (sheet.tab === "deployment") clearDeployChoice(); sheet.tab = v; sheet.keep = false; },

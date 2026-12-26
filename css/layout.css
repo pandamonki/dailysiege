@@ -712,6 +712,12 @@ body.inreplay .reset-plan-btn { display: none !important; }
 .sheet header .gchip .coin { width: 16px; height: 16px; }
 .nshop .toprow { display: flex; align-items: center; gap: 8px; }
 .nshop .toprow .islots { flex: 1; margin: 0; }
+.shoptiers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin: 2px 0; }
+.shoptiers .tbtn { padding: 5px 4px; border: 1.5px solid var(--line-strong); border-radius: 8px; background: var(--parchment-card); color: var(--ink); font: 700 12.5px/1.1 inherit; cursor: pointer; }
+.shoptiers .tbtn.t1.on { background: #6b5d44; border-color: #9a8a6a; color: #fff8e8; }
+.shoptiers .tbtn.t2.on { background: #8f6818; border-color: #c9962f; color: #fff8e8; }
+.shoptiers .tbtn.t3.on { background: #265b8a; border-color: #5aa8e8; color: #f0f8ff; }
+.shoptiers .tbtn.t4.on { background: #64358a; border-color: #d890ff; color: #fdf4ff; }
 .nshop .pg { display: flex; align-items: center; gap: 4px; font-size: 13px; }
 .nshop .pg.below { justify-content: center; gap: 10px; font-size: 14px; margin: -2px 0 2px; }
 .nshop .pg .btn { min-width: 38px; min-height: 32px; padding: 2px 10px; font-size: 18px; border-image: url(../icons/ui/wc3/btn_stone.webp) 26 52 26 52 fill / 6px 10px / 0 stretch; }

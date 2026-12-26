@@ -205,11 +205,14 @@ let ACTIVE_BALANCE_OVERRIDES = {};
   Object.keys(ITEMS).forEach(k => {
     const it = ITEMS[k], grp = "item_" + k, lbl = it.name || k;
     add(`ITEMS.${k}.cost`, "items", grp, lbl, "Cost (gold)", 0, 5000, 5, ...prop(it, "cost"));
-    add(`ITEMS.${k}.tier`, "items", grp, lbl, "Shop tier", 1, 3, 1, () => it.tier, v => { it.tier = Math.round(v); });
+    add(`ITEMS.${k}.tier`, "items", grp, lbl, "Shop tier", 1, 4, 1, () => it.tier, v => { it.tier = Math.round(v); });
     if (it.cd != null && k !== "scroll") add(`ITEMS.${k}.cd`, "items", grp, lbl, "Cooldown (s)", 1, 180, 1, ...prop(it, "cd"));
     if (ITEM_ATK[k] != null) add(`ITEM_ATK.${k}`, "items", grp, lbl, k === "rapier" ? "Bonus weapon attack (not scaled)" : "Flat attack (before 1.15x)", 0, 500, 1, ...prop(ITEM_ATK, k));
     if (ITEM_HP[k] != null) add(`ITEM_HP.${k}`, "items", grp, lbl, "Flat health (before 1.15x)", 0, 2000, 5, ...prop(ITEM_HP, k));
     if (ITEM_SPD[k] != null) add(`ITEM_SPD.${k}`, "items", grp, lbl, "Flat speed (before 1.15x)", 0, 3, 0.02, ...prop(ITEM_SPD, k));
+    if (ITEM_AS[k] != null) add(`ITEM_AS.${k}`, "items", grp, lbl, "Passive attack speed (0-1)", 0, 1, 0.02, ...prop(ITEM_AS, k));
+    if (ITEM_ARMOR[k] != null) add(`ITEM_ARMOR.${k}`, "items", grp, lbl, "Passive armour (0-0.6)", 0, 0.6, 0.02, ...prop(ITEM_ARMOR, k));
+    if (ITEM_MRES[k] != null) add(`ITEM_MRES.${k}`, "items", grp, lbl, "Passive magic resist (0-0.6)", 0, 0.6, 0.02, ...prop(ITEM_MRES, k));
     if (ITEM_FLAT[k] && ITEM_FLAT[k].block != null) add(`ITEM_FLAT.${k}.block`, "items", grp, lbl, "Damage block (before 1.15x)", 0, 100, 0.5, ...prop(ITEM_FLAT[k], "block"));
   });
   add("ITEM_V6.salve", "items", "item_salve", "Healing Salve", "Heal amount", 10, 2000, 10, ...prop(ITEM_V6, "salve"));
@@ -221,6 +224,7 @@ let ACTIVE_BALANCE_OVERRIDES = {};
   add("ITEM_V7.herbs", "items", "item_herbs", "Mending Herbs", "HP regen / sec", 0, 100, 0.5, ...prop(ITEM_V7, "herbs"));
   add("ITEM_V7.hpringRegen", "items", "item_hpring", "Ring of Health", "HP regen / sec", 0, 100, 0.5, ...prop(ITEM_V7, "hpringRegen"));
   add("ITEM_V7.mender", "items", "item_mender", "Mender's Charm", "Aura heal / sec", 0, 100, 0.5, ...prop(ITEM_V7, "mender"));
+  add("ITEM_V7.heart", "items", "item_heart", "Titan's Heart", "HP regen / sec", 0, 200, 1, ...prop(ITEM_V7, "heart"));
   // every remaining item effect number (each field joins its item's card)
   const fx = (key, item, label, min, max, step, get, set) => add(key, "items", "item_" + item, (ITEMS[item] && ITEMS[item].name) || item, label, min, max, step, get, set);
   const fxp = (item, k, label, min, max, step) => fx(`ITEM_FX.${k}`, item, label, min, max, step, ...prop(ITEM_FX, k));
@@ -259,6 +263,23 @@ let ACTIVE_BALANCE_OVERRIDES = {};
   fx("ITEM_FX.shivaMin", "shiva", "Foes needed to trigger", 1, 10, 1, () => ITEM_FX.shivaMin, v => { ITEM_FX.shivaMin = Math.round(v); });
   fxp("net", "netR", "Reach (tiles)", 0.5, 10, 0.1);
   fxp("net", "netRoot", "Root duration (s)", 0, 10, 0.1);
+  fxp("sparkstone", "sparkDmg", "Zap bonus magic damage", 0, 300, 5);
+  fx("ITEM_FX.sparkEvery", "sparkstone", "Triggers every N attacks", 2, 10, 1, () => ITEM_FX.sparkEvery, v => { ITEM_FX.sparkEvery = Math.round(v); });
+  fxp("maelstrom", "maelChance", "Lightning proc chance (0-1)", 0, 1, 0.05);
+  fxp("maelstrom", "maelDmg", "Chain lightning damage", 0, 500, 5);
+  fx("ITEM_FX.maelJumps", "maelstrom", "Chain targets", 1, 8, 1, () => ITEM_FX.maelJumps, v => { ITEM_FX.maelJumps = Math.round(v); });
+  fxp("maelstrom", "maelR", "Bounce radius (tiles)", 0.5, 6, 0.1);
+  fxp("basher", "bashChance", "Bash chance (0-1)", 0, 1, 0.02);
+  fxp("basher", "bashDmg", "Bonus bash damage", 0, 300, 5);
+  fxp("basher", "bashStun", "Stun duration (s)", 0.1, 3, 0.1);
+  fxp("basher", "bashCd", "Internal cooldown (s)", 0.5, 15, 0.5);
+  fxp("mirrorshield", "mirrorAt", "Triggers below HP ratio (0-1)", 0.1, 0.95, 0.05);
+  fxp("mirrorshield", "mirrorDur", "Barrier duration (s)", 1, 15, 0.5);
+  fxp("mirrorshield", "mirrorShield", "Barrier absorb HP", 50, 1500, 10);
+  fxp("mirrorshield", "mirrorReflect", "Damage reflect ratio (0-1)", 0, 1, 0.05);
+  fxp("cuirass", "cuirassAs", "Aura attack speed bonus (0-0.5)", 0, 0.5, 0.01);
+  fxp("cuirass", "cuirassR", "Aura radius (tiles)", 0.5, 8, 0.1);
+  fxp("chronorelic", "chronoCdr", "Cooldown reduction (0-0.5)", 0, 0.5, 0.02);
 
   Object.keys(GEAR).forEach(slot => {
     GEAR[slot].forEach((g, i) => {
@@ -383,9 +404,19 @@ function syncDerivedBalance() {
   // Keep ITEM_FLAT & ITEM_V6 in sync with ITEM_ATK / ITEM_HP / ITEM_SPD
   ITEM_FLAT.whetstone.atk = ITEM_ATK.whetstone;
   ITEM_FLAT.gauntlets.atk = ITEM_ATK.gauntlets;
+  if (ITEM_FLAT.broadsword) ITEM_FLAT.broadsword.atk = ITEM_ATK.broadsword;
+  if (ITEM_FLAT.warblade) ITEM_FLAT.warblade.atk = ITEM_ATK.warblade;
+  if (ITEM_FLAT.stormedge) ITEM_FLAT.stormedge.atk = ITEM_ATK.stormedge;
+  if (ITEM_FLAT.basher) ITEM_FLAT.basher.atk = ITEM_ATK.basher;
   ITEM_FLAT.daedalus.atk = ITEM_ATK.daedalus;
   if (ITEM_FLAT.mkb) ITEM_FLAT.mkb.atk = ITEM_ATK.mkb;
   ITEM_FLAT.jerkin.hp = ITEM_HP.jerkin;
+  if (ITEM_FLAT.hauberk) ITEM_FLAT.hauberk.hp = ITEM_HP.hauberk;
+  if (ITEM_FLAT.wardcloak) ITEM_FLAT.wardcloak.hp = ITEM_HP.wardcloak;
+  if (ITEM_FLAT.chronorelic) ITEM_FLAT.chronorelic.hp = ITEM_HP.chronorelic;
+  if (ITEM_FLAT.mirrorshield) ITEM_FLAT.mirrorshield.hp = ITEM_HP.mirrorshield;
+  if (ITEM_FLAT.cuirass) ITEM_FLAT.cuirass.hp = ITEM_HP.cuirass;
+  if (ITEM_FLAT.heart) ITEM_FLAT.heart.hp = ITEM_HP.heart;
   ITEM_FLAT.vanguard.hp = ITEM_HP.vanguard;
   ITEM_V6.hpringHp = ITEM_HP.hpring;
   ITEM_FLAT.sandals.spd = ITEM_SPD.sandals;

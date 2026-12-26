@@ -455,11 +455,14 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v1.52 · Combat, Economy & Visual Polish", date: "2026-12-27", size: "large",
-    sections: [["Combat & Items", [
-      "Added Monkey King Bar (Tier 3) with True Strike so normal attacks bypass dodge, evasion, and blind.",
+  { v: "v1.52 · 4-Tier Item Shop, Combat & Visual Polish", date: "2026-12-27", size: "large",
+    sections: [["4-Tier Item Shop", [
+      "Restructured the Shop into four dedicated tabs (Tier 1 starters 120–380g, Tier 2 mid-game & orbs 500–750g, Tier 3 core & auras 850–1280g, Tier 4 apex endgame 1450–3000g), sorted cleanly by price with distinct tier borders.",
+      "Added 15 new items with matching Warcraft-style icons: Quicksilver Gloves, Sparkstone, Broadsword, Chain Hauberk, Zeal Bracers, Warblade, Cloak of Warding, Maelstrom, Monkey King Bar (True Strike), Stormcaller's Edge, Skullbasher, Titan's Heart, Mirror Shield, Aegis Cuirass, and Chrono Relic.",
+      "All 4 tiers remain price-gated only, and every new stat (passive attack speed, armour, magic resist, procs, barrier, and cooldown reduction) is editable in the Admin Balance Portal.",
+    ]], ["Combat & Rules", [
       "Capped combined item + skill dodge at 40% (excluding Blade Fury) and combined damage reduction at 75% (excluding Anti-Magic Shell).",
-      "Flat damage block items (Vanguard, Buckler, Ring of Protection, Shiva) now apply at 70% effectiveness for ranged heroes.",
+      "Flat damage block items (Vanguard, Buckler, Ring of Protection, Mirror Shield, Shiva) now apply at 70% effectiveness for ranged heroes.",
       "Scaled back Rogue Riposte damage and cooldown, fixed Talent Tree tier 3 unlock requirements, and made Army Tempers pure strategy with no damage percentage modifiers.",
     ]], ["Economy, Waves & Traps", [
       "Reinforcement waves now unlock free with Castle Tier (T1 = Wave 1, T2 = Wave 2, T3 = Wave 3).",

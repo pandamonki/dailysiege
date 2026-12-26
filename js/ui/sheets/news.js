@@ -3,11 +3,11 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
-  { id: "1.52", size: "large", title: "Combat, Economy & Visual Polish", sub: "Monkey King Bar, free castle-tier waves, smart wall pathing, and crisp battle effects.", items: [
-    ["Combat & Item Rules", "Added Monkey King Bar with True Strike, capped combined dodge at 40% and damage reduction at 75%, set ranged damage block to 70%, scaled back Rogue Riposte, and removed damage percentages from Army Tempers."],
-    ["Free Waves & Economy", "Reinforcement waves now unlock free with each castle tier, leaderboard bounties scale by day, castle kills scale by player level, and battles auto-tiebreak when no armies or respawns remain."],
-    ["Traps, Pathing & Bots", "Snare traps now trigger only on enemy heroes in a 1.5-tile area, units detour around open enemy walls or smash sealed ones immediately, and bots buy from the full item shop."],
-    ["Visuals & UX", "Removed the winter flash on load, added procedural Lv1/Lv2 tower shots, dedicated Fire Orb and per-orb target hit effects, slow Traitor Cam panning, and auto-return to Base Defences after placement."],
+  { id: "1.52", size: "large", title: "4-Tier Item Shop, Combat & Visual Polish", sub: "Restructured 4-tier shop with 15 new WC3-style items, free waves, smart wall pathing, and crisp battle effects.", items: [
+    ["4-Tier Item Shop", "Reorganised all 46 items into dedicated Tier 1 to Tier 4 tabs sorted by price, adding 15 new items including Monkey King Bar, Broadsword, Quicksilver Gloves, Zeal Bracers, Chain Hauberk, Warblade, Cloak of Warding, Maelstrom, Stormcaller's Edge, Skullbasher, Titan's Heart, Mirror Shield, Aegis Cuirass, and Chrono Relic."],
+    ["Combat Rules & Caps", "Capped combined dodge at 40% and damage reduction at 75%, set ranged damage block to 70%, scaled back Rogue Riposte, fixed Talent Tree tier 3 unlocks, and removed damage percentages from Army Tempers."],
+    ["Free Waves, Traps & Economy", "Reinforcement waves unlock free with each castle tier, bounties scale by day, castle kills scale by player level, Snare traps target enemy heroes in a 1.5-tile area, units route around open enemy walls, and empty fights auto-tiebreak."],
+    ["Visuals & UX", "Removed the winter flash on load, added procedural Lv1/Lv2 tower shots, compact Fire Orb and per-orb hit VFX, slow Traitor Cam panning, and auto-return to Base Defences after placement."],
   ] },
   { id: "1.51", size: "large", title: "Live battles", sub: "Watch your war together at battle time.", items: [
     ["Watch together", "Choose Watch live, Watch replay, or Skip to scoreboard, see who else is viewing, pause, rewind, speed up to 4×, or leave at any point."],

@@ -1497,3 +1497,51 @@ test("phases 1-3: talent tree lock, MKB true strike, Vanguard ranged 70%, snare 
   assert.ok(r.emptyDur < 10, `Empty battlefield must auto-tiebreak immediately (got ${r.emptyDur}s)`);
   assert.equal(r.mkbDodged, false, "MKB True Strike must bypass dodge and evasion");
 });
+
+test("4-tier shop restructure: strict monotonic tier pricing, all icons exist, and new item mechanics work in battle", () => {
+  const r = sim.run(`(() => {
+    const byT = [1, 2, 3, 4].map(t => Object.entries(ITEMS).filter(([, v]) => v.tier === t).map(([k, v]) => ({ k, cost: v.cost })));
+    const counts = byT.map(a => a.length);
+    const maxOf = a => Math.max(...a.map(x => x.cost)), minOf = a => Math.min(...a.map(x => x.cost));
+    const monotonic = maxOf(byT[0]) < minOf(byT[1]) && maxOf(byT[1]) < minOf(byT[2]) && maxOf(byT[2]) < minOf(byT[3]);
+
+    const L = seatLayout(2, true), m = Math.floor(L.N / 2);
+    const mk = (pid, c, items) => ({
+      pid, name: pid, color: "#2f5fa8", cls: "warrior", castle: pid === "a" ? [1, 1] : [L.N - 2, L.N - 2], level: 10,
+      tree: { ...emptyTree(), base: 1, b1: [4, 2, 0, 0, 0, 0] }, ranks: {}, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+      items, stance: "aggressive", noRetreat: true, prio: PRIORITIES.slice(), rules: [],
+      pieces: [{ kind: "champ", r: m, c }], pacts: [], hostile: [], betray: {},
+      targets: [pid === "a" ? "b" : "a"], tmode: "list", heading: "near",
+      zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true, itemV6: true, skV2: true, lvlV2: true,
+    });
+    const res = runBattle([
+      mk("a", m - 1, ["stormedge", "maelstrom", "basher", "sparkstone", "cuirass", "chronorelic"]),
+      mk("b", m, ["heart", "mirrorshield", "hauberk", "wardcloak"]),
+    ], 88, { N: L.N, duel: {}, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true });
+    const fast = runBattle([
+      mk("a", m - 1, ["stormedge", "maelstrom", "basher", "sparkstone", "cuirass", "chronorelic"]),
+      mk("b", m, ["heart", "mirrorshield", "hauberk", "wardcloak"]),
+    ], 88, { N: L.N, duel: {}, fast: true, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true });
+    const aTel = res.tel.ents.find(e => e.pid === "a" && e.kind === "champ");
+    const bTel = res.tel.ents.find(e => e.pid === "b" && e.kind === "champ");
+    return {
+      counts, monotonic,
+      allKeys: Object.keys(ITEMS),
+      parity: battleHash(res) === battleHash(fast),
+      sparkUsed: !!(aTel.ab && aTel.ab.Sparkstone && aTel.ab.Sparkstone.dmg > 0),
+      heartHealed: !!(bTel.ab && bTel.ab["Titan's Heart"] && bTel.ab["Titan's Heart"].heal > 0),
+      mirrorCast: res.events.some(e => e.ty === "txt" && e.s === "Mirror Shield"),
+      botT4: botItemTier(6) === 4 && botItemPool(6).includes("heart") && botItemPool(6).includes("chronorelic"),
+    };
+  })()`);
+  assert.deepEqual([...r.counts], [12, 12, 12, 10], "4 tiers should have 12 / 12 / 12 / 10 items");
+  assert.equal(r.monotonic, true, "Tier prices must be strictly non-overlapping from T1 through T4");
+  assert.equal(r.parity, true, "fast and full battles with new T1-T4 items must produce identical hashes");
+  assert.equal(r.sparkUsed, true, "Sparkstone 4th-hit zap must deal damage");
+  assert.equal(r.heartHealed, true, "Titan's Heart must heal in combat");
+  assert.equal(r.mirrorCast, true, "Mirror Shield active barrier must trigger below 55% HP");
+  assert.equal(r.botT4, true, "Bots must unlock Tier 4 items by Day 6");
+  for (const k of r.allKeys) {
+    assert.ok(fs.existsSync(path.join(ROOT, "items", k + ".webp")), `Missing icon file items/${k}.webp`);
+  }
+});

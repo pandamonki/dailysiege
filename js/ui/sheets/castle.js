@@ -107,14 +107,19 @@ function castleSheet() {
       ${waveOffer(false)}${bar}`;
   }
   if (tab === "shop") {
-    const keys = Object.keys(ITEMS), pages = Math.ceil(keys.length / ISH_PAGE), ik = ITEMS[sheet.ish] ? sheet.ish : keys[0], it = ITEMS[ik];
+    const tier = Math.max(1, Math.min(4, Number(sheet.itier) || (ITEMS[sheet.ish] && ITEMS[sheet.ish].tier) || 1));
+    const keys = Object.keys(ITEMS).filter(k => (ITEMS[k].tier || 1) === tier).sort((a, b) => buyCost(a) - buyCost(b));
+    const ik = ITEMS[sheet.ish] && (ITEMS[sheet.ish].tier || 1) === tier ? sheet.ish : keys[0], it = ITEMS[ik];
+    const pages = Math.max(1, Math.ceil(keys.length / ISH_PAGE));
     const pg = Math.max(0, Math.min(pages - 1, sheet.ipg != null ? sheet.ipg : Math.floor(keys.indexOf(ik) / ISH_PAGE)));
     const own = ownsHeroItem(S, ik), lk = false, fullI = S.items.length >= ITEM_SLOTS;
+    const tierLabels = [[1, "Tier 1"], [2, "Tier 2"], [3, "Tier 3"], [4, "Tier 4"]];
     return `<header><h2>Shop</h2><span class="gchip"><i class="coin"></i>${S.gold}</span><button class="x" data-act="close" aria-label="Close">✕</button></header><div class="body nshop">${myTwist() === "market" ? `<p class="twistnote">${TWISTS.market.icon} <b>Market Day</b>: every item is 25% off today.</p>` : ""}
       <div class="toprow"><div class="islots tiny">${Array.from({ length: ITEM_SLOTS }, (_, i) => S.items[i] || null).map(k => k ? `<button class="islot${k === ik ? " sel" : ""}" data-act="ish" data-v="${k}"><img alt="" src="${itemURL(k)}"></button>` : `<div class="islot empty"><span>·</span></div>`).join("")}</div>
 </div>
+      <div class="shoptiers" role="tablist" aria-label="Item tiers">${tierLabels.map(([t, l]) => `<button class="tbtn t${t}${tier === t ? " on" : ""}" role="tab" aria-selected="${tier === t}" data-act="itier" data-v="${t}">${l}</button>`).join("")}</div>
       <div class="ugrid shopg">${keys.slice(pg * ISH_PAGE, pg * ISH_PAGE + ISH_PAGE).map(k => tile("ish", k, k === ik, itemURL(k), esc(ITEMS[k].name), ownsHeroItem(S, k) ? { own: 1 } : { price: buyCost(k) })).join("")}</div>
-      <div class="pg below"><button class="btn small" data-act="ipg" data-v="${pg - 1}" ${pg <= 0 ? "disabled" : ""} aria-label="Previous items">‹</button><span>Page ${pg + 1} of ${pages}</span><button class="btn small" data-act="ipg" data-v="${pg + 1}" ${pg >= pages - 1 ? "disabled" : ""} aria-label="More items">›</button></div>
+      ${pages > 1 ? `<div class="pg below"><button class="btn small" data-act="ipg" data-v="${pg - 1}" ${pg <= 0 ? "disabled" : ""} aria-label="Previous items">‹</button><span>Page ${pg + 1} of ${pages}</span><button class="btn small" data-act="ipg" data-v="${pg + 1}" ${pg >= pages - 1 ? "disabled" : ""} aria-label="More items">›</button></div>` : ""}
       ${S.rapierPack ? packedItemHTML(S.rapierPack) : ""}
       ${udet(esc(it.name), own ? itemCost(ik) : null, `<p>${itemKindTag(it)} ${esc(itemDesc(ik))}</p>`)}
       ${S.items.includes(ik) && ik === "antimagic" && !shellV2Now() ? `<div class="sec tight"><h3>Shell timing</h3><div class="reach"><span class="stepper"><button class="btn small" data-act="shellat" data-v="-1" ${dis((S.shellAt || 2) <= 1 || S.locked)}>−</button><b>${S.shellAt || 2}s</b><button class="btn small" data-act="shellat" data-v="1" ${dis((S.shellAt || 2) >= 10 || S.locked)}>+</button></span><span class="muted">after you meet an enemy hero</span></div></div>` : ""}

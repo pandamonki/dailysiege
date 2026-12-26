@@ -37,12 +37,13 @@ function autoTree(lvl, seed, cls, slot) { // slot: the bot's place in the roster
 }
 
 const BOT_ITEM_POOL = [
-  "whetstone", "jerkin", "sandals", "buckler", "herbs", "boots", "gauntlets", "ringprot", "salve", "elixir", "hpring",
-  "net", "frostdagger", "venomorb", "fireorb", "corruptorb", "evasion", "fang", "thornmail", "talisman", "vanguard", "antimagic", "crystalys",
-  "banner", "standard", "mender", "pipe", "shiva", "daedalus", "mkb", "scroll",
+  "sandals", "whetstone", "jerkin", "buckler", "herbs", "boots", "gauntlets", "gloves", "salve", "elixir", "sparkstone", "ringprot",
+  "frostdagger", "venomorb", "fireorb", "corruptorb", "broadsword", "hauberk", "zeal", "hpring", "scroll", "crystalys", "fang", "talisman",
+  "thornmail", "evasion", "warblade", "vanguard", "wardcloak", "net", "antimagic", "maelstrom", "mender", "banner", "standard", "pipe",
+  "mkb", "stormedge", "basher", "shiva", "heart", "mirrorshield", "daedalus", "cuirass", "chronorelic",
 ];
-// a bot's items follow the week like a player's gold would: tier 1 on days 1 and 2, tier 2 from day 3, tier 3 from day 5
-const botItemTier = dayNo => dayNo >= 5 ? 3 : dayNo >= 3 ? 2 : 1;
+// a bot's items follow the 4-tier week curve: T1 on day 1, T2 from day 2, T3 from day 4, T4 from day 6
+const botItemTier = dayNo => dayNo >= 6 ? 4 : dayNo >= 4 ? 3 : dayNo >= 2 ? 2 : 1;
 const botItemPool = dayNo => BOT_ITEM_POOL.filter(k => ITEMS[k] && (ITEMS[k].tier || 1) <= botItemTier(dayNo));
 function botItems(i, dayNo) { const P = botItemPool(dayNo), n = Math.floor(hash(i, 6, 31) * 4), out = []; for (let j = 0; j < n; j++) { const k = P[Math.floor(hash(i, j + 1, 32) * P.length)]; if (!out.includes(k)) out.push(k); } return out; }
 
