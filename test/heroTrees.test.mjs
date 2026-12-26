@@ -25,13 +25,13 @@ test("a tree is 6 nodes: 14 points maxes one tree, and the main path alone is 11
   assert.equal(n.length, 6); assert.equal(max.reduce((a, b) => a + b, 0), 14); assert.equal(max[0] + max[1] + max[3] + max[5], 11);
 });
 
-test("gates: T2 needs 2 points and T1, T3 needs 5 and T2, the ultimate needs 10, T3 and level 12; side talents count, the base skill does not", () => {
+test("gates: T2 needs 2 points and T1, T3 needs 6 points and 2 in layer 2, the ultimate needs 10, T3 and level 12; side talents count, the base skill does not", () => {
   assert.equal(lrn("warrior", tree(row(1)), "b1", 1, 5), false, "T2 with only 1 point spent");
   assert.equal(lrn("warrior", tree(row(2)), "b1", 1, 5), true);
   assert.equal(lrn("warrior", tree(row(0, 0, 0, 0, 0, 0)), "b1", 1, 9), false, "T2 needs T1");
-  assert.equal(lrn("warrior", tree(row(2, 2)), "b1", 3, 9), false, "T3 with 4 points spent");
-  assert.equal(lrn("warrior", tree(row(2, 3)), "b1", 3, 9), true);
-  assert.equal(lrn("warrior", tree(row(2, 1, 2)), "b1", 3, 9), true, "side talent points count towards the T3 gate (2+1+2 = 5)");
+  assert.equal(lrn("warrior", tree(row(4, 1)), "b1", 3, 9), false, "T3 blocked when only 1 point in layer 2 (5 total)");
+  assert.equal(lrn("warrior", tree(row(4, 2)), "b1", 3, 9), true, "T3 opens with 6 points and 2 in layer 2");
+  assert.equal(lrn("warrior", tree(row(3, 1, 2)), "b1", 3, 9), true, "side talent points count towards the T3 gate (3+1+2 = 6)");
   assert.equal(lrn("warrior", tree(row(4, 4, 0, 1, 1)), "b1", 5, 12), true, "T3 1 + T3b 1 + 4 + 4 = 10 opens the ultimate, which is the 12th point with the base skill");
   assert.equal(lrn("warrior", tree(row(4, 4, 0, 1, 1)), "b1", 5, 11), false, "the ultimate needs hero level 12");
   assert.equal(lrn("warrior", tree(row(4, 3, 0, 1, 1)), "b1", 5, 25), false, "9 points in the tree is one short");

@@ -194,7 +194,7 @@ test("each lord seals secret orders", async () => {
   for (const p of [P.alice, P.bob]) {
     const build = await p.evaluate(() => {
       sheet = { type: "champ" };
-      A.tlearn("3.0"); A.ibuy("boots"); A.ibuy("jerkin"); A.castleup();
+      A.tlearn("3.0"); A.ibuy("sandals");
       A.buy("footman"); A.deploy(sel, freeSoldierTile()); sel = null;
       return { gold: S.gold, id: S.owned[0].id, place: S.place };
     });

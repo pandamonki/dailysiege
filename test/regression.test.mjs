@@ -242,10 +242,10 @@ test("regression #3b (v1.47.1): Powder Cart blast radius is 1.5 tiles (cannot hi
     ], 19, { N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 2 });
     const nearCastleHit = (nearRes.hl || []).some(h => h.kind === "cart" && h.castle);
     const nearB = nearRes.results.find(x => x.pid === "b");
-    return { farCastleHit, farBPlace: farB.place, nearCastleHit, nearBPlace: nearB.place };
+    return { farCastleHit, farBFell: farB.fellAt != null, nearCastleHit, nearBPlace: nearB.place };
   })()`);
   assert.equal(r.farCastleHit, false, "Powder Cart killed 2 tiles away behind a wall must not hit the castle");
-  assert.equal(r.farBPlace, 1, "Castle 2 tiles behind wall must survive the Powder Cart blast");
+  assert.equal(r.farBFell, false, "Castle 2 tiles behind wall must survive the Powder Cart blast");
   assert.equal(r.nearCastleHit, true, "Powder Cart detonating 1 tile away (inside 1.5-tile radius) must hit the castle");
   assert.equal(r.nearBPlace, 2, "Tier 1 castle 1 tile away must be destroyed by the Powder Cart blast");
 });

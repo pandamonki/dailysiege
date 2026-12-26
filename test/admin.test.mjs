@@ -223,11 +223,11 @@ test("special events config toggles Christmas, schedules date windows, and suppo
   const { loadSim } = await import("../tools/load-sim.mjs");
   const sim = loadSim({ strict: true });
 
-  // Defaults match existing Christmas behaviour from 2026-12-19 onward
+  // Christmas defaults to disabled so regular map loads without winter flash
   assert.equal(sim.run(`santaFor("2026-12-18")`), false);
-  assert.equal(sim.run(`santaFor("2026-12-19")`), true);
-  assert.equal(sim.run(`anyEventFeatureActive("festiveMap", "2026-12-25")`), true);
-  assert.equal(sim.run(`anyEventFeatureActive("festiveHats", "2026-12-25")`), true);
+  assert.equal(sim.run(`santaFor("2026-12-19")`), false);
+  assert.equal(sim.run(`anyEventFeatureActive("festiveMap", "2026-12-25")`), false);
+  assert.equal(sim.run(`anyEventFeatureActive("festiveHats", "2026-12-25")`), false);
   assert.equal(sim.run(`isEventActive("new_year", "2027-01-01")`), false);
   assert.equal(sim.run(`isEventActive("easter", "2027-03-28")`), false);
 
@@ -284,7 +284,7 @@ test("server getEventsConfig and saveEventsConfig enforce validation and optimis
 
   const initial = await getEventsConfig(db);
   assert.equal(initial.version, 0);
-  assert.equal(initial.events.christmas.enabled, true);
+  assert.equal(initial.events.christmas.enabled, false);
 
   const saved = await saveEventsConfig(db, {
     version: 0,
@@ -346,8 +346,8 @@ test("balance portal covers castle/Santa/contract gold, item scale, and all T3b/
   assert.equal(sim.run(`SKILL_FX.meteorDmg`), 800);
   assert.equal(sim.run(`ITEM_X`), 1.25);
   sim.run(`applyBalanceOverrides(null)`);
-  assert.equal(sim.run(`CASTLE_KILL_GOLD`), 125);
-  assert.equal(sim.run(`CONTRACT_PAY[3].gold`), 200);
+  assert.equal(sim.run(`CASTLE_KILL_GOLD`), 50);
+  assert.equal(sim.run(`CONTRACT_PAY[3].gold`), 125);
   assert.equal(sim.run(`SKILL_FX.meteorDmg`), 600);
   assert.equal(sim.run(`ITEM_X`), 1.15);
 });

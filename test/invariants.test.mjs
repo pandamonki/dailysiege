@@ -646,11 +646,12 @@ test("poison spreads: a Venom Rogue's Poisoned Blades pass a stack to a nearby e
   assert.ok(n >= 2, `poison spread ${n} times against three knights side by side`);
 });
 
-test("bot items follow the week: tier 1 on days 1 and 2, tier 2 from day 3, late-game tier 3 only from day 5", () => {
+test("bot items follow the week: 4-tier progression from day 1 to day 7", () => {
   const r = JSON.parse(sim.run(`(() => { const out = {}; for (let d = 1; d <= 7; d++) { let top = 0; for (let s = 0; s < 400; s++) botItemsN(s, ITEM_SLOTS, d).forEach(k => { top = Math.max(top, ITEMS[k].tier || 1); }); out[d] = top; } return JSON.stringify(out); })()`));
-  [1, 2].forEach(d => assert.equal(r[d], 1, `day ${d}: a tier ${r[d]} item`));
-  [3, 4].forEach(d => assert.equal(r[d], 2, `day ${d}: top tier ${r[d]}`));
-  [5, 6, 7].forEach(d => assert.equal(r[d], 3, `day ${d}: top tier ${r[d]}`));
+  assert.equal(r[1], 1, `day 1: top tier ${r[1]}`);
+  [2, 3].forEach(d => assert.equal(r[d], 2, `day ${d}: top tier ${r[d]}`));
+  [4, 5].forEach(d => assert.equal(r[d], 3, `day ${d}: top tier ${r[d]}`));
+  [6, 7].forEach(d => assert.equal(r[d], 4, `day ${d}: top tier ${r[d]}`));
 });
 
 test("weekly rituals: all five rituals exist and apply their battle effects", () => {
@@ -874,7 +875,7 @@ test("retreating ranged hero on Hero Hunt never deadlocks at castle without heal
     const res = runBattle(plans, 5000 + 16 * 31 + day, { N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: day, fast: false });
     const hMeta = res.meta.find(m => m.pid === ids[0] && m.kind === "champ");
     const hIdx = res.meta.indexOf(hMeta), cPos = L.castles[0];
-    const atkTimes = new Set(res.events.filter(ev => ev.ty === "atk" && ev.id === hMeta.id).map(ev => Math.floor(ev.t)));
+    const atkTimes = new Set(res.events.filter(ev => ev.ty === "atk" && ev.id === hIdx).map(ev => Math.floor(ev.t)));
     let stuck = 0, maxStuck = 0, lx = null, ly = null, lhp = null;
     for (const f of res.frames) {
       const b = hIdx * 4, x = f.d[b], y = f.d[b + 1], hp = f.d[b + 2], dead = !!(f.d[b + 3] & 1);
@@ -1491,7 +1492,7 @@ test("elimination bubbles distinguish castles, heroes with the same name and cla
 
 test("a custom castle taunt follows a quick hero kill while the default still respects the cooldown", () => {
   const r = combatFixture(`
-    a.level = 25; a.cls = "rogue"; a.items = ["rapier", "daedalus", "gauntlets", "gloves"]; a.front = "conquest";
+    a.level = 25; a.cls = "rogue"; a.items = ["rapier", "daedalus", "gauntlets"]; a.front = "conquest";
     a.pieces = [champ(b.castle[0], b.castle[1] + 1), unit("raider", b.castle[0], b.castle[1] + 2), unit("raider", b.castle[0] + 1, b.castle[1] + 1)];
     for (const rival of [b, c, d]) rival.pieces = [champ(...rival.castle)];
     a.banner = { te: "Default!", tc: "Rubble!", th: ids.slice(1).map(uid => ({ uid, line: "Bye!" })) };

@@ -10,7 +10,7 @@ function army() {
     N = layout.N; CASTLE = layout.castles[0];
     zoneSet = zoneFor(CASTLE, N, layout.castles, true);
     const wallRefAt = () => null;
-    const S = { place: {}, uorders: {}, wavesOpen: 2, owned: Array.from({ length: 8 }, (_, i) => ({ id: "u" + i, type: "footman" })) };
+    const S = { place: {}, uorders: {}, castle: 2, wavesOpen: 2, owned: Array.from({ length: 8 }, (_, i) => ({ id: "u" + i, type: "footman" })) };
     ensureGarrison();
     const keys = [...zoneSet];
     for (let i = 0; i < FIELD_MAX; i++) S.place[keys[i]] = "u" + i;
