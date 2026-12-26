@@ -1049,7 +1049,7 @@ test("regression #31 (v1.48): Captain slot grants +30% HP/ATK and equips one ite
   assert.equal(cap.captain, true, "promoted footman should be marked as captain");
   assert.equal(reg.captain, false, "normal footman should not be marked as captain");
   assert.equal(Math.round(cap.maxhp), Math.round(reg.maxhp * 1.3), "captain should have +30% max HP");
-  assert.ok(Math.abs(cap.atk - reg.atk * 1.3 - 14) < 1e-6, "Gauntlets add 14 once after promotion");
+  assert.ok(Math.abs(cap.atk - reg.atk * 1.3 - 9) < 1e-6, "Gauntlets add 9 once after promotion");
   assert.deepEqual([...cap.items], ["gauntlets"], "captain should carry its equipped item");
 
   const engRes = sim.run(`runBattle(${JSON.stringify([
@@ -1318,13 +1318,13 @@ test("balance overrides: all item effect stats (including Talisman of Will) are 
     const reset = itemDesc("talisman");
     return { before, after, evBefore, evAfter, shAfter, frAfter, reset };
   })()`);
-  assert.match(r.before, /40% shorter/);
+  assert.match(r.before, /28% shorter/);
   assert.match(r.after, /50% shorter/);
-  assert.match(r.evBefore, /20% chance/);
+  assert.match(r.evBefore, /14% chance/);
   assert.match(r.evAfter, /35% chance/);
   assert.match(r.shAfter, /220 damage/);
   assert.match(r.frAfter, /45%/);
-  assert.match(r.reset, /40% shorter/);
+  assert.match(r.reset, /28% shorter/);
 });
 
 test("hero ultimates: cooldown-based multi-cast in one match and configurable via balance overrides", () => {
