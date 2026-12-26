@@ -280,7 +280,7 @@ test("changing practice heroes cannot restore the old hero's skills on reset", (
 test("a gift replacement refunds a new purchase once and an older item at half price through reload and reset", () => {
   for (const boughtToday of [true, false]) {
     const game = practice();
-    game.run('S.items = ["boots", "jerkin", "herbs", "buckler", "net"]');
+    game.run('S.gold = 3200; S.items = ["boots", "jerkin", "herbs", "buckler", "net"]');
     if (!boughtToday) game.run('S.items.push("rapier")');
     game.run("ensureDaySnap(true); spinCheck()");
     if (boughtToday) game.run('A.ibuy("rapier")');
@@ -288,7 +288,7 @@ test("a gift replacement refunds a new purchase once and an older item at half p
     assert.equal(game.get('itemRefund("rapier")'), boughtToday ? price : Math.floor(price / 2));
     game.run("S.sealedStart = { ...planSnapshot(S), _tag: planDayTag() }");
     game.run('sheet = {type: "spin"}; const gift = S.spin.offer[0]; A.spinpick(gift); A.spinrep("rapier")');
-    const expected = 1400 + (boughtToday ? 0 : Math.floor(price / 2));
+    const expected = 3200 + (boughtToday ? 0 : Math.floor(price / 2));
     for (let i = 0; i < 3; i++) {
       assert.equal(game.get("S.gold"), expected);
       assert.equal(game.get("S.sealedStart.gold"), expected);

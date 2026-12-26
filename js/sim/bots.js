@@ -36,10 +36,15 @@ function autoTree(lvl, seed, cls, slot) { // slot: the bot's place in the roster
   return tr;
 }
 
-const BOT_ITEM_POOL = ["boots", "gauntlets", "ringprot", "salve", "elixir", "net", "frostdagger", "fang", "banner", "standard", "thornmail", "scroll"];
-// a bot's items follow the week like a player's gold would: tier 1 on days 1 and 2, tier 2 from day 3, the late-game tier 3 (auras, Rune) from day 5
-const botItemTier = dayNo => dayNo >= 5 ? 3 : dayNo >= 3 ? 2 : 1;
-const botItemPool = dayNo => BOT_ITEM_POOL.filter(k => (ITEMS[k].tier || 1) <= botItemTier(dayNo));
+const BOT_ITEM_POOL = [
+  "sandals", "whetstone", "jerkin", "buckler", "herbs", "boots", "gauntlets", "gloves", "salve", "elixir", "sparkstone", "ringprot",
+  "frostdagger", "venomorb", "fireorb", "corruptorb", "broadsword", "hauberk", "zeal", "hpring", "scroll", "crystalys", "fang", "talisman",
+  "thornmail", "evasion", "warblade", "vanguard", "wardcloak", "net", "antimagic", "maelstrom", "mender", "banner", "standard", "pipe",
+  "mkb", "stormedge", "basher", "shiva", "heart", "mirrorshield", "daedalus", "cuirass", "chronorelic",
+];
+// a bot's items follow the 4-tier week curve: T1 on day 1, T2 from day 2, T3 from day 4, T4 from day 6
+const botItemTier = dayNo => dayNo >= 6 ? 4 : dayNo >= 4 ? 3 : dayNo >= 2 ? 2 : 1;
+const botItemPool = dayNo => BOT_ITEM_POOL.filter(k => ITEMS[k] && (ITEMS[k].tier || 1) <= botItemTier(dayNo));
 function botItems(i, dayNo) { const P = botItemPool(dayNo), n = Math.floor(hash(i, 6, 31) * 4), out = []; for (let j = 0; j < n; j++) { const k = P[Math.floor(hash(i, j + 1, 32) * P.length)]; if (!out.includes(k)) out.push(k); } return out; }
 
 // ----- Bot lords: seats in a real game that play themselves -----
@@ -124,7 +129,7 @@ const BOT_SHAPES = [
 const botShape = uid => BOT_SHAPES[Math.floor(hash(botSeed(uid), 9, 57) * BOT_SHAPES.length)];
 // Gold-budgeted bot progression: simulates day 1..dayNo using the exact same gold income, costs, caps and castle-tier gates as a human player.
 function botBudgetBuild({ seed, build, dayNo, sup, defV2, defenceSlots = Infinity, wallSlots = Infinity }) {
-  let gold = START_GOLD, tier = 1, wavesOpen = 0, wallsCount = 0;
+  let gold = START_GOLD, tier = 1, wavesOpen = 1, wallsCount = 0;
   const gear = { weapon: 0, armour: 0, charm: 0 }, defences = { walls: 0, tower: 0 }, unitUp = {};
   const items = [], fieldUnits = [], waveUnits = [], traps = [], towers = [];
   const hasDefenceSlot = () => wallsCount + traps.length + towers.length < defenceSlots;
@@ -135,7 +140,7 @@ function botBudgetBuild({ seed, build, dayNo, sup, defV2, defenceSlots = Infinit
   const buyCastle = () => {
     if (tier >= 3) return false;
     const cost = CASTLE_TIERS[tier].cost;
-    if (spend(cost)) { tier++; return true; }
+    if (spend(cost)) { tier++; wavesOpen = Math.min(WAVE_COUNT, tier); return true; }
     return false;
   };
   const buyFieldUnit = d => {
@@ -151,14 +156,7 @@ function botBudgetBuild({ seed, build, dayNo, sup, defV2, defenceSlots = Infinit
     fieldUnits.push({ type, lvl: 1 });
     return true;
   };
-  const buyWaveUnlock = () => {
-    if (!sup || wavesOpen >= WAVE_COUNT) return false;
-    const cost = WAVE_UNLOCK_COSTS[wavesOpen];
-    if (!spend(cost)) return false;
-    wavesOpen++;
-    // The battle adds one free Footman to every unlocked wave. These slots are purchases only.
-    return true;
-  };
+  const buyWaveUnlock = () => false; // waves unlock free with each castle tier
   const buyWaveUnit = d => {
     const cap = sup ? wavesOpen * WAVE_SLOTS : GARRISON_SOLDIERS;
     if (waveUnits.length >= cap) return false;
@@ -236,9 +234,9 @@ function botBudgetBuild({ seed, build, dayNo, sup, defV2, defenceSlots = Infinit
 
   for (let d = 1; d <= dayNo; d++) {
     if (d > 1) gold += baseIncome(d - 1) + CASTLE_INCOME[tier - 1] + 45; // real daily pay + earned castle tier income + modest battle spoils
-    // Every smart lord upgrades Castle -> Fortress on day 2, and -> Citadel on day 3-4
+    // Upgrade Castle -> Fortress from day 2, and -> Citadel from day 4 (significant 600g commitment)
     if (d >= 2 && tier === 1) buyCastle();
-    if (d >= 3 && tier === 2) buyCastle();
+    if (d >= 4 && tier === 2) buyCastle();
 
     for (let turn = 0; turn < 24; turn++) {
       let did = false;
@@ -249,34 +247,31 @@ function botBudgetBuild({ seed, build, dayNo, sup, defV2, defenceSlots = Infinit
           did = (towers.length < (d >= 4 ? 2 : 1) && buyTower())
             || (wallsCount < Math.min(4, d) && buyWall())
             || (traps.length < Math.min(TRAP_CAP, d) && buyTrap(d))
+            || (items.length < Math.min(3, Math.floor((d + 1) / 2)) && buyItem(d))
             || (towers.some(t => TOWER_UP[t] && tier >= TOWER_UP[t].tier) && buyTower())
             || buyDef("walls") || buyDef("tower")
-            || (wavesOpen < botWavesOpen(d) && buyWaveUnlock())
             || buyWaveUnit(d) || trainUnit()
             || buyGear("armour") || buyGear("weapon") || buyItem(d);
         } else if (build === "champion") {
-          did = (items.length < Math.min(ITEM_SLOTS, Math.ceil(d * .9)) && buyItem(d))
+          did = (items.length < Math.min(ITEM_SLOTS, Math.ceil(d * 1.0)) && buyItem(d))
             || buyGear("charm") || buyGear("weapon") || buyGear("armour")
             || trainUnit()
-            || (wavesOpen < botWavesOpen(d) && buyWaveUnlock())
             || buyWaveUnit(d)
             || (traps.length < 1 && d >= 4 && buyTrap(d))
             || buyDef("walls") || buyItem(d);
         } else if (build === "warband") {
-          did = (wavesOpen < botWavesOpen(d) && buyWaveUnlock())
+          did = (items.length < Math.min(4, Math.ceil(d * .6)) && buyItem(d))
             || (waveUnits.length < Math.min(wavesOpen * WAVE_SLOTS, d + 1) && buyWaveUnit(d))
             || (gear.weapon < tier && buyGear("weapon"))
             || (gear.armour < tier && buyGear("armour"))
-            || (items.length < Math.min(3, Math.floor(d / 2)) && buyItem(d))
             || trainUnit()
             || buyWaveUnit(d) || buyDef("walls")
             || (traps.length < 1 && d >= 3 && buyTrap(d));
         } else { // mixed
-          did = (towers.length < (d >= 3 ? 1 : 0) && buyTower())
+          did = (items.length < Math.min(5, Math.ceil(d * .75)) && buyItem(d))
+            || (towers.length < (d >= 3 ? 1 : 0) && buyTower())
             || (wallsCount < (d >= 2 ? 2 : 0) && buyWall())
             || (traps.length < Math.min(2, Math.floor(d / 2)) && buyTrap(d))
-            || (items.length < Math.min(4, Math.floor((d + 1) / 2)) && buyItem(d))
-            || (wavesOpen < botWavesOpen(d) && buyWaveUnlock())
             || buyWaveUnit(d) || trainUnit()
             || buyGear("weapon") || buyGear("armour") || buyGear("charm")
             || buyDef("walls") || buyDef("tower");

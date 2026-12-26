@@ -980,6 +980,17 @@
   };
 
   // Live temporary special events config: readable by all clients, writable only via admin Cloud Functions.
+  const EVENTS_CACHE_KEY = "lastbanner.liveEvents";
+  try {
+    const cachedEv = localStorage.getItem(EVENTS_CACHE_KEY);
+    if (cachedEv && typeof applyEventConfig === "function") {
+      const parsed = JSON.parse(cachedEv);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        DS.liveEvents = parsed;
+        applyEventConfig(parsed);
+      }
+    }
+  } catch (e) {}
   let evUnsub = null;
   DS.watchEvents = () => {
     if (!DS.available || !fs || evUnsub) return;
@@ -987,6 +998,10 @@
       evUnsub = fs.collection("config").doc("events").onSnapshot(snap => {
         const ev = snap.exists && snap.data()?.events;
         DS.liveEvents = (ev && typeof ev === "object" && !Array.isArray(ev)) ? ev : null;
+        try {
+          if (DS.liveEvents) localStorage.setItem(EVENTS_CACHE_KEY, JSON.stringify(DS.liveEvents));
+          else localStorage.removeItem(EVENTS_CACHE_KEY);
+        } catch (e) {}
         if (typeof applyEventConfig === "function") {
           applyEventConfig(DS.liveEvents);
           if (typeof refreshEventVisuals === "function") refreshEventVisuals();

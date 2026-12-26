@@ -21,8 +21,8 @@ function queueCentreFlag(items, t) {
 function draw(t) {
   if (!bg || (LIVE.stream && !replay?.stream)) return;
   if (camTarget) {
-    const k = .18; cam.x += (camTarget.x - cam.x) * k; cam.y += (camTarget.y - cam.y) * k; cam.z += (camTarget.z - cam.z) * k;
-    if (Math.abs(camTarget.z - cam.z) < .002 && Math.abs(camTarget.x - cam.x) < .5 && Math.abs(camTarget.y - cam.y) < .5) { Object.assign(cam, camTarget); camTarget = null; }
+    const k = camTarget.k || .18; cam.x += (camTarget.x - cam.x) * k; cam.y += (camTarget.y - cam.y) * k; cam.z += (camTarget.z - cam.z) * k;
+    if (Math.abs(camTarget.z - cam.z) < .002 && Math.abs(camTarget.x - cam.x) < .5 && Math.abs(camTarget.y - cam.y) < .5) { Object.assign(cam, { x: camTarget.x, y: camTarget.y, z: camTarget.z }); camTarget = null; }
     clampCam();
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = festiveMapNow() ? "#1b2b3b" : "#1c2e16"; ctx.fillRect(0, 0, cvs.width, cvs.height);

@@ -96,7 +96,7 @@ test("Anti-Magic Shell v2: fires on engaging a hero with no chosen delay, and ne
   assert.ok(r.same, "the old delay setting still changes the battle");
 });
 
-test("Items v6: the Rune of Homecoming can fire again after its 45s cooldown, each time after a 1.5s channel", () => {
+test("Items v6: the Rune of Homecoming can fire again after its 30s cooldown, each time after a 1s channel", () => {
   const r = JSON.parse(tough.run(`(() => { const { plans, L } = ${WAR(2, 6)}; plans.forEach(p => { p.items = ["scroll"].concat((p.items || []).filter(k => k !== "scroll")).slice(0, 6); });
     const res = runBattle(plans, 777, { N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 6 });
     const ch = res.events.filter(e => e.ty === "rune"), by = {}; ch.forEach(e => (by[e.id] = by[e.id] || []).push(e.t));
@@ -104,8 +104,8 @@ test("Items v6: the Rune of Homecoming can fire again after its 45s cooldown, ea
     return JSON.stringify({ n: ch.length, again: gaps.length, minGap: gaps.length ? Math.min(...gaps) : 99, portLag: ch.length && ports.length ? Math.min(...ports.map(p => p.t)) - Math.min(...ch.map(e => e.t)) : null }); })()`));
   assert.ok(r.n > 0, "the Rune never fired");
   assert.ok(r.again > 0, "no hero used the Rune twice");
-  assert.ok(r.minGap >= 45 - 1e-6, `the Rune fired again after ${r.minGap}s`);
-  assert.ok(r.portLag === null || r.portLag >= 1.5 - 1e-6, `a teleport came ${r.portLag}s after the channel began`);
+  assert.ok(r.minGap >= 30 - 1e-6, `the Rune fired again after ${r.minGap}s`);
+  assert.ok(r.portLag === null || r.portLag >= 1 - 1e-6, `a teleport came ${r.portLag}s after the channel began`);
 });
 
 test("lifesteal and Spirit Leech heal only from HP lost, including during Avatar of War", () => {
@@ -646,11 +646,12 @@ test("poison spreads: a Venom Rogue's Poisoned Blades pass a stack to a nearby e
   assert.ok(n >= 2, `poison spread ${n} times against three knights side by side`);
 });
 
-test("bot items follow the week: tier 1 on days 1 and 2, tier 2 from day 3, late-game tier 3 only from day 5", () => {
+test("bot items follow the week: 4-tier progression from day 1 to day 7", () => {
   const r = JSON.parse(sim.run(`(() => { const out = {}; for (let d = 1; d <= 7; d++) { let top = 0; for (let s = 0; s < 400; s++) botItemsN(s, ITEM_SLOTS, d).forEach(k => { top = Math.max(top, ITEMS[k].tier || 1); }); out[d] = top; } return JSON.stringify(out); })()`));
-  [1, 2].forEach(d => assert.equal(r[d], 1, `day ${d}: a tier ${r[d]} item`));
-  [3, 4].forEach(d => assert.equal(r[d], 2, `day ${d}: top tier ${r[d]}`));
-  [5, 6, 7].forEach(d => assert.equal(r[d], 3, `day ${d}: top tier ${r[d]}`));
+  assert.equal(r[1], 1, `day 1: top tier ${r[1]}`);
+  [2, 3].forEach(d => assert.equal(r[d], 2, `day ${d}: top tier ${r[d]}`));
+  [4, 5].forEach(d => assert.equal(r[d], 3, `day ${d}: top tier ${r[d]}`));
+  [6, 7].forEach(d => assert.equal(r[d], 4, `day ${d}: top tier ${r[d]}`));
 });
 
 test("weekly rituals: all five rituals exist and apply their battle effects", () => {
@@ -792,8 +793,8 @@ test("balance pass: damage block reduced 30% & non-stacking, Healing Wave 12s, T
   })()`));
   assert.equal(r.healWaveCd, 12, "Shaman Healing Wave cooldown should be 12s");
   assert.equal(r.teleportCd, 12, "Mage Teleport cooldown should be 12s");
-  assert.equal(r.whetCost, 45, "Whetstone uses direct shop price 45g");
-  assert.equal(r.rapierCost, 1300, "Rapier uses direct shop price 1300g");
+  assert.equal(r.whetCost, 140, "Whetstone uses direct shop price 140g");
+  assert.equal(r.rapierCost, 3000, "Rapier uses direct shop price 3000g");
   // With non-stacking block, adding ringprot + buckler on top of vanguard gives no extra flat block (shiva only adds active blast, so test buckler + ringprot vs ringprot alone)
   const r2 = JSON.parse(sim.run(`(() => {
     const L = seatLayout(8), m = Math.floor(L.N / 2), F = { skV2: true, balV5: true, lvlV2: true, tuneV1: true, itemV5: true, itemV6: true };
@@ -874,7 +875,7 @@ test("retreating ranged hero on Hero Hunt never deadlocks at castle without heal
     const res = runBattle(plans, 5000 + 16 * 31 + day, { N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: day, fast: false });
     const hMeta = res.meta.find(m => m.pid === ids[0] && m.kind === "champ");
     const hIdx = res.meta.indexOf(hMeta), cPos = L.castles[0];
-    const atkTimes = new Set(res.events.filter(ev => ev.ty === "atk" && ev.id === hMeta.id).map(ev => Math.floor(ev.t)));
+    const atkTimes = new Set(res.events.filter(ev => ev.ty === "atk" && ev.id === hIdx).map(ev => Math.floor(ev.t)));
     let stuck = 0, maxStuck = 0, lx = null, ly = null, lhp = null;
     for (const f of res.frames) {
       const b = hIdx * 4, x = f.d[b], y = f.d[b + 1], hp = f.d[b + 2], dead = !!(f.d[b + 3] & 1);
@@ -1011,7 +1012,7 @@ test("Clerics follow their own Front or Guard and can heal passing allies withou
     const other = { ...unit("knight", 13, 7), hp: .5 };
     a.pieces.push(other);
     const far = opening();
-    other.r = 11; other.c = 3;
+    other.r = 12; other.c = 3;
     const outside = opening();
     other.r = 9;
     const passing = opening();
@@ -1226,7 +1227,8 @@ test("Spirit Wolves distinguishes waiting and cast while preserving lord order",
         fastTimes: fast.ultTimes, recorded: full.ultCast, wolves: full.meta.filter(o => o.key === "wolf").length };
     }
     const both = check();
-    b.pieces = [unit("knight", 8, 9), unit("knight", 9, 9), unit("knight", 7, 9)];
+    b.gear = { armour: 2 };
+    b.pieces = [unit("footman", 8, 9), unit("footman", 9, 9), unit("footman", 7, 9)];
     return { both, waiting: check() };`);
   for (const fight of Object.values(r)) assert.deepEqual(fight.fastTimes, fight.times);
   assert.equal(r.waiting.armed, true);
@@ -1302,7 +1304,7 @@ test("castles and towers ignore passing rams until the owner is their active tar
   const r = combatFixture(`
     // A targets B. Only B's orders should decide if A's defences can shoot.
     a.targets = ["b"]; a.pieces = [{ kind: "trap", type: "tower", tk: "towerF", r: 12, c: 8 }];
-    b.pieces = [unit("ram", 11, 8)]; c.pieces = []; d.pieces = [];
+    b.pieces = [unit("ram", 12, 8)]; c.pieces = []; d.pieces = [];
     const shots = targets => {
       b.targets = targets;
       const x = fight(sides, { duel: {} });
@@ -1317,7 +1319,7 @@ test("castles and towers ignore passing rams until the owner is their active tar
 test("defences stop firing when an attacker falls back to protect its own base", () => {
   const r = combatFixture(`
     a.pieces = [{ kind: "trap", type: "tower", tk: "towerA", r: 13, c: 7 }];
-    b.targets = ["a"]; b.pieces = [unit("knight", 12, 8)];
+    b.targets = ["a"]; b.pieces = [unit("knight", 13, 8)];
     // Two rams at B call the Wary Knight home at 1s. A Steady Knight keeps attacking.
     c.pieces = []; d.targets = ["b"]; d.pieces = [unit("ram", 8, 4), unit("ram", 9, 4)];
     return ["wary", "steady"].map(temper => {
@@ -1490,7 +1492,7 @@ test("elimination bubbles distinguish castles, heroes with the same name and cla
 
 test("a custom castle taunt follows a quick hero kill while the default still respects the cooldown", () => {
   const r = combatFixture(`
-    a.level = 25; a.cls = "rogue"; a.items = ["rapier", "daedalus", "gauntlets", "gloves"]; a.front = "conquest";
+    a.level = 25; a.cls = "rogue"; a.items = ["rapier", "daedalus", "gauntlets"]; a.front = "conquest";
     a.pieces = [champ(b.castle[0], b.castle[1] + 1), unit("raider", b.castle[0], b.castle[1] + 2), unit("raider", b.castle[0] + 1, b.castle[1] + 1)];
     for (const rival of [b, c, d]) rival.pieces = [champ(...rival.castle)];
     a.banner = { te: "Default!", tc: "Rubble!", th: ids.slice(1).map(uid => ({ uid, line: "Bye!" })) };
@@ -1629,10 +1631,10 @@ test("attack items add whole bonuses once per distinct item in both battle modes
       const base = hero([]), equipped = hero(["whetstone", "gauntlets", "daedalus", "daedalus"]);
       return [equipped.atk0 - base.atk0, equipped.fatk];
     });`);
-  assert.deepEqual(result, [[35, 35], [35, 35]]);
+  assert.deepEqual(result, [[67, 67], [67, 67]]);
 });
 
-test("the Divine Rapier adds 100 to weapon hits before armour and leaves Chain Lightning unchanged", () => {
+test("the Divine Rapier adds 75 to weapon hits before armour and leaves Chain Lightning unchanged", () => {
   const r = combatFixture(`
     a.pieces = [champ(8, 7)]; a.cls = "shaman"; a.level = 5; a.tree.b1 = [4, 1];
     b.pieces = [champ(8, 9)]; b.cls = "mage";
@@ -1645,7 +1647,7 @@ test("the Divine Rapier adds 100 to weapon hits before armour and leaves Chain L
       return [start - hit.d[hp], Number(x.events.find(e => e.ty === "txt" && e.t === cast.t).s)];
     });`);
   // Hero damage against Hero armour is 85%. The Mage has no further armour.
-  assert.deepEqual(r, [[34, 66], [119, 66]]);
+  assert.deepEqual(r, [[34, 66], [98, 66]]);
 });
 
 test("rehearsals give a bot its published inventory after a Rapier loss and Santa reward", () => {
@@ -1696,9 +1698,9 @@ test("a full Rapier pickup disables the packed item's stats, passives and active
       const x = fight([a, b], { centerRapiers: 1 }), m = x.meta.find(o => o.champ && o.pid === "a");
       return { hash: battleHash(x), items: m.rapierSwap?.items, packed: m.rapierSwap?.rapierPack };
     }
-    const control = opening(), cases = ["whetstone", "jerkin", "boots", "herbs", "net"].map(opening);
+    const control = opening(), cases = ["whetstone", "jerkin", "boots", "herbs", "elixir"].map(opening);
     return { control, cases, fast: battleHash(fight([a, b], { centerRapiers: 1, fast: true })) };`);
-  assert.deepEqual(r.cases.map(x => x.packed), ["whetstone", "jerkin", "boots", "herbs", "net"]);
+  assert.deepEqual(r.cases.map(x => x.packed), ["whetstone", "jerkin", "boots", "herbs", "elixir"]);
   for (const x of r.cases) {
     assert.deepEqual(x.items, ["vanguard", "rapier", "fang", "shiva", "hpring", "daedalus"]);
     assert.equal(x.hash, r.control.hash, x.packed);
@@ -1796,9 +1798,9 @@ test("v1.50.3: tower buffs, counter-priority targeting, delayed betrayal, and Sa
       santaGiftRapier, fireHitRamFirst, snipeHitBowFirst,
     };`);
   assert.deepEqual(r.castles, [
-    { atk: 40, range: 4.5 },
+    { atk: 30, range: 3.5 },
+    { atk: 45, range: 3.5 },
     { atk: 60, range: 4.5 },
-    { atk: 80, range: 5.1 },
   ]);
   assert.deepEqual(r.tower, { hp: 540, atk: 30, range: 3.5, sAtk: 162, sRng: 4.5, bRng: 3.3 });
   assert.equal(r.santaGiftRapier, false, "Santa never drops Divine Rapier as a gift item");
@@ -1918,7 +1920,7 @@ test("Bot budgets reserve three paid slots and place all purchased defences in e
       }
     }
     return [early.wavesOpen, early.waveUnits.length, fullWave, count];`);
-  assert.deepEqual(r, [1, 0, true, 77]);
+  assert.deepEqual(r, [2, 0, true, 77]);
 });
 
 test("a private ally can stay with a single betrayer without attacking or receiving credit", () => {

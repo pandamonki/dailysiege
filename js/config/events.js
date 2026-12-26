@@ -17,7 +17,7 @@ const EVENT_CATALOG = [
     id: "christmas",
     name: "Christmas",
     summary: "Snowy winter map, decorated trees, festive hero hats, and Santa on the central hill.",
-    defaultEnabled: true,
+    defaultEnabled: false,
     defaultStartDate: "2026-12-19",
     defaultEndDate: "",
     featureKeys: ["santaBoss", "festiveMap", "festiveHats"],

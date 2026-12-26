@@ -194,7 +194,7 @@ test("each lord seals secret orders", async () => {
   for (const p of [P.alice, P.bob]) {
     const build = await p.evaluate(() => {
       sheet = { type: "champ" };
-      A.tlearn("3.0"); A.ibuy("boots"); A.ibuy("jerkin"); A.castleup();
+      A.tlearn("3.0"); A.ibuy("sandals");
       A.buy("footman"); A.deploy(sel, freeSoldierTile()); sel = null;
       return { gold: S.gold, id: S.owned[0].id, place: S.place };
     });
@@ -415,7 +415,7 @@ test("the next day and a fresh reset retain the army, skills and gear that fough
       });
       const start = readBuild();
       sheet = { type: "champ" };
-      A.tlearn("3.0"); A.isell("boots"); A.castleup(); A.bench(plan.pieces.find(pc => pc.kind === "unit").id);
+      A.tlearn("3.0"); A.isell("sandals"); A.castleup(); A.bench(plan.pieces.find(pc => pc.kind === "unit").id);
       const edited = readBuild();
       A.resetplanask(); A.resetplan();
       return {
@@ -424,14 +424,14 @@ test("the next day and a fresh reset retain the army, skills and gear that fough
         start, edited, reset: readBuild(),
       };
     }, planDay);
-    assert.deepEqual(fought, [1, ["boots", "jerkin"], 2]);
+    assert.deepEqual(fought, [1, ["sandals"], 1]);
     assert.deepEqual(start, {
-      gold: build.gold + income, points: 1, base: 1, items: ["boots", "jerkin", ...gift],
-      castle: 2, soldiers: [[build.id, "footman"]], place: build.place,
+      gold: build.gold + income, points: 1, base: 1, items: ["sandals", ...gift],
+      castle: 1, soldiers: [[build.id, "footman"]], place: build.place,
     });
     assert.equal(edited.base, 2);
-    assert.equal(edited.castle, 3);
-    assert.ok(!edited.items.includes("boots") && !Object.values(edited.place).includes(build.id));
+    assert.equal(edited.castle, 2);
+    assert.ok(!edited.items.includes("sandals") && !Object.values(edited.place).includes(build.id));
     assert.deepEqual(reset, start);
     // Test a corrupt opening snapshot independently of the successful reset.
     const kept = await p.evaluate(() => {

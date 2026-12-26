@@ -124,7 +124,7 @@ function runBattle(plans, seed, opts = {}) {
   const ev = o => { if (fast && !(opts.collectMoments && o.ty === "die")) return; o.t = t; events.push(o); };
   const cdNote = (e, k, ready) => { if (!fast) cdlog.push({ id: e.id, k, t, r: ready }); }; // when a skill or item went on cooldown, for the replay panel (not part of the replay hash)
   const atkEv = (e, o, k) => ev({ ty: "atk", id: e.id, k, dx: o.x - e.x, dy: o.y - e.y });
-  const SHOT_STYLE = { bowman: "arrow", centaur: "arrow", archer: "arrow", sniper: "bullet", mage: "orb", shaman: "spirit", healer: "heal", necro: "bone", towerA: "tarrow", towerF: "tfire", towerB: "tbomb", towerM: "tarc", towerS: "tsnipe" }; // each ranged unit gets its own projectile in the replay (level 3 towers get big, showy ones; display only)
+  const SHOT_STYLE = { bowman: "arrow", centaur: "arrow", archer: "arrow", sniper: "bullet", mage: "orb", shaman: "spirit", healer: "heal", necro: "bone", tower: "tarrow1", tower2: "tarrow2", towerA: "tarrow", towerF: "tfire", towerB: "tbomb", towerM: "tarc", towerS: "tsnipe" }; // each ranged unit and tower gets its own procedural projectile in the replay (display only)
   const shot = (a, b, c, w = 1, st) => ev({ ty: "shot", x1: a.x, y1: a.y - .35, x2: b.x, y2: b.y - .35, c, w, ...(st ? { sk: st, sc: a.kind === "champ" ? 1.4 : 1 } : {}) });
   const slash = (b, c = "#fff") => ev({ ty: "slash", x: b.x, y: b.y - .35, c });
   const aoe = (x, y, r, c, dur = .6) => ev({ ty: "aoe", x, y, r, c, dur });
@@ -192,20 +192,25 @@ function runBattle(plans, seed, opts = {}) {
     const its = new Set((itemList || []).filter(k => ITEMS[k] && (allowRapier || k !== "rapier")));
     e.itemSet = its;
     e.itemV5 = !!pl.itemV5; e.shellV2 = !!pl.shellV2; e.itemV6 = !!pl.itemV6; e.auraV2 = !!pl.auraV2;
+    e.itemAs = 0; e.itemCdr = 1;
     if (e.itemV5) { // flat items
       const IX = pl.tuneV1 ? ITEM_X : 1; // agency pass: items' stats ITEM_X stronger
       its.forEach(k => {
         const st = e.itemV6 && k === "hpring" ? { hp: ITEM_V6.hpringHp } : e.itemV6 && k === "boots" ? { spd: ITEM_V6.bootsSpd } : ITEM_FLAT[k];
-        if (!st) return;
-        if (st.atk) { const atk = scaledItemAttack(st.atk, IX); e.atk += atk; e.flatAtk = (e.flatAtk || 0) + atk; }
-        if (st.hp) { const hp = st.hp * IX; e.maxhp += hp; e.flatHp = (e.flatHp || 0) + hp; }
-        if (st.spd) e.spd += st.spd * IX;
-        if (st.block) e.block = Math.max(e.block || 0, st.block * IX);
+        if (st) {
+          if (st.atk) { const atk = scaledItemAttack(st.atk, IX); e.atk += atk; e.flatAtk = (e.flatAtk || 0) + atk; }
+          if (st.hp) { const hp = st.hp * IX; e.maxhp += hp; e.flatHp = (e.flatHp || 0) + hp; }
+          if (st.spd) e.spd += st.spd * IX;
+          if (st.block) e.block = Math.max(e.block || 0, st.block * IX);
+        }
+        if (ITEM_AS[k]) e.itemAs += ITEM_AS[k];
+        if (ITEM_ARMOR[k]) e.armor = (e.armor || 0) + ITEM_ARMOR[k];
+        if (ITEM_MRES[k]) e.mres = (e.mres || 0) + ITEM_MRES[k];
       });
       e.hp = e.maxhp;
       if (its.has("fang")) e.lifesteal = (e.lifesteal || 0) + FANG_LIFESTEAL * IX; if (its.has("thornmail")) e.thorns = ITEM_FX.thorns * IX; if (its.has("talisman")) e.will = true;
       if (its.has("antimagic")) e.shellAt = Math.max(1, Math.min(10, Math.round(+pl.shellAt || 2)));
-      { const oc = ["frostdagger", "fireorb", "venomorb", "corruptorb"].filter(k => its.has(k)); if (oc.length) e.orbCols = oc.map(k => ITEMS[k].col); }
+      { const oc = ["frostdagger", "fireorb", "venomorb", "corruptorb"].filter(k => its.has(k)); if (oc.length) { e.orbCols = oc.map(k => ITEMS[k].col); e.orbKeys = oc; } }
       if (its.has("crystalys")) e.itemCrit = e.itemV6 ? ITEM_V6.crys.slice() : [.2, 1.6]; if (its.has("daedalus")) e.itemCrit = ITEM_FX.daedalusCrit.slice();
     } else {
       if (its.has("boots")) e.spd *= 1.1; if (its.has("gauntlets")) e.atk *= 1.15; if (its.has("ringprot")) e.dmgRed = (e.dmgRed || 0) + .08;
@@ -215,15 +220,17 @@ function runBattle(plans, seed, opts = {}) {
       if (its.has("hpring")) { e.maxhp *= 1.08; e.hp = e.maxhp; }
       if (its.has("whetstone")) e.atk *= 1.07; if (its.has("sandals")) e.spd *= 1.06; if (its.has("buckler")) e.dmgRed = (e.dmgRed || 0) + .04;
       if (its.has("jerkin")) { e.maxhp *= 1.06; e.hp = e.maxhp; }
-      { const oc = ["frostdagger", "fireorb", "venomorb", "corruptorb"].filter(k => its.has(k)); if (oc.length) e.orbCols = oc.map(k => ITEMS[k].col); }
+      { const oc = ["frostdagger", "fireorb", "venomorb", "corruptorb"].filter(k => its.has(k)); if (oc.length) { e.orbCols = oc.map(k => ITEMS[k].col); e.orbKeys = oc; } }
       if (its.has("shiva")) e.dmgRed = (e.dmgRed || 0) + .06;
       if (its.has("daedalus")) e.atk *= 1.15;
       if (its.has("crystalys")) e.itemCrit = [.2, 1.6]; if (its.has("daedalus")) e.itemCrit = [.25, 2.4];
       if (V4 && ITEM_BOOST !== 1) { const ab = { atk: 0, hp: 0, spd: 0, dr: 0 }; its.forEach(k => { const st = ITEM_STATS[k]; if (st) for (const q in st) ab[q] += st[q]; });
         e.atk *= 1 + (ITEM_BOOST - 1) * ab.atk; e.maxhp *= 1 + (ITEM_BOOST - 1) * ab.hp; e.hp = e.maxhp; e.spd *= 1 + (ITEM_BOOST - 1) * ab.spd; e.dmgRed = (e.dmgRed || 0) + (ITEM_BOOST - 1) * ab.dr; }
     }
-    e.cons = ["salve", "elixir", "net", "scroll", "shiva", "antimagic"].filter(k => its.has(k)).map(k => ({ k, ready: 0, lr: 0 }));
+    e.cons = ["salve", "elixir", "net", "scroll", "shiva", "antimagic", "mirrorshield"].filter(k => its.has(k)).map(k => ({ k, ready: 0, lr: 0 }));
     if (its.has("evasion")) e.evade = 1 - (1 - (e.evade || 0)) * (1 - ITEM_FX.evade);
+    if (its.has("mkb")) e.trueStrike = true;
+    if (its.has("chronorelic")) { e.itemCdr = 1 - ITEM_FX.chronoCdr; e.cdMul = (e.cdMul || 1) * e.itemCdr; }
     return its;
   }
   // Prepare both sets of bonuses once. A hero recovering a sword during this fight
@@ -568,8 +575,8 @@ function runBattle(plans, seed, opts = {}) {
     if (!kc || !P[kc.pid] || kc.pid === v.pid || v.kind === "totem" || !hostile(kc.pid, v.pid)) return;
     const uCost = (UNITS[v.key] && UNITS[v.key].cost) || (typeof MERCS !== "undefined" && MERCS[v.key] && MERCS[v.key].min) || 0;
     const uGold = uCost > 0 ? Math.max(1, Math.round(uCost * UNIT_KILL_GOLD_PCT)) : GOLD_KILL.unit;
-    const baseG = v.kind === "champ" ? Math.round((HERO_KILL_BASE + HERO_KILL_PER_LVL * v.heroLvl) * (1 + .08 * Math.max(0, v.heroLvl - (champOf(kc.pid) ? champOf(kc.pid).heroLvl : v.heroLvl)))) : v.kind === "castle" ? CASTLE_KILL_GOLD : v.militia ? GOLD_KILL.militia : v.kind === "summon" ? GOLD_KILL.summon : v.key === "guard" ? GOLD_KILL.guard : uGold;
-    const rk = RANKS[v.pid], bG = ((v.kind === "champ" || v.kind === "castle") && rk && rk <= 3) ? (v.kind === "castle" ? bountyGold(rk, (champOf(v.pid) || {}).heroLvl) : bountyHeroGold(rk, v.heroLvl)) : 0; // dynamic leader bounty: full for keep, 1/3rd for hero
+    const baseG = v.kind === "champ" ? Math.round((HERO_KILL_BASE + HERO_KILL_PER_LVL * v.heroLvl) * (1 + .08 * Math.max(0, v.heroLvl - (champOf(kc.pid) ? champOf(kc.pid).heroLvl : v.heroLvl)))) : v.kind === "castle" ? castleKillGold((champOf(v.pid) || {}).heroLvl) : v.militia ? GOLD_KILL.militia : v.kind === "summon" ? GOLD_KILL.summon : v.key === "guard" ? GOLD_KILL.guard : uGold;
+    const rk = RANKS[v.pid], bDay = opts.dayNo || 1, bG = ((v.kind === "champ" || v.kind === "castle") && rk && rk <= 3) ? (v.kind === "castle" ? bountyGold(rk, (champOf(v.pid) || {}).heroLvl, bDay) : bountyHeroGold(rk, v.heroLvl, bDay)) : 0; // dynamic leader bounty: scales by day & level (full for keep, 1/3rd for hero)
     let g = baseG + bG;
     if (HV3) g *= kit.goldMul(kc, v);
     if (inCentre(v.x, v.y)) g *= 1.5;
@@ -601,23 +608,27 @@ function runBattle(plans, seed, opts = {}) {
       if (s.has("standard")) friendsNear(e.pid, e.x, e.y, ITEM_FX.standardR).forEach(o => setFx(o, "guard", 1.3, ac(e.itemV5 ? STANDARD_V5 : Math.min(.6, .12 * AB))));
       if (s.has("hpring") && e.hp < e.maxhp) heal(e, BV5 ? ITEM_V7.hpringRegen : e.itemV6 ? ITEM_V6.hpringRegen : e.itemV5 ? ITEM_REGEN_V5.hpring : e.maxhp * .012, true, e, "Ring of Health");
       if (s.has("herbs") && e.hp < e.maxhp) heal(e, BV5 ? ITEM_V7.herbs : e.itemV5 ? ITEM_REGEN_V5.herbs : e.maxhp * .006, true, e, "Mending Herbs");
+      if (s.has("heart") && e.hp < e.maxhp) heal(e, ITEM_V7.heart, true, e, "Titan's Heart");
+      if (s.has("cuirass")) friendsNear(e.pid, e.x, e.y, ITEM_FX.cuirassR).forEach(o => setFx(o, "asbuf", 1.3, ac(ITEM_FX.cuirassAs)));
       if (s.has("pipe")) friendsNear(e.pid, e.x, e.y, e.itemV6 ? ITEM_V6.pipeR : 3).forEach(o => setFx(o, "spellward", 1.3, ac(e.itemV6 ? ITEM_V6.pipe : Math.min(.6, .25 * AB))));
       if (s.has("mender")) friendsNear(e.pid, e.x, e.y, ITEM_FX.menderR).forEach(o => { if (e.auraV2) { if (o.mendTick === tick) return; o.mendTick = tick; } if (o.hp < o.maxhp) heal(o, BV5 ? ITEM_V7.mender : 4 * AB, true, e, "Mender's Charm"); });
     }
     if (s.has("antimagic") && e.shellV2) e.engT = shellEngaged(e) ? t : null; // shell v2: it fires the moment you engage an enemy hero, whenever it is off cooldown
     else if (s.has("antimagic")) { if (enemiesNear(e, e.x, e.y, 7).some(x => x.kind === "champ")) { if (e.engT == null) e.engT = t; } else e.engT = null; } // the clock on the Shell starts when an enemy hero comes into view
+    const cdr = e.itemCdr || 1;
     (e.cons || []).forEach(c => {
       if (t < c.ready) return;
-      if (c.k === "salve" && e.hp / e.maxhp < ITEM_FX.salveAt) { c.ready = t + ITEMS[c.k].cd; heal(e, e.itemV6 ? ITEM_V6.salve : e.itemV5 ? SALVE_V5 : e.maxhp * .35, false, e, "Healing Salve"); txt(e, "Salve", "#9cf09c"); }
-      else if (c.k === "elixir" && live(e.tgt) && d(e, e.tgt) <= e.range + 1) { c.ready = t + ITEMS[c.k].cd; setFx(e, "asbuf", ITEM_FX.elixirDur, e.itemV5 ? ELIXIR_V5 / Math.max(.3, e.as - ELIXIR_V5) : .25); txt(e, "Fury!", "#ff8a7a"); }
-      else if (c.k === "net") { const v = minBy(enemiesNear(e, e.x, e.y, ITEM_FX.netR).filter(x => x.kind === "champ"), x => d(x, e)); if (v) { c.ready = t + ITEMS[c.k].cd; setFx(v, "root", ITEM_FX.netRoot); shot(e, v, "#c9a46a", 2); txt(v, "Netted", "#e8cf9a"); } }
-      else if (c.k === "shiva") { const vs = enemiesNear(e, e.x, e.y, ITEM_FX.shivaR); if (vs.length >= ITEM_FX.shivaMin) { c.ready = t + ITEMS[c.k].cd; aoe(e.x, e.y, ITEM_FX.shivaR, "#9fe4ff", .6); vs.forEach(x => { deal(e, x, ITEM_FX.shivaDmg, { aoe: 1, ab: "Shiva's Guard" }); if (live(x)) setFx(x, "slow", ITEM_FX.shivaSlowDur, ITEM_FX.shivaSlow); }); txt(e, "Shiva's Guard", "#bdeeff"); } }
-      else if (c.k === "antimagic" && e.engT != null && (e.shellV2 || t - e.engT >= e.shellAt - 1e-6)) { const sd = e.itemV6 ? ITEM_V6.shellDur : 5; c.ready = t + ITEMS[c.k].cd; setFx(e, "shell", sd, e.itemV6 ? 1 : .7); if (e.itemV6) e.shellFull = 1; ev({ ty: "shell", id: e.id, dur: sd }); txt(e, "Anti-Magic Shell", "#9ff0e0"); }
+      if (c.k === "salve" && e.hp / e.maxhp < ITEM_FX.salveAt) { c.ready = t + ITEMS[c.k].cd * cdr; heal(e, e.itemV6 ? ITEM_V6.salve : e.itemV5 ? SALVE_V5 : e.maxhp * .35, false, e, "Healing Salve"); txt(e, "Salve", "#9cf09c"); }
+      else if (c.k === "elixir" && live(e.tgt) && d(e, e.tgt) <= e.range + 1) { c.ready = t + ITEMS[c.k].cd * cdr; setFx(e, "asbuf", ITEM_FX.elixirDur, e.itemV5 ? ELIXIR_V5 / Math.max(.3, e.as - ELIXIR_V5) : .25); txt(e, "Fury!", "#ff8a7a"); }
+      else if (c.k === "net") { const v = minBy(enemiesNear(e, e.x, e.y, ITEM_FX.netR).filter(x => x.kind === "champ"), x => d(x, e)); if (v) { c.ready = t + ITEMS[c.k].cd * cdr; setFx(v, "root", ITEM_FX.netRoot); shot(e, v, "#c9a46a", 2); txt(v, "Netted", "#e8cf9a"); } }
+      else if (c.k === "shiva") { const vs = enemiesNear(e, e.x, e.y, ITEM_FX.shivaR); if (vs.length >= ITEM_FX.shivaMin) { c.ready = t + ITEMS[c.k].cd * cdr; aoe(e.x, e.y, ITEM_FX.shivaR, "#9fe4ff", .6); vs.forEach(x => { deal(e, x, ITEM_FX.shivaDmg, { aoe: 1, ab: "Shiva's Guard" }); if (live(x)) setFx(x, "slow", ITEM_FX.shivaSlowDur, ITEM_FX.shivaSlow); }); txt(e, "Shiva's Guard", "#bdeeff"); } }
+      else if (c.k === "antimagic" && e.engT != null && (e.shellV2 || t - e.engT >= e.shellAt - 1e-6)) { const sd = e.itemV6 ? ITEM_V6.shellDur : 5; c.ready = t + ITEMS[c.k].cd * cdr; setFx(e, "shell", sd, e.itemV6 ? 1 : .7); if (e.itemV6) e.shellFull = 1; ev({ ty: "shell", id: e.id, dur: sd }); txt(e, "Anti-Magic Shell", "#9ff0e0"); }
+      else if (c.k === "mirrorshield" && e.hp / e.maxhp < ITEM_FX.mirrorAt) { c.ready = t + ITEMS[c.k].cd * cdr; setFx(e, "mirror", ITEM_FX.mirrorDur, ITEM_FX.mirrorReflect); if (HV3 && kit.addShield) kit.addShield(e, ITEM_FX.mirrorShield, ITEM_FX.mirrorDur); aoe(e.x, e.y, 1.1, "#d098ff", .5); txt(e, "Mirror Shield", "#e4c4ff"); }
       else if (c.k === "scroll" && e.itemV6) { // Rune of Homecoming v6: whenever off cooldown, as the castle comes under attack or the hero runs low, a 1.5s channel, then home
         if (e.orphan || !p.castle || p.castle.dead || d(e, p.castle) <= 4 || e.runeAt != null || (sdOn() && t >= SD_AT)) return; // no way home once sudden death is called
         const castleHit = t - (p.castleHitT == null ? -99 : p.castleHitT) < .3, lowHp = e.hp / e.maxhp < ITEM_V6.runeLow && !(HV3 && e.kind === "champ" && kit.standGround(e));
         if (!(castleHit || lowHp)) return;
-        c.ready = t + ITEM_V6.runeCd; e.runeAt = t + ITEM_V6.runeChannel; ev({ ty: "rune", id: e.id, dur: ITEM_V6.runeChannel }); txt(e, "Homecoming...", "#d6c2ff");
+        c.ready = t + ITEM_V6.runeCd * cdr; e.runeAt = t + ITEM_V6.runeChannel; ev({ ty: "rune", id: e.id, dur: ITEM_V6.runeChannel }); txt(e, "Homecoming...", "#d6c2ff");
         pending.push({ ab: null, at: +(t + ITEM_V6.runeChannel).toFixed(2), fn: () => { e.runeAt = null; if (e.dead || !p.castle || p.castle.dead || (sdOn() && t >= SD_AT)) return;
           const grp = [e].concat(friendsNear(e.pid, e.x, e.y, ITEM_FX.runeR).filter(o => o !== e && o.kind !== "totem" && P[o.pid] && P[o.pid].castle && !P[o.pid].castle.dead));
           grp.forEach((o, i) => { const cs = P[o.pid].castle, a = i * 2.399, r = 1.1 + (i % 3) * .45; aoe(o.x, o.y, .7, "#b48cff", .5); ev({ ty: "runeport", x: o.x, y: o.y }); o.x = cs.x + dcos(a) * r; o.y = cs.y + .4 + dsin(a) * r * .8; o.tgt = null; aoe(o.x, o.y, .7, "#b48cff", .5); ev({ ty: "runeport", x: o.x, y: o.y }); });
@@ -659,27 +670,48 @@ function runBattle(plans, seed, opts = {}) {
     let lo = 0, hi = 1; const d = [x1 - x0, y1 - y0], o = [x0 - cx, y0 - cy], h = [lx, ly];
     for (let a = 0; a < 2; a++) { if (Math.abs(d[a]) < 1e-9) { if (Math.abs(o[a]) >= h[a]) return false; continue; } let t1 = (-h[a] - o[a]) / d[a], t2 = (h[a] - o[a]) / d[a]; if (t1 > t2) [t1, t2] = [t2, t1]; lo = Math.max(lo, t1); hi = Math.min(hi, t2); if (lo >= hi) return false; }
     return true; };
-  const lineHitsFriendWall = (e, x0, y0, x1, y1) => walls.some(w => w.hp > 0 && !hostile(e.pid, w.pid) && segBox(x0, y0, x1, y1, w.x0 + .5, w.y0 + .5, w.dir === "v" ? .3 : .72, w.dir === "v" ? .72 : .3)) || getWallDiags().some(d0 => d0.a.hp > 0 && d0.b.hp > 0 && !hostile(e.pid, d0.a.pid) && segBox(x0, y0, x1, y1, d0.cx, d0.cy, .36, .36));
-  function wallPath(e, gx, gy) { // breadth-first over tiles from the soldier's tile to the goal's; returns tile centres, or null if there is no way
+  const lineHitsFriendWall = (e, x0, y0, x1, y1) => walls.some(w => w.hp > 0 && !hostile(e.pid, w.pid) && Math.abs(w.x0 + .5 - x0) < 5 && Math.abs(w.y0 + .5 - y0) < 5 && segBox(x0, y0, x1, y1, w.x0 + .5, w.y0 + .5, w.dir === "v" ? .3 : .72, w.dir === "v" ? .72 : .3)) || getWallDiags().some(d0 => d0.a.hp > 0 && d0.b.hp > 0 && !hostile(e.pid, d0.a.pid) && Math.abs(d0.cx - x0) < 5 && Math.abs(d0.cy - y0) < 5 && segBox(x0, y0, x1, y1, d0.cx, d0.cy, .36, .36));
+  const lineHitsEnemyWall = (e, x0, y0, x1, y1) => walls.find(w => w.hp > 0 && hostile(e.pid, w.pid) && Math.abs(w.x0 + .5 - x0) < 3 && Math.abs(w.y0 + .5 - y0) < 3 && segBox(x0, y0, x1, y1, w.x0 + .5, w.y0 + .5, w.dir === "v" ? .3 : .72, w.dir === "v" ? .72 : .3)) || null;
+  function wallPath(e, gx, gy, includeEnemy = false, maxNodes = 9999) { // breadth-first over tiles from the soldier's tile to the goal's; returns tile centres, or null if there is no way
     const cl = v => Math.max(0, Math.min(NN - 1, Math.floor(v))), sr = cl(e.y), sc = cl(e.x), tr = cl(gy), tc = cl(gx), blocked = new Set();
-    walls.forEach(w => { if (w.hp > 0 && !hostile(e.pid, w.pid)) blocked.add(w.y0 * NN + w.x0); });
+    walls.forEach(w => { if (w.hp > 0 && (includeEnemy || !hostile(e.pid, w.pid))) blocked.add(w.y0 * NN + w.x0); });
     const lo = TG ? 1 : 0, free = (r, c) => r >= lo && c >= lo && r < NN - lo && c < NN - lo && !blocked.has(r * NN + c) && !(treeTileAt && treeTileAt[r][c]); // with the forest rim, the outermost ring of tiles can't be stood in
     const prev = new Map(), q = []; // start from the soldier's tile, or, if a fence stands in it, from the neighbouring tiles it can walk straight into
+    const hitFn = includeEnemy ? (en, a, b, c, d) => lineHitsFriendWall(en, a, b, c, d) || !!lineHitsEnemyWall(en, a, b, c, d) : lineHitsFriendWall;
     if (free(sr, sc)) { prev.set(sr * NN + sc, -1); q.push(sr * NN + sc); }
-    else for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const r2 = sr + dr, c2 = sc + dc; if ((dr || dc) && free(r2, c2) && !lineHitsFriendWall(e, e.x, e.y, c2 + .5, r2 + .5)) { prev.set(r2 * NN + c2, -1); q.push(r2 * NN + c2); } }
-    for (let qi = 0; qi < q.length; qi++) { const k = q[qi], r = Math.floor(k / NN), c = k % NN; if (r === tr && c === tc) break;
+    else for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const r2 = sr + dr, c2 = sc + dc; if ((dr || dc) && free(r2, c2) && !hitFn(e, e.x, e.y, c2 + .5, r2 + .5)) { prev.set(r2 * NN + c2, -1); q.push(r2 * NN + c2); } }
+    for (let qi = 0; qi < q.length && qi < maxNodes; qi++) { const k = q[qi], r = Math.floor(k / NN), c = k % NN; if (r === tr && c === tc) break;
       for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const r2 = r + dr, c2 = c + dc, k2 = r2 * NN + c2; if (!prev.has(k2) && (free(r2, c2) || (r2 === tr && c2 === tc))) { prev.set(k2, k); q.push(k2); } } }
     const end = tr * NN + tc; if (!prev.has(end)) return null;
     const out = []; for (let k = end; k !== -1; k = prev.get(k)) out.push([k % NN + .5, Math.floor(k / NN) + .5]); return out.reverse();
   }
-  function wallWaypoint(e, x, y) { // where to head next instead of (x, y), or null to go straight
-    if (!walls.some(w => w.hp > 0 && !hostile(e.pid, w.pid))) return null;
-    const L0 = hyp(x - e.x, y - e.y), k0 = Math.min(1, 4 / L0); if (!lineHitsFriendWall(e, e.x, e.y, e.x + (x - e.x) * k0, e.y + (y - e.y) * k0)) { e.wp = null; return null; } // only fences in the next few tiles matter
-    const gk = Math.floor(x) + "," + Math.floor(y);
-    if (!e.wp || e.wp.gk !== gk || t >= e.wp.until) { const pth = wallPath(e, x, y); e.wp = pth ? { gk, until: t + 1, pth } : { gk, until: t + 1, pth: null }; }
-    const pth = e.wp.pth; if (!pth || !pth.length) { e.ghostT = t + 1; return null; } // no way round at all: as a last resort it may step through its own side's fence rather than be stuck behind it
-    let best = null; for (let i = pth.length - 1; i >= 0; i--) { const [px, py] = pth[i]; if (!lineHitsFriendWall(e, e.x, e.y, px, py)) { best = pth[i]; break; } } // the furthest point on the way that can be walked to straight
-    return best || pth[Math.min(1, pth.length - 1)];
+  function wallWaypoint(e, x, y) { // where to head next instead of (x, y), or null to go straight; routes around friendly walls, and routes around enemy walls if a short local detour exists else attacks them
+    if (!walls.some(w => w.hp > 0)) return null;
+    const L0 = hyp(x - e.x, y - e.y), k0 = Math.min(1, 4 / L0);
+    if (lineHitsFriendWall(e, e.x, e.y, e.x + (x - e.x) * k0, e.y + (y - e.y) * k0)) {
+      const gk = Math.floor(x) + "," + Math.floor(y) + "f";
+      if (!e.wp || e.wp.gk !== gk || t >= e.wp.until) { const pth = wallPath(e, x, y, false); e.wp = pth ? { gk, until: t + 1, pth } : { gk, until: t + 1, pth: null }; }
+      const pth = e.wp.pth; if (!pth || !pth.length) { e.ghostT = t + 1; return null; }
+      let best = null; for (let i = pth.length - 1; i >= 0; i--) { const [px, py] = pth[i]; if (!lineHitsFriendWall(e, e.x, e.y, px, py)) { best = pth[i]; break; } }
+      return best || pth[Math.min(1, pth.length - 1)];
+    }
+    if (!e.wallTgt && !UNITS[e.key]?.tower) {
+      const ke = Math.min(1, 2.2 / L0), ew = lineHitsEnemyWall(e, e.x, e.y, e.x + (x - e.x) * ke, e.y + (y - e.y) * ke);
+      if (ew) {
+        const gk = Math.floor(x) + "," + Math.floor(y) + "e";
+        if (!e.wp || e.wp.gk !== gk || t >= e.wp.until) {
+          const aimX = e.x + (x - e.x) * Math.min(1, 5 / L0), aimY = e.y + (y - e.y) * Math.min(1, 5 / L0);
+          const pth = wallPath(e, aimX, aimY, true, 90);
+          const okPath = pth && pth.length <= 12;
+          e.wp = { gk, until: t + 1.2, pth: okPath ? pth : null };
+        }
+        const pth = e.wp.pth;
+        if (pth && pth.length) return pth[Math.min(1, pth.length - 1)];
+        if (!inCombat(e)) { e.wallTgt = ew; e.wallUntil = t + 4; }
+        return null;
+      }
+    }
+    e.wp = null; return null;
   }
   function hitWall(e, w) {
     e.dealT = t;
@@ -705,15 +737,21 @@ function runBattle(plans, seed, opts = {}) {
     if (fxv(tgt, "invuln")) { if (o.big) txt(tgt, "Immune", "#ffe082"); return 0; }
     if (HV3 && kit.blocked(src, tgt, o)) return 0;
     const atype = o.atype || (src && src.atype) || "pure";
-    if (!o.aoe) {
-      if (tgt.evade && rng() < tgt.evade) {
+    if (!o.aoe && !(src && src.trueStrike)) {
+      const bf = HV3 && fxv(tgt, "bladefury");
+      const evC = tgt.evade || 0;
+      const skC = HV3 && tgt.tr ? kit.dodgeChance(tgt, src, atype) : 0;
+      const dodgeC = bf ? 1 : Math.min(.4, 1 - (1 - evC) * (1 - skC)); // unified dodge cap: 40% combined item + skill (except Blade Fury)
+      if (dodgeC > 0 && rng() < dodgeC) {
         txt(tgt, "Dodge", "#f1e6c0");
-        if (tgt.counter && live(src) && !o.counter) { shot(tgt, src, tgt.shot || "#fff"); deal(tgt, src, tgt.atk * .8, { counter: 1, ab: "Evasion" }); }
-        if (tgt.kite && src) { const dd = d(tgt, src) || 1; tgt.x += (tgt.x - src.x) / dd * .7; tgt.y += (tgt.y - src.y) / dd * .7; }
+        if (HV3 && tgt.tr && skC > 0) kit.onDodge(tgt, src);
+        else {
+          if (tgt.counter && live(src) && !o.counter) { shot(tgt, src, tgt.shot || "#fff"); deal(tgt, src, tgt.atk * .8, { counter: 1, ab: "Evasion" }); }
+          if (tgt.kite && src) { const dd = d(tgt, src) || 1; tgt.x += (tgt.x - src.x) / dd * .7; tgt.y += (tgt.y - src.y) / dd * .7; }
+        }
         return 0;
       }
-      if (HV3 && tgt.tr) { const dc = kit.dodgeChance(tgt, src, atype); if (dc && rng() < dc) { txt(tgt, "Dodge", "#f1e6c0"); kit.onDodge(tgt, src); return 0; } }
-      if (src && fxv(src, "blind") && rng() < (fxv(src, "blind") === 1 ? .5 : fxv(src, "blind"))) { txt(tgt, "Miss", "#ccc"); return 0; }
+      if (src && fxv(src, "blind") && rng() < Math.min(.5, fxv(src, "blind") === 1 ? .5 : fxv(src, "blind"))) { txt(tgt, "Miss", "#ccc"); return 0; }
     }
     const abil = !!(o.ab || curAb) && !o.reflected, plain = !abil && !o.dot && !o.reflected; // abil: a hero ability or ultimate; plain: an ordinary weapon hit
     let m = 1;
@@ -737,22 +775,23 @@ function runBattle(plans, seed, opts = {}) {
       if (leaderPid && tgt.pid === leaderPid && src.pid !== leaderPid) m *= 1.1;
     }
     if (t >= SUDDEN) m *= 1.25;
-    if (ZV) { const ps = src && P[src.pid], pt = P[tgt.pid]; // zones v1: the army temper
-      if (ps && ps.zv && src.kind !== "castle") m *= TEMPER_DMG[ps.temper];
-      if (pt && pt.zv && tgt.kind !== "castle") m *= TEMPER_TAKEN[pt.temper]; }
     // attack type against armour type (the only matchup rule)
     m *= typeMultiplier(atype, tgt.armour || "medium", V4);
     if (src && src.vsEngine && (tgt.cart || tgt.ram || tgt.cat)) m *= src.vsEngine; // a Fire Tower's burning arrows against siege engines
     if (src && (src.kind === "unit" || src.kind === "summon") && tgt.kind === "champ") m *= HERO_GUARD;
     // The former Rogue finisher is disabled (FINISH_BONUS is 1).
     if (src && src.cls === "rogue" && tgt.kind !== "castle" && !o.noFinish && FINISH_BONUS > 1 && tgt.hp / tgt.maxhp < FINISH_AT) m *= FINISH_BONUS;
+    const preDef = m;
     if (HV3) { m *= kit.mul(src, tgt, o, atype); if (o.critMul) m *= o.critMul; }
-    m *= 1 - Math.min(.8, tgt.armor * (1 - (o.pierce || 0)) + (tgt.dmgRed || 0) * (1 - (o.pierce || 0)));
+    m *= 1 - Math.min(.75, tgt.armor * (1 - (o.pierce || 0)) + (tgt.dmgRed || 0) * (1 - (o.pierce || 0)));
     const wall = fxv(tgt, "wall");
     if (wall) { const blocked = amt * m * wall; m *= 1 - wall; if (tgt.reflect && live(src) && !o.reflected) deal(tgt, src, blocked * .2, { aoe: 1, reflected: 1, ab: "Shield Wall" }); }
     m *= 1 + fxv(tgt, "vuln"); m *= 1 - fxv(tgt, "guard");
-    if (!abil && src && tgt.shellFull && atype === "magic" && fxv(tgt, "shell")) m = 0; // Shell v6: magic attacks do nothing either
-    if (abil && src) { const sh = fxv(tgt, "shell"); if (sh) m *= 1 - sh; const sw = fxv(tgt, "spellward"); if (sw) m *= 1 - sw; }
+    let shellImmune = false;
+    if (!abil && src && tgt.shellFull && atype === "magic" && fxv(tgt, "shell")) { m = 0; shellImmune = true; } // Shell v6: magic attacks do nothing either
+    if (abil && src) { const sh = fxv(tgt, "shell"); if (sh) { m *= 1 - sh; if (sh >= 1) shellImmune = true; } const sw = fxv(tgt, "spellward"); if (sw) m *= 1 - sw; }
+    // Unified damage reduction cap: combined defensive reductions cannot exceed 75% (except Anti-Magic Shell immunity)
+    if (!shellImmune && preDef > 0) m = Math.max(preDef * .25, m);
     let critHit = false;
     if (src && src.icm && plain && !o.aoe && !o.critMul) { m *= src.icm; src.icm = 0; critHit = true; } // Crystalys / Daedalus
     if (TW === "siege" && tgt.kind === "castle" && src && (src.kind === "unit" || src.kind === "summon")) m *= TWIST_SIEGE;
@@ -762,7 +801,7 @@ function runBattle(plans, seed, opts = {}) {
       beforeShield = dmg;
     } else {
       dmg = Math.max(1, amt * m);
-      if (tgt.block && plain) dmg = Math.max(1, dmg - tgt.block); // Vanguard
+      if (tgt.block && plain) { const blk = (tgt.range || 1.1) > 1.5 ? tgt.block * .7 : tgt.block; dmg = Math.max(1, dmg - blk); } // Vanguard & block items (70% for ranged holders)
       if (HV3) { if (o.capAbs) dmg = Math.min(dmg, o.capAbs); dmg = kit.redirect(tgt, dmg); }
       beforeShield = dmg;
       if (HV3 && tgt.sh && tgt.sh.length) dmg = kit.absorb(tgt, dmg);
@@ -774,6 +813,7 @@ function runBattle(plans, seed, opts = {}) {
     tgt.hp = heldAtOne ? 1 : tgt.hp - dmg; tgt.hitT = t;
     tgt.tel.taken += eff;
     if (tgt.thorns && src && src.range < 1.5 && src.kind !== "castle" && live(src) && !o.reflected) deal(tgt, src, dmg * tgt.thorns, { aoe: 1, reflected: 1, ab: "Spiked Mail" });
+    if (fxv(tgt, "mirror") && src && src.kind !== "castle" && live(src) && !o.reflected) deal(tgt, src, beforeShield * fxv(tgt, "mirror"), { aoe: 1, reflected: 1, ab: "Mirror Shield" });
     if (HV3 && beforeShield > dmg) kit.onShieldHit(tgt, src, beforeShield, o);
     if (HV3 && dmg > 0) { if (src) kit.onDealt(src, tgt, dmg, o, hpLost); kit.onDamaged(tgt, src, dmg, o); }
     if (src && src.kind !== "castle" && src.kind !== "totem" && src.pid !== tgt.pid && !o.reflected) {
@@ -872,7 +912,7 @@ function runBattle(plans, seed, opts = {}) {
     if (e.kind === "champ" && V3) order.forEach(q => { if (q === e.pid) P[q].heroDied = true; else if (hostile(q, e.pid)) P[q].enemyHeroDied = true; });
     if (e.kind === "champ" && kPid && kPid !== e.pid) quip(kPid, kc && kc.pid === kPid ? kc : champOf(kPid), e.pid);
     if (kc && kc.pid !== e.pid && e.kind !== "totem" && e.kind !== "castle") { kc.tel.kills++; if (e.kind === "champ") kc.tel.hkills++; else { kc.tel.ukills++; if (P[kc.pid]) P[kc.pid].ukills++; } }
-    if (!opts.duel) { awardXp(e); awardGold(e, kc); if ((e.kind === "champ" || e.kind === "castle") && kc && kc.pid !== e.pid && RANKS[e.pid] && RANKS[e.pid] <= 3 && hostile(kc.pid, e.pid)) { const kh = champOf(kc.pid); if (kh) giveXp(kh, (e.kind === "castle" ? bountyGold(RANKS[e.pid], (champOf(e.pid) || {}).heroLvl) : bountyHeroGold(RANKS[e.pid], e.heroLvl)) * .8); } }
+    if (!opts.duel) { awardXp(e); awardGold(e, kc); if ((e.kind === "champ" || e.kind === "castle") && kc && kc.pid !== e.pid && RANKS[e.pid] && RANKS[e.pid] <= 3 && hostile(kc.pid, e.pid)) { const kh = champOf(kc.pid); if (kh) giveXp(kh, (e.kind === "castle" ? bountyGold(RANKS[e.pid], (champOf(e.pid) || {}).heroLvl, opts.dayNo || 1) : bountyHeroGold(RANKS[e.pid], e.heroLvl, opts.dayNo || 1)) * .8); } }
     if (e.kind === "champ") { const kp = kc && kc.pid; Object.keys(e.hitBy || {}).forEach(q => { if (q !== kp && t - e.hitBy[q] <= ASSIST_SECS && P[q]) P[q].assists = (P[q].assists || 0) + 1; }); e.hitBy = {}; } // an assist: hurt an enemy hero in the last few seconds before someone else slew it
     if (src && src.pid !== e.pid && e.kind === "champ") { P[src.pid].kills++; { const a = st(e.pid).heroBy, b = st(src.pid).heroSlain; a[src.pid] = (a[src.pid] || 0) + 1; b[e.pid] = (b[e.pid] || 0) + 1; } log(`${nm(src.pid)} slew ${lposs(e.pid)} hero.`);
       if (!firstBlood) { firstBlood = true; H({ kind: "firstblood", pid: src.pid, other: e.pid, x: e.x, y: e.y, score: 38 }); }
@@ -1816,14 +1856,14 @@ function runBattle(plans, seed, opts = {}) {
       return;
     }
     if (fxv(e, "aim")) return; // a Sniper lining up a Headshot holds fire
-    e.atkT -= DT * Math.max(.2, 1 + fxv(e, "asbuf") + (P[e.pid].frenzy ? .3 : 0) + (P[e.pid].blessing === "fury" ? BLESS_FURY_AS : 0) + (e.v3as || 0) - fxv(e, "asdown"));
+    e.atkT -= DT * Math.max(.2, 1 + fxv(e, "asbuf") + (e.itemAs || 0) + (P[e.pid].frenzy ? .3 : 0) + (P[e.pid].blessing === "fury" ? BLESS_FURY_AS : 0) + (e.v3as || 0) - fxv(e, "asdown"));
     if (e.atkT <= 0) {
       e.atkT = e.as; atkEv(e, o, e.range > 1.5 ? "r" : "m");
       if (e.range > 1.5) shot(e, o, e.shot || "#fff", 1, SHOT_STYLE[e.kind === "champ" ? e.cls : e.key]); else slash(o);
-      if (e.orbCols) ev({ ty: "orbfx", id: e.id, x: o.x, y: o.y - .35, cs: e.orbCols });
       if (e.itemCrit && rng() < e.itemCrit[0]) e.icm = e.itemCrit[1];
       if (e.key === "sniper" && e.ut >= 2 && rng() < .25) e.icm = Math.max(e.icm || 0, 2); // Headhunter 25% crit
       const dealt = HV3 && e.tr ? kit.basic(e, o) : deal(e, o, e.atk); if (e.itemCrit || e.icm) e.icm = 0;
+      if (dealt && e.orbCols) ev({ ty: "orbfx", id: e.id, x: o.x, y: o.y - .35, cs: e.orbCols, ks: e.orbKeys });
       if (e.key === "mage" && e.ut >= 2 && live(o)) { setFx(o, "slow", 2, .25); setFx(o, "mvuln", 2, .15); }
       if (e.splash) enemiesNear(e, o.x, o.y, e.splashR || 1.3).filter(x => x !== o && (!e.cat || x.kind !== "castle") && (!tower || defenceCanTarget(e, x))).forEach(x => { deal(e, x, e.atk * e.splash, { aoe: 1 }); if (e.key === "mage" && e.ut >= 2 && live(x)) { setFx(x, "slow", 2, .25); setFx(x, "mvuln", 2, .15); } });
       if (e.key === "knight" && e.ut >= 2) enemiesNear(e, o.x, o.y, 1.1).filter(x => x !== o && x.kind !== "castle").forEach(x => deal(e, x, e.atk * .35, { aoe: 1 }));
@@ -1838,7 +1878,19 @@ function runBattle(plans, seed, opts = {}) {
       if (e.cls === "archer" && (!V4 || t - e.hitT < 1)) { const th = minBy(enemiesNear(e, e.x, e.y, 2.6).filter(x => x.range < 2.5), x => d(x, e)); if (th) e.fleeUntil = t + .6; } // from BAL_V4 only while being hit
       if (dealt && e.itemSet && e.itemSet.size && live(o)) { if (e.itemSet.has("frostdagger")) setFx(o, "slow", ITEM_FX.frostDur, ITEM_FX.frostSlow); if (e.itemSet.has("venomorb")) addDot(o, e, ITEM_FX.venomDps, ITEM_FX.venomDur, "orb");
         if (e.itemSet.has("corruptorb")) setFx(o, "vuln", ITEM_FX.corruptDur, ITEM_FX.corruptVuln);
-        if (e.itemSet.has("fireorb")) { const fr = e.itemV6 ? ITEM_V6.fireR : 1.3, sp = enemiesNear(e, o.x, o.y, fr).filter(x => x !== o); if (sp.length) aoe(o.x, o.y, fr, "#ff7a2a", .35); sp.forEach(x => deal(e, x, dealt * (e.itemV6 ? ITEM_V6.fireSplash : .35), { aoe: 1, ab: "Orb of Fire" })); } }
+        if (e.itemSet.has("fireorb")) { const fr = e.itemV6 ? ITEM_V6.fireR : 1.3, sp = enemiesNear(e, o.x, o.y, fr).filter(x => x !== o); ev({ ty: "fireorb", x: o.x, y: o.y, r: fr, dur: .35 }); sp.forEach(x => deal(e, x, dealt * (e.itemV6 ? ITEM_V6.fireSplash : .35), { aoe: 1, ab: "Orb of Fire" })); }
+        if (e.itemSet.has("sparkstone")) { e.sparkN = (e.sparkN || 0) + 1; if (e.sparkN % ITEM_FX.sparkEvery === 0 && live(o)) { shot(e, o, "#70c8ff", 1.5); deal(e, o, ITEM_FX.sparkDmg, { aoe: 1, ab: "Sparkstone", atype: "magic" }); } }
+        if (e.itemSet.has("maelstrom") && rng() < ITEM_FX.maelChance) {
+          let cur = o; const hit = new Set([o]);
+          deal(e, o, ITEM_FX.maelDmg, { aoe: 1, ab: "Maelstrom", atype: "magic" }); shot(e, o, "#64d8ff", 2);
+          for (let j = 1; j < ITEM_FX.maelJumps; j++) {
+            const nx = minBy(enemiesNear(e, cur.x, cur.y, ITEM_FX.maelR).filter(x => !hit.has(x) && x.kind !== "castle"), x => d(cur, x));
+            if (!nx) break; hit.add(nx); shot(cur, nx, "#64d8ff", 2); deal(e, nx, ITEM_FX.maelDmg, { aoe: 1, ab: "Maelstrom", atype: "magic" }); cur = nx;
+          }
+        }
+        if (e.itemSet.has("basher") && live(o) && o.kind !== "castle" && !(e.bashT > t) && rng() < ITEM_FX.bashChance) {
+          e.bashT = t + ITEM_FX.bashCd; setFx(o, "stun", ITEM_FX.bashStun); deal(e, o, ITEM_FX.bashDmg, { aoe: 1, ab: "Skullbasher" }); txt(o, "Bash!", "#ff8a6a");
+        } }
       if (dealt && e.poison) { addDot(o, e, e.poison.dps, 4, "poison"); if (e.poison.weaken) setFx(o, "weaken", 4); }
     }
   }
@@ -1978,7 +2030,8 @@ function runBattle(plans, seed, opts = {}) {
     traps.forEach(tr => {
       if (tr.used || !P[tr.pid].alive) return;
       if (tr.ranger && t > tr.until) { tr.used = true; tr.usedT = t; return; } // a Ranger's trap lapses after 8 seconds
-      const o = ents.find(x => !x.dead && x.kind !== "castle" && x.kind !== "totem" && hostile(tr.pid, x.pid) && (tr.type !== "sand" || x.cart || x.ram || x.cat) && hyp(x.x - tr.x, x.y - tr.y) < .55);
+      const trigR = tr.type === "snare" && !tr.ranger ? SNARE_R : .55;
+      const o = ents.find(x => !x.dead && x.kind !== "castle" && x.kind !== "totem" && hostile(tr.pid, x.pid) && (tr.type !== "sand" || x.cart || x.ram || x.cat) && (tr.type !== "snare" || tr.ranger || x.kind === "champ") && hyp(x.x - tr.x, x.y - tr.y) < trigR);
       if (!o) return;
       tr.used = true; tr.usedT = t; P[tr.pid].trapT = t;
       if (tr.ranger) { kit.trapFire(tr, o); return; }
@@ -1989,8 +2042,8 @@ function runBattle(plans, seed, opts = {}) {
         aoe(tr.x, tr.y, .8, "#d7dde2", .5); enemiesNear({ pid: tr.pid }, tr.x + ux * 2, tr.y + uy * 2, 2.4).forEach(v => deal(null, v, TD.blade, { aoe: 1, big: 1, trapPid: tr.pid, atype: "pure" })); }
       else if (tr.type === "bomb") { aoe(tr.x, tr.y, BOMB_R, "#ff8a3a", .7); enemiesNear({ pid: tr.pid }, o.x, o.y, BOMB_R).forEach(v => deal(null, v, TD.bomb, { aoe: 1, big: 1, trapPid: tr.pid, atype: "pure" })); }
       else if (tr.type === "sand") { aoe(tr.x, tr.y, .8, "#d9c48a", .6); setFx(o, "root", SAND_SECS); txt(o, "Stuck in sand", "#e8cf9a"); }
-      else { aoe(tr.x, tr.y, .7, "#c9a46a", .6); setFx(o, "root", 3); txt(o, "Snared", "#e8cf9a"); }
-      if (tr.pid === mePid) log(`Your ${TRAPS[tr.type].name.toLowerCase()} caught one of ${lposs(o.pid)} soldiers.`, "you");
+      else { aoe(tr.x, tr.y, SNARE_R, "#c9a46a", .6); enemiesNear({ pid: tr.pid }, tr.x, tr.y, SNARE_R).filter(v => v.kind === "champ").forEach(v => { setFx(v, "root", SNARE_SECS); txt(v, "Snared", "#e8cf9a"); }); }
+      if (tr.pid === mePid) log(`Your ${TRAPS[tr.type].name.toLowerCase()} caught ${o.kind === "champ" ? `${lposs(o.pid)} hero` : `one of ${lposs(o.pid)} soldiers`}.`, "you");
     });
     // surrounded: melee attackers slow a surrounded target (30% for 2, 50% for 3+, no root) with a visual crippled ring
     const ring = new Map();
@@ -2044,6 +2097,12 @@ function runBattle(plans, seed, opts = {}) {
           const best = left.slice().sort((a, b) => sd.scores[b] - sd.scores[a] || (a < b ? -1 : 1))[0]; sd.winners = [best]; }
       } else if (alive.length <= 1) over = true;
     } else if (alive.length <= 1 || t >= TMAX) over = true;
+    else if (!opts.duel && tick % 20 === 0 && (FV || !MILITIA.count)) { // auto-tiebreak the moment no mobile units, hero respawns, mercs, or reinforcement waves remain
+      const anyMobile = ents.some(e => !e.dead && (e.kind === "champ" || e.kind === "unit" || e.kind === "summon") && !UNITS[e.key]?.tower && e.key !== "guard");
+      const anyRespawn = ents.some(e => e.dead && e.kind === "champ" && e.respawnAt && P[e.pid] && P[e.pid].alive);
+      const anyWaves = order.some(pid => P[pid].alive && ((P[pid].waves && P[pid].waves.some(w => !w.done)) || (P[pid].mercLater && P[pid].mercLater.length)));
+      if (!anyMobile && !anyRespawn && !anyWaves && !pending.length) { over = true; log("No armies remain. The strongest castle claims the banner.", "big"); }
+    }
     if (opts.duel) { const sides = order.filter(pid => ents.some(e => !e.dead && e.pid === pid && e.kind !== "castle" && e.kind !== "totem")); if (sides.length <= 1 || t >= 90) { over = true; opts.duel.winner = sides.length === 1 ? sides[0] : null; opts.duel.t = t; opts.duel.hp = P[mePid].champ ? Math.max(0, P[mePid].champ.hp) / P[mePid].champ.maxhp : 0; } }
   }
   // ----- results -----

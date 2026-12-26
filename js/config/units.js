@@ -1,16 +1,16 @@
 // Soldiers and traps: shop data, battle stats, body sizes
 
 const UNITS = {
-  footman: { name: "Footman", cost: 120, hp: 380, atk: 13, note: "Tough blocker. Slows whatever it fights, and is hard to push past." },
-  bowman:  { name: "Bowman",  cost: 150, hp: 150,  atk: 16, note: "Ranged hero-hunter: +30% damage to heroes." },
-  knight:  { name: "Knight",  cost: 340, hp: 420, atk: 30, note: "Heavy armour. Slow." },
-  healer:  { name: "Cleric",  cost: 180, hp: 200,  atk: 0,   note: "Heals nearby units." },
-  raider:  { name: "Raider",  cost: 190, hp: 230, atk: 30, note: "Fast. Hits castles hard." },
-  mage:    { name: "Battle Mage", cost: 240, hp: 170, atk: 27, note: "Casts from a distance. Each bolt also splashes half its damage on enemies next to the target." },
-  sniper:  { name: "Dwarven Sniper", cost: 300, hp: 170, atk: 48, note: "Slow, deadly shots from very far away. Great against light targets and heroes, poor against heavy armour." },
+  footman: { name: "Footman", cost: 120, hp: 380, atk: 15, note: "Tough blocker. Slows whatever it fights, and is hard to push past." },
+  bowman:  { name: "Bowman",  cost: 150, hp: 260, atk: 22, note: "Ranged hero-hunter: +30% damage to heroes." },
+  knight:  { name: "Knight",  cost: 340, hp: 840, atk: 60, note: "Heavy armour. Slow." },
+  healer:  { name: "Cleric",  cost: 180, hp: 280, atk: 0,  note: "Heals nearby units." },
+  raider:  { name: "Raider",  cost: 220, hp: 520, atk: 35, note: "Fast. Hits castles hard." },
+  mage:    { name: "Battle Mage", cost: 240, hp: 380, atk: 27, note: "Casts from a distance. Each bolt also splashes half its damage on enemies next to the target." },
+  sniper:  { name: "Dwarven Sniper", cost: 300, hp: 460, atk: 48, note: "Slow, deadly shots from very far away. Great against light targets and heroes, poor against heavy armour." },
   ram:     { name: "Battering Ram", cost: 360, hp: 1500, atk: 125, note: "Pushes slowly at castles and ignores soldiers. Hits castles hard, taking about 5 seconds to bring down a tier 1 castle, then moves on to the next one. Very tough.", engine: true },
-  cart:    { name: "Powder Cart", cost: 340, hp: 1500, atk: 0, note: "Rolls very slowly at a castle and blows up, enough to flatten a tier 1 castle. The blast hurts every soldier nearby, friend or foe, and also goes off if the cart is destroyed.", engine: true },
-  tower:   { name: "Archer Tower Lv1", cost: 150, hp: 540, atk: 30, note: "Stationary defender (max 2). Upgrades to Lv2, then Lv3: Archer, Fire, Bomb, Magic, or Sniper.", tower: true, noUpgrade: true },
+  cart:    { name: "Powder Cart", cost: 340, hp: 1300, atk: 0, note: "Rolls very slowly at a castle and blows up, enough to flatten a tier 1 castle. The blast hurts every soldier nearby, friend or foe, and also goes off if the cart is destroyed.", engine: true },
+  tower:   { name: "Archer Tower Lv1", cost: 180, hp: 540, atk: 30, note: "Stationary defender (max 2). Upgrades to Lv2, then Lv3: Archer, Fire, Bomb, Magic, or Sniper.", tower: true, noUpgrade: true },
   catapult: { name: "Catapult", cost: 360, hp: 900, atk: 110, note: "Very slow. Sets up two tiles from a castle, then hurls boulders at it. Hits castles hard from a distance, but cannot fight soldiers, so guard it.", engine: true },
 };
 const UNIT_TIER = { tower: 1, footman: 1, bowman: 1, knight: 3, raider: 2, healer: 2, mage: 2, sniper: 3, ram: 3, cart: 3, catapult: 3 }; // castle tier that unlocks each soldier
@@ -66,25 +66,25 @@ const unitUpStars = n => (n === 2 ? " ★★" : n === 1 ? " ★" : "");
 // Traps are permanent from TRAPS_V2_FROM: you buy one once, it stays where you put it and fires once in every battle. At most TRAP_CAP per lord.
 // Plans fought from that day are stamped trapV2 and use the stronger damage; older battles replay with the old numbers.
 let TRAPS_V2_FROM = "2026-11-17"; const trapsV2For = d => String(d) >= TRAPS_V2_FROM;
-const TRAP_CAP = 4, TOWER_CAP = 2, TRAP_DMG = { spike: 150, blade: 90, bomb: 100 }, TRAP_DMG_V1 = { spike: 90, blade: 60 };
-let BOMB_R = 1.6, SAND_SECS = 6; // the bomb hits everything this close to whoever sets it off; the sand pit holds a siege engine this long
+const TRAP_CAP = 4, TOWER_CAP = 2, TRAP_DMG = { spike: 350, blade: 260, bomb: 240 }, TRAP_DMG_V1 = { spike: 90, blade: 60 };
+let BOMB_R = 1.8, SAND_SECS = 8, SNARE_R = 1.5, SNARE_SECS = 3; // bomb splash radius; sand pit hold; snare hero-only trigger/AoE & hold
 const TRAPS = {
-  spike: { name: "Spike Pit",  cost: 60, note: `Deals ${TRAP_DMG.spike} damage, ignoring armour, to the first enemy to step in. Fires once each battle.` },
-  snare: { name: "Snare",      cost: 40, note: "Holds the first enemy to step in for 3 seconds. No damage. Sets itself again each battle." },
-  blade: { name: "Blade Trap",  cost: 90, note: `Fires a volley of blades across the lane at anyone who steps on it, dealing ${TRAP_DMG.blade} damage, ignoring armour, to each enemy in it. Fires once each battle.` },
-  bomb:  { name: "Bomb Trap",  cost: 110, note: `Explodes when an enemy steps on it, dealing ${TRAP_DMG.bomb} damage, ignoring armour, to every enemy within ${BOMB_R} tiles. Best against clumps. Fires once each battle.` },
+  spike: { name: "Spike Pit",  cost: 90, note: `Deals ${TRAP_DMG.spike} damage, ignoring armour, to the first enemy to step in. Fires once each battle.` },
+  snare: { name: "Snare",      cost: 70, note: `Triggers on enemy heroes within ${SNARE_R} tiles, rooting enemy heroes in the area for ${SNARE_SECS} seconds. No damage. Sets itself again each battle.` },
+  blade: { name: "Blade Trap",  cost: 120, note: `Fires a volley of blades across the lane at anyone who steps on it, dealing ${TRAP_DMG.blade} damage, ignoring armour, to each enemy in it. Fires once each battle.` },
+  bomb:  { name: "Bomb Trap",  cost: 130, note: `Explodes when an enemy steps on it, dealing ${TRAP_DMG.bomb} damage, ignoring armour, to every enemy within ${BOMB_R} tiles. Best against clumps. Fires once each battle.` },
   sand:  { name: "Sand Pit",   cost: 80, note: `Only siege engines sink into it: a ram, catapult or powder cart is stuck for ${SAND_SECS} seconds. Soldiers walk over it. Sets itself again each battle.` },
-  tower: { name: "Archer Tower Lv1", cost: 150, note: "Stationary defender (max 2). Upgrades to Lv2, then specialize at Lv3 into Archer, Fire, Bomb, Magic, or Sniper." },
+  tower: { name: "Archer Tower Lv1", cost: 180, note: "Stationary defender (max 2). Upgrades to Lv2, then specialize at Lv3 into Archer, Fire, Bomb, Magic, or Sniper." },
 };
 
 const UNIT_SIM = {
   footman: { range: 1.1, as: 1.0, spd: 1.4, armor: .25 },
-  bowman:  { range: 1.8, as: 1.1, spd: 1.4, armor: 0, shot: "#f1e6c0" },
+  bowman:  { range: 2.5, as: 1.1, spd: 1.4, armor: 0, shot: "#f1e6c0" },
   knight:  { range: 1.1, as: 1.2, spd: 1.05, armor: .25 },
-  healer:  { range: 1.6, as: 1.2, spd: 1.3, armor: .05, heal: 30, shot: "#9cf09c" },
+  healer:  { range: 2.5, as: 1.2, spd: 1.3, armor: .05, heal: 30, shot: "#9cf09c" },
   raider:  { range: 1.1, as: .9, spd: 2.2, armor: .05 },
-  mage:    { range: 1.8, as: 1.7, spd: 1.3, armor: 0, shot: "#9fd8ff", splash: .5 },
-  sniper:  { range: 2.0, as: 2.4, spd: 1.0, armor: .1, shot: "#ffd27a" },
+  mage:    { range: 2.5, as: 1.3, spd: 1.3, armor: 0, shot: "#9fd8ff", splash: .5 },
+  sniper:  { range: 4.0, as: 1.5, spd: 1.0, armor: .1, shot: "#ffd27a" },
   ram:     { range: 1.1, as: 1.25, spd: .8, armor: .1 },
   cart:    { range: 1.0, as: 1, spd: .45, armor: 0 },
   tower:   { range: 3.5, as: 1.3, spd: 0, armor: .25, shot: "#c8d8ff" },

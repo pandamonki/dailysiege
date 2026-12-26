@@ -160,8 +160,7 @@ engine the server used, so later balance changes need no date gates.
 
 - **Army → Recruit** buys permanent soldiers for the war. The field and reserve share six places. Reserve soldiers
   sit out until placed. Once those places fill, recruits go to the first unlocked wave with room.
-- **Army → Deploy** is where you buy waves. Base → Castle and a full Recruit page link there. Review and confirm
-  each unlock in order for 60, 100 and 150 gold. Each adds three purchased places and a free Footman.
+- **Reinforcement waves unlock free with Castle Tier:** Castle (T1) opens Wave 1, Fortress (T2) opens Wave 2, and Citadel (T3) opens Wave 3 — no separate gold purchase is required. **Army → Deploy** manages wave timing and soldier assignments.
   Even an empty unlocked wave sends its Footman. Locked waves never deploy.
 - Human and bot armies receive exactly one free Footman per unlocked wave. Bots put purchased defences on other legal tiles
   if their preferred tiles are taken.
@@ -306,7 +305,7 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
 ### Other item effects
 
 - **Block** values after the 15% item bonus are 2.415 for Iron Buckler, 4.025 for Shiva's Guard, 4.83 for Ring of Protection
-  and 9.66 for Vanguard. These apply to weapon hits only.
+  and 9.66 for Vanguard (ranged heroes receive 70% of flat damage block). These apply to weapon hits only. Monkey King Bar (`mkb`) grants flat attack and **True Strike** (normal attacks cannot be dodged or missed). Combined item + skill dodge is capped at 40% (excluding Blade Fury) and combined damage reduction is capped at 75% (excluding Anti-Magic Shell immunity).
 - **Orbs** work together when a hit leaves the target alive. Further hits refresh Orb of Poison's 3-second duration.
   Its base rate of 7 damage per second gives 0.7 per tick. The minimum raises that to at least 1 damage every 0.1s before shields.
   Orb of Corruption makes the target take 15% more damage for 3s starting after the triggering hit.
@@ -334,7 +333,7 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
   Moving or selling one leaves the other in place. To move a ground trap for free during planning, select it,
   tap **Move** and choose a glowing tile. Walls and towers need their own tile.
   Tap the shared tile to select the unit, then tap **Trap** to manage the trap underneath it.
-  Available traps are Spike Pit, Snare, Blade Trap, Bomb Trap and Sand Pit (siege engines only).
+  Available traps are Spike Pit, Snare (hero-only trigger and 1.5-tile AoE root for 3s), Blade Trap, Bomb Trap and Sand Pit (siege engines only).
 - **Walls**, up to 5: tap Walls in Defences, then tap tile after tile on the map, paying 35 gold each. Orthogonally or
   diagonally adjacent walls auto-connect, seal their shared corners against movement, and draw as one continuous wall.
   Each wall occupies one tile. Diagonal palisades are rows of stakes. Timber and stone walls have wider spans.
@@ -428,8 +427,8 @@ Practice and real wars use these rules from the 26 Nov battle (`ZONE_V1_FROM` in
   - **Hold the Hill** contests the centre until 3:00, then marches on the target.
   These plans grant no damage bonus against other plans.
 - **Surround slow (pinning):** when 2 hostile melee fighters engage the same target in melee range, the target is slowed by 30%; when 3 or more engage it, the slow increases to 50% (shown as a dashed orange ring and "Pinned!" callout; it never roots or stuns).
-- **Army temper** (whole army, hero included): Reckless (+15% damage dealt and taken, neither the army nor the hero retreats),
-  Steady (falls back when 3 enemies reach the castle) or Wary (10% less damage, 20% less taken, falls back when 2 enemies reach the
+- **Army temper** (whole army, hero included — pure strategy, no damage % modifiers): Reckless (all-out push, neither the army nor the hero retreats),
+  Steady (falls back when 3 enemies reach the castle) or Wary (cautious engagement, falls back when 2 enemies reach the
   castle, cautious hero).
 - **Waves have no zone choice:** every wave joins the Front and follows the army's targets, Front plan and combat priorities once it
   has cleared the castle area.

@@ -100,6 +100,7 @@ async function afterItemBattle({ late = false, items = ["boots", "jerkin"] } = {
     g.run(readFileSync(new URL("../js/" + file + ".js", import.meta.url), "utf8"));
   }
   LIVE.players.B = { fromWeek: first, state: { cls: "rogue" }, plans: {} };
+  g.context.S.gold = Math.max(g.context.S.gold, 3500);
   const before = g.context.S.gold;
   items.forEach(g.get("A.ibuy"));
   const spent = before - g.context.S.gold;

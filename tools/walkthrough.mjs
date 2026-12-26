@@ -308,7 +308,7 @@ for (const name of engines) {
         S.captain = unit.id;
         psel = { t: "unit", id: unit.id };
         const base = String(unitStats(unit).atk);
-        for (const [item, bonus] of [["whetstone", "+7"], ["gauntlets", "+14"], ["daedalus", "+14"]]) {
+        for (const [item, bonus] of [["whetstone", "+7"], ["gauntlets", "+14"], ["daedalus", "+46"]]) {
           S.captainItem = item;
           renderPlanDock();
           const stats = document.querySelector("#pdock .pd-stats");
@@ -321,21 +321,20 @@ for (const name of engines) {
   await step("the shop explains attack bonuses, lifesteal and which crit item wins", async () => {
     await closeAll();
     await tap("#shopbtn");
-    for (const [item, rule] of [
-      ["whetstone", /\+7 attack/], ["gauntlets", /\+14 attack/],
-      ["fang", /13\.8%.*health.*spells and poison/i], ["crystalys", /Daedalus overrides Crystalys/i],
-      ["daedalus", /\+14 attack.*25%.*2\.4×.*overrides Crystalys/i],
+    for (const [item, rule, tier] of [
+      ["whetstone", /\+7 attack/, 1], ["gauntlets", /\+14 attack/, 1],
+      ["fang", /13\.8%.*health.*spells and poison/i, 2], ["crystalys", /Daedalus overrides Crystalys/i, 2],
+      ["daedalus", /\+46 attack.*25%.*2\.2×.*overrides Crystalys/i, 4],
     ]) {
+      await tap(`#sheet [data-act="itier"][data-v="${tier}"]`);
       const card = `#sheet .shopg [data-act="ish"][data-v="${item}"]`;
-      const next = '#sheet [aria-label="More items"]:enabled';
-      while (!(await page.locator(card).count()) && await page.locator(next).count()) await tap(next);
       await tap(card);
       if (!rule.test(await page.locator("#sheet .udet p").innerText())) throw new Error(`missing interaction for ${item}`);
     }
     await closeAll();
   });
   await step("buy and place a trap", async () => { await tap('#cmdbar [data-v="keep"]'); await tap('#sheet .tabs button:has-text("Defences")'); await tap('#sheet [data-act="dsel"][data-v="spike"]'); await tap('#sheet [data-act="trap"][data-v="spike"]');
-    const [r, q] = (await freeTiles())[0]; await tapTile(r, q); if (!(await js(() => S.traps.some(t => t.type === "spike" && placedAt(t.id))))) throw new Error("the trap is not on the map"); });
+    const [r, q] = (await freeTiles())[0]; await tapTile(r, q); if (!(await js(() => S.traps.some(t => t.type === "spike" && placedAt(t.id))))) throw new Error("the trap is not on the map"); await closeAll(); });
   await step("a soldier can stand on a trap and the trap can move under the hero independently", async () => {
     const before = await js(() => JSON.stringify(S));
     try {
@@ -373,34 +372,20 @@ for (const name of engines) {
   await step("the Defences tab shows traps, towers and walls out of their limits", async () => { await closeAll(); await tap('#cmdbar [data-v="keep"]'); await tap('#sheet .tabs button:has-text("Defences")');
     const want = await js(() => [`${trapCount(false)}/${TRAP_CAP}`, `${trapCount(true)}/${TOWER_CAP}`, `${S.walls.length}/${wallLimit(ctNow())}`]);
     const got = await page.locator("#sheet .dcaps .dcap b").allInnerTexts(); if (got.join() !== want.join()) throw new Error(`limits show ${got.join(" ")}, expected ${want.join(" ")}`); await closeAll(); });
-  await step("the Deploy tab owns wave purchases and timing, including a return to the selected recruit", async () => {
+  await step("the Deploy tab unlocks waves free with castle tiers and owns wave timing", async () => {
     await closeAll();
     const before = await js(() => {
       const state = JSON.stringify(S);
       const owned = Array.from({ length: FIELD_MAX }, (_, i) => ({ id: "field" + i, type: "footman", hp: 1 }));
-      S = { ...S, gold: 1000, locked: false, owned, place: defaultPlace(owned.map(u => u.id)), uorders: {}, garrison: [], wavesOpen: 0 };
-      ensureGarrison(); sheet = { type: "castle", grp: "army", tab: "recruit" }; render(false);
+      S = { ...S, gold: 1000, castle: 1, locked: false, owned, place: defaultPlace(owned.map(u => u.id)), uorders: {}, garrison: [], wavesOpen: 1 };
+      ensureGarrison(); sheet = { type: "castle", grp: "army", tab: "deployment" }; render(false);
       return state;
     });
     try {
-      await tap('#sheet [data-act="upick"][data-v="bowman"]');
-      if (await page.locator('#sheet [data-act="waveshow"]').innerText() !== "Deploy" || !(await page.locator("#sheet #offer-waveshow").innerText()).includes("60g")) throw new Error("missing wave price beside Deploy");
-      await tap('#sheet [data-act="waveshow"]');
-      if (await page.locator('#sheet [data-act="wrush"], #sheet [data-act="wtime"]').count()) throw new Error("locked waves have settings");
-      await checkDecision("wcancel", "wunlock");
-      await tap('#sheet [data-act="wcancel"]');
-      if (await js(() => sheet.pick !== "bowman" || sheet.tab !== "recruit" || S.gold !== 1000)) throw new Error("cancel changed the purchase");
-      await tap('#sheet [data-act="waveshow"]');
-      await tap('#sheet [data-act="wunlock"]');
-      if (await js(() => sheet.pick !== "bowman" || sheet.tab !== "recruit" || S.gold !== 940)) throw new Error("lost the recruit choice");
-      await tap('#sheet [data-act="ctab"][data-v="deployment"]');
-      await checkWaxButtons("#sheet .dp-wave-head, #sheet .dp-locked.next");
       if (!/0\/3.*free Footman/.test(await page.locator("#sheet .dp-wave-info").innerText())) throw new Error("empty wave lost its free Footman");
-      for (const wave of [1, 2]) {
-        await tap(`#sheet [data-act="wreview"][data-k="${wave}"]`);
-        await tap('#sheet [data-act="wunlock"]');
-      }
-      if (await js(() => S.gold !== 690 || wavesOpen() !== 3)) throw new Error("incorrect wave prices");
+      if (!(await page.locator("#sheet .dp-locked").first().innerText()).includes("Fortress")) throw new Error("locked wave should reference Fortress");
+      await js(() => { S.castle = 3; ensureGarrison(); render(false); });
+      if (await js(() => wavesOpen() !== 3)) throw new Error("Citadel should unlock all 3 waves free");
       const slots = await page.locator("#sheet .dp-wave-head").allTextContents();
       if (slots.join("|") !== "Wave 1|Wave 2|Wave 3") throw new Error("wave controls include live details");
       const times = await page.locator("#sheet .dp-wave-info small").allInnerTexts();
@@ -497,7 +482,7 @@ for (const name of engines) {
     await closeAll(); });
   await step("buy, place and inspect a tower", async () => { await tap('#cmdbar [data-v="keep"]'); await tap('#sheet .tabs button:has-text("Defences")'); await tap('#sheet [data-act="dsel"][data-v="tw1"]'); await tap('#sheet [data-act="trap"][data-v="tower"]');
     const [r, q] = (await freeTiles())[2]; await tapTile(r, q); if (!(await js(() => S.traps.some(t => t.type === "tower" && placedAt(t.id))))) throw new Error("the tower is not on the map");
-    await tapTile(r, q); await page.waitForTimeout(150); if (!(await js(() => /Upgrade/.test(document.getElementById("pdock").innerText)))) throw new Error("the tower's strip has no Upgrade button"); });
+    await closeAll(); await tapTile(r, q); await page.waitForTimeout(150); if (!(await js(() => /Upgrade/.test(document.getElementById("pdock").innerText)))) throw new Error("the tower's strip has no Upgrade button"); });
   await step("the map strip: hero has Stats, the castle has Upgrade and no second-tap menu, a wall has no Turn", async () => { await closeAll();
     await js(() => { psel = { t: "champ" }; render(); }); if (!(await page.locator('#pdock [data-act="openhero"][data-v="stats"]').count())) throw new Error("no Stats button for the hero");
     await tap('#pdock [data-act="openhero"][data-v="stats"]'); if (!(await js(() => sheet && sheet.tab === "stats"))) throw new Error("Stats did not open the hero's stats"); await closeAll();
@@ -566,14 +551,14 @@ for (const name of engines) {
     const ok = await js(() => {
       const keep = S;
       try {
-        S = newPlayerState(); S.ob = 0; S.gold = 1400; S.castle = 3;
+        S = newPlayerState(); S.ob = 0; S.gold = 3200; S.castle = 3;
         S.items = ["buckler", "whetstone", "herbs", "salve", "gauntlets"];
         ensureDip(); ensureDaySnap(true); spinCheck(); A.spinopen();
         const gift = S.spin.offer[0];
         A.ibuy("rapier"); A.spinpick(gift);
         const quoted = spinSheet().includes("+" + itemRefund("rapier") + "g");
         A.spinrep("rapier"); A.resetplan(); A.resetplan();
-        return quoted && S.gold === 1400 && S.items.length === 6 && S.items.includes(gift) && !S.items.includes("rapier");
+        return quoted && S.gold === 3200 && S.items.length === 6 && S.items.includes(gift) && !S.items.includes("rapier");
       } finally { S = keep; sheet = null; render(); }
     });
     if (!ok) throw new Error("the gift, quote or balance was wrong after reset");
@@ -825,6 +810,7 @@ for (const name of engines) {
     const free = await freeTiles(), n0 = await js(() => S.walls.length), pair = free.find(([r, q]) => free.some(([a, b]) => a === r && b === q + 1) && free.length);
     const ok = await js(([r, q]) => routeOpen(`${r},${q}`, null) && routeOpen(`${r},${q + 1}`, null), pair); if (!ok) throw new Error("no room for a wall pair");
     await tapTile(pair[0], pair[1]); await tapTile(pair[0], pair[1] + 1); await tap('#hint [data-act="wdone"]');
+    await closeAll();
     if ((await js(() => S.walls.length)) - n0 < 2) throw new Error("walls were not built"); });
   await step("placed walls and upgraded towers have no Move controls and reject relocation", async () => {
     const saved = await js(() => JSON.stringify(S));
@@ -874,7 +860,7 @@ for (const name of engines) {
       await tap('#sheet [data-act="wsell"]');
       await js(() => {
         const start = S.daySnap, id = start.walls.at(-1).id, other = start.walls.at(-2).id;
-        if (S.gold !== 17 || findWall(id) || placedAt(id) || !placedAt(other)) throw new Error("wrong wall or payout");
+        if (S.gold !== Math.floor(WALL_COST / 2) || findWall(id) || placedAt(id) || !placedAt(other)) throw new Error("wrong wall or payout");
         A.resetplanask(); A.resetplan();
         if (S.gold !== 0 || !placedAt(id) || !placedAt(other)) throw new Error("reset lost a wall or kept the payout");
         render();
@@ -882,7 +868,7 @@ for (const name of engines) {
       await tapTile(...tile);
       await tap('#pdock [data-act="psell"]');
       await tap('#pdock [data-act="wsell"]');
-      if (await js(() => S.gold !== 17)) throw new Error("map sale gave the wrong payout");
+      if (await js(() => S.gold !== Math.floor(WALL_COST / 2))) throw new Error("map sale gave the wrong payout");
     } finally {
       await js(state => { S = JSON.parse(state); psel = sel = sheet = PSELL = WALL_BUILD = null; render(); }, saved);
     }
@@ -1258,7 +1244,7 @@ for (const name of engines) {
       const tree = emptyTree(); tree.base = 1; tree.b2 = [4, 4, 0, 2, 0, 1];
       const plans = [side("a", "shaman", tree, 7, [9, 10, 11], "footman", 8),
         side("b", "mage", emptyTree(), 13, [7, 8, 9, 11, 12, 13], "bowman", 12)];
-      const res = runBattle(plans, 9, { duel: {}, N: 21, heroV3: true, ultV2: true, balV2: true, balV3: true, balV4: true, dayNo: 4 });
+      const res = runBattle(plans, 13, { duel: {}, N: 21, heroV3: true, ultV2: true, balV2: true, balV3: true, balV4: true, dayNo: 4 });
       res.names = { a: "You", b: "Rival" }; res.me = "a";
       replay = { res, time: 0, playing: false, speed: 1, done: false, logN: -1, auto: false };
       mode = "replay"; sheet = sel = camTarget = null; render(); buildReplayUI();

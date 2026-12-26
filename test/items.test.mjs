@@ -33,7 +33,7 @@ test("the shop and replay explain crit priority, lifesteal and duplicate auras",
   const desc = sim.get("itemDesc");
   for (const day of [undefined, "2026-12-19"]) {
     assert.match(desc("crystalys", day), /25%.*1\.8×.*Daedalus overrides Crystalys/i);
-    assert.match(desc("daedalus", day), /\+14 attack.*25%.*2\.4×.*overrides Crystalys/i);
+    assert.match(desc("daedalus", day), /\+46 attack.*25%.*2\.2×.*overrides Crystalys/i);
     assert.match(desc("fang", day), /13\.8%.*health.*spells and poison/i);
     assert.doesNotMatch(desc("fang", day), /overkill|stack|Rogue|Spirit Leech/i);
     for (const aura of ["banner", "standard", "pipe", "mender"]) assert.match(desc(aura, day), /do not stack/);
@@ -54,8 +54,8 @@ test("the shop, planning and battle use the same whole attack bonuses", () => {
   const attack = items => itemDuel(items).meta.find(m => m.kind === "champ");
   const base = attack([]).atk0;
   for (const [items, bonus] of [
-    [["whetstone"], 7], [["gauntlets"], 14], [["daedalus"], 14],
-    [["whetstone", "gauntlets", "daedalus"], 35],
+    [["whetstone"], 7], [["gauntlets"], 14], [["daedalus"], 46],
+    [["whetstone", "gauntlets", "daedalus"], 67],
   ]) {
     const hero = attack(items);
     if (items.length === 1) assert.ok(sim.get("itemDesc")(items[0]).startsWith(`+${bonus} attack`), items[0]);
@@ -111,12 +111,12 @@ test("bigger fields are equal: every lord in a war has the same number of tiles 
 });
 
 // Aura items v2 (plans stamped auraV2): late-game prices, no aura above 30%, Mender's Charms do not stack
-test("auraV2: the Banner, Iron Standard and Pipe are late-game items (520-650g direct price)", () => {
+test("auraV2: the Banner, Iron Standard and Pipe are Tier 3 late-game items", () => {
   for (const k of ["banner", "standard", "pipe"]) {
     const c = sim.run(`itemCost(${JSON.stringify(k)})`), tier = sim.run(`ITEMS.${k}.tier`);
     assert.equal(tier, 3, `${k} tier`);
     assert.equal(c, sim.run(`ITEMS.${k}.cost`), `${k} uses direct cost`);
-    assert.ok(c >= 520 && c <= 650, `${k} costs ${c}`);
+    assert.ok(c >= 1100 && c <= 1350, `${k} costs ${c}`);
   }
 });
 test("auraV2: no aura item is stronger than 30%", () => {

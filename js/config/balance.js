@@ -9,9 +9,9 @@ const slotCost = n => SLOT_COSTS[Math.min(n, SLOT_COSTS.length - 1)];
 // day (the game's clock runs testSkew days ahead of the calendar; the normal schedule carries on from there). Off: the button is
 // hidden and the server refuses it.
 const TEST_MODE = false;
-const FESTIVE_HATS = true; // seasonal Christmas hats overlay on all hero sprites
-const FESTIVE_MAP = true;  // seasonal Christmas snowy map and festive trees visual
-const SANTA_BOSS = true;   // neutral Santa boss guarding the central hill
+const FESTIVE_HATS = false; // seasonal Christmas hats overlay on all hero sprites
+const FESTIVE_MAP = false;  // seasonal Christmas snowy map and festive trees visual
+const SANTA_BOSS = false;   // neutral Santa boss guarding the central hill
 const SANTA_EVENT_FROM = "2026-12-19"; // activates in the planning phase after the 18 Dec battle
 const currentEventDay = () => {
   try {
@@ -25,20 +25,20 @@ const santaNow = () => santaFor(currentEventDay());
 const festiveHatsNow = () => FESTIVE_HATS && (typeof anyEventFeatureActive === "function" ? anyEventFeatureActive("festiveHats", currentEventDay()) : santaNow());
 const DAY_MS = 864e5;
 let SUPPLY_V2_FROM = "2026-11-16"; const supplyV2For = d => String(d) >= SUPPLY_V2_FROM;
-const FIELD_MAX = 6, WAVE_UNLOCK_COSTS = [60, 100, 150];
+const FIELD_MAX = 6, WAVE_UNLOCK_COSTS = [0, 0, 0];
 let CAPTAIN_HP_MUL = 1.3, CAPTAIN_ATK_MUL = 1.3; // Captain slot: +30% HP and damage, plus 1 item slot
 
 // ---- castle tiers, walls, shop items, hero levelling, gold ----
 const CASTLE_TIERS = [
-  { name: "Castle", cost: 0, hp: 1, note: "Where every lord begins. Earns base pay of 280 gold after day 1, growing 40 a day." },
-  { name: "Fortress", cost: 100, hp: 1.15, note: "+15% castle health and +90 gold a day, so it pays for itself in just over a day. Opens tier 2 gear, Arrow Slits, Bastions and stronger timber walls." },
-  { name: "Citadel", cost: 200, hp: 1.3, note: "+30% castle health and +170 gold a day in all. Opens tier 3 gear, the Ballista and stone walls." },
+  { name: "Castle", cost: 0, hp: 1, note: "Where every lord begins. Earns base pay of 260 gold after day 1, growing 120 a day." },
+  { name: "Fortress", cost: 200, hp: 1.15, note: "+15% castle health, +100 gold a day, and unlocks Wave 2. Opens tier 2 gear, Arrow Slits, Bastions and stronger timber walls." },
+  { name: "Citadel", cost: 600, hp: 1.3, note: "+30% castle health, +200 gold a day, and unlocks Wave 3. Opens tier 3 gear, tier 3 units, the Ballista and stone walls." },
 ];
-const CASTLE_INCOME = [0, 90, 170]; // extra gold a day for each castle tier
+const CASTLE_INCOME = [0, 100, 200]; // extra gold a day for each castle tier
 const UPGRADE_NEEDS = { weapon: [1, 2, 3], armour: [1, 2, 3], charm: [1, 2, 3], walls: [1, 2], tower: [2, 3] }; // castle tier each upgrade tier needs
-const WALL_TIERS = [{ name: "Palisade", hp: 100 }, { name: "Timber Wall", hp: 170 }, { name: "Stone Wall", hp: 250 }]; // from the defences update (plans stamped trapV2); earlier battles replay with WALL_HP_V1
+const WALL_TIERS = [{ name: "Palisade", hp: 200 }, { name: "Timber Wall", hp: 350 }, { name: "Stone Wall", hp: 500 }]; // from the defences update (plans stamped trapV2); earlier battles replay with WALL_HP_V1
 const WALL_HP_V1 = [200, 340, 520];
-let WALL_COST = 35; const WALL_CAP = 6, WALL_CAP_V2 = 5, TRAP_CAP_V2 = 4, wallLimit = tier => (typeof mapV2Now === "function" && mapV2Now() ? WALL_CAP_V2 : WALL_CAP); // from MAP_V2_FROM: 5 walls and 4 traps a battle
+let WALL_COST = 50; const WALL_CAP = 6, WALL_CAP_V2 = 5, TRAP_CAP_V2 = 4, wallLimit = tier => (typeof mapV2Now === "function" && mapV2Now() ? WALL_CAP_V2 : WALL_CAP); // from MAP_V2_FROM: 5 walls and 4 traps a battle
 const trapLimit = () => (typeof mapV2Now === "function" && mapV2Now() ? TRAP_CAP_V2 : Infinity);
 function wallTiles(r, c, dir) { return [[r, c]]; } // one block; dir only sets which way the barrier runs
 
@@ -51,21 +51,27 @@ let HOLD_END = 180; // orders to hold the battleground last 3 minutes, then armi
 let CTR_BONUS = 1.25; // any hero standing on the battleground earns 25% more gold and XP, held or contested
 const CTR_R = 2.0; // the centre: bonus XP and gold for whoever holds it
 const GOLD_KILL = { unit: 3, militia: 2, summon: 1, guard: 3 };
-let UNIT_KILL_GOLD_PCT = .05; // unit kill gold: 5% of unit cost
-let CASTLE_KILL_GOLD = 125; // gold awarded for destroying an enemy castle
+let UNIT_KILL_GOLD_PCT = .1; // unit kill gold: 10% of unit cost
+let CASTLE_KILL_GOLD = 50, CASTLE_KILL_PER_LVL = 5; // castle kill gold: base + per victim hero level
+const castleKillGold = lvl => CASTLE_KILL_GOLD + CASTLE_KILL_PER_LVL * Math.max(1, lvl || 1);
 let SANTA_GOLD_BASE = 60, SANTA_GOLD_PER_DAY = 30; // Santa kill gold: base + per day
-let CATCHUP_GOLD_BASE = 175, CATCHUP_GOLD_EXTRA = 200; // catch-up bonus for bottom 30% lords
-let START_GOLD = 400; // day 1 starting gold
-let BASE_INCOME = 280, INCOME_RAMP = 40; // pay after battle 1, and how much it grows with each day of the week
+let CATCHUP_GOLD_BASE = 100, CATCHUP_GOLD_EXTRA = 200; // catch-up bonus for bottom 30% lords
+let START_GOLD = 360; // day 1 starting gold
+let BASE_INCOME = 260, INCOME_RAMP = 120; // pay after battle 1, and how much it grows with each day of the week
 const baseIncome = d => BASE_INCOME + INCOME_RAMP * (Math.max(1, d) - 1); // base pay earned after the battle of day d
 const startGold = dayNo => { let g = START_GOLD; for (let d = 1; d < dayNo; d++) g += baseIncome(d); return g; }; // what a lord who joins on day dayNo starts with
 const curDayNo = () => (typeof isLive === "function" && isLive()) ? liveClock().dayNo : DAY; // the day being planned
 function catchUpGold(n, idxFromBottom) { const k = Math.max(1, Math.round(n * .3)); return idxFromBottom < k ? Math.round(CATCHUP_GOLD_BASE + CATCHUP_GOLD_EXTRA * (1 - idxFromBottom / k)) : 0; }
 
-let HERO_KILL_BASE = 25, HERO_KILL_PER_LVL = 5; // base hero kill gold: 25 + 5 per hero level
-const BOUNTY = { base: 40, rank: [100, 60, 40], perLvl: 12 }; // top-3 leaderboard bounty (full amount for their keep; 1/3rd for their hero)
-const bountyGold = (rank, lvl) => rank && rank <= 3 ? BOUNTY.base + BOUNTY.rank[rank - 1] + BOUNTY.perLvl * (lvl || 1) : 0;
-const bountyHeroGold = (rank, lvl) => Math.round(bountyGold(rank, lvl) / 3);
+let HERO_KILL_BASE = 15, HERO_KILL_PER_LVL = 3; // base hero kill gold: 15 + 3 per hero level
+const BOUNTY = { base: 15, rank: [50, 25, 15], perLvl: 5, dayScale: .25 }; // top-3 leaderboard bounty; rank bonus scales by day (0.5x day 1 -> 2.0x day 7)
+const bountyDayMul = dayNo => .5 + (BOUNTY.dayScale || 0) * (Math.max(1, dayNo || 1) - 1);
+const bountyGold = (rank, lvl, dayNo) => {
+  if (!rank || rank > 3) return 0;
+  const d = dayNo != null ? dayNo : (typeof isLive === "function" && isLive() ? liveClock().dayNo : (typeof DAY === "number" ? DAY : 1));
+  return Math.round(BOUNTY.base + BOUNTY.rank[rank - 1] * bountyDayMul(d) + BOUNTY.perLvl * (lvl || 1));
+};
+const bountyHeroGold = (rank, lvl, dayNo) => Math.round(bountyGold(rank, lvl, dayNo) / 3);
 // damage types: every attack has a type, every body has an armour class
 const ATK_TYPES = {
   blade:     { name: "Blade",     note: "Swords and claws. Best against medium armour." },
@@ -80,9 +86,9 @@ const ARMOUR_TYPES = { light: "Light", medium: "Medium", heavy: "Heavy", fortifi
 const TYPE_TABLE = {
   blade:     { light: 1.15, medium: 1.25, heavy: .9,  fortified: .5,  hero: .9 },
   pierce:    { light: 1.5,  medium: .75,  heavy: .9,  fortified: .35, hero: .9 },
-  magic:     { light: 1.25, medium: 1,    heavy: 1.25, fortified: .35, hero: .9 },
-  precision: { light: 1.5,  medium: .75,  heavy: .5,  fortified: .45, hero: .9 },
-  siege:     { light: .9,   medium: .75,  heavy: 1,   fortified: 1.6, hero: .8 },
+  magic:     { light: 1,    medium: 1,    heavy: 1.25, fortified: .35, hero: .9 },
+  precision: { light: 1.5,  medium: 1.2,  heavy: 1,    fortified: .45, hero: .9 },
+  siege:     { light: .9,   medium: .75,  heavy: 1,    fortified: 1.5, hero: .8 },
   pure:      { light: 1,    medium: 1,    heavy: 1,   fortified: 1,   hero: 1 },
   hero:      { light: 1.45, medium: 1.45, heavy: 1.45, fortified: .85, hero: .85 },
 };
@@ -99,7 +105,7 @@ const FINISH_AT = .5, FINISH_BONUS = 1; // Rogue execute bonus removed
 // castles send out militia waves through the battle (keeps fights going after the armies trade)
 const MILITIA = { first: 35, every: 25, count: 2, hp: 150, atk: 11 };
 // global balance knobs: movement speed, time between attacks, ability cooldowns, castle health
-const BAL = { move: .60, swing: 1.15, cd: 1.1, castleHp: 600, castleAtk: 40, castleRange: 4.5, castleRangeBallista: 5.1 };
+const BAL = { move: .60, swing: 1.15, cd: 1.1, castleHp: 600, castleAtk: 30, castleRange: 3.5, castleRangeBallista: 4.5 };
 // Sudden death: at SD_AT (5:00) every surviving hero and soldier from a living castle is carried to the centre arena, a SD_COUNT second countdown runs, then it is a fight to the death capped at SD_LEN (2:00)
 let SD_AT = 300; const SD_COUNT = 5, SD_LEN = 120;
 let SUDDEN_V1_FROM = "2026-11-15"; const suddenV1For = d => String(d) >= SUDDEN_V1_FROM;

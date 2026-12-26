@@ -455,6 +455,27 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.52 · 4-Tier Item Shop, Combat & Visual Polish", date: "2026-12-27", size: "large",
+    sections: [["4-Tier Item Shop", [
+      "Restructured the Shop into four dedicated tabs (Tier 1 starters 120–380g, Tier 2 mid-game & orbs 500–750g, Tier 3 core & auras 850–1280g, Tier 4 apex endgame 1450–3000g), sorted cleanly by price with distinct tier borders.",
+      "Added 15 new items with matching Warcraft-style icons: Quicksilver Gloves, Sparkstone, Broadsword, Chain Hauberk, Zeal Bracers, Warblade, Cloak of Warding, Maelstrom, Monkey King Bar (True Strike), Stormcaller's Edge, Skullbasher, Titan's Heart, Mirror Shield, Aegis Cuirass, and Chrono Relic.",
+      "All 4 tiers remain price-gated only, and every new stat (passive attack speed, armour, magic resist, procs, barrier, and cooldown reduction) is editable in the Admin Balance Portal.",
+    ]], ["Combat & Rules", [
+      "Capped combined item + skill dodge at 40% (excluding Blade Fury) and combined damage reduction at 75% (excluding Anti-Magic Shell).",
+      "Flat damage block items (Vanguard, Buckler, Ring of Protection, Mirror Shield, Shiva) now apply at 70% effectiveness for ranged heroes.",
+      "Scaled back Rogue Riposte damage and cooldown, fixed Talent Tree tier 3 unlock requirements, and made Army Tempers pure strategy with no damage percentage modifiers.",
+    ]], ["Economy, Waves & Traps", [
+      "Reinforcement waves now unlock free with Castle Tier (T1 = Wave 1, T2 = Wave 2, T3 = Wave 3).",
+      "Leaderboard rank bounties now scale up across the 7-day war, and castle kill gold scales with the defeated lord's hero level.",
+      "Snare traps now trigger only on enemy heroes within 1.5 tiles, rooting heroes in the area for 3 seconds.",
+      "Battles now auto-tiebreak immediately when no mobile units, hero respawns, or reinforcement waves remain.",
+      "Units now route around open enemy walls and immediately attack sealed walls; bots now purchase across the full item shop.",
+    ]], ["Visuals & UX", [
+      "Returned to the regular map by default and cached live event settings to eliminate the winter map flash on open.",
+      "Added procedural non-sprite shots for Lv1 and Lv2 towers, a dedicated compact Fire Orb splash animation, and distinct target-hit effects for Frost, Poison, Corruption, and Fire orbs.",
+      "Reinstated Traitor Cam with a slow pan to the traitor on betrayal and a smooth return 2 seconds later.",
+      "Placing a trap, tower, or wall now returns you directly to the Base Defences tab.",
+    ]]] },
   { v: "v1.51 · Live battles", date: "2026-12-23", size: "large",
     sections: [["Watch together", [
       "At battle time the fight fills the screen. Join during a battle to choose Watch live, Watch replay, or Skip to scoreboard, and see how many lords are viewing.",
