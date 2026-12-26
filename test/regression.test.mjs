@@ -1545,3 +1545,121 @@ test("4-tier shop restructure: strict monotonic tier pricing, all icons exist, a
     assert.ok(fs.existsSync(path.join(ROOT, "items", k + ".webp")), `Missing icon file items/${k}.webp`);
   }
 });
+
+test("negative & positive regressions: ranged block 70%, MKB control, snare range, wall pathing, free waves, admin 4-tier validation, fireorb/tower VFX", () => {
+  const r = sim.run(`(() => {
+    const L = seatLayout(2, true), m = Math.floor(L.N / 2);
+    const mk = (pid, c, pieces, items = [], extra = {}) => ({
+      pid, name: pid, color: "#2f5fa8", cls: "warrior", castle: pid === "a" ? [1, 1] : [L.N - 2, L.N - 2], level: 5,
+      tree: emptyTree(), ranks: {}, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+      items, stance: "aggressive", noRetreat: true, prio: PRIORITIES.slice(), rules: [], pieces,
+      pacts: [], hostile: [], betray: {}, targets: [pid === "a" ? "b" : "a"], tmode: "list", heading: "near",
+      zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true, itemV6: true, trapV2: true, wallV2: true, ...extra,
+    });
+    const opts = { N: L.N, duel: {}, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true };
+
+    // 1. MKB negative control: WITHOUT MKB, high-evasion Rogue dodges attacks
+    const noMkb = runBattle([
+      mk("a", 1, [{ kind: "champ", r: m, c: m - 1 }], []),
+      mk("b", L.N - 2, [{ kind: "champ", r: m, c: m }], ["evasion"], { cls: "rogue", tree: { ...emptyTree(), base: 1, b3: [4, 2, 2, 0, 0, 0] } }),
+    ], 77, opts);
+    const noMkbDodged = noMkb.events.some(e => e.ty === "txt" && e.s === "Dodge");
+
+    // 2. Vanguard 70% ranged block vs 100% melee block (identical attacker hitting Archer vs Warrior with same armour override)
+    const blkCheck = cls => {
+      const res = runBattle([
+        mk("a", 1, [{ kind: "champ", r: m, c: m - 1 }], []),
+        mk("b", L.N - 2, [{ kind: "champ", r: m, c: m }], ["vanguard"], { cls }),
+      ], 33, opts);
+      const bId = res.meta.findIndex(x => x.pid === "b" && x.kind === "champ");
+      const h0 = res.frames[0].d[bId * 4 + 2];
+      const f1 = res.frames.find(f => f.d[bId * 4 + 2] < h0);
+      return f1 ? h0 - f1.d[bId * 4 + 2] : 0;
+    };
+    applyBalanceOverrides({ "CHAMP.warrior.armor": 0, "CHAMP.archer.armor": 0 });
+    const meleeDmgTaken = blkCheck("warrior"), rangedDmgTaken = blkCheck("archer");
+    applyBalanceOverrides(null);
+
+    // 3. Snare trap negative: Guard hero staying > 1.5 tiles away does NOT trigger snare
+    const snareFar = runBattle([
+      mk("a", 1, [{ kind: "champ", r: 1, c: 1, order: "guard" }], [], { targets: [] }),
+      mk("b", L.N - 2, [{ kind: "trap", type: "snare", r: 1, c: 4 }], [], { targets: [] }),
+    ], 55, { ...opts, duel: undefined });
+    const snareFarFired = snareFar.events.some(e => e.ty === "txt" && e.s === "Snared" && e.t < 2);
+
+    // 4. Fire Orb emits dedicated 'fireorb' event (never keep-bomb '#ff7a2a' aoe) & Lv1/Lv2 towers emit tarrow1/tarrow2
+    const fireOrbRes = runBattle([
+      mk("a", 1, [{ kind: "champ", r: m, c: m - 1 }], ["fireorb"]),
+      mk("b", L.N - 2, [{ kind: "unit", type: "footman", hp: 1, r: m, c: m }, { kind: "unit", type: "footman", hp: 1, r: m, c: m + 1 }]),
+    ], 12, opts);
+    const hasFireOrbEv = fireOrbRes.events.some(e => e.ty === "fireorb");
+    const hasGiantFireAoe = fireOrbRes.events.some(e => e.ty === "aoe" && e.c === "#ff7a2a" && e.r >= 1.5);
+
+    const twRes = runBattle([
+      mk("a", 1, [{ kind: "trap", type: "tower", tk: "tower", r: m, c: m - 2 }, { kind: "trap", type: "tower", tk: "tower2", r: m + 1, c: m - 2 }]),
+      mk("b", L.N - 2, [{ kind: "unit", type: "footman", hp: 1, r: m, c: m }]),
+    ], 12, opts);
+    const hasTarrow1 = twRes.events.some(e => e.ty === "shot" && e.sk === "tarrow1");
+    const hasTarrow2 = twRes.events.some(e => e.ty === "shot" && e.sk === "tarrow2");
+
+    // 5. Admin Balance Portal 4-tier validation (positive + negative)
+    const vPos = validateBalanceOverrides({
+      "ITEMS.heart.tier": 4,
+      "ITEMS.net.tier": 2.5,
+      "ITEM_AS.stormedge": 0.42,
+      "ITEM_ARMOR.cuirass": 0.22,
+      "ITEM_MRES.wardcloak": 0.28,
+      "TRAP.SNARE_R": 1.8,
+      "BOUNTY.dayScale": 0.3,
+      "ECON.CASTLE_KILL_PER_LVL": 8,
+    });
+    const vNeg = validateBalanceOverrides({
+      "ITEMS.heart.tier": 5,
+      "ITEMS.whetstone.tier": 0,
+      "ITEM_AS.stormedge": 2.5,
+      "ITEM_ARMOR.cuirass": -0.1,
+    });
+
+    return {
+      noMkbDodged, meleeDmgTaken, rangedDmgTaken, snareFarFired,
+      hasFireOrbEv, hasGiantFireAoe, hasTarrow1, hasTarrow2,
+      vPosErrs: vPos.errors.length, netRounded: vPos.clean["ITEMS.net.tier"],
+      vNegErrs: vNeg.errors.length,
+    };
+  })()`);
+  assert.equal(r.noMkbDodged, true, "Negative control: Rogue with evasion must still dodge when attacker lacks MKB");
+  assert.ok(r.rangedDmgTaken > r.meleeDmgTaken, `Ranged Vanguard holder (${r.rangedDmgTaken}) must take more damage than melee holder (${r.meleeDmgTaken}) due to 70% ranged block`);
+  assert.equal(r.snareFarFired, false, "Negative: Snare trap must not trigger on a hero > 1.5 tiles away");
+  assert.equal(r.hasFireOrbEv, true, "Fire Orb must emit dedicated 'fireorb' VFX event");
+  assert.equal(r.hasGiantFireAoe, false, "Fire Orb must never emit giant keep-bomb '#ff7a2a' aoe");
+  assert.equal(r.hasTarrow1 && r.hasTarrow2, true, "Lv1 and Lv2 towers must emit procedural tarrow1/tarrow2 shots");
+  assert.equal(r.vPosErrs, 0, "Admin Balance Portal must accept valid T4 and new item/economy fields");
+  assert.equal(r.netRounded, undefined, "ITEMS.net.tier=2.5 rounds to 3 which equals default tier 3 (stripped as clean)");
+  assert.equal(r.vNegErrs, 4, "Admin Balance Portal must reject tier 0/5 and out-of-range new stats");
+
+  // 6. Client UX: free castle-tier waves (positive + negative) & Base Defences auto-return
+  const h = loadClientHarness(["js/ui/sheets/today.js", "js/ui/sheets/council.js", "js/ui/sheets/castle.js", "js/ui/actions.js", "js/ui/sheets/garrison.js"]);
+  const ui = h.run(`(() => {
+    isLive = () => false; DAY = 1;
+    S = { gold: 2000, castle: 1, owned: [], place: {}, garrison: null, wavesOpen: 1, walls: [], traps: [], items: [], bids: {}, bets: {}, offers: {}, replies: {}, locked: false };
+    const t1Waves = wavesOpen(), t1Cost = waveUnlockCost();
+    const w2AtT1 = waveOpen(1);
+    A.castleup();
+    const t2Waves = wavesOpen(), w2AtT2 = waveOpen(1);
+    A.castleup();
+    const t3Waves = wavesOpen(), w3AtT3 = waveOpen(2);
+    // Wall-build done returns to Base Defences tab
+    WALL_BUILD = { dir: "h" }; sheet = null;
+    A.wdone();
+    const afterWallDone = sheet;
+    return { t1Waves, t1Cost, w2AtT1, t2Waves, w2AtT2, t3Waves, w3AtT3, afterWallDone };
+  })()`);
+  assert.equal(ui.t1Waves, 1, "Castle T1 unlocks Wave 1 free");
+  assert.equal(ui.t1Cost, null, "Waves have no separate gold unlock cost");
+  assert.equal(ui.w2AtT1, false, "Negative: Wave 2 is locked at Castle T1");
+  assert.equal(ui.t2Waves, 2, "Upgrading to Fortress unlocks Wave 2 free");
+  assert.equal(ui.w2AtT2, true, "Wave 2 is open at Fortress");
+  assert.equal(ui.t3Waves, 3, "Upgrading to Citadel unlocks Wave 3 free");
+  assert.equal(ui.w3AtT3, true, "Wave 3 is open at Citadel");
+  assert.deepEqual({ ...ui.afterWallDone }, { type: "castle", tab: "traps", grp: "base" }, "Finishing wall build returns to Base Defences tab");
+});
