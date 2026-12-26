@@ -349,19 +349,19 @@ function fightDay(W, dayKey, at, opts) {
   const units = {}; res.tel.ents.filter(e => e.kind === "unit" && e.ref).forEach(e => { (units[e.pid] = units[e.pid] || {})[e.ref] = e.survived ? 1 : 0; });
   const doc = { week, day: dayNo, at, duration: replayTotalDur(res), ultTimes: res.ultTimes, ...battleHighlights(res),
     results: res.results.map(({ name, color, cls, ...r }) => ({ ...r, fellAt: r.fellAt ?? null })), units, pairs: pairs.map(p => p.join("|")), pairsEnd: res.pairsEnd, transfers,
-    awards: res.awards, ...(res.santaKill ? { santaKill: res.santaKill } : {}), rapiers: res.rapiers, ...(res.ultCast && res.ultCast.length ? { ults: Object.fromEntries(res.ultCast.map(p => [p, 1])) } : {}), gain: Object.fromEntries(Object.entries(res.lvl).map(([k, v]) => [k, v.gain])), xp: Object.fromEntries(Object.entries(res.lvl).map(([k, v]) => [k, v.xp])), gold: Object.fromEntries(res.results.map(r => [r.pid, r.gold])), team: !!res.team };
+    awards: res.awards, ...(res.santaKill ? { santaKill: res.santaKill } : {}), rapiers: res.rapiers, ...(res.ultCast && res.ultCast.length ? { ults: Object.fromEntries(res.ultCast.map(p => [p, 1])) } : {}), gain: Object.fromEntries(Object.entries(res.lvl).map(([k, v]) => [k, v.gain])), xp: Object.fromEntries(Object.entries(res.lvl).map(([k, v]) => [k, v.xp])), gold: Object.fromEntries(res.results.map(r => [r.pid, r.gold])), goldBreak: res.goldBreak ? JSON.parse(JSON.stringify(res.goldBreak)) : {}, team: !!res.team };
   doc.feuds = Array.from(new Set((feuds || []).concat(res.feudsNew || []))); doc.mercs = mercs || {}; doc.trapsUsed = res.trapsUsed || []; doc.inputs = inputs; // the exact orders fought, so replaying never depends on orders that were edited or lost later
   doc.resultHash = battleHash(res); // a fingerprint of the outcome: every device that replays this battle must arrive at the same one
   if (contractsFor(dayKey)) { // contracts are paid on top of the battle's own result (after the fingerprint, which covers the fight alone)
     const cs = settleContracts(res, picks, offers, twist); doc.contracts = cs; doc.offers = offers; doc.foes = battleFoes(res); if (twist) doc.twist = twist;
-    Object.entries(cs).forEach(([pid, c]) => { const r = doc.results.find(x => x.pid === pid); if (r) { r.points += c.pts; if (c.pts) { r.contract = c.pts; if (r.pts) r.pts = { ...r.pts, contract: c.pts }; } } if (c.gold) doc.gold[pid] = (doc.gold[pid] || 0) + c.gold; });
+    Object.entries(cs).forEach(([pid, c]) => { const r = doc.results.find(x => x.pid === pid); if (r) { r.points += c.pts; if (c.pts) { r.contract = c.pts; if (r.pts) r.pts = { ...r.pts, contract: c.pts }; } } if (c.gold) { doc.gold[pid] = (doc.gold[pid] || 0) + c.gold; doc.goldBreak[pid] = { ...(doc.goldBreak[pid] || {}), contract: ((doc.goldBreak[pid] || {}).contract || 0) + c.gold }; } });
   }
   if (typeof settleBets === "function") { // tavern wagers settle on top of the battle result (after the fingerprint)
     const betsByPid = Object.fromEntries(plans.map(p => [p.pid, p.bets || {}]));
     const bs = settleBets(res, betsByPid, ranks, plans.map(p => p.pid), dayKey);
     if (bs.wagers.length) {
       doc.wagers = bs.wagers;
-      Object.entries(bs.delta).forEach(([pid, dg]) => { if (dg) doc.gold[pid] = (doc.gold[pid] || 0) + dg; });
+      Object.entries(bs.delta).forEach(([pid, dg]) => { if (dg) { doc.gold[pid] = (doc.gold[pid] || 0) + dg; doc.goldBreak[pid] = { ...(doc.goldBreak[pid] || {}), bets: ((doc.goldBreak[pid] || {}).bets || 0) + dg }; } });
     }
   }
   // Reports, rankings and replays all read the same settled figure.

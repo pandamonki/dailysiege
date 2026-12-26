@@ -66,12 +66,16 @@ function applySavedContracts(res, b) {
   res.wagers = b.wagers || [];
   res.contracts = b.contracts || {};
   res.offers = b.offers || null;
+  if (b.goldBreak) res.goldBreak = JSON.parse(JSON.stringify(b.goldBreak));
   res.results.forEach(r => {
     const c = res.contracts[r.pid];
     if (c && c.pts) {
       r.points += c.pts;
       r.contract = c.pts;
       if (r.pts) r.pts = { ...r.pts, contract: c.pts };
+    }
+    if (!b.goldBreak && c?.gold && res.goldBreak) {
+      res.goldBreak[r.pid] = { ...(res.goldBreak[r.pid] || {}), contract: ((res.goldBreak[r.pid] || {}).contract || 0) + c.gold };
     }
     r.gold = b.gold?.[r.pid] ?? (r.gold + (c?.gold || 0));
   });

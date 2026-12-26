@@ -147,7 +147,7 @@ const signedGold = g => (g >= 0 ? "+" : "") + g;
 let LASTP = null, reportBack = null;
 function reportData(id) {
   if (id === "practice") return LASTP;
-  const b = LIVE.battles && LIVE.battles[id]; return b ? { id, day: b.day, results: b.results || [], ultTimes: b.ultTimes, gain: b.gain || {}, xp: b.xp || {}, gold: b.gold || {}, team: !!b.team, week: b.week, rapiers: b.rapiers, santaKill: b.santaKill || null, awards: b.awards || null, wagers: b.wagers || null, plans: endOfDayBuilds(b) } : null;
+  const b = LIVE.battles && LIVE.battles[id]; return b ? { id, day: b.day, results: b.results || [], ultTimes: b.ultTimes, gain: b.gain || {}, xp: b.xp || {}, gold: b.gold || {}, goldBreak: b.goldBreak || null, team: !!b.team, week: b.week, rapiers: b.rapiers, santaKill: b.santaKill || null, awards: b.awards || null, wagers: b.wagers || null, plans: endOfDayBuilds(b) } : null;
 }
 function ultimateReplayButton(day, pid, time, name) {
   if (!Number.isFinite(time)) return "";
@@ -244,6 +244,26 @@ function ptsBreakHTML(r, cls = "pbreak") {
   if (!parts.length) return "";
   return `<div class="${cls}"><b>+${tot} pts:</b> ${parts.join(", ")}</div>`;
 }
+function goldParts(gb) {
+  if (!gb || typeof gb !== "object") return [];
+  const out = [], add = (k, lbl) => { const v = gb[k]; if (v) out.push(`${signedGold(v)} ${lbl}`); };
+  add("heroes", "heroes");
+  add("castles", "castles");
+  add("bounty", "bounties");
+  add("units", "units");
+  add("hill", "hill");
+  add("santa", "Santa");
+  add("contract", "contract");
+  add("betray", "betrayal");
+  add("bets", "bets");
+  return out;
+}
+function goldBreakHTML(gb, total, cls = "gbreak") {
+  const parts = goldParts(gb);
+  if (!parts.length) return "";
+  const tot = total != null ? total : Object.values(gb).reduce((a, b) => a + (b || 0), 0);
+  return `<div class="${cls}"><b>${signedGold(tot)}g:</b> ${parts.join(", ")}</div>`;
+}
 function boardHTML(d, sorted, me, nm) {
   const ord = n => n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"), num = v => v >= 1000 ? (v / 1000).toFixed(1) + "k" : String(v), has = sorted.some(r => r.dmg != null);
   const col = pid => isLive() ? teamColour(pid) : pid === "you" ? MY_COLOR : ((RIVALS.find(x => x.id === pid) || {}).color || "#b8322a");
@@ -251,7 +271,7 @@ function boardHTML(d, sorted, me, nm) {
   const card = r => { const medal = r.place <= 3 ? `<span class="rk-c r${r.place}">${ord(r.place)}${rankCrownSVG(r.place)}</span>` : ord(r.place), pl = d.plans && d.plans.find(p => p.pid === r.pid), kit = pl ? heroKit(pl) : [], ns = kit.filter(x => !x.item).length, ni = kit.length - ns;
     const chips = [r.deaths != null ? `⚔ Hero ${r.kills || 0}/${r.deaths}/${r.assists || 0}` : `⚔ Hero ${r.kills || 0}`, `☠ Units ${r.ukills || 0}`, `♜ ${r.castles || 0}`].concat(r.dmg != null ? [`💥 ${num(r.dmg)}`] : [], d.gain[r.pid] ? [`+${d.gain[r.pid]} lvl`] : [], d.gold[r.pid] != null ? [`<i class="coin"></i>${signedGold(d.gold[r.pid])}g`] : [], pl?.items.includes("rapier") ? ["Rapier"] : [], d.santaKill && d.santaKill.pid === r.pid ? ["Santa"] : []);
     const tag = d.plans ? "button" : "div";
-    return `<div class="rcard${open[r.pid] && kit.length ? " open" : ""}${r.pid === me ? " me" : ""}"><${tag}${d.plans ? ` data-act="rinsp" data-v="${r.pid}"` : ""} class="rrow hs${r.pid === me ? " me" : ""}${d.plans ? " tap" : ""}"><span class="rk">${medal}</span>${r.cls ? `<img class="rhero" alt="" src="${spriteURL("c-" + r.cls, col(r.pid))}">` : "<span></span>"}${crestMark(r.pid, col(r.pid), "bcrest", pl && pl.banner)}<span class="rn"><b>${esc(nm(r.pid))}${lordTagsHTML(r.pid)}</b></span><span class="pts">${r.points}<small>pts</small></span><span class="rc">${chips.map(c => `<em${c.includes('class="coin"') ? ' class="goldchip"' : ""}>${c}</em>`).join("")}</span>${ptsBreakHTML(r)}</${tag}>
+    return `<div class="rcard${open[r.pid] && kit.length ? " open" : ""}${r.pid === me ? " me" : ""}"><${tag}${d.plans ? ` data-act="rinsp" data-v="${r.pid}"` : ""} class="rrow hs${r.pid === me ? " me" : ""}${d.plans ? " tap" : ""}"><span class="rk">${medal}</span>${r.cls ? `<img class="rhero" alt="" src="${spriteURL("c-" + r.cls, col(r.pid))}">` : "<span></span>"}${crestMark(r.pid, col(r.pid), "bcrest", pl && pl.banner)}<span class="rn"><b>${esc(nm(r.pid))}${lordTagsHTML(r.pid)}</b></span><span class="pts">${r.points}<small>pts</small></span><span class="rc">${chips.map(c => `<em${c.includes('class="coin"') ? ' class="goldchip"' : ""}>${c}</em>`).join("")}</span>${ptsBreakHTML(r)}${goldBreakHTML(d.goldBreak && d.goldBreak[r.pid], d.gold && d.gold[r.pid])}</${tag}>
       ${kit.length ? `<button class="kitbtn${open[r.pid] ? " on" : ""}" data-act="rkit" data-v="${r.pid}" aria-expanded="${!!open[r.pid]}">${open[r.pid] ? "▴" : "▾"} Build</button>` : ""}
       ${open[r.pid] && kit.length ? `<div class="kitwrap">${reportUltimate(d, r.pid)}<small class="muted">${ns} skill${ns === 1 ? "" : "s"} · ${ni} item${ni === 1 ? "" : "s"}</small>${heroKitTiles(pl, r.pid)}</div>` : ""}</div>`; };
   return `<div class="sec tight">${d.plans ? `<div class="rtools"><button class="btn small" data-act="rkit" data-v="*">${all ? "Hide all builds" : "Show all builds"}</button></div>` : ""}${sorted.map(card).join("")}

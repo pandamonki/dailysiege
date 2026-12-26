@@ -351,3 +351,21 @@ test("balance portal covers castle/Santa/contract gold, item scale, and all T3b/
   assert.equal(sim.run(`SKILL_FX.meteorDmg`), 600);
   assert.equal(sim.run(`ITEM_X`), 1.15);
 });
+
+test("battle goldBreak sums exactly to each lord's battle gold across kills, bounties, hill, and Santa", async () => {
+  const { loadSim } = await import("../tools/load-sim.mjs");
+  const { GOLDEN_SCRIPTS } = await import("../tools/golden.mjs");
+  const sim = loadSim({ extraFiles: GOLDEN_SCRIPTS, strict: true });
+  const check = sim.run(`(() => {
+    const { res } = runGoldenCase(3, false);
+    const mismatches = [];
+    for (const r of res.results) {
+      const gb = (res.goldBreak && res.goldBreak[r.pid]) || {};
+      const sum = Object.values(gb).reduce((a, b) => a + b, 0);
+      if (sum !== r.gold) mismatches.push({ pid: r.pid, gold: r.gold, sum, gb });
+    }
+    return { n: res.results.length, mismatches, sample: res.goldBreak[res.results[0].pid] };
+  })()`);
+  assert.ok(check.n >= 2);
+  assert.deepEqual([...check.mismatches], []);
+});

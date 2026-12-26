@@ -376,7 +376,11 @@ function playPractice(inputs, saved) {
   applySavedContracts(res, { contracts, offers });
   const bs = settleBets(res, Object.fromEntries(plans.map(p => [p.pid, p.bets || {}])), opts.ranks, plans.map(p => p.pid), DAY);
   res.wagers = bs.wagers;
-  res.results.forEach(r => { r.gold += bs.delta[r.pid] || 0; });
+  res.results.forEach(r => {
+    const dg = bs.delta[r.pid] || 0;
+    r.gold += dg;
+    if (dg && res.goldBreak) res.goldBreak[r.pid] = { ...(res.goldBreak[r.pid] || {}), bets: ((res.goldBreak[r.pid] || {}).bets || 0) + dg };
+  });
   S.allyLog = (S.allyLog || []).filter(e => e.day < DAY).concat([{ day: DAY,
     start: [...new Set(inputs.plans.flatMap(p => (p.pacts || []).map(o => [p.pid, o].sort().join("|"))))],
     end: res.pairsEnd.slice(), feuds: (res.feudsNew || []).slice(),
@@ -385,7 +389,7 @@ function playPractice(inputs, saved) {
   const report = { id: "practice", day: DAY, results: res.results, inputs, contracts, offers, pairsEnd: res.pairsEnd, feudsNew: res.feudsNew,
     gain: Object.fromEntries(Object.entries(res.lvl).map(([k, v]) => [k, v.gain])),
     xp: Object.fromEntries(Object.entries(res.lvl).map(([k, v]) => [k, v.xp])),
-    gold: Object.fromEntries(res.results.map(r => [r.pid, r.gold])), team: !!res.team,
+    gold: Object.fromEntries(res.results.map(r => [r.pid, r.gold])), goldBreak: res.goldBreak || {}, team: !!res.team,
     names: Object.fromEntries(inputs.plans.map(p => [p.pid, p.name])), ults: res.ultCast, ultTimes: res.ultTimes, awards: res.awards,
     wagers: bs.wagers, trapsUsed: res.trapsUsed, blessed: !!inputs.plans[0].blessing, mercs, rapiers: res.rapiers,
     transfers: inputs.transfers, santaKill: res.santaKill || null,
