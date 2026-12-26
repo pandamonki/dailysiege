@@ -212,7 +212,7 @@ const ITEM_DESC_TUNE1 = {
 // What every item does under the current rules, built from the live numbers so edits in Admin show straight away
 function itemLiveDesc(k) {
   const ix = typeof ITEM_X === "number" ? ITEM_X : 1, F = ITEM_FX, r1 = v => +(+v).toFixed(1), r2 = v => +(+v).toFixed(2), pc = v => +(v * 100).toFixed(2) + "%";
-  const atkTxt = n => `+${scaledItemAttack(ITEM_ATK[n], ix)} attack at every level.`, blockTxt = n => `Blocks ${r1(ITEM_FLAT[n].block * ix)} damage from every normal hit you take (70% effectiveness for ranged heroes). Damage block items do not stack (highest applies).`;
+  const atkTxt = n => `+${scaledItemAttack(ITEM_ATK[n], ix)} attack.`, blockTxt = n => `Blocks ${r1(ITEM_FLAT[n].block * ix)} damage from every normal hit you take (70% effectiveness for ranged heroes). Damage block items do not stack (highest applies).`;
   const D = {
     whetstone: () => `${atkTxt("whetstone")} Stacks with other attack items and boosts attack-based skills.`,
     gauntlets: () => `${atkTxt("gauntlets")} Stacks with other attack items and boosts attack-based skills.`,
@@ -258,7 +258,7 @@ function itemLiveDesc(k) {
     talisman: () => `Stuns, roots, slows and silences on you last ${pc(1 - ITEM_V6.will)} shorter.`,
     antimagic: () => `On engaging a hero, reduces each hit from abilities, ultimates and magic attacks to 1 damage for ${ITEM_V6.shellDur}s, before shields.`,
     scroll: () => `When your castle is attacked or you drop below ${pc(ITEM_V6.runeLow)} health, away from home: a ${ITEM_V6.runeChannel}s channel, then you and every ally within ${F.runeR} tiles are teleported back to base. ${ITEM_V6.runeCd}s cooldown.`,
-    rapier: () => `+${ITEM_ATK.rapier} weapon damage before crits. Drops on death. Heroes without one seek it within ${RAPIER_SEEK_R} tiles. If all six slots are full, the cheapest item goes into the backpack until a slot opens. Unclaimed swords go to Santa or the centre.`,
+    rapier: () => `+${ITEM_ATK.rapier} attack before crits. Drops on death. Heroes without one seek it within ${RAPIER_SEEK_R} tiles. If all six slots are full, the cheapest item goes into the backpack until a slot opens. Unclaimed swords go to Santa or the centre.`,
   };
   return D[k] ? D[k]() : null;
 }
