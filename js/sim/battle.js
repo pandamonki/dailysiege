@@ -759,6 +759,17 @@ function runBattle(plans, seed, opts = {}) {
     near.forEach(o => {
       if (o.kind === "castle") { if (hostile(e.pid, o.pid)) { o.lastBy = e.pid; deal(e, o, cDmg, { aoe: 1, big: 1, atype: "siege" }); } }
       else if (o.kind !== "totem" && (!noFF || hostile(e.pid, o.pid))) deal(e, o, 300, { aoe: 1, big: 1, atype: "pure" }); });
+    let wallBroke = false;
+    for (const w of walls) {
+      if (w.hp <= 0 || !hostile(e.pid, w.pid)) continue;
+      const wx = w.x0 + .5, wy = w.y0 + .5;
+      if (hyp(wx - e.x, wy - e.y) <= rad) {
+        st(w.pid).wallHit += Math.min(cDmg, Math.max(0, w.hp));
+        w.hp -= cDmg;
+        if (w.hp <= 0) { w.hp = 0; wallBroke = true; aoe(wx, wy, .9, "#a08050", .6); }
+      }
+    }
+    if (wallBroke) nav.bump();
   }
   function santaDropItem(kPid, dNo) {
     const tier = dNo <= 2 ? 1 : dNo <= 5 ? 2 : 3;
@@ -1539,7 +1550,9 @@ function runBattle(plans, seed, opts = {}) {
         return; }
       if (e.ram) { if (d(e, e.tgt) <= 1.1) { e.atkT -= DT * (1 + fxv(e, "asbuf") + (P[e.pid].blessing === "fury" ? BLESS_FURY_AS : 0)); if (e.atkT <= 0) { e.atkT = e.as; atkEv(e, e.tgt, "m"); slash(e.tgt); deal(e, e.tgt, e.atk, { big: 1 }); } } else moveToward(e, e.tgt.x, e.tgt.y, .9, e.tgt); return; }
       if (e.fuseAt != null) { if (t >= e.fuseAt) { e.hp = 0; kill(e, null); } return; } // lit: it sits still and ticks down
-      if (d(e, e.tgt) <= 1.05) { e.fuseAt = +(t + 3).toFixed(2); ev({ ty: "fuse", x: e.x, y: e.y, r: 1.5, dur: 3, sc: .55, cart: 1 }); log(`${poss(e.pid)} powder cart is lit. Three seconds!`); } else moveToward(e, e.tgt.x, e.tgt.y, .9, e.tgt);
+      const cartWall = e.navPath && e.navPath.breachWall && e.navPath.breachWall.hp > 0 ? e.navPath.breachWall : null;
+      const onBreachWall = cartWall && hyp(e.x - (cartWall.x0 + .5), e.y - (cartWall.y0 + .5)) <= 1.25;
+      if (d(e, e.tgt) <= 1.05 || onBreachWall) { e.fuseAt = +(t + 3).toFixed(2); ev({ ty: "fuse", x: e.x, y: e.y, r: 1.5, dur: 3, sc: .55, cart: 1 }); log(`${poss(e.pid)} powder cart is lit. Three seconds!`); } else moveToward(e, e.tgt.x, e.tgt.y, .9, e.tgt);
       return;
     }
     // neutral mid-map boss (Santa on the Hill): guards the centre, attacks intruders, regenerates out of combat

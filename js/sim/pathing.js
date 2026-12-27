@@ -212,9 +212,11 @@ function createPathfinder({ NN, TG, treeHit, walls, getWallDiags, ents, P, baseO
   }
 
   // Compute integer A* breach cost for an enemy wall tile based on unit wall DPS & move speed.
-  // Returns -1 if unit cannot break walls (e.g. Powder Cart, Cleric, non-breaker siege engine).
+  // Returns -1 if unit cannot break walls (e.g. Cleric, non-breaker siege engine).
+  // Powder Carts route around gaps within ~10 extra tiles, otherwise detonate on the wall to blow it open.
   function enemyWallCost(e, w) {
-    if (e.cart || e.healer || !(e.atk > 0) || ((e.ram || e.cat) && !e.breaker)) return -1;
+    if (e.cart) return 100;
+    if (e.healer || !(e.atk > 0) || ((e.ram || e.cat) && !e.breaker)) return -1;
     const dps = wallDps(e, w);
     if (!(dps > 0)) return -1;
     const spd = Math.max(.4, e.spd || 1);
