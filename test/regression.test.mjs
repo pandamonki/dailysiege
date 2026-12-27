@@ -1709,3 +1709,49 @@ test("economy rebalance: BET_MAX caps stakes, underdog odds cap at 4.0x, and tow
   assert.equal(r.t2, r.exp2, "Lv2 towerSpent matches Lv1 + Lv2 upgrade");
   assert.equal(r.t3, r.exp3, "Lv3 towerSpent matches Lv1 + Lv2 + Lv3 upgrade");
 });
+
+test("negative regression: legacy non-trapV2 Bomb Trap deals finite damage and never causes NaN HP", () => {
+  const r = sim.run(`(() => {
+    const N = 22, m = 11;
+    const mk = (pid, c, extras = []) => ({
+      pid, name: pid, color: "#2f5fa8", cls: "warrior", castle: [m, c], level: 5,
+      tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+      items: [], stance: "aggressive", prio: PRIORITIES.slice(), rules: [], pacts: [], hostile: [], betray: {},
+      pieces: [{ kind: "champ", r: m, c: c < m ? c + 1 : c - 1 }, ...extras],
+      targets: [pid === "a" ? "b" : "a"], tmode: "list", heading: "near",
+      trapV2: false,
+    });
+    const plans = [mk("a", 5), mk("b", 16, [{ kind: "trap", type: "bomb", r: m, c: 12 }])];
+    const res = runBattle(plans, 77, { fast: false, N, dayNo: 2 });
+    const badHp = res.frames.some(f => Object.values(f.d || {}).some(v => typeof v === "number" && !Number.isFinite(v)));
+    const trapHit = res.events.some(e => e.ty === "aoe" && e.c === "#ff8a3a");
+    const aTaken = res.tel.ents.find(e => e.pid === "a" && e.kind === "champ")?.taken || 0;
+    return { v1Bomb: TRAP_DMG_V1.bomb, trapHit, badHp, aTaken };
+  })()`);
+  assert.ok(Number.isFinite(r.v1Bomb) && r.v1Bomb > 0, `TRAP_DMG_V1.bomb must be finite positive (got ${r.v1Bomb})`);
+  assert.equal(r.trapHit, true, "legacy Bomb Trap should trigger in battle");
+  assert.equal(r.badHp, false, "no entity should ever receive NaN/non-finite HP from a legacy Bomb Trap");
+  assert.ok(r.aTaken >= r.v1Bomb, `hero hit by legacy Bomb Trap should take at least ${r.v1Bomb} dmg (got ${r.aTaken})`);
+});
+
+test("negative regression: Tavern UI bstep and bsubmit enforce BET_MAX cap even with ample gold", () => {
+  const h = loadClientHarness(["js/ui/sheets/council.js", "js/ui/sheets/castle.js", "js/ui/sheets/camp.js", "js/ui/actions.js"]);
+  const out = h.run(`(() => {
+    globalThis.isLive = () => false;
+    globalThis.planDayKey = () => 1;
+    S = { gold: 2000, castle: 1, cls: "warrior", owned: [], slots: SLOT_START, traps: [], walls: [], place: {}, gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, unitUp: {}, items: [], offers: {}, replies: {}, bids: {}, bets: {}, diplo: {}, lists: { hostile: [], neutral: [] }, strategy: {}, locked: false };
+    sheet = { type: "camp", tab: "betting", bm: "winner", betStake: { winner: BET_MAX } };
+    A.bstep(1, "winner");
+    const afterStepOver = sheet.betStake.winner;
+    sheet.betStake.winner = 500;
+    A.bsubmit("p1", "winner");
+    const submittedWinner = S.bets.winner?.gold || 0;
+    sheet.betStake.firstout = 500;
+    A.bsubmit("you", "firstout");
+    const selfFirstout = S.bets.firstout || null;
+    return { afterStepOver, submittedWinner, selfFirstout, betMax: BET_MAX };
+  })()`);
+  assert.equal(out.afterStepOver, out.betMax, "bstep(+) must not raise stake above BET_MAX");
+  assert.equal(out.submittedWinner, out.betMax, "bsubmit must clamp oversized draft stake to BET_MAX");
+  assert.equal(out.selfFirstout, null, "bsubmit must reject firstout wager on yourself");
+});
