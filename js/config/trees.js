@@ -44,7 +44,7 @@ const TREES = {
     ] },
     { id: "tactician", name: "Tactician", role: "Siege commander", nodes: [
       TN("Marching Cadence", "passive", "warrior_a3", "Your soldiers move +{0}% faster until their first attack or first hit taken.", [[10, 17.5, 25]]),
-      TN("Command Banner", "trigger", "warrior_a3", "Plants a banner for 10s. Allies within 3.5 tiles of it deal +{0}% damage to the toughest enemy near the banner. Casts itself when an enemy is within 3 tiles.", [[15, 22.5, 31.25]], ["#e2a33c", "horn", "ring", 3.5], 16),
+      TN("Command Banner", "trigger", "warrior_a3", "Plants a banner for 10s, slamming nearby foes for 60 + attack x.6. Allies within 3.5 tiles of it deal +{0}% damage to the toughest enemy near the banner. Casts itself when an enemy is within 3 tiles.", [[15, 22.5, 31.25]], ["#e2a33c", "horn", "ring", 3.5], 16),
       TN("Inspiring Presence", "passive", "warrior_a3", "Your soldiers within 3 tiles of you deal +{0}% damage, and while 2+ own soldiers are within 3 tiles you take 12% less damage and attack 12% faster.", [[17.5, 30]]),
       TN("Sapper Coordination", "synergy", "warrior_a1", "Inside a Command Banner, units deal +{0}% damage to castles and walls.", [[18.75, 31.25]]),
       TN("Fear", "passive", "warrior_a3", "Planting a Command Banner stuns enemy soldiers within 2 tiles for 1s."),
@@ -199,10 +199,10 @@ Object.keys(TREE_V2).forEach(cls => TREES[cls].forEach(tr => tr.nodes.forEach(n 
 // Skill rebalance with balance v5 (plans stamped balV5, battles from BAL_V5_FROM): measured with 600 bot wars a round (win rate by main tree).
 // Berserker and the Sniper were ahead, Pyromancy, Arcane, Storm, Shadow, Venom and Tactician behind. Nodes not listed keep their TREE_V2 values.
 const TREE_V5 = {
-  warrior: { "Iron Clad": [[5, 10, 15, 20], [3.75, 7.5, 11.25, 15]], "Taunting Shout": [[6.25, 10, 13.75, 17.5]], "Cleave": [[15, 25, 35, 45]], "Executioner's Whirlwind": [[6.25, 11.25, 16.25, 21.25]], "Bloodthirst": [[3.75, 6.25]], "Blood Rage": [[5, 8.75]], "Marching Cadence": [[12.5, 21.25, 30, 38.75]], "Command Banner": [[8, 18, 26, 34]], "Inspiring Presence": [[15, 28]], "Sapper Coordination": [[20, 40]] },
-  archer: { "Eagle Eye": [[.25, .5, .75, 1], [4, 8, 11, 14]], "Headshot": [[75, 131.25, 187.5, 243.75]], "Spike Trap": [[68.75, 112.5, 156.25, 200], [1.875, 2.5, 3.125, 3.75]], "Entangling Wire": [[1.25, 1.875], [37.5, 62.5], [18, 30]] },
+  warrior: { "Iron Clad": [[5, 10, 15, 20], [3.75, 7.5, 11.25, 15]], "Taunting Shout": [[6.25, 10, 13.75, 17.5]], "Shield Bash": [[45, 90], [4, 6.5]], "Cleave": [[15, 25, 35, 45]], "Executioner's Whirlwind": [[12, 20, 28, 36]], "Bloodthirst": [[3.75, 6.25]], "Blood Rage": [[5, 8.75]], "Marching Cadence": [[12.5, 21.25, 30, 38.75]], "Command Banner": [[8, 18, 26, 34]], "Inspiring Presence": [[15, 28]], "Sapper Coordination": [[20, 40]] },
+  archer: { "Eagle Eye": [[.25, .5, .75, 1], [4, 8, 11, 14]], "Headshot": [[65, 110, 155, 200]], "Spike Trap": [[68.75, 112.5, 156.25, 200], [1.875, 2.5, 3.125, 3.75]], "Entangling Wire": [[1.25, 1.875], [37.5, 62.5], [18, 30]] },
   rogue: { "Ambush": [[35, 70, 105, 145], [1, 1.25, 1.5, 1.75]], "Poisoned Blades": [[2.5, 5, 7.5, 10], [11, 22, 33, 44]], "Caltrop Bomb": [[6.25, 11.25, 16.25, 21.25], [35, 42, 49, 55]], "Crippling Poison": [[8, 16]], "Vanish": [[8, 5]], "Smoke Bomb": [[2.25, 4.5]], "Reflexes": [[7, 12, 17, 22]], "En Garde": [[16, 24], [4, 8]], "Flurry": [[4, 8]] },
-  mage: { "Ignite": [[10, 15, 20, 25]], "Fireball": [[80, 150, 220, 290]], "Combustion": [[60, 90]], "Chilling Touch": [[8, 12, 16, 20]], "Frost Nova": [[80, 115, 150, 185], [1.875, 2.5, 3.125, 3.75]], "Arcane Mastery": [[.5, .75, 1, 1.25], [8, 14, 20, 26]], "Disrupt": [[1.25, 2, 2.75, 3.5], [80, 120, 160, 200]], "Mana Shield": [[25, 40]], "Empowered Synergies": [[37.5, 56.25], [18.75, 31.25]] },
+  mage: { "Ignite": [[10, 15, 20, 25]], "Fireball": [[75, 130, 185, 245]], "Combustion": [[45, 70]], "Chilling Touch": [[8, 12, 16, 20]], "Frost Nova": [[80, 115, 150, 185], [1.875, 2.5, 3.125, 3.75]], "Arcane Mastery": [[.5, .75, 1, 1.25], [8, 14, 20, 26]], "Disrupt": [[1.25, 2, 2.75, 3.5], [80, 120, 160, 200]], "Mana Shield": [[25, 40]], "Empowered Synergies": [[37.5, 56.25], [18.75, 31.25]] },
   shaman: { "Grounding Totem": [[5, 10, 15, 20], [6, 12, 18, 24]], "War Drum Pulse": [[18.75, 30], [10, 17.5]], "Static Surge": [[6, 11, 16, 21], [30, 45, 60, 75]], "Chain Lightning": [[3, 4, 4, 5], [75, 125, 175, 225]] },
 };
 Object.keys(TREE_V5).forEach(cls => TREES[cls].forEach(tr => tr.nodes.forEach(n => { if (TREE_V5[cls][n.name]) n.w5 = TREE_V5[cls][n.name]; })));
@@ -216,7 +216,7 @@ TREE_ART_CLASSES.forEach(cls => TREES[cls].forEach((tr, bi) => tr.nodes.forEach(
 // base heroes for skill-tree battles (hp, attack, armour, magic resist, range, attack speed, speed)
 const CHAMP_V3 = {
   warrior: { hp: 760, atk: 28, armor: .28, mres: 0,   range: 1.1, as: 1.0, spd: 1.7 },
-  shaman:  { hp: 540, atk: 25, armor: .18, mres: .10, range: 1.6, as: 1.1, spd: 1.6, shot: "#8fd3ff" },
+  shaman:  { hp: 540, atk: 28, armor: .18, mres: .10, range: 1.6, as: 1.0, spd: 1.6, shot: "#8fd3ff" },
   archer:  { hp: 500, atk: 26, armor: .05, mres: 0,   range: 3.0, as: .9,  spd: 1.9, shot: "#f1e6c0" },
   mage:    { hp: 420, atk: 29, armor: 0,   mres: .20, range: 1.8, as: 1.2, spd: 1.6, shot: "#ff8a2a" },
   rogue:   { hp: 480, atk: 30, armor: .08, mres: .05, range: 1.1, as: .8,  spd: 2.0 }, // the quickest hero, a little ahead of the Archer (1.9)
@@ -234,7 +234,7 @@ const SKILL_FX = {
   bulwarkReflect: .2,
   fortressDur: 7, fortressR: 2.5, fortressRangedCut: .8, fortressHealPct: .05,
   unstopCc: .4, unstopHp: .3, unstopDmg: .15,
-  avatarAs: .35,
+  avatarAs: .42,
   fearR: 3, fearStun: 1,
   rallyDur: 8, rallyMs: .6, rallyAtk: .5, rallyStun: .8,
   // Shaman
@@ -260,7 +260,7 @@ const SKILL_FX = {
   warpDur: 6, warpR: 5, warpBuf: .5,
   // Archer
   barrageMul: .5,
-  rainR: 3.4, rainWaves: 14, rainDmg: 106, rainAsDown: .4,
+  rainR: 3.4, rainWaves: 14, rainDmg: 92, rainAsDown: .4,
   quickHandsCut: .3,
   bountyMul: 1.5,
   dragonDmg: 500, dragonAtk: 6, dragonExecMul: 1.5, dragonCap: .5, dragonLineDmg: 150,
@@ -308,7 +308,7 @@ function skillFxDesc(cls, bi, i) {
     "shaman.0.4": () => `Chain Lightning jumps to ${F.overloadJumps} more targets.`,
     "shaman.0.5": () => `A storm of radius ${n(F.stormR)} for ${n(F.stormDur)}s that pulls enemies in, burns them for ${n(F.stormDps)} + attack x${n(F.stormAtk)} a second and cuts their attack speed by ${pc(F.stormAsDown)}. Drops on the densest fighting clump (and castles if in reach) within 4.5 tiles, or when low health or in sudden death.`,
     "shaman.1.4": () => `Grounding Totem heals ${pc(Math.max(0, F.springMul - 1))} more.`,
-    "shaman.1.5": () => `A relic for ${n(F.titanDur)}s that soaks ${pc(F.titanSoak)} of damage aimed at nearby allies and pulses stuns every ${n(F.titanPulse)}s; you stand and fight beside it. Fires when 2+ nearby allies are in combat and taking damage (or when low health or in sudden death).`,
+    "shaman.1.5": () => `A relic for ${n(F.titanDur)}s that soaks ${pc(F.titanSoak)} of damage aimed at nearby allies and pulses damage and stuns every ${n(F.titanPulse)}s; you stand and fight beside it. Fires when 2+ nearby allies are in combat and taking damage (or when low health or in sudden death).`,
     "shaman.2.4": () => `Your soldiers within ${n(F.bloodPactR)} tiles heal for ${pc(F.bloodPactLs)} of the health they take from enemies. Stacks with lifesteal.`,
     "shaman.2.5": () => `Stuns enemies within 2 tiles for ${n(F.wolfStun)}s and summons 3 wolves for ${n(F.wolfDur)}s that heal you for ${pc(F.wolfHeal)} of the health their bites take. Triggers within 3.5 tiles of an enemy hero or 4 foes you can fight, or near a hostile castle. One nearby foe is enough at 65% health or less, or in sudden death.`,
     "rogue.0.4": () => `Ambush also silences its target for ${n(F.cheapSil)}s and makes it take ${pc(F.cheapVuln)} more damage for ${n(F.cheapVulnDur)}s.`,

@@ -1271,6 +1271,7 @@ test("Grounding Totem reports its own casts and healing, pulses on real ticks an
     a.tree.b2[0] = a.tree.b2[5] = 1;
     b.front = "hunt"; // Focus the shaman so the footman stays healthy for the pulse check.
     a.pieces = [champ(8, 10), unit("footman", 9, 10)];
+    b.items = ["heart"];
     b.pieces = [champ(8, 7)];
     const x = fight([a, b], { duel: {} });
     const same = battleHash(x) === battleHash(fight([a, b], { duel: {}, fast: true }));
@@ -1446,7 +1447,7 @@ test("Disrupt and Chain Lightning respect magic resistance while Piercing Shot u
       });
     };
     return [first("mage", { b3: [4, 1] }), first("shaman", { b1: [4, 1] }), first("archer", { base: 1 })];`);
-  assert.deepEqual(r, [[69, 1], [66, 1], [60, 1]]);
+  assert.deepEqual(r, [[69, 1], [67, 1], [60, 1]]);
 });
 
 test("targeted taunts keep one clean line per rival and cannot exceed the number of other seats", () => {
@@ -1647,7 +1648,7 @@ test("the Divine Rapier adds 100 to weapon hits before armour and leaves Chain L
       return [start - hit.d[hp], Number(x.events.find(e => e.ty === "txt" && e.t === cast.t).s)];
     });`);
   // Hero damage against Hero armour is 85%. The Mage has no further armour.
-  assert.deepEqual(r, [[34, 66], [119, 66]]);
+  assert.deepEqual(r, [[38, 67], [123, 67]]);
 });
 
 test("rehearsals give a bot its published inventory after a Rapier loss and Santa reward", () => {
