@@ -574,7 +574,7 @@ for (const name of engines) {
         A.ibuy("jerkin");
         if (!spinSheet().includes('data-act="spingold"')) return false;
         A.spingold(); A.spingold(); A.resetplan();
-        return !S.spin && S.gold === 1460 && !S.items.length;
+        return !S.spin && S.gold === 1400 + SPIN_GOLD && !S.items.length;
       } finally { S = keep; sheet = null; render(); }
     });
     if (!ok) throw new Error("the deferred gift blocked the next gift or paid the wrong amount");
