@@ -79,7 +79,7 @@ function bettingTabHTML() {
     </button>`;
   }).join("");
 
-  const freeRoom = avail() + (curBet ? curBet.gold : 0);
+  const freeRoom = Math.min(BET_MAX, avail() + (curBet ? curBet.gold : 0));
   const canPlace = !S.locked && picked && stake >= BET_STEP && stake <= freeRoom;
   const sameAsCur = curBet && picked && curBet.pid === picked.id && curBet.gold === stake;
 
@@ -100,7 +100,7 @@ function bettingTabHTML() {
       <button type="button" role="tab" aria-selected="${mkt === "winner"}" class="${mkt === "winner" ? "on win" : ""}" data-act="bmkt" data-v="winner">${mkt === "winner" ? "✓ " : ""}Day Winner</button>
       <button type="button" role="tab" aria-selected="${mkt === "firstout"}" class="${mkt === "firstout" ? "on out" : ""}" data-act="bmkt" data-v="firstout">${mkt === "firstout" ? "✓ " : ""}First Knocked Out</button>
     </div>
-    <p class="tv-mhint"><b>${esc(mInfo.name)}:</b> ${esc(mInfo.note)} Wager in ${BET_STEP}g steps — revealed publicly before battle.</p>
+    <p class="tv-mhint"><b>${esc(mInfo.name)}:</b> ${esc(mInfo.note)} Wager in ${BET_STEP}g steps (up to ${BET_MAX}g per market) — revealed publicly before battle.</p>
     ${activeSummary ? `<div class="sec tight"><h3>Your wagers today</h3>${activeSummary}</div>` : ""}
     <div class="tv-list">${list}</div>
     ${bar}`;

@@ -535,7 +535,7 @@ test("zones v1: soldiers never stay stuck behind their own walls", () => {
             full.events.some(ev => ev.ty === "atk" && ev.id === j && ev.t >= fr[a].t && ev.t <= fr[b].t &&
               Math.hypot(s0[0] + ev.dx - w.x - .5, s0[1] + ev.dy - w.y - .5) < .35));
           if (breakingWall) continue;
-          const foe = fr.slice(a, b + 1).some(f => full.meta.some((m2, j2) => m2.pid !== p.pid && (m2.kind === "unit" || m2.kind === "champ") && (() => { const q = at(f, j2); return q && Math.hypot(q[0] - s0[0], q[1] - s0[1]) <= Math.max(2.5, ((UNIT_SIM[m.key] || {}).range || 0) + .5); })())) // anyone it fought during those seconds (a sniper shoots from 4.5 tiles)
+          const foe = fr.slice(a, b + 1).some(f => full.meta.some((m2, j2) => m2.pid !== p.pid && (m2.kind === "unit" || m2.kind === "champ" || m2.kind === "totem") && (() => { const q = at(f, j2); return q && Math.hypot(q[0] - s0[0], q[1] - s0[1]) <= Math.max(2.5, ((UNIT_SIM[m.key] || {}).range || 0) + .5); })())) // anyone it fought during those seconds (a sniper shoots from 4.5 tiles)
             || (m.key === "healer" && full.events.some(ev => ev.ty === "shot" && ev.sk === "heal" && ev.t >= fr[a].t && ev.t <= fr[b].t && Math.hypot(ev.x1 - s0[0], ev.y1 - s0[1]) < .6)) // a healer standing still to heal allies is working, not stuck
             || plans.some(q => q.pid !== p.pid && (() => { const f = full.results.find(x => x.pid === q.pid); return f.fellAt == null || f.fellAt > fr[a].t; })() && Math.hypot(q.castle[1] + .5 - s0[0], q.castle[0] + .5 - s0[1]) <= 2.5); // castles aren't in the frames: a standing enemy castle within reach during those seconds counts
           if (!foe) { out.push(m.key + " at " + s0.map(v => v.toFixed(1)) + " from " + fr[a].t.toFixed(0) + "s"); break; } } });
@@ -794,7 +794,7 @@ test("balance pass: damage block reduced 30% & non-stacking, Healing Wave 12s, T
   assert.equal(r.healWaveCd, 12, "Shaman Healing Wave cooldown should be 12s");
   assert.equal(r.teleportCd, 12, "Mage Teleport cooldown should be 12s");
   assert.equal(r.whetCost, 140, "Whetstone uses direct shop price 140g");
-  assert.equal(r.rapierCost, 3000, "Rapier uses direct shop price 3000g");
+  assert.equal(r.rapierCost, 2600, "Rapier uses direct shop price 2600g");
   // With non-stacking block, adding ringprot + buckler on top of vanguard gives no extra flat block (shiva only adds active blast, so test buckler + ringprot vs ringprot alone)
   const r2 = JSON.parse(sim.run(`(() => {
     const L = seatLayout(8), m = Math.floor(L.N / 2), F = { skV2: true, balV5: true, lvlV2: true, tuneV1: true, itemV5: true, itemV6: true };
@@ -1293,7 +1293,7 @@ test("Grounding Totem reports its own casts and healing, pulses on real ticks an
   assert.ok(r.ab["Grounding Totem"].heal > 0);
   assert.equal(r.ab["Healing Totem"], undefined);
   assert.ok(r.titanBorn > 0 && r.onlyGrounding && r.empty);
-  assert.deepEqual(r.firstPulses.map(e => e.t - r.born), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(r.firstPulses.map(e => e.t - r.born), [1, 2, 3, 4, 5, 6, 7, 8]);
   for (const pulse of r.firstPulses) assert.deepEqual(pulse.targets, [r.hero], "a healthy footman gets no heal flash");
   assert.equal(r.expired.length, 2);
   assert.ok(r.expired.every(e => e.ex && !e.shatter));
@@ -1446,7 +1446,7 @@ test("Disrupt and Chain Lightning respect magic resistance while Piercing Shot u
       });
     };
     return [first("mage", { b3: [4, 1] }), first("shaman", { b1: [4, 1] }), first("archer", { base: 1 })];`);
-  assert.deepEqual(r, [[52, 1], [66, 1], [38, 1]]);
+  assert.deepEqual(r, [[69, 1], [66, 1], [60, 1]]);
 });
 
 test("targeted taunts keep one clean line per rival and cannot exceed the number of other seats", () => {
@@ -1631,7 +1631,7 @@ test("attack items add whole bonuses once per distinct item in both battle modes
       const base = hero([]), equipped = hero(["whetstone", "gauntlets", "daedalus", "daedalus"]);
       return [equipped.atk0 - base.atk0, equipped.fatk];
     });`);
-  assert.deepEqual(result, [[46, 46], [46, 46]]);
+  assert.deepEqual(result, [[44, 44], [44, 44]]);
 });
 
 test("the Divine Rapier adds 100 to weapon hits before armour and leaves Chain Lightning unchanged", () => {
@@ -1920,7 +1920,7 @@ test("Bot budgets reserve three paid slots and place all purchased defences in e
       }
     }
     return [early.wavesOpen, early.waveUnits.length, fullWave, count];`);
-  assert.deepEqual(r, [2, 0, true, 77]);
+  assert.deepEqual(r, [2, 1, true, 77]);
 });
 
 test("a private ally can stay with a single betrayer without attacking or receiving credit", () => {

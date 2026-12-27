@@ -464,7 +464,10 @@ const PATCHES = [
       "Capped combined item + skill dodge at 40% (excluding Blade Fury) and combined damage reduction at 75% (excluding Anti-Magic Shell).",
       "Flat damage block items (Vanguard, Buckler, Ring of Protection, Mirror Shield, Shiva) now apply at 70% effectiveness for ranged heroes.",
       "Scaled back Rogue Riposte damage and cooldown, fixed Talent Tree tier 3 unlock requirements, and made Army Tempers pure strategy with no damage percentage modifiers.",
+      "Balanced all 15 hero skill trees and top-tier items: fixed ranged skill cast ranges (Chain Lightning, Fireball, Arrow Volley, Headshot), protected Blade Fury's dodge from Monkey King Bar, made Frost Mage's Shatter expire with slows/roots, tuned Frost/Arcane Mage, Archer Marksman/Trapper, Shaman, and Tactician Warrior, and rebalanced Daedalus, Aegis Cuirass, Mirror Shield, and proc items.",
     ]], ["Economy, Waves & Traps", [
+      "Rebalanced daily gold flow and snowball variance: Day 1 starts at 450g, base pay is 380g (+100g/day), Fortress (320g, +80g/day) and Citadel (520g, +160g/day) offer sharper eco-vs-tempo trade-offs, unit kill spoils are 5% of cost, Tavern bets cap at 200g per market (max 4.0× odds), and full-slot gift fallback pays 200g.",
+      "Tuned unit, tower, trap, and item outliers: buffed Catapults, Battle Mages, Dwarven Snipers, Bomb/Magic/Sniper Lv3 towers, and underperforming items (Ring of Health, Quicksilver Gloves, Zeal Bracers, Talisman of Will, Warblade, Snare Net, Aegis Cuirass) while trimming Battering Ram, Raider, permanent traps, Maelstrom, Orb of Corruption, Banner of Might, and Mender's Charm; fixed tower sell refund calculation.",
       "Reinforcement waves now unlock free with Castle Tier (T1 = Wave 1, T2 = Wave 2, T3 = Wave 3).",
       "Leaderboard rank bounties now scale up across the 7-day war, and castle kill gold scales with the defeated lord's hero level.",
       "Snare traps now trigger only on enemy heroes within 1.5 tiles, rooting heroes in the area for 3 seconds.",

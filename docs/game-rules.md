@@ -141,8 +141,8 @@ engine the server used, so later balance changes need no date gates.
 
 ## Gold
 
-- Starting gold of 400 on day 1; base pay of 280 gold after day 1, growing 40 a day (280, 320, 360, 400, 440, 480); castle tiers add 90 (Fortress) or 170 (Citadel) a day
-  (`js/config/balance.js`). Kill spoils, Santa bounties, contracts, dowries and the bottom-of-the-board catch-up (175–375 gold) come on top.
+- Starting gold of 450 on day 1; base pay of 380 gold after day 1, growing 100 a day (380, 480, 580, 680, 780, 880); castle tiers add 80 (Fortress) or 160 (Citadel) a day
+  (`js/config/balance.js`). Kill spoils, Santa bounties, contracts, dowries and the bottom-of-the-board catch-up (80–220 gold) come on top.
 - **Santa on the Hill (seasonal event):** Neutral boss guarding the central hill every battle (`SANTA_BOSS` in `js/config/balance.js`; HP `600 + 210 × day`, ATK `16 + 8 × day`). Santa starts each war without a Divine Rapier, but if any dropped Divine Rapier is left unclaimed at the end of a battle, Santa claims one for subsequent days — wielding it (`+100` ATK), appearing on the pre-battle Divine Rapier screen, and dropping it on death for any hero to seize. Any extra unclaimed dropped Divine Rapiers are placed on the ground at the centre of the map for the next battle. The lord who lands the killing blow earns `60 + 30 × day` gold plus a deterministic random non-Rapier hero item (Tier 1 on Days 1–2, Tier 2 on Days 3–5, Tier 3 on Days 6–7, or its gold value if all 6 slots are full). Paired with the reversible `FESTIVE_MAP` winter map/trees and `FESTIVE_HATS` hero hats visuals.
 - **Same-day refunds and Reset plan:** Soldiers, items, and walls bought during the current planning phase refund for 100% of their purchase price (older soldiers sell for 25%; older items and walls sell for 50%). **Reset plan** on the map undoes today's draft purchases, sales, upgrades, skill choices, placements and orders. It keeps earlier progress, rewards, banner edits and live alliances. Seal again to replace any standing orders.
 - In a friends war, Reset plan waits for unresolved battles. If the saved start is missing progress from the last battle,
@@ -150,10 +150,10 @@ engine the server used, so later balance changes need no date gates.
   Check your build and seal it to carry it forward after the battle.
 - Gift swaps use the same sale prices as the shop. Reset plan keeps a claimed gift and any sale of an older item needed
   for the gift. It never refunds a same-day purchase twice. If all six slots are full or you own every item on
-  offer, you can take 60 gold instead.
+  offer, you can take 200 gold instead.
 - Battle gold in reports and the Treasurer prize includes spoils, contract bonuses and net bets. The next day's pay also
   accounts for base pay, castle income, catch-up gold, dowries and winning mercenary bids.
-- Castle tiers: Castle, Fortress (100 gold), Citadel (200 gold). Higher tiers give more castle health and unlock
+- Castle tiers: Castle, Fortress (320 gold), Citadel (520 gold). Higher tiers give more castle health and unlock
   stronger soldiers, gear and tower upgrades.
 
 ## Soldiers
@@ -165,16 +165,16 @@ engine the server used, so later balance changes need no date gates.
 - Human and bot armies receive exactly one free Footman per unlocked wave. Bots put purchased defences on other legal tiles
   if their preferred tiles are taken.
 - **Unit-type upgrades (Tier 1 and Tier 2):** Instead of individual soldier levels, each of the 10 recruitable unit types has two army-wide tactical upgrades (bought in Army → Upgrades, gated by Castle Tier). Upgrades apply to every soldier of that type on the field and in reinforcement waves, including free wave Footmen (`UNIT_UPGRADES` in `js/config/units.js`).
-  - Footman (120g): T1 Tower Shields (140g, -30% ranged damage taken); T2 Phalanx Pin (220g, +35% HP, 50% slow aura).
+  - Footman (120g): T1 Tower Shields (140g, -30% ranged damage taken); T2 Phalanx Pin (260g, +35% HP, 50% slow aura).
   - Bowman (150g): T1 Bodkin Arrows (160g, ignores 50% armour); T2 Double Shot (250g, every 3rd attack fires a bonus arrow for 75% damage).
-  - Cleric (180g): T1 Twin Prayer (180g, heals 2 allies); T2 Sanctuary Chorus (280g, heals 3 allies and grants 15% damage reduction for 2s).
-  - Raider (190g): T1 Torch & Plunder (180g, +40% damage to castles, walls, and towers); T2 Pillager's Rush (280g, +25% attack speed and 20% lifesteal).
-  - Battle Mage (240g): T1 Arcane Blast (220g, 1.6-tile splash radius, 75% splash); T2 Frostfire Bolts (320g, hits slow 25% and add +15% magic damage taken for 2s).
-  - Dwarven Sniper (300g): T1 High-Calibre Shot (240g, +0.6 range, +40% vs heroes); T2 Headhunter (360g, 25% 2x crit, +50% below 40% HP).
-  - Knight (340g): T1 Plate Barding (260g, +50% HP); T2 Heavy Lance (380g, +50% ATK, 35% melee cleave within 1.1 tiles).
-  - Battering Ram (360g): T1 Ironclad Roof (240g, -35% tower/ranged damage taken); T2 Siegebreaker Head (360g, +50% damage to castles and walls).
-  - Catapult (360g): T1 Flaming Boulders (240g, 50% splash to defenders within 1.5 tiles); T2 Counterweight Arm (360g, +0.6 range, 25% faster firing).
-  - Powder Cart (340g): T1 Reinforced Kegs (220g, +60% HP, +25% move speed); T2 Black Powder Payload (340g, +40% castle blast, no friendly fire). Blast radius is 1.5 tiles (covering the cart's tile and 1 tile around it).
+  - Cleric (180g): T1 Twin Prayer (220g, heals 2 allies); T2 Sanctuary Chorus (280g, heals 3 allies and grants 15% damage reduction for 2s).
+  - Raider (240g): T1 Torch & Plunder (180g, +40% damage to castles, walls, and towers); T2 Pillager's Rush (280g, +25% attack speed and 20% lifesteal).
+  - Battle Mage (220g): T1 Arcane Blast (220g, 1.6-tile splash radius, 75% splash); T2 Frostfire Bolts (320g, hits slow 25% and add +15% magic damage taken for 2s).
+  - Dwarven Sniper (280g): T1 High-Calibre Shot (240g, +0.6 range, +40% vs heroes); T2 Headhunter (300g, 25% 2x crit, +50% below 40% HP).
+  - Knight (340g): T1 Plate Barding (260g, +50% HP); T2 Heavy Lance (320g, +50% ATK, 35% melee cleave within 1.1 tiles).
+  - Battering Ram (380g): T1 Ironclad Roof (240g, -35% tower/ranged damage taken); T2 Siegebreaker Head (320g, +50% damage to castles and walls).
+  - Catapult (360g): T1 Flaming Boulders (240g, 50% splash to defenders within 1.5 tiles); T2 Counterweight Arm (300g, +0.6 range, 25% faster firing).
+  - Powder Cart (340g): T1 Reinforced Kegs (220g, +60% HP, +25% move speed); T2 Black Powder Payload (300g, +40% castle blast, no friendly fire). Blast radius is 1.5 tiles (covering the cart's tile and 1 tile around it).
 - **Every soldier starts every battle at full health.** (Older text that says fallen soldiers come back at half health
   is out of date.)
 - In **Deploy**, open one wave at a time. Swipe to scroll, hold and drag, or select a soldier and then a destination
@@ -215,7 +215,7 @@ engine the server used, so later balance changes need no date gates.
     3.5 tiles, or a hostile castle's centre is within 3.4 tiles. One eligible foe within 3.5 tiles is enough at
     65% health or below, or in sudden death. Passing armies the Shaman cannot engage do not count.
   - **Survival & duel ultimates:** Avatar of War waits until below 55% health in combat; Blade Fury fires in a hero duel below 75% health (or while taking hits) or against 4+ melee foes.
-  - **Protection & tempo ultimates:** Fortress Wall and Totem of the Titan require at least 3 nearby allies in combat with at least one actively taking damage; Time Warp fires when 2+ healthy allies clash within 5 tiles; Rallying Charge fires with 2+ healthy soldiers closing within 5 tiles. Heroes **stand and fight** (suppressing retreat, kiting flee, and low-health Rune of Homecoming recall) while Avatar of War, Blade Fury, Fortress Wall, or Totem of the Titan are active.
+  - **Protection & tempo ultimates:** Fortress Wall requires at least 3 nearby allies in combat (Totem of the Titan requires at least 2) with at least one actively taking damage; Time Warp fires when 2+ healthy allies clash within 5 tiles; Rallying Charge fires with 2+ healthy soldiers closing within 5 tiles. Heroes **stand and fight** (suppressing retreat, kiting flee, and low-health Rune of Homecoming recall) while Avatar of War, Blade Fury, Fortress Wall, or Totem of the Titan are active.
   - **Area-of-effect ultimates:** Meteor Strike, Blizzard, Chrono-Storm, Deadly Cloud, and Rain of Feathered Death target the densest in-combat clump within reach (and include enemy castles in clump scoring when in range).
   - **Assassination & control ultimates:** Dragon-Slayer Shot searches up to 8 tiles and triggers at 55% health or below on your `#1 target` or bounty hero (50% on other heroes); Shadow Dance searches up to 4.5 tiles on wounded backliners or multi-target clashes and cycles all 5 strikes onto surviving targets; Spirit Wolves summons early in a clash within 3.5 tiles; Barricade & Minefield fires as melee or heroes close within 3.5 tiles.
 - **Graceful casting (28 Nov):** a few skills wait for the moment a player would pick. Area damage spells (Fireball, Chain Lightning,
@@ -235,12 +235,12 @@ engine the server used, so later balance changes need no date gates.
   80% of Ambush, was 60%), Trapper (Spike Trap hits harder, Net Shot recharges in 14s, was 20), Berserker (Cleave and Bloodthirst stronger) and
   Tactician (Sapper Coordination stronger, Rallying Charge +30% damage, was 20%).
 - **Skill tree identities:** Each of the 15 skill trees fits a distinct strategic archetype with clear strengths, weaknesses, and counters (`js/config/trees.js`, `js/sim/heroTrees.js`):
-  - Warrior: **Vanguard** (Protector — Shield Bash also grants a 4s self-shield to keep shield synergies active), **Berserker** (Reckless carry — Blood Rage increases damage taken by 3% per stack, and Avatar of War no longer heals on cast), **Tactician** (Siege commander — Command Banner recharges in 15s, and Inspiring Presence replaces Fortify to boost nearby soldiers' damage and grant 12% damage reduction while 2+ own soldiers stand within 3 tiles).
+  - Warrior: **Vanguard** (Protector — Shield Bash also grants a 4s self-shield to keep shield synergies active), **Berserker** (Reckless carry — Blood Rage increases damage taken by 3% per stack, and Avatar of War no longer heals on cast), **Tactician** (Siege commander — Command Banner recharges in 16s, and Inspiring Presence boosts nearby soldiers' damage and grants 12% damage reduction and +12% attack speed while 2+ own soldiers stand within 3 tiles).
   - Shaman: **Storm** (Swarm-breaker — Stormcharged replaces Thunderclap, dealing bonus damage to slowed enemies with no close-range peel), **Totemic** (Zone anchor — War Drum Pulse grants magic resist inside Grounding Totem instead of melee siege damage), **Ancestral** (Life-drain bruiser — Spirit Leech heals from basic attacks as well as abilities, Ancestral Grasp and Hex recharge faster, and Last Stand Offering triggers below 45% health).
   - Rogue: **Shadow** (Glass-cannon assassin — Ambush hits for 2x, Vanish uses its shorter cooldown, and Cheap Shot adds +20% damage taken for 3s), **Venom** (Anti-sustain saboteur), **Duelist** (Skirmisher — En Garde replaces Backstab, granting bonus damage and dodge against enemies attacking the Rogue).
-  - Mage: **Pyromancy** (Glass-cannon artillery — Searing Flames replaces Melt Armour, amplifying magic damage on burning targets and refreshing Ignite on basic attacks), **Frost** (Anti-dive warden — Frost Nova has 2.4-tile reach and a 9s cooldown, Shatter also applies to slowed targets, and Blizzard deals stronger damage), **Arcane** (Anti-magic support — Arcane Mastery focuses on spell reach and team magic resist, Disrupt fires a damaging silence pulse at spell range, and Arcane Siphon replaces Arcane Missiles to freeze enemy hero cooldowns and speed allied attacks every 3rd hit).
+  - Mage: **Pyromancy** (Glass-cannon artillery — Searing Flames amplifies magic damage on burning targets and refreshes Ignite on basic attacks; item procs do not trigger Ignite), **Frost** (Anti-dive warden — Frost Nova has 2.4-tile reach and a 9s cooldown, Shatter applies to rooted, frozen, or slowed targets for the duration of the frost effect, and Blizzard deals sustained AoE damage), **Arcane** (Anti-magic support — Arcane Mastery focuses on spell reach and team magic resist, Disrupt fires a damaging silence pulse at spell range, and Arcane Siphon freezes enemy hero cooldowns and speeds allied attacks every 3rd hit).
   - Ranger: **Marksman** (Backline carry), **Trapper** (Area-denial kiter — Spike Trap tosses a trap under a nearby enemy on an 8s cooldown, and Entangling Wire boosts damage to rooted or slowed enemies), **Sniper** (Giant-slayer).
-- **Shaman totems in replays** — Grounding Totem keeps its carved face and glowing green eyes for up to 7 seconds. Fireflies drift over a soft green glow that brightens once a second. Sparks rise only from allies who regain health. Tap the totem to see its 2.5-tile protection radius. Battle stats credit its casts and healing to Grounding Totem. Totem of the Titan is taller and gold. Destroyed totems shatter, while expired totems fade.
+- **Shaman totems in replays** — Grounding Totem keeps its carved face and glowing green eyes for up to 8.5 seconds. Fireflies drift over a soft green glow that brightens once a second. Sparks rise only from allies who regain health. Tap the totem to see its 2.5-tile protection radius. Battle stats credit its casts and healing to Grounding Totem. Totem of the Titan is taller and gold. Destroyed totems shatter, while expired totems fade.
 - Resting at home (`HOME_HEAL` in `js/sim/battle.js`): a hero within 2.5 tiles of its own castle that has been stationary and neither attacking nor being attacked for 2 seconds slowly regenerates 6% of its health a second, until full or until movement or combat restarts the wait. Heroes cannot heal at base while in combat, in sudden death, or after their castle has fallen.
 
 ### Combat interactions
@@ -261,15 +261,16 @@ engine the server used, so later balance changes need no date gates.
   Dropping or losing the Rapier restores the item. Selling any equipped item also opens a slot and restores it.
   You can sell the stored item in the shop. Gift swaps replace an equipped item without opening a slot.
 - Anti-Magic Shell leaves ordinary Hero weapon hits intact, including those from Mages and Shamans. Attacks with an explicit
-  damage type use that type throughout the hit.
+  damage type use that type throughout the hit. Monkey King Bar's True Strike bypasses passive dodge, Evasion, and blinds,
+  but does not bypass Duelist Rogue's Blade Fury ultimate dodge.
 
 ### Damage and lifesteal
 
 The simulator keeps fractional values throughout a hit (`deal` and `heal` in `js/sim/battle.js`, `basic` and `onDealt` in `js/sim/heroTrees.js`).
 
 1. **Calculate attack.** Use `base attack × (1 + 0.08 × (level − 1)) + flat item bonuses`. Whetstone adds 5,
-   Gauntlets of Power adds 9, and Daedalus adds 32 (after the 15% item scale). Round each scaled attack bonus to the nearest integer before adding it.
-   Each distinct item counts once, so all three add 46. Planning and replays show the combined item bonus in green
+   Gauntlets of Power adds 9, and Daedalus adds 30 (after the 15% item scale). Round each scaled attack bonus to the nearest integer before adding it.
+   Each distinct item counts once, so all three add 44. Planning and replays show the combined item bonus in green
    alongside the hero’s or Captain’s base attack.
    Skills that use attack include these bonuses at their own rate. For example, Shield Bash adds half the hero's attack
    and Ambush doubles the sum of its base damage and attack.
@@ -312,9 +313,9 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
   On a normal hit, Orb of Fire starts each splash at 40% of the main hit's damage. Foes within 1.5 tiles
   each take a separate hit with its own multipliers and defences.
 - **Aura items** affect the holder, their troops and nearby allies, excluding castles. Within 3 tiles, Banner of Might adds
-  24% damage, Iron Standard cuts incoming damage by 18%, Aegis Cuirass adds 11% attack speed, and Mender's Charm restores 12 health per second. Pipe of Insight
+  20% damage, Iron Standard cuts incoming damage by 18%, Aegis Cuirass adds 15% attack speed, and Mender's Charm restores 9 health per second. Pipe of Insight
   cuts hero ability damage by 30% within 4 tiles. Different auras combine. Copies of an aura never stack (`auraV2`).
-- **Healing Salve** restores 220 health below half health. Mending Herbs restore 3 per second. Ring of Health adds 98
+- **Healing Salve** restores 220 health below half health. Mending Herbs restore 3 per second. Ring of Health adds 121
   maximum health and restores 5 per second. Boots of Speed add 0.48 tiles per second.
 - **Anti-Magic Shell** activates on engagement with an enemy hero when ready. For 6.5s it sets the damage multiplier
   for hero abilities, ultimates and magic attacks to zero. The 1 damage minimum still applies before shields.
@@ -353,8 +354,8 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
   Defences can fire inside their own base and onto open ground within range. They cannot shoot into another
   lord’s deployment tiles or castle tile. Both rules apply to each shot and each unit caught in Bomb Tower splash.
   Soldiers, heroes and siege engines can still attack into bases.
-- **Towers**, up to 2 (Tower I and Tower II slots): Archer Tower Lv1 (150 gold, 540 HP, 30 ATK, 3.5 range) → Archer Tower Lv2 (100 gold, Fortress, 690 HP, 50 ATK, 3.5 range) →
-  one Lv3 tower (150 gold, Citadel): Archer Tower Lv3 (960 HP, 76 ATK, 3.5 range), Fire (840 HP, 56 ATK, 3.5 range), Bomb (840 HP, 76 ATK, 3.3 range), Magic (720 HP, 76 ATK, 3.5 range) or Sniper (660 HP, 162 ATK, 4.5 range). Each slot shows the tower's stats beside
+- **Towers**, up to 2 (Tower I and Tower II slots): Archer Tower Lv1 (160 gold, 540 HP, 30 ATK, 3.5 range) → Archer Tower Lv2 (100 gold, Fortress, 690 HP, 50 ATK, 3.5 range) →
+  one Lv3 tower (140 gold, Citadel): Archer Tower Lv3 (960 HP, 76 ATK, 3.5 range), Fire (840 HP, 56 ATK, 3.5 range), Bomb (840 HP, 76 ATK, 3.3 range), Magic (780 HP, 84 ATK, 3.5 range) or Sniper (740 HP, 162 ATK, 4.5 range). Each slot shows the tower's stats beside
   the picked upgrade's. Upgrading a tower keeps it on its original tile. Placeable towers automatically prioritize their intended counter targets in range (Fire targets siege engines, Bomb targets the tightest clump, Magic/Sniper/Archer target the highest damage-type multiplier, with Sniper favouring heroes).
 - The top of the Defences tab counts what you own against each limit: traps out of 4, towers out of 2, walls out of 5.
 - From 19 Nov **walls block everyone**, including their owner's and allies' soldiers, who route round through the gaps.
@@ -523,7 +524,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 - Betrayal: +2 points plus +1 point per consecutive prior day the alliance held per betrayed ally (`TREACHERY_PTS`, `BETRAY_DAY_BONUS`, computed server-side from battle history via `wPactAge`), plus 25% of each victim's battle spoils.
 - Contracts (`CONTRACT_PAY` in `js/config/contracts.js`): +1 easy, +2 hard, +3 against a rival (doubled on a Glory day), plus 80/130/200 gold. Choose one under **Orders → Contracts** or follow the Daily Noticeboard shortcut.
   The noticeboard shows the twist (a welcome on day 1), alliance changes and links to contracts and targets.
-- Hero kills, unit kills, and castles razed do not award leaderboard points; instead they pay bonus gold (`25 + 5 × hero level` per hero slain, 5% of unit cost per bought soldier/tower/mercenary slain, `125g` per castle razed, plus top-3 leaderboard bounties: full doubled bounty for razing their keep and 1/3rd for slaying their hero) to strengthen your army for later battles.
+- Hero kills, unit kills, and castles razed do not award leaderboard points; instead they pay bonus gold (`15 + 2 × hero level` per hero slain, 5% of unit cost per bought soldier/tower/mercenary slain, `35 + 2 × victim level` per castle razed, plus top-3 leaderboard bounties: full bounty for razing their keep and 1/3rd for slaying their hero) to strengthen your army for later battles.
 
 ## Screens
 
@@ -575,7 +576,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 ### Tavern and battle screens
 
 - **Tavern (Betting & Mercenaries):** Accessible via the Tavern icon below Shop from Day 1 (`js/config/bets.js`, `js/ui/sheets/camp.js`).
-  - **Betting:** Wager in 25g steps (no cap beyond available gold) on **Day Winner** and/or **First Knocked Out** (cannot bet on yourself to be knocked out first). Odds are 2.5× on Day 1; from Day 2 onward, the top 3 favourites pay `1.4×`, `1.5×`, and `1.6×`, 4th pays `2.0×`, and underdogs scale up to `6.0×`. All wagers are revealed publicly on the pre-battle replay screen, and winning payouts settle at the end of the battle.
+  - **Betting:** Wager in 25g steps (capped at 200g per market) on **Day Winner** and/or **First Knocked Out** (cannot bet on yourself to be knocked out first). Odds are 2.5× on Day 1; from Day 2 onward, the top 3 favourites pay `1.4×`, `1.5×`, and `1.6×`, 4th pays `2.0×`, and underdogs scale up to `4.0×`. All wagers are revealed publicly on the pre-battle replay screen, and winning payouts settle at the end of the battle.
   - **Mercenaries:** Before Day 4 the tavern has no mercenaries in town yet; from Day 4 onward, mercenaries stay at the tavern for **ascending proxy auctions** (min bids at 25%, rebalanced merc HP). Players reserve their max bid upfront; the pre-battle auction raises in passes (25g steps) until bidders drop out, and the winner pays `min(maxBid, secondHighest + 25)` (or the minimum if uncontested), with the unused balance returned. On equal max bids, the mercenaries side with the highest-ranked lord ("I fight with the strongest!").
 
 - **Watch and Highlights** rebuild the battle on your device from the original orders and battlefield.

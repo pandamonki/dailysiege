@@ -1,7 +1,7 @@
 // Free item spinner: raising a castle to Fortress or Citadel offers a pick of three different items of the matching tier
 
 const SPIN_DAYS = { 2: 1, 5: 2 };  // day of the week -> item tier on offer
-const SPIN_GOLD = 60;
+const SPIN_GOLD = 200;
 // A deferred gift can become entirely duplicates before it is opened.
 const spinGoldAvailable = () => !!S.spin && (S.items.length >= ITEM_SLOTS || S.spin.offer.every(k => ownsHeroItem(S, k)));
 const spinPool = (tier, owned) => Object.keys(ITEMS).filter(k => { const it = ITEMS[k]; return it.tier === tier && !it.fixed && !it.unique && k !== "rapier" && !(owned || []).includes(k); });

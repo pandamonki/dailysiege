@@ -1,7 +1,7 @@
 // Tavern betting: rank-based wagers on Day Winner and First Knocked Out.
 // Pure deterministic config and settlement shared by client and server.
 
-const BET_STEP = 25;
+const BET_STEP = 25, BET_MAX = 200;
 const BET_MARKETS = {
   winner:   { name: "Day Winner",        short: "Wins the day",      note: "Back a lord to finish 1st today." },
   firstout: { name: "First Knocked Out", short: "First knocked out", note: "Back a lord to be the first whose castle falls (or first eliminated in Sudden Death). You can't bet on yourself." },
@@ -9,7 +9,7 @@ const BET_MARKETS = {
 const BET_MARKET_KEYS = ["winner", "firstout"];
 
 // Odds multiplier from leaderboard rank (1 = top, n = bottom).
-// Top 3 favourites in either market pay 1.4x, 1.5x, 1.6x; 4th pays 2.0x; underdogs scale smoothly up to 6.0x.
+// Top 3 favourites in either market pay 1.4x, 1.5x, 1.6x; 4th pays 2.0x; underdogs scale smoothly up to 4.0x.
 function betOdds(rank, n, market) {
   if (!rank || !n || n <= 1) return 2.5; // Day 1: no ranks yet, even odds
   const r = Math.max(1, Math.min(n, Math.round(rank)));
@@ -18,7 +18,7 @@ function betOdds(rank, n, market) {
   if (favRank === 2) return 1.5;
   if (favRank === 3) return 1.6;
   const frac = n > 4 ? (favRank - 4) / (n - 4) : 0;
-  const raw = 2.0 + 4.0 * frac;
+  const raw = 2.0 + 2.0 * frac;
   return Math.round(raw * 5) / 5;
 }
 
@@ -36,7 +36,7 @@ function cleanBets(bets, pid, validIds, dayKey) {
     const target = String(b.pid || "");
     if (!target || (ok.size && !ok.has(target))) continue;
     if (m === "firstout" && target === pid) continue; // cannot bet on yourself to be knocked out first
-    const gold = Math.floor((+b.gold || 0) / BET_STEP) * BET_STEP;
+    const gold = Math.min(BET_MAX, Math.floor((+b.gold || 0) / BET_STEP) * BET_STEP);
     if (gold < BET_STEP) continue;
     out[m] = { pid: target, gold, day: b.day };
   }
