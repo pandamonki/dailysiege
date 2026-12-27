@@ -295,7 +295,44 @@ const treeCanLearnBase = (tr, L) => treeFree(tr, L) >= 1 && ((tr && tr.base) | 0
 // the value of a node at a rank: nodeVal(cls, treeIndex, nodeIndex, valueIndex, rank)
 const nodeVals = (n, v2) => (v2 === 5 && n.w5 ? n.w5 : v2 && n.w ? n.w : n.v); // v2: false (first values), true (TREE_V2) or 5 (TREE_V5 over TREE_V2)
 const nodeVal = (cls, bi, i, vi, rank, v2 = treeV2Now()) => ext(nodeVals(treeNodeOf(cls, bi, i), v2)[vi], rank);
-const nodeDesc = (cls, bi, i, rank, v2 = treeV2Now()) => { const n = treeNodeOf(cls, bi, i); return (v2 === 5 && n.desc5 ? n.desc5 : n.desc).replace(/\{(\d)\}/g, (_, k) => { const a = nodeVals(n, v2)[+k]; if (!a) return "?"; const x = ext(a, Math.max(1, rank || 1)); return Number.isInteger(x) ? x : +x.toFixed(2); }); };
+// Live descriptions for T3b side talents and T4 ultimates so edits in Admin, Balance & Stats update text immediately.
+function skillFxDesc(cls, bi, i) {
+  const F = SKILL_FX, pc = v => +(v * 100).toFixed(2) + "%", n = v => +(Number(v).toFixed(2));
+  const D = {
+    "warrior.0.4": () => `While you hold a shield, reflect ${pc(F.bulwarkReflect)} of melee damage taken.`,
+    "warrior.0.5": () => `A dome of radius ${n(F.fortressR)} for ${n(F.fortressDur)}s. Allies inside take ${pc(F.fortressRangedCut)} less damage from ranged attackers and heal ${pc(F.fortressHealPct)} max health a second; you stand and fight while inside. Fires when 3+ nearby allies are in combat and taking damage (or when low health or in sudden death).`,
+    "warrior.1.4": () => `Slows and roots on you last ${pc(F.unstopCc)} shorter. Below ${pc(F.unstopHp)} health you deal +${pc(F.unstopDmg)} damage.`,
+    "warrior.1.5": () => `For ${n(AVATAR_V5.dur)}s you cannot drop below 1 health, ignore crowd control, stand and fight, attack ${pc(F.avatarAs)} faster, and your attacks splash (${pc(AVATAR_V5.splash)}) and stun soldiers. Fires below 55% health in combat (or in sudden death).`,
+    "warrior.2.4": () => `Planting a Command Banner stuns enemy soldiers within ${n(F.fearR)} tiles for ${n(F.fearStun)}s.`,
+    "warrior.2.5": () => `For ${n(F.rallyDur)}s your soldiers gain +${pc(F.rallyMs)} speed, +${pc(F.rallyAtk)} damage and crowd-control immunity, and each first strike stuns for ${n(F.rallyStun)}s. Fires with 2+ healthy soldiers closing on enemies or a castle within 5 tiles (or in sudden death).`,
+    "shaman.0.4": () => `Chain Lightning jumps to ${F.overloadJumps} more targets.`,
+    "shaman.0.5": () => `A storm of radius ${n(F.stormR)} for ${n(F.stormDur)}s that pulls enemies in, burns them for ${n(F.stormDps)} + attack x${n(F.stormAtk)} a second and cuts their attack speed by ${pc(F.stormAsDown)}. Drops on the densest fighting clump (and castles if in reach) within 4.5 tiles, or when low health or in sudden death.`,
+    "shaman.1.4": () => `Grounding Totem heals ${pc(Math.max(0, F.springMul - 1))} more.`,
+    "shaman.1.5": () => `A relic for ${n(F.titanDur)}s that soaks ${pc(F.titanSoak)} of damage aimed at nearby allies and pulses stuns every ${n(F.titanPulse)}s; you stand and fight beside it. Fires when 3+ nearby allies are in combat and taking damage (or when low health or in sudden death).`,
+    "shaman.2.4": () => `Your soldiers within ${n(F.bloodPactR)} tiles heal for ${pc(F.bloodPactLs)} of the health they take from enemies. Stacks with lifesteal.`,
+    "shaman.2.5": () => `Stuns enemies within 2 tiles for ${n(F.wolfStun)}s and summons 3 wolves for ${n(F.wolfDur)}s that heal you for ${pc(F.wolfHeal)} of the health their bites take. Triggers within 3.5 tiles of an enemy hero or 4 foes you can fight, or near a hostile castle. One nearby foe is enough at 65% health or less, or in sudden death.`,
+    "rogue.0.4": () => `Ambush also silences its target for ${n(F.cheapSil)}s and makes it take ${pc(F.cheapVuln)} more damage for ${n(F.cheapVulnDur)}s.`,
+    "rogue.0.5": () => `Untargetable for ${n(F.sdanceDur)}s while delivering ${F.sdanceStrikes} strikes across enemies (wounded backliners and #1 target first) for ${pc(F.sdanceMul)} of Ambush damage each. Fires within 4.5 tiles on wounded backliners or a multi-target clash.`,
+    "rogue.1.4": () => `Enemies at ${F.weakenStacks} poison stacks deal 20% less damage. This reduction does not stack with Hex.`,
+    "rogue.1.5": () => `A poison cloud of radius ${n(F.cloudR)} for ${n(F.cloudDur)}s dealing ${n(F.cloudDps)} + attack x${n(F.cloudAtk)} a second, blinding enemies (${pc(F.cloudBlind)} miss) and adding 2 stacks a second. Drops on the densest fighting clump within 3.5 tiles, or when low health or in sudden death.`,
+    "rogue.2.4": () => `Once per life, below ${pc(F.rollHp)} health, vanish for ${n(F.rollDur)}s and step ${n(F.rollR)} tiles away.`,
+    "rogue.2.5": () => `For ${n(F.bfuryDur)}s stand and fight, dodge every direct attack, and deliver ${F.bfuryStrikes} armour-ignoring strikes (attack x${n(F.bfuryAtkMul)}) to the nearest enemy hero (or else enemy). Fires in a hero duel below 75% health (or while taking hits), against 4+ melee foes, or in sudden death.`,
+    "mage.0.4": () => `Fireball deals ${pc(Math.max(0, F.pyroMul - 1))} more to its centre target if that is a hero.`,
+    "mage.0.5": () => `A meteor of radius ${n(F.meteorR)} (1.6s warning) dealing ${n(F.meteorDmg)} + attack x${n(F.meteorAtk)} (${n(F.meteorCastle)} to castles), stunning for ${n(F.meteorStun)}s and leaving burning ground (${n(F.meteorBurnDps)} DPS for ${n(F.meteorBurnDur)}s). Drops on the densest fighting clump (and castles if in reach) within 4.5 tiles, or on a target castle.`,
+    "mage.1.4": () => `Once per life, below ${pc(F.coldSnapHp)} health, Frost Nova is ready again.`,
+    "mage.1.5": () => `A ${n(F.blizzDur)}s blizzard of radius ${n(F.blizzR)} dealing ${n(F.blizzDps)} + attack x${n(F.blizzAtk)} a second that slows ${pc(F.blizzSlow)}, cuts attack speed ${pc(F.blizzAsDown)} and freezes enemies. Drops on the densest fighting clump (and castles if in reach) within 4.5 tiles, or when low health or in sudden death.`,
+    "mage.2.4": () => `Every 3rd basic attack siphons an enemy hero for ${pc(F.siphonAtk)} attack damage, freezes its cooldowns for ${n(F.siphonFreeze)}s, and speeds nearby allies' attacks by ${pc(F.siphonAs)} for ${n(F.siphonDur)}s.`,
+    "mage.2.5": () => `For ${n(F.warpDur)}s allies in radius ${n(F.warpR)} gain +${pc(F.warpBuf)} speed and enemy heroes' cooldowns freeze. Fires when 2+ healthy allies are clashing with an enemy hero or 4+ enemies within ${n(F.warpR)} tiles (or when low health or in sudden death).`,
+    "archer.0.4": () => `Arrow Volley fires a second volley for ${pc(F.barrageMul)} damage.`,
+    "archer.0.5": () => `A huge arrow storm (radius ${n(F.rainR)}, ${F.rainWaves} waves of ${n(F.rainDmg)} damage) that also cuts enemies' attack speed by ${pc(F.rainAsDown)}. Drops on the densest fighting clump (and castles if in reach) within range + 1, or when low health or in sudden death.`,
+    "archer.1.4": () => `Spike Trap recharges ${pc(F.quickHandsCut)} faster.`,
+    "archer.2.4": () => `Your lord earns ${pc(Math.max(0, F.bountyMul - 1))} more gold from your kills of enemy heroes.`,
+    "archer.2.5": () => `A telegraphed bolt for ${n(F.dragonDmg)} + attack x${n(F.dragonAtk)}, hurting the line behind it for ${n(F.dragonLineDmg)}. Capped at ${pc(F.dragonCap)} of the target hero's health. Fires up to 8 tiles at a #1 target or bounty hero at 55% health or below (50% for other heroes), or in sudden death.`,
+  };
+  const fn = D[`${cls}.${bi}.${i}`];
+  return fn ? fn() : null;
+}
+const nodeDesc = (cls, bi, i, rank, v2 = treeV2Now()) => { const live = skillFxDesc(cls, bi, i); if (live) return live; const n = treeNodeOf(cls, bi, i); return (v2 === 5 && n.desc5 ? n.desc5 : n.desc).replace(/\{(\d)\}/g, (_, k) => { const a = nodeVals(n, v2)[+k]; if (!a) return "?"; const x = ext(a, Math.max(1, rank || 1)); return Number.isInteger(x) ? x : +x.toFixed(2); }); };
 // spell animations for every active skill: the sim plays "v3_<class>_<tree>_<node>" through the usual SPELL_ART effects
 const treeSp = (cls, bi, i) => (bi === BASE_BI ? `v3_${cls}_base` : `v3_${cls}_${TREE_BKEY[bi]}_${TREE_NODE[i]}`);
 Object.keys(BASE_NODE).forEach(cls => { const n = BASE_NODE[cls]; SPELL_ART[treeSp(cls, BASE_BI, 0)] = { n: n.name, c: n.art[0], sym: n.art[1], fx: n.art[2], r: n.art[3], ...(n.art[4] ? { at: n.art[4] } : {}) }; });

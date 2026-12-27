@@ -1663,3 +1663,26 @@ test("negative & positive regressions: ranged block 70%, MKB control, snare rang
   assert.equal(ui.w3AtT3, true, "Wave 3 is open at Citadel");
   assert.deepEqual({ ...ui.afterWallDone }, { type: "castle", tab: "traps", grp: "base" }, "Finishing wall build returns to Base Defences tab");
 });
+
+test("T3b and T4 skill descriptions dynamically reflect live SKILL_FX values and Balance Portal overrides", () => {
+  const sim = loadSim();
+  const r = sim.run(`(() => {
+    const rallyDef = nodeDesc("warrior", 2, 5, 1);
+    const fearDef = nodeDesc("warrior", 2, 4, 1);
+    const fortDef = nodeDesc("warrior", 0, 5, 1);
+    const springDef = nodeDesc("shaman", 1, 4, 1);
+    applyBalanceOverrides({ "SKILL_FX.rallyAtk": 0.75, "SKILL_FX.fearR": 4 });
+    const rallyOv = nodeDesc("warrior", 2, 5, 1);
+    const fearOv = nodeDesc("warrior", 2, 4, 1);
+    applyBalanceOverrides(null);
+    const rallyReset = nodeDesc("warrior", 2, 5, 1);
+    return { rallyDef, fearDef, fortDef, springDef, rallyOv, fearOv, rallyReset };
+  })()`);
+  assert.match(r.rallyDef, /\+50% damage/, "Rallying Charge default shows +50% damage");
+  assert.match(r.fearDef, /within 3 tiles/, "Fear default shows 3 tiles");
+  assert.match(r.fortDef, /80% less damage.*5% max health/, "Fortress Wall default shows 80% ranged cut and 5% heal");
+  assert.match(r.springDef, /40% more/, "Healing Spring default shows 40% more");
+  assert.match(r.rallyOv, /\+75% damage/, "Rallying Charge reflects live SKILL_FX override");
+  assert.match(r.fearOv, /within 4 tiles/, "Fear reflects live SKILL_FX override");
+  assert.match(r.rallyReset, /\+50% damage/, "Reset restores +50% damage");
+});
