@@ -98,7 +98,7 @@ function runBattle(plans, seed, opts = {}) {
   // steering round trees: look this far ahead along a heading, and try headings turned by 15°, 30° … 165° off the way to the goal
   const TREE_LOOK = 1.2, TREE_TURNS = Array.from({ length: 11 }, (_, i) => { const a = (i + 1) * Math.PI / 12; return [dcos(a), dsin(a)]; });
   const treeRayClear = (x, y, ux, uy, L) => { for (let s = .3; s < L + .01; s += .3) if (treeHit(x + ux * s, y + uy * s)) return false; return true; };
-  const settle = e => { for (let i = 0; i < 5; i++) { const h = treeHit(e.x, e.y); if (!h) return; e.x += h.nx * (h.d + .01); e.y += h.ny * (h.d + .01); } }; // step clear of the trees (a few passes: a blockade's trees overlap)
+  const settle = e => { for (let i = 0; i < 12; i++) { const h = treeHit(e.x, e.y); if (!h) return; e.x += h.nx * (h.d + .01); e.y += h.ny * (h.d + .01); } }; // step clear of the trees (enough passes to clear overlapping grove trunks)
   const EV2 = plans.some(p => p.engV2); // engines v2: heroes and soldiers drop what they are doing for an enemy siege engine near their own castle
   const WV2 = plans.some(p => p.wallV2); // walls v2: every fence blocks everyone, its owner's soldiers too, so they route round through the gaps
 
@@ -1234,6 +1234,23 @@ function runBattle(plans, seed, opts = {}) {
     const distGoal = hyp(x - e.x, y - e.y);
     if (distGoal <= stop) return;
 
+    // Lightweight stuck guard: if pinned between overlapping tree/wall hitboxes for STUCK_SECS,
+    // allow a brief friendly-wall escape and force an immediate replan.
+    if (e.kind !== "totem" && distGoal > stop + .5) {
+      if (!e.mv || t - e.mv.t >= 1) {
+        const moved = e.mv ? hyp(e.x - e.mv.x, e.y - e.mv.y) : 1;
+        e.stuckN = moved < .15 ? (e.stuckN || 0) + 1 : 0;
+        e.mv = { t, x: e.x, y: e.y };
+        if (e.stuckN >= STUCK_SECS) {
+          if (WV2 && walls.some(q => q.hp > 0 && !hostile(e.pid, q.pid) && hyp(q.x0 + .5 - e.x, q.y0 + .5 - e.y) < 2.2)) {
+            e.ghostT = t + 1.5;
+          }
+          e.navPath = null;
+          e.stuckN = 0;
+        }
+      }
+    }
+
     // Holistic A* pathing around trees, castles, towers, and walls
     if (e.kind !== "totem" && !(e.ghostT > t) && distGoal > .35) {
       const ver = nav.version();
@@ -1792,8 +1809,8 @@ function runBattle(plans, seed, opts = {}) {
         const mates = ents.filter(x => !x.dead && x.pid === e.pid && x.tgt === o && x.range < 1.5), n = Math.max(3, mates.length), i = mates.indexOf(e);
         const base = datan2(mates[0].y - o.y, mates[0].x - o.x), a = base + (i < 0 ? 0 : i) * 2 * Math.PI / n;
         moveToward(e, o.x + dcos(a) * reach * .8, o.y + dsin(a) * reach * .8, .05, o);
-      } else if (ZV && e.kind === "unit" && e.range > 1.5 && e.job && e.job !== "guard" && P[e.pid].zv && d(e, o) > e.range + 2) { // zones v1: on the march, ranged soldiers and clerics keep behind their nearby melee line
-        const lead = ents.filter(x => !x.dead && x.pid === e.pid && x.kind === "unit" && x.job === e.job && x.range < 1.5 && !x.cart && !x.ram && !x.cat && x.order !== "guard" && d(x, e) <= 4.5);
+      } else if (ZV && e.kind === "unit" && e.range > 1.5 && e.job && e.job !== "guard" && P[e.pid].zv && d(e, o) > e.range + 2) { // zones v1: on the march, ranged soldiers and clerics keep behind their nearby advancing melee line
+        const lead = ents.filter(x => !x.dead && x.pid === e.pid && x.kind === "unit" && x.job === e.job && x.range < 1.5 && !x.cart && !x.ram && !x.cat && x.order !== "guard" && x.tgt === o && d(x, o) > x.range + .5 && d(x, e) <= 4.5);
         if (!lead.length || d(e, o) >= Math.min(...lead.map(x => d(x, o))) + .9) goTo(e, o.x, o.y, reach * .9, o);
       } else goTo(e, o.x, o.y, reach * .9, o);
       return;

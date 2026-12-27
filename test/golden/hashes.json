@@ -1,7 +1,7 @@
 {
  "note": "Recorded by `npm run golden:update`. Do not edit by hand.",
  "detmath": "9b576720fe65b1b9",
- "code": "97e99e98f68b4b4e",
+ "code": "d3b9ab7df2db0c1b",
  "cases": [
   {
    "name": "#0: 2 lords, day 1",
@@ -165,7 +165,7 @@
   },
   {
    "name": "#36: 3 lords, day 7",
-   "outcome": "c049983a7975d823"
+   "outcome": "559ff8076ecd12b5"
   },
   {
    "name": "#37: 4 lords, day 1",
@@ -217,7 +217,7 @@
   },
   {
    "name": "#48: 8 lords, day 6",
-   "outcome": "1176e2d16e64fe4d"
+   "outcome": "b5f9991a37a933bc"
   },
   {
    "name": "#49: 2 lords, day 1",
@@ -301,7 +301,7 @@
   },
   {
    "name": "#67: 5 lords, day 7",
-   "outcome": "dba9f4648770ddba"
+   "outcome": "6928f353421ab62b"
   },
   {
    "name": "#68: 8 lords, day 1",
