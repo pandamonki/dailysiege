@@ -21,7 +21,7 @@ const HELP = {
     ["Rush", "Below 75%, 50% and 25% castle health, the next eligible wave can leave early. Earlier departures count. Waves always leave at least 20 seconds apart, even at fallback."],
   ]],
   keep: ["Castle", [
-    ["Castle tiers", "Upgrade to Fortress (100g) and Citadel (200g) for more health, income and stronger units, gear and towers. Fire Towers deal 4× damage to siege engines."],
+    ["Castle tiers", "Upgrade to Fortress (320g) and Citadel (520g) for more health, income, free reinforcement waves, and stronger units, gear and towers. Fire Towers deal 4× damage to siege engines."],
     ["Waves", "Follow the link to Army → Deploy to review and buy the next wave. Each adds 3 soldier places and a free Footman."],
   ]],
   traps: ["Defences", [
@@ -35,7 +35,7 @@ const HELP = {
   banner: ["Coat of arms", "Tap a mini shield to choose a pattern or emblem. The large shield shows them together. Your banner flies over your castle and appears in replays and standings. Choose it during registration or change it on your first day."],
   shop: ["Shop", [
     ["Equipment", "Carry up to 6 items. Purchases from this planning phase refund in full. Older items sell for half price."],
-    ["Gifts", "Take 60 gold instead if all six slots are full or you already own every item on offer."],
+    ["Gifts", "Take 200 gold instead if all six slots are full or you already own every item on offer."],
     ["Damage", "Whetstone adds 7 attack. Gauntlets of Power and Daedalus each add 14. The green number shows their combined bonus before crits. Daedalus replaces the Crystalys crit roll. A Focused Aim crit takes priority over either item."],
     ["Defence & auras", "Only the strongest flat block applies. Different auras work together, but copies of the same aura do not stack."],
     ["Lifesteal", "Lifesteal uses the health your target loses after armour, block and shields. A Rogue with Vampiric Fang recovers up to 25.8 health for every 100 health taken."],
@@ -92,12 +92,12 @@ const HELP = {
   wall: ["Wall", "Tap a wall to sell it. If sealed, choose Draft new orders first. Tap twice to turn a wooden wall. Walls block everyone and connect diagonally. Leave a way through to your castle. Stone towers mark the ends and never fire or use tower slots. Breaches leave bare ends. Siege engines smash straight through. Walls rebuild free each day. You get 35g back on the turn you build one and 17g later."],
   wars: ["Your wars", "Select a group and confirm Open group to switch on this device. Other wars keep running. Preview an invitation by code or link before joining, or create a group of your own."],
   camp: ["Tavern", [
-    ["Betting", "Bet in 25g steps on the winner or the first lord knocked out. Bets last one battle. Day 1 pays 2.5×. Map seat order breaks ties on points. Odds scale by rank — top-3 favourites pay 1.4×, 1.5×, and 1.6×, 4th pays 2.0×, and underdogs scale up to 6.0×. All wagers are revealed publicly at the start of the battle replay, and winning payouts are paid at the end."],
+    ["Betting", "Bet in 25g steps (up to 200g per market) on the winner or the first lord knocked out. Bets last one battle. Day 1 pays 2.5×. Map seat order breaks ties on points. Odds scale by rank — top-3 favourites pay 1.4×, 1.5×, and 1.6×, 4th pays 2.0×, and underdogs scale up to 4.0×. All wagers are revealed publicly at the start of the battle replay, and winning payouts are paid at the end."],
     ["Mercenaries", "From Day 4 onward, mercenaries arrive at the tavern. Set your max bid (reserved upfront); in the ascending auction you only pay 25g above the next highest bidder (or the minimum if uncontested), and the rest is returned. Equal max bids go to the highest-ranked lord."],
   ]],
   invites: ["Invitations", "Lords asking to ally. Accept, decline, or decide later in Allies. Accepted pacts start at the next battle and pay any dowry."],
   gold: ["Treasury", [
-    ["Daily income", "Start Day 1 with 400g. Earn 280g after Day 1 (+40g each day), plus +90g/day for a Fortress or +170g/day for a Citadel."],
+    ["Daily income", "Start Day 1 with 450g. Earn 380g after Day 1 (+100g each day), plus +80g/day for a Fortress or +160g/day for a Citadel."],
     ["Extras", "Kill spoils, contracts, dowries, and catch-up gold for the bottom of the board are added after battle. Tap Battle bounties & spoils for exact last-hit payouts."],
   ]],
   bounties: ["Battle bounties", "Gold is awarded to whoever lands the killing blow on an enemy soldier, hero, or castle, plus top-3 leader bounties and centre hill bonuses."],

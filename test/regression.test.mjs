@@ -206,9 +206,9 @@ test("regression #2 (v1.43): hero placed in Guard zone stays on Guard; Mage plac
   assert.ok(r.frontDist > 3.5, `Front Mage should march out (frontDist=${r.frontDist.toFixed(2)})`);
 });
 
-test("regression #3 (v1.45): siege engine HP values (Ram 1500, Powder Cart 1300, Catapult 900)", () => {
+test("regression #3 (v1.45): siege engine HP values (Ram 1350, Powder Cart 1300, Catapult 900)", () => {
   const u = sim.get("UNITS");
-  assert.equal(u.ram.hp, 1500);
+  assert.equal(u.ram.hp, 1350);
   assert.equal(u.cart.hp, 1300);
   assert.equal(u.catapult.hp, 900);
 });
@@ -1419,7 +1419,7 @@ test("live balance sync: DS.init subscribes to config/balance via fs and applies
   })()`);
   assert.equal(result.ok, true, "DS.init() should succeed");
   assert.equal(result.subscribed, true, "DS.init() must subscribe to config/balance automatically");
-  assert.equal(result.before, 3000, "Rapier starts at default 3000g");
+  assert.equal(result.before, 2600, "Rapier starts at default 2600g");
   assert.equal(result.after, 2800, "Live config/balance snapshot must update itemCost immediately");
   assert.ok(result.renders >= 1, "Receiving live balance overrides must trigger render()");
 });
@@ -1685,4 +1685,27 @@ test("T3b and T4 skill descriptions dynamically reflect live SKILL_FX values and
   assert.match(r.rallyOv, /\+75% damage/, "Rallying Charge reflects live SKILL_FX override");
   assert.match(r.fearOv, /within 4 tiles/, "Fear reflects live SKILL_FX override");
   assert.match(r.rallyReset, /\+50% damage/, "Reset restores +50% damage");
+});
+
+test("economy rebalance: BET_MAX caps stakes, underdog odds cap at 4.0x, and towerSpent matches actual upgrade spend", () => {
+  const r = sim.run(`(() => {
+    const cleaned = cleanBets({ winner: { pid: "a", gold: 950 }, firstout: { pid: "c", gold: 250 } }, "b", ["a", "b", "c", "d"]);
+    const maxOdds = betOdds(10, 10, "winner");
+    const t1 = towerSpent("tower"), t2 = towerSpent("tower2"), t3 = towerSpent("towerA");
+    const exp1 = UNITS.tower.cost, exp2 = exp1 + TOWER_UP.tower.cost, exp3 = exp2 + TOWER_UP.tower2.cost;
+    return {
+      betMax: BET_MAX,
+      winStake: cleaned.winner?.gold,
+      foStake: cleaned.firstout?.gold,
+      maxOdds,
+      t1, t2, t3, exp1, exp2, exp3,
+    };
+  })()`);
+  assert.equal(r.betMax, 200);
+  assert.equal(r.winStake, 200, "cleanBets caps winner stake at BET_MAX");
+  assert.equal(r.foStake, 200, "cleanBets caps firstout stake at BET_MAX");
+  assert.equal(r.maxOdds, 4.0, "underdog odds cap at 4.0x");
+  assert.equal(r.t1, r.exp1, "Lv1 towerSpent matches UNITS.tower.cost");
+  assert.equal(r.t2, r.exp2, "Lv2 towerSpent matches Lv1 + Lv2 upgrade");
+  assert.equal(r.t3, r.exp3, "Lv3 towerSpent matches Lv1 + Lv2 + Lv3 upgrade");
 });

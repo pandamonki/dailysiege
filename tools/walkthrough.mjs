@@ -308,7 +308,7 @@ for (const name of engines) {
         S.captain = unit.id;
         psel = { t: "unit", id: unit.id };
         const base = String(unitStats(unit).atk);
-        for (const [item, bonus] of [["whetstone", "+5"], ["gauntlets", "+9"], ["daedalus", "+32"]]) {
+        for (const [item, bonus] of [["whetstone", "+5"], ["gauntlets", "+9"], ["daedalus", "+30"]]) {
           S.captainItem = item;
           renderPlanDock();
           const stats = document.querySelector("#pdock .pd-stats");
@@ -324,7 +324,7 @@ for (const name of engines) {
     for (const [item, rule, tier] of [
       ["whetstone", /\+5 attack/, 1], ["gauntlets", /\+9 attack/, 1],
       ["fang", /13\.8%.*health.*spells and poison/i, 2], ["crystalys", /Daedalus overrides Crystalys/i, 2],
-      ["daedalus", /\+32 attack.*25%.*2\.2×.*overrides Crystalys/i, 4],
+      ["daedalus", /\+30 attack.*25%.*2\.2×.*overrides Crystalys/i, 4],
     ]) {
       await tap(`#sheet [data-act="itier"][data-v="${tier}"]`);
       const card = `#sheet .shopg [data-act="ish"][data-v="${item}"]`;
@@ -574,7 +574,7 @@ for (const name of engines) {
         A.ibuy("jerkin");
         if (!spinSheet().includes('data-act="spingold"')) return false;
         A.spingold(); A.spingold(); A.resetplan();
-        return !S.spin && S.gold === 1460 && !S.items.length;
+        return !S.spin && S.gold === 1400 + SPIN_GOLD && !S.items.length;
       } finally { S = keep; sheet = null; render(); }
     });
     if (!ok) throw new Error("the deferred gift blocked the next gift or paid the wrong amount");

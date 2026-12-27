@@ -465,16 +465,16 @@ const A = {
   bstep: (v, k) => {
     if (!sheet || sheet.type !== "camp" || !BET_MARKETS[k]) return;
     const cur = betDraftStake(k), active = myBets()[k];
-    const room = avail() + (active ? active.gold : 0);
-    const next = Math.max(BET_STEP, cur + BET_STEP * Math.sign(+v));
-    if (next > cur && next > room) { toast("Not enough free gold."); return; }
+    const room = Math.min(BET_MAX, avail() + (active ? active.gold : 0));
+    const next = Math.max(BET_STEP, Math.min(BET_MAX, cur + BET_STEP * Math.sign(+v)));
+    if (next > cur && next > room) { toast(cur >= BET_MAX ? `Max wager is ${BET_MAX}g per market.` : "Not enough free gold."); return; }
     (sheet.betStake || (sheet.betStake = {}))[k] = next;
   },
   bsubmit: (v, k) => {
     if (S.locked || !BET_MARKETS[k] || !v) return;
     const meId = isLive() ? LIVE.uid : "you";
     if (k === "firstout" && v === meId) { toast("You can't bet on yourself to be knocked out first."); return; }
-    const stake = Math.floor(betDraftStake(k) / BET_STEP) * BET_STEP;
+    const stake = Math.min(BET_MAX, Math.floor(betDraftStake(k) / BET_STEP) * BET_STEP);
     const cur = myBets()[k], room = avail() + (cur ? cur.gold : 0);
     if (stake < BET_STEP || stake > room) { toast("Not enough free gold."); return; }
     S.bets = S.bets || {};

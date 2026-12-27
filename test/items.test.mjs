@@ -33,7 +33,7 @@ test("the shop and replay explain crit priority, lifesteal and duplicate auras",
   const desc = sim.get("itemDesc");
   for (const day of [undefined, "2026-12-19"]) {
     assert.match(desc("crystalys", day), /25%.*1\.8×.*Daedalus overrides Crystalys/i);
-    assert.match(desc("daedalus", day), /\+32 attack.*25%.*2\.2×.*overrides Crystalys/i);
+    assert.match(desc("daedalus", day), /\+30 attack.*25%.*2\.2×.*overrides Crystalys/i);
     assert.match(desc("fang", day), /13\.8%.*health.*spells and poison/i);
     assert.doesNotMatch(desc("fang", day), /overkill|stack|Rogue|Spirit Leech/i);
     for (const aura of ["banner", "standard", "pipe", "mender"]) assert.match(desc(aura, day), /do not stack/);
@@ -54,8 +54,8 @@ test("the shop, planning and battle use the same whole attack bonuses", () => {
   const attack = items => itemDuel(items).meta.find(m => m.kind === "champ");
   const base = attack([]).atk0;
   for (const [items, bonus] of [
-    [["whetstone"], 5], [["gauntlets"], 9], [["daedalus"], 32],
-    [["whetstone", "gauntlets", "daedalus"], 46],
+    [["whetstone"], 5], [["gauntlets"], 9], [["daedalus"], 30],
+    [["whetstone", "gauntlets", "daedalus"], 44],
   ]) {
     const hero = attack(items);
     if (items.length === 1) assert.ok(sim.get("itemDesc")(items[0]).startsWith(`+${bonus} attack`), items[0]);

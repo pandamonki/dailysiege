@@ -30,11 +30,11 @@ let CAPTAIN_HP_MUL = 1.3, CAPTAIN_ATK_MUL = 1.3; // Captain slot: +30% HP and da
 
 // ---- castle tiers, walls, shop items, hero levelling, gold ----
 const CASTLE_TIERS = [
-  { name: "Castle", cost: 0, hp: 1, note: "Where every lord begins. Earns base pay of 260 gold after day 1, growing 120 a day." },
-  { name: "Fortress", cost: 200, hp: 1.15, note: "+15% castle health, +100 gold a day, and unlocks Wave 2. Opens tier 2 gear, Arrow Slits, Bastions and stronger timber walls." },
-  { name: "Citadel", cost: 600, hp: 1.3, note: "+30% castle health, +200 gold a day, and unlocks Wave 3. Opens tier 3 gear, tier 3 units, the Ballista and stone walls." },
+  { name: "Castle", cost: 0, hp: 1, note: "Where every lord begins. Earns base pay of 380 gold after day 1, growing 100 a day." },
+  { name: "Fortress", cost: 320, hp: 1.15, note: "+15% castle health, +80 gold a day, and unlocks Wave 2. Opens tier 2 gear, Arrow Slits, Bastions and stronger timber walls." },
+  { name: "Citadel", cost: 520, hp: 1.3, note: "+30% castle health, +160 gold a day, and unlocks Wave 3. Opens tier 3 gear, tier 3 units, the Ballista and stone walls." },
 ];
-const CASTLE_INCOME = [0, 100, 200]; // extra gold a day for each castle tier
+const CASTLE_INCOME = [0, 80, 160]; // extra gold a day for each castle tier
 const UPGRADE_NEEDS = { weapon: [1, 2, 3], armour: [1, 2, 3], charm: [1, 2, 3], walls: [1, 2], tower: [2, 3] }; // castle tier each upgrade tier needs
 const WALL_TIERS = [{ name: "Palisade", hp: 200 }, { name: "Timber Wall", hp: 350 }, { name: "Stone Wall", hp: 500 }]; // from the defences update (plans stamped trapV2); earlier battles replay with WALL_HP_V1
 const WALL_HP_V1 = [200, 340, 520];
@@ -51,20 +51,20 @@ let HOLD_END = 180; // orders to hold the battleground last 3 minutes, then armi
 let CTR_BONUS = 1.25; // any hero standing on the battleground earns 25% more gold and XP, held or contested
 const CTR_R = 2.0; // the centre: bonus XP and gold for whoever holds it
 const GOLD_KILL = { unit: 3, militia: 2, summon: 1, guard: 3 };
-let UNIT_KILL_GOLD_PCT = .1; // unit kill gold: 10% of unit cost
-let CASTLE_KILL_GOLD = 50, CASTLE_KILL_PER_LVL = 5; // castle kill gold: base + per victim hero level
+let UNIT_KILL_GOLD_PCT = .05; // unit kill gold: 5% of unit cost
+let CASTLE_KILL_GOLD = 35, CASTLE_KILL_PER_LVL = 2; // castle kill gold: base + per victim hero level
 const castleKillGold = lvl => CASTLE_KILL_GOLD + CASTLE_KILL_PER_LVL * Math.max(1, lvl || 1);
 let SANTA_GOLD_BASE = 60, SANTA_GOLD_PER_DAY = 30; // Santa kill gold: base + per day
-let CATCHUP_GOLD_BASE = 100, CATCHUP_GOLD_EXTRA = 200; // catch-up bonus for bottom 30% lords
-let START_GOLD = 360; // day 1 starting gold
-let BASE_INCOME = 260, INCOME_RAMP = 120; // pay after battle 1, and how much it grows with each day of the week
+let CATCHUP_GOLD_BASE = 80, CATCHUP_GOLD_EXTRA = 140; // catch-up bonus for bottom 30% lords
+let START_GOLD = 450; // day 1 starting gold
+let BASE_INCOME = 380, INCOME_RAMP = 100; // pay after battle 1, and how much it grows with each day of the week
 const baseIncome = d => BASE_INCOME + INCOME_RAMP * (Math.max(1, d) - 1); // base pay earned after the battle of day d
 const startGold = dayNo => { let g = START_GOLD; for (let d = 1; d < dayNo; d++) g += baseIncome(d); return g; }; // what a lord who joins on day dayNo starts with
 const curDayNo = () => (typeof isLive === "function" && isLive()) ? liveClock().dayNo : DAY; // the day being planned
 function catchUpGold(n, idxFromBottom) { const k = Math.max(1, Math.round(n * .3)); return idxFromBottom < k ? Math.round(CATCHUP_GOLD_BASE + CATCHUP_GOLD_EXTRA * (1 - idxFromBottom / k)) : 0; }
 
-let HERO_KILL_BASE = 15, HERO_KILL_PER_LVL = 3; // base hero kill gold: 15 + 3 per hero level
-const BOUNTY = { base: 15, rank: [50, 25, 15], perLvl: 5, dayScale: .25 }; // top-3 leaderboard bounty; rank bonus scales by day (0.5x day 1 -> 2.0x day 7)
+let HERO_KILL_BASE = 15, HERO_KILL_PER_LVL = 2; // base hero kill gold: 15 + 2 per hero level
+const BOUNTY = { base: 15, rank: [40, 25, 15], perLvl: 3, dayScale: .2 }; // top-3 leaderboard bounty; rank bonus scales by day (0.5x day 1 -> 1.7x day 7)
 const bountyDayMul = dayNo => .5 + (BOUNTY.dayScale || 0) * (Math.max(1, dayNo || 1) - 1);
 const bountyGold = (rank, lvl, dayNo) => {
   if (!rank || rank > 3) return 0;

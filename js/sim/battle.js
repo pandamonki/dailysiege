@@ -511,7 +511,7 @@ function runBattle(plans, seed, opts = {}) {
     const rk = RANKS[v.pid], bDay = opts.dayNo || 1, bG = ((v.kind === "champ" || v.kind === "castle") && rk && rk <= 3) ? (v.kind === "castle" ? bountyGold(rk, (champOf(v.pid) || {}).heroLvl, bDay) : bountyHeroGold(rk, v.heroLvl, bDay)) : 0; // dynamic leader bounty: scales by day & level (full for keep, 1/3rd for hero)
     let g = baseG + bG;
     if (HV3) g *= kit.goldMul(kc, v);
-    if (inCentre(v.x, v.y)) g *= 1.5;
+    if (inCentre(v.x, v.y)) g *= 1.15;
     if (TW === "bloodmoon" && v.kind === "champ") g *= TWIST_BLOODMOON;
     { const kh = champOf(kc.pid); if (kh && live(kh) && inCentre(kh.x, kh.y)) g *= CTR_BONUS; }
     g = Math.round(g); P[kc.pid].gold += g;
@@ -553,7 +553,7 @@ function runBattle(plans, seed, opts = {}) {
       if (c.k === "salve" && e.hp / e.maxhp < ITEM_FX.salveAt) { c.ready = t + ITEMS[c.k].cd * cdr; heal(e, e.itemV6 ? ITEM_V6.salve : e.itemV5 ? SALVE_V5 : e.maxhp * .35, false, e, "Healing Salve"); txt(e, "Salve", "#9cf09c"); }
       else if (c.k === "elixir" && live(e.tgt) && d(e, e.tgt) <= e.range + 1) { c.ready = t + ITEMS[c.k].cd * cdr; setFx(e, "asbuf", ITEM_FX.elixirDur, e.itemV5 ? ELIXIR_V5 / Math.max(.3, e.as - ELIXIR_V5) : .25); txt(e, "Fury!", "#ff8a7a"); }
       else if (c.k === "net") { const v = minBy(enemiesNear(e, e.x, e.y, ITEM_FX.netR).filter(x => x.kind === "champ"), x => d(x, e)); if (v) { c.ready = t + ITEMS[c.k].cd * cdr; setFx(v, "root", ITEM_FX.netRoot); shot(e, v, "#c9a46a", 2); txt(v, "Netted", "#e8cf9a"); } }
-      else if (c.k === "shiva") { const vs = enemiesNear(e, e.x, e.y, ITEM_FX.shivaR); if (vs.length >= ITEM_FX.shivaMin) { c.ready = t + ITEMS[c.k].cd * cdr; aoe(e.x, e.y, ITEM_FX.shivaR, "#9fe4ff", .6); vs.forEach(x => { deal(e, x, ITEM_FX.shivaDmg, { aoe: 1, ab: "Shiva's Guard" }); if (live(x)) setFx(x, "slow", ITEM_FX.shivaSlowDur, ITEM_FX.shivaSlow); }); txt(e, "Shiva's Guard", "#bdeeff"); } }
+      else if (c.k === "shiva") { const vs = enemiesNear(e, e.x, e.y, ITEM_FX.shivaR); if (vs.length >= ITEM_FX.shivaMin) { c.ready = t + ITEMS[c.k].cd * cdr; aoe(e.x, e.y, ITEM_FX.shivaR, "#9fe4ff", .6); vs.forEach(x => { deal(e, x, ITEM_FX.shivaDmg, { aoe: 1, ab: "Shiva's Guard", itemProc: 1 }); if (live(x)) setFx(x, "slow", ITEM_FX.shivaSlowDur, ITEM_FX.shivaSlow); }); txt(e, "Shiva's Guard", "#bdeeff"); } }
       else if (c.k === "antimagic" && e.engT != null && (e.shellV2 || t - e.engT >= e.shellAt - 1e-6)) { const sd = e.itemV6 ? ITEM_V6.shellDur : 5; c.ready = t + ITEMS[c.k].cd * cdr; setFx(e, "shell", sd, e.itemV6 ? 1 : .7); if (e.itemV6) e.shellFull = 1; ev({ ty: "shell", id: e.id, dur: sd }); txt(e, "Anti-Magic Shell", "#9ff0e0"); }
       else if (c.k === "mirrorshield" && e.hp / e.maxhp < ITEM_FX.mirrorAt) { c.ready = t + ITEMS[c.k].cd * cdr; setFx(e, "mirror", ITEM_FX.mirrorDur, ITEM_FX.mirrorReflect); if (HV3 && kit.addShield) kit.addShield(e, ITEM_FX.mirrorShield, ITEM_FX.mirrorDur); aoe(e.x, e.y, 1.1, "#d098ff", .5); txt(e, "Mirror Shield", "#e4c4ff"); }
       else if (c.k === "scroll" && e.itemV6) { // Rune of Homecoming v6: whenever off cooldown, as the castle comes under attack or the hero runs low, a 1.5s channel, then home
@@ -626,21 +626,28 @@ function runBattle(plans, seed, opts = {}) {
     if (fxv(tgt, "invuln")) { if (o.big) txt(tgt, "Immune", "#ffe082"); return 0; }
     if (HV3 && kit.blocked(src, tgt, o)) return 0;
     const atype = o.atype || (src && src.atype) || "pure";
-    if (!o.aoe && !(src && src.trueStrike)) {
+    if (!o.aoe) {
       const bf = HV3 && fxv(tgt, "bladefury");
-      const evC = tgt.evade || 0;
-      const skC = HV3 && tgt.tr ? kit.dodgeChance(tgt, src, atype) : 0;
-      const dodgeC = bf ? 1 : Math.min(.4, 1 - (1 - evC) * (1 - skC)); // unified dodge cap: 40% combined item + skill (except Blade Fury)
-      if (dodgeC > 0 && rng() < dodgeC) {
+      if (bf) {
         txt(tgt, "Dodge", "#f1e6c0");
-        if (HV3 && tgt.tr && skC > 0) kit.onDodge(tgt, src);
-        else {
-          if (tgt.counter && live(src) && !o.counter) { shot(tgt, src, tgt.shot || "#fff"); deal(tgt, src, tgt.atk * .8, { counter: 1, ab: "Evasion" }); }
-          if (tgt.kite && src) { const dd = d(tgt, src) || 1; tgt.x += (tgt.x - src.x) / dd * .7; tgt.y += (tgt.y - src.y) / dd * .7; }
-        }
+        if (HV3 && tgt.tr) kit.onDodge(tgt, src);
         return 0;
       }
-      if (src && fxv(src, "blind") && rng() < Math.min(.5, fxv(src, "blind") === 1 ? .5 : fxv(src, "blind"))) { txt(tgt, "Miss", "#ccc"); return 0; }
+      if (!(src && src.trueStrike)) {
+        const evC = tgt.evade || 0;
+        const skC = HV3 && tgt.tr ? kit.dodgeChance(tgt, src, atype) : 0;
+        const dodgeC = Math.min(.4, 1 - (1 - evC) * (1 - skC)); // unified dodge cap: 40% combined item + skill (except Blade Fury)
+        if (dodgeC > 0 && rng() < dodgeC) {
+          txt(tgt, "Dodge", "#f1e6c0");
+          if (HV3 && tgt.tr && skC > 0) kit.onDodge(tgt, src);
+          else {
+            if (tgt.counter && live(src) && !o.counter) { shot(tgt, src, tgt.shot || "#fff"); deal(tgt, src, tgt.atk * .8, { counter: 1, ab: "Evasion" }); }
+            if (tgt.kite && src) { const dd = d(tgt, src) || 1; tgt.x += (tgt.x - src.x) / dd * .7; tgt.y += (tgt.y - src.y) / dd * .7; }
+          }
+          return 0;
+        }
+        if (src && fxv(src, "blind") && rng() < Math.min(.5, fxv(src, "blind") === 1 ? .5 : fxv(src, "blind"))) { txt(tgt, "Miss", "#ccc"); return 0; }
+      }
     }
     const abil = !!(o.ab || curAb) && !o.reflected, plain = !abil && !o.dot && !o.reflected; // abil: a hero ability or ultimate; plain: an ordinary weapon hit
     let m = 1;
@@ -1838,18 +1845,18 @@ function runBattle(plans, seed, opts = {}) {
       if (e.cls === "archer" && (!V4 || t - e.hitT < 1)) { const th = minBy(enemiesNear(e, e.x, e.y, 2.6).filter(x => x.range < 2.5), x => d(x, e)); if (th) e.fleeUntil = t + .6; } // from BAL_V4 only while being hit
       if (dealt && e.itemSet && e.itemSet.size && live(o)) { if (e.itemSet.has("frostdagger")) setFx(o, "slow", ITEM_FX.frostDur, ITEM_FX.frostSlow); if (e.itemSet.has("venomorb")) addDot(o, e, ITEM_FX.venomDps, ITEM_FX.venomDur, "orb");
         if (e.itemSet.has("corruptorb")) setFx(o, "vuln", ITEM_FX.corruptDur, ITEM_FX.corruptVuln);
-        if (e.itemSet.has("fireorb")) { const fr = e.itemV6 ? ITEM_V6.fireR : 1.3, sp = enemiesNear(e, o.x, o.y, fr).filter(x => x !== o); ev({ ty: "fireorb", x: o.x, y: o.y, r: fr, dur: .35 }); sp.forEach(x => deal(e, x, dealt * (e.itemV6 ? ITEM_V6.fireSplash : .35), { aoe: 1, ab: "Orb of Fire" })); }
-        if (e.itemSet.has("sparkstone")) { e.sparkN = (e.sparkN || 0) + 1; if (e.sparkN % ITEM_FX.sparkEvery === 0 && live(o)) { shot(e, o, "#70c8ff", 1.5); deal(e, o, ITEM_FX.sparkDmg, { aoe: 1, ab: "Sparkstone", atype: "magic" }); } }
+        if (e.itemSet.has("fireorb")) { const fr = e.itemV6 ? ITEM_V6.fireR : 1.3, sp = enemiesNear(e, o.x, o.y, fr).filter(x => x !== o); ev({ ty: "fireorb", x: o.x, y: o.y, r: fr, dur: .35 }); sp.forEach(x => deal(e, x, dealt * (e.itemV6 ? ITEM_V6.fireSplash : .35), { aoe: 1, ab: "Orb of Fire", itemProc: 1 })); }
+        if (e.itemSet.has("sparkstone")) { e.sparkN = (e.sparkN || 0) + 1; if (e.sparkN % ITEM_FX.sparkEvery === 0 && live(o)) { shot(e, o, "#70c8ff", 1.5); deal(e, o, ITEM_FX.sparkDmg, { aoe: 1, ab: "Sparkstone", atype: "magic", itemProc: 1 }); } }
         if (e.itemSet.has("maelstrom") && rng() < ITEM_FX.maelChance) {
           let cur = o; const hit = new Set([o]);
-          deal(e, o, ITEM_FX.maelDmg, { aoe: 1, ab: "Maelstrom", atype: "magic" }); shot(e, o, "#64d8ff", 2);
+          deal(e, o, ITEM_FX.maelDmg, { aoe: 1, ab: "Maelstrom", atype: "magic", itemProc: 1 }); shot(e, o, "#64d8ff", 2);
           for (let j = 1; j < ITEM_FX.maelJumps; j++) {
             const nx = minBy(enemiesNear(e, cur.x, cur.y, ITEM_FX.maelR).filter(x => !hit.has(x) && x.kind !== "castle"), x => d(cur, x));
-            if (!nx) break; hit.add(nx); shot(cur, nx, "#64d8ff", 2); deal(e, nx, ITEM_FX.maelDmg, { aoe: 1, ab: "Maelstrom", atype: "magic" }); cur = nx;
+            if (!nx) break; hit.add(nx); shot(cur, nx, "#64d8ff", 2); deal(e, nx, ITEM_FX.maelDmg, { aoe: 1, ab: "Maelstrom", atype: "magic", itemProc: 1 }); cur = nx;
           }
         }
         if (e.itemSet.has("basher") && live(o) && o.kind !== "castle" && !(e.bashT > t) && rng() < ITEM_FX.bashChance) {
-          e.bashT = t + ITEM_FX.bashCd; setFx(o, "stun", ITEM_FX.bashStun); deal(e, o, ITEM_FX.bashDmg, { aoe: 1, ab: "Skullbasher" }); txt(o, "Bash!", "#ff8a6a");
+          e.bashT = t + ITEM_FX.bashCd; setFx(o, "stun", ITEM_FX.bashStun); deal(e, o, ITEM_FX.bashDmg, { aoe: 1, ab: "Skullbasher", itemProc: 1 }); txt(o, "Bash!", "#ff8a6a");
         } }
       if (dealt && e.poison) { addDot(o, e, e.poison.dps, 4, "poison"); if (e.poison.weaken) setFx(o, "weaken", 4); }
     }
@@ -2000,7 +2007,7 @@ function runBattle(plans, seed, opts = {}) {
       else if (tr.type === "blade") { const dx = o.x - tr.x, dy = o.y - tr.y, L = hyp(dx, dy) || 1, ux = dx / L, uy = dy / L, px = -uy, py = ux;
         for (let k = -3; k <= 3; k++) ev({ ty: "shot", x1: tr.x + px * k * .35, y1: tr.y + py * k * .35, x2: tr.x + px * k * .45 + ux * 4, y2: tr.y + py * k * .45 + uy * 4, c: "#d7dde2", w: 2 });
         aoe(tr.x, tr.y, .8, "#d7dde2", .5); enemiesNear({ pid: tr.pid }, tr.x + ux * 2, tr.y + uy * 2, 2.4).forEach(v => deal(null, v, TD.blade, { aoe: 1, big: 1, trapPid: tr.pid, atype: "pure" })); }
-      else if (tr.type === "bomb") { aoe(tr.x, tr.y, BOMB_R, "#ff8a3a", .7); enemiesNear({ pid: tr.pid }, o.x, o.y, BOMB_R).forEach(v => deal(null, v, TD.bomb, { aoe: 1, big: 1, trapPid: tr.pid, atype: "pure" })); }
+      else if (tr.type === "bomb") { aoe(tr.x, tr.y, BOMB_R, "#ff8a3a", .7); enemiesNear({ pid: tr.pid }, o.x, o.y, BOMB_R).forEach(v => deal(null, v, TD.bomb ?? TRAP_DMG.bomb, { aoe: 1, big: 1, trapPid: tr.pid, atype: "pure" })); }
       else if (tr.type === "sand") { aoe(tr.x, tr.y, .8, "#d9c48a", .6); setFx(o, "root", SAND_SECS); txt(o, "Stuck in sand", "#e8cf9a"); }
       else { aoe(tr.x, tr.y, SNARE_R, "#c9a46a", .6); enemiesNear({ pid: tr.pid }, tr.x, tr.y, SNARE_R).filter(v => v.kind === "champ").forEach(v => { setFx(v, "root", SNARE_SECS); txt(v, "Snared", "#e8cf9a"); }); }
       if (tr.pid === mePid) log(`Your ${TRAPS[tr.type].name.toLowerCase()} caught ${o.kind === "champ" ? `${lposs(o.pid)} hero` : `one of ${lposs(o.pid)} soldiers`}.`, "you");

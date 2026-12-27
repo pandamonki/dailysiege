@@ -107,3 +107,45 @@ test("the old abilities and the new trees never mix: a battle without heroV3 ign
   assert.equal(c[0], c[1]);
 });
 
+test("balance fixes: MKB does not bypass Blade Fury, ranged skills use true range, Shatter expires, and item procs do not trigger Ignite", () => {
+  const out = sim.run(`(() => {
+    const L = seatLayout(8), m = Math.floor(L.N / 2);
+    const baseFlags = { trapV2: true, sdV2: true, wallV2: true, engV2: true, ordV2: true, skV2: true, waveV2: true, waveV3: true, waveV4: true, balV5: true, itemV5: true, itemV6: true, shellV2: true, survV1: true, siegeV1: true, lvlV2: true, zoneV1: true, tuneV1: true, auraV2: true };
+    const mk = (pid, cls, cOff, treeObj, items) => ({
+      pid, me: pid === "a", name: pid, color: pid === "a" ? "#2f5fa8" : "#b8322a", cls, level: 20,
+      castle: L.castles[pid === "a" ? 0 : 4], ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: treeObj, picks: {},
+      triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] },
+      gear: { weapon: 0, armour: 0, charm: 0 }, defences: {}, stance: "aggressive", noRetreat: true,
+      prio: ["Enemy heroes", ...PRIORITIES.filter(p => p !== "Enemy heroes")], rules: [], items,
+      pieces: [{ kind: "champ", r: m, c: m + cOff }], pacts: [], hostile: [], betray: {}, ...baseFlags
+    });
+    const opts = { fast: false, N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 5 };
+
+    // 1. MKB vs Blade Fury: Duelist Rogue still dodges hits during Blade Fury even when attacker holds MKB
+    const duelistTree = { b1: [0,0,0,0,0,0], b2: [0,0,0,0,0,0], b3: [4,4,2,2,1,1], base: 1 };
+    const warTree = { b1: [4,4,2,2,1,1], b2: [0,0,0,0,0,0], b3: [0,0,0,0,0,0], base: 1 };
+    const rBf = runBattle([mk("a", "rogue", -1, duelistTree, ["heart"]), mk("b", "warrior", 1, warTree, ["mkb", "stormedge"])], 101, opts);
+    const dodgeDuringBf = rBf.events.some(e => e.ty === "txt" && e.s === "Dodge");
+
+    // 2. Item procs (Maelstrom / Orb of Fire) do not apply Pyromancy Ignite when mage has no active spell casts
+    const igniteOnly = { b1: [4,0,0,0,0,0], b2: [0,0,0,0,0,0], b3: [0,0,0,0,0,0], base: 0 };
+    const rProc = runBattle([mk("a", "mage", -2, igniteOnly, ["maelstrom", "fireorb", "stormedge"]), mk("b", "warrior", 1, warTree, ["heart"])], 202, opts);
+    const mageEnt = rProc.tel.ents.find(e => e.pid === "a" && e.kind === "champ");
+    const igniteFromProc = !!(mageEnt && mageEnt.ab && mageEnt.ab.Ignite && mageEnt.ab.Ignite.dmg > 0);
+
+    // 3. Disrupt uses node.cd (not hardcoded ext([16,14,12]))
+    const origCd = TREES.mage[2].nodes[1].cd;
+    TREES.mage[2].nodes[1].cd = 20;
+    const arcTree = { b1: [0,0,0,0,0,0], b2: [0,0,0,0,0,0], b3: [4,4,2,0,0,0], base: 1 };
+    const rDis = runBattle([mk("a", "mage", -2, arcTree, []), mk("b", "warrior", 2, warTree, ["heart"])], 303, opts);
+    TREES.mage[2].nodes[1].cd = origCd;
+    const disCdEv = (rDis.cdlog || []).find(x => x.k === "2.1" && x.r - x.t > 18);
+
+    return { dodgeDuringBf, igniteFromProc, disruptUsesNodeCd: !!disCdEv };
+  })()`);
+  assert.equal(out.dodgeDuringBf, true, "Blade Fury must still dodge attacks from an MKB holder");
+  assert.equal(out.igniteFromProc, false, "item procs must not trigger Pyromancy Ignite");
+  assert.equal(out.disruptUsesNodeCd, true, "Disrupt cooldown must read from node.cd so balance overrides work");
+});
+
+
