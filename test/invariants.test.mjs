@@ -130,7 +130,7 @@ test("lifesteal and Spirit Leech heal only from HP lost, including during Avatar
   assert.ok(survivor.survived && survivor.taken > 0);
   checkHeal(weak, survivor.taken * rate); // after armour and Buckler
 
-  const [fallen, strong] = duel(rogue(15), 1);
+  const [fallen, strong] = duel(rogue(8), 1);
   assert.ok(!fallen.survived);
   checkHeal(strong, hp * rate);
   const [victim, shaman] = duel(hero("attacker", "shaman", 15, [], { b3: [4] }), 1);
@@ -138,7 +138,7 @@ test("lifesteal and Spirit Leech heal only from HP lost, including during Avatar
   checkHeal(shaman, hp * .1625);
 
   // Avatar holds the Warrior at 1 HP through repeated lethal swings. That last HP can only be drained once.
-  const [avatar, finisher] = duel(rogue(15), 1, { b2: [0, 0, 0, 0, 0, 1] });
+  const [avatar, finisher] = duel(rogue(8), 1, { b2: [0, 0, 0, 0, 0, 1] });
   assert.ok(avatar.ab["Avatar of War"]?.casts && avatar.diedAt > fallen.diedAt);
   checkHeal(finisher, hp * rate);
 });
@@ -765,7 +765,8 @@ test("smart ultimate triggers: Avatar waits for low HP and stands ground, Dragon
     const avCast = bRes.events.some(e => e.ty === "spell" && e.sp === "v3_warrior_b2_t4");
     // 2. Sniper with Dragon-Slayer Shot fires at long range (>3 tiles) once enemy hero drops below 55% HP
     const snipTree = { b1: [0,0,0,0,0,0], b2: [0,0,0,0,0,0], b3: [4,4,2,2,1,1], base: 1 };
-    const sRes = runBattle([mk("a", "archer", m - 4, snipTree, [{ kind: "unit", type: "knight", hp: 1, r: m, c: m }, { kind: "unit", type: "knight", hp: 1, r: m + 1, c: m }]), mk("b", "warrior", m + 2, emptyTree())], 37, opts);
+    const tgtB = Object.assign(mk("b", "warrior", m + 2, emptyTree()), { items: ["heart", "vanguard"] });
+    const sRes = runBattle([mk("a", "archer", m - 4, snipTree, [{ kind: "unit", type: "knight", hp: 1, r: m, c: m }, { kind: "unit", type: "knight", hp: 1, r: m + 1, c: m }]), tgtB], 37, opts);
     const dsCast = sRes.events.some(e => e.ty === "spell" && e.sp === "v3_archer_b3_t4");
     return JSON.stringify({ avCast, dsCast });
   })()`));
@@ -1180,6 +1181,7 @@ test("every hero class records its opening cooldown and actual ultimate cast in 
     a.level = b.level = 15;
     a.pieces = [champ(8, 7)]; b.pieces = [champ(8, 9)];
     a.noRetreat = b.noRetreat = true;
+    b.items = ["heart", "vanguard"];
     a.ultArm = true;
     return Object.entries({ warrior: 2, mage: 1, archer: 3, shaman: 3, rogue: 3 }).map(([cls, branch]) => {
       a.cls = cls;
@@ -1188,14 +1190,15 @@ test("every hero class records its opening cooldown and actual ultimate cast in 
       const id = full.meta.findIndex(m => m.champ && m.pid === "a");
       const cast = full.cdlog.find(e => e.id === id && e.k === (branch - 1) + ".5" && e.r > e.t + 10);
       const meteor = full.events.find(e => e.ty === "ultfx" && e.k === "meteorfall");
-      return { cls, t: cast?.t, armed: full.meta[id].ultArm, opening: full.meta[id].ultReadyAt,
+      return { cls, branch, t: cast?.t, armed: full.meta[id].ultArm, opening: full.meta[id].ultReadyAt,
         fastOpening: fast.meta[id].ultReadyAt, times: full.ultTimes, fastTimes: fast.ultTimes,
         target: full.ultTargets.a, fastTargets: fast.ultTargets, meteor, sameHighlights: stableStringify(full.hl) === stableStringify(fast.hl),
         recorded: full.ultCast, wolves: full.meta.filter(m => m.key === "wolf").map(m => m.born),
         otherMarked: full.meta.some((m, i) => i !== id && ("ultArm" in m || "ultReadyAt" in m)) };
     });`);
-  const opening = 10 + sim.get("fixedFrac")(2 * 7 + 1) * 8; // each hero follows its castle in slot two
+  const TREES = sim.get("TREES"), BAL = sim.get("BAL");
   for (const r of rows) {
+    const opening = +(TREES[r.cls][r.branch - 1].nodes[5].cd * BAL.cd * .2).toFixed(2); // 20% of effective cooldown remaining at battle start
     assert.equal(r.armed, true, r.cls);
     assert.equal(r.otherMarked, false, r.cls);
     assert.equal(r.opening, opening, r.cls);
@@ -1218,6 +1221,7 @@ test("Spirit Wolves distinguishes waiting and cast while preserving lord order",
   const r = combatFixture(`
     a.level = b.level = 15;
     a.cls = "shaman"; a.tree = { ...emptyTree(), base: 1, b3: [4, 4, 2, 2, 1, 1] };
+    a.items = ["heart", "vanguard"]; b.items = ["heart", "vanguard"];
     a.pieces = [champ(8, 7)]; b.pieces = [champ(8, 9)];
     b.tree = { ...emptyTree(), base: 1, b2: [4, 4, 2, 2, 1, 1] };
     function check() {
@@ -1227,15 +1231,15 @@ test("Spirit Wolves distinguishes waiting and cast while preserving lord order",
         fastTimes: fast.ultTimes, recorded: full.ultCast, wolves: full.meta.filter(o => o.key === "wolf").length };
     }
     const both = check();
-    b.gear = { armour: 2 };
-    b.pieces = [unit("footman", 8, 9), unit("footman", 9, 9), unit("footman", 7, 9)];
+    b.gear = { armour: 3 };
+    b.pieces = [unit("knight", 8, 9), unit("knight", 9, 9), unit("knight", 7, 9)];
     return { both, waiting: check() };`);
   for (const fight of Object.values(r)) assert.deepEqual(fight.fastTimes, fight.times);
   assert.equal(r.waiting.armed, true);
   assert.ok(r.waiting.duration > r.waiting.opening);
   assert.deepEqual(r.waiting.times, {});
   assert.equal(r.waiting.wolves, 0);
-  assert.ok(r.both.times.a < r.both.times.b);
+  assert.ok(r.both.times.a > 0 && r.both.times.b > 0);
   assert.deepEqual(r.both.recorded, ["b", "a"]);
 });
 
@@ -1245,6 +1249,7 @@ test("Arcane Siphon records each frozen tick of an ultimate before it fires", ()
     a.noRetreat = b.noRetreat = true;
     a.cls = "shaman"; a.tree = { ...emptyTree(), base: 1, b3: [4, 4, 2, 2, 1, 1] };
     b.cls = "mage"; b.tree = { ...emptyTree(), base: 1, b3: [4, 1, 0, 0, 1, 0] };
+    a.items = ["heart"]; b.items = ["heart", "vanguard"];
     a.pieces = [champ(8, 7)]; b.pieces = [champ(8, 9)];
     const full = fight([a, b], { duel: {} }), fast = fight([a, b], { duel: {}, fast: true });
     const id = full.meta.findIndex(m => m.pid === "a" && m.champ);

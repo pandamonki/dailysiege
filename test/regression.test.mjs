@@ -1350,7 +1350,7 @@ test("hero ultimates: cooldown-based multi-cast in one match and configurable vi
   })()`);
   assert.equal(r.ultFieldCount, 15, "all 15 hero ultimates should have configurable cooldown fields");
   assert.ok(r.casts >= 2, `Spirit Wolves with 8s override CD should cast multiple times in one match (got ${r.casts})`);
-  assert.equal(r.defaultCd, 180, "default cooldown restored cleanly after reset");
+  assert.equal(r.defaultCd, 120, "default cooldown restored cleanly after reset");
 });
 
 test("hero skill values match descriptions 1-to-1 with no hidden talent multiplier", () => {
@@ -1776,6 +1776,7 @@ test("ultimate timing balance: Empowered Synergies skips Time Warp, Rallying Cha
       mk("b", "warrior", N - 4, warTree, [{ kind: "champ", r: m, c: 12 }, { kind: "unit", type: "footman", hp: 1, r: m - 1, c: 12 }, { kind: "unit", type: "footman", hp: 1, r: m + 1, c: 12 }]),
     ], 111, opts);
     const arcHero = resArc.meta.findIndex(x => x.pid === "a" && x.kind === "champ");
+    const warpReadyAt = resArc.meta[arcHero] && resArc.meta[arcHero].ultReadyAt;
     const warpLog = (resArc.cdlog || []).find(c => c.id === arcHero && c.k === "2.5" && c.r > c.t + 10);
     const warpCd = warpLog ? +(warpLog.r - warpLog.t).toFixed(2) : null;
 
@@ -1802,9 +1803,17 @@ test("ultimate timing balance: Empowered Synergies skips Time Warp, Rallying Cha
     const dueEnt = (resDue.tel.ents || []).find(e => e.pid === "a" && e.kind === "champ");
     const bfAb = (dueEnt && dueEnt.ab && dueEnt.ab["Blade Fury"]) || { casts: 0, dmg: 0 };
 
-    return { warpCd, expectedWarpCd: +(50 * BAL.cd).toFixed(2), rallyCasts, bfCasts: bfAb.casts, bfDmg: bfAb.dmg };
+    const expectedWarpCd = +(90 * BAL.cd).toFixed(2);
+    return {
+      warpCd, expectedWarpCd, warpReadyAt, expectedWarpReady: +(expectedWarpCd * .2).toFixed(2),
+      wolfCd: TREES.shaman[2].nodes[5].cd, wolfDur: SKILL_FX.wolfDur,
+      rallyCasts, bfCasts: bfAb.casts, bfDmg: bfAb.dmg,
+    };
   })()`);
   assert.equal(r.warpCd, r.expectedWarpCd, `Time Warp CD should be ${r.expectedWarpCd}s, not shrunk by Empowered Synergies (got ${r.warpCd})`);
+  assert.equal(r.warpReadyAt, r.expectedWarpReady, `Time Warp should start at 20% of its effective CD (${r.expectedWarpReady}s, got ${r.warpReadyAt})`);
+  assert.equal(r.wolfCd, 120, "Spirit Wolves cooldown aligned to 120s heavy tier");
+  assert.equal(r.wolfDur, 28, "Spirit Wolves duration aligned to 28s");
   assert.ok(r.rallyCasts >= 1, `Rallying Charge should fire with 1 soldier (got ${r.rallyCasts} casts)`);
   assert.ok(r.bfCasts >= 1 && r.bfDmg > 200, `Blade Fury should cast and deal solid damage across targets (casts=${r.bfCasts}, dmg=${r.bfDmg})`);
 });

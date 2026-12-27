@@ -1,7 +1,7 @@
 {
  "note": "Recorded by `npm run golden:update`. Do not edit by hand.",
  "detmath": "9b576720fe65b1b9",
- "code": "2bd7d60f1e37d21e",
+ "code": "11f59958e6daabeb",
  "cases": [
   {
    "name": "#0: 2 lords, day 1",
@@ -287,21 +287,21 @@
   },
   {
    "name": "#64: 5 lords, day 4",
-   "outcome": "328419ea93095058"
+   "outcome": "d8228de1c0b4d245"
   },
   {
    "name": "#65: 8 lords, day 5",
-   "outcome": "fa4e6a7e50f2b325",
-   "fullOutcome": "fa4e6a7e50f2b325",
-   "replay": "b6013ccf8374ca83"
+   "outcome": "fac6d97aa6f6675d",
+   "fullOutcome": "fac6d97aa6f6675d",
+   "replay": "28089ef04e0bffb1"
   },
   {
    "name": "#66: 2 lords, day 6",
-   "outcome": "49496571f138eb2b"
+   "outcome": "2d471c54bf3e04bb"
   },
   {
    "name": "#67: 5 lords, day 7",
-   "outcome": "941fba673d3c1cef"
+   "outcome": "5b34134d8b08b6d7"
   },
   {
    "name": "#68: 8 lords, day 1",
@@ -313,13 +313,13 @@
   },
   {
    "name": "#70: 5 lords, day 4",
-   "outcome": "50af098ba0a0d5cd",
-   "fullOutcome": "50af098ba0a0d5cd",
-   "replay": "f97204a05b229e21"
+   "outcome": "ff4f0fd6ae9ca5c4",
+   "fullOutcome": "ff4f0fd6ae9ca5c4",
+   "replay": "32f31839daabf17a"
   },
   {
    "name": "#71: 8 lords, day 5",
-   "outcome": "e5904a5611ac9cfe"
+   "outcome": "58fecd342646ce03"
   }
  ]
 }
