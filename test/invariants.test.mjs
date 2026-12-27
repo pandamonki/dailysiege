@@ -1271,6 +1271,7 @@ test("Grounding Totem reports its own casts and healing, pulses on real ticks an
     a.tree.b2[0] = a.tree.b2[5] = 1;
     b.front = "hunt"; // Focus the shaman so the footman stays healthy for the pulse check.
     a.pieces = [champ(8, 10), unit("footman", 9, 10)];
+    b.items = ["heart"];
     b.pieces = [champ(8, 7)];
     const x = fight([a, b], { duel: {} });
     const same = battleHash(x) === battleHash(fight([a, b], { duel: {}, fast: true }));
