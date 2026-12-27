@@ -210,7 +210,7 @@ engine the server used, so later balance changes need no date gates.
 - **Ultimate:** needs hero level 12 and ten points in its own tree (the base skill does not count), so it is the 12th point at the
   earliest: day 4 for a hero that levels fast (13 on day 4 needs four levels every battle), day 5 for everyone. A hero can learn only
   one ultimate. The Mage's Arcane tree has Disrupt (a silence pulse) in place of the old Blink & Disrupt.
-- **Smart ultimate casting.** Every learned ultimate fires automatically on cooldown (no arming or next-day rest required). It starts with a 10–18 second opening charge (delayable by a Mage's cooldown freeze), waits for the skill's combat conditions, and then goes on its ability cooldown so it can be cast multiple times in a battle.
+- **Smart ultimate casting.** Every learned ultimate fires automatically on cooldown (no arming or next-day rest required). It starts the battle 80% charged — with **20% of its effective cooldown remaining** (delayable by a Mage's cooldown freeze) — waits for the skill's combat conditions, and then goes on its ability cooldown so it can be cast again later in a long battle. Tactical, save, and army-buff ultimates use 75–95s base cooldowns (unlocking around 16–21s), while heavy area ultimates and Spirit Wolves (28s duration) use 115–120s base cooldowns (unlocking around 25–27s).
   - **Spirit Wolves** summons three wolves when an eligible enemy hero or at least four eligible enemies are within
     3.5 tiles, or a hostile castle's centre is within 3.4 tiles. One eligible foe within 3.5 tiles is enough at
     65% health or below, or in sudden death. Passing armies the Shaman cannot engage do not count.
