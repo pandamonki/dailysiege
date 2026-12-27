@@ -1052,12 +1052,12 @@ test("every castle road stays open between five-tree gates on every war size", (
 
 test("passing Fronts steer around queued rivals before contact and keep marching", () => {
   const r = combatFixture(`
-    // The first targets are on opposite ends of the same road, away from the hill.
+    // The first targets are on opposite ends of the same road, away from the hill (trees off so holistic pathing doesn't pre-curve around the col-4 grove).
     a.targets = ["c", "b"]; b.targets = ["d", "a"];
     a.pieces = [champ(11, 6)]; b.pieces = [champ(11, 10)];
     c.castle = [11, 14]; d.castle = [11, 2];
     c.pieces = [champ(...c.castle)]; d.pieces = [champ(...d.castle)];
-    const full = fight(sides, { duel: {} }), fast = fight(sides, { duel: {}, fast: true });
+    const full = fight(sides, { duel: {}, treesV1: false }), fast = fight(sides, { duel: {}, treesV1: false, fast: true });
     const index = p => full.meta.findIndex(m => m.pid === p.pid && m.kind === "champ") * 4;
     const i = index(a), j = index(b), at = t => full.frames.find(f => f.t === t).d;
     return { straight: at(.6)[i + 1] === at(.6)[j + 1], gap: at(1.4)[i + 1] - at(1.4)[j + 1],
@@ -1981,4 +1981,168 @@ test("an eliminated orphan hero holding a Rapier keeps it when Sudden Death star
   assert.equal(r.aFell, true, "Castle A should fall before Sudden Death");
   assert.equal(r.aDeaths, 0, "Hero A should survive until Sudden Death");
   assert.ok(!r.rapiers.some(t => t.from === "a"), `orphan Hero A should keep Rapier when not killed (got ${JSON.stringify(r.rapiers)})`);
+});
+
+test("smart pathing: units and Powder Carts route around a wide partial wall blockade through the gap", () => {
+  const r = combatFixture(`
+    // Lord a (south [15,8]) attacks lord c (north [1,8]). Lord c puts a 4-wall horizontal blockade across row 4
+    // (cols 6..9) leaving a gap on the flanks. Both Footman and Powder Cart should route around the blockade
+    // rather than hacking through the walls.
+    a.targets = ["c"]; c.targets = ["a"]; a.castleTier = 3; c.castleTier = 3;
+    a.pieces = [unit("footman", 8, 8), unit("cart", 9, 8)];
+    c.pieces = [
+      { kind: "wall", r: 4, c: 6, dir: "h" },
+      { kind: "wall", r: 4, c: 7, dir: "h" },
+      { kind: "wall", r: 4, c: 8, dir: "h" },
+      { kind: "wall", r: 4, c: 9, dir: "h" },
+    ];
+    const full = fight([a, c], { treesV1: false });
+    const fast = fight([a, c], { treesV1: false, fast: true });
+    const cartLit = full.events.some(ev => ev.ty === "fuse");
+    const wallDmg = full.stats.c ? full.stats.c.wallHit : 0;
+    const footIdx = full.meta.findIndex(m => m.pid === "a" && m.key === "footman") * 4;
+    const minDistToC = Math.min(...full.frames.map(f => (f.d.length > footIdx + 3 && !(f.d[footIdx + 3] & 1)) ? Math.hypot(f.d[footIdx] - 8.5, f.d[footIdx + 1] - 1.5) : 99));
+    return { cartLit, wallDmg, minDistToC, same: battleHash(full) === battleHash(fast) };
+  `);
+  assert.equal(r.cartLit, true, "Powder Cart should navigate around the 4-wall blockade and reach the enemy castle");
+  assert.ok(r.minDistToC < 2.2, `Footman should route around blockade to reach castle (closest=${r.minDistToC.toFixed(2)})`);
+  assert.equal(r.wallDmg, 0, `Units should walk around the open gap instead of hacking walls (wallDmg=${r.wallDmg})`);
+  assert.equal(r.same, true, "fast and full runs must agree");
+});
+
+test("smart pathing: units cleanly breach a complete wall blockade when no gap exists", () => {
+  const r = combatFixture(`
+    // Lord c's castle at [1,8] is completely sealed off by a box of walls (rows 0..2, cols 7..9).
+    // Lord a's Warrior hero + Footmen must cleanly breach a wall and attack castle c.
+    a.targets = ["c"]; c.targets = ["a"]; a.castleTier = 1; c.castleTier = 1;
+    a.level = 10;
+    a.pieces = [champ(6, 8), unit("footman", 6, 7), unit("footman", 6, 9)];
+    c.pieces = [
+      { kind: "wall", r: 2, c: 7, dir: "h" },
+      { kind: "wall", r: 2, c: 8, dir: "h" },
+      { kind: "wall", r: 2, c: 9, dir: "h" },
+      { kind: "wall", r: 1, c: 7, dir: "v" },
+      { kind: "wall", r: 1, c: 9, dir: "v" },
+      { kind: "wall", r: 0, c: 7, dir: "h" },
+      { kind: "wall", r: 0, c: 8, dir: "h" },
+      { kind: "wall", r: 0, c: 9, dir: "h" },
+    ];
+    const full = fight([a, c], { treesV1: false });
+    const fast = fight([a, c], { treesV1: false, fast: true });
+    const wallBroken = full.frames.some(f => f.w && f.w.some(hp => hp <= 0));
+    const cFell = full.results.find(x => x.pid === "c")?.fellAt != null;
+    return { wallBroken, cFell, same: battleHash(full) === battleHash(fast) };
+  `);
+  assert.equal(r.wallBroken, true, "Units should breach the sealed wall blockade");
+  assert.equal(r.cFell, true, "Units should raze the sealed castle after breaching");
+  assert.equal(r.same, true, "fast and full runs must agree");
+});
+
+test("smart pathing: Battering Ram smashes straight through a wide wall blockade instead of taking a long detour", () => {
+  const r = combatFixture(`
+    // Against a 5-wall blockade (cols 6..10), a Battering Ram breaks a Palisade in ~1.5s vs ~6s+ detour,
+    // so it should intentionally smash straight through the wall.
+    a.targets = ["c"]; c.targets = ["a"]; a.castleTier = 3; c.castleTier = 1;
+    a.pieces = [unit("ram", 7, 8)];
+    c.pieces = [
+      { kind: "wall", r: 4, c: 6, dir: "h" },
+      { kind: "wall", r: 4, c: 7, dir: "h" },
+      { kind: "wall", r: 4, c: 8, dir: "h" },
+      { kind: "wall", r: 4, c: 9, dir: "h" },
+      { kind: "wall", r: 4, c: 10, dir: "h" },
+    ];
+    const full = fight([a, c], { treesV1: false });
+    const wallDmg = full.stats.c ? full.stats.c.wallHit : 0;
+    const cFell = full.results.find(x => x.pid === "c")?.fellAt != null;
+    return { wallDmg, cFell };
+  `);
+  assert.ok(r.wallDmg > 0, `Battering Ram should smash straight through the wall blockade (wallDmg=${r.wallDmg})`);
+  assert.equal(r.cFell, true, "Battering Ram should raze the castle after smashing the wall");
+});
+
+test("smart pathing: units navigate cleanly out of a friendly U-shaped wall pocket and around intermediate buildings", () => {
+  const r = combatFixture(`
+    // Lord a's Footman starts inside a U-shaped friendly wall pocket facing north toward lord c,
+    // with an intermediate allied castle/tower along the midline. It must exit cleanly and reach c.
+    a.targets = ["c"]; c.targets = ["a"]; a.pacts = ["b"]; b.pacts = ["a"];
+    b.castle = [8, 8];
+    b.pieces = [champ(8, 7), { kind: "trap", type: "tower", tk: "towerA", r: 7, c: 8 }];
+    a.pieces = [
+      unit("footman", 13, 8),
+      { kind: "wall", r: 12, c: 7, dir: "h" },
+      { kind: "wall", r: 12, c: 8, dir: "h" },
+      { kind: "wall", r: 12, c: 9, dir: "h" },
+      { kind: "wall", r: 13, c: 7, dir: "v" },
+      { kind: "wall", r: 13, c: 9, dir: "v" },
+    ];
+    c.pieces = [];
+    const full = fight([a, b, c], { duel: {}, treesV1: false });
+    const fast = fight([a, b, c], { duel: {}, treesV1: false, fast: true });
+    const fi = full.meta.findIndex(m => m.pid === "a" && m.key === "footman") * 4;
+    let minDist = 99, clippedCastle = false;
+    for (const f of full.frames) {
+      if (f.d.length <= fi + 3 || (f.d[fi + 3] & 1)) continue;
+      const x = f.d[fi], y = f.d[fi + 1];
+      minDist = Math.min(minDist, Math.hypot(x - 8.5, y - 1.5));
+      if (Math.hypot(x - 8.5, y - 8.5) < .45) clippedCastle = true;
+    }
+    return { minDist, clippedCastle, same: battleHash(full) === battleHash(fast) };
+  `);
+  assert.ok(r.minDist < 2.2, `Footman should exit U-shaped friendly wall pocket and reach castle c (closest=${r.minDist.toFixed(2)})`);
+  assert.equal(r.clippedCastle, false, "Footman should route around the intermediate castle instead of walking through its centre");
+  assert.equal(r.same, true, "fast and full runs must agree");
+});
+
+test("smart pathing (negative): Powder Cart detonates on a sealed wall blockade to blow it open", () => {
+  const r = combatFixture(`
+    // Lord c's castle at [1,8] is completely sealed off by walls. A Powder Cart cannot walk around,
+    // so it should roll up to the wall, light its fuse, and blow open the wall.
+    a.targets = ["c"]; c.targets = ["a"]; a.castleTier = 3; c.castleTier = 2;
+    a.pieces = [unit("cart", 6, 8)];
+    c.pieces = [
+      { kind: "wall", r: 2, c: 7, dir: "h" },
+      { kind: "wall", r: 2, c: 8, dir: "h" },
+      { kind: "wall", r: 2, c: 9, dir: "h" },
+      { kind: "wall", r: 1, c: 7, dir: "v" },
+      { kind: "wall", r: 1, c: 9, dir: "v" },
+      { kind: "wall", r: 0, c: 7, dir: "h" },
+      { kind: "wall", r: 0, c: 8, dir: "h" },
+      { kind: "wall", r: 0, c: 9, dir: "h" },
+    ];
+    const full = fight([a, c], { treesV1: false });
+    const fast = fight([a, c], { treesV1: false, fast: true });
+    const cartLit = full.events.some(ev => ev.ty === "fuse");
+    const wallBroken = full.frames.some(f => f.w && f.w.some(hp => hp <= 0));
+    return { cartLit, wallBroken, same: battleHash(full) === battleHash(fast) };
+  `);
+  assert.equal(r.cartLit, true, "Powder Cart should light its fuse on the sealed wall blockade");
+  assert.equal(r.wallBroken, true, "Powder Cart detonation should blow open the enemy wall");
+  assert.equal(r.same, true, "fast and full runs must agree");
+});
+
+test("smart pathing (negative): a unit 100% boxed inside friendly walls escapes cleanly and reaches its target", () => {
+  const r = combatFixture(`
+    // Knight starts completely sealed inside a 4-sided box of its own friendly walls.
+    // Pathfinder must detect it is trapped behind friendly walls and trigger a clean escape.
+    a.targets = ["c"]; c.targets = ["a"];
+    a.pieces = [
+      unit("knight", 13, 8),
+      { kind: "wall", r: 12, c: 8, dir: "h" },
+      { kind: "wall", r: 14, c: 8, dir: "h" },
+      { kind: "wall", r: 13, c: 7, dir: "v" },
+      { kind: "wall", r: 13, c: 9, dir: "v" },
+      { kind: "wall", r: 12, c: 7, dir: "h" },
+      { kind: "wall", r: 12, c: 9, dir: "h" },
+      { kind: "wall", r: 14, c: 7, dir: "h" },
+      { kind: "wall", r: 14, c: 9, dir: "h" },
+    ];
+    c.pieces = [];
+    const full = fight([a, c], { treesV1: false });
+    const fast = fight([a, c], { treesV1: false, fast: true });
+    const fi = full.meta.findIndex(m => m.pid === "a" && m.key === "knight") * 4;
+    const minDist = Math.min(...full.frames.map(f => (f.d.length > fi + 3 && !(f.d[fi + 3] & 1)) ? Math.hypot(f.d[fi] - 8.5, f.d[fi + 1] - 1.5) : 99));
+    return { minDist, same: battleHash(full) === battleHash(fast) };
+  `);
+  assert.ok(r.minDist < 2.2, `Boxed-in Knight should escape friendly walls and reach enemy castle (closest=${r.minDist.toFixed(2)})`);
+  assert.equal(r.same, true, "fast and full runs must agree");
 });

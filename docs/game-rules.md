@@ -359,6 +359,7 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
 - The top of the Defences tab counts what you own against each limit: traps out of 4, towers out of 2, walls out of 5.
 - From 19 Nov **walls block everyone**, including their owner's and allies' soldiers, who route round through the gaps.
   The planning rules always keep a way through to every castle.
+- **Smart pathing (`js/sim/pathing.js`):** Units plan full-map routes around trees, castles, anchored towers, and walls using deterministic 8-directional weighted A* with line-of-sight smoothing. Friendly walls are always routed around (only falling back to a brief escape if completely boxed in). Against enemy walls, each unit weighs the time to walk around the blockade against the time to break through based on its own move speed and wall damage: standard soldiers and heroes detour around partial blockades with a reasonable gap and breach sealed or heavily damaged walls; Raiders chop through sooner; Battering Rams and Catapults smash straight through walls in their path; and Powder Carts route around open gaps within ~10 extra tiles or detonate directly on the wall to blow it open when sealed off or when a detour is longer.
 
 ## Orders (from 20 Nov)
 

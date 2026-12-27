@@ -20,6 +20,7 @@
     "js/sim/bots.js",
     "js/sim/alliances.js",
     "js/sim/heroTrees.js",
+    "js/sim/pathing.js",
     "js/sim/battle.js",
     "js/sim/hash.js"
   ],
