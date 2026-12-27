@@ -178,7 +178,8 @@ function makeTreeKit(X) {
       ev({ ty: "totemPulse", id: e.id, targets });
     }
     if (e.relic && now >= e.nextPulse) { e.nextPulse = now + SKILL_FX.titanPulse; aoe(e.x, e.y, 2.5, "#7fe08a", .5);
-      foes(e.owner, e.x, e.y, 2.5).forEach(o => { if (o.kind === "champ") setFx(o, "slow", 2, .3); else cc(o, "stun", .6); }); }
+      const pdmg = 45 + (e.owner ? e.owner.atk : 28) * .3;
+      foes(e.owner, e.x, e.y, 2.5).forEach(o => { deal(e.owner, o, pdmg, { aoe: 1, atype: "magic", ab: "Totem of the Titan" }); if (live(o)) { if (o.kind === "champ") setFx(o, "slow", 2, .3); else cc(o, "stun", .6); } }); }
   }
   function redirect(tgt, dmg) {
     if (!relics.length || tgt.kind === "totem" || tgt.kind === "castle") return dmg; const now = T();
@@ -448,6 +449,7 @@ function makeTreeKit(X) {
     if (!fighters(e, e.x, e.y, 2).length && !forts(e, e.x, e.y, 2).length) return false;
     const bn = { pid: e.pid, x: e.x, y: e.y, r: 3.5, until: T() + 10, dmg: V(e, 2, 1, 0) / 100, sap: rk(e, 2, 3) ? V(e, 2, 3, 0) / 100 : 0, focus: null };
     banners.push(bn);
+    foes(e, e.x, e.y, 3).forEach(q => deal(e, q, 60 + e.atk * .6, { aoe: 1, big: 1 }));
     addZone(e, { x: e.x, y: e.y, r: 3.5, dur: 10, every: 1, c: "#e2a33c", k: "banner", fn: () => { bn.focus = minBy(foes(e, bn.x, bn.y, 4), q => -q.hp) || null; } });
     if (rk(e, 2, 4)) foes(e, e.x, e.y, SKILL_FX.fearR).forEach(q => { if (q.kind !== "champ") cc(q, "stun", SKILL_FX.fearStun); });
     return true;
@@ -557,7 +559,7 @@ function makeTreeKit(X) {
   };
   // ---- Mage ----
   FN["mage.0.1"] = (e, r) => {
-    const rg = 3.2 + reach(e);
+    const rg = 2.8 + reach(e);
     const p = densest(e, rg, 1.3, 2) || heroAt(e, rg) || (!fighters(e, e.x, e.y, rg).length && fortSpot(e, rg)); if (!p) return false;
     shot(e, p.o, "#ff8a2a", 3);
     forts(e, p.x, p.y, 1.3).forEach(c => deal(e, c, V(e, 0, 1, 0) + e.atk, { aoe: 1, big: 1 }));

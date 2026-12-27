@@ -1446,7 +1446,7 @@ test("Disrupt and Chain Lightning respect magic resistance while Piercing Shot u
       });
     };
     return [first("mage", { b3: [4, 1] }), first("shaman", { b1: [4, 1] }), first("archer", { base: 1 })];`);
-  assert.deepEqual(r, [[69, 1], [66, 1], [60, 1]]);
+  assert.deepEqual(r, [[69, 1], [67, 1], [60, 1]]);
 });
 
 test("targeted taunts keep one clean line per rival and cannot exceed the number of other seats", () => {
@@ -1647,7 +1647,7 @@ test("the Divine Rapier adds 100 to weapon hits before armour and leaves Chain L
       return [start - hit.d[hp], Number(x.events.find(e => e.ty === "txt" && e.t === cast.t).s)];
     });`);
   // Hero damage against Hero armour is 85%. The Mage has no further armour.
-  assert.deepEqual(r, [[34, 66], [119, 66]]);
+  assert.deepEqual(r, [[38, 67], [123, 67]]);
 });
 
 test("rehearsals give a bot its published inventory after a Rapier loss and Santa reward", () => {

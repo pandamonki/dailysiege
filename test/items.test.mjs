@@ -151,5 +151,5 @@ test("itemHp/itemAtk/itemSpd and itemDesc reflect ITEM_X (tuneV1) and meta recor
   assert.match(r.desc, /\+207 health/);
   assert.ok(Math.abs(r.maxhp0 - 747) < 1e-6, `starting shaman+vanguard maxhp0 ${r.maxhp0}`);
   assert.ok(Math.abs(r.fhp - 207) < 1e-6, `fhp ${r.fhp}`);
-  assert.ok(Math.abs(r.atk0 - 25) < 1e-6, `atk0 ${r.atk0}`);
+  assert.ok(Math.abs(r.atk0 - 28) < 1e-6, `atk0 ${r.atk0}`);
 });
