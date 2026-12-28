@@ -308,7 +308,8 @@ for (const name of engines) {
         S.captain = unit.id;
         psel = { t: "unit", id: unit.id };
         const base = String(unitStats(unit).atk);
-        for (const [item, bonus] of [["whetstone", "+5"], ["gauntlets", "+9"], ["daedalus", "+30"]]) {
+        for (const item of ["whetstone", "gauntlets", "daedalus"]) {
+          const bonus = "+" + scaledItemAttack(ITEM_ATK[item], itemScale() * .5);
           S.captainItem = item;
           renderPlanDock();
           const stats = document.querySelector("#pdock .pd-stats");
@@ -1242,7 +1243,7 @@ for (const name of engines) {
         balV5: true, lvlV2: true, tuneV1: true, stance: "aggressive", noRetreat: true, ultArm: true
       });
       const tree = emptyTree(); tree.base = 1; tree.b2 = [4, 4, 0, 2, 0, 1];
-      const plans = [Object.assign(side("a", "shaman", tree, 7, [9, 10, 11], "footman", 8), { items: ["heart", "vanguard"], gear: { armour: 2 } }),
+      const plans = [Object.assign(side("a", "shaman", tree, 7, [8, 9, 10, 11], "knight", 8), { items: ["heart"], gear: { armour: 2 } }),
         Object.assign(side("b", "mage", emptyTree(), 13, [7, 8, 9, 11, 12, 13], "mage", 12), { gear: { weapon: 2, armour: 2 } })];
       const res = runBattle(plans, 13, { duel: {}, N: 21, heroV3: true, ultV2: true, balV2: true, balV3: true, balV4: true, dayNo: 4 });
       res.names = { a: "You", b: "Rival" }; res.me = "a";

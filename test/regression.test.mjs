@@ -1818,6 +1818,58 @@ test("ultimate timing balance: Empowered Synergies skips Time Warp, Rallying Cha
   assert.ok(r.bfCasts >= 1 && r.bfDmg > 200, `Blade Fury should cast and deal solid damage across targets (casts=${r.bfCasts}, dmg=${r.bfDmg})`);
 });
 
+test("ultimate impact pass: Shadow Dance 65% hero cap, Dragon-Slayer 40% cap, Rallying Charge shield, Avatar lifesteal, Blade Fury base+atk", () => {
+  const r = sim.run(`(() => {
+    const N = 22, m = 11;
+    const baseFlags = { trapV2: true, sdV2: true, wallV2: true, engV2: true, ordV2: true, skV2: true, balV5: true, itemV5: true, itemV6: true, shellV2: true, lvlV2: true, zoneV1: true, timeV1: true, tuneV1: true, auraV2: true };
+    const mk = (pid, cls, c, tree, pieces, items = []) => ({
+      pid, name: pid, color: pid === "a" ? "#2f5fa8" : "#b8322a", cls, castle: [m, c], level: 15,
+      tree, ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+      items, stance: "aggressive", noRetreat: true, prio: PRIORITIES.slice(), rules: [], pacts: [], hostile: [], betray: {},
+      pieces, targets: [pid === "a" ? "b" : "a"], tmode: "list", heading: "near", ...baseFlags,
+    });
+    const opts = { N, fast: true, duel: {}, heroV3: true, ultV2: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 5 };
+
+    // 1. Shadow Dance against a single geared Mage cannot exceed 65% of Mage maxHP in one cast
+    const sdTree = emptyTree(); sdTree.base = 1; sdTree.b1 = [4, 4, 2, 2, 1, 1];
+    const mgTree = emptyTree(); mgTree.base = 1; mgTree.b1 = [4, 4, 0, 2, 0, 0];
+    const resSd = runBattle([
+      mk("a", "rogue", m - 1, sdTree, [{ kind: "champ", r: m, c: m - 1 }]),
+      mk("b", "mage", m + 1, mgTree, [{ kind: "champ", r: m, c: m + 1 }], ["heart", "vanguard", "wardcloak"]),
+    ], 201, opts);
+    const sdEnt = resSd.tel.ents.find(e => e.pid === "a" && e.kind === "champ");
+    const mgEnt = resSd.tel.ents.find(e => e.pid === "b" && e.kind === "champ");
+    const sdAb = (sdEnt.ab && sdEnt.ab["Shadow Dance"]) || { casts: 0, dmg: 0 };
+
+    // 2. Avatar of War heals via 20% active lifesteal during Avatar
+    const avTree = emptyTree(); avTree.base = 1; avTree.b2 = [4, 4, 2, 2, 1, 1];
+    const resAv = runBattle([
+      mk("a", "warrior", m - 1, avTree, [{ kind: "champ", r: m, c: m - 1 }]),
+      mk("b", "warrior", m + 1, avTree, [{ kind: "champ", r: m, c: m + 1 }], ["gauntlets", "heart"]),
+    ], 202, opts);
+    const avEnt = resAv.tel.ents.find(e => e.pid === "a" && e.kind === "champ");
+    const avAb = (avEnt.ab && avEnt.ab["Avatar of War"]) || { casts: 0, heal: 0 };
+
+    return {
+      rogueHp: CHAMP_V5.rogue.hp, rogueArmor: CHAMP_V5.rogue.armor,
+      dragonCap: SKILL_FX.dragonCap, dragonCd: TREES.archer[2].nodes[5].cd,
+      bfuryBase: SKILL_FX.bfuryBase, bfuryAtkMul: SKILL_FX.bfuryAtkMul,
+      rallyShield: SKILL_FX.rallyShield,
+      sdCasts: sdAb.casts, sdPct: mgEnt.maxhp ? sdAb.dmg / (mgEnt.maxhp * Math.max(1, sdAb.casts)) : 0,
+      avCasts: avAb.casts, avHeal: avAb.heal,
+    };
+  })()`);
+  assert.equal(r.rogueHp, 620);
+  assert.equal(r.rogueArmor, .17);
+  assert.equal(r.dragonCap, .4);
+  assert.equal(r.dragonCd, 100);
+  assert.equal(r.bfuryBase, 25);
+  assert.equal(r.bfuryAtkMul, 1.4);
+  assert.equal(r.rallyShield, .15);
+  assert.ok(r.sdCasts >= 1 && r.sdPct <= .66, `Shadow Dance per-cast hero damage must stay <= 65% maxHP (got ${(r.sdPct * 100).toFixed(1)}%)`);
+  assert.ok(r.avCasts >= 1 && r.avHeal > 0, `Avatar of War should heal via 20% active lifesteal (casts=${r.avCasts}, heal=${r.avHeal})`);
+});
+
 test("army composition balance fixes: siege engines excluded from army upgrades/buffs/heals, Cleric 40% secondary heal, and auras stack cleanly with skills", () => {
   const r = sim.run(`(() => {
     const N = 22, m = 11;

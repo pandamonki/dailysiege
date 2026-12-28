@@ -137,10 +137,10 @@ test("lifesteal and Spirit Leech heal only from HP lost, including during Avatar
   assert.ok(!victim.survived);
   checkHeal(shaman, hp * .1625);
 
-  // Avatar holds the Warrior at 1 HP through repeated lethal swings. That last HP can only be drained once.
+  // Avatar holds the Warrior at 1 HP through repeated lethal swings. That last HP can only be drained once (plus any HP Avatar lifesteals back).
   const [avatar, finisher] = duel(rogue(8), 1, { b2: [0, 0, 0, 0, 0, 1] });
   assert.ok(avatar.ab["Avatar of War"]?.casts && avatar.diedAt > fallen.diedAt);
-  checkHeal(finisher, hp * rate);
+  checkHeal(finisher, (hp + avatar.healed) * rate);
 });
 
 // ----- alliances v2 (battles from 20 Nov 2026) -----
