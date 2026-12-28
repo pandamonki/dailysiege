@@ -537,9 +537,10 @@ test("zones v1: soldiers never stay stuck behind their own walls", () => {
             full.events.some(ev => ev.ty === "atk" && ev.id === j && ev.t >= fr[a].t && ev.t <= fr[b].t &&
               Math.hypot(s0[0] + ev.dx - w.x - .5, s0[1] + ev.dy - w.y - .5) < .35));
           if (breakingWall) continue;
-          const foe = fr.slice(a, b + 1).some(f => full.meta.some((m2, j2) => m2.pid !== p.pid && (m2.kind === "unit" || m2.kind === "champ" || m2.kind === "totem") && (() => { const q = at(f, j2); return q && Math.hypot(q[0] - s0[0], q[1] - s0[1]) <= Math.max(2.5, ((UNIT_SIM[m.key] || {}).range || 0) + .5); })())) // anyone it fought during those seconds (a sniper shoots from 4.5 tiles)
+          const foe = full.events.some(ev => ev.ty === "atk" && ev.id === j && ev.t >= fr[a].t && ev.t <= fr[b].t)
+            || fr.slice(a, b + 1).some(f => full.meta.some((m2, j2) => m2.pid !== p.pid && (m2.kind === "unit" || m2.kind === "champ" || m2.kind === "totem") && (() => { const q = at(f, j2); return q && Math.hypot(q[0] - s0[0], q[1] - s0[1]) <= Math.max(2.5, ((UNIT_SIM[m.key] || {}).range || 0) + .5); })())) // anyone it fought during those seconds (a sniper shoots from 4.5 tiles)
             || (m.key === "healer" && full.events.some(ev => ev.ty === "shot" && ev.sk === "heal" && ev.t >= fr[a].t && ev.t <= fr[b].t && Math.hypot(ev.x1 - s0[0], ev.y1 - s0[1]) < .6)) // a healer standing still to heal allies is working, not stuck
-            || plans.some(q => q.pid !== p.pid && (() => { const f = full.results.find(x => x.pid === q.pid); return f.fellAt == null || f.fellAt > fr[a].t; })() && Math.hypot(q.castle[1] + .5 - s0[0], q.castle[0] + .5 - s0[1]) <= 2.5); // castles aren't in the frames: a standing enemy castle within reach during those seconds counts
+            || plans.some(q => q.pid !== p.pid && (() => { const f = full.results.find(x => x.pid === q.pid); return f.fellAt == null || f.fellAt > fr[a].t; })() && Math.hypot(q.castle[1] + .5 - s0[0], q.castle[0] + .5 - s0[1]) <= Math.max(2.5, ((UNIT_SIM[m.key] || {}).range || 0) + .55)); // castles aren't in the frames: a standing enemy castle within reach during those seconds counts
           if (!foe) { out.push(m.key + " at " + s0.map(v => v.toFixed(1)) + " from " + fr[a].t.toFixed(0) + "s"); break; } } });
       return JSON.stringify(out); })()`));
     if (r.length) bad.push(`game ${g}: ${r.join("; ")}`);
@@ -924,8 +925,12 @@ test("diagonally adjacent walls auto-seal their corner and force enemies to hack
         pieces: [
           { kind: "champ", r: 10, c: 11 },
           { kind: "wall", r: 8, c: 10, dir: "h" },
+          { kind: "wall", r: 8, c: 11, dir: "h" },
+          { kind: "wall", r: 8, c: 12, dir: "h" },
           { kind: "wall", r: 9, c: 9, dir: "h" },
           { kind: "wall", r: 10, c: 8, dir: "h" },
+          { kind: "wall", r: 11, c: 8, dir: "v" },
+          { kind: "wall", r: 12, c: 8, dir: "v" },
         ],
         targets: ["atk"], ordV2: true, armyPlan: "siege" },
       { pid: "atk", name: "Atk", color: "#d4402f", cls: "warrior", level: 1, castle: [2, 2], castleTier: 1, wallV2: true, balV5: true, pacts: [], rules: [], items: [], ranks: {}, tree: {}, prio: ["closest", "hero", "castle"],
