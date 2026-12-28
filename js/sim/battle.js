@@ -903,7 +903,7 @@ function runBattle(plans, seed, opts = {}) {
         c.lastBy = pid; aoe(c.x, c.y - .3, 2.6, "#ffb347", 1.4);
         deal(null, c, c.maxhp * .5, { aoe: 1, big: 1, atype: "pure", exact: 1, ab: "Betrayal" });
         log(`The bomb goes off! ${nm(pid)} blew up ${lposs(target)} keep.`, "big");
-        treachery.push([pid, target, "base"]);
+        treachery.push([pid, target]);
       } });
       log(`${poss(target)} army swears revenge on ${obj(pid)} and hunts their hero.`);
     });
@@ -922,7 +922,7 @@ function runBattle(plans, seed, opts = {}) {
     P[target].revenge.add(pid); P[target].hostileTo.add(pid);
     p.feud.add(target); P[target].feud.add(pid); p.hostileTo.add(target);
     feudsNew.add([pid, target].sort().join("|"));
-    treachery.push([pid, target, "hero"]);
+    treachery.push([pid, target]);
     // Slip directly behind the victim hero's back before striking
     const fx = (live(th.tgt) ? th.tgt.x - th.x : ctrX - th.x), fy = (live(th.tgt) ? th.tgt.y - th.y : ctrY - th.y);
     const fl = hyp(fx, fy) || 1;
@@ -2124,16 +2124,15 @@ function runBattle(plans, seed, opts = {}) {
   ents.filter(e => e.kind === "champ" && e.gains < MING && e.heroLvl < maxLvl).forEach(e => { while (e.gains < MING && e.heroLvl < maxLvl) levelUp(e); }); // every hero earns at least two levels a day
   const PACT_AGE = opts.pactAge || {}, PACT_DAYS = opts.pactDays || {};
   const treach = {}, treachPts = {};
-  treachery.forEach(([by, vic, mode]) => {
+  treachery.forEach(([by, vic]) => {
     treach[by] = (treach[by] || 0) + 1;
     const pk = [by, vic].sort().join("|");
     const extraDays = PACT_AGE[pk] != null ? Math.max(0, PACT_AGE[pk]) : Math.max(0, (PACT_DAYS[pk] || 1) - 1);
-    const ko = mode === "hero" ? (!P[vic].alive || (st(by).heroSlain && st(by).heroSlain[vic] >= 1)) : !P[vic].alive;
-    if (ko) treachPts[by] = Math.min(TREACHERY_CAP, (treachPts[by] || 0) + TREACHERY_PTS + extraDays * BETRAY_DAY_BONUS);
+    treachPts[by] = (treachPts[by] || 0) + TREACHERY_PTS + extraDays * BETRAY_DAY_BONUS;
     const take = Math.round(P[vic].gold * TREACHERY_LOOT); P[by].gold += take; P[vic].gold -= take;
     if (take && P[by].gbrk) P[by].gbrk.betray += take;
     if (take && P[vic].gbrk) P[vic].gbrk.betray -= take;
-  }); // +2 pts + 1 per prior day allied per knocked-out betrayed ally (capped at TREACHERY_CAP per battle) + 25% of each victim's spoils
+  }); // +2 pts + 1 per additional day allied together (per betrayed ally) + 25% of each victim's spoils
   const W8 = PV ? (DAY_WEIGHT_PICK[opts.dayNo] || 1) : dayWeight(BV, opts.dayNo);
   const hillTop = ZV ? (() => { const hs = order.map(q => st(q).hold || 0), mx = Math.max(0, ...hs); return mx >= HILL_MIN ? order.filter((q, i) => hs[i] === mx) : []; })() : []; // zones v1: whoever held the hill longest (a tie shares it)
   const PLV2 = plans.some(p => p.placeV2), placeOf = pid => placePts(PLV2, P[pid].place, order.length); // placement points (see placePts)
