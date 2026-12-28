@@ -18,7 +18,7 @@ const TWISTS = {
   iron:      { name: "Iron Walls",     icon: "🧱", note: "Every castle has 30% more health." },
   hill:      { name: "Golden Hill",    icon: "⛰", note: "Holding the battleground pays 2.5 times the gold and experience." },
   goldrush:  { name: "Gold Rush",      icon: "💰", note: "Contracts pay double gold." },
-  glory:     { name: "Day of Glory",   icon: "🏆", note: "Contracts pay double points." },
+  glory:     { name: "Day of Glory",   icon: "🏆", note: "Completed contracts pay +1 bonus point." },
 };
 const TWIST_IDS = Object.keys(TWISTS);
 const CALM_DAY = { name: "Muster Day", icon: "🏳", note: "No twist on the first day. Learn the field." };
@@ -34,8 +34,8 @@ const twistInfo = id => (id && TWISTS[id]) || CALM_DAY;
 const CONTRACT_PAY = { 1: { pts: 1, gold: 100 }, 2: { pts: 2, gold: 150 }, 3: { pts: 3, gold: 125 } };
 const CONTRACTS = {
   butcher:    { tier: 1, name: "Butcher",        icon: "🪓", text: () => "Cut down 8 enemy soldiers.",                       check: o => o.ukills >= 8 },
-  hill:       { tier: 2, name: "King of the Hill", icon: "⛰", text: () => "Keep your hero on the battleground for 10 seconds in all. Marching on the battleground in Orders helps.", check: o => o.onHill >= 10 },
-  stand:      { tier: 1, name: "Stand Firm",     icon: "🛡", text: () => "Keep your castle standing until 1:30.",              check: o => o.fellAt == null || o.fellAt >= 90 },
+  hill:       { tier: 2, name: "King of the Hill", icon: "⛰", text: () => "Keep your hero on the battleground for 20 seconds in all. Marching on the battleground in Orders helps.", check: o => o.onHill >= 20 },
+  stand:      { tier: 1, name: "Stand Firm",     icon: "🛡", text: () => "Keep your castle standing until 2:30.",              check: o => o.fellAt == null || o.fellAt >= 150 },
   siegework:  { tier: 1, name: "Sapper",         icon: "🔨", text: () => "Deal 400 damage to enemy castles.",                  check: o => o.toCastle >= 400 },
   headhunter: { tier: 2, name: "Headhunter",     icon: "🎯", text: () => "Slay 2 enemy heroes.",                               check: o => o.kills >= 2 },
   raze:       { tier: 2, name: "Raze",           icon: "🔥", text: () => "Take an enemy castle.",                              check: o => o.castles >= 1 },
@@ -43,23 +43,24 @@ const CONTRACTS = {
   podium:     { tier: 2, name: "Podium",         icon: "🥉", text: () => "Finish in the top three.",                           check: o => o.place <= 3 },
   fortress:   { tier: 2, name: "Unbroken",       icon: "🏰", text: () => "End the battle with your castle above half health.",  check: o => o.fellAt == null && o.castleEnd > .5 },
   hunt:       { tier: 3, name: "Hunt",           icon: "🏹", text: n => `Slay ${n}'s hero.`,                                   check: (o, t) => (o.heroSlain[t] || 0) >= 1 },
-  sack:       { tier: 3, name: "Sack",           icon: "⚔", text: n => `Deal 200 damage to ${n}'s castle, or take it.`,        check: (o, t) => (o.castleHit[t] || 0) >= 200 || o.took.includes(t) },
+  sack:       { tier: 3, name: "Sack",           icon: "⚔", text: n => `Deal 700 damage to ${n}'s castle, or take it.`,        check: (o, t) => (o.castleHit[t] || 0) >= 700 || o.took.includes(t) },
   revenge:    { tier: 3, name: "Revenge",        icon: "🩸", text: n => `${n} hurt you last battle. Slay their hero or take their castle.`, check: (o, t) => (o.heroSlain[t] || 0) >= 1 || o.took.includes(t) },
-  topple:     { tier: 3, name: "Topple the Leader", icon: "👑", text: n => `${n} leads the board. Slay their hero or deal 300 damage to their castle.`, check: (o, t) => (o.heroSlain[t] || 0) >= 1 || (o.castleHit[t] || 0) >= 300 },
+  topple:     { tier: 3, name: "Topple the Leader", icon: "👑", text: n => `${n} leads the board. Slay their hero or deal 700 damage to their castle.`, check: (o, t) => (o.heroSlain[t] || 0) >= 1 || (o.castleHit[t] || 0) >= 700 },
 };
 const contractKey = (id, tgt) => tgt ? id + "@" + tgt : id;
 const contractParse = key => { const [id, tgt] = String(key || "").split("@"); return CONTRACTS[id] ? { id, tgt: tgt || null, c: CONTRACTS[id] } : null; };
 
-// The three offers for one lord on one day. ctx: { uid, dayKey, rivals: [uids], leader, nemesis (who took my castle or slew my hero last battle) }
+// The three offers for one lord on one day. Tier 1 and Tier 2 are shared across all lords each day; Tier 3 targets a non-ally rival.
 function contractOffers(ctx) {
-  const seed = `${ctx.dayKey}|${ctx.uid}`, pick = (ids, s) => ids[Math.floor(cxHash(seed + s) * ids.length)];
+  const daySeed = String(ctx.dayKey), seed = `${ctx.dayKey}|${ctx.uid}`;
+  const pickFrom = (base, ids, s) => ids[Math.floor(cxHash(base + s) * ids.length)];
   const t1 = Object.keys(CONTRACTS).filter(k => CONTRACTS[k].tier === 1), t2 = Object.keys(CONTRACTS).filter(k => CONTRACTS[k].tier === 2);
-  const out = [contractKey(pick(t1, "e")), contractKey(pick(t2, "h"))];
+  const out = [contractKey(pickFrom(daySeed, t1, "e")), contractKey(pickFrom(daySeed, t2, "h"))];
   const rivals = (ctx.rivals || []).filter(r => r !== ctx.uid);
   if (rivals.length) {
     if (ctx.nemesis && rivals.includes(ctx.nemesis)) out.push(contractKey("revenge", ctx.nemesis));
     else if (ctx.leader && ctx.leader !== ctx.uid && rivals.includes(ctx.leader) && cxHash(seed + "l") < .5) out.push(contractKey("topple", ctx.leader));
-    else out.push(contractKey(pick(["hunt", "sack"], "r"), pick(rivals, "t")));
+    else out.push(contractKey(pickFrom(seed, ["hunt", "sack"], "r"), pickFrom(seed, rivals, "t")));
   }
   return out;
 }
@@ -79,7 +80,7 @@ function settleContracts(res, picks, offers, twist) {
     const k = contractParse(key); if (!k || !res.results.some(r => r.pid === pid)) return;
     if (offers && !(offers[pid] || []).includes(key)) return;
     const ok = !!k.c.check(contractOutcome(res, pid), k.tgt), pay = CONTRACT_PAY[k.c.tier];
-    out[pid] = { key, ok, pts: ok ? pay.pts * (twist === "glory" ? 2 : 1) : 0, gold: ok ? pay.gold * (twist === "goldrush" ? 2 : 1) : 0 };
+    out[pid] = { key, ok, pts: ok ? pay.pts + (twist === "glory" ? 1 : 0) : 0, gold: ok ? pay.gold * (twist === "goldrush" ? 2 : 1) : 0 };
   });
   return out;
 }
