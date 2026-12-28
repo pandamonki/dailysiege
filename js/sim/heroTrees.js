@@ -161,7 +161,7 @@ function makeTreeKit(X) {
   const groundingName = treeNodeOf("shaman", 1, 0).name;
   function plantTotem(e) {
     const spring = rk(e, 1, 4) > 0, w = rk(e, 1, 2) ? Math.round(V(e, 1, 2, 0)) : 0;
-    const o = add({ owner: e, pid: e.pid, kind: "totem", key: "totem", armour: "medium", x: e.x + .4, y: e.y + .2, maxhp: 120, atk: 0, range: 0, as: 1, spd: 0, armor: .2, life: T() + 8.5, v3: 1, gt: 1, ward: w, healAmt: V(e, 1, 0, 1) * (spring ? SKILL_FX.springMul : 1), red: V(e, 1, 0, 0) / 100 });
+    const o = add({ owner: e, pid: e.pid, kind: "totem", key: "totem", armour: "medium", x: e.x + .4, y: e.y + .2, maxhp: Math.max(120, Math.round(e.maxhp * .35)), atk: 0, range: 0, as: 1, spd: 0, armor: .2, life: T() + 8.5, v3: 1, gt: 1, ward: w, healAmt: V(e, 1, 0, 1) * (spring ? SKILL_FX.springMul : 1), red: V(e, 1, 0, 0) / 100 });
     o.hp = o.maxhp; o.hx = o.x; o.hy = o.y; o.born = T(); totems.push(o);
     X.abRec(e, groundingName).casts++;
     ev({ ty: "spell", sp: treeSp(e.cls, 1, 0), x: o.x, y: o.y, r: 2.5 });
@@ -511,7 +511,8 @@ function makeTreeKit(X) {
     const ideal = near.some(o => o.kind === "champ") || near.length >= 4 || (e.hp / e.maxhp <= .65 && near.length > 0) || forts(e, e.x, e.y, 3).length > 0;
     if (!ideal && !ultFallback(e, 3.5)) return false;
     foes(e, e.x, e.y, 2).forEach(o => cc(o, "stun", SKILL_FX.wolfStun));
-    [-1, 0, 1].forEach(s => { const w = add({ owner: e, pid: e.pid, kind: "summon", key: "wolf", born: T(), atype: "blade", armour: "medium", x: e.x + s * .5, y: e.y + .3, maxhp: SKILL_FX.wolfHp, atk: SKILL_FX.wolfAtk, range: 1.1, as: .8, spd: 2.5, armor: .15, life: T() + SKILL_FX.wolfDur, healOwner: SKILL_FX.wolfHeal }); w.hp = w.maxhp; w.hx = w.x; w.hy = w.y; });
+    const wScale = 1 + .05 * (Math.max(1, e.heroLvl || 1) - 1);
+    [-1, 0, 1].forEach(s => { const w = add({ owner: e, pid: e.pid, kind: "summon", key: "wolf", born: T(), atype: "blade", armour: "medium", x: e.x + s * .5, y: e.y + .3, maxhp: Math.round(SKILL_FX.wolfHp * wScale), atk: Math.round(SKILL_FX.wolfAtk * wScale), range: 1.1, as: .8, spd: 2.5, armor: .15, life: T() + SKILL_FX.wolfDur, healOwner: SKILL_FX.wolfHeal }); w.hp = w.maxhp; w.hx = w.x; w.hy = w.y; });
     aoe(e.x, e.y, 2.2, "#bfe3ff", .9); ev({ ty: "ultfx", k: "spirit", x: e.x, y: e.y, r: 2.2, col: P[e.pid].color, dur: 1.8 }); return true;
   };
   // ---- Rogue ----

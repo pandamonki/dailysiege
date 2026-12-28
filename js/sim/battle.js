@@ -1867,7 +1867,7 @@ function runBattle(plans, seed, opts = {}) {
   }
   function engage(e) {
     const p = P[e.pid];
-    if (e.kind === "champ") tryAbilities(e);
+    if (e.kind === "champ") { tryAbilities(e); if (e.dead) return; }
     // A cached target can cross a boundary or change orders. Taunt and fallback can also assign a target directly.
     const tower = UNITS[e.key]?.tower;
     if (tower && e.tgt && !defenceCanTarget(e, e.tgt)) e.tgt = towerPick(e);
@@ -1877,7 +1877,7 @@ function runBattle(plans, seed, opts = {}) {
     if (d(e, o) > reach) {
       if (e.range < 1.5 && o.kind !== "castle" && d(e, o) < 4) { // melee spread around the target to box it in
         const mates = ents.filter(x => !x.dead && x.pid === e.pid && x.tgt === o && x.range < 1.5), n = Math.max(3, mates.length), i = mates.indexOf(e);
-        const base = datan2(mates[0].y - o.y, mates[0].x - o.x), a = base + (i < 0 ? 0 : i) * 2 * Math.PI / n;
+        const anchor = mates[0] || e, base = datan2(anchor.y - o.y, anchor.x - o.x), a = base + (i < 0 ? 0 : i) * 2 * Math.PI / n;
         moveToward(e, o.x + dcos(a) * reach * .8, o.y + dsin(a) * reach * .8, .05, o);
       } else if (ZV && e.kind === "unit" && e.range > 1.5 && e.job && e.job !== "guard" && P[e.pid].zv && d(e, o) > e.range + 2) { // zones v1: on the march, ranged soldiers and clerics keep behind their nearby advancing melee line
         const lead = ents.filter(x => !x.dead && x.pid === e.pid && x.kind === "unit" && x.job === e.job && x.range < 1.5 && !x.cart && !x.ram && !x.cat && x.order !== "guard" && x.tgt === o && d(x, o) > x.range + .5 && d(x, e) <= 4.5);
