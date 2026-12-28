@@ -18,7 +18,7 @@ const GUIDE = [
     { t: "How to win", p: "Every battle is a fight to knock out rival castles. Last lord standing wins the day, and most points after seven battles wins the war.",
       hl: [
         ["Destroy enemy castles", "When a castle falls, that lord is knocked out (their remaining army keeps fighting without a base)."],
-        ["Points by knock-out order", "First knocked out finishes last (1 pt). The longer your castle stands, the higher your place and points, plus a bonus for 1st."],
+        ["Top 3 castles standing", "Only the top 3 castles standing score placement points (3, 2, 1 on Days 1–6; 5, 3, 2 on the Day 7 Finale). Everyone can also score by razing castles, claiming the Hill, contracts, or betrayals."],
         ["5-minute Sudden Death", "If more than one side still stands at 5:00, castles, towers, and armies from destroyed castles sit out while remaining armies fight in the centre ring (capped at 2 minutes, no hero respawns)."],
       ] },
     { t: "Playing with friends", p: "Open Your wars to preview an invitation or start a group. Join, enter both names and choose a hero to register. Other players see both names. Your hero stays secret until registration closes." },
@@ -46,8 +46,14 @@ const GUIDE = [
   ] },
   { id: "battle", name: "Battle", pages: [
     { sel: '#cmdbar [data-act="openorders"][data-v="ord"]', act: ["openorders", "ord"], ring: "#sheet .tabs", t: "Orders", p: "Choose a Front plan and confirm your targets in Strategy. Set temper and priorities in Combat. Take a daily challenge in Contracts. Arm your ultimate and weekly blessing in Rituals." },
-    { t: "The battleground", p: "The central hill is worth fighting for.", shot: "hill", keys: ["Heroes on the hill earn +25% gold and XP; holding it longest scores +1 point"] },
-    { t: "Scoring", p: "Score points from knock-out placement, longest hill hold, betrayals, and daily contracts. Hero kills and castles razed pay bonus gold instead of points. Days 5–7 count 1.5× on placement and hill. Most points after seven days wins." },
+    { t: "The battleground", p: "Target The Hill in Orders → Strategy to fight for the centre.", shot: "hill", keys: ["Accumulate 30s uncontested to claim +3 pts (+5 on Day 7); heroes on the hill also earn +25% gold and XP"] },
+    { t: "Scoring", p: "Most points after seven battles wins the war. Every battle rewards active sieges, hill control, and survival:",
+      hl: [
+        ["Last 3 castles standing", "3, 2, and 1 pts on Days 1–6 (4th+ score 0). Day 7 Finale pays 5, 3, and 2."],
+        ["King of the Hill", "+3 pts (+5 on Day 7) for 30s cumulative uncontested capture (fallback: highest ≥10s)."],
+        ["Castles razed & Kingslayer", "+1 pt per enemy castle destroyed (max 2), plus +2 Kingslayer on Days 5–7 for destroying the 1st-place leader's castle."],
+        ["Contracts & Betrayals", "Contracts pay 0 / +1 / +2 pts (+80g / +120g / +160g; +1 pt on Day of Glory). Knocking out a betrayed ally pays +1 plus 1 per prior day allied (max 4)."],
+      ] },
     { t: "The live battle", p: "Watch live or from the beginning. Drag to pan, pinch to zoom or tap the house to follow your hero. Pause, rewind or speed up to catch up. Go live takes you to the current moment. You can finish watching even after results unlock." },
     { t: "The morning report", p: "If you miss a battle, watch before seeing the scores. Tap your ultimate in the report to see the cast. Open a rival’s build to see theirs.", shot: "report",
       keys: ["Watch the battle unspoiled, play highlights, or skip to the scoreboard", "Watch your ultimate at its cast time", "Tavern payouts", "Every lord's results — tap one for details"] },
