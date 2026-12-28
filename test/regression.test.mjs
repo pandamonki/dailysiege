@@ -2074,7 +2074,7 @@ test("contracts use 0/1/2 points, share Tier 1/2 offers, exclude active allies f
   assert.equal(r.hillFail, false, "King of the Hill must fail at 15s (< 20s)");
   assert.equal(r.sackFail, false, "Sack must fail at 500 castle damage (< 700)");
   assert.equal(r.normT1Pts, 0, "Normal Tier 1 contract pays 0 pts (gold only)");
-  assert.equal(r.normT1Gold, 150, "Normal Tier 1 contract pays 150g");
+  assert.equal(r.normT1Gold, 80, "Normal Tier 1 contract pays 80g");
   assert.equal(r.gloryT1Pts, 1, "Day of Glory Tier 1 must pay 0 + 1 = 1 pt");
   assert.equal(r.gloryT2Pts, 2, "Day of Glory Tier 2 must pay 1 + 1 = 2 pts");
   assert.equal(r.gloryT3Pts, 3, "Day of Glory Tier 3 must pay 2 + 1 = 3 pts");

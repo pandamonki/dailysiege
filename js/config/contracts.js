@@ -31,7 +31,7 @@ const twistInfo = id => (id && TWISTS[id]) || CALM_DAY;
 
 // ----- contracts -----
 // tier 1 easy, 2 hard, 3 rival. check(s, me, tgt) reads the outcome built by contractOutcome below.
-const CONTRACT_PAY = { 1: { pts: 0, gold: 150 }, 2: { pts: 1, gold: 150 }, 3: { pts: 2, gold: 125 } };
+const CONTRACT_PAY = { 1: { pts: 0, gold: 80 }, 2: { pts: 1, gold: 120 }, 3: { pts: 2, gold: 160 } };
 const CONTRACTS = {
   butcher:    { tier: 1, name: "Butcher",        icon: "🪓", text: () => "Cut down 8 enemy soldiers.",                       check: o => o.ukills >= 8 },
   hill:       { tier: 2, name: "King of the Hill", icon: "⛰", text: () => "Keep your hero on the battleground for 20 seconds in all. Marching on the battleground in Orders helps.", check: o => o.onHill >= 20 },
