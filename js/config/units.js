@@ -99,8 +99,8 @@ const UNIT_SIM = {
 
 const UNIT_TYPES = { tower: ["pierce", "heavy"], catapult: ["siege", "heavy"], footman: ["blade", "medium"], bowman: ["pierce", "light"], knight: ["blade", "heavy"], healer: ["magic", "light"], raider: ["siege", "medium"], mage: ["magic", "light"], sniper: ["precision", "medium"], ram: ["siege", "heavy"], cart: ["siege", "heavy"], dragon: ["magic", "heavy"] };
 
-const BODY = { tower: [.4, 3.5], catapult: [.46, 4], footman: [.38, 3], guard: [.36, 2.6], militia: [.3, 1.5], knight: [.42, 4.5], raider: [.36, 2.2], mage: [.24, 1], sniper: [.28, 1.4], ram: [.46, 4.2], cart: [.42, 3.5], bowman: [.24, 1], healer: [.24, 1], dragon: [.5, 6], wolf: [.26, 1.2], santa: [.54, 6.5],
-  "c-warrior": [.38, 3.2], "c-mage": [.26, 1.1], "c-archer": [.26, 1.1], "c-shaman": [.28, 1.3], "c-rogue": [.26, 1.1] };
+const BODY = { tower: [.4, 3.5], catapult: [.46, 4], footman: [.38, 3], guard: [.36, 2.6], militia: [.3, 1.5], knight: [.42, 4.5], raider: [.36, 2.2], mage: [.24, 1], sniper: [.28, 1.4], ram: [.46, 4.2], cart: [.42, 3.5], bowman: [.24, 1], healer: [.24, 1], dragon: [.5, 6], wolf: [.26, 1.2], skel_hero: [.28, 1.4], spirit: [.22, .6], santa: [.54, 6.5],
+  "c-warrior": [.38, 3.2], "c-mage": [.26, 1.1], "c-archer": [.26, 1.1], "c-shaman": [.28, 1.3], "c-rogue": [.26, 1.1], "c-paladin": [.38, 3.2], "c-necromancer": [.26, 1.1], "c-zombie": [.42, 4.0] };
 const bodyOf = e => BODY[e.key] || [.3, 1.5];
 
 // Towers: each one you own is upgraded on its own. Archer Tower Lv1, then Lv2 (needs a Fortress), then one of five level 3 branches (needs a Citadel).

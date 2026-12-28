@@ -13,7 +13,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 
 const sim = loadSim(), mode = process.argv[2] || "duels", count = +process.argv[3] || (mode === "wars" ? 200 : 40);
-const CL = ["warrior", "mage", "rogue", "archer", "shaman"], COMPS = { melee: ["footman", "knight", "raider"], ranged: ["bowman", "mage", "sniper"], sustain: ["footman", "healer", "bowman"], mixed: null };
+const CL = ["warrior", "mage", "rogue", "archer", "shaman", "paladin", "necromancer"], COMPS = { melee: ["footman", "knight", "raider"], ranged: ["bowman", "mage", "sniper"], sustain: ["footman", "healer", "bowman"], mixed: null };
 const pct = v => (100 * v).toFixed(0).padStart(3) + "%";
 const FLAGS = "trapV2: true, sdV2: true, wallV2: true, engV2: true, ordV2: true, skV2: true, waveV2: true, waveV3: true, waveV4: true, balV5: true, itemV5: true, itemV6: true, shellV2: true, survV1: true, siegeV1: true, lvlV2: true, zoneV1: true";
 const OPTS = "ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true";
@@ -44,7 +44,7 @@ globalThis.labWar = function (game, day) {
   return plans.map(p => { const r = res.results.find(x => x.pid === p.pid), h = (res.tel.ents || []).find(e => e.kind === "champ" && e.pid === p.pid) || {};
     return { cls: p.cls, comp: p.comp, main: p.main, day, place: r.place, points: r.points, kills: h.kills || 0, deaths: h.deaths || 0, dealt: h.dealt || 0, toChamp: h.toChamp || 0, toUnit: h.toUnit || 0, toCastle: h.toCastle || 0, diedAt: h.diedAt }; });
 };
-globalThis.CL_ORDER = rnd => { const base = ${JSON.stringify(CL)}, out = []; for (let i = 0; i < 8; i++) out.push(base[Math.floor(rnd() * 5)]); return out; };`);
+globalThis.CL_ORDER = rnd => { const base = ${JSON.stringify(CL)}, out = []; for (let i = 0; i < 8; i++) out.push(base[Math.floor(rnd() * base.length)]); return out; };`);
 
 if (mode === "duels") {
   for (const comp of (process.env.COMPS ? process.env.COMPS.split(",").map(c => c === "none" ? null : c) : [null, "melee", "ranged", "sustain"])) {

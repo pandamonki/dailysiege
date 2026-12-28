@@ -3,6 +3,11 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
+  { id: "1.54", size: "large", title: "Paladin & Necromancer Heroes", sub: "Two new playable hero classes with full skill trees, WC3-style ability icons, custom sprites, and ultimate effects.", items: [
+    ["Paladin (Holy Aura Bruiser)", "Lead from the front with Holy Light, Lightbringer auras and Consecration, Hammerdin spinning Blessed Hammers and Judgment from Above, or Aegis shields and Divine Sanctuary."],
+    ["Necromancer (Dark Summoner)", "Command the undead with Soul Harvest, Deathlord Skeleton Warriors and Army of the Damned, Soulweaver curses and Haunting Legion spirits, or Plaguebearer Rot and Abomination Form."],
+    ["Sprites, Icons & Battle VFX", "Both heroes include custom pixel-art sprites and summons, full painted portrait and skill-tree icons, spinning hammer trails, holy eruptions, undead summoning sigils, and Abomination Form transformation."],
+  ] },
   { id: "1.53", size: "large", title: "Dragons, Muster Hall Ready System & Visual Upgrades", sub: "Tier 3 flying Dragons, restored Muster Hall with Ready & Sit-Out, always-open deployment waves, and sharper battle visuals.", items: [
     ["Tier 3 Flying Dragon", "Recruit the new 1200g Dragon at Citadel tier: heavy armour, splashing magic flame breath to counter Knights, flies over walls and traps, and takes 2 unit slots."],
     ["Muster Hall & Ready System", "The Muster Hall now shows all seats and players directly with Host Settings and Start buttons. Players can Ready Up or Sit Out individual wars while keeping all cross-war scores, and browse full hero skill trees during hero selection."],

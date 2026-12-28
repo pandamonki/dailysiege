@@ -71,6 +71,65 @@ function drawUltFx(c, e, age, ts) {
       [[1, 1], [1, -1]].forEach(([dx, dy], j) => { const g = Math.min(1, Math.max(0, (s - j * .05) / .12)), L = ts * 1.4 * ease(g); c.strokeStyle = A("#ffffff", f); c.lineWidth = ts * .07 * f + 1; c.beginPath(); c.moveTo(x - dx * L * .5, y - ts * .4 - dy * L * .5); c.lineTo(x + dx * L * .5, y - ts * .4 + dy * L * .5); c.stroke(); c.strokeStyle = A("#e0306a", .8 * f); c.lineWidth = ts * .16 * f + 1; c.globalAlpha = .5; c.stroke(); c.globalAlpha = 1; });
       for (let i = 0; i < 12; i++) { const a = Hh(i, 1) * 6.28, v = ts * (1 + Hh(i, 2) * 1.6); spark(x + Math.cos(a) * v * k, y - ts * .4 + Math.sin(a) * v * k * .7 + k * k * ts * .8, ts * .1, A("#c0204a", f)); }
       c.globalCompositeOperation = "source-over"; ell(x, y, R * .9 * ease(k), null, A("#ff4a7a", .9 * f), ts * .05); }
+  } else if (e.k === "hammer") { // Blessed Hammer: spinning golden hammers spiralling outward
+    const p = age / .7, f = 1 - p; c.globalCompositeOperation = "lighter";
+    ell(x, y, R * (.3 + .7 * ease(p)), null, A("#ffd34d", .5 * f), ts * .04);
+    for (let h = 0; h < 2; h++) {
+      const a = h * Math.PI + p * 8.5, rr = R * (.22 + .78 * p), hx = x + Math.cos(a) * rr, hy = y - ts * .25 + Math.sin(a) * rr * .72;
+      glow(hx, hy, ts * .38, "#ffd34d", .55 * f);
+      c.save(); c.translate(hx, hy); c.rotate(a * 2.5);
+      c.fillStyle = A("#8a5a2b", f); c.fillRect(-ts * .04, -ts * .02, ts * .08, ts * .22);
+      c.fillStyle = A("#ffe082", f); c.fillRect(-ts * .14, -ts * .14, ts * .28, ts * .14);
+      c.fillStyle = A("#ffffff", .85 * f); c.fillRect(-ts * .08, -ts * .11, ts * .16, ts * .05);
+      c.restore();
+      spark(hx - Math.cos(a - .3) * ts * .15, hy - Math.sin(a - .3) * ts * .1, ts * .08, A("#fff4c2", .8 * f));
+    }
+  } else if (e.k === "holyfire") { // Eruption of Holy Fire: radiant golden rune + sun pillar + rising embers
+    const p = age / 2.0, q = 1 - p; c.globalCompositeOperation = "lighter";
+    rune(R * (.55 + .45 * ease(Math.min(1, age / .4))), age * 1.4, "#ffd34d", q, 10);
+    if (age < 1.1) { const k = age / 1.1, w = ts * (1.2 * (1 - k * .6) + .3), g = c.createLinearGradient(0, y - ts * 4.5, 0, y); g.addColorStop(0, A("#ffd34d", 0)); g.addColorStop(1, A("#fff0b0", .85 * (1 - k * .7)));
+      c.fillStyle = g; c.fillRect(x - w / 2, y - ts * 4.5, w, ts * 4.5); glow(x, y - ts * .3, R * .85 * (1 - k * .3), "#ffd34d", .5 * (1 - k * .5)); }
+    ell(x, y, R * ease(Math.min(1, age / .6)), A("#ffd34d", .18 * q), A("#fff4c2", .85 * q), ts * .07);
+    for (let i = 0; i < 20; i++) { const st = Hh(i, 1) * .5, k = (age - st) / 1.4; if (k < 0 || k > 1) continue; const a = Hh(i, 2) * 6.28, d = R * (.2 + Hh(i, 3) * .8); spark(x + Math.cos(a) * d, y + Math.sin(a) * d * .72 - k * ts * 2.4, ts * .09 * (1 - k) + 1, A(i % 2 ? "#ffd34d" : "#ffffff", 1 - k)); }
+  } else if (e.k === "judgmentfall") { // Judgment from Above warning: giant golden hammer descending from the sky
+    const p = age / 1.0, kk = p * p;
+    ell(x, y, R * (.3 + .7 * p), A("#120c04", .2 + .2 * p), A("#ffd34d", .4 + .45 * Math.abs(Math.sin(age * 12))), ts * .05);
+    c.globalCompositeOperation = "lighter";
+    const hy = y - ts * 5.8 * (1 - kk);
+    glow(x, hy, ts * 1.1, "#ffd34d", .55 * p);
+    c.fillStyle = A("#8a5a2b", .9); c.fillRect(x - ts * .12, hy - ts * .9, ts * .24, ts * 1.1);
+    c.fillStyle = A("#ffd34d", .95); c.fillRect(x - ts * .55, hy - ts * .15, ts * 1.1, ts * .5);
+    c.fillStyle = A("#fff8d6", .9); c.fillRect(x - ts * .38, hy - ts * .05, ts * .76, ts * .18);
+  } else if (e.k === "judgmenthit") { // Judgment from Above impact: radiant shockwave + golden cracks
+    const p = age / 1.6, q = 1 - p; c.globalCompositeOperation = "lighter";
+    if (age < .22) { c.fillStyle = A("#fff8d6", .9 * (1 - age / .22)); c.beginPath(); c.ellipse(x, y, R * 1.15, R * .85, 0, 0, 7); c.fill(); }
+    glow(x, y - ts * .3, R * (.5 + .55 * ease(Math.min(1, age / .4))), "#ffd34d", .75 * q);
+    const k = Math.min(1, age / .75); ell(x, y, R * 1.1 * ease(k), A("#ffe082", .16 * q), A("#fff4c2", .95 * (1 - k)), ts * .1);
+    for (let i = 0; i < 10; i++) { const a = i * .63 + .2, L = R * .9 * ease(k); c.strokeStyle = A("#ffd34d", .85 * q); c.lineWidth = ts * .045; c.beginPath(); c.moveTo(x + Math.cos(a) * ts * .2, y + Math.sin(a) * ts * .15); c.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L * .72); c.stroke(); }
+    for (let i = 0; i < 20; i++) { const a = Hh(i, 1) * 6.28, v = (.4 + Hh(i, 2)) * R * 1.4; spark(x + Math.cos(a) * v * p, y + Math.sin(a) * v * p * .65 - (v * .5 * p - 2.6 * ts * p * p) * .5, ts * .1, A(i % 2 ? "#ffd34d" : "#ffffff", q)); }
+  } else if (e.k === "sanctuary") { // Divine Sanctuary: golden dome formation + sunbeams
+    const p = age / 2.0, q = 1 - p; c.globalCompositeOperation = "lighter";
+    rune(R * (.7 + .3 * ease(Math.min(1, age / .4))), -age * 1.2, "#ffe082", q, 12);
+    ell(x, y, R * ease(Math.min(1, age / .45)), A("#ffe082", .16 * q), A("#fff4c2", .85 * q), ts * .06);
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + age * .5, bx = x + Math.cos(a) * R * .65, by = y + Math.sin(a) * R * .45; c.fillStyle = A("#fff4c2", .25 * q); c.fillRect(bx - ts * .08, by - ts * 2.6, ts * .16, ts * 2.6); }
+  } else if (e.k === "armydamned") { // Army of the Damned: necrotic emerald sigil + rising undead mist
+    const p = age / 1.8, q = 1 - p; c.globalCompositeOperation = "lighter";
+    glow(x, y - ts * .2, R * (.5 + .5 * ease(Math.min(1, p * 2))), "#68e882", .4 * q);
+    rune(R * (.5 + .5 * ease(Math.min(1, age / .35))), -age * 1.8, "#68e882", q, 6);
+    ell(x, y, R * ease(Math.min(1, age / .6)), A("#2a6a38", .22 * q), A("#68e882", .9 * q), ts * .07);
+    for (let i = 0; i < 18; i++) { const st = Hh(i, 1) * .45, k = (age - st) / 1.2; if (k < 0 || k > 1) continue; const a = Hh(i, 2) * 6.28, d = R * (.3 + Hh(i, 3) * .7); spark(x + Math.cos(a) * d, y + Math.sin(a) * d * .72 - k * ts * 1.8, ts * .11 * (1 - k) + 1, A(i % 2 ? "#68e882" : "#d8ffe4", 1 - k)); }
+  } else if (e.k === "haunting") { // Haunting Legion: swirling emerald spirit wisps bursting outward
+    const p = age / 1.8, q = 1 - p; c.globalCompositeOperation = "lighter";
+    rune(R * .65, age * 2.4, "#7fe0b8", q, 5);
+    for (let i = 0; i < 15; i++) { const a = i * .42 + p * 4.5, rr = R * ease(p) * (.35 + Hh(i, 2) * .75), px = x + Math.cos(a) * rr, py = y - ts * .35 + Math.sin(a) * rr * .72 - p * ts * .9;
+      glow(px, py, ts * .28 * q + 1, "#68e882", .5 * q); spark(px, py, ts * .09, A("#d8ffe4", q)); }
+  } else if (e.k === "abom") { // Abomination Form: toxic green transformation burst
+    const p = age / 1.6, q = 1 - p; c.globalCompositeOperation = "lighter";
+    glow(x, y - ts * .3, R * (.6 + .5 * ease(Math.min(1, p * 2))), "#7ad84a", .6 * q);
+    const w = ts * (1.0 * (1 - p * .5) + .25), g = c.createLinearGradient(0, y - ts * 3.8, 0, y); g.addColorStop(0, A("#7ad84a", 0)); g.addColorStop(1, A("#a8ff78", .8 * q));
+    c.fillStyle = g; c.fillRect(x - w / 2, y - ts * 3.8, w, ts * 3.8);
+    ell(x, y, R * ease(Math.min(1, age / .5)), A("#7ad84a", .22 * q), A("#b8ff90", .9 * q), ts * .08);
+    for (let i = 0; i < 16; i++) { const a = Hh(i, 1) * 6.28, d = R * Hh(i, 3); spark(x + Math.cos(a) * d, y + Math.sin(a) * d * .72 - p * ts * 2.0, ts * .1 * q + 1, A("#a8ff78", q)); }
   }
   c.restore();
 }

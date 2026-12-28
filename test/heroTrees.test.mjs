@@ -173,4 +173,70 @@ test("endgame scaling & crash fix: Grounding Totem and Spirit Wolves scale with 
 });
 
 
+test("Paladin and Necromancer skills, summons, VFX, and determinism work end-to-end", () => {
+  const out = sim.run(`(() => {
+    const L = seatLayout(8), m = Math.floor(L.N / 2);
+    const baseFlags = { trapV2: true, sdV2: true, wallV2: true, engV2: true, ordV2: true, skV2: true, waveV2: true, waveV3: true, waveV4: true, balV5: true, itemV5: true, itemV6: true, shellV2: true, survV1: true, siegeV1: true, lvlV2: true, zoneV1: true, tuneV1: true, auraV2: true };
+    const treeOf = bi => { const t = { b1: [0,0,0,0,0,0], b2: [0,0,0,0,0,0], b3: [0,0,0,0,0,0], base: 2 }; t[TREE_BKEY[bi]] = [4,4,2,2,1,1]; return t; };
+    const mk = (pid, cls, cOff, bi, units = []) => ({
+      pid, me: pid === "a", name: pid, color: pid === "a" ? "#2f5fa8" : "#b8322a", cls, level: 20,
+      castle: L.castles[pid === "a" ? 0 : 4], ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: treeOf(bi), picks: {},
+      triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] },
+      gear: { weapon: 1, armour: 1, charm: 0 }, defences: {}, stance: "aggressive", noRetreat: true,
+      prio: ["Enemy heroes", ...PRIORITIES.filter(p => p !== "Enemy heroes")], rules: [], items: [],
+      pieces: [{ kind: "champ", r: m, c: m + cOff }, ...units.map((u, idx) => ({ kind: "unit", type: u, lvl: 1, hp: 1, r: m + (idx % 2 ? 1 : -1), c: m + cOff }))],
+      pacts: [], hostile: [], betray: {}, ...baseFlags
+    });
+    const opts = fast => ({ fast, N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 5 });
+
+    // Branch 0: Lightbringer Paladin vs Deathlord Necromancer (with soldiers)
+    const p0a = [mk("a", "paladin", -2, 0, ["footman", "footman"]), mk("b", "necromancer", 2, 0, ["footman", "footman"])];
+    const r0f = runBattle(JSON.parse(JSON.stringify(p0a)), 401, opts(true));
+    const r0r = runBattle(JSON.parse(JSON.stringify(p0a)), 401, opts(false));
+
+    // Branch 1: Hammerdin Paladin vs Soulweaver Necromancer
+    const p1a = [mk("a", "paladin", -2, 1, ["footman", "healer"]), mk("b", "necromancer", 2, 1, ["footman", "healer"])];
+    const r1f = runBattle(JSON.parse(JSON.stringify(p1a)), 402, opts(true));
+    const r1r = runBattle(JSON.parse(JSON.stringify(p1a)), 402, opts(false));
+
+    // Branch 2: Aegis Paladin vs Plaguebearer Necromancer
+    const p2a = [mk("a", "paladin", -2, 2, ["footman", "footman"]), mk("b", "necromancer", 2, 2, ["footman", "footman"])];
+    const r2f = runBattle(JSON.parse(JSON.stringify(p2a)), 403, opts(true));
+    const r2r = runBattle(JSON.parse(JSON.stringify(p2a)), 403, opts(false));
+
+    const nec1 = r1r.tel.ents.find(e => e.pid === "b" && e.kind === "champ");
+    const nec2 = r2r.tel.ents.find(e => e.pid === "b" && e.kind === "champ");
+    const nec2Meta = r2r.meta.find(x => x.pid === "b" && x.champ);
+    return {
+      det0: battleHash(r0f) === battleHash(r0r),
+      det1: battleHash(r1f) === battleHash(r1r),
+      det2: battleHash(r2f) === battleHash(r2r),
+      hasSkel: r0r.meta.some(x => x.key === "skel_hero"),
+      hasArmyFx: r0r.events.some(e => e.ty === "ultfx" && e.k === "armydamned"),
+      hasHolyFireFx: r0r.events.some(e => e.ty === "ultfx" && e.k === "holyfire"),
+      hasHammerFx: r1r.events.some(e => e.ty === "ultfx" && e.k === "hammer"),
+      hasJudgeFx: r1r.events.some(e => e.ty === "ultfx" && e.k === "judgmentfall"),
+      hasSpirit: r1r.meta.some(x => x.key === "spirit"),
+      hasSoulSiphon: !!(nec1 && nec1.ab && nec1.ab["Soul Siphon"] && nec1.ab["Soul Siphon"].casts > 0),
+      hasSanctFx: r2r.events.some(e => e.ty === "ultfx" && e.k === "sanctuary"),
+      hasAbomFx: r2r.events.some(e => e.ty === "ultfx" && e.k === "abom"),
+      hasRotDmg: !!(nec2 && nec2.ab && nec2.ab["Blighted Touch"] && nec2.ab["Blighted Touch"].dmg > 0),
+      necKeyStable: nec2Meta && nec2Meta.key === "c-necromancer",
+    };
+  })()`);
+  assert.equal(out.det0, true, "Branch 0 fast/full determinism");
+  assert.equal(out.det1, true, "Branch 1 fast/full determinism");
+  assert.equal(out.det2, true, "Branch 2 fast/full determinism");
+  assert.equal(out.hasSkel, true, "Deathlord/Soul Harvest summons skel_hero");
+  assert.equal(out.hasArmyFx, true, "Army of the Damned emits armydamned ultfx");
+  assert.equal(out.hasHolyFireFx, true, "Eruption of Holy Fire emits holyfire ultfx");
+  assert.equal(out.hasHammerFx, true, "Blessed Hammer emits hammer ultfx");
+  assert.equal(out.hasJudgeFx, true, "Judgment from Above emits judgmentfall ultfx");
+  assert.equal(out.hasSpirit, true, "Haunting Legion summons spirit");
+  assert.equal(out.hasSoulSiphon, true, "Soul Siphon blasts nearby casting enemy hero");
+  assert.equal(out.hasSanctFx, true, "Divine Sanctuary emits sanctuary ultfx");
+  assert.equal(out.hasAbomFx, true, "Abomination Form emits abom ultfx");
+  assert.equal(out.hasRotDmg, true, "Blighted Touch deals Rot damage");
+  assert.equal(out.necKeyStable, true, "Abomination Form preserves c-necromancer key in replay meta");
+});
 

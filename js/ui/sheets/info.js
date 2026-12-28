@@ -464,6 +464,8 @@ const ABIL_STATS = {
     a3: r => [["Attack speed", `+${ext([25, 35, 45], r)}% for 8s`], ["Radius", "4 tiles"]], ult: r => [["Summons", `${r >= 3 ? 4 : 3} wolves, ${ext([420, 560, 700], r)} HP and ${ext([45, 60, 75], r)} attack`], ["Lasts", "45s. Once per fight"]] },
   rogue: { a1: (r, s) => [["Damage", `${ext([95, 135, 175], r) + Math.round(s.atk)}`], ["Bonus", "×1.5 if they're fighting someone else"]], a2: () => [["Effect", "Nearby enemies miss half their attacks"], ["Lasts", "3s"]],
     a3: r => [["Poison", `${ext([7, 10, 13], r)} damage per second for 4s`]], ult: r => [["Damage", `${ext([520, 700, 900], r)} to a hero (×1.6 below ${Math.round(ext([.5, .55, .6], r) * 100)}% health), ${ext([200, 280, 360], r)} to all nearby`], ["Range", "7 tiles. Once per fight"]] },
+  paladin: { a1: r => [["Heal / Smite", `${ext([55, 85, 115], r)} within 2.5 tiles`]], a2: r => [["Hammer", `${ext([60, 95, 130], r)} pure holy damage`]], a3: r => [["Shield", `${ext([90, 140, 190], r)} for 5s`]], ult: () => [["Effect", "Eruption of Holy Fire, Judgment from Above, or Divine Sanctuary"]] },
+  necromancer: { a1: r => [["Bolt", `${ext([35, 55, 75], r)} magic damage; raises skeleton`]], a2: r => [["Wave", `${ext([50, 80, 110], r)} + 1.2s silence`]], a3: r => [["Cloud", `${ext([18, 28, 38], r)} DPS + armour shred`]], ult: () => [["Effect", "Army of the Damned, Haunting Legion, or Abomination Form"]] },
 };
 function champNow(gear) { const g = gear || S.gear, b = CHAMP[S.cls]; return { hp: Math.round(b.hp * (1 + .08 * (level() - 1)) * vigMul(S.ranks.a4)), atk: Math.round(b.atk * (1 + .06 * (level() - 1)) * vigMul(S.ranks.a4)) }; }
 const abbr = n => (n.includes(" ") ? n.split(" ").map(w => w[0]).join("").slice(0, 2) : n.slice(0, 2));
@@ -476,6 +478,14 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.54 · Paladin & Necromancer Heroes", date: "2026-12-29", size: "large",
+    sections: [["Paladin", [
+      "Added the Paladin frontline holy champion with three skill trees: Lightbringer (Aura of Fanaticism, Consecration, Sanctuary Aura, Redemption, Eruption of Holy Fire), Hammerdin (Blessed Hammer, Hammer Toss, Vigor, Spiral Barrage, Zeal, Judgment from Above), and Aegis (Holy Shield, Blessing of Protection, Retribution Aura, Divine Intervention, Martyr's Vow, Divine Sanctuary), plus Holy Light base skill.",
+    ]], ["Necromancer", [
+      "Added the Necromancer ranged dark summoner with three skill trees: Deathlord (Raise Dead, Corpse Explosion, Skeletal Mastery, Grave March, Bone Armor, Army of the Damned), Soulweaver (Soul Bolt, Wailing Banshee, Decrepify, Spirit Link, Soul Siphon, Haunting Legion), and Plaguebearer (Blighted Touch, Plague Cloud, Undying Flesh, Festering Wounds, Phylactery, Abomination Form), plus Soul Harvest base skill.",
+    ]], ["Art, Sprites & VFX", [
+      "Added Warcraft-style portraits and all 38 painted skill icons, pixel-art hero sprites (Paladin, Necromancer, Skeleton Warrior, Vengeful Spirit, and Abomination Plague Zombie), spinning Blessed Hammers, custom ultimate VFX, and timed Abomination Form transformation in replays.",
+    ]]] },
   { v: "v1.53 · Dragons, Muster Hall & Visual Upgrades", date: "2026-12-29", size: "large",
     sections: [["Units & Hero Trees", [
       "Added the Dragon as a Tier 3 flying unit (1200g, 2 unit slots, Heavy armour, splashing Magic flame breath to counter Knights; flies over walls, trees, and ground traps; cannot be Captain) with Drake Scales (T1: +20% HP, +5% armour) and Elder Dragonfire (T2: +20% ATK, 55% splash) upgrades; Bowmen, Snipers, and Archer/Sniper Towers deal +35% anti-air damage to flying units, and secondary splash hits no longer trigger lifesteal.",

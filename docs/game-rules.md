@@ -191,7 +191,7 @@ engine the server used, so later balance changes need no date gates.
 
 ## Heroes
 
-- Each lord chooses one hero per war from five classes (Warrior, Shaman, Rogue, Mage, Archer/Ranger) with three skill trees each
+- Each lord chooses one hero per war from seven classes (Warrior, Shaman, Rogue, Mage, Archer/Ranger, Paladin, Necromancer) with three skill trees each
   (`js/config/trees.js`, `docs/hero-skill-trees.md`). Every level gives one skill point.
 - The class is chosen when registering and can be changed only while registration is open. Once the war begins it is
   fixed for the whole war; the next war's registration is the next chance to pick again.
@@ -204,8 +204,8 @@ engine the server used, so later balance changes need no date gates.
   (`HP_STEP_V4`, `ATK_STEP_V4` in `js/config/trees.js`). Flat item bonuses stay fixed when the hero levels up.
 - **Base skill:** every class has one, shown below its three trees (`BASE_NODE` in `js/config/trees.js`): Warrior Ground Slam (a shockwave in a
   line toward the nearest enemy: damage and a short slow), Shaman Healing Wave (12s cooldown; a chain of light that heals the most wounded ally, then bounces to more), Rogue Flicker Strike (steps behind a hero or backline
-  target within 1.5 tiles and strikes, keeping stealth; `FLICKER_R`), Mage Teleport (12s cooldown; 1.5 tiles toward the castle — or to safe open space inside the arena away from enemies in sudden death — with a short shield when overwhelmed; `TELEPORT_R`) and
-  Ranger Piercing Shot (an arrow through a line of enemies). It has 3 ranks and a short recharge (8 to 12 seconds). **One point in it is
+  target within 1.5 tiles and strikes, keeping stealth; `FLICKER_R`), Mage Teleport (12s cooldown; 1.5 tiles toward the castle — or to safe open space inside the arena away from enemies in sudden death — with a short shield when overwhelmed; `TELEPORT_R`),
+  Ranger Piercing Shot (an arrow through a line of enemies), Paladin Holy Light (10s cooldown; heals the most wounded ally within 2.5 tiles below 75% health, or smites the nearest enemy), and Necromancer Soul Harvest (10s cooldown; necrotic bolt that raises a Skeleton Warrior if the target is at or below 40% health or dies within 3s). It has 3 ranks and a short recharge (8 to 12 seconds). **One point in it is
   needed before any tree node can be learned.** Its points count as spent points but not towards a tree's gates.
 - **Ultimate:** needs hero level 12 and ten points in its own tree (the base skill does not count), so it is the 12th point at the
   earliest: day 4 for a hero that levels fast (13 on day 4 needs four levels every battle), day 5 for everyone. A hero can learn only
@@ -224,10 +224,10 @@ engine the server used, so later balance changes need no date gates.
   within 2 tiles, 20% of its health lost in 2 seconds, or below 40% health with an enemy close. There is no "Cast when" choice for skill-tree heroes (removed 26 Nov). Arm the ultimate for one night under **Orders → Rituals**.
 - A fallen hero respawns at its castle (up to twice a battle, scaling from 8.5s at level 1 up to a maximum of 20s), except in sudden death.
 - A hero can carry up to 6 items. Armoury upgrades last the week. Weapons and armour apply to regular soldiers only — siege engines (Battering Rams, Catapults, Powder Carts), mercenaries, and towers are excluded from Armoury upgrades, aura items, hero army buffs, and Cleric heals. Only the charm applies to the hero.
-- Since 22 Nov (`balV5`), all five classes use Hero armour and default to Hero damage. Skills that specify a type keep it,
-  including the Rogue's pure poison. The matchup applies separately from the hero's armour percentage (see below).
-- Base attack is 28 for Warrior, 28 for Shaman, 30 for Rogue, 29 for Mage and 26 for Ranger.
-  The Warrior starts with 700 health and 25% armour, the Rogue with 580 health and 14% armour, and the Shaman with 600 health and 1.9 range. See `CHAMP_V3` and its
+- Since 22 Nov (`balV5`), all seven classes use Hero armour and default to Hero damage. Skills that specify a type keep it,
+  including the Rogue's pure poison and the Paladin's pure Judgment from Above. The matchup applies separately from the hero's armour percentage (see below).
+- Base attack is 28 for Warrior, 28 for Shaman, 30 for Rogue, 29 for Mage, 26 for Ranger, 26 for Paladin and 28 for Necromancer.
+  The Warrior starts with 700 health and 25% armour, the Rogue with 580 health and 14% armour, the Shaman with 600 health and 1.9 range, the Paladin with 640 health and 22% armour (12% magic resist), and the Necromancer with 510 health and 8% armour (18% magic resist). See `CHAMP_V3` and its
   `CHAMP_V5` overrides in `js/config/trees.js`. Skill values use `TREE_V5` where it overrides `TREE_V2`.
 - **Poison spreads (27 Nov):** the Rogue's Poisoned Blades also spread a stack to the nearest other enemy within 1.5 tiles on every 2nd hit,
   so the Venom Rogue can wear down a crowd and not only one target.

@@ -1351,7 +1351,7 @@ test("hero ultimates: cooldown-based multi-cast in one match and configurable vi
     applyBalanceOverrides(null);
     return { ultFieldCount: ultFields.length, casts, defaultCd: TREES.shaman[2].nodes[5].cd };
   })()`);
-  assert.equal(r.ultFieldCount, 15, "all 15 hero ultimates should have configurable cooldown fields");
+  assert.equal(r.ultFieldCount, 21, "all 21 hero ultimates should have configurable cooldown fields");
   assert.ok(r.casts >= 2, `Spirit Wolves with 8s override CD should cast multiple times in one match (got ${r.casts})`);
   assert.equal(r.defaultCd, 120, "default cooldown restored cleanly after reset");
 });
