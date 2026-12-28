@@ -12,7 +12,8 @@ const IFS = ["My hero's HP < 30%", "My castle is under attack", "An ally is atta
 const THENS = ["Retreat hero to castle", "All units fall back to regroup", "Send units to help", "Switch to Aggressive", "Switch to Cautious", "Focus the leader"];
 const BETRAY_MODES = [["base", "Betray base"], ["hero", "Betray hero"]];
 const BETRAY_HERO_DMG = .5; // hero betrayal deals 50% of target hero's max HP as pure damage
-const BETRAY_DAY_BONUS = 1; // +1 extra treachery point per additional day allied together (2 base + 1 per extra day)
+const BETRAY_DAY_BONUS = 1; // +1 extra treachery point per prior day allied together (2 base + 1 per prior day, capped)
+const TREACHERY_CAP = 5; // max betrayal points total in a single battle
 const DEFAULT_BETRAY_TAUNT = "Omae wa mou shindeiru";
 const cleanBetrayTaunt = s => String(s || "").replace(/\s+/g, " ").trim().slice(0, 60) || DEFAULT_BETRAY_TAUNT;
 const normBetrayMode = v => (v === "hero" ? "hero" : v ? "base" : null);

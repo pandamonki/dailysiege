@@ -1960,3 +1960,114 @@ test("army composition balance fixes: siege engines excluded from army upgrades/
   assert.ok(r.clericT1Healed < r.clericT0Healed * 1.6, `Cleric T1 secondary heal should be 40%, not 100% (${r.clericT1Healed} vs ${r.clericT0Healed})`);
   assert.ok(r.dmgWithBan > r.dmgNoBan, `Banner of Might must stack with Tactician Rallying Charge (${r.dmgWithBan} vs ${r.dmgNoBan})`);
 });
+
+test("betrayal scoring requires knockout and caps at TREACHERY_CAP (5 pts) per battle", () => {
+  const r = sim.run(`(() => {
+    const N = 22, m = 11;
+    const mk = (pid, cls, castle, pieces, extra = {}) => ({
+      pid, name: pid, color: "#888", cls, castle, level: extra.level || 6,
+      tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+      items: extra.items || [], stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
+      pacts: extra.pacts || [], hostile: [], betray: extra.betray || {},
+      pieces, targets: extra.targets || [], tmode: "list", heading: "near",
+      zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true, placeV2: true, allyV2: true, sdV2: true,
+    });
+    const opts = { N, fast: true, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 6 };
+    // 1. Strong betrayer knocks out both 5-day allies -> capped at TREACHERY_CAP (5), not (2+5)*2 = 14
+    const resCap = runBattle([
+      mk("a", "warrior", [m, 3], [
+        { kind: "champ", r: m, c: 5 },
+        { kind: "unit", type: "ram", hp: 1, r: m - 1, c: 5 },
+        { kind: "unit", type: "ram", hp: 1, r: m + 1, c: 5 },
+        { kind: "unit", type: "knight", hp: 1, r: m, c: 6 },
+      ], { level: 18, items: ["daedalus", "vanguard"], pacts: ["b", "c"], betray: { b: "base", c: "base" }, targets: ["d"] }),
+      mk("b", "mage", [3, m], [{ kind: "champ", r: 4, c: m }], { level: 1, pacts: ["a", "c"], targets: ["d"] }),
+      mk("c", "mage", [N - 4, m], [{ kind: "champ", r: N - 5, c: m }], { level: 1, pacts: ["a", "b"], targets: ["d"] }),
+      mk("d", "mage", [m, N - 4], [{ kind: "champ", r: m, c: N - 5 }], { level: 1, targets: ["b"] }),
+    ], 301, { ...opts, pactAge: { "a|b": 5, "a|c": 5 } });
+    const aCap = resCap.results.find(x => x.pid === "a");
+
+    // 2. Weak betrayer bombs strong ally's base, but victim survives -> 0 betrayal points
+    const resNoKo = runBattle([
+      mk("a", "mage", [m, 3], [{ kind: "champ", r: m, c: 5 }], { level: 1, pacts: ["b"], betray: { b: "base" }, targets: ["c"] }),
+      mk("b", "warrior", [3, m], [
+        { kind: "champ", r: 4, c: m },
+        { kind: "unit", type: "knight", hp: 1, r: 5, c: m },
+        { kind: "unit", type: "knight", hp: 1, r: 5, c: m - 1 },
+        { kind: "unit", type: "knight", hp: 1, r: 5, c: m + 1 },
+      ], { level: 20, items: ["vanguard", "daedalus"], pacts: ["a"], targets: ["c"] }),
+      mk("c", "mage", [m, N - 4], [{ kind: "champ", r: m, c: N - 5 }], { level: 1, targets: ["a"] }),
+    ], 302, { ...opts, pactAge: { "a|b": 4 } });
+    const aNoKo = resNoKo.results.find(x => x.pid === "a");
+    const bNoKo = resNoKo.results.find(x => x.pid === "b");
+    return {
+      cap: TREACHERY_CAP,
+      aCapTreach: aCap.treachery || 0,
+      aCapPts: (aCap.pts && aCap.pts.betray) || 0,
+      aNoKoTreach: aNoKo.treachery || 0,
+      aNoKoPts: (aNoKo.pts && aNoKo.pts.betray) || 0,
+      bNoKoSurvived: bNoKo.fellAt == null,
+    };
+  })()`);
+  assert.equal(r.cap, 5);
+  assert.ok(r.aCapTreach >= 1, "betrayer must execute at least one betrayal");
+  assert.equal(r.aCapPts, 5, `double betrayal on 5-day allies must cap at 5 pts (got ${r.aCapPts})`);
+  assert.equal(r.bNoKoSurvived, true, "strong victim castle should survive weak betrayer");
+  assert.equal(r.aNoKoTreach, 1, "weak betrayer bomb should still detonate");
+  assert.equal(r.aNoKoPts, 0, "betrayal without victim knockout must award 0 betrayal points");
+});
+
+test("contracts share Tier 1/2 offers, exclude active allies from Tier 3, normalize thresholds, and cap Day of Glory to +1", () => {
+  const r = worldSim.run(`(() => {
+    // 1. Shared Tier 1 and Tier 2 across different lords on the same day
+    const o1 = contractOffers({ uid: "u1", dayKey: "2026-12-20", rivals: ["u2", "u3", "u4"], leader: "u2", nemesis: null });
+    const o2 = contractOffers({ uid: "u2", dayKey: "2026-12-20", rivals: ["u1", "u3", "u4"], leader: "u2", nemesis: null });
+
+    // 2. wContractOffers excludes active allies from Tier 3 targets
+    const W = {
+      config: { war: 1, maxPlayers: 4, roster: { war: 1, week: "2026-12-14", ordered: true, uids: ["a", "b", "c", "d"] } },
+      players: { a: {}, b: {}, c: {}, d: {} },
+      battles: { "2026-12-14": { week: "2026-12-14", pairsEnd: ["a|b", "a|c", "b|c"], results: [{ pid: "a", points: 10 }, { pid: "b", points: 12 }, { pid: "c", points: 8 }, { pid: "d", points: 5 }] } },
+      diplomacy: [],
+    };
+    const wOff = wContractOffers(W, "2026-12-15", "a");
+    const t3 = contractParse(wOff[2]);
+
+    // 3. Day of Glory adds +1 bonus point (not 2x) and updated thresholds apply
+    const fakeRes = {
+      results: [{ pid: "p1", place: 2, kills: 0, ukills: 0, castles: 0, fellAt: 100 }, { pid: "p2", place: 1, kills: 0, ukills: 0, castles: 0, fellAt: null }],
+      stats: {
+        p1: { onHill: 15, hold: 15, castleEnd: 0, heroSlain: {}, castleBy: {} },
+        p2: { onHill: 22, hold: 22, castleEnd: 0.8, heroSlain: {}, castleBy: { p1: 500 } },
+      },
+      tel: { ents: [] },
+    };
+    const resFail = settleContracts(fakeRes, { p1: "stand" }, { p1: ["stand"] }, "glory");
+    const resHillFail = settleContracts(fakeRes, { p1: "hill" }, { p1: ["hill"] }, "glory");
+    const resSackFail = settleContracts(fakeRes, { p1: "sack@p2" }, { p1: ["sack@p2"] }, "glory");
+    const resStandOk = settleContracts(fakeRes, { p2: "stand" }, { p2: ["stand"] }, "glory");
+    const resHillOk = settleContracts(fakeRes, { p2: "hill" }, { p2: ["hill"] }, "glory");
+    fakeRes.stats.p1.castleBy = { p2: 750 };
+    const resSackOk = settleContracts(fakeRes, { p2: "sack@p1" }, { p2: ["sack@p1"] }, "glory");
+    return {
+      sameT1: o1[0] === o2[0],
+      sameT2: o1[1] === o2[1],
+      t3Target: t3 && t3.tgt,
+      standFail: resFail.p1.ok,
+      hillFail: resHillFail.p1.ok,
+      sackFail: resSackFail.p1.ok,
+      gloryT1Pts: resStandOk.p2.pts,
+      gloryT2Pts: resHillOk.p2.pts,
+      gloryT3Pts: resSackOk.p2.pts,
+    };
+  })()`);
+  assert.equal(r.sameT1, true, "Tier 1 contract offer must be shared across all lords each day");
+  assert.equal(r.sameT2, true, "Tier 2 contract offer must be shared across all lords each day");
+  assert.equal(r.t3Target, "d", "Tier 3 rival contract must exclude active allies b and c");
+  assert.equal(r.standFail, false, "Stand Firm must fail if castle falls at 100s (< 150s)");
+  assert.equal(r.hillFail, false, "King of the Hill must fail at 15s (< 20s)");
+  assert.equal(r.sackFail, false, "Sack must fail at 500 castle damage (< 700)");
+  assert.equal(r.gloryT1Pts, 2, "Day of Glory Tier 1 must pay 1 + 1 = 2 pts");
+  assert.equal(r.gloryT2Pts, 3, "Day of Glory Tier 2 must pay 2 + 1 = 3 pts");
+  assert.equal(r.gloryT3Pts, 4, "Day of Glory Tier 3 must pay 3 + 1 = 4 pts");
+});
