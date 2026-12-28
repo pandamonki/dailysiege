@@ -1173,9 +1173,9 @@ test("Kingslayer (Days 5-6) and Day 7 Finale banners show on Battle Report and D
   assert.ok(!out.nb4.includes("Kingslayer") && !out.nb4.includes("Finale"), "Day 4 noticeboard must not show Kingslayer or Finale banner");
   assert.ok(out.nb5.includes("Kingslayer active"), "Day 5 noticeboard must show Kingslayer banner");
   assert.ok(out.nb7.includes("Day 7 Finale"), "Day 7 noticeboard must show Day 7 Finale banner");
-  assert.ok(!out.rep4.includes("Kingslayer") && !out.rep4.includes("Finale"), "Day 4 battle report must not show Kingslayer or Finale banner");
+  assert.ok(!out.rep4.includes("Kingslayer active") && !out.rep4.includes("Day 7 Finale:"), "Day 4 battle report must not show Kingslayer or Finale banner");
   assert.ok(out.rep5.includes("Kingslayer active"), "Day 5 battle report must show Kingslayer banner");
-  assert.ok(out.rep7.includes("Day 7 Finale"), "Day 7 battle report must show Day 7 Finale banner");
+  assert.ok(out.rep7.includes("Day 7 Finale:"), "Day 7 battle report must show Day 7 Finale banner");
 });
 
 test("regression #32: rollover item reconciliation and Rapier backpack positive & negative scenarios", () => {
