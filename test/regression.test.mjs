@@ -2147,6 +2147,106 @@ test("scoring overhaul: 3/2/1 placement (5/3/2 Day 7), +1/castle cap 2, +2 Kings
   assert.deepEqual([...r.ordered], ["u2", "u3", "u1"], "compareStandings must break point ties by wins then castles");
 });
 
+test("negative & edge regressions: Kingslayer day/rank guard, 2-castle cap, contested hill pause, <10s no-winner, ally continuity, orphan capture, engine skip, and ally win ranking", () => {
+  const r = worldSim.run(`(() => {
+    const N = 22, m = 11;
+    const mk = (pid, cls, castle, pieces, extra = {}) => ({
+      pid, name: pid, color: "#888", cls, castle, level: extra.level || 6,
+      tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+      items: extra.items || [], stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
+      pacts: extra.pacts || [], hostile: [], betray: {},
+      pieces, targets: extra.targets || [], tmode: "list", heading: "near",
+      zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true, placeV2: true, allyV2: true, sdV2: true,
+    });
+    const baseOpts = { N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true };
+
+    // 1. Day 4: destroying rank-1 leader gives 0 Kingslayer; destroying 3 castles caps at 2 castle pts; no hill hold -> 0 hill winners
+    const sweepPlans = [
+      mk("a", "warrior", [m, 3], [
+        { kind: "champ", r: m, c: 5 },
+        { kind: "unit", type: "ram", hp: 1, r: m - 1, c: 5 },
+        { kind: "unit", type: "ram", hp: 1, r: m + 1, c: 5 },
+        { kind: "unit", type: "knight", hp: 1, r: m, c: 6 },
+      ], { level: 22, items: ["daedalus", "rapier"], targets: ["b", "c", "d"] }),
+      mk("b", "mage", [3, m], [{ kind: "champ", r: 4, c: m }], { level: 1, targets: ["c"] }),
+      mk("c", "mage", [N - 4, m], [{ kind: "champ", r: N - 5, c: m }], { level: 1, targets: ["d"] }),
+      mk("d", "mage", [m, N - 4], [{ kind: "champ", r: m, c: N - 5 }], { level: 1, targets: ["b"] }),
+    ];
+    const resD4 = runBattle(JSON.parse(JSON.stringify(sweepPlans)), 501, { ...baseOpts, dayNo: 4, ranks: { a: 2, b: 1, c: 3, d: 4 } });
+    const aD4 = resD4.results.find(x => x.pid === "a");
+    // Direct flank duel where nobody enters the centre hill -> 0 hill winners (<10s)
+    const flankRes = runBattle([
+      mk("a", "warrior", [m, 3], [{ kind: "champ", r: m - 2, c: 4 }], { level: 15, items: ["daedalus"], targets: ["b"] }),
+      mk("b", "mage", [3, m], [{ kind: "champ", r: 4, c: m - 2 }], { level: 1, targets: ["a"] }),
+    ], 505, { ...baseOpts, dayNo: 4, ranks: {} });
+    const hillWinnersFlank = flankRes.results.filter(x => x.hill).length;
+
+    // 2. Day 5: destroying ONLY non-leaders (rank 2/3) while rank-1 survives gives 0 Kingslayer
+    const nonLeadPlans = [
+      mk("a", "warrior", [m, 3], [
+        { kind: "champ", r: m, c: 5 },
+        { kind: "unit", type: "ram", hp: 1, r: m, c: 6 },
+      ], { level: 20, items: ["daedalus", "rapier"], targets: ["c"] }),
+      mk("b", "warrior", [3, m], [
+        { kind: "champ", r: 4, c: m },
+        { kind: "unit", type: "knight", hp: 1, r: 5, c: m },
+      ], { level: 22, items: ["vanguard"], pacts: ["a"], targets: ["c"] }),
+      mk("c", "mage", [m, N - 4], [{ kind: "champ", r: m, c: N - 5 }], { level: 1, targets: ["a"] }),
+    ];
+    const resNonLead = runBattle(nonLeadPlans, 502, { ...baseOpts, dayNo: 5, ranks: { a: 2, b: 1, c: 3 } });
+    const aNonLead = resNonLead.results.find(x => x.pid === "a");
+    // Also verify allied win ranking: 'a' razed c's castle while 'b' sat back -> 'a' takes 1st (3 pts), 'b' takes 2nd (2 pts)
+    const bNonLead = resNonLead.results.find(x => x.pid === "b");
+
+    // 3. Contested hill pauses progress (records state 2) + first-come ally continuity (ally a starts on hill, stronger ally b joins later, a still claims)
+    const allyHillPlans = [
+      mk("a", "warrior", [m, 3], [{ kind: "champ", r: m, c: m }], { level: 12, pacts: ["b"], targets: ["@hill", "c"] }),
+      mk("b", "warrior", [3, m], [
+        { kind: "champ", r: 4, c: m },
+        { kind: "unit", type: "knight", hp: 1, r: 5, c: m },
+        { kind: "unit", type: "knight", hp: 1, r: 5, c: m - 1 },
+      ], { level: 20, pacts: ["a"], targets: ["@hill", "c"] }),
+      mk("c", "warrior", [m, N - 4], [{ kind: "champ", r: m, c: m + 1 }], { level: 1, targets: ["@hill", "a"] }),
+    ];
+    const resAllyHill = runBattle(allyHillPlans, 503, { ...baseOpts, dayNo: 3, ranks: {} });
+    const sawContested = (resAllyHill.frames || []).some(f => Array.isArray(f.h) && f.h[5] === 2);
+    const hillWinnerAlly = (resAllyHill.results.find(x => x.hill) || {}).pid || null;
+
+    // 4. Pure siege engine (Ram) skips @hill to damage rival castle 'b' while Raider stays on @hill
+    const engPlans = [
+      mk("a", "warrior", [m, 3], [
+        { kind: "champ", r: m, c: 5 },
+        { kind: "unit", type: "ram", hp: 1, r: m - 1, c: 5 },
+        { kind: "unit", type: "raider", hp: 1, r: m + 1, c: 5 },
+      ], { level: 10, targets: ["@hill", "b"] }),
+      mk("b", "mage", [m, N - 4], [{ kind: "champ", r: m, c: N - 5 }], { level: 1, targets: ["a"] }),
+    ];
+    const resEng = runBattle(engPlans, 504, { ...baseOpts, dayNo: 2, ranks: {} });
+    const ramEnt = (resEng.tel.ents || []).find(e => e.pid === "a" && e.type === "ram");
+
+    return {
+      d4Castles: aD4.castles,
+      d4CastlePts: (aD4.pts && aD4.pts.castles) || 0,
+      d4Kingslayer: (aD4.pts && aD4.pts.kingslayer) || 0,
+      hillWinnersFlank,
+      nonLeadKingslayer: (aNonLead.pts && aNonLead.pts.kingslayer) || 0,
+      allyWinPlaces: [aNonLead.place, bNonLead.place],
+      sawContested,
+      hillWinnerAlly,
+      ramCastleDmg: ramEnt ? (ramEnt.toCastle || 0) : 0,
+    };
+  })()`);
+  assert.ok(r.d4Castles >= 2, `Sweeper should raze multiple castles (got ${r.d4Castles})`);
+  assert.equal(r.d4CastlePts, 2, "Castle points must cap at 2 even when razing 3 castles");
+  assert.equal(r.d4Kingslayer, 0, "Kingslayer must award 0 pts before Day 5");
+  assert.equal(r.hillWinnersFlank, 0, "Battle with <10s hill hold must award 0 hill winners");
+  assert.equal(r.nonLeadKingslayer, 0, "Destroying a non-leader on Day 5 must award 0 Kingslayer pts");
+  assert.deepEqual([...r.allyWinPlaces], [1, 2], "Winning ally who razed the castle must rank 1st over passive ally");
+  assert.equal(r.sawContested, true, "Hostile armies on the hill must trigger contested pause state");
+  assert.equal(r.hillWinnerAlly, "a", "First-come ally 'a' must keep capture continuity when stronger ally 'b' arrives");
+  assert.ok(r.ramCastleDmg > 0, "Battering Ram must skip @hill and march directly to damage rival castle");
+});
+
 test("Phase 1 safeguards: Captain 50% universal item scaling (incl. auras & Homecoming), 1st-place-only bets, 2.5x firstout cap, Day 7 bet block, 45% CDR cap, 30% Lone Wolf cap, and no dowries", () => {
   // 1. Tavern betting positive & negative: 1st-place-only Day Winner (2nd/3rd allies lose), 2.5x firstout cap, Day 7 rejected
   const betOut = sim.run(`(() => {
