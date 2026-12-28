@@ -45,7 +45,7 @@ const TREES = {
     { id: "tactician", name: "Tactician", role: "Siege commander", nodes: [
       TN("Marching Cadence", "passive", "warrior_a3", "Your soldiers move +{0}% faster until their first attack or first hit taken.", [[10, 17.5, 25]]),
       TN("Command Banner", "trigger", "warrior_a3", "Plants a banner for 10s, slamming nearby foes for 60 + attack x.6. Allies within 3.5 tiles of it deal +{0}% damage to the toughest enemy near the banner. Casts itself when an enemy is within 3 tiles.", [[15, 22.5, 31.25]], ["#e2a33c", "horn", "ring", 3.5], 16),
-      TN("Inspiring Presence", "passive", "warrior_a3", "Your soldiers within 3 tiles of you deal +{0}% damage, and while 2+ own soldiers are within 3 tiles you take 12% less damage and attack 12% faster.", [[17.5, 30]]),
+      TN("Inspiring Presence", "passive", "warrior_a3", "Your soldiers within 3 tiles of you deal +{0}% damage, and while 2+ own soldiers are within 3 tiles you take 18% less damage and attack 12% faster.", [[17.5, 30]]),
       TN("Sapper Coordination", "synergy", "warrior_a1", "Inside a Command Banner, units deal +{0}% damage to castles and walls.", [[18.75, 31.25]]),
       TN("Fear", "passive", "warrior_a3", "Planting a Command Banner stuns enemy soldiers within 2 tiles for 1s."),
       TN("Rallying Charge", "ultimate", "warrior_ult", "For 8s your soldiers gain +60% speed, +30% damage and crowd-control immunity, and each first strike stuns for .8s. Fires with 1+ soldiers closing on enemies or a castle within 5 tiles (or in sudden death).", [], ["#e2a33c", "horn", "ring", 4], 75),
@@ -203,7 +203,7 @@ const TREE_V5 = {
   archer: { "Eagle Eye": [[.25, .5, .75, 1], [4, 8, 11, 14]], "Headshot": [[65, 110, 155, 200]], "Spike Trap": [[68.75, 112.5, 156.25, 200], [1.875, 2.5, 3.125, 3.75]], "Entangling Wire": [[1.25, 1.875], [37.5, 62.5], [18, 30]] },
   rogue: { "Ambush": [[35, 70, 105, 145], [1, 1.25, 1.5, 1.75]], "Poisoned Blades": [[2.5, 5, 7.5, 10], [11, 22, 33, 44]], "Caltrop Bomb": [[6.25, 11.25, 16.25, 21.25], [35, 42, 49, 55]], "Crippling Poison": [[8, 16]], "Vanish": [[8, 5]], "Smoke Bomb": [[2.25, 4.5]], "Reflexes": [[7, 12, 17, 22]], "En Garde": [[16, 24], [4, 8]], "Flurry": [[4, 8]] },
   mage: { "Ignite": [[10, 15, 20, 25]], "Fireball": [[75, 130, 185, 245]], "Combustion": [[45, 70]], "Chilling Touch": [[8, 12, 16, 20]], "Frost Nova": [[80, 115, 150, 185], [1.875, 2.5, 3.125, 3.75]], "Arcane Mastery": [[.5, .75, 1, 1.25], [8, 14, 20, 26]], "Disrupt": [[1.25, 2, 2.75, 3.5], [80, 120, 160, 200]], "Mana Shield": [[25, 40]], "Empowered Synergies": [[37.5, 56.25], [18.75, 31.25]] },
-  shaman: { "Grounding Totem": [[5, 10, 15, 20], [6, 12, 18, 24]], "War Drum Pulse": [[18.75, 30], [10, 17.5]], "Static Surge": [[6, 11, 16, 21], [30, 45, 60, 75]], "Chain Lightning": [[3, 4, 4, 5], [75, 125, 175, 225]] },
+  shaman: { "Grounding Totem": [[4, 8, 12, 16], [5, 9, 13, 17]], "War Drum Pulse": [[18.75, 30], [10, 17.5]], "Static Surge": [[6, 11, 16, 21], [30, 45, 60, 75]], "Chain Lightning": [[3, 4, 4, 5], [75, 125, 175, 225]] },
 };
 Object.keys(TREE_V5).forEach(cls => TREES[cls].forEach(tr => tr.nodes.forEach(n => { if (TREE_V5[cls][n.name]) n.w5 = TREE_V5[cls][n.name]; })));
 // which values the screens show: the coming battle's (live wars before SKILLS_V2_FROM show the old ones; practice always the new)
@@ -232,7 +232,7 @@ const AVATAR_V5 = { dur: 5, heal: 0, splash: .35 };
 const SKILL_FX = {
   // Warrior
   bulwarkReflect: .2,
-  fortressDur: 7, fortressR: 2.5, fortressRangedCut: .8, fortressHealPct: .05,
+  fortressDur: 7, fortressR: 2.5, fortressRangedCut: .6, fortressHealPct: .03,
   unstopCc: .4, unstopHp: .3, unstopDmg: .15,
   avatarAs: .42,
   fearR: 3, fearStun: 1,
@@ -241,7 +241,7 @@ const SKILL_FX = {
   overloadJumps: 2,
   stormDur: 6, stormR: 3, stormDps: 105, stormAtk: .45, stormAsDown: .4,
   springMul: 1.4,
-  titanDur: 8, titanHpMul: 2.5, titanSoak: .8, titanPulse: 2,
+  titanDur: 8, titanHpMul: 2.5, titanSoak: .65, titanPulse: 2,
   bloodPactR: 4, bloodPactLs: .1,
   wolfStun: 1.5, wolfHp: 630, wolfAtk: 48, wolfDur: 28, wolfHeal: .15,
   // Rogue

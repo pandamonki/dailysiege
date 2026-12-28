@@ -2,11 +2,11 @@
 
 const UNITS = {
   footman: { name: "Footman", cost: 120, hp: 380, atk: 15, note: "Tough blocker. Slows whatever it fights, and is hard to push past." },
-  bowman:  { name: "Bowman",  cost: 150, hp: 260, atk: 22, note: "Ranged hero-hunter: +30% damage to heroes." },
+  bowman:  { name: "Bowman",  cost: 150, hp: 300, atk: 22, note: "Ranged hero-hunter: +30% damage to heroes." },
   knight:  { name: "Knight",  cost: 340, hp: 840, atk: 60, note: "Heavy armour. Slow." },
   healer:  { name: "Cleric",  cost: 180, hp: 280, atk: 0,  note: "Heals nearby units." },
-  raider:  { name: "Raider",  cost: 240, hp: 490, atk: 35, note: "Fast. Hits castles hard." },
-  mage:    { name: "Battle Mage", cost: 220, hp: 420, atk: 30, note: "Casts from a distance. Each bolt also splashes half its damage on enemies next to the target." },
+  raider:  { name: "Raider",  cost: 240, hp: 560, atk: 35, note: "Fast. Hits castles hard." },
+  mage:    { name: "Battle Mage", cost: 220, hp: 470, atk: 30, note: "Casts from a distance. Each bolt also splashes half its damage on enemies next to the target." },
   sniper:  { name: "Dwarven Sniper", cost: 280, hp: 460, atk: 54, note: "Slow, deadly shots from very far away. Great against light targets and heroes, poor against heavy armour." },
   ram:     { name: "Battering Ram", cost: 380, hp: 1350, atk: 125, note: "Pushes slowly at castles and ignores soldiers. Hits castles hard, taking about 5 seconds to bring down a tier 1 castle, then moves on to the next one. Very tough.", engine: true },
   cart:    { name: "Powder Cart", cost: 340, hp: 1300, atk: 0, note: "Rolls very slowly at a castle and blows up, enough to flatten a tier 1 castle. The blast hurts every soldier nearby, friend or foe, and also goes off if the cart is destroyed.", engine: true },
@@ -22,11 +22,11 @@ const UNIT_UPGRADES = {
   },
   bowman:   {
     t1: { name: "Bodkin Arrows", cost: 160, tier: 1, desc: "Attacks ignore 50% of target armour." },
-    t2: { name: "Double Shot", cost: 250, tier: 2, desc: "Every 3rd attack fires a bonus arrow for 75% damage." },
+    t2: { name: "Double Shot", cost: 250, tier: 2, desc: "Every 2nd attack fires a bonus arrow for 75% damage." },
   },
   healer:   {
-    t1: { name: "Twin Prayer", cost: 220, tier: 2, desc: "Heals 2 wounded allies per pulse instead of 1." },
-    t2: { name: "Sanctuary Chorus", cost: 280, tier: 3, desc: "Heals 3 wounded allies and grants 15% damage reduction for 2s." },
+    t1: { name: "Twin Prayer", cost: 220, tier: 2, desc: "Also heals a 2nd wounded ally for 40%." },
+    t2: { name: "Sanctuary Chorus", cost: 280, tier: 3, desc: "Also heals 2 extra wounded allies for 40% each and grants 15% damage reduction for 2s." },
   },
   raider:   {
     t1: { name: "Torch & Plunder", cost: 180, tier: 2, desc: "+40% bonus damage to castles, walls, and towers." },
@@ -82,8 +82,8 @@ const UNIT_SIM = {
   bowman:  { range: 2.5, as: 1.1, spd: 1.4, armor: 0, shot: "#f1e6c0" },
   knight:  { range: 1.1, as: 1.2, spd: 1.05, armor: .25 },
   healer:  { range: 2.5, as: 1.2, spd: 1.3, armor: .05, heal: 30, shot: "#9cf09c" },
-  raider:  { range: 1.1, as: .9, spd: 2.2, armor: .05 },
-  mage:    { range: 2.5, as: 1.3, spd: 1.3, armor: 0, shot: "#9fd8ff", splash: .5 },
+  raider:  { range: 1.1, as: .9, spd: 2.2, armor: .12 },
+  mage:    { range: 2.8, as: 1.3, spd: 1.3, armor: 0, shot: "#9fd8ff", splash: .5 },
   sniper:  { range: 4.0, as: 1.4, spd: 1.0, armor: .1, shot: "#ffd27a" },
   ram:     { range: 1.1, as: 1.25, spd: .8, armor: .1 },
   cart:    { range: 1.0, as: 1, spd: .45, armor: 0 },
