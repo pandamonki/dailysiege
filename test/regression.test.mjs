@@ -1049,7 +1049,7 @@ test("regression #31 (v1.48): Captain slot grants +30% HP/ATK and equips one ite
   assert.equal(cap.captain, true, "promoted footman should be marked as captain");
   assert.equal(reg.captain, false, "normal footman should not be marked as captain");
   assert.equal(Math.round(cap.maxhp), Math.round(reg.maxhp * 1.3), "captain should have +30% max HP");
-  assert.ok(Math.abs(cap.atk - reg.atk * 1.3 - 9) < 1e-6, "Gauntlets add 9 once after promotion");
+  assert.ok(Math.abs(cap.atk - reg.atk * 1.3 - 5) < 1e-6, "Gauntlets add 50% flat attack (5) once after promotion");
   assert.deepEqual([...cap.items], ["gauntlets"], "captain should carry its equipped item");
 
   const engRes = sim.run(`runBattle(${JSON.stringify([
@@ -1680,7 +1680,7 @@ test("T3b and T4 skill descriptions dynamically reflect live SKILL_FX values and
   })()`);
   assert.match(r.rallyDef, /\+50% damage/, "Rallying Charge default shows +50% damage");
   assert.match(r.fearDef, /within 3 tiles/, "Fear default shows 3 tiles");
-  assert.match(r.fortDef, /80% less damage.*5% max health/, "Fortress Wall default shows 80% ranged cut and 5% heal");
+  assert.match(r.fortDef, /60% less damage.*3% max health/, "Fortress Wall default shows 60% ranged cut and 3% heal");
   assert.match(r.springDef, /40% more/, "Healing Spring default shows 40% more");
   assert.match(r.rallyOv, /\+75% damage/, "Rallying Charge reflects live SKILL_FX override");
   assert.match(r.fearOv, /within 4 tiles/, "Fear reflects live SKILL_FX override");
@@ -1770,4 +1770,95 @@ test("ultimate timing balance: Empowered Synergies skips Time Warp, Rallying Cha
   assert.equal(r.wolfDur, 28, "Spirit Wolves duration aligned to 28s");
   assert.ok(r.rallyCasts >= 1, `Rallying Charge should fire with 1 soldier (got ${r.rallyCasts} casts)`);
   assert.ok(r.bfCasts >= 1 && r.bfDmg > 200, `Blade Fury should cast and deal solid damage across targets (casts=${r.bfCasts}, dmg=${r.bfDmg})`);
+});
+
+test("army composition balance fixes: siege engines excluded from army upgrades/buffs/heals, Cleric 40% secondary heal, and auras stack cleanly with skills", () => {
+  const r = sim.run(`(() => {
+    const N = 22, m = 11;
+    const mk = (pid, cls, col, tree, pieces, extra = {}) => ({
+      pid, name: pid, color: pid === "a" ? "#2f5fa8" : "#b8322a", cls,
+      castle: [m, col], level: 18, ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree,
+      picks: {}, triggers: {}, gear: extra.gear || {}, defences: {}, unitUp: extra.unitUp || {},
+      items: extra.items || [], castleTier: 3, stance: "aggressive",
+      prio: ["Nearest enemy"], rules: [], pieces,
+      targets: [pid === "a" ? "b" : "a"], pacts: [], hostile: [], betray: {},
+      ordV2: true, zoneV1: true, skV2: true, balV5: true, itemV5: true, itemV6: true,
+      auraV2: true, tuneV1: true, lvlV2: true, timeV1: true, sdV2: true,
+    });
+    const opts = { N, fast: false, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 6 };
+
+    // 1. Siege engines (ram, catapult) must NOT receive Armoury weapon/armour upgrades
+    const empty = emptyTree();
+    const resNoGear = runBattle([
+      mk("a", "warrior", 3, empty, [{ kind: "champ", r: m, c: 5 }, { kind: "unit", type: "ram", hp: 1, r: m, c: 7 }, { kind: "unit", type: "catapult", hp: 1, r: m + 1, c: 7 }]),
+      mk("b", "warrior", N - 4, empty, [{ kind: "champ", r: m, c: 16 }]),
+    ], 201, opts);
+    const resFullGear = runBattle([
+      mk("a", "warrior", 3, empty, [{ kind: "champ", r: m, c: 5 }, { kind: "unit", type: "ram", hp: 1, r: m, c: 7 }, { kind: "unit", type: "catapult", hp: 1, r: m + 1, c: 7 }], { gear: { weapon: 3, armour: 3, charm: 0 } }),
+      mk("b", "warrior", N - 4, empty, [{ kind: "champ", r: m, c: 16 }]),
+    ], 201, opts);
+    const ram0 = resNoGear.meta.find(x => x.pid === "a" && x.key === "ram");
+    const ram3 = resFullGear.meta.find(x => x.pid === "a" && x.key === "ram");
+    const cat0 = resNoGear.meta.find(x => x.pid === "a" && x.key === "catapult");
+    const cat3 = resFullGear.meta.find(x => x.pid === "a" && x.key === "catapult");
+
+    // 2. Cleric cannot heal a wounded Battering Ram
+    const resClericRam = runBattle([
+      mk("a", "warrior", 3, empty, [{ kind: "champ", r: 2, c: 3 }, { kind: "unit", type: "ram", hp: .5, r: m, c: 8 }, { kind: "unit", type: "healer", hp: 1, r: m, c: 7 }]),
+      mk("b", "warrior", N - 4, empty, [{ kind: "champ", r: 2, c: N - 4 }]),
+    ], 202, opts);
+    const clericRam = (resClericRam.tel.ents || []).find(e => e.pid === "a" && e.type === "healer");
+
+    // 3. Cleric T1 Twin Prayer heals secondary wounded ally for 40% (12) vs primary 100% (30)
+    const resClericT1 = runBattle([
+      mk("a", "warrior", 3, empty, [
+        { kind: "champ", r: 2, c: 3 },
+        { kind: "unit", type: "healer", hp: 1, r: m, c: 6 },
+        { kind: "unit", type: "knight", hp: .5, r: m, c: 7 },
+        { kind: "unit", type: "knight", hp: .6, r: m + 1, c: 7 },
+      ], { unitUp: { healer: 1 } }),
+      mk("b", "warrior", N - 4, empty, [{ kind: "champ", r: 2, c: N - 4 }]),
+    ], 203, opts);
+    const clericT1 = (resClericT1.tel.ents || []).find(e => e.pid === "a" && e.type === "healer");
+    const resClericT0 = runBattle([
+      mk("a", "warrior", 3, empty, [
+        { kind: "champ", r: 2, c: 3 },
+        { kind: "unit", type: "healer", hp: 1, r: m, c: 6 },
+        { kind: "unit", type: "knight", hp: .5, r: m, c: 7 },
+        { kind: "unit", type: "knight", hp: .6, r: m + 1, c: 7 },
+      ], { unitUp: { healer: 0 } }),
+      mk("b", "warrior", N - 4, empty, [{ kind: "champ", r: 2, c: N - 4 }]),
+    ], 203, opts);
+    const clericT0 = (resClericT0.tel.ents || []).find(e => e.pid === "a" && e.type === "healer");
+
+    // 4. Tactician with Banner of Might deals strictly more damage during Rallying Charge than without Banner (no overwrite)
+    const tacTree = emptyTree(); tacTree.base = 1; tacTree.b3 = [4, 4, 2, 2, 1, 1];
+    const resNoBan = runBattle([
+      mk("a", "warrior", 3, tacTree, [{ kind: "champ", r: m, c: 9 }, { kind: "unit", type: "knight", hp: 1, r: m, c: 10 }]),
+      mk("b", "warrior", N - 4, empty, [{ kind: "champ", r: m, c: 12 }, { kind: "unit", type: "knight", hp: 1, r: m, c: 11 }]),
+    ], 204, opts);
+    const resWithBan = runBattle([
+      mk("a", "warrior", 3, tacTree, [{ kind: "champ", r: m, c: 9 }, { kind: "unit", type: "knight", hp: 1, r: m, c: 10 }], { items: ["banner"] }),
+      mk("b", "warrior", N - 4, empty, [{ kind: "champ", r: m, c: 12 }, { kind: "unit", type: "knight", hp: 1, r: m, c: 11 }]),
+    ], 204, opts);
+    const dmgNoBan = (resNoBan.tel.ents || []).find(e => e.pid === "a" && e.type === "knight").dealt;
+    const dmgWithBan = (resWithBan.tel.ents || []).find(e => e.pid === "a" && e.type === "knight").dealt;
+
+    return {
+      ramSameHp: ram0.maxhp === ram3.maxhp,
+      ramSameAtk: ram0.atk === ram3.atk,
+      catSameHp: cat0.maxhp === cat3.maxhp,
+      catSameAtk: cat0.atk === cat3.atk,
+      clericRamHealed: clericRam ? clericRam.healed : -1,
+      clericT1Healed: clericT1 ? clericT1.healed : 0,
+      clericT0Healed: clericT0 ? clericT0.healed : 0,
+      dmgNoBan, dmgWithBan,
+    };
+  })()`);
+  assert.equal(r.ramSameHp && r.ramSameAtk, true, "Battering Ram must ignore Armoury weapon and armour upgrades");
+  assert.equal(r.catSameHp && r.catSameAtk, true, "Catapult must ignore Armoury weapon and armour upgrades");
+  assert.equal(r.clericRamHealed, 0, `Cleric must not heal siege engines (healed ${r.clericRamHealed})`);
+  assert.ok(r.clericT1Healed > r.clericT0Healed, `Cleric T1 should heal more than base Cleric (${r.clericT1Healed} vs ${r.clericT0Healed})`);
+  assert.ok(r.clericT1Healed < r.clericT0Healed * 1.6, `Cleric T1 secondary heal should be 40%, not 100% (${r.clericT1Healed} vs ${r.clericT0Healed})`);
+  assert.ok(r.dmgWithBan > r.dmgNoBan, `Banner of Might must stack with Tactician Rallying Charge (${r.dmgWithBan} vs ${r.dmgNoBan})`);
 });

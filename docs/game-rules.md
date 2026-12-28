@@ -166,8 +166,8 @@ engine the server used, so later balance changes need no date gates.
   if their preferred tiles are taken.
 - **Unit-type upgrades (Tier 1 and Tier 2):** Instead of individual soldier levels, each of the 10 recruitable unit types has two army-wide tactical upgrades (bought in Army → Upgrades, gated by Castle Tier). Upgrades apply to every soldier of that type on the field and in reinforcement waves, including free wave Footmen (`UNIT_UPGRADES` in `js/config/units.js`).
   - Footman (120g): T1 Tower Shields (140g, -30% ranged damage taken); T2 Phalanx Pin (260g, +35% HP, 50% slow aura).
-  - Bowman (150g): T1 Bodkin Arrows (160g, ignores 50% armour); T2 Double Shot (250g, every 3rd attack fires a bonus arrow for 75% damage).
-  - Cleric (180g): T1 Twin Prayer (220g, heals 2 allies); T2 Sanctuary Chorus (280g, heals 3 allies and grants 15% damage reduction for 2s).
+  - Bowman (150g): T1 Bodkin Arrows (160g, ignores 50% armour); T2 Double Shot (250g, every 2nd attack fires a bonus arrow for 75% damage).
+  - Cleric (180g): T1 Twin Prayer (220g, also heals a 2nd wounded ally for 40%); T2 Sanctuary Chorus (280g, also heals 2 extra wounded allies for 40% each and grants 15% damage reduction for 2s). Clerics heal other Clerics for 50% and cannot heal siege engines.
   - Raider (240g): T1 Torch & Plunder (180g, +40% damage to castles, walls, and towers); T2 Pillager's Rush (280g, +25% attack speed and 20% lifesteal).
   - Battle Mage (220g): T1 Arcane Blast (220g, 1.6-tile splash radius, 75% splash); T2 Frostfire Bolts (320g, hits slow 25% and add +15% magic damage taken for 2s).
   - Dwarven Sniper (280g): T1 High-Calibre Shot (240g, +0.6 range, +40% vs heroes); T2 Headhunter (300g, 25% 2x crit, +50% below 40% HP).
@@ -183,7 +183,7 @@ engine the server used, so later balance changes need no date gates.
   neither soldier. **More** opens upgrades and the sale or refund action.
 - **Captain slot:** In **Deploy**, you can promote one non-engine field soldier to **Captain**. The Captain receives
   **+30% max health and +30% attack damage** (`CAPTAIN_HP_MUL`, `CAPTAIN_ATK_MUL` in `js/config/balance.js`) and has
-  **one item slot** that can hold any shop item except Divine Rapier (same-day purchases refund in full; older items
+  **one item slot** that can hold any non-aura shop item except Divine Rapier (flat health, attack, and block bonuses apply at 50%; same-day purchases refund in full; older items
   sell for 50%). Guard tiles still defend automatically, and **Move to Front** previews a free Front tile. Sealed
   deployments are read-only until you choose **Draft new orders**.
 - A Cleric has no attack: its stat shows how much it heals each pulse. Types: Footman, Bowman, Cleric, Raider, Knight, Battle Mage, Dwarven Sniper, and the siege engines Battering Ram,
@@ -223,7 +223,7 @@ engine the server used, so later balance changes need no date gates.
   or at a castle with no enemies about. Healing Wave waits for an ally below 70% health. Teleport waits until the Mage is overwhelmed: 3+ enemies
   within 2 tiles, 20% of its health lost in 2 seconds, or below 40% health with an enemy close. There is no "Cast when" choice for skill-tree heroes (removed 26 Nov). Arm the ultimate for one night under **Orders → Rituals**.
 - A fallen hero respawns at its castle (up to twice a battle, scaling from 8.5s at level 1 up to a maximum of 20s), except in sudden death.
-- A hero can carry up to 6 items. Armoury upgrades last the week. Weapons and armour apply to soldiers, excluding carts, mercenaries and towers. Only the charm applies to the hero.
+- A hero can carry up to 6 items. Armoury upgrades last the week. Weapons and armour apply to regular soldiers only — siege engines (Battering Rams, Catapults, Powder Carts), mercenaries, and towers are excluded from Armoury upgrades, aura items, hero army buffs, and Cleric heals. Only the charm applies to the hero.
 - Since 22 Nov (`balV5`), all five classes use Hero armour and default to Hero damage. Skills that specify a type keep it,
   including the Rogue's pure poison. The matchup applies separately from the hero's armour percentage (see below).
 - Base attack is 28 for Warrior, 28 for Shaman, 30 for Rogue, 29 for Mage and 26 for Ranger.
