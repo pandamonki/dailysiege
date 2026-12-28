@@ -53,7 +53,7 @@ function makeTreeKit(X) {
   }
   const cdOf = (e, bi, i) => { let cd = treeNodeOf(e.cls, bi, i).cd;
     if (e.cls === "archer" && bi === 1 && i === 1 && rk(e, 1, 4)) cd *= 1 - SKILL_FX.quickHandsCut;
-    return cd * BAL.cd * e.cdMul * (e.cdScale || 1); };
+    return cd * BAL.cd * e.cdMul * (i === 5 ? 1 : (e.cdScale || 1)); };
   // ----- setting a hero up -----
   function setup(e, pl) {
     const ct = cleanTree(pl.tree); e.tr = [...TREE_BKEY.map(b => ct[b]), [ct.base]]; e.tr0 = e.tr.map(a => a.slice()); e.cds = {}; e.icd = {};
@@ -70,7 +70,7 @@ function makeTreeKit(X) {
     e.kc.forEach(([bi, i], j) => {
       const r = X.fixT ? fixedFrac(e.slot * 7 + j + 1) : rng(); // fixed timing follows the hero's place
       const key = bi + "." + i;
-      e.cds[key] = i === 5 ? 10 + r * 8 : 2 + r * 3;
+      e.cds[key] = i === 5 ? +(cdOf(e, bi, 5) * .2).toFixed(2) : 2 + r * 3;
       if (i === 5) e.ultReadyAt = e.cds[key]; // keep the opening cooldown for replay after casting
     });
     e.nextTotem = 6; e.v3as = 0; e.v3ms = 0;
@@ -425,9 +425,10 @@ function makeTreeKit(X) {
     const near = fighters(e, e.x, e.y, 1.8), h = minBy(near.filter(o => o.kind === "champ"), o => d(o, e)) || minBy(near, o => d(o, e)); if (!h) return false;
     slash(h, "#7fb2ff"); deal(e, h, V(e, 0, 2, 0) + e.atk * .5, { aoe: 1, big: 1 }); cc(h, "stun", .5); addShield(e, e.maxhp * V(e, 0, 2, 1) / 100, 4); return { x: h.x, y: h.y };
   };
-  FN["warrior.0.5"] = e => { // Fortress Wall: min 3 allies in combat taking damage, or fallback
-    const al = liveAllies(e, 2.8), near = fighters(e, e.x, e.y, 3.5), ranged = fighters(e, e.x, e.y, 5).some(o => (o.range || 1.1) >= 2);
-    const ideal = al.inCombat >= 3 && al.takingDmg >= 1 && al.avgHp >= .3 && (ranged || near.some(o => o.kind === "champ") || near.length >= 3);
+  FN["warrior.0.5"] = e => { // Fortress Wall: min 2 allies in combat taking damage, or hero taking damage below 65% HP, or fallback
+    const al = liveAllies(e, 3), near = fighters(e, e.x, e.y, 3.5), ranged = fighters(e, e.x, e.y, 5).some(o => (o.range || 1.1) >= 2);
+    const taking = e.hitT != null && T() - e.hitT < 2.5;
+    const ideal = (al.inCombat >= 2 && al.takingDmg >= 1 && al.avgHp >= .25 && (ranged || near.some(o => o.kind === "champ") || near.length >= 3)) || (e.hp / e.maxhp <= .65 && taking && (near.some(o => o.kind === "champ") || near.length >= 2));
     if (!ideal && !ultFallback(e, 3.5)) return false;
     const dm = { pid: e.pid, x: e.x, y: e.y, r: SKILL_FX.fortressR, until: T() + SKILL_FX.fortressDur }; domes.push(dm);
     addZone(e, { x: e.x, y: e.y, r: SKILL_FX.fortressR, dur: SKILL_FX.fortressDur, every: 1, c: "#7fb2ff", k: "dome", fn: () => friendsNear(e.pid, dm.x, dm.y, dm.r).forEach(o => heal(o, o.maxhp * SKILL_FX.fortressHealPct, true, e)) });
@@ -454,11 +455,10 @@ function makeTreeKit(X) {
     if (rk(e, 2, 4)) foes(e, e.x, e.y, SKILL_FX.fearR).forEach(q => { if (q.kind !== "champ") cc(q, "stun", SKILL_FX.fearStun); });
     return true;
   };
-  FN["warrior.2.5"] = e => { // Rallying Charge: 2+ healthy soldiers charging into combat within 5 tiles
-    const own = ents.filter(o => !o.dead && o.pid === e.pid && o.kind === "unit" && !siege(o) && o.key !== "guard");
-    const avgHp = own.length ? own.reduce((s, o) => s + o.hp / o.maxhp, 0) / own.length : 0;
+  FN["warrior.2.5"] = e => { // Rallying Charge: 1+ living own non-siege soldiers closing on enemies or a castle within 5 tiles
+    const own = ents.filter(o => !o.dead && o.pid === e.pid && soldier(o) && !siege(o) && !(UNITS[o.key] && UNITS[o.key].tower));
     const near = fighters(e, e.x, e.y, 5), fts = forts(e, e.x, e.y, 5);
-    const ideal = own.length >= 2 && avgHp >= .35 && (near.some(o => o.kind === "champ") || near.length >= 3 || fts.length > 0);
+    const ideal = own.length >= 1 && (near.some(o => o.kind === "champ") || near.length >= 2 || fts.length > 0);
     if (!ideal && !(own.length >= 1 && ultFallback(e, 5))) return false;
     own.forEach(o => { setFx(o, "msbuf", SKILL_FX.rallyDur, SKILL_FX.rallyMs); setFx(o, "atkbuf", SKILL_FX.rallyDur, SKILL_FX.rallyAtk); setFx(o, "ccimm", SKILL_FX.rallyDur); o.rallyUntil = T() + SKILL_FX.rallyDur; o.rallyDone = false; });
     return true;
@@ -547,15 +547,22 @@ function makeTreeKit(X) {
     addZone(e, { x: p.x, y: p.y, r: SKILL_FX.cloudR, dur: SKILL_FX.cloudDur, every: .5, c: "#7ad84a", k: "poison", fn: z => foes(e, z.x, z.y, z.r).forEach(o => { deal(e, o, dps, { aoe: 1, atype: "pure", noFinish: 1 }); addPoison(e, o, 1); setFx(o, "blind", .6, SKILL_FX.cloudBlind); }) });
     return { x: p.x, y: p.y };
   };
-  FN["rogue.2.5"] = e => { // Blade Fury: engage a hero duel (below 75% HP or taking hits) or 4+ melee enemies
+  FN["rogue.2.5"] = e => { // Blade Fury: engage a hero duel (below 75% HP or taking hits) or 4+ melee enemies; retargets if the primary target falls
     const near = fighters(e, e.x, e.y, 2), hs = near.filter(o => o.kind === "champ"), taking = e.hitT != null && T() - e.hitT < 2.5;
     const ideal = (hs.length > 0 && (e.hp / e.maxhp <= .75 || taking)) || near.filter(o => (o.range || 1.1) < 1.5).length >= 4;
     if (!ideal && !ultFallback(e, 2)) return false;
-    const h = minBy(hs, o => d(o, e)) || minBy(near, o => d(o, e)); if (!h) return false;
+    let cur = minBy(hs, o => d(o, e)) || minBy(near, o => d(o, e)); if (!cur) return false;
     setFx(e, "bladefury", SKILL_FX.bfuryDur);
-    const nBf = Math.max(1, Math.round(SKILL_FX.bfuryStrikes));
-    for (let k = 0; k < nBf; k++) pending.push({ ab: "Blade Fury", at: +(T() + .6 * (k + 1)).toFixed(2), fn: () => { if (e.dead || h.dead || d(e, h) > 2.4) return; slash(h, "#ff4a4a"); deal(e, h, e.atk * SKILL_FX.bfuryAtkMul, { aoe: 1, big: 1, pierce: 1, noFinish: 1 }); } });
-    return { x: h.x, y: h.y };
+    const nBf = Math.max(1, Math.round(SKILL_FX.bfuryStrikes)), step = SKILL_FX.bfuryDur / nBf;
+    for (let k = 0; k < nBf; k++) pending.push({ ab: "Blade Fury", at: +(T() + step * (k + 1)).toFixed(2), fn: () => {
+      if (e.dead) return;
+      if (!live(cur) || d(e, cur) > 2.4) {
+        const alt = fighters(e, e.x, e.y, 2.4);
+        cur = minBy(alt.filter(o => o.kind === "champ"), o => d(o, e)) || minBy(alt, o => d(o, e));
+      }
+      if (!live(cur)) return;
+      slash(cur, "#ff4a4a"); deal(e, cur, e.atk * SKILL_FX.bfuryAtkMul, { aoe: 1, big: 1, pierce: 1, noFinish: 1 }); } });
+    return { x: cur.x, y: cur.y };
   };
   // ---- Mage ----
   FN["mage.0.1"] = (e, r) => {

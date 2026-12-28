@@ -32,7 +32,7 @@ const TREES = {
       TN("Shield Bash", "trigger", "warrior_a1", "Bashes the nearest enemy hero (or else enemy) within reach for {0} + attack x.5, stuns it for .5s, and shields you for {1}% max health for 4s. Casts itself when one is within reach.", [[37.5, 56.25], [7.5, 12.5]], ["#7fb2ff", "shield", "burst", 1.2, "t"], 12),
       TN("Unyielding Stance", "synergy", "warrior_a2", "While you hold a shield, your soldiers within 2 tiles take {0}% less damage, and each Taunting Shout shields them for {1}% of your shield.", [[10, 15], [12.5, 18.75]]),
       TN("Spiked Bulwark", "passive", "warrior_a2", "While you hold a shield, reflect 15% of melee damage taken."),
-      TN("Fortress Wall", "ultimate", "warrior_ult", "A dome of radius 2.5 for 7s. Allies inside take 60% less damage from ranged attackers and heal 3% max health a second; you stand and fight while inside. Fires when 3+ nearby allies are in combat and taking damage (or when low health or in sudden death).", [], ["#7fb2ff", "shield", "shield", 2.5], 55),
+      TN("Fortress Wall", "ultimate", "warrior_ult", "A dome of radius 2.5 for 7s. Allies inside take 60% less damage from ranged attackers and heal 3% max health a second; you stand and fight while inside. Fires when 2+ nearby allies are in combat and taking damage (or when low health or in sudden death).", [], ["#7fb2ff", "shield", "shield", 2.5], 85),
     ] },
     { id: "berserker", name: "Berserker", role: "Reckless carry", nodes: [
       TN("Cleave", "passive", "warrior_a1", "Basic attacks also hit up to 2 enemies within 1.2 tiles of the target for {0}% damage.", [[25, 35, 43.75]]),
@@ -40,7 +40,7 @@ const TREES = {
       TN("Bloodthirst", "passive", "warrior_a1", "Each kill heals you for {0}% of your max health.", [[3.75, 6.25]]),
       TN("Blood Rage", "synergy", "warrior_a3", "Kills by you or your melee soldiers within 3 tiles give +{0}% attack speed, up to 6 stacks (6s), but you take 3% more damage per stack.", [[5, 6.25]]),
       TN("Unstoppable", "passive", "warrior_a3", "Slows and roots on you last 40% shorter. Below 30% health you deal +15% damage."),
-      TN("Avatar of War", "ultimate", "warrior_ult", "For 5s you cannot drop below 1 health, ignore crowd control, stand and fight, attack 50% faster, and your attacks splash and stun soldiers. Fires below 55% health in combat (or in sudden death).", [], ["#ffe082", "sunburst", "pillar", 1.4], 50),
+      TN("Avatar of War", "ultimate", "warrior_ult", "For 5s you cannot drop below 1 health, ignore crowd control, stand and fight, attack 50% faster, and your attacks splash and stun soldiers. Fires below 55% health in combat (or in sudden death).", [], ["#ffe082", "sunburst", "pillar", 1.4], 85),
     ] },
     { id: "tactician", name: "Tactician", role: "Siege commander", nodes: [
       TN("Marching Cadence", "passive", "warrior_a3", "Your soldiers move +{0}% faster until their first attack or first hit taken.", [[10, 17.5, 25]]),
@@ -48,7 +48,7 @@ const TREES = {
       TN("Inspiring Presence", "passive", "warrior_a3", "Your soldiers within 3 tiles of you deal +{0}% damage, and while 2+ own soldiers are within 3 tiles you take 12% less damage and attack 12% faster.", [[17.5, 30]]),
       TN("Sapper Coordination", "synergy", "warrior_a1", "Inside a Command Banner, units deal +{0}% damage to castles and walls.", [[18.75, 31.25]]),
       TN("Fear", "passive", "warrior_a3", "Planting a Command Banner stuns enemy soldiers within 2 tiles for 1s."),
-      TN("Rallying Charge", "ultimate", "warrior_ult", "For 8s your soldiers gain +60% speed, +30% damage and crowd-control immunity, and each first strike stuns for .8s. Fires with 2+ healthy soldiers closing on enemies or a castle within 5 tiles (or in sudden death).", [], ["#e2a33c", "horn", "ring", 4], 45),
+      TN("Rallying Charge", "ultimate", "warrior_ult", "For 8s your soldiers gain +60% speed, +30% damage and crowd-control immunity, and each first strike stuns for .8s. Fires with 1+ soldiers closing on enemies or a castle within 5 tiles (or in sudden death).", [], ["#e2a33c", "horn", "ring", 4], 75),
     ] },
   ],
   shaman: [
@@ -58,7 +58,7 @@ const TREES = {
       TN("Stormcharged", "passive", "shaman_a2", "Your attacks and spells deal +{0}% damage to slowed enemies.", [[18.75, 31.25]]),
       TN("Conductive Discharge", "synergy", "shaman_a2", "Targets hit by Chain Lightning take +{0}% damage from allied bowmen, mages, snipers and centaurs for 8s.", [[15, 25]]),
       TN("Overload", "passive", "shaman_a2", "Chain Lightning jumps to 2 more targets."),
-      TN("Chrono-Storm", "ultimate", "shaman_ult", "A storm of radius 3 for 6s that pulls enemies in, burns them and cuts their attack speed by 40%. Drops on the densest fighting clump (and castles if in reach) within 4.5 tiles, or when low health or in sudden death.", [], ["#9fd0ff", "bolt", "nova", 3, "t"], 55),
+      TN("Chrono-Storm", "ultimate", "shaman_ult", "A storm of radius 3 for 6s that pulls enemies in, burns them and cuts their attack speed by 40%. Drops on the densest fighting clump (and castles if in reach) within 4.5 tiles, or when low health or in sudden death.", [], ["#9fd0ff", "bolt", "nova", 3, "t"], 120),
     ] },
     { id: "totemic", name: "Totemic", role: "Zone anchor", nodes: [
       TN("Grounding Totem", "passive", "shaman_a1", "Every 10s in combat, plants a totem for 8.5s. Allies within 2.5 tiles take {0}% less physical damage and heal {1} a second.", [[7.5, 11.25, 15], [6.25, 10, 13.75]], ["#7fe08a", "totem", "heal", 2.5]),
@@ -66,7 +66,7 @@ const TREES = {
       TN("Ward Totem", "passive", "shaman_a1", "Each Grounding Totem blocks the first {0} enemy hero attacks aimed at allies inside it.", [[1, 3]]),
       TN("War Drum Pulse", "synergy", "shaman_a3", "While a Grounding Totem stands, every 4s your soldiers within 4 tiles gain +{0}% attack speed for 4s, and allies inside the totem gain +{1}% magic resist.", [[15, 25], [12.5, 22.5]]),
       TN("Healing Spring", "passive", "shaman_a1", "Grounding Totem heals 50% more."),
-      TN("Totem of the Titan", "ultimate", "shaman_a1", "A relic for 8s that soaks 80% of damage aimed at nearby allies and pulses stuns; you stand and fight beside it. Fires when 2+ nearby allies are in combat and taking damage (or when low health or in sudden death).", [], ["#7fe08a", "totem", "heal", 3], 55),
+      TN("Totem of the Titan", "ultimate", "shaman_a1", "A relic for 8s that soaks 80% of damage aimed at nearby allies and pulses stuns; you stand and fight beside it. Fires when 2+ nearby allies are in combat and taking damage (or when low health or in sudden death).", [], ["#7fe08a", "totem", "heal", 3], 85),
     ] },
     { id: "ancestral", name: "Ancestral", role: "Life-drain bruiser", nodes: [
       TN("Spirit Leech", "passive", "shaman_a3", "Heal for {0}% of health lost to your direct hits. Stacks with Vampiric Fang. Damage over time is excluded.", [[7.5, 12.5, 18.75]]),
@@ -74,7 +74,7 @@ const TREES = {
       TN("Hex", "trigger", "shaman_a3", "An enemy hero deals 20% less damage for {0}s. Casts itself when an enemy hero is within 3 tiles.", [[2.5, 3.75]], ["#c9a0ff", "skull", "swirl", 1.2, "t"], 13),
       TN("Last Stand Offering", "synergy", "shaman_a3", "While your castle or you are below 45% health, Spirit Leech is x{0} and you attack {1}% faster.", [[1.875, 2.5], [18.75, 31.25]]),
       TN("Blood Pact", "passive", "shaman_a3", "Your soldiers within 4 tiles heal for 10% of the health they take from enemies. Stacks with lifesteal."),
-      TN("Spirit Wolves", "ultimate", "shaman_ult", "Stuns enemies within 2 tiles and summons 3 wolves for 45s that heal you for 15% of the health their bites take. Triggers within 3.5 tiles of an enemy hero or 4 foes you can fight, or near a hostile castle. One nearby foe is enough at 65% health or less, or in sudden death.", [], ["#c9d6e3", "wolf", "swirl", 2.2], 180),
+      TN("Spirit Wolves", "ultimate", "shaman_ult", "Stuns enemies within 2 tiles and summons 3 wolves for 28s that heal you for 15% of the health their bites take. Triggers within 3.5 tiles of an enemy hero or 4 foes you can fight, or near a hostile castle. One nearby foe is enough at 65% health or less, or in sudden death.", [], ["#c9d6e3", "wolf", "swirl", 2.2], 120),
     ] },
   ],
   rogue: [
@@ -84,7 +84,7 @@ const TREES = {
       TN("Smoke Bomb", "trigger", "rogue_a2", "Blinds nearby enemies (40% miss) for {0}s and makes them drop you as a target. Casts itself when an enemy is within 2 tiles.", [[2.5, 3.75]], ["#9a9aa8", "smoke", "smoke", 2], 16),
       TN("Vanish", "synergy", "rogue_a2", "A kill hides you for 3s and re-arms Ambush. Cooldown {0}s (hero kills ignore it).", [[12, 9]]),
       TN("Cheap Shot", "passive", "rogue_a1", "Ambush also silences its target for 1.5s and makes it take 20% more damage for 3s."),
-      TN("Shadow Dance", "ultimate", "rogue_ult", "Untargetable for 4s while delivering 5 strikes across enemies (wounded backliners and #1 target first) for 80% of Ambush damage each. Fires within 4.5 tiles on wounded backliners or a multi-target clash.", [], ["#b02a5a", "skull", "streak", 1, "t"], 60),
+      TN("Shadow Dance", "ultimate", "rogue_ult", "Untargetable for 4s while delivering 5 strikes across enemies (wounded backliners and #1 target first) for 80% of Ambush damage each. Fires within 4.5 tiles on wounded backliners or a multi-target clash.", [], ["#b02a5a", "skull", "streak", 1, "t"], 85),
     ] },
     { id: "venom", name: "Venom", role: "Poison", nodes: [
       TN("Poisoned Blades", "passive", "rogue_a3", "Each hit adds a poison stack: {0} damage a second per stack for 6s, up to 5 stacks. Every 2nd hit also spreads a stack to the nearest other enemy within 1.5 tiles. Poisoned enemies are healed {1}% less.", [[3.75, 5, 6.25], [18.75, 27.5, 37.5]]),
@@ -92,7 +92,7 @@ const TREES = {
       TN("Crippling Poison", "passive", "rogue_a3", "Poisoned enemies move {0}% slower.", [[12.5, 18.75]]),
       TN("Corrosive Agent", "synergy", "rogue_a3", "Poisoned enemies take +{0}% physical damage from all sources.", [[10, 15]]),
       TN("Weakening Toxin", "passive", "rogue_a3", "Enemies at 5 poison stacks deal 20% less damage. This reduction does not stack with Hex."),
-      TN("Deadly Cloud", "ultimate", "rogue_ult", "A poison cloud of radius 2 for 7s that blinds enemies and adds 2 stacks a second. Drops on the densest fighting clump within 3.5 tiles, or when low health or in sudden death.", [], ["#7ad84a", "drop", "smoke", 2, "t"], 55),
+      TN("Deadly Cloud", "ultimate", "rogue_ult", "A poison cloud of radius 2 for 7s that blinds enemies and adds 2 stacks a second. Drops on the densest fighting clump within 3.5 tiles, or when low health or in sudden death.", [], ["#7ad84a", "drop", "smoke", 2, "t"], 95),
     ] },
     { id: "duelist", name: "Duelist", role: "Skirmisher", nodes: [
       TN("Reflexes", "passive", "rogue_a1", "+{0}% chance to dodge non-area physical attacks.", [[10, 17.5, 25]]),
@@ -100,7 +100,7 @@ const TREES = {
       TN("En Garde", "passive", "rogue_a1", "Against an enemy that is attacking you, deal +{0}% damage and gain +{1}% dodge.", [[15, 25], [6.25, 12.5]]),
       TN("Flurry", "synergy", "rogue_a1", "Each dodge gives +{0}% attack speed for 5s, up to 5 stacks.", [[6.25, 10]]),
       TN("Evasive Roll", "passive", "rogue_a2", "Once per life, below 30% health, vanish for 1.5s and step 1.5 tiles away."),
-      TN("Blade Fury", "ultimate", "rogue_ult", "For 4s stand and fight, dodge every direct attack, and deliver 7 armour-ignoring strikes to the nearest enemy hero (or else enemy). Fires in a hero duel below 75% health (or while taking hits), against 4+ melee foes, or in sudden death.", [], ["#b02a5a", "dagger", "streak", 1, "t"], 65),
+      TN("Blade Fury", "ultimate", "rogue_ult", "For 4s stand and fight, dodge every direct attack, and deliver 7 armour-ignoring strikes to the nearest enemy hero (or else enemy). Fires in a hero duel below 75% health (or while taking hits), against 4+ melee foes, or in sudden death.", [], ["#b02a5a", "dagger", "streak", 1, "t"], 85),
     ] },
   ],
   mage: [
@@ -110,7 +110,7 @@ const TREES = {
       TN("Combustion", "passive", "mage_a1", "When a burning enemy dies it explodes for {0} magic damage within 1 tile.", [[37.5, 56.25]]),
       TN("Searing Flames", "synergy", "mage_a1", "Burning enemies take +{0}% magic damage, and your basic attacks refresh Ignite.", [[15, 25]]),
       TN("Pyroblast", "passive", "mage_a1", "Fireball deals 50% more to its centre target if that is a hero."),
-      TN("Meteor Strike", "ultimate", "mage_ult", "A meteor (1.6s warning) that stuns, wrecks castles and walls, and leaves burning ground. Drops on the densest fighting clump (and castles if in reach) within 4.5 tiles, or on a target castle.", [], ["#ff5a2a", "meteor", "meteor", 3, "t"], 80),
+      TN("Meteor Strike", "ultimate", "mage_ult", "A meteor (1.6s warning) that stuns, wrecks castles and walls, and leaves burning ground. Drops on the densest fighting clump (and castles if in reach) within 4.5 tiles, or on a target castle.", [], ["#ff5a2a", "meteor", "meteor", 3, "t"], 115),
     ] },
     { id: "frost", name: "Frost", role: "Anti-dive warden", nodes: [
       TN("Chilling Touch", "passive", "mage_a2", "Basic attacks slow movement and attack speed by {0}% for 3s.", [[10, 15, 18.75]]),
@@ -118,7 +118,7 @@ const TREES = {
       TN("Shatter", "passive", "mage_a2", "Rooted, frozen, or slowed enemies take +{0}% damage from all sources.", [[15, 25]]),
       TN("Ice Barrier", "synergy", "mage_a2", "Each Frost Nova shields you for {0}% max health and nearby allies for {1}% of theirs for 5s.", [[15, 25], [7.5, 12.5]]),
       TN("Cold Snap", "passive", "mage_a2", "Once per life, below 35% health, Frost Nova is ready again."),
-      TN("Blizzard", "ultimate", "mage_ult", "An 8s blizzard of radius 4 that slows 50%, cuts attack speed 30% and freezes enemies with damage. Drops on the densest fighting clump (and castles if in reach) within 4.5 tiles, or when low health or in sudden death.", [], ["#8fd8ff", "snow", "nova", 4, "t"], 75),
+      TN("Blizzard", "ultimate", "mage_ult", "An 8s blizzard of radius 4 that slows 50%, cuts attack speed 30% and freezes enemies with damage. Drops on the densest fighting clump (and castles if in reach) within 4.5 tiles, or when low health or in sudden death.", [], ["#8fd8ff", "snow", "nova", 4, "t"], 115),
     ] },
     { id: "arcane", name: "Arcane", role: "Anti-magic support", nodes: [
       TN("Arcane Mastery", "passive", "mage_a3", "+{0} tiles of attack and spell reach. Your units within 3.5 tiles gain +{1}% magic resist.", [[.375, .625, .875], [10, 16.25, 22.5]]),
@@ -126,7 +126,7 @@ const TREES = {
       TN("Mana Shield", "trigger", "mage_a3", "Gains a shield of {0}% max health for 6s. Casts itself when an enemy is within 3 tiles and you hold no shield.", [[18.75, 31.25]], ["#c9a0ff", "shield", "shield", 1], 25),
       TN("Empowered Synergies", "synergy", "mage_a3", "Your spells ignore {0}% of the target's magic resist and damage reduction. Your other abilities recharge {1}% faster.", [[25, 37.5], [12.5, 18.75]]),
       TN("Arcane Siphon", "passive", "mage_a3", "Every 3rd basic attack siphons an enemy hero for 75% attack damage, freezes its cooldowns for 1.5s, and speeds nearby allies' attacks by 25% for 3.5s."),
-      TN("Time Warp", "ultimate", "mage_ult", "For 6s allies in radius 5 gain +50% speed and enemy heroes' cooldowns freeze. Fires when 2+ healthy allies are clashing with an enemy hero or 4+ enemies within 5 tiles (or when low health or in sudden death).", [], ["#c9a0ff", "blink", "nova", 5], 50),
+      TN("Time Warp", "ultimate", "mage_ult", "For 6s allies in radius 5 gain +50% speed and enemy heroes' cooldowns freeze. Fires when 2+ healthy allies are clashing with an enemy hero or 4+ enemies within 5 tiles (or when low health or in sudden death).", [], ["#c9a0ff", "blink", "nova", 5], 90),
     ] },
   ],
   archer: [
@@ -136,7 +136,7 @@ const TREES = {
       TN("Ricochet", "passive", "archer_a1", "Basic attacks have a {0}% chance to bounce to another enemy for 50% damage.", [[18.75, 31.25]]),
       TN("Pinning Shot", "synergy", "archer_a1", "Targets hit by Arrow Volley take +{0}% damage from all pierce sources for 6s.", [[12.5, 18.75]]),
       TN("Barrage", "passive", "archer_a2", "Arrow Volley fires a second volley for half damage."),
-      TN("Rain of Feathered Death", "ultimate", "archer_ult", "A huge arrow storm (radius 3.4, 14 waves) that also cuts enemies' attack speed by 40%. Drops on the densest fighting clump (and castles if in reach) within range + 1, or when low health or in sudden death.", [], ["#ffd36a", "rain", "rain", 2.5, "t"], 55),
+      TN("Rain of Feathered Death", "ultimate", "archer_ult", "A huge arrow storm (radius 3.4, 14 waves) that also cuts enemies' attack speed by 40%. Drops on the densest fighting clump (and castles if in reach) within range + 1, or when low health or in sudden death.", [], ["#ffd36a", "rain", "rain", 2.5, "t"], 120),
     ] },
     { id: "trapper", name: "Trapper", role: "Area-denial kiter", nodes: [
       TN("Fleet Footed", "passive", "archer_a3", "+{0}% move speed and +{1}% dodge against melee. After a dodge, step 0.5 tiles away (2.5s cooldown).", [[7.5, 12.5, 18.75], [10, 15, 18.75]]),
@@ -144,7 +144,7 @@ const TREES = {
       TN("Net Shot", "trigger", "archer_a1", "Roots an enemy hero for {0}s. Casts itself when an enemy hero is in range.", [[1.25, 1.875]], ["#c9a46a", "feather", "ring", 1, "t"], 14),
       TN("Entangling Wire", "synergy", "archer_a3", "When a Spike Trap goes off, enemies within {0} tiles are slowed {1}% for 4s, and you deal +{2}% damage to rooted or slowed enemies.", [[1.25, 1.75], [43.75, 62.5], [31.25, 50]]),
       TN("Quick Hands", "passive", "archer_a3", "Spike Trap recharges 30% faster."),
-      TN("Barricade & Minefield", "ultimate", "archer_ult", "Raises 2 walls toward the enemy and lays 3 spike traps in front. Fires as 2+ melee foes or an enemy hero close within 3.5 tiles, or 4+ enemies within 4.5 tiles.", [], ["#c9a46a", "feather", "ring", 2.5], 50),
+      TN("Barricade & Minefield", "ultimate", "archer_ult", "Raises 2 walls toward the enemy and lays 3 spike traps in front. Fires as 2+ melee foes or an enemy hero close within 3.5 tiles, or 4+ enemies within 4.5 tiles.", [], ["#c9a46a", "feather", "ring", 2.5], 80),
     ] },
     { id: "sniper", name: "Sniper", role: "Giant-slayer", nodes: [
       TN("Focused Aim", "passive", "archer_a1", "Each consecutive basic attack on one target adds +{0}% crit chance, up to 5 stacks. A Focused Aim crit deals 1.75× damage and takes priority over item crits.", [[5, 8.75, 12.5]]),
@@ -152,7 +152,7 @@ const TREES = {
       TN("Hunter's Mark", "passive", "archer_a1", "The Headshot target takes +{0}% damage from all sources for 6s.", [[10, 15]]),
       TN("Armour Piercer", "synergy", "archer_a1", "Headshot ignores {0}% of armour and adds a bleed of 2% of the target's max health a second for 5s.", [[37.5, 62.5]]),
       TN("Bounty Hunter", "passive", "archer_a1", "Your lord earns 50% more gold from your kills of enemy heroes."),
-      TN("Dragon-Slayer Shot", "ultimate", "archer_ult", "A telegraphed bolt for 500 + attack x6, hurting the line behind it. Capped at half the target hero's health. Fires up to 8 tiles at a #1 target or bounty hero at 55% health or below (50% for other heroes), or in sudden death.", [], ["#e6e6c8", "arrow", "streak", 1.4, "t"], 45),
+      TN("Dragon-Slayer Shot", "ultimate", "archer_ult", "A telegraphed bolt for 500 + attack x6, hurting the line behind it. Capped at half the target hero's health. Fires up to 8 tiles at a #1 target or bounty hero at 55% health or below (50% for other heroes), or in sudden death.", [], ["#e6e6c8", "arrow", "streak", 1.4, "t"], 90),
     ] },
   ],
 };
@@ -239,11 +239,11 @@ const SKILL_FX = {
   rallyDur: 8, rallyMs: .6, rallyAtk: .5, rallyStun: .8,
   // Shaman
   overloadJumps: 2,
-  stormDur: 6, stormR: 3, stormDps: 120, stormAtk: .45, stormAsDown: .4,
+  stormDur: 6, stormR: 3, stormDps: 105, stormAtk: .45, stormAsDown: .4,
   springMul: 1.4,
   titanDur: 8, titanHpMul: 2.5, titanSoak: .8, titanPulse: 2,
   bloodPactR: 4, bloodPactLs: .1,
-  wolfStun: 1.5, wolfHp: 630, wolfAtk: 48, wolfDur: 45, wolfHeal: .15,
+  wolfStun: 1.5, wolfHp: 630, wolfAtk: 48, wolfDur: 28, wolfHeal: .15,
   // Rogue
   cheapSil: 2, cheapVuln: .2, cheapVulnDur: 3,
   sdanceDur: 4, sdanceStrikes: 5, sdanceMul: .8,
@@ -253,14 +253,14 @@ const SKILL_FX = {
   bfuryDur: 4, bfuryStrikes: 7, bfuryAtkMul: 1.3,
   // Mage
   pyroMul: 1.5,
-  meteorR: 3, meteorDmg: 600, meteorAtk: 3, meteorCastle: 700, meteorStun: 1.5, meteorBurnDps: 35, meteorBurnDur: 6,
+  meteorR: 3, meteorDmg: 520, meteorAtk: 3, meteorCastle: 600, meteorStun: 1.5, meteorBurnDps: 35, meteorBurnDur: 6,
   coldSnapHp: .35,
-  blizzDur: 8, blizzR: 4, blizzDps: 75, blizzAtk: .5, blizzSlow: .5, blizzAsDown: .3,
+  blizzDur: 8, blizzR: 4, blizzDps: 65, blizzAtk: .5, blizzSlow: .5, blizzAsDown: .3,
   siphonAtk: .95, siphonFreeze: 1.25, siphonAs: .25, siphonDur: 4,
   warpDur: 6, warpR: 5, warpBuf: .5,
   // Archer
   barrageMul: .5,
-  rainR: 3.4, rainWaves: 14, rainDmg: 92, rainAsDown: .4,
+  rainR: 3.4, rainWaves: 14, rainDmg: 82, rainAsDown: .4,
   quickHandsCut: .3,
   bountyMul: 1.5,
   dragonDmg: 500, dragonAtk: 6, dragonExecMul: 1.5, dragonCap: .5, dragonLineDmg: 150,
@@ -300,11 +300,11 @@ function skillFxDesc(cls, bi, i) {
   const F = SKILL_FX, pc = v => +(v * 100).toFixed(2) + "%", n = v => +(Number(v).toFixed(2));
   const D = {
     "warrior.0.4": () => `While you hold a shield, reflect ${pc(F.bulwarkReflect)} of melee damage taken.`,
-    "warrior.0.5": () => `A dome of radius ${n(F.fortressR)} for ${n(F.fortressDur)}s. Allies inside take ${pc(F.fortressRangedCut)} less damage from ranged attackers and heal ${pc(F.fortressHealPct)} max health a second; you stand and fight while inside. Fires when 3+ nearby allies are in combat and taking damage (or when low health or in sudden death).`,
+    "warrior.0.5": () => `A dome of radius ${n(F.fortressR)} for ${n(F.fortressDur)}s. Allies inside take ${pc(F.fortressRangedCut)} less damage from ranged attackers and heal ${pc(F.fortressHealPct)} max health a second; you stand and fight while inside. Fires when 2+ nearby allies are in combat and taking damage (or when low health or in sudden death).`,
     "warrior.1.4": () => `Slows and roots on you last ${pc(F.unstopCc)} shorter. Below ${pc(F.unstopHp)} health you deal +${pc(F.unstopDmg)} damage.`,
     "warrior.1.5": () => `For ${n(AVATAR_V5.dur)}s you cannot drop below 1 health, ignore crowd control, stand and fight, attack ${pc(F.avatarAs)} faster, and your attacks splash (${pc(AVATAR_V5.splash)}) and stun soldiers. Fires below 55% health in combat (or in sudden death).`,
     "warrior.2.4": () => `Planting a Command Banner stuns enemy soldiers within ${n(F.fearR)} tiles for ${n(F.fearStun)}s.`,
-    "warrior.2.5": () => `For ${n(F.rallyDur)}s your soldiers gain +${pc(F.rallyMs)} speed, +${pc(F.rallyAtk)} damage and crowd-control immunity, and each first strike stuns for ${n(F.rallyStun)}s. Fires with 2+ healthy soldiers closing on enemies or a castle within 5 tiles (or in sudden death).`,
+    "warrior.2.5": () => `For ${n(F.rallyDur)}s your soldiers gain +${pc(F.rallyMs)} speed, +${pc(F.rallyAtk)} damage and crowd-control immunity, and each first strike stuns for ${n(F.rallyStun)}s. Fires with 1+ soldiers closing on enemies or a castle within 5 tiles (or in sudden death).`,
     "shaman.0.4": () => `Chain Lightning jumps to ${F.overloadJumps} more targets.`,
     "shaman.0.5": () => `A storm of radius ${n(F.stormR)} for ${n(F.stormDur)}s that pulls enemies in, burns them for ${n(F.stormDps)} + attack x${n(F.stormAtk)} a second and cuts their attack speed by ${pc(F.stormAsDown)}. Drops on the densest fighting clump (and castles if in reach) within 4.5 tiles, or when low health or in sudden death.`,
     "shaman.1.4": () => `Grounding Totem heals ${pc(Math.max(0, F.springMul - 1))} more.`,

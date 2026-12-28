@@ -1350,7 +1350,7 @@ test("hero ultimates: cooldown-based multi-cast in one match and configurable vi
   })()`);
   assert.equal(r.ultFieldCount, 15, "all 15 hero ultimates should have configurable cooldown fields");
   assert.ok(r.casts >= 2, `Spirit Wolves with 8s override CD should cast multiple times in one match (got ${r.casts})`);
-  assert.equal(r.defaultCd, 180, "default cooldown restored cleanly after reset");
+  assert.equal(r.defaultCd, 120, "default cooldown restored cleanly after reset");
 });
 
 test("hero skill values match descriptions 1-to-1 with no hidden talent multiplier", () => {
@@ -1754,4 +1754,66 @@ test("negative regression: Tavern UI bstep and bsubmit enforce BET_MAX cap even 
   assert.equal(out.afterStepOver, out.betMax, "bstep(+) must not raise stake above BET_MAX");
   assert.equal(out.submittedWinner, out.betMax, "bsubmit must clamp oversized draft stake to BET_MAX");
   assert.equal(out.selfFirstout, null, "bsubmit must reject firstout wager on yourself");
+});
+
+test("ultimate timing balance: Empowered Synergies skips Time Warp, Rallying Charge fires with 1 soldier, and Blade Fury retargets", () => {
+  const r = sim.run(`(() => {
+    const N = 22, m = 11;
+    const baseFlags = { trapV2: true, sdV2: true, wallV2: true, engV2: true, ordV2: true, skV2: true, balV5: true, itemV5: true, itemV6: true, shellV2: true, lvlV2: true, zoneV1: true, timeV1: true, tuneV1: true, auraV2: true };
+    const mk = (pid, cls, c, tree, pieces) => ({
+      pid, name: pid, color: pid === "a" ? "#2f5fa8" : "#b8322a", cls, castle: [m, c], level: 15,
+      tree, ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+      items: [], stance: "aggressive", prio: PRIORITIES.slice(), rules: [], pacts: [], hostile: [], betray: {},
+      pieces, targets: [pid === "a" ? "b" : "a"], tmode: "list", heading: "near", ...baseFlags,
+    });
+    const opts = { N, fast: false, heroV3: true, ultV2: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 5 };
+
+    // 1. Arcane Mage Time Warp cooldown must NOT be reduced by Empowered Synergies (should stay 50 * BAL.cd = 55s)
+    const arcTree = emptyTree(); arcTree.base = 1; arcTree.b3 = [4, 4, 0, 2, 0, 1];
+    const warTree = emptyTree(); warTree.base = 1; warTree.b1 = [4, 4, 0, 2, 0, 1];
+    const resArc = runBattle([
+      mk("a", "mage", 3, arcTree, [{ kind: "champ", r: m, c: 9 }, { kind: "unit", type: "footman", hp: 1, r: m - 1, c: 9 }, { kind: "unit", type: "footman", hp: 1, r: m + 1, c: 9 }]),
+      mk("b", "warrior", N - 4, warTree, [{ kind: "champ", r: m, c: 12 }, { kind: "unit", type: "footman", hp: 1, r: m - 1, c: 12 }, { kind: "unit", type: "footman", hp: 1, r: m + 1, c: 12 }]),
+    ], 111, opts);
+    const arcHero = resArc.meta.findIndex(x => x.pid === "a" && x.kind === "champ");
+    const warpReadyAt = resArc.meta[arcHero] && resArc.meta[arcHero].ultReadyAt;
+    const warpLog = (resArc.cdlog || []).find(c => c.id === arcHero && c.k === "2.5" && c.r > c.t + 10);
+    const warpCd = warpLog ? +(warpLog.r - warpLog.t).toFixed(2) : null;
+
+    // 2. Tactician Rallying Charge fires with just 1 living soldier
+    const tacTree = emptyTree(); tacTree.base = 1; tacTree.b3 = [4, 4, 0, 2, 0, 1];
+    const resTac = runBattle([
+      mk("a", "warrior", 3, tacTree, [{ kind: "champ", r: m, c: 9 }, { kind: "unit", type: "knight", hp: 1, r: m, c: 10 }]),
+      mk("b", "warrior", N - 4, warTree, [{ kind: "champ", r: m, c: 12 }, { kind: "unit", type: "footman", hp: 1, r: m, c: 11 }]),
+    ], 112, opts);
+    const tacEnt = (resTac.tel.ents || []).find(e => e.pid === "a" && e.kind === "champ");
+    const rallyCasts = (tacEnt && tacEnt.ab && tacEnt.ab["Rallying Charge"] && tacEnt.ab["Rallying Charge"].casts) || 0;
+
+    // 3. Duelist Blade Fury retargets onto surviving foes and finishes all 7 strikes within bfuryDur
+    const dueTree = emptyTree(); dueTree.base = 1; dueTree.b3 = [4, 4, 0, 2, 0, 1];
+    const resDue = runBattle([
+      mk("a", "rogue", 3, dueTree, [{ kind: "champ", r: m, c: 10 }]),
+      mk("b", "mage", N - 4, arcTree, [
+        { kind: "champ", r: m, c: 11 },
+        { kind: "unit", type: "footman", hp: 1, r: m - 1, c: 11 },
+        { kind: "unit", type: "footman", hp: 1, r: m + 1, c: 11 },
+        { kind: "unit", type: "footman", hp: 1, r: m, c: 12 },
+      ]),
+    ], 113, opts);
+    const dueEnt = (resDue.tel.ents || []).find(e => e.pid === "a" && e.kind === "champ");
+    const bfAb = (dueEnt && dueEnt.ab && dueEnt.ab["Blade Fury"]) || { casts: 0, dmg: 0 };
+
+    const expectedWarpCd = +(90 * BAL.cd).toFixed(2);
+    return {
+      warpCd, expectedWarpCd, warpReadyAt, expectedWarpReady: +(expectedWarpCd * .2).toFixed(2),
+      wolfCd: TREES.shaman[2].nodes[5].cd, wolfDur: SKILL_FX.wolfDur,
+      rallyCasts, bfCasts: bfAb.casts, bfDmg: bfAb.dmg,
+    };
+  })()`);
+  assert.equal(r.warpCd, r.expectedWarpCd, `Time Warp CD should be ${r.expectedWarpCd}s, not shrunk by Empowered Synergies (got ${r.warpCd})`);
+  assert.equal(r.warpReadyAt, r.expectedWarpReady, `Time Warp should start at 20% of its effective CD (${r.expectedWarpReady}s, got ${r.warpReadyAt})`);
+  assert.equal(r.wolfCd, 120, "Spirit Wolves cooldown aligned to 120s heavy tier");
+  assert.equal(r.wolfDur, 28, "Spirit Wolves duration aligned to 28s");
+  assert.ok(r.rallyCasts >= 1, `Rallying Charge should fire with 1 soldier (got ${r.rallyCasts} casts)`);
+  assert.ok(r.bfCasts >= 1 && r.bfDmg > 200, `Blade Fury should cast and deal solid damage across targets (casts=${r.bfCasts}, dmg=${r.bfDmg})`);
 });
