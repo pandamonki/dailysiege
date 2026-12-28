@@ -116,10 +116,10 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
   const rkm = g().get("rankMap")(dayNo > 1 ? g().get("wStandings")(W, week, prevDay) : {}, rosterIds);
   const publicAlliances = !!cfg0.publicAlliances;
 
-  const botAccepts = (botId, fromId, gold) => {
+  const botAccepts = (botId, fromId) => {
     const dip = g().get("wBotDiplomacy")(botId, planDay, rosterIds, rkm, feuds);
-    const term = (dip.terms && dip.terms[fromId]) || { mode: "accept", min: 200 };
-    return term.mode !== "refuse" && gold >= (term.min || 0);
+    const term = (dip.terms && dip.terms[fromId]) || { mode: "accept" };
+    return term.mode !== "refuse";
   };
 
   let notifyEvent = null;
@@ -252,7 +252,7 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
     const finalizePact = (propRef, prop, basePairs) => {
       const members = [...new Set([...prop.fromMembers, ...prop.toMembers])].sort();
       const pairs = allPairsOf(members);
-      const transfers = prop.gold > 0 ? [{ from: prop.createdBy, to: prop.toMembers[0], gold: prop.gold }] : [];
+      const transfers = [];
       tx.update(propRef, { status: "accepted", approvals: prop.approvals, visibleTo: members, resolvedAt: now });
       const pactRef = dipCol.doc();
       const pactData = {
@@ -289,7 +289,7 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
 
     if (action === "propose") {
       const targetUid = String(payload.targetUid || "");
-      const gold = Math.max(0, Math.min(5000, Math.floor(Number(payload.gold) || 0)));
+      const gold = 0;
       if (!rosterIds.includes(targetUid) || targetUid === seat) throw failed("Choose another lord in this war.");
       const fromMembers = groupOf(seat);
       // Only use publicly known alliances for targetUid so private same-day alliances are never leaked

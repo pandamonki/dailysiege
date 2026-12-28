@@ -68,7 +68,7 @@ test("proxy bidding caps winning price at winner's max bid, handles 4-way wars, 
     { pid: "c", name: "C", rank: 2, level: 8, castle: [2, 14], pieces: [], bids: { troll: { gold: 250, day: "D" } } },
   ];
   const tied = J(sim.run(`resolveMercs(__p, { day: "D", dayNo: 4, v2: true, N: 17, cool: () => 0 })`));
-  assert.equal(tied.hires.troll.pid, "b", "equal max bids go to highest-ranked lord (rank 1)");
+  assert.equal(tied.hires.troll.pid, "a", "equal max bids go to lowest-ranked underdog (rank 4)");
   assert.equal(tied.hires.troll.gold, 250, "tie pays the tied max bid");
   assert.equal(tied.hires.troll.tied, true, "tied flag triggers merc speech bubble");
 });

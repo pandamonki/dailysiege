@@ -2148,7 +2148,7 @@ test("scoring overhaul: 3/2/1 placement (5/3/2 Day 7), +1/castle cap 2, +2 Kings
 });
 
 test("Phase 1 safeguards: Captain 50% universal item scaling (incl. auras & Homecoming), 1st-place-only bets, 2.5x firstout cap, Day 7 bet block, 45% CDR cap, 30% Lone Wolf cap, and no dowries", () => {
-  // 1. Tavern betting: 1st-place-only Day Winner, 2.5x firstout odds cap, Day 7 blocked
+  // 1. Tavern betting positive & negative: 1st-place-only Day Winner (2nd/3rd allies lose), 2.5x firstout cap, Day 7 rejected
   const betOut = sim.run(`(() => {
     const teamRes = {
       teamWin: ["a", "b", "c"],
@@ -2160,32 +2160,65 @@ test("Phase 1 safeguards: Captain 50% universal item scaling (incl. auras & Home
       ],
     };
     const winPids = betWinningPids(teamRes);
+    const settled = settleBets(teamRes, {
+      a: { winner: { pid: "a", gold: 100, day: "D2" } },
+      b: { winner: { pid: "b", gold: 100, day: "D2" } },
+      c: { winner: { pid: "c", gold: 100, day: "D2" } },
+    }, { a: 1, b: 2, c: 3, d: 4 }, ["a", "b", "c", "d"], "D2");
     const foMax = betOdds(1, 10, "firstout");
     const winMax = betOdds(10, 10, "winner");
-    const day7 = cleanBets({ winner: { pid: "a", gold: 100, day: "D7" } }, "b", ["a", "b"], "D7", true);
-    return { winPids, foMax, winMax, day7Empty: Object.keys(day7).length === 0 };
+    const day7 = cleanBets({ winner: { pid: "a", gold: 100, day: "D7" }, firstout: { pid: "a", gold: 100, day: "D7" } }, "b", ["a", "b"], "D7", true);
+    return {
+      winPids,
+      wA: settled.wagers.find(w => w.bettor === "a")?.won,
+      wB: settled.wagers.find(w => w.bettor === "b")?.won,
+      wC: settled.wagers.find(w => w.bettor === "c")?.won,
+      dB: settled.delta.b,
+      foMax, winMax,
+      day7Empty: Object.keys(day7).length === 0,
+    };
   })()`);
   assert.deepEqual([...betOut.winPids], ["a"], "Day Winner must pay on 1st place only, not 2nd/3rd allies in teamWin");
+  assert.equal(betOut.wA, true, "Bet on 1st-place ally must win");
+  assert.equal(betOut.wB, false, "Negative: bet on 2nd-place ally in teamWin must lose");
+  assert.equal(betOut.wC, false, "Negative: bet on 3rd-place ally in teamWin must lose");
+  assert.equal(betOut.dB, -100, "Negative: losing bet on 2nd-place ally must lose its stake");
   assert.equal(betOut.foMax, 2.5, "First Knocked Out odds must cap at 2.5x");
   assert.equal(betOut.winMax, 4.0, "Day Winner underdog odds remain up to 4.0x");
-  assert.equal(betOut.day7Empty, true, "Day 7 must reject Tavern wagers");
+  assert.equal(betOut.day7Empty, true, "Negative: Day 7 cleanBets must reject all Tavern wagers");
 
-  // 2. Captain allows all non-Rapier items (incl. auras & Homecoming) in UI shop
-  const h = loadClientHarness(["js/ui/actions.js", "js/ui/sheets/garrison.js"]);
-  const capShop = h.run(`(() => {
+  // 2. UI negative & positive: Captain shop allows auras & Homecoming (still blocks Rapier); Day 7 bsubmit rejected
+  const h = loadClientHarness(["js/ui/sheets/council.js", "js/ui/sheets/camp.js", "js/ui/actions.js", "js/ui/sheets/garrison.js"]);
+  const uiOut = h.run(`(() => {
     const keys = capShopKeys();
-    return { hasBanner: keys.includes("banner"), hasScroll: keys.includes("scroll"), hasRapier: keys.includes("rapier") };
+    globalThis.isLive = () => false;
+    globalThis.DAY = 7;
+    globalThis.planDayKey = () => 7;
+    S = { gold: 2000, castle: 1, cls: "warrior", owned: [], slots: SLOT_START, traps: [], walls: [], place: {}, gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, unitUp: {}, items: [], offers: {}, replies: {}, bids: {}, bets: {}, diplo: {}, lists: { hostile: [], neutral: [] }, strategy: {}, locked: false };
+    sheet = { type: "camp", tab: "betting", bm: "winner", betStake: { winner: 100 } };
+    A.bsubmit("p1", "winner");
+    return {
+      hasBanner: keys.includes("banner"),
+      hasScroll: keys.includes("scroll"),
+      hasRapier: keys.includes("rapier"),
+      day7Bet: S.bets.winner || null,
+    };
   })()`);
-  assert.equal(capShop.hasBanner, true, "Captain shop must allow aura items");
-  assert.equal(capShop.hasScroll, true, "Captain shop must allow Rune of Homecoming");
-  assert.equal(capShop.hasRapier, false, "Captain shop must still exclude Divine Rapier");
+  assert.equal(uiOut.hasBanner, true, "Captain shop must allow aura items");
+  assert.equal(uiOut.hasScroll, true, "Captain shop must allow Rune of Homecoming");
+  assert.equal(uiOut.hasRapier, false, "Negative: Captain shop must exclude Divine Rapier");
+  assert.equal(uiOut.day7Bet, null, "Negative: UI bsubmit must reject wagers on Day 7");
 
-  // 3. Sim checks: CDR cap (0.55), Lone Wolf cap (30%), Captain 50% aura/item scaling, and zero dowry transfers
+  // 3. Sim positive & negative checks:
+  //    - Lone Wolf caps at +30% vs 5 allied lords AND does NOT proc when 2 lords are solo
+  //    - CDR clamps at CD_MUL_MIN (0.55) in battle even with Sage's Amulet + Chrono Relic + Arcane Surge
+  //    - Captain ignores Rapier if injected, scales item effects/auras to 50%, and never overwrites a Hero's full aura
+  //    - Alliance dowries produce zero transfers even when gold is supplied
   const simOut = sim.run(`(() => {
     const N = 22, m = 11;
     const mk = (pid, cls, castle, pieces, extra = {}) => ({
       pid, name: pid, color: "#888", cls, castle, level: extra.level || 10,
-      tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {},
+      tree: extra.tree || emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {},
       gear: extra.gear || {}, defences: {}, unitUp: {},
       items: extra.items || [], blessing: extra.blessing || null,
       stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
@@ -2194,7 +2227,8 @@ test("Phase 1 safeguards: Captain 50% universal item scaling (incl. auras & Home
       zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true, itemV6: true, auraV2: true, placeV2: true, allyV2: true, sdV2: true,
     });
     const opts = { N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 5 };
-    // Lone Wolf against 5 allied lords -> log must report +30%, never +50%
+
+    // 3a. Lone Wolf against 5 allied lords -> log must report +30%, never +50%
     const lwPlans = [
       mk("solo", "warrior", [2, m], [{ kind: "champ", r: 3, c: m }], { targets: ["a1"] }),
       mk("a1", "mage", [m, 2], [{ kind: "champ", r: m, c: 3 }], { pacts: ["a2", "a3"], targets: ["solo"] }),
@@ -2206,17 +2240,36 @@ test("Phase 1 safeguards: Captain 50% universal item scaling (incl. auras & Home
     const lwRes = runBattle(lwPlans, 401, opts);
     const lwLog = (lwRes.logs.find(l => l.msg.includes("lone wolf")) || {}).msg || "";
 
-    // Captain with Banner of Might (aura) + Hero with Sage's Amulet + Chrono Relic + Arcane Surge (CDR cap)
-    const capRes = runBattle([
+    // 3b. Negative: 2 solo lords + 1 alliance -> Lone Wolf must NOT activate at battle start
+    const twoSoloRes = runBattle([
+      mk("s1", "warrior", [2, m], [{ kind: "champ", r: 3, c: m }], { targets: ["a1"] }),
+      mk("s2", "warrior", [N - 3, m], [{ kind: "champ", r: N - 4, c: m }], { targets: ["a1"] }),
+      mk("a1", "mage", [m, 2], [{ kind: "champ", r: m, c: 3 }], { pacts: ["a2"], targets: ["s1"] }),
+      mk("a2", "mage", [m, N - 3], [{ kind: "champ", r: m, c: N - 4 }], { pacts: ["a1"], targets: ["s1"] }),
+    ], 403, opts);
+    const earlyLw = twoSoloRes.logs.some(l => l.t <= 5 && l.msg.includes("lone wolf"));
+
+    // 3c. CDR cap: Hero with Sage's Amulet (0.8) + Chrono Relic (0.75) + Arcane Surge (0.7) -> actual base skill CD >= 0.55 * base
+    const wTree = emptyTree(); wTree.base = 1;
+    const cdrRes = runBattle([
+      mk("a", "warrior", [m, 3], [{ kind: "champ", r: m, c: 6 }], { level: 10, tree: wTree, gear: { charm: 2 }, items: ["chronorelic"], blessing: "arcane", targets: ["b"] }),
+      mk("b", "warrior", [m, N - 4], [{ kind: "champ", r: m, c: N - 7 }], { level: 10, targets: ["a"] }),
+    ], 404, opts);
+    const baseCdEv = cdrRes.cdlog.find(c => c.k === "3.0");
+    const observedCd = baseCdEv ? +(baseCdEv.r - baseCdEv.t).toFixed(2) : null;
+    const minAllowedCd = +(BASE_NODE.warrior.cd * BAL.cd * CD_MUL_MIN - 0.05).toFixed(2);
+
+    // 3d. Negative: Captain injected with Rapier does not receive +100 ATK or drop a sword
+    const rapCapRes = runBattle([
       mk("a", "mage", [m, 3], [
         { kind: "champ", r: m, c: 5 },
-        { kind: "unit", type: "knight", hp: 1, r: m - 1, c: 5, captain: true, item: "banner" },
-      ], { gear: { charm: 2 }, items: ["chronorelic"], blessing: "arcane", targets: ["b"] }),
+        { kind: "unit", type: "knight", hp: 1, r: m - 1, c: 5, captain: true, item: "rapier" },
+      ], { targets: ["b"] }),
       mk("b", "warrior", [m, N - 4], [{ kind: "champ", r: m, c: N - 6 }], { targets: ["a"] }),
-    ], 402, opts);
-    const capOk = capRes.results.length === 2;
+    ], 405, opts);
+    const capMeta = rapCapRes.meta.find(x => x.pid === "a" && x.kind === "unit" && x.key === "knight");
 
-    // Alliance dowries removed: resolveAlliances returns empty transfers
+    // 3e. Negative: Alliance dowries removed even when gold/transfers are injected
     const al = resolveAlliances([
       { pid: "a", name: "A", offers: { b: { day: 1, gold: 500 } }, replies: {}, terms: {}, auto: false },
       { pid: "b", name: "B", offers: {}, replies: { a: "accept" }, terms: {}, auto: false },
@@ -2226,13 +2279,20 @@ test("Phase 1 safeguards: Captain 50% universal item scaling (incl. auras & Home
       cdMin: CD_MUL_MIN,
       lwCap: LONE_WOLF_CAP,
       lwLog,
-      capOk,
+      earlyLw,
+      observedCd,
+      minAllowedCd,
+      capRapierAtk: capMeta ? capMeta.fatk || 0 : -1,
+      rapierTransfers: rapCapRes.rapiers.length,
       transfersLen: al.transfers.length,
     };
   })()`);
   assert.equal(simOut.cdMin, 0.55, "CD_MUL_MIN must cap hero CDR at 45%");
   assert.equal(simOut.lwCap, 0.3, "LONE_WOLF_CAP must cap Lone Wolf at 30%");
   assert.match(simOut.lwLog, /\+30% damage and health/, `Lone Wolf against 5 allies must cap at +30% (got: ${simOut.lwLog})`);
-  assert.equal(simOut.capOk, true, "Captain aura + maxed CDR hero battle must resolve cleanly");
-  assert.equal(simOut.transfersLen, 0, "resolveAlliances must never produce dowry transfers");
+  assert.equal(simOut.earlyLw, false, "Negative: Lone Wolf must NOT activate when 2 lords are solo");
+  assert.ok(simOut.observedCd != null && simOut.observedCd >= simOut.minAllowedCd, `Negative: stacked CDR must clamp at 0.55x (observed ${simOut.observedCd}s, min ${simOut.minAllowedCd}s)`);
+  assert.equal(simOut.capRapierAtk, 0, "Negative: Captain injected with Rapier must gain 0 flat attack");
+  assert.equal(simOut.rapierTransfers, 0, "Negative: Captain injected with Rapier must never create a Rapier transfer");
+  assert.equal(simOut.transfersLen, 0, "Negative: resolveAlliances must never produce dowry transfers");
 });

@@ -388,15 +388,10 @@ const A = {
   hillfirst: () => { S.strategy.heading = S.strategy.heading === "centre" ? "castle" : "centre"; },
   gtoggle: (_, k) => { sheet.gopen = sheet.gopen === k ? null : k; },
   heropick: () => { showHeroPick(null); },
-  dipgold: v => { ensureDip(); const cur = S.dipGold || 0, next = stepGold(cur, +v); if (next > avail()) { toast("Not enough free gold."); return; } S.dipGold = next; },
-  dippropose: async (_, k) => { ensureDip(); const gold = Math.min(S.dipGold || 0, avail()), r = RIVALS.find(x => x.id === k); if (!r) return;
+  dippropose: async (_, k) => { ensureDip(); const r = RIVALS.find(x => x.id === k); if (!r) return;
     if (isLive() && window.DS && DS.diplomacy) {
-      // Live promises stand even if this draft never replaces the sealed plan.
-      const standing = gold && standingStart();
-      if (standing && gold > standing.gold - reserved(standing)) return toast("Seal your changes before offering that much gold.");
-      const res = await DS.diplomacy({ action: "propose", targetUid: k, gold });
+      const res = await DS.diplomacy({ action: "propose", targetUid: k, gold: 0 });
       if (!res) return;
-      S.dipGold = 0;
       if (res.status === "accepted") { (res.members || []).forEach(id => { S.lists.hostile = S.lists.hostile.filter(x => x !== id); }); toast(`Alliance formed with ${r.name} for tonight's battle!`); }
       else if (res.status === "declined") toast(`${r.name} declined your alliance proposal.`);
       else toast(`Alliance proposal sent to ${r.name}.`);
@@ -407,12 +402,11 @@ const A = {
     if (myG.includes(k)) { toast("You are already allied."); return; }
     if (myG.length + theirG.length > BLOC_MAX) { toast(`An alliance holds at most ${BLOC_MAX} lords.`); return; }
     if ((S.feuds || []).some(f => { const [a, b] = f.split("|"); return (myG.includes(a) && theirG.includes(b)) || (myG.includes(b) && theirG.includes(a)); })) { toast("Bad blood after a betrayal: you can never ally again."); return; }
-    const ok = theirG.every(uid => { const t = botTerms(uid, me); return t.mode !== "refuse" && gold >= (t.min || 0); });
-    S.dipGold = 0;
-    if (!ok) { toast(`${r.name} declined your proposal${gold < 200 ? " — try offering a higher dowry." : "."}`); return; }
+    const ok = theirG.every(uid => { const t = botTerms(uid, me); return t.mode !== "refuse"; });
+    if (!ok) { toast(`${r.name} declined your proposal.`); return; }
     const members = [...new Set([...myG, ...theirG])].sort(), pairs = [];
     for (let i = 0; i < members.length; i++) for (let j = i + 1; j < members.length; j++) pairs.push([members[i], members[j]].sort().join("|"));
-    S.livePacts = (S.livePacts || []).concat([{ members, pairs, transfers: gold > 0 ? [{ from: me, to: k, gold }] : [] }]);
+    S.livePacts = (S.livePacts || []).concat([{ members, pairs, transfers: [] }]);
     members.forEach(id => { S.lists.hostile = S.lists.hostile.filter(x => x !== id); });
     toast(`Alliance formed with ${r.name} for tonight's battle!`); },
   dipact: async (v, k) => { ensureDip();
@@ -430,7 +424,7 @@ const A = {
     if (Object.keys(S.offers).length + grp.length > MAX_INVITES) { toast(grp.length > 1 ? "Joining their alliance needs an invitation to each member, and only 2 can be open at once." : "Only 2 invitations can be open at once."); return; }
     grp.forEach(x => { S.offers[x] = { gold: 0, day: planDayKey() }; }); if (sheet && sheet.type === "orders") sheet.tab = "alliances";
     const nmOf = x => (RIVALS.find(r => r.id === x) || {}).name || "your ally";
-    toast(grp.length > 1 ? `Invitations drafted to ${grp.map(nmOf).join(" and ")}: every member of their alliance must agree.` : mine.length ? `Invitation drafted. Your ally ${mine.map(nmOf).join(" and ")} must invite them too.` : "Invitation drafted. Set a dowry if you like."); },
+    toast(grp.length > 1 ? `Invitations drafted to ${grp.map(nmOf).join(" and ")}: every member of their alliance must agree.` : mine.length ? `Invitation drafted. Your ally ${mine.map(nmOf).join(" and ")} must invite them too.` : "Invitation drafted."); },
   uninvite: (_, k) => { const o = S.offers[k]; if (o && o.day === planDayKey()) delete S.offers[k]; },
   ireply: (v, k) => { ensureDip(); S.replies[k] = v; if (!isLive()) { if (v === "reject") S.declined[k] = true; else delete S.declined[k]; }
     toast(v === "accept" ? "Accepted. You ally at the start of tonight's battle." : "Declined."); if (sheet && sheet.type === "invites" && !pendingInvites().length) sheet = null; },
@@ -471,7 +465,7 @@ const A = {
     (sheet.betStake || (sheet.betStake = {}))[k] = next;
   },
   bsubmit: (v, k) => {
-    if (S.locked || !BET_MARKETS[k] || !v) return;
+    if (S.locked || !BET_MARKETS[k] || !v || (typeof mercDayNo === "function" && mercDayNo() >= 7)) return;
     const meId = isLive() ? LIVE.uid : "you";
     if (k === "firstout" && v === meId) { toast("You can't bet on yourself to be knocked out first."); return; }
     const stake = Math.min(BET_MAX, Math.floor(betDraftStake(k) / BET_STEP) * BET_STEP);
@@ -526,8 +520,6 @@ const A = {
     if (!pick) return; S.lists.neutral = S.lists.neutral.filter(x => x !== pick.id);
     S.lists.hostile = [...lk, ...(lk.includes(pick.id) ? [] : [pick.id]), ...S.lists.hostile.filter(x => !lk.includes(x) && x !== pick.id)].slice(0, pickMax()); toast(`Main attack: ${pick.name}.`); },
   term: (v, k) => { S.terms[k].mode = v; },
-  tmin: (v, k) => { S.terms[k].min = stepGold(S.terms[k].min, +v); },
-  ogold: (v, k) => { const o = S.offers[k]; if (!o || o.day !== planDayKey()) { toast("Already sent. The dowry is locked."); return; } const next = stepGold(o.gold, +v); if (next - o.gold > avail()) { toast("Not enough free gold."); return; } o.gold = next; },
   uorder: (v, k) => { if (v === "army") delete S.uorders[k]; else S.uorders[k] = v; sheet = null; },
   seal: () => { const issue = formationIssue(); if (issue) { toast(issue); return; } if (!targetsReady()) { toast("Pick at least one target first (Strategy)."); return; } sel = null; if (isLive()) return sealLiveOrders(); S.locked = true; noteSealed(); },
   unseal: () => { S.locked = false; },
