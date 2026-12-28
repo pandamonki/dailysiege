@@ -109,9 +109,13 @@ function noticeboardHTML(tw) {
     ally = `<div class="nbsec"><small>Alliances since the last battle</small>${ev.length ? `<ul>${ev.map(e => `<li>${line(e)}</li>`).join("")}</ul>` : `<p class="muted">No changes.</p>`}</div>`; } } catch (e) {}
   const cx = myOffers().length ? `<div><button class="btn small" data-act="opentoday">Daily Contract</button>${c ? `<small>${esc(c.c.name)}</small>` : ""}</div>` : "";
   const tgb = `<div><button class="btn small" data-act="sealgo" data-v="strategy">Daily Target</button>${targetsReady() ? `<small>✓ ${S.lists.hostile.length} selected</small>` : ""}</div>`;
-  const dayNo = isLive() ? liveClock().dayNo : DAY, wt = DAY_WEIGHT_PICK[dayNo] || 1;
+  const dayNo = isLive() ? liveClock().dayNo : DAY;
   const day1 = dayNo <= 1, eff = day1 ? `<p class="nbwel"><b>Welcome to the first day of the war!</b> Set your castle, raise your army and seal your orders. The daily effects begin tomorrow.</p>` : tw ? twistStripHTML(false, true) : "";
-  const mult = wt > 1 ? `<p class="twistnote"><b>${wt}× points tonight:</b> Placement and King of the Hill points count ${wt}× on Days 5–7 (contracts and betrayals are not multiplied).</p>` : "";
+  const mult = dayNo === 7
+    ? `<p class="twistnote"><b>Day 7 Finale:</b> Top 3 placement pays 5 / 3 / 2, King of the Hill pays +${HILL_PTS_FINALE}, and destroying the 1st-place leader's castle pays +${KINGSLAYER_PTS} Kingslayer.</p>`
+    : dayNo >= KINGSLAYER_FROM_DAY
+      ? `<p class="twistnote"><b>Kingslayer active:</b> Destroying the 1st-place leader's castle pays +${KINGSLAYER_PTS} bonus points on Days 5–7.</p>`
+      : "";
   return `<h3 class="nbh">Daily Noticeboard</h3>${eff}${mult}${ally}<div class="twcx">${cx}${tgb}</div><small class="muted">Tap anywhere to close</small>`;
 }
 // a day of this war that passed without a battle (the server counted fewer than two lords): said plainly instead of leaving lords waiting

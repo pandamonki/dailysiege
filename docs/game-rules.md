@@ -183,8 +183,8 @@ engine the server used, so later balance changes need no date gates.
   neither soldier. **More** opens upgrades and the sale or refund action.
 - **Captain slot:** In **Deploy**, you can promote one non-engine field soldier to **Captain**. The Captain receives
   **+30% max health and +30% attack damage** (`CAPTAIN_HP_MUL`, `CAPTAIN_ATK_MUL` in `js/config/balance.js`) and has
-  **one item slot** that can hold any non-aura shop item except Divine Rapier (flat health, attack, and block bonuses apply at 50%; same-day purchases refund in full; older items
-  sell for 50%). Guard tiles still defend automatically, and **Move to Front** previews a free Front tile. Sealed
+  **one item slot** that can hold any shop item except Divine Rapier (including aura items and Rune of Homecoming). All item stats, procs, actives, regen, buffs, auras, and teleport radius apply at **50% strength** on a Captain (and a weaker Captain aura never overwrites a full-strength hero aura); same-day purchases refund in full; older items
+  sell for 50%. Guard tiles still defend automatically, and **Move to Front** previews a free Front tile. Sealed
   deployments are read-only until you choose **Draft new orders**.
 - A Cleric has no attack: its stat shows how much it heals each pulse. Types: Footman, Bowman, Cleric, Raider, Knight, Battle Mage, Dwarven Sniper, and the siege engines Battering Ram,
   Powder Cart and Catapult (`js/config/units.js`). Mercenary groups can be hired via ascending proxy auctions from day 4 (rebalanced merc HP, min prices reduced to 25%).
@@ -401,7 +401,7 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
   - **Siegebreaker:** +40% damage to castles, walls and towers.
   - **Warhorn of Fury:** +20% movement speed and +15% attack speed for the whole army.
   - **Bastion's Oath:** +35% castle max health, and +25% damage for towers and Guard.
-  - **Arcane Surge:** +20% hero max health and 30% faster hero ability recharges.
+  - **Arcane Surge:** +20% hero max health and 30% faster hero ability recharges (total hero cooldown reduction across Charm, Chrono Relic, and Arcane Surge is capped at 45%, `CD_MUL_MIN = 0.55`).
   - **Undying Resolve:** +25% damage for the whole army while below half health.
 
 ## Zones (`zoneV1`)
@@ -426,7 +426,7 @@ Practice and real wars use these rules from the 26 Nov battle (`ZONE_V1_FROM` in
     Once the list runs out, hunters prefer the fallback lord’s visible hero, then the nearest visible enemy hero.
     Raiders and siege engines keep following the castle list. Forced betrayal targets still take precedence.
   - **Siege** heads straight for the target castle, slipping past armies.
-  - **Hold the Hill** contests the centre until 3:00, then marches on the target.
+  - **The Hill (`@hill`)** is a selectable target in your Target List (slot 1, 2, or 3). While targeting The Hill, your Front fights with Assault behaviour and engages all hostile armies on or approaching the hill (pure siege engines skip `@hill` and march straight for the first enemy castle on your list, while Raiders stay and fight). The instant any lord claims the hill (or Sudden Death starts), `@hill` completes and your army advances to its next target.
   These plans grant no damage bonus against other plans.
 - **Surround slow (pinning):** when 2 hostile melee fighters engage the same target in melee range, the target is slowed by 30%; when 3 or more engage it, the slow increases to 50% (shown as a dashed orange ring and "Pinned!" callout; it never roots or stuns).
 - **Army temper** (whole army, hero included — pure strategy, no damage % modifiers): Reckless (all-out push, neither the army nor the hero retreats),
@@ -460,7 +460,7 @@ Practice and real wars use these rules from the 26 Nov battle (`ZONE_V1_FROM` in
   anchored (one soldier in the Guard) or turtle (two soldiers in the Guard). The shape sets where its
   soldiers stand; its build still sets the Front's plan. Bot heroes always lead the Front. Practice rivals stand
   their two soldiers by the same shapes.
-- **Hill points:** the lord who held the hill longest (at least 10 seconds) scores 1 point, times the day's weight; a tie shares it.
+- **Hill capture:** Each lord builds cumulative uncontested capture progress on the central hill (pausing when enemies contest it, resuming when reclaimed; orphaned armies whose castles fell can still capture before Sudden Death). Allies never interrupt each other: whoever from the alliance is actively capturing keeps going when allies arrive, and if they leave or die control passes to the strongest remaining ally on the hill. The first lord to reach **30 seconds** of uncontested hold claims the Hill immediately for **+3 points** (**+5** on Day 7) and locks it for the battle; if nobody reaches 30 seconds before Sudden Death or battle end, the lord with the highest progress (**at least 10 seconds**) claims it.
 - **Sudden death time-out:** the winner is the side with the best health left plus damage dealt all battle (each as a share of
   the sides still standing), not health alone.
 - Bots: each build has a Front plan (the shape, above, sets where soldiers stand); their temper follows their old stance.
@@ -519,12 +519,14 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 
 ## Points
 
-- Placing (`placePts` in `js/sim/battle.js`): one point per place, so last scores 1 and first scores one per lord, plus 1 for winning (`PLACE_WIN_BONUS`); with 10 lords that is 11, 9, 8, 7, 6, 5, 4, 3, 2, 1.
-- Longest hill hold (at least 10 seconds): +1 point (`HILL_PTS`). Placement and hill points count 1.5 times on days 5, 6 and 7 (`DAY_WEIGHT_PICK`), called out on both the Daily Noticeboard and the Battle Report.
-- Betrayal: +2 points plus +1 point per consecutive prior day the alliance held per betrayed ally **knocked out** (castle falls for Betray Base; hero slain or castle falls for Betray Hero), capped at **5 points total per battle** (`TREACHERY_PTS`, `BETRAY_DAY_BONUS`, `TREACHERY_CAP`, computed server-side from battle history via `wPactAge`), plus 25% of each victim's battle spoils.
-- Contracts (`CONTRACT_PAY` in `js/config/contracts.js`): +1 easy, +2 hard, +3 against a non-ally rival (+1 bonus point on a Day of Glory), plus 100/150/125 gold. Easy and Hard offers are shared across all lords each day; Rival contracts target a non-ally. Choose one under **Orders → Contracts** or follow the Daily Noticeboard shortcut.
-  The noticeboard shows the twist (a welcome on day 1), alliance changes and links to contracts and targets.
-- Hero kills, unit kills, and castles razed do not award leaderboard points; instead they pay bonus gold (`15 + 2 × hero level` per hero slain, 5% of unit cost per bought soldier/tower/mercenary slain, `35 + 2 × victim level` per castle razed, plus top-3 leaderboard bounties: full bounty for razing their keep and 1/3rd for slaying their hero) to strengthen your army for later battles.
+- **Placement (Top 3 only, `placePts` in `js/sim/battle.js`):** Days 1–6 award **3 / 2 / 1** points for 1st, 2nd, and 3rd place (4th place and below score **0**; last place always scores **0** even in 2–3 lord wars). On the **Day 7 Finale**, Top 3 placement increases to **5 / 3 / 2**.
+- **King of the Hill (`HILL_PTS`):** **+3 points** on Days 1–6 (**+5** on Day 7 Finale) to the first lord to accumulate **30 seconds** of uncontested hill control (or the highest progress of at least 10 seconds if unclaimed before Sudden Death).
+- **Castles Razed (`CASTLE_SCORE_PTS`):** **+1 point** per enemy castle destroyed, capped at **2 points** per battle.
+- **Kingslayer Bounty (`KINGSLAYER_PTS`):** On **Days 5–7**, destroying the current 1st-place leaderboard leader's castle awards **+2 bonus points** (separate from the 2-castle cap).
+- **Betrayal:** **+1 base point** plus **+1 point per consecutive prior day** the alliance held per betrayed ally **knocked out** (castle falls for Betray Base; hero slain or castle falls for Betray Hero), capped at **4 points total per battle** (`TREACHERY_PTS`, `BETRAY_DAY_BONUS`, `TREACHERY_CAP`, computed server-side via `wPactAge`), plus 25% of each victim's battle spoils.
+- **Contracts (`CONTRACT_PAY` in `js/config/contracts.js`):** **0 pts** Easy (+150g), **+1 pt** Hard (+150g), **+2 pts** Rival (+125g), with **+1 bonus point** on a Day of Glory (1 / 2 / 3 pts). Easy and Hard offers are shared across all lords each day; Rival contracts target a non-ally. Choose one under **Orders → Contracts** or follow the Daily Noticeboard shortcut.
+- **Winning allies & tie-breakers:** Winning allies (Days 1–6) share the top places ranked by combat contribution (castles razed, total enemy damage dealt, then remaining castle health). Leaderboard and Hall of Fame ties break deterministically by day wins, castles razed, hero kills, total damage dealt, then a seeded draw.
+- Hero kills and unit kills do not award leaderboard points; instead they pay bonus gold (`15 + 2 × hero level` per hero slain, 5% of unit cost per bought soldier/tower/mercenary slain, `35 + 2 × victim level` per castle razed, plus top-3 leaderboard bounties: full bounty for razing their keep and 1/3rd for slaying their hero) to strengthen your army for later battles.
 
 ## Screens
 
@@ -576,8 +578,8 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 ### Tavern and battle screens
 
 - **Tavern (Betting & Mercenaries):** Accessible via the Tavern icon below Shop from Day 1 (`js/config/bets.js`, `js/ui/sheets/camp.js`).
-  - **Betting:** Wager in 25g steps (capped at 200g per market) on **Day Winner** and/or **First Knocked Out** (cannot bet on yourself to be knocked out first). Odds are 2.5× on Day 1; from Day 2 onward, the top 3 favourites pay `1.4×`, `1.5×`, and `1.6×`, 4th pays `2.0×`, and underdogs scale up to `4.0×`. All wagers are revealed publicly on the pre-battle replay screen, and winning payouts settle at the end of the battle.
-  - **Mercenaries:** Before Day 4 the tavern has no mercenaries in town yet; from Day 4 onward, mercenaries stay at the tavern for **ascending proxy auctions** (min bids at 25%, rebalanced merc HP). Players reserve their max bid upfront; the pre-battle auction raises in passes (25g steps) until bidders drop out, and the winner pays `min(maxBid, secondHighest + 25)` (or the minimum if uncontested), with the unused balance returned. On equal max bids, the mercenaries side with the highest-ranked lord ("I fight with the strongest!").
+  - **Betting:** Wager in 25g steps (capped at 200g per market) on **Day Winner** (pays on **1st place only**, not 2nd/3rd-place allies in a shared team win) and/or **First Knocked Out** (cannot bet on yourself to be knocked out first). Betting is closed on Day 7. Odds are 2.5× on Day 1; from Day 2 onward, the top 3 favourites pay `1.4×`, `1.5×`, and `1.6×`, 4th pays `2.0×`, and underdogs scale up to `4.0×` on Day Winner (capped at `2.5×` on First Knocked Out). All wagers are revealed publicly on the pre-battle replay screen, and winning payouts settle at the end of the battle.
+  - **Mercenaries:** Before Day 4 the tavern has no mercenaries in town yet; from Day 4 onward, mercenaries stay at the tavern for **ascending proxy auctions** (min bids at 25%, rebalanced merc HP). Players reserve their max bid upfront; the pre-battle auction raises in passes (25g steps) until bidders drop out, and the winner pays `min(maxBid, secondHighest + 25)` (or the minimum if uncontested), with the unused balance returned. On equal max bids, the mercenaries side with the lowest-ranked underdog.
 
 - **Watch and Highlights** rebuild the battle on your device from the original orders and battlefield.
   Each new friends-war battle saves a short reference to the exact battle engine the server used.
@@ -675,7 +677,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 ## Alliances
 
 - **Real-time 3-seat Alliance Houses:** Alliance proposals, approvals, declines, and withdrawals happen live during each day's planning window (including Day 1) so no player wastes a turn waiting on an unanswered invite. An alliance holds at most 3 lords (`BLOC_MAX`) and there must always be at least two opposing sides.
-  - A solo lord or 2-lord alliance can have at most 1 open outgoing proposal at a time (with an optional gold dowry paid at tonight's battle only if accepted).
+  - A solo lord or 2-lord alliance can have at most 1 open outgoing proposal at a time (alliance dowries have been removed).
   - Adding a 3rd lord to a 2-lord alliance works as one House proposal: either existing member proposes once, their ally approves first, and only then is the invite delivered to the 3rd lord. Private same-day alliances remain anonymous: an invited lord already in a private same-day alliance still receives the invite and may either decline or accept and switch alliances before battle (notifying their former partner right away).
   - Once everyone in the proposal approves, the alliance takes effect immediately for tonight's battle ("Starting tonight"), automatically shields those allies from your Target list, and auto-expires any conflicting open proposals so other lords are freed up right away.
   - Bot lords answer live proposals immediately using their deterministic terms.
@@ -689,8 +691,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   left first, each scoring their place (only 1st gets the winner's bonus); before then every surviving ally took 1st place.
 - Lone wolf (from 20 Nov): while exactly one lord still standing is in no pact and at least one alliance stands, that lord's
   army and castle deal 10% more damage and have 10% more maximum health (current health scales with it) for each allied lord
-  still standing
-  (`LONE_WOLF_STEP`). It is checked every second of the battle, so it ends the moment a second lord stands alone (a pact
+  still standing, capped at **+30%** (`LONE_WOLF_STEP = 0.1`, `LONE_WOLF_CAP = 0.3`). It is checked every second of the battle, so it ends the moment a second lord stands alone (a pact
   broken by a betrayal or a fallen castle) or the lone wolf is in a pact, and the extra health goes with it.
 - **Leave alliance** takes effect immediately during planning, even after sealing. You can make or join another alliance before the same lock.
   Former allies get an in-game notice and, if enabled, a push alert. The other two members of a trio stay allied. Former allies lose access to each other’s board posts and shared rehearsal plans.
@@ -714,7 +715,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   - **Custom betrayal taunt.** You can set a taunt for each target. The default is "Omae wa mou shindeiru".
     It appears in the betrayal banner. When betrayals overlap, the banner prioritises names over taunts.
   - **Post-betrayal focus:** Once a betrayal occurs, all non-Guard units prioritise the betrayed Castle (Base betrayal) or betrayed Hero then Castle (Hero betrayal), ignoring home fallback even if your own castle is attacked until your betrayal targets fall.
-  - **Rewards, cast-out & Traitor badge:** Each executed betrayal awards `+2` points plus `+1` per consecutive prior day allied together (computed server-side via `wPactAge`) when the betrayed ally is knocked out (castle falls for Betray Base; hero slain or castle falls for Betray Hero), capped at **5 betrayal points total per battle**, plus 25% of each victim's battle spoils. Without private support, the revealed traitor is cast out of the alliance while any remaining two allies stay allied (allowing a secondary betrayal); a cast-out traitor cannot be betrayed unless a bomb was already planted at their base. In post-match stats, betrayers are branded with a crimson **TRAITOR** badge for the rest of the war (like King and Bronson), and betrayers and victims can never share an alliance again in that war.
+  - **Rewards, cast-out & Traitor badge:** Each executed betrayal awards `+1` base point plus `+1` per consecutive prior day allied together (computed server-side via `wPactAge`) when the betrayed ally is knocked out (castle falls for Betray Base; hero slain or castle falls for Betray Hero), capped at **4 betrayal points total per battle**, plus 25% of each victim's battle spoils. Without private support, the revealed traitor is cast out of the alliance while any remaining two allies stay allied (allowing a secondary betrayal); a cast-out traitor cannot be betrayed unless a bomb was already planted at their base. In post-match stats, betrayers are branded with a crimson **TRAITOR** badge for the rest of the war (like King and Bronson), and betrayers and victims can never share an alliance again in that war.
 - Bots in friends wars (from 20 Nov, `wBotDiplomacy` in `js/net/world.js`): each day a bot has a 30% chance to invite a
   lord with a small dowry; it accepts invitations that pay its price (anything if it is in the bottom half of the board);
   a bot in the bottom half plans to betray about 1 pact in 5. Practice bots follow their own script (`js/sim/bots.js`).

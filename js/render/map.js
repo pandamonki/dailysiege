@@ -630,12 +630,33 @@ function drawZoneRoutes(t) {
   };
   const zc = z => { const tl = [...zoneSet].map(k => k.split(",").map(Number)).filter(([r, q]) => myZone(r, q) === z); if (!tl.length) return null; return [tl.reduce((s, a) => s + a[1], 0) / tl.length + .5, tl.reduce((s, a) => s + a[0], 0) / tl.length + .5]; };
   const used = z => j[z] > 0 || j.hero === z || (S.garrison || []).some((w, i) => waveOpen(i));
-  if (used("front")) { const from = zc("front"), me = gate(CASTLE);
-    if ((FRONT_PLANS.includes(st.front) ? st.front : "assault") === "hill") routeLine([from, me, [mid, mid]], ZONE_COL.front, t, true);
-    else { const r = RIVALS.find(x => x.id === (S.lists.hostile || [])[0]), bs = myBeside(); if (r) { const c = cpt(r.pos), g = gate(r.pos), fl = !bs.includes(r) ? flankOf("me", r.id) : null;
-      routeLine(bs.includes(r) || (fl && !fl.length) ? [from, c] : fl ? [from, ...fl, c] : Math.hypot(me[0] - g[0], me[1] - g[1]) < 1 ? [from, me, c] : [from, me, g, c], ZONE_COL.front, t);
-      // the targets after the first: fainter, thinner, direct if next door or via allied flank, else through gates
-      let prev = r; (S.lists.hostile || []).slice(1).map(id => RIVALS.find(x => x.id === id)).filter(Boolean).forEach(nx => { const fl2 = flankOf(prev.id, nx.id); routeLine(fl2 ? [cpt(prev.pos), ...fl2, cpt(nx.pos)] : [cpt(prev.pos), gate(prev.pos), gate(nx.pos), cpt(nx.pos)], ZONE_COL.front, t, false, .45, .7); prev = nx; }); } } }
+  if (used("front")) { const from = zc("front"), me = gate(CASTLE), hs = S.lists.hostile || [], bs = myBeside();
+    const legTo = (prevId, prevPt, nextId, first) => {
+      const alpha = first ? 1 : .45, lw = first ? 1 : .7;
+      if (nextId === "@hill") {
+        routeLine(first ? [from, me, [mid, mid]] : [prevPt, gate(RIVALS.find(x => x.id === prevId)?.pos || CASTLE), [mid, mid]], ZONE_COL.front, t, true, alpha, lw);
+        return [mid, mid];
+      }
+      const r = RIVALS.find(x => x.id === nextId); if (!r) return null;
+      const c = cpt(r.pos), g = gate(r.pos);
+      if (first) {
+        const fl = !bs.includes(r) ? flankOf("me", r.id) : null;
+        routeLine(bs.includes(r) || (fl && !fl.length) ? [from, c] : fl ? [from, ...fl, c] : Math.hypot(me[0] - g[0], me[1] - g[1]) < 1 ? [from, me, c] : [from, me, g, c], ZONE_COL.front, t, false, alpha, lw);
+      } else if (prevId === "@hill") {
+        routeLine([[mid, mid], g, c], ZONE_COL.front, t, false, alpha, lw);
+      } else {
+        const prevR = RIVALS.find(x => x.id === prevId);
+        const fl2 = prevR ? flankOf(prevR.id, r.id) : null;
+        routeLine(fl2 ? [prevPt, ...fl2, c] : [prevPt, gate(prevR.pos), g, c], ZONE_COL.front, t, false, alpha, lw);
+      }
+      return c;
+    };
+    let prevId = null, prevPt = from;
+    hs.forEach((id, idx2) => {
+      const pt = legTo(prevId, prevPt, id, idx2 === 0);
+      if (pt) { prevId = id; prevPt = pt; }
+    });
+  }
 }
 function drawOrderArrows(t) {
   if (zoneV1Now()) { drawZoneRoutes(t); return; }

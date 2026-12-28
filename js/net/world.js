@@ -39,9 +39,37 @@ function wStandings(W, week, through) {
   Object.entries(W.battles).forEach(([k, b]) => { if (b.week !== week || (through && k > through)) return; (b.results || []).forEach(r => { pts[r.pid] = (pts[r.pid] || 0) + r.points; }); });
   return pts;
 }
-function rankMap(pts, pids) {
+function wStandingsStats(W, week, through) {
+  const st = {};
+  const ensure = pid => (st[pid] || (st[pid] = { pts: 0, wins: 0, castles: 0, kills: 0, dmg: 0 }));
+  Object.entries(W.battles || {}).forEach(([k, b]) => {
+    if (b.week !== week || (through && k > through)) return;
+    (b.results || []).forEach(r => {
+      const s = ensure(r.pid);
+      s.pts += r.points || 0;
+      if (r.place === 1) s.wins += 1;
+      s.castles += r.castles || 0;
+      s.kills += r.kills || 0;
+      s.dmg += r.dmg || 0;
+    });
+  });
+  return st;
+}
+function compareStandings(a, b, stats, seedKey) {
+  const sa = (stats && stats[a]) || {}, sb = (stats && stats[b]) || {};
+  return ((sb.pts || 0) - (sa.pts || 0)) || ((sb.wins || 0) - (sa.wins || 0)) || ((sb.castles || 0) - (sa.castles || 0))
+    || ((sb.kills || 0) - (sa.kills || 0)) || ((sb.dmg || 0) - (sa.dmg || 0))
+    || (seedKey != null ? (seatDraw(String(seedKey), a) - seatDraw(String(seedKey), b)) : 0) || (a < b ? -1 : a > b ? 1 : 0);
+}
+function rankMap(pts, pids, stats, seedKey) {
   if (!pids.some(p => (pts[p] || 0) > 0)) return {};
-  const o = pids.slice().sort((a, b) => (pts[b] || 0) - (pts[a] || 0)); return Object.fromEntries(o.map((p, i) => [p, i + 1]));
+  const o = pids.slice().sort((a, b) => {
+    const dp = (pts[b] || 0) - (pts[a] || 0);
+    if (dp) return dp;
+    if (stats) return compareStandings(a, b, stats, seedKey);
+    return 0;
+  });
+  return Object.fromEntries(o.map((p, i) => [p, i + 1]));
 }
 // a champion's level and spare experience on a given day, rebuilt from the week's battles (every device and the server get the same answer)
 function wHeroState(W, uid, week, dayKey) {
@@ -160,17 +188,21 @@ function battleFoes(res) {
 }
 
 // ----- bot lords and alliances (alliances v2) -----
-// Each day a bot has a BOT_INVITE chance to invite one lord, with a small dowry. It accepts an invitation that pays its price
-// (nothing if it is behind on points, more from lords below it). A bot in the bottom half of the board plans to betray about
-// BOT_BETRAY of its pacts. Everything is drawn from the day and the bot's id, so every device works out the same plan.
+// Each day a bot has a BOT_INVITE chance to invite one lord. It accepts invitations based on standing (always if behind,
+// or half the time if ahead). A bot in the bottom half of the board plans to betray about BOT_BETRAY of its pacts.
 const BOT_INVITE = .3, BOT_BETRAY = .2;
 function wBotDiplomacy(uid, dayKey, ids, rkm, feuds) {
   const h = (d, k) => cxHash(d + "|" + uid + "|" + k), n = ids.length, rank = rkm[uid] || n, behind = rank > Math.ceil(n / 2);
   const others = ids.filter(q => q !== uid && !(feuds || []).includes([uid, q].sort().join("|")));
   const offerOn = d => { if (!others.length || h(d, "inv") >= BOT_INVITE) return null; const to = others[Math.floor(h(d, "to") * others.length)];
-    return [to, { day: d, gold: [0, 50, 100][Math.floor(h(d, "dow") * 3)], ...(behind && h(d, "rig") < BOT_BETRAY ? { rigged: true } : {}) }]; };
+    return [to, { day: d, gold: 0, ...(behind && h(d, "rig") < BOT_BETRAY ? { rigged: true } : {}) }]; };
   const offers = {}; [addDays(dayKey, -1), dayKey].forEach(d => { const o = offerOn(d); if (o) offers[o[0]] = o[1]; }); // yesterday's invitation is the one answered today
-  const terms = Object.fromEntries(others.map(q => [q, { mode: behind && h(dayKey, "tb" + q) < BOT_BETRAY ? "betray" : "accept", min: behind ? 0 : (rkm[q] || n) > rank ? 150 : 50, bmode: h(dayKey, "bm" + q) < .35 ? "hero" : "base" }]));
+  const terms = Object.fromEntries(others.map(q => {
+    const mode = behind
+      ? (h(dayKey, "tb" + q) < BOT_BETRAY ? "betray" : "accept")
+      : (h(dayKey, "acc" + q) < .5 ? "accept" : "refuse");
+    return [q, { mode, min: 0, bmode: h(dayKey, "bm" + q) < .35 ? "hero" : "base" }];
+  }));
   const pbetray = behind ? Object.fromEntries(others.filter(q => h(dayKey, "pb" + q) < BOT_BETRAY).map(q => [q, "base"])) : {};
   return { offers, terms, auto: true, pbetray };
 }
@@ -195,7 +227,8 @@ function buildBattleInputs(W, dayKey, opts = {}) {
   const week = wWeekOf(W, dayKey), roster = wRoster(W, week), L = seatLayout(roster.length, mapV2For(week)), dayNo = wWeekdayOf(dayKey, W.config), final = dayNo === 7;
   const TC = opts.colours || wTeamColours(roster.map(p => [p.uid, p]), (uid, p) => p.state && p.state.banner);
   const nameOf = opts.nameOf || (uid => lordLabel(W.players[uid]) || "A lord");
-  const rkm = rankMap(dayNo > 1 ? wStandings(W, week, addDays(dayKey, -1)) : {}, roster.map(q => q.uid));
+  const prevKey = addDays(dayKey, -1);
+  const rkm = rankMap(dayNo > 1 ? wStandings(W, week, prevKey) : {}, roster.map(q => q.uid), dayNo > 1 ? wStandingsStats(W, week, prevKey) : null, week);
   const raw = roster.map((p, i) => {
     let plan, sourceDay = dayKey;
     const hs = wHeroState(W, p.uid, week, dayKey), lvl = hs.lvl, z = zoneFor(L.castles[i], L.N, L.castles, L.v2), sp = armySpots(L.castles[i], L.N);
@@ -247,7 +280,7 @@ function buildBattleInputs(W, dayKey, opts = {}) {
     pid: uid, me: uid === opts.uid, name: nameOf(uid), color: TC[uid] || SEAT_COLORS[i], cls: plan.cls, level: hs.lvl, xp0: hs.xp, ultArm: plan.ultArm, shellAt: plan.shellAt, blessing: plan.blessing || null, items: plan.items, ...(plan.rapierPack ? { rapierPack: plan.rapierPack } : {}), castleTier: plan.castleTier || 1, banner: plan.banner || null, pbetray: plan.pbetray || {}, ...(plan.pbetrayTaunt ? { pbetrayTaunt: plan.pbetrayTaunt } : {}), castle: L.castles[i], leader: rkm[uid] === 1,
     ranks: heroV3For(dayKey) ? { a1: 0, a2: 0, a3: 0, ult: 0 } : plan.ranks || { a1: 0, a2: 0, a3: 0, ult: 0 }, ...(heroV3For(dayKey) ? { tree: cleanTree(plan.tree) } : {}), picks: plan.picks || {}, triggers: plan.triggers || {}, gear: plan.gear || {}, defences: plan.defences || {}, unitUp: plan.unitUp || {},
     ...(itemsV5For(dayKey) ? { itemV5: true } : {}), ...(trapsV2For(dayKey) ? { trapV2: true } : {}), ...(suddenV2For(dayKey) ? { sdV2: true, wallV2: true, engV2: true } : {}), ...(survFor(dayKey) ? { survV1: true } : {}), ...(shellV2For(dayKey) ? { shellV2: true } : {}), ...(itemsV6For(dayKey) ? { itemV6: true } : {}), ...(auraV2For(dayKey) ? { auraV2: true } : {}), ...(placeV2For(dayKey) ? { placeV2: true } : {}), ...(waveV2For(dayKey) ? { waveV2: true } : {}), ...(waveV3For(dayKey) ? { waveV3: true } : {}), ...(waveV4For(dayKey) ? { waveV4: true } : {}), ...(balV5For(dayKey) ? { balV5: true } : {}), ...(finV2For(dayKey) ? { finV2: true } : {}), ...(lvlV2For(dayKey) ? { lvlV2: true } : {}), ...(L.v2 ? { siegeV1: true } : {}), formation: plan.formation !== false, stance: plan.stance || "aggressive", gprio: plan.gprio || null, engage: plan.engage || 0, waves: plan.waves || null, prio: plan.prio || PRIORITIES.slice(), rules: plan.rules || [], pieces,
-    targets: (plan.targets || []).filter(q => raw.some(x => x.uid === q) || (pickV1For(dayKey) && !!PICK_ROLES[q])), tmode: plan.tmode || "list", heading: plan.heading || "near", armyPlan: plan.armyPlan || null, fallback: plan.fallback || null, ...(timeV1For(dayKey) ? { timeV1: true } : {}), ...(tuneV1For(dayKey) ? { tuneV1: true } : {}), ...(zoneV1For(dayKey) ? { zoneV1: true, front: plan.front || "assault", temper: plan.temper || "steady" } : {}), ...(ordersV2For(dayKey) ? { ordV2: true } : {}), ...(skillsV2For(dayKey) ? { skV2: true } : {}), rank: rkm[uid], offers: plan.offers || {}, replies: plan.replies || {}, terms: plan.terms || {}, bids: plan.bids || {}, bets: cleanBets(plan.bets, uid, roster.map(q => q.uid), dayKey),
+    targets: (plan.targets || []).filter(q => raw.some(x => x.uid === q) || (pickV1For(dayKey) && !!PICK_ROLES[q])), tmode: plan.tmode || "list", heading: plan.heading || "near", armyPlan: plan.armyPlan || null, fallback: plan.fallback || null, ...(timeV1For(dayKey) ? { timeV1: true } : {}), ...(tuneV1For(dayKey) ? { tuneV1: true } : {}), ...(zoneV1For(dayKey) ? { zoneV1: true, front: plan.front || "assault", temper: plan.temper || "steady" } : {}), ...(ordersV2For(dayKey) ? { ordV2: true } : {}), ...(skillsV2For(dayKey) ? { skV2: true } : {}), rank: rkm[uid], offers: plan.offers || {}, replies: plan.replies || {}, terms: plan.terms || {}, bids: plan.bids || {}, bets: cleanBets(plan.bets, uid, roster.map(q => q.uid), dayKey, final),
     ...(noOrders && !opts.test ? { noOrders: true } : {}) })); // noOrders: this lord sealed nothing all week, so these are the stand-in orders, not theirs
   const feuds0 = wFeudsBefore(W, dayKey, week), AV2 = allyV2For(dayKey);
   if (AV2) plans.forEach(q => { q.allyV2 = true; if ((roster.find(x => x.uid === q.pid) || {}).bot) Object.assign(q, wBotDiplomacy(q.pid, dayKey, roster.map(x => x.uid), rkm, feuds0)); }); // bots join the diplomacy from alliances v2

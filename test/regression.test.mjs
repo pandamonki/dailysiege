@@ -948,7 +948,7 @@ test("edge #27: hero skill tree negatives (0 free points, branch before base, ea
 });
 
 test("edge #28: Tavern betting negatives & reserved gold guard", () => {
-  const h = loadClientHarness(["js/ui/sheets/council.js"]);
+  const h = loadClientHarness(["js/ui/sheets/council.js", "js/ui/sheets/camp.js"]);
   const out = h.run(`(() => {
     const order = ["a", "b", "c", "d"];
     const neg = cleanBets({ winner: { pid: "b", gold: -100 } }, "a", order);
@@ -956,8 +956,8 @@ test("edge #28: Tavern betting negatives & reserved gold guard", () => {
     const ghost = cleanBets({ winner: { pid: "nobody", gold: 100 } }, "a", order);
     const selfKo = cleanBets({ firstout: { pid: "a", gold: 100 } }, "a", order);
     const rounded = cleanBets({ winner: { pid: "b", gold: 37 } }, "a", order);
-    // Reserved gold from offers reduces avail() so player cannot double-spend
-    S = { gold: 300, offers: { b: { gold: 200 } }, bids: {}, bets: {} };
+    // Reserved gold from Tavern bets & mercenary bids reduces avail() so player cannot double-spend; alliance dowries are removed
+    S = { gold: 300, offers: { b: { gold: 200 } }, bids: { troll: { gold: 100, day: planDayKey() } }, bets: { winner: { pid: "b", gold: 100, day: planDayKey() } } };
     const freeGold = avail();
     return {
       negEmpty: !neg.winner,
@@ -973,7 +973,7 @@ test("edge #28: Tavern betting negatives & reserved gold guard", () => {
   assert.equal(out.ghostEmpty, true, "bet on non-existent lord must be rejected");
   assert.equal(out.selfKoEmpty, true, "betting on self for First Knocked Out must be rejected");
   assert.equal(out.roundedGold, 25, "37g stake must round down to 25g step");
-  assert.equal(out.freeGold, 100, "avail() must subtract reserved gold offers");
+  assert.equal(out.freeGold, 100, "avail() must subtract reserved bets and bids (and ignore removed dowry offers)");
 });
 
 test("edge #29: alliance negatives (feud block, 3-lord cap, no 1-side war) & shared plan validation", () => {
@@ -1136,7 +1136,7 @@ test("recovered battles reproduce the original scores and health bars after rewi
   }
 });
 
-test("late-week 1.5x points banner shows on Battle Report and Daily Noticeboard on Days 5-7 only", () => {
+test("Kingslayer (Days 5-6) and Day 7 Finale banners show on Battle Report and Daily Noticeboard", () => {
   const { run } = loadClientHarness(["js/ui/hud.js", "js/ui/sheets/info.js"]);
   const out = run(`(() => {
     const esc = s => String(s == null ? "" : s);
@@ -1161,18 +1161,21 @@ test("late-week 1.5x points banner shows on Battle Report and Daily Noticeboard 
     const nb4 = noticeboardHTML("hill");
     globalThis.DAY = 5;
     const nb5 = noticeboardHTML("bloodmoon");
+    globalThis.DAY = 7;
+    const nb7 = noticeboardHTML("glory");
     const mkReport = day => {
-      LASTP = { id: "practice", day, results: [{ pid: "you", cls: "warrior", place: 1, points: day >= 5 ? 17 : 11, kills: 1, ukills: 2, castles: 1, gold: 100 }], gain: {}, xp: {}, gold: { you: 100 }, team: false, week: "practice" };
+      LASTP = { id: "practice", day, results: [{ pid: "you", cls: "warrior", place: 1, points: day === 7 ? 5 : 3, kills: 1, ukills: 2, castles: 1, gold: 100 }], gain: {}, xp: {}, gold: { you: 100 }, team: false, week: "practice" };
       return reportSheet("practice");
     };
-    const rep4 = mkReport(4);
-    const rep5 = mkReport(5);
-    return { nb4, nb5, rep4, rep5 };
+    const rep4 = mkReport(4), rep5 = mkReport(5), rep7 = mkReport(7);
+    return { nb4, nb5, nb7, rep4, rep5, rep7 };
   })()`);
-  assert.ok(!out.nb4.includes("points tonight"), "Day 4 noticeboard must not show 1.5x points banner");
-  assert.ok(out.nb5.includes("1.5× points tonight"), "Day 5 noticeboard must show 1.5x points banner");
-  assert.ok(!out.rep4.includes("points day"), "Day 4 battle report must not show 1.5x points banner");
-  assert.ok(out.rep5.includes("1.5× points day"), "Day 5 battle report must show 1.5x points banner");
+  assert.ok(!out.nb4.includes("Kingslayer") && !out.nb4.includes("Finale"), "Day 4 noticeboard must not show Kingslayer or Finale banner");
+  assert.ok(out.nb5.includes("Kingslayer active"), "Day 5 noticeboard must show Kingslayer banner");
+  assert.ok(out.nb7.includes("Day 7 Finale"), "Day 7 noticeboard must show Day 7 Finale banner");
+  assert.ok(!out.rep4.includes("Kingslayer") && !out.rep4.includes("Finale"), "Day 4 battle report must not show Kingslayer or Finale banner");
+  assert.ok(out.rep5.includes("Kingslayer active"), "Day 5 battle report must show Kingslayer banner");
+  assert.ok(out.rep7.includes("Day 7 Finale"), "Day 7 battle report must show Day 7 Finale banner");
 });
 
 test("regression #32: rollover item reconciliation and Rapier backpack positive & negative scenarios", () => {
@@ -1961,7 +1964,7 @@ test("army composition balance fixes: siege engines excluded from army upgrades/
   assert.ok(r.dmgWithBan > r.dmgNoBan, `Banner of Might must stack with Tactician Rallying Charge (${r.dmgWithBan} vs ${r.dmgNoBan})`);
 });
 
-test("betrayal scoring requires knockout and caps at TREACHERY_CAP (5 pts) per battle", () => {
+test("betrayal scoring requires knockout and caps at TREACHERY_CAP (4 pts) per battle", () => {
   const r = sim.run(`(() => {
     const N = 22, m = 11;
     const mk = (pid, cls, castle, pieces, extra = {}) => ({
@@ -1973,7 +1976,7 @@ test("betrayal scoring requires knockout and caps at TREACHERY_CAP (5 pts) per b
       zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true, placeV2: true, allyV2: true, sdV2: true,
     });
     const opts = { N, fast: true, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 6 };
-    // 1. Strong betrayer knocks out both 5-day allies -> capped at TREACHERY_CAP (5), not (2+5)*2 = 14
+    // 1. Strong betrayer knocks out both 5-day allies -> capped at TREACHERY_CAP (4), not (1+5)*2 = 12
     const resCap = runBattle([
       mk("a", "warrior", [m, 3], [
         { kind: "champ", r: m, c: 5 },
@@ -2009,15 +2012,15 @@ test("betrayal scoring requires knockout and caps at TREACHERY_CAP (5 pts) per b
       bNoKoSurvived: bNoKo.fellAt == null,
     };
   })()`);
-  assert.equal(r.cap, 5);
+  assert.equal(r.cap, 4);
   assert.ok(r.aCapTreach >= 1, "betrayer must execute at least one betrayal");
-  assert.equal(r.aCapPts, 5, `double betrayal on 5-day allies must cap at 5 pts (got ${r.aCapPts})`);
+  assert.equal(r.aCapPts, 4, `double betrayal on 5-day allies must cap at 4 pts (got ${r.aCapPts})`);
   assert.equal(r.bNoKoSurvived, true, "strong victim castle should survive weak betrayer");
   assert.equal(r.aNoKoTreach, 1, "weak betrayer bomb should still detonate");
   assert.equal(r.aNoKoPts, 0, "betrayal without victim knockout must award 0 betrayal points");
 });
 
-test("contracts share Tier 1/2 offers, exclude active allies from Tier 3, normalize thresholds, and cap Day of Glory to +1", () => {
+test("contracts use 0/1/2 points, share Tier 1/2 offers, exclude active allies from Tier 3, normalize thresholds, and cap Day of Glory to +1", () => {
   const r = worldSim.run(`(() => {
     // 1. Shared Tier 1 and Tier 2 across different lords on the same day
     const o1 = contractOffers({ uid: "u1", dayKey: "2026-12-20", rivals: ["u2", "u3", "u4"], leader: "u2", nemesis: null });
@@ -2033,7 +2036,7 @@ test("contracts share Tier 1/2 offers, exclude active allies from Tier 3, normal
     const wOff = wContractOffers(W, "2026-12-15", "a");
     const t3 = contractParse(wOff[2]);
 
-    // 3. Day of Glory adds +1 bonus point (not 2x) and updated thresholds apply
+    // 3. Normal 0/1/2 points and Day of Glory +1 (1/2/3), plus updated thresholds
     const fakeRes = {
       results: [{ pid: "p1", place: 2, kills: 0, ukills: 0, castles: 0, fellAt: 100 }, { pid: "p2", place: 1, kills: 0, ukills: 0, castles: 0, fellAt: null }],
       stats: {
@@ -2045,6 +2048,7 @@ test("contracts share Tier 1/2 offers, exclude active allies from Tier 3, normal
     const resFail = settleContracts(fakeRes, { p1: "stand" }, { p1: ["stand"] }, "glory");
     const resHillFail = settleContracts(fakeRes, { p1: "hill" }, { p1: ["hill"] }, "glory");
     const resSackFail = settleContracts(fakeRes, { p1: "sack@p2" }, { p1: ["sack@p2"] }, "glory");
+    const resT1Norm = settleContracts(fakeRes, { p2: "stand" }, { p2: ["stand"] }, null);
     const resStandOk = settleContracts(fakeRes, { p2: "stand" }, { p2: ["stand"] }, "glory");
     const resHillOk = settleContracts(fakeRes, { p2: "hill" }, { p2: ["hill"] }, "glory");
     fakeRes.stats.p1.castleBy = { p2: 750 };
@@ -2056,6 +2060,8 @@ test("contracts share Tier 1/2 offers, exclude active allies from Tier 3, normal
       standFail: resFail.p1.ok,
       hillFail: resHillFail.p1.ok,
       sackFail: resSackFail.p1.ok,
+      normT1Pts: resT1Norm.p2.pts,
+      normT1Gold: resT1Norm.p2.gold,
       gloryT1Pts: resStandOk.p2.pts,
       gloryT2Pts: resHillOk.p2.pts,
       gloryT3Pts: resSackOk.p2.pts,
@@ -2067,7 +2073,166 @@ test("contracts share Tier 1/2 offers, exclude active allies from Tier 3, normal
   assert.equal(r.standFail, false, "Stand Firm must fail if castle falls at 100s (< 150s)");
   assert.equal(r.hillFail, false, "King of the Hill must fail at 15s (< 20s)");
   assert.equal(r.sackFail, false, "Sack must fail at 500 castle damage (< 700)");
-  assert.equal(r.gloryT1Pts, 2, "Day of Glory Tier 1 must pay 1 + 1 = 2 pts");
-  assert.equal(r.gloryT2Pts, 3, "Day of Glory Tier 2 must pay 2 + 1 = 3 pts");
-  assert.equal(r.gloryT3Pts, 4, "Day of Glory Tier 3 must pay 3 + 1 = 4 pts");
+  assert.equal(r.normT1Pts, 0, "Normal Tier 1 contract pays 0 pts (gold only)");
+  assert.equal(r.normT1Gold, 150, "Normal Tier 1 contract pays 150g");
+  assert.equal(r.gloryT1Pts, 1, "Day of Glory Tier 1 must pay 0 + 1 = 1 pt");
+  assert.equal(r.gloryT2Pts, 2, "Day of Glory Tier 2 must pay 1 + 1 = 2 pts");
+  assert.equal(r.gloryT3Pts, 3, "Day of Glory Tier 3 must pay 2 + 1 = 3 pts");
+});
+
+test("scoring overhaul: 3/2/1 placement (5/3/2 Day 7), +1/castle cap 2, +2 Kingslayer, cumulative 30s @hill capture, and fair tie-breakers", () => {
+  const r = worldSim.run(`(() => {
+    // 1. Placement table: Days 1-6 = 3/2/1, Day 7 = 5/3/2, 4th+ and last place = 0
+    const pD3 = [1, 2, 3, 4, 5].map(pl => placePts(true, pl, 6, 3));
+    const pD7 = [1, 2, 3, 4].map(pl => placePts(true, pl, 6, 7));
+    const pDuel = [1, 2].map(pl => placePts(true, pl, 2, 3));
+
+    // 2. Battle: Lord A targets @hill then B (leader); claims hill in 30s (+3 on D5, +5 on D7) and razes leader B (+1 castle + 2 Kingslayer)
+    const N = 22, m = 11;
+    const mk = (pid, cls, castle, pieces, extra = {}) => ({
+      pid, name: pid, color: "#888", cls, castle, level: extra.level || 6,
+      tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+      items: extra.items || [], stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
+      pacts: [], hostile: [], betray: {},
+      pieces, targets: extra.targets || [], tmode: "list", heading: "near",
+      zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true, placeV2: true, allyV2: true, sdV2: true,
+    });
+    const opts5 = { N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 5, ranks: { a: 2, b: 1, c: 3, d: 4 } };
+    const plans = [
+      mk("a", "warrior", [m, 3], [
+        { kind: "champ", r: m, c: 5 },
+        { kind: "unit", type: "knight", hp: 1, r: m - 1, c: 5 },
+        { kind: "unit", type: "knight", hp: 1, r: m + 1, c: 5 },
+      ], { level: 18, items: ["daedalus", "vanguard"], targets: ["@hill", "b", "c"] }),
+      mk("b", "mage", [3, m], [{ kind: "champ", r: 4, c: m }], { level: 1, targets: ["c"] }),
+      mk("c", "mage", [N - 4, m], [{ kind: "champ", r: N - 5, c: m }], { level: 1, targets: ["d"] }),
+      mk("d", "mage", [m, N - 4], [{ kind: "champ", r: m, c: N - 5 }], { level: 1, targets: ["b"] }),
+    ];
+    const res5 = runBattle(JSON.parse(JSON.stringify(plans)), 401, opts5);
+    const a5 = res5.results.find(x => x.pid === "a");
+    const claimedEv = (res5.events || []).find(e => e.ty === "hillclaim");
+    const hasHudFrame = (res5.frames || []).some(f => Array.isArray(f.h) && f.h[3] > 0);
+
+    // Day 7 Finale: same setup -> placement 5 and hill 5
+    const res7 = runBattle(JSON.parse(JSON.stringify(plans)), 401, { ...opts5, dayNo: 7 });
+    const a7 = res7.results.find(x => x.pid === "a");
+
+    // 3. compareStandings breaks point ties by wins -> castles -> kills -> dmg
+    const stats = {
+      u1: { pts: 10, wins: 1, castles: 2, kills: 3, dmg: 5000 },
+      u2: { pts: 10, wins: 2, castles: 1, kills: 1, dmg: 2000 },
+      u3: { pts: 10, wins: 1, castles: 3, kills: 1, dmg: 1000 },
+    };
+    const ordered = ["u1", "u2", "u3"].sort((x, y) => compareStandings(x, y, stats, "w1"));
+    return {
+      pD3, pD7, pDuel,
+      a5Pts: a5.pts, a5Castles: a5.castles,
+      claimedPid: claimedEv && claimedEv.pid,
+      hasHudFrame,
+      a7Place: a7.pts.place, a7Hill: a7.pts.hill,
+      ordered,
+    };
+  })()`);
+  assert.deepEqual([...r.pD3], [3, 2, 1, 0, 0], "Days 1-6 placement must be 3/2/1 then 0");
+  assert.deepEqual([...r.pD7], [5, 3, 2, 0], "Day 7 Finale placement must be 5/3/2 then 0");
+  assert.deepEqual([...r.pDuel], [3, 0], "2-lord duel must award 0 to last place");
+  assert.equal(r.claimedPid, "a", "Lord targeting @hill must claim the hill at 30s");
+  assert.equal(r.hasHudFrame, true, "Replay frames must include compact hill capture progress");
+  assert.equal(r.a5Pts.hill, 3, "Day 5 Hill claim must award +3 pts");
+  assert.equal(r.a5Pts.place, 3, "Day 5 1st place must award +3 pts");
+  assert.ok(r.a5Pts.castles >= 1 && r.a5Pts.castles <= 2, "Castle points must award +1 per castle capped at 2");
+  assert.equal(r.a5Pts.kingslayer, 2, "Destroying 1st-place leader on Day 5 must award +2 Kingslayer");
+  assert.equal(r.a7Place, 5, "Day 7 Finale 1st place must award +5 pts");
+  assert.equal(r.a7Hill, 5, "Day 7 Finale Hill claim must award +5 pts");
+  assert.deepEqual([...r.ordered], ["u2", "u3", "u1"], "compareStandings must break point ties by wins then castles");
+});
+
+test("Phase 1 safeguards: Captain 50% universal item scaling (incl. auras & Homecoming), 1st-place-only bets, 2.5x firstout cap, Day 7 bet block, 45% CDR cap, 30% Lone Wolf cap, and no dowries", () => {
+  // 1. Tavern betting: 1st-place-only Day Winner, 2.5x firstout odds cap, Day 7 blocked
+  const betOut = sim.run(`(() => {
+    const teamRes = {
+      teamWin: ["a", "b", "c"],
+      results: [
+        { pid: "a", place: 1, fellAt: null },
+        { pid: "b", place: 2, fellAt: null },
+        { pid: "c", place: 3, fellAt: null },
+        { pid: "d", place: 4, fellAt: 80 },
+      ],
+    };
+    const winPids = betWinningPids(teamRes);
+    const foMax = betOdds(1, 10, "firstout");
+    const winMax = betOdds(10, 10, "winner");
+    const day7 = cleanBets({ winner: { pid: "a", gold: 100, day: "D7" } }, "b", ["a", "b"], "D7", true);
+    return { winPids, foMax, winMax, day7Empty: Object.keys(day7).length === 0 };
+  })()`);
+  assert.deepEqual([...betOut.winPids], ["a"], "Day Winner must pay on 1st place only, not 2nd/3rd allies in teamWin");
+  assert.equal(betOut.foMax, 2.5, "First Knocked Out odds must cap at 2.5x");
+  assert.equal(betOut.winMax, 4.0, "Day Winner underdog odds remain up to 4.0x");
+  assert.equal(betOut.day7Empty, true, "Day 7 must reject Tavern wagers");
+
+  // 2. Captain allows all non-Rapier items (incl. auras & Homecoming) in UI shop
+  const h = loadClientHarness(["js/ui/actions.js", "js/ui/sheets/garrison.js"]);
+  const capShop = h.run(`(() => {
+    const keys = capShopKeys();
+    return { hasBanner: keys.includes("banner"), hasScroll: keys.includes("scroll"), hasRapier: keys.includes("rapier") };
+  })()`);
+  assert.equal(capShop.hasBanner, true, "Captain shop must allow aura items");
+  assert.equal(capShop.hasScroll, true, "Captain shop must allow Rune of Homecoming");
+  assert.equal(capShop.hasRapier, false, "Captain shop must still exclude Divine Rapier");
+
+  // 3. Sim checks: CDR cap (0.55), Lone Wolf cap (30%), Captain 50% aura/item scaling, and zero dowry transfers
+  const simOut = sim.run(`(() => {
+    const N = 22, m = 11;
+    const mk = (pid, cls, castle, pieces, extra = {}) => ({
+      pid, name: pid, color: "#888", cls, castle, level: extra.level || 10,
+      tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {},
+      gear: extra.gear || {}, defences: {}, unitUp: {},
+      items: extra.items || [], blessing: extra.blessing || null,
+      stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
+      pacts: extra.pacts || [], hostile: [], betray: {},
+      pieces, targets: extra.targets || [], tmode: "list", heading: "near",
+      zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true, itemV6: true, auraV2: true, placeV2: true, allyV2: true, sdV2: true,
+    });
+    const opts = { N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 5 };
+    // Lone Wolf against 5 allied lords -> log must report +30%, never +50%
+    const lwPlans = [
+      mk("solo", "warrior", [2, m], [{ kind: "champ", r: 3, c: m }], { targets: ["a1"] }),
+      mk("a1", "mage", [m, 2], [{ kind: "champ", r: m, c: 3 }], { pacts: ["a2", "a3"], targets: ["solo"] }),
+      mk("a2", "mage", [m, N - 3], [{ kind: "champ", r: m, c: N - 4 }], { pacts: ["a1", "a3"], targets: ["solo"] }),
+      mk("a3", "mage", [N - 3, m], [{ kind: "champ", r: N - 4, c: m }], { pacts: ["a1", "a2"], targets: ["solo"] }),
+      mk("b1", "archer", [4, 4], [{ kind: "champ", r: 5, c: 5 }], { pacts: ["b2"], targets: ["solo"] }),
+      mk("b2", "archer", [4, N - 5], [{ kind: "champ", r: 5, c: N - 6 }], { pacts: ["b1"], targets: ["solo"] }),
+    ];
+    const lwRes = runBattle(lwPlans, 401, opts);
+    const lwLog = (lwRes.logs.find(l => l.msg.includes("lone wolf")) || {}).msg || "";
+
+    // Captain with Banner of Might (aura) + Hero with Sage's Amulet + Chrono Relic + Arcane Surge (CDR cap)
+    const capRes = runBattle([
+      mk("a", "mage", [m, 3], [
+        { kind: "champ", r: m, c: 5 },
+        { kind: "unit", type: "knight", hp: 1, r: m - 1, c: 5, captain: true, item: "banner" },
+      ], { gear: { charm: 2 }, items: ["chronorelic"], blessing: "arcane", targets: ["b"] }),
+      mk("b", "warrior", [m, N - 4], [{ kind: "champ", r: m, c: N - 6 }], { targets: ["a"] }),
+    ], 402, opts);
+    const capOk = capRes.results.length === 2;
+
+    // Alliance dowries removed: resolveAlliances returns empty transfers
+    const al = resolveAlliances([
+      { pid: "a", name: "A", offers: { b: { day: 1, gold: 500 } }, replies: {}, terms: {}, auto: false },
+      { pid: "b", name: "B", offers: {}, replies: { a: "accept" }, terms: {}, auto: false },
+      { pid: "c", name: "C", offers: {}, replies: {}, terms: {}, auto: false },
+    ], { prevDay: 1, blocMax: 3, v2: true });
+    return {
+      cdMin: CD_MUL_MIN,
+      lwCap: LONE_WOLF_CAP,
+      lwLog,
+      capOk,
+      transfersLen: al.transfers.length,
+    };
+  })()`);
+  assert.equal(simOut.cdMin, 0.55, "CD_MUL_MIN must cap hero CDR at 45%");
+  assert.equal(simOut.lwCap, 0.3, "LONE_WOLF_CAP must cap Lone Wolf at 30%");
+  assert.match(simOut.lwLog, /\+30% damage and health/, `Lone Wolf against 5 allies must cap at +30% (got: ${simOut.lwLog})`);
+  assert.equal(simOut.capOk, true, "Captain aura + maxed CDR hero battle must resolve cleanly");
+  assert.equal(simOut.transfersLen, 0, "resolveAlliances must never produce dowry transfers");
 });

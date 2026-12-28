@@ -156,7 +156,7 @@ test("the last days of the week score more", () => {
   assert.ok(pts(d7) > pts(d1) * 1.2, `day 7 (${pts(d7)}) is worth about 1.5 times day 1 (${pts(d1)})`); // 1.5x from 16 Nov 2026 (2x before)
 });
 
-test("a betrayer who executes betrayal is paid: 2 pts + 1 per prior day allied per knocked-out victim (capped at 5) and 25% of each victim's spoils", () => {
+test("a betrayer who executes betrayal is paid: 1 pt + 1 per prior day allied per knocked-out victim (capped at 4) and 25% of each victim's spoils", () => {
   const run = (seed, trio, pactDays) => { const b = buildBattleInputs(world(ids), D1), [a, c, d, e] = b.plans;
     if (trio) { a.pacts = [c.pid, d.pid]; c.pacts = [a.pid, d.pid]; d.pacts = [a.pid, c.pid]; a.betray = { [c.pid]: "base", [d.pid]: "base" }; a.level = 18; a.items = ["rapier"]; c.pieces = c.pieces.filter(p => p.kind === "champ"); d.pieces = d.pieces.filter(p => p.kind === "champ"); e.castleTier = 3; }
     else { a.pacts = [c.pid]; c.pacts = [a.pid]; a.betray = { [c.pid]: "base" }; a.level = 12; a.items = ["rapier"]; c.pieces = c.pieces.filter(p => p.kind === "champ"); }
@@ -165,19 +165,19 @@ test("a betrayer who executes betrayal is paid: 2 pts + 1 per prior day allied p
   assert.ok(seed, "found a battle where the betrayal bomb went off and knocked out the victim");
   const on = run(seed, false), r = on.results.find(x => x.pid === "a");
   assert.equal(r.treachery, 1, "the bomb went off and was counted");
-  assert.ok(on.feudsNew.includes("a|b") && r.pts.betray === 2, "day-1 alliance betrayal pays 2 points");
+  assert.ok(on.feudsNew.includes("a|b") && r.pts.betray === 1, "day-1 alliance betrayal pays 1 point");
   const on3 = run(seed, false, { "a|b": 3 }), r3 = on3.results.find(x => x.pid === "a");
-  assert.equal(r3.pts.betray, 4, "3 days allied together pays 2 + 2 = 4 points");
+  assert.equal(r3.pts.betray, 3, "3 days allied together pays 1 + 2 = 3 points");
   const on6 = run(seed, false, { "a|b": 6 }), r6 = on6.results.find(x => x.pid === "a");
-  assert.equal(r6.pts.betray, 5, "6 days allied together caps at 5 points");
-  // alliance of 3: betraying both allies caps at 5 total betrayal points and shatters the alliance
+  assert.equal(r6.pts.betray, 4, "6 days allied together caps at 4 points");
+  // alliance of 3: betraying both allies caps at 4 total betrayal points and shatters the alliance
   const trioSeed = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find(s => { const o = run(s, true); return o.results.find(x => x.pid === "a").treachery === 2 && o.results.find(x => x.pid === "b").fellAt != null && o.results.find(x => x.pid === "c").fellAt != null; });
   assert.ok(trioSeed, "found a battle where both bombs in a 3-lord alliance went off and knocked out both victims");
   const trioOn = run(trioSeed, true, { "a|b": 2, "a|c": 2 });
   const tr = trioOn.results.find(x => x.pid === "a");
   assert.equal(tr.treachery, 2, "both betrayed allies are counted");
-  assert.equal(tr.pts.betray, 5, "betraying 2 allies each allied 2 days caps at 5 total betrayal points");
-  assert.equal(tr.points, sim.get("placePts")(false, tr.place, ids.length) + 5, "total points include capped betrayal bonus");
+  assert.equal(tr.pts.betray, 4, "betraying 2 allies each allied 2 days caps at 4 total betrayal points");
+  assert.equal(tr.points, sim.get("placePts")(false, tr.place, ids.length) + 4, "total points include capped betrayal bonus");
   assert.ok(trioOn.pairsEnd.includes("b|c"), "traitor is cast out while the remaining two allies (b|c) stay allied");
   assert.ok(!trioOn.pairsEnd.includes("a|b") && !trioOn.pairsEnd.includes("a|c"), "traitor loses all alliance links");
 });

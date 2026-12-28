@@ -36,7 +36,7 @@ function contractsTab() {
   const cards = !on ? `<p class="muted">Contracts begin with the battle of ${esc(CONTRACTS_FROM)}.</p>` : !offers.length ? `<p class="muted">No contracts for you today.</p>` : offers.map(key => {
     const k = contractParse(key), pay = contractPay(key, tw), took = S.contract === key;
     return `<button class="cxcard${took ? " on" : ""} t${k.c.tier}" data-act="cxpick" data-v="${took ? "" : esc(key)}" ${lk ? "disabled" : ""} aria-pressed="${took}">${artImg(ART.cx[k.id], "cxart")}<span class="cx-tx"><span class="cxh"><small class="cxtier t${k.c.tier}">${TIER_NAME[k.c.tier]}</small><b>${esc(k.c.name)}</b></span><span>${esc(contractText(key, cxName))}</span></span>
-      <span class="cxpay"><span class="cxrew">+${pay.pts} pts</span><span class="cxrew g">+${pay.gold}g</span></span><span class="cxtick">${took ? "✓" : ""}</span></button>`; }).join("");
+      <span class="cxpay">${pay.pts ? `<span class="cxrew">+${pay.pts} pts</span>` : ""}<span class="cxrew g">+${pay.gold}g</span></span><span class="cxtick">${took ? "✓" : ""}</span></button>`; }).join("");
   return `<div class="sec tight twcard">${twistStripHTML()}</div>
     <div class="sec tight"><h3>Daily contracts ${S.contract ? `<span class="cnt ok">taken</span>` : `<span class="cnt">pick one</span>`}</h3>${cards}</div>`;
 }
