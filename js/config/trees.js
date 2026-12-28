@@ -40,7 +40,7 @@ const TREES = {
       TN("Bloodthirst", "passive", "warrior_a1", "Each kill heals you for {0}% of your max health.", [[3.75, 6.25]]),
       TN("Blood Rage", "synergy", "warrior_a3", "Kills by you or your melee soldiers within 3 tiles give +{0}% attack speed, up to 6 stacks (6s), but you take 3% more damage per stack.", [[5, 6.25]]),
       TN("Unstoppable", "passive", "warrior_a3", "Slows and roots on you last 40% shorter. Below 30% health you deal +15% damage."),
-      TN("Avatar of War", "ultimate", "warrior_ult", "For 5s you cannot drop below 1 health, ignore crowd control, stand and fight, attack 50% faster, and your attacks splash and stun soldiers. Fires below 55% health in combat (or in sudden death).", [], ["#ffe082", "sunburst", "pillar", 1.4], 85),
+      TN("Avatar of War", "ultimate", "warrior_ult", "For 6s you cannot drop below 1 health, ignore crowd control, stand and fight, attack 55% faster, gain 20% lifesteal, and your attacks splash and stun soldiers. Fires below 55% health in combat (or in sudden death).", [], ["#ffe082", "sunburst", "pillar", 1.4], 85),
     ] },
     { id: "tactician", name: "Tactician", role: "Siege commander", nodes: [
       TN("Marching Cadence", "passive", "warrior_a3", "Your soldiers move +{0}% faster until their first attack or first hit taken.", [[10, 17.5, 25]]),
@@ -48,7 +48,7 @@ const TREES = {
       TN("Inspiring Presence", "passive", "warrior_a3", "Your soldiers within 3 tiles of you deal +{0}% damage, and while 2+ own soldiers are within 3 tiles you take 18% less damage and attack 12% faster.", [[17.5, 30]]),
       TN("Sapper Coordination", "synergy", "warrior_a1", "Inside a Command Banner, units deal +{0}% damage to castles and walls.", [[18.75, 31.25]]),
       TN("Fear", "passive", "warrior_a3", "Planting a Command Banner stuns enemy soldiers within 2 tiles for 1s."),
-      TN("Rallying Charge", "ultimate", "warrior_ult", "For 8s your soldiers gain +60% speed, +30% damage and crowd-control immunity, and each first strike stuns for .8s. Fires with 1+ soldiers closing on enemies or a castle within 5 tiles (or in sudden death).", [], ["#e2a33c", "horn", "ring", 4], 75),
+      TN("Rallying Charge", "ultimate", "warrior_ult", "For 8s you and your soldiers gain +60% speed, crowd-control immunity, and a 15% max-health shield, and your soldiers deal +50% damage with a .8s stun on their first strike. Fires with 1+ soldiers closing on enemies or a castle within 5 tiles (or in sudden death).", [], ["#e2a33c", "horn", "ring", 4], 75),
     ] },
   ],
   shaman: [
@@ -84,7 +84,7 @@ const TREES = {
       TN("Smoke Bomb", "trigger", "rogue_a2", "Blinds nearby enemies (40% miss) for {0}s and makes them drop you as a target. Casts itself when an enemy is within 2 tiles.", [[2.5, 3.75]], ["#9a9aa8", "smoke", "smoke", 2], 16),
       TN("Vanish", "synergy", "rogue_a2", "A kill hides you for 3s and re-arms Ambush. Cooldown {0}s (hero kills ignore it).", [[12, 9]]),
       TN("Cheap Shot", "passive", "rogue_a1", "Ambush also silences its target for 1.5s and makes it take 20% more damage for 3s."),
-      TN("Shadow Dance", "ultimate", "rogue_ult", "Untargetable for 4s while delivering 5 strikes across enemies (wounded backliners and #1 target first) for 80% of Ambush damage each. Fires within 4.5 tiles on wounded backliners or a multi-target clash.", [], ["#b02a5a", "skull", "streak", 1, "t"], 85),
+      TN("Shadow Dance", "ultimate", "rogue_ult", "Untargetable for 4s while delivering 5 strikes across enemies (wounded backliners and #1 target first) for 80% of Ambush damage each (repeat hits on the same hero deal half damage, capped at 65% max health). Fires within 4.5 tiles on wounded backliners or a multi-target clash.", [], ["#b02a5a", "skull", "streak", 1, "t"], 85),
     ] },
     { id: "venom", name: "Venom", role: "Poison", nodes: [
       TN("Poisoned Blades", "passive", "rogue_a3", "Each hit adds a poison stack: {0} damage a second per stack for 6s, up to 5 stacks. Every 2nd hit also spreads a stack to the nearest other enemy within 1.5 tiles. Poisoned enemies are healed {1}% less.", [[3.75, 5, 6.25], [18.75, 27.5, 37.5]]),
@@ -100,7 +100,7 @@ const TREES = {
       TN("En Garde", "passive", "rogue_a1", "Against an enemy that is attacking you, deal +{0}% damage and gain +{1}% dodge.", [[15, 25], [6.25, 12.5]]),
       TN("Flurry", "synergy", "rogue_a1", "Each dodge gives +{0}% attack speed for 5s, up to 5 stacks.", [[6.25, 10]]),
       TN("Evasive Roll", "passive", "rogue_a2", "Once per life, below 30% health, vanish for 1.5s and step 1.5 tiles away."),
-      TN("Blade Fury", "ultimate", "rogue_ult", "For 4s stand and fight, dodge every direct attack, and deliver 7 armour-ignoring strikes to the nearest enemy hero (or else enemy). Fires in a hero duel below 75% health (or while taking hits), against 4+ melee foes, or in sudden death.", [], ["#b02a5a", "dagger", "streak", 1, "t"], 85),
+      TN("Blade Fury", "ultimate", "rogue_ult", "For 4s stand and fight, dodge every direct attack, and deliver 7 armour-ignoring strikes (25 + attack x1.4) to the nearest enemy hero (or else enemy). Fires in a hero duel below 75% health (or while taking hits), against 4+ melee foes, or in sudden death.", [], ["#b02a5a", "dagger", "streak", 1, "t"], 85),
     ] },
   ],
   mage: [
@@ -152,7 +152,7 @@ const TREES = {
       TN("Hunter's Mark", "passive", "archer_a1", "The Headshot target takes +{0}% damage from all sources for 6s.", [[10, 15]]),
       TN("Armour Piercer", "synergy", "archer_a1", "Headshot ignores {0}% of armour and adds a bleed of 2% of the target's max health a second for 5s.", [[37.5, 62.5]]),
       TN("Bounty Hunter", "passive", "archer_a1", "Your lord earns 50% more gold from your kills of enemy heroes."),
-      TN("Dragon-Slayer Shot", "ultimate", "archer_ult", "A telegraphed bolt for 500 + attack x6, hurting the line behind it. Capped at half the target hero's health. Fires up to 8 tiles at a #1 target or bounty hero at 55% health or below (50% for other heroes), or in sudden death.", [], ["#e6e6c8", "arrow", "streak", 1.4, "t"], 90),
+      TN("Dragon-Slayer Shot", "ultimate", "archer_ult", "A telegraphed bolt for 500 + attack x6, hurting the line behind it. Capped at 40% of the target hero's health. Fires up to 6.5 tiles at a #1 target or bounty hero at 45% health or below (40% for other heroes), or in sudden death.", [], ["#e6e6c8", "arrow", "streak", 1.4, "t"], 100),
     ] },
   ],
 };
@@ -223,10 +223,10 @@ const CHAMP_V3 = {
 };
 
 // balance v5 (plans stamped balV5): base stats changed from CHAMP_V3. The warrior was ahead of every other class, the mage and rogue behind.
-const CHAMP_V5 = { warrior: { hp: 700, armor: .25 }, rogue: { hp: 580, armor: .14 } }; // base attacks (25 to 30) are all within 20% of each other in CHAMP_V3
+const CHAMP_V5 = { warrior: { hp: 700, armor: .25 }, rogue: { hp: 620, armor: .17 } }; // base attacks (25 to 30) are all within 20% of each other in CHAMP_V3
 const champBase = (cls, v5) => (v5 && CHAMP_V5[cls] ? { ...CHAMP_V3[cls], ...CHAMP_V5[cls] } : CHAMP_V3[cls]);
-// Avatar of War (Berserker ultimate): pure reckless survival — no free heal on cast, must survive through Bloodthirst kills.
-const AVATAR_V5 = { dur: 5, heal: 0, splash: .35 };
+// Avatar of War (Berserker ultimate): pure reckless survival — no free heal on cast, fights back through Bloodthirst kills and 20% active lifesteal.
+const AVATAR_V5 = { dur: 6, heal: 0, splash: .45, ls: .2 };
 
 // Tunable numbers for T3b side talents and T4 ultimates (editable in Admin, Balance & Stats).
 const SKILL_FX = {
@@ -234,9 +234,9 @@ const SKILL_FX = {
   bulwarkReflect: .2,
   fortressDur: 7, fortressR: 2.5, fortressRangedCut: .6, fortressHealPct: .03,
   unstopCc: .4, unstopHp: .3, unstopDmg: .15,
-  avatarAs: .42,
+  avatarAs: .55,
   fearR: 3, fearStun: 1,
-  rallyDur: 8, rallyMs: .6, rallyAtk: .5, rallyStun: .8,
+  rallyDur: 8, rallyMs: .6, rallyAtk: .5, rallyStun: .8, rallyShield: .15,
   // Shaman
   overloadJumps: 2,
   stormDur: 6, stormR: 3, stormDps: 105, stormAtk: .45, stormAsDown: .4,
@@ -246,11 +246,11 @@ const SKILL_FX = {
   wolfStun: 1.5, wolfHp: 630, wolfAtk: 48, wolfDur: 28, wolfHeal: .15,
   // Rogue
   cheapSil: 2, cheapVuln: .2, cheapVulnDur: 3,
-  sdanceDur: 4, sdanceStrikes: 5, sdanceMul: .8,
+  sdanceDur: 4, sdanceStrikes: 5, sdanceMul: .8, sdanceRepeat: .5, sdanceCap: .65,
   weakenStacks: 5,
   cloudDur: 7, cloudR: 2, cloudDps: 45, cloudAtk: .3, cloudBlind: .4,
   rollHp: .3, rollDur: 2, rollR: 1.5,
-  bfuryDur: 4, bfuryStrikes: 7, bfuryAtkMul: 1.3,
+  bfuryDur: 4, bfuryStrikes: 7, bfuryBase: 25, bfuryAtkMul: 1.4,
   // Mage
   pyroMul: 1.5,
   meteorR: 3, meteorDmg: 520, meteorAtk: 3, meteorCastle: 600, meteorStun: 1.5, meteorBurnDps: 35, meteorBurnDur: 6,
@@ -263,7 +263,7 @@ const SKILL_FX = {
   rainR: 3.4, rainWaves: 14, rainDmg: 82, rainAsDown: .4,
   quickHandsCut: .3,
   bountyMul: 1.5,
-  dragonDmg: 500, dragonAtk: 6, dragonExecMul: 1.5, dragonCap: .5, dragonLineDmg: 150,
+  dragonDmg: 500, dragonAtk: 6, dragonExecMul: 1.5, dragonCap: .4, dragonLineDmg: 150,
 };
 
 // ----- learning rules -----
@@ -302,9 +302,9 @@ function skillFxDesc(cls, bi, i) {
     "warrior.0.4": () => `While you hold a shield, reflect ${pc(F.bulwarkReflect)} of melee damage taken.`,
     "warrior.0.5": () => `A dome of radius ${n(F.fortressR)} for ${n(F.fortressDur)}s. Allies inside take ${pc(F.fortressRangedCut)} less damage from ranged attackers and heal ${pc(F.fortressHealPct)} max health a second; you stand and fight while inside. Fires when 2+ nearby allies are in combat and taking damage (or when low health or in sudden death).`,
     "warrior.1.4": () => `Slows and roots on you last ${pc(F.unstopCc)} shorter. Below ${pc(F.unstopHp)} health you deal +${pc(F.unstopDmg)} damage.`,
-    "warrior.1.5": () => `For ${n(AVATAR_V5.dur)}s you cannot drop below 1 health, ignore crowd control, stand and fight, attack ${pc(F.avatarAs)} faster, and your attacks splash (${pc(AVATAR_V5.splash)}) and stun soldiers. Fires below 55% health in combat (or in sudden death).`,
+    "warrior.1.5": () => `For ${n(AVATAR_V5.dur)}s you cannot drop below 1 health, ignore crowd control, stand and fight, attack ${pc(F.avatarAs)} faster, gain ${pc(AVATAR_V5.ls)} lifesteal, and your attacks splash (${pc(AVATAR_V5.splash)}) and stun soldiers. Fires below 55% health in combat (or in sudden death).`,
     "warrior.2.4": () => `Planting a Command Banner stuns enemy soldiers within ${n(F.fearR)} tiles for ${n(F.fearStun)}s.`,
-    "warrior.2.5": () => `For ${n(F.rallyDur)}s your soldiers gain +${pc(F.rallyMs)} speed, +${pc(F.rallyAtk)} damage and crowd-control immunity, and each first strike stuns for ${n(F.rallyStun)}s. Fires with 1+ soldiers closing on enemies or a castle within 5 tiles (or in sudden death).`,
+    "warrior.2.5": () => `For ${n(F.rallyDur)}s you and your soldiers gain +${pc(F.rallyMs)} speed, crowd-control immunity, and a ${pc(F.rallyShield)} max-health shield, and your soldiers gain +${pc(F.rallyAtk)} damage with a ${n(F.rallyStun)}s stun on their first strike. Fires with 1+ soldiers closing on enemies or a castle within 5 tiles (or in sudden death).`,
     "shaman.0.4": () => `Chain Lightning jumps to ${F.overloadJumps} more targets.`,
     "shaman.0.5": () => `A storm of radius ${n(F.stormR)} for ${n(F.stormDur)}s that pulls enemies in, burns them for ${n(F.stormDps)} + attack x${n(F.stormAtk)} a second and cuts their attack speed by ${pc(F.stormAsDown)}. Drops on the densest fighting clump (and castles if in reach) within 4.5 tiles, or when low health or in sudden death.`,
     "shaman.1.4": () => `Grounding Totem heals ${pc(Math.max(0, F.springMul - 1))} more.`,
@@ -312,11 +312,11 @@ function skillFxDesc(cls, bi, i) {
     "shaman.2.4": () => `Your soldiers within ${n(F.bloodPactR)} tiles heal for ${pc(F.bloodPactLs)} of the health they take from enemies. Stacks with lifesteal.`,
     "shaman.2.5": () => `Stuns enemies within 2 tiles for ${n(F.wolfStun)}s and summons 3 wolves for ${n(F.wolfDur)}s that heal you for ${pc(F.wolfHeal)} of the health their bites take. Triggers within 3.5 tiles of an enemy hero or 4 foes you can fight, or near a hostile castle. One nearby foe is enough at 65% health or less, or in sudden death.`,
     "rogue.0.4": () => `Ambush also silences its target for ${n(F.cheapSil)}s and makes it take ${pc(F.cheapVuln)} more damage for ${n(F.cheapVulnDur)}s.`,
-    "rogue.0.5": () => `Untargetable for ${n(F.sdanceDur)}s while delivering ${F.sdanceStrikes} strikes across enemies (wounded backliners and #1 target first) for ${pc(F.sdanceMul)} of Ambush damage each. Fires within 4.5 tiles on wounded backliners or a multi-target clash.`,
+    "rogue.0.5": () => `Untargetable for ${n(F.sdanceDur)}s while delivering ${F.sdanceStrikes} strikes across enemies (wounded backliners and #1 target first) for ${pc(F.sdanceMul)} of Ambush damage each (${pc(F.sdanceRepeat)} on repeat hits to the same hero, capped at ${pc(F.sdanceCap)} max health). Fires within 4.5 tiles on wounded backliners or a multi-target clash.`,
     "rogue.1.4": () => `Enemies at ${F.weakenStacks} poison stacks deal 20% less damage. This reduction does not stack with Hex.`,
     "rogue.1.5": () => `A poison cloud of radius ${n(F.cloudR)} for ${n(F.cloudDur)}s dealing ${n(F.cloudDps)} + attack x${n(F.cloudAtk)} a second, blinding enemies (${pc(F.cloudBlind)} miss) and adding 2 stacks a second. Drops on the densest fighting clump within 3.5 tiles, or when low health or in sudden death.`,
     "rogue.2.4": () => `Once per life, below ${pc(F.rollHp)} health, vanish for ${n(F.rollDur)}s and step ${n(F.rollR)} tiles away.`,
-    "rogue.2.5": () => `For ${n(F.bfuryDur)}s stand and fight, dodge every direct attack, and deliver ${F.bfuryStrikes} armour-ignoring strikes (attack x${n(F.bfuryAtkMul)}) to the nearest enemy hero (or else enemy). Fires in a hero duel below 75% health (or while taking hits), against 4+ melee foes, or in sudden death.`,
+    "rogue.2.5": () => `For ${n(F.bfuryDur)}s stand and fight, dodge every direct attack, and deliver ${F.bfuryStrikes} armour-ignoring strikes (${n(F.bfuryBase)} + attack x${n(F.bfuryAtkMul)}) to the nearest enemy hero (or else enemy). Fires in a hero duel below 75% health (or while taking hits), against 4+ melee foes, or in sudden death.`,
     "mage.0.4": () => `Fireball deals ${pc(Math.max(0, F.pyroMul - 1))} more to its centre target if that is a hero.`,
     "mage.0.5": () => `A meteor of radius ${n(F.meteorR)} (1.6s warning) dealing ${n(F.meteorDmg)} + attack x${n(F.meteorAtk)} (${n(F.meteorCastle)} to castles), stunning for ${n(F.meteorStun)}s and leaving burning ground (${n(F.meteorBurnDps)} DPS for ${n(F.meteorBurnDur)}s). Drops on the densest fighting clump (and castles if in reach) within 4.5 tiles, or on a target castle.`,
     "mage.1.4": () => `Once per life, below ${pc(F.coldSnapHp)} health, Frost Nova is ready again.`,
@@ -327,7 +327,7 @@ function skillFxDesc(cls, bi, i) {
     "archer.0.5": () => `A huge arrow storm (radius ${n(F.rainR)}, ${F.rainWaves} waves of ${n(F.rainDmg)} damage) that also cuts enemies' attack speed by ${pc(F.rainAsDown)}. Drops on the densest fighting clump (and castles if in reach) within range + 1, or when low health or in sudden death.`,
     "archer.1.4": () => `Spike Trap recharges ${pc(F.quickHandsCut)} faster.`,
     "archer.2.4": () => `Your lord earns ${pc(Math.max(0, F.bountyMul - 1))} more gold from your kills of enemy heroes.`,
-    "archer.2.5": () => `A telegraphed bolt for ${n(F.dragonDmg)} + attack x${n(F.dragonAtk)}, hurting the line behind it for ${n(F.dragonLineDmg)}. Capped at ${pc(F.dragonCap)} of the target hero's health. Fires up to 8 tiles at a #1 target or bounty hero at 55% health or below (50% for other heroes), or in sudden death.`,
+    "archer.2.5": () => `A telegraphed bolt for ${n(F.dragonDmg)} + attack x${n(F.dragonAtk)}, hurting the line behind it for ${n(F.dragonLineDmg)}. Capped at ${pc(F.dragonCap)} of the target hero's health. Fires up to 6.5 tiles at a #1 target or bounty hero at 45% health or below (40% for other heroes), or in sudden death.`,
   };
   const fn = D[`${cls}.${bi}.${i}`];
   return fn ? fn() : null;
