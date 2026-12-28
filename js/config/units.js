@@ -12,8 +12,9 @@ const UNITS = {
   cart:    { name: "Powder Cart", cost: 340, hp: 1300, atk: 0, note: "Rolls very slowly at a castle and blows up, enough to flatten a tier 1 castle. The blast hurts every soldier nearby, friend or foe, and also goes off if the cart is destroyed.", engine: true },
   tower:   { name: "Archer Tower Lv1", cost: 160, hp: 540, atk: 30, note: "Stationary defender (max 2). Upgrades to Lv2, then Lv3: Archer, Fire, Bomb, Magic, or Sniper.", tower: true, noUpgrade: true },
   catapult: { name: "Catapult", cost: 360, hp: 900, atk: 145, note: "Very slow. Sets up two tiles from a castle, then hurls boulders at it. Hits castles hard from a distance, but cannot fight soldiers, so guard it.", engine: true },
+  dragon:   { name: "Dragon", cost: 1200, slots: 2, flying: true, hp: 2400, atk: 135, note: "Tier 3 flying terror. Heavy armour and splashing magic flame breath — counters Knights. Flies over walls and traps. Takes 2 unit slots." },
 };
-const UNIT_TIER = { tower: 1, footman: 1, bowman: 1, knight: 3, raider: 2, healer: 2, mage: 2, sniper: 3, ram: 3, cart: 3, catapult: 3 }; // castle tier that unlocks each soldier
+const UNIT_TIER = { tower: 1, footman: 1, bowman: 1, knight: 3, raider: 2, healer: 2, mage: 2, sniper: 3, ram: 3, cart: 3, catapult: 3, dragon: 3 }; // castle tier that unlocks each soldier
 // Unit-type upgrades: two tactical tiers per recruitable unit type, applying to every soldier of that type (field, waves, and free wave Footmen).
 const UNIT_UPGRADES = {
   footman:  {
@@ -56,6 +57,10 @@ const UNIT_UPGRADES = {
     t1: { name: "Reinforced Kegs", cost: 220, tier: 3, desc: "+60% max health and +25% movement speed." },
     t2: { name: "Black Powder Payload", cost: 300, tier: 3, desc: "+40% castle blast damage and no friendly fire." },
   },
+  dragon:   {
+    t1: { name: "Drake Scales", cost: 340, tier: 3, desc: "+35% max health and +10% armour." },
+    t2: { name: "Elder Dragonfire", cost: 420, tier: 3, desc: "+35% attack damage and flame breath splashes 70% in a wider cone." },
+  },
 };
 const UNIT_UP_KEYS = Object.keys(UNIT_UPGRADES);
 const unitUpTier = (map, type) => Math.max(0, Math.min(2, (map && map[type]) || 0));
@@ -89,11 +94,12 @@ const UNIT_SIM = {
   cart:    { range: 1.0, as: 1, spd: .45, armor: 0 },
   tower:   { range: 3.5, as: 1.3, spd: 0, armor: .25, shot: "#c8d8ff" },
   catapult: { range: 2.0, as: 2.8, spd: .5, armor: .05, rammer: 1 }, // sets up two tiles from a castle, then lobs a boulder every 2.8 seconds
+  dragon:   { range: 2.8, as: 1.45, spd: 1.35, armor: .25, shot: "#ff7a2a", splash: .45, flying: true },
 };
 
-const UNIT_TYPES = { tower: ["pierce", "heavy"], catapult: ["siege", "heavy"], footman: ["blade", "medium"], bowman: ["pierce", "light"], knight: ["blade", "heavy"], healer: ["magic", "light"], raider: ["siege", "medium"], mage: ["magic", "light"], sniper: ["precision", "medium"], ram: ["siege", "heavy"], cart: ["siege", "heavy"] };
+const UNIT_TYPES = { tower: ["pierce", "heavy"], catapult: ["siege", "heavy"], footman: ["blade", "medium"], bowman: ["pierce", "light"], knight: ["blade", "heavy"], healer: ["magic", "light"], raider: ["siege", "medium"], mage: ["magic", "light"], sniper: ["precision", "medium"], ram: ["siege", "heavy"], cart: ["siege", "heavy"], dragon: ["magic", "heavy"] };
 
-const BODY = { tower: [.4, 3.5], catapult: [.46, 4], footman: [.38, 3], guard: [.36, 2.6], militia: [.3, 1.5], knight: [.42, 4.5], raider: [.36, 2.2], mage: [.24, 1], sniper: [.28, 1.4], ram: [.46, 4.2], cart: [.42, 3.5], bowman: [.24, 1], healer: [.24, 1], wolf: [.26, 1.2], santa: [.54, 6.5],
+const BODY = { tower: [.4, 3.5], catapult: [.46, 4], footman: [.38, 3], guard: [.36, 2.6], militia: [.3, 1.5], knight: [.42, 4.5], raider: [.36, 2.2], mage: [.24, 1], sniper: [.28, 1.4], ram: [.46, 4.2], cart: [.42, 3.5], bowman: [.24, 1], healer: [.24, 1], dragon: [.5, 6], wolf: [.26, 1.2], santa: [.54, 6.5],
   "c-warrior": [.38, 3.2], "c-mage": [.26, 1.1], "c-archer": [.26, 1.1], "c-shaman": [.28, 1.3], "c-rogue": [.26, 1.1] };
 const bodyOf = e => BODY[e.key] || [.3, 1.5];
 

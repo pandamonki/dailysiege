@@ -3,6 +3,12 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
+  { id: "1.53", size: "large", title: "Dragons, Muster Hall Ready System & Visual Upgrades", sub: "Tier 3 flying Dragons, restored Muster Hall with Ready & Sit-Out, always-open deployment waves, and sharper battle visuals.", items: [
+    ["Tier 3 Flying Dragon", "Recruit the new 1200g Dragon at Citadel tier: heavy armour, splashing magic flame breath to counter Knights, flies over walls and traps, and takes 2 unit slots."],
+    ["Muster Hall & Ready System", "The Muster Hall now shows all seats and players directly with Host Settings and Start buttons. Players can Ready Up or Sit Out individual wars while keeping all cross-war scores, and browse full hero skill trees during hero selection."],
+    ["Deployment, Economy & Betrayals", "Unlocked waves stay open in Deploy, Reserve sits at the top with 6 bench slots separate from Field (Captain in slot 1), older units and items refund 50%, alliance dowries are gone, and betrayals now let you choose a 15s–60s timing mark with a failed-plot warning."],
+    ["Banners, Hill Flag & Combat FX", "Alliance banners now match the pre-battle team colours with animal heads, capturing or holding the Hill plants your personal crest flag in the centre, Trapper's ultimate reliably deploys barricades and mines, and Piercing Shot, Arrow Volley, and Rain of Arrows have upgraded animations."],
+  ] },
   { id: "1.52", size: "large", title: "4-Tier Item Shop, Combat & Visual Polish", sub: "Restructured 4-tier shop with 15 new WC3-style items, free waves, smart wall pathing, and crisp battle effects.", items: [
     ["4-Tier Item Shop", "Reorganised all 46 items into dedicated Tier 1 to Tier 4 tabs sorted by price, adding 15 new items including Monkey King Bar, Broadsword, Quicksilver Gloves, Zeal Bracers, Chain Hauberk, Warblade, Cloak of Warding, Maelstrom, Stormcaller's Edge, Skullbasher, Titan's Heart, Mirror Shield, Aegis Cuirass, and Chrono Relic."],
     ["Combat Rules & Caps", "Capped combined dodge at 40% and damage reduction at 75%, set ranged damage block to 70%, scaled back Rogue Riposte, fixed Talent Tree tier 3 unlocks, and removed damage percentages from Army Tempers."],

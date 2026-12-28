@@ -1,7 +1,7 @@
 {
  "note": "Recorded by `npm run golden:update`. Do not edit by hand.",
  "detmath": "9b576720fe65b1b9",
- "code": "385903e5c9fe586e",
+ "code": "dbbf5f8d28a606b1",
  "cases": [
   {
    "name": "#0: 2 lords, day 1",
@@ -15,25 +15,25 @@
   },
   {
    "name": "#2: 4 lords, day 3",
-   "outcome": "0744d480063f6ea2"
+   "outcome": "3ca7f6ea8f0659ca"
   },
   {
    "name": "#3: 5 lords, day 4",
-   "outcome": "7f6f08250f3d8133"
+   "outcome": "32c546f94a063b49"
   },
   {
    "name": "#4: 6 lords, day 5",
-   "outcome": "c952c633cd010cfa"
+   "outcome": "bacce7127737a686"
   },
   {
    "name": "#5: 7 lords, day 6",
-   "outcome": "9eb8eb3786cb6618",
-   "fullOutcome": "9eb8eb3786cb6618",
-   "replay": "e39f1f1ff1b9fb8b"
+   "outcome": "f40fc6491174c1bf",
+   "fullOutcome": "f40fc6491174c1bf",
+   "replay": "4da79a54fd303c0e"
   },
   {
    "name": "#6: 8 lords, day 7",
-   "outcome": "cad71fedbf42f6f2"
+   "outcome": "5a2d07465ee64c0b"
   },
   {
    "name": "#7: 2 lords, day 2",
@@ -41,25 +41,25 @@
   },
   {
    "name": "#8: 3 lords, day 3",
-   "outcome": "35d0a934d625f5d8"
+   "outcome": "8b46a6ab80abfea1"
   },
   {
    "name": "#9: 4 lords, day 4",
-   "outcome": "c2256d5c8c6484aa"
+   "outcome": "bfad066a04407b2f"
   },
   {
    "name": "#10: 5 lords, day 5",
-   "outcome": "2735ac758accef05",
-   "fullOutcome": "2735ac758accef05",
-   "replay": "9373a78e0e7afe39"
+   "outcome": "05723e0a02e02abe",
+   "fullOutcome": "05723e0a02e02abe",
+   "replay": "04011356bf6b3600"
   },
   {
    "name": "#11: 6 lords, day 6",
-   "outcome": "a0adcb8c9cb23643"
+   "outcome": "6dcdd5a7159d6d6e"
   },
   {
    "name": "#12: 7 lords, day 7",
-   "outcome": "3c355825a2c87741"
+   "outcome": "24ab2ea112b43046"
   },
   {
    "name": "#13: 8 lords, day 1",
@@ -71,21 +71,21 @@
   },
   {
    "name": "#15: 3 lords, day 4",
-   "outcome": "95f3048ab30e9047",
-   "fullOutcome": "95f3048ab30e9047",
-   "replay": "a5e2a12205fe0e70"
+   "outcome": "429596d3d043b5e6",
+   "fullOutcome": "429596d3d043b5e6",
+   "replay": "489e207e30bdcd5b"
   },
   {
    "name": "#16: 4 lords, day 5",
-   "outcome": "f3800f7cb53695b5"
+   "outcome": "040ee05c720a03a9"
   },
   {
    "name": "#17: 5 lords, day 6",
-   "outcome": "206b02326b891754"
+   "outcome": "d4a44ab5aa62ee14"
   },
   {
    "name": "#18: 6 lords, day 7",
-   "outcome": "345731d4991c2184"
+   "outcome": "0f9b02fc6b31f0f7"
   },
   {
    "name": "#19: 7 lords, day 1",
@@ -99,19 +99,19 @@
   },
   {
    "name": "#21: 2 lords, day 4",
-   "outcome": "b4c3230b4008b395"
+   "outcome": "166ce554a3bcca5e"
   },
   {
    "name": "#22: 3 lords, day 5",
-   "outcome": "1763a63106de04f7"
+   "outcome": "0183fe163bb43b3d"
   },
   {
    "name": "#23: 4 lords, day 6",
-   "outcome": "63640aad3dba19eb"
+   "outcome": "ad74572d19d0eb6f"
   },
   {
    "name": "#24: 5 lords, day 7",
-   "outcome": "e81446f58f903b31"
+   "outcome": "7f47ca413d042d7d"
   },
   {
    "name": "#25: 6 lords, day 1",
@@ -125,21 +125,21 @@
   },
   {
    "name": "#27: 8 lords, day 3",
-   "outcome": "052b90aefc58d464"
+   "outcome": "4365b269d1ee4e32"
   },
   {
    "name": "#28: 2 lords, day 5",
-   "outcome": "5135febf9676bfd6"
+   "outcome": "2e40033de99eb8a3"
   },
   {
    "name": "#29: 3 lords, day 6",
-   "outcome": "9f4ed591d3f62af3"
+   "outcome": "04bf456af541411a"
   },
   {
    "name": "#30: 4 lords, day 7",
-   "outcome": "c530e635d865b042",
-   "fullOutcome": "c530e635d865b042",
-   "replay": "344da39968e23bf5"
+   "outcome": "efcb4422a3df7af5",
+   "fullOutcome": "efcb4422a3df7af5",
+   "replay": "d9d59dd73214887f"
   },
   {
    "name": "#31: 5 lords, day 1",
@@ -151,21 +151,21 @@
   },
   {
    "name": "#33: 7 lords, day 3",
-   "outcome": "8eea28e57bd79981"
+   "outcome": "735831624e7edcaf"
   },
   {
    "name": "#34: 8 lords, day 4",
-   "outcome": "1f5adae06cf70d8e"
+   "outcome": "5e51bc8a77560b31"
   },
   {
    "name": "#35: 2 lords, day 6",
-   "outcome": "10f96de05d825f6f",
-   "fullOutcome": "10f96de05d825f6f",
-   "replay": "74666095e7350cbc"
+   "outcome": "26fd22e61b017d16",
+   "fullOutcome": "26fd22e61b017d16",
+   "replay": "a45edd5f3cc15e83"
   },
   {
    "name": "#36: 3 lords, day 7",
-   "outcome": "f1a4ea1247125d43"
+   "outcome": "7e3ddcbf32ebe54d"
   },
   {
    "name": "#37: 4 lords, day 1",
@@ -177,21 +177,21 @@
   },
   {
    "name": "#39: 6 lords, day 3",
-   "outcome": "0c14439d3f944a32"
+   "outcome": "88e80d6c15d325e6"
   },
   {
    "name": "#40: 7 lords, day 4",
-   "outcome": "cc3742f1aed19944",
-   "fullOutcome": "cc3742f1aed19944",
-   "replay": "4565e6b7a266afd8"
+   "outcome": "7d24e5a64fec6202",
+   "fullOutcome": "7d24e5a64fec6202",
+   "replay": "2575a591e5da810c"
   },
   {
    "name": "#41: 8 lords, day 5",
-   "outcome": "78848079c700fcea"
+   "outcome": "752b60e7b0a83628"
   },
   {
    "name": "#42: 2 lords, day 7",
-   "outcome": "999a4adbf59358d6"
+   "outcome": "6d5f07f42482b12e"
   },
   {
    "name": "#43: 3 lords, day 1",
@@ -203,21 +203,21 @@
   },
   {
    "name": "#45: 5 lords, day 3",
-   "outcome": "9b6b5886b1eedad7",
-   "fullOutcome": "9b6b5886b1eedad7",
-   "replay": "e7dfe7a985de854a"
+   "outcome": "e4099a91648696f5",
+   "fullOutcome": "e4099a91648696f5",
+   "replay": "3c2face3c2d7bd22"
   },
   {
    "name": "#46: 6 lords, day 4",
-   "outcome": "d4b1ec97c3d3f720"
+   "outcome": "05613f4c4b8013f0"
   },
   {
    "name": "#47: 7 lords, day 5",
-   "outcome": "988133637c322b82"
+   "outcome": "f025fb91b5e19422"
   },
   {
    "name": "#48: 8 lords, day 6",
-   "outcome": "fa4984db484ae167"
+   "outcome": "3893d9233899fc49"
   },
   {
    "name": "#49: 2 lords, day 1",
@@ -231,25 +231,25 @@
   },
   {
    "name": "#51: 12 lords, day 3",
-   "outcome": "b06af32e700b891c"
+   "outcome": "4887fe27d5396df7"
   },
   {
    "name": "#52: 9 lords, day 4",
-   "outcome": "ec2d374934ce0c9b"
+   "outcome": "3714e35cafe5d8ee"
   },
   {
    "name": "#53: 10 lords, day 5",
-   "outcome": "a745deedbcf4f2b3"
+   "outcome": "850187f4b34df887"
   },
   {
    "name": "#54: 11 lords, day 6",
-   "outcome": "b7a840dc764caca6"
+   "outcome": "49e9ebc6f4fa31f8"
   },
   {
    "name": "#55: 12 lords, day 7",
-   "outcome": "b9bb06d7ba554883",
-   "fullOutcome": "b9bb06d7ba554883",
-   "replay": "3065acc8361f74e2"
+   "outcome": "3059b228c9d33c22",
+   "fullOutcome": "3059b228c9d33c22",
+   "replay": "4459570843ecc133"
   },
   {
    "name": "#56: 9 lords, day 2",
@@ -257,25 +257,25 @@
   },
   {
    "name": "#57: 10 lords, day 3",
-   "outcome": "038419d250b794d7"
+   "outcome": "541db30cd8915924"
   },
   {
    "name": "#58: 11 lords, day 4",
-   "outcome": "8bdd9a3b2da6836f"
+   "outcome": "89ec7c7224cb83da"
   },
   {
    "name": "#59: 12 lords, day 5",
-   "outcome": "6d366fa8c8e0753a"
+   "outcome": "937af3eaf4b6539b"
   },
   {
    "name": "#60: 9 lords, day 6",
-   "outcome": "391c7702b8542bf2",
-   "fullOutcome": "391c7702b8542bf2",
-   "replay": "083bf775b123c8cd"
+   "outcome": "206040e4bab57bc6",
+   "fullOutcome": "206040e4bab57bc6",
+   "replay": "5dee5cc46ced009e"
   },
   {
    "name": "#61: 10 lords, day 7",
-   "outcome": "507aa0c5eb3a446c"
+   "outcome": "fa63b90be2650212"
   },
   {
    "name": "#62: 8 lords, day 1",
@@ -283,25 +283,25 @@
   },
   {
    "name": "#63: 2 lords, day 3",
-   "outcome": "17a23653e82ca3ae"
+   "outcome": "0a4b5e7d772ac9fe"
   },
   {
    "name": "#64: 5 lords, day 4",
-   "outcome": "1982c14f15630746"
+   "outcome": "67060d89e888c0eb"
   },
   {
    "name": "#65: 8 lords, day 5",
-   "outcome": "82bc4557ea31d0f6",
-   "fullOutcome": "82bc4557ea31d0f6",
-   "replay": "72880325a8ce4d80"
+   "outcome": "74d11eada175db61",
+   "fullOutcome": "74d11eada175db61",
+   "replay": "10a9228636ed76fa"
   },
   {
    "name": "#66: 2 lords, day 6",
-   "outcome": "2ded553fadc4ab29"
+   "outcome": "cd9f2832c30555d7"
   },
   {
    "name": "#67: 5 lords, day 7",
-   "outcome": "bbace367851b9920"
+   "outcome": "657fad475dcaa46a"
   },
   {
    "name": "#68: 8 lords, day 1",
@@ -313,13 +313,13 @@
   },
   {
    "name": "#70: 5 lords, day 4",
-   "outcome": "e858403e6c47b889",
-   "fullOutcome": "e858403e6c47b889",
-   "replay": "fb2035806d9c5ac1"
+   "outcome": "cfecf34cb7920825",
+   "fullOutcome": "cfecf34cb7920825",
+   "replay": "c7102ab26746e547"
   },
   {
    "name": "#71: 8 lords, day 5",
-   "outcome": "ddd466e3156eef18"
+   "outcome": "d494a2d00f9a99cb"
   }
  ]
 }

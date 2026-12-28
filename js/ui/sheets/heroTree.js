@@ -124,6 +124,31 @@ function rivalHeroSheet(id) {
   return head(spriteURL("c-" + h.cls, r.color), `${esc(r.name)}'s ${c.name}`, `Level ${L} · After the last battle`) + `<div class="body">${heroTabs(tab, 0)}${tab === "stats" ? statsTab : `${stats}${tab === "items" ? items : abil}`}
     <div class="row"><button class="btn small" data-act="open" data-v="rival" data-k="${esc(r.id)}" aria-label="About ${esc(r.name)}">About rival</button></div></div>`;
 }
+// Read-only interactive skill tree preview for the hero picker in the lobby/registration/practice.
+function previewTreeHTML(cls, selBi, selI) {
+  const bi = selBi === 3 ? 3 : (selBi >= 0 && selBi < 3 ? selBi : 3);
+  const si = bi === 3 ? 0 : (selI >= 0 && selI < 6 ? selI : 0);
+  const pNode = (bIdx, nIdx) => {
+    const node = TREES[cls][bIdx].nodes[nIdx], side = nIdx === 2 || nIdx === 4, on = bi === bIdx && si === nIdx;
+    const cdv = (node.kind === "trigger" || nIdx === 5) && node.cd ? Math.round(node.cd * BAL.cd) : 0;
+    const cdc = cdv ? `<i class="cdt${nIdx === 5 ? " u" : ""}">${CLOCK_SVG}${cdv}s</i>` : "";
+    return `<button type="button" class="tn st-learned${nIdx === 0 ? " base" : ""}${side ? " side" : ""}${nIdx === 5 ? " ult" : ""}${on ? " sel" : ""}" data-pnode="${bIdx}.${nIdx}" aria-label="${esc(node.name)}"><span class="ti"><img alt="" src="${spellURL(node.ic, 96)}"><i class="rk">${TREE_MAX[nIdx]}</i>${cdc}</span><span class="tl">${esc(node.name)}</span></button>`;
+  };
+  const cols = [0, 1, 2].map(bIdx => {
+    const tr = TREES[cls][bIdx], N = n => pNode(bIdx, n);
+    return `<div class="tcol on"><div class="tch"><b>${esc(tr.name)}</b><span>${esc(tr.role)}</span></div><div class="tbody"><div class="trow">${N(5)}<span></span></div><div class="trow">${N(3)}${N(4)}</div><div class="trow">${N(1)}${N(2)}</div><div class="trow">${N(0)}<span></span></div></div></div>`;
+  }).join("");
+  const bn = BASE_NODE[cls], bCd = Math.round(bn.cd * BAL.cd);
+  const base = `<div class="trunk on"><span class="tbar"></span><button type="button" class="tn st-learned trunkn${bi === 3 ? " sel" : ""}" data-pnode="3.0" aria-label="${esc(bn.name)}"><span class="ti"><img alt="" src="${spellURL(bn.ic, 96)}"><i class="rk">${BASE_MAX}</i><i class="cdt">${CLOCK_SVG}${bCd}s</i></span><span class="tl">${esc(bn.name)}</span></button></div>`;
+  const node = treeNodeOf(cls, bi, si), max = treeMaxOf(bi, si);
+  const kind = bi === 3 ? "Base skill" : (si === 2 || si === 4) ? "Side talent" : si === 3 ? "Synergy" : { passive: "Passive", trigger: "Trigger", synergy: "Synergy", ultimate: ultBolt() + "Ultimate" }[node.kind] || "";
+  const r1 = nodeDesc(cls, bi, si, 1), rMax = max > 1 && node.v.length ? nodeDesc(cls, bi, si, max) : null;
+  const cd = (node.kind === "trigger" || (bi !== 3 && si === 5) || bi === 3) && node.cd ? `<div class="cdrow"><span class="cdt big${bi !== 3 && si === 5 ? " u" : ""}">${CLOCK_SVG}${Math.round(node.cd * BAL.cd)}s</span><span class="muted">recharge</span></div>` : "";
+  return `<div class="htree-box"><div class="htree-hd"><b>${esc(CLASSES[cls].name)} Skill Trees</b><small>Tap any skill to inspect</small></div>
+    <div class="tcols trunked tr-on">${cols}</div>${base}
+    <div class="det tdet"><img class="tdico" alt="" src="${spellURL(node.ic, 96)}"><h3><span>${esc(node.name)}</span><em>${kind} · max ${max}</em></h3>
+      <p>${esc(max > 1 ? `Rank 1: ${r1}` : r1)}</p>${rMax ? `<p class="muted">Rank ${max}: ${esc(rMax)}</p>` : ""}${cd}</div></div>`;
+}
 const champNowV3 = () => { const b = champBase(S.cls, balV5Now()), L = level(); return { hp: Math.round(b.hp * hpLvV3(L, lvlV2Now())), atk: Math.round(b.atk * atkLvV3(L, lvlV2Now())) }; };
 // the ultimate a v3 hero has learned, for the orders screen and the top bar
 function treeUlt() {

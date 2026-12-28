@@ -55,13 +55,15 @@ function heroItemsHTML(slots) {
 function castleSheet() {
   const tab = sheet.lobby ? "banner" : (sheet.tab || "recruit"), full = supplyFull(), ct = ctNow();
   let body = "";
-  if (tab === "recruit") { const pk = sheet.pick || "footman", pu = UNITS[pk], need = UNIT_TIER[pk], lk = ct < need;
-    const next = firstWavePlace(), nextWave = next && Number(next.split(":")[1]) + 1;
+  if (tab === "recruit") { const pk = sheet.pick || "footman", pu = UNITS[pk], need = UNIT_TIER[pk], lk = ct < need, sl = unitSlots(pk);
+    const full = supplyFull(pk), next = firstWavePlace(sl), nextWave = next && Number(next.split(":")[1]) + 1;
+    const toWave = fieldCount() + sl > FIELD_MAX && !!nextWave;
+    const toRes = fieldCount() + sl > FIELD_MAX && !nextWave && reserveCount() + sl <= RESERVE_MAX;
     const redirect = full && waveUnlockCost() != null;
-    const status = lk ? `Needs a ${tierName(need)}` : full ? "Field and waves full"
-      : fieldCount() === FIELD_MAX && nextWave ? `Into Wave ${nextWave}` : pu.name;
+    const status = lk ? `Needs a ${tierName(need)}` : full ? "Field, waves & reserve full"
+      : toWave ? `Into Wave ${nextWave}` : toRes ? "Into Reserve" : pu.name;
     const buy = redirect ? waveOffer(true) : castleOffer("buy", "Recruit", `data-v="${pk}" ${dis(armyLocked() || lk || full || avail() < pu.cost)}`, `${status} · <b>${pu.cost}g</b>`);
-    body = `<p class="muted">Field <b>${fieldCount()}/${S.slots}</b> · ${S.owned.filter(u => placedAt(u.id)).length} placed · Waves <b>${garrisonCount()}/${garrisonCap()}</b></p>
+    body = `<p class="muted">Field <b>${fieldCount()}/${FIELD_MAX}</b> · Reserve <b>${reserveCount()}/${RESERVE_MAX}</b> · Waves <b>${garrisonCount()}/${garrisonCap()}</b></p>
     <div class="ugrid shopg">${Object.entries(UNITS).filter(([, u]) => !u.merc && !u.tower).map(([k, u]) => tile("upick", k, pk === k, spriteURL(k), u.name, { price: u.cost, lk: ct < UNIT_TIER[k] })).join("")}</div>
     ${udet(pu.name, redirect ? pu.cost : null, `<p>${pu.note}</p><p>${IC.hp(pu.hp)} ${unitPower(pk, pu.atk)}</p>${typeInfo(UNIT_TYPES[pk], "u-" + pk)}${redirect && lk ? `<p class="muted">Needs a ${tierName(need)}.</p>` : ""}`)}
     ${abar(buy)}`; }

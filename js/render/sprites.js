@@ -27,6 +27,7 @@ const SPECS = {
   sniper:      { a: "#7a5a32", b: YOU_COLOR, hc: "#8a4a22", head: "dwarf", weapon: "rifle" },
   guard:       { a: "#5d6672", b: "#e2b33c", sh: "#e2b33c", head: "greathelm", weapon: "swordshield" },
   militia:     { a: "#8a7d66", b: YOU_COLOR, sh: YOU_COLOR, hc: "#6b5a40", head: "cap", weapon: "swordshield" },
+  dragon:      { dragon: 1, a: "#8c2420", b: YOU_COLOR, f: "#ff9a2a" },
   santa:       { santa: 1, a: "#d62828", b: "#f4f2ec" },
 };
 const SW = 16, SH = 20, OX = 1, OY = 3;
@@ -38,7 +39,20 @@ function buildSprite(sp, pose = "") {
   const R = (x0, y0, x1, y1, k) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) P(x, y, k); };
   const wf = pose[0] === "w" ? +pose[1] : -1, ap = pose[0] === "a" ? +pose[1] : 0; // walk frame 0-3, attack pose 1 = wind-up, 2 = strike
   const contact = wf === 0 || wf === 2, odd = wf === 1 || wf === 3;
-  if (sp.tower) { // a guard tower: a stone keep with battlements, an arrow slit and a banner in the owner's colour
+  if (sp.dragon) { // Tier 3 winged dragon: spread wings (flapping on walk), horned head, glowing fire maw, scaled body & tail
+    const flap = odd ? -2 : contact ? 1 : 0;
+    // wings in team colour with dark crimson membranes
+    R(0, 3 + flap, 3, 7 + flap, "b"); R(1, 2 + flap, 4, 5 + flap, "a"); P(0, 2 + flap, "g");
+    R(10, 3 + flap, 13, 7 + flap, "b"); R(9, 2 + flap, 12, 5 + flap, "a"); P(13, 2 + flap, "g");
+    // body & armoured belly
+    R(5, 6, 8, 12, "a"); R(6, 7, 7, 11, "b"); R(6, 8, 7, 10, "g");
+    // neck & horned head
+    R(5, 2, 8, 5, "a"); P(5, 1, "g"); P(8, 1, "g"); P(6, 3, "f"); P(8, 3, "f");
+    if (ap) { R(9, 3, 12, 5, "f"); P(12, 4, "#fff4b8"); } // flame breath wind-up/strike
+    // claws & tail
+    R(5, 13, 6, 14, "bt"); R(7, 13, 8, 14, "bt");
+    R(3, 12, 5, 13, "a"); R(1, 13, 3, 14, "a"); P(1, 12, "g");
+  } else if (sp.tower) { // a guard tower: a stone keep with battlements, an arrow slit and a banner in the owner's colour
     R(3, 6, 12, 15, "a"); R(2, 4, 13, 5, "a"); P(2, 3, "a"); P(5, 3, "a"); P(10, 3, "a"); P(13, 3, "a"); R(3, 4, 4, 4, "bt"); R(11, 4, 12, 4, "bt");
     R(3, 9, 12, 9, "bt"); R(6, 7, 9, 7, "b"); R(7, 11, 8, 13, "bt"); P(7, 6, "m"); P(8, 6, "m");
     if (sp.tv === "2" || sp.tv === "A") { R(7, 0, 7, 3, "l"); R(8, 0, 10, 1, "b"); if (sp.tv === "A") { R(2, 6, 2, 15, "bt"); R(13, 6, 13, 15, "bt"); } }

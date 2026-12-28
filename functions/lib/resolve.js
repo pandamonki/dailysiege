@@ -101,7 +101,8 @@ async function lockRoster(gameRef, cfg, { now = Date.now() } = {}) {
   const hasRoster = !!(cfg.roster && (cfg.roster.war || 1) === war && cfg.roster.week === week);
   if (hasRoster && cfg.roster.heroes) return cfg;
   const pubs = await gameRef.collection("players").get();
-  const active = pubs.docs.filter(d => !d.get("left") && !d.get("pending"));
+  const active = pubs.docs.filter(d => !d.get("left") && !d.get("pending") && Number(d.get("sitOutWar")) !== war);
+  if (!hasRoster && active.some(d => !d.get("bot") && Number(d.get("readyWar")) !== war)) return cfg; // wait until all seated human lords are ready
   const uids = active.map(d => d.id).sort();
   const roster = hasRoster ? Object.assign({}, cfg.roster, { heroes: true }) : { war, week, uids, at: now, heroes: true };
   const classes = g().get("CLASSES");

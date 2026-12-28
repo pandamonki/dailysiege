@@ -451,7 +451,7 @@ test("regression #11 (v1.41.1 & v1.42.6): same-day 100% refunds vs older partial
     return { sameUnit, oldUnit, knightCost: UNITS.knight.cost, sameWall, oldWall, wallCost: WALL_COST };
   })()`);
   assert.equal(out.sameUnit, out.knightCost, "same-day unit refunds 100%");
-  assert.equal(out.oldUnit, Math.floor(out.knightCost * 0.25), "older unit sells for 25%");
+  assert.equal(out.oldUnit, Math.floor(out.knightCost * 0.5), "older unit sells for 50%");
   assert.equal(out.sameWall, out.wallCost, "same-day wall refunds 100%");
   assert.equal(out.oldWall, Math.floor(out.wallCost / 2), "older wall sells for 50%");
 });
@@ -2395,4 +2395,208 @@ test("Phase 1 safeguards: Captain 50% universal item scaling (incl. auras & Home
   assert.equal(simOut.capRapierAtk, 0, "Negative: Captain injected with Rapier must gain 0 flat attack");
   assert.equal(simOut.rapierTransfers, 0, "Negative: Captain injected with Rapier must never create a Rapier transfer");
   assert.equal(simOut.transfersLen, 0, "Negative: resolveAlliances must never produce dowry transfers");
+});
+
+test("v1.53 updates: reserve head count, side-talent prereqs, Tier 3 flying 2-slot Dragon, betrayal timing & failed-betrayal branding, and Trapper ult", () => {
+  const h = loadClientHarness([]);
+  const cli = h.run(`(() => {
+    // 1. Reserve does not count toward FIELD_MAX (6) and has its own RESERVE_MAX (6)
+    S = { owned: [], place: {}, garrison: [], castle: 1, unitUp: {}, uorders: {} };
+    ensureGarrison();
+    zoneSet = new Set(["0,0", "0,1", "0,2", "0,3", "0,4", "0,5"]);
+    CASTLE = [0, 0]; N = 16; CENTRE = 7.5;
+    for (let i = 0; i < 6; i++) { S.owned.push({ id: "f" + i, type: "footman" }); S.place["0," + i] = "f" + i; }
+    for (let i = 0; i < 6; i++) S.owned.push({ id: "r" + i, type: "bowman" });
+    const fCount = fieldCount(), rCount = reserveCount(), okIssue = formationIssue();
+    S.owned.push({ id: "r6", type: "bowman" });
+    const overResIssue = formationIssue();
+
+    // 2. Side-talent prerequisite gating: t2b requires t2 >= 1, t3b requires t3 >= 1
+    TREE_NAME_CLS = "warrior";
+    const tr = emptyTree(); tr.base = 1; tr.b1[0] = 2; // 2 pts in t1, 0 in t2
+    const t2bBeforeT2 = treeCanLearn(tr, "b1", 2, 10);
+    tr.b1[1] = 1;
+    const t2bAfterT2 = treeCanLearn(tr, "b1", 2, 10);
+    tr.b1[0] = 4; tr.b1[1] = 2; // 6 pts in branch, 2 in tier 2, 0 in t3
+    const t3bBeforeT3 = treeCanLearn(tr, "b1", 4, 15);
+    tr.b1[3] = 1;
+    const t3bAfterT3 = treeCanLearn(tr, "b1", 4, 15);
+
+    // 3. Tier 3 Dragon config & 2-slot limitFormation
+    const lim = limitFormation([
+      { kind: "unit", id: "d1", type: "dragon" },
+      { kind: "unit", id: "d2", type: "dragon" },
+      { kind: "unit", id: "d3", type: "dragon" },
+      { kind: "unit", id: "d4", type: "dragon" },
+    ], null);
+    return {
+      fCount, rCount, okIssue, overResIssue,
+      t2bBeforeT2, t2bAfterT2, t3bBeforeT3, t3bAfterT3,
+      dragonCost: UNITS.dragon.cost, dragonSlots: UNITS.dragon.slots, dragonFlying: !!UNITS.dragon.flying,
+      dragonTypes: UNIT_TYPES.dragon, dragonTier: UNIT_TIER.dragon,
+      dragonsAccepted: lim.pieces.length,
+    };
+  })()`);
+  assert.equal(cli.fCount, 6, "fieldCount counts only placed units");
+  assert.equal(cli.rCount, 6, "reserveCount tracks bench units separately");
+  assert.equal(cli.okIssue, null, "6 field + 6 reserve is valid");
+  assert.ok(cli.overResIssue, "7 reserve units exceeds RESERVE_MAX (6)");
+  assert.equal(cli.t2bBeforeT2, false, "t2b locked until t2 has at least 1 point");
+  assert.equal(cli.t2bAfterT2, true, "t2b unlocks once t2 has 1 point");
+  assert.equal(cli.t3bBeforeT3, false, "t3b locked until t3 has at least 1 point");
+  assert.equal(cli.t3bAfterT3, true, "t3b unlocks once t3 has 1 point");
+  assert.equal(cli.dragonCost, 1200, "Dragon costs 1200g");
+  assert.equal(cli.dragonSlots, 2, "Dragon takes 2 unit slots");
+  assert.equal(cli.dragonFlying, true, "Dragon is a flying unit");
+  assert.equal(cli.dragonTypes.join(","), "magic,heavy", "Dragon has magic attack and heavy armour");
+  assert.equal(cli.dragonTier, 3, "Dragon is Tier 3");
+  assert.equal(cli.dragonsAccepted, 3, "limitFormation accepts at most 3 Dragons (6 slots)");
+
+  // 4. Sim verification: unexecuted late betrayal brands traitor & expels without treachery points, and Trapper ult spawns walls+traps
+  const sim = loadSim();
+  const simOut = sim.run(`(() => {
+    const N = 16;
+    const basePlan = (pid, cls, tile, extra = {}) => ({
+      pid, name: pid, color: "#4a7", cls, level: 12, castleTier: 3, castle: tile,
+      pieces: [{ kind: "champ", r: tile[0], c: tile[1] }],
+      waves: [], items: [], gear: {}, defences: {}, unitUp: {}, ranks: {}, picks: {}, triggers: {}, prio: PRIORITIES.slice(),
+      tree: emptyTree(), lists: { hostile: [], neutral: [] }, strategy: { mode: "list", heading: "castle" },
+      ordV2: true, zv: true, balV5: true, placeV2: true, ...extra,
+    });
+    // Failed betrayal: p1 sets 60s betrayal on ally p2, while p3 crushes p1+p2 quickly or p1 dies before 60s
+    const p1 = basePlan("p1", "warrior", [2, 2], { pbetray: { p2: "base" }, pbetrayAt: 60, pieces: [{ kind: "champ", r: 2, c: 3 }] });
+    const p2 = basePlan("p2", "warrior", [2, 13], { pieces: [{ kind: "champ", r: 2, c: 12 }] });
+    const p3 = basePlan("p3", "warrior", [13, 8], {
+      level: 25,
+      pieces: [
+        { kind: "champ", r: 12, c: 8 },
+        { kind: "unit", id: "dr1", type: "dragon", r: 12, c: 7 },
+        { kind: "unit", id: "dr2", type: "dragon", r: 12, c: 9 },
+        { kind: "unit", id: "rm1", type: "ram", r: 11, c: 8 },
+      ],
+    });
+    const plans = [p1, p2, p3];
+    resolveAlliances(plans, { persist: ["p1|p2"], blocMax: 3 });
+    const res = runBattle(plans, 4242, { fast: true, dayNo: 5 });
+    const failedBet = (res.hl || []).find(h => h.kind === "betray" && h.pid === "p1" && h.failed);
+    const p1Res = res.results.find(r => r.pid === "p1");
+
+    // Trapper ultimate spawns barricades & mines
+    const tTree = emptyTree(); tTree.base = 1; tTree.b2 = [4, 4, 0, 2, 0, 1];
+    const tp1 = basePlan("a", "archer", [4, 4], {
+      tree: tTree, ultArm: true,
+      pieces: [
+        { kind: "champ", r: 5, c: 5 },
+        { kind: "unit", id: "a1", type: "footman", r: 5, c: 6 },
+        { kind: "unit", id: "a2", type: "footman", r: 6, c: 6 },
+      ],
+    });
+    const tp2 = basePlan("b", "warrior", [4, 11], {
+      pieces: [
+        { kind: "champ", r: 5, c: 10 },
+        { kind: "unit", id: "u1", type: "footman", r: 5, c: 9 },
+        { kind: "unit", id: "u2", type: "footman", r: 6, c: 9 },
+      ],
+    });
+    resolveAlliances([tp1, tp2], {});
+    const tres = runBattle([tp1, tp2], 7777, { fast: true, dayNo: 5, heroV3: true });
+    return {
+      failedBet: !!failedBet,
+      expelledFromEnd: !(res.pairsEnd || []).includes("p1|p2"),
+      noTreacheryPts: !(p1Res && p1Res.pts && p1Res.pts.treachery),
+      trapperWalls: (tres.wallMeta || []).filter(w => w.pid === "a").length,
+      trapperTraps: (tres.traps || []).filter(tr => tr.pid === "a" && tr.ult).length,
+    };
+  })()`);
+  assert.equal(simOut.failedBet, true, "unexecuted betrayal emits failed betray highlight to notify target & brand traitor");
+  assert.equal(simOut.expelledFromEnd, true, "unexecuted betrayal expels traitor from alliance");
+  assert.equal(simOut.noTreacheryPts, true, "unexecuted betrayal awards 0 treachery points");
+  assert.ok(simOut.trapperWalls >= 1, `Trapper ultimate must reliably place barricade walls (got ${simOut.trapperWalls})`);
+  assert.ok(simOut.trapperTraps >= 3, `Trapper ultimate must place 3 mines (got ${simOut.trapperTraps})`);
+});
+
+test("v1.53 negative & edge regressions: 2-slot Dragon overflow/swap guards, flying trap immunity, side-talent prereq blocks, failed-betrayal 0 spoils, and lobby Ready/Sit-out gate", () => {
+  const h = loadClientHarness(["js/net/lobby.js"]);
+  const neg = h.run(`(() => {
+    // 1. Multi-slot negative guards: 5/6 field cannot accept 2-slot Dragon; 2/3 wave cannot accept Dragon; 6/6 field cannot swap 1-slot Footman for 2-slot Dragon
+    S = { owned: [], place: {}, garrison: [], castle: 2, unitUp: {}, uorders: {}, locked: false };
+    zoneSet = new Set(["0,0", "0,1", "0,2", "0,3", "0,4", "0,5"]);
+    CASTLE = [0, 0]; N = 16; CENTRE = 7.5;
+    ensureGarrison();
+    for (let i = 0; i < 5; i++) { S.owned.push({ id: "f" + i, type: "footman" }); S.place["0," + i] = "f" + i; }
+    S.owned.push({ id: "dr", type: "dragon" }); // in reserve
+    const fieldOver = moveSoldier("dr", "dep");
+    // Put 2 units in Wave 1 -> 2/3 used -> Dragon cannot fit
+    S.owned.push({ id: "w1", type: "bowman" }, { id: "w2", type: "bowman" });
+    S.garrison[0].slots[0] = "w1"; S.garrison[0].slots[1] = "w2";
+    const waveOver = moveSoldier("dr", "w:0:2");
+    // Fill 6th field slot -> swapping 1-slot Footman with 2-slot Dragon must fail (would become 7/6)
+    S.owned.push({ id: "f5", type: "footman" }); S.place["0,5"] = "f5";
+    const swapOver = moveSoldier("dr", "swap:f5");
+    // Reserve cap negative: fill reserve to 6 slots (Dragon 2 + 4 bowmen = 6), moving f5 to reserve must fail
+    for (let i = 0; i < 4; i++) S.owned.push({ id: "rb" + i, type: "bowman" });
+    const resOver = moveSoldier("f5", "res");
+
+    // 2. Side-talent negative: even with 2 pts in tier 2 via t2b or 6 pts in branch, t3b is blocked if t3 === 0
+    TREE_NAME_CLS = "archer";
+    const tr = emptyTree(); tr.base = 1; tr.b1 = [4, 2, 0, 0, 0, 0]; // 6 pts in branch, 2 in t2, 0 in t3
+    const t3bBlocked = treeCanLearn(tr, "b1", 4, 20);
+    // And t2b blocked when t1=4, t2=0
+    const tr2 = emptyTree(); tr2.base = 1; tr2.b1 = [4, 0, 0, 0, 0, 0];
+    const t2bBlocked = treeCanLearn(tr2, "b1", 2, 20);
+
+    // 3. Lobby Ready / Sit-Out gating: sitting-out player excluded from roster; unready human blocks allReady
+    LIVE.config = { war: 2, lobby: true, maxPlayers: 6 };
+    LIVE.uid = "p1";
+    LIVE.players = {
+      p1: { nick: "Host", real: "H", joinedAt: 1, readyWar: 2 },
+      p2: { nick: "Bob", real: "B", joinedAt: 2, readyWar: 0 },
+      p3: { nick: "Sitter", real: "S", joinedAt: 3, sitOutWar: 2 },
+      bot_1: { nick: "Bot", real: "Bot", bot: true, joinedAt: 4 },
+    };
+    const seatsUnready = warSeats();
+    LIVE.players.p2.readyWar = 2;
+    const seatsReady = warSeats();
+
+    return {
+      fieldOver: !!fieldOver, waveOver: !!waveOver, swapOver: !!swapOver, resOver: !!resOver,
+      t3bBlocked, t2bBlocked,
+      unreadyAllReady: seatsUnready.allReady,
+      unreadyRosterCount: seatsUnready.roster.length,
+      sittingOutCount: seatsUnready.sittingOut.length,
+      readyAllReady: seatsReady.allReady,
+    };
+  })()`);
+  assert.equal(neg.fieldOver, true, "Negative: 2-slot Dragon rejected when Field has 5/6 used");
+  assert.equal(neg.waveOver, true, "Negative: 2-slot Dragon rejected when Wave has 2/3 used");
+  assert.equal(neg.swapOver, true, "Negative: swapping 1-slot unit with 2-slot Dragon rejected at 6/6 Field");
+  assert.equal(neg.resOver, true, "Negative: moving unit to Reserve rejected at 6/6 Reserve");
+  assert.equal(neg.t3bBlocked, false, "Negative: t3b blocked when t3 has 0 points");
+  assert.equal(neg.t2bBlocked, false, "Negative: t2b blocked when t2 has 0 points");
+  assert.equal(neg.unreadyAllReady, false, "Negative: lobby not ready while a seated human has readyWar !== war");
+  assert.equal(neg.unreadyRosterCount, 3, "Sitting-out human is excluded from active lobby roster");
+  assert.equal(neg.sittingOutCount, 1, "Sitting-out human tracked in sittingOut list");
+  assert.equal(neg.readyAllReady, true, "Lobby ready once all active humans mark Ready (bots auto-ready, sitter excluded)");
+
+  // 4. Sim negative: flying Dragon does not trigger enemy ground Spike/Bomb traps
+  const sim = loadSim();
+  const flyOut = sim.run(`(() => {
+    const mk = (pid, tile, pieces) => ({
+      pid, name: pid, color: "#48c", cls: "warrior", level: 12, castleTier: 3, castle: tile,
+      pieces, waves: [], items: [], gear: {}, defences: {}, unitUp: {}, ranks: {}, picks: {}, triggers: {},
+      prio: PRIORITIES.slice(), tree: emptyTree(), lists: { hostile: [], neutral: [] },
+      strategy: { mode: "list", heading: "castle" }, ordV2: true, zv: true, balV5: true, placeV2: true, trapV2: true,
+    });
+    const a = mk("a", [4, 4], [{ kind: "champ", r: 4, c: 2 }, { kind: "unit", id: "d1", type: "dragon", r: 4, c: 6 }]);
+    const b = mk("b", [4, 11], [
+      { kind: "champ", r: 4, c: 12 },
+      { kind: "trap", type: "spike", r: 4, c: 7 },
+      { kind: "trap", type: "bomb", r: 4, c: 8 },
+    ]);
+    resolveAlliances([a, b], {});
+    const res = runBattle([a, b], 5151, { fast: true, dayNo: 5, heroV3: true });
+    const dragonDiedToTrap = (res.traps || []).some(tr => tr.pid === "b" && tr.used && tr.usedT < 3);
+    return { dragonDiedToTrap };
+  })()`);
+  assert.equal(flyOut.dragonDiedToTrap, false, "Negative: flying Dragon does not trigger ground traps as it flies over them");
 });

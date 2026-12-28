@@ -54,6 +54,24 @@ const A = {
   },
   lobbysave: () => saveWarSetup(),
   lobbybegin: () => saveWarSetup(true),
+  lobbyready: async () => {
+    if (!inLobby() || !LIVE.players[LIVE.uid] || DS_BUSY()) return;
+    const w = curWarNo(), me = LIVE.players[LIVE.uid];
+    const nextReady = Number(me.readyWar) === w ? 0 : w;
+    me.readyWar = nextReady; me.sitOutWar = 0;
+    renderLobby();
+    if (window.DS && DS.setLobbyReady) await DS.setLobbyReady(nextReady, 0);
+    else queueSave(true);
+  },
+  lobbysitout: async () => {
+    if (!inLobby() || !LIVE.players[LIVE.uid] || DS_BUSY()) return;
+    const w = curWarNo(), me = LIVE.players[LIVE.uid];
+    const nextSit = Number(me.sitOutWar) === w ? 0 : w;
+    me.sitOutWar = nextSit; me.readyWar = 0;
+    renderLobby();
+    if (window.DS && DS.setLobbyReady) await DS.setLobbyReady(0, nextSit);
+    else queueSave(true);
+  },
   expandwar: () => warReview("expand"),
   claimbot: async () => {
     if (!window.DS || !DS.claimBotSeat) return;
@@ -158,7 +176,6 @@ const A = {
     if (!S || S.locked || !hasPlanChanges()) return;
     const problem = isLive() && resetPlanProblem();
     if (problem) { sheet = null; return toast(problem); }
-    if (liveReserved() && S.daySnap.gold < reserved(S.daySnap)) return toast("Reset would leave too little gold for your alliance dowry.");
     restorePlan(S.daySnap);
     sanitizePlace(); ensureDip();
     sel = null; psel = null; WALL_BUILD = null; PLACE_Q = []; sheet = null;
@@ -182,16 +199,21 @@ const A = {
   rank: (_, k) => { if (canRank(k)) S.ranks[k] = (S.ranks[k] || 0) + 1; },
   choose: (v, k) => { S.picks[k] = v; },
   buy: k => {
-    if (armyLocked() || !UNIT_UP_KEYS.includes(k) || supplyFull() || formationIssue()) return;
-    const u = UNITS[k], inWave = fieldCount() >= FIELD_MAX, dest = inWave && firstWavePlace();
-    if (avail() < u.cost || ctNow() < UNIT_TIER[k] || (inWave && !dest)) return;
+    if (armyLocked() || !UNIT_UP_KEYS.includes(k) || supplyFull(k) || formationIssue()) return;
+    const u = UNITS[k], sl = unitSlots(k);
+    const fitsField = fieldCount() + sl <= FIELD_MAX;
+    const dest = !fitsField ? firstWavePlace(sl) : null;
+    const toRes = !fitsField && !dest && reserveCount() + sl <= RESERVE_MAX;
+    if (avail() < u.cost || ctNow() < UNIT_TIER[k] || (!fitsField && !dest && !toRes)) return;
     let id;
     do { id = "u" + idc++; } while (findUnit(id));
     S.owned.push({ id, type: k, hp: 1, boughtDay: planDayTag() });
-    if (inWave) {
+    if (dest) {
       const err = moveSoldier(id, dest);
       if (err) { S.owned.pop(); return toast(err); }
       sel = null; toast(`${u.name} recruited into Wave ${Number(dest.split(":")[1]) + 1}.`);
+    } else if (toRes) {
+      sel = null; toast(`${u.name} recruited into Reserve.`);
     } else { sel = id; sheet = null; toast(`${u.name} recruited. Tap a glowing tile.`); }
     S.gold -= u.cost;
   },
@@ -353,7 +375,8 @@ const A = {
     }
     toast(action === "acceptBacking" ? "Support agreed. Your orders are unchanged." : "Agreement withdrawn.");
   },
-  pbetrayopen: () => { ensureDip(); S.pactAsk = null; const ids = carriedPartners(); if (!ids.length) return; ids.forEach((id, i) => { S.pactAct[id] = i === 0 ? "betray" : "keep"; if (i === 0) S.pactMode[id] = S.pactMode[id] || "base"; else delete S.pactMode[id]; }); S.tgtOk = true; syncBetrayTargets(); },
+  pbetrayopen: () => { ensureDip(); S.pactAsk = null; const ids = carriedPartners(); if (!ids.length) return; S.pactTime = normBetrayTime(S.pactTime); ids.forEach((id, i) => { S.pactAct[id] = i === 0 ? "betray" : "keep"; if (i === 0) S.pactMode[id] = S.pactMode[id] || "base"; else delete S.pactMode[id]; }); S.tgtOk = true; syncBetrayTargets(); },
+  ptime: v => { ensureDip(); S.pactTime = normBetrayTime(v); },
   pbetraycancel: () => { ensureDip(); S.pactAsk = null; carriedPartners().forEach(id => { S.pactAct[id] = "keep"; delete S.pactMode[id]; delete S.pactTaunt[id]; }); syncBetrayTargets(); },
   pbtgt: v => { ensureDip(); S.pactAsk = null; const ids = carriedPartners(); if (!ids.length) return;
     const prevTaunt = ids.map(id => (S.pactTaunt || {})[id]).find(Boolean) || "";
@@ -390,7 +413,7 @@ const A = {
   heropick: () => { showHeroPick(null); },
   dippropose: async (_, k) => { ensureDip(); const r = RIVALS.find(x => x.id === k); if (!r) return;
     if (isLive() && window.DS && DS.diplomacy) {
-      const res = await DS.diplomacy({ action: "propose", targetUid: k, gold: 0 });
+      const res = await DS.diplomacy({ action: "propose", targetUid: k });
       if (!res) return;
       if (res.status === "accepted") { (res.members || []).forEach(id => { S.lists.hostile = S.lists.hostile.filter(x => x !== id); }); toast(`Alliance formed with ${r.name} for tonight's battle!`); }
       else if (res.status === "declined") toast(`${r.name} declined your alliance proposal.`);

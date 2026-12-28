@@ -29,7 +29,8 @@ function wRoster(W, week) {
   if (lk && wOrdered(W, week)) {
     return lk.filter(uid => W.players[uid] && !W.players[uid].left).slice(0, wCap(W, week)).map(uid => ({ uid, ...W.players[uid] }));
   }
-  const r = Object.entries(W.players).filter(([uid, p]) => lk ? lk.includes(uid) && !p.left : p.fromWeek && p.fromWeek <= week && !p.left && !p.pending)
+  const war = (W.config && W.config.war) || 1;
+  const r = Object.entries(W.players).filter(([uid, p]) => lk ? lk.includes(uid) && !p.left : p.fromWeek && p.fromWeek <= week && !p.left && !p.pending && Number(p.sitOutWar) !== war)
     .sort((a, b) => (!!a[1].bot - !!b[1].bot) || (a[1].joinedAt - b[1].joinedAt) || (a[0] < b[0] ? -1 : 1)).slice(0, wCap(W, week)).map(([uid, p]) => ({ uid, ...p }));
   if (String(week) >= SEAT_SHUFFLE_FROM) r.sort((a, b) => seatDraw(week, a.uid) - seatDraw(week, b.uid) || (a.uid < b.uid ? -1 : 1));
   return r;
