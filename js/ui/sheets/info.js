@@ -135,6 +135,16 @@ function lordTagsHTML(pid, opts) {
     + (b.bronson ? `<span class="lordtag bronson" title="Bottom of this week's standings">BRONSON</span>` : "")
     + (b.traitor ? `<span class="lordtag traitor" title="Branded a traitor for the rest of this war">TRAITOR</span>` : "");
 }
+function pointsGuideHTML() {
+  return `<details class="tgtfold"><summary>How points work</summary><ul class="pacts">
+    <li><b>Last 3 castles standing:</b> 3 / 2 / 1 pts on Days 1–6 (4th+ score 0) · <b>5 / 3 / 2</b> on Day 7 Finale.</li>
+    <li><b>King of the Hill:</b> +${HILL_PTS} pts (+${HILL_PTS_FINALE} on Day 7) for ${HILL_CAPTURE_SECS}s cumulative uncontested capture.</li>
+    <li><b>Castles razed:</b> +${CASTLE_SCORE_PTS} pt per enemy castle destroyed (max ${CASTLE_SCORE_CAP}).</li>
+    <li><b>Kingslayer (Days 5–7):</b> +${KINGSLAYER_PTS} pts for destroying the 1st-place leader's castle.</li>
+    <li><b>Daily contracts:</b> 0 / +1 / +2 pts (+80g / +120g / +160g; +1 pt on Day of Glory).</li>
+    <li><b>Betrayal:</b> +1 pt + 1 per prior day allied per knocked-out ally (max ${TREACHERY_CAP}).</li>
+  </ul></details>`;
+}
 function boardSheet() {
   const rows = rankedRows(boardRows(DAY)), n = rows.length, low = Math.max(1, Math.round(n * .3));
   const anyPts = rows.some(r => r.pts > 0), bty = bountyMap();
@@ -142,7 +152,8 @@ function boardSheet() {
   return head(null, "Leaderboard", `${isLive() ? "Week standings" : "Practice standings"} · day ${DAY} of 7`) + `<div class="body bdbody">
     <div class="bdhead"><span></span><span></span><span>Lord</span><span>Lv</span><span>Pts</span></div>
     ${rows.map((r, i) => `<div class="bd2${r.me ? " me" : ""}"><span class="ord">${i + 1}</span><img class="bmini" alt="" src="${bannerURL(r.banner, r.color, 48, 64)}"><span class="bdn"><b>${esc(r.name)}${lordTagsHTML(r.id, { bronson: bron })}</b>${r.cls ? `<small>${CLASSES[r.cls].name}</small>` : ""}${bty[r.id] ? `<i class="tag bty" title="Keep bounty (1/3rd for their hero)">♛ ${bty[r.id]}g</i>` : ""}${anyPts && i >= n - low && n > 3 ? `<i class="tag cat" title="Earns catch-up gold">◈</i>` : ""}</span><span class="lv">${r.lvl}</span><span class="pts">${r.pts}${r.last != null ? `<small>+${r.last}</small>` : ""}</span></div>`).join("")}
-    <p class="muted bdfoot"><b class="bounty">♛</b> bounty · <b class="catch">◈</b> catch-up gold${catchUp ? ` (+${catchUp}g)` : ""}</p></div>`;
+    <p class="muted bdfoot"><b class="bounty">♛</b> bounty · <b class="catch">◈</b> catch-up gold${catchUp ? ` (+${catchUp}g)` : ""}</p>
+    ${pointsGuideHTML()}</div>`;
 }
 function latestBattleKey() { return Object.keys(LIVE.battles || {}).sort().pop() || null; }
 const signedGold = g => (g >= 0 ? "+" : "") + g;
@@ -225,7 +236,8 @@ function reportSheet(id) {
     ${boardHTML(d, sorted, me, nm)}
     ${weekHTML(d, me, nm)}
     ${wagersHTML(d.wagers, nm)}
-    ${awardsHTML(d.awards, nm)}</div>`;
+    ${awardsHTML(d.awards, nm)}
+    ${pointsGuideHTML()}</div>`;
 }
 // the scoreboard: a card per lord (medal, colour, hero sprite, name, points, then chips for heroes killed / deaths / assists,
 // soldiers killed, castles taken, damage, levels and gold). Each lord's build (skills, then items) opens under their card.
@@ -239,8 +251,9 @@ function ptsParts(r) {
   const castles = (p && p.castles) || 0;
   const kingslayer = (p && p.kingslayer) || 0;
   const place = p && p.place != null ? p.place : Math.max(0, (r.points || 0) - contract - betray - hill - castles - kingslayer);
-  if (place) out.push(`+${place} placement`);
-  if (castles) out.push(`+${castles} castle${castles === 1 ? "" : "s"}`);
+  const placeLbl = r.place === 1 ? "last castle standing" : r.place === 2 ? "2nd castle standing" : r.place === 3 ? "3rd castle standing" : "placement";
+  if (place) out.push(`+${place} ${placeLbl}`);
+  if (castles) out.push(`+${castles} castle${castles === 1 ? "" : "s"} razed`);
   if (kingslayer) out.push(`+${kingslayer} kingslayer`);
   if (hill) out.push(`+${hill} king of hill`);
   if (contract) out.push(`+${contract} contract`);
