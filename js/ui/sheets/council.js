@@ -76,7 +76,7 @@ function invitationDecision(id) {
 function inviteSheet() {
   const list = pendingInvites();
   return head(null, "Alliance invitations", "Answer before tonight's battle") + `<div class="body">
-    ${list.length ? list.map(({ r, o }) => `<div class="invcard"><div class="spread"><span>${crestMark(r.id, r.color)}<b>${esc(r.name)}</b> invites you to ally</span><span class="chip ${o.gold ? "ok" : ""}">${o.gold ? `<i class="coin"></i> ${o.gold} dowry` : "no dowry"}</span></div>
+    ${list.length ? list.map(({ r }) => `<div class="invcard"><div class="spread"><span>${crestMark(r.id, r.color)}<b>${esc(r.name)}</b> invites you to ally</span></div>
       ${allyV2Now() && allyGroup(r.id).length > 1 ? `<p class="muted">${esc(r.name)} is allied with ${allyGroup(r.id).filter(x => x !== r.id).map(x => esc((RIVALS.find(q => q.id === x) || {}).name || "a lord")).join(" and ")}. You join their alliance only if every member invites you and you accept them all.</p>` : ""}
       ${allyAnswersHTML(r.id)}${invitationDecision(r.id)}</div>`).join("") : `<p class="muted">All answered.</p>`}
     <div><button class="btn small" data-act="idismiss">Decide later</button></div></div>`;
@@ -138,11 +138,8 @@ function syncBetrayTargets() {
   S.lists.hostile = [...locked, ...rest].slice(0, pickMax());
   S.lists.neutral = (S.lists.neutral || []).filter(id => !locked.includes(id));
 }
-const liveReserved = () => { const me = isLive() ? LIVE.uid : "you";
-  const fromProps = openLiveProposals().filter(p => p.createdBy === me).reduce((a, p) => a + (p.gold || 0), 0);
-  const fromPacts = livePactsNow().reduce((a, p) => a + (p.transfers || []).filter(t => t.from === me).reduce((b, t) => b + (t.gold || 0), 0), 0);
-  return fromProps + fromPacts; };
-const reserved = (state = S) => Object.values(state?.offers || {}).reduce((a, o) => a + (o.gold || 0), 0) + liveReserved() + (typeof bidsReserved === "function" ? bidsReserved(state) : 0) + (typeof betsReserved === "function" ? betsReserved(state) : 0);
+const liveReserved = () => 0;
+const reserved = (state = S) => (typeof bidsReserved === "function" ? bidsReserved(state) : 0) + (typeof betsReserved === "function" ? betsReserved(state) : 0);
 const avail = () => S.gold - reserved();
 const bucketOf = id => (S.lists.hostile.includes(id) ? "hostile" : (S.offers[id] || carriedPartners().includes(id)) ? "ally" : "neutral");
 function rivalSheet(id) {
@@ -292,7 +289,7 @@ function previewOrder() {
 const TARGETS_NEED = () => 1; // at least one target before sealing; up to pickMax()
 const pickMax = () => PICK_MAX; // up to three targets, in order (with zones, the Front goes for the first still standing, then the next)
 const targetsReady = () => !pickV1Now() || (S.lists.hostile.length >= TARGETS_NEED() && (!zoneV1Now() || S.tgtOk !== false)); // zones v1: carried-over targets need today's confirm
-const ROLE_ICON = { "@weakcastle": "castle1", "@leader": "board", "@above": "roster", "@nearcastle": "base", "@neararmy": "army" }; // pictures in icons/ui
+const ROLE_ICON = { "@hill": "deployed", "@weakcastle": "castle1", "@leader": "board", "@above": "roster", "@nearcastle": "base", "@neararmy": "army" }; // pictures in icons/ui
 const roleIco = k => (ROLE_ICON[k] ? `<img alt="" src="icons/ui/${ROLE_ICON[k]}.webp">` : "◎");
 const tgtName = id => { const r = RIVALS.find(x => x.id === id); return r ? r.name : PICK_ROLES[id] || ""; };
 const tgtMark = id => { const r = RIVALS.find(x => x.id === id); return r ? crestMark(r.id, r.color) : `<i class="rico">${roleIco(id)}</i>`; };
@@ -338,7 +335,7 @@ function scoutHintsFor(id, ctx) {
     const itemsN = (pl.items || []).length, fp = pl.front || pl.armyPlan || "";
     if (siegeN >= 1 || fp === "siege") out.push({ cls: "build", label: "Siege", title: "Fielded siege units or a Siege plan yesterday" });
     else if (towers >= 2 || (towers >= 1 && walls >= 3) || traps >= 3) out.push({ cls: "build", label: "Fortress", title: "Built heavy castle defences yesterday" });
-    else if (fp === "hill") out.push({ cls: "build", label: "Hill", title: "Contested the central hill yesterday" });
+    else if (fp === "hill" || (Array.isArray(pl.targets) && pl.targets.includes("@hill"))) out.push({ cls: "build", label: "Hill", title: "Contested the central hill yesterday" });
     else if (fp === "hunt" || (itemsN >= 3 && allU.length <= 4)) out.push({ cls: "build", label: "Hero carry", title: "Focused heavily on their hero yesterday" });
     else if (allU.length >= 6) out.push({ cls: "build", label: "Swarm", title: `Fielded ${allU.length} soldiers yesterday` });
     else if (towers >= 1 || walls >= 3) out.push({ cls: "build", label: "Fortified", title: "Built walls or towers yesterday" });
@@ -358,7 +355,8 @@ function targetBoardHTML(compact) {
 }
 function pickTab() {
   const hostile = S.lists.hostile, roles = Object.keys(PICK_ROLES).filter(k => !hostile.includes(k)), full = hostile.length >= pickMax();
-  const chip = k => `<button class="chip" data-act="lmove" data-v="hostile" data-k="${k}" ${full ? "disabled" : dis()}><i class="rico">${roleIco(k)}</i>${esc(PICK_ROLES[k])}</button>`;
+  const dayNo = isLive() ? liveClock().dayNo : DAY, hillPts = dayNo === 7 ? HILL_PTS_FINALE : HILL_PTS;
+  const chip = k => `<button class="chip" data-act="lmove" data-v="hostile" data-k="${k}" ${full ? "disabled" : dis()}><i class="rico">${roleIco(k)}</i>${esc(PICK_ROLES[k])}${k === "@hill" ? ` (+${hillPts} pts)` : ""}</button>`;
   // Start expanded when a choice is needed. Keep the player's choice through edits and live refreshes.
   if (sheet.targetsOpen == null) sheet.targetsOpen = !targetsReady();
   return `<div class="sec tight"><h3>Today's targets <span class="cnt${hostile.length >= TARGETS_NEED() ? " ok" : ""}">${hostile.length}/${pickMax()}</span></h3>
@@ -398,8 +396,9 @@ function zoneJobsHTML() {
 }
 function zoneOrdersHTML(st) {
   const fr = FRONT_PLANS.includes(st.front) ? st.front : "assault";
+  const dayNo = isLive() ? liveClock().dayNo : DAY, hillPts = dayNo === 7 ? HILL_PTS_FINALE : HILL_PTS;
   const opt = (act, k, cur, [n, d], extra = "") => `<button class="opt${cur === k ? " on" : ""}" data-act="${act}" data-v="${k}"${extra} ${dis()}><b>${esc(n)}</b><span>${esc(d)}</span></button>`;
-  return `<div class="sec tight"><h3>Front plan</h3><div class="olist grid2">${FRONT_PLANS.map(k => opt("zfront", k, fr, FRONT_INFO[k])).join("")}</div><p class="muted">Hill: +${HILL_PTS} pts</p>${zoneJobsHTML()}</div>`;
+  return `<div class="sec tight"><h3>Front plan</h3><div class="olist grid3">${FRONT_PLANS.map(k => opt("zfront", k, fr, FRONT_INFO[k])).join("")}</div><p class="muted">Target <b>The Hill</b> in Targets above (+${hillPts} pts for ${HILL_CAPTURE_SECS}s uncontested capture).</p>${zoneJobsHTML()}</div>`;
 }
 function temperCardHTML() {
   if (!zoneV1Now()) return "";
@@ -499,7 +498,7 @@ function knownAlliancesHTML() {
   return `<div class="sec"><h3>Alliances in the war</h3>
     ${teams.length ? `<div class="agrid">${teams.map(t => allianceCardHTML(allianceTitle(t.lords[0].name), `${t.lords.some(p => p.id === me) ? "Your alliance · " : ""}${t.lords.length} lords`, t.lords, t.animal, me, "", t.whole ? "" : `<p class="muted anote">Not all of them are allied to each other, so some of their armies still fight.</p>`)).join("")}</div>` : `<p class="muted">No alliances stand right now. Everyone is on their own.</p>`}
     ${alone.length ? `<div class="ateam solo"><small>Standing alone${wolf ? " · lone wolf" : ""}</small><div>${alone.map(chip).join("")}</div></div>` : ""}
-    ${wolf ? `<p class="note gold"><b>🐺 ${nm(alone[0])} — Lone Wolf</b> (+${Math.round(foes * LONE_WOLF_STEP * 100)}% damage & health vs ${foes} allied lords).</p>` : ""}
+    ${wolf ? `<p class="note gold"><b>🐺 ${nm(alone[0])} — Lone Wolf</b> (+${Math.round(Math.min(LONE_WOLF_CAP, foes * LONE_WOLF_STEP) * 100)}% damage & health vs ${foes} allied lords).</p>` : ""}
     ${feuds.length ? `<div class="ateam solo"><small>Bad blood · never allies again</small><div>${feuds.map(([a, b]) => { const bt = betrayer(a, b); return `<span class="tm">${bt ? `${chip(bt[0])} betrayed ${chip(bt[1])}` : `${chip(a)} ⚔ ${chip(b)}`}</span>`; }).join("")}</div></div>` : ""}</div>
     ${hist.length ? `<div class="sec"><h3>Alliance history</h3><div class="ahist">${hist.map(h => `<div class="ahday"><b>Day ${h.day}</b><ul>${h.ev.map(e => `<li>${line(e)}</li>`).join("")}</ul></div>`).join("")}</div></div>` : ""}`;
 }
@@ -527,14 +526,14 @@ function liveDiplomacyTab() {
     const isAlly = (p.fromMembers || []).includes(me);
     const title = isAlly ? `${nmOf(p.createdBy)} wants to invite ${(p.toMembers || []).map(nmOf).join(" & ")}` : `${(p.fromMembers || []).map(nmOf).join(" & ")} invited you to ally`;
     const leaving = !isAlly && curLive.length && curLive.some(id => !p.toMembers.includes(id));
-    return `<div class="invcard"><div class="spread"><span><b>${title}</b></span>${p.gold ? `<span class="chip ok"><i class="coin"></i> ${p.gold}g dowry</span>` : `<span class="chip">no dowry</span>`}</div>
+    return `<div class="invcard"><div class="spread"><span><b>${title}</b></span></div>
       ${leaving ? `<p class="muted">If approved, you’ll part with ${curLive.filter(id => !p.toMembers.includes(id)).map(nmOf).join(" & ")} immediately. They’ll be notified.</p>` : ""}
       ${approvalsHTML(p)}<div class="decision-footer">
         <button class="btn" data-act="dipact" data-v="decline" data-k="${esc(p.id)}"${busy}>Decline</button>
         <button class="btn wax" data-act="dipact" data-v="approve" data-k="${esc(p.id)}"${busy}>${leaving ? "Accept &amp; switch" : "Approve"}</button></div></div>`; }).join("")}</div>` : "";
   const outHTML = out.length ? `<div class="sec tight"><h3>Your open proposal</h3>${out.map(p => {
     const staged = !(p.fromMembers || []).every(u => (p.approvals || {})[u]);
-    return `<div class="invcard"><div class="spread"><span><b>Proposing alliance with ${(p.toMembers || []).map(nmOf).join(" & ")}</b></span>${p.gold ? `<span class="chip"><i class="coin"></i> ${p.gold}g dowry</span>` : `<span class="chip">no dowry</span>`}</div>
+    return `<div class="invcard"><div class="spread"><span><b>Proposing alliance with ${(p.toMembers || []).map(nmOf).join(" & ")}</b></span></div>
       ${staged ? `<p class="muted">Waiting for your ally to approve before sending to ${(p.toMembers || []).map(nmOf).join(" & ")}.</p>` : ""}
       ${approvalsHTML(p)}${p.createdBy === me ? `<div class="row"><button class="btn small" data-act="dipact" data-v="withdraw" data-k="${esc(p.id)}"${busy}>Withdraw</button></div>` : ""}</div>`; }).join("")}</div>` : "";
   // Available targets to invite: solo lords or existing 2-lord alliances not already in myGroup
@@ -543,7 +542,6 @@ function liveDiplomacyTab() {
     if (g.length > 1) houses.push({ ids: g, lords: g.map(id => byId[id]).filter(Boolean) }); else solos.push(r); });
   crestAnimals(houses);
   const full = myGroup.length >= BLOC_MAX, hasOpen = out.length > 0, canSend = !full && !hasOpen && !DS_BUSY();
-  const gold = Math.min(S.dipGold || 0, avail());
   const houseCard = t => { const tooBig = t.lords.length + myGroup.length > BLOC_MAX;
     const act = tooBig ? `<span class="chip weak">Too large</span>` : `<button class="btn small ally" data-act="dippropose" data-k="${esc(t.lords[0].id)}" ${canSend ? "" : "disabled"}>Request to join</button>`;
     return allianceCardHTML(allianceTitle(t.lords[0].name), `${t.lords.length} lords`, t.lords, t.animal, me, act); };
@@ -553,8 +551,7 @@ function liveDiplomacyTab() {
     <div class="sec tight"><h3>${full ? "Alliance capacity" : myGroup.length > 1 ? `Invite a 3rd lord (${myGroup.length}/${BLOC_MAX})` : "Form or join an alliance"}</h3>
       ${full ? `<p class="muted">Your alliance is full (${BLOC_MAX} of ${BLOC_MAX} lords).</p>`
         : hasOpen ? `<p class="muted">Withdraw your open proposal before inviting someone else.</p>`
-        : `<div class="alrow fl"><span class="who"><b>Optional dowry</b><small class="muted">Paid if still allied at lock</small></span><span class="stepper"><button class="btn small" data-act="dipgold" data-v="-1">−</button><b>${gold}g</b><button class="btn small" data-act="dipgold" data-v="1">+</button></span></div>
-          ${houses.length ? `<div class="agrid alteams">${houses.map(houseCard).join("")}</div>` : ""}
+        : `${houses.length ? `<div class="agrid alteams">${houses.map(houseCard).join("")}</div>` : ""}
           ${solos.map(r => `<div class="alrow fl"><span class="who">${crestMark(r.id, r.color)}<b>${esc(r.name)}</b></span><button class="btn small ally" data-act="dippropose" data-k="${esc(r.id)}" ${canSend ? "" : "disabled"}>Invite</button></div>`).join("")}
           ${!houses.length && !solos.length ? `<p class="muted">No other lords available to ally with.</p>` : ""}`}</div>`;
 }
@@ -573,15 +570,15 @@ function alliancesDiplomacyTab() {
     return (theirs.length ? ` They're allied with ${theirs.map(nmI).join(" and ")}: every member must accept you.` : "") + (mine.length ? ` Your ally ${mine.map(nmI).join(" and ")} must invite them too.` : ""); };
   const sentRow = r => { const o = S.offers[r.id], draft = o.day === today;
     return `<div class="alrow fl"><span class="who">${crestMark(r.id, r.color)}<b>${esc(r.name)}</b></span>
-      <span class="alacts">${draft ? `<span class="stepper"><button class="btn small" data-act="ogold" data-k="${r.id}" data-v="-1" ${dis()}>−</button><b>${o.gold}g</b><button class="btn small" data-act="ogold" data-k="${r.id}" data-v="1" ${dis()}>+</button></span><button class="btn small" data-act="uninvite" data-k="${r.id}" ${dis()}>Withdraw</button>`
-        : `<span class="chip weak">Pending · ${o.gold}g</span>`}</span>
+      <span class="alacts">${draft ? `<button class="btn small" data-act="uninvite" data-k="${r.id}" ${dis()}>Withdraw</button>`
+        : `<span class="chip weak">Pending</span>`}</span>
       <small class="muted alx">${draft ? "Sent tonight." : "Awaiting reply."}${groupNote(r.id)}</small></div>`; };
   const joinCard = t => { const full = t.lords.length + allyGroup(meId).length > BLOC_MAX, need = t.lords.filter(p => !S.offers[p.id]).length;
     const act = full ? `<span class="chip weak">Full</span>` : `<button class="btn small ally" data-act="invite" data-k="${t.lords[0].id}" ${dis(sent.length + need > MAX_INVITES)}>Request to join</button>`;
     return allianceCardHTML(allianceTitle(t.lords[0].name), `${t.lords.length} lords`, t.lords, t.animal, meId, act); };
   if (fin) return `<p class="muted">Final day: every pact has ended. Only one banner can win.</p>`;
   return `${finalToday() ? `<p class="twistnote">Final day: pacts hold into tonight's battle, then break when your alliance is the last standing.</p>` : ""}
-    ${inc.length ? `<div class="sec tight"><h3>Invitations to you <span class="cnt">${inc.length}</span></h3>${inc.map(({ r, o }) => `<div class="alrow fl"><span class="who">${crestMark(r.id, r.color)}<b>${esc(r.name)}</b><small class="inc">${o.gold ? o.gold + "g dowry" : "no dowry"}</small></span>
+    ${inc.length ? `<div class="sec tight"><h3>Invitations to you <span class="cnt">${inc.length}</span></h3>${inc.map(({ r, o }) => `<div class="alrow fl"><span class="who">${crestMark(r.id, r.color)}<b>${esc(r.name)}</b></span>
       ${o.reply ? `<span class="alacts"><span class="chip ${o.reply === "accept" ? "ok" : "weak"}">${o.reply === "accept" ? "Accepted" : "Declined"}</span><button class="btn small" data-act="ireply" data-k="${r.id}" data-v="${o.reply === "accept" ? "reject" : "accept"}" ${dis()}>Change</button></span>` : ""}
       ${allyAnswersHTML(r.id)}${o.reply ? "" : invitationDecision(r.id)}</div>`).join("")}</div>` : ""}
     ${carried.length ? pactHTML() : ""}

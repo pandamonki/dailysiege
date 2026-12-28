@@ -140,7 +140,7 @@ test("hero betrayal deals exact 50% max HP pure damage, awards treachery points,
   assert.ok(Math.hypot(bh.tx - bh.vx, bh.ty - bh.vy) <= 1.1, "traitor slips right behind victim hero");
   const ra = res.results.find(r => r.pid === a.pid);
   assert.equal(ra.treachery, 1);
-  assert.equal(ra.pts.betray, 4, "3 days allied => 2 + 2 = 4 treachery pts");
+  assert.equal(ra.pts.betray, 3, "3 days allied => 1 + 2 = 3 treachery pts");
   // Check exact 50% max HP pure damage in telemetry
   const bHeroMeta = res.meta.find(x => x.pid === b.pid && x.kind === "champ");
   const aHeroTel = res.tel.ents.find(x => x.pid === a.pid && x.kind === "champ");

@@ -10,9 +10,15 @@ function recapStats(R) {
 // The end of the war: the podium and the war-long prizes, worked out from the week's saved battles plus the one just fought.
 function warFinale(R, N) {
   const days = Object.keys(LIVE.battles).filter(k => LIVE.battles[k].week === R.week && k !== replay.day).sort().map(k => LIVE.battles[k].results || []).concat([R.results]);
-  const tot = {}, best = {}, sum = (f) => { const o = {}; days.forEach(d => d.forEach(r => { o[r.pid] = (o[r.pid] || 0) + (f(r) || 0); })); return o; };
-  days.forEach(d => d.forEach(r => { tot[r.pid] = (tot[r.pid] || 0) + r.points; if (r.points > (best[r.pid] || 0)) best[r.pid] = r.points; }));
-  const rank = R.order.slice().sort((a, b) => (tot[b] || 0) - (tot[a] || 0)), through3 = rankMap((() => { const o = {}; days.slice(0, 3).forEach(d => d.forEach(r => { o[r.pid] = (o[r.pid] || 0) + r.points; })); return o; })(), R.order), wins = sum(r => r.place === 1 ? 1 : 0);
+  const tot = {}, best = {}, stats = {}, sum = (f) => { const o = {}; days.forEach(d => d.forEach(r => { o[r.pid] = (o[r.pid] || 0) + (f(r) || 0); })); return o; };
+  days.forEach(d => d.forEach(r => {
+    tot[r.pid] = (tot[r.pid] || 0) + r.points;
+    if (r.points > (best[r.pid] || 0)) best[r.pid] = r.points;
+    const s = stats[r.pid] || (stats[r.pid] = { pts: 0, wins: 0, castles: 0, kills: 0, dmg: 0 });
+    s.pts += r.points || 0; if (r.place === 1) s.wins += 1; s.castles += r.castles || 0; s.kills += r.kills || 0; s.dmg += r.dmg || 0;
+  }));
+  const rank = R.order.slice().sort((a, b) => typeof compareStandings === "function" ? compareStandings(a, b, stats, "war" + (LIVE.config?.war || 1)) : ((tot[b] || 0) - (tot[a] || 0)));
+  const through3 = rankMap((() => { const o = {}; days.slice(0, 3).forEach(d => d.forEach(r => { o[r.pid] = (o[r.pid] || 0) + r.points; })); return o; })(), R.order), wins = sum(r => r.place === 1 ? 1 : 0);
   const top = (o, min = 1) => { const k = Object.keys(o).sort((a, b) => (o[b] - o[a]) || (rank.indexOf(a) - rank.indexOf(b)))[0]; return k && o[k] >= min ? [k, o[k]] : null; };
   const moved = {}; rank.forEach((pid, i) => { if (through3[pid]) moved[pid] = through3[pid] - (i + 1); });
   const prizes = [["Kingslayer", top(sum(r => r.castles)), n => `${n} castle${n === 1 ? "" : "s"} taken`], ["Oathbreaker", top(sum(r => r.treachery)), n => `${n} betrayal${n === 1 ? "" : "s"}`], ["Hero hunter", top(sum(r => r.kills)), n => `${n} hero kill${n === 1 ? "" : "s"}`], ["Butcher", top(sum(r => r.ukills)), n => `${n} unit kill${n === 1 ? "" : "s"}`],
@@ -73,8 +79,8 @@ function resultsSheet() {
     ${diplomacySection(R)}
     ${pactLines.length ? `<div class="sec"><h3>Pacts</h3><ul class="pacts">${pactLines.join("")}</ul></div>` : ""}
     ${board ? `<div class="sec"><h3>${isLive() ? "This week's leaderboard" : "Practice standings"}</h3>${board}</div>` : ""}
-    <div class="sec"><h3>Final placings</h3>${R.results.map(r => `<div class="place${r.pid === R.me ? " me" : ""}"><span class="ord">${ord(r.place)}</span>${crestMark(r.pid, r.color, "bcrest", banOf(r.pid))}<span><b>${esc(N(r.pid))}</b> · ${CLASSES[r.cls].name}<br><span class="muted">${r.fellAt != null ? `Castle fell at ${fmt(r.fellAt)}` : "Still standing"}${r.survivor ? " · hero survived +1" : ""}</span>${ptsBreakHTML(r)}${typeof goldBreakHTML === "function" ? goldBreakHTML(R.goldBreak && R.goldBreak[r.pid], r.gold) : ""}</span><span class="pts">${r.points}<small>${r.kills || 0} hero · ${r.ukills || 0} unit · ${r.castles || 0} castle${r.castles === 1 ? "" : "s"}</small></span></div>`).join("")}
-    ${wt > 1 ? `<p class="muted"><b>Points ×${wt} today</b></p>` : ""}</div>
+    <div class="sec"><h3>Final placings</h3>${R.results.map(r => `<div class="place${r.pid === R.me ? " me" : ""}"><span class="ord">${ord(r.place)}</span>${crestMark(r.pid, r.color, "bcrest", banOf(r.pid))}<span><b>${esc(N(r.pid))}</b> · ${CLASSES[r.cls].name}<br><span class="muted">${r.fellAt != null ? `Castle fell at ${fmt(r.fellAt)}` : "Still standing"}</span>${ptsBreakHTML(r)}${typeof goldBreakHTML === "function" ? goldBreakHTML(R.goldBreak && R.goldBreak[r.pid], r.gold) : ""}</span><span class="pts">${r.points}<small>${r.kills || 0} hero · ${r.ukills || 0} unit · ${r.castles || 0} castle${r.castles === 1 ? "" : "s"}</small></span></div>`).join("")}
+    ${dayNo === 7 ? `<p class="muted"><b>Day 7 Finale:</b> Top 3 placement 5 / 3 / 2 · Hill +${HILL_PTS_FINALE} · Kingslayer +${KINGSLAYER_PTS}</p>` : dayNo >= KINGSLAYER_FROM_DAY ? `<p class="muted"><b>Kingslayer active:</b> +${KINGSLAYER_PTS} pts for destroying the leader's castle</p>` : ""}</div>
     <div class="row"><button class="btn wood" data-act="rrestart">Watch full replay</button>${isLive() ? "" : `<button class="btn" data-act="lab">Battle stats</button>`}<button class="btn wax" data-act="rexit">Back to planning</button></div></div>`;
 }
 function deploySheet(key) {

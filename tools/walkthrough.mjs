@@ -907,9 +907,9 @@ for (const name of engines) {
     const assaultText = await page.locator("#sheet").innerText();
     if (!(await js(() => buildPlans()[0].front === "assault")) || assaultText.includes("When a hero falls") || !assaultText.includes("nearest unit, hero or castle"))
       throw new Error("switching to Assault must explain the nearest target and clear the hunt instructions");
-    await tap('#sheet [data-act="zfront"][data-v="hill"]'); await tap('#sheet .tabs button:has-text("Combat")'); await tap('#sheet [data-act="ztemper"][data-v="wary"]');
+    await tap('#sheet [data-act="zfront"][data-v="siege"]'); await tap('#sheet .tabs button:has-text("Combat")'); await tap('#sheet [data-act="ztemper"][data-v="wary"]');
     const p = await js(() => { const q = buildPlans()[0]; return { front: q.front, temper: q.temper, flanks: q.flanks || null, flankBtns: document.querySelectorAll('#sheet [data-act="zflank"]').length, zones: ZONES }; });
-    if (p.front !== "hill" || p.temper !== "wary" || p.flanks || p.flankBtns || p.zones.join() !== "guard,front") throw new Error("zone orders did not reach the plan, or flanks are still there: " + JSON.stringify(p));
+    if (p.front !== "siege" || p.temper !== "wary" || p.flanks || p.flankBtns || p.zones.join() !== "guard,front") throw new Error("zone orders did not reach the plan, or flanks are still there: " + JSON.stringify(p));
     await closeAll(); await tap('#cmdbar [data-v="recruit"]'); await tap('#sheet .tabs button:has-text("Deploy")');
     const lines = await js(() => { S.lists.hostile = [RIVALS[0].id]; const keep = routeLine, out = []; routeLine = (pts, c) => out.push(c); try { drawZoneRoutes(0); } finally { routeLine = keep; } return out; });
     if (!lines.includes(await js(() => ZONE_COL.front))) throw new Error("the map draws no route for the Front: " + JSON.stringify(lines));

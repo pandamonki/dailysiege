@@ -26,7 +26,7 @@ let PICK_V1_FROM = "2026-11-16"; const pickV1For = d => String(d) >= PICK_V1_FRO
 // With pick-your-targets the final day scores 1.5x like days 5 and 6, not 2x: with targets chosen daily the standings already swing a lot.
 const DAY_WEIGHT_PICK = { 5: 1.5, 6: 1.5, 7: 1.5 };
 // A pick can be a lord or a general role, worked out during the battle (and again whenever the army looks for its next goal):
-const PICK_ROLES = { "@weakcastle": "Weakest castle", "@leader": "Board leader", "@above": "Lord just above me", "@nearcastle": "Nearest to my castle", "@neararmy": "Nearest to my army" };
+const PICK_ROLES = { "@hill": "The Hill", "@weakcastle": "Weakest castle", "@leader": "Board leader", "@above": "Lord just above me", "@nearcastle": "Nearest to my castle", "@neararmy": "Nearest to my army" };
 // Under pick-your-targets an army also attacks any rival castle it passes on the way, within this many tiles.
 const PASSING_CASTLE = 2.5;
 // Balance V4 (battles fought on or after BAL_V4_FROM; earlier saved battles replay as fought):
@@ -63,9 +63,13 @@ const fairTie = (seed, a, b) => hash(seed, botSeed(String(a)) * 7919 + botSeed(S
 // placement v2 (plans stamped placeV2): every place is one point apart, last scores 1 and first scores one per lord, plus a
 // PLACE_WIN_BONUS for winning (1st of 8: 8 + 1 = 9). Before, 10, 7, 5, 4, 3, 2, 1 for 1st to 7th and nothing below.
 let PLACE_V2_FROM = "2026-11-21"; const placeV2For = d => String(d) >= PLACE_V2_FROM, PLACE_WIN_BONUS = 1;
-const placePts = (v2, place, n) => (v2 ? Math.max(0, n - place + 1) + (place === 1 ? PLACE_WIN_BONUS : 0) : [10, 7, 5, 4, 3, 2, 1, 0][place - 1] || 0);
-let ALLY_V2_FROM = "2026-11-20"; const allyV2For = d => String(d) >= ALLY_V2_FROM, LONE_WOLF_STEP = .1;
-const ASSIST_SECS = 10, SURVIVOR_PTS = 0, BLOC_MAX = 3, TREACHERY_PTS = 2, TREACHERY_LOOT = .25, BETRAY_CASTLE_X = 1, DAY_WEIGHT = { 5: 1.5, 6: 1.5, 7: 2 };
+const placePts = (v2, place, n, dayNo) => {
+  if (!v2) return [10, 7, 5, 4, 3, 2, 1, 0][place - 1] || 0;
+  const table = dayNo === 7 ? PLACE_FINALE : PLACE_TOP3;
+  return place >= 1 && place <= table.length && place < n ? table[place - 1] : 0;
+};
+let ALLY_V2_FROM = "2026-11-20"; const allyV2For = d => String(d) >= ALLY_V2_FROM, LONE_WOLF_STEP = .1, LONE_WOLF_CAP = .3;
+const ASSIST_SECS = 10, SURVIVOR_PTS = 0, BLOC_MAX = 3, TREACHERY_PTS = 1, TREACHERY_LOOT = .25, BETRAY_CASTLE_X = 1, DAY_WEIGHT = { 5: 1.5, 6: 1.5, 7: 2 };
 // A lord whose castle falls keeps their hero and soldiers on the field: they fight on to the end of the battle, but can no longer fall back, heal at the castle, teleport home or respawn. Placing is still decided by when the castle fell.
 const ORPHAN_ARMIES = true;
 const dayWeight = (v2, dayNo) => (v2 && DAY_WEIGHT[dayNo]) || 1;
@@ -108,12 +112,12 @@ function runBattle(plans, seed, opts = {}) {
   const SD2 = plans.some(p => p.sdV2); // sudden death v2: a half-size arena nobody can leave, and no respawn timers inside it
   let sd = null; // sudden death: null until SD_AT, then { t0, go, skip, winners }
   const sdOn = () => !!sd && !sd.skip, tmax = () => (sdOn() ? SD_AT + SD_COUNT + SD_LEN : TMAX);
-  let ctrHolder = null, teamWin = null, lastAlly = null; const finalDay = !!opts.finalDay, FIN2 = finalDay && plans.some(p => p.finV2); // FIN2: day 7 pacts hold until one alliance is all that is left, then break
+  let ctrHolder = null, hillClaimed = null, hillContested = false, teamWin = null, lastAlly = null; const hillProg = {}; const finalDay = !!opts.finalDay, FIN2 = finalDay && plans.some(p => p.finV2); // FIN2: day 7 pacts hold until one alliance is all that is left, then break
   const P = {}, order = plans.map(p => p.pid), idx = Object.fromEntries(order.map((p, i) => [p, i]));
   const d = (a, b) => hyp(a.x - b.x, a.y - b.y);
   const fxv = (e, k) => (e.fx[k] && e.fx[k].until > t ? e.fx[k].val : 0);
   const isEngine = o => !!(o && (o.cart || o.ram || o.cat || (UNITS[o.key] && UNITS[o.key].engine)));
-  const setFx = (e, k, dur, val = 1) => { if ((e.cart || e.ram) && (k === "slow" || k === "frozen" || (V3 && (k === "stun" || (k === "root" && !HV3))))) return; /* siege engines can't be slowed, and from 12 Nov 2026 can't be stunned or rooted either */ if (P[e.pid] && P[e.pid].frenzy && e.kind !== "castle" && (k === "stun" || k === "root" || k === "slow" || k === "frozen" || k === "silence" || k === "fear")) return; if (e.fx.ccimm && e.fx.ccimm.until > t && e.kind !== "castle" && (k === "stun" || k === "root" || k === "slow" || k === "frozen" || k === "taunt" || k === "silence" || k === "fear")) return; if (e.ccShort && (k === "slow" || k === "root")) dur *= 1 - e.ccShort; if (e.will && (k === "stun" || k === "root" || (e.itemV6 && (k === "slow" || k === "silence")))) dur *= e.itemV6 ? ITEM_V6.will : .4; const cur = e.fx[k]; if (!cur || cur.until <= t || val > cur.val) e.fx[k] = { until: t + dur, val }; else if (val === cur.val && cur.until < t + dur) cur.until = t + dur; };
+  const setFx = (e, k, dur, val = 1) => { if ((e.cart || e.ram) && (k === "slow" || k === "frozen" || (V3 && (k === "stun" || (k === "root" && !HV3))))) return; /* siege engines can't be slowed, and from 12 Nov 2026 can't be stunned or rooted either */ if (P[e.pid] && P[e.pid].frenzy && e.kind !== "castle" && (k === "stun" || k === "root" || k === "slow" || k === "frozen" || k === "silence" || k === "fear")) return; if (e.fx.ccimm && e.fx.ccimm.until > t && e.kind !== "castle" && (k === "stun" || k === "root" || k === "slow" || k === "frozen" || k === "taunt" || k === "silence" || k === "fear")) return; if (e.ccShort && (k === "slow" || k === "root")) dur *= 1 - e.ccShort; if (e.will && (k === "stun" || k === "root" || (e.itemV6 && (k === "slow" || k === "silence")))) dur *= 1 - (1 - (e.itemV6 ? ITEM_V6.will : .4)) * (e.capScale || 1); const cur = e.fx[k]; if (!cur || cur.until <= t || val > cur.val) e.fx[k] = { until: t + dur, val }; else if (val === cur.val && cur.until < t + dur) cur.until = t + dur; };
   const allied = (a, b) => a === b || P[a].pacts.has(b);
   function breakLastAlliance(pids) { // the war's last battle: once only one alliance stands, its pacts break and the allies fight it out
     if (lastAlly) return; pids.forEach(a => { P[a].pacts.forEach(b => P[b].pacts.delete(a)); P[a].pacts.clear(); }); lastAlly = { t: Math.round(t * 10) / 10, pids: pids.slice() };
@@ -192,8 +196,10 @@ function runBattle(plans, seed, opts = {}) {
   function applyItemSet(e, itemList, pl, allowRapier = false, capScale = 1) {
     const its = new Set((itemList || []).filter(k => ITEMS[k] && (allowRapier || k !== "rapier")));
     e.itemSet = its;
+    e.capScale = capScale;
     e.itemV5 = !!pl.itemV5; e.shellV2 = !!pl.shellV2; e.itemV6 = !!pl.itemV6; e.auraV2 = !!pl.auraV2;
     e.itemAs = 0; e.itemCdr = 1;
+    const scaleCrit = pair => [pair[0], 1 + (pair[1] - 1) * capScale];
     if (e.itemV5) { // flat items
       const IX = pl.tuneV1 ? ITEM_X : 1; // agency pass: items' stats ITEM_X stronger
       its.forEach(k => {
@@ -201,18 +207,18 @@ function runBattle(plans, seed, opts = {}) {
         if (st) {
           if (st.atk) { const atk = scaledItemAttack(st.atk, IX * capScale); e.atk += atk; e.flatAtk = (e.flatAtk || 0) + atk; }
           if (st.hp) { const hp = st.hp * IX * capScale; e.maxhp += hp; e.flatHp = (e.flatHp || 0) + hp; }
-          if (st.spd) e.spd += st.spd * IX;
+          if (st.spd) e.spd += st.spd * IX * capScale;
           if (st.block) e.block = Math.max(e.block || 0, st.block * IX * capScale);
         }
-        if (ITEM_AS[k]) e.itemAs += ITEM_AS[k];
-        if (ITEM_ARMOR[k]) e.armor = (e.armor || 0) + ITEM_ARMOR[k];
-        if (ITEM_MRES[k]) e.mres = (e.mres || 0) + ITEM_MRES[k];
+        if (ITEM_AS[k]) e.itemAs += ITEM_AS[k] * capScale;
+        if (ITEM_ARMOR[k]) e.armor = (e.armor || 0) + ITEM_ARMOR[k] * capScale;
+        if (ITEM_MRES[k]) e.mres = (e.mres || 0) + ITEM_MRES[k] * capScale;
       });
       e.hp = e.maxhp;
-      if (its.has("fang")) e.lifesteal = (e.lifesteal || 0) + FANG_LIFESTEAL * IX; if (its.has("thornmail")) e.thorns = ITEM_FX.thorns * IX; if (its.has("talisman")) e.will = true;
+      if (its.has("fang")) e.lifesteal = (e.lifesteal || 0) + FANG_LIFESTEAL * IX * capScale; if (its.has("thornmail")) e.thorns = ITEM_FX.thorns * IX * capScale; if (its.has("talisman")) e.will = true;
       if (its.has("antimagic")) e.shellAt = Math.max(1, Math.min(10, Math.round(+pl.shellAt || 2)));
       { const oc = ["frostdagger", "fireorb", "venomorb", "corruptorb"].filter(k => its.has(k)); if (oc.length) { e.orbCols = oc.map(k => ITEMS[k].col); e.orbKeys = oc; } }
-      if (its.has("crystalys")) e.itemCrit = e.itemV6 ? ITEM_V6.crys.slice() : [.2, 1.6]; if (its.has("daedalus")) e.itemCrit = ITEM_FX.daedalusCrit.slice();
+      if (its.has("crystalys")) e.itemCrit = scaleCrit(e.itemV6 ? ITEM_V6.crys : [.2, 1.6]); if (its.has("daedalus")) e.itemCrit = scaleCrit(ITEM_FX.daedalusCrit);
     } else {
       if (its.has("boots")) e.spd *= 1.1; if (its.has("gauntlets")) e.atk *= 1.15; if (its.has("ringprot")) e.dmgRed = (e.dmgRed || 0) + .08;
       if (its.has("fang")) e.lifesteal = (e.lifesteal || 0) + FANG_LIFESTEAL; if (its.has("thornmail")) e.thorns = .15; if (its.has("talisman")) e.will = true;
@@ -224,14 +230,14 @@ function runBattle(plans, seed, opts = {}) {
       { const oc = ["frostdagger", "fireorb", "venomorb", "corruptorb"].filter(k => its.has(k)); if (oc.length) { e.orbCols = oc.map(k => ITEMS[k].col); e.orbKeys = oc; } }
       if (its.has("shiva")) e.dmgRed = (e.dmgRed || 0) + .06;
       if (its.has("daedalus")) e.atk *= 1.15;
-      if (its.has("crystalys")) e.itemCrit = [.2, 1.6]; if (its.has("daedalus")) e.itemCrit = [.25, 2.4];
+      if (its.has("crystalys")) e.itemCrit = scaleCrit([.2, 1.6]); if (its.has("daedalus")) e.itemCrit = scaleCrit([.25, 2.4]);
       if (V4 && ITEM_BOOST !== 1) { const ab = { atk: 0, hp: 0, spd: 0, dr: 0 }; its.forEach(k => { const st = ITEM_STATS[k]; if (st) for (const q in st) ab[q] += st[q]; });
         e.atk *= 1 + (ITEM_BOOST - 1) * ab.atk; e.maxhp *= 1 + (ITEM_BOOST - 1) * ab.hp; e.hp = e.maxhp; e.spd *= 1 + (ITEM_BOOST - 1) * ab.spd; e.dmgRed = (e.dmgRed || 0) + (ITEM_BOOST - 1) * ab.dr; }
     }
     e.cons = ["salve", "elixir", "net", "scroll", "shiva", "antimagic", "mirrorshield"].filter(k => its.has(k)).map(k => ({ k, ready: 0, lr: 0 }));
-    if (its.has("evasion")) e.evade = 1 - (1 - (e.evade || 0)) * (1 - ITEM_FX.evade);
+    if (its.has("evasion")) e.evade = 1 - (1 - (e.evade || 0)) * (1 - ITEM_FX.evade * capScale);
     if (its.has("mkb")) e.trueStrike = true;
-    if (its.has("chronorelic")) { e.itemCdr = 1 - ITEM_FX.chronoCdr; e.cdMul = (e.cdMul || 1) * e.itemCdr; }
+    if (its.has("chronorelic")) { e.itemCdr = 1 - ITEM_FX.chronoCdr * capScale; e.cdMul = Math.max(CD_MUL_MIN, (e.cdMul || 1) * e.itemCdr); }
     return its;
   }
   // Prepare both sets of bonuses once. A hero recovering a sword during this fight
@@ -321,20 +327,29 @@ function runBattle(plans, seed, opts = {}) {
     const avoidThirdParty = !!(ZV && p && p.zv && e.job === "front" && !sdOn() && o && o.pid && o.pid !== e.pid && !p.beside.has(o.pid));
     moveToward(e, x, y, stop, o, avoidThirdParty);
   };
-  const holdsHill = e => { const p = P[e.pid]; return p.zv ? e.job === "front" && p.front === "hill" : p.heading === "centre"; };
+  const isHillEngine = e => !!(e.cart || e.ram || e.cat);
+  const holdsHill = e => {
+    const p = P[e.pid];
+    if (hillClaimed || sdOn() || e.order === "guard" || isHillEngine(e)) return false;
+    if (p.zv && e.job !== "front") return false;
+    if (p.zv && p.front === "hill" && t < HOLD_END) return true;
+    if (!p.zv && p.heading === "centre" && t < HOLD_END) return true;
+    return goalPid(e, true, true) === "@hill";
+  };
   plans.forEach(pl => pl.pacts.forEach(o => { if (P[o]) { P[pl.pid].pacts.add(o); P[o].pacts.add(pl.pid); } }));
   (plans.feuds || []).forEach(k => { const [a, b] = k.split("|"); if (P[a] && P[b]) { P[a].feud.add(b); P[b].feud.add(a); P[a].hostileTo.add(b); P[b].hostileTo.add(a); P[a].pacts.delete(b); P[b].pacts.delete(a); } }); // betrayers and their victims stay rivals for the rest of the war
   const pact0 = []; order.forEach(a => order.forEach(b => { if (a < b && P[a].pacts.has(b)) pact0.push(a + "|" + b); })); // the pacts the day starts with, after bad blood has dissolved any between feuding lords
   const AV2 = plans.some(p => p.allyV2);
   let loneId = null, loneN = 0; // the lone wolf right now, and how many allied lords stand against it
+  const loneBonus = n => Math.min(LONE_WOLF_CAP, LONE_WOLF_STEP * n);
   const updateLone = () => { if (!AV2) return; const up = order.filter(pid => P[pid].alive), solo = up.filter(pid => !up.some(q => P[pid].pacts.has(q))), n = up.length - solo.length;
     const id = solo.length === 1 && n > 0 ? solo[0] : null;
-    if (id && (id !== loneId || n !== loneN)) { P[id].loneMax = Math.max(P[id].loneMax || 0, n); log(`${nm(id)} ${id === mePid ? "stand" : "stands"} alone against ${n} allied lord${n === 1 ? "" : "s"}: lone wolf, +${Math.round(n * LONE_WOLF_STEP * 100)}% damage and health.`, id === mePid ? "you" : undefined); }
+    if (id && (id !== loneId || n !== loneN)) { P[id].loneMax = Math.max(P[id].loneMax || 0, n); log(`${nm(id)} ${id === mePid ? "stand" : "stands"} alone against ${n} allied lord${n === 1 ? "" : "s"}: lone wolf, +${Math.round(loneBonus(n) * 100)}% damage and health.`, id === mePid ? "you" : undefined); }
     else if (!id && loneId) log(`${nm(loneId)} ${loneId === mePid ? "are" : "is"} no longer the lone wolf.`);
     loneId = id; loneN = id ? n : 0;
-    ents.forEach(e => { if (e.dead || !(e.maxhp > 0)) return; const want = e.pid === loneId ? 1 + LONE_WOLF_STEP * loneN : 1, had = e.lm || 1; // real extra health, so healing and percentages still work
+    ents.forEach(e => { if (e.dead || !(e.maxhp > 0)) return; const want = e.pid === loneId ? 1 + loneBonus(loneN) : 1, had = e.lm || 1; // real extra health, so healing and percentages still work
       if (want !== had) { const f = want / had; e.maxhp *= f; if (e.otherGear) e.otherGear.maxhp *= f; e.hp = Math.min(e.maxhp, e.hp * f); e.lm = want; } }); };
-  const loneMul = pid => (pid && pid === loneId ? 1 + LONE_WOLF_STEP * loneN : 1);
+  const loneMul = pid => (pid && pid === loneId ? 1 + loneBonus(loneN) : 1);
   plans.forEach(pl => {
     const p = P[pl.pid], [cr, cc] = pl.castle, def = pl.defences || {};
     p.castle = add({ pid: pl.pid, kind: "castle", x: cc + .5, y: cr + .5, maxhp: BAL.castleHp * (1 + .25 * (def.walls || 0)) * CASTLE_TIERS[Math.max(0, Math.min(2, (pl.castleTier || 1) - 1))].hp * (TW === "iron" ? TWIST_IRON : 1) * (pl.blessing === "bastion" ? BLESS_BASTION_HP : 1), atk: BAL.castleAtk * [1, 1.5, 2][def.tower || 0], range: (def.tower || 0) >= 2 ? BAL.castleRangeBallista : BAL.castleRange, as: 1.5, spd: 0, armor: .25, shot: "#e8e2d0" });
@@ -345,7 +360,7 @@ function runBattle(plans, seed, opts = {}) {
         const b = HV3 ? champBase(pl.cls, !!pl.balV5) : CHAMP[pl.cls], hpMul = HV3 ? hpLvX(lvl) : (1 + .08 * (lvl - 1)) * vigMul(pl.ranks.a4), atkMul = HV3 ? atkLvX(lvl) : (1 + .06 * (lvl - 1)) * vigMul(pl.ranks.a4);
         const e = add({ order: pl.ordV2 ? "army" : pc.order || "army", pid: pl.pid, kind: "champ", cls: pl.cls, key: "c-" + pl.cls, x: pc.c + .5, y: pc.r + .5, maxhp: b.hp * hpMul, atk: b.atk * atkMul, range: b.range, as: b.as,
           spd: b.spd * ((g.charm || 0) >= 1 ? 1.15 : 1), armor: b.armor,
-          cdMul: ((g.charm || 0) >= 2 ? .8 : 1) * (pl.blessing === "arcane" ? BLESS_ARCANE_CD : 1), phoenix: (g.charm || 0) >= 3, respawns: opts.duel ? 0 : 2, shot: b.shot, ranks: { ...pl.ranks }, ranks0: { ...pl.ranks }, picks: pl.picks, triggers: pl.triggers, cds: {} });
+          cdMul: Math.max(CD_MUL_MIN, ((g.charm || 0) >= 2 ? .8 : 1) * (pl.blessing === "arcane" ? BLESS_ARCANE_CD : 1)), phoenix: (g.charm || 0) >= 3, respawns: opts.duel ? 0 : 2, shot: b.shot, ranks: { ...pl.ranks }, ranks0: { ...pl.ranks }, picks: pl.picks, triggers: pl.triggers, cds: {} });
         e.hp = e.maxhp;
         if (!HV3) {
           ["a1", "a2", "a3"].forEach((k, j) => e.cds[k] = 2 + (TV1 ? fixedFrac(e.slot * 4 + j) : rng()) * 3);
@@ -528,43 +543,78 @@ function runBattle(plans, seed, opts = {}) {
   }
   function centreTick() {
     const near = ents.filter(e => !e.dead && e.pid !== "neutral" && (e.kind === "champ" || e.kind === "unit") && fighting(e.pid) && inCentre(e.x, e.y));
-    const pids = [...new Set(near.map(e => e.pid))], hold = pids.length && pids.every(a => pids.every(b => allied(a, b))) ? pids : [];
-    near.forEach(e => { if (e.kind === "champ") st(e.pid).onHill = (st(e.pid).onHill || 0) + 2; });
-    const hm = TW === "hill" ? TWIST_HILL : 1; hold.forEach(pid => { const hg = 2 * hm; P[pid].gold += hg; if (P[pid].gbrk) P[pid].gbrk.hill += hg; ev({ ty: "gold", pid, g: hg, hill: 1 }); st(pid).hold += 2; const h = champOf(pid); if (h && live(h) && inCentre(h.x, h.y)) giveXp(h, (top3(pid) ? 2.5 : 3) * hm); });
-    ctrHolder = hold.length ? hold[0] : null;
+    near.forEach(e => { if (e.kind === "champ") st(e.pid).onHill = (st(e.pid).onHill || 0) + 1; });
+    if (hillClaimed) { hillContested = false; ctrHolder = hillClaimed; return; }
+    const pids = [...new Set(near.map(e => e.pid))];
+    const uncontested = pids.length > 0 && pids.every(a => pids.every(b => allied(a, b)));
+    hillContested = pids.length > 0 && !uncontested;
+    if (!uncontested) { ctrHolder = null; return; }
+    // First-come ally continuity: keep the active holder while they remain on the hill; otherwise pick the strongest remaining ally.
+    const power = q => near.filter(e => e.pid === q).reduce((s, e) => s + (e.kind === "champ" ? 2 : 1), 0);
+    const holder = ctrHolder && pids.includes(ctrHolder)
+      ? ctrHolder
+      : pids.slice().sort((a, b) => (power(b) - power(a)) || ((hillProg[b] || 0) - (hillProg[a] || 0)) || (fairTie(seed, a, 31) - fairTie(seed, b, 31)))[0];
+    ctrHolder = holder;
+    const hm = TW === "hill" ? TWIST_HILL : 1;
+    pids.forEach(pid => {
+      const hg = 1 * hm; P[pid].gold += hg; if (P[pid].gbrk) P[pid].gbrk.hill += hg;
+      ev({ ty: "gold", pid, g: hg, hill: 1 });
+      const h = champOf(pid); if (h && live(h) && inCentre(h.x, h.y)) giveXp(h, (top3(pid) ? 1.25 : 1.5) * hm);
+    });
+    st(holder).hold = (st(holder).hold || 0) + 1;
+    hillProg[holder] = Math.min(HILL_CAPTURE_SECS, (hillProg[holder] || 0) + 1);
+    if (hillProg[holder] >= HILL_CAPTURE_SECS) {
+      hillClaimed = holder;
+      const pts = opts.dayNo === 7 ? HILL_PTS_FINALE : HILL_PTS;
+      ev({ ty: "hillclaim", pid: holder, x: ctrX, y: ctrY });
+      aoe(ctrX, ctrY, CTR_R + .6, P[holder].color || "#ffd700", 1.2);
+      log(`${nm(holder)} claims the Hill! (+${pts} pts)`, "big");
+      H({ kind: "hill", pid: holder, x: ctrX, y: ctrY, score: 85 });
+    }
   }
   function itemTick(e) {
-    const s = e.itemSet; if (!s || !s.size) return; const p = P[e.pid];
+    const s = e.itemSet; if (!s || !s.size) return; const p = P[e.pid], cs = e.capScale || 1;
     if (tick % 10 === 0) {
-      const AB = V4 ? AURA_BOOST : 1, ac = v => (e.auraV2 ? Math.min(AURA_V2.cap, v) : v);
-      const auraOk = e.kind === "champ", auraFriends = r => friendsNear(e.pid, e.x, e.y, r).filter(o => !isEngine(o));
+      const AB = V4 ? AURA_BOOST : 1, ac = v => (e.auraV2 ? Math.min(AURA_V2.cap, v) : v) * cs;
+      const auraOk = e.kind === "champ" || !!e.captain, auraFriends = r => friendsNear(e.pid, e.x, e.y, r).filter(o => !isEngine(o));
       if (auraOk && s.has("banner")) auraFriends(ITEM_FX.bannerR).forEach(o => setFx(o, "aura_atk", 1.3, ac(V4 ? ITEM_FX.banner : .12)));
       if (auraOk && s.has("standard")) auraFriends(ITEM_FX.standardR).forEach(o => setFx(o, "aura_dr", 1.3, ac(e.itemV5 ? STANDARD_V5 : Math.min(.6, .12 * AB))));
-      if (s.has("hpring") && e.hp < e.maxhp) heal(e, BV5 ? ITEM_V7.hpringRegen : e.itemV6 ? ITEM_V6.hpringRegen : e.itemV5 ? ITEM_REGEN_V5.hpring : e.maxhp * .012, true, e, "Ring of Health");
-      if (s.has("herbs") && e.hp < e.maxhp) heal(e, BV5 ? ITEM_V7.herbs : e.itemV5 ? ITEM_REGEN_V5.herbs : e.maxhp * .006, true, e, "Mending Herbs");
-      if (s.has("heart") && e.hp < e.maxhp) heal(e, ITEM_V7.heart, true, e, "Titan's Heart");
+      if (s.has("hpring") && e.hp < e.maxhp) heal(e, (BV5 ? ITEM_V7.hpringRegen : e.itemV6 ? ITEM_V6.hpringRegen : e.itemV5 ? ITEM_REGEN_V5.hpring : e.maxhp * .012) * cs, true, e, "Ring of Health");
+      if (s.has("herbs") && e.hp < e.maxhp) heal(e, (BV5 ? ITEM_V7.herbs : e.itemV5 ? ITEM_REGEN_V5.herbs : e.maxhp * .006) * cs, true, e, "Mending Herbs");
+      if (s.has("heart") && e.hp < e.maxhp) heal(e, ITEM_V7.heart * cs, true, e, "Titan's Heart");
       if (auraOk && s.has("cuirass")) auraFriends(ITEM_FX.cuirassR).forEach(o => setFx(o, "aura_as", 1.3, ac(ITEM_FX.cuirassAs)));
       if (auraOk && s.has("pipe")) auraFriends(e.itemV6 ? ITEM_V6.pipeR : 3).forEach(o => setFx(o, "spellward", 1.3, ac(e.itemV6 ? ITEM_V6.pipe : Math.min(.6, .25 * AB))));
-      if (auraOk && s.has("mender")) auraFriends(ITEM_FX.menderR).forEach(o => { if (e.auraV2) { if (o.mendTick === tick) return; o.mendTick = tick; } if (o.hp < o.maxhp) heal(o, BV5 ? ITEM_V7.mender : 4 * AB, true, e, "Mender's Charm"); });
+      if (auraOk && s.has("mender")) {
+        const want = (BV5 ? ITEM_V7.mender : 4 * AB) * cs;
+        auraFriends(ITEM_FX.menderR).forEach(o => {
+          let amt = want;
+          if (e.auraV2) {
+            const prev = o.mendTick === tick ? (o.mendAmt || 0) : 0;
+            if (prev >= want) return;
+            amt = want - prev; o.mendTick = tick; o.mendAmt = want;
+          }
+          if (o.hp < o.maxhp && amt > 0) heal(o, amt, true, e, "Mender's Charm");
+        });
+      }
     }
     if (s.has("antimagic") && e.shellV2) e.engT = shellEngaged(e) ? t : null; // shell v2: it fires the moment you engage an enemy hero, whenever it is off cooldown
     else if (s.has("antimagic")) { if (enemiesNear(e, e.x, e.y, 7).some(x => x.kind === "champ")) { if (e.engT == null) e.engT = t; } else e.engT = null; } // the clock on the Shell starts when an enemy hero comes into view
     const cdr = e.itemCdr || 1;
     (e.cons || []).forEach(c => {
       if (t < c.ready) return;
-      if (c.k === "salve" && e.hp / e.maxhp < ITEM_FX.salveAt) { c.ready = t + ITEMS[c.k].cd * cdr; heal(e, e.itemV6 ? ITEM_V6.salve : e.itemV5 ? SALVE_V5 : e.maxhp * .35, false, e, "Healing Salve"); txt(e, "Salve", "#9cf09c"); }
-      else if (c.k === "elixir" && live(e.tgt) && d(e, e.tgt) <= e.range + 1) { c.ready = t + ITEMS[c.k].cd * cdr; setFx(e, "asbuf", ITEM_FX.elixirDur, e.itemV5 ? ELIXIR_V5 / Math.max(.3, e.as - ELIXIR_V5) : .25); txt(e, "Fury!", "#ff8a7a"); }
-      else if (c.k === "net") { const v = minBy(enemiesNear(e, e.x, e.y, ITEM_FX.netR).filter(x => x.kind === "champ"), x => d(x, e)); if (v) { c.ready = t + ITEMS[c.k].cd * cdr; setFx(v, "root", ITEM_FX.netRoot); shot(e, v, "#c9a46a", 2); txt(v, "Netted", "#e8cf9a"); } }
-      else if (c.k === "shiva") { const vs = enemiesNear(e, e.x, e.y, ITEM_FX.shivaR); if (vs.length >= ITEM_FX.shivaMin) { c.ready = t + ITEMS[c.k].cd * cdr; aoe(e.x, e.y, ITEM_FX.shivaR, "#9fe4ff", .6); vs.forEach(x => { deal(e, x, ITEM_FX.shivaDmg, { aoe: 1, ab: "Shiva's Guard", itemProc: 1 }); if (live(x)) setFx(x, "slow", ITEM_FX.shivaSlowDur, ITEM_FX.shivaSlow); }); txt(e, "Shiva's Guard", "#bdeeff"); } }
-      else if (c.k === "antimagic" && e.engT != null && (e.shellV2 || t - e.engT >= e.shellAt - 1e-6)) { const sd = e.itemV6 ? ITEM_V6.shellDur : 5; c.ready = t + ITEMS[c.k].cd * cdr; setFx(e, "shell", sd, e.itemV6 ? 1 : .7); if (e.itemV6) e.shellFull = 1; ev({ ty: "shell", id: e.id, dur: sd }); txt(e, "Anti-Magic Shell", "#9ff0e0"); }
-      else if (c.k === "mirrorshield" && e.hp / e.maxhp < ITEM_FX.mirrorAt) { c.ready = t + ITEMS[c.k].cd * cdr; setFx(e, "mirror", ITEM_FX.mirrorDur, ITEM_FX.mirrorReflect); if (HV3 && kit.addShield) kit.addShield(e, ITEM_FX.mirrorShield, ITEM_FX.mirrorDur); aoe(e.x, e.y, 1.1, "#d098ff", .5); txt(e, "Mirror Shield", "#e4c4ff"); }
+      if (c.k === "salve" && e.hp / e.maxhp < ITEM_FX.salveAt) { c.ready = t + ITEMS[c.k].cd * cdr; heal(e, (e.itemV6 ? ITEM_V6.salve : e.itemV5 ? SALVE_V5 : e.maxhp * .35) * cs, false, e, "Healing Salve"); txt(e, "Salve", "#9cf09c"); }
+      else if (c.k === "elixir" && live(e.tgt) && d(e, e.tgt) <= e.range + 1) { c.ready = t + ITEMS[c.k].cd * cdr; setFx(e, "asbuf", ITEM_FX.elixirDur, (e.itemV5 ? ELIXIR_V5 / Math.max(.3, e.as - ELIXIR_V5) : .25) * cs); txt(e, "Fury!", "#ff8a7a"); }
+      else if (c.k === "net") { const v = minBy(enemiesNear(e, e.x, e.y, ITEM_FX.netR).filter(x => x.kind === "champ"), x => d(x, e)); if (v) { c.ready = t + ITEMS[c.k].cd * cdr; setFx(v, "root", ITEM_FX.netRoot * cs); shot(e, v, "#c9a46a", 2); txt(v, "Netted", "#e8cf9a"); } }
+      else if (c.k === "shiva") { const vs = enemiesNear(e, e.x, e.y, ITEM_FX.shivaR); if (vs.length >= ITEM_FX.shivaMin) { c.ready = t + ITEMS[c.k].cd * cdr; aoe(e.x, e.y, ITEM_FX.shivaR, "#9fe4ff", .6); vs.forEach(x => { deal(e, x, ITEM_FX.shivaDmg * cs, { aoe: 1, ab: "Shiva's Guard", itemProc: 1 }); if (live(x)) setFx(x, "slow", ITEM_FX.shivaSlowDur, ITEM_FX.shivaSlow * cs); }); txt(e, "Shiva's Guard", "#bdeeff"); } }
+      else if (c.k === "antimagic" && e.engT != null && (e.shellV2 || t - e.engT >= e.shellAt - 1e-6)) { const sd = (e.itemV6 ? ITEM_V6.shellDur : 5) * cs; c.ready = t + ITEMS[c.k].cd * cdr; setFx(e, "shell", sd, e.itemV6 ? 1 : .7); if (e.itemV6) e.shellFull = 1; ev({ ty: "shell", id: e.id, dur: sd }); txt(e, "Anti-Magic Shell", "#9ff0e0"); }
+      else if (c.k === "mirrorshield" && e.hp / e.maxhp < ITEM_FX.mirrorAt) { c.ready = t + ITEMS[c.k].cd * cdr; setFx(e, "mirror", ITEM_FX.mirrorDur, ITEM_FX.mirrorReflect * cs); if (HV3 && kit.addShield) kit.addShield(e, ITEM_FX.mirrorShield * cs, ITEM_FX.mirrorDur); aoe(e.x, e.y, 1.1, "#d098ff", .5); txt(e, "Mirror Shield", "#e4c4ff"); }
       else if (c.k === "scroll" && e.itemV6) { // Rune of Homecoming v6: whenever off cooldown, as the castle comes under attack or the hero runs low, a 1.5s channel, then home
         if (e.orphan || !p.castle || p.castle.dead || d(e, p.castle) <= 4 || e.runeAt != null || (sdOn() && t >= SD_AT)) return; // no way home once sudden death is called
         const castleHit = t - (p.castleHitT == null ? -99 : p.castleHitT) < .3, lowHp = e.hp / e.maxhp < ITEM_V6.runeLow && !(HV3 && e.kind === "champ" && kit.standGround(e));
         if (!(castleHit || lowHp)) return;
         c.ready = t + ITEM_V6.runeCd * cdr; e.runeAt = t + ITEM_V6.runeChannel; ev({ ty: "rune", id: e.id, dur: ITEM_V6.runeChannel }); txt(e, "Homecoming...", "#d6c2ff");
         pending.push({ ab: null, at: +(t + ITEM_V6.runeChannel).toFixed(2), fn: () => { e.runeAt = null; if (e.dead || !p.castle || p.castle.dead || (sdOn() && t >= SD_AT)) return;
-          const grp = [e].concat(friendsNear(e.pid, e.x, e.y, ITEM_FX.runeR).filter(o => o !== e && o.kind !== "totem" && P[o.pid] && P[o.pid].castle && !P[o.pid].castle.dead));
+          const grp = [e].concat(friendsNear(e.pid, e.x, e.y, ITEM_FX.runeR * cs).filter(o => o !== e && o.kind !== "totem" && P[o.pid] && P[o.pid].castle && !P[o.pid].castle.dead));
           grp.forEach((o, i) => { const cs = P[o.pid].castle, a = i * 2.399, r = 1.1 + (i % 3) * .45; aoe(o.x, o.y, .7, "#b48cff", .5); ev({ ty: "runeport", x: o.x, y: o.y }); o.x = cs.x + dcos(a) * r; o.y = cs.y + .4 + dsin(a) * r * .8; o.tgt = null; aoe(o.x, o.y, .7, "#b48cff", .5); ev({ ty: "runeport", x: o.x, y: o.y }); });
           txt(e, "Homecoming!", "#d6c2ff"); } }); }
       else if (c.k === "scroll" && !e.orphan && t - (p.castleHitT == null ? -99 : p.castleHitT) < .3 && p.castle && !p.castle.dead && d(e, p.castle) > 4) { // Rune of Homecoming: once a battle, as the castle comes under attack
@@ -1002,6 +1052,11 @@ function runBattle(plans, seed, opts = {}) {
     const hunting = p.ordV2 && planOf(e) === "hunt" && !e.cart && !e.ram && e.key !== "raider" && e.purpose !== "castle";
     for (let i = hunting ? p.huntIndex : 0; i < p.targets.length; i++) {
       const k = p.targets[i];
+      if (k === "@hill") {
+        if (!hillClaimed && !sdOn() && !isHillEngine(e)) return ordersOnly ? "@hill" : null;
+        if (hunting && !preview) p.huntIndex = i + 1;
+        continue;
+      }
       const q = PV && PICK_ROLES[k] ? roleGoal(p, e, k, ok) : ok(k) ? k : null;
       if (q && (!hunting || live(P[q].champ))) return q;
       if (hunting && !preview) p.huntIndex = i + 1;
@@ -1040,7 +1095,7 @@ function runBattle(plans, seed, opts = {}) {
     if (o.wallTgt?.hp > 0 && o.wallTgt.pid === pid) return true;
     if (!fieldFighter(o)) return false;
     // Engines follow the castle list even while the rest of a wave defends home.
-    if (!engine && (o.order === "guard" || o.waveDef || o.hunter || o.retreating || (holdsHill(o) && t < HOLD_END))) return false;
+    if (!engine && (o.order === "guard" || o.waveDef || o.hunter || o.retreating || holdsHill(o))) return false;
     return goalPid(o, false, true) === pid;
   }
   // Targeting priorities by kind of fighter (the plan's gprio = { hero, melee, ranged, heal }); reach is engageR, or ENGAGED_R for the army already being fought.
@@ -1055,7 +1110,8 @@ function runBattle(plans, seed, opts = {}) {
     const p = P[e.pid];
     if (!p.ordV2 || e.order === "guard" || UNITS[e.key]?.tower || sdOn() || o.pid === "neutral") return true;
     if (p.fallbackUntil > t && live(p.castle) && d(o, p.castle) <= 6) return true;
-    if (inCentre(o.x, o.y) && (inCentre(e.x, e.y) || (holdsHill(e) && t < HOLD_END))) return true;
+    const nearHill = o2 => hyp(o2.x - ctrX, o2.y - ctrY) <= CTR_R + 2.2;
+    if ((inCentre(o.x, o.y) || (holdsHill(e) && nearHill(o))) && (inCentre(e.x, e.y) || holdsHill(e))) return true;
     if (hasAggro(e) && e.aggro.src.pid === o.pid) return true;
     if (p.clashUntil.get(o.pid) > tick) return true;
     const current = goalPid(e, true, preview);
@@ -1068,14 +1124,14 @@ function runBattle(plans, seed, opts = {}) {
     if (!p.ordV2 || e.order === "guard" || (p.fallbackUntil > t && live(p.castle) && d(o, p.castle) <= 6)) return true;
     const pl = planOf(e);
     if (distance > SIEGE_REACH && (pl === "siege" || (pl === "hunt" && o.kind !== "champ") ||
-        (holdsHill(e) && t < HOLD_END && !inCentre(o.x, o.y) && !inCentre(e.x, e.y)))) return false;
+        (holdsHill(e) && hyp(o.x - ctrX, o.y - ctrY) > CTR_R + 2.2 && !inCentre(e.x, e.y)))) return false;
     return canEngage(e, o);
   }
   function groupPick(e) {
     const list = P[e.pid].gprio[grpOf(e)]; if (!list) return null; const eng = engagedPid(e);
     for (const cat of list) {
       if (cat === "castle") {
-        if (holdsHill(e) && t < HOLD_END) continue;
+        if (holdsHill(e)) continue;
         const g = goalPid(e), reach = Math.max(ENGAGED_R, (e.range || 1.1) + 1.5);
         const c = g && ents.find(o => !o.dead && o.kind === "castle" && o.pid === g && d(o, e) <= reach);
         if (c) return c;
@@ -1181,8 +1237,8 @@ function runBattle(plans, seed, opts = {}) {
     if (guard || escort) return null;
     if (PV && fpl !== "hunt" && fpl !== "slayer" && fpl !== "assault") { const cs = ents.filter(o => !o.dead && o.kind === "castle" && hostile(e.pid, o.pid) && (!goal || o.pid === goal) && d(o, e) <= PASSING_CASTLE); if (cs.length) return minBy(cs, o => Math.round(d(o, e) * 1e3) + fairTie(seed, e.pid, o.pid)); } // a rival castle on the way
     { const rv = [...p.revenge].filter(q => P[q] && fighting(q) && hostile(e.pid, q)).map(q => ents.find(o => !o.dead && o.kind === "champ" && o.pid === q && vis(o, e))).filter(Boolean); if (rv.length) return minBy(rv, o => d(o, e)); }
-    if (holdsHill(e) && t < HOLD_END) { // contest the battleground: only fight what stands on the hill
-      const onHill = ents.filter(o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e) && inCentre(o.x, o.y));
+    if (holdsHill(e)) { // contest the battleground: engage any hostile army on or approaching the hill
+      const onHill = ents.filter(o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e) && hyp(o.x - ctrX, o.y - ctrY) <= CTR_R + 2.2);
       return onHill.length ? minBy(onHill, o => d(o, e)) : null;
     }
     if (p.ordV2) { // orders v2: the army plan says what comes next once the fight in front of it is over
@@ -1816,7 +1872,7 @@ function runBattle(plans, seed, opts = {}) {
     const tower = UNITS[e.key]?.tower;
     if (tower && e.tgt && !defenceCanTarget(e, e.tgt)) e.tgt = towerPick(e);
     const o = e.tgt;
-    if (!live(o)) { if (e.order === "escort" && live(p.champ)) moveToward(e, p.champ.x, p.champ.y + .3, 1.1); else if (holdsHill(e) && t < HOLD_END && e.order !== "guard" && !e.militia && (e.kind === "champ" || e.kind === "unit")) { const a = e.id * 2.399, rr = .4 + (e.id % 4) * .35; moveToward(e, ctrX + dcos(a) * rr, ctrY + dsin(a) * rr, .15); } else moveToward(e, e.hx, e.hy, .2); return; }
+    if (!live(o)) { if (e.order === "escort" && live(p.champ)) moveToward(e, p.champ.x, p.champ.y + .3, 1.1); else if (holdsHill(e) && e.order !== "guard" && !e.militia && (e.kind === "champ" || e.kind === "unit")) { const a = e.id * 2.399, rr = .4 + (e.id % 4) * .35; moveToward(e, ctrX + dcos(a) * rr, ctrY + dsin(a) * rr, .15); } else moveToward(e, e.hx, e.hy, .2); return; }
     const reach = e.range + (o.kind === "castle" ? .45 : 0);
     if (d(e, o) > reach) {
       if (e.range < 1.5 && o.kind !== "castle" && d(e, o) < 4) { // melee spread around the target to box it in
@@ -1850,20 +1906,21 @@ function runBattle(plans, seed, opts = {}) {
       }
       if (e.cls === "rogue") e.hits = (e.hits || 0) + 1;
       if (e.cls === "archer" && (!V4 || t - e.hitT < 1)) { const th = minBy(enemiesNear(e, e.x, e.y, 2.6).filter(x => x.range < 2.5), x => d(x, e)); if (th) e.fleeUntil = t + .6; } // from BAL_V4 only while being hit
-      if (dealt && e.itemSet && e.itemSet.size && live(o)) { if (e.itemSet.has("frostdagger")) setFx(o, "slow", ITEM_FX.frostDur, ITEM_FX.frostSlow); if (e.itemSet.has("venomorb")) addDot(o, e, ITEM_FX.venomDps, ITEM_FX.venomDur, "orb");
-        if (e.itemSet.has("corruptorb")) setFx(o, "vuln", ITEM_FX.corruptDur, ITEM_FX.corruptVuln);
-        if (e.itemSet.has("fireorb")) { const fr = e.itemV6 ? ITEM_V6.fireR : 1.3, sp = enemiesNear(e, o.x, o.y, fr).filter(x => x !== o); ev({ ty: "fireorb", x: o.x, y: o.y, r: fr, dur: .35 }); sp.forEach(x => deal(e, x, dealt * (e.itemV6 ? ITEM_V6.fireSplash : .35), { aoe: 1, ab: "Orb of Fire", itemProc: 1 })); }
-        if (e.itemSet.has("sparkstone")) { e.sparkN = (e.sparkN || 0) + 1; if (e.sparkN % ITEM_FX.sparkEvery === 0 && live(o)) { shot(e, o, "#70c8ff", 1.5); deal(e, o, ITEM_FX.sparkDmg, { aoe: 1, ab: "Sparkstone", atype: "magic", itemProc: 1 }); } }
+      if (dealt && e.itemSet && e.itemSet.size && live(o)) { const cs = e.capScale || 1;
+        if (e.itemSet.has("frostdagger")) setFx(o, "slow", ITEM_FX.frostDur, ITEM_FX.frostSlow * cs); if (e.itemSet.has("venomorb")) addDot(o, e, ITEM_FX.venomDps * cs, ITEM_FX.venomDur, "orb");
+        if (e.itemSet.has("corruptorb")) setFx(o, "vuln", ITEM_FX.corruptDur, ITEM_FX.corruptVuln * cs);
+        if (e.itemSet.has("fireorb")) { const fr = e.itemV6 ? ITEM_V6.fireR : 1.3, sp = enemiesNear(e, o.x, o.y, fr).filter(x => x !== o); ev({ ty: "fireorb", x: o.x, y: o.y, r: fr, dur: .35 }); sp.forEach(x => deal(e, x, dealt * (e.itemV6 ? ITEM_V6.fireSplash : .35) * cs, { aoe: 1, ab: "Orb of Fire", itemProc: 1 })); }
+        if (e.itemSet.has("sparkstone")) { e.sparkN = (e.sparkN || 0) + 1; if (e.sparkN % ITEM_FX.sparkEvery === 0 && live(o)) { shot(e, o, "#70c8ff", 1.5); deal(e, o, ITEM_FX.sparkDmg * cs, { aoe: 1, ab: "Sparkstone", atype: "magic", itemProc: 1 }); } }
         if (e.itemSet.has("maelstrom") && rng() < ITEM_FX.maelChance) {
           let cur = o; const hit = new Set([o]);
-          deal(e, o, ITEM_FX.maelDmg, { aoe: 1, ab: "Maelstrom", atype: "magic", itemProc: 1 }); shot(e, o, "#64d8ff", 2);
+          deal(e, o, ITEM_FX.maelDmg * cs, { aoe: 1, ab: "Maelstrom", atype: "magic", itemProc: 1 }); shot(e, o, "#64d8ff", 2);
           for (let j = 1; j < ITEM_FX.maelJumps; j++) {
             const nx = minBy(enemiesNear(e, cur.x, cur.y, ITEM_FX.maelR).filter(x => !hit.has(x) && x.kind !== "castle"), x => d(cur, x));
-            if (!nx) break; hit.add(nx); shot(cur, nx, "#64d8ff", 2); deal(e, nx, ITEM_FX.maelDmg, { aoe: 1, ab: "Maelstrom", atype: "magic", itemProc: 1 }); cur = nx;
+            if (!nx) break; hit.add(nx); shot(cur, nx, "#64d8ff", 2); deal(e, nx, ITEM_FX.maelDmg * cs, { aoe: 1, ab: "Maelstrom", atype: "magic", itemProc: 1 }); cur = nx;
           }
         }
         if (e.itemSet.has("basher") && live(o) && o.kind !== "castle" && !(e.bashT > t) && rng() < ITEM_FX.bashChance) {
-          e.bashT = t + ITEM_FX.bashCd; setFx(o, "stun", ITEM_FX.bashStun); deal(e, o, ITEM_FX.bashDmg, { aoe: 1, ab: "Skullbasher", itemProc: 1 }); txt(o, "Bash!", "#ff8a6a");
+          e.bashT = t + ITEM_FX.bashCd; setFx(o, "stun", ITEM_FX.bashStun * cs); deal(e, o, ITEM_FX.bashDmg * cs, { aoe: 1, ab: "Skullbasher", itemProc: 1 }); txt(o, "Bash!", "#ff8a6a");
         } }
       if (dealt && e.poison) { addDot(o, e, e.poison.dps, 4, "poison"); if (e.poison.weaken) setFx(o, "weaken", 4); }
     }
@@ -1888,7 +1945,22 @@ function runBattle(plans, seed, opts = {}) {
       if (e.sh && e.sh.length && e.sh.some(x => x.until > t && x.amt > 0)) fl |= 64;
       dd[i * 4] = +e.x.toFixed(2); dd[i * 4 + 1] = +e.y.toFixed(2); dd[i * 4 + 2] = Math.max(0, Math.round(e.hp)); dd[i * 4 + 3] = fl;
     });
-    const fr = { t: +t.toFixed(2), al, d: dd }; if (walls.length) fr.w = walls.map(w => (w.born != null && w.born > t ? 0 : Math.round(w.hp))); fr.c = ctrHolder != null ? idx[ctrHolder] : -1; frames.push(fr);
+    const fr = { t: +t.toFixed(2), al, d: dd }; if (walls.length) fr.w = walls.map(w => (w.born != null && w.born > t ? 0 : Math.round(w.hp))); fr.c = ctrHolder != null ? idx[ctrHolder] : -1;
+    {
+      let leadPid = hillClaimed;
+      if (!leadPid) {
+        let best = 0;
+        order.forEach(q => { const v = hillProg[q] || 0; if (v > best) { best = v; leadPid = q; } });
+      }
+      const hState = hillClaimed ? 3 : hillContested ? 2 : ctrHolder ? 1 : 0;
+      const leadProg = leadPid ? Math.round(((hillProg[leadPid] || 0) / HILL_CAPTURE_SECS) * 100) : 0;
+      if (hState > 0 || leadProg > 0) {
+        const actProg = ctrHolder ? Math.round(((hillProg[ctrHolder] || 0) / HILL_CAPTURE_SECS) * 100) : leadProg;
+        const myProg = Math.round(((hillProg[mePid] || 0) / HILL_CAPTURE_SECS) * 100);
+        fr.h = [ctrHolder != null ? idx[ctrHolder] : -1, actProg, leadPid != null ? idx[leadPid] : -1, leadProg, myProg, hState];
+      }
+    }
+    frames.push(fr);
   }
 
   // sudden death: carry every surviving hero and soldier to the middle of the map, one camp per lord around the ring, then fight to the death
@@ -1947,7 +2019,7 @@ function runBattle(plans, seed, opts = {}) {
     for (let i = pending.length - 1; i >= 0; i--) if (pending[i].at <= t) { const pe = pending.splice(i, 1)[0]; curAb = pe.ab; pe.fn(); curAb = null; }
     if (HV3) kit.world();
     if (tick % 10 === 0) { updateLone(); order.forEach(pid => { const p = P[pid]; if (p.alive && !p.frenzy && p.castle.hp / p.castle.maxhp <= .2) { p.frenzy = true; aoe(p.castle.x, p.castle.y, 3, "#ff5a2a", 1.2); txt(p.castle, "Desperation Frenzy!", "#ff8a4a"); log(`${poss(pid)} defenders fight with Desperation Frenzy!`, "big"); H({ kind: "frenzy", pid, x: p.castle.x, y: p.castle.y, score: 50 }); } }); council(); }
-    if (tick % 20 === 0 && !opts.duel) centreTick();
+    if (tick % 10 === 0 && !opts.duel && !sdOn()) centreTick();
     // reinforcement waves (from 12 Nov 2026): each castle sends the garrison out when its conditions are met, never sooner than WAVE_GAP after the last, and forced out at each minute mark
     if (V3 && !opts.duel && !sdOn() && tick % 5 === 0) order.forEach(pid => {
       const p = P[pid]; if (!p.alive || !p.waves || !p.waves.length) return;
@@ -2104,9 +2176,10 @@ function runBattle(plans, seed, opts = {}) {
   let champion = alive[0] || order.find(pid => P[pid].place === 1) || order.slice().sort((x, y) => (P[y].elimT ?? 0) - (P[x].elimT ?? 0))[0];
   if (P[champion].place !== 1) P[champion].place = 1;
   if (teamWin) { teamWin = teamWin.filter(pid => P[pid].alive);
-    if (teamWin.length > 1 && AV2) { // allies who win together share the top places, the one with the most castle health left first
+    if (teamWin.length > 1 && AV2) { // allies who win together share the top places by combat contribution (castles razed, damage dealt, castle HP%)
       const hpf = pid => P[pid].castle.hp / P[pid].castle.maxhp;
-      teamWin.sort((a, b) => (hpf(b) - hpf(a)) || (P[b].kills - P[a].kills) || (hash(seed, botSeed(a)) - hash(seed, botSeed(b))) || (a < b ? -1 : 1)).forEach((pid, i) => { P[pid].place = i + 1; });
+      const dmgOf = pid => ents.filter(e => e.pid === pid && e.tel && e.kind !== "castle").reduce((a, e) => a + (e.tel.dealt || 0), 0) + (P[pid].trapDmg || 0);
+      teamWin.sort((a, b) => (P[b].castles - P[a].castles) || (dmgOf(b) - dmgOf(a)) || (hpf(b) - hpf(a)) || (hash(seed, botSeed(a)) - hash(seed, botSeed(b))) || (a < b ? -1 : 1)).forEach((pid, i) => { P[pid].place = i + 1; });
       champion = teamWin[0]; }
     else if (teamWin.length > 1) teamWin.forEach(pid => { P[pid].place = 1; }); else teamWin = null; }
   if (teamWin) log(`${teamWin.map(nm).join(" and ")} win the Daily Siege together!`, "big");
@@ -2135,17 +2208,40 @@ function runBattle(plans, seed, opts = {}) {
     if (take && P[vic].gbrk) P[vic].gbrk.betray -= take;
   }); // +2 pts + 1 per prior day allied per knocked-out betrayed ally (capped at TREACHERY_CAP per battle) + 25% of each victim's spoils
   const W8 = PV ? (DAY_WEIGHT_PICK[opts.dayNo] || 1) : dayWeight(BV, opts.dayNo);
-  const hillTop = ZV ? (() => { const hs = order.map(q => st(q).hold || 0), mx = Math.max(0, ...hs); return mx >= HILL_MIN ? order.filter((q, i) => hs[i] === mx) : []; })() : []; // zones v1: whoever held the hill longest (a tie shares it)
-  const PLV2 = plans.some(p => p.placeV2), placeOf = pid => placePts(PLV2, P[pid].place, order.length); // placement points (see placePts)
+  const hillWinner = hillClaimed || (() => {
+    const hs = order.map(q => hillProg[q] || 0), mx = Math.max(0, ...hs);
+    if (mx < HILL_MIN) return null;
+    return order.filter((q, i) => hs[i] === mx).sort((a, b) => (P[a].place - P[b].place) || (fairTie(seed, a, 37) - fairTie(seed, b, 37)))[0];
+  })();
+  const hillAward = opts.dayNo === 7 ? HILL_PTS_FINALE : HILL_PTS;
+  const PLV2 = plans.some(p => p.placeV2), placeOf = pid => placePts(PLV2, P[pid].place, order.length, opts.dayNo); // placement points (see placePts)
+  const castlePtsOf = pid => (PLV2 ? Math.min(CASTLE_SCORE_CAP, (P[pid].castles || 0) * CASTLE_SCORE_PTS) : 0);
+  const ksPts = {};
+  if (PLV2 && (opts.dayNo || 1) >= KINGSLAYER_FROM_DAY) {
+    order.forEach(vic => {
+      if (RANKS[vic] === 1 && !P[vic].alive) {
+        const killer = st(vic).fellTo;
+        if (killer && killer !== vic && P[killer]) ksPts[killer] = (ksPts[killer] || 0) + KINGSLAYER_PTS;
+      }
+    });
+  }
   // survivor (plans stamped survV1): a lord whose hero is on its feet when the battle ends scores SURVIVOR_PTS more, castle standing or not
   const surv = pid => { const pl = plans.find(q => q.pid === pid), h = P[pid].champ; return !!(pl && pl.survV1 && h && !h.dead); };
   // the battle report's scoreboard (battles from 20 Nov): hero deaths, assists, and damage dealt in all, to heroes and to castles
   const BOARD2 = plans.some(p => p.skV2), board = pid => { const mine = ents.filter(e => e.pid === pid && e.tel && e.kind !== "castle"), sum = k => Math.round(mine.reduce((a, e) => a + (e.tel[k] || 0), 0));
     return { deaths: ents.filter(e => e.pid === pid && e.kind === "champ").reduce((a, e) => a + e.tel.deaths, 0), assists: P[pid].assists || 0, dmg: sum("dealt") + Math.round(P[pid].trapDmg || 0), dmgH: sum("toChamp"), dmgC: sum("toCastle") }; };
-  const ptsBreak = pid => { const rawP = placeOf(pid), rawH = hillTop.includes(pid) ? HILL_PTS : 0, place = Math.round(rawP * W8), hill = rawH ? Math.round((rawP + rawH) * W8) - place : 0, betray = treachPts[pid] || 0;
-    return { place, ...(hill ? { hill } : {}), ...(betray ? { betray } : {}) }; };
-  const results = order.map(pid => ({ pid, name: nm(pid), color: P[pid].color, cls: P[pid].cls, place: P[pid].place, kills: P[pid].kills, ukills: P[pid].ukills, castles: P[pid].castles,
-    points: Math.round((placeOf(pid) + (hillTop.includes(pid) ? HILL_PTS : 0)) * W8) + (treachPts[pid] || 0), pts: ptsBreak(pid), ...(treach[pid] ? { treachery: treach[pid] } : {}), ...(P[pid].bcastles ? { bcastles: P[pid].bcastles } : {}), ...(P[pid].loneMax ? { lone: P[pid].loneMax } : {}), ...(surv(pid) ? { survivor: 1 } : {}), ...(hillTop.includes(pid) ? { hill: 1 } : {}), fellAt: P[pid].elimT, gold: Math.round(P[pid].gold), ...(BOARD2 ? board(pid) : {}) })).sort((a, b) => a.place - b.place);
+  const ptsBreak = pid => {
+    const rawP = placeOf(pid), place = PLV2 ? rawP : Math.round(rawP * W8);
+    const castles = castlePtsOf(pid), kingslayer = ksPts[pid] || 0;
+    const hill = hillWinner === pid ? (PLV2 ? hillAward : Math.round(HILL_PTS * W8)) : 0;
+    const betray = treachPts[pid] || 0;
+    return { place, ...(castles ? { castles } : {}), ...(kingslayer ? { kingslayer } : {}), ...(hill ? { hill } : {}), ...(betray ? { betray } : {}) };
+  };
+  const results = order.map(pid => {
+    const pb = ptsBreak(pid), totalPts = Object.values(pb).reduce((a, b) => a + b, 0);
+    return { pid, name: nm(pid), color: P[pid].color, cls: P[pid].cls, place: P[pid].place, kills: P[pid].kills, ukills: P[pid].ukills, castles: P[pid].castles,
+      points: totalPts, pts: pb, ...(treach[pid] ? { treachery: treach[pid] } : {}), ...(P[pid].bcastles ? { bcastles: P[pid].bcastles } : {}), ...(P[pid].loneMax ? { lone: P[pid].loneMax } : {}), ...(surv(pid) ? { survivor: 1 } : {}), ...(hillWinner === pid ? { hill: 1 } : {}), ...(ksPts[pid] ? { kingslayer: 1 } : {}), fellAt: P[pid].elimT, gold: Math.round(P[pid].gold), ...(BOARD2 ? board(pid) : {}) };
+  }).sort((a, b) => a.place - b.place);
   const TEL_COST = { footman: 50, bowman: 70, knight: 120, healer: 100, raider: 110, mage: 140, sniper: 160, ram: 240, cart: 200, catapult: 220 }; // telemetry keeps the prices from before 15 Nov 2026 so recorded battles replay identically
   const invest = (type, lvl) => { const c = TEL_COST[type] ?? UNITS[type].cost; let g = c; for (let l = 1; l < lvl; l++) g += Math.round(c * .5 * l); return g; };
   const tel = { duration: Math.min(t, SV ? SD_AT + SD_COUNT + SD_LEN : TMAX),

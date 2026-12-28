@@ -36,7 +36,9 @@ function boardRows(through = DAY - 1) { // [{id,name,color,banner,cls,lvl,pts,la
 }
 // boardRows starts in seat order. Use the battle builder’s tie break for both the price and the payout.
 function boardRanks(rows = boardRows()) {
-  return rankMap(Object.fromEntries(rows.map(r => [r.id, r.pts])), rows.map(r => r.id));
+  const stats = isLive() && typeof wStandingsStats === "function" ? wStandingsStats(LIVE, liveClock().week) : null;
+  const seedKey = isLive() ? liveClock().week : "practice";
+  return rankMap(Object.fromEntries(rows.map(r => [r.id, r.pts])), rows.map(r => r.id), stats, seedKey);
 }
 function rankedRows(rows = boardRows()) {
   const ranks = boardRanks(rows);
@@ -210,9 +212,11 @@ function reportSheet(id) {
   const nm = pid => pid === me ? (isLive() ? MY_NAME : "You") : (isLive() ? nameOf(pid) : ((d.names && d.names[pid]) || (RIVALS.find(r => r.id === pid) || {}).name || "Someone"));
   if (sheet.insp && d.plans) return lordSheet(d, sheet.insp, nm);
   const sorted = d.results.slice().sort((a, b) => a.place - b.place || b.points - a.points), gain = d.gain[me] || 0;
-  const dayKey = id && id !== "practice" ? String(id).split("~")[0] : null;
-  const wt = (dayKey ? pickV1For(dayKey) : pickV1Now()) ? (DAY_WEIGHT_PICK[d.day] || 1) : dayWeight(dayKey ? balV2For(dayKey) : true, d.day);
-  const multNote = wt > 1 ? `<p class="twistnote"><b>${wt}× points day:</b> Placement and King of the Hill points counted ${wt}× on Day ${d.day}. Contracts and betrayals are not multiplied.</p>` : "";
+  const multNote = d.day === 7
+    ? `<p class="twistnote"><b>Day 7 Finale:</b> Top 3 placement paid 5 / 3 / 2, King of the Hill paid +${HILL_PTS_FINALE}, and Kingslayer paid +${KINGSLAYER_PTS}.</p>`
+    : d.day >= KINGSLAYER_FROM_DAY
+      ? `<p class="twistnote"><b>Kingslayer active:</b> Destroying the 1st-place leader's castle paid +${KINGSLAYER_PTS} bonus points on Day ${d.day}.</p>`
+      : "";
   return head(null, `Day ${d.day} report`, d.team ? "Allies won the Daily Siege together" : "The battle has been fought") + `<div class="body">
     ${dayChips(id, d)}
     ${mine ? `<div class="rhead"><div class="rsum"><b>${mine.place === 1 ? (d.team ? "Victory, together" : "Victory") : ord(mine.place) + " of " + d.results.length}</b><span>${mine.points} pt${mine.points === 1 ? "" : "s"} · <i class="coin"></i> ${signedGold(d.gold[me] ?? mine.gold ?? 0)}g${gain ? ` · +${gain} lvl` : ""}</span></div>` : `<div class="rhead"><p class="muted">You weren't in this battle.</p>`}<div class="rbtns"><button class="btn wax" data-act="rwatch" data-v="${id}">Watch</button><button class="btn wood" data-act="rreelm" data-v="${id}">Highlights</button><button class="btn small wide" data-act="rshare" data-v="${id}">Share the day</button></div></div>
@@ -232,10 +236,14 @@ function ptsParts(r) {
   const contract = (p && p.contract) || r.contract || 0;
   const betray = p ? (p.betray || 0) : (r.treachery ? r.treachery * TREACHERY_PTS : 0);
   const hill = (p && p.hill) || 0;
-  const place = p && p.place != null ? p.place : Math.max(0, (r.points || 0) - contract - betray - hill);
+  const castles = (p && p.castles) || 0;
+  const kingslayer = (p && p.kingslayer) || 0;
+  const place = p && p.place != null ? p.place : Math.max(0, (r.points || 0) - contract - betray - hill - castles - kingslayer);
   if (place) out.push(`+${place} placement`);
-  if (contract) out.push(`+${contract} contract`);
+  if (castles) out.push(`+${castles} castle${castles === 1 ? "" : "s"}`);
+  if (kingslayer) out.push(`+${kingslayer} kingslayer`);
   if (hill) out.push(`+${hill} king of hill`);
+  if (contract) out.push(`+${contract} contract`);
   if (betray) out.push(`+${betray} betrayal`);
   return out;
 }
@@ -466,9 +474,10 @@ const PATCHES = [
       "Scaled back Rogue Riposte damage and cooldown, fixed Talent Tree tier 3 unlock requirements, and made Army Tempers pure strategy with no damage percentage modifiers.",
       "Balanced all 15 hero skill trees and top-tier items: fixed ranged skill cast ranges (Chain Lightning, Fireball, Arrow Volley, Headshot), protected Blade Fury's dodge from Monkey King Bar, made Frost Mage's Shatter expire with slows/roots, tuned Frost/Arcane Mage, Archer Marksman/Trapper, Shaman, and Tactician Warrior, and rebalanced Daedalus, Aegis Cuirass, Mirror Shield, and proc items.",
       "Rebalanced ultimate timings, burst, and impact across all five classes: every ultimate now starts 80% charged (20% of its cooldown remaining) across two cooldown tiers (75–100s tactical/save/buff, 115–120s heavy AoE & 28s Spirit Wolves); capped Shadow Dance repeat-hit hero burst (50% repeat damage, 65% max HP cap) while lifting Rogue base HP/armour to 620/17%; tightened Dragon-Slayer Shot (40% HP cap, 6.5-tile range, 100s CD); buffed Blade Fury strike damage (25 + 1.4× ATK, retargeting inside its 4s dodge window), Rallying Charge (+15% shield and haste/CC immunity for the Tactician and soldiers), and Avatar of War (6s, +55% AS, 45% splash, 20% active lifesteal); and stopped Empowered Synergies from shrinking Time Warp's cooldown.",
-      "Army composition & aura balance pass: fixed weaker buffs overwriting stronger active buffs and separated item auras from skill buffs so Banner, Iron Standard, and Aegis Cuirass stack cleanly; excluded siege engines from Armoury upgrades, aura items, hero army buffs, and Cleric heals; tuned Cleric Twin Prayer and Sanctuary Chorus to 40% healing on secondary targets (50% on other Clerics), scaled Captain flat item stats to 50% (hero-only auras), trimmed Totemic Shaman and Vanguard Fortress Wall, and buffed Raiders, Bowmen (Double Shot every 2nd attack), Battle Mages, and Tactician Inspiring Presence.",
+      "Army composition & aura balance pass: fixed weaker buffs overwriting stronger active buffs and separated item auras from skill buffs so Banner, Iron Standard, and Aegis Cuirass stack cleanly; excluded siege engines from Armoury upgrades, aura items, hero army buffs, and Cleric heals; tuned Cleric Twin Prayer and Sanctuary Chorus to 40% healing on secondary targets (50% on other Clerics), allowed all non-Rapier shop items (including auras and Rune of Homecoming) on Captains with all item stats, procs, actives, regen, buffs, and auras scaled to 50%, trimmed Totemic Shaman and Vanguard Fortress Wall, and buffed Raiders, Bowmen (Double Shot every 2nd attack), Battle Mages, and Tactician Inspiring Presence.",
+      "Systemic balance safeguards: capped total hero cooldown reduction at 45% (across Charm, Chrono Relic, and Arcane Surge) and capped Lone Wolf at +30% max health and damage.",
     ]], ["Economy, Waves & Traps", [
-      "Rebalanced daily gold flow and snowball variance: Day 1 starts at 450g, base pay is 380g (+100g/day), Fortress (320g, +80g/day) and Citadel (520g, +160g/day) offer sharper eco-vs-tempo trade-offs, unit kill spoils are 5% of cost, Tavern bets cap at 200g per market (max 4.0× odds), and full-slot gift fallback pays 200g.",
+      "Rebalanced daily gold flow and snowball variance: Day 1 starts at 450g, base pay is 380g (+100g/day), Fortress (320g, +80g/day) and Citadel (520g, +160g/day) offer sharper eco-vs-tempo trade-offs, unit kill spoils are 5% of cost, Tavern bets cap at 200g per market (Day Winner pays 1st place only up to 4.0×, First Knocked Out caps at 2.5×, betting closes on Day 7), tied mercenary bids now side with the lowest-ranked underdog, alliance dowries have been removed, and full-slot gift fallback pays 200g.",
       "Tuned unit, tower, trap, and item outliers: buffed Catapults, Battle Mages, Dwarven Snipers, Bomb/Magic/Sniper Lv3 towers, and underperforming items (Ring of Health, Quicksilver Gloves, Zeal Bracers, Talisman of Will, Warblade, Snare Net, Aegis Cuirass) while trimming Battering Ram, Raider, permanent traps, Maelstrom, Orb of Corruption, Banner of Might, and Mender's Charm; fixed tower sell refund calculation.",
       "Reinforcement waves now unlock free with Castle Tier (T1 = Wave 1, T2 = Wave 2, T3 = Wave 3).",
       "Leaderboard rank bounties now scale up across the 7-day war, and castle kill gold scales with the defeated lord's hero level.",

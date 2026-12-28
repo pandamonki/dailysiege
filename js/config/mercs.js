@@ -48,7 +48,7 @@ function mercSpots(castle, size, used) {
     if (q[0] >= 0 && q[1] >= 0 && q[0] < size && q[1] < size && !used.has(q.join(",")) && !out.some(o => o[0] === q[0] && o[1] === q[1])) out.push(q); }));
   return out;
 }
-// Proxy bidding: players reserve their max bid upfront. Highest max bid wins (tie: highest rank, then deterministic draw).
+// Proxy bidding: players reserve their max bid upfront. Highest max bid wins (tie: underdog / lowest rank, then deterministic draw).
 // A lone bidder pays the minimum price; against other bidders, the winner pays min(maxBid, secondHighest + MERC_BID_STEP) and keeps the rest.
 // v2 (o.v2, with o.dayNo): only today's camp can be bid on, headliner first, and a lord who has already won a group today is passed over
 function resolveMercs(plans, o) {
@@ -61,13 +61,13 @@ function resolveMercs(plans, o) {
     const sorted = bids.slice().sort((a, b) => b[1].gold - a[1].gold || (a[0].pid < b[0].pid ? -1 : 1));
     const top = sorted[0][1].gold, tied = sorted.filter(x => x[1].gold === top);
     const isTie = tied.length > 1;
-    const rankedTie = isTie ? tied.slice().sort((a, b) => (a[0].rank ?? 999) - (b[0].rank ?? 999) || (b[0].level || 0) - (a[0].level || 0) || (mercHash(String(o.day) + id + a[0].pid) - mercHash(String(o.day) + id + b[0].pid))) : tied;
+    const rankedTie = isTie ? tied.slice().sort((a, b) => (b[0].rank ?? 0) - (a[0].rank ?? 0) || (a[0].level || 0) - (b[0].level || 0) || (mercHash(String(o.day) + id + a[0].pid) - mercHash(String(o.day) + id + b[0].pid))) : tied;
     const w = rankedTie[0][0];
     const paid = sorted.length === 1 ? min : isTie ? top : Math.min(top, sorted[1][1].gold + MERC_BID_STEP);
     won.add(w.pid); hires[id] = { pid: w.pid, gold: paid, maxBid: top, min, ...(isTie ? { tied: true } : {}), bidders: bids.length, all: sorted.map(([p, b]) => ({ pid: p.pid, gold: b.gold })) };
     const used = new Set((w.pieces || []).map(pc => pc.r + "," + pc.c)), sp = mercSpots(w.castle, o.N, used);
     (!o.v2 && m.units1 || m.units).forEach((type, i) => { const q = sp[i % Math.max(1, sp.length)] || [w.castle[0], w.castle[1]]; used.add(q.join(",")); w.pieces.push({ kind: "unit", type, lvl: 1, hp: 1, r: q[0], c: q[1], merc: id, bid: i === 0 ? paid : 0 }); });
-    notes.push(`${w.name} hired the ${m.name} for ${paid} gold${isTie ? ` (tied max bid — merc chose highest rank)` : bids.length > 1 ? `, outbidding ${bids.length - 1} other lord${bids.length > 2 ? "s" : ""}` : ""}.`);
+    notes.push(`${w.name} hired the ${m.name} for ${paid} gold${isTie ? ` (tied max bid — merc sided with the underdog)` : bids.length > 1 ? `, outbidding ${bids.length - 1} other lord${bids.length > 2 ? "s" : ""}` : ""}.`);
   });
   return { hires, notes };
 }

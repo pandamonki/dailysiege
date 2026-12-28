@@ -12,8 +12,8 @@ const IFS = ["My hero's HP < 30%", "My castle is under attack", "An ally is atta
 const THENS = ["Retreat hero to castle", "All units fall back to regroup", "Send units to help", "Switch to Aggressive", "Switch to Cautious", "Focus the leader"];
 const BETRAY_MODES = [["base", "Betray base"], ["hero", "Betray hero"]];
 const BETRAY_HERO_DMG = .5; // hero betrayal deals 50% of target hero's max HP as pure damage
-const BETRAY_DAY_BONUS = 1; // +1 extra treachery point per prior day allied together (2 base + 1 per prior day, capped)
-const TREACHERY_CAP = 5; // max betrayal points total in a single battle
+const BETRAY_DAY_BONUS = 1; // +1 extra treachery point per prior day allied together (1 base + 1 per prior day, capped)
+const TREACHERY_CAP = 4; // max betrayal points total in a single battle
 const DEFAULT_BETRAY_TAUNT = "Omae wa mou shindeiru";
 const cleanBetrayTaunt = s => String(s || "").replace(/\s+/g, " ").trim().slice(0, 60) || DEFAULT_BETRAY_TAUNT;
 const normBetrayMode = v => (v === "hero" ? "hero" : v ? "base" : null);
@@ -97,8 +97,8 @@ const ZONES = ["guard", "front"], ZONE_INFO = { guard: ["Guard", "Stays at home 
 const ZONE_COL = { guard: "#8a5cf0", front: "#29c6e8" }; // purple, cyan: easy to tell apart, and neither green like the grass
 const ZONE_INK = { guard: "#6a3fd0", front: "#127a91" }; // the same, dark enough for words on parchment
 const ZONE_GUARD_R = 1.5; // tiles from the castle that count as Guard; the rest of the field is the Front
-const FRONT_PLANS = ["assault", "siege", "hunt", "hill"], FRONT_INFO = { assault: ["Assault", "Marches to the nearest unit, hero or castle of your current target"], siege: ["Siege", "Slips past armies and stays locked on the castle"], hunt: ["Hero hunt", "Moves to the next hero as soon as one falls"], hill: ["Hold the hill", "Marches straight to the hill until 3:00, then attacks your target"] };
-const FRONT_ARMY = { assault: "assault", siege: "siege", hunt: "hunt", hill: "conquest" }; // which orders-v2 army plan each Front plan fights by
+const FRONT_PLANS = ["assault", "siege", "hunt"], FRONT_INFO = { assault: ["Assault", "Marches to the nearest unit, hero or castle of your current target"], siege: ["Siege", "Slips past armies and stays locked on the castle"], hunt: ["Hero hunt", "Moves to the next hero as soon as one falls"] };
+const FRONT_ARMY = { assault: "assault", siege: "siege", hunt: "hunt", hill: "assault" }; // which orders-v2 army plan each Front plan fights by
 const TEMPERS = ["reckless", "steady", "wary"], TEMPER_INFO = { reckless: ["Reckless", "All-out push. Your army and hero never retreat to defend the castle."], steady: ["Steady", "Balanced. Your army falls back if the castle comes under attack."], wary: ["Wary", "Defensive. Cautious engagement and falls back early to protect the castle."] };
 const TEMPER_DMG = { reckless: 1, steady: 1, wary: 1 }, TEMPER_TAKEN = { reckless: 1, steady: 1, wary: 1 }, TEMPER_STANCE = { reckless: "reckless", steady: "skirmish", wary: "cautious" }, TEMPER_FALLBACK = { reckless: "none", steady: "castle", wary: "castle" }, TEMPER_ALERT = { reckless: 99, steady: 3, wary: 2 };
 const RING_GAP = .8, STUCK_SECS = 2; // RING_GAP: how far inside the tree clumps between bases the gates stand. A soldier that has tried to walk for STUCK_SECS without getting anywhere may step through its own side's fence
@@ -106,7 +106,10 @@ const GATE_OUT = 4.5, GATE_CONE = .6; // the Front marches out through its own g
 // without trees), on to the target castle's gate, and in along that castle's road. GATE_CONE: how far off straight ahead a goal must be before it leaves by its gate
 const GUARD_LEASH = 4.5; // a Guard soldier that has chased this far from its castle drops the chase and walks home
 const PASSING_R = 2.6, CLASH_SECS = 8; // steer around passing armies, allow retaliation after a hit
-const HILL_PTS = 1, HILL_MIN = 10; // the lord who held the hill longest (at least HILL_MIN seconds) scores this, times the day's weight
+const PLACE_TOP3 = [3, 2, 1], PLACE_FINALE = [5, 3, 2]; // Top-3 placement points (Days 1-6 vs Day 7 Finale; 4th+ and last place score 0)
+const CASTLE_SCORE_PTS = 1, CASTLE_SCORE_CAP = 2; // +1 pt per enemy castle razed, capped at 2 per battle
+const KINGSLAYER_PTS = 2, KINGSLAYER_FROM_DAY = 5; // +2 pts on Days 5-7 for destroying the 1st-place leader's castle
+const HILL_PTS = 3, HILL_PTS_FINALE = 5, HILL_CAPTURE_SECS = 30, HILL_MIN = 10; // cumulative 30s uncontested hold claims the hill (+3 pts, +5 on Day 7; fallback >= 10s)
 // Weekly rituals (once per war week, lasting for a single battle)
 const BLESSINGS = {
   siege:   ["Siegebreaker", "Your army and siege engines deal +40% damage to castles, walls and towers for the battle."],

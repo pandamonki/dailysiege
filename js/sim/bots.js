@@ -1,13 +1,13 @@
 // Rival AI personalities, auto skill ranks and bot items
 
 const RIVAL_AI = {
-  p1: { stance: "aggressive", offers: { you: { gold: 150 } }, terms: { you: { mode: "accept", min: 100 } } },
-  p2: { stance: "skirmish", offers: { p3: { gold: 0 } }, terms: { you: { mode: "betray", min: 150, bmode: "base" } } },
-  p3: { stance: "aggressive", offers: { p2: { gold: 0, rigged: true } }, terms: { you: { mode: "accept", min: 300 } } },
-  p4: { stance: "cautious", hostile: ["p5"], offers: { you: { gold: 120, rigged: true } }, terms: { you: { mode: "accept", min: 200 } } },
+  p1: { stance: "aggressive", offers: { you: { gold: 0 } }, terms: { you: { mode: "accept" } } },
+  p2: { stance: "skirmish", offers: { p3: { gold: 0 } }, terms: { you: { mode: "betray", bmode: "base" } } },
+  p3: { stance: "aggressive", offers: { p2: { gold: 0, rigged: true } }, terms: { you: { mode: "accept" } } },
+  p4: { stance: "cautious", hostile: ["p5"], offers: { you: { gold: 0, rigged: true } }, terms: { you: { mode: "accept" } } },
   p5: { stance: "aggressive", hostile: ["you"], terms: { you: { mode: "refuse" } } },
-  p6: { stance: "cautious", offers: { p7: { gold: 0 } }, terms: { you: { mode: "accept", min: 100 } } },
-  p7: { stance: "skirmish", offers: { p6: { gold: 0 } }, terms: { you: { mode: "betray", min: 250, bmode: "hero" } } },
+  p6: { stance: "cautious", offers: { p7: { gold: 0 } }, terms: { you: { mode: "accept" } } },
+  p7: { stance: "skirmish", offers: { p6: { gold: 0 } }, terms: { you: { mode: "betray", bmode: "hero" } } },
 };
 
 function autoRanks(lvl, seed) {
@@ -117,7 +117,7 @@ function botDefencePieces({ seed, build, dayNo, me, N, zone, taken, tier, lords 
 // A bot lord's castle tier by day: tier 1 for the first two days, tier 2 on day 3, and tier 3 from day 4, so it can field tier 3 soldiers (knights, snipers, siege engines) for the rest of the week.
 const botTier = dayNo => dayNo >= 4 ? 3 : dayNo >= 3 ? 2 : 1;
 // zones v1: each build's Front plan (a bot's shape, below, decides how many soldiers it keeps in the Guard)
-const BOT_ZONES = { warband: { front: "assault" }, fortress: { front: "hill" }, champion: { front: "hunt" }, mixed: { front: "siege" } };
+const BOT_ZONES = { warband: { front: "assault" }, fortress: { front: "assault", hill: true }, champion: { front: "hunt" }, mixed: { front: "siege" } };
 const BOT_TEMPER = { aggressive: "reckless", skirmish: "steady", cautious: "wary" };
 // zones v1: how a bot shapes its army, fixed for the war by its seed, so a war mixes lords who send everything at their target with lords
 // who keep some at home. jobs: where each soldier stands, in order. Waves always join the Front. The hero always leads the Front.
@@ -341,7 +341,7 @@ function lordBotPlan({ uid, cls, i, ids, L, zone, dayNo, lvl, v2, v3, fair, pick
   const out = { cls, sealed: true, ...(v3 ? { ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: autoTree(lvl, seed, cls, i) } : { ranks: autoRanks(lvl, seed) }), picks, triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] },
     gear: bg.gear, defences: bg.defences, unitUp: bg.unitUp,
     items: bg.items, build: defV2 ? build : undefined, armyPlan: BOT_ORDERS[build][0], fallback: BOT_ORDERS[build][1], castleTier: tier, stance: BOT_STANCES[seed % BOT_STANCES.length], prio: PRIORITIES.slice(rot).concat(PRIORITIES.slice(0, rot)), rules: [{ if: IFS[0], then: THENS[0] }],
-    pieces, targets: pick ? botPicks(uid, seed, near, ranks) : near, tmode: "list", heading: "near", offers: {}, replies: {}, terms: {}, bids: {}, pacts: [], hostile: [], betray: {}, bot: true, ...(v2 ? { ...botCombat(seed), waves } : {}),
+    pieces, targets: pick ? (BZ && BZ.hill ? ["@hill", ...botPicks(uid, seed, near, ranks)].slice(0, PICK_MAX) : botPicks(uid, seed, near, ranks)) : near, tmode: "list", heading: "near", offers: {}, replies: {}, terms: {}, bids: {}, pacts: [], hostile: [], betray: {}, bot: true, ...(v2 ? { ...botCombat(seed), waves } : {}),
     ...(BZ ? { front: BZ.front, temper: BOT_TEMPER[BOT_STANCES[seed % BOT_STANCES.length]] || "steady" } : {}) };
   return out;
 }

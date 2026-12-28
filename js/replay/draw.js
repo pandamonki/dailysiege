@@ -402,13 +402,21 @@ function drawReplay(t) {
   while (i > 0 && fr[i].t > time) i--;
   const f0 = fr[i], f1 = fr[i + 1], a = Math.max(0, Math.min(1, (time - f0.t) / ((f1.t - f0.t) || 1)));
   const friendly = pid => pid === R.me || !!((f0.al >> R.order.indexOf(pid)) & 1);
-  { const hc = f0.c != null && f0.c >= 0 ? R.colors[R.order[f0.c]] : null; drawCentreRing(t, hc); }
+  {
+    const h = f0.h || null;
+    const actIdx = h ? h[0] : (f0.c != null ? f0.c : -1);
+    const leadIdx = h ? h[2] : actIdx;
+    const hProg = h ? h[1] : 0, hState = h ? h[5] : (actIdx >= 0 ? 1 : 0);
+    const colIdx = actIdx >= 0 ? actIdx : leadIdx;
+    const hc = colIdx >= 0 ? R.colors[R.order[colIdx]] : null;
+    drawCentreRing(t, hc, hProg, hState);
+  }
   if (R.sudden && time >= R.sudden.t0) { const rr = (R.sudden.r || sdArenaR(R.order.length, false)) * ts, pu = .5 + .5 * Math.sin(t * 4), fade = Math.min(1, (time - R.sudden.t0) / 1.2); ctx.save(); ctx.fillStyle = `rgba(10,4,2,${.4 * fade})`; ctx.beginPath(); ctx.rect(0, 0, W, W); ctx.arc(MID, MID, rr, 0, 7); ctx.fill("evenodd"); // darken everything outside the arena so the eye stays inside it
      ctx.strokeStyle = `rgba(214,60,40,${.55 + .25 * pu})`; ctx.fillStyle = "rgba(120,20,10,.14)"; ctx.lineWidth = ts * .1; ctx.setLineDash([ts * .35, ts * .22]); ctx.lineDashOffset = -t * ts * .6; ctx.beginPath(); ctx.arc(MID, MID, rr, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); } // the sudden-death arena
   // your traps until sprung
   R.traps.forEach(tr => { if (tr.pid === R.me && !(tr.t0 != null && time < tr.t0) && !(tr.usedT && time >= tr.usedT)) drawTrap(ctx, tr.type, tr.x * ts, (tr.y + .05) * ts, ts * .9); });
   const items = [], pulses = new Map(), healed = new Map();
-  queueCentreFlag(items, t);
+  { const h = f0.h || null; const fCol = h && h[5] === 3 && h[2] >= 0 ? R.colors[R.order[h[2]]] : null; queueCentreFlag(items, t, fCol); }
   // Derive each effect from the replay clock, including after a pause or seek.
   const E = R.events;
   for (let j = lowerBound(E, time - .8); j < E.length && E[j].t <= time; j++) {
@@ -964,6 +972,45 @@ function drawRuneFx(e, time) {
 function drawRuneportFx(e, time) {
   const age = time - e.t; if (age < 0 || age > .6) return; const x = e.x * ts, y = e.y * ts, k = age / .6;
   ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = `rgba(200,170,255,${.7 * (1 - k)})`; ctx.fillRect(x - ts * .12, y - ts * (1.4 - k * .4), ts * .24, ts * 1.4); ctx.beginPath(); ctx.ellipse(x, y, ts * (.3 + .5 * k), ts * (.14 + .2 * k), 0, 0, 7); ctx.fill(); ctx.restore();
+}
+
+// Compact Hill capture progress HUD pill (Leader + Your progress while unclaimed, plus brief claimed banner)
+function drawHillOverlay() {
+  const R = replay && replay.res; if (!R || !R.frames || !R.frames.length) return;
+  const time = replay.time;
+  if (R.sudden && time >= R.sudden.t0) return;
+  const fr = R.frames;
+  let i = Math.min(fr.length - 1, Math.max(0, Math.floor(time / FRAME_DT)));
+  while (i < fr.length - 1 && fr[i + 1].t <= time) i++;
+  while (i > 0 && fr[i].t > time) i--;
+  const h = fr[i] && fr[i].h; if (!h) return;
+  const [actIdx, actProg, leadIdx, leadProg, myProg, hState] = h;
+  if (leadProg <= 0 && hState === 0) return;
+  const claimEv = (R.events || []).find(e => e.ty === "hillclaim");
+  if (hState === 3 && (!claimEv || time - claimEv.t > 3.5)) return;
+  const nm = p => (R.names && R.names[p]) || (R.results && (R.results.find(x => x.pid === p) || {}).name) || "A lord";
+  const leadPid = leadIdx >= 0 ? R.order[leadIdx] : null;
+  const actPid = actIdx >= 0 ? R.order[actIdx] : null;
+  const showMine = hState !== 3 && myProg > 0 && leadPid !== R.me;
+  const w = Math.min(220, vw - 24), pad = 8, barH = 7, rows = showMine ? 2 : 1, boxH = rows === 2 ? 48 : 30;
+  const x = (vw - w) / 2, y = Math.max(54, vh * .085);
+  ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "rgba(18,12,8,.78)"; ctx.strokeStyle = hState === 2 ? "#ffae36" : hState === 3 ? "#ffd34d" : "rgba(226,179,60,.6)";
+  ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(x, y, w, boxH, 8); ctx.fill(); ctx.stroke();
+  const drawRow = (ry, label, pct, col) => {
+    ctx.font = "700 11px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillStyle = "#f6e4b8"; ctx.fillText(label, x + pad, ry, w - pad * 2 - 36);
+    ctx.textAlign = "right"; ctx.fillStyle = hState === 2 ? "#ffae36" : "#ffd34d";
+    ctx.fillText(hState === 3 ? "CLAIMED!" : hState === 2 ? "CONTESTED" : `${pct}%`, x + w - pad, ry);
+    ctx.fillStyle = "rgba(255,255,255,.16)"; ctx.fillRect(x + pad, ry + 13, w - pad * 2, barH);
+    ctx.fillStyle = col || "#e2b33c"; ctx.fillRect(x + pad, ry + 13, (w - pad * 2) * Math.min(1, pct / 100), barH);
+  };
+  const topPid = hState === 1 && actPid ? actPid : leadPid;
+  const topPct = hState === 1 && actPid ? actProg : leadProg;
+  const topLbl = topPid ? `⛰ ${topPid === R.me ? "You" : nm(topPid)}` : "⛰ The Hill";
+  drawRow(y + 5, topLbl, topPct, topPid ? R.colors[topPid] : "#e2b33c");
+  if (showMine) drawRow(y + 26, "You", myProg, R.colors[R.me] || "#29c6e8");
+  ctx.restore();
 }
 
 // Sudden death announcement and countdown, drawn over the screen: "SUDDEN DEATH" and the count while the armies stand ready, then a short "FIGHT!"

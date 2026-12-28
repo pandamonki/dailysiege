@@ -40,7 +40,7 @@ function planSrc(p) {
   if (p.t === "unit") {
     const u = findUnit(p.id); if (!u) return null; const b = UNITS[u.type], s = unitStats(u), sim = UNIT_SIM[u.type] || {}, ty = UNIT_TYPES[u.type] || [], ut = unitUpTier(S.unitUp, u.type);
     const isCap = captainId() === u.id, capItem = isCap ? captainItemKey() : null, capItems = capItem ? [capItem] : [];
-    const hp = Math.round(s.hp + itemHp(capItems) * .5), spd = (sim.spd || 1.4) + itemSpd(capItems), fatk = capItem ? scaledItemAttack(ITEM_ATK[capItem] || 0, itemScale() * .5) : 0;
+    const hp = Math.round(s.hp + itemHp(capItems) * .5), spd = (sim.spd || 1.4) + itemSpd(capItems) * .5, fatk = capItem ? scaledItemAttack(ITEM_ATK[capItem] || 0, itemScale() * .5) : 0;
     return { m: { kind: "unit", key: u.type, captain: isCap, items: capItems, maxhp: hp, hp: hp * (u.hp ?? 1), atk: s.atk, fatk, atype: ty[0], armour: ty[1], armor: sim.armor || 0, as: sim.as || 1, range: sim.range || 1.1, spd, heal: b.heal }, color: MY_COLOR, who: "You", title: `${isCap ? "★ " : ""}${b.name}${unitUpStars(ut)}`, role: isCap ? "Captain" : ut ? `Soldier · Tier ${ut}/2` : "Soldier", ranks: {}, cd: none };
   }
   if (p.t === "castle") {

@@ -47,6 +47,9 @@ function mercStatsHTML(m, id) {
 }
 
 function bettingTabHTML() {
+  if (mercDayNo() >= 7) {
+    return `<div class="note">Tavern betting is closed on the final day of the war — gold earned after Day 7 cannot be spent.</div>`;
+  }
   const mkt = BET_MARKETS[sheet.bm] ? sheet.bm : "winner";
   const mInfo = BET_MARKETS[mkt];
   const rows = betBoardData(), n = rows.length;

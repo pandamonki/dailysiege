@@ -3,7 +3,7 @@ const waveTime = seconds => Math.floor(seconds / 60) + ":" + String(seconds % 60
 const waveEvent = k => ({ castle_hit: "Enemies at my castle", castle_low: "Castle below half", hero_dies: "My hero dies", army_dead: "All my soldiers die", enemy_hero: "Enemy hero dies", ult: "Any ultimate" })[k];
 const soldierZone = id => myZone(...placedAt(id).split(",").map(Number));
 const capEligible = u => !!u && !UNITS[u.type]?.engine && UNIT_UP_KEYS.includes(u.type);
-const capShopKeys = () => Object.keys(ITEMS).filter(k => k !== "rapier" && ITEMS[k].kind !== "aura");
+const capShopKeys = () => Object.keys(ITEMS).filter(k => k !== "rapier");
 function soldierRole(id) {
   const where = soldierLocation(id);
   if (where === "res") return "Reserve";
@@ -93,7 +93,7 @@ function captainItemPanel() {
   if (cur && !sheet.capPick) {
     const it = ITEMS[cur], full = captainItemBoughtToday(), ref = captainItemRefund();
     return `<div class="dp-line"><b>Captain item · ${esc(it.name)}</b><button class="btn small" data-act="wcancel">Close</button></div>
-      <small>${esc(itemDesc(cur))}</small>
+      <small>${esc(itemDesc(cur))} All item effects apply at 50% strength on a Captain.</small>
       ${locked ? "" : `<div class="dp-line"><button class="btn small" data-act="capitempick">Change item</button>
         <button class="btn small" data-act="capitemsell">${full ? "Refund" : "Sell"} +${ref}g</button></div>`}`;
   }
@@ -103,7 +103,7 @@ function captainItemPanel() {
   return `<div class="dp-line"><b>${cur ? "Change Captain item" : "Captain item slot"}</b><button class="btn small" data-act="wcancel">Close</button></div>
     <div class="dp-cap-shop">${keys.map(k => `<button class="dp-cap-opt${k === selKey ? " chosen" : ""}${k === cur ? " equipped" : ""}" data-act="capitemsel" data-v="${k}" aria-label="${esc(ITEMS[k].name)}, ${buyCost(k)}g">
       <img alt="" src="${itemURL(k, 64)}"><span><b>${esc(ITEMS[k].name)}</b><small>${k === cur ? "Equipped" : buyCost(k) + "g"}</small></span></button>`).join("")}</div>
-    <div class="dp-cap-det"><b>${esc(it.name)}</b> <small>${esc(itemDesc(selKey))}</small></div>
+    <div class="dp-cap-det"><b>${esc(it.name)}</b> <small>${esc(itemDesc(selKey))} (50% effect on Captain.)</small></div>
     <div class="dp-line"><small>Gold: ${avail()}g${cur ? ` (+${ref}g from ${esc(ITEMS[cur].name)})` : ""}</small>
       <button class="btn wax small" data-act="capitembuy" data-v="${selKey}" ${locked || same || !canAfford ? "disabled" : ""}>${same ? "Equipped" : cur ? `Swap (${net >= 0 ? "-" + net : "+" + (-net)}g)` : `Buy · ${cost}g`}</button></div>`;
 }

@@ -69,7 +69,6 @@ async function remindUnsealed(db, send, { now = Date.now(), ahead = 60 * 60000, 
 async function notifyProposal(db, gameRef, proposal, actorSeat, pubs, send, onlySeats = null) {
   const fromNames = list((proposal.fromMembers || []).map(u => label(pubs[u])));
   const toNames = list((proposal.toMembers || []).map(u => label(pubs[u])));
-  const dowry = proposal.gold ? ` (${proposal.gold}g dowry)` : "";
   const targets = onlySeats || proposal.visibleTo || [];
   const msgs = {};
   for (const uid of targets) {
@@ -78,8 +77,8 @@ async function notifyProposal(db, gameRef, proposal, actorSeat, pubs, send, only
     msgs[uid] = {
       title: isAlly ? "Daily Siege: approve new ally" : "Daily Siege: alliance invitation",
       body: isAlly
-        ? `${label(pubs[actorSeat])} wants to invite ${toNames} to your alliance${dowry}. Open Alliances to approve or decline.`
-        : `${fromNames} invited you to an alliance${dowry}. Open Alliances to accept or decline before tonight's battle.`,
+        ? `${label(pubs[actorSeat])} wants to invite ${toNames} to your alliance. Open Alliances to approve or decline.`
+        : `${fromNames} invited you to an alliance. Open Alliances to accept or decline before tonight's battle.`,
       tag: "diplomacy",
       link: "/",
     };

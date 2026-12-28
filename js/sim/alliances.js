@@ -57,16 +57,15 @@ function resolveAlliances(plans, o = {}) {
     }
     if (needed.length && !canLinkAll(needed.map(([x, y]) => [x, y]))) return;
     needed.forEach(([x, y, k]) => { done.add(k); link(by[x], by[y]); });
-    // Every valid agreement pays once, even if another record already linked its members.
-    (lp.transfers || []).forEach(tr => { if (tr && mems.includes(tr.from) && mems.includes(tr.to) && tr.from !== tr.to && tr.gold > 0) transfers.push({ from: tr.from, to: tr.to, gold: tr.gold }); });
+    // Dowries are removed: alliances never transfer gold.
     if (!needed.length) return;
     const names = mems.map(id => by[id].name);
     notes.push(`${names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0]} formed an alliance.`);
   });
   const seal = ({ a, b, off, back, mutual, term }) => {
     link(a, b);
-    if (mutual) notes.push(`${a.name} and ${b.name} invited each other and ally for free.`);
-    else { transfers.push({ from: a.pid, to: b.pid, gold: off.gold || 0 }); notes.push(`${b.name} accepted ${a.name}'s invitation${off.gold ? ` and a dowry of ${off.gold} gold` : ""}. They fight as allies.`); }
+    if (mutual) notes.push(`${a.name} and ${b.name} invited each other and fight as allies.`);
+    else notes.push(`${b.name} accepted ${a.name}'s alliance invitation. They fight as allies.`);
     if (off.rigged) a.betray[b.pid] = "base"; // rival lords only: they plan to turn on you
     if (back && back.rigged) b.betray[a.pid] = "base";
     if (term && term.mode === "betray") b.betray[a.pid] = normBetrayMode(term.bmode || term.when) || "base";
@@ -80,7 +79,7 @@ function resolveAlliances(plans, o = {}) {
     const back = (b.offers || {})[a.pid], mutual = !!(back && back.day === o.prevDay);
     let ok, term = null;
     if (mutual) ok = true;
-    else if (b.auto) { term = (b.terms || {})[a.pid] || { mode: "accept", min: 200 }; ok = term.mode !== "refuse" && (off.gold || 0) >= (term.min || 0); }
+    else if (b.auto) { term = (b.terms || {})[a.pid] || { mode: "accept" }; ok = term.mode !== "refuse"; }
     else ok = (b.replies || {})[a.pid] === "accept";
     if (!ok) { notes.push(b.auto || (b.replies || {})[a.pid] ? `${b.name} turned down ${a.name}'s invitation.` : `${b.name} never answered ${a.name}'s invitation.`); return; }
     done.add(key); const c = { a, b, off, back, mutual, term, key };

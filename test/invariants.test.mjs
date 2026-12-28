@@ -72,7 +72,7 @@ test("the scoreboard adds up: every hero kill is matched by a hero death, assist
     const r = JSON.parse(sim.run(`(() => { const { full } = ${WAR(g, d)}; const s = k => full.results.reduce((a, x) => a + (x[k] || 0), 0);
       const maxH = Math.max(...full.results.map(x => x.kills || 0)), maxU = Math.max(...full.results.map(x => x.ukills || 0));
       const splitOk = full.tel.ents.every(e => (e.kills || 0) === (e.hkills || 0) + (e.ukills || 0));
-      const ptsOk = full.results.every(x => x.pts && x.points === (x.pts.place || 0) + (x.pts.hill || 0) + (x.pts.betray || 0));
+      const ptsOk = full.results.every(x => x.pts && x.points === (x.pts.place || 0) + (x.pts.castles || 0) + (x.pts.kingslayer || 0) + (x.pts.hill || 0) + (x.pts.betray || 0));
       return JSON.stringify({ kills: s("kills"), deaths: s("deaths"), assists: s("assists"), dmg: full.results.every(x => x.dmg >= x.dmgH + x.dmgC - 1 && x.dmgH >= 0 && x.dmgC >= 0),
         hkOk: full.awards && full.awards.hkills && full.awards.hkills.n === maxH, ukOk: full.awards && full.awards.ukills && full.awards.ukills.n === maxU, splitOk, ptsOk }); })()`));
     assert.ok(r.kills <= r.deaths, `game ${g}: ${r.kills} hero kills but only ${r.deaths} hero deaths`);
@@ -163,7 +163,7 @@ test("Alliances v2: a lord joins an alliance only if every member agrees, and th
   assert.deepEqual(ally(plans, { persist: ["A|B", "A|C", "B|C"], v2: true }), ["A|B", "A|C", "B|C"]);
 });
 
-test("adding a third ally pays both agreements once in either read order", () => {
+test("adding a third ally links cleanly in either read order and produces no dowry transfers", () => {
   const first = { members: ["A", "B"], transfers: [{ from: "A", to: "B", gold: 100 }] };
   const third = { members: ["A", "B", "C"], transfers: [{ from: "A", to: "C", gold: 50 }] };
   const run = (livePacts, options) => {
@@ -171,10 +171,10 @@ test("adding a third ally pays both agreements once in either read order", () =>
     return JSON.parse(JSON.stringify(sim.get("resolveAlliances")(plans, { blocMax: 3, v2: true, livePacts, ...options })));
   };
   const expected = run([first, third]);
-  assert.deepEqual(expected.transfers, [...first.transfers, ...third.transfers]);
+  assert.deepEqual(expected.transfers, []);
   assert.deepEqual(run([third, first]), expected);
   assert.deepEqual(run([first, third], { persist: ["A|B"] }), expected);
-  assert.deepEqual(run([third, first], { feuds: ["A|C"] }).transfers, first.transfers);
+  assert.deepEqual(run([third, first], { feuds: ["A|C"] }).transfers, []);
 });
 
 test("any member of a trio can switch today without splitting the remaining pair", () => {
@@ -193,13 +193,13 @@ test("any member of a trio can switch today without splitting the remaining pair
   }
 });
 
-test("Real-time alliance houses (livePacts): 2- and 3-lord houses link cleanly, carry dowries, and respect feuds and 3-lord cap", () => {
+test("Real-time alliance houses (livePacts): 2- and 3-lord houses link cleanly with no dowries, and respect feuds and 3-lord cap", () => {
   const resolve = sim.get("resolveAlliances");
-  // 2-lord live pact with dowry
+  // 2-lord live pact produces no dowry transfers
   let plans = [lord("A"), lord("B"), lord("C"), lord("D")];
   let r = resolve(plans, { prevDay: 1, blocMax: 3, v2: true, livePacts: [{ members: ["A", "B"], transfers: [{ from: "A", to: "B", gold: 100 }] }] });
   assert.deepEqual(JSON.parse(JSON.stringify(r.pairs.map(p => p.slice().sort().join("|")).sort())), ["A|B"]);
-  assert.deepEqual(JSON.parse(JSON.stringify(r.transfers)), [{ from: "A", to: "B", gold: 100 }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(r.transfers)), []);
   // 3-lord live house adding C to persisted A|B
   plans = [lord("A"), lord("B"), lord("C"), lord("D")];
   assert.deepEqual(ally(plans, { persist: ["A|B"], v2: true, livePacts: [{ members: ["A", "B", "C"], transfers: [] }] }), ["A|B", "A|C", "B|C"]);
@@ -247,15 +247,17 @@ test("Alliances v2: bot lords' diplomacy is the same on every device and invites
 });
 
 // ----- placement v2 (battles from 21 Nov 2026) -----
-test("Placement v2: one point per place, last scores 1, winner gets 1 more, kills and castles pay gold not points", () => {
-  const pp = (v2, place, n) => sim.run(`placePts(${v2}, ${place}, ${n})`);
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map(p => pp(true, p, 8)), [9, 7, 6, 5, 4, 3, 2, 1]);
-  assert.equal(pp(true, 1, 10), 11); assert.equal(pp(true, 10, 10), 1, "even 10th of 10 scores");
-  assert.deepEqual([1, 2, 3, 8].map(p => pp(false, p, 8)), [10, 7, 5, 0], "older battles keep the old table");
+test("Placement v2: Top 3 score 3/2/1 (5/3/2 on Day 7 Finale), 4th+ score 0, castles pay +1 (cap 2), hill pays +3 (+5 Day 7)", () => {
+  const pp = (v2, place, n, d = 3) => sim.run(`placePts(${v2}, ${place}, ${n}, ${d})`);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map(p => pp(true, p, 8, 3)), [3, 2, 1, 0, 0, 0, 0, 0]);
+  assert.deepEqual([1, 2, 3, 4].map(p => pp(true, p, 10, 7)), [5, 3, 2, 0], "Day 7 Finale pays 5/3/2");
+  assert.equal(pp(true, 10, 10, 3), 0, "4th+ scores 0 placement points");
+  assert.deepEqual([1, 2, 3, 8].map(p => pp(false, p, 8, 3)), [10, 7, 5, 0], "older battles keep the old table");
   const r = JSON.parse(sim.run(`(() => { const { plans, L } = ${WAR(5, 3)}; plans.forEach(p => { p.placeV2 = true; });
     const res = runBattle(JSON.parse(JSON.stringify(plans)), 777, { N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 3, fast: true });
-    return JSON.stringify(res.results.map(x => ({ place: x.place, points: x.points, hill: x.hill ? 1 : 0, treachery: x.treachery || 0 }))); })()`));
-  r.forEach(x => assert.equal(x.points, (9 - x.place) + (x.place === 1 ? 1 : 0) + x.hill + x.treachery * 2, `place ${x.place}`));
+    return JSON.stringify(res.results.map(x => ({ place: x.place, points: x.points, castles: x.castles || 0, hill: x.hill ? 3 : 0, betray: (x.pts && x.pts.betray) || 0 }))); })()`));
+  const top3 = [3, 2, 1];
+  r.forEach(x => assert.equal(x.points, (top3[x.place - 1] || 0) + Math.min(2, x.castles) + x.hill + x.betray, `place ${x.place}`));
 });
 
 test("emergency waves: never closer than the gap, and a falling castle sends every unlocked wave it has time for", () => {
@@ -535,9 +537,10 @@ test("zones v1: soldiers never stay stuck behind their own walls", () => {
             full.events.some(ev => ev.ty === "atk" && ev.id === j && ev.t >= fr[a].t && ev.t <= fr[b].t &&
               Math.hypot(s0[0] + ev.dx - w.x - .5, s0[1] + ev.dy - w.y - .5) < .35));
           if (breakingWall) continue;
-          const foe = fr.slice(a, b + 1).some(f => full.meta.some((m2, j2) => m2.pid !== p.pid && (m2.kind === "unit" || m2.kind === "champ" || m2.kind === "totem") && (() => { const q = at(f, j2); return q && Math.hypot(q[0] - s0[0], q[1] - s0[1]) <= Math.max(2.5, ((UNIT_SIM[m.key] || {}).range || 0) + .5); })())) // anyone it fought during those seconds (a sniper shoots from 4.5 tiles)
+          const foe = full.events.some(ev => ev.ty === "atk" && ev.id === j && ev.t >= fr[a].t && ev.t <= fr[b].t)
+            || fr.slice(a, b + 1).some(f => full.meta.some((m2, j2) => m2.pid !== p.pid && (m2.kind === "unit" || m2.kind === "champ" || m2.kind === "totem") && (() => { const q = at(f, j2); return q && Math.hypot(q[0] - s0[0], q[1] - s0[1]) <= Math.max(2.5, ((UNIT_SIM[m.key] || {}).range || 0) + .5); })())) // anyone it fought during those seconds (a sniper shoots from 4.5 tiles)
             || (m.key === "healer" && full.events.some(ev => ev.ty === "shot" && ev.sk === "heal" && ev.t >= fr[a].t && ev.t <= fr[b].t && Math.hypot(ev.x1 - s0[0], ev.y1 - s0[1]) < .6)) // a healer standing still to heal allies is working, not stuck
-            || plans.some(q => q.pid !== p.pid && (() => { const f = full.results.find(x => x.pid === q.pid); return f.fellAt == null || f.fellAt > fr[a].t; })() && Math.hypot(q.castle[1] + .5 - s0[0], q.castle[0] + .5 - s0[1]) <= 2.5); // castles aren't in the frames: a standing enemy castle within reach during those seconds counts
+            || plans.some(q => q.pid !== p.pid && (() => { const f = full.results.find(x => x.pid === q.pid); return f.fellAt == null || f.fellAt > fr[a].t; })() && Math.hypot(q.castle[1] + .5 - s0[0], q.castle[0] + .5 - s0[1]) <= Math.max(2.5, ((UNIT_SIM[m.key] || {}).range || 0) + .55)); // castles aren't in the frames: a standing enemy castle within reach during those seconds counts
           if (!foe) { out.push(m.key + " at " + s0.map(v => v.toFixed(1)) + " from " + fr[a].t.toFixed(0) + "s"); break; } } });
       return JSON.stringify(out); })()`));
     if (r.length) bad.push(`game ${g}: ${r.join("; ")}`);
@@ -922,8 +925,12 @@ test("diagonally adjacent walls auto-seal their corner and force enemies to hack
         pieces: [
           { kind: "champ", r: 10, c: 11 },
           { kind: "wall", r: 8, c: 10, dir: "h" },
+          { kind: "wall", r: 8, c: 11, dir: "h" },
+          { kind: "wall", r: 8, c: 12, dir: "h" },
           { kind: "wall", r: 9, c: 9, dir: "h" },
           { kind: "wall", r: 10, c: 8, dir: "h" },
+          { kind: "wall", r: 11, c: 8, dir: "v" },
+          { kind: "wall", r: 12, c: 8, dir: "v" },
         ],
         targets: ["atk"], ordV2: true, armyPlan: "siege" },
       { pid: "atk", name: "Atk", color: "#d4402f", cls: "warrior", level: 1, castle: [2, 2], castleTier: 1, wallV2: true, balV5: true, pacts: [], rules: [], items: [], ranks: {}, tree: {}, prio: ["closest", "hero", "castle"],
