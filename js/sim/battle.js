@@ -1903,6 +1903,7 @@ function runBattle(plans, seed, opts = {}) {
       if (sparkProc) e.trueStrike = true;
       const dealt = HV3 && e.tr ? kit.basic(e, o) : deal(e, o, e.atk); if (e.itemCrit || e.icm) e.icm = 0;
       e.trueStrike = prevTs;
+      if (sparkProc && dealt) ev({ ty: "sparkfx", x0: e.x, y0: e.y - .35, x: o.x, y: o.y - .2, dur: .38 });
       if (dealt && e.orbCols) ev({ ty: "orbfx", id: e.id, x: o.x, y: o.y - .35, cs: e.orbCols, ks: e.orbKeys });
       if (e.key === "mage" && e.ut >= 2 && live(o)) { setFx(o, "slow", 2, .25); setFx(o, "mvuln", 2, .15); }
       if (e.splash) enemiesNear(e, o.x, o.y, e.splashR || 1.3).filter(x => x !== o && (!e.cat || x.kind !== "castle") && (!tower || defenceCanTarget(e, x))).forEach(x => { deal(e, x, e.atk * e.splash, { aoe: 1, splash: 1 }); if (e.key === "mage" && e.ut >= 2 && live(x)) { setFx(x, "slow", 2, .25); setFx(x, "mvuln", 2, .15); } });
@@ -1920,7 +1921,7 @@ function runBattle(plans, seed, opts = {}) {
         if (e.itemSet.has("frostdagger")) setFx(o, "slow", ITEM_FX.frostDur, ITEM_FX.frostSlow * cs); if (e.itemSet.has("venomorb")) addDot(o, e, ITEM_FX.venomDps * cs, ITEM_FX.venomDur, "orb");
         if (e.itemSet.has("corruptorb")) setFx(o, "vuln", ITEM_FX.corruptDur, ITEM_FX.corruptVuln * cs);
         if (e.itemSet.has("fireorb")) { const fr = e.itemV6 ? ITEM_V6.fireR : 1.3, sp = enemiesNear(e, o.x, o.y, fr).filter(x => x !== o); ev({ ty: "fireorb", x: o.x, y: o.y, r: fr, dur: .35 }); sp.forEach(x => deal(e, x, dealt * (e.itemV6 ? ITEM_V6.fireSplash : .35) * cs, { aoe: 1, ab: "Orb of Fire", itemProc: 1 })); }
-        if (sparkProc && live(o)) { shot(e, o, "#70c8ff", 1.5); deal(e, o, ITEM_FX.sparkDmg * cs, { aoe: 1, ab: "Sparkstone", atype: "magic", itemProc: 1 }); }
+        if (sparkProc && live(o)) { deal(e, o, ITEM_FX.sparkDmg * cs, { aoe: 1, ab: "Sparkstone", atype: "magic", itemProc: 1 }); }
         if (e.itemSet.has("maelstrom") && rng() < ITEM_FX.maelChance) {
           let cur = o; const hit = new Set([o]);
           deal(e, o, ITEM_FX.maelDmg * cs, { aoe: 1, ab: "Maelstrom", atype: "magic", itemProc: 1 }); shot(e, o, "#64d8ff", 2);

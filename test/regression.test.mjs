@@ -1586,6 +1586,7 @@ test("Sparkstone procs every 3rd basic attack with True Strike against dodge", (
       thirdDodged,
       nonThirdDodged,
       sparkDmg: (aTel.ab && aTel.ab.Sparkstone && aTel.ab.Sparkstone.dmg) || 0,
+      sparkFxCount: duel.events.filter(e => e.ty === "sparkfx").length,
       parity: battleHash(duel) === battleHash(fast),
     };
   })()`);
@@ -1595,6 +1596,7 @@ test("Sparkstone procs every 3rd basic attack with True Strike against dodge", (
   assert.equal(r.thirdDodged, 0, "Sparkstone 3rd basic attack must never be dodged");
   assert.ok(r.nonThirdDodged > 0, "Non-proc basic attacks should still be dodgeable");
   assert.ok(r.sparkDmg > 0, "Sparkstone zap must deal damage");
+  assert.ok(r.sparkFxCount >= 2, `Sparkstone must emit sparkfx animation events (got ${r.sparkFxCount})`);
   assert.equal(r.parity, true, "Sparkstone fast and full battles must produce identical hashes");
 });
 
