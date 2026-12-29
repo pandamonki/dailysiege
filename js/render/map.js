@@ -169,7 +169,40 @@ function pavingPixel(x, y, winter) {
   const k = hash(Math.floor(offset / 4), row, 61);
   return winter ? (k > .66 ? "#b6c2ce" : k > .33 ? "#a4b1be" : "#909eab") : (k > .66 ? "#c4a674" : k > .33 ? "#b99a68" : "#a8895a");
 }
-function paintRoads(c, winter) {
+function paintRoadSegment(c, x0, y0, x1, y1, winter, halfW = 3.6) {
+  const u = ts / 16;
+  const px0 = x0 * 16, py0 = y0 * 16, px1 = x1 * 16, py1 = y1 * 16;
+  const dx = px1 - px0, dy = py1 - py0, len = Math.hypot(dx, dy);
+  if (len < 1) return;
+  const minX = Math.max(0, Math.floor(Math.min(px0, px1) - halfW - 1));
+  const maxX = Math.min(N * 16 - 1, Math.ceil(Math.max(px0, px1) + halfW + 1));
+  const minY = Math.max(0, Math.floor(Math.min(py0, py1) - halfW - 1));
+  const maxY = Math.min(N * 16 - 1, Math.ceil(Math.max(py0, py1) + halfW + 1));
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      const rx = x + .5 - px0, ry = y + .5 - py0;
+      const along = (rx * dx + ry * dy) / len;
+      if (along < -halfW * .4 || along > len + halfW * .4) continue;
+      const side = Math.abs(rx * dy - ry * dx) / len;
+      if (side >= halfW) continue;
+      c.fillStyle = pavingPixel(x + 23, y + 23, winter);
+      c.fillRect(x * u, y * u, u, u);
+      if (side >= halfW - 1) {
+        c.fillStyle = winter ? "#43536473" : "#5e4a2b73";
+        c.fillRect(x * u, y * u, u, u);
+      }
+    }
+  }
+}
+function paintRoads(c, winter, TG) {
+  if (TG && Array.isArray(TG.roadSegments) && TG.roadSegments.length) {
+    for (const pts of TG.roadSegments) {
+      for (let i = 0; i < pts.length - 1; i++) {
+        paintRoadSegment(c, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], winter, 3.4);
+      }
+    }
+    return;
+  }
   const u = ts / 16, half = N * 8;
   for (const [r, q] of castleTiles) {
     const dx = (q + .5) * 16 - half, dy = (r + .5) * 16 - half, len = Math.hypot(dx, dy);
@@ -242,7 +275,9 @@ function paintBackground() {
   }
   c.imageSmoothingEnabled = false;
   const u = ts / 16;
-  paintRoads(c, xmas);
+  const mapId = typeof CURRENT_MAP_ID !== "undefined" ? CURRENT_MAP_ID : "classic";
+  const TG = treeGeom(castleTiles.length || 8, N, castleTiles, mapId);
+  paintRoads(c, xmas, TG);
   mapScenery.length = 0;
   { const sp = centreSprite(); c.drawImage(sp, Math.round(MID - sp.width / 2 * u), Math.round(MID - sp.height / 2 * u), sp.width * u, sp.height * u); }
   for (let i = 0; i < 8; i++) {
@@ -263,21 +298,38 @@ function paintBackground() {
       if (zoneSet.has(`${r + dr},${q + dc}`) || (r + dr === CASTLE[0] && q + dc === CASTLE[1])) return;
       c.beginPath(); c.moveTo((q + x0) * ts, (r + y0) * ts); c.lineTo((q + x1) * ts, (r + y1) * ts); c.stroke(); });
     c.setLineDash([]); });
-  { const TG = treeGeom(castleTiles.length || 8, N), cc = TG.cc, n = TG.n, sec = TG.sec, ref = TG.ref, rMax = TG.half * 1.45 + 1;
+  { const cc = TG.cc, n = TG.n, sec = TG.sec, ref = TG.ref, rMax = TG.half * 1.45 + 1;
     const free = (x, y) => { const tr = Math.floor(y / ts), tq = Math.floor(x / ts), k = `${tr},${tq}`; return !(isCentre(tr, tq) || roadTiles.has(k) || inZone(tr, tq) || occupied.has(k) || nearCastle(tr, tq)); };
     const shadow = (x, y) => { c.fillStyle = xmas ? "rgba(32,56,88,.24)" : "rgba(0,0,0,.24)"; c.beginPath(); c.ellipse(x, y, ts * .3, ts * .1, 0, 0, 7); c.fill(); };
     gateBannerRadius = TG.rho - .68;
     const tree = (x, y, sp) => { shadow(x, y); queueTree(mapScenery, x, y, sp); };
-    let k = 0; for (let r = 1.6; r <= rMax; r += .62, k++) { const m = Math.max(1, Math.round(r * sec / .62));
-      for (let j = 0; j < m; j++) { const ph = (j + .2 + hash(k, j, 61) * .6) / m * sec, rr = r + (hash(k, j, 62) - .5) * .37;
-        for (let sI = 0; sI < n; sI++) { const th = ref + sI * sec + ph, x = MID + rr * Math.cos(th) * ts, y = MID + rr * Math.sin(th) * ts; // the forest: everything beyond the boundary
-          if (rr < TG.rim(th) || x < ts * .3 || y < ts * .3 || x > W - ts * .3 || y > W - ts * .3 || !free(x, y)) continue;
-          tree(x, y, hash(k, j, 63) > .45 ? pineSprite(Math.floor(hash(k, j, 64) * 3)) : oakSprite(Math.round(x + y) % 2)); } } }
-    for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) { // a thin line of trees along the very edge, so the whole map is ringed
-      if (Math.min(r, q, N - 1 - r, N - 1 - q) > 0 || !free((q + .5) * ts, (r + .5) * ts)) continue;
-      for (let i = 0; i < 2; i++) { const x = (q + .3 + hash(r, q, 72 + i) * .4) * ts, y = (r + .75 + hash(r, q, 74 + i) * .2) * ts;
-        tree(x, y, hash(r, q, 76 + i) > .45 ? pineSprite(Math.floor(hash(r, q, 78) * 3)) : oakSprite(Math.round(x + y) % 2)); } }
-    for (const cl of TG.clumps) tree(cl.x * ts, (cl.y + .45) * ts, cl.k === 1 || cl.k === 4 ? pineSprite(1) : oakSprite(0));
+    if (TG.fig8 || TG.rectRim) {
+      // Fill everything outside the Figure-8 clearing or rectangular canyon with lush forest trees
+      for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) {
+        const tx = q + .5, ty = r + .5;
+        const outside = TG.fig8
+          ? !(Math.hypot(tx - TG.fig8.cx, ty - TG.fig8.cyTop) <= TG.fig8.r || Math.hypot(tx - TG.fig8.cx, ty - TG.fig8.cyBot) <= TG.fig8.r || (Math.abs(tx - TG.fig8.cx) <= TG.fig8.waistHalfW && ty >= TG.fig8.cyTop && ty <= TG.fig8.cyBot))
+          : (tx < TG.rectRim.xMin || tx > TG.rectRim.xMax || ty < TG.rectRim.yMin || ty > TG.rectRim.yMax);
+        if (!outside && Math.min(r, q, N - 1 - r, N - 1 - q) > 0) continue;
+        if (!free(tx * ts, ty * ts)) continue;
+        const count = outside ? 2 : 1;
+        for (let i = 0; i < count; i++) {
+          const x = (q + .24 + hash(r, q, 72 + i) * .52) * ts, y = (r + .58 + hash(r, q, 74 + i) * .36) * ts;
+          tree(x, y, hash(r, q, 76 + i) > .45 ? pineSprite(Math.floor(hash(r, q, 78 + i) * 3)) : oakSprite(Math.round(x + y) % 2));
+        }
+      }
+    } else {
+      let k = 0; for (let r = 1.6; r <= rMax; r += .62, k++) { const m = Math.max(1, Math.round(r * sec / .62));
+        for (let j = 0; j < m; j++) { const ph = (j + .2 + hash(k, j, 61) * .6) / m * sec, rr = r + (hash(k, j, 62) - .5) * .37;
+          for (let sI = 0; sI < n; sI++) { const th = ref + sI * sec + ph, x = MID + rr * Math.cos(th) * ts, y = MID + rr * Math.sin(th) * ts; // the forest: everything beyond the boundary
+            if (rr < TG.rim(th) || x < ts * .3 || y < ts * .3 || x > W - ts * .3 || y > W - ts * .3 || !free(x, y)) continue;
+            tree(x, y, hash(k, j, 63) > .45 ? pineSprite(Math.floor(hash(k, j, 64) * 3)) : oakSprite(Math.round(x + y) % 2)); } } }
+      for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) { // a thin line of trees along the very edge, so the whole map is ringed
+        if (Math.min(r, q, N - 1 - r, N - 1 - q) > 0 || !free((q + .5) * ts, (r + .5) * ts)) continue;
+        for (let i = 0; i < 2; i++) { const x = (q + .3 + hash(r, q, 72 + i) * .4) * ts, y = (r + .75 + hash(r, q, 74 + i) * .2) * ts;
+          tree(x, y, hash(r, q, 76 + i) > .45 ? pineSprite(Math.floor(hash(r, q, 78) * 3)) : oakSprite(Math.round(x + y) % 2)); } }
+    }
+    for (const cl of TG.clumps) tree(cl.x * ts, (cl.y + .45) * ts, (cl.k % 3 === 1) ? pineSprite(cl.k % 3) : oakSprite(cl.i % 2));
   }
   mapScenery.sort((a, b) => a[0] - b[0]);
   return b;
@@ -601,8 +653,9 @@ let _zrTGKey = "", _zrTG = null;
 function drawZoneRoutes(t) {
   const j = myJobs(), st = S.strategy || {}, mid = N / 2, cpt = rc => [rc[1] + .5, rc[0] + .5];
   const allCastles = [CASTLE, ...RIVALS.map(r => r.pos)];
-  const tgKey = N + "|" + allCastles.map(c => c[0] + "," + c[1]).join(";");
-  if (tgKey !== _zrTGKey) { _zrTGKey = tgKey; _zrTG = treeGeom(allCastles.length, N, allCastles); }
+  const mapId = typeof CURRENT_MAP_ID !== "undefined" ? CURRENT_MAP_ID : "classic";
+  const tgKey = mapId + "|" + N + "|" + allCastles.map(c => c[0] + "," + c[1]).join(";");
+  if (tgKey !== _zrTGKey) { _zrTGKey = tgKey; _zrTG = treeGeom(allCastles.length, N, allCastles, mapId); }
   const TG = _zrTG, gr = TG.clumps.length ? Math.max(CTR_R + .8, Math.min(...TG.clumps.map(c => Math.hypot(c.x - TG.cc, c.y - TG.cc) - c.r)) - RING_GAP) : null;
   const gate = rc => { const [x, y] = cpt(rc), dx = mid - x, dy = mid - y, L = Math.hypot(dx, dy) || 1, k = gr != null ? Math.max(0, L - gr) : Math.min(GATE_OUT, L * .6); return [x + dx / L * k, y + dy / L * k]; };
   const allyIds = new Set([

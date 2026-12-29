@@ -79,13 +79,14 @@ function runBattle(plans, seed, opts = {}) {
   const rng = mulberry(seed), DT = .1, fast = !!opts.fast, leaderPid = (plans.find(p => p.leader) || {}).pid;
   let curAb = null;
   const mePid = (plans.find(p => p.me) || plans[0]).pid, NN = opts.N || N;
+  const MAP_ID = typeof normMapId === "function" ? normMapId(opts.mapId) : "classic";
   let t = 0, tick = 0, over = false, anyUlt = false;
   const ents = [], events = [], cdlog = [], xplog = [], logs = [], frames = [], pending = [], traps = [], walls = [];
   // Use the same deployment tiles as planning, plus the castle itself.
   const castles = plans.map(p => p.castle), baseOwner = new Map();
   for (const pl of plans) {
     baseOwner.set(pl.castle.join(","), pl.pid);
-    for (const tile of zoneFor(pl.castle, NN, castles, NN > mapSizeFor(plans.length))) baseOwner.set(tile, pl.pid);
+    for (const tile of zoneFor(pl.castle, NN, castles, NN > mapSizeFor(plans.length), MAP_ID)) baseOwner.set(tile, pl.pid);
   }
   function defenceCanTarget(e, o) {
     const col = Math.floor(o.anchor ? o.anchor[0] : o.x), row = Math.floor(o.anchor ? o.anchor[1] : o.y);
@@ -94,8 +95,9 @@ function runBattle(plans, seed, opts = {}) {
     return targetsLord(o, e.pid);
   }
   // solid trees (from TREES_V1_FROM): the forest rim and the blockades between bases cannot be walked through; soldiers slide round them
-  const TG = TV ? treeGeom(plans.length, NN, castles) : null;
+  const TG = TV ? treeGeom(plans.length, NN, castles, MAP_ID) : null;
   const treeHit = (x, y) => { if (!TG) return null;
+    if (MAP_ID !== "classic" && typeof mapTreeHit === "function") return mapTreeHit(TG, x, y, .22);
     for (const c of TG.clumps) { const ex = x - c.x, ey = y - c.y; if (ex > c.r + .3 || ex < -c.r - .3 || ey > c.r + .3 || ey < -c.r - .3) continue; const dd = hyp(ex, ey), lim = c.r + .22; if (dd < lim) return { nx: dd ? ex / dd : 1, ny: dd ? ey / dd : 0, d: lim - dd }; }
     const dx = x - TG.cc, dy = y - TG.cc, r = hyp(dx, dy); if (r > TG.half - 1.5) { const lim = TG.rim(datan2(dy, dx)) - .12; if (r > lim) return { nx: -dx / r, ny: -dy / r, d: r - lim }; }
     return null; };
@@ -112,7 +114,7 @@ function runBattle(plans, seed, opts = {}) {
   const SD2 = plans.some(p => p.sdV2); // sudden death v2: a half-size arena nobody can leave, and no respawn timers inside it
   let sd = null; // sudden death: null until SD_AT, then { t0, go, skip, winners }
   const sdOn = () => !!sd && !sd.skip, tmax = () => (sdOn() ? SD_AT + SD_COUNT + SD_LEN : TMAX);
-  let ctrHolder = null, hillClaimed = null, hillContested = false, teamWin = null, lastAlly = null; const hillProg = {}; const finalDay = !!opts.finalDay, FIN2 = finalDay && plans.some(p => p.finV2); // FIN2: day 7 pacts hold until one alliance is all that is left, then break
+  let ctrHolder = null, hillClaimed = null, hillContested = false, teamWin = null, lastAlly = null; const hillProg = {}; const finalDay = !!opts.finalDay, FIN2 = finalDay && plans.some(p => p.finV2) && !opts.fixedTeams; // FIN2: day 7 pacts hold until one alliance is all that is left, then break (skipped in fixed-team modes)
   const P = {}, order = plans.map(p => p.pid), idx = Object.fromEntries(order.map((p, i) => [p, i]));
   const d = (a, b) => hyp(a.x - b.x, a.y - b.y);
   const fxv = (e, k) => (e.fx[k] && e.fx[k].until > t ? e.fx[k].val : 0);
@@ -909,7 +911,7 @@ function runBattle(plans, seed, opts = {}) {
       log(`${poss(pid)} army fights on without a castle.`);
     } else ents.forEach(e => { if (e.pid === pid && !e.dead) { e.dead = true; e.hp = 0; e.respawnAt = null; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: 0 }); } });
     if (by && (by === pid || !P[by] || !fighting(by))) by = null;
-    if (by) { P[by].castles++; if (BV5 && betrayedBy[pid] && betrayedBy[pid].has(by)) { P[by].bcastles = (P[by].bcastles || 0) + 1; log(`A betrayal kill! ${nm(by)} razed the castle of the ally they betrayed.`, "big"); } st(pid).fellTo = by; quip(by, null); }
+    if (by) { P[by].castles++; if (BV5 && betrayedBy[pid] && betrayedBy[pid].has(by)) { P[by].bcastles = (P[by].bcastles || 0) + 1; log(`A betrayal kill! ${nm(by)} razed the castle of the ally they betrayed.`, "big"); } if (opts.climbBonus && RANKS[pid] != null && RANKS[by] != null && RANKS[pid] < RANKS[by]) { P[by].climbKills = (P[by].climbKills || 0) + 1; const cBonus = 2 * P[by].climbKills; P[by].climbPts = (P[by].climbPts || 0) + cBonus; log(`Climb bonus! ${nm(by)} overthrew #${RANKS[pid]} ${nm(pid)} (+${cBonus} pts)!`, "big"); } st(pid).fellTo = by; quip(by, null); }
     if (!OA) order.forEach(o => { P[o].pacts.delete(pid); });
     log(`${poss(pid)} castle has fallen${by ? ` to ${nm(by)}` : ""}.`, "big");
     { const revenge = by && hl.some(h => (h.kind === "betray" || h.kind === "bomb") && h.pid === pid && h.other === by);
@@ -2258,14 +2260,15 @@ function runBattle(plans, seed, opts = {}) {
   const ptsBreak = pid => {
     const rawP = placeOf(pid), place = PLV2 ? rawP : Math.round(rawP * W8);
     const castles = castlePtsOf(pid), kingslayer = ksPts[pid] || 0;
+    const climb = opts.climbBonus ? (P[pid].climbPts || 0) : 0;
     const hill = hillWinner === pid ? (PLV2 ? hillAward : Math.round(HILL_PTS * W8)) : 0;
     const betray = treachPts[pid] || 0;
-    return { place, ...(castles ? { castles } : {}), ...(kingslayer ? { kingslayer } : {}), ...(hill ? { hill } : {}), ...(betray ? { betray } : {}) };
+    return { place, ...(castles ? { castles } : {}), ...(climb ? { climb } : {}), ...(kingslayer ? { kingslayer } : {}), ...(hill ? { hill } : {}), ...(betray ? { betray } : {}) };
   };
   const results = order.map(pid => {
     const pb = ptsBreak(pid), totalPts = Object.values(pb).reduce((a, b) => a + b, 0);
     return { pid, name: nm(pid), color: P[pid].color, cls: P[pid].cls, place: P[pid].place, kills: P[pid].kills, ukills: P[pid].ukills, castles: P[pid].castles,
-      points: totalPts, pts: pb, ...(treach[pid] ? { treachery: treach[pid] } : {}), ...(P[pid].bcastles ? { bcastles: P[pid].bcastles } : {}), ...(P[pid].loneMax ? { lone: P[pid].loneMax } : {}), ...(surv(pid) ? { survivor: 1 } : {}), ...(hillWinner === pid ? { hill: 1 } : {}), ...(ksPts[pid] ? { kingslayer: 1 } : {}), fellAt: P[pid].elimT, gold: Math.round(P[pid].gold), ...(BOARD2 ? board(pid) : {}) };
+      points: totalPts, pts: pb, ...(treach[pid] ? { treachery: treach[pid] } : {}), ...(P[pid].bcastles ? { bcastles: P[pid].bcastles } : {}), ...(P[pid].climbKills ? { climbKills: P[pid].climbKills } : {}), ...(P[pid].loneMax ? { lone: P[pid].loneMax } : {}), ...(surv(pid) ? { survivor: 1 } : {}), ...(hillWinner === pid ? { hill: 1 } : {}), ...(ksPts[pid] ? { kingslayer: 1 } : {}), fellAt: P[pid].elimT, gold: Math.round(P[pid].gold), ...(BOARD2 ? board(pid) : {}) };
   }).sort((a, b) => a.place - b.place);
   const TEL_COST = { footman: 50, bowman: 70, knight: 120, healer: 100, raider: 110, mage: 140, sniper: 160, ram: 240, cart: 200, catapult: 220, dragon: 1200 }; // telemetry keeps the prices from before 15 Nov 2026 so recorded battles replay identically
   const invest = (type, lvl) => { const c = TEL_COST[type] ?? UNITS[type].cost; let g = c; for (let l = 1; l < lvl; l++) g += Math.round(c * .5 * l); return g; };

@@ -116,6 +116,8 @@ service cloud.firestore {
         && unchanged(['host', 'createdBy'])
         && (request.resource.data.get('autoStart', false) == resource.data.get('autoStart', false) || registrationOpen())
         && (request.resource.data.get('autoStartGap', 0) == resource.data.get('autoStartGap', 0) || registrationOpen())
+        && (request.resource.data.get('modeId', 'classic') == resource.data.get('modeId', 'classic') || registrationOpen())
+        && (request.resource.data.get('mapId', 'classic') == resource.data.get('mapId', 'classic') || registrationOpen())
         && (request.resource.data.war == resource.data.war || request.resource.data.war == resource.data.war + 1)
         && validGame();
       allow delete: if false;
@@ -134,7 +136,9 @@ service cloud.firestore {
           && d.get('maxPlayers', 8) is int && d.get('maxPlayers', 8) >= 2 && d.get('maxPlayers', 8) <= 12
           && d.get('publicAlliances', false) is bool
           && d.get('autoStart', false) is bool
-          && d.get('autoStartGap', 0) is int && d.get('autoStartGap', 0) >= 0 && d.get('autoStartGap', 0) <= 24;
+          && d.get('autoStartGap', 0) is int && d.get('autoStartGap', 0) >= 0 && d.get('autoStartGap', 0) <= 24
+          && d.get('modeId', 'classic') is string && d.get('modeId', 'classic') in ['classic', 'ranked_climb', 'teams2', 'teams3', 'twosides', 'richpoor']
+          && d.get('mapId', 'classic') is string && d.get('mapId', 'classic') in ['classic', 'timberwall', 'organic3', 'ladder', 'twosides', 'figure8'];
       }
 
       // "I hold the invite." Created by showing the game's current invite code; removed by leaving or being removed by the host.

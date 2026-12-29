@@ -121,11 +121,17 @@ engine the server used, so later balance changes need no date gates.
 
 ### Host controls
 
-- **War setup** sets seats, alliance visibility, auto-advance, registration closing (manual or timed), battle time and time zone,
+- **War setup** sets seats, war mode, battlefield map, alliance visibility, auto-advance, registration closing (manual or timed), battle time and time zone,
   and whether the next registration closes manually or after 24 hours. Check the local time preview. Save or discard
   edits before **Review start**. Review the saved roster and schedule again if they change. The registered host
   can start immediately with at least one other lord, including a bot. Confirming **Begin War** closes registration.
   During play, choose **Edit** beside **Schedule** to change battle timing or the next registration policy.
+- **War modes & map selection (`js/config/modes.js`, `js/config/maps.js`):** Hosts pick a war mode and a compatible battlefield map during registration (and players can test any mode and map in Practice):
+  - **Classic** (Free-for-All): standard rules on **Classic Ring**, **Timberwall** (dense forest walls between neighbouring castles), or **Three Trails** (organic woodland arena with three distinct paths between each neighbouring base).
+  - **Ranked Climb**: castles move after each battle to match the updated standings rank (automatic piece remapping preserves walls, traps, and formations). Exclusively in Ranked Climb, razing a higher-ranked lord's castle awards an **escalating Climb bonus** in the same battle (**+2** for the 1st higher-ranked castle razed, **+4** for the 2nd, **+6** for the 3rd, i.e. `+2 × k`). Its dedicated map pool includes **Linear Ladder** (vertical mountain pass with Rank 1 at the Summit), **Figure-8 (King of the Hill)** (a single joint Figure-8 map with the King at the apex of the Top Circle and the Bottom Circle connected through the pinched waist pass), plus **Classic Ring**, **Timberwall**, and **Three Trails**.
+  - **Teams of 2** / **Teams of 3**: fixed locked teams for the whole war with no betrayal; teams stay intact on Day 7 and win together.
+  - **Two Sides**: splits the war into opposing West and East factions on the **Two Sides** battlefield (with three crossing passes) or any ring map.
+  - **Rich vs Poor**: asymmetric fixed-team war where ~1/3 Rich lords start with `2.0×` starting gold and `1.8×` daily base income against ~2/3 Poor lords with `0.65×` starting gold and `0.7×` daily base income.
 - In **Players & seats** the host can add, fill or remove bots before play and expand a running war to 12 seats.
   Expansion preserves seat order and fills new seats with bots at the war's average hero level (`expandWar` in
   `functions/lib/bots.js`). Removing a player blocks that account from the group permanently.

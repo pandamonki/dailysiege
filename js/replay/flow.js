@@ -363,7 +363,10 @@ function pracPactAge() {
 // JSON serialisation also drops named array properties, so save those explicitly.
 function practiceInputs() {
   const persist = (S.pHist?.["day" + (DAY - 1)]?.pairsEnd || S.pairs || []).slice(), board = practiceBoard(), plans = buildPlans();
-  const opts = { N, finalDay: DAY === 7, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true,
+  const modeId = typeof practiceModeId === "function" ? practiceModeId() : "classic";
+  const mapId = typeof practiceMapId === "function" ? practiceMapId() : "classic";
+  const mDef = typeof modeDef === "function" ? modeDef(modeId) : {};
+  const opts = { N, ...(mapId !== "classic" ? { mapId } : {}), ...(modeId !== "classic" ? { modeId } : {}), ...(mDef.fixedTeams ? { fixedTeams: true } : {}), ...(mDef.climbBonus ? { climbBonus: true } : {}), finalDay: DAY === 7, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true,
     balV4: true, suddenV1: true, treesV1: true, heroV3: heroV3Now(), santa: typeof santaNow === "function" ? santaNow() : SANTA_BOSS, santaRapier: !!(S && S.santaRapier), centerRapiers: Math.max(0, (S && S.centerRapiers) || 0), dayNo: DAY,
     ranks: rankMap(board, plans.map(p => p.pid)), twist: pracTwist(), pactAge: pracPactAge() };
   const yesterday = S.pHist && S.pHist["day" + (DAY - 1)];
@@ -413,7 +416,7 @@ function playPractice(inputs, saved) {
 }
 function startBattle(watch) {
   let res, plansUsed, persist, bets, finalDay = false, santaRap = undefined, centerRap = undefined;
-  if (isLive()) { const ck = liveClock(), { N: size, plans, final, twist, offers, picks, pactAge, santaRapier, centerRapiers } = liveBattlePlans(ck.planDay, { test: true }); res = runBattle(plans, daySeed(ck.planDay) + 1, { N: size, finalDay: final, ultV2: ultV2For(ck.planDay), balV2: balV2For(ck.planDay), balV3: balV3For(ck.planDay), fairV1: fairV1For(ck.planDay), pickV1: pickV1For(ck.planDay), balV4: balV4For(ck.planDay), suddenV1: suddenV1For(ck.planDay), treesV1: treesV1For(ck.planDay), heroV3: heroV3For(ck.planDay), santa: santaFor(ck.planDay), santaRapier, centerRapiers, dayNo: ck.dayNo, twist, pactAge }); res.contracts = settleContracts(res, picks, offers, twist); res.offers = offers; res.rehearsal = true; plansUsed = plans; persist = carriedPairs(ck.planDay); finalDay = final; bets = liveYesterdayBets(ck.planDay); santaRap = santaRapier; centerRap = centerRapiers; DAY_FOR_INTRO = ck.dayNo; }
+  if (isLive()) { const ck = liveClock(), { N: size, mapId, modeId, fixedTeams, climbBonus, plans, final, twist, offers, picks, pactAge, santaRapier, centerRapiers } = liveBattlePlans(ck.planDay, { test: true }); res = runBattle(plans, daySeed(ck.planDay) + 1, { N: size, ...(mapId && mapId !== "classic" ? { mapId } : {}), ...(modeId && modeId !== "classic" ? { modeId } : {}), ...(fixedTeams ? { fixedTeams: true } : {}), ...(climbBonus ? { climbBonus: true } : {}), finalDay: final, ultV2: ultV2For(ck.planDay), balV2: balV2For(ck.planDay), balV3: balV3For(ck.planDay), fairV1: fairV1For(ck.planDay), pickV1: pickV1For(ck.planDay), balV4: balV4For(ck.planDay), suddenV1: suddenV1For(ck.planDay), treesV1: treesV1For(ck.planDay), heroV3: heroV3For(ck.planDay), santa: santaFor(ck.planDay), santaRapier, centerRapiers, dayNo: ck.dayNo, twist, pactAge }); res.contracts = settleContracts(res, picks, offers, twist); res.offers = offers; res.rehearsal = true; plansUsed = plans; persist = carriedPairs(ck.planDay); finalDay = final; bets = liveYesterdayBets(ck.planDay); santaRap = santaRapier; centerRap = centerRapiers; DAY_FOR_INTRO = ck.dayNo; }
   else {
     const saved = watch ? LASTP : null;
     if (watch && !saved) { toast("No practice battle to watch."); return; }

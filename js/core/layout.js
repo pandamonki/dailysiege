@@ -1,6 +1,6 @@
 // Map size, castle seats, deployment zones
 
-let N = 17, CENTRE = 8, CASTLE = [15, 8], zoneSet = new Set();
+let N = 17, CENTRE = 8, CASTLE = [15, 8], zoneSet = new Set(), CURRENT_MAP_ID = "classic";
 const T = 48;
 // map size and castle ring scale with the number of players
 // (9 to 12 lords get larger fields, sized so every castle keeps about the same deployment room and distance from its neighbours as with 8)
@@ -20,7 +20,13 @@ const SEAT_V2 = {
   11: [[25, 13], [23, 6], [18, 2], [11, 1], [5, 4], [1, 10], [1, 16], [5, 22], [11, 25], [18, 24], [23, 20]],
   12: [[27, 14], [24, 8], [20, 3], [14, 1], [8, 3], [4, 8], [1, 14], [4, 20], [8, 25], [14, 27], [20, 25], [24, 20]],
 };
-function seatLayout(n, v2) {
+function seatLayout(n, v2, mapId = "classic") {
+  const mid = typeof normMapId === "function" ? normMapId(mapId) : "classic";
+  if (mid !== "classic" && typeof mapSizeForLayout === "function" && typeof mapCastlesFor === "function") {
+    const size = mapSizeForLayout(n, v2, mid);
+    const castles = mapCastlesFor(n, size, v2, mid);
+    if (castles) return { N: size, castles, mapId: mid, ...(v2 ? { v2: true } : {}) };
+  }
   const size = mapSizeFor(n) + (v2 ? 4 : 0), c = (size - 1) / 2, R = c - 1;
   if (v2 && SEAT_V2[n]) return { N: size, castles: SEAT_V2[n].map(p => [p[0], p[1]]), v2: true };
   const castles = [];
@@ -31,8 +37,15 @@ function seatLayout(n, v2) {
 // The forest rim lies outside a smooth boundary at distance rim(angle) from the centre: it starts just behind the castles and bulges a little way in between each pair of bases.
 // A small blockade of three trees stands between each pair too, centred midway between the actual placed castles.
 let TREES_V1_FROM = "2026-11-16"; const treesV1For = d => String(d) >= TREES_V1_FROM;
-function treeGeom(n, size, castles) {
-  n = Math.max(2, n); const cc = size / 2, half = (size - 1) / 2, Rc = half - 1, sec = 2 * Math.PI / n, ref = Math.PI / 2;
+function treeGeom(n, size, castles, mapId = "classic") {
+  n = Math.max(2, n);
+  const mid = typeof normMapId === "function" ? normMapId(mapId) : "classic";
+  if (mid !== "classic" && typeof mapTreeGeom === "function") {
+    const cs = castles && castles.length === n ? castles : seatLayout(n, true, mid).castles;
+    const custom = mapTreeGeom(n, size, cs, mid);
+    if (custom) return custom;
+  }
+  const cc = size / 2, half = (size - 1) / 2, Rc = half - 1, sec = 2 * Math.PI / n, ref = Math.PI / 2;
   const rim = th => { const v = (1 - dcos(n * (th - ref))) / 2; return half + .7 - 1.4 * v * Math.sqrt(v); };
   const isV2 = size > mapSizeFor(n);
   const cs = isV2 ? (castles && castles.length === n ? castles : seatLayout(n, true).castles) : null;
@@ -54,11 +67,13 @@ function treeGeom(n, size, castles) {
       clumps.push({ x: cc + ux * rad - uy * across, y: cc + uy * rad + ux * across, r: .38, i, k });
     });
   }
-  return { n, cc, half, sec, ref, rim, clumps, rho };
+  return { n, cc, half, sec, ref, rim, clumps, rho, mapId: "classic" };
 }
 // a tile whose middle stands in the trees (a blockade or the forest rim): nothing can be placed there in planning
-function treeTile(r, c, n, size) {
-  const G = treeGeom(n, size), x = c + .5, y = r + .5;
+function treeTile(r, c, n, size, mapId = "classic", castles = null) {
+  const mid = typeof normMapId === "function" ? normMapId(mapId) : "classic";
+  const G = treeGeom(n, size, castles, mid), x = c + .5, y = r + .5;
+  if (mid !== "classic" && typeof mapTreeHit === "function") return !!mapTreeHit(G, x, y, .22);
   if (G.clumps.some(k => hyp(x - k.x, y - k.y) < k.r + .22)) return true; // only the tiles a trunk stands on
   const dx = x - G.cc, dy = y - G.cc, rr = hyp(dx, dy); return rr > G.half - 1.5 && rr > G.rim(datan2(dy, dx)) - .2;
 }
@@ -66,18 +81,22 @@ function treeTile(r, c, n, size) {
 // the smallest one, dropping first the tiles furthest from a point just in front of the castle, so the back corners go before the road.
 // Only where lords may build changes; the map, castles, roads and trees stay where they are.
 const ZONE_EQ = new Map();
-function zoneFor(castle, size, all, v2) {
-  const raw = zoneRaw(castle, size, all, v2); if (!v2 || !all || all.length < 2) return raw;
-  const n = all.length, usable = (cs) => [...zoneRaw(cs, size, all, true)].filter(k => { const [a, b] = k.split(",").map(Number); return !treeTile(a, b, n, size); });
-  const key = size + "|" + all.map(x => x.join(",")).join(";");
+function zoneFor(castle, size, all, v2, mapId = "classic") {
+  const mid = typeof normMapId === "function" ? normMapId(mapId) : "classic";
+  const raw = zoneRaw(castle, size, all, v2, mid); if (!v2 || !all || all.length < 2) return raw;
+  const n = all.length, usable = (cs) => [...zoneRaw(cs, size, all, true, mid)].filter(k => { const [a, b] = k.split(",").map(Number); return !treeTile(a, b, n, size, mid, all); });
+  const key = mid + "|" + size + "|" + all.map(x => x.join(",")).join(";");
   let min = ZONE_EQ.get(key); if (min == null) { min = Math.min(...all.map(cs => usable(cs).length)); ZONE_EQ.set(key, min); if (ZONE_EQ.size > 50) ZONE_EQ.clear(); }
-  const [r, c] = castle, ctr = (size - 1) / 2, dy = ctr - r, dx = ctr - c, L = Math.sqrt(dx * dx + dy * dy) || 1, fy = r + dy / L * 1.5, fx = c + dx / L * 1.5;
+  const [r, c] = castle, [fr, fc] = typeof mapFocusFor === "function" ? mapFocusFor(castle, size, mid) : [(size - 1) / 2, (size - 1) / 2];
+  const dy = fr - r, dx = fc - c, L = Math.sqrt(dx * dx + dy * dy) || 1, fy = r + dy / L * 1.5, fx = c + dx / L * 1.5;
   const keep = usable(castle).map(k => { const [a, b] = k.split(",").map(Number); return [k, hyp(a - fy, b - fx)]; }).sort((p, q) => p[1] - q[1] || (p[0] < q[0] ? -1 : 1)).slice(0, min);
   return new Set(keep.map(x => x[0]));
 }
-function zoneRaw([r, c], size, all, v2) {
+function zoneRaw([r, c], size, all, v2, mapId = "classic") {
   // the deployment field: a ring around the castle plus the old forward patch, shared fairly with neighbours, never the centre
-  const ctr = (size - 1) / 2, dy = ctr - r, dx = ctr - c, L = Math.sqrt(dx * dx + dy * dy) || 1, F = v2 ? 2.1 : 1.7, zy = r + dy / L * F, zx = c + dx / L * F, z = new Set();
+  const mid = typeof normMapId === "function" ? normMapId(mapId) : "classic";
+  const ctr = (size - 1) / 2, [fr, fc] = typeof mapFocusFor === "function" ? mapFocusFor([r, c], size, mid) : [ctr, ctr];
+  const dy = fr - r, dx = fc - c, L = Math.sqrt(dx * dx + dy * dy) || 1, F = v2 ? 2.1 : 1.7, zy = r + dy / L * F, zx = c + dx / L * F, z = new Set();
   const RF = v2 ? 2.8 : 2.25, RR = v2 ? 4.0 : 3.3, uy = dy / L, ux = dx / L;
   for (let rr = 0; rr < size; rr++) for (let cc = 0; cc < size; cc++) {
     if (rr === r && cc === c) continue;
@@ -93,8 +112,9 @@ function zoneRaw([r, c], size, all, v2) {
   }
   return z;
 }
-function armySpots([r, c], size) {
-  const ctr = (size - 1) / 2, dy = ctr - r, dx = ctr - c, L = Math.sqrt(dx * dx + dy * dy) || 1, uy = dy / L, ux = dx / L, py = ux, px = -uy;
+function armySpots([r, c], size, mapId = "classic") {
+  const [fr, fc] = typeof mapFocusFor === "function" ? mapFocusFor([r, c], size, mapId) : [(size - 1) / 2, (size - 1) / 2];
+  const dy = fr - r, dx = fc - c, L = Math.sqrt(dx * dx + dy * dy) || 1, uy = dy / L, ux = dx / L, py = ux, px = -uy;
   const at = (f, sd) => [Math.round(r + uy * f + py * sd), Math.round(c + ux * f + px * sd)];
   return { champ: at(2.2, 0), units: [at(2.2, -1.1), at(2.2, 1.1), at(1.2, 0)] };
 }
@@ -207,15 +227,34 @@ const seeArmies = () => DAY > 1;
 let MY_NAME = "You";
 const myName = () => MY_NAME; // day 1: only castles are known; later days show yesterday's armies
 let _layoutBgKey = "";
-function applyLayout(size, myCastle, others, v2, { planning = true } = {}) {
-  ZONE_V2 = !!v2; N = size; CENTRE = (N - 1) / 2; CASTLE = myCastle; zoneSet = zoneFor(myCastle, N, [myCastle, ...others], ZONE_V2); zoneSet.forEach(k => { const [a, b] = k.split(",").map(Number); if (treeTile(a, b, others.length + 1, N)) zoneSet.delete(k); }); // no placing soldiers in the trees
+function applyLayout(size, myCastle, others, v2, { planning = true, mapId = "classic" } = {}) {
+  const mid = typeof normMapId === "function" ? normMapId(mapId) : "classic";
+  CURRENT_MAP_ID = mid;
+  ZONE_V2 = !!v2; N = size; CENTRE = (N - 1) / 2; CASTLE = myCastle;
+  const allCastles = [myCastle, ...others];
+  zoneSet = zoneFor(myCastle, N, allCastles, ZONE_V2, mid);
+  zoneSet.forEach(k => { const [a, b] = k.split(",").map(Number); if (treeTile(a, b, allCastles.length, N, mid, allCastles)) zoneSet.delete(k); }); // no placing soldiers in the trees
   W = N * T; MID = (CENTRE + .5) * T;
-  castleTiles = [CASTLE, ...others];
+  castleTiles = allCastles;
   roadTiles = new Set();
-  castleTiles.forEach(([r, c]) => { for (let i = 0; i <= 40; i++) { const t = i / 40; roadTiles.add(`${Math.round(r + (CENTRE - r) * t)},${Math.round(c + (CENTRE - c) * t)}`); } });
+  const TG = treeGeom(castleTiles.length || 8, N, castleTiles, mid);
+  if (TG && Array.isArray(TG.roadSegments) && TG.roadSegments.length) {
+    TG.roadSegments.forEach(pts => {
+      for (let p = 0; p < pts.length - 1; p++) {
+        const [x0, y0] = pts[p], [x1, y1] = pts[p + 1];
+        const steps = Math.max(8, Math.ceil(hyp(x1 - x0, y1 - y0) * 3));
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          roadTiles.add(`${Math.floor(y0 + (y1 - y0) * t)},${Math.floor(x0 + (x1 - x0) * t)}`);
+        }
+      }
+    });
+  } else {
+    castleTiles.forEach(([r, c]) => { for (let i = 0; i <= 40; i++) { const t = i / 40; roadTiles.add(`${Math.round(r + (CENTRE - r) * t)},${Math.round(c + (CENTRE - c) * t)}`); } });
+  }
   occupied = new Set(RARMY.map(u => `${u.r},${u.c}`));
   if (window.__mapReady) {
-    const key = [size, myCastle.join(","), others.map(p => p.join(",")).join(";"), ZONE_V2 ? 1 : 0, [...occupied].sort().join(";"), typeof festiveMapNow === "function" && festiveMapNow() ? 1 : 0].join("|");
+    const key = [mid, size, myCastle.join(","), others.map(p => p.join(",")).join(";"), ZONE_V2 ? 1 : 0, [...occupied].sort().join(";"), typeof festiveMapNow === "function" && festiveMapNow() ? 1 : 0].join("|");
     if (!bg || key !== _layoutBgKey) { _layoutBgKey = key; bg = null; resize(true); }
   }
   if (planning && window.__stateReady) sanitizePlace();

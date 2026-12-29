@@ -560,7 +560,32 @@ function liveDiplomacyTab() {
           ${solos.map(r => `<div class="alrow fl"><span class="who">${crestMark(r.id, r.color)}<b>${esc(r.name)}</b></span><button class="btn small ally" data-act="dippropose" data-k="${esc(r.id)}" ${canSend ? "" : "disabled"}>Invite</button></div>`).join("")}
           ${!houses.length && !solos.length ? `<p class="muted">No other lords available to ally with.</p>` : ""}`}</div>`;
 }
+function currentWarModeId() {
+  if (isLive()) return typeof wModeId === "function" ? wModeId(LIVE) : "classic";
+  return typeof practiceModeId === "function" ? practiceModeId() : "classic";
+}
+function fixedTeamsTab() {
+  const mId = currentWarModeId(), mDef = typeof modeDef === "function" ? modeDef(mId) : null;
+  if (!mDef || !mDef.fixedTeams || typeof modeTeams !== "function") return null;
+  const uids = isLive() ? rosterFor(liveClock().week).map(p => p.uid) : ["you", ...RIVALS.map(r => r.id)];
+  const meId = isLive() ? LIVE.uid : "you";
+  const teams = modeTeams(uids, mId) || [];
+  const who = id => {
+    if (id === meId) return { name: isLive() ? MY_NAME : "You", color: MY_COLOR, me: true };
+    const r = RIVALS.find(x => x.id === id);
+    return { name: r ? r.name : (isLive() ? nameOf(id) : id), color: r ? r.color : "#888", me: false };
+  };
+  return `<p class="twistnote"><b>${esc(mDef.name)}:</b> Teams are locked for the entire war — no invitations or betrayals.</p>` +
+    teams.map(t => {
+      const mine = t.pids.includes(meId);
+      const roleNote = t.role === "rich" ? " · 2× start gold, 1.8× daily income" : t.role === "poor" ? " · 0.65× start gold, 0.7× daily income" : "";
+      return `<div class="sec tight"><h3>${esc(t.name)}${mine ? ` <span class="chip ok">Your team</span>` : ""}<small class="muted">${esc(roleNote)}</small></h3>
+        ${t.pids.map(id => { const p = who(id); return `<div class="alrow fl"><span class="who">${crestMark(id, p.color)}<b>${esc(p.name)}</b>${p.me ? ` <span class="chip ok">You</span>` : ""}</span></div>`; }).join("")}</div>`;
+    }).join("");
+}
 function alliancesDiplomacyTab() {
+  const fixedHTML = fixedTeamsTab();
+  if (fixedHTML) return fixedHTML;
   if (pactsEndToday()) return `<p class="muted">Final day: every pact has ended. Only one banner can win.</p>`;
   if (liveDipMode()) return liveDiplomacyTab();
   const fin = pactsEndToday(), today = planDayKey(), inc = RIVALS.map(r => ({ r, o: incomingOffer(r) })).filter(x => x.o);

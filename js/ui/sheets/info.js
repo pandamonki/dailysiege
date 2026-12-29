@@ -249,11 +249,13 @@ function ptsParts(r) {
   const betray = p ? (p.betray || 0) : (r.treachery ? r.treachery * TREACHERY_PTS : 0);
   const hill = (p && p.hill) || 0;
   const castles = (p && p.castles) || 0;
+  const climb = (p && p.climb) || 0;
   const kingslayer = (p && p.kingslayer) || 0;
-  const place = p && p.place != null ? p.place : Math.max(0, (r.points || 0) - contract - betray - hill - castles - kingslayer);
+  const place = p && p.place != null ? p.place : Math.max(0, (r.points || 0) - contract - betray - hill - castles - climb - kingslayer);
   const placeLbl = r.place === 1 ? "last castle standing" : r.place === 2 ? "2nd castle standing" : r.place === 3 ? "3rd castle standing" : "placement";
   if (place) out.push(`+${place} ${placeLbl}`);
   if (castles) out.push(`+${castles} castle${castles === 1 ? "" : "s"} razed`);
+  if (climb) out.push(`+${climb} climb bonus`);
   if (kingslayer) out.push(`+${kingslayer} kingslayer`);
   if (hill) out.push(`+${hill} king of hill`);
   if (contract) out.push(`+${contract} contract`);
@@ -410,14 +412,26 @@ function supportSheet() {
 }
 function titleSheet() {
   const c = !!sheet.confirm;
-  if (sheet.tab === "test") return head(null, "Practice", `Against bots · Day ${gameMode === "practice" ? DAY : practiceDay()} of 7`) + `<div class="body">
+  if (sheet.tab === "test") {
+    const pMode = typeof practiceModeId === "function" ? practiceModeId() : "classic";
+    const pMap = typeof practiceMapId === "function" ? practiceMapId() : "classic";
+    const modeOpts = typeof MODE_IDS !== "undefined" ? MODE_IDS.map(id => `<option value="${esc(id)}"${id === pMode ? " selected" : ""}>${esc(MODE_DEFS[id].name)}</option>`).join("") : "";
+    const mapOpts = typeof mapsForMode === "function" ? mapsForMode(pMode).map(id => `<option value="${esc(id)}"${id === pMap ? " selected" : ""}>${esc(mapDef(id).name)}</option>`).join("") : "";
+    return head(null, "Practice", `Against bots · Day ${gameMode === "practice" ? DAY : practiceDay()} of 7`) + `<div class="body">
     <div class="menu3">
       <button class="btn wax big" data-act="testgo">Continue</button>
       <button class="btn wood big" data-act="pvstart">Preview first run</button>
       <button class="btn ${c ? "wax" : ""} small" data-act="newgame">${c ? "Tap again: restart practice" : "Restart practice from Day 1"}</button>
     </div>
+    ${modeOpts ? `<div class="sec"><h3>Mode &amp; Map</h3>
+      <label class="warfield"><span>War mode</span><select data-act="pracmode">${modeOpts}</select></label>
+      <p class="muted">${esc(modeDef(pMode).desc)}</p>
+      <label class="warfield"><span>Battlefield map</span><select data-act="pracmap">${mapOpts}</select></label>
+      <p class="muted">${esc(mapDef(pMap).desc)}</p>
+    </div>` : ""}
     <div class="sec"><h3>Testing tools</h3><div class="row"><button class="btn small" data-act="testnext">Skip to the next day</button><button class="btn small" data-act="lab">Balance lab</button><button class="btn small" data-act="reset">Reset setup</button></div></div>
     <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
+  }
   if (sheet.tab === "menu") return `<div class="splash-art" role="img" aria-label="Daily Siege: castles and armies around a hill at sunset"></div>
     <div class="pop-wrap"><div class="pop-veil" data-act="titleback" aria-hidden="true"></div>
       <div class="pop-card" role="dialog" aria-label="Daily Siege menu">

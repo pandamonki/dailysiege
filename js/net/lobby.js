@@ -421,7 +421,12 @@ function warInput(el) {
     updateTauntPreview(sheet, el);
     return;
   }
-  if (sheet.draft && Object.hasOwn(sheet.draft, k)) sheet.draft[k] = k === "autoStart" ? el.checked : el.value;
+  if (sheet.draft && Object.hasOwn(sheet.draft, k)) {
+    sheet.draft[k] = k === "autoStart" ? el.checked : el.value;
+    if (k === "modeId" && typeof validMapForMode === "function") {
+      sheet.draft.mapId = validMapForMode(sheet.draft.mapId, sheet.draft.modeId);
+    }
+  }
   else sheet[k] = el.value;
   if (k === "link") { sheet.invitation = null; sheet.error = ""; }
   if (k === "typed") { const btn = document.getElementById("warconfirm"); if (btn) btn.disabled = el.value !== sheet.groupId; }
@@ -429,13 +434,15 @@ function warInput(el) {
 // Save a snapshot of the setup and seat IDs. A redraw never becomes a new
 // confirmation, and a stale review cannot be applied to another war.
 function warSettingsKey(c) {
-  return JSON.stringify([c.host, c.war || 1, c.tz, c.lockHour, c.lobbyEnds || null, c.maxPlayers || 8, !!c.publicAlliances, !!c.autoStart, +c.autoStartGap || 0, +c.nextClose || 0, c.startDate || null, c.startDate ? c.planDay : null, c.inviteCode]);
+  return JSON.stringify([c.host, c.war || 1, c.tz, c.lockHour, c.lobbyEnds || null, c.maxPlayers || 8, !!c.publicAlliances, !!c.autoStart, +c.autoStartGap || 0, +c.nextClose || 0, c.modeId || "classic", c.mapId || "classic", c.startDate || null, c.startDate ? c.planDay : null, c.inviteCode]);
 }
 function warRosterKey() {
   return JSON.stringify(warSeats().roster.map(p => [p.uid, !!p.bot, lordLabel(p)]));
 }
 function warDraft(c) {
-  return { hour: String(c.lockHour), tz: c.tz, close: "", seats: String(c.maxPlayers || 8), public: c.publicAlliances ? "1" : "0", autoStart: !!c.autoStart, autoStartGap: String(+c.autoStartGap || 0), next: String(+c.nextClose || 0) };
+  const modeId = typeof normModeId === "function" ? normModeId(c.modeId) : "classic";
+  const mapId = typeof validMapForMode === "function" ? validMapForMode(c.mapId, modeId) : "classic";
+  return { hour: String(c.lockHour), tz: c.tz, close: "", seats: String(c.maxPlayers || 8), public: c.publicAlliances ? "1" : "0", autoStart: !!c.autoStart, autoStartGap: String(+c.autoStartGap || 0), next: String(+c.nextClose || 0), modeId, mapId };
 }
 function warDirty(s) { return !!s.draft && JSON.stringify(s.draft) !== s.initial; }
 function canCloseWarSheet() {
@@ -492,6 +499,9 @@ function draftConfig(s) {
   if (s.lobby || s.page === "create") {
     cfg.maxPlayers = +d.seats; cfg.publicAlliances = d.public === "1"; cfg.autoStart = d.autoStart;
     cfg.autoStartGap = d.autoStart ? Math.max(0, Math.min(24, Math.round(+d.autoStartGap || 0))) : 0;
+    const modeId = typeof normModeId === "function" ? normModeId(d.modeId) : "classic";
+    cfg.modeId = modeId;
+    cfg.mapId = typeof validMapForMode === "function" ? validMapForMode(d.mapId, modeId) : "classic";
     if (d.close !== "") cfg.lobbyEnds = +d.close ? Date.now() + +d.close * 36e5 : null;
   }
   return cfg;
@@ -514,6 +524,10 @@ function warSetup(s) {
       <p class="muted">${proposed.lobbyEnds ? `Closes ${esc(warDate(proposed.lobbyEnds))} your time` : "Manual start"}</p>
       ${warSelect("lobbyseats", "Seats", Array.from({length:MAX_LORDS - 1}, (_, i) => [i + 2, `${i + 2} lords`]).filter(([n]) => n >= count || n === +d.seats), d.seats, "seats")}
       ${!create ? `<p class="muted">${count} players registered. Bots give way to players.</p>` : ""}
+      ${typeof MODE_IDS !== "undefined" ? `${warSelect("lobbymode", "War mode · locks at start", MODE_IDS.map(id => [id, MODE_DEFS[id].name]), d.modeId || "classic", "modeId")}
+        <p class="muted">${esc(modeDef(d.modeId).desc)}</p>
+        ${warSelect("lobbymap", "Battlefield map · locks at start", mapsForMode(d.modeId).map(id => [id, mapDef(id).name]), validMapForMode(d.mapId, d.modeId), "mapId")}
+        <p class="muted">${esc(mapDef(validMapForMode(d.mapId, d.modeId)).desc)}</p>` : ""}
       ${warSelect("lobbyallyvis", "Alliance visibility · locks at start", [[0,"Private until battle"],[1,"Public immediately"]], d.public, "public")}
       ${autoStartField(d.autoStart, d.autoStartGap)}` : c.autoStart ? `<p class="muted">${warBattleRule(c)}</p>` : ""}
     ${warSelect("lobbynext", "After day 7", [[0, "Wait for host"],[24,"Close registration after 24 hours"]], d.next, "next")}
@@ -530,7 +544,8 @@ function warStart(s, seats) {
     ${seats.pending ? `<p>${seats.pending} unfinished registrations will miss the start.</p>` : ""}</div>
     <div class="sec"><h3 class="war-registered">✓ Saved · ${hourLabel(c.lockHour)} ${esc(c.tz)}</h3><p>${warTiming(c, true)}</p>
     <p>${c.autoStart ? warBattleRule(c) : "Auto-advance off. Battles start at the scheduled time."}</p>
-    <p>${c.publicAlliances ? "Public" : "Private"} alliances · Next registration ${+c.nextClose ? "closes in 24 hours" : "waits for the host"}</p></div>
+    <p>${c.publicAlliances ? "Public" : "Private"} alliances · Next registration ${+c.nextClose ? "closes in 24 hours" : "waits for the host"}</p>
+    ${typeof modeDef === "function" ? `<p><b>${esc(modeDef(c.modeId).name)}</b> · Map: <b>${esc(mapDef(validMapForMode(c.mapId, c.modeId)).name)}</b></p>` : ""}</div>
     ${seats.roster.length < 2 ? "<p class='tip'>At least two lords are needed. A bot can fill the second seat.</p>" : !seats.allReady ? `<p class='tip'>Waiting for all seated players to mark Ready: <b>${waiting.join(", ")}</b>.</p>` : ""}
     ${warDecision(`<button class="btn wax" data-act="lobbybegin"${canStart && !s.saving && !DS_BUSY() ? "" : " disabled"}>Begin War</button>`)}`);
 }

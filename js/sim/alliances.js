@@ -25,6 +25,15 @@ function resolveAlliances(plans, o = {}) {
     return new Set(plans.map(q => f(q.pid))).size >= 2; };
   const feudHit = (a, b) => (o.feuds || []).some(k => { const [x, y] = k.split("|"); return (x === a.pid || x === b.pid || y === a.pid || y === b.pid); });
   const link = (a, b) => { a.pacts.push(b.pid); b.pacts.push(a.pid); pairs.push([a.pid, b.pid]); };
+  if (Array.isArray(o.fixedTeams) && o.fixedTeams.length >= 2) {
+    o.fixedTeams.forEach(team => {
+      const mems = (team.pids || []).filter(id => !!by[id]);
+      for (let i = 0; i < mems.length; i++) for (let j = i + 1; j < mems.length; j++) link(by[mems[i]], by[mems[j]]);
+      if (mems.length > 1) notes.push(`${team.name || "Team"}: ${mems.map(id => by[id].name).join(", ")} fight together.`);
+    });
+    plans.notes = notes;
+    return { pairs, transfers };
+  }
   if (o.final) { plans.notes = ["Final day: every alliance has ended. Only one banner can win."]; return { pairs, transfers }; }
   // Only carried alliances still standing at lock can be betrayed.
   (o.persist || []).forEach(s => {

@@ -2,15 +2,17 @@
 
 // ----- entering and refreshing the friends game -----
 function refreshLiveWorld() {
-  const ck = liveClock(), roster = rosterFor(ck.week), me = roster.findIndex(p => p.uid === LIVE.uid);
+  const ck = liveClock(), mapId = typeof wMapId === "function" ? wMapId(LIVE) : "classic";
+  const roster = typeof wSeatRoster === "function" ? wSeatRoster(LIVE, ck.week, ck.planDay) : rosterFor(ck.week);
+  const me = roster.findIndex(p => p.uid === LIVE.uid);
   DAY = ck.dayNo;
-  const L = seatLayout(roster.length, mapV2For(ck.week));
+  const L = seatLayout(roster.length, mapV2For(ck.week), mapId);
   const TC = teamColours(); MY_COLOR = TC[LIVE.uid] || SEAT_COLORS[me]; MY_NAME = (LIVE.names[LIVE.uid] && LIVE.names[LIVE.uid].name) || "You";
   const prev = ck.dayNo > 1 ? addDays(ck.planDay, -1) : null, pts = standings(ck.week);
   RIVALS = roster.map((p, i) => ({ p, i })).filter(x => x.i !== me).map(({ p, i }) => {
     const source = prev ? wPlanSource(LIVE, p, prev, true) : null;
     let seen = source ? endOfDayBuild(source.plan, LIVE.battles[source.day]) : null;
-    const pos = L.castles[i], z = zoneFor(pos, L.N, L.castles, L.v2);
+    const pos = L.castles[i], z = zoneFor(pos, L.N, L.castles, L.v2, mapId);
     if (seen && Array.isArray(seen.pieces) && seen.pieces.length && typeof remapPiecesToCastle === "function") {
       const oc = seen.castle || null, oN = seen.mapN || null;
       if (oc && (oc[0] !== pos[0] || oc[1] !== pos[1] || (oN && oN !== L.N))) {
@@ -22,7 +24,7 @@ function refreshLiveWorld() {
   });
   RARMY = []; RWALLS = [];
   RIVALS.forEach(rv => {
-    const z = zoneFor(rv.pos, L.N, L.castles, L.v2);
+    const z = zoneFor(rv.pos, L.N, L.castles, L.v2, mapId);
     if (rv.seen && (rv.seen.pieces || []).length) {
       rv.seen.pieces.forEach(pc => {
         if (pc.kind === "wall") { if (wallTiles(pc.r, pc.c, pc.dir).every(([a, b]) => z.has(`${a},${b}`))) RWALLS.push({ rid: rv.id, r: pc.r, c: pc.c, dir: pc.dir }); return; }
@@ -34,12 +36,12 @@ function refreshLiveWorld() {
         RARMY.push({ rid: rv.id, r: pc.r, c: pc.c, champ: pc.kind === "champ", key: pc.kind === "champ" ? "c-" + rv.seen.cls : pc.type, lvl: pc.lvl, hp: 1 });
       });
     } else if (rv.cls && CLASSES[rv.cls]) {
-      const sp = armySpots(rv.pos, L.N).champ;
+      const sp = armySpots(rv.pos, L.N, mapId).champ;
       if (z.has(`${sp[0]},${sp[1]}`)) RARMY.push({ rid: rv.id, r: sp[0], c: sp[1], champ: true, key: "c-" + rv.cls, lvl: rv.lvl, hp: 1 });
     }
   });
   ensureDip();
-  applyLayout(L.N, L.castles[me], RIVALS.map(r => r.pos), L.v2);
+  applyLayout(L.N, L.castles[me], RIVALS.map(r => r.pos), L.v2, { mapId });
 }
 function payDays(ck) { // base pay once per day; spoils, catch-up, gold transfers and unit health once per battle, even if the result arrives late
   if (!S.paid) { S.paid = {}; for (let d = ck.week; d < S.day; d = addDays(d, 1)) { const b = LIVE.battles[d]; S.paid[d] = b && b.at < PAGE_T0 ? 2 : 1; } }
