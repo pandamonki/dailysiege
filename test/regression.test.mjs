@@ -2600,7 +2600,7 @@ test("v1.53 negative & edge regressions: 2-slot Dragon overflow/swap guards, fly
   })()`);
   assert.equal(flyOut.dragonDiedToTrap, false, "Negative: flying Dragon does not trigger ground traps as it flies over them");
 
-  // 5. Dragon balance safeguards: no Captain on Dragon, tuned upgrades, no splash lifesteal, and +35% anti-air vs flying
+  // 5. Dragon balance safeguards: no Captain on Dragon, tuned upgrades, no splash lifesteal, and +25% anti-air vs flying
   const drBal = sim.run(`(() => {
     const mk = (pid, tile, pieces, extra = {}) => Object.assign({
       pid, name: pid, color: "#48c", cls: "warrior", level: 12, castleTier: 3, castle: tile,
@@ -2615,8 +2615,8 @@ test("v1.53 negative & edge regressions: 2-slot Dragon overflow/swap guards, fly
     const r1 = runBattle([a1, b1], 6161, { fast: true, dayNo: 6, heroV3: true });
     const drEnt = (r1.tel.ents || []).find(e => e.pid === "a" && e.type === "dragon");
     const capMeta = (r1.meta || []).find(m => m.pid === "a" && m.key === "dragon");
-    // Anti-air check: Bowman and Sniper have vsFlying === 1.35, and Archer/Sniper towers have vsFlying === 1.35
-    const vsFlyOk = UNIT_SIM.bowman.vsFlying === 1.35 && UNIT_SIM.sniper.vsFlying === 1.35 && UNIT_SIM.tower.vsFlying === 1.35 && UNIT_SIM.towerA.vsFlying === 1.35 && UNIT_SIM.towerS.vsFlying === 1.35;
+    // Anti-air check: Bowman and Sniper have vsFlying === 1.25, and Archer/Sniper towers have vsFlying === 1.25
+    const vsFlyOk = UNIT_SIM.bowman.vsFlying === 1.25 && UNIT_SIM.sniper.vsFlying === 1.25 && UNIT_SIM.tower.vsFlying === 1.25 && UNIT_SIM.towerA.vsFlying === 1.25 && UNIT_SIM.towerS.vsFlying === 1.25;
     return {
       noCapFlag: UNITS.dragon.noCaptain === true,
       dragonNotCap: !(capMeta && capMeta.captain),
@@ -2632,5 +2632,5 @@ test("v1.53 negative & edge regressions: 2-slot Dragon overflow/swap guards, fly
   assert.equal(drBal.dragonNotCap, true, "Sim ignores captain flag on Dragons");
   assert.equal(drBal.actualHp, drBal.expectedHp, "Drake Scales grants +20% HP (no Captain multiplier)");
   assert.equal(drBal.actualAtk, drBal.expectedAtk, "Elder Dragonfire grants +20% ATK (no Captain multiplier)");
-  assert.equal(drBal.vsFlyOk, true, "Bowmen, Snipers, and Archer/Sniper Towers carry +35% anti-air multiplier");
+  assert.equal(drBal.vsFlyOk, true, "Bowmen, Snipers, and Archer/Sniper Towers carry +25% anti-air multiplier");
 });
