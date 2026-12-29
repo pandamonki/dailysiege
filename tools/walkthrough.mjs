@@ -960,7 +960,12 @@ for (const name of engines) {
   await step("Seal reviews the plan and returns from a single editor", async () => {
     await closeAll(); await tap('.sealbar[data-v="seal"]');
     if (await page.locator('#sheet [data-act="testskip"], #sheet [data-act="ultarm"], #sheet [data-act="lmove"]').count()) throw new Error("second editor in Seal");
-    await checkWaxButtons("#sheet .checks2 .btn");
+    const sealBtnsOk = await page.locator("#sheet .checks2 .btn").evaluateAll(buttons => buttons.length && buttons.every(button => {
+      const src = getComputedStyle(button).borderImageSource;
+      const secondary = !!button.closest("li.c-ok, li.c-info");
+      return src.includes(secondary ? "btn_stone" : "btn_wax") && button.scrollWidth <= button.clientWidth + 1;
+    }));
+    if (!sealBtnsOk) throw new Error("missing stone/wax artwork or clipped button in #sheet .checks2 .btn");
     await tap('#sheet [data-act="sealgo"][data-v="rituals"]');
     if (!(await js(() => sheet.type === "orders" && sheet.tab === "rituals"))) throw new Error("did not reach Rituals");
     await tap('#sheet [data-act="menuback"]');
