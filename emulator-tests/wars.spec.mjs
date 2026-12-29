@@ -289,7 +289,7 @@ test("auto-start needs an active war, a human and an opponent", async () => {
   const g = await planningGame("early-lobby", ["host1", "bot1"], { autoStart: true, startDate: null, lobbyEnds: now + 3600e3 });
   await seal(g, "host1");
   assert.deepEqual(await checkEarly(g), [], "registration is still open");
-  await g.collection("players").doc("host1").update({ readyWar: 1 });
+  await g.collection("players").doc("host1").update({ readyWar: 2 });
   await g.update({ lobbyEnds: now - 1, roster: null });
   assert.deepEqual(await checkEarly(g), [{ day, fought: true, lords: 2 }], "a scheduled close needs no wait for the roster sweep");
   assert.equal((await g.get()).get("startDate"), day);

@@ -406,7 +406,6 @@ for (const name of engines) {
         S.garrison[0].slots[0] = "a"; S.garrison[1].slots[0] = "b"; render();
       });
       await page.locator('#sheet [data-drag="b"]').press("Enter");
-      await tap('#sheet [data-act="wexpand"][data-k="0"]');
       await tap('#sheet [data-drag="a"]');
       await checkDecision("wcancel", "wswap");
       const ask = await page.locator("#sheet .dp-choice").innerText();
@@ -1303,6 +1302,9 @@ for (const name of engines) {
       if (hall.querySelector("#lobbyautostart") || !hall.innerText.includes("Auto-advance on")) throw new Error("guests must see the rule without host controls");
       LIVE.isOwner = true; renderLobby();
     });
+    if (!await page.locator('#lobby [data-act="waropen"][data-v="start"]').isDisabled()) throw new Error("war should not start before seated humans are ready");
+    await tap('#lobby [data-act="lobbyready"]');
+    if (await page.locator('#lobby [data-act="waropen"][data-v="start"]').isDisabled()) throw new Error("war should be startable once seated humans are ready");
     await checkWaxButtons("#lobby .warlink");
     if (await page.textContent('#lobby [data-act="lobbyedit"]') !== "War profile") throw new Error("missing War profile in the Muster Hall");
     await tap('#lobby [data-act="lobbyedit"]');
