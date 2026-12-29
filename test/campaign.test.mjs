@@ -103,7 +103,7 @@ test("tied lords keep seat order for Tavern prices, targets and bounties, regard
   assert.ok(ctx.betBoardData().every(r => r.rank === 0));
 });
 
-test("a replay includes the settled wager, hire and dowry once even when the roster changes", () => {
+test("a replay includes the settled wager and hire once even when the roster changes (dowries removed)", () => {
   const ctx = loadInfoHelpers();
   Object.assign(ctx, { document: { addEventListener() {} }, CASTLE_INCOME: [0, 90, 170],
     baseIncome: () => 280, catchUpGold: () => 0 });
@@ -114,12 +114,12 @@ test("a replay includes the settled wager, hire and dowry once even when the ros
     week: day, day: 1, results: [{ pid: "p1", points: 2 }], gold: { p1: -53 },
     inputs: { plans: [{ pid: "p1", castleTier: 2 }, { pid: "p2" }] },
     mercs: { troll: { pid: "p1", gold: 125 }, scout: { pid: "p2", gold: 175 } },
-    transfers: [{ from: "p2", to: "p1", gold: 50 }], wagers: [{ bettor: "p1", stake: 100, won: false }],
+    wagers: [{ bettor: "p1", stake: 100, won: false }],
   };
   const res = { results: [{ pid: "p1", gold: 47 }] };
   ctx.applySavedContracts(res, b);
   assert.equal(res.results[0].gold, -53);
-  assert.equal(ctx.incomeFor("p1", day, day).total, 280 + 90 - 53 + 50 - 125);
+  assert.equal(ctx.incomeFor("p1", day, day).total, 280 + 90 - 53 - 125);
 });
 
 test("the last alliance split ends both directions of friendship with fallen survivors in replay clips", () => {

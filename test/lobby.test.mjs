@@ -99,6 +99,7 @@ test("the lobby checkbox persists through redraw, Save and Begin, and changes in
   assert.equal(c.lobbyEnds, undefined);
   assert.match(g.warPanelSheet(), /Review expired/);
   g.sheet = null; c.autoStart = true;
+  Object.values(g.LIVE.players).forEach(p => { if (!p.bot) p.readyWar = c.war || 1; });
   g.openWarPanel("start");
   await g.saveWarSetup(true);
   assert.ok(c.lobbyEnds);

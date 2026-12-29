@@ -143,10 +143,12 @@ function botBudgetBuild({ seed, build, dayNo, sup, defV2, defenceSlots = Infinit
     if (spend(cost)) { tier++; wavesOpen = Math.min(WAVE_COUNT, tier); return true; }
     return false;
   };
+  const slotSum = list => list.reduce((n, u) => n + ((UNITS[u.type] && UNITS[u.type].slots) || 1), 0);
   const buyFieldUnit = d => {
-    if (fieldUnits.length >= (sup ? FIELD_MAX : 8)) return false;
-    const kinds = UTYPES.filter(k => !UNITS[k].cool && (UNIT_TIER[k] || 1) <= tier);
-    const engPool = ENGINES.filter(k => (UNIT_TIER[k] || 1) <= tier);
+    const cap = sup ? FIELD_MAX : 8, used = slotSum(fieldUnits);
+    if (used >= cap) return false;
+    const kinds = UTYPES.filter(k => !UNITS[k].cool && (UNIT_TIER[k] || 1) <= tier && used + (UNITS[k].slots || 1) <= cap);
+    const engPool = ENGINES.filter(k => (UNIT_TIER[k] || 1) <= tier && used + (UNITS[k].slots || 1) <= cap);
     const haveEng = fieldUnits.filter(u => UNITS[u.type].engine).length;
     const wantEng = engPool.length && ((d >= 6 && haveEng < 2 && build !== "fortress") || (d >= 4 && haveEng < 1));
     const pool = (wantEng ? engPool : kinds).filter(k => UNITS[k].cost <= gold);
@@ -158,9 +160,9 @@ function botBudgetBuild({ seed, build, dayNo, sup, defV2, defenceSlots = Infinit
   };
   const buyWaveUnlock = () => false; // waves unlock free with each castle tier
   const buyWaveUnit = d => {
-    const cap = sup ? wavesOpen * WAVE_SLOTS : GARRISON_SOLDIERS;
-    if (waveUnits.length >= cap) return false;
-    const kinds = UTYPES.filter(k => !UNITS[k].cool && !UNITS[k].engine && (UNIT_TIER[k] || 1) <= tier && UNITS[k].cost <= gold);
+    const cap = sup ? wavesOpen * WAVE_SLOTS : GARRISON_SOLDIERS, used = slotSum(waveUnits);
+    if (used >= cap) return false;
+    const kinds = UTYPES.filter(k => !UNITS[k].cool && !UNITS[k].engine && (UNIT_TIER[k] || 1) <= tier && UNITS[k].cost <= gold && used + (UNITS[k].slots || 1) <= cap);
     if (!kinds.length) return false;
     const type = pick(kinds, ++step, 41 + d);
     if (!spend(UNITS[type].cost)) return false;

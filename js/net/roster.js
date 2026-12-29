@@ -39,10 +39,9 @@ function incomeFor(uid, week, dayKey) {
   const plan = plans ? plans.find(p => p.pid === uid) : LIVE.players[uid] && latestPlan(LIVE.players[uid], dayKey, true);
   const base = baseIncome(b ? b.day : weekdayOf(dayKey)), castle = CASTLE_INCOME[(plan?.castleTier || 1) - 1];
   const spoils = b?.gold?.[uid] || 0, catchUp = b ? catchUpFor(uid, standings(week, dayKey), ids) : 0;
-  const dowry = (b?.transfers || []).reduce((g, t) => g + (t.to === uid ? t.gold : 0) - (t.from === uid ? t.gold : 0), 0);
   const hires = Object.values(b?.mercs || {}).reduce((g, h) => g + (h.pid === uid ? h.gold : 0), 0);
-  const settlement = spoils + catchUp + dowry - hires;
-  return { base, castle, spoils, catchUp, dowry, hires, settlement, total: base + castle + settlement };
+  const settlement = spoils + catchUp - hires;
+  return { base, castle, spoils, catchUp, hires, settlement, total: base + castle + settlement };
 }
 function freshLiveState(ck) {
   return { war: LIVE.config.war || 1, week: ck.week, day: ck.planDay, gold: startGold(ck.dayNo), cls: "warrior", ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {},

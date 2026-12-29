@@ -16,7 +16,7 @@ function remainingPact(pact, leavers) {
 // alliances: offers (with a gold dowry) meet each player's terms; mutual offers ally for free
 function resolveAlliances(plans, o = {}) {
   const by = Object.fromEntries(plans.map(p => [p.pid, p])), notes = [], transfers = [], pairs = [], done = new Set(o.endedPairs || []);
-  plans.forEach(p => { delete p.backedBy; p.pacts = []; p.betray = {}; p.betrayTaunt = {}; p.bombs = []; });
+  plans.forEach(p => { delete p.backedBy; p.pacts = []; p.betray = {}; p.betrayTaunt = {}; p.betrayAt = {}; p.bombs = []; });
   const canLink = (a, b) => { // a match always needs two opposing sides: never let alliances merge everyone into one team
     const par = {}, f = x => (par[x] === undefined || par[x] === x ? (par[x] = x) : (par[x] = f(par[x])));
     plans.forEach(q => f(q.pid)); pairs.concat([[a.pid, b.pid]]).forEach(([x, y]) => { par[f(x)] = f(y); });
@@ -32,8 +32,8 @@ function resolveAlliances(plans, o = {}) {
     const key = [x, y].sort().join("|"); done.add(key);
     if (!canLink(a, b)) { notes.push(feudHit(a, b) && (o.feuds || []).length ? `${a.name} and ${b.name} had to part: there is bad blood between their camps after a betrayal.` : `${a.name} and ${b.name} had to part: at least two sides must stay in the fight.`); return; }
     link(a, b); notes.push(`${a.name} and ${b.name} are still allied.`);
-    if (a.pbetray && a.pbetray[y]) { a.betray[y] = normBetrayMode(a.pbetray[y]); if (a.pbetrayTaunt && a.pbetrayTaunt[y]) a.betrayTaunt[y] = cleanBetrayTaunt(a.pbetrayTaunt[y]); }
-    if (b.pbetray && b.pbetray[x]) { b.betray[x] = normBetrayMode(b.pbetray[x]); if (b.pbetrayTaunt && b.pbetrayTaunt[x]) b.betrayTaunt[x] = cleanBetrayTaunt(b.pbetrayTaunt[x]); }
+    if (a.pbetray && a.pbetray[y]) { a.betray[y] = normBetrayMode(a.pbetray[y]); if (a.pbetrayAt != null) a.betrayAt[y] = normBetrayTime(a.pbetrayAt); if (a.pbetrayTaunt && a.pbetrayTaunt[y]) a.betrayTaunt[y] = cleanBetrayTaunt(a.pbetrayTaunt[y]); }
+    if (b.pbetray && b.pbetray[x]) { b.betray[x] = normBetrayMode(b.pbetray[x]); if (b.pbetrayAt != null) b.betrayAt[x] = normBetrayTime(b.pbetrayAt); if (b.pbetrayTaunt && b.pbetrayTaunt[x]) b.betrayTaunt[x] = cleanBetrayTaunt(b.pbetrayTaunt[x]); }
   });
   // live real-time alliance houses formed during today's planning window
   const canLinkAll = extra => {

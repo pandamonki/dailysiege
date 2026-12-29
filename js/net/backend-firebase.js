@@ -314,6 +314,7 @@
     for (const [id, pub] of Object.entries(g.pubs || {})) {
       const base = { fromWeek: pub.fromWeek, joinedAt: pub.joinedAt, nick: pub.nick || "", real: pub.real || "" };
       if (pub.pending) base.pending = true; if (pub.left) base.left = true; if (pub.bot) base.bot = true; if (pub.sealedFor && (pub.war || 1) === curWar()) base.sealedFor = pub.sealedFor; if (pub.allyReplies) base.allyReplies = copy(pub.allyReplies);
+      if (pub.readyWar) base.readyWar = pub.readyWar; if (pub.sitOutWar) base.sitOutWar = pub.sitOutWar;
       if (pub.startLvl > 1) { base.startLvl = pub.startLvl; base.startLvlWeek = pub.startLvlWeek || null; base.startDay = pub.startDay || null; }
       if (id === uid) { // me: my real state and my real orders
         base.plans = Object.fromEntries(Object.entries(g.orders || {}).filter(([, o]) => (o.war || 1) === curWar()).map(([k, o]) => { const p = copy(o); delete p.war; return [k, p]; }));
@@ -362,6 +363,8 @@
       allyReplies: { day: st.day || null, r: Object.fromEntries(Object.entries(st.replies || {}).filter(([, v]) => v === "accept" || v === "reject")) } }; // today's answers to invitations, so allies can see them
     { const h = st.cls || (cur && cur.cls); if (h && G && G.game && !lobbyOpen(G.game)) pub.cls = h; } // my hero goes on my public profile only once registration has closed, so every lord can see it from then on
     if (cur && cur.left !== undefined) pub.left = cur.left;
+    if (doc.readyWar !== undefined) pub.readyWar = Math.max(0, Math.floor(Number(doc.readyWar) || 0)); else if (cur && cur.readyWar) pub.readyWar = cur.readyWar;
+    if (doc.sitOutWar !== undefined) pub.sitOutWar = Math.max(0, Math.floor(Number(doc.sitOutWar) || 0)); else if (cur && cur.sitOutWar) pub.sitOutWar = cur.sitOutWar;
     if (cur && cur.startLvl > 1) { pub.startLvl = cur.startLvl; pub.startLvlWeek = cur.startLvlWeek || null; pub.startDay = cur.startDay || null; }
     if (!cur || pub.joinedAt !== cur.joinedAt) pub.joinedAt = Math.round(pub.joinedAt + clockSkew); // a new sign-up time is stamped in server time
     return copy(pub);
@@ -522,6 +525,12 @@
     }
   }
   DS.saveWarSetup = (s, patch) => updateReviewedGame(s, patch);
+  DS.setLobbyReady = async (readyWar, sitOutWar) => {
+    if (!G || !DS.user) return;
+    try {
+      await myRef().update({ readyWar: Math.max(0, Math.floor(Number(readyWar) || 0)), sitOutWar: Math.max(0, Math.floor(Number(sitOutWar) || 0)) });
+    } catch (e) { say("Couldn't update ready status (" + (legacyErr(e).code || "error") + ")."); }
+  };
   DS.restartGroup = s => updateReviewedGame(s, { lobby: true, lobbyEnds: null, createdAt: Date.now() }, true);
   DS.removeLord = async seat => { // the host removes a lord: every account that plays that castle loses access and cannot rejoin
     if (!DS.isHost() || seat === meId()) return;

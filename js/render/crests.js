@@ -1,6 +1,6 @@
-// Team crests: every alliance carries a shield cut into one slice per lord in that lord's colour, with a white animal head, an aged-gold rim
-// and a ring to hang it from. It sits above allied castles and heroes in the replay and heads each alliance on the muster screen. When
-// the alliance breaks, the crest cracks along the lines between lords and the pieces fall away.
+// Team crests & banners: every alliance uses a single colour from TEAM_COLS (matching the pre-battle muster screen)
+// paired with a crisp white animal head, aged-gold rim, and hanging ring. When an alliance breaks, it cracks and shatters.
+const TEAM_COLS = ["#3f9d58", "#3d8fb5", "#a463d4", "#dd8b34", "#d9577a"];
 const CREST_ANIMALS = ["wolf", "eagle", "lion", "bear", "stag", "boar"];
 function allianceTitle(leaderName) {
   const clean = String(leaderName || "a lord").replace(/\s*\(Bot\)\s*$/i, "").trim();
@@ -30,17 +30,49 @@ function crestAnimals(groups) {
   groups.slice().sort((a, b) => (a.ids.slice().sort().join() < b.ids.slice().sort().join() ? -1 : 1)).forEach(g => { let k = hash(g.ids.slice().sort().join("|")) % CREST_ANIMALS.length, tries = 0; while (used.has(k) && tries++ < CREST_ANIMALS.length) k = (k + 1) % CREST_ANIMALS.length; used.add(k); g.animal = CREST_ANIMALS[k]; });
   return groups;
 }
-// the crest as an SVG string (inline in the muster screen, or as an image on the map). only: a single slice, for the pieces of a breaking crest.
+// the crest as an SVG string (inline in the muster screen/council, or as an image on the map).
+// Unified alliance style: single TEAM_COLS banner colour with subtle shade fold + white animal head + gold trim.
 function crestSVG(cols, animal, px, only, inline) {
-  const id = "cr" + (++CREST_UID), n = cols.length, cut = only != null && n > 1, k = 20 / 24, st = animal === "stag";
-  const slices = cols.map((c, i) => `<path d="${n === 1 ? "M-60 -60H60V60H-60Z" : crestWedge(n, i)}" fill="${c}" clip-path="url(#${id}s)"/>`).join("");
+  const id = "cr" + (++CREST_UID), list = Array.isArray(cols) ? cols : [cols], baseCol = list[0] || TEAM_COLS[0];
+  const n = Math.max(1, list.length), cut = only != null && n > 1, k = 20 / 24, st = animal === "stag";
   return `<svg ${inline ? 'class="crest" ' : ""}xmlns="http://www.w3.org/2000/svg" width="${px}" height="${Math.round(px * 1.2)}" viewBox="-22 -29 44 56"${inline ? ' aria-hidden="true"' : ""}>
     <defs><clipPath id="${id}s"><path d="${CREST_SHIELD}"/></clipPath>${cut ? `<clipPath id="${id}w"><path d="${crestWedge(n, only)}"/></clipPath>` : ""}
       <linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1e2a8"/><stop offset=".45" stop-color="#9b7a30"/><stop offset=".7" stop-color="#e6d391"/><stop offset="1" stop-color="#6b5424"/></linearGradient></defs>
     <g${cut ? ` clip-path="url(#${id}w)"` : ""}><circle cx="0" cy="-25" r="3.1" fill="none" stroke="url(#${id}g)" stroke-width="1.6"/>
-    <path d="${CREST_SHIELD}" fill="#1e140c"/>${slices}
-    <path d="${CREST_SHIELD}" fill="none" stroke="url(#${id}g)" stroke-width="3.2" stroke-linejoin="round"/><path d="${CREST_SHIELD}" fill="none" stroke="rgba(30,20,8,.55)" stroke-width=".7" transform="scale(.84)"/>
-    <circle cy="1" r="12" fill="rgba(18,10,4,.42)"/><g transform="translate(${-12 * k} ${-12 * k + 1}) scale(${k})" fill="${st ? "none" : "#fff"}" fill-rule="evenodd" stroke="${st ? "#fff" : "#1e140c"}" stroke-width="${st ? 1.8 : .5}" stroke-linejoin="round" stroke-linecap="round"><path d="${CREST_PATHS[animal] || CREST_PATHS.wolf}"/></g></g></svg>`;
+    <path d="${CREST_SHIELD}" fill="${baseCol}"/>
+    <path d="M0 -20 H17 V3 C17 14 9 20 0 25 Z" fill="rgba(0,0,0,.18)" clip-path="url(#${id}s)"/>
+    <path d="${CREST_SHIELD}" fill="none" stroke="url(#${id}g)" stroke-width="3.2" stroke-linejoin="round"/><path d="${CREST_SHIELD}" fill="none" stroke="rgba(30,20,8,.5)" stroke-width=".7" transform="scale(.84)"/>
+    <circle cy="1" r="12" fill="rgba(18,10,4,.26)"/><g transform="translate(${-12 * k} ${-12 * k + 1}) scale(${k})" fill="${st ? "none" : "#fff"}" fill-rule="evenodd" stroke="${st ? "#fff" : "#1e140c"}" stroke-width="${st ? 1.8 : .5}" stroke-linejoin="round" stroke-linecap="round"><path d="${CREST_PATHS[animal] || CREST_PATHS.wolf}"/></g></g></svg>`;
+}
+// Alliance battlefield banner (flown above castles and roadside in front of allied territory):
+// matches pre-battle TEAM_COLS colour + crisp white animal head from CREST_PATHS.
+const BANNER_IMGS = new Map();
+function allianceBannerSVG(col, animal, roadside) {
+  const st = animal === "stag", path = CREST_PATHS[animal] || CREST_PATHS.wolf;
+  const head = `<g transform="translate(${roadside ? 8.5 : 13.5} ${roadside ? 10 : 7.5}) scale(${roadside ? .78 : .76})" fill="${st ? "none" : "#fff"}" fill-rule="evenodd" stroke="${st ? "#fff" : "#22150a"}" stroke-width="${st ? 2.1 : .7}" stroke-linejoin="round" stroke-linecap="round"><path d="${path}"/></g>`;
+  if (roadside) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="44" viewBox="0 0 36 44">
+      <rect x="16" y="4" width="4" height="36" fill="#3a2614"/><rect x="17" y="4" width="2" height="35" fill="#b78845"/>
+      <circle cx="18" cy="3.5" r="2.6" fill="#ffe8a0" stroke="#3a2614" stroke-width="1"/>
+      <rect x="3" y="6" width="30" height="3.2" rx="1.4" fill="#e2ac58" stroke="#3a2614" stroke-width="1"/>
+      <path d="M5 9 H31 V28 L18 35 L5 28 Z" fill="${col}" stroke="#2b1c0e" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M18 9 H31 V28 L18 35 Z" fill="rgba(0,0,0,.18)"/>
+      <path d="M6.8 10.6 H29.2 V27 L18 33 L6.8 27 Z" fill="none" stroke="rgba(255,232,160,.55)" stroke-width="1"/>
+      ${head}</svg>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44">
+    <rect x="2" y="4" width="3.5" height="39" fill="#3a2614"/><rect x="3" y="4" width="1.5" height="38" fill="#c99a4b"/>
+    <circle cx="3.8" cy="3.5" r="2.6" fill="#ffe8a0" stroke="#3a2614" stroke-width="1"/>
+    <path d="M5.5 6 H41 L35.5 16.5 L41 27 H5.5 Z" fill="${col}" stroke="#2b1c0e" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M5.5 17 H35.5 L41 27 H5.5 Z" fill="rgba(0,0,0,.16)"/>
+    <path d="M7.2 7.8 H38 L33.6 16.5 L38 25.2 H7.2 Z" fill="none" stroke="rgba(255,232,160,.55)" stroke-width="1"/>
+    ${head}</svg>`;
+}
+function allianceBannerImage(col, animal, roadside) {
+  const key = col + "|" + animal + "|" + (roadside ? 1 : 0);
+  let img = BANNER_IMGS.get(key);
+  if (!img) { img = new Image(); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(allianceBannerSVG(col, animal, roadside)); BANNER_IMGS.set(key, img); }
+  return img.complete && img.naturalWidth ? img : null;
 }
 // map drawing: the SVG becomes an image once and is reused
 const CREST_IMGS = new Map();

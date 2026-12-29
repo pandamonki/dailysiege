@@ -15,7 +15,7 @@ const hpLvV3 = (L, v4) => v4 ? 1 + HP_STEP_V4 * (L - 1) : 1 + .12 * (L - 1), atk
 const TREE_NODE = ["t1", "t2", "t2b", "t3", "t3b", "t4"];
 const TREE_MAX = [4, 4, 2, 2, 1, 1];   // ranks
 const TREE_NEED = [0, 2, 2, 6, 6, 10]; // points already spent in this tree (side talents count; the base skill does not). T3/T3b also require 2+ points in layer 2 (T2/T2b)
-const TREE_PRE = [-1, 0, 0, 1, 1, 3];  // index of the node that needs at least one rank first
+const TREE_PRE = [-1, 0, 1, 1, 3, 3];  // index of the node that needs at least one rank first (side talents require 1 pt in their adjacent skill)
 const TREE_BKEY = ["b1", "b2", "b3"];
 const BASE_BI = 3, BASE_MAX = 3; // the base skill is a fourth "row" of the tree: tree.base is its rank, and e.tr[3][0] in the sim. One point in it opens the three branches.
 

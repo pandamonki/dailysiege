@@ -25,7 +25,7 @@ const santaNow = () => santaFor(currentEventDay());
 const festiveHatsNow = () => FESTIVE_HATS && (typeof anyEventFeatureActive === "function" ? anyEventFeatureActive("festiveHats", currentEventDay()) : santaNow());
 const DAY_MS = 864e5;
 let SUPPLY_V2_FROM = "2026-11-16"; const supplyV2For = d => String(d) >= SUPPLY_V2_FROM;
-const FIELD_MAX = 6, WAVE_UNLOCK_COSTS = [0, 0, 0];
+const FIELD_MAX = 6, RESERVE_MAX = 6, WAVE_UNLOCK_COSTS = [0, 0, 0];
 let CAPTAIN_HP_MUL = 1.3, CAPTAIN_ATK_MUL = 1.3; // Captain slot: +30% HP and damage, plus 1 item slot (all item effects at 50%)
 let CD_MUL_MIN = .55; // maximum 45% total hero cooldown reduction across Charm, Chrono Relic, and Arcane Surge
 

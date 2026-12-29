@@ -40,7 +40,9 @@ function resultsSheet() {
     const gold = t.gold ? ` · ${t.gold} gold ${t.from === R.me ? "paid" : "received"}` : "";
     return `<li><b>${esc(N(other))}</b>${gold} · ${broke ? (broke.pid === R.me ? `you broke it at ${fmt(broke.t)}` : `<span class="bad">betrayed you at ${fmt(broke.t)}</span>`) : "kept"}</li>`; });
   bet.filter(h => !(R.transfers || []).some(t => (t.from === R.me || t.to === R.me) && [t.from, t.to].includes(h.pid) && [t.from, t.to].includes(h.other))).forEach(h =>
-    pactLines.push(`<li class="muted">${esc(N(h.pid))} ${h.pid === R.me ? "betray" : "betrayed"} ${esc(h.other === R.me ? "you" : N(h.other))} at ${fmt(h.t)}</li>`));
+    pactLines.push(h.failed
+      ? `<li class="bad">🗡 ${esc(N(h.pid))} plotted to betray ${esc(h.other === R.me ? "you" : N(h.other))} at ${h.at || Math.round(h.t)}s (foiled — branded Traitor and cast out)</li>`
+      : `<li class="muted">${esc(N(h.pid))} ${h.pid === R.me ? "betray" : "betrayed"} ${esc(h.other === R.me ? "you" : N(h.other))} at ${fmt(h.t)}</li>`));
   bet.filter(h => h.backedBy).forEach(h =>
     pactLines.push(`<li>${esc(N(h.backedBy))} sided with ${esc(N(h.pid))} against ${esc(N(h.other))}.</li>`));
   // gold: tomorrow's income for live games
@@ -48,9 +50,9 @@ function resultsSheet() {
   let goldLine = `<div class="stat"><b>${signedGold(me.gold || 0)}</b><span>battle gold${myGParts.length ? ` (${myGParts.join(", ")})` : " including contracts and bets"}</span></div>`;
   { const lv = R.lvl && R.lvl[R.me]; if (lv) goldLine += `<div class="stat"><b>${lv.gain ? "+" + lv.gain : "0"}</b><span>hero level${lv.gain === 1 ? "" : "s"} gained${lv.gain ? ` (now ${lv.from + lv.gain})` : ""}</span></div>`; }
   if (isLive() && replay.day && R.board && dayNo < 7) {
-    const { base, castle, catchUp, dowry, hires, total } = incomeFor(R.me, R.week, replay.day);
+    const { base, castle, catchUp, hires, total } = incomeFor(R.me, R.week, replay.day);
     const parts = [base + " base", castle && castle + " from your castle", catchUp && catchUp + " catch-up",
-      dowry && signedGold(dowry) + " dowries", hires && "−" + hires + " hires", signedGold(me.gold || 0) + " battle gold"];
+      hires && "−" + hires + " hires", signedGold(me.gold || 0) + " battle gold"];
     goldLine += `<div class="stat"><b>${signedGold(total)}</b><span>gold tomorrow (${parts.filter(Boolean).join(", ")})</span></div>`;
   }
   const v2 = replay.day ? balV2For(replay.day) : true, wt = (replay.day ? pickV1For(replay.day) : pickV1Now()) ? (DAY_WEIGHT_PICK[dayNo] || 1) : dayWeight(v2, dayNo), finale = isLive() && replay.day && dayNo === 7 && R.week ? warFinale(R, N) : "";

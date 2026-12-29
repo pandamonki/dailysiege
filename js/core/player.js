@@ -55,7 +55,7 @@ function placeOnMap(ref, key) {
 const planDayTag = () => (typeof isLive === "function" && isLive() ? (S && S.day) || "" : String(typeof DAY !== "undefined" ? DAY : 1));
 const isSameDayUnit = u => !!(u && ((u.boughtDay && u.boughtDay === planDayTag()) || (!u.boughtDay && curDayNo() === 1)));
 const unitValue = u => UNITS[u.type].cost;
-const unitSellPrice = u => (isSameDayUnit(u) ? unitValue(u) : Math.floor(unitValue(u) * .25));
+const unitSellPrice = u => (isSameDayUnit(u) ? unitValue(u) : Math.floor(unitValue(u) * .5));
 const isSameDayWall = w => !!(w && ((w.boughtDay && w.boughtDay === planDayTag()) || (!w.boughtDay && curDayNo() === 1)));
 const wallSellPrice = w => (isSameDayWall(w) ? WALL_COST : Math.floor(WALL_COST / 2));
 // Only editable planning choices belong in a reset or a private copy of a seal.
@@ -66,7 +66,7 @@ const PLAN_FIELDS = [
   "captain", "captainItem", "captainItemBought",
   "tree", "ranks", "picks", "triggers", "ultArm", "bless",
   "stance", "strategy", "prio", "gprio", "rules", "uorders", "lists", "tgtOk",
-  "offers", "replies", "terms", "pactAct", "pactMode", "pactTaunt", "dipGold",
+  "offers", "replies", "terms", "pactAct", "pactMode", "pactTaunt", "pactTime",
   "contract", "bets", "bids",
 ];
 const captainId = () => (S && S.captain && findUnit(S.captain) && placedAt(S.captain) && !UNITS[findUnit(S.captain).type]?.engine) ? S.captain : null;
@@ -157,18 +157,23 @@ function hasPlanChanges() {
 }
 const unitStats = (u, upMap) => {
   const b = UNITS[u.type], g = (S && S.gear) || {}, ut = unitUpTier(upMap !== undefined ? upMap : (S && S.unitUp), u.type);
-  const hpM = (u.type === "footman" && ut >= 2 ? 1.35 : 1) * (u.type === "knight" && ut >= 1 ? 1.5 : 1) * (u.type === "cart" && ut >= 1 ? 1.6 : 1);
-  const atkM = u.type === "knight" && ut >= 2 ? 1.5 : 1;
+  const hpM = (u.type === "footman" && ut >= 2 ? 1.35 : 1) * (u.type === "knight" && ut >= 1 ? 1.5 : 1) * (u.type === "cart" && ut >= 1 ? 1.6 : 1) * (u.type === "dragon" && ut >= 1 ? 1.35 : 1);
+  const atkM = (u.type === "knight" && ut >= 2 ? 1.5 : 1) * (u.type === "dragon" && ut >= 2 ? 1.35 : 1);
   const fixed = u.type === "cart" || !!b.merc || !!b.tower;
   const isCap = !!(u.captain || (u.id && captainId() === u.id));
   const capHp = isCap ? CAPTAIN_HP_MUL : 1, capAtk = isCap ? CAPTAIN_ATK_MUL : 1;
   return { hp: Math.round(b.hp * hpM * (fixed ? 1 : 1 + .15 * (g.armour || 0)) * capHp), atk: Math.round(b.atk * atkM * (fixed ? 1 : 1 + .15 * (g.weapon || 0)) * capAtk) };
 };
 // S.garrison holds three waves with three paid slots each. Every soldier belongs to the field, reserve or one unlocked wave.
+const unitSlots = t => (typeof UNITS !== "undefined" && UNITS[t] && UNITS[t].slots) || 1;
 const garrisonIds = () => (S.garrison || []).flatMap(w => w.slots).filter(Boolean);
 const inGarrison = id => garrisonIds().includes(id);
-const fieldCount = () => S.owned.length - garrisonCount(); // deployed and reserve share the six places
-const garrisonCount = () => garrisonIds().length;
+const placedUnits = () => (S.owned || []).filter(u => !!placedAt(u.id));
+const reserveUnits = () => (S.owned || []).filter(u => !placedAt(u.id) && !inGarrison(u.id));
+const fieldCount = () => placedUnits().reduce((n, u) => n + unitSlots(u.type), 0); // only deployed field soldiers count toward FIELD_MAX
+const reserveCount = () => reserveUnits().reduce((n, u) => n + unitSlots(u.type), 0); // bench soldiers (up to RESERVE_MAX), separate from field head count
+const waveSlotCount = w => (w?.slots || []).reduce((n, id) => { const u = id && findUnit(id); return n + (u ? unitSlots(u.type) : 0); }, 0);
+const garrisonCount = () => (S.garrison || []).slice(0, wavesOpen()).reduce((n, w) => n + waveSlotCount(w), 0);
 const mapV2Now = () => (typeof isLive === "function" && isLive() ? mapV2For(liveClock().week) : true); // the bigger fields, wall and trap limits (practice always)
 const balV5Now = () => (typeof isLive === "function" && isLive() ? balV5For(liveClock().planDay) : true); // flat 20s waves, hero class, home healing, betrayal castle bonus
 const waveV4Now = () => (typeof isLive === "function" && isLive() ? waveV4For(liveClock().planDay) : true); // "castle attacked" becomes "enemies reach my castle"
@@ -176,10 +181,15 @@ const wavesOpen = () => Math.max(1, Math.min(WAVE_COUNT, Math.floor(Number(S.cas
 const waveOpen = i => Number.isInteger(i) && i >= 0 && i < wavesOpen();
 const waveUnlockCost = () => null;
 const garrisonCap = () => WAVE_SLOTS * wavesOpen();
-const armyCount = () => S.owned.length, armyRoom = () => FIELD_MAX + garrisonCap();
-const supplyFull = () => armyCount() >= armyRoom();
+const armyCount = () => (S.owned || []).reduce((n, u) => n + unitSlots(u.type), 0);
+const armyRoom = () => FIELD_MAX + RESERVE_MAX + garrisonCap();
+const supplyFull = type => {
+  const sl = type ? unitSlots(type) : 1;
+  return fieldCount() + sl > FIELD_MAX && reserveCount() + sl > RESERVE_MAX && !firstWavePlace(sl);
+};
 const armyLocked = () => S.locked || (typeof isLive === "function" && isLive() && LIVE.readOnly);
-const FIELD_FULL = "All six places are taken, including reserve. Swap with a soldier or send one to a wave.";
+const FIELD_FULL = "All six field places are taken. Swap with a soldier or move one to Reserve or a wave.";
+const RESERVE_FULL = "All six reserve places are taken. Deploy a soldier or swap with one first.";
 function ensureGarrison() {
   const seen = new Set(Object.values(S.place || {}));
   S.slots = FIELD_MAX;
@@ -201,12 +211,18 @@ function formationIssue() {
     used.add(id);
   }
   for (const [i, wave] of (S.garrison || []).entries()) {
+    let wSlots = 0;
     for (const [j, id] of wave.slots.entries()) if (id) {
       if (!waveOpen(i) || j >= WAVE_SLOTS || used.has(id) || !ids.has(id)) return "Check the soldiers in your waves.";
       used.add(id);
+      const u = findUnit(id);
+      wSlots += u ? unitSlots(u.type) : 1;
     }
+    if (wSlots > WAVE_SLOTS) return `Wave ${i + 1} exceeds ${WAVE_SLOTS} slots.`;
   }
-  return fieldCount() > FIELD_MAX ? FIELD_FULL : null;
+  if (fieldCount() > FIELD_MAX) return FIELD_FULL;
+  if (reserveCount() > RESERVE_MAX) return RESERVE_FULL;
+  return null;
 }
 // A saved draft can be fought without the owner opening Deploy or pressing Seal.
 // At the plan boundary accept each soldier once, field first. Mercenaries are added separately.
@@ -220,12 +236,19 @@ function limitFormation(pieces, waves) {
   let field = 0;
   const placed = pieces.filter(p => {
     if (p.kind !== "unit") return true;
-    if (field >= FIELD_MAX || !accept(p)) return false;
-    field++;
+    const sl = unitSlots(p.type);
+    if (field + sl > FIELD_MAX || !accept(p)) return false;
+    field += sl;
     return true;
   });
   const reinforcements = Array.isArray(waves) ? waves.slice(0, WAVE_COUNT).map(w => {
-    const units = Array.isArray(w?.units) ? w.units.slice(0, WAVE_SLOTS).filter(accept) : [];
+    let ws = 0;
+    const units = Array.isArray(w?.units) ? w.units.slice(0, WAVE_SLOTS).filter(u => {
+      const sl = unitSlots(u?.type);
+      if (ws + sl > WAVE_SLOTS || !accept(u)) return false;
+      ws += sl;
+      return true;
+    }) : [];
     return { ...w, units };
   }) : null;
   return { pieces: placed, waves: reinforcements };
@@ -240,8 +263,9 @@ function soldierLocation(id) {
   }
   return "res";
 }
-function firstWavePlace() {
+function firstWavePlace(slotsNeeded = 1) {
   for (const [i, w] of (S.garrison || []).slice(0, wavesOpen()).entries()) {
+    if (waveSlotCount(w) + slotsNeeded > WAVE_SLOTS) continue;
     const j = w.slots.indexOf(null);
     if (j >= 0) return `w:${i}:${j}`;
   }
@@ -285,9 +309,10 @@ function moveSoldier(id, destination, preview = false) {
   if (!u) return "No such soldier.";
   const from = soldierLocation(id);
   let to = destination, other = null;
+  const uSlots = unitSlots(u.type);
   if (to === "dep") {
     if (from.startsWith("f:")) return null;
-    if (fieldCount() + Number(from.startsWith("w:")) > FIELD_MAX) return FIELD_FULL;
+    if (fieldCount() + uSlots > FIELD_MAX) return FIELD_FULL;
     const key = freeSoldierTile();
     if (!key) return "There is no free ground in your field.";
     to = "f:" + key;
@@ -306,8 +331,20 @@ function moveSoldier(id, destination, preview = false) {
   } else if (to !== "res") return "Choose a destination.";
   if (from === to) return other && id !== other.id ? "Both soldiers are already in reserve." : null;
 
-  const delta = other ? 0 : Number(from.startsWith("w:")) - Number(to.startsWith("w:"));
-  if (delta >= 0 && fieldCount() + delta > FIELD_MAX) return FIELD_FULL;
+  const oSlots = other ? unitSlots(other.type) : 0;
+  const zoneOf = p => p === "res" ? "res" : p.startsWith("f:") ? "f" : "w:" + p.split(":")[1];
+  const fZ = zoneOf(from), tZ = zoneOf(to);
+  if (fZ !== tZ) {
+    const fDelta = (tZ === "f" ? uSlots : 0) - (fZ === "f" ? uSlots : 0) + (fZ === "f" ? oSlots : 0) - (tZ === "f" ? oSlots : 0);
+    if (fDelta > 0 && fieldCount() + fDelta > FIELD_MAX) return FIELD_FULL;
+    const rDelta = (tZ === "res" ? uSlots : 0) - (fZ === "res" ? uSlots : 0) + (fZ === "res" ? oSlots : 0) - (tZ === "res" ? oSlots : 0);
+    if (rDelta > 0 && reserveCount() + rDelta > RESERVE_MAX) return RESERVE_FULL;
+    for (const z of [tZ, fZ]) if (z.startsWith("w:")) {
+      const wi = Number(z.slice(2));
+      const wDelta = (tZ === z ? uSlots : 0) - (fZ === z ? uSlots : 0) + (fZ === z ? oSlots : 0) - (tZ === z ? oSlots : 0);
+      if (wDelta > 0 && waveSlotCount(S.garrison[wi]) + wDelta > WAVE_SLOTS) return `Wave ${wi + 1} doesn't have enough room.`;
+    }
+  }
   function check(unit, place) {
     if (!UNIT_UP_KEYS.includes(unit.type)) return "Only recruited soldiers can move here.";
     if (place.startsWith("f:")) {
@@ -443,5 +480,6 @@ function pactPlan() { // what I've decided about each carried alliance: keep or 
     const raw = (S.pactTaunt || {})[id];
     if (raw && String(raw).trim()) pbetrayTaunt[id] = cleanBetrayTaunt(raw);
   });
-  return { pbetray, ...(Object.keys(pbetrayTaunt).length ? { pbetrayTaunt } : {}) };
+  const pbetrayAt = Object.keys(pbetray).length ? normBetrayTime(S.pactTime) : null;
+  return { pbetray, ...(Object.keys(pbetrayTaunt).length ? { pbetrayTaunt } : {}), ...(pbetrayAt ? { pbetrayAt } : {}) };
 }

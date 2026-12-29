@@ -55,18 +55,29 @@ function introData(plans, persist, bets, names, final, santaRapier, centerRapier
 // ----- hero selection screen -----
 function showHeroPick(done) {
   const old = document.getElementById("heropick"); if (old) old.remove();
-  let pick = S.cls; const el = document.createElement("div"); el.id = "heropick";
-  const paint = () => { el.innerHTML = `<div class="hwrap"><h2>Choose your hero</h2><p class="hsub">They lead your army for the whole week and grow with every battle.</p>
-    <div class="hlist">${Object.entries(CLASSES).map(([k, v]) => { const c = champBase(k, balV5Now()), on = pick === k;
-      return `<button class="hcard${on ? " on" : ""}" data-k="${k}"><img alt="" src="${spriteURL("c-" + k)}"><span class="ht"><b>${v.name}</b><em>${esc(v.role)}</em>${on ? `<small>${esc(v.trait)}</small>` : ""}<span class="hs">${IC.hp(c.hp)}${IC.atk(c.atk)}<span class="ic rng" title="Range"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.2" fill="none" stroke="#3b4650" stroke-width="1"/><circle cx="6" cy="6" r="1.4" fill="#3b4650"/></svg><b>${c.range}</b></span></span>${on ? `<small class="ab">${TREES[k].map(tr => `<b>${esc(tr.name)}</b> (${esc(tr.role)})`).join(" · ")}</small>` : ""}</span></button>`; }).join("")}</div>
-    <p class="isum">Selected · ${CLASSES[pick].name}</p><button class="btn wax hgo" id="hgo" aria-label="Choose ${CLASSES[pick].name}">Choose hero</button></div>`;
-    el.querySelectorAll(".hcard").forEach(b => b.addEventListener("click", () => { pick = b.dataset.k; paint(); }));
-    el.querySelector("#hgo").addEventListener("click", () => { if (pick !== S.cls) { if (isLive()) toast("Your hero is fixed for this war."); else A.cls(pick); } el.remove(); if (done) done(); render(); }); };
+  let pick = S.cls, pBi = 3, pI = 0; const el = document.createElement("div"); el.id = "heropick";
+  const paint = () => {
+    const v = CLASSES[pick], c = champBase(pick, balV5Now()), ty = heroTypes(pick, balV5Now());
+    el.innerHTML = `<div class="hwrap"><h2>Choose your hero</h2><p class="hsub">They lead your army for the whole week and grow with every battle.</p>
+      <div class="htabs" role="tablist">${Object.entries(CLASSES).map(([k, cl]) => `<button type="button" class="htab${pick === k ? " on" : ""}" data-k="${k}" role="tab" aria-selected="${pick === k}"><img alt="" src="${spriteURL("c-" + k)}"><span>${esc(cl.name)}</span></button>`).join("")}</div>
+      <div class="hhero-bar">
+        <img class="hhero-spr" alt="" src="${spriteURL("c-" + pick)}">
+        <div class="ht">
+          <b>${esc(v.name)} <em>· ${esc(v.role)}</em></b>
+          <small>${esc(v.trait)}</small>
+          <span class="hs">${IC.hp(c.hp)}${IC.atk(c.atk)}<span class="ic rng" title="Range"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.2" fill="none" stroke="#3b4650" stroke-width="1"/><circle cx="6" cy="6" r="1.4" fill="#3b4650"/></svg><b>${c.range}</b></span><span class="htype">${esc(ATK_TYPES[ty[0]].name)} · ${esc(ARMOUR_TYPES[ty[1]])}</span></span>
+        </div>
+      </div>
+      ${typeof previewTreeHTML === "function" ? previewTreeHTML(pick, pBi, pI) : ""}
+      <button class="btn wax hgo" id="hgo" aria-label="Choose ${esc(v.name)}">Choose ${esc(v.name)}</button></div>`;
+    el.querySelectorAll(".htab").forEach(b => b.addEventListener("click", () => { pick = b.dataset.k; pBi = 3; pI = 0; paint(); }));
+    el.querySelectorAll("[data-pnode]").forEach(b => b.addEventListener("click", () => { const [bi, i] = b.dataset.pnode.split(".").map(Number); pBi = bi; pI = i; paint(); }));
+    el.querySelector("#hgo").addEventListener("click", () => { if (pick !== S.cls) { if (isLive()) toast("Your hero is fixed for this war."); else A.cls(pick); } el.remove(); if (done) done(); render(); });
+  };
   paint(); document.body.appendChild(el);
 }
-// Alliances as groups, biggest first (yours first among equals), each with its own colour: the same colours name a team on the muster screen
-// and in the replay. pairs: "a|b" keys; order: every lord's id in roster order.
-const TEAM_COLS = ["#3f9d58", "#3d8fb5", "#a463d4", "#dd8b34", "#d9577a"];
+// Alliances as groups, biggest first (yours first among equals), each with its own colour from TEAM_COLS:
+// the same colours name a team on the muster screen, council, and battlefield banners.
 function allianceGroups(pairs, order, me) {
   const par = {}, f = x => (par[x] == null || par[x] === x ? (par[x] = x) : (par[x] = f(par[x])));
   pairs.forEach(k => { const [a, b] = Array.isArray(k) ? k : String(k).split("|"); par[f(a)] = f(b); });
@@ -115,7 +126,7 @@ function showIntro(it, done) {
   let ci = 0; const cardHTML = c => `<div class="icard${c.me ? " me" : ""}" data-pid="${c.pid}" style="--c:${c.color};--i:${ci++}"><img class="bn" alt="" src="${bannerURL(c.banner, c.color, 34, 46)}"><div class="tx"><b><span class="nmx">${esc(c.name)}</span>${raps.includes(c.pid) ? RAPIER_ICON : ""}</b><small>${esc(clsName(c.cls))} · Lv ${c.level}</small></div><div class="hw"><img class="hr" alt="" src="${spriteURL("c-" + c.cls, c.color)}"></div>${cardTags(c.pid)}</div>`;
   const side = (title, note, col, list, crest) => `<div class="iside" style="--sc:${col}"><div class="ihd">${crest || ""}<b>${title}</b><small>${note}</small></div><div class="ibody">${list.map(cardHTML).join("")}${list.length % 2 ? `<div class="iempty" aria-hidden="true"></div>` : ""}</div></div>`;
   const sideHTML = groups.map(g => { const own = pairsNow.filter(k => k.split("|").every(x => g.ids.includes(x))), nf = own.filter(k => it.fresh.includes(k)).length, age = nf === own.length ? "new today" : nf ? "grew today" : "held from yesterday", first = card(g.ids[0]);
-    return side(esc(allianceTitle(first ? first.name : "a lord")), `${g.ids.includes(meId) ? "Your alliance · " : ""}${g.ids.length} lords · ${age}`, g.col, g.ids.map(card).filter(Boolean), crestSVG(g.ids.map(x => (card(x) || {}).color || "#888"), g.animal, 26, null, true)); });
+    return side(esc(allianceTitle(first ? first.name : "a lord")), `${g.ids.includes(meId) ? "Your alliance · " : ""}${g.ids.length} lords · ${age}`, g.col, g.ids.map(card).filter(Boolean), crestSVG([g.col], g.animal, 26, null, true)); });
   const lone = it.cards.filter(c => !inGroup.has(c.pid)), wolf = groups.length && lone.length === 1;
   if (lone.length) sideHTML.push(side(wolf ? "Lone wolf" : "Lone lords", wolf ? `alone against ${inGroup.size} allied lords` : `${lone.length} lord${lone.length === 1 ? "" : "s"} · every one for themselves`, "#7a6338", lone));
   const sides = sideHTML.join(`<div class="ivs">VS</div>`), mine = groups.find(g => g.ids.includes(meId));

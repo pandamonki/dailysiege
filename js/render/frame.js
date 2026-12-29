@@ -26,8 +26,8 @@ function wallFree(r, c, dir, ref) {
   return wallTiles(r, c, dir).every(([a, b]) => { const k = `${a},${b}`; if (!zoneSet.has(k) || groundTrapAt(k)) return false; if (S.place[k] && S.place[k] !== ref) return false; return !wallRefAt(a, b, ref); });
 }
 let planningSilks = new Map();
-function queueCentreFlag(items, t, color) {
-  items.push([N / 2 + .1, c => drawFlag(c, MID, MID + ts * .1, ts * .55, ts * .95, color || "#c9962f", t)]);
+function queueCentreFlag(items, t, color, banner) {
+  items.push([N / 2 + .1, c => drawFlag(c, MID, MID + ts * .1, ts * .62, ts * 1.0, color || "#c9962f", t, banner && banner.em, banner || null)]);
 }
 function draw(t) {
   if (!bg || (LIVE.stream && !replay?.stream)) return;
