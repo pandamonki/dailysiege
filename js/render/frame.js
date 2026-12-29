@@ -1,21 +1,34 @@
 const rivalLabel = rv => { const b = bountyMap()[rv.id]; return (isLive() && rv.lvl ? `${rv.name} · Lv ${rv.lvl}` : rv.name) + (b ? ` · ♛+${b}g` : ""); }; // a rival's hero level as it stood at the end of the last battle
 // Drawing each frame and the animation loop
 
+function currentMapHills() {
+  const mapId = typeof CURRENT_MAP_ID !== "undefined" ? CURRENT_MAP_ID : "classic";
+  if (typeof mapHasHill === "function" && !mapHasHill(mapId)) return [];
+  const TG = typeof treeGeom === "function" ? treeGeom(castleTiles.length || 8, N, castleTiles, mapId) : null;
+  if (TG && Array.isArray(TG.hills)) return TG.hills;
+  return [{ x: N / 2, y: N / 2, r: CTR_R }];
+}
 function drawCentreRing(t, color, prog = 0, state = 0) {
-  const x = MID, y = MID, R = CTR_R * ts, c = ctx; c.save();
+  const hills = currentMapHills();
+  if (!hills.length) return;
+  const R = CTR_R * ts, c = ctx;
   const contested = state === 2, claimed = state === 3;
   const col = contested ? "#ffae36" : (color || "#e2b33c");
-  c.globalAlpha = claimed ? .22 + Math.sin(t * 2) * .04 : contested ? .18 + Math.sin(t * 7) * .06 : .13 + Math.sin(t * 2) * .03;
-  c.fillStyle = col; c.beginPath(); c.ellipse(x, y, R, R * .78, 0, 0, 7); c.fill();
-  c.globalAlpha = claimed ? .95 : contested ? .9 : color ? .85 : .5;
-  c.strokeStyle = col; c.lineWidth = ts * (claimed ? .08 : .06);
-  if (!claimed) { c.setLineDash([ts * .22, ts * .16]); c.lineDashOffset = -t * ts * (contested ? 1.1 : .5); }
-  c.beginPath(); c.ellipse(x, y, R, R * .78, 0, 0, 7); c.stroke();
-  if (prog > 0 && !claimed) {
-    c.setLineDash([]); c.globalAlpha = .95; c.strokeStyle = color || "#ffd34d"; c.lineWidth = ts * .1;
-    c.beginPath(); c.ellipse(x, y, R * 1.07, R * .78 * 1.07, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, prog / 100)); c.stroke();
+  for (const h of hills) {
+    const x = h.x * ts, y = h.y * ts;
+    c.save();
+    c.globalAlpha = claimed ? .22 + Math.sin(t * 2) * .04 : contested ? .18 + Math.sin(t * 7) * .06 : .13 + Math.sin(t * 2) * .03;
+    c.fillStyle = col; c.beginPath(); c.ellipse(x, y, R, R * .78, 0, 0, 7); c.fill();
+    c.globalAlpha = claimed ? .95 : contested ? .9 : color ? .85 : .5;
+    c.strokeStyle = col; c.lineWidth = ts * (claimed ? .08 : .06);
+    if (!claimed) { c.setLineDash([ts * .22, ts * .16]); c.lineDashOffset = -t * ts * (contested ? 1.1 : .5); }
+    c.beginPath(); c.ellipse(x, y, R, R * .78, 0, 0, 7); c.stroke();
+    if (prog > 0 && !claimed) {
+      c.setLineDash([]); c.globalAlpha = .95; c.strokeStyle = color || "#ffd34d"; c.lineWidth = ts * .1;
+      c.beginPath(); c.ellipse(x, y, R * 1.07, R * .78 * 1.07, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, prog / 100)); c.stroke();
+    }
+    c.restore();
   }
-  c.restore();
 }
 function wallRefAt(r, q, except) {
   for (const w of (S.walls || [])) { if (w.id === except) continue; const k = placedAt(w.id); if (!k) continue; const [rr, cc] = k.split(",").map(Number); if (wallTiles(rr, cc, w.dir).some(([a, b]) => a === r && b === q)) return w.id; }
@@ -27,7 +40,10 @@ function wallFree(r, c, dir, ref) {
 }
 let planningSilks = new Map();
 function queueCentreFlag(items, t, color, banner) {
-  items.push([N / 2 + .1, c => drawFlag(c, MID, MID + ts * .1, ts * .62, ts * 1.0, color || "#c9962f", t, banner && banner.em, banner || null)]);
+  for (const h of currentMapHills()) {
+    const hx = h.x * ts, hy = h.y * ts;
+    items.push([h.y + .1, c => drawFlag(c, hx, hy + ts * .1, ts * .62, ts * 1.0, color || "#c9962f", t, banner && banner.em, banner || null)]);
+  }
 }
 function draw(t) {
   if (!bg || (LIVE.stream && !replay?.stream)) return;

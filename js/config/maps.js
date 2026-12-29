@@ -8,6 +8,7 @@ const MAP_DEFS = {
     short: "Classic",
     desc: "Balanced circular arena with light groves between neighbours and a central hill.",
     pool: ["classic", "ranked_climb", "teams2", "teams3", "twosides", "richpoor"],
+    hasHill: true,
   },
   timberwall: {
     id: "timberwall",
@@ -15,79 +16,194 @@ const MAP_DEFS = {
     short: "Timberwall",
     desc: "Dense forest walls separate neighbouring castles, forcing sieges through the inner clearing.",
     pool: ["classic", "ranked_climb", "teams2", "teams3", "twosides", "richpoor"],
+    hasHill: true,
   },
   organic3: {
     id: "organic3",
     name: "Three Trails",
     short: "3-Path",
-    desc: "Organic woodland arena with three distinct paths between each neighbouring base.",
+    desc: "Dense forest clearings scattered across the map. Every base has three openings leading to three-way junctions. No Hill.",
     pool: ["classic", "ranked_climb", "teams2", "teams3", "twosides", "richpoor"],
+    hasHill: false,
   },
   ladder: {
     id: "ladder",
     name: "Linear Ladder",
     short: "Ladder",
-    desc: "A vertical mountain pass where Rank 1 holds the Summit and lower ranks climb from below.",
+    desc: "A vertical mountain pass shaped like a ladder where Rank 1 holds the Summit and lower ranks climb from below. No Hill.",
     pool: ["ranked_climb"],
+    hasHill: false,
   },
   twosides: {
     id: "twosides",
     name: "Two Sides",
     short: "Two Sides",
-    desc: "Opposing East and West strongholds facing off across a central valley with three crossing passes.",
+    desc: "Opposing East and West strongholds linked along each flank with converging roads to the central Hill and woodland flank passes.",
     pool: ["twosides", "richpoor"],
+    hasHill: true,
   },
   figure8: {
     id: "figure8",
     name: "Figure-8 (King of the Hill)",
     short: "Figure-8",
-    desc: "Two joined circles: Top League with the King at the apex, Bottom League below, linked at the waist.",
+    desc: "Mountain-tier Figure-8 arena: Upper League on the high plateau with the King at the peak, Lower League below, and a claimable Hill in each circle.",
     pool: ["ranked_climb"],
+    hasHill: true,
+    dualHill: true,
   },
 };
 
 const MAP_IDS = Object.keys(MAP_DEFS);
 const normMapId = id => (id && MAP_DEFS[id] ? id : "classic");
 const mapDef = id => MAP_DEFS[normMapId(id)];
+const mapHasHill = id => mapDef(id).hasHill !== false;
 
 function mapSizeForLayout(n, v2, mapId) {
   const id = normMapId(mapId);
-  if (id === "organic3") return mapSizeFor(n) + (v2 ? 6 : 2);
+  if (id === "organic3") return n <= 4 ? 19 : n <= 6 ? 21 : n <= 8 ? 23 : n <= 10 ? 25 : 27;
   if (id === "ladder") return n <= 3 ? 19 : n <= 5 ? 21 : n <= 7 ? 25 : n <= 9 ? 27 : n <= 10 ? 29 : 31;
   if (id === "twosides") return Math.max(17, mapSizeFor(n) + (v2 ? 4 : 2));
-  if (id === "figure8") return n <= 4 ? 23 : n <= 6 ? 25 : n <= 8 ? 27 : n <= 10 ? 29 : 31;
+  if (id === "figure8") return n <= 4 ? 25 : n <= 6 ? 27 : n <= 8 ? 27 : n <= 10 ? 29 : 31;
   return mapSizeFor(n) + (v2 ? 4 : 0);
 }
 
+// Distance from point (px, py) to line segment (x0, y0)-(x1, y1), plus closest point.
+function segDist(px, py, x0, y0, x1, y1) {
+  const vx = x1 - x0, vy = y1 - y0;
+  const len2 = vx * vx + vy * vy;
+  if (len2 < 1e-9) return { d: hyp(px - x0, py - y0), cx: x0, cy: y0 };
+  const t = Math.max(0, Math.min(1, ((px - x0) * vx + (py - y0) * vy) / len2));
+  const cx = x0 + vx * t, cy = y0 + vy * t;
+  return { d: hyp(px - cx, py - cy), cx, cy };
+}
+
 // Compute castle focus point [r, c] for deployment facing (Guard vs Front).
-// Ring/ladder/twosides face the centre; Figure-8 castles face their own circle's centre.
 function mapFocusFor(castle, size, mapId) {
   const ctr = (size - 1) / 2;
   if (normMapId(mapId) === "figure8" && castle) {
-    const off = size * 0.26;
+    const off = size * 0.255;
     return [castle[0] < ctr ? ctr - off : ctr + off, ctr];
   }
   return [ctr, ctr];
+}
+
+// Build scattered forest-clearing castle coordinates for Three Trails (organic3):
+// Castles are spread across BOTH the interior and exterior of the forest, with 3-way junctions.
+function organic3Castles(n, size) {
+  const c = (size - 1) / 2;
+  const nIn = n <= 3 ? 0 : n <= 5 ? 1 : n <= 8 ? 2 : n <= 10 ? 3 : 4;
+  const nOut = n - nIn;
+  const out = [];
+  // Outer scattered clearings
+  const rOut = c - 2.3;
+  for (let i = 0; i < nOut; i++) {
+    const a = -Math.PI / 2 + 2 * Math.PI * i / nOut + (nOut % 2 === 0 ? Math.PI / nOut : 0);
+    const jR = (hash(n, i, 503) - 0.5) * 1.1;
+    const jA = (hash(n, i, 509) - 0.5) * 0.16;
+    const rr = rOut + jR;
+    out.push([
+      Math.max(2, Math.min(size - 3, Math.round(c + rr * dsin(a + jA)))),
+      Math.max(2, Math.min(size - 3, Math.round(c + rr * dcos(a + jA)))),
+    ]);
+  }
+  // Interior forest clearings
+  if (nIn === 1) {
+    out.push([Math.round(c), Math.round(c)]);
+  } else if (nIn > 1) {
+    const rIn = Math.max(2.8, c * 0.36);
+    for (let i = 0; i < nIn; i++) {
+      const a = 2 * Math.PI * i / nIn + 0.35;
+      out.push([
+        Math.max(3, Math.min(size - 4, Math.round(c + rIn * dsin(a)))),
+        Math.max(3, Math.min(size - 4, Math.round(c + rIn * dcos(a)))),
+      ]);
+    }
+  }
+  return out;
+}
+
+// Build a balanced trail network for Three Trails where every base has 3 openings in a triangle
+// leading to 3-way junctions or 3 distinct neighbours.
+function organic3Graph(cs, size) {
+  const n = cs.length;
+  const edges = new Set();
+  const addEdge = (a, b) => {
+    if (a === b) return;
+    const k = a < b ? `${a}-${b}` : `${b}-${a}`;
+    edges.add(k);
+  };
+  const deg = i => {
+    let d = 0;
+    edges.forEach(k => { const [a, b] = k.split("-").map(Number); if (a === i || b === i) d++; });
+    return d;
+  };
+  // Connect each castle to its nearest neighbours in 3 angularly spread sectors (~120 deg apart)
+  for (let i = 0; i < n; i++) {
+    const [ri, ci] = cs[i];
+    const others = [];
+    for (let j = 0; j < n; j++) {
+      if (j === i) continue;
+      const dr = cs[j][0] - ri, dc = cs[j][1] - ci;
+      others.push({ j, d: hyp(dr, dc), ang: datan2(dr, dc) });
+    }
+    others.sort((a, b) => a.d - b.d || a.j - b.j);
+    const chosen = [];
+    // Greedily pick up to 3 neighbours separated by at least ~55 degrees when possible
+    for (const o of others) {
+      if (chosen.length >= 3) break;
+      const tooClose = chosen.some(ch => {
+        let da = Math.abs(o.ang - ch.ang);
+        if (da > Math.PI) da = 2 * Math.PI - da;
+        return da < 0.85;
+      });
+      if (!tooClose) chosen.push(o);
+    }
+    // Fill up to 3 (or n-1) if needed
+    for (const o of others) {
+      if (chosen.length >= Math.min(3, n - 1)) break;
+      if (!chosen.includes(o)) chosen.push(o);
+    }
+    chosen.forEach(o => addEdge(i, o.j));
+  }
+  // Ensure every edge-near base still has at least 3 links (for n >= 4)
+  if (n >= 4) {
+    for (let i = 0; i < n; i++) {
+      if (deg(i) >= 3) continue;
+      const [ri, ci] = cs[i];
+      const cand = [];
+      for (let j = 0; j < n; j++) {
+        if (j === i) continue;
+        const k = i < j ? `${i}-${j}` : `${j}-${i}`;
+        if (!edges.has(k)) cand.push({ j, d: hyp(cs[j][0] - ri, cs[j][1] - ci) });
+      }
+      cand.sort((a, b) => a.d - b.d || a.j - b.j);
+      for (const o of cand) {
+        if (deg(i) >= 3) break;
+        addEdge(i, o.j);
+      }
+    }
+  }
+  // Convert edges into slightly curved organic 2-segment woodland trails
+  const segments = [];
+  const edgeList = [...edges].sort();
+  edgeList.forEach((k, idx) => {
+    const [a, b] = k.split("-").map(Number);
+    const x0 = cs[a][1] + 0.5, y0 = cs[a][0] + 0.5;
+    const x1 = cs[b][1] + 0.5, y1 = cs[b][0] + 0.5;
+    const dx = x1 - x0, dy = y1 - y0, L = hyp(dx, dy) || 1;
+    const bend = ((hash(idx, a * 13 + b, 611) - 0.5) * 1.4);
+    const mx = Math.max(1.6, Math.min(size - 1.6, (x0 + x1) / 2 - (dy / L) * bend));
+    const my = Math.max(1.6, Math.min(size - 1.6, (y0 + y1) / 2 + (dx / L) * bend));
+    segments.push([[x0, y0], [mx, my], [x1, y1]]);
+  });
+  return segments;
 }
 
 // Generate deterministic castle coordinates for non-classic maps.
 function mapCastlesFor(n, size, v2, mapId) {
   const id = normMapId(mapId);
   const c = (size - 1) / 2;
-  if (id === "organic3") {
-    const R = c - 2.1;
-    const out = [];
-    for (let i = 0; i < n; i++) {
-      const a = Math.PI / 2 + 2 * Math.PI * i / n;
-      const jitter = (hash(n, i, 401) - 0.5) * 0.7;
-      const rr = R + jitter;
-      out.push([
-        Math.max(2, Math.min(size - 3, Math.round(c + rr * dsin(a)))),
-        Math.max(2, Math.min(size - 3, Math.round(c + rr * dcos(a)))),
-      ]);
-    }
-    return out;
-  }
+  if (id === "organic3") return organic3Castles(n, size);
   if (id === "ladder") {
     // Vertical staggered ladder: Rank 1 at top summit, last place at bottom.
     const topR = 2, botR = size - 3, span = botR - topR;
@@ -120,32 +236,25 @@ function mapCastlesFor(n, size, v2, mapId) {
     return [...placeCol(leftN, 2, 1), ...placeCol(rightN, size - 3, -1)];
   }
   if (id === "figure8") {
-    // Two vertical circles joined at the waist:
-    // Top Circle: Rank 1 (King) at 12 o'clock apex (-PI/2), Rank nTop at 6 o'clock (+PI/2) above waist.
-    // Bottom Circle: Rank nTop+1 at 12 o'clock (-PI/2) below waist, remaining alternating down to bottom.
+    // Two vertical circles joined at a mountain waist:
+    // Top Circle (Upper Mountain Tier): Rank 1 (King) at 12 o'clock apex, Rank nTop at 6 o'clock above waist.
+    // Bottom Circle (Lower Valley Tier): Rank nTop+1 at 12 o'clock below waist, remaining down to bottom.
     const nTop = Math.ceil(n / 2), nBot = n - nTop;
-    const off = size * 0.26;
+    const off = size * 0.255;
     const cyTop = c - off, cyBot = c + off;
-    const R = Math.max(2.9, off - 2.35);
+    const R = Math.max(3.4, off - 2.05);
     const ringOrder = (count, cy, startAtTop) => {
       if (count <= 0) return [];
       const angles = [];
       if (count === 1) {
         angles.push(startAtTop ? -Math.PI / 2 : Math.PI / 2);
       } else {
-        // Seat 0 at 12 o'clock (-PI/2), last seat at 6 o'clock (+PI/2), middle seats alternate left/right descending.
         const mid = count - 2;
         angles.push(-Math.PI / 2);
         const leftCount = Math.ceil(mid / 2), rightCount = Math.floor(mid / 2);
         const leftAng = [], rightAng = [];
-        for (let k = 0; k < leftCount; k++) {
-          const frac = (k + 1) / (leftCount + 1);
-          leftAng.push(-Math.PI / 2 - Math.PI * frac);
-        }
-        for (let k = 0; k < rightCount; k++) {
-          const frac = (k + 1) / (rightCount + 1);
-          rightAng.push(-Math.PI / 2 + Math.PI * frac);
-        }
+        for (let k = 0; k < leftCount; k++) leftAng.push(-Math.PI / 2 - Math.PI * ((k + 1) / (leftCount + 1)));
+        for (let k = 0; k < rightCount; k++) rightAng.push(-Math.PI / 2 + Math.PI * ((k + 1) / (rightCount + 1)));
         for (let k = 0; k < Math.max(leftAng.length, rightAng.length); k++) {
           if (k < leftAng.length) angles.push(leftAng[k]);
           if (k < rightAng.length) angles.push(rightAng[k]);
@@ -159,20 +268,16 @@ function mapCastlesFor(n, size, v2, mapId) {
     };
     const topSeats = ringOrder(nTop, cyTop, true);
     const botSeats = ringOrder(nBot, cyBot, true);
-    // Keep the waist-adjacent castles clearly outside the central Hill (at least 2.5 tiles from centre).
-    if (topSeats.length && topSeats[topSeats.length - 1][0] > Math.floor(c) - 3) {
-      topSeats[topSeats.length - 1][0] = Math.max(2, Math.floor(c) - 3);
-    }
-    if (botSeats.length && botSeats[0][0] < Math.ceil(c) + 3) {
-      botSeats[0][0] = Math.min(size - 3, Math.ceil(c) + 3);
+    if (topSeats.length && botSeats.length && topSeats[topSeats.length - 1][0] >= botSeats[0][0] - 2) {
+      topSeats[topSeats.length - 1][0] = Math.max(2, Math.floor(c) - 2);
+      botSeats[0][0] = Math.min(size - 3, Math.ceil(c) + 2);
     }
     return [...topSeats, ...botSeats];
   }
   return null;
 }
 
-// Compute custom tree geometry + road segments for non-classic maps.
-// Returns { n, cc, half, sec, ref, rim, clumps, rho, mapId, rectRim, fig8, roadSegments }
+// Compute custom tree geometry, hills, and road segments for non-classic maps.
 function mapTreeGeom(n, size, castles, mapId) {
   const id = normMapId(mapId);
   const cc = size / 2, half = (size - 1) / 2, Rc = half - 1, sec = 2 * Math.PI / Math.max(2, n), ref = Math.PI / 2;
@@ -197,7 +302,6 @@ function mapTreeGeom(n, size, castles, mapId) {
       for (let s = 0; s <= steps; s++) {
         const frac = s / steps;
         const rad = innerR + frac * (outerR - innerR);
-        // Wider near the outer rim, tapering to a single trunk near the inner clearing
         const spread = frac > 0.35 ? 0.42 : 0;
         if (spread > 0) {
           clumps.push({ x: cc + ux * rad - uy * spread, y: cc + uy * rad + ux * spread, r: 0.38, i, k: s * 2 });
@@ -207,123 +311,108 @@ function mapTreeGeom(n, size, castles, mapId) {
         }
       }
     }
-    return { n, cc, half, sec, ref, rim, clumps, rho, mapId: id };
+    return { n, cc, half, sec, ref, rim, clumps, rho, mapId: id, hills: [{ x: cc, y: cc, r: 1.5, name: "The Hill" }] };
   }
 
   if (id === "organic3") {
-    // Wider forest rim so the Outer Flank Trail runs cleanly behind the outer grove.
-    const rim = th => { const v = (1 - dcos(n * (th - ref))) / 2; return half + 1.05 - 0.65 * v; };
-    const rho = Math.min(Rc - 0.5, Math.max(3.2, 0.55 * Rc) + 1);
-    const clumps = [];
-    const roadSegments = [];
-    const rOuter = Math.max(3.6, Rc - 1.15);
-    const rMid = Math.max(2.9, Rc * 0.62);
-    const rInner = Math.max(2.6, Rc * 0.42);
-    for (let i = 0; i < n; i++) {
-      let a1 = ref + i * sec, a2 = ref + (i + 1) * sec;
-      if (angs) {
-        a1 = angs[i]; a2 = angs[(i + 1) % n];
-        if (a2 <= a1) a2 += 2 * Math.PI;
+    // Dense forest everywhere EXCEPT circular castle clearings and carved 3-trail woodland corridors!
+    const roadSegments = cs ? organic3Graph(cs, size) : [];
+    const clearings = (cs || []).map(([r, q]) => ({ x: q + 0.5, y: r + 0.5, r: 2.95 }));
+    const corridors = [];
+    roadSegments.forEach(pts => {
+      for (let p = 0; p < pts.length - 1; p++) {
+        corridors.push({ x0: pts[p][0], y0: pts[p][1], x1: pts[p + 1][0], y1: pts[p + 1][1], w: 1.45 });
       }
-      const da = a2 - a1, am = a1 + da / 2;
-      const ux = dcos(am), uy = dsin(am);
-      // Outer organic grove (separates Outer Flank Trail from Mid Clearing Road)
-      const gOutR = Rc * 0.80;
-      const gOut = [[-0.25, -0.45], [0.22, -0.18], [-0.12, 0.32], [0.35, 0.38]];
-      gOut.forEach(([dr, dc], k) => {
-        const rad = gOutR + dr;
-        clumps.push({ x: cc + ux * rad - uy * dc, y: cc + uy * rad + ux * dc, r: 0.36, i, k });
-      });
-      // Inner organic grove (separates Mid Clearing Road from Inner Hill Approach)
-      if (Rc >= 5.2) {
-        const gInR = Rc * 0.44;
-        const gIn = [[-0.18, -0.30], [0.20, 0.10], [-0.08, 0.36]];
-        gIn.forEach(([dr, dc], k) => {
-          const rad = gInR + dr;
-          clumps.push({ x: cc + ux * rad - uy * dc, y: cc + uy * rad + ux * dc, r: 0.35, i, k: k + 10 });
-        });
-      }
-      // Road polylines: 1) Inner spoke to centre, 2) Mid clearing curve, 3) Outer flank trail
-      if (cs) {
-        const [rA, cA] = cs[i], [rB, cB] = cs[(i + 1) % n];
-        roadSegments.push([[cA + 0.5, rA + 0.5], [cc, cc]]);
-        const midX = cc + ux * rMid, midY = cc + uy * rMid;
-        roadSegments.push([[cA + 0.5, rA + 0.5], [midX, midY], [cB + 0.5, rB + 0.5]]);
-        const outX = cc + ux * (rOuter + 0.65), outY = cc + uy * (rOuter + 0.65);
-        roadSegments.push([[cA + 0.5, rA + 0.5], [outX, outY], [cB + 0.5, rB + 0.5]]);
-      }
-    }
-    return { n, cc, half, sec, ref, rim, clumps, rho, mapId: id, roadSegments };
+    });
+    const forestCarve = { clearings, corridors, pad: 1.0 };
+    const rim = () => half * 2;
+    return { n, cc, half, sec, ref, rim, clumps: [], rho: half * 0.6, mapId: id, forestCarve, roadSegments, hills: [] };
   }
 
   if (id === "ladder") {
-    // Vertical canyon corridor framed by dense forest on the left and right.
-    const halfW = Math.min(half - 0.8, (n <= 4 ? 6.2 : 7.4));
+    // Vertical canyon corridor framed by dense forest, with a clean Ladder-shaped road (2 vertical rails + horizontal rungs). No Hill!
+    const dx = n <= 4 ? 3 : 4;
+    const halfW = Math.min(half - 0.8, dx + 3.4);
     const rectRim = { xMin: cc - halfW, xMax: cc + halfW, yMin: 1.0, yMax: size - 1.0 };
-    const rim = () => half * 2; // unused when rectRim is set
+    const rim = () => half * 2;
     const clumps = [];
-    // Small decorative/tactical tree copses along the canyon walls between rungs
-    if (cs && cs.length >= 3) {
-      for (let i = 0; i < cs.length - 1; i++) {
-        const midY = (cs[i][0] + cs[i + 1][0]) / 2 + 0.5;
-        const side = i % 2 === 0 ? 1 : -1;
-        const gx = cc + side * (halfW - 1.1);
-        clumps.push({ x: gx, y: midY, r: 0.36, i, k: 0 });
-      }
-    }
     const roadSegments = [];
     if (cs && cs.length >= 2) {
-      // Main vertical spine through the canyon
-      roadSegments.push([[cc, cs[0][0] + 0.5], [cc, cs[cs.length - 1][0] + 0.5]]);
-      // Spurs from each castle to the spine + rung-to-rung links
-      for (let i = 0; i < cs.length; i++) {
-        roadSegments.push([[cs[i][1] + 0.5, cs[i][0] + 0.5], [cc, cs[i][0] + 0.5]]);
-        if (i + 1 < cs.length) {
-          roadSegments.push([[cs[i][1] + 0.5, cs[i][0] + 0.5], [cs[i + 1][1] + 0.5, cs[i + 1][0] + 0.5]]);
-        }
+      const topY = cs[0][0] + 0.5, botY = cs[cs.length - 1][0] + 0.5;
+      const railL = Math.round((size - 1) / 2) - dx + 0.5;
+      const railR = Math.round((size - 1) / 2) + dx + 0.5;
+      // Two straight vertical ladder rails
+      const rTop = cs.length >= 3 ? cs[1][0] + 0.5 : topY;
+      const rBot = cs.length >= 3 ? cs[cs.length - 2][0] + 0.5 : botY;
+      roadSegments.push([[railL, rTop], [railL, rBot]]);
+      roadSegments.push([[railR, rTop], [railR, rBot]]);
+      // Top & bottom cap rungs connecting Summit (Rank 1) and Base (Last) to both rails
+      roadSegments.push([[railL, rTop], [cs[0][1] + 0.5, topY], [railR, rTop]]);
+      roadSegments.push([[railL, rBot], [cs[cs.length - 1][1] + 0.5, botY], [railR, rBot]]);
+      // Horizontal ladder rungs at each interior castle row
+      for (let i = 1; i < cs.length - 1; i++) {
+        const ry = cs[i][0] + 0.5;
+        roadSegments.push([[railL, ry], [railR, ry]]);
       }
     }
-    return { n, cc, half, sec, ref, rim, clumps, rho: half * 0.6, mapId: id, rectRim, roadSegments };
+    return { n, cc, half, sec, ref, rim, clumps, rho: half * 0.6, mapId: id, rectRim, roadSegments, hills: [] };
   }
 
   if (id === "twosides") {
     const rectRim = { xMin: 1.0, xMax: size - 1.0, yMin: 1.0, yMax: size - 1.0 };
     const rim = () => half * 2;
     const clumps = [];
-    // Two central forest groves above and below the central Hill, carving 3 crossing passes (North, Hill, South)
-    const groveSpan = Math.max(2.2, half * 0.42);
+    // Two central forest groves above and below the central Hill, plus two outer woodland cover copses for flank variety
+    const groveSpan = Math.max(2.6, half * 0.44);
     const offsets = [[-0.45, -0.55], [0.45, -0.55], [0, 0], [-0.45, 0.55], [0.45, 0.55]];
     for (const sign of [-1, 1]) {
       const gy = cc + sign * groveSpan;
       offsets.forEach(([ox, oy], k) => {
         clumps.push({ x: cc + ox, y: gy + oy, r: 0.38, i: sign < 0 ? 0 : 1, k });
       });
+      // Outer woodland flank copses (creates sheltered side passes around the central groves)
+      const flankY = cc + sign * (half - 2.4);
+      clumps.push({ x: cc - 2.2, y: flankY, r: 0.36, i: 2, k: sign < 0 ? 0 : 1 });
+      clumps.push({ x: cc + 2.2, y: flankY, r: 0.36, i: 3, k: sign < 0 ? 0 : 1 });
     }
-    const roadSegments = [
-      // Three East-West crossing roads (North pass, Central Hill, South pass)
-      [[2.5, 2.5], [size - 2.5, 2.5]],
-      [[2.5, cc], [size - 2.5, cc]],
-      [[2.5, size - 2.5], [size - 2.5, size - 2.5]],
-      // West & East flank connecting roads
-      [[2.5, 2.5], [2.5, size - 2.5]],
-      [[size - 2.5, 2.5], [size - 2.5, size - 2.5]],
-    ];
-    return { n, cc, half, sec, ref, rim, clumps, rho: half * 0.6, mapId: id, rectRim, roadSegments };
+    const roadSegments = [];
+    const leftN = Math.ceil(n / 2);
+    if (cs && cs.length >= 2) {
+      const west = cs.slice(0, leftN), east = cs.slice(leftN);
+      // Allied vertical flank roads linking teammates on each side
+      if (west.length >= 2) {
+        roadSegments.push([[2.5, west[0][0] + 0.5], [2.5, west[west.length - 1][0] + 0.5]]);
+      }
+      if (east.length >= 2) {
+        roadSegments.push([[size - 2.5, east[0][0] + 0.5], [size - 2.5, east[east.length - 1][0] + 0.5]]);
+      }
+      // Converging roads from each side into the central Hill (no top/bottom enemy-to-enemy roads!)
+      roadSegments.push([[2.5, cc], [cc, cc], [size - 2.5, cc]]);
+      if (west.length >= 2) {
+        roadSegments.push([[2.5, west[0][0] + 0.5], [cc, cc]]);
+        roadSegments.push([[2.5, west[west.length - 1][0] + 0.5], [cc, cc]]);
+      }
+      if (east.length >= 2) {
+        roadSegments.push([[size - 2.5, east[0][0] + 0.5], [cc, cc]]);
+        roadSegments.push([[size - 2.5, east[east.length - 1][0] + 0.5], [cc, cc]]);
+      }
+    }
+    return { n, cc, half, sec, ref, rim, clumps, rho: half * 0.6, mapId: id, rectRim, roadSegments, hills: [{ x: cc, y: cc, r: 1.5, name: "The Hill" }] };
   }
 
   if (id === "figure8") {
-    const off = size * 0.26;
+    const off = size * 0.255;
     const cyTop = cc - off, cyBot = cc + off;
-    const clearR = Math.max(4.4, off - 0.15);
+    const clearR = Math.max(4.6, off + 0.25);
     const waistHalfW = 2.25;
-    const fig8 = { cx: cc, cyTop, cyBot, r: clearR, waistHalfW };
+    const fig8 = { cx: cc, cyTop, cyBot, r: clearR, waistHalfW, mountain: true };
     const rim = () => half * 2;
     const clumps = [];
-    // Two pine sentinel pillars right at the waist edges to frame the pass clearly
+    // Two rocky/pine sentinels framing the mountain pass waist
     clumps.push({ x: cc - waistHalfW - 0.35, y: cc, r: 0.40, i: 0, k: 0 });
     clumps.push({ x: cc + waistHalfW + 0.35, y: cc, r: 0.40, i: 1, k: 0 });
     const roadSegments = [];
-    // Central Waist Pass road connecting Top Circle to Bottom Circle through the Hill
+    // Mountain stairway road through the pinched waist connecting Lower Hill to Summit Hill
     roadSegments.push([[cc, cyTop], [cc, cyBot]]);
     if (cs && cs.length) {
       const nTop = Math.ceil(cs.length / 2);
@@ -333,7 +422,11 @@ function mapTreeGeom(n, size, castles, mapId) {
         roadSegments.push([[q + 0.5, r + 0.5], [cc, cy]]);
       }
     }
-    return { n, cc, half, sec, ref, rim, clumps, rho: clearR * 0.65, mapId: id, fig8, roadSegments };
+    const hills = [
+      { x: cc, y: cyTop, r: 1.5, name: "Summit Hill" },
+      { x: cc, y: cyBot, r: 1.5, name: "Lower Hill" },
+    ];
+    return { n, cc, half, sec, ref, rim, clumps, rho: clearR * 0.65, mapId: id, fig8, roadSegments, hills };
   }
 
   return null;
@@ -350,6 +443,29 @@ function mapTreeHit(TG, x, y, pad = 0.22) {
     const dd = hyp(ex, ey);
     if (dd < lim) return { nx: dd ? ex / dd : 1, ny: dd ? ey / dd : 0, d: lim - dd };
   }
+  if (TG.forestCarve) {
+    const fc = TG.forestCarve;
+    const lim = TG.half * 2 + 1;
+    if (x < fc.pad || x > lim - fc.pad || y < fc.pad || y > lim - fc.pad) {
+      const cx = TG.cc, cy = TG.cc, dx = cx - x, dy = cy - y, L = hyp(dx, dy) || 1;
+      return { nx: dx / L, ny: dy / L, d: 0.4 };
+    }
+    let bestD = Infinity, bestX = TG.cc, bestY = TG.cc;
+    for (const cl of fc.clearings) {
+      const dd = hyp(x - cl.x, y - cl.y);
+      if (dd <= cl.r - 0.12) return null;
+      const pen = dd - (cl.r - 0.12);
+      if (pen < bestD) { bestD = pen; bestX = cl.x; bestY = cl.y; }
+    }
+    for (const co of fc.corridors) {
+      const sd = segDist(x, y, co.x0, co.y0, co.x1, co.y1);
+      if (sd.d <= co.w - 0.12) return null;
+      const pen = sd.d - (co.w - 0.12);
+      if (pen < bestD) { bestD = pen; bestX = sd.cx; bestY = sd.cy; }
+    }
+    const dx = bestX - x, dy = bestY - y, L = hyp(dx, dy) || 1;
+    return { nx: dx / L, ny: dy / L, d: bestD };
+  }
   if (TG.fig8) {
     const f = TG.fig8;
     const dTop = hyp(x - f.cx, y - f.cyTop);
@@ -358,7 +474,6 @@ function mapTreeHit(TG, x, y, pad = 0.22) {
     const inBot = dBot <= f.r - 0.12;
     const inWaist = Math.abs(x - f.cx) <= f.waistHalfW - 0.12 && y >= f.cyTop && y <= f.cyBot;
     if (inTop || inBot || inWaist) return null;
-    // Push back toward whichever circle or waist is closest
     if (y >= f.cyTop && y <= f.cyBot && Math.abs(y - (f.cyTop + f.cyBot) / 2) < f.r * 0.45) {
       const dx = x - f.cx;
       return { nx: dx > 0 ? -1 : 1, ny: 0, d: Math.abs(dx) - (f.waistHalfW - 0.12) };

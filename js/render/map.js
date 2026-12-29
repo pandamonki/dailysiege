@@ -277,17 +277,50 @@ function paintBackground() {
   const u = ts / 16;
   const mapId = typeof CURRENT_MAP_ID !== "undefined" ? CURRENT_MAP_ID : "classic";
   const TG = treeGeom(castleTiles.length || 8, N, castleTiles, mapId);
+  if (TG && TG.fig8 && TG.fig8.mountain) {
+    // Mountain-tier visual: elevated rocky alpine plateau for the Upper Circle + cliff escarpment + waist stone steps
+    const f = TG.fig8, cxPx = f.cx * ts, topYPx = f.cyTop * ts, rPx = (f.r + 0.55) * ts;
+    c.save();
+    // Cliff drop-shadow beneath the upper mountain terrace
+    c.fillStyle = "rgba(18, 22, 26, 0.34)";
+    c.beginPath(); c.arc(cxPx, topYPx + ts * 0.42, rPx + ts * 0.18, 0, Math.PI * 2); c.fill();
+    // Rocky cliff escarpment rim around the Upper Circle
+    c.fillStyle = xmas ? "#6b7d8e" : "#5e5a52";
+    c.beginPath(); c.arc(cxPx, topYPx + ts * 0.18, rPx + ts * 0.10, 0, Math.PI * 2); c.fill();
+    // Elevated alpine plateau surface (cooler, lighter highland tone vs lower valley)
+    c.fillStyle = xmas ? "rgba(218, 232, 245, 0.34)" : "rgba(176, 186, 152, 0.28)";
+    c.beginPath(); c.arc(cxPx, topYPx, rPx - ts * 0.08, 0, Math.PI * 2); c.fill();
+    // Inner stone ledge highlight along the upper mountain rim
+    c.strokeStyle = xmas ? "rgba(235, 245, 255, 0.55)" : "rgba(205, 198, 178, 0.48)";
+    c.lineWidth = Math.max(2, ts * 0.09);
+    c.beginPath(); c.arc(cxPx, topYPx, rPx - ts * 0.12, 0, Math.PI * 2); c.stroke();
+    // Stone mountain stairway climbing through the pinched waist pass
+    const stairX = cxPx - ts * 0.52, stairW = ts * 1.04;
+    for (let s = 0; s < 7; s++) {
+      const sy = (TG.cc - 1.1 + s * 0.34) * ts;
+      c.fillStyle = s % 2 === 0 ? (xmas ? "#b4c4d4" : "#9c9484") : (xmas ? "#94a6b8" : "#837b6c");
+      c.fillRect(stairX, sy, stairW, ts * 0.26);
+      c.fillStyle = "rgba(28, 24, 18, 0.38)";
+      c.fillRect(stairX, sy + ts * 0.24, stairW, ts * 0.07);
+    }
+    c.restore();
+  }
   paintRoads(c, xmas, TG);
   mapScenery.length = 0;
-  { const sp = centreSprite(); c.drawImage(sp, Math.round(MID - sp.width / 2 * u), Math.round(MID - sp.height / 2 * u), sp.width * u, sp.height * u); }
-  for (let i = 0; i < 8; i++) {
-    const a = i / 8 * Math.PI * 2 + .2, x = MID + Math.cos(a) * ts * 1.1, y = MID + Math.sin(a) * ts * 1.1, sx = Math.round(x / u) * u, sy = Math.round(y / u) * u;
-    mapScenery.push([sy / ts, c => {
-      c.fillStyle = xmas ? "rgba(28,48,76,.28)" : "rgba(0,0,0,.28)"; c.fillRect(sx - u * 2, sy, u * 5, u); c.fillStyle = xmas ? "#2f3c4a" : "#3a3832"; c.fillRect(sx - u * 2, sy - u * 7, u * 4, u * 8);
-      c.fillStyle = xmas ? "#7f8f9e" : "#8f8b82"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u * 3, u * 7); c.fillStyle = xmas ? "#a8b8c6" : "#b8b4a8"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u, u * 7);
-      c.fillStyle = xmas ? "#eef5fb" : "#c9c5b9"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u * 3, xmas ? u * 1.6 : u);
-      if (xmas) { c.fillStyle = "#c8daea"; c.fillRect(sx - u * 2 + u * .5, sy - u * 5.4, u * 3, u * .6); }
-    }]);
+  const drawHills = TG && Array.isArray(TG.hills) ? TG.hills : [{ x: N / 2, y: N / 2, r: 1.5 }];
+  const spHill = drawHills.length ? centreSprite() : null;
+  for (const h of drawHills) {
+    const hx = h.x * ts, hy = h.y * ts;
+    c.drawImage(spHill, Math.round(hx - spHill.width / 2 * u), Math.round(hy - spHill.height / 2 * u), spHill.width * u, spHill.height * u);
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2 + .2, x = hx + Math.cos(a) * ts * 1.1, y = hy + Math.sin(a) * ts * 1.1, sx = Math.round(x / u) * u, sy = Math.round(y / u) * u;
+      mapScenery.push([sy / ts, c => {
+        c.fillStyle = xmas ? "rgba(28,48,76,.28)" : "rgba(0,0,0,.28)"; c.fillRect(sx - u * 2, sy, u * 5, u); c.fillStyle = xmas ? "#2f3c4a" : "#3a3832"; c.fillRect(sx - u * 2, sy - u * 7, u * 4, u * 8);
+        c.fillStyle = xmas ? "#7f8f9e" : "#8f8b82"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u * 3, u * 7); c.fillStyle = xmas ? "#a8b8c6" : "#b8b4a8"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u, u * 7);
+        c.fillStyle = xmas ? "#eef5fb" : "#c9c5b9"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u * 3, xmas ? u * 1.6 : u);
+        if (xmas) { c.fillStyle = "#c8daea"; c.fillRect(sx - u * 2 + u * .5, sy - u * 5.4, u * 3, u * .6); }
+      }]);
+    }
   }
   const ZT = zoneV1Now() ? { guard: "rgba(138,92,240,.34)", front: "rgba(41,198,232,.3)" } : null;
   zoneSet.forEach(k => { const [r, q] = k.split(",").map(Number);
@@ -299,23 +332,40 @@ function paintBackground() {
       c.beginPath(); c.moveTo((q + x0) * ts, (r + y0) * ts); c.lineTo((q + x1) * ts, (r + y1) * ts); c.stroke(); });
     c.setLineDash([]); });
   { const cc = TG.cc, n = TG.n, sec = TG.sec, ref = TG.ref, rMax = TG.half * 1.45 + 1;
-    const free = (x, y) => { const tr = Math.floor(y / ts), tq = Math.floor(x / ts), k = `${tr},${tq}`; return !(isCentre(tr, tq) || roadTiles.has(k) || inZone(tr, tq) || occupied.has(k) || nearCastle(tr, tq)); };
+    const onAnyHill = (tr, tq) => drawHills.some(h => Math.hypot(tq + .5 - h.x, tr + .5 - h.y) <= 1.75);
+    const free = (x, y) => { const tr = Math.floor(y / ts), tq = Math.floor(x / ts), k = `${tr},${tq}`; return !(onAnyHill(tr, tq) || roadTiles.has(k) || inZone(tr, tq) || occupied.has(k) || nearCastle(tr, tq)); };
     const shadow = (x, y) => { c.fillStyle = xmas ? "rgba(32,56,88,.24)" : "rgba(0,0,0,.24)"; c.beginPath(); c.ellipse(x, y, ts * .3, ts * .1, 0, 0, 7); c.fill(); };
     gateBannerRadius = TG.rho - .68;
     const tree = (x, y, sp) => { shadow(x, y); queueTree(mapScenery, x, y, sp); };
-    if (TG.fig8 || TG.rectRim) {
-      // Fill everything outside the Figure-8 clearing or rectangular canyon with lush forest trees
+    if (TG.forestCarve || TG.fig8 || TG.rectRim) {
+      // Fill everything outside the carved forest clearings/trails, Figure-8, or rectangular canyon with lush forest trees
       for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) {
         const tx = q + .5, ty = r + .5;
-        const outside = TG.fig8
-          ? !(Math.hypot(tx - TG.fig8.cx, ty - TG.fig8.cyTop) <= TG.fig8.r || Math.hypot(tx - TG.fig8.cx, ty - TG.fig8.cyBot) <= TG.fig8.r || (Math.abs(tx - TG.fig8.cx) <= TG.fig8.waistHalfW && ty >= TG.fig8.cyTop && ty <= TG.fig8.cyBot))
-          : (tx < TG.rectRim.xMin || tx > TG.rectRim.xMax || ty < TG.rectRim.yMin || ty > TG.rectRim.yMax);
+        let outside = false;
+        if (TG.forestCarve && typeof mapTreeHit === "function") {
+          outside = !!mapTreeHit(TG, tx, ty, 0.05);
+        } else if (TG.fig8) {
+          outside = !(Math.hypot(tx - TG.fig8.cx, ty - TG.fig8.cyTop) <= TG.fig8.r || Math.hypot(tx - TG.fig8.cx, ty - TG.fig8.cyBot) <= TG.fig8.r || (Math.abs(tx - TG.fig8.cx) <= TG.fig8.waistHalfW && ty >= TG.fig8.cyTop && ty <= TG.fig8.cyBot));
+        } else if (TG.rectRim) {
+          outside = (tx < TG.rectRim.xMin || tx > TG.rectRim.xMax || ty < TG.rectRim.yMin || ty > TG.rectRim.yMax);
+        }
         if (!outside && Math.min(r, q, N - 1 - r, N - 1 - q) > 0) continue;
         if (!free(tx * ts, ty * ts)) continue;
         const count = outside ? 2 : 1;
         for (let i = 0; i < count; i++) {
           const x = (q + .24 + hash(r, q, 72 + i) * .52) * ts, y = (r + .58 + hash(r, q, 74 + i) * .36) * ts;
           tree(x, y, hash(r, q, 76 + i) > .45 ? pineSprite(Math.floor(hash(r, q, 78 + i) * 3)) : oakSprite(Math.round(x + y) % 2));
+        }
+      }
+      if (TG.fig8 && TG.fig8.mountain) {
+        // Scatter alpine rocks along the upper mountain rim for visual mountain texture
+        for (let i = 0; i < 14; i++) {
+          const a = (i / 14) * Math.PI * 2 + 0.15;
+          const rx = (TG.fig8.cx + Math.cos(a) * (TG.fig8.r + 0.25)) * ts;
+          const ry = (TG.fig8.cyTop + Math.sin(a) * (TG.fig8.r + 0.25)) * ts;
+          if (Math.abs(rx - TG.fig8.cx * ts) < ts * 1.4 && ry > TG.fig8.cyTop * ts) continue;
+          const sp = rockSprite(i % 2);
+          queueTree(mapScenery, rx, ry, sp);
         }
       }
     } else {
