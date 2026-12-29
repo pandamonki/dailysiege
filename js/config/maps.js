@@ -81,8 +81,8 @@ function segDist(px, py, x0, y0, x1, y1) {
 function mapFocusFor(castle, size, mapId) {
   const ctr = (size - 1) / 2;
   if (normMapId(mapId) === "figure8" && castle) {
-    const off = size * 0.255;
-    return [castle[0] < ctr ? ctr - off : ctr + off, ctr];
+    const offTop = size * 0.225, offBot = size * 0.245;
+    return [castle[0] < ctr ? ctr - offTop : ctr + offBot, ctr];
   }
   return [ctr, ctr];
 }
@@ -237,13 +237,14 @@ function mapCastlesFor(n, size, v2, mapId) {
   }
   if (id === "figure8") {
     // Two vertical circles joined at a mountain waist:
-    // Top Circle (Upper Mountain Tier): Rank 1 (King) at 12 o'clock apex, Rank nTop at 6 o'clock above waist.
-    // Bottom Circle (Lower Valley Tier): Rank nTop+1 at 12 o'clock below waist, remaining down to bottom.
+    // Top Circle (Upper Mountain Tier): Rank 1 (King) at 12 o'clock apex on the plateau rim, Rank nTop at 6 o'clock above the stairs.
+    // Bottom Circle (Lower Valley Tier): Rank nTop+1 at 12 o'clock below the stairs, remaining down to bottom.
     const nTop = Math.ceil(n / 2), nBot = n - nTop;
-    const off = size * 0.255;
-    const cyTop = c - off, cyBot = c + off;
-    const R = Math.max(3.4, off - 2.05);
-    const ringOrder = (count, cy, startAtTop) => {
+    const offTop = size * 0.225, offBot = size * 0.245;
+    const cyTop = c - offTop, cyBot = c + offBot;
+    const RTop = Math.max(3.1, offTop - 2.15);
+    const RBot = Math.max(3.3, offBot - 2.05);
+    const ringOrder = (count, cy, R, startAtTop) => {
       if (count <= 0) return [];
       const angles = [];
       if (count === 1) {
@@ -262,14 +263,14 @@ function mapCastlesFor(n, size, v2, mapId) {
         angles.push(Math.PI / 2);
       }
       return angles.map(a => [
-        Math.max(1, Math.min(size - 2, Math.round(cy + R * dsin(a)))),
-        Math.max(2, Math.min(size - 3, Math.round(c + R * dcos(a)))),
+        Math.max(3, Math.min(size - 3, Math.round(cy + R * dsin(a)))),
+        Math.max(3, Math.min(size - 4, Math.round(c + R * 1.15 * dcos(a)))),
       ]);
     };
-    const topSeats = ringOrder(nTop, cyTop, true);
-    const botSeats = ringOrder(nBot, cyBot, true);
+    const topSeats = ringOrder(nTop, cyTop, RTop, true);
+    const botSeats = ringOrder(nBot, cyBot, RBot, true);
     if (topSeats.length && botSeats.length && topSeats[topSeats.length - 1][0] >= botSeats[0][0] - 2) {
-      topSeats[topSeats.length - 1][0] = Math.max(2, Math.floor(c) - 2);
+      topSeats[topSeats.length - 1][0] = Math.max(3, Math.floor(c) - 2);
       botSeats[0][0] = Math.min(size - 3, Math.ceil(c) + 2);
     }
     return [...topSeats, ...botSeats];
@@ -393,9 +394,9 @@ function mapTreeGeom(n, size, castles, mapId) {
   }
 
   if (id === "figure8") {
-    const off = size * 0.255;
-    const cyTop = cc - off, cyBot = cc + off;
-    const clearR = Math.max(4.6, off + 0.25);
+    const offTop = size * 0.225, offBot = size * 0.245;
+    const cyTop = cc - offTop, cyBot = cc + offBot;
+    const clearR = Math.max(4.6, offBot + 0.55);
     const waistHalfW = 2.25;
     const fig8 = { cx: cc, cyTop, cyBot, r: clearR, waistHalfW, mountain: true };
     const rim = () => half * 2;

@@ -241,14 +241,24 @@ const MAP_ART = new Image();
 let mapArtFestive = festiveMapNow();
 MAP_ART.onload = () => { try { bg = paintBackground(); } catch (e) {} };
 MAP_ART.src = mapArtFestive ? "icons/ui/map_christmas.jpg?v=1" : "icons/ui/map_painted.jpg?v=2";
+const MAP_FIG8_ART = new Image();
+MAP_FIG8_ART.onload = () => { try { if (typeof CURRENT_MAP_ID !== "undefined" && CURRENT_MAP_ID === "figure8") bg = paintBackground(); } catch (e) {} };
+MAP_FIG8_ART.src = "icons/ui/map_figure8.jpg?v=1";
 
 function paintBackground() {
   const res = Math.min(dpr, 2), b = document.createElement("canvas"); b.width = b.height = Math.round(W * res);
   const c = b.getContext("2d"); c.scale(res, res);
   const xmas = festiveMapNow();
   if (xmas !== mapArtFestive) { mapArtFestive = xmas; MAP_ART.src = xmas ? "icons/ui/map_christmas.jpg?v=1" : "icons/ui/map_painted.jpg?v=2"; }
-  const hasArt = MAP_ART.complete && MAP_ART.naturalWidth > 0 && xmas === mapArtFestive;
-  if (hasArt) {
+  const mapId = typeof CURRENT_MAP_ID !== "undefined" ? CURRENT_MAP_ID : "classic";
+  const useFig8Art = mapId === "figure8" && MAP_FIG8_ART.complete && MAP_FIG8_ART.naturalWidth > 0;
+  const hasArt = useFig8Art || (MAP_ART.complete && MAP_ART.naturalWidth > 0 && xmas === mapArtFestive);
+  if (useFig8Art) {
+    c.imageSmoothingEnabled = true;
+    c.drawImage(MAP_FIG8_ART, 0, 0, W, W);
+    c.fillStyle = xmas ? "rgba(32, 56, 86, .10)" : "rgba(28, 36, 20, .06)";
+    c.fillRect(0, 0, W, W);
+  } else if (hasArt) {
     c.imageSmoothingEnabled = true;
     c.drawImage(MAP_ART, 0, 0, W, W);
     c.fillStyle = xmas ? "rgba(32, 56, 86, .08)" : "rgba(38, 62, 24, .18)";
@@ -275,9 +285,8 @@ function paintBackground() {
   }
   c.imageSmoothingEnabled = false;
   const u = ts / 16;
-  const mapId = typeof CURRENT_MAP_ID !== "undefined" ? CURRENT_MAP_ID : "classic";
   const TG = treeGeom(castleTiles.length || 8, N, castleTiles, mapId);
-  if (TG && TG.fig8 && TG.fig8.mountain) {
+  if (TG && TG.fig8 && TG.fig8.mountain && !useFig8Art) {
     // Mountain-tier visual: elevated rocky alpine plateau for the Upper Circle + cliff escarpment + waist stone steps
     const f = TG.fig8, cxPx = f.cx * ts, topYPx = f.cyTop * ts, rPx = (f.r + 0.55) * ts;
     c.save();
@@ -337,7 +346,9 @@ function paintBackground() {
     const shadow = (x, y) => { c.fillStyle = xmas ? "rgba(32,56,88,.24)" : "rgba(0,0,0,.24)"; c.beginPath(); c.ellipse(x, y, ts * .3, ts * .1, 0, 0, 7); c.fill(); };
     gateBannerRadius = TG.rho - .68;
     const tree = (x, y, sp) => { shadow(x, y); queueTree(mapScenery, x, y, sp); };
-    if (TG.forestCarve || TG.fig8 || TG.rectRim) {
+    if (TG.fig8 && useFig8Art) {
+      // Painted Figure-8 mountain art already provides the valley pines, cliffs, sky, and stone stairs
+    } else if (TG.forestCarve || TG.fig8 || TG.rectRim) {
       // Fill everything outside the carved forest clearings/trails, Figure-8, or rectangular canyon with lush forest trees
       for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) {
         const tx = q + .5, ty = r + .5;
@@ -383,7 +394,9 @@ function paintBackground() {
         for (let i = 0; i < 2; i++) { const x = (q + .3 + hash(r, q, 72 + i) * .4) * ts, y = (r + .75 + hash(r, q, 74 + i) * .2) * ts;
           tree(x, y, hash(r, q, 76 + i) > .45 ? pineSprite(Math.floor(hash(r, q, 78) * 3)) : oakSprite(Math.round(x + y) % 2)); } }
     }
-    for (const cl of TG.clumps) tree(cl.x * ts, (cl.y + .45) * ts, (cl.k % 3 === 1) ? pineSprite(cl.k % 3) : oakSprite(cl.i % 2));
+    if (!useFig8Art) {
+      for (const cl of TG.clumps) tree(cl.x * ts, (cl.y + .45) * ts, (cl.k % 3 === 1) ? pineSprite(cl.k % 3) : oakSprite(cl.i % 2));
+    }
   }
   mapScenery.sort((a, b) => a[0] - b[0]);
   return b;
