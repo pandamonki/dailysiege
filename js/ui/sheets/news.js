@@ -166,7 +166,7 @@ const RELEASES = [
 const NEWS_SEEN = "ds.news.seen"; // the id of the newest large release this device has shown
 const latestMajorRelease = () => RELEASES.find(r => r.size !== "small") || null;
 function markNewsSeen() { try { const r = latestMajorRelease(); if (r) localStorage.setItem(NEWS_SEEN, r.id); } catch (e) {} }
-function newsDue() { try { const r = latestMajorRelease(); if (!r || !S || S.lobbyPrep || localStorage.getItem(NEWS_SEEN) === r.id) return false; if (r.id === "1.41" && typeof santaNow === "function" && !santaNow()) return false; return true; } catch (e) { return false; } }
+function newsDue() { try { const r = latestMajorRelease(); if (!r || !S || S.lobbyPrep || localStorage.getItem(NEWS_SEEN) === r.id) return false; if (r.id === "1.41" && typeof santaNow === "function" && !santaNow()) return false; if (r.id === "1.54" && typeof enabledClasses === "function" && enabledClasses().length <= CORE_CLASSES.length) return false; return true; } catch (e) { return false; } }
 function newsSheet() {
   const r = latestMajorRelease() || RELEASES[0];
   return head(null, r.title, r.sub) + `<div class="body"><ul class="newslist">${r.items.map(([t, d]) => `<li><span class="ni" aria-hidden="true"></span><span><b>${esc(t)}</b><br><small>${esc(d)}</small></span></li>`).join("")}</ul>

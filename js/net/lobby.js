@@ -849,7 +849,7 @@ function warPanelSheet() {
     if (!bots.some(b => b.uid === s.claimbot)) return warExpired();
     return warPage("Take a bot seat", `<p>Keep the bot’s location. Start with a fresh army and zero points, at the war’s average hero level and gold earned so far.</p>
       ${nameForm("Both names are shown to players and lock when you join.", false)}
-      ${warSelect("claimcls","Hero",Object.entries(CLASSES).map(([k,v])=>[k,v.name]),s.claimcls || "warrior")}
+      ${warSelect("claimcls","Hero",(typeof enabledClasses === "function" ? enabledClasses() : Object.keys(CLASSES)).map(k=>[k,CLASSES[k].name]),s.claimcls || "warrior")}
       ${warSelect("claimbot","Replace bot",bots.map(p=>[p.uid,nameOf(p.uid)]),s.claimbot)}
       ${warDecision(`<button class="btn wax" data-act="claimbot"${DS_BUSY() ? " disabled" : ""}>Take over bot seat</button>`)}`);
   }

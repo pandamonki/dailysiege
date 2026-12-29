@@ -22,7 +22,8 @@ function pickBotProfile({ gameId, pubsDocs, liveDocs, k, now, cfg, extra }) {
   const ids = new Set(pubsDocs.map(d => d.id));
   const names = new Set(liveDocs.map(d => d.get("nick")));
   const colours = new Set(liveDocs.map(d => (d.get("banner") || {}).c1).filter(Boolean));
-  const heroes = Object.keys(CLASSES);
+  const enabledFn = g().get("enabledClasses");
+  const heroes = typeof enabledFn === "function" ? enabledFn() : Object.keys(CLASSES);
   const used = pubsDocs.filter(d => isBot(d.data())).length;
   const taken = {};
   liveDocs.forEach(d => { const c = d.get("cls"); if (c) taken[c] = (taken[c] || 0) + 1; });

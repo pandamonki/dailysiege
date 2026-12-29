@@ -39,6 +39,15 @@ const CLASSES = {
     ult: { name: "Army of the Damned", desc: "Resurrects an undead army, summons spirits, or transforms into a Plague Zombie." } },
 };
 const CORE_CLASSES = ["warrior", "mage", "archer", "shaman", "rogue"];
+function enabledClasses(dayKey) {
+  const out = CORE_CLASSES.slice();
+  const d = dayKey !== undefined ? dayKey : (typeof currentEventDay === "function" ? currentEventDay() : "");
+  if (typeof anyEventFeatureActive === "function") {
+    if (anyEventFeatureActive("allowPaladin", d)) out.push("paladin");
+    if (anyEventFeatureActive("allowNecromancer", d)) out.push("necromancer");
+  }
+  return out;
+}
 
 const CHAMP = {
   warrior:     { hp: 710, atk: 28, range: 1.1, as: 1.0, spd: 1.7, armor: .25 },

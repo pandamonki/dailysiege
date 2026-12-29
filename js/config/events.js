@@ -10,6 +10,8 @@ const EVENT_FEATURE_DEFS = {
   santaBoss: { label: "Santa on the Hill", desc: "Neutral armoured Santa boss guards the central hill each battle." },
   festiveMap: { label: "Winter Map & Snow", desc: "Snowy battlefield, decorated Christmas trees, and gentle snowfall." },
   festiveHats: { label: "Festive Hero Hats", desc: "Christmas hats on every hero sprite." },
+  allowPaladin: { label: "Paladin Hero Class", desc: "Enable Paladin in hero selection and bot rosters." },
+  allowNecromancer: { label: "Necromancer Hero Class", desc: "Enable Necromancer in hero selection and bot rosters." },
 };
 
 const EVENT_CATALOG = [
@@ -42,6 +44,16 @@ const EVENT_CATALOG = [
     defaultEndDate: "",
     featureKeys: [],
     defaultFeatures: {},
+  },
+  {
+    id: "new_heroes",
+    name: "Paladin & Necromancer",
+    summary: "Enable the Paladin and Necromancer hero classes (off by default until toggled on here). Both heroes stay visible in the Admin Balance Portal for review.",
+    defaultEnabled: false,
+    defaultStartDate: "",
+    defaultEndDate: "",
+    featureKeys: ["allowPaladin", "allowNecromancer"],
+    defaultFeatures: { allowPaladin: true, allowNecromancer: true },
   },
 ];
 

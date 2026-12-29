@@ -15,6 +15,8 @@ const ADM_BAL_CLASSES = [
   ["rogue", "Rogue"],
   ["mage", "Mage"],
   ["archer", "Archer"],
+  ["paladin", "Paladin"],
+  ["necromancer", "Necromancer"],
   ["global", "Levelling"],
 ];
 
