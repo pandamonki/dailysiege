@@ -165,7 +165,7 @@ const TREES = {
       TN("Eruption of Holy Fire", "ultimate", "warrior_ult", "A 6s radiant eruption (radius 3.5) burning enemies every second while healing allies 5% max health a second and granting crowd-control immunity.", [], ["#ffd34d", "sunburst", "nova", 3.5], 95),
     ] },
     { id: "hammerdin", name: "Hammerdin", role: "Blessed hammers", nodes: [
-      TN("Blessed Hammer", "passive", "warrior_a1", "Every 3rd attack spins a golden hammer within 2.2 tiles for {0}% attack as pure holy damage.", [[50, 75, 100, 125]]),
+      TN("Blessed Hammer", "passive", "warrior_a1", "Every 3rd attack spins a golden hammer within 2.2 tiles for {0}% attack as holy magic damage.", [[40, 60, 80, 100]]),
       TN("Hammer Toss", "trigger", "warrior_a1", "Hurls a golden hammer (range 3.5) dealing {0} + attack x.7 damage and stunning for .8s.", [[60, 95, 130, 165]], ["#ffd34d", "sunburst", "burst", 1.3, "t"], 9),
       TN("Vigor", "passive", "warrior_a3", "+{0}% move speed and +{1}% damage to foes struck by your hammers for 3s.", [[8, 15], [10, 18]]),
       TN("Spiral Barrage", "synergy", "warrior_a1", "Hammer Toss bursts for {0} extra orbiting hammer wave(s) on impact.", [[1, 2]]),
@@ -173,11 +173,11 @@ const TREES = {
       TN("Judgment from Above", "ultimate", "warrior_ult", "Calls down a giant golden hammer from the sky (radius 2.6) dealing heavy holy damage, stunning 2s, and leaving a slowing holy crater for 4s.", [], ["#ffd34d", "meteor", "meteor", 2.6, "t"], 100),
     ] },
     { id: "aegis", name: "Aegis", role: "Holy protector", nodes: [
-      TN("Holy Shield", "passive", "warrior_a2", "+{0}% block chance (35% hit reduction) and +{1}% max health.", [[8, 14, 20, 26], [4, 7, 10, 13]]),
+      TN("Holy Shield", "passive", "warrior_a2", "+{0}% block chance (35% hit reduction) and +{1}% max health.", [[6, 11, 16, 21], [4, 7, 10, 13]]),
       TN("Blessing of Protection", "trigger", "warrior_a2", "Shields the lowest-HP ally within 3.5 tiles (or self) for {0} for 5s and cleanses slows/roots.", [[90, 140, 190, 240]], ["#ffe96a", "shield", "shield", 1.2, "t"], 14),
       TN("Retribution Aura", "passive", "warrior_a2", "Enemies attacking shielded allies take {0} holy damage back.", [[18, 30]]),
       TN("Divine Intervention", "synergy", "warrior_a2", "When Blessing of Protection ends, it bursts in radius 2 to heal allies and damage foes for {0}% of its shield.", [[35, 55]]),
-      TN("Martyr's Vow", "passive", "warrior_a2", "Once per life below 20% health, become invulnerable for 2.5s and heal 20% max health."),
+      TN("Martyr's Vow", "passive", "warrior_a2", "Once per battle below 20% health, become invulnerable for 2.5s and heal 15% max health."),
       TN("Divine Sanctuary", "ultimate", "warrior_ult", "A 6s golden dome (radius 3.2): allies take less damage, heal 4% a second, and melee attackers are blinded.", [], ["#ffe082", "shield", "shield", 3.2], 85),
     ] },
   ],
@@ -191,10 +191,10 @@ const TREES = {
       TN("Army of the Damned", "ultimate", "shaman_ult", "Resurrects 6 empowered Skeleton Warriors for 20s, stunning nearby foes 1s and empowering all undead with +30% speed and lifesteal.", [], ["#68e882", "skull", "nova", 2.8], 115),
     ] },
     { id: "soulweaver", name: "Soulweaver", role: "Spirits & curses", nodes: [
-      TN("Soul Bolt", "passive", "mage_a3", "Basic attacks apply Curse of Frailty (+{0}% damage taken for 4s) and heal {1} health.", [[6, 10, 14, 18], [3, 5, 7, 9]]),
+      TN("Soul Bolt", "passive", "mage_a3", "Basic attacks apply Curse of Frailty (+{0}% damage taken for 4s) and heal {1} health.", [[6, 10, 14, 18], [5, 8, 11, 14]]),
       TN("Wailing Banshee", "trigger", "mage_a3", "Sends a ghost wave (range 4) dealing {0} + attack x.5 magic damage and silencing for 1.2s.", [[75, 115, 155, 195]], ["#7fe0b8", "skull", "streak", 1.4, "t"], 12),
       TN("Decrepify", "passive", "mage_a2", "Cursed enemies move and attack {0}% slower.", [[12, 22]]),
-      TN("Spirit Link", "synergy", "shaman_a3", "{0}% of damage dealt by your spirits heals you and nearby allies.", [[15, 25]]),
+      TN("Spirit Link", "synergy", "shaman_a3", "{0}% of damage from your spirits, Wailing Banshee, Soul Siphon, and hits on cursed foes heals you and nearby allies.", [[15, 25]]),
       TN("Soul Siphon", "passive", "mage_a3", "When an enemy hero casts an ability within 4 tiles, blast them with a vengeful wisp."),
       TN("Haunting Legion", "ultimate", "mage_ult", "Summons 5 phasing Vengeful Spirits for 8s that swarm enemy heroes and backliners, draining life and cutting healing by 50%.", [], ["#68e882", "skull", "swirl", 3.5], 100),
     ] },
@@ -204,7 +204,7 @@ const TREES = {
       TN("Undying Flesh", "passive", "warrior_a2", "+{0}% max health and +{1}% armour.", [[10, 18], [5, 10]]),
       TN("Festering Wounds", "synergy", "rogue_a3", "Enemies inside Plague Cloud take +{0}% more damage from Rot and your attacks.", [[15, 25]]),
       TN("Phylactery", "passive", "shaman_a3", "Once per battle upon lethal damage, linger invulnerable for 2s and revive at 25% health."),
-      TN("Abomination Form", "ultimate", "warrior_ult", "Transform for 10s into a hulking Plague Zombie: +60% max health, +40% melee cleave attacks, heavy lifesteal, Rot aura, and a plague blast on expiry.", [], ["#7ad84a", "skull", "pillar", 1.8], 90),
+      TN("Abomination Form", "ultimate", "warrior_ult", "Transform for 7s into a hulking Plague Zombie: +40% max health, +25% damage, melee cleave, 20% lifesteal, Rot aura, and a plague blast on expiry.", [], ["#7ad84a", "skull", "pillar", 1.8], 90),
     ] },
   ],
 };
@@ -333,7 +333,7 @@ const SKILL_FX = {
   siphonR: 4, necSiphonDmg: 55, necSiphonAtk: .6,
   legionCount: 5, legionDur: 10, legionHp: 210, legionAtk: 30, legionHealCut: .5,
   phylDur: 2, phylHeal: .25,
-  abomDur: 10, abomHp: .6, abomDmg: .4, abomLs: .35, abomCleave: .45, abomAuraDps: 24, abomBlast: 90,
+  abomDur: 7, abomHp: .4, abomDmg: .25, abomLs: .2, abomCleave: .45, abomAuraDps: 24, abomBlast: 90,
 };
 
 // ----- learning rules -----
@@ -402,7 +402,7 @@ function skillFxDesc(cls, bi, i) {
     "paladin.0.5": () => `A ${n(F.holyFireDur)}s radiant eruption (radius ${n(F.holyFireR)}) burning enemies for ${n(F.holyFireDmg)} + attack x${n(F.holyFireAtk)} a second while healing allies ${pc(F.holyFireHeal)} max health a second and granting crowd-control immunity.`,
     "paladin.1.4": () => `After casting any skill, your next ${F.zealHits} basic attacks strike ${pc(F.zealAs)} faster.`,
     "paladin.1.5": () => `Calls down a giant golden hammer from the sky (radius ${n(F.judgeR)}) dealing ${n(F.judgeDmg)} + attack x${n(F.judgeAtk)} pure holy damage, stunning ${n(F.judgeStun)}s, and leaving a slowing holy crater (${n(F.judgeCraterDps)} DPS for ${n(F.judgeCraterDur)}s).`,
-    "paladin.2.4": () => `Once per life below ${pc(F.martyrHp)} health, become invulnerable for ${n(F.martyrDur)}s and heal ${pc(F.martyrHeal)} max health.`,
+    "paladin.2.4": () => `Once per battle below ${pc(F.martyrHp)} health, become invulnerable for ${n(F.martyrDur)}s and heal ${pc(F.martyrHeal)} max health.`,
     "paladin.2.5": () => `A ${n(F.sanctDur)}s golden dome (radius ${n(F.sanctR)}): allies take ${pc(F.sanctRed)} less physical damage (and 60% less from ranged), heal ${pc(F.sanctHeal)} max health a second, and melee attackers are blinded (${pc(F.sanctBlind)} miss).`,
     "necromancer.0.4": () => `Every ${n(F.boneArmorCd)}s gain orbiting bone plates absorbing ${pc(F.boneArmorPct)} of your max health for ${n(F.boneArmorDur)}s.`,
     "necromancer.0.5": () => `Resurrects ${F.armyCount} empowered Skeleton Warriors for ${n(F.armyDur)}s, stunning nearby foes ${n(F.armyStun)}s and empowering them with +30% speed and ${pc(F.armyLs)} lifesteal.`,

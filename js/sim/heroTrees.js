@@ -90,7 +90,7 @@ function makeTreeKit(X) {
       if (rk(h, 2, 0)) { const v = V(h, 2, 0, 0) / 100; ents.forEach(u => { if (u.pid === pid && u.kind === "unit" && !siege(u)) u.cad = v; }); }
     });
   }
-  function onRespawn(e) { if (!e.tr) return; e.rolled = false; e.snapUsed = false; e.martyrUsed = false; e.flurry = null; e.br = null; e.sh = []; e.nextTotem = T() + 6; if (e.zombieUntil) { e.zombieUntil = 0; e.zombieBonus = 0; if (e.zombieBaseRange) e.range = e.zombieBaseRange; if (e.zombieBonusHp) { e.maxhp = Math.max(1, e.maxhp - e.zombieBonusHp); e.zombieBonusHp = 0; } } if (e.cls === "rogue" && rk(e, 0, 0)) hide(e, 1e6, true); }
+  function onRespawn(e) { if (!e.tr) return; e.rolled = false; e.snapUsed = false; e.flurry = null; e.br = null; e.sh = []; e.nextTotem = T() + 6; if (e.zombieUntil) { e.zombieUntil = 0; e.zombieBonus = 0; if (e.zombieBaseRange) e.range = e.zombieBaseRange; if (e.zombieBonusHp) { e.maxhp = Math.max(1, e.maxhp - e.zombieBonusHp); e.zombieBonusHp = 0; } } if (e.cls === "rogue" && rk(e, 0, 0)) hide(e, 1e6, true); }
   // ----- casting -----
   function cast(e) {
     const now = T(); if (fxv(e, "silence") || (e.castLock || 0) > now || !e.kc) return;
@@ -355,6 +355,11 @@ function makeTreeKit(X) {
     if (src.cls === "necromancer" && src.zombieUntil > T() && !o.dot && hpLost > 0) {
       heal(src, hpLost * SKILL_FX.abomLs, true, src, "Abomination Form");
     }
+    if (src.cls === "necromancer" && rk(src, 1, 3) && !o.dot && hpLost > 0 && (o.ab === "Wailing Banshee" || o.ab === "Soul Siphon" || fxv(tgt, "curse") > 0)) {
+      const linkPct = V(src, 1, 3, 0) / 100;
+      heal(src, hpLost * linkPct, true, src, "Spirit Link");
+      friendsNear(src.pid, src.x, src.y, 3.5).filter(o => o !== src && o.kind !== "castle" && !siege(o)).forEach(o => heal(o, hpLost * linkPct * .5, true, src, "Spirit Link"));
+    }
     if (src.cls === "necromancer" && rk(src, 2, 0) && isAb && live(tgt) && tgt.kind !== "castle") {
       X.addDot(tgt, src, V(src, 2, 0, 0), 4, "rot");
     }
@@ -515,7 +520,7 @@ function makeTreeKit(X) {
   }
   function standGround(e) {
     if (!live(e) || e.kind !== "champ") return false;
-    if (fxv(e, "undying") || fxv(e, "bladefury")) return true;
+    if (fxv(e, "undying") || fxv(e, "bladefury") || e.zombieUntil > T()) return true;
     if (domes.some(dm => allied(dm.pid, e.pid) && hyp(e.x - dm.x, e.y - dm.y) <= dm.r)) return true;
     if (relics.some(r => !r.dead && allied(r.pid, e.pid) && d(r, e) <= 3)) return true;
     return false;
@@ -901,7 +906,7 @@ function makeTreeKit(X) {
   function spawnHammerWave(e, x, y, dmg) {
     aoe(x, y, 2.2, "#ffd34d", .55);
     ev({ ty: "ultfx", k: "hammer", x, y, r: 2.2, dur: .7 });
-    foes(e, x, y, 2.2).forEach(o => { deal(e, o, dmg, { aoe: 1, big: 1, atype: "pure" }); if (live(o)) setFx(o, "hammered", 3, 1); });
+    foes(e, x, y, 2.2).forEach(o => { deal(e, o, dmg, { aoe: 1, big: 1, atype: "magic" }); if (live(o)) setFx(o, "hammered", 3, 1); });
   }
   FN["paladin.3.0"] = e => { // Holy Light: heal wounded ally (<75% HP) or smite nearby enemy
     const allies = friendsNear(e.pid, e.x, e.y, 2.5).concat([e]).filter(o => live(o) && o.kind !== "castle" && !siege(o) && o.hp / o.maxhp < .75);
@@ -923,11 +928,11 @@ function makeTreeKit(X) {
     const dps = V(e, 0, 1, 0), hps = V(e, 0, 1, 1);
     e.consecUntil = T() + 4;
     if (rk(e, 1, 4)) e.zealLeft = SKILL_FX.zealHits;
-    addZone(e, { x: e.x, y: e.y, r: 2.2, dur: 4, every: 1, c: "#ffe082", k: "consec", fn: () => {
+    addZone(e, { x: e.x, y: e.y, r: 2.2, dur: 4, every: 1, c: "#ffe082", k: "consec", fn: z => {
       let tot = 0;
-      foes(e, e.x, e.y, 2.2).forEach(o => { deal(e, o, dps, { aoe: 1, dot: 1, atype: "magic" }); tot += dps; });
+      foes(e, z.x, z.y, 2.2).forEach(o => { deal(e, o, dps, { aoe: 1, dot: 1, atype: "magic" }); tot += dps; });
       const extra = rk(e, 0, 3) ? tot * V(e, 0, 3, 0) / 100 : 0;
-      friendsNear(e.pid, e.x, e.y, 2.2).concat([e]).forEach(o => { if (live(o) && o.kind !== "castle" && !siege(o)) heal(o, hps + extra * .25, true, e, "Consecration"); });
+      friendsNear(e.pid, z.x, z.y, 2.2).concat(d(e, z) <= 2.2 ? [e] : []).forEach(o => { if (live(o) && o.kind !== "castle" && !siege(o)) heal(o, hps + extra * .25, true, e, "Consecration"); });
     } });
     return { x: e.x, y: e.y };
   };
@@ -944,9 +949,9 @@ function makeTreeKit(X) {
     const fs = fighters(e, e.x, e.y, 3.5); if (!fs.length) return false;
     const t = fs.find(o => o.kind === "champ") || minBy(fs, o => d(o, e));
     const dmg = V(e, 1, 1, 0) + e.atk * .7;
-    shot(e, t, "#ffd34d", 4); deal(e, t, dmg, { aoe: 1, big: 1, atype: "pure" });
+    shot(e, t, "#ffd34d", 4); deal(e, t, dmg, { aoe: 1, big: 1, atype: "magic" });
     if (live(t)) { cc(t, "stun", .8); setFx(t, "hammered", 3, 1); }
-    if (rk(e, 1, 3)) { const n = Math.round(V(e, 1, 3, 0)); for (let k = 0; k < n; k++) spawnHammerWave(e, t.x, t.y, e.atk * .65); }
+    if (rk(e, 1, 3)) { const n = Math.round(V(e, 1, 3, 0)); for (let k = 0; k < n; k++) spawnHammerWave(e, t.x, t.y, e.atk * .45); }
     if (rk(e, 1, 4)) e.zealLeft = SKILL_FX.zealHits;
     return { x: t.x, y: t.y };
   };
