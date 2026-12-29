@@ -36,7 +36,7 @@ function contractsTab() {
   const cards = !on ? `<p class="muted">Contracts begin with the battle of ${esc(CONTRACTS_FROM)}.</p>` : !offers.length ? `<p class="muted">No contracts for you today.</p>` : offers.map(key => {
     const k = contractParse(key), pay = contractPay(key, tw), took = S.contract === key;
     return `<button class="cxcard${took ? " on" : ""} t${k.c.tier}" data-act="cxpick" data-v="${took ? "" : esc(key)}" ${lk ? "disabled" : ""} aria-pressed="${took}">${artImg(ART.cx[k.id], "cxart")}<span class="cx-tx"><span class="cxh"><small class="cxtier t${k.c.tier}">${TIER_NAME[k.c.tier]}</small><b>${esc(k.c.name)}</b></span><span>${esc(contractText(key, cxName))}</span></span>
-      <span class="cxpay">${pay.pts ? `<span class="cxrew">+${pay.pts} pts</span>` : ""}<span class="cxrew g">+${pay.gold}g</span></span><span class="cxtick">${took ? "✓" : ""}</span></button>`; }).join("");
+      <span class="cxpay">${pay.pts ? `<span class="cxrew">+${pay.pts} pt${pay.pts === 1 ? "" : "s"}</span>` : ""}<span class="cxrew g">+${pay.gold}g</span></span><span class="cxtick">${took ? "✓" : ""}</span></button>`; }).join("");
   return `<div class="sec tight twcard">${twistStripHTML()}</div>
     <div class="sec tight"><h3>Daily contracts ${S.contract ? `<span class="cnt ok">taken</span>` : `<span class="cnt">pick one</span>`}</h3>${cards}</div>`;
 }
@@ -73,7 +73,7 @@ function personalReport(R) {
   if (toCastle < 250 && res.castles === 0) tips.push(`You barely touched enemy castles, and each castle razed pays 125g in spoils to strengthen your army. Try a weaker target, or bring siege.`);
   if (st && !st.onHill && tips.length < 3) tips.push(`Holding the battleground pays gold and hero experience, and it is the King of the Hill contract.`);
   const c = R.contracts && R.contracts[me], ck = c && contractParse(c.key);
-  const cline = c && ck ? `<div class="cxres ${c.ok ? "ok" : "no"}"><span>${ck.c.icon}</span><div><b>${c.ok ? "Contract complete" : "Contract missed"}: ${esc(ck.c.name)}</b><small>${esc(contractText(c.key, N))}</small></div><em>${c.ok ? (R.rehearsal ? `would pay +${c.pts} pts · +${c.gold}g` : `+${c.pts} pts · +${c.gold}g`) : "no bonus"}</em></div>` : "";
+  const cline = c && ck ? `<div class="cxres ${c.ok ? "ok" : "no"}"><span>${ck.c.icon}</span><div><b>${c.ok ? "Contract complete" : "Contract missed"}: ${esc(ck.c.name)}</b><small>${esc(contractText(c.key, N))}</small></div><em>${c.ok ? (R.rehearsal ? `would pay +${c.pts} pt${c.pts === 1 ? "" : "s"} · +${c.gold}g` : `+${c.pts} pt${c.pts === 1 ? "" : "s"} · +${c.gold}g`) : "no bonus"}</em></div>` : "";
   const tw = R.twist ? twistInfo(R.twist) : null;
   return `<div class="sec preport"><h3>Your battle</h3>${cline}${tw ? `<p class="muted">${tw.icon} ${esc(tw.name)}: ${esc(tw.note)}</p>` : ""}
     ${bars ? `<h4>Where your damage came from</h4>${bars}` : ""}

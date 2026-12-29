@@ -126,7 +126,7 @@ function castleSheet() {
       ${udet(esc(it.name), own ? itemCost(ik) : null, `<p>${itemKindTag(it)} ${esc(itemDesc(ik))}</p>`)}
       ${S.items.includes(ik) && ik === "antimagic" && !shellV2Now() ? `<div class="sec tight"><h3>Shell timing</h3><div class="reach"><span class="stepper"><button class="btn small" data-act="shellat" data-v="-1" ${dis((S.shellAt || 2) <= 1 || S.locked)}>−</button><b>${S.shellAt || 2}s</b><button class="btn small" data-act="shellat" data-v="1" ${dis((S.shellAt || 2) >= 10 || S.locked)}>+</button></span><span class="muted">after you meet an enemy hero</span></div></div>` : ""}
       ${abar(own ? itemReturn(ik) : castleOffer("ibuy", "Buy", `data-v="${ik}" ${dis(lk || fullI || avail() < buyCost(ik))}`,
-        `${lk ? "Held by a rival" : fullI ? "Slots full" : esc(it.name)} · <b>${buyCost(ik)}g</b>`))}</div>`;
+        `${lk ? "Held by a rival" : fullI ? "Slots full" : esc(it.name)} · <b>${buyCost(ik)}g</b><small class="shop-offer-desc">${esc(itemDesc(ik))}</small>`))}</div>`;
   }
   if (tab === "banner") {
     const b = S.banner || defaultBanner(), ok = canBanner();

@@ -77,7 +77,7 @@ function bettingTabHTML() {
     return `<button type="button" class="tv-row${on ? " on" : ""}${backed ? " backed" : ""}${blocked ? " blocked" : ""}" data-act="bpick" data-k="${mkt}" data-v="${esc(r.id)}" ${blocked ? "disabled" : ""}>
       <span class="tv-rk">${r.rank ? "#" + r.rank : "—"}</span>
       <img class="bmini" alt="" src="${bannerURL(r.banner, r.color, 40, 52)}">
-      <span class="tv-who"><b>${esc(r.name)}${r.me && r.name !== "You" ? " (You)" : ""}</b><small>${blocked ? "Can't bet on yourself" : backed ? `Backed · ${curBet.gold}g` : r.rank ? `${r.pts} pts` : "Day 1 · even odds"}</small></span>
+      <span class="tv-who"><b>${esc(r.name)}${r.me && r.name !== "You" ? " (You)" : ""}</b><small>${blocked ? "Can't bet on yourself" : backed ? `Backed · ${curBet.gold}g` : r.rank ? `${r.pts} pts` : curDayNo() === 1 ? "Day 1 · even odds" : "Even odds · no points yet"}</small></span>
       <span class="tv-odds${hot ? " hot" : ""}">${betOddsLabel(od)}</span>
     </button>`;
   }).join("");

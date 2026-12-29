@@ -8,26 +8,26 @@ const HELP = {
   game: ["Playing with friends", "Join a group by code or invitation link, then finish registration to get a seat. Other players see both names. Heroes stay secret until registration closes. Open War profile to edit your registration. You can still edit your banner on your first day and save taunts all week, even after sealing orders."],
   host: ["Host controls", "Set the battle time, seats, auto-advance (and optional minimum wait between auto-advance battles) during registration. Save changes, then use Review start to check the roster and schedule. Starting closes registration immediately. During play, tap Edit beside Schedule to adjust the battle time."],
   admin: ["Site administration", "Inspect the host, group ID and war number before acting. Announcements reach all groups. Review the delivery time and channels before publishing. A push cannot be recalled."],
-  recruit: ["Recruit", "Soldiers stay with you all war and start each battle at full health. Higher castle tiers unlock stronger types. Field and reserve share 6 places. Extra recruits fill the first unlocked wave with room. Open Deploy to buy another wave."],
+  recruit: ["Recruit", "Soldiers stay with you all war and start each battle at full health. Higher castle tiers unlock stronger types. Field holds 6 places and Reserve holds 6 separate bench slots. Extra recruits fill the first unlocked wave with room, or go into Reserve."],
   garrison: ["Upgrades", [
     ["Unit upgrades", "Unlock Tier 1 and Tier 2 tactical perks for each unit type. Every upgrade applies to all soldiers of that type on the field and in reinforcement waves (including free wave Footmen)."],
     ["Selling", "Sell individual soldiers from the Deploy tab or the map unit strip (with confirmation). Your unit-type upgrades are kept."],
   ]],
   deployment: ["Deploy", [
-    ["Field and reserve", "You have 6 places in total. Reserve soldiers sit out. Tap a soldier, then a destination, or hold and drag. Swipe to scroll. Tap another soldier to review a swap."],
+    ["Field and reserve", "Field holds 6 places and Reserve holds 6 separate bench slots. Reserve soldiers sit out without using field places. Tap a soldier, then a destination, or hold and drag. Swipe to scroll. Tap another soldier to review a swap."],
     ["Captain", "Promote one non-engine, non-Dragon field soldier to Captain for +30% health and damage plus one item slot (any shop item except Divine Rapier; all effects apply at 50%). Guard tiles still defend home automatically, and your castle keeps its free guard."],
-    ["Waves", "Unlock waves here for 60, 100 and 150 gold. Each takes 3 recruits and sends a free Footman even when empty. Waves defend home first, then join the Front."],
+    ["Waves", "Waves unlock free with Castle tiers (Castle opens Wave 1, Fortress opens Wave 2, Citadel opens Wave 3). Each takes 3 recruits and sends a free Footman even when empty. Waves defend home first, then join the Front."],
     ["Send when", "Open a wave to choose an event, an earlier timer or Fallback only. Fallbacks are 1:30, 3:00 and 4:30. Any wave can leave first. Reset timing keeps your Rush setting."],
     ["Rush", "Below 75%, 50% and 25% castle health, the next eligible wave can leave early. Earlier departures count. Waves always leave at least 20 seconds apart, even at fallback."],
   ]],
   keep: ["Castle", [
     ["Castle tiers", "Upgrade to Fortress (320g) and Citadel (520g) for more health, income, free reinforcement waves, and stronger units, gear and towers. Fire Towers deal 4× damage to siege engines."],
-    ["Waves", "Follow the link to Army → Deploy to review and buy the next wave. Each adds 3 soldier places and a free Footman."],
+    ["Waves", "Follow the link to Army → Deploy to manage your reinforcement waves. Waves unlock free with Castle tiers; each adds 3 soldier places and a free Footman."],
   ]],
   traps: ["Defences", [
     ["Placement", "Towers and walls are fixed as soon as you place them. You can move a ground trap for free while planning. Select it, choose Move and tap a glowing tile."],
     ["Traps (max 4)", "Each trap can fire once per battle. One unit or your hero can stand on it safely. Place either first. Walls and towers need their own tile."],
-    ["Walls (max 5)", "35g each. Adjacent and diagonal walls connect and seal corners. A lone stone wall looks like a decorative tower. Walls block everyone and rebuild free each day. Leave a way through to your castle. Choose Sell a wall and tap a highlighted wall. Get 35g back the day you build it or 17g later."],
+    ["Walls (max 5)", "50g each. Adjacent and diagonal walls connect and seal corners. A lone stone wall looks like a decorative tower. Walls block everyone and rebuild free each day. Leave a way through to your castle. Choose Sell a wall and tap a highlighted wall. Get 50g back the day you build it or 25g later."],
     ["Towers (max 2)", "Upgrade Archer Tower Lv1 → Lv2 → one of five Lv3 towers. Compare stats before upgrading. Towers stay on their chosen tile during battle."],
     ["Defensive fire", "Your castle and towers only shoot enemies marching against you or targeting your troops, hero or defences. A later pick on their list doesn’t count. Shots and Bomb Tower splash spare passing units and anyone inside another base."],
   ]],
@@ -36,7 +36,7 @@ const HELP = {
   shop: ["Shop", [
     ["Equipment", "Carry up to 6 items. Purchases from this planning phase refund in full. Older items sell for half price."],
     ["Gifts", "Take 200 gold instead if all six slots are full or you already own every item on offer."],
-    ["Damage", "Whetstone adds 7 attack. Gauntlets of Power and Daedalus each add 14. The green number shows their combined bonus before crits. Daedalus replaces the Crystalys crit roll. A Focused Aim crit takes priority over either item."],
+    ["Damage", "Whetstone adds 5 attack, Gauntlets of Power adds 9, and Daedalus adds 30. The green number shows their combined bonus before crits. Daedalus replaces the Crystalys crit roll. A Focused Aim crit takes priority over either item."],
     ["Defence & auras", "Only the strongest flat block applies. Different auras work together, but copies of the same aura do not stack."],
     ["Lifesteal", "Lifesteal uses the health your target loses after armour, block and shields (secondary splash hits do not trigger lifesteal). A Rogue with Vampiric Fang recovers up to 25.8 health for every 100 health taken."],
   ]],
@@ -89,7 +89,7 @@ const HELP = {
   rival: ["Rival castle", "Intel from yesterday's battle. Scout their army and hero from replays to plan your attack or alliance."],
   unit: ["Soldier", "Use Army → Deploy to place, swap or reserve soldiers. Reserve holds up to 6 slots separately from your 6 field slots. Soldiers bought today refund in full. Older soldiers and items sell for 50%."],
   trap: ["Traps and towers", "Towers stay where you build them. Castles and towers only fire at enemies targeting you and never shoot into another base. Traps can move for free while planning and fire once per battle. If a unit stands on a trap, tap the unit, then Trap to move or sell the trap without disturbing the unit."],
-  wall: ["Wall", "Tap a wall to sell it. If sealed, choose Draft new orders first. Tap twice to turn a wooden wall. Walls block everyone and connect diagonally. Leave a way through to your castle. Stone towers mark the ends and never fire or use tower slots. Breaches leave bare ends. Siege engines smash straight through. Walls rebuild free each day. You get 35g back on the turn you build one and 17g later."],
+  wall: ["Wall", "Tap a wall to sell it. If sealed, choose Draft new orders first. Tap twice to turn a wooden wall. Walls block everyone and connect diagonally. Leave a way through to your castle. Stone towers mark the ends and never fire or use tower slots. Breaches leave bare ends. Siege engines smash straight through. Walls rebuild free each day. You get 50g back on the turn you build one and 25g later."],
   wars: ["Your wars", "Select a group and confirm Open group to switch on this device. Other wars keep running. Preview an invitation by code or link before joining, or create a group of your own."],
   camp: ["Tavern", [
     ["Betting", "Bet in 25g steps (up to 200g per market) on Day Winner (pays on 1st place only) or First Knocked Out (closed on Day 7). Bets last one battle. Day 1 pays 2.5×. Map seat order breaks ties on points. Odds scale by rank — top-3 favourites pay 1.4×, 1.5×, and 1.6×, 4th pays 2.0×, and underdogs scale up to 4.0× on Day Winner (capped at 2.5× on First Knocked Out). All wagers are revealed publicly at the start of the battle replay, and winning payouts are paid at the end."],
@@ -114,7 +114,7 @@ const HELP = {
   ]],
   report: ["Battle report", "See standings, kills, damage and end-of-day builds. Tap the time beside your ultimate to watch the cast. Open another lord’s build to see theirs. Daily highlights always include your cast. Watch and Highlights use the original orders. Rapier icons follow pickups and drops as you rewind. In friends wars, saved snapshots preserve the rules used to score each battle. If the game can’t verify a replay, it shows a message and skips playback. Your score stays the same."],
   results: ["Recap", "Tap a hero in the replay to see if their ultimate is unarmed, charging, waiting for combat or used. Tap the cast time on your recap to watch it. Battle gold includes contracts and bets. Tomorrow’s income also counts base pay, castle income, catch-up gold, dowries and successful hires."],
-  deploy: ["Deploy here", "Choose a reserve soldier for this tile. Anyone left in reserve uses a field place and sits out."],
+  deploy: ["Deploy here", "Choose a reserve soldier for this tile. Reserve holds up to 6 bench slots separately from your 6 field places."],
   spells: ["Spell book", "Every ability for every hero class with its recharge time. Useful for comparing classes or scouting rivals."],
 };
 function helpFor(s) {
@@ -128,7 +128,7 @@ function helpFor(s) {
   ]];
   if (t === "champ" && S.cls === "shaman") {
     const [title, body] = HELP.champ;
-    return [title, [...body, ["Totems in battle", "Look for the soft green glow of Grounding Totem. It protects allies within 2.5 tiles for up to 7 seconds. Sparks rise from allies it heals. The tall golden carving is Totem of the Titan. Tap either to see its effects."]]];
+    return [title, [...body, ["Totems in battle", "Look for the soft green glow of Grounding Totem. It protects allies within 2.5 tiles for up to 8.5 seconds. Sparks rise from allies it heals. The tall golden carving is Totem of the Titan. Tap either to see its effects."]]];
   }
   if (t === "castle") { const tab = s.lobby ? "banner" : (s.tab || "recruit"); return HELP[tab] || null; }
   if (t === "orders") { const tab = ["strategy", "tactics", "alliances", "rituals", "contracts"].includes(s.tab) ? s.tab : (s.grp === "alli" ? "alliances" : "strategy"); return HELP[tab === "strategy" && typeof zoneV1Now === "function" && zoneV1Now() ? "strategyZones" : tab]; }
