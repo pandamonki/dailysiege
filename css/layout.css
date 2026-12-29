@@ -445,7 +445,8 @@ body.inreplay .reset-plan-btn { display: none !important; }
 .ps-list { display: flex; gap: 5px; flex: 1; min-width: 0; }
 .ps-pill {
   flex: none;
-  padding: 3px 10px;
+  padding: 5px 10px;
+  min-height: 28px;
   border-radius: 999px;
   border: 1px solid rgba(214, 164, 60, .45);
   background: rgba(214, 164, 60, .16);
@@ -582,6 +583,42 @@ body.inreplay .reset-plan-btn { display: none !important; }
 .ugrid.shopg .pb .coin { width: 13px; height: 13px; }
 .ugrid.shopg .ib .own { right: -4px; top: -2px; }
 .ugrid.shopg .ucard b { font-size: 12px; }
+@media (max-height: 680px) {
+  .nshop .ugrid.shopg .ucard { padding: 4px 2px 3px; }
+  .nshop .ugrid.shopg .ib, .nshop .ugrid.shopg .ib img { width: 42px; height: 42px; }
+  .nshop .ugrid.shopg .ucard b { font-size: 11px; }
+}
+
+/* Portrait-only lock for phones rotated to landscape */
+.rotate-lock { display: none; }
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .rotate-lock {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: radial-gradient(circle at 50% 40%, #2e1d11 0%, #140c06 100%);
+    color: var(--parchment);
+    text-align: center;
+  }
+  .rotate-card {
+    max-width: 340px;
+    padding: 20px 24px;
+    border: 2px solid var(--gold);
+    border-radius: 14px;
+    background: linear-gradient(180deg, rgba(64, 41, 23, .95), rgba(32, 19, 10, .98));
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .65);
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+  }
+  .rotate-ico { color: var(--gold-hi); }
+  .rotate-card h2 { margin: 0; font-family: var(--f-display); font-size: 20px; font-weight: 400; color: var(--gold-hi); }
+  .rotate-card p { margin: 0; font-size: 14px; line-height: 1.35; color: #e6d5b2; }
+}
 
 .ucard { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px 7px; border: 1.5px solid var(--line-strong); border-radius: 10px; background: var(--parchment-card); color: var(--ink); font-family: inherit; cursor: pointer; box-shadow: 0 1px 3px rgba(53, 32, 16, .12), inset 0 1px 0 rgba(255, 255, 255, .55); }
 .ucard:hover { border-color: var(--gold-dark); }

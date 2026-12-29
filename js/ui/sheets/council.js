@@ -692,7 +692,11 @@ function ordersSheet() {
     const boardN = isLive() ? ((LIVE.allianceBoard || []).filter(p => p && p.day === liveClock().planDay).length) : 0;
     const atabs = [["alliances", `Diplomacy${pend ? `<sup class="dot">${pend}</sup>` : ""}`], ["board", `Board${boardN ? `<sup class="dot">${boardN}</sup>` : ""}`], ["overview", "War Alliances"]];
     const abody = atab === "overview" ? alliancesOverviewTab() : atab === "board" ? alliancesBoardTab() : alliancesDiplomacyTab();
-    return head(null, "Alliances", `${avail()} gold free${reserved() ? `, ${reserved()} offered` : ""}`) + `<div class="body">
+    const alliedIds = [...new Set([...(liveDipMode() ? livePactPartners() : []), ...carriedPartners()])];
+    const alliSub = alliedIds.length
+      ? `Allied with ${alliedIds.map(id => esc((RIVALS.find(r => r.id === id) || {}).name || "an ally")).join(", ")}`
+      : "No active alliance";
+    return head(null, "Alliances", alliSub) + `<div class="body">
       <div class="tabs">${atabs.map(([k, l]) => `<button class="${atab === k ? "on" : ""}" data-act="ctab" data-v="${k}">${l}</button>`).join("")}</div>${abody}</div>`;
   }
   const tab = ["strategy", "tactics", "contracts", "rituals"].includes(sheet.tab) ? sheet.tab : "strategy";
@@ -789,7 +793,7 @@ function sealSheet() {
     ${auto ? `<div class="warnbox"><b class="wt">${warning}</b><p class="muted">${seats.roster.length < 2 ? "A battle needs at least two lords." : autoStartNote(LIVE.config)}</p></div>` : ""}
     ${isLive() && S.sealedSnap ? `<div class="warnbox"><b class="wt">Drafting changes</b><p class="muted">Previous sealed orders stay active until you re-seal.</p></div>` : ""}
     <div class="sec tight"><h3>${auto ? "Battle orders" : "Tonight’s orders"} ${!canSeal ? `<span class="cnt">Action needed</span>` : left ? `<span class="cnt">${left} to check</span>` : `<span class="cnt ok">ready</span>`}</h3>
-      <ul class="checks2">${checks.map(([st, t, go]) => `<li class="c-${st}"><i>${st === "ok" ? "✓" : st === "need" ? "!" : st === "warn" ? "!" : "·"}</i><span>${t}</span>${GO_LABEL[go] ? `<button class="btn small" data-act="sealgo" data-v="${go}">${go === "strategy" && st === "info" ? "Strategy" : GO_LABEL[go]}</button>` : ""}</li>`).join("")}</ul></div>
+      <ul class="checks2">${checks.map(([st, t, go]) => `<li class="c-${st}"><i>${st === "ok" ? "✓" : st === "need" ? "!" : st === "warn" ? "!" : "·"}</i><span>${t}</span>${GO_LABEL[go] ? `<button class="btn small ${st === "need" || st === "warn" ? "wax" : "wood"}" data-act="sealgo" data-v="${go}">${go === "strategy" && st === "info" ? "Strategy" : GO_LABEL[go]}</button>` : ""}</li>`).join("")}</ul></div>
     ${abar(`${canSeal ? "" : '<span class="muted">Fix the marked items to seal.</span>'}<button class="btn wax" data-act="seal" ${canSeal ? "" : "disabled"}>Press the seal</button>`)}</div>`;
 }
 // the wax seal: a pixel blob of wax in the lord's colour, stamped with their initials

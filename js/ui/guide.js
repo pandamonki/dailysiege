@@ -35,9 +35,9 @@ const GUIDE = [
   { id: "army", name: "Army", pages: [
     { sel: '#cmdbar [data-act="opencastle"][data-v="keep"]', act: ["opencastle", "keep"], ring: "#sheet .tabs", t: "Base", p: "Upgrade your castle for more health, daily gold, and stronger units. Forge upgrades in Armoury and build walls, traps and towers under Defences. Follow the castle’s wave link to Army → Deploy." },
     { sel: '#cmdbar [data-act="opencastle"][data-v="recruit"]', act: ["opencastle", "recruit"], ring: "#sheet .tabs", t: "Army", p: "Recruit soldiers, unlock Tier 1 and Tier 2 unit-type perks in Upgrades, and manage your field guard and reinforcement waves in Deploy." },
-    { sel: '.topchips [data-act="opencastle"]', act: ["opencastle", "deployment"], ring: "#sheet .dp-field", t: "Placing soldiers", p: "Field and reserve share six places. Reserve soldiers sit out. Tap a soldier and then a destination, or hold and drag. Choose an occupied place to review a swap." },
-    { t: "Who defends home?", p: "Guard tiles defend your castle. Front tiles attack your targets. In Deploy, Assign guard keeps one extra soldier home. Choose Move to Front to preview a return to attack." },
-    { t: "Reinforcement waves", p: "Buy waves in Deploy. Each sends a free Footman, even when empty. Open a wave to set Send when. Rush lets it leave early if your castle is hurt. Any wave can go first. They defend home before joining the Front." },
+    { sel: '.topchips [data-act="opencastle"]', act: ["opencastle", "deployment"], ring: "#sheet .dp-field", t: "Placing soldiers", p: "Field holds 6 places and Reserve holds 6 separate bench slots. Reserve soldiers sit out. Tap a soldier and then a destination, or hold and drag. Choose an occupied place to review a swap." },
+    { t: "Who defends home?", p: "Guard tiles defend your castle. Front tiles attack your targets. In Deploy, you can also promote one field soldier to Captain for +30% stats and an item slot, or move soldiers to the Front." },
+    { t: "Reinforcement waves", p: "Waves unlock free as you upgrade your castle (Castle, Fortress, Citadel). Each sends a free Footman, even when empty. Open a wave in Deploy to set Send when. Rush lets it leave early if your castle is hurt. Any wave can go first. They defend home before joining the Front." },
   ] },
   { id: "hero", name: "Hero", pages: [
     { sel: '#cmdbar [data-act="openhero"]', act: ["openhero", "abilities"], ring: "#sheet .tabs", t: "Your hero", p: "Gains 3–4 levels per battle (1 skill point each). Spend 1 point in your base skill to unlock all three trees; ultimates open at level 12. Skills cast automatically." },
@@ -45,7 +45,7 @@ const GUIDE = [
     { sel: "#campbtn", act: ["opencamp"], ring: "#sheet .fb-tabs", t: "The Tavern", p: "Tap Tavern below Shop to wager gold in 25g steps on the Day Winner or First Knocked Out (revealed publicly before battle and paid out at the end), and hire mercenaries from Day 4." },
   ] },
   { id: "battle", name: "Battle", pages: [
-    { sel: '#cmdbar [data-act="openorders"][data-v="ord"]', act: ["openorders", "ord"], ring: "#sheet .tabs", t: "Orders", p: "Choose a Front plan and confirm your targets in Strategy. Set temper and priorities in Combat. Take a daily challenge in Contracts. Arm your ultimate and weekly blessing in Rituals." },
+    { sel: '#cmdbar [data-act="openorders"][data-v="ord"]', act: ["openorders", "ord"], ring: "#sheet .tabs", t: "Orders", p: "Choose a Front plan and confirm your targets in Strategy. Set temper and priorities in Combat. Take a daily challenge in Contracts. Review your automatic ultimate and pick a weekly blessing in Rituals." },
     { t: "The battleground", p: "Target The Hill in Orders → Strategy to fight for the centre.", shot: "hill", keys: ["Accumulate 30s uncontested to claim +3 pts (+5 on Day 7); heroes on the hill also earn +25% gold and XP"] },
     { t: "Scoring", p: "Most points after seven battles wins the war. Every battle rewards active sieges, hill control, and survival:",
       hl: [
@@ -71,7 +71,7 @@ const GUIDE = [
     { t: "The lone wolf", p: "If only one lord stands outside all alliances, they gain a battle boost.", shot: "wolf",
       keys: ["Every active alliance", "Lords standing alone", "Lone Wolf bonus: +10% damage and health per allied lord (capped at +30%)"] },
     { t: "The Tavern", p: "Open Tavern below Shop to place wagers every day and hire mercenaries from Day 4 onward.", shot: "camp",
-      keys: ["Betting: wager in 25g steps on Day Winner or First Knocked Out", "Public Tavern Book before battle and animated payouts at the end", "Mercenaries: sealed bids from Day 4 (hired bands march out 10 seconds in)"] },
+      keys: ["Betting: wager in 25g steps on Day Winner or First Knocked Out", "Public Tavern Book before battle and animated payouts at the end", "Mercenaries: ascending proxy auctions from Day 4 (set your max bid; hired bands march out 10 seconds in)"] },
   ] },
 ];
 const guidePages = mode => GUIDE.flatMap(c => c.pages.filter(p => !p.mode || p.mode === mode).map(p => Object.assign({ ch: c.id }, p)));
@@ -133,9 +133,9 @@ function guideSheet() {
   const i = Math.max(0, Math.min(list.length - 1, sheet.pg || 0)), { pg, k, n, ch, next } = guidePos(list, i);
   if (k === n - 1) guideMarkRead(ch.id);
   const dots = Array.from({ length: n }, (_, j) => `<i class="${j === k ? "on" : ""}"></i>`).join("");
-  return head(null, "How to play", first ? `Basics · page ${k + 1} of ${n}` : `${ch.name} · page ${k + 1} of ${n}`) + `<div class="body">
+  return head(null, "How to play", first ? `Basics · page ${k + 1} of ${n}` : `${ch.name} · page ${k + 1} of ${n}`) + `<div class="body guide-body">
     ${first ? "" : guideTabsHTML(ch.id, true)}<h3>${esc(pg.t)}</h3><p>${esc(pg.p)}</p>${guideCalloutHTML(pg)}${guideShotHTML(pg)}
     <div class="dots">${dots}</div>
     ${first && !next ? `<p class="muted">Read the full guide in Menu → Help &amp; feedback → How to play.</p>` : ""}
-    <div class="row"><button class="btn" data-act="gpage" data-v="-1" ${i === 0 ? "disabled" : ""}>← Back</button>${next ? `<button class="btn wood" data-act="gpage" data-v="1">${next}</button>` : `<button class="btn wax" data-act="gdone">${first ? "Choose my hero →" : "Got it"}</button>`}${first ? `<button class="btn small" data-act="gdone">Skip</button>` : ""}</div></div>`;
+    <div class="row guide-nav"><button class="btn" data-act="gpage" data-v="-1" ${i === 0 ? "disabled" : ""}>← Back</button>${next ? `<button class="btn wood" data-act="gpage" data-v="1">${next}</button>` : `<button class="btn wax" data-act="gdone">${first ? "Choose my hero →" : "Got it"}</button>`}${first ? `<button class="btn small" data-act="gdone">Skip</button>` : ""}</div></div>`;
 }

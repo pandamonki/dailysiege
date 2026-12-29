@@ -221,7 +221,7 @@ engine the server used, so later balance changes need no date gates.
 - **Graceful casting (28 Nov):** a few skills wait for the moment a player would pick. Area damage spells (Fireball, Chain Lightning,
   Arrow Volley, Caltrop Bomb, Frost Nova, Executioner's Whirlwind, Ground Slam, Piercing Shot) cast only on 2+ enemies or an enemy hero (`worth`),
   or at a castle with no enemies about. Healing Wave waits for an ally below 70% health. Teleport waits until the Mage is overwhelmed: 3+ enemies
-  within 2 tiles, 20% of its health lost in 2 seconds, or below 40% health with an enemy close. There is no "Cast when" choice for skill-tree heroes (removed 26 Nov). Arm the ultimate for one night under **Orders → Rituals**.
+  within 2 tiles, 20% of its health lost in 2 seconds, or below 40% health with an enemy close. There is no "Cast when" choice for skill-tree heroes (removed 26 Nov).
 - A fallen hero respawns at its castle (up to twice a battle, scaling from 8.5s at level 1 up to a maximum of 20s), except in sudden death.
 - A hero can carry up to 6 items. Armoury upgrades last the week. Weapons and armour apply to regular soldiers only — siege engines (Battering Rams, Catapults, Powder Carts), mercenaries, and towers are excluded from Armoury upgrades, aura items, hero army buffs, and Cleric heals. Only the charm applies to the hero.
 - Since 22 Nov (`balV5`), all seven classes use Hero armour and default to Hero damage. Skills that specify a type keep it,

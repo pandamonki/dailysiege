@@ -274,7 +274,8 @@ select option { color: var(--ink); background: #faf0d4; }
   line-height: 1;
 }
 @media (max-width: 380px) {
-  .tabs button { font-size: 13px; padding: 0 3px; gap: 3px; }
+  .tabs button { font-size: 11px; padding: 0 2px; gap: 2px; }
+  .tabs .dot { width: 14px; height: 14px; font-size: 9.5px; }
 }
 .tabs button + button { border-left: 0; }
 .tabs button.on {
@@ -598,7 +599,7 @@ body.inreplay .ud { --udh: var(--replay-udh, 118px); overflow-y: auto; -webkit-o
 body.inreplay .ud-tip { bottom: calc(var(--replay-udh, 118px) + env(safe-area-inset-bottom, 0px) + 8px); }
 .rscrub-row { display: flex; align-items: center; gap: 7px; }
 .rscrub-row input[type=range] { flex: 1 1 0; min-width: 0; height: 16px; margin: 0; accent-color: var(--gold); }
-.rbtn { display: inline-flex; align-items: center; justify-content: center; gap: 3px; height: 28px; padding: 0 9px; border-radius: 7px; border: 1px solid rgba(214, 164, 60, .38); background: linear-gradient(180deg, rgba(64, 41, 23, .92), rgba(32, 19, 10, .96)); color: var(--parchment); font: 600 12.5px/1 var(--f-body); white-space: nowrap; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255, 224, 160, .16), 0 1px 3px rgba(0, 0, 0, .4); -webkit-tap-highlight-color: transparent; }
+.rbtn { display: inline-flex; align-items: center; justify-content: center; gap: 3px; height: 32px; min-width: 32px; padding: 0 9px; border-radius: 7px; border: 1px solid rgba(214, 164, 60, .38); background: linear-gradient(180deg, rgba(64, 41, 23, .92), rgba(32, 19, 10, .96)); color: var(--parchment); font: 600 12.5px/1 var(--f-body); white-space: nowrap; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255, 224, 160, .16), 0 1px 3px rgba(0, 0, 0, .4); -webkit-tap-highlight-color: transparent; }
 .rbtn:hover { border-color: var(--gold-hi); filter: brightness(1.08); }
 .rbtn.on { background: linear-gradient(180deg, rgba(118, 78, 28, .92), rgba(74, 46, 15, .96)); border-color: var(--gold-hi); color: #fff3cf; }
 .rbtn.leave { background: linear-gradient(180deg, rgba(132, 38, 28, .92), rgba(84, 21, 15, .96)); border-color: rgba(224, 118, 92, .65); color: #fde8dc; }
@@ -696,6 +697,7 @@ body.inreplay .ud-tip { bottom: calc(var(--replay-udh, 118px) + env(safe-area-in
 .pd-nm.rival-castle { flex-wrap: wrap; row-gap: 0; line-height: 1.12; }
 .pd-nm.rival-castle b { white-space: normal; overflow-wrap: anywhere; }
 .pd-b {
+  position: relative;
   width: 41px;
   height: 46px;
   border-radius: 8px;
@@ -708,6 +710,10 @@ body.inreplay .ud-tip { bottom: calc(var(--replay-udh, 118px) + env(safe-area-in
   gap: 1px;
   text-align: center !important;
   box-shadow: inset 0 1px 0 rgba(255, 224, 160, .14);
+}
+.pd-b .dot { position: absolute; top: 1px; right: 1px; margin: 0; font-size: 9.5px; min-width: 15px; height: 15px; line-height: 15px; padding: 0 3px; pointer-events: none; }
+@media (max-width: 375px) {
+  .pd-stats { gap: 5px; font-size: 11px; }
 }
 .pd-b:hover:not(:disabled) { border-color: var(--gold) !important; }
 .pd-b span { font-size: 16px; line-height: 20px; color: var(--gold-hi); height: 22px; display: flex; align-items: center; } .pd-b span img.ui { width: 22px; height: 22px; border-radius: 5px; display: block; } .pd-b small { font-size: 10px; white-space: nowrap; color: #d7c39a; line-height: 1; }
@@ -837,6 +843,8 @@ h3 .cnt { font: 700 13px/1 var(--f-body); font-style: normal; color: var(--parch
 .checks2 li.c-ok i { background: var(--verdant); } .checks2 li.c-warn { background: rgba(201,150,47,.16); } .checks2 li.c-warn i { background: #c9862f; }
 .checks2 li.c-need { background: rgba(179,38,30,.12); } .checks2 li.c-need i { background: var(--wax); } .checks2 li.c-info { color: var(--ink-soft); }
 .checks2 .btn.small { padding: 7px 17px; }
+.checks2 li.c-ok .btn, .checks2 li.c-info .btn { border-image-source: url(../icons/ui/wc3/btn_stone.webp); opacity: .92; }
+.shop-offer-desc { display: block; font-size: 11.5px; font-weight: 400; color: var(--ink-soft); line-height: 1.25; margin-top: 2px; }
 .ritcard { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; align-items: center; padding: 7px 9px; margin: 5px 0; border-radius: 12px; border: 1.5px solid var(--line-strong); background: var(--parchment-card); width: 100%; text-align: left; font: inherit; color: var(--ink); box-shadow: 0 1px 3px rgba(53, 32, 16, .08); }
 .ritcard.btnlike { cursor: pointer; } .ritcard.on { border-color: var(--gold); background: rgba(214, 164, 60, .2); box-shadow: 0 0 0 1.5px rgba(214, 164, 60, .35); } .ritcard.off { opacity: .6; } .ritcard:disabled { cursor: default; }
 .ritart { width: 48px; height: 48px; border-radius: 8px; border: 2px solid var(--wood-dark); object-fit: cover; display: block; }
@@ -997,6 +1005,14 @@ details.fg-host[open] > summary { margin-bottom: 8px; }
 .dcap small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #6b4a22; }
 .dcap b { font-size: 15px; color: #3e2714; }
 .dcap.full { background: rgba(180, 120, 20, .18); border-color: #b8862b; } .dcap.full b { color: #8a5a10; }
+@media (max-width: 380px) {
+  .dcap { gap: 3px; padding: 4px; }
+  .dcap img { width: 18px; height: 18px; }
+  .dcap small { font-size: 11.5px; }
+  .dcap b { font-size: 13.5px; }
+}
+.guide-body { display: flex; flex-direction: column; }
+.guide-body .guide-nav { margin-top: auto; padding-top: 12px; }
 /* Phones: bigger invisible touch areas around small controls, so they meet the ~44pt tap size without changing how they look */
 .sheet header .hbtn { position: relative; }
 .sheet header .hbtn::after { content: ''; position: absolute; inset: -10px -2px -10px -10px; }
