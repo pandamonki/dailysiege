@@ -492,6 +492,7 @@ const PATCHES = [
       "Added the Dragon as a Tier 3 flying unit (1200g, 2 unit slots, Heavy armour, splashing Magic flame breath to counter Knights; flies over walls, trees, and ground traps; cannot be Captain) with Drake Scales (T1: +20% HP, +5% armour) and Elder Dragonfire (T2: +20% ATK, 55% splash) upgrades; Bowmen, Snipers, and Archer/Sniper Towers deal +25% anti-air damage to flying units, and secondary splash hits no longer trigger lifesteal.",
       "Secondary side talents (T2b, T3b) now require at least 1 point in the adjacent main skill (T2, T3) before they can be learned.",
       "Added an interactive read-only skill tree browser directly inside the Hero Selection screen so players can inspect every class before locking in.",
+      "Updated Sparkstone so every 3rd basic attack has True Strike (cannot be dodged or missed) alongside its 35 bonus magic damage zap, offering a cheap early answer to dodge.",
     ]], ["Deployment, Economy & Diplomacy", [
       "Reorganised Army → Deploy: Reserve (6 bench slots, no longer counted toward the 6-slot Field cap) at the top, Field next with Captain integrated as slot 1, followed by always-open unlocked Waves.",
       "Increased older unit resale refunds from 25% to 50% (matching older items and walls; same-day purchases still refund 100%).",

@@ -261,7 +261,7 @@ engine the server used, so later balance changes need no date gates.
   Dropping or losing the Rapier restores the item. Selling any equipped item also opens a slot and restores it.
   You can sell the stored item in the shop. Gift swaps replace an equipped item without opening a slot.
 - Anti-Magic Shell leaves ordinary Hero weapon hits intact, including those from Mages and Shamans. Attacks with an explicit
-  damage type use that type throughout the hit. Monkey King Bar's True Strike bypasses passive dodge, Evasion, and blinds,
+  damage type use that type throughout the hit. Monkey King Bar's True Strike (and Sparkstone's every-3rd-attack True Strike) bypasses passive dodge, Evasion, and blinds,
   but does not bypass Duelist Rogue's Blade Fury ultimate dodge.
 
 ### Damage and lifesteal
@@ -306,7 +306,7 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
 ### Other item effects
 
 - **Block** values after the 15% item bonus are 4.6 for Iron Buckler, 6.9 for Ring of Protection, 9.7 for Vanguard,
-  11.5 for Mirror Shield, and 13.8 for Shiva's Guard (ranged heroes receive 70% of flat damage block). These apply to weapon hits only. Monkey King Bar (`mkb`) grants flat attack and **True Strike** (normal attacks cannot be dodged or missed). Combined item + skill dodge is capped at 40% (excluding Blade Fury) and combined damage reduction is capped at 75% (excluding Anti-Magic Shell immunity).
+  11.5 for Mirror Shield, and 13.8 for Shiva's Guard (ranged heroes receive 70% of flat damage block). These apply to weapon hits only. Monkey King Bar (`mkb`) grants flat attack and **True Strike** (normal attacks cannot be dodged or missed). **Sparkstone** (`sparkstone`) gives every 3rd basic attack **True Strike** and zaps the target for 35 bonus magic damage. Combined item + skill dodge is capped at 40% (excluding Blade Fury) and combined damage reduction is capped at 75% (excluding Anti-Magic Shell immunity).
 - **Orbs** work together when a hit leaves the target alive. Further hits refresh Orb of Poison's 3-second duration.
   Its base rate of 8 damage per second gives 0.8 per tick. The minimum raises that to at least 1 damage every 0.1s before shields.
   Orb of Corruption makes the target take 20% more damage for 3s starting after the triggering hit.

@@ -891,6 +891,7 @@ function drawEffects(time) {
       ctx.fillStyle = hexA(e.c, .32 * (1 - p)); ctx.beginPath(); ctx.ellipse(e.x * ts, e.y * ts, r, r * .75, 0, 0, 7); ctx.fill();
       ctx.strokeStyle = hexA(e.c, .9 * (1 - p)); ctx.lineWidth = ts * .05; ctx.stroke();
     } else if (e.ty === "fireorb") { if (age <= (e.dur || .35)) drawFireOrbFx(e, age);
+    } else if (e.ty === "sparkfx") { if (age <= (e.dur || .38)) drawSparkFx(e, age);
     } else if (e.ty === "orbfx") { drawOrbFx(e, age, time);
     } else if (e.ty === "ultfx") { if (age <= e.dur) drawUltFx(ctx, e, age, ts);
     } else if (e.ty === "fuse") { // a powder cart or a betrayal bomb
@@ -967,6 +968,54 @@ function drawEffects(time) {
       ctx.globalAlpha = 1; ctx.textAlign = "start";
     }
   }
+}
+
+// Sparkstone proc: jagged cyan lightning arc + 4-point True Strike star flash + crackling sparks
+function drawSparkFx(e, age) {
+  const dur = e.dur || .38, p = Math.min(1, age / dur), fade = 1 - p;
+  const x0 = e.x0 * ts, y0 = e.y0 * ts, x = e.x * ts, y = e.y * ts;
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  // 1. Jagged electric arc from attacker to target
+  if (p < .68) {
+    const bp = 1 - p / .68, dx = x - x0, dy = y - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+    const pts = [[x0, y0]];
+    for (let i = 1; i <= 3; i++) {
+      const f = i / 4, jag = (i % 2 ? 1 : -1) * ts * (.11 + .04 * Math.sin(e.t * 19 + i * 2.3));
+      pts.push([x0 + dx * f + nx * jag, y0 + dy * f + ny * jag]);
+    }
+    pts.push([x, y]);
+    const trace = () => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke(); };
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.strokeStyle = `rgba(112,200,255,${.85 * bp})`; ctx.lineWidth = Math.max(2, ts * .09 * bp); trace();
+    ctx.strokeStyle = `rgba(240,252,255,${.95 * bp})`; ctx.lineWidth = Math.max(1, ts * .036 * bp); trace();
+  }
+  // 2. Electric 4-point True Strike star burst on impact
+  const pop = Math.sin(Math.min(1, p * 2.4) * Math.PI / 2), r = ts * (.3 + .18 * pop), rIn = r * .24;
+  const star = (rad, inner) => {
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4, rr = i % 2 === 0 ? rad : inner;
+      const sx = x + Math.cos(a) * rr, sy = y + Math.sin(a) * rr;
+      if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+    }
+    ctx.closePath(); ctx.fill();
+  };
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 1.15);
+  g.addColorStop(0, `rgba(220,248,255,${.8 * fade})`);
+  g.addColorStop(.5, `rgba(112,200,255,${.45 * fade})`);
+  g.addColorStop(1, "rgba(112,200,255,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 1.15, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = `rgba(112,200,255,${.9 * fade})`; star(r, rIn);
+  ctx.fillStyle = `rgba(255,255,255,${.95 * fade})`; star(r * .62, rIn * .62);
+  // 3. Expanding shock ring + crackling spark motes
+  ctx.strokeStyle = `rgba(140,220,255,${.8 * fade})`; ctx.lineWidth = Math.max(1.2, ts * .04 * fade);
+  ctx.beginPath(); ctx.ellipse(x, y, ts * (.16 + p * .42), ts * (.12 + p * .31), 0, 0, Math.PI * 2); ctx.stroke();
+  for (let s = 0; s < 6; s++) {
+    const a = s * 1.047 + (e.t * 5.7), d = ts * (.12 + p * .48);
+    ctx.fillStyle = s % 2 ? `rgba(255,255,255,${fade})` : `rgba(112,200,255,${fade})`;
+    ctx.fillRect(x + Math.cos(a) * d - 1.5, y + Math.sin(a) * d * .75 - 1.5, 3, 3);
+  }
+  ctx.restore();
 }
 
 // dedicated compact Fire Orb splash animation (distinct from the giant keep/powder-cart fire pillar)

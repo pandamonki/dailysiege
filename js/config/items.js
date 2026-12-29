@@ -56,7 +56,7 @@ const ITEMS = {
   gloves:       { name: "Quicksilver Gloves", g: "⚡", col: "#8ad4e8", cost: 240,  tier: 1, kind: "passive", desc: "+10% passive attack speed." },
   salve:        { name: "Healing Salve",      g: "✚", col: "#58b85c", cost: 320,  tier: 1, kind: "use", cd: 45, desc: "Below half health: heals 220 health." },
   elixir:       { name: "Elixir of Fury",     g: "☄", col: "#d8503a", cost: 340,  tier: 1, kind: "use", cd: 30, desc: "When you engage a foe: faster attacks for 8s." },
-  sparkstone:   { name: "Sparkstone",         g: "✧", col: "#70c8ff", cost: 360,  tier: 1, kind: "passive", desc: "Every 4th basic attack zaps the target for 35 bonus magic damage." },
+  sparkstone:   { name: "Sparkstone",         g: "✧", col: "#70c8ff", cost: 360,  tier: 1, kind: "passive", desc: "Every 3rd basic attack has True Strike (cannot be dodged or missed) and zaps the target for 35 bonus magic damage." },
   ringprot:     { name: "Ring of Protection", g: "◎", col: "#8aa0b8", cost: 380,  tier: 1, kind: "passive", desc: "Blocks damage from normal hits." },
 
   // ---- Tier 2: Mid-Game & Orbs (500g - 750g) ----
@@ -170,7 +170,7 @@ const ITEM_FX = {
   shivaDmg: 250, shivaR: 3, shivaSlow: .4, shivaSlowDur: 4, shivaMin: 2,
   netR: 4, netRoot: 2.5, elixirDur: 8, salveAt: .5, runeR: 4,
   banner: .20, bannerR: 3, standardR: 3, menderR: 3,
-  sparkDmg: 35, sparkEvery: 4,
+  sparkDmg: 35, sparkEvery: 3,
   maelChance: .25, maelDmg: 90, maelJumps: 3, maelR: 2.6,
   bashChance: .2, bashDmg: 50, bashStun: .8, bashCd: 2.5,
   mirrorAt: .55, mirrorDur: 4, mirrorShield: 220, mirrorReflect: .28,
@@ -212,6 +212,7 @@ const ITEM_DESC_TUNE1 = {
 // What every item does under the current rules, built from the live numbers so edits in Admin show straight away
 function itemLiveDesc(k) {
   const ix = typeof ITEM_X === "number" ? ITEM_X : 1, F = ITEM_FX, r1 = v => +(+v).toFixed(1), r2 = v => +(+v).toFixed(2), pc = v => +(v * 100).toFixed(2) + "%";
+  const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
   const atkTxt = n => `+${scaledItemAttack(ITEM_ATK[n], ix)} attack.`, blockTxt = n => `Blocks ${r1(ITEM_FLAT[n].block * ix)} damage from every normal hit you take (70% effectiveness for ranged heroes). Damage block items do not stack (highest applies).`;
   const D = {
     whetstone: () => `${atkTxt("whetstone")} Stacks with other attack items and boosts attack-based skills.`,
@@ -224,7 +225,7 @@ function itemLiveDesc(k) {
     mkb: () => `${atkTxt("mkb")} True Strike: your normal attacks cannot be dodged or missed.`,
     gloves: () => `+${pc(ITEM_AS.gloves)} passive attack speed.`,
     zeal: () => `+${pc(ITEM_AS.zeal)} passive attack speed.`,
-    sparkstone: () => `Every ${F.sparkEvery}th basic attack zaps the target for ${F.sparkDmg} bonus magic damage.`,
+    sparkstone: () => `Every ${ord(F.sparkEvery)} basic attack has True Strike (cannot be dodged or missed) and zaps the target for ${F.sparkDmg} bonus magic damage.`,
     hauberk: () => `+${Math.round(ITEM_HP.hauberk * ix)} health and +${pc(ITEM_ARMOR.hauberk)} armour.`,
     wardcloak: () => `+${Math.round(ITEM_HP.wardcloak * ix)} health and +${pc(ITEM_MRES.wardcloak)} magic resist.`,
     maelstrom: () => `${pc(F.maelChance)} chance on hit to unleash chain lightning to ${F.maelJumps} enemies within ${F.maelR} tiles for ${F.maelDmg} magic damage.`,
