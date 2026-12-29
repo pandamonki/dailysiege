@@ -498,7 +498,11 @@ function drawReplay(t) {
         if (isFly) {
           ctx.fillStyle = "rgba(0,0,0,.34)"; ctx.beginPath(); ctx.ellipse(cx, by - ts * .02, ts * .38, ts * .14, 0, 0, 7); ctx.fill();
         }
-        top = drawSprite(m.key, color, cx, by - flyLift, (m.kind === "boss" ? 1.25 : isFly ? 1.22 : m.champ ? 1.15 : m.captain ? 1.05 : .95) * (m.champ ? avatarScale(k, time) : 1), m.champ ? Object.assign({}, pose, { aura: color }) : (m.merc || m.captain) ? Object.assign({}, pose, { aura: "#ffd24a" }) : pose);
+        const ab = m.champ && m.key === "c-necromancer" ? abomScale(k, time) : 1;
+        const drawKey = ab > 1 ? "c-zombie" : m.key;
+        const scMul = m.champ ? Math.max(avatarScale(k, time), ab) : 1;
+        const auraCol = ab > 1 ? "#7ad84a" : color;
+        top = drawSprite(drawKey, color, cx, by - flyLift, (m.kind === "boss" ? 1.25 : isFly ? 1.22 : m.champ ? 1.15 : m.captain ? 1.05 : .95) * scMul, m.champ ? Object.assign({}, pose, { aura: auraCol }) : (m.merc || m.captain) ? Object.assign({}, pose, { aura: "#ffd24a" }) : pose);
       }
       if (equipped) drawHeroOrbs(ctx, cx, by, ts, t, equipped, k, false);
       if (fl & 16) { ctx.fillStyle = "rgba(140,200,255,.35)"; ctx.beginPath(); ctx.ellipse(cx, by - ts * .4, ts * .3, ts * .45, 0, 0, 7); ctx.fill(); }
@@ -838,6 +842,16 @@ function avatarScale(k, time) {
     if (fr && fr.d) R.meta.forEach((m, j) => { if (!m.champ || m.key !== "c-warrior" || j * 4 + 1 >= fr.d.length) return; const d = Math.hypot(fr.d[j * 4] - e.x, fr.d[j * 4 + 1] + .2 - e.y); if (d < bd) { bd = d; best = j; } });
     return { k: best, t0: e.t }; }));
   let m = 1; W.forEach(w => { const age = time - w.t0; if (w.k !== k || age < 0 || age > 7) return; m = Math.max(m, 1 + .4 * Math.min(1, age / .25, (7 - age) / .3)); });
+  return m;
+}
+// While Abomination Form is active the Necromancer transforms into a larger hulking Plague Zombie.
+function abomScale(k, time) {
+  const R = replay.res, W = replay.abomWin || (replay.abomWin = (R.events || []).filter(e => e.ty === "spell" && e.sp === "v3_necromancer_b3_t4").map(e => {
+    const fr = replayFrameAt(e.t); let best = -1, bd = 1e9;
+    if (fr && fr.d) R.meta.forEach((m, j) => { if (!m.champ || m.key !== "c-necromancer" || j * 4 + 1 >= fr.d.length) return; const d = Math.hypot(fr.d[j * 4] - e.x, fr.d[j * 4 + 1] + .2 - e.y); if (d < bd) { bd = d; best = j; } });
+    return { k: best, t0: e.t }; }));
+  const dur = (typeof SKILL_FX !== "undefined" && SKILL_FX.abomDur) || 10;
+  let m = 1; W.forEach(w => { const age = time - w.t0; if (w.k !== k || age < 0 || age > dur) return; m = Math.max(m, 1 + .35 * Math.min(1, age / .25, (dur - age) / .3)); });
   return m;
 }
 function drawEffects(time) {
