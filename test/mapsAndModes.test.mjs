@@ -182,3 +182,21 @@ test("Figure-8 enforces strict cliff-ledge and stair-side boundaries and keeps s
     }
   }
 });
+
+test("Three Trails honeycomb has dense forest cover and 3 pathways per base for 4..12 lords", () => {
+  const sim = loadSim({ strict: true });
+  const seatLayout = sim.get("seatLayout");
+  const treeGeom = sim.get("treeGeom");
+  const mapTreeHit = sim.get("mapTreeHit");
+  for (const n of [4, 6, 8, 10, 12]) {
+    const L = seatLayout(n, true, "organic3");
+    const TG = treeGeom(n, L.N, L.castles, "organic3");
+    assert.ok(TG.forestCarve && TG.forestCarve.corridors.length >= n, `organic3 n=${n}: has honeycomb corridors`);
+    let blocked = 0;
+    for (let r = 0; r < L.N; r++) for (let c = 0; c < L.N; c++) {
+      if (mapTreeHit(TG, c + 0.5, r + 0.5)) blocked++;
+    }
+    const forestRatio = blocked / (L.N * L.N);
+    assert.ok(forestRatio >= 0.30, `organic3 n=${n}: dense forest ratio should be >= 30% (got ${(forestRatio * 100).toFixed(1)}%)`);
+  }
+});

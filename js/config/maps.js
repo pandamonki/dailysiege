@@ -22,7 +22,7 @@ const MAP_DEFS = {
     id: "organic3",
     name: "Three Trails",
     short: "3-Path",
-    desc: "Repeatable woodland grove pattern with three open grass approaches to every base and no roads or Hill.",
+    desc: "Dense cluttered forest with a repeatable honeycomb of base clearings, three pathways per base, and three-way glade forks. No roads or Hill.",
     pool: ["classic", "ranked_climb", "teams2", "teams3", "twosides", "richpoor"],
     hasHill: false,
   },
@@ -60,7 +60,7 @@ const mapHasHill = id => mapDef(id).hasHill !== false;
 
 function mapSizeForLayout(n, v2, mapId) {
   const id = normMapId(mapId);
-  if (id === "organic3") return n <= 4 ? 21 : n <= 6 ? 23 : n <= 8 ? 25 : n <= 10 ? 27 : 29;
+  if (id === "organic3") return n <= 4 ? 23 : n <= 6 ? 27 : n <= 8 ? 29 : n <= 10 ? 31 : 33;
   if (id === "ladder") return n <= 3 ? 21 : n <= 5 ? 23 : n <= 7 ? 27 : n <= 9 ? 29 : n <= 10 ? 31 : 33;
   if (id === "twosides") return Math.max(21, mapSizeFor(n) + (v2 ? 8 : 6));
   if (id === "figure8") return n <= 4 ? 25 : n <= 6 ? 27 : n <= 8 ? 27 : n <= 10 ? 31 : 33;
@@ -86,77 +86,118 @@ function mapFocusFor(castle, size, mapId) {
   return [ctr, ctr];
 }
 
-// Build an even, repeatable triangular/hexagonal lattice of castles for Three Trails (organic3):
-// Castles sit on regular staggered rows so rounded forest-grove islands fit evenly between every 3 bases.
-function organic3Castles(n, size) {
-  const c = (size - 1) / 2;
-  // Pre-balanced staggered lattice templates (normalized in [-1..1] around centre) for clean symmetry
-  const span = c - 3.6;
-  const pts = [];
-  if (n <= 4) {
-    for (let i = 0; i < n; i++) {
-      const a = -Math.PI / 2 + 2 * Math.PI * i / n;
-      pts.push([c + span * 0.85 * dsin(a), c + span * 0.85 * dcos(a)]);
-    }
-  } else {
-    // 3 staggered rows (top, middle, bottom) forming an even triangular/hexagonal grid!
-    // e.g. n=8 -> [2, 3, 3] or [3, 2, 3]; n=10 -> [3, 4, 3]; n=12 -> [4, 4, 4]
-    const rowCounts = n === 5 ? [2, 1, 2]
-      : n === 6 ? [2, 2, 2]
-      : n === 7 ? [2, 3, 2]
-      : n === 8 ? [3, 2, 3]
-      : n === 9 ? [3, 3, 3]
-      : n === 10 ? [3, 4, 3]
-      : n === 11 ? [4, 3, 4]
-      : [4, 4, 4];
-    const rowYs = [-0.88, 0, 0.88];
-    rowCounts.forEach((cnt, ri) => {
-      const y = c + rowYs[ri] * span;
-      const xSpan = cnt === 1 ? 0 : cnt === 2 ? span * 0.62 : cnt === 3 ? span * 0.90 : span * 0.94;
-      for (let i = 0; i < cnt; i++) {
-        const frac = cnt <= 1 ? 0 : (i / (cnt - 1)) * 2 - 1;
-        pts.push([y, c + frac * xSpan]);
-      }
-    });
-  }
-  return pts.map(([r, q]) => [
-    Math.max(3, Math.min(size - 4, Math.round(r))),
-    Math.max(3, Math.min(size - 4, Math.round(q))),
-  ]);
-}
-
-// Compute even, repeatable rounded forest-grove islands positioned symmetrically between the lattice castles.
-function organic3Groves(cs, size) {
-  const n = cs.length, groves = [];
-  const c = (size - 1) / 2;
-  const minCastleClear = 3.35; // generous space around every castle for full deploy zones
-  // Candidate grove centres: midpoints of nearby castle triangles + staggered lattice interstitials
+// Build a repeatable hexagonal (honeycomb) Base-and-Glade forest network for Three Trails (organic3):
+// Castles sit on the A-sublattice; 3-way Glade Forks (minor battlegrounds) sit on the B-sublattice at 120 deg intervals.
+// Every base (including edge bases) gets 3 distinct carved grass pathways through dense forest into 3 different glades/segments.
+function organic3Honeycomb(n, size) {
+  const SQ3 = 1.7320508075688772;
+  const cc = size / 2;
+  const D = n <= 4 ? 8.2 : n <= 6 ? 8.6 : n <= 8 ? 8.8 : n <= 10 ? 8.6 : 8.4;
+  const L = D / SQ3;
+  // Generate candidate A-sublattice castle nodes around (0,0) and pick the n most central symmetric nodes
   const cands = [];
-  // 1) Staggered interstitial rows (between top & mid rows, and between mid & bottom rows)
-  const span = c - 3.6;
-  const interYs = [c - span * 0.44, c + span * 0.44];
-  const cols = n <= 6 ? 3 : 4;
-  for (let ri = 0; ri < interYs.length; ri++) {
-    const xSpan = span * 0.92;
-    for (let i = 0; i < cols; i++) {
-      const frac = cols <= 1 ? 0 : (i / (cols - 1)) * 2 - 1;
-      cands.push([c + frac * xSpan + (ri === 0 ? 0.2 : -0.2), interYs[ri]]);
+  for (let q = -3; q <= 3; q++) {
+    for (let p = -3; p <= 3; p++) {
+      const x = (p + q * 0.5) * D;
+      const y = q * (D * SQ3 * 0.5);
+      cands.push({ p, q, x, y, d: hyp(x, y) });
     }
   }
-  // 2) Centre interstitial (when middle row has an even number of castles, e.g. n=6, 8, 10, 12)
-  cands.push([c, c]);
-  // 3) Top and bottom edge groves between outer castles
-  cands.push([c, c - span * 0.96], [c, c + span * 0.96]);
-  // Keep every candidate grove that stays generously clear of all castles and other groves
-  for (const [gx, gy] of cands) {
-    if (gx < 2.2 || gx > size - 2.2 || gy < 2.2 || gy > size - 2.2) continue;
-    const tooNearCastle = cs.some(([r, q]) => hyp(gx - (q + 0.5), gy - (r + 0.5)) < minCastleClear);
-    if (tooNearCastle) continue;
-    const tooNearGrove = groves.some(g => hyp(gx - g.x, gy - g.y) < 3.4);
-    if (tooNearGrove) continue;
-    groves.push({ x: gx, y: gy, r: 1.55 });
+  cands.sort((a, b) => (Math.round(a.d * 1e4) - Math.round(b.d * 1e4)) || (a.y - b.y) || (a.x - b.x));
+  const picked = cands.slice(0, n);
+  // Re-centre bounding box onto map centre (cc, cc)
+  const minX = Math.min(...picked.map(a => a.x)), maxX = Math.max(...picked.map(a => a.x));
+  const minY = Math.min(...picked.map(a => a.y)), maxY = Math.max(...picked.map(a => a.y));
+  const ox = cc - (minX + maxX) / 2, oy = cc - (minY + maxY) / 2;
+  const castles = picked.map(a => [
+    Math.max(3, Math.min(size - 4, Math.round(a.y + oy - 0.5))),
+    Math.max(3, Math.min(size - 4, Math.round(a.x + ox - 0.5))),
+  ]);
+  const basePts = castles.map(([r, q]) => ({ x: q + 0.5, y: r + 0.5 }));
+  // Map each B-sublattice Glade Fork key -> { x, y, bases: Set<idx> }
+  const gladeMap = new Map();
+  const gladeKey = (gx, gy) => `${Math.round(gx * 2)},${Math.round(gy * 2)}`;
+  const rawGladeOffsets = [
+    [D * 0.5, -L * 0.5],
+    [-D * 0.5, -L * 0.5],
+    [0, L],
+  ];
+  picked.forEach((a, i) => {
+    const bx = a.x + ox, by = a.y + oy;
+    rawGladeOffsets.forEach(([dx, dy]) => {
+      const gx = bx + dx, gy = by + dy;
+      const k = gladeKey(gx, gy);
+      let g = gladeMap.get(k);
+      if (!g) { g = { x: gx, y: gy, bases: new Set(), dirs: [] }; gladeMap.set(k, g); }
+      g.bases.add(i);
+    });
+  });
+  // Keep all interior Glade Forks (degree >= 2)
+  const glades = [];
+  const baseLinks = Array.from({ length: n }, () => new Set());
+  const corridors = [];
+  const addLink = (bi, gi) => {
+    if (baseLinks[bi].has(gi)) return;
+    baseLinks[bi].add(gi);
+    const b = basePts[bi], g = glades[gi];
+    corridors.push({ x0: b.x, y0: b.y, x1: g.x, y1: g.y, w: 1.15 });
+  };
+  gladeMap.forEach(g => {
+    if (g.bases.size >= 2) {
+      const gi = glades.length;
+      glades.push({
+        x: Math.max(2.4, Math.min(size - 2.4, g.x)),
+        y: Math.max(2.4, Math.min(size - 2.4, g.y)),
+        r: 1.65,
+        bases: [...g.bases],
+      });
+      g.bases.forEach(bi => addLink(bi, gi));
+    }
+  });
+  // Guarantee EVERY edge base also has 3 distinct pathways leading into 3 different glades/segments!
+  for (let i = 0; i < n; i++) {
+    const b = basePts[i];
+    const usedAngles = () => [...baseLinks[i]].map(gi => datan2(glades[gi].y - b.y, glades[gi].x - b.x));
+    const angClear = (ang, list) => list.every(a => {
+      let da = Math.abs(ang - a);
+      if (da > Math.PI) da = 2 * Math.PI - da;
+      return da >= 0.72;
+    });
+    // First try linking to an existing nearby Glade Fork in an open direction
+    let guard = 0;
+    while (baseLinks[i].size < Math.min(3, n) && guard++ < 6) {
+      const uAngs = usedAngles();
+      const candGlades = glades.map((g, gi) => ({ gi, d: hyp(g.x - b.x, g.y - b.y), ang: datan2(g.y - b.y, g.x - b.x) }))
+        .filter(x => !baseLinks[i].has(x.gi) && x.d <= D * 1.15 && angClear(x.ang, uAngs))
+        .sort((a, b2) => a.d - b2.d);
+      if (candGlades.length) {
+        addLink(i, candGlades[0].gi);
+        continue;
+      }
+      // Otherwise create a perimeter Glade Fork in an unused 120-deg direction and connect it to the nearest other base
+      const freeDir = rawGladeOffsets.map(([dx, dy]) => ({ dx, dy, ang: datan2(dy, dx) }))
+        .find(o => angClear(o.ang, uAngs));
+      if (!freeDir) break;
+      const gx = Math.max(2.3, Math.min(size - 2.3, b.x + freeDir.dx * 0.85));
+      const gy = Math.max(2.3, Math.min(size - 2.3, b.y + freeDir.dy * 0.85));
+      const gi = glades.length;
+      glades.push({ x: gx, y: gy, r: 1.55, bases: [i] });
+      addLink(i, gi);
+      // Link this perimeter glade to the nearest other castle (preferring one that also needs a 3rd path)
+      const others = basePts.map((ob, j) => ({ j, d: hyp(ob.x - gx, ob.y - gy), need: baseLinks[j].size < 3 ? 0 : 1 }))
+        .filter(o => o.j !== i)
+        .sort((a, b2) => (a.need - b2.need) || (a.d - b2.d));
+      if (others.length) addLink(others[0].j, gi);
+    }
   }
-  return groves;
+  const clearings = [
+    ...basePts.map((b, i) => ({ x: b.x, y: b.y, r: 2.65, seed: i })),
+    ...glades.map((g, i) => ({ x: g.x, y: g.y, r: g.r, seed: i + 50 })),
+  ];
+  return { castles, glades, clearings, corridors };
+}
+function organic3Castles(n, size) {
+  return organic3Honeycomb(n, size).castles;
 }
 
 // Generate deterministic castle coordinates for non-classic maps.
@@ -269,19 +310,11 @@ function mapTreeGeom(n, size, castles, mapId) {
   }
 
   if (id === "organic3") {
-    // Repeatable hexagonal/triangular woodland grove islands with open grass lanes and NO cobble roads!
-    const groves = cs ? organic3Groves(cs, size) : [];
-    const clumps = [];
-    // Populate each rounded forest grove with a tight cluster of tree trunks so it looks lush & solid
-    const ringPts = [[0, 0], [0.75, 0], [-0.75, 0], [0.38, 0.68], [-0.38, 0.68], [0.38, -0.68], [-0.38, -0.68]];
-    groves.forEach((g, gi) => {
-      ringPts.forEach(([ox, oy], k) => {
-        clumps.push({ x: g.x + ox, y: g.y + oy, r: 0.42, i: gi, k });
-      });
-    });
-    const rectRim = { xMin: 1.5, xMax: size - 1.5, yMin: 1.5, yMax: size - 1.5, round: 4.2, wave: 0.75 };
+    // Dense cluttered forest carved by a repeatable honeycomb of Base Clearings, 3-way Glade Forks, and grass pathways (no roads, no Hill).
+    const hc = organic3Honeycomb(n, size);
+    const forestCarve = { clearings: hc.clearings, corridors: hc.corridors, pad: 1.0, organic: true };
     const rim = () => half * 2;
-    return { n, cc, half, sec, ref, rim, clumps, rho: half * 0.6, mapId: id, rectRim, roadSegments: [], noRoads: true, hills: [] };
+    return { n, cc, half, sec, ref, rim, clumps: [], rho: half * 0.6, mapId: id, forestCarve, roadSegments: [], noRoads: true, hills: [] };
   }
 
   if (id === "ladder") {

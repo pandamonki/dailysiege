@@ -375,10 +375,26 @@ function paintBackground() {
         }
         if (!outside && (TG.fig8 || Math.min(r, q, N - 1 - r, N - 1 - q) > 0)) continue;
         if (!free(tx * ts, ty * ts)) continue;
-        const count = outside ? 2 : 1;
+        const count = outside ? (TG.forestCarve ? 3 : 2) : 1;
         for (let i = 0; i < count; i++) {
-          const x = (q + .24 + hash(r, q, 72 + i) * .52) * ts, y = (r + .58 + hash(r, q, 74 + i) * .36) * ts;
+          const x = (q + .18 + hash(r, q, 72 + i) * .64) * ts, y = (r + .52 + hash(r, q, 74 + i) * .42) * ts;
           tree(x, y, hash(r, q, 76 + i) > .45 ? pineSprite(Math.floor(hash(r, q, 78 + i) * 3)) : oakSprite(Math.round(x + y) % 2));
+        }
+      }
+      if (TG.forestCarve) {
+        // Scatter non-blocking woodland bushes & mossy rocks along the fringe of glades and pathways for rich forest clutter
+        for (let r = 1; r < N - 1; r++) for (let q = 1; q < N - 1; q++) {
+          const tx = q + .5, ty = r + .5;
+          if (!free(tx * ts, ty * ts)) continue;
+          if (typeof mapTreeHit === "function" && mapTreeHit(TG, tx, ty, 0.05)) continue;
+          // Only accent tiles right next to a solid forest wall
+          const nearForest = typeof mapTreeHit === "function" && (
+            mapTreeHit(TG, tx + 0.9, ty, 0.05) || mapTreeHit(TG, tx - 0.9, ty, 0.05) ||
+            mapTreeHit(TG, tx, ty + 0.9, 0.05) || mapTreeHit(TG, tx, ty - 0.9, 0.05)
+          );
+          if (!nearForest || hash(r, q, 91) < 0.72) continue;
+          const sp = hash(r, q, 93) > 0.35 ? bushSprite(Math.floor(hash(r, q, 95) * 2)) : rockSprite(Math.floor(hash(r, q, 97) * 2));
+          queueTree(mapScenery, (q + 0.25 + hash(r, q, 98) * 0.5) * ts, (r + 0.65 + hash(r, q, 99) * 0.25) * ts, sp);
         }
       }
       if (TG.fig8 && TG.fig8.mountain && !useFig8Art) {
