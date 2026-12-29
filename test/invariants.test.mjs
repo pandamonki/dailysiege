@@ -1282,7 +1282,7 @@ test("Grounding Totem reports its own casts and healing, pulses on real ticks an
     a.cls = "shaman";
     a.tree.b2[0] = a.tree.b2[5] = 1;
     b.front = "hunt"; // Focus the shaman so the footman stays healthy for the pulse check.
-    a.pieces = [champ(8, 10), unit("footman", 9, 10)];
+    a.pieces = [champ(8, 10), unit("footman", 9, 11)];
     b.items = ["heart"];
     b.pieces = [champ(8, 7)];
     const x = fight([a, b], { duel: {} });
@@ -1293,7 +1293,8 @@ test("Grounding Totem reports its own casts and healing, pulses on real ticks an
     const pulses = x.events.filter(e => e.ty === "totemPulse");
     const expired = x.events.filter(e => e.ty === "die" && [first, titan].includes(e.id));
     // Splash from enemy mages breaks the first totem early.
-    b.gear = { weapon: 3, armour: 3 };
+    a.items = ["heart", "wardcloak"];
+    b.gear = { weapon: 3, armour: 3 }; b.unitUp = { mage: 2 }; b.items = ["heart", "fireorb"];
     b.pieces.push(...[9, 7, 10, 6, 11].map(r => unit("mage", r, 7)));
     const y = fight([a, b], { duel: {} }), id = y.meta.findIndex(m => m.gt);
     const broken = y.events.find(e => e.ty === "die" && e.id === id);

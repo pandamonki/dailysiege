@@ -227,7 +227,7 @@ engine the server used, so later balance changes need no date gates.
 - Since 22 Nov (`balV5`), all five classes use Hero armour and default to Hero damage. Skills that specify a type keep it,
   including the Rogue's pure poison. The matchup applies separately from the hero's armour percentage (see below).
 - Base attack is 28 for Warrior, 28 for Shaman, 30 for Rogue, 29 for Mage and 26 for Ranger.
-  The Warrior starts with 700 health and 25% armour and the Rogue with 620 health and 17% armour. See `CHAMP_V3` and its
+  The Warrior starts with 700 health and 25% armour, the Rogue with 580 health and 14% armour, and the Shaman with 600 health and 1.9 range. See `CHAMP_V3` and its
   `CHAMP_V5` overrides in `js/config/trees.js`. Skill values use `TREE_V5` where it overrides `TREE_V2`.
 - **Poison spreads (27 Nov):** the Rogue's Poisoned Blades also spread a stack to the nearest other enemy within 1.5 tiles on every 2nd hit,
   so the Venom Rogue can wear down a crowd and not only one target.

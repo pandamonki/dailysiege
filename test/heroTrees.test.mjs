@@ -148,4 +148,29 @@ test("balance fixes: MKB does not bypass Blade Fury, ranged skills use true rang
   assert.equal(out.disruptUsesNodeCd, true, "Disrupt cooldown must read from node.cd so balance overrides work");
 });
 
+test("endgame scaling & crash fix: Grounding Totem and Spirit Wolves scale with Shaman stats/level, and lethal reflect during ability cast never crashes engage()", () => {
+  const out = sim.run(`(() => {
+    const L = seatLayout(8), m = Math.floor(L.N / 2);
+    const baseFlags = { trapV2: true, sdV2: true, wallV2: true, engV2: true, ordV2: true, skV2: true, waveV2: true, waveV3: true, waveV4: true, balV5: true, itemV5: true, itemV6: true, shellV2: true, survV1: true, siegeV1: true, lvlV2: true, zoneV1: true, tuneV1: true, auraV2: true };
+    const mk = (pid, cls, lvl, cOff, treeObj, items) => ({
+      pid, me: pid === "a", name: pid, color: pid === "a" ? "#2f5fa8" : "#b8322a", cls, level: lvl,
+      castle: L.castles[pid === "a" ? 0 : 4], ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: treeObj, picks: {},
+      triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] },
+      gear: { weapon: 0, armour: 0, charm: 0 }, defences: {}, stance: "aggressive", noRetreat: true,
+      prio: ["Enemy heroes", ...PRIORITIES.filter(p => p !== "Enemy heroes")], rules: [], items,
+      pieces: [{ kind: "champ", r: m, c: m + cOff }], pacts: [], hostile: [], betray: {}, ...baseFlags
+    });
+    const opts = { fast: true, N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 7 };
+    const totTree = { b1: [0,0,0,0,0,0], b2: [4,4,2,2,1,0], b3: [4,4,2,2,1,1], base: 1 };
+    const warTree = { b1: [4,4,2,2,1,1], b2: [0,0,0,0,0,0], b3: [0,0,0,0,0,0], base: 1 };
+    const r25 = runBattle([mk("a", "shaman", 25, -1, totTree, ["heart"]), mk("b", "warrior", 25, 1, warTree, ["mirrorshield", "thornmail", "heart"])], 505, opts);
+    const gt = r25.meta.find(x => x.gt);
+    const wolf = r25.meta.find(x => x.key === "wolf");
+    return { gtMaxhp: gt ? gt.maxhp : 0, wolfMaxhp: wolf ? wolf.maxhp : 0, wolfAtk: wolf ? wolf.atk : 0 };
+  })()`);
+  assert.ok(out.gtMaxhp > 400, `L25 Grounding Totem should scale with Shaman HP (got ${out.gtMaxhp})`);
+  assert.ok(out.wolfMaxhp > 1000 && out.wolfAtk > 80, `L25 Spirit Wolves should scale with Shaman level (got HP ${out.wolfMaxhp}, ATK ${out.wolfAtk})`);
+});
+
+
 

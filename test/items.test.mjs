@@ -149,7 +149,7 @@ test("itemHp/itemAtk/itemSpd and itemDesc reflect ITEM_X (tuneV1) and meta recor
   assert.equal(r.atk, 9, `gauntlets atk ${r.atk}`);
   assert.ok(Math.abs(r.spd - 0.483) < 1e-6, `boots spd ${r.spd}`);
   assert.match(r.desc, /\+207 health/);
-  assert.ok(Math.abs(r.maxhp0 - 747) < 1e-6, `starting shaman+vanguard maxhp0 ${r.maxhp0}`);
+  assert.ok(Math.abs(r.maxhp0 - 807) < 1e-6, `starting shaman+vanguard maxhp0 ${r.maxhp0}`);
   assert.ok(Math.abs(r.fhp - 207) < 1e-6, `fhp ${r.fhp}`);
   assert.ok(Math.abs(r.atk0 - 28) < 1e-6, `atk0 ${r.atk0}`);
 });

@@ -1242,7 +1242,7 @@ for (const name of engines) {
       });
       const tree = emptyTree(); tree.base = 1; tree.b2 = [4, 4, 0, 2, 0, 1];
       const plans = [Object.assign(side("a", "shaman", tree, 7, [8, 9, 10, 11], "knight", 8), { items: ["heart"], gear: { armour: 2 } }),
-        Object.assign(side("b", "mage", emptyTree(), 13, [7, 8, 9, 11, 12, 13], "mage", 12), { gear: { weapon: 2, armour: 2 } })];
+        Object.assign(side("b", "mage", emptyTree(), 13, [7, 8, 9, 11, 12, 13], "mage", 12), { gear: { weapon: 3, armour: 2 }, unitUp: { mage: 2 } })];
       const res = runBattle(plans, 13, { duel: {}, N: 21, heroV3: true, ultV2: true, balV2: true, balV3: true, balV4: true, dayNo: 4 });
       res.names = { a: "You", b: "Rival" }; res.me = "a";
       replay = { res, time: 0, playing: false, speed: 1, done: false, logN: -1, auto: false };

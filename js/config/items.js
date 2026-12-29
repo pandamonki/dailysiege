@@ -96,7 +96,7 @@ const ITEMS = {
   mirrorshield: { name: "Mirror Shield",      g: "◈", col: "#d098ff", cost: 1580, tier: 4, kind: "use", cd: 28, desc: "+155 health and blocks normal hits. Below 55% health: raises a 220-HP reflective barrier for 4s that reflects 28% of damage taken." },
   daedalus:     { name: "Daedalus",           g: "✠", col: "#ff7a3a", cost: 2050, tier: 4, kind: "passive", desc: "+30 attack damage. Your attacks have a 25% chance to crit for 2.2x damage." },
   cuirass:      { name: "Aegis Cuirass",      g: "⛨", col: "#ffd86a", cost: 1520, tier: 4, kind: "aura", desc: "+138 health, +14% armour, and Aura: allies within 3 tiles gain +15% attack speed." },
-  chronorelic:  { name: "Chrono Relic",       g: "⏳", col: "#58e8c0", cost: 1680, tier: 4, kind: "passive", desc: "+138 health and 25% shorter ability and item cooldowns." },
+  chronorelic:  { name: "Chrono Relic",       g: "⏳", col: "#58e8c0", cost: 1680, tier: 4, kind: "passive", desc: "+138 health and 18% shorter ability and item cooldowns." },
   rapier:       { name: "Divine Rapier",      g: "⚔", col: "#ffd34d", cost: 2600, fixed: true, tier: 4, kind: "passive", desc: `+100 weapon damage before crits. Drops on death. Heroes without one seek it within ${RAPIER_SEEK_R} tiles. If all six slots are full, the cheapest item goes into the backpack until a slot opens. Unclaimed swords go to the centre.` },
 };
 // From BAL_V4_FROM the stat items are twice as strong for the hero (ITEM_BOOST in sim/battle.js) and the area-buff items are stronger (AURA_BOOST). These are the texts shown then.
@@ -175,7 +175,7 @@ const ITEM_FX = {
   bashChance: .2, bashDmg: 50, bashStun: .8, bashCd: 2.5,
   mirrorAt: .55, mirrorDur: 4, mirrorShield: 220, mirrorReflect: .28,
   cuirassAs: .15, cuirassR: 3,
-  chronoCdr: .25,
+  chronoCdr: .18,
 };
 // Each attack item grants a whole number before stacking, skill scaling or crits.
 const scaledItemAttack = (attack, scale) => Math.round(attack * scale);

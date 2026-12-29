@@ -202,7 +202,7 @@ const TREE_V5 = {
   warrior: { "Iron Clad": [[5, 10, 15, 20], [3.75, 7.5, 11.25, 15]], "Taunting Shout": [[6.25, 10, 13.75, 17.5]], "Shield Bash": [[45, 90], [4, 6.5]], "Cleave": [[15, 25, 35, 45]], "Executioner's Whirlwind": [[12, 20, 28, 36]], "Bloodthirst": [[3.75, 6.25]], "Blood Rage": [[5, 8.75]], "Marching Cadence": [[12.5, 21.25, 30, 38.75]], "Command Banner": [[8, 18, 26, 34]], "Inspiring Presence": [[15, 28]], "Sapper Coordination": [[20, 40]] },
   archer: { "Eagle Eye": [[.25, .5, .75, 1], [4, 8, 11, 14]], "Headshot": [[65, 110, 155, 200]], "Spike Trap": [[68.75, 112.5, 156.25, 200], [1.875, 2.5, 3.125, 3.75]], "Entangling Wire": [[1.25, 1.875], [37.5, 62.5], [18, 30]] },
   rogue: { "Ambush": [[35, 70, 105, 145], [1, 1.25, 1.5, 1.75]], "Poisoned Blades": [[2.5, 5, 7.5, 10], [11, 22, 33, 44]], "Caltrop Bomb": [[6.25, 11.25, 16.25, 21.25], [35, 42, 49, 55]], "Crippling Poison": [[8, 16]], "Vanish": [[8, 5]], "Smoke Bomb": [[2.25, 4.5]], "Reflexes": [[7, 12, 17, 22]], "En Garde": [[16, 24], [4, 8]], "Flurry": [[4, 8]] },
-  mage: { "Ignite": [[10, 15, 20, 25]], "Fireball": [[75, 130, 185, 245]], "Combustion": [[45, 70]], "Chilling Touch": [[8, 12, 16, 20]], "Frost Nova": [[80, 115, 150, 185], [1.875, 2.5, 3.125, 3.75]], "Arcane Mastery": [[.5, .75, 1, 1.25], [8, 14, 20, 26]], "Disrupt": [[1.25, 2, 2.75, 3.5], [80, 120, 160, 200]], "Mana Shield": [[25, 40]], "Empowered Synergies": [[37.5, 56.25], [18.75, 31.25]] },
+  mage: { "Ignite": [[10, 15, 20, 25]], "Fireball": [[75, 130, 185, 245]], "Combustion": [[30, 50]], "Chilling Touch": [[8, 12, 16, 20]], "Frost Nova": [[80, 115, 150, 185], [1.875, 2.5, 3.125, 3.75]], "Arcane Mastery": [[.5, .75, 1, 1.25], [8, 14, 20, 26]], "Disrupt": [[1.25, 2, 2.75, 3.5], [80, 120, 160, 200]], "Mana Shield": [[25, 40]], "Empowered Synergies": [[37.5, 56.25], [12, 20]] },
   shaman: { "Grounding Totem": [[4, 8, 12, 16], [5, 9, 13, 17]], "War Drum Pulse": [[18.75, 30], [10, 17.5]], "Static Surge": [[6, 11, 16, 21], [30, 45, 60, 75]], "Chain Lightning": [[3, 4, 4, 5], [75, 125, 175, 225]] },
 };
 Object.keys(TREE_V5).forEach(cls => TREES[cls].forEach(tr => tr.nodes.forEach(n => { if (TREE_V5[cls][n.name]) n.w5 = TREE_V5[cls][n.name]; })));
@@ -216,14 +216,14 @@ TREE_ART_CLASSES.forEach(cls => TREES[cls].forEach((tr, bi) => tr.nodes.forEach(
 // base heroes for skill-tree battles (hp, attack, armour, magic resist, range, attack speed, speed)
 const CHAMP_V3 = {
   warrior: { hp: 760, atk: 28, armor: .28, mres: 0,   range: 1.1, as: 1.0, spd: 1.7 },
-  shaman:  { hp: 540, atk: 28, armor: .18, mres: .10, range: 1.6, as: 1.0, spd: 1.6, shot: "#8fd3ff" },
+  shaman:  { hp: 600, atk: 28, armor: .18, mres: .10, range: 1.9, as: 1.0, spd: 1.6, shot: "#8fd3ff" },
   archer:  { hp: 500, atk: 26, armor: .05, mres: 0,   range: 3.0, as: .9,  spd: 1.9, shot: "#f1e6c0" },
   mage:    { hp: 420, atk: 29, armor: 0,   mres: .20, range: 1.8, as: 1.2, spd: 1.6, shot: "#ff8a2a" },
   rogue:   { hp: 480, atk: 30, armor: .08, mres: .05, range: 1.1, as: .8,  spd: 2.0 }, // the quickest hero, a little ahead of the Archer (1.9)
 };
 
 // balance v5 (plans stamped balV5): base stats changed from CHAMP_V3. The warrior was ahead of every other class, the mage and rogue behind.
-const CHAMP_V5 = { warrior: { hp: 700, armor: .25 }, rogue: { hp: 620, armor: .17 } }; // base attacks (25 to 30) are all within 20% of each other in CHAMP_V3
+const CHAMP_V5 = { warrior: { hp: 700, armor: .25 }, rogue: { hp: 580, armor: .14 } }; // base attacks (25 to 30) are all within 20% of each other in CHAMP_V3
 const champBase = (cls, v5) => (v5 && CHAMP_V5[cls] ? { ...CHAMP_V3[cls], ...CHAMP_V5[cls] } : CHAMP_V3[cls]);
 // Avatar of War (Berserker ultimate): pure reckless survival — no free heal on cast, fights back through Bloodthirst kills and 20% active lifesteal.
 const AVATAR_V5 = { dur: 6, heal: 0, splash: .45, ls: .2 };
@@ -246,14 +246,14 @@ const SKILL_FX = {
   wolfStun: 1.5, wolfHp: 630, wolfAtk: 48, wolfDur: 28, wolfHeal: .15,
   // Rogue
   cheapSil: 2, cheapVuln: .2, cheapVulnDur: 3,
-  sdanceDur: 4, sdanceStrikes: 5, sdanceMul: .8, sdanceRepeat: .5, sdanceCap: .65,
+  sdanceDur: 4, sdanceStrikes: 6, sdanceMul: 1, sdanceRepeat: .5, sdanceCap: .65,
   weakenStacks: 5,
-  cloudDur: 7, cloudR: 2, cloudDps: 45, cloudAtk: .3, cloudBlind: .4,
+  cloudDur: 7, cloudR: 2, cloudDps: 65, cloudAtk: .3, cloudBlind: .4,
   rollHp: .3, rollDur: 2, rollR: 1.5,
   bfuryDur: 4, bfuryStrikes: 7, bfuryBase: 25, bfuryAtkMul: 1.4,
   // Mage
   pyroMul: 1.5,
-  meteorR: 3, meteorDmg: 520, meteorAtk: 3, meteorCastle: 600, meteorStun: 1.5, meteorBurnDps: 35, meteorBurnDur: 6,
+  meteorR: 3, meteorDmg: 600, meteorAtk: 3, meteorCastle: 600, meteorStun: 1.5, meteorBurnDps: 20, meteorBurnDur: 6,
   coldSnapHp: .35,
   blizzDur: 8, blizzR: 4, blizzDps: 65, blizzAtk: .5, blizzSlow: .5, blizzAsDown: .3,
   siphonAtk: .95, siphonFreeze: 1.25, siphonAs: .25, siphonDur: 4,
