@@ -345,7 +345,11 @@ function paintBackground() {
         if (TG.forestCarve && typeof mapTreeHit === "function") {
           outside = !!mapTreeHit(TG, tx, ty, 0.05);
         } else if (TG.fig8) {
-          outside = !(Math.hypot(tx - TG.fig8.cx, ty - TG.fig8.cyTop) <= TG.fig8.r || Math.hypot(tx - TG.fig8.cx, ty - TG.fig8.cyBot) <= TG.fig8.r || (Math.abs(tx - TG.fig8.cx) <= TG.fig8.waistHalfW && ty >= TG.fig8.cyTop && ty <= TG.fig8.cyBot));
+          const dTop = Math.hypot(tx - TG.fig8.cx, ty - TG.fig8.cyTop);
+          const dBot = Math.hypot(tx - TG.fig8.cx, ty - TG.fig8.cyBot);
+          const inArena = dTop <= TG.fig8.r || dBot <= TG.fig8.r || (Math.abs(tx - TG.fig8.cx) <= TG.fig8.waistHalfW && ty >= TG.fig8.cyTop && ty <= TG.fig8.cyBot);
+          // Limit Figure-8 trees tightly to a 1.8-tile pine ring hugging the lower valley circle and waist foothills (no boundless tree fields on the upper plateau or far sides)
+          outside = !inArena && ty >= TG.cc - 0.6 && dBot <= TG.fig8.r + 2.2;
         } else if (TG.rectRim) {
           outside = (tx < TG.rectRim.xMin || tx > TG.rectRim.xMax || ty < TG.rectRim.yMin || ty > TG.rectRim.yMax);
         }

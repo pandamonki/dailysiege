@@ -386,16 +386,8 @@ function mapTreeGeom(n, size, castles, mapId) {
       if (east.length >= 2) {
         roadSegments.push([[size - 2.5, east[0][0] + 0.5], [size - 2.5, east[east.length - 1][0] + 0.5]]);
       }
-      // Converging roads from each side into the central Hill (no top/bottom enemy-to-enemy roads!)
-      roadSegments.push([[2.5, cc], [cc, cc], [size - 2.5, cc]]);
-      if (west.length >= 2) {
-        roadSegments.push([[2.5, west[0][0] + 0.5], [cc, cc]]);
-        roadSegments.push([[2.5, west[west.length - 1][0] + 0.5], [cc, cc]]);
-      }
-      if (east.length >= 2) {
-        roadSegments.push([[size - 2.5, east[0][0] + 0.5], [cc, cc]]);
-        roadSegments.push([[size - 2.5, east[east.length - 1][0] + 0.5], [cc, cc]]);
-      }
+      // Clean H-shape: allied vertical flank roads on West & East + one central crossbar through the Hill
+      roadSegments.push([[2.5, cc], [size - 2.5, cc]]);
     }
     return { n, cc, half, sec, ref, rim, clumps, rho: half * 0.6, mapId: id, rectRim, roadSegments, hills: [{ x: cc, y: cc, r: 1.5, name: "The Hill" }] };
   }
