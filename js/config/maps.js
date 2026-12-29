@@ -22,7 +22,7 @@ const MAP_DEFS = {
     id: "organic3",
     name: "Three Trails",
     short: "3-Path",
-    desc: "Dense forest clearings scattered across the map. Every base has three openings leading to three-way junctions. No Hill.",
+    desc: "Repeatable woodland grove pattern with three open grass approaches to every base and no roads or Hill.",
     pool: ["classic", "ranked_climb", "teams2", "teams3", "twosides", "richpoor"],
     hasHill: false,
   },
@@ -62,8 +62,8 @@ function mapSizeForLayout(n, v2, mapId) {
   const id = normMapId(mapId);
   if (id === "organic3") return n <= 4 ? 21 : n <= 6 ? 23 : n <= 8 ? 25 : n <= 10 ? 27 : 29;
   if (id === "ladder") return n <= 3 ? 21 : n <= 5 ? 23 : n <= 7 ? 27 : n <= 9 ? 29 : n <= 10 ? 31 : 33;
-  if (id === "twosides") return Math.max(19, mapSizeFor(n) + (v2 ? 6 : 4));
-  if (id === "figure8") return n <= 4 ? 25 : n <= 6 ? 27 : n <= 8 ? 27 : n <= 10 ? 29 : 31;
+  if (id === "twosides") return Math.max(21, mapSizeFor(n) + (v2 ? 8 : 6));
+  if (id === "figure8") return n <= 4 ? 25 : n <= 6 ? 27 : n <= 8 ? 27 : n <= 10 ? 31 : 33;
   return mapSizeFor(n) + (v2 ? 4 : 0);
 }
 
@@ -86,116 +86,77 @@ function mapFocusFor(castle, size, mapId) {
   return [ctr, ctr];
 }
 
-// Build scattered forest-clearing castle coordinates for Three Trails (organic3):
-// Castles are spread across BOTH the interior and exterior of the forest with generous clearing room.
+// Build an even, repeatable triangular/hexagonal lattice of castles for Three Trails (organic3):
+// Castles sit on regular staggered rows so rounded forest-grove islands fit evenly between every 3 bases.
 function organic3Castles(n, size) {
   const c = (size - 1) / 2;
-  const nIn = n <= 3 ? 0 : n <= 5 ? 1 : n <= 8 ? 2 : n <= 10 ? 3 : 4;
-  const nOut = n - nIn;
-  const out = [];
-  // Outer scattered clearings (pulled 1 tile inward from the forest rim for full deploy room)
-  const rOut = c - 3.0;
-  for (let i = 0; i < nOut; i++) {
-    const a = -Math.PI / 2 + 2 * Math.PI * i / nOut + (nOut % 2 === 0 ? Math.PI / nOut : 0);
-    const jR = (hash(n, i, 503) - 0.5) * 0.9;
-    const jA = (hash(n, i, 509) - 0.5) * 0.14;
-    const rr = rOut + jR;
-    out.push([
-      Math.max(3, Math.min(size - 4, Math.round(c + rr * dsin(a + jA)))),
-      Math.max(3, Math.min(size - 4, Math.round(c + rr * dcos(a + jA)))),
-    ]);
-  }
-  // Interior forest clearings
-  if (nIn === 1) {
-    out.push([Math.round(c), Math.round(c)]);
-  } else if (nIn > 1) {
-    const rIn = Math.max(3.1, c * 0.36);
-    for (let i = 0; i < nIn; i++) {
-      const a = 2 * Math.PI * i / nIn + 0.35;
-      out.push([
-        Math.max(4, Math.min(size - 5, Math.round(c + rIn * dsin(a)))),
-        Math.max(4, Math.min(size - 5, Math.round(c + rIn * dcos(a)))),
-      ]);
+  // Pre-balanced staggered lattice templates (normalized in [-1..1] around centre) for clean symmetry
+  const span = c - 3.6;
+  const pts = [];
+  if (n <= 4) {
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + 2 * Math.PI * i / n;
+      pts.push([c + span * 0.85 * dsin(a), c + span * 0.85 * dcos(a)]);
     }
+  } else {
+    // 3 staggered rows (top, middle, bottom) forming an even triangular/hexagonal grid!
+    // e.g. n=8 -> [2, 3, 3] or [3, 2, 3]; n=10 -> [3, 4, 3]; n=12 -> [4, 4, 4]
+    const rowCounts = n === 5 ? [2, 1, 2]
+      : n === 6 ? [2, 2, 2]
+      : n === 7 ? [2, 3, 2]
+      : n === 8 ? [3, 2, 3]
+      : n === 9 ? [3, 3, 3]
+      : n === 10 ? [3, 4, 3]
+      : n === 11 ? [4, 3, 4]
+      : [4, 4, 4];
+    const rowYs = [-0.88, 0, 0.88];
+    rowCounts.forEach((cnt, ri) => {
+      const y = c + rowYs[ri] * span;
+      const xSpan = cnt === 1 ? 0 : cnt === 2 ? span * 0.62 : cnt === 3 ? span * 0.90 : span * 0.94;
+      for (let i = 0; i < cnt; i++) {
+        const frac = cnt <= 1 ? 0 : (i / (cnt - 1)) * 2 - 1;
+        pts.push([y, c + frac * xSpan]);
+      }
+    });
   }
-  return out;
+  return pts.map(([r, q]) => [
+    Math.max(3, Math.min(size - 4, Math.round(r))),
+    Math.max(3, Math.min(size - 4, Math.round(q))),
+  ]);
 }
 
-// Build a balanced trail network for Three Trails where every base has 3 openings in a triangle
-// leading to 3-way junctions or 3 distinct neighbours.
-function organic3Graph(cs, size) {
-  const n = cs.length;
-  const edges = new Set();
-  const addEdge = (a, b) => {
-    if (a === b) return;
-    const k = a < b ? `${a}-${b}` : `${b}-${a}`;
-    edges.add(k);
-  };
-  const deg = i => {
-    let d = 0;
-    edges.forEach(k => { const [a, b] = k.split("-").map(Number); if (a === i || b === i) d++; });
-    return d;
-  };
-  // Connect each castle to its nearest neighbours in 3 angularly spread sectors (~120 deg apart)
-  for (let i = 0; i < n; i++) {
-    const [ri, ci] = cs[i];
-    const others = [];
-    for (let j = 0; j < n; j++) {
-      if (j === i) continue;
-      const dr = cs[j][0] - ri, dc = cs[j][1] - ci;
-      others.push({ j, d: hyp(dr, dc), ang: datan2(dr, dc) });
-    }
-    others.sort((a, b) => a.d - b.d || a.j - b.j);
-    const chosen = [];
-    // Greedily pick up to 3 neighbours separated by at least ~55 degrees when possible
-    for (const o of others) {
-      if (chosen.length >= 3) break;
-      const tooClose = chosen.some(ch => {
-        let da = Math.abs(o.ang - ch.ang);
-        if (da > Math.PI) da = 2 * Math.PI - da;
-        return da < 0.85;
-      });
-      if (!tooClose) chosen.push(o);
-    }
-    // Fill up to 3 (or n-1) if needed
-    for (const o of others) {
-      if (chosen.length >= Math.min(3, n - 1)) break;
-      if (!chosen.includes(o)) chosen.push(o);
-    }
-    chosen.forEach(o => addEdge(i, o.j));
-  }
-  // Ensure every edge-near base still has at least 3 links (for n >= 4)
-  if (n >= 4) {
-    for (let i = 0; i < n; i++) {
-      if (deg(i) >= 3) continue;
-      const [ri, ci] = cs[i];
-      const cand = [];
-      for (let j = 0; j < n; j++) {
-        if (j === i) continue;
-        const k = i < j ? `${i}-${j}` : `${j}-${i}`;
-        if (!edges.has(k)) cand.push({ j, d: hyp(cs[j][0] - ri, cs[j][1] - ci) });
-      }
-      cand.sort((a, b) => a.d - b.d || a.j - b.j);
-      for (const o of cand) {
-        if (deg(i) >= 3) break;
-        addEdge(i, o.j);
-      }
+// Compute even, repeatable rounded forest-grove islands positioned symmetrically between the lattice castles.
+function organic3Groves(cs, size) {
+  const n = cs.length, groves = [];
+  const c = (size - 1) / 2;
+  const minCastleClear = 3.35; // generous space around every castle for full deploy zones
+  // Candidate grove centres: midpoints of nearby castle triangles + staggered lattice interstitials
+  const cands = [];
+  // 1) Staggered interstitial rows (between top & mid rows, and between mid & bottom rows)
+  const span = c - 3.6;
+  const interYs = [c - span * 0.44, c + span * 0.44];
+  const cols = n <= 6 ? 3 : 4;
+  for (let ri = 0; ri < interYs.length; ri++) {
+    const xSpan = span * 0.92;
+    for (let i = 0; i < cols; i++) {
+      const frac = cols <= 1 ? 0 : (i / (cols - 1)) * 2 - 1;
+      cands.push([c + frac * xSpan + (ri === 0 ? 0.2 : -0.2), interYs[ri]]);
     }
   }
-  // Convert edges into slightly curved organic 2-segment woodland trails
-  const segments = [];
-  const edgeList = [...edges].sort();
-  edgeList.forEach((k, idx) => {
-    const [a, b] = k.split("-").map(Number);
-    const x0 = cs[a][1] + 0.5, y0 = cs[a][0] + 0.5;
-    const x1 = cs[b][1] + 0.5, y1 = cs[b][0] + 0.5;
-    const dx = x1 - x0, dy = y1 - y0, L = hyp(dx, dy) || 1;
-    const bend = ((hash(idx, a * 13 + b, 611) - 0.5) * 1.4);
-    const mx = Math.max(1.6, Math.min(size - 1.6, (x0 + x1) / 2 - (dy / L) * bend));
-    const my = Math.max(1.6, Math.min(size - 1.6, (y0 + y1) / 2 + (dx / L) * bend));
-    segments.push([[x0, y0], [mx, my], [x1, y1]]);
-  });
-  return segments;
+  // 2) Centre interstitial (when middle row has an even number of castles, e.g. n=6, 8, 10, 12)
+  cands.push([c, c]);
+  // 3) Top and bottom edge groves between outer castles
+  cands.push([c, c - span * 0.96], [c, c + span * 0.96]);
+  // Keep every candidate grove that stays generously clear of all castles and other groves
+  for (const [gx, gy] of cands) {
+    if (gx < 2.2 || gx > size - 2.2 || gy < 2.2 || gy > size - 2.2) continue;
+    const tooNearCastle = cs.some(([r, q]) => hyp(gx - (q + 0.5), gy - (r + 0.5)) < minCastleClear);
+    if (tooNearCastle) continue;
+    const tooNearGrove = groves.some(g => hyp(gx - g.x, gy - g.y) < 3.4);
+    if (tooNearGrove) continue;
+    groves.push({ x: gx, y: gy, r: 1.55 });
+  }
+  return groves;
 }
 
 // Generate deterministic castle coordinates for non-classic maps.
@@ -219,11 +180,11 @@ function mapCastlesFor(n, size, v2, mapId) {
     return out;
   }
   if (id === "twosides") {
-    // Side A (first ceil(n/2) seats) on West flank, Side B (rest) on East flank — pulled inward for full deploy zones
+    // Side A (first ceil(n/2) seats) on West flank, Side B (rest) on East flank — generous room behind each castle
     const leftN = Math.ceil(n / 2), rightN = n - leftN;
     const placeCol = (count, baseCol, staggerDir) => {
       const res = [];
-      const pad = count <= 2 ? 5 : 3;
+      const pad = count <= 2 ? 6 : 4;
       const topR = pad, botR = size - 1 - pad;
       for (let i = 0; i < count; i++) {
         const r = count <= 1 ? Math.round(c) : Math.round(topR + (botR - topR) * i / (count - 1));
@@ -232,7 +193,7 @@ function mapCastlesFor(n, size, v2, mapId) {
       }
       return res;
     };
-    return [...placeCol(leftN, 3, 1), ...placeCol(rightN, size - 4, -1)];
+    return [...placeCol(leftN, 4, 1), ...placeCol(rightN, size - 5, -1)];
   }
   if (id === "figure8") {
     // Elliptical Upper Plateau (y=0.255*N) and Lower Valley (y=0.745*N) aligned strictly inside Option 1's cliffs & stairs
@@ -308,18 +269,19 @@ function mapTreeGeom(n, size, castles, mapId) {
   }
 
   if (id === "organic3") {
-    // Dense rounded organic forest everywhere EXCEPT generous castle clearings (r=3.65) and 3-trail woodland corridors!
-    const roadSegments = cs ? organic3Graph(cs, size) : [];
-    const clearings = (cs || []).map(([r, q], i) => ({ x: q + 0.5, y: r + 0.5, r: 3.65, seed: i }));
-    const corridors = [];
-    roadSegments.forEach(pts => {
-      for (let p = 0; p < pts.length - 1; p++) {
-        corridors.push({ x0: pts[p][0], y0: pts[p][1], x1: pts[p + 1][0], y1: pts[p + 1][1], w: 1.55 });
-      }
+    // Repeatable hexagonal/triangular woodland grove islands with open grass lanes and NO cobble roads!
+    const groves = cs ? organic3Groves(cs, size) : [];
+    const clumps = [];
+    // Populate each rounded forest grove with a tight cluster of tree trunks so it looks lush & solid
+    const ringPts = [[0, 0], [0.75, 0], [-0.75, 0], [0.38, 0.68], [-0.38, 0.68], [0.38, -0.68], [-0.38, -0.68]];
+    groves.forEach((g, gi) => {
+      ringPts.forEach(([ox, oy], k) => {
+        clumps.push({ x: g.x + ox, y: g.y + oy, r: 0.42, i: gi, k });
+      });
     });
-    const forestCarve = { clearings, corridors, pad: 1.0, organic: true };
+    const rectRim = { xMin: 1.5, xMax: size - 1.5, yMin: 1.5, yMax: size - 1.5, round: 4.2, wave: 0.75 };
     const rim = () => half * 2;
-    return { n, cc, half, sec, ref, rim, clumps: [], rho: half * 0.6, mapId: id, forestCarve, roadSegments, hills: [] };
+    return { n, cc, half, sec, ref, rim, clumps, rho: half * 0.6, mapId: id, rectRim, roadSegments: [], noRoads: true, hills: [] };
   }
 
   if (id === "ladder") {
@@ -349,18 +311,18 @@ function mapTreeGeom(n, size, castles, mapId) {
   }
 
   if (id === "twosides") {
-    // Rounded, softly scalloped forest perimeter leaving generous deploy room around West & East fortresses
-    const rectRim = { xMin: 1.0, xMax: size - 1.0, yMin: 1.0, yMax: size - 1.0, round: 3.4, wave: 0.55 };
+    // Thick, rounded, naturally undulating woodland perimeter leaving generous deploy room around West & East fortresses
+    const rectRim = { xMin: 1.7, xMax: size - 1.7, yMin: 1.7, yMax: size - 1.7, round: 4.5, wave: 0.85 };
     const rim = () => half * 2;
     const clumps = [];
-    const groveSpan = Math.max(2.8, half * 0.44);
+    const groveSpan = Math.max(2.9, half * 0.44);
     const offsets = [[-0.45, -0.55], [0.45, -0.55], [0, 0], [-0.45, 0.55], [0.45, 0.55]];
     for (const sign of [-1, 1]) {
       const gy = cc + sign * groveSpan;
       offsets.forEach(([ox, oy], k) => {
         clumps.push({ x: cc + ox, y: gy + oy, r: 0.38, i: sign < 0 ? 0 : 1, k });
       });
-      const flankY = cc + sign * (half - 2.6);
+      const flankY = cc + sign * (half - 3.0);
       clumps.push({ x: cc - 2.4, y: flankY, r: 0.36, i: 2, k: sign < 0 ? 0 : 1 });
       clumps.push({ x: cc + 2.4, y: flankY, r: 0.36, i: 3, k: sign < 0 ? 0 : 1 });
     }
@@ -368,10 +330,10 @@ function mapTreeGeom(n, size, castles, mapId) {
     const leftN = Math.ceil(n / 2);
     if (cs && cs.length >= 2) {
       const west = cs.slice(0, leftN), east = cs.slice(leftN);
-      if (west.length >= 2) roadSegments.push([[3.5, west[0][0] + 0.5], [3.5, west[west.length - 1][0] + 0.5]]);
-      if (east.length >= 2) roadSegments.push([[size - 3.5, east[0][0] + 0.5], [size - 3.5, east[east.length - 1][0] + 0.5]]);
+      if (west.length >= 2) roadSegments.push([[4.5, west[0][0] + 0.5], [4.5, west[west.length - 1][0] + 0.5]]);
+      if (east.length >= 2) roadSegments.push([[size - 4.5, east[0][0] + 0.5], [size - 4.5, east[east.length - 1][0] + 0.5]]);
       // Clean H-shape: allied vertical flank roads on West & East + one central crossbar through the Hill
-      roadSegments.push([[3.5, cc], [size - 3.5, cc]]);
+      roadSegments.push([[4.5, cc], [size - 4.5, cc]]);
     }
     return { n, cc, half, sec, ref, rim, clumps, rho: half * 0.6, mapId: id, rectRim, roadSegments, hills: [{ x: cc, y: cc, r: 1.5, name: "The Hill" }] };
   }

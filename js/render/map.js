@@ -195,6 +195,7 @@ function paintRoadSegment(c, x0, y0, x1, y1, winter, halfW = 3.6) {
   }
 }
 function paintRoads(c, winter, TG) {
+  if (TG && TG.noRoads) return;
   if (TG && Array.isArray(TG.roadSegments) && TG.roadSegments.length) {
     for (const pts of TG.roadSegments) {
       for (let i = 0; i < pts.length - 1; i++) {

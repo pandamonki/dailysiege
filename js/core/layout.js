@@ -244,7 +244,9 @@ function applyLayout(size, myCastle, others, v2, { planning = true, mapId = "cla
   castleTiles = allCastles;
   roadTiles = new Set();
   const TG = treeGeom(castleTiles.length || 8, N, castleTiles, mid);
-  if (TG && Array.isArray(TG.roadSegments) && TG.roadSegments.length) {
+  if (TG && TG.noRoads) {
+    // No roads on this map
+  } else if (TG && Array.isArray(TG.roadSegments) && TG.roadSegments.length) {
     TG.roadSegments.forEach(pts => {
       for (let p = 0; p < pts.length - 1; p++) {
         const [x0, y0] = pts[p], [x1, y1] = pts[p + 1];
