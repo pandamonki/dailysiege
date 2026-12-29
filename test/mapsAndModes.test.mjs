@@ -155,3 +155,30 @@ test("fixed team modes (teams2, teams3, twosides, richpoor) lock teams and apply
   const { pairs } = resolveAlliances(plans, { fixedTeams: ts, blocMax: 3, v2: true });
   assert.equal(pairs.length, 12, "two teams of 4 produce 6 + 6 = 12 allied pairs");
 });
+
+test("Figure-8 enforces strict cliff-ledge and stair-side boundaries and keeps stairs out of deploy zones", () => {
+  const sim = loadSim({ strict: true });
+  const seatLayout = sim.get("seatLayout");
+  const treeGeom = sim.get("treeGeom");
+  const mapTreeHit = sim.get("mapTreeHit");
+  const zoneFor = sim.get("zoneFor");
+  const L = seatLayout(8, true, "figure8");
+  const TG = treeGeom(8, L.N, L.castles, "figure8");
+  const f = TG.fig8;
+  // Stairs centre is walkable; left & right sides off the stairs are strictly blocked
+  assert.equal(mapTreeHit(TG, f.cx, (f.stairY0 + f.stairY1) / 2), null, "stairs centre must be walkable");
+  assert.ok(mapTreeHit(TG, f.cx - f.waistHalfW - 1.0, (f.stairY0 + f.stairY1) / 2), "left of stairs must be blocked");
+  assert.ok(mapTreeHit(TG, f.cx + f.waistHalfW + 1.0, (f.stairY0 + f.stairY1) / 2), "right of stairs must be blocked");
+  // Sky corners above upper plateau are strictly blocked
+  assert.ok(mapTreeHit(TG, 2, 2), "upper-left sky/cliff drop must be blocked");
+  assert.ok(mapTreeHit(TG, L.N - 2, 2), "upper-right sky/cliff drop must be blocked");
+  // Every deploy tile for every Figure-8 castle must be strictly inside walkable plateau/valley and never on the stairs
+  for (const c of L.castles) {
+    const z = zoneFor(c, L.N, L.castles, true, "figure8");
+    for (const k of z) {
+      const [r, q] = k.split(",").map(Number);
+      assert.equal(mapTreeHit(TG, q + 0.5, r + 0.5), null, `deploy tile ${k} must be inside walkable plateau/valley`);
+      assert.ok(r < f.stairY0 - 0.5 || r > f.stairY1 - 0.5, `deploy tile ${k} must not lie on the stairs`);
+    }
+  }
+});

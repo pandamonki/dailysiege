@@ -60,9 +60,9 @@ const mapHasHill = id => mapDef(id).hasHill !== false;
 
 function mapSizeForLayout(n, v2, mapId) {
   const id = normMapId(mapId);
-  if (id === "organic3") return n <= 4 ? 19 : n <= 6 ? 21 : n <= 8 ? 23 : n <= 10 ? 25 : 27;
-  if (id === "ladder") return n <= 3 ? 19 : n <= 5 ? 21 : n <= 7 ? 25 : n <= 9 ? 27 : n <= 10 ? 29 : 31;
-  if (id === "twosides") return Math.max(17, mapSizeFor(n) + (v2 ? 4 : 2));
+  if (id === "organic3") return n <= 4 ? 21 : n <= 6 ? 23 : n <= 8 ? 25 : n <= 10 ? 27 : 29;
+  if (id === "ladder") return n <= 3 ? 21 : n <= 5 ? 23 : n <= 7 ? 27 : n <= 9 ? 29 : n <= 10 ? 31 : 33;
+  if (id === "twosides") return Math.max(19, mapSizeFor(n) + (v2 ? 6 : 4));
   if (id === "figure8") return n <= 4 ? 25 : n <= 6 ? 27 : n <= 8 ? 27 : n <= 10 ? 29 : 31;
   return mapSizeFor(n) + (v2 ? 4 : 0);
 }
@@ -81,41 +81,40 @@ function segDist(px, py, x0, y0, x1, y1) {
 function mapFocusFor(castle, size, mapId) {
   const ctr = (size - 1) / 2;
   if (normMapId(mapId) === "figure8" && castle) {
-    const offTop = size * 0.225, offBot = size * 0.245;
-    return [castle[0] < ctr ? ctr - offTop : ctr + offBot, ctr];
+    return [castle[0] < ctr ? size * 0.255 : size * 0.745, ctr];
   }
   return [ctr, ctr];
 }
 
 // Build scattered forest-clearing castle coordinates for Three Trails (organic3):
-// Castles are spread across BOTH the interior and exterior of the forest, with 3-way junctions.
+// Castles are spread across BOTH the interior and exterior of the forest with generous clearing room.
 function organic3Castles(n, size) {
   const c = (size - 1) / 2;
   const nIn = n <= 3 ? 0 : n <= 5 ? 1 : n <= 8 ? 2 : n <= 10 ? 3 : 4;
   const nOut = n - nIn;
   const out = [];
-  // Outer scattered clearings
-  const rOut = c - 2.3;
+  // Outer scattered clearings (pulled 1 tile inward from the forest rim for full deploy room)
+  const rOut = c - 3.0;
   for (let i = 0; i < nOut; i++) {
     const a = -Math.PI / 2 + 2 * Math.PI * i / nOut + (nOut % 2 === 0 ? Math.PI / nOut : 0);
-    const jR = (hash(n, i, 503) - 0.5) * 1.1;
-    const jA = (hash(n, i, 509) - 0.5) * 0.16;
+    const jR = (hash(n, i, 503) - 0.5) * 0.9;
+    const jA = (hash(n, i, 509) - 0.5) * 0.14;
     const rr = rOut + jR;
     out.push([
-      Math.max(2, Math.min(size - 3, Math.round(c + rr * dsin(a + jA)))),
-      Math.max(2, Math.min(size - 3, Math.round(c + rr * dcos(a + jA)))),
+      Math.max(3, Math.min(size - 4, Math.round(c + rr * dsin(a + jA)))),
+      Math.max(3, Math.min(size - 4, Math.round(c + rr * dcos(a + jA)))),
     ]);
   }
   // Interior forest clearings
   if (nIn === 1) {
     out.push([Math.round(c), Math.round(c)]);
   } else if (nIn > 1) {
-    const rIn = Math.max(2.8, c * 0.36);
+    const rIn = Math.max(3.1, c * 0.36);
     for (let i = 0; i < nIn; i++) {
       const a = 2 * Math.PI * i / nIn + 0.35;
       out.push([
-        Math.max(3, Math.min(size - 4, Math.round(c + rIn * dsin(a)))),
-        Math.max(3, Math.min(size - 4, Math.round(c + rIn * dcos(a)))),
+        Math.max(4, Math.min(size - 5, Math.round(c + rIn * dsin(a)))),
+        Math.max(4, Math.min(size - 5, Math.round(c + rIn * dcos(a)))),
       ]);
     }
   }
@@ -205,8 +204,8 @@ function mapCastlesFor(n, size, v2, mapId) {
   const c = (size - 1) / 2;
   if (id === "organic3") return organic3Castles(n, size);
   if (id === "ladder") {
-    // Vertical staggered ladder: Rank 1 at top summit, last place at bottom.
-    const topR = 2, botR = size - 3, span = botR - topR;
+    // Vertical staggered ladder with generous clearance from rounded canyon walls
+    const topR = 3, botR = size - 4, span = botR - topR;
     const dx = n <= 4 ? 3 : 4;
     const out = [];
     for (let i = 0; i < n; i++) {
@@ -215,16 +214,16 @@ function mapCastlesFor(n, size, v2, mapId) {
       let col = Math.round(c);
       if (i > 0 && i < n - 1) col = Math.round(c + (i % 2 === 1 ? -dx : dx));
       else if (n === 2) col = Math.round(c);
-      out.push([r, Math.max(2, Math.min(size - 3, col))]);
+      out.push([r, Math.max(3, Math.min(size - 4, col))]);
     }
     return out;
   }
   if (id === "twosides") {
-    // Side A (first ceil(n/2) seats) on West flank, Side B (rest) on East flank.
+    // Side A (first ceil(n/2) seats) on West flank, Side B (rest) on East flank — pulled inward for full deploy zones
     const leftN = Math.ceil(n / 2), rightN = n - leftN;
     const placeCol = (count, baseCol, staggerDir) => {
       const res = [];
-      const pad = count <= 2 ? 4 : 2;
+      const pad = count <= 2 ? 5 : 3;
       const topR = pad, botR = size - 1 - pad;
       for (let i = 0; i < count; i++) {
         const r = count <= 1 ? Math.round(c) : Math.round(topR + (botR - topR) * i / (count - 1));
@@ -233,18 +232,15 @@ function mapCastlesFor(n, size, v2, mapId) {
       }
       return res;
     };
-    return [...placeCol(leftN, 2, 1), ...placeCol(rightN, size - 3, -1)];
+    return [...placeCol(leftN, 3, 1), ...placeCol(rightN, size - 4, -1)];
   }
   if (id === "figure8") {
-    // Two vertical circles joined at a mountain waist:
-    // Top Circle (Upper Mountain Tier): Rank 1 (King) at 12 o'clock apex on the plateau rim, Rank nTop at 6 o'clock above the stairs.
-    // Bottom Circle (Lower Valley Tier): Rank nTop+1 at 12 o'clock below the stairs, remaining down to bottom.
+    // Elliptical Upper Plateau (y=0.255*N) and Lower Valley (y=0.745*N) aligned strictly inside Option 1's cliffs & stairs
     const nTop = Math.ceil(n / 2), nBot = n - nTop;
-    const offTop = size * 0.225, offBot = size * 0.245;
-    const cyTop = c - offTop, cyBot = c + offBot;
-    const RTop = Math.max(3.1, offTop - 2.15);
-    const RBot = Math.max(3.3, offBot - 2.05);
-    const ringOrder = (count, cy, R, startAtTop) => {
+    const cyTop = size * 0.255 - 0.5, cyBot = size * 0.745 - 0.5;
+    const rxTop = size * 0.23, ryTop = size * 0.115;
+    const rxBot = size * 0.24, ryBot = size * 0.125;
+    const ringOrder = (count, cy, rx, ry, startAtTop) => {
       if (count <= 0) return [];
       const angles = [];
       if (count === 1) {
@@ -263,16 +259,12 @@ function mapCastlesFor(n, size, v2, mapId) {
         angles.push(Math.PI / 2);
       }
       return angles.map(a => [
-        Math.max(3, Math.min(size - 3, Math.round(cy + R * dsin(a)))),
-        Math.max(3, Math.min(size - 4, Math.round(c + R * 1.15 * dcos(a)))),
+        Math.max(3, Math.min(size - 4, Math.round(cy + ry * dsin(a)))),
+        Math.max(4, Math.min(size - 5, Math.round(c + rx * dcos(a)))),
       ]);
     };
-    const topSeats = ringOrder(nTop, cyTop, RTop, true);
-    const botSeats = ringOrder(nBot, cyBot, RBot, true);
-    if (topSeats.length && botSeats.length && topSeats[topSeats.length - 1][0] >= botSeats[0][0] - 2) {
-      topSeats[topSeats.length - 1][0] = Math.max(3, Math.floor(c) - 2);
-      botSeats[0][0] = Math.min(size - 3, Math.ceil(c) + 2);
-    }
+    const topSeats = ringOrder(nTop, cyTop, rxTop, ryTop, true);
+    const botSeats = ringOrder(nBot, cyBot, rxBot, ryBot, true);
     return [...topSeats, ...botSeats];
   }
   return null;
@@ -316,25 +308,25 @@ function mapTreeGeom(n, size, castles, mapId) {
   }
 
   if (id === "organic3") {
-    // Dense forest everywhere EXCEPT circular castle clearings and carved 3-trail woodland corridors!
+    // Dense rounded organic forest everywhere EXCEPT generous castle clearings (r=3.65) and 3-trail woodland corridors!
     const roadSegments = cs ? organic3Graph(cs, size) : [];
-    const clearings = (cs || []).map(([r, q]) => ({ x: q + 0.5, y: r + 0.5, r: 2.95 }));
+    const clearings = (cs || []).map(([r, q], i) => ({ x: q + 0.5, y: r + 0.5, r: 3.65, seed: i }));
     const corridors = [];
     roadSegments.forEach(pts => {
       for (let p = 0; p < pts.length - 1; p++) {
-        corridors.push({ x0: pts[p][0], y0: pts[p][1], x1: pts[p + 1][0], y1: pts[p + 1][1], w: 1.45 });
+        corridors.push({ x0: pts[p][0], y0: pts[p][1], x1: pts[p + 1][0], y1: pts[p + 1][1], w: 1.55 });
       }
     });
-    const forestCarve = { clearings, corridors, pad: 1.0 };
+    const forestCarve = { clearings, corridors, pad: 1.0, organic: true };
     const rim = () => half * 2;
     return { n, cc, half, sec, ref, rim, clumps: [], rho: half * 0.6, mapId: id, forestCarve, roadSegments, hills: [] };
   }
 
   if (id === "ladder") {
-    // Vertical canyon corridor framed by dense forest, with a clean Ladder-shaped road (2 vertical rails + horizontal rungs). No Hill!
+    // Vertical canyon corridor with rounded, organically wavy forest walls & generous castle room. No Hill!
     const dx = n <= 4 ? 3 : 4;
-    const halfW = Math.min(half - 0.8, dx + 3.4);
-    const rectRim = { xMin: cc - halfW, xMax: cc + halfW, yMin: 1.0, yMax: size - 1.0 };
+    const halfW = Math.min(half - 0.8, dx + 4.4);
+    const rectRim = { xMin: cc - halfW, xMax: cc + halfW, yMin: 1.1, yMax: size - 1.1, round: 3.2, wave: 0.65 };
     const rim = () => half * 2;
     const clumps = [];
     const roadSegments = [];
@@ -342,15 +334,12 @@ function mapTreeGeom(n, size, castles, mapId) {
       const topY = cs[0][0] + 0.5, botY = cs[cs.length - 1][0] + 0.5;
       const railL = Math.round((size - 1) / 2) - dx + 0.5;
       const railR = Math.round((size - 1) / 2) + dx + 0.5;
-      // Two straight vertical ladder rails
       const rTop = cs.length >= 3 ? cs[1][0] + 0.5 : topY;
       const rBot = cs.length >= 3 ? cs[cs.length - 2][0] + 0.5 : botY;
       roadSegments.push([[railL, rTop], [railL, rBot]]);
       roadSegments.push([[railR, rTop], [railR, rBot]]);
-      // Top & bottom cap rungs connecting Summit (Rank 1) and Base (Last) to both rails
       roadSegments.push([[railL, rTop], [cs[0][1] + 0.5, topY], [railR, rTop]]);
       roadSegments.push([[railL, rBot], [cs[cs.length - 1][1] + 0.5, botY], [railR, rBot]]);
-      // Horizontal ladder rungs at each interior castle row
       for (let i = 1; i < cs.length - 1; i++) {
         const ry = cs[i][0] + 0.5;
         roadSegments.push([[railL, ry], [railR, ry]]);
@@ -360,52 +349,44 @@ function mapTreeGeom(n, size, castles, mapId) {
   }
 
   if (id === "twosides") {
-    const rectRim = { xMin: 1.0, xMax: size - 1.0, yMin: 1.0, yMax: size - 1.0 };
+    // Rounded, softly scalloped forest perimeter leaving generous deploy room around West & East fortresses
+    const rectRim = { xMin: 1.0, xMax: size - 1.0, yMin: 1.0, yMax: size - 1.0, round: 3.4, wave: 0.55 };
     const rim = () => half * 2;
     const clumps = [];
-    // Two central forest groves above and below the central Hill, plus two outer woodland cover copses for flank variety
-    const groveSpan = Math.max(2.6, half * 0.44);
+    const groveSpan = Math.max(2.8, half * 0.44);
     const offsets = [[-0.45, -0.55], [0.45, -0.55], [0, 0], [-0.45, 0.55], [0.45, 0.55]];
     for (const sign of [-1, 1]) {
       const gy = cc + sign * groveSpan;
       offsets.forEach(([ox, oy], k) => {
         clumps.push({ x: cc + ox, y: gy + oy, r: 0.38, i: sign < 0 ? 0 : 1, k });
       });
-      // Outer woodland flank copses (creates sheltered side passes around the central groves)
-      const flankY = cc + sign * (half - 2.4);
-      clumps.push({ x: cc - 2.2, y: flankY, r: 0.36, i: 2, k: sign < 0 ? 0 : 1 });
-      clumps.push({ x: cc + 2.2, y: flankY, r: 0.36, i: 3, k: sign < 0 ? 0 : 1 });
+      const flankY = cc + sign * (half - 2.6);
+      clumps.push({ x: cc - 2.4, y: flankY, r: 0.36, i: 2, k: sign < 0 ? 0 : 1 });
+      clumps.push({ x: cc + 2.4, y: flankY, r: 0.36, i: 3, k: sign < 0 ? 0 : 1 });
     }
     const roadSegments = [];
     const leftN = Math.ceil(n / 2);
     if (cs && cs.length >= 2) {
       const west = cs.slice(0, leftN), east = cs.slice(leftN);
-      // Allied vertical flank roads linking teammates on each side
-      if (west.length >= 2) {
-        roadSegments.push([[2.5, west[0][0] + 0.5], [2.5, west[west.length - 1][0] + 0.5]]);
-      }
-      if (east.length >= 2) {
-        roadSegments.push([[size - 2.5, east[0][0] + 0.5], [size - 2.5, east[east.length - 1][0] + 0.5]]);
-      }
+      if (west.length >= 2) roadSegments.push([[3.5, west[0][0] + 0.5], [3.5, west[west.length - 1][0] + 0.5]]);
+      if (east.length >= 2) roadSegments.push([[size - 3.5, east[0][0] + 0.5], [size - 3.5, east[east.length - 1][0] + 0.5]]);
       // Clean H-shape: allied vertical flank roads on West & East + one central crossbar through the Hill
-      roadSegments.push([[2.5, cc], [size - 2.5, cc]]);
+      roadSegments.push([[3.5, cc], [size - 3.5, cc]]);
     }
     return { n, cc, half, sec, ref, rim, clumps, rho: half * 0.6, mapId: id, rectRim, roadSegments, hills: [{ x: cc, y: cc, r: 1.5, name: "The Hill" }] };
   }
 
   if (id === "figure8") {
-    const offTop = size * 0.225, offBot = size * 0.245;
-    const cyTop = cc - offTop, cyBot = cc + offBot;
-    const clearR = Math.max(4.6, offBot + 0.55);
-    const waistHalfW = 2.25;
-    const fig8 = { cx: cc, cyTop, cyBot, r: clearR, waistHalfW, mountain: true };
+    // Strict cliff-edge & stone-staircase boundaries matching Option 1 Golden Hour Alpine Peak:
+    // Upper Plateau ellipse, narrow Stone Staircase corridor (units cannot step off sides or ledges), and Lower Valley ellipse.
+    const cyTop = size * 0.255, cyBot = size * 0.745;
+    const rxTop = size * 0.325, ryTop = size * 0.175;
+    const rxBot = size * 0.355, ryBot = size * 0.195;
+    const stairHalfW = Math.max(1.85, size * 0.082);
+    const fig8 = { cx: cc, cyTop, cyBot, rxTop, ryTop, rxBot, ryBot, r: rxBot, waistHalfW: stairHalfW, mountain: true, stairY0: size * 0.425, stairY1: size * 0.565 };
     const rim = () => half * 2;
     const clumps = [];
-    // Two rocky/pine sentinels framing the mountain pass waist
-    clumps.push({ x: cc - waistHalfW - 0.35, y: cc, r: 0.40, i: 0, k: 0 });
-    clumps.push({ x: cc + waistHalfW + 0.35, y: cc, r: 0.40, i: 1, k: 0 });
     const roadSegments = [];
-    // Mountain stairway road through the pinched waist connecting Lower Hill to Summit Hill
     roadSegments.push([[cc, cyTop], [cc, cyBot]]);
     if (cs && cs.length) {
       const nTop = Math.ceil(cs.length / 2);
@@ -419,7 +400,7 @@ function mapTreeGeom(n, size, castles, mapId) {
       { x: cc, y: cyTop, r: 1.5, name: "Summit Hill" },
       { x: cc, y: cyBot, r: 1.5, name: "Lower Hill" },
     ];
-    return { n, cc, half, sec, ref, rim, clumps, rho: clearR * 0.65, mapId: id, fig8, roadSegments, hills };
+    return { n, cc, half, sec, ref, rim, clumps, rho: rxTop * 0.65, mapId: id, fig8, roadSegments, hills };
   }
 
   return null;
@@ -439,15 +420,21 @@ function mapTreeHit(TG, x, y, pad = 0.22) {
   if (TG.forestCarve) {
     const fc = TG.forestCarve;
     const lim = TG.half * 2 + 1;
-    if (x < fc.pad || x > lim - fc.pad || y < fc.pad || y > lim - fc.pad) {
-      const cx = TG.cc, cy = TG.cc, dx = cx - x, dy = cy - y, L = hyp(dx, dy) || 1;
-      return { nx: dx / L, ny: dy / L, d: 0.4 };
+    // Rounded outer boundary so forest corners feel natural
+    const cR = 2.6;
+    const ix = Math.max(fc.pad + cR, Math.min(lim - fc.pad - cR, x));
+    const iy = Math.max(fc.pad + cR, Math.min(lim - fc.pad - cR, y));
+    if (hyp(x - ix, y - iy) > cR) {
+      const dx = ix - x, dy = iy - y, L = hyp(dx, dy) || 1;
+      return { nx: dx / L, ny: dy / L, d: hyp(x - ix, y - iy) - cR };
     }
     let bestD = Infinity, bestX = TG.cc, bestY = TG.cc;
     for (const cl of fc.clearings) {
-      const dd = hyp(x - cl.x, y - cl.y);
-      if (dd <= cl.r - 0.12) return null;
-      const pen = dd - (cl.r - 0.12);
+      const dx = x - cl.x, dy = y - cl.y, dd = hyp(dx, dy);
+      const ang = datan2(dy, dx);
+      const rEff = cl.r - 0.12 + (fc.organic ? 0.25 * dsin(4 * ang + (cl.seed || 0) * 1.7) : 0);
+      if (dd <= rEff) return null;
+      const pen = dd - rEff;
       if (pen < bestD) { bestD = pen; bestX = cl.x; bestY = cl.y; }
     }
     for (const co of fc.corridors) {
@@ -460,28 +447,48 @@ function mapTreeHit(TG, x, y, pad = 0.22) {
     return { nx: dx / L, ny: dy / L, d: bestD };
   }
   if (TG.fig8) {
+    // Strict cliff-edge & stone-staircase containment: units & deploy zones stay strictly inside
+    // the Upper Mountain Plateau ellipse, the Stone Staircase corridor, or the Lower Valley ellipse.
     const f = TG.fig8;
-    const dTop = hyp(x - f.cx, y - f.cyTop);
-    const dBot = hyp(x - f.cx, y - f.cyBot);
-    const inTop = dTop <= f.r - 0.12;
-    const inBot = dBot <= f.r - 0.12;
-    const inWaist = Math.abs(x - f.cx) <= f.waistHalfW - 0.12 && y >= f.cyTop && y <= f.cyBot;
-    if (inTop || inBot || inWaist) return null;
-    if (y >= f.cyTop && y <= f.cyBot && Math.abs(y - (f.cyTop + f.cyBot) / 2) < f.r * 0.45) {
+    const rxT = (f.rxTop || f.r) - 0.15, ryT = (f.ryTop || f.r) - 0.15;
+    const rxB = (f.rxBot || f.r) - 0.15, ryB = (f.ryBot || f.r) - 0.15;
+    const eTop = ((x - f.cx) * (x - f.cx)) / (rxT * rxT) + ((y - f.cyTop) * (y - f.cyTop)) / (ryT * ryT);
+    const eBot = ((x - f.cx) * (x - f.cx)) / (rxB * rxB) + ((y - f.cyBot) * (y - f.cyBot)) / (ryB * ryB);
+    const inTop = eTop <= 1;
+    const inBot = eBot <= 1;
+    const inStairs = Math.abs(x - f.cx) <= f.waistHalfW - 0.15 && y >= f.cyTop && y <= f.cyBot;
+    if (inTop || inBot || inStairs) return null;
+    // Push back cleanly from stair sides or nearest cliff rim
+    if (y >= f.stairY0 && y <= f.stairY1) {
       const dx = x - f.cx;
-      return { nx: dx > 0 ? -1 : 1, ny: 0, d: Math.abs(dx) - (f.waistHalfW - 0.12) };
+      return { nx: dx > 0 ? -1 : 1, ny: 0, d: Math.abs(dx) - (f.waistHalfW - 0.15) };
     }
-    const cy = dTop <= dBot ? f.cyTop : f.cyBot;
-    const dd = dTop <= dBot ? dTop : dBot;
+    const useTop = y < (f.cyTop + f.cyBot) / 2;
+    const cy = useTop ? f.cyTop : f.cyBot;
+    const rx = useTop ? rxT : rxB, ry = useTop ? ryT : ryB;
     const dx = x - f.cx, dy = y - cy;
-    return { nx: dd ? -dx / dd : 0, ny: dd ? -dy / dd : 1, d: dd - (f.r - 0.12) };
+    const nLen = hyp(dx / (rx * rx), dy / (ry * ry)) || 1;
+    return { nx: -(dx / (rx * rx)) / nLen, ny: -(dy / (ry * ry)) / nLen, d: 0.35 };
   }
   if (TG.rectRim) {
+    // Rounded, softly undulating organic forest boundary
     const b = TG.rectRim;
-    if (x < b.xMin) return { nx: 1, ny: 0, d: b.xMin - x };
-    if (x > b.xMax) return { nx: -1, ny: 0, d: x - b.xMax };
-    if (y < b.yMin) return { nx: 0, ny: 1, d: b.yMin - y };
-    if (y > b.yMax) return { nx: 0, ny: -1, d: y - b.yMax };
+    const waveX = b.wave ? b.wave * dsin(y * 0.55) : 0;
+    const waveY = b.wave ? b.wave * dsin(x * 0.55 + 1.1) : 0;
+    const x0 = b.xMin + waveX, x1 = b.xMax + waveX;
+    const y0 = b.yMin + waveY, y1 = b.yMax + waveY;
+    const r = b.round || 0;
+    if (r > 0) {
+      const ix = Math.max(x0 + r, Math.min(x1 - r, x));
+      const iy = Math.max(y0 + r, Math.min(y1 - r, y));
+      const dd = hyp(x - ix, y - iy);
+      if (dd <= r) return null;
+      return { nx: (ix - x) / dd, ny: (iy - y) / dd, d: dd - r };
+    }
+    if (x < x0) return { nx: 1, ny: 0, d: x0 - x };
+    if (x > x1) return { nx: -1, ny: 0, d: x - x1 };
+    if (y < y0) return { nx: 0, ny: 1, d: y0 - y };
+    if (y > y1) return { nx: 0, ny: -1, d: y - y1 };
     return null;
   }
   const dx = x - TG.cc, dy = y - TG.cc, r = hyp(dx, dy);

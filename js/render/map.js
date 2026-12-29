@@ -256,6 +256,19 @@ function paintBackground() {
   if (useFig8Art) {
     c.imageSmoothingEnabled = true;
     c.drawImage(MAP_FIG8_ART, 0, 0, W, W);
+    // Feather clean map_painted.jpg grass over the lower valley border so real in-game pixel-art trees replace the painted lower pines
+    if (MAP_ART.complete && MAP_ART.naturalWidth > 0) {
+      const ov = document.createElement("canvas"); ov.width = ov.height = Math.round(W);
+      const oc = ov.getContext("2d");
+      oc.drawImage(MAP_ART, 0, 0, W, W);
+      oc.globalCompositeOperation = "destination-in";
+      const gr = oc.createLinearGradient(0, W * 0.53, 0, W * 0.65);
+      gr.addColorStop(0, "rgba(0,0,0,0)");
+      gr.addColorStop(1, "rgba(0,0,0,1)");
+      oc.fillStyle = gr;
+      oc.fillRect(0, 0, W, W);
+      c.drawImage(ov, 0, 0, W, W);
+    }
     c.fillStyle = xmas ? "rgba(32, 56, 86, .10)" : "rgba(28, 36, 20, .06)";
     c.fillRect(0, 0, W, W);
   } else if (hasArt) {
@@ -346,25 +359,20 @@ function paintBackground() {
     const shadow = (x, y) => { c.fillStyle = xmas ? "rgba(32,56,88,.24)" : "rgba(0,0,0,.24)"; c.beginPath(); c.ellipse(x, y, ts * .3, ts * .1, 0, 0, 7); c.fill(); };
     gateBannerRadius = TG.rho - .68;
     const tree = (x, y, sp) => { shadow(x, y); queueTree(mapScenery, x, y, sp); };
-    if (TG.fig8 && useFig8Art) {
-      // Painted Figure-8 mountain art already provides the valley pines, cliffs, sky, and stone stairs
-    } else if (TG.forestCarve || TG.fig8 || TG.rectRim) {
-      // Fill everything outside the carved forest clearings/trails, Figure-8, or rectangular canyon with lush forest trees
+    if (TG.forestCarve || TG.fig8 || TG.rectRim) {
+      // Fill outside the carved forest clearings, rounded canyon/perimeter, or Figure-8 lower valley with real in-game trees!
       for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) {
         const tx = q + .5, ty = r + .5;
         let outside = false;
-        if (TG.forestCarve && typeof mapTreeHit === "function") {
+        if (TG.fig8) {
+          // On Figure-8, draw real in-game pixel-art trees strictly around the LOWER valley forest border (never over the upper mountain cliffs/sky!)
+          const f = TG.fig8;
+          const eBot = ((tx - f.cx) * (tx - f.cx)) / (f.rxBot * f.rxBot) + ((ty - f.cyBot) * (ty - f.cyBot)) / (f.ryBot * f.ryBot);
+          outside = ty >= f.stairY1 - 0.3 && eBot > 0.96;
+        } else if (typeof mapTreeHit === "function") {
           outside = !!mapTreeHit(TG, tx, ty, 0.05);
-        } else if (TG.fig8) {
-          const dTop = Math.hypot(tx - TG.fig8.cx, ty - TG.fig8.cyTop);
-          const dBot = Math.hypot(tx - TG.fig8.cx, ty - TG.fig8.cyBot);
-          const inArena = dTop <= TG.fig8.r || dBot <= TG.fig8.r || (Math.abs(tx - TG.fig8.cx) <= TG.fig8.waistHalfW && ty >= TG.fig8.cyTop && ty <= TG.fig8.cyBot);
-          // Limit Figure-8 trees tightly to a 1.8-tile pine ring hugging the lower valley circle and waist foothills (no boundless tree fields on the upper plateau or far sides)
-          outside = !inArena && ty >= TG.cc - 0.6 && dBot <= TG.fig8.r + 2.2;
-        } else if (TG.rectRim) {
-          outside = (tx < TG.rectRim.xMin || tx > TG.rectRim.xMax || ty < TG.rectRim.yMin || ty > TG.rectRim.yMax);
         }
-        if (!outside && Math.min(r, q, N - 1 - r, N - 1 - q) > 0) continue;
+        if (!outside && (TG.fig8 || Math.min(r, q, N - 1 - r, N - 1 - q) > 0)) continue;
         if (!free(tx * ts, ty * ts)) continue;
         const count = outside ? 2 : 1;
         for (let i = 0; i < count; i++) {
@@ -372,7 +380,7 @@ function paintBackground() {
           tree(x, y, hash(r, q, 76 + i) > .45 ? pineSprite(Math.floor(hash(r, q, 78 + i) * 3)) : oakSprite(Math.round(x + y) % 2));
         }
       }
-      if (TG.fig8 && TG.fig8.mountain) {
+      if (TG.fig8 && TG.fig8.mountain && !useFig8Art) {
         // Scatter alpine rocks along the upper mountain rim for visual mountain texture
         for (let i = 0; i < 14; i++) {
           const a = (i / 14) * Math.PI * 2 + 0.15;

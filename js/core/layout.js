@@ -99,13 +99,16 @@ function zoneRaw([r, c], size, all, v2, mapId = "classic") {
   const dy = fr - r, dx = fc - c, L = Math.sqrt(dx * dx + dy * dy) || 1, F = v2 ? 2.1 : 1.7, zy = r + dy / L * F, zx = c + dx / L * F, z = new Set();
   const RF = v2 ? 2.8 : 2.25, RR = v2 ? 4.0 : 3.3, uy = dy / L, ux = dx / L;
   const hasCtrHill = mid === "classic" || mid === "timberwall" || mid === "twosides";
-  const f8Off = mid === "figure8" ? size * 0.255 : 0;
+  const f8Top = mid === "figure8" ? size * 0.255 - 0.5 : 0;
+  const f8Bot = mid === "figure8" ? size * 0.745 - 0.5 : 0;
+  const f8Stair0 = mid === "figure8" ? size * 0.425 - 0.5 : 0;
+  const f8Stair1 = mid === "figure8" ? size * 0.565 - 0.5 : 0;
   for (let rr = 0; rr < size; rr++) for (let cc = 0; cc < size; cc++) {
     if (rr === r && cc === c) continue;
     if (v2 && (rr - r) * uy + (cc - c) * ux > 4.5) continue; // the bigger field stops three rows in front of the castle's ring
     if (!(hyp(rr - zy, cc - zx) <= RF || hyp(rr - r, cc - c) <= RR)) continue;
     if (hasCtrHill && hyp(rr - ctr, cc - ctr) <= 1.3) continue;
-    if (mid === "figure8" && (hyp(rr - (ctr - f8Off), cc - ctr) <= 1.3 || hyp(rr - (ctr + f8Off), cc - ctr) <= 1.3)) continue;
+    if (mid === "figure8" && (hyp(rr - f8Top, cc - ctr) <= 1.3 || hyp(rr - f8Bot, cc - ctr) <= 1.3 || (rr >= f8Stair0 && rr <= f8Stair1))) continue;
     if (all) {
       const mine = hyp(rr - r, cc - c); let ok = true;
       for (const [or, oc] of all) { if (or === r && oc === c) continue; if (or === rr && oc === cc) { ok = false; break; } const dd = hyp(rr - or, cc - oc); if (dd < mine - 1e-9 || (Math.abs(dd - mine) <= 1e-9 && or * 100 + oc < r * 100 + c)) { ok = false; break; } }
