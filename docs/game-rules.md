@@ -158,7 +158,7 @@ engine the server used, so later balance changes need no date gates.
 
 ## Soldiers
 
-- **Army → Recruit** buys permanent soldiers for the war. Field holds **6 slots** (`FIELD_MAX`) and Reserve holds **6 bench slots** (`RESERVE_MAX`) separately — reserve soldiers sit out and do **not** count toward the 6-slot field head count. Once field slots fill, recruits go to the first unlocked wave with room, or into Reserve. Multi-slot units like the Tier 3 flying **Dragon** (1200g, Heavy armour, splashing Magic flame breath, 2 unit slots) count for their slot weight across Field, Reserve, and Waves.
+- **Army → Recruit** buys permanent soldiers for the war. Field holds **6 slots** (`FIELD_MAX`) and Reserve holds **6 bench slots** (`RESERVE_MAX`) separately — reserve soldiers sit out and do **not** count toward the 6-slot field head count. Once field slots fill, recruits go to the first unlocked wave with room, or into Reserve. Multi-slot units like the Tier 3 flying **Dragon** (1200g, Heavy armour, splashing Magic flame breath, 2 unit slots) count for their slot weight across Field, Reserve, and Waves. Flying units ignore walls, trees, and ground traps, cannot be promoted to Captain, and take **+35% anti-air damage** from Bowmen, Dwarven Snipers, and Archer/Sniper Towers.
 - **Reinforcement waves unlock free with Castle Tier:** Castle (T1) opens Wave 1, Fortress (T2) opens Wave 2, and Citadel (T3) opens Wave 3 — no separate gold purchase is required. **Army → Deploy** manages wave timing and soldier assignments.
   Even an empty unlocked wave sends its Footman. Locked waves never deploy.
 - Human and bot armies receive exactly one free Footman per unlocked wave. Bots put purchased defences on other legal tiles
@@ -174,13 +174,14 @@ engine the server used, so later balance changes need no date gates.
   - Battering Ram (380g): T1 Ironclad Roof (240g, -35% tower/ranged damage taken); T2 Siegebreaker Head (320g, +50% damage to castles and walls).
   - Catapult (360g): T1 Flaming Boulders (240g, 50% splash to defenders within 1.5 tiles); T2 Counterweight Arm (300g, +0.6 range, 25% faster firing).
   - Powder Cart (340g): T1 Reinforced Kegs (220g, +60% HP, +25% move speed); T2 Black Powder Payload (300g, +40% castle blast, no friendly fire). Blast radius is 1.5 tiles (covering the cart's tile and 1 tile around it).
+  - Dragon (1200g, 2 slots, flying): T1 Drake Scales (340g, +20% HP, +5% armour); T2 Elder Dragonfire (420g, +20% ATK, 55% splash in a 1.6-tile radius). Splash damage does not trigger lifesteal.
 - **Every soldier starts every battle at full health.** (Older text that says fallen soldiers come back at half health
   is out of date.)
 - In **Deploy**, open one wave at a time. Swipe to scroll, hold and drag, or select a soldier and then a destination
   on the field, in reserve or in an unlocked wave. Selecting an occupied place previews both names. Confirm **Swap
   soldiers** to exchange them. Field positions stay with their places. Illegal moves change
   neither soldier. **More** opens upgrades and the sale or refund action.
-- **Captain slot:** In **Deploy**, you can promote one non-engine field soldier to **Captain**. The Captain receives
+- **Captain slot:** In **Deploy**, you can promote one non-engine, non-Dragon field soldier to **Captain**. The Captain receives
   **+30% max health and +30% attack damage** (`CAPTAIN_HP_MUL`, `CAPTAIN_ATK_MUL` in `js/config/balance.js`) and has
   **one item slot** that can hold any shop item except Divine Rapier (including aura items and Rune of Homecoming). All item stats, procs, actives, regen, buffs, auras, and teleport radius apply at **50% strength** on a Captain (and a weaker Captain aura never overwrites a full-strength hero aura); same-day purchases refund in full; older items
   sell for 50%. Guard tiles still defend automatically, and **Move to Front** previews a free Front tile. Sealed

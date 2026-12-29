@@ -281,7 +281,7 @@ function makeTreeKit(X) {
     if (src.rallyUntil > T() && !src.rallyDone && tgt.kind !== "champ" && tgt.kind !== "castle") { src.rallyDone = true; cc(tgt, "stun", SKILL_FX.rallyStun); }
     if (src.stealth && !o.keepStealth) unhide(src);
     if (src.healOwner && live(src.owner)) heal(src.owner, hpLost * src.healOwner, true, src.owner, "Spirit Wolves");
-    if (src.kind === "unit" && !siege(src)) { const sh = heroOf(src.pid, "shaman", 2, 4); if (sh && d(sh, src) <= SKILL_FX.bloodPactR) heal(src, hpLost * SKILL_FX.bloodPactLs, true, sh, "Blood Pact"); }
+    if (src.kind === "unit" && !siege(src) && !o.splash) { const sh = heroOf(src.pid, "shaman", 2, 4); if (sh && d(sh, src) <= SKILL_FX.bloodPactR) heal(src, hpLost * SKILL_FX.bloodPactLs, true, sh, "Blood Pact"); }
     if (src.kind !== "champ" || !src.tr) return;
     const isAb = !!(o.ab || X.getAb()) && !o.dot && !o.itemProc;
     if (src.cls === "warrior" && src.avatar && src.avatar > T() && !o.dot && hpLost > 0 && AVATAR_V5.ls) {

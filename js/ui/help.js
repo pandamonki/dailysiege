@@ -15,7 +15,7 @@ const HELP = {
   ]],
   deployment: ["Deploy", [
     ["Field and reserve", "You have 6 places in total. Reserve soldiers sit out. Tap a soldier, then a destination, or hold and drag. Swipe to scroll. Tap another soldier to review a swap."],
-    ["Captain", "Promote one non-engine field soldier to Captain for +30% health and damage plus one item slot (any non-aura shop item except Divine Rapier; flat health, attack and block stats apply at 50%). Guard tiles still defend home automatically, and your castle keeps its free guard."],
+    ["Captain", "Promote one non-engine, non-Dragon field soldier to Captain for +30% health and damage plus one item slot (any shop item except Divine Rapier; all effects apply at 50%). Guard tiles still defend home automatically, and your castle keeps its free guard."],
     ["Waves", "Unlock waves here for 60, 100 and 150 gold. Each takes 3 recruits and sends a free Footman even when empty. Waves defend home first, then join the Front."],
     ["Send when", "Open a wave to choose an event, an earlier timer or Fallback only. Fallbacks are 1:30, 3:00 and 4:30. Any wave can leave first. Reset timing keeps your Rush setting."],
     ["Rush", "Below 75%, 50% and 25% castle health, the next eligible wave can leave early. Earlier departures count. Waves always leave at least 20 seconds apart, even at fallback."],
@@ -38,7 +38,7 @@ const HELP = {
     ["Gifts", "Take 200 gold instead if all six slots are full or you already own every item on offer."],
     ["Damage", "Whetstone adds 7 attack. Gauntlets of Power and Daedalus each add 14. The green number shows their combined bonus before crits. Daedalus replaces the Crystalys crit roll. A Focused Aim crit takes priority over either item."],
     ["Defence & auras", "Only the strongest flat block applies. Different auras work together, but copies of the same aura do not stack."],
-    ["Lifesteal", "Lifesteal uses the health your target loses after armour, block and shields. A Rogue with Vampiric Fang recovers up to 25.8 health for every 100 health taken."],
+    ["Lifesteal", "Lifesteal uses the health your target loses after armour, block and shields (secondary splash hits do not trigger lifesteal). A Rogue with Vampiric Fang recovers up to 25.8 health for every 100 health taken."],
   ]],
   champ: ["Hero", [
     ["Levelling & skills", "Your hero class is locked for the war once registration closes. Gains 3–4 levels per battle (up to 25), earning 1 skill point per level. Spend 1 point in your base skill (below the trees) to unlock all three trees. Secondary side talents require at least 1 point in the adjacent main skill. One ultimate per hero, unlocked at level 12 with 10 points in its tree."],

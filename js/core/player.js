@@ -69,7 +69,7 @@ const PLAN_FIELDS = [
   "offers", "replies", "terms", "pactAct", "pactMode", "pactTaunt", "pactTime",
   "contract", "bets", "bids",
 ];
-const captainId = () => (S && S.captain && findUnit(S.captain) && placedAt(S.captain) && !UNITS[findUnit(S.captain).type]?.engine) ? S.captain : null;
+const captainId = () => (S && S.captain && findUnit(S.captain) && placedAt(S.captain) && !UNITS[findUnit(S.captain).type]?.engine && !UNITS[findUnit(S.captain).type]?.noCaptain) ? S.captain : null;
 const captainItemKey = () => (S && S.captainItem && ITEMS[S.captainItem] && S.captainItem !== "rapier") ? S.captainItem : null;
 const captainItemBoughtToday = () => !!(S && S.captainItem && S.captainItemBought && S.captainItemBought.key === S.captainItem && S.captainItemBought.day === planDayTag());
 const captainItemRefund = () => { const k = captainItemKey(); if (!k) return 0; return captainItemBoughtToday() ? (S.captainItemBought.paid ?? buyCost(k)) : Math.floor(itemCost(k) / 2); };
@@ -157,8 +157,8 @@ function hasPlanChanges() {
 }
 const unitStats = (u, upMap) => {
   const b = UNITS[u.type], g = (S && S.gear) || {}, ut = unitUpTier(upMap !== undefined ? upMap : (S && S.unitUp), u.type);
-  const hpM = (u.type === "footman" && ut >= 2 ? 1.35 : 1) * (u.type === "knight" && ut >= 1 ? 1.5 : 1) * (u.type === "cart" && ut >= 1 ? 1.6 : 1) * (u.type === "dragon" && ut >= 1 ? 1.35 : 1);
-  const atkM = (u.type === "knight" && ut >= 2 ? 1.5 : 1) * (u.type === "dragon" && ut >= 2 ? 1.35 : 1);
+  const hpM = (u.type === "footman" && ut >= 2 ? 1.35 : 1) * (u.type === "knight" && ut >= 1 ? 1.5 : 1) * (u.type === "cart" && ut >= 1 ? 1.6 : 1) * (u.type === "dragon" && ut >= 1 ? 1.2 : 1);
+  const atkM = (u.type === "knight" && ut >= 2 ? 1.5 : 1) * (u.type === "dragon" && ut >= 2 ? 1.2 : 1);
   const fixed = u.type === "cart" || !!b.merc || !!b.tower;
   const isCap = !!(u.captain || (u.id && captainId() === u.id));
   const capHp = isCap ? CAPTAIN_HP_MUL : 1, capAtk = isCap ? CAPTAIN_ATK_MUL : 1;

@@ -2599,4 +2599,38 @@ test("v1.53 negative & edge regressions: 2-slot Dragon overflow/swap guards, fly
     return { dragonDiedToTrap };
   })()`);
   assert.equal(flyOut.dragonDiedToTrap, false, "Negative: flying Dragon does not trigger ground traps as it flies over them");
+
+  // 5. Dragon balance safeguards: no Captain on Dragon, tuned upgrades, no splash lifesteal, and +35% anti-air vs flying
+  const drBal = sim.run(`(() => {
+    const mk = (pid, tile, pieces, extra = {}) => Object.assign({
+      pid, name: pid, color: "#48c", cls: "warrior", level: 12, castleTier: 3, castle: tile,
+      pieces, waves: [], items: [], gear: {}, defences: {}, unitUp: {}, ranks: {}, picks: {}, triggers: {},
+      prio: PRIORITIES.slice(), tree: emptyTree(), lists: { hostile: [], neutral: [] },
+      strategy: { mode: "list", heading: "castle" }, ordV2: true, zv: true, balV5: true, placeV2: true, trapV2: true,
+    }, extra);
+    // Dragon marked captain in plan must NOT receive Captain stat multiplier or Captain item
+    const a1 = mk("a", [4, 4], [{ kind: "champ", r: 4, c: 2 }, { kind: "unit", id: "d1", type: "dragon", captain: true, item: "fang", r: 4, c: 6 }], { unitUp: { dragon: 2 } });
+    const b1 = mk("b", [4, 11], [{ kind: "champ", r: 4, c: 12 }, { kind: "unit", id: "f1", type: "footman", r: 4, c: 8 }]);
+    resolveAlliances([a1, b1], {});
+    const r1 = runBattle([a1, b1], 6161, { fast: true, dayNo: 6, heroV3: true });
+    const drEnt = (r1.tel.ents || []).find(e => e.pid === "a" && e.type === "dragon");
+    const capMeta = (r1.meta || []).find(m => m.pid === "a" && m.key === "dragon");
+    // Anti-air check: Bowman and Sniper have vsFlying === 1.35, and Archer/Sniper towers have vsFlying === 1.35
+    const vsFlyOk = UNIT_SIM.bowman.vsFlying === 1.35 && UNIT_SIM.sniper.vsFlying === 1.35 && UNIT_SIM.tower.vsFlying === 1.35 && UNIT_SIM.towerA.vsFlying === 1.35 && UNIT_SIM.towerS.vsFlying === 1.35;
+    return {
+      noCapFlag: UNITS.dragon.noCaptain === true,
+      dragonNotCap: !(capMeta && capMeta.captain),
+      expectedHp: Math.round(UNITS.dragon.hp * 1.2),
+      expectedAtk: Math.round(UNITS.dragon.atk * 1.2),
+      actualHp: capMeta ? Math.round(capMeta.maxhp) : 0,
+      actualAtk: capMeta ? Math.round(capMeta.atk) : 0,
+      vsFlyOk,
+      hasDrEnt: !!drEnt,
+    };
+  })()`);
+  assert.equal(drBal.noCapFlag, true, "Dragon config sets noCaptain: true");
+  assert.equal(drBal.dragonNotCap, true, "Sim ignores captain flag on Dragons");
+  assert.equal(drBal.actualHp, drBal.expectedHp, "Drake Scales grants +20% HP (no Captain multiplier)");
+  assert.equal(drBal.actualAtk, drBal.expectedAtk, "Elder Dragonfire grants +20% ATK (no Captain multiplier)");
+  assert.equal(drBal.vsFlyOk, true, "Bowmen, Snipers, and Archer/Sniper Towers carry +35% anti-air multiplier");
 });

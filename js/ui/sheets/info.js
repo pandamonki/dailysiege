@@ -478,7 +478,7 @@ function abilLines(k, r) {
 const PATCHES = [
   { v: "v1.53 · Dragons, Muster Hall & Visual Upgrades", date: "2026-12-29", size: "large",
     sections: [["Units & Hero Trees", [
-      "Added the Dragon as a Tier 3 flying unit (1200g, 2 unit slots, Heavy armour, splashing Magic flame breath to counter Knights; flies over walls, trees, and ground traps) with Drake Scales (T1) and Elder Dragonfire (T2) upgrades.",
+      "Added the Dragon as a Tier 3 flying unit (1200g, 2 unit slots, Heavy armour, splashing Magic flame breath to counter Knights; flies over walls, trees, and ground traps; cannot be Captain) with Drake Scales (T1: +20% HP, +5% armour) and Elder Dragonfire (T2: +20% ATK, 55% splash) upgrades; Bowmen, Snipers, and Archer/Sniper Towers deal +35% anti-air damage to flying units, and secondary splash hits no longer trigger lifesteal.",
       "Secondary side talents (T2b, T3b) now require at least 1 point in the adjacent main skill (T2, T3) before they can be learned.",
       "Added an interactive read-only skill tree browser directly inside the Hero Selection screen so players can inspect every class before locking in.",
     ]], ["Deployment, Economy & Diplomacy", [

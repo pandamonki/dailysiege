@@ -272,20 +272,20 @@ function runBattle(plans, seed, opts = {}) {
   // one soldier of a lord's, from a plan piece: used for the army at the start and for reinforcement waves
   function makeUnit(pl, pc, x, y) {
     const g = pl.gear || {}, base = UNITS[pc.type], s = UNIT_SIM[pc.type], isCart = pc.type === "cart", isTower = !!base.tower, tm = 1, fixed = !!base.engine || !!base.merc || isTower;
-    const isCap = !!(pc.captain && !fixed && !base.engine);
+    const isCap = !!(pc.captain && !fixed && !base.engine && !base.noCaptain);
     const ut = (!!base.merc || isTower) ? 0 : unitUpTier(pl.unitUp, pc.type);
-    const hpM = (pc.type === "footman" && ut >= 2 ? 1.35 : 1) * (pc.type === "knight" && ut >= 1 ? 1.5 : 1) * (pc.type === "cart" && ut >= 1 ? 1.6 : 1) * (pc.type === "dragon" && ut >= 1 ? 1.35 : 1) * (isCap ? CAPTAIN_HP_MUL : 1);
-    const atkM = (pc.type === "knight" && ut >= 2 ? 1.5 : 1) * (pc.type === "dragon" && ut >= 2 ? 1.35 : 1) * (isCap ? CAPTAIN_ATK_MUL : 1);
+    const hpM = (pc.type === "footman" && ut >= 2 ? 1.35 : 1) * (pc.type === "knight" && ut >= 1 ? 1.5 : 1) * (pc.type === "cart" && ut >= 1 ? 1.6 : 1) * (pc.type === "dragon" && ut >= 1 ? 1.2 : 1) * (isCap ? CAPTAIN_HP_MUL : 1);
+    const atkM = (pc.type === "knight" && ut >= 2 ? 1.5 : 1) * (pc.type === "dragon" && ut >= 2 ? 1.2 : 1) * (isCap ? CAPTAIN_ATK_MUL : 1);
     const spdM = pc.type === "cart" && ut >= 1 ? 1.25 : 1;
     const asM = (pc.type === "raider" && ut >= 2 ? .8 : 1) * (pc.type === "catapult" && ut >= 2 ? .75 : 1);
     const rangeAdd = ((pc.type === "sniper" && ut >= 1) || (pc.type === "catapult" && ut >= 2)) ? .6 : 0;
-    const splash = (pc.type === "mage" && ut >= 1) ? .75 : (pc.type === "catapult" && ut >= 1) ? .5 : (pc.type === "dragon" && ut >= 2) ? .7 : (s.splash || 0);
+    const splash = (pc.type === "mage" && ut >= 1) ? .75 : (pc.type === "catapult" && ut >= 1) ? .5 : (pc.type === "dragon" && ut >= 2) ? .55 : (s.splash || 0);
     const splashR = (pc.type === "mage" && ut >= 1) ? 1.6 : (pc.type === "catapult" && ut >= 1) ? 1.5 : (pc.type === "dragon" && ut >= 2) ? 1.6 : 1.3;
-    const armorAdd = (pc.type === "dragon" && ut >= 1) ? .1 : 0;
+    const armorAdd = (pc.type === "dragon" && ut >= 1) ? .05 : 0;
     const rangedRed = (pc.type === "footman" && ut >= 1) ? .3 : (pc.type === "ram" && ut >= 1) ? .35 : 0;
     const gm = fixed ? 1 : 1 + .15 * (g.armour || 0), ga = fixed ? 1 : 1 + .15 * (g.weapon || 0);
     const ls = (s.lifesteal || 0) + (!fixed && (g.weapon || 0) >= 3 ? .1 : 0) + (pc.type === "raider" && ut >= 2 ? .2 : 0);
-    const e = add({ order: pl.ordV2 && pc.order !== "guard" ? "army" : pc.order || "army", pid: pl.pid, kind: "unit", key: pc.type, ut, captain: isCap, flying: !!s.flying, ref: pc.id || null, x, y, maxhp: base.hp * hpM * gm * tm, atk: base.atk * atkM * ga * tm, cart: isCart, ram: pc.type === "ram" || !!s.rammer, cat: pc.type === "catapult", merc: !!base.merc, regen: s.regen || 0, hunter: !!s.hunter, dmgRed: fixed ? 0 : [0, 0, .1, .2][g.armour || 0], rangedRed, lifesteal: ls, range: s.range + rangeAdd, as: s.as * asM, spd: s.spd * spdM, armor: s.armor + armorAdd, shot: s.shot, siege: s.siege, vsEngine: s.vsEngine, splash, splashR, healer: s.heal || 0 });
+    const e = add({ order: pl.ordV2 && pc.order !== "guard" ? "army" : pc.order || "army", pid: pl.pid, kind: "unit", key: pc.type, ut, captain: isCap, flying: !!s.flying, ref: pc.id || null, x, y, maxhp: base.hp * hpM * gm * tm, atk: base.atk * atkM * ga * tm, cart: isCart, ram: pc.type === "ram" || !!s.rammer, cat: pc.type === "catapult", merc: !!base.merc, regen: s.regen || 0, hunter: !!s.hunter, dmgRed: fixed ? 0 : [0, 0, .1, .2][g.armour || 0], rangedRed, lifesteal: ls, range: s.range + rangeAdd, as: s.as * asM, spd: s.spd * spdM, armor: s.armor + armorAdd, shot: s.shot, siege: s.siege, vsEngine: s.vsEngine, vsFlying: s.vsFlying, splash, splashR, healer: s.heal || 0 });
     if (isTower && pl.wallV2) e.anchor = [x, y]; // towers v2: pinned where they were placed (from 19 Nov battles)
     if (isCap && pc.item && ITEMS[pc.item] && pc.item !== "rapier") applyItemSet(e, [pc.item], pl, false, .5);
     e.hp = e.maxhp * (pc.hp ?? 1); [e.atype, e.armour] = UNIT_TYPES[pc.type]; if (pl.siegeV1 && e.ram) e.breaker = true; // rams, catapults and the Ogre Breaker smash walls in their way
@@ -728,6 +728,7 @@ function runBattle(plans, seed, opts = {}) {
     // attack type against armour type (the only matchup rule)
     m *= typeMultiplier(atype, tgt.armour || "medium", V4);
     if (src && src.vsEngine && (tgt.cart || tgt.ram || tgt.cat)) m *= src.vsEngine; // a Fire Tower's burning arrows against siege engines
+    if (src && src.vsFlying && tgt.flying) m *= src.vsFlying; // anti-air bonus for Bowmen, Snipers, and Archer/Sniper Towers
     if (src && (src.kind === "unit" || src.kind === "summon") && tgt.kind === "champ") m *= HERO_GUARD;
     // The former Rogue finisher is disabled (FINISH_BONUS is 1).
     if (src && src.cls === "rogue" && tgt.kind !== "castle" && !o.noFinish && FINISH_BONUS > 1 && tgt.hp / tgt.maxhp < FINISH_AT) m *= FINISH_BONUS;
@@ -799,7 +800,7 @@ function runBattle(plans, seed, opts = {}) {
       tgt.lastBy = src.pid;
       if (tgt.kind === "castle") { tp.castleHitT = t; tp.castleHitBy = src.pid; }
       const ls = (src.lifesteal || 0) + fxv(src, "lsbuf") + (src.cls === "rogue" && src.kind === "champ" ? .12 : 0);
-      if (ls && hpLost > 0) heal(src, hpLost * ls, true, src, "Lifesteal");
+      if (ls && hpLost > 0 && !o.splash) heal(src, hpLost * ls, true, src, "Lifesteal");
     }
     if (o.big || critHit) txt(tgt, Math.round(dmg), o.crit || critHit ? "#ffd54a" : "#fff");
     if (tgt.hp <= 0) kill(tgt, src, o.trapPid);
@@ -1898,7 +1899,7 @@ function runBattle(plans, seed, opts = {}) {
       const dealt = HV3 && e.tr ? kit.basic(e, o) : deal(e, o, e.atk); if (e.itemCrit || e.icm) e.icm = 0;
       if (dealt && e.orbCols) ev({ ty: "orbfx", id: e.id, x: o.x, y: o.y - .35, cs: e.orbCols, ks: e.orbKeys });
       if (e.key === "mage" && e.ut >= 2 && live(o)) { setFx(o, "slow", 2, .25); setFx(o, "mvuln", 2, .15); }
-      if (e.splash) enemiesNear(e, o.x, o.y, e.splashR || 1.3).filter(x => x !== o && (!e.cat || x.kind !== "castle") && (!tower || defenceCanTarget(e, x))).forEach(x => { deal(e, x, e.atk * e.splash, { aoe: 1 }); if (e.key === "mage" && e.ut >= 2 && live(x)) { setFx(x, "slow", 2, .25); setFx(x, "mvuln", 2, .15); } });
+      if (e.splash) enemiesNear(e, o.x, o.y, e.splashR || 1.3).filter(x => x !== o && (!e.cat || x.kind !== "castle") && (!tower || defenceCanTarget(e, x))).forEach(x => { deal(e, x, e.atk * e.splash, { aoe: 1, splash: 1 }); if (e.key === "mage" && e.ut >= 2 && live(x)) { setFx(x, "slow", 2, .25); setFx(x, "mvuln", 2, .15); } });
       if (e.key === "knight" && e.ut >= 2) enemiesNear(e, o.x, o.y, 1.1).filter(x => x !== o && x.kind !== "castle").forEach(x => deal(e, x, e.atk * .35, { aoe: 1 }));
       if (e.key === "bowman" && e.ut >= 2) {
         e.bshots = (e.bshots || 0) + 1;
