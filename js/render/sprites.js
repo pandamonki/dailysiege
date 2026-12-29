@@ -7,7 +7,12 @@ const SPECS = {
   "c-mage":    { a: "#3b4f9a", b: "#e2b33c", hc: "#2c3a78", head: "wizard", weapon: "staff", f: "#ff8a2a", robe: 1 },
   "c-archer":  { a: "#3f6b2e", b: "#7a5a2a", hc: "#2e4f22", head: "cap", weapon: "bow" },
   "c-shaman":  { a: "#7a4e2a", b: "#c9862f", hc: "#b8322a", head: "band", feathers: 1, weapon: "totem", robe: 1 },
-  "c-rogue":   { a: "#3a3a44", b: "#6b2a2a", hc: "#25252d", head: "hood", weapon: "daggers" },
+  "c-rogue":      { a: "#3a3a44", b: "#6b2a2a", hc: "#25252d", head: "hood", weapon: "daggers" },
+  "c-paladin":    { a: "#c6ccd4", b: "#e2b33c", sh: "#e2b33c", hc: "#d8dee6", head: "winged", weapon: "hammer" },
+  "c-necromancer":{ a: "#322440", b: "#68e882", hc: "#22182e", head: "skullhood", weapon: "staff", f: "#68e882", robe: 1 },
+  "c-zombie":     { a: "#587a52", b: "#68e882", hc: "#3c5438", head: "zombie", weapon: "axe" },
+  skel_hero:      { a: "#dcd6c4", b: "#68e882", sh: "#6a5a40", hc: "#efe8d4", head: "skull", weapon: "swordshield" },
+  spirit:         { spirit: 1, a: "#68e882", b: "#c8ffe0" },
   footman:     { a: "#6d6a60", b: YOU_COLOR, sh: YOU_COLOR, head: "helmet", weapon: "swordshield" },
   bowman:      { a: "#5b6e3a", b: YOU_COLOR, hc: "#46552c", head: "cap", weapon: "bow" },
   knight:      { a: "#9aa3ab", b: YOU_COLOR, sh: YOU_COLOR, head: "greathelm", weapon: "swordshield" },
@@ -81,6 +86,10 @@ function buildSprite(sp, pose = "") {
     R(0, 6, 2, 10, "w"); P(1, 5, "g"); P(2, 6, "#58b85c"); // loot sack on left shoulder
     const up = ap === 1 ? -2 : 0;
     R(12, 1 + up, 12, 13 + up, "#f4f2ec"); P(12, 2 + up, "#d62828"); P(12, 5 + up, "#d62828"); P(12, 8 + up, "#d62828"); P(12, 11 + up, "#d62828"); P(13, 1 + up, "#d62828"); P(13, 2 + up, "#f4f2ec"); // candy-cane staff
+  } else if (sp.spirit) { // phasing emerald ghost wisp summoned by Necromancer
+    DY = odd ? -1 : 0;
+    R(5, 4, 9, 10, "a"); R(4, 6, 10, 9, "a"); R(6, 11, 8, 13, "a"); P(7, 14, "b"); P(5, 12, "b"); P(9, 12, "b");
+    R(6, 5, 8, 8, "b"); P(6, 6, "#142018"); P(8, 6, "#142018");
   } else if (sp.cart) { // a powder cart: wheels, a barrel in the owner's colour and a lit fuse
     if (odd) DY = -1;
     R(1, 12, 14, 13, "w"); R(2, 6, 12, 11, "a"); R(2, 8, 12, 8, "b"); R(2, 6, 12, 6, "bt"); R(2, 11, 12, 11, "bt");
@@ -109,6 +118,10 @@ function buildSprite(sp, pose = "") {
     case "dwarf": R(4, 1, 9, 2, "m"); R(4, 5, 9, 8, "hc"); R(5, 4, 8, 4, "s"); P(5, 4, "e"); P(8, 4, "e"); break;
     case "cap": R(4, 1, 9, 2, "hc"); P(10, 2, "hc"); P(9, 0, "fe"); P(10, -1, "fe"); break;
     case "band": R(4, 2, 9, 2, "hc"); P(10, 3, "hc"); P(11, 4, "hc"); if (sp.feathers) { P(3, 1, "fe"); P(3, 0, "fe"); P(2, -1, "fe"); } break;
+    case "winged": R(4, 1, 9, 4, "m"); R(6, 1, 7, 4, "g"); P(3, 1, "g"); P(2, 0, "x"); P(2, -1, "x"); P(10, 1, "g"); P(11, 0, "x"); P(11, -1, "x"); break;
+    case "skullhood": R(3, 1, 10, 3, "hc"); R(3, 4, 3, 7, "hc"); R(10, 4, 10, 7, "hc"); R(5, 3, 8, 6, "#dcd6c4"); P(5, 4, "#68e882"); P(8, 4, "#68e882"); break;
+    case "skull": R(4, 2, 9, 6, "#efe8d4"); P(5, 4, "#1e140c"); P(8, 4, "#1e140c"); P(6, 6, "#1e140c"); P(7, 6, "#1e140c"); break;
+    case "zombie": R(4, 1, 9, 6, "#6a9460"); P(5, 4, "#ff5a2a"); P(8, 4, "#ff5a2a"); R(5, 6, 8, 6, "#2a1a10"); break;
   }
   // Seasonal temporary Christmas hat sitting neatly on top of every hero sprite
   const showFestiveHat = typeof festiveHatsNow === "function" ? festiveHatsNow() : (typeof FESTIVE_HATS !== "undefined" && FESTIVE_HATS && (typeof santaNow !== "function" || santaNow()));
@@ -144,6 +157,10 @@ function buildSprite(sp, pose = "") {
       if (ap === 1) { R(11, -2, 11, 6, "w"); R(12, -2, 13, 0, "m"); P(12, 1, "m"); }
       else if (ap === 2) { R(11, 7, 11, 13, "w"); R(12, 9, 14, 12, "m"); P(12, 8, "m"); }
       else { R(11, 4, 11, 12, "w"); R(12, 4, 13, 6, "m"); P(12, 7, "m"); } break;
+    case "hammer": R(1, 7, 3, 11, "sh"); R(1, 7, 3, 7, "g"); P(2, 9, "x");
+      if (ap === 1) { R(11, 0, 11, 7, "w"); R(9, -2, 13, 0, "g"); P(11, -1, "x"); }
+      else if (ap === 2) { R(10, 8, 13, 8, "w"); R(13, 6, 15, 10, "g"); P(14, 8, "x"); }
+      else { R(11, 3, 11, 10, "w"); R(9, 1, 13, 3, "g"); P(11, 2, "x"); } break;
   }
   }
   // auto outline
@@ -227,12 +244,14 @@ function spr(key, color = YOU_COLOR, pose = "") {
   if (!SPR[id] && MERC_ART[key]) SPR[id] = mercSprite(key, color, pose); // mercenaries are creatures, not soldiers: their own art in mercSprites.js
   if (!SPR[id]) {
     const sp = { ...SPECS[key] };
-    if (key.startsWith("c-")) { // heroes wear two tones of the lord's colour: the bright colour for trim, sashes and shields, a dark shade for the outfit
+    if (key.startsWith("c-") && key !== "c-zombie") { // heroes wear two tones of the lord's colour: the bright colour for trim, sashes and shields, a dark shade for the outfit
       sp.isHero = true;
       const dark = mixHex(color, "#000000", key === "c-rogue" ? .78 : .45), darker = mixHex(color, "#000000", key === "c-rogue" ? .86 : .58), bright = mixHex(color, "#ffffff", .12);
       sp.b = bright; sp.a = dark; if ("sh" in sp) sp.sh = bright; if (sp.hc) sp.hc = darker;
       if (key === "c-shaman") { sp.hc = bright; sp.sash = 1; }
-      if (key === "c-mage") { sp.g = bright; sp.f = bright; sp.a = bright; sp.b = dark; } } // the wizard wears the full trim colour on robe, hat band and staff tip, with a dark belt and hat
+      if (key === "c-mage") { sp.g = bright; sp.f = bright; sp.a = bright; sp.b = dark; }
+      if (key === "c-necromancer") { sp.f = "#68e882"; } } // keep necromancer's green staff glow
+    else if (key === "c-zombie") { sp.b = mixHex(color, "#ffffff", .12); }
     else if (color !== YOU_COLOR) ["b", "sh"].forEach(k => { if (sp[k] === YOU_COLOR) sp[k] = color; });
     SPR[id] = buildSprite(sp, pose);
   }

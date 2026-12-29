@@ -369,3 +369,30 @@ test("battle goldBreak sums exactly to each lord's battle gold across kills, bou
   assert.ok(check.n >= 2);
   assert.deepEqual([...check.mismatches], []);
 });
+
+test("Paladin and Necromancer are off by default, toggle via Admin Special Events, and remain visible in Admin Balance Portal", async () => {
+  const { loadSim } = await import("../tools/load-sim.mjs");
+  const sim = loadSim({ strict: true });
+  const fs = await import("node:fs");
+  const adminBalSrc = fs.readFileSync(new URL("../js/ui/sheets/adminBalance.js", import.meta.url), "utf8");
+  assert.match(adminBalSrc, /\["paladin",\s*"Paladin"\]/, "Paladin tab must appear in Admin Balance Portal");
+  assert.match(adminBalSrc, /\["necromancer",\s*"Necromancer"\]/, "Necromancer tab must appear in Admin Balance Portal");
+
+  const r = sim.run(`(() => {
+    applyEventConfig(null);
+    const offList = enabledClasses("2026-12-29");
+    const palFieldsOff = BALANCE_FIELDS.filter(f => f.cls === "paladin").length;
+    const necFieldsOff = BALANCE_FIELDS.filter(f => f.cls === "necromancer").length;
+    applyEventConfig({ new_heroes: { enabled: true, features: { allowPaladin: true, allowNecromancer: false } } });
+    const palOnly = enabledClasses("2026-12-29");
+    applyEventConfig({ new_heroes: { enabled: true, features: { allowPaladin: true, allowNecromancer: true } } });
+    const bothOn = enabledClasses("2026-12-29");
+    applyEventConfig(null);
+    return { offList, palFieldsOff, necFieldsOff, palOnly, bothOn };
+  })()`);
+  assert.deepEqual([...r.offList], ["warrior", "mage", "archer", "shaman", "rogue"]);
+  assert.ok(r.palFieldsOff > 20, "Paladin skill/stat fields remain exposed in Balance Portal while off");
+  assert.ok(r.necFieldsOff > 20, "Necromancer skill/stat fields remain exposed in Balance Portal while off");
+  assert.deepEqual([...r.palOnly], ["warrior", "mage", "archer", "shaman", "rogue", "paladin"]);
+  assert.deepEqual([...r.bothOn], ["warrior", "mage", "archer", "shaman", "rogue", "paladin", "necromancer"]);
+});

@@ -55,11 +55,12 @@ function introData(plans, persist, bets, names, final, santaRapier, centerRapier
 // ----- hero selection screen -----
 function showHeroPick(done) {
   const old = document.getElementById("heropick"); if (old) old.remove();
-  let pick = S.cls, pBi = 3, pI = 0; const el = document.createElement("div"); el.id = "heropick";
+  const avail = typeof enabledClasses === "function" ? enabledClasses() : Object.keys(CLASSES);
+  let pick = avail.includes(S.cls) ? S.cls : (avail[0] || "warrior"), pBi = 3, pI = 0; const el = document.createElement("div"); el.id = "heropick";
   const paint = () => {
     const v = CLASSES[pick], c = champBase(pick, balV5Now()), ty = heroTypes(pick, balV5Now());
     el.innerHTML = `<div class="hwrap"><h2>Choose your hero</h2><p class="hsub">They lead your army for the whole week and grow with every battle.</p>
-      <div class="htabs" role="tablist">${Object.entries(CLASSES).map(([k, cl]) => `<button type="button" class="htab${pick === k ? " on" : ""}" data-k="${k}" role="tab" aria-selected="${pick === k}"><img alt="" src="${spriteURL("c-" + k)}"><span>${esc(cl.name)}</span></button>`).join("")}</div>
+      <div class="htabs" role="tablist">${avail.map(k => { const cl = CLASSES[k]; return `<button type="button" class="htab${pick === k ? " on" : ""}" data-k="${k}" role="tab" aria-selected="${pick === k}"><img alt="" src="${spriteURL("c-" + k)}"><span>${esc(cl.name)}</span></button>`; }).join("")}</div>
       <div class="hhero-bar">
         <img class="hhero-spr" alt="" src="${spriteURL("c-" + pick)}">
         <div class="ht">

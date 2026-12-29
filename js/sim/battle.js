@@ -129,7 +129,7 @@ function runBattle(plans, seed, opts = {}) {
   const ev = o => { if (fast && !(opts.collectMoments && o.ty === "die")) return; o.t = t; events.push(o); };
   const cdNote = (e, k, ready) => { if (!fast) cdlog.push({ id: e.id, k, t, r: ready }); }; // when a skill or item went on cooldown, for the replay panel (not part of the replay hash)
   const atkEv = (e, o, k) => ev({ ty: "atk", id: e.id, k, dx: o.x - e.x, dy: o.y - e.y });
-  const SHOT_STYLE = { bowman: "arrow", centaur: "arrow", archer: "arrow", sniper: "bullet", mage: "orb", shaman: "spirit", healer: "heal", necro: "bone", dragon: "flame", tower: "tarrow1", tower2: "tarrow2", towerA: "tarrow", towerF: "tfire", towerB: "tbomb", towerM: "tarc", towerS: "tsnipe" }; // each ranged unit and tower gets its own procedural projectile in the replay (display only)
+  const SHOT_STYLE = { bowman: "arrow", centaur: "arrow", archer: "arrow", sniper: "bullet", mage: "orb", shaman: "spirit", necromancer: "bone", spirit: "spirit", healer: "heal", necro: "bone", dragon: "flame", tower: "tarrow1", tower2: "tarrow2", towerA: "tarrow", towerF: "tfire", towerB: "tbomb", towerM: "tarc", towerS: "tsnipe" }; // each ranged unit and tower gets its own procedural projectile in the replay (display only)
   const shot = (a, b, c, w = 1, st) => ev({ ty: "shot", x1: a.x, y1: a.y - .35, x2: b.x, y2: b.y - .35, c, w, ...(st ? { sk: st, sc: a.kind === "champ" ? 1.4 : 1 } : {}) });
   const slash = (b, c = "#fff") => ev({ ty: "slash", x: b.x, y: b.y - .35, c });
   const aoe = (x, y, r, c, dur = .6) => ev({ ty: "aoe", x, y, r, c, dur });
@@ -188,7 +188,7 @@ function runBattle(plans, seed, opts = {}) {
   function add(o) { const slot = TV1 ? (slotN[o.pid] = (slotN[o.pid] || 0) + 1) : 0; Object.assign(o, { id: ents.length, slot, fx: {}, dots: [], atkT: (TV1 ? fixedFrac(slot) : rng()) * .8, tgt: null, rt: 0, dead: false, hitT: -9, moveT: -9, tel: { dealt: 0, toChamp: 0, toUnit: 0, toCastle: 0, taken: 0, healed: 0, kills: 0, hkills: 0, ukills: 0, deaths: 0, diedAt: null, ab: {} } }); ents.push(o); return o; }
   const abRec = (e, name) => e.tel.ab[name] || (e.tel.ab[name] = { casts: 0, dmg: 0, heal: 0 });
   const abName = (e, k) => (k === "a4" ? "Vigour" : k === "ult" ? CLASSES[e.cls].ult.name : CLASSES[e.cls].abilities.find(a => a.key === k).name);
-  const DOT_AB = { burn: "Fireball", bleed: "Cleave", fire: "Volley", poison: "Poison Blade", orb: "Orb of Venom" };
+  const DOT_AB = { burn: "Fireball", bleed: "Cleave", fire: "Volley", poison: "Poison Blade", orb: "Orb of Venom", rot: "Blighted Touch" };
   // skill-tree heroes (battles with opts.heroV3): all their skills live in sim/heroTrees.js, which reaches the battle through these hooks
   const kit = HV3 ? makeTreeKit({ v4: V4, fixT: TV1, ents, DT, d, fxv, setFx, deal, heal, enemiesNear, friendsNear, minBy, ev, aoe, shot, slash, txt, add, pending, walls, traps, P, order, rng, NN, allied, hostile, log,
     t: () => t, sd: () => sdOn(), sdR: () => (sd && sd.r) || 0, tickN: n => tick % n === 0, tickNo: () => tick, getAb: () => curAb, setAb: v => { curAb = v; }, abRec, atkEv, vis, fighting, kill: (e, s) => kill(e, s), cd: cdNote, blink: (e, x, y) => blink(e, x, y), wallAt: (e, x, y) => wallAt(e, x, y), addDot: (a, b, c, d2, k) => addDot(a, b, c, d2, k),
@@ -734,7 +734,8 @@ function runBattle(plans, seed, opts = {}) {
     if (src && src.cls === "rogue" && tgt.kind !== "castle" && !o.noFinish && FINISH_BONUS > 1 && tgt.hp / tgt.maxhp < FINISH_AT) m *= FINISH_BONUS;
     const preDef = m;
     if (HV3) { m *= kit.mul(src, tgt, o, atype); if (o.critMul) m *= o.critMul; }
-    m *= 1 - Math.min(.75, tgt.armor * (1 - (o.pierce || 0)) + (tgt.dmgRed || 0) * (1 - (o.pierce || 0)));
+    const effArmor = Math.max(0, tgt.armor * (1 - fxv(tgt, "armordown")));
+    m *= 1 - Math.min(.75, effArmor * (1 - (o.pierce || 0)) + (tgt.dmgRed || 0) * (1 - (o.pierce || 0)));
     const wall = fxv(tgt, "wall");
     if (wall) { const blocked = amt * m * wall; m *= 1 - wall; if (tgt.reflect && live(src) && !o.reflected) deal(tgt, src, blocked * .2, { aoe: 1, reflected: 1, ab: "Shield Wall" }); }
     m *= 1 + fxv(tgt, "vuln"); m *= (1 - fxv(tgt, "guard")) * (1 - fxv(tgt, "aura_dr"));
@@ -787,7 +788,7 @@ function runBattle(plans, seed, opts = {}) {
     }
     const credit = src && (src.owner || src);
     if (credit) {
-      const label = o.ab || curAb || (src.kind === "summon" ? "Spirit Wolves" : src.kind === "castle" ? "Tower" : "Auto attack");
+      const label = o.ab || curAb || (src.kind === "summon" ? (src.summonAb || "Spirit Wolves") : src.kind === "castle" ? "Tower" : "Auto attack");
       credit.tel.dealt += eff; abRec(credit, label).dmg += eff;
       if (tgt.kind !== "castle" && P[credit.pid]) { const B = P[credit.pid].burst || (P[credit.pid].burst = {}), k = Math.floor(t * 2); B[k] = B[k] || [0, tgt.x, tgt.y]; B[k][0] += eff; B[k][1] = tgt.x; B[k][2] = tgt.y; }
       if (tgt.kind === "castle" && P[credit.pid] && credit.pid !== tgt.pid) { P[credit.pid].castleDmg = (P[credit.pid].castleDmg || 0) + eff; const s2 = st(tgt.pid); s2.castleTaken += eff; s2.castleBy[credit.pid] = (s2.castleBy[credit.pid] || 0) + eff; }

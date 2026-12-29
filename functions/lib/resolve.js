@@ -70,7 +70,7 @@ async function loadWorld(gameRef, cfg, day, profiles = null) {
   const W = { config, players: {}, battles: {}, diplomacy: battleAgreements(pacts) };
   battles.forEach(d => { const b = d.data(), k = dayOf(d.id); if ((b.war || 1) === war && k < day) W.battles[k] = b; });
   // bots made before bots had a class saved fought as Warriors: give each a class, nobody else's where possible, and save it so it stays put
-  const heroes = Object.keys(g().get("CLASSES")), taken = {}; pubs.docs.forEach(d => { const c = d.get("cls"); if (c) taken[c] = (taken[c] || 0) + 1; });
+  const enabledFn = g().get("enabledClasses"), heroes = typeof enabledFn === "function" ? enabledFn(day) : Object.keys(g().get("CLASSES")), taken = {}; pubs.docs.forEach(d => { const c = d.get("cls"); if (c) taken[c] = (taken[c] || 0) + 1; });
   const bots = pubs.docs.filter(d => d.get("bot") && !d.get("left")).sort((a, b) => (a.get("joinedAt") || 0) - (b.get("joinedAt") || 0) || (a.id < b.id ? -1 : 1)), seen = new Set();
   const noCls = bots.filter(d => { const c = d.get("cls"), ok = heroes.includes(c) && (!seen.has(c) || seen.size >= heroes.length); if (ok) seen.add(c); return !ok; }); // no class, or a repeat while some class is unused
   noCls.forEach(d => { const c = d.get("cls"); if (taken[c]) taken[c]--; }); // their old class no longer counts as taken
