@@ -1540,13 +1540,62 @@ test("4-tier shop restructure: strict monotonic tier pricing, all icons exist, a
   assert.deepEqual([...r.counts], [12, 12, 12, 10], "4 tiers should have 12 / 12 / 12 / 10 items");
   assert.equal(r.monotonic, true, "Tier prices must be strictly non-overlapping from T1 through T4");
   assert.equal(r.parity, true, "fast and full battles with new T1-T4 items must produce identical hashes");
-  assert.equal(r.sparkUsed, true, "Sparkstone 4th-hit zap must deal damage");
+  assert.equal(r.sparkUsed, true, "Sparkstone 3rd-hit zap must deal damage");
   assert.equal(r.heartHealed, true, "Titan's Heart must heal in combat");
   assert.equal(r.mirrorCast, true, "Mirror Shield active barrier must trigger below 55% HP");
   assert.equal(r.botT4, true, "Bots must unlock Tier 4 items by Day 6");
   for (const k of r.allKeys) {
     assert.ok(fs.existsSync(path.join(ROOT, "items", k + ".webp")), `Missing icon file items/${k}.webp`);
   }
+});
+
+test("Sparkstone procs every 3rd basic attack with True Strike against dodge", () => {
+  const r = sim.run(`(() => {
+    const L = seatLayout(2, true), m = Math.floor(L.N / 2);
+    const mk = (pid, c, cls, items, tree) => ({
+      pid, name: pid, color: "#2f5fa8", cls, castle: pid === "a" ? [1, 1] : [L.N - 2, L.N - 2], level: 10,
+      tree, ranks: {}, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+      items, stance: "aggressive", noRetreat: true, prio: PRIORITIES.slice(), rules: [],
+      pieces: [{ kind: "champ", r: m, c }], pacts: [], hostile: [], betray: {},
+      targets: [pid === "a" ? "b" : "a"], tmode: "list", heading: "near",
+      zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true, itemV6: true, skV2: true, lvlV2: true,
+    });
+    const opts = { N: L.N, duel: {}, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true };
+    const duel = runBattle([
+      mk("a", m - 1, "warrior", ["sparkstone"], { ...emptyTree(), base: 1, b1: [0, 0, 0, 0, 0, 0] }),
+      mk("b", m, "rogue", ["evasion", "heart"], { ...emptyTree(), base: 1, b3: [4, 2, 2, 0, 0, 0] }),
+    ], 77, opts);
+    const fast = runBattle([
+      mk("a", m - 1, "warrior", ["sparkstone"], { ...emptyTree(), base: 1, b1: [0, 0, 0, 0, 0, 0] }),
+      mk("b", m, "rogue", ["evasion", "heart"], { ...emptyTree(), base: 1, b3: [4, 2, 2, 0, 0, 0] }),
+    ], 77, { ...opts, fast: true });
+    const aId = duel.meta.findIndex(x => x.pid === "a" && x.kind === "champ");
+    const aAtks = duel.events.filter(e => e.ty === "atk" && e.id === aId && e.k !== "c");
+    const dodgeTs = new Set(duel.events.filter(e => e.ty === "txt" && e.s === "Dodge" && Math.abs(e.x - m) < 3).map(e => e.t));
+    let thirdDodged = 0, nonThirdDodged = 0;
+    aAtks.forEach((ev, i) => {
+      const dodged = dodgeTs.has(ev.t);
+      if ((i + 1) % 3 === 0) { if (dodged) thirdDodged++; }
+      else if (dodged) nonThirdDodged++;
+    });
+    const aTel = duel.tel.ents.find(e => e.pid === "a" && e.kind === "champ");
+    return {
+      sparkEvery: ITEM_FX.sparkEvery,
+      desc: itemLiveDesc("sparkstone"),
+      totalAtks: aAtks.length,
+      thirdDodged,
+      nonThirdDodged,
+      sparkDmg: (aTel.ab && aTel.ab.Sparkstone && aTel.ab.Sparkstone.dmg) || 0,
+      parity: battleHash(duel) === battleHash(fast),
+    };
+  })()`);
+  assert.equal(r.sparkEvery, 3, "Sparkstone must proc every 3rd basic attack");
+  assert.match(r.desc, /3rd.*True Strike/i, "Sparkstone live description must state 3rd attack and True Strike");
+  assert.ok(r.totalAtks >= 6, `Expected at least 6 attacks to test Sparkstone cadence (got ${r.totalAtks})`);
+  assert.equal(r.thirdDodged, 0, "Sparkstone 3rd basic attack must never be dodged");
+  assert.ok(r.nonThirdDodged > 0, "Non-proc basic attacks should still be dodgeable");
+  assert.ok(r.sparkDmg > 0, "Sparkstone zap must deal damage");
+  assert.equal(r.parity, true, "Sparkstone fast and full battles must produce identical hashes");
 });
 
 test("negative & positive regressions: ranged block 70%, MKB control, snare range, wall pathing, free waves, admin 4-tier validation, fireorb/tower VFX", () => {

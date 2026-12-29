@@ -1897,7 +1897,12 @@ function runBattle(plans, seed, opts = {}) {
       if (e.range > 1.5) shot(e, o, e.shot || "#fff", 1, SHOT_STYLE[e.kind === "champ" ? e.cls : e.key]); else slash(o);
       if (e.itemCrit && rng() < e.itemCrit[0]) e.icm = e.itemCrit[1];
       if (e.key === "sniper" && e.ut >= 2 && rng() < .25) e.icm = Math.max(e.icm || 0, 2); // Headhunter 25% crit
+      let sparkProc = false;
+      if (e.itemSet && e.itemSet.has("sparkstone")) { e.sparkN = (e.sparkN || 0) + 1; if (e.sparkN % ITEM_FX.sparkEvery === 0) sparkProc = true; }
+      const prevTs = e.trueStrike;
+      if (sparkProc) e.trueStrike = true;
       const dealt = HV3 && e.tr ? kit.basic(e, o) : deal(e, o, e.atk); if (e.itemCrit || e.icm) e.icm = 0;
+      e.trueStrike = prevTs;
       if (dealt && e.orbCols) ev({ ty: "orbfx", id: e.id, x: o.x, y: o.y - .35, cs: e.orbCols, ks: e.orbKeys });
       if (e.key === "mage" && e.ut >= 2 && live(o)) { setFx(o, "slow", 2, .25); setFx(o, "mvuln", 2, .15); }
       if (e.splash) enemiesNear(e, o.x, o.y, e.splashR || 1.3).filter(x => x !== o && (!e.cat || x.kind !== "castle") && (!tower || defenceCanTarget(e, x))).forEach(x => { deal(e, x, e.atk * e.splash, { aoe: 1, splash: 1 }); if (e.key === "mage" && e.ut >= 2 && live(x)) { setFx(x, "slow", 2, .25); setFx(x, "mvuln", 2, .15); } });
@@ -1915,7 +1920,7 @@ function runBattle(plans, seed, opts = {}) {
         if (e.itemSet.has("frostdagger")) setFx(o, "slow", ITEM_FX.frostDur, ITEM_FX.frostSlow * cs); if (e.itemSet.has("venomorb")) addDot(o, e, ITEM_FX.venomDps * cs, ITEM_FX.venomDur, "orb");
         if (e.itemSet.has("corruptorb")) setFx(o, "vuln", ITEM_FX.corruptDur, ITEM_FX.corruptVuln * cs);
         if (e.itemSet.has("fireorb")) { const fr = e.itemV6 ? ITEM_V6.fireR : 1.3, sp = enemiesNear(e, o.x, o.y, fr).filter(x => x !== o); ev({ ty: "fireorb", x: o.x, y: o.y, r: fr, dur: .35 }); sp.forEach(x => deal(e, x, dealt * (e.itemV6 ? ITEM_V6.fireSplash : .35) * cs, { aoe: 1, ab: "Orb of Fire", itemProc: 1 })); }
-        if (e.itemSet.has("sparkstone")) { e.sparkN = (e.sparkN || 0) + 1; if (e.sparkN % ITEM_FX.sparkEvery === 0 && live(o)) { shot(e, o, "#70c8ff", 1.5); deal(e, o, ITEM_FX.sparkDmg * cs, { aoe: 1, ab: "Sparkstone", atype: "magic", itemProc: 1 }); } }
+        if (sparkProc && live(o)) { shot(e, o, "#70c8ff", 1.5); deal(e, o, ITEM_FX.sparkDmg * cs, { aoe: 1, ab: "Sparkstone", atype: "magic", itemProc: 1 }); }
         if (e.itemSet.has("maelstrom") && rng() < ITEM_FX.maelChance) {
           let cur = o; const hit = new Set([o]);
           deal(e, o, ITEM_FX.maelDmg * cs, { aoe: 1, ab: "Maelstrom", atype: "magic", itemProc: 1 }); shot(e, o, "#64d8ff", 2);
