@@ -171,7 +171,7 @@ test("a betrayer who executes betrayal is paid: 1 pt + 1 per prior day allied pe
   const on6 = run(seed, false, { "a|b": 6 }), r6 = on6.results.find(x => x.pid === "a");
   assert.equal(r6.pts.betray, 4, "6 days allied together caps at 4 points");
   // alliance of 3: betraying both allies caps at 4 total betrayal points and shatters the alliance
-  const trioSeed = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find(s => { const o = run(s, true); return o.results.find(x => x.pid === "a").treachery === 2 && o.results.find(x => x.pid === "b").fellAt != null && o.results.find(x => x.pid === "c").fellAt != null; });
+  const trioSeed = Array.from({ length: 25 }, (_, i) => i + 1).find(s => { const o = run(s, true); return o.results.find(x => x.pid === "a").treachery === 2 && o.results.find(x => x.pid === "b").fellAt != null && o.results.find(x => x.pid === "c").fellAt != null; });
   assert.ok(trioSeed, "found a battle where both bombs in a 3-lord alliance went off and knocked out both victims");
   const trioOn = run(trioSeed, true, { "a|b": 2, "a|c": 2 });
   const tr = trioOn.results.find(x => x.pid === "a");

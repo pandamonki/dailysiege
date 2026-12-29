@@ -158,7 +158,8 @@ function deploymentTab() {
   const field = S.owned.filter(u => placedAt(u.id)), reserve = S.owned.filter(u => !placedAt(u.id) && !inGarrison(u.id));
   const nonCapField = field.filter(u => u.id !== cap);
   const fUsed = fieldCount(), rUsed = reserveCount();
-  const fieldVacCount = Math.max(0, FIELD_MAX - fUsed - (cap ? 0 : 1));
+  const showCapVac = !cap && fUsed < FIELD_MAX;
+  const fieldVacCount = Math.max(0, FIELD_MAX - fUsed - (showCapVac ? 1 : 0));
   const fieldVacancies = Array.from({ length: fieldVacCount }, (_, i) => vacantPlace("dep", i < reserve.length ? "Deploy" : "Free", selected));
   const resVacCount = Math.max(0, RESERVE_MAX - rUsed);
   const orderState = isLive() && LIVE.readOnly ? "Viewing only" : sealPending() ? "Saving orders…" : 'Orders sealed <button class="btn small" data-act="unseal">Draft new orders</button>';
@@ -172,7 +173,7 @@ function deploymentTab() {
     </div>
     <div class="dp-field" data-drop="dep">
       <div class="dp-line"><b>Field</b><span>${fUsed}/${FIELD_MAX} deployed</span>${captainItemPill()}</div>
-      <div class="dp-slots field">${captainSlotTile(selected)}${nonCapField.map(u => soldierTile(u.id, selected)).join("")}${fieldVacancies.join("")}</div>
+      <div class="dp-slots field">${cap || showCapVac ? captainSlotTile(selected) : ""}${nonCapField.map(u => soldierTile(u.id, selected)).join("")}${fieldVacancies.join("")}</div>
     </div>
     ${S.garrison.map((w, i) => garrisonWaveHTML(w, i, selected)).join("")}
     ${wavesOpen() ? `<p class="dp-help"><b>Rush</b> can send the next eligible wave early below 75%, 50% and 25% castle health. Earlier waves count. Turning it off keeps the normal trigger and fallback. Waves leave at least ${WAVE_GAP_V5}s apart, even at fallback. They defend home first, then join the Front.</p>` : ""}

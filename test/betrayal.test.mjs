@@ -220,8 +220,8 @@ test("edge case: mutual betrayal (both allies betray each other) resolves cleanl
   a.betray = { [b.pid]: "base" };
   b.betray = { [a.pid]: "hero" };
   const res = runBattle(m.plans, 99, { ...m.opts, fast: false });
-  const bets = res.hl.filter(h => h.kind === "betray" && (h.pid === a.pid || h.pid === b.pid));
-  assert.equal(bets.length, 1, "only the first traitor to arrive triggers the betrayal");
+  const executedBets = res.hl.filter(h => h.kind === "betray" && !h.failed && (h.pid === a.pid || h.pid === b.pid));
+  assert.equal(executedBets.length, 1, "only the first traitor to arrive executes the betrayal");
   assert.ok(res.feudsNew.includes("p0|p1"), "feud is established once");
 });
 
@@ -259,7 +259,7 @@ test("negative: betrayal set on a non-allied lord never fires and grants 0 treac
   assert.equal(res.feudsNew.length, 0);
 });
 
-test("negative: traitor hero dies permanently (0 respawns) before reaching ally -> betrayal never fires and no feud", () => {
+test("negative: traitor hero dies permanently (0 respawns) before reaching ally -> strike fails, plot exposed, 0 treachery pts", () => {
   const m = buildRealisticMatch(4, 2, 0);
   const [a, b, c] = m.plans;
   a.pacts = [b.pid]; b.pacts = [a.pid];
@@ -279,11 +279,13 @@ test("negative: traitor hero dies permanently (0 respawns) before reaching ally 
   ];
   const res = runBattle(m.plans, 33, { ...m.opts, fast: false, duel: true });
   assert.ok(res.events.some(e => e.ty === "die" && res.meta[e.id].kind === "champ" && res.meta[e.id].pid === a.pid));
-  assert.equal(res.hl.filter(h => h.kind === "betray" && h.pid === a.pid).length, 0);
-  assert.ok(!res.feudsNew.includes("p0|p1"));
+  assert.equal(res.hl.filter(h => h.kind === "betray" && !h.failed && h.pid === a.pid).length, 0);
+  assert.equal(res.hl.filter(h => h.kind === "betray" && h.failed && h.pid === a.pid).length, 1);
+  assert.ok(res.feudsNew.includes("p0|p1"));
+  assert.ok(!res.results.find(r => r.pid === a.pid).treachery);
 });
 
-test("negative: target ally already eliminated before arrival -> hero betrayal never fires", () => {
+test("negative: target ally already eliminated before arrival -> hero betrayal fails to execute, plot exposed, 0 treachery pts", () => {
   const m = buildRealisticMatch(4, 2, 0);
   const [a, b, c] = m.plans;
   a.pacts = [b.pid]; b.pacts = [a.pid];
@@ -297,8 +299,10 @@ test("negative: target ally already eliminated before arrival -> hero betrayal n
     { kind: "unit", type: "cart", lvl: 3, hp: 1, r: b.castle[0], c: b.castle[1] },
   ];
   const res = runBattle(m.plans, 44, { ...m.opts, fast: false });
-  assert.equal(res.hl.filter(h => h.kind === "betray" && h.pid === a.pid).length, 0);
-  assert.ok(!res.feudsNew.includes("p0|p1"));
+  assert.equal(res.hl.filter(h => h.kind === "betray" && !h.failed && h.pid === a.pid).length, 0);
+  assert.equal(res.hl.filter(h => h.kind === "betray" && h.failed && h.pid === a.pid).length, 1);
+  assert.ok(res.feudsNew.includes("p0|p1"));
+  assert.ok(!res.results.find(r => r.pid === a.pid).treachery);
 });
 
 test("cast-out rule: traitor is cast out of a 3-lord alliance while remaining two stay allied and can execute a secondary betrayal", () => {

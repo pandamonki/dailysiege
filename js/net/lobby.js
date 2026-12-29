@@ -232,7 +232,7 @@ function renderLobby() {
       <p class="muted">${warBattleRule(cfg)} · ${cfg.publicAlliances ? "Public" : "Private"} alliances</p>
     </div>
     <div class="lbox lbox-tight">
-      <div class="lrow"><span class="coat"><img alt="" src="${bannerURL({ ...(S.banner || defaultBanner()), c1: MY_COLOR }, MY_COLOR, 40, 54)}"><span><b>${esc(lordLabel(me) || MY_NAME)}</b><br><small class="muted">${TEAM_COLOR_NAMES[MY_COLOR] || ""} army · ${esc(CLASSES[S.cls].name)}${mySit ? " · Sitting out" : myReady ? " · Ready" : " · Not ready"}</small></span></span><button class="btn small wood" data-act="lobbyedit">Edit profile</button></div>
+      <div class="lrow"><span class="coat"><img alt="" src="${bannerURL({ ...(S.banner || defaultBanner()), c1: MY_COLOR }, MY_COLOR, 40, 54)}"><span><b>${esc(lordLabel(me) || MY_NAME)}</b><br><small class="muted">${TEAM_COLOR_NAMES[MY_COLOR] || ""} army · ${esc(CLASSES[S.cls].name)}${mySit ? " · Sitting out" : myReady ? " · Ready" : " · Not ready"}</small></span></span><button class="btn small wood" data-act="lobbyedit">War profile</button></div>
       <div class="lactions">
         ${mySit
           ? `<button class="btn wax" data-act="lobbysitout"${off}>Join War ${curWarNo()}</button>`
@@ -253,7 +253,7 @@ async function registerMe() {
   const wasPending = !!me.pending;
   if (wasPending && peopleSeated() >= seatCap()) { toast(`Sorry, all ${seatCap()} seats are taken.`); renderLobby(); return; }
   S.banner = { ...S.banner, ...rosterTaunts(S.banner, warSeats().roster) };
-  const patch = { nick, real, state: S }; if (wasPending) { patch.pending = false; patch.joinedAt = Date.now(); }
+  const patch = { nick, real, state: S }; if (wasPending) { patch.pending = false; patch.joinedAt = Date.now(); patch.readyWar = curWarNo(); patch.sitOutWar = 0; }
   clearTimeout(saveTimer); saveTimer = null; // the patch carries the latest state, so a pending autosave isn't needed
   const db = LIVE.db; LIVE.registering = true;
   document.activeElement?.blur(); renderLobby();

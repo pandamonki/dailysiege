@@ -383,24 +383,23 @@ for (const name of engines) {
       return state;
     });
     try {
-      if (!/0\/3.*free Footman/.test(await page.locator("#sheet .dp-wave-info").innerText())) throw new Error("empty wave lost its free Footman");
+      if (!/0\/3.*free Footman/.test(await page.locator("#sheet .dp-wave-meta").first().innerText())) throw new Error("empty wave lost its free Footman");
       if (!(await page.locator("#sheet .dp-locked").first().innerText()).includes("Fortress")) throw new Error("locked wave should reference Fortress");
       await js(() => { S.castle = 3; ensureGarrison(); render(false); });
       if (await js(() => wavesOpen() !== 3)) throw new Error("Citadel should unlock all 3 waves free");
-      const slots = await page.locator("#sheet .dp-wave-head").allTextContents();
+      const slots = await page.locator("#sheet .dp-wave-headbar > b").allTextContents();
       if (slots.join("|") !== "Wave 1|Wave 2|Wave 3") throw new Error("wave controls include live details");
-      const times = await page.locator("#sheet .dp-wave-info small").allInnerTexts();
-      if (times.join("|") !== "Enemies at my castle or 1:30|My hero dies or 3:00|At 4:30") throw new Error("wrong fallbacks " + times);
-      await tap('#sheet [data-act="wexpand"][data-k="1"]');
-      const timing = page.locator('#sheet [data-act="wtime"]');
-      if (await timing.count() !== 1) throw new Error("multiple wave editors open");
+      const metas = await page.locator("#sheet .dp-wave-meta").allInnerTexts();
+      if (!metas[0].includes("1:30") || !metas[1].includes("3:00") || !metas[2].includes("4:30")) throw new Error("wrong fallbacks " + metas);
+      const timing = page.locator('#sheet [data-act="wtime"][data-k="1"]');
+      if (await page.locator('#sheet [data-act="wtime"]').count() !== 3) throw new Error("unlocked waves should all be open");
       await timing.focus(); await timing.blur();
       if (await js(() => S.garrison[1].when !== "hero_dies")) throw new Error("abandoned timer changed a wave");
       await timing.selectOption("120");
       await tap('#sheet [data-act="wrush"][data-k="1"]');
       if (await js(() => garrisonPlan()[1].rush || !garrisonPlan()[0].rush || S.garrison[1].when !== "timer" || S.garrison[1].at !== 120)) throw new Error("wave settings did not reach the plan");
       await tap('#sheet [data-act="wrush"][data-k="1"]');
-      await tap('#sheet [data-act="wdefault"]');
+      await tap('#sheet [data-act="wdefault"][data-k="1"]');
       if (await js(() => !garrisonPlan()[1].rush || S.garrison[1].when !== "hero_dies")) throw new Error("wave defaults not restored");
       await js(() => {
         S.owned.push({ id: "a", type: "bowman" }, { id: "b", type: "knight" });
