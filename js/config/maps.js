@@ -64,7 +64,7 @@ function mapSizeForLayout(n, v2, mapId) {
 function mapFocusFor(castle, size, mapId) {
   const ctr = (size - 1) / 2;
   if (normMapId(mapId) === "figure8" && castle) {
-    const off = size * 0.235;
+    const off = size * 0.26;
     return [castle[0] < ctr ? ctr - off : ctr + off, ctr];
   }
   return [ctr, ctr];
@@ -124,9 +124,9 @@ function mapCastlesFor(n, size, v2, mapId) {
     // Top Circle: Rank 1 (King) at 12 o'clock apex (-PI/2), Rank nTop at 6 o'clock (+PI/2) above waist.
     // Bottom Circle: Rank nTop+1 at 12 o'clock (-PI/2) below waist, remaining alternating down to bottom.
     const nTop = Math.ceil(n / 2), nBot = n - nTop;
-    const off = size * 0.235;
+    const off = size * 0.26;
     const cyTop = c - off, cyBot = c + off;
-    const R = Math.max(3.1, off - 1.35);
+    const R = Math.max(2.9, off - 2.35);
     const ringOrder = (count, cy, startAtTop) => {
       if (count <= 0) return [];
       const angles = [];
@@ -159,10 +159,12 @@ function mapCastlesFor(n, size, v2, mapId) {
     };
     const topSeats = ringOrder(nTop, cyTop, true);
     const botSeats = ringOrder(nBot, cyBot, true);
-    // Ensure the two waist-adjacent seats never collide on the same tile on tiny maps.
-    if (topSeats.length && botSeats.length && topSeats[topSeats.length - 1][0] >= botSeats[0][0] - 1) {
-      topSeats[topSeats.length - 1][0] = Math.max(2, Math.floor(c) - 2);
-      botSeats[0][0] = Math.min(size - 3, Math.ceil(c) + 2);
+    // Keep the waist-adjacent castles clearly outside the central Hill (at least 2.5 tiles from centre).
+    if (topSeats.length && topSeats[topSeats.length - 1][0] > Math.floor(c) - 3) {
+      topSeats[topSeats.length - 1][0] = Math.max(2, Math.floor(c) - 3);
+    }
+    if (botSeats.length && botSeats[0][0] < Math.ceil(c) + 3) {
+      botSeats[0][0] = Math.min(size - 3, Math.ceil(c) + 3);
     }
     return [...topSeats, ...botSeats];
   }
@@ -310,10 +312,10 @@ function mapTreeGeom(n, size, castles, mapId) {
   }
 
   if (id === "figure8") {
-    const off = size * 0.235;
+    const off = size * 0.26;
     const cyTop = cc - off, cyBot = cc + off;
-    const clearR = Math.max(4.4, off + 0.55);
-    const waistHalfW = 2.15;
+    const clearR = Math.max(4.4, off - 0.15);
+    const waistHalfW = 2.25;
     const fig8 = { cx: cc, cyTop, cyBot, r: clearR, waistHalfW };
     const rim = () => half * 2;
     const clumps = [];
