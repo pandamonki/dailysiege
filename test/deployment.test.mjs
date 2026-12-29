@@ -29,10 +29,12 @@ test("two occupied waves exchange soldiers without granting a seventh field plac
   assert.equal(game.run('soldierLocation("u7")'), "w:0:0");
   assert.equal(game.run('soldierLocation("u6")'), "w:1:0");
   assert.equal(game.run("formationIssue()"), null);
-  for (const move of ['deployUnit("u7")', 'reserveUnit("u7")', 'moveSoldier("u7", "f:" + keys[8])',
+  for (const move of ['deployUnit("u7")', 'moveSoldier("u7", "f:" + keys[8])',
     'assignWave("u0", 2, 0)', 'assignWave("u0", 0, 3)', 'assignWave("u0", 0, -1)']) refused(game, move);
-  game.run('S.garrison[0].slots[0] = null');
-  assert.ok(game.run("formationIssue()"));
+  assert.equal(game.run('reserveUnit("u7")'), null, "reserve does not consume a field place");
+  assert.equal(game.run("fieldCount()"), 6);
+  assert.equal(game.run("reserveCount()"), 1);
+  assert.equal(game.run("formationIssue()"), null);
   refused(game, 'deployUnit("u7")');
   assert.equal(game.run('assignWave("u7", 0, 0); formationIssue()'), null);
 });
@@ -48,7 +50,8 @@ test("all combinations of field, reserve and wave swaps preserve positions and s
     assert.equal(game.run(`soldierLocation("u${i}")`), b);
     assert.equal(game.run(`soldierLocation("u${j}")`), a);
     assert.equal(game.run("formationIssue()"), null);
-    assert.equal(game.run("fieldCount()"), 6);
+    assert.equal(game.run("fieldCount()"), 4);
+    assert.equal(game.run("reserveCount()"), 2);
     assert.equal(game.run("Object.values(S.place).length"), 4);
   }
 });

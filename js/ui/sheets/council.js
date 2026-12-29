@@ -1,8 +1,6 @@
 // War council: rivals, alliances, strategy, orders, sealing
 
 const clsName = c => (c ? CLASSES[c].name : "Class unknown");
-const GOLD_STEPS = [0, 50, 100, 150, 200, 300, 400, 500, 750, 1000];
-const stepGold = (v, dir) => { const i = GOLD_STEPS.findIndex(x => x >= v); const j = Math.max(0, Math.min(GOLD_STEPS.length - 1, (i < 0 ? GOLD_STEPS.length - 1 : i) + dir)); return GOLD_STEPS[j]; };
 function sideOf(r) { // where a rival sits relative to you, looking toward the centre
   const fy = CENTRE - CASTLE[0], fx = CENTRE - CASTLE[1], vy = r.pos[0] - CASTLE[0], vx = r.pos[1] - CASTLE[1];
   const cross = fx * vy - fy * vx, dot = (fx * vx + fy * vy) / ((Math.hypot(fx, fy) * Math.hypot(vx, vy)) || 1);
@@ -14,7 +12,7 @@ function incomingOffer(r) { // an invitation sent to me in the previous planning
   if (isLive()) { const now = latestPlan(r.live, liveClock().planDay, true), x = now && now.offers && now.offers[LIVE.uid]; if (x && x.day === prevDayKey()) o = x; }
   else { const x = (RIVAL_AI[r.id] && RIVAL_AI[r.id].offers || {}).you; if (x && DAY >= 2 && !(S.declined || {})[r.id]) o = x; }
   if (!o || carriedPartners().includes(r.id) || pactsEndToday()) return null;
-  return { gold: o.gold || 0, reply: (S.replies || {})[r.id] || null };
+  return { reply: (S.replies || {})[r.id] || null };
 }
 // alliances v2: when a lord invites my alliance, each of us must accept. What my ally has answered, as far as this device can know:
 // a human's answer is shared on their public profile; a bot's follows its terms. "uninvited" means the inviter never asked them.
@@ -23,13 +21,13 @@ function offerFrom(r, toId) {
   const x = ((RIVAL_AI[r.id] && RIVAL_AI[r.id].offers) || {})[toId]; return x && DAY >= 2 ? x : null;
 }
 function botTerms(pid, inviter) {
-  if (!isLive()) return (((RIVAL_AI[pid] || {}).terms) || {})[inviter] || { mode: "accept", min: 200 };
+  if (!isLive()) return (((RIVAL_AI[pid] || {}).terms) || {})[inviter] || { mode: "accept" };
   const ck = liveClock(), ids = rosterFor(ck.week).map(p => p.uid), rkm = rankMap(ck.dayNo > 1 ? wStandings(LIVE, ck.week, addDays(ck.planDay, -1)) : {}, ids);
-  return (wBotDiplomacy(pid, ck.planDay, ids, rkm, feudsBefore(ck.planDay, ck.week)).terms || {})[inviter] || { mode: "accept", min: 200 };
+  return (wBotDiplomacy(pid, ck.planDay, ids, rkm, feudsBefore(ck.planDay, ck.week)).terms || {})[inviter] || { mode: "accept" };
 }
 function allyAnswer(pid, inviter) {
   const r = RIVALS.find(q => q.id === inviter), off = r && offerFrom(r, pid); if (!off) return "uninvited";
-  if (!isLive() || (LIVE.players[pid] && LIVE.players[pid].bot)) { const t = botTerms(pid, inviter); return t.mode !== "refuse" && (off.gold || 0) >= (t.min || 0) ? "accept" : "reject"; }
+  if (!isLive() || (LIVE.players[pid] && LIVE.players[pid].bot)) { const t = botTerms(pid, inviter); return t.mode !== "refuse" ? "accept" : "reject"; }
   const p = LIVE.players[pid] || {}, day = liveClock().planDay, pub = p.allyReplies, st = p.state;
   const a = pub && pub.day === day ? (pub.r || {})[inviter] : st && st.day === day ? (st.replies || {})[inviter] : null;
   return a === "accept" || a === "reject" ? a : "pending";
@@ -123,7 +121,7 @@ function ensureDip() {
   RIVALS.slice().sort((a, b) => (near(a) - near(b)) || (tie(a) - tie(b))).forEach(r => {
     if (!placed.has(r.id)) S.lists[pickV1Now() ? "neutral" : "hostile"].push(r.id); // with pick-your-targets nobody is a target until chosen
     S.diplo[r.id] = S.diplo[r.id] || {}; S.diplo[r.id].clues = S.diplo[r.id].clues || [];
-    S.terms[r.id] = S.terms[r.id] || { mode: "accept", min: 200, bmode: "base" };
+    S.terms[r.id] = S.terms[r.id] || { mode: "accept", bmode: "base" };
   });
   Object.keys(S.offers).forEach(id => { const o = S.offers[id]; if (!ids.includes(id) || !o || o.day == null) delete S.offers[id]; });
   Object.keys(S.replies).forEach(id => { if (!ids.includes(id)) delete S.replies[id]; });
@@ -138,7 +136,6 @@ function syncBetrayTargets() {
   S.lists.hostile = [...locked, ...rest].slice(0, pickMax());
   S.lists.neutral = (S.lists.neutral || []).filter(id => !locked.includes(id));
 }
-const liveReserved = () => 0;
 const reserved = (state = S) => (typeof bidsReserved === "function" ? bidsReserved(state) : 0) + (typeof betsReserved === "function" ? betsReserved(state) : 0);
 const avail = () => S.gold - reserved();
 const bucketOf = id => (S.lists.hostile.includes(id) ? "hostile" : (S.offers[id] || carriedPartners().includes(id)) ? "ally" : "neutral");
@@ -237,14 +234,18 @@ function pactHTML() {
       ? `<p class="muted">Plant bombs at both castles and detonate them together.</p>`
       : `<div><small class="muted">Method</small><div class="optrow">${BETRAY_MODES.map(([mk, ml]) => `<button class="btn small${mode === mk ? " on" : ""}" data-act="pmode" data-v="${mk}" data-k="${tid}" ${dis()}>${ml}</button>`).join("")}</div>
          <p class="muted">${mode === "hero" ? "Ambush their hero for 50% max HP, then hunt them down." : "Bomb their castle for 50% max HP, then attack."}</p></div>`}
+    <div><small class="muted">Betrayal timing</small><div class="optrow">${BETRAY_TIMES.map(sec => `<button class="btn small${normBetrayTime(S.pactTime) === sec ? " on" : ""}" data-act="ptime" data-v="${sec}" ${dis()}>${sec}s</button>`).join("")}</div></div>
+    <div class="warnbox"><b class="wt">Timing warning</b><p class="muted">If the battle ends or your target's castle falls before ${normBetrayTime(S.pactTime)}s, the betrayal will fail to trigger — your target will still be notified at the end of the match, you will be branded a Traitor, and you will be cast out of the alliance.</p></div>
     <label class="inline">Betrayal taunt<input type="text" maxlength="60" data-act="ptaunt" data-k="${tauntKey}" placeholder="${esc(DEFAULT_BETRAY_TAUNT)}" value="${esc(curTaunt)}" ${dis()}></label>
   </div></div>`;
 }
 function diplomacySection(R) {
   const D = R.dip; if (!D) return ""; const N = q => esc((R.names && R.names[q]) || "Someone"), li = [];
-  D.offers.forEach(o => li.push(`<li>✉ <b>${N(o.pid)}</b> invited you to ally${o.gold ? ` with a ${o.gold} gold dowry` : ""}. ${o.accepted ? `<span class="ok">You allied.</span>` : `<span class="muted">You declined, or the alliance could not form.</span>`}</li>`));
+  D.offers.forEach(o => li.push(`<li>✉ <b>${N(o.pid)}</b> invited you to ally. ${o.accepted ? `<span class="ok">You allied.</span>` : `<span class="muted">You declined, or the alliance could not form.</span>`}</li>`));
   D.broke.forEach(o => li.push(`<li>✂ <b>${N(o.pid)}</b> broke their pact with you.</li>`));
-  D.bets.forEach(o => li.push(`<li class="bad">🗡 <b>${N(o.pid)}</b> betrayed you at ${fmt(o.t)} and ${o.bmode === "hero" ? "backstabbed your hero" : "blew up your keep"}.</li>`));
+  D.bets.forEach(o => li.push(o.failed
+    ? `<li class="bad">🗡 <b>${N(o.pid)}</b> plotted to betray you at ${o.at || fmt(o.t)}s, but the battle ended before they could strike. They have been branded a Traitor and cast out of the alliance.</li>`
+    : `<li class="bad">🗡 <b>${N(o.pid)}</b> betrayed you at ${fmt(o.t)} and ${o.bmode === "hero" ? "backstabbed your hero" : "blew up your keep"}.</li>`));
   return `<div class="sec dipsec"><h3>Diplomacy</h3>${li.length ? `<ul class="pacts">${li.join("")}</ul>` : `<p class="muted">Nobody reached out, broke faith or betrayed you today.</p>`}</div>`;
 }
 function councilHTML() {
@@ -259,7 +260,7 @@ function councilHTML() {
 function councilSheet() { sheet.tab = sheet.tab || "council"; return ordersSheet(); }
 function inviteStatus(r) {
   const o = S.offers[r.id], today = planDayKey(); if (!o) return "";
-  return o.day === today ? `Invitation drafted (${o.gold}g dowry). Goes out tonight` : `Invitation pending (${o.gold}g dowry). Awaiting their answer`;
+  return o.day === today ? "Invitation drafted. Goes out tonight" : "Invitation pending. Awaiting their answer";
 }
 function rivalRow(r, open) {
   const b = bucketOf(r.id), rank = S.lists.hostile.indexOf(r.id) + 1, inc = incomingOffer(r), allied = carriedPartners().includes(r.id) && !pactsEndToday();
@@ -426,6 +427,8 @@ function knownAlliances() {
   const { me, all } = allyLords(), byId = Object.fromEntries(all.map(p => [p.id, p])), src = allyPairsWithLive().filter(k => k.split("|").every(id => byId[id]));
   const done = new Set(), teams = [];
   all.forEach(p => { if (done.has(p.id)) return; const g = allyGroup(p.id, src); g.forEach(x => done.add(x)); if (g.length > 1) teams.push({ ids: g, lords: g.map(x => byId[x]), whole: g.every(x => g.every(y => x === y || src.includes([x, y].sort().join("|")))) }); });
+  teams.sort((a, b) => b.ids.length - a.ids.length || (b.ids.includes(me) - a.ids.includes(me)));
+  teams.forEach((t, i) => { t.col = TEAM_COLS[i % TEAM_COLS.length]; });
   crestAnimals(teams);
   const inTeam = new Set(teams.flatMap(t => t.lords.map(p => p.id)));
   const live = isLive(), fk = live ? feudsBefore(liveClock().planDay, liveClock().week) : (S.feuds || []), feuds = fk.map(k => k.split("|").map(id => byId[id])).filter(x => x[0] && x[1]);
@@ -451,11 +454,11 @@ function allyHistory() {
     if (ev.length) out.push({ day: r.day, ev }); prevEnd = r.end; prevFeuds = prevFeuds.concat(r.feuds); });
   return out.reverse();
 }
-// consistent outlined alliance card: crest + leader-based name + optional right action + member crest chips underneath
-function allianceCardHTML(title, sub, lords, animal, me, rightHTML = "", noteHTML = "") {
+// consistent outlined alliance card: unified TEAM_COLS crest + leader-based name + optional right action + member crest chips underneath
+function allianceCardHTML(title, sub, lords, animal, me, rightHTML = "", noteHTML = "", teamCol = null) {
   const nm = p => esc(p.id === me ? "You" : p.name), chip = p => `<span class="tm">${crestMark(p.id, p.color, "bcrest", p.banner)}${nm(p)}</span>`;
-  const mine = lords.some(p => p.id === me);
-  return `<div class="ateam${mine ? " mine" : ""}"><div class="ateam-hd">${crestSVG(lords.map(p => p.color || "#888"), animal, 28, null, true)}<div class="ateam-tx"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ""}</div>${rightHTML ? `<span class="ateam-act">${rightHTML}</span>` : ""}</div><div class="ateam-mems">${lords.map(chip).join("")}</div>${noteHTML}</div>`;
+  const mine = lords.some(p => p.id === me), col = teamCol || TEAM_COLS[0];
+  return `<div class="ateam${mine ? " mine" : ""}"><div class="ateam-hd">${crestSVG([col], animal, 28, null, true)}<div class="ateam-tx"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ""}</div>${rightHTML ? `<span class="ateam-act">${rightHTML}</span>` : ""}</div><div class="ateam-mems">${lords.map(chip).join("")}</div>${noteHTML}</div>`;
 }
 // one line of the alliance history, with each lord as a crest chip (the Allies screen and the Daily Noticeboard)
 function allyLineFn(byId, me) {
@@ -484,10 +487,12 @@ function formingAlliancesHTML(onlyMine) {
     groups.push({ ids, lords: ids.map(id => byId[id]), pub: !!p.public, mine: ids.includes(me) });
   });
   if (!groups.length) return "";
+  groups.sort((a, b) => b.ids.length - a.ids.length || (b.mine - a.mine));
+  groups.forEach((g, i) => { g.col = TEAM_COLS[i % TEAM_COLS.length]; });
   crestAnimals(groups);
   const pubMode = !!(isLive() && LIVE.config && LIVE.config.publicAlliances);
   return `<div class="sec tight"><h3>Starting tonight</h3>
-    <div class="agrid">${groups.map(t => allianceCardHTML(allianceTitle(t.lords[0].name), `${t.mine ? "Your alliance · " : ""}${t.lords.length} lords · ${t.pub || pubMode ? "public live" : "private until battle"}`, t.lords, t.animal, me)).join("")}</div></div>`;
+    <div class="agrid">${groups.map(t => allianceCardHTML(allianceTitle(t.lords[0].name), `${t.mine ? "Your alliance · " : ""}${t.lords.length} lords · ${t.pub || pubMode ? "public live" : "private until battle"}`, t.lords, t.animal, me, "", "", t.col)).join("")}</div></div>`;
 }
 function knownAlliancesHTML() {
   const { teams, alone, me, feuds, byId } = knownAlliances(), nm = p => esc(p.id === me ? "You" : p.name);
@@ -496,7 +501,7 @@ function knownAlliancesHTML() {
   const betrayer = (a, b) => { const e = hist.flatMap(h => h.ev).find(x => x.kind === "betray" && x.known && x.ids.includes(a.id) && x.ids.includes(b.id)); return e ? [byId[e.ids[0]], byId[e.ids[1]]] : null; };
   const v2 = allyV2Now(), wolf = v2 && alone.length === 1 && teams.length > 0, foes = teams.reduce((n, t) => n + t.lords.length, 0);
   return `<div class="sec"><h3>Alliances in the war</h3>
-    ${teams.length ? `<div class="agrid">${teams.map(t => allianceCardHTML(allianceTitle(t.lords[0].name), `${t.lords.some(p => p.id === me) ? "Your alliance · " : ""}${t.lords.length} lords`, t.lords, t.animal, me, "", t.whole ? "" : `<p class="muted anote">Not all of them are allied to each other, so some of their armies still fight.</p>`)).join("")}</div>` : `<p class="muted">No alliances stand right now. Everyone is on their own.</p>`}
+    ${teams.length ? `<div class="agrid">${teams.map(t => allianceCardHTML(allianceTitle(t.lords[0].name), `${t.lords.some(p => p.id === me) ? "Your alliance · " : ""}${t.lords.length} lords`, t.lords, t.animal, me, "", t.whole ? "" : `<p class="muted anote">Not all of them are allied to each other, so some of their armies still fight.</p>`, t.col)).join("")}</div>` : `<p class="muted">No alliances stand right now. Everyone is on their own.</p>`}
     ${alone.length ? `<div class="ateam solo"><small>Standing alone${wolf ? " · lone wolf" : ""}</small><div>${alone.map(chip).join("")}</div></div>` : ""}
     ${wolf ? `<p class="note gold"><b>🐺 ${nm(alone[0])} — Lone Wolf</b> (+${Math.round(Math.min(LONE_WOLF_CAP, foes * LONE_WOLF_STEP) * 100)}% damage & health vs ${foes} allied lords).</p>` : ""}
     ${feuds.length ? `<div class="ateam solo"><small>Bad blood · never allies again</small><div>${feuds.map(([a, b]) => { const bt = betrayer(a, b); return `<span class="tm">${bt ? `${chip(bt[0])} betrayed ${chip(bt[1])}` : `${chip(a)} ⚔ ${chip(b)}`}</span>`; }).join("")}</div></div>` : ""}</div>
@@ -759,9 +764,10 @@ function sealChecks() {
     if (inc.length) ck(open ? "warn" : "ok", open ? `<b>${open} alliance offer${open > 1 ? "s" : ""} to answer</b>` : "Alliance offers answered", "alliances");
     if (!pactsEndToday()) { const sent = Object.keys(S.offers || {}).length, carried = carriedPartners().length; ck(sent || carried ? "ok" : "info", carried ? `Allied with ${carriedPartners().map(id => esc((RIVALS.find(r => r.id === id) || {}).name || "")).join(", ")}` : sent ? `${sent} alliance offer${sent > 1 ? "s" : ""} sent` : "No alliance offered (optional)", "alliances"); }
   }
-  if (betrayAllBasesOn()) ck("ok", `Betraying both allied bases (${carriedPartners().length} lords) immediately`, "alliances");
+  const bAt = normBetrayTime(S.pactTime);
+  if (betrayAllBasesOn()) ck("ok", `Betraying both allied bases (${carriedPartners().length} lords) at ${bAt}s`, "alliances");
   else carriedPartners().filter(id => !pactsEndToday()).forEach(id => { const a = (S.pactAct || {})[id] || "keep", m = (S.pactMode || {})[id] || "base", nm = esc((RIVALS.find(r => r.id === id) || {}).name || "an ally");
-    ck("ok", a === "betray" ? `Betraying ${nm}'s ${m === "hero" ? "hero" : "base"} immediately` : `Keeping the pact with ${nm}`, "alliances"); });
+    ck("ok", a === "betray" ? `Betraying ${nm}'s ${m === "hero" ? "hero" : "base"} at ${bAt}s` : `Keeping the pact with ${nm}`, "alliances"); });
   if (mercOpen()) { const free = mercV2Now() ? mercToday().open.length : MERC_V1_IDS.filter(id => !mercWait(id)).length, b = bidSummary(); if (free) ck(b ? "ok" : "warn", b ? `Mercenary bid: ${esc(b)}` : "<b>No mercenary bid</b>. Rivals may hire them", "camp"); }
   return L;
 }

@@ -2,7 +2,7 @@
 const waveTime = seconds => Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 const waveEvent = k => ({ castle_hit: "Enemies at my castle", castle_low: "Castle below half", hero_dies: "My hero dies", army_dead: "All my soldiers die", enemy_hero: "Enemy hero dies", ult: "Any ultimate" })[k];
 const soldierZone = id => myZone(...placedAt(id).split(",").map(Number));
-const capEligible = u => !!u && !UNITS[u.type]?.engine && UNIT_UP_KEYS.includes(u.type);
+const capEligible = u => !!u && !UNITS[u.type]?.engine && !UNITS[u.type]?.noCaptain && UNIT_UP_KEYS.includes(u.type);
 const capShopKeys = () => Object.keys(ITEMS).filter(k => k !== "rapier");
 function soldierRole(id) {
   const where = soldierLocation(id);
@@ -27,11 +27,11 @@ function soldierTile(id, selected) {
   const u = findUnit(id), name = UNITS[u.type].name, role = soldierRole(id), marked = selected === id;
   const swapping = selected && !marked, dest = "swap:" + id;
   const issue = swapping && moveSoldier(selected, dest, true);
-  const tier = unitUpTier(S.unitUp, u.type);
-  const label = (swapping ? "Swap with " : "") + name + ", " + role + (tier ? ", tier " + tier : "");
-  return `<button class="dp-unit${marked ? " chosen" : swapping ? issue ? " blocked" : " target" : ""}" data-act="tsel" data-v="${id}" ${armyLocked() ? "disabled" : `data-drag="${id}" data-drop="${dest}"`}
+  const tier = unitUpTier(S.unitUp, u.type), sl = unitSlots(u.type);
+  const label = (swapping ? "Swap with " : "") + name + ", " + role + (tier ? ", tier " + tier : "") + (sl > 1 ? `, ${sl} slots` : "");
+  return `<button class="dp-unit${marked ? " chosen" : swapping ? issue ? " blocked" : " target" : ""}${sl > 1 ? " dp-wide" : ""}" data-act="tsel" data-v="${id}" ${armyLocked() ? "disabled" : `data-drag="${id}" data-drop="${dest}"`}
       aria-label="${label}${issue ? ". " + esc(issue) : ""}" aria-pressed="${marked}" ${issue ? `aria-disabled="true" title="${esc(issue)}"` : ""}>
-      <img alt="" src="${spriteURL(u.type)}"><span><b>${name}${tier ? " T" + tier : ""}</b><small>${swapping ? issue ? "Unavailable" : "Swap" : role}</small></span></button>`;
+      <img alt="" src="${spriteURL(u.type)}"><span><b>${name}${tier ? " T" + tier : ""}${sl > 1 ? ` · ${sl}s` : ""}</b><small>${swapping ? issue ? "Unavailable" : "Swap" : role}</small></span></button>`;
 }
 function vacantPlace(dest, text, selected) {
   if (dest === "dep" && selected && placedAt(selected)) return `<span class="dp-unit vacancy">${text}</span>`;
@@ -59,20 +59,22 @@ function lockedWave(i) {
 }
 function garrisonWaveHTML(w, i, selected) {
   if (!waveOpen(i)) return lockedWave(i);
-  const deadline = WAVE_FORCE_AT[i], open = sheet.wave === i;
+  const deadline = WAVE_FORCE_AT[i], used = waveSlotCount(w);
   const trigger = w.when !== "timer" ? waveEvent(w.when) : w.at < deadline ? "At " + waveTime(w.at) : null;
-  return `<div class="dp-wave${open ? " expanded" : ""}" data-wave="${i}" tabindex="-1">
-    <label class="dp-wave-summary" data-drop="row:${i}">
-      <button class="btn small dp-wave-head" data-act="wexpand" data-k="${i}" aria-expanded="${open}"
-        aria-label="Wave ${i + 1}" aria-describedby="dp-info-${i}">Wave ${i + 1}</button>
-      <span class="dp-wave-info" id="dp-info-${i}">
-        <span>${w.slots.filter(Boolean).length}/${WAVE_SLOTS} + free Footman</span><b>Rush ${w.rush ? "on" : "off"}</b>
-        <small>${trigger ? trigger + " " : ""}<strong>${trigger ? "or " : "At "}${waveTime(deadline)}</strong></small>
-      </span></label>
-    ${open ? `<div class="dp-wave-edit">
-      <div class="dp-slots">${w.slots.map((id, j) => id ? soldierTile(id, selected) : vacantPlace(`w:${i}:${j}`, "Empty", selected)).join("")}</div>
-      <div class="dp-free"><img alt="" src="${spriteURL("footman")}">Free Footman marches even with no recruits.</div>
-      ${wavePicker(w, i)}</div>` : ""}</div>`;
+  const freeSlots = Math.max(0, WAVE_SLOTS - used);
+  const slotCards = w.slots.map((id, j) => {
+    if (id) return soldierTile(id, selected);
+    if (freeSlots <= 0) return "";
+    return vacantPlace(`w:${i}:${j}`, "Empty", selected);
+  }).filter(Boolean).slice(0, WAVE_SLOTS);
+  return `<div class="dp-wave expanded" data-wave="${i}" tabindex="-1">
+    <div class="dp-wave-headbar" data-drop="row:${i}">
+      <b>Wave ${i + 1}</b>
+      <span class="dp-wave-meta">${used}/${WAVE_SLOTS} + free Footman · ${trigger ? trigger + " or " : "At "}<strong>${waveTime(deadline)}</strong></span>
+    </div>
+    <div class="dp-wave-edit">
+      <div class="dp-slots">${slotCards.join("")}</div>
+      ${wavePicker(w, i)}</div></div>`;
 }
 // Miniature of the real deployment zone, including occupied tiles and the proposed Front tile.
 function frontPreview(u) {
@@ -107,27 +109,23 @@ function captainItemPanel() {
     <div class="dp-line"><small>Gold: ${avail()}g${cur ? ` (+${ref}g from ${esc(ITEMS[cur].name)})` : ""}</small>
       <button class="btn wax small" data-act="capitembuy" data-v="${selKey}" ${locked || same || !canAfford ? "disabled" : ""}>${same ? "Equipped" : cur ? `Swap (${net >= 0 ? "-" + net : "+" + (-net)}g)` : `Buy · ${cost}g`}</button></div>`;
 }
-function captainSectionHTML(selected) {
-  const cap = captainId(), capU = cap && findUnit(cap), capItem = captainItemKey(), locked = armyLocked();
+function captainSlotTile(selected) {
+  const cap = captainId(), capU = cap && findUnit(cap), locked = armyLocked();
   const selU = selected && findUnit(selected);
   const canDrop = selU && capEligible(selU) && selected !== cap;
   const blocked = selU && !capEligible(selU);
-  let unitSlot;
   if (capU) {
     const marked = selected === cap, tier = unitUpTier(S.unitUp, capU.type), name = UNITS[capU.type].name;
-    unitSlot = `<button class="dp-unit dp-cap-unit${marked ? " chosen" : canDrop ? " target" : blocked ? " blocked" : ""}" data-act="${canDrop ? "wdest" : "tsel"}" data-v="${canDrop ? "cap" : cap}" ${locked ? "disabled" : `data-drop="cap"`} aria-label="Captain: ${name}">
-      <img alt="" src="${spriteURL(capU.type)}"><span><b>★ ${name}${tier ? " T" + tier : ""}</b><small>${canDrop ? "Replace Captain" : blocked ? "No siege engines" : "+30% HP & DMG"}</small></span></button>`;
-  } else {
-    unitSlot = `<button class="dp-unit vacancy${canDrop ? " target" : blocked ? " blocked" : ""}" data-act="wdest" data-v="cap" data-drop="cap" ${locked ? "disabled" : ""}>${canDrop ? "Assign Captain" : blocked ? "No siege engines" : "Captain slot"}</button>`;
+    return `<button class="dp-unit dp-cap-unit${marked ? " chosen" : canDrop ? " target" : blocked ? " blocked" : ""}" data-act="${canDrop ? "wdest" : "tsel"}" data-v="${canDrop ? "cap" : cap}" ${locked ? "disabled" : `data-drag="${cap}" data-drop="cap"`} aria-label="Captain: ${name}">
+      <img alt="" src="${spriteURL(capU.type)}"><span><b>★ ${name}${tier ? " T" + tier : ""}</b><small>${canDrop ? "Replace Captain" : blocked ? "No siege engines" : "Captain · +30%"}</small></span></button>`;
   }
-  const itemSlot = capItem
-    ? `<button class="dp-unit dp-cap-item${sheet.capItem ? " chosen" : ""}" data-act="capitem" aria-label="Captain item: ${esc(ITEMS[capItem].name)}">
-        <img alt="" src="${itemURL(capItem, 64)}"><span><b>${esc(ITEMS[capItem].name)}</b><small>Captain item</small></span></button>`
-    : `<button class="dp-unit vacancy dp-cap-item${sheet.capItem ? " chosen" : ""}" data-act="capitem" ${locked ? "disabled" : ""}>${locked ? "No item" : "+ Item slot"}</button>`;
-  return `<div class="dp-captain" data-drop="cap">
-    <div class="dp-line"><b>Captain</b><small>+30% HP &amp; DMG · 1 item slot</small></div>
-    <div class="dp-cap-grid">${unitSlot}${itemSlot}</div>
-  </div>`;
+  return `<button class="dp-unit vacancy dp-cap-slot${canDrop ? " target" : blocked ? " blocked" : ""}" data-act="wdest" data-v="cap" data-drop="cap" ${locked ? "disabled" : ""}>${canDrop ? "Assign Captain" : blocked ? "No siege engines" : "★ Captain slot"}</button>`;
+}
+function captainItemPill() {
+  const capItem = captainItemKey(), locked = armyLocked();
+  return capItem
+    ? `<button class="dp-cap-pill${sheet.capItem ? " chosen" : ""}" data-act="capitem" aria-label="Captain item: ${esc(ITEMS[capItem].name)}"><img alt="" src="${itemURL(capItem, 64)}"><span>${esc(ITEMS[capItem].name)}</span></button>`
+    : `<button class="dp-cap-pill empty${sheet.capItem ? " chosen" : ""}" data-act="capitem" ${locked ? "disabled" : ""}>${locked ? "No item" : "+ Captain item"}</button>`;
 }
 function deployOptions(id) {
   if (sheet.capItem) return captainItemPanel();
@@ -156,21 +154,26 @@ function deployOptions(id) {
 function deploymentTab() {
   if (S.garrison?.length !== WAVE_COUNT) ensureGarrison();
   const locked = armyLocked(), selected = !locked && sheet.tsel && findUnit(sheet.tsel) ? sheet.tsel : null;
+  const cap = captainId();
   const field = S.owned.filter(u => placedAt(u.id)), reserve = S.owned.filter(u => !placedAt(u.id) && !inGarrison(u.id));
-  const vacancies = Array.from({ length: FIELD_MAX - field.length }, (_, i) => vacantPlace("dep", i < reserve.length ? "Deploy" : "Free", selected));
+  const nonCapField = field.filter(u => u.id !== cap);
+  const fUsed = fieldCount(), rUsed = reserveCount();
+  const showCapVac = !cap && fUsed < FIELD_MAX;
+  const fieldVacCount = Math.max(0, FIELD_MAX - fUsed - (showCapVac ? 1 : 0));
+  const fieldVacancies = Array.from({ length: fieldVacCount }, (_, i) => vacantPlace("dep", i < reserve.length ? "Deploy" : "Free", selected));
+  const resVacCount = Math.max(0, RESERVE_MAX - rUsed);
   const orderState = isLive() && LIVE.readOnly ? "Viewing only" : sealPending() ? "Saving orders…" : 'Orders sealed <button class="btn small" data-act="unseal">Draft new orders</button>';
   const issue = formationIssue();
   return `<div class="dp-board">
     <div class="dp-choice${selected || sheet.capItem ? " active" : ""}" tabindex="-1" aria-live="polite">${locked && !sheet.capItem ? orderState : deployOptions(selected)}</div>
     ${issue ? `<p class="muted">${esc(issue)}</p>` : ""}
-    ${captainSectionHTML(selected)}
-    <div class="dp-field" data-drop="dep">
-      <div class="dp-line"><b>Field</b><span>${field.length} placed · ${reserve.length} reserve · ${Math.max(0, FIELD_MAX - fieldCount())} free</span></div>
-      <div class="dp-slots field">${field.map(u => soldierTile(u.id, selected)).join("")}${vacancies.join("")}</div>
-    </div>
     <div class="dp-reserve" data-drop="res">
-      <div class="dp-line"><b>Reserve</b>${selected && soldierLocation(selected) !== "res" ? vacantPlace("res", "Reserve", selected) : "<small>Uses a field place · sits out</small>"}</div>
-      ${reserve.length ? `<div class="dp-slots">${reserve.map(u => soldierTile(u.id, selected)).join("")}</div>` : ""}
+      <div class="dp-line"><b>Reserve</b><span>${rUsed}/${RESERVE_MAX} · sits out</span>${selected && soldierLocation(selected) !== "res" ? vacantPlace("res", "To reserve", selected) : ""}</div>
+      ${reserve.length ? `<div class="dp-slots">${reserve.map(u => soldierTile(u.id, selected)).join("")}${selected && soldierLocation(selected) !== "res" && resVacCount > 0 ? vacantPlace("res", "To reserve", selected) : ""}</div>` : `<small class="muted">Bench up to ${RESERVE_MAX} soldiers here without using field slots.</small>`}
+    </div>
+    <div class="dp-field" data-drop="dep">
+      <div class="dp-line"><b>Field</b><span>${fUsed}/${FIELD_MAX} deployed</span>${captainItemPill()}</div>
+      <div class="dp-slots field">${cap || showCapVac ? captainSlotTile(selected) : ""}${nonCapField.map(u => soldierTile(u.id, selected)).join("")}${fieldVacancies.join("")}</div>
     </div>
     ${S.garrison.map((w, i) => garrisonWaveHTML(w, i, selected)).join("")}
     ${wavesOpen() ? `<p class="dp-help"><b>Rush</b> can send the next eligible wave early below 75%, 50% and 25% castle health. Earlier waves count. Turning it off keeps the normal trigger and fallback. Waves leave at least ${WAVE_GAP_V5}s apart, even at fallback. They defend home first, then join the Front.</p>` : ""}
@@ -180,7 +183,7 @@ function chooseDestination(id, dest) {
   if (armyLocked() || !findUnit(id)) return;
   if (dest === "cap") {
     const u = findUnit(id);
-    if (!capEligible(u)) return toast("Siege engines cannot be Captain.");
+    if (!capEligible(u)) return toast("Siege engines and Dragons cannot be Captain.");
     if (!placedAt(id)) {
       const err = moveSoldier(id, "dep");
       if (err) return toast(err);

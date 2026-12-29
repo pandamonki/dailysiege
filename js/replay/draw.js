@@ -372,7 +372,7 @@ function replaySilk(state, pid, time) {
 }
 function drawTeamCrest(R, pid, cx, cy, w, time) {
   const g = replayTeams(R).find(q => q.ids.includes(pid)); if (!g) return;
-  const tb = (replay.crestBreak || (replay.crestBreak = crestBreakTimes(R)))[pid], cols = g.ids.map(x => R.colors[x] || "#888");
+  const tb = (replay.crestBreak || (replay.crestBreak = crestBreakTimes(R)))[pid], cols = g.ids.map(() => g.col || TEAM_COLS[0]);
   if (tb == null || time < tb) drawCrest(ctx, cols, g.animal, cx, cy, w); else drawCrestBreak(ctx, cols, g.animal, cx, cy, w, time - tb);
 }
 // Rubble breaks the spans but still marks where the wall was built. Rebuild
@@ -413,10 +413,17 @@ function drawReplay(t) {
   }
   if (R.sudden && time >= R.sudden.t0) { const rr = (R.sudden.r || sdArenaR(R.order.length, false)) * ts, pu = .5 + .5 * Math.sin(t * 4), fade = Math.min(1, (time - R.sudden.t0) / 1.2); ctx.save(); ctx.fillStyle = `rgba(10,4,2,${.4 * fade})`; ctx.beginPath(); ctx.rect(0, 0, W, W); ctx.arc(MID, MID, rr, 0, 7); ctx.fill("evenodd"); // darken everything outside the arena so the eye stays inside it
      ctx.strokeStyle = `rgba(214,60,40,${.55 + .25 * pu})`; ctx.fillStyle = "rgba(120,20,10,.14)"; ctx.lineWidth = ts * .1; ctx.setLineDash([ts * .35, ts * .22]); ctx.lineDashOffset = -t * ts * .6; ctx.beginPath(); ctx.arc(MID, MID, rr, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore(); } // the sudden-death arena
-  // your traps until sprung
-  R.traps.forEach(tr => { if (tr.pid === R.me && !(tr.t0 != null && time < tr.t0) && !(tr.usedT && time >= tr.usedT)) drawTrap(ctx, tr.type, tr.x * ts, (tr.y + .05) * ts, ts * .9); });
+  // your traps and visible ultimate mines until sprung
+  R.traps.forEach(tr => { if ((tr.pid === R.me || tr.ult) && !(tr.t0 != null && time < tr.t0) && !(tr.usedT && time >= tr.usedT)) drawTrap(ctx, tr.type, tr.x * ts, (tr.y + .05) * ts, ts * .9); });
   const items = [], pulses = new Map(), healed = new Map();
-  { const h = f0.h || null; const fCol = h && h[5] === 3 && h[2] >= 0 ? R.colors[R.order[h[2]]] : null; queueCentreFlag(items, t, fCol); }
+  {
+    const h = f0.h || null;
+    const flagIdx = h && (h[5] === 1 || h[5] === 3) ? (h[5] === 3 ? h[2] : (h[0] >= 0 ? h[0] : h[2])) : -1;
+    const flagPid = flagIdx >= 0 ? R.order[flagIdx] : null;
+    const fCol = flagPid ? R.colors[flagPid] : null;
+    const fBan = flagPid ? ((R.meta || []).find(m => m.kind === "castle" && m.pid === flagPid)?.banner || defaultBanner()) : null;
+    queueCentreFlag(items, t, fCol, fBan);
+  }
   // Derive each effect from the replay clock, including after a pause or seek.
   const E = R.events;
   for (let j = lowerBound(E, time - .8); j < E.length && E[j].t <= time; j++) {
@@ -486,7 +493,12 @@ function drawReplay(t) {
         if (equipped) { drawHeroAuras(ctx, cx, by, ts, t, equipped, k); drawHeroOrbs(ctx, cx, by, ts, t, equipped, k, true); }
         if (fl & 4) glow(cx, by - ts * .5, ts * .7, ts * .8, "#ffe082", .7);
         if (pose.flash) glow(cx, by - ts * .5, ts * .6, ts * .7, pose.flash, .6);
-        top = drawSprite(m.key, color, cx, by, (m.kind === "boss" ? 1.25 : m.champ ? 1.15 : m.captain ? 1.05 : .95) * (m.champ ? avatarScale(k, time) : 1), m.champ ? Object.assign({}, pose, { aura: color }) : (m.merc || m.captain) ? Object.assign({}, pose, { aura: "#ffd24a" }) : pose);
+        const isFly = !!(UNITS[m.key] && UNITS[m.key].flying);
+        const flyLift = isFly ? ts * (.34 + Math.sin(t * 5.2 + k) * .06) : 0;
+        if (isFly) {
+          ctx.fillStyle = "rgba(0,0,0,.34)"; ctx.beginPath(); ctx.ellipse(cx, by - ts * .02, ts * .38, ts * .14, 0, 0, 7); ctx.fill();
+        }
+        top = drawSprite(m.key, color, cx, by - flyLift, (m.kind === "boss" ? 1.25 : isFly ? 1.22 : m.champ ? 1.15 : m.captain ? 1.05 : .95) * (m.champ ? avatarScale(k, time) : 1), m.champ ? Object.assign({}, pose, { aura: color }) : (m.merc || m.captain) ? Object.assign({}, pose, { aura: "#ffd24a" }) : pose);
       }
       if (equipped) drawHeroOrbs(ctx, cx, by, ts, t, equipped, k, false);
       if (fl & 16) { ctx.fillStyle = "rgba(140,200,255,.35)"; ctx.beginPath(); ctx.ellipse(cx, by - ts * .4, ts * .3, ts * .45, 0, 0, 7); ctx.fill(); }
@@ -663,7 +675,7 @@ function drawTauntFx(e, time) {
   ctx.save(); ctx.globalAlpha = .55 * Math.min(1, (e.dur - age) / .5); ctx.setLineDash([ts * .14, ts * .1]); ctx.lineDashOffset = -time * ts; ctx.strokeStyle = "#ff6a4a"; ctx.lineWidth = ts * .05; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
   ctx.globalAlpha = 1; ctx.font = `700 ${Math.round(ts * .34)}px Alegreya, Georgia, serif`; ctx.textAlign = "center"; ctx.fillStyle = "#ff6a4a"; ctx.strokeStyle = "#1e140c"; ctx.lineWidth = 3; ctx.strokeText("!", x1, y1 - ts * .7 - Math.sin(time * 8) * 2); ctx.fillText("!", x1, y1 - ts * .7 - Math.sin(time * 8) * 2); ctx.restore();
 }
-const SHOT_DUR = { rock: .8, arrow: .28, bullet: .1, orb: .32, spirit: .36, heal: .42, bone: .32, tarrow1: .26, tarrow2: .28, tarrow: .3, tfire: .36, tbomb: .62, tarc: .22, tsnipe: .12 };
+const SHOT_DUR = { rock: .8, arrow: .28, pierce: .34, volley: .44, flame: .34, bullet: .1, orb: .32, spirit: .36, heal: .42, bone: .32, tarrow1: .26, tarrow2: .28, tarrow: .3, tfire: .36, tbomb: .62, tarc: .22, tsnipe: .12 };
 // towers: crisp procedural non-sprite shots (muzzle flash on the tower, glowing projectile, impact burst)
 const TOWER_SHOT = { tarrow1: 1, tarrow2: 1, tarrow: 1, tfire: 1, tbomb: 1, tarc: 1, tsnipe: 1 };
 function drawTowerShot(e, age) {
@@ -730,6 +742,63 @@ function drawShotFx(e, age) {
       ctx.fillStyle = "#d7dde2"; ctx.beginPath(); ctx.moveTo(u * .07, 0); ctx.lineTo(-u * .02, -u * .045); ctx.lineTo(-u * .02, u * .045); ctx.fill();
       ctx.strokeStyle = col; ctx.lineWidth = u * .025; ctx.beginPath(); ctx.moveTo(-len, 0); ctx.lineTo(-len - u * .05, -u * .05); ctx.moveTo(-len, 0); ctx.lineTo(-len - u * .05, u * .05); ctx.stroke();
     } else if (q < 1) { const ang = Math.atan2(dy, dx) + .5; ctx.globalAlpha = 1 - q; ctx.translate(x2, y2); ctx.rotate(ang); ctx.strokeStyle = "#c9a46a"; ctx.lineWidth = u * .035; ctx.beginPath(); ctx.moveTo(-u * .16, 0); ctx.lineTo(0, 0); ctx.stroke(); ctx.rotate(-ang); for (let i = 0; i < 3; i++) spark(Math.cos(i * 2.1) * u * .12 * q, -q * u * .12 + Math.sin(i * 2.1) * u * .05, u * .04, "#e8dcc0", 1 - q); }
+  } else if (sk === "pierce") { // Piercing Shot: luminous high-velocity golden-white lance with wind-cone trail and pierce sparks
+    const ang = Math.atan2(dy, dx), fade = p < 1 ? 1 : 1 - q;
+    const headP = Math.min(1, p * 1.15), tailP = Math.max(0, headP - .65);
+    const hx = x1 + dx * headP, hy = y1 + dy * headP, tx0 = x1 + dx * tailP, ty0 = y1 + dy * tailP;
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineCap = "round";
+    ctx.strokeStyle = hexA("#ffd97a", .42 * fade); ctx.lineWidth = u * .24 * fade;
+    ctx.beginPath(); ctx.moveTo(tx0, ty0); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.strokeStyle = hexA("#fff8dc", .95 * fade); ctx.lineWidth = u * .09 * fade;
+    ctx.beginPath(); ctx.moveTo(tx0, ty0); ctx.lineTo(hx, hy); ctx.stroke();
+    if (p < 1) {
+      ctx.save(); ctx.translate(hx, hy); ctx.rotate(ang);
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.moveTo(u * .22, 0); ctx.lineTo(-u * .08, -u * .12); ctx.lineTo(-u * .02, 0); ctx.lineTo(-u * .08, u * .12); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = hexA("#ffd97a", .85); ctx.lineWidth = u * .04;
+      ctx.beginPath(); ctx.moveTo(u * .1, -u * .16); ctx.lineTo(-u * .16, 0); ctx.lineTo(u * .1, u * .16); ctx.stroke();
+      ctx.restore();
+    }
+    for (let i = 0; i < 6; i++) {
+      const sp = tailP + (headP - tailP) * ((i + .5) / 6);
+      const sx = x1 + dx * sp + (rr(i, 1) - .5) * u * .22, sy = y1 + dy * sp + (rr(i, 2) - .5) * u * .22;
+      spark(sx, sy, u * .065, i % 2 ? "#ffffff" : "#ffd97a", .85 * fade);
+    }
+  } else if (sk === "volley") { // Arrow Volley: fan of 6 high-arc arrows launched from archer into target circle
+    for (let i = 0; i < 6; i++) {
+      const st = i * .035, pp = Math.max(0, Math.min(1, (age - st) / (dur * .85)));
+      if (age < st || pp >= 1) continue;
+      const spreadX = (rr(i, 7) - .5) * u * 1.6, spreadY = (rr(i, 9) - .5) * u * 1.1;
+      const tx = x2 + spreadX, ty = y2 + spreadY, ddx = tx - x1, ddy = ty - y1, arc = .38 * Math.hypot(ddx, ddy) + ts * .65;
+      const px = x1 + ddx * pp, py = y1 + ddy * pp - arc * 4 * pp * (1 - pp);
+      const pp2 = Math.min(1, pp + .04), qx = x1 + ddx * pp2, qy = y1 + ddy * pp2 - arc * 4 * pp2 * (1 - pp2);
+      const ang = Math.atan2(qy - py, qx - px), len = u * .3;
+      ctx.save(); ctx.translate(px, py); ctx.rotate(ang);
+      ctx.strokeStyle = "rgba(255,240,190,.4)"; ctx.lineWidth = u * .04; ctx.beginPath(); ctx.moveTo(-len * 1.9, 0); ctx.lineTo(-len, 0); ctx.stroke();
+      ctx.strokeStyle = "#d9b06c"; ctx.lineWidth = u * .042; ctx.beginPath(); ctx.moveTo(-len, 0); ctx.lineTo(0, 0); ctx.stroke();
+      ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.moveTo(u * .09, 0); ctx.lineTo(-u * .02, -u * .05); ctx.lineTo(-u * .02, u * .05); ctx.fill();
+      ctx.strokeStyle = "#e0443a"; ctx.lineWidth = u * .03; ctx.beginPath(); ctx.moveTo(-len, 0); ctx.lineTo(-len - u * .06, -u * .06); ctx.moveTo(-len, 0); ctx.lineTo(-len - u * .06, u * .06); ctx.stroke();
+      ctx.restore();
+    }
+  } else if (sk === "flame") { // Dragonfire: blazing orange-gold magic fireball & ember stream with splash burst
+    ctx.globalCompositeOperation = "lighter";
+    if (p < 1) {
+      for (let i = 7; i > 0; i--) {
+        const pp = Math.max(0, p - i * .055), [tx, ty] = at(pp);
+        orbAt(tx + (rr(i, 1) - .5) * u * .14, ty + (rr(i, 2) - .5) * u * .14, u * (.18 - i * .016), i % 2 ? "#ff6a1a" : "#ffd23a", .75 - i * .08);
+      }
+      const [px, py] = at(p);
+      orbAt(px, py, u * .24, "#ff5a1a", .95);
+      orbAt(px, py, u * .13, "#fff4b8", 1);
+    } else if (q < 1) {
+      const f = 1 - q;
+      orbAt(x2, y2, u * (.28 + q * .45), "#ff5a1a", .85 * f);
+      orbAt(x2, y2, u * .2 * f, "#fff4b8", f);
+      ctx.strokeStyle = hexA("#ffb43a", .9 * f); ctx.lineWidth = u * .06 * f;
+      ctx.beginPath(); ctx.ellipse(x2, y2 + ts * .15, u * (.3 + q * .85), u * (.18 + q * .5), 0, 0, 7); ctx.stroke();
+      for (let i = 0; i < 8; i++) { const an = i * .785 + rr(i) * .4; spark(x2 + Math.cos(an) * u * (.2 + q * .75), y2 + Math.sin(an) * u * (.14 + q * .45) - q * u * .25, u * .07, i % 2 ? "#ffd23a" : "#ff5a1a", f); }
+    }
   } else if (sk === "bullet") {
     if (p < 1) { const t0 = Math.max(0, p - .55), ax = x1 + dx * t0, ay = y1 + dy * t0, bx = x1 + dx * p, by2 = y1 + dy * p;
       ctx.lineCap = "round"; ctx.strokeStyle = hexA(col, .55); ctx.lineWidth = u * .08; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by2); ctx.stroke();

@@ -476,6 +476,25 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.53 · Dragons, Muster Hall & Visual Upgrades", date: "2026-12-29", size: "large",
+    sections: [["Units & Hero Trees", [
+      "Added the Dragon as a Tier 3 flying unit (1200g, 2 unit slots, Heavy armour, splashing Magic flame breath to counter Knights; flies over walls, trees, and ground traps; cannot be Captain) with Drake Scales (T1: +20% HP, +5% armour) and Elder Dragonfire (T2: +20% ATK, 55% splash) upgrades; Bowmen, Snipers, and Archer/Sniper Towers deal +35% anti-air damage to flying units, and secondary splash hits no longer trigger lifesteal.",
+      "Secondary side talents (T2b, T3b) now require at least 1 point in the adjacent main skill (T2, T3) before they can be learned.",
+      "Added an interactive read-only skill tree browser directly inside the Hero Selection screen so players can inspect every class before locking in.",
+    ]], ["Deployment, Economy & Diplomacy", [
+      "Reorganised Army → Deploy: Reserve (6 bench slots, no longer counted toward the 6-slot Field cap) at the top, Field next with Captain integrated as slot 1, followed by always-open unlocked Waves.",
+      "Increased older unit resale refunds from 25% to 50% (matching older items and walls; same-day purchases still refund 100%).",
+      "Removed all remaining alliance dowry remnants — alliance invitations are plain invites.",
+      "Added selectable betrayal timing marks (15s, 30s, 45s, 60s) with a timing warning: if the battle ends or the target falls before the mark, the target is still notified after battle and the plotter is branded a Traitor and expelled.",
+      "Fixed Orders and Alliances tab-bar alignment on mobile and desktop.",
+    ]], ["Muster Hall & Cross-War Continuity", [
+      "Restored the Muster Hall lobby layout showing all seats, players, open seats, and host bot controls inline alongside Host Settings and Start War buttons.",
+      "Added Ready and Sit Out toggles for each war: players can drop in or sit out between wars while keeping all cross-war standings and scores, and wars cannot start until every seated human player is Ready.",
+    ]], ["Banners, Hill & Combat FX", [
+      "Unified alliance banners to match the pre-battle colour groupings with white animal heads from the alliance crests, flown above castles, beside roads, and across all alliance headers.",
+      "Capturing or holding King of the Hill now plants the capturing/holding lord's personal crest flag in the centre, replacing the yellow flag.",
+      "Fixed Trapper's Barricade & Minefield ultimate so barricades and mines reliably deploy and display detonations, and upgraded Piercing Shot, Arrow Volley, and Rain of Arrows animations.",
+    ]]] },
   { v: "v1.52 · 4-Tier Item Shop, Combat & Visual Polish", date: "2026-12-27", size: "large",
     sections: [["4-Tier Item Shop", [
       "Restructured the Shop into four dedicated tabs (Tier 1 starters 120–380g, Tier 2 mid-game & orbs 500–750g, Tier 3 core & auras 850–1280g, Tier 4 apex endgame 1450–3000g), sorted cleanly by price with distinct tier borders.",

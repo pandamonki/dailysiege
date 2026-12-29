@@ -129,7 +129,7 @@ function runBattle(plans, seed, opts = {}) {
   const ev = o => { if (fast && !(opts.collectMoments && o.ty === "die")) return; o.t = t; events.push(o); };
   const cdNote = (e, k, ready) => { if (!fast) cdlog.push({ id: e.id, k, t, r: ready }); }; // when a skill or item went on cooldown, for the replay panel (not part of the replay hash)
   const atkEv = (e, o, k) => ev({ ty: "atk", id: e.id, k, dx: o.x - e.x, dy: o.y - e.y });
-  const SHOT_STYLE = { bowman: "arrow", centaur: "arrow", archer: "arrow", sniper: "bullet", mage: "orb", shaman: "spirit", healer: "heal", necro: "bone", tower: "tarrow1", tower2: "tarrow2", towerA: "tarrow", towerF: "tfire", towerB: "tbomb", towerM: "tarc", towerS: "tsnipe" }; // each ranged unit and tower gets its own procedural projectile in the replay (display only)
+  const SHOT_STYLE = { bowman: "arrow", centaur: "arrow", archer: "arrow", sniper: "bullet", mage: "orb", shaman: "spirit", healer: "heal", necro: "bone", dragon: "flame", tower: "tarrow1", tower2: "tarrow2", towerA: "tarrow", towerF: "tfire", towerB: "tbomb", towerM: "tarc", towerS: "tsnipe" }; // each ranged unit and tower gets its own procedural projectile in the replay (display only)
   const shot = (a, b, c, w = 1, st) => ev({ ty: "shot", x1: a.x, y1: a.y - .35, x2: b.x, y2: b.y - .35, c, w, ...(st ? { sk: st, sc: a.kind === "champ" ? 1.4 : 1 } : {}) });
   const slash = (b, c = "#fff") => ev({ ty: "slash", x: b.x, y: b.y - .35, c });
   const aoe = (x, y, r, c, dur = .6) => ev({ ty: "aoe", x, y, r, c, dur });
@@ -272,19 +272,20 @@ function runBattle(plans, seed, opts = {}) {
   // one soldier of a lord's, from a plan piece: used for the army at the start and for reinforcement waves
   function makeUnit(pl, pc, x, y) {
     const g = pl.gear || {}, base = UNITS[pc.type], s = UNIT_SIM[pc.type], isCart = pc.type === "cart", isTower = !!base.tower, tm = 1, fixed = !!base.engine || !!base.merc || isTower;
-    const isCap = !!(pc.captain && !fixed && !base.engine);
+    const isCap = !!(pc.captain && !fixed && !base.engine && !base.noCaptain);
     const ut = (!!base.merc || isTower) ? 0 : unitUpTier(pl.unitUp, pc.type);
-    const hpM = (pc.type === "footman" && ut >= 2 ? 1.35 : 1) * (pc.type === "knight" && ut >= 1 ? 1.5 : 1) * (pc.type === "cart" && ut >= 1 ? 1.6 : 1) * (isCap ? CAPTAIN_HP_MUL : 1);
-    const atkM = (pc.type === "knight" && ut >= 2 ? 1.5 : 1) * (isCap ? CAPTAIN_ATK_MUL : 1);
+    const hpM = (pc.type === "footman" && ut >= 2 ? 1.35 : 1) * (pc.type === "knight" && ut >= 1 ? 1.5 : 1) * (pc.type === "cart" && ut >= 1 ? 1.6 : 1) * (pc.type === "dragon" && ut >= 1 ? 1.2 : 1) * (isCap ? CAPTAIN_HP_MUL : 1);
+    const atkM = (pc.type === "knight" && ut >= 2 ? 1.5 : 1) * (pc.type === "dragon" && ut >= 2 ? 1.2 : 1) * (isCap ? CAPTAIN_ATK_MUL : 1);
     const spdM = pc.type === "cart" && ut >= 1 ? 1.25 : 1;
     const asM = (pc.type === "raider" && ut >= 2 ? .8 : 1) * (pc.type === "catapult" && ut >= 2 ? .75 : 1);
     const rangeAdd = ((pc.type === "sniper" && ut >= 1) || (pc.type === "catapult" && ut >= 2)) ? .6 : 0;
-    const splash = (pc.type === "mage" && ut >= 1) ? .75 : (pc.type === "catapult" && ut >= 1) ? .5 : (s.splash || 0);
-    const splashR = (pc.type === "mage" && ut >= 1) ? 1.6 : (pc.type === "catapult" && ut >= 1) ? 1.5 : 1.3;
+    const splash = (pc.type === "mage" && ut >= 1) ? .75 : (pc.type === "catapult" && ut >= 1) ? .5 : (pc.type === "dragon" && ut >= 2) ? .55 : (s.splash || 0);
+    const splashR = (pc.type === "mage" && ut >= 1) ? 1.6 : (pc.type === "catapult" && ut >= 1) ? 1.5 : (pc.type === "dragon" && ut >= 2) ? 1.6 : 1.3;
+    const armorAdd = (pc.type === "dragon" && ut >= 1) ? .05 : 0;
     const rangedRed = (pc.type === "footman" && ut >= 1) ? .3 : (pc.type === "ram" && ut >= 1) ? .35 : 0;
     const gm = fixed ? 1 : 1 + .15 * (g.armour || 0), ga = fixed ? 1 : 1 + .15 * (g.weapon || 0);
     const ls = (s.lifesteal || 0) + (!fixed && (g.weapon || 0) >= 3 ? .1 : 0) + (pc.type === "raider" && ut >= 2 ? .2 : 0);
-    const e = add({ order: pl.ordV2 && pc.order !== "guard" ? "army" : pc.order || "army", pid: pl.pid, kind: "unit", key: pc.type, ut, captain: isCap, ref: pc.id || null, x, y, maxhp: base.hp * hpM * gm * tm, atk: base.atk * atkM * ga * tm, cart: isCart, ram: pc.type === "ram" || !!s.rammer, cat: pc.type === "catapult", merc: !!base.merc, regen: s.regen || 0, hunter: !!s.hunter, dmgRed: fixed ? 0 : [0, 0, .1, .2][g.armour || 0], rangedRed, lifesteal: ls, range: s.range + rangeAdd, as: s.as * asM, spd: s.spd * spdM, armor: s.armor, shot: s.shot, siege: s.siege, vsEngine: s.vsEngine, splash, splashR, healer: s.heal || 0 });
+    const e = add({ order: pl.ordV2 && pc.order !== "guard" ? "army" : pc.order || "army", pid: pl.pid, kind: "unit", key: pc.type, ut, captain: isCap, flying: !!s.flying, ref: pc.id || null, x, y, maxhp: base.hp * hpM * gm * tm, atk: base.atk * atkM * ga * tm, cart: isCart, ram: pc.type === "ram" || !!s.rammer, cat: pc.type === "catapult", merc: !!base.merc, regen: s.regen || 0, hunter: !!s.hunter, dmgRed: fixed ? 0 : [0, 0, .1, .2][g.armour || 0], rangedRed, lifesteal: ls, range: s.range + rangeAdd, as: s.as * asM, spd: s.spd * spdM, armor: s.armor + armorAdd, shot: s.shot, siege: s.siege, vsEngine: s.vsEngine, vsFlying: s.vsFlying, splash, splashR, healer: s.heal || 0 });
     if (isTower && pl.wallV2) e.anchor = [x, y]; // towers v2: pinned where they were placed (from 19 Nov battles)
     if (isCap && pc.item && ITEMS[pc.item] && pc.item !== "rapier") applyItemSet(e, [pc.item], pl, false, .5);
     e.hp = e.maxhp * (pc.hp ?? 1); [e.atype, e.armour] = UNIT_TYPES[pc.type]; if (pl.siegeV1 && e.ram) e.breaker = true; // rams, catapults and the Ogre Breaker smash walls in their way
@@ -439,11 +440,12 @@ function runBattle(plans, seed, opts = {}) {
   order.forEach(pid => {
     const p = P[pid], entries = Object.entries(p.betray || {}).filter(([q, v]) => v && P[q] && P[q].alive && p.pacts.has(q));
     if (!entries.length) return;
-    const startAt = +(10 + (mercHash(String(seed) + "|betray|" + pid) % 501) / 100).toFixed(2);
+    const chosenAt = entries.map(([q]) => p.betrayAt && p.betrayAt[q]).find(v => v != null);
+    const startAt = chosenAt != null ? normBetrayTime(chosenAt) : +(10 + (mercHash(String(seed) + "|betray|" + pid) % 501) / 100).toFixed(2);
     const heroEntry = entries.find(([, v]) => normBetrayMode(v) === "hero");
     if (heroEntry) {
       const q = heroEntry[0];
-      p.betrayMission = { mode: "hero", target: q, startAt, done: false };
+      p.betrayMission = { mode: "hero", target: q, targets: [q], startAt, done: false, executed: false };
       p.betrayMode = "hero";
       p.betrayTargets = new Set([q]);
       p.betrayHeroFirst = q;
@@ -451,7 +453,7 @@ function runBattle(plans, seed, opts = {}) {
     } else {
       const origin = p.champ || p.castle;
       const qs = entries.map(([q]) => q).sort((a, b) => d(origin, P[a].castle) - d(origin, P[b].castle) || (a < b ? -1 : 1));
-      p.betrayMission = { mode: "base", queue: qs, planted: [], startAt, done: false };
+      p.betrayMission = { mode: "base", queue: qs, targets: qs.slice(), planted: [], startAt, done: false, executed: false };
       p.betrayMode = "base";
       p.betrayTargets = new Set(qs);
       p.betrayHeroFirst = null;
@@ -726,6 +728,7 @@ function runBattle(plans, seed, opts = {}) {
     // attack type against armour type (the only matchup rule)
     m *= typeMultiplier(atype, tgt.armour || "medium", V4);
     if (src && src.vsEngine && (tgt.cart || tgt.ram || tgt.cat)) m *= src.vsEngine; // a Fire Tower's burning arrows against siege engines
+    if (src && src.vsFlying && tgt.flying) m *= src.vsFlying; // anti-air bonus for Bowmen, Snipers, and Archer/Sniper Towers
     if (src && (src.kind === "unit" || src.kind === "summon") && tgt.kind === "champ") m *= HERO_GUARD;
     // The former Rogue finisher is disabled (FINISH_BONUS is 1).
     if (src && src.cls === "rogue" && tgt.kind !== "castle" && !o.noFinish && FINISH_BONUS > 1 && tgt.hp / tgt.maxhp < FINISH_AT) m *= FINISH_BONUS;
@@ -797,7 +800,7 @@ function runBattle(plans, seed, opts = {}) {
       tgt.lastBy = src.pid;
       if (tgt.kind === "castle") { tp.castleHitT = t; tp.castleHitBy = src.pid; }
       const ls = (src.lifesteal || 0) + fxv(src, "lsbuf") + (src.cls === "rogue" && src.kind === "champ" ? .12 : 0);
-      if (ls && hpLost > 0) heal(src, hpLost * ls, true, src, "Lifesteal");
+      if (ls && hpLost > 0 && !o.splash) heal(src, hpLost * ls, true, src, "Lifesteal");
     }
     if (o.big || critHit) txt(tgt, Math.round(dmg), o.crit || critHit ? "#ffd54a" : "#fff");
     if (tgt.hp <= 0) kill(tgt, src, o.trapPid);
@@ -935,6 +938,7 @@ function runBattle(plans, seed, opts = {}) {
     const targets = m.planted.filter(q => P[q] && P[q].alive && P[q].castle && P[q].castle.hp > 0);
     m.done = true; m.queue = [];
     if (!targets.length) return;
+    m.executed = true;
     const hero = champOf(pid);
     const tx = opts2.tx != null ? opts2.tx : (hero ? hero.x : P[targets[0]].castle.x);
     const ty = opts2.ty != null ? opts2.ty : (hero ? hero.y : P[targets[0]].castle.y);
@@ -966,7 +970,7 @@ function runBattle(plans, seed, opts = {}) {
   function executeHeroBetrayal(pid, target) {
     const p = P[pid], m = p && p.betrayMission, hero = champOf(pid), th = champOf(target);
     if (!m || m.done || !p.pacts.has(target) || !P[target] || !P[target].alive || !live(hero) || !live(th)) return;
-    m.done = true;
+    m.done = true; m.executed = true;
     const backing = revealBetrayal(pid, target);
     (betrayedBy[target] || (betrayedBy[target] = new Set())).add(pid);
     P[target].revenge.add(pid); P[target].hostileTo.add(pid);
@@ -1296,13 +1300,13 @@ function runBattle(plans, seed, opts = {}) {
   }
   function moveToward(e, x, y, stop, goalObj = null, avoidThirdParty = false) {
     if (fxv(e, "stun") || fxv(e, "root") || fxv(e, "aim")) return;
-    if (TG && e.kind !== "totem") { const g = treeHit(x, y); if (g) { x += g.nx * (g.d + .05); y += g.ny * (g.d + .05); } } // a spot inside the trees can never be reached: aim just outside them instead of circling the trunk
+    if (TG && e.kind !== "totem" && !e.flying) { const g = treeHit(x, y); if (g) { x += g.nx * (g.d + .05); y += g.ny * (g.d + .05); } } // a spot inside the trees can never be reached: aim just outside them instead of circling the trunk
     const distGoal = hyp(x - e.x, y - e.y);
     if (distGoal <= stop) return;
 
     // Lightweight stuck guard: if pinned between overlapping tree/wall hitboxes for STUCK_SECS,
     // allow a brief friendly-wall escape and force an immediate replan.
-    if (e.kind !== "totem" && distGoal > stop + .5) {
+    if (e.kind !== "totem" && !e.flying && distGoal > stop + .5) {
       if (!e.mv || t - e.mv.t >= 1) {
         const moved = e.mv ? hyp(e.x - e.mv.x, e.y - e.mv.y) : 1;
         e.stuckN = moved < .15 ? (e.stuckN || 0) + 1 : 0;
@@ -1317,8 +1321,8 @@ function runBattle(plans, seed, opts = {}) {
       }
     }
 
-    // Holistic A* pathing around trees, castles, towers, and walls
-    if (e.kind !== "totem" && !(e.ghostT > t) && distGoal > .35) {
+    // Holistic A* pathing around trees, castles, towers, and walls (flying units soar over obstacles)
+    if (e.kind !== "totem" && !e.flying && !(e.ghostT > t) && distGoal > .35) {
       const ver = nav.version();
       const tr = Math.floor(y), tc = Math.floor(x);
       const gk = (goalObj ? goalObj.id : "") + (avoidThirdParty ? ":f" : "");
@@ -1895,7 +1899,7 @@ function runBattle(plans, seed, opts = {}) {
       const dealt = HV3 && e.tr ? kit.basic(e, o) : deal(e, o, e.atk); if (e.itemCrit || e.icm) e.icm = 0;
       if (dealt && e.orbCols) ev({ ty: "orbfx", id: e.id, x: o.x, y: o.y - .35, cs: e.orbCols, ks: e.orbKeys });
       if (e.key === "mage" && e.ut >= 2 && live(o)) { setFx(o, "slow", 2, .25); setFx(o, "mvuln", 2, .15); }
-      if (e.splash) enemiesNear(e, o.x, o.y, e.splashR || 1.3).filter(x => x !== o && (!e.cat || x.kind !== "castle") && (!tower || defenceCanTarget(e, x))).forEach(x => { deal(e, x, e.atk * e.splash, { aoe: 1 }); if (e.key === "mage" && e.ut >= 2 && live(x)) { setFx(x, "slow", 2, .25); setFx(x, "mvuln", 2, .15); } });
+      if (e.splash) enemiesNear(e, o.x, o.y, e.splashR || 1.3).filter(x => x !== o && (!e.cat || x.kind !== "castle") && (!tower || defenceCanTarget(e, x))).forEach(x => { deal(e, x, e.atk * e.splash, { aoe: 1, splash: 1 }); if (e.key === "mage" && e.ut >= 2 && live(x)) { setFx(x, "slow", 2, .25); setFx(x, "mvuln", 2, .15); } });
       if (e.key === "knight" && e.ut >= 2) enemiesNear(e, o.x, o.y, 1.1).filter(x => x !== o && x.kind !== "castle").forEach(x => deal(e, x, e.atk * .35, { aoe: 1 }));
       if (e.key === "bowman" && e.ut >= 2) {
         e.bshots = (e.bshots || 0) + 1;
@@ -2077,7 +2081,7 @@ function runBattle(plans, seed, opts = {}) {
       if (tr.used || !P[tr.pid].alive) return;
       if (tr.ranger && t > tr.until) { tr.used = true; tr.usedT = t; return; } // a Ranger's trap lapses after 8 seconds
       const trigR = tr.type === "snare" && !tr.ranger ? SNARE_R : .55;
-      const o = ents.find(x => !x.dead && x.kind !== "castle" && x.kind !== "totem" && hostile(tr.pid, x.pid) && (tr.type !== "sand" || x.cart || x.ram || x.cat) && (tr.type !== "snare" || tr.ranger || x.kind === "champ") && hyp(x.x - tr.x, x.y - tr.y) < trigR);
+      const o = ents.find(x => !x.dead && !x.flying && x.kind !== "castle" && x.kind !== "totem" && hostile(tr.pid, x.pid) && (tr.type !== "sand" || x.cart || x.ram || x.cat) && (tr.type !== "snare" || tr.ranger || x.kind === "champ") && hyp(x.x - tr.x, x.y - tr.y) < trigR);
       if (!o) return;
       tr.used = true; tr.usedT = t; P[tr.pid].trapT = t;
       if (tr.ranger) { kit.trapFire(tr, o); return; }
@@ -2106,7 +2110,9 @@ function runBattle(plans, seed, opts = {}) {
     // bodies: heavy melee soldiers (footmen, knights, warriors) are wide and hard to shove, so they hold a line.
     // Ranged units and light heroes are slim and give way, which lets mages and archers shelter behind a front line.
     for (let pass = 0; pass < 2; pass++) for (let i = 0; i < mob.length; i++) for (let j = i + 1; j < mob.length; j++) {
-      const a = mob[i], b = mob[j], dx = b.x - a.x, dy = b.y - a.y;
+      const a = mob[i], b = mob[j];
+      if (!!a.flying !== !!b.flying) continue;
+      const dx = b.x - a.x, dy = b.y - a.y;
       if (dx > .95 || dx < -.95 || dy > .95 || dy < -.95) continue;
       const dd = hyp(dx, dy), ba = bodyOf(a), bb = bodyOf(b), ally = allied(a.pid, b.pid);
       const min = (ba[0] + bb[0]) * (ally ? .5 : 1);
@@ -2121,14 +2127,14 @@ function runBattle(plans, seed, opts = {}) {
     }
     ents.forEach(e => { if (e.anchor && !e.dead) { e.x = e.anchor[0]; e.y = e.anchor[1]; } }); // nothing moves a tower: not crowds, not spells, not orders
     if (WV2 && walls.length) { const mg = TG ? .9 : .3, inside = (x, y) => x < mg || y < mg || x > NN - mg || y > NN - mg || walls.some(w => w.hp > 0 && Math.abs(x - w.x0 - .5) < (w.dir === "v" ? .3 : .72) && Math.abs(y - w.y0 - .5) < (w.dir === "v" ? .72 : .3));
-      mob.forEach(e => { if (!walls.some(w => w.hp > 0 && Math.abs(e.x - w.x0 - .5) < (w.dir === "v" ? .3 : .72) && Math.abs(e.y - w.y0 - .5) < (w.dir === "v" ? .72 : .3)) || e.ghostT > t) return; // v2: a soldier inside a fence (or wedged where two meet) steps to the nearest clear spot
+      mob.forEach(e => { if (e.flying || !walls.some(w => w.hp > 0 && Math.abs(e.x - w.x0 - .5) < (w.dir === "v" ? .3 : .72) && Math.abs(e.y - w.y0 - .5) < (w.dir === "v" ? .72 : .3)) || e.ghostT > t) return; // v2: a soldier inside a fence (or wedged where two meet) steps to the nearest clear spot
         for (let r = .08; r <= 1.2; r += .08) { let done = false; for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, x = e.x + dcos(a) * r, y = e.y + dsin(a) * r; if (!inside(x, y)) { e.x = x; e.y = y; done = true; break; } } if (done) break; } }); }
     if (walls.length) mob.forEach(e => { for (const w of walls) { if (w.hp <= 0 || (!WV2 && !hostile(e.pid, w.pid))) continue;
       if (WV2) continue;
       if (e.x > w.x0 && e.x < w.x0 + 1 && e.y > w.y0 && e.y < w.y0 + 1) { const l = e.x - w.x0, r = w.x0 + 1 - e.x, u = e.y - w.y0, b = w.y0 + 1 - e.y, m = Math.min(l, r, u, b);
         if (m === l) e.x = w.x0 - .23; else if (m === r) e.x = w.x0 + 1.23; else if (m === u) e.y = w.y0 - .23; else e.y = w.y0 + 1.23; } } });
-    { const mg = TG ? .9 : .3; mob.forEach(e => { e.x = Math.max(mg, Math.min(NN - mg, e.x)); e.y = Math.max(mg, Math.min(NN - mg, e.y)); if (TG) settle(e); }); }
-    if (SD2 && sdOn()) { const lim = sd.r - .35, ax = NN / 2, ay = NN / 2; mob.forEach(e => { const dx = e.x - ax, dy = e.y - ay, rr = hyp(dx, dy); if (rr > lim) { e.x = ax + dx / rr * lim; e.y = ay + dy / rr * lim; if (TG) settle(e); } }); } // nobody leaves the ring
+    { const mg = TG ? .9 : .3; mob.forEach(e => { e.x = Math.max(mg, Math.min(NN - mg, e.x)); e.y = Math.max(mg, Math.min(NN - mg, e.y)); if (TG && !e.flying) settle(e); }); }
+    if (SD2 && sdOn()) { const lim = sd.r - .35, ax = NN / 2, ay = NN / 2; mob.forEach(e => { const dx = e.x - ax, dy = e.y - ay, rr = hyp(dx, dy); if (rr > lim) { e.x = ax + dx / rr * lim; e.y = ay + dy / rr * lim; if (TG && !e.flying) settle(e); } }); } // nobody leaves the ring
     if (tick % 2 === 0) record();
     const alive = alivePlayers();
     if (sdOn()) { // track elimination order in the arena; last side standing wins; on timeout, health left (+ damage dealt) ranks the survivors
@@ -2184,6 +2190,18 @@ function runBattle(plans, seed, opts = {}) {
     else if (teamWin.length > 1) teamWin.forEach(pid => { P[pid].place = 1; }); else teamWin = null; }
   if (teamWin) log(`${teamWin.map(nm).join(" and ")} win the Daily Siege together!`, "big");
   else log(`${nm(champion)} ${champion === mePid ? "win" : "wins"} the Daily Siege!`, "big");
+  // Unexecuted betrayals (e.g. castle fell or match ended before the chosen mark): expose the plot, brand as Traitor & expel from alliance (no treachery bonus points/spoils).
+  order.forEach(pid => {
+    const p = P[pid], m = p && p.betrayMission;
+    if (!m || m.executed) return;
+    const targets = (m.targets || []).filter(q => P[q]);
+    if (!targets.length) return;
+    const backing = revealBetrayal(pid, targets[0]);
+    targets.forEach(target => { feudsNew.add([pid, target].sort().join("|")); });
+    const vNames = targets.map(lposs).join(" and ");
+    log(`Foiled plot! ${nm(pid)} planned to betray ${vNames} at ${Math.round(m.startAt)}s, but never struck. Branded a Traitor and cast out of the alliance.`, "big");
+    H({ kind: "betray", failed: true, bmode: m.mode, ...backing, pid, other: targets[0], victims: targets.slice(), at: Math.round(m.startAt), x: p.castle.x, y: p.castle.y, score: 65 });
+  });
   { // Summary highlights are needed at resolution too.
     order.forEach(pid => { const B = P[pid].burst || {}, ks = Object.keys(B).map(Number).sort((a, b) => a - b); let best = null;
       ks.forEach(k0 => { let s = 0, last = null; for (let k = k0; k < k0 + 6; k++) if (B[k]) { s += B[k][0]; last = B[k]; } if (!best || s > best.s) best = { s, k0, last }; });
@@ -2242,7 +2260,7 @@ function runBattle(plans, seed, opts = {}) {
     return { pid, name: nm(pid), color: P[pid].color, cls: P[pid].cls, place: P[pid].place, kills: P[pid].kills, ukills: P[pid].ukills, castles: P[pid].castles,
       points: totalPts, pts: pb, ...(treach[pid] ? { treachery: treach[pid] } : {}), ...(P[pid].bcastles ? { bcastles: P[pid].bcastles } : {}), ...(P[pid].loneMax ? { lone: P[pid].loneMax } : {}), ...(surv(pid) ? { survivor: 1 } : {}), ...(hillWinner === pid ? { hill: 1 } : {}), ...(ksPts[pid] ? { kingslayer: 1 } : {}), fellAt: P[pid].elimT, gold: Math.round(P[pid].gold), ...(BOARD2 ? board(pid) : {}) };
   }).sort((a, b) => a.place - b.place);
-  const TEL_COST = { footman: 50, bowman: 70, knight: 120, healer: 100, raider: 110, mage: 140, sniper: 160, ram: 240, cart: 200, catapult: 220 }; // telemetry keeps the prices from before 15 Nov 2026 so recorded battles replay identically
+  const TEL_COST = { footman: 50, bowman: 70, knight: 120, healer: 100, raider: 110, mage: 140, sniper: 160, ram: 240, cart: 200, catapult: 220, dragon: 1200 }; // telemetry keeps the prices from before 15 Nov 2026 so recorded battles replay identically
   const invest = (type, lvl) => { const c = TEL_COST[type] ?? UNITS[type].cost; let g = c; for (let l = 1; l < lvl; l++) g += Math.round(c * .5 * l); return g; };
   const tel = { duration: Math.min(t, SV ? SD_AT + SD_COUNT + SD_LEN : TMAX),
     players: order.map(pid => ({ pid, name: nm(pid), cls: P[pid].cls, level: P[pid].level || 1, place: P[pid].place, points: results.find(r => r.pid === pid).points, elimT: P[pid].elimT, trapDmg: Math.round(P[pid].trapDmg || 0) })),

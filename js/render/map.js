@@ -283,47 +283,26 @@ function paintBackground() {
   return b;
 }
 
-// One colour and shape per alliance, using the same member-based assignment
-// as the muster crests. Personal colours stay on roofs, shields and soldiers.
-const ALLIANCE_SILKS = [
-  ["#123970", "#1964b1", "#2c92ec", "#83d7ff", ["00100", "01110", "11111", "01110", "00100"]],
-  ["#7d201a", "#bd342a", "#eb4932", "#ff9974", ["00100", "00100", "11111", "00100", "00100"]],
-  ["#4c2071", "#8333ad", "#ad55dc", "#e2a1ff", ["01010", "01010", "01010", "01010", "01010"]],
-  ["#7d440e", "#c97a0c", "#f6b420", "#ffe980", ["00000", "00100", "01110", "11011", "10001"]],
-  ["#104832", "#168158", "#18ae72", "#81f2ac", ["10001", "01010", "00100", "01010", "10001"]],
-  ["#78204c", "#ae2467", "#e03a8a", "#ffadd8", ["11111", "10001", "10001", "10001", "11111"]]
-];
+// One colour and animal-head banner per alliance, using the exact pre-battle TEAM_COLS grouping
+// and CREST_ANIMALS assignment. Personal colours stay on roofs, shields and soldiers.
 function allianceSilks(groups) {
   const flags = new Map();
   for (const group of groups) {
-    const silk = ALLIANCE_SILKS[CREST_ANIMALS.indexOf(group.animal)];
+    const col = group.col || TEAM_COLS[(group.i || 0) % TEAM_COLS.length];
+    const silk = { col, animal: group.animal || CREST_ANIMALS[0] };
     for (const id of group.ids) flags.set(id, silk);
   }
   return flags;
 }
 function drawAllianceSilk(c, x, y, silk, roadside) {
-  const [dark, fold, cloth, lit, glyph] = silk;
-  const sprite = terrainSprite("silk" + cloth + roadside, roadside ? 10 : 12, 12, (px, rect) => {
-    const ink = "#372816";
-    if (roadside) {
-      rect(3, 10, 4, 2, ink); rect(4, 10, 2, 1, "#c0ae80");
-      rect(4, 0, 2, 10, ink); px(4, 0, "#ffe8a0");
-      rect(0, 1, 10, 2, ink); rect(1, 1, 8, 1, "#e2ac58");
-      rect(1, 2, 8, 7, ink); rect(2, 9, 6, 1, ink);
-      rect(2, 3, 6, 5, cloth); rect(2, 8, 6, 1, fold); rect(2, 3, 1, 5, fold);
-    } else {
-      rect(0, 0, 2, 12, ink); rect(1, 0, 1, 12, "#b78845"); px(1, 0, "#ffe8a0");
-      rect(2, 1, 10, 9, dark); rect(2, 2, 9, 7, cloth); rect(2, 2, 9, 1, lit);
-      rect(2, 3, 1, 6, fold); rect(3, 8, 8, 1, fold);
-    }
-    glyph.forEach((line, j) => {
-      for (let i = 0; i < 5; i++) if (line[i] === "1") px((roadside ? 3 : 4) + i, 3 + j, cloth === "#f6b420" ? "#513112" : "#fff7d8");
-    });
-  }, null);
-  const u = ts / 20;
-  c.save(); c.imageSmoothingEnabled = false;
-  c.drawImage(sprite, x - (roadside ? 5 : 1) * u, y - 12 * u, sprite.width * u, sprite.height * u);
-  c.restore();
+  if (!silk) return;
+  const img = allianceBannerImage(silk.col, silk.animal, roadside);
+  const w = ts * (roadside ? .58 : .74), h = ts * (roadside ? .70 : .74);
+  if (img) {
+    c.save();
+    c.drawImage(img, roadside ? x - w / 2 : x - w * .09, y - h, w, h);
+    c.restore();
+  }
 }
 function queueRoadBanners(items, [r, q], silk) {
   if (!silk) return;
@@ -336,15 +315,38 @@ function queueRoadBanners(items, [r, q], silk) {
   const y = N / 2 + uy * gateBannerRadius + ux * offset + .25;
   items.push([y, c => drawAllianceSilk(c, x * ts, y * ts, silk, true)]);
 }
-function drawFlag(c, x, y, w, h, color, t, em) {
-  c.strokeStyle = "#3a2614"; c.lineWidth = ts * .04;
+function drawFlag(c, x, y, w, h, color, t, em, ban) {
+  c.strokeStyle = "#3a2614"; c.lineWidth = ts * .045;
   c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - h); c.stroke();
-  c.fillStyle = color; c.beginPath(); c.moveTo(x, y - h);
-  for (let i = 0; i <= 6; i++) c.lineTo(x + w * i / 6, y - h + Math.sin(t * 4 + i * .9) * h * .06 * (i / 6));
-  for (let i = 6; i >= 0; i--) c.lineTo(x + w * i / 6, y - h * .62 + Math.sin(t * 4 + i * .9) * h * .06 * (i / 6));
-  c.closePath(); c.fill(); c.strokeStyle = "rgba(0,0,0,.35)"; c.lineWidth = 1; c.stroke();
-  if (em && em !== "none") { const ex = x + w * .5, ey = y - h * .81 + Math.sin(t * 4 + 3) * h * .03, es = h * .14, dark = lumOf(color) > .5;
-    c.save(); c.fillStyle = dark ? "#1e140c" : "#f4ead0"; c.strokeStyle = dark ? "#f4ead0" : "#1e140c"; c.lineWidth = Math.max(1, ts * .015); c.beginPath(); emblemPath(c, em, ex, ey, es); c.stroke(); c.fill(); c.restore(); }
+  c.fillStyle = "#e8c468"; c.beginPath(); c.arc(x, y - h, ts * .04, 0, 7); c.fill();
+  const buildWave = () => {
+    c.beginPath(); c.moveTo(x, y - h);
+    for (let i = 0; i <= 6; i++) c.lineTo(x + w * i / 6, y - h + Math.sin(t * 4 + i * .9) * h * .06 * (i / 6));
+    for (let i = 6; i >= 0; i--) c.lineTo(x + w * i / 6, y - h * .56 + Math.sin(t * 4 + i * .9) * h * .06 * (i / 6));
+    c.closePath();
+  };
+  if (ban) {
+    const b = { ...defaultBanner(), ...ban, c1: color };
+    c.save(); buildWave(); c.clip();
+    const fh = h * .46, fy = y - h - h * .03;
+    c.fillStyle = b.c1; c.fillRect(x, fy, w, fh + h * .08);
+    c.fillStyle = b.c2 || "#f4ead0";
+    if (b.pat === "half") c.fillRect(x + w / 2, fy, w / 2, fh + h * .08);
+    else if (b.pat === "horiz") c.fillRect(x, fy + fh / 2, w, fh / 2 + h * .08);
+    else if (b.pat === "quarter") { c.fillRect(x + w / 2, fy, w / 2, fh / 2); c.fillRect(x, fy + fh / 2, w / 2, fh / 2 + h * .08); }
+    else if (b.pat === "stripe") c.fillRect(x + w * .36, fy, w * .28, fh + h * .08);
+    else if (b.pat === "cross") { c.fillRect(x + w * .4, fy, w * .2, fh + h * .08); c.fillRect(x, fy + fh * .38, w, fh * .24); }
+    else if (b.pat === "diag") { c.beginPath(); c.moveTo(x, fy); c.lineTo(x + w * .34, fy); c.lineTo(x + w, fy + fh + h * .08); c.lineTo(x + w * .66, fy + fh + h * .08); c.closePath(); c.fill(); }
+    else if (b.pat === "chev") { c.beginPath(); c.moveTo(x, fy + fh * .3); c.lineTo(x + w * .5, fy + fh * .72); c.lineTo(x + w, fy + fh * .3); c.lineTo(x + w, fy + fh * .6); c.lineTo(x + w * .5, fy + fh); c.lineTo(x, fy + fh * .6); c.closePath(); c.fill(); }
+    c.restore();
+    buildWave(); c.strokeStyle = "rgba(0,0,0,.4)"; c.lineWidth = 1.2; c.stroke();
+    em = b.em;
+  } else {
+    c.fillStyle = color; buildWave(); c.fill();
+    c.strokeStyle = "rgba(0,0,0,.35)"; c.lineWidth = 1; c.stroke();
+  }
+  if (em && em !== "none") { const ex = x + w * .5, ey = y - h * .78 + Math.sin(t * 4 + 3) * h * .03, es = h * .15, dark = lumOf(color) > .5;
+    c.save(); c.fillStyle = dark ? "#1e140c" : "#f4ead0"; c.strokeStyle = dark ? "#f4ead0" : "#1e140c"; c.lineWidth = Math.max(1, ts * .018); c.beginPath(); emblemPath(c, em, ex, ey, es); c.stroke(); c.fill(); c.restore(); }
 }
 // Castles as pixel sprites, in the same design the shape art had: a stone curtain wall with crenels, two corner towers with roofs in the owner's colour and a taller keep
 // (the crest and the flag are painted on top). A Fortress adds side walls with turrets, a Citadel gold trim and finials. 20.8 sprite pixels to a tile.

@@ -6,6 +6,59 @@ const MERC_ART = {};
 const MA = (key, W, H, x0, pal, parts, vars) => { MERC_ART[key] = { W, H, x0, pal, parts, vars: vars || {} }; };
 const NOP = () => {};
 
+// ================= Tier 3 Flying Dragon =================
+const drgWings = c => {
+  const { P, R, wf, odd, contact } = c;
+  const f = wf < 0 ? 0 : odd ? -2 : contact ? 1 : 0;
+  // Left sweeping bat-like wing (bone spar + crimson membrane + team-colour trim)
+  R(1, 3 + f, 3, 4 + f, "s"); R(4, 5 + f, 7, 6 + f, "s"); P(0, 2 + f, "h"); P(4, 4 + f, "h");
+  R(1, 5 + f, 7, 9 + f, "m"); R(2, 6 + f, 6, 8 + f, "M");
+  R(1, 9 + f, 2, 10 + f, "D"); R(4, 9 + f, 5, 10 + f, "D"); R(7, 8 + f, 7, 9 + f, "D");
+  P(1, 4 + f, "T"); P(3, 5 + f, "T"); P(5, 6 + f, "T");
+  // Right sweeping bat-like wing
+  R(20, 3 + f, 22, 4 + f, "s"); R(16, 5 + f, 19, 6 + f, "s"); P(23, 2 + f, "h"); P(19, 4 + f, "h");
+  R(16, 5 + f, 22, 9 + f, "m"); R(17, 6 + f, 21, 8 + f, "M");
+  R(21, 9 + f, 22, 10 + f, "D"); R(18, 9 + f, 19, 10 + f, "D"); R(16, 8 + f, 16, 9 + f, "D");
+  P(22, 4 + f, "T"); P(20, 5 + f, "T"); P(18, 6 + f, "T");
+};
+const drgTailLegs = c => {
+  const { P, R, RF, wf, odd } = c;
+  // Barbed dragon tail curving below/left
+  R(8, 15, 10, 16, "s"); R(5, 16, 8, 17, "s"); R(3, 17, 5, 18, "D"); P(2, 16, "h"); P(2, 18, "h");
+  // Clawed hind legs tucked in flight
+  const ly = odd ? 15 : 16;
+  RF(9, ly, 10, ly + 2, "D"); P(8, ly + 2, "h"); P(10, ly + 3, "h");
+  RF(13, ly, 14, ly + 2, "D"); P(13, ly + 3, "h"); P(15, ly + 2, "h");
+};
+const drgBody = c => {
+  const { P, R } = c;
+  // Muscular scaled torso + golden plated belly + team-colour dorsal ridge
+  R(8, 8, 15, 14, "s"); R(9, 7, 14, 8, "s"); R(9, 14, 14, 15, "D");
+  R(10, 9, 13, 13, "g"); R(10, 10, 13, 10, "G"); R(10, 12, 13, 12, "G");
+  R(8, 9, 9, 13, "D"); R(14, 9, 15, 13, "D");
+  // Team-colour shoulder & collar plates
+  R(8, 7, 9, 8, "T"); R(14, 7, 15, 8, "T"); P(11, 8, "T"); P(12, 8, "T");
+};
+const drgHead = c => {
+  const { P, R, ap } = c;
+  // Arched neck & horned dragon head facing forward-right
+  R(10, 4, 13, 7, "s"); R(11, 5, 12, 7, "g");
+  R(9, 2, 15, 5, "s"); R(10, 1, 14, 2, "D");
+  // Swept golden horns
+  P(9, 0, "h"); P(8, 0, "h"); P(9, 1, "h");
+  P(14, 0, "h"); P(15, 0, "h"); P(14, 1, "h");
+  // Snout & fiery eyes
+  R(14, 3, 17, 5, "s"); R(15, 5, 17, 5, "D"); P(17, 3, "h");
+  P(11, 3, "e"); P(14, 3, "e");
+  if (ap === 1) { // inhaling fire
+    R(17, 4, 18, 5, "f"); P(18, 4, "F");
+  } else if (ap === 2) { // roaring dragonfire cone
+    R(17, 3, 20, 5, "f"); R(18, 4, 21, 5, "F"); P(22, 4, "F"); P(21, 3, "f"); P(21, 6, "f");
+  }
+};
+MA("dragon", 24, 21, 0, { s: "#9e2622", D: "#5c1312", m: "#c9432c", M: "#e06a3a", g: "#e6be58", G: "#b38328", h: "#f2e4b8", e: "#ffe84a", f: "#ff6a1a", F: "#fff4b8", T: "#4aa3ff" },
+  { back: drgWings, legs: drgTailLegs, body: drgBody, head: drgHead, arms: NOP, weapon: NOP, over: NOP });
+
 // ================= Skeleton Guard =================
 const skelLegs = c => { const { P, RF, wf, contact } = c, x0 = c.x0;
   const leg = (x, lift, spread) => { const bx = x + spread; if (lift) { RF(bx, 13, bx, 14, "b"); RF(bx, 15, bx + 1, 15, "s"); } else { RF(bx, 13, bx, 16, "b"); P(bx, 15, "d"); RF(bx - 1, 17, bx + 1, 17, "s"); } };

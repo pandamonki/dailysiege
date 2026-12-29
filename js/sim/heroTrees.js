@@ -281,7 +281,7 @@ function makeTreeKit(X) {
     if (src.rallyUntil > T() && !src.rallyDone && tgt.kind !== "champ" && tgt.kind !== "castle") { src.rallyDone = true; cc(tgt, "stun", SKILL_FX.rallyStun); }
     if (src.stealth && !o.keepStealth) unhide(src);
     if (src.healOwner && live(src.owner)) heal(src.owner, hpLost * src.healOwner, true, src.owner, "Spirit Wolves");
-    if (src.kind === "unit" && !siege(src)) { const sh = heroOf(src.pid, "shaman", 2, 4); if (sh && d(sh, src) <= SKILL_FX.bloodPactR) heal(src, hpLost * SKILL_FX.bloodPactLs, true, sh, "Blood Pact"); }
+    if (src.kind === "unit" && !siege(src) && !o.splash) { const sh = heroOf(src.pid, "shaman", 2, 4); if (sh && d(sh, src) <= SKILL_FX.bloodPactR) heal(src, hpLost * SKILL_FX.bloodPactLs, true, sh, "Blood Pact"); }
     if (src.kind !== "champ" || !src.tr) return;
     const isAb = !!(o.ab || X.getAb()) && !o.dot && !o.itemProc;
     if (src.cls === "warrior" && src.avatar && src.avatar > T() && !o.dot && hpLost > 0 && AVATAR_V5.ls) {
@@ -358,12 +358,18 @@ function makeTreeKit(X) {
   }
   // ----- trap and wall hooks used by the Ranger -----
   function trapFire(tr, o) {
-    const e = tr.owner, r = tr.rank; aoe(tr.x, tr.y, .7, "#c7ccd1", .6);
+    const e = tr.owner, r = tr.rank; aoe(tr.x, tr.y, .8, "#d9a46a", .6);
+    ev({ ty: "spell", sp: "v3_archer_b2_t2", x: tr.x, y: tr.y, r: 1 });
     withAb("Spike Trap", () => { deal(e, o, nodeVal("archer", 1, 1, 0, r, V2(e)) + e.atk, { aoe: 1, big: 1, atype: "pure" }); if (live(o)) cc(o, "root", nodeVal("archer", 1, 1, 1, r, V2(e)));
       if (rk(e, 1, 3)) { const rad = V(e, 1, 3, 0), sl = V(e, 1, 3, 1) / 100; aoe(tr.x, tr.y, rad, "#c9a46a", .5); foes(e, tr.x, tr.y, rad).forEach(x => setFx(x, "slow", 4, sl)); } });
-    X.abRec(e, "Spike Trap").casts++; if (!tr.free) tr.used = true; tr.used = true;
+    X.abRec(e, "Spike Trap").casts++; tr.used = true;
   }
-  function dropTrap(e, x, y, rank) { const tr = { pid: e.pid, type: "spike", ranger: true, rank, x, y, used: false, t0: T(), until: T() + 8 }; Object.defineProperty(tr, "owner", { value: e, enumerable: false }); traps.push(tr); } // the owner stays out of the saved result (it points at the whole battle)
+  function dropTrap(e, x, y, rank, ult = false) {
+    const tx = Math.max(.6, Math.min(NN - .6, x)), ty = Math.max(.6, Math.min(NN - .6, y));
+    const tr = { pid: e.pid, type: "spike", ranger: true, ult: !!ult, rank, x: tx, y: ty, used: false, t0: T(), until: T() + (ult ? 14 : 8) };
+    Object.defineProperty(tr, "owner", { value: e, enumerable: false });
+    traps.push(tr);
+  }
   // ======================================================================== the skills ========================================================================
   const FN = {};
   // Choose skill targets by the same orders as weapon attacks. Splash and
@@ -638,8 +644,8 @@ function makeTreeKit(X) {
     const p = densest(e, rg, 1.5, 2) || heroAt(e, rg) || (!fighters(e, e.x, e.y, rg).length && fortSpot(e, rg)); if (!p) return false;
     const dm = V(e, 0, 1, 0) + e.atk * .5, vp = rk(e, 0, 3) ? V(e, 0, 3, 0) / 100 : 0;
     const volley = half => { aoe(p.x, p.y, 1.5, "#d9c38a", .5); forts(e, p.x, p.y, 1.5).forEach(c => deal(e, c, dm * (half ? SKILL_FX.barrageMul : 1), { aoe: 1, big: 1 })); foes(e, p.x, p.y, 1.5).forEach(o => { deal(e, o, dm * (half ? SKILL_FX.barrageMul : 1), { aoe: 1, big: 1 }); if (live(o) && !half) { setFx(o, "slow", 3, .3); if (vp) setFx(o, "vulnpierce", 6, vp); } }); };
-    ev({ ty: "shot", x1: e.x, y1: e.y - .35, x2: p.x, y2: p.y - .35, c: "#f1e6c0", w: 2 }); volley(false);
-    if (rk(e, 0, 4)) pending.push({ ab: "Arrow Volley", at: +(T() + .6).toFixed(2), fn: () => { if (!e.dead) volley(true); } });
+    ev({ ty: "shot", sk: "volley", x1: e.x, y1: e.y - .35, x2: p.x, y2: p.y - .35, c: "#f1e6c0", w: 2 }); volley(false);
+    if (rk(e, 0, 4)) pending.push({ ab: "Arrow Volley", at: +(T() + .6).toFixed(2), fn: () => { if (!e.dead) { ev({ ty: "shot", sk: "volley", x1: e.x, y1: e.y - .35, x2: p.x, y2: p.y - .35, c: "#f1e6c0", w: 2 }); ev({ ty: "spell", sp: "v3_archer_b1_t2", x: p.x, y: p.y - .2, r: 1.6 }); volley(true); } } });
     return { x: p.x, y: p.y };
   };
   FN["archer.0.5"] = e => { // Rain of Feathered Death: in-combat clump + castles within e.range + 1
@@ -656,17 +662,37 @@ function makeTreeKit(X) {
     dropTrap(e, t.x, t.y, r); return { x: t.x, y: t.y };
   };
   FN["archer.1.2"] = (e, r) => { const h = fighters(e, e.x, e.y, e.range).find(o => o.kind === "champ"); if (!h) return false; shot(e, h, "#c9a46a", 2); setFx(h, "root", V(e, 1, 2, 0)); txt(h, "Netted", "#e8cf9a"); return { x: h.x, y: h.y }; };
-  FN["archer.1.5"] = e => { // Barricade & Minefield: drop walls + 3 traps as melee/hero closes within 3.5 tiles
+  FN["archer.1.5"] = e => { // Barricade & Minefield: drop 2 solid barricade walls + 3 armed mines in front of incoming foes
     const near = fighters(e, e.x, e.y, 3.5), melee = near.filter(o => (o.range || 1.1) < 1.5);
     const ideal = melee.length >= 2 || near.some(o => o.kind === "champ") || fighters(e, e.x, e.y, 4.5).length >= 4;
     if (!ideal && !ultFallback(e, 4.5)) return false;
     const fs = near.length ? near : fighters(e, e.x, e.y, 4.5); if (!fs.length) return false;
     const cx = fs.reduce((s, o) => s + o.x, 0) / fs.length, cy = fs.reduce((s, o) => s + o.y, 0) / fs.length, L = hyp(cx - e.x, cy - e.y) || 1, ux = (cx - e.x) / L, uy = (cy - e.y) / L, px = -uy, py = ux;
-    const tier = Math.max(1, Math.min(3, P[e.pid].castleTier || 1)), blocked = (tx, ty) => { const c0 = Math.floor(tx), r0 = Math.floor(ty); if (c0 < 0 || r0 < 0 || c0 >= NN || r0 >= NN) return true; if (hyp(tx - NN / 2, ty - NN / 2) <= CTR_R + .5) return true;
-      if (walls.some(w => w.x0 === c0 && w.y0 === r0 && w.hp > 0)) return true; if (ents.some(o => !o.dead && o.kind === "castle" && Math.floor(o.x) === c0 && Math.floor(o.y) === r0)) return true; if (ents.some(o => !o.dead && o.kind !== "totem" && hyp(o.x - (c0 + .5), o.y - (r0 + .5)) < .55)) return true; return false; };
-    [-.5, .5].forEach(s => { const tx = e.x + ux * 2 + px * s, ty = e.y + uy * 2 + py * s; if (blocked(tx, ty)) return;
-      const w = { id: walls.length, pid: e.pid, x0: Math.floor(tx), y0: Math.floor(ty), dir: Math.abs(uy) >= Math.abs(ux) ? "h" : "v", hp: WALL_HP_V1[tier - 1], maxhp: WALL_HP_V1[tier - 1], tier, born: T() }; walls.push(w); aoe(w.x0 + .5, w.y0 + .5, .8, "#c9a46a", .6); });
-    const rank = Math.max(1, rk(e, 1, 1)); [-1, 0, 1].forEach(s => dropTrap(e, e.x + ux * 3.3 + px * s * 1.1, e.y + uy * 3.3 + py * s * 1.1, rank)); return true;
+    const tier = Math.max(1, Math.min(3, P[e.pid].castleTier || 1));
+    const blocked = (c0, r0) => {
+      if (c0 < 1 || r0 < 1 || c0 >= NN - 1 || r0 >= NN - 1) return true;
+      if (hyp(c0 + .5 - NN / 2, r0 + .5 - NN / 2) <= .85) return true; // only protect the centre flagpole tile
+      if (walls.some(w => w.x0 === c0 && w.y0 === r0 && w.hp > 0)) return true;
+      if (ents.some(o => !o.dead && o.kind === "castle" && Math.floor(o.x) === c0 && Math.floor(o.y) === r0)) return true;
+      if (ents.some(o => !o.dead && o.kind !== "totem" && !o.flying && hyp(o.x - (c0 + .5), o.y - (r0 + .5)) < .35)) return true;
+      return false;
+    };
+    const placedWalls = [], tried = new Set();
+    const candidates = [[-.65, 1.75], [.65, 1.75], [-1.35, 1.75], [1.35, 1.75], [0, 1.4], [-.85, 1.2], [.85, 1.2]];
+    for (const [s, dist] of candidates) {
+      if (placedWalls.length >= 2) break;
+      const c0 = Math.floor(e.x + ux * dist + px * s), r0 = Math.floor(e.y + uy * dist + py * s), key = c0 + "," + r0;
+      if (tried.has(key) || blocked(c0, r0)) continue;
+      tried.add(key);
+      const w = { id: walls.length, pid: e.pid, x0: c0, y0: r0, dir: Math.abs(uy) >= Math.abs(ux) ? "h" : "v", hp: WALL_HP_V1[tier - 1], maxhp: WALL_HP_V1[tier - 1], tier, born: T() };
+      walls.push(w); placedWalls.push(w);
+      aoe(w.x0 + .5, w.y0 + .5, .85, "#c9a46a", .7);
+    }
+    const rank = Math.max(1, rk(e, 1, 1));
+    [-1, 0, 1].forEach(s => dropTrap(e, e.x + ux * 2.6 + px * s * 1.1, e.y + uy * 2.6 + py * s * 1.1, rank, true));
+    const bx = placedWalls.length ? placedWalls.reduce((s, w) => s + w.x0 + .5, 0) / placedWalls.length : e.x + ux * 2.2;
+    const by = placedWalls.length ? placedWalls.reduce((s, w) => s + w.y0 + .5, 0) / placedWalls.length : e.y + uy * 2.2;
+    return { x: bx, y: by };
   };
   FN["archer.2.1"] = (e, r) => {
     const h = fighters(e, e.x, e.y, e.range).find(o => o.kind === "champ"); if (!h) return false;
@@ -759,7 +785,7 @@ function makeTreeKit(X) {
     let best = null; fs.forEach(o => { const l = line(o), sc = l.hit.length * 10 + (o.kind === "champ" ? 5 : 0) - d(o, e) / 10; if (!best || sc > best.sc) best = { o, l, sc }; });
     if (!best || !worth(best.l.hit)) return false;
     const { ux, uy, hit } = best.l, dm = V(e, 3, 0, 0) + e.atk * .5;
-    ev({ ty: "shot", x1: e.x, y1: e.y - .35, x2: e.x + ux * rg, y2: e.y + uy * rg - .35, c: "#e6e6c8", w: 3 }); hit.forEach(q => deal(e, q, dm, { aoe: 1, big: 1, atype: "pierce" })); return { x: best.o.x, y: best.o.y };
+    ev({ ty: "shot", sk: "pierce", x1: e.x, y1: e.y - .35, x2: e.x + ux * rg, y2: e.y + uy * rg - .35, c: "#fff3c4", w: 3 }); hit.forEach(q => deal(e, q, dm, { aoe: 1, big: 1, atype: "pierce" })); return { x: best.o.x, y: best.o.y };
   };
   return { setup, postSetup, onRespawn, cast, react, tick, world, basic, stealthTarget, mul, blocked, absorb, redirect, dodgeChance, onDodge, onShieldHit, onDamaged, onDealt, onKill, goldMul, wallMul, totemTick, trapFire, shieldAmt, standGround, zones, totems, banners, addShield };
 }

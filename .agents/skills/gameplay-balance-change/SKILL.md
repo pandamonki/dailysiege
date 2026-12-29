@@ -25,10 +25,12 @@ Follow these steps whenever changing simulation rules, balance numbers, hero tre
      - Never use `**` or `Math.sin`, `Math.cos`, `Math.tan`, `Math.atan`, `Math.atan2`, `Math.exp`, `Math.log`, `Math.pow`, `Math.hypot`, `Math.cbrt`, `.toLocale*`, `localeCompare`, or `Intl`. Use `dsin`, `dcos`, `datan2`, `dhypot`/`hyp` from `js/core/detmath.js` / `js/core/util.js` and `mulberry` seeded RNG.
      - Never read page globals (`CENTRE`, `DAY`, `CASTLE`, `zoneSet`, `RIVALS`, `LIVE`) inside `js/sim/battle.js`.
 
-3. **Run balance labs when tuning numbers**
+3. **Run balance check & labs when tuning numbers**
+   - Follow the `balance-check` skill (`.agents/skills/balance-check/SKILL.md`) to red-team your change like a min-maxing player across all 5 heroes and Days 1–7 (checking for exploits, broken synergies, and over/under-performing options).
    - `npm run balance` (`tools/balance.mjs`) — 8, 10, and 12-lord win rates and battle lengths.
    - `node tools/hero-lab.mjs duels` and `node tools/hero-lab.mjs wars` — hero class balance across levels and army styles.
    - `node tools/item-lab.mjs` — paired item impact per 100 gold.
+   - `node tools/comp-lab.mjs` — equal-gold army compositions, support heroes, auras, and mercenaries.
    - `node tools/length-by-day.mjs` — 7-day war progression and battle lengths.
 
 4. **Update invariants and golden hashes**

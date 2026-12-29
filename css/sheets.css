@@ -262,17 +262,18 @@ select option { color: var(--ink); background: #faf0d4; }
   color: var(--ink-soft);
   min-height: 40px;
   height: 40px;
-  padding: 0 5px;
+  padding: 0 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
+  white-space: nowrap;
   cursor: pointer;
   font-family: var(--f-display);
   font-size: 15px;
-  line-height: 1.1;
+  line-height: 1;
 }
-@media (max-width: 360px) {
+@media (max-width: 380px) {
   .tabs button { font-size: 13px; padding: 0 3px; gap: 3px; }
 }
 .tabs button + button { border-left: 0; }
@@ -731,7 +732,7 @@ body.pdx .ud-tip { bottom: calc(308px + env(safe-area-inset-bottom, 0px) + 8px);
 
 /* hero screens: two tabs, gear lines, a rival's skills */
 .tabs.scrolltabs.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.tabs .dot { margin-left: 4px; font-family: var(--f-body); }
+.tabs .dot { margin-left: 0; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; font-family: var(--f-body); flex-shrink: 0; }
 .gline { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; align-items: baseline; padding: 4px 0; border-bottom: 1px dashed rgba(62,39,20,.3); font-size: 14px; }
 .gline span { color: var(--ink-soft); } .gline small { grid-column: 1 / -1; color: var(--ink-soft); font-size: 12.5px; } .gline.none b { color: var(--ink-soft); font-weight: 400; font-style: italic; }
 .islist { margin-top: 6px; }

@@ -197,13 +197,36 @@ PIXFX.v3_mage_b3_t4 = { under: true, dur: 1.1, n: 10, box: R => { R = Math.min(R
 
 // ----- Archer -----
 function pxArrow(P, x, y, c) { P.rect(x, y, 1, 6, "#8a5a2b"); P.px(x, y + 6, "#e8e8f0"); P.px(x, y + 7, "#c0c4cc"); P.px(x - 1, y - 1, c); P.px(x + 1, y - 1, c); P.px(x, y, c); }
-// Arrow Volley: arrows thud into the ground around the target and stay standing for a moment.
-PIXFX.v3_archer_b1_t2 = { dur: .6, n: 6, box: R => { const w = 2 * R + 16; return [w, 56, w / 2, 44]; },
+// Piercing Shot: crisp golden-white impact burst & shockwave ring at the primary pierced target.
+PIXFX.v3_archer_base = { dur: .42, n: 5, box: () => [44, 44, 22, 22],
+  draw(P, f) {
+    if (f <= 2) pxStar(P, 0, 0, [11, 8, 5][f], "#ffffff", "#ffd97a");
+    P.ell(4 + f * 3, i => i % 2 ? (f < 2 ? "#ffffff" : "#ffd97a") : null, 0, Math.PI * 2, 1);
+    for (let k = 0; k < 6; k++) { const a = k * 1.05 + .2, d = 4 + f * 3; P.rect(Math.round(Math.cos(a) * d), Math.round(Math.sin(a) * d), 2, 2, k % 2 ? "#ffffff" : "#ffd97a"); }
+  } };
+// Arrow Volley: dense volley of arrows plunging into a shadow-ringed zone, kicking up dust and sticking in the turf.
+PIXFX.v3_archer_b1_t2 = { dur: .75, n: 8, box: R => { const w = 2 * R + 18; return [w, 60, w / 2, 46]; },
   draw(P, f, n, R) {
-    for (let k = 0; k < 7; k++) { const x = Math.round((pxHash(k, 1) - .5) * 2 * R * .8), y = Math.round((pxHash(k, 2) - .5) * R * .9), land = Math.floor(pxHash(k, 3) * 3);
-      if (f < land) { const h = (land - f) * 10; P.line(x + 3, y - h - 6, x, y - h, "#e8e0b8"); P.px(x, y - h, "#ffffff"); } // smaller arrows (was 11px shafts and long streaks: too big over the fight)
-      else { if (f === land) { P.rect(x - 2, y, 2, 1, "#c8c0a8"); P.rect(x + 1, y, 2, 1, "#c8c0a8"); }
-        if (f < n - 1 || k % 2) { P.rect(x, y - 6, 1, 6, "#c9955a"); P.rect(x - 1, y - 8, 3, 2, "#e0443a"); P.px(x, y - 8, "#ff9a8a"); } } }
+    if (f < n - 1) P.ell(Math.round(R * .92), i => i % 3 ? null : "#d9c38a");
+    for (let k = 0; k < 11; k++) {
+      const x = Math.round((pxHash(k, 1) - .5) * 2 * R * .85), y = Math.round((pxHash(k, 2) - .5) * R * .95), land = Math.floor(pxHash(k, 3) * 3);
+      if (f < land) {
+        const h = (land - f) * 11;
+        P.line(x + 4, y - h - 8, x, y - h, "#fff4cc");
+        P.px(x, y - h, "#ffffff"); P.px(x + 4, y - h - 8, "#e0443a");
+      } else {
+        if (f === land) { P.rect(x - 3, y, 3, 1, "#e8dfc2"); P.rect(x + 1, y, 3, 1, "#e8dfc2"); P.px(x, y - 1, "#ffffff"); }
+        if (f < n - 1 || k % 2) { P.rect(x, y - 7, 1, 7, "#c9955a"); P.rect(x - 1, y - 9, 3, 2, "#e0443a"); P.px(x, y - 9, "#ff9a8a"); }
+      }
+    }
+  } };
+// Rain of Feathered Death: opening skyward shadow ring and dense golden arrow barrage.
+PIXFX.v3_archer_b1_t4 = { under: true, dur: .9, n: 9, box: R => { R = Math.min(R, 48); const w = 2 * R + 16; return [w, R * 1.4 + 28, w / 2, R * .7 + 16]; },
+  draw(P, f, n, R) {
+    R = Math.min(R, 48);
+    const rad = Math.round(R * Math.min(1, (f + 2) / 5));
+    P.ell(rad, i => i % 2 ? "#ffd36a" : "#c9955a");
+    if (f >= 2 && f < n - 1) P.ell(Math.max(4, rad - 5), i => i % 3 ? null : "#fff4cc");
   } };
 // Spike Trap: iron spikes spring up out of the ground, glint, then sink away.
 PIXFX.v3_archer_b2_t2 = { under: true, dur: .6, n: 7, box: () => [48, 40, 24, 24],
@@ -221,13 +244,16 @@ PIXFX.v3_archer_b2_t2b = { dur: .6, n: 7, box: () => [52, 56, 26, 38],
       if (e > .72) P.px(x, y + oy, e > .88 ? "#8a6a3a" : "#c9a46a"); else if (((x + 20) % 4 === 0 && (y + 20) % 2 === 0) || ((y + 20) % 4 === 0 && (x + 20) % 2 === 0) || (x + y + 40) % 5 === 0 || (x - y + 40) % 5 === 0) P.px(x, y + oy, "#d9bf86"); }
     if (f >= 2 && f < n - 1) [[-rx, 1], [rx, 1], [-rx * .6, ry], [rx * .6, ry]].forEach(([x, y]) => { P.rect(Math.round(x) - 2, y + oy - 1, 5, 5, PXD); P.rect(Math.round(x) - 1, y + oy, 3, 3, "#9a9aa8"); P.px(Math.round(x) - 1, y + oy, "#d8d8e0"); });
   } };
-// Barricade & Minefield: sharpened stakes drive into the ground in an arc, mines scatter and blink.
-PIXFX.v3_archer_b2_t4 = { under: true, dur: .9, n: 9, box: R => { R = Math.min(R, 44); const w = 2 * R + 20; return [w, R * 1.44 + 40, w / 2, R * .72 + 28]; },
+// Barricade & Minefield: dust cloud & timber-drop deployment burst at the placed barricade zone.
+PIXFX.v3_archer_b2_t4 = { under: true, dur: .7, n: 7, box: R => { R = Math.min(R, 38); const w = 2 * R + 20; return [w, R * 1.4 + 24, w / 2, R * .7 + 14]; },
   draw(P, f, n, R) {
-    R = Math.min(R, 44);
-    for (let k = 0; k < 7; k++) { const a = Math.PI * (.15 + .7 * k / 6), x = Math.round(Math.cos(a) * R * .7), y = Math.round(Math.sin(a) * R * .55), h = Math.min(10, Math.max(0, (f + 1 - k * .35) * 4)); if (h < 1 || (f === n - 1 && k % 2)) continue;
-      P.rect(x - 2, y - h, 5, h + 1, PXD); P.rect(x - 1, y - h + 1, 3, h - 1, "#8a5a2b"); P.rect(x + 1, y - h + 1, 1, h - 1, "#5a3a1c"); P.rect(x, y - h - 1, 1, 1, "#d9bf86"); P.rect(x - 1, y - h, 3, 1, "#c9955a"); }
-    for (let k = 0; k < 6; k++) { if (f < 3 + (k % 3) || (f === n - 1 && k % 2)) continue; const a = k * 1.1 + 2.3, x = Math.round(Math.cos(a) * R * .55), y = Math.round(Math.sin(a) * R * .4) - 8; P.rect(x - 4, y - 1, 9, 6, PXD); P.rect(x - 3, y, 7, 4, "#5e5a68"); P.rect(x - 2, y - 1, 5, 1, "#8a8698"); P.rect(x - 3, y + 3, 7, 1, "#3e3a48"); P.rect(x - 1, y + 1, 3, 2, (f + k) % 3 ? "#e0443a" : "#ffb0a0"); P.px(x - 4, y + 1, "#8a8698"); P.px(x + 4, y + 1, "#8a8698"); }
+    R = Math.min(R, 38);
+    const rad = Math.round(R * (.4 + .6 * f / (n - 1)));
+    if (f < n - 1) P.ell(rad, i => i % 2 ? "#c9a46a" : "#e8dfc2");
+    for (let k = 0; k < 8; k++) {
+      const a = k * .785 + .3, d = 6 + f * 4;
+      if (f < n - 1) P.rect(Math.round(Math.cos(a) * d), Math.round(Math.sin(a) * d * .65), 3, 2, k % 2 ? "#d9bf86" : "#8a5a2b");
+    }
   } };
 // Headshot: a reticle locks on, a tracer streaks in, a pop of light at the impact.
 PIXFX.v3_archer_b3_t2 = { dur: .5, n: 6, box: () => [64, 64, 32, 36],

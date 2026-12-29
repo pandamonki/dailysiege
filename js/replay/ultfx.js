@@ -35,11 +35,27 @@ function drawUltFx(c, e, age, ts) {
     for (let i = 0; i < 26; i++) { const a = Hh(i, 1) * 6.28, v = (.5 + Hh(i, 2)) * R * 1.6, k = age; if (k > 1.3) continue; const px = x + Math.cos(a) * v * k, py = y + Math.sin(a) * v * k * .6 - (v * .7 * k - 3.2 * ts * k * k) * .5; spark(px, py, ts * .1, A(i % 3 ? "#ffb43a" : "#fff0b0", 1 - k / 1.3)); }
     c.globalCompositeOperation = "source-over";
     for (let i = 0; i < 8; i++) { const k = Math.min(1, Math.max(0, (age - .15 - i * .04) / 1.6)); if (k <= 0 || k >= 1) continue; const a = i * .8 + .2, d = R * .5 * Hh(i, 4); c.fillStyle = A("#3a3430", .5 * (1 - k)); c.beginPath(); c.arc(x + Math.cos(a) * d, y + Math.sin(a) * d * .6 - k * ts * 1.8, ts * (.3 + .5 * k), 0, 7); c.fill(); }
-  } else if (e.k === "arrowwave") { // a wave of arrows hammering down with ground shadows and dust
-    const D = .8;
-    for (let i = 0; i < 12; i++) { const st = Hh(i, 1) * .35, k = (age - st) / .3, a = Hh(i, 2) * 6.28, d = R * Math.sqrt(Hh(i, 3)), ax = x + Math.cos(a) * d, ay = y + Math.sin(a) * d * .72;
-      if (k > 0 && k < 1) { ell(ax, ay, ts * .12 + ts * .1 * k, A("#000", .25 * k), null); const hy = ay - ts * 3.6 * (1 - k); c.strokeStyle = "#e8dcb0"; c.lineWidth = ts * .045; c.beginPath(); c.moveTo(ax - ts * .12, hy - ts * .75); c.lineTo(ax, hy); c.stroke(); c.strokeStyle = "#c0392b"; c.beginPath(); c.moveTo(ax - ts * .12, hy - ts * .75); c.lineTo(ax - ts * .06, hy - ts * .6); c.stroke(); spark(ax, hy, ts * .1, "#fff"); }
-      else if (k >= 1 && age < D) { const m = (age - st - .3) / (D - st - .3); if (m < 1) { c.strokeStyle = A("#d9c38a", 1 - m); c.lineWidth = ts * .04; c.beginPath(); c.moveTo(ax, ay); c.lineTo(ax - ts * .06, ay - ts * .45); c.stroke(); ell(ax, ay, ts * .1 + ts * .28 * m, null, A("#e6d9a8", .8 * (1 - m)), ts * .03); } } }
+  } else if (e.k === "arrowwave") { // Rain of Arrows: overcast shadow ring + 22 golden-tipped streaking arrows, impact bursts & lingering shafts
+    const D = .85, fade = Math.min(1, age / .1, (D - age) / .2);
+    ell(x, y, R, A("#1a140c", .14 * fade), A("#ffd36a", .42 * fade), ts * .04);
+    for (let i = 0; i < 22; i++) {
+      const st = Hh(i, 1) * .36, k = (age - st) / .26, a = Hh(i, 2) * 6.28, d = R * Math.sqrt(Hh(i, 3)), ax = x + Math.cos(a) * d, ay = y + Math.sin(a) * d * .72;
+      if (k > 0 && k < 1) {
+        ell(ax, ay, ts * .1 + ts * .12 * k, A("#000", .28 * k), null);
+        const hy = ay - ts * 4.2 * (1 - k), hx = ax - ts * .55 * (1 - k);
+        c.strokeStyle = A("#fff4cc", .45); c.lineWidth = ts * .065; c.beginPath(); c.moveTo(hx - ts * .22, hy - ts * 1.05); c.lineTo(hx, hy); c.stroke();
+        c.strokeStyle = "#f2dca0"; c.lineWidth = ts * .048; c.beginPath(); c.moveTo(hx - ts * .14, hy - ts * .72); c.lineTo(hx, hy); c.stroke();
+        c.strokeStyle = "#e0443a"; c.lineWidth = ts * .055; c.beginPath(); c.moveTo(hx - ts * .14, hy - ts * .72); c.lineTo(hx - ts * .07, hy - ts * .52); c.stroke();
+        spark(hx, hy, ts * .11, "#ffffff");
+      } else if (k >= 1 && age < D) {
+        const m = (age - st - .26) / (D - st - .26);
+        if (m < 1) {
+          c.strokeStyle = A("#d9b468", 1 - m); c.lineWidth = ts * .042; c.beginPath(); c.moveTo(ax, ay); c.lineTo(ax - ts * .09, ay - ts * .46); c.stroke();
+          c.strokeStyle = A("#e0443a", 1 - m); c.lineWidth = ts * .045; c.beginPath(); c.moveTo(ax - ts * .09, ay - ts * .46); c.lineTo(ax - ts * .06, ay - ts * .36); c.stroke();
+          if (m < .45) { const bm = m / .45; ell(ax, ay, ts * .1 + ts * .32 * bm, null, A("#fff0c0", .85 * (1 - bm)), ts * .035); spark(ax, ay - ts * .08 * bm, ts * .08, A("#ffffff", 1 - bm)); }
+        }
+      }
+    }
   } else if (e.k === "spirit") { // sigil, wisps spiralling in then bursting out, howl ring
     const p = age / 1.8, q = 1 - p, col = e.col || "#8fd8ff"; c.globalCompositeOperation = "lighter";
     glow(x, y - ts * .3, R * (.6 + .5 * Math.sin(Math.min(1, p * 2) * 1.57)), col, .35 * q);

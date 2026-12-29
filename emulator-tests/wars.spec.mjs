@@ -95,9 +95,9 @@ test("locking the roster publishes every registered lord's hero from private sta
   const now = Date.UTC(2026, 10, 18, 12, 0, 0), g = db.collection("games").doc("lock-heroes-1"), open = db.collection("games").doc("lock-heroes-open");
   const b = db.batch();
   b.set(g, { host: "host1", war: 1, lobby: true, lobbyEnds: now - 1000, tz: "UTC", lockHour: 20, inviteCode: "codehero1" });
-  b.set(g.collection("players").doc("host1"), { nick: "Host", joinedAt: 1, fromWeek: "0000-00-00" });
-  b.set(g.collection("players").doc("lordA"), { nick: "Alice", joinedAt: 2, fromWeek: "0000-00-00" });
-  b.set(g.collection("players").doc("lordB"), { nick: "Bob", joinedAt: 3, fromWeek: "0000-00-00", cls: "warrior" }); // stale class from an earlier war
+  b.set(g.collection("players").doc("host1"), { nick: "Host", joinedAt: 1, fromWeek: "0000-00-00", readyWar: 1 });
+  b.set(g.collection("players").doc("lordA"), { nick: "Alice", joinedAt: 2, fromWeek: "0000-00-00", readyWar: 1 });
+  b.set(g.collection("players").doc("lordB"), { nick: "Bob", joinedAt: 3, fromWeek: "0000-00-00", cls: "warrior", readyWar: 1 }); // stale class from an earlier war
   b.set(g.collection("players").doc("pending1"), { nick: "Late", joinedAt: 4, fromWeek: "0000-00-00", pending: true });
   b.set(g.collection("players").doc("bot1"), { nick: "Bot", joinedAt: 5, fromWeek: "0000-00-00", bot: true, cls: "archer" });
   b.set(g.collection("players").doc("host1").collection("private").doc("state"), { cls: "shaman", gold: 300 });
@@ -289,6 +289,7 @@ test("auto-start needs an active war, a human and an opponent", async () => {
   const g = await planningGame("early-lobby", ["host1", "bot1"], { autoStart: true, startDate: null, lobbyEnds: now + 3600e3 });
   await seal(g, "host1");
   assert.deepEqual(await checkEarly(g), [], "registration is still open");
+  await g.collection("players").doc("host1").update({ readyWar: 2 });
   await g.update({ lobbyEnds: now - 1, roster: null });
   assert.deepEqual(await checkEarly(g), [{ day, fought: true, lords: 2 }], "a scheduled close needs no wait for the roster sweep");
   assert.equal((await g.get()).get("startDate"), day);
