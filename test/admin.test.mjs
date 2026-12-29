@@ -348,7 +348,7 @@ test("balance portal covers castle/Santa/contract gold, item scale, and all T3b/
   sim.run(`applyBalanceOverrides(null)`);
   assert.equal(sim.run(`CASTLE_KILL_GOLD`), 35);
   assert.equal(sim.run(`CONTRACT_PAY[3].gold`), 160);
-  assert.equal(sim.run(`SKILL_FX.meteorDmg`), 480);
+  assert.equal(sim.run(`SKILL_FX.meteorDmg`), 600);
   assert.equal(sim.run(`ITEM_X`), 1.15);
 });
 

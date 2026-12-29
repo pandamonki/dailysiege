@@ -223,7 +223,7 @@ const CHAMP_V3 = {
 };
 
 // balance v5 (plans stamped balV5): base stats changed from CHAMP_V3. The warrior was ahead of every other class, the mage and rogue behind.
-const CHAMP_V5 = { warrior: { hp: 700, armor: .25 }, rogue: { hp: 640, armor: .18 } }; // base attacks (25 to 30) are all within 20% of each other in CHAMP_V3
+const CHAMP_V5 = { warrior: { hp: 700, armor: .25 }, rogue: { hp: 580, armor: .14 } }; // base attacks (25 to 30) are all within 20% of each other in CHAMP_V3
 const champBase = (cls, v5) => (v5 && CHAMP_V5[cls] ? { ...CHAMP_V3[cls], ...CHAMP_V5[cls] } : CHAMP_V3[cls]);
 // Avatar of War (Berserker ultimate): pure reckless survival — no free heal on cast, fights back through Bloodthirst kills and 20% active lifesteal.
 const AVATAR_V5 = { dur: 6, heal: 0, splash: .45, ls: .2 };
@@ -253,7 +253,7 @@ const SKILL_FX = {
   bfuryDur: 4, bfuryStrikes: 7, bfuryBase: 25, bfuryAtkMul: 1.4,
   // Mage
   pyroMul: 1.5,
-  meteorR: 3, meteorDmg: 480, meteorAtk: 3, meteorCastle: 600, meteorStun: 1.5, meteorBurnDps: 35, meteorBurnDur: 6,
+  meteorR: 3, meteorDmg: 600, meteorAtk: 3, meteorCastle: 600, meteorStun: 1.5, meteorBurnDps: 20, meteorBurnDur: 6,
   coldSnapHp: .35,
   blizzDur: 8, blizzR: 4, blizzDps: 65, blizzAtk: .5, blizzSlow: .5, blizzAsDown: .3,
   siphonAtk: .95, siphonFreeze: 1.25, siphonAs: .25, siphonDur: 4,
