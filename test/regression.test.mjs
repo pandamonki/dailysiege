@@ -1862,8 +1862,8 @@ test("ultimate impact pass: Shadow Dance 65% hero cap, Dragon-Slayer 40% cap, Ra
       avCasts: avAb.casts, avHeal: avAb.heal,
     };
   })()`);
-  assert.equal(r.rogueHp, 620);
-  assert.equal(r.rogueArmor, .17);
+  assert.equal(r.rogueHp, 580);
+  assert.equal(r.rogueArmor, .14);
   assert.equal(r.dragonCap, .4);
   assert.equal(r.dragonCd, 100);
   assert.equal(r.bfuryBase, 25);
