@@ -28,7 +28,7 @@ function centerRapiersNow() {
   }
   return Math.max(0, (typeof S !== "undefined" && S && S.centerRapiers) || 0);
 }
-function introData(plans, persist, bets, names, final, santaRapier, centerRapiers) {
+function introData(plans, persist, bets, names, final, santaRapier, centerRapiers, playerBounties, playerBountiesAdded) {
   const fin2 = !!final && plans.some(p => p.finV2); if (fin2) final = false; // finV2: day 7 pacts hold until one alliance is left
   const key = (a, b) => [a, b].sort().join("|"), byId = Object.fromEntries(plans.map(pl => [pl.pid, pl]));
   const cur = new Set(); plans.forEach(pl => (pl.pacts || []).forEach(o => cur.add(key(pl.pid, o))));
@@ -40,15 +40,22 @@ function introData(plans, persist, bets, names, final, santaRapier, centerRapier
   const grp = {}; plans.forEach(pl => (grp[fnd(pl.pid)] = grp[fnd(pl.pid)] || []).push(pl));
   const blocs = Object.values(grp).sort((a, b) => (b.length > 1) - (a.length > 1) || b.length - a.length || b.some(q => q.me) - a.some(q => q.me) || plans.indexOf(a[0]) - plans.indexOf(b[0]));
   const ordered = blocs.flatMap(g => g.slice().sort((a, b) => b.me - a.me || plans.indexOf(a) - plans.indexOf(b)));
+  const planIds = plans.map(pl => pl.pid);
+  const bounties = typeof cleanBountyMap === "function" ? cleanBountyMap(playerBounties, planIds) : {};
+  const bountiesAdded = typeof cleanBountyMap === "function" ? cleanBountyMap(playerBountiesAdded, planIds) : {};
+  const bountyEvents = Object.entries(bountiesAdded).map(([id, added]) => {
+    const total = Math.max(added, bounties[id] || 0);
+    return { pid: id, prev: Math.max(0, total - added), added, total };
+  }).filter(e => e.added > 0 && e.total > 0).sort((a, b) => b.total - a.total || b.added - a.added);
   const betsByPid = Object.fromEntries(plans.map(pl => [pl.pid, pl.bets || {}]));
   const ranksByPid = Object.fromEntries(plans.map(pl => [pl.pid, pl.rank || 0]));
-  const wagers = typeof publicBetsList === "function" ? publicBetsList(betsByPid, ranksByPid, plans.map(pl => pl.pid)) : [];
+  const wagers = typeof publicBetsList === "function" ? publicBetsList(betsByPid, ranksByPid, planIds, undefined, bounties) : [];
   const rapiers = plans.filter(pl => (pl.items || []).includes("rapier")).map(pl => pl.pid);
   const sRap = santaRapier != null ? santaRapier : santaHasRapierNow();
   if (sRap && (typeof santaNow === "function" ? santaNow() : (typeof SANTA_BOSS !== "undefined" && SANTA_BOSS))) rapiers.push("neutral");
   const cRap = Math.max(0, Math.floor(centerRapiers != null ? centerRapiers : centerRapiersNow()));
   return { cards: ordered.map(pl => ({ pid: pl.pid, bloc: grp[fnd(pl.pid)].length > 1 ? fnd(pl.pid) : null, name: names[pid(pl)] || pl.name, color: pl.color, cls: pl.cls, level: pl.level, banner: pl.banner, tier: pl.castleTier || 1, me: !!pl.me })), fresh, kept, broken,
-    mercs: plans.flatMap(pl => (pl.pieces || []).filter(pc => pc.merc && pc.bid > 0).map(pc => ({ pid: pl.pid, id: pc.merc, gold: pc.bid }))), auction: Object.entries(plans.mercs || {}).filter(([id]) => MERCS[id]).map(([id, h]) => ({ id, winner: h.pid, gold: h.gold, maxBid: h.maxBid ?? h.gold, min: h.min ?? MERCS[id].min, tied: !!h.tied, bids: (h.all && h.all.length ? h.all : [{ pid: h.pid, gold: h.gold }]).slice() })), bets: (bets || []).map(h => ({ pid: h.pid, other: h.other })), wagers, final: !!final, fin2, names, rapiers, centerRapiers: cRap };
+    mercs: plans.flatMap(pl => (pl.pieces || []).filter(pc => pc.merc && pc.bid > 0).map(pc => ({ pid: pl.pid, id: pc.merc, gold: pc.bid }))), auction: Object.entries(plans.mercs || {}).filter(([id]) => MERCS[id]).map(([id, h]) => ({ id, winner: h.pid, gold: h.gold, maxBid: h.maxBid ?? h.gold, min: h.min ?? MERCS[id].min, tied: !!h.tied, bids: (h.all && h.all.length ? h.all : [{ pid: h.pid, gold: h.gold }]).slice() })), bets: (bets || []).map(h => ({ pid: h.pid, other: h.other })), wagers, bounties, bountyEvents, final: !!final, fin2, names, rapiers, centerRapiers: cRap };
   function pid(pl) { return pl.pid; }
 }
 
@@ -94,6 +101,7 @@ function showIntro(it, done) {
   const traitors = new Set(it.bets.map(b => b.pid));
   const feed = []; let d = 2.4;
   const raps = it.rapiers;
+  (it.bountyEvents || []).forEach(b => feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">🎯 A <b>${b.total}g</b> wanted bounty${b.prev > 0 ? ` (+${b.added}g raised)` : ""} is pinned on <b>${nm(b.pid)}</b>'s keep.</li>`));
   raps.forEach(rid => feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">⚔ <b>${rid === "neutral" ? "Santa" : nm(rid)}</b> carries the Divine Rapier. Slay them and it can be yours.</li>`));
   if (it.centerRapiers > 0) feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">⚔ <b>${it.centerRapiers === 1 ? "A Divine Rapier lies" : `${it.centerRapiers} Divine Rapiers lie`}</b> unclaimed at the centre of the map. Claim ${it.centerRapiers === 1 ? "it" : "one"} in battle.</li>`);
   // One move per departing lord, even when a trio loses two links.
@@ -124,7 +132,14 @@ function showIntro(it, done) {
       : (traitors.has(pid) ? `<span class="lordtag traitor" title="Branded a traitor for the rest of this war">TRAITOR</span>` : "");
     return tags ? `<span class="itags">${tags}</span>` : "";
   };
-  let ci = 0; const cardHTML = c => `<div class="icard${c.me ? " me" : ""}" data-pid="${c.pid}" style="--c:${c.color};--i:${ci++}"><img class="bn" alt="" src="${bannerURL(c.banner, c.color, 34, 46)}"><div class="tx"><b><span class="nmx">${esc(c.name)}</span>${raps.includes(c.pid) ? RAPIER_ICON : ""}</b><small>${esc(clsName(c.cls))} · Lv ${c.level}</small></div><div class="hw"><img class="hr" alt="" src="${spriteURL("c-" + c.cls, c.color)}"></div>${cardTags(c.pid)}</div>`;
+  const btyBadge = pid => {
+    const tot = (it.bounties && it.bounties[pid]) || 0;
+    const ev = (it.bountyEvents || []).find(b => b.pid === pid);
+    if (!tot && !ev) return "";
+    const initVal = ev ? ev.prev : tot;
+    return `<span class="wbadge${initVal > 0 ? "" : " hid"}" data-bpid="${esc(pid)}" title="Wanted castle bounty: ${tot}g"><i class="wpin" aria-hidden="true"></i>🎯 <b>${initVal > 0 ? initVal : tot}g</b></span>`;
+  };
+  let ci = 0; const cardHTML = c => `<div class="icard${c.me ? " me" : ""}" data-pid="${c.pid}" style="--c:${c.color};--i:${ci++}"><img class="bn" alt="" src="${bannerURL(c.banner, c.color, 34, 46)}"><div class="tx"><b><span class="nmx">${esc(c.name)}</span>${raps.includes(c.pid) ? RAPIER_ICON : ""}</b><small>${esc(clsName(c.cls))} · Lv ${c.level}</small></div><div class="hw"><img class="hr" alt="" src="${spriteURL("c-" + c.cls, c.color)}"></div>${cardTags(c.pid)}${btyBadge(c.pid)}</div>`;
   const side = (title, note, col, list, crest) => `<div class="iside" style="--sc:${col}"><div class="ihd">${crest || ""}<b>${title}</b><small>${note}</small></div><div class="ibody">${list.map(cardHTML).join("")}${list.length % 2 ? `<div class="iempty" aria-hidden="true"></div>` : ""}</div></div>`;
   const sideHTML = groups.map(g => { const own = pairsNow.filter(k => k.split("|").every(x => g.ids.includes(x))), nf = own.filter(k => it.fresh.includes(k)).length, age = nf === own.length ? "new today" : nf ? "grew today" : "held from yesterday", first = card(g.ids[0]);
     return side(esc(allianceTitle(first ? first.name : "a lord")), `${g.ids.includes(meId) ? "Your alliance · " : ""}${g.ids.length} lords · ${age}`, g.col, g.ids.map(card).filter(Boolean), crestSVG([g.col], g.animal, 26, null, true)); });
@@ -140,12 +155,17 @@ function showIntro(it, done) {
     ${feed.length ? `<ul class="feed">${feed.join("")}</ul>` : moves ? "" : `<p class="none">No alliances stand this round. It's every lord for themselves.</p>`}
     <button class="btn wax go" id="igo">${raps.length || it.centerRapiers ? "Divine Rapier →" : it.wagers && it.wagers.length ? "To the Tavern Book →" : "To battle →"}</button></div>`;
   document.body.appendChild(el);
-  const finish = () => { el.remove(); done(); }; el.querySelector("#igo").addEventListener("click", finish);
+  const finish = () => { document.querySelectorAll(".wpfx-stage").forEach(n => n.remove()); el.remove(); done(); }; el.querySelector("#igo").addEventListener("click", finish);
   requestAnimationFrame(() => {
     if (!el.isConnected) return;
     const grid = el.querySelector("#igrid");
     const fly = m => marchMercs(el, grid, m); // returns how long the march takes, in ms
-    runAuction(el, it, nm, card, fly);
+    (async () => {
+      const hadAuc = !!(it.auction && it.auction.length);
+      await runAuction(el, it, nm, card, fly);
+      if (!el.isConnected) return;
+      await runBountyPosters(el, it, nm, card, hadAuc);
+    })();
   });
 }
 // a won mercenary group sends its lead sprite marching out of the auction panel, name tag beside it, to become a small icon on its new lord's hero
@@ -172,68 +192,169 @@ function marchMercs(el, grid, m) {
   return 650 + ms;
 }
 // Ascending proxy auction: shows minimum bid and all players in, then raises in pass-throughs until players drop out and the winner takes the band at the final price.
-function runAuction(el, it, nm, card, fly) {
+async function runAuction(el, it, nm, card, fly) {
   const box = el.querySelector("#auc"); if (!box || !(it.auction || []).length) return;
   const live = () => el.isConnected, wait = ms => new Promise(r => setTimeout(r, ms)), chip = id => { const c = card(id); return `<i class="dot" style="background:${c ? c.color : "#999"}"></i>`; };
   const step = typeof MERC_BID_STEP === "number" ? MERC_BID_STEP : 25;
-  (async () => {
-    await wait(1400);
-    for (const a of it.auction) {
-      if (!live()) return;
-      const mm = MERCS[a.id], sprites = [...new Set(mm.units)].map(t => `<img alt="" src="${spriteURL(t)}">`).join("");
-      const min = a.min ?? mm.min, finalPrice = a.gold, bidders = a.bids.slice();
-      box.classList.remove("out"); box.classList.add("show");
-      box.innerHTML = `<div class="ahead"><div class="asp">${sprites}</div><div><b>${esc(mm.name)}</b><small>Min ${min}g · ${bidders.length} ${bidders.length > 1 ? "bidders in" : "bidder in"} · <span class="auc-cur">Bid: ${min}g</span></small></div></div><ul class="abids"></ul><div class="asold"></div>`;
-      const ul = box.querySelector(".abids"), curEl = box.querySelector(".auc-cur");
-      bidders.forEach(b => ul.insertAdjacentHTML("beforeend", `<li data-pid="${b.pid}">${chip(b.pid)}<span>${nm(b.pid)}</span><em>In · ${min}g</em></li>`));
-      await wait(850);
-      if (bidders.length > 1 && finalPrice > min) {
-        // Build ascending price steps that hit dropout points and finalPrice cleanly
-        const levels = [];
-        let cur = min;
-        while (cur < finalPrice) {
-          const nextDrops = bidders.filter(b => b.gold >= cur && b.gold < finalPrice).map(b => b.gold + step);
-          const nextStop = Math.min(finalPrice, ...nextDrops);
-          const diff = nextStop - cur;
-          const jump = diff > step * 5 ? Math.ceil(diff / 5 / step) * step : step;
-          cur = Math.min(nextStop, cur + jump);
-          if (!levels.length || levels[levels.length - 1] !== cur) levels.push(cur);
-        }
-        for (const price of levels) {
-          if (!live()) return;
-          curEl.textContent = `Bid: ${price}g`;
-          let dropped = false;
-          bidders.forEach(b => {
-            const li = ul.querySelector(`li[data-pid="${b.pid}"]`); if (!li || li.classList.contains("dropped")) return;
-            if (b.gold < price) {
-              dropped = true; li.classList.add("dropped");
-              li.querySelector("em").textContent = `Out (max ${b.gold}g)`;
-            } else {
-              li.querySelector("em").textContent = `In · ${price}g`;
-            }
-          });
-          await wait(dropped ? 750 : 480);
-        }
+  await wait(1400);
+  for (const a of it.auction) {
+    if (!live()) return;
+    const mm = MERCS[a.id], sprites = [...new Set(mm.units)].map(t => `<img alt="" src="${spriteURL(t)}">`).join("");
+    const min = a.min ?? mm.min, finalPrice = a.gold, bidders = a.bids.slice();
+    box.classList.remove("out"); box.classList.add("show");
+    box.innerHTML = `<div class="ahead"><div class="asp">${sprites}</div><div><b>${esc(mm.name)}</b><small>Min ${min}g · ${bidders.length} ${bidders.length > 1 ? "bidders in" : "bidder in"} · <span class="auc-cur">Bid: ${min}g</span></small></div></div><ul class="abids"></ul><div class="asold"></div>`;
+    const ul = box.querySelector(".abids"), curEl = box.querySelector(".auc-cur");
+    bidders.forEach(b => ul.insertAdjacentHTML("beforeend", `<li data-pid="${b.pid}">${chip(b.pid)}<span>${nm(b.pid)}</span><em>In · ${min}g</em></li>`));
+    await wait(850);
+    if (bidders.length > 1 && finalPrice > min) {
+      // Build ascending price steps that hit dropout points and finalPrice cleanly
+      const levels = [];
+      let cur = min;
+      while (cur < finalPrice) {
+        const nextDrops = bidders.filter(b => b.gold >= cur && b.gold < finalPrice).map(b => b.gold + step);
+        const nextStop = Math.min(finalPrice, ...nextDrops);
+        const diff = nextStop - cur;
+        const jump = diff > step * 5 ? Math.ceil(diff / 5 / step) * step : step;
+        cur = Math.min(nextStop, cur + jump);
+        if (!levels.length || levels[levels.length - 1] !== cur) levels.push(cur);
       }
-      if (!live()) return;
-      if (a.tied) {
-        box.querySelector(".ahead").insertAdjacentHTML("afterend", `<div class="auc-quote">"I fight with the strongest!"</div>`);
-        await wait(950);
+      for (const price of levels) {
         if (!live()) return;
+        curEl.textContent = `Bid: ${price}g`;
+        let dropped = false;
+        bidders.forEach(b => {
+          const li = ul.querySelector(`li[data-pid="${b.pid}"]`); if (!li || li.classList.contains("dropped")) return;
+          if (b.gold < price) {
+            dropped = true; li.classList.add("dropped");
+            li.querySelector("em").textContent = `Out (max ${b.gold}g)`;
+          } else {
+            li.querySelector("em").textContent = `In · ${price}g`;
+          }
+        });
+        await wait(dropped ? 750 : 480);
       }
-      curEl.textContent = `Sold: ${finalPrice}g`;
-      bidders.forEach(b => {
-        const li = ul.querySelector(`li[data-pid="${b.pid}"]`); if (!li) return;
-        if (b.pid === a.winner) { li.classList.remove("dropped"); li.classList.add("top", "won"); li.querySelector("em").textContent = `Wins · ${finalPrice}g`; }
-        else if (!li.classList.contains("dropped")) { li.classList.add("dropped"); li.querySelector("em").textContent = `Out (max ${b.gold}g)`; }
-      });
-      const ret = Math.max(0, (a.maxBid ?? finalPrice) - finalPrice);
-      box.querySelector(".asold").innerHTML = `⚔ <b>${nm(a.winner)}</b> wins the ${esc(mm.name)} for ${finalPrice}g${ret ? ` (${ret}g returned)` : ""}`;
-      box.classList.add("sold");
-      const march = fly({ pid: a.winner, id: a.id }) || 0; await wait(1000); box.classList.add("out"); await wait(450); box.classList.remove("sold", "show"); await wait(Math.max(0, march - 1450) + 300);
     }
-    box.remove();
-  })();
+    if (!live()) return;
+    if (a.tied) {
+      box.querySelector(".ahead").insertAdjacentHTML("afterend", `<div class="auc-quote">"I fight with the strongest!"</div>`);
+      await wait(950);
+      if (!live()) return;
+    }
+    curEl.textContent = `Sold: ${finalPrice}g`;
+    bidders.forEach(b => {
+      const li = ul.querySelector(`li[data-pid="${b.pid}"]`); if (!li) return;
+      if (b.pid === a.winner) { li.classList.remove("dropped"); li.classList.add("top", "won"); li.querySelector("em").textContent = `Wins · ${finalPrice}g`; }
+      else if (!li.classList.contains("dropped")) { li.classList.add("dropped"); li.querySelector("em").textContent = `Out (max ${b.gold}g)`; }
+    });
+    const ret = Math.max(0, (a.maxBid ?? finalPrice) - finalPrice);
+    box.querySelector(".asold").innerHTML = `⚔ <b>${nm(a.winner)}</b> wins the ${esc(mm.name)} for ${finalPrice}g${ret ? ` (${ret}g returned)` : ""}`;
+    box.classList.add("sold");
+    const march = fly({ pid: a.winner, id: a.id }) || 0; await wait(1000); box.classList.add("out"); await wait(450); box.classList.remove("sold", "show"); await wait(Math.max(0, march - 1450) + 300);
+  }
+  box.remove();
+}
+// Pre-battle Wanted Poster pinning animation: only triggers when one or more bounties were newly added or raised for this battle.
+async function runBountyPosters(el, it, nm, card, hadAuc) {
+  const events = (it && it.bountyEvents) || [];
+  if (!events.length) return;
+  const live = () => el.isConnected;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const revealBadge = (cardEl, total) => {
+    const badge = cardEl && cardEl.querySelector(".wbadge");
+    if (!badge) return;
+    badge.classList.remove("hid");
+    const bEl = badge.querySelector("b");
+    if (bEl) bEl.textContent = `${total}g`;
+    badge.title = `Wanted castle bounty: ${total}g`;
+  };
+  if (calm) {
+    events.forEach(ev => revealBadge(el.querySelector(`.icard[data-pid="${ev.pid}"]`), ev.total));
+    return;
+  }
+  await wait(hadAuc ? 350 : 1050);
+  if (!live()) return;
+  document.querySelectorAll(".wpfx-stage").forEach(n => n.remove());
+  const stage = document.createElement("div");
+  stage.className = "wpfx-stage";
+  document.body.appendChild(stage);
+  try {
+    for (const ev of events) {
+      if (!live()) return;
+      const c = card(ev.pid);
+      const cardEl = el.querySelector(`.icard[data-pid="${ev.pid}"]`);
+      if (!c || !cardEl) continue;
+      const isRaised = ev.prev > 0;
+      stage.classList.add("on");
+      stage.innerHTML = `<article class="wpfx-poster">
+        <span class="wpfx-pin" aria-hidden="true"></span>
+        <div class="wpfx-frame">
+          <div class="wpfx-head">WANTED</div>
+          <div class="wpfx-sub">RAZE THE KEEP</div>
+          <div class="wpfx-portrait">
+            <img class="wpfx-ban" alt="" src="${bannerURL(c.banner, c.color, 56, 74)}">
+            <img class="wpfx-hero" alt="" src="${spriteURL("c-" + c.cls, c.color)}">
+          </div>
+          <b class="wpfx-name">${nm(ev.pid)}</b>
+          <small class="wpfx-cls">${esc(clsName(c.cls))} · Lv ${c.level}</small>
+          <div class="wpfx-rew"><span>REWARD</span></div>
+          <div class="wpfx-pot"><i class="coin"></i><span class="wpfx-amt">${ev.prev}g</span></div>
+        </div>
+        <div class="wpfx-stamp${isRaised ? " raised" : ""}">${isRaised ? `+${ev.added}g RAISED!` : "NEW BOUNTY"}</div>
+      </article>`;
+      const poster = stage.querySelector(".wpfx-poster");
+      const amtEl = stage.querySelector(".wpfx-amt");
+      try { MUSIC.sfx("stamp", .45); } catch (e) {}
+      await wait(480);
+      if (!live()) return;
+      poster.classList.add("stamped");
+      try { MUSIC.sfx("stamp", .65); } catch (e) {}
+      await new Promise(resolve => {
+        const t0 = performance.now(), dur = 640;
+        (function tick(t) {
+          if (!live()) { resolve(); return; }
+          const k = Math.min(1, (t - t0) / dur), ease = 1 - Math.pow(1 - k, 3);
+          const val = Math.round(ev.prev + (ev.total - ev.prev) * ease);
+          if (amtEl) amtEl.textContent = `${val}g`;
+          if (k < 1) requestAnimationFrame(tick);
+          else resolve();
+        })(t0);
+      });
+      if (!live()) return;
+      await wait(380);
+      if (!live()) return;
+      // Ensure target card is visible before measuring landing coordinates
+      try { cardEl.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {}
+      await wait(140);
+      if (!live()) return;
+      const badgeEl = cardEl.querySelector(".wbadge") || cardEl;
+      const pr = poster.getBoundingClientRect();
+      const tr = badgeEl.getBoundingClientRect();
+      const dx = (tr.left + tr.width / 2) - (pr.left + pr.width / 2);
+      const dy = (tr.top + tr.height / 2) - (pr.top + pr.height / 2);
+      stage.classList.remove("on");
+      const anim = poster.animate([
+        { transform: "translate(0, 0) scale(1) rotate(-1deg)", opacity: 1 },
+        { transform: `translate(${(dx * .18).toFixed(1)}px, ${(dy * .18 - 18).toFixed(1)}px) scale(1.06) rotate(-5deg)`, opacity: 1, offset: .22 },
+        { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(.18) rotate(4deg)`, opacity: .95, offset: .9 },
+        { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(.14) rotate(0deg)`, opacity: 0 },
+      ], { duration: 580, easing: "cubic-bezier(.25, .8, .25, 1)", fill: "forwards" });
+      await new Promise(resolve => { anim.onfinish = resolve; anim.oncancel = resolve; });
+      if (!live()) return;
+      poster.remove();
+      try { MUSIC.sfx("pin", .65); } catch (e) {}
+      revealBadge(cardEl, ev.total);
+      cardEl.classList.remove("pinned"); void cardEl.offsetWidth; cardEl.classList.add("pinned");
+      const pop = document.createElement("span");
+      pop.className = "wpop";
+      pop.textContent = isRaised ? `+${ev.added}g WANTED` : `WANTED · ${ev.total}g`;
+      cardEl.appendChild(pop);
+      setTimeout(() => pop.remove(), 1150);
+      await wait(340);
+    }
+  } finally {
+    stage.remove();
+  }
 }
 // Dedicated pre-battle Tavern Book screen: shows the leaderboard with growing stacks of gold coins piled beside backed lords
 function coinStackHTML(gold, kind, maxGold, cap = 8) {
@@ -367,8 +488,9 @@ function practiceInputs() {
   const mapId = typeof practiceMapId === "function" ? practiceMapId() : "classic";
   const mDef = typeof modeDef === "function" ? modeDef(modeId) : {};
   const pb = typeof activeBounties === "function" ? activeBounties() : {};
+  const pba = typeof addedBounties === "function" ? addedBounties() : {};
   const opts = { N, ...(mapId !== "classic" ? { mapId } : {}), ...(modeId !== "classic" ? { modeId } : {}), ...(mDef.fixedTeams ? { fixedTeams: true } : {}), ...(mDef.climbBonus ? { climbBonus: true } : {}), finalDay: DAY === 7, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true,
-    balV4: true, suddenV1: true, treesV1: true, heroV3: heroV3Now(), santa: typeof santaNow === "function" ? santaNow() : SANTA_BOSS, santaRapier: !!(S && S.santaRapier), centerRapiers: Math.max(0, (S && S.centerRapiers) || 0), ...(Object.keys(pb).length ? { playerBounties: pb } : {}), dayNo: DAY,
+    balV4: true, suddenV1: true, treesV1: true, heroV3: heroV3Now(), santa: typeof santaNow === "function" ? santaNow() : SANTA_BOSS, santaRapier: !!(S && S.santaRapier), centerRapiers: Math.max(0, (S && S.centerRapiers) || 0), ...(Object.keys(pb).length ? { playerBounties: pb } : {}), ...(Object.keys(pba).length ? { playerBountiesAdded: pba } : {}), dayNo: DAY,
     ranks: rankMap(board, plans.map(p => p.pid)), twist: pracTwist(), pactAge: pracPactAge() };
   const yesterday = S.pHist && S.pHist["day" + (DAY - 1)];
   return JSON.parse(JSON.stringify({ plans, board, opts, seed: 7919 * DAY + 101, persist,
@@ -416,8 +538,8 @@ function playPractice(inputs, saved) {
   return res;
 }
 function startBattle(watch) {
-  let res, plansUsed, persist, bets, finalDay = false, santaRap = undefined, centerRap = undefined;
-  if (isLive()) { const ck = liveClock(), { N: size, mapId, modeId, fixedTeams, climbBonus, plans, final, twist, offers, picks, pactAge, santaRapier, centerRapiers } = liveBattlePlans(ck.planDay, { test: true }); res = runBattle(plans, daySeed(ck.planDay) + 1, { N: size, ...(mapId && mapId !== "classic" ? { mapId } : {}), ...(modeId && modeId !== "classic" ? { modeId } : {}), ...(fixedTeams ? { fixedTeams: true } : {}), ...(climbBonus ? { climbBonus: true } : {}), finalDay: final, ultV2: ultV2For(ck.planDay), balV2: balV2For(ck.planDay), balV3: balV3For(ck.planDay), fairV1: fairV1For(ck.planDay), pickV1: pickV1For(ck.planDay), balV4: balV4For(ck.planDay), suddenV1: suddenV1For(ck.planDay), treesV1: treesV1For(ck.planDay), heroV3: heroV3For(ck.planDay), santa: santaFor(ck.planDay), santaRapier, centerRapiers, dayNo: ck.dayNo, twist, pactAge }); res.contracts = settleContracts(res, picks, offers, twist); res.offers = offers; res.rehearsal = true; plansUsed = plans; persist = carriedPairs(ck.planDay); finalDay = final; bets = liveYesterdayBets(ck.planDay); santaRap = santaRapier; centerRap = centerRapiers; DAY_FOR_INTRO = ck.dayNo; }
+  let res, plansUsed, persist, bets, finalDay = false, santaRap = undefined, centerRap = undefined, pb = undefined, pba = undefined;
+  if (isLive()) { const ck = liveClock(), { N: size, mapId, modeId, fixedTeams, climbBonus, plans, final, twist, offers, picks, pactAge, santaRapier, centerRapiers } = liveBattlePlans(ck.planDay, { test: true }); pb = typeof activeBounties === "function" ? activeBounties() : {}; pba = typeof addedBounties === "function" ? addedBounties() : {}; res = runBattle(plans, daySeed(ck.planDay) + 1, { N: size, ...(mapId && mapId !== "classic" ? { mapId } : {}), ...(modeId && modeId !== "classic" ? { modeId } : {}), ...(fixedTeams ? { fixedTeams: true } : {}), ...(climbBonus ? { climbBonus: true } : {}), finalDay: final, ultV2: ultV2For(ck.planDay), balV2: balV2For(ck.planDay), balV3: balV3For(ck.planDay), fairV1: fairV1For(ck.planDay), pickV1: pickV1For(ck.planDay), balV4: balV4For(ck.planDay), suddenV1: suddenV1For(ck.planDay), treesV1: treesV1For(ck.planDay), heroV3: heroV3For(ck.planDay), santa: santaFor(ck.planDay), santaRapier, centerRapiers, ...(Object.keys(pb).length ? { playerBounties: pb } : {}), dayNo: ck.dayNo, twist, pactAge }); res.contracts = settleContracts(res, picks, offers, twist); res.offers = offers; res.rehearsal = true; plansUsed = plans; persist = carriedPairs(ck.planDay); finalDay = final; bets = liveYesterdayBets(ck.planDay); santaRap = santaRapier; centerRap = centerRapiers; DAY_FOR_INTRO = ck.dayNo; }
   else {
     const saved = watch ? LASTP : null;
     if (watch && !saved) { toast("No practice battle to watch."); return; }
@@ -425,7 +547,7 @@ function startBattle(watch) {
     res = playPractice(inputs, saved);
     plansUsed = inputs.plans.slice(); plansUsed.mercs = inputs.mercs;
     persist = inputs.persist; bets = inputs.betrayals;
-    finalDay = inputs.opts.finalDay; santaRap = inputs.opts.santaRapier; centerRap = inputs.opts.centerRapiers; DAY_FOR_INTRO = inputs.opts.dayNo;
+    finalDay = inputs.opts.finalDay; santaRap = inputs.opts.santaRapier; centerRap = inputs.opts.centerRapiers; pb = inputs.opts.playerBounties; pba = inputs.opts.playerBountiesAdded; DAY_FOR_INTRO = inputs.opts.dayNo;
   }
   res.names = Object.fromEntries(res.results.map(r => [r.pid, r.pid === res.me ? (isLive() ? MY_NAME : "You") : r.name]));
   replay = { res, time: 0, playing: false, speed: 1, done: false, logN: -1, auto: true };
@@ -435,7 +557,7 @@ function startBattle(watch) {
   res.dip = diplomacyReport(plansUsed, persist, res.hl, res.me);
   if (watch?.cast) { jumpToUltimate(watch.cast); return; }
   if (watch === "reel") { startReel(false); return; }
-  const intro = introData(plansUsed, persist, bets, res.names, finalDay, santaRap, centerRap);
+  const intro = introData(plansUsed, persist, bets, res.names, finalDay, santaRap, centerRap, pb, pba);
   showIntro(intro, () => rapierIntroAnim(intro, () => tavernWagersAnim(intro, () => { if (replay) replay.playing = true; })));
 }
 // The saved time is a combat tick. The scrubber also includes slow motion.

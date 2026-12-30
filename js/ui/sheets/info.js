@@ -174,7 +174,7 @@ const signedGold = g => (g >= 0 ? "+" : "") + g;
 let LASTP = null, reportBack = null;
 function reportData(id) {
   if (id === "practice") return LASTP;
-  const b = LIVE.battles && LIVE.battles[id]; return b ? { id, day: b.day, results: b.results || [], ultTimes: b.ultTimes, gain: b.gain || {}, xp: b.xp || {}, gold: b.gold || {}, goldBreak: b.goldBreak || null, team: !!b.team, week: b.week, rapiers: b.rapiers, santaKill: b.santaKill || null, awards: b.awards || null, wagers: b.wagers || null, plans: endOfDayBuilds(b) } : null;
+  const b = LIVE.battles && LIVE.battles[id]; return b ? { id, day: b.day, results: b.results || [], ultTimes: b.ultTimes, gain: b.gain || {}, xp: b.xp || {}, gold: b.gold || {}, goldBreak: b.goldBreak || null, team: !!b.team, week: b.week, rapiers: b.rapiers, santaKill: b.santaKill || null, awards: b.awards || null, wagers: b.wagers || null, bountiesClaimed: b.bountiesClaimed || null, plans: endOfDayBuilds(b) } : null;
 }
 function ultimateReplayButton(day, pid, time, name) {
   if (!Number.isFinite(time)) return "";
@@ -196,6 +196,13 @@ function wagersHTML(wagers, nm) {
     const mk = (typeof BET_MARKETS !== "undefined" && BET_MARKETS[w.market]) ? BET_MARKETS[w.market].short : w.market;
     return `<div class="tv-pitem ${w.won ? "won" : "lost"}"><span><b>${esc(nm(w.bettor))}</b> on <b>${esc(nm(w.target))}</b> <small class="muted">(${esc(mk)} · ${w.stake}g @ ${betOddsLabel(w.odds)})</small></span><span class="tv-res">${w.won ? `WON +${w.payout}g` : `−${w.stake}g`}</span></div>`;
   }).join("")}</div></div>`;
+}
+function bountiesClaimedHTML(claimed, nm) {
+  if (!Array.isArray(claimed) || !claimed.length) return "";
+  const sorted = claimed.slice().sort((a, b) => (b.gold || 0) - (a.gold || 0));
+  return `<div class="sec"><h3>Wanted bounties claimed</h3><div class="tv-payouts">${sorted.map(c =>
+    `<div class="tv-pitem won"><span>🎯 <b>${esc(nm(c.by))}</b> razed <b>${esc(nm(c.target))}</b>'s keep</span><span class="tv-res">+${c.gold}g</span></div>`
+  ).join("")}</div></div>`;
 }
 function awardsHTML(A, nm) {
   if (!A) return "";
@@ -249,6 +256,7 @@ function reportSheet(id) {
     ${multNote}
     ${boardHTML(d, sorted, me, nm)}
     ${weekHTML(d, me, nm)}
+    ${bountiesClaimedHTML(d.bountiesClaimed, nm)}
     ${wagersHTML(d.wagers, nm)}
     ${awardsHTML(d.awards, nm)}
     ${pointsGuideHTML()}</div>`;
@@ -287,6 +295,7 @@ function goldParts(gb) {
   add("heroes", "heroes");
   add("castles", "castles");
   add("bounty", "bounties");
+  add("castleBounty", "wanted bounty");
   add("units", "units");
   add("hill", "hill");
   add("santa", "Santa");
@@ -509,7 +518,7 @@ function abilLines(k, r) {
 const PATCHES = [
   { v: "v1.55.1 · Bounty Board, Balance & Sorting", date: "2026-12-30", size: "small",
     items: [
-      "Added the anonymous Castle Bounty Board in Jared's Tavern: pay gold upfront (non-refundable, 50g–500g) to place a bounty on a rival's castle for the next planning phase. Bounties cut First Knocked Out betting odds, pay the full pot to whoever razes the castle, and carry over and accumulate if the castle survives.",
+      "Added the anonymous Castle Bounty Board in Jared's Tavern: pay gold upfront (non-refundable, 50g–500g) to place a bounty on a rival's castle for the next planning phase. Bounties cut First Knocked Out betting odds, pin Wanted Posters onto wanted lords during the pre-battle presentation whenever added or raised, pay the full pot to whoever razes the castle (broken out as wanted bounty in end-of-match gold breakdowns), and carry over and accumulate if the castle survives.",
       "Rebalanced hero base skills: Ranger Piercing Shot cooldown 10s (was 8s) and 40/70/100 base damage; Warrior Ground Slam 30/60/90 base damage; Shaman Healing Wave 45/70/95 base heal (tooltip aligned to its 2-tile range); Rogue Flicker Strike adds 20/35/50 flat base damage; Mage Teleport shield increased to 15/22.5/30% max health, now works after your castle falls, and blasts nearby enemies for 35/65/95 + attack ×0.4 magic damage on departure.",
       "Improved bot loadouts: bots now prefer class-matched items and unit compositions (70/30 smart mix), avoid redundant block/crit items, promote a field soldier to Captain, and equip a synergistic Captain item from Day 3 onward.",
       "Toned down Frost Mage (Frost Nova 11s cooldown and 65/95/125/155 damage, Shatter +10/18%, Ice Barrier 12/20% self and 6/10% ally shield, Blizzard 7s and 52 + 0.4× attack DPS) and Rogue in 1v1s (removed legacy 12% innate lifesteal, Riposte attack-speed slow 20%, Blade Fury 3s, 6 strikes, 1.25× attack).",
