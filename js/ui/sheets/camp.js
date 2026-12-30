@@ -187,19 +187,28 @@ function bountiesTabHTML() {
   const dayNo = mercDayNo(), isFinal = dayNo >= 7, ro = isLive() && LIVE.readOnly;
   const wanted = rows.filter(r => (pb[r.id] || 0) > 0).sort((a, b) => (pb[b.id] || 0) - (pb[a.id] || 0));
   const wantedHTML = wanted.length
-    ? `<div class="bb-wanted">${wanted.map(r => {
+    ? `<div class="bb-board"><div class="bb-wanted${wanted.length > 1 ? " multi" : ""}">${wanted.map((r, idx) => {
       const tot = pb[r.id], nw = added[r.id] || 0;
       const fo = betOdds(r.rank, n, "firstout", tot);
       const badge = nw >= tot ? "New today" : nw > 0 ? `+${nw}g added` : "Carried over";
-      return `<div class="bb-card${r.me ? " me" : ""}">
-        <img class="bmini" alt="" src="${bannerURL(r.banner, r.color, 40, 52)}">
-        <div class="bb-cinfo">
-          <b>${esc(r.name)}${r.me && r.name !== "You" ? " (You)" : ""}</b>
-          <small>${esc(badge)} · First-out odds ${betOddsLabel(fo)}</small>
+      const tilt = wanted.length > 1 ? (idx % 2 === 0 ? " tilt-l" : " tilt-r") : "";
+      const heroImg = r.cls && typeof spriteURL === "function" ? `<img class="bb-hero" alt="" src="${spriteURL("c-" + r.cls)}">` : "";
+      return `<article class="bb-poster${tilt}${r.me ? " me" : ""}">
+        <span class="bb-pin" aria-hidden="true"></span>
+        <div class="bb-pframe">
+          <div class="bb-phead">WANTED</div>
+          <div class="bb-psub">RAZE THE KEEP</div>
+          <div class="bb-portrait">
+            <img class="bb-banner" alt="" src="${bannerURL(r.banner, r.color, 52, 68)}">
+            ${heroImg}
+          </div>
+          <b class="bb-pname">${esc(r.name)}${r.me && r.name !== "You" ? " (You)" : ""}</b>
+          <div class="bb-prew"><span>REWARD</span></div>
+          <div class="bb-pot"><i class="coin"></i>${tot}g</div>
+          <div class="bb-pfoot">${esc(badge)} · ${betOddsLabel(fo)} out</div>
         </div>
-        <span class="bb-pot"><i class="coin"></i>${tot}g</span>
-      </div>`;
-    }).join("")}</div>`
+      </article>`;
+    }).join("")}</div></div>`
     : `<p class="muted bb-none">No active castle bounties for tonight's battle. Bounties posted today are announced at the start of the next planning phase.</p>`;
 
   if (isFinal) {
