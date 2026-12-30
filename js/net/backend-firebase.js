@@ -659,6 +659,13 @@
     catch (e) { say((e && e.message) || "Couldn't update alliance right now."); return null; }
     finally { DS.busy = null; redraw(); }
   };
+  DS.placeBounty = async (target, amount) => {
+    if (!G || !G.id || DS.busy) return null;
+    DS.busy = "bounty"; redraw();
+    try { return await callServer("placeBounty", { gameId: G.id, target, amount }); }
+    catch (e) { say((e && e.message) || "Couldn't post bounty right now."); return null; }
+    finally { DS.busy = null; redraw(); }
+  };
   // a device that replays a battle differently from the official result tells the host, so it can be looked into
   DS.mismatches = [];
   DS.reportMismatch = (day, got, want) => {

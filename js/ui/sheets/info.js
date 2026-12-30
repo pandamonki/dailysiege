@@ -493,8 +493,9 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v1.55.1 · Balance & Shop Sorting", date: "2026-12-30", size: "small",
+  { v: "v1.55.1 · Bounty Board, Balance & Sorting", date: "2026-12-30", size: "small",
     items: [
+      "Added the anonymous Castle Bounty Board in Jared's Tavern: pay gold upfront (non-refundable, 50g–500g) to place a bounty on a rival's castle for the next planning phase. Bounties cut First Knocked Out betting odds, pay the full pot to whoever razes the castle, and carry over and accumulate if the castle survives.",
       "Rebalanced hero base skills: Ranger Piercing Shot cooldown 10s (was 8s) and 40/70/100 base damage; Warrior Ground Slam 30/60/90 base damage; Shaman Healing Wave 45/70/95 base heal (tooltip aligned to its 2-tile range); Rogue Flicker Strike adds 20/35/50 flat base damage; Mage Teleport shield increased to 15/22.5/30% max health, now works after your castle falls, and blasts nearby enemies for 35/65/95 + attack ×0.4 magic damage on departure.",
       "Rebalanced Weekly Rituals: trimmed Warhorn of Fury (+15% move speed, +10% attack speed) and Arcane Surge (+15% hero health, 20% faster cooldowns); buffed Undying Resolve (+30% damage and 20% damage reduction below half health) and Siegebreaker (+50% structure damage and 20% less damage taken from castles and towers).",
       "Tuned Armoury Charms: Hare's Foot +10% move speed (was +15%), Sage's Amulet 10% shorter cooldowns (was 20%), and Phoenix Feather 35% faster respawn (was 50%).",

@@ -2782,6 +2782,79 @@ test("ritual and charm balance numbers, plus tier-and-price sorting for units an
   assert.equal(orderOk.capOk, true, "Captain shop items must be sorted by tier then price");
 });
 
+test("Tavern Bounty Board: odds reduction, accumulation on survival, castle raze payout, and non-refundable reset guard", () => {
+  const sim = loadSim();
+  const out = sim.run(`(() => {
+    // 1. First Knocked Out odds drop by 0.1x per 50g bounty, floored at 1.1x; Day Winner unchanged
+    const baseFoTop = betOdds(1, 8, "firstout", 0);   // 2.5x
+    const b400FoTop = betOdds(1, 8, "firstout", 400); // 1.7x
+    const b800FoBot = betOdds(8, 8, "firstout", 800); // floored at 1.1x
+    const winBase = betOdds(1, 8, "winner", 0);
+    const winB400 = betOdds(1, 8, "winner", 400);
+
+    // 2. Settlement & accumulation: p1 survives (carries 300g + 150g new = 450g); p2 razed by p3 (claimed, cleared)
+    const mockRes = {
+      results: [
+        { pid: "p1", fellAt: null, place: 1 },
+        { pid: "p2", fellAt: 42, place: 3 },
+        { pid: "p3", fellAt: null, place: 2 },
+      ],
+      stats: { p2: { fellTo: "p3" } },
+    };
+    const sb = settlePlayerBounties(mockRes, { p1: 300, p2: 400 }, { p1: 150, p3: 200 });
+
+    // 3. Battle payout: razing a castle with 400g player bounty awards exact 400g into goldBreak.bounty
+    const N = 22, m = 11;
+    const mk = (pid, cls, castle, pieces, extra = {}) => ({
+      pid, name: pid, color: "#888", cls, castle, level: extra.level || 12,
+      tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {},
+      gear: {}, defences: {}, unitUp: {}, items: [], blessing: null,
+      stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
+      pacts: [], hostile: [], betray: {},
+      pieces, targets: extra.targets || [], tmode: "list", heading: "near",
+      zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true, itemV6: true, auraV2: true, placeV2: true, allyV2: true, sdV2: true,
+    });
+    const opts = { N, fast: true, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 5 };
+    const plansNoB = [
+      mk("a", "warrior", [m, 3], [{ kind: "champ", r: m, c: 6 }, { kind: "unit", type: "ram", hp: 1, r: m, c: 8 }, { kind: "unit", type: "ram", hp: 1, r: m - 1, c: 8 }], { level: 15, targets: ["b"] }),
+      mk("b", "mage", [m, 14], [{ kind: "champ", r: m, c: 16 }], { level: 1, targets: ["a"] }),
+    ];
+    const r0 = runBattle(JSON.parse(JSON.stringify(plansNoB)), 8181, opts);
+    const r1 = runBattle(JSON.parse(JSON.stringify(plansNoB)), 8181, { ...opts, playerBounties: { b: 400 } });
+    const g0 = r0.results.find(x => x.pid === "a").gold;
+    const g1 = r1.results.find(x => x.pid === "a").gold;
+    const claimed = r1.bountiesClaimed || [];
+    return { baseFoTop, b400FoTop, b800FoBot, winBase, winB400, sb, gDelta: g1 - g0, claimed };
+  })()`);
+  assert.equal(out.baseFoTop, 2.5);
+  assert.equal(out.b400FoTop, 1.7, "400g castle bounty cuts First Knocked Out odds by 0.8x (2.5 -> 1.7)");
+  assert.equal(out.b800FoBot, 1.1, "First Knocked Out odds floor at 1.1x");
+  assert.equal(out.winB400, out.winBase, "Day Winner odds stay unchanged by castle bounty");
+  assert.equal(out.sb.claimed.length, 1);
+  assert.equal(out.sb.claimed[0].target, "p2");
+  assert.equal(out.sb.claimed[0].by, "p3");
+  assert.equal(out.sb.claimed[0].gold, 400);
+  assert.equal(out.sb.nextActive.p1, 450, "Surviving castle carries 300g forward and accumulates +150g pending -> 450g");
+  assert.equal(out.sb.nextActive.p2, undefined, "Razed castle bounty is cleared");
+  assert.equal(out.sb.nextActive.p3, 200, "New pending bounty activates next day");
+  assert.equal(out.gDelta, 400, "Razing a bountied castle pays the exact 400g escrowed pot");
+  assert.equal(out.claimed.length, 1);
+  assert.equal(out.claimed[0].gold, 400);
+
+  // 4. Reset Plan guard: keepBountyOnReset reduces daySnap.gold so Reset Plan never refunds committed bounties
+  const pSim = loadSim();
+  const resetOut = pSim.run(`(() => {
+    globalThis.isLive = () => false;
+    globalThis.DAY = 2;
+    globalThis.S = { gold: 1000, owned: [], items: [], place: {}, tree: emptyTree(), daySnap: { _tag: "2", gold: 1000, owned: [], items: [], place: {}, tree: emptyTree() } };
+    S.gold -= 400;
+    keepBountyOnReset(400);
+    return { gold: S.gold, snapGold: S.daySnap.gold };
+  })()`);
+  assert.equal(resetOut.gold, 600);
+  assert.equal(resetOut.snapGold, 600, "Reset snapshot deducts committed bounty gold so it cannot be refunded");
+});
+
 test("hero base ability balance: Piercing Shot 10s, Teleport departure blast & orphan cast, Flicker Strike base damage", () => {
   const r = sim.run(`(() => {
     const L = seatLayout(8), m = Math.floor(L.N / 2);
