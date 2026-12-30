@@ -169,7 +169,41 @@ function pavingPixel(x, y, winter) {
   const k = hash(Math.floor(offset / 4), row, 61);
   return winter ? (k > .66 ? "#b6c2ce" : k > .33 ? "#a4b1be" : "#909eab") : (k > .66 ? "#c4a674" : k > .33 ? "#b99a68" : "#a8895a");
 }
-function paintRoads(c, winter) {
+function paintRoadSegment(c, x0, y0, x1, y1, winter, halfW = 3.6) {
+  const u = ts / 16;
+  const px0 = x0 * 16, py0 = y0 * 16, px1 = x1 * 16, py1 = y1 * 16;
+  const dx = px1 - px0, dy = py1 - py0, len = Math.hypot(dx, dy);
+  if (len < 1) return;
+  const minX = Math.max(0, Math.floor(Math.min(px0, px1) - halfW - 1));
+  const maxX = Math.min(N * 16 - 1, Math.ceil(Math.max(px0, px1) + halfW + 1));
+  const minY = Math.max(0, Math.floor(Math.min(py0, py1) - halfW - 1));
+  const maxY = Math.min(N * 16 - 1, Math.ceil(Math.max(py0, py1) + halfW + 1));
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      const rx = x + .5 - px0, ry = y + .5 - py0;
+      const along = (rx * dx + ry * dy) / len;
+      if (along < -halfW * .4 || along > len + halfW * .4) continue;
+      const side = Math.abs(rx * dy - ry * dx) / len;
+      if (side >= halfW) continue;
+      c.fillStyle = pavingPixel(x + 23, y + 23, winter);
+      c.fillRect(x * u, y * u, u, u);
+      if (side >= halfW - 1) {
+        c.fillStyle = winter ? "#43536473" : "#5e4a2b73";
+        c.fillRect(x * u, y * u, u, u);
+      }
+    }
+  }
+}
+function paintRoads(c, winter, TG) {
+  if (TG && TG.noRoads) return;
+  if (TG && Array.isArray(TG.roadSegments) && TG.roadSegments.length) {
+    for (const pts of TG.roadSegments) {
+      for (let i = 0; i < pts.length - 1; i++) {
+        paintRoadSegment(c, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], winter, 3.4);
+      }
+    }
+    return;
+  }
   const u = ts / 16, half = N * 8;
   for (const [r, q] of castleTiles) {
     const dx = (q + .5) * 16 - half, dy = (r + .5) * 16 - half, len = Math.hypot(dx, dy);
@@ -208,14 +242,37 @@ const MAP_ART = new Image();
 let mapArtFestive = festiveMapNow();
 MAP_ART.onload = () => { try { bg = paintBackground(); } catch (e) {} };
 MAP_ART.src = mapArtFestive ? "icons/ui/map_christmas.jpg?v=1" : "icons/ui/map_painted.jpg?v=2";
+const MAP_FIG8_ART = new Image();
+MAP_FIG8_ART.onload = () => { try { if (typeof CURRENT_MAP_ID !== "undefined" && CURRENT_MAP_ID === "figure8") bg = paintBackground(); } catch (e) {} };
+MAP_FIG8_ART.src = "icons/ui/map_figure8.jpg?v=1";
 
 function paintBackground() {
   const res = Math.min(dpr, 2), b = document.createElement("canvas"); b.width = b.height = Math.round(W * res);
   const c = b.getContext("2d"); c.scale(res, res);
   const xmas = festiveMapNow();
   if (xmas !== mapArtFestive) { mapArtFestive = xmas; MAP_ART.src = xmas ? "icons/ui/map_christmas.jpg?v=1" : "icons/ui/map_painted.jpg?v=2"; }
-  const hasArt = MAP_ART.complete && MAP_ART.naturalWidth > 0 && xmas === mapArtFestive;
-  if (hasArt) {
+  const mapId = typeof CURRENT_MAP_ID !== "undefined" ? CURRENT_MAP_ID : "classic";
+  const useFig8Art = mapId === "figure8" && MAP_FIG8_ART.complete && MAP_FIG8_ART.naturalWidth > 0;
+  const hasArt = useFig8Art || (MAP_ART.complete && MAP_ART.naturalWidth > 0 && xmas === mapArtFestive);
+  if (useFig8Art) {
+    c.imageSmoothingEnabled = true;
+    c.drawImage(MAP_FIG8_ART, 0, 0, W, W);
+    // Feather clean map_painted.jpg grass over the lower valley border so real in-game pixel-art trees replace the painted lower pines
+    if (MAP_ART.complete && MAP_ART.naturalWidth > 0) {
+      const ov = document.createElement("canvas"); ov.width = ov.height = Math.round(W);
+      const oc = ov.getContext("2d");
+      oc.drawImage(MAP_ART, 0, 0, W, W);
+      oc.globalCompositeOperation = "destination-in";
+      const gr = oc.createLinearGradient(0, W * 0.53, 0, W * 0.65);
+      gr.addColorStop(0, "rgba(0,0,0,0)");
+      gr.addColorStop(1, "rgba(0,0,0,1)");
+      oc.fillStyle = gr;
+      oc.fillRect(0, 0, W, W);
+      c.drawImage(ov, 0, 0, W, W);
+    }
+    c.fillStyle = xmas ? "rgba(32, 56, 86, .10)" : "rgba(28, 36, 20, .06)";
+    c.fillRect(0, 0, W, W);
+  } else if (hasArt) {
     c.imageSmoothingEnabled = true;
     c.drawImage(MAP_ART, 0, 0, W, W);
     c.fillStyle = xmas ? "rgba(32, 56, 86, .08)" : "rgba(38, 62, 24, .18)";
@@ -242,17 +299,51 @@ function paintBackground() {
   }
   c.imageSmoothingEnabled = false;
   const u = ts / 16;
-  paintRoads(c, xmas);
+  const TG = treeGeom(castleTiles.length || 8, N, castleTiles, mapId);
+  if (TG && TG.fig8 && TG.fig8.mountain && !useFig8Art) {
+    // Mountain-tier visual: elevated rocky alpine plateau for the Upper Circle + cliff escarpment + waist stone steps
+    const f = TG.fig8, cxPx = f.cx * ts, topYPx = f.cyTop * ts, rPx = (f.r + 0.55) * ts;
+    c.save();
+    // Cliff drop-shadow beneath the upper mountain terrace
+    c.fillStyle = "rgba(18, 22, 26, 0.34)";
+    c.beginPath(); c.arc(cxPx, topYPx + ts * 0.42, rPx + ts * 0.18, 0, Math.PI * 2); c.fill();
+    // Rocky cliff escarpment rim around the Upper Circle
+    c.fillStyle = xmas ? "#6b7d8e" : "#5e5a52";
+    c.beginPath(); c.arc(cxPx, topYPx + ts * 0.18, rPx + ts * 0.10, 0, Math.PI * 2); c.fill();
+    // Elevated alpine plateau surface (cooler, lighter highland tone vs lower valley)
+    c.fillStyle = xmas ? "rgba(218, 232, 245, 0.34)" : "rgba(176, 186, 152, 0.28)";
+    c.beginPath(); c.arc(cxPx, topYPx, rPx - ts * 0.08, 0, Math.PI * 2); c.fill();
+    // Inner stone ledge highlight along the upper mountain rim
+    c.strokeStyle = xmas ? "rgba(235, 245, 255, 0.55)" : "rgba(205, 198, 178, 0.48)";
+    c.lineWidth = Math.max(2, ts * 0.09);
+    c.beginPath(); c.arc(cxPx, topYPx, rPx - ts * 0.12, 0, Math.PI * 2); c.stroke();
+    // Stone mountain stairway climbing through the pinched waist pass
+    const stairX = cxPx - ts * 0.52, stairW = ts * 1.04;
+    for (let s = 0; s < 7; s++) {
+      const sy = (TG.cc - 1.1 + s * 0.34) * ts;
+      c.fillStyle = s % 2 === 0 ? (xmas ? "#b4c4d4" : "#9c9484") : (xmas ? "#94a6b8" : "#837b6c");
+      c.fillRect(stairX, sy, stairW, ts * 0.26);
+      c.fillStyle = "rgba(28, 24, 18, 0.38)";
+      c.fillRect(stairX, sy + ts * 0.24, stairW, ts * 0.07);
+    }
+    c.restore();
+  }
+  paintRoads(c, xmas, TG);
   mapScenery.length = 0;
-  { const sp = centreSprite(); c.drawImage(sp, Math.round(MID - sp.width / 2 * u), Math.round(MID - sp.height / 2 * u), sp.width * u, sp.height * u); }
-  for (let i = 0; i < 8; i++) {
-    const a = i / 8 * Math.PI * 2 + .2, x = MID + Math.cos(a) * ts * 1.1, y = MID + Math.sin(a) * ts * 1.1, sx = Math.round(x / u) * u, sy = Math.round(y / u) * u;
-    mapScenery.push([sy / ts, c => {
-      c.fillStyle = xmas ? "rgba(28,48,76,.28)" : "rgba(0,0,0,.28)"; c.fillRect(sx - u * 2, sy, u * 5, u); c.fillStyle = xmas ? "#2f3c4a" : "#3a3832"; c.fillRect(sx - u * 2, sy - u * 7, u * 4, u * 8);
-      c.fillStyle = xmas ? "#7f8f9e" : "#8f8b82"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u * 3, u * 7); c.fillStyle = xmas ? "#a8b8c6" : "#b8b4a8"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u, u * 7);
-      c.fillStyle = xmas ? "#eef5fb" : "#c9c5b9"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u * 3, xmas ? u * 1.6 : u);
-      if (xmas) { c.fillStyle = "#c8daea"; c.fillRect(sx - u * 2 + u * .5, sy - u * 5.4, u * 3, u * .6); }
-    }]);
+  const drawHills = TG && Array.isArray(TG.hills) ? TG.hills : [{ x: N / 2, y: N / 2, r: 1.5 }];
+  const spHill = drawHills.length ? centreSprite() : null;
+  for (const h of drawHills) {
+    const hx = h.x * ts, hy = h.y * ts;
+    c.drawImage(spHill, Math.round(hx - spHill.width / 2 * u), Math.round(hy - spHill.height / 2 * u), spHill.width * u, spHill.height * u);
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2 + .2, x = hx + Math.cos(a) * ts * 1.1, y = hy + Math.sin(a) * ts * 1.1, sx = Math.round(x / u) * u, sy = Math.round(y / u) * u;
+      mapScenery.push([sy / ts, c => {
+        c.fillStyle = xmas ? "rgba(28,48,76,.28)" : "rgba(0,0,0,.28)"; c.fillRect(sx - u * 2, sy, u * 5, u); c.fillStyle = xmas ? "#2f3c4a" : "#3a3832"; c.fillRect(sx - u * 2, sy - u * 7, u * 4, u * 8);
+        c.fillStyle = xmas ? "#7f8f9e" : "#8f8b82"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u * 3, u * 7); c.fillStyle = xmas ? "#a8b8c6" : "#b8b4a8"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u, u * 7);
+        c.fillStyle = xmas ? "#eef5fb" : "#c9c5b9"; c.fillRect(sx - u * 2 + u * .5, sy - u * 7 + u * .5, u * 3, xmas ? u * 1.6 : u);
+        if (xmas) { c.fillStyle = "#c8daea"; c.fillRect(sx - u * 2 + u * .5, sy - u * 5.4, u * 3, u * .6); }
+      }]);
+    }
   }
   const ZT = zoneV1Now() ? { guard: "rgba(138,92,240,.34)", front: "rgba(41,198,232,.3)" } : null;
   zoneSet.forEach(k => { const [r, q] = k.split(",").map(Number);
@@ -263,21 +354,74 @@ function paintBackground() {
       if (zoneSet.has(`${r + dr},${q + dc}`) || (r + dr === CASTLE[0] && q + dc === CASTLE[1])) return;
       c.beginPath(); c.moveTo((q + x0) * ts, (r + y0) * ts); c.lineTo((q + x1) * ts, (r + y1) * ts); c.stroke(); });
     c.setLineDash([]); });
-  { const TG = treeGeom(castleTiles.length || 8, N), cc = TG.cc, n = TG.n, sec = TG.sec, ref = TG.ref, rMax = TG.half * 1.45 + 1;
-    const free = (x, y) => { const tr = Math.floor(y / ts), tq = Math.floor(x / ts), k = `${tr},${tq}`; return !(isCentre(tr, tq) || roadTiles.has(k) || inZone(tr, tq) || occupied.has(k) || nearCastle(tr, tq)); };
+  { const cc = TG.cc, n = TG.n, sec = TG.sec, ref = TG.ref, rMax = TG.half * 1.45 + 1;
+    const onAnyHill = (tr, tq) => drawHills.some(h => Math.hypot(tq + .5 - h.x, tr + .5 - h.y) <= 1.75);
+    const free = (x, y) => { const tr = Math.floor(y / ts), tq = Math.floor(x / ts), k = `${tr},${tq}`; return !(onAnyHill(tr, tq) || roadTiles.has(k) || inZone(tr, tq) || occupied.has(k) || nearCastle(tr, tq)); };
     const shadow = (x, y) => { c.fillStyle = xmas ? "rgba(32,56,88,.24)" : "rgba(0,0,0,.24)"; c.beginPath(); c.ellipse(x, y, ts * .3, ts * .1, 0, 0, 7); c.fill(); };
     gateBannerRadius = TG.rho - .68;
     const tree = (x, y, sp) => { shadow(x, y); queueTree(mapScenery, x, y, sp); };
-    let k = 0; for (let r = 1.6; r <= rMax; r += .62, k++) { const m = Math.max(1, Math.round(r * sec / .62));
-      for (let j = 0; j < m; j++) { const ph = (j + .2 + hash(k, j, 61) * .6) / m * sec, rr = r + (hash(k, j, 62) - .5) * .37;
-        for (let sI = 0; sI < n; sI++) { const th = ref + sI * sec + ph, x = MID + rr * Math.cos(th) * ts, y = MID + rr * Math.sin(th) * ts; // the forest: everything beyond the boundary
-          if (rr < TG.rim(th) || x < ts * .3 || y < ts * .3 || x > W - ts * .3 || y > W - ts * .3 || !free(x, y)) continue;
-          tree(x, y, hash(k, j, 63) > .45 ? pineSprite(Math.floor(hash(k, j, 64) * 3)) : oakSprite(Math.round(x + y) % 2)); } } }
-    for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) { // a thin line of trees along the very edge, so the whole map is ringed
-      if (Math.min(r, q, N - 1 - r, N - 1 - q) > 0 || !free((q + .5) * ts, (r + .5) * ts)) continue;
-      for (let i = 0; i < 2; i++) { const x = (q + .3 + hash(r, q, 72 + i) * .4) * ts, y = (r + .75 + hash(r, q, 74 + i) * .2) * ts;
-        tree(x, y, hash(r, q, 76 + i) > .45 ? pineSprite(Math.floor(hash(r, q, 78) * 3)) : oakSprite(Math.round(x + y) % 2)); } }
-    for (const cl of TG.clumps) tree(cl.x * ts, (cl.y + .45) * ts, cl.k === 1 || cl.k === 4 ? pineSprite(1) : oakSprite(0));
+    if (TG.forestCarve || TG.fig8 || TG.rectRim) {
+      // Fill outside the carved forest clearings, rounded canyon/perimeter, or Figure-8 lower valley with real in-game trees!
+      for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) {
+        const tx = q + .5, ty = r + .5;
+        let outside = false;
+        if (TG.fig8) {
+          // On Figure-8, draw real in-game pixel-art trees strictly around the LOWER valley forest border (never over the upper mountain cliffs/sky!)
+          const f = TG.fig8;
+          const eBot = ((tx - f.cx) * (tx - f.cx)) / (f.rxBot * f.rxBot) + ((ty - f.cyBot) * (ty - f.cyBot)) / (f.ryBot * f.ryBot);
+          outside = ty >= f.stairY1 - 0.3 && eBot > 0.96;
+        } else if (typeof mapTreeHit === "function") {
+          outside = !!mapTreeHit(TG, tx, ty, 0.05);
+        }
+        if (!outside && (TG.fig8 || Math.min(r, q, N - 1 - r, N - 1 - q) > 0)) continue;
+        if (!free(tx * ts, ty * ts)) continue;
+        const count = outside ? (TG.forestCarve ? 3 : 2) : 1;
+        for (let i = 0; i < count; i++) {
+          const x = (q + .18 + hash(r, q, 72 + i) * .64) * ts, y = (r + .52 + hash(r, q, 74 + i) * .42) * ts;
+          tree(x, y, hash(r, q, 76 + i) > .45 ? pineSprite(Math.floor(hash(r, q, 78 + i) * 3)) : oakSprite(Math.round(x + y) % 2));
+        }
+      }
+      if (TG.forestCarve) {
+        // Scatter non-blocking woodland bushes & mossy rocks along the fringe of glades and pathways for rich forest clutter
+        for (let r = 1; r < N - 1; r++) for (let q = 1; q < N - 1; q++) {
+          const tx = q + .5, ty = r + .5;
+          if (!free(tx * ts, ty * ts)) continue;
+          if (typeof mapTreeHit === "function" && mapTreeHit(TG, tx, ty, 0.05)) continue;
+          // Only accent tiles right next to a solid forest wall
+          const nearForest = typeof mapTreeHit === "function" && (
+            mapTreeHit(TG, tx + 0.9, ty, 0.05) || mapTreeHit(TG, tx - 0.9, ty, 0.05) ||
+            mapTreeHit(TG, tx, ty + 0.9, 0.05) || mapTreeHit(TG, tx, ty - 0.9, 0.05)
+          );
+          if (!nearForest || hash(r, q, 91) < 0.72) continue;
+          const sp = hash(r, q, 93) > 0.35 ? bushSprite(Math.floor(hash(r, q, 95) * 2)) : rockSprite(Math.floor(hash(r, q, 97) * 2));
+          queueTree(mapScenery, (q + 0.25 + hash(r, q, 98) * 0.5) * ts, (r + 0.65 + hash(r, q, 99) * 0.25) * ts, sp);
+        }
+      }
+      if (TG.fig8 && TG.fig8.mountain && !useFig8Art) {
+        // Scatter alpine rocks along the upper mountain rim for visual mountain texture
+        for (let i = 0; i < 14; i++) {
+          const a = (i / 14) * Math.PI * 2 + 0.15;
+          const rx = (TG.fig8.cx + Math.cos(a) * (TG.fig8.r + 0.25)) * ts;
+          const ry = (TG.fig8.cyTop + Math.sin(a) * (TG.fig8.r + 0.25)) * ts;
+          if (Math.abs(rx - TG.fig8.cx * ts) < ts * 1.4 && ry > TG.fig8.cyTop * ts) continue;
+          const sp = rockSprite(i % 2);
+          queueTree(mapScenery, rx, ry, sp);
+        }
+      }
+    } else {
+      let k = 0; for (let r = 1.6; r <= rMax; r += .62, k++) { const m = Math.max(1, Math.round(r * sec / .62));
+        for (let j = 0; j < m; j++) { const ph = (j + .2 + hash(k, j, 61) * .6) / m * sec, rr = r + (hash(k, j, 62) - .5) * .37;
+          for (let sI = 0; sI < n; sI++) { const th = ref + sI * sec + ph, x = MID + rr * Math.cos(th) * ts, y = MID + rr * Math.sin(th) * ts; // the forest: everything beyond the boundary
+            if (rr < TG.rim(th) || x < ts * .3 || y < ts * .3 || x > W - ts * .3 || y > W - ts * .3 || !free(x, y)) continue;
+            tree(x, y, hash(k, j, 63) > .45 ? pineSprite(Math.floor(hash(k, j, 64) * 3)) : oakSprite(Math.round(x + y) % 2)); } } }
+      for (let r = 0; r < N; r++) for (let q = 0; q < N; q++) { // a thin line of trees along the very edge, so the whole map is ringed
+        if (Math.min(r, q, N - 1 - r, N - 1 - q) > 0 || !free((q + .5) * ts, (r + .5) * ts)) continue;
+        for (let i = 0; i < 2; i++) { const x = (q + .3 + hash(r, q, 72 + i) * .4) * ts, y = (r + .75 + hash(r, q, 74 + i) * .2) * ts;
+          tree(x, y, hash(r, q, 76 + i) > .45 ? pineSprite(Math.floor(hash(r, q, 78) * 3)) : oakSprite(Math.round(x + y) % 2)); } }
+    }
+    if (!useFig8Art) {
+      for (const cl of TG.clumps) tree(cl.x * ts, (cl.y + .45) * ts, (cl.k % 3 === 1) ? pineSprite(cl.k % 3) : oakSprite(cl.i % 2));
+    }
   }
   mapScenery.sort((a, b) => a[0] - b[0]);
   return b;
@@ -601,8 +745,9 @@ let _zrTGKey = "", _zrTG = null;
 function drawZoneRoutes(t) {
   const j = myJobs(), st = S.strategy || {}, mid = N / 2, cpt = rc => [rc[1] + .5, rc[0] + .5];
   const allCastles = [CASTLE, ...RIVALS.map(r => r.pos)];
-  const tgKey = N + "|" + allCastles.map(c => c[0] + "," + c[1]).join(";");
-  if (tgKey !== _zrTGKey) { _zrTGKey = tgKey; _zrTG = treeGeom(allCastles.length, N, allCastles); }
+  const mapId = typeof CURRENT_MAP_ID !== "undefined" ? CURRENT_MAP_ID : "classic";
+  const tgKey = mapId + "|" + N + "|" + allCastles.map(c => c[0] + "," + c[1]).join(";");
+  if (tgKey !== _zrTGKey) { _zrTGKey = tgKey; _zrTG = treeGeom(allCastles.length, N, allCastles, mapId); }
   const TG = _zrTG, gr = TG.clumps.length ? Math.max(CTR_R + .8, Math.min(...TG.clumps.map(c => Math.hypot(c.x - TG.cc, c.y - TG.cc) - c.r)) - RING_GAP) : null;
   const gate = rc => { const [x, y] = cpt(rc), dx = mid - x, dy = mid - y, L = Math.hypot(dx, dy) || 1, k = gr != null ? Math.max(0, L - gr) : Math.min(GATE_OUT, L * .6); return [x + dx / L * k, y + dy / L * k]; };
   const allyIds = new Set([

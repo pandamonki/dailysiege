@@ -79,13 +79,14 @@ function runBattle(plans, seed, opts = {}) {
   const rng = mulberry(seed), DT = .1, fast = !!opts.fast, leaderPid = (plans.find(p => p.leader) || {}).pid;
   let curAb = null;
   const mePid = (plans.find(p => p.me) || plans[0]).pid, NN = opts.N || N;
+  const MAP_ID = typeof normMapId === "function" ? normMapId(opts.mapId) : "classic";
   let t = 0, tick = 0, over = false, anyUlt = false;
   const ents = [], events = [], cdlog = [], xplog = [], logs = [], frames = [], pending = [], traps = [], walls = [];
   // Use the same deployment tiles as planning, plus the castle itself.
   const castles = plans.map(p => p.castle), baseOwner = new Map();
   for (const pl of plans) {
     baseOwner.set(pl.castle.join(","), pl.pid);
-    for (const tile of zoneFor(pl.castle, NN, castles, NN > mapSizeFor(plans.length))) baseOwner.set(tile, pl.pid);
+    for (const tile of zoneFor(pl.castle, NN, castles, NN > mapSizeFor(plans.length), MAP_ID)) baseOwner.set(tile, pl.pid);
   }
   function defenceCanTarget(e, o) {
     const col = Math.floor(o.anchor ? o.anchor[0] : o.x), row = Math.floor(o.anchor ? o.anchor[1] : o.y);
@@ -94,8 +95,9 @@ function runBattle(plans, seed, opts = {}) {
     return targetsLord(o, e.pid);
   }
   // solid trees (from TREES_V1_FROM): the forest rim and the blockades between bases cannot be walked through; soldiers slide round them
-  const TG = TV ? treeGeom(plans.length, NN, castles) : null;
+  const TG = TV ? treeGeom(plans.length, NN, castles, MAP_ID) : null;
   const treeHit = (x, y) => { if (!TG) return null;
+    if (MAP_ID !== "classic" && typeof mapTreeHit === "function") return mapTreeHit(TG, x, y, .22);
     for (const c of TG.clumps) { const ex = x - c.x, ey = y - c.y; if (ex > c.r + .3 || ex < -c.r - .3 || ey > c.r + .3 || ey < -c.r - .3) continue; const dd = hyp(ex, ey), lim = c.r + .22; if (dd < lim) return { nx: dd ? ex / dd : 1, ny: dd ? ey / dd : 0, d: lim - dd }; }
     const dx = x - TG.cc, dy = y - TG.cc, r = hyp(dx, dy); if (r > TG.half - 1.5) { const lim = TG.rim(datan2(dy, dx)) - .12; if (r > lim) return { nx: -dx / r, ny: -dy / r, d: r - lim }; }
     return null; };
@@ -112,7 +114,11 @@ function runBattle(plans, seed, opts = {}) {
   const SD2 = plans.some(p => p.sdV2); // sudden death v2: a half-size arena nobody can leave, and no respawn timers inside it
   let sd = null; // sudden death: null until SD_AT, then { t0, go, skip, winners }
   const sdOn = () => !!sd && !sd.skip, tmax = () => (sdOn() ? SD_AT + SD_COUNT + SD_LEN : TMAX);
-  let ctrHolder = null, hillClaimed = null, hillContested = false, teamWin = null, lastAlly = null; const hillProg = {}; const finalDay = !!opts.finalDay, FIN2 = finalDay && plans.some(p => p.finV2); // FIN2: day 7 pacts hold until one alliance is all that is left, then break
+  const MAP_HILLS = TG && Array.isArray(TG.hills) ? TG.hills : (typeof mapHasHill === "function" && !mapHasHill(MAP_ID) ? [] : [{ x: NN / 2, y: NN / 2, r: CTR_R, name: "The Hill" }]);
+  const HAS_HILL = MAP_HILLS.length > 0;
+  const MULTI_HILL = MAP_HILLS.length > 1;
+  const hillStates = MULTI_HILL ? MAP_HILLS.map((h, hi) => ({ ...h, idx: hi, holder: null, claimed: null, contested: false, prog: {} })) : null;
+  let ctrHolder = null, hillClaimed = null, hillContested = false, teamWin = null, lastAlly = null; const hillProg = {}; const finalDay = !!opts.finalDay, FIN2 = finalDay && plans.some(p => p.finV2) && !opts.fixedTeams; // FIN2: day 7 pacts hold until one alliance is all that is left, then break (skipped in fixed-team modes)
   const P = {}, order = plans.map(p => p.pid), idx = Object.fromEntries(order.map((p, i) => [p, i]));
   const d = (a, b) => hyp(a.x - b.x, a.y - b.y);
   const fxv = (e, k) => (e.fx[k] && e.fx[k].until > t ? e.fx[k].val : 0);
@@ -331,7 +337,7 @@ function runBattle(plans, seed, opts = {}) {
   const isHillEngine = e => !!(e.cart || e.ram || e.cat);
   const holdsHill = e => {
     const p = P[e.pid];
-    if (hillClaimed || sdOn() || e.order === "guard" || isHillEngine(e)) return false;
+    if (!HAS_HILL || (MULTI_HILL ? hillStates.every(h => h.claimed) : hillClaimed) || sdOn() || e.order === "guard" || isHillEngine(e)) return false;
     if (p.zv && e.job !== "front") return false;
     if (p.zv && p.front === "hill" && t < HOLD_END) return true;
     if (!p.zv && p.heading === "centre" && t < HOLD_END) return true;
@@ -404,8 +410,8 @@ function runBattle(plans, seed, opts = {}) {
     ents.filter(e => e.pid === pl.pid).forEach(e => { e.hx = e.x; e.hy = e.y; e.spd *= BAL.move; e.as *= BAL.swing; if (pl.noRetreat) e.noRetreat = true; });
   });
   if (HV3) kit.postSetup();
-  // Neutral mid-map boss: Santa on the Hill (scales by dayNo; slaying him grants gold + random tiered item)
-  if (opts.santa && !opts.duel) {
+  // Neutral mid-map boss: Santa on the Hill (scales by dayNo; slaying him grants gold + random tiered item; skipped on no-hill maps)
+  if (opts.santa && !opts.duel && HAS_HILL) {
     P.neutral = { pid: "neutral", name: "Santa", color: "#d62828", alive: false, orphan: false, pacts: new Set(), hostileTo: new Set(), revenge: new Set(), feud: new Set(), bombs: [], targets: [], fired: new Set(), gold: 0, gbrk: { units: 0, heroes: 0, castles: 0, bounty: 0, hill: 0, santa: 0, betray: 0 }, kills: 0, ukills: 0, castles: 0, hitT: -9, castleHitT: -9, trapT: -9 };
     const dNo = Math.max(1, Math.min(7, opts.dayNo || 1));
     const shp = 600 + 210 * dNo, satk = 16 + 8 * dNo;
@@ -544,6 +550,43 @@ function runBattle(plans, seed, opts = {}) {
     if (g > 0) ev({ ty: "gold", pid: kc.pid, g, x: v.x, y: v.y, k: v.kind === "champ" ? "h" : v.kind === "castle" ? "c" : "u" });
   }
   function centreTick() {
+    if (!HAS_HILL) return;
+    if (MULTI_HILL) {
+      const hm = TW === "hill" ? TWIST_HILL : 1;
+      for (const h of hillStates) {
+        const near = ents.filter(e => !e.dead && e.pid !== "neutral" && (e.kind === "champ" || e.kind === "unit") && fighting(e.pid) && hyp(e.x - h.x, e.y - h.y) <= (h.r || CTR_R));
+        near.forEach(e => { if (e.kind === "champ") st(e.pid).onHill = (st(e.pid).onHill || 0) + 1; });
+        if (h.claimed) { h.contested = false; h.holder = h.claimed; continue; }
+        const pids = [...new Set(near.map(e => e.pid))];
+        const uncontested = pids.length > 0 && pids.every(a => pids.every(b => allied(a, b)));
+        h.contested = pids.length > 0 && !uncontested;
+        if (!uncontested) { h.holder = null; continue; }
+        const power = q => near.filter(e => e.pid === q).reduce((s, e) => s + (e.kind === "champ" ? 2 : 1), 0);
+        const holder = h.holder && pids.includes(h.holder)
+          ? h.holder
+          : pids.slice().sort((a, b) => (power(b) - power(a)) || ((h.prog[b] || 0) - (h.prog[a] || 0)) || (fairTie(seed, a, 31 + h.idx) - fairTie(seed, b, 31 + h.idx)))[0];
+        h.holder = holder;
+        pids.forEach(pid => {
+          const hg = 1 * hm; P[pid].gold += hg; if (P[pid].gbrk) P[pid].gbrk.hill += hg;
+          ev({ ty: "gold", pid, g: hg, hill: 1 });
+          const ch = champOf(pid); if (ch && live(ch) && hyp(ch.x - h.x, ch.y - h.y) <= (h.r || CTR_R)) giveXp(ch, (top3(pid) ? 1.25 : 1.5) * hm);
+        });
+        st(holder).hold = (st(holder).hold || 0) + 1;
+        h.prog[holder] = Math.min(HILL_CAPTURE_SECS, (h.prog[holder] || 0) + 1);
+        if (h.prog[holder] >= HILL_CAPTURE_SECS) {
+          h.claimed = holder;
+          const pts = opts.dayNo === 7 ? HILL_PTS_FINALE : HILL_PTS;
+          ev({ ty: "hillclaim", pid: holder, x: h.x, y: h.y });
+          aoe(h.x, h.y, (h.r || CTR_R) + .6, P[holder].color || "#ffd700", 1.2);
+          log(`${nm(holder)} claims the ${h.name || "Hill"}! (+${pts} pts)`, "big");
+          H({ kind: "hill", pid: holder, x: h.x, y: h.y, score: 85 });
+        }
+      }
+      // Mirror primary hill summary for replay HUD
+      ctrHolder = hillStates[0].holder || hillStates[1].holder;
+      hillContested = hillStates.some(h => h.contested);
+      return;
+    }
     const near = ents.filter(e => !e.dead && e.pid !== "neutral" && (e.kind === "champ" || e.kind === "unit") && fighting(e.pid) && inCentre(e.x, e.y));
     near.forEach(e => { if (e.kind === "champ") st(e.pid).onHill = (st(e.pid).onHill || 0) + 1; });
     if (hillClaimed) { hillContested = false; ctrHolder = hillClaimed; return; }
@@ -909,7 +952,7 @@ function runBattle(plans, seed, opts = {}) {
       log(`${poss(pid)} army fights on without a castle.`);
     } else ents.forEach(e => { if (e.pid === pid && !e.dead) { e.dead = true; e.hp = 0; e.respawnAt = null; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: 0 }); } });
     if (by && (by === pid || !P[by] || !fighting(by))) by = null;
-    if (by) { P[by].castles++; if (BV5 && betrayedBy[pid] && betrayedBy[pid].has(by)) { P[by].bcastles = (P[by].bcastles || 0) + 1; log(`A betrayal kill! ${nm(by)} razed the castle of the ally they betrayed.`, "big"); } st(pid).fellTo = by; quip(by, null); }
+    if (by) { P[by].castles++; if (BV5 && betrayedBy[pid] && betrayedBy[pid].has(by)) { P[by].bcastles = (P[by].bcastles || 0) + 1; log(`A betrayal kill! ${nm(by)} razed the castle of the ally they betrayed.`, "big"); } if (opts.climbBonus && RANKS[pid] != null && RANKS[by] != null && RANKS[pid] < RANKS[by]) { P[by].climbKills = (P[by].climbKills || 0) + 1; const cBonus = 2 * P[by].climbKills; P[by].climbPts = (P[by].climbPts || 0) + cBonus; log(`Climb bonus! ${nm(by)} overthrew #${RANKS[pid]} ${nm(pid)} (+${cBonus} pts)!`, "big"); } st(pid).fellTo = by; quip(by, null); }
     if (!OA) order.forEach(o => { P[o].pacts.delete(pid); });
     log(`${poss(pid)} castle has fallen${by ? ` to ${nm(by)}` : ""}.`, "big");
     { const revenge = by && hl.some(h => (h.kind === "betray" || h.kind === "bomb") && h.pid === pid && h.other === by);
@@ -1058,7 +1101,7 @@ function runBattle(plans, seed, opts = {}) {
     for (let i = hunting ? p.huntIndex : 0; i < p.targets.length; i++) {
       const k = p.targets[i];
       if (k === "@hill") {
-        if (!hillClaimed && !sdOn() && !isHillEngine(e)) return ordersOnly ? "@hill" : null;
+        if (HAS_HILL && !(MULTI_HILL ? hillStates.every(h => h.claimed) : hillClaimed) && !sdOn() && !isHillEngine(e)) return ordersOnly ? "@hill" : null;
         if (hunting && !preview) p.huntIndex = i + 1;
         continue;
       }
@@ -2233,11 +2276,24 @@ function runBattle(plans, seed, opts = {}) {
     if (take && P[vic].gbrk) P[vic].gbrk.betray -= take;
   }); // +2 pts + 1 per prior day allied per knocked-out betrayed ally (capped at TREACHERY_CAP per battle) + 25% of each victim's spoils
   const W8 = PV ? (DAY_WEIGHT_PICK[opts.dayNo] || 1) : dayWeight(BV, opts.dayNo);
-  const hillWinner = hillClaimed || (() => {
+  const hillWinner = !HAS_HILL ? null : MULTI_HILL ? null : (hillClaimed || (() => {
     const hs = order.map(q => hillProg[q] || 0), mx = Math.max(0, ...hs);
     if (mx < HILL_MIN) return null;
     return order.filter((q, i) => hs[i] === mx).sort((a, b) => (P[a].place - P[b].place) || (fairTie(seed, a, 37) - fairTie(seed, b, 37)))[0];
-  })();
+  })());
+  const hillWinsByPid = {};
+  if (MULTI_HILL) {
+    for (const h of hillStates) {
+      const w = h.claimed || (() => {
+        const hs = order.map(q => h.prog[q] || 0), mx = Math.max(0, ...hs);
+        if (mx < HILL_MIN) return null;
+        return order.filter((q, i) => hs[i] === mx).sort((a, b) => (P[a].place - P[b].place) || (fairTie(seed, a, 37 + h.idx) - fairTie(seed, b, 37 + h.idx)))[0];
+      })();
+      if (w) hillWinsByPid[w] = (hillWinsByPid[w] || 0) + 1;
+    }
+  } else if (hillWinner) {
+    hillWinsByPid[hillWinner] = 1;
+  }
   const hillAward = opts.dayNo === 7 ? HILL_PTS_FINALE : HILL_PTS;
   const PLV2 = plans.some(p => p.placeV2), placeOf = pid => placePts(PLV2, P[pid].place, order.length, opts.dayNo); // placement points (see placePts)
   const castlePtsOf = pid => (PLV2 ? Math.min(CASTLE_SCORE_CAP, (P[pid].castles || 0) * CASTLE_SCORE_PTS) : 0);
@@ -2258,14 +2314,16 @@ function runBattle(plans, seed, opts = {}) {
   const ptsBreak = pid => {
     const rawP = placeOf(pid), place = PLV2 ? rawP : Math.round(rawP * W8);
     const castles = castlePtsOf(pid), kingslayer = ksPts[pid] || 0;
-    const hill = hillWinner === pid ? (PLV2 ? hillAward : Math.round(HILL_PTS * W8)) : 0;
+    const climb = opts.climbBonus ? (P[pid].climbPts || 0) : 0;
+    const hillCnt = hillWinsByPid[pid] || 0;
+    const hill = hillCnt ? hillCnt * (PLV2 ? hillAward : Math.round(HILL_PTS * W8)) : 0;
     const betray = treachPts[pid] || 0;
-    return { place, ...(castles ? { castles } : {}), ...(kingslayer ? { kingslayer } : {}), ...(hill ? { hill } : {}), ...(betray ? { betray } : {}) };
+    return { place, ...(castles ? { castles } : {}), ...(climb ? { climb } : {}), ...(kingslayer ? { kingslayer } : {}), ...(hill ? { hill } : {}), ...(betray ? { betray } : {}) };
   };
   const results = order.map(pid => {
     const pb = ptsBreak(pid), totalPts = Object.values(pb).reduce((a, b) => a + b, 0);
     return { pid, name: nm(pid), color: P[pid].color, cls: P[pid].cls, place: P[pid].place, kills: P[pid].kills, ukills: P[pid].ukills, castles: P[pid].castles,
-      points: totalPts, pts: pb, ...(treach[pid] ? { treachery: treach[pid] } : {}), ...(P[pid].bcastles ? { bcastles: P[pid].bcastles } : {}), ...(P[pid].loneMax ? { lone: P[pid].loneMax } : {}), ...(surv(pid) ? { survivor: 1 } : {}), ...(hillWinner === pid ? { hill: 1 } : {}), ...(ksPts[pid] ? { kingslayer: 1 } : {}), fellAt: P[pid].elimT, gold: Math.round(P[pid].gold), ...(BOARD2 ? board(pid) : {}) };
+      points: totalPts, pts: pb, ...(treach[pid] ? { treachery: treach[pid] } : {}), ...(P[pid].bcastles ? { bcastles: P[pid].bcastles } : {}), ...(P[pid].climbKills ? { climbKills: P[pid].climbKills } : {}), ...(P[pid].loneMax ? { lone: P[pid].loneMax } : {}), ...(surv(pid) ? { survivor: 1 } : {}), ...(hillWinsByPid[pid] ? { hill: hillWinsByPid[pid] } : {}), ...(ksPts[pid] ? { kingslayer: 1 } : {}), fellAt: P[pid].elimT, gold: Math.round(P[pid].gold), ...(BOARD2 ? board(pid) : {}) };
   }).sort((a, b) => a.place - b.place);
   const TEL_COST = { footman: 50, bowman: 70, knight: 120, healer: 100, raider: 110, mage: 140, sniper: 160, ram: 240, cart: 200, catapult: 220, dragon: 1200 }; // telemetry keeps the prices from before 15 Nov 2026 so recorded battles replay identically
   const invest = (type, lvl) => { const c = TEL_COST[type] ?? UNITS[type].cost; let g = c; for (let l = 1; l < lvl; l++) g += Math.round(c * .5 * l); return g; };

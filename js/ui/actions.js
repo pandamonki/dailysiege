@@ -231,12 +231,21 @@ const A = {
   pvbegin: () => { if (!PREVIEW || !inLobby()) return; saveConfig({ lobbyEnds: Date.now() }, "Registration is locked in."); },
   newgame: () => { if (!sheet.confirm) { sheet.confirm = true; return; }
     if (gameMode === "friends" && S && S.week) LIVE_S = S;
+    const keepMode = S && S.pMode ? S.pMode : "classic", keepMap = S && S.pMap ? S.pMap : "classic";
     try { localStorage.setItem("lastbanner.pday", "1"); localStorage.setItem("lastbanner.mode", "practice"); } catch (e) {}
-    PRACTICE_PICKED = true; gameMode = "practice"; PRACTICE_S = newPlayerState(); LASTP = null; reportBack = null; mode = "plan"; replay = null; sel = null;
+    PRACTICE_PICKED = true; gameMode = "practice"; PRACTICE_S = newPlayerState();
+    PRACTICE_S.pMode = keepMode; PRACTICE_S.pMap = typeof validMapForMode === "function" ? validMapForMode(keepMap, keepMode) : keepMap;
+    if (typeof modeEconomyFor === "function") {
+      const econ = modeEconomyFor("you", ["you", ...BOTS.map(b => b.id)], keepMode);
+      if (econ.startMul !== 1) PRACTICE_S.gold = Math.round(START_GOLD * econ.startMul);
+    }
+    LASTP = null; reportBack = null; mode = "plan"; replay = null; sel = null;
     enterPractice(); home(); sheet = null; render(); setTimeout(() => startWizard(true), 300); toast("A new game begins on day 1."); },
   nextday: () => { if (isLive()) return; if (DAY >= 7) { S.pWarEnd = true; sheet = null; openWarEnd(true); return; }
     const startingGold = S.gold;
-    S.gold += baseIncome(DAY) + CASTLE_INCOME[ctNow() - 1] + ((LASTP && LASTP.gold && LASTP.gold.you) || 0);
+    const pEcon = typeof modeEconomyFor === "function" && typeof practiceModeId === "function" ? modeEconomyFor("you", ["you", ...BOTS.map(b => b.id)], practiceModeId()) : { baseMul: 1 };
+    const dayBase = pEcon.baseMul === 1 ? baseIncome(DAY) : Math.round(baseIncome(DAY) * pEcon.baseMul);
+    S.gold += dayBase + CASTLE_INCOME[ctNow() - 1] + ((LASTP && LASTP.gold && LASTP.gold.you) || 0);
     if (LASTP) {
       (LASTP.transfers || []).forEach(t => { if (t.from === "you") S.gold -= t.gold; if (t.to === "you") S.gold += t.gold; });
       payBattleItems(S, "you", LASTP);
@@ -733,10 +742,27 @@ document.addEventListener("toggle", e => {
 document.addEventListener("change", e => {
   if (LIVE.stream) return;
   if (typeof warInput === "function") warInput(e.target);
-  if (e.target.matches("input[type=checkbox][data-war-field]")) { render(); return; }
+  if (e.target.matches("input[type=checkbox][data-war-field], select[data-war-field='modeId'], select[data-war-field='mapId']")) { render(); return; }
   const cb = e.target.closest("input[type=checkbox][data-act]"); if (cb) { const f = A[cb.dataset.act]; if (f && !S.locked) { f(cb.dataset.v, cb.dataset.k); render(); } return; }
   const s = e.target.closest("select[data-act]"); if (!s) return;
   const { act, v, k } = s.dataset;
+  if (act === "pracmode" && typeof normModeId === "function") {
+    const target = gameMode === "practice" ? S : PRACTICE_S;
+    if (target) {
+      target.pMode = normModeId(s.value);
+      target.pMap = validMapForMode(target.pMap, target.pMode);
+      if (gameMode === "practice") { setupPractice(); sanitizePlace(); save(); home(); }
+    }
+    render(); return;
+  }
+  if (act === "pracmap" && typeof validMapForMode === "function") {
+    const target = gameMode === "practice" ? S : PRACTICE_S;
+    if (target) {
+      target.pMap = validMapForMode(s.value, target.pMode);
+      if (gameMode === "practice") { setupPractice(); sanitizePlace(); save(); home(); }
+    }
+    render(); return;
+  }
   if (act === "wtime") waveTiming(+k, s.value);
   if (act === "trig") S.triggers[k] = s.value;
   if (act === "rif") S.rules[+v].if = s.value;

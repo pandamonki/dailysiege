@@ -128,8 +128,9 @@ const BOT_SHAPES = [
 ];
 const botShape = uid => BOT_SHAPES[Math.floor(hash(botSeed(uid), 9, 57) * BOT_SHAPES.length)];
 // Gold-budgeted bot progression: simulates day 1..dayNo using the exact same gold income, costs, caps and castle-tier gates as a human player.
-function botBudgetBuild({ seed, build, dayNo, sup, defV2, defenceSlots = Infinity, wallSlots = Infinity }) {
-  let gold = START_GOLD, tier = 1, wavesOpen = 1, wallsCount = 0;
+function botBudgetBuild({ seed, build, dayNo, sup, defV2, defenceSlots = Infinity, wallSlots = Infinity, econ = null }) {
+  const startMul = (econ && econ.startMul) || 1, baseMul = (econ && econ.baseMul) || 1;
+  let gold = startMul === 1 ? START_GOLD : Math.round(START_GOLD * startMul), tier = 1, wavesOpen = 1, wallsCount = 0;
   const gear = { weapon: 0, armour: 0, charm: 0 }, defences = { walls: 0, tower: 0 }, unitUp = {};
   const items = [], fieldUnits = [], waveUnits = [], traps = [], towers = [];
   const hasDefenceSlot = () => wallsCount + traps.length + towers.length < defenceSlots;
@@ -235,7 +236,7 @@ function botBudgetBuild({ seed, build, dayNo, sup, defV2, defenceSlots = Infinit
   };
 
   for (let d = 1; d <= dayNo; d++) {
-    if (d > 1) gold += baseIncome(d - 1) + CASTLE_INCOME[tier - 1] + 45; // real daily pay + earned castle tier income + modest battle spoils
+    if (d > 1) gold += (baseMul === 1 ? baseIncome(d - 1) : Math.round(baseIncome(d - 1) * baseMul)) + CASTLE_INCOME[tier - 1] + 45; // real daily pay + earned castle tier income + modest battle spoils
     // Upgrade Castle -> Fortress from day 2, and -> Citadel from day 4 (significant 600g commitment)
     if (d >= 2 && tier === 1) buyCastle();
     if (d >= 4 && tier === 2) buyCastle();
@@ -311,19 +312,19 @@ function botDefencePiecesFromBudget({ wallsCount, traps, towers, me, N, availabl
   return out;
 }
 
-function lordBotPlan({ uid, cls, i, ids, L, zone, dayNo, lvl, v2, v3, fair, pick, ranks, sup, defV2, zv }) {
-  const seed = botSeed(uid), me = L.castles[i], c = CLASSES[cls] || CLASSES.warrior, sp = armySpots(me, L.N);
+function lordBotPlan({ uid, cls, i, ids, L, zone, dayNo, lvl, v2, v3, fair, pick, ranks, sup, defV2, zv, mapId = "classic", econ = null, allyIds = null }) {
+  const seed = botSeed(uid), me = L.castles[i], c = CLASSES[cls] || CLASSES.warrior, sp = armySpots(me, L.N, mapId);
   const picks = {}; c.abilities.forEach((a, j) => { picks[a.key] = a.choice[hash(seed, j, 77) > .5 ? 1 : 0][0]; });
   const rot = Math.floor(hash(seed, 5, 3) * PRIORITIES.length);
   const build = botBuild(i, botSeed(ids.join("|")) % 4);
   const taken = new Set([`${sp.champ[0]},${sp.champ[1]}`, `${me[0]},${me[1]}`]);
   const field = Array.from(zone).map(k => k.split(",").map(Number)).filter(([r, q]) => !taken.has(`${r},${q}`)).sort((a, b) => (hyp(a[0] - sp.champ[0], a[1] - sp.champ[1]) - hyp(b[0] - sp.champ[0], b[1] - sp.champ[1])) || (a[0] - b[0]) || (a[1] - b[1]));
   // Reserve the field army's room and leave a clear approach to the keep before spending on fortifications.
-  const usable = defV2 ? field.filter(([r, q]) => !treeTile(r, q, ids.length, L.N)) : [];
+  const usable = defV2 ? field.filter(([r, q]) => !treeTile(r, q, ids.length, L.N, mapId, L.castles)) : [];
   const available = new Set(usable.map(t => t.join(",")));
   const centre = (L.N - 1) / 2, dy = centre - me[0], dx = centre - me[1];
   const wallTiles = new Set(usable.filter(([r, q]) => Math.abs((r - me[0]) * dx - (q - me[1]) * dy) >= Math.max(Math.abs(dx), Math.abs(dy))).map(t => t.join(",")));
-  const bg = botBudgetBuild({ seed, build, dayNo, sup: !!sup, defV2: !!defV2, defenceSlots: available.size - (sup ? FIELD_MAX : 8), wallSlots: wallTiles.size });
+  const bg = botBudgetBuild({ seed, build, dayNo, sup: !!sup, defV2: !!defV2, defenceSlots: available.size - (sup ? FIELD_MAX : 8), wallSlots: wallTiles.size, econ });
   const tier = bg.tier;
   const spots = sp.units.filter(([r, q]) => zone.has(`${r},${q}`) && !taken.has(`${r},${q}`)).concat(field.filter(([r, q]) => !sp.units.some(([a, b]) => a === r && b === q)));
   const defs = defV2 ? botDefencePiecesFromBudget({ ...bg, me, N: L.N, available, wallTiles, taken }) : [];
@@ -339,7 +340,8 @@ function lordBotPlan({ uid, cls, i, ids, L, zone, dayNo, lvl, v2, v3, fair, pick
   bg.fieldUnits.forEach((u, k) => { const at = spotFor(k); if (at) pieces.push({ kind: "unit", type: u.type, lvl: u.lvl, hp: 1, r: at[0], c: at[1] }); });
   const stName = BOT_STYLES[(seed >> 1) % BOT_STYLES.length].name;
   const waves = BOT_WAVES[stName].slice(0, sup ? bg.wavesOpen : WAVE_COUNT).map(([when, at, order], wi) => ({ when, at: at || 60, order, units: bg.waveUnits.slice(wi * WAVE_SLOTS, (wi + 1) * WAVE_SLOTS).map(u => ({ type: u.type, lvl: u.lvl, id: null, hp: 1 })) }));
-  const near = ids.map((id, k) => ({ id, d: id === uid ? 1e9 : hyp(L.castles[k][0] - me[0], L.castles[k][1] - me[1]) })).filter(x => x.id !== uid).sort((a, b) => fair || pick ? (Math.round(a.d * 1e6) - Math.round(b.d * 1e6)) || (hash(seed, botSeed(a.id), dayNo) - hash(seed, botSeed(b.id), dayNo)) || (a.id < b.id ? -1 : 1) : (a.d - b.d) || (a.id < b.id ? -1 : 1)).map(x => x.id);
+  const allySet = allyIds && allyIds.length ? new Set(allyIds) : null;
+  const near = ids.map((id, k) => ({ id, d: id === uid ? 1e9 : hyp(L.castles[k][0] - me[0], L.castles[k][1] - me[1]) })).filter(x => x.id !== uid && (!allySet || !allySet.has(x.id))).sort((a, b) => fair || pick ? (Math.round(a.d * 1e6) - Math.round(b.d * 1e6)) || (hash(seed, botSeed(a.id), dayNo) - hash(seed, botSeed(b.id), dayNo)) || (a.id < b.id ? -1 : 1) : (a.d - b.d) || (a.id < b.id ? -1 : 1)).map(x => x.id);
   const out = { cls, sealed: true, ...(v3 ? { ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: autoTree(lvl, seed, cls, i) } : { ranks: autoRanks(lvl, seed) }), picks, triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] },
     gear: bg.gear, defences: bg.defences, unitUp: bg.unitUp,
     items: bg.items, build: defV2 ? build : undefined, armyPlan: BOT_ORDERS[build][0], fallback: BOT_ORDERS[build][1], castleTier: tier, stance: BOT_STANCES[seed % BOT_STANCES.length], prio: PRIORITIES.slice(rot).concat(PRIORITIES.slice(0, rot)), rules: [{ if: IFS[0], then: THENS[0] }],

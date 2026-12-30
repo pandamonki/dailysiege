@@ -173,17 +173,17 @@ function viewPrevWar(on) {
     restoreMap(m); }
 }
 function currentMap() {
-  return { N, castle: CASTLE, rivals: RIVALS, rwalls: RWALLS, rarmy: RARMY, v2: ZONE_V2 };
+  return { N, castle: CASTLE, rivals: RIVALS, rwalls: RWALLS, rarmy: RARMY, v2: ZONE_V2, mapId: typeof CURRENT_MAP_ID !== "undefined" ? CURRENT_MAP_ID : "classic" };
 }
 function restoreMap(m) {
   RIVALS = m.rivals; RWALLS = m.rwalls; RARMY = m.rarmy;
-  applyLayout(m.N, m.castle, RIVALS.map(r => r.pos), m.v2, { planning: false });
+  applyLayout(m.N, m.castle, RIVALS.map(r => r.pos), m.v2, { planning: false, mapId: m.mapId || "classic" });
 }
 function layoutFor(dayKey, battle = LIVE.battles[dayKey]) { // the map as it stood for that battle, from its saved castles
   const s = battle?.inputs; if (!s) return;
   const mine = s.plans.find(p => p.pid === LIVE.uid) || s.plans[0];
   RWALLS = []; RARMY = []; RIVALS = s.plans.filter(p => p !== mine).map(p => ({ id: p.pid, name: nameOf(p.pid), pos: p.castle, color: p.color, banner: p.banner, cls: p.cls, trust: "Unknown" }));
-  applyLayout(s.N, mine.castle, RIVALS.map(r => r.pos), mapV2For(battle.week || dayKey), { planning: false });
+  applyLayout(s.N, mine.castle, RIVALS.map(r => r.pos), mapV2For(battle.week || dayKey), { planning: false, mapId: s.mapId || "classic" });
 }
 function watchPrevBattle(dayKey, how) { viewPrevWar(true); const lb = document.getElementById("lobby"); if (lb) lb.hidden = true; return watchLiveBattle(dayKey, how); }
 function endPrevView() { if (!WAR_VIEW) return; viewPrevWar(false); const lb = document.getElementById("lobby"); if (lb) lb.hidden = false; liveChanged(); } // catch up on anything that changed while it played

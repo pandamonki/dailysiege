@@ -37,14 +37,19 @@ function incomeFor(uid, week, dayKey) {
   const b = LIVE.battles[dayKey], plans = b?.inputs?.plans;
   const ids = plans ? plans.map(p => p.pid) : rosterFor(week).map(p => p.uid);
   const plan = plans ? plans.find(p => p.pid === uid) : LIVE.players[uid] && latestPlan(LIVE.players[uid], dayKey, true);
-  const base = baseIncome(b ? b.day : weekdayOf(dayKey)), castle = CASTLE_INCOME[(plan?.castleTier || 1) - 1];
+  const econ = typeof wModeEconomy === "function" ? wModeEconomy(LIVE, week, uid) : { baseMul: 1 };
+  const rawBase = baseIncome(b ? b.day : weekdayOf(dayKey));
+  const base = econ.baseMul === 1 ? rawBase : Math.round(rawBase * econ.baseMul);
+  const castle = CASTLE_INCOME[(plan?.castleTier || 1) - 1];
   const spoils = b?.gold?.[uid] || 0, catchUp = b ? catchUpFor(uid, standings(week, dayKey), ids) : 0;
   const hires = Object.values(b?.mercs || {}).reduce((g, h) => g + (h.pid === uid ? h.gold : 0), 0);
   const settlement = spoils + catchUp - hires;
   return { base, castle, spoils, catchUp, hires, settlement, total: base + castle + settlement };
 }
 function freshLiveState(ck) {
-  return { war: LIVE.config.war || 1, week: ck.week, day: ck.planDay, gold: startGold(ck.dayNo), cls: "warrior", ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {},
+  const econ = typeof wModeEconomy === "function" && LIVE.uid ? wModeEconomy(LIVE, ck.week, LIVE.uid) : { startMul: 1 };
+  const g0 = econ.startMul === 1 ? startGold(ck.dayNo) : Math.round(startGold(ck.dayNo) * econ.startMul);
+  return { war: LIVE.config.war || 1, week: ck.week, day: ck.planDay, gold: g0, cls: "warrior", ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {},
     triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] }, owned: [], slots: SLOT_START, traps: [], place: defaultPlace([]),
     stance: "skirmish", prio: PRIORITIES.slice(), rules: [], diplo: {}, locked: false, phase: "muster",
     gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, unitUp: {}, lvl: 1, xp: 0,

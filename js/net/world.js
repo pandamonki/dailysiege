@@ -224,16 +224,41 @@ function wProfileTaunts(banner) {
 }
 // opts (phones only): uid = whose device this is; nameOf, colours = how this device shows names and colours;
 // test = { mine } builds a practice fight from my unsaved orders against what is publicly known of my rivals.
+const wModeId = W => (typeof normModeId === "function" ? normModeId(W && W.config && W.config.modeId) : "classic");
+const wMapId = W => (typeof validMapForMode === "function" ? validMapForMode(W && W.config && W.config.mapId, wModeId(W)) : "classic");
+function wSeatRoster(W, week, dayKey) {
+  const base = wRoster(W, week), mId = wModeId(W);
+  if (typeof rankOrderedRoster !== "function" || !modeDef(mId).rankedSeats) return base;
+  const dayNo = wWeekdayOf(dayKey, W.config);
+  if (dayNo <= 1) return base;
+  const prevKey = addDays(dayKey, -1);
+  return rankOrderedRoster(base, dayNo, wStandings(W, week, prevKey), wStandingsStats(W, week, prevKey), week, mId);
+}
+function wModeTeams(W, week) {
+  const mId = wModeId(W);
+  if (typeof modeTeams !== "function") return null;
+  return modeTeams(wRoster(W, week).map(p => p.uid), mId);
+}
+function wModeEconomy(W, week, uid) {
+  const mId = wModeId(W);
+  if (typeof modeEconomyFor !== "function") return { startMul: 1, baseMul: 1, role: null, label: "" };
+  return modeEconomyFor(uid, wRoster(W, week).map(p => p.uid), mId);
+}
 function buildBattleInputs(W, dayKey, opts = {}) {
-  const week = wWeekOf(W, dayKey), roster = wRoster(W, week), L = seatLayout(roster.length, mapV2For(week)), dayNo = wWeekdayOf(dayKey, W.config), final = dayNo === 7;
+  const week = wWeekOf(W, dayKey), modeId = wModeId(W), mapId = wMapId(W), mDef = typeof modeDef === "function" ? modeDef(modeId) : {};
+  const roster = wSeatRoster(W, week, dayKey), L = seatLayout(roster.length, mapV2For(week), mapId), dayNo = wWeekdayOf(dayKey, W.config), final = dayNo === 7;
+  const fixedTeams = wModeTeams(W, week);
   const TC = opts.colours || wTeamColours(roster.map(p => [p.uid, p]), (uid, p) => p.state && p.state.banner);
   const nameOf = opts.nameOf || (uid => lordLabel(W.players[uid]) || "A lord");
   const prevKey = addDays(dayKey, -1);
   const rkm = rankMap(dayNo > 1 ? wStandings(W, week, prevKey) : {}, roster.map(q => q.uid), dayNo > 1 ? wStandingsStats(W, week, prevKey) : null, week);
   const raw = roster.map((p, i) => {
     let plan, sourceDay = dayKey;
-    const hs = wHeroState(W, p.uid, week, dayKey), lvl = hs.lvl, z = zoneFor(L.castles[i], L.N, L.castles, L.v2), sp = armySpots(L.castles[i], L.N);
-    const botDay = n => lordBotPlan({ uid: p.uid, cls: (p.state && p.state.cls) || "warrior", i, ids: roster.map(q => q.uid), L, zone: z, dayNo: n, lvl: wHeroState(W, p.uid, week, addDays(week, n - 1)).lvl, v2: balV3For(dayKey), sup: supplyV2For(dayKey), fair: fairV1For(dayKey), pick: pickV1For(dayKey), ranks: rkm, v3: heroV3For(dayKey), defV2: suddenV2For(dayKey), zv: zoneV1For(dayKey) });
+    const hs = wHeroState(W, p.uid, week, dayKey), lvl = hs.lvl, z = zoneFor(L.castles[i], L.N, L.castles, L.v2, mapId), sp = armySpots(L.castles[i], L.N, mapId);
+    const myTeam = fixedTeams ? fixedTeams.find(t => t.pids.includes(p.uid)) : null;
+    const allyIds = myTeam ? myTeam.pids.filter(id => id !== p.uid) : null;
+    const econ = mDef.richPoor ? wModeEconomy(W, week, p.uid) : null;
+    const botDay = n => lordBotPlan({ uid: p.uid, cls: (p.state && p.state.cls) || "warrior", i, ids: roster.map(q => q.uid), L, zone: z, dayNo: n, lvl: wHeroState(W, p.uid, week, addDays(week, n - 1)).lvl, v2: balV3For(dayKey), sup: supplyV2For(dayKey), fair: fairV1For(dayKey), pick: pickV1For(dayKey), ranks: rkm, v3: heroV3For(dayKey), defV2: suddenV2For(dayKey), zv: zoneV1For(dayKey), mapId, econ, allyIds });
     if (opts.test && p.uid === opts.uid) plan = opts.test.mine;
     else if (p.bot) plan = opts.test ? (dayNo > 1 ? botDay(dayNo - 1) : null) : botDay(dayNo); // bots have no saved orders: theirs are worked out. In a test only yesterday's are known
     else if (opts.test && opts.test.sharedPlans && opts.test.sharedPlans[p.uid]) plan = opts.test.sharedPlans[p.uid]; // ally's voluntarily shared rehearsal plan (betrayals/secret fields already stripped)
@@ -290,7 +315,7 @@ function buildBattleInputs(W, dayKey, opts = {}) {
   const endedPairs = diplomacy.filter(d => d.type === "left").flatMap(d => d.partners.map(id => [id, d.leaver].sort().join("|")));
   // Only public departures from yesterday's alliances belong in the replay.
   for (const p of plans) if (diplomacy.some(d => d.type === "split" && d.leaver === p.pid)) p.leftAlliance = true;
-  const { pairs, transfers } = resolveAlliances(plans, { persist: wActivePairs(W, dayKey), livePacts, endedPairs, backing: diplomacy, final: final && !finV2For(dayKey), prevDay: addDays(dayKey, -1), feuds: feuds0, blocMax: balV2For(dayKey) ? BLOC_MAX : 0, v2: AV2 });
+  const { pairs, transfers } = resolveAlliances(plans, { persist: wActivePairs(W, dayKey), livePacts, endedPairs, backing: diplomacy, final: final && !finV2For(dayKey), prevDay: addDays(dayKey, -1), feuds: feuds0, blocMax: balV2For(dayKey) ? BLOC_MAX : 0, v2: AV2, ...(fixedTeams ? { fixedTeams } : {}) });
   plans.feuds = feuds0;
   let mercs = {}; if (dayNo >= MERC_DAY) { const mer = resolveMercs(plans, { day: dayKey, dayNo, v2: mercV2For(dayKey), N: L.N, cool: id => mercCool(id, null, k => { const b = W.battles[addDays(dayKey, -k)]; return b && b.week === week ? b : null; }) }); plans.notes = (plans.notes || []).concat(mer.notes); mercs = mer.hires; }
   plans.mercs = mercs;
@@ -300,7 +325,7 @@ function buildBattleInputs(W, dayKey, opts = {}) {
   const pactAge = wPactAge(W, dayKey, week);
   const santaRapier = wSantaHasRapier(W, week, dayKey);
   const centerRapiers = wCenterRapiers(W, week, dayKey);
-  return { N: L.N, plans, pairs, transfers, final, mercs, feuds: plans.feuds, pactAge, week, dayNo, lords: roster.length, ranks: rkm, twist, offers, picks, santaRapier, centerRapiers };
+  return { N: L.N, mapId, modeId, fixedTeams: !!fixedTeams, climbBonus: !!mDef.climbBonus, plans, pairs, transfers, final, mercs, feuds: plans.feuds, pactAge, week, dayNo, lords: roster.length, ranks: rkm, twist, offers, picks, santaRapier, centerRapiers };
 }
 function wSantaHasRapier(W, week, dayKey) {
   let has = false;
@@ -383,10 +408,11 @@ function battleHighlights(res) {
 
 // Fight the day's battle and build the record that is saved for it. `at` is the time to stamp on it.
 function fightDay(W, dayKey, at, opts) {
-  const { N: size, plans, pairs, transfers, final, mercs, feuds, pactAge, week, dayNo, ranks, twist, offers, picks, santaRapier, centerRapiers } = buildBattleInputs(W, dayKey, opts);
+  const { N: size, mapId, modeId, fixedTeams, climbBonus, plans, pairs, transfers, final, mercs, feuds, pactAge, week, dayNo, ranks, twist, offers, picks, santaRapier, centerRapiers } = buildBattleInputs(W, dayKey, opts);
+  const modeFields = { ...(mapId && mapId !== "classic" ? { mapId } : {}), ...(modeId && modeId !== "classic" ? { modeId } : {}), ...(fixedTeams ? { fixedTeams: true } : {}), ...(climbBonus ? { climbBonus: true } : {}) };
   // ranks: the standings going into the day. They set the bounty on the top three, so the official fight and every replay must use the same ones.
-  const inputs = JSON.parse(JSON.stringify({ N: size, final: !!final, ultV2: ultV2For(dayKey), balV2: balV2For(dayKey), balV3: balV3For(dayKey), fairV1: fairV1For(dayKey), pickV1: pickV1For(dayKey), balV4: balV4For(dayKey), suddenV1: suddenV1For(dayKey), treesV1: treesV1For(dayKey), heroV3: heroV3For(dayKey), santa: santaFor(dayKey), santaRapier, ...(centerRapiers ? { centerRapiers } : {}), dayNo, ranks, ...(twist ? { twist } : {}), feuds: plans.feuds || [], ...(pactAge && Object.keys(pactAge).length ? { pactAge } : {}), plans: plans.map(p => Object.assign({}, p, { me: false })) })); // taken before the fight, which edits its plans as it goes
-  const res = runBattle(plans, daySeed(dayKey), { fast: true, collectMoments: true, N: size, finalDay: final, ultV2: ultV2For(dayKey), balV2: balV2For(dayKey), balV3: balV3For(dayKey), fairV1: fairV1For(dayKey), pickV1: pickV1For(dayKey), balV4: balV4For(dayKey), suddenV1: suddenV1For(dayKey), treesV1: treesV1For(dayKey), heroV3: heroV3For(dayKey), santa: santaFor(dayKey), santaRapier, centerRapiers, dayNo, ranks, twist, pactAge });
+  const inputs = JSON.parse(JSON.stringify({ N: size, ...modeFields, final: !!final, ultV2: ultV2For(dayKey), balV2: balV2For(dayKey), balV3: balV3For(dayKey), fairV1: fairV1For(dayKey), pickV1: pickV1For(dayKey), balV4: balV4For(dayKey), suddenV1: suddenV1For(dayKey), treesV1: treesV1For(dayKey), heroV3: heroV3For(dayKey), santa: santaFor(dayKey), santaRapier, ...(centerRapiers ? { centerRapiers } : {}), dayNo, ranks, ...(twist ? { twist } : {}), feuds: plans.feuds || [], ...(pactAge && Object.keys(pactAge).length ? { pactAge } : {}), plans: plans.map(p => Object.assign({}, p, { me: false })) })); // taken before the fight, which edits its plans as it goes
+  const res = runBattle(plans, daySeed(dayKey), { fast: true, collectMoments: true, N: size, ...modeFields, finalDay: final, ultV2: ultV2For(dayKey), balV2: balV2For(dayKey), balV3: balV3For(dayKey), fairV1: fairV1For(dayKey), pickV1: pickV1For(dayKey), balV4: balV4For(dayKey), suddenV1: suddenV1For(dayKey), treesV1: treesV1For(dayKey), heroV3: heroV3For(dayKey), santa: santaFor(dayKey), santaRapier, centerRapiers, dayNo, ranks, twist, pactAge });
   const units = {}; res.tel.ents.filter(e => e.kind === "unit" && e.ref).forEach(e => { (units[e.pid] = units[e.pid] || {})[e.ref] = e.survived ? 1 : 0; });
   const doc = { week, day: dayNo, at, duration: replayTotalDur(res), ultTimes: res.ultTimes, ...battleHighlights(res),
     results: res.results.map(({ name, color, cls, ...r }) => ({ ...r, fellAt: r.fellAt ?? null })), units, pairs: pairs.map(p => p.join("|")), pairsEnd: res.pairsEnd, transfers,

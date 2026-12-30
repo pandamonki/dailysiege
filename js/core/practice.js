@@ -33,18 +33,41 @@ function practiceBoard(through = DAY - 1) {
   }
   return pts;
 }
+function practiceModeId() {
+  return typeof normModeId === "function" ? normModeId(S && S.pMode) : "classic";
+}
+function practiceMapId() {
+  return typeof validMapForMode === "function" ? validMapForMode(S && S.pMap, practiceModeId()) : "classic";
+}
+function practiceSeatRoster() {
+  const base = [{ id: "you", uid: "you" }, ...BOTS.map(b => ({ ...b, uid: b.id }))];
+  const mId = practiceModeId();
+  if (typeof rankOrderedRoster === "function" && modeDef(mId).rankedSeats && DAY > 1) {
+    return rankOrderedRoster(base, DAY, practiceBoard(), null, "practice", mId);
+  }
+  return base;
+}
 function setupPractice() {
   LASTP = practiceReport(S && S.pHist && S.pHist["day" + DAY]);
   BOUNTY_CACHE.k = null;
-  const L = seatLayout(8, true); // practice always uses the bigger fields
-  BOTS.forEach((b, i) => { b.pos = L.castles[i + 1]; b.banner = BOT_BANNERS[i % BOT_BANNERS.length]; });
+  const modeId = practiceModeId(), mapId = practiceMapId(), mDef = typeof modeDef === "function" ? modeDef(modeId) : {};
+  const ordered = practiceSeatRoster();
+  const L = seatLayout(ordered.length, true, mapId); // practice always uses the bigger fields
+  const meIdx = Math.max(0, ordered.findIndex(p => p.id === "you"));
+  const posById = Object.fromEntries(ordered.map((p, i) => [p.id, L.castles[i]]));
+  BOTS.forEach((b, i) => { b.pos = posById[b.id] || L.castles[i + 1]; b.banner = BOT_BANNERS[i % BOT_BANNERS.length]; });
   RIVALS = BOTS; RARMY = []; RWALLS = [];
-  const ids = ["you", ...BOTS.map(b => b.id)], lvl = Math.min(heroMaxLvl(heroV3Now(), true), pracLvl(DAY));
+  const ids = ordered.map(p => p.id), lvl = Math.min(heroMaxLvl(heroV3Now(), true), pracLvl(DAY));
   const board0 = rankMap(practiceBoard(), ids);
+  const fixedTeams = typeof modeTeams === "function" ? modeTeams(["you", ...BOTS.map(b => b.id)], modeId) : null;
   const seen = endOfDayBuilds(S?.pHist?.["day" + (DAY - 1)]);
-  RIVALS.forEach((rv, i) => {
-    const zone = zoneFor(rv.pos, L.N, L.castles, true);
-    const pl = lordBotPlan({ uid: rv.id, cls: rv.cls, i: i + 1, ids, L, zone, dayNo: DAY, lvl, v2: true, v3: heroV3Now(), fair: true, pick: pickV1Now(), ranks: board0, sup: true, defV2: true, zv: zoneV1Now() });
+  RIVALS.forEach((rv) => {
+    const seatI = Math.max(0, ids.indexOf(rv.id));
+    const zone = zoneFor(rv.pos, L.N, L.castles, true, mapId);
+    const myTeam = fixedTeams ? fixedTeams.find(t => t.pids.includes(rv.id)) : null;
+    const allyIds = myTeam ? myTeam.pids.filter(id => id !== rv.id) : null;
+    const econ = mDef.richPoor && typeof modeEconomyFor === "function" ? modeEconomyFor(rv.id, ["you", ...BOTS.map(b => b.id)], modeId) : null;
+    const pl = lordBotPlan({ uid: rv.id, cls: rv.cls, i: seatI, ids, L, zone, dayNo: DAY, lvl, v2: true, v3: heroV3Now(), fair: true, pick: pickV1Now(), ranks: board0, sup: true, defV2: true, zv: zoneV1Now(), mapId, econ, allyIds });
     applyPracticeBotHistory(pl, rv.id);
     rv.ctier = pl.castleTier || 1;
     rv._plan = pl;
@@ -55,5 +78,5 @@ function setupPractice() {
       else if (pc.kind === "wall") RWALLS.push({ rid: rv.id, r: pc.r, c: pc.c, dir: pc.dir || "h" });
     });
   });
-  applyLayout(L.N, L.castles[0], RIVALS.map(r => r.pos), true);
+  applyLayout(L.N, L.castles[meIdx], RIVALS.map(r => r.pos), true, { mapId });
 }

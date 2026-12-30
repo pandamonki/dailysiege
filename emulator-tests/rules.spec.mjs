@@ -312,6 +312,31 @@ test("only the host can choose auto-advance and only while registration is open"
   await setClock({ startDate: "2026-11-12", lobbyEnds: null });
   await assertFails(updateDoc(game, { autoStart: false }));
 });
+test("only the host can choose war mode and map, with valid allowlists, only while registration is open", async () => {
+  const game = doc(db(HOST), "games", G);
+  // War already started: changing away from default fails, saving default succeeds
+  await assertFails(updateDoc(game, { modeId: "ranked_climb" }));
+  await assertFails(updateDoc(game, { mapId: "figure8" }));
+  await assertSucceeds(updateDoc(game, { modeId: "classic", mapId: "classic" }));
+  // Reopen registration
+  await setClock({ lobbyEnds: now() + hour });
+  // Non-host rejected
+  await assertFails(updateDoc(doc(db(A), "games", G), { modeId: "ranked_climb", mapId: "ladder" }));
+  // Invalid values / wrong types rejected (negative cases)
+  await assertFails(updateDoc(game, { modeId: "invalid_mode" }));
+  await assertFails(updateDoc(game, { mapId: "invalid_map" }));
+  await assertFails(updateDoc(game, { modeId: 123 }));
+  await assertFails(updateDoc(game, { mapId: null }));
+  // Valid host selections succeed while registration is open
+  await assertSucceeds(updateDoc(game, { modeId: "ranked_climb", mapId: "figure8" }));
+  // Once registration closes, modeId and mapId lock
+  await assertSucceeds(updateDoc(game, { lobbyEnds: now() - 1 }));
+  await assertFails(updateDoc(game, { modeId: "classic" }));
+  await assertFails(updateDoc(game, { mapId: "classic" }));
+  await setClock({ startDate: "2026-11-12", lobbyEnds: null });
+  await assertFails(updateDoc(game, { modeId: "twosides" }));
+  await assertFails(updateDoc(game, { mapId: "twosides" }));
+});
 test("nobody, not even the host, can move the lock or the day being planned", async () => {
   await assertFails(updateDoc(doc(db(HOST), "games", G), { battleStream: stream(now(), now() + hour) }));
   await assertFails(updateDoc(doc(db(HOST), "games", G), { nextLockAt: Timestamp.fromMillis(now() + 99 * hour) }));

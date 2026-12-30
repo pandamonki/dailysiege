@@ -2,15 +2,17 @@
 
 // ----- entering and refreshing the friends game -----
 function refreshLiveWorld() {
-  const ck = liveClock(), roster = rosterFor(ck.week), me = roster.findIndex(p => p.uid === LIVE.uid);
+  const ck = liveClock(), mapId = typeof wMapId === "function" ? wMapId(LIVE) : "classic";
+  const roster = typeof wSeatRoster === "function" ? wSeatRoster(LIVE, ck.week, ck.planDay) : rosterFor(ck.week);
+  const me = roster.findIndex(p => p.uid === LIVE.uid);
   DAY = ck.dayNo;
-  const L = seatLayout(roster.length, mapV2For(ck.week));
+  const L = seatLayout(roster.length, mapV2For(ck.week), mapId);
   const TC = teamColours(); MY_COLOR = TC[LIVE.uid] || SEAT_COLORS[me]; MY_NAME = (LIVE.names[LIVE.uid] && LIVE.names[LIVE.uid].name) || "You";
   const prev = ck.dayNo > 1 ? addDays(ck.planDay, -1) : null, pts = standings(ck.week);
   RIVALS = roster.map((p, i) => ({ p, i })).filter(x => x.i !== me).map(({ p, i }) => {
     const source = prev ? wPlanSource(LIVE, p, prev, true) : null;
     let seen = source ? endOfDayBuild(source.plan, LIVE.battles[source.day]) : null;
-    const pos = L.castles[i], z = zoneFor(pos, L.N, L.castles, L.v2);
+    const pos = L.castles[i], z = zoneFor(pos, L.N, L.castles, L.v2, mapId);
     if (seen && Array.isArray(seen.pieces) && seen.pieces.length && typeof remapPiecesToCastle === "function") {
       const oc = seen.castle || null, oN = seen.mapN || null;
       if (oc && (oc[0] !== pos[0] || oc[1] !== pos[1] || (oN && oN !== L.N))) {
@@ -22,7 +24,7 @@ function refreshLiveWorld() {
   });
   RARMY = []; RWALLS = [];
   RIVALS.forEach(rv => {
-    const z = zoneFor(rv.pos, L.N, L.castles, L.v2);
+    const z = zoneFor(rv.pos, L.N, L.castles, L.v2, mapId);
     if (rv.seen && (rv.seen.pieces || []).length) {
       rv.seen.pieces.forEach(pc => {
         if (pc.kind === "wall") { if (wallTiles(pc.r, pc.c, pc.dir).every(([a, b]) => z.has(`${a},${b}`))) RWALLS.push({ rid: rv.id, r: pc.r, c: pc.c, dir: pc.dir }); return; }
@@ -34,12 +36,12 @@ function refreshLiveWorld() {
         RARMY.push({ rid: rv.id, r: pc.r, c: pc.c, champ: pc.kind === "champ", key: pc.kind === "champ" ? "c-" + rv.seen.cls : pc.type, lvl: pc.lvl, hp: 1 });
       });
     } else if (rv.cls && CLASSES[rv.cls]) {
-      const sp = armySpots(rv.pos, L.N).champ;
+      const sp = armySpots(rv.pos, L.N, mapId).champ;
       if (z.has(`${sp[0]},${sp[1]}`)) RARMY.push({ rid: rv.id, r: sp[0], c: sp[1], champ: true, key: "c-" + rv.cls, lvl: rv.lvl, hp: 1 });
     }
   });
   ensureDip();
-  applyLayout(L.N, L.castles[me], RIVALS.map(r => r.pos), L.v2);
+  applyLayout(L.N, L.castles[me], RIVALS.map(r => r.pos), L.v2, { mapId });
 }
 function payDays(ck) { // base pay once per day; spoils, catch-up, gold transfers and unit health once per battle, even if the result arrives late
   if (!S.paid) { S.paid = {}; for (let d = ck.week; d < S.day; d = addDays(d, 1)) { const b = LIVE.battles[d]; S.paid[d] = b && b.at < PAGE_T0 ? 2 : 1; } }
@@ -399,7 +401,7 @@ function liveChanged() {
       const sv = LIVE.players[LIVE.uid] && LIVE.players[LIVE.uid].state;
       // A taunt saved on another device does not advance the army's savedAt.
       if (sv?.banner && sv.war === S.war && sv.week === S.week) syncProfileTaunts(S, sv.banner);
-      if (sv && sv.war === S.war && sv.week === S.week && sv.day === S.day && !saving && !saveTimer && !sealPending() && (sv.savedAt || 0) > (S.savedAt || 0)) {
+      if (sv && !sv.lobbyPrep && sv.war === S.war && sv.week === S.week && sv.day === S.day && !saving && !saveTimer && !sealPending() && (sv.savedAt || 0) > (S.savedAt || 0)) {
         S = JSON.parse(JSON.stringify(sv)); LIVE_S = S;
       } else if (sv && sv.war === S.war && sv.week === S.week && (sv.mapRev || 0) > (S.mapRev || 0)) {
         // The private document and the new roster can arrive in either order.
@@ -411,7 +413,7 @@ function liveChanged() {
         const rolled = rollover();
         if (!rolled && S.day === liveClock().planDay && payDays(liveClock())) queueSave(true);
         if (S.day === liveClock().planDay) { const hs2 = heroState(LIVE.uid, liveClock().week, liveClock().planDay); if (S.lvl !== hs2.lvl || S.xp !== hs2.xp) { S.lvl = hs2.lvl; S.xp = hs2.xp; queueSave(true); } }
-        refreshLiveWorld(); sanitizePlace(); ensureDaySnap(rolled || S.day !== before); if (S.day !== before) queueSave(true);
+        refreshLiveWorld(); sanitizePlace(); ensureDaySnap(rolled || S.day !== before); if (rolled || S.day !== before) queueSave(true);
       } }
     const newest = unseenBattle();
     if (newest && mode === "plan" && (!sheet || AUTO_POPS.includes(sheet.type)) && LIVE.stateLoaded) { yieldToReport(); openCurtainFor(newest); return; }
