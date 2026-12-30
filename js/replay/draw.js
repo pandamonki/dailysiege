@@ -746,28 +746,50 @@ function drawShotFx(e, age) {
       ctx.fillStyle = "#d7dde2"; ctx.beginPath(); ctx.moveTo(u * .07, 0); ctx.lineTo(-u * .02, -u * .045); ctx.lineTo(-u * .02, u * .045); ctx.fill();
       ctx.strokeStyle = col; ctx.lineWidth = u * .025; ctx.beginPath(); ctx.moveTo(-len, 0); ctx.lineTo(-len - u * .05, -u * .05); ctx.moveTo(-len, 0); ctx.lineTo(-len - u * .05, u * .05); ctx.stroke();
     } else if (q < 1) { const ang = Math.atan2(dy, dx) + .5; ctx.globalAlpha = 1 - q; ctx.translate(x2, y2); ctx.rotate(ang); ctx.strokeStyle = "#c9a46a"; ctx.lineWidth = u * .035; ctx.beginPath(); ctx.moveTo(-u * .16, 0); ctx.lineTo(0, 0); ctx.stroke(); ctx.rotate(-ang); for (let i = 0; i < 3; i++) spark(Math.cos(i * 2.1) * u * .12 * q, -q * u * .12 + Math.sin(i * 2.1) * u * .05, u * .04, "#e8dcc0", 1 - q); }
-  } else if (sk === "pierce") { // Piercing Shot: luminous high-velocity golden-white lance with wind-cone trail and pierce sparks
+  } else if (sk === "pierce") { // Piercing Shot: luminous high-velocity golden-white lance with bow-release flash, sonic wind rings, forward-swept wind cone, and pierce sparks
     const ang = Math.atan2(dy, dx), fade = p < 1 ? 1 : 1 - q;
-    const headP = Math.min(1, p * 1.15), tailP = Math.max(0, headP - .65);
+    const headP = Math.min(1, p * 1.35), tailP = p < 1 ? Math.max(0, headP - .78) : Math.min(.45, q * .45);
     const hx = x1 + dx * headP, hy = y1 + dy * headP, tx0 = x1 + dx * tailP, ty0 = y1 + dy * tailP;
     ctx.globalCompositeOperation = "lighter";
-    ctx.lineCap = "round";
-    ctx.strokeStyle = hexA("#ffd97a", .42 * fade); ctx.lineWidth = u * .24 * fade;
-    ctx.beginPath(); ctx.moveTo(tx0, ty0); ctx.lineTo(hx, hy); ctx.stroke();
-    ctx.strokeStyle = hexA("#fff8dc", .95 * fade); ctx.lineWidth = u * .09 * fade;
-    ctx.beginPath(); ctx.moveTo(tx0, ty0); ctx.lineTo(hx, hy); ctx.stroke();
-    if (p < 1) {
-      ctx.save(); ctx.translate(hx, hy); ctx.rotate(ang);
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath(); ctx.moveTo(u * .22, 0); ctx.lineTo(-u * .08, -u * .12); ctx.lineTo(-u * .02, 0); ctx.lineTo(-u * .08, u * .12); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = hexA("#ffd97a", .85); ctx.lineWidth = u * .04;
-      ctx.beginPath(); ctx.moveTo(u * .1, -u * .16); ctx.lineTo(-u * .16, 0); ctx.lineTo(u * .1, u * .16); ctx.stroke();
+    if (age < .18) { // crisp bow-release flash at the Ranger
+      const mf = 1 - age / .18;
+      orbAt(x1, y1, u * (.22 + .18 * (1 - mf)), "#ffd97a", .75 * mf);
+      ctx.save(); ctx.translate(x1, y1); ctx.rotate(ang);
+      ctx.strokeStyle = hexA("#fff8dc", .85 * mf); ctx.lineWidth = u * .045 * mf;
+      ctx.beginPath(); ctx.ellipse(u * .06, 0, u * .06, u * (.14 + .22 * (1 - mf)), 0, 0, 7); ctx.stroke();
       ctx.restore();
     }
-    for (let i = 0; i < 6; i++) {
-      const sp = tailP + (headP - tailP) * ((i + .5) / 6);
-      const sx = x1 + dx * sp + (rr(i, 1) - .5) * u * .22, sy = y1 + dy * sp + (rr(i, 2) - .5) * u * .22;
-      spark(sx, sy, u * .065, i % 2 ? "#ffffff" : "#ffd97a", .85 * fade);
+    ctx.lineCap = "round";
+    ctx.strokeStyle = hexA("#ffb84a", .38 * fade); ctx.lineWidth = u * .28 * fade;
+    ctx.beginPath(); ctx.moveTo(tx0, ty0); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.strokeStyle = hexA("#ffe89a", .78 * fade); ctx.lineWidth = u * .14 * fade;
+    ctx.beginPath(); ctx.moveTo(tx0, ty0); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.strokeStyle = hexA("#ffffff", .98 * fade); ctx.lineWidth = u * .06 * fade;
+    ctx.beginPath(); ctx.moveTo(tx0, ty0); ctx.lineTo(hx, hy); ctx.stroke();
+    for (let i = 0; i < 3; i++) { // expanding sonic shockwave rings left along the pierced line
+      const cp = .26 + i * .28, hitAt = (cp / 1.35) * dur, rAge = age - hitAt;
+      if (rAge <= 0 || rAge >= .32) continue;
+      const rf = 1 - rAge / .32, rx = x1 + dx * cp, ry = y1 + dy * cp;
+      ctx.save(); ctx.translate(rx, ry); ctx.rotate(ang);
+      ctx.strokeStyle = hexA(i === 1 ? "#ffffff" : "#ffd97a", .8 * rf); ctx.lineWidth = u * .045 * rf;
+      ctx.beginPath(); ctx.ellipse(0, 0, u * (.05 + .04 * (1 - rf)), u * (.13 + .24 * (1 - rf)), 0, 0, 7); ctx.stroke();
+      ctx.restore();
+    }
+    if (headP < 1 || q < .35) { // forward-pointing lance tip and swept-back Mach wind cone
+      const tf = headP < 1 ? 1 : 1 - q / .35;
+      orbAt(hx, hy, u * .2 * tf, "#ffd97a", .85 * tf);
+      ctx.save(); ctx.translate(hx, hy); ctx.rotate(ang);
+      ctx.fillStyle = hexA("#ffffff", tf);
+      ctx.beginPath(); ctx.moveTo(u * .28, 0); ctx.lineTo(-u * .06, -u * .12); ctx.lineTo(0, 0); ctx.lineTo(-u * .06, u * .12); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = hexA("#ffd97a", .9 * tf); ctx.lineWidth = u * .042;
+      ctx.beginPath(); ctx.moveTo(-u * .14, -u * .19); ctx.lineTo(u * .22, 0); ctx.lineTo(-u * .14, u * .19); ctx.stroke();
+      ctx.restore();
+    }
+    const nx = -dy / L, ny = dx / L;
+    for (let i = 0; i < 8; i++) {
+      const sp = tailP + (headP - tailP) * ((i + .5) / 8), drift = (rr(i, 1) - .5) * u * (.2 + q * .35);
+      const sx = x1 + dx * sp + nx * drift, sy = y1 + dy * sp + ny * drift;
+      spark(sx, sy, u * (.07 * fade + .02), i % 2 ? "#ffffff" : "#ffd97a", .9 * fade);
     }
   } else if (sk === "volley") { // Arrow Volley: fan of 6 high-arc arrows launched from archer into target circle
     for (let i = 0; i < 6; i++) {
