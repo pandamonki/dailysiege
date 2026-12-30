@@ -3,6 +3,12 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
+  { id: "1.55", size: "large", title: "Map Selection & New War Modes", sub: "Six battlefield maps, Ranked Climb with escalating upward-kill points, Teams, Two Sides, and Rich vs Poor.", items: [
+    ["Six Battlefield Maps", "Choose from Classic Ring, Timberwall, Three Trails (dense honeycomb forest with 3-way glade forks), Linear Ladder, Two Sides (H-road flank war), and Figure-8 (mountain plateau and valley with two claimable Hills)."],
+    ["Ranked Climb Mode", "Castles move after each battle based on standings rank while keeping your formation and defences. Razing higher-ranked castles earns escalating Climb points (+2, +4, +6) exclusively in Ranked Climb."],
+    ["Teams, Two Sides & Rich vs Poor", "Play locked Teams of 2 or 3, West vs East Two Sides, or asymmetric Rich vs Poor where a wealthy minority with boosted gold faces a larger rebellion."],
+    ["Practice & Host Setup", "Try any mode and map immediately in Practice, or lock in your war's mode and map in Host War Setup during registration."],
+  ] },
   { id: "1.53", size: "large", title: "Dragons, Muster Hall Ready System & Visual Upgrades", sub: "Tier 3 flying Dragons, restored Muster Hall with Ready & Sit-Out, always-open deployment waves, and sharper battle visuals.", items: [
     ["Tier 3 Flying Dragon", "Recruit the new 1200g Dragon at Citadel tier: heavy armour, splashing magic flame breath to counter Knights, flies over walls and traps, and takes 2 unit slots."],
     ["Muster Hall & Ready System", "The Muster Hall now shows all seats and players directly with Host Settings and Start buttons. Players can Ready Up or Sit Out individual wars while keeping all cross-war scores, and browse full hero skill trees during hero selection."],

@@ -493,6 +493,17 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.55 · Custom Maps & War Modes", date: "2026-12-30", size: "large",
+    sections: [["Battlefield Maps", [
+      "Added host Map Selection in War Setup (locked when registration closes) and a Mode & Map picker in Practice.",
+      "Added five new maps scaling from 2 to 12 players: Timberwall (dense forest walls between neighbours), Three Trails (dense cluttered honeycomb forest with three grass pathways per base, 3-way glade forks, and no Hill), Linear Ladder (vertical canyon ladder with no Hill), Two Sides (allied flank roads in an H-shape with rounded woodland borders), and Figure-8 (Golden Hour Alpine Peak mountain plateau and lower pine valley joined by stone stairs, with strict cliff/stair bounds and two independently claimable Hills).",
+    ]], ["Ranked Climb Mode", [
+      "Added Ranked Climb mode with its own map pool (Linear Ladder, Figure-8, Classic Ring, Timberwall, and Three Trails).",
+      "Castles reorder daily by standings rank with automatic army, wall, and trap remapping.",
+      "Added escalating Climb bonus points (+2 for the 1st higher-ranked castle razed, +4 for the 2nd, +6 for the 3rd in the same battle), active exclusively in Ranked Climb.",
+    ]], ["Team & Asymmetric Modes", [
+      "Added locked-alliance modes (no betrayal, teams stay intact on Day 7, with a Team Roster view in the Council): Teams of 2, Teams of 3, Two Sides (West vs East), and Rich vs Poor (~1/3 Rich lords with 2× starting gold and 1.8× daily income vs ~2/3 Poor lords with 0.65× starting gold and 0.7× daily income).",
+    ]]] },
   { v: "v1.54 · Paladin & Necromancer Heroes", date: "2026-12-29", size: "large",
     sections: [["Paladin", [
       "Added the Paladin frontline holy champion with three skill trees: Lightbringer (Aura of Fanaticism, Consecration, Sanctuary Aura, Redemption, Eruption of Holy Fire), Hammerdin (Blessed Hammer, Hammer Toss, Vigor, Spiral Barrage, Zeal, Judgment from Above), and Aegis (Holy Shield, Blessing of Protection, Retribution Aura, Divine Intervention, Martyr's Vow, Divine Sanctuary), plus Holy Light base skill.",

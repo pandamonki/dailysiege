@@ -200,3 +200,99 @@ test("Three Trails honeycomb has dense forest cover and 3 pathways per base for 
     assert.ok(forestRatio >= 0.30, `organic3 n=${n}: dense forest ratio should be >= 30% (got ${(forestRatio * 100).toFixed(1)}%)`);
   }
 });
+
+test("negative & regression cases: invalid IDs fallback safely, incompatible maps coerced, no-hill maps award no hill points, and fixed teams hold on Day 7", () => {
+  const sim = loadSim({ strict: true });
+  const normMapId = sim.get("normMapId");
+  const normModeId = sim.get("normModeId");
+  const validMapForMode = sim.get("validMapForMode");
+  const seatLayout = sim.get("seatLayout");
+  const treeGeom = sim.get("treeGeom");
+  const armySpots = sim.get("armySpots");
+  const SEAT_COLORS = sim.get("SEAT_COLORS");
+  const PRIORITIES = sim.get("PRIORITIES");
+  const emptyTree = sim.get("emptyTree");
+  const resolveAlliances = sim.get("resolveAlliances");
+  const runBattle = sim.get("runBattle");
+
+  // 1. Invalid / null / unknown IDs fallback safely to classic
+  assert.equal(normMapId("nonexistent"), "classic");
+  assert.equal(normMapId(null), "classic");
+  assert.equal(normModeId("bogus"), "classic");
+  assert.equal(normModeId(undefined), "classic");
+
+  // 2. Incompatible map for mode is coerced to that mode's default map
+  assert.equal(validMapForMode("ladder", "classic"), "classic");
+  assert.equal(validMapForMode("figure8", "classic"), "classic");
+  assert.equal(validMapForMode("figure8", "twosides"), "twosides");
+  assert.equal(validMapForMode("twosides", "ranked_climb"), "ladder");
+
+  // 3. No-hill maps (organic3, ladder) have 0 hills; Figure-8 has 2 independent hills
+  for (const noHillMap of ["organic3", "ladder"]) {
+    const L = seatLayout(6, true, noHillMap);
+    const TG = treeGeom(6, L.N, L.castles, noHillMap);
+    assert.equal(TG.hills.length, 0, `${noHillMap} must have 0 hills`);
+  }
+  const L8 = seatLayout(8, true, "figure8");
+  const TG8 = treeGeom(8, L8.N, L8.castles, "figure8");
+  assert.equal(TG8.hills.length, 2, "figure8 must have 2 claimable hills");
+
+  // 4. Negative Climb bonus test: Rank 1 razing lower-ranked castles gets 0 climb bonus even when climbBonus is true
+  const L4 = seatLayout(4, true, "ladder");
+  const ids = ["p1", "p2", "p3", "p4"];
+  const makeRank1Strong = () => ids.map((uid, i) => {
+    const sp = armySpots(L4.castles[i], L4.N, "ladder");
+    const strong = uid === "p1";
+    return {
+      pid: uid, name: uid, color: SEAT_COLORS[i], cls: "warrior", castle: L4.castles[i],
+      level: strong ? 15 : 1, castleTier: 1,
+      ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: emptyTree(),
+      items: strong ? ["daedalus", "rapier"] : [],
+      gear: { weapon: strong ? 3 : 0, armour: 0, charm: 0 }, defences: {}, unitUp: {},
+      pieces: strong
+        ? [{ kind: "champ", r: sp.champ[0], c: sp.champ[1] }, { kind: "unit", type: "ram", lvl: 1, hp: 1, r: sp.units[0][0], c: sp.units[0][1] }]
+        : [{ kind: "champ", r: sp.champ[0], c: sp.champ[1] }],
+      targets: strong ? ["p2", "p3", "p4"] : ["p1"],
+      tmode: "list", heading: "near", stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
+      pacts: [], offers: {}, replies: {}, terms: {}, bids: {}, bets: {},
+      itemV5: true, trapV2: true, sdV2: true, wallV2: true, engV2: true, ordV2: true, skV2: true,
+      shellV2: true, itemV6: true, auraV2: true, allyV2: true, placeV2: true, waveV2: true,
+      waveV3: true, waveV4: true, balV5: true, finV2: true, lvlV2: true, zoneV1: true, timeV1: true, tuneV1: true,
+    };
+  });
+  const resR1 = runBattle(makeRank1Strong(), 888, {
+    N: L4.N, mapId: "ladder", treesV1: true, suddenV1: true, balV2: true, balV3: true,
+    fairV1: true, pickV1: true, balV4: true, heroV3: true, dayNo: 2,
+    ranks: { p1: 1, p2: 2, p3: 3, p4: 4 }, climbBonus: true, fast: true,
+  });
+  const r1 = resR1.results.find(r => r.pid === "p1");
+  assert.ok(r1.castles >= 1, "Rank 1 should raze lower-ranked castles");
+  assert.equal(r1.pts.climb || 0, 0, "Rank 1 razing lower-ranked castles must earn 0 climb bonus");
+  assert.equal(resR1.results.some(r => r.hill), false, "Ladder (no-hill map) must never award hill points");
+
+  // 5. Fixed teams ignore betrayal attempts and do not break on Day 7
+  const teamPlans = ids.map((uid, i) => {
+    const sp = armySpots(L4.castles[i], L4.N, "classic");
+    return {
+      pid: uid, name: uid, color: SEAT_COLORS[i], cls: "warrior", castle: L4.castles[i],
+      level: 5, castleTier: 1, ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: emptyTree(),
+      items: [], gear: {}, defences: {}, unitUp: {},
+      pieces: [{ kind: "champ", r: sp.champ[0], c: sp.champ[1] }],
+      targets: i < 2 ? ["p3", "p4"] : ["p1", "p2"],
+      tmode: "list", heading: "near", stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
+      pacts: [], offers: {}, replies: {}, terms: {}, bids: {}, bets: {},
+      pbetray: i === 0 ? { p2: "base" } : {},
+      itemV5: true, trapV2: true, sdV2: true, wallV2: true, engV2: true, ordV2: true, skV2: true,
+      shellV2: true, itemV6: true, auraV2: true, allyV2: true, placeV2: true, waveV2: true,
+      waveV3: true, waveV4: true, balV5: true, finV2: true, lvlV2: true, zoneV1: true, timeV1: true, tuneV1: true,
+    };
+  });
+  resolveAlliances(teamPlans, { fixedTeams: [{ id: "a", pids: ["p1", "p2"] }, { id: "b", pids: ["p3", "p4"] }], v2: true });
+  assert.deepEqual(Array.from(teamPlans[0].pacts), ["p2"], "fixed team ally linked");
+  assert.equal(Object.keys(teamPlans[0].betray || {}).length, 0, "betrayals ignored in fixed teams");
+  const day7Fixed = runBattle(teamPlans, 999, {
+    N: L4.N, mapId: "classic", fixedTeams: true, finalDay: true, treesV1: true, suddenV1: true,
+    balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, heroV3: true, dayNo: 7, fast: true,
+  });
+  assert.equal(day7Fixed.lastAlly || null, null, "fixed teams must NOT break on Day 7");
+});
