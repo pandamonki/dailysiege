@@ -1368,8 +1368,8 @@ test("hero skill values match descriptions 1-to-1 with no hidden talent multipli
     return { hasTalentX, gsDef, gsDescBefore, gsDescAfter };
   })()`);
   assert.equal(r.hasTalentX, false, "TALENT_X multiplier should be removed");
-  assert.equal(r.gsDef, 40, "Ground Slam R1 config default should be 40");
-  assert.match(r.gsDescBefore, /for 40 \+ attack/, "Ground Slam R1 description should match config value directly");
+  assert.equal(r.gsDef, 30, "Ground Slam R1 config default should be 30");
+  assert.match(r.gsDescBefore, /for 30 \+ attack/, "Ground Slam R1 description should match config value directly");
   assert.match(r.gsDescAfter, /for 50 \+ attack/, "Overriding Ground Slam R1 to 50 should show 50 directly in description");
 });
 
@@ -2780,4 +2780,45 @@ test("ritual and charm balance numbers, plus tier-and-price sorting for units an
   assert.equal(orderOk.recOk, true, "Recruit units must be sorted by castle tier then price");
   assert.deepEqual([...orderOk.firstThree], ["footman", "bowman", "healer"], "Tier 1 Footman and Bowman come before Tier 2 Cleric");
   assert.equal(orderOk.capOk, true, "Captain shop items must be sorted by tier then price");
+});
+
+test("hero base ability balance: Piercing Shot 10s, Teleport departure blast & orphan cast, Flicker Strike base damage", () => {
+  const r = sim.run(`(() => {
+    const L = seatLayout(8), m = Math.floor(L.N / 2);
+    const F = { trapV2: true, sdV2: true, wallV2: true, engV2: true, ordV2: true, skV2: true, waveV2: true, waveV3: true, waveV4: true, balV5: true, itemV5: true, itemV6: true, shellV2: true, survV1: true, siegeV1: true, lvlV2: true, zoneV1: true, tuneV1: true, timeV1: true, auraV2: true };
+    const mk = (pid, cls, c, units) => {
+      const tr = emptyTree(); tr.base = 1;
+      return { pid, me: pid === "a", name: pid, color: "#2f5fa8", cls, level: 1, castle: L.castles[pid === "a" ? 0 : 4],
+        ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: tr, picks: {}, triggers: {}, gear: {}, defences: {},
+        stance: "aggressive", noRetreat: true, prio: PRIORITIES.slice(), rules: [], items: [], pacts: [], hostile: [], betray: {}, ...F,
+        pieces: [{ kind: "champ", r: m, c }, ...(units || [])] };
+    };
+    const opts = { fast: true, duel: {}, N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 1 };
+    const resMage = runBattle([mk("a", "mage", m - 1), mk("b", "warrior", m + 1, [{ kind: "unit", type: "footman", lvl: 1, hp: 1, r: m - 1, c: m + 1 }, { kind: "unit", type: "footman", lvl: 1, hp: 1, r: m + 1, c: m + 1 }])], 77, opts);
+    const mageEnt = resMage.tel.ents.find(e => e.pid === "a" && e.kind === "champ");
+    const tpAb = (mageEnt && mageEnt.ab && mageEnt.ab.Teleport) || { casts: 0, dmg: 0 };
+    const resRogue = runBattle([mk("a", "rogue", m - 1), mk("b", "warrior", m + 1)], 77, opts);
+    const rogueEnt = resRogue.tel.ents.find(e => e.pid === "a" && e.kind === "champ");
+    const flAb = (rogueEnt && rogueEnt.ab && rogueEnt.ab["Flicker Strike"]) || { casts: 0, dmg: 0 };
+    return {
+      pierceCd: BASE_NODE.archer.cd,
+      pierceV: BASE_NODE.archer.v[0],
+      slamV: BASE_NODE.warrior.v[0],
+      waveV: BASE_NODE.shaman.v[0],
+      waveDesc: nodeDesc("shaman", 3, 0, 1, 5),
+      flickerV: BASE_NODE.rogue.v,
+      tpCasts: tpAb.casts,
+      tpDmg: tpAb.dmg,
+      flCasts: flAb.casts,
+      flDmg: flAb.dmg,
+    };
+  })()`);
+  assert.equal(r.pierceCd, 10, "Ranger Piercing Shot cooldown should be 10s");
+  assert.deepEqual([...r.pierceV], [40, 70, 100], "Piercing Shot base damage should be 40/70/100");
+  assert.deepEqual([...r.slamV], [30, 60, 90], "Ground Slam base damage should be 30/60/90");
+  assert.deepEqual([...r.waveV], [45, 70, 95], "Healing Wave base heal should be 45/70/95");
+  assert.match(r.waveDesc, /within 2 tiles.*within 2 tiles/, "Healing Wave tooltip should match 2-tile sim range");
+  assert.deepEqual([...r.flickerV[0]], [20, 35, 50], "Flicker Strike should have 20/35/50 flat base damage");
+  assert.ok(r.tpCasts >= 1 && r.tpDmg > 0, `Mage Teleport should cast and deal departure blast damage (casts=${r.tpCasts}, dmg=${r.tpDmg})`);
+  assert.ok(r.flCasts >= 1 && r.flDmg >= r.flCasts * 30, `Rogue Flicker Strike should deal boosted damage with flat base (casts=${r.flCasts}, dmg=${r.flDmg})`);
 });

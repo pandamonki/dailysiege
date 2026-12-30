@@ -1460,7 +1460,7 @@ test("Disrupt and Chain Lightning respect magic resistance while Piercing Shot u
       });
     };
     return [first("mage", { b3: [4, 1] }), first("shaman", { b1: [4, 1] }), first("archer", { base: 1 })];`);
-  assert.deepEqual(r, [[69, 1], [67, 1], [60, 1]]);
+  assert.deepEqual(r, [[69, 1], [67, 1], [51, 1]]);
 });
 
 test("targeted taunts keep one clean line per rival and cannot exceed the number of other seats", () => {
