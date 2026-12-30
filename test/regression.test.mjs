@@ -1919,7 +1919,7 @@ test("ultimate impact pass: Shadow Dance 65% hero cap, Dragon-Slayer 40% cap, Ra
   assert.equal(r.dragonCd, 100);
   assert.equal(r.bfuryBase, 25);
   assert.equal(r.bfuryAtkMul, 1.25);
-  assert.equal(r.rallyShield, .15);
+  assert.equal(r.rallyShield, .22);
   assert.ok(r.sdCasts >= 1 && r.sdPct <= .66, `Shadow Dance per-cast hero damage must stay <= 65% maxHP (got ${(r.sdPct * 100).toFixed(1)}%)`);
   assert.ok(r.avCasts >= 1 && r.avHeal > 0, `Avatar of War should heal via 20% active lifesteal (casts=${r.avCasts}, heal=${r.avHeal})`);
 });
@@ -1987,14 +1987,14 @@ test("army composition balance fixes: siege engines excluded from army upgrades/
     const tacTree = emptyTree(); tacTree.base = 1; tacTree.b3 = [4, 4, 2, 2, 1, 1];
     const resNoBan = runBattle([
       mk("a", "warrior", 3, tacTree, [{ kind: "champ", r: m, c: 9 }, { kind: "unit", type: "knight", hp: 1, r: m, c: 10 }]),
-      mk("b", "warrior", N - 4, empty, [{ kind: "champ", r: m, c: 12 }, { kind: "unit", type: "knight", hp: 1, r: m, c: 11 }]),
+      mk("b", "warrior", N - 4, empty, [{ kind: "champ", r: m, c: 12 }, { kind: "unit", type: "knight", hp: 1, r: m, c: 11 }], { items: ["heart"] }),
     ], 204, opts);
     const resWithBan = runBattle([
       mk("a", "warrior", 3, tacTree, [{ kind: "champ", r: m, c: 9 }, { kind: "unit", type: "knight", hp: 1, r: m, c: 10 }], { items: ["banner"] }),
-      mk("b", "warrior", N - 4, empty, [{ kind: "champ", r: m, c: 12 }, { kind: "unit", type: "knight", hp: 1, r: m, c: 11 }]),
+      mk("b", "warrior", N - 4, empty, [{ kind: "champ", r: m, c: 12 }, { kind: "unit", type: "knight", hp: 1, r: m, c: 11 }], { items: ["heart"] }),
     ], 204, opts);
-    const dmgNoBan = (resNoBan.tel.ents || []).find(e => e.pid === "a" && e.type === "knight").dealt;
-    const dmgWithBan = (resWithBan.tel.ents || []).find(e => e.pid === "a" && e.type === "knight").dealt;
+    const dpsNoBan = (resNoBan.tel.ents || []).find(e => e.pid === "a" && e.type === "knight").dealt / Math.max(1, resNoBan.duration);
+    const dpsWithBan = (resWithBan.tel.ents || []).find(e => e.pid === "a" && e.type === "knight").dealt / Math.max(1, resWithBan.duration);
 
     return {
       ramSameHp: ram0.maxhp === ram3.maxhp,
@@ -2004,7 +2004,7 @@ test("army composition balance fixes: siege engines excluded from army upgrades/
       clericRamHealed: clericRam ? clericRam.healed : -1,
       clericT1Healed: clericT1 ? clericT1.healed : 0,
       clericT0Healed: clericT0 ? clericT0.healed : 0,
-      dmgNoBan, dmgWithBan,
+      dpsNoBan, dpsWithBan,
     };
   })()`);
   assert.equal(r.ramSameHp && r.ramSameAtk, true, "Battering Ram must ignore Armoury weapon and armour upgrades");
@@ -2012,7 +2012,7 @@ test("army composition balance fixes: siege engines excluded from army upgrades/
   assert.equal(r.clericRamHealed, 0, `Cleric must not heal siege engines (healed ${r.clericRamHealed})`);
   assert.ok(r.clericT1Healed > r.clericT0Healed, `Cleric T1 should heal more than base Cleric (${r.clericT1Healed} vs ${r.clericT0Healed})`);
   assert.ok(r.clericT1Healed < r.clericT0Healed * 1.6, `Cleric T1 secondary heal should be 40%, not 100% (${r.clericT1Healed} vs ${r.clericT0Healed})`);
-  assert.ok(r.dmgWithBan > r.dmgNoBan, `Banner of Might must stack with Tactician Rallying Charge (${r.dmgWithBan} vs ${r.dmgNoBan})`);
+  assert.ok(r.dpsWithBan > r.dpsNoBan, `Banner of Might must stack with Tactician Rallying Charge (${r.dpsWithBan.toFixed(1)} vs ${r.dpsNoBan.toFixed(1)} DPS)`);
 });
 
 test("betrayal scoring requires knockout and caps at TREACHERY_CAP (4 pts) per battle", () => {
@@ -2930,6 +2930,34 @@ test("smarter bot buying: class-matched items, no duplicate block/crit, and Day 
   assert.equal(r.dupAuras, 0, "Captain aura item must not duplicate an aura item already owned by the hero");
   assert.equal(r.captains, 21, "Every Day 6 bot with eligible field units should promote a Captain");
   assert.ok(r.capItems >= 18, `Day 6 bots should equip Captain items (got ${r.capItems}/21)`);
+});
+
+test("underperformer buffs: Necromancer summon level scaling, Tactician Banner 13s, Shadow Smoke Bomb shield", () => {
+  const r = sim.run(`(() => {
+    const L = seatLayout(8), m = Math.floor(L.N / 2);
+    const F = { trapV2: true, sdV2: true, wallV2: true, engV2: true, ordV2: true, skV2: true, waveV2: true, waveV3: true, waveV4: true, balV5: true, itemV5: true, itemV6: true, shellV2: true, survV1: true, siegeV1: true, lvlV2: true, zoneV1: true, tuneV1: true, timeV1: true, auraV2: true };
+    const mk = (pid, cls, lvl, c, tree) => ({ pid, me: pid === "a", name: pid, color: "#2f5fa8", cls, level: lvl, castle: L.castles[pid === "a" ? 0 : 4],
+      ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree, picks: {}, triggers: {}, gear: {}, defences: {},
+      stance: "aggressive", noRetreat: true, prio: PRIORITIES.slice(), rules: [], items: ["heart"], pacts: [], hostile: [], betray: {}, ...F,
+      pieces: [{ kind: "champ", r: m, c }] });
+    const opts = { fast: false, duel: {}, N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 7 };
+    const tNec = emptyTree(); tNec.base = 1; tNec.b2 = [4, 4, 0, 2, 0, 1];
+    const rLow = runBattle([mk("a", "necromancer", 12, m - 1, tNec), mk("b", "warrior", 12, m + 1, { ...emptyTree(), base: 1 })], 88, opts);
+    const rHigh = runBattle([mk("a", "necromancer", 23, m - 1, tNec), mk("b", "warrior", 23, m + 1, { ...emptyTree(), base: 1 })], 88, opts);
+    const spLow = rLow.meta.find(e => e.key === "spirit");
+    const spHigh = rHigh.meta.find(e => e.key === "spirit");
+    return {
+      bannerCd: TREES.warrior[2].nodes[1].cd,
+      smokeCd: TREES.rogue[0].nodes[2].cd,
+      rallyShield: SKILL_FX.rallyShield,
+      spLowHp: spLow ? spLow.maxhp : 0,
+      spHighHp: spHigh ? spHigh.maxhp : 0,
+    };
+  })()`);
+  assert.equal(r.bannerCd, 13, "Tactician Command Banner cooldown should be 13s");
+  assert.equal(r.smokeCd, 13, "Shadow Smoke Bomb cooldown should be 13s");
+  assert.equal(r.rallyShield, .22, "Rallying Charge shield should be 22%");
+  assert.ok(r.spLowHp > 210 && r.spHighHp > r.spLowHp, `Haunting Legion spirits should scale with hero level (L12=${r.spLowHp}, L23=${r.spHighHp})`);
 });
 
 test("treeGeom is invariant to castle array order across classic and custom maps", () => {

@@ -44,7 +44,7 @@ const TREES = {
     ] },
     { id: "tactician", name: "Tactician", role: "Siege commander", nodes: [
       TN("Marching Cadence", "passive", "warrior_a3", "Your soldiers move +{0}% faster until their first attack or first hit taken.", [[10, 17.5, 25]]),
-      TN("Command Banner", "trigger", "warrior_a3", "Plants a banner for 10s, slamming nearby foes for 60 + attack x.6. Allies within 3.5 tiles of it deal +{0}% damage to the toughest enemy near the banner. Casts itself when an enemy is within 3 tiles.", [[15, 22.5, 31.25]], ["#e2a33c", "horn", "ring", 3.5], 16),
+      TN("Command Banner", "trigger", "warrior_a3", "Plants a banner for 10s, slamming nearby foes for 80 + attack x.8. Allies within 3.5 tiles of it deal +{0}% damage to enemies. Casts itself when an enemy is within 3 tiles.", [[15, 22.5, 31.25]], ["#e2a33c", "horn", "ring", 3.5], 13),
       TN("Inspiring Presence", "passive", "warrior_a3", "Your soldiers within 3 tiles of you deal +{0}% damage, and while 2+ own soldiers are within 3 tiles you take 18% less damage and attack 12% faster.", [[17.5, 30]]),
       TN("Sapper Coordination", "synergy", "warrior_a1", "Inside a Command Banner, units deal +{0}% damage to castles and walls.", [[18.75, 31.25]]),
       TN("Fear", "passive", "warrior_a3", "Planting a Command Banner stuns enemy soldiers within 2 tiles for 1s."),
@@ -81,8 +81,8 @@ const TREES = {
     { id: "shadow", name: "Shadow", role: "Infiltration", nodes: [
       TN("Shadowstep", "passive", "rogue_a2", "Begin the battle and every respawn in stealth, and move +{0}% faster while hidden. Stealth breaks when you strike, and enemies within 1 tile can still see you.", [[5, 8.75, 12.5]]),
       TN("Ambush", "trigger", "rogue_a1", "Your first strike from stealth hits for ({0} + attack) x2 and stuns for {1}s (half on heroes).", [[50, 75, 100], [1.25, 1.5625, 1.875]], ["#d34a4a", "dagger", "arc", 1, "t"]),
-      TN("Smoke Bomb", "trigger", "rogue_a2", "Blinds nearby enemies (40% miss) for {0}s and makes them drop you as a target. Casts itself when an enemy is within 2 tiles.", [[2.5, 3.75]], ["#9a9aa8", "smoke", "smoke", 2], 16),
-      TN("Vanish", "synergy", "rogue_a2", "A kill hides you for 3s and re-arms Ambush. Cooldown {0}s (hero kills ignore it).", [[12, 9]]),
+      TN("Smoke Bomb", "trigger", "rogue_a2", "Blinds nearby enemies (40% miss) for {0}s, shields you for 15% max health for 3s, and makes them drop you as a target. Casts itself when an enemy is within 2 tiles.", [[2.5, 3.75]], ["#9a9aa8", "smoke", "smoke", 2], 13),
+      TN("Vanish", "synergy", "rogue_a2", "A kill hides you for 3s, heals you for 10% max health, and re-arms Ambush. Cooldown {0}s (hero kills ignore it).", [[12, 9]]),
       TN("Cheap Shot", "passive", "rogue_a1", "Ambush also silences its target for 1.5s and makes it take 20% more damage for 3s."),
       TN("Shadow Dance", "ultimate", "rogue_ult", "Untargetable for 4s while delivering 5 strikes across enemies (wounded backliners and #1 target first) for 80% of Ambush damage each (repeat hits on the same hero deal half damage, capped at 65% max health). Fires within 4.5 tiles on wounded backliners or a multi-target clash.", [], ["#b02a5a", "skull", "streak", 1, "t"], 85),
     ] },
@@ -199,8 +199,8 @@ const TREES = {
       TN("Haunting Legion", "ultimate", "mage_ult", "Summons 5 phasing Vengeful Spirits for 8s that swarm enemy heroes and backliners, draining life and cutting healing by 50%.", [], ["#68e882", "skull", "swirl", 3.5], 100),
     ] },
     { id: "plaguebearer", name: "Plaguebearer", role: "Plague zombie", nodes: [
-      TN("Blighted Touch", "passive", "rogue_a3", "Attacks and spells infect foes with Rot ({0} magic DPS for 4s, spreads on death).", [[10, 16, 22, 28]]),
-      TN("Plague Cloud", "trigger", "rogue_a3", "Releases a toxic cloud (radius 2.2, 4s) dealing {0} DPS and cutting enemy armour 20%.", [[28, 42, 56, 70]], ["#7ad84a", "drop", "smoke", 2.2, "t"], 11),
+      TN("Blighted Touch", "passive", "rogue_a3", "Attacks and spells infect foes with Rot ({0} magic DPS for 4s, spreads on death).", [[12, 20, 28, 36]]),
+      TN("Plague Cloud", "trigger", "rogue_a3", "Releases a toxic cloud (radius 2.2, 4s) dealing {0} DPS and cutting enemy armour 20%.", [[35, 52, 70, 88]], ["#7ad84a", "drop", "smoke", 2.2, "t"], 11),
       TN("Undying Flesh", "passive", "warrior_a2", "+{0}% max health and +{1}% armour.", [[10, 18], [5, 10]]),
       TN("Festering Wounds", "synergy", "rogue_a3", "Enemies inside Plague Cloud take +{0}% more damage from Rot and your attacks.", [[15, 25]]),
       TN("Phylactery", "passive", "shaman_a3", "Once per battle upon lethal damage, linger invulnerable for 2s and revive at 25% health."),
@@ -253,9 +253,9 @@ Object.keys(TREE_V2).forEach(cls => TREES[cls].forEach(tr => tr.nodes.forEach(n 
 // Skill rebalance with balance v5 (plans stamped balV5, battles from BAL_V5_FROM): measured with 600 bot wars a round (win rate by main tree).
 // Berserker and the Sniper were ahead, Pyromancy, Arcane, Storm, Shadow, Venom and Tactician behind. Nodes not listed keep their TREE_V2 values.
 const TREE_V5 = {
-  warrior: { "Iron Clad": [[5, 10, 15, 20], [3.75, 7.5, 11.25, 15]], "Taunting Shout": [[6.25, 10, 13.75, 17.5]], "Shield Bash": [[45, 90], [4, 6.5]], "Cleave": [[15, 25, 35, 45]], "Executioner's Whirlwind": [[12, 20, 28, 36]], "Bloodthirst": [[3.75, 6.25]], "Blood Rage": [[5, 8.75]], "Marching Cadence": [[12.5, 21.25, 30, 38.75]], "Command Banner": [[8, 18, 26, 34]], "Inspiring Presence": [[15, 28]], "Sapper Coordination": [[20, 40]] },
+  warrior: { "Iron Clad": [[5, 10, 15, 20], [3.75, 7.5, 11.25, 15]], "Taunting Shout": [[6.25, 10, 13.75, 17.5]], "Shield Bash": [[45, 90], [4, 6.5]], "Cleave": [[15, 25, 35, 45]], "Executioner's Whirlwind": [[12, 20, 28, 36]], "Bloodthirst": [[3.75, 6.25]], "Blood Rage": [[5, 8.75]], "Marching Cadence": [[12.5, 21.25, 30, 38.75]], "Command Banner": [[12, 22, 32, 42]], "Inspiring Presence": [[15, 28]], "Sapper Coordination": [[20, 40]] },
   archer: { "Eagle Eye": [[.25, .5, .75, 1], [4, 8, 11, 14]], "Headshot": [[65, 110, 155, 200]], "Spike Trap": [[68.75, 112.5, 156.25, 200], [1.875, 2.5, 3.125, 3.75]], "Entangling Wire": [[1.25, 1.875], [37.5, 62.5], [18, 30]] },
-  rogue: { "Ambush": [[35, 70, 105, 145], [1, 1.25, 1.5, 1.75]], "Poisoned Blades": [[2.5, 5, 7.5, 10], [11, 22, 33, 44]], "Caltrop Bomb": [[6.25, 11.25, 16.25, 21.25], [35, 42, 49, 55]], "Crippling Poison": [[8, 16]], "Vanish": [[8, 5]], "Smoke Bomb": [[2.25, 4.5]], "Reflexes": [[7, 12, 17, 22]], "En Garde": [[16, 24], [4, 8]], "Flurry": [[4, 8]] },
+  rogue: { "Ambush": [[45, 85, 125, 165], [1, 1.25, 1.5, 1.75]], "Poisoned Blades": [[3.5, 6.5, 9.5, 12.5], [11, 22, 33, 44]], "Caltrop Bomb": [[10, 16, 22, 28], [35, 42, 49, 55]], "Crippling Poison": [[8, 16]], "Vanish": [[8, 5]], "Smoke Bomb": [[2.25, 4.5]], "Reflexes": [[7, 12, 17, 22]], "En Garde": [[16, 24], [4, 8]], "Flurry": [[4, 8]] },
   mage: { "Ignite": [[10, 15, 20, 25]], "Fireball": [[75, 130, 185, 245]], "Combustion": [[30, 50]], "Chilling Touch": [[8, 12, 16, 20]], "Frost Nova": [[65, 95, 125, 155], [1.875, 2.5, 3.125, 3.75]], "Arcane Mastery": [[.5, .75, 1, 1.25], [8, 14, 20, 26]], "Disrupt": [[1.25, 2, 2.75, 3.5], [80, 120, 160, 200]], "Mana Shield": [[25, 40]], "Empowered Synergies": [[37.5, 56.25], [12, 20]] },
   shaman: { "Grounding Totem": [[4, 8, 12, 16], [5, 9, 13, 17]], "War Drum Pulse": [[18.75, 30], [10, 17.5]], "Static Surge": [[6, 11, 16, 21], [30, 45, 60, 75]], "Chain Lightning": [[3, 4, 4, 5], [75, 125, 175, 225]] },
 };
@@ -292,7 +292,7 @@ const SKILL_FX = {
   unstopCc: .4, unstopHp: .3, unstopDmg: .15,
   avatarAs: .55,
   fearR: 3, fearStun: 1,
-  rallyDur: 8, rallyMs: .6, rallyAtk: .5, rallyStun: .8, rallyShield: .15,
+  rallyDur: 8, rallyMs: .6, rallyAtk: .5, rallyStun: .8, rallyShield: .22,
   // Shaman
   overloadJumps: 2,
   stormDur: 6, stormR: 3, stormDps: 105, stormAtk: .45, stormAsDown: .4,
