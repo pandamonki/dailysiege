@@ -3,7 +3,7 @@
 const GEAR = {
   weapon: [{ name: "Iron Blade", cost: 200, desc: "All soldiers +15% attack" }, { name: "Steel Blade", cost: 280, desc: "All soldiers +30% attack" }, { name: "Runed Blade", cost: 360, desc: "Soldiers gain 45% attack and 10% lifesteal. Stacks with their own lifesteal." }],
   armour: [{ name: "Padded Coat", cost: 200, desc: "All soldiers +15% health" }, { name: "Chainmail", cost: 280, desc: "All soldiers +30% health, 10% less damage taken" }, { name: "Plate Armour", cost: 360, desc: "All soldiers +45% health, 20% less damage taken" }],
-  charm:  [{ name: "Hare's Foot", cost: 200, desc: "Your hero moves 15% faster." }, { name: "Sage's Amulet", cost: 400, desc: "Your hero moves 15% faster and ability cooldowns are 20% shorter." }, { name: "Phoenix Feather", cost: 600, desc: "Your hero moves 15% faster, ability cooldowns are 20% shorter and respawn time is halved." }],
+  charm:  [{ name: "Hare's Foot", cost: 200, desc: "Your hero moves 10% faster." }, { name: "Sage's Amulet", cost: 400, desc: "Your hero moves 10% faster and ability cooldowns are 10% shorter." }, { name: "Phoenix Feather", cost: 600, desc: "Your hero moves 10% faster, ability cooldowns are 10% shorter and respawn time is 35% shorter." }],
 };
 const GEAR_SLOTS = [["weapon", "Weapon"], ["armour", "Armour"], ["charm", "Charm"]];
 const DEFENCES = {

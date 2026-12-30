@@ -366,8 +366,8 @@ function runBattle(plans, seed, opts = {}) {
       if (pc.kind === "champ") {
         const b = HV3 ? champBase(pl.cls, !!pl.balV5) : CHAMP[pl.cls], hpMul = HV3 ? hpLvX(lvl) : (1 + .08 * (lvl - 1)) * vigMul(pl.ranks.a4), atkMul = HV3 ? atkLvX(lvl) : (1 + .06 * (lvl - 1)) * vigMul(pl.ranks.a4);
         const e = add({ order: pl.ordV2 ? "army" : pc.order || "army", pid: pl.pid, kind: "champ", cls: pl.cls, key: "c-" + pl.cls, x: pc.c + .5, y: pc.r + .5, maxhp: b.hp * hpMul, atk: b.atk * atkMul, range: b.range, as: b.as,
-          spd: b.spd * ((g.charm || 0) >= 1 ? 1.15 : 1), armor: b.armor,
-          cdMul: Math.max(CD_MUL_MIN, ((g.charm || 0) >= 2 ? .8 : 1) * (pl.blessing === "arcane" ? BLESS_ARCANE_CD : 1)), phoenix: (g.charm || 0) >= 3, respawns: opts.duel ? 0 : 2, shot: b.shot, ranks: { ...pl.ranks }, ranks0: { ...pl.ranks }, picks: pl.picks, triggers: pl.triggers, cds: {} });
+          spd: b.spd * ((g.charm || 0) >= 1 ? CHARM_SPD : 1), armor: b.armor,
+          cdMul: Math.max(CD_MUL_MIN, ((g.charm || 0) >= 2 ? CHARM_CD : 1) * (pl.blessing === "arcane" ? BLESS_ARCANE_CD : 1)), phoenix: (g.charm || 0) >= 3, respawns: opts.duel ? 0 : 2, shot: b.shot, ranks: { ...pl.ranks }, ranks0: { ...pl.ranks }, picks: pl.picks, triggers: pl.triggers, cds: {} });
         e.hp = e.maxhp;
         if (!HV3) {
           ["a1", "a2", "a3"].forEach((k, j) => e.cds[k] = 2 + (TV1 ? fixedFrac(e.slot * 4 + j) : rng()) * 3);
@@ -782,6 +782,8 @@ function runBattle(plans, seed, opts = {}) {
     const wall = fxv(tgt, "wall");
     if (wall) { const blocked = amt * m * wall; m *= 1 - wall; if (tgt.reflect && live(src) && !o.reflected) deal(tgt, src, blocked * .2, { aoe: 1, reflected: 1, ab: "Shield Wall" }); }
     m *= 1 + fxv(tgt, "vuln"); m *= (1 - fxv(tgt, "guard")) * (1 - fxv(tgt, "aura_dr"));
+    if (P[tgt.pid] && P[tgt.pid].blessing === "siege" && src && (src.kind === "castle" || (UNITS[src.key] && UNITS[src.key].tower))) m *= BLESS_SIEGE_DR;
+    if (P[tgt.pid] && P[tgt.pid].blessing === "undying" && tgt.kind !== "castle" && tgt.hp < tgt.maxhp * .5) m *= BLESS_UNDYING_DR;
     let shellImmune = false;
     if (!abil && src && tgt.shellFull && atype === "magic" && fxv(tgt, "shell")) { m = 0; shellImmune = true; } // Shell v6: magic attacks do nothing either
     if (abil && src) { const sh = fxv(tgt, "shell"); if (sh) { m *= 1 - sh; if (sh >= 1) shellImmune = true; } const sw = fxv(tgt, "spellward"); if (sw) m *= 1 - sw; }
@@ -937,7 +939,7 @@ function runBattle(plans, seed, opts = {}) {
     if (e.kind === "champ" && P[e.pid] && P[e.pid].betrayMission && !P[e.pid].betrayMission.done && P[e.pid].betrayMission.mode === "base" && P[e.pid].betrayMission.planted.length > 0) {
       detonateBetrayal(e.pid, { dying: true, tx: e.x, ty: e.y });
     }
-    if (e.kind === "champ" && P[e.pid].alive && e.respawns > 0 && !(SD2 && sdOn())) { e.respawns--; const rt = respawnTime(e.heroLvl) * (e.phoenix ? .5 : 1); e.respawnAt = t + rt; e.respawnLen = rt; const c = P[e.pid].castle; const rv = { ty: "respawn", pid: e.pid, id: e.id, x: c.x, y: c.y, t0: t, t1: t + rt }; ev(rv); e.respawnEv = rv; }
+    if (e.kind === "champ" && P[e.pid].alive && e.respawns > 0 && !(SD2 && sdOn())) { e.respawns--; const rt = respawnTime(e.heroLvl) * (e.phoenix ? CHARM_RESPAWN : 1); e.respawnAt = t + rt; e.respawnLen = rt; const c = P[e.pid].castle; const rv = { ty: "respawn", pid: e.pid, id: e.id, x: c.x, y: c.y, t0: t, t1: t + rt }; ev(rv); e.respawnEv = rv; }
     if (e.kind === "castle") eliminate(e.pid, src ? src.pid : e.lastBy);
   }
   function eliminate(pid, by) {

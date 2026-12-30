@@ -404,11 +404,11 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
   only apply to replays of older battles.
 
 - **Weekly rituals** (once per war week, lasting one battle; `BLESSINGS` in `js/config/orders.js`):
-  - **Siegebreaker:** +40% damage to castles, walls and towers.
-  - **Warhorn of Fury:** +20% movement speed and +15% attack speed for the whole army.
+  - **Siegebreaker:** +50% damage to castles, walls and towers, and 20% less damage taken from castles and towers.
+  - **Warhorn of Fury:** +15% movement speed and +10% attack speed for the whole army.
   - **Bastion's Oath:** +35% castle max health, and +25% damage for towers and Guard.
-  - **Arcane Surge:** +20% hero max health and 30% faster hero ability recharges (total hero cooldown reduction across Charm, Chrono Relic, and Arcane Surge is capped at 45%, `CD_MUL_MIN = 0.55`).
-  - **Undying Resolve:** +25% damage for the whole army while below half health.
+  - **Arcane Surge:** +15% hero max health and 20% faster hero ability recharges (total hero cooldown reduction across Charm, Chrono Relic, and Arcane Surge is capped at 45%, `CD_MUL_MIN = 0.55`).
+  - **Undying Resolve:** While below half health, the whole army deals +30% damage and takes 20% less damage.
 
 ## Zones (`zoneV1`)
 

@@ -488,11 +488,17 @@ function abilLines(k, r) {
   if (!r) return null;
   if (k === "a4") return [["Health", `+${Math.round(VIG_PER * 100 * r)}%`], ["Damage", `+${Math.round(VIG_PER * 100 * r)}%`]];
   const st = { ...champNow(), pick: S.picks[k] }, lines = ABIL_STATS[S.cls][k](r, st);
-  if (PASSIVE[S.cls] !== k) lines.push(["Recharge", `${(COOLDOWN[S.cls][k] * BAL.cd * (1 - .1 * (r - 1)) * (S.gear.charm >= 2 ? .8 : 1)).toFixed(1)}s`]);
+  if (PASSIVE[S.cls] !== k) lines.push(["Recharge", `${(COOLDOWN[S.cls][k] * BAL.cd * (1 - .1 * (r - 1)) * (S.gear.charm >= 2 ? CHARM_CD : 1)).toFixed(1)}s`]);
   return lines;
 }
 
 const PATCHES = [
+  { v: "v1.55.1 · Ritual & Charm Balance + Shop Sorting", date: "2026-12-30", size: "small",
+    items: [
+      "Rebalanced Weekly Rituals: trimmed Warhorn of Fury (+15% move speed, +10% attack speed) and Arcane Surge (+15% hero health, 20% faster cooldowns); buffed Undying Resolve (+30% damage and 20% damage reduction below half health) and Siegebreaker (+50% structure damage and 20% less damage taken from castles and towers).",
+      "Tuned Armoury Charms: Hare's Foot +10% move speed (was +15%), Sage's Amulet 10% shorter cooldowns (was 20%), and Phoenix Feather 35% faster respawn (was 50%).",
+      "Sorted units by castle tier then price in Recruit and Upgrades, and sorted items by tier and price in the Captain shop and Balance Portal.",
+    ] },
   { v: "v1.55 · Custom Maps & War Modes", date: "2026-12-30", size: "large",
     sections: [["Battlefield Maps", [
       "Added host Map Selection in War Setup (locked when registration closes) and a Mode & Map picker in Practice.",

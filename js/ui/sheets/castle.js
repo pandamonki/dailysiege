@@ -88,7 +88,7 @@ function castleSheet() {
       if (!tr && k !== "weapon" && k !== "armour") return k === "walls" ? [["Castle HP", BAL.castleHp]] : k === "tower" ? [["Tower damage", BAL.castleAtk], ["Tower range", `${BAL.castleRange} tiles`]] : [["Effect", "None yet"]];
       if (k === "weapon") return [["Soldier attack", `+${15 * tr}%`], ...(tr >= 3 ? [["Lifesteal", "10% of health removed"]] : [])];
       if (k === "armour") return [["Soldier health", `+${15 * tr}%`], ...(tr >= 2 ? [["Damage taken", `−${[0, 0, 10, 20][tr]}%`]] : [])];
-      if (k === "charm") return [["Hero move speed", "+15%"], ...(tr >= 2 ? [["Ability cooldowns", "20% shorter"]] : []), ...(tr >= 3 ? [["Revive", "Twice as fast, full health"]] : [])];
+      if (k === "charm") return [["Hero move speed", "+10%"], ...(tr >= 2 ? [["Ability cooldowns", "10% shorter"]] : []), ...(tr >= 3 ? [["Revive", "35% faster, full health"]] : [])];
       if (k === "walls") return [["Castle HP", Math.round(BAL.castleHp * (1 + .25 * tr) * CASTLE_TIERS[ct - 1].hp)]];
       return [["Tower damage", Math.round(BAL.castleAtk * [1, 1.5, 2][tr])], ["Tower range", `${tr >= 2 ? BAL.castleRangeBallista : BAL.castleRange} tiles`]]; };
     const lines = L => L.map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join("");
@@ -193,7 +193,7 @@ function wallSheet(id) {
       ${ct < 3 ? `<button class="btn wood" data-act="wrot" data-v="${id}">Turn</button>` : ""}
       ${castleOffer("wsell", isSameDayWall(w) ? "Refund" : "Sell", `data-v="${id}"`, `<b>+${wallSellPrice(w)}g</b>`)}</div>`}</div>`;
 }
-const abilCD = (k, r) => r ? COOLDOWN[S.cls][k] * BAL.cd * (1 - .1 * (r - 1)) * (S.gear.charm >= 2 ? .8 : 1) : null;
+const abilCD = (k, r) => r ? COOLDOWN[S.cls][k] * BAL.cd * (1 - .1 * (r - 1)) * (S.gear.charm >= 2 ? CHARM_CD : 1) : null;
 function champSheet() {
   if (heroV3Now()) return champSheetV3();
   const c = cls(), abil = [...c.abilities.map(a => ({ ...a })), { key: "ult", name: c.ult.name, desc: c.ult.desc, ult: true }, { key: "a4", name: "Vigour", desc: "Toughens your hero. More health and damage with every rank.", vig: true }];

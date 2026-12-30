@@ -121,13 +121,13 @@ const KINGSLAYER_PTS = 2, KINGSLAYER_FROM_DAY = 5; // +2 pts on Days 5-7 for des
 const HILL_PTS = 3, HILL_PTS_FINALE = 5, HILL_CAPTURE_SECS = 30, HILL_MIN = 10; // cumulative 30s uncontested hold claims the hill (+3 pts, +5 on Day 7; fallback >= 10s)
 // Weekly rituals (once per war week, lasting for a single battle)
 const BLESSINGS = {
-  siege:   ["Siegebreaker", "Your army and siege engines deal +40% damage to castles, walls and towers for the battle."],
-  fury:    ["Warhorn of Fury", "Your whole army moves 20% faster and attacks 15% faster for the entire battle."],
+  siege:   ["Siegebreaker", "Your army and siege engines deal +50% damage to castles, walls and towers, and take 20% less damage from castles and towers for the battle."],
+  fury:    ["Warhorn of Fury", "Your whole army moves 15% faster and attacks 10% faster for the entire battle."],
   bastion: ["Bastion's Oath", "Your castle has +35% max health, and your towers and Guard deal +25% damage for the battle."],
-  arcane:  ["Arcane Surge", "Your hero gains +20% max health and its abilities recharge 30% faster for the battle."],
-  undying: ["Undying Resolve", "Your whole army deals +25% damage while below half health for the entire battle."],
+  arcane:  ["Arcane Surge", "Your hero gains +15% max health and its abilities recharge 20% faster for the battle."],
+  undying: ["Undying Resolve", "While below half health, your whole army deals +30% damage and takes 20% less damage for the entire battle."],
 };
-const BLESS_SIEGE = 1.4, BLESS_FURY_MS = .2, BLESS_FURY_AS = .15, BLESS_BASTION_HP = 1.35, BLESS_BASTION_DMG = 1.25, BLESS_ARCANE_HP = 1.2, BLESS_ARCANE_CD = .7, BLESS_UNDYING_DMG = 1.25;
+const BLESS_SIEGE = 1.5, BLESS_SIEGE_DR = .8, BLESS_FURY_MS = .15, BLESS_FURY_AS = .10, BLESS_BASTION_HP = 1.35, BLESS_BASTION_DMG = 1.25, BLESS_ARCANE_HP = 1.15, BLESS_ARCANE_CD = .8, BLESS_UNDYING_DMG = 1.3, BLESS_UNDYING_DR = .8;
 
 // (hyp and datan2 come from core/util.js and core/detmath.js, so every device classifies the same way)
 // the zone of a deploy tile for a castle at [cr, cc]: the Guard round the castle, the Front everywhere else

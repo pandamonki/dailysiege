@@ -2685,3 +2685,99 @@ test("v1.53 negative & edge regressions: 2-slot Dragon overflow/swap guards, fly
   assert.equal(drBal.actualAtk, drBal.expectedAtk, "Elder Dragonfire grants +20% ATK (no Captain multiplier)");
   assert.equal(drBal.vsFlyOk, true, "Bowmen, Snipers, and Archer/Sniper Towers carry +25% anti-air multiplier");
 });
+
+test("ritual and charm balance numbers, plus tier-and-price sorting for units and shop items", () => {
+  const sim = loadSim();
+  const balOut = sim.run(`(() => {
+    const N = 22, m = 11;
+    const mk = (pid, cls, castle, pieces, extra = {}) => ({
+      pid, name: pid, color: "#888", cls, castle, level: extra.level || 10,
+      tree: extra.tree || emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {},
+      gear: extra.gear || {}, defences: extra.defences || {}, unitUp: {},
+      items: extra.items || [], blessing: extra.blessing || null,
+      stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
+      pacts: [], hostile: [], betray: {},
+      pieces, targets: extra.targets || [], tmode: "list", heading: "near",
+      zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true, itemV6: true, auraV2: true, placeV2: true, allyV2: true, sdV2: true,
+    });
+    const opts = { N, fast: true, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 5 };
+    // Charm tier 1/2/3 constants and speed effect
+    const r0 = runBattle([
+      mk("a", "warrior", [m, 3], [{ kind: "champ", r: m, c: 6 }], { gear: { charm: 0 }, targets: ["b"] }),
+      mk("b", "warrior", [m, N - 4], [{ kind: "champ", r: m, c: N - 7 }], { gear: { charm: 3 }, targets: ["a"] }),
+    ], 7071, opts);
+    const ma = r0.meta.find(x => x.pid === "a" && x.kind === "champ");
+    const mb = r0.meta.find(x => x.pid === "b" && x.kind === "champ");
+    // Siegebreaker ritual: reduces castle/tower damage taken by 20% and boosts structure damage by 50%
+    const rSiegeBase = runBattle([
+      mk("a", "warrior", [m, 3], [{ kind: "champ", r: m, c: 12 }], { targets: ["b"] }),
+      mk("b", "warrior", [m, 16], [{ kind: "champ", r: m, c: 19 }], { defences: { tower: 2 }, targets: ["a"] }),
+    ], 7072, opts);
+    const rSiegeBless = runBattle([
+      mk("a", "warrior", [m, 3], [{ kind: "champ", r: m, c: 12 }], { blessing: "siege", targets: ["b"] }),
+      mk("b", "warrior", [m, 16], [{ kind: "champ", r: m, c: 19 }], { defences: { tower: 2 }, targets: ["a"] }),
+    ], 7072, opts);
+    return {
+      charmSpdRatio: +(mb.spd / ma.spd).toFixed(2),
+      charmConsts: [CHARM_SPD, CHARM_CD, CHARM_RESPAWN],
+      blessConsts: [BLESS_SIEGE, BLESS_SIEGE_DR, BLESS_FURY_MS, BLESS_FURY_AS, BLESS_ARCANE_HP, BLESS_ARCANE_CD, BLESS_UNDYING_DMG, BLESS_UNDYING_DR],
+      siegeDealtMore: (rSiegeBless.results.find(x => x.pid === "a").dmgCastle || 0) >= (rSiegeBase.results.find(x => x.pid === "a").dmgCastle || 0),
+    };
+  })()`);
+  assert.equal(balOut.charmSpdRatio, 1.1, "Hare's Foot increases hero speed by 10%");
+  assert.deepEqual([...balOut.charmConsts], [1.1, 0.9, 0.65], "Charm constants reflect 10% speed, 10% CDR, 35% respawn reduction");
+  assert.deepEqual([...balOut.blessConsts], [1.5, 0.8, 0.15, 0.1, 1.15, 0.8, 1.3, 0.8], "Weekly ritual constants reflect rebalanced values");
+  assert.equal(balOut.siegeDealtMore, true, "Siegebreaker deals at least as much castle damage against a fortified keep");
+
+  // UI sorting checks: Recruit units sorted by tier then price, Captain shop sorted by tier then price
+  const uiSim = loadSim({ extraFiles: ["js/ui/icons.js", "js/ui/sheets/today.js", "js/ui/sheets/castle.js"] });
+  uiSim.run(`globalThis.A = {}; globalThis.document = { addEventListener() {} };`);
+  const garrisonSrc = fs.readFileSync(path.join(ROOT, "js/ui/sheets/garrison.js"), "utf8");
+  uiSim.run(garrisonSrc);
+  const uiSort = uiSim.run(`(() => {
+    globalThis.S = { gold: 5000, castle: 3, cls: "warrior", owned: [], traps: [], walls: [], place: {}, gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, unitUp: {}, items: [], locked: false };
+    globalThis.sheet = { tab: "recruit", grp: "army" };
+    globalThis.DAY = 5;
+    globalThis.isLive = () => false;
+    globalThis.myTwist = () => null;
+    globalThis.avail = () => S.gold;
+    globalThis.dis = v => (v ? "disabled" : "");
+    globalThis.armyLocked = () => false;
+    globalThis.supplyFull = () => false;
+    globalThis.fieldCount = () => 0;
+    globalThis.reserveCount = () => 0;
+    globalThis.garrisonCount = () => 0;
+    globalThis.garrisonCap = () => 9;
+    globalThis.firstWavePlace = () => null;
+    globalThis.waveUnlockCost = () => null;
+    globalThis.unitSlots = k => (UNITS[k] && UNITS[k].slots) || 1;
+    globalThis.spriteURL = k => "s/" + k;
+    globalThis.unitPower = (k, a) => String(a);
+    globalThis.typeInfo = () => "";
+    globalThis.IC = { hp: v => String(v), atk: v => String(v) };
+    globalThis.esc = s => String(s || "");
+    const html = castleSheet();
+    const recruitOrder = [...html.matchAll(/data-act="upick" data-v="([^"]+)"/g)].map(m => m[1]);
+    const capOrder = capShopKeys();
+    return { recruitOrder, capOrder };
+  })()`);
+  const simCtx = loadSim();
+  const orderOk = simCtx.run(`(() => {
+    const rec = ${JSON.stringify(uiSort.recruitOrder)};
+    const cap = ${JSON.stringify(uiSort.capOrder)};
+    let recOk = rec.length >= 10;
+    for (let i = 1; i < rec.length; i++) {
+      const ta = UNIT_TIER[rec[i - 1]] || 1, tb = UNIT_TIER[rec[i]] || 1;
+      if (ta > tb || (ta === tb && UNITS[rec[i - 1]].cost > UNITS[rec[i]].cost)) recOk = false;
+    }
+    let capOk = cap.length >= 30;
+    for (let i = 1; i < cap.length; i++) {
+      const ta = ITEMS[cap[i - 1]].tier || 1, tb = ITEMS[cap[i]].tier || 1;
+      if (ta > tb || (ta === tb && ITEMS[cap[i - 1]].cost > ITEMS[cap[i]].cost)) capOk = false;
+    }
+    return { recOk, capOk, firstThree: rec.slice(0, 3) };
+  })()`);
+  assert.equal(orderOk.recOk, true, "Recruit units must be sorted by castle tier then price");
+  assert.deepEqual([...orderOk.firstThree], ["footman", "bowman", "healer"], "Tier 1 Footman and Bowman come before Tier 2 Cleric");
+  assert.equal(orderOk.capOk, true, "Captain shop items must be sorted by tier then price");
+});
