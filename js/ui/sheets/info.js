@@ -114,6 +114,20 @@ function campaignKing(hall) {
   const rows = campaignStandings(hall);
   return rows.length && rows[0].pts > 0 ? rows[0].pid : null;
 }
+function bronsonStandings(hall) {
+  const H = Array.isArray(hall) ? hall : ((typeof LIVE === "object" && LIVE && LIVE.config && LIVE.config.hall) || []);
+  const by = {};
+  H.forEach(h => {
+    const b = h && h.bronson;
+    if (!b || !b.pid) return;
+    const w = h.war || 0;
+    const e = by[b.pid] || (by[b.pid] = { pid: b.pid, name: b.name || "A lord", pts: 0, wars: [], lastWar: 0 });
+    e.pts += 1;
+    if (w) e.wars.push(w);
+    if (w >= e.lastWar) { e.lastWar = w; if (b.name) e.name = b.name; }
+  });
+  return Object.values(by).sort((a, b) => b.pts - a.pts || b.lastWar - a.lastWar || (a.pid < b.pid ? -1 : 1));
+}
 function weekBronson(rows) {
   const list = rankedRows(rows);
   if (list.length < 2 || !list.some(r => r.pts > 0)) return null;
@@ -502,6 +516,7 @@ const PATCHES = [
       "Rebalanced Weekly Rituals: trimmed Warhorn of Fury (+15% move speed, +10% attack speed) and Arcane Surge (+15% hero health, 20% faster cooldowns); buffed Undying Resolve (+30% damage and 20% damage reduction below half health) and Siegebreaker (+50% structure damage and 20% less damage taken from castles and towers).",
       "Tuned Armoury Charms: Hare's Foot +10% move speed (was +15%), Sage's Amulet 10% shorter cooldowns (was 20%), and Phoenix Feather 35% faster respawn (was 50%).",
       "Sorted units by castle tier then price in Recruit and Upgrades, and sorted items by tier and price in the Captain shop and Balance Portal.",
+      "Added a Bronson Hall of Fame: finishing a war with the BRONSON title awards 1 Bronson point, tracked across wars in Hall of Fame and the Muster Hall.",
     ] },
   { v: "v1.55 · Custom Maps & War Modes", date: "2026-12-30", size: "large",
     sections: [["Battlefield Maps", [

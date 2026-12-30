@@ -659,8 +659,8 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   The betrayal leaves the camera, zoom, and playback controls alone.
 - Top 5 moments selects up to five highlights from the daily reels, at most two of a kind, in chronological order.
   The server saves clip times and betrayal pairs with the result. Browsers only replay days selected for viewing.
-- Open **History → Hall of fame** for overall standings. At the end of each war, first place earns **3 war points**, second earns **2** and third earns **1**. These scores accumulate across wars.
-- **KING badge & BRONSON tag:** The overall leader across wars wears a gold **KING** badge next to their name during daily wars (and between wars) to paint them as a target. During each war week (from Day 2 onward, once points exist), whoever sits at the bottom of that week's leaderboard wears a white-on-bronze **BRONSON** tag next to their name; it updates daily and resets each new war.
+- Open **History → Hall of fame** for overall standings and the **Bronson Hall of Fame**. At the end of each war, first place earns **3 war points**, second earns **2** and third earns **1**. Whoever finishes a war with the **BRONSON** title earns **1 Bronson point**, tracked across wars in the Bronson Hall of Fame (shown in **Hall of fame** and the **Muster Hall**).
+- **KING badge & BRONSON tag:** The overall leader across wars wears a gold **KING** badge next to their name during daily wars (and between wars) to paint them as a target. During each war week (from Day 2 onward, once points exist), whoever sits at the bottom of that week's leaderboard wears a white-on-bronze **BRONSON** tag next to their name; it updates daily, and whoever holds it when the war ends earns a Bronson Hall of Fame point before the weekly tag resets for the next war.
 
 ## Battle report
 

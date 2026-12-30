@@ -69,6 +69,29 @@ test("campaignStandings awards 3/2/1 points across wars and picks KING with tieb
   assert.equal(ctx.campaignKing([]), null);
 });
 
+test("bronsonStandings awards 1 point per war finished with Bronson and breaks ties by most recent war", () => {
+  const hall = [
+    { war: 1, at: 1000, top: [{ pid: "a", name: "Alice", pts: 50 }], bronson: { pid: "d", name: "Dan", pts: 5 } },
+    { war: 2, at: 2000, top: [{ pid: "b", name: "Bob", pts: 52 }], bronson: { pid: "c", name: "Cara", pts: 8 } },
+    { war: 3, at: 3000, top: [{ pid: "a", name: "Alice", pts: 48 }], bronson: { pid: "d", name: "Dan II", pts: 4 } },
+    { war: 4, at: 4000, top: [{ pid: "b", name: "Bob", pts: 40 }] }, // legacy entry without bronson
+  ];
+  const ctx = loadInfoHelpers({ hall });
+  const rows = ctx.bronsonStandings();
+  assert.deepEqual(Array.from(rows, r => [r.pid, r.name, r.pts, Array.from(r.wars)]), [
+    ["d", "Dan II", 2, [1, 3]],
+    ["c", "Cara", 1, [2]],
+  ]);
+
+  // Tiebreak: same points -> most recent Bronson war ranks first
+  const tiedHall = [
+    { war: 1, at: 1000, top: [], bronson: { pid: "a", name: "Alice", pts: 3 } },
+    { war: 2, at: 2000, top: [], bronson: { pid: "b", name: "Bob", pts: 2 } },
+  ];
+  assert.deepEqual(Array.from(ctx.bronsonStandings(tiedHall), r => r.pid), ["b", "a"]);
+  assert.deepEqual(Array.from(ctx.bronsonStandings([])), []);
+});
+
 test("weekBronson is null on Day 1 (0 points) and tracks the daily bottom lord", () => {
   const rivals = [
     { id: "r1", name: "Rival 1", color: "#44f" },

@@ -81,8 +81,10 @@ function warEndSheet() {
   const pw = prevWar(); if (!pw) return head(null, "The war", "") + `<div class="body"><p class="muted">No finished war to show yet.</p></div>`;
   if (!pw.practice) markWarEndSeen();
   const W = warSummary(pw), [a, b, c] = W.rank, open = sheet.lord, max = Math.max(1, ...W.rank.flatMap(p => p.daily));
+  const hallEntry = !pw.practice && typeof LIVE === "object" && LIVE && LIVE.config && Array.isArray(LIVE.config.hall) ? LIVE.config.hall.find(h => h.war === W.war) : null;
+  const bronPid = hallEntry && hallEntry.bronson ? hallEntry.bronson.pid : (W.rank.length >= 2 && W.rank.some(p => p.pts > 0) ? W.rank[W.rank.length - 1].pid : null);
   const step = (p, place) => p ? `<div class="pod pod${place}"><img class="pdh" alt="" src="${spriteURL("c-" + (p.cls || "warrior"), p.color)}"><b>${esc(lordName(p))}</b><small>${p.pts} pts${!pw.practice && WAR_PTS[place - 1] ? ` · +${WAR_PTS[place - 1]} war pt${WAR_PTS[place - 1] === 1 ? "" : "s"}` : ""}</small><div class="pdb" style="--c:${p.color || "#888"}"><span>${place}</span></div></div>` : `<div class="pod pod${place} empty"></div>`;
-  const row = (p, i) => `<button class="wrow${open === p.pid ? " on" : ""}${p.pid === LIVE.uid || p.pid === "you" ? " me" : ""}" data-act="wlord" data-v="${esc(p.pid)}"><span class="rk">${i + 1}</span>${crestMark(p.pid, p.color || "#888", "bcrest", p.plan && p.plan.banner)}<span class="nm"><b>${esc(lordName(p))}</b><small>${p.cls ? esc(CLASSES[p.cls].name) : ""}</small></span>
+  const row = (p, i) => `<button class="wrow${open === p.pid ? " on" : ""}${p.pid === LIVE.uid || p.pid === "you" ? " me" : ""}" data-act="wlord" data-v="${esc(p.pid)}"><span class="rk">${i + 1}</span>${crestMark(p.pid, p.color || "#888", "bcrest", p.plan && p.plan.banner)}<span class="nm"><b>${esc(lordName(p))}${p.pid === bronPid ? `<span class="lordtag bronson" title="Finished with the Bronson title${pw.practice ? "" : " (+1 Bronson Hall of Fame pt)"}">BRONSON</span>` : ""}</b><small>${p.cls ? esc(CLASSES[p.cls].name) : ""}${p.pid === bronPid && !pw.practice ? " · +1 Bronson pt" : ""}</small></span>
       <span class="spark">${p.daily.map(v => `<i style="height:${Math.max(6, Math.round(v / max * 100))}%" title="${v}"></i>`).join("")}</span><span class="pt">${p.pts}</span></button>
     ${open === p.pid ? lordWeekHTML(p) : ""}`;
   const day = pw.battles[W.days[W.days.length - 1]]?.day;
@@ -140,19 +142,31 @@ function campaignBoardRowsHTML(rows) {
     return `<div class="camprow${r.pid === LIVE.uid ? " me" : ""}"><span class="rk">${i + 1}</span><span class="cnm"><b>${esc(label)}${r.pid === king ? `<span class="lordtag king" title="Overall leader across wars">KING</span>` : ""}</b>${medals ? `<small>${medals}</small>` : ""}</span><span class="cpts">${r.pts}<small>pts</small></span></div>`;
   }).join("")}</div>`;
 }
-function campaignStandingsCardHTML() {
-  const rows = campaignStandings(); if (!rows.length) return "";
-  const n = ((LIVE && LIVE.config && LIVE.config.hall) || []).length;
-  return `<div class="lbox campcard"><h3>👑 Overall standings <small class="muted">· ${n} war${n === 1 ? "" : "s"} · 3 / 2 / 1 pts</small></h3>${campaignBoardRowsHTML(rows)}</div>`;
+function bronsonBoardRowsHTML(rows) {
+  const top = rows.length && rows[0].pts > 0 ? rows[0].pid : null;
+  return `<div class="campboard">${rows.map((r, i) => {
+    const label = r.pid === LIVE.uid ? "You" : (typeof isLive === "function" && isLive() && LIVE.players && LIVE.players[r.pid] ? nameOf(r.pid) : r.name);
+    const wars = r.wars && r.wars.length ? r.wars.map(w => `War ${w}`).join(" · ") : "";
+    return `<div class="camprow${r.pid === LIVE.uid ? " me" : ""}"><span class="rk">${i + 1}</span><span class="cnm"><b>${esc(label)}${r.pid === top ? `<span class="lordtag bronson" title="Most Bronson finishes across wars">BRONSON</span>` : ""}</b>${wars ? `<small>${esc(wars)}</small>` : ""}</span><span class="cpts">${r.pts}<small>${r.pts === 1 ? "pt" : "pts"}</small></span></div>`;
+  }).join("")}</div>`;
 }
-// past wars: the top three of every war this game has fought (kept by the server in the game's settings)
+function campaignStandingsCardHTML() {
+  const rows = campaignStandings(), bronsons = typeof bronsonStandings === "function" ? bronsonStandings() : [];
+  if (!rows.length && !bronsons.length) return "";
+  const n = ((LIVE && LIVE.config && LIVE.config.hall) || []).length;
+  return (rows.length ? `<div class="lbox campcard"><h3>👑 Overall standings <small class="muted">· ${n} war${n === 1 ? "" : "s"} · 3 / 2 / 1 pts</small></h3>${campaignBoardRowsHTML(rows)}</div>` : "")
+    + (bronsons.length ? `<div class="lbox campcard"><h3>🥄 Bronson Hall of Fame <small class="muted">· 1 pt per war</small></h3>${bronsonBoardRowsHTML(bronsons)}</div>` : "");
+}
+// past wars: the top three and Bronson holder of every war this game has fought (kept by the server in the game's settings)
 function hallSheet() {
-  const H = ((LIVE && LIVE.config && LIVE.config.hall) || []).slice().reverse(), overall = campaignStandings();
+  const H = ((LIVE && LIVE.config && LIVE.config.hall) || []).slice().reverse(), overall = campaignStandings(), bronsons = typeof bronsonStandings === "function" ? bronsonStandings() : [];
   return head(null, "Hall of fame", H.length ? `${H.length} war${H.length === 1 ? "" : "s"} fought` : "No war has ended yet") + `<div class="body">
-    ${overall.length ? `<div class="sec tight"><h3>Overall standings <small class="muted">· 3 / 2 / 1 pts per war</small></h3>${campaignBoardRowsHTML(overall)}</div>` : ""}
+    ${overall.length ? `<div class="sec tight"><h3>👑 Overall standings <small class="muted">· 3 / 2 / 1 pts per war</small></h3>${campaignBoardRowsHTML(overall)}</div>` : ""}
+    ${bronsons.length ? `<div class="sec tight"><h3>🥄 Bronson Hall of Fame <small class="muted">· 1 pt per war</small></h3>${bronsonBoardRowsHTML(bronsons)}</div>` : ""}
     ${H.length ? H.map(h => `<div class="hall"><h3>War ${h.war}<small>${new Date(h.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</small></h3>
-      ${(h.top || []).map((t, i) => `<div class="hrow"><span>${["🥇", "🥈", "🥉"][i]}</span><b>${esc(t.pid === LIVE.uid ? "You" : t.name)}</b><small>${t.pts} pts${WAR_PTS[i] ? ` · +${WAR_PTS[i]}` : ""}</small></div>`).join("")}</div>`).join("")
-      : `<p class="muted">When a war ends with results, its winners are written here.</p>`}
+      ${(h.top || []).map((t, i) => `<div class="hrow"><span>${["🥇", "🥈", "🥉"][i]}</span><b>${esc(t.pid === LIVE.uid ? "You" : t.name)}</b><small>${t.pts} pts${WAR_PTS[i] ? ` · +${WAR_PTS[i]}` : ""}</small></div>`).join("")}
+      ${h.bronson ? `<div class="hrow"><span>🥄</span><b>${esc(h.bronson.pid === LIVE.uid ? "You" : h.bronson.name)} <span class="lordtag bronson">BRONSON</span></b><small>${h.bronson.pts} pts · +1</small></div>` : ""}</div>`).join("")
+      : `<p class="muted">When a war ends with results, its winners and Bronson title holder are written here.</p>`}
     ${prevWar() ? `<div class="row"><button class="btn wood" data-act="open" data-v="warend">Last war's ceremony</button></div>` : ""}</div>`;
 }
 // the Muster Hall card for the war that just ended

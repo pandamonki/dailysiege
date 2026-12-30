@@ -292,8 +292,12 @@ async function endWar(db, gameRef, now) {
   const stats = {}; battles.forEach(d => { const b = d.data(); if ((b.war || 1) !== war) return; (b.results || []).forEach(r => { const s = stats[r.pid] || (stats[r.pid] = { pts: 0, wins: 0, castles: 0, kills: 0, dmg: 0 }); s.pts += r.points || 0; if (r.place === 1) s.wins += 1; s.castles += r.castles || 0; s.kills += r.kills || 0; s.dmg += r.dmg || 0; }); });
   const names = {}; pubs.forEach(d => { const p = d.data(); names[d.id] = p.nick || p.real || "A lord"; });
   const cmp = g().get("compareStandings");
-  const top = Object.keys(stats).sort((a, b) => cmp(a, b, stats, "war" + war)).slice(0, 3).map(pid => ({ pid, name: names[pid] || "A lord", pts: stats[pid].pts }));
-  const hall = (cfg.hall || []).concat(top.length ? [{ war, at: now, top }] : []).slice(-50);
+  const ranked = Object.keys(stats).sort((a, b) => cmp(a, b, stats, "war" + war));
+  const top = ranked.slice(0, 3).map(pid => ({ pid, name: names[pid] || "A lord", pts: stats[pid].pts }));
+  const bronPid = ranked.length >= 2 && ranked.some(pid => stats[pid].pts > 0) ? ranked[ranked.length - 1] : null;
+  const bronson = bronPid ? { pid: bronPid, name: names[bronPid] || "A lord", pts: stats[bronPid].pts } : null;
+  const entry = top.length ? { war, at: now, top, ...(bronson ? { bronson } : {}) } : null;
+  const hall = (cfg.hall || []).concat(entry ? [entry] : []).slice(-50);
   const close = +cfg.nextClose > 0 ? +cfg.nextClose : 0, b = db.batch();
   b.update(gameRef, { war: war + 1, lobby: true, lobbyEnds: close ? now + close * 36e5 : FieldValue.delete(), createdAt: now, hall });
   pubs.forEach(d => { const p = d.data(); if (!p.left) b.update(d.ref, { fromWeek: "0000-00-00" }); });
