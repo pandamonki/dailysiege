@@ -280,6 +280,13 @@ async function resolveDue(db, gameId, { now: fixedTime, maxDays = 8, send = null
   return done;
 }
 
+function warBronson(stats, names, war) {
+  const cmp = g().get("compareStandings");
+  const ranked = Object.keys(stats).sort((a, b) => cmp(a, b, stats, "war" + war));
+  const bronPid = ranked.length >= 2 && ranked.some(pid => stats[pid].pts > 0) ? ranked[ranked.length - 1] : null;
+  return { ranked, bronson: bronPid ? { pid: bronPid, name: names[bronPid] || "A lord", pts: stats[bronPid].pts } : null };
+}
+
 /**
  * The war is over (its 7th battle has been fought): record the winner in the game's hall of fame and open registration for the next war,
  * the same way the host's "Start a new war" does. Everyone stays registered (with their hero and banner); the host decides whether
@@ -291,17 +298,51 @@ async function endWar(db, gameRef, now) {
   const [battles, pubs] = await Promise.all([gameRef.collection("battles").get(), gameRef.collection("players").get()]);
   const stats = {}; battles.forEach(d => { const b = d.data(); if ((b.war || 1) !== war) return; (b.results || []).forEach(r => { const s = stats[r.pid] || (stats[r.pid] = { pts: 0, wins: 0, castles: 0, kills: 0, dmg: 0 }); s.pts += r.points || 0; if (r.place === 1) s.wins += 1; s.castles += r.castles || 0; s.kills += r.kills || 0; s.dmg += r.dmg || 0; }); });
   const names = {}; pubs.forEach(d => { const p = d.data(); names[d.id] = p.nick || p.real || "A lord"; });
-  const cmp = g().get("compareStandings");
-  const ranked = Object.keys(stats).sort((a, b) => cmp(a, b, stats, "war" + war));
+  const { ranked, bronson } = warBronson(stats, names, war);
   const top = ranked.slice(0, 3).map(pid => ({ pid, name: names[pid] || "A lord", pts: stats[pid].pts }));
-  const bronPid = ranked.length >= 2 && ranked.some(pid => stats[pid].pts > 0) ? ranked[ranked.length - 1] : null;
-  const bronson = bronPid ? { pid: bronPid, name: names[bronPid] || "A lord", pts: stats[bronPid].pts } : null;
   const entry = top.length ? { war, at: now, top, ...(bronson ? { bronson } : {}) } : null;
   const hall = (cfg.hall || []).concat(entry ? [entry] : []).slice(-50);
   const close = +cfg.nextClose > 0 ? +cfg.nextClose : 0, b = db.batch();
   b.update(gameRef, { war: war + 1, lobby: true, lobbyEnds: close ? now + close * 36e5 : FieldValue.delete(), createdAt: now, hall });
   pubs.forEach(d => { const p = d.data(); if (!p.left) b.update(d.ref, { fromWeek: "0000-00-00" }); });
   await b.commit();
+}
+
+// One-off idempotent backfill: populates missing `bronson` entries on past wars in `hall` from saved battle results.
+async function backfillBronsonHall(db, { now = Date.now() } = {}) {
+  const markerRef = db.collection("config").doc("bronsonBackfill");
+  const marker = await markerRef.get();
+  if (marker.exists && marker.data()?.done) return { skipped: true };
+  const games = await db.collection("games").get();
+  let updatedGames = 0, updatedWars = 0;
+  for (const gd of games.docs) {
+    const cfg = gd.data() || {}, hall = Array.isArray(cfg.hall) ? cfg.hall : [];
+    if (!hall.some(h => h && h.war && !h.bronson)) continue;
+    const [battles, pubs] = await Promise.all([gd.ref.collection("battles").get(), gd.ref.collection("players").get()]);
+    const names = {}; pubs.forEach(d => { const p = d.data(); names[d.id] = p.nick || p.real || "A lord"; });
+    const byWar = {};
+    battles.forEach(d => {
+      const b = d.data(), w = b.war || 1;
+      const stats = byWar[w] || (byWar[w] = {});
+      (b.results || []).forEach(r => {
+        const s = stats[r.pid] || (stats[r.pid] = { pts: 0, wins: 0, castles: 0, kills: 0, dmg: 0 });
+        s.pts += r.points || 0; if (r.place === 1) s.wins += 1; s.castles += r.castles || 0; s.kills += r.kills || 0; s.dmg += r.dmg || 0;
+      });
+    });
+    let changed = false;
+    const nextHall = hall.map(h => {
+      if (!h || !h.war || h.bronson) return h;
+      const stats = byWar[h.war];
+      if (!stats) return h;
+      const { bronson } = warBronson(stats, names, h.war);
+      if (!bronson) return h;
+      changed = true; updatedWars++;
+      return { ...h, bronson };
+    });
+    if (changed) { await gd.ref.update({ hall: nextHall }); updatedGames++; }
+  }
+  await markerRef.set({ done: true, at: now, updatedGames, updatedWars });
+  return { updatedGames, updatedWars };
 }
 
 // Every game whose lock time has passed, plus auto-advance games whose cooldown has now elapsed.
@@ -408,4 +449,4 @@ async function diagnose(db, gameId, { now = Date.now() } = {}) {
 }
 
 const testMode = () => !!g().get("TEST_MODE");
-module.exports = { endWar, testMode, fightMissing, explainNotDue, diagnose, lockRoster, lockClosedLobbies, resolveDue, resolveAllDue, checkEarlyAutoStart, autoStartNextAt, canAutoStart, reassignSeat, loadWorld, remindAll };
+module.exports = { endWar, backfillBronsonHall, testMode, fightMissing, explainNotDue, diagnose, lockRoster, lockClosedLobbies, resolveDue, resolveAllDue, checkEarlyAutoStart, autoStartNextAt, canAutoStart, reassignSeat, loadWorld, remindAll };
