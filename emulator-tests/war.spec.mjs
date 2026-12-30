@@ -121,6 +121,8 @@ test("the seventh battle ends the war: the winners go into the hall of fame and 
   assert.equal(g.war, 2); assert.equal(g.lobby, true); assert.equal(g.lobbyEnds, undefined, "registration waits for the host by default");
   assert.equal(g.hall.length, 1); assert.equal(g.hall[0].war, 1); assert.equal(g.hall[0].top.length, 3);
   assert.equal(g.hall[0].top[0].pts, Math.max(...Object.values(pts)), "the war's top scorer is first");
+  assert.ok(g.hall[0].bronson && g.hall[0].bronson.pid, "the war's Bronson holder is recorded");
+  assert.equal(g.hall[0].bronson.pts, Math.min(...Object.values(pts)), "the war's lowest scorer gets the Bronson point");
   assert.ok((await gameRef().collection("players").get()).docs.filter(d => !d.data().left).every(d => d.data().fromWeek === "0000-00-00"), "every lord is registered for the next war");
 });
 

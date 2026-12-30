@@ -809,6 +809,7 @@ body.inreplay .reset-plan-btn { display: none !important; }
 #twistpop .tm { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
 #twistpop .ateam { margin: 5px 0 0; }
 #twistpop .nbsec p { margin: 4px 0 0; font-size: 13px; }
+#twistpop .nbsec .btn { margin-top: 6px; }
 #twistpop .twcx { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 9px; }
 #twistpop .twcx > div { text-align: center; min-width: 0; overflow-wrap: anywhere; }
 #twistpop .twcx .btn { width: 100%; min-height: 44px; white-space: normal; }

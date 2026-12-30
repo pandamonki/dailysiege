@@ -125,7 +125,17 @@ function noticeboardHTML(tw) {
     : dayNo >= KINGSLAYER_FROM_DAY
       ? `<p class="twistnote"><b>Kingslayer active:</b> Destroying the 1st-place leader's castle pays +${KINGSLAYER_PTS} bonus points on Days 5–7.</p>`
       : "";
-  return `<h3 class="nbh">Daily Noticeboard</h3>${eff}${mult}${btySec}${ally}<div class="twcx">${cx}${tgb}</div><small class="muted">Tap anywhere to close</small>`;
+  let mercSec = "";
+  if (typeof mercOpen === "function" && mercOpen()) {
+    const headId = typeof mercToday === "function" ? mercToday().head : (typeof mercHeadline === "function" ? mercHeadline(dayNo) : null);
+    const hm = headId && MERCS[headId];
+    if (hm) {
+      const bid = typeof myBids === "function" ? myBids()[0] : null;
+      const bidNote = bid ? `<p class="muted">Your max bid: <b>${esc(MERCS[bid[0]].name)}</b> (${bid[1].gold}g)</p>` : "";
+      mercSec = `<div class="nbsec"><small>New mercenary arrived</small><p><b>${esc(hm.name)}</b> (from ${hm.min}g) — ${esc(hm.note)}</p>${bidNote}<button class="btn small" data-act="openmercs">Bid on Mercenaries</button></div>`;
+    }
+  }
+  return `<h3 class="nbh">Daily Noticeboard</h3>${eff}${mult}${mercSec}${btySec}${ally}<div class="twcx">${cx}${tgb}</div><small class="muted">Tap anywhere to close</small>`;
 }
 // a day of this war that passed without a battle (the server counted fewer than two lords): said plainly instead of leaving lords waiting
 function skippedNote() { if (!isLive() || !LIVE.config) return ""; const ck = liveClock(), sk = (LIVE.config.skipDays || []).filter(d => d === addDays(ck.planDay, -1) && !LIVE.battles[d]); // only the last day, so it never crowds out the usual hints for long

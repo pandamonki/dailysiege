@@ -55,7 +55,7 @@ test("ending early: the hall of fame comes from the battles so far, registration
   assert.deepEqual(await wars.endWarNow(db, "end-game-1", { now: 5000 }), { ended: 1 });
   const cfg = (await g.get()).data();
   assert.equal(cfg.war, 2); assert.equal(cfg.lobby, true);
-  assert.deepEqual(cfg.hall.map(h => [h.war, h.top.map(t => t.pid)]), [[1, ["host1", "lordA", "lordB"]]]);
+  assert.deepEqual(cfg.hall.map(h => [h.war, h.top.map(t => t.pid), h.bronson && h.bronson.pid]), [[1, ["host1", "lordA", "lordB"], "lordB"]]);
   assert.equal((await g.collection("battles").doc("2026-11-18").get()).exists, true);
   assert.equal((await g.collection("players").doc("lordA").collection("private").doc("state").get()).exists, true);
   await assert.rejects(wars.endWarNow(db, "end-game-1"), /No war is under way/, "a second tap can't end the next war (its clock is still the old one's)");

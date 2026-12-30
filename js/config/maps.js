@@ -277,7 +277,8 @@ function mapTreeGeom(n, size, castles, mapId) {
   const id = normMapId(mapId);
   const cc = size / 2, half = (size - 1) / 2, Rc = half - 1, sec = 2 * Math.PI / Math.max(2, n), ref = Math.PI / 2;
   const cs = castles && castles.length === n ? castles : null;
-  const angs = cs ? cs.map(([r, c]) => datan2(r + 0.5 - cc, c + 0.5 - cc)) : null;
+  const angKey = a => { let d = a - ref; while (d < -1e-9) d += 2 * Math.PI; while (d >= 2 * Math.PI - 1e-9) d -= 2 * Math.PI; return d; };
+  const angs = cs ? cs.map(([r, c]) => datan2(r + 0.5 - cc, c + 0.5 - cc)).sort((a, b) => angKey(a) - angKey(b)) : null;
 
   if (id === "timberwall") {
     const rim = th => { const v = (1 - dcos(n * (th - ref))) / 2; return half + 0.7 - 1.4 * v * Math.sqrt(v); };
@@ -326,17 +327,18 @@ function mapTreeGeom(n, size, castles, mapId) {
     const clumps = [];
     const roadSegments = [];
     if (cs && cs.length >= 2) {
-      const topY = cs[0][0] + 0.5, botY = cs[cs.length - 1][0] + 0.5;
+      const sc = cs.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const topY = sc[0][0] + 0.5, botY = sc[sc.length - 1][0] + 0.5;
       const railL = Math.round((size - 1) / 2) - dx + 0.5;
       const railR = Math.round((size - 1) / 2) + dx + 0.5;
-      const rTop = cs.length >= 3 ? cs[1][0] + 0.5 : topY;
-      const rBot = cs.length >= 3 ? cs[cs.length - 2][0] + 0.5 : botY;
+      const rTop = sc.length >= 3 ? sc[1][0] + 0.5 : topY;
+      const rBot = sc.length >= 3 ? sc[sc.length - 2][0] + 0.5 : botY;
       roadSegments.push([[railL, rTop], [railL, rBot]]);
       roadSegments.push([[railR, rTop], [railR, rBot]]);
-      roadSegments.push([[railL, rTop], [cs[0][1] + 0.5, topY], [railR, rTop]]);
-      roadSegments.push([[railL, rBot], [cs[cs.length - 1][1] + 0.5, botY], [railR, rBot]]);
-      for (let i = 1; i < cs.length - 1; i++) {
-        const ry = cs[i][0] + 0.5;
+      roadSegments.push([[railL, rTop], [sc[0][1] + 0.5, topY], [railR, rTop]]);
+      roadSegments.push([[railL, rBot], [sc[sc.length - 1][1] + 0.5, botY], [railR, rBot]]);
+      for (let i = 1; i < sc.length - 1; i++) {
+        const ry = sc[i][0] + 0.5;
         roadSegments.push([[railL, ry], [railR, ry]]);
       }
     }
@@ -360,9 +362,9 @@ function mapTreeGeom(n, size, castles, mapId) {
       clumps.push({ x: cc + 2.4, y: flankY, r: 0.36, i: 3, k: sign < 0 ? 0 : 1 });
     }
     const roadSegments = [];
-    const leftN = Math.ceil(n / 2);
     if (cs && cs.length >= 2) {
-      const west = cs.slice(0, leftN), east = cs.slice(leftN);
+      const west = cs.filter(p => p[1] + 0.5 < cc).sort((a, b) => a[0] - b[0]);
+      const east = cs.filter(p => p[1] + 0.5 >= cc).sort((a, b) => a[0] - b[0]);
       if (west.length >= 2) roadSegments.push([[4.5, west[0][0] + 0.5], [4.5, west[west.length - 1][0] + 0.5]]);
       if (east.length >= 2) roadSegments.push([[size - 4.5, east[0][0] + 0.5], [size - 4.5, east[east.length - 1][0] + 0.5]]);
       // Clean H-shape: allied vertical flank roads on West & East + one central crossbar through the Hill
@@ -384,10 +386,9 @@ function mapTreeGeom(n, size, castles, mapId) {
     const roadSegments = [];
     roadSegments.push([[cc, cyTop], [cc, cyBot]]);
     if (cs && cs.length) {
-      const nTop = Math.ceil(cs.length / 2);
       for (let i = 0; i < cs.length; i++) {
         const [r, q] = cs[i];
-        const cy = i < nTop ? cyTop : cyBot;
+        const cy = r + 0.5 < cc ? cyTop : cyBot;
         roadSegments.push([[q + 0.5, r + 0.5], [cc, cy]]);
       }
     }

@@ -114,6 +114,20 @@ function campaignKing(hall) {
   const rows = campaignStandings(hall);
   return rows.length && rows[0].pts > 0 ? rows[0].pid : null;
 }
+function bronsonStandings(hall) {
+  const H = Array.isArray(hall) ? hall : ((typeof LIVE === "object" && LIVE && LIVE.config && LIVE.config.hall) || []);
+  const by = {};
+  H.forEach(h => {
+    const b = h && h.bronson;
+    if (!b || !b.pid) return;
+    const w = h.war || 0;
+    const e = by[b.pid] || (by[b.pid] = { pid: b.pid, name: b.name || "A lord", pts: 0, wars: [], lastWar: 0 });
+    e.pts += 1;
+    if (w) e.wars.push(w);
+    if (w >= e.lastWar) { e.lastWar = w; if (b.name) e.name = b.name; }
+  });
+  return Object.values(by).sort((a, b) => b.pts - a.pts || b.lastWar - a.lastWar || (a.pid < b.pid ? -1 : 1));
+}
 function weekBronson(rows) {
   const list = rankedRows(rows);
   if (list.length < 2 || !list.some(r => r.pts > 0)) return null;
@@ -498,9 +512,11 @@ const PATCHES = [
       "Added the anonymous Castle Bounty Board in Jared's Tavern: pay gold upfront (non-refundable, 50g–500g) to place a bounty on a rival's castle for the next planning phase. Bounties cut First Knocked Out betting odds, pay the full pot to whoever razes the castle, and carry over and accumulate if the castle survives.",
       "Rebalanced hero base skills: Ranger Piercing Shot cooldown 10s (was 8s) and 40/70/100 base damage; Warrior Ground Slam 30/60/90 base damage; Shaman Healing Wave 45/70/95 base heal (tooltip aligned to its 2-tile range); Rogue Flicker Strike adds 20/35/50 flat base damage; Mage Teleport shield increased to 15/22.5/30% max health, now works after your castle falls, and blasts nearby enemies for 35/65/95 + attack ×0.4 magic damage on departure.",
       "Improved bot loadouts: bots now prefer class-matched items and unit compositions (70/30 smart mix), avoid redundant block/crit items, promote a field soldier to Captain, and equip a synergistic Captain item from Day 3 onward.",
+      "Toned down Frost Mage (Frost Nova 11s cooldown and 65/95/125/155 damage, Shatter +10/18%, Ice Barrier 12/20% self and 6/10% ally shield, Blizzard 7s and 52 + 0.4× attack DPS) and Duelist Rogue (Blade Fury 3.5s, 6 strikes, 1.25× attack) for fairer head-to-head fights.",
       "Rebalanced Weekly Rituals: trimmed Warhorn of Fury (+15% move speed, +10% attack speed) and Arcane Surge (+15% hero health, 20% faster cooldowns); buffed Undying Resolve (+30% damage and 20% damage reduction below half health) and Siegebreaker (+50% structure damage and 20% less damage taken from castles and towers).",
       "Tuned Armoury Charms: Hare's Foot +10% move speed (was +15%), Sage's Amulet 10% shorter cooldowns (was 20%), and Phoenix Feather 35% faster respawn (was 50%).",
       "Sorted units by castle tier then price in Recruit and Upgrades, and sorted items by tier and price in the Captain shop and Balance Portal.",
+      "Added a Bronson Hall of Fame: finishing a war with the BRONSON title awards 1 Bronson point, tracked across wars in Hall of Fame and the Muster Hall.",
     ] },
   { v: "v1.55 · Custom Maps & War Modes", date: "2026-12-30", size: "large",
     sections: [["Battlefield Maps", [
