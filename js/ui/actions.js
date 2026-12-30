@@ -45,19 +45,23 @@ const A = {
   wpdiscard: () => { sheet = sheet.parentSheet; },
   wpsave: () => submitWarTaunts(),
   warreport: day => { if (LIVE.battles[day]) openSheet("report", { id: day }); },
-  lobbyhero: () => { showHeroPick(() => { save(); renderLobby(); }); },
+  lobbyhero: () => { showHeroPick(() => { renderLobby(); }); },
   lobbyban: () => { sheet = { type: "castle", tab: "banner", lobby: true }; },
   lobbydone: () => {
     if (sheet.fromProfile) { sheet = sheet.parentSheet; return; }
     if (S.ob === 3) S.ob = 0;
     sheet = null; renderLobby();
   },
+  lobbyproceed: () => { if (!inLobby()) return; LIVE.lobbyPage = "muster"; LIVE.lobbyPageWar = curWarNo(); renderLobby(); document.getElementById("lobby")?.scrollTo({ top: 0 }); },
+  lobbyhall: () => { if (!inLobby()) return; LIVE.lobbyPage = "hall"; LIVE.lobbyPageWar = curWarNo(); renderLobby(); document.getElementById("lobby")?.scrollTo({ top: 0 }); },
+  lobbymodeinfo: () => { if (!inLobby()) return; LIVE.lobbyModeInfo = !LIVE.lobbyModeInfo; renderLobby(); },
   lobbysave: () => saveWarSetup(),
   lobbybegin: () => saveWarSetup(true),
   lobbyready: async () => {
     if (!inLobby() || !LIVE.players[LIVE.uid] || DS_BUSY()) return;
     const w = curWarNo(), me = LIVE.players[LIVE.uid];
     const nextReady = Number(me.readyWar) === w ? 0 : w;
+    if (nextReady && !heroSetForWar(S)) { toast("Choose your hero in your profile first."); return; }
     me.readyWar = nextReady; me.sitOutWar = 0;
     renderLobby();
     if (window.DS && DS.setLobbyReady) await DS.setLobbyReady(nextReady, 0);

@@ -159,10 +159,14 @@ function rollover() {
   return true;
 }
 function enterLobbyState() {
-  const mine = LIVE.players[LIVE.uid] || {};
-  if (LIVE_S && LIVE_S.lobbyPrep) S = LIVE_S;
-  else if (!S || !S.lobbyPrep) { const st = mine.state ? JSON.parse(JSON.stringify(mine.state)) : null;
-    S = (st && st.lobbyPrep) ? st : Object.assign(freshLiveState(liveClock()), { cls: (st && st.cls) || "warrior", banner: (st && st.banner) || defaultBanner(), ob: 0, lobbyPrep: true }); }
+  const mine = LIVE.players[LIVE.uid] || {}, war = (LIVE.config && LIVE.config.war) || 1;
+  if (LIVE_S && LIVE_S.lobbyPrep && LIVE_S.war === war) S = LIVE_S;
+  else if (!S || !S.lobbyPrep || S.war !== war) {
+    const st = mine.state ? JSON.parse(JSON.stringify(mine.state)) : null;
+    const sameWarPrep = !!(st && st.lobbyPrep && st.war === war);
+    const base = freshLiveState(liveClock());
+    S = sameWarPrep ? Object.assign(base, st) : Object.assign(base, { war, cls: (st && st.cls) || "warrior", banner: (st && st.banner) || defaultBanner(), ob: 0, lobbyPrep: true, heroWar: 0 });
+  }
   if (mine.fromWeek && mine.fromWeek !== "0000-00-00" && LIVE.db) { // an old "next week" sign-up: pull it into this war so the roster includes them when registration closes
     mine.fromWeek = "0000-00-00"; myWrite(r => r.update({ fromWeek: "0000-00-00" })).catch(() => {}); }
   LIVE.stateLoaded = true; LIVE_S = S; MY_COLOR = teamColour(LIVE.uid); MY_NAME = (LIVE.names[LIVE.uid] && LIVE.names[LIVE.uid].name) || "You";

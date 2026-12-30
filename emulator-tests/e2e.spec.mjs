@@ -71,9 +71,10 @@ async function signIn(email, startUrl = BASE + "?emulator=1", ctxOptions = {}) {
 }
 const register = (p, nick, real, join) => p.evaluate(async ([nick, real, join]) => {
   if (join) await joinGame();
-  S.ob = 0; sheet = null; renderLobby();
+  S.ob = 0; sheet = null; editLobby(); S.heroWar = curWarNo(); renderLobby();
   document.getElementById("mynick").value = nick; document.getElementById("myreal").value = real;
   await registerMe();
+  await A.lobbyready();
 }, [nick, real, join]);
 const uidOf = p => p.evaluate(() => LIVE.uid);
 // what a direct database read by this page's signed-in account returns: "ok", "missing" or the error code
