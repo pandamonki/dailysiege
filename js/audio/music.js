@@ -118,7 +118,7 @@ const MUSIC = (() => {
   });
 
   // ----- sound effects, synthesised so they need no files: weapons, deaths, blasts, the sudden death horn, a level-up chime -----
-  let noiseBuf = null; const last = {}, SFX_GAP = { clash: .07, twang: .07, die: .09, boom: .15, magic: .1, castle: .25, horn: 1, levelup: .3, trap: .12 };
+  let noiseBuf = null; const last = {}, SFX_GAP = { clash: .07, twang: .07, die: .09, boom: .15, magic: .1, castle: .25, horn: 1, levelup: .3, trap: .12, stamp: .12, pin: .12 };
   const noise = () => { if (noiseBuf) return noiseBuf; const n = ac.sampleRate, b = ac.createBuffer(1, n, n), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return (noiseBuf = b); };
   function env(g, t, a, peak, dur) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
   function burst(t, dur, peak, type, freq, q) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise(); f.type = type; f.frequency.value = freq; f.Q.value = q || 1; s.connect(f); f.connect(g); g.connect(sfxOut); env(g, t, .004, peak, dur); s.start(t, Math.random() * .5); s.stop(t + dur + .05); }
@@ -141,6 +141,8 @@ const MUSIC = (() => {
     else if (name === "trap") { burst(t, .12, .3 * v, "bandpass", 1400, 3); tone(t, .1, .12 * v, "square", 300, 120); }
     else if (name === "horn") { [196, 247, 294].forEach((f, i) => { const o = ac.createOscillator(), fl = ac.createBiquadFilter(), g = ac.createGain(); o.type = "sawtooth"; o.frequency.value = f; fl.type = "lowpass"; fl.frequency.value = 900; o.connect(fl); fl.connect(g); g.connect(sfxOut); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(.09 * v, t + .25); g.gain.setValueAtTime(.09 * v, t + 1.1); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.7); o.start(t + i * .02); o.stop(t + 1.8); }); }
     else if (name === "levelup") { [523, 659, 784, 1047].forEach((f, i) => tone(t + i * .08, .25, .1 * v, "triangle", f)); }
+    else if (name === "stamp") { burst(t, .08, .35 * v, "bandpass", 1100, 1.4); tone(t, .16, .28 * v, "sine", 135, 52); }
+    else if (name === "pin") { burst(t, .06, .32 * v, "highpass", 2400, .9); tone(t, .14, .25 * v, "sine", 150, 58); tone(t + .015, .09, .14 * v, "triangle", 1750, 880); }
   }
   // battle drums: while a replay plays and there is no battle track, a low war-drum beat keeps time under the fighting
   let drumNext = 0, drumStep = 0;

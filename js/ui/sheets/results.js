@@ -47,7 +47,7 @@ function resultsSheet() {
     pactLines.push(`<li>${esc(N(h.backedBy))} sided with ${esc(N(h.pid))} against ${esc(N(h.other))}.</li>`));
   // gold: tomorrow's income for live games
   const myGb = R.goldBreak && R.goldBreak[R.me], myGParts = typeof goldParts === "function" ? goldParts(myGb) : [];
-  let goldLine = `<div class="stat"><b>${signedGold(me.gold || 0)}</b><span>battle gold${myGParts.length ? ` (${myGParts.join(", ")})` : " including contracts and bets"}</span></div>`;
+  let goldLine = `<div class="stat"><b>${signedGold(me.gold || 0)}</b><span>battle gold${myGParts.length ? ` (${myGParts.join(", ")})` : " including bounties, contracts and bets"}</span></div>`;
   { const lv = R.lvl && R.lvl[R.me]; if (lv) goldLine += `<div class="stat"><b>${lv.gain ? "+" + lv.gain : "0"}</b><span>hero level${lv.gain === 1 ? "" : "s"} gained${lv.gain ? ` (now ${lv.from + lv.gain})` : ""}</span></div>`; }
   if (isLive() && replay.day && R.board && dayNo < 7) {
     const { base, castle, catchUp, hires, total } = incomeFor(R.me, R.week, replay.day);
@@ -73,6 +73,7 @@ function resultsSheet() {
       ${goldLine}
     </div>
     ${personalReport(R)}
+    ${typeof bountiesClaimedHTML === "function" ? bountiesClaimedHTML(R.bountiesClaimed, N) : ""}
     ${typeof wagersHTML === "function" ? wagersHTML(R.wagers, N) : ""}
     ${(() => { const mvr = R.results.find(r => r.pid === mvp) || {}; return `<div class="sec mvp"><h3>Hero of the day</h3><div class="spread"><span>${crestMark(mvp, R.colors[mvp], "bcrest", banOf(mvp))}<b>${esc(N(mvp))}</b> · ${CLASSES[mvr.cls].name}</span>
       <span class="muted">${Math.round(mv.dealt).toLocaleString()} damage · ${mvr.kills || 0} hero kill${mvr.kills === 1 ? "" : "s"} · ${mvr.ukills || 0} unit kill${mvr.ukills === 1 ? "" : "s"}${mv.healed > 200 ? ` · ${Math.round(mv.healed)} healed` : ""}</span></div></div>`; })()}

@@ -67,6 +67,7 @@ function applySavedContracts(res, b) {
   res.contracts = b.contracts || {};
   res.offers = b.offers || null;
   if (b.goldBreak) res.goldBreak = JSON.parse(JSON.stringify(b.goldBreak));
+  if (b.bountiesClaimed) res.bountiesClaimed = b.bountiesClaimed;
   res.results.forEach(r => {
     const c = res.contracts[r.pid];
     if (c && c.pts) {

@@ -3016,3 +3016,73 @@ test("Daily Noticeboard shows new mercenary with bid button on Day 4+ and stops 
   assert.equal(out.freshAfterOpenCamp, false, "Opening Tavern should clear the Tavern pulse");
   assert.equal(out.freshAfterNoticeboard, false, "Opening Daily Noticeboard should clear the Tavern pulse");
 });
+
+test("pre-battle Wanted Poster events only trigger when bounties are added or raised, and castleBounty is broken out in end-of-match gold", () => {
+  const h = loadClientHarness(["js/replay/flow.js", "js/ui/sheets/info.js"]);
+  const out = h.run(`(() => {
+    const plans = [
+      { pid: "a", name: "Alice", color: "#c03030", cls: "warrior", level: 3, pacts: [], items: [], pieces: [], me: true },
+      { pid: "b", name: "Bob", color: "#3060c0", cls: "mage", level: 3, pacts: [], items: [], pieces: [] },
+      { pid: "c", name: "Cara", color: "#309040", cls: "ranger", level: 3, pacts: [], items: [], pieces: [] },
+    ];
+    const names = { a: "Alice", b: "Bob", c: "Cara" };
+    // Carried-over bounty only (no new additions): bountyEvents must be empty
+    const carryOnly = introData(plans, [], [], names, false, false, 0, { b: 100 }, {});
+    // New bounty on Cara (+150g) and raised bounty on Bob (100g -> 250g, +150g)
+    const raised = introData(plans, [], [], names, false, false, 0, { b: 250, c: 150 }, { b: 150, c: 150 });
+    // goldParts and bountiesClaimedHTML formatting
+    const gParts = goldParts({ heroes: 30, bounty: 80, castleBounty: 250 });
+    const claimedHtml = bountiesClaimedHTML([{ target: "b", by: "a", gold: 250 }], id => names[id] || id);
+    return {
+      carryCount: carryOnly.bountyEvents.length,
+      carryTotal: carryOnly.bounties.b,
+      raisedEvents: raised.bountyEvents,
+      gParts,
+      claimedHtml,
+    };
+  })()`);
+  assert.equal(out.carryCount, 0, "Carried-over bounties without new additions must not trigger Wanted Poster events");
+  assert.equal(out.carryTotal, 100, "Carried-over bounty total should still be present on introData.bounties");
+  assert.deepEqual(JSON.parse(JSON.stringify(out.raisedEvents)), [
+    { pid: "b", prev: 100, added: 150, total: 250 },
+    { pid: "c", prev: 0, added: 150, total: 150 },
+  ], "bountyEvents should include only newly added or raised bounties, sorted by total descending");
+  assert.ok(out.gParts.includes("+250 wanted bounty"), "goldParts should label castleBounty as wanted bounty");
+  assert.ok(out.gParts.includes("+80 bounties"), "goldParts should still include leaderboard bounties");
+  assert.ok(out.claimedHtml.includes("Alice") && out.claimedHtml.includes("Bob") && out.claimedHtml.includes("+250g"), "bountiesClaimedHTML should display killer, target, and gold");
+});
+
+test("runBattle records claimed castle bounties under goldBreak.castleBounty and fightDay preserves playerBountiesAdded without changing resultHash", () => {
+  const r = sim.run(`(() => {
+    const L = seatLayout(2, true, "classic");
+    const mk = (pid, seat, strong) => ({
+      pid, name: pid, color: seat === 0 ? "#c03030" : "#3060c0", cls: "warrior", level: strong ? 10 : 1,
+      castle: L.castles[seat], castleTier: 1, stance: "charge", hostile: [seat === 0 ? "b" : "a"], targets: [seat === 0 ? "b" : "a"],
+      pacts: [], items: [], prio: [], rules: [], ranks: {}, gear: {}, defences: {}, unitUp: {}, tree: emptyTree(),
+      pieces: strong
+        ? [
+          { kind: "champ", x: L.castles[seat].x, y: L.castles[seat].y, front: true },
+          { kind: "unit", type: "knight", x: L.castles[seat].x, y: L.castles[seat].y, front: true },
+          { kind: "unit", type: "knight", x: L.castles[seat].x, y: L.castles[seat].y, front: true },
+          { kind: "unit", type: "catapult", x: L.castles[seat].x, y: L.castles[seat].y, front: true },
+        ]
+        : [{ kind: "champ", x: L.castles[seat].x, y: L.castles[seat].y, front: true }],
+    });
+    const res1 = runBattle([mk("a", 0, true), mk("b", 1, false)], 12345, { N: L.N, dayNo: 2, fast: true, playerBounties: { b: 200 } });
+    const res2 = runBattle([mk("a", 0, true), mk("b", 1, false)], 12345, { N: L.N, dayNo: 2, fast: true, playerBounties: { b: 200 }, playerBountiesAdded: { b: 100 } });
+    const aRes = res1.results.find(x => x.pid === "a");
+    const gbA = res1.goldBreak.a || {};
+    const gbSum = Object.values(gbA).reduce((s, v) => s + v, 0);
+    return {
+      hashMatch: battleHash(res1) === battleHash(res2),
+      castleBounty: gbA.castleBounty || 0,
+      goldTotal: aRes ? aRes.gold : 0,
+      gbSum,
+      claimed: res1.bountiesClaimed || [],
+    };
+  })()`);
+  assert.equal(r.hashMatch, true, "playerBountiesAdded metadata must never alter battleHash");
+  assert.equal(r.castleBounty, 200, "Killer goldBreak must record 200g under castleBounty");
+  assert.equal(r.gbSum, r.goldTotal, "Sum of goldBreak categories must equal total battle gold");
+  assert.deepEqual(JSON.parse(JSON.stringify(r.claimed)), [{ target: "b", by: "a", gold: 200 }]);
+});

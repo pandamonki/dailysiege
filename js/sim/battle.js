@@ -317,7 +317,7 @@ function runBattle(plans, seed, opts = {}) {
   }
   // ----- set up players and armies -----
   plans.forEach(pl => {
-    P[pl.pid] = { ...pl, stance: STANCE_FIX[pl.stance] || pl.stance, bombs: (pl.bombs || []).map(b => ({ ...b })), alive: true, place: 0, kills: 0, ukills: 0, castles: 0, gold: 0, gbrk: { units: 0, heroes: 0, castles: 0, bounty: 0, hill: 0, santa: 0, betray: 0 }, fired: new Set(), retreat: false, defendAll: false, focusLeader: false, helpPid: null, helpUntil: 0,
+    P[pl.pid] = { ...pl, stance: STANCE_FIX[pl.stance] || pl.stance, bombs: (pl.bombs || []).map(b => ({ ...b })), alive: true, place: 0, kills: 0, ukills: 0, castles: 0, gold: 0, gbrk: { units: 0, heroes: 0, castles: 0, bounty: 0, castleBounty: 0, hill: 0, santa: 0, betray: 0 }, fired: new Set(), retreat: false, defendAll: false, focusLeader: false, helpPid: null, helpUntil: 0,
       clashUntil: new Map(),
       targets: (pl.targets || []).slice(), huntIndex: 0, ordV2: !!pl.ordV2, armyPlan: ARMY_PLANS.includes(pl.armyPlan) ? pl.armyPlan : "conquest", fallback: FALL_BACKS.includes(pl.fallback) ? pl.fallback : "none", fallbackUntil: 0, hitT: -9, castleHitT: -9, castleHitBy: null, trapT: -9, pacts: new Set(), hostileTo: new Set(pl.hostile), revenge: new Set(), feud: new Set(), bell: false, retreatT: -99, elimT: null };
   });
@@ -551,7 +551,7 @@ function runBattle(plans, seed, opts = {}) {
       } else P[kc.pid].gbrk[cat] += g;
     }
     if (pbG > 0) {
-      if (P[kc.pid].gbrk) P[kc.pid].gbrk.bounty += pbG;
+      if (P[kc.pid].gbrk) P[kc.pid].gbrk.castleBounty += pbG;
       bountiesClaimed.push({ target: v.pid, by: kc.pid, gold: pbG });
       log(`${nm(kc.pid)} claims the ${pbG}g castle bounty on ${nm(v.pid)}!`, "big");
     }
