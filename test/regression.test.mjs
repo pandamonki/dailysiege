@@ -1918,7 +1918,7 @@ test("ultimate impact pass: Shadow Dance 65% hero cap, Dragon-Slayer 40% cap, Ra
   assert.equal(r.dragonCap, .4);
   assert.equal(r.dragonCd, 100);
   assert.equal(r.bfuryBase, 25);
-  assert.equal(r.bfuryAtkMul, 1.4);
+  assert.equal(r.bfuryAtkMul, 1.25);
   assert.equal(r.rallyShield, .15);
   assert.ok(r.sdCasts >= 1 && r.sdPct <= .66, `Shadow Dance per-cast hero damage must stay <= 65% maxHP (got ${(r.sdPct * 100).toFixed(1)}%)`);
   assert.ok(r.avCasts >= 1 && r.avHeal > 0, `Avatar of War should heal via 20% active lifesteal (casts=${r.avCasts}, heal=${r.avHeal})`);

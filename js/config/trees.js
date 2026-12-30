@@ -114,7 +114,7 @@ const TREES = {
     ] },
     { id: "frost", name: "Frost", role: "Anti-dive warden", nodes: [
       TN("Chilling Touch", "passive", "mage_a2", "Basic attacks slow movement and attack speed by {0}% for 3s.", [[10, 15, 18.75]]),
-      TN("Frost Nova", "trigger", "mage_a2", "Blasts radius 2.4 for {0} + attack x.5 and roots for {1}s (half on heroes). Casts itself when 2+ enemies or an enemy hero come within 2.4 tiles.", [[56.25, 75, 93.75], [1.875, 2.5, 3.125]], ["#8fd8ff", "snow", "nova", 2.4], 9),
+      TN("Frost Nova", "trigger", "mage_a2", "Blasts radius 2.4 for {0} + attack x.5 and roots for {1}s (half on heroes). Casts itself when 2+ enemies or an enemy hero come within 2.4 tiles.", [[56.25, 75, 93.75], [1.875, 2.5, 3.125]], ["#8fd8ff", "snow", "nova", 2.4], 11),
       TN("Shatter", "passive", "mage_a2", "Rooted, frozen, or slowed enemies take +{0}% damage from all sources.", [[15, 25]]),
       TN("Ice Barrier", "synergy", "mage_a2", "Each Frost Nova shields you for {0}% max health and nearby allies for {1}% of theirs for 5s.", [[15, 25], [7.5, 12.5]]),
       TN("Cold Snap", "passive", "mage_a2", "Once per life, below 35% health, Frost Nova is ready again."),
@@ -243,7 +243,7 @@ const TREE_V2 = {
     "Poisoned Blades": [[3.75, 6.25, 8.75, 11.25], [18.75, 31.25, 43.75, 56.25]], "Caltrop Bomb": [[6.25, 11.25, 16.25, 21.25], [50, 62.5, 75, 87.5]], "Crippling Poison": [[12.5, 22.5]], "Corrosive Agent": [[10, 17.5]],
     "Reflexes": [[10, 17.5, 25, 32.5]], "Riposte": [[.65, .95, 1.25, 1.55]], "En Garde": [[18.75, 31.25], [7.5, 15]], "Flurry": [[6.25, 11.25]] },
   mage: { "Ignite": [[7.5, 12.5, 17.5, 22.5]], "Fireball": [[87.5, 150, 212.5, 275]], "Combustion": [[37.5, 68.75]], "Searing Flames": [[15, 25]],
-    "Chilling Touch": [[7.5, 12.5, 17.5, 22.5]], "Frost Nova": [[43.75, 75, 106.25, 137.5], [1.875, 2.5, 3.125, 3.75]], "Shatter": [[15, 25]], "Ice Barrier": [[15, 25], [7.5, 12.5]],
+    "Chilling Touch": [[7.5, 12.5, 17.5, 22.5]], "Frost Nova": [[43.75, 75, 106.25, 137.5], [1.875, 2.5, 3.125, 3.75]], "Shatter": [[10, 18]], "Ice Barrier": [[12, 20], [6, 10]],
     "Arcane Mastery": [[.375, .625, .875, 1.125], [10, 16.25, 22.5, 28.75]], "Disrupt": [[1, 1.75, 2.5, 3.25], [43.75, 68.75, 93.75, 118.75]], "Mana Shield": [[18.75, 31.25]], "Empowered Synergies": [[25, 43.75], [12.5, 21.25]] },
   archer: { "Eagle Eye": [[.25, .4375, .625, .8125], [5, 10, 15, 20]], "Arrow Volley": [[31.25, 56.25, 81.25, 106.25]], "Ricochet": [[18.75, 31.25]], "Pinning Shot": [[12.5, 21.25]],
     "Fleet Footed": [[6.25, 12.5, 18.75, 25], [7.5, 12.5, 17.5, 22.5]], "Spike Trap": [[37.5, 68.75, 100, 131.25], [1.875, 2.5, 3.125, 3.75]], "Net Shot": [[1.25, 2.125]], "Entangling Wire": [[1.25, 1.875], [37.5, 62.5], [31.25, 50]],
@@ -256,7 +256,7 @@ const TREE_V5 = {
   warrior: { "Iron Clad": [[5, 10, 15, 20], [3.75, 7.5, 11.25, 15]], "Taunting Shout": [[6.25, 10, 13.75, 17.5]], "Shield Bash": [[45, 90], [4, 6.5]], "Cleave": [[15, 25, 35, 45]], "Executioner's Whirlwind": [[12, 20, 28, 36]], "Bloodthirst": [[3.75, 6.25]], "Blood Rage": [[5, 8.75]], "Marching Cadence": [[12.5, 21.25, 30, 38.75]], "Command Banner": [[8, 18, 26, 34]], "Inspiring Presence": [[15, 28]], "Sapper Coordination": [[20, 40]] },
   archer: { "Eagle Eye": [[.25, .5, .75, 1], [4, 8, 11, 14]], "Headshot": [[65, 110, 155, 200]], "Spike Trap": [[68.75, 112.5, 156.25, 200], [1.875, 2.5, 3.125, 3.75]], "Entangling Wire": [[1.25, 1.875], [37.5, 62.5], [18, 30]] },
   rogue: { "Ambush": [[35, 70, 105, 145], [1, 1.25, 1.5, 1.75]], "Poisoned Blades": [[2.5, 5, 7.5, 10], [11, 22, 33, 44]], "Caltrop Bomb": [[6.25, 11.25, 16.25, 21.25], [35, 42, 49, 55]], "Crippling Poison": [[8, 16]], "Vanish": [[8, 5]], "Smoke Bomb": [[2.25, 4.5]], "Reflexes": [[7, 12, 17, 22]], "En Garde": [[16, 24], [4, 8]], "Flurry": [[4, 8]] },
-  mage: { "Ignite": [[10, 15, 20, 25]], "Fireball": [[75, 130, 185, 245]], "Combustion": [[30, 50]], "Chilling Touch": [[8, 12, 16, 20]], "Frost Nova": [[80, 115, 150, 185], [1.875, 2.5, 3.125, 3.75]], "Arcane Mastery": [[.5, .75, 1, 1.25], [8, 14, 20, 26]], "Disrupt": [[1.25, 2, 2.75, 3.5], [80, 120, 160, 200]], "Mana Shield": [[25, 40]], "Empowered Synergies": [[37.5, 56.25], [12, 20]] },
+  mage: { "Ignite": [[10, 15, 20, 25]], "Fireball": [[75, 130, 185, 245]], "Combustion": [[30, 50]], "Chilling Touch": [[8, 12, 16, 20]], "Frost Nova": [[65, 95, 125, 155], [1.875, 2.5, 3.125, 3.75]], "Arcane Mastery": [[.5, .75, 1, 1.25], [8, 14, 20, 26]], "Disrupt": [[1.25, 2, 2.75, 3.5], [80, 120, 160, 200]], "Mana Shield": [[25, 40]], "Empowered Synergies": [[37.5, 56.25], [12, 20]] },
   shaman: { "Grounding Totem": [[4, 8, 12, 16], [5, 9, 13, 17]], "War Drum Pulse": [[18.75, 30], [10, 17.5]], "Static Surge": [[6, 11, 16, 21], [30, 45, 60, 75]], "Chain Lightning": [[3, 4, 4, 5], [75, 125, 175, 225]] },
 };
 Object.keys(TREE_V5).forEach(cls => TREES[cls].forEach(tr => tr.nodes.forEach(n => { if (TREE_V5[cls][n.name]) n.w5 = TREE_V5[cls][n.name]; })));
@@ -306,12 +306,12 @@ const SKILL_FX = {
   weakenStacks: 5,
   cloudDur: 7, cloudR: 2, cloudDps: 65, cloudAtk: .3, cloudBlind: .4,
   rollHp: .3, rollDur: 2, rollR: 1.5,
-  bfuryDur: 4, bfuryStrikes: 7, bfuryBase: 25, bfuryAtkMul: 1.4,
+  bfuryDur: 3.5, bfuryStrikes: 6, bfuryBase: 25, bfuryAtkMul: 1.25,
   // Mage
   pyroMul: 1.5,
   meteorR: 3, meteorDmg: 600, meteorAtk: 3, meteorCastle: 600, meteorStun: 1.5, meteorBurnDps: 20, meteorBurnDur: 6,
   coldSnapHp: .35,
-  blizzDur: 8, blizzR: 4, blizzDps: 65, blizzAtk: .5, blizzSlow: .5, blizzAsDown: .3,
+  blizzDur: 7, blizzR: 4, blizzDps: 52, blizzAtk: .4, blizzSlow: .5, blizzAsDown: .3,
   siphonAtk: .95, siphonFreeze: 1.25, siphonAs: .25, siphonDur: 4,
   warpDur: 6, warpR: 5, warpBuf: .5,
   // Archer
