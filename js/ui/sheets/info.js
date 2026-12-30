@@ -488,11 +488,20 @@ function abilLines(k, r) {
   if (!r) return null;
   if (k === "a4") return [["Health", `+${Math.round(VIG_PER * 100 * r)}%`], ["Damage", `+${Math.round(VIG_PER * 100 * r)}%`]];
   const st = { ...champNow(), pick: S.picks[k] }, lines = ABIL_STATS[S.cls][k](r, st);
-  if (PASSIVE[S.cls] !== k) lines.push(["Recharge", `${(COOLDOWN[S.cls][k] * BAL.cd * (1 - .1 * (r - 1)) * (S.gear.charm >= 2 ? .8 : 1)).toFixed(1)}s`]);
+  if (PASSIVE[S.cls] !== k) lines.push(["Recharge", `${(COOLDOWN[S.cls][k] * BAL.cd * (1 - .1 * (r - 1)) * (S.gear.charm >= 2 ? CHARM_CD : 1)).toFixed(1)}s`]);
   return lines;
 }
 
 const PATCHES = [
+  { v: "v1.55.1 · Bounty Board, Balance & Sorting", date: "2026-12-30", size: "small",
+    items: [
+      "Added the anonymous Castle Bounty Board in Jared's Tavern: pay gold upfront (non-refundable, 50g–500g) to place a bounty on a rival's castle for the next planning phase. Bounties cut First Knocked Out betting odds, pay the full pot to whoever razes the castle, and carry over and accumulate if the castle survives.",
+      "Rebalanced hero base skills: Ranger Piercing Shot cooldown 10s (was 8s) and 40/70/100 base damage; Warrior Ground Slam 30/60/90 base damage; Shaman Healing Wave 45/70/95 base heal (tooltip aligned to its 2-tile range); Rogue Flicker Strike adds 20/35/50 flat base damage; Mage Teleport shield increased to 15/22.5/30% max health, now works after your castle falls, and blasts nearby enemies for 35/65/95 + attack ×0.4 magic damage on departure.",
+      "Improved bot loadouts: bots now prefer class-matched items and unit compositions (70/30 smart mix), avoid redundant block/crit items, promote a field soldier to Captain, and equip a synergistic Captain item from Day 3 onward.",
+      "Rebalanced Weekly Rituals: trimmed Warhorn of Fury (+15% move speed, +10% attack speed) and Arcane Surge (+15% hero health, 20% faster cooldowns); buffed Undying Resolve (+30% damage and 20% damage reduction below half health) and Siegebreaker (+50% structure damage and 20% less damage taken from castles and towers).",
+      "Tuned Armoury Charms: Hare's Foot +10% move speed (was +15%), Sage's Amulet 10% shorter cooldowns (was 20%), and Phoenix Feather 35% faster respawn (was 50%).",
+      "Sorted units by castle tier then price in Recruit and Upgrades, and sorted items by tier and price in the Captain shop and Balance Portal.",
+    ] },
   { v: "v1.55 · Custom Maps & War Modes", date: "2026-12-30", size: "large",
     sections: [["Battlefield Maps", [
       "Added host Map Selection in War Setup (locked when registration closes) and a Mode & Map picker in Practice.",

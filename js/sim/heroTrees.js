@@ -853,23 +853,31 @@ function makeTreeKit(X) {
     if (e.order === "guard" && P[e.pid].castle && !P[e.pid].castle.dead && hyp(nx - P[e.pid].castle.x, ny - P[e.pid].castle.y) > GUARD_LEASH) return false;
     if (X.wallAt(e, nx, ny)) return false;
     ev({ ty: "ultfx", k: "assassin", x0: e.x, y0: e.y, x: t.x, y: t.y, r: 1, dur: .5 }); e.x = nx; e.y = ny; e.tgt = t; e.rt = .6; slash(t, "#9a6bd6");
-    deal(e, t, e.atk * V(e, 3, 0, 0), { aoe: 1, big: 1, noFinish: 1, keepStealth: 1 }); return { x: t.x, y: t.y };
+    deal(e, t, V(e, 3, 0, 0) + e.atk * V(e, 3, 0, 1), { aoe: 1, big: 1, noFinish: 1, keepStealth: 1 }); return { x: t.x, y: t.y };
   };
   FN["mage.3.0"] = e => { // Teleport
     const inSd = X.sd();
-    if (e.orphan && !inSd) return false; const near = fighters(e, e.x, e.y, 2).filter(o => !siege(o)); if (!near.length) return false;
+    const near = fighters(e, e.x, e.y, 2).filter(o => !siege(o)); if (!near.length) return false;
     const now = T(), burst = (e.hurt2 || []).reduce((s, h) => s + (h[0] > now - 2 ? h[1] : 0), 0); // overwhelmed: 3+ enemies close, 20% of max health lost in 2s, or below 40% health
     if (near.length < 3 && burst < e.maxhp * .2 && e.hp / e.maxhp >= .4) return false;
     const sx = e.x, sy = e.y, p = P[e.pid];
-    if (inSd) {
+    const blastDmg = V(e, 3, 0, 1) + e.atk * .4;
+    aoe(sx, sy, 2, "#b48cff", .5);
+    foes(e, sx, sy, 2).forEach(o => deal(e, o, blastDmg, { aoe: 1, big: 1, atype: "magic" }));
+    if (inSd || e.orphan) {
       const ax = NN / 2, ay = NN / 2, lim = Math.max(1, (X.sdR() || 6) - .45);
-      const allFoes = fighters(e, ax, ay, lim + 2);
+      const allFoes = inSd ? fighters(e, ax, ay, lim + 2) : fighters(e, e.x, e.y, 5);
       let best = null, bestSc = -1e9;
       for (let k = 0; k < 16; k++) {
         const a = k * Math.PI / 8;
         let cx = e.x + dcos(a) * TELEPORT_R, cy = e.y + dsin(a) * TELEPORT_R;
-        const rr = hyp(cx - ax, cy - ay);
-        if (rr > lim) { cx = ax + (cx - ax) / rr * lim; cy = ay + (cy - ay) / rr * lim; }
+        if (inSd) {
+          const rr = hyp(cx - ax, cy - ay);
+          if (rr > lim) { cx = ax + (cx - ax) / rr * lim; cy = ay + (cy - ay) / rr * lim; }
+        } else {
+          cx = Math.max(.6, Math.min(NN - .6, cx));
+          cy = Math.max(.6, Math.min(NN - .6, cy));
+        }
         if (X.wallAt(e, cx, cy)) continue;
         const moved = hyp(cx - e.x, cy - e.y);
         const minD = allFoes.length ? Math.min(...allFoes.map(o => hyp(o.x - cx, o.y - cy))) : TELEPORT_R;

@@ -237,6 +237,21 @@ async function resolveDue(db, gameId, { now: fixedTime, maxDays = 8, send = null
       }
       const sk2 = skew * 864e5;
       const battleRef = gameRef.collection("battles").doc(battleId(day, cur.war || 1));
+      const bountyQRef = gameRef.collection("server").doc("bounties");
+      const bqSnap = await tx.get(bountyQRef);
+      const curWarNo = cur.war || 1;
+      const curActiveB = cur.bounties && cur.bounties.war === curWarNo ? (cur.bounties.active || {}) : {};
+      const qData = bqSnap.exists && bqSnap.data().war === curWarNo ? bqSnap.data() : null;
+      const curPendingB = (qData && qData.pending && qData.pending[day]) || {};
+      const settlePB = g().get("settlePlayerBounties");
+      const nextB = typeof settlePB === "function" ? settlePB(doc || {}, curActiveB, curPendingB) : { nextActive: {}, nextAdded: {} };
+      const hasNextB = Object.keys(nextB.nextActive).length > 0;
+      const bountyUpdate = hasNextB ? { bounties: { war: curWarNo, day: next, active: plain(nextB.nextActive), added: plain(nextB.nextAdded) } } : (cur.bounties ? { bounties: FieldValue.delete() } : {});
+      if (qData && qData.pending && Object.prototype.hasOwnProperty.call(qData.pending, day)) {
+        const restPending = { ...qData.pending };
+        delete restPending[day];
+        tx.set(bountyQRef, { war: curWarNo, pending: restPending });
+      }
       let battleStream = FieldValue.delete();
       if (doc && !saved && !(await tx.get(battleRef)).exists) {
         tx.create(battleRef, doc);
@@ -250,7 +265,7 @@ async function resolveDue(db, gameId, { now: fixedTime, maxDays = 8, send = null
             endsAt: Timestamp.fromMillis(starts + Math.round(doc.duration * 1000)) };
         }
       }
-      tx.update(gameRef, { battleStream, ...(doc ? {} : { skipDays: FieldValue.arrayUnion(day) }), planDay: next, nextPlanDay: after, nextLockAt: Timestamp.fromMillis(lockInstant(next, cur.tz, cur.lockHour) - sk2), lockAfter: Timestamp.fromMillis(lockInstant(after, cur.tz, cur.lockHour) - sk2), clockWar: cur.war || 1, resolvedAt: Timestamp.fromMillis(now), ...(skew !== (cur.testSkew || 0) ? { testSkew: skew } : {}) });
+      tx.update(gameRef, { battleStream, ...bountyUpdate, ...(doc ? {} : { skipDays: FieldValue.arrayUnion(day) }), planDay: next, nextPlanDay: after, nextLockAt: Timestamp.fromMillis(lockInstant(next, cur.tz, cur.lockHour) - sk2), lockAfter: Timestamp.fromMillis(lockInstant(after, cur.tz, cur.lockHour) - sk2), clockWar: cur.war || 1, resolvedAt: Timestamp.fromMillis(now), ...(skew !== (cur.testSkew || 0) ? { testSkew: skew } : {}) });
       return true;
     });
     if (claimed === "retry") { i--; continue; }

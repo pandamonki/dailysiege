@@ -366,8 +366,9 @@ function practiceInputs() {
   const modeId = typeof practiceModeId === "function" ? practiceModeId() : "classic";
   const mapId = typeof practiceMapId === "function" ? practiceMapId() : "classic";
   const mDef = typeof modeDef === "function" ? modeDef(modeId) : {};
+  const pb = typeof activeBounties === "function" ? activeBounties() : {};
   const opts = { N, ...(mapId !== "classic" ? { mapId } : {}), ...(modeId !== "classic" ? { modeId } : {}), ...(mDef.fixedTeams ? { fixedTeams: true } : {}), ...(mDef.climbBonus ? { climbBonus: true } : {}), finalDay: DAY === 7, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true,
-    balV4: true, suddenV1: true, treesV1: true, heroV3: heroV3Now(), santa: typeof santaNow === "function" ? santaNow() : SANTA_BOSS, santaRapier: !!(S && S.santaRapier), centerRapiers: Math.max(0, (S && S.centerRapiers) || 0), dayNo: DAY,
+    balV4: true, suddenV1: true, treesV1: true, heroV3: heroV3Now(), santa: typeof santaNow === "function" ? santaNow() : SANTA_BOSS, santaRapier: !!(S && S.santaRapier), centerRapiers: Math.max(0, (S && S.centerRapiers) || 0), ...(Object.keys(pb).length ? { playerBounties: pb } : {}), dayNo: DAY,
     ranks: rankMap(board, plans.map(p => p.pid)), twist: pracTwist(), pactAge: pracPactAge() };
   const yesterday = S.pHist && S.pHist["day" + (DAY - 1)];
   return JSON.parse(JSON.stringify({ plans, board, opts, seed: 7919 * DAY + 101, persist,
@@ -389,7 +390,7 @@ function playPractice(inputs, saved) {
   }
   const offers = { you: pracOffers() }, contracts = settleContracts(res, S.contract ? { you: S.contract } : {}, offers, opts.twist);
   applySavedContracts(res, { contracts, offers });
-  const bs = settleBets(res, Object.fromEntries(plans.map(p => [p.pid, p.bets || {}])), opts.ranks, plans.map(p => p.pid), DAY);
+  const bs = settleBets(res, Object.fromEntries(plans.map(p => [p.pid, p.bets || {}])), opts.ranks, plans.map(p => p.pid), DAY, opts.playerBounties);
   res.wagers = bs.wagers;
   res.results.forEach(r => {
     const dg = bs.delta[r.pid] || 0;
@@ -406,7 +407,7 @@ function playPractice(inputs, saved) {
     xp: Object.fromEntries(Object.entries(res.lvl).map(([k, v]) => [k, v.xp])),
     gold: Object.fromEntries(res.results.map(r => [r.pid, r.gold])), goldBreak: res.goldBreak || {}, team: !!res.team,
     names: Object.fromEntries(inputs.plans.map(p => [p.pid, p.name])), ults: res.ultCast, ultTimes: res.ultTimes, awards: res.awards,
-    wagers: bs.wagers, trapsUsed: res.trapsUsed, blessed: !!inputs.plans[0].blessing, mercs, rapiers: res.rapiers,
+    wagers: bs.wagers, ...(res.bountiesClaimed && res.bountiesClaimed.length ? { bountiesClaimed: res.bountiesClaimed } : {}), trapsUsed: res.trapsUsed, blessed: !!inputs.plans[0].blessing, mercs, rapiers: res.rapiers,
     transfers: inputs.transfers, santaKill: res.santaKill || null,
     betrayals: res.hl.filter(h => h.kind === "betray").flatMap(h => (h.victims && h.victims.length ? h.victims : [h.other]).map(v => ({ pid: h.pid, other: v, bmode: h.bmode || "base" }))) };
   if (DAY === 1 || !S.pHist) S.pHist = {};

@@ -673,7 +673,7 @@ test("weekly rituals: all five rituals exist and apply their battle effects", ()
   })()`));
   assert.deepEqual(r.keys, ["siege", "fury", "bastion", "arcane", "undying"]);
   assert.ok(Math.abs(r.bastCastle / r.baseCastle - 1.35) < 1e-6, `Bastion castle HP ratio ${r.bastCastle / r.baseCastle}`);
-  assert.ok(Math.abs(r.arcHero / r.baseHero - 1.2) < 1e-6, `Arcane hero HP ratio ${r.arcHero / r.baseHero}`);
+  assert.ok(Math.abs(r.arcHero / r.baseHero - 1.15) < 1e-6, `Arcane hero HP ratio ${r.arcHero / r.baseHero}`);
   assert.equal(r.logs, true, "each ritual announces itself in the battle log");
 });
 
@@ -1460,7 +1460,7 @@ test("Disrupt and Chain Lightning respect magic resistance while Piercing Shot u
       });
     };
     return [first("mage", { b3: [4, 1] }), first("shaman", { b1: [4, 1] }), first("archer", { base: 1 })];`);
-  assert.deepEqual(r, [[69, 1], [67, 1], [60, 1]]);
+  assert.deepEqual(r, [[69, 1], [67, 1], [51, 1]]);
 });
 
 test("targeted taunts keep one clean line per rival and cannot exceed the number of other seats", () => {

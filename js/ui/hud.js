@@ -109,6 +109,15 @@ function noticeboardHTML(tw) {
     ally = `<div class="nbsec"><small>Alliances since the last battle</small>${ev.length ? `<ul>${ev.map(e => `<li>${line(e)}</li>`).join("")}</ul>` : `<p class="muted">No changes.</p>`}</div>`; } } catch (e) {}
   const cx = myOffers().length ? `<div><button class="btn small" data-act="opentoday">Daily Contract</button>${c ? `<small>${esc(c.c.name)}</small>` : ""}</div>` : "";
   const tgb = `<div><button class="btn small" data-act="sealgo" data-v="strategy">Daily Target</button>${targetsReady() ? `<small>✓ ${S.lists.hostile.length} selected</small>` : ""}</div>`;
+  let btySec = "";
+  if (typeof activeBounties === "function") {
+    const pb = activeBounties(), entries = Object.entries(pb).sort((a, b) => b[1] - a[1]);
+    if (entries.length) {
+      const nmOf = id => (id === (isLive() ? LIVE.uid : "you") ? "You" : (typeof cxName === "function" ? cxName(id) : id));
+      const lines = entries.map(([id, g]) => `<li><b>${esc(nmOf(id))}</b> — <b>${g}g</b> castle bounty</li>`).join("");
+      btySec = `<div class="nbsec"><small>Tavern Bounty Board</small><ul>${lines}</ul><button class="btn small" data-act="openbounties">Open Bounty Board</button></div>`;
+    }
+  }
   const dayNo = isLive() ? liveClock().dayNo : DAY;
   const day1 = dayNo <= 1, eff = day1 ? `<p class="nbwel"><b>Welcome to the first day of the war!</b> Set your castle, raise your army and seal your orders. The daily effects begin tomorrow.</p>` : tw ? twistStripHTML(false, true) : "";
   const mult = dayNo === 7
@@ -116,7 +125,7 @@ function noticeboardHTML(tw) {
     : dayNo >= KINGSLAYER_FROM_DAY
       ? `<p class="twistnote"><b>Kingslayer active:</b> Destroying the 1st-place leader's castle pays +${KINGSLAYER_PTS} bonus points on Days 5–7.</p>`
       : "";
-  return `<h3 class="nbh">Daily Noticeboard</h3>${eff}${mult}${ally}<div class="twcx">${cx}${tgb}</div><small class="muted">Tap anywhere to close</small>`;
+  return `<h3 class="nbh">Daily Noticeboard</h3>${eff}${mult}${btySec}${ally}<div class="twcx">${cx}${tgb}</div><small class="muted">Tap anywhere to close</small>`;
 }
 // a day of this war that passed without a battle (the server counted fewer than two lords): said plainly instead of leaving lords waiting
 function skippedNote() { if (!isLive() || !LIVE.config) return ""; const ck = liveClock(), sk = (LIVE.config.skipDays || []).filter(d => d === addDays(ck.planDay, -1) && !LIVE.battles[d]); // only the last day, so it never crowds out the usual hints for long

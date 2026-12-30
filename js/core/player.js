@@ -135,6 +135,13 @@ function planBackups() {
   const tag = planDayTag();
   return [S.daySnap, S.sealedStart, pending].filter(s => s && s._tag === tag);
 }
+function keepBountyOnReset(amount) {
+  const g = Math.max(0, Math.floor(+amount || 0));
+  if (!g) return;
+  planBackups().forEach(snap => {
+    if (Number.isFinite(snap.gold)) snap.gold = Math.max(0, snap.gold - g);
+  });
+}
 // Firestore may return keys in a different order. Compare values without cloning
 // the whole army each time the map toolbar redraws.
 function samePlanValue(a, b) {

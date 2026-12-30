@@ -24,6 +24,7 @@ const { setBots, expandWar, claimBotSeat } = require("./lib/bots");
 const { endWarNow, deleteGame, leaveGame, cleanBrokenWars } = require("./lib/wars");
 const { diplomacyAction } = require("./lib/diplomacy");
 const { allianceBoardAction } = require("./lib/allianceBoard");
+const { placeBounty } = require("./lib/bounties");
 const { isAdminAuth, listAllWars, getWarDetail, checkWarAction, listAnnouncements, saveAnnouncement, deleteAnnouncement, sendAnnouncementPush, publishDueAnnouncements, getBalanceConfig, saveBalanceConfig, getEventsConfig, saveEventsConfig } = require("./lib/admin");
 const { REGION, TRIGGER_REGION } = require("./region");
 
@@ -291,4 +292,11 @@ exports.allianceBoardAction = onCall(async request => {
   const d = request.data || {}, gameId = String(d.gameId || "");
   if (!/^[A-Za-z0-9_-]{6,64}$/.test(gameId)) throw new HttpsError("invalid-argument", "Which game?");
   return allianceBoardAction(getFirestore(), gameId, request.auth.uid, d).catch(warErr("allianceBoardAction", gameId));
+});
+
+exports.placeBounty = onCall(async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
+  const d = request.data || {}, gameId = String(d.gameId || "");
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(gameId)) throw new HttpsError("invalid-argument", "Which game?");
+  return placeBounty(getFirestore(), gameId, request.auth.uid, d).catch(warErr("placeBounty", gameId));
 });

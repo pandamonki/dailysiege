@@ -1,4 +1,4 @@
-// Tavern: two tabs — Betting (rank-based wagers on Day Winner & First Knocked Out) and Mercenaries (sealed bids from Day 4).
+// Tavern: three tabs — Betting (rank-based wagers), Bounties (anonymous castle bounties), and Mercenaries (sealed bids from Day 4).
 
 const mercOpen = () => !!S && (isLive() ? liveClock().dayNo : DAY) >= MERC_DAY;
 const mercDocOf = k => { if (isLive()) { const ck = liveClock(), b = LIVE.battles[addDays(ck.planDay, -k)]; return b && b.week === ck.week ? b : null; } const h = (S.mercHist || {})[DAY - k]; return h ? { mercs: h } : null; };
@@ -37,6 +37,32 @@ function betDraftStake(market) {
   return cur ? cur.gold : BET_STEP;
 }
 
+// ---- Tavern Bounty Board helpers ----
+function activeBounties() {
+  if (isLive()) {
+    const b = LIVE.config && LIVE.config.bounties;
+    return b && b.war === (LIVE.config.war || 1) ? cleanBountyMap(b.active) : {};
+  }
+  return cleanBountyMap(S && S.bounties && S.bounties.active);
+}
+function addedBounties() {
+  if (isLive()) {
+    const b = LIVE.config && LIVE.config.bounties;
+    return b && b.war === (LIVE.config.war || 1) ? cleanBountyMap(b.added) : {};
+  }
+  return cleanBountyMap(S && S.bounties && S.bounties.added);
+}
+function myPendingBounties() {
+  const today = planDayKey();
+  const src = S && S.bounties && S.bounties.myPending && S.bounties.myPending[today];
+  return cleanBountyMap(src);
+}
+function activeBountyCount() { return Object.keys(activeBounties()).length; }
+function bountyDraftGold() {
+  const d = sheet && sheet.btyGold;
+  return d != null && d >= BOUNTY_BOARD_MIN ? d : BOUNTY_BOARD_MIN;
+}
+
 function mercStatsHTML(m, id) {
   const cnt = m.units.reduce((a, t) => { a[t] = (a[t] || 0) + 1; return a; }, {});
   return `<div class="mstats">${Object.entries(cnt).map(([t, n]) => { const u = UNITS[t], sm = UNIT_SIM[t];
@@ -52,7 +78,7 @@ function bettingTabHTML() {
   }
   const mkt = BET_MARKETS[sheet.bm] ? sheet.bm : "winner";
   const mInfo = BET_MARKETS[mkt];
-  const rows = betBoardData(), n = rows.length;
+  const rows = betBoardData(), n = rows.length, pb = activeBounties();
   const active = myBets(), curBet = active[mkt] || null;
   const eligible = rows.filter(r => !(mkt === "firstout" && r.me));
   const pickId = (sheet.bpick && sheet.bpick[mkt] && eligible.some(r => r.id === sheet.bpick[mkt]))
@@ -60,25 +86,32 @@ function bettingTabHTML() {
     : (curBet && eligible.some(r => r.id === curBet.pid) ? curBet.pid : (eligible[0] && eligible[0].id));
   const picked = rows.find(r => r.id === pickId) || null;
   const stake = betDraftStake(mkt);
-  const pickOdds = picked ? betOdds(picked.rank, n, mkt) : 2.5;
+  const pickOdds = picked ? betOdds(picked.rank, n, mkt, pb[picked.id] || 0) : 2.5;
   const payout = betPayout(stake, pickOdds);
   const activeSummary = BET_MARKET_KEYS.filter(k => active[k]).map(k => {
     const b = active[k], r = rows.find(x => x.id === b.pid);
-    const od = betOdds(r ? r.rank : 0, n, k);
+    const od = betOdds(r ? r.rank : 0, n, k, pb[b.pid] || 0);
     return `<div class="tv-slip"><span><b>${esc(BET_MARKETS[k].short)}:</b> ${esc(r ? r.name : "A lord")} · ${b.gold}g @ ${betOddsLabel(od)} → <b>${betPayout(b.gold, od)}g</b></span><button class="btn small" data-act="bclear" data-v="${k}" ${dis()}>Clear</button></div>`;
   }).join("");
 
   const list = rows.map(r => {
     const blocked = mkt === "firstout" && r.me;
-    const od = betOdds(r.rank, n, mkt);
+    const bGold = pb[r.id] || 0;
+    const od = betOdds(r.rank, n, mkt, bGold);
+    const baseOd = betOdds(r.rank, n, mkt, 0);
+    const oddsCut = mkt === "firstout" && bGold > 0 && od < baseOd;
     const on = !blocked && r.id === pickId;
     const backed = curBet && curBet.pid === r.id;
     const hot = od >= 3.0;
+    const subTxt = blocked ? "Can't bet on yourself"
+      : backed ? `Backed · ${curBet.gold}g${oddsCut ? ` · 🎯 ${bGold}g bounty` : ""}`
+      : oddsCut ? `🎯 ${bGold}g castle bounty · odds cut from ${betOddsLabel(baseOd)}`
+      : r.rank ? `${r.pts} pts` : curDayNo() === 1 ? "Day 1 · even odds" : "Even odds · no points yet";
     return `<button type="button" class="tv-row${on ? " on" : ""}${backed ? " backed" : ""}${blocked ? " blocked" : ""}" data-act="bpick" data-k="${mkt}" data-v="${esc(r.id)}" ${blocked ? "disabled" : ""}>
       <span class="tv-rk">${r.rank ? "#" + r.rank : "—"}</span>
       <img class="bmini" alt="" src="${bannerURL(r.banner, r.color, 40, 52)}">
-      <span class="tv-who"><b>${esc(r.name)}${r.me && r.name !== "You" ? " (You)" : ""}</b><small>${blocked ? "Can't bet on yourself" : backed ? `Backed · ${curBet.gold}g` : r.rank ? `${r.pts} pts` : curDayNo() === 1 ? "Day 1 · even odds" : "Even odds · no points yet"}</small></span>
-      <span class="tv-odds${hot ? " hot" : ""}">${betOddsLabel(od)}</span>
+      <span class="tv-who"><b>${esc(r.name)}${r.me && r.name !== "You" ? " (You)" : ""}</b><small>${esc(subTxt)}</small></span>
+      <span class="tv-odds${hot ? " hot" : ""}${oddsCut ? " cut" : ""}">${betOddsLabel(od)}</span>
     </button>`;
   }).join("");
 
@@ -149,16 +182,102 @@ function campSheetV1Body() {
     ${MERC_V1_IDS.map(id => [id, MERCS[id]]).map(card).join("")}`;
 }
 
+function bountiesTabHTML() {
+  const rows = betBoardData(), n = rows.length, pb = activeBounties(), added = addedBounties(), mine = myPendingBounties();
+  const dayNo = mercDayNo(), isFinal = dayNo >= 7, ro = isLive() && LIVE.readOnly;
+  const wanted = rows.filter(r => (pb[r.id] || 0) > 0).sort((a, b) => (pb[b.id] || 0) - (pb[a.id] || 0));
+  const wantedHTML = wanted.length
+    ? `<div class="bb-board"><div class="bb-wanted${wanted.length > 1 ? " multi" : ""}">${wanted.map((r, idx) => {
+      const tot = pb[r.id], nw = added[r.id] || 0;
+      const fo = betOdds(r.rank, n, "firstout", tot);
+      const badge = nw >= tot ? "New today" : nw > 0 ? `+${nw}g added` : "Carried over";
+      const tilt = wanted.length > 1 ? (idx % 2 === 0 ? " tilt-l" : " tilt-r") : "";
+      const heroImg = r.cls && typeof spriteURL === "function" ? `<img class="bb-hero" alt="" src="${spriteURL("c-" + r.cls)}">` : "";
+      return `<article class="bb-poster${tilt}${r.me ? " me" : ""}">
+        <span class="bb-pin" aria-hidden="true"></span>
+        <div class="bb-pframe">
+          <div class="bb-phead">WANTED</div>
+          <div class="bb-psub">RAZE THE KEEP</div>
+          <div class="bb-portrait">
+            <img class="bb-banner" alt="" src="${bannerURL(r.banner, r.color, 52, 68)}">
+            ${heroImg}
+          </div>
+          <b class="bb-pname">${esc(r.name)}${r.me && r.name !== "You" ? " (You)" : ""}</b>
+          <div class="bb-prew"><span>REWARD</span></div>
+          <div class="bb-pot"><i class="coin"></i>${tot}g</div>
+          <div class="bb-pfoot">${esc(badge)} · ${betOddsLabel(fo)} out</div>
+        </div>
+      </article>`;
+    }).join("")}</div></div>`
+    : `<p class="muted bb-none">No active castle bounties for tonight's battle. Bounties posted today are announced at the start of the next planning phase.</p>`;
+
+  if (isFinal) {
+    return `<div class="sec tight"><h3>Wanted castles · tonight</h3>${wantedHTML}</div>
+      <div class="note">Day 7 is the final battle of the war — no new bounties can be posted for tomorrow.</div>`;
+  }
+
+  const rivals = rows.filter(r => !r.me);
+  const pickId = sheet.btyPick && rivals.some(r => r.id === sheet.btyPick) ? sheet.btyPick : (rivals[0] && rivals[0].id);
+  const picked = rivals.find(r => r.id === pickId) || null;
+  const amt = bountyDraftGold(), free = avail();
+  const maxPost = Math.min(BOUNTY_BOARD_MAX, Math.floor(free / BOUNTY_BOARD_STEP) * BOUNTY_BOARD_STEP);
+  const canPost = !ro && !sheet.btyBusy && picked && amt >= BOUNTY_BOARD_MIN && amt <= maxPost;
+  const confirming = sheet.btyConfirm && sheet.btyConfirm.pid === pickId && sheet.btyConfirm.gold === amt;
+
+  const myQueue = Object.entries(mine).map(([pid, g]) => {
+    const r = rows.find(x => x.id === pid);
+    return `<div class="tv-slip"><span><b>Queued for tomorrow:</b> ${esc(r ? r.name : "A lord")} · <b>${g}g</b></span><small class="muted">Anonymous</small></div>`;
+  }).join("");
+
+  const list = rivals.map(r => {
+    const on = r.id === pickId, cur = pb[r.id] || 0, q = mine[r.id] || 0;
+    const sub = [cur ? `Active ${cur}g` : null, q ? `You queued +${q}g` : null, r.rank ? `#${r.rank} · ${r.pts} pts` : "Unranked"].filter(Boolean).join(" · ");
+    return `<button type="button" class="tv-row${on ? " on" : ""}" data-act="btypick" data-v="${esc(r.id)}">
+      <span class="tv-rk">${r.rank ? "#" + r.rank : "—"}</span>
+      <img class="bmini" alt="" src="${bannerURL(r.banner, r.color, 40, 52)}">
+      <span class="tv-who"><b>${esc(r.name)}</b><small>${esc(sub)}</small></span>
+      <span class="bb-tag${cur ? " hot" : ""}">${cur ? `🎯 ${cur}g` : "Select"}</span>
+    </button>`;
+  }).join("");
+
+  const bar = picked ? abar(`
+    <span class="stepper qty">
+      <button class="btn small" data-act="btystep" data-v="-1" ${dis(ro || amt <= BOUNTY_BOARD_MIN)} aria-label="Bounty ${BOUNTY_BOARD_STEP} less">−</button>
+      <b>${amt}g</b>
+      <button class="btn small" data-act="btystep" data-v="1" ${dis(ro || amt + BOUNTY_BOARD_STEP > Math.min(BOUNTY_BOARD_MAX, free))} aria-label="Bounty ${BOUNTY_BOARD_STEP} more">+</button>
+    </span>
+    ${confirming
+      ? `<button class="btn small" data-act="btycancel" ${dis(ro || sheet.btyBusy)}>Cancel</button>
+         <button class="btn wax" data-act="btysubmit" data-v="${esc(picked.id)}" ${dis(!canPost)}>${sheet.btyBusy ? "Posting…" : `Confirm ${amt}g`}</button>`
+      : `<button class="btn wax" data-act="btysubmit" data-v="${esc(picked.id)}" ${dis(!canPost)}>Post ${amt}g bounty</button>`}
+  `) : "";
+
+  return `
+    <div class="sec tight">
+      <h3>Wanted castles · tonight</h3>
+      <p class="tv-mhint">Raze a bountied castle to claim the entire pot. Unclaimed bounties carry over and accumulate.</p>
+      ${wantedHTML}
+    </div>
+    ${myQueue ? `<div class="sec tight"><h3>Your anonymous postings</h3>${myQueue}</div>` : ""}
+    <div class="sec tight">
+      <h3>Place an anonymous bounty</h3>
+      <p class="tv-mhint"><b>Paid upfront &amp; non-refundable.</b> Announced at the start of the next planning phase (reduces their First Knocked Out odds).</p>
+      <div class="tv-list">${list}</div>
+    </div>
+    ${bar}`;
+}
+
 function campSheet() {
-  const tab = sheet.tab === "mercs" || sheet.news ? "mercs" : "betting";
-  const betsN = myBetsCount(), bidsN = mercOpen() ? myBids().length : 0;
+  const tab = sheet.tab === "mercs" || sheet.news ? "mercs" : sheet.tab === "bounties" ? "bounties" : "betting";
+  const betsN = myBetsCount(), btyN = activeBountyCount(), bidsN = mercOpen() ? myBids().length : 0;
   const tabs = `<div class="tabs">
     <button class="${tab === "betting" ? "on" : ""}" data-act="tvtab" data-v="betting">Betting${betsN ? ` (${betsN})` : ""}</button>
+    <button class="${tab === "bounties" ? "on" : ""}" data-act="tvtab" data-v="bounties">Bounties${btyN ? ` (${btyN})` : ""}</button>
     <button class="${tab === "mercs" ? "on" : ""}" data-act="tvtab" data-v="mercs">Mercenaries${bidsN ? ` (${bidsN})` : ""}</button>
   </div>`;
-  return `<header><img alt="" src="icons/ui/tavern.webp"><div><h2>Tavern</h2><div class="sub">Betting &amp; mercenaries</div></div><span class="gchip"><i class="coin"></i>${avail()}</span><button class="x" data-act="close" aria-label="Close">✕</button></header>
+  return `<header><img alt="" src="icons/ui/tavern.webp"><div><h2>Tavern</h2><div class="sub">Betting, bounties &amp; mercenaries</div></div><span class="gchip"><i class="coin"></i>${avail()}</span><button class="x" data-act="close" aria-label="Close">✕</button></header>
     <div class="fb-tabs">${tabs}</div>
-    <div class="body">${tab === "mercs" ? mercsTabHTML() : bettingTabHTML()}</div>`;
+    <div class="body">${tab === "mercs" ? mercsTabHTML() : tab === "bounties" ? bountiesTabHTML() : bettingTabHTML()}</div>`;
 }
 
 // One-time announcement popup when Jared's Tavern opens (only marked seen when the user actually taps Visit or Close)

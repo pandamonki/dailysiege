@@ -23,7 +23,7 @@ test("blockades never close the ring around the middle: neighbouring groups leav
 test("with solid trees on, nobody stands inside the rim or a blockade (apart from rounding)", () => {
   for (const c of [3, 7, 12, 13, 18, 30, 45]) {
     const r = JSON.parse(JSON.stringify(sim.run(`(() => { const x = goldenCase(${c}), o = { ...x.opts, treesV1: true }, a = runBattle(JSON.parse(JSON.stringify(x.plans)), x.seed, { ...o, fast: false }), b = runBattle(JSON.parse(JSON.stringify(x.plans)), x.seed, { ...o, fast: true }), TG = treeGeom(x.plans.length, x.N); let bad = 0;
-      a.frames.forEach(f => a.meta.forEach((m, k) => { if (m.kind === "castle" || m.kind === "totem") return; const d = f.d, i = k * 4; if (d.length <= i + 3 || (d[i + 3] & 1)) return; const px = d[i], py = d[i + 1];
+      a.frames.forEach(f => a.meta.forEach((m, k) => { if (m.kind === "castle" || m.kind === "totem" || (UNITS[m.key] && UNITS[m.key].flying)) return; const d = f.d, i = k * 4; if (d.length <= i + 3 || (d[i + 3] & 1)) return; const px = d[i], py = d[i + 1];
         for (const cl of TG.clumps) if (hyp(px - cl.x, py - cl.y) < cl.r + .22 - .08) bad++;
         const dx = px - TG.cc, dy = py - TG.cc, rr = hyp(dx, dy); if (rr > TG.half - 1.5 && rr - (TG.rim(datan2(dy, dx)) - .12) > .08) bad++; }));
       return { bad, same: battleHash(a) === battleHash(b) }; })()`)));

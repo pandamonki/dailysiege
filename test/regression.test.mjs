@@ -1368,8 +1368,8 @@ test("hero skill values match descriptions 1-to-1 with no hidden talent multipli
     return { hasTalentX, gsDef, gsDescBefore, gsDescAfter };
   })()`);
   assert.equal(r.hasTalentX, false, "TALENT_X multiplier should be removed");
-  assert.equal(r.gsDef, 40, "Ground Slam R1 config default should be 40");
-  assert.match(r.gsDescBefore, /for 40 \+ attack/, "Ground Slam R1 description should match config value directly");
+  assert.equal(r.gsDef, 30, "Ground Slam R1 config default should be 30");
+  assert.match(r.gsDescBefore, /for 30 \+ attack/, "Ground Slam R1 description should match config value directly");
   assert.match(r.gsDescAfter, /for 50 \+ attack/, "Overriding Ground Slam R1 to 50 should show 50 directly in description");
 });
 
@@ -2684,4 +2684,246 @@ test("v1.53 negative & edge regressions: 2-slot Dragon overflow/swap guards, fly
   assert.equal(drBal.actualHp, drBal.expectedHp, "Drake Scales grants +20% HP (no Captain multiplier)");
   assert.equal(drBal.actualAtk, drBal.expectedAtk, "Elder Dragonfire grants +20% ATK (no Captain multiplier)");
   assert.equal(drBal.vsFlyOk, true, "Bowmen, Snipers, and Archer/Sniper Towers carry +25% anti-air multiplier");
+});
+
+test("ritual and charm balance numbers, plus tier-and-price sorting for units and shop items", () => {
+  const sim = loadSim();
+  const balOut = sim.run(`(() => {
+    const N = 22, m = 11;
+    const mk = (pid, cls, castle, pieces, extra = {}) => ({
+      pid, name: pid, color: "#888", cls, castle, level: extra.level || 10,
+      tree: extra.tree || emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {},
+      gear: extra.gear || {}, defences: extra.defences || {}, unitUp: {},
+      items: extra.items || [], blessing: extra.blessing || null,
+      stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
+      pacts: [], hostile: [], betray: {},
+      pieces, targets: extra.targets || [], tmode: "list", heading: "near",
+      zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true, itemV6: true, auraV2: true, placeV2: true, allyV2: true, sdV2: true,
+    });
+    const opts = { N, fast: true, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 5 };
+    // Charm tier 1/2/3 constants and speed effect
+    const r0 = runBattle([
+      mk("a", "warrior", [m, 3], [{ kind: "champ", r: m, c: 6 }], { gear: { charm: 0 }, targets: ["b"] }),
+      mk("b", "warrior", [m, N - 4], [{ kind: "champ", r: m, c: N - 7 }], { gear: { charm: 3 }, targets: ["a"] }),
+    ], 7071, opts);
+    const ma = r0.meta.find(x => x.pid === "a" && x.kind === "champ");
+    const mb = r0.meta.find(x => x.pid === "b" && x.kind === "champ");
+    // Siegebreaker ritual: reduces castle/tower damage taken by 20% and boosts structure damage by 50%
+    const rSiegeBase = runBattle([
+      mk("a", "warrior", [m, 3], [{ kind: "champ", r: m, c: 12 }], { targets: ["b"] }),
+      mk("b", "warrior", [m, 16], [{ kind: "champ", r: m, c: 19 }], { defences: { tower: 2 }, targets: ["a"] }),
+    ], 7072, opts);
+    const rSiegeBless = runBattle([
+      mk("a", "warrior", [m, 3], [{ kind: "champ", r: m, c: 12 }], { blessing: "siege", targets: ["b"] }),
+      mk("b", "warrior", [m, 16], [{ kind: "champ", r: m, c: 19 }], { defences: { tower: 2 }, targets: ["a"] }),
+    ], 7072, opts);
+    return {
+      charmSpdRatio: +(mb.spd / ma.spd).toFixed(2),
+      charmConsts: [CHARM_SPD, CHARM_CD, CHARM_RESPAWN],
+      blessConsts: [BLESS_SIEGE, BLESS_SIEGE_DR, BLESS_FURY_MS, BLESS_FURY_AS, BLESS_ARCANE_HP, BLESS_ARCANE_CD, BLESS_UNDYING_DMG, BLESS_UNDYING_DR],
+      siegeDealtMore: (rSiegeBless.results.find(x => x.pid === "a").dmgCastle || 0) >= (rSiegeBase.results.find(x => x.pid === "a").dmgCastle || 0),
+    };
+  })()`);
+  assert.equal(balOut.charmSpdRatio, 1.1, "Hare's Foot increases hero speed by 10%");
+  assert.deepEqual([...balOut.charmConsts], [1.1, 0.9, 0.65], "Charm constants reflect 10% speed, 10% CDR, 35% respawn reduction");
+  assert.deepEqual([...balOut.blessConsts], [1.5, 0.8, 0.15, 0.1, 1.15, 0.8, 1.3, 0.8], "Weekly ritual constants reflect rebalanced values");
+  assert.equal(balOut.siegeDealtMore, true, "Siegebreaker deals at least as much castle damage against a fortified keep");
+
+  // UI sorting checks: Recruit units sorted by tier then price, Captain shop sorted by tier then price
+  const uiSim = loadSim({ extraFiles: ["js/ui/icons.js", "js/ui/sheets/today.js", "js/ui/sheets/castle.js"] });
+  uiSim.run(`globalThis.A = {}; globalThis.document = { addEventListener() {} };`);
+  const garrisonSrc = fs.readFileSync(path.join(ROOT, "js/ui/sheets/garrison.js"), "utf8");
+  uiSim.run(garrisonSrc);
+  const uiSort = uiSim.run(`(() => {
+    globalThis.S = { gold: 5000, castle: 3, cls: "warrior", owned: [], traps: [], walls: [], place: {}, gear: { weapon: 0, armour: 0, charm: 0 }, defences: { walls: 0, tower: 0 }, unitUp: {}, items: [], locked: false };
+    globalThis.sheet = { tab: "recruit", grp: "army" };
+    globalThis.DAY = 5;
+    globalThis.isLive = () => false;
+    globalThis.myTwist = () => null;
+    globalThis.avail = () => S.gold;
+    globalThis.dis = v => (v ? "disabled" : "");
+    globalThis.armyLocked = () => false;
+    globalThis.supplyFull = () => false;
+    globalThis.fieldCount = () => 0;
+    globalThis.reserveCount = () => 0;
+    globalThis.garrisonCount = () => 0;
+    globalThis.garrisonCap = () => 9;
+    globalThis.firstWavePlace = () => null;
+    globalThis.waveUnlockCost = () => null;
+    globalThis.unitSlots = k => (UNITS[k] && UNITS[k].slots) || 1;
+    globalThis.spriteURL = k => "s/" + k;
+    globalThis.unitPower = (k, a) => String(a);
+    globalThis.typeInfo = () => "";
+    globalThis.IC = { hp: v => String(v), atk: v => String(v) };
+    globalThis.esc = s => String(s || "");
+    const html = castleSheet();
+    const recruitOrder = [...html.matchAll(/data-act="upick" data-v="([^"]+)"/g)].map(m => m[1]);
+    const capOrder = capShopKeys();
+    return { recruitOrder, capOrder };
+  })()`);
+  const simCtx = loadSim();
+  const orderOk = simCtx.run(`(() => {
+    const rec = ${JSON.stringify(uiSort.recruitOrder)};
+    const cap = ${JSON.stringify(uiSort.capOrder)};
+    let recOk = rec.length >= 10;
+    for (let i = 1; i < rec.length; i++) {
+      const ta = UNIT_TIER[rec[i - 1]] || 1, tb = UNIT_TIER[rec[i]] || 1;
+      if (ta > tb || (ta === tb && UNITS[rec[i - 1]].cost > UNITS[rec[i]].cost)) recOk = false;
+    }
+    let capOk = cap.length >= 30;
+    for (let i = 1; i < cap.length; i++) {
+      const ta = ITEMS[cap[i - 1]].tier || 1, tb = ITEMS[cap[i]].tier || 1;
+      if (ta > tb || (ta === tb && ITEMS[cap[i - 1]].cost > ITEMS[cap[i]].cost)) capOk = false;
+    }
+    return { recOk, capOk, firstThree: rec.slice(0, 3) };
+  })()`);
+  assert.equal(orderOk.recOk, true, "Recruit units must be sorted by castle tier then price");
+  assert.deepEqual([...orderOk.firstThree], ["footman", "bowman", "healer"], "Tier 1 Footman and Bowman come before Tier 2 Cleric");
+  assert.equal(orderOk.capOk, true, "Captain shop items must be sorted by tier then price");
+});
+
+test("Tavern Bounty Board: odds reduction, accumulation on survival, castle raze payout, and non-refundable reset guard", () => {
+  const sim = loadSim();
+  const out = sim.run(`(() => {
+    // 1. First Knocked Out odds drop by 0.1x per 50g bounty, floored at 1.1x; Day Winner unchanged
+    const baseFoTop = betOdds(1, 8, "firstout", 0);   // 2.5x
+    const b400FoTop = betOdds(1, 8, "firstout", 400); // 1.7x
+    const b800FoBot = betOdds(8, 8, "firstout", 800); // floored at 1.1x
+    const winBase = betOdds(1, 8, "winner", 0);
+    const winB400 = betOdds(1, 8, "winner", 400);
+
+    // 2. Settlement & accumulation: p1 survives (carries 300g + 150g new = 450g); p2 razed by p3 (claimed, cleared)
+    const mockRes = {
+      results: [
+        { pid: "p1", fellAt: null, place: 1 },
+        { pid: "p2", fellAt: 42, place: 3 },
+        { pid: "p3", fellAt: null, place: 2 },
+      ],
+      stats: { p2: { fellTo: "p3" } },
+    };
+    const sb = settlePlayerBounties(mockRes, { p1: 300, p2: 400 }, { p1: 150, p3: 200 });
+
+    // 3. Battle payout: razing a castle with 400g player bounty awards exact 400g into goldBreak.bounty
+    const N = 22, m = 11;
+    const mk = (pid, cls, castle, pieces, extra = {}) => ({
+      pid, name: pid, color: "#888", cls, castle, level: extra.level || 12,
+      tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {},
+      gear: {}, defences: {}, unitUp: {}, items: [], blessing: null,
+      stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
+      pacts: [], hostile: [], betray: {},
+      pieces, targets: extra.targets || [], tmode: "list", heading: "near",
+      zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true, itemV6: true, auraV2: true, placeV2: true, allyV2: true, sdV2: true,
+    });
+    const opts = { N, fast: true, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 5 };
+    const plansNoB = [
+      mk("a", "warrior", [m, 3], [{ kind: "champ", r: m, c: 6 }, { kind: "unit", type: "ram", hp: 1, r: m, c: 8 }, { kind: "unit", type: "ram", hp: 1, r: m - 1, c: 8 }], { level: 15, targets: ["b"] }),
+      mk("b", "mage", [m, 14], [{ kind: "champ", r: m, c: 16 }], { level: 1, targets: ["a"] }),
+    ];
+    const r0 = runBattle(JSON.parse(JSON.stringify(plansNoB)), 8181, opts);
+    const r1 = runBattle(JSON.parse(JSON.stringify(plansNoB)), 8181, { ...opts, playerBounties: { b: 400 } });
+    const g0 = r0.results.find(x => x.pid === "a").gold;
+    const g1 = r1.results.find(x => x.pid === "a").gold;
+    const claimed = r1.bountiesClaimed || [];
+    return { baseFoTop, b400FoTop, b800FoBot, winBase, winB400, sb, gDelta: g1 - g0, claimed };
+  })()`);
+  assert.equal(out.baseFoTop, 2.5);
+  assert.equal(out.b400FoTop, 1.7, "400g castle bounty cuts First Knocked Out odds by 0.8x (2.5 -> 1.7)");
+  assert.equal(out.b800FoBot, 1.1, "First Knocked Out odds floor at 1.1x");
+  assert.equal(out.winB400, out.winBase, "Day Winner odds stay unchanged by castle bounty");
+  assert.equal(out.sb.claimed.length, 1);
+  assert.equal(out.sb.claimed[0].target, "p2");
+  assert.equal(out.sb.claimed[0].by, "p3");
+  assert.equal(out.sb.claimed[0].gold, 400);
+  assert.equal(out.sb.nextActive.p1, 450, "Surviving castle carries 300g forward and accumulates +150g pending -> 450g");
+  assert.equal(out.sb.nextActive.p2, undefined, "Razed castle bounty is cleared");
+  assert.equal(out.sb.nextActive.p3, 200, "New pending bounty activates next day");
+  assert.equal(out.gDelta, 400, "Razing a bountied castle pays the exact 400g escrowed pot");
+  assert.equal(out.claimed.length, 1);
+  assert.equal(out.claimed[0].gold, 400);
+
+  // 4. Reset Plan guard: keepBountyOnReset reduces daySnap.gold so Reset Plan never refunds committed bounties
+  const pSim = loadSim();
+  const resetOut = pSim.run(`(() => {
+    globalThis.isLive = () => false;
+    globalThis.DAY = 2;
+    globalThis.S = { gold: 1000, owned: [], items: [], place: {}, tree: emptyTree(), daySnap: { _tag: "2", gold: 1000, owned: [], items: [], place: {}, tree: emptyTree() } };
+    S.gold -= 400;
+    keepBountyOnReset(400);
+    return { gold: S.gold, snapGold: S.daySnap.gold };
+  })()`);
+  assert.equal(resetOut.gold, 600);
+  assert.equal(resetOut.snapGold, 600, "Reset snapshot deducts committed bounty gold so it cannot be refunded");
+});
+
+test("hero base ability balance: Piercing Shot 10s, Teleport departure blast & orphan cast, Flicker Strike base damage", () => {
+  const r = sim.run(`(() => {
+    const L = seatLayout(8), m = Math.floor(L.N / 2);
+    const F = { trapV2: true, sdV2: true, wallV2: true, engV2: true, ordV2: true, skV2: true, waveV2: true, waveV3: true, waveV4: true, balV5: true, itemV5: true, itemV6: true, shellV2: true, survV1: true, siegeV1: true, lvlV2: true, zoneV1: true, tuneV1: true, timeV1: true, auraV2: true };
+    const mk = (pid, cls, c, units) => {
+      const tr = emptyTree(); tr.base = 1;
+      return { pid, me: pid === "a", name: pid, color: "#2f5fa8", cls, level: 1, castle: L.castles[pid === "a" ? 0 : 4],
+        ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: tr, picks: {}, triggers: {}, gear: {}, defences: {},
+        stance: "aggressive", noRetreat: true, prio: PRIORITIES.slice(), rules: [], items: [], pacts: [], hostile: [], betray: {}, ...F,
+        pieces: [{ kind: "champ", r: m, c }, ...(units || [])] };
+    };
+    const opts = { fast: true, duel: {}, N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 1 };
+    const resMage = runBattle([mk("a", "mage", m - 1), mk("b", "warrior", m + 1, [{ kind: "unit", type: "footman", lvl: 1, hp: 1, r: m - 1, c: m + 1 }, { kind: "unit", type: "footman", lvl: 1, hp: 1, r: m + 1, c: m + 1 }])], 77, opts);
+    const mageEnt = resMage.tel.ents.find(e => e.pid === "a" && e.kind === "champ");
+    const tpAb = (mageEnt && mageEnt.ab && mageEnt.ab.Teleport) || { casts: 0, dmg: 0 };
+    const resRogue = runBattle([mk("a", "rogue", m - 1), mk("b", "warrior", m + 1)], 77, opts);
+    const rogueEnt = resRogue.tel.ents.find(e => e.pid === "a" && e.kind === "champ");
+    const flAb = (rogueEnt && rogueEnt.ab && rogueEnt.ab["Flicker Strike"]) || { casts: 0, dmg: 0 };
+    return {
+      pierceCd: BASE_NODE.archer.cd,
+      pierceV: BASE_NODE.archer.v[0],
+      slamV: BASE_NODE.warrior.v[0],
+      waveV: BASE_NODE.shaman.v[0],
+      waveDesc: nodeDesc("shaman", 3, 0, 1, 5),
+      flickerV: BASE_NODE.rogue.v,
+      tpCasts: tpAb.casts,
+      tpDmg: tpAb.dmg,
+      flCasts: flAb.casts,
+      flDmg: flAb.dmg,
+    };
+  })()`);
+  assert.equal(r.pierceCd, 10, "Ranger Piercing Shot cooldown should be 10s");
+  assert.deepEqual([...r.pierceV], [40, 70, 100], "Piercing Shot base damage should be 40/70/100");
+  assert.deepEqual([...r.slamV], [30, 60, 90], "Ground Slam base damage should be 30/60/90");
+  assert.deepEqual([...r.waveV], [45, 70, 95], "Healing Wave base heal should be 45/70/95");
+  assert.match(r.waveDesc, /within 2 tiles.*within 2 tiles/, "Healing Wave tooltip should match 2-tile sim range");
+  assert.deepEqual([...r.flickerV[0]], [20, 35, 50], "Flicker Strike should have 20/35/50 flat base damage");
+  assert.ok(r.tpCasts >= 1 && r.tpDmg > 0, `Mage Teleport should cast and deal departure blast damage (casts=${r.tpCasts}, dmg=${r.tpDmg})`);
+  assert.ok(r.flCasts >= 1 && r.flDmg >= r.flCasts * 30, `Rogue Flicker Strike should deal boosted damage with flat base (casts=${r.flCasts}, dmg=${r.flDmg})`);
+});
+
+test("smarter bot buying: class-matched items, no duplicate block/crit, and Day 3+ Captain promotion with item", () => {
+  const r = sim.run(`(() => {
+    const L = seatLayout(8, true), classes = ["warrior", "shaman", "rogue", "mage", "archer", "paladin", "necromancer"];
+    let prefHits = 0, totalItems = 0, dupBlocks = 0, dupAuras = 0, captains = 0, capItems = 0;
+    for (let s = 0; s < 3; s++) {
+      const ids = L.castles.map((_, j) => "s" + s + "_bot_" + (j + 1));
+      for (let i = 0; i < classes.length; i++) {
+        const cls = classes[i], uid = ids[i], zone = zoneFor(L.castles[i], L.N, L.castles, true);
+        const p = lordBotPlan({ uid, cls, i, ids, L, zone, dayNo: 6, lvl: 18, v2: true, v3: true, fair: true, pick: true, ranks: {}, sup: true, defV2: true, zv: true });
+        const pref = BOT_CLASS_ITEMS[cls];
+        p.items.forEach(k => { totalItems++; if (pref.includes(k)) prefHits++; });
+        if (p.items.filter(k => BOT_BLOCK_ITEMS.includes(k)).length > 1) dupBlocks++;
+        const cap = p.pieces.find(pc => pc.kind === "unit" && pc.captain);
+        if (cap) {
+          captains++;
+          if (cap.item) {
+            capItems++;
+            if (ITEMS[cap.item] && ITEMS[cap.item].kind === "aura" && p.items.includes(cap.item)) dupAuras++;
+          }
+        }
+      }
+    }
+    return { prefRatio: totalItems ? prefHits / totalItems : 0, totalItems, dupBlocks, dupAuras, captains, capItems };
+  })()`);
+  assert.ok(r.totalItems >= 60, `Bots on Day 6 should buy items (got ${r.totalItems})`);
+  assert.ok(r.prefRatio >= 0.70, `Bots should mostly pick class-matched items (got ${(r.prefRatio * 100).toFixed(0)}%)`);
+  assert.equal(r.dupBlocks, 0, "Bots must not stack non-stacking flat-block items");
+  assert.equal(r.dupAuras, 0, "Captain aura item must not duplicate an aura item already owned by the hero");
+  assert.equal(r.captains, 21, "Every Day 6 bot with eligible field units should promote a Captain");
+  assert.ok(r.capItems >= 18, `Day 6 bots should equip Captain items (got ${r.capItems}/21)`);
 });

@@ -312,7 +312,7 @@ function admBalItemView() {
   }
 
   const tiers = [1, 2, 3, 4].map(tier => {
-    const keys = Object.keys(ITEMS).filter(k => ITEMS[k].tier === tier);
+    const keys = Object.keys(ITEMS).filter(k => ITEMS[k].tier === tier).sort((a, b) => admBalWithDraft(() => itemCost(a) - itemCost(b)) || ITEMS[a].name.localeCompare(ITEMS[b].name));
     if (!keys.length) return "";
     const tiles = keys.map(k => {
       const it = ITEMS[k];

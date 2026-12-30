@@ -208,10 +208,8 @@ engine the server used, so later balance changes need no date gates.
 - Since 23 Nov (`lvlV2`), heroes start at level 1 and gain 3 to 4 levels a battle up to level 25. Each level costs 130 experience
   (`MIN_GAIN_V2`, `XP_CAP_V2`, `XP_V2`). Each level after the first adds 7% of base health and 8% of base attack
   (`HP_STEP_V4`, `ATK_STEP_V4` in `js/config/trees.js`). Flat item bonuses stay fixed when the hero levels up.
-- **Base skill:** every class has one, shown below its three trees (`BASE_NODE` in `js/config/trees.js`): Warrior Ground Slam (a shockwave in a
-  line toward the nearest enemy: damage and a short slow), Shaman Healing Wave (12s cooldown; a chain of light that heals the most wounded ally, then bounces to more), Rogue Flicker Strike (steps behind a hero or backline
-  target within 1.5 tiles and strikes, keeping stealth; `FLICKER_R`), Mage Teleport (12s cooldown; 1.5 tiles toward the castle — or to safe open space inside the arena away from enemies in sudden death — with a short shield when overwhelmed; `TELEPORT_R`),
-  Ranger Piercing Shot (an arrow through a line of enemies), Paladin Holy Light (10s cooldown; heals the most wounded ally within 2.5 tiles below 75% health, or smites the nearest enemy), and Necromancer Soul Harvest (10s cooldown; necrotic bolt that raises a Skeleton Warrior if the target is at or below 40% health or dies within 3s). It has 3 ranks and a short recharge (8 to 12 seconds). **One point in it is
+- **Base skill:** every class has one, shown below its three trees (`BASE_NODE` in `js/config/trees.js`): Warrior Ground Slam (10s cooldown; a shockwave in a line toward the nearest enemy for 30/60/90 + attack ×0.6 and a 25% slow for 2s), Shaman Healing Wave (12s cooldown; a chain of light within 2 tiles that heals the most wounded ally for 45/70/95 + attack ×0.6, then bounces within 2 tiles to more), Rogue Flicker Strike (12s cooldown; steps behind a hero or backline target within 1.5 tiles and strikes for 20/35/50 + attack ×1/1.375/1.75, keeping stealth; `FLICKER_R`), Mage Teleport (12s cooldown; 1.5 tiles toward the castle — or to safe open space away from enemies if your castle has fallen or in sudden death — blasting nearby enemies for 35/65/95 + attack ×0.4 magic damage and granting a 15/22.5/30% max-health shield for 3s when overwhelmed; `TELEPORT_R`),
+  Ranger Piercing Shot (10s cooldown; an arrow through a line of enemies for 40/70/100 + attack ×0.5 pierce damage), Paladin Holy Light (10s cooldown; heals the most wounded ally within 2.5 tiles below 75% health, or smites the nearest enemy), and Necromancer Soul Harvest (10s cooldown; necrotic bolt that raises a Skeleton Warrior if the target is at or below 40% health or dies within 3s). It has 3 ranks and a short recharge (10 to 12 seconds). **One point in it is
   needed before any tree node can be learned.** Its points count as spent points but not towards a tree's gates.
 - **Ultimate:** needs hero level 12 and ten points in its own tree (the base skill does not count), so it is the 12th point at the
   earliest: day 4 for a hero that levels fast (13 on day 4 needs four levels every battle), day 5 for everyone. A hero can learn only
@@ -404,11 +402,11 @@ the Rogue can recover 25.8 health. Against a target with only 20 health left, th
   only apply to replays of older battles.
 
 - **Weekly rituals** (once per war week, lasting one battle; `BLESSINGS` in `js/config/orders.js`):
-  - **Siegebreaker:** +40% damage to castles, walls and towers.
-  - **Warhorn of Fury:** +20% movement speed and +15% attack speed for the whole army.
+  - **Siegebreaker:** +50% damage to castles, walls and towers, and 20% less damage taken from castles and towers.
+  - **Warhorn of Fury:** +15% movement speed and +10% attack speed for the whole army.
   - **Bastion's Oath:** +35% castle max health, and +25% damage for towers and Guard.
-  - **Arcane Surge:** +20% hero max health and 30% faster hero ability recharges (total hero cooldown reduction across Charm, Chrono Relic, and Arcane Surge is capped at 45%, `CD_MUL_MIN = 0.55`).
-  - **Undying Resolve:** +25% damage for the whole army while below half health.
+  - **Arcane Surge:** +15% hero max health and 20% faster hero ability recharges (total hero cooldown reduction across Charm, Chrono Relic, and Arcane Surge is capped at 45%, `CD_MUL_MIN = 0.55`).
+  - **Undying Resolve:** While below half health, the whole army deals +30% damage and takes 20% less damage.
 
 ## Zones (`zoneV1`)
 
@@ -583,8 +581,9 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 
 ### Tavern and battle screens
 
-- **Tavern (Betting & Mercenaries):** Accessible via the Tavern icon below Shop from Day 1 (`js/config/bets.js`, `js/ui/sheets/camp.js`).
-  - **Betting:** Wager in 25g steps (capped at 200g per market) on **Day Winner** (pays on **1st place only**, not 2nd/3rd-place allies in a shared team win) and/or **First Knocked Out** (cannot bet on yourself to be knocked out first). Betting is closed on Day 7. Odds are 2.5× on Day 1; from Day 2 onward, the top 3 favourites pay `1.4×`, `1.5×`, and `1.6×`, 4th pays `2.0×`, and underdogs scale up to `4.0×` on Day Winner (capped at `2.5×` on First Knocked Out). All wagers are revealed publicly on the pre-battle replay screen, and winning payouts settle at the end of the battle.
+- **Tavern (Betting, Bounties & Mercenaries):** Accessible via the Tavern icon below Shop from Day 1 (`js/config/bets.js`, `js/ui/sheets/camp.js`).
+  - **Betting:** Wager in 25g steps (capped at 200g per market) on **Day Winner** (pays on **1st place only**, not 2nd/3rd-place allies in a shared team win) and/or **First Knocked Out** (cannot bet on yourself to be knocked out first). Betting is closed on Day 7. Odds are 2.5× on Day 1; from Day 2 onward, the top 3 favourites pay `1.4×`, `1.5×`, and `1.6×`, 4th pays `2.0×`, and underdogs scale up to `4.0×` on Day Winner (capped at `2.5×` on First Knocked Out). Active player castle bounties reduce the target's **First Knocked Out** odds by `0.1×` per 50g (floored at `1.1×`). All wagers are revealed publicly on the pre-battle replay screen, and winning payouts settle at the end of the battle.
+  - **Bounties (Anonymous Castle Bounty Board):** Commit gold upfront in 50g steps (50g–500g per posting; closed on Day 7; cannot target yourself) to place an **anonymous, non-refundable** bounty on a rival's castle. Bounties posted during today's planning phase are announced publicly at the start of the **next planning phase** (on the Bounty Board, Daily Noticeboard, Target List, and Tavern Betting). Whoever razes a bountied castle in battle collects the entire pot in battle gold; if the castle survives, the bounty **carries over and accumulates** with any new postings until claimed.
   - **Mercenaries:** Before Day 4 the tavern has no mercenaries in town yet; from Day 4 onward, mercenaries stay at the tavern for **ascending proxy auctions** (min bids at 25%, rebalanced merc HP). Players reserve their max bid upfront; the pre-battle auction raises in passes (25g steps) until bidders drop out, and the winner pays `min(maxBid, secondHighest + 25)` (or the minimum if uncontested), with the unused balance returned. On equal max bids, the mercenaries side with the lowest-ranked underdog.
 
 - **Watch and Highlights** rebuild the battle on your device from the original orders and battlefield.

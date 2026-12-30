@@ -42,6 +42,27 @@ const BOT_ITEM_POOL = [
   "thornmail", "evasion", "warblade", "vanguard", "wardcloak", "net", "antimagic", "maelstrom", "mender", "banner", "standard", "pipe",
   "mkb", "stormedge", "basher", "shiva", "heart", "mirrorshield", "daedalus", "cuirass", "chronorelic",
 ];
+// Class-matched preferred items and units (70/30 smart-mix: bots mostly buy synergistic gear and troops while keeping variety).
+const BOT_CLASS_ITEMS = {
+  warrior:     ["buckler", "jerkin", "whetstone", "gauntlets", "herbs", "hauberk", "hpring", "fang", "broadsword", "talisman", "vanguard", "thornmail", "standard", "banner", "warblade", "antimagic", "heart", "cuirass", "shiva", "mirrorshield", "basher"],
+  shaman:      ["herbs", "jerkin", "boots", "gloves", "ringprot", "hpring", "hauberk", "frostdagger", "corruptorb", "fireorb", "mender", "pipe", "standard", "wardcloak", "antimagic", "maelstrom", "chronorelic", "cuirass", "shiva", "heart"],
+  rogue:       ["whetstone", "gauntlets", "gloves", "boots", "sparkstone", "elixir", "crystalys", "fang", "zeal", "broadsword", "venomorb", "corruptorb", "evasion", "warblade", "maelstrom", "antimagic", "daedalus", "stormedge", "mkb", "basher"],
+  mage:        ["boots", "sandals", "jerkin", "salve", "sparkstone", "gloves", "frostdagger", "fireorb", "corruptorb", "hpring", "talisman", "wardcloak", "pipe", "maelstrom", "net", "antimagic", "chronorelic", "shiva", "mirrorshield", "stormedge"],
+  archer:      ["whetstone", "gauntlets", "gloves", "boots", "sparkstone", "elixir", "crystalys", "zeal", "broadsword", "frostdagger", "corruptorb", "fireorb", "warblade", "maelstrom", "evasion", "net", "daedalus", "stormedge", "mkb", "basher"],
+  paladin:     ["buckler", "jerkin", "herbs", "gauntlets", "ringprot", "hauberk", "hpring", "talisman", "broadsword", "vanguard", "mender", "standard", "banner", "pipe", "thornmail", "wardcloak", "cuirass", "heart", "mirrorshield", "shiva"],
+  necromancer: ["herbs", "jerkin", "boots", "salve", "sparkstone", "hpring", "venomorb", "corruptorb", "fireorb", "hauberk", "wardcloak", "pipe", "mender", "antimagic", "maelstrom", "chronorelic", "shiva", "heart", "mirrorshield"],
+};
+const BOT_CLASS_UNITS = {
+  warrior:     ["footman", "healer", "knight", "raider", "bowman"],
+  shaman:      ["footman", "bowman", "knight", "mage", "healer"],
+  rogue:       ["footman", "raider", "knight", "sniper", "bowman"],
+  mage:        ["footman", "knight", "healer", "mage", "bowman"],
+  archer:      ["footman", "knight", "bowman", "sniper", "healer"],
+  paladin:     ["footman", "knight", "healer", "raider", "bowman"],
+  necromancer: ["footman", "knight", "mage", "healer", "bowman"],
+};
+const BOT_CAPTAIN_ITEMS = ["banner", "standard", "mender", "pipe", "cuirass", "hauberk", "fang", "hpring", "fireorb", "corruptorb", "frostdagger", "zeal", "gauntlets", "buckler"];
+const BOT_BLOCK_ITEMS = ["buckler", "ringprot", "vanguard"];
 // a bot's items follow the 4-tier week curve: T1 on day 1, T2 from day 2, T3 from day 4, T4 from day 6
 const botItemTier = dayNo => dayNo >= 6 ? 4 : dayNo >= 4 ? 3 : dayNo >= 2 ? 2 : 1;
 const botItemPool = dayNo => BOT_ITEM_POOL.filter(k => ITEMS[k] && (ITEMS[k].tier || 1) <= botItemTier(dayNo));
@@ -128,14 +149,21 @@ const BOT_SHAPES = [
 ];
 const botShape = uid => BOT_SHAPES[Math.floor(hash(botSeed(uid), 9, 57) * BOT_SHAPES.length)];
 // Gold-budgeted bot progression: simulates day 1..dayNo using the exact same gold income, costs, caps and castle-tier gates as a human player.
-function botBudgetBuild({ seed, build, dayNo, sup, defV2, defenceSlots = Infinity, wallSlots = Infinity, econ = null }) {
+function botBudgetBuild({ seed, cls = "warrior", build, dayNo, sup, defV2, defenceSlots = Infinity, wallSlots = Infinity, econ = null }) {
   const startMul = (econ && econ.startMul) || 1, baseMul = (econ && econ.baseMul) || 1;
-  let gold = startMul === 1 ? START_GOLD : Math.round(START_GOLD * startMul), tier = 1, wavesOpen = 1, wallsCount = 0;
+  let gold = startMul === 1 ? START_GOLD : Math.round(START_GOLD * startMul), tier = 1, wavesOpen = 1, wallsCount = 0, capItem = null;
   const gear = { weapon: 0, armour: 0, charm: 0 }, defences = { walls: 0, tower: 0 }, unitUp = {};
   const items = [], fieldUnits = [], waveUnits = [], traps = [], towers = [];
+  const prefItems = BOT_CLASS_ITEMS[cls] || BOT_CLASS_ITEMS.warrior;
+  const prefUnits = BOT_CLASS_UNITS[cls] || BOT_CLASS_UNITS.warrior;
   const hasDefenceSlot = () => wallsCount + traps.length + towers.length < defenceSlots;
   const spend = cost => (cost > 0 && gold >= cost ? (gold -= cost, true) : false);
   const pick = (arr, s1, s2) => arr[Math.floor(hash(seed, s1, s2) * arr.length)];
+  const smartPick = (pool, pref, s1, s2) => {
+    const good = pool.filter(k => pref.includes(k));
+    const use = good.length && hash(seed, s1, s2 + 50) < .7 ? good : pool;
+    return pick(use, s1, s2);
+  };
   let step = 0;
 
   const buyCastle = () => {
@@ -154,7 +182,7 @@ function botBudgetBuild({ seed, build, dayNo, sup, defV2, defenceSlots = Infinit
     const wantEng = engPool.length && ((d >= 6 && haveEng < 2 && build !== "fortress") || (d >= 4 && haveEng < 1));
     const pool = (wantEng ? engPool : kinds).filter(k => UNITS[k].cost <= gold);
     if (!pool.length) return false;
-    const type = pick(pool, ++step, 11 + d);
+    const type = wantEng ? pick(pool, ++step, 11 + d) : smartPick(pool, prefUnits, ++step, 11 + d);
     if (!spend(UNITS[type].cost)) return false;
     fieldUnits.push({ type, lvl: 1 });
     return true;
@@ -165,7 +193,7 @@ function botBudgetBuild({ seed, build, dayNo, sup, defV2, defenceSlots = Infinit
     if (used >= cap) return false;
     const kinds = UTYPES.filter(k => !UNITS[k].cool && !UNITS[k].engine && (UNIT_TIER[k] || 1) <= tier && UNITS[k].cost <= gold && used + (UNITS[k].slots || 1) <= cap);
     if (!kinds.length) return false;
-    const type = pick(kinds, ++step, 41 + d);
+    const type = smartPick(kinds, prefUnits, ++step, 41 + d);
     if (!spend(UNITS[type].cost)) return false;
     waveUnits.push({ type, lvl: 1 });
     return true;
@@ -197,11 +225,22 @@ function botBudgetBuild({ seed, build, dayNo, sup, defV2, defenceSlots = Infinit
   };
   const buyItem = d => {
     if (items.length >= ITEM_SLOTS) return false;
-    const pool = botItemPool(d).filter(k => !items.includes(k) && itemCost(k) <= gold);
+    const hasBlock = items.some(x => BOT_BLOCK_ITEMS.includes(x)), hasDaed = items.includes("daedalus");
+    const pool = botItemPool(d).filter(k => !items.includes(k) && !(hasBlock && BOT_BLOCK_ITEMS.includes(k)) && !(hasDaed && k === "crystalys") && itemCost(k) <= gold);
     if (!pool.length) return false;
-    const k = pick(pool, ++step, 32 + d);
+    const k = smartPick(pool, prefItems, ++step, 32 + d);
     if (!spend(itemCost(k))) return false;
     items.push(k);
+    return true;
+  };
+  const capEligible = u => u && UNITS[u.type] && !UNITS[u.type].engine && !UNITS[u.type].noCaptain;
+  const buyCaptainItem = d => {
+    if (d < 3 || capItem || !fieldUnits.some(capEligible)) return false;
+    const pool = BOT_CAPTAIN_ITEMS.filter(k => ITEMS[k] && (ITEMS[k].tier || 1) <= botItemTier(d) && itemCost(k) <= gold && !(ITEMS[k].kind === "aura" && items.includes(k)));
+    if (!pool.length) return false;
+    const k = pick(pool, ++step, 83 + d);
+    if (!spend(itemCost(k))) return false;
+    capItem = k;
     return true;
   };
   const buyWall = () => {
@@ -245,6 +284,7 @@ function botBudgetBuild({ seed, build, dayNo, sup, defV2, defenceSlots = Infinit
       let did = false;
       // Ensure a baseline field force first
       if (fieldUnits.length < Math.min(sup ? FIELD_MAX : 4, d === 1 ? 2 : 4)) did = buyFieldUnit(d);
+      if (!did && d >= 4 && !capItem && items.length >= 2) did = buyCaptainItem(d);
       if (!did) {
         if (build === "fortress") {
           did = (towers.length < (d >= 4 ? 2 : 1) && buyTower())
@@ -253,18 +293,19 @@ function botBudgetBuild({ seed, build, dayNo, sup, defV2, defenceSlots = Infinit
             || (items.length < Math.min(3, Math.floor((d + 1) / 2)) && buyItem(d))
             || (towers.some(t => TOWER_UP[t] && tier >= TOWER_UP[t].tier) && buyTower())
             || buyDef("walls") || buyDef("tower")
-            || buyWaveUnit(d) || trainUnit()
+            || buyCaptainItem(d) || buyWaveUnit(d) || trainUnit()
             || buyGear("armour") || buyGear("weapon") || buyItem(d);
         } else if (build === "champion") {
           did = (items.length < Math.min(ITEM_SLOTS, Math.ceil(d * 1.0)) && buyItem(d))
             || buyGear("charm") || buyGear("weapon") || buyGear("armour")
-            || trainUnit()
+            || buyCaptainItem(d) || trainUnit()
             || buyWaveUnit(d)
             || (traps.length < 1 && d >= 4 && buyTrap(d))
             || buyDef("walls") || buyItem(d);
         } else if (build === "warband") {
           did = (items.length < Math.min(4, Math.ceil(d * .6)) && buyItem(d))
             || (waveUnits.length < Math.min(wavesOpen * WAVE_SLOTS, d + 1) && buyWaveUnit(d))
+            || buyCaptainItem(d)
             || (gear.weapon < tier && buyGear("weapon"))
             || (gear.armour < tier && buyGear("armour"))
             || trainUnit()
@@ -275,21 +316,23 @@ function botBudgetBuild({ seed, build, dayNo, sup, defV2, defenceSlots = Infinit
             || (towers.length < (d >= 3 ? 1 : 0) && buyTower())
             || (wallsCount < (d >= 2 ? 2 : 0) && buyWall())
             || (traps.length < Math.min(2, Math.floor(d / 2)) && buyTrap(d))
-            || buyWaveUnit(d) || trainUnit()
+            || buyCaptainItem(d) || buyWaveUnit(d) || trainUnit()
             || buyGear("weapon") || buyGear("armour") || buyGear("charm")
             || buyDef("walls") || buyDef("tower");
         }
       }
       // Fallback: spend leftover gold cleanly on real upgrades
       if (!did) {
-        did = buyFieldUnit(d) || trainUnit() || buyWaveUnlock() || buyWaveUnit(d)
+        did = buyFieldUnit(d) || buyCaptainItem(d) || trainUnit() || buyWaveUnlock() || buyWaveUnit(d)
           || buyItem(d) || buyGear("weapon") || buyGear("armour") || buyGear("charm")
           || buyDef("walls") || buyDef("tower") || buyTower() || buyTrap(d) || buyWall();
       }
       if (!did) break;
     }
   }
-  return { tier, gear, defences, unitUp, items, fieldUnits, waveUnits, wavesOpen, wallsCount, traps, towers, gold };
+  const capCand = fieldUnits.filter(capEligible).sort((a, b) => (UNITS[b.type].cost - UNITS[a.type].cost));
+  if (capCand.length) { capCand[0].captain = true; if (capItem) capCand[0].item = capItem; }
+  return { tier, gear, defences, unitUp, items, fieldUnits, waveUnits, wavesOpen, wallsCount, traps, towers, capItem, gold };
 }
 
 function botDefencePiecesFromBudget({ wallsCount, traps, towers, me, N, available, wallTiles, taken }) {
@@ -324,7 +367,7 @@ function lordBotPlan({ uid, cls, i, ids, L, zone, dayNo, lvl, v2, v3, fair, pick
   const available = new Set(usable.map(t => t.join(",")));
   const centre = (L.N - 1) / 2, dy = centre - me[0], dx = centre - me[1];
   const wallTiles = new Set(usable.filter(([r, q]) => Math.abs((r - me[0]) * dx - (q - me[1]) * dy) >= Math.max(Math.abs(dx), Math.abs(dy))).map(t => t.join(",")));
-  const bg = botBudgetBuild({ seed, build, dayNo, sup: !!sup, defV2: !!defV2, defenceSlots: available.size - (sup ? FIELD_MAX : 8), wallSlots: wallTiles.size, econ });
+  const bg = botBudgetBuild({ seed, cls, build, dayNo, sup: !!sup, defV2: !!defV2, defenceSlots: available.size - (sup ? FIELD_MAX : 8), wallSlots: wallTiles.size, econ });
   const tier = bg.tier;
   const spots = sp.units.filter(([r, q]) => zone.has(`${r},${q}`) && !taken.has(`${r},${q}`)).concat(field.filter(([r, q]) => !sp.units.some(([a, b]) => a === r && b === q)));
   const defs = defV2 ? botDefencePiecesFromBudget({ ...bg, me, N: L.N, available, wallTiles, taken }) : [];
@@ -337,7 +380,7 @@ function lordBotPlan({ uid, cls, i, ids, L, zone, dayNo, lvl, v2, v3, fair, pick
     if (j < 0) return null;
     used.add(j); return spotsLeft[j];
   };
-  bg.fieldUnits.forEach((u, k) => { const at = spotFor(k); if (at) pieces.push({ kind: "unit", type: u.type, lvl: u.lvl, hp: 1, r: at[0], c: at[1] }); });
+  bg.fieldUnits.forEach((u, k) => { const at = spotFor(k); if (at) pieces.push({ kind: "unit", type: u.type, lvl: u.lvl, hp: 1, r: at[0], c: at[1], ...(u.captain ? { captain: true, ...(u.item ? { item: u.item } : {}) } : {}) }); });
   const stName = BOT_STYLES[(seed >> 1) % BOT_STYLES.length].name;
   const waves = BOT_WAVES[stName].slice(0, sup ? bg.wavesOpen : WAVE_COUNT).map(([when, at, order], wi) => ({ when, at: at || 60, order, units: bg.waveUnits.slice(wi * WAVE_SLOTS, (wi + 1) * WAVE_SLOTS).map(u => ({ type: u.type, lvl: u.lvl, id: null, hp: 1 })) }));
   const allySet = allyIds && allyIds.length ? new Set(allyIds) : null;

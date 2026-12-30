@@ -66,7 +66,7 @@ function champSheetV3() {
   const slots = Array.from({ length: ITEM_SLOTS }, (_, i) => S.items[i] || null);
   const b = champBase(S.cls, balV5Now()), ty = heroTypes(S.cls, balV5Now());
   const sr = (ic, l, v) => `<div><span><i class="sic">${ic}</i>${l}</span><b>${v}</b></div>`;
-  const ihp = itemHp(S.items), totHp = Math.round(now.hp + ihp), spd = b.spd * ((S.gear && S.gear.charm >= 1) ? 1.15 : 1) + itemSpd(S.items);
+  const ihp = itemHp(S.items), totHp = Math.round(now.hp + ihp), spd = b.spd * ((S.gear && S.gear.charm >= 1) ? CHARM_SPD : 1) + itemSpd(S.items);
   const stats = `<div class="xpbar" title="Experience toward the next level"><i style="width:${Math.round(xp / nd * 100)}%"></i><span>Level ${L} · ${xp}/${nd} XP</span></div>
     <div class="sgrid sgi">${sr(SI.hp, "Health", `${totHp}${ihp ? ` <span class="iatk">(+${Math.round(ihp)})</span>` : ""}`)}${sr(SI.atk, "Attack", atkSplit(now.atk, itemAtk(S.items)))}${sr(SI.atype, "Attack type", esc(ATK_TYPES[ty[0]].name))}${sr(SI.armour, "Armour type", esc(ARMOUR_TYPES[ty[1]] || "–"))}${sr(SI.block, "Damage blocked", Math.round(b.armor * 100) + "%")}${sr(SI.as, "Attack every", b.as + "s")}${sr(SI.range, "Range", b.range + " tiles")}${sr(SI.spd, "Move speed", spd.toFixed(2) + " tiles/s")}</div>
     ${typeInfo(ty, "hstats")}`;
@@ -99,7 +99,7 @@ function rivalHeroSheet(id) {
   if (!r || !h) return head(null, r ? `${r.name}'s hero` : "Rival hero", "Nothing scouted yet") + `<div class="body"><p class="muted">You haven't seen this hero fight yet. After a battle you can see its skills and items here.</p></div>`;
   const tab = sheet.tab === "items" || sheet.tab === "stats" ? sheet.tab : "abilities", c = CLASSES[h.cls], v3 = heroV3Now() && h.tree, b = v3 ? champBase(h.cls, balV5Now()) : CHAMP[h.cls], L = h.level;
   const ihp = itemHp(h.items), hp = Math.round(b.hp * (v3 ? hpLvV3(L, lvlV2Now()) : 1 + .08 * (L - 1)) + ihp), atk = Math.round(b.atk * (v3 ? atkLvV3(L, lvlV2Now()) : 1 + .06 * (L - 1)));
-  const ty = heroTypes(h.cls, balV5Now()), spd = b.spd * ((h.gear && h.gear.charm >= 1) ? 1.15 : 1) + itemSpd(h.items);
+  const ty = heroTypes(h.cls, balV5Now()), spd = b.spd * ((h.gear && h.gear.charm >= 1) ? CHARM_SPD : 1) + itemSpd(h.items);
   const sr = (ic, l, v) => `<div><span><i class="sic">${ic}</i>${l}</span><b>${v}</b></div>`;
   const statsTab = `<div class="sgrid sgi">${sr(SI.hp, "Health", `${hp}${ihp ? ` <span class="iatk">(+${Math.round(ihp)})</span>` : ""}`)}${sr(SI.atk, "Attack", atkSplit(atk, itemAtk(h.items)))}${sr(SI.atype, "Attack type", esc(ATK_TYPES[ty[0]].name))}${sr(SI.armour, "Armour type", esc(ARMOUR_TYPES[ty[1]] || "–"))}${sr(SI.block, "Damage blocked", Math.round(b.armor * 100) + "%")}${sr(SI.as, "Attack every", b.as + "s")}${sr(SI.range, "Range", b.range + " tiles")}${sr(SI.spd, "Move speed", spd.toFixed(2) + " tiles/s")}</div>${typeInfo(ty, "rhero")}`;
   const stats = `<div class="stats"><span>${IC.hp(hp)}</span><span>${IC.atk(atkSplit(atk, itemAtk(h.items)))}</span></div>${typeInfo(ty, "rhero")}`;

@@ -260,6 +260,10 @@ const A = {
       S.feuds = Array.from(new Set((S.feuds || []).concat(LASTP.feudsNew || [])));
     }
     S.bets = {}; S.livePacts = []; S.liveDip = []; S.ignoredBacking = []; S.pactAct = {}; S.pactMode = {}; S.pactTaunt = {}; S.pactAsk = null;
+    if (typeof settlePlayerBounties === "function") {
+      const sb = settlePlayerBounties(LASTP, S.bounties && S.bounties.active, S.bounties && S.bounties.pending);
+      S.bounties = { active: sb.nextActive, added: sb.nextAdded, pending: {}, myPending: {} };
+    }
     if (LASTP) {
       if ((LASTP.ults || []).includes("you")) S.ultLast = DAY;
       if (LASTP.blessed) S.blessDone = DAY;
@@ -484,8 +488,57 @@ const A = {
   },
   cxpick: v => { if (S.locked || (isLive() && LIVE.readOnly)) return; S.contract = v && myOffers().includes(v) ? v : null; if (S.contract) toast("Contract taken. Seal your orders to keep it."); },
   opencamp: () => { if (typeof markTavernOpenSeen === "function") markTavernOpenSeen(); sel = null; sheet = { type: "camp", tab: "betting" }; },
+  openbounties: () => { TWIST_POP = false; if (typeof markTavernOpenSeen === "function") markTavernOpenSeen(); sel = null; sheet = { type: "camp", tab: "bounties" }; },
   santafocus: () => { if (typeof markSantaEventSeen === "function") markSantaEventSeen(); sel = null; sheet = null; psel = { t: "santa" }; const z = Math.max(cam.z, 1.35); camTarget = { x: MID - vw / 2 / z, y: MID - vh * .45 / z, z }; },
-  tvtab: v => { if (sheet && sheet.type === "camp") { sheet.tab = v === "mercs" ? "mercs" : "betting"; sheet.news = false; } },
+  tvtab: v => { if (sheet && sheet.type === "camp") { sheet.tab = v === "mercs" ? "mercs" : v === "bounties" ? "bounties" : "betting"; sheet.news = false; sheet.btyConfirm = null; } },
+  btypick: v => { if (sheet && sheet.type === "camp" && v) { sheet.btyPick = v; sheet.btyConfirm = null; } },
+  btystep: v => {
+    if (!sheet || sheet.type !== "camp") return;
+    const cur = bountyDraftGold(), room = Math.min(BOUNTY_BOARD_MAX, avail());
+    const next = Math.max(BOUNTY_BOARD_MIN, Math.min(BOUNTY_BOARD_MAX, cur + BOUNTY_BOARD_STEP * Math.sign(+v)));
+    if (next > cur && next > room) { toast(cur >= BOUNTY_BOARD_MAX ? `Max ${BOUNTY_BOARD_MAX}g per posting.` : "Not enough free gold."); return; }
+    sheet.btyGold = next; sheet.btyConfirm = null;
+  },
+  btycancel: () => { if (sheet && sheet.type === "camp") sheet.btyConfirm = null; },
+  btysubmit: async v => {
+    if (!sheet || sheet.type !== "camp" || !v || (typeof mercDayNo === "function" && mercDayNo() >= 7)) return;
+    if (isLive() && LIVE.readOnly) return;
+    const meId = isLive() ? LIVE.uid : "you";
+    if (v === meId) { toast("You can't place a bounty on your own castle."); return; }
+    const amt = Math.min(BOUNTY_BOARD_MAX, Math.floor(bountyDraftGold() / BOUNTY_BOARD_STEP) * BOUNTY_BOARD_STEP);
+    if (amt < BOUNTY_BOARD_MIN || amt > avail()) { toast("Not enough free gold."); return; }
+    if (!sheet.btyConfirm || sheet.btyConfirm.pid !== v || sheet.btyConfirm.gold !== amt) {
+      sheet.btyConfirm = { pid: v, gold: amt };
+      return;
+    }
+    sheet.btyConfirm = null;
+    const today = planDayKey();
+    if (isLive()) {
+      sheet.btyBusy = true; render();
+      const res = window.DS && DS.placeBounty ? await DS.placeBounty(v, amt) : null;
+      if (sheet && sheet.type === "camp") sheet.btyBusy = false;
+      if (res && res.ok) {
+        S.gold = Math.max(0, S.gold - amt);
+        keepBountyOnReset(amt);
+        S.bounties = S.bounties || {};
+        S.bounties.myPending = S.bounties.myPending || {};
+        S.bounties.myPending[today] = S.bounties.myPending[today] || {};
+        S.bounties.myPending[today][v] = (S.bounties.myPending[today][v] || 0) + amt;
+        toast(`Anonymous ${amt}g bounty posted for tomorrow.`);
+      }
+      render();
+      return;
+    }
+    S.gold = Math.max(0, S.gold - amt);
+    keepBountyOnReset(amt);
+    S.bounties = S.bounties || { active: {}, added: {}, pending: {}, myPending: {} };
+    S.bounties.pending = S.bounties.pending || {};
+    S.bounties.pending[v] = (S.bounties.pending[v] || 0) + amt;
+    S.bounties.myPending = S.bounties.myPending || {};
+    S.bounties.myPending[today] = S.bounties.myPending[today] || {};
+    S.bounties.myPending[today][v] = (S.bounties.myPending[today][v] || 0) + amt;
+    toast(`Anonymous ${amt}g bounty posted — announced next planning phase.`);
+  },
   bmkt: v => { if (sheet && sheet.type === "camp" && BET_MARKETS[v]) sheet.bm = v; },
   bpick: (v, k) => { if (sheet && sheet.type === "camp" && BET_MARKETS[k] && v) { (sheet.bpick || (sheet.bpick = {}))[k] = v; } },
   bstep: (v, k) => {

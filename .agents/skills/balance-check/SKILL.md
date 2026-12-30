@@ -20,7 +20,7 @@ Your job is to think like a ruthless, min-maxing player trying to **break Daily 
      - *How can a player abuse this?* Combine it with every hero class, skill tree, item slot (including the Captain slot), unit composition, wave setup, upgrade tier, and defence/trap layout across Days 1–7.
      - *Would a min-maxer ever actually buy/pick this?* If a stronger option always beats it at the same gold and castle tier, flag it as under-performing or dead.
 2. **Full-Game Exploit Audit Mode** (broad balance check):
-   - Systematically theorycraft the strongest legal builds for all 5 heroes (`warrior`, `mage`, `archer`, `shaman`, `rogue`) across early (Days 1–2), mid (Days 3–5), and late game (Days 6–7, including Final Day rules), then cross-check them against each other.
+   - Systematically theorycraft the strongest legal builds for all 7 heroes (`warrior`, `mage`, `archer`, `shaman`, `rogue`, `paladin`, `necromancer`) across early (Days 1–2), mid (Days 3–5), and late game (Days 6–7, including Final Day rules), then cross-check them against each other.
    - For large audits, you may delegate per-hero or per-system analysis to parallel read-only subagents and synthesize their findings.
 
 ## Step 1: Load the Real Rules & Numbers
@@ -65,16 +65,20 @@ For every OP build you design, ask:
 - If a build has a clean, affordable counter, it is a strong archetype rather than an exploit.
 - If no equal-gold build reliably answers it, or if it forces every opponent into one narrow counter, flag it as an **exploit or unfair imbalance**.
 
-## Step 4: Verify Suspicious Findings in the Simulator
+## Step 4: Verify in the Simulator (Human-Optimized Builds by Default)
 
-Do not rely purely on theory when the simulator can prove or disprove it in seconds:
-- Use existing balance labs when relevant:
-  - `node tools/hero-lab.mjs duels` / `wars` — hero classes, trees, and matchups
-  - `node tools/item-lab.mjs` (supports `ONLY=item1,item2`) — paired item impact per 100 gold
-  - `node tools/comp-lab.mjs` — equal-gold army compositions, support heroes, auras, and mercs
-  - `node tools/length-by-day.mjs` — 7-day war progression, battle length, and timeouts
-  - `npm run balance` — multi-lord seat/class balance
-- For a specific OP build combo you invented, run a quick one-off headless simulation using `tools/load-sim.mjs` (via a scratch script or inline `node` run) pitting your exact legal OP build against standard/counter builds across the relevant days and multiple seeds. Confirm the win rate, kill/death stats, and battle duration before reporting it as a confirmed exploit.
+Do not rely purely on theory when the simulator can prove or disprove it in seconds — and **default to human-optimized builds**, not random bot builds:
+
+- **Default: Human-Optimized Showdown via `tools/load-sim.mjs`:**
+  - Always test using realistic, legal **human-optimized loadouts** for each hero across early (Day 1–2), mid (Day 4), and late game (Day 7):
+    - Class- and tree-matched shop items (up to 6 slots within cumulative gold and castle tier), not random `botItemPool` picks.
+    - Promoted **Captain** with a synergistic item (at 50% effect).
+    - Synergistic field + wave army compositions with matching **unit-type upgrades** (`unitUp`), Armoury gear, and realistic defences (walls, traps, towers).
+    - Intentional combat priorities, stance, and targeting (e.g. backline sniping for Shadow Rogue / Sniper Ranger, frontline protection for Mage / Marksman).
+    - Relevant Weekly Rituals and mercenaries when testing late-game spikes.
+  - Pit each hero's strongest legal build against every other hero's best builds across multiple seeds (both 1v1 army skirmishes and 8-lord wars) and report win rates, top-3 rates, K/D, damage/healing, and battle duration.
+- **Secondary Baseline: Existing Bot Labs:**
+  - Existing labs (`node tools/hero-lab.mjs duels|wars`, `node tools/item-lab.mjs`, `node tools/comp-lab.mjs`, `node tools/length-by-day.mjs`, `npm run balance`) are useful for quick smoke checks and economy/pacing baselines, but remember that `lordBotPlan` bots buy random items and do not use Captains, mercenaries, rituals, or tailored targeting — never judge high-synergy heroes (like Rogue or Mage) solely from random bot wars.
 
 ## Step 5: Report Clearly
 

@@ -81,7 +81,8 @@ function runBattle(plans, seed, opts = {}) {
   const mePid = (plans.find(p => p.me) || plans[0]).pid, NN = opts.N || N;
   const MAP_ID = typeof normMapId === "function" ? normMapId(opts.mapId) : "classic";
   let t = 0, tick = 0, over = false, anyUlt = false;
-  const ents = [], events = [], cdlog = [], xplog = [], logs = [], frames = [], pending = [], traps = [], walls = [];
+  const ents = [], events = [], cdlog = [], xplog = [], logs = [], frames = [], pending = [], traps = [], walls = [], bountiesClaimed = [];
+  const PB = (opts.playerBounties && typeof opts.playerBounties === "object") ? opts.playerBounties : {};
   // Use the same deployment tiles as planning, plus the castle itself.
   const castles = plans.map(p => p.castle), baseOwner = new Map();
   for (const pl of plans) {
@@ -366,8 +367,8 @@ function runBattle(plans, seed, opts = {}) {
       if (pc.kind === "champ") {
         const b = HV3 ? champBase(pl.cls, !!pl.balV5) : CHAMP[pl.cls], hpMul = HV3 ? hpLvX(lvl) : (1 + .08 * (lvl - 1)) * vigMul(pl.ranks.a4), atkMul = HV3 ? atkLvX(lvl) : (1 + .06 * (lvl - 1)) * vigMul(pl.ranks.a4);
         const e = add({ order: pl.ordV2 ? "army" : pc.order || "army", pid: pl.pid, kind: "champ", cls: pl.cls, key: "c-" + pl.cls, x: pc.c + .5, y: pc.r + .5, maxhp: b.hp * hpMul, atk: b.atk * atkMul, range: b.range, as: b.as,
-          spd: b.spd * ((g.charm || 0) >= 1 ? 1.15 : 1), armor: b.armor,
-          cdMul: Math.max(CD_MUL_MIN, ((g.charm || 0) >= 2 ? .8 : 1) * (pl.blessing === "arcane" ? BLESS_ARCANE_CD : 1)), phoenix: (g.charm || 0) >= 3, respawns: opts.duel ? 0 : 2, shot: b.shot, ranks: { ...pl.ranks }, ranks0: { ...pl.ranks }, picks: pl.picks, triggers: pl.triggers, cds: {} });
+          spd: b.spd * ((g.charm || 0) >= 1 ? CHARM_SPD : 1), armor: b.armor,
+          cdMul: Math.max(CD_MUL_MIN, ((g.charm || 0) >= 2 ? CHARM_CD : 1) * (pl.blessing === "arcane" ? BLESS_ARCANE_CD : 1)), phoenix: (g.charm || 0) >= 3, respawns: opts.duel ? 0 : 2, shot: b.shot, ranks: { ...pl.ranks }, ranks0: { ...pl.ranks }, picks: pl.picks, triggers: pl.triggers, cds: {} });
         e.hp = e.maxhp;
         if (!HV3) {
           ["a1", "a2", "a3"].forEach((k, j) => e.cds[k] = 2 + (TV1 ? fixedFrac(e.slot * 4 + j) : rng()) * 3);
@@ -538,7 +539,9 @@ function runBattle(plans, seed, opts = {}) {
     if (inCentre(v.x, v.y)) g *= 1.15;
     if (TW === "bloodmoon" && v.kind === "champ") g *= TWIST_BLOODMOON;
     { const kh = champOf(kc.pid); if (kh && live(kh) && inCentre(kh.x, kh.y)) g *= CTR_BONUS; }
-    g = Math.round(g); P[kc.pid].gold += g;
+    g = Math.round(g);
+    const pbG = (v.kind === "castle" && PB[v.pid] > 0) ? Math.round(PB[v.pid]) : 0;
+    P[kc.pid].gold += g + pbG;
     if (g > 0 && P[kc.pid].gbrk) {
       const cat = v.kind === "champ" ? "heroes" : v.kind === "castle" ? "castles" : "units";
       if (bG > 0 && baseG + bG > 0) {
@@ -547,7 +550,12 @@ function runBattle(plans, seed, opts = {}) {
         P[kc.pid].gbrk[cat] += g - bPart;
       } else P[kc.pid].gbrk[cat] += g;
     }
-    if (g > 0) ev({ ty: "gold", pid: kc.pid, g, x: v.x, y: v.y, k: v.kind === "champ" ? "h" : v.kind === "castle" ? "c" : "u" });
+    if (pbG > 0) {
+      if (P[kc.pid].gbrk) P[kc.pid].gbrk.bounty += pbG;
+      bountiesClaimed.push({ target: v.pid, by: kc.pid, gold: pbG });
+      log(`${nm(kc.pid)} claims the ${pbG}g castle bounty on ${nm(v.pid)}!`, "big");
+    }
+    if (g + pbG > 0) ev({ ty: "gold", pid: kc.pid, g: g + pbG, x: v.x, y: v.y, k: v.kind === "champ" ? "h" : v.kind === "castle" ? "c" : "u" });
   }
   function centreTick() {
     if (!HAS_HILL) return;
@@ -782,6 +790,8 @@ function runBattle(plans, seed, opts = {}) {
     const wall = fxv(tgt, "wall");
     if (wall) { const blocked = amt * m * wall; m *= 1 - wall; if (tgt.reflect && live(src) && !o.reflected) deal(tgt, src, blocked * .2, { aoe: 1, reflected: 1, ab: "Shield Wall" }); }
     m *= 1 + fxv(tgt, "vuln"); m *= (1 - fxv(tgt, "guard")) * (1 - fxv(tgt, "aura_dr"));
+    if (P[tgt.pid] && P[tgt.pid].blessing === "siege" && src && (src.kind === "castle" || (UNITS[src.key] && UNITS[src.key].tower))) m *= BLESS_SIEGE_DR;
+    if (P[tgt.pid] && P[tgt.pid].blessing === "undying" && tgt.kind !== "castle" && tgt.hp < tgt.maxhp * .5) m *= BLESS_UNDYING_DR;
     let shellImmune = false;
     if (!abil && src && tgt.shellFull && atype === "magic" && fxv(tgt, "shell")) { m = 0; shellImmune = true; } // Shell v6: magic attacks do nothing either
     if (abil && src) { const sh = fxv(tgt, "shell"); if (sh) { m *= 1 - sh; if (sh >= 1) shellImmune = true; } const sw = fxv(tgt, "spellward"); if (sw) m *= 1 - sw; }
@@ -937,7 +947,7 @@ function runBattle(plans, seed, opts = {}) {
     if (e.kind === "champ" && P[e.pid] && P[e.pid].betrayMission && !P[e.pid].betrayMission.done && P[e.pid].betrayMission.mode === "base" && P[e.pid].betrayMission.planted.length > 0) {
       detonateBetrayal(e.pid, { dying: true, tx: e.x, ty: e.y });
     }
-    if (e.kind === "champ" && P[e.pid].alive && e.respawns > 0 && !(SD2 && sdOn())) { e.respawns--; const rt = respawnTime(e.heroLvl) * (e.phoenix ? .5 : 1); e.respawnAt = t + rt; e.respawnLen = rt; const c = P[e.pid].castle; const rv = { ty: "respawn", pid: e.pid, id: e.id, x: c.x, y: c.y, t0: t, t1: t + rt }; ev(rv); e.respawnEv = rv; }
+    if (e.kind === "champ" && P[e.pid].alive && e.respawns > 0 && !(SD2 && sdOn())) { e.respawns--; const rt = respawnTime(e.heroLvl) * (e.phoenix ? CHARM_RESPAWN : 1); e.respawnAt = t + rt; e.respawnLen = rt; const c = P[e.pid].castle; const rv = { ty: "respawn", pid: e.pid, id: e.id, x: c.x, y: c.y, t0: t, t1: t + rt }; ev(rv); e.respawnEv = rv; }
     if (e.kind === "castle") eliminate(e.pid, src ? src.pid : e.lastBy);
   }
   function eliminate(pid, by) {
@@ -2357,7 +2367,7 @@ function runBattle(plans, seed, opts = {}) {
   }
   order.forEach(pid => { const c = P[pid].castle; st(pid).castleEnd = c && c.maxhp ? Math.max(0, c.hp) / c.maxhp : 0; });
   const goldBreak = Object.fromEntries(order.map(pid => [pid, Object.fromEntries(Object.entries(P[pid].gbrk || {}).filter(([, v]) => v))]));
-  return { stats: ST, twist: TW, goldBreak, ...(santaKill ? { santaKill } : {}), ...(lastAlly ? { lastAlly } : {}), ...(LV2 ? { lvlV2: true } : {}), ...(sdOn() ? { sudden: { t0: sd.t0, go: sd.go, ...(SD2 ? { r: sd.r } : {}) } } : {}), ...(V3 && !opts.duel ? { waves: true, waveCounts: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).length])), ...(plans.some(p => p.waveV2) ? { waveV2: true, ...(BV5 ? { waveGap: WAVE_GAP_V5 } : {}), ...(order.some(pid => (P[pid].waves || []).some(w => w.rush === false)) ? { waveRushOff: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).map((w, i) => (w.rush === false ? i : -1)).filter(i => i >= 0)]).filter(([, a]) => a.length)) } : {}) } : {}) } : {}), me: mePid, feudsNew: [...feudsNew], trapsUsed, awards, ultCast: order.filter(pid => Object.hasOwn(ultTimes, pid)), ultTimes, ...(!fast ? { ultTargets } : {}), lvl: lvlOut, rapiers: swords.filter(s => s.from !== s.to && !(s.from === "neutral" && !s.to)).map(({ from, to }) => ({ from, to })), pairsEnd, pacts0: pact0, team: teamWin, wallMeta: walls.map(w => ({ pid: w.pid, x: w.x0, y: w.y0, dir: w.dir, maxhp: w.maxhp, tier: w.tier, ...(w.born != null ? { born: w.born } : {}) })), tel, frames, events, cdlog, xplog, logs, hl, ranks: RANKS, meta: meta(), results, order, colors: Object.fromEntries(order.map(p => [p, P[p].color])), traps, duration: t };
+  return { stats: ST, twist: TW, goldBreak, ...(bountiesClaimed.length ? { bountiesClaimed } : {}), ...(santaKill ? { santaKill } : {}), ...(lastAlly ? { lastAlly } : {}), ...(LV2 ? { lvlV2: true } : {}), ...(sdOn() ? { sudden: { t0: sd.t0, go: sd.go, ...(SD2 ? { r: sd.r } : {}) } } : {}), ...(V3 && !opts.duel ? { waves: true, waveCounts: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).length])), ...(plans.some(p => p.waveV2) ? { waveV2: true, ...(BV5 ? { waveGap: WAVE_GAP_V5 } : {}), ...(order.some(pid => (P[pid].waves || []).some(w => w.rush === false)) ? { waveRushOff: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).map((w, i) => (w.rush === false ? i : -1)).filter(i => i >= 0)]).filter(([, a]) => a.length)) } : {}) } : {}) } : {}), me: mePid, feudsNew: [...feudsNew], trapsUsed, awards, ultCast: order.filter(pid => Object.hasOwn(ultTimes, pid)), ultTimes, ...(!fast ? { ultTargets } : {}), lvl: lvlOut, rapiers: swords.filter(s => s.from !== s.to && !(s.from === "neutral" && !s.to)).map(({ from, to }) => ({ from, to })), pairsEnd, pacts0: pact0, team: teamWin, wallMeta: walls.map(w => ({ pid: w.pid, x: w.x0, y: w.y0, dir: w.dir, maxhp: w.maxhp, tier: w.tier, ...(w.born != null ? { born: w.born } : {}) })), tel, frames, events, cdlog, xplog, logs, hl, ranks: RANKS, meta: meta(), results, order, colors: Object.fromEntries(order.map(p => [p, P[p].color])), traps, duration: t };
 }
 
 // The server and every viewer share the same replay clock. Betrayals slow
