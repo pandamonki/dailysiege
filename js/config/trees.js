@@ -415,6 +415,27 @@ function skillFxDesc(cls, bi, i) {
   return fn ? fn() : null;
 }
 const nodeDesc = (cls, bi, i, rank, v2 = treeV2Now()) => { const live = skillFxDesc(cls, bi, i); if (live) return live; const n = treeNodeOf(cls, bi, i); return (v2 === 5 && n.desc5 ? n.desc5 : n.desc).replace(/\{(\d)\}/g, (_, k) => { const a = nodeVals(n, v2)[+k]; if (!a) return "?"; const x = ext(a, Math.max(1, rank || 1)); return Number.isInteger(x) ? x : +x.toFixed(2); }); };
+// Full-scaling description with slash-separated rank values (e.g. 8/12/16), highlighting the current rank when html=true.
+function nodeDescScaled(cls, bi, i, rank = 0, v2 = treeV2Now(), html = false) {
+  const escFn = s => (html && typeof esc === "function" ? esc(s) : String(s));
+  const live = skillFxDesc(cls, bi, i);
+  if (live) return escFn(live);
+  const n = treeNodeOf(cls, bi, i), max = treeMaxOf(bi, i), vals = nodeVals(n, v2);
+  const tmpl = (v2 === 5 && n.desc5 ? n.desc5 : n.desc);
+  const fmtV = x => (Number.isInteger(x) ? String(x) : String(+x.toFixed(2)));
+  const parts = tmpl.split(/(\{\d\})/g);
+  return parts.map(part => {
+    const m = /^\{(\d)\}$/.exec(part);
+    if (!m) return escFn(part);
+    const a = vals[+m[1]];
+    if (!a) return "?";
+    const list = [];
+    for (let r = 1; r <= max; r++) list.push(fmtV(ext(a, r)));
+    if (list.every(v => v === list[0])) return html && rank > 0 ? `<b>${list[0]}</b>` : list[0];
+    if (!html) return list.join("/");
+    return list.map((v, idx) => (rank > 0 && idx + 1 === rank ? `<b>${v}</b>` : v)).join("/");
+  }).join("");
+}
 // spell animations for every active skill: the sim plays "v3_<class>_<tree>_<node>" through the usual SPELL_ART effects
 const treeSp = (cls, bi, i) => (bi === BASE_BI ? `v3_${cls}_base` : `v3_${cls}_${TREE_BKEY[bi]}_${TREE_NODE[i]}`);
 Object.keys(BASE_NODE).forEach(cls => { const n = BASE_NODE[cls]; SPELL_ART[treeSp(cls, BASE_BI, 0)] = { n: n.name, c: n.art[0], sym: n.art[1], fx: n.art[2], r: n.art[3], ...(n.art[4] ? { at: n.art[4] } : {}) }; });

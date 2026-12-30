@@ -787,7 +787,7 @@ function makeTreeKit(X) {
     const tier = Math.max(1, Math.min(3, P[e.pid].castleTier || 1));
     const blocked = (c0, r0) => {
       if (c0 < 1 || r0 < 1 || c0 >= NN - 1 || r0 >= NN - 1) return true;
-      if (hyp(c0 + .5 - NN / 2, r0 + .5 - NN / 2) <= .85) return true; // only protect the centre flagpole tile
+      if (hyp(c0 + .5 - NN / 2, r0 + .5 - NN / 2) <= CTR_R + .5) return true; // never spawn barricade walls inside the Hill
       if (walls.some(w => w.x0 === c0 && w.y0 === r0 && w.hp > 0)) return true;
       if (ents.some(o => !o.dead && o.kind === "castle" && Math.floor(o.x) === c0 && Math.floor(o.y) === r0)) return true;
       if (ents.some(o => !o.dead && o.kind !== "totem" && !o.flying && hyp(o.x - (c0 + .5), o.y - (r0 + .5)) < .35)) return true;

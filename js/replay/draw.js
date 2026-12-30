@@ -408,7 +408,9 @@ function drawReplay(t) {
     const leadIdx = h ? h[2] : actIdx;
     const hProg = h ? h[1] : 0, hState = h ? h[5] : (actIdx >= 0 ? 1 : 0);
     const colIdx = actIdx >= 0 ? actIdx : leadIdx;
-    const hc = colIdx >= 0 ? R.colors[R.order[colIdx]] : null;
+    const colPid = colIdx >= 0 ? R.order[colIdx] : null;
+    const silk = R.fixedTeams && colPid && silks ? silks.get(colPid) : null;
+    const hc = silk ? silk.col : (colPid ? R.colors[colPid] : null);
     drawCentreRing(t, hc, hProg, hState);
   }
   if (R.sudden && time >= R.sudden.t0) { const rr = (R.sudden.r || sdArenaR(R.order.length, false)) * ts, pu = .5 + .5 * Math.sin(t * 4), fade = Math.min(1, (time - R.sudden.t0) / 1.2); ctx.save(); ctx.fillStyle = `rgba(10,4,2,${.4 * fade})`; ctx.beginPath(); ctx.rect(0, 0, W, W); ctx.arc(MID, MID, rr, 0, 7); ctx.fill("evenodd"); // darken everything outside the arena so the eye stays inside it
@@ -418,11 +420,15 @@ function drawReplay(t) {
   const items = [], pulses = new Map(), healed = new Map();
   {
     const h = f0.h || null;
-    const flagIdx = h && (h[5] === 1 || h[5] === 3) ? (h[5] === 3 ? h[2] : (h[0] >= 0 ? h[0] : h[2])) : -1;
+    // Show active claimer while claiming, locked winner once claimed, or highest-% leader by default when not being claimed
+    const flagIdx = h
+      ? (h[5] === 3 ? h[2] : h[5] === 1 ? (h[0] >= 0 ? h[0] : h[2]) : (h[3] > 0 ? h[2] : -1))
+      : -1;
     const flagPid = flagIdx >= 0 ? R.order[flagIdx] : null;
-    const fCol = flagPid ? R.colors[flagPid] : null;
-    const fBan = flagPid ? ((R.meta || []).find(m => m.kind === "castle" && m.pid === flagPid)?.banner || defaultBanner()) : null;
-    queueCentreFlag(items, t, fCol, fBan);
+    const fSilk = R.fixedTeams && flagPid && silks ? silks.get(flagPid) : null;
+    const fCol = fSilk ? fSilk.col : (flagPid ? R.colors[flagPid] : null);
+    const fBan = !fSilk && flagPid ? ((R.meta || []).find(m => m.kind === "castle" && m.pid === flagPid)?.banner || defaultBanner()) : null;
+    queueCentreFlag(items, t, fCol, fBan, fSilk);
   }
   // Derive each effect from the replay clock, including after a pause or seek.
   const E = R.events;
@@ -1161,9 +1167,15 @@ function drawHillOverlay() {
   };
   const topPid = hState === 1 && actPid ? actPid : leadPid;
   const topPct = hState === 1 && actPid ? actProg : leadProg;
-  const topLbl = topPid ? `⛰ ${topPid === R.me ? "You" : nm(topPid)}` : "⛰ The Hill";
-  drawRow(y + 5, topLbl, topPct, topPid ? R.colors[topPid] : "#e2b33c");
-  if (showMine) drawRow(y + 26, "You", myProg, R.colors[R.me] || "#29c6e8");
+  const silks = replay.silks || null;
+  const topSilk = R.fixedTeams && topPid && silks ? silks.get(topPid) : null;
+  const topCol = topSilk ? topSilk.col : (topPid ? R.colors[topPid] : "#e2b33c");
+  const topName = topPid ? (R.fixedTeams && topSilk && typeof animalTeamName === "function" ? animalTeamName(topSilk.animal) : R.fixedTeams && typeof allianceTitle === "function" ? allianceTitle(nm(topPid)) : (topPid === R.me ? "You" : nm(topPid))) : "The Hill";
+  const topLbl = `⛰ ${topName}`;
+  drawRow(y + 5, topLbl, topPct, topCol);
+  const mySilk = R.fixedTeams && silks ? silks.get(R.me) : null;
+  const sameTeam = !!(R.fixedTeams && topSilk && mySilk && topSilk.col === mySilk.col && topSilk.animal === mySilk.animal);
+  if (showMine && !sameTeam) drawRow(y + 26, R.fixedTeams ? "Your team" : "You", myProg, mySilk ? mySilk.col : (R.colors[R.me] || "#29c6e8"));
   ctx.restore();
 }
 

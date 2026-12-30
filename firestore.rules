@@ -122,10 +122,13 @@ service cloud.firestore {
         && validGame();
       allow delete: if false;
 
+      function gameRegistrationOpen(gm) {
+        return gm.get('lobby', false) && gm.get('startDate', null) == null
+          && (gm.get('lobbyEnds', null) == null || request.time.toMillis() < gm.lobbyEnds);
+      }
+
       function registrationOpen() {
-        let d = resource.data;
-        return d.get('lobby', false) && d.get('startDate', null) == null
-          && (d.get('lobbyEnds', null) == null || request.time.toMillis() < d.lobbyEnds);
+        return gameRegistrationOpen(resource.data);
       }
 
       function validGame() {
@@ -177,11 +180,13 @@ service cloud.firestore {
 
         function validProfile() {
           let d = request.resource.data;
-          return d.keys().hasOnly(['fromWeek', 'joinedAt', 'nick', 'real', 'pending', 'left', 'banner', 'hasRapier', 'sealedFor', 'week', 'war', 'allyReplies', 'cls', 'startLvl', 'startLvlWeek', 'startDay', 'readyWar', 'sitOutWar'])
+          return d.keys().hasOnly(['fromWeek', 'joinedAt', 'nick', 'real', 'pending', 'left', 'banner', 'hasRapier', 'sealedFor', 'week', 'war', 'allyReplies', 'cls', 'startLvl', 'startLvlWeek', 'startDay', 'readyWar', 'sitOutWar', 'team'])
             && d.get('cls', '') is string && d.get('cls', '').size() <= 12
             && (!('allyReplies' in d) || (d.allyReplies is map && d.allyReplies.keys().hasOnly(['day', 'r']) && d.allyReplies.get('r', {}) is map && d.allyReplies.get('r', {}).size() <= 16))
             && (!('readyWar' in d) || (d.readyWar is int && d.readyWar >= 0))
             && (!('sitOutWar' in d) || (d.sitOutWar is int && d.sitOutWar >= 0))
+            && (!('team' in d) || (d.team is string && d.team.size() <= 16))
+            && (resource == null || d.get('team', '') == resource.data.get('team', '') || gameRegistrationOpen(game(g)))
             && d.get('nick', '') is string && d.get('nick', '').size() <= 16
             && d.get('real', '') is string && d.get('real', '').size() <= 20
             && validTaunts(d)
