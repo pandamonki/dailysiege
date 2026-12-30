@@ -440,11 +440,17 @@ function strategyTabRest(st) {
 const allyV2Now = () => (isLive() ? allyV2For(liveClock().planDay) : true); // alliances v2: groups that all agree, shared top places, lone wolves
 // everyone in the war this device knows of, by id
 function allyLords() { const live = isLive(), me = live ? LIVE.uid : "you"; return { me, all: [{ id: me, name: live ? MY_NAME : "You", color: MY_COLOR, banner: S && S.banner }, ...RIVALS] }; }
+function liveTeamChoicesMap() {
+  if (!isLive() || !LIVE || !LIVE.players) return null;
+  const out = {};
+  Object.entries(LIVE.players).forEach(([u, p]) => { if (p && p.team) out[u] = p.team; });
+  return Object.keys(out).length ? out : null;
+}
 function fixedTeamPairsNow() {
   const mId = currentWarModeId(), mDef = typeof modeDef === "function" ? modeDef(mId) : null;
   if (!mDef || !mDef.fixedTeams || typeof modeTeams !== "function") return null;
   const uids = isLive() ? rosterFor(liveClock().week).map(p => p.uid) : ["you", ...RIVALS.map(r => r.id)];
-  const teams = modeTeams(uids, mId) || [];
+  const teams = modeTeams(uids, mId, liveTeamChoicesMap()) || [];
   const pairs = [];
   teams.forEach(t => {
     for (let i = 0; i < t.pids.length; i++) for (let j = i + 1; j < t.pids.length; j++) {
@@ -461,7 +467,8 @@ function knownAlliances() {
   const done = new Set(), teams = [];
   all.forEach(p => { if (done.has(p.id)) return; const g = allyGroup(p.id, src); g.forEach(x => done.add(x)); if (g.length > 1) teams.push({ ids: g, lords: g.map(x => byId[x]), whole: g.every(x => g.every(y => x === y || src.includes([x, y].sort().join("|")))) }); });
   teams.sort((a, b) => b.ids.length - a.ids.length || (b.ids.includes(me) - a.ids.includes(me)));
-  teams.forEach((t, i) => { t.col = TEAM_COLS[i % TEAM_COLS.length]; });
+  const tCols = typeof teamColsForMode === "function" ? teamColsForMode(currentWarModeId()) : TEAM_COLS;
+  teams.forEach((t, i) => { t.col = tCols[i % tCols.length]; });
   crestAnimals(teams);
   const inTeam = new Set(teams.flatMap(t => t.lords.map(p => p.id)));
   const live = isLive(), fk = live ? feudsBefore(liveClock().planDay, liveClock().week) : (S.feuds || []), feuds = fk.map(k => k.split("|").map(id => byId[id])).filter(x => x[0] && x[1]);
@@ -602,16 +609,18 @@ function fixedTeamsTab() {
   if (!mDef || !mDef.fixedTeams || typeof modeTeams !== "function") return null;
   const { teams: kaTeams, me, byId } = knownAlliances();
   const uids = isLive() ? rosterFor(liveClock().week).map(p => p.uid) : ["you", ...RIVALS.map(r => r.id)];
-  const defs = modeTeams(uids, mId) || [];
+  const defs = modeTeams(uids, mId, liveTeamChoicesMap()) || [];
+  const tCols = typeof teamColsForMode === "function" ? teamColsForMode(mId) : TEAM_COLS;
   const cards = defs.map((td, idx) => {
     const ka = kaTeams.find(g => g.ids.some(id => td.pids.includes(id)));
     const lords = td.pids.map(id => byId[id] || { id, name: isLive() ? nameOf(id) : id, color: "#888" });
-    const col = ka ? ka.col : TEAM_COLS[idx % TEAM_COLS.length];
+    const col = ka ? ka.col : tCols[idx % tCols.length];
     const animal = ka ? ka.animal : crestAnimals([{ ids: td.pids }])[0].animal;
     const mine = td.pids.includes(me);
     const roleNote = td.role === "rich" ? " · 2× start gold, 1.8× income" : td.role === "poor" ? " · 0.65× start gold, 0.7× income" : "";
     const sub = `${mine ? "Your team · " : ""}${lords.length} lord${lords.length === 1 ? "" : "s"}${roleNote}`;
-    return allianceCardHTML(td.name, sub, lords, animal, me, "", "", col);
+    const title = typeof animalTeamName === "function" ? animalTeamName(animal) : td.name;
+    return allianceCardHTML(title, sub, lords, animal, me, "", "", col);
   });
   return `<p class="twistnote"><b>${esc(mDef.name)}:</b> Teams fight as locked alliances all week with shared crests, banners, and team points.</p>
     <div class="agrid">${cards.join("")}</div>`;

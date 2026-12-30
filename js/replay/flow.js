@@ -86,14 +86,15 @@ function showHeroPick(done) {
 }
 // Alliances as groups, biggest first (yours first among equals), each with its own colour from TEAM_COLS:
 // the same colours name a team on the muster screen, council, and battlefield banners.
-function allianceGroups(pairs, order, me) {
+function allianceGroups(pairs, order, me, modeId) {
   const par = {}, f = x => (par[x] == null || par[x] === x ? (par[x] = x) : (par[x] = f(par[x])));
   pairs.forEach(k => { const [a, b] = Array.isArray(k) ? k : String(k).split("|"); par[f(a)] = f(b); });
   const g = {}; Object.keys(par).forEach(x => (g[f(x)] = g[f(x)] || []).push(x));
+  const cols = typeof teamColsForMode === "function" ? teamColsForMode(modeId) : TEAM_COLS;
   return crestAnimals(Object.values(g).filter(m => m.length > 1).map(m => m.sort((a, b) => order.indexOf(a) - order.indexOf(b)))
-    .sort((a, b) => b.length - a.length || (b.includes(me) - a.includes(me)) || order.indexOf(a[0]) - order.indexOf(b[0])).map((ids, i) => ({ ids, col: TEAM_COLS[i % TEAM_COLS.length], i })));
+    .sort((a, b) => b.length - a.length || (b.includes(me) - a.includes(me)) || order.indexOf(a[0]) - order.indexOf(b[0])).map((ids, i) => ({ ids, col: cols[i % cols.length], i })));
 }
-function replayTeams(R) { return R.teamGroups || (R.teamGroups = allianceGroups(R.pacts0 || [], R.order, R.me)); }
+function replayTeams(R) { return R.teamGroups || (R.teamGroups = allianceGroups(R.pacts0 || [], R.order, R.me, R.modeId)); }
 function showIntro(it, done) {
   const old = document.getElementById("intro"); if (old) old.remove();
   const el = document.createElement("div"); el.id = "intro";
@@ -123,7 +124,9 @@ function showIntro(it, done) {
   it.bets.forEach(b => feed.push(`<li class="bet" style="--d:${(d += .35).toFixed(2)}">🗡 Last battle, <b>${nm(b.pid)}</b> betrayed <b>${nm(b.other)}</b> and ${b.bmode === "hero" ? "backstabbed their hero" : "blew up their keep"}.</li>`));
   if (it.kept.length) feed.push(`<li style="--d:${(d += .35).toFixed(2)}">${it.kept.length === 1 ? "One pact" : it.kept.length + " pacts"} held from yesterday.</li>`);
   // design C: each alliance is a side with its own colour and header, then the lone lords
-  const pids = it.cards.map(c => c.pid), meId = (it.cards.find(c => c.me) || {}).pid, pairsNow = [...it.kept, ...it.fresh], groups = allianceGroups(pairsNow, pids, meId), inGroup = new Set(groups.flatMap(g => g.ids));
+  const introModeId = typeof currentWarModeId === "function" ? currentWarModeId() : "classic";
+  const isFixedTeamMode = !!(typeof modeDef === "function" && modeDef(introModeId)?.fixedTeams);
+  const pids = it.cards.map(c => c.pid), meId = (it.cards.find(c => c.me) || {}).pid, pairsNow = [...it.kept, ...it.fresh], groups = allianceGroups(pairsNow, pids, meId, introModeId), inGroup = new Set(groups.flatMap(g => g.ids));
   const cardTags = pid => {
     const tags = typeof lordTagsHTML === "function"
       ? (traitors.has(pid)
@@ -142,7 +145,8 @@ function showIntro(it, done) {
   let ci = 0; const cardHTML = c => `<div class="icard${c.me ? " me" : ""}" data-pid="${c.pid}" style="--c:${c.color};--i:${ci++}"><img class="bn" alt="" src="${bannerURL(c.banner, c.color, 34, 46)}"><div class="tx"><b><span class="nmx">${esc(c.name)}</span>${raps.includes(c.pid) ? RAPIER_ICON : ""}</b><small>${esc(clsName(c.cls))} · Lv ${c.level}</small></div><div class="hw"><img class="hr" alt="" src="${spriteURL("c-" + c.cls, c.color)}"></div>${cardTags(c.pid)}${btyBadge(c.pid)}</div>`;
   const side = (title, note, col, list, crest) => `<div class="iside" style="--sc:${col}"><div class="ihd">${crest || ""}<b>${title}</b><small>${note}</small></div><div class="ibody">${list.map(cardHTML).join("")}${list.length % 2 ? `<div class="iempty" aria-hidden="true"></div>` : ""}</div></div>`;
   const sideHTML = groups.map(g => { const own = pairsNow.filter(k => k.split("|").every(x => g.ids.includes(x))), nf = own.filter(k => it.fresh.includes(k)).length, age = nf === own.length ? "new today" : nf ? "grew today" : "held from yesterday", first = card(g.ids[0]);
-    return side(esc(allianceTitle(first ? first.name : "a lord")), `${g.ids.includes(meId) ? "Your alliance · " : ""}${g.ids.length} lords · ${age}`, g.col, g.ids.map(card).filter(Boolean), crestSVG([g.col], g.animal, 26, null, true)); });
+    const heading = isFixedTeamMode && typeof animalTeamName === "function" ? animalTeamName(g.animal) : allianceTitle(first ? first.name : "a lord");
+    return side(esc(heading), `${g.ids.includes(meId) ? "Your alliance · " : ""}${g.ids.length} lords · ${age}`, g.col, g.ids.map(card).filter(Boolean), crestSVG([g.col], g.animal, 26, null, true)); });
   const lone = it.cards.filter(c => !inGroup.has(c.pid)), wolf = groups.length && lone.length === 1;
   if (lone.length) sideHTML.push(side(wolf ? "Lone wolf" : "Lone lords", wolf ? `alone against ${inGroup.size} allied lords` : `${lone.length} lord${lone.length === 1 ? "" : "s"} · every one for themselves`, "#7a6338", lone));
   const sides = sideHTML.join(`<div class="ivs">VS</div>`), mine = groups.find(g => g.ids.includes(meId));

@@ -226,9 +226,26 @@ function wProfileTaunts(banner) {
 // test = { mine } builds a practice fight from my unsaved orders against what is publicly known of my rivals.
 const wModeId = W => (typeof normModeId === "function" ? normModeId(W && W.config && W.config.modeId) : "classic");
 const wMapId = W => (typeof validMapForMode === "function" ? validMapForMode(W && W.config && W.config.mapId, wModeId(W)) : "classic");
+function wTeamChoices(W) {
+  const out = {};
+  if (!W || !W.players) return out;
+  Object.entries(W.players).forEach(([uid, p]) => { if (p && typeof p.team === "string" && p.team) out[uid] = p.team; });
+  return out;
+}
 function wSeatRoster(W, week, dayKey) {
   const base = wRoster(W, week), mId = wModeId(W);
-  if (typeof rankOrderedRoster !== "function" || !modeDef(mId).rankedSeats) return base;
+  const mDef = typeof modeDef === "function" ? modeDef(mId) : {};
+  if (mDef.fixedTeams && typeof modeTeams === "function" && base.length >= 2) {
+    const choices = wTeamChoices(W);
+    if (Object.keys(choices).length) {
+      const teams = modeTeams(base.map(p => p.uid), mId, choices);
+      if (teams && teams.length) {
+        const byUid = Object.fromEntries(base.map(p => [p.uid, p]));
+        return teams.flatMap(t => t.pids.map(u => byUid[u]).filter(Boolean));
+      }
+    }
+  }
+  if (typeof rankOrderedRoster !== "function" || !mDef.rankedSeats) return base;
   const dayNo = wWeekdayOf(dayKey, W.config);
   if (dayNo <= 1) return base;
   const prevKey = addDays(dayKey, -1);
@@ -237,7 +254,7 @@ function wSeatRoster(W, week, dayKey) {
 function wModeTeams(W, week) {
   const mId = wModeId(W);
   if (typeof modeTeams !== "function") return null;
-  return modeTeams(wRoster(W, week).map(p => p.uid), mId);
+  return modeTeams(wRoster(W, week).map(p => p.uid), mId, wTeamChoices(W));
 }
 function wModeEconomy(W, week, uid) {
   const mId = wModeId(W);

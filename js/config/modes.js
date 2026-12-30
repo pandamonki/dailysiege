@@ -89,41 +89,68 @@ const RICH_ECON = { startMul: 2.0, baseMul: 1.8, role: "rich", label: "Rich" };
 const POOR_ECON = { startMul: 0.65, baseMul: 0.7, role: "poor", label: "Poor" };
 const STD_ECON = { startMul: 1, baseMul: 1, role: null, label: "" };
 
-// Deterministic team partitioning for fixed-team modes.
-// Returns array of teams: [{ id, name, role, pids: [...] }, ...] or null for non-team modes.
-function modeTeams(uids, modeId) {
+// Selectable team slots for fixed-team modes (used in Lobby team picker and modeTeams).
+function modeTeamSlots(n, modeId) {
   const m = modeDef(modeId);
-  if (!m.fixedTeams || !Array.isArray(uids) || uids.length < 2) return null;
-  const n = uids.length;
+  if (!m.fixedTeams || n < 2) return null;
   if (m.richPoor) {
     const richCount = Math.max(1, Math.min(n - 1, Math.floor(n / 3)));
     return [
-      { id: "rich", name: "The Wealthy", role: "rich", pids: uids.slice(0, richCount) },
-      { id: "poor", name: "The Rebels", role: "poor", pids: uids.slice(richCount) },
+      { id: "rich", name: "The Wealthy", role: "rich", cap: richCount },
+      { id: "poor", name: "The Rebels", role: "poor", cap: n - richCount },
     ];
   }
   if (m.twoSides) {
     const half = Math.ceil(n / 2);
     return [
-      { id: "west", name: "West Coalition", role: "west", pids: uids.slice(0, half) },
-      { id: "east", name: "East Coalition", role: "east", pids: uids.slice(half) },
+      { id: "west", name: "Red Team (West)", role: "west", cap: half },
+      { id: "east", name: "Blue Team (East)", role: "east", cap: n - half },
     ];
   }
   const sz = m.teamSize || 2;
   const teamCount = Math.max(2, Math.round(n / sz));
-  const teams = Array.from({ length: teamCount }, (_, i) => ({
-    id: "team" + (i + 1),
-    name: "House " + (i + 1),
-    role: "team" + (i + 1),
-    pids: [],
-  }));
-  // Fill teams contiguously so teammates sit adjacent around the ring.
-  let idx = 0;
+  const slots = [];
+  let rem = n;
   for (let t = 0; t < teamCount; t++) {
-    const remPlayers = n - idx, remTeams = teamCount - t;
-    const take = Math.ceil(remPlayers / remTeams);
-    teams[t].pids = uids.slice(idx, idx + take);
-    idx += take;
+    const take = Math.ceil(rem / (teamCount - t));
+    slots.push({ id: "team" + (t + 1), name: "Team " + (t + 1), role: "team" + (t + 1), cap: take });
+    rem -= take;
+  }
+  return slots.filter(s => s.cap > 0);
+}
+
+// Deterministic team partitioning for fixed-team modes.
+// Respects optional player-chosen teamChoices ({ uid: teamId }) up to each team's cap, then auto-fills remaining lords.
+// Returns array of teams: [{ id, name, role, pids: [...] }, ...] or null for non-team modes.
+function modeTeams(uids, modeId, teamChoices = null) {
+  const m = modeDef(modeId);
+  if (!m.fixedTeams || !Array.isArray(uids) || uids.length < 2) return null;
+  const slots = modeTeamSlots(uids.length, modeId);
+  if (!slots || !slots.length) return null;
+  const teams = slots.map(s => ({ id: s.id, name: s.name, role: s.role, pids: [] }));
+  const byId = Object.fromEntries(teams.map((t, i) => [t.id, { team: t, cap: slots[i].cap }]));
+  const hasChoices = teamChoices && typeof teamChoices === "object" && Object.keys(teamChoices).length > 0;
+  if (!hasChoices) {
+    let idx = 0;
+    slots.forEach((s, i) => {
+      teams[i].pids = uids.slice(idx, idx + s.cap);
+      idx += s.cap;
+    });
+    return teams.filter(t => t.pids.length > 0);
+  }
+  const placed = new Set();
+  for (const uid of uids) {
+    const want = teamChoices[uid];
+    const slot = want && byId[want];
+    if (slot && slot.team.pids.length < slot.cap) {
+      slot.team.pids.push(uid);
+      placed.add(uid);
+    }
+  }
+  for (const uid of uids) {
+    if (placed.has(uid)) continue;
+    const open = slots.findIndex((s, i) => teams[i].pids.length < s.cap);
+    if (open >= 0) teams[open].pids.push(uid);
   }
   return teams.filter(t => t.pids.length > 0);
 }

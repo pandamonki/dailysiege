@@ -67,6 +67,14 @@ const A = {
     if (window.DS && DS.setLobbyReady) await DS.setLobbyReady(nextReady, 0);
     else queueSave(true);
   },
+  lobbyteam: async v => {
+    if (!inLobby() || !LIVE.players[LIVE.uid] || DS_BUSY()) return;
+    const val = String(v || "").slice(0, 16);
+    LIVE.players[LIVE.uid].team = val;
+    renderLobby();
+    if (window.DS && DS.setLobbyTeam) await DS.setLobbyTeam(val);
+    else queueSave(true);
+  },
   lobbysitout: async () => {
     if (!inLobby() || !LIVE.players[LIVE.uid] || DS_BUSY()) return;
     const w = curWarNo(), me = LIVE.players[LIVE.uid];

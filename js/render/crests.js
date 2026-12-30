@@ -1,7 +1,11 @@
 // Team crests & banners: every alliance uses a single colour from TEAM_COLS (matching the pre-battle muster screen)
 // paired with a crisp white animal head, aged-gold rim, and hanging ring. When an alliance breaks, it cracks and shatters.
 const TEAM_COLS = ["#3f9d58", "#3d8fb5", "#a463d4", "#dd8b34", "#d9577a"];
+const TWO_SIDES_COLS = ["#c9382e", "#2b72c4"]; // distinct Red vs Blue for Battle of Two Sides
+function teamColsForMode(modeId) { return modeId === "twosides" ? TWO_SIDES_COLS : TEAM_COLS; }
 const CREST_ANIMALS = ["wolf", "eagle", "lion", "bear", "stag", "boar"];
+const ANIMAL_TITLES = { wolf: "House of the Wolf", eagle: "House of the Eagle", lion: "House of the Lion", bear: "House of the Bear", stag: "House of the Stag", boar: "House of the Boar" };
+function animalTeamName(animal) { return ANIMAL_TITLES[animal] || "House of the Wolf"; }
 function allianceTitle(leaderName) {
   const clean = String(leaderName || "a lord").replace(/\s*\(Bot\)\s*$/i, "").trim();
   return !clean || clean === "You" ? "Your Alliance" : "Alliance of " + clean;

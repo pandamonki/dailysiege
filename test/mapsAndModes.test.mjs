@@ -154,6 +154,13 @@ test("fixed team modes (teams2, teams3, twosides, richpoor) lock teams and apply
   const plans = uids.map(pid => ({ pid, name: pid, offers: {}, replies: {}, terms: {}, pbetray: {} }));
   const { pairs } = resolveAlliances(plans, { fixedTeams: ts, blocMax: 3, v2: true });
   assert.equal(pairs.length, 12, "two teams of 4 produce 6 + 6 = 12 allied pairs");
+
+  // Lobby player team choices are respected up to each team's cap and remaining lords auto-fill
+  const chosen = modeTeams(uids, "twosides", { u1: "east", u2: "east", u8: "west" });
+  assert.ok(chosen[0].pids.includes("u8"), "u8 chose West team");
+  assert.ok(chosen[1].pids.includes("u1") && chosen[1].pids.includes("u2"), "u1 and u2 chose East team");
+  assert.equal(chosen[0].pids.length, 4);
+  assert.equal(chosen[1].pids.length, 4);
 });
 
 test("Figure-8 enforces strict cliff-ledge and stair-side boundaries and keeps stairs out of deploy zones", () => {

@@ -185,6 +185,8 @@
 .lcard.me:has(.lcard-acts) { grid-column: 1 / -1; }
 .lcard-acts { grid-column: 1 / -1; display: grid; gap: 5px; padding-top: 7px; margin-top: 2px; border-top: 1px dashed var(--line-strong); }
 .lcard-acts .lactions.lpair > .btn { flex: 1 1 120px; }
+.lteam-pick { display: grid; gap: 4px; margin-bottom: 4px; }
+.lteam-pick small { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
 .lpts { display: grid; justify-items: center; align-content: center; line-height: 1; padding: 2px 0; border-right: 1px dashed var(--line); }
 .lpts b { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--ink); }
 .lpts small { font-size: 9.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft); }
@@ -223,9 +225,9 @@
 .igrid { position: relative; display: grid; gap: 6px; }
 .isum { margin: -6px 0 0; text-align: center; color: var(--parchment); font-size: 17px; }
 .iside { position: relative; z-index: 1; border: 3px solid var(--sc); border-radius: 12px; background: rgba(0,0,0,.22); overflow: hidden; }
-.ihd { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 3px 10px; background: var(--sc); color: #fff; font-family: var(--f-display); }
-.ihd .crest { flex: none; margin: -2px 2px -4px 0; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
-.ihd b { flex: 1; min-width: 0; font-size: 16px; letter-spacing: .03em; text-shadow: 0 1px 2px rgba(0,0,0,.5); } .ihd small { font-size: 12px; opacity: .95; }
+.ihd { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1px 8px; padding: 6px 10px; background: var(--sc); color: #fff; font-family: var(--f-display); }
+.ihd .crest { grid-row: span 2; margin: -1px 2px -2px 0; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+.ihd b { grid-column: 2; min-width: 0; font-size: 16px; line-height: 1.15; letter-spacing: .03em; text-shadow: 0 1px 2px rgba(0,0,0,.5); } .ihd small { grid-column: 2; font-size: 11.5px; opacity: .92; }
 .ibody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 6px; padding: 9px 6px 6px; }
 .iempty { border: 2px dashed rgba(236,220,180,.15); border-radius: 10px; }
 .ivs { text-align: center; font: 700 12px/1 var(--f-display); letter-spacing: .35em; color: var(--gold); }

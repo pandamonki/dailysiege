@@ -163,10 +163,13 @@ function fixedTeamGroupsFor(ids, modeId) {
   const mId = modeId || (typeof currentWarModeId === "function" ? currentWarModeId() : "classic");
   const mDef = typeof modeDef === "function" ? modeDef(mId) : null;
   if (!mDef || !mDef.fixedTeams || typeof modeTeams !== "function") return null;
-  const defs = modeTeams(ids, mId);
+  const teamChoices = isLive() && LIVE && LIVE.players ? Object.fromEntries(Object.entries(LIVE.players).filter(([, p]) => p && p.team).map(([u, p]) => [u, p.team])) : null;
+  const defs = modeTeams(ids, mId, teamChoices);
   if (!defs || !defs.length) return null;
-  const groups = defs.map((t, i) => ({ ...t, ids: t.pids.slice(), col: TEAM_COLS[i % TEAM_COLS.length] }));
+  const tCols = typeof teamColsForMode === "function" ? teamColsForMode(mId) : TEAM_COLS;
+  const groups = defs.map((t, i) => ({ ...t, ids: t.pids.slice(), col: tCols[i % tCols.length] }));
   if (typeof crestAnimals === "function") crestAnimals(groups);
+  if (typeof animalTeamName === "function") groups.forEach(g => { g.name = animalTeamName(g.animal); });
   return groups;
 }
 function boardSheet() {

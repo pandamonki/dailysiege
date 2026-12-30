@@ -75,19 +75,27 @@ function lordCards(withSeats, botCtl, withMyActions = false) { // banner and nam
   const rankOf = Object.fromEntries(standings.filter(r => r.pts > 0).map((r, idx) => [r.pid, idx + 1]));
   const reg = raw.slice().sort((a, b) => (camp[b[0]] || 0) - (camp[a[0]] || 0) || (!!a[1].bot - !!b[1].bot) || ((a[1].joinedAt || 0) - (b[1].joinedAt || 0)) || (a[0] < b[0] ? -1 : 1));
   const inLob = lobbyOpen(LIVE.config);
+  const lobModeId = typeof normModeId === "function" ? normModeId(LIVE.config && LIVE.config.modeId) : "classic";
+  const lobSlots = inLob && typeof modeTeamSlots === "function" ? modeTeamSlots(Math.max(2, seatCap()), lobModeId) : null;
+  const teamCounts = {};
+  if (lobSlots) reg.forEach(([, pl]) => { if (pl.team) teamCounts[pl.team] = (teamCounts[pl.team] || 0) + 1; });
+  const slotName = id => (lobSlots && lobSlots.find(s => s.id === id)?.name) || "";
   return `<div class="lcards">${reg.map(([uid, pl], i) => { const isMe = uid === LIVE.uid, st = isMe && S ? S : pl.state || {}, cls = isMe && heroSetForWar(st) && CLASSES[st.cls];
     const third = botCtl && pl.bot ? `<button class="btn small" data-act="dsbots" data-v="rm:${esc(uid)}" aria-label="Remove ${esc(nameOf(uid))}"${off}>\u2212 Bot</button>` : cls ? `<img class="lhero" alt="" src="${spriteURL("c-" + st.cls)}">` : `<span class="hidhero" aria-hidden="true">?</span>`;
     const cpts = camp[uid] || 0, rk = rankOf[uid] || 0;
     const crown = rk >= 1 && rk <= 3 && typeof rankCrownSVG === "function" ? rankCrownSVG(rk) : "";
     const ptsCol = `<div class="lpts${rk >= 1 && rk <= 3 ? " rk" + rk : ""}">${crown}<b>${cpts}</b><small>pts</small></div>`;
     const rTag = inLob && !pl.bot ? (isReady(pl) ? `<span class="lready-ok">✓ Ready</span>` : `<span class="lready-wait">Not ready</span>`) : "";
+    const tName = lobSlots && pl.team ? slotName(pl.team) : "";
+    const tTag = tName ? `<span class="chip">${esc(tName)}</span>` : "";
     const heroLbl = cls ? esc(cls.name) : (isMe ? "No hero selected" : "Hero hidden");
     const myHeroSet = isMe && heroSetForWar(st), myReady = isMe && myHeroSet && isReady(pl);
-    const myActs = isMe && withMyActions && inLob ? `<div class="lcard-acts"><div class="lactions lpair">
+    const myTeamPick = isMe && lobSlots ? `<div class="lteam-pick"><small class="muted">Team</small><div class="optrow"><button class="btn small${!pl.team ? " on" : ""}" data-act="lobbyteam" data-v=""${off}>Auto</button>${lobSlots.map(s => { const cnt = teamCounts[s.id] || 0, full = cnt >= s.cap && pl.team !== s.id; return `<button class="btn small${pl.team === s.id ? " on" : ""}" data-act="lobbyteam" data-v="${esc(s.id)}"${full || DS_BUSY() ? " disabled" : ""}>${esc(s.name)} (${cnt}/${s.cap})</button>`; }).join("")}</div></div>` : "";
+    const myActs = isMe && withMyActions && inLob ? `<div class="lcard-acts">${myTeamPick}<div class="lactions lpair">
       <button class="btn small wax" data-act="lobbyedit"${off}>${myHeroSet ? "War profile" : "Choose hero"}</button>
       <button class="btn small green" data-act="lobbyready"${!myHeroSet || DS_BUSY() ? " disabled" : ""}>${myReady ? "✓ Ready (undo)" : `Ready for War ${curWarNo()}`}</button>
     </div>${!myHeroSet ? `<small class="muted">Choose your hero first to unlock Ready.</small>` : ""}</div>` : "";
-    return `<div class="lcard${isMe ? " me" : ""}">${ptsCol}<img class="lban" alt="" src="${bannerURL(st.banner || defaultBanner(), TC[uid] || SEAT_COLORS[i], 40, 54)}"><div class="lcard-info"><div class="lcard-nm"><b>${esc(isMe ? (MY_NAME === "You" ? "You" : MY_NAME) : nameOf(uid))}</b>${isMe ? `<span class="lme-tag">you</span>` : ""}${uid === king ? `<span class="lordtag king" title="Overall leader across wars">KING</span>` : ""}${rTag}</div><small>${uid === h ? "Host \u00b7 " : ""}${pl.bot ? "Bot \u00b7 " : ""}${heroLbl}</small></div>${third}${myActs}</div>`; }).join("")}${withSeats ? Array.from({ length: open }, () => `<div class="lcard emptyseat${botCtl ? " hasbtn" : ""}"><div class="lcard-info"><b>Open seat</b><small>Waiting for a lord</small></div>${botCtl ? `<button class="btn small wood" data-act="dsbots" data-v="+1"${off}>+ Bot</button>` : ""}</div>`).join("") : ""}</div>`;
+    return `<div class="lcard${isMe ? " me" : ""}">${ptsCol}<img class="lban" alt="" src="${bannerURL(st.banner || defaultBanner(), TC[uid] || SEAT_COLORS[i], 40, 54)}"><div class="lcard-info"><div class="lcard-nm"><b>${esc(isMe ? (MY_NAME === "You" ? "You" : MY_NAME) : nameOf(uid))}</b>${isMe ? `<span class="lme-tag">you</span>` : ""}${uid === king ? `<span class="lordtag king" title="Overall leader across wars">KING</span>` : ""}${rTag}${tTag}</div><small>${uid === h ? "Host \u00b7 " : ""}${pl.bot ? "Bot \u00b7 " : ""}${heroLbl}</small></div>${third}${myActs}</div>`; }).join("")}${withSeats ? Array.from({ length: open }, () => `<div class="lcard emptyseat${botCtl ? " hasbtn" : ""}"><div class="lcard-info"><b>Open seat</b><small>Waiting for a lord</small></div>${botCtl ? `<button class="btn small wood" data-act="dsbots" data-v="+1"${off}>+ Bot</button>` : ""}</div>`).join("") : ""}</div>`;
 }
 function heroSetForWar(st = typeof S !== "undefined" ? S : null) { return !!(st && Number(st.heroWar) === curWarNo() && st.cls && typeof CLASSES === "object" && CLASSES[st.cls]); }
 function hasPostWarHall() { return !!((typeof prevWar === "function" && prevWar()) || (LIVE.config && Array.isArray(LIVE.config.hall) && LIVE.config.hall.length)); }

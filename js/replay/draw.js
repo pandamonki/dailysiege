@@ -1170,7 +1170,7 @@ function drawHillOverlay() {
   const silks = replay.silks || null;
   const topSilk = R.fixedTeams && topPid && silks ? silks.get(topPid) : null;
   const topCol = topSilk ? topSilk.col : (topPid ? R.colors[topPid] : "#e2b33c");
-  const topName = topPid ? (R.fixedTeams && typeof allianceTitle === "function" ? allianceTitle(nm(topPid)) : (topPid === R.me ? "You" : nm(topPid))) : "The Hill";
+  const topName = topPid ? (R.fixedTeams && topSilk && typeof animalTeamName === "function" ? animalTeamName(topSilk.animal) : R.fixedTeams && typeof allianceTitle === "function" ? allianceTitle(nm(topPid)) : (topPid === R.me ? "You" : nm(topPid))) : "The Hill";
   const topLbl = `⛰ ${topName}`;
   drawRow(y + 5, topLbl, topPct, topCol);
   const mySilk = R.fixedTeams && silks ? silks.get(R.me) : null;
