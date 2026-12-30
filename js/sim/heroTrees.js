@@ -307,7 +307,7 @@ function makeTreeKit(X) {
       if (rk(tgt, 2, 3)) { const f = tgt.flurry && tgt.flurry.until > T() ? tgt.flurry : { n: 0 }; tgt.flurry = { n: Math.min(5, f.n + 1), until: T() + 5 }; }
       if (rk(tgt, 2, 1) && !(tgt.icd.rip > T()) && live(src) && d(tgt, src) <= 1.5) {
         tgt.icd.rip = T() + ext([2.0, 1.7, 1.4, 1.2], rk(tgt, 2, 1));
-        withAb("Riposte", () => { deal(tgt, src, tgt.atk * V(tgt, 2, 1, 0), { aoe: 1, big: 1, counter: 1 }); setFx(src, "asdown", 4, .3); });
+        withAb("Riposte", () => { deal(tgt, src, tgt.atk * V(tgt, 2, 1, 0), { aoe: 1, big: 1, counter: 1 }); setFx(src, "asdown", 4, .2); });
         X.abRec(tgt, "Riposte").casts++; slash(src, "#ffd54a");
       }
     }

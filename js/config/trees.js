@@ -96,7 +96,7 @@ const TREES = {
     ] },
     { id: "duelist", name: "Duelist", role: "Skirmisher", nodes: [
       TN("Reflexes", "passive", "rogue_a1", "+{0}% chance to dodge non-area physical attacks.", [[10, 17.5, 25]]),
-      TN("Riposte", "trigger", "rogue_a1", "On a dodge, counter-attacks for attack x{0} and slows the attacker's attacks 30% for 4s.", [[1.25, 1.5625, 1.875]], ["#d34a4a", "dagger", "arc", 1, "t"]),
+      TN("Riposte", "trigger", "rogue_a1", "On a dodge, counter-attacks for attack x{0} and slows the attacker's attacks 20% for 4s.", [[1.25, 1.5625, 1.875]], ["#d34a4a", "dagger", "arc", 1, "t"]),
       TN("En Garde", "passive", "rogue_a1", "Against an enemy that is attacking you, deal +{0}% damage and gain +{1}% dodge.", [[15, 25], [6.25, 12.5]]),
       TN("Flurry", "synergy", "rogue_a1", "Each dodge gives +{0}% attack speed for 5s, up to 5 stacks.", [[6.25, 10]]),
       TN("Evasive Roll", "passive", "rogue_a2", "Once per life, below 30% health, vanish for 1.5s and step 1.5 tiles away."),
@@ -255,7 +255,7 @@ Object.keys(TREE_V2).forEach(cls => TREES[cls].forEach(tr => tr.nodes.forEach(n 
 const TREE_V5 = {
   warrior: { "Iron Clad": [[5, 10, 15, 20], [3.75, 7.5, 11.25, 15]], "Taunting Shout": [[6.25, 10, 13.75, 17.5]], "Shield Bash": [[45, 90], [4, 6.5]], "Cleave": [[15, 25, 35, 45]], "Executioner's Whirlwind": [[12, 20, 28, 36]], "Bloodthirst": [[3.75, 6.25]], "Blood Rage": [[5, 8.75]], "Marching Cadence": [[12.5, 21.25, 30, 38.75]], "Command Banner": [[12, 22, 32, 42]], "Inspiring Presence": [[15, 28]], "Sapper Coordination": [[20, 40]] },
   archer: { "Eagle Eye": [[.25, .5, .75, 1], [4, 8, 11, 14]], "Headshot": [[65, 110, 155, 200]], "Spike Trap": [[68.75, 112.5, 156.25, 200], [1.875, 2.5, 3.125, 3.75]], "Entangling Wire": [[1.25, 1.875], [37.5, 62.5], [18, 30]] },
-  rogue: { "Ambush": [[45, 85, 125, 165], [1, 1.25, 1.5, 1.75]], "Poisoned Blades": [[3.5, 6.5, 9.5, 12.5], [11, 22, 33, 44]], "Caltrop Bomb": [[10, 16, 22, 28], [35, 42, 49, 55]], "Crippling Poison": [[8, 16]], "Vanish": [[8, 5]], "Smoke Bomb": [[2.25, 4.5]], "Reflexes": [[7, 12, 17, 22]], "En Garde": [[16, 24], [4, 8]], "Flurry": [[4, 8]] },
+  rogue: { "Ambush": [[45, 85, 125, 165], [1, 1.25, 1.5, 1.75]], "Poisoned Blades": [[2.5, 5, 7.5, 10], [11, 22, 33, 44]], "Caltrop Bomb": [[10, 16, 22, 28], [35, 42, 49, 55]], "Crippling Poison": [[8, 16]], "Vanish": [[8, 5]], "Smoke Bomb": [[2.25, 4.5]], "Reflexes": [[7, 12, 17, 22]], "En Garde": [[16, 24], [4, 8]], "Flurry": [[4, 8]] },
   mage: { "Ignite": [[10, 15, 20, 25]], "Fireball": [[75, 130, 185, 245]], "Combustion": [[30, 50]], "Chilling Touch": [[8, 12, 16, 20]], "Frost Nova": [[65, 95, 125, 155], [1.875, 2.5, 3.125, 3.75]], "Arcane Mastery": [[.5, .75, 1, 1.25], [8, 14, 20, 26]], "Disrupt": [[1.25, 2, 2.75, 3.5], [80, 120, 160, 200]], "Mana Shield": [[25, 40]], "Empowered Synergies": [[37.5, 56.25], [12, 20]] },
   shaman: { "Grounding Totem": [[4, 8, 12, 16], [5, 9, 13, 17]], "War Drum Pulse": [[18.75, 30], [10, 17.5]], "Static Surge": [[6, 11, 16, 21], [30, 45, 60, 75]], "Chain Lightning": [[3, 4, 4, 5], [75, 125, 175, 225]] },
 };
@@ -306,7 +306,7 @@ const SKILL_FX = {
   weakenStacks: 5,
   cloudDur: 7, cloudR: 2, cloudDps: 65, cloudAtk: .3, cloudBlind: .4,
   rollHp: .3, rollDur: 2, rollR: 1.5,
-  bfuryDur: 3.5, bfuryStrikes: 6, bfuryBase: 25, bfuryAtkMul: 1.25,
+  bfuryDur: 3, bfuryStrikes: 6, bfuryBase: 25, bfuryAtkMul: 1.25,
   // Mage
   pyroMul: 1.5,
   meteorR: 3, meteorDmg: 600, meteorAtk: 3, meteorCastle: 600, meteorStun: 1.5, meteorBurnDps: 20, meteorBurnDur: 6,

@@ -218,7 +218,7 @@ engine the server used, so later balance changes need no date gates.
   - **Spirit Wolves** summons three wolves when an eligible enemy hero or at least four eligible enemies are within
     3.5 tiles, or a hostile castle's centre is within 3.4 tiles. One eligible foe within 3.5 tiles is enough at
     65% health or below, or in sudden death. Passing armies the Shaman cannot engage do not count.
-  - **Survival & duel ultimates:** Avatar of War waits until below 55% health in combat; Blade Fury fires in a hero duel below 75% health (or while taking hits) or against 4+ melee foes, spacing all 6 strikes within its 3.5s dodge window and switching to the nearest surviving enemy in reach if its primary target falls.
+  - **Survival & duel ultimates:** Avatar of War waits until below 55% health in combat; Blade Fury fires in a hero duel below 75% health (or while taking hits) or against 4+ melee foes, spacing all 6 strikes within its 3s dodge window and switching to the nearest surviving enemy in reach if its primary target falls.
   - **Protection & tempo ultimates:** Fortress Wall requires at least 2 nearby allies in combat (or the Warrior taking damage below 65% health); Totem of the Titan requires at least 2 nearby allies in combat with at least one actively taking damage; Time Warp fires when 2+ healthy allies clash within 5 tiles (Empowered Synergies reduces non-ultimate ability cooldowns only); Rallying Charge fires with 1+ living non-siege soldiers closing within 5 tiles, granting both the Tactician Warrior and soldiers +60% speed, +50% attack, crowd-control immunity, and a 22% max-health shield (plus a first-strike stun for soldiers). Heroes **stand and fight** (suppressing retreat, kiting flee, and low-health Rune of Homecoming recall) while Avatar of War, Blade Fury, Fortress Wall, or Totem of the Titan are active.
   - **Area-of-effect ultimates:** Meteor Strike, Blizzard, Chrono-Storm, Deadly Cloud, and Rain of Feathered Death target the densest in-combat clump within reach (and include enemy castles in clump scoring when in range).
   - **Assassination & control ultimates:** Dragon-Slayer Shot searches up to 6.5 tiles and triggers at 45% health or below on your `#1 target` or bounty hero (40% on other heroes), capped at 40% of target max health; Shadow Dance searches up to 4.5 tiles on wounded backliners or multi-target clashes and cycles all 5 strikes onto surviving targets (repeat hits on the same hero deal 50% damage, capped at 65% max health per cast); Spirit Wolves summons early in a clash within 3.5 tiles; Barricade & Minefield fires as melee or heroes close within 3.5 tiles.
@@ -295,8 +295,7 @@ and 85% to Hero or fortified armour (including castles and walls). Hero armour t
 80% from siege and 100% from pure damage. Soldiers and summons deal a further 10% less to heroes (`HERO_GUARD`).
 Magic deals 60% damage against fortified armour.
 
-**Vampiric Fang** gives 13.8% lifesteal. The Rogue has 12% naturally, so a Rogue with Fang heals for 25.8% of health lost
-by each target. Basic attacks, abilities, splash, damage over time and reflected damage can all trigger it. Castles count.
+**Vampiric Fang** gives 13.8% lifesteal on health lost by each target. Basic attacks, abilities, splash, damage over time and reflected damage can all trigger it. Castles count.
 Walls use a separate calculation (`hitWall`) and give no lifesteal.
 
 **Runed Blade** gives soldiers 10% lifesteal. Raiders with Pillager's Rush get another 20%, for 30% total.
@@ -304,8 +303,8 @@ Walls use a separate calculation (`hitWall`) and give no lifesteal.
 The Shaman's **Spirit Leech** heals alongside Fang for 5%, 8.75%, 12.5% or 16.25% by rank and skips damage over time.
 Last Stand Offering multiplies only the Spirit Leech portion of the heal. Spirit Wolves and Blood Pact also use actual health lost.
 
-For example, a Rogue with Fang lands a hit worth 100 damage after defences. Against a target with 100 or more health,
-the Rogue can recover 25.8 health. Against a target with only 20 health left, the same hit can restore just 5.16.
+For example, a hero with Fang lands a hit worth 100 damage after defences. Against a target with 100 or more health,
+the hero can recover 13.8 health. Against a target with only 20 health left, the same hit can restore just 2.76.
 
 ### Other item effects
 
