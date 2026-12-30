@@ -267,7 +267,7 @@ function makeTreeKit(X) {
       if (fxv(tgt, "curse")) m *= 1 + fxv(tgt, "curse");
       if (fxv(tgt, "plaguevuln") && (o.ab === "Blighted Touch" || src.cls === "necromancer")) m *= 1 + fxv(tgt, "plaguevuln");
       if (!siege(src)) for (const b of banners) { if (!allied(src.pid, b.pid) || hyp(src.x - b.x, src.y - b.y) > b.r) continue;
-        if (b.focus === tgt && tgt.kind !== "castle") m *= 1 + b.dmg;
+        if (tgt.kind !== "castle") m *= 1 + b.dmg;
         if (tgt.kind === "castle" && b.sap) m *= 1 + b.sap; }
       const sb = fxv(src, "siegebuf"); if (sb && tgt.kind === "castle" && !siege(src)) m *= 1 + sb;
     }
@@ -307,7 +307,7 @@ function makeTreeKit(X) {
       if (rk(tgt, 2, 3)) { const f = tgt.flurry && tgt.flurry.until > T() ? tgt.flurry : { n: 0 }; tgt.flurry = { n: Math.min(5, f.n + 1), until: T() + 5 }; }
       if (rk(tgt, 2, 1) && !(tgt.icd.rip > T()) && live(src) && d(tgt, src) <= 1.5) {
         tgt.icd.rip = T() + ext([2.0, 1.7, 1.4, 1.2], rk(tgt, 2, 1));
-        withAb("Riposte", () => { deal(tgt, src, tgt.atk * V(tgt, 2, 1, 0), { aoe: 1, big: 1, counter: 1 }); setFx(src, "asdown", 4, .3); });
+        withAb("Riposte", () => { deal(tgt, src, tgt.atk * V(tgt, 2, 1, 0), { aoe: 1, big: 1, counter: 1 }); setFx(src, "asdown", 4, .2); });
         X.abRec(tgt, "Riposte").casts++; slash(src, "#ffd54a");
       }
     }
@@ -413,7 +413,7 @@ function makeTreeKit(X) {
       if (rk(k, 1, 3)) rage(k);
       if (k.whirl && k.whirl.until > now && v.kind === "champ" && !(k.icd.whirlr > now)) { k.icd.whirlr = now + 10; const rem = k.cds["1.1"] - now; if (rem > 0) k.cds["1.1"] -= rem / 2; }
     }
-    if (k.cls === "rogue" && rk(k, 0, 3) && (v.kind === "champ" || !(k.icd.vanish > now))) { k.icd.vanish = now + nodeVal("rogue", 0, 3, 0, rk(k, 0, 3), V2(k)); hide(k, 3, true); txt(k, "Vanish", "#d6c2ff"); }
+    if (k.cls === "rogue" && rk(k, 0, 3) && (v.kind === "champ" || !(k.icd.vanish > now))) { k.icd.vanish = now + nodeVal("rogue", 0, 3, 0, rk(k, 0, 3), V2(k)); hide(k, 3, true); heal(k, k.maxhp * .1, true, k, "Vanish"); txt(k, "Vanish", "#d6c2ff"); }
   }
   function rage(w) { const now = T(); w.br = { n: Math.min(6, (w.br && w.br.until > now ? w.br.n : 0) + 1), until: now + 6 }; }
   // gold: Bounty Hunter
@@ -572,10 +572,10 @@ function makeTreeKit(X) {
   };
   FN["warrior.2.1"] = (e, r) => {
     if (!fighters(e, e.x, e.y, 2).length && !forts(e, e.x, e.y, 2).length) return false;
-    const bn = { pid: e.pid, x: e.x, y: e.y, r: 3.5, until: T() + 10, dmg: V(e, 2, 1, 0) / 100, sap: rk(e, 2, 3) ? V(e, 2, 3, 0) / 100 : 0, focus: null };
+    const bn = { pid: e.pid, x: e.x, y: e.y, r: 3.5, until: T() + 10, dmg: V(e, 2, 1, 0) / 100, sap: rk(e, 2, 3) ? V(e, 2, 3, 0) / 100 : 0 };
     banners.push(bn);
-    foes(e, e.x, e.y, 3).forEach(q => deal(e, q, 60 + e.atk * .6, { aoe: 1, big: 1 }));
-    addZone(e, { x: e.x, y: e.y, r: 3.5, dur: 10, every: 1, c: "#e2a33c", k: "banner", fn: () => { bn.focus = minBy(foes(e, bn.x, bn.y, 4), q => -q.hp) || null; } });
+    foes(e, e.x, e.y, 3).forEach(q => deal(e, q, 80 + e.atk * .8, { aoe: 1, big: 1 }));
+    addZone(e, { x: e.x, y: e.y, r: 3.5, dur: 10, every: 1, c: "#e2a33c", k: "banner", fn: () => {} });
     if (rk(e, 2, 4)) foes(e, e.x, e.y, SKILL_FX.fearR).forEach(q => { if (q.kind !== "champ") cc(q, "stun", SKILL_FX.fearStun); });
     return true;
   };
@@ -584,7 +584,7 @@ function makeTreeKit(X) {
     const near = fighters(e, e.x, e.y, 5), fts = forts(e, e.x, e.y, 5);
     const ideal = own.length >= 1 && (near.some(o => o.kind === "champ") || near.length >= 2 || fts.length > 0);
     if (!ideal && !(own.length >= 1 && ultFallback(e, 5))) return false;
-    setFx(e, "msbuf", SKILL_FX.rallyDur, SKILL_FX.rallyMs); setFx(e, "ccimm", SKILL_FX.rallyDur); addShield(e, e.maxhp * SKILL_FX.rallyShield, SKILL_FX.rallyDur);
+    setFx(e, "msbuf", SKILL_FX.rallyDur, SKILL_FX.rallyMs); setFx(e, "atkbuf", SKILL_FX.rallyDur, SKILL_FX.rallyAtk); setFx(e, "ccimm", SKILL_FX.rallyDur); addShield(e, e.maxhp * SKILL_FX.rallyShield, SKILL_FX.rallyDur);
     own.forEach(o => { setFx(o, "msbuf", SKILL_FX.rallyDur, SKILL_FX.rallyMs); setFx(o, "atkbuf", SKILL_FX.rallyDur, SKILL_FX.rallyAtk); setFx(o, "ccimm", SKILL_FX.rallyDur); addShield(o, o.maxhp * SKILL_FX.rallyShield, SKILL_FX.rallyDur); o.rallyUntil = T() + SKILL_FX.rallyDur; o.rallyDone = false; });
     return true;
   };
@@ -639,7 +639,8 @@ function makeTreeKit(X) {
   // ---- Rogue ----
   FN["rogue.0.2"] = (e, r) => {
     const n = fighters(e, e.x, e.y, 2); if (!n.length) return false;
-    aoe(e.x, e.y, 2, "#55525e", 1.4); n.forEach(o => { setFx(o, "blind", V(e, 0, 2, 0), .4); if (o.tgt === e) o.tgt = null; if (o.aggro && o.aggro.src === e) o.aggro = null; }); return true;
+    aoe(e.x, e.y, 2, "#55525e", 1.4); n.forEach(o => { setFx(o, "blind", V(e, 0, 2, 0), .4); if (o.tgt === e) o.tgt = null; if (o.aggro && o.aggro.src === e) o.aggro = null; });
+    addShield(e, e.maxhp * .15, 3); return true;
   };
   FN["rogue.0.5"] = e => { // Shadow Dance: 4.5-tile backline assassination; cycles all 5 strikes onto surviving targets
     const all = fighters(e, e.x, e.y, 4.5), bl = all.filter(backline), pool = bl.length ? bl : all;
@@ -1015,7 +1016,8 @@ function makeTreeKit(X) {
   function raiseSkeleton(e, x, y, life, strong) {
     const aliveSk = ents.filter(o => !o.dead && o.pid === e.pid && o.key === "skel_hero");
     if (!strong && aliveSk.length >= 4) return null;
-    const hm = rk(e, 0, 2) ? 1 + V(e, 0, 2, 0) / 100 : 1, am = rk(e, 0, 2) ? 1 + V(e, 0, 2, 1) / 100 : 1;
+    const sScale = 1 + .06 * (Math.max(1, e.heroLvl || 1) - 1);
+    const hm = (rk(e, 0, 2) ? 1 + V(e, 0, 2, 0) / 100 : 1) * sScale, am = (rk(e, 0, 2) ? 1 + V(e, 0, 2, 1) / 100 : 1) * sScale;
     const hp = Math.round((strong ? 280 : 175) * hm), atk = Math.round((strong ? 28 : 18) * am);
     const sk = add({ pid: e.pid, kind: "summon", key: "skel_hero", born: T(), x, y, hp, maxhp: hp, atk, range: 1.1, as: .95, spd: strong ? 2.1 : 1.7, armor: .1, atype: "blade", armour: "light", owner: e, life: T() + (life || 12), healOwner: strong ? SKILL_FX.armyLs : 0, summonAb: strong ? "Army of the Damned" : "Raise Dead" });
     sk.hx = sk.x; sk.hy = sk.y;
@@ -1064,10 +1066,11 @@ function makeTreeKit(X) {
     const ideal = fs.some(o => o.kind === "champ") || fs.length >= 3;
     if (!ideal && !ultFallback(e, 5.0)) return false;
     ev({ ty: "ultfx", k: "haunting", x: e.x, y: e.y, r: 3.0, dur: 1.8 });
-    const nSp = Math.max(1, Math.round(SKILL_FX.legionCount));
+    const nSp = Math.max(1, Math.round(SKILL_FX.legionCount)), sScale = 1 + .06 * (Math.max(1, e.heroLvl || 1) - 1);
     for (let k = 0; k < nSp; k++) {
       const a = k * 2 * Math.PI / nSp;
-      const sp = add({ pid: e.pid, kind: "summon", key: "spirit", born: T(), x: e.x + dcos(a) * .9, y: e.y + dsin(a) * .9, hp: SKILL_FX.legionHp, maxhp: SKILL_FX.legionHp, atk: Math.round(SKILL_FX.legionAtk + e.atk * .4), range: 1.4, as: .85, spd: 2.5, armor: .2, atype: "magic", armour: "light", owner: e, life: T() + SKILL_FX.legionDur, healOwner: rk(e, 1, 3) ? V(e, 1, 3, 0) / 100 : .15, shot: "#68e882", summonAb: "Haunting Legion" });
+      const spHp = Math.round(SKILL_FX.legionHp * sScale);
+      const sp = add({ pid: e.pid, kind: "summon", key: "spirit", born: T(), x: e.x + dcos(a) * .9, y: e.y + dsin(a) * .9, hp: spHp, maxhp: spHp, atk: Math.round(SKILL_FX.legionAtk * sScale + e.atk * .4), range: 1.4, as: .85, spd: 2.5, armor: .2, atype: "magic", armour: "light", owner: e, life: T() + SKILL_FX.legionDur, healOwner: rk(e, 1, 3) ? V(e, 1, 3, 0) / 100 : .15, shot: "#68e882", summonAb: "Haunting Legion" });
       sp.hx = sp.x; sp.hy = sp.y;
     }
     return { x: e.x, y: e.y };

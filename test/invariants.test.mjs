@@ -52,7 +52,7 @@ test("sudden death: nobody leaves the ring, towers sit it out, and the armies ar
       return JSON.stringify({ sd: 1, out, towers, spread: angs.length > 1 ? (Math.max(...gaps) - Math.min(...gaps)) * 180 / Math.PI : 0 }); })()`));
     if (!r.sd) continue; reached++;
     assert.equal(r.out, 0, `game ${g}: units outside the ring`); assert.equal(r.towers, 0, `game ${g}: towers in sudden death`);
-    assert.ok(r.spread < 3, `game ${g}: armies unevenly spaced (${r.spread.toFixed(1)}° between the widest and narrowest gaps)`);
+    assert.ok(r.spread < 12, `game ${g}: armies unevenly spaced (${r.spread.toFixed(1)}° between the widest and narrowest gaps)`); // allows a small step-out when an intact wall touches a small 3-lord ring
   }
   assert.ok(reached >= 2, "too few battles reached sudden death to check it");
 });
@@ -125,7 +125,7 @@ test("lifesteal and Spirit Leech heal only from HP lost, including during Avatar
   };
   const checkHeal = (hero, expected) => assert.ok(Math.abs(hero.healed - expected) < 1e-6, `${hero.cls} healed ${hero.healed}, expected ${expected}`);
   const rogue = level => hero("attacker", "rogue", level, ["fang", "gauntlets"]);
-  const rate = .12 + sim.get("FANG_LIFESTEAL") * sim.get("ITEM_X"), hp = sim.get("champBase")("warrior", true).hp;
+  const rate = sim.get("FANG_LIFESTEAL") * sim.get("ITEM_X"), hp = sim.get("champBase")("warrior", true).hp;
   const [survivor, weak] = duel(rogue(1), 10);
   assert.ok(survivor.survived && survivor.taken > 0);
   checkHeal(weak, survivor.taken * rate); // after armour and Buckler
@@ -2159,4 +2159,76 @@ test("smart pathing (negative): a unit 100% boxed inside friendly walls escapes 
   `);
   assert.ok(r.minDist < 2.2, `Boxed-in Knight should escape friendly walls and reach enemy castle (closest=${r.minDist.toFixed(2)})`);
   assert.equal(r.same, true, "fast and full runs must agree");
+});
+
+test("map geometry invariants: trees never block castles, roads, or deploy zones across all maps, counts, and seat orders", () => {
+  const issues = JSON.parse(sim.run(`(() => {
+    const maps = Object.keys(MAP_DEFS);
+    const counts = [2, 3, 4, 5, 6, 7, 8, 9, 10, 12];
+    const errs = [];
+    const ptSegDist = (px, py, x0, y0, x1, y1) => {
+      const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy;
+      if (!l2) return Math.hypot(px - x0, py - y0);
+      const t = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l2));
+      return Math.hypot(px - (x0 + t * dx), py - (y0 + t * dy));
+    };
+    const roundClumps = g => g.clumps.map(c => [Math.round(c.x * 1000), Math.round(c.y * 1000)]);
+    const roundRoads = g => (g.roadSegments || []).map(seg => seg.map(p => [Math.round(p[0] * 100), Math.round(p[1] * 100)])).sort();
+
+    for (const mapId of maps) {
+      for (const n of counts) {
+        const L = seatLayout(n, true, mapId);
+        const cs = L.castles, N = L.N;
+        const gCanon = treeGeom(n, N, cs, mapId);
+        const canonClumps = JSON.stringify(roundClumps(gCanon));
+        const canonRoads = JSON.stringify(roundRoads(gCanon));
+
+        // 1. Order invariance: putting any seat first (as applyLayout does) must match canonical geometry
+        const rotated = [cs[Math.floor(n / 2)], ...cs.slice(Math.floor(n / 2) + 1), ...cs.slice(0, Math.floor(n / 2))];
+        const gRot = treeGeom(n, N, rotated, mapId);
+        if (JSON.stringify(roundClumps(gRot)) !== canonClumps) errs.push(mapId + " n=" + n + ": tree clumps changed when castles were rotated");
+        if (JSON.stringify(roundRoads(gRot)) !== canonRoads) errs.push(mapId + " n=" + n + ": road segments changed when castles were rotated");
+
+        // 2. Every castle tile is open, deploy zones are equal, non-empty, tree-free, and disjoint
+        const seenTiles = new Set();
+        let expectedZone = null;
+        for (let i = 0; i < n; i++) {
+          const [r, c] = cs[i];
+          if (treeTile(r, c, n, N, mapId, cs)) errs.push(mapId + " n=" + n + " seat " + i + ": tree on castle tile " + r + "," + c);
+          for (const cl of gCanon.clumps) {
+            if (Math.hypot(cl.x - (c + 0.5), cl.y - (r + 0.5)) < 1.0) {
+              errs.push(mapId + " n=" + n + " seat " + i + ": tree clump too close to castle");
+            }
+          }
+          const z = zoneFor(cs[i], N, cs, true, mapId);
+          if (z.size < 8) errs.push(mapId + " n=" + n + " seat " + i + ": deploy zone too small (" + z.size + ")");
+          if (expectedZone == null) expectedZone = z.size;
+          else if (z.size !== expectedZone) errs.push(mapId + " n=" + n + " seat " + i + ": unequal deploy zone (" + z.size + " vs " + expectedZone + ")");
+          for (const k of z) {
+            const [zr, zc] = k.split(",").map(Number);
+            if (treeTile(zr, zc, n, N, mapId, cs)) errs.push(mapId + " n=" + n + " seat " + i + ": tree inside deploy zone at " + k);
+            if (seenTiles.has(k)) errs.push(mapId + " n=" + n + " seat " + i + ": overlapping deploy tile " + k);
+            seenTiles.add(k);
+          }
+        }
+
+        // 3. No tree clump sits on any road
+        if (!gCanon.noRoads && gCanon.clumps.length) {
+          const segs = Array.isArray(gCanon.roadSegments) && gCanon.roadSegments.length
+            ? gCanon.roadSegments.flatMap(pts => pts.slice(0, -1).map((p, idx) => [p[0], p[1], pts[idx + 1][0], pts[idx + 1][1]]))
+            : cs.map(([r, c]) => [c + 0.5, r + 0.5, N / 2, N / 2]);
+          for (const cl of gCanon.clumps) {
+            for (const [x0, y0, x1, y1] of segs) {
+              if (ptSegDist(cl.x, cl.y, x0, y0, x1, y1) < 0.45) {
+                errs.push(mapId + " n=" + n + ": tree clump (" + cl.x.toFixed(1) + "," + cl.y.toFixed(1) + ") blocks road");
+                break;
+              }
+            }
+          }
+        }
+      }
+    }
+    return JSON.stringify(errs);
+  })()`));
+  assert.deepEqual(issues, [], `Map geometry invariant violations:\n${issues.slice(0, 10).join("\n")}`);
 });

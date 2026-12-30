@@ -853,7 +853,7 @@ function runBattle(plans, seed, opts = {}) {
       src.dealT = t; // for home healing: any hit given counts as combat
       tgt.lastBy = src.pid;
       if (tgt.kind === "castle") { tp.castleHitT = t; tp.castleHitBy = src.pid; }
-      const ls = (src.lifesteal || 0) + fxv(src, "lsbuf") + (src.cls === "rogue" && src.kind === "champ" ? .12 : 0);
+      const ls = (src.lifesteal || 0) + fxv(src, "lsbuf");
       if (ls && hpLost > 0 && !o.splash) heal(src, hpLost * ls, true, src, "Lifesteal");
     }
     if (o.big || critHit) txt(tgt, Math.round(dmg), o.crit || critHit ? "#ffd54a" : "#fff");
