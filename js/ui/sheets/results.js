@@ -57,10 +57,39 @@ function resultsSheet() {
   }
   const v2 = replay.day ? balV2For(replay.day) : true, wt = (replay.day ? pickV1For(replay.day) : pickV1Now()) ? (DAY_WEIGHT_PICK[dayNo] || 1) : dayWeight(v2, dayNo), finale = isLive() && replay.day && dayNo === 7 && R.week ? warFinale(R, N) : "";
   const banOf = pid => ((R.meta || []).find(m => m.kind === "castle" && m.pid === pid) || {}).banner || null;
+  const tGroups = typeof fixedTeamGroupsFor === "function" ? fixedTeamGroupsFor(R.order, R.modeId) : null;
   const board = R.board ? (() => { const after = { ...R.board }; R.results.forEach(r => after[r.pid] = (after[r.pid] || 0) + r.points);
+    if (tGroups) {
+      const teams = tGroups.map(g => {
+        const mems = g.pids.map(pid => ({ pid, r: R.results.find(x => x.pid === pid), tot: after[pid] || 0 })).filter(x => x.r).sort((a, b) => b.tot - a.tot);
+        const tot = mems.reduce((s, x) => s + x.tot, 0), today = mems.reduce((s, x) => s + (x.r.points || 0), 0);
+        return { ...g, mems, tot, today, mine: g.pids.includes(R.me) };
+      }).sort((a, b) => b.tot - a.tot);
+      return teams.map((t, ti) => `<div class="tgrp${t.mine ? " mine" : ""}">
+        <div class="tgrp-hd"><span class="ord">${ord(ti + 1)}</span>${crestSVG([t.col], t.animal, 26, null, true)}<div class="tgrp-nm"><b>${esc(t.name)}</b><small>+${t.today} today</small></div><span class="pts">${t.tot}<small>pts</small></span></div>
+        <div class="tgrp-mems">${t.mems.map(({ pid, r, tot }) => `<div class="place${pid === R.me ? " me" : ""}"><span class="ord">·</span>${crestMark(pid, r.color, "bcrest", banOf(pid))}<span><b>${esc(N(pid))}</b><br><span class="muted">+${r.points} today</span></span><span class="pts">${tot}<small>points</small></span></div>`).join("")}</div>
+      </div>`).join("");
+    }
     const ordIds = R.order.slice().sort((a, b) => after[b] - after[a]), bron = ordIds.length >= 2 && ordIds.some(id => (after[id] || 0) > 0) ? ordIds[ordIds.length - 1] : null;
     return ordIds.map((pid, i) => { const r = R.results.find(x => x.pid === pid), was = rankMap(R.board, R.order)[pid], move = was ? was - (i + 1) : 0;
       return `<div class="place${pid === R.me ? " me" : ""}"><span class="ord">${i + 1}</span>${crestMark(pid, r.color, "bcrest", banOf(pid))}<span><b>${esc(N(pid))}${lordTagsHTML(pid, { bronson: bron })}</b>${move ? ` <span class="${move > 0 ? "up" : "down"}">${move > 0 ? "▲" : "▼"}${Math.abs(move)}</span>` : ""}<br><span class="muted">+${r.points} today</span></span><span class="pts">${after[pid]}<small>points</small></span></div>`; }).join(""); })() : "";
+  const placingsHTML = tGroups ? (() => {
+    const byPid = Object.fromEntries(R.results.map(r => [r.pid, r]));
+    const teams = tGroups.map(g => {
+      const mems = g.pids.map(id => byPid[id]).filter(Boolean).sort((a, b) => (b.points || 0) - (a.points || 0) || a.place - b.place);
+      const totPts = mems.reduce((s, r) => s + (r.points || 0), 0);
+      const totKills = mems.reduce((s, r) => s + (r.kills || 0), 0);
+      const totUkills = mems.reduce((s, r) => s + (r.ukills || 0), 0);
+      const totCastles = mems.reduce((s, r) => s + (r.castles || 0), 0);
+      const totCx = mems.reduce((s, r) => s + ((r.contract || (r.pts && r.pts.contract)) ? 1 : 0), 0);
+      const totHill = mems.reduce((s, r) => s + (r.hill || 0), 0);
+      return { ...g, mems, totPts, totKills, totUkills, totCastles, totCx, totHill, mine: g.pids.includes(R.me) };
+    }).filter(t => t.mems.length).sort((a, b) => b.totPts - a.totPts || b.totCastles - a.totCastles);
+    return teams.map((t, ti) => `<div class="tgrp${t.mine ? " mine" : ""}">
+      <div class="tgrp-hd"><span class="ord">${ord(ti + 1)}</span>${crestSVG([t.col], t.animal, 26, null, true)}<div class="tgrp-nm"><b>${esc(t.name)}</b><div class="tgrp-stats"><span>⚔ ${t.totKills}</span><span>☠ ${t.totUkills}</span><span>♜ ${t.totCastles}</span>${t.totCx ? `<span>📜 ${t.totCx}</span>` : ""}${t.totHill ? `<span>⛰ Hill</span>` : ""}</div></div><span class="pts">${t.totPts}<small>pts</small></span></div>
+      <div class="tgrp-mems">${t.mems.map(r => `<div class="place${r.pid === R.me ? " me" : ""}"><span class="ord">·</span>${crestMark(r.pid, r.color, "bcrest", banOf(r.pid))}<span><b>${esc(N(r.pid))}</b> · ${CLASSES[r.cls].name}<br><span class="muted">${r.fellAt != null ? `Castle fell at ${fmt(r.fellAt)}` : "Still standing"}</span>${ptsBreakHTML(r)}${typeof goldBreakHTML === "function" ? goldBreakHTML(R.goldBreak && R.goldBreak[r.pid], r.gold) : ""}</span><span class="pts">${r.points}<small>${r.kills || 0} hero · ${r.ukills || 0} unit · ${r.castles || 0} castle${r.castles === 1 ? "" : "s"}</small></span></div>`).join("")}</div>
+    </div>`).join("");
+  })() : R.results.map(r => `<div class="place${r.pid === R.me ? " me" : ""}"><span class="ord">${ord(r.place)}</span>${crestMark(r.pid, r.color, "bcrest", banOf(r.pid))}<span><b>${esc(N(r.pid))}</b> · ${CLASSES[r.cls].name}<br><span class="muted">${r.fellAt != null ? `Castle fell at ${fmt(r.fellAt)}` : "Still standing"}</span>${ptsBreakHTML(r)}${typeof goldBreakHTML === "function" ? goldBreakHTML(R.goldBreak && R.goldBreak[r.pid], r.gold) : ""}</span><span class="pts">${r.points}<small>${r.kills || 0} hero · ${r.ukills || 0} unit · ${r.castles || 0} castle${r.castles === 1 ? "" : "s"}</small></span></div>`).join("");
   return head(null, R.rehearsal ? `Day ${dayNo} Rehearsal` : `Day ${dayNo} Recap`, `The fighting lasted ${fmt(R.duration)}`) + `<div class="body">
     ${R.rehearsal ? `<p class="twistnote">A rehearsal: your current orders against what you know of your rivals. Nothing here counts toward the war.</p>` : ""}
     <div class="verdict"><b>${me.place === 1 ? (R.team ? "Victory, together" : "Victory") : ord(me.place) + " of " + R.results.length}</b><span class="muted">${R.team ? "Allies won the Daily Siege together. " : ""}${R.rehearsal ? `Would score ${me.points} point${me.points === 1 ? "" : "s"}` : `${me.points} point${me.points === 1 ? "" : "s"} toward this week's leaderboard`}</span>${ptsBreakHTML(me, "pbreak vbreak")}</div>
@@ -81,7 +110,7 @@ function resultsSheet() {
     ${diplomacySection(R)}
     ${pactLines.length ? `<div class="sec"><h3>Pacts</h3><ul class="pacts">${pactLines.join("")}</ul></div>` : ""}
     ${board ? `<div class="sec"><h3>${isLive() ? "This week's leaderboard" : "Practice standings"}</h3>${board}</div>` : ""}
-    <div class="sec"><h3>Final placings</h3>${R.results.map(r => `<div class="place${r.pid === R.me ? " me" : ""}"><span class="ord">${ord(r.place)}</span>${crestMark(r.pid, r.color, "bcrest", banOf(r.pid))}<span><b>${esc(N(r.pid))}</b> · ${CLASSES[r.cls].name}<br><span class="muted">${r.fellAt != null ? `Castle fell at ${fmt(r.fellAt)}` : "Still standing"}</span>${ptsBreakHTML(r)}${typeof goldBreakHTML === "function" ? goldBreakHTML(R.goldBreak && R.goldBreak[r.pid], r.gold) : ""}</span><span class="pts">${r.points}<small>${r.kills || 0} hero · ${r.ukills || 0} unit · ${r.castles || 0} castle${r.castles === 1 ? "" : "s"}</small></span></div>`).join("")}
+    <div class="sec"><h3>${tGroups ? "Team placings" : "Final placings"}</h3>${placingsHTML}
     ${dayNo === 7 ? `<p class="muted"><b>Day 7 Finale:</b> Top 3 placement 5 / 3 / 2 · Hill +${HILL_PTS_FINALE} · Kingslayer +${KINGSLAYER_PTS}</p>` : dayNo >= KINGSLAYER_FROM_DAY ? `<p class="muted"><b>Kingslayer active:</b> +${KINGSLAYER_PTS} pts for destroying the leader's castle</p>` : ""}</div>
     <div class="row"><button class="btn wood" data-act="rrestart">Watch full replay</button>${isLive() ? "" : `<button class="btn" data-act="lab">Battle stats</button>`}<button class="btn wax" data-act="rexit">Back to planning</button></div></div>`;
 }

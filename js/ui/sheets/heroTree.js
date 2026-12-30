@@ -42,14 +42,14 @@ function treeDetailHTML(bi, i) {
   const base = bi === 3, node = treeNodeOf(S.cls, bi, i), b = TREE_BKEY[bi], rank = base ? S.tree.base | 0 : S.tree[b][i], max = treeMaxOf(bi, i), L = level(); TREE_NAME_CLS = S.cls;
   const need = base ? { maxed: rank >= BASE_MAX, list: [] } : treeNeeds(S.tree, b, i, L), free = treeFree(S.tree, L), canL = base ? treeCanLearnBase(S.tree, L) : treeCanLearn(S.tree, b, i, L), kind = { passive: "Passive", trigger: "Trigger", synergy: "Synergy", ultimate: ultBolt() + "Ultimate" }[node.kind] || "";
   const kindName = base ? "Base skill" : (i === 2 || i === 4) ? "Side talent" : i === 3 ? "Synergy" : kind;
-  const now = nodeDesc(S.cls, bi, i, Math.max(1, rank)), nxt = rank >= 1 && rank < max && node.v.length ? nodeDesc(S.cls, bi, i, rank + 1) : null;
+  const descHTML = typeof nodeDescScaled === "function" ? nodeDescScaled(S.cls, bi, i, rank, treeV2Now(), true) : esc(nodeDesc(S.cls, bi, i, Math.max(1, rank)));
   const reqs = need.maxed ? [] : [...need.list, { ok: free > 0, text: free > 0 ? `1 skill point (${free} free)` : "1 skill point" }];
   const unmet = reqs.filter(x => !x.ok);
   const cd = (node.kind === "trigger" || (!base && i === 5)) && node.cd ? `<div class="cdrow"><span class="cdt big${!base && i === 5 ? " u" : ""}">${CLOCK_SVG}${Math.round(node.cd * BAL.cd)}s</span><span class="muted">recharge</span></div>` : "";
   const label = need.maxed ? "Fully learned" : canL ? (rank ? `Level up · 1 pt (${free} left)` : `Learn ${esc(node.name)} · 1 pt`) : unmet.some(x => !/skill point/.test(x.text)) ? "Locked" : "No skill point to spend";
   return {
     det: `<div class="det tdet"><img class="tdico" alt="" src="${spellURL(node.ic, 96)}"><h3><span>${esc(node.name)}</span><em>${kindName} · ${rank}/${max}</em></h3>
-    <p>${esc(rank ? now : `Rank 1: ${now}`)}</p>${nxt ? `<p class="muted">Next rank: ${esc(nxt)}</p>` : ""}${cd}
+    <p>${descHTML}</p>${cd}
     ${reqs.length ? `<div class="req">${reqs.map(x => `<div class="${x.ok ? "ok" : "no"}"><i>${x.ok ? "✓" : "✕"}</i>${esc(x.text)}</div>`).join("")}</div>` : ""}</div>`,
     bar: `<button class="btn ${canL ? "wax" : "wood"} tlearn${canL ? "" : " off"}" data-act="tlearn" data-v="${nodeKey(bi, i)}" ${canL && !S.locked ? "" : "disabled"}>${S.locked && canL ? "Orders are sealed" : label}</button>`,
   };
@@ -112,7 +112,7 @@ function rivalHeroSheet(id) {
     const bs = h.tree.base | 0, bn = BASE_NODE[h.cls], onBase = (sheet.tn || "") === "3.0"; if (onBase) { sb = 3; si = 0; }
     const node = onBase ? bn : TREES[h.cls][sb].nodes[si], rank = onBase ? bs : rows[sb][si] || 0, kind = onBase ? "Base skill" : si === 2 || si === 4 ? "Side talent" : si === 3 ? "Synergy" : { passive: "Passive", trigger: "Trigger", synergy: "Synergy", ultimate: ultBolt() + "Ultimate" }[node.kind] || "";
     abil = `<div class="tcols trunked${bs ? " tr-on" : ""}">${[0, 1, 2].map(col).join("")}</div><div class="trunk${bs ? " on" : ""}"><span class="tbar"></span><button class="tn st-${bs ? "learned" : "locked"} trunkn${sb === 3 ? " sel" : ""}" data-act="tnode" data-v="3.0" aria-label="${esc(bn.name)}, ${bs} of ${BASE_MAX}"><span class="ti"><img alt="" src="${spellURL(bn.ic, 96)}">${bs ? `<i class="rk">${bs}/${BASE_MAX}</i>` : ""}</span><span class="tl">${esc(bn.name)}</span></button></div>
-      <div class="det tdet"><img class="tdico" alt="" src="${spellURL(node.ic, 96)}"><h3><span>${esc(node.name)}</span><em>${kind} · ${rank}/${treeMaxOf(sb, si)}</em></h3><p>${esc(nodeDesc(h.cls, sb, si, Math.max(1, rank)))}</p>${rank ? "" : `<p class="muted">Not learned.</p>`}${node.cd ? `<div class="row muted">Recharge about ${Math.round(node.cd * BAL.cd)}s</div>` : ""}</div>`;
+      <div class="det tdet"><img class="tdico" alt="" src="${spellURL(node.ic, 96)}"><h3><span>${esc(node.name)}</span><em>${kind} · ${rank}/${treeMaxOf(sb, si)}</em></h3><p>${typeof nodeDescScaled === "function" ? nodeDescScaled(h.cls, sb, si, rank, treeV2Now(), true) : esc(nodeDesc(h.cls, sb, si, Math.max(1, rank)))}</p>${rank ? "" : `<p class="muted">Not learned.</p>`}${node.cd ? `<div class="row muted">Recharge about ${Math.round(node.cd * BAL.cd)}s</div>` : ""}</div>`;
   } else {
     const list = [...c.abilities.map(a => [a.key, a.name, a.desc]), ["ult", c.ult.name, c.ult.desc]];
     abil = list.map(([k, n, d]) => { const rr = h.ranks[k] || 0, mx = rankMax(k); return `<div class="det rrow${rr ? "" : " off"}"><img class="tdico" alt="" src="${spellURL(h.cls + "_" + k, 96)}"><h3><span>${esc(n)}</span><em>Rank ${rr}/${mx}</em></h3><p>${esc(d)}</p></div>`; }).join("");

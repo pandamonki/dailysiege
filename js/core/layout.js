@@ -95,7 +95,32 @@ function zoneFor(castle, size, all, v2, mapId = "classic") {
 function zoneRaw([r, c], size, all, v2, mapId = "classic") {
   // the deployment field: a ring around the castle plus the old forward patch, shared fairly with neighbours, never the centre
   const mid = typeof normMapId === "function" ? normMapId(mapId) : "classic";
-  const ctr = (size - 1) / 2, [fr, fc] = typeof mapFocusFor === "function" ? mapFocusFor([r, c], size, mid) : [ctr, ctr];
+  const ctr = (size - 1) / 2;
+  if (mid === "twosides") {
+    // Simple clean rectangle around each castle: 1 tile behind, 3 tiles forward, 2 tiles up/down
+    const isWest = c < ctr;
+    const cMin = Math.max(1, isWest ? c - 1 : c - 3);
+    const cMax = Math.min(size - 2, isWest ? c + 3 : c + 1);
+    const rMin = Math.max(1, r - 2);
+    const rMax = Math.min(size - 2, r + 2);
+    const z = new Set();
+    for (let rr = rMin; rr <= rMax; rr++) for (let cc = cMin; cc <= cMax; cc++) {
+      if (rr === r && cc === c) continue;
+      if (all) {
+        const mine = hyp(rr - r, cc - c); let ok = true;
+        for (const [or, oc] of all) {
+          if (or === r && oc === c) continue;
+          if (or === rr && oc === cc) { ok = false; break; }
+          const dd = hyp(rr - or, cc - oc);
+          if (dd < mine - 1e-9 || (Math.abs(dd - mine) <= 1e-9 && or * 100 + oc < r * 100 + c)) { ok = false; break; }
+        }
+        if (!ok) continue;
+      }
+      z.add(`${rr},${cc}`);
+    }
+    return z;
+  }
+  const [fr, fc] = typeof mapFocusFor === "function" ? mapFocusFor([r, c], size, mid) : [ctr, ctr];
   const dy = fr - r, dx = fc - c, L = Math.sqrt(dx * dx + dy * dy) || 1, F = v2 ? 2.1 : 1.7, zy = r + dy / L * F, zx = c + dx / L * F, z = new Set();
   const RF = v2 ? 2.8 : 2.25, RR = v2 ? 4.0 : 3.3, uy = dy / L, ux = dx / L;
   const hasCtrHill = mid === "classic" || mid === "timberwall" || mid === "twosides";

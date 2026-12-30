@@ -7,7 +7,7 @@ const MAP_DEFS = {
     name: "Classic Ring",
     short: "Classic",
     desc: "Balanced circular arena with light groves between neighbours and a central hill.",
-    pool: ["classic", "ranked_climb", "teams2", "teams3", "twosides", "richpoor"],
+    pool: ["classic", "ranked_climb", "teams2", "teams3", "richpoor"],
     hasHill: true,
   },
   timberwall: {
@@ -15,7 +15,7 @@ const MAP_DEFS = {
     name: "Timberwall",
     short: "Timberwall",
     desc: "Dense forest walls separate neighbouring castles, forcing sieges through the inner clearing.",
-    pool: ["classic", "ranked_climb", "teams2", "teams3", "twosides", "richpoor"],
+    pool: ["classic", "ranked_climb", "teams2", "teams3", "richpoor"],
     hasHill: true,
   },
   organic3: {
@@ -23,7 +23,7 @@ const MAP_DEFS = {
     name: "Three Trails",
     short: "3-Path",
     desc: "Dense cluttered forest with a repeatable honeycomb of base clearings, three pathways per base, and three-way glade forks. No roads or Hill.",
-    pool: ["classic", "ranked_climb", "teams2", "teams3", "twosides", "richpoor"],
+    pool: ["classic", "ranked_climb", "teams2", "teams3", "richpoor"],
     hasHill: false,
   },
   ladder: {
@@ -38,8 +38,8 @@ const MAP_DEFS = {
     id: "twosides",
     name: "Two Sides",
     short: "Two Sides",
-    desc: "Opposing East and West strongholds linked along each flank with converging roads to the central Hill and woodland flank passes.",
-    pool: ["twosides", "richpoor"],
+    desc: "Opposing East and West strongholds separated by three distinct wooded lanes and a central Hill.",
+    pool: ["twosides"],
     hasHill: true,
   },
   figure8: {
@@ -62,7 +62,7 @@ function mapSizeForLayout(n, v2, mapId) {
   const id = normMapId(mapId);
   if (id === "organic3") return n <= 4 ? 23 : n <= 6 ? 27 : n <= 8 ? 29 : n <= 10 ? 31 : 33;
   if (id === "ladder") return n <= 3 ? 21 : n <= 5 ? 23 : n <= 7 ? 27 : n <= 9 ? 29 : n <= 10 ? 31 : 33;
-  if (id === "twosides") return Math.max(21, mapSizeFor(n) + (v2 ? 8 : 6));
+  if (id === "twosides") return Math.max(23, mapSizeFor(n) + (v2 ? 10 : 8));
   if (id === "figure8") return n <= 4 ? 25 : n <= 6 ? 27 : n <= 8 ? 27 : n <= 10 ? 31 : 33;
   return mapSizeFor(n) + (v2 ? 4 : 0);
 }
@@ -221,20 +221,19 @@ function mapCastlesFor(n, size, v2, mapId) {
     return out;
   }
   if (id === "twosides") {
-    // Side A (first ceil(n/2) seats) on West flank, Side B (rest) on East flank — generous room behind each castle
+    // Side A (first ceil(n/2) seats) on West flank, Side B (rest) on East flank — evenly aligned on each alliance line
     const leftN = Math.ceil(n / 2), rightN = n - leftN;
-    const placeCol = (count, baseCol, staggerDir) => {
+    const placeCol = (count, baseCol) => {
       const res = [];
       const pad = count <= 2 ? 6 : 4;
       const topR = pad, botR = size - 1 - pad;
       for (let i = 0; i < count; i++) {
         const r = count <= 1 ? Math.round(c) : Math.round(topR + (botR - topR) * i / (count - 1));
-        const col = baseCol + (count >= 5 && i % 2 === 1 ? staggerDir : 0);
-        res.push([r, col]);
+        res.push([r, baseCol]);
       }
       return res;
     };
-    return [...placeCol(leftN, 4, 1), ...placeCol(rightN, size - 5, -1)];
+    return [...placeCol(leftN, 4), ...placeCol(rightN, size - 5)];
   }
   if (id === "figure8") {
     // Elliptical Upper Plateau (y=0.255*N) and Lower Valley (y=0.745*N) aligned strictly inside Option 1's cliffs & stairs
@@ -344,31 +343,41 @@ function mapTreeGeom(n, size, castles, mapId) {
   }
 
   if (id === "twosides") {
-    // Thick, rounded, naturally undulating woodland perimeter leaving generous deploy room around West & East fortresses
-    const rectRim = { xMin: 1.7, xMax: size - 1.7, yMin: 1.7, yMax: size - 1.7, round: 4.5, wave: 0.85 };
+    // Rounded woodland perimeter leaving crisp rectangular deploy room around evenly aligned West & East fortresses
+    const rectRim = { xMin: 1.5, xMax: size - 1.5, yMin: 1.4, yMax: size - 1.4, round: 2.2, wave: 0.35 };
     const rim = () => half * 2;
     const clumps = [];
-    const groveSpan = Math.max(2.9, half * 0.44);
-    const offsets = [[-0.45, -0.55], [0.45, -0.55], [0, 0], [-0.45, 0.55], [0.45, 0.55]];
+    // Two long horizontal tree divider belts creating 3 distinct lanes: Top, Mid (through the Hill), and Bottom
+    const groveSpan = Math.max(3.3, half * 0.36);
+    const beltHalfW = Math.max(2.2, half - 9.4);
+    const steps = Math.max(4, Math.round((beltHalfW * 2) / 0.85));
     for (const sign of [-1, 1]) {
       const gy = cc + sign * groveSpan;
-      offsets.forEach(([ox, oy], k) => {
-        clumps.push({ x: cc + ox, y: gy + oy, r: 0.38, i: sign < 0 ? 0 : 1, k });
-      });
-      const flankY = cc + sign * (half - 3.0);
-      clumps.push({ x: cc - 2.4, y: flankY, r: 0.36, i: 2, k: sign < 0 ? 0 : 1 });
-      clumps.push({ x: cc + 2.4, y: flankY, r: 0.36, i: 3, k: sign < 0 ? 0 : 1 });
+      for (let s = 0; s <= steps; s++) {
+        const frac = steps ? s / steps : 0.5;
+        const bx = (cc - beltHalfW) + frac * (beltHalfW * 2);
+        const yOff = (s % 2 === 0 ? -0.32 : 0.32);
+        clumps.push({ x: bx, y: gy + yOff, r: 0.40, i: sign < 0 ? 0 : 1, k: s * 2 });
+        if (s > 0 && s < steps) {
+          clumps.push({ x: bx, y: gy - yOff, r: 0.38, i: sign < 0 ? 0 : 1, k: s * 2 + 1 });
+        }
+      }
     }
     const roadSegments = [];
     const leftN = Math.ceil(n / 2);
+    const topLaneY = (1.8 + (cc - groveSpan - 0.6)) / 2;
+    const botLaneY = ((size - 1.8) + (cc + groveSpan + 0.6)) / 2;
     if (cs && cs.length >= 2) {
       const west = cs.slice(0, leftN), east = cs.slice(leftN);
       if (west.length >= 2) roadSegments.push([[4.5, west[0][0] + 0.5], [4.5, west[west.length - 1][0] + 0.5]]);
       if (east.length >= 2) roadSegments.push([[size - 4.5, east[0][0] + 0.5], [size - 4.5, east[east.length - 1][0] + 0.5]]);
-      // Clean H-shape: allied vertical flank roads on West & East + one central crossbar through the Hill
+      // Three distinct horizontal lane roads (Top, Mid through Hill, Bottom) connecting West and East flanks
+      roadSegments.push([[4.5, topLaneY], [size - 4.5, topLaneY]]);
       roadSegments.push([[4.5, cc], [size - 4.5, cc]]);
+      roadSegments.push([[4.5, botLaneY], [size - 4.5, botLaneY]]);
     }
-    return { n, cc, half, sec, ref, rim, clumps, rho: half * 0.6, mapId: id, rectRim, roadSegments, hills: [{ x: cc, y: cc, r: 1.5, name: "The Hill" }] };
+    const lanes = { topY: topLaneY, midY: cc, botY: botLaneY, divTopY: cc - groveSpan, divBotY: cc + groveSpan };
+    return { n, cc, half, sec, ref, rim, clumps, rho: half * 0.6, mapId: id, rectRim, roadSegments, lanes, hills: [{ x: cc, y: cc, r: 1.5, name: "The Hill" }] };
   }
 
   if (id === "figure8") {

@@ -413,7 +413,7 @@ function liveChanged() {
         const rolled = rollover();
         if (!rolled && S.day === liveClock().planDay && payDays(liveClock())) queueSave(true);
         if (S.day === liveClock().planDay) { const hs2 = heroState(LIVE.uid, liveClock().week, liveClock().planDay); if (S.lvl !== hs2.lvl || S.xp !== hs2.xp) { S.lvl = hs2.lvl; S.xp = hs2.xp; queueSave(true); } }
-        refreshLiveWorld(); sanitizePlace(); ensureDaySnap(rolled || S.day !== before); if (rolled || S.day !== before) queueSave(true);
+        refreshLiveWorld(); sanitizePlace(); ensureDaySnap(rolled || S.day !== before); if (rolled || S.day !== before) { queueSave(true); if (mode === "plan" && typeof home === "function") home(); }
       } }
     const newest = unseenBattle();
     if (newest && mode === "plan" && (!sheet || AUTO_POPS.includes(sheet.type)) && LIVE.stateLoaded) { yieldToReport(); openCurtainFor(newest); return; }

@@ -342,10 +342,12 @@ function lordBotPlan({ uid, cls, i, ids, L, zone, dayNo, lvl, v2, v3, fair, pick
   const waves = BOT_WAVES[stName].slice(0, sup ? bg.wavesOpen : WAVE_COUNT).map(([when, at, order], wi) => ({ when, at: at || 60, order, units: bg.waveUnits.slice(wi * WAVE_SLOTS, (wi + 1) * WAVE_SLOTS).map(u => ({ type: u.type, lvl: u.lvl, id: null, hp: 1 })) }));
   const allySet = allyIds && allyIds.length ? new Set(allyIds) : null;
   const near = ids.map((id, k) => ({ id, d: id === uid ? 1e9 : hyp(L.castles[k][0] - me[0], L.castles[k][1] - me[1]) })).filter(x => x.id !== uid && (!allySet || !allySet.has(x.id))).sort((a, b) => fair || pick ? (Math.round(a.d * 1e6) - Math.round(b.d * 1e6)) || (hash(seed, botSeed(a.id), dayNo) - hash(seed, botSeed(b.id), dayNo)) || (a.id < b.id ? -1 : 1) : (a.d - b.d) || (a.id < b.id ? -1 : 1)).map(x => x.id);
+  const botLane = mapId === "twosides" ? (me[0] < L.N * 0.35 ? "top" : me[0] > L.N * 0.65 ? "bot" : "mid") : null;
   const out = { cls, sealed: true, ...(v3 ? { ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: autoTree(lvl, seed, cls, i) } : { ranks: autoRanks(lvl, seed) }), picks, triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] },
     gear: bg.gear, defences: bg.defences, unitUp: bg.unitUp,
     items: bg.items, build: defV2 ? build : undefined, armyPlan: BOT_ORDERS[build][0], fallback: BOT_ORDERS[build][1], castleTier: tier, stance: BOT_STANCES[seed % BOT_STANCES.length], prio: PRIORITIES.slice(rot).concat(PRIORITIES.slice(0, rot)), rules: [{ if: IFS[0], then: THENS[0] }],
     pieces, targets: pick ? (BZ && BZ.hill ? ["@hill", ...botPicks(uid, seed, near, ranks)].slice(0, PICK_MAX) : botPicks(uid, seed, near, ranks)) : near, tmode: "list", heading: "near", offers: {}, replies: {}, terms: {}, bids: {}, pacts: [], hostile: [], betray: {}, bot: true, ...(v2 ? { ...botCombat(seed), waves } : {}),
+    ...(botLane ? { lane: botLane } : {}),
     ...(BZ ? { front: BZ.front, temper: BOT_TEMPER[BOT_STANCES[seed % BOT_STANCES.length]] || "steady" } : {}) };
   return out;
 }

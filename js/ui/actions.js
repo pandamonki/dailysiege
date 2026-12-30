@@ -273,7 +273,7 @@ const A = {
     S.owned.forEach(u => { if (UNITS[u.type].cool) { if (placedAt(u.id)) { u.cool = UNITS[u.type].cool; delete S.place[placedAt(u.id)]; } else u.cool = Math.max(0, (u.cool || 0) - 1); } });
     LASTP = null;
     try { localStorage.setItem("lastbanner.pday", String(DAY)); } catch (e) {}
-    setupPractice(); ensureDaySnap(true);
+    setupPractice(); ensureDaySnap(true); if (typeof home === "function") home();
     toast(`Day ${DAY}. ${S.gain >= 0 ? "+" : ""}${S.gain} gold.`); sheet = null; },
   castleup: () => { const nx = CASTLE_TIERS[ctNow()]; if (nx && avail() >= nx.cost) { S.gold -= nx.cost; S.castle = ctNow() + 1; ensureGarrison(); toast(`${nx.name} raised! Wave ${ctNow()} unlocked free. Daily income is now ${baseIncome(curDayNo()) + CASTLE_INCOME[ctNow() - 1]} gold.`); } },
   spinpick: k => {
@@ -416,6 +416,7 @@ const A = {
   heading: v => { S.strategy.heading = v; },
   zfront: v => { if (FRONT_PLANS.includes(v)) S.strategy.front = v; },
   ztemper: v => { if (TEMPERS.includes(v)) S.strategy.temper = v; },
+  zlane: v => { if (["top", "mid", "bot"].includes(v)) { S.strategy = S.strategy || {}; S.strategy.lane = v; } },
   aplan: v => { if (ARMY_PLANS.includes(v)) S.strategy.plan = v; }, fback: v => { if (FALL_BACKS.includes(v)) S.strategy.fallback = v; },
   hillfirst: () => { S.strategy.heading = S.strategy.heading === "centre" ? "castle" : "centre"; },
   gtoggle: (_, k) => { sheet.gopen = sheet.gopen === k ? null : k; },
