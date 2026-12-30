@@ -1112,7 +1112,7 @@ for (const name of engines) {
     for (const n of shots) { const ok = await js(async n => { const im = new Image(); im.src = "guide/" + n + ".webp"; try { await im.decode(); return im.naturalWidth > 100; } catch { return false; } }, n); if (!ok) throw new Error("the guide picture " + n + " is missing"); }
     const bad = await js(() => GUIDE.flatMap(c => c.pages).filter(p => p.shot && !(p.keys && p.keys.length)).map(p => p.t)); if (bad.length) throw new Error("pictures without numbered lines: " + bad.join(", "));
     await js(() => { sheet = { type: "guide", pg: 0 }; render(false); }); await tap('#sheet [data-act="gch"][data-v="rivals"]'); if (!(await js(() => /Contracts/.test(document.querySelector("#sheet").innerText)))) throw new Error("the book's Allies tab did not open"); await closeAll(); });
-  await step("the war's end: the crowning plays, the results open a lord's stats and build tabs, and the Muster Hall shows war crowns", async () => { await closeAll();
+  await step("the war's end: the crowning plays, the results open a lord's stats and build tabs, and Hall of Fame shows war gains", async () => { await closeAll();
     await js(() => { if (mode === "replay") leaveBattle(); sheet = null; render(); });
     // a finished war made from the practice battle just fought: seven days of the same result
     await js(() => { const R = LASTP || {}, res = (R.results || []).map(r => Object.assign({}, r)), plans = buildPlans(); const battles = {};
@@ -1130,7 +1130,7 @@ for (const name of engines) {
     if (!(await js(() => /Net worth/.test(document.querySelector("#sheet .wdet").innerText)))) throw new Error("the lord's stats have no net worth");
     for (const t of ["skills", "items", "army", "ups"]) { await tap(`#sheet [data-act="wltab"][data-v="${t}"]`); if (!(await js(() => document.querySelector("#sheet .wtab-body").children.length > 0))) throw new Error("the " + t + " tab is empty"); }
     await js(() => { LIVE.prevWar = null; sheet = null; render(); });
-    if (!(await js(() => /<b>2<\/b>/.test(warCrownHTML(2))))) throw new Error("the war crown has no count"); });
+    if (!(await js(() => { const html = campaignBoardRowsHTML([{ pid: "you", name: "You", pts: 5 }], { war: 3, top: [{ pid: "you", name: "You", pts: 50 }] }); return !/cmedal|Crowns/.test(html) && /\+3/.test(html); }))) throw new Error("Hall of Fame should show war gains without crowns"); });
   await step("signed in with no war, closing a screen goes to the friends game screen, not the practice board", async () => {
     const r = await js(() => { const hadDS = "DS" in window, ds = window.DS, picked = PRACTICE_PICKED, loaded = LIVE.configLoaded, gm = gameMode;
       window.DS = Object.assign({}, ds || {}, { user: { uid: "walkthrough" } }); LIVE.configLoaded = true; gameMode = "practice"; PRACTICE_PICKED = false;
@@ -1305,13 +1305,24 @@ for (const name of engines) {
       LIVE.isOwner = false; renderLobby(); renderSheet();
       const hall = document.getElementById("lobby");
       if (hall.querySelector("#lobbyautostart") || !hall.innerText.includes("Auto-advance on")) throw new Error("guests must see the rule without host controls");
+      if (!hall.querySelector(".lset-lock") || hall.querySelector('[data-act="waropen"][data-v="schedule"]')) throw new Error("guests must see locked War settings");
+      if (!hall.querySelector(".lmap-svg")) throw new Error("missing battlefield minimap in War settings");
       LIVE.isOwner = true; renderLobby();
+      if (!hall.querySelector('[data-act="waropen"][data-v="schedule"]')) throw new Error("host must see Change button on War settings");
     });
+    await tap('#lobby [data-act="lobbymodeinfo"]');
+    if (!await page.locator("#lobby .lmode-rules").isVisible()) throw new Error("mode info button did not expand mode rules");
+    await tap('#lobby [data-act="lobbymodeinfo"]');
+    if (await page.locator("#lobby .lmode-rules").count()) throw new Error("mode info button did not collapse mode rules");
     if (!await page.locator('#lobby [data-act="waropen"][data-v="start"]').isDisabled()) throw new Error("war should not start before seated humans are ready");
-    await tap('#lobby [data-act="lobbyready"]');
+    if (!await page.locator('#lobby .lcard.me [data-act="lobbyready"]').isDisabled()) throw new Error("ready should be disabled before hero is selected");
+    if (await page.textContent('#lobby .lcard.me [data-act="lobbyedit"]') !== "Choose hero") throw new Error("missing inline Choose hero button before hero is set");
+    await js(() => { S.heroWar = curWarNo(); renderLobby(); });
+    if (await page.locator('#lobby .lcard.me [data-act="lobbyready"]').isDisabled()) throw new Error("ready should be enabled once hero is set");
+    await tap('#lobby .lcard.me [data-act="lobbyready"]');
     if (await page.locator('#lobby [data-act="waropen"][data-v="start"]').isDisabled()) throw new Error("war should be startable once seated humans are ready");
     await checkWaxButtons("#lobby .warlink");
-    if (await page.textContent('#lobby [data-act="lobbyedit"]') !== "War profile") throw new Error("missing War profile in the Muster Hall");
+    if (await page.textContent('#lobby .lcard.me [data-act="lobbyedit"]') !== "War profile") throw new Error("missing inline War profile button in the Muster Hall");
     await tap('#lobby [data-act="lobbyedit"]');
     if (await page.textContent("#lobby h2") !== "War profile") throw new Error("registration editor has the wrong heading");
     await checkDecision("lobbyback", "register", "#lobby");

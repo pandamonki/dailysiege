@@ -145,20 +145,30 @@ function hallBannerHTML(pid, fallbackIdx) {
 }
 const hallCrown = rk => typeof rankCrownSVG === "function" ? rankCrownSVG(rk) : ["🥇", "🥈", "🥉"][rk - 1] || "";
 // Overall standings across wars: 3 pts for 1st, 2 for 2nd, 1 for 3rd
-function campaignBoardRowsHTML(rows) {
+function latestHallEntry() {
+  const H = (typeof LIVE === "object" && LIVE && LIVE.config && Array.isArray(LIVE.config.hall)) ? LIVE.config.hall : [];
+  if (!H.length) return null;
+  const pw = typeof prevWar === "function" ? prevWar() : null;
+  return (pw && H.find(h => h.war === pw.war)) || H[H.length - 1];
+}
+function campaignBoardRowsHTML(rows, latest = latestHallEntry()) {
   const king = rows.length && rows[0].pts > 0 ? rows[0].pid : null;
-  return `<div class="campboard"><div class="camphead"><span></span><span></span><span>Lord</span><span>Crowns</span><span>Pts</span></div>${rows.map((r, i) => {
+  const gains = {};
+  if (latest && Array.isArray(latest.top)) latest.top.slice(0, 3).forEach((t, i) => { if (t && t.pid && WAR_PTS[i]) gains[t.pid] = WAR_PTS[i]; });
+  return `<div class="campboard"><div class="camphead bron"><span></span><span></span><span>Lord</span><span>Pts</span></div>${rows.map((r, i) => {
     const label = r.pid === LIVE.uid ? "You" : (typeof isLive === "function" && isLive() && LIVE.players && LIVE.players[r.pid] ? nameOf(r.pid) : r.name);
-    const crowns = [r.w1 ? `<span class="cmedal">${hallCrown(1)}${r.w1}</span>` : "", r.w2 ? `<span class="cmedal">${hallCrown(2)}${r.w2}</span>` : "", r.w3 ? `<span class="cmedal">${hallCrown(3)}${r.w3}</span>` : ""].filter(Boolean).join("");
-    return `<div class="camprow${r.pid === LIVE.uid ? " me" : ""}"><span class="rk">${i + 1}</span>${hallBannerHTML(r.pid, i)}<span class="cnm"><b>${esc(label)}</b>${r.pid === king ? `<span class="lordtag king" title="Overall leader across wars">KING</span>` : ""}</span><span class="cmeta">${crowns}</span><span class="cpts">${r.pts}</span></div>`;
+    const gain = gains[r.pid] || 0;
+    return `<div class="camprow bron${r.pid === LIVE.uid ? " me" : ""}"><span class="rk">${i + 1}</span>${hallBannerHTML(r.pid, i)}<span class="cnm"><b>${esc(label)}</b>${r.pid === king ? `<span class="lordtag king" title="Overall leader across wars">KING</span>` : ""}</span><span class="cpts">${r.pts}${gain ? `<span class="cgain">+${gain}</span>` : ""}</span></div>`;
   }).join("")}</div>`;
 }
 const BRONSON_SVG = `<svg class="bron-ico" viewBox="0 0 28 24" aria-hidden="true"><g transform="rotate(-9 14 13)"><path d="M4 19 L2 7 L9 12 L14 4 L19 11 L26 6 L24 19 Z" fill="#c47a34" stroke="#4f2608" stroke-width="1.8" stroke-linejoin="round"/><path d="M4 18 L2.8 8.2 L9 12.6 L13.4 5.6 L13 18 Z" fill="#e8ac64" opacity=".65"/><path d="M14.2 5.4 L19 11.6 L25.2 7.2 L23.4 18 L14 18 Z" fill="#8f4e18" opacity=".45"/><path d="M14 5.5 L12.6 10.2 L14.8 12.2 L13.3 16.2" fill="none" stroke="#4f2608" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="17" width="20" height="3.6" rx="1.2" fill="#63340f" stroke="#3d1d05" stroke-width="1"/><circle cx="14" cy="18.8" r="1.1" fill="#e8ac64"/><circle cx="2" cy="7" r="1.5" fill="#e8ac64" stroke="#4f2608" stroke-width="1"/><circle cx="14" cy="4" r="1.5" fill="#e8ac64" stroke="#4f2608" stroke-width="1"/><circle cx="26" cy="6" r="1.5" fill="#c47a34" stroke="#4f2608" stroke-width="1"/></g></svg>`;
-function bronsonBoardRowsHTML(rows) {
+function bronsonBoardRowsHTML(rows, latest = latestHallEntry()) {
   const top = rows.length && rows[0].pts > 0 ? rows[0].pid : null;
+  const bronPid = latest && latest.bronson ? latest.bronson.pid : null;
   return `<div class="campboard"><div class="camphead bron"><span></span><span></span><span>Lord</span><span>Pts</span></div>${rows.map((r, i) => {
     const label = r.pid === LIVE.uid ? "You" : (typeof isLive === "function" && isLive() && LIVE.players && LIVE.players[r.pid] ? nameOf(r.pid) : r.name);
-    return `<div class="camprow bron${r.pid === LIVE.uid ? " me" : ""}"><span class="rk">${i + 1}</span>${hallBannerHTML(r.pid, i)}<span class="cnm"><b>${esc(label)}</b>${r.pid === top ? `<span class="lordtag bronson" title="Most Bronson finishes across wars">BRONSON</span>` : ""}</span><span class="cpts">${r.pts}</span></div>`;
+    const gain = bronPid && r.pid === bronPid ? 1 : 0;
+    return `<div class="camprow bron${r.pid === LIVE.uid ? " me" : ""}"><span class="rk">${i + 1}</span>${hallBannerHTML(r.pid, i)}<span class="cnm"><b>${esc(label)}</b>${r.pid === top ? `<span class="lordtag bronson" title="Most Bronson finishes across wars">BRONSON</span>` : ""}</span><span class="cpts">${r.pts}${gain ? `<span class="cgain">+${gain}</span>` : ""}</span></div>`;
   }).join("")}</div>`;
 }
 function campaignStandingsCardHTML() {
@@ -180,11 +190,11 @@ function hallSheet() {
       : `<p class="muted">When a war ends with results, its winners and Bronson title holder are written here.</p>`}
     ${prevWar() ? `<div class="row"><button class="btn wood" data-act="open" data-v="warend">Last war's ceremony</button></div>` : ""}</div>`;
 }
-// the Muster Hall card for the war that just ended
+// the post-war card for the war that just ended
 function warEndCardHTML() {
   const pw = prevWar(); if (!pw) return ""; const W = warSummary(pw), a = W.rank[0];
-  return `<div class="lbox warcard"><h3>⚔ War ${W.war} is over</h3><p>${a ? `<b>${esc(lordName(a))}</b> won with ${a.pts} points.` : ""} Registration for the next war is open: change your hero, banner and name below.</p>
-    <div class="row"><button class="btn wax" data-act="open" data-v="warend">The ceremony</button><button class="btn wood" data-act="warreel">▶ Highlights</button><button class="btn small" data-act="open" data-v="hall">Hall of fame</button></div></div>`;
+  return `<div class="lbox warcard"><h3>⚔ War ${W.war} is over</h3><p>${a ? `<b>${esc(lordName(a))}</b> won with ${a.pts} points.` : ""}</p>
+    <div class="row"><button class="btn wax" data-act="open" data-v="warend">The ceremony</button><button class="btn wood" data-act="warreel">▶ Highlights</button></div></div>`;
 }
 
 // ----- watching the finished war: its battles belong to the last war, so the game looks at that war while the replay plays -----

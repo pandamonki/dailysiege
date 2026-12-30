@@ -42,13 +42,13 @@ async function joinGame() {
   const ck = liveClock(), lob = lobbyOpen(LIVE.config), fromWeek = lob ? "0000-00-00" : addDays(ck.week, 7);
   const st = freshLiveState(ck); if (lob) st.lobbyPrep = true;
   { const used = new Set(Object.values(teamColours())); st.banner = Object.assign(defaultBanner(), { c1: SEAT_COLORS.find(c => !used.has(c)) || null }); }
-  const doc = { fromWeek, joinedAt: Date.now(), state: st, plans: {} }; if (lob) doc.pending = true; // not registered until they tap Register at the end of the form
+  const doc = { fromWeek, joinedAt: Date.now(), state: st, plans: {}, readyWar: 0, sitOutWar: 0 };
   try { await myWrite(r => r.set(doc)); if (db !== LIVE.db) return;
     LIVE.players[LIVE.uid] = doc;
     LIVE_S = null; LIVE.stateLoaded = false;
     if (lob) {
       setMode("friends"); sheet = S?.ob === 1 ? { type: "guide", pg: 0 } : null;
-      toast("Choose your name and hero, then register.");
+      toast("Welcome to the Muster Hall! Choose your hero and tap Ready.");
     } else toast("You're signed up for the next war.");
     render(); }
   catch (e) { toast("Couldn't join just now. Try again."); }
@@ -69,23 +69,107 @@ function hostUid() { const c = LIVE.config || {}; if (c.host) return c.host; con
 function hostLabel() { const h = hostUid(); return !h ? "your host" : h === LIVE.uid ? "you" : nameOf(h); }
 function closesText(cfg) { const left = cfg.lobbyEnds ? Math.max(0, Math.ceil((cfg.lobbyEnds - Date.now()) / 60000)) : null;
   return left === null ? "Registration closes when the host locks in the war." : left > 0 ? `Registration closes in <b>${hrsLabel(left)}</b>` : "Registration is closing…"; }
-function lordCards(withSeats, botCtl) { // banner and name for every registered lord, ordered by cross-war score with leftmost points & 1st/2nd/3rd crowns
+function lordCards(withSeats, botCtl, withMyActions = false) { // banner and name for every registered lord, ordered by cross-war score with leftmost points & 1st/2nd/3rd crowns
   const raw = lobbyLords(), TC = teamColours(), open = Math.max(0, seatCap() - raw.length), h = hostUid(), off = DS_BUSY() ? " disabled" : "";
   const standings = campaignStandings(), camp = Object.fromEntries(standings.map(r => [r.pid, r.pts])), king = campaignKing();
   const rankOf = Object.fromEntries(standings.filter(r => r.pts > 0).map((r, idx) => [r.pid, idx + 1]));
   const reg = raw.slice().sort((a, b) => (camp[b[0]] || 0) - (camp[a[0]] || 0) || (!!a[1].bot - !!b[1].bot) || ((a[1].joinedAt || 0) - (b[1].joinedAt || 0)) || (a[0] < b[0] ? -1 : 1));
   const inLob = lobbyOpen(LIVE.config);
-  return `<div class="lcards">${reg.map(([uid, pl], i) => { const isMe = uid === LIVE.uid, st = isMe && S ? S : pl.state || {}, cls = isMe && st.cls && CLASSES[st.cls];
+  return `<div class="lcards">${reg.map(([uid, pl], i) => { const isMe = uid === LIVE.uid, st = isMe && S ? S : pl.state || {}, cls = isMe && heroSetForWar(st) && CLASSES[st.cls];
     const third = botCtl && pl.bot ? `<button class="btn small" data-act="dsbots" data-v="rm:${esc(uid)}" aria-label="Remove ${esc(nameOf(uid))}"${off}>\u2212 Bot</button>` : cls ? `<img class="lhero" alt="" src="${spriteURL("c-" + st.cls)}">` : `<span class="hidhero" aria-hidden="true">?</span>`;
-    const wins = warWins()[uid] || 0, cpts = camp[uid] || 0, rk = rankOf[uid] || 0;
+    const cpts = camp[uid] || 0, rk = rankOf[uid] || 0;
     const crown = rk >= 1 && rk <= 3 && typeof rankCrownSVG === "function" ? rankCrownSVG(rk) : "";
     const ptsCol = `<div class="lpts${rk >= 1 && rk <= 3 ? " rk" + rk : ""}">${crown}<b>${cpts}</b><small>pts</small></div>`;
     const rTag = inLob && !pl.bot ? (isReady(pl) ? `<span class="lready-ok">✓ Ready</span>` : `<span class="lready-wait">Not ready</span>`) : "";
-    return `<div class="lcard${isMe ? " me" : ""}">${ptsCol}<img class="lban" alt="" src="${bannerURL(st.banner || defaultBanner(), TC[uid] || SEAT_COLORS[i], 40, 54)}"><div class="lcard-info"><div class="lcard-nm"><b>${esc(isMe ? (MY_NAME === "You" ? "You" : MY_NAME) : nameOf(uid))}</b>${isMe ? `<span class="lme-tag">you</span>` : ""}${uid === king ? `<span class="lordtag king" title="Overall leader across wars">KING</span>` : ""}${wins ? warCrownHTML(wins) : ""}${rTag}</div><small>${uid === h ? "Host \u00b7 " : ""}${pl.bot ? "Bot \u00b7 " : ""}${cls ? esc(cls.name) : "Hero hidden"}</small></div>${third}</div>`; }).join("")}${withSeats ? Array.from({ length: open }, () => `<div class="lcard emptyseat${botCtl ? " hasbtn" : ""}"><div class="lcard-info"><b>Open seat</b><small>Waiting for a lord</small></div>${botCtl ? `<button class="btn small wood" data-act="dsbots" data-v="+1"${off}>+ Bot</button>` : ""}</div>`).join("") : ""}</div>`;
+    const heroLbl = cls ? esc(cls.name) : (isMe ? "No hero selected" : "Hero hidden");
+    const myHeroSet = isMe && heroSetForWar(st), myReady = isMe && myHeroSet && isReady(pl);
+    const myActs = isMe && withMyActions && inLob ? `<div class="lcard-acts"><div class="lactions lpair">
+      <button class="btn small wax" data-act="lobbyedit"${off}>${myHeroSet ? "War profile" : "Choose hero"}</button>
+      <button class="btn small green" data-act="lobbyready"${!myHeroSet || DS_BUSY() ? " disabled" : ""}>${myReady ? "✓ Ready (undo)" : `Ready for War ${curWarNo()}`}</button>
+    </div>${!myHeroSet ? `<small class="muted">Choose your hero first to unlock Ready.</small>` : ""}</div>` : "";
+    return `<div class="lcard${isMe ? " me" : ""}">${ptsCol}<img class="lban" alt="" src="${bannerURL(st.banner || defaultBanner(), TC[uid] || SEAT_COLORS[i], 40, 54)}"><div class="lcard-info"><div class="lcard-nm"><b>${esc(isMe ? (MY_NAME === "You" ? "You" : MY_NAME) : nameOf(uid))}</b>${isMe ? `<span class="lme-tag">you</span>` : ""}${uid === king ? `<span class="lordtag king" title="Overall leader across wars">KING</span>` : ""}${rTag}</div><small>${uid === h ? "Host \u00b7 " : ""}${pl.bot ? "Bot \u00b7 " : ""}${heroLbl}</small></div>${third}${myActs}</div>`; }).join("")}${withSeats ? Array.from({ length: open }, () => `<div class="lcard emptyseat${botCtl ? " hasbtn" : ""}"><div class="lcard-info"><b>Open seat</b><small>Waiting for a lord</small></div>${botCtl ? `<button class="btn small wood" data-act="dsbots" data-v="+1"${off}>+ Bot</button>` : ""}</div>`).join("") : ""}</div>`;
 }
-// wars won by each lord in this game (the hall of fame's winners), shown as a gold crown with the count on their Muster Hall card
-function warWins() { const o = {}; ((LIVE.config && LIVE.config.hall) || []).forEach(h => { const w = h.top && h.top[0]; if (w && w.pid) o[w.pid] = (o[w.pid] || 0) + 1; }); return o; }
-const warCrownHTML = n => `<span class="wcrown" title="Won ${n} war${n === 1 ? "" : "s"}" aria-label="Won ${n} war${n === 1 ? "" : "s"}"><svg viewBox="0 0 40 28" aria-hidden="true"><path d="M3 25 L1 7 L11 15 L20 2 L29 15 L39 7 L37 25 Z" fill="#f4c430" stroke="#7a5208" stroke-width="2.4" stroke-linejoin="round"/></svg><b>${n}</b></span>`;
+function heroSetForWar(st = typeof S !== "undefined" ? S : null) { return !!(st && Number(st.heroWar) === curWarNo() && st.cls && typeof CLASSES === "object" && CLASSES[st.cls]); }
+function hasPostWarHall() { return !!((typeof prevWar === "function" && prevWar()) || (LIVE.config && Array.isArray(LIVE.config.hall) && LIVE.config.hall.length)); }
+function lobbyPageNow() {
+  if (!hasPostWarHall()) return "muster";
+  const w = curWarNo();
+  if (LIVE.lobbyPageWar !== w) { LIVE.lobbyPageWar = w; LIVE.lobbyPage = "hall"; }
+  return LIVE.lobbyPage || "hall";
+}
+const MODE_RULE_DETAILS = {
+  classic: "Free-for-all 7-day siege. Form alliances or betray allies at any time; castles are shuffled once at the start of the war.",
+  ranked_climb: "Castles reposition every day by standings rank (1st at the top, lowest at the bottom). Razing higher-ranked castles awards escalating Climb bonus points (+2, +4, +6…).",
+  teams2: "Lords are locked into fixed teams of 2 for the entire war. Alliances are permanent and betrayal is disabled.",
+  teams3: "Lords are locked into fixed teams of 3 for the entire war. Alliances are permanent and betrayal is disabled.",
+  twosides: "The roster splits into two opposing coalitions (West vs East) fighting across the battlefield with locked alliances and no betrayal.",
+  richpoor: "A small Wealthy faction (2× starting gold, 1.8× daily income) battles a larger Rebel faction (0.65× starting gold, 0.7× daily income) with locked team alliances.",
+};
+function lobbyMinimapSVG(mapId, seatsCount) {
+  if (typeof seatLayout !== "function" || typeof treeGeom !== "function" || typeof mapTreeHit !== "function") return "";
+  const mid = typeof normMapId === "function" ? normMapId(mapId) : "classic";
+  const n = Math.max(2, Math.min(typeof MAX_LORDS === "number" ? MAX_LORDS : 12, seatsCount || 8));
+  const L = seatLayout(n, true, mid), size = L.N, TG = treeGeom(n, size, L.castles, mid);
+  const bg = mid === "figure8" ? "#4a433d" : "#2d4a26";
+  const grass = mid === "figure8" ? "#98b464" : "#8db25a";
+  const grassHi = mid === "figure8" ? "#a9c574" : "#96ba62";
+  const openRects = [];
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (!mapTreeHit(TG, c + 0.5, r + 0.5, 0.12)) {
+        const fill = mid === "figure8" && r < size / 2 ? grassHi : grass;
+        openRects.push(`<rect x="${c}" y="${r}" width="1.06" height="1.06" fill="${fill}"/>`);
+      }
+    }
+  }
+  const roads = [];
+  if (TG.roadSegments && TG.roadSegments.length) {
+    TG.roadSegments.forEach(seg => {
+      if (!seg || seg.length < 2) return;
+      roads.push(`<polyline points="${seg.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")}" fill="none" stroke="#d5bc84" stroke-width="0.65" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>`);
+    });
+  } else if (!TG.noRoads && typeof mapHasHill === "function" && mapHasHill(mid)) {
+    const cc = size / 2;
+    L.castles.forEach(([r, c]) => {
+      roads.push(`<line x1="${(c + 0.5).toFixed(1)}" y1="${(r + 0.5).toFixed(1)}" x2="${cc.toFixed(1)}" y2="${cc.toFixed(1)}" stroke="#d5bc84" stroke-width="0.55" opacity="0.72"/>`);
+    });
+  }
+  const hills = (TG.hills || (typeof mapHasHill === "function" && mapHasHill(mid) ? [{ x: size / 2, y: size / 2, r: 1.5 }] : [])).map(h =>
+    `<circle cx="${h.x.toFixed(1)}" cy="${h.y.toFixed(1)}" r="${(h.r || 1.5).toFixed(1)}" fill="#e8b931" fill-opacity="0.42" stroke="#8c6216" stroke-width="0.45"/>`
+  );
+  const castles = L.castles.map(([r, c]) =>
+    `<rect x="${(c - 0.1).toFixed(1)}" y="${(r - 0.1).toFixed(1)}" width="1.2" height="1.2" rx="0.25" fill="#fff6e0" stroke="#352010" stroke-width="0.35"/>`
+  );
+  return `<svg class="lmap-svg" viewBox="0 0 ${size} ${size}" role="img" aria-label="${esc(mapDef(mid).name)} minimap">${`<rect width="${size}" height="${size}" fill="${bg}"/>`}${openRects.join("")}${roads.join("")}${hills.join("")}${castles.join("")}</svg>`;
+}
+function lobbySettingsCardHTML(cfg, host) {
+  const mode = typeof modeDef === "function" ? modeDef(cfg.modeId) : { id: "classic", name: "Classic", desc: "" };
+  const mapId = typeof validMapForMode === "function" ? validMapForMode(cfg.mapId, cfg.modeId) : "classic";
+  const mp = typeof mapDef === "function" ? mapDef(mapId) : { id: "classic", name: "Classic Ring", desc: "", hasHill: true };
+  const sched = cfg.autoStart ? `Auto-advance on · ${lockLabel(cfg)} deadline` : `Daily at ${lockLabel(cfg)}`;
+  const mini = lobbyMinimapSVG(mapId, seatCap());
+  const showInfo = !!LIVE.lobbyModeInfo;
+  const rulesText = MODE_RULE_DETAILS[mode.id] || mode.desc || "";
+  return `<div class="lbox lbox-tight lset-card">
+    <div class="lhead-row"><h3>War ${curWarNo()} settings</h3>${host ? `<button class="btn small wood" data-act="waropen" data-v="schedule">Change</button>` : `<span class="lset-lock">🔒 Host only</span>`}</div>
+    <div class="lset-top${mini ? "" : " nomap"}">
+      ${mini ? `<div class="lmap-frame">${mini}</div>` : ""}
+      <div class="lset-side">
+        <div class="lset-item lset-mode">
+          <div class="lset-mhd"><span>Game mode</span><button type="button" class="lmode-info${showInfo ? " on" : ""}" data-act="lobbymodeinfo" aria-expanded="${showInfo}" aria-label="About ${esc(mode.name)} mode" title="Mode rules">i</button></div>
+          <b>${esc(mode.name)}</b>
+        </div>
+        <div class="lset-item"><span>Map</span><b>${esc(mp.name)}</b><small>${mp.hasHill === false ? "No Hill" : mp.dualHill ? "Dual Hills" : "Central Hill"}</small></div>
+      </div>
+    </div>
+    ${showInfo ? `<div class="lmode-rules" role="region" aria-label="${esc(mode.name)} rules"><b>${esc(mode.name)} mode</b><p>${esc(rulesText)}</p>${mp.desc ? `<small><b>${esc(mp.name)}:</b> ${esc(mp.desc)}</small>` : ""}</div>` : ""}
+    <div class="lset-grid">
+      <div class="lset-item"><span>Alliances</span><b>${cfg.publicAlliances ? "Public" : "Private"}</b></div>
+      <div class="lset-item"><span>Seats</span><b>${seatCap()} lords</b></div>
+      <div class="lset-item wide"><span>Schedule</span><b>${esc(sched)}</b></div>
+    </div>
+  </div>`;
+}
 const DS_BUSY = () => !!(window.DS && DS.busy);
 const isHostLobby = () => !!(window.DS && DS.isHost && DS.isHost()); // the host sees the bot buttons
 const curWarNo = () => (LIVE.config && LIVE.config.war) || 1;
@@ -191,12 +275,14 @@ function renderLobby() {
   const heading = title => `<div class="warheading"><h2>${title}</h2>${menu}</div><p class="lsub">${warContext()}<br>${closesText(cfg)}</p>`;
   if (pending || LIVE.lobbyEdit) {
     if (pending && !LIVE.lobbyEdit) LIVE.lobbyEdit = JSON.parse(JSON.stringify(S));
-    const full = pending && !seats.free;
+    const full = pending && !seats.free, pickedHero = heroSetForWar(S);
     el.innerHTML = `<div class="lwrap">${heading(pending ? "Register for war" : "War profile")}
     <div class="lbox reg-main"${LIVE.registering ? " inert" : ""}>${cfg.autoStart ? `<p>${warBattleRule(cfg)}</p>` : ""}
       <h3>Your name and hero</h3>
       ${nameForm("", false)}
-      <div class="lrow"><span class="coat"><img class="lhero" alt="" src="${spriteURL("c-" + S.cls)}"><b>${esc(CLASSES[S.cls].name)}</b></span><button class="btn small wood" data-act="lobbyhero">Change hero</button></div>
+      ${pickedHero
+        ? `<div class="lrow"><span class="coat"><img class="lhero" alt="" src="${spriteURL("c-" + S.cls)}"><b>${esc(CLASSES[S.cls].name)}</b></span><button class="btn small wood" data-act="lobbyhero">Change hero</button></div>`
+        : `<div class="lrow"><span class="coat"><span class="lhero-none" aria-hidden="true">?</span><span><b>No hero selected</b><br><small class="muted">Choose a hero to continue</small></span></span><button class="btn small wax" data-act="lobbyhero">Choose hero</button></div>`}
       <p class="muted">Everyone sees Nickname (Name). Names lock and heroes are revealed when registration closes.</p>
     </div>
     <div class="lbox reg-options"${LIVE.registering ? " inert" : ""}>
@@ -212,36 +298,49 @@ function renderLobby() {
       ${registrationTaunts(seats.roster, el.querySelector(".wp-register")?.open)}
     </div>
     ${full ? `<p class="lsub">All ${seatCap()} places are taken. Ask the host about more seats.</p>` : ""}
+    ${!pickedHero ? `<p class="lsub">Choose a hero above before saving.</p>` : ""}
     ${LIVE.registering ? '<p role="status">Saving…</p>' : ""}
     <div class="decision-footer"><button class="btn" data-act="lobbyback"${LIVE.registering ? " disabled" : ""}>Cancel</button>
-      <button class="btn wax" data-act="register"${full || LIVE.registering ? " disabled" : ""}>${pending ? "Register" : "Save changes"}</button></div>
+      <button class="btn wax" data-act="register"${full || !pickedHero || LIVE.registering ? " disabled" : ""}>${pending ? "Register" : "Save changes"}</button></div>
     ${pending ? `<div class="lbox"><p class="muted">${warSeatLabel(seats)}</p>${warLink("players", "Players & seats")}${warLink("invite", "Invite friends")}${warHost() ? warLink("host", "Host controls") : ""}</div>` : ""}</div>`;
     return;
   }
   const host = warHost(), open = Math.max(0, seatCap() - seats.roster.length), off = DS_BUSY() ? " disabled" : "";
-  const mySit = isSittingOut(me), myReady = !mySit && isReady(me);
+  const mySit = isSittingOut(me), heroSet = heroSetForWar(S), myReady = !mySit && heroSet && isReady(me);
+  const sitBtnLabel = mySit ? `Rejoin War ${curWarNo()}` : "Take a break";
+  if (lobbyPageNow() === "hall") {
+    el.innerHTML = `<div class="lwrap">${heading("Hall of Fame")}
+      ${typeof warEndCardHTML === "function" ? warEndCardHTML() : ""}${typeof campaignStandingsCardHTML === "function" ? campaignStandingsCardHTML() : ""}
+      <div class="lbox lbox-tight">
+        <div class="lactions lpair">
+          <button class="btn green" data-act="lobbyproceed"${off}>Proceed to lobby</button>
+          <button class="btn wax" data-act="lobbysitout"${off}>${sitBtnLabel}</button>
+        </div>
+        <small class="muted">${mySit ? `You're taking a break from War ${curWarNo()}. All your Hall of Fame stats are kept.` : "Taking a break keeps all your stats and opens your seat for a friend or bot."}</small>
+      </div>
+    </div>`;
+    return;
+  }
   const canBegin = seats.roster.length >= 2 && seats.allReady;
   const sitNames = seats.sittingOut.map(([uid, p]) => esc(lordLabel(p) || nameOf(uid)));
   const unreadyNames = seats.unready.map(p => esc(lordLabel(p) || nameOf(p.uid)));
   el.innerHTML = `<div class="lwrap">${heading("The Muster Hall")}
-    ${typeof warEndCardHTML === "function" ? warEndCardHTML() : ""}${typeof campaignStandingsCardHTML === "function" ? campaignStandingsCardHTML() : ""}
+    ${lobbySettingsCardHTML(cfg, host)}
     <div class="lbox lbox-tight">
       <div class="lhead-row"><h3>${seats.roster.length} of ${seatCap()} seated${open ? ` · ${open} open` : ""}</h3>${host && window.DS && open ? `<button class="btn small wood" data-act="dsbots" data-v="fill"${off}>Fill bots</button>` : ""}</div>
-      ${lordCards(true, host && !!window.DS)}
-      ${sitNames.length ? `<p class="muted">Sitting out War ${curWarNo()} (scores kept): ${sitNames.join(", ")}</p>` : ""}
-      <p class="muted">${warBattleRule(cfg)} · ${cfg.publicAlliances ? "Public" : "Private"} alliances</p>
+      ${lordCards(true, host && !!window.DS, true)}
+      ${sitNames.length ? `<p class="muted">Taking a break for War ${curWarNo()} (stats kept): ${sitNames.join(", ")}</p>` : ""}
     </div>
     <div class="lbox lbox-tight">
-      <div class="lrow"><span class="coat"><img alt="" src="${bannerURL({ ...(S.banner || defaultBanner()), c1: MY_COLOR }, MY_COLOR, 40, 54)}"><span><b>${esc(lordLabel(me) || MY_NAME)}</b><br><small class="muted">${TEAM_COLOR_NAMES[MY_COLOR] || ""} army · ${esc(CLASSES[S.cls].name)}${mySit ? " · Sitting out" : myReady ? " · Ready" : " · Not ready"}</small></span></span><button class="btn small wood" data-act="lobbyedit">War profile</button></div>
-      <div class="lactions">
-        ${mySit
-          ? `<button class="btn wax" data-act="lobbysitout"${off}>Join War ${curWarNo()}</button>`
-          : `<button class="btn ${myReady ? "wood" : "wax"}" data-act="lobbyready"${off}>${myReady ? "✓ Ready (undo)" : `Ready for War ${curWarNo()}`}</button>
-             <button class="btn small" data-act="lobbysitout"${off}>Sit out</button>`}
+      ${mySit ? `<div class="lactions lpair"><button class="btn green" data-act="lobbysitout"${off}>${sitBtnLabel}</button></div><small class="muted">You're taking a break from War ${curWarNo()}. All your Hall of Fame stats are kept.</small>` : ""}
+      ${host ? `<div class="lactions lpair"><button class="btn green" data-act="waropen" data-v="start"${canBegin ? "" : " disabled"}>Begin War</button></div>` : ""}
+      ${!mySit ? `<small class="muted">${host && !canBegin ? (seats.roster.length < 2 ? "At least two lords are needed to begin." : `Waiting for Ready: ${unreadyNames.join(", ")}`) : "All seated players must mark Ready before the war can begin."}</small>` : ""}
+      <div class="lfoot-links">
+        ${hasPostWarHall() ? `<button class="btn small" data-act="lobbyhall"${off}>Hall of fame</button>` : `<button class="btn small" data-act="open" data-v="hall"${off}>Hall of fame</button>`}
+        ${!mySit ? `<button class="btn small" data-act="lobbysitout"${off}>${sitBtnLabel}</button>` : ""}
+        ${warLink("invite", "Invite friends")}
+        ${host ? warLink("host", "Host controls") : window.DS ? `<button class="btn small" data-act="warreview" data-v="leave">Leave group</button>` : ""}
       </div>
-      ${host ? `<div class="lactions lhost-bar"><button class="btn wax" data-act="waropen" data-v="start"${canBegin ? "" : " disabled"}>Start War ${curWarNo()}</button>${warLink("host", "Host settings")}</div>` : ""}
-      ${host && !canBegin ? `<small class="muted">${seats.roster.length < 2 ? "At least two lords are needed to begin." : `Waiting for Ready: ${unreadyNames.join(", ")}`}</small>` : `<small class="muted">${mySit ? "Sitting out keeps all your cross-war scores." : "All seated players must mark Ready before the war can begin."}</small>`}
-      <div class="lfoot-links">${warLink("invite", "Invite friends")}${warLink("history", "History")}${!host && window.DS ? `<button class="btn small" data-act="warreview" data-v="leave">Leave group</button>` : ""}</div>
     </div>
   </div>`;
 }
@@ -250,16 +349,19 @@ async function registerMe() {
   const nEl = document.getElementById("mynick"), rEl = document.getElementById("myreal");
   const nick = cleanName(nEl ? nEl.value : NAME_DRAFT.mynick ?? me.nick, NICK_MAX), real = cleanName(rEl ? rEl.value : NAME_DRAFT.myreal ?? me.real, REAL_MAX);
   if (!nick || !real) { toast(!nick && !real ? "Enter a nickname and your actual name." : !nick ? "Enter a nickname." : "Enter your actual name."); (!nick ? nEl : rEl)?.focus(); return; }
+  if (!heroSetForWar(S)) { toast("Choose your hero first."); return; }
   const wasPending = !!me.pending;
   if (wasPending && peopleSeated() >= seatCap()) { toast(`Sorry, all ${seatCap()} seats are taken.`); renderLobby(); return; }
   S.banner = { ...S.banner, ...rosterTaunts(S.banner, warSeats().roster) };
-  const patch = { nick, real, state: S }; if (wasPending) { patch.pending = false; patch.joinedAt = Date.now(); patch.readyWar = curWarNo(); patch.sitOutWar = 0; }
+  S.heroWar = curWarNo(); S.war = curWarNo();
+  const patch = { nick, real, state: S }; if (wasPending) { patch.pending = false; patch.joinedAt = Date.now(); patch.readyWar = 0; patch.sitOutWar = 0; }
   clearTimeout(saveTimer); saveTimer = null; // the patch carries the latest state, so a pending autosave isn't needed
   const db = LIVE.db; LIVE.registering = true;
   document.activeElement?.blur(); renderLobby();
   try { await myWrite(r => r.update(patch)); if (LIVE.db !== db || !inLobby()) return; Object.assign(LIVE.players[LIVE.uid], patch);
+    LIVE.lobbyPage = "muster"; LIVE.lobbyPageWar = curWarNo();
     finishLobbyEdit(false); applyNicks(); document.activeElement?.blur(); document.getElementById("lobby")?.scrollTo({ top: 0 });
-    toast(wasPending ? `You're registered as ${lordLabel(me)}!` : "Changes saved."); }
+    toast(wasPending ? `You're registered as ${lordLabel(me)}! Tap Ready when set.` : "Profile saved. Tap Ready when set."); }
   catch (e) { console.warn("register failed", e); toast("Couldn't save your registration. Check your connection and try again."); }
   finally { if (LIVE.db === db) { LIVE.registering = false; renderLobby(); } }
 }

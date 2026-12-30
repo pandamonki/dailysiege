@@ -222,3 +222,55 @@ test("auto-advance minimum wait defaults to off (0), saves from War Setup, and s
   assert.equal(c.autoStartGap, 0);
 });
 
+test("post-war Hall of Fame omits crowns counts, shows war gains, and gates Ready until hero is set", () => {
+  const g = lobby();
+  const hall = [
+    { war: 1, at: 1000, top: [{ pid: "rowan", name: "Rowan", pts: 40 }, { pid: "willow", name: "Willow", pts: 30 }], bronson: { pid: "hazel", name: "Hazel", pts: 5 } },
+    { war: 2, at: 2000, top: [{ pid: "willow", name: "Willow", pts: 48 }, { pid: "rowan", name: "Rowan", pts: 42 }, { pid: "hazel", name: "Hazel", pts: 28 }], bronson: { pid: "rowan", name: "Rowan", pts: 10 } },
+  ];
+  g.LIVE.config.hall = hall;
+  g.LIVE.config.war = 3;
+  g.WAR_PTS = [3, 2, 1];
+  g.CLASSES = { warrior: { name: "Warrior" }, archer: { name: "Archer" } };
+  g.S = { cls: "warrior", war: 3, heroWar: 0 };
+  g.A = {};
+  g.isLive = () => false;
+  g.campaignStandings = () => [
+    { pid: "willow", name: "Willow", pts: 5, w1: 1, w2: 1, w3: 0 },
+    { pid: "rowan", name: "Rowan", pts: 5, w1: 1, w2: 1, w3: 0 },
+    { pid: "hazel", name: "Hazel", pts: 1, w1: 0, w2: 0, w3: 1 },
+  ];
+  g.bronsonStandings = () => [
+    { pid: "rowan", name: "Rowan", pts: 1 },
+    { pid: "hazel", name: "Hazel", pts: 1 },
+  ];
+  vm.runInContext(readFileSync(`${ROOT}/js/ui/sheets/warend.js`, "utf8"), g);
+
+  const campHTML = g.campaignBoardRowsHTML(g.campaignStandings());
+  assert.doesNotMatch(campHTML, /Crowns|cmedal/, "Overall standings must not show crowns count column");
+  assert.match(campHTML, /5<span class="cgain">\+3<\/span>/, "1st place in latest war shows +3 gain");
+  assert.match(campHTML, /5<span class="cgain">\+2<\/span>/, "2nd place in latest war shows +2 gain");
+  assert.match(campHTML, /1<span class="cgain">\+1<\/span>/, "3rd place in latest war shows +1 gain");
+
+  const bronHTML = g.bronsonBoardRowsHTML(g.bronsonStandings());
+  assert.match(bronHTML, /1<span class="cgain">\+1<\/span>/, "Latest war Bronson holder shows +1 gain");
+
+  assert.equal(g.lobbyPageNow(), "hall", "Post-war lobby lands on Hall of Fame page first");
+  assert.equal(g.heroSetForWar(g.S), false, "By default no hero is selected for the new war");
+  g.S.heroWar = 3;
+  assert.equal(g.heroSetForWar(g.S), true, "Hero is set once heroWar matches current war");
+
+  const hostSettings = g.lobbySettingsCardHTML(g.LIVE.config, true);
+  assert.match(hostSettings, /data-v="schedule">Change<\/button>/, "Host can change lobby settings");
+  assert.match(hostSettings, /data-act="lobbymodeinfo"/, "Settings card includes mode info button");
+  assert.doesNotMatch(hostSettings, /class="lmode-rules"/, "Mode rules stay collapsed until info icon is tapped");
+  g.LIVE.lobbyModeInfo = true;
+  const expandedSettings = g.lobbySettingsCardHTML(g.LIVE.config, true);
+  assert.match(expandedSettings, /class="lmode-rules"/, "Tapping mode info shows mode rules");
+  g.LIVE.lobbyModeInfo = false;
+  const guestSettings = g.lobbySettingsCardHTML(g.LIVE.config, false);
+  assert.match(guestSettings, /Host only/, "Non-host sees locked lobby settings");
+  assert.doesNotMatch(guestSettings, /data-v="schedule"/, "Non-host has no settings edit button");
+});
+
+

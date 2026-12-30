@@ -154,6 +154,14 @@
   text-shadow: 0 1px 2px rgba(0, 0, 0, .92);
   box-shadow: 0 3px 10px rgba(0, 0, 0, .46);
 }
+.btn.green {
+  background: transparent;
+  border-image: url(../icons/ui/wc3/btn_green.webp) 26 52 26 52 fill / 10px 20px / 0 stretch;
+  color: #fff8e6;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .92);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .46);
+}
+.btn.small.green { border-image-width: 8px 16px; }
 /* Paired decisions. Wrap the whole action before its label would wrap. */
 .decision-footer {
   display: flex;

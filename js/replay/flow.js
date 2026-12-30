@@ -73,7 +73,7 @@ function showHeroPick(done) {
       <button class="btn wax hgo" id="hgo" aria-label="Choose ${esc(v.name)}">Choose ${esc(v.name)}</button></div>`;
     el.querySelectorAll(".htab").forEach(b => b.addEventListener("click", () => { pick = b.dataset.k; pBi = 3; pI = 0; paint(); }));
     el.querySelectorAll("[data-pnode]").forEach(b => b.addEventListener("click", () => { const [bi, i] = b.dataset.pnode.split(".").map(Number); pBi = bi; pI = i; paint(); }));
-    el.querySelector("#hgo").addEventListener("click", () => { if (pick !== S.cls) { if (isLive()) toast("Your hero is fixed for this war."); else A.cls(pick); } el.remove(); if (done) done(); render(); });
+    el.querySelector("#hgo").addEventListener("click", () => { if (pick !== S.cls) { if (isLive()) toast("Your hero is fixed for this war."); else A.cls(pick); } if (typeof inLobby === "function" && inLobby() && typeof curWarNo === "function") S.heroWar = curWarNo(); el.remove(); if (done) done(); render(); });
   };
   paint(); document.body.appendChild(el);
 }
