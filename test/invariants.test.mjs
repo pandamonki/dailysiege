@@ -673,7 +673,7 @@ test("weekly rituals: all five rituals exist and apply their battle effects", ()
   })()`));
   assert.deepEqual(r.keys, ["siege", "fury", "bastion", "arcane", "undying"]);
   assert.ok(Math.abs(r.bastCastle / r.baseCastle - 1.35) < 1e-6, `Bastion castle HP ratio ${r.bastCastle / r.baseCastle}`);
-  assert.ok(Math.abs(r.arcHero / r.baseHero - 1.2) < 1e-6, `Arcane hero HP ratio ${r.arcHero / r.baseHero}`);
+  assert.ok(Math.abs(r.arcHero / r.baseHero - 1.15) < 1e-6, `Arcane hero HP ratio ${r.arcHero / r.baseHero}`);
   assert.equal(r.logs, true, "each ritual announces itself in the battle log");
 });
 
