@@ -2034,10 +2034,14 @@ test("betrayal scoring requires knockout and caps at TREACHERY_CAP (4 pts) per b
         { kind: "unit", type: "ram", hp: 1, r: m - 1, c: 5 },
         { kind: "unit", type: "ram", hp: 1, r: m + 1, c: 5 },
         { kind: "unit", type: "knight", hp: 1, r: m, c: 6 },
-      ], { level: 18, items: ["daedalus", "vanguard"], pacts: ["b", "c"], betray: { b: "base", c: "base" }, targets: ["d"] }),
+      ], { level: 18, items: ["daedalus", "vanguard"], pacts: ["b", "c"], betray: { b: "base", c: "base" }, targets: ["@hill", "d"] }),
       mk("b", "mage", [3, m], [{ kind: "champ", r: 4, c: m }], { level: 1, pacts: ["a", "c"], targets: ["d"] }),
       mk("c", "mage", [N - 4, m], [{ kind: "champ", r: N - 5, c: m }], { level: 1, pacts: ["a", "b"], targets: ["d"] }),
-      mk("d", "mage", [m, N - 4], [{ kind: "champ", r: m, c: N - 5 }], { level: 1, targets: ["b"] }),
+      mk("d", "warrior", [m, N - 4], [
+        { kind: "champ", r: m, c: N - 5 },
+        { kind: "unit", type: "knight", hp: 1, r: m - 1, c: N - 5 },
+        { kind: "unit", type: "knight", hp: 1, r: m + 1, c: N - 5 },
+      ], { level: 18, items: ["vanguard"], targets: ["b"] }),
     ], 301, { ...opts, pactAge: { "a|b": 5, "a|c": 5 } });
     const aCap = resCap.results.find(x => x.pid === "a");
 
@@ -2926,4 +2930,61 @@ test("smarter bot buying: class-matched items, no duplicate block/crit, and Day 
   assert.equal(r.dupAuras, 0, "Captain aura item must not duplicate an aura item already owned by the hero");
   assert.equal(r.captains, 21, "Every Day 6 bot with eligible field units should promote a Captain");
   assert.ok(r.capItems >= 18, `Day 6 bots should equip Captain items (got ${r.capItems}/21)`);
+});
+
+test("treeGeom is invariant to castle array order across classic and custom maps", () => {
+  const r = sim.run(`(() => {
+    const maps = ["classic", "timberwall", "ladder", "twosides", "figure8"];
+    const results = {};
+    for (const mapId of maps) {
+      const L = seatLayout(8, true, mapId);
+      const shuffled = [L.castles[4], L.castles[1], L.castles[6], L.castles[0], L.castles[7], L.castles[3], L.castles[2], L.castles[5]];
+      const g1 = treeGeom(L.castles.length, L.N, L.castles, mapId);
+      const g2 = treeGeom(shuffled.length, L.N, shuffled, mapId);
+      const roundClumps = g => g.clumps.map(c => [Math.round(c.x * 1000), Math.round(c.y * 1000)]);
+      const roundRoads = g => (g.roadSegments || []).map(seg => seg.map(p => [Math.round(p[0] * 100), Math.round(p[1] * 100)])).sort();
+      results[mapId] = {
+        clumpsMatch: JSON.stringify(roundClumps(g1)) === JSON.stringify(roundClumps(g2)),
+        roadsMatch: JSON.stringify(roundRoads(g1)) === JSON.stringify(roundRoads(g2)),
+      };
+    }
+    return results;
+  })()`);
+  for (const [mapId, res] of Object.entries(r)) {
+    assert.equal(res.clumpsMatch, true, `${mapId} tree clumps must be identical regardless of castle array order`);
+    assert.equal(res.roadsMatch, true, `${mapId} road segments must be identical regardless of castle array order`);
+  }
+});
+
+test("Daily Noticeboard shows new mercenary with bid button on Day 4+ and stops Tavern blink once seen", () => {
+  const h = loadClientHarness(["js/ui/sheets/camp.js", "js/ui/sheets/today.js", "js/ui/hud.js", "js/ui/actions.js"]);
+  const out = h.run(`(() => {
+    isLive = () => false;
+    practiceBoard = () => [];
+    targetsReady = () => false;
+    planDayKey = () => "6";
+    DAY = 6;
+    S = { day: 6, gold: 400, bids: {}, bets: {}, mercSeen: "d5", mercIntro: true, lists: { hostile: [] }, contract: null, locked: false };
+    const html = noticeboardHTML(null);
+    const hasHeadline = html.includes(MERCS[mercHeadline(6)].name);
+    const hasBidBtn = html.includes('data-act="openmercs"');
+    const freshBefore = mercOpen() && S.mercSeen !== mercSeenKey();
+    A.openmercs();
+    const freshAfterOpenMercs = mercOpen() && S.mercSeen !== mercSeenKey();
+    const openedTab = sheet && sheet.type === "camp" && sheet.tab;
+    S.mercSeen = "d5";
+    A.opencamp();
+    const freshAfterOpenCamp = mercOpen() && S.mercSeen !== mercSeenKey();
+    S.mercSeen = "d5";
+    A.twistpop();
+    const freshAfterNoticeboard = mercOpen() && S.mercSeen !== mercSeenKey();
+    return { hasHeadline, hasBidBtn, freshBefore, freshAfterOpenMercs, openedTab, freshAfterOpenCamp, freshAfterNoticeboard };
+  })()`);
+  assert.equal(out.hasHeadline, true, "Daily Noticeboard should display today's new headline mercenary");
+  assert.equal(out.hasBidBtn, true, "Daily Noticeboard should include a click-through button to mercenary bidding");
+  assert.equal(out.freshBefore, true, "Tavern should pulse before today's mercenary has been seen");
+  assert.equal(out.freshAfterOpenMercs, false, "Clicking Bid on Mercenaries should clear the Tavern pulse");
+  assert.equal(out.openedTab, "mercs", "Bid on Mercenaries button should open Tavern directly on the Mercenaries tab");
+  assert.equal(out.freshAfterOpenCamp, false, "Opening Tavern should clear the Tavern pulse");
+  assert.equal(out.freshAfterNoticeboard, false, "Opening Daily Noticeboard should clear the Tavern pulse");
 });

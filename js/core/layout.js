@@ -49,7 +49,8 @@ function treeGeom(n, size, castles, mapId = "classic") {
   const rim = th => { const v = (1 - dcos(n * (th - ref))) / 2; return half + .7 - 1.4 * v * Math.sqrt(v); };
   const isV2 = size > mapSizeFor(n);
   const cs = isV2 ? (castles && castles.length === n ? castles : seatLayout(n, true).castles) : null;
-  const angs = cs ? cs.map(([r, c]) => datan2(r + .5 - cc, c + .5 - cc)) : null;
+  const angKey = a => { let d = a - ref; while (d < -1e-9) d += 2 * Math.PI; while (d >= 2 * Math.PI - 1e-9) d -= 2 * Math.PI; return d; };
+  const angs = cs ? cs.map(([r, c]) => datan2(r + .5 - cc, c + .5 - cc)).sort((a, b) => angKey(a) - angKey(b)) : null;
   // Five trunks bend gently back between the castles. The same centres drive
   // movement, placement, the gate approach and both battlefield views.
   const rho = Math.min(Rc - .5, Math.max(3.2, .55 * Rc) + 1), clumps = [];

@@ -466,7 +466,7 @@ const A = {
     toast(v === "accept" ? "Accepted. You ally at the start of tonight's battle." : "Declined."); if (sheet && sheet.type === "invites" && !pendingInvites().length) sheet = null; },
   idismiss: () => { sheet = null; },
   opentoday: () => { S.phase = "orders"; sel = null; ensureDip(); sheet = { type: "orders", grp: "ord", tab: "contracts" }; },
-  twistpop: () => { TWIST_POP = !TWIST_POP; if (S) S.twSeen = planDayKey(); },
+  twistpop: () => { TWIST_POP = !TWIST_POP; if (S) { S.twSeen = planDayKey(); if (typeof mercOpen === "function" && mercOpen()) S.mercSeen = mercSeenKey(); } },
   sealgo: v => {
     sel = null;
     if (v === "map") { S.phase = "muster"; sheet = null; return; }
@@ -479,7 +479,7 @@ const A = {
     } else if (v === "hero") visit("champ", { id: "champ" });
     else if (v === "deploy" || v === "recruit") { S.phase = "muster"; visit("castle", { tab: v === "deploy" ? "deployment" : "recruit", grp: "army" }); }
     else if (v === "castle") visit("castle", { tab: "keep", grp: "base" });
-    else if (v === "camp") visit("camp", { tab: "mercs" });
+    else if (v === "camp") { if (S && typeof mercOpen === "function" && mercOpen()) S.mercSeen = mercSeenKey(); visit("camp", { tab: "mercs" }); }
   },
   placepiece: v => {
     if (S.locked || isLive() && LIVE.readOnly) return;
@@ -487,10 +487,11 @@ const A = {
     if (id) { S.phase = "muster"; WALL_BUILD = null; A.move(id); }
   },
   cxpick: v => { if (S.locked || (isLive() && LIVE.readOnly)) return; S.contract = v && myOffers().includes(v) ? v : null; if (S.contract) toast("Contract taken. Seal your orders to keep it."); },
-  opencamp: () => { if (typeof markTavernOpenSeen === "function") markTavernOpenSeen(); sel = null; sheet = { type: "camp", tab: "betting" }; },
+  opencamp: () => { if (typeof markTavernOpenSeen === "function") markTavernOpenSeen(); if (S && typeof mercOpen === "function" && mercOpen()) S.mercSeen = mercSeenKey(); sel = null; sheet = { type: "camp", tab: "betting" }; },
   openbounties: () => { TWIST_POP = false; if (typeof markTavernOpenSeen === "function") markTavernOpenSeen(); sel = null; sheet = { type: "camp", tab: "bounties" }; },
+  openmercs: () => { TWIST_POP = false; if (typeof markTavernOpenSeen === "function") markTavernOpenSeen(); if (S && typeof mercOpen === "function" && mercOpen()) S.mercSeen = mercSeenKey(); sel = null; sheet = { type: "camp", tab: "mercs" }; },
   santafocus: () => { if (typeof markSantaEventSeen === "function") markSantaEventSeen(); sel = null; sheet = null; psel = { t: "santa" }; const z = Math.max(cam.z, 1.35); camTarget = { x: MID - vw / 2 / z, y: MID - vh * .45 / z, z }; },
-  tvtab: v => { if (sheet && sheet.type === "camp") { sheet.tab = v === "mercs" ? "mercs" : v === "bounties" ? "bounties" : "betting"; sheet.news = false; sheet.btyConfirm = null; } },
+  tvtab: v => { if (sheet && sheet.type === "camp") { sheet.tab = v === "mercs" ? "mercs" : v === "bounties" ? "bounties" : "betting"; sheet.news = false; sheet.btyConfirm = null; if (sheet.tab === "mercs" && S && typeof mercOpen === "function" && mercOpen()) S.mercSeen = mercSeenKey(); } },
   btypick: v => { if (sheet && sheet.type === "camp" && v) { sheet.btyPick = v; sheet.btyConfirm = null; } },
   btystep: v => {
     if (!sheet || sheet.type !== "camp") return;
