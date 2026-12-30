@@ -19,7 +19,7 @@ const { getFirestore, Timestamp, FieldValue } = require("firebase-admin/firestor
 const { getAuth } = require("firebase-admin/auth");
 const { clockFor, battleInProgress } = require("./lib/clock");
 const { getMessaging } = require("firebase-admin/messaging");
-const { resolveDue, resolveAllDue, checkEarlyAutoStart, explainNotDue, fightMissing, reassignSeat, remindAll, testMode, diagnose, lockRoster, lockClosedLobbies } = require("./lib/resolve");
+const { resolveDue, resolveAllDue, checkEarlyAutoStart, explainNotDue, fightMissing, reassignSeat, remindAll, testMode, diagnose, lockRoster, lockClosedLobbies, backfillBronsonHall } = require("./lib/resolve");
 const { setBots, expandWar, claimBotSeat } = require("./lib/bots");
 const { endWarNow, deleteGame, leaveGame, cleanBrokenWars } = require("./lib/wars");
 const { diplomacyAction } = require("./lib/diplomacy");
@@ -81,6 +81,8 @@ exports.onPlayerSeal = onDocumentWritten({ document: "games/{gameId}/players/{ui
 // The one scheduled job: runs on clock-aligned 5-minute marks (:00, :05, :10, ...) so whole-hour and half-hour
 // battles resolve right on time within seconds, closed lobbies lock, and unsealed lords get reminders.
 exports.resolveDueBattles = onSchedule({ schedule: "*/5 * * * *", retryCount: 0 }, async () => {
+  const bf = await backfillBronsonHall(getFirestore()).catch(e => { console.error("Daily Siege: Bronson backfill failed", e); return null; });
+  if (bf && !bf.skipped) console.log("Daily Siege Bronson backfill", JSON.stringify(bf));
   const locked = await lockClosedLobbies(getFirestore()).catch(e => { console.error("Daily Siege closed lobbies failed", e); return []; });
   if (locked.length) console.log("Daily Siege lobbies locked", JSON.stringify(locked));
   const out = await resolveAllDue(getFirestore(), { send });

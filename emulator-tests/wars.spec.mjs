@@ -63,6 +63,19 @@ test("ending early: the hall of fame comes from the battles so far, registration
   await assert.rejects(wars.endWarNow(db, "end-game-1"), /No war is under way/);
 });
 
+test("one-off Bronson backfill populates missing past war bronson entries once and skips thereafter", async () => {
+  const g = await makeGame("backfill-bronson-1");
+  await g.update({
+    war: 2, lobby: true, startDate: null, planDay: null,
+    hall: [{ war: 1, at: 4000, top: [{ pid: "host1", name: "host1", pts: 9 }, { pid: "lordA", name: "lordA", pts: 5 }, { pid: "lordB", name: "lordB", pts: 3 }] }],
+  });
+  const first = await resolve.backfillBronsonHall(db, { now: 9000 });
+  assert.ok(first.updatedGames >= 1 && first.updatedWars >= 1);
+  const cfg = (await g.get()).data();
+  assert.deepEqual(cfg.hall[0].bronson, { pid: "lordB", name: "lordB", pts: 3 });
+  assert.deepEqual(await resolve.backfillBronsonHall(db, { now: 9500 }), { skipped: true });
+});
+
 test("deleting: the game and everything in it is gone, the invite is dead, and it is off every list", async () => {
   const g = await makeGame("del-game-1");
   const r = await wars.deleteGame(db, "del-game-1");
