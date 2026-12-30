@@ -3,7 +3,7 @@ const waveTime = seconds => Math.floor(seconds / 60) + ":" + String(seconds % 60
 const waveEvent = k => ({ castle_hit: "Enemies at my castle", castle_low: "Castle below half", hero_dies: "My hero dies", army_dead: "All my soldiers die", enemy_hero: "Enemy hero dies", ult: "Any ultimate" })[k];
 const soldierZone = id => myZone(...placedAt(id).split(",").map(Number));
 const capEligible = u => !!u && !UNITS[u.type]?.engine && !UNITS[u.type]?.noCaptain && UNIT_UP_KEYS.includes(u.type);
-const capShopKeys = () => Object.keys(ITEMS).filter(k => k !== "rapier");
+const capShopKeys = () => Object.keys(ITEMS).filter(k => k !== "rapier").sort((a, b) => (ITEMS[a].tier || 1) - (ITEMS[b].tier || 1) || buyCost(a) - buyCost(b) || ITEMS[a].name.localeCompare(ITEMS[b].name));
 function soldierRole(id) {
   const where = soldierLocation(id);
   if (where === "res") return "Reserve";

@@ -64,7 +64,7 @@ function castleSheet() {
       : toWave ? `Into Wave ${nextWave}` : toRes ? "Into Reserve" : pu.name;
     const buy = redirect ? waveOffer(true) : castleOffer("buy", "Recruit", `data-v="${pk}" ${dis(armyLocked() || lk || full || avail() < pu.cost)}`, `${status} · <b>${pu.cost}g</b>`);
     body = `<p class="muted">Field <b>${fieldCount()}/${FIELD_MAX}</b> · Reserve <b>${reserveCount()}/${RESERVE_MAX}</b> · Waves <b>${garrisonCount()}/${garrisonCap()}</b></p>
-    <div class="ugrid shopg">${Object.entries(UNITS).filter(([, u]) => !u.merc && !u.tower).map(([k, u]) => tile("upick", k, pk === k, spriteURL(k), u.name, { price: u.cost, lk: ct < UNIT_TIER[k] })).join("")}</div>
+    <div class="ugrid shopg">${Object.entries(UNITS).filter(([, u]) => !u.merc && !u.tower).sort(([ka, a], [kb, b]) => (UNIT_TIER[ka] || 1) - (UNIT_TIER[kb] || 1) || a.cost - b.cost || a.name.localeCompare(b.name)).map(([k, u]) => tile("upick", k, pk === k, spriteURL(k), u.name, { price: u.cost, lk: ct < UNIT_TIER[k] })).join("")}</div>
     ${udet(pu.name, redirect ? pu.cost : null, `<p>${pu.note}</p><p>${IC.hp(pu.hp)} ${unitPower(pk, pu.atk)}</p>${typeInfo(UNIT_TYPES[pk], "u-" + pk)}${redirect && lk ? `<p class="muted">Needs a ${tierName(need)}.</p>` : ""}`)}
     ${abar(buy)}`; }
   if (tab === "garrison") { // the Upgrades tab: pick a unit type, see Tier 1 and Tier 2 perks, and unlock them for every soldier of that type.
@@ -77,7 +77,7 @@ function castleSheet() {
     const det = udet(`${udef.name} · Tier ${cur}/2`, null, `<div class="lvrow">${pipRow(cur, 2)}<span class="muted">${cnt} owned · Applies to field and wave units.</span></div>${perkRow(1, t1)}${perkRow(2, t2)}`);
     const bar = nx ? castleOffer("unitup", "Upgrade", `data-v="${uk}" ${dis(armyLocked() || lk || avail() < nx.cost)}`,
       `${lk ? "Needs a " + tierName(nx.tier) : `T${cur + 1} · ${esc(nx.name)}`} · <b>${nx.cost}g</b>`) : "<b>Fully upgraded</b>";
-    body = `<div class="ugrid shopg trainl">${UNIT_UP_KEYS.map(k => { const lv = unitUpTier(S.unitUp, k), nd = lv < 2 ? unitUpDef(k, lv + 1) : null; return tile("upk", k, uk === k, spriteURL(k), UNITS[k].name, { pips: [lv, 2], lk: lv === 0 && ct < UNIT_TIER[k], price: nd && ct >= nd.tier ? nd.cost : null, tag: ownedCounts[k] ? ["d", `×${ownedCounts[k]}`] : null }); }).join("")}</div><div class="trainfoot">${det}${abar(bar)}</div>`; }
+    body = `<div class="ugrid shopg trainl">${[...UNIT_UP_KEYS].sort((a, b) => (UNIT_TIER[a] || 1) - (UNIT_TIER[b] || 1) || UNITS[a].cost - UNITS[b].cost || UNITS[a].name.localeCompare(UNITS[b].name)).map(k => { const lv = unitUpTier(S.unitUp, k), nd = lv < 2 ? unitUpDef(k, lv + 1) : null; return tile("upk", k, uk === k, spriteURL(k), UNITS[k].name, { pips: [lv, 2], lk: lv === 0 && ct < UNIT_TIER[k], price: nd && ct >= nd.tier ? nd.cost : null, tag: ownedCounts[k] ? ["d", `×${ownedCounts[k]}`] : null }); }).join("")}</div><div class="trainfoot">${det}${abar(bar)}</div>`; }
   if (tab === "deployment") body = deploymentTab();
   if (tab === "armoury") {
     const slots = [["weapon", "Weapon", "⚔"], ["armour", "Armour", "⛨"], ["charm", "Charm", "✦"], ["walls", "Bastion", "▦"], ["tower", "Tower", "➶"]];
@@ -110,7 +110,7 @@ function castleSheet() {
   }
   if (tab === "shop") {
     const tier = Math.max(1, Math.min(4, Number(sheet.itier) || (ITEMS[sheet.ish] && ITEMS[sheet.ish].tier) || 1));
-    const keys = Object.keys(ITEMS).filter(k => (ITEMS[k].tier || 1) === tier).sort((a, b) => buyCost(a) - buyCost(b));
+    const keys = Object.keys(ITEMS).filter(k => (ITEMS[k].tier || 1) === tier).sort((a, b) => buyCost(a) - buyCost(b) || ITEMS[a].name.localeCompare(ITEMS[b].name));
     const ik = ITEMS[sheet.ish] && (ITEMS[sheet.ish].tier || 1) === tier ? sheet.ish : keys[0], it = ITEMS[ik];
     const pages = Math.max(1, Math.ceil(keys.length / ISH_PAGE));
     const pg = Math.max(0, Math.min(pages - 1, sheet.ipg != null ? sheet.ipg : Math.floor(keys.indexOf(ik) / ISH_PAGE)));
