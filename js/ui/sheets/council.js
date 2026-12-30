@@ -354,13 +354,33 @@ function targetBoardHTML(compact) {
     return `<div class="tbr${r.me ? " me" : ""}${n ? " on" : ""}"><span class="rk">${i + 1}</span>${crestMark(r.id, r.color, "bcrest", r.banner)}<span class="nm"><b>${esc(r.me ? "You" : r.name)}</b>${tags(r.id)}${r.cls && !compact ? `<small>${esc(CLASSES[r.cls].name)}</small>` : ""}${sh ? `<span class="shints">${sh}</span>` : ""}</span><span class="pt">${r.pts} pts</span><span class="tby r${bountyRank(r.id)}"${bty[r.id] || pbg ? ` title="Bounty: gold for razing their castle"` : ""}>${bty[r.id] ? `♛ +${bty[r.id]}g` : ""}${pbg ? `<span class="tby-pb">🎯 +${pbg}g</span>` : ""}</span>
       ${r.me ? `<span class="tbt self">—</span>` : isLk ? `<button class="tbt on" data-act="sealgo" data-v="alliances" aria-label="Locked to betrayal target: open Alliances">🔒 Target ${n}</button>` : !n && allyShielded(r.id) ? `<button class="tbt ally" data-act="sealgo" data-v="alliances" aria-label="${esc(r.name)} is your ally: open Alliances">${livePactPartners().includes(r.id) ? "🤝 Ally tonight" : "🤝 Ally"}</button>` : n ? `<button class="tbt on" data-act="lmove" data-v="neutral" data-k="${r.id}" ${dis()} aria-label="Stop attacking ${esc(r.name)}">Target ${n} ✕</button>` : `<button class="tbt" data-act="lmove" data-v="hostile" data-k="${r.id}" ${full ? "disabled" : dis()}>Target</button>`}</div>`; }).join("")}</div>`;
 }
+function isTwoSidesNow() {
+  return currentWarModeId() === "twosides" || (typeof CURRENT_MAP_ID === "string" && CURRENT_MAP_ID === "twosides");
+}
+function defaultLaneForCastle(castle, size) {
+  if (!castle || !size) return "mid";
+  const r = castle[0];
+  return r < size * 0.35 ? "top" : r > size * 0.65 ? "bot" : "mid";
+}
+function combatLaneHTML() {
+  if (!isTwoSidesNow()) return "";
+  const lane = ["top", "mid", "bot"].includes(S.strategy?.lane) ? S.strategy.lane : defaultLaneForCastle(CASTLE, N);
+  const opts = [
+    ["top", "Top lane", "North flank pass"],
+    ["mid", "Mid lane", "Centre & The Hill"],
+    ["bot", "Bottom lane", "South flank pass"],
+  ];
+  return `<div class="sec tight"><h3>Combat lane</h3>
+    <div class="olist grid3">${opts.map(([k, n, d]) => `<button class="opt${lane === k ? " on" : ""}" data-act="zlane" data-v="${k}" ${dis()}><b>${esc(n)}</b><span>${esc(d)}</span></button>`).join("")}</div>
+    <p class="muted">Your army marches and fights along this lane before pushing into enemy keeps. Allies in other lanes will not abandon their lane.</p></div>`;
+}
 function pickTab() {
   const hostile = S.lists.hostile, roles = Object.keys(PICK_ROLES).filter(k => !hostile.includes(k)), full = hostile.length >= pickMax();
   const dayNo = isLive() ? liveClock().dayNo : DAY, hillPts = dayNo === 7 ? HILL_PTS_FINALE : HILL_PTS;
   const chip = k => `<button class="chip" data-act="lmove" data-v="hostile" data-k="${k}" ${full ? "disabled" : dis()}><i class="rico">${roleIco(k)}</i>${esc(PICK_ROLES[k])}${k === "@hill" ? ` (+${hillPts} pts)` : ""}</button>`;
   // Start expanded when a choice is needed. Keep the player's choice through edits and live refreshes.
   if (sheet.targetsOpen == null) sheet.targetsOpen = !targetsReady();
-  return `<div class="sec tight"><h3>Today's targets <span class="cnt${hostile.length >= TARGETS_NEED() ? " ok" : ""}">${hostile.length}/${pickMax()}</span></h3>
+  return `${combatLaneHTML()}<div class="sec tight"><h3>Today's targets <span class="cnt${hostile.length >= TARGETS_NEED() ? " ok" : ""}">${hostile.length}/${pickMax()}</span></h3>
       <p class="muted">${S.strategy?.front === "hunt" ? "Hunt in order. When a hero falls, move on to the next." : `In order · then ${fallbackLabel()}.`}</p>
       ${zoneV1Now() && S.tgtOk === false && hostile.length ? `<div class="tkeep"><span>Kept from yesterday. Keep them, or change them below.</span><button class="btn small wax" data-act="tgtkeep" ${dis()}>Keep these targets</button></div>` : ""}
       ${targetSlotsHTML()}
@@ -381,7 +401,7 @@ function strategyTab() {
   const st = S.strategy, tm = TMODES.find(x => x[0] === st.mode) || TMODES[0], hostile = S.lists.hostile, idle = RIVALS.filter(r => !hostile.includes(r.id));
   const row = (id, i) => { const r = RIVALS.find(x => x.id === id); if (!r) return "";
     return `<li class="tgt cp" data-k="${id}"><span class="grip" aria-label="Drag to reorder">⠿</span><span class="ord">${i + 1}</span>${crestMark(r.id, r.color)}<span class="tn"><b>${esc(r.name)}</b></span><button class="btn small" data-act="lmove" data-v="neutral" data-k="${id}" aria-label="Stop attacking ${esc(r.name)}" ${dis()}>✕</button></li>`; };
-  return `<div class="sec tight"><h3>1 · Who to attack <small class="hnote">drives direction out of combat</small></h3><select class="wide" data-act="tmodeset" ${dis()}>${TMODES.map(([k, n]) => `<option value="${k}"${st.mode === k ? " selected" : ""}>${n}</option>`).join("")}</select>${st.mode === "list" ? "" : `<p class="muted">${esc(tm[2])}</p>`}
+  return `${combatLaneHTML()}<div class="sec tight"><h3>1 · Who to attack <small class="hnote">drives direction out of combat</small></h3><select class="wide" data-act="tmodeset" ${dis()}>${TMODES.map(([k, n]) => `<option value="${k}"${st.mode === k ? " selected" : ""}>${n}</option>`).join("")}</select>${st.mode === "list" ? "" : `<p class="muted">${esc(tm[2])}</p>`}
       ${st.mode === "list" ? `<ol class="tgts cpl" id="tgtlist">${hostile.map(row).join("") || `<li class="muted">Nobody. Your army will pick the nearest castle.</li>`}</ol>` : `<p class="muted">Order tonight: <b>${previewOrder().map(id => esc(RIVALS.find(r => r.id === id).name)).join(" → ") || "nobody"}</b></p>`}
       ${idle.length ? `<div class="chips"><span class="muted">${st.mode === "list" ? "Not attacking:" : "Left out:"}</span>${idle.map(r => `<button class="chip" data-act="lmove" data-v="hostile" data-k="${r.id}" ${dis()}>${crestMark(r.id, r.color)}${esc(r.name)} +</button>`).join("")}</div>` : ""}</div>
     ${strategyTabRest(st)}`;
@@ -420,7 +440,20 @@ function strategyTabRest(st) {
 const allyV2Now = () => (isLive() ? allyV2For(liveClock().planDay) : true); // alliances v2: groups that all agree, shared top places, lone wolves
 // everyone in the war this device knows of, by id
 function allyLords() { const live = isLive(), me = live ? LIVE.uid : "you"; return { me, all: [{ id: me, name: live ? MY_NAME : "You", color: MY_COLOR, banner: S && S.banner }, ...RIVALS] }; }
-const allyPairsNow = () => (isLive() ? activePairs(liveClock().planDay) : (S.pairs || []));
+function fixedTeamPairsNow() {
+  const mId = currentWarModeId(), mDef = typeof modeDef === "function" ? modeDef(mId) : null;
+  if (!mDef || !mDef.fixedTeams || typeof modeTeams !== "function") return null;
+  const uids = isLive() ? rosterFor(liveClock().week).map(p => p.uid) : ["you", ...RIVALS.map(r => r.id)];
+  const teams = modeTeams(uids, mId) || [];
+  const pairs = [];
+  teams.forEach(t => {
+    for (let i = 0; i < t.pids.length; i++) for (let j = i + 1; j < t.pids.length; j++) {
+      pairs.push([t.pids[i], t.pids[j]].sort().join("|"));
+    }
+  });
+  return pairs;
+}
+const allyPairsNow = () => fixedTeamPairsNow() || (isLive() ? activePairs(liveClock().planDay) : (S.pairs || []));
 // the lords in id's alliance (id included), from the pacts that stand right now
 function allyGroup(id, src = allyPairsNow()) { const seen = new Set([id]), q = [id]; while (q.length) { const x = q.shift(); src.forEach(k => { const [a, b] = k.split("|"); const o = a === x ? b : b === x ? a : null; if (o && !seen.has(o)) { seen.add(o); q.push(o); } }); } return [...seen]; }
 function knownAlliances() {
@@ -567,21 +600,21 @@ function currentWarModeId() {
 function fixedTeamsTab() {
   const mId = currentWarModeId(), mDef = typeof modeDef === "function" ? modeDef(mId) : null;
   if (!mDef || !mDef.fixedTeams || typeof modeTeams !== "function") return null;
+  const { teams: kaTeams, me, byId } = knownAlliances();
   const uids = isLive() ? rosterFor(liveClock().week).map(p => p.uid) : ["you", ...RIVALS.map(r => r.id)];
-  const meId = isLive() ? LIVE.uid : "you";
-  const teams = modeTeams(uids, mId) || [];
-  const who = id => {
-    if (id === meId) return { name: isLive() ? MY_NAME : "You", color: MY_COLOR, me: true };
-    const r = RIVALS.find(x => x.id === id);
-    return { name: r ? r.name : (isLive() ? nameOf(id) : id), color: r ? r.color : "#888", me: false };
-  };
-  return `<p class="twistnote"><b>${esc(mDef.name)}:</b> Teams are locked for the entire war — no invitations or betrayals.</p>` +
-    teams.map(t => {
-      const mine = t.pids.includes(meId);
-      const roleNote = t.role === "rich" ? " · 2× start gold, 1.8× daily income" : t.role === "poor" ? " · 0.65× start gold, 0.7× daily income" : "";
-      return `<div class="sec tight"><h3>${esc(t.name)}${mine ? ` <span class="chip ok">Your team</span>` : ""}<small class="muted">${esc(roleNote)}</small></h3>
-        ${t.pids.map(id => { const p = who(id); return `<div class="alrow fl"><span class="who">${crestMark(id, p.color)}<b>${esc(p.name)}</b>${p.me ? ` <span class="chip ok">You</span>` : ""}</span></div>`; }).join("")}</div>`;
-    }).join("");
+  const defs = modeTeams(uids, mId) || [];
+  const cards = defs.map((td, idx) => {
+    const ka = kaTeams.find(g => g.ids.some(id => td.pids.includes(id)));
+    const lords = td.pids.map(id => byId[id] || { id, name: isLive() ? nameOf(id) : id, color: "#888" });
+    const col = ka ? ka.col : TEAM_COLS[idx % TEAM_COLS.length];
+    const animal = ka ? ka.animal : crestAnimals([{ ids: td.pids }])[0].animal;
+    const mine = td.pids.includes(me);
+    const roleNote = td.role === "rich" ? " · 2× start gold, 1.8× income" : td.role === "poor" ? " · 0.65× start gold, 0.7× income" : "";
+    const sub = `${mine ? "Your team · " : ""}${lords.length} lord${lords.length === 1 ? "" : "s"}${roleNote}`;
+    return allianceCardHTML(td.name, sub, lords, animal, me, "", "", col);
+  });
+  return `<p class="twistnote"><b>${esc(mDef.name)}:</b> Teams fight as locked alliances all week with shared crests, banners, and team points.</p>
+    <div class="agrid">${cards.join("")}</div>`;
 }
 function alliancesDiplomacyTab() {
   const fixedHTML = fixedTeamsTab();

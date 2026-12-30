@@ -159,10 +159,39 @@ function pointsGuideHTML() {
     <li><b>Betrayal:</b> +1 pt + 1 per prior day allied per knocked-out ally (max ${TREACHERY_CAP}).</li>
   </ul></details>`;
 }
+function fixedTeamGroupsFor(ids, modeId) {
+  const mId = modeId || (typeof currentWarModeId === "function" ? currentWarModeId() : "classic");
+  const mDef = typeof modeDef === "function" ? modeDef(mId) : null;
+  if (!mDef || !mDef.fixedTeams || typeof modeTeams !== "function") return null;
+  const defs = modeTeams(ids, mId);
+  if (!defs || !defs.length) return null;
+  const groups = defs.map((t, i) => ({ ...t, ids: t.pids.slice(), col: TEAM_COLS[i % TEAM_COLS.length] }));
+  if (typeof crestAnimals === "function") crestAnimals(groups);
+  return groups;
+}
 function boardSheet() {
   const rows = rankedRows(boardRows(DAY)), n = rows.length, low = Math.max(1, Math.round(n * .3));
   const anyPts = rows.some(r => r.pts > 0), bty = bountyMap();
   const me = rows.findIndex(r => r.me), catchUp = anyPts && isLive() && me > -1 ? catchUpGold(n, n - 1 - me) : 0, bron = weekBronson(rows);
+  const rawIds = boardRows(DAY).map(r => r.id);
+  const tGroups = fixedTeamGroupsFor(rawIds);
+  if (tGroups) {
+    const byId = Object.fromEntries(rows.map(r => [r.id, r]));
+    const ord = k => k + (k === 1 ? "st" : k === 2 ? "nd" : k === 3 ? "rd" : "th");
+    const teamCards = tGroups.map(g => {
+      const mems = g.pids.map(id => byId[id]).filter(Boolean).sort((a, b) => b.pts - a.pts);
+      const pts = mems.reduce((s, r) => s + (r.pts || 0), 0);
+      const last = mems.some(r => r.last != null) ? mems.reduce((s, r) => s + (r.last || 0), 0) : null;
+      const mine = mems.some(r => r.me);
+      return { ...g, mems, pts, last, mine };
+    }).sort((a, b) => b.pts - a.pts);
+    return head(null, "Team Leaderboard", `${isLive() ? "Week standings" : "Practice standings"} · day ${DAY} of 7`) + `<div class="body bdbody">
+      ${teamCards.map((t, ti) => `<div class="tgrp${t.mine ? " mine" : ""}">
+        <div class="tgrp-hd"><span class="ord">${ord(ti + 1)}</span>${crestSVG([t.col], t.animal, 28, null, true)}<div class="tgrp-nm"><b>${esc(t.name)}</b><small>${t.mems.length} lords${t.mine ? " · Your team" : ""}</small></div><span class="pts">${t.pts}<small>pts${t.last != null ? ` (+${t.last})` : ""}</small></span></div>
+        <div class="tgrp-mems">${t.mems.map(r => `<div class="bd2${r.me ? " me" : ""}"><span class="ord">·</span><img class="bmini" alt="" src="${bannerURL(r.banner, r.color, 48, 64)}"><span class="bdn"><b>${esc(r.name)}</b>${r.cls ? `<small>${CLASSES[r.cls].name}</small>` : ""}</span><span class="lv">Lv ${r.lvl}</span><span class="pts">${r.pts}${r.last != null ? `<small>+${r.last}</small>` : ""}</span></div>`).join("")}</div>
+      </div>`).join("")}
+      ${pointsGuideHTML()}</div>`;
+  }
   return head(null, "Leaderboard", `${isLive() ? "Week standings" : "Practice standings"} · day ${DAY} of 7`) + `<div class="body bdbody">
     <div class="bdhead"><span></span><span></span><span>Lord</span><span>Lv</span><span>Pts</span></div>
     ${rows.map((r, i) => `<div class="bd2${r.me ? " me" : ""}"><span class="ord">${i + 1}</span><img class="bmini" alt="" src="${bannerURL(r.banner, r.color, 48, 64)}"><span class="bdn"><b>${esc(r.name)}${lordTagsHTML(r.id, { bronson: bron })}</b>${r.cls ? `<small>${CLASSES[r.cls].name}</small>` : ""}${bty[r.id] ? `<i class="tag bty" title="Keep bounty (1/3rd for their hero)">♛ ${bty[r.id]}g</i>` : ""}${anyPts && i >= n - low && n > 3 ? `<i class="tag cat" title="Earns catch-up gold">◈</i>` : ""}</span><span class="lv">${r.lvl}</span><span class="pts">${r.pts}${r.last != null ? `<small>+${r.last}</small>` : ""}</span></div>`).join("")}
@@ -217,6 +246,17 @@ function dayChips(id, d) {
 function weekHTML(d, me, nm) {
   if (!isLive() || !d.week) return "";
   const ids = rosterFor(d.week).map(p => p.uid), pts = standings(d.week), col = id => teamColour(id);
+  const tGroups = fixedTeamGroupsFor(ids, d.modeId);
+  if (tGroups) {
+    const teamRows = tGroups.map(g => {
+      const total = g.pids.reduce((s, id) => s + (pts[id] || 0), 0);
+      return { ...g, total, mine: g.pids.includes(me) };
+    }).sort((a, b) => b.total - a.total);
+    return `<div class="sec"><h3>Team standings</h3>${teamRows.map((t, i) => `<div class="tgrp${t.mine ? " mine" : ""}">
+      <div class="tgrp-hd"><span class="ord">${i + 1}</span>${crestSVG([t.col], t.animal, 24, null, true)}<div class="tgrp-nm"><b>${esc(t.name)}</b></div><span class="pts">${t.total}<small>pts</small></span></div>
+      <div class="tgrp-mems">${t.pids.slice().sort((a, b) => (pts[b] || 0) - (pts[a] || 0)).map(id => `<div class="wrow${id === me ? " me" : ""}"><span class="rk">·</span>${crestMark(id, col(id))}<span class="rn"><b>${esc(nm(id))}</b></span><span class="pts">${pts[id] || 0}<small>pts</small></span></div>`).join("")}</div>
+    </div>`).join("")}</div>`;
+  }
   const sorted = ids.sort((a, b) => (pts[b] || 0) - (pts[a] || 0));
   const bron = sorted.length >= 2 && sorted.some(id => (pts[id] || 0) > 0) ? sorted[sorted.length - 1] : null;
   return `<div class="sec"><h3>Week standings</h3>${sorted.map((id, i) => `<div class="wrow${id === me ? " me" : ""}"><span class="rk">${i + 1}</span>${crestMark(id, col(id))}<span class="rn"><b>${esc(nm(id))}${lordTagsHTML(id, { bronson: bron })}</b></span><span class="pts">${pts[id] || 0}<small>pts</small></span></div>`).join("")}</div>`;
@@ -320,6 +360,27 @@ function boardHTML(d, sorted, me, nm) {
     return `<div class="rcard${open[r.pid] && kit.length ? " open" : ""}${r.pid === me ? " me" : ""}"><${tag}${d.plans ? ` data-act="rinsp" data-v="${r.pid}"` : ""} class="rrow hs${r.pid === me ? " me" : ""}${d.plans ? " tap" : ""}"><span class="rk">${medal}</span>${r.cls ? `<img class="rhero" alt="" src="${spriteURL("c-" + r.cls, col(r.pid))}">` : "<span></span>"}${crestMark(r.pid, col(r.pid), "bcrest", pl && pl.banner)}<span class="rn"><b>${esc(nm(r.pid))}${lordTagsHTML(r.pid)}</b></span><span class="pts">${r.points}<small>pts</small></span><span class="rc">${chips.map(c => `<em${c.includes('class="coin"') ? ' class="goldchip"' : ""}>${c}</em>`).join("")}</span>${ptsBreakHTML(r)}${goldBreakHTML(d.goldBreak && d.goldBreak[r.pid], d.gold && d.gold[r.pid])}</${tag}>
       ${kit.length ? `<button class="kitbtn${open[r.pid] ? " on" : ""}" data-act="rkit" data-v="${r.pid}" aria-expanded="${!!open[r.pid]}">${open[r.pid] ? "▴" : "▾"} Build</button>` : ""}
       ${open[r.pid] && kit.length ? `<div class="kitwrap">${reportUltimate(d, r.pid)}<small class="muted">${ns} skill${ns === 1 ? "" : "s"} · ${ni} item${ni === 1 ? "" : "s"}</small>${heroKitTiles(pl, r.pid)}</div>` : ""}</div>`; };
+  const tGroups = fixedTeamGroupsFor(isLive() && d.week ? rosterFor(d.week).map(p => p.uid) : sorted.map(r => r.pid), d.modeId);
+  if (tGroups) {
+    const byPid = Object.fromEntries(sorted.map(r => [r.pid, r]));
+    const teams = tGroups.map(g => {
+      const mems = g.pids.map(id => byPid[id]).filter(Boolean).sort((a, b) => (b.points || 0) - (a.points || 0) || a.place - b.place);
+      const totPts = mems.reduce((s, r) => s + (r.points || 0), 0);
+      const totKills = mems.reduce((s, r) => s + (r.kills || 0), 0);
+      const totUkills = mems.reduce((s, r) => s + (r.ukills || 0), 0);
+      const totCastles = mems.reduce((s, r) => s + (r.castles || 0), 0);
+      const totDmg = mems.reduce((s, r) => s + (r.dmg || 0), 0);
+      const totCx = mems.reduce((s, r) => s + ((r.contract || (r.pts && r.pts.contract)) ? 1 : 0), 0);
+      const totHill = mems.reduce((s, r) => s + (r.hill || 0), 0);
+      return { ...g, mems, totPts, totKills, totUkills, totCastles, totDmg, totCx, totHill, mine: g.pids.includes(me) };
+    }).filter(t => t.mems.length).sort((a, b) => b.totPts - a.totPts || b.totCastles - a.totCastles);
+    return `<div class="sec tight">${d.plans ? `<div class="rtools"><button class="btn small" data-act="rkit" data-v="*">${all ? "Hide all builds" : "Show all builds"}</button></div>` : ""}
+      ${teams.map((t, ti) => `<div class="tgrp${t.mine ? " mine" : ""}">
+        <div class="tgrp-hd"><span class="ord">${ord(ti + 1)}</span>${crestSVG([t.col], t.animal, 28, null, true)}<div class="tgrp-nm"><b>${esc(t.name)}</b><div class="tgrp-stats"><span>⚔ ${t.totKills}</span><span>☠ ${t.totUkills}</span><span>♜ ${t.totCastles}</span>${t.totCx ? `<span>📜 ${t.totCx}</span>` : ""}${t.totHill ? `<span>⛰ Hill</span>` : ""}${has ? `<span>💥 ${num(t.totDmg)}</span>` : ""}</div></div><span class="pts">${t.totPts}<small>pts</small></span></div>
+        <div class="tgrp-mems">${t.mems.map(card).join("")}</div>
+      </div>`).join("")}
+      <p class="muted legend">⚔ ${has ? "Hero K/D/A" : "Hero kills"} · ☠ Unit kills · ♜ Castles · 📜 Contracts${has ? " · 💥 Damage" : ""}</p></div>`;
+  }
   return `<div class="sec tight">${d.plans ? `<div class="rtools"><button class="btn small" data-act="rkit" data-v="*">${all ? "Hide all builds" : "Show all builds"}</button></div>` : ""}${sorted.map(card).join("")}
     <p class="muted legend">⚔ ${has ? "Hero K/D/A" : "Hero kills"} · ☠ Unit kills · ♜ Castles${has ? " · 💥 Damage" : ""}</p></div>`;
 }
@@ -531,13 +592,15 @@ const PATCHES = [
   { v: "v1.55 · Custom Maps & War Modes", date: "2026-12-30", size: "large",
     sections: [["Battlefield Maps", [
       "Added host Map Selection in War Setup (locked when registration closes) and a Mode & Map picker in Practice.",
-      "Added five new maps scaling from 2 to 12 players: Timberwall (dense forest walls between neighbours), Three Trails (dense cluttered honeycomb forest with three grass pathways per base, 3-way glade forks, and no Hill), Linear Ladder (vertical canyon ladder with no Hill), Two Sides (allied flank roads in an H-shape with rounded woodland borders), and Figure-8 (Golden Hour Alpine Peak mountain plateau and lower pine valley joined by stone stairs, with strict cliff/stair bounds and two independently claimable Hills).",
+      "Added five new maps scaling from 2 to 12 players: Timberwall (dense forest walls between neighbours), Three Trails (dense cluttered honeycomb forest with three grass pathways per base, 3-way glade forks, and no Hill), Linear Ladder (vertical canyon ladder with no Hill), Two Sides (locked to Two Sides mode: evenly aligned West and East castles with rectangular deployment zones and thick horizontal forest dividers forming Top, Mid, and Bottom lanes), and Figure-8 (Golden Hour Alpine Peak mountain plateau and lower pine valley joined by stone stairs, with strict cliff/stair bounds and two independently claimable Hills).",
     ]], ["Ranked Climb Mode", [
       "Added Ranked Climb mode with its own map pool (Linear Ladder, Figure-8, Classic Ring, Timberwall, and Three Trails).",
       "Castles reorder daily by standings rank with automatic army, wall, and trap remapping.",
       "Added escalating Climb bonus points (+2 for the 1st higher-ranked castle razed, +4 for the 2nd, +6 for the 3rd in the same battle), active exclusively in Ranked Climb.",
     ]], ["Team & Asymmetric Modes", [
-      "Added locked-alliance modes (no betrayal, teams stay intact on Day 7, with a Team Roster view in the Council): Teams of 2, Teams of 3, Two Sides (West vs East), and Rich vs Poor (~1/3 Rich lords with 2× starting gold and 1.8× daily income vs ~2/3 Poor lords with 0.65× starting gold and 0.7× daily income).",
+      "Added locked-alliance modes (no betrayal, teams stay intact on Day 7): Teams of 2, Teams of 3, Two Sides (locked West vs East 3-lane mode with a standalone Combat Lane choice at the top of Strategy and lane-locked marching/fighting), and Rich vs Poor (~1/3 Rich lords with 2× starting gold and 1.8× daily income vs ~2/3 Poor lords with 0.65× starting gold and 0.7× daily income).",
+      "Fixed teams now fight as full alliances with shared alliance crests and banners, shared team Hill progress on the central flag, and team-grouped Leaderboards and Battle Scoreboards showing team totals and individual contributions.",
+      "Improved the central Hill flag to fly the leading player's banner (or alliance banner in team modes) by default whenever unclaimed, excluded Castle Guards from Sudden Death, compacted ability scaling tooltips to slash notation (e.g. 8/12/16), fixed the War Begins roster layout, tightened the Contracts menu for mobile, and centred the camera on your base at the start of each planning day.",
     ]]] },
   { v: "v1.54 · Paladin & Necromancer Heroes", date: "2026-12-29", size: "large",
     sections: [["Paladin", [

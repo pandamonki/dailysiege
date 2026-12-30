@@ -597,7 +597,8 @@ function leaveBattle() {
   sheet = reportBack ? { type: "report", id: reportBack } : null;
   if (map) { restoreMap(map); liveChanged(); }
   else render();
-  home();
+  if (typeof resize === "function") resize(true);
+  if (typeof home === "function") home();
 }
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 function lowerBound(arr, t) { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m].t < t) lo = m + 1; else hi = m; } return lo; }

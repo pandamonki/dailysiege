@@ -39,10 +39,14 @@ function wallFree(r, c, dir, ref) {
   return wallTiles(r, c, dir).every(([a, b]) => { const k = `${a},${b}`; if (!zoneSet.has(k) || groundTrapAt(k)) return false; if (S.place[k] && S.place[k] !== ref) return false; return !wallRefAt(a, b, ref); });
 }
 let planningSilks = new Map();
-function queueCentreFlag(items, t, color, banner) {
+function queueCentreFlag(items, t, color, banner, silk) {
   for (const h of currentMapHills()) {
     const hx = h.x * ts, hy = h.y * ts;
-    items.push([h.y + .1, c => drawFlag(c, hx, hy + ts * .1, ts * .62, ts * 1.0, color || "#c9962f", t, banner && banner.em, banner || null)]);
+    if (silk && typeof drawAllianceSilk === "function") {
+      items.push([h.y + .1, c => drawAllianceSilk(c, hx, hy + ts * .12, silk, true)]);
+    } else {
+      items.push([h.y + .1, c => drawFlag(c, hx, hy + ts * .1, ts * .72, ts * 1.12, color || "#c9962f", t, banner && banner.em, banner || null)]);
+    }
   }
 }
 function draw(t) {

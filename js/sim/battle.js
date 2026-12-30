@@ -328,10 +328,39 @@ function runBattle(plans, seed, opts = {}) {
   const setJob = (e, z) => { e.job = z === "guard" ? "guard" : "front"; if (e.job === "guard") e.order = "guard"; };
   // the army plan this fighter goes by: the Front's plan
   const planOf = e => P[e.pid].armyPlan;
+  const TWO_SIDES_LANES = MAP_ID === "twosides" && !!(TG && TG.lanes);
+  const laneOfY = y => !TWO_SIDES_LANES ? "mid" : y < TG.lanes.divTopY ? "top" : y > TG.lanes.divBotY ? "bot" : "mid";
+  const laneYOf = ln => !TWO_SIDES_LANES ? NN / 2 : ln === "top" ? TG.lanes.topY : ln === "bot" ? TG.lanes.botY : TG.lanes.midY;
+  const defaultLaneFor = c => (!c ? "mid" : c[0] < NN * 0.35 ? "top" : c[0] > NN * 0.65 ? "bot" : "mid");
+  if (TWO_SIDES_LANES) plans.forEach(pl => { P[pl.pid].lane = ["top", "mid", "bot"].includes(pl.lane) ? pl.lane : defaultLaneFor(pl.castle); });
+  const inLaneFilter = (e, o) => {
+    if (!TWO_SIDES_LANES || sdOn() || !e || !o || o.pid === "neutral" || e.order === "guard" || UNITS[e.key]?.tower) return true;
+    const p = P[e.pid];
+    if (!p || !p.lane || !p.castle) return true;
+    const isWest = p.castle.x < NN / 2;
+    const ownFlankX = isWest ? 7.5 : NN - 7.5;
+    const enemyFlankX = isWest ? NN - 7.5 : 7.5;
+    if (isWest ? e.x >= enemyFlankX : e.x <= enemyFlankX) return true;
+    if (isWest ? o.x <= ownFlankX : o.x >= ownFlankX) return true;
+    return laneOfY(o.y) === p.lane;
+  };
   // Holistic smart pathing: goTo routes via the unified A* pathfinder in moveToward,
   // preferring open roads / the middle / allied flanks over marching through third-party hostile bases.
   const goTo = (e, x, y, stop, o) => {
     const p = P[e.pid];
+    if (TWO_SIDES_LANES && !sdOn() && p && p.lane && p.castle && e.order !== "guard" && e.job !== "guard") {
+      const ly = laneYOf(p.lane), isWest = p.castle.x < NN / 2;
+      const entryX = isWest ? 8.2 : NN - 8.2, exitX = isWest ? NN - 8.2 : 8.2;
+      const sameLaneCombat = o && o.kind !== "castle" && laneOfY(o.y) === p.lane && d(e, o) <= 6.5;
+      if (!sameLaneCombat && (isWest ? e.x < exitX - 0.5 : e.x > exitX + 0.5)) {
+        if (Math.abs(e.y - ly) > 1.4 && (isWest ? e.x < entryX + 0.8 : e.x > entryX - 0.8)) {
+          moveToward(e, entryX, ly, 0.35, null, false);
+          return;
+        }
+        moveToward(e, exitX, ly, 0.35, null, false);
+        return;
+      }
+    }
     const avoidThirdParty = !!(ZV && p && p.zv && e.job === "front" && !sdOn() && o && o.pid && o.pid !== e.pid && !p.beside.has(o.pid));
     moveToward(e, x, y, stop, o, avoidThirdParty);
   };
@@ -339,6 +368,7 @@ function runBattle(plans, seed, opts = {}) {
   const holdsHill = e => {
     const p = P[e.pid];
     if (!HAS_HILL || (MULTI_HILL ? hillStates.every(h => h.claimed) : hillClaimed) || sdOn() || e.order === "guard" || isHillEngine(e)) return false;
+    if (TWO_SIDES_LANES && p.lane && p.lane !== "mid") return false;
     if (p.zv && e.job !== "front") return false;
     if (p.zv && p.front === "hill" && t < HOLD_END) return true;
     if (!p.zv && p.heading === "centre" && t < HOLD_END) return true;
@@ -347,6 +377,22 @@ function runBattle(plans, seed, opts = {}) {
   plans.forEach(pl => pl.pacts.forEach(o => { if (P[o]) { P[pl.pid].pacts.add(o); P[o].pacts.add(pl.pid); } }));
   (plans.feuds || []).forEach(k => { const [a, b] = k.split("|"); if (P[a] && P[b]) { P[a].feud.add(b); P[b].feud.add(a); P[a].hostileTo.add(b); P[b].hostileTo.add(a); P[a].pacts.delete(b); P[b].pacts.delete(a); } }); // betrayers and their victims stay rivals for the rest of the war
   const pact0 = []; order.forEach(a => order.forEach(b => { if (a < b && P[a].pacts.has(b)) pact0.push(a + "|" + b); })); // the pacts the day starts with, after bad blood has dissolved any between feuding lords
+  // Fixed-team alliance groups: canonical representative pid and member list for team-shared hill progress & scoring.
+  const FIXED_TEAMS = !!opts.fixedTeams;
+  const teamRep = {}, teamMembers = {};
+  if (FIXED_TEAMS) {
+    const seen = new Set();
+    order.forEach(pid => {
+      if (seen.has(pid)) return;
+      const g = [pid], q = [pid]; seen.add(pid);
+      while (q.length) {
+        const cur = q.shift();
+        order.forEach(o => { if (!seen.has(o) && P[cur].pacts.has(o)) { seen.add(o); g.push(o); q.push(o); } });
+      }
+      g.forEach(m => { teamRep[m] = g[0]; teamMembers[m] = g; });
+    });
+  }
+  const hillKeyOf = pid => (FIXED_TEAMS && teamRep[pid] ? teamRep[pid] : pid);
   const AV2 = plans.some(p => p.allyV2);
   let loneId = null, loneN = 0; // the lone wolf right now, and how many allied lords stand against it
   const loneBonus = n => Math.min(LONE_WOLF_CAP, LONE_WOLF_STEP * n);
@@ -492,7 +538,7 @@ function runBattle(plans, seed, opts = {}) {
   const inCombat = x => live(x.tgt) && x.tgt.kind !== "castle" && x.tgt.kind !== "totem" && hostile(x.pid, x.tgt.pid) && d(x, x.tgt) <= x.range + .7;
   const hasAggro = x => x.aggro && x.aggro.until > t && live(x.aggro.src);
   // WC3-style aggression: answer an attack unless already fighting someone, fleeing, or in stealth betrayal approach
-  const provoke = (x, src, span = 4, help = 0) => { if (x.dead || x.retreating || inCombat(x) || hasAggro(x) || !hostile(x.pid, src.pid)) return; if (inBetrayApproach(x) && !(x.peelOff && x.peelOff.until > t)) return; x.aggro = { src, until: t + span, ...(help ? { help: 1 } : {}) }; x.rt = 0; };
+  const provoke = (x, src, span = 4, help = 0) => { if (x.dead || x.retreating || inCombat(x) || hasAggro(x) || !hostile(x.pid, src.pid)) return; if (TWO_SIDES_LANES && help && !inLaneFilter(x, src)) return; if (inBetrayApproach(x) && !(x.peelOff && x.peelOff.until > t)) return; x.aggro = { src, until: t + span, ...(help ? { help: 1 } : {}) }; x.rt = 0; };
   function autoPick(h) {
     const L = h.heroLvl, r = h.ranks, can = k => canRankAt(k, r[k], L);
     if (can("ult")) return "ult";
@@ -606,8 +652,9 @@ function runBattle(plans, seed, opts = {}) {
     const power = q => near.filter(e => e.pid === q).reduce((s, e) => s + (e.kind === "champ" ? 2 : 1), 0);
     const holder = ctrHolder && pids.includes(ctrHolder)
       ? ctrHolder
-      : pids.slice().sort((a, b) => (power(b) - power(a)) || ((hillProg[b] || 0) - (hillProg[a] || 0)) || (fairTie(seed, a, 31) - fairTie(seed, b, 31)))[0];
-    ctrHolder = holder;
+      : pids.slice().sort((a, b) => (power(b) - power(a)) || ((hillProg[hillKeyOf(b)] || 0) - (hillProg[hillKeyOf(a)] || 0)) || (fairTie(seed, a, 31) - fairTie(seed, b, 31)))[0];
+    const hKey = hillKeyOf(holder);
+    ctrHolder = hKey;
     const hm = TW === "hill" ? TWIST_HILL : 1;
     pids.forEach(pid => {
       const hg = 1 * hm; P[pid].gold += hg; if (P[pid].gbrk) P[pid].gbrk.hill += hg;
@@ -615,14 +662,16 @@ function runBattle(plans, seed, opts = {}) {
       const h = champOf(pid); if (h && live(h) && inCentre(h.x, h.y)) giveXp(h, (top3(pid) ? 1.25 : 1.5) * hm);
     });
     st(holder).hold = (st(holder).hold || 0) + 1;
-    hillProg[holder] = Math.min(HILL_CAPTURE_SECS, (hillProg[holder] || 0) + 1);
-    if (hillProg[holder] >= HILL_CAPTURE_SECS) {
-      hillClaimed = holder;
+    const nextProg = Math.min(HILL_CAPTURE_SECS, (hillProg[hKey] || 0) + 1);
+    if (FIXED_TEAMS && teamMembers[hKey]) teamMembers[hKey].forEach(m => { hillProg[m] = nextProg; });
+    else hillProg[hKey] = nextProg;
+    if (nextProg >= HILL_CAPTURE_SECS) {
+      hillClaimed = hKey;
       const pts = opts.dayNo === 7 ? HILL_PTS_FINALE : HILL_PTS;
-      ev({ ty: "hillclaim", pid: holder, x: ctrX, y: ctrY });
-      aoe(ctrX, ctrY, CTR_R + .6, P[holder].color || "#ffd700", 1.2);
-      log(`${nm(holder)} claims the Hill! (+${pts} pts)`, "big");
-      H({ kind: "hill", pid: holder, x: ctrX, y: ctrY, score: 85 });
+      ev({ ty: "hillclaim", pid: hKey, x: ctrX, y: ctrY });
+      aoe(ctrX, ctrY, CTR_R + .6, P[hKey].color || "#ffd700", 1.2);
+      log(`${FIXED_TEAMS ? `${nm(hKey)}'s team` : nm(hKey)} locks the Hill! (+${pts} pts)`, "big");
+      H({ kind: "hill", pid: hKey, x: ctrX, y: ctrY, score: 85 });
     }
   }
   function itemTick(e) {
@@ -1167,6 +1216,7 @@ function runBattle(plans, seed, opts = {}) {
   function canEngage(e, o, preview = false) {
     const p = P[e.pid];
     if (!p.ordV2 || e.order === "guard" || UNITS[e.key]?.tower || sdOn() || o.pid === "neutral") return true;
+    if (TWO_SIDES_LANES && !inLaneFilter(e, o)) return false;
     if (p.fallbackUntil > t && live(p.castle) && d(o, p.castle) <= 6) return true;
     const nearHill = o2 => hyp(o2.x - ctrX, o2.y - ctrY) <= CTR_R + 2.2;
     if ((inCentre(o.x, o.y) || (holdsHill(e) && nearHill(o))) && (inCentre(e.x, e.y) || holdsHill(e))) return true;
@@ -1280,7 +1330,7 @@ function runBattle(plans, seed, opts = {}) {
     const hasFoe = V4 && live(e.tgt) && (e.tgt.kind !== "castle" || castleFocus) && hostile(e.pid, e.tgt.pid) && vis(e.tgt, e) && d(e.tgt, e) <= e.range + 1.2;
     // Direct hits and nearby calls for help bypass the march filter.
     const aggroR = V4 ? AGGRO_R : 6;
-    if (e.aggro && e.aggro.until > t && live(e.aggro.src) && hostile(e.pid, e.aggro.src.pid) && vis(e.aggro.src, e) && d(e.aggro.src, e) <= aggroR && !hasFoe && (!guard || d(e.aggro.src, p.castle) <= GUARD_LEASH)) return e.aggro.src;
+    if (e.aggro && e.aggro.until > t && live(e.aggro.src) && hostile(e.pid, e.aggro.src.pid) && vis(e.aggro.src, e) && d(e.aggro.src, e) <= aggroR && !hasFoe && (!guard || d(e.aggro.src, p.castle) <= GUARD_LEASH) && inLaneFilter(e, e.aggro.src)) return e.aggro.src;
     if (hasFoe && e.aggro && e.aggro.until > t) return e.tgt;
     // pursuit: stay on a target that is fleeing or badly hurt, unless it has escaped far away (Front armies skip runners outside their plan/target)
     const chaseOk = o => !p.ordV2 || guard || (fpl !== "siege" && (fpl !== "hunt" || o.kind === "champ") && (!goal || o.pid === goal || (fpl === "hunt" && o.kind === "champ")));
@@ -2032,7 +2082,8 @@ function runBattle(plans, seed, opts = {}) {
     const mobile = e => !e.dead && (e.kind === "champ" || e.kind === "unit" || e.kind === "summon") && P[e.pid].alive;
     const returning = ents.filter(e => e.dead && e.kind === "champ" && e.respawnAt && P[e.pid].alive); // heroes still waiting to respawn
     const isTower = e => !!(UNITS[e.key] && UNITS[e.key].tower); // v2: towers stay home and are out of the fight, like the castles
-    let fighters = ents.filter(e => mobile(e) && !e.cart && !e.ram && !e.cat && !(SD2 && isTower(e)));
+    const isCastleGuard = e => e.key === "guard" || !!e.free; // castle guards stay at the gate and are excluded from sudden death
+    let fighters = ents.filter(e => mobile(e) && !e.cart && !e.ram && !e.cat && !isCastleGuard(e) && !(SD2 && isTower(e)));
     const pids = order.filter(q => fighters.some(e => e.pid === q) || returning.some(e => e.pid === q));
     if (FIN2 && pids.length > 1 && pids.every(a => pids.every(b => allied(a, b)))) breakLastAlliance(pids);
     if (pids.every(a => pids.every(b => allied(a, b)))) { sd = { skip: true }; return; } // one side only: the day ends as before
@@ -2042,16 +2093,16 @@ function runBattle(plans, seed, opts = {}) {
     returning.forEach(e => { // a hero mid-respawn joins Sudden Death immediately using the same remaining-respawns health rule
       e.dead = false; e.respawnAt = null; e.hp = Math.max(1, e.maxhp * sdHeroFloor(e)); e.fx = {}; e.dots = []; e.tgt = null;
       if (e.respawnEv) e.respawnEv.t1 = t; if (HV3) kit.onRespawn(e); });
-    fighters = ents.filter(e => mobile(e) && !e.cart && !e.ram && !e.cat && !(SD2 && isTower(e)));
+    fighters = ents.filter(e => mobile(e) && !e.cart && !e.ram && !e.cat && !isCastleGuard(e) && !(SD2 && isTower(e)));
     fighters.forEach(e => {
       if (e.kind === "champ") {
         const floor = sdHeroFloor(e);
         if (e.hp < e.maxhp * floor) e.hp = e.maxhp * floor;
       } else if (SD2 && e.hp < e.maxhp * .5) e.hp = e.maxhp * .5;
     });
-    // Disqualify siege engines, totems, towers, and any surviving orphan heroes/units whose castle has been destroyed
+    // Disqualify siege engines, castle guards, totems, towers, and any surviving orphan heroes/units whose castle has been destroyed
     order.forEach(q => { if (!P[q].alive) P[q].orphan = false; });
-    ents.forEach(e => { if (e.dead) { e.respawnAt = null; return; } if (e.pid === "neutral" || !P[e.pid] || !P[e.pid].alive || e.orphan || e.cart || e.ram || e.cat || e.kind === "totem" || (SD2 && isTower(e))) { e.dead = true; e.hp = 0; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: 0, ex: 1 }); } });
+    ents.forEach(e => { if (e.dead) { e.respawnAt = null; return; } if (e.pid === "neutral" || !P[e.pid] || !P[e.pid].alive || e.orphan || e.cart || e.ram || e.cat || isCastleGuard(e) || e.kind === "totem" || (SD2 && isTower(e))) { e.dead = true; e.hp = 0; ev({ ty: "die", id: e.id, x: e.x, y: e.y, fx: 0, ex: 1 }); } });
     const cx = NN / 2, cy = NN / 2, AR = sdArenaR(pids.length, SD2), R = SD2 ? AR - 1 : 3 + pids.length * .4; sd.r = AR; nav.bump(); // v2: lines start just inside the smaller ring and stack inward
     // seating: the board's 1st and 2nd face each other, 3rd and 4th face each other, and the weakest lords sit beside the top two so they don't just trade blows and leave the day to the bottom half
     const rk = q => RANKS[q] != null ? RANKS[q] : ((plans.find(p => p.pid === q) || {}).rank || idx[q] + 1), n = pids.length, byRank = pids.slice().sort((a, b) => rk(a) - rk(b) || idx[a] - idx[b]), seat = Array(n).fill(null), h = Math.floor(n / 2);
@@ -2287,16 +2338,17 @@ function runBattle(plans, seed, opts = {}) {
   }); // +2 pts + 1 per prior day allied per knocked-out betrayed ally (capped at TREACHERY_CAP per battle) + 25% of each victim's spoils
   const W8 = PV ? (DAY_WEIGHT_PICK[opts.dayNo] || 1) : dayWeight(BV, opts.dayNo);
   const hillWinner = !HAS_HILL ? null : MULTI_HILL ? null : (hillClaimed || (() => {
-    const hs = order.map(q => hillProg[q] || 0), mx = Math.max(0, ...hs);
-    if (mx < HILL_MIN) return null;
-    return order.filter((q, i) => hs[i] === mx).sort((a, b) => (P[a].place - P[b].place) || (fairTie(seed, a, 37) - fairTie(seed, b, 37)))[0];
+    const keys = FIXED_TEAMS ? [...new Set(order.map(hillKeyOf))] : order;
+    const hs = keys.map(q => hillProg[q] || 0), mx = Math.max(0, ...hs);
+    if (mx <= 0) return null;
+    return keys.filter((q, i) => hs[i] === mx).sort((a, b) => (P[a].place - P[b].place) || (fairTie(seed, a, 37) - fairTie(seed, b, 37)))[0];
   })());
   const hillWinsByPid = {};
   if (MULTI_HILL) {
     for (const h of hillStates) {
       const w = h.claimed || (() => {
         const hs = order.map(q => h.prog[q] || 0), mx = Math.max(0, ...hs);
-        if (mx < HILL_MIN) return null;
+        if (mx <= 0) return null;
         return order.filter((q, i) => hs[i] === mx).sort((a, b) => (P[a].place - P[b].place) || (fairTie(seed, a, 37 + h.idx) - fairTie(seed, b, 37 + h.idx)))[0];
       })();
       if (w) hillWinsByPid[w] = (hillWinsByPid[w] || 0) + 1;
@@ -2367,7 +2419,7 @@ function runBattle(plans, seed, opts = {}) {
   }
   order.forEach(pid => { const c = P[pid].castle; st(pid).castleEnd = c && c.maxhp ? Math.max(0, c.hp) / c.maxhp : 0; });
   const goldBreak = Object.fromEntries(order.map(pid => [pid, Object.fromEntries(Object.entries(P[pid].gbrk || {}).filter(([, v]) => v))]));
-  return { stats: ST, twist: TW, goldBreak, ...(bountiesClaimed.length ? { bountiesClaimed } : {}), ...(santaKill ? { santaKill } : {}), ...(lastAlly ? { lastAlly } : {}), ...(LV2 ? { lvlV2: true } : {}), ...(sdOn() ? { sudden: { t0: sd.t0, go: sd.go, ...(SD2 ? { r: sd.r } : {}) } } : {}), ...(V3 && !opts.duel ? { waves: true, waveCounts: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).length])), ...(plans.some(p => p.waveV2) ? { waveV2: true, ...(BV5 ? { waveGap: WAVE_GAP_V5 } : {}), ...(order.some(pid => (P[pid].waves || []).some(w => w.rush === false)) ? { waveRushOff: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).map((w, i) => (w.rush === false ? i : -1)).filter(i => i >= 0)]).filter(([, a]) => a.length)) } : {}) } : {}) } : {}), me: mePid, feudsNew: [...feudsNew], trapsUsed, awards, ultCast: order.filter(pid => Object.hasOwn(ultTimes, pid)), ultTimes, ...(!fast ? { ultTargets } : {}), lvl: lvlOut, rapiers: swords.filter(s => s.from !== s.to && !(s.from === "neutral" && !s.to)).map(({ from, to }) => ({ from, to })), pairsEnd, pacts0: pact0, team: teamWin, wallMeta: walls.map(w => ({ pid: w.pid, x: w.x0, y: w.y0, dir: w.dir, maxhp: w.maxhp, tier: w.tier, ...(w.born != null ? { born: w.born } : {}) })), tel, frames, events, cdlog, xplog, logs, hl, ranks: RANKS, meta: meta(), results, order, colors: Object.fromEntries(order.map(p => [p, P[p].color])), traps, duration: t };
+  return { stats: ST, twist: TW, goldBreak, ...(FIXED_TEAMS ? { fixedTeams: true } : {}), ...(opts.modeId && opts.modeId !== "classic" ? { modeId: opts.modeId } : {}), ...(bountiesClaimed.length ? { bountiesClaimed } : {}), ...(santaKill ? { santaKill } : {}), ...(lastAlly ? { lastAlly } : {}), ...(LV2 ? { lvlV2: true } : {}), ...(sdOn() ? { sudden: { t0: sd.t0, go: sd.go, ...(SD2 ? { r: sd.r } : {}) } } : {}), ...(V3 && !opts.duel ? { waves: true, waveCounts: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).length])), ...(plans.some(p => p.waveV2) ? { waveV2: true, ...(BV5 ? { waveGap: WAVE_GAP_V5 } : {}), ...(order.some(pid => (P[pid].waves || []).some(w => w.rush === false)) ? { waveRushOff: Object.fromEntries(order.map(pid => [pid, (P[pid].waves || []).map((w, i) => (w.rush === false ? i : -1)).filter(i => i >= 0)]).filter(([, a]) => a.length)) } : {}) } : {}) } : {}), me: mePid, feudsNew: [...feudsNew], trapsUsed, awards, ultCast: order.filter(pid => Object.hasOwn(ultTimes, pid)), ultTimes, ...(!fast ? { ultTargets } : {}), lvl: lvlOut, rapiers: swords.filter(s => s.from !== s.to && !(s.from === "neutral" && !s.to)).map(({ from, to }) => ({ from, to })), pairsEnd, pacts0: pact0, team: teamWin, wallMeta: walls.map(w => ({ pid: w.pid, x: w.x0, y: w.y0, dir: w.dir, maxhp: w.maxhp, tier: w.tier, ...(w.born != null ? { born: w.born } : {}) })), tel, frames, events, cdlog, xplog, logs, hl, ranks: RANKS, meta: meta(), results, order, colors: Object.fromEntries(order.map(p => [p, P[p].color])), traps, duration: t };
 }
 
 // The server and every viewer share the same replay clock. Betrayals slow

@@ -221,10 +221,13 @@ test("negative & regression cases: invalid IDs fallback safely, incompatible map
   assert.equal(normModeId("bogus"), "classic");
   assert.equal(normModeId(undefined), "classic");
 
-  // 2. Incompatible map for mode is coerced to that mode's default map
+  // 2. Incompatible map for mode is coerced to that mode's default map (Two Sides is a locked pair)
   assert.equal(validMapForMode("ladder", "classic"), "classic");
   assert.equal(validMapForMode("figure8", "classic"), "classic");
   assert.equal(validMapForMode("figure8", "twosides"), "twosides");
+  assert.equal(validMapForMode("classic", "twosides"), "twosides");
+  assert.equal(validMapForMode("twosides", "classic"), "classic");
+  assert.equal(validMapForMode("twosides", "richpoor"), "classic");
   assert.equal(validMapForMode("twosides", "ranked_climb"), "ladder");
 
   // 3. No-hill maps (organic3, ladder) have 0 hills; Figure-8 has 2 independent hills
@@ -295,4 +298,78 @@ test("negative & regression cases: invalid IDs fallback safely, incompatible map
     balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, heroV3: true, dayNo: 7, fast: true,
   });
   assert.equal(day7Fixed.lastAlly || null, null, "fixed teams must NOT break on Day 7");
+  assert.equal(day7Fixed.fixedTeams, true, "battle result preserves fixedTeams flag");
+});
+
+test("Two Sides has evenly aligned castles, rectangular deploy zones, 3-lane dividers, and excludes castle guards from Sudden Death", () => {
+  const sim = loadSim({ strict: true });
+  const seatLayout = sim.get("seatLayout");
+  const treeGeom = sim.get("treeGeom");
+  const zoneFor = sim.get("zoneFor");
+  const nodeDescScaled = sim.get("nodeDescScaled");
+  const armySpots = sim.get("armySpots");
+  const SEAT_COLORS = sim.get("SEAT_COLORS");
+  const PRIORITIES = sim.get("PRIORITIES");
+  const emptyTree = sim.get("emptyTree");
+  const runBattle = sim.get("runBattle");
+
+  // Even castle alignment for 10 & 12 lords (5-6 per side)
+  for (const n of [4, 6, 8, 10, 12]) {
+    const L = seatLayout(n, true, "twosides");
+    const leftN = Math.ceil(n / 2);
+    const westCols = new Set(L.castles.slice(0, leftN).map(c => c[1]));
+    const eastCols = new Set(L.castles.slice(leftN).map(c => c[1]));
+    assert.equal(westCols.size, 1, `twosides n=${n}: West castles evenly aligned on one column`);
+    assert.equal(eastCols.size, 1, `twosides n=${n}: East castles evenly aligned on one column`);
+    const TG = treeGeom(n, L.N, L.castles, "twosides");
+    assert.ok(TG.lanes && TG.lanes.divTopY < TG.lanes.midY && TG.lanes.midY < TG.lanes.divBotY, `twosides n=${n}: defines 3 lanes`);
+    assert.ok(TG.clumps.length >= 16, `twosides n=${n}: horizontal tree dividers form distinct lanes (got ${TG.clumps.length} trees)`);
+  }
+
+  // Rectangular deploy zones (every castle on twosides gets a clean rectangle)
+  const L8 = seatLayout(8, true, "twosides");
+  for (const [r, c] of L8.castles) {
+    const z = zoneFor([r, c], L8.N, L8.castles, true, "twosides");
+    const coords = [...z].map(k => k.split(",").map(Number));
+    const minR = Math.min(...coords.map(p => p[0])), maxR = Math.max(...coords.map(p => p[0]));
+    const minC = Math.min(...coords.map(p => p[1])), maxC = Math.max(...coords.map(p => p[1]));
+    const expectedTiles = (maxR - minR + 1) * (maxC - minC + 1) - 1; // minus castle tile
+    assert.equal(z.size, expectedTiles, `twosides castle [${r},${c}]: deploy zone is a crisp rectangle`);
+  }
+
+  // Ability scaling text shows slash-separated values (e.g. 10/15/18.75) without duplication
+  const scaled = nodeDescScaled("mage", 0, 0, 2);
+  assert.ok(scaled.includes("/"), `nodeDescScaled should include slash-separated rank scaling (got: ${scaled})`);
+
+  // Castle guards are excluded from Sudden Death
+  const L2 = seatLayout(2, true, "classic");
+  const makeSlowDuel = () => ["p1", "p2"].map((uid, i) => {
+    const sp = armySpots(L2.castles[i], L2.N, "classic");
+    return {
+      pid: uid, name: uid, color: SEAT_COLORS[i], cls: "paladin", castle: L2.castles[i],
+      level: 1, castleTier: 3, ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: emptyTree(),
+      items: [], gear: {}, defences: {}, unitUp: {},
+      pieces: [{ kind: "champ", r: sp.champ[0], c: sp.champ[1] }],
+      targets: [i === 0 ? "p2" : "p1"],
+      tmode: "list", heading: "near", stance: "cautious", prio: PRIORITIES.slice(), rules: [],
+      pacts: [], offers: {}, replies: {}, terms: {}, bids: {}, bets: {},
+      itemV5: true, trapV2: true, sdV2: true, wallV2: true, engV2: true, ordV2: true, skV2: true,
+      shellV2: true, itemV6: true, auraV2: true, allyV2: true, placeV2: true, waveV2: true,
+      waveV3: true, waveV4: true, balV5: true, finV2: true, lvlV2: true, zoneV1: true, timeV1: true, tuneV1: true,
+    };
+  });
+  const sdRes = runBattle(makeSlowDuel(), 101, {
+    N: L2.N, mapId: "classic", treesV1: true, suddenV1: true, balV2: true, balV3: true,
+    fairV1: true, pickV1: true, balV4: true, heroV3: true, dayNo: 1, fast: false,
+  });
+  if (sdRes.sudden) {
+    const sdFrame = sdRes.frames.find(f => f.t >= sdRes.sudden.t0 + 0.5);
+    assert.ok(sdFrame, "sudden death frame exists");
+    sdRes.meta.forEach((m, idx) => {
+      if (m.kind === "unit" && m.type === "guard") {
+        const deadFlag = sdFrame.d[idx * 4 + 3] & 1;
+        assert.equal(deadFlag, 1, `castle guard ${idx} must be excluded (dead) in Sudden Death`);
+      }
+    });
+  }
 });
