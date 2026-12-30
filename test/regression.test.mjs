@@ -2895,3 +2895,35 @@ test("hero base ability balance: Piercing Shot 10s, Teleport departure blast & o
   assert.ok(r.tpCasts >= 1 && r.tpDmg > 0, `Mage Teleport should cast and deal departure blast damage (casts=${r.tpCasts}, dmg=${r.tpDmg})`);
   assert.ok(r.flCasts >= 1 && r.flDmg >= r.flCasts * 30, `Rogue Flicker Strike should deal boosted damage with flat base (casts=${r.flCasts}, dmg=${r.flDmg})`);
 });
+
+test("smarter bot buying: class-matched items, no duplicate block/crit, and Day 3+ Captain promotion with item", () => {
+  const r = sim.run(`(() => {
+    const L = seatLayout(8, true), classes = ["warrior", "shaman", "rogue", "mage", "archer", "paladin", "necromancer"];
+    let prefHits = 0, totalItems = 0, dupBlocks = 0, dupAuras = 0, captains = 0, capItems = 0;
+    for (let s = 0; s < 3; s++) {
+      const ids = L.castles.map((_, j) => "s" + s + "_bot_" + (j + 1));
+      for (let i = 0; i < classes.length; i++) {
+        const cls = classes[i], uid = ids[i], zone = zoneFor(L.castles[i], L.N, L.castles, true);
+        const p = lordBotPlan({ uid, cls, i, ids, L, zone, dayNo: 6, lvl: 18, v2: true, v3: true, fair: true, pick: true, ranks: {}, sup: true, defV2: true, zv: true });
+        const pref = BOT_CLASS_ITEMS[cls];
+        p.items.forEach(k => { totalItems++; if (pref.includes(k)) prefHits++; });
+        if (p.items.filter(k => BOT_BLOCK_ITEMS.includes(k)).length > 1) dupBlocks++;
+        const cap = p.pieces.find(pc => pc.kind === "unit" && pc.captain);
+        if (cap) {
+          captains++;
+          if (cap.item) {
+            capItems++;
+            if (ITEMS[cap.item] && ITEMS[cap.item].kind === "aura" && p.items.includes(cap.item)) dupAuras++;
+          }
+        }
+      }
+    }
+    return { prefRatio: totalItems ? prefHits / totalItems : 0, totalItems, dupBlocks, dupAuras, captains, capItems };
+  })()`);
+  assert.ok(r.totalItems >= 60, `Bots on Day 6 should buy items (got ${r.totalItems})`);
+  assert.ok(r.prefRatio >= 0.70, `Bots should mostly pick class-matched items (got ${(r.prefRatio * 100).toFixed(0)}%)`);
+  assert.equal(r.dupBlocks, 0, "Bots must not stack non-stacking flat-block items");
+  assert.equal(r.dupAuras, 0, "Captain aura item must not duplicate an aura item already owned by the hero");
+  assert.equal(r.captains, 21, "Every Day 6 bot with eligible field units should promote a Captain");
+  assert.ok(r.capItems >= 18, `Day 6 bots should equip Captain items (got ${r.capItems}/21)`);
+});
