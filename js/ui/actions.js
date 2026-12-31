@@ -609,15 +609,15 @@ const A = {
   tlearn: v => { const [bi, i] = v.split(".").map(Number); TREE_NAME_CLS = S.cls; if (bi === 3) { if (!S.locked && treeCanLearnBase(S.tree, level())) { S.tree.base = (S.tree.base | 0) + 1; sheet.tn = v; } return; } if (!S.locked && treeCanLearn(S.tree, TREE_BKEY[bi], i, level())) { S.tree[TREE_BKEY[bi]][i]++; sheet.tn = v; } },
   gsel: v => { sheet.gear = v; },
   rvopen: v => { sheet.rv = sheet.rv === v ? null : v; },
-  rvset: (v, k) => { ensureDip(); const lk = typeof betrayLockedTargets === "function" ? betrayLockedTargets() : []; if (v === "hostile" && S.lists.hostile.includes(k)) { if (!lk.includes(k)) { S.lists.hostile = [...lk, k, ...S.lists.hostile.filter(x => !lk.includes(x) && x !== k)]; toast("Main target set."); } return; } A.lmove(v, k); },
+  rvset: (v, k) => { ensureDip(); const lk = typeof betrayLockedTargets === "function" ? betrayLockedTargets() : []; if (v === "hostile" && S.lists.hostile.includes(k)) { if (!lk.includes(k)) { S.lists.hostile = [...lk, k, ...S.lists.hostile.filter(x => !lk.includes(x) && x !== k)]; S.tgtOk = true; toast("Main target set."); } return; } A.lmove(v, k); },
   phase: v => { S.phase = v; sel = null; sheet = null; if (v === "orders") { ensureDip(); open("orders"); } },
   tgtkeep: () => { if (S.locked) return; S.tgtOk = true; toast("Targets kept for today."); },
   lmove: (v, k) => { ensureDip(); S.tgtOk = true; const lk = typeof betrayLockedTargets === "function" ? betrayLockedTargets() : []; if (v !== "hostile" && lk.includes(k)) { toast("Cancel the betrayal in Alliances to unlock this target slot."); return; } if (v === "hostile" && allyShielded(k)) { toast(livePactPartners().includes(k) ? `${tgtName(k)} is joining your alliance tonight.` : `${tgtName(k)} is your ally. Set the pact to Betray in Alliances to target them.`); return; } if (v === "hostile" && pickV1Now() && !S.lists.hostile.includes(k) && S.lists.hostile.length >= pickMax()) { toast(`You can pick up to ${PICK_MAX} targets a day.`); return; } ["hostile", "neutral"].forEach(l => { S.lists[l] = S.lists[l].filter(x => x !== k); }); if (PICK_ROLES[k] && v !== "hostile") return; S.lists[v === "hostile" ? "hostile" : "neutral"].push(k); syncBetrayTargets(); }, // a general role is only ever on the attack list
-  lup: (_, k) => { const L = S.lists.hostile, lk = typeof betrayLockedTargets === "function" ? betrayLockedTargets().length : 0, i = L.indexOf(k); if (i > lk) [L[i - 1], L[i]] = [L[i], L[i - 1]]; },
-  ldown: (_, k) => { const L = S.lists.hostile, lk = typeof betrayLockedTargets === "function" ? betrayLockedTargets().length : 0, i = L.indexOf(k); if (i >= lk && i < L.length - 1) [L[i + 1], L[i]] = [L[i], L[i + 1]]; },
+  lup: (_, k) => { const L = S.lists.hostile, lk = typeof betrayLockedTargets === "function" ? betrayLockedTargets().length : 0, i = L.indexOf(k); if (i > lk) { [L[i - 1], L[i]] = [L[i], L[i - 1]]; S.tgtOk = true; } },
+  ldown: (_, k) => { const L = S.lists.hostile, lk = typeof betrayLockedTargets === "function" ? betrayLockedTargets().length : 0, i = L.indexOf(k); if (i >= lk && i < L.length - 1) { [L[i + 1], L[i]] = [L[i], L[i + 1]]; S.tgtOk = true; } },
   preset: v => { ensureDip(); const lk = typeof betrayLockedTargets === "function" ? betrayLockedTargets() : []; const pick = RIVALS.filter(r => sideOf(r) === v).sort((a, b) => Math.hypot(a.pos[0] - CASTLE[0], a.pos[1] - CASTLE[1]) - Math.hypot(b.pos[0] - CASTLE[0], b.pos[1] - CASTLE[1]))[0];
     if (!pick) return; S.lists.neutral = S.lists.neutral.filter(x => x !== pick.id);
-    S.lists.hostile = [...lk, ...(lk.includes(pick.id) ? [] : [pick.id]), ...S.lists.hostile.filter(x => !lk.includes(x) && x !== pick.id)].slice(0, pickMax()); toast(`Main attack: ${pick.name}.`); },
+    S.lists.hostile = [...lk, ...(lk.includes(pick.id) ? [] : [pick.id]), ...S.lists.hostile.filter(x => !lk.includes(x) && x !== pick.id)].slice(0, pickMax()); S.tgtOk = true; toast(`Main attack: ${pick.name}.`); },
   term: (v, k) => { S.terms[k].mode = v; },
   uorder: (v, k) => { if (v === "army") delete S.uorders[k]; else S.uorders[k] = v; sheet = null; },
   seal: () => { const issue = formationIssue(); if (issue) { toast(issue); return; } if (!targetsReady()) { toast("Pick at least one target first (Strategy)."); return; } sel = null; if (isLive()) return sealLiveOrders(); S.locked = true; noteSealed(); },
@@ -850,7 +850,7 @@ document.addEventListener("pointerdown", e => {
   const g = e.target.closest(".grip"); if (!g || S.locked) return; const li = g.closest("li.tgt"), ol = li && li.parentNode; if (!ol) return;
   e.preventDefault(); li.classList.add("drag");
   const move = ev => { for (const o of [...ol.children].filter(x => x !== li)) { const r = o.getBoundingClientRect(); if (ev.clientY < r.top + r.height / 2) { if (li.nextSibling !== o) ol.insertBefore(li, o); return; } } ol.appendChild(li); };
-  const up = () => { document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); document.removeEventListener("pointercancel", up); S.lists.hostile = [...ol.children].map(x => x.dataset.k).filter(Boolean); if (typeof syncBetrayTargets === "function") syncBetrayTargets(); render(); };
+  const up = () => { document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); document.removeEventListener("pointercancel", up); S.lists.hostile = [...ol.children].map(x => x.dataset.k).filter(Boolean); S.tgtOk = true; if (typeof syncBetrayTargets === "function") syncBetrayTargets(); render(); };
   document.addEventListener("pointermove", move); document.addEventListener("pointerup", up); document.addEventListener("pointercancel", up);
 });
 document.addEventListener("input", e => {

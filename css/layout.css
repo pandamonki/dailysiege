@@ -516,8 +516,8 @@ body.inreplay .reset-plan-btn { display: none !important; }
 }
 .sealrow { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; width: 100%; }
 .sealrow .sealbar { width: 100%; min-width: 0; }
-.sealrow .sealbar[data-v="seal"] { flex-direction: column; justify-content: center; gap: 1px; padding-block: 5px; }
-.sealrow .sealbar[data-v="seal"] small { white-space: normal; line-height: 1.2; text-wrap: balance; }
+.sealrow .sealbar[data-v="seal"], .sealrow .sealbar[data-act="rejoinstream"] { flex-direction: column; justify-content: center; gap: 1px; padding-block: 5px; }
+.sealrow .sealbar[data-v="seal"] small, .sealrow .sealbar[data-act="rejoinstream"] small { white-space: normal; line-height: 1.2; text-wrap: balance; }
 .sealbar.rehearse {
   flex-direction: column;
   justify-content: center;

@@ -196,7 +196,7 @@ async function assertStream(g, published, forDay = day) {
   const battle = await g.collection("battles").doc(forDay + "~w2").get();
   assert.equal(stream.day, forDay);
   assert.equal(stream.war, 2);
-  assert.equal(stream.startsAt.toMillis(), published + 3000);
+  assert.equal(stream.startsAt.toMillis(), published + 1000);
   assert.ok(battle.get("duration") > 0);
   assert.equal(stream.endsAt.toMillis() - stream.startsAt.toMillis(), Math.round(battle.get("duration") * 1000));
   return stream.endsAt.toMillis();
