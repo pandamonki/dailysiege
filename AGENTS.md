@@ -6,7 +6,8 @@ Daily Siege is an asynchronous 7-day multiplayer siege game built with plain HTM
 
 The game is **not live yet**. It is still being tested, so there are no real players or wars to protect.
 
-- **Do not date-gate new features or rule changes.** Add no new `*_FROM` date flags, version flags, or compatibility branches for old saves or replays. Change the rules directly and replace the old behaviour.
+- **Do not date-gate new features or rule changes.** Add no new `*_FROM` date flags, version flags, or compatibility branches for old saves or replays unless the user explicitly asks for one. Change the rules directly and replace the old behaviour.
+- **Clean up rollout date gates by default:** If a rollout `*_FROM` date gate is ever explicitly requested, treat removing the gate and its legacy branch a few days after activation as default behaviour (do not let expired rollout gates accumulate). Seasonal calendar events (such as `SANTA_EVENT_FROM`) are the only exception.
 - Old saved battles, plans, and hero builds may break or be reset. Do not write migrations for them.
 - Remove old gates and legacy paths when a change makes them redundant, rather than adding to them.
 
