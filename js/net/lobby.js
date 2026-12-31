@@ -1088,7 +1088,7 @@ function warsSheet() {
     if (list.length === 1) {
       const w = list[0];
       return warRow(w.id, `${gTitle} · War ${w.war}`,
-        `${w.id === current ? "Current · " : ""}${modeShort(w.modeId)} · ${w.status} · ${w.isHost ? "Host" : "Player"}`, "Open", "warselect");
+        `${w.id === current ? "Current · " : ""}${w.status} · ${w.isHost ? "Host" : "Player"}${w.modeId && w.modeId !== "classic" ? " · " + modeShort(w.modeId) : ""} · ${w.id.slice(-6)}`, "Open", "warselect");
     }
     return `<div class="bf-group">
       <div class="bf-group-hd"><b>${esc(gTitle)}</b><small class="muted">${list.length} battlefronts</small></div>

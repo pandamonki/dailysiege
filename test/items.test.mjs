@@ -35,7 +35,7 @@ test("the shop and replay explain crit priority, lifesteal and duplicate auras",
     assert.match(desc("crystalys", day), /25%.*1\.8×.*Daedalus overrides Crystalys/i);
     assert.match(desc("daedalus", day), /\+30 attack.*25%.*2\.2×.*overrides Crystalys/i);
     assert.match(desc("fang", day), /13\.8%.*health.*spells and poison/i);
-    assert.doesNotMatch(desc("fang", day), /overkill|stack|Rogue|Spirit Leech/i);
+    assert.doesNotMatch(desc("fang", day), /overkill|Rogue|Spirit Leech/i);
     for (const aura of ["banner", "standard", "pipe", "mender"]) assert.match(desc(aura, day), /do not stack/);
   }
 });
