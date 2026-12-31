@@ -499,3 +499,17 @@ test("streamViewers allows members to publish and read own live viewer presence 
   await assertFails(deleteDoc(doc(db(B), "games", G, "streamViewers", A)));
   await assertSucceeds(deleteDoc(aRef));
 });
+
+test("group name and frontName enforce length bounds and groupKey is server-only", async () => {
+  const game = doc(db(HOST), "games", G);
+  // Host can set valid group name and frontName
+  await assertSucceeds(updateDoc(game, { name: "The Boys War", frontName: "Two Sides" }));
+  // Negative: non-host cannot rename
+  await assertFails(updateDoc(doc(db(A), "games", G), { name: "Hijacked" }));
+  // Negative: exceeding max lengths or non-string types fail
+  await assertFails(updateDoc(game, { name: "x".repeat(33) }));
+  await assertFails(updateDoc(game, { frontName: "y".repeat(29) }));
+  await assertFails(updateDoc(game, { name: 12345 }));
+  // Negative: clients (even host) cannot set or change server-only groupKey
+  await assertFails(updateDoc(game, { groupKey: "forged-group" }));
+});

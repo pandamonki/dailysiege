@@ -3494,3 +3494,160 @@ test("server loadWorld preserves pub.team so Two Sides seats match client", () =
   const src = fs.readFileSync(path.join(ROOT, "functions/lib/resolve.js"), "utf8");
   assert.match(src, /const teamF = pub\.team \? \{ team: pub\.team \} : \{\};/, "loadWorld must preserve pub.team on W.players");
 });
+
+test("anti-heal combat sim + negative: Poison Orb 40% & Necrotic Blade 80% cut healing without stacking past 80%", () => {
+  const out = sim.run(`(() => {
+    const mk = (pid, castle, cls, items, pieces = []) => ({
+      pid, name: pid, color: "#fff", cls, castle, level: 8,
+      tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 },
+      picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+      items, stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
+      targets: [pid === "a" ? "b" : "a"], pieces, pacts: [], hostile: [],
+      offers: {}, replies: {}, terms: {}, bids: {}, bets: {},
+      itemV5: true, itemV6: true, auraV2: true, tuneV1: true, balV5: true, ordV2: true, zoneV1: true, skV2: true, front: "assault", temper: "steady",
+    });
+    const runDuel = (aItems) => {
+      const a = mk("a", [8, 4], "warrior", aItems, [{ kind: "champ", r: 8, c: 5 }]);
+      const b = mk("b", [8, 12], "warrior", ["heart", "hpring"], [{ kind: "champ", r: 8, c: 6 }]);
+      const res = runBattle([a, b], 77, { N: 17, fast: true, heroV3: true });
+      const bEnt = res.tel.ents.find(e => e.pid === "b" && e.kind === "champ");
+      return { healed: bEnt ? bEnt.healed : 0 };
+    };
+    const base = runDuel([]);
+    const poison = runDuel(["venomorb"]);
+    const necro = runDuel(["stormedge"]);
+    const both = runDuel(["venomorb", "stormedge"]);
+    return { base: base.healed, poison: poison.healed, necro: necro.healed, both: both.healed };
+  })()`);
+  assert.ok(out.base > 0, "baseline target with Titan's Heart should heal");
+  assert.ok(out.poison < out.base, `Orb of Poison should reduce enemy healing (${out.poison} < ${out.base})`);
+  assert.ok(out.necro < out.poison, `Necrotic Blade (80% cut) should reduce healing more than Orb of Poison (40%) (${out.necro} < ${out.poison})`);
+  assert.ok(out.both > 0, "negative: Poison Orb + Necrotic Blade must NOT stack to >= 100% healing negation (strongest 80% applies)");
+});
+
+test("hero AoE ally buffs restricted to own units only (positive & negative allied-lord check)", () => {
+  const out = sim.run(`(() => {
+    const mk = (pid, castle, cls, tree, pieces, pacts = []) => ({
+      pid, name: pid, color: "#fff", cls, castle, level: 12,
+      tree, ranks: { a1: 0, a2: 0, a3: 0, ult: 0 },
+      picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+      items: [], stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
+      targets: pid === "c" ? ["a", "b"] : ["c"], pieces, pacts, hostile: [],
+      offers: {}, replies: {}, terms: {}, bids: {}, bets: {},
+      itemV5: true, itemV6: true, auraV2: true, tuneV1: true, balV5: true, ordV2: true, skV2: true, front: "assault", temper: "steady",
+    });
+    const L = seatLayout(3, true), m = Math.floor(L.N / 2);
+    const shamanTree = { ...emptyTree(), base: 1, [TREE_BKEY[1]]: [3, 0, 0, 0, 0, 0] };
+    const a = mk("a", L.castles[0], "shaman", shamanTree, [{ kind: "champ", r: m, c: m - 1 }, { kind: "unit", id: "ua", type: "footman", r: m, c: m - 2 }], ["b"]);
+    a.items = ["heart", "vanguard"];
+    const b = mk("b", L.castles[1], "warrior", emptyTree(), [{ kind: "champ", r: m - 1, c: m - 1 }, { kind: "unit", id: "ub", type: "footman", r: m - 1, c: m - 2 }], ["a"]);
+    b.items = ["vanguard"];
+    const c = mk("c", L.castles[2], "warrior", emptyTree(), [{ kind: "champ", r: m, c: m + 1 }, { kind: "unit", id: "uc", type: "knight", r: m - 1, c: m + 1 }], []);
+    c.items = ["heart", "vanguard"];
+    const res = runBattle([a, b, c], 42, { N: L.N, fast: false, heroV3: true });
+    const pulses = (res.events || []).filter(e => e.ty === "totemPulse");
+    const byId = Object.fromEntries(res.meta.map((m, idx) => [idx, m]));
+    const healedAllyB = pulses.some(ev => (ev.targets || []).some(id => byId[id] && byId[id].pid === "b"));
+    return { pulseCount: pulses.length, healedAllyB };
+  })()`);
+  assert.ok(out.pulseCount > 0, "Shaman Grounding Totem should pulse in battle");
+  assert.equal(out.healedAllyB, false, "negative: Grounding Totem must NOT heal an allied lord's units");
+});
+
+test("Hall of Fame negative & edge scenarios: empty hall, legacy war without summary, left/pending excluded, 0-match safety", () => {
+  const h = loadClientHarness(["js/ui/sheets/info.js"]);
+  const out = h.run(`(() => {
+    const emptySt = campaignStandings([], {});
+    const emptyLife = hallLifetimeStats([]);
+    const legacyHall = [{ war: 1, at: 1000, top: [{ pid: "a", name: "Alice", pts: 25 }] }];
+    const legacySt = campaignStandings(legacyHall, {
+      b: { nick: "Bob", left: true, pending: false },
+      c: { nick: "Cara", left: false, pending: true },
+      d: { nick: "Dan", left: false, pending: false },
+    });
+    const legacyLife = hallLifetimeStats(legacyHall);
+    return { emptySt, emptyLife, legacySt, legacyLife };
+  })()`);
+  assert.equal(out.emptySt.length, 0);
+  assert.equal(out.emptyLife.length, 0);
+  assert.ok(out.legacySt.some(r => r.pid === "d" && r.pts === 0), "active 0-pt player appears");
+  assert.equal(out.legacySt.some(r => r.pid === "b"), false, "negative: left player excluded from 0-pt list");
+  assert.equal(out.legacySt.some(r => r.pid === "c"), false, "negative: pending player excluded from 0-pt list");
+  assert.equal(out.legacyLife[0].pid, "a");
+  assert.equal(Number.isFinite(out.legacyLife[0].avgPts), true, "legacy war without summary must not produce NaN");
+});
+
+test("Two Sides team-seat alignment, lane banners (1/3rd mark), Tavern no-pulse, and Merc notice sprite", () => {
+  const out = worldSim.run(`(() => {
+    const W = {
+      config: { modeId: "twosides", mapId: "twosides", startDate: "2026-12-20", tz: "UTC", lockHour: 20, maxPlayers: 4 },
+      players: {
+        u1: { fromWeek: "2026-12-20", joinedAt: 1, nick: "P1", team: "east", state: { cls: "warrior" }, plans: {} },
+        u2: { fromWeek: "2026-12-20", joinedAt: 2, nick: "P2", team: "west", state: { cls: "mage" }, plans: {} },
+        u3: { fromWeek: "2026-12-20", joinedAt: 3, nick: "P3", team: "west", state: { cls: "archer" }, plans: {} },
+        u4: { fromWeek: "2026-12-20", joinedAt: 4, nick: "P4", team: "invalid_team_id", state: { cls: "rogue" }, plans: {} },
+      },
+      battles: {},
+      diplomacy: [],
+    };
+    const roster = wSeatRoster(W, "2026-12-20", "2026-12-20");
+    const L = seatLayout(roster.length, true, "twosides");
+    const u1Idx = roster.findIndex(p => p.uid === "u1");
+    const u1Castle = L.castles[u1Idx];
+    const u4Idx = roster.findIndex(p => p.uid === "u4");
+    const tg = treeGeom(roster.length, L.N, L.castles, "twosides");
+    return { u1Idx, u1Col: u1Castle[1], mid: L.N / 2, u4Idx, hasLanes: !!tg.lanes };
+  })()`);
+  assert.ok(out.u1Col > out.mid, `player choosing 'east' must sit on right/East side (col ${out.u1Col} > mid ${out.mid})`);
+  assert.ok(out.u4Idx >= 0, "negative: invalid team string falls back cleanly to an open seat");
+  assert.equal(out.hasLanes, true);
+
+  const hudSrc = fs.readFileSync(path.join(ROOT, "js/ui/hud.js"), "utf8");
+  const cssSrc = fs.readFileSync(path.join(ROOT, "css/layout.css"), "utf8");
+  assert.equal(cssSrc.includes("#campbtn.pulse"), false, "negative: Tavern flash CSS rule must be removed");
+  assert.match(hudSrc, /b\.classList\.remove\("pulse"\)/, "Tavern button must not pulse");
+  assert.match(hudSrc, /nb-merc-spr/, "Daily Noticeboard mercenary notice must render merc sprite");
+
+  const mapSrc = fs.readFileSync(path.join(ROOT, "js/render/map.js"), "utf8");
+  const fnMatch = mapSrc.match(/function queueTwoSidesLaneBanners[\s\S]*?\n\}/);
+  assert.ok(fnMatch, "queueTwoSidesLaneBanners must exist in js/render/map.js");
+  const banners = worldSim.run(`(() => {
+    const drawAllianceSilk = () => {};
+    const ts = 32;
+    ${fnMatch[0]}
+    const items = [];
+    const tg = treeGeom(4, 25, [[4, 3], [20, 3], [4, 21], [20, 21]], "twosides");
+    queueTwoSidesLaneBanners(items, { col: "#d04030", animal: "lion" }, { col: "#3060d0", animal: "wolf" }, 25, tg);
+    const emptyItems = [];
+    queueTwoSidesLaneBanners(emptyItems, { col: "#d04030", animal: "lion" }, null, 25, {});
+    return { count: items.length, emptyCount: emptyItems.length };
+  })()`);
+  assert.equal(banners.count, 12, "Two Sides places 2 banners per side across 3 lanes (12 total)");
+  assert.equal(banners.emptyCount, 0, "negative: missing tg.lanes queues 0 banners safely");
+});
+
+test("group naming & parallel battlefronts: draft sanitization, server-only groupKey, and addBattlefront positive/negative", () => {
+  const fbSrc = fs.readFileSync(path.join(ROOT, "js/net/backend-firebase.js"), "utf8");
+  assert.equal(/const CONFIG_KEYS = \[[^\]]*"groupKey"/.test(fbSrc), false, "negative: client CONFIG_KEYS must never write server-only groupKey");
+  assert.match(fbSrc, /const CONFIG_KEYS = \[[^\]]*"name"/, "client CONFIG_KEYS must include group name");
+
+  const warsSrc = fs.readFileSync(path.join(ROOT, "functions/lib/wars.js"), "utf8");
+  assert.match(warsSrc, /async function addBattlefront/, "wars.js must export addBattlefront");
+  assert.match(warsSrc, /parent\.host !== hostUid/, "addBattlefront must enforce host-only check");
+  assert.match(warsSrc, /\.slice\(0, 32\)/, "addBattlefront must cap group name at 32 chars");
+  assert.match(warsSrc, /\.slice\(0, 28\)/, "addBattlefront must cap frontName at 28 chars");
+
+  const resolveSrc = fs.readFileSync(path.join(ROOT, "functions/lib/resolve.js"), "utf8");
+  assert.match(resolveSrc, /where\("groupKey", "==", cfg\.groupKey\)/, "endWar must sync completed wars across sibling battlefronts");
+
+  const lobbyH = loadClientHarness(["js/net/lobby.js"]);
+  const out = lobbyH.run(`(() => {
+    const d1 = draftConfig({ page: "create", lobby: true, draft: { name: "   " + "A".repeat(40) + "  ", frontName: "B".repeat(35), hour: "20", tz: "UTC", next: "0", seats: "8", public: "0", autoStart: false, autoStartGap: "0", modeId: "twosides", mapId: "invalid", close: "0" } });
+    const d2 = draftConfig({ page: "schedule", lobby: false, draft: { name: "   ", frontName: "", hour: "20", tz: "UTC", next: "0", seats: "8", public: "0", autoStart: false, autoStartGap: "0", modeId: "classic", mapId: "classic", close: "" } });
+    return { d1, d2 };
+  })()`);
+  assert.equal(out.d1.name.length, 32, "draftConfig caps group name at 32 chars");
+  assert.equal(out.d1.frontName.length, 28, "draftConfig caps battlefront name at 28 chars");
+  assert.equal(out.d1.mapId, "twosides", "negative: invalid mapId for twosides falls back to twosides");
+  assert.equal(out.d2.name, null, "negative: blank group name clears to null");
+});
