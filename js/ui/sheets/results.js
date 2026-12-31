@@ -7,8 +7,23 @@ function recapStats(R) {
   const mvp = R.order.slice().sort((a, b) => score(per[b]) - score(per[a]))[0];
   return { per, mvp };
 }
-// The end of the war: the podium and the war-long prizes, worked out from the week's saved battles plus the one just fought.
+// The end of the war: the podium and the war-long prizes, worked out from the frozen war summary when available,
+// or from the week's saved battles plus the one just fought.
 function warFinale(R, N) {
+  const warNo = LIVE.config?.war || 1;
+  const frozen = (LIVE.prevWar && LIVE.prevWar.war === warNo && LIVE.prevWar.summary)
+    || LIVE.config?.hall?.find(h => h.war === warNo)?.summary || null;
+  if (frozen && Array.isArray(frozen.rank) && frozen.rank.length) {
+    const byPid = Object.fromEntries(frozen.rank.map(r => [r.pid, r]));
+    const ord3 = ["1st", "2nd", "3rd"];
+    const nameOfLord = p => (p.pid === R.me ? "You" : (p.name || N(p.pid)));
+    const prizes = Array.isArray(frozen.prizes) && frozen.prizes.length
+      ? frozen.prizes.map(pr => [pr.title, pr.pid, pr.text])
+      : (typeof buildWarPrizes === "function" ? buildWarPrizes(frozen.rank).map(pr => [pr.title, pr.pid, pr.text]) : []);
+    return `<div class="sec finale"><h3>⚔ The war is won</h3>
+      ${frozen.rank.slice(0, 3).map((p, i) => `<div class="place${p.pid === R.me ? " me" : ""}"><span class="ord"><span class="rk-c r${i + 1}">${ord3[i]}${rankCrownSVG(i + 1)}</span></span>${crestMark(p.pid, p.color || "#888", "bcrest", p.banner || (typeof defaultBanner === "function" ? defaultBanner() : null))}<span><b>${esc(nameOfLord(p))}</b>${i === 0 ? `<br><span class="muted">Winner of the war</span>` : ""}</span><span class="pts">${p.pts || 0}<small>points</small></span></div>`).join("")}
+      ${prizes.length ? `<h3 style="margin-top:10px">War prizes</h3><ul class="pacts">${prizes.map(([t, pid, txt]) => `<li><b>${t}</b> · ${esc(nameOfLord(byPid[pid] || { pid }))}${pid === R.me ? " (you)" : ""} <span class="muted">· ${esc(txt)}</span></li>`).join("")}</ul>` : ""}</div>`;
+  }
   const days = Object.keys(LIVE.battles).filter(k => LIVE.battles[k].week === R.week && k !== replay.day).sort().map(k => LIVE.battles[k].results || []).concat([R.results]);
   const tot = {}, best = {}, stats = {}, sum = (f) => { const o = {}; days.forEach(d => d.forEach(r => { o[r.pid] = (o[r.pid] || 0) + (f(r) || 0); })); return o; };
   days.forEach(d => d.forEach(r => {

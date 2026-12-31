@@ -1015,7 +1015,7 @@ function warPanelSheet() {
     return warPage("History", `<div class="warlinks">
       ${isLive() ? warLink("board", "Standings", "open") : ""}
       ${battles.map(([day,b])=>warRow(day, `Day ${b.day}`, day, "Report", "warreport")).join("") || "<p>No battles recorded for this war yet.</p>"}
-      ${LIVE.prevWar ? warRow("warend", `War ${LIVE.prevWar.war} results`, "Ceremony and highlights", "View", "open") : ""}
+      ${LIVE.prevWar ? warRow("warend", `War ${LIVE.prevWar.war} results`, Object.values(LIVE.prevWar.battles || {}).some(b => b && b.inputs) ? "Ceremony and highlights" : "Final results and prizes", "View", "open") : ""}
       ${warRow("hall", "Hall of fame", `${c.hall?.length || 0} recorded wars`, "View", "open")}</div><p class="muted">Recent reports cover the last ten days. The Hall keeps up to 50 scored wars.</p>`);
   }
   return warExpired();

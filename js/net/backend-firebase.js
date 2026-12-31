@@ -344,7 +344,8 @@
         const cur = Object.values(merged).filter(d => (d.war || 1) === war && (!day || d.day === day));
         LIVE.diplomacy = copy(cur);
         LIVE.allianceBoard = copy(Object.values(g.allyBoard || {}).filter(d => (d.war || 1) === war).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))); }
-      { const pw = curWar() - 1, pb = warBattles(g, pw); LIVE.prevWar = g.game?.hall?.some(h => h.war === pw) && Object.keys(pb).length ? { war: pw, battles: pb } : null; } // Abandoned wars have saved replays but no ceremony.
+      { const pw = curWar() - 1, pb = warBattles(g, pw), he = g.game?.hall?.find(h => h.war === pw);
+        LIVE.prevWar = he && (he.summary || Object.keys(pb).length) ? { war: pw, battles: pb, ...(he.summary ? { summary: copy(he.summary) } : {}) } : null; } // Abandoned wars have saved replays but no ceremony; frozen summaries outlive the 10-day recording window.
       g.plCbs.forEach(f => f(pl)); g.btCbs.forEach(f => f(bt)); g.cfgCbs.forEach(f => f(cfg));
       if (DS.autoEnter && g.cfgCbs.length) {
         DS.autoEnter = false;
