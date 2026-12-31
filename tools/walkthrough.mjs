@@ -1639,7 +1639,7 @@ for (const name of engines) {
     // Leaving the live battle returns to planning with a Watch live shortcut; rejoining shows the choice menu with Watch live, Watch replay, and Skip to scoreboard.
     await tap("#stream-leave");
     await page.waitForFunction(() => !LIVE.stream && mode === "plan", null, { timeout: 3000 });
-    await tap('#hint [data-act="rejoinstream"]');
+    await tap('[data-act="rejoinstream"]');
     await page.locator("#stream-live").waitFor({ timeout: 3000 });
     if (!await page.locator("#stream-beginning").isVisible() || !await page.locator("#stream-skip").isVisible())
       throw new Error("stream choice menu missing Watch replay or Skip to scoreboard");
@@ -1648,7 +1648,7 @@ for (const name of engines) {
     await tap("#stream-skip");
     await page.waitForFunction(day => !LIVE.stream && sheet?.type === "report" && sheet.id === day, day, { timeout: 3000 });
     await tap('#paper header [data-act="close"]');
-    await tap('#hint [data-act="rejoinstream"]');
+    await tap('[data-act="rejoinstream"]');
     await page.locator("#stream-live").waitFor({ timeout: 3000 });
     await tap("#stream-live");
     await at(13);
