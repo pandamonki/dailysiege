@@ -345,7 +345,7 @@ function paintBackground() {
       }]);
     }
   }
-  const ZT = zoneV1Now() ? { guard: "rgba(138,92,240,.34)", front: "rgba(41,198,232,.3)" } : null;
+  const ZT = zoneV1Now() ? { guard: "rgba(59,130,246,.34)", front: "rgba(232,69,60,.32)" } : null;
   zoneSet.forEach(k => { const [r, q] = k.split(",").map(Number);
     c.fillStyle = ZT ? ZT[myZone(r, q)] : (xmas ? "rgba(48,96,150,.12)" : "rgba(255,236,170,.10)"); c.fillRect(q * ts, r * ts, ts, ts);
     c.strokeStyle = xmas ? "rgba(42,68,98,.24)" : "rgba(255,236,170,.18)"; c.lineWidth = 1; c.strokeRect(q * ts + .5, r * ts + .5, ts - 1, ts - 1);

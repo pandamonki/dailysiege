@@ -103,8 +103,8 @@ let TUNE_V1_FROM = "2026-11-26"; const tuneV1For = d => String(d) >= TUNE_V1_FRO
 let ITEM_X = 1.15, MERC_ARRIVE = 10; // MERC_ARRIVE: hired mercenaries march out of the castle this many seconds into the battle, not at the start; ITEM_X: the stats items add (health, attack, block, speed, lifesteal, thorns) are this much stronger
 let ZONE_V1_FROM = "2026-11-26"; const zoneV1For = d => String(d) >= ZONE_V1_FROM;
 const ZONES = ["guard", "front"], ZONE_INFO = { guard: ["Guard", "Stays at home and defends the castle"], front: ["Front", "Marches on your #1 target"] };
-const ZONE_COL = { guard: "#8a5cf0", front: "#29c6e8" }; // purple, cyan: easy to tell apart, and neither green like the grass
-const ZONE_INK = { guard: "#6a3fd0", front: "#127a91" }; // the same, dark enough for words on parchment
+const ZONE_COL = { guard: "#3b82f6", front: "#e8453c" }; // blue (defend), red (attack): easy to tell apart and matches projected attack pathing
+const ZONE_INK = { guard: "#1d5bbf", front: "#b52820" }; // the same, dark enough for words on parchment
 const ZONE_GUARD_R = 1.5; // tiles from the castle that count as Guard; the rest of the field is the Front
 const FRONT_PLANS = ["assault", "siege", "hunt"], FRONT_INFO = { assault: ["Assault", "Marches to the nearest unit, hero or castle of your current target"], siege: ["Siege", "Slips past armies and stays locked on the castle"], hunt: ["Hero hunt", "Moves to the next hero as soon as one falls"] };
 const FRONT_ARMY = { assault: "assault", siege: "siege", hunt: "hunt", hill: "assault" }; // which orders-v2 army plan each Front plan fights by

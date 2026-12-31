@@ -413,8 +413,8 @@ Practice and real wars use these rules from the 26 Nov battle (`ZONE_V1_FROM` in
 
 - **Placement sets the job.** The deploy field splits into two zones (`zoneOfTile`): the **Guard** (tiles within 1.5 of the
   castle) stays home and defends; the **Front** (the rest of the field) marches on the #1 target. There are no flanks, so every
-  lord's Front has the same size and shape. The hero takes the job of the zone it stands in. The map tints each zone and labels
-  it, and the Strategy tab counts what each zone holds and warns about an empty Front.
+  lord's Front has the same size and shape. The hero takes the job of the zone it stands in. The map tints Guard blue and Front red, labels
+  each zone, and the Strategy tab counts what each zone holds and warns about an empty Front.
 - **Up to three targets, in order.** The Front advances when a target’s castle falls. Hero Hunt can advance earlier when
   the hero falls. After the list, the usual fallback is the lord just above you on the board. The targets carry over to the next day (`pickReset` keeps them), but each day they
   must be confirmed before sealing: the Strategy tab says they were kept from yesterday with a Keep these targets button, and any
@@ -453,7 +453,7 @@ Practice and real wars use these rules from the 26 Nov battle (`ZONE_V1_FROM` in
   roadside banner per castle. Roofs, personal shields and army colours stay individual. Solo lords use their own
   flags. In battle the markings follow the starting alliances and disappear from a castle when it falls or its lord
   loses the last pact. Rewinding to before the split restores the markings.
-- **Route lines:** while planning orders the map draws the Front's route to the #1 target: straight along the flank to a lord beside
+- **Route lines:** while planning orders the map draws the Front's projected attack route in red (matching the Front zone) to the #1 target: straight along the flank to a lord beside
   you, otherwise through the gates (or to the hill when holding it, ending in a ring). Later targets are drawn the same way, fainter. An empty Front (no soldiers, hero or waves) draws nothing; the Guard never does.
 - **Getting unstuck:** a soldier that has tried to walk for 2 seconds without getting anywhere takes a step to one side (the other side
   the next time) and, next to one of its own side's walls, may step through its own side's walls for a moment.
