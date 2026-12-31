@@ -339,6 +339,7 @@ function goldParts(gb) {
   add("castles", "castles");
   add("bounty", "bounties");
   add("castleBounty", "wanted bounty");
+  add("teamBounty", "team bounty");
   add("units", "units");
   add("hill", "hill");
   add("santa", "Santa");

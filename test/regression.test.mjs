@@ -3146,3 +3146,62 @@ test("fixed-team drawReplay resolves centre hill silk without ReferenceError, ME
   assert.ok(drawReplayMatch, "drawReplay function should exist");
   assert.ok(!/\bsilks\s*\?/.test(drawReplayMatch[0]), "drawReplay must use replaySilk(...) instead of an undefined silks variable");
 });
+
+test("increasing team bounty: tracks consecutive fixed-team win streaks, resets on loss/tie, and pays escalating hero/castle gold in battle", () => {
+  const r = worldSim.run(`(() => {
+    const teams = [{ id: "west", pids: ["a", "b"] }, { id: "east", pids: ["c", "d"] }];
+    const mkW = battles => ({ battles });
+    // 2-day win streak for west
+    const s2 = wTeamWinStreak(mkW({
+      "2026-12-01": { week: "2026-12-01", results: [{ pid: "a", points: 3, castles: 1 }, { pid: "b", points: 2, castles: 1 }, { pid: "c", points: 0, castles: 0 }, { pid: "d", points: 0, castles: 0 }] },
+      "2026-12-02": { week: "2026-12-01", results: [{ pid: "a", points: 2, castles: 1 }, { pid: "b", points: 2, castles: 0 }, { pid: "c", points: 1, castles: 0 }, { pid: "d", points: 0, castles: 0 }] },
+    }), "2026-12-01", "2026-12-03", teams);
+    // East wins day 3 -> resets west streak, east is now streak 1
+    const sReset = wTeamWinStreak(mkW({
+      "2026-12-01": { week: "2026-12-01", results: [{ pid: "a", points: 3, castles: 1 }, { pid: "b", points: 2, castles: 1 }, { pid: "c", points: 0, castles: 0 }, { pid: "d", points: 0, castles: 0 }] },
+      "2026-12-02": { week: "2026-12-01", results: [{ pid: "a", points: 2, castles: 1 }, { pid: "b", points: 2, castles: 0 }, { pid: "c", points: 1, castles: 0 }, { pid: "d", points: 0, castles: 0 }] },
+      "2026-12-03": { week: "2026-12-01", results: [{ pid: "a", points: 0, castles: 0 }, { pid: "b", points: 0, castles: 0 }, { pid: "c", points: 3, castles: 2 }, { pid: "d", points: 2, castles: 0 }] },
+    }), "2026-12-01", "2026-12-04", teams);
+
+    // Verify battle payout under streak 3 (castle +140g, hero +55g)
+    const L = seatLayout(2, true, "classic");
+    const mk = (pid, seat, strong) => ({
+      pid, name: pid, color: seat === 0 ? "#c03030" : "#3060c0", cls: "warrior", level: strong ? 10 : 1,
+      castle: L.castles[seat], castleTier: 1, stance: "charge", hostile: [seat === 0 ? "b" : "a"], targets: [seat === 0 ? "b" : "a"],
+      pacts: [], items: [], prio: [], rules: [], ranks: {}, gear: {}, defences: {}, unitUp: {}, tree: emptyTree(),
+      pieces: strong
+        ? [
+          { kind: "champ", x: L.castles[seat].x, y: L.castles[seat].y, front: true },
+          { kind: "unit", type: "knight", x: L.castles[seat].x, y: L.castles[seat].y, front: true },
+          { kind: "unit", type: "knight", x: L.castles[seat].x, y: L.castles[seat].y, front: true },
+          { kind: "unit", type: "catapult", x: L.castles[seat].x, y: L.castles[seat].y, front: true },
+        ]
+        : [{ kind: "champ", x: L.castles[seat].x, y: L.castles[seat].y, front: true }],
+    });
+    const resBase = runBattle([mk("a", 0, true), mk("b", 1, false)], 54321, { N: L.N, dayNo: 3, fast: true });
+    const resTB = runBattle([mk("a", 0, true), mk("b", 1, false)], 54321, { N: L.N, dayNo: 3, fast: true, teamBounties: { b: 3 } });
+    const gbTB = resTB.goldBreak.a || {};
+    const gbSum = Object.values(gbTB).reduce((s, v) => s + v, 0);
+    const aGoldTB = resTB.results.find(x => x.pid === "a").gold;
+    const aGoldBase = resBase.results.find(x => x.pid === "a").gold;
+    return {
+      s2, sReset,
+      c1: teamBountyCastle(1), c3: teamBountyCastle(3), c6: teamBountyCastle(6),
+      h1: teamBountyHero(1), h3: teamBountyHero(3),
+      tbGold: gbTB.teamBounty || 0,
+      gbSum, aGoldTB, diff: aGoldTB - aGoldBase,
+    };
+  })()`);
+  assert.equal(r.s2.teamId, "west");
+  assert.equal(r.s2.streak, 2);
+  assert.equal(r.sReset.teamId, "east");
+  assert.equal(r.sReset.streak, 1);
+  assert.equal(r.c1, 60);
+  assert.equal(r.c3, 140);
+  assert.equal(r.c6, 220, "team bounty should cap at maxStreak=5");
+  assert.equal(r.h1, 25);
+  assert.equal(r.h3, 55);
+  assert.ok(r.tbGold >= 140, `Expected at least 140g team bounty from castle raze, got ${r.tbGold}`);
+  assert.equal(r.gbSum, r.aGoldTB, "goldBreak sum must equal total battle gold");
+  assert.ok(r.diff >= 140, "Team bounty must increase killer battle gold");
+});
