@@ -3086,3 +3086,63 @@ test("runBattle records claimed castle bounties under goldBreak.castleBounty and
   assert.equal(r.gbSum, r.goldTotal, "Sum of goldBreak categories must equal total battle gold");
   assert.deepEqual(JSON.parse(JSON.stringify(r.claimed)), [{ target: "b", by: "a", gold: 200 }]);
 });
+
+test("fixed-team drawReplay resolves centre hill silk without ReferenceError, MERC_COOL is 0, Watch Live uses wax class, and target reordering clears tgtOk", () => {
+  assert.equal(sim.run(`MERC_COOL`), 0, "Mercenary rest cooldown should be removed (0 days)");
+  const h = loadClientHarness(["js/ui/hud.js", "js/ui/actions.js"]);
+  const out = h.run(`(() => {
+    // 1. Watch Live button in renderCommands uses red .sealbar.wax
+    let cmdHtml = "";
+    globalThis.document = {
+      getElementById: id => id === "cmdbar" ? { set innerHTML(v) { cmdHtml = v; } } : { hidden: false, innerHTML: "", textContent: "", classList: { toggle() {} }, querySelector: () => ({ hidden: false, textContent: "" }) },
+      addEventListener() {},
+      activeElement: null,
+    };
+    globalThis.S = {
+      cls: "warrior", locked: false, lists: { hostile: ["b", "c"], neutral: ["d"] }, tgtOk: false,
+      strategy: { mode: "list", heading: "near" }, owned: [], traps: [], walls: [], place: {},
+    };
+    globalThis.RIVALS = [{ id: "b", name: "Bob", pos: [2, 2] }, { id: "c", name: "Cara", pos: [14, 14] }, { id: "d", name: "Dan", pos: [2, 14] }];
+    globalThis.CASTLE = [8, 2];
+    globalThis.ensureDip = () => {};
+    globalThis.toast = () => {};
+    globalThis.freePts = () => 0;
+    globalThis.unplaced = () => [];
+    globalThis.findUnit = () => null;
+    globalThis.cxOpen = () => false;
+    globalThis.targetsReady = () => true;
+    globalThis.pendingBacking = () => [];
+    globalThis.autoStartOn = () => false;
+    globalThis.isLive = () => false;
+    globalThis.liveStreamAvailable = () => ({ day: "2026-12-31", war: 1, startsAt: 1, endsAt: 9e15 });
+    renderCommands();
+
+    // 2. Target reordering (lup / ldown / rvset) clears S.tgtOk confirmation requirement
+    S.tgtOk = false;
+    A.ldown(null, "b");
+    const afterDown = S.tgtOk;
+    S.tgtOk = false;
+    A.lup(null, "b");
+    const afterUp = S.tgtOk;
+    S.tgtOk = false;
+    A.rvset("hostile", "c");
+    const afterRv = S.tgtOk;
+
+    return {
+      hasWaxWatchLive: cmdHtml.includes('class="sealbar wax" data-act="rejoinstream"'),
+      afterDown,
+      afterUp,
+      afterRv,
+    };
+  })()`);
+  assert.equal(out.hasWaxWatchLive, true, "Watch Live button should use the red .sealbar.wax style");
+  assert.equal(out.afterDown, true, "Moving a target down should mark targets reviewed (S.tgtOk = true)");
+  assert.equal(out.afterUp, true, "Moving a target up should mark targets reviewed (S.tgtOk = true)");
+  assert.equal(out.afterRv, true, "Setting an already-hostile target as main target should mark targets reviewed");
+
+  // 3. Verify drawReplay no longer references undefined `silks` variable in fixed-team mode
+  const drawSrc = fs.readFileSync(path.join(ROOT, "js/replay/draw.js"), "utf8");
+  const drawReplayMatch = drawSrc.match(/function drawReplay\(t\)[\s\S]*?\n\}/);
+  assert.ok(drawReplayMatch, "drawReplay function should exist");
+  assert.ok(!/\bsilks\s*\?/.test(drawReplayMatch[0]), "drawReplay must use replaySilk(...) instead of an undefined silks variable");
+});

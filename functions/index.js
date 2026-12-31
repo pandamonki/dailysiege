@@ -66,7 +66,7 @@ const send = (token, msg) => getMessaging().send({ token, data: { title: msg.tit
 
 // The client saves the public seal and private orders in one batch. A departure
 // can also leave everyone still playing ready to fight.
-exports.onPlayerSeal = onDocumentWritten({ document: "games/{gameId}/players/{uid}", region: TRIGGER_REGION }, async event => {
+exports.onPlayerSeal = onDocumentWritten({ document: "games/{gameId}/players/{uid}", region: TRIGGER_REGION, memory: "512MiB", timeoutSeconds: 60 }, async event => {
   const before = event.data?.before.data(), after = event.data?.after.data();
   if (!after || after.bot) return;
   const left = after.left && before && !before.left;

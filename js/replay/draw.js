@@ -409,7 +409,7 @@ function drawReplay(t) {
     const hProg = h ? h[1] : 0, hState = h ? h[5] : (actIdx >= 0 ? 1 : 0);
     const colIdx = actIdx >= 0 ? actIdx : leadIdx;
     const colPid = colIdx >= 0 ? R.order[colIdx] : null;
-    const silk = R.fixedTeams && colPid && silks ? silks.get(colPid) : null;
+    const silk = R.fixedTeams && colPid ? replaySilk(replay, colPid, time) : null;
     const hc = silk ? silk.col : (colPid ? R.colors[colPid] : null);
     drawCentreRing(t, hc, hProg, hState);
   }
@@ -425,7 +425,7 @@ function drawReplay(t) {
       ? (h[5] === 3 ? h[2] : h[5] === 1 ? (h[0] >= 0 ? h[0] : h[2]) : (h[3] > 0 ? h[2] : -1))
       : -1;
     const flagPid = flagIdx >= 0 ? R.order[flagIdx] : null;
-    const fSilk = R.fixedTeams && flagPid && silks ? silks.get(flagPid) : null;
+    const fSilk = R.fixedTeams && flagPid ? replaySilk(replay, flagPid, time) : null;
     const fCol = fSilk ? fSilk.col : (flagPid ? R.colors[flagPid] : null);
     const fBan = !fSilk && flagPid ? ((R.meta || []).find(m => m.kind === "castle" && m.pid === flagPid)?.banner || defaultBanner()) : null;
     queueCentreFlag(items, t, fCol, fBan, fSilk);

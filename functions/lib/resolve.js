@@ -255,12 +255,12 @@ async function resolveDue(db, gameId, { now: fixedTime, maxDays = 8, send = null
       let battleStream = FieldValue.delete();
       if (doc && !saved && !(await tx.get(battleRef)).exists) {
         tx.create(battleRef, doc);
-        // Give viewers three seconds to load the fight after publication. The saved
+        // Give viewers a brief beat to load the fight after publication. The saved
         // duration includes slow motion so planning stays closed until the last frame.
         // A delayed recovery or a host's test skip must not interrupt today's planning.
         const published = fixedTime ?? Date.now();
         if (!force && lockAt !== null && published < lockAt + STREAM_GRACE_MS) {
-          const starts = published + 3000;
+          const starts = published + 1000;
           battleStream = { day, war: doc.war, startsAt: Timestamp.fromMillis(starts),
             endsAt: Timestamp.fromMillis(starts + Math.round(doc.duration * 1000)) };
         }

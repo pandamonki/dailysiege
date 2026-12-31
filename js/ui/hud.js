@@ -45,13 +45,19 @@ function renderTop() {
     `</div>`;
   renderCommands();
 }
+function autoStartStarting() {
+  if (!isLive() || !autoStartOn() || !S || !S.locked) return false;
+  if (typeof autoStartCooldownUntil === "function" && autoStartCooldownUntil(LIVE.config) > Date.now()) return false;
+  const ck = liveClock(), humans = rosterFor(ck.week).filter(p => !p.bot);
+  return humans.length > 0 && humans.every(p => p.uid === LIVE.uid ? S.locked : p.sealedFor === ck.planDay);
+}
 function dailyPlanStrip() {
   if (!S || (isLive() && LIVE.readOnly)) return "";
   const liveWin = typeof liveStreamAvailable === "function" && liveStreamAvailable();
   if (liveWin) {
     return `<div class="plan-strip"><span class="ps-ok">Today's battle is still in progress. Orders can't be saved until it completes.</span><button class="ps-pill gold" data-act="rejoinstream">Watch live</button></div>`;
   }
-  if (S.locked) return `<div class="plan-strip locked"><span class="ps-ok">✓ Orders sealed · ${autoStartOn() ? "deadline" : "battle"} in ${countdown()}</span></div>`;
+  if (S.locked) return `<div class="plan-strip locked"><span class="ps-ok">${autoStartStarting() ? "⚔ All lords sealed · starting battle…" : `✓ Orders sealed · ${autoStartOn() ? "deadline" : "battle"} in ${countdown()}`}</span></div>`;
   const pills = [];
   const pending = unplaced(), soldiers = pending.filter(p => findUnit(p)).length;
   const hero = pending.includes("champ"), defences = pending.length - soldiers - Number(hero);
@@ -69,7 +75,7 @@ function renderCommands() {
   const liveWin = typeof liveStreamAvailable === "function" && liveStreamAvailable();
   const rehearse = `<button class="sealbar rehearse" data-act="battle"><b>REHEARSE</b><small>test battle</small></button>`;
   const seal = liveWin
-    ? `<button class="sealbar" data-act="rejoinstream"><b>WATCH LIVE</b><small>battle in progress</small></button>`
+    ? `<button class="sealbar wax" data-act="rejoinstream"><b>WATCH LIVE</b><small>battle in progress</small></button>`
     : `<button class="sealbar ${S.locked ? "sealed" : "wax"}" data-act="open" data-v="seal"><b>${S.locked ? "ORDERS SEALED ✓" : S.sealedSnap && isLive() ? "SEAL NEW ORDERS" : "SEAL ORDERS"}</b><small>${S.locked ? "tap to review" : S.sealedSnap && isLive() ? "previous orders still stand" : autoStartOn() ? `Auto-advance · ${countdown()} left` : countdown()}</small></button>`;
   const nb = (act, v, ico, label, extra = "") => `<button class="nb2" data-act="${act}" ${v != null ? `data-v="${v}"` : ""}><span class="ni">${ico}</span><span>${label}${extra}</span></button>`;
   document.getElementById("cmdbar").innerHTML =
@@ -147,6 +153,7 @@ function renderHint() {
   else if (typeof liveStreamAvailable === "function" && liveStreamAvailable()) h.innerHTML = `Today's battle is still in progress. Orders cannot be saved until it completes. <button data-act="rejoinstream">Watch live</button>`;
   else if (skippedNote()) h.innerHTML = skippedNote();
   else if (battlePending()) h.innerHTML = `The battle is being fought… results arrive within a few minutes.${window.DS && DS.isHost() ? ` <button data-act="dsresolve">Battle status</button>` : ""}`;
+  else if (autoStartStarting()) h.textContent = "All lords sealed — starting today's battle…";
   else if (S.locked && autoStartOn()) h.textContent = autoStartNote(LIVE.config);
   else if (S.locked) h.innerHTML = isLive() ? `Orders sealed. The battle is fought at ${lockLabel(LIVE.config)}.` : "Orders sealed. The battle plays out at dusk.";
   else if (WALL_BUILD?.sell) h.innerHTML = 'Tap a highlighted wall to sell it. <button data-act="wdone">Cancel</button>';
