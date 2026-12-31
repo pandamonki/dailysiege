@@ -78,6 +78,21 @@ exports.onPlayerSeal = onDocumentWritten({ document: "games/{gameId}/players/{ui
   await checkEarlyAutoStart(getFirestore(), event.params.gameId, { ...turn, send });
 });
 
+// Direct fast-path for auto-advance: when the last human seals, calling this skips Eventarc's
+// multi-second event delivery delay. resolveDue is transaction-safe so racing onPlayerSeal is harmless.
+exports.triggerAutoStart = onCall({ memory: "512MiB", timeoutSeconds: 60 }, async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
+  const gameId = String(request.data?.gameId || "");
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(gameId)) throw new HttpsError("invalid-argument", "Which game?");
+  const db = getFirestore();
+  const mem = await db.collection("games").doc(gameId).collection("members").doc(request.auth.uid).get();
+  if (!mem.exists) throw new HttpsError("permission-denied", "Not a member of this war.");
+  const day = typeof request.data?.day === "string" ? request.data.day : undefined;
+  const war = Number.isFinite(Number(request.data?.war)) ? Number(request.data.war) : undefined;
+  const days = await checkEarlyAutoStart(db, gameId, { day, war, send });
+  return { days };
+});
+
 // The one scheduled job: runs on clock-aligned 5-minute marks (:00, :05, :10, ...) so whole-hour and half-hour
 // battles resolve right on time within seconds, closed lobbies lock, and unsealed lords get reminders.
 exports.resolveDueBattles = onSchedule({ schedule: "*/5 * * * *", retryCount: 0 }, async () => {

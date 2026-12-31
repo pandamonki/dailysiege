@@ -197,14 +197,18 @@ async function resolveDue(db, gameId, { now: fixedTime, maxDays = 8, send = null
       seats = readyRoster(cfg, profiles);
       if (!seats) break;
     }
-    const W = await loadWorld(gameRef, cfg, day, profiles), lords = wRoster(W, wWeekOf(W, day)).length;
+    const [W, balOv, evCfg, saved] = await Promise.all([
+      loadWorld(gameRef, cfg, day, profiles),
+      loadBalanceOverrides(db),
+      loadEventConfig(db),
+      battleSaved(gameRef, day, cfg.war || 1),
+    ]);
+    const lords = wRoster(W, wWeekOf(W, day)).length;
     const humans = early && seats.filter(s => !s.bot);
     if (early && !humans.every(({ uid }) => W.players[uid].plans[day]?.sealed === true)) break;
     // a battle needs two lords; with fewer, the day simply passes
-    const [balOv, evCfg] = lords >= 2 ? await Promise.all([loadBalanceOverrides(db), loadEventConfig(db)]) : [null, null];
     const doc = lords >= 2 ? battleRecord(W, day, now, cfg.war || 1, balOv, evCfg) : null;
     const next = addDays(day, 1), after = addDays(day, 2);
-    const saved = doc ? await battleSaved(gameRef, day, cfg.war || 1) : false;
     const claimed = await db.runTransaction(async tx => {
       const cur = (await tx.get(gameRef)).data();
       if (!cur || cur.planDay !== day || (cur.war || 1) !== (cfg.war || 1)) return false; // someone else fought it, or a new war began

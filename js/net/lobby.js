@@ -537,6 +537,18 @@ function warInput(el) {
     if (k === "modeId" && typeof validMapForMode === "function") {
       sheet.draft.mapId = validMapForMode(sheet.draft.mapId, sheet.draft.modeId);
     }
+    if (["schedule", "create", "front"].includes(sheet.page) && typeof document !== "undefined") {
+      const dirty = warDirty(sheet), badSeats = +sheet.draft.seats < (sheet.page === "schedule" ? warSeats().people : 0);
+      let btn = document.getElementById("warsavebtn");
+      if (!btn && dirty && sheet.page === "schedule") {
+        const rev = document.querySelector('#paper .decision-footer [data-act="waropen"][data-v="start"]');
+        if (rev) {
+          rev.outerHTML = `<button id="warsavebtn" class="btn wax" data-act="lobbysave"${sheet.saving || badSeats ? " disabled" : ""}>Save changes</button>`;
+          btn = document.getElementById("warsavebtn");
+        }
+      }
+      if (btn) btn.disabled = !!sheet.saving || (sheet.page === "schedule" && !dirty) || badSeats;
+    }
   }
   else sheet[k] = el.value;
   if (k === "link") { sheet.invitation = null; sheet.error = ""; }
@@ -556,12 +568,14 @@ function warDraft(c) {
   return { name: String(c.name || ""), frontName: String(c.frontName || ""), hour: String(c.lockHour), tz: c.tz, close: "", seats: String(c.maxPlayers || 8), public: c.publicAlliances ? "1" : "0", autoStart: !!c.autoStart, autoStartGap: String(+c.autoStartGap || 0), next: String(+c.nextClose || 0), modeId, mapId };
 }
 function warDirty(s) { return !!s.draft && JSON.stringify(s.draft) !== s.initial; }
-function canCloseWarSheet() {
+function canCloseWarSheet(allowDiscard = false) {
   if (sheet?.type !== "warpanel") return true;
   if (sheet.saving) { toast("Please wait while this saves."); return false; }
   if (sheet.page === "identity") document.activeElement?.blur();
   if (warDirty(sheet) && warPanelValid(sheet)) {
+    if (allowDiscard && sheet.warn) return true;
     sheet.warn = sheet.page === "identity" ? !sheet.warn : true;
+    if (allowDiscard) toast("Unsaved changes — tap ✕ again to discard.");
     render(); return false;
   }
   return true;
@@ -633,11 +647,11 @@ function warSetup(s) {
   const zones = [...new Set([c.tz, local, "UTC", ...(Intl.supportedValuesOf?.("timeZone") || [])].filter(Boolean))];
   const review = !create && !front && lobby && !dirty && !s.saving;
   const action = review ? warLink("start", "Review start") :
-    `<button class="btn wax" data-act="lobbysave"${s.saving || (!create && !front && !dirty) || +d.seats < count ? " disabled" : ""}>${create ? "Create group" : front ? "Create battlefront" : "Save changes"}</button>`;
+    `<button id="warsavebtn" class="btn wax" data-act="lobbysave"${s.saving || (!create && !front && !dirty) || +d.seats < count ? " disabled" : ""}>${create ? "Create group" : front ? "Create battlefront" : "Save changes"}</button>`;
   return warPage(create ? "Create separate group" : front ? "Add parallel battlefront" : lobby ? "War setup" : "Schedule", `
     ${create ? "<p>Your existing wars continue. This group gets a new invitation.</p>" : front ? "<p>Runs a second war in parallel with the same group members. Both battlefronts feed into the shared Hall of Fame once completed.</p>" : `<p><b>Saved · ${hourLabel(c.lockHour)} ${esc(c.tz)}</b><br>${warTiming(c)}</p>`}
     ${dirty ? `<p class="tip" role="status">Unsaved changes. Save or discard before ${s.warn ? "leaving" : "continuing"}.</p>` : ""}
-    ${front ? `<label class="warfield">Battlefront name<input id="lobbyfront" type="text" maxlength="28" placeholder="e.g. Two Sides or Teams" value="${esc(d.frontName || "")}" data-war-field="frontName"></label>` : `<label class="warfield">Group name<input id="lobbyname" type="text" maxlength="32" placeholder="e.g. The Boys War" value="${esc(d.name || "")}" data-war-field="name"></label>`}
+    ${front ? `<label class="warfield">Battlefront name<input id="lobbyfront" type="text" maxlength="28" data-war-input="1" placeholder="e.g. Two Sides or Teams" value="${esc(d.frontName || "")}" data-war-field="frontName"></label>` : `<label class="warfield">Group name<input id="lobbyname" type="text" maxlength="32" data-war-input="1" placeholder="e.g. The Boys War" value="${esc(d.name || "")}" data-war-field="name"></label>${!create && c.frontName ? `<label class="warfield">Battlefront name<input id="lobbyfront" type="text" maxlength="28" data-war-input="1" placeholder="e.g. Two Sides or Teams" value="${esc(d.frontName || "")}" data-war-field="frontName"></label>` : ""}`}
     ${warSelect("lobbyhour", d.autoStart ? "Battle deadline" : "Battle time", hours.map(h => [h, hourLabel(h)]), d.hour, "hour")}
     ${warSelect("lobbytz", "Time zone", zones.map(t => [t, t]), d.tz, "tz")}
     ${lobby ? `${warSelect("lobbyclose", "Registration closes", closing, d.close, "close")}
@@ -980,7 +994,7 @@ function warPanelSheet() {
     if (!w) return warExpired();
     const swTitle = w.name ? `${w.name}${w.frontName ? ` · ${w.frontName}` : ""}` : (w.isHost ? "Your group" : w.host + "’s group");
     return warPage("Switch group?", `<h3>${esc(swTitle)} · War ${w.war}</h3><p>${esc(w.status)} · ${w.isHost ? "Host" : "Player"}</p>
-      <p>This opens the group on this device. Your other wars continue.</p>${warDecision(`<button class="btn wax" data-act="warswitch" data-v="${esc(w.id)}">Open group</button>`)}`, `Group ${esc(w.id)}`);
+      <p>This opens the group on this device. Your other wars continue.</p>${s.saving ? '<p role="status">Opening group…</p>' : ""}${warDecision(`<button class="btn wax" data-act="warswitch" data-v="${esc(w.id)}"${s.saving || DS_BUSY() ? " disabled" : ""}>${s.saving ? "Opening…" : "Open group"}</button>`)}`, `Group ${esc(w.id)}`);
   }
   if (s.page === "confirm") return warConfirmSheet(s);
   const c = LIVE.config, seats = warSeats(), { lobby, bots } = seats, mine = LIVE.players[LIVE.uid];

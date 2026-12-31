@@ -164,6 +164,12 @@ body.inreplay .action-rail, body.inreplay .hud-float { display: none; }
   .hud-btn b { font-size: 12px; }
   .hud-ico { min-width: 33px; padding: 2px; }
 }
+@media (max-width: 375px) {
+  .hud-btn { padding: 3px 3px; gap: 2px; }
+  .hud-btn b { font-size: 11px; }
+  .hud-btn .ci img.ui { width: 17px; height: 17px; }
+  .hud-ico { min-width: 30px; padding: 2px 1px; }
+}
 
 .dot {
   background: linear-gradient(180deg, #e54e3c, #b82c1e);

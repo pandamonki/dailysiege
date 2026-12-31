@@ -1,7 +1,7 @@
 // The day's twist, the contract board (Orders > Contracts), rehearsal, and the personal battle report
 
 // ----- today's twist and contracts, on this device -----
-const contractsOn = () => isLive() ? contractsFor(liveClock().planDay) : true;
+const contractsOn = () => true;
 const pracTwist = () => dayTwist("practice", DAY);
 function myTwist() { if (!S) return null; return isLive() ? wTwist(LIVE, liveClock().planDay) : pracTwist(); }
 function tomorrowTwist() { if (isLive()) { const ck = liveClock(); return ck.dayNo >= 7 ? undefined : wTwist(LIVE, addDays(ck.planDay, 1)); } return DAY >= 7 ? undefined : dayTwist("practice", DAY + 1); }
@@ -33,7 +33,7 @@ function twistStripHTML(compact, next) { // next: worded for the coming battle (
 }
 function contractsTab() {
   const tw = myTwist(), offers = myOffers(), lk = S.locked || (isLive() && LIVE.readOnly), on = contractsOn();
-  const cards = !on ? `<p class="muted">Contracts begin with the battle of ${esc(CONTRACTS_FROM)}.</p>` : !offers.length ? `<p class="muted">No contracts for you today.</p>` : offers.map(key => {
+  const cards = !offers.length ? `<p class="muted">No contracts for you today.</p>` : offers.map(key => {
     const k = contractParse(key), pay = contractPay(key, tw), took = S.contract === key;
     return `<button class="cxcard${took ? " on" : ""} t${k.c.tier}" data-act="cxpick" data-v="${took ? "" : esc(key)}" ${lk ? "disabled" : ""} aria-pressed="${took}">${artImg(ART.cx[k.id], "cxart")}<span class="cx-tx"><span class="cxh"><small class="cxtier t${k.c.tier}">${TIER_NAME[k.c.tier]}</small><b>${esc(k.c.name)}</b></span><span>${esc(contractText(key, cxName))}</span></span>
       <span class="cxpay">${pay.pts ? `<span class="cxrew">+${pay.pts} pt${pay.pts === 1 ? "" : "s"}</span>` : ""}<span class="cxrew g">+${pay.gold}g</span></span><span class="cxtick">${took ? "✓" : ""}</span></button>`; }).join("");
@@ -67,7 +67,7 @@ function personalReport(R) {
   }
   // takeaways: what to change tomorrow, tied to a decision on the planning screen
   const tips = [];
-  if (res.fellAt != null && res.fellAt < 150) tips.push(`Your castle fell early. Walls, a tower, fences on the attackers' path, or a wave set to "${waveV4Now() ? "When enemies reach my castle" : "When my castle is attacked"}" would buy time.`);
+  if (res.fellAt != null && res.fellAt < 150) tips.push(`Your castle fell early. Walls, a tower, fences on the attackers' path, or a wave set to "When enemies reach my castle" would buy time.`);
   if (hero && (hero.deaths || 0) >= 2) tips.push(`Your hero fell ${hero.deaths} times. More armour, a retreat rule in Orders, or a wave that hunts heroes would keep it fighting.`);
   if (units.length >= 3 && total > 0 && pct(units.reduce((a, u) => a + (u.dealt || 0), 0), total) < 30) tips.push(`Your soldiers dealt under a third of your damage. Train them, or change who they hit first in Orders.`);
   if (toCastle < 250 && res.castles === 0) tips.push(`You barely touched enemy castles, and each castle razed pays 125g in spoils to strengthen your army. Try a weaker target, or bring siege.`);

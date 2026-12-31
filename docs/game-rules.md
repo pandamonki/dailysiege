@@ -7,34 +7,6 @@ key values.
 
 Menus, registration, planning and deployment checked against the code on 19 Dec 2026.
 
-## Historical rule dates
-
-These earlier changes used flags on each lord's plan. `js/net/world.js` sets them by battle date and
-practice games always set all of them (`js/sim/plans.js`). New friends-war battles record which battle
-engine the server used, so later balance changes need no date gates.
-
-| From the battle of | Flag | What changes |
-|---|---|---|
-| 17 Nov | `trapV2` | Permanent traps, new trap damage, weaker walls, towers |
-| 19 Nov | `sdV2`, `wallV2`, `engV2` | Sudden death v2, walls block everyone, siege engine alert; bots buy defences by build |
-| 20 Nov | `ordV2` | Army plans and one fall-back condition; no if-then commands or soldier orders |
-| 20 Nov | `skV2` | Skill scaling v2: every rank adds an even step (`TREE_V2`); report records deaths, assists, damage |
-| 20 Nov | `shellV2` | Anti-Magic Shell fires the moment the hero engages an enemy hero (when off cooldown); no chosen delay |
-| 20 Nov | `itemV6` | Item rebalance: weaker Healing Salve and Ring of Health; stronger Anti-Magic Shell (7.5s magic immunity), Rune of Homecoming (reusable), Talisman of Will, Orb of Fire, Crystalys, Pipe of Insight and Boots |
-| 20 Nov | `allyV2` | Alliances v2: groups need every member's yes, winning allies share the top places by castle health, the lone wolf, bots in friends wars join the diplomacy |
-| 20 Nov | `waveV2` | Castle damage can bring waves out early. Waves defend the castle first, then join the Front. |
-| 20 Nov | `waveV3` | Each wave gets its own fallback time. See The battle for current timings. |
-| 20 Nov | `waveV4` | "Castle attacked" wave trigger becomes "enemies reach my castle" (within 3 tiles, or the first hit) |
-| 21 Nov | `placeV2` | Placement: one point per place, last scores 1, plus 2 for winning |
-| 22 Nov | `balV5` | Balance v5: hero rebalance (stats and skills), Hero damage and armour class for every hero, resting at home heals, regen items toned down, waves a flat 20s apart, triple castle points for a betrayal kill |
-| 26 Nov | `betrayV2` | Betray the whole alliance (every allied keep bombed at the same moment) and betrayal times picked from slots |
-| 23 Nov | `finV2` | Final-day alliances: day 7 pacts hold until one alliance is all that is left, then break and the allies fight on |
-| 27 Nov | `auraV2` | Aura items v2: no aura is stronger than 30% (Pipe of Insight 60% to 30%), and Mender's Charms from several heroes do not stack |
-| 23 Nov | `lvlV2` | Faster levelling: 3 to 4 levels a battle, up to level 25, smaller steps per level |
-| 26 Nov | `timeV1` | Fixed timing: opening swings and hero skill cooldowns by place in the line-up, not the battle's dice (see The battle) |
-| 26 Nov | `tuneV1` | Agency pass: item stats 15% stronger, bots answer yesterday's attacker, mercenaries arrive 10s in, the Rogue follows Combat settings (see Agency pass) |
-| 26 Nov | `zoneV1` | Zones: placement sets each soldier's job, one #1 target, Front plans, army temper, hill points, sudden-death damage tiebreak (see Zones) |
-
 ## The war
 
 - A war lasts seven battles. Each game day lords spend gold, place soldiers and seal their orders before the deadline.
@@ -329,7 +301,7 @@ the hero can recover 13.8 health. Against a target with only 20 health left, the
 - Since 18 Dec 2026 (`ITEM_COST_V2_FROM`), shop prices include a 30% increase rounded to the nearest 5 gold.
   See `itemCost` in `js/config/items.js` for prices by battle day.
 
-## Defences (from 17 Nov)
+## Defences
 
 - **Towers and walls stay fixed** from the moment you place them, including on the day you buy them.
   To change their position, sell or refund the structure and build a new one.
@@ -366,7 +338,7 @@ the hero can recover 13.8 health. Against a target with only 20 health left, the
   The planning rules always keep a way through to every castle.
 - **Smart pathing (`js/sim/pathing.js`):** Units plan full-map routes around trees, castles, anchored towers, and walls using deterministic 8-directional weighted A* with line-of-sight smoothing. Friendly walls are always routed around (only falling back to a brief escape if completely boxed in). Against enemy walls, each unit weighs the time to walk around the blockade against the time to break through based on its own move speed and wall damage: standard soldiers and heroes detour around partial blockades with a reasonable gap and breach sealed or heavily damaged walls; Raiders chop through sooner; Battering Rams and Catapults smash straight through walls in their path; and Powder Carts route around open gaps within ~10 extra tiles or detonate directly on the wall to blow it open when sealed off or when a detour is longer.
 
-## Orders (from 20 Nov)
+## Orders
 
 - Ties on points use seat order for daily ranks, bounties and Tavern odds. The same ordering determines catch-up positions.
 - **Targets:** at least 1 and up to 3 a day, in order, before you can seal. The army goes after the first one still standing. An ally (a pact
@@ -408,9 +380,9 @@ the hero can recover 13.8 health. Against a target with only 20 health left, the
   - **Arcane Surge:** +15% hero max health and 20% faster hero ability recharges (total hero cooldown reduction across Charm, Chrono Relic, and Arcane Surge is capped at 45%, `CD_MUL_MIN = 0.55`).
   - **Undying Resolve:** While below half health, the whole army deals +30% damage and takes 20% less damage.
 
-## Zones (`zoneV1`)
+## Zones
 
-Practice and real wars use these rules from the 26 Nov battle (`ZONE_V1_FROM` in `js/config/orders.js`). They replace the army plan, the fall-back list, the hero stance and the three target slots.
+Deployment tiles split into two zones (`zoneOfTile` in `js/config/orders.js`).
 
 - **Placement sets the job.** The deploy field splits into two zones (`zoneOfTile`): the **Guard** (tiles within 1.5 of the
   castle) stays home and defends; the **Front** (the rest of the field) marches on the #1 target. There are no flanks, so every
@@ -469,9 +441,7 @@ Practice and real wars use these rules from the 26 Nov battle (`ZONE_V1_FROM` in
   the sides still standing), not health alone.
 - Bots: each build has a Front plan (the shape, above, sets where soldiers stand); their temper follows their old stance.
 
-## Agency pass (`tuneV1`)
-
-Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orders.js`).
+## Hero and item tuning
 
 - **Talents:** the 25% agency-pass talent boost is baked directly into the skill-tree values in `js/config/trees.js`, so config values, the admin editor, hero tooltips, and the sim all use the same numbers directly.
 - The [damage and lifesteal](#damage-and-lifesteal) and [item](#other-item-effects) figures above already include the 15% bonus
@@ -489,11 +459,9 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
 ## The battle
 
 - **Opening timing.** Every fighter waits up to 0.8 seconds before its first swing, and each hero skill starts on a 2 to 5 second
-  cooldown (the ultimate 10 to 18). Until now these come from the battle's dice (the battle date in real wars), and in tests they
-  caused most of the luck in a battle. With fixed timing (`timeV1`, battles from 26 Nov, `TIME_V1_FROM` in `js/config/orders.js`; practice always)
-  they are spread by each fighter's place in its own lord's line-up (`fixedFrac` of its slot), so the same orders against the same
-  rivals give nearly the same battle, and no seat gets better timing than another (the first version counted fighters across the whole
-  battle, seat by seat, which favoured some seats). Real percentage chances (dodges, crits, misses, skill procs) stay random.
+  cooldown (the ultimate 10 to 18). These are spread by each fighter's place in its own lord's line-up (`fixedFrac` of its slot),
+  so the same orders against the same rivals give nearly the same battle, and no seat gets better timing than another.
+  Real percentage chances (dodges, crits, misses, skill procs) stay random.
 - Castles ring the map. The centre hill grants gold and hero experience. The longest hold of at least 10 seconds
   also earns 1 point before the day's weighting. Trees and walls block movement.
 - Open a wave under **Army → Deploy** and use **Send when** to choose an event, an earlier timer or **Fallback only**.
@@ -689,13 +657,12 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
   - Bot lords answer live proposals immediately using their deterministic terms.
 - **Private vs Public alliance visibility (War Lobby setting):** Before the war starts, hosts choose in **Host controls → War setup** whether newly formed alliances are **Private** (default — only the alliance's members see it until tonight's battle reveal) or **Public** (all lords in the war see newly formed alliances live in War Alliances and receive push notifications so they can counter-ally before battle). Departures from yesterday’s public lineup are visible immediately. Sealed betrayals remain private. A lord can choose to share the intended target with one ally through a private invitation.
 - **Alliance Notice Board & Shared Battle Plans:** Allied lords have a private **Board** tab inside Alliances where they can post short coordination notices and voluntarily share a sanitized snapshot of their current battle plan (army, hero build, orders — with allied targets, betrayals, bids and tavern bets stripped on the server). Teammates automatically load shared plans into their **Rehearse** simulations (with an on/off toggle) so allies can test coordinated pushes together without breaking fog of war.
-- Pacts carry over until disbanded or betrayed. Every member of an alliance is allied to every other member (`allyV2`, `js/sim/alliances.js`).
-- Final-day alliances (from 23 Nov, `finV2`): day 7 pacts no longer end at dawn. They hold into the battle, and the moment one alliance
+- Pacts carry over until disbanded or betrayed. Every member of an alliance is allied to every other member (`js/sim/alliances.js`).
+- Final-day alliances: day 7 pacts hold into the battle, and the moment one alliance
   is all that is left standing (or all that is left in sudden death) its pacts break: a banner, "The last alliance breaks", announces it,
   and the allies fight on until one lord wins. Allies never share the war's last victory. The idea: betray before you are betrayed.
-- Allies win together if only allies remain (days 1 to 6). From 20 Nov they share the top places, the one with the most castle health
-  left first, each scoring their place (only 1st gets the winner's bonus); before then every surviving ally took 1st place.
-- Lone wolf (from 20 Nov): while exactly one lord still standing is in no pact and at least one alliance stands, that lord's
+- Allies win together if only allies remain (days 1 to 6). They share the top places by combat contribution (castles razed, damage dealt, castle health left).
+- Lone wolf: while exactly one lord still standing is in no pact and at least one alliance stands, that lord's
   army and castle deal 10% more damage and have 10% more maximum health (current health scales with it) for each allied lord
   still standing, capped at **+30%** (`LONE_WOLF_STEP = 0.1`, `LONE_WOLF_CAP = 0.3`). It is checked every second of the battle, so it ends the moment a second lord stands alone (a pact
   broken by a betrayal or a fallen castle) or the lone wolf is in a pact, and the extra health goes with it.
@@ -722,7 +689,7 @@ Practice and real wars from the 26 Nov battle (`TUNE_V1_FROM` in `js/config/orde
     It appears in the betrayal banner. When betrayals overlap, the banner prioritises names over taunts.
   - **Post-betrayal focus:** Once a betrayal occurs, all non-Guard units prioritise the betrayed Castle (Base betrayal) or betrayed Hero then Castle (Hero betrayal), ignoring home fallback even if your own castle is attacked until your betrayal targets fall.
   - **Rewards, cast-out & Traitor badge:** Each executed betrayal awards `+1` base point plus `+1` per consecutive prior day allied together (computed server-side via `wPactAge`) when the betrayed ally is knocked out (castle falls for Betray Base; hero slain or castle falls for Betray Hero), capped at **4 betrayal points total per battle**, plus 25% of each victim's battle spoils. Without private support, the revealed traitor is cast out of the alliance while any remaining two allies stay allied (allowing a secondary betrayal); a cast-out traitor cannot be betrayed unless a bomb was already planted at their base. In post-match stats, betrayers are branded with a crimson **TRAITOR** badge for the rest of the war (like King and Bronson), and betrayers and victims can never share an alliance again in that war.
-- Bots in friends wars (from 20 Nov, `wBotDiplomacy` in `js/net/world.js`): each day a bot has a 30% chance to invite a
+- Bots in friends wars (`wBotDiplomacy` in `js/net/world.js`): each day a bot has a 30% chance to invite a
   lord with a small dowry; it accepts invitations that pay its price (anything if it is in the bottom half of the board);
   a bot in the bottom half plans to betray about 1 pact in 5. Practice bots follow their own script (`js/sim/bots.js`).
 - The Allies screen shows every alliance, the lords standing alone, whether lone wolf is on, bad blood (who betrayed whom)

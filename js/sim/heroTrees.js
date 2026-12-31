@@ -13,15 +13,15 @@ function makeTreeKit(X) {
   const backline = o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && (o.range || 1.1) >= 2;
   const foes = (e, x, y, r) => enemiesNear(e, x, y, r).filter(o => o.kind !== "totem");
   const rk = (e, bi, i) => (e.tr ? e.tr[bi][i] : 0);
-  const V2 = e => (P[e.pid] && P[e.pid].skV2 ? (P[e.pid].balV5 ? 5 : true) : false); // skill scaling v2 (battles from 20 Nov); 5 = the balance v5 values (TREE_V5) // skill scaling v2 (battles from 20 Nov)
-  const V = (e, bi, i, vi) => nodeVal(e.cls, bi, i, vi, rk(e, bi, i), V2(e));
+  const V2 = () => 5;
+  const V = (e, bi, i, vi) => nodeVal(e.cls, bi, i, vi, rk(e, bi, i), 5);
   let hc = { k: -1, m: {} }; // the heroes of each lord, worked out once a tick
   const heroes = pid => { const k = X.tickNo(); if (hc.k !== k) hc = { k, m: {} }; return hc.m[pid] || (hc.m[pid] = ents.filter(h => h.kind === "champ" && h.tr && h.pid === pid)); };
   const heroOf = (pid, cls, bi, i) => heroes(pid).find(h => !h.dead && h.cls === cls && rk(h, bi, i) > 0);
   const reach = e => e.reachBonus || 0;
-  // Balance V4: destructive skills also hit castles (a castle's centre counts as within reach a little sooner: it is a big target),
+  // Destructive skills also hit castles (a castle's centre counts as within reach a little sooner: it is a big target),
   // and when no soldiers are about they can be cast at a castle in range
-  const V4 = !!X.v4, forts = (e, x, y, r) => V4 ? ents.filter(c => !c.dead && c.kind === "castle" && hostile(e.pid, c.pid) && d(c, { x, y }) <= r + .4) : [];
+  const forts = (e, x, y, r) => ents.filter(c => !c.dead && c.kind === "castle" && hostile(e.pid, c.pid) && d(c, { x, y }) <= r + .4);
   const fortSpot = (e, range) => { const c = forts(e, e.x, e.y, range)[0]; return c ? { x: c.x, y: c.y, o: c, fort: 1 } : null; };
   const withAb = (name, fn) => { const old = X.getAb(); X.setAb(name); const r = fn(); X.setAb(old); return r; };
   // crowd control: heroes take half duration, siege engines half duration of a root
@@ -433,7 +433,7 @@ function makeTreeKit(X) {
     if (!dealt || !live(o)) { if (c === "mage" && rk(e, 2, 4)) e.msl = (e.msl || 0) + 1; return dealt; }
     if (c === "warrior") {
       if (rk(e, 1, 0)) { const f = V(e, 1, 0, 0) / 100; foes(e, o.x, o.y, 1.2).filter(x => x !== o).sort((a, b) => d(a, o) - d(b, o) || a.id - b.id).slice(0, 2).forEach(x => deal(e, x, e.atk * f, { aoe: 1 })); }
-      if (e.avatar) { aoe(o.x, o.y, 1.2, "#ffe082", .3); foes(e, o.x, o.y, 1.2).forEach(x => { if (x !== o) deal(e, x, e.atk * (P[e.pid] && P[e.pid].balV5 ? AVATAR_V5.splash : .5), { aoe: 1 }); if (x.kind !== "champ") cc(x, "stun", .5); }); if (o.kind !== "champ") cc(o, "stun", .5); }
+      if (e.avatar) { aoe(o.x, o.y, 1.2, "#ffe082", .3); foes(e, o.x, o.y, 1.2).forEach(x => { if (x !== o) deal(e, x, e.atk * AVATAR_V5.splash, { aoe: 1 }); if (x.kind !== "champ") cc(x, "stun", .5); }); if (o.kind !== "champ") cc(o, "stun", .5); }
     }
     if (c === "shaman" && rk(e, 0, 0)) { const x = minBy(foes(e, o.x, o.y, 2).filter(q => q !== o), q => d(q, o)); if (x) { shot(o, x, "#8fd3ff", 1); deal(e, x, e.atk * V(e, 0, 0, 1) / 100, { aoe: 1 }); } }
     if (c === "mage") {
@@ -720,7 +720,7 @@ function makeTreeKit(X) {
     pending.push({ ab: "Meteor Strike", at: +(T() + 1.6).toFixed(2), fn: () => {
       ev({ ty: "ultfx", k: "meteorhit", x, y, r: mr, dur: 2.2 }); aoe(x, y, mr, "#ff7a2a", 1.2); aoe(x, y, 1.8, "#ffd27a", .8);
       foes(e, x, y, mr).forEach(o => { deal(e, o, SKILL_FX.meteorDmg + e.atk * SKILL_FX.meteorAtk, { aoe: 1, big: 1 }); if (live(o)) cc(o, "stun", SKILL_FX.meteorStun); });
-      ents.filter(c => !c.dead && c.kind === "castle" && hostile(e.pid, c.pid) && hyp(c.x - x, c.y - y) <= mr).forEach(c => deal(e, c, V4 ? SKILL_FX.meteorCastle : 400, { aoe: 1, big: 1 }));
+      ents.filter(c => !c.dead && c.kind === "castle" && hostile(e.pid, c.pid) && hyp(c.x - x, c.y - y) <= mr).forEach(c => deal(e, c, SKILL_FX.meteorCastle, { aoe: 1, big: 1 }));
       walls.forEach(w => { if (w.hp > 0 && hostile(e.pid, w.pid) && hyp(w.x0 + .5 - x, w.y0 + .5 - y) <= mr) { w.hp = 0; aoe(w.x0 + .5, w.y0 + .5, .8, "#a08050", .5); } });
       addZone(e, { x, y, r: 2.2, dur: SKILL_FX.meteorBurnDur, every: 1, c: "#ff7a2a", k: "fire", fn: z => foes(e, z.x, z.y, z.r).forEach(o => deal(e, o, SKILL_FX.meteorBurnDps, { aoe: 1 })) }); } });
     return { x, y };
@@ -800,7 +800,7 @@ function makeTreeKit(X) {
       const c0 = Math.floor(e.x + ux * dist + px * s), r0 = Math.floor(e.y + uy * dist + py * s), key = c0 + "," + r0;
       if (tried.has(key) || blocked(c0, r0)) continue;
       tried.add(key);
-      const w = { id: walls.length, pid: e.pid, x0: c0, y0: r0, dir: Math.abs(uy) >= Math.abs(ux) ? "h" : "v", hp: WALL_HP_V1[tier - 1], maxhp: WALL_HP_V1[tier - 1], tier, born: T() };
+      const w = { id: walls.length, pid: e.pid, x0: c0, y0: r0, dir: Math.abs(uy) >= Math.abs(ux) ? "h" : "v", hp: WALL_TIERS[tier - 1].hp, maxhp: WALL_TIERS[tier - 1].hp, tier, born: T() };
       walls.push(w); placedWalls.push(w);
       aoe(w.x0 + .5, w.y0 + .5, .85, "#c9a46a", .7);
     }

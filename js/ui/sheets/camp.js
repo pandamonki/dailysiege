@@ -5,12 +5,11 @@ const mercDocOf = k => { if (isLive()) { const ck = liveClock(), b = LIVE.battle
 const mercWait = id => mercCool(id, null, mercDocOf);
 const myBids = (state = S) => Object.entries(state.bids || {}).filter(([id, b]) => b.day === planDayKey() && MERCS[id]);
 const bidsReserved = (state = S) => myBids(state).reduce((a, [, b]) => a + b.gold, 0);
-const mercV2Now = () => (typeof isLive === "function" && isLive() ? mercV2For(liveClock().planDay) : true);
 const mercDayNo = () => (isLive() ? liveClock().dayNo : DAY);
 const mercToday = () => mercRoster(mercDayNo(), mercWait);
-const mercSeenKey = () => (mercV2Now() ? "d" + planDayKey() : isLive() ? liveClock().week : "p");
+const mercSeenKey = () => "d" + planDayKey();
 const mercDue = () => !!S && !S.lobbyPrep && mercOpen() && !S.mercIntro && S.mercSeen !== mercSeenKey();
-const mercDraft = k => { const d = sheet && sheet.bidDraft && sheet.bidDraft[k]; if (d != null) return d; const b = (S.bids || {})[k]; return b && b.day === planDayKey() ? b.gold : mercMin(k, mercV2Now()); };
+const mercDraft = k => { const d = sheet && sheet.bidDraft && sheet.bidDraft[k]; if (d != null) return d; const b = (S.bids || {})[k]; return b && b.day === planDayKey() ? b.gold : mercMin(k); };
 function bidSummary() { const b = myBids(); return b.length ? b.map(([id, x]) => `${MERCS[id].name} ${x.gold}g`).join(", ") : ""; }
 const mercSprites = m => Object.entries(m.units.reduce((a, t) => { a[t] = (a[t] || 0) + 1; return a; }, {})).map(([t, n]) => `<span class="munit"><img alt="" src="${spriteURL(t)}">${n > 1 ? "×" + n : ""}</span>`).join("");
 const mercTotal = (m, k) => m.units.reduce((a, t) => a + UNITS[t][k], 0);
@@ -150,7 +149,6 @@ function mercsTabHTML() {
       <p class="muted">Currently Day ${mercDayNo()} of 7 · Place wagers on the <b>Betting</b> tab while you wait.</p>
     </div>`;
   }
-  if (!mercV2Now()) return campSheetV1Body();
   const today = planDayKey(), R = mercToday(), pick = [R.head, ...R.tiles].includes(sheet.pick) ? sheet.pick : R.head, myBid = id => { const b = (S.bids || {})[id]; return b && b.day === today ? b.gold : 0; };
   const hm = MERCS[R.head], hb = myBid(R.head);
   const headCard = `<button class="mhead${pick === R.head ? " on" : ""}" data-act="mpick" data-v="${R.head}" aria-label="${esc(hm.name)}">

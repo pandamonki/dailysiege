@@ -4,8 +4,8 @@ const typeLine = ([a, r]) => `${ATK_TYPES[a].name} attack · ${ARMOUR_TYPES[r]} 
 // the attack and armour line with an i button that opens what each is strong and weak against (key: unique on the sheet)
 const mulPct = m => Math.round(m * 100) + "%";
 function typeInfo(types, key) {
-  const [a, r] = types, open = sheet && sheet.tinfo === key, arm = { light: "Light", medium: "Medium", heavy: "Heavy", fortified: "Castles", ...(balV5Now() ? { hero: "Heroes" } : {}) };
-  const deals = Object.keys(arm).map(k => [arm[k], typeMultiplier(a, k)]), takes = Object.keys(ATK_TYPES).filter(k => k !== "pure" && (k !== "hero" || balV5Now())).map(k => [ATK_TYPES[k].name, typeMultiplier(k, r)]);
+  const [a, r] = types, open = sheet && sheet.tinfo === key, arm = { light: "Light", medium: "Medium", heavy: "Heavy", fortified: "Castles", hero: "Heroes" };
+  const deals = Object.keys(arm).map(k => [arm[k], typeMultiplier(a, k)]), takes = Object.keys(ATK_TYPES).filter(k => k !== "pure").map(k => [ATK_TYPES[k].name, typeMultiplier(k, r)]);
   const chip = ([n, m], good) => `<span class="tm ${m > 1.02 ? (good ? "g" : "b") : m < .98 ? (good ? "b" : "g") : "n"}">${esc(n)} <b>${mulPct(m)}</b></span>`;
   return `<div class="tinfo${open ? " open" : ""}"><button class="tline" data-act="tinfo" data-v="${key}" aria-expanded="${open}"><span>${esc(ATK_TYPES[a].name)} attack · ${esc(ARMOUR_TYPES[r])} armour</span><i class="ibtn" aria-hidden="true">i</i></button>
     ${open ? `<div class="tmx"><div><small>${esc(ATK_TYPES[a].name)} attack deals</small><div class="tms">${deals.map(x => chip(x, true)).join("")}</div><small class="muted">${esc(ATK_TYPES[a].note)}</small></div>
@@ -13,9 +13,9 @@ function typeInfo(types, key) {
 }
 function typesHTML() {
   const cell = v => `<td class="tm ${v > 1.05 ? "up" : v < .95 ? "down" : ""}">${Math.round(v * 100)}%</td>`;
-  const HT = c => heroTypes(c, balV5Now()), who = (k) => [...Object.keys(CLASS_TYPES).filter(c => HT(c)[1] === k).map(c => [c]).map(([c]) => CLASSES[c].name), ...Object.entries(UNIT_TYPES).filter(([, t]) => t[1] === k).map(([u]) => UNITS[u].name), ...(k === "fortified" ? ["Castles"] : [])].join(", ");
-  const uses = (k) => [...Object.keys(CLASS_TYPES).filter(c => HT(c)[0] === k).map(c => [c]).map(([c]) => CLASSES[c].name), ...Object.entries(UNIT_TYPES).filter(([, t]) => t[0] === k).map(([u]) => UNITS[u].name), ...(k === "pierce" ? ["Castle towers"] : []), ...(k === "pure" ? ["Traps"] : [])].join(", ");
-  return `<p class="muted">Every attack has a type and every body has an armour class. The table shows how much damage each attack type deals to each armour class. ${balV5Now() ? "Every hero wears Hero armour. Attacks use Hero damage unless a skill specifies another type. Apply the percentages below before individual armour and block." : "Heroes' abilities use their class's attack type."}</p>
+  const HT = () => heroTypes(), who = (k) => [...Object.keys(CLASS_TYPES).filter(c => HT()[1] === k).map(c => [c]).map(([c]) => CLASSES[c].name), ...Object.entries(UNIT_TYPES).filter(([, t]) => t[1] === k).map(([u]) => UNITS[u].name), ...(k === "fortified" ? ["Castles"] : [])].join(", ");
+  const uses = (k) => [...Object.keys(CLASS_TYPES).filter(c => HT()[0] === k).map(c => [c]).map(([c]) => CLASSES[c].name), ...Object.entries(UNIT_TYPES).filter(([, t]) => t[0] === k).map(([u]) => UNITS[u].name), ...(k === "pierce" ? ["Castle towers"] : []), ...(k === "pure" ? ["Traps"] : [])].join(", ");
+  return `<p class="muted">Every attack has a type and every body has an armour class. The table shows how much damage each attack type deals to each armour class. Every hero wears Hero armour. Attacks use Hero damage unless a skill specifies another type. Apply the percentages below before individual armour and block.</p>
   <div class="tbl"><table><thead><tr><th>Attack ↓ / Armour →</th>${Object.values(ARMOUR_TYPES).map(n => `<th>${n}</th>`).join("")}</tr></thead><tbody>
   ${Object.keys(TYPE_TABLE).map(k => `<tr><td>${ATK_TYPES[k].name}</td>${Object.keys(ARMOUR_TYPES).map(r => cell(typeMultiplier(k, r))).join("")}</tr>`).join("")}</tbody></table></div>
   <div class="sec"><h3>Who uses what</h3>${Object.keys(ATK_TYPES).map(k => `<p><b>${ATK_TYPES[k].name}:</b> ${uses(k) || "–"}. <span class="muted">${ATK_TYPES[k].note}</span></p>`).join("")}
@@ -27,7 +27,7 @@ function typesHTML() {
 function boardRows(through = DAY - 1) { // [{id,name,color,banner,cls,lvl,pts,last}]
   if (!isLive()) {
     const pts = practiceBoard(through), last = (S.pHist || {})["day" + through];
-    const ids = ["you", ...RIVALS.map(r => r.id)], botLvl = Math.min(heroMaxLvl(heroV3Now(), lvlV2Now()), pracLvl(DAY)); // the same levels the practice battle uses
+    const ids = ["you", ...RIVALS.map(r => r.id)], botLvl = Math.min(heroMaxLvl(), pracLvl(DAY)); // the same levels the practice battle uses
     return ids.map(id => { const rv = RIVALS.find(r => r.id === id); return { id, me: id === "you", name: rv ? rv.name : "You", color: rv ? rv.color : MY_COLOR, banner: rv ? rv.banner : S.banner, cls: rv ? (seeArmies() ? rv.cls : null) : S.cls, lvl: rv ? botLvl : level(), pts: pts[id] || 0, last: last ? last.results.find(r => r.pid === id)?.points ?? null : null }; });
   }
   const ck = liveClock(), roster = rosterFor(ck.week), pts = standings(ck.week), lastKey = Object.keys(LIVE.battles).filter(k => LIVE.battles[k].week === ck.week).sort().pop(), lb = lastKey && LIVE.battles[lastKey];
@@ -228,7 +228,7 @@ function pointsGuideHTML() {
     <li><b>Betrayal:</b> +1 pt + 1 per prior day allied per knocked-out ally (max ${TREACHERY_CAP}).</li>
   </ul></details>`;
 }
-function fixedTeamGroupsFor(ids, modeId) {
+function fixedTeamGroupsFor(ids, modeId, nameFn) {
   const mId = modeId || (typeof currentWarModeId === "function" ? currentWarModeId() : "classic");
   const mDef = typeof modeDef === "function" ? modeDef(mId) : null;
   if (!mDef || !mDef.fixedTeams || typeof modeTeams !== "function") return null;
@@ -238,7 +238,14 @@ function fixedTeamGroupsFor(ids, modeId) {
   const tCols = typeof teamColsForMode === "function" ? teamColsForMode(mId) : TEAM_COLS;
   const groups = defs.map((t, i) => ({ ...t, ids: t.pids.slice(), col: tCols[i % tCols.length] }));
   if (typeof crestAnimals === "function") crestAnimals(groups);
-  if (typeof animalTeamName === "function") groups.forEach(g => { g.name = animalTeamName(g.animal); });
+  const resolveName = pid => {
+    if (typeof nameFn === "function") { const v = nameFn(pid); if (v) return v; }
+    if (isLive()) return typeof nameOf === "function" ? nameOf(pid) : pid;
+    if (pid === "you") return "You";
+    const rv = typeof RIVALS !== "undefined" && Array.isArray(RIVALS) ? RIVALS.find(r => r.id === pid) : null;
+    return (rv && rv.name) || pid;
+  };
+  if (typeof allianceTitle === "function") groups.forEach(g => { g.name = allianceTitle(resolveName(g.pids[0])); });
   return groups;
 }
 function boardSheet() {
@@ -650,6 +657,15 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.56.1 · Alliances, Ritual HUD, Auto-Advance & UI Fixes", date: "2027-01-01", size: "small",
+    items: [
+      "Unified alliance names across team and FFA modes so alliances always show as Alliance of the lead player's name (removing animal house titles) across muster screens, hill overlays, leaderboards, battle recaps, share cards, and war results.",
+      "Replaced the top-bar Ultimate chip with a Weekly Ritual blood-chalice icon that shows whether your once-per-war ritual is available, active tonight, or used, and opens Rituals on tap.",
+      "Changed the mobile push notification badge icon to a flag on a hill.",
+      "Sorted fixed-team target lists so enemies appear at the top and allies sit at the bottom, and fixed the Alliances header to show teammates in team modes.",
+      "Fixed group switching (Open group loading/race fix), live-enabled Save changes when renaming a group or battlefront in War Setup, fixed the Current war and War settings close button, cleaned up duplicate Watch Live banners, moved Orders tab notification dots to tab corners so tabs never clip on phones, and fixed 4-player team crowning podium alignment.",
+      "Added a direct server fast-path for auto-advance battles so single-player and last-to-seal matches start within 1–2 seconds.",
+    ] },
   { v: "v1.56 · Parallel Battlefronts, Hall of Fame Stats & Balance", date: "2026-12-31", size: "large",
     sections: [["Groups & Parallel Battlefronts", [
       "Hosts can now name war groups during creation or in War Setup, and spin up multiple parallel battlefronts inside the same group (for example running a Classic FFA and a Two Sides war at the same time) with shared members and a unified Hall of Fame.",

@@ -99,48 +99,8 @@ const ITEMS = {
   chronorelic:  { name: "Chrono Relic",       g: "⏳", col: "#58e8c0", cost: 1680, tier: 4, kind: "passive", desc: "+138 health and 18% shorter ability and item cooldowns." },
   rapier:       { name: "Divine Rapier",      g: "⚔", col: "#ffd34d", cost: 2600, fixed: true, tier: 4, kind: "passive", desc: `+100 weapon damage before crits. Drops on death. Heroes without one seek it within ${RAPIER_SEEK_R} tiles. If all six slots are full, the cheapest item goes into the backpack until a slot opens. Unclaimed swords go to the centre.` },
 };
-// From BAL_V4_FROM the stat items are twice as strong for the hero (ITEM_BOOST in sim/battle.js) and the area-buff items are stronger (AURA_BOOST). These are the texts shown then.
-const ITEM_DESC_V4 = {
-  whetstone: "+14% attack damage.", jerkin: "+12% health.", sandals: "+12% move speed.", buckler: "Take 8% less damage from everything.",
-  boots: "+20% move speed. Catch the fleeing, or run from the strong.", gauntlets: "+30% attack damage.", ringprot: "Take 16% less damage from everything.",
-  hpring: "+16% health, and you regenerate 1.2% of your health every second.", vanguard: "+30% health, and blocks 12 damage from every normal hit you take. Soldiers' blows barely scratch you.",
-  shiva: "Take 12% less damage. When 2 or more foes are within 3 tiles: a freezing blast hits them for 140 damage and slows them 40% for 4s.",
-  daedalus: "+30% attack damage. Your attacks have a 25% chance to crit for 2.4x damage.",
-  banner: "Aura: allies within 3 tiles deal 24% more damage.", standard: "Aura: allies within 3 tiles take 24% less damage.",
-  mender: "Aura: heals allies within 3 tiles for 8 health per second.", pipe: "Aura: you and allies within 3 tiles take 50% less damage from enemy hero abilities and ultimates.",
-};
-// Flat items from ITEMS_V5_FROM (ITEM_FLAT in sim/battle.js): stat items add flat amounts to the hero, the Iron Standard's aura is 18%
-let ITEMS_V5_FROM = "2026-11-17"; const itemsV5For = d => String(d) >= ITEMS_V5_FROM;
-// Survivor bonus from SURV_FROM: +1 point to a lord whose hero is alive when the battle ends (SURVIVOR_PTS in sim/battle.js)
-let SURV_FROM = "2026-11-17"; const survFor = d => String(d) >= SURV_FROM;
-// Anti-Magic Shell v2 from SHELL_V2_FROM: no chosen delay. It fires the moment the hero engages an enemy hero, whenever it is off cooldown
-let SHELL_V2_FROM = "2026-11-20"; const shellV2For = d => String(d) >= SHELL_V2_FROM;
-// Items v6 from ITEMS_V6_FROM (ITEM_V6 in sim/battle.js): weaker Salve and Ring of Health; stronger Shell, Rune, Will, Orb of Fire, Crystalys, Pipe, Boots
-let ITEMS_V6_FROM = "2026-11-20"; const itemsV6For = d => String(d) >= ITEMS_V6_FROM;
-const ITEM_DESC_V6 = {
-  salve: "Below half health: heals 220 health.", hpring: "+120 health, and you regenerate 8 health every second.",
-  boots: "+0.42 tiles a second move speed. Catch the fleeing, or run from the strong.",
-  antimagic: "On engaging a hero, reduces each hit from abilities, ultimates and magic attacks to 1 damage for 7.5s, before shields.",
-  scroll: "When your castle is attacked or you drop below 30% health, away from home: a 1.5s channel, then you and every ally within 4 tiles are teleported back to base. 45s cooldown.",
-  talisman: "Stuns, roots, slows and silences on you last 75% shorter.",
-  fireorb: "If your target survives, other foes within 1.5 tiles take 50% of the hit before their own defences. Works with other orbs.",
-  crystalys: "Basic attacks have a 25% chance to crit for 1.8× damage. Daedalus overrides Crystalys. Their chances do not stack.",
-  pipe: "Aura: you and allies within 4 tiles take 60% less damage from enemy hero abilities and ultimates.",
-};
-// Items v7 (balance v5, battles from BAL_V5_FROM; ITEM_V7 in sim/battle.js): the regeneration items were too strong for their price
-const ITEM_DESC_V7 = { herbs: "Regenerate 3 health every second.", hpring: "+120 health, and you regenerate 5 health every second.", mender: "Aura: heals allies within 3 tiles for 5 health per second." };
-const ITEM_DESC_V5 = {
-  whetstone: "+6 attack damage.", jerkin: "+100 health.", sandals: "+0.2 tiles a second move speed.", buckler: "Blocks 3 damage from every normal hit you take.",
-  herbs: "Regenerate 5 health every second.", boots: "+0.35 tiles a second move speed. Catch the fleeing, or run from the strong.", gauntlets: "+12 attack damage.",
-  ringprot: "Blocks 6 damage from every normal hit you take.", salve: "Below half health: heals 300 health.", elixir: "When you engage a foe: 0.2 seconds faster between attacks for 8s.",
-  hpring: "+140 health, and you regenerate 10 health every second.", vanguard: "+260 health, and blocks 12 damage from every normal hit you take. Soldiers' blows barely scratch you.",
-  shiva: "Blocks 5 damage from every normal hit. When 2 or more foes are within 3 tiles: a freezing blast hits them for 140 damage and slows them 40% for 4s.",
-  daedalus: "+12 attack damage. Your attacks have a 25% chance to crit for 2.4x damage.",
-  banner: "Aura: allies within 3 tiles deal 24% more damage.", standard: "Aura: allies within 3 tiles take 18% less damage.",
-  mender: "Aura: heals allies within 3 tiles for 8 health per second.", pipe: "Aura: you and allies within 3 tiles take 50% less damage from enemy hero abilities and ultimates.",
-};
-// the stat bonuses a hero's flat items add on top of its own (scaled by ITEM_X from tuneV1)
-const itemScale = day => (day ? tuneV1For(day) : (typeof tuneV1Now === "function" ? tuneV1Now() : true)) ? ITEM_X : 1;
+// The stat bonuses a hero's flat items add on top of its own (scaled by ITEM_X)
+const itemScale = () => ITEM_X;
 let FANG_LIFESTEAL = .12;
 const ITEM_ATK = { whetstone: 4, gauntlets: 8, broadsword: 15, warblade: 18, stormedge: 9, basher: 17, mkb: 20, daedalus: 26, rapier: 100 };
 const ITEM_HP = { jerkin: 70, hpring: 105, hauberk: 100, wardcloak: 120, chronorelic: 120, mirrorshield: 135, cuirass: 120, vanguard: 180, heart: 315 };
@@ -184,32 +144,6 @@ const itemAtk = (items, day) => { const ix = itemScale(day); return [...new Set(
 const itemHp = (items, day) => { const ix = itemScale(day); return [...new Set(items || [])].reduce((a, k) => a + (ITEM_HP[k] || 0) * ix, 0); };
 const itemSpd = (items, day) => { const ix = itemScale(day); return [...new Set(items || [])].reduce((a, k) => a + (ITEM_SPD[k] || 0) * ix, 0); };
 const atkSplit = (base, extra) => `<span class="batk">${Math.round(base)}</span>${extra ? `<span class="iatk">+${Math.round(extra)}</span>` : ""}`;
-// day: a replayed battle is described as it was fought
-// Aura items v2 (plans stamped auraV2, battles from AURA_V2_FROM; AURA_V2 in sim/battle.js): no aura is stronger than 30%, and Mender's Charms from several heroes do not stack
-let AURA_V2_FROM = "2026-11-27"; const auraV2For = d => String(d) >= AURA_V2_FROM;
-const ITEM_DESC_AURA2 = {
-  banner: "You and allies within 3 tiles deal 24% more damage. Multiple Banners do not stack.",
-  standard: "You and allies within 3 tiles take 18% less damage. Multiple Standards do not stack.",
-  pipe: "You and allies within 4 tiles take 30% less damage from hero abilities and ultimates. Multiple Pipes do not stack.",
-  mender: "You and allies within 3 tiles heal 5 health per second. Multiple Mender's Charms do not stack.",
-};
-// Agency pass (tuneV1): stat items are ITEM_X (1.15x) stronger; show the real numbers in the shop and tooltips
-const ITEM_DESC_TUNE1 = {
-  whetstone: `+${scaledItemAttack(ITEM_ATK.whetstone, ITEM_X)} attack at every level. Stacks with other attack items and boosts attack-based skills.`,
-  jerkin: "+115 health.", sandals: "+0.23 tiles a second move speed.",
-  buckler: "Blocks 2.4 damage from every normal hit you take. Damage block items do not stack (highest applies).", boots: "+0.48 tiles a second move speed. Catch the fleeing, or run from the strong.",
-  gauntlets: `+${scaledItemAttack(ITEM_ATK.gauntlets, ITEM_X)} attack at every level. Stacks with other attack items and boosts attack-based skills.`,
-  ringprot: "Blocks 4.8 damage from every normal hit you take. Damage block items do not stack (highest applies).",
-  hpring: "+138 health, and you regenerate 5 health every second.",
-  vanguard: "+299 health, and blocks 9.7 damage from every normal hit you take. Damage block items do not stack (highest applies).",
-  fang: `Heal for ${(FANG_LIFESTEAL * ITEM_X * 100).toFixed(1)}% of the health you take from enemies. Spells and poison count too.`,
-  thornmail: "Reflects 17.25% of incoming melee damage after defences. Reflected hits can trigger lifesteal.",
-  frostdagger: "If your target survives, slow it by 30% for 1.5s. Works with other orbs.",
-  venomorb: "Poisons surviving targets for 3s. Deals at least 1 damage every 0.1s before shields. Hits refresh the duration. Works with other orbs.",
-  corruptorb: "After a hit, the target takes 15% more damage from everyone for 3s. Works with other orbs.",
-  shiva: "Blocks 4 damage from every normal hit (does not stack with other block items). When 2 or more foes are within 3 tiles: a freezing blast hits them for 140 damage and slows them 40% for 4s.",
-  daedalus: `+${scaledItemAttack(ITEM_ATK.daedalus, ITEM_X)} attack at every level. Basic attacks have a 25% chance to crit for 2.4× damage, including this bonus. Overrides Crystalys.`,
-};
 // What every item does under the current rules, built from the live numbers so edits in Admin show straight away
 function itemLiveDesc(k) {
   const ix = typeof ITEM_X === "number" ? ITEM_X : 1, F = ITEM_FX, r1 = v => +(+v).toFixed(1), r2 = v => +(+v).toFixed(2), pc = v => +(v * 100).toFixed(2) + "%";
@@ -264,11 +198,4 @@ function itemLiveDesc(k) {
   };
   return D[k] ? D[k]() : null;
 }
-const itemDesc = (k, day) => { const it = ITEMS[k]; if (!it) return ""; const d = day || (typeof isLive === "function" && isLive() ? liveClock().planDay : null);
-  if (!d || (tuneV1For(d) && auraV2For(d))) { const live = itemLiveDesc(k); if (live) return live; }
-  if ((!d || auraV2For(d)) && ITEM_DESC_AURA2[k]) return ITEM_DESC_AURA2[k];
-  if ((!d || tuneV1For(d)) && ITEM_DESC_TUNE1[k]) return ITEM_DESC_TUNE1[k];
-  if ((!d || balV5For(d)) && ITEM_DESC_V7[k]) return ITEM_DESC_V7[k];
-  if ((!d || itemsV6For(d)) && ITEM_DESC_V6[k]) return ITEM_DESC_V6[k];
-  if (k === "antimagic" && (!d || shellV2For(d))) return it.descV2;
-  if (!d || itemsV5For(d)) return ITEM_DESC_V5[k] || it.desc; return balV4For(d) && ITEM_DESC_V4[k] ? ITEM_DESC_V4[k] : it.desc; };
+const itemDesc = k => { const it = ITEMS[k]; return it ? (itemLiveDesc(k) || it.desc) : ""; };

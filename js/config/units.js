@@ -68,10 +68,8 @@ const unitUpDef = (type, tier) => (UNIT_UPGRADES[type] && UNIT_UPGRADES[type][ti
 const unitUpCost = (type, tier) => (unitUpDef(type, tier) || {}).cost || 0;
 const unitUpSpent = map => Object.entries(map || {}).reduce((s, [k, v]) => s + (v >= 1 ? unitUpCost(k, 1) : 0) + (v >= 2 ? unitUpCost(k, 2) : 0), 0);
 const unitUpStars = n => (n === 2 ? " ★★" : n === 1 ? " ★" : "");
-// Traps are permanent from TRAPS_V2_FROM: you buy one once, it stays where you put it and fires once in every battle. At most TRAP_CAP per lord.
-// Plans fought from that day are stamped trapV2 and use the stronger damage; older battles replay with the old numbers.
-let TRAPS_V2_FROM = "2026-11-17"; const trapsV2For = d => String(d) >= TRAPS_V2_FROM;
-const TRAP_CAP = 4, TOWER_CAP = 2, TRAP_DMG = { spike: 300, blade: 220, bomb: 210 }, TRAP_DMG_V1 = { spike: 90, blade: 60, bomb: 210 };
+// Traps are permanent: you buy one once, it stays where you put it and fires once in every battle. At most TRAP_CAP per lord.
+const TRAP_CAP = 4, TOWER_CAP = 2, TRAP_DMG = { spike: 300, blade: 220, bomb: 210 };
 let BOMB_R = 1.8, SAND_SECS = 8, SNARE_R = 1.5, SNARE_SECS = 3; // bomb splash radius; sand pit hold; snare hero-only trigger/AoE & hold
 const TRAPS = {
   spike: { name: "Spike Pit",  cost: 110, note: `Deals ${TRAP_DMG.spike} damage, ignoring armour, to the first enemy to step in. Fires once each battle.` },

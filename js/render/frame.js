@@ -75,7 +75,7 @@ function draw(t) {
       ctx.fillStyle = `rgba(255,224,130,${pulse})`; ctx.fillRect(q * ts + 2, r * ts + 2, ts - 4, ts - 4); });
   }
   if (S.phase === "orders" && S.lists) drawOrderArrows(t);
-  if (zoneV1Now() && !lift && !WALL_BUILD) drawZoneLabels();
+  if (!lift && !WALL_BUILD) drawZoneLabels();
   // everything that stands on the map, drawn back to front
   const items = [];
   const bd = typeof lordBadges === "function" ? lordBadges : () => null;

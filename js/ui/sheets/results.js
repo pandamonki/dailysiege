@@ -70,9 +70,9 @@ function resultsSheet() {
       hires && "−" + hires + " hires", signedGold(me.gold || 0) + " battle gold"];
     goldLine += `<div class="stat"><b>${signedGold(total)}</b><span>gold tomorrow (${parts.filter(Boolean).join(", ")})</span></div>`;
   }
-  const v2 = replay.day ? balV2For(replay.day) : true, wt = (replay.day ? pickV1For(replay.day) : pickV1Now()) ? (DAY_WEIGHT_PICK[dayNo] || 1) : dayWeight(v2, dayNo), finale = isLive() && replay.day && dayNo === 7 && R.week ? warFinale(R, N) : "";
+  const finale = isLive() && replay.day && dayNo === 7 && R.week ? warFinale(R, N) : "";
   const banOf = pid => ((R.meta || []).find(m => m.kind === "castle" && m.pid === pid) || {}).banner || null;
-  const tGroups = typeof fixedTeamGroupsFor === "function" ? fixedTeamGroupsFor(R.order, R.modeId) : null;
+  const tGroups = typeof fixedTeamGroupsFor === "function" ? fixedTeamGroupsFor(R.order, R.modeId, N) : null;
   const board = R.board ? (() => { const after = { ...R.board }; R.results.forEach(r => after[r.pid] = (after[r.pid] || 0) + r.points);
     if (tGroups) {
       const teams = tGroups.map(g => {

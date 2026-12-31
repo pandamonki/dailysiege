@@ -132,7 +132,7 @@ function helpFor(s) {
     return [title, [...body, ["Totems in battle", "Look for the soft green glow of Grounding Totem. It protects allies within 2.5 tiles for up to 8.5 seconds. Sparks rise from allies it heals. The tall golden carving is Totem of the Titan. Tap either to see its effects."]]];
   }
   if (t === "castle") { const tab = s.lobby ? "banner" : (s.tab || "recruit"); return HELP[tab] || null; }
-  if (t === "orders") { const tab = ["strategy", "tactics", "alliances", "rituals", "contracts"].includes(s.tab) ? s.tab : (s.grp === "alli" ? "alliances" : "strategy"); return HELP[tab === "strategy" && typeof zoneV1Now === "function" && zoneV1Now() ? "strategyZones" : tab]; }
+  if (t === "orders") { const tab = ["strategy", "tactics", "alliances", "rituals", "contracts"].includes(s.tab) ? s.tab : (s.grp === "alli" ? "alliances" : "strategy"); return HELP[tab === "strategy" ? "strategyZones" : tab]; }
   if (t === "seal") {
     const locked = typeof S !== "undefined" && S && S.locked;
     if (!autoStartOn()) return HELP[locked ? "sealed" : "seal"];

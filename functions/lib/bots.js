@@ -147,7 +147,6 @@ async function expandWar(db, gameId, targetSeats, { now = Date.now() } = {}) {
   const MAX_LORDS = g().get("MAX_LORDS");
   const wWeekOf = g().get("wWeekOf");
   const wRoster = g().get("wRoster");
-  const mapV2For = g().get("mapV2For");
   const seatLayout = g().get("seatLayout");
   const zoneFor = g().get("zoneFor");
   const remapPlanningState = g().get("remapPlanningState");
@@ -169,9 +168,8 @@ async function expandWar(db, gameId, targetSeats, { now = Date.now() } = {}) {
   const extra = Object.assign({ week }, avgLvl > 1 ? { startLvl: avgLvl, startLvlWeek: week, startDay: planDay } : {});
   const newBots = pickBotProfile({ gameId, pubsDocs: pubs.docs, liveDocs: live, k: addCount, now, cfg, extra });
 
-  const v2 = mapV2For(week);
-  const L0 = seatLayout(oldCount, v2);
-  const L1 = seatLayout(want, v2);
+  const L0 = seatLayout(oldCount, true);
+  const L1 = seatLayout(want, true);
   const newUids = curRoster.map(p => p.uid).concat(newBots.map(b => b.id));
   const war = cfg.war || 1;
 
@@ -246,7 +244,6 @@ async function claimBotSeat(db, gameId, uid, { botId = null, nick, real, cls, ba
   const addDays = g().get("addDays");
   const wWeekOf = g().get("wWeekOf");
   const wRoster = g().get("wRoster");
-  const mapV2For = g().get("mapV2For");
   const seatLayout = g().get("seatLayout");
   const zoneFor = g().get("zoneFor");
   const zoneSpots = g().get("zoneSpots");
@@ -291,7 +288,7 @@ async function claimBotSeat(db, gameId, uid, { botId = null, nick, real, cls, ba
   }
 
   // Build starting castle placement on this exact seat
-  const L = seatLayout(newUids.length, mapV2For(week));
+  const L = seatLayout(newUids.length, true);
   const castle = L.castles[idx];
   const zone = zoneFor(castle, L.N, L.castles, L.v2);
   const sp = zone && zone.size ? zoneSpots(castle, L.N, zone, []) : armySpots(castle, L.N);

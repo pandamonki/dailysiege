@@ -895,7 +895,7 @@ for (const name of engines) {
   });
   await step("set the army plan and fall-back", async () => { await closeAll(); await tap('#cmdbar [data-act="openorders"]'); await tap('#sheet .tabs button:has-text("Strategy")');
     if (await page.locator('#sheet [data-act="aplan"]').count()) { await tap('#sheet [data-act="aplan"][data-v="hunt"]'); await tap('#sheet [data-act="fback"][data-v="castle"]'); if (!(await js(() => S.strategy.plan === "hunt" && S.strategy.fallback === "castle"))) throw new Error("orders did not stick"); } await closeAll(); });
-  await step("zones: the Front plan and the temper reach the battle plan, there are no flanks, and waves have no zone choice", async () => { await closeAll(); if (!(await js(() => zoneV1Now()))) return;
+  await step("zones: the Front plan and the temper reach the battle plan, there are no flanks, and waves have no zone choice", async () => { await closeAll();
     await tap('#cmdbar [data-act="openorders"]'); await tap('#sheet .tabs button:has-text("Strategy")');
     if (!(await page.locator("#sheet .zjobs").count())) throw new Error("the Strategy tab does not show the army's jobs");
     await tap('#sheet [data-act="zfront"][data-v="hunt"]');
@@ -913,7 +913,7 @@ for (const name of engines) {
     if (!lines.includes(await js(() => ZONE_COL.front))) throw new Error("the map draws no route for the Front: " + JSON.stringify(lines));
     if (await page.locator('#sheet [data-act="wzone"]').count()) throw new Error("waves still offer a zone choice");
     await closeAll(); });
-  await step("zones: targets carry over to the next day and must be confirmed before sealing", async () => { await closeAll(); if (!(await js(() => zoneV1Now()))) return;
+  await step("zones: targets carry over to the next day and must be confirmed before sealing", async () => { await closeAll();
     const r = await js(() => { const ids = RIVALS.slice(0, 3).map(r => r.id); S.lists.hostile = ids.slice(); S.tgtOk = true; pickReset(); const kept = S.lists.hostile.join() === ids.join(), needs = !targetsReady(); return { kept, needs, n: pickMax() }; });
     if (!r.kept) throw new Error("the targets did not carry over"); if (!r.needs) throw new Error("carried-over targets did not ask to be confirmed"); if (r.n !== 3) throw new Error("only " + r.n + " target slots");
     await tap('#cmdbar [data-act="openorders"]'); await tap('#sheet .tabs button:has-text("Strategy")'); await tap('#sheet [data-act="tgtkeep"]');
@@ -1247,7 +1247,7 @@ for (const name of engines) {
       });
       const tree = emptyTree(); tree.base = 1; tree.b2 = [4, 4, 0, 2, 0, 1];
       const plans = [Object.assign(side("a", "shaman", tree, 7, [8, 9, 10, 11], "knight", 8), { items: ["heart"], gear: { armour: 2 } }),
-        Object.assign(side("b", "mage", emptyTree(), 13, [7, 8, 9, 11, 12, 13], "mage", 12), { gear: { weapon: 3, armour: 2 }, unitUp: { mage: 2 } })];
+        Object.assign(side("b", "mage", emptyTree(), 10, [7, 8, 9, 11, 12, 13], "mage", 10), { gear: { weapon: 3, armour: 2 }, unitUp: { mage: 2 } })];
       const res = runBattle(plans, 13, { duel: {}, N: 21, heroV3: true, ultV2: true, balV2: true, balV3: true, balV4: true, dayNo: 4 });
       res.names = { a: "You", b: "Rival" }; res.me = "a";
       replay = { res, time: 0, playing: false, speed: 1, done: false, logN: -1, auto: false };
@@ -1639,7 +1639,7 @@ for (const name of engines) {
     // Leaving the live battle returns to planning with a Watch live shortcut; rejoining shows the choice menu with Watch live, Watch replay, and Skip to scoreboard.
     await tap("#stream-leave");
     await page.waitForFunction(() => !LIVE.stream && mode === "plan", null, { timeout: 3000 });
-    await tap('#hint [data-act="rejoinstream"]');
+    await tap('[data-act="rejoinstream"]');
     await page.locator("#stream-live").waitFor({ timeout: 3000 });
     if (!await page.locator("#stream-beginning").isVisible() || !await page.locator("#stream-skip").isVisible())
       throw new Error("stream choice menu missing Watch replay or Skip to scoreboard");
@@ -1648,7 +1648,7 @@ for (const name of engines) {
     await tap("#stream-skip");
     await page.waitForFunction(day => !LIVE.stream && sheet?.type === "report" && sheet.id === day, day, { timeout: 3000 });
     await tap('#paper header [data-act="close"]');
-    await tap('#hint [data-act="rejoinstream"]');
+    await tap('[data-act="rejoinstream"]');
     await page.locator("#stream-live").waitFor({ timeout: 3000 });
     await tap("#stream-live");
     await at(13);

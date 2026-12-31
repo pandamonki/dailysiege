@@ -334,6 +334,13 @@
   const snapDoc = d => ({ exists: d != null, data: () => copy(d) });
   const snapCol = o => ({ docs: Object.entries(o).map(([id, d]) => ({ id, data: () => copy(d) })) });
   let emitT = null;
+  function finishAutoEnter(g) {
+    if (!DS.autoEnter || !g || !g.cfgCbs.length) return;
+    DS.autoEnter = false;
+    if (g.id && DS.autoRegister === g.id && g.game && !g.pubs[g.seat]) { DS.autoRegister = null; joinGame(); }
+    else if (g.game && g.pubs[g.seat] && !g.pubs[g.seat].left && !g.pubs[g.seat].pending) A.playgo();
+    else { sheet = { type: "game" }; redraw(); }
+  }
   function emit(g, now) { // pass the latest data on to the game, once everything has loaded
     if (G !== g || g.game === undefined || !g.pubs || g.state === undefined || !g.orders || !g.battles) return;
     const run = () => { emitT = null; if (G !== g) return;
@@ -347,12 +354,7 @@
       { const pw = curWar() - 1, pb = warBattles(g, pw), he = g.game?.hall?.find(h => h.war === pw);
         LIVE.prevWar = he && (he.summary || Object.keys(pb).length) ? { war: pw, battles: pb, ...(he.summary ? { summary: copy(he.summary) } : {}) } : null; } // Abandoned wars have saved replays but no ceremony; frozen summaries outlive the 10-day recording window.
       g.plCbs.forEach(f => f(pl)); g.btCbs.forEach(f => f(bt)); g.cfgCbs.forEach(f => f(cfg));
-      if (DS.autoEnter && g.cfgCbs.length) {
-        DS.autoEnter = false;
-        if (g.id && DS.autoRegister === g.id && g.game && !g.pubs[g.seat]) { DS.autoRegister = null; joinGame(); }
-        else if (g.game && lobbyOpen(g.game) && g.pubs[g.seat]) A.playgo();
-        else { sheet = { type: "game" }; redraw(); }
-      } };
+      finishAutoEnter(g); };
     if (now) run(); else if (!emitT) emitT = setTimeout(run, 0);
   }
 
@@ -449,7 +451,7 @@
     const need = () => { if (G !== g || !DS.user) throw Object.assign(new Error("not connected"), { code: "unavailable" }); };
     const doc = path => {
       const [kind, id] = path.split("/");
-      if (kind === "game") return { onSnapshot: ok => { g.cfgCbs.push(ok); if (g.started) ok(snapDoc(configView(g))); }, get: async () => snapDoc(configView(g)),
+      if (kind === "game") return { onSnapshot: ok => { g.cfgCbs.push(ok); if (g.started) { ok(snapDoc(configView(g))); finishAutoEnter(g); } }, get: async () => snapDoc(configView(g)),
         set: c => wrap((async () => { need(); await writeConfig(c); })()), update: c => wrap((async () => { need(); await writeConfig(Object.assign({}, configView(g), c)); })()) };
       if (kind === "players") return { get: async () => snapDoc(playersView(g)[id]),
         saveTaunts: (lines, war, day) => wrap((async () => { need(); await writeTaunts(g, id, lines, war, day); })()),
@@ -506,11 +508,11 @@
   DS.createGroup = cfg => createGame(cfg, true);
   DS.addBattlefront = async cfg => {
     if (!DS.isHost() || !G || !G.id) throw new Error("Only the host can add a battlefront.");
-    const res = await callFn("addBattlefront", { gameId: G.id, ...cfg });
+    const res = await callServer("addBattlefront", { gameId: G.id, ...cfg });
     const newId = res && res.gameId;
     if (newId) {
       await listWars();
-      await switchGame(newId);
+      await DS.switchWar(newId);
     }
     return res;
   };
@@ -581,7 +583,11 @@
     dssignout: () => { DS.signOut(); },
     dskick: uid => warReview("remove", uid),
     dsresolve: day => { if (!day) openWarPanel("support"); else if (warPanelValid(sheet) && day === battlePending()) DS.resolveNow(); },
-    warswitch: v => { if (sheet?.target === v && warPanelValid(sheet)) DS.switchWar(v); },
+    warswitch: v => {
+      if (sheet?.target !== v || !warPanelValid(sheet) || sheet.saving) return;
+      sheet.saving = true; redraw();
+      DS.switchWar(v);
+    },
     warjoin: () => previewWarInvite(),
     waraccept: () => {
       if (!warPanelValid(sheet) || !sheet.invitation) return;
@@ -602,6 +608,10 @@
     if (!fns) { await loadScript("js/vendor/firebase/firebase-functions-compat.js"); fns = fb.app().functions(FUNCTIONS_REGION); if (DS.emulator) fns.useEmulator(location.hostname, 5001); }
     return (await fns.httpsCallable(name)(data)).data;
   }
+  DS.triggerAutoStart = (day, war) => { // fast-path callable so auto-advance doesn't wait on Eventarc delivery
+    if (!G || !G.id || !DS.user) return;
+    callServer("triggerAutoStart", { gameId: G.id, day, war }).catch(() => {});
+  };
   DS.resolveNow = async () => { // the host's recovery button: fight any battle that is due, now
     if (!DS.isHost() || DS.busy) return; DS.busy = "resolve"; say("Fighting the battle…");
     try { const r = await callServer("resolveNow", { gameId: G.id }); say(r.days && r.days.length ? "Done. Results are in." : "Nothing is due yet. " + (r.note || ""));
@@ -821,8 +831,25 @@
   DS.listWars = listWars;
   const reopen = () => { DS.autoEnter = true; onAuthChange(); };
   DS.switchWar = async gid => { // open another of my wars on this device
-    if (!DS.user || !gid || gid === DS.gameId) return;
-    try { await fs.collection("users").doc(DS.user.uid).set({ gameId: gid }, { merge: true }); } catch (e) { say("Couldn't switch wars. Check your connection."); return; }
+    if (!DS.user || !gid || DS.busy === "switch") return;
+    if (gid === DS.gameId) {
+      if (sheet?.type === "warpanel") sheet.saving = false;
+      if (typeof A === "object" && A.playgo) A.playgo();
+      else { sheet = { type: "game" }; redraw(); }
+      return;
+    }
+    DS.busy = "switch"; redraw();
+    LS.set("ds.war", gid);
+    try { await fs.collection("users").doc(DS.user.uid).set({ gameId: gid }, { merge: true }); }
+    catch (e) {
+      LS.set("ds.war", null);
+      DS.busy = null;
+      if (sheet?.type === "warpanel") sheet.saving = false;
+      say("Couldn't switch wars. Check your connection.");
+      redraw();
+      return;
+    }
+    DS.busy = null;
     reopen();
   };
   DS.joinWar = link => { // enter an 8-letter war code (spaces/dashes ok) or paste an invite link

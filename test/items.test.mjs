@@ -15,15 +15,12 @@ sim.run(`globalThis.__hero = (items, v5) => { const c = goldenCase(1), pl = JSON
   const hp = b.maxhp * hpLvV3(a.lvlTo, v4) / hpLvV3(b.lvlTo, v4);
   return { startAtk: a.atk0 - b.atk0, startHp: a.maxhp0 - b.maxhp0, atk: a.atk - atk, hp: a.maxhp - hp, ratio: a.atk / atk }; };`);
 
-test("flat items: Gauntlets add 8 attack and a Ring of Health 100 health, whatever the hero's level", () => {
+test("flat items: Gauntlets and Ring of Health add scaled flat bonuses, whatever the hero's level", () => {
   const g = sim.run(`__hero(["gauntlets"], true)`), h = sim.run(`__hero(["hpring"], true)`);
-  assert.ok(Math.abs(g.startAtk - 8) < 1e-6 && Math.abs(h.startHp - 100) < 1e-6, "flat bonuses apply at deployment");
-  assert.ok(Math.abs(g.atk - 8) < 1e-6, `gauntlets +${g.atk}`);
-  assert.ok(Math.abs(h.hp - 100) < 1e-6, `ring +${h.hp}`);
-});
-test("without the stamp, Gauntlets are still a percentage", () => {
-  const g = sim.run(`__hero(["gauntlets"], false)`);
-  assert.ok(g.ratio > 1.1, `ratio ${g.ratio}`);
+  const wantAtk = sim.run(`scaledItemAttack(ITEM_ATK.gauntlets, ITEM_X)`), wantHp = sim.run(`ITEM_V6.hpringHp * ITEM_X`);
+  assert.ok(Math.abs(g.startAtk - wantAtk) < 1e-6 && Math.abs(h.startHp - wantHp) < 1e-6, "flat bonuses apply at deployment");
+  assert.ok(Math.abs(g.atk - wantAtk) < 1e-6, `gauntlets +${g.atk}`);
+  assert.ok(Math.abs(h.hp - wantHp) < 1e-6, `ring +${h.hp}`);
 });
 test("the Iron Standard aura gives 18% with flat items", () => {
   assert.equal(sim.get("STANDARD_V5"), .18);
@@ -78,7 +75,6 @@ test("Daedalus replaces Crystalys in either equipment order", () => {
 test("the current matchup chart includes the fortified magic bonus and Hero damage", () => {
   const multiplier = sim.get("typeMultiplier");
   assert.equal(multiplier("magic", "fortified"), .6);
-  assert.equal(multiplier("magic", "fortified", false), .35);
   for (const armour of ["light", "medium", "heavy"]) assert.equal(multiplier("hero", armour), 1.45);
   for (const armour of ["hero", "fortified"]) assert.equal(multiplier("hero", armour), .85);
 });
@@ -93,17 +89,17 @@ test("survivor: records whether the hero lived to the end without adding extra l
   }
 });
 
-test("bigger fields (MAP_V2): the map is 4 tiles larger and the field grows; earlier wars keep the old layout", () => {
-  const r = JSON.parse(sim.run(`JSON.stringify((() => { const a = seatLayout(8), b = seatLayout(8, true); return { a: a.N, b: b.N, za: [...zoneFor(a.castles[0], a.N, a.castles)].filter(k => { const [x, y] = k.split(",").map(Number); return !treeTile(x, y, 8, a.N); }).length, zb: zoneFor(b.castles[0], b.N, b.castles, true).size, v: [mapV2For("2026-11-16"), mapV2For("2026-11-23")] }; })())`));
-  assert.equal(r.a, 17); assert.equal(r.b, 21); assert.ok(r.zb > r.za + 5, `field ${r.za} -> ${r.zb}`); assert.deepEqual(r.v, [false, true]);
+test("bigger fields: the v2 map is 4 tiles larger and the field grows", () => {
+  const r = JSON.parse(sim.run(`JSON.stringify((() => { const a = seatLayout(8), b = seatLayout(8, true); return { a: a.N, b: b.N, za: [...zoneFor(a.castles[0], a.N, a.castles)].filter(k => { const [x, y] = k.split(",").map(Number); return !treeTile(x, y, 8, a.N); }).length, zb: zoneFor(b.castles[0], b.N, b.castles, true).size }; })())`));
+  assert.equal(r.a, 17); assert.equal(r.b, 21); assert.ok(r.zb > r.za + 5, `field ${r.za} -> ${r.zb}`);
 });
-test("siege engines (plans stamped siegeV1) batter down walls in their way", () => {
-  const wh = st => sim.run(`(() => { const c = goldenCase(3), N0 = c.opts.N, pl = JSON.parse(JSON.stringify(c.plans));
+test("siege engines batter down walls in their way", () => {
+  const wh = sim.run(`(() => { const c = goldenCase(3), N0 = c.opts.N, pl = JSON.parse(JSON.stringify(c.plans));
     pl.forEach(p => { const ctr = (N0 - 1) / 2, dy = ctr - p.castle[0], dx = ctr - p.castle[1], L = Math.hypot(dx, dy) || 1, uy = dy / L, ux = dx / L, at = (f, s) => [Math.round(p.castle[0] + uy * f - ux * s), Math.round(p.castle[1] + ux * f + uy * s)];
       p.pieces = p.pieces.filter(q => q.kind !== "wall"); [-1, 0, 1].forEach(s => { const [r, cc] = at(1.6, s); p.pieces.push({ kind: "wall", r, c: cc, dir: Math.abs(uy) >= Math.abs(ux) ? "h" : "v" }); });
-      const [rr, rc] = at(2.6, 0); p.pieces.push({ kind: "unit", type: "ram", lvl: 1, hp: 1, r: rr, c: rc }); if (${st}) p.siegeV1 = true; });
+      const [rr, rc] = at(2.6, 0); p.pieces.push({ kind: "unit", type: "ram", lvl: 1, hp: 1, r: rr, c: rc }); });
     const r = runBattle(pl, c.seed, Object.assign({}, c.opts, { fast: true })); let w = 0; Object.values(r.stats || {}).forEach(s => { w += s.wallHit || 0; }); return w; })()`);
-  assert.ok(wh(true) > wh(false), `wall damage ${wh(false)} -> ${wh(true)}`);
+  assert.ok(wh > 0, `wall damage ${wh}`);
 });
 test("bigger fields are equal: every lord in a war has the same number of tiles to build on", () => {
   const r = JSON.parse(sim.run(`JSON.stringify([...Array(11)].map((_, i) => { const n = i + 2, L = seatLayout(n, true); return new Set(L.castles.map(c => [...zoneFor(c, L.N, L.castles, true)].filter(k => { const [a, b] = k.split(",").map(Number); return !treeTile(a, b, n, L.N); }).length)).size; }))`));
@@ -121,12 +117,9 @@ test("auraV2: the Banner, Iron Standard and Pipe are Tier 3 late-game items", ()
 });
 test("auraV2: no aura item is stronger than 30%", () => {
   const cap = sim.get("AURA_V2").cap; assert.equal(cap, .3);
-  assert.ok(sim.get("STANDARD_V5") <= cap, "Iron Standard"); assert.ok(.12 * sim.get("AURA_BOOST") <= cap, "Banner of Might");
-  assert.match(sim.run(`itemDesc("pipe", "2026-11-27")`), /30% less damage/);
-  assert.match(sim.run(`itemDesc("mender", "2026-11-27")`), /do not stack/);
-});
-test("auraV2 starts on its battle day, so earlier battles replay as fought", () => {
-  assert.equal(sim.run(`auraV2For("2026-11-26")`), false); assert.equal(sim.run(`auraV2For("2026-11-27")`), true);
+  assert.ok(sim.get("STANDARD_V5") <= cap, "Iron Standard"); assert.ok(sim.get("ITEM_FX").banner <= cap, "Banner of Might");
+  assert.match(sim.run(`itemDesc("pipe")`), /30% less damage/);
+  assert.match(sim.run(`itemDesc("mender")`), /do not stack/);
 });
 test("auraV2: a battle where every hero carries all four aura items still runs", () => {
   const r = sim.run(`(() => { const c = goldenCase(2), run = v => { const pl = JSON.parse(JSON.stringify(c.plans)); pl.forEach(p => { p.items = ["banner", "standard", "pipe", "mender"]; p.auraV2 = v; });

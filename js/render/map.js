@@ -345,7 +345,7 @@ function paintBackground() {
       }]);
     }
   }
-  const ZT = zoneV1Now() ? { guard: "rgba(59,130,246,.34)", front: "rgba(232,69,60,.32)" } : null;
+  const ZT = { guard: "rgba(59,130,246,.34)", front: "rgba(232,69,60,.32)" };
   zoneSet.forEach(k => { const [r, q] = k.split(",").map(Number);
     c.fillStyle = ZT ? ZT[myZone(r, q)] : (xmas ? "rgba(48,96,150,.12)" : "rgba(255,236,170,.10)"); c.fillRect(q * ts, r * ts, ts, ts);
     c.strokeStyle = xmas ? "rgba(42,68,98,.24)" : "rgba(255,236,170,.18)"; c.lineWidth = 1; c.strokeRect(q * ts + .5, r * ts + .5, ts - 1, ts - 1);
@@ -433,7 +433,7 @@ function allianceSilks(groups) {
   const flags = new Map();
   for (const group of groups) {
     const col = group.col || TEAM_COLS[(group.i || 0) % TEAM_COLS.length];
-    const silk = { col, animal: group.animal || CREST_ANIMALS[0] };
+    const silk = { col, animal: group.animal || CREST_ANIMALS[0], lead: group.ids[0] };
     for (const id of group.ids) flags.set(id, silk);
   }
   return flags;
@@ -845,7 +845,7 @@ function drawZoneRoutes(t) {
   }
 }
 function drawOrderArrows(t) {
-  if (zoneV1Now()) { drawZoneRoutes(t); return; }
+  drawZoneRoutes(t); return;
   const [zx, zy] = zoneCentre(), tgt = id => RIVALS.find(r => r.id === id), hd = S.strategy ? S.strategy.heading : "near";
   // where the army heads: their hero or their castle, per the Strategy tab
   const aim = r => { if (hd === "hero") { const h = RARMY.find(u => u.rid === r.id && u.champ); if (h) return [(h.c + .5) * ts, (h.r + .5) * ts]; } return [(r.pos[1] + .5) * ts, (r.pos[0] + .3) * ts]; };

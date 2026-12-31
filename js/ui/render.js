@@ -30,9 +30,9 @@ function openSheet(type, extras = {}) {
   sheet = { type, parentSheet, ...extras };
   render(false);
 }
-function canDismissSheet() {
+function canDismissSheet(allowDiscard = false) {
   if (sheet?.type === "admin" && typeof adminCanClose === "function" && !adminCanClose()) return false;
-  if (sheet?.type === "warpanel" && typeof canCloseWarSheet === "function" && !canCloseWarSheet()) return false;
+  if (sheet?.type === "warpanel" && typeof canCloseWarSheet === "function" && !canCloseWarSheet(allowDiscard)) return false;
   return true;
 }
 function menuBack() {
@@ -146,10 +146,10 @@ function wizStartStep() { const c = wizCtx; wizCtx = null; if (!c) return 0; // 
 // so closing a screen goes to the friends game screen (set up a war, or register for one) instead of showing it
 const noWarBoard = () => mode === "plan" && !PRACTICE_PICKED && !!(window.DS && DS.user) && LIVE.configLoaded && !PREVIEW && !isLive() && !inLobby();
 function close() {
-  if (!canDismissSheet()) return;
+  if (!canDismissSheet(true)) return;
   if (sheet?.fromProfile) return menuBack(); // The profile can hold unsaved taunts.
   if (sheet?.type === "castle" && sheet.lobby) renderLobby();
   let root = sheet;
   while (root?.parentSheet || (root?.type === "admin" && root.parent)) root = root.parentSheet || root.parent;
   if (root?.type === "title" && root !== sheet) { sheet = { type: "title", tab: "menu" }; render(false); return; }
-  if (sheet && sheet.type === "title" && sheet.tab !== "test") { if (sheet.tab === "menu") { sheet = { type: "title" }; render(false); } return; } if (sheet && sheet.type === "whatsnew" && typeof markNewsSeen === "function") markNewsSeen(); if (sheet && sheet.type === "santaevent" && typeof markSantaEventSeen === "function") markSantaEventSeen(); if (sheet && sheet.type === "tavernopen" && typeof markTavernOpenSeen === "function") markTavernOpenSeen(); if (sheet && sheet.type === "announcement" && sheet.id && !sheet.preview && typeof markCustomAnnSeen === "function") markCustomAnnSeen(sheet.id); if (sheet && sheet.type === "daycurtain" && sheet.id) { try { localStorage.setItem(seenKey(), sheet.id); } catch (e) {} } sheet = null; if (mode === "plan") reportBack = null; if (mode === "plan" && typeof WAR_VIEW !== "undefined" && WAR_VIEW && !WAR_REEL) { endPrevView(); return; } if (typeof finishHeldRollover === "function" && finishHeldRollover()) return; if (noWarBoard()) { open("game"); return; } render(); }
+  if (sheet && sheet.type === "title" && sheet.tab !== "test") { if (sheet.tab === "menu") { sheet = { type: "title" }; render(false); } return; } const wasType = sheet?.type; if (sheet && sheet.type === "whatsnew" && typeof markNewsSeen === "function") markNewsSeen(); if (sheet && sheet.type === "santaevent" && typeof markSantaEventSeen === "function") markSantaEventSeen(); if (sheet && sheet.type === "tavernopen" && typeof markTavernOpenSeen === "function") markTavernOpenSeen(); if (sheet && sheet.type === "announcement" && sheet.id && !sheet.preview && typeof markCustomAnnSeen === "function") markCustomAnnSeen(sheet.id); if (sheet && sheet.type === "daycurtain" && sheet.id) { try { localStorage.setItem(seenKey(), sheet.id); } catch (e) {} } sheet = null; if (mode === "plan") reportBack = null; if (mode === "plan" && typeof WAR_VIEW !== "undefined" && WAR_VIEW && !WAR_REEL) { endPrevView(); return; } if (typeof finishHeldRollover === "function" && finishHeldRollover()) return; if (noWarBoard()) { if (wasType === "game" || wasType === "wars") { sheet = { type: "title" }; render(false); } else open("game"); return; } render(); }

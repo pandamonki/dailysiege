@@ -1,15 +1,11 @@
-// Hero skill trees (version 3 heroes): three trees per class, six nodes per tree, base stats, learning rules.
-// Spec: docs/hero-skill-trees.md. The numbers here are the single source for the battle sim, the hero screen and the bots.
-// Battles fought before HERO_V3_FROM keep the old abilities (ABIL in sim/battle.js); nothing here touches them.
+// Hero skill trees: three trees per class, six nodes per tree, base stats, learning rules.
+// The numbers here are the single source for the battle sim, the hero screen and the bots.
 
-// The first day heroes use skill trees (battles on or after this day; earlier saved battles replay with the old abilities).
-let HERO_V3_FROM = "2026-11-12"; const heroV3For = d => String(d) >= HERO_V3_FROM;
-const MAX_HERO_LVL_V3 = 15; let MAX_HERO_LVL_V4 = 25, TREE_ULT_LVL = 12; // the ultimate needs hero level 12 (day 4 for a hero that levels fast, day 5 for the rest)
-const heroMaxLvl = (v3, v4) => (v3 ? (v4 ? MAX_HERO_LVL_V4 : MAX_HERO_LVL_V3) : MAX_HERO_LVL); // v4: faster levelling (lvlV2), up to level 25
-// per-level growth: level 15 is about the old level 21 with partial Vigour
-// faster levelling (lvlV2, v4 = true): each level after the first adds 7% of base health and 8% of base attack
+const MAX_HERO_LVL_V3 = 15; let MAX_HERO_LVL_V4 = 25, TREE_ULT_LVL = 12; // the ultimate needs hero level 12
+const heroMaxLvl = () => MAX_HERO_LVL_V4;
+// per-level growth: each level after the first adds HP_STEP_V4 of base health and ATK_STEP_V4 of base attack
 let HP_STEP_V4 = .07, ATK_STEP_V4 = .08;
-const hpLvV3 = (L, v4) => v4 ? 1 + HP_STEP_V4 * (L - 1) : 1 + .12 * (L - 1), atkLvV3 = (L, v4) => v4 ? 1 + ATK_STEP_V4 * (L - 1) : 1 + .09 * (L - 1);
+const hpLvV3 = L => 1 + HP_STEP_V4 * (L - 1), atkLvV3 = L => 1 + ATK_STEP_V4 * (L - 1);
 
 // node order inside a tree: T1 passive, T2 trigger, T2b side talent, T3 synergy, T3b side talent, T4 ultimate
 const TREE_NODE = ["t1", "t2", "t2b", "t3", "t3b", "t4"];
@@ -225,10 +221,7 @@ Object.keys(BASE_NODE).forEach(cls => { BASE_NODE[cls].ic = `${cls}_base`; });
 const treeNodeOf = (cls, bi, i) => (bi === BASE_BI ? BASE_NODE[cls] : TREES[cls][bi].nodes[i]);
 const treeMaxOf = (bi, i) => (bi === BASE_BI ? BASE_MAX : TREE_MAX[i]);
 
-// Skill scaling v2 (plans stamped skV2, battles from SKILLS_V2_FROM): every rank adds the same step, and each step is worth at
-// least about two thirds of the first rank, so a point spent on rank 2 is worth nearly as much as the point that bought rank 1.
-// Four-rank skills list all four ranks. Older battles keep the values in TREES above.
-let SKILLS_V2_FROM = "2026-11-20"; const skillsV2For = d => String(d) >= SKILLS_V2_FROM;
+// Skill scaling values (four-rank skills list all four ranks).
 // Shadowstep (rogue): 4, 6, 8 and 10% faster while hidden.
 const ULT_CROWD = 4; // free casting: an ultimate also fires with this many enemies in its reach (or any enemy hero, or any enemy in sudden death)
 const FLICKER_R = 1.5, TELEPORT_R = 1.5, EVASIVE_ROLL_R = 1.5, FLEET_STEP_R = .5, FLEET_STEP_CD = 2.5; // mobility distances (tiles) and Fleet Footed step cooldown (s)
@@ -260,8 +253,8 @@ const TREE_V5 = {
   shaman: { "Grounding Totem": [[4, 8, 12, 16], [5, 9, 13, 17]], "War Drum Pulse": [[18.75, 30], [10, 17.5]], "Static Surge": [[6, 11, 16, 21], [30, 45, 60, 75]], "Chain Lightning": [[3, 4, 4, 5], [75, 125, 175, 225]] },
 };
 Object.keys(TREE_V5).forEach(cls => TREES[cls].forEach(tr => tr.nodes.forEach(n => { if (TREE_V5[cls][n.name]) n.w5 = TREE_V5[cls][n.name]; })));
-// which values the screens show: the coming battle's (live wars before SKILLS_V2_FROM show the old ones; practice always the new)
-const treeV2Now = () => { try { const live = typeof isLive === "function" && isLive() && typeof liveClock === "function", d = live ? liveClock().planDay : null; return live ? (balV5For(d) ? 5 : skillsV2For(d)) : 5; } catch { return true; } }; // 5: the balance v5 values (TREE_V5) on top of v2
+// Current skill values (TREE_V5 on top of TREE_V2)
+const treeV2Now = () => 5;
 
 // skill icons: every hero has its own art per skill (icons/skills/<class>_<tree>_<node>.webp)
 const TREE_ART_CLASSES = ["warrior", "shaman", "rogue", "mage", "archer", "paladin", "necromancer"];

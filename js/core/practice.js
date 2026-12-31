@@ -1,15 +1,8 @@
 // The practice lobby: bot rivals and their armies
 
 const YOU_COLOR = "#2f5fa8";
-// Skill-tree heroes in practice, as in every real war now: on unless the game is opened with ?herov2 (or localStorage dsHeroV3 = 0) to see the old heroes. Live games follow HERO_V3_FROM.
-const heroV3Flag = () => { try { return !(/[?&]herov2\b/.test(location.search) || localStorage.getItem("dsHeroV3") === "0"); } catch (e) { return true; } };
-// pick your targets (PICK_V1): always on in practice; in a real war from PICK_V1_FROM
-const pickV1Now = () => (typeof isLive === "function" && isLive() ? pickV1For(liveClock().planDay) : true);
-const shellV2Now = () => (typeof isLive === "function" && isLive() ? shellV2For(liveClock().planDay) : true);
-// a new day: nobody is a target until the lord picks again
-const pickReset = () => { if (!pickV1Now() || !S || !S.lists) return;
-  if (zoneV1Now()) { S.tgtOk = !S.lists.hostile.length; return; } /* zones v1: the targets carry over to the new day, but the lord must confirm (or change) them before sealing */ S.lists.neutral = S.lists.neutral.concat(S.lists.hostile.filter(k => !PICK_ROLES[k] && !S.lists.neutral.includes(k))); S.lists.hostile = []; if (S.strategy) S.strategy.mode = "list"; };
-const heroV3Now = () => (typeof isLive === "function" && isLive() ? heroV3For(liveClock().planDay) : heroV3Flag());
+// Targets carry over to the new day, but the lord must confirm (or change) them before sealing.
+const pickReset = () => { if (!S || !S.lists) return; S.tgtOk = !S.lists.hostile.length; };
 let MY_COLOR = YOU_COLOR;
 // Example lobby for practice battles (castles are placed by the seat layout)
 const BOTS = [
@@ -57,7 +50,7 @@ function setupPractice() {
   const posById = Object.fromEntries(ordered.map((p, i) => [p.id, L.castles[i]]));
   BOTS.forEach((b, i) => { b.pos = posById[b.id] || L.castles[i + 1]; b.banner = BOT_BANNERS[i % BOT_BANNERS.length]; });
   RIVALS = BOTS; RARMY = []; RWALLS = [];
-  const ids = ordered.map(p => p.id), lvl = Math.min(heroMaxLvl(heroV3Now(), true), pracLvl(DAY));
+  const ids = ordered.map(p => p.id), lvl = Math.min(heroMaxLvl(), pracLvl(DAY));
   const board0 = rankMap(practiceBoard(), ids);
   const fixedTeams = typeof modeTeams === "function" ? modeTeams(["you", ...BOTS.map(b => b.id)], modeId) : null;
   const seen = endOfDayBuilds(S?.pHist?.["day" + (DAY - 1)]);
@@ -67,7 +60,7 @@ function setupPractice() {
     const myTeam = fixedTeams ? fixedTeams.find(t => t.pids.includes(rv.id)) : null;
     const allyIds = myTeam ? myTeam.pids.filter(id => id !== rv.id) : null;
     const econ = mDef.richPoor && typeof modeEconomyFor === "function" ? modeEconomyFor(rv.id, ["you", ...BOTS.map(b => b.id)], modeId) : null;
-    const pl = lordBotPlan({ uid: rv.id, cls: rv.cls, i: seatI, ids, L, zone, dayNo: DAY, lvl, v2: true, v3: heroV3Now(), fair: true, pick: pickV1Now(), ranks: board0, sup: true, defV2: true, zv: zoneV1Now(), mapId, econ, allyIds });
+    const pl = lordBotPlan({ uid: rv.id, cls: rv.cls, i: seatI, ids, L, zone, dayNo: DAY, lvl, v2: true, v3: true, fair: true, pick: true, ranks: board0, sup: true, defV2: true, zv: true, mapId, econ, allyIds });
     applyPracticeBotHistory(pl, rv.id);
     rv.ctier = pl.castleTier || 1;
     rv._plan = pl;

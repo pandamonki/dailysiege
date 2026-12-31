@@ -5,16 +5,13 @@ const MERCS = {
   orcs:    { name: "Orc Berserkers", min: 65, units: ["orc", "orc", "orc", "orc"], note: "Four fast, hard-hitting melee raiders." },
   centaur: { name: "Centaur Archers", min: 75, units: ["centaur", "centaur", "centaur"], note: "Three swift archers who shoot from afar." },
   elves:   { name: "Dark Elf Assassins", min: 65, units: ["delf", "delf"], note: "Two fragile killers who hunt enemy heroes across the map." },
-  ogre:    { name: "Ogre Breaker", min: 85, units: ["ogre2"], units1: ["ogre"], note: "Slow, tough and castle-only. Smashes castle after castle." },
-  necro:   { name: "Bone Crew", min: 80, units: ["necro2", "skel2", "skel2", "skel2", "skel2"], units1: ["necro", "skel", "skel", "skel", "skel"], note: "A necromancer who drains life, with four skeleton guards." },
+  ogre:    { name: "Ogre Breaker", min: 85, units: ["ogre2"], note: "Slow, tough and castle-only. Smashes castle after castle." },
+  necro:   { name: "Bone Crew", min: 80, units: ["necro2", "skel2", "skel2", "skel2", "skel2"], note: "A necromancer who drains life, with four skeleton guards." },
   warhost: { name: "Troll War Host", min: 100, units: ["trollw", "orc", "orc"], note: "The Troll Warlord at the head of two Orc Berserkers. The strongest band in the camp." },
 };
-// From MERC_V2_FROM the camp has one new headline group a day, growing stronger through the week, plus three regular tiles.
+// The camp has one new headline group a day, growing stronger through the week, plus three regular tiles.
 // A headliner becomes a regular group the day after it arrives. Each lord can win at most one group a day.
-let MERC_V2_FROM = "2026-11-16"; const mercV2For = d => String(d) >= MERC_V2_FROM;
-const MERC_V1_IDS = ["troll", "orcs", "centaur", "elves", "ogre", "necro"]; // the camp before the headliners
-const MERC_MIN_V1 = { troll: 70, orcs: 65, centaur: 75, elves: 65, ogre: 85, necro: 80 }; // its minimum bids
-const mercMin = (id, v2) => (v2 ? MERCS[id].min : MERC_MIN_V1[id]);
+const mercMin = id => MERCS[id].min;
 const MERC_BASIC = ["elves", "orcs", "centaur"], MERC_HEAD = ["troll", "necro", "ogre", "warhost"], MERC_TILES = 3; // headliners for days 4, 5, 6 and 7
 const mercHeadIdx = dayNo => Math.max(0, Math.min(MERC_HEAD.length - 1, dayNo - MERC_DAY));
 const mercHeadline = dayNo => (dayNo >= MERC_DAY ? MERC_HEAD[mercHeadIdx(dayNo)] : null);
@@ -50,13 +47,13 @@ function mercSpots(castle, size, used) {
 }
 // Proxy bidding: players reserve their max bid upfront. Highest max bid wins (tie: underdog / lowest rank, then deterministic draw).
 // A lone bidder pays the minimum price; against other bidders, the winner pays min(maxBid, secondHighest + MERC_BID_STEP) and keeps the rest.
-// v2 (o.v2, with o.dayNo): only today's camp can be bid on, headliner first, and a lord who has already won a group today is passed over
+// Only today's camp can be bid on, headliner first, and a lord who has already won a group today is passed over
 function resolveMercs(plans, o) {
   const hires = {}, notes = [], won = new Set();
-  const ids = o.v2 ? mercRoster(o.dayNo, o.cool).open : MERC_V1_IDS;
-  ids.forEach(id => { const m = MERCS[id], min = mercMin(id, o.v2);
+  const ids = mercRoster(o.dayNo || MERC_DAY, o.cool).open;
+  ids.forEach(id => { const m = MERCS[id], min = mercMin(id);
     if (o.cool(id) > 0) return;
-    const bids = plans.map(p => [p, (p.bids || {})[id]]).filter(([p, b]) => b && b.day === o.day && b.gold >= min && !(o.v2 && won.has(p.pid)));
+    const bids = plans.map(p => [p, (p.bids || {})[id]]).filter(([p, b]) => b && b.day === o.day && b.gold >= min && !won.has(p.pid));
     if (!bids.length) return;
     const sorted = bids.slice().sort((a, b) => b[1].gold - a[1].gold || (a[0].pid < b[0].pid ? -1 : 1));
     const top = sorted[0][1].gold, tied = sorted.filter(x => x[1].gold === top);
@@ -66,7 +63,7 @@ function resolveMercs(plans, o) {
     const paid = sorted.length === 1 ? min : isTie ? top : Math.min(top, sorted[1][1].gold + MERC_BID_STEP);
     won.add(w.pid); hires[id] = { pid: w.pid, gold: paid, maxBid: top, min, ...(isTie ? { tied: true } : {}), bidders: bids.length, all: sorted.map(([p, b]) => ({ pid: p.pid, gold: b.gold })) };
     const used = new Set((w.pieces || []).map(pc => pc.r + "," + pc.c)), sp = mercSpots(w.castle, o.N, used);
-    (!o.v2 && m.units1 || m.units).forEach((type, i) => { const q = sp[i % Math.max(1, sp.length)] || [w.castle[0], w.castle[1]]; used.add(q.join(",")); w.pieces.push({ kind: "unit", type, lvl: 1, hp: 1, r: q[0], c: q[1], merc: id, bid: i === 0 ? paid : 0 }); });
+    m.units.forEach((type, i) => { const q = sp[i % Math.max(1, sp.length)] || [w.castle[0], w.castle[1]]; used.add(q.join(",")); w.pieces.push({ kind: "unit", type, lvl: 1, hp: 1, r: q[0], c: q[1], merc: id, bid: i === 0 ? paid : 0 }); });
     notes.push(`${w.name} hired the ${m.name} for ${paid} gold${isTie ? ` (tied max bid — merc sided with the underdog)` : bids.length > 1 ? `, outbidding ${bids.length - 1} other lord${bids.length > 2 ? "s" : ""}` : ""}.`);
   });
   return { hires, notes };
