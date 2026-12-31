@@ -3205,3 +3205,151 @@ test("increasing team bounty: tracks consecutive fixed-team win streaks, resets 
   assert.equal(r.gbSum, r.aGoldTB, "goldBreak sum must equal total battle gold");
   assert.ok(r.diff >= 140, "Team bounty must increase killer battle gold");
 });
+
+test("locked war history: frozen scores, colours, banners, names, and awards survive 10-day expiry and War 2 profile changes", () => {
+  const h = loadClientHarness(["js/ui/actions.js", "js/ui/sheets/info.js", "js/ui/sheets/warend.js", "js/ui/sheets/results.js", "js/ui/share.js"]);
+  const out = h.run(`(() => {
+    const war1Meta = {
+      redja: { name: "Redja Ironfist (Jrad)", cls: "warrior", color: "#3d7a35", banner: { pat: "cross", em: "tower", c1: "#3d7a35", c2: "#ecdcb4", tv: "War 1 Victory!" } },
+      naboo: { name: "Naboo the Enigma (Rivar)", cls: "mage", color: "#7a3d8f", banner: { pat: "stripe", em: "moon", c1: "#7a3d8f", c2: "#ecdcb4" } },
+      vader: { name: "Darth Vader", cls: "rogue", color: "#c9862f", banner: { pat: "halves", em: "star", c1: "#c9862f", c2: "#1e140c" } },
+      you: { name: "CommanderCol", cls: "archer", color: "#f0d848", banner: { pat: "chevron", em: "crown", c1: "#f0d848", c2: "#b8322a" } },
+    };
+    const mkDay = (day, rows, gold) => ({
+      war: 1, week: "2026-12-10", day, results: rows, gold,
+      inputs: {
+        plans: rows.map(r => ({
+          pid: r.pid, name: war1Meta[r.pid].name, cls: war1Meta[r.pid].cls,
+          color: war1Meta[r.pid].color, banner: war1Meta[r.pid].banner, level: day, items: [],
+        })),
+      },
+    });
+    const battles = {
+      "2026-12-10": mkDay(1, [
+        { pid: "redja", points: 18, place: 1, kills: 2, ukills: 10, castles: 1, survivor: true, dmg: 1200 },
+        { pid: "naboo", points: 14, place: 2, kills: 8, ukills: 25, castles: 4, dmg: 1500 },
+        { pid: "vader", points: 12, place: 3, kills: 1, ukills: 6, castles: 0, dmg: 800 },
+        { pid: "you", points: 2, place: 4, kills: 0, ukills: 2, castles: 0, dmg: 400 },
+      ], { redja: 900, naboo: 2500, vader: 600, you: 300 }),
+      "2026-12-11": mkDay(2, [
+        { pid: "redja", points: 17, place: 1, kills: 2, ukills: 10, castles: 1, survivor: true, dmg: 1100 },
+        { pid: "naboo", points: 12, place: 2, kills: 7, ukills: 20, castles: 4, dmg: 1400 },
+        { pid: "vader", points: 11, place: 3, kills: 1, ukills: 6, castles: 0, dmg: 700 },
+        { pid: "you", points: 3, place: 4, kills: 0, ukills: 3, castles: 0, dmg: 450 },
+      ], { redja: 850, naboo: 2400, vader: 550, you: 320 }),
+      "2026-12-12": mkDay(3, [
+        { pid: "redja", points: 16, place: 2, kills: 1, ukills: 8, castles: 1, dmg: 1000 },
+        { pid: "naboo", points: 14, place: 1, kills: 6, ukills: 18, castles: 3, dmg: 1300 },
+        { pid: "vader", points: 11, place: 3, kills: 1, ukills: 6, castles: 0, dmg: 650 },
+        { pid: "you", points: 4, place: 4, kills: 1, ukills: 4, castles: 0, dmg: 500 },
+      ], { redja: 800, naboo: 2000, vader: 500, you: 350 }),
+      "2026-12-13": mkDay(4, [
+        { pid: "redja", points: 0, place: 4, kills: 0, ukills: 2, castles: 0, dmg: 400 },
+        { pid: "naboo", points: 10, place: 2, kills: 6, ukills: 16, castles: 3, dmg: 1200 },
+        { pid: "vader", points: 10, place: 3, kills: 1, ukills: 5, castles: 0, dmg: 600 },
+        { pid: "you", points: 20, place: 1, kills: 3, ukills: 10, castles: 1, dmg: 1100 },
+      ], { redja: 400, naboo: 1800, vader: 400, you: 900 }),
+      "2026-12-14": mkDay(5, [
+        { pid: "redja", points: 22, place: 1, kills: 2, ukills: 8, castles: 1, treachery: 1, dmg: 1200 },
+        { pid: "naboo", points: 4, place: 4, kills: 1, ukills: 2, castles: 0, dmg: 400 },
+        { pid: "vader", points: 16, place: 2, kills: 3, ukills: 18, castles: 2, survivor: true, dmg: 1100 },
+        { pid: "you", points: 15, place: 3, kills: 2, ukills: 8, castles: 1, dmg: 900 },
+      ], { redja: 950, naboo: 20, vader: 1400, you: 800 }),
+      "2026-12-15": mkDay(6, [
+        { pid: "redja", points: 14, place: 3, kills: 1, ukills: 6, castles: 1, dmg: 900 },
+        { pid: "naboo", points: 4, place: 4, kills: 1, ukills: 2, castles: 0, dmg: 350 },
+        { pid: "vader", points: 15, place: 2, kills: 3, ukills: 17, castles: 2, survivor: true, dmg: 1150 },
+        { pid: "you", points: 18, place: 1, kills: 3, ukills: 12, castles: 1, dmg: 1250 },
+      ], { redja: 700, naboo: 22, vader: 1350, you: 950 }),
+      "2026-12-16": mkDay(7, [
+        { pid: "redja", points: 14, place: 3, kills: 1, ukills: 6, castles: 1, dmg: 950 },
+        { pid: "naboo", points: 4, place: 4, kills: 0, ukills: 2, castles: 0, dmg: 300 },
+        { pid: "vader", points: 15, place: 2, kills: 3, ukills: 18, castles: 2, dmg: 1100 },
+        { pid: "you", points: 19, place: 1, kills: 3, ukills: 12, castles: 1, dmg: 1300 },
+      ], { redja: 750, naboo: 20, vader: 1348, you: 1000 }),
+    };
+
+    const summary = buildWarHallSummary(battles, { redja: "Fallback", naboo: "Fallback", vader: "Fallback", you: "Fallback" }, 1);
+    // Simulate War 2 Registration: Days 1-4 aged out (>10 days), Redja changed colour/banner/name, Naboo left the game
+    globalThis.LIVE = {
+      uid: "you",
+      config: {
+        war: 2, lobby: true,
+        hall: [{
+          war: 1, at: 1700000000000,
+          top: [
+            { pid: "redja", name: "Redja Ironfist", pts: 101, color: "#3d7a35", banner: war1Meta.redja.banner },
+            { pid: "vader", name: "Darth Vader", pts: 90, color: "#c9862f", banner: war1Meta.vader.banner },
+            { pid: "you", name: "CommanderCol", pts: 81, color: "#f0d848", banner: war1Meta.you.banner },
+          ],
+          bronson: { pid: "naboo", name: "Naboo the Enigma", pts: 62, color: "#7a3d8f", banner: war1Meta.naboo.banner },
+          summary,
+        }],
+      },
+      players: {
+        redja: { state: { banner: { pat: "solid", em: "skull", c1: "#d6559a", c2: "#fff" } } },
+        vader: { state: { banner: { pat: "halves", em: "star", c1: "#c9862f", c2: "#1e140c" } } },
+        you: { state: { banner: { pat: "chevron", em: "crown", c1: "#f0d848", c2: "#b8322a" } } },
+      },
+      names: { redja: { name: "Redja War 2 Rename" }, vader: { name: "Darth Vader" }, you: { name: "CommanderCol" } },
+      battles: { "2026-12-16": battles["2026-12-16"] },
+      prevWar: { war: 1, battles: { "2026-12-14": battles["2026-12-14"], "2026-12-15": battles["2026-12-15"], "2026-12-16": battles["2026-12-16"] }, summary },
+    };
+    globalThis.MY_COLOR = "#f0d848";
+    globalThis.MY_NAME = "CommanderCol";
+    globalThis.S = { banner: { pat: "chevron", em: "crown", c1: "#f0d848", c2: "#b8322a" } };
+    globalThis.isLive = () => true;
+    globalThis.inLobby = () => true;
+    globalThis.nameOf = uid => (LIVE.names[uid] && LIVE.names[uid].name) || uid;
+    globalThis.teamColours = () => ({ redja: "#d6559a", vader: "#c9862f", you: "#f0d848" });
+    globalThis.teamColour = uid => teamColours()[uid] || SEAT_COLORS[0];
+    globalThis.defaultBanner = () => ({ pat: "solid", em: "none", c1: null, c2: "#ecdcb4" });
+    globalThis.bannerURL = (b, col) => "BAN[" + col + "|" + (b && b.pat) + "|" + (b && b.em) + "]";
+    globalThis.crestMark = (pid, col, cls, b) => "CREST[" + pid + "|" + col + "|" + (b && b.pat) + "]";
+    globalThis.spriteURL = (k, col) => "SPR[" + k + "|" + col + "]";
+    globalThis.rankCrownSVG = () => "";
+    globalThis.esc = s => String(s ?? "");
+    globalThis.head = (_, t, sub) => t + "::" + sub;
+    globalThis.endOfDayBuilds = b => b && b.inputs && b.inputs.plans || null;
+    globalThis.sheet = { type: "warend" };
+    globalThis.mode = "plan";
+
+    const cardHtml = warEndCardHTML();
+    const ceremonyHtml = warEndSheet();
+    const overallHtml = campaignStandingsCardHTML();
+    const hallHtml = hallSheet();
+
+    // Re-watching Day 7 finale recap under War 1 view with Days 1-4 expired still shows locked 101 pts & Naboo prizes
+    LIVE.config.war = 1;
+    globalThis.replay = { day: "2026-12-16" };
+    const finaleHtml = warFinale({
+      week: "2026-12-10", me: "you", order: ["redja", "vader", "you", "naboo"],
+      results: battles["2026-12-16"].results, meta: [],
+    }, pid => nameOf(pid));
+
+    // Sharing Day 7 battle uses Day 7's locked colour (#3d7a35) instead of Redja's War 2 colour (#d6559a)
+    globalThis.rosterFor = () => ["redja", "naboo", "vader", "you"].map(uid => ({ uid }));
+    globalThis.reportData = () => ({
+      day: 7, week: "2026-12-10", results: battles["2026-12-16"].results,
+      plans: battles["2026-12-16"].inputs.plans, gold: battles["2026-12-16"].gold,
+    });
+    const sharedDay = shareStory("2026-12-16");
+    const redjaShared = sharedDay.table.find(r => r.pid === "redja");
+
+    return { cardHtml, ceremonyHtml, overallHtml, hallHtml, finaleHtml, redjaSharedColor: redjaShared && redjaShared.color };
+  })()`);
+
+  assert.match(out.cardHtml, /Redja Ironfist \(Jrad\)<\/b> won with 101 points/, "Post-war card shows locked 101 points and War 1 name");
+  assert.doesNotMatch(out.cardHtml, /50 points/, "Post-war card must never shrink to 10-day clipped score");
+  assert.match(out.ceremonyHtml, /CREST\[redja\|#3d7a35\|cross\]/, "Ceremony keeps Redja's locked War 1 green colour & banner");
+  assert.match(out.ceremonyHtml, /Naboo the Enigma \(Rivar\) · 14 castles taken/, "Ceremony keeps locked Kingslayer award");
+  assert.match(out.ceremonyHtml, /Naboo the Enigma \(Rivar\) · 8762 gold/, "Ceremony keeps locked Treasurer award");
+  assert.doesNotMatch(out.ceremonyHtml, /Redja War 2 Rename/, "War 2 rename must not bleed into locked War 1 ceremony");
+  assert.match(out.overallHtml, /BAN\[#d6559a\|solid\|skull\]/, "Overall standings uses live teamColours() instead of broken SEAT_COLORS[0] blue");
+  assert.match(out.overallHtml, /BAN\[#c9862f\|halves\|star\]/, "Overall standings uses Darth Vader's real colour instead of SEAT_COLORS[1] red");
+  assert.match(out.overallHtml, /BAN\[#7a3d8f\|stripe\|moon\]/, "Bronson Hall of Fame uses Naboo's frozen War 1 colour & banner after departing");
+  assert.match(out.hallHtml, /War 1[\s\S]*BAN\[#3d7a35\|cross\|tower\]/, "Hall of Fame War 1 entry keeps Redja's locked War 1 colour & banner despite War 2 change");
+  assert.match(out.finaleHtml, /101<small>points<\/small>/, "Day 7 warFinale recap uses frozen 101-point summary even when Days 1-4 expired");
+  assert.match(out.finaleHtml, /14 castles taken/, "Day 7 warFinale recap keeps locked War 1 awards");
+  assert.equal(out.redjaSharedColor, "#3d7a35", "shareStory uses battle-time locked colour rather than live War 2 colour");
+});
