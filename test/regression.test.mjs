@@ -3353,3 +3353,77 @@ test("locked war history: frozen scores, colours, banners, names, and awards sur
   assert.match(out.finaleHtml, /14 castles taken/, "Day 7 warFinale recap keeps locked War 1 awards");
   assert.equal(out.redjaSharedColor, "#3d7a35", "shareStory uses battle-time locked colour rather than live War 2 colour");
 });
+
+test("ultimate after-effect animations: all ground zones, aerial overlays, and hero auras render cleanly", () => {
+  const { run } = loadClientHarness(["js/replay/ultfx.js", "js/replay/draw.js"]);
+  const out = run(`(() => {
+    globalThis.hexA = (h, a) => h + "|" + Number(a).toFixed(2);
+    const ops = [];
+    const mkGrad = () => ({ addColorStop() {} });
+    const ctx = {
+      save() { ops.push("save"); },
+      restore() { ops.push("restore"); },
+      beginPath() {},
+      closePath() {},
+      translate() {},
+      rotate() {},
+      moveTo() {},
+      lineTo() {},
+      quadraticCurveTo() {},
+      arc() { ops.push("arc"); },
+      ellipse() { ops.push("ellipse"); },
+      fill() { ops.push("fill"); },
+      stroke() { ops.push("stroke"); },
+      fillRect() { ops.push("fillRect"); },
+      setLineDash() {},
+      createRadialGradient: mkGrad,
+      createLinearGradient: mkGrad,
+      lineCap: "butt",
+      lineWidth: 1,
+      fillStyle: "",
+      strokeStyle: "",
+      globalAlpha: 1,
+      globalCompositeOperation: "source-over",
+      lineDashOffset: 0,
+    };
+    const zones = [
+      { k: "blizzard", x: 10, y: 10, r: 4, c: "#8fd8ff", t: 1, dur: 7 },
+      { k: "fire", x: 10, y: 10, r: 2.2, c: "#ff7a2a", t: 1, dur: 6 },
+      { k: "storm", x: 10, y: 10, r: 3, c: "#9fd0ff", t: 1, dur: 6 },
+      { k: "poison", x: 10, y: 10, r: 2, c: "#7ad84a", t: 1, dur: 7 },
+      { k: "poison", x: 10, y: 10, r: 1.2, c: "#7ad84a", t: 1, dur: 5 },
+      { k: "warp", x: 10, y: 10, r: 5, c: "#c9a0ff", t: 1, dur: 6 },
+      { k: "dome", x: 10, y: 10, r: 2.5, c: "#7fb2ff", t: 1, dur: 7 },
+      { k: "dome", x: 10, y: 10, r: 3.2, c: "#ffe082", t: 1, dur: 6 },
+      { x: 10, y: 10, r: 2.4, c: "#ffe082", t: 1, dur: 4 },
+      { k: "consec", x: 10, y: 10, r: 2.2, c: "#ffe082", t: 1, dur: 4 },
+      { k: "banner", x: 10, y: 10, r: 3.5, c: "#e2a33c", t: 1, dur: 10 },
+    ];
+    const counts = {};
+    for (const z of zones) {
+      const before = ops.length;
+      drawZoneGroundFx(ctx, z, 2.5, 32);
+      drawZoneAirFx(ctx, z, 2.5, 32);
+      counts[(z.k || "crater") + "_" + z.r] = ops.length - before;
+    }
+    const auras = {};
+    for (const kind of ["avatar", "holyfire", "abom", "rally", "bladefury"]) {
+      const before = ops.length;
+      drawHeroUltAura(ctx, kind, 320, 320, 32, 2.5, 1, 2.2);
+      auras[kind] = ops.length - before;
+    }
+    const extras = {};
+    let b = ops.length; drawDragonSlayerFx(ctx, { x1: 6, y1: 10, x2: 14, y2: 10, c: "#ffd36a", w: 4 }, 0.16, 32); extras.dragonSlayer = ops.length - b;
+    b = ops.length; drawAbomBlastFx(ctx, { x: 10, y: 10, r: 2.4, c: "#7ad84a", dur: 0.7 }, 0.2, 32); extras.abomBlast = ops.length - b;
+    b = ops.length; drawTitanPulseFx(ctx, { x: 10, y: 10, r: 2.5, c: "#7fe08a", dur: 0.5 }, 0.18, 32); extras.titanPulse = ops.length - b;
+    const saves = ops.filter(x => x === "save").length;
+    const restores = ops.filter(x => x === "restore").length;
+    return { counts, auras, extras, balanced: saves === restores, craterKind: zoneVisualKind({ c: "#ffe082" }) };
+  })()`);
+
+  assert.equal(out.balanced, true, "every ctx.save() must be paired with ctx.restore()");
+  assert.equal(out.craterKind, "crater", "Judgment crater zone without explicit k should resolve to crater");
+  for (const [k, n] of Object.entries(out.counts)) assert.ok(n > 10, `zone ${k} should emit rich layered draw calls (got ${n})`);
+  for (const [k, n] of Object.entries(out.auras)) assert.ok(n > 10, `hero ultimate aura ${k} should emit draw calls (got ${n})`);
+  for (const [k, n] of Object.entries(out.extras)) assert.ok(n > 10, `extra ultimate fx ${k} should emit draw calls (got ${n})`);
+});

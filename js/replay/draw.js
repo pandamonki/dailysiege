@@ -506,8 +506,13 @@ function drawReplay(t) {
         }
         const ab = m.champ && m.key === "c-necromancer" ? abomScale(k, time) : 1;
         const drawKey = ab > 1 ? "c-zombie" : m.key;
-        const scMul = m.champ ? Math.max(avatarScale(k, time), ab) : 1;
+        const av = m.champ && m.key === "c-warrior" ? avatarScale(k, time) : 1;
+        const scMul = m.champ ? Math.max(av, ab) : 1;
         const auraCol = ab > 1 ? "#7ad84a" : color;
+        if (m.champ && typeof drawHeroUltAura === "function") {
+          const ua = heroUltAuraOf(m, k, time);
+          if (ua) drawHeroUltAura(ctx, ua.kind, cx, by - ts * .08, ts, time, ua.fade, ua.r);
+        }
         top = drawSprite(drawKey, color, cx, by - flyLift, (m.kind === "boss" ? 1.25 : isFly ? 1.22 : m.champ ? 1.15 : m.captain ? 1.05 : .95) * scMul, m.champ ? Object.assign({}, pose, { aura: auraCol }) : (m.merc || m.captain) ? Object.assign({}, pose, { aura: "#ffd24a" }) : pose);
       }
       if (equipped) drawHeroOrbs(ctx, cx, by, ts, t, equipped, k, false);
@@ -643,10 +648,15 @@ function poseOf(k, time, x, y, f0, f1) {
   if (moving && !o.dy && !o.pose) o.dy = -Math.abs(Math.sin(time * 14 + k * 1.7)) * ts * .045;
   return o;
 }
-function drawLongFx(time) { // effects that outlast the 2-second window: respawn countdowns and a dropped Rapier
-  const E = replay.res.events; if (!replay.longFx) replay.longFx = E.filter(e => e.ty === "respawn" || e.ty === "rapier" || e.ty === "zone" || e.ty === "taunt" || e.ty === "shell" || e.ty === "quip" || e.ty === "rune" || e.ty === "runeport");
+function longFxList() {
+  const E = replay.res.events;
+  if (!replay.longFx) replay.longFx = E.filter(e => e.ty === "respawn" || e.ty === "rapier" || e.ty === "zone" || e.ty === "taunt" || e.ty === "shell" || e.ty === "quip" || e.ty === "rune" || e.ty === "runeport");
+  return replay.longFx;
+}
+function drawLongFx(time) { // effects that outlast the 2-second window: respawn countdowns, aerial zone fx, and a dropped Rapier
+  const list = longFxList();
   const quipHeights = new Map(); // Rebuild on each frame so seeking gives the same stack of bubbles.
-  replay.longFx.forEach(e => {
+  list.forEach(e => {
     if (e.ty === "zone") { drawZoneFx(e, time); return; }
     if (e.ty === "taunt") { drawTauntFx(e, time); return; }
     if (e.ty === "quip") { drawQuipFx(e, time, quipHeights); return; }
@@ -665,18 +675,11 @@ function drawLongFx(time) { // effects that outlast the 2-second window: respawn
     }
   });
 }
-// ground zones from skills (caltrops, blizzard, banners, domes, poison clouds...): a circle that lasts as long as the zone does
+// ground zones from skills (caltrops, blizzard, banners, domes, poison clouds...): aerial layer drawn over units (ground layer runs in drawUnderFx)
 function drawZoneFx(e, time) {
-  const age = time - e.t; if (age < 0 || age > e.dur) return; const x = e.x * ts, y = e.y * ts, R = e.r * ts, k = e.k, fade = Math.min(1, age / .3, (e.dur - age) / .5), c = e.c || "#ffffff", ph = time * 2;
-  ctx.save(); ctx.globalAlpha = fade;
-  if (k === "dome") { const g = ctx.createRadialGradient(x, y, R * .2, x, y, R); g.addColorStop(0, hexA(c, .08)); g.addColorStop(1, hexA(c, .38)); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, R, R * .75, 0, 0, 7); ctx.fill(); ctx.strokeStyle = hexA(c, .9); ctx.lineWidth = ts * .07; ctx.stroke(); }
-  else {
-    ctx.fillStyle = hexA(c, k === "fire" ? .3 : .2); ctx.beginPath(); ctx.ellipse(x, y, R, R * .75, 0, 0, 7); ctx.fill(); ctx.setLineDash([ts * .18, ts * .12]); ctx.lineDashOffset = -time * ts * .4; ctx.strokeStyle = hexA(c, .85); ctx.lineWidth = ts * .05; ctx.stroke(); ctx.setLineDash([]);
-    const n = k === "blizzard" || k === "storm" || k === "poison" || k === "fire" ? 9 : 4;
-    for (let i = 0; i < n; i++) { const a = i * 2.399 + ph * (k === "storm" || k === "warp" ? 1.4 : .4), rr = R * (.25 + .7 * ((i * .37 + (k === "fire" ? ph * .3 : 0)) % 1)); ctx.fillStyle = hexA(k === "poison" ? "#b9f07a" : "#ffffff", .55); ctx.fillRect(x + Math.cos(a) * rr - 2, y + Math.sin(a) * rr * .75 - 2 - (k === "blizzard" || k === "fire" ? ((ph * 20 + i * 9) % 18) : 0), 4, 4); }
-    if (k === "banner") { ctx.strokeStyle = "#5a3a1f"; ctx.lineWidth = ts * .06; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - ts * .9); ctx.stroke(); ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x, y - ts * .9); ctx.lineTo(x + ts * .5 + Math.sin(time * 5) * ts * .06, y - ts * .75); ctx.lineTo(x, y - ts * .55); ctx.closePath(); ctx.fill(); }
-  }
-  ctx.restore();
+  if (typeof drawZoneAirFx === "function") { drawZoneAirFx(ctx, e, time, ts); return; }
+  const age = time - e.t; if (age < 0 || age > e.dur) return; const x = e.x * ts, y = e.y * ts, R = e.r * ts, fade = Math.min(1, age / .3, (e.dur - age) / .5), c = e.c || "#ffffff";
+  ctx.save(); ctx.globalAlpha = fade; ctx.fillStyle = hexA(c, .2); ctx.beginPath(); ctx.ellipse(x, y, R, R * .75, 0, 0, 7); ctx.fill(); ctx.restore();
 }
 // a taunt: a pulsing line from each taunted enemy back to the taunter
 function drawTauntFx(e, time) {
@@ -858,28 +861,65 @@ function drawShotFx(e, age) {
   }
   ctx.restore();
 }
-// Spell effects that lie on the ground (flames, roots, rings, traps): drawn before the units so everyone stands on top of them
+// Spell effects and persistent ground zones that lie beneath the units (craters, frost, runes, pools, flames, roots, traps)
 function drawUnderFx(time) {
+  if (typeof drawZoneGroundFx === "function") {
+    longFxList().forEach(e => { if (e.ty === "zone") drawZoneGroundFx(ctx, e, time, ts); });
+  }
   const E = replay.res.events;
   for (let i = lowerBound(E, time - 2.2); i < E.length && E[i].t <= time; i++) { const e = E[i]; if (e.ty === "spell" && PIXFX[e.sp] && PIXFX[e.sp].under) drawSpellFx(e, time - e.t); }
 }
+// Build cached active windows for hero-attached ultimate auras (matches caster by nearest hero of that class at cast time)
+function heroUltWindows(cacheKey, heroKey, matchFn, dur, r) {
+  if (replay[cacheKey]) return replay[cacheKey];
+  const R = replay.res;
+  return (replay[cacheKey] = (R.events || []).filter(matchFn).map(e => {
+    const fr = replayFrameAt(e.t); let best = -1, bd = 1e9;
+    if (fr && fr.d) R.meta.forEach((m, j) => { if (!m.champ || m.key !== heroKey || j * 4 + 1 >= fr.d.length) return; const d = Math.hypot(fr.d[j * 4] - e.x, fr.d[j * 4 + 1] + (e.ty === "spell" ? .2 : 0) - e.y); if (d < bd) { bd = d; best = j; } });
+    return { k: best, t0: e.t, dur, r };
+  }));
+}
+function heroUltAuraOf(m, k, time) {
+  const check = (wins, kind) => {
+    for (const w of wins) {
+      const age = time - w.t0;
+      if (w.k === k && age >= 0 && age <= w.dur) return { kind, fade: Math.min(1, age / .3, (w.dur - age) / .5), r: w.r };
+    }
+    return null;
+  };
+  if (m.key === "c-warrior") {
+    const avDur = (typeof AVATAR_V5 !== "undefined" && AVATAR_V5.dur) || 6;
+    const rlDur = (typeof SKILL_FX !== "undefined" && SKILL_FX.rallyDur) || 8;
+    return check(heroUltWindows("avatarWin", "c-warrior", e => e.ty === "spell" && e.sp === "v3_warrior_b2_t4", avDur, 1.15), "avatar")
+      || check(heroUltWindows("rallyWin", "c-warrior", e => e.ty === "spell" && e.sp === "v3_warrior_b3_t4", rlDur, 1.1), "rally");
+  }
+  if (m.key === "c-paladin") {
+    const hfDur = (typeof SKILL_FX !== "undefined" && SKILL_FX.holyFireDur) || 6;
+    const hfR = (typeof SKILL_FX !== "undefined" && SKILL_FX.holyFireR) || 3.5;
+    return check(heroUltWindows("holyFireWin", "c-paladin", e => e.ty === "ultfx" && e.k === "holyfire", hfDur, hfR), "holyfire");
+  }
+  if (m.key === "c-necromancer") {
+    const abDur = (typeof SKILL_FX !== "undefined" && SKILL_FX.abomDur) || 7;
+    return check(heroUltWindows("abomWin", "c-necromancer", e => e.ty === "spell" && e.sp === "v3_necromancer_b3_t4", abDur, 2.0), "abom");
+  }
+  if (m.key === "c-rogue") {
+    const bfDur = (typeof SKILL_FX !== "undefined" && SKILL_FX.bfuryDur) || 3;
+    return check(heroUltWindows("bfuryWin", "c-rogue", e => e.ty === "spell" && e.sp === "v3_rogue_b3_t4", bfDur, 1.15), "bladefury");
+  }
+  return null;
+}
 // While Avatar of War burns the warrior hero is drawn larger so he stands out of the flames. Works out which hero cast it from where he stood.
 function avatarScale(k, time) {
-  const R = replay.res, W = replay.avatarWin || (replay.avatarWin = (R.events || []).filter(e => e.ty === "spell" && e.sp === "v3_warrior_b2_t4").map(e => {
-    const fr = replayFrameAt(e.t); let best = -1, bd = 1e9;
-    if (fr && fr.d) R.meta.forEach((m, j) => { if (!m.champ || m.key !== "c-warrior" || j * 4 + 1 >= fr.d.length) return; const d = Math.hypot(fr.d[j * 4] - e.x, fr.d[j * 4 + 1] + .2 - e.y); if (d < bd) { bd = d; best = j; } });
-    return { k: best, t0: e.t }; }));
-  let m = 1; W.forEach(w => { const age = time - w.t0; if (w.k !== k || age < 0 || age > 7) return; m = Math.max(m, 1 + .4 * Math.min(1, age / .25, (7 - age) / .3)); });
+  const dur = (typeof AVATAR_V5 !== "undefined" && AVATAR_V5.dur) || 6;
+  const W = heroUltWindows("avatarWin", "c-warrior", e => e.ty === "spell" && e.sp === "v3_warrior_b2_t4", dur, 1.15);
+  let m = 1; W.forEach(w => { const age = time - w.t0; if (w.k !== k || age < 0 || age > w.dur) return; m = Math.max(m, 1 + .4 * Math.min(1, age / .25, (w.dur - age) / .3)); });
   return m;
 }
 // While Abomination Form is active the Necromancer transforms into a larger hulking Plague Zombie.
 function abomScale(k, time) {
-  const R = replay.res, W = replay.abomWin || (replay.abomWin = (R.events || []).filter(e => e.ty === "spell" && e.sp === "v3_necromancer_b3_t4").map(e => {
-    const fr = replayFrameAt(e.t); let best = -1, bd = 1e9;
-    if (fr && fr.d) R.meta.forEach((m, j) => { if (!m.champ || m.key !== "c-necromancer" || j * 4 + 1 >= fr.d.length) return; const d = Math.hypot(fr.d[j * 4] - e.x, fr.d[j * 4 + 1] + .2 - e.y); if (d < bd) { bd = d; best = j; } });
-    return { k: best, t0: e.t }; }));
-  const dur = (typeof SKILL_FX !== "undefined" && SKILL_FX.abomDur) || 10;
-  let m = 1; W.forEach(w => { const age = time - w.t0; if (w.k !== k || age < 0 || age > dur) return; m = Math.max(m, 1 + .35 * Math.min(1, age / .25, (dur - age) / .3)); });
+  const dur = (typeof SKILL_FX !== "undefined" && SKILL_FX.abomDur) || 7;
+  const W = heroUltWindows("abomWin", "c-necromancer", e => e.ty === "spell" && e.sp === "v3_necromancer_b3_t4", dur, 2.0);
+  let m = 1; W.forEach(w => { const age = time - w.t0; if (w.k !== k || age < 0 || age > w.dur) return; m = Math.max(m, 1 + .35 * Math.min(1, age / .25, (w.dur - age) / .3)); });
   return m;
 }
 function drawEffects(time) {
@@ -890,6 +930,7 @@ function drawEffects(time) {
     if (e.ty === "spell" && PIXFX[e.sp] && PIXFX[e.sp].under) continue; // drawn earlier, beneath the units
     if (e.ty === "shot" && e.sk) { drawShotFx(e, age); continue; }
     if (e.ty === "shot") {
+      if (e.c === "#ffd36a" && e.w >= 4 && typeof drawDragonSlayerFx === "function") { drawDragonSlayerFx(ctx, e, age, ts); continue; }
       const dur = e.w > 1 ? .35 : .22; if (age > dur) continue;
       const p = age / dur, x1 = e.x1 * ts, y1 = e.y1 * ts, x2 = e.x2 * ts, y2 = e.y2 * ts;
       if (e.w > 1) { ctx.globalAlpha = 1 - p; ctx.strokeStyle = e.c; ctx.lineWidth = ts * .05 * e.w; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.globalAlpha = 1; }
@@ -915,6 +956,8 @@ function drawEffects(time) {
       if ((e.c === "#ffb347" && e.r >= 2.2) || (e.c === "#ff7a2a" && e.r >= 1.5) || (e.c === "#ff6a2a" && e.r >= 1.7)) {
         drawFirePillarFx(e, age); continue;
       }
+      if (e.c === "#7ad84a" && e.r >= 2.3 && typeof drawAbomBlastFx === "function") { drawAbomBlastFx(ctx, e, age, ts); continue; }
+      if (e.c === "#7fe08a" && e.r >= 2.4 && typeof drawTitanPulseFx === "function") { drawTitanPulseFx(ctx, e, age, ts); continue; }
       const p = age / e.dur, r = e.r * ts * (.6 + .4 * Math.min(1, p * 3));
       ctx.fillStyle = hexA(e.c, .32 * (1 - p)); ctx.beginPath(); ctx.ellipse(e.x * ts, e.y * ts, r, r * .75, 0, 0, 7); ctx.fill();
       ctx.strokeStyle = hexA(e.c, .9 * (1 - p)); ctx.lineWidth = ts * .05; ctx.stroke();
