@@ -657,6 +657,15 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.56.1 · Alliances, Ritual HUD, Auto-Advance & UI Fixes", date: "2027-01-01", size: "small",
+    items: [
+      "Unified alliance names across team and FFA modes so alliances always show as Alliance of the lead player's name (removing animal house titles) across muster screens, hill overlays, leaderboards, battle recaps, share cards, and war results.",
+      "Replaced the top-bar Ultimate chip with a Weekly Ritual blood-chalice icon that shows whether your once-per-war ritual is available, active tonight, or used, and opens Rituals on tap.",
+      "Changed the mobile push notification badge icon to a flag on a hill.",
+      "Sorted fixed-team target lists so enemies appear at the top and allies sit at the bottom, and fixed the Alliances header to show teammates in team modes.",
+      "Fixed group switching (Open group loading/race fix), live-enabled Save changes when renaming a group or battlefront in War Setup, fixed the Current war and War settings close button, cleaned up duplicate Watch Live banners, moved Orders tab notification dots to tab corners so tabs never clip on phones, and fixed 4-player team crowning podium alignment.",
+      "Added a direct server fast-path for auto-advance battles so single-player and last-to-seal matches start within 1–2 seconds.",
+    ] },
   { v: "v1.56 · Parallel Battlefronts, Hall of Fame Stats & Balance", date: "2026-12-31", size: "large",
     sections: [["Groups & Parallel Battlefronts", [
       "Hosts can now name war groups during creation or in War Setup, and spin up multiple parallel battlefronts inside the same group (for example running a Classic FFA and a Two Sides war at the same time) with shared members and a unified Hall of Fame.",

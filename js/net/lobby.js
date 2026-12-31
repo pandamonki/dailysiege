@@ -537,6 +537,10 @@ function warInput(el) {
     if (k === "modeId" && typeof validMapForMode === "function") {
       sheet.draft.mapId = validMapForMode(sheet.draft.mapId, sheet.draft.modeId);
     }
+    if (["schedule", "create", "front"].includes(sheet.page)) {
+      const btn = document.getElementById("warsavebtn");
+      if (btn) btn.disabled = !!sheet.saving || (sheet.page === "schedule" && !warDirty(sheet)) || +sheet.draft.seats < (sheet.page === "schedule" ? warSeats().people : 0);
+    }
   }
   else sheet[k] = el.value;
   if (k === "link") { sheet.invitation = null; sheet.error = ""; }
@@ -561,7 +565,9 @@ function canCloseWarSheet() {
   if (sheet.saving) { toast("Please wait while this saves."); return false; }
   if (sheet.page === "identity") document.activeElement?.blur();
   if (warDirty(sheet) && warPanelValid(sheet)) {
-    sheet.warn = sheet.page === "identity" ? !sheet.warn : true;
+    if (sheet.warn) return true;
+    sheet.warn = true;
+    toast("Unsaved changes — tap ✕ again to discard.");
     render(); return false;
   }
   return true;
@@ -631,13 +637,11 @@ function warSetup(s) {
   const hours = [...new Set([12, 13, 17, 18, 19, 20, 21, 22, +d.hour])].sort((a, b) => a - b);
   const closing = [...((create || front) ? [] : [["", "Keep current closing time"]]), [0, "Wait for host"], ...[1,3,6,12,24,48].map(h => [h, `In ${h} hour${h === 1 ? "" : "s"}`])];
   const zones = [...new Set([c.tz, local, "UTC", ...(Intl.supportedValuesOf?.("timeZone") || [])].filter(Boolean))];
-  const review = !create && !front && lobby && !dirty && !s.saving;
-  const action = review ? warLink("start", "Review start") :
-    `<button class="btn wax" data-act="lobbysave"${s.saving || (!create && !front && !dirty) || +d.seats < count ? " disabled" : ""}>${create ? "Create group" : front ? "Create battlefront" : "Save changes"}</button>`;
+  const action = `<button id="warsavebtn" class="btn wax" data-act="lobbysave"${s.saving || (!create && !front && !dirty) || +d.seats < count ? " disabled" : ""}>${create ? "Create group" : front ? "Create battlefront" : "Save changes"}</button>`;
   return warPage(create ? "Create separate group" : front ? "Add parallel battlefront" : lobby ? "War setup" : "Schedule", `
     ${create ? "<p>Your existing wars continue. This group gets a new invitation.</p>" : front ? "<p>Runs a second war in parallel with the same group members. Both battlefronts feed into the shared Hall of Fame once completed.</p>" : `<p><b>Saved · ${hourLabel(c.lockHour)} ${esc(c.tz)}</b><br>${warTiming(c)}</p>`}
     ${dirty ? `<p class="tip" role="status">Unsaved changes. Save or discard before ${s.warn ? "leaving" : "continuing"}.</p>` : ""}
-    ${front ? `<label class="warfield">Battlefront name<input id="lobbyfront" type="text" maxlength="28" placeholder="e.g. Two Sides or Teams" value="${esc(d.frontName || "")}" data-war-field="frontName"></label>` : `<label class="warfield">Group name<input id="lobbyname" type="text" maxlength="32" placeholder="e.g. The Boys War" value="${esc(d.name || "")}" data-war-field="name"></label>`}
+    ${front ? `<label class="warfield">Battlefront name<input id="lobbyfront" type="text" maxlength="28" data-war-input="1" placeholder="e.g. Two Sides or Teams" value="${esc(d.frontName || "")}" data-war-field="frontName"></label>` : `<label class="warfield">Group name<input id="lobbyname" type="text" maxlength="32" data-war-input="1" placeholder="e.g. The Boys War" value="${esc(d.name || "")}" data-war-field="name"></label>${!create && c.frontName ? `<label class="warfield">Battlefront name<input id="lobbyfront" type="text" maxlength="28" data-war-input="1" placeholder="e.g. Two Sides or Teams" value="${esc(d.frontName || "")}" data-war-field="frontName"></label>` : ""}`}
     ${warSelect("lobbyhour", d.autoStart ? "Battle deadline" : "Battle time", hours.map(h => [h, hourLabel(h)]), d.hour, "hour")}
     ${warSelect("lobbytz", "Time zone", zones.map(t => [t, t]), d.tz, "tz")}
     ${lobby ? `${warSelect("lobbyclose", "Registration closes", closing, d.close, "close")}
@@ -980,7 +984,7 @@ function warPanelSheet() {
     if (!w) return warExpired();
     const swTitle = w.name ? `${w.name}${w.frontName ? ` · ${w.frontName}` : ""}` : (w.isHost ? "Your group" : w.host + "’s group");
     return warPage("Switch group?", `<h3>${esc(swTitle)} · War ${w.war}</h3><p>${esc(w.status)} · ${w.isHost ? "Host" : "Player"}</p>
-      <p>This opens the group on this device. Your other wars continue.</p>${warDecision(`<button class="btn wax" data-act="warswitch" data-v="${esc(w.id)}">Open group</button>`)}`, `Group ${esc(w.id)}`);
+      <p>This opens the group on this device. Your other wars continue.</p>${s.saving ? '<p role="status">Opening group…</p>' : ""}${warDecision(`<button class="btn wax" data-act="warswitch" data-v="${esc(w.id)}"${s.saving || DS_BUSY() ? " disabled" : ""}>${s.saving ? "Opening…" : "Open group"}</button>`)}`, `Group ${esc(w.id)}`);
   }
   if (s.page === "confirm") return warConfirmSheet(s);
   const c = LIVE.config, seats = warSeats(), { lobby, bots } = seats, mine = LIVE.players[LIVE.uid];

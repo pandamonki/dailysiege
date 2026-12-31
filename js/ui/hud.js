@@ -14,9 +14,14 @@ function underdogChip() {
   const ck = liveClock(), pts = standings(ck.week), ids = rosterFor(ck.week).map(p => p.uid), g = catchUpFor(LIVE.uid, pts, ids);
   return g ? `<span class="under" title="The bottom 30% earn extra gold every day to catch up">Catch-up gold +${g}</span>` : `<span class="under"></span>`;
 }
-function ultChip() {
-  if (!ultLearned()) return ["⚡", "Ult", "off", "Ultimate not learned yet"];
-  return ["⚡", "Ult", "ok", "Ultimate active in battle (recharges on cooldown)"];
+function ritualChip() {
+  const used = typeof blessLocked === "function" && blessLocked();
+  if (used) return ["Ritual", "off", "Weekly ritual already used this war"];
+  const picked = typeof planBless === "function" ? planBless() : null;
+  if (picked && typeof BLESSINGS === "object" && BLESSINGS[picked]) {
+    return ["Ritual", "ok", `Weekly ritual active tonight: ${BLESSINGS[picked][0]}`];
+  }
+  return ["Ritual", "ready", "Weekly ritual available (once per war — tap to choose)"];
 }
 const UIIMG = (n, alt = "") => `<img class="ui" alt="${alt}" src="icons/ui/${n}.webp">`;
 function soundIcon(muted) {
@@ -25,7 +30,7 @@ function soundIcon(muted) {
     : `<svg class="snd-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>`;
 }
 function renderTop() {
-  const un = typeof unplaced === "function" ? unplaced().filter(id => findUnit(id)).length : 0, u = ultChip();
+  const un = typeof unplaced === "function" ? unplaced().filter(id => findUnit(id)).length : 0, rc = ritualChip();
   const muted = typeof MUSIC !== "undefined" && MUSIC.get ? MUSIC.get().muted : false;
   const stat = (act, v, ico, val, title, cls = "") => `<button class="hud-btn ${cls}" data-act="${act}" ${v != null ? `data-v="${v}"` : ""} aria-label="${title}" title="${title}"><span class="ci">${ico}</span><b>${val}</b></button>`;
   const util = (act, v, ico, label, title) => `<button class="hud-ico" data-act="${act}" ${v != null ? `data-v="${v}"` : ""} aria-label="${title}" title="${title}">${ico}<span>${label}</span></button>`;
@@ -35,7 +40,7 @@ function renderTop() {
       stat("open", "day", UIIMG("day"), `${DAY}/7`, "Day of the war and battle countdown") +
       stat("open", "gold", UIIMG("gold"), goldShown, "Gold and tomorrow's income", "gold") +
       stat("opencastle", un ? "deployment" : "recruit", UIIMG("units"), `${armyCount()}/${armyRoom()}${un ? `<sup class="dot">${un}</sup>` : ""}`, un ? `${un} soldier${un === 1 ? "" : "s"} still to place` : "Soldiers, out of the room on the field and in unlocked waves", un ? "hot" : "") +
-      stat("ulti", null, UIIMG("ultimate"), u[1], u[3], "ult " + u[2]) +
+      stat("ulti", null, UIIMG("ritual"), rc[0], rc[2], "ult " + rc[1]) +
     `</div>` +
     `<div class="hud-group hud-utils">` +
       util("open", "board", UIIMG("board"), "Rank", "Leaderboard") +
@@ -55,7 +60,7 @@ function dailyPlanStrip() {
   if (!S || (isLive() && LIVE.readOnly)) return "";
   const liveWin = typeof liveStreamAvailable === "function" && liveStreamAvailable();
   if (liveWin) {
-    return `<div class="plan-strip"><span class="ps-ok">Today's battle is still in progress. Orders can't be saved until it completes.</span><button class="ps-pill gold" data-act="rejoinstream">Watch live</button></div>`;
+    return `<div class="plan-strip"><span class="ps-ok">⚔ Today's battle is in progress · orders unlock when it finishes</span></div>`;
   }
   if (S.locked) return `<div class="plan-strip locked"><span class="ps-ok">${autoStartStarting() ? "⚔ All lords sealed · starting battle…" : `✓ Orders sealed · ${autoStartOn() ? "deadline" : "battle"} in ${countdown()}`}</span></div>`;
   const pills = [];
@@ -164,7 +169,7 @@ function renderHint() {
   renderCamp();
   const h = document.getElementById("hint");
   if (isLive() && LIVE.readOnly) h.innerHTML = "Read-only view of this war.";
-  else if (typeof liveStreamAvailable === "function" && liveStreamAvailable()) h.innerHTML = `Today's battle is still in progress. Orders cannot be saved until it completes. <button data-act="rejoinstream">Watch live</button>`;
+  else if (typeof liveStreamAvailable === "function" && liveStreamAvailable()) h.innerHTML = "";
   else if (skippedNote()) h.innerHTML = skippedNote();
   else if (battlePending()) h.innerHTML = `The battle is being fought… results arrive within a few minutes.${window.DS && DS.isHost() ? ` <button data-act="dsresolve">Battle status</button>` : ""}`;
   else if (autoStartStarting()) h.textContent = "All lords sealed — starting today's battle…";

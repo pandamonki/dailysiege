@@ -25,7 +25,7 @@ const GUIDE = [
     { t: "Finding your war", p: "Use the first menu button to return to your war. Find invitations and seats in the Muster Hall or Current war. Open Patch notes from the main menu to see what’s changed. For a separate game against bots, choose Help & feedback → Practice against bots." },
     { t: "Each day", p: "Follow Today to place your army, spend skill points, choose a contract and confirm targets. Fallen soldiers return at full health each day. Heroes can respawn twice per battle." },
     { mode: "book", t: "Your screen", p: "Everything you need is on one screen.", shot: "plan",
-      keys: ["Top bar: day, gold, army, ultimate, Rank, Log, and Menu", "Map: your castle, Guard and Front zones, and rivals", "Unit strip: stats and actions for whatever you tap", "Today checklist and menus: Base, Army, Hero, Orders, Allies", "Seal your orders when ready"] },
+      keys: ["Top bar: day, gold, army, ritual, Rank, Log, and Menu", "Map: your castle, Guard and Front zones, and rivals", "Unit strip: stats and actions for whatever you tap", "Today checklist and menus: Base, Army, Hero, Orders, Allies", "Seal your orders when ready"] },
     { mode: "tour", sel: ".topchips", t: "The top bar", p: "Tap your army count to place reserves or recruit. Rank shows standings and Log opens the last report. Look for the i button on a page for its rules." },
     { mode: "tour", sel: "#map", t: "The map", p: "Drag to pan, pinch to zoom, and tap Home to return. Guard tiles round your castle defend home; Front tiles march on your targets." },
     { mode: "tour", sel: ".pdock", t: "The unit strip", p: "Tap any soldier, hero, castle, defence, or rival to see its stats and quick actions here." },
