@@ -83,6 +83,7 @@ function runBattle(plans, seed, opts = {}) {
   let t = 0, tick = 0, over = false, anyUlt = false;
   const ents = [], events = [], cdlog = [], xplog = [], logs = [], frames = [], pending = [], traps = [], walls = [], bountiesClaimed = [];
   const PB = (opts.playerBounties && typeof opts.playerBounties === "object") ? opts.playerBounties : {};
+  const TB = (opts.teamBounties && typeof opts.teamBounties === "object") ? opts.teamBounties : {};
   // Use the same deployment tiles as planning, plus the castle itself.
   const castles = plans.map(p => p.castle), baseOwner = new Map();
   for (const pl of plans) {
@@ -317,7 +318,7 @@ function runBattle(plans, seed, opts = {}) {
   }
   // ----- set up players and armies -----
   plans.forEach(pl => {
-    P[pl.pid] = { ...pl, stance: STANCE_FIX[pl.stance] || pl.stance, bombs: (pl.bombs || []).map(b => ({ ...b })), alive: true, place: 0, kills: 0, ukills: 0, castles: 0, gold: 0, gbrk: { units: 0, heroes: 0, castles: 0, bounty: 0, castleBounty: 0, hill: 0, santa: 0, betray: 0 }, fired: new Set(), retreat: false, defendAll: false, focusLeader: false, helpPid: null, helpUntil: 0,
+    P[pl.pid] = { ...pl, stance: STANCE_FIX[pl.stance] || pl.stance, bombs: (pl.bombs || []).map(b => ({ ...b })), alive: true, place: 0, kills: 0, ukills: 0, castles: 0, gold: 0, gbrk: { units: 0, heroes: 0, castles: 0, bounty: 0, castleBounty: 0, teamBounty: 0, hill: 0, santa: 0, betray: 0 }, fired: new Set(), retreat: false, defendAll: false, focusLeader: false, helpPid: null, helpUntil: 0,
       clashUntil: new Map(),
       targets: (pl.targets || []).slice(), huntIndex: 0, ordV2: !!pl.ordV2, armyPlan: ARMY_PLANS.includes(pl.armyPlan) ? pl.armyPlan : "conquest", fallback: FALL_BACKS.includes(pl.fallback) ? pl.fallback : "none", fallbackUntil: 0, hitT: -9, castleHitT: -9, castleHitBy: null, trapT: -9, pacts: new Set(), hostileTo: new Set(pl.hostile), revenge: new Set(), feud: new Set(), bell: false, retreatT: -99, elimT: null };
   });
@@ -587,7 +588,11 @@ function runBattle(plans, seed, opts = {}) {
     { const kh = champOf(kc.pid); if (kh && live(kh) && inCentre(kh.x, kh.y)) g *= CTR_BONUS; }
     g = Math.round(g);
     const pbG = (v.kind === "castle" && PB[v.pid] > 0) ? Math.round(PB[v.pid]) : 0;
-    P[kc.pid].gold += g + pbG;
+    const tbStreak = TB[v.pid] || 0;
+    const tbG = tbStreak > 0 && (v.kind === "castle" || v.kind === "champ")
+      ? (v.kind === "castle" ? teamBountyCastle(tbStreak) : teamBountyHero(tbStreak))
+      : 0;
+    P[kc.pid].gold += g + pbG + tbG;
     if (g > 0 && P[kc.pid].gbrk) {
       const cat = v.kind === "champ" ? "heroes" : v.kind === "castle" ? "castles" : "units";
       if (bG > 0 && baseG + bG > 0) {
@@ -601,7 +606,11 @@ function runBattle(plans, seed, opts = {}) {
       bountiesClaimed.push({ target: v.pid, by: kc.pid, gold: pbG });
       log(`${nm(kc.pid)} claims the ${pbG}g castle bounty on ${nm(v.pid)}!`, "big");
     }
-    if (g + pbG > 0) ev({ ty: "gold", pid: kc.pid, g: g + pbG, x: v.x, y: v.y, k: v.kind === "champ" ? "h" : v.kind === "castle" ? "c" : "u" });
+    if (tbG > 0) {
+      if (P[kc.pid].gbrk) P[kc.pid].gbrk.teamBounty += tbG;
+      if (v.kind === "castle") log(`${nm(kc.pid)} claims a ${tbG}g team streak bounty on ${nm(v.pid)}!`, "big");
+    }
+    if (g + pbG + tbG > 0) ev({ ty: "gold", pid: kc.pid, g: g + pbG + tbG, x: v.x, y: v.y, k: v.kind === "champ" ? "h" : v.kind === "castle" ? "c" : "u" });
   }
   function centreTick() {
     if (!HAS_HILL) return;
@@ -978,7 +987,7 @@ function runBattle(plans, seed, opts = {}) {
     if (e.kind === "champ" && V3) order.forEach(q => { if (q === e.pid) P[q].heroDied = true; else if (hostile(q, e.pid)) P[q].enemyHeroDied = true; });
     if (e.kind === "champ" && kPid && kPid !== e.pid) quip(kPid, kc && kc.pid === kPid ? kc : champOf(kPid), e.pid);
     if (kc && kc.pid !== e.pid && e.kind !== "totem" && e.kind !== "castle") { kc.tel.kills++; if (e.kind === "champ") kc.tel.hkills++; else { kc.tel.ukills++; if (P[kc.pid]) P[kc.pid].ukills++; } }
-    if (!opts.duel) { awardXp(e); awardGold(e, kc); if ((e.kind === "champ" || e.kind === "castle") && kc && kc.pid !== e.pid && RANKS[e.pid] && RANKS[e.pid] <= 3 && hostile(kc.pid, e.pid)) { const kh = champOf(kc.pid); if (kh) giveXp(kh, (e.kind === "castle" ? bountyGold(RANKS[e.pid], (champOf(e.pid) || {}).heroLvl, opts.dayNo || 1) : bountyHeroGold(RANKS[e.pid], e.heroLvl, opts.dayNo || 1)) * .8); } }
+    if (!opts.duel) { awardXp(e); awardGold(e, kc); if ((e.kind === "champ" || e.kind === "castle") && kc && kc.pid !== e.pid && hostile(kc.pid, e.pid)) { const kh = champOf(kc.pid); if (kh) { if (RANKS[e.pid] && RANKS[e.pid] <= 3) giveXp(kh, (e.kind === "castle" ? bountyGold(RANKS[e.pid], (champOf(e.pid) || {}).heroLvl, opts.dayNo || 1) : bountyHeroGold(RANKS[e.pid], e.heroLvl, opts.dayNo || 1)) * .8); if (TB[e.pid] > 0) giveXp(kh, (e.kind === "castle" ? teamBountyCastle(TB[e.pid]) : teamBountyHero(TB[e.pid])) * .6); } } }
     if (e.kind === "champ") { const kp = kc && kc.pid; Object.keys(e.hitBy || {}).forEach(q => { if (q !== kp && t - e.hitBy[q] <= ASSIST_SECS && P[q]) P[q].assists = (P[q].assists || 0) + 1; }); e.hitBy = {}; } // an assist: hurt an enemy hero in the last few seconds before someone else slew it
     if (src && src.pid !== e.pid && e.kind === "champ") { P[src.pid].kills++; { const a = st(e.pid).heroBy, b = st(src.pid).heroSlain; a[src.pid] = (a[src.pid] || 0) + 1; b[e.pid] = (b[e.pid] || 0) + 1; } log(`${nm(src.pid)} slew ${lposs(e.pid)} hero.`);
       if (!firstBlood) { firstBlood = true; H({ kind: "firstblood", pid: src.pid, other: e.pid, x: e.x, y: e.y, score: 38 }); }

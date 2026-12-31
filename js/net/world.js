@@ -342,7 +342,35 @@ function buildBattleInputs(W, dayKey, opts = {}) {
   const pactAge = wPactAge(W, dayKey, week);
   const santaRapier = wSantaHasRapier(W, week, dayKey);
   const centerRapiers = wCenterRapiers(W, week, dayKey);
-  return { N: L.N, mapId, modeId, fixedTeams: !!fixedTeams, climbBonus: !!mDef.climbBonus, plans, pairs, transfers, final, mercs, feuds: plans.feuds, pactAge, week, dayNo, lords: roster.length, ranks: rkm, twist, offers, picks, santaRapier, centerRapiers };
+  const streakInfo = fixedTeams ? wTeamWinStreak(W, week, dayKey, fixedTeams) : null;
+  const teamBounties = streakInfo ? Object.fromEntries(streakInfo.pids.map(pid => [pid, streakInfo.streak])) : null;
+  return { N: L.N, mapId, modeId, fixedTeams: !!fixedTeams, climbBonus: !!mDef.climbBonus, plans, pairs, transfers, final, mercs, feuds: plans.feuds, pactAge, week, dayNo, lords: roster.length, ranks: rkm, twist, offers, picks, santaRapier, centerRapiers, ...(teamBounties ? { teamBounties } : {}) };
+}
+// Consecutive day win streak for fixed-team modes going into dayKey.
+// Returns { teamId, pids, streak } for the team currently on a 1+ day winning streak, or null.
+function wTeamWinStreak(W, week, dayKey, fixedTeams) {
+  if (!fixedTeams || fixedTeams.length < 2 || !W || !W.battles) return null;
+  const keys = Object.keys(W.battles).filter(k => k < dayKey && W.battles[k] && W.battles[k].week === week).sort();
+  if (!keys.length) return null;
+  let winTeam = null, streak = 0;
+  for (const k of keys) {
+    const res = W.battles[k].results || [];
+    if (!res.length) continue;
+    const byPid = Object.fromEntries(res.map(r => [r.pid, r]));
+    const scores = fixedTeams.map(t => {
+      let pts = 0, castles = 0;
+      t.pids.forEach(pid => { const r = byPid[pid]; if (r) { pts += r.points || 0; castles += r.castles || 0; } });
+      return { team: t, pts, castles };
+    }).sort((a, b) => b.pts - a.pts || b.castles - a.castles);
+    if (scores.length < 2 || (scores[0].pts === scores[1].pts && scores[0].castles === scores[1].castles)) {
+      winTeam = null; streak = 0;
+    } else if (winTeam && winTeam.id === scores[0].team.id) {
+      streak++;
+    } else {
+      winTeam = scores[0].team; streak = 1;
+    }
+  }
+  return winTeam && streak > 0 ? { teamId: winTeam.id, pids: winTeam.pids.slice(), streak } : null;
 }
 function wSantaHasRapier(W, week, dayKey) {
   let has = false;
@@ -425,15 +453,16 @@ function battleHighlights(res) {
 
 // Fight the day's battle and build the record that is saved for it. `at` is the time to stamp on it.
 function fightDay(W, dayKey, at, opts) {
-  const { N: size, mapId, modeId, fixedTeams, climbBonus, plans, pairs, transfers, final, mercs, feuds, pactAge, week, dayNo, ranks, twist, offers, picks, santaRapier, centerRapiers } = buildBattleInputs(W, dayKey, opts);
+  const { N: size, mapId, modeId, fixedTeams, climbBonus, plans, pairs, transfers, final, mercs, feuds, pactAge, week, dayNo, ranks, twist, offers, picks, santaRapier, centerRapiers, teamBounties } = buildBattleInputs(W, dayKey, opts);
   const modeFields = { ...(mapId && mapId !== "classic" ? { mapId } : {}), ...(modeId && modeId !== "classic" ? { modeId } : {}), ...(fixedTeams ? { fixedTeams: true } : {}), ...(climbBonus ? { climbBonus: true } : {}) };
   const playerBounties = typeof cleanBountyMap === "function" ? cleanBountyMap((opts && opts.playerBounties) || (W && W.config && W.config.bounties && W.config.bounties.war === (W.config.war || 1) ? W.config.bounties.active : null), plans.map(p => p.pid)) : {};
   const playerBountiesAdded = typeof cleanBountyMap === "function" ? cleanBountyMap((opts && opts.playerBountiesAdded) || (W && W.config && W.config.bounties && W.config.bounties.war === (W.config.war || 1) ? W.config.bounties.added : null), plans.map(p => p.pid)) : {};
   const hasPB = Object.keys(playerBounties).length > 0;
   const hasPBA = Object.keys(playerBountiesAdded).length > 0;
+  const hasTB = !!(teamBounties && Object.keys(teamBounties).length > 0);
   // ranks: the standings going into the day. They set the bounty on the top three, so the official fight and every replay must use the same ones.
-  const inputs = JSON.parse(JSON.stringify({ N: size, ...modeFields, final: !!final, ultV2: ultV2For(dayKey), balV2: balV2For(dayKey), balV3: balV3For(dayKey), fairV1: fairV1For(dayKey), pickV1: pickV1For(dayKey), balV4: balV4For(dayKey), suddenV1: suddenV1For(dayKey), treesV1: treesV1For(dayKey), heroV3: heroV3For(dayKey), santa: santaFor(dayKey), santaRapier, ...(centerRapiers ? { centerRapiers } : {}), ...(hasPB ? { playerBounties } : {}), ...(hasPBA ? { playerBountiesAdded } : {}), dayNo, ranks, ...(twist ? { twist } : {}), feuds: plans.feuds || [], ...(pactAge && Object.keys(pactAge).length ? { pactAge } : {}), plans: plans.map(p => Object.assign({}, p, { me: false })) })); // taken before the fight, which edits its plans as it goes
-  const res = runBattle(plans, daySeed(dayKey), { fast: true, collectMoments: true, N: size, ...modeFields, finalDay: final, ultV2: ultV2For(dayKey), balV2: balV2For(dayKey), balV3: balV3For(dayKey), fairV1: fairV1For(dayKey), pickV1: pickV1For(dayKey), balV4: balV4For(dayKey), suddenV1: suddenV1For(dayKey), treesV1: treesV1For(dayKey), heroV3: heroV3For(dayKey), santa: santaFor(dayKey), santaRapier, centerRapiers, ...(hasPB ? { playerBounties } : {}), dayNo, ranks, twist, pactAge });
+  const inputs = JSON.parse(JSON.stringify({ N: size, ...modeFields, final: !!final, ultV2: ultV2For(dayKey), balV2: balV2For(dayKey), balV3: balV3For(dayKey), fairV1: fairV1For(dayKey), pickV1: pickV1For(dayKey), balV4: balV4For(dayKey), suddenV1: suddenV1For(dayKey), treesV1: treesV1For(dayKey), heroV3: heroV3For(dayKey), santa: santaFor(dayKey), santaRapier, ...(centerRapiers ? { centerRapiers } : {}), ...(hasPB ? { playerBounties } : {}), ...(hasPBA ? { playerBountiesAdded } : {}), ...(hasTB ? { teamBounties } : {}), dayNo, ranks, ...(twist ? { twist } : {}), feuds: plans.feuds || [], ...(pactAge && Object.keys(pactAge).length ? { pactAge } : {}), plans: plans.map(p => Object.assign({}, p, { me: false })) })); // taken before the fight, which edits its plans as it goes
+  const res = runBattle(plans, daySeed(dayKey), { fast: true, collectMoments: true, N: size, ...modeFields, finalDay: final, ultV2: ultV2For(dayKey), balV2: balV2For(dayKey), balV3: balV3For(dayKey), fairV1: fairV1For(dayKey), pickV1: pickV1For(dayKey), balV4: balV4For(dayKey), suddenV1: suddenV1For(dayKey), treesV1: treesV1For(dayKey), heroV3: heroV3For(dayKey), santa: santaFor(dayKey), santaRapier, centerRapiers, ...(hasPB ? { playerBounties } : {}), ...(hasTB ? { teamBounties } : {}), dayNo, ranks, twist, pactAge });
   const units = {}; res.tel.ents.filter(e => e.kind === "unit" && e.ref).forEach(e => { (units[e.pid] = units[e.pid] || {})[e.ref] = e.survived ? 1 : 0; });
   const doc = { week, day: dayNo, at, duration: replayTotalDur(res), ultTimes: res.ultTimes, ...battleHighlights(res),
     results: res.results.map(({ name, color, cls, ...r }) => ({ ...r, fellAt: r.fellAt ?? null })), units, pairs: pairs.map(p => p.join("|")), pairsEnd: res.pairsEnd, transfers,

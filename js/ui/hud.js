@@ -141,7 +141,20 @@ function noticeboardHTML(tw) {
       mercSec = `<div class="nbsec"><small>New mercenary arrived</small><p><b>${esc(hm.name)}</b> (from ${hm.min}g) — ${esc(hm.note)}</p>${bidNote}<button class="btn small" data-act="openmercs">Bid on Mercenaries</button></div>`;
     }
   }
-  return `<h3 class="nbh">Daily Noticeboard</h3>${eff}${mult}${mercSec}${btySec}${ally}<div class="twcx">${cx}${tgb}</div><small class="muted">Tap anywhere to close</small>`;
+  let teamBtySec = "";
+  if (isLive() && typeof wModeTeams === "function" && typeof wTeamWinStreak === "function") {
+    try {
+      const ck = liveClock(), ft = wModeTeams(LIVE, ck.week);
+      const st = ft ? wTeamWinStreak(LIVE, ck.week, ck.planDay, ft) : null;
+      if (st && st.streak > 0) {
+        const tg = typeof fixedTeamGroupsFor === "function" ? fixedTeamGroupsFor(rosterFor(ck.week).map(p => p.uid), LIVE.config?.modeId) : null;
+        const tObj = tg && tg.find(g => g.id === st.teamId);
+        const tName = (tObj && tObj.name) || "The leading team";
+        teamBtySec = `<div class="nbsec"><small>Team Streak Bounty (×${st.streak})</small><p><b>${esc(tName)}</b> have won ${st.streak} day${st.streak === 1 ? "" : "s"} in a row. Slaying their heroes pays <b>+${teamBountyHero(st.streak)}g</b> and razing their castles pays <b>+${teamBountyCastle(st.streak)}g</b>.</p></div>`;
+      }
+    } catch (e) {}
+  }
+  return `<h3 class="nbh">Daily Noticeboard</h3>${eff}${mult}${teamBtySec}${mercSec}${btySec}${ally}<div class="twcx">${cx}${tgb}</div><small class="muted">Tap anywhere to close</small>`;
 }
 // a day of this war that passed without a battle (the server counted fewer than two lords): said plainly instead of leaving lords waiting
 function skippedNote() { if (!isLive() || !LIVE.config) return ""; const ck = liveClock(), sk = (LIVE.config.skipDays || []).filter(d => d === addDays(ck.planDay, -1) && !LIVE.battles[d]); // only the last day, so it never crowds out the usual hints for long

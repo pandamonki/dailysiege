@@ -74,6 +74,11 @@ const bountyGold = (rank, lvl, dayNo) => {
   return Math.round(BOUNTY.base + BOUNTY.rank[rank - 1] * bountyDayMul(d) + BOUNTY.perLvl * (lvl || 1));
 };
 const bountyHeroGold = (rank, lvl, dayNo) => Math.round(bountyGold(rank, lvl, dayNo) / 3);
+// Increasing team bounty for fixed-team modes (Two Sides, Teams of 2/3, Rich vs Poor):
+// each consecutive day a team wins raises the bonus gold paid for slaying their heroes or razing their castles.
+const TEAM_BOUNTY = { castleBase: 60, castleStep: 40, heroBase: 25, heroStep: 15, maxStreak: 5 };
+const teamBountyCastle = streak => (streak > 0 ? TEAM_BOUNTY.castleBase + TEAM_BOUNTY.castleStep * (Math.min(streak, TEAM_BOUNTY.maxStreak) - 1) : 0);
+const teamBountyHero = streak => (streak > 0 ? TEAM_BOUNTY.heroBase + TEAM_BOUNTY.heroStep * (Math.min(streak, TEAM_BOUNTY.maxStreak) - 1) : 0);
 // damage types: every attack has a type, every body has an armour class
 const ATK_TYPES = {
   blade:     { name: "Blade",     note: "Swords and claws. Best against medium armour." },
