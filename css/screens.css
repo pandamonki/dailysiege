@@ -627,7 +627,8 @@ div.dp-locked { display: flex; gap: 8px; align-items: center; justify-content: s
 .dp-map i { background: #b4ca94; border-radius: 2px; font: bold 9px/9px sans-serif; text-align: center; }
 .dp-map .castle { background: var(--wood); color: white; }
 .dp-map .used { background: #999; }
-.dp-map .guard { background: #d3b564; }
+.dp-map .guard { background: #60a5fa; }
+.dp-map .front { background: #f08a84; }
 .dp-map .end { background: #37622d; color: white; }
 .dp-map .start { background: var(--wax); color: white; }
 @media (max-width: 380px) {
