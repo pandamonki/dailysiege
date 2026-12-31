@@ -637,7 +637,7 @@ function warSetup(s) {
   return warPage(create ? "Create separate group" : front ? "Add parallel battlefront" : lobby ? "War setup" : "Schedule", `
     ${create ? "<p>Your existing wars continue. This group gets a new invitation.</p>" : front ? "<p>Runs a second war in parallel with the same group members. Both battlefronts feed into the shared Hall of Fame once completed.</p>" : `<p><b>Saved · ${hourLabel(c.lockHour)} ${esc(c.tz)}</b><br>${warTiming(c)}</p>`}
     ${dirty ? `<p class="tip" role="status">Unsaved changes. Save or discard before ${s.warn ? "leaving" : "continuing"}.</p>` : ""}
-    ${front ? `<label class="warfield">Battlefront name<input id="lobbyfront" type="text" maxlength="28" placeholder="e.g. Two Sides or Teams" value="${esc(d.frontName || "")}" data-war-field="frontName"></label>` : `<label class="warfield">Group name<input id="lobbyname" type="text" maxlength="32" placeholder="e.g. Friday Siege Crew" value="${esc(d.name || "")}" data-war-field="name"></label>`}
+    ${front ? `<label class="warfield">Battlefront name<input id="lobbyfront" type="text" maxlength="28" placeholder="e.g. Two Sides or Teams" value="${esc(d.frontName || "")}" data-war-field="frontName"></label>` : `<label class="warfield">Group name<input id="lobbyname" type="text" maxlength="32" placeholder="e.g. The Boys War" value="${esc(d.name || "")}" data-war-field="name"></label>`}
     ${warSelect("lobbyhour", d.autoStart ? "Battle deadline" : "Battle time", hours.map(h => [h, hourLabel(h)]), d.hour, "hour")}
     ${warSelect("lobbytz", "Time zone", zones.map(t => [t, t]), d.tz, "tz")}
     ${lobby ? `${warSelect("lobbyclose", "Registration closes", closing, d.close, "close")}
@@ -964,7 +964,8 @@ function warJoinSheet(s) {
   const i = s.invitation;
   if (!i) return warPage("Join a war", `<label class="warfield">War code or invite link<input id="warlink" data-war-input="1" data-war-field="link" autocomplete="off" placeholder="ABCD-EFGH or invite link" value="${esc(s.link || "")}"></label>
     ${s.loading ? '<p role="status">Checking invitation…</p>' : s.error ? `<p class="tip">${esc(s.error)}</p>` : ""}<button class="btn wax" data-act="warjoin"${s.loading ? " disabled" : ""}>Preview invitation</button>`, "Check the group before joining");
-  return warPage("Review invitation", `<h3>${esc(i.host)}’s group · War ${i.war}</h3><p>${i.lobby ? (i.lobbyEnds ? `Registration closes ${esc(warDate(i.lobbyEnds))} local` : "The host starts the war manually") : "Registration has closed"}. ${i.autoStart ? warBattleRule(i) : `Battles at ${hourLabel(i.lockHour)} ${esc(i.tz)}.`}</p>
+  const invTitle = i.name ? `${i.name}${i.frontName ? ` · ${i.frontName}` : ""}` : `${i.host}’s group`;
+  return warPage("Review invitation", `<h3>${esc(invTitle)} · War ${i.war}</h3><p>${i.lobby ? (i.lobbyEnds ? `Registration closes ${esc(warDate(i.lobbyEnds))} local` : "The host starts the war manually") : "Registration has closed"}. ${i.autoStart ? warBattleRule(i) : `Battles at ${hourLabel(i.lockHour)} ${esc(i.tz)}.`}</p>
     <p>${i.people} player${i.people === 1 ? "" : "s"} · ${i.bots} bot${i.bots === 1 ? "" : "s"} · ${i.capacity} seats</p>
     <p>${i.lobby ? i.free ? "Register after joining. Bots give way to players." : "No places left. Ask the host about opening more seats." : [i.bots ? "You can replace a bot for this war." : "", i.free ? "You can wait for the next war." : "Next registration is full.", "Returning players can ask the host to recover a castle."].join(" ")}</p>
     ${warDecision(`<button class="btn wax" data-act="waraccept">${i.member ? "Open group" : "Join group"}</button>`)}`, "Opening the group changes which war is on this phone");
@@ -977,7 +978,8 @@ function warPanelSheet() {
   if (s.page === "switch") {
     const w = (DS.wars || []).find(x => x.id === s.target);
     if (!w) return warExpired();
-    return warPage("Switch group?", `<h3>${esc(w.isHost ? "Your group" : w.host + "’s group")} · War ${w.war}</h3><p>${esc(w.status)} · ${w.isHost ? "Host" : "Player"}</p>
+    const swTitle = w.name ? `${w.name}${w.frontName ? ` · ${w.frontName}` : ""}` : (w.isHost ? "Your group" : w.host + "’s group");
+    return warPage("Switch group?", `<h3>${esc(swTitle)} · War ${w.war}</h3><p>${esc(w.status)} · ${w.isHost ? "Host" : "Player"}</p>
       <p>This opens the group on this device. Your other wars continue.</p>${warDecision(`<button class="btn wax" data-act="warswitch" data-v="${esc(w.id)}">Open group</button>`)}`, `Group ${esc(w.id)}`);
   }
   if (s.page === "confirm") return warConfirmSheet(s);
@@ -1007,7 +1009,7 @@ function warPanelSheet() {
     <button class="btn wood" data-act="copyinvite">Copy invite link</button>
     ${warHost() && window.DS ? warRow("invite", "Replace invitation", "Revokes the old link", "Review", "warreview") : ""}`);
   if (s.page === "host") return warPage("Host controls", `<div class="sec">
-    ${warRow("schedule", lobby ? "War setup" : "Schedule", `${hourLabel(c.lockHour)} · ${c.tz}`, "Edit")}
+    ${warRow("schedule", lobby ? "Group name & war setup" : "Group name & schedule", `${c.name ? esc(c.name) + " · " : ""}${hourLabel(c.lockHour)} · ${c.tz}`, "Edit")}
     ${warRow("players", "Players & seats", warSeatLabel(seats), "Manage")}
     ${window.DS?.addBattlefront ? warRow("front", "Parallel battlefronts", "Run another war in parallel for this group", "Add") : ""}</div>
     <div class="warlinks">

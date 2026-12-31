@@ -142,7 +142,7 @@ exports.previewInvite = onCall(async request => {
   const lobby = !!cfg.lobby && (!cfg.lobbyEnds || cfg.lobbyEnds > Date.now());
   const roster = cfg.roster?.war === (cfg.war || 1) && !lobby ? cfg.roster.uids : null;
   const bots = active.filter(d => d.get("bot") && (!roster || roster.includes(d.id))).length;
-  return { gameId: ref.id, member: member.exists, host: players.docs.find(d => d.id === cfg.host)?.get("nick") || "A friend",
+  return { gameId: ref.id, member: member.exists, name: cfg.name || "", frontName: cfg.frontName || "", host: players.docs.find(d => d.id === cfg.host)?.get("nick") || "A friend",
     war: cfg.war || 1, tz: cfg.tz, lockHour: cfg.lockHour, autoStart: !!cfg.autoStart, autoStartGap: Number(cfg.autoStartGap) || 0, lobby, lobbyEnds: cfg.lobbyEnds || null, capacity, people, free, bots: roster ? bots : Math.min(free, bots) };
 });
 
