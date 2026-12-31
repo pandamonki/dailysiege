@@ -265,7 +265,7 @@ async function resolveDue(db, gameId, { now: fixedTime, maxDays = 8, send = null
         // A delayed recovery or a host's test skip must not interrupt today's planning.
         const published = fixedTime ?? Date.now();
         if (!force && lockAt !== null && published < lockAt + STREAM_GRACE_MS) {
-          const starts = published + (early ? 500 : 1000);
+          const starts = published + 1000;
           battleStream = { day, war: doc.war, startsAt: Timestamp.fromMillis(starts),
             endsAt: Timestamp.fromMillis(starts + Math.round(doc.duration * 1000)) };
         }

@@ -537,9 +537,17 @@ function warInput(el) {
     if (k === "modeId" && typeof validMapForMode === "function") {
       sheet.draft.mapId = validMapForMode(sheet.draft.mapId, sheet.draft.modeId);
     }
-    if (["schedule", "create", "front"].includes(sheet.page)) {
-      const btn = document.getElementById("warsavebtn");
-      if (btn) btn.disabled = !!sheet.saving || (sheet.page === "schedule" && !warDirty(sheet)) || +sheet.draft.seats < (sheet.page === "schedule" ? warSeats().people : 0);
+    if (["schedule", "create", "front"].includes(sheet.page) && typeof document !== "undefined") {
+      const dirty = warDirty(sheet), badSeats = +sheet.draft.seats < (sheet.page === "schedule" ? warSeats().people : 0);
+      let btn = document.getElementById("warsavebtn");
+      if (!btn && dirty && sheet.page === "schedule") {
+        const rev = document.querySelector('#paper .decision-footer [data-act="waropen"][data-v="start"]');
+        if (rev) {
+          rev.outerHTML = `<button id="warsavebtn" class="btn wax" data-act="lobbysave"${sheet.saving || badSeats ? " disabled" : ""}>Save changes</button>`;
+          btn = document.getElementById("warsavebtn");
+        }
+      }
+      if (btn) btn.disabled = !!sheet.saving || (sheet.page === "schedule" && !dirty) || badSeats;
     }
   }
   else sheet[k] = el.value;
@@ -560,14 +568,14 @@ function warDraft(c) {
   return { name: String(c.name || ""), frontName: String(c.frontName || ""), hour: String(c.lockHour), tz: c.tz, close: "", seats: String(c.maxPlayers || 8), public: c.publicAlliances ? "1" : "0", autoStart: !!c.autoStart, autoStartGap: String(+c.autoStartGap || 0), next: String(+c.nextClose || 0), modeId, mapId };
 }
 function warDirty(s) { return !!s.draft && JSON.stringify(s.draft) !== s.initial; }
-function canCloseWarSheet() {
+function canCloseWarSheet(allowDiscard = false) {
   if (sheet?.type !== "warpanel") return true;
   if (sheet.saving) { toast("Please wait while this saves."); return false; }
   if (sheet.page === "identity") document.activeElement?.blur();
   if (warDirty(sheet) && warPanelValid(sheet)) {
-    if (sheet.warn) return true;
-    sheet.warn = true;
-    toast("Unsaved changes — tap ✕ again to discard.");
+    if (allowDiscard && sheet.warn) return true;
+    sheet.warn = sheet.page === "identity" ? !sheet.warn : true;
+    if (allowDiscard) toast("Unsaved changes — tap ✕ again to discard.");
     render(); return false;
   }
   return true;
@@ -637,7 +645,9 @@ function warSetup(s) {
   const hours = [...new Set([12, 13, 17, 18, 19, 20, 21, 22, +d.hour])].sort((a, b) => a - b);
   const closing = [...((create || front) ? [] : [["", "Keep current closing time"]]), [0, "Wait for host"], ...[1,3,6,12,24,48].map(h => [h, `In ${h} hour${h === 1 ? "" : "s"}`])];
   const zones = [...new Set([c.tz, local, "UTC", ...(Intl.supportedValuesOf?.("timeZone") || [])].filter(Boolean))];
-  const action = `<button id="warsavebtn" class="btn wax" data-act="lobbysave"${s.saving || (!create && !front && !dirty) || +d.seats < count ? " disabled" : ""}>${create ? "Create group" : front ? "Create battlefront" : "Save changes"}</button>`;
+  const review = !create && !front && lobby && !dirty && !s.saving;
+  const action = review ? warLink("start", "Review start") :
+    `<button id="warsavebtn" class="btn wax" data-act="lobbysave"${s.saving || (!create && !front && !dirty) || +d.seats < count ? " disabled" : ""}>${create ? "Create group" : front ? "Create battlefront" : "Save changes"}</button>`;
   return warPage(create ? "Create separate group" : front ? "Add parallel battlefront" : lobby ? "War setup" : "Schedule", `
     ${create ? "<p>Your existing wars continue. This group gets a new invitation.</p>" : front ? "<p>Runs a second war in parallel with the same group members. Both battlefronts feed into the shared Hall of Fame once completed.</p>" : `<p><b>Saved · ${hourLabel(c.lockHour)} ${esc(c.tz)}</b><br>${warTiming(c)}</p>`}
     ${dirty ? `<p class="tip" role="status">Unsaved changes. Save or discard before ${s.warn ? "leaving" : "continuing"}.</p>` : ""}

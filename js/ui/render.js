@@ -30,9 +30,9 @@ function openSheet(type, extras = {}) {
   sheet = { type, parentSheet, ...extras };
   render(false);
 }
-function canDismissSheet() {
+function canDismissSheet(allowDiscard = false) {
   if (sheet?.type === "admin" && typeof adminCanClose === "function" && !adminCanClose()) return false;
-  if (sheet?.type === "warpanel" && typeof canCloseWarSheet === "function" && !canCloseWarSheet()) return false;
+  if (sheet?.type === "warpanel" && typeof canCloseWarSheet === "function" && !canCloseWarSheet(allowDiscard)) return false;
   return true;
 }
 function menuBack() {
@@ -146,7 +146,7 @@ function wizStartStep() { const c = wizCtx; wizCtx = null; if (!c) return 0; // 
 // so closing a screen goes to the friends game screen (set up a war, or register for one) instead of showing it
 const noWarBoard = () => mode === "plan" && !PRACTICE_PICKED && !!(window.DS && DS.user) && LIVE.configLoaded && !PREVIEW && !isLive() && !inLobby();
 function close() {
-  if (!canDismissSheet()) return;
+  if (!canDismissSheet(true)) return;
   if (sheet?.fromProfile) return menuBack(); // The profile can hold unsaved taunts.
   if (sheet?.type === "castle" && sheet.lobby) renderLobby();
   let root = sheet;
