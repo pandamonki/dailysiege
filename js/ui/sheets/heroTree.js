@@ -64,7 +64,7 @@ function champSheetV3() {
   const tab = sheet.tab === "items" || sheet.tab === "stats" ? sheet.tab : "abilities";
   const sel = treeSelection(), learned = treeHasUlt(S.tree), cool = typeof ultCooling === "function" && ultCooling();
   const slots = Array.from({ length: ITEM_SLOTS }, (_, i) => S.items[i] || null);
-  const b = champBase(S.cls, balV5Now()), ty = heroTypes(S.cls, balV5Now());
+  const b = champBase(S.cls, true), ty = heroTypes();
   const sr = (ic, l, v) => `<div><span><i class="sic">${ic}</i>${l}</span><b>${v}</b></div>`;
   const ihp = itemHp(S.items), totHp = Math.round(now.hp + ihp), spd = b.spd * ((S.gear && S.gear.charm >= 1) ? CHARM_SPD : 1) + itemSpd(S.items);
   const stats = `<div class="xpbar" title="Experience toward the next level"><i style="width:${Math.round(xp / nd * 100)}%"></i><span>Level ${L} · ${xp}/${nd} XP</span></div>
@@ -75,7 +75,7 @@ function champSheetV3() {
     ${td.det}
     ${abar(td.bar)}`;
   const items = `${heroItemsHTML(slots)}${abar(`<button class="btn wax shopgo" data-act="shop"><img alt="" src="icons/ui/shop.webp">Open Item Shop</button>`)}`;
-  return head(spriteURL("c-" + S.cls), `${c.name} Hero`, `Level ${L} of ${heroMaxLvl(true, lvlV2Now())}`) + `<div class="body">
+  return head(spriteURL("c-" + S.cls), `${c.name} Hero`, `Level ${L} of ${heroMaxLvl()}`) + `<div class="body">
     ${S.ob === 2 ? `<div class="obbox"><b>Step 1 of 2 · Choose your hero</b><span>Pick your class for the whole war (locked once registration closes), then spend your first skill point in a tree.</span><button class="btn wax" data-act="obnext">Next: design your banner →</button></div>` : ""}
     ${heroTabs(tab, free)}${tab === "items" ? items : tab === "stats" ? stats : abilities}</div>`;
 }
@@ -86,9 +86,9 @@ function rivalHeroData(r) {
   if (p?.cls) return { cls: p.cls, level: p.level, tree: p.tree || null, ranks: p.ranks || {}, items: (p.items || []).filter(Boolean), rapierPack: p.rapierPack, gear: p.gear || {} };
   if (isLive()) return null;
   const pl = r._plan;
-  if (pl) return { cls: r.cls, level: Math.min(heroMaxLvl(heroV3Now(), true), pracLvl(DAY)), tree: pl.tree || null, ranks: pl.ranks || {}, items: (pl.items || []).filter(Boolean), rapierPack: pl.rapierPack, gear: pl.gear || {} };
-  const i = RIVALS.indexOf(r), lv = Math.max(1, 2 * (DAY - 1) - 1), v3 = heroV3Now(); // fallback if no plan cached
-  return { cls: r.cls, level: Math.min(heroMaxLvl(v3), lv), tree: v3 ? autoTree(lv, i + 3, r.cls) : null, ranks: autoRanks(Math.min(MAX_HERO_LVL, lv), i + 3), items: pracBotItems(i, Math.max(1, DAY - 1)), gear: { weapon: Math.floor(hash(i, 1, 21) * 3), armour: Math.floor(hash(i, 2, 22) * 3), charm: Math.floor(hash(i, 3, 23) * 2) } };
+  if (pl) return { cls: r.cls, level: Math.min(heroMaxLvl(), pracLvl(DAY)), tree: pl.tree || null, ranks: pl.ranks || {}, items: (pl.items || []).filter(Boolean), rapierPack: pl.rapierPack, gear: pl.gear || {} };
+  const i = RIVALS.indexOf(r), lv = Math.max(1, 2 * (DAY - 1) - 1); // fallback if no plan cached
+  return { cls: r.cls, level: Math.min(heroMaxLvl(), lv), tree: autoTree(lv, i + 3, r.cls), ranks: autoRanks(Math.min(MAX_HERO_LVL, lv), i + 3), items: pracBotItems(i, Math.max(1, DAY - 1)), gear: { weapon: Math.floor(hash(i, 1, 21) * 3), armour: Math.floor(hash(i, 2, 22) * 3), charm: Math.floor(hash(i, 3, 23) * 2) } };
 }
 function rTreeNode(cls, tree, bi, i, on) {
   const node = TREES[cls][bi].nodes[i], rank = (tree[TREE_BKEY[bi]] || [])[i] || 0, st = rank >= TREE_MAX[i] ? "maxed" : rank > 0 ? "learned" : "locked", side = i === 2 || i === 4;
@@ -97,9 +97,9 @@ function rTreeNode(cls, tree, bi, i, on) {
 function rivalHeroSheet(id) {
   const r = RIVALS.find(x => x.id === id), h = rivalHeroData(r);
   if (!r || !h) return head(null, r ? `${r.name}'s hero` : "Rival hero", "Nothing scouted yet") + `<div class="body"><p class="muted">You haven't seen this hero fight yet. After a battle you can see its skills and items here.</p></div>`;
-  const tab = sheet.tab === "items" || sheet.tab === "stats" ? sheet.tab : "abilities", c = CLASSES[h.cls], v3 = heroV3Now() && h.tree, b = v3 ? champBase(h.cls, balV5Now()) : CHAMP[h.cls], L = h.level;
-  const ihp = itemHp(h.items), hp = Math.round(b.hp * (v3 ? hpLvV3(L, lvlV2Now()) : 1 + .08 * (L - 1)) + ihp), atk = Math.round(b.atk * (v3 ? atkLvV3(L, lvlV2Now()) : 1 + .06 * (L - 1)));
-  const ty = heroTypes(h.cls, balV5Now()), spd = b.spd * ((h.gear && h.gear.charm >= 1) ? CHARM_SPD : 1) + itemSpd(h.items);
+  const tab = sheet.tab === "items" || sheet.tab === "stats" ? sheet.tab : "abilities", c = CLASSES[h.cls], b = champBase(h.cls, true), L = h.level;
+  const ihp = itemHp(h.items), hp = Math.round(b.hp * hpLvV3(L) + ihp), atk = Math.round(b.atk * atkLvV3(L));
+  const ty = heroTypes(), spd = b.spd * ((h.gear && h.gear.charm >= 1) ? CHARM_SPD : 1) + itemSpd(h.items);
   const sr = (ic, l, v) => `<div><span><i class="sic">${ic}</i>${l}</span><b>${v}</b></div>`;
   const statsTab = `<div class="sgrid sgi">${sr(SI.hp, "Health", `${hp}${ihp ? ` <span class="iatk">(+${Math.round(ihp)})</span>` : ""}`)}${sr(SI.atk, "Attack", atkSplit(atk, itemAtk(h.items)))}${sr(SI.atype, "Attack type", esc(ATK_TYPES[ty[0]].name))}${sr(SI.armour, "Armour type", esc(ARMOUR_TYPES[ty[1]] || "–"))}${sr(SI.block, "Damage blocked", Math.round(b.armor * 100) + "%")}${sr(SI.as, "Attack every", b.as + "s")}${sr(SI.range, "Range", b.range + " tiles")}${sr(SI.spd, "Move speed", spd.toFixed(2) + " tiles/s")}</div>${typeInfo(ty, "rhero")}`;
   const stats = `<div class="stats"><span>${IC.hp(hp)}</span><span>${IC.atk(atkSplit(atk, itemAtk(h.items)))}</span></div>${typeInfo(ty, "rhero")}`;
@@ -149,7 +149,7 @@ function previewTreeHTML(cls, selBi, selI) {
     <div class="det tdet"><img class="tdico" alt="" src="${spellURL(node.ic, 96)}"><h3><span>${esc(node.name)}</span><em>${kind} · max ${max}</em></h3>
       <p>${esc(max > 1 ? `Rank 1: ${r1}` : r1)}</p>${rMax ? `<p class="muted">Rank ${max}: ${esc(rMax)}</p>` : ""}${cd}</div></div>`;
 }
-const champNowV3 = () => { const b = champBase(S.cls, balV5Now()), L = level(); return { hp: Math.round(b.hp * hpLvV3(L, lvlV2Now())), atk: Math.round(b.atk * atkLvV3(L, lvlV2Now())) }; };
+const champNowV3 = () => { const b = champBase(S.cls, true), L = level(); return { hp: Math.round(b.hp * hpLvV3(L)), atk: Math.round(b.atk * atkLvV3(L)) }; };
 // the ultimate a v3 hero has learned, for the orders screen and the top bar
 function treeUlt() {
   for (let bi = 0; bi < 3; bi++) if (S.tree && S.tree[TREE_BKEY[bi]][5] > 0) { const n = TREES[S.cls][bi].nodes[5]; return { name: n.name, desc: nodeDesc(S.cls, bi, 5, 1), ic: n.ic, cd: n.cd }; }

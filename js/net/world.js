@@ -15,9 +15,8 @@ function lordLabel(p) { const n = cleanName(p && p.nick, NICK_MAX), r = cleanNam
 // ----- roster, standings, hero levels -----
 const wWeekOf = (W, dayKey) => addDays(dayKey, -(wWeekdayOf(dayKey, W.config) - 1));
 function wCap(W, week) { const c = W.config || {}; return Math.min(MAX_LORDS, (c.capFrom && week < c.capFrom ? c.capPrev : c.maxPlayers) || 8); } // games made before seats were configurable hold 8
-// Seats are shuffled once registration closes (wars starting on or after SEAT_SHUFFLE_FROM): who gets a seat is still decided by sign-up order
+// Seats are shuffled once registration closes: who gets a seat is still decided by sign-up order
 // (bots give way to people), but where each lord sits round the map is a draw keyed to the war's first day, the same on every phone and the server.
-let SEAT_SHUFFLE_FROM = "2026-11-18";
 const seatDraw = (week, uid) => { let h = 2166136261; const s = week + "|" + uid; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return h >>> 0; }; // FNV-1a, then a full avalanche so every war draws a fresh order
 // The war's lords, locked when registration closed (game config `roster`, written by the server): from then on they are the lords,
 // whatever later happens to their sign-up records. Wars without a locked roster (before it existed) work it out from the records.
@@ -32,7 +31,7 @@ function wRoster(W, week) {
   const war = (W.config && W.config.war) || 1;
   const r = Object.entries(W.players).filter(([uid, p]) => lk ? lk.includes(uid) && !p.left : p.fromWeek && p.fromWeek <= week && !p.left && !p.pending && Number(p.sitOutWar) !== war)
     .sort((a, b) => (!!a[1].bot - !!b[1].bot) || (a[1].joinedAt - b[1].joinedAt) || (a[0] < b[0] ? -1 : 1)).slice(0, wCap(W, week)).map(([uid, p]) => ({ uid, ...p }));
-  if (String(week) >= SEAT_SHUFFLE_FROM) r.sort((a, b) => seatDraw(week, a.uid) - seatDraw(week, b.uid) || (a.uid < b.uid ? -1 : 1));
+  r.sort((a, b) => seatDraw(week, a.uid) - seatDraw(week, b.uid) || (a.uid < b.uid ? -1 : 1));
   return r;
 }
 function wStandings(W, week, through) {
@@ -209,18 +208,18 @@ function wHeroState(W, uid, week, dayKey) {
   const p = W.players && W.players[uid];
   const mid = !!(p && p.startLvl > 1 && p.startLvlWeek === week);
   let lvl = mid ? Math.floor(p.startLvl) : 1, xp = 0;
-  Object.keys(W.battles).filter(k => W.battles[k].week === week && k < dayKey && (!mid || !p.startDay || k >= p.startDay)).sort().forEach(k => { const b = W.battles[k]; lvl += b.gain ? Math.min(xpCapFor(k), b.gain[uid] || 0) : 1; xp = (b.xp && b.xp[uid]) || 0; });
-  return { lvl: Math.min(heroMaxLvl(heroV3For(dayKey), lvlV2For(dayKey)), lvl), xp };
+  Object.keys(W.battles).filter(k => W.battles[k].week === week && k < dayKey && (!mid || !p.startDay || k >= p.startDay)).sort().forEach(k => { const b = W.battles[k]; lvl += b.gain ? Math.min(XP_CAP_V2, b.gain[uid] || 0) : 1; xp = (b.xp && b.xp[uid]) || 0; });
+  return { lvl: Math.min(heroMaxLvl(), lvl), xp };
 }
 // Carry-forward: if a lord has not sealed orders for the day, their latest sealed orders of the week are fought again.
 function wPlanSource(W, p, dayKey, inclusive) {
   const week = wWeekOf(W, dayKey);
   const keys = Object.keys(p.plans || {}).filter(k => (inclusive ? k <= dayKey : k < dayKey) && k >= week).sort();
   // The latest sealed orders stand until new ones are sealed. A lord who sealed and then reopened the orders to draft changes is fought on the copy they sealed (`sealedPlan`), not the draft.
-  // From BAL_V2_FROM a lord who has never sealed anything this week is fought on their latest draft, so the lock seals it for them; before it, drafts were never fought.
-  const v2 = balV2For(dayKey), standing = q => (q && q.sealed ? q : q && v2 && q.sealedPlan ? q.sealedPlan : null);
+  // A lord who has never sealed anything this week is fought on their latest draft, so the lock seals it for them.
+  const standing = q => (q && q.sealed ? q : q && q.sealedPlan ? q.sealedPlan : null);
   const sealed = keys.filter(k => standing(p.plans[k]));
-  const day = sealed.length ? sealed[sealed.length - 1] : v2 && keys.reverse().find(k => p.plans[k]);
+  const day = sealed.length ? sealed[sealed.length - 1] : keys.reverse().find(k => p.plans[k]);
   return day ? { day, plan: standing(p.plans[day]) || p.plans[day] } : null;
 }
 function wLatestPlan(W, p, dayKey, inclusive) {
@@ -297,11 +296,10 @@ function wTeamColours(pool, bannerOf) { // pool: [uid, player] in sign-up order
   return out;
 }
 
-// ----- daily twist and contracts (battles from CONTRACTS_FROM; see config/contracts.js) -----
-const wTwist = (W, dayKey) => contractsFor(dayKey) ? dayTwist(wWeekOf(W, dayKey), wWeekdayOf(dayKey, W.config)) : null;
+// ----- daily twist and contracts -----
+const wTwist = (W, dayKey) => dayTwist(wWeekOf(W, dayKey), wWeekdayOf(dayKey, W.config));
 // the three contracts offered to a lord for a day: one aimed at a rival, chosen from the board and from who hurt them last battle
 function wContractOffers(W, dayKey, uid) {
-  if (!contractsFor(dayKey)) return [];
   const week = wWeekOf(W, dayKey), ids = wRoster(W, week).map(p => p.uid); if (!ids.includes(uid)) return [];
   const allies = new Set();
   wActivePairs(W, dayKey).forEach(s => {
@@ -395,7 +393,7 @@ function wModeEconomy(W, week, uid) {
 }
 function buildBattleInputs(W, dayKey, opts = {}) {
   const week = wWeekOf(W, dayKey), modeId = wModeId(W), mapId = wMapId(W), mDef = typeof modeDef === "function" ? modeDef(modeId) : {};
-  const roster = wSeatRoster(W, week, dayKey), L = seatLayout(roster.length, mapV2For(week), mapId), dayNo = wWeekdayOf(dayKey, W.config), final = dayNo === 7;
+  const roster = wSeatRoster(W, week, dayKey), L = seatLayout(roster.length, true, mapId), dayNo = wWeekdayOf(dayKey, W.config), final = dayNo === 7;
   const fixedTeams = wModeTeams(W, week);
   const TC = opts.colours || wTeamColours(roster.map(p => [p.uid, p]), (uid, p) => p.state && p.state.banner);
   const nameOf = opts.nameOf || (uid => lordLabel(W.players[uid]) || "A lord");
@@ -407,7 +405,7 @@ function buildBattleInputs(W, dayKey, opts = {}) {
     const myTeam = fixedTeams ? fixedTeams.find(t => t.pids.includes(p.uid)) : null;
     const allyIds = myTeam ? myTeam.pids.filter(id => id !== p.uid) : null;
     const econ = mDef.richPoor ? wModeEconomy(W, week, p.uid) : null;
-    const botDay = n => lordBotPlan({ uid: p.uid, cls: (p.state && p.state.cls) || "warrior", i, ids: roster.map(q => q.uid), L, zone: z, dayNo: n, lvl: wHeroState(W, p.uid, week, addDays(week, n - 1)).lvl, v2: balV3For(dayKey), sup: supplyV2For(dayKey), fair: fairV1For(dayKey), pick: pickV1For(dayKey), ranks: rkm, v3: heroV3For(dayKey), defV2: suddenV2For(dayKey), zv: zoneV1For(dayKey), mapId, econ, allyIds });
+    const botDay = n => lordBotPlan({ uid: p.uid, cls: (p.state && p.state.cls) || "warrior", i, ids: roster.map(q => q.uid), L, zone: z, dayNo: n, lvl: wHeroState(W, p.uid, week, addDays(week, n - 1)).lvl, v2: true, sup: true, fair: true, pick: true, ranks: rkm, v3: true, defV2: true, zv: true, mapId, econ, allyIds });
     if (opts.test && p.uid === opts.uid) plan = opts.test.mine;
     else if (p.bot) plan = opts.test ? (dayNo > 1 ? botDay(dayNo - 1) : null) : botDay(dayNo); // bots have no saved orders: theirs are worked out. In a test only yesterday's are known
     else if (opts.test && opts.test.sharedPlans && opts.test.sharedPlans[p.uid]) plan = opts.test.sharedPlans[p.uid]; // ally's voluntarily shared rehearsal plan (betrayals/secret fields already stripped)
@@ -419,7 +417,7 @@ function buildBattleInputs(W, dayKey, opts = {}) {
     const noOrders = !plan;
     if (plan) plan = JSON.parse(JSON.stringify(plan)); // the battle must never change the saved orders it reads, or replaying it later gives a different fight
     const registered = p.state && CLASSES[p.state.cls] ? p.state.cls : "warrior";
-    plan = plan || { cls: registered, banner: (p.state && p.state.banner) || null, ranks: autoRanks(lvl, i + 1), ...(heroV3For(dayKey) ? { tree: autoTree(lvl, i + 1, registered) } : {}), picks: {}, triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] },
+    plan = plan || { cls: registered, banner: (p.state && p.state.banner) || null, ranks: autoRanks(lvl, i + 1), tree: autoTree(lvl, i + 1, registered), picks: {}, triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] },
       gear: {}, defences: {}, unitUp: {}, stance: "aggressive", prio: PRIORITIES.slice(), rules: [], pieces: [], pacts: [], hostile: [], betray: {} };
     // Taunts stay editable after sealing. Freeze the profile's lines (including clears) in
     // this battle's copy, keeping the orders and all earlier replays as they were.
@@ -453,23 +451,23 @@ function buildBattleInputs(W, dayKey, opts = {}) {
   });
   const plans = raw.map(({ uid, i, plan, pieces, hs, noOrders }) => ({
     pid: uid, me: uid === opts.uid, name: nameOf(uid), color: TC[uid] || SEAT_COLORS[i], cls: plan.cls, level: hs.lvl, xp0: hs.xp, ultArm: plan.ultArm, shellAt: plan.shellAt, blessing: plan.blessing || null, items: plan.items, ...(plan.rapierPack ? { rapierPack: plan.rapierPack } : {}), castleTier: plan.castleTier || 1, banner: plan.banner || null, pbetray: plan.pbetray || {}, ...(plan.pbetrayTaunt ? { pbetrayTaunt: plan.pbetrayTaunt } : {}), castle: L.castles[i], leader: rkm[uid] === 1,
-    ranks: heroV3For(dayKey) ? { a1: 0, a2: 0, a3: 0, ult: 0 } : plan.ranks || { a1: 0, a2: 0, a3: 0, ult: 0 }, ...(heroV3For(dayKey) ? { tree: cleanTree(plan.tree) } : {}), picks: plan.picks || {}, triggers: plan.triggers || {}, gear: plan.gear || {}, defences: plan.defences || {}, unitUp: plan.unitUp || {},
-    ...(itemsV5For(dayKey) ? { itemV5: true } : {}), ...(trapsV2For(dayKey) ? { trapV2: true } : {}), ...(suddenV2For(dayKey) ? { sdV2: true, wallV2: true, engV2: true } : {}), ...(survFor(dayKey) ? { survV1: true } : {}), ...(shellV2For(dayKey) ? { shellV2: true } : {}), ...(itemsV6For(dayKey) ? { itemV6: true } : {}), ...(auraV2For(dayKey) ? { auraV2: true } : {}), ...(placeV2For(dayKey) ? { placeV2: true } : {}), ...(waveV2For(dayKey) ? { waveV2: true } : {}), ...(waveV3For(dayKey) ? { waveV3: true } : {}), ...(waveV4For(dayKey) ? { waveV4: true } : {}), ...(balV5For(dayKey) ? { balV5: true } : {}), ...(finV2For(dayKey) ? { finV2: true } : {}), ...(lvlV2For(dayKey) ? { lvlV2: true } : {}), ...(L.v2 ? { siegeV1: true } : {}), formation: plan.formation !== false, stance: plan.stance || "aggressive", gprio: plan.gprio || null, engage: plan.engage || 0, waves: plan.waves || null, prio: plan.prio || PRIORITIES.slice(), rules: plan.rules || [], pieces,
-    targets: (plan.targets || []).filter(q => raw.some(x => x.uid === q) || (pickV1For(dayKey) && !!PICK_ROLES[q])), tmode: plan.tmode || "list", heading: plan.heading || "near", armyPlan: plan.armyPlan || null, fallback: plan.fallback || null, ...(plan.lane ? { lane: plan.lane } : {}), ...(timeV1For(dayKey) ? { timeV1: true } : {}), ...(tuneV1For(dayKey) ? { tuneV1: true } : {}), ...(zoneV1For(dayKey) ? { zoneV1: true, front: plan.front || "assault", temper: plan.temper || "steady" } : {}), ...(ordersV2For(dayKey) ? { ordV2: true } : {}), ...(skillsV2For(dayKey) ? { skV2: true } : {}), rank: rkm[uid], offers: plan.offers || {}, replies: plan.replies || {}, terms: plan.terms || {}, bids: plan.bids || {}, bets: cleanBets(plan.bets, uid, roster.map(q => q.uid), dayKey, final),
+    ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: cleanTree(plan.tree), picks: plan.picks || {}, triggers: plan.triggers || {}, gear: plan.gear || {}, defences: plan.defences || {}, unitUp: plan.unitUp || {},
+    formation: plan.formation !== false, stance: plan.stance || "aggressive", gprio: plan.gprio || null, engage: plan.engage || 0, waves: plan.waves || null, prio: plan.prio || PRIORITIES.slice(), rules: plan.rules || [], pieces,
+    targets: (plan.targets || []).filter(q => raw.some(x => x.uid === q) || !!PICK_ROLES[q]), tmode: plan.tmode || "list", heading: plan.heading || "near", armyPlan: plan.armyPlan || null, fallback: plan.fallback || null, ...(plan.lane ? { lane: plan.lane } : {}), front: plan.front || "assault", temper: plan.temper || "steady", rank: rkm[uid], offers: plan.offers || {}, replies: plan.replies || {}, terms: plan.terms || {}, bids: plan.bids || {}, bets: cleanBets(plan.bets, uid, roster.map(q => q.uid), dayKey, final),
     ...(noOrders && !opts.test ? { noOrders: true } : {}) })); // noOrders: this lord sealed nothing all week, so these are the stand-in orders, not theirs
-  const feuds0 = wFeudsBefore(W, dayKey, week), AV2 = allyV2For(dayKey);
-  if (AV2) plans.forEach(q => { q.allyV2 = true; if ((roster.find(x => x.uid === q.pid) || {}).bot) Object.assign(q, wBotDiplomacy(q.pid, dayKey, roster.map(x => x.uid), rkm, feuds0)); }); // bots join the diplomacy from alliances v2
+  const feuds0 = wFeudsBefore(W, dayKey, week);
+  plans.forEach(q => { if ((roster.find(x => x.uid === q.pid) || {}).bot) Object.assign(q, wBotDiplomacy(q.pid, dayKey, roster.map(x => x.uid), rkm, feuds0)); });
   const diplomacy = (W.diplomacy || []).filter(d => d.day === dayKey);
   const livePacts = diplomacy.filter(d => d.type === "pact");
   const endedPairs = diplomacy.filter(d => d.type === "left").flatMap(d => d.partners.map(id => [id, d.leaver].sort().join("|")));
   // Only public departures from yesterday's alliances belong in the replay.
   for (const p of plans) if (diplomacy.some(d => d.type === "split" && d.leaver === p.pid)) p.leftAlliance = true;
-  const { pairs, transfers } = resolveAlliances(plans, { persist: wActivePairs(W, dayKey), livePacts, endedPairs, backing: diplomacy, final: final && !finV2For(dayKey), prevDay: addDays(dayKey, -1), feuds: feuds0, blocMax: balV2For(dayKey) ? BLOC_MAX : 0, v2: AV2, ...(fixedTeams ? { fixedTeams } : {}) });
+  const { pairs, transfers } = resolveAlliances(plans, { persist: wActivePairs(W, dayKey), livePacts, endedPairs, backing: diplomacy, final: false, prevDay: addDays(dayKey, -1), feuds: feuds0, blocMax: BLOC_MAX, v2: true, ...(fixedTeams ? { fixedTeams } : {}) });
   plans.feuds = feuds0;
-  let mercs = {}; if (dayNo >= MERC_DAY) { const mer = resolveMercs(plans, { day: dayKey, dayNo, v2: mercV2For(dayKey), N: L.N, cool: id => mercCool(id, null, k => { const b = W.battles[addDays(dayKey, -k)]; return b && b.week === week ? b : null; }) }); plans.notes = (plans.notes || []).concat(mer.notes); mercs = mer.hires; }
+  let mercs = {}; if (dayNo >= MERC_DAY) { const mer = resolveMercs(plans, { day: dayKey, dayNo, N: L.N, cool: id => mercCool(id, null, k => { const b = W.battles[addDays(dayKey, -k)]; return b && b.week === week ? b : null; }) }); plans.notes = (plans.notes || []).concat(mer.notes); mercs = mer.hires; }
   plans.mercs = mercs;
   const twist = wTwist(W, dayKey), offers = {}, picks = {};
-  if (contractsFor(dayKey)) raw.forEach(({ uid, plan }) => { const o = wContractOffers(W, dayKey, uid); offers[uid] = o; const bot = W.players[uid] && W.players[uid].bot;
+  raw.forEach(({ uid, plan }) => { const o = wContractOffers(W, dayKey, uid); offers[uid] = o; const bot = W.players[uid] && W.players[uid].bot;
     const k = bot && !opts.test ? o[Math.floor(cxHash(dayKey + uid + "bot") * o.length)] : plan && plan.contract; if (k && o.includes(k)) picks[uid] = k; });
   const pactAge = wPactAge(W, dayKey, week);
   const santaRapier = wSantaHasRapier(W, week, dayKey);
@@ -593,15 +591,15 @@ function fightDay(W, dayKey, at, opts) {
   const hasPBA = Object.keys(playerBountiesAdded).length > 0;
   const hasTB = !!(teamBounties && Object.keys(teamBounties).length > 0);
   // ranks: the standings going into the day. They set the bounty on the top three, so the official fight and every replay must use the same ones.
-  const inputs = JSON.parse(JSON.stringify({ N: size, ...modeFields, final: !!final, ultV2: ultV2For(dayKey), balV2: balV2For(dayKey), balV3: balV3For(dayKey), fairV1: fairV1For(dayKey), pickV1: pickV1For(dayKey), balV4: balV4For(dayKey), suddenV1: suddenV1For(dayKey), treesV1: treesV1For(dayKey), heroV3: heroV3For(dayKey), santa: santaFor(dayKey), santaRapier, ...(centerRapiers ? { centerRapiers } : {}), ...(hasPB ? { playerBounties } : {}), ...(hasPBA ? { playerBountiesAdded } : {}), ...(hasTB ? { teamBounties } : {}), dayNo, ranks, ...(twist ? { twist } : {}), feuds: plans.feuds || [], ...(pactAge && Object.keys(pactAge).length ? { pactAge } : {}), plans: plans.map(p => Object.assign({}, p, { me: false })) })); // taken before the fight, which edits its plans as it goes
-  const res = runBattle(plans, daySeed(dayKey), { fast: true, collectMoments: true, N: size, ...modeFields, finalDay: final, ultV2: ultV2For(dayKey), balV2: balV2For(dayKey), balV3: balV3For(dayKey), fairV1: fairV1For(dayKey), pickV1: pickV1For(dayKey), balV4: balV4For(dayKey), suddenV1: suddenV1For(dayKey), treesV1: treesV1For(dayKey), heroV3: heroV3For(dayKey), santa: santaFor(dayKey), santaRapier, centerRapiers, ...(hasPB ? { playerBounties } : {}), ...(hasTB ? { teamBounties } : {}), dayNo, ranks, twist, pactAge });
+  const inputs = JSON.parse(JSON.stringify({ N: size, ...modeFields, final: !!final, santa: santaFor(dayKey), santaRapier, ...(centerRapiers ? { centerRapiers } : {}), ...(hasPB ? { playerBounties } : {}), ...(hasPBA ? { playerBountiesAdded } : {}), ...(hasTB ? { teamBounties } : {}), dayNo, ranks, ...(twist ? { twist } : {}), feuds: plans.feuds || [], ...(pactAge && Object.keys(pactAge).length ? { pactAge } : {}), plans: plans.map(p => Object.assign({}, p, { me: false })) })); // taken before the fight, which edits its plans as it goes
+  const res = runBattle(plans, daySeed(dayKey), { fast: true, collectMoments: true, N: size, ...modeFields, finalDay: final, santa: santaFor(dayKey), santaRapier, centerRapiers, ...(hasPB ? { playerBounties } : {}), ...(hasTB ? { teamBounties } : {}), dayNo, ranks, twist, pactAge });
   const units = {}; res.tel.ents.filter(e => e.kind === "unit" && e.ref).forEach(e => { (units[e.pid] = units[e.pid] || {})[e.ref] = e.survived ? 1 : 0; });
   const doc = { week, day: dayNo, at, duration: replayTotalDur(res), ultTimes: res.ultTimes, ...battleHighlights(res),
     results: res.results.map(({ name, color, cls, ...r }) => ({ ...r, fellAt: r.fellAt ?? null })), units, pairs: pairs.map(p => p.join("|")), pairsEnd: res.pairsEnd, transfers,
     awards: res.awards, ...(res.bountiesClaimed && res.bountiesClaimed.length ? { bountiesClaimed: res.bountiesClaimed } : {}), ...(res.santaKill ? { santaKill: res.santaKill } : {}), rapiers: res.rapiers, ...(res.ultCast && res.ultCast.length ? { ults: Object.fromEntries(res.ultCast.map(p => [p, 1])) } : {}), gain: Object.fromEntries(Object.entries(res.lvl).map(([k, v]) => [k, v.gain])), xp: Object.fromEntries(Object.entries(res.lvl).map(([k, v]) => [k, v.xp])), gold: Object.fromEntries(res.results.map(r => [r.pid, r.gold])), goldBreak: res.goldBreak ? JSON.parse(JSON.stringify(res.goldBreak)) : {}, team: !!res.team };
   doc.feuds = Array.from(new Set((feuds || []).concat(res.feudsNew || []))); doc.mercs = mercs || {}; doc.trapsUsed = res.trapsUsed || []; doc.inputs = inputs; // the exact orders fought, so replaying never depends on orders that were edited or lost later
   doc.resultHash = battleHash(res); // a fingerprint of the outcome: every device that replays this battle must arrive at the same one
-  if (contractsFor(dayKey)) { // contracts are paid on top of the battle's own result (after the fingerprint, which covers the fight alone)
+  { // contracts are paid on top of the battle's own result (after the fingerprint, which covers the fight alone)
     const cs = settleContracts(res, picks, offers, twist); doc.contracts = cs; doc.offers = offers; doc.foes = battleFoes(res); if (twist) doc.twist = twist;
     Object.entries(cs).forEach(([pid, c]) => { const r = doc.results.find(x => x.pid === pid); if (r) { r.points += c.pts; if (c.pts) { r.contract = c.pts; if (r.pts) r.pts = { ...r.pts, contract: c.pts }; } } if (c.gold) { doc.gold[pid] = (doc.gold[pid] || 0) + c.gold; doc.goldBreak[pid] = { ...(doc.goldBreak[pid] || {}), contract: ((doc.goldBreak[pid] || {}).contract || 0) + c.gold }; } });
   }

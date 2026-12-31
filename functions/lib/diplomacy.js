@@ -85,8 +85,6 @@ async function diplomacyAction(db, gameId, callerUid, payload = {}, { send, now 
   const config = Object.assign({}, cfg0, { startDate: startDate(cfg0) });
   const week = g().get("wWeekOf")({ config }, planDay);
   const dayNo = g().get("wWeekdayOf")(planDay, config);
-  const finV2 = g().get("finV2For")(planDay);
-  if (dayNo === 7 && !finV2) throw failed("Final day: no new alliances can be formed.");
 
   const byDay = FieldPath.documentId();
   const [pubsSnap, battlesSnap] = await Promise.all([

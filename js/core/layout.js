@@ -4,9 +4,8 @@ let N = 17, CENTRE = 8, CASTLE = [15, 8], zoneSet = new Set(), CURRENT_MAP_ID = 
 const T = 48;
 // map size and castle ring scale with the number of players
 // (9 to 12 lords get larger fields, sized so every castle keeps about the same deployment room and distance from its neighbours as with 8)
-// Bigger fields (wars starting on or after MAP_V2_FROM): the map is 4 tiles wider and taller, and each lord's field reaches further round the
-// castle and forward toward the centre (see zoneFor). Walls are capped at 5 and traps at 4 a battle from then too.
-let MAP_V2_FROM = "2026-11-18"; const mapV2For = week => String(week) >= MAP_V2_FROM;
+// Bigger fields: the map is 4 tiles wider and taller, and each lord's field reaches further round the
+// castle and forward toward the centre (see zoneFor). Walls are capped at 5 and traps at 4 a battle.
 let ZONE_V2 = false; // the layout this device shows uses the bigger fields
 function mapSizeFor(n) { return n <= 2 ? 11 : n <= 4 ? 13 : n <= 6 ? 15 : n <= 8 ? 17 : n <= 9 ? 19 : n <= 10 ? 21 : n <= 11 ? 23 : 25; }
 // Symmetric integer castle placements for v2 maps: preserves mirror symmetry and minimizes neighbour/centre distance spreads.
@@ -33,10 +32,9 @@ function seatLayout(n, v2, mapId = "classic") {
   for (let i = 0; i < n; i++) { const a = Math.PI / 2 + 2 * Math.PI * i / n; castles.push([Math.round(c + R * dsin(a)), Math.round(c + R * dcos(a))]); }
   return { N: size, castles, ...(v2 ? { v2: true } : {}) };
 }
-// Trees. One definition, used by the map drawing and by the battle rules (from TREES_V1_FROM the forest is solid), so what you see is what blocks you.
+// Trees. One definition, used by the map drawing and by the battle rules, so what you see is what blocks you.
 // The forest rim lies outside a smooth boundary at distance rim(angle) from the centre: it starts just behind the castles and bulges a little way in between each pair of bases.
 // A small blockade of three trees stands between each pair too, centred midway between the actual placed castles.
-let TREES_V1_FROM = "2026-11-16"; const treesV1For = d => String(d) >= TREES_V1_FROM;
 function treeGeom(n, size, castles, mapId = "classic") {
   n = Math.max(2, n);
   const mid = typeof normMapId === "function" ? normMapId(mapId) : "classic";

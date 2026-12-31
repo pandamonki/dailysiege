@@ -6,7 +6,7 @@ function refreshLiveWorld() {
   const roster = typeof wSeatRoster === "function" ? wSeatRoster(LIVE, ck.week, ck.planDay) : rosterFor(ck.week);
   const me = roster.findIndex(p => p.uid === LIVE.uid);
   DAY = ck.dayNo;
-  const L = seatLayout(roster.length, mapV2For(ck.week), mapId);
+  const L = seatLayout(roster.length, true, mapId);
   const TC = teamColours(); MY_COLOR = TC[LIVE.uid] || SEAT_COLORS[me]; MY_NAME = (LIVE.names[LIVE.uid] && LIVE.names[LIVE.uid].name) || "You";
   const prev = ck.dayNo > 1 ? addDays(ck.planDay, -1) : null, pts = standings(ck.week);
   RIVALS = roster.map((p, i) => ({ p, i })).filter(x => x.i !== me).map(({ p, i }) => {
@@ -330,7 +330,12 @@ async function sealLiveOrders() {
     S.sealedSnap = sealedSnap;
     S.savedAt = savedAt;
     S.locked = JSON.stringify(current) === JSON.stringify(sealedSnap);
-    if (S.locked) noteSealed();
+    if (S.locked) {
+      noteSealed();
+      if (typeof autoStartStarting === "function" && autoStartStarting() && window.DS && typeof DS.triggerAutoStart === "function") {
+        DS.triggerAutoStart(ck.planDay, LIVE.config?.war || 1);
+      }
+    }
     else toast("Orders saved. Seal again to include your latest edits.");
   } catch (e) {
     if (pendingSeal === request && sealPending()) toast("Couldn't seal your orders. Check the battle time and connection, then try again.");

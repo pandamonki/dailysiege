@@ -248,11 +248,10 @@ test("Alliances v2: bot lords' diplomacy is the same on every device and invites
 
 // ----- placement v2 (battles from 21 Nov 2026) -----
 test("Placement v2: Top 3 score 3/2/1 (5/3/2 on Day 7 Finale), 4th+ score 0, castles pay +1 (cap 2), hill pays +3 (+5 Day 7)", () => {
-  const pp = (v2, place, n, d = 3) => sim.run(`placePts(${v2}, ${place}, ${n}, ${d})`);
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map(p => pp(true, p, 8, 3)), [3, 2, 1, 0, 0, 0, 0, 0]);
-  assert.deepEqual([1, 2, 3, 4].map(p => pp(true, p, 10, 7)), [5, 3, 2, 0], "Day 7 Finale pays 5/3/2");
-  assert.equal(pp(true, 10, 10, 3), 0, "4th+ scores 0 placement points");
-  assert.deepEqual([1, 2, 3, 8].map(p => pp(false, p, 8, 3)), [10, 7, 5, 0], "older battles keep the old table");
+  const pp = (place, n, d = 3) => sim.run(`placePts(${place}, ${n}, ${d})`);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map(p => pp(p, 8, 3)), [3, 2, 1, 0, 0, 0, 0, 0]);
+  assert.deepEqual([1, 2, 3, 4].map(p => pp(p, 10, 7)), [5, 3, 2, 0], "Day 7 Finale pays 5/3/2");
+  assert.equal(pp(10, 10, 3), 0, "4th+ scores 0 placement points");
   const r = JSON.parse(sim.run(`(() => { const { plans, L } = ${WAR(5, 3)}; plans.forEach(p => { p.placeV2 = true; });
     const res = runBattle(JSON.parse(JSON.stringify(plans)), 777, { N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 3, fast: true });
     return JSON.stringify(res.results.map(x => ({ place: x.place, points: x.points, castles: x.castles || 0, hill: x.hill ? 3 : 0, betray: (x.pts && x.pts.betray) || 0 }))); })()`));
@@ -363,22 +362,17 @@ test("the rush box: only ticked waves rush out in an emergency; unticked waves s
   assert.ok(rushes > 0, "no emergency happened, so the check proved nothing");
 });
 
-test("the 'enemies reach my castle' trigger never fires later than the old 'castle attacked' one, and never in the opening second", () => {
-  let earlier = 0;
+test("the 'enemies reach my castle' trigger fires when enemies approach, and never in the opening second", () => {
+  let fired = 0;
   for (const [g, d] of GAMES) {
-    const r = JSON.parse(sim.run(`(() => { const { plans, L } = ${WAR(g, d)}; const RUN = v4 => { const ps = JSON.parse(JSON.stringify(plans)); ps.forEach(p => { p.waveV4 = v4; p.balV5 = false; /* the two runs must stay alike until the trigger; this compares the triggers only, under the rules they were written for */ p.waves = [{ when: "castle_hit", units: (p.waves && p.waves[0] && p.waves[0].units) || [] }, { when: "timer", at: 150 }, { when: "timer", at: 150 }]; });
-        const res = runBattle(ps, 9090, { N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: ${d}, fast: false });
-        return Object.fromEntries(res.events.filter(e => e.ty === "wave" && e.i === 0 && !e.rush).map(e => [e.pid, e.t])); };
-      return JSON.stringify({ now: RUN(true), old: RUN(false) }); })()`));
-    Object.values(r.now).forEach(t => assert.ok(t >= 1, `game ${g}: fired at ${t}s`));
-    const nowTs = Object.values(r.now), oldTs = Object.values(r.old);
-    if (nowTs.length && oldTs.length) {
-      const firstNow = Math.min(...nowTs), firstOld = Math.min(...oldTs);
-      assert.ok(firstNow <= firstOld + .01, `game ${g}: earliest new trigger ${firstNow}s, old ${firstOld}s`);
-      if (firstNow < firstOld) earlier++;
-    }
+    const r = JSON.parse(sim.run(`(() => { const { plans, L } = ${WAR(g, d)}; const ps = JSON.parse(JSON.stringify(plans));
+      ps.forEach(p => { p.waves = [{ when: "castle_hit", units: (p.waves && p.waves[0] && p.waves[0].units) || [] }, { when: "timer", at: 150 }, { when: "timer", at: 150 }]; });
+      const res = runBattle(ps, 9090, { N: L.N, dayNo: ${d}, fast: false });
+      return JSON.stringify(res.events.filter(e => e.ty === "wave" && e.i === 0 && !e.rush).map(e => e.t)); })()`));
+    r.forEach(t => assert.ok(t >= 1, `game ${g}: fired at ${t}s`));
+    fired += r.length;
   }
-  assert.ok(earlier > 0, "the new trigger never fired before the castle was hit");
+  assert.ok(fired > 0, "the trigger never fired in any test battle");
 });
 
 test("balance v5: heroes fight as the Hero class, waves are at least 20s apart, and betrayal kills score triple castle points", () => {
@@ -413,7 +407,7 @@ test("faster levelling (lvlV2): every hero gains 3 or 4 levels a battle, never p
     const r = JSON.parse(sim.run(`(() => { const { fast } = ${WAR(g, d).replace("siegeV1: true }", "siegeV1: true, lvlV2: true }")}; return JSON.stringify(Object.values(fast.lvl)); })()`));
     r.forEach(v => { assert.ok(v.gain >= 3 && v.gain <= 4, `game ${g} day ${d}: a hero gained ${v.gain} levels`); assert.ok(v.from + v.gain <= 25); });
   }
-  const top = JSON.parse(sim.run(`JSON.stringify([hpLvV3(25, true), hpLvV3(15), atkLvV3(25, true), atkLvV3(15)])`));
+  const top = JSON.parse(sim.run(`JSON.stringify([hpLvV3(25), 1 + 14 * 0.12, atkLvV3(25), 1 + 14 * 0.085])`));
   assert.ok(Math.abs(top[0] - top[1]) < .01 && top[2] > top[3], "a level 25 hero matches the old level 15 in health and hits harder with buffed attack scaling");
 });
 
@@ -469,15 +463,14 @@ test("zones v1: soldiers placed in the Guard zone stay at home until sudden deat
 });
 
 test("fixed timing (timeV1): with no percentage chances in play, the dice no longer change the battle", () => {
-  // four lords with skill-free heroes and plain soldiers: nothing rolls for a dodge, crit or miss, so only the opening timing could differ
-  const war = (seed, on) => `(() => { const L = seatLayout(4, true), ids = ["t0", "t1", "t2", "t3"];
+  // four lords with skill-free heroes and plain soldiers: nothing rolls for a dodge, crit or miss, so seeds produce identical battles
+  const war = seed => `(() => { const L = seatLayout(4, true), ids = ["t0", "t1", "t2", "t3"];
     const plans = ids.map((uid, i) => { const zone = zoneFor(L.castles[i], L.N, L.castles, L.v2), p = lordBotPlan({ uid, cls: "warrior", i, ids, L, zone, dayNo: 4, lvl: 8, v2: true, v3: true, fair: true, pick: true, ranks: {}, sup: true, defV2: true });
       p.tree = emptyTree(); p.items = []; p.pieces = p.pieces.filter(pc => pc.kind === "champ" || pc.kind === "unit").map(pc => pc.kind === "unit" ? { ...pc, type: ["footman", "knight", "bowman"][(pc.r + pc.c) % 3] } : pc);
-      return Object.assign(p, { pid: uid, name: uid, color: "#2f5fa8", castle: L.castles[i], level: 8, trapV2: true, sdV2: true, wallV2: true, engV2: true, ordV2: true, skV2: true, waveV2: true, waveV3: true, waveV4: true, balV5: true, itemV5: true, itemV6: true, shellV2: true, survV1: true, siegeV1: true, lvlV2: true, timeV1: ${on} }); });
-    return battleHash(runBattle(plans, ${seed}, { N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 4, fast: true })); })()`;
-  const on = [11, 222, 3333].map(s => sim.run(war(s, true))), off = [11, 222, 3333].map(s => sim.run(war(s, false)));
-  assert.equal(new Set(on).size, 1, "with fixed timing the same orders gave different battles on different days");
-  assert.ok(new Set(off).size > 1, "before fixed timing the opening was random (the check would prove nothing)");
+      return Object.assign(p, { pid: uid, name: uid, color: "#2f5fa8", castle: L.castles[i], level: 8 }); });
+    return battleHash(runBattle(plans, ${seed}, { N: L.N, dayNo: 4, fast: true })); })()`;
+  const on = [11, 222, 3333].map(s => sim.run(war(s)));
+  assert.equal(new Set(on).size, 1, "with fixed timing the same orders gave different battles on different seeds");
 });
 
 test("zones v1: the field is just the Guard (within 1.5 tiles of the castle) and the Front (the rest), the same size and shape for every lord", () => {
@@ -640,11 +633,11 @@ test("free casting: Fireball fires at a hero but not one soldier; an ultimate fi
 });
 
 test("poison spreads: a Venom Rogue's Poisoned Blades pass a stack to a nearby enemy on every 2nd hit", () => {
-  const n = sim.run(`(() => { const L = seatLayout(8), m = Math.floor(L.N / 2), F = { skV2: true, balV5: true, lvlV2: true, tuneV1: true };
+  const n = sim.run(`(() => { const L = seatLayout(8), m = Math.floor(L.N / 2);
     const side = (pid, cls, tree, pieces) => ({ pid, me: pid === "a", name: pid, color: "#2f5fa8", cls, level: 10, castle: L.castles[pid === "a" ? 0 : 4], ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree, picks: {}, triggers: {},
-      gear: {}, defences: {}, stance: "aggressive", noRetreat: true, prio: PRIORITIES.slice(), rules: [], items: [], pacts: [], hostile: [], betray: {}, ...F, ...botCombat(2), pieces });
+      gear: {}, defences: {}, front: "assault", temper: "reckless", noRetreat: true, prio: PRIORITIES.slice(), rules: [], items: [], pacts: [], hostile: [], betray: {}, ...botCombat(2), pieces });
     const venom = { b1: [0, 0, 0, 0, 0, 0], b2: [2, 0, 0, 0, 0, 0], b3: [0, 0, 0, 0, 0, 0], base: 1 };
-    const res = runBattle([side("a", "rogue", venom, [{ kind: "champ", r: m, c: m - 1 }]), side("b", "warrior", emptyTree(), [{ kind: "champ", r: m, c: m + 6 }, ...[0, 1, 2].map(k => ({ kind: "unit", type: "knight", lvl: 3, hp: 1, r: m - 1 + k, c: m + 1 }))])], 5, { fast: false, duel: {}, N: L.N, ultV2: true, balV2: true, balV3: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 4 });
+    const res = runBattle([side("a", "rogue", venom, [{ kind: "champ", r: m, c: m - 1 }, { kind: "unit", type: "knight", lvl: 3, hp: 1, r: m, c: m - 2 }]), side("b", "warrior", emptyTree(), [{ kind: "champ", r: m, c: m + 6 }, ...[0, 1, 2].map(k => ({ kind: "unit", type: "knight", lvl: 3, hp: 1, r: m - 1 + k, c: m + 1 }))])], 5, { fast: false, duel: {}, N: L.N, dayNo: 4 });
     return res.events.filter(e => e.ty === "shot" && e.c === "#7ad84a").length; })()`);
   assert.ok(n >= 2, `poison spread ${n} times against three knights side by side`);
 });

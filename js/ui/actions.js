@@ -286,7 +286,7 @@ const A = {
       }
     }
     S.ultArm = false; S.bless = null; S.contract = null; S.bids = {}; S.itemBought = {}; S.captainItemBought = null; S.gain = S.gold - startingGold;
-    { const mg = lvlV2Now() ? MIN_GAIN_V2 : MIN_GAIN, g = LASTP && LASTP.gain && LASTP.gain.you != null ? LASTP.gain.you : mg; S.lvl = Math.min(Math.max(MAX_HERO_LVL, heroMaxLvl(heroV3Now(), lvlV2Now())), (S.lvl || DAY) + Math.max(mg, g)); S.xp = (LASTP && LASTP.xp && LASTP.xp.you) || 0; } DAY++; pickReset(); S.locked = false; S.phase = "muster"; S.offers = Object.fromEntries(Object.entries(S.offers || {}).filter(([, o]) => o.day === DAY - 1)); S.replies = {}; S.owned.forEach(u => { u.hp = 1; });
+    { const mg = MIN_GAIN_V2, g = LASTP && LASTP.gain && LASTP.gain.you != null ? LASTP.gain.you : mg; S.lvl = Math.min(heroMaxLvl(), (S.lvl || DAY) + Math.max(mg, g)); S.xp = (LASTP && LASTP.xp && LASTP.xp.you) || 0; } DAY++; pickReset(); S.locked = false; S.phase = "muster"; S.offers = Object.fromEntries(Object.entries(S.offers || {}).filter(([, o]) => o.day === DAY - 1)); S.replies = {}; S.owned.forEach(u => { u.hp = 1; });
     S.owned.forEach(u => { if (UNITS[u.type].cool) { if (placedAt(u.id)) { u.cool = UNITS[u.type].cool; delete S.place[placedAt(u.id)]; } else u.cool = Math.max(0, (u.cool || 0) - 1); } });
     LASTP = null;
     try { localStorage.setItem("lastbanner.pday", String(DAY)); } catch (e) {}
@@ -469,8 +469,8 @@ const A = {
       else if (v === "withdraw") toast("Proposal withdrawn.");
     } },
   invite: (_, k) => { ensureDip(); if (S.offers[k]) return; if (carriedPartners().includes(k)) { toast("You are already allied."); return; }
-    const me = allyLords().me, grp = allyV2Now() ? allyGroup(k).filter(x => x !== me && !S.offers[x]) : [k], mine = allyV2Now() ? allyGroup(me).filter(x => x !== me) : []; // v2: inviting one member of an alliance invites them all
-    if (allyV2Now() && allyGroup(k).length + allyGroup(me).length > BLOC_MAX) { toast(`An alliance holds at most ${BLOC_MAX} lords.`); return; }
+    const me = allyLords().me, grp = allyGroup(k).filter(x => x !== me && !S.offers[x]), mine = allyGroup(me).filter(x => x !== me); // inviting one member of an alliance invites them all
+    if (allyGroup(k).length + allyGroup(me).length > BLOC_MAX) { toast(`An alliance holds at most ${BLOC_MAX} lords.`); return; }
     if (Object.keys(S.offers).length + grp.length > MAX_INVITES) { toast(grp.length > 1 ? "Joining their alliance needs an invitation to each member, and only 2 can be open at once." : "Only 2 invitations can be open at once."); return; }
     grp.forEach(x => { S.offers[x] = { gold: 0, day: planDayKey() }; }); if (sheet && sheet.type === "orders") sheet.tab = "alliances";
     const nmOf = x => (RIVALS.find(r => r.id === x) || {}).name || "your ally";
@@ -581,16 +581,16 @@ const A = {
     if (sheet && sheet.betStake) delete sheet.betStake[v];
     toast("Wager cleared.");
   },
-  mbid: (v, k) => { ensureDip(); const m = MERCS[k]; if (!m || mercWait(k) || (mercV2Now() && !mercToday().open.includes(k))) return; const b = S.bids[k] && S.bids[k].day === planDayKey() ? S.bids[k].gold : 0, step = MERC_BID_STEP;
-    const lo = mercMin(k, mercV2Now()), next = +v > 0 ? (b ? b + step : lo) : (b - step < lo ? 0 : b - step);
-    const moved = next && mercV2Now() ? myBids().filter(([id]) => id !== k) : [], freed = moved.reduce((a, [, x]) => a + x.gold, 0); // one group a day: a new bid replaces the old one
+  mbid: (v, k) => { ensureDip(); const m = MERCS[k]; if (!m || mercWait(k) || !mercToday().open.includes(k)) return; const b = S.bids[k] && S.bids[k].day === planDayKey() ? S.bids[k].gold : 0, step = MERC_BID_STEP;
+    const lo = mercMin(k), next = +v > 0 ? (b ? b + step : lo) : (b - step < lo ? 0 : b - step);
+    const moved = next ? myBids().filter(([id]) => id !== k) : [], freed = moved.reduce((a, [, x]) => a + x.gold, 0); // one group a day: a new bid replaces the old one
     if (next - b > avail() + freed) { toast("Not enough gold."); return; }
     if (moved.length) { moved.forEach(([id]) => delete S.bids[id]); toast(`Max bid moved to the ${m.name}: one group a day.`); }
     if (next) S.bids[k] = { gold: next, day: planDayKey() }; else delete S.bids[k]; },
   // headliner camp: + and - change your max bid (in MERC_BID_STEP steps from the group's minimum); reserved upfront until the auction resolves
-  mstep: (v, k) => { if (!sheet || sheet.type !== "camp" || !MERCS[k]) return; const lo = mercMin(k, mercV2Now()), cur = mercDraft(k), next = Math.max(lo, cur + MERC_BID_STEP * Math.sign(+v)), room = avail() + bidsReserved();
+  mstep: (v, k) => { if (!sheet || sheet.type !== "camp" || !MERCS[k]) return; const lo = mercMin(k), cur = mercDraft(k), next = Math.max(lo, cur + MERC_BID_STEP * Math.sign(+v)), room = avail() + bidsReserved();
     if (next > cur && next > room) { toast("Not enough gold."); return; } (sheet.bidDraft || (sheet.bidDraft = {}))[k] = next; },
-  msubmit: (_, k) => { ensureDip(); const m = MERCS[k]; if (!m || mercWait(k) || (mercV2Now() && !mercToday().open.includes(k))) return; const amt = mercDraft(k), b = S.bids[k] && S.bids[k].day === planDayKey() ? S.bids[k].gold : 0;
+  msubmit: (_, k) => { ensureDip(); const m = MERCS[k]; if (!m || mercWait(k) || !mercToday().open.includes(k)) return; const amt = mercDraft(k), b = S.bids[k] && S.bids[k].day === planDayKey() ? S.bids[k].gold : 0;
     const moved = myBids().filter(([id]) => id !== k), freed = moved.reduce((a, [, x]) => a + x.gold, 0);
     if (amt - b > avail() + freed) { toast("Not enough gold."); return; }
     if (moved.length) { moved.forEach(([id]) => delete S.bids[id]); toast(`Max bid moved to the ${m.name}: one group a day.`); } else toast(b ? `Max bid changed to ${amt}g.` : `Max bid of ${amt}g set aside.`);
@@ -613,7 +613,7 @@ const A = {
   rvset: (v, k) => { ensureDip(); const lk = typeof betrayLockedTargets === "function" ? betrayLockedTargets() : []; if (v === "hostile" && S.lists.hostile.includes(k)) { if (!lk.includes(k)) { S.lists.hostile = [...lk, k, ...S.lists.hostile.filter(x => !lk.includes(x) && x !== k)]; S.tgtOk = true; toast("Main target set."); } return; } A.lmove(v, k); },
   phase: v => { S.phase = v; sel = null; sheet = null; if (v === "orders") { ensureDip(); open("orders"); } },
   tgtkeep: () => { if (S.locked) return; S.tgtOk = true; toast("Targets kept for today."); },
-  lmove: (v, k) => { ensureDip(); S.tgtOk = true; const lk = typeof betrayLockedTargets === "function" ? betrayLockedTargets() : []; if (v !== "hostile" && lk.includes(k)) { toast("Cancel the betrayal in Alliances to unlock this target slot."); return; } if (v === "hostile" && allyShielded(k)) { toast(livePactPartners().includes(k) ? `${tgtName(k)} is joining your alliance tonight.` : `${tgtName(k)} is your ally. Set the pact to Betray in Alliances to target them.`); return; } if (v === "hostile" && pickV1Now() && !S.lists.hostile.includes(k) && S.lists.hostile.length >= pickMax()) { toast(`You can pick up to ${PICK_MAX} targets a day.`); return; } ["hostile", "neutral"].forEach(l => { S.lists[l] = S.lists[l].filter(x => x !== k); }); if (PICK_ROLES[k] && v !== "hostile") return; S.lists[v === "hostile" ? "hostile" : "neutral"].push(k); syncBetrayTargets(); }, // a general role is only ever on the attack list
+  lmove: (v, k) => { ensureDip(); S.tgtOk = true; const lk = typeof betrayLockedTargets === "function" ? betrayLockedTargets() : []; if (v !== "hostile" && lk.includes(k)) { toast("Cancel the betrayal in Alliances to unlock this target slot."); return; } if (v === "hostile" && allyShielded(k)) { toast(livePactPartners().includes(k) ? `${tgtName(k)} is joining your alliance tonight.` : `${tgtName(k)} is your ally. Set the pact to Betray in Alliances to target them.`); return; } if (v === "hostile" && !S.lists.hostile.includes(k) && S.lists.hostile.length >= pickMax()) { toast(`You can pick up to ${PICK_MAX} targets a day.`); return; } ["hostile", "neutral"].forEach(l => { S.lists[l] = S.lists[l].filter(x => x !== k); }); if (PICK_ROLES[k] && v !== "hostile") return; S.lists[v === "hostile" ? "hostile" : "neutral"].push(k); syncBetrayTargets(); }, // a general role is only ever on the attack list
   lup: (_, k) => { const L = S.lists.hostile, lk = typeof betrayLockedTargets === "function" ? betrayLockedTargets().length : 0, i = L.indexOf(k); if (i > lk) { [L[i - 1], L[i]] = [L[i], L[i - 1]]; S.tgtOk = true; } },
   ldown: (_, k) => { const L = S.lists.hostile, lk = typeof betrayLockedTargets === "function" ? betrayLockedTargets().length : 0, i = L.indexOf(k); if (i >= lk && i < L.length - 1) { [L[i + 1], L[i]] = [L[i], L[i + 1]]; S.tgtOk = true; } },
   preset: v => { ensureDip(); const lk = typeof betrayLockedTargets === "function" ? betrayLockedTargets() : []; const pick = RIVALS.filter(r => sideOf(r) === v).sort((a, b) => Math.hypot(a.pos[0] - CASTLE[0], a.pos[1] - CASTLE[1]) - Math.hypot(b.pos[0] - CASTLE[0], b.pos[1] - CASTLE[1]))[0];
@@ -810,7 +810,7 @@ document.addEventListener("toggle", e => {
 document.addEventListener("change", e => {
   if (LIVE.stream) return;
   if (typeof warInput === "function") warInput(e.target);
-  if (e.target.matches("input[type=checkbox][data-war-field], select[data-war-field='modeId'], select[data-war-field='mapId']")) { render(); return; }
+  if (e.target.matches("input[type=checkbox][data-war-field], input[type=text][data-war-field], select[data-war-field='modeId'], select[data-war-field='mapId']")) { render(); return; }
   const cb = e.target.closest("input[type=checkbox][data-act]"); if (cb) { const f = A[cb.dataset.act]; if (f && !S.locked) { f(cb.dataset.v, cb.dataset.k); render(); } return; }
   const s = e.target.closest("select[data-act]"); if (!s) return;
   const { act, v, k } = s.dataset;

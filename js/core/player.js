@@ -7,11 +7,11 @@ function ext(arr, r) { const i = Math.max(0, (r || 1) - 1), n = arr.length; retu
 function vigMul(r) { return 1 + VIG_PER * (r || 0); }
 const isPassive = k => k === "a4" || PASSIVE[S.cls] === k;
 const cls = () => CLASSES[S.cls];
-const pracLvl = d => lvlV2Now() ? 1 + 3 * (d - 1) + Math.floor((d - 1) / 2) : 2 * d - 1; // a practice hero's level on day d when none is recorded (3 to 4 a day from lvlV2)
-const level = () => Math.min(heroMaxLvl(heroV3Now(), lvlV2Now()), S && S.lvl != null ? S.lvl : heroV3Now() ? pracLvl(DAY) : DAY);
-const spent = () => (heroV3Now() ? treeSpentAll(S.tree) : S.ranks.a1 + S.ranks.a2 + S.ranks.a3 + S.ranks.ult + (S.ranks.a4 || 0));
-const freePts = () => (heroV3Now() ? treeFree(S.tree, level()) : Math.max(0, level() - spent()));
-const ultLearned = () => (heroV3Now() ? treeHasUlt(S.tree) : (S.ranks.ult || 0) > 0); // has the hero learned an ultimate (old abilities or skill tree)
+const pracLvl = d => 1 + 3 * (d - 1) + Math.floor((d - 1) / 2); // a practice hero's level on day d when none is recorded (3 to 4 a day)
+const level = () => Math.min(heroMaxLvl(), S && S.lvl != null ? S.lvl : pracLvl(DAY));
+const spent = () => treeSpentAll(S.tree);
+const freePts = () => treeFree(S.tree, level());
+const ultLearned = () => treeHasUlt(S.tree);
 const opUsed = () => S.rules.length;
 const inZone = (r, c) => zoneSet.has(`${r},${c}`);
 // Ground traps keep their own tile. S.place holds the soldier, hero or
@@ -181,9 +181,6 @@ const fieldCount = () => placedUnits().reduce((n, u) => n + unitSlots(u.type), 0
 const reserveCount = () => reserveUnits().reduce((n, u) => n + unitSlots(u.type), 0); // bench soldiers (up to RESERVE_MAX), separate from field head count
 const waveSlotCount = w => (w?.slots || []).reduce((n, id) => { const u = id && findUnit(id); return n + (u ? unitSlots(u.type) : 0); }, 0);
 const garrisonCount = () => (S.garrison || []).slice(0, wavesOpen()).reduce((n, w) => n + waveSlotCount(w), 0);
-const mapV2Now = () => (typeof isLive === "function" && isLive() ? mapV2For(liveClock().week) : true); // the bigger fields, wall and trap limits (practice always)
-const balV5Now = () => (typeof isLive === "function" && isLive() ? balV5For(liveClock().planDay) : true); // flat 20s waves, hero class, home healing, betrayal castle bonus
-const waveV4Now = () => (typeof isLive === "function" && isLive() ? waveV4For(liveClock().planDay) : true); // "castle attacked" becomes "enemies reach my castle"
 const wavesOpen = () => Math.max(1, Math.min(WAVE_COUNT, Math.floor(Number(S.castle) || 1)));
 const waveOpen = i => Number.isInteger(i) && i >= 0 && i < wavesOpen();
 const waveUnlockCost = () => null;
@@ -439,9 +436,6 @@ function myPieces() {
   return field;
 }
 const finalToday = () => (typeof isLive === "function" && isLive() ? liveClock().dayNo : DAY) === 7;
-// zones v1 (prototype): where a soldier is placed sets its job. Practice always uses them; real wars from ZONE_V1_FROM
-const tuneV1Now = () => (typeof isLive === "function" && isLive() ? tuneV1For(liveClock().planDay) : true); // agency pass (practice always)
-const zoneV1Now = () => (typeof isLive === "function" && isLive() ? zoneV1For(liveClock().planDay) : true);
 const myZone = (r, q) => zoneOfTile(CASTLE[0], CASTLE[1], r, q);
 // the rivals beside me (the nearest on each side): my army attacks them straight along the flank, not through the gates
 const myBeside = () => sideNeighbours([CASTLE, ...RIVALS.map(r => r.pos)], 0, N).map(k => RIVALS[k - 1]);
@@ -452,8 +446,7 @@ function myJobs() {
     if (ref === "champ") out.hero = z; else if (findUnit(ref)) out[z]++; });
   return out;
 }
-const finV2Now = () => (typeof isLive === "function" && isLive() ? finV2For(liveClock().planDay) : true);
-const pactsEndToday = () => finalToday() && !finV2Now(); // before finV2 every pact ended at dawn on day 7; now they hold until only one alliance is left
+const pactsEndToday = () => false; // day 7 pacts hold into battle until only one alliance is left
 function carriedPartners() { // players I was still allied with at the end of the last battle
   const live = isLive(), me = live ? LIVE.uid : "you", src = live ? activePairs(liveClock().planDay) : (S.pairs || []);
   return src.map(s => s.split("|")).filter(p => p.includes(me)).map(p => (p[0] === me ? p[1] : p[0])).filter(id => RIVALS.some(r => r.id === id));

@@ -138,8 +138,8 @@ function warEndSheet() {
       <span class="spark">${p.daily.map(v => `<i style="height:${Math.max(6, Math.round(v / max * 100))}%" title="${v}"></i>`).join("")}</span><span class="pt">${p.pts}</span></button>
     ${open === p.pid ? lordWeekHTML(p) : ""}`;
   const modeId = (pw.summary && pw.summary.modeId) || (!pw.practice && LIVE?.config?.modeId) || (pw.practice && S?.pMode) || "classic";
-  const tGroups = typeof fixedTeamGroupsFor === "function" ? fixedTeamGroupsFor(W.rank.map(p => p.pid), modeId) : null;
   const byPid = Object.fromEntries(W.rank.map(p => [p.pid, p]));
+  const tGroups = typeof fixedTeamGroupsFor === "function" ? fixedTeamGroupsFor(W.rank.map(p => p.pid), modeId, pid => byPid[pid] && lordName(byPid[pid])) : null;
   const teamRank = tGroups ? tGroups.map(g => {
     const mems = g.pids.map(id => byPid[id]).filter(Boolean).sort((a, b) => (b.pts || 0) - (a.pts || 0));
     const pts = mems.reduce((s, p) => s + (p.pts || 0), 0);
@@ -183,8 +183,8 @@ function warCrowning(pw, done) {
   const hero = (p, cls) => `<img class="${cls}" alt="" src="${spriteURL("c-" + (p.cls || "warrior"), p.color || "#888")}">`;
   const step = (p, place) => p ? `<div class="cr-pod cr-p${place}" data-place="${place}"><div class="cr-who"><span class="cr-crown">${CROWNS[place - 1]}</span>${hero(p, "cr-hero")}</div><div class="cr-step" style="--c:${p.color || "#888"}"><b>${place}</b><small>${esc(lordName(p))}</small><em>${p.pts} pts</em></div></div>` : `<div class="cr-pod cr-p${place} empty"></div>`;
   const modeId = (pw.summary && pw.summary.modeId) || (!pw.practice && LIVE?.config?.modeId) || (pw.practice && S?.pMode) || "classic";
-  const tGroups = typeof fixedTeamGroupsFor === "function" ? fixedTeamGroupsFor(W.rank.map(p => p.pid), modeId) : null;
   const byPid = Object.fromEntries(W.rank.map(p => [p.pid, p]));
+  const tGroups = typeof fixedTeamGroupsFor === "function" ? fixedTeamGroupsFor(W.rank.map(p => p.pid), modeId, pid => byPid[pid] && lordName(byPid[pid])) : null;
   const teamRank = tGroups ? tGroups.map(g => {
     const mems = g.pids.map(id => byPid[id]).filter(Boolean).sort((a, b) => (b.pts || 0) - (a.pts || 0));
     const pts = mems.reduce((s, p) => s + (p.pts || 0), 0);
@@ -197,7 +197,7 @@ function warCrowning(pw, done) {
     el.innerHTML = `<canvas class="confetti"></canvas><div class="cr-rays"></div><div class="cr-box">
       <div class="cr-t">War ${W.war} is won</div><div class="cr-s">All hail ${esc(winTeam.name)}!</div>
       ${taunt ? `<div class="vbubble cr-bubble">${esc(taunt)}</div>` : ""}
-      <div class="cr-podium"><div class="cr-pod cr-p1" data-place="1" style="flex:1;max-width:none"><div class="cr-who" style="gap:6px;flex-wrap:wrap"><span class="cr-crown">${CROWNS[0]}</span>${winTeam.mems.map(p => hero(p, "cr-hero")).join("")}</div><div class="cr-step" style="--c:${winTeam.col}"><b>${esc(winTeam.name)}</b><small>${winTeam.mems.map(p => esc(lordName(p))).join(" · ")}</small><em>${winTeam.pts} team pts</em></div></div></div>
+      <div class="cr-podium"><div class="cr-pod cr-p1" data-place="1" style="flex:1;max-width:none"><div class="cr-who cr-team"><span class="cr-crown">${CROWNS[0]}</span>${winTeam.mems.map(p => hero(p, "cr-hero")).join("")}</div><div class="cr-step" style="--c:${winTeam.col}"><b>${esc(winTeam.name)}</b><small>${winTeam.mems.map(p => esc(lordName(p))).join(" · ")}</small><em>${winTeam.pts} team pts</em></div></div></div>
       ${others.length ? `<div class="cr-court">${others.map((p, i) => `<span class="cr-bow" style="--d:${(i * .12).toFixed(2)}s" title="${esc(lordName(p))}">${hero(p, "cr-hero")}<small>${esc(lordName(p))}</small></span>`).join("")}</div>` : ""}
       <button class="btn wax" id="crgo">Continue →</button></div>`;
   } else {
@@ -373,7 +373,7 @@ function layoutFor(dayKey, battle = LIVE.battles[dayKey]) { // the map as it sto
   const s = battle?.inputs; if (!s) return;
   const mine = s.plans.find(p => p.pid === LIVE.uid) || s.plans[0];
   RWALLS = []; RARMY = []; RIVALS = s.plans.filter(p => p !== mine).map(p => ({ id: p.pid, name: nameOf(p.pid), pos: p.castle, color: p.color, banner: p.banner, cls: p.cls, trust: "Unknown" }));
-  applyLayout(s.N, mine.castle, RIVALS.map(r => r.pos), mapV2For(battle.week || dayKey), { planning: false, mapId: s.mapId || "classic" });
+  applyLayout(s.N, mine.castle, RIVALS.map(r => r.pos), true, { planning: false, mapId: s.mapId || "classic" });
 }
 function watchPrevBattle(dayKey, how) { viewPrevWar(true); const lb = document.getElementById("lobby"); if (lb) lb.hidden = true; return watchLiveBattle(dayKey, how); }
 function endPrevView() { if (!WAR_VIEW) return; viewPrevWar(false); const lb = document.getElementById("lobby"); if (lb) lb.hidden = false; liveChanged(); } // catch up on anything that changed while it played

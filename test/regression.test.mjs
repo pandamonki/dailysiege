@@ -1764,28 +1764,27 @@ test("economy rebalance: BET_MAX caps stakes, underdog odds cap at 4.0x, and tow
   assert.equal(r.t3, r.exp3, "Lv3 towerSpent matches Lv1 + Lv2 + Lv3 upgrade");
 });
 
-test("negative regression: legacy non-trapV2 Bomb Trap deals finite damage and never causes NaN HP", () => {
+test("negative regression: Bomb Trap deals finite damage and never causes NaN HP", () => {
   const r = sim.run(`(() => {
     const N = 22, m = 11;
     const mk = (pid, c, extras = []) => ({
       pid, name: pid, color: "#2f5fa8", cls: "warrior", castle: [m, c], level: 5,
       tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
       items: [], stance: "aggressive", prio: PRIORITIES.slice(), rules: [], pacts: [], hostile: [], betray: {},
-      pieces: [{ kind: "champ", r: m, c: c < m ? c + 1 : c - 1 }, ...extras],
+      pieces: [{ kind: "champ", r: m, c: c < m ? c + 2 : c - 2 }, ...extras],
       targets: [pid === "a" ? "b" : "a"], tmode: "list", heading: "near",
-      trapV2: false,
     });
     const plans = [mk("a", 5), mk("b", 16, [{ kind: "trap", type: "bomb", r: m, c: 12 }])];
     const res = runBattle(plans, 77, { fast: false, N, dayNo: 2 });
     const badHp = res.frames.some(f => Object.values(f.d || {}).some(v => typeof v === "number" && !Number.isFinite(v)));
     const trapHit = res.events.some(e => e.ty === "aoe" && e.c === "#ff8a3a");
     const aTaken = res.tel.ents.find(e => e.pid === "a" && e.kind === "champ")?.taken || 0;
-    return { v1Bomb: TRAP_DMG_V1.bomb, trapHit, badHp, aTaken };
+    return { bombDmg: TRAP_DMG.bomb, trapHit, badHp, aTaken };
   })()`);
-  assert.ok(Number.isFinite(r.v1Bomb) && r.v1Bomb > 0, `TRAP_DMG_V1.bomb must be finite positive (got ${r.v1Bomb})`);
-  assert.equal(r.trapHit, true, "legacy Bomb Trap should trigger in battle");
-  assert.equal(r.badHp, false, "no entity should ever receive NaN/non-finite HP from a legacy Bomb Trap");
-  assert.ok(r.aTaken >= r.v1Bomb, `hero hit by legacy Bomb Trap should take at least ${r.v1Bomb} dmg (got ${r.aTaken})`);
+  assert.ok(Number.isFinite(r.bombDmg) && r.bombDmg > 0, `TRAP_DMG.bomb must be finite positive (got ${r.bombDmg})`);
+  assert.equal(r.trapHit, true, "Bomb Trap should trigger in battle");
+  assert.equal(r.badHp, false, "no entity should ever receive NaN/non-finite HP from a Bomb Trap");
+  assert.ok(r.aTaken >= r.bombDmg, `hero hit by Bomb Trap should take at least ${r.bombDmg} dmg (got ${r.aTaken})`);
 });
 
 test("negative regression: Tavern UI bstep and bsubmit enforce BET_MAX cap even with ample gold", () => {
@@ -2138,9 +2137,9 @@ test("contracts use 0/1/2 points, share Tier 1/2 offers, exclude active allies f
 test("scoring overhaul: 3/2/1 placement (5/3/2 Day 7), +1/castle cap 2, +2 Kingslayer, cumulative 30s @hill capture, and fair tie-breakers", () => {
   const r = worldSim.run(`(() => {
     // 1. Placement table: Days 1-6 = 3/2/1, Day 7 = 5/3/2, 4th+ and last place = 0
-    const pD3 = [1, 2, 3, 4, 5].map(pl => placePts(true, pl, 6, 3));
-    const pD7 = [1, 2, 3, 4].map(pl => placePts(true, pl, 6, 7));
-    const pDuel = [1, 2].map(pl => placePts(true, pl, 2, 3));
+    const pD3 = [1, 2, 3, 4, 5].map(pl => placePts(pl, 6, 3));
+    const pD7 = [1, 2, 3, 4].map(pl => placePts(pl, 6, 7));
+    const pDuel = [1, 2].map(pl => placePts(pl, 2, 3));
 
     // 2. Battle: Lord A targets @hill then B (leader); claims hill in 30s (+3 on D5, +5 on D7) and razes leader B (+1 castle + 2 Kingslayer)
     const N = 22, m = 11;
@@ -3650,4 +3649,77 @@ test("group naming & parallel battlefronts: draft sanitization, server-only grou
   assert.equal(out.d1.frontName.length, 28, "draftConfig caps battlefront name at 28 chars");
   assert.equal(out.d1.mapId, "twosides", "negative: invalid mapId for twosides falls back to twosides");
   assert.equal(out.d2.name, null, "negative: blank group name clears to null");
+});
+
+test("consistent Alliance of <Name>, single Watch Live button, and team target sorting", () => {
+  const crestsSrc = fs.readFileSync(path.join(ROOT, "js/render/crests.js"), "utf8");
+  assert.equal(crestsSrc.includes("House of the Stag"), false, "crests.js must not use House of the <Animal> titles");
+  const infoSrc = fs.readFileSync(path.join(ROOT, "js/ui/sheets/info.js"), "utf8");
+  assert.equal(infoSrc.includes("animalTeamName"), false, "fixedTeamGroupsFor must use allianceTitle instead of animalTeamName");
+
+  const hudH = loadClientHarness(["js/ui/hud.js"]);
+  const hudOut = hudH.run(`(() => {
+    let cmdHtml = "", hintHtml = "";
+    globalThis.document = {
+      getElementById: id => ({
+        get innerHTML() { return id === "cmdbar" ? cmdHtml : hintHtml; },
+        set innerHTML(v) { if (id === "cmdbar") cmdHtml = v; if (id === "hint") hintHtml = v; },
+        classList: { toggle() {}, remove() {} },
+        querySelector: () => ({ hidden: false, textContent: "" }),
+      }),
+    };
+    globalThis.S = { cls: "warrior", locked: false, lists: { hostile: ["b"] } };
+    globalThis.LIVE = { readOnly: false };
+    globalThis.mode = "plan";
+    globalThis.sel = null;
+    globalThis.WALL_BUILD = null;
+    globalThis.isLive = () => true;
+    globalThis.autoStartOn = () => false;
+    globalThis.liveStreamAvailable = () => ({ day: "2027-01-01", war: 1, startsAt: 1, endsAt: 9e15 });
+    globalThis.freePts = () => 0;
+    globalThis.unplaced = () => [];
+    globalThis.findUnit = () => null;
+    globalThis.cxOpen = () => false;
+    globalThis.targetsReady = () => true;
+    globalThis.pendingBacking = () => [];
+    globalThis.renderCamp = () => {};
+    renderCommands();
+    renderHint();
+    const rejoinMatches = (cmdHtml.match(/data-act="rejoinstream"/g) || []).length;
+    return { rejoinMatches, hintHtml };
+  })()`);
+  assert.equal(hudOut.rejoinMatches, 1, "main screen must show only one Watch Live button");
+  assert.equal(hudOut.hintHtml, "", "hint bar must not duplicate the battle-in-progress Watch Live banner");
+
+  const councilH = loadClientHarness(["js/ui/hud.js", "js/ui/sheets/council.js"]);
+  const tgtOut = councilH.run(`(() => {
+    globalThis.S = { locked: false, lists: { hostile: [], neutral: ["a1", "a2", "e1", "e2"] } };
+    globalThis.RIVALS = [
+      { id: "a1", name: "AllyOne", color: "#3f9d58", pos: [2, 2] },
+      { id: "a2", name: "AllyTwo", color: "#3f9d58", pos: [2, 14] },
+      { id: "e1", name: "EnemyOne", color: "#c9382e", pos: [14, 2] },
+      { id: "e2", name: "EnemyTwo", color: "#c9382e", pos: [14, 14] },
+    ];
+    globalThis.PICK_MAX = 3;
+    globalThis.isLive = () => false;
+    globalThis.practiceModeId = () => "twosides";
+    globalThis.rankedRows = () => [
+      { id: "you", name: "You", me: true, pts: 0, color: "#3f9d58" },
+      { id: "a1", name: "AllyOne", me: false, pts: 0, color: "#3f9d58" },
+      { id: "e1", name: "EnemyOne", me: false, pts: 0, color: "#c9382e" },
+      { id: "a2", name: "AllyTwo", me: false, pts: 0, color: "#3f9d58" },
+      { id: "e2", name: "EnemyTwo", me: false, pts: 0, color: "#c9382e" },
+    ];
+    globalThis.allyShielded = id => id === "a1" || id === "a2";
+    globalThis.livePactPartners = () => [];
+    globalThis.bountyMap = () => ({});
+    globalThis.bountyRank = () => 0;
+    globalThis.crestMark = () => "";
+    globalThis.scoutContext = () => ({ me: "you", myRes: null, planBy: {}, nbrs: new Set() });
+    globalThis.scoutHintsHTML = () => "";
+    const html = targetBoardHTML(true);
+    const names = [...html.matchAll(/<b>([^<]+)<\\/b>/g)].map(m => m[1]);
+    return names;
+  })()`);
+  assert.deepEqual(Array.from(tgtOut), ["EnemyOne", "EnemyTwo", "You", "AllyOne", "AllyTwo"], "team target list must sort enemies first and allies/self at the bottom");
 });

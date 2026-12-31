@@ -3,8 +3,7 @@
 const OP_MAX = 5, SLOT_START = 3, SLOT_MAX = 8;
 const SLOT_COSTS = [0, 0, 0, 60, 100, 160, 240, 340]; // gold for bed n+1 is SLOT_COSTS[n] (n beds owned)
 const slotCost = n => SLOT_COSTS[Math.min(n, SLOT_COSTS.length - 1)];
-// From SUPPLY_V2_FROM (the week of 16 Nov 2026): no more beds. Every lord can field FIELD_MAX soldiers on the map, and buys the three
-// reinforcement waves instead, in order, each opening that wave's soldier slots. Beds already bought are refunded.
+// Every lord can field FIELD_MAX soldiers on the map, and uses three reinforcement waves unlocked by castle tier.
 // Testing mode. On: once the host has sealed, a "Begin battle now" button fights the day's battle at once and moves the war on a
 // day (the game's clock runs testSkew days ahead of the calendar; the normal schedule carries on from there). Off: the button is
 // hidden and the server refuses it.
@@ -24,7 +23,6 @@ const santaFor = d => SANTA_BOSS && (typeof anyEventFeatureActive === "function"
 const santaNow = () => santaFor(currentEventDay());
 const festiveHatsNow = () => FESTIVE_HATS && (typeof anyEventFeatureActive === "function" ? anyEventFeatureActive("festiveHats", currentEventDay()) : santaNow());
 const DAY_MS = 864e5;
-let SUPPLY_V2_FROM = "2026-11-16"; const supplyV2For = d => String(d) >= SUPPLY_V2_FROM;
 const FIELD_MAX = 6, RESERVE_MAX = 6, WAVE_UNLOCK_COSTS = [0, 0, 0];
 let CAPTAIN_HP_MUL = 1.3, CAPTAIN_ATK_MUL = 1.3; // Captain slot: +30% HP and damage, plus 1 item slot (all item effects at 50%)
 let CD_MUL_MIN = .55; // maximum 45% total hero cooldown reduction across Charm, Chrono Relic, and Arcane Surge
@@ -38,17 +36,16 @@ const CASTLE_TIERS = [
 ];
 const CASTLE_INCOME = [0, 80, 160]; // extra gold a day for each castle tier
 const UPGRADE_NEEDS = { weapon: [1, 2, 3], armour: [1, 2, 3], charm: [1, 2, 3], walls: [1, 2], tower: [2, 3] }; // castle tier each upgrade tier needs
-const WALL_TIERS = [{ name: "Palisade", hp: 200 }, { name: "Timber Wall", hp: 350 }, { name: "Stone Wall", hp: 500 }]; // from the defences update (plans stamped trapV2); earlier battles replay with WALL_HP_V1
-const WALL_HP_V1 = [200, 340, 520];
-let WALL_COST = 50; const WALL_CAP = 6, WALL_CAP_V2 = 5, TRAP_CAP_V2 = 4, wallLimit = tier => (typeof mapV2Now === "function" && mapV2Now() ? WALL_CAP_V2 : WALL_CAP); // from MAP_V2_FROM: 5 walls and 4 traps a battle
-const trapLimit = () => (typeof mapV2Now === "function" && mapV2Now() ? TRAP_CAP_V2 : Infinity);
+const WALL_TIERS = [{ name: "Palisade", hp: 200 }, { name: "Timber Wall", hp: 350 }, { name: "Stone Wall", hp: 500 }];
+let WALL_COST = 50; const WALL_CAP = 5, WALL_CAP_V2 = 5, TRAP_CAP_V2 = 4, wallLimit = () => WALL_CAP_V2;
+const trapLimit = () => TRAP_CAP_V2;
 function wallTiles(r, c, dir) { return [[r, c]]; } // one block; dir only sets which way the barrier runs
 
-let MIN_GAIN = 2, MIN_GAIN_V2 = 3; // every hero gains at least this many levels after each battle (3 from lvlV2)
-let XP_CAP_V2 = 4; // most levels a day from lvlV2 (was XP_CAP)
-const XP_V2 = [130, 0], xpNeedV2 = L => XP_V2[0] + XP_V2[1] * (L - 1); // lvlV2: a flat 130 experience a level, so a busy hero reaches 4 levels in a battle (about a third of heroes on 8-lord bot wars)
-const xpCapFor = d => (lvlV2For(d) ? XP_CAP_V2 : XP_CAP), xpCapNow = () => (lvlV2Now() ? XP_CAP_V2 : XP_CAP);
-const XP_CAP = 3, xpNeed = L => 90 + 45 * (L - 1), hpLv = L => 1 + .08 * (L - 1), atkLv = L => 1 + .06 * (L - 1);
+let MIN_GAIN_V2 = 3; // every hero gains at least this many levels after each battle
+let XP_CAP_V2 = 4; // most levels a day
+const XP_V2 = [130, 0], xpNeedV2 = L => XP_V2[0] + XP_V2[1] * (L - 1); // flat 130 experience a level, so a busy hero reaches 4 levels in a battle
+const xpCapNow = () => XP_CAP_V2;
+const XP_CAP = XP_CAP_V2, xpNeed = xpNeedV2, hpLv = L => 1 + .08 * (L - 1), atkLv = L => 1 + .06 * (L - 1);
 let HOLD_END = 180; // orders to hold the battleground last 3 minutes, then armies march on castles
 let CTR_BONUS = 1.25; // any hero standing on the battleground earns 25% more gold and XP, held or contested
 const CTR_R = 2.0; // the centre: bonus XP and gold for whoever holds it
@@ -101,11 +98,11 @@ const TYPE_TABLE = {
 };
 // The damage chart and combat use the same matchup, including the magic buff against fortifications.
 let MAGIC_VS_FORT = .6;
-const typeMultiplier = (attack, armour, v4 = true) =>
-  v4 && attack === "magic" && armour === "fortified" ? MAGIC_VS_FORT : TYPE_TABLE[attack][armour];
-// Hero class (plans stamped balV5, from BAL_V5_FROM): every hero attacks with the Hero type and wears Hero armour, whatever its class, so no
-// soldier is a hard counter. Ability hits that name their own type (pure poison, siege blasts) keep it. Before then CLASS_TYPES applied.
-const heroTypes = (cls, v5) => (v5 ? ["hero", "hero"] : CLASS_TYPES[cls]);
+const typeMultiplier = (attack, armour) =>
+  attack === "magic" && armour === "fortified" ? MAGIC_VS_FORT : TYPE_TABLE[attack][armour];
+// Every hero attacks with the Hero type and wears Hero armour, whatever its class, so no
+// soldier is a hard counter. Ability hits that name their own type (pure poison, siege blasts) keep it.
+const heroTypes = () => ["hero", "hero"];
 
 let HERO_GUARD = .9;     // heroes take 10% less from soldiers, so massed bowmen can't melt them
 const FINISH_AT = .5, FINISH_BONUS = 1; // Rogue execute bonus removed
@@ -114,13 +111,10 @@ const MILITIA = { first: 35, every: 25, count: 2, hp: 150, atk: 11 };
 // global balance knobs: movement speed, time between attacks, ability cooldowns, castle health
 const BAL = { move: .60, swing: 1.15, cd: 1.1, castleHp: 600, castleAtk: 30, castleRange: 3.5, castleRangeBallista: 4.5 };
 // Sudden death: at SD_AT (5:00) every surviving hero and soldier from a living castle is carried to the centre arena, a SD_COUNT second countdown runs, then it is a fight to the death capped at SD_LEN (2:00)
+// Everyone drawn in is topped up to half health, nobody can leave the arena, and fallen heroes do not respawn.
 let SD_AT = 300; const SD_COUNT = 5, SD_LEN = 120;
-let SUDDEN_V1_FROM = "2026-11-15"; const suddenV1For = d => String(d) >= SUDDEN_V1_FROM;
-// Sudden death v2 (plans stamped sdV2, battles from SUDDEN_V2_FROM): the arena is half the size and nobody can leave it, everyone drawn in is topped up to half health, and a hero who falls in it shows no respawn timer (they never come back).
-// The same battles stamp wallV2: every fence blocks everyone, its owner's soldiers too, and they find a way round through the gaps.
-let SUDDEN_V2_FROM = "2026-11-19"; const suddenV2For = d => String(d) >= SUDDEN_V2_FROM;
-const ENGINE_ALERT = 3; // engines v2: an enemy siege engine this close to your castle (in tiles) becomes everyone's first target
-const sdArenaR = (n, v2) => (3 + n * .4 + 3.2) * (v2 ? .5 : 1); // the red ring's radius in tiles for n lords
+const ENGINE_ALERT = 3; // an enemy siege engine this close to your castle (in tiles) becomes everyone's first target
+const sdArenaR = n => (3 + n * .4 + 3.2) * .5; // the red ring's radius in tiles for n lords
 const SUDDEN = 100, TMAX = 320, FRAME_DT = .2, BURST_MIN = 560;
 
 // kill streaks: the battle sim names a streak as it happens, so the table lives with the balance numbers

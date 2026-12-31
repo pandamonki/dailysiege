@@ -102,11 +102,6 @@ test("new effects reach the replay: shields, stealth, zones, taunts", () => {
   assert.ok(m.events.some(e => e.ty === "zone" && e.k === "banner"), "Command Banner zone");
 });
 
-test("the old abilities and the new trees never mix: a battle without heroV3 ignores the tree", () => {
-  const c = sim.run(`(() => { const x = goldenCase(14); x.plans.forEach(p => { p.tree = autoTree(15, 5, p.cls); }); const r = runBattle(x.plans, x.seed, Object.assign({}, x.opts, { fast: true })); const y = goldenCase(14); const q = runBattle(y.plans, y.seed, Object.assign({}, y.opts, { fast: true })); return [battleHash(r), battleHash(q)]; })()`);
-  assert.equal(c[0], c[1]);
-});
-
 test("balance fixes: MKB does not bypass Blade Fury, ranged skills use true range, Shatter expires, and item procs do not trigger Ignite", () => {
   const out = sim.run(`(() => {
     const L = seatLayout(8), m = Math.floor(L.N / 2);

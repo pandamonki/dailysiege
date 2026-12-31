@@ -65,7 +65,7 @@ function showHeroPick(done) {
   const avail = typeof enabledClasses === "function" ? enabledClasses() : Object.keys(CLASSES);
   let pick = avail.includes(S.cls) ? S.cls : (avail[0] || "warrior"), pBi = 3, pI = 0; const el = document.createElement("div"); el.id = "heropick";
   const paint = () => {
-    const v = CLASSES[pick], c = champBase(pick, balV5Now()), ty = heroTypes(pick, balV5Now());
+    const v = CLASSES[pick], c = champBase(pick, true), ty = heroTypes();
     el.innerHTML = `<div class="hwrap"><h2>Choose your hero</h2><p class="hsub">They lead your army for the whole week and grow with every battle.</p>
       <div class="htabs" role="tablist">${avail.map(k => { const cl = CLASSES[k]; return `<button type="button" class="htab${pick === k ? " on" : ""}" data-k="${k}" role="tab" aria-selected="${pick === k}"><img alt="" src="${spriteURL("c-" + k)}"><span>${esc(cl.name)}</span></button>`; }).join("")}</div>
       <div class="hhero-bar">
@@ -145,7 +145,7 @@ function showIntro(it, done) {
   let ci = 0; const cardHTML = c => `<div class="icard${c.me ? " me" : ""}" data-pid="${c.pid}" style="--c:${c.color};--i:${ci++}"><img class="bn" alt="" src="${bannerURL(c.banner, c.color, 34, 46)}"><div class="tx"><b><span class="nmx">${esc(c.name)}</span>${raps.includes(c.pid) ? RAPIER_ICON : ""}</b><small>${esc(clsName(c.cls))} · Lv ${c.level}</small></div><div class="hw"><img class="hr" alt="" src="${spriteURL("c-" + c.cls, c.color)}"></div>${cardTags(c.pid)}${btyBadge(c.pid)}</div>`;
   const side = (title, note, col, list, crest) => `<div class="iside" style="--sc:${col}"><div class="ihd">${crest || ""}<b>${title}</b><small>${note}</small></div><div class="ibody">${list.map(cardHTML).join("")}${list.length % 2 ? `<div class="iempty" aria-hidden="true"></div>` : ""}</div></div>`;
   const sideHTML = groups.map(g => { const own = pairsNow.filter(k => k.split("|").every(x => g.ids.includes(x))), nf = own.filter(k => it.fresh.includes(k)).length, age = nf === own.length ? "new today" : nf ? "grew today" : "held from yesterday", first = card(g.ids[0]);
-    const heading = isFixedTeamMode && typeof animalTeamName === "function" ? animalTeamName(g.animal) : allianceTitle(first ? first.name : "a lord");
+    const heading = allianceTitle(first ? first.name : "a lord");
     return side(esc(heading), `${g.ids.includes(meId) ? "Your alliance · " : ""}${g.ids.length} lords · ${age}`, g.col, g.ids.map(card).filter(Boolean), crestSVG([g.col], g.animal, 26, null, true)); });
   const lone = it.cards.filter(c => !inGroup.has(c.pid)), wolf = groups.length && lone.length === 1;
   if (lone.length) sideHTML.push(side(wolf ? "Lone wolf" : "Lone lords", wolf ? `alone against ${inGroup.size} allied lords` : `${lone.length} lord${lone.length === 1 ? "" : "s"} · every one for themselves`, "#7a6338", lone));
@@ -494,7 +494,7 @@ function practiceInputs() {
   const pb = typeof activeBounties === "function" ? activeBounties() : {};
   const pba = typeof addedBounties === "function" ? addedBounties() : {};
   const opts = { N, ...(mapId !== "classic" ? { mapId } : {}), ...(modeId !== "classic" ? { modeId } : {}), ...(mDef.fixedTeams ? { fixedTeams: true } : {}), ...(mDef.climbBonus ? { climbBonus: true } : {}), finalDay: DAY === 7, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true,
-    balV4: true, suddenV1: true, treesV1: true, heroV3: heroV3Now(), santa: typeof santaNow === "function" ? santaNow() : SANTA_BOSS, santaRapier: !!(S && S.santaRapier), centerRapiers: Math.max(0, (S && S.centerRapiers) || 0), ...(Object.keys(pb).length ? { playerBounties: pb } : {}), ...(Object.keys(pba).length ? { playerBountiesAdded: pba } : {}), dayNo: DAY,
+    santa: typeof santaNow === "function" ? santaNow() : SANTA_BOSS, santaRapier: !!(S && S.santaRapier), centerRapiers: Math.max(0, (S && S.centerRapiers) || 0), ...(Object.keys(pb).length ? { playerBounties: pb } : {}), ...(Object.keys(pba).length ? { playerBountiesAdded: pba } : {}), dayNo: DAY,
     ranks: rankMap(board, plans.map(p => p.pid)), twist: pracTwist(), pactAge: pracPactAge() };
   const yesterday = S.pHist && S.pHist["day" + (DAY - 1)];
   return JSON.parse(JSON.stringify({ plans, board, opts, seed: 7919 * DAY + 101, persist,
@@ -543,7 +543,7 @@ function playPractice(inputs, saved) {
 }
 function startBattle(watch) {
   let res, plansUsed, persist, bets, finalDay = false, santaRap = undefined, centerRap = undefined, pb = undefined, pba = undefined;
-  if (isLive()) { const ck = liveClock(), { N: size, mapId, modeId, fixedTeams, climbBonus, plans, final, twist, offers, picks, pactAge, santaRapier, centerRapiers, teamBounties } = liveBattlePlans(ck.planDay, { test: true }); pb = typeof activeBounties === "function" ? activeBounties() : {}; pba = typeof addedBounties === "function" ? addedBounties() : {}; res = runBattle(plans, daySeed(ck.planDay) + 1, { N: size, ...(mapId && mapId !== "classic" ? { mapId } : {}), ...(modeId && modeId !== "classic" ? { modeId } : {}), ...(fixedTeams ? { fixedTeams: true } : {}), ...(climbBonus ? { climbBonus: true } : {}), finalDay: final, ultV2: ultV2For(ck.planDay), balV2: balV2For(ck.planDay), balV3: balV3For(ck.planDay), fairV1: fairV1For(ck.planDay), pickV1: pickV1For(ck.planDay), balV4: balV4For(ck.planDay), suddenV1: suddenV1For(ck.planDay), treesV1: treesV1For(ck.planDay), heroV3: heroV3For(ck.planDay), santa: santaFor(ck.planDay), santaRapier, centerRapiers, ...(Object.keys(pb).length ? { playerBounties: pb } : {}), ...(teamBounties ? { teamBounties } : {}), dayNo: ck.dayNo, twist, pactAge }); res.contracts = settleContracts(res, picks, offers, twist); res.offers = offers; res.rehearsal = true; plansUsed = plans; persist = carriedPairs(ck.planDay); finalDay = final; bets = liveYesterdayBets(ck.planDay); santaRap = santaRapier; centerRap = centerRapiers; DAY_FOR_INTRO = ck.dayNo; }
+  if (isLive()) { const ck = liveClock(), { N: size, mapId, modeId, fixedTeams, climbBonus, plans, final, twist, offers, picks, pactAge, santaRapier, centerRapiers, teamBounties } = liveBattlePlans(ck.planDay, { test: true }); pb = typeof activeBounties === "function" ? activeBounties() : {}; pba = typeof addedBounties === "function" ? addedBounties() : {}; res = runBattle(plans, daySeed(ck.planDay) + 1, { N: size, ...(mapId && mapId !== "classic" ? { mapId } : {}), ...(modeId && modeId !== "classic" ? { modeId } : {}), ...(fixedTeams ? { fixedTeams: true } : {}), ...(climbBonus ? { climbBonus: true } : {}), finalDay: final, santa: santaFor(ck.planDay), santaRapier, centerRapiers, ...(Object.keys(pb).length ? { playerBounties: pb } : {}), ...(teamBounties ? { teamBounties } : {}), dayNo: ck.dayNo, twist, pactAge }); res.contracts = settleContracts(res, picks, offers, twist); res.offers = offers; res.rehearsal = true; plansUsed = plans; persist = carriedPairs(ck.planDay); finalDay = final; bets = liveYesterdayBets(ck.planDay); santaRap = santaRapier; centerRap = centerRapiers; DAY_FOR_INTRO = ck.dayNo; }
   else {
     const saved = watch ? LASTP : null;
     if (watch && !saved) { toast("No practice battle to watch."); return; }
