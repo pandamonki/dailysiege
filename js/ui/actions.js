@@ -21,6 +21,7 @@ const A = {
   copycode: () => { const c = GAME_CODE(); if (!c) return; const fb = () => toast("War code: " + c); try { navigator.clipboard.writeText(c).then(() => toast("War code copied: " + c), fb); } catch (e) { fb(); } },
   mode: v => { setMode(v); sheet = null; },
   waropen: page => openWarPanel(page),
+  hallmode: v => { if (sheet && sheet.type === "hall") { sheet.statMode = v; render(); } },
   warselect: id => { if (id === warGroupId()) { if (lobbyOpen(LIVE.config) && LIVE.players[LIVE.uid]) A.playgo(); else openSheet("game"); } else openWarPanel("switch", { target: id }); },
   warreview: op => warReview(op),
   warconfirm: () => confirmWarAction(),

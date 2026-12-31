@@ -80,17 +80,17 @@ function resultsSheet() {
         const tot = mems.reduce((s, x) => s + x.tot, 0), today = mems.reduce((s, x) => s + (x.r.points || 0), 0);
         return { ...g, mems, tot, today, mine: g.pids.includes(R.me) };
       }).sort((a, b) => b.tot - a.tot);
-      return teams.map((t, ti) => `<div class="tgrp${t.mine ? " mine" : ""}">
-        <div class="tgrp-hd"><span class="ord">${ord(ti + 1)}</span>${crestSVG([t.col], t.animal, 26, null, true)}<div class="tgrp-nm"><b>${esc(t.name)}</b><small>+${t.today} today</small></div><span class="pts">${t.tot}<small>pts</small></span></div>
-        <div class="tgrp-mems">${t.mems.map(({ pid, r, tot }) => `<div class="place${pid === R.me ? " me" : ""}"><span class="ord">·</span>${crestMark(pid, r.color, "bcrest", banOf(pid))}<span><b>${esc(N(pid))}</b><br><span class="muted">+${r.points} today</span></span><span class="pts">${tot}<small>points</small></span></div>`).join("")}</div>
+      return teams.map((t, ti) => `<div class="tgrp${t.mine ? " mine" : ""}" style="--tc:${t.col}">
+        <div class="tgrp-hd"><span class="ord">${ord(ti + 1)}</span>${crestSVG([t.col], t.animal, 24, null, true)}<div class="tgrp-nm"><b>${esc(t.name)}</b><small>+${t.today} today</small></div><span class="pts">${t.tot}<small>pts</small></span></div>
+        <div class="tgrp-mems">${t.mems.map(({ pid, r, tot }) => `<div class="place compact${pid === R.me ? " me" : ""}"><span class="ord">·</span>${crestMark(pid, r.color, "bcrest", banOf(pid))}<span><b>${esc(N(pid))}</b> <span class="muted">+${r.points}</span></span><span class="pts">${tot}<small>pts</small></span></div>`).join("")}</div>
       </div>`).join("");
     }
     const ordIds = R.order.slice().sort((a, b) => after[b] - after[a]), bron = ordIds.length >= 2 && ordIds.some(id => (after[id] || 0) > 0) ? ordIds[ordIds.length - 1] : null;
     return ordIds.map((pid, i) => { const r = R.results.find(x => x.pid === pid), was = rankMap(R.board, R.order)[pid], move = was ? was - (i + 1) : 0;
       return `<div class="place${pid === R.me ? " me" : ""}"><span class="ord">${i + 1}</span>${crestMark(pid, r.color, "bcrest", banOf(pid))}<span><b>${esc(N(pid))}${lordTagsHTML(pid, { bronson: bron })}</b>${move ? ` <span class="${move > 0 ? "up" : "down"}">${move > 0 ? "▲" : "▼"}${Math.abs(move)}</span>` : ""}<br><span class="muted">+${r.points} today</span></span><span class="pts">${after[pid]}<small>points</small></span></div>`; }).join(""); })() : "";
-  const placingsHTML = tGroups ? (() => {
+  const dayTeams = tGroups ? (() => {
     const byPid = Object.fromEntries(R.results.map(r => [r.pid, r]));
-    const teams = tGroups.map(g => {
+    return tGroups.map(g => {
       const mems = g.pids.map(id => byPid[id]).filter(Boolean).sort((a, b) => (b.points || 0) - (a.points || 0) || a.place - b.place);
       const totPts = mems.reduce((s, r) => s + (r.points || 0), 0);
       const totKills = mems.reduce((s, r) => s + (r.kills || 0), 0);
@@ -100,14 +100,23 @@ function resultsSheet() {
       const totHill = mems.reduce((s, r) => s + (r.hill || 0), 0);
       return { ...g, mems, totPts, totKills, totUkills, totCastles, totCx, totHill, mine: g.pids.includes(R.me) };
     }).filter(t => t.mems.length).sort((a, b) => b.totPts - a.totPts || b.totCastles - a.totCastles);
-    return teams.map((t, ti) => `<div class="tgrp${t.mine ? " mine" : ""}">
-      <div class="tgrp-hd"><span class="ord">${ord(ti + 1)}</span>${crestSVG([t.col], t.animal, 26, null, true)}<div class="tgrp-nm"><b>${esc(t.name)}</b><div class="tgrp-stats"><span>⚔ ${t.totKills}</span><span>☠ ${t.totUkills}</span><span>♜ ${t.totCastles}</span>${t.totCx ? `<span>📜 ${t.totCx}</span>` : ""}${t.totHill ? `<span>⛰ Hill</span>` : ""}</div></div><span class="pts">${t.totPts}<small>pts</small></span></div>
-      <div class="tgrp-mems">${t.mems.map(r => `<div class="place${r.pid === R.me ? " me" : ""}"><span class="ord">·</span>${crestMark(r.pid, r.color, "bcrest", banOf(r.pid))}<span><b>${esc(N(r.pid))}</b> · ${CLASSES[r.cls].name}<br><span class="muted">${r.fellAt != null ? `Castle fell at ${fmt(r.fellAt)}` : "Still standing"}</span>${ptsBreakHTML(r)}${typeof goldBreakHTML === "function" ? goldBreakHTML(R.goldBreak && R.goldBreak[r.pid], r.gold) : ""}</span><span class="pts">${r.points}<small>${r.kills || 0} hero · ${r.ukills || 0} unit · ${r.castles || 0} castle${r.castles === 1 ? "" : "s"}</small></span></div>`).join("")}</div>
-    </div>`).join("");
-  })() : R.results.map(r => `<div class="place${r.pid === R.me ? " me" : ""}"><span class="ord">${ord(r.place)}</span>${crestMark(r.pid, r.color, "bcrest", banOf(r.pid))}<span><b>${esc(N(r.pid))}</b> · ${CLASSES[r.cls].name}<br><span class="muted">${r.fellAt != null ? `Castle fell at ${fmt(r.fellAt)}` : "Still standing"}</span>${ptsBreakHTML(r)}${typeof goldBreakHTML === "function" ? goldBreakHTML(R.goldBreak && R.goldBreak[r.pid], r.gold) : ""}</span><span class="pts">${r.points}<small>${r.kills || 0} hero · ${r.ukills || 0} unit · ${r.castles || 0} castle${r.castles === 1 ? "" : "s"}</small></span></div>`).join("");
+  })() : null;
+  const placingsHTML = dayTeams ? dayTeams.map((t, ti) => `<div class="tgrp${t.mine ? " mine" : ""}" style="--tc:${t.col}">
+      <div class="tgrp-hd"><span class="ord">${ord(ti + 1)}</span>${crestSVG([t.col], t.animal, 24, null, true)}<div class="tgrp-nm"><b>${esc(t.name)}${ti === 0 ? ` <span class="tgrp-win">Victory</span>` : ""}</b><div class="tgrp-stats"><span>⚔ ${t.totKills}</span><span>☠ ${t.totUkills}</span><span>♜ ${t.totCastles}</span>${t.totCx ? `<span>📜 ${t.totCx}</span>` : ""}${t.totHill ? `<span>⛰ Hill</span>` : ""}</div></div><span class="pts">${t.totPts}<small>pts</small></span></div>
+      <div class="tgrp-mems">${t.mems.map(r => `<div class="place compact${r.pid === R.me ? " me" : ""}"><span class="ord">·</span>${crestMark(r.pid, r.color, "bcrest", banOf(r.pid))}<span><b>${esc(N(r.pid))}</b> · ${CLASSES[r.cls].name} <span class="muted">${r.fellAt != null ? `fell ${fmt(r.fellAt)}` : "standing"}</span></span><span class="pts">${r.points}<small>${r.kills || 0}K · ${r.castles || 0}C</small></span></div>`).join("")}</div>
+    </div>`).join("") : R.results.map(r => `<div class="place${r.pid === R.me ? " me" : ""}"><span class="ord">${ord(r.place)}</span>${crestMark(r.pid, r.color, "bcrest", banOf(r.pid))}<span><b>${esc(N(r.pid))}</b> · ${CLASSES[r.cls].name}<br><span class="muted">${r.fellAt != null ? `Castle fell at ${fmt(r.fellAt)}` : "Still standing"}</span>${ptsBreakHTML(r)}${typeof goldBreakHTML === "function" ? goldBreakHTML(R.goldBreak && R.goldBreak[r.pid], r.gold) : ""}</span><span class="pts">${r.points}<small>${r.kills || 0} hero · ${r.ukills || 0} unit · ${r.castles || 0} castle${r.castles === 1 ? "" : "s"}</small></span></div>`).join("");
+  const myTeamIdx = dayTeams ? dayTeams.findIndex(t => t.mine) : -1;
+  const myTeam = myTeamIdx >= 0 ? dayTeams[myTeamIdx] : null;
+  const winTeam = dayTeams && dayTeams[0] ? dayTeams[0] : null;
+  const verdictTitle = dayTeams
+    ? (myTeamIdx === 0 ? `Team Victory · ${esc(myTeam.name)}` : `${esc(winTeam.name)} Victory`)
+    : (me.place === 1 ? (R.team ? "Victory, together" : "Victory") : ord(me.place) + " of " + R.results.length);
+  const verdictSub = dayTeams
+    ? (myTeam ? `Your team finished ${ord(myTeamIdx + 1)} with ${myTeam.totPts} pts · ` : "") + (R.rehearsal ? `You would score ${me.points} pt${me.points === 1 ? "" : "s"}` : `You contributed ${me.points} pt${me.points === 1 ? "" : "s"}`)
+    : `${R.team ? "Allies won the Daily Siege together. " : ""}${R.rehearsal ? `Would score ${me.points} point${me.points === 1 ? "" : "s"}` : `${me.points} point${me.points === 1 ? "" : "s"} toward this week's leaderboard`}`;
   return head(null, R.rehearsal ? `Day ${dayNo} Rehearsal` : `Day ${dayNo} Recap`, `The fighting lasted ${fmt(R.duration)}`) + `<div class="body">
     ${R.rehearsal ? `<p class="twistnote">A rehearsal: your current orders against what you know of your rivals. Nothing here counts toward the war.</p>` : ""}
-    <div class="verdict"><b>${me.place === 1 ? (R.team ? "Victory, together" : "Victory") : ord(me.place) + " of " + R.results.length}</b><span class="muted">${R.team ? "Allies won the Daily Siege together. " : ""}${R.rehearsal ? `Would score ${me.points} point${me.points === 1 ? "" : "s"}` : `${me.points} point${me.points === 1 ? "" : "s"} toward this week's leaderboard`}</span>${ptsBreakHTML(me, "pbreak vbreak")}</div>
+    <div class="verdict"${dayTeams && winTeam ? ` style="border-color:${winTeam.col}"` : ""}><b>${verdictTitle}</b><span class="muted">${verdictSub}</span>${ptsBreakHTML(me, "pbreak vbreak")}</div>
     <div class="row"><button class="btn wax" data-act="reel">Play highlights</button>${canRecord() && window.claude ? `<button class="btn wood" data-act="reelrec">Save highlights video</button>` : ""}</div>
     ${ultimateReplayButton("", R.me, R.ultTimes?.[R.me], R.hl.find(h => h.kind === "ult" && h.pid === R.me)?.ab)}
     <div class="stats">

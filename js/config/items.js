@@ -61,7 +61,7 @@ const ITEMS = {
 
   // ---- Tier 2: Mid-Game & Orbs (500g - 750g) ----
   frostdagger:  { name: "Orb of Frost",       g: "❄", col: "#8fd3ff", cost: 500,  tier: 2, kind: "passive", orb: 1, desc: "A frost orb circles you. Your attacks chill the target, slowing it by 30% for 1.5s." },
-  venomorb:     { name: "Orb of Poison",      g: "☠", col: "#7ab83a", cost: 500,  tier: 2, kind: "passive", orb: 1, desc: "A green poison orb circles you. Your attacks poison for 8 damage per second for 3s." },
+  venomorb:     { name: "Orb of Poison",      g: "☠", col: "#7ab83a", cost: 500,  tier: 2, kind: "passive", orb: 1, desc: "A green poison orb circles you. Your attacks poison for 8 damage per second and cut healing by 40% for 3s." },
   fireorb:      { name: "Orb of Fire",        g: "♨", col: "#ff7a2a", cost: 500,  tier: 2, kind: "passive", orb: 1, desc: "A blazing orb circles you. Your attacks explode: 40% of the damage splashes onto foes within 1.5 tiles of the target." },
   corruptorb:   { name: "Orb of Corruption",  g: "☯", col: "#b050e0", cost: 580,  tier: 2, kind: "passive", orb: 1, desc: "A dark orb circles you. Your attacks corrupt the target: it takes 20% more damage from everyone for 3s." },
   broadsword:   { name: "Broadsword",         g: "†", col: "#d0d6dc", cost: 560,  tier: 2, kind: "passive", desc: "+17 attack damage." },
@@ -89,7 +89,7 @@ const ITEMS = {
 
   // ---- Tier 4: Apex Endgame (1400g - 2600g) ----
   mkb:          { name: "Monkey King Bar",    g: "⚚", col: "#e8b848", cost: 1400, tier: 4, kind: "passive", desc: "+23 attack damage. True Strike: your normal attacks cannot be dodged or missed." },
-  stormedge:    { name: "Stormcaller's Edge", g: "⚡", col: "#5ad4ff", cost: 1440, tier: 4, kind: "passive", desc: "+15 attack damage and +27% passive attack speed." },
+  stormedge:    { name: "Necrotic Blade",     g: "☠", col: "#6ed87a", cost: 1440, tier: 4, kind: "passive", desc: "+10 attack damage, +15% passive attack speed, and cuts target healing by 80% for 3s." },
   basher:       { name: "Skullbasher",        g: "⚒", col: "#e8583a", cost: 1480, tier: 4, kind: "passive", desc: "+20 attack damage. 20% chance on normal attack to stun for 0.8s and deal 50 bonus damage." },
   shiva:        { name: "Shiva's Guard",      g: "❅", col: "#9fe4ff", cost: 1500, tier: 4, kind: "use", cd: 25, desc: "Blocks damage from normal hits. When 2 or more foes are within 3 tiles: a freezing blast hits them for 250 damage and slows them 40% for 4s." },
   heart:        { name: "Titan's Heart",      g: "♥", col: "#e83a4a", cost: 1550, tier: 4, kind: "passive", desc: "+362 health and regenerate 18 health every second." },
@@ -142,10 +142,10 @@ const ITEM_DESC_V5 = {
 // the stat bonuses a hero's flat items add on top of its own (scaled by ITEM_X from tuneV1)
 const itemScale = day => (day ? tuneV1For(day) : (typeof tuneV1Now === "function" ? tuneV1Now() : true)) ? ITEM_X : 1;
 let FANG_LIFESTEAL = .12;
-const ITEM_ATK = { whetstone: 4, gauntlets: 8, broadsword: 15, warblade: 18, stormedge: 13, basher: 17, mkb: 20, daedalus: 26, rapier: 100 };
+const ITEM_ATK = { whetstone: 4, gauntlets: 8, broadsword: 15, warblade: 18, stormedge: 9, basher: 17, mkb: 20, daedalus: 26, rapier: 100 };
 const ITEM_HP = { jerkin: 70, hpring: 105, hauberk: 100, wardcloak: 120, chronorelic: 120, mirrorshield: 135, cuirass: 120, vanguard: 180, heart: 315 };
 const ITEM_SPD = { sandals: .2, boots: .42 };
-const ITEM_AS = { gloves: .10, zeal: .18, warblade: .07, stormedge: .27 };
+const ITEM_AS = { gloves: .10, zeal: .18, warblade: .07, stormedge: .15 };
 const ITEM_ARMOR = { hauberk: .10, cuirass: .14 };
 const ITEM_MRES = { wardcloak: .22 };
 const ITEM_FLAT = {
@@ -166,7 +166,8 @@ let STANDARD_V5 = .18, ELIXIR_V5 = .14; // Iron Standard damage taken cut; Elixi
 const AURA_V2 = { cap: .3 }; // no aura effect is stronger than this
 const ITEM_FX = {
   thorns: .2, evade: .2, daedalusCrit: [.25, 2.2],
-  frostSlow: .3, frostDur: 1.5, venomDps: 8, venomDur: 3, corruptVuln: .2, corruptDur: 3,
+  frostSlow: .3, frostDur: 1.5, venomDps: 8, venomDur: 3, venomHealCut: .4, corruptVuln: .2, corruptDur: 3,
+  necroHealCut: .8, necroDur: 3,
   shivaDmg: 250, shivaR: 3, shivaSlow: .4, shivaSlowDur: 4, shivaMin: 2,
   netR: 4, netRoot: 2.5, elixirDur: 8, salveAt: .5, runeR: 4,
   banner: .20, bannerR: 3, standardR: 3, menderR: 3,
@@ -213,53 +214,53 @@ const ITEM_DESC_TUNE1 = {
 function itemLiveDesc(k) {
   const ix = typeof ITEM_X === "number" ? ITEM_X : 1, F = ITEM_FX, r1 = v => +(+v).toFixed(1), r2 = v => +(+v).toFixed(2), pc = v => +(v * 100).toFixed(2) + "%";
   const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
-  const atkTxt = n => `+${scaledItemAttack(ITEM_ATK[n], ix)} attack.`, blockTxt = n => `Blocks ${r1(ITEM_FLAT[n].block * ix)} damage from every normal hit you take (70% effectiveness for ranged heroes). Damage block items do not stack (highest applies).`;
+  const atkTxt = n => `+${scaledItemAttack(ITEM_ATK[n], ix)} attack.`, blockTxt = n => `Blocks ${r1(ITEM_FLAT[n].block * ix)} damage from every normal hit you take (70% effectiveness for ranged heroes). Non-stackable with other damage block items (highest applies).`;
   const D = {
-    whetstone: () => `${atkTxt("whetstone")} Stacks with other attack items and boosts attack-based skills.`,
-    gauntlets: () => `${atkTxt("gauntlets")} Stacks with other attack items and boosts attack-based skills.`,
-    broadsword: () => `${atkTxt("broadsword")} Stacks with other attack items and boosts attack-based skills.`,
-    warblade: () => `${atkTxt("warblade")} +${pc(ITEM_AS.warblade)} passive attack speed.`,
-    stormedge: () => `${atkTxt("stormedge")} +${pc(ITEM_AS.stormedge)} passive attack speed.`,
-    basher: () => `${atkTxt("basher")} ${pc(F.bashChance)} chance on normal attack to stun for ${F.bashStun}s and deal ${F.bashDmg} bonus damage (${F.bashCd}s internal cooldown).`,
-    daedalus: () => `${atkTxt("daedalus")} Basic attacks have a ${pc(F.daedalusCrit[0])} chance to crit for ${F.daedalusCrit[1]}× damage, including this bonus. Overrides Crystalys.`,
-    mkb: () => `${atkTxt("mkb")} True Strike: your normal attacks cannot be dodged or missed.`,
-    gloves: () => `+${pc(ITEM_AS.gloves)} passive attack speed.`,
-    zeal: () => `+${pc(ITEM_AS.zeal)} passive attack speed.`,
-    sparkstone: () => `Every ${ord(F.sparkEvery)} basic attack has True Strike (cannot be dodged or missed) and zaps the target for ${F.sparkDmg} bonus magic damage.`,
-    hauberk: () => `+${Math.round(ITEM_HP.hauberk * ix)} health and +${pc(ITEM_ARMOR.hauberk)} armour.`,
-    wardcloak: () => `+${Math.round(ITEM_HP.wardcloak * ix)} health and +${pc(ITEM_MRES.wardcloak)} magic resist.`,
-    maelstrom: () => `${pc(F.maelChance)} chance on hit to unleash chain lightning to ${F.maelJumps} enemies within ${F.maelR} tiles for ${F.maelDmg} magic damage.`,
-    heart: () => `+${Math.round(ITEM_HP.heart * ix)} health, and you regenerate ${ITEM_V7.heart} health every second.`,
-    mirrorshield: () => `+${Math.round(ITEM_HP.mirrorshield * ix)} health and blocks ${r1(ITEM_FLAT.mirrorshield.block * ix)} normal hit damage (70% ranged). Below ${pc(F.mirrorAt)} health: raises a ${F.mirrorShield}-HP barrier for ${F.mirrorDur}s reflecting ${pc(F.mirrorReflect)} of damage taken.`,
-    cuirass: () => `+${Math.round(ITEM_HP.cuirass * ix)} health and +${pc(ITEM_ARMOR.cuirass)} armour. Aura: allies within ${F.cuirassR} tiles gain +${pc(Math.min(AURA_V2.cap, F.cuirassAs))} attack speed.`,
-    chronorelic: () => `+${Math.round(ITEM_HP.chronorelic * ix)} health and ${pc(F.chronoCdr)} shorter ability and item cooldowns.`,
-    jerkin: () => `+${Math.round(ITEM_HP.jerkin * ix)} health.`,
-    hpring: () => `+${Math.round(ITEM_HP.hpring * ix)} health, and you regenerate ${ITEM_V7.hpringRegen} health every second.`,
-    vanguard: () => `+${Math.round(ITEM_HP.vanguard * ix)} health, and blocks ${r1(ITEM_FLAT.vanguard.block * ix)} damage from every normal hit you take (70% effectiveness for ranged heroes). Damage block items do not stack (highest applies).`,
-    sandals: () => `+${r2(ITEM_SPD.sandals * ix)} tiles a second move speed.`,
-    boots: () => `+${r2(ITEM_SPD.boots * ix)} tiles a second move speed. Catch the fleeing, or run from the strong.`,
+    whetstone: () => `${atkTxt("whetstone")} Stackable with other attack items and boosts attack-based skills.`,
+    gauntlets: () => `${atkTxt("gauntlets")} Stackable with other attack items and boosts attack-based skills.`,
+    broadsword: () => `${atkTxt("broadsword")} Stackable with other attack items and boosts attack-based skills.`,
+    warblade: () => `${atkTxt("warblade")} +${pc(ITEM_AS.warblade)} passive attack speed. Stackable with other attack and attack-speed items.`,
+    stormedge: () => `${atkTxt("stormedge")} +${pc(ITEM_AS.stormedge)} passive attack speed. Attacks cut target healing by ${pc(F.necroHealCut)} for ${F.necroDur}s. Stats are stackable; healing reduction is non-stackable with other healing-cut items (highest applies).`,
+    basher: () => `${atkTxt("basher")} ${pc(F.bashChance)} chance on normal attack to stun for ${F.bashStun}s and deal ${F.bashDmg} bonus damage (${F.bashCd}s internal cooldown). Attack is stackable with other attack items.`,
+    daedalus: () => `${atkTxt("daedalus")} Basic attacks have a ${pc(F.daedalusCrit[0])} chance to crit for ${F.daedalusCrit[1]}× damage, including this bonus. Attack is stackable; crit is non-stackable with Crystalys (overrides it).`,
+    mkb: () => `${atkTxt("mkb")} True Strike: your normal attacks cannot be dodged or missed. Attack is stackable with other attack items.`,
+    gloves: () => `+${pc(ITEM_AS.gloves)} passive attack speed. Stackable with other attack-speed items.`,
+    zeal: () => `+${pc(ITEM_AS.zeal)} passive attack speed. Stackable with other attack-speed items.`,
+    sparkstone: () => `Every ${ord(F.sparkEvery)} basic attack has True Strike (cannot be dodged or missed) and zaps the target for ${F.sparkDmg} bonus magic damage. Stackable with other on-hit items.`,
+    hauberk: () => `+${Math.round(ITEM_HP.hauberk * ix)} health and +${pc(ITEM_ARMOR.hauberk)} armour. Stackable with other health and armour items (up to the 75% defence cap).`,
+    wardcloak: () => `+${Math.round(ITEM_HP.wardcloak * ix)} health and +${pc(ITEM_MRES.wardcloak)} magic resist. Stackable with other health and magic-resist items (up to the 75% defence cap).`,
+    maelstrom: () => `${pc(F.maelChance)} chance on hit to unleash chain lightning to ${F.maelJumps} enemies within ${F.maelR} tiles for ${F.maelDmg} magic damage. Stackable with other on-hit items.`,
+    heart: () => `+${Math.round(ITEM_HP.heart * ix)} health, and you regenerate ${ITEM_V7.heart} health every second. Stackable with other health and regeneration items.`,
+    mirrorshield: () => `+${Math.round(ITEM_HP.mirrorshield * ix)} health and blocks ${r1(ITEM_FLAT.mirrorshield.block * ix)} normal hit damage (70% ranged). Below ${pc(F.mirrorAt)} health: raises a ${F.mirrorShield}-HP barrier for ${F.mirrorDur}s reflecting ${pc(F.mirrorReflect)} of damage taken. Health is stackable; damage block is non-stackable with other block items (highest applies).`,
+    cuirass: () => `+${Math.round(ITEM_HP.cuirass * ix)} health and +${pc(ITEM_ARMOR.cuirass)} armour. Aura: allies within ${F.cuirassR} tiles gain +${pc(Math.min(AURA_V2.cap, F.cuirassAs))} attack speed. Stats are stackable; aura is non-stackable with other Aegis Cuirasses.`,
+    chronorelic: () => `+${Math.round(ITEM_HP.chronorelic * ix)} health and ${pc(F.chronoCdr)} shorter ability and item cooldowns. Stackable with health and skill cooldown reductions.`,
+    jerkin: () => `+${Math.round(ITEM_HP.jerkin * ix)} health. Stackable with other health items.`,
+    hpring: () => `+${Math.round(ITEM_HP.hpring * ix)} health, and you regenerate ${ITEM_V7.hpringRegen} health every second. Stackable with other health and regeneration items.`,
+    vanguard: () => `+${Math.round(ITEM_HP.vanguard * ix)} health, and blocks ${r1(ITEM_FLAT.vanguard.block * ix)} damage from every normal hit you take (70% effectiveness for ranged heroes). Health is stackable; damage block is non-stackable with other block items (highest applies).`,
+    sandals: () => `+${r2(ITEM_SPD.sandals * ix)} tiles a second move speed. Stackable with other move-speed items.`,
+    boots: () => `+${r2(ITEM_SPD.boots * ix)} tiles a second move speed. Catch the fleeing, or run from the strong. Stackable with other move-speed items.`,
     buckler: () => blockTxt("buckler"), ringprot: () => blockTxt("ringprot"),
-    fang: () => `Heal for ${(FANG_LIFESTEAL * ix * 100).toFixed(1)}% of the health you take from enemies. Spells and poison count too.`,
-    thornmail: () => `Reflects ${pc(F.thorns * ix)} of incoming melee damage after defences. Reflected hits can trigger lifesteal.`,
-    frostdagger: () => `If your target survives, slow it by ${pc(F.frostSlow)} for ${F.frostDur}s. Works with other orbs.`,
-    venomorb: () => `Poisons surviving targets for ${F.venomDur}s at ${F.venomDps} damage a second. Deals at least 1 damage every 0.1s before shields. Hits refresh the duration. Works with other orbs.`,
-    corruptorb: () => `After a hit, the target takes ${pc(F.corruptVuln)} more damage from everyone for ${F.corruptDur}s. Works with other orbs.`,
-    fireorb: () => `If your target survives, other foes within ${ITEM_V6.fireR} tiles take ${pc(ITEM_V6.fireSplash)} of the hit before their own defences. Works with other orbs.`,
-    crystalys: () => `Basic attacks have a ${pc(ITEM_V6.crys[0])} chance to crit for ${ITEM_V6.crys[1]}× damage. Daedalus overrides Crystalys. Their chances do not stack.`,
-    shiva: () => `Blocks ${r1(ITEM_FLAT.shiva.block * ix)} damage from every normal hit (does not stack with other block items). When ${F.shivaMin} or more foes are within ${F.shivaR} tiles: a freezing blast hits them for ${F.shivaDmg} damage and slows them ${pc(F.shivaSlow)} for ${F.shivaSlowDur}s.`,
-    banner: () => `You and allies within ${F.bannerR} tiles deal ${pc(Math.min(AURA_V2.cap, F.banner))} more damage. Multiple Banners do not stack.`,
-    standard: () => `You and allies within ${F.standardR} tiles take ${pc(Math.min(AURA_V2.cap, STANDARD_V5))} less damage. Multiple Standards do not stack.`,
-    pipe: () => `You and allies within ${ITEM_V6.pipeR} tiles take ${pc(Math.min(AURA_V2.cap, ITEM_V6.pipe))} less damage from hero abilities and ultimates. Multiple Pipes do not stack.`,
-    mender: () => `You and allies within ${F.menderR} tiles heal ${ITEM_V7.mender} health per second. Multiple Mender's Charms do not stack.`,
-    herbs: () => `Regenerate ${ITEM_V7.herbs} health every second.`,
-    salve: () => `Below ${pc(F.salveAt)} health: heals ${ITEM_V6.salve} health.`,
-    elixir: () => `When you engage a foe: ${ELIXIR_V5} seconds faster between attacks for ${F.elixirDur}s.`,
-    net: () => `Roots the nearest enemy hero within ${F.netR} tiles for ${F.netRoot}s.`,
-    evasion: () => `${pc(F.evade)} chance to dodge a normal attack.`,
-    talisman: () => `Stuns, roots, slows and silences on you last ${pc(1 - ITEM_V6.will)} shorter.`,
-    antimagic: () => `On engaging a hero, reduces each hit from abilities, ultimates and magic attacks to 1 damage for ${ITEM_V6.shellDur}s, before shields.`,
-    scroll: () => `When your castle is attacked or you drop below ${pc(ITEM_V6.runeLow)} health, away from home: a ${ITEM_V6.runeChannel}s channel, then you and every ally within ${F.runeR} tiles are teleported back to base. ${ITEM_V6.runeCd}s cooldown.`,
-    rapier: () => `+${ITEM_ATK.rapier} attack before crits. Drops on death. Heroes without one seek it within ${RAPIER_SEEK_R} tiles. If all six slots are full, the cheapest item goes into the backpack until a slot opens. Unclaimed swords go to Santa or the centre.`,
+    fang: () => `Heal for ${(FANG_LIFESTEAL * ix * 100).toFixed(1)}% of the health you take from enemies. Spells and poison count too. Stackable with skill lifesteal.`,
+    thornmail: () => `Reflects ${pc(F.thorns * ix)} of incoming melee damage after defences. Reflected hits can trigger lifesteal. Stackable with barrier reflections.`,
+    frostdagger: () => `If your target survives, slow it by ${pc(F.frostSlow)} for ${F.frostDur}s. Stackable with other orbs; slows do not stack (highest applies).`,
+    venomorb: () => `Poisons surviving targets for ${F.venomDur}s at ${F.venomDps} damage a second and cuts their healing by ${pc(F.venomHealCut)}. Deals at least 1 damage every 0.1s before shields. Hits refresh the duration. Stackable with other orbs; healing reduction is non-stackable with Necrotic Blade or Poisoned Blades (highest applies).`,
+    corruptorb: () => `After a hit, the target takes ${pc(F.corruptVuln)} more damage from everyone for ${F.corruptDur}s. Stackable with other orbs; non-stackable with another Orb of Corruption.`,
+    fireorb: () => `If your target survives, other foes within ${ITEM_V6.fireR} tiles take ${pc(ITEM_V6.fireSplash)} of the hit before their own defences. Stackable with other orbs.`,
+    crystalys: () => `Basic attacks have a ${pc(ITEM_V6.crys[0])} chance to crit for ${ITEM_V6.crys[1]}× damage. Non-stackable with Daedalus (Daedalus overrides Crystalys).`,
+    shiva: () => `Blocks ${r1(ITEM_FLAT.shiva.block * ix)} damage from every normal hit (non-stackable with other damage block items; highest applies). When ${F.shivaMin} or more foes are within ${F.shivaR} tiles: a freezing blast hits them for ${F.shivaDmg} damage and slows them ${pc(F.shivaSlow)} for ${F.shivaSlowDur}s.`,
+    banner: () => `You and allies within ${F.bannerR} tiles deal ${pc(Math.min(AURA_V2.cap, F.banner))} more damage. Stackable with other auras; non-stackable with other Banners of Might.`,
+    standard: () => `You and allies within ${F.standardR} tiles take ${pc(Math.min(AURA_V2.cap, STANDARD_V5))} less damage. Stackable with other auras; non-stackable with other Iron Standards.`,
+    pipe: () => `You and allies within ${ITEM_V6.pipeR} tiles take ${pc(Math.min(AURA_V2.cap, ITEM_V6.pipe))} less damage from hero abilities and ultimates. Stackable with other auras; non-stackable with other Pipes of Insight.`,
+    mender: () => `You and allies within ${F.menderR} tiles heal ${ITEM_V7.mender} health per second. Stackable with other auras and personal regen; non-stackable with other Mender's Charms.`,
+    herbs: () => `Regenerate ${ITEM_V7.herbs} health every second. Stackable with other regeneration items.`,
+    salve: () => `Below ${pc(F.salveAt)} health: heals ${ITEM_V6.salve} health. Stackable with passive regeneration.`,
+    elixir: () => `When you engage a foe: ${ELIXIR_V5} seconds faster between attacks for ${F.elixirDur}s. Stackable with passive attack-speed items.`,
+    net: () => `Roots the nearest enemy hero within ${F.netR} tiles for ${F.netRoot}s. Stackable with other active items.`,
+    evasion: () => `${pc(F.evade)} chance to dodge a normal attack. Stackable with skill dodge (capped at 40% total).`,
+    talisman: () => `Stuns, roots, slows and silences on you last ${pc(1 - ITEM_V6.will)} shorter. Stackable with other defensive items.`,
+    antimagic: () => `On engaging a hero, reduces each hit from abilities, ultimates and magic attacks to 1 damage for ${ITEM_V6.shellDur}s, before shields. Stackable with other active items.`,
+    scroll: () => `When your castle is attacked or you drop below ${pc(ITEM_V6.runeLow)} health, away from home: a ${ITEM_V6.runeChannel}s channel, then you and every ally within ${F.runeR} tiles are teleported back to base. ${F.runeCd}s cooldown. Stackable with other active items.`,
+    rapier: () => `+${ITEM_ATK.rapier} attack before crits (stackable with other attack items). Drops on death. Heroes without one seek it within ${RAPIER_SEEK_R} tiles. If all six slots are full, the cheapest item goes into the backpack until a slot opens. Unclaimed swords go to Santa or the centre.`,
   };
   return D[k] ? D[k]() : null;
 }

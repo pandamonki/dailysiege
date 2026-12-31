@@ -452,6 +452,8 @@ function drawReplay(t) {
     const gap = R.waveGap || (owed ? WAVE_EMERGENCY_GAP : WAVE_GAP); // balance v5 battles: one flat gap
     return since < gap ? { total, left, cd: { rem: gap - since, of: gap, rush: !!owed } } : { total, left }; };
   const wv = R.waves ? { i: replay.waveI || (replay.waveI = (R.events || []).reduce((o, e) => { if (e.ty === "wave") (o[e.pid] = o[e.pid] || []).push([e.t, e.i]); return o; }, {})), total: WAVE_COUNT, n: R.waveCounts || null, t: replay.waveT || (replay.waveT = (R.events || []).reduce((o, e) => { if (e.ty === "wave") (o[e.pid] = o[e.pid] || []).push(e.t); return o; }, {})) } : null;
+  const isTwoSides = (R.mapId === "twosides" || (typeof CURRENT_MAP_ID !== "undefined" && CURRENT_MAP_ID === "twosides"));
+  let westSilk = null, eastSilk = null;
   R.meta.forEach((m, k) => {
     const b = k * 4; if (b >= f0.d.length) return;
     let x = f0.d[b], y = f0.d[b + 1], hp = f0.d[b + 2]; const fl = f0.d[b + 3];
@@ -460,7 +462,10 @@ function drawReplay(t) {
     const color = R.colors[m.pid] || (m.pid === "neutral" ? "#d62828" : "#888888"), frac = hp / maxhp, fr = friendly(m.pid);
     if (m.kind === "castle") {
       const silk = !(fl & 1) && replaySilk(replay, m.pid, time);
-      queueRoadBanners(items, m.tile, silk);
+      if (isTwoSides) {
+        const sAny = replaySilk(replay, m.pid, time);
+        if (sAny) { if (m.tile[1] + .5 < N / 2) westSilk = westSilk || sAny; else eastSilk = eastSilk || sAny; }
+      } else queueRoadBanners(items, m.tile, silk);
       if (replay.sel === k) items.push([m.tile[0] + .87, () => { ctx.strokeStyle = "#ffe082"; ctx.lineWidth = ts * .08; ctx.strokeRect(m.tile[1] * ts + 2, m.tile[0] * ts - ts * .3, ts - 4, ts * 1.25); }]);
       items.push([m.tile[0] + .88, () => { drawCastle(m.tile[0], m.tile[1], color, t, R.names[m.pid], null, { frac, dead: fl & 1, friendly: fr, waves: wv ? waveStatus(wv, m.pid, frac, time) : null }, m.banner, m.ctier, typeof lordBadges === "function" ? lordBadges(m.pid) : null, silk);
         if (!(fl & 1) && !silk) drawTeamCrest(R, m.pid, (m.tile[1] + .5) * ts, (m.tile[0] + .88) * ts - ts * 2.1, ts * .8, time); }]); return; }
@@ -548,6 +553,10 @@ function drawReplay(t) {
       ctx.restore();
     }]);
   });
+  if (isTwoSides && typeof queueTwoSidesLaneBanners === "function") {
+    const allC = (R.meta || []).filter(m => m.kind === "castle" && m.tile).map(m => m.tile);
+    queueTwoSidesLaneBanners(items, westSilk, eastSilk, N, treeGeom(allC.length, N, allC, "twosides"));
+  }
   drawUnderFx(time); // ground effects go beneath the units
   paintMapScene(ctx, items);
   drawEffects(time);

@@ -80,9 +80,13 @@ function draw(t) {
   const items = [];
   const bd = typeof lordBadges === "function" ? lordBadges : () => null;
   queueCentreFlag(items, t);
+  const isTwoSides = (typeof CURRENT_MAP_ID !== "undefined" && CURRENT_MAP_ID === "twosides");
+  let westSilk = null, eastSilk = null;
   const castle = (id, pos, color, label, rel, banner, tier) => {
     const silk = planningSilks.get(id);
-    queueRoadBanners(items, pos, silk);
+    if (isTwoSides) {
+      if (silk) { if (pos[1] + .5 < N / 2) westSilk = westSilk || silk; else eastSilk = eastSilk || silk; }
+    } else queueRoadBanners(items, pos, silk);
     items.push([pos[0] + .88, () => drawCastle(...pos, color, t, label, rel, null, banner, tier, bountyRank(id), bd(id), silk)]);
   };
   for (const rv of RIVALS) {
@@ -91,6 +95,10 @@ function draw(t) {
   }
   const live = isLive();
   castle(live ? LIVE.uid : "you", CASTLE, MY_COLOR, live ? MY_NAME : "You", null, S.banner, S.castle || 1);
+  if (isTwoSides && typeof queueTwoSidesLaneBanners === "function") {
+    const allC = [CASTLE, ...RIVALS.map(r => r.pos)];
+    queueTwoSidesLaneBanners(items, westSilk, eastSilk, N, treeGeom(allC.length, N, allC, "twosides"));
+  }
   const hasSanta = typeof santaNow === "function" ? santaNow() : (typeof SANTA_BOSS !== "undefined" && SANTA_BOSS);
   const santaRap = hasSanta && typeof santaHasRapierNow === "function" && santaHasRapierNow();
   if (hasSanta) items.push([CENTRE + .75, () => {

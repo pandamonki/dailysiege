@@ -775,7 +775,7 @@ function runBattle(plans, seed, opts = {}) {
   // ----- combat core -----
   function heal(e, amt, quiet, src, ab) {
     if (e.dead || e.kind === "castle") return 0;
-    if (HV3 && e.fx.grievous && e.fx.grievous.until > t) amt *= 1 - e.fx.grievous.val;
+    if (e.fx.grievous && e.fx.grievous.until > t) amt *= 1 - e.fx.grievous.val;
     const before = e.hp; e.hp = Math.min(e.maxhp, e.hp + amt);
     const got = e.hp - before, c = src && (src.owner || src);
     if (c && got > 0) { const label = ab || curAb || (src.kind === "totem" ? "Healing Totem" : src.healer ? "Heal" : "Other"); c.tel.healed += got; abRec(c, label).heal += got; }
@@ -2030,7 +2030,9 @@ function runBattle(plans, seed, opts = {}) {
       if (e.cls === "rogue") e.hits = (e.hits || 0) + 1;
       if (e.cls === "archer" && (!V4 || t - e.hitT < 1)) { const th = minBy(enemiesNear(e, e.x, e.y, 2.6).filter(x => x.range < 2.5), x => d(x, e)); if (th) e.fleeUntil = t + .6; } // from BAL_V4 only while being hit
       if (dealt && e.itemSet && e.itemSet.size && live(o)) { const cs = e.capScale || 1;
-        if (e.itemSet.has("frostdagger")) setFx(o, "slow", ITEM_FX.frostDur, ITEM_FX.frostSlow * cs); if (e.itemSet.has("venomorb")) addDot(o, e, ITEM_FX.venomDps * cs, ITEM_FX.venomDur, "orb");
+        if (e.itemSet.has("frostdagger")) setFx(o, "slow", ITEM_FX.frostDur, ITEM_FX.frostSlow * cs);
+        if (e.itemSet.has("venomorb")) { addDot(o, e, ITEM_FX.venomDps * cs, ITEM_FX.venomDur, "orb"); if (o.kind !== "castle") setFx(o, "grievous", ITEM_FX.venomDur, ITEM_FX.venomHealCut * cs); }
+        if (e.itemSet.has("stormedge") && o.kind !== "castle") setFx(o, "grievous", ITEM_FX.necroDur, ITEM_FX.necroHealCut * cs);
         if (e.itemSet.has("corruptorb")) setFx(o, "vuln", ITEM_FX.corruptDur, ITEM_FX.corruptVuln * cs);
         if (e.itemSet.has("fireorb")) { const fr = e.itemV6 ? ITEM_V6.fireR : 1.3, sp = enemiesNear(e, o.x, o.y, fr).filter(x => x !== o); ev({ ty: "fireorb", x: o.x, y: o.y, r: fr, dur: .35 }); sp.forEach(x => deal(e, x, dealt * (e.itemV6 ? ITEM_V6.fireSplash : .35) * cs, { aoe: 1, ab: "Orb of Fire", itemProc: 1 })); }
         if (sparkProc && live(o)) { deal(e, o, ITEM_FX.sparkDmg * cs, { aoe: 1, ab: "Sparkstone", atype: "magic", itemProc: 1 }); }

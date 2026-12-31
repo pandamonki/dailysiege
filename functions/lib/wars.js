@@ -85,4 +85,65 @@ async function cleanBrokenWars(db, uid) {
   return { removed: removed.length };
 }
 
-module.exports = { endWarNow, deleteGame, leaveGame, cleanBrokenWars };
+const crypto = require("crypto");
+const randomCode = (n = 8) => {
+  const abc = "abcdefghjkmnpqrstuvwxyz";
+  return Array.from(crypto.randomBytes(n), x => abc[x % abc.length]).join("");
+};
+
+// Create a parallel battlefront linked to an existing group (shared groupKey + Hall of Fame + members).
+async function addBattlefront(db, parentGameId, hostUid, opts = {}, { now = Date.now() } = {}) {
+  const parentRef = db.collection("games").doc(parentGameId);
+  const [pSnap, memSnap] = await Promise.all([parentRef.get(), parentRef.collection("members").get()]);
+  if (!pSnap.exists) throw failed("This group was not found.");
+  const parent = pSnap.data();
+  if (parent.host !== hostUid) throw failed("Only the host can add a parallel battlefront.");
+  const groupKey = parent.groupKey || parentGameId;
+  const code = randomCode(8);
+  const frontRef = db.collection("games").doc();
+  const validModes = ["classic", "ranked_climb", "teams2", "teams3", "twosides", "richpoor"];
+  const validMaps = ["classic", "timberwall", "organic3", "ladder", "twosides", "figure8"];
+  const modeId = validModes.includes(opts.modeId) ? opts.modeId : "classic";
+  const mapId = validMaps.includes(opts.mapId) ? opts.mapId : (modeId === "twosides" ? "twosides" : modeId === "ranked_climb" ? "ladder" : "classic");
+  const name = String(opts.name !== undefined ? opts.name : (parent.name || "")).trim().slice(0, 32);
+  const frontName = String(opts.frontName || "").trim().slice(0, 28);
+  const lockHour = Number.isInteger(+opts.lockHour) && +opts.lockHour >= 0 && +opts.lockHour <= 23 ? +opts.lockHour : (parent.lockHour ?? 20);
+  const maxPlayers = Math.max(2, Math.min(12, Math.round(+opts.maxPlayers || parent.maxPlayers || 10)));
+  const doc = {
+    war: 1,
+    inviteCode: code,
+    host: hostUid,
+    groupKey,
+    ...(name ? { name } : {}),
+    ...(frontName ? { frontName } : {}),
+    tz: typeof opts.tz === "string" && opts.tz.length < 64 ? opts.tz : (parent.tz || "UTC"),
+    lockHour,
+    maxPlayers,
+    modeId,
+    mapId,
+    publicAlliances: opts.publicAlliances !== undefined ? !!opts.publicAlliances : !!parent.publicAlliances,
+    autoStart: opts.autoStart !== undefined ? !!opts.autoStart : !!parent.autoStart,
+    autoStartGap: opts.autoStart ? Math.max(0, Math.min(24, Math.round(+opts.autoStartGap || 0))) : 0,
+    nextClose: Number.isFinite(+opts.nextClose) ? +opts.nextClose : (+parent.nextClose || 0),
+    lobby: true,
+    createdAt: now,
+    ...(opts.lobbyEnds ? { lobbyEnds: +opts.lobbyEnds } : {}),
+    ...(Array.isArray(parent.hall) && parent.hall.length ? { hall: parent.hall.slice(-50) } : {}),
+  };
+  const b = db.batch();
+  b.set(frontRef, doc);
+  b.set(db.collection("invites").doc(code), { gameId: frontRef.id, createdAt: now });
+  if (!parent.groupKey) {
+    b.update(parentRef, { groupKey, ...(parent.frontName ? {} : { frontName: "Main" }) });
+  }
+  const memberIds = new Set([hostUid]);
+  memSnap.forEach(d => memberIds.add(d.id));
+  memberIds.forEach(uid => {
+    b.set(frontRef.collection("members").doc(uid), { invite: code, at: now });
+    b.set(db.collection("users").doc(uid), { games: FieldValue.arrayUnion(frontRef.id) }, { merge: true });
+  });
+  await b.commit();
+  return { gameId: frontRef.id, groupKey };
+}
+
+module.exports = { endWarNow, deleteGame, leaveGame, cleanBrokenWars, addBattlefront };

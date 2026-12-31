@@ -3427,3 +3427,70 @@ test("ultimate after-effect animations: all ground zones, aerial overlays, and h
   for (const [k, n] of Object.entries(out.auras)) assert.ok(n > 10, `hero ultimate aura ${k} should emit draw calls (got ${n})`);
   for (const [k, n] of Object.entries(out.extras)) assert.ok(n > 10, `extra ultimate fx ${k} should emit draw calls (got ${n})`);
 });
+
+test("anti-heal items (Orb of Poison 40%, Necrotic Blade 80%) and stackability descriptions", () => {
+  const h = loadClientHarness([]);
+  const out = h.run(`(() => {
+    const nb = ITEMS.stormedge;
+    const vo = ITEMS.venomorb;
+    const allLive = Object.keys(ITEMS).map(k => ({ k, desc: itemLiveDesc(k) || "" }));
+    const missingStackNote = allLive.filter(x => !/stack/i.test(x.desc)).map(x => x.k);
+    return {
+      nbName: nb.name,
+      nbAtk: ITEM_ATK.stormedge,
+      nbAs: ITEM_AS.stormedge,
+      necroHealCut: ITEM_FX.necroHealCut,
+      venomHealCut: ITEM_FX.venomHealCut,
+      voDesc: itemLiveDesc("venomorb"),
+      nbDesc: itemLiveDesc("stormedge"),
+      missingStackNote,
+    };
+  })()`);
+  assert.equal(out.nbName, "Necrotic Blade");
+  assert.equal(out.nbAtk, 9);
+  assert.equal(out.nbAs, 0.15);
+  assert.equal(out.necroHealCut, 0.8);
+  assert.equal(out.venomHealCut, 0.4);
+  assert.match(out.voDesc, /40%/);
+  assert.match(out.nbDesc, /80%/);
+  assert.deepEqual([...out.missingStackNote], [], "every item live description should mention stackability");
+});
+
+test("Hall of Fame includes 0-point players and computes lifetime + average match stats", () => {
+  const h = loadClientHarness(["js/ui/sheets/info.js"]);
+  const out = h.run(`(() => {
+    const hall = [
+      {
+        war: 1, at: 1000,
+        top: [{ pid: "a", name: "Alice", pts: 30 }, { pid: "b", name: "Bob", pts: 20 }, { pid: "c", name: "Cara", pts: 15 }],
+        bronson: { pid: "d", name: "Dan", pts: 5 },
+        summary: {
+          day: 5, days: ["d1", "d2", "d3", "d4", "d5"],
+          rank: [
+            { pid: "a", name: "Alice", pts: 30, matches: 5, kills: 10, deaths: 2, castles: 5, dmgH: 5000, dmgU: 3000, dmgC: 2000, gold: 1000 },
+            { pid: "b", name: "Bob", pts: 20, matches: 5, kills: 5, deaths: 5, castles: 2, dmgH: 2500, dmgU: 1500, dmgC: 1000, gold: 800 },
+            { pid: "c", name: "Cara", pts: 15, matches: 5, kills: 4, deaths: 3, castles: 1, dmgH: 2000, dmgU: 1000, dmgC: 500, gold: 600 },
+            { pid: "d", name: "Dan", pts: 5, matches: 5, kills: 1, deaths: 6, castles: 0, dmgH: 500, dmgU: 500, dmgC: 0, gold: 400 },
+          ],
+        },
+      },
+    ];
+    const standings = campaignStandings(hall, { e: { nick: "Eve", left: false, pending: false } });
+    const life = hallLifetimeStats(hall);
+    return { standings, life };
+  })()`);
+  assert.ok(out.standings.some(r => r.pid === "d" && r.pts === 0), "participant with 0 war pts should appear in Hall of Fame");
+  assert.ok(out.standings.some(r => r.pid === "e" && r.pts === 0), "group player with 0 war pts should appear in Hall of Fame");
+  const alice = out.life.find(r => r.pid === "a");
+  assert.equal(alice.kills, 10);
+  assert.equal(alice.deaths, 2);
+  assert.equal(alice.castles, 5);
+  assert.equal(alice.dmg, 10000);
+  assert.equal(alice.avgKills, 2);
+  assert.equal(alice.avgDmg, 2000);
+});
+
+test("server loadWorld preserves pub.team so Two Sides seats match client", () => {
+  const src = fs.readFileSync(path.join(ROOT, "functions/lib/resolve.js"), "utf8");
+  assert.match(src, /const teamF = pub\.team \? \{ team: pub\.team \} : \{\};/, "loadWorld must preserve pub.team on W.players");
+});
