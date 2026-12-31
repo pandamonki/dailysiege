@@ -581,6 +581,11 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.55.2 · Ultimate After-Effect Animations", date: "2026-12-31", size: "small",
+    items: [
+      "Upgraded all lingering ultimate zone animations into layered under-unit ground effects and over-unit aerial effects: Blizzard (snowdrifts, frost crystals, wind ribbons, and driving diagonal snowstorm), Meteor Strike burning ground (charred molten crater, flames, embers, and smoke), Chrono-Storm (vortex shadow, hovering storm cloud, and lightning strikes), Deadly Cloud / Plague Cloud / Caltrop Bomb (bubbling toxic pools, billowing miasma, and glinting spikes), Time Warp (arcane clock face with backwards-sweeping hands), Fortress Wall & Divine Sanctuary (3D protective domes with curved ribs and shimmer), and Judgment Crater / Consecration (blazing golden fissures and holy embers).",
+      "Added lingering hero ultimate auras for Avatar of War, Eruption of Holy Fire, Abomination Form, Rallying Charge, and Blade Fury, plus upgraded animations for Dragon-Slayer Shot, Abomination's expiry plague blast, and Totem of the Titan's stun pulses.",
+    ] },
   { v: "v1.55.1 · Bounty Board, Balance & Sorting", date: "2026-12-30", size: "small",
     items: [
       "Added the anonymous Castle Bounty Board in Jared's Tavern: pay gold upfront (non-refundable, 50g–500g) to place a bounty on a rival's castle for the next planning phase. Bounties cut First Knocked Out betting odds, pin Wanted Posters onto wanted lords during the pre-battle presentation whenever added or raised, pay the full pot to whoever razes the castle (broken out as wanted bounty in end-of-match gold breakdowns), and carry over and accumulate if the castle survives.",
