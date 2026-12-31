@@ -120,12 +120,14 @@ function freezeHallBanner(banner, color) {
 }
 // Frozen full-war standings, banners & awards saved into game.hall when a war completes so scores,
 // colours, banners, names and war prizes are locked forever once the war ends.
-function buildWarHallSummary(warBattles, names, war) {
+function buildWarHallSummary(warBattles, names, war, modeId = null) {
   const days = Object.keys(warBattles || {}).sort();
   if (!days.length) return null;
   const per = {}, stats = {};
+  let detectedMode = modeId || null;
   days.forEach((d, di) => {
     const b = warBattles[d] || {};
+    if (!detectedMode && b.modeId) detectedMode = b.modeId;
     (b.results || []).forEach(r => {
       const p = per[r.pid] || (per[r.pid] = {
         pid: r.pid,
@@ -134,7 +136,10 @@ function buildWarHallSummary(warBattles, names, war) {
         cls: r.cls || null,
         daily: days.map(() => 0),
         pts: 0,
+        matches: 0,
         kills: 0,
+        deaths: 0,
+        assists: 0,
         ukills: 0,
         castles: 0,
         gold: 0,
@@ -150,7 +155,10 @@ function buildWarHallSummary(warBattles, names, war) {
       const pts = r.points || 0;
       p.daily[di] = pts;
       p.pts += pts;
+      p.matches += 1;
       p.kills += r.kills || 0;
+      p.deaths += r.deaths || 0;
+      p.assists += r.assists || 0;
       p.ukills += r.ukills || 0;
       p.castles += r.castles || 0;
       p.gold += b.gold?.[r.pid] ?? r.gold ?? 0;
@@ -194,7 +202,7 @@ function buildWarHallSummary(warBattles, names, war) {
   const rank = Object.values(per).sort((a, b) => compareStandings(a.pid, b.pid, stats, "war" + (war || 1)));
   if (!rank.length) return null;
   const lastDay = warBattles[days[days.length - 1]]?.day || days.length;
-  return { day: lastDay, days, rank, prizes: buildWarPrizes(rank) };
+  return { day: lastDay, days, rank, prizes: buildWarPrizes(rank), ...(detectedMode ? { modeId: detectedMode } : {}) };
 }
 // a champion's level and spare experience on a given day, rebuilt from the week's battles (every device and the server get the same answer)
 function wHeroState(W, uid, week, dayKey) {

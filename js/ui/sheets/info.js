@@ -93,22 +93,91 @@ const bountyRank = id => { bountyMap(); return BOUNTY_CACHE.rk[id] || 0; }; // 1
 // Post-war continuation: 3 pts for 1st, 2 for 2nd, 1 for 3rd across wars (computed from LIVE.config.hall).
 // Overall leader wears the KING badge; bottom of the current week's leaderboard wears the BRONSON tag (weekly only).
 const WAR_PTS = [3, 2, 1];
-function campaignStandings(hall) {
+function campaignStandings(hall, players) {
   const H = Array.isArray(hall) ? hall : ((typeof LIVE === "object" && LIVE && LIVE.config && LIVE.config.hall) || []);
   const by = {};
+  const ensure = (pid, name, w) => {
+    const e = by[pid] || (by[pid] = { pid, name: name || "A lord", pts: 0, w1: 0, w2: 0, w3: 0, lastWin: 0, lastWar: 0 });
+    if (w >= e.lastWar) { e.lastWar = w; if (name) e.name = name; }
+    return e;
+  };
   H.forEach(h => {
     const w = h.war || 0;
     (h.top || []).slice(0, 3).forEach((t, i) => {
       if (!t || !t.pid) return;
-      const e = by[t.pid] || (by[t.pid] = { pid: t.pid, name: t.name || "A lord", pts: 0, w1: 0, w2: 0, w3: 0, lastWin: 0, lastWar: 0 });
+      const e = ensure(t.pid, t.name, w);
       e.pts += WAR_PTS[i] || 0;
       if (i === 0) { e.w1++; if (w >= e.lastWin) e.lastWin = w; }
       else if (i === 1) e.w2++;
       else if (i === 2) e.w3++;
-      if (w >= e.lastWar) { e.lastWar = w; if (t.name) e.name = t.name; }
     });
+    if (h.bronson && h.bronson.pid) ensure(h.bronson.pid, h.bronson.name, w);
+    if (h.summary && Array.isArray(h.summary.rank)) {
+      h.summary.rank.forEach(r => { if (r && r.pid) ensure(r.pid, r.name, w); });
+    }
   });
+  const plMap = players || (!Array.isArray(hall) && typeof LIVE === "object" && LIVE && LIVE.players) || null;
+  if (plMap && typeof plMap === "object") {
+    Object.entries(plMap).forEach(([uid, p]) => {
+      if (!p || p.left || p.pending) return;
+      if (!by[uid]) {
+        const lbl = (typeof lordLabel === "function" && lordLabel(p)) || p.nick || p.real || "A lord";
+        by[uid] = { pid: uid, name: lbl, pts: 0, w1: 0, w2: 0, w3: 0, lastWin: 0, lastWar: 0 };
+      }
+    });
+  }
   return Object.values(by).sort((a, b) => b.pts - a.pts || b.w1 - a.w1 || b.w2 - a.w2 || b.lastWin - a.lastWin || b.lastWar - a.lastWar || (a.pid < b.pid ? -1 : 1));
+}
+function hallLifetimeStats(hall) {
+  const H = Array.isArray(hall) ? hall : ((typeof LIVE === "object" && LIVE && LIVE.config && LIVE.config.hall) || []);
+  const by = {};
+  const ensure = (pid, name, w) => {
+    const e = by[pid] || (by[pid] = {
+      pid, name: name || "A lord", wars: 0, matches: 0, pts: 0,
+      kills: 0, deaths: 0, assists: 0, ukills: 0, castles: 0,
+      dmg: 0, gold: 0, wins: 0, survived: 0, treachery: 0, lastWar: 0,
+    });
+    if (w >= e.lastWar) { e.lastWar = w; if (name) e.name = name; }
+    return e;
+  };
+  H.forEach(h => {
+    const w = h.war || 0;
+    const rank = h.summary && Array.isArray(h.summary.rank) ? h.summary.rank : null;
+    if (rank && rank.length) {
+      const daysLen = (Array.isArray(h.summary.days) && h.summary.days.length) || h.summary.day || 0;
+      rank.forEach(r => {
+        if (!r || !r.pid) return;
+        const e = ensure(r.pid, r.name, w);
+        e.wars += 1;
+        e.matches += r.matches || (Array.isArray(r.daily) && r.daily.length) || daysLen || 1;
+        e.pts += r.pts || 0;
+        e.kills += r.kills || 0;
+        e.deaths += r.deaths || 0;
+        e.assists += r.assists || 0;
+        e.ukills += r.ukills || 0;
+        e.castles += r.castles || 0;
+        e.dmg += (r.dmgH || 0) + (r.dmgU || 0) + (r.dmgC || 0);
+        e.gold += r.gold || 0;
+        e.wins += r.wins || 0;
+        e.survived += r.survived || 0;
+        e.treachery += r.treachery || 0;
+      });
+    } else {
+      (h.top || []).forEach(t => { if (t && t.pid) { const e = ensure(t.pid, t.name, w); e.wars += 1; e.pts += t.pts || 0; } });
+    }
+  });
+  return Object.values(by).map(e => {
+    const m = Math.max(1, e.matches || e.wars || 1);
+    return {
+      ...e,
+      avgPts: +(e.pts / m).toFixed(1),
+      avgKills: +(e.kills / m).toFixed(1),
+      avgDeaths: +(e.deaths / m).toFixed(1),
+      avgCastles: +(e.castles / m).toFixed(1),
+      avgDmg: Math.round(e.dmg / m),
+      avgGold: Math.round(e.gold / m),
+    };
+  }).sort((a, b) => b.pts - a.pts || b.kills - a.kills || b.castles - a.castles || (a.pid < b.pid ? -1 : 1));
 }
 function campaignKing(hall) {
   const rows = campaignStandings(hall);
@@ -189,8 +258,8 @@ function boardSheet() {
       return { ...g, mems, pts, last, mine };
     }).sort((a, b) => b.pts - a.pts);
     return head(null, "Team Leaderboard", `${isLive() ? "Week standings" : "Practice standings"} · day ${DAY} of 7`) + `<div class="body bdbody">
-      ${teamCards.map((t, ti) => `<div class="tgrp${t.mine ? " mine" : ""}">
-        <div class="tgrp-hd"><span class="ord">${ord(ti + 1)}</span>${crestSVG([t.col], t.animal, 28, null, true)}<div class="tgrp-nm"><b>${esc(t.name)}</b><small>${t.mems.length} lords${t.mine ? " · Your team" : ""}</small></div><span class="pts">${t.pts}<small>pts${t.last != null ? ` (+${t.last})` : ""}</small></span></div>
+      ${teamCards.map((t, ti) => `<div class="tgrp${t.mine ? " mine" : ""}" style="--tc:${t.col}">
+        <div class="tgrp-hd"><span class="ord">${ord(ti + 1)}</span>${crestSVG([t.col], t.animal, 24, null, true)}<div class="tgrp-nm"><b>${esc(t.name)}</b><small>${t.mems.length} lords${t.mine ? " · Your team" : ""}</small></div><span class="pts">${t.pts}<small>pts${t.last != null ? ` (+${t.last})` : ""}</small></span></div>
         <div class="tgrp-mems">${t.mems.map(r => `<div class="bd2${r.me ? " me" : ""}"><span class="ord">·</span><img class="bmini" alt="" src="${bannerURL(r.banner, r.color, 48, 64)}"><span class="bdn"><b>${esc(r.name)}</b>${r.cls ? `<small>${CLASSES[r.cls].name}</small>` : ""}</span><span class="lv">Lv ${r.lvl}</span><span class="pts">${r.pts}${r.last != null ? `<small>+${r.last}</small>` : ""}</span></div>`).join("")}</div>
       </div>`).join("")}
       ${pointsGuideHTML()}</div>`;
@@ -255,7 +324,7 @@ function weekHTML(d, me, nm) {
       const total = g.pids.reduce((s, id) => s + (pts[id] || 0), 0);
       return { ...g, total, mine: g.pids.includes(me) };
     }).sort((a, b) => b.total - a.total);
-    return `<div class="sec"><h3>Team standings</h3>${teamRows.map((t, i) => `<div class="tgrp${t.mine ? " mine" : ""}">
+    return `<div class="sec"><h3>Team standings</h3>${teamRows.map((t, i) => `<div class="tgrp${t.mine ? " mine" : ""}" style="--tc:${t.col}">
       <div class="tgrp-hd"><span class="ord">${i + 1}</span>${crestSVG([t.col], t.animal, 24, null, true)}<div class="tgrp-nm"><b>${esc(t.name)}</b></div><span class="pts">${t.total}<small>pts</small></span></div>
       <div class="tgrp-mems">${t.pids.slice().sort((a, b) => (pts[b] || 0) - (pts[a] || 0)).map(id => `<div class="wrow${id === me ? " me" : ""}"><span class="rk">·</span>${crestMark(id, col(id))}<span class="rn"><b>${esc(nm(id))}</b></span><span class="pts">${pts[id] || 0}<small>pts</small></span></div>`).join("")}</div>
     </div>`).join("")}</div>`;
@@ -379,8 +448,8 @@ function boardHTML(d, sorted, me, nm) {
       return { ...g, mems, totPts, totKills, totUkills, totCastles, totDmg, totCx, totHill, mine: g.pids.includes(me) };
     }).filter(t => t.mems.length).sort((a, b) => b.totPts - a.totPts || b.totCastles - a.totCastles);
     return `<div class="sec tight">${d.plans ? `<div class="rtools"><button class="btn small" data-act="rkit" data-v="*">${all ? "Hide all builds" : "Show all builds"}</button></div>` : ""}
-      ${teams.map((t, ti) => `<div class="tgrp${t.mine ? " mine" : ""}">
-        <div class="tgrp-hd"><span class="ord">${ord(ti + 1)}</span>${crestSVG([t.col], t.animal, 28, null, true)}<div class="tgrp-nm"><b>${esc(t.name)}</b><div class="tgrp-stats"><span>⚔ ${t.totKills}</span><span>☠ ${t.totUkills}</span><span>♜ ${t.totCastles}</span>${t.totCx ? `<span>📜 ${t.totCx}</span>` : ""}${t.totHill ? `<span>⛰ Hill</span>` : ""}${has ? `<span>💥 ${num(t.totDmg)}</span>` : ""}</div></div><span class="pts">${t.totPts}<small>pts</small></span></div>
+      ${teams.map((t, ti) => `<div class="tgrp${t.mine ? " mine" : ""}" style="--tc:${t.col}">
+        <div class="tgrp-hd"><span class="ord">${ord(ti + 1)}</span>${crestSVG([t.col], t.animal, 24, null, true)}<div class="tgrp-nm"><b>${esc(t.name)}${ti === 0 ? ` <span class="tgrp-win">Victory</span>` : ""}</b><div class="tgrp-stats"><span>⚔ ${t.totKills}</span><span>☠ ${t.totUkills}</span><span>♜ ${t.totCastles}</span>${t.totCx ? `<span>📜 ${t.totCx}</span>` : ""}${t.totHill ? `<span>⛰ Hill</span>` : ""}${has ? `<span>💥 ${num(t.totDmg)}</span>` : ""}</div></div><span class="pts">${t.totPts}<small>pts</small></span></div>
         <div class="tgrp-mems">${t.mems.map(card).join("")}</div>
       </div>`).join("")}
       <p class="muted legend">⚔ ${has ? "Hero K/D/A" : "Hero kills"} · ☠ Unit kills · ♜ Castles · 📜 Contracts${has ? " · 💥 Damage" : ""}</p></div>`;
@@ -581,6 +650,21 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.56 · Parallel Battlefronts, Hall of Fame Stats & Balance", date: "2026-12-31", size: "large",
+    sections: [["Groups & Parallel Battlefronts", [
+      "Hosts can now name war groups during creation or in War Setup, and spin up multiple parallel battlefronts inside the same group (for example running a Classic FFA and a Two Sides war at the same time) with shared members and a unified Hall of Fame.",
+      "Hall of Fame now lists all players even at 0 points and includes a Lifetime Stats table with a Totals / Avg per match toggle (hero K/D, castles razed, total damage, wars/matches, and points).",
+    ]], ["Items & Hero Balance", [
+      "Rebranded Stormcaller's Edge to Necrotic Blade (+10 attack, +15% passive attack speed, and 80% healing reduction for 3s on hit).",
+      "Orb of Poison now also cuts target healing by 40% for its 3s duration (non-stackable with Necrotic Blade or Poisoned Blades; highest cut applies).",
+      "Updated all item descriptions to clearly state whether effects are stackable or non-stackable with similar items.",
+      "Restricted large AoE hero army buffs, shields, totems, and healing ultimates (Command Banner, Fortress Wall, Grounding/Ward/Titan Totems, Spirit Link, Arcane Siphon, Frost Armor, Time Warp, Aura of Devotion, Consecration, Eruption of Holy Fire, Divine Sanctuary) to the caster's own units so Two Sides and alliances stay balanced.",
+    ]], ["Team Scoreboards, Map & Fixes", [
+      "Fixed a critical bug where the server ignored players' chosen teams in Two Sides / fixed-team modes, placing castles on the wrong side and leaving units at old coordinates.",
+      "Team matches now show Team Victory and the whole winning team as victors in daily recaps, war results, and the crowning ceremony, with team-coloured outlines and a more compact layout.",
+      "Two Sides attack indicator arrows now follow the lane chosen by the player, and Two Sides territory banners sit on both sides of each lane path at the 1/3rd mark.",
+      "Removed the flashing pulse on the Tavern button and added mercenary sprites to the Daily Noticeboard mercenary notice.",
+    ]]] },
   { v: "v1.55.2 · Ultimate After-Effect Animations", date: "2026-12-31", size: "small",
     items: [
       "Upgraded all lingering ultimate zone animations into layered under-unit ground effects and over-unit aerial effects: Blizzard (snowdrifts, frost crystals, wind ribbons, and driving diagonal snowstorm), Meteor Strike burning ground (charred molten crater, flames, embers, and smoke), Chrono-Storm (vortex shadow, hovering storm cloud, and lightning strikes), Deadly Cloud / Plague Cloud / Caltrop Bomb (bubbling toxic pools, billowing miasma, and glinting spikes), Time Warp (arcane clock face with backwards-sweeping hands), Fortress Wall & Divine Sanctuary (3D protective domes with curved ribs and shimmer), and Judgment Crater / Consecration (blazing golden fissures and holy embers).",

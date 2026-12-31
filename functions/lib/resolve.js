@@ -79,14 +79,15 @@ async function loadWorld(gameRef, cfg, day, profiles = null) {
     const pub = d.data();
     if (pub.left || pub.pending) return; // not fighting: no need to read their orders
     const mid = pub.startLvl > 1 ? { startLvl: pub.startLvl, startLvlWeek: pub.startLvlWeek || null, startDay: pub.startDay || null } : {};
-    if (pub.bot) { W.players[d.id] = { fromWeek: pub.fromWeek, joinedAt: pub.joinedAt, nick: pub.nick || "", real: pub.real || "", bot: true, ...mid, state: { cls: botCls[d.id] || pub.cls || "warrior", banner: pub.banner || null }, plans: {} }; return; } // a bot has no saved state or orders: the game works its orders out
+    const teamF = pub.team ? { team: pub.team } : {};
+    if (pub.bot) { W.players[d.id] = { fromWeek: pub.fromWeek, joinedAt: pub.joinedAt, nick: pub.nick || "", real: pub.real || "", bot: true, ...teamF, ...mid, state: { cls: botCls[d.id] || pub.cls || "warrior", banner: pub.banner || null }, plans: {} }; return; } // a bot has no saved state or orders: the game works its orders out
     const [state, orders] = await Promise.all([d.ref.collection("private").doc("state").get(), d.ref.collection("orders").where(byDay, ">=", week).get()]);
     const plans = {}; orders.forEach(o => { const p = o.data(); if ((p.war || 1) === war && o.id <= day) plans[o.id] = p; });
     const st = state.exists ? state.data() : {};
     // Only the public profile is locked at the deadline. Never pick up speech
     // from a private draft, even if the player cleared the entire public banner.
     const banner = { ...(st.banner || pub.banner), ...plain(profileTaunts(pub.banner)) };
-    W.players[d.id] = { fromWeek: pub.fromWeek, joinedAt: pub.joinedAt, nick: pub.nick || "", real: pub.real || "", ...mid, state: Object.assign({}, st, { cls: pub.cls || st.cls, banner }), plans };
+    W.players[d.id] = { fromWeek: pub.fromWeek, joinedAt: pub.joinedAt, nick: pub.nick || "", real: pub.real || "", ...teamF, ...mid, state: Object.assign({}, st, { cls: pub.cls || st.cls, banner }), plans };
   }));
   return W;
 }
@@ -287,8 +288,8 @@ function warBronson(stats, names, war) {
   return { ranked, bronson: bronPid ? { pid: bronPid, name: names[bronPid] || "A lord", pts: stats[bronPid].pts } : null };
 }
 
-function buildWarHallSummary(warBattles, names, war) {
-  const s = g().get("buildWarHallSummary")(warBattles, names, war);
+function buildWarHallSummary(warBattles, names, war, modeId = null) {
+  const s = g().get("buildWarHallSummary")(warBattles, names, war, modeId);
   return s ? plain(s) : null;
 }
 
@@ -320,7 +321,7 @@ function pubFullNames(pubs) {
  */
 async function endWar(db, gameRef, now) {
   const snap = await gameRef.get(); if (!snap.exists) return; const cfg = snap.data(), war = cfg.war || 1;
-  if ((cfg.hall || []).some(h => h.war === war)) return; // already ended
+  if ((cfg.hall || []).some(h => h.war === war && (!h.frontId || h.frontId === gameRef.id))) return; // already ended
   const [battles, pubs] = await Promise.all([gameRef.collection("battles").get(), gameRef.collection("players").get()]);
   const warBattles = {}, stats = {};
   battles.forEach(d => {
@@ -334,15 +335,26 @@ async function endWar(db, gameRef, now) {
   });
   const { short: names, full: fullNames } = pubFullNames(pubs);
   const { ranked, bronson: rawBronson } = warBronson(stats, names, war);
-  const summary = buildWarHallSummary(warBattles, fullNames, war);
+  const summary = buildWarHallSummary(warBattles, fullNames, war, cfg.modeId || null);
   const top = ranked.slice(0, 3).map(pid => ({ pid, name: names[pid] || "A lord", pts: stats[pid].pts, ...hallVisualFromSummary(summary, pid) }));
   const bronson = rawBronson ? { ...rawBronson, ...hallVisualFromSummary(summary, rawBronson.pid) } : null;
-  const entry = top.length ? { war, at: now, top, ...(bronson ? { bronson } : {}), ...(summary ? { summary } : {}) } : null;
+  const frontTag = cfg.groupKey ? { frontId: gameRef.id, ...(cfg.frontName ? { frontName: cfg.frontName } : {}) } : {};
+  const entry = top.length ? { war, at: now, top, ...frontTag, ...(bronson ? { bronson } : {}), ...(summary ? { summary } : {}) } : null;
   const hall = (cfg.hall || []).concat(entry ? [entry] : []).slice(-50);
   const close = +cfg.nextClose > 0 ? +cfg.nextClose : 0, b = db.batch();
   b.update(gameRef, { war: war + 1, lobby: true, lobbyEnds: close ? now + close * 36e5 : FieldValue.delete(), createdAt: now, hall });
   pubs.forEach(d => { const p = d.data(); if (!p.left) b.update(d.ref, { fromWeek: "0000-00-00" }); });
   await b.commit();
+  if (entry && cfg.groupKey) {
+    try {
+      const sibs = await db.collection("games").where("groupKey", "==", cfg.groupKey).get();
+      await Promise.all(sibs.docs.filter(d => d.id !== gameRef.id).map(async d => {
+        const cur = Array.isArray(d.data().hall) ? d.data().hall : [];
+        if (cur.some(h => h.war === war && h.frontId === gameRef.id)) return;
+        await d.ref.update({ hall: cur.concat([entry]).slice(-50) });
+      }));
+    } catch (e) { console.error("Daily Siege: syncing group hall failed", gameRef.id, e); }
+  }
 }
 
 // One-off idempotent backfill: populates missing `bronson` entries on past wars in `hall` from saved battle results.

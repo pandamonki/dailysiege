@@ -137,12 +137,35 @@ function warEndSheet() {
   const row = (p, i) => `<button class="wrow${open === p.pid ? " on" : ""}${p.pid === LIVE.uid || p.pid === "you" ? " me" : ""}" data-act="wlord" data-v="${esc(p.pid)}"><span class="rk">${i + 1}</span>${crestMark(p.pid, p.color || "#888", "bcrest", p.locked ? (p.banner || (typeof defaultBanner === "function" ? defaultBanner() : null)) : ((p.plan && p.plan.banner) || p.banner))}<span class="nm"><b>${esc(lordName(p))}${p.pid === bronPid ? `<span class="lordtag bronson" title="Finished with the Bronson title${pw.practice ? "" : " (+1 Bronson Hall of Fame pt)"}">BRONSON</span>` : ""}</b><small>${p.cls ? esc(CLASSES[p.cls].name) : ""}${p.pid === bronPid && !pw.practice ? " · +1 Bronson pt" : ""}</small></span>
       <span class="spark">${p.daily.map(v => `<i style="height:${Math.max(6, Math.round(v / max * 100))}%" title="${v}"></i>`).join("")}</span><span class="pt">${p.pts}</span></button>
     ${open === p.pid ? lordWeekHTML(p) : ""}`;
+  const modeId = (pw.summary && pw.summary.modeId) || (!pw.practice && LIVE?.config?.modeId) || (pw.practice && S?.pMode) || "classic";
+  const tGroups = typeof fixedTeamGroupsFor === "function" ? fixedTeamGroupsFor(W.rank.map(p => p.pid), modeId) : null;
+  const byPid = Object.fromEntries(W.rank.map(p => [p.pid, p]));
+  const teamRank = tGroups ? tGroups.map(g => {
+    const mems = g.pids.map(id => byPid[id]).filter(Boolean).sort((a, b) => (b.pts || 0) - (a.pts || 0));
+    const pts = mems.reduce((s, p) => s + (p.pts || 0), 0);
+    return { ...g, mems, pts, mine: g.pids.includes(LIVE.uid) || g.pids.includes("you") };
+  }).filter(t => t.mems.length).sort((a, b) => b.pts - a.pts) : null;
+  const winTeam = teamRank && teamRank[0] ? teamRank[0] : null;
+  const ord = n => n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th");
   const day = W.day || (W.days.length && pw.battles?.[W.days[W.days.length - 1]]?.day);
   const hasReplays = prevWarHasReplays(pw), hasFinal = !!prevWarFinalKey(pw, W);
-  return head(null, pw.practice ? "Practice war is won" : day && day < 7 ? `War ${W.war} ended on Day ${day}` : `War ${W.war} is won`, a ? `${esc(lordName(a))} takes the crown with ${a.pts} points` : "") + `<div class="body warend">
-    <div class="podium">${step(b, 2)}${step(a, 1)}${step(c, 3)}</div>
+  const podiumHTML = winTeam
+    ? `<div class="tgrp-podium" style="--tc:${winTeam.col}">
+        <div class="tgrp-podium-hd">${crestSVG([winTeam.col], winTeam.animal, 30, null, true)}<div><b>${esc(winTeam.name)} · Victors</b><div class="muted">${winTeam.pts} team points</div></div></div>
+        <div class="tgrp-podium-mems">${winTeam.mems.map(p => `<div class="tmem"><img alt="" src="${spriteURL("c-" + (p.cls || "warrior"), p.color)}"><b>${esc(lordName(p))}</b><small>${p.pts} pts</small></div>`).join("")}</div>
+      </div>`
+    : `<div class="podium">${step(b, 2)}${step(a, 1)}${step(c, 3)}</div>`;
+  const standingsHTML = teamRank
+    ? teamRank.map((t, ti) => `<div class="tgrp${t.mine ? " mine" : ""}" style="--tc:${t.col}">
+        <div class="tgrp-hd"><span class="ord">${ord(ti + 1)}</span>${crestSVG([t.col], t.animal, 24, null, true)}<div class="tgrp-nm"><b>${esc(t.name)}${ti === 0 ? ` <span class="tgrp-win">Victors</span>` : ""}</b><small>${t.mems.length} lords</small></div><span class="pts">${t.pts}<small>pts</small></span></div>
+        <div class="tgrp-mems">${t.mems.map((p, i) => row(p, i)).join("")}</div>
+      </div>`).join("")
+    : W.rank.map(row).join("");
+  const subTitle = winTeam ? `${esc(winTeam.name)} take the crown with ${winTeam.pts} points` : (a ? `${esc(lordName(a))} takes the crown with ${a.pts} points` : "");
+  return head(null, pw.practice ? "Practice war is won" : day && day < 7 ? `War ${W.war} ended on Day ${day}` : `War ${W.war} is won`, subTitle) + `<div class="body warend">
+    ${podiumHTML}
     <div class="row wbtns"><button class="btn wax" data-act="warcrown">👑 Crowning</button><button class="btn wood" data-act="sharewar">Share the war</button>${hasReplays ? `<button class="btn wax" data-act="warreel">Top 5 moments</button>${hasFinal ? `<button class="btn wood" data-act="warfinal">Watch the final battle</button>` : ""}` : ""}</div>
-    <div class="sec tight"><h3>Final standings</h3>${W.rank.map(row).join("")}</div>
+    <div class="sec tight"><h3>${teamRank ? "Final team standings" : "Final standings"}</h3>${standingsHTML}</div>
     ${W.prizes.length ? `<div class="sec tight"><h3>War prizes</h3><div class="prizes">${W.prizes.map(([g, t, p, f]) => `<div class="prize"><span class="pg">${g}</span><span><b>${t}</b><small>${esc(lordName(p))} · ${esc(f(p))}</small></span></div>`).join("")}</div></div>` : ""}
     <div class="row">${pw.practice ? `<button class="btn wax" data-act="practiceagain">Restart practice</button><button class="btn" data-act="close">Close</button>` : `<button class="btn" data-act="open" data-v="hall">Hall of fame</button><button class="btn wax" data-act="close">${inLobby() ? "To the Muster Hall" : "Close"}</button>`}</div></div>`;
 }
@@ -159,13 +182,32 @@ function warCrowning(pw, done) {
   const R = { meta: W.locked ? W.rank.map(p => ({ kind: "castle", pid: p.pid, banner: p.banner || (plans.find(q => q.pid === p.pid) || {}).banner || null })) : plans.length ? plans.map(p => ({ kind: "castle", pid: p.pid, banner: p.banner })) : W.rank.map(p => ({ kind: "castle", pid: p.pid, banner: p.banner || (typeof LIVE === "object" && LIVE?.players?.[p.pid]?.state?.banner) })) }, taunt = a ? tauntOf(R, a.pid, "tv") : "";
   const hero = (p, cls) => `<img class="${cls}" alt="" src="${spriteURL("c-" + (p.cls || "warrior"), p.color || "#888")}">`;
   const step = (p, place) => p ? `<div class="cr-pod cr-p${place}" data-place="${place}"><div class="cr-who"><span class="cr-crown">${CROWNS[place - 1]}</span>${hero(p, "cr-hero")}</div><div class="cr-step" style="--c:${p.color || "#888"}"><b>${place}</b><small>${esc(lordName(p))}</small><em>${p.pts} pts</em></div></div>` : `<div class="cr-pod cr-p${place} empty"></div>`;
+  const modeId = (pw.summary && pw.summary.modeId) || (!pw.practice && LIVE?.config?.modeId) || (pw.practice && S?.pMode) || "classic";
+  const tGroups = typeof fixedTeamGroupsFor === "function" ? fixedTeamGroupsFor(W.rank.map(p => p.pid), modeId) : null;
+  const byPid = Object.fromEntries(W.rank.map(p => [p.pid, p]));
+  const teamRank = tGroups ? tGroups.map(g => {
+    const mems = g.pids.map(id => byPid[id]).filter(Boolean).sort((a, b) => (b.pts || 0) - (a.pts || 0));
+    const pts = mems.reduce((s, p) => s + (p.pts || 0), 0);
+    return { ...g, mems, pts };
+  }).filter(t => t.mems.length).sort((a, b) => b.pts - a.pts) : null;
+  const winTeam = teamRank && teamRank[0] ? teamRank[0] : null;
   const el = document.createElement("div"); el.className = "crowning";
-  el.innerHTML = `<canvas class="confetti"></canvas><div class="cr-rays"></div><div class="cr-box">
-    <div class="cr-t">War ${W.war} is won</div><div class="cr-s">All hail ${a ? esc(lordName(a)) : "the victor"}!</div>
-    ${taunt ? `<div class="vbubble cr-bubble">${esc(taunt)}</div>` : ""}
-    <div class="cr-podium">${step(b, 2)}${step(a, 1)}${step(c, 3)}</div>
-    ${rest.length ? `<div class="cr-court">${rest.map((p, i) => `<span class="cr-bow" style="--d:${(i * .12).toFixed(2)}s" title="${esc(lordName(p))}">${hero(p, "cr-hero")}<small>${esc(lordName(p))}</small></span>`).join("")}</div>` : ""}
-    <button class="btn wax" id="crgo">Continue →</button></div>`;
+  if (winTeam) {
+    const others = teamRank.slice(1).flatMap(t => t.mems);
+    el.innerHTML = `<canvas class="confetti"></canvas><div class="cr-rays"></div><div class="cr-box">
+      <div class="cr-t">War ${W.war} is won</div><div class="cr-s">All hail ${esc(winTeam.name)}!</div>
+      ${taunt ? `<div class="vbubble cr-bubble">${esc(taunt)}</div>` : ""}
+      <div class="cr-podium"><div class="cr-pod cr-p1" data-place="1" style="flex:1;max-width:none"><div class="cr-who" style="gap:6px;flex-wrap:wrap"><span class="cr-crown">${CROWNS[0]}</span>${winTeam.mems.map(p => hero(p, "cr-hero")).join("")}</div><div class="cr-step" style="--c:${winTeam.col}"><b>${esc(winTeam.name)}</b><small>${winTeam.mems.map(p => esc(lordName(p))).join(" · ")}</small><em>${winTeam.pts} team pts</em></div></div></div>
+      ${others.length ? `<div class="cr-court">${others.map((p, i) => `<span class="cr-bow" style="--d:${(i * .12).toFixed(2)}s" title="${esc(lordName(p))}">${hero(p, "cr-hero")}<small>${esc(lordName(p))}</small></span>`).join("")}</div>` : ""}
+      <button class="btn wax" id="crgo">Continue →</button></div>`;
+  } else {
+    el.innerHTML = `<canvas class="confetti"></canvas><div class="cr-rays"></div><div class="cr-box">
+      <div class="cr-t">War ${W.war} is won</div><div class="cr-s">All hail ${a ? esc(lordName(a)) : "the victor"}!</div>
+      ${taunt ? `<div class="vbubble cr-bubble">${esc(taunt)}</div>` : ""}
+      <div class="cr-podium">${step(b, 2)}${step(a, 1)}${step(c, 3)}</div>
+      ${rest.length ? `<div class="cr-court">${rest.map((p, i) => `<span class="cr-bow" style="--d:${(i * .12).toFixed(2)}s" title="${esc(lordName(p))}">${hero(p, "cr-hero")}<small>${esc(lordName(p))}</small></span>`).join("")}</div>` : ""}
+      <button class="btn wax" id="crgo">Continue →</button></div>`;
+  }
   document.body.appendChild(el);
   let alive = true; const timers = [], at = (ms, f) => timers.push(setTimeout(() => { if (alive) f(); }, fast ? Math.min(ms, 300) : ms));
   const pod = n => el.querySelector(`.cr-p${n}`);
@@ -258,13 +300,39 @@ function campaignStandingsCardHTML() {
   return (rows.length ? `<div class="lbox campcard"><h3>${hallCrown(1)} Overall standings <small class="muted">· ${n} war${n === 1 ? "" : "s"} · 3 / 2 / 1 pts</small></h3>${campaignBoardRowsHTML(rows)}</div>` : "")
     + (bronsons.length ? `<div class="lbox campcard"><h3>${BRONSON_SVG} Bronson Hall of Fame <small class="muted">· 1 pt per war</small></h3>${bronsonBoardRowsHTML(bronsons)}</div>` : "");
 }
+function hallLifetimeHTML(stats, statMode) {
+  if (!stats.length) return "";
+  const avg = statMode === "avg";
+  const fmtDmg = v => v >= 1000000 ? (v / 1000000).toFixed(1) + "M" : v >= 1000 ? (v / 1000).toFixed(1) + "k" : String(Math.round(v || 0));
+  return `<div class="sec tight">
+    <div class="hof-hd"><h3>📊 Lifetime stats</h3><div class="hof-tabs"><button class="btn small${!avg ? " wax" : ""}" data-act="hallmode" data-v="total">Totals</button><button class="btn small${avg ? " wax" : ""}" data-act="hallmode" data-v="avg">Avg / match</button></div></div>
+    <div class="hof-stats">
+      <div class="hof-row hof-head"><span>Lord</span><span>W/M</span><span>K/D</span><span>♜</span><span>💥</span><span>Pts</span></div>
+      ${stats.map((s, i) => {
+        const label = s.pid === LIVE.uid ? "You" : (typeof isLive === "function" && isLive() && LIVE.players && LIVE.players[s.pid] ? nameOf(s.pid) : s.name);
+        return `<div class="hof-row${s.pid === LIVE.uid ? " me" : ""}">
+          <span class="hof-nm">${hallBannerHTML(s.pid, i)}<b>${esc(label)}</b></span>
+          <span>${s.wars}/${s.matches || s.wars}</span>
+          <span>${avg ? `${s.avgKills}/${s.avgDeaths}` : `${s.kills}/${s.deaths}`}</span>
+          <span>${avg ? s.avgCastles : s.castles}</span>
+          <span>${fmtDmg(avg ? s.avgDmg : s.dmg)}</span>
+          <b>${avg ? s.avgPts : s.pts}</b>
+        </div>`;
+      }).join("")}
+    </div>
+    <p class="muted legend">W/M Wars/Matches · K/D Hero Kills/Deaths · ♜ Castles razed · 💥 Total damage</p>
+  </div>`;
+}
 // past wars: the top three and Bronson holder of every war this game has fought (kept by the server in the game's settings)
 function hallSheet() {
   const H = ((LIVE && LIVE.config && LIVE.config.hall) || []).slice().reverse(), overall = campaignStandings(), bronsons = typeof bronsonStandings === "function" ? bronsonStandings() : [];
+  const life = typeof hallLifetimeStats === "function" ? hallLifetimeStats() : [];
+  const statMode = (sheet && sheet.statMode) || "total";
   return head(null, "Hall of fame", H.length ? `${H.length} war${H.length === 1 ? "" : "s"} fought` : "No war has ended yet") + `<div class="body">
     ${overall.length ? `<div class="sec tight"><h3>${hallCrown(1)} Overall standings <small class="muted">· 3 / 2 / 1 pts per war</small></h3>${campaignBoardRowsHTML(overall)}</div>` : ""}
+    ${hallLifetimeHTML(life, statMode)}
     ${bronsons.length ? `<div class="sec tight"><h3>${BRONSON_SVG} Bronson Hall of Fame <small class="muted">· 1 pt per war</small></h3>${bronsonBoardRowsHTML(bronsons)}</div>` : ""}
-    ${H.length ? H.map(h => `<div class="hall"><h3>War ${h.war}<small>${new Date(h.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</small></h3>
+    ${H.length ? H.map(h => `<div class="hall"><h3>${h.frontName ? `${esc(h.frontName)} · ` : ""}War ${h.war}<small>${new Date(h.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</small></h3>
       ${(h.top || []).map((t, i) => `<div class="hrow${t.pid === LIVE.uid ? " me" : ""}"><span class="hrk">${hallCrown(i + 1)}</span>${hallBannerHTML(t.pid, i, hallEntryVisual(h, t.pid))}<span class="hnm"><b>${esc(t.pid === LIVE.uid ? "You" : t.name)}</b></span><span class="hpts">${t.pts} pts${WAR_PTS[i] ? `<span class="hgain">+${WAR_PTS[i]}</span>` : ""}</span></div>`).join("")}
       ${h.bronson ? `<div class="hrow hbron${h.bronson.pid === LIVE.uid ? " me" : ""}"><span class="hrk">${BRONSON_SVG}</span>${hallBannerHTML(h.bronson.pid, 3, hallEntryVisual(h, h.bronson.pid))}<span class="hnm"><b>${esc(h.bronson.pid === LIVE.uid ? "You" : h.bronson.name)}</b><span class="lordtag bronson">BRONSON</span></span><span class="hpts">${h.bronson.pts} pts<span class="hgain">+1</span></span></div>` : ""}</div>`).join("")
       : `<p class="muted">When a war ends with results, its winners and Bronson title holder are written here.</p>`}

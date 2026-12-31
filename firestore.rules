@@ -45,7 +45,7 @@ service cloud.firestore {
     function unchanged(keys) { return !request.resource.data.diff(resource.data).affectedKeys().hasAny(keys); }
     function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
     // fields only the server may set: the day being planned and the instants orders lock
-    function serverFields() { return ['planDay', 'nextLockAt', 'nextPlanDay', 'lockAfter', 'clockWar', 'startDate', 'resolvedAt', 'remindedFor', 'testSkew', 'hall', 'roster', 'skipDays', 'battleStream']; }
+    function serverFields() { return ['planDay', 'nextLockAt', 'nextPlanDay', 'lockAfter', 'clockWar', 'startDate', 'resolvedAt', 'remindedFor', 'testSkew', 'hall', 'roster', 'skipDays', 'battleStream', 'groupKey']; }
 
     // Freeze this group's edits from lock through the final frame. A stalled
     // resolution releases after ten minutes (see functions/lib/clock.js).
@@ -141,7 +141,9 @@ service cloud.firestore {
           && d.get('autoStart', false) is bool
           && d.get('autoStartGap', 0) is int && d.get('autoStartGap', 0) >= 0 && d.get('autoStartGap', 0) <= 24
           && d.get('modeId', 'classic') is string && d.get('modeId', 'classic') in ['classic', 'ranked_climb', 'teams2', 'teams3', 'twosides', 'richpoor']
-          && d.get('mapId', 'classic') is string && d.get('mapId', 'classic') in ['classic', 'timberwall', 'organic3', 'ladder', 'twosides', 'figure8'];
+          && d.get('mapId', 'classic') is string && d.get('mapId', 'classic') in ['classic', 'timberwall', 'organic3', 'ladder', 'twosides', 'figure8']
+          && (!('name' in d) || (d.name is string && d.name.size() <= 32))
+          && (!('frontName' in d) || (d.frontName is string && d.frontName.size() <= 28));
       }
 
       // "I hold the invite." Created by showing the game's current invite code; removed by leaving or being removed by the host.

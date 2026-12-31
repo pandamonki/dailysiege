@@ -87,8 +87,8 @@ engine the server used, so later balance changes need no date gates.
 
 ### Joining and registration
 
-- Open **Your wars** to see each group's stage and your role. Choose **Open** beside another group, then **Open group** to switch on this device.
-  Other wars keep running on their own schedules. A new group has its own invitation.
+- Open **Your wars** to see each group's stage, named groups, parallel battlefronts, and your role. Hosts can name a group in **War setup** and add **Parallel battlefronts** so a group can run multiple wars at once (e.g. Classic FFA and Two Sides) that share members and feed into the same Hall of Fame once completed. Choose **Open** beside another group or battlefront, then **Open group** to switch on this device.
+  Other wars keep running on their own schedules. A new separate group has its own invitation.
 - Enter an invitation code or link and preview the host, war, schedule and seats before choosing **Join group**.
   Joining gives access to the group. **Register for war** secures a seat. Enter a nickname and actual name (both visible
   to other players) and choose a hero. Army colour, banner and taunts are optional. Use **Design** beside **Banner** to edit your coat of arms.
@@ -110,7 +110,7 @@ engine the server used, so later balance changes need no date gates.
 - In the **Muster Hall** or **Current war**, **Invite friends** shares a code or link. A host can replace the invitation,
   invalidating both old forms while keeping existing members. **Players & seats** shows humans, bots, unfinished
   registrations and, during play, who has sealed. **History** includes standings, reports from the last ten days, previous results
-  and up to 50 scored wars in the Hall of fame. A non-host who leaves permanently loses access to the group on that account.
+  and up to 50 scored wars in the Hall of fame (listing all players even at 0 points, plus lifetime and average-per-match stats). A non-host who leaves permanently loses access to the group on that account.
 - At registration close, the server records the registered lords and bots (`lockRoster` in `functions/lib/resolve.js`,
   `wRoster` in `js/net/world.js`). Humans have priority over bot seats. Bot hero classes vary before repeating.
   Removal, expansion, recovery and taking a bot seat can change the roster during play.
@@ -311,10 +311,11 @@ the hero can recover 13.8 health. Against a target with only 20 health left, the
 - **Block** values after the 15% item bonus are 4.6 for Iron Buckler, 6.9 for Ring of Protection, 9.7 for Vanguard,
   11.5 for Mirror Shield, and 13.8 for Shiva's Guard (ranged heroes receive 70% of flat damage block). These apply to weapon hits only. Monkey King Bar (`mkb`) grants flat attack and **True Strike** (normal attacks cannot be dodged or missed). **Sparkstone** (`sparkstone`) gives every 3rd basic attack **True Strike** and zaps the target for 35 bonus magic damage. Combined item + skill dodge is capped at 40% (excluding Blade Fury) and combined damage reduction is capped at 75% (excluding Anti-Magic Shell immunity).
 - **Orbs** work together when a hit leaves the target alive. Further hits refresh Orb of Poison's 3-second duration.
-  Its base rate of 8 damage per second gives 0.8 per tick. The minimum raises that to at least 1 damage every 0.1s before shields.
+  Its base rate of 8 damage per second gives 0.8 per tick (at least 1 damage every 0.1s before shields) and it also cuts target healing by **40%** for 3s.
+  **Necrotic Blade** (Tier 4, 1440g, `+10` attack and `+15%` passive attack speed) cuts target healing by **80%** for 3s on hit. Healing reductions do not stack (highest applies).
   Orb of Corruption makes the target take 20% more damage for 3s starting after the triggering hit.
   On a normal hit, Orb of Fire starts each splash at 40% of the main hit's damage. Foes within 1.5 tiles
-  each take a separate hit with its own multipliers and defences.
+  each take a separate hit with its own multipliers and defences. Every item description states whether its effects are stackable or non-stackable with similar items.
 - **Aura items** affect the holder, their troops and nearby allies, excluding castles. Within 3 tiles, Banner of Might adds
   20% damage, Iron Standard cuts incoming damage by 18%, Aegis Cuirass adds 15% attack speed, and Mender's Charm restores 9 health per second. Pipe of Insight
   cuts hero ability damage by 30% within 4 tiles. Different auras combine. Copies of an aura never stack (`auraV2`).

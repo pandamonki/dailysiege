@@ -459,6 +459,22 @@ function queueRoadBanners(items, [r, q], silk) {
   const y = N / 2 + uy * gateBannerRadius + ux * offset + .25;
   items.push([y, c => drawAllianceSilk(c, x * ts, y * ts, silk, true)]);
 }
+function queueTwoSidesLaneBanners(items, westSilk, eastSilk, size, tg) {
+  const lanes = tg && tg.lanes;
+  if (!lanes) return;
+  const ys = [lanes.topY, lanes.midY, lanes.botY];
+  const wx = size / 3, ex = size * 2 / 3, dy = 1.05;
+  for (const ly of ys) {
+    if (westSilk) {
+      items.push([ly - dy, c => drawAllianceSilk(c, wx * ts, (ly - dy) * ts, westSilk, true)]);
+      items.push([ly + dy, c => drawAllianceSilk(c, wx * ts, (ly + dy) * ts, westSilk, true)]);
+    }
+    if (eastSilk) {
+      items.push([ly - dy, c => drawAllianceSilk(c, ex * ts, (ly - dy) * ts, eastSilk, true)]);
+      items.push([ly + dy, c => drawAllianceSilk(c, ex * ts, (ly + dy) * ts, eastSilk, true)]);
+    }
+  }
+}
 function drawFlag(c, x, y, w, h, color, t, em, ban) {
   c.strokeStyle = "#3a2614"; c.lineWidth = ts * .045;
   c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - h); c.stroke();
@@ -778,8 +794,31 @@ function drawZoneRoutes(t) {
   const zc = z => { const tl = [...zoneSet].map(k => k.split(",").map(Number)).filter(([r, q]) => myZone(r, q) === z); if (!tl.length) return null; return [tl.reduce((s, a) => s + a[1], 0) / tl.length + .5, tl.reduce((s, a) => s + a[0], 0) / tl.length + .5]; };
   const used = z => j[z] > 0 || j.hero === z || (S.garrison || []).some((w, i) => waveOpen(i));
   if (used("front")) { const from = zc("front"), me = gate(CASTLE), hs = S.lists.hostile || [], bs = myBeside();
+    const isTwoSides = mapId === "twosides" && TG.lanes;
+    const myLane = isTwoSides ? (st.lane && ["top", "mid", "bot"].includes(st.lane) ? st.lane : (CASTLE[0] + .5 < TG.lanes.divTopY ? "top" : CASTLE[0] + .5 > TG.lanes.divBotY ? "bot" : "mid")) : null;
+    const laneY = isTwoSides ? (myLane === "top" ? TG.lanes.topY : myLane === "bot" ? TG.lanes.botY : TG.lanes.midY) : mid;
+    const myOnWest = CASTLE[1] + .5 < mid;
+    const myLaneX = myOnWest ? 4.5 : N - 4.5, oppLaneX = myOnWest ? N - 4.5 : 4.5;
     const legTo = (prevId, prevPt, nextId, first) => {
       const alpha = first ? 1 : .45, lw = first ? 1 : .7;
+      if (isTwoSides) {
+        if (nextId === "@hill") {
+          const pts = first ? [from, [myLaneX, laneY], [mid, laneY], [mid, mid]] : [prevPt, [mid, mid]];
+          routeLine(pts, ZONE_COL.front, t, true, alpha, lw);
+          return [mid, mid];
+        }
+        const r = RIVALS.find(x => x.id === nextId); if (!r) return null;
+        const c = cpt(r.pos), tgtOnWest = c[0] < mid;
+        if (first) {
+          const pts = tgtOnWest === myOnWest
+            ? [from, [myLaneX, laneY], c]
+            : [from, [myLaneX, laneY], [oppLaneX, laneY], c];
+          routeLine(pts, ZONE_COL.front, t, false, alpha, lw);
+        } else {
+          routeLine([prevPt, c], ZONE_COL.front, t, false, alpha, lw);
+        }
+        return c;
+      }
       if (nextId === "@hill") {
         routeLine(first ? [from, me, [mid, mid]] : [prevPt, gate(RIVALS.find(x => x.id === prevId)?.pos || CASTLE), [mid, mid]], ZONE_COL.front, t, true, alpha, lw);
         return [mid, mid];

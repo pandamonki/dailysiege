@@ -3,6 +3,12 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
+  { id: "1.56", size: "large", title: "Parallel Battlefronts, Hall of Fame Stats & Anti-Heal Gear", sub: "Run multiple wars at once in one group, track lifetime stats, and counter healing with Necrotic Blade and Orb of Poison.", items: [
+    ["Parallel Battlefronts & Group Names", "Hosts can name war groups and spin up multiple parallel battlefronts (such as a Free-for-All and a Two Sides war at once) that share members and feed into the same Hall of Fame."],
+    ["Hall of Fame Lifetime Stats", "Hall of Fame now lists every player (even at 0 points) and tracks lifetime totals and per-match averages for hero K/D, castles razed, total damage, and points."],
+    ["Anti-Heal Items & Hero Balance", "Stormcaller's Edge is now Necrotic Blade (+10 attack, +15% attack speed, 80% healing reduction), Orb of Poison cuts healing by 40%, every item states whether it stacks, and AoE hero buffs/totems now apply to your own army only."],
+    ["Team Scoreboards & Two Sides Map", "Team matches highlight team victory with team-coloured outlines and compact player lists; Two Sides attack arrows follow your chosen lane and territory banners mark each lane entrance."],
+  ] },
   { id: "1.55", size: "large", title: "Map Selection & New War Modes", sub: "Six battlefield maps, Ranked Climb with escalating upward-kill points, Teams, Two Sides, and Rich vs Poor.", items: [
     ["Six Battlefield Maps", "Choose from Classic Ring, Timberwall, Three Trails (dense honeycomb forest with 3-way glade forks), Linear Ladder, Two Sides (H-road flank war), and Figure-8 (mountain plateau and valley with two claimable Hills)."],
     ["Ranked Climb Mode", "Castles move after each battle based on standings rank while keeping your formation and defences. Razing higher-ranked castles earns escalating Climb points (+2, +4, +6) exclusively in Ranked Climb."],

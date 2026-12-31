@@ -97,7 +97,7 @@ function renderCamp() {
     n = show ? bidsN + betsN : 0;
     fresh = show && mercOpen() && S.mercSeen !== mercSeenKey();
   } catch (e) {}
-  b.hidden = !show; b.classList.toggle("pulse", fresh);
+  b.hidden = !show; b.classList.remove("pulse");
   const sb = document.getElementById("shopbtn"); if (sb) sb.hidden = !(S && mode === "plan" && !(isLive() && LIVE.readOnly));
   const gb = document.getElementById("giftbtn"); if (gb) gb.hidden = !(S && S.spin && !spinStale() && mode === "plan" && !(isLive() && LIVE.readOnly));
   const rb = document.getElementById("resetplanbtn"); if (rb) { const showReset = !!S && mode === "plan" && !S.lobbyPrep && !S.locked && !sel && !WALL_BUILD && !(isLive() && LIVE.readOnly); rb.hidden = !showReset; if (showReset) rb.disabled = !hasPlanChanges(); }
@@ -138,7 +138,8 @@ function noticeboardHTML(tw) {
     if (hm) {
       const bid = typeof myBids === "function" ? myBids()[0] : null;
       const bidNote = bid ? `<p class="muted">Your max bid: <b>${esc(MERCS[bid[0]].name)}</b> (${bid[1].gold}g)</p>` : "";
-      mercSec = `<div class="nbsec"><small>New mercenary arrived</small><p><b>${esc(hm.name)}</b> (from ${hm.min}g) — ${esc(hm.note)}</p>${bidNote}<button class="btn small" data-act="openmercs">Bid on Mercenaries</button></div>`;
+      const spr = typeof mercSprites === "function" ? mercSprites(hm) : (hm.units && hm.units[0] && typeof spriteURL === "function" ? `<span class="munit"><img alt="" src="${spriteURL(hm.units[0])}"></span>` : "");
+      mercSec = `<div class="nbsec"><small>New mercenary arrived</small><div class="nb-merc">${spr ? `<span class="nb-merc-spr">${spr}</span>` : ""}<p><b>${esc(hm.name)}</b> (from ${hm.min}g) — ${esc(hm.note)}</p></div>${bidNote}<button class="btn small" data-act="openmercs">Bid on Mercenaries</button></div>`;
     }
   }
   let teamBtySec = "";
