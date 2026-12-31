@@ -12,7 +12,11 @@ function shareStory(id) {
     if (live) return (LIVE.names[pid] && LIVE.names[pid].name) || "A lord";
     return (d.names && d.names[pid]) || (RIVALS.find(r => r.id === pid) || {}).name || "A lord";
   };
-  const colour = pid => live ? teamColour(pid) : pid === "you" ? MY_COLOR : ((RIVALS.find(x => x.id === pid) || {}).color || "#b8322a");
+  const colour = pid => {
+    const pl = planOf(pid);
+    if (pl && pl.color) return pl.color;
+    return live ? teamColour(pid) : pid === "you" ? MY_COLOR : ((RIVALS.find(x => x.id === pid) || {}).color || "#b8322a");
+  };
   const planOf = pid => (d.plans && d.plans.find(p => p.pid === pid)) || null;
   const cls = pid => { const pl = planOf(pid), r = d.results.find(x => x.pid === pid); return (pl && pl.cls) || (r && r.cls) || null; };
   const ban = pid => { const pl = planOf(pid); return (pl && pl.banner) || (typeof lordBanner === "function" ? lordBanner(pid) : null); };
@@ -389,7 +393,7 @@ async function warShareCanvas(W, mePid) {
     u.rr(tx, y + 28, 224, 34, 999); c.fillStyle = "rgba(214,164,60,.26)"; c.fill();
     u.text("WAR CHAMPION", tx + 112, y + 51, "700 @ " + u.BODY, 20, u.GOLD_DARK, "center", 210);
     u.text(nm(champ), tx, y + 124, "@ " + u.DISP, 64, u.INK, "left", tw);
-    u.drawCrest(tx + 14, y + 168, champ.color, 13);
+    u.drawLordBanner(tx + 14, y + 168, champ.banner || (typeof defaultBanner === "function" ? defaultBanner() : null), champ.color, 24, 30);
     u.text(`${champ.pts} pts${champ.cls && CLASSES[champ.cls] ? " · " + CLASSES[champ.cls].name : ""}`, tx + 38, y + 176, "@ " + u.BODY, 28, u.SOFT, "left", tw - 38);
     y += 248;
   }
@@ -401,7 +405,8 @@ async function warShareCanvas(W, mePid) {
   const rows = W.rank.slice(0, 7), meRow = W.rank.find(p => p.pid === mePid); if (meRow && !rows.includes(meRow)) rows.push(meRow);
   const rowH = Math.min(84, Math.floor((H - 84 - y) / Math.max(1, rows.length)));
   const kingPid = typeof campaignKing === "function" && isLive() ? campaignKing() : (champ && champ.pid);
-  const bronPid = W.rank.length >= 2 && W.rank.some(p => p.pts > 0) ? W.rank[W.rank.length - 1].pid : null;
+  const hallEntry = !W.practice && typeof LIVE === "object" && LIVE && LIVE.config && Array.isArray(LIVE.config.hall) ? LIVE.config.hall.find(h => h.war === W.war) : null;
+  const bronPid = hallEntry && hallEntry.bronson ? hallEntry.bronson.pid : (W.rank.length >= 2 && W.rank.some(p => p.pts > 0) ? W.rank[W.rank.length - 1].pid : null);
   rows.forEach(p => {
     const rk = W.rank.indexOf(p) + 1, isMe = p.pid === mePid, ch = rowH - 8;
     u.rr(76, y, W0 - 152, ch, 12);

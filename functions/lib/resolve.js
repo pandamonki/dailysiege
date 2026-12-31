@@ -287,6 +287,32 @@ function warBronson(stats, names, war) {
   return { ranked, bronson: bronPid ? { pid: bronPid, name: names[bronPid] || "A lord", pts: stats[bronPid].pts } : null };
 }
 
+function buildWarHallSummary(warBattles, names, war) {
+  const s = g().get("buildWarHallSummary")(warBattles, names, war);
+  return s ? plain(s) : null;
+}
+
+function hallVisualFromSummary(summary, pid) {
+  const r = summary && Array.isArray(summary.rank) ? summary.rank.find(x => x && x.pid === pid) : null;
+  if (!r) return {};
+  return {
+    ...(r.color ? { color: r.color } : {}),
+    ...(r.banner ? { banner: r.banner } : {}),
+    ...(r.cls ? { cls: r.cls } : {}),
+  };
+}
+
+function pubFullNames(pubs) {
+  const label = g().get("lordLabel");
+  const short = {}, full = {};
+  pubs.forEach(d => {
+    const p = d.data();
+    short[d.id] = p.nick || p.real || "A lord";
+    full[d.id] = (label && label(p)) || short[d.id];
+  });
+  return { short, full };
+}
+
 /**
  * The war is over (its 7th battle has been fought): record the winner in the game's hall of fame and open registration for the next war,
  * the same way the host's "Start a new war" does. Everyone stays registered (with their hero and banner); the host decides whether
@@ -296,11 +322,22 @@ async function endWar(db, gameRef, now) {
   const snap = await gameRef.get(); if (!snap.exists) return; const cfg = snap.data(), war = cfg.war || 1;
   if ((cfg.hall || []).some(h => h.war === war)) return; // already ended
   const [battles, pubs] = await Promise.all([gameRef.collection("battles").get(), gameRef.collection("players").get()]);
-  const stats = {}; battles.forEach(d => { const b = d.data(); if ((b.war || 1) !== war) return; (b.results || []).forEach(r => { const s = stats[r.pid] || (stats[r.pid] = { pts: 0, wins: 0, castles: 0, kills: 0, dmg: 0 }); s.pts += r.points || 0; if (r.place === 1) s.wins += 1; s.castles += r.castles || 0; s.kills += r.kills || 0; s.dmg += r.dmg || 0; }); });
-  const names = {}; pubs.forEach(d => { const p = d.data(); names[d.id] = p.nick || p.real || "A lord"; });
-  const { ranked, bronson } = warBronson(stats, names, war);
-  const top = ranked.slice(0, 3).map(pid => ({ pid, name: names[pid] || "A lord", pts: stats[pid].pts }));
-  const entry = top.length ? { war, at: now, top, ...(bronson ? { bronson } : {}) } : null;
+  const warBattles = {}, stats = {};
+  battles.forEach(d => {
+    const b = d.data();
+    if ((b.war || 1) !== war) return;
+    warBattles[dayOf(d.id)] = b;
+    (b.results || []).forEach(r => {
+      const s = stats[r.pid] || (stats[r.pid] = { pts: 0, wins: 0, castles: 0, kills: 0, dmg: 0 });
+      s.pts += r.points || 0; if (r.place === 1) s.wins += 1; s.castles += r.castles || 0; s.kills += r.kills || 0; s.dmg += r.dmg || 0;
+    });
+  });
+  const { short: names, full: fullNames } = pubFullNames(pubs);
+  const { ranked, bronson: rawBronson } = warBronson(stats, names, war);
+  const summary = buildWarHallSummary(warBattles, fullNames, war);
+  const top = ranked.slice(0, 3).map(pid => ({ pid, name: names[pid] || "A lord", pts: stats[pid].pts, ...hallVisualFromSummary(summary, pid) }));
+  const bronson = rawBronson ? { ...rawBronson, ...hallVisualFromSummary(summary, rawBronson.pid) } : null;
+  const entry = top.length ? { war, at: now, top, ...(bronson ? { bronson } : {}), ...(summary ? { summary } : {}) } : null;
   const hall = (cfg.hall || []).concat(entry ? [entry] : []).slice(-50);
   const close = +cfg.nextClose > 0 ? +cfg.nextClose : 0, b = db.batch();
   b.update(gameRef, { war: war + 1, lobby: true, lobbyEnds: close ? now + close * 36e5 : FieldValue.delete(), createdAt: now, hall });
@@ -338,6 +375,51 @@ async function backfillBronsonHall(db, { now = Date.now() } = {}) {
       if (!bronson) return h;
       changed = true; updatedWars++;
       return { ...h, bronson };
+    });
+    if (changed) { await gd.ref.update({ hall: nextHall }); updatedGames++; }
+  }
+  await markerRef.set({ done: true, at: now, updatedGames, updatedWars });
+  return { updatedGames, updatedWars };
+}
+
+// One-off idempotent backfill: freezes full-war stats, banners, colours & awards onto past `hall` entries from saved
+// battle results so scores, colours and prizes never drift as older battles age past the client's 10-day recording window.
+async function backfillWarSummaryHall(db, { now = Date.now() } = {}) {
+  const markerRef = db.collection("config").doc("warSummaryBackfill");
+  const marker = await markerRef.get();
+  if (marker.exists && marker.data()?.done) return { skipped: true };
+  const games = await db.collection("games").get();
+  let updatedGames = 0, updatedWars = 0;
+  for (const gd of games.docs) {
+    const cfg = gd.data() || {}, hall = Array.isArray(cfg.hall) ? cfg.hall : [];
+    const needsEntry = h => h && h.war && (
+      !h.summary
+      || !Array.isArray(h.summary.prizes)
+      || (Array.isArray(h.top) && h.top.some(t => t && !t.color))
+      || (h.bronson && !h.bronson.color)
+    );
+    if (!hall.some(needsEntry)) continue;
+    const [battles, pubs] = await Promise.all([gd.ref.collection("battles").get(), gd.ref.collection("players").get()]);
+    const { full: fullNames } = pubFullNames(pubs);
+    const byWar = {};
+    battles.forEach(d => {
+      const b = d.data(), w = b.war || 1;
+      const map = byWar[w] || (byWar[w] = {});
+      map[dayOf(d.id)] = b;
+    });
+    let changed = false;
+    const nextHall = hall.map(h => {
+      if (!needsEntry(h)) return h;
+      const summary = h.summary && Array.isArray(h.summary.prizes) ? h.summary : buildWarHallSummary(byWar[h.war], fullNames, h.war);
+      if (!summary) return h;
+      const top = Array.isArray(h.top)
+        ? h.top.map(t => (t && t.pid ? { ...hallVisualFromSummary(summary, t.pid), ...t } : t))
+        : h.top;
+      const bronson = h.bronson && h.bronson.pid
+        ? { ...hallVisualFromSummary(summary, h.bronson.pid), ...h.bronson }
+        : h.bronson;
+      changed = true; updatedWars++;
+      return { ...h, top, ...(bronson ? { bronson } : {}), summary };
     });
     if (changed) { await gd.ref.update({ hall: nextHall }); updatedGames++; }
   }
@@ -449,4 +531,4 @@ async function diagnose(db, gameId, { now = Date.now() } = {}) {
 }
 
 const testMode = () => !!g().get("TEST_MODE");
-module.exports = { endWar, backfillBronsonHall, testMode, fightMissing, explainNotDue, diagnose, lockRoster, lockClosedLobbies, resolveDue, resolveAllDue, checkEarlyAutoStart, autoStartNextAt, canAutoStart, reassignSeat, loadWorld, remindAll };
+module.exports = { endWar, buildWarHallSummary, backfillBronsonHall, backfillWarSummaryHall, testMode, fightMissing, explainNotDue, diagnose, lockRoster, lockClosedLobbies, resolveDue, resolveAllDue, checkEarlyAutoStart, autoStartNextAt, canAutoStart, reassignSeat, loadWorld, remindAll };

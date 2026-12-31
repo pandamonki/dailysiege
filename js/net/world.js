@@ -72,6 +72,130 @@ function rankMap(pts, pids, stats, seedKey) {
   });
   return Object.fromEntries(o.map((p, i) => [p, i + 1]));
 }
+// Frozen war awards computed from full-war standings so past war prizes never drift if battle recordings
+// expire or future prize rules change.
+function buildWarPrizes(rank) {
+  if (!Array.isArray(rank) || !rank.length) return [];
+  const hasAfter3 = rank.some(p => (p.daily || []).length > 3);
+  const through3 = {};
+  rank.forEach(p => { through3[p.pid] = (p.daily || []).slice(0, 3).reduce((a, b) => a + b, 0); });
+  const r3 = Object.keys(through3).sort((a, b) => through3[b] - through3[a]);
+  const moved = {};
+  rank.forEach((p, i) => { moved[p.pid] = hasAfter3 ? r3.indexOf(p.pid) - i : 0; });
+  const top = (f, min = 1) => {
+    const p = rank.slice().sort((a, b) => f(b) - f(a) || rank.indexOf(a) - rank.indexOf(b))[0];
+    return p && f(p) >= min ? p : null;
+  };
+  const specs = [
+    ["kingslayer", "👑", "Kingslayer", p => p.castles || 0, 1, n => `${n} castle${n === 1 ? "" : "s"} taken`],
+    ["herohunter", "🎯", "Hero hunter", p => p.kills || 0, 1, n => `${n} hero kill${n === 1 ? "" : "s"}`],
+    ["butcher", "⚔", "Butcher", p => p.ukills || 0, 1, n => `${n} unit kill${n === 1 ? "" : "s"}`],
+    ["oathbreaker", "🗡", "Oathbreaker", p => p.treachery || 0, 1, n => `${n} betrayal${n === 1 ? "" : "s"}`],
+    ["daywinner", "🏆", "Day winner", p => p.wins || 0, 1, n => `${n} day${n === 1 ? "" : "s"} won`],
+    ["bestday", "⭐", "Best day", p => p.best || 0, 1, n => `${n} points in one battle`],
+    ["survivor", "🛡", "Survivor", p => p.survived || 0, 1, n => `hero alive at the end ${n} time${n === 1 ? "" : "s"}`],
+    ["treasurer", "💰", "Treasurer", p => p.gold || 0, 50, n => `${n} gold from battles, contracts and bets`],
+    ["improved", "📈", "Most improved", p => moved[p.pid] || 0, 1, n => `up ${n} place${n === 1 ? "" : "s"} since day 3`],
+  ];
+  const out = [];
+  for (const [id, glyph, title, valFn, min, fmt] of specs) {
+    const p = top(valFn, min);
+    if (!p) continue;
+    const value = valFn(p);
+    out.push({ id, glyph, title, pid: p.pid, name: p.name || "A lord", value, text: fmt(value) });
+  }
+  return out;
+}
+function freezeHallBanner(banner, color) {
+  const b = banner && typeof banner === "object" ? banner : null;
+  if (!b && !color) return null;
+  const out = {
+    pat: (b && b.pat) || "solid",
+    em: (b && b.em) || "none",
+    c1: color || (b && b.c1) || null,
+    c2: (b && b.c2) || "#ecdcb4",
+  };
+  if (b && b.tv) out.tv = b.tv;
+  return out;
+}
+// Frozen full-war standings, banners & awards saved into game.hall when a war completes so scores,
+// colours, banners, names and war prizes are locked forever once the war ends.
+function buildWarHallSummary(warBattles, names, war) {
+  const days = Object.keys(warBattles || {}).sort();
+  if (!days.length) return null;
+  const per = {}, stats = {};
+  days.forEach((d, di) => {
+    const b = warBattles[d] || {};
+    (b.results || []).forEach(r => {
+      const p = per[r.pid] || (per[r.pid] = {
+        pid: r.pid,
+        name: (names && names[r.pid]) || r.name || "A lord",
+        color: r.color || null,
+        cls: r.cls || null,
+        daily: days.map(() => 0),
+        pts: 0,
+        kills: 0,
+        ukills: 0,
+        castles: 0,
+        gold: 0,
+        wins: 0,
+        best: 0,
+        treachery: 0,
+        survived: 0,
+        dmgH: 0,
+        dmgU: 0,
+        dmgC: 0,
+        hasDmg: false,
+      });
+      const pts = r.points || 0;
+      p.daily[di] = pts;
+      p.pts += pts;
+      p.kills += r.kills || 0;
+      p.ukills += r.ukills || 0;
+      p.castles += r.castles || 0;
+      p.gold += b.gold?.[r.pid] ?? r.gold ?? 0;
+      if (r.dmg != null) {
+        p.hasDmg = true;
+        const h = r.dmgH || 0, c = r.dmgC || 0;
+        p.dmgH += h;
+        p.dmgC += c;
+        p.dmgU += Math.max(0, r.dmg - h - c);
+      }
+      if (r.place === 1) p.wins += 1;
+      if (pts > p.best) p.best = pts;
+      p.treachery += r.treachery || 0;
+      if (r.survivor) p.survived += 1;
+      if (r.color) p.color = r.color;
+      if (r.cls) p.cls = r.cls;
+      const s = stats[r.pid] || (stats[r.pid] = { pts: 0, wins: 0, castles: 0, kills: 0, dmg: 0 });
+      s.pts += pts;
+      if (r.place === 1) s.wins += 1;
+      s.castles += r.castles || 0;
+      s.kills += r.kills || 0;
+      s.dmg += r.dmg || 0;
+    });
+  });
+  days.forEach(d => {
+    const plans = warBattles[d]?.inputs?.plans || [];
+    plans.forEach(q => {
+      const p = per[q.pid];
+      if (!p) return;
+      if (q.color) p.color = q.color;
+      if (q.cls) p.cls = q.cls;
+      // Prefer the battle-time frozen lord label over current live nicknames so later renames never alter past wars.
+      if (q.name && q.name !== "A lord") p.name = q.name;
+      const ban = freezeHallBanner(q.banner, q.color || p.color);
+      if (ban) p.banner = ban;
+    });
+  });
+  Object.values(per).forEach(p => {
+    if (!p.banner && p.color) p.banner = freezeHallBanner(null, p.color);
+  });
+  const rank = Object.values(per).sort((a, b) => compareStandings(a.pid, b.pid, stats, "war" + (war || 1)));
+  if (!rank.length) return null;
+  const lastDay = warBattles[days[days.length - 1]]?.day || days.length;
+  return { day: lastDay, days, rank, prizes: buildWarPrizes(rank) };
+}
 // a champion's level and spare experience on a given day, rebuilt from the week's battles (every device and the server get the same answer)
 function wHeroState(W, uid, week, dayKey) {
   const p = W.players && W.players[uid];
