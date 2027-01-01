@@ -22,6 +22,7 @@ const { getMessaging } = require("firebase-admin/messaging");
 const { resolveDue, resolveAllDue, checkEarlyAutoStart, explainNotDue, fightMissing, reassignSeat, remindAll, testMode, diagnose, lockRoster, lockClosedLobbies, backfillBronsonHall, backfillWarSummaryHall } = require("./lib/resolve");
 const { setBots, expandWar, claimBotSeat } = require("./lib/bots");
 const { endWarNow, deleteGame, leaveGame, cleanBrokenWars } = require("./lib/wars");
+const { remindLobbyUnready } = require("./lib/notify");
 const { diplomacyAction } = require("./lib/diplomacy");
 const { allianceBoardAction } = require("./lib/allianceBoard");
 const { placeBounty } = require("./lib/bounties");
@@ -318,4 +319,11 @@ exports.placeBounty = onCall(async request => {
   const d = request.data || {}, gameId = String(d.gameId || "");
   if (!/^[A-Za-z0-9_-]{6,64}$/.test(gameId)) throw new HttpsError("invalid-argument", "Which game?");
   return placeBounty(getFirestore(), gameId, request.auth.uid, d).catch(warErr("placeBounty", gameId));
+});
+
+exports.remindLobbyUnready = onCall(async request => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
+  const d = request.data || {}, gameId = String(d.gameId || "");
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(gameId)) throw new HttpsError("invalid-argument", "Which game?");
+  return remindLobbyUnready(getFirestore(), gameId, request.auth.uid, send).catch(warErr("remindLobbyUnready", gameId));
 });

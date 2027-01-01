@@ -89,6 +89,10 @@ const A = {
     if (window.DS && DS.setLobbyReady) await DS.setLobbyReady(0, nextSit);
     else queueSave(true);
   },
+  lobbyremind: async () => {
+    if (!inLobby() || !LIVE.players[LIVE.uid] || DS_BUSY()) return;
+    if (window.DS && DS.remindLobbyUnready) await DS.remindLobbyUnready();
+  },
   expandwar: () => warReview("expand"),
   claimbot: async () => {
     if (!window.DS || !DS.claimBotSeat) return;

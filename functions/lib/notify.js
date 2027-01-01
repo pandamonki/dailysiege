@@ -3,7 +3,6 @@
 //
 //   - the battle has been fought: every lord in it, with a line for anyone who received an alliance invitation
 //   - orders lock in an hour: only lords who have not sealed today's orders
-const { FieldValue } = require("firebase-admin/firestore");
 
 const label = p => { const n = String((p && p.nick) || "").trim(), r = String((p && p.real) || "").trim(); return n || r || "A lord"; };
 const list = a => (a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
@@ -37,7 +36,7 @@ async function deliver(db, gameRef, messages, send) {
   const tokens = await tokensFor(db, gameRef, Object.keys(messages)); let sent = 0;
   await Promise.all(Object.entries(messages).flatMap(([seat, msg]) => (tokens[seat] || []).map(async ({ uid, token }) => {
     try { await send(token, Object.assign({}, msg, { link: "/?war=" + gameRef.id, war: gameRef.id })); sent++; } // the link opens this war, for lords in several
-    catch (e) { const code = String((e && e.code) || ""); if (/registration-token-not-registered|invalid-registration-token|invalid-argument/.test(code)) await db.collection("users").doc(uid).update({ fcmTokens: FieldValue.arrayRemove(token) }).catch(() => {}); }
+    catch (e) { const code = String((e && e.code) || ""); if (/registration-token-not-registered|invalid-registration-token|invalid-argument/.test(code)) { const { FieldValue } = require("firebase-admin/firestore"); await db.collection("users").doc(uid).update({ fcmTokens: FieldValue.arrayRemove(token) }).catch(() => {}); } }
   })));
   return sent;
 }
@@ -147,4 +146,54 @@ async function notifyProposalDeclined(db, gameRef, proposal, actorSeat, pubs, se
   return deliver(db, gameRef, msgs, send);
 }
 
-module.exports = { battleMessages, notifyBattle, remindUnsealed, tokensFor, notifyProposal, notifyPactFormed, notifyProposalDeclined, notifyPactLeft, notifyBacking };
+const LOBBY_REMIND_COOLDOWN_MS = 30 * 60000;
+
+async function remindLobbyUnready(db, gameId, actorUid, send, { now = Date.now(), cooldownMs = LOBBY_REMIND_COOLDOWN_MS } = {}) {
+  const failed = msg => Object.assign(new Error(msg), { plain: true });
+  const gameRef = db.collection("games").doc(gameId);
+  const [memberSnap, playersSnap] = await Promise.all([
+    gameRef.collection("members").doc(actorUid).get(),
+    gameRef.collection("players").get(),
+  ]);
+  if (!memberSnap.exists) throw failed("You're not a member of this war.");
+  const actorSeat = memberSnap.get("seat") || actorUid;
+  const pubs = Object.fromEntries(playersSnap.docs.map(d => [d.id, d.data()]));
+  const actorPlayer = pubs[actorSeat];
+
+  const { cfg, war, targets } = await db.runTransaction(async tx => {
+    const gameSnap = await tx.get(gameRef);
+    if (!gameSnap.exists) throw failed("This game was not found.");
+    const c = gameSnap.data();
+    const isHost = c.host === actorUid;
+    if (!isHost && (!actorPlayer || actorPlayer.left || actorPlayer.pending)) {
+      throw failed("Finish registering before sending reminders.");
+    }
+    const lobby = !!c.lobby && !c.startDate && (!c.lobbyEnds || c.lobbyEnds > now);
+    if (!lobby) throw failed("Registration is already closed.");
+    const last = Number(c.lobbyRemindedAt) || 0;
+    if (last && now - last < cooldownMs) {
+      const mins = Math.max(1, Math.ceil((cooldownMs - (now - last)) / 60000));
+      throw failed(`A reminder was already sent. Try again in ${mins} min.`);
+    }
+    const w = Number(c.war) || 1;
+    const t = Object.entries(pubs)
+      .filter(([uid, p]) => uid !== actorSeat && !p.bot && !p.left && Number(p.sitOutWar) !== w && Number(p.readyWar) !== w)
+      .map(([uid]) => uid);
+    if (!t.length) throw failed("Everyone else is already ready.");
+    tx.update(gameRef, { lobbyRemindedAt: now });
+    return { cfg: c, war: w, targets: t };
+  });
+
+  const senderName = label(actorPlayer);
+  const warLabel = cfg.name ? `${cfg.name} (War ${war})` : `War ${war}`;
+  const msg = {
+    title: `Daily Siege: ${warLabel} ready check`,
+    body: `${senderName} is waiting in the Muster Hall. Choose your hero and tap Ready, or opt out if you're sitting this war out.`,
+    tag: "lobby-remind",
+    link: "/",
+  };
+  const sent = await deliver(db, gameRef, Object.fromEntries(targets.map(u => [u, msg])), send);
+  return { notified: targets.length, sent, names: targets.map(u => label(pubs[u])), lobbyRemindedAt: now };
+}
+
+module.exports = { battleMessages, notifyBattle, remindUnsealed, remindLobbyUnready, tokensFor, notifyProposal, notifyPactFormed, notifyProposalDeclined, notifyPactLeft, notifyBacking };
