@@ -73,9 +73,10 @@ async function setBots(db, gameId, want, { now = Date.now(), removeId = null } =
     if (!d.exists || !isBot(d.data())) throw new Error("That seat is not a bot.");
     await ref.delete(); return { removed: removeId };
   }
+  const war = Number(cfg.war) || 1;
   const MAX_LORDS = g().get("MAX_LORDS");
   const seats = Math.min(MAX_LORDS, cfg.maxPlayers || 8), pubs = await gameRef.collection("players").get();
-  const live = pubs.docs.filter(d => !d.get("left")), humans = live.filter(d => !isBot(d.data()) && !d.get("pending")).length;
+  const live = pubs.docs.filter(d => !d.get("left")), humans = live.filter(d => !isBot(d.data()) && !d.get("pending") && Number(d.get("sitOutWar")) !== war).length;
   const bots = live.filter(d => isBot(d.data())).sort((a, b) => (b.get("joinedAt") || 0) - (a.get("joinedAt") || 0) || (a.id < b.id ? -1 : 1)); // newest first
   const target = Math.max(0, Math.min(Math.floor(Number(want)) || 0, seats - humans));
   const batch = db.batch();
