@@ -83,7 +83,11 @@ function settleContracts(res, picks, offers, twist, dayNo) {
   Object.entries(picks || {}).forEach(([pid, key]) => {
     const k = contractParse(key); if (!k || !res.results.some(r => r.pid === pid)) return;
     if (offers && !(offers[pid] || []).includes(key)) return;
+<<<<<<< HEAD
     const ok = !!k.c.check(contractOutcome(res, pid), k.tgt, dayNo), pay = CONTRACT_PAY[k.c.tier];
+=======
+    const ok = !!k.c.check(contractOutcome(res, pid), k.tgt), pay = CONTRACT_PAY[k.c.tier];
+>>>>>>> origin/main
     out[pid] = { key, ok, pts: ok ? pay.pts + (twist === "glory" ? TWIST_GLORY : 0) : 0, gold: ok ? Math.round(pay.gold * (twist === "goldrush" ? TWIST_GOLDRUSH : 1)) : 0 };
   });
   return out;
