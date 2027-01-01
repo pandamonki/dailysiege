@@ -664,11 +664,6 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v2.0.1 · Armoury Traps Upgrade", date: "2027-01-01", size: "small",
-    items: [
-      "Replaced the Castle Walls / Bastion upgrade in Base → Armoury with a 3-tier Traps upgrade (Barbed Mechanisms 160g, Tempered Triggers 260g, Masterwork Traps 360g) unlocked at Castle, Fortress, and Citadel.",
-      "Each Traps tier scales ground trap damage (+30% / +60% / +90%), extends Snare root duration (+0.5s per tier), and extends Sand Pit hold duration (+2s per tier).",
-    ] },
   { v: "v2.0 · Major Balance & War Rework", date: "2027-01-01", size: "large",
     sections: [["Scoring Overhaul", [
       "Why we changed it: Previously, passive play and hiding until late-week 1.5×/2× multipliers could outscore aggressive lords. The new system removes late-week multipliers and rewards fighting, taking castles, contesting the hill, and toppling the leader every single day.",
@@ -701,6 +696,7 @@ const PATCHES = [
     ]], ["Units, Dragons & Smart Pathing", [
       "New Tier 3 unit — Dragon (1,200g at Citadel): flying heavy-armour unit (2 slots, 1,650 HP) with splashing magic flame breath to counter Knights that flies over walls, trees, and ground traps (cannot be Captain). Bowmen, Snipers, and Archer/Sniper Towers deal +25% anti-air damage.",
       "Full-map smart pathing: troops now route around trees, towers, and open wall gaps or smash through sealed keeps. Snare traps now trigger only on enemy heroes within 1.5 tiles (3s root), and empty fights auto-tiebreak immediately.",
+      "Armoury Traps upgrade: replaced the Castle Walls / Bastion upgrade in Base → Armoury with a 3-tier Traps upgrade (160g / 260g / 360g at Castle, Fortress, and Citadel) scaling trap damage (+30% / +60% / +90%), Snare root (+0.5s/tier), and Sand Pit hold (+2s/tier).",
       "Siege engines no longer receive Armoury upgrades, aura items, hero buffs, or Cleric heals; Cleric multi-heals trimmed (40% on secondary allies, 50% on Clerics); secondary splash no longer triggers lifesteal; tuned Bowmen, Battle Mages, Snipers, Raiders, Rams, Catapults, and Lv3 towers; bots now build class-matched gear and promote Captains.",
     ]], ["Muster Hall, Hall of Fame & Quality of Life", [
       "Redesigned the Muster Hall with Ready and Sit Out toggles (plus a host ready-check reminder for unready players) so you can skip a war while keeping cross-war scores, added custom war naming in War Setup and the top menu, and locked past war history.",
