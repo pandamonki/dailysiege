@@ -6,6 +6,8 @@ const ADM_BAL_CATS = [
   ["heroes", "Heroes"],
   ["items", "Items"],
   ["mercs", "Mercs"],
+  ["rituals", "Rituals"],
+  ["contracts", "Contracts"],
   ["economy", "Economy"],
   ["changed", "Changed"],
 ];
@@ -444,13 +446,16 @@ function admBalRenderGroups() {
     byGrp[f.group].fields.push(f);
     if (admBalIsChanged(f.key)) byGrp[f.group].changed++;
   }
-  const autoOpen = !!q || cat === "changed" || groups.length <= 2;
+  const autoOpen = !!q || cat === "changed" || cat === "rituals" || groups.length <= 2;
   const html = groups.map(g => {
     const isOpen = autoOpen || !!sheet.balOpenGroups?.[g.id];
     const badge = g.changed ? `<span class="adm-bal-badge">${g.changed} edited</span>` : "";
+    const rk = g.id.startsWith("ritual_") ? g.id.slice(7) : "";
+    const rDesc = rk && typeof BLESSINGS !== "undefined" && BLESSINGS[rk]
+      ? `<p class="adm-bal-desc" data-bal-ritual="${esc(rk)}">${esc(admBalWithDraft(() => BLESSINGS[rk][1]))}</p>` : "";
     return `<details class="sec adm-bal-grp" data-bal-grp="${esc(g.id)}"${isOpen ? " open" : ""}>
       <summary class="adm-bal-sum"><span>${esc(g.label)}</span>${badge}</summary>
-      <div class="adm-bal-fields">${g.fields.map(admBalFieldRow).join("")}</div>
+      ${rDesc}<div class="adm-bal-fields">${g.fields.map(admBalFieldRow).join("")}</div>
     </details>`;
   }).join("");
   return (!q && cat === "economy" ? admBalCalcCard() : "") + html;
@@ -518,7 +523,7 @@ function admBalanceSheet() {
     const active = (sheet.balCls || "warrior") === k ? " is-active" : "";
     return `<button type="button" class="btn small adm-bal-cat${active}" data-act="admbalcls" data-v="${k}">${esc(lbl)}</button>`;
   }).join("")}</div>` : "";
-  const search = `<div class="adm-bal-search"><input type="search" placeholder="Search units, heroes, skills, items…" value="${esc(sheet.balSearch || "")}" data-bal-search="1"></div>`;
+  const search = `<div class="adm-bal-search"><input type="search" placeholder="Search units, heroes, items, rituals, contracts…" value="${esc(sheet.balSearch || "")}" data-bal-search="1"></div>`;
   const list = `<div id="adm-bal-list">${sheet.balDraft ? admBalRenderGroups() : ""}</div>`;
   const bar = `<div class="adm-bal-bar">
     ${admBtn(DS.localBalancePreview ? "Exit preview" : "Preview locally", "admbalpreview", "", "wood", "", !sheet.balDraft)}
@@ -566,6 +571,13 @@ document.addEventListener("input", e => {
         descBox.innerHTML = admBalSkillPreviewHTML(sheet.balCls, bi, ni);
       } else if (sheet.balCat === "items" && sheet.balItem) {
         descBox.innerHTML = admBalItemPreviewHTML(sheet.balItem);
+      }
+    }
+    if (f && f.group && f.group.startsWith("ritual_")) {
+      const rk = f.group.slice(7);
+      const rEl = document.querySelector(`[data-bal-ritual="${rk}"]`);
+      if (rEl && typeof BLESSINGS !== "undefined" && BLESSINGS[rk]) {
+        rEl.textContent = admBalWithDraft(() => BLESSINGS[rk][1]);
       }
     }
     const calcBox = document.getElementById("adm-bal-calc-out");

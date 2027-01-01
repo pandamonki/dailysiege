@@ -18,7 +18,7 @@ const cxName = id => isLive() ? nameOf(id) : ((RIVALS.find(r => r.id === id) || 
 const buyCost = k => myTwist() === "market" && !ITEMS[k].fixed ? Math.round(itemCost(k) * TWIST_MARKET / 5) * 5 : itemCost(k);
 const itemBoughtToday = k => { const b = S && S.itemBought && S.itemBought[k]; return !!(b && b.day === planDayTag()); };
 const itemRefund = (k, state = S) => { const b = state?.itemBought?.[k]; return b && b.day === planDayTag() && typeof b.paid === "number" ? b.paid : Math.floor(itemCost(k) / 2); };
-function contractPay(key, twist) { const k = contractParse(key); if (!k) return { pts: 0, gold: 0 }; const p = CONTRACT_PAY[k.c.tier]; return { pts: p.pts + (twist === "glory" ? 1 : 0), gold: p.gold * (twist === "goldrush" ? 2 : 1) }; }
+function contractPay(key, twist) { const k = contractParse(key); if (!k) return { pts: 0, gold: 0 }; const p = CONTRACT_PAY[k.c.tier]; return { pts: p.pts + (twist === "glory" ? TWIST_GLORY : 0), gold: Math.round(p.gold * (twist === "goldrush" ? TWIST_GOLDRUSH : 1)) }; }
 const TIER_NAME = { 1: "Easy", 2: "Hard", 3: "Rival" };
 
 // a contract is still to be taken for the next battle

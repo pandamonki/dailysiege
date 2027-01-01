@@ -95,7 +95,7 @@ const BLESSINGS = {
   arcane:  ["Arcane Surge", "Your hero gains +15% max health and its abilities recharge 20% faster for the battle."],
   undying: ["Undying Resolve", "While below half health, your whole army deals +30% damage and takes 20% less damage for the entire battle."],
 };
-const BLESS_SIEGE = 1.5, BLESS_SIEGE_DR = .8, BLESS_FURY_MS = .15, BLESS_FURY_AS = .10, BLESS_BASTION_HP = 1.35, BLESS_BASTION_DMG = 1.25, BLESS_ARCANE_HP = 1.15, BLESS_ARCANE_CD = .8, BLESS_UNDYING_DMG = 1.3, BLESS_UNDYING_DR = .8;
+let BLESS_SIEGE = 1.5, BLESS_SIEGE_DR = .8, BLESS_FURY_MS = .15, BLESS_FURY_AS = .10, BLESS_BASTION_HP = 1.35, BLESS_BASTION_DMG = 1.25, BLESS_ARCANE_HP = 1.15, BLESS_ARCANE_CD = .8, BLESS_UNDYING_HP = .5, BLESS_UNDYING_DMG = 1.3, BLESS_UNDYING_DR = .8;
 
 // (hyp and datan2 come from core/util.js and core/detmath.js, so every device classifies the same way)
 // the zone of a deploy tile for a castle at [cr, cc]: the Guard round the castle, the Front everywhere else
