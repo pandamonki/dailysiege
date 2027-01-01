@@ -549,11 +549,14 @@ function menuLink(title, act, v = "") {
   return `<button class="btn way-link" data-act="${act}" data-v="${v}">${esc(title)}</button>`;
 }
 function menuRoutes(title) {
-  const [label, sub] = warEntry(title), admin = window.DS && DS.isAdmin?.();
+  const [label, sub] = warEntry(title), admin = window.DS && DS.isAdmin?.(), hasWar = !!LIVE.config;
+  const topBtn = hasWar
+    ? `<button class="btn wax big" data-act="open" data-v="battlefronts">Battlefronts</button>`
+    : `<button class="btn wax big" data-act="${title || !isLive() ? "playgo" : "open"}" data-v="game">${esc(label)}</button>`;
   return `<div class="pop-list">
     ${title ? `<div class="war-summary">${esc(sub)}</div>` : ""}
-    <button class="btn wax big" data-act="${title || !isLive() ? "playgo" : "open"}" data-v="game">${esc(label)}</button>
-    <button class="btn wax big" data-act="open" data-v="wars">Your wars</button>
+    ${topBtn}
+    <button class="btn wax big" data-act="open" data-v="wars">War groups</button>
     <button class="btn wax big" data-act="open" data-v="settings">Settings</button>
     <button class="btn wax big" data-act="open" data-v="patch">Patch notes</button>
     <button class="btn wax big" data-act="open" data-v="support">Help &amp; feedback</button>

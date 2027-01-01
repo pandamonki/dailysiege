@@ -62,7 +62,7 @@ function renderSheet() {
   if (!sheet) { renderedSheet = null; sh.hidden = veil.hidden = true; return; }
   const p = document.getElementById("paper"), scroll = p.querySelector(".body")?.scrollTop || 0;
   const html = { castle: castleSheet, champ: champSheet, unit: () => unitSheet(sheet.id), trap: () => trapSheet(sheet.id), rival: () => rivalSheet(sheet.id),
-    title: titleSheet, menu: menuSheet, settings: settingsSheet, support: supportSheet, warpanel: () => warPanelSheet(), feedback: feedbackSheet, admin: adminSheet, bcheck: bcheckSheet, patch: patchSheet, gold: goldSheet, bounties: bountiesSheet, day: daySheet, board: boardSheet, report: () => reportSheet(sheet.id), daycurtain: () => dayCurtainSheet(sheet.id), invites: inviteSheet, parted: partedSheet, apptip: appTipSheet, whatsnew: newsSheet, santaevent: santaEventSheet, tavernopen: tavernOpenSheet, announcement: () => customAnnSheet(sheet.draft || sheet.id), camp: campSheet, lineup: lineupSheet, wars: warsSheet, warend: warEndSheet, warcurtain: warCurtainSheet, hall: hallSheet, spin: spinSheet, rhero: () => rivalHeroSheet(sheet.id), guide: guideSheet, spells: spellsSheet, wall: () => wallSheet(sheet.id),
+    title: titleSheet, menu: menuSheet, settings: settingsSheet, support: supportSheet, warpanel: () => warPanelSheet(), feedback: feedbackSheet, admin: adminSheet, bcheck: bcheckSheet, patch: patchSheet, gold: goldSheet, bounties: bountiesSheet, day: daySheet, board: boardSheet, report: () => reportSheet(sheet.id), daycurtain: () => dayCurtainSheet(sheet.id), invites: inviteSheet, parted: partedSheet, apptip: appTipSheet, whatsnew: newsSheet, santaevent: santaEventSheet, tavernopen: tavernOpenSheet, announcement: () => customAnnSheet(sheet.draft || sheet.id), camp: campSheet, lineup: lineupSheet, wars: warsSheet, battlefronts: battlefrontsSheet, warend: warEndSheet, warcurtain: warCurtainSheet, hall: hallSheet, spin: spinSheet, rhero: () => rivalHeroSheet(sheet.id), guide: guideSheet, spells: spellsSheet, wall: () => wallSheet(sheet.id),
     council: councilSheet, uorder: () => uorderSheet(sheet.id), game: gameSheet, install: installSheet, orders: ordersSheet, seal: sealSheet, results: resultsSheet, lab: labSheet, balance: balanceSheet, deploy: () => deploySheet(sheet.id), sellunit: () => sellUnitSheet(sheet.id), resetplan: resetPlanSheet }[sheet.type]();
   if (sheet.type === "spin" && p.dataset.spin === html && !sh.hidden) return; // the reels are mid-spin: a redraw with the same markup must not restart them
   p.dataset.spin = sheet.type === "spin" ? html : "";
@@ -132,7 +132,7 @@ window.open = function (type, id) {
     wizCtx = sheet && !["title", "menu"].includes(sheet.type) ? { type: sheet.type, grp: sheet.grp, tab: sheet.tab } : null;
     menuOrigin = type; sheet = { type, id }; render(false); return;
   }
-  if (sheet && ["title", "menu", "support", "settings", "wars", "game", "warpanel", "hall", "apptip"].includes(sheet.type)) {
+  if (sheet && ["title", "menu", "support", "settings", "wars", "battlefronts", "game", "warpanel", "hall", "apptip"].includes(sheet.type)) {
     openSheet(type, { id }); return;
   }
   sheet = { type, id }; render(false);

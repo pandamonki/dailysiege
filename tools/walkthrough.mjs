@@ -61,7 +61,7 @@ for (const name of engines) {
 
   const checkMainMenu = async origin => {
     const labels = await page.locator("#sheet .pop-list .btn.wax").allTextContents();
-    if (labels.slice(1).join("|") !== "Your wars|Settings|Patch notes|Help & feedback" || await page.locator('#sheet [data-act="testmenu"]').count()) throw new Error("unexpected " + origin + " menu: " + labels);
+    if (labels.slice(1).join("|") !== "War groups|Settings|Patch notes|Help & feedback" || await page.locator('#sheet [data-act="testmenu"]').count()) throw new Error("unexpected " + origin + " menu: " + labels);
     await checkWaxButtons('#sheet .pop-list [data-v="patch"]');
     await tap('#sheet .pop-list [data-v="patch"]');
     if (!(await js(() => sheet.type === "patch"))) throw new Error("Patch notes did not open");
@@ -1390,7 +1390,8 @@ for (const name of engines) {
   await step("War profile on Day 1 keeps the taunt draft while editing the banner", async () => {
     await js(() => { sheet = null; renderSheet(); });
     await tap('#chips [data-act="open"][data-v="menu"]');
-    await tap('#sheet [data-act="open"][data-v="game"]');
+    await tap('#sheet [data-act="open"][data-v="battlefronts"]');
+    await tap('#sheet [data-act="warfrontset"]');
     if (await page.textContent(profile) !== "War profile") throw new Error("missing War profile in Current war");
     await tap(profile);
     await page.fill("#wp-tv", "Hold the gate!");

@@ -16,12 +16,12 @@ function underdogChip() {
 }
 function ritualChip() {
   const used = typeof blessLocked === "function" && blessLocked();
-  if (used) return ["Ritual", "off", "Weekly ritual already used this war"];
+  if (used) return ["", "off", "Weekly ritual already used this war"];
   const picked = typeof planBless === "function" ? planBless() : null;
   if (picked && typeof BLESSINGS === "object" && BLESSINGS[picked]) {
-    return ["Ritual", "ok", `Weekly ritual active tonight: ${BLESSINGS[picked][0]}`];
+    return ["", "ok", `Weekly ritual active tonight: ${BLESSINGS[picked][0]}`];
   }
-  return ["Ritual", "ready", "Weekly ritual available (once per war — tap to choose)"];
+  return ["", "ready", "Weekly ritual available (once per war — tap to choose)"];
 }
 const UIIMG = (n, alt = "") => `<img class="ui" alt="${alt}" src="icons/ui/${n}.webp">`;
 function soundIcon(muted) {
@@ -32,7 +32,7 @@ function soundIcon(muted) {
 function renderTop() {
   const un = typeof unplaced === "function" ? unplaced().filter(id => findUnit(id)).length : 0, rc = ritualChip();
   const muted = typeof MUSIC !== "undefined" && MUSIC.get ? MUSIC.get().muted : false;
-  const stat = (act, v, ico, val, title, cls = "") => `<button class="hud-btn ${cls}" data-act="${act}" ${v != null ? `data-v="${v}"` : ""} aria-label="${title}" title="${title}"><span class="ci">${ico}</span><b>${val}</b></button>`;
+  const stat = (act, v, ico, val, title, cls = "") => `<button class="hud-btn ${cls}" data-act="${act}" ${v != null ? `data-v="${v}"` : ""} aria-label="${title}" title="${title}"><span class="ci">${ico}</span>${val ? `<b>${val}</b>` : ""}</button>`;
   const util = (act, v, ico, label, title) => `<button class="hud-ico" data-act="${act}" ${v != null ? `data-v="${v}"` : ""} aria-label="${title}" title="${title}">${ico}<span>${label}</span></button>`;
   const goldShown = mode === "replay" && replay && replay.baseGold != null ? replay.baseGold + (replay.lastGold || 0) : avail();
   document.getElementById("chips").innerHTML =

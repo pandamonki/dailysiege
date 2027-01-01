@@ -654,15 +654,6 @@ const ultCooling = () => false;
 const blessLocked = () => { if (!isLive()) return S.blessDone != null && S.blessDone < DAY; const ck = liveClock(); return Object.keys(LIVE.battles).some(k => { const b = LIVE.battles[k]; return b.week === ck.week && k < ck.planDay && b.inputs && (b.inputs.plans || []).some(p => p.pid === LIVE.uid && p.blessing); }); };
 const planUlt = () => (typeof ultLearned === "function" ? ultLearned() : true);
 const planBless = () => (blessLocked() || !BLESSINGS[S.bless] ? null : S.bless);
-// the ultimate: automatic on cooldown once learned (shown on the Rituals tab)
-function ultPlanHTML() {
-  const u = treeUlt() || CLASSES[S.cls].ult, learned = ultLearned();
-  const img = u && u.ic ? spellURL(u.ic, 64) : spellURL(S.cls + "_ult", 64);
-  const cdSec = u && u.cd ? Math.round(u.cd * BAL.cd) : null;
-  return `<div class="ritcard${learned ? " on" : " off"}">${artImg(img, "ritart")}<div class="ritx"><small>${ultBolt()}Ultimate</small><b>${esc(learned ? u.name : "Not learned yet")}</b>
-      <span class="muted">${!learned ? "Unlock at Level 12 with 10 points in one branch." : `Fires automatically on cooldown (${cdSec ? cdSec + "s recharge" : "cooldown-based"}) and can trigger multiple times per battle.`}</span></div></div>
-    ${!learned ? `<button class="btn small wood" data-act="openhero" data-v="abilities">Go to Hero Abilities →</button>` : ""}`;
-}
 // the weekly ritual: one per war week, for a single battle
 function blessPlanHTML() {
   const used = blessLocked();
@@ -671,8 +662,7 @@ function blessPlanHTML() {
       return `<button class="ritcard btnlike pickable${on ? " on" : ""}${used ? " off" : ""}" data-act="bless" data-v="${on ? "" : k}" ${dis(used)} aria-pressed="${on}">${artImg(ART.bless[k], "ritart")}<span class="ritx"><b>${esc(n)}</b><span class="muted">${esc(ds)}</span></span><span class="cxtick">${on ? "✓" : ""}</span></button>`; }).join("")}`;
 }
 function ritualsTab() {
-  return `<div class="sec tight"><h3>${ultBolt()}Ultimate</h3>${ultPlanHTML()}</div>
-  <div class="sec tight"><h3>Weekly ritual</h3>${blessPlanHTML()}</div>`;
+  return `<div class="sec tight"><h3>Weekly ritual</h3>${blessPlanHTML()}</div>`;
 }
 // the Combat tab's groups: one row each (collapsed), tap one to open its three priority slots
 const gprioName = (opts, id) => (opts.find(o => o[0] === id) || [id, id])[1];
@@ -793,7 +783,7 @@ function sealChecks() {
   else ck(un ? "warn" : "ok", un ? `<b>${un} soldier${un > 1 ? "s" : ""} not placed</b>, so ${un > 1 ? "they" : "it"} won't fight` : `All ${S.owned.length} soldier${S.owned.length === 1 ? "" : "s"} placed or in waves`, "deploy");
   const jobs = myJobs(), front = FRONT_INFO[S.strategy?.front] || FRONT_INFO.assault;
   ck("info", `${esc(front[0])} · ${jobs.front} Front · ${jobs.guard} Guard${placedAt("champ") ? " · Hero " + (jobs.hero === "front" ? "at Front" : "on Guard") : ""}`, "strategy");
-  ck("info", `Ultimate ${planUlt() ? "active" : "not learned"} · ${planBless() ? esc(BLESSINGS[S.bless][0]) : "No ritual"}`, "rituals");
+  ck("info", planBless() ? `Weekly ritual: ${esc(BLESSINGS[S.bless][0])}` : "No weekly ritual", "rituals");
   const wt = (S.walls || []).concat(S.traps).filter(x => !placedAt(x.id)).length;
   if ((S.walls || []).length || S.traps.length) ck(wt ? "warn" : "ok", wt ? `<b>${wt} wall${wt > 1 ? "s or traps" : " or trap"} not set</b> on the field` : "Walls and traps are set", "map");
   { const at = S.lists.hostile.filter(allyShielded); if (at.length) ck("need", `<b>${at.map(id => esc(tgtName(id))).join(", ")} ${at.length > 1 ? "are allies" : "is an ally"}</b>: take them off your targets, or set the pact to Betray`, "strategy"); }
