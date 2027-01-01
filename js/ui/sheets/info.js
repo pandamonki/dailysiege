@@ -665,16 +665,11 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v2.0.1 · Per-War & Grouped Alerts", date: "2027-01-02", size: "small",
-    items: [
-      "Per-war notification controls: open Settings → Device alerts to mute individual wars (such as bot or test games) or toggle Lobby ready, Orders reminder, Battle ready, Alliances, and Game announcements separately.",
-      "Grouped multi-war alerts: when several wars finish a battle or need orders sealed at the same time, they now combine into one summary notification instead of pinging once per war.",
-      "Fixed repeat push alerts replacing an unread alert silently so new alerts chime and vibrate reliably.",
-    ] },
   { v: "v2.0 · Major Balance & War Rework", date: "2027-01-01", size: "large",
     sections: [["Scoring Overhaul", [
       "Why we changed it: Previously, passive play and hiding until late-week 1.5×/2× multipliers could outscore aggressive lords. The new system removes late-week multipliers and rewards fighting, taking castles, contesting the hill, and toppling the leader every single day.",
       "How points work now: (1) Last 3 castles standing score 3 / 2 / 1 pts on Days 1–6 and 5 / 3 / 2 pts on Day 7 (4th+ score 0; was 1 pt per place + 2 for 1st). (2) New — Castles razed: +1 pt per enemy castle you destroy, up to 2 pts per battle (previously 0 pts). (3) King of the Hill: +3 pts (+5 on Day 7) for 30s of cumulative uncontested capture, with fallback to whoever held longest if at least 10s (was +2 pts for longest hold). (4) New — Kingslayer (every day): +2 pts for destroying the 1st-place leader's castle. (5) Daily Contracts: +1 / +1 / +2 pts and +60g / +120g / +160g (was +1 / +2 / +3 pts and +80g / +130g / +200g). (6) Betrayal: +1 pt + 1 per prior day allied per knocked-out ally, capped at 4 pts (was 2 base + 1/day uncapped).",
+      "Daily Contracts refresh: Replaced passive Podium and Unbroken contracts with Brawler (5 hero kills or assists) and Warmonger (total battle damage scaling by day), and tuned Battle for the Hill (12s, renamed from King of the Hill), Headhunter (3 hero kills), Deathless (at most 1 hero death), and Sack (500 castle damage). Battle scoreboards now rank lords by total points earned.",
       "Example (Day 5): You finish 2nd (+2 pts), destroy 2 enemy castles (+2 pts) including the 1st-place leader (+2 Kingslayer pts), and complete a Tier 2 contract (+1 pt) for 7 pts total — even without finishing 1st.",
       "Sword in the Stone (Abandoned Divine Rapier): Up to one Divine Rapier left unclaimed at battle end starts the next battle sealed in stone at the centre of the Hill (any additional abandoned Rapiers are lost). It slowly rises from the stone as the 30s Hill capture timer progresses and is granted immediately to whoever claims the full 30s King of the Hill first — or shoots into the heavens in a beam of light if the Hill winner already carries a Rapier (remaining in the stone for the next battle if nobody finishes the 30s).",
       "Timed & failed betrayals: You can now time a betrayal at 15s, 30s, 45s, or 60s into the battle for maximum impact, and your victim's castle must actually be destroyed to earn betrayal points. If a betrayal fails to trigger (for example, you or your target are eliminated or the battle ends before your timing mark), you earn no points, your ally is notified of your plot the next day, you are expelled from the alliance, and you are branded a TRAITOR for the rest of the war.",
