@@ -12,6 +12,8 @@ const EVENT_FEATURE_DEFS = {
   festiveHats: { label: "Festive Hero Hats", desc: "Christmas hats on every hero sprite." },
   allowPaladin: { label: "Paladin Hero Class", desc: "Enable Paladin in hero selection and bot rosters." },
   allowNecromancer: { label: "Necromancer Hero Class", desc: "Enable Necromancer in hero selection and bot rosters." },
+  allowWarModes: { label: "Extra War Modes", desc: "Enable Ranked Climb, Teams of 2, Teams of 3, Two Sides, and Rich vs Poor modes for all players." },
+  allowCustomMaps: { label: "Custom Battlefield Maps", desc: "Enable Timberwall, Three Trails, Linear Ladder, Two Sides, and Figure-8 maps for all players." },
 };
 
 const EVENT_CATALOG = [
@@ -48,12 +50,22 @@ const EVENT_CATALOG = [
   {
     id: "new_heroes",
     name: "Paladin & Necromancer",
-    summary: "Enable the Paladin and Necromancer hero classes (off by default until toggled on here). Both heroes stay visible in the Admin Balance Portal for review.",
+    summary: "Enable the Paladin and Necromancer hero classes for all players (off by default; always available to owner accounts for testing).",
     defaultEnabled: false,
     defaultStartDate: "",
     defaultEndDate: "",
     featureKeys: ["allowPaladin", "allowNecromancer"],
     defaultFeatures: { allowPaladin: true, allowNecromancer: true },
+  },
+  {
+    id: "modes_and_maps",
+    name: "War Modes & Custom Maps",
+    summary: "Enable extra war modes (Ranked Climb, Teams, Two Sides, Rich vs Poor) and custom battlefield maps for all players (off by default; always available to owner accounts for testing).",
+    defaultEnabled: false,
+    defaultStartDate: "",
+    defaultEndDate: "",
+    featureKeys: ["allowWarModes", "allowCustomMaps"],
+    defaultFeatures: { allowWarModes: true, allowCustomMaps: true },
   },
 ];
 

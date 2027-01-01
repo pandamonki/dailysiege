@@ -3,29 +3,11 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
-  { id: "1.56", size: "large", title: "Parallel Battlefronts, Hall of Fame Stats & Anti-Heal Gear", sub: "Run multiple wars at once in one group, track lifetime stats, and counter healing with Necrotic Blade and Orb of Poison.", items: [
-    ["Parallel Battlefronts & Group Names", "Hosts can name war groups and spin up multiple parallel battlefronts (such as a Free-for-All and a Two Sides war at once) that share members and feed into the same Hall of Fame."],
-    ["Hall of Fame Lifetime Stats", "Hall of Fame now lists every player (even at 0 points) and tracks lifetime totals and per-match averages for hero K/D, castles razed, total damage, and points."],
-    ["Anti-Heal Items & Hero Balance", "Stormcaller's Edge is now Necrotic Blade (+10 attack, +15% attack speed, 80% healing reduction), Orb of Poison cuts healing by 40%, every item states whether it stacks, and AoE hero buffs/totems now apply to your own army only."],
-    ["Team Scoreboards & Two Sides Map", "Team matches highlight team victory with team-coloured outlines and compact player lists; Two Sides attack arrows follow your chosen lane and territory banners mark each lane entrance."],
-  ] },
-  { id: "1.55", size: "large", title: "Map Selection & New War Modes", sub: "Six battlefield maps, Ranked Climb with escalating upward-kill points, Teams, Two Sides, and Rich vs Poor.", items: [
-    ["Six Battlefield Maps", "Choose from Classic Ring, Timberwall, Three Trails (dense honeycomb forest with 3-way glade forks), Linear Ladder, Two Sides (H-road flank war), and Figure-8 (mountain plateau and valley with two claimable Hills)."],
-    ["Ranked Climb Mode", "Castles move after each battle based on standings rank while keeping your formation and defences. Razing higher-ranked castles earns escalating Climb points (+2, +4, +6) exclusively in Ranked Climb."],
-    ["Teams, Two Sides & Rich vs Poor", "Play locked Teams of 2 or 3, West vs East Two Sides, or asymmetric Rich vs Poor where a wealthy minority with boosted gold faces a larger rebellion."],
-    ["Practice & Host Setup", "Try any mode and map immediately in Practice, or lock in your war's mode and map in Host War Setup during registration."],
-  ] },
-  { id: "1.53", size: "large", title: "Dragons, Muster Hall Ready System & Visual Upgrades", sub: "Tier 3 flying Dragons, restored Muster Hall with Ready & Sit-Out, always-open deployment waves, and sharper battle visuals.", items: [
-    ["Tier 3 Flying Dragon", "Recruit the new 1200g Dragon at Citadel tier: heavy armour, splashing magic flame breath to counter Knights, flies over walls and traps, and takes 2 unit slots."],
-    ["Muster Hall & Ready System", "The Muster Hall now shows all seats and players directly with Host Settings and Start buttons. Players can Ready Up or Sit Out individual wars while keeping all cross-war scores, and browse full hero skill trees during hero selection."],
-    ["Deployment, Economy & Betrayals", "Unlocked waves stay open in Deploy, Reserve sits at the top with 6 bench slots separate from Field (Captain in slot 1), older units and items refund 50%, alliance dowries are gone, and betrayals now let you choose a 15s–60s timing mark with a failed-plot warning."],
-    ["Banners, Hill Flag & Combat FX", "Alliance banners now match the pre-battle team colours with animal heads, capturing or holding the Hill plants your personal crest flag in the centre, Trapper's ultimate reliably deploys barricades and mines, and Piercing Shot, Arrow Volley, and Rain of Arrows have upgraded animations."],
-  ] },
-  { id: "1.52", size: "large", title: "4-Tier Item Shop, Combat & Visual Polish", sub: "Restructured 4-tier shop with 15 new WC3-style items, free waves, smart wall pathing, and crisp battle effects.", items: [
-    ["4-Tier Item Shop", "Reorganised all 46 items into dedicated Tier 1 to Tier 4 tabs sorted by price, adding 15 new items including Monkey King Bar, Broadsword, Quicksilver Gloves, Zeal Bracers, Chain Hauberk, Warblade, Cloak of Warding, Maelstrom, Stormcaller's Edge, Skullbasher, Titan's Heart, Mirror Shield, Aegis Cuirass, and Chrono Relic."],
-    ["Combat Rules & Caps", "Capped combined dodge at 40% and damage reduction at 75%, set ranged damage block to 70%, scaled back Rogue Riposte, fixed Talent Tree tier 3 unlocks, and removed damage percentages from Army Tempers."],
-    ["Free Waves, Traps & Smart Pathing", "Reinforcement waves unlock free with each castle tier, bounties scale by day, castle kills scale by player level, Snare traps target enemy heroes in a 1.5-tile area, units use full-map smart pathing around trees, buildings, and wall blockades, and empty fights auto-tiebreak."],
-    ["Visuals & UX", "Removed the winter flash on load, added procedural Lv1/Lv2 tower shots, compact Fire Orb and per-orb hit VFX, slow Traitor Cam panning, and auto-return to Base Defences after placement."],
+  { id: "2.0", size: "large", title: "v2.0 · Major Balance & War Rework", sub: "Overhauled scoring and economy, a 4-tier item shop, flying Dragons, hero balance, and the Tavern Bounty Board.", items: [
+    ["Scoring & Economy Overhaul", "Last 3 castles score 3/2/1 (5/3/2 on Day 7), 30s cumulative Hill capture, Kingslayer bonuses, free waves per castle tier, 50% older unit refunds, and a rebalanced daily gold curve."],
+    ["4-Tier Item Shop & Hero Balance", "All 46 items sorted into 4 tiers with 15 new items, Captains equip any non-Rapier item at 50% scale, cooldown-based ultimates, combat caps, and a full balance pass across all five heroes."],
+    ["Dragons & Smart Pathing", "Recruit the new Tier 3 flying Dragon (flies over walls and traps with splashing magic breath) while troops now path smartly around trees, towers, and wall gaps."],
+    ["Bounty Board, Muster Hall & Visuals", "Place anonymous Castle Bounties with Wanted Posters in Jared's Tavern, Ready Up or Sit Out in the Muster Hall, track lifetime stats in Hall of Fame, and enjoy upgraded ultimate and combat animations."],
   ] },
   { id: "1.51", size: "large", title: "Live battles", sub: "Watch your war together at battle time.", items: [
     ["Watch together", "Choose Watch live, Watch replay, or Skip to scoreboard, see who else is viewing, pause, rewind, speed up to 4×, or leave at any point."],

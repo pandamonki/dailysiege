@@ -169,7 +169,7 @@ function castleSheet() {
         const pick = up && up.to.length > 1 ? `<div class="ugrid shopg tpick">${up.to.map(x => tile("tpick", x, to === x, ART.tower[x] || spriteURL(x), UNITS[x].name.replace(/ Tower/, ""), { price: up.cost, lk })).join("")}</div>` : "";
         det = udet(`${nm}: ${u.name}`, null, `<p>${u.note}</p>${pick}${cmpBox(towerStats(k), to && towerStats(to), to ? UNITS[to].name : "")}${to ? `<p class="muted">${UNITS[to].note}</p>` : ""}${where ? "" : `<p class="muted">Not placed yet.</p>`}`);
         bar = where ? "" : `<button class="btn wax" data-act="move" data-v="${tw.id}" ${dis(locked)}>Place it</button>`;
-        bar += castleOffer("tsell", "Sell", `data-v="${tw.id}" ${dis(locked)}`, `<b>+${Math.floor(towerSpent(k) / 2)}g</b>`)
+        bar += castleOffer("tsell", isSameDayTrap(tw) ? "Refund" : "Sell", `data-v="${tw.id}" ${dis(locked)}`, `<b>+${trapSellPrice(tw)}g</b>`)
           + (up ? castleOffer("tup", "Upgrade", `data-v="${tw.id}" data-k="${to}" ${dis(locked || avail() < up.cost || lk)}`,
             `${lk ? "Needs a " + tierName(up.tier) : UNITS[to].name} · <b>${up.cost}g</b>`) : ""); }
       else { const t = TRAPS.tower; det = udet(`${nm}: ${t.name}`, null, `<p>${t.note}</p><div class="statrows">${rows(towerStats("tower"))}</div>`);

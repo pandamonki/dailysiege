@@ -253,7 +253,7 @@ function bountiesTabHTML() {
   return `
     <div class="sec tight">
       <h3>Wanted castles · tonight</h3>
-      <p class="tv-mhint">Raze a bountied castle to claim the entire pot. Unclaimed bounties carry over and accumulate.</p>
+      <p class="tv-mhint">Raze a bountied castle to claim the entire pot. Bounties from multiple players combine, and unclaimed pots carry over and accumulate across days.</p>
       ${wantedHTML}
     </div>
     ${myQueue ? `<div class="sec tight"><h3>Your anonymous postings</h3>${myQueue}</div>` : ""}

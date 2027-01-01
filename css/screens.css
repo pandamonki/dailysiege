@@ -671,3 +671,36 @@ div.dp-locked { display: flex; gap: 8px; align-items: center; justify-content: s
 .wpop { position: absolute; left: 50%; top: -8px; z-index: 6; transform: translate(-50%, 0); padding: 2px 8px; border-radius: 999px; background: linear-gradient(180deg, #b82518, #7d140c); border: 1.5px solid #ffd86b; color: #fff6d6; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; white-space: nowrap; pointer-events: none; box-shadow: 0 3px 10px rgba(0, 0, 0, .45); animation: wpopUp 1.1s ease-out forwards; }
 @keyframes wpopUp { 0% { opacity: 0; transform: translate(-50%, 6px) scale(.85); } 18% { opacity: 1; transform: translate(-50%, -6px) scale(1.05); } 100% { opacity: 0; transform: translate(-50%, -30px) scale(.96); } }
 @media (prefers-reduced-motion: reduce) { .wpfx-poster, .wpfx-stamp, .icard.pinned, .icard.pinned::before, .wpop { animation: none !important; } }
+/* Post-battle Bounty Claimed Wanted Poster ceremony */
+.bcx { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 18px; background: radial-gradient(ellipse at 50% 40%, rgba(56, 18, 8, .78), rgba(14, 7, 3, .92) 74%); overflow-y: auto; }
+.bcx-box { width: min(390px, 94vw); display: grid; justify-items: center; gap: 12px; padding: 18px 14px 16px; border-radius: 12px; background: linear-gradient(180deg, rgba(46, 26, 14, .96), rgba(26, 14, 7, .98)); border: 1.5px solid rgba(212, 168, 78, .55); box-shadow: 0 24px 48px rgba(0, 0, 0, .72); color: #f6e7c8; text-align: center; }
+.bcx-eye { font-size: 10.5px; font-weight: 800; letter-spacing: .18em; color: #e6be6a; }
+.bcx-title { font-family: var(--f-display); font-size: 26px; font-weight: 900; line-height: 1.05; color: #fff4d6; text-shadow: 0 2px 6px rgba(0, 0, 0, .55); }
+.bcx-list { display: grid; gap: 12px; width: 100%; }
+.bcx-card { display: grid; justify-items: center; gap: 8px; }
+.bcx-poster { position: relative; width: min(230px, 74vw); padding: 13px 10px 10px; border-radius: 4px; background: linear-gradient(168deg, #faf0d8 0%, #edd7ab 58%, #dab97e 100%); border: 2px solid #7d5628; box-shadow: 0 12px 26px rgba(0, 0, 0, .55), inset 0 0 18px rgba(120, 72, 22, .25); color: #2b180b; text-align: center; }
+.bcx-pin { position: absolute; top: 5px; left: 50%; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f08876, #9b2218 62%, #4a0d08 100%); border: 1.5px solid #2e0704; }
+.bcx-frame { border: 2px solid rgba(74, 42, 16, .72); outline: 1px solid rgba(74, 42, 16, .28); outline-offset: -4px; padding: 8px 8px 7px; display: grid; justify-items: center; gap: 4px; }
+.bcx-head { font-family: var(--f-display); font-size: 24px; font-weight: 900; letter-spacing: .16em; line-height: .96; color: #75170f; }
+.bcx-portrait { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 6px; width: 100%; padding: 8px 6px 5px; border-radius: 3px; border: 1.5px solid rgba(74, 42, 16, .42); background: radial-gradient(circle at 50% 45%, rgba(255, 249, 232, .82), rgba(168, 126, 68, .3)); }
+.bcx-ban { width: 38px; height: 50px; object-fit: contain; image-rendering: pixelated; }
+.bcx-hero { width: 50px; height: 50px; object-fit: contain; image-rendering: pixelated; }
+.bcx-cross { position: absolute; inset: 2px; width: calc(100% - 4px); height: calc(100% - 4px); pointer-events: none; filter: drop-shadow(0 2px 3px rgba(60, 0, 0, .55)); }
+.bcx-x1, .bcx-x2 { stroke: #c41812; stroke-width: 11; stroke-linecap: round; stroke-dasharray: 110; stroke-dashoffset: 110; }
+.bcx.claimed .bcx-x1 { animation: bcxSlash .26s ease-out var(--bd, .24s) forwards; }
+.bcx.claimed .bcx-x2 { animation: bcxSlash .26s ease-out calc(var(--bd, .24s) + .16s) forwards; }
+.bcx-tname { font-size: 16px; line-height: 1.15; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bcx-stamp { position: absolute; top: 44%; right: -10px; padding: 4px 10px; border-radius: 5px; border: 2.5px solid #8c1810; background: linear-gradient(180deg, #b82518, #7d140c); color: #fff6d6; font-family: var(--f-display); font-size: 14px; font-weight: 900; letter-spacing: .1em; box-shadow: 0 4px 12px rgba(0, 0, 0, .42); opacity: 0; transform: rotate(-12deg) scale(2.1); pointer-events: none; }
+.bcx.claimed .bcx-stamp { animation: wpfxStamp .3s cubic-bezier(.18, .9, .3, 1.12) calc(var(--bd, .24s) + .36s) forwards; }
+.bcx-payout { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; opacity: 0; transform: translateY(8px); }
+.bcx.claimed .bcx-payout { animation: bcxPayIn .34s ease-out calc(var(--bd, .24s) + .52s) forwards; }
+.bcx-arrow { font-size: 18px; font-weight: 900; color: #f0c050; }
+.bcx-killer { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: rgba(250, 238, 212, .12); border: 1px solid rgba(240, 192, 80, .48); }
+.bcx-kspr { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; }
+.bcx-kmeta { display: grid; text-align: left; line-height: 1.15; }
+.bcx-kmeta small { font-size: 10px; color: #d8c29a; text-transform: uppercase; letter-spacing: .08em; }
+.bcx-kmeta b { font-size: 14px; color: #fff5dc; }
+.bcx-gold { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; padding: 3px 8px; border-radius: 999px; background: linear-gradient(180deg, #f3c84c, #c58a12); color: #2b1704; font-family: var(--f-display); font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); }
+@keyframes bcxSlash { from { stroke-dashoffset: 110; } to { stroke-dashoffset: 0; } }
+@keyframes bcxPayIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .bcx-x1, .bcx-x2 { stroke-dashoffset: 0; animation: none !important; } .bcx-stamp { opacity: 1; transform: rotate(-11deg) scale(1); animation: none !important; } .bcx-payout { opacity: 1; transform: none; animation: none !important; } }

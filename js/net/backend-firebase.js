@@ -905,7 +905,9 @@
 
   // ---------- ideas & fixes boards ----------
   const FB_ADMINS = ["pandamonkidluffy@gmail.com", "joshuadeacon1993@gmail.com", "zmcolbert@protonmail.com"];
+  const OWNER_EMAILS = ["pandamonkidluffy@gmail.com", "joshuadeacon1993@gmail.com"];
   DS.isFeedbackAdmin = () => !!(DS.user && DS.user.email && DS.user.emailVerified && FB_ADMINS.includes(DS.user.email.toLowerCase()));
+  DS.isOwner = () => !!(DS.user && DS.user.email && DS.user.emailVerified && OWNER_EMAILS.includes(DS.user.email.toLowerCase()));
   DS.feedback = { items: [], loaded: false, loading: false, error: null, unsub: null };
   DS.watchFeedback = () => {
     if (!fs || !DS.user) return;

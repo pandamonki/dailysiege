@@ -85,7 +85,7 @@ const GUARD_LEASH = 4.5; // a Guard soldier that has chased this far from its ca
 const PASSING_R = 2.6, CLASH_SECS = 8; // steer around passing armies, allow retaliation after a hit
 const PLACE_TOP3 = [3, 2, 1], PLACE_FINALE = [5, 3, 2]; // Top-3 placement points (Days 1-6 vs Day 7 Finale; 4th+ and last place score 0)
 const CASTLE_SCORE_PTS = 1, CASTLE_SCORE_CAP = 2; // +1 pt per enemy castle razed, capped at 2 per battle
-const KINGSLAYER_PTS = 2, KINGSLAYER_FROM_DAY = 5; // +2 pts on Days 5-7 for destroying the 1st-place leader's castle
+const KINGSLAYER_PTS = 2, KINGSLAYER_FROM_DAY = 1; // +2 pts every day for destroying the 1st-place leader's castle
 const HILL_PTS = 3, HILL_PTS_FINALE = 5, HILL_CAPTURE_SECS = 30, HILL_MIN = 10; // cumulative 30s uncontested hold claims the hill (+3 pts, +5 on Day 7; fallback >= 10s)
 // Weekly rituals (once per war week, lasting for a single battle)
 const BLESSINGS = {
