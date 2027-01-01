@@ -337,6 +337,13 @@
   function finishAutoEnter(g) {
     if (!DS.autoEnter || !g || !g.cfgCbs.length) return;
     DS.autoEnter = false;
+    const after = DS.afterSwitch;
+    DS.afterSwitch = null;
+    if (after) {
+      if (after === "game") { sheet = { type: "game" }; redraw(); return; }
+      if (after === "hall") { sheet = { type: "hall" }; redraw(); return; }
+      if (typeof openWarPanel === "function") { openWarPanel(after); return; }
+    }
     if (g.id && DS.autoRegister === g.id && g.game && !g.pubs[g.seat]) { DS.autoRegister = null; joinGame(); }
     else if (g.game && g.pubs[g.seat] && !g.pubs[g.seat].left && !g.pubs[g.seat].pending) A.playgo();
     else { sheet = { type: "game" }; redraw(); }
@@ -830,22 +837,27 @@
   }
   DS.listWars = listWars;
   const reopen = () => { DS.autoEnter = true; onAuthChange(); };
-  DS.switchWar = async gid => { // open another of my wars on this device
+  DS.switchWar = async (gid, afterOpen = null) => { // open another of my wars on this device
     if (!DS.user || !gid || DS.busy === "switch") return;
     if (gid === DS.gameId) {
       if (sheet?.type === "warpanel") sheet.saving = false;
-      if (typeof A === "object" && A.playgo) A.playgo();
+      if (afterOpen === "game") { sheet = { type: "game" }; redraw(); }
+      else if (afterOpen === "hall") { sheet = { type: "hall" }; redraw(); }
+      else if (afterOpen && typeof openWarPanel === "function") openWarPanel(afterOpen);
+      else if (typeof A === "object" && A.playgo) A.playgo();
       else { sheet = { type: "game" }; redraw(); }
       return;
     }
+    DS.afterSwitch = afterOpen || null;
     DS.busy = "switch"; redraw();
     LS.set("ds.war", gid);
     try { await fs.collection("users").doc(DS.user.uid).set({ gameId: gid }, { merge: true }); }
     catch (e) {
       LS.set("ds.war", null);
+      DS.afterSwitch = null;
       DS.busy = null;
       if (sheet?.type === "warpanel") sheet.saving = false;
-      say("Couldn't switch wars. Check your connection.");
+      say("Couldn't switch battlefronts. Check your connection.");
       redraw();
       return;
     }

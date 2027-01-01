@@ -61,7 +61,7 @@ for (const name of engines) {
 
   const checkMainMenu = async origin => {
     const labels = await page.locator("#sheet .pop-list .btn.wax").allTextContents();
-    if (labels.slice(1).join("|") !== "Your wars|Settings|Patch notes|Help & feedback" || await page.locator('#sheet [data-act="testmenu"]').count()) throw new Error("unexpected " + origin + " menu: " + labels);
+    if (labels.slice(1).join("|") !== "War groups|Settings|Patch notes|Help & feedback" || await page.locator('#sheet [data-act="testmenu"]').count()) throw new Error("unexpected " + origin + " menu: " + labels);
     await checkWaxButtons('#sheet .pop-list [data-v="patch"]');
     await tap('#sheet .pop-list [data-v="patch"]');
     if (!(await js(() => sheet.type === "patch"))) throw new Error("Patch notes did not open");

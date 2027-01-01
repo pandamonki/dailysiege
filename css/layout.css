@@ -134,11 +134,30 @@ body.inreplay .action-rail, body.inreplay .hud-float { display: none; }
   background: rgba(186, 59, 45, .3);
   border-color: rgba(232, 98, 78, .65);
 }
-.hud-btn.ult.ok {
-  background: rgba(63, 124, 51, .34);
-  border-color: rgba(114, 192, 88, .6);
+.hud-btn.ult {
+  min-width: 34px;
+  padding: 4px 6px;
 }
-.hud-btn.ult.off { opacity: .6; }
+.hud-btn.ult.ready {
+  background: rgba(52, 132, 54, .34);
+  border-color: rgba(102, 198, 92, .62);
+  box-shadow: inset 0 1px 0 rgba(182, 245, 168, .22);
+}
+.hud-btn.ult.ready:hover {
+  background: rgba(64, 152, 64, .46);
+  border-color: rgba(132, 224, 118, .82);
+}
+.hud-btn.ult.ok {
+  background: rgba(66, 158, 56, .48);
+  border-color: rgba(142, 232, 118, .85);
+  box-shadow: 0 0 8px rgba(104, 214, 92, .35), inset 0 1px 0 rgba(210, 255, 195, .32);
+}
+.hud-btn.ult.off {
+  background: rgba(120, 114, 108, .18);
+  border-color: rgba(150, 144, 136, .28);
+  opacity: .5;
+}
+.hud-btn.ult.off .ci img.ui { filter: grayscale(1); }
 .hud-ico {
   display: flex;
   flex-direction: column;

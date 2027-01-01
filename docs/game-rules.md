@@ -59,7 +59,7 @@ Menus, registration, planning and deployment checked against the code on 19 Dec 
 
 ### Joining and registration
 
-- Open **Your wars** to see each group's stage, named groups, parallel battlefronts, and your role. Hosts can name a group in **War setup** and add **Parallel battlefronts** so a group can run multiple wars at once (e.g. Classic FFA and Two Sides) that share members and feed into the same Hall of Fame once completed. Choose **Open** beside another group or battlefront, then **Open group** to switch on this device.
+- Open **Battlefronts** to view every battlefront in your current war group, switch directly with **Play** or **Continue**, or tap the gear button to open individual war settings. Hosts can add parallel battlefronts right from the group hub and manage shared **Group settings** (group name, invite link, Hall of Fame, delete group) separately from per-war settings. Open **War groups** to pick between different friend groups, join by code or link, or create a separate group.
   Other wars keep running on their own schedules. A new separate group has its own invitation.
 - Enter an invitation code or link and preview the host, war, schedule and seats before choosing **Join group**.
   Joining gives access to the group. **Register for war** secures a seat. Enter a nickname and actual name (both visible
@@ -505,9 +505,9 @@ Deployment tiles split into two zones (`zoneOfTile` in `js/config/orders.js`).
 
 ### Menus and daily planning
 
-- **Tap to continue** on the title screen and **Menu** on the map share navigation. The first action follows your
-  progress from signing in and joining to registration, the Muster Hall, continuing the day or viewing the current war.
-  **Your wars**, **Settings**, **Patch notes** and **Help & feedback** are separate choices. Back returns to the parent page.
+- **Tap to continue** on the title screen and **Menu** on the map share navigation. Once in a war group, the first
+  action is **Battlefronts** (showing all battlefronts and settings for your current group) and the second is
+  **War groups** (selecting between groups), followed by **Settings**, **Patch notes** and **Help & feedback**. Back returns to the parent page.
 - **Patch notes** lists releases and announcements by publication date, newest first. A pin highlights an announcement
   without changing its position. On the same day, releases appear in descending version order above that day's announcements.
 - **Settings** includes account access, music volume, effects and **Mute all** (shared with the title and map sound
@@ -527,7 +527,7 @@ Deployment tiles split into two zones (`zoneOfTile` in `js/config/orders.js`).
 - **Today** points to map placement, Deploy for reserves, Hero for skill points and the contract and target editors.
   **Rehearse** on the map tests a draft against previously known rivals before sealing. Rival inventories reflect
   Rapier transfers and Santa gifts from the published battle. An ally’s shared plan can supply newer equipment.
-- **Seal Orders** opens a review of targets, formation, ultimate and weekly ritual. A missing hero,
+- **Seal Orders** opens a review of targets, formation and weekly ritual. A missing hero,
   invalid formation or unconfirmed or protected targets block sealing. Reserve soldiers, unplaced defences,
   unused points and an unchosen contract are reminders. Open the relevant editor and use Back to return to review,
   or return to the map to place pieces. With auto-advance on, the review warns that your seal can start

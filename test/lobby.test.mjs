@@ -22,14 +22,30 @@ function lobby({ started = false } = {}) {
   return g;
 }
 
-test("group names, roles and schedule stay on paper beside fixed actions", () => {
+test("war groups, battlefronts hub, and group vs war settings stay clearly separated", () => {
   const g = lobby();
-  g.DS.wars = [{ id: "other", host: "Piper", war: 2, status: "Registration open" }];
+  g.DS.wars = [
+    { id: "rowans-front2", name: "The Boys", frontName: "Chaos Front", groupKey: "rowans-group", modeId: "teams", host: "you", isHost: true, war: 1, status: "Registration open" },
+    { id: "other", host: "Piper", war: 2, status: "Registration open" }
+  ];
+  g.LIVE.config.name = "The Boys";
+  g.LIVE.config.groupKey = "rowans-group";
   const wars = g.warsSheet();
-  assert.match(wars, /<b>Your group · War 3<\/b><small>Current · Registration · Host/);
-  assert.match(wars, /<b>Piper’s group · War 2<\/b><small>Registration open · Player · other/);
-  assert.deepEqual([...wars.matchAll(/data-act="warselect" data-v="([^"]+)"[^>]*>(.*?)<\/button>/g)].map(m => m.slice(1)),
+  assert.match(wars, /<b>The Boys<\/b><small>Current · 2 battlefronts · Host/);
+  assert.match(wars, /<b>Piper’s group<\/b><small>Registration open · Player/);
+  assert.deepEqual([...wars.matchAll(/data-act="wargroup" data-v="([^"]+)"[^>]*>(.*?)<\/button>/g)].map(m => m.slice(1)),
     [["rowans-group", "Open"], ["other", "Open"]]);
+  g.sheet = { type: "battlefronts", groupKey: "rowans-group" };
+  const hub = g.battlefrontsSheet();
+  assert.match(hub, /data-act="warselect" data-v="rowans-group"[^>]*>Continue<\/button>/);
+  assert.match(hub, /data-act="warselect" data-v="rowans-front2"[^>]*>Play<\/button>/);
+  assert.match(hub, /data-act="warfrontset" data-v="rowans-group"/);
+  assert.match(hub, /data-act="warfrontset" data-v="rowans-front2"/);
+  assert.match(hub, /data-act="wargroupset" data-v="rowans-group"/);
+  g.openWarPanel("groupsettings");
+  const grpSet = g.warPanelSheet();
+  assert.match(grpSet, /Group settings/);
+  assert.match(grpSet, /id="groupname"/);
   g.openWarPanel("host");
   const host = g.warPanelSheet();
   assert.match(host, /<small>10pm · UTC<\/small>/);
