@@ -345,6 +345,7 @@ test("nobody, not even the host, can move the lock or the day being planned", as
   await assertFails(updateDoc(doc(db(HOST), "games", G), { startDate: "2026-11-01" }));
   await assertFails(updateDoc(doc(db(HOST), "games", G), { roster: { war: 1, week: "2026-11-12", uids: [HOST] } })); // the war's locked lords are the server's alone
   await assertFails(updateDoc(doc(db(HOST), "games", G), { skipDays: [] }));
+  await assertFails(updateDoc(doc(db(HOST), "games", G), { lobbyRemindedAt: now() }));
 });
 test("the host cannot hand the game to someone else or skip war numbers", async () => {
   await assertFails(updateDoc(doc(db(HOST), "games", G), { host: A }));
@@ -375,6 +376,7 @@ test("a new game cannot be created with the clock already set, or for another ho
   await assertFails(newGame(HOST, "fake-stream", "fake-invite", { battleStream: stream(now(), now() + hour) }));
   await assertFails(newGame(HOST, "game4", "fourth-invite", { planDay: "2026-01-01" }));
   await assertFails(newGame(HOST, "game5", "fifth-invite", { host: A }));
+  await assertFails(newGame(HOST, "game6", "sixth-invite", { lobbyRemindedAt: now() }));
 });
 test("an invite code cannot be pointed at a game you do not host", async () => {
   await assertFails(setDoc(doc(db(A), "invites", "hijacked-code"), { gameId: G, createdAt: 1 }));
