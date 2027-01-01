@@ -91,7 +91,7 @@ for (const name of engines) {
     });
     try {
       await tap('#sheet .pop-list [data-v="patch"]');
-      const headings = await page.locator("#sheet .body > h3").allTextContents();
+      const headings = await page.locator("#sheet .body > h3, #sheet .body > .patch-entry > h3").allTextContents();
       const position = label => headings.findIndex(h => h.includes(label));
       // Grouped releases may absorb follow-up patches. Check all current headings on either side of the dated notices.
       const patches = await js(() => PATCHES.filter(p => p.date >= "2026-12-18").map(p => [p.date, p.v]));
