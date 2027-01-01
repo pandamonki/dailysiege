@@ -45,7 +45,7 @@ service cloud.firestore {
     function unchanged(keys) { return !request.resource.data.diff(resource.data).affectedKeys().hasAny(keys); }
     function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
     // fields only the server may set: the day being planned and the instants orders lock
-    function serverFields() { return ['planDay', 'nextLockAt', 'nextPlanDay', 'lockAfter', 'clockWar', 'startDate', 'resolvedAt', 'remindedFor', 'testSkew', 'hall', 'roster', 'skipDays', 'battleStream', 'groupKey']; }
+    function serverFields() { return ['planDay', 'nextLockAt', 'nextPlanDay', 'lockAfter', 'clockWar', 'startDate', 'resolvedAt', 'remindedFor', 'lobbyRemindedAt', 'testSkew', 'hall', 'roster', 'skipDays', 'battleStream', 'groupKey']; }
 
     // Freeze this group's edits from lock through the final frame. A stalled
     // resolution releases after ten minutes (see functions/lib/clock.js).

@@ -24,7 +24,7 @@
   const SDK = ["app", "auth", "firestore"].map(n => `js/vendor/firebase/firebase-${n}-compat.js`);
   const FUNCTIONS_REGION = "australia-southeast1"; // must match REGION in functions/region.js
   const DEMO = { apiKey: "demo-key", authDomain: "demo-dailysiege.firebaseapp.com", projectId: "demo-dailysiege", appId: "demo" };
-  const SERVER_KEYS = ["planDay", "nextPlanDay", "nextLockAt", "lockAfter", "clockWar", "startDate", "resolvedAt", "remindedFor", "testSkew", "hall", "roster", "skipDays", "battleStream"]; // only the server writes these
+  const SERVER_KEYS = ["planDay", "nextPlanDay", "nextLockAt", "lockAfter", "clockWar", "startDate", "resolvedAt", "remindedFor", "lobbyRemindedAt", "testSkew", "hall", "roster", "skipDays", "battleStream"]; // only the server writes these
   const HIDDEN_KEYS = ["nextLockAt", "lockAfter", "resolvedAt", "remindedFor"];                                       // timestamps the game has no use for
   const CONFIG_KEYS = ["tz", "lockHour", "lobby", "lobbyEnds", "createdAt", "maxPlayers", "capFrom", "capPrev", "nextClose", "publicAlliances", "autoStart", "autoStartGap", "modeId", "mapId", "name"]; // what the host's settings screen may change
   const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
@@ -655,6 +655,17 @@
       return r;
     } catch (e) { say("Couldn't claim seat: " + errMsg(e)); return null; }
     finally { DS.busy = null; redraw(); }
+  };
+  DS.remindLobbyUnready = async () => {
+    if (!G || !G.id || !DS.user || DS.busy) return null;
+    DS.busy = "remind"; if (typeof renderLobby === "function") renderLobby();
+    try {
+      const r = await callServer("remindLobbyUnready", { gameId: G.id });
+      const who = r.names && r.names.length ? (r.names.length <= 2 ? r.names.join(" and ") : `${r.names.length} players`) : "unready players";
+      say(r.sent ? `Reminder sent to ${who}.` : `No push alerts enabled for ${who}.`);
+      return r;
+    } catch (e) { say(errMsg(e) || "Couldn't send reminder."); return null; }
+    finally { DS.busy = null; if (typeof renderLobby === "function") renderLobby(); redraw(); }
   };
   DS.allianceBoard = async payload => {
     if (!G || !G.id || DS.busy) return null;

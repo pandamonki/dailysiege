@@ -332,6 +332,15 @@ function renderLobby() {
   const canBegin = seats.roster.length >= 2 && seats.allReady;
   const sitNames = seats.sittingOut.map(([uid, p]) => esc(lordLabel(p) || nameOf(uid)));
   const unreadyNames = seats.unready.map(p => esc(lordLabel(p) || nameOf(p.uid)));
+  const otherUnready = [
+    ...seats.unready.filter(p => p.uid !== LIVE.uid),
+    ...Object.entries(LIVE.players).filter(([uid, p]) => uid !== LIVE.uid && !p.left && !p.bot && p.pending && !isSittingOut(p) && !isReady(p)).map(([uid, p]) => ({ ...p, uid })),
+  ];
+  const remindWait = cfg.lobbyRemindedAt ? Math.max(0, Math.ceil((Number(cfg.lobbyRemindedAt) + 30 * 60000 - Date.now()) / 60000)) : 0;
+  const remindBusy = window.DS && DS.busy === "remind";
+  const remindBtn = window.DS && otherUnready.length
+    ? `<button class="btn wood" data-act="lobbyremind"${DS_BUSY() || remindWait > 0 ? " disabled" : ""}>${remindBusy ? "Sending reminder…" : remindWait > 0 ? `Reminded (${remindWait}m)` : `Remind unready (${otherUnready.length})`}</button>`
+    : "";
   el.innerHTML = `<div class="lwrap">${heading("The Muster Hall")}
     ${lobbySettingsCardHTML(cfg, host)}
     <div class="lbox lbox-tight">
@@ -341,8 +350,8 @@ function renderLobby() {
     </div>
     <div class="lbox lbox-tight">
       ${mySit ? `<div class="lactions lpair"><button class="btn green" data-act="lobbysitout"${off}>${sitBtnLabel}</button></div><small class="muted">You're taking a break from War ${curWarNo()}. All your Hall of Fame stats are kept.</small>` : ""}
-      ${host ? `<div class="lactions lpair"><button class="btn green" data-act="waropen" data-v="start"${canBegin ? "" : " disabled"}>Begin War</button></div>` : ""}
-      ${!mySit ? `<small class="muted">${host && !canBegin ? (seats.roster.length < 2 ? "At least two lords are needed to begin." : `Waiting for Ready: ${unreadyNames.join(", ")}`) : "All seated players must mark Ready before the war can begin."}</small>` : ""}
+      ${host || remindBtn ? `<div class="lactions lpair">${host ? `<button class="btn green" data-act="waropen" data-v="start"${canBegin ? "" : " disabled"}>Begin War</button>` : ""}${remindBtn}</div>` : ""}
+      ${!mySit ? `<small class="muted">${!canBegin ? (seats.roster.length < 2 ? "At least two lords are needed to begin." : `Waiting for Ready: ${unreadyNames.join(", ")}`) : "All seated players are ready."}</small>` : ""}
       <div class="lfoot-links">
         ${hasPostWarHall() ? `<button class="btn small" data-act="lobbyhall"${off}>Hall of fame</button>` : `<button class="btn small" data-act="open" data-v="hall"${off}>Hall of fame</button>`}
         ${!mySit ? `<button class="btn small" data-act="lobbysitout"${off}>${sitBtnLabel}</button>` : ""}
