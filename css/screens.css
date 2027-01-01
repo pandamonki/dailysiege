@@ -199,6 +199,16 @@
 .lcard-nm > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .lcard small { color: var(--ink-soft); font-size: 11.5px; }
 .lban { width: 28px; height: 37px; image-rendering: pixelated; } .lhero { width: 32px; height: 32px; image-rendering: pixelated; }
+.lbench { border-style: dashed; border-color: var(--wood); background: linear-gradient(180deg, rgba(235, 220, 188, .92), rgba(224, 205, 166, .94)); }
+.lbench .lhead-row { flex-wrap: wrap; }
+.lbench h3 { color: var(--wood-dark); }
+.lbench-note { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; color: var(--ink-soft); background: rgba(53, 32, 16, .09); border: 1px solid var(--line); white-space: nowrap; }
+.lbench-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
+.lbench-card { display: grid; grid-template-columns: 36px 28px minmax(0, 1fr); gap: 7px; align-items: center; padding: 5px 8px; border: 1px dashed var(--line-strong); border-radius: 9px; background: rgba(255, 250, 236, .52); }
+.lbench-card.me { border: 2px solid var(--azure); background: rgba(43, 95, 168, .1); grid-column: 1 / -1; }
+.lbench-card small { color: var(--ink-soft); font-size: 11.5px; }
+.lbench-ban { opacity: .72; filter: saturate(.55); }
+.lbench-pill { display: inline-flex; width: fit-content; align-items: center; padding: 1px 6px; border-radius: 999px; font-family: var(--f-body); font-size: 11px; font-weight: 700; line-height: 1.25; background: rgba(110, 71, 38, .14); color: var(--wood-dark); border: 1px solid rgba(110, 71, 38, .35); white-space: nowrap; }
 .lrow { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--line); }
 .lrow input { flex: 1 1 180px; min-width: 180px; }
 .hlist { display: grid; gap: 9px; }
