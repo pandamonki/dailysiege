@@ -546,8 +546,10 @@ Deployment tiles split into two zones (`zoneOfTile` in `js/config/orders.js`).
   devices. Publish now or schedule in the displayed time zone. Popup and push delivery can expire. The server checks
   schedules every five minutes.
 - Cancelling a schedule or saving it as a draft unschedules the notice and cancels its queued push. Live notices
-  can be hidden and restored as drafts. Eligible live notices with no sent or queued push can use **Review push**
-  once. Pushes cannot be recalled. Delivery status reports acceptance, partial success or failure.
+  can be edited in place (keeping their original publication time and prior push status, with an option to show
+  the popup again to previous readers), or hidden and restored as drafts. Eligible live notices with no sent or
+  queued push can use **Review push** once (or opt into a one-time push while editing). Pushes cannot be recalled.
+  Delivery status reports acceptance, partial success or failure.
 
 ### Tavern and battle screens
 
