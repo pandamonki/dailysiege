@@ -284,6 +284,12 @@ function cleanImage(raw) {
 
 const ANN_CATS = ["announcement", "patch", "event", "maintenance"];
 const ANN_CTAS = ["", "shop", "tavern", "alli", "orders", "patch"];
+function cleanCtaTarget(raw) {
+  const s = String(raw || "").trim();
+  if (ANN_CTAS.includes(s)) return s;
+  if (/^patch:v\d+(?:\.\d+){1,3}$/.test(s)) return s;
+  return "";
+}
 
 function optTime(value) {
   if (value == null) return null;
@@ -385,7 +391,7 @@ async function saveAnnouncement(db, send, payload) {
       category: ANN_CATS.includes(payload.category) ? payload.category : "announcement",
       showPopup, inPatchNotes, pinned: inPatchNotes && !!payload.pinned,
       ctaLabel: String(payload.ctaLabel || "").trim().slice(0, 40),
-      ctaTarget: ANN_CTAS.includes(payload.ctaTarget) ? payload.ctaTarget : "",
+      ctaTarget: cleanCtaTarget(payload.ctaTarget),
       status: draft ? "draft" : schedule ? "scheduled" : "published", active,
       publishedAt: isLiveEdit ? (current.publishedAt || current.createdAt || now) : (active ? now : null),
       timing, publishAt, expiresAt,

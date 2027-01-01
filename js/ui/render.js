@@ -85,6 +85,11 @@ function renderSheet() {
   const b = p.querySelector(".body, .pop-card");
   const restoring = sheet.backScroll != null;
   if (b) b.scrollTop = restoring ? sheet.backScroll : sheet.keep && renderedSheet === sheet ? scroll : 0;
+  if (b && !restoring && sheet.focusPatch) {
+    const target = [...b.querySelectorAll("[data-patch]")].find(el => el.dataset.patch === sheet.focusPatch);
+    if (target) b.scrollTop = Math.max(0, target.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop - 8);
+    delete sheet.focusPatch;
+  }
   if (restoring) {
     p.querySelectorAll("[data-act]")[sheet.backFocus]?.focus({ preventScroll: true });
     delete sheet.backFocus; delete sheet.backScroll;

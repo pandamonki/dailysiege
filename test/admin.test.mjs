@@ -627,3 +627,53 @@ test("Consolidated v2.0 patch notes and What's New omit unreleased heroes, maps,
   assert.match(rel20Block, /id: "2\.0"/);
   assert.doesNotMatch(rel20Block, /Paladin|Necromancer|Timberwall|Two Sides|Ranked Climb|Parallel Battlefronts|Anti-Heal/i);
 });
+
+test("announcement CTA links support targeting a specific patch notes version", async () => {
+  const rows = {}, db = database(rows), send = async () => {};
+  await saveAnnouncement(db, send, { ...draft, id: "patchver1", mode: "publish", timing: "now", sendPush: false, ctaTarget: "patch:v2.0", ctaLabel: "Read v2.0" });
+  assert.equal(rows["announcements/patchver1"].ctaTarget, "patch:v2.0");
+  await saveAnnouncement(db, send, { ...draft, id: "patchver2", mode: "publish", timing: "now", sendPush: false, ctaTarget: "patch:v1.50.7" });
+  assert.equal(rows["announcements/patchver2"].ctaTarget, "patch:v1.50.7");
+  for (const bad of ["patch:", "patch:bad", "patch:v2.0/x", "patch:v2"]) {
+    await saveAnnouncement(db, send, { ...draft, id: "patchbad_" + bad.replace(/[^a-z0-9]/gi, ""), mode: "publish", timing: "now", sendPush: false, ctaTarget: bad });
+    assert.equal(rows["announcements/patchbad_" + bad.replace(/[^a-z0-9]/gi, "")].ctaTarget, "");
+  }
+
+  // Client editor round-trip + anncta action + patchSheet focus markup
+  const { ctx, actions } = portal();
+  ctx.PATCHES = [
+    { v: "v2.0 · Major Balance & War Rework", date: "2027-01-01", size: "large", large: ["Big changes"] },
+    { v: "v1.51 · Live battles", date: "2026-12-23", size: "large", large: ["Live watching"] },
+  ];
+  ctx.sheet = {
+    type: "admin", owner: "staff", tab: "notifs", loading: false,
+    data: { announcements: [{ id: "ann1", status: "published", version: 2, title: "Update", body: "See notes", ctaTarget: "patch:v1.51", ctaLabel: "See v1.51" }] },
+  };
+  ctx.adminEdit("ann1");
+  assert.equal(ctx.sheet.draft.ctaTarget, "patch");
+  assert.equal(ctx.sheet.draft.ctaPatch, "v1.51");
+  const payload = ctx.adminPayload(ctx.sheet.draft);
+  assert.equal(payload.ctaTarget, "patch:v1.51");
+  assert.equal("ctaPatch" in payload, false);
+  assert.equal(ctx.admLinkLabel("patch:v1.51"), "View patch notes · v1.51 · Live battles");
+
+  // Clicking the CTA button opens Patch Notes focused on v1.51
+  let marked = null;
+  ctx.markCustomAnnSeen = id => { marked = id; };
+  actions.anncta("patch:v1.51", "ann1");
+  assert.equal(marked, "ann1");
+  assert.deepEqual({ ...ctx.sheet }, { type: "patch", focusPatch: "v1.51", highlightPatch: "v1.51" });
+
+  // patchSheet marks entries with data-patch and highlights only the linked version
+  const infoSrc = fs.readFileSync(new URL("../js/ui/sheets/info.js", import.meta.url), "utf8");
+  const pStart = infoSrc.indexOf("function patchVersionKey");
+  const pEnd = infoSrc.indexOf("function goldSheet()");
+  vm.runInContext(infoSrc.slice(pStart, pEnd), ctx);
+  const html = ctx.patchSheet();
+  assert.match(html, /class="patch-entry" data-patch="v2\.0"/);
+  assert.match(html, /class="patch-entry patch-focus" data-patch="v1\.51"/);
+
+  // Plain "patch" still opens the top without focus
+  actions.anncta("patch", "ann1");
+  assert.deepEqual({ ...ctx.sheet }, { type: "patch" });
+});

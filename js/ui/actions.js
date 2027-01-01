@@ -752,7 +752,10 @@ const A = {
     else if (v === "alli") sheet = { type: "orders", grp: "alli" };
     else if (v === "orders") sheet = { type: "orders", grp: "ord" };
     else if (v === "patch") sheet = { type: "patch" };
-    else sheet = null;
+    else if (typeof v === "string" && /^patch:v\d+(?:\.\d+){1,3}$/.test(v)) {
+      const ver = v.slice(6);
+      sheet = { type: "patch", focusPatch: ver, highlightPatch: ver };
+    } else sheet = null;
   },
   allytoggleplans: () => {
     if (!S) return;

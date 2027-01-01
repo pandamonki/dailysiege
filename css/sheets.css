@@ -1278,6 +1278,8 @@ details.fg-host[open] > summary { margin-bottom: 8px; }
 .ann-card { display: grid; gap: 4px; padding-top: 6px; border-top: 1px dashed rgba(92, 61, 32, .22); }
 .ann-card p { margin: 0; font-size: 13.5px; line-height: 1.4; }
 .ann-title { font-size: 14.5px; }
+.patch-entry { display: grid; gap: 11px; scroll-margin-top: 8px; }
+.patch-focus { padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--gold); background: rgba(214, 164, 60, .14); }
 
 /* Team-grouped scoreboards */
 .tgrp { border: 2px solid var(--tc, var(--line-strong)); border-radius: 11px; background: var(--parchment-card); margin: 0 0 8px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0, 0, 0, .06); }
