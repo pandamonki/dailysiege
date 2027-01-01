@@ -820,10 +820,54 @@
   // An account can be in several games. users/{uid}.games lists them and gameId is the one open on this device.
   // DS.wars: [{ id, host, day, status, current }] for the war switcher, refreshed when a war is opened.
   DS.wars = [];
+  const normNotifyPrefs = raw => {
+    const src = raw && typeof raw === "object" ? raw : {};
+    const wars = {};
+    if (src.wars && typeof src.wars === "object") {
+      for (const [gid, w] of Object.entries(src.wars)) {
+        if (!w || typeof w !== "object") continue;
+        wars[gid] = {
+          muted: w.muted === true,
+          lobby: w.lobby !== false,
+          reminder: w.reminder !== false,
+          battle: w.battle !== false,
+          diplomacy: w.diplomacy !== false,
+        };
+      }
+    }
+    return { announcements: src.announcements !== false, wars };
+  };
+  DS.notifyPrefs = normNotifyPrefs(null);
+  DS.setNotifyPref = async (scope, key, value) => {
+    if (!DS.user || DS.emulator) return false;
+    const uid = DS.user.uid;
+    const next = normNotifyPrefs(DS.notifyPrefs);
+    if (scope === "global") {
+      if (key === "announcements") next.announcements = !!value;
+    } else if (scope) {
+      const w = next.wars[scope] || (next.wars[scope] = { muted: false, lobby: true, reminder: true, battle: true, diplomacy: true });
+      if (key === "muted") w.muted = !!value;
+      else if (["lobby", "reminder", "battle", "diplomacy"].includes(key)) {
+        w[key] = !!value;
+        if (w[key] && w.muted) w.muted = false;
+      }
+    }
+    const prev = DS.notifyPrefs;
+    DS.notifyPrefs = next;
+    redraw();
+    try {
+      await fs.collection("users").doc(uid).set({ notifyPrefs: copy(next) }, { merge: true });
+      return true;
+    } catch (e) {
+      if (DS.user?.uid === uid) { DS.notifyPrefs = prev; say("Couldn't save alert settings. Check your connection."); redraw(); }
+      return false;
+    }
+  };
   let listRequest = 0;
   async function listWars() {
     if (!DS.user) return; const uid = DS.user.uid, request = ++listRequest;
     try { const u = await fs.collection("users").doc(uid).get(), list = (u.exists && u.get("games")) || [];
+      if (DS.user?.uid === uid && listRequest === request) DS.notifyPrefs = normNotifyPrefs(u.exists ? u.get("notifyPrefs") : null);
       const wars = (await Promise.all(list.map(async gid => { try {
         const gr = fs.collection("games").doc(gid), gs = await gr.get(); if (!gs.exists) return null; const g = gs.data(), m = await gr.collection("members").doc(uid).get(); if (!m.exists) return null;
         const hs = g.host ? await gr.collection("players").doc(g.host).get().catch(() => null) : null, host = g.host === uid ? "you" : (hs && hs.exists && (hs.get("nick") || hs.get("real"))) || "a friend";

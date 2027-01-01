@@ -512,10 +512,12 @@ Deployment tiles split into two zones (`zoneOfTile` in `js/config/orders.js`).
 - **Patch notes** lists releases and announcements by publication date, newest first. A pin highlights an announcement
   without changing its position. On the same day, releases appear in descending version order above that day's announcements.
 - **Settings** includes account access, music volume, effects and **Mute all** (shared with the title and map sound
-  buttons). Device alerts cover unsealed orders an hour before lock, results, diplomacy and announcements. On iPhone,
-  open the game from the Home Screen. Installation and permission guidance depend on the device. Signing out attempts
-  to disconnect alerts. If removal fails, the game warns that alerts could continue and asks before signing out anyway.
-  Use **Retry removal** if removal is pending.
+  buttons). Device alerts cover lobby ready checks, unsealed orders an hour before lock, battle results, diplomacy and
+  announcements, with per-war mute and per-category toggles (`users/{uid}.notifyPrefs`). When multiple wars trigger
+  battle results or unsealed-order reminders in the same sweep, they are grouped into a single summary notification. On
+  iPhone, open the game from the Home Screen. Installation and permission guidance depend on the device. Signing out
+  attempts to disconnect alerts. If removal fails, the game warns that alerts could continue and asks before signing
+  out anyway. Use **Retry removal** if removal is pending.
 - **Help & feedback** includes How to play, Tutorial wizard, **Practice against bots**, feedback boards (Ideas, Feedback
   and Fixes) and **Diagnostics and repair**. Practice has its own saved progress, new-player preview, testing tools and
   restart from Day 1. Copied diagnostics contain private orders, army details, battle inputs, the war clock

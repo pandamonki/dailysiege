@@ -42,6 +42,53 @@ function blockedSteps(kind) {
 }
 const ALERTS_WHAT = `An hour before orders lock (only if yours aren't sealed), and when the battle's results are in. You can also receive diplomacy updates and game announcements.`;
 
+const NOTIFY_CATS = [
+  ["lobby", "Lobby ready"],
+  ["reminder", "Orders reminder"],
+  ["battle", "Battle ready"],
+  ["diplomacy", "Alliances"],
+];
+function warNotifyState(gid) {
+  const w = window.DS && DS.notifyPrefs && DS.notifyPrefs.wars && DS.notifyPrefs.wars[gid];
+  return {
+    muted: !!(w && w.muted === true),
+    lobby: !(w && w.lobby === false),
+    reminder: !(w && w.reminder === false),
+    battle: !(w && w.battle === false),
+    diplomacy: !(w && w.diplomacy === false),
+  };
+}
+function notifyPrefsSection() {
+  if (!(window.DS && DS.user)) return "";
+  const annOn = !(DS.notifyPrefs && DS.notifyPrefs.announcements === false);
+  const wars = Array.isArray(DS.wars) ? [...DS.wars].sort((a, b) => (b.current ? 1 : 0) - (a.current ? 1 : 0)) : [];
+  const warCards = wars.length ? wars.map(w => {
+    const p = warNotifyState(w.id);
+    const title = w.name ? `${w.name}` : `War ${w.war || 1}`;
+    const sub = w.name ? `War ${w.war || 1} · ${w.status || ""}`.replace(/ · $/, "") : `Hosted by ${w.host || "a friend"}${w.status ? " · " + w.status : ""}`;
+    const pills = NOTIFY_CATS.map(([ck, lbl]) => {
+      const on = !p.muted && p[ck];
+      return `<button type="button" class="np-pill${on ? " on" : ""}" data-act="npwar" data-v="${esc(w.id)}" data-k="${ck}" aria-pressed="${on}">${on ? "✓ " : ""}${lbl}</button>`;
+    }).join("");
+    return `<div class="np-war${p.muted ? " muted-war" : ""}">
+      <div class="np-head">
+        <div class="np-title"><b>${esc(title)}</b>${w.current ? `<span class="np-cur">Current</span>` : ""}<small>${esc(sub)}</small></div>
+        <button type="button" class="btn small np-mute${p.muted ? " is-muted" : ""}" data-act="npwar" data-v="${esc(w.id)}" data-k="muted" aria-pressed="${p.muted}">${p.muted ? "Unmute" : "Mute war"}</button>
+      </div>
+      ${p.muted ? `<div class="np-muted-note">All alerts muted for this war.</div>` : `<div class="np-grid">${pills}</div>`}
+    </div>`;
+  }).join("") : `<p class="muted">Join a friends war to customise alerts per war.</p>`;
+  return `<div class="sec tight np-sec">
+    <h3>Alert preferences</h3>
+    <div class="np-global">
+      <div><b>Game announcements</b><small>Major updates and events</small></div>
+      <button type="button" class="np-pill${annOn ? " on" : ""}" data-act="npglobal" data-v="announcements" aria-pressed="${annOn}">${annOn ? "✓ On" : "Off"}</button>
+    </div>
+    ${warCards}
+    <p class="muted np-note">When several wars trigger at once, alerts are grouped into one notification.</p>
+  </div>`;
+}
+
 function appTipSheet() {
   if (!sheet.marked && (sheet.k === "install" || sheet.k === "alerts" || sheet.k === "seal")) { sheet.marked = true; tipMark(sheet.k); if (sheet.k === "seal") tipMark("alerts"); appTipShown = true; }
   const k = sheet.k || sheet.id, kind = phoneKind(), st = alertState(), one = typeof PWA !== "undefined" && PWA.hasPrompt();
@@ -52,16 +99,17 @@ function appTipSheet() {
     ${one && kind !== "ios" ? `<div class="decision-footer">${later}<button class="btn wax" data-act="tipinstall">Install</button></div>`
       : `<button class="btn wax" data-act="close">Got it</button>`}</div>`;
   if (k === "alerts" || k === "seal") return head(null, k === "seal" ? "Orders sealed" : "Battle alerts", k === "seal" ? "Want a ping when the results are in?" : "Never miss a battle") + `<div class="body tipcard">
-    <p>${ALERTS_WHAT}</p><p class="muted">You can switch them off any time from the Menu.</p>
+    <p>${ALERTS_WHAT}</p><p class="muted">You can switch them off or customise per war any time from Settings.</p>
     <div class="decision-footer">${later}<button class="btn wax" data-act="tipalerts">Turn on alerts</button></div></div>`;
   // k === "menu": the always-there switch, whatever this device can do
+  if (!sheet.warsLoaded && window.DS && DS.user && DS.listWars) { sheet.warsLoaded = true; DS.listWars(); }
   const body = st === "pending" ? `<p>Device alert removal is incomplete.</p><button class="btn wood" data-act="dspushoff">Retry removal</button>`
-    : st === "on" ? `<p>🔔 Alerts are <b>on</b> for this device.</p><p class="muted">${ALERTS_WHAT}</p><div class="row"><button class="btn" data-act="dspushoff">Turn off on this device</button></div>`
+    : st === "on" ? `<p>🔔 Alerts are <b>on</b> for this device.</p><div class="row"><button class="btn small" data-act="dspushoff">Turn off on this device</button></div>`
     : st === "ask" ? `<p>${ALERTS_WHAT}</p><div class="row"><button class="btn wax" data-act="tipalerts">🔔 Turn on alerts</button></div>`
     : st === "install" ? `<p>On iPhone, battle alerts work once the game is on your Home Screen and opened from there.</p>${installSteps("ios")}`
     : st === "blocked" ? `${blockedSteps(kind)}<div class="row"><button class="btn wax" data-act="tipalerts">🔔 Try again</button></div>`
     : `<p class="muted">${window.DS && DS.user ? "This browser can't show alerts. Try the game installed on your phone." : "Battle alerts come with a friends war. Sign in with Play with friends to use them."}</p>`;
-  return head(null, "Device alerts", "On this device") + `<div class="body tipcard">${window.DS && DS.pushError ? `<p role="alert">${esc(DS.pushError)}</p>` : ""}${body}
+  return head(null, "Device alerts", "On this device & per war") + `<div class="body tipcard">${window.DS && DS.pushError ? `<p role="alert">${esc(DS.pushError)}</p>` : ""}<div class="sec tight">${body}</div>${notifyPrefsSection()}
     ${typeof PWA !== "undefined" && PWA.canOffer() && st !== "install" ? `<div class="sec tight"><button class="btn small" data-act="pwainstall">📲 Install the app</button></div>` : ""}
     <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
 }
@@ -76,7 +124,9 @@ let badgeWas = null;
 function syncAppBadge() {
   try {
     if (!("setAppBadge" in navigator) || !("Notification" in window) || Notification.permission !== "granted") return;
-    const want = !!(appLive() && S && mode === "plan" && !S.locked && alertState() === "on");
+    const gid = window.DS && DS.gameId;
+    const wp = gid ? warNotifyState(gid) : { muted: false, reminder: true };
+    const want = !!(appLive() && S && mode === "plan" && !S.locked && alertState() === "on" && !wp.muted && wp.reminder);
     if (want === badgeWas) return; badgeWas = want;
     (want ? navigator.setAppBadge(1) : navigator.clearAppBadge()).catch(() => {});
   } catch (e) {}
