@@ -392,9 +392,9 @@ test("regression #8 (v1.39): betrayal escort detonates bomb, awards treachery, a
   assert.ok(!r.pairsEnd.includes("a|b"), "Betrayed alliance must shatter");
 });
 
-test("regression #9 (v1.37 / direct item pricing): Rune of Homecoming has 30s reusable CD and itemCost uses direct ITEMS.cost", () => {
+test("regression #9 (v1.37 / direct item pricing): Rune of Homecoming has 33s reusable CD and itemCost uses direct ITEMS.cost", () => {
   const r = sim.run(`({ cd: ITEMS.scroll.cd, kind: ITEMS.scroll.kind, cost: itemCost("gauntlets"), raw: ITEMS.gauntlets.cost })`);
-  assert.equal(r.cd, 30);
+  assert.equal(r.cd, 33);
   assert.equal(r.kind, "use");
   assert.equal(r.cost, r.raw, "itemCost should equal ITEMS.cost directly");
 });
@@ -1321,13 +1321,13 @@ test("balance overrides: all item effect stats (including Talisman of Will) are 
     const reset = itemDesc("talisman");
     return { before, after, evBefore, evAfter, shAfter, frAfter, reset };
   })()`);
-  assert.match(r.before, /40% shorter/);
+  assert.match(r.before, /36% shorter/);
   assert.match(r.after, /50% shorter/);
-  assert.match(r.evBefore, /20% chance/);
+  assert.match(r.evBefore, /18% chance/);
   assert.match(r.evAfter, /35% chance/);
   assert.match(r.shAfter, /220 damage/);
   assert.match(r.frAfter, /45%/);
-  assert.match(r.reset, /40% shorter/);
+  assert.match(r.reset, /36% shorter/);
 });
 
 test("hero ultimates: cooldown-based multi-cast in one match and configurable via balance overrides", () => {
@@ -3427,7 +3427,7 @@ test("ultimate after-effect animations: all ground zones, aerial overlays, and h
   for (const [k, n] of Object.entries(out.extras)) assert.ok(n > 10, `extra ultimate fx ${k} should emit draw calls (got ${n})`);
 });
 
-test("anti-heal items (Orb of Poison 40%, Necrotic Blade 80%) and stackability descriptions", () => {
+test("anti-heal items (Orb of Poison 36%, Necrotic Blade 72%) and stackability descriptions", () => {
   const h = loadClientHarness([]);
   const out = h.run(`(() => {
     const nb = ITEMS.stormedge;
@@ -3446,12 +3446,12 @@ test("anti-heal items (Orb of Poison 40%, Necrotic Blade 80%) and stackability d
     };
   })()`);
   assert.equal(out.nbName, "Necrotic Blade");
-  assert.equal(out.nbAtk, 9);
-  assert.equal(out.nbAs, 0.15);
-  assert.equal(out.necroHealCut, 0.8);
-  assert.equal(out.venomHealCut, 0.4);
-  assert.match(out.voDesc, /40%/);
-  assert.match(out.nbDesc, /80%/);
+  assert.equal(out.nbAtk, 8);
+  assert.equal(out.nbAs, 0.135);
+  assert.equal(out.necroHealCut, 0.72);
+  assert.equal(out.venomHealCut, 0.36);
+  assert.match(out.voDesc, /36%/);
+  assert.match(out.nbDesc, /72%/);
   assert.deepEqual([...out.missingStackNote], [], "every item live description should mention stackability");
 });
 

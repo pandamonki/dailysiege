@@ -1499,7 +1499,7 @@ test("elimination bubbles distinguish castles, heroes with the same name and cla
 
 test("a custom castle taunt follows a quick hero kill while the default still respects the cooldown", () => {
   const r = combatFixture(`
-    a.level = 25; a.cls = "rogue"; a.items = ["rapier", "daedalus", "mkb", "warblade", "stormedge", "banner"]; a.front = "conquest";
+    a.level = 25; a.cls = "rogue"; a.items = ["rapier", "daedalus", "corruptorb", "warblade", "stormedge", "banner"]; a.front = "conquest";
     a.pieces = [champ(b.castle[0], b.castle[1] + 1)];
     for (const rival of [b, c, d]) rival.pieces = [champ(...rival.castle)];
     a.banner = { te: "Default!", tc: "Rubble!", th: ids.slice(1).map(uid => ({ uid, line: "Bye!" })) };
@@ -1638,7 +1638,7 @@ test("attack items add whole bonuses once per distinct item in both battle modes
       const base = hero([]), equipped = hero(["whetstone", "gauntlets", "daedalus", "daedalus"]);
       return [equipped.atk0 - base.atk0, equipped.fatk];
     });`);
-  assert.deepEqual(result, [[44, 44], [44, 44]]);
+  assert.deepEqual(result, [[40, 40], [40, 40]]);
 });
 
 test("the Divine Rapier adds 100 to weapon hits before armour and leaves Chain Lightning unchanged", () => {

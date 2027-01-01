@@ -245,14 +245,14 @@ Menus, registration, planning and deployment checked against the code on 19 Dec 
 The simulator keeps fractional values throughout a hit (`deal` and `heal` in `js/sim/battle.js`, `basic` and `onDealt` in `js/sim/heroTrees.js`).
 
 1. **Calculate attack.** Use `base attack × (1 + 0.08 × (level − 1)) + flat item bonuses`. Whetstone adds 5,
-   Gauntlets of Power adds 9, and Daedalus adds 30 (after the 15% item scale). Round each scaled attack bonus to the nearest integer before adding it.
-   Each distinct item counts once, so all three add 44. Planning and replays show the combined item bonus in green
+   Gauntlets of Power adds 9, and Daedalus adds 26 (after the 15% item scale). Round each scaled attack bonus to the nearest integer before adding it.
+   Each distinct item counts once, so all three add 40. Planning and replays show the combined item bonus in green
    alongside the hero’s or Captain’s base attack.
    Skills that use attack include these bonuses at their own rate. For example, Shield Bash adds half the hero's attack
    and Ambush doubles the sum of its base damage and attack.
 2. **Calculate the hit.** Divine Rapier adds 100 to each weapon hit before crits and defences. It adds nothing to ability formulas,
-   damage over time or reflections. Crystalys gives basic attacks a 25% chance of a 1.8× critical hit. Daedalus replaces that
-   roll with a 25% chance of 2.2×. If the Ranger's Focused Aim scores a crit, its 1.75× takes priority over the item crit.
+   damage over time or reflections. Crystalys gives basic attacks a 25% chance of a 1.72× critical hit. Daedalus replaces that
+   roll with a 25% chance of 2.08×. If the Ranger's Focused Aim scores a crit, its 1.75× takes priority over the item crit.
 3. **Multiply the applicable bonuses and reductions.** These include crits, damage buffs, army temper, the type matchup and
    the target's defences. From 1:40, hits through `deal` gain another 25% damage (`SUDDEN`). Armour and ordinary damage reduction
    add together, reduced by armour penetration and capped at 80%. Other effects such as Iron Standard apply separately.
@@ -267,7 +267,7 @@ and 85% to Hero or fortified armour (including castles and walls). Hero armour t
 80% from siege and 100% from pure damage. Soldiers and summons deal a further 10% less to heroes (`HERO_GUARD`).
 Magic deals 60% damage against fortified armour.
 
-**Vampiric Fang** gives 13.8% lifesteal on health lost by each target. Basic attacks, abilities, splash, damage over time and reflected damage can all trigger it. Castles count.
+**Vampiric Fang** gives 12.4% lifesteal on health lost by each target. Basic attacks, abilities, splash, damage over time and reflected damage can all trigger it. Castles count.
 Walls use a separate calculation (`hitWall`) and give no lifesteal.
 
 **Runed Blade** gives soldiers 10% lifesteal. Raiders with Pillager's Rush get another 20%, for 30% total.
@@ -276,30 +276,29 @@ The Shaman's **Spirit Leech** heals alongside Fang for 5%, 8.75%, 12.5% or 16.25
 Last Stand Offering multiplies only the Spirit Leech portion of the heal. Spirit Wolves and Blood Pact also use actual health lost.
 
 For example, a hero with Fang lands a hit worth 100 damage after defences. Against a target with 100 or more health,
-the hero can recover 13.8 health. Against a target with only 20 health left, the same hit can restore just 2.76.
+the hero can recover 12.4 health. Against a target with only 20 health left, the same hit can restore just 2.48.
 
 ### Other item effects
 
-- **Block** values after the 15% item bonus are 4.6 for Iron Buckler, 6.9 for Ring of Protection, 9.7 for Vanguard,
-  11.5 for Mirror Shield, and 13.8 for Shiva's Guard (ranged heroes receive 70% of flat damage block). These apply to weapon hits only. Monkey King Bar (`mkb`) grants flat attack and **True Strike** (normal attacks cannot be dodged or missed). **Sparkstone** (`sparkstone`) gives every 3rd basic attack **True Strike** and zaps the target for 35 bonus magic damage. Combined item + skill dodge is capped at 40% (excluding Blade Fury) and combined damage reduction is capped at 75% (excluding Anti-Magic Shell immunity).
+- **Block** values after the 15% item bonus are 4.6 for Iron Buckler, 6.9 for Ring of Protection, 8.7 for Vanguard,
+  10.4 for Mirror Shield, and 12.4 for Shiva's Guard (ranged heroes receive 70% of flat damage block). These apply to weapon hits only. Monkey King Bar (`mkb`) grants flat attack and **True Strike** (normal attacks cannot be dodged or missed). **Sparkstone** (`sparkstone`) gives every 3rd basic attack **True Strike** and zaps the target for 35 bonus magic damage. Combined item + skill dodge is capped at 40% (excluding Blade Fury) and combined damage reduction is capped at 75% (excluding Anti-Magic Shell immunity).
 - **Orbs** work together when a hit leaves the target alive. Further hits refresh Orb of Poison's 3-second duration.
-  Its base rate of 8 damage per second gives 0.8 per tick (at least 1 damage every 0.1s before shields) and it also cuts target healing by **40%** for 3s.
-  **Necrotic Blade** (Tier 4, 1440g, `+10` attack and `+15%` passive attack speed) cuts target healing by **80%** for 3s on hit. Healing reductions do not stack (highest applies).
-  Orb of Corruption makes the target take 20% more damage for 3s starting after the triggering hit.
-  On a normal hit, Orb of Fire starts each splash at 40% of the main hit's damage. Foes within 1.5 tiles
+  Its base rate of 7.2 damage per second gives 0.72 per tick (at least 1 damage every 0.1s before shields) and it also cuts target healing by **36%** for 3s.
+  **Necrotic Blade** (Tier 4, 1295g, `+9` attack and `+13.5%` passive attack speed) cuts target healing by **72%** for 3s on hit. Healing reductions do not stack (highest applies).
+  Orb of Corruption makes the target take 18% more damage for 3s starting after the triggering hit.
+  On a normal hit, Orb of Fire starts each splash at 45% of the main hit's damage. Foes within 1.5 tiles
   each take a separate hit with its own multipliers and defences. Every item description states whether its effects are stackable or non-stackable with similar items.
 - **Aura items** affect the holder, their troops and nearby allies, excluding castles. Within 3 tiles, Banner of Might adds
-  20% damage, Iron Standard cuts incoming damage by 18%, Aegis Cuirass adds 15% attack speed, and Mender's Charm restores 9 health per second. Pipe of Insight
-  cuts hero ability damage by 30% within 4 tiles. Different auras combine. Copies of an aura never stack (`auraV2`).
-- **Healing Salve** restores 220 health below half health. Mending Herbs restore 3 per second. Ring of Health adds 121
-  maximum health and restores 5 per second. Boots of Speed add 0.48 tiles per second.
-- **Anti-Magic Shell** activates on engagement with an enemy hero when ready. For 6.5s it sets the damage multiplier
+  18% damage, Iron Standard cuts incoming damage by 16.2%, Aegis Cuirass adds 13.5% attack speed, and Mender's Charm restores 8.1 health per second. Pipe of Insight
+  cuts hero ability damage by 27% within 4 tiles. Different auras combine. Copies of an aura never stack (`auraV2`).
+- **Healing Salve** restores 220 health below half health. Mending Herbs restore 3 per second. Ring of Health adds 109
+  maximum health and restores 4.5 per second. Boots of Speed add 0.48 tiles per second.
+- **Anti-Magic Shell** activates on engagement with an enemy hero when ready. For 5.85s it sets the damage multiplier
   for hero abilities, ultimates and magic attacks to zero. The 1 damage minimum still applies before shields.
-  Talisman of Will shortens stuns, roots, slows and silences by 40%.
+  Talisman of Will shortens stuns, roots, slows and silences by 36%.
 - **Rune of Homecoming** can trigger more than 4 tiles from home when the castle comes under attack or the hero drops below
-  30% health. After a 1s channel the hero and nearby allies within 4 tiles return to their own castles. Cooldown is 30s.
-- Since 18 Dec 2026 (`ITEM_COST_V2_FROM`), shop prices include a 30% increase rounded to the nearest 5 gold.
-  See `itemCost` in `js/config/items.js` for prices by battle day.
+  30% health. After a 1s channel the hero and nearby allies within 3.6 tiles return to their own castles. Cooldown is 33s.
+- Shop item tiers sit in four price brackets (`js/config/items.js`): Tier 1 (120–380g), Tier 2 (430–675g), Tier 3 (765–1150g), and Tier 4 (1260–1540g, plus Divine Rapier at 2600g).
 
 ## Defences
 
