@@ -1709,7 +1709,7 @@ test("heroes detour for the nearest loose Rapier within three tiles, then resume
     a.level = 25; a.temper = "reckless"; b.pieces = [champ(...b.castle)];
     function opening(row, col, items = [], centerRapiers = 1) {
       a.pieces = [champ(row, col)]; a.items = items;
-      const x = fight([a, b], { centerRapiers });
+      const x = fight([a, b], { centerRapiers, mapId: "ladder" });
       const i = x.meta.findIndex(m => m.pid === "a" && m.kind === "champ") * 4;
       const heroX = t => x.frames.find(f => f.t === t).d[i];
       return { at1: heroX(1), at5: heroX(5), pickup: x.hl.find(h => h.kind === "rapierget" && h.pid === "a") };
@@ -1733,11 +1733,11 @@ test("a full Rapier pickup disables the packed item's stats, passives and active
     function opening(k) {
       a.items = ["vanguard", "fang", "shiva", "hpring", "daedalus"];
       if (k) a.items.splice(1, 0, k);
-      const x = fight([a, b], { centerRapiers: 1 }), m = x.meta.find(o => o.champ && o.pid === "a");
+      const x = fight([a, b], { centerRapiers: 1, mapId: "ladder" }), m = x.meta.find(o => o.champ && o.pid === "a");
       return { hash: battleHash(x), items: m.rapierSwap?.items, packed: m.rapierSwap?.rapierPack };
     }
     const control = opening(), cases = ["whetstone", "jerkin", "boots", "herbs", "elixir"].map(opening);
-    return { control, cases, fast: battleHash(fight([a, b], { centerRapiers: 1, fast: true })) };`);
+    return { control, cases, fast: battleHash(fight([a, b], { centerRapiers: 1, mapId: "ladder", fast: true })) };`);
   assert.deepEqual(r.cases.map(x => x.packed), ["whetstone", "jerkin", "boots", "herbs", "elixir"]);
   for (const x of r.cases) {
     assert.deepEqual(x.items, ["vanguard", "rapier", "fang", "shiva", "hpring", "daedalus"]);
@@ -1751,7 +1751,7 @@ test("taking a Rapier preserves damage and cooldowns, and dropping it restores t
     a.level = 18; a.temper = "reckless"; a.pieces = [champ(8, 5)];
     b.level = 25; b.temper = "reckless"; b.cls = "mage"; b.pieces = [champ(7, 5)];
     a.items = ["vanguard", "whetstone", "boots", "gauntlets", "ringprot", "net"];
-    const x = fight([a, b], { centerRapiers: 1 });
+    const x = fight([a, b], { centerRapiers: 1, mapId: "ladder" });
     const hero = m => m.pid === "a" && m.champ, i = x.meta.findIndex(hero) * 4;
     const get = x.frames.findIndex(f => f.d[i + 3] & 256);
     const nets = x.events.filter(e => e.s === "Netted" && e.t < ITEMS.net.cd);
@@ -1775,12 +1775,63 @@ test("a hero abandons the detour when another hero gets the Rapier first", () =>
     // Allies A and C both turn towards the centre. C starts one tile closer.
     a.pieces = [champ(8, 5)]; c.pieces = [champ(6, 8)]; b.pieces = [champ(...b.castle)];
     a.pacts = ["c"]; c.pacts = ["a"]; a.targets = c.targets = ["b"];
-    const full = fight([a, b, c], { centerRapiers: 1 }), fast = fight([a, b, c], { centerRapiers: 1, fast: true });
+    const full = fight([a, b, c], { centerRapiers: 1, mapId: "ladder" }), fast = fight([a, b, c], { centerRapiers: 1, mapId: "ladder", fast: true });
     const i = full.meta.findIndex(m => m.pid === "a" && m.kind === "champ") * 4;
     const heroX = t => full.frames.find(f => f.t === t).d[i];
     return { east: heroX(1) > heroX(0), west: heroX(3) < heroX(0), first: full.hl.find(h => h.kind === "rapierget")?.pid,
       same: battleHash(full) === battleHash(fast) };`);
   assert.deepEqual(r, { east: true, west: true, first: "c", same: true });
+});
+
+test("abandoned Divine Rapier starts sealed in stone on the Hill and is granted to the 30s King of the Hill", () => {
+  const r = combatFixture(`
+    // A holds the Hill uncontested while B guards its castle far away.
+    a.level = 15; a.front = "hill"; a.pieces = [champ(8, 8)]; a.targets = ["@hill"];
+    b.level = 15; b.pieces = [champ(...b.castle)]; b.targets = []; b.heroOrder = "guard";
+    const full = fight([a, b], { centerRapiers: 1 });
+    const fast = fight([a, b], { centerRapiers: 1, fast: true });
+    const stoneEv = full.events.find(e => e.ty === "rapier" && e.from === "center");
+    const claimEv = full.events.find(e => e.ty === "hillclaim");
+    const aIdx = full.meta.findIndex(m => m.pid === "a" && m.kind === "champ") * 4;
+    const f10 = full.frames.find(f => f.t >= 10);
+    const fClaim = claimEv ? full.frames.find(f => f.t >= claimEv.t) : null;
+    // Winner who already holds a Rapier sends the stone Rapier shooting into the heavens as a beam of light (lost)
+    a.items = ["rapier"];
+    const already = fight([a, b], { centerRapiers: 1 });
+    const ascendEv = already.events.find(e => e.ty === "rapier" && e.from === "center" && e.stone && e.ascend);
+    // Max 1 Rapier in the middle: if a 2nd Rapier is abandoned while 1 is already at centre, the extra is lost
+    const capped = fight([a, b], { centerRapiers: 2 });
+    const cappedStones = capped.events.filter(e => e.ty === "rapier" && e.from === "center" && e.stone);
+    // Battle that ends before 30s (e.g. A kills B quickly while standing on the hill <30s) does NOT grant the stone Rapier
+    a.items = []; a.level = 25; a.front = "assault"; a.targets = ["b"]; a.pieces = [champ(8, 8)];
+    b.level = 1; b.castle = [8, 9]; b.pieces = [champ(8, 9)];
+    const quick = fight([a, b], { centerRapiers: 1 });
+    return {
+      stoneFlag: !!stoneEv?.stone,
+      stoneUntil: stoneEv?.until ?? null,
+      claimT: claimEv?.t ?? null,
+      hasAt10s: !!(f10 && (f10.d[aIdx + 3] & 256)),
+      hasAtClaim: !!(fClaim && (fClaim.d[aIdx + 3] & 256)),
+      rapiers: full.rapiers,
+      sameFast: battleHash(full) === battleHash(fast),
+      ascended: !!ascendEv,
+      ascendRapiers: already.rapiers,
+      cappedStoneCount: cappedStones.length,
+      quickClaim: !!quick.events.find(e => e.ty === "hillclaim"),
+      quickRapiers: quick.rapiers,
+    };`);
+  assert.equal(r.stoneFlag, true, "centre Rapier on a hill map starts sealed in stone");
+  assert.equal(r.hasAt10s, false, "hero standing on the hill cannot pick up the stone Rapier before 30s");
+  assert.ok(r.claimT != null && r.claimT >= 30, "King of the Hill completes at >= 30s");
+  assert.equal(r.stoneUntil, r.claimT, "stone Rapier clears at the exact moment the 30s Hill claim completes");
+  assert.equal(r.hasAtClaim, true, "King of the Hill hero immediately wields the Divine Rapier on 30s claim");
+  assert.deepEqual(r.rapiers, [{ from: "center", to: "a" }], "Rapier transfer records center -> winner");
+  assert.equal(r.sameFast, true, "fast: true and fast: false battle hashes match");
+  assert.equal(r.ascended, true, "if the 30s winner already holds a Rapier, the stone Rapier shoots into the heavens");
+  assert.deepEqual(r.ascendRapiers, [{ from: "center", to: "lost" }], "ascended stone Rapier is marked lost and removed from centre");
+  assert.equal(r.cappedStoneCount, 1, "at most one Sword in the Stone spawns at the centre of the Hill");
+  assert.equal(r.quickClaim, false, "quick battle ends before 30s Hill claim");
+  assert.deepEqual(r.quickRapiers, [], "unclaimed stone Rapier stays at center for the next battle when nobody reaches 30s");
 });
 
 test("Rapiers drop independently, cannot stack and keep the same highlights in fast mode", () => {
@@ -1892,21 +1943,21 @@ test("v1.50.3: tower buffs, counter-priority targeting, delayed betrayal, and Sa
     a.cls = "mage"; a.level = 1; a.items = ["rapier"]; a.pieces = [champ(8, 2)]; a.targets = ["b"];
     b.cls = "rogue"; b.level = 25; b.items = ["rapier", "daedalus"]; b.pieces = [champ(8, 3)]; b.targets = ["a"];
     const x = runBattle(JSON.parse(JSON.stringify([a, b])), 42, { N: L.N, heroV3: true, santa: true, santaRapier: true, dayNo: 5, fast: false });
-    // Next day with centerRapiers: 1 -> spawns at centre, can be picked up, and fast/full hashes match
+    // Next day with centerRapiers: 1 -> spawns sealed in stone at centre, granted to 30s King of the Hill, and fast/full hashes match
     const mid = Math.floor(L.N / 2);
-    a.cls = "warrior"; a.level = 20; a.items = []; a.pieces = [champ(mid, mid)];
-    b.cls = "warrior"; b.level = 1; b.items = []; b.pieces = [champ(b.castle[0], b.castle[1])];
+    a.cls = "warrior"; a.level = 20; a.items = []; a.front = "hill"; a.targets = ["@hill"]; a.pieces = [champ(mid, mid)];
+    b.cls = "warrior"; b.level = 1; b.items = []; b.heroOrder = "guard"; b.targets = []; b.pieces = [champ(b.castle[0], b.castle[1])];
     const yFull = runBattle(JSON.parse(JSON.stringify([a, b])), 43, { N: L.N, heroV3: true, santa: false, centerRapiers: 1, dayNo: 6, fast: false });
     const yFast = runBattle(JSON.parse(JSON.stringify([a, b])), 43, { N: L.N, heroV3: true, santa: false, centerRapiers: 1, dayNo: 6, fast: true });
     return {
       extraRapiers: x.rapiers,
-      spawnEv: yFull.events.some(e => e.ty === "rapier" && e.from === "center" && e.t === 0),
+      spawnEv: yFull.events.some(e => e.ty === "rapier" && e.from === "center" && e.stone && e.t === 0),
       pickedUp: yFull.rapiers.some(r => r.from === "center" && r.to === "a"),
       same: battleHash(yFull) === battleHash(yFast),
     };`);
   assert.ok(extraCenter.extraRapiers.some(t => t.from === "a" && t.to === "center"), "extra unclaimed Rapier moves to center when Santa already holds one");
-  assert.equal(extraCenter.spawnEv, true, "centre Rapier spawns on the ground at t = 0");
-  assert.equal(extraCenter.pickedUp, true, "hero picks up centre Rapier in battle");
+  assert.equal(extraCenter.spawnEv, true, "centre Rapier spawns sealed in stone at t = 0");
+  assert.equal(extraCenter.pickedUp, true, "30s King of the Hill is granted the centre Rapier in battle");
   assert.equal(extraCenter.same, true, "centre Rapier battle matches in fast and full modes");
 
   const world = loadSim({ extraFiles: WORLD_FILES });
@@ -1922,8 +1973,10 @@ test("v1.50.3: tower buffs, counter-priority targeting, delayed betrayal, and Sa
   assert.equal(wSantaHasRapier(W, "2026-12-21", "2026-12-22"), true);
   assert.equal(wSantaHasRapier(W, "2026-12-21", "2026-12-23"), false);
   assert.equal(wCenterRapiers(W, "2026-12-21", "2026-12-21"), 0);
-  assert.equal(wCenterRapiers(W, "2026-12-21", "2026-12-22"), 2);
-  assert.equal(wCenterRapiers(W, "2026-12-21", "2026-12-23"), 2);
+  assert.equal(wCenterRapiers(W, "2026-12-21", "2026-12-22"), 1);
+  assert.equal(wCenterRapiers(W, "2026-12-21", "2026-12-23"), 1);
+  W.battles["2026-12-23"] = { week: "2026-12-21", rapiers: [{ from: "center", to: "lost" }] };
+  assert.equal(wCenterRapiers(W, "2026-12-21", "2026-12-24"), 0);
 
   // 5. Betrayal never initiates before t = 10s
   const bDelay = combatFixture(`

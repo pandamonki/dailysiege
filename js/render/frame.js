@@ -39,9 +39,9 @@ function wallFree(r, c, dir, ref) {
   return wallTiles(r, c, dir).every(([a, b]) => { const k = `${a},${b}`; if (!zoneSet.has(k) || groundTrapAt(k)) return false; if (S.place[k] && S.place[k] !== ref) return false; return !wallRefAt(a, b, ref); });
 }
 let planningSilks = new Map();
-function queueCentreFlag(items, t, color, banner, silk) {
+function queueCentreFlag(items, t, color, banner, silk, shiftForStone = false) {
   for (const h of currentMapHills()) {
-    const hx = h.x * ts, hy = h.y * ts;
+    const hx = h.x * ts - (shiftForStone ? ts * .58 : 0), hy = h.y * ts;
     if (silk && typeof drawAllianceSilk === "function") {
       items.push([h.y + .1, c => drawAllianceSilk(c, hx, hy + ts * .12, silk, true)]);
     } else {
@@ -79,7 +79,9 @@ function draw(t) {
   // everything that stands on the map, drawn back to front
   const items = [];
   const bd = typeof lordBadges === "function" ? lordBadges : () => null;
-  queueCentreFlag(items, t);
+  const cRapN = typeof centerRapiersNow === "function" ? centerRapiersNow() : 0;
+  const planHills = currentMapHills();
+  queueCentreFlag(items, t, null, null, null, cRapN > 0 && planHills.length > 0);
   const isTwoSides = (typeof CURRENT_MAP_ID !== "undefined" && CURRENT_MAP_ID === "twosides");
   let westSilk = null, eastSilk = null;
   const castle = (id, pos, color, label, rel, banner, tier) => {
@@ -108,12 +110,18 @@ function draw(t) {
     const top = drawSprite("santa", "#d62828", MID, MID + ts * .25, 1.25);
     if (santaRap) drawRapierBadge(MID, top - ts * .34, t);
   }]);
-  const cRapN = typeof centerRapiersNow === "function" ? centerRapiersNow() : 0;
   if (cRapN > 0) {
+    const hasHill = planHills.length > 0;
+    const multiHill = planHills.length > 1;
     for (let i = 0; i < cRapN; i++) {
-      const ang = (i / cRapN) * 6.283185307179586, rad = cRapN === 1 && !hasSanta ? 0 : 1.1;
-      const rx = (N / 2 + dcos(ang) * rad) * ts, ry = (N / 2 + dsin(ang) * rad) * ts;
-      items.push([ry / ts + .2, () => drawGroundRapier(rx, ry, t)]);
+      const hill = hasHill ? planHills[multiHill ? (i % planHills.length) : 0] : null;
+      const hx = hill ? hill.x : N / 2, hy = hill ? hill.y : N / 2;
+      const ang = (i / cRapN) * 6.283185307179586;
+      const rad = hasHill
+        ? (cRapN === 1 || (multiHill && cRapN <= planHills.length) ? 0 : .7)
+        : (cRapN === 1 && !hasSanta ? 0 : 1.1);
+      const rx = (hx + dcos(ang) * rad) * ts, ry = (hy + dsin(ang) * rad) * ts;
+      items.push([ry / ts + .2, () => (hasHill && typeof drawStoneRapier === "function" ? drawStoneRapier(rx, ry, t, 0) : drawGroundRapier(rx, ry, t))]);
     }
   }
   if (!seeArmies() && isLive()) { // before the first battle every lord's hero stands guard beside their castle (yours too, until you place it yourself)

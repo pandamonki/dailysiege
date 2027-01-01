@@ -418,8 +418,9 @@ function drawReplay(t) {
   // your traps and visible ultimate mines until sprung
   R.traps.forEach(tr => { if ((tr.pid === R.me || tr.ult) && !(tr.t0 != null && time < tr.t0) && !(tr.usedT && time >= tr.usedT)) drawTrap(ctx, tr.type, tr.x * ts, (tr.y + .05) * ts, ts * .9); });
   const items = [], pulses = new Map(), healed = new Map();
+  const stoneEvs = longFxList().filter(e => e.ty === "rapier" && e.stone && time >= e.t && (e.until == null || time < e.until + (e.ascend ? 2.0 : 1.1)));
   {
-    const h = f0.h || null;
+    const h = f0.h || null, h1 = f1.h || null;
     // Show active claimer while claiming, locked winner once claimed, or highest-% leader by default when not being claimed
     const flagIdx = h
       ? (h[5] === 3 ? h[2] : h[5] === 1 ? (h[0] >= 0 ? h[0] : h[2]) : (h[3] > 0 ? h[2] : -1))
@@ -428,7 +429,16 @@ function drawReplay(t) {
     const fSilk = R.fixedTeams && flagPid ? replaySilk(replay, flagPid, time) : null;
     const fCol = fSilk ? fSilk.col : (flagPid ? R.colors[flagPid] : null);
     const fBan = !fSilk && flagPid ? ((R.meta || []).find(m => m.kind === "castle" && m.pid === flagPid)?.banner || defaultBanner()) : null;
-    queueCentreFlag(items, t, fCol, fBan, fSilk);
+    queueCentreFlag(items, t, fCol, fBan, fSilk, stoneEvs.length > 0);
+    if (stoneEvs.length && typeof drawStoneRapier === "function") {
+      const pctOf = hh => !hh ? 0 : (hh[5] === 3 ? 100 : (hh[5] === 1 && hh[0] >= 0 ? hh[1] : hh[3]));
+      const p0 = pctOf(h), p1 = pctOf(h1);
+      const stoneProg = Math.max(0, Math.min(1, (Math.abs(p1 - p0) <= 15 ? p0 + (p1 - p0) * a : p0) / 100));
+      for (const se of stoneEvs) {
+        const relAge = se.until != null && time >= se.until ? time - se.until : -1;
+        items.push([se.y + .16, () => drawStoneRapier(se.x * ts, se.y * ts, t, relAge >= 0 ? 1 : stoneProg, relAge, !!se.ascend)]);
+      }
+    }
   }
   // Derive each effect from the replay clock, including after a pause or seek.
   const E = R.events;
@@ -677,7 +687,7 @@ function drawLongFx(time) { // effects that outlast the 2-second window: respawn
       ctx.font = `700 ${Math.round(ts * .3)}px Alegreya, Georgia, serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       const w = ts * 1.5, h = ts * .46; ctx.fillStyle = "rgba(30,20,12,.78)"; ctx.fillRect(px - w / 2, py - h / 2, w, h); ctx.fillStyle = col; ctx.fillRect(px - w / 2, py + h / 2 - 3, w * (1 - (e.t1 - time) / (e.t1 - e.t0)), 3);
       ctx.fillStyle = "#f4e6c4"; ctx.fillText("Respawn " + left + "s", px, py - 1); ctx.textAlign = "start";
-    } else if (time >= e.t && (e.until == null || time < e.until)) {
+    } else if (!e.stone && time >= e.t && (e.until == null || time < e.until)) {
       const px = e.x * ts, py = e.y * ts, pulse = .5 + .5 * Math.sin(time * 6);
       ctx.save(); ctx.globalCompositeOperation = "lighter"; const g = ctx.createRadialGradient(px, py, 0, px, py, ts * (.5 + .2 * pulse)); g.addColorStop(0, "rgba(255,220,90,.7)"); g.addColorStop(1, "rgba(255,200,60,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, ts * .7, 0, 7); ctx.fill(); ctx.restore();
       ctx.font = `700 ${Math.round(ts * .5)}px serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#ffd34d"; ctx.strokeStyle = "#1e140c"; ctx.lineWidth = 3; ctx.strokeText("⚔", px, py - ts * .1 - pulse * 3); ctx.fillText("⚔", px, py - ts * .1 - pulse * 3); ctx.textAlign = "start";

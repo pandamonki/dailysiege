@@ -225,12 +225,13 @@ Menus, registration, planning and deployment checked against the code on 19 Dec 
 - Taunting Shout draws nearby enemies onto the Warrior for three seconds, or 1.5 seconds for heroes. Siege engines, Santa and
   enemies immune to crowd control ignore it. Spiked Bulwark reflects 15% of a melee hit after defences and before absorption
   if the Warrior has a shield when struck, including the hit that breaks it.
-- Each Divine Rapier drops separately. A hero without one tries to reach the nearest loose Rapier within **3 tiles**,
-  including swords at the centre. The hero must get closer than **0.8 tiles** to pick it up. If another hero takes it,
+- Each Divine Rapier drops separately. A hero without one tries to reach the nearest loose Rapier within **3 tiles**.
+  The hero must get closer than **0.8 tiles** to pick it up. If another hero takes it,
   the hero looks for another nearby sword or resumes orders. A hero can hold only one.
   Taunts, retreats and the approach to a betrayal take priority. Guards stay within their usual reach of home.
   A hero blocked for 2 seconds resumes fighting for up to 2 seconds before trying again.
-  At battle end, Santa claims one unclaimed dropped Rapier if he does not already hold one, and any extras go to the centre for the next battle.
+  At battle end, Santa claims one unclaimed dropped Rapier if he does not already hold one (when seasonal Santa is active), and at most **one** abandoned Rapier is sealed in stone at the centre of the Hill for the next battle (any additional abandoned Rapiers are lost).
+  On hill maps, the sealed Rapier stands as a **Sword in the Stone** at the centre of the Hill and cannot be picked up directly: it slowly rises from the stone as the 30-second King of the Hill capture timer progresses, and is granted immediately to the lord who claims the full **30 seconds** first (if that lord already carries a Divine Rapier, the Sword in the Stone shoots into the heavens in a beam of light and is lost; if nobody reaches 30 seconds, it remains sealed in stone for the next battle). On no-hill maps, a centre Rapier starts as a loose sword at the centre.
   If all six slots are full, a pickup immediately puts the cheapest equipped item in the **backpack**. Use the normal
   shop price before discounts, breaking ties by the first equipped slot. The stored item gives no bonuses and cannot
   trigger while packed. It stays yours without a sale or refund, even across days. The Rapier occupies its slot.

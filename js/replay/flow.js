@@ -123,7 +123,7 @@ function showIntro(it, done) {
   const raps = it.rapiers;
   (it.bountyEvents || []).forEach(b => feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">🎯 A <b>${b.total}g</b> wanted bounty${b.prev > 0 ? ` (+${b.added}g raised)` : ""} is pinned on <b>${nm(b.pid)}</b>'s keep.</li>`));
   raps.forEach(rid => feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">⚔ <b>${rid === "neutral" ? "Santa" : nm(rid)}</b> carries the Divine Rapier. Slay them and it can be yours.</li>`));
-  if (it.centerRapiers > 0) feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">⚔ <b>${it.centerRapiers === 1 ? "A Divine Rapier lies" : `${it.centerRapiers} Divine Rapiers lie`}</b> unclaimed at the centre of the map. Claim ${it.centerRapiers === 1 ? "it" : "one"} in battle.</li>`);
+  if (it.centerRapiers > 0) feed.push(`<li class="fresh" style="--d:${(d += .35).toFixed(2)}">⚔ <b>${it.centerRapiers === 1 ? "A Divine Rapier stands" : `${it.centerRapiers} Divine Rapiers stand`}</b> sealed in stone at the centre of the Hill. Claim the Hill (30s) to wield ${it.centerRapiers === 1 ? "it" : "one"}.</li>`);
   // One move per departing lord, even when a trio loses two links.
   // Compare battle lineups only. Private offers and short-lived pacts stay private.
   const movers = [...new Set(it.broken.map(x => x.by).filter(Boolean))];
@@ -393,9 +393,13 @@ function rapierIntroAnim(it, done) {
   if (cRap > 0) holders.push({ pid: "center", name: "Centre of the Map", color: "#ffd34d", center: true, count: cRap });
   if (!holders.length) { done(); return; }
   const nm = c => esc(c.santa ? "Santa" : c.center ? "Centre of the Map" : (it.names && it.names[c.pid]) || c.name || c.pid);
-  const title = holders.length === 1 && holders[0].center
-    ? (cRap === 1 ? "A Divine Rapier awaits at the Centre" : `${cRap} Divine Rapiers await at the Centre`)
+  const onlyCenter = holders.length === 1 && holders[0].center;
+  const title = onlyCenter
+    ? (cRap === 1 ? "A Divine Rapier awaits in the Stone" : `${cRap} Divine Rapiers await in the Stone`)
     : holders.length === 1 ? `${nm(holders[0])} holds the Divine Rapier` : `${holders.map(nm).join(" & ")} hold the Divine Rapier`;
+  const subText = onlyCenter
+    ? "It rises from the stone as the Hill timer progresses — the first lord to claim the full 30s is granted it. <b>Claim the Hill.</b>"
+    : "It drops upon death and can be picked up by any hero. <b>Make it yours.</b>";
   const swordSrc = typeof itemURL === "function" ? itemURL("rapier") : "items/rapier.webp";
   const nextLabel = it.wagers && it.wagers.length ? "To the Tavern Book →" : "To battle →";
   const el = document.createElement("div"); el.className = "rapfx";
@@ -406,11 +410,11 @@ function rapierIntroAnim(it, done) {
       <img class="rapfx-giant" alt="Divine Rapier" src="${swordSrc}">
     </div>
     <div class="rapfx-title">${title}</div>
-    <p class="rapfx-sub">It drops upon death and can be picked up by any hero. <b>Make it yours.</b></p>
+    <p class="rapfx-sub">${subText}</p>
     <div class="rapfx-holders">${holders.map(c => `<div class="rapfx-card" style="--rc:${c.color}">
       ${c.santa || c.center ? "" : `<img class="bmini" alt="" src="${bannerURL(c.banner, c.color, 34, 46)}">`}
       <img class="rapfx-spr" alt="" src="${c.santa ? spriteURL("santa", "#d62828") : c.center ? swordSrc : spriteURL("c-" + c.cls, c.color)}">
-      <span class="rapfx-nm"><b>${nm(c)}</b><small>${c.santa ? "Neutral Boss · Centre Hill" : c.center ? (c.count > 1 ? `${c.count} unclaimed on the Hill` : "Unclaimed on the Hill") : `${esc(clsName(c.cls))} · Lv ${c.level}`}</small></span>
+      <span class="rapfx-nm"><b>${nm(c)}</b><small>${c.santa ? "Neutral Boss · Centre Hill" : c.center ? (c.count > 1 ? `${c.count} sealed in stone · Claim Hill (30s)` : "Sealed in stone · Claim Hill (30s)") : `${esc(clsName(c.cls))} · Lv ${c.level}`}</small></span>
       <span class="rapfx-badge"><img alt="" src="${swordSrc}"><em>+100 ATK</em></span>
     </div>`).join("")}</div>
     <button class="btn wax rapfx-go" id="rapgo">${nextLabel}</button>

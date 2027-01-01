@@ -382,17 +382,24 @@ function runBattle(plans, seed, opts = {}) {
       sb.flatAtk = ITEM_ATK.rapier;
     }
   }
-  const cRapN = !opts.duel ? Math.max(0, Math.floor(opts.centerRapiers || 0)) : 0;
+  const rawCRap = !opts.duel ? Math.max(0, Math.floor(opts.centerRapiers || 0)) : 0;
+  const cRapN = HAS_HILL ? Math.min(1, rawCRap) : rawCRap;
   if (cRapN > 0) {
     for (let i = 0; i < cRapN; i++) {
+      const hill = HAS_HILL ? MAP_HILLS[0] : null;
+      const hx = hill ? hill.x : NN / 2, hy = hill ? hill.y : NN / 2;
       const ang = (i / cRapN) * 6.283185307179586;
-      const rad = cRapN === 1 && !opts.santa ? 0 : 1.1;
-      const rx = NN / 2 + dcos(ang) * rad, ry = NN / 2 + dsin(ang) * rad;
-      const drop = { ty: "rapier", from: "center", x: rx, y: ry, until: null };
-      swords.push({ from: "center", to: null, drop });
+      const rad = HAS_HILL ? 0 : (cRapN === 1 && !opts.santa ? 0 : 1.1);
+      const rx = hx + dcos(ang) * rad, ry = hy + dsin(ang) * rad;
+      const drop = { ty: "rapier", from: "center", x: rx, y: ry, until: null, ...(HAS_HILL ? { stone: true, ...(MULTI_HILL ? { hillIdx: 0 } : {}) } : {}) };
+      swords.push({ from: "center", to: null, drop, ...(HAS_HILL ? { stone: true, ...(MULTI_HILL ? { hillIdx: 0 } : {}) } : {}) });
       ev(drop);
     }
-    log(cRapN === 1 ? "A Divine Rapier awaits at the centre of the battlefield!" : `${cRapN} Divine Rapiers await at the centre of the battlefield!`, "big");
+    if (HAS_HILL) {
+      log("A Divine Rapier stands sealed in stone at the centre of the Hill — claim the Hill (30s) to wield it!", "big");
+    } else {
+      log(cRapN === 1 ? "A Divine Rapier awaits at the centre of the battlefield!" : `${cRapN} Divine Rapiers await at the centre of the battlefield!`, "big");
+    }
   }
   order.forEach(pid => { const b = P[pid].blessing; if (b && BLESSINGS[b]) log(`${nm(pid)} invokes ${BLESSINGS[b][0]}!`, pid === mePid ? "you" : ""); });
   const maxHpHistory = [];
@@ -514,6 +521,32 @@ function runBattle(plans, seed, opts = {}) {
     }
     if (g + pbG + tbG > 0) ev({ ty: "gold", pid: kc.pid, g: g + pbG + tbG, x: v.x, y: v.y, k: v.kind === "champ" ? "h" : v.kind === "castle" ? "c" : "u" });
   }
+  function awardStoneRapiers(winnerPid, hillIdx = null) {
+    const stoneSwords = swords.filter(s => s.stone && s.drop && (hillIdx == null || s.hillIdx === hillIdx));
+    if (!stoneSwords.length) return;
+    for (const sword of stoneSwords) {
+      const ch = champOf(winnerPid);
+      const canHold = ch && !ch.rapier && !swords.some(s => s !== sword && s.to === winnerPid);
+      const prevDrop = sword.drop;
+      sword.stone = false;
+      prevDrop.until = t;
+      sword.drop = null;
+      if (canHold) {
+        ch.rapier = sword;
+        swapRapierGear(ch);
+        sword.to = ch.pid;
+        H({ kind: "rapierget", from: sword.from, pid: ch.pid, x: ch.x, y: ch.y, score: 65 });
+        txt(ch, "Divine Rapier!", "#ffd34d");
+        aoe(ch.x, ch.y, 1.3, "#ffd34d", 1.0);
+        log(`${poss(ch.pid)} hero draws the Divine Rapier from the stone!`, "big");
+      } else {
+        prevDrop.ascend = true;
+        sword.to = "lost";
+        aoe(prevDrop.x, prevDrop.y, 1.8, "#fff2a8", 1.2);
+        log(`${nm(winnerPid)} already carries a Divine Rapier — the Sword in the Stone shoots into the heavens in a beam of light!`, "big");
+      }
+    }
+  }
   function centreTick() {
     if (!HAS_HILL) return;
     if (MULTI_HILL) {
@@ -545,6 +578,7 @@ function runBattle(plans, seed, opts = {}) {
           aoe(h.x, h.y, (h.r || CTR_R) + .6, P[holder].color || "#ffd700", 1.2);
           log(`${nm(holder)} claims the ${h.name || "Hill"}! (+${pts} pts)`, "big");
           H({ kind: "hill", pid: holder, x: h.x, y: h.y, score: 85 });
+          awardStoneRapiers(holder, h.idx);
         }
       }
       // Mirror primary hill summary for replay HUD
@@ -583,6 +617,7 @@ function runBattle(plans, seed, opts = {}) {
       aoe(ctrX, ctrY, CTR_R + .6, P[hKey].color || "#ffd700", 1.2);
       log(`${FIXED_TEAMS ? `${nm(hKey)}'s team` : nm(hKey)} locks the Hill! (+${pts} pts)`, "big");
       H({ kind: "hill", pid: hKey, x: ctrX, y: ctrY, score: 85 });
+      awardStoneRapiers(holder);
     }
   }
   function itemTick(e) {
@@ -1410,8 +1445,8 @@ function runBattle(plans, seed, opts = {}) {
   function seekRapier(e) {
     if (fxv(e, "root") || fxv(e, "aim") || !fighting(e.pid)) return false;
     let nearest = null, distance = Infinity;
-    for (const { drop } of swords) {
-      if (!drop) continue;
+    for (const { drop, stone } of swords) {
+      if (!drop || stone) continue;
       const dist = d(e, drop);
       if (dist > RAPIER_SEEK_R || dist >= distance) continue;
       if (e.order === "guard" && d(P[e.pid].castle, drop) > GUARD_LEASH) continue;
@@ -1867,7 +1902,7 @@ function runBattle(plans, seed, opts = {}) {
       if (i >= 0) deployWave(p, i);
     });
     if (!(sdOn() && t < sd.go)) for (const sword of swords) {
-      if (!sword.drop) continue;
+      if (!sword.drop || sword.stone) continue;
       // Until another hero claims a loose sword its previous holder can recover it, but cannot also inherit a second one.
       const g = ents.find(h => h.kind === "champ" && !h.dead && !h.rapier && fighting(h.pid) &&
         d(h, sword.drop) < RAPIER_PICKUP_R && !swords.some(s => s !== sword && s.to === h.pid));
@@ -2106,15 +2141,23 @@ function runBattle(plans, seed, opts = {}) {
     if (santaOwn) {
       santaOwn.to = "neutral";
     } else if (!opts.santaRapier) {
-      const loose = swords.find(s => s.drop && !s.to);
+      const loose = swords.find(s => s.drop && !s.to && !s.stone);
       if (loose) { loose.to = "neutral"; log("Santa claims the unclaimed Divine Rapier from the battlefield!", "big"); }
     }
   }
   if (!opts.duel) {
     const extras = swords.filter(s => s.drop && !s.to);
-    extras.forEach(s => { s.to = "center"; });
-    const added = extras.filter(s => s.from !== "center").length;
-    if (added > 0) log(added === 1 ? "An unclaimed Divine Rapier is drawn to the centre of the battlefield!" : `${added} unclaimed Divine Rapiers are drawn to the centre of the battlefield!`, "big");
+    const keptCenter = extras.find(s => s.from === "center");
+    let centerTaken = false;
+    if (keptCenter) { keptCenter.to = "center"; centerTaken = true; }
+    let added = 0, lost = 0;
+    for (const s of extras) {
+      if (s === keptCenter) continue;
+      if (!centerTaken) { s.to = "center"; centerTaken = true; added++; }
+      else { s.to = "lost"; lost++; }
+    }
+    if (added > 0) log("An unclaimed Divine Rapier is sealed in stone at the centre of the Hill for the next battle!", "big");
+    if (lost > 0) log(lost === 1 ? "A second abandoned Divine Rapier is lost to the battlefield." : `${lost} extra abandoned Divine Rapiers are lost to the battlefield.`, "big");
   }
   order.forEach(pid => { const c = P[pid].castle; st(pid).castleEnd = c && c.maxhp ? Math.max(0, c.hp) / c.maxhp : 0; });
   const goldBreak = Object.fromEntries(order.map(pid => [pid, Object.fromEntries(Object.entries(P[pid].gbrk || {}).filter(([, v]) => v))]));

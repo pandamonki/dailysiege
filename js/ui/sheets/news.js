@@ -4,7 +4,7 @@
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
   { id: "2.0", size: "large", title: "v2.0 · Major Balance & War Rework", sub: "Overhauled scoring and economy, a 4-tier item shop, flying Dragons, hero balance, and the Tavern Bounty Board.", items: [
-    ["Scoring & Economy Overhaul", "Last 3 castles score 3/2/1 (5/3/2 on Day 7), 30s cumulative Hill capture, Kingslayer bonuses, free waves per castle tier, 50% older unit refunds, and a rebalanced daily gold curve."],
+    ["Scoring & Economy Overhaul", "Last 3 castles score 3/2/1 (5/3/2 on Day 7), 30s cumulative Hill capture (with abandoned Divine Rapiers rising from the stone for the 30s King of the Hill), Kingslayer bonuses, free waves per castle tier, 50% older unit refunds, and a rebalanced daily gold curve."],
     ["4-Tier Item Shop & Hero Balance", "All 46 items sorted into 4 tiers with 15 new items, Captains equip any non-Rapier item at 50% scale, cooldown-based ultimates, combat caps, and a full balance pass across all five heroes."],
     ["Dragons & Smart Pathing", "Recruit the new Tier 3 flying Dragon (flies over walls and traps with splashing magic breath) while troops now path smartly around trees, towers, and wall gaps."],
     ["Bounty Board, Muster Hall & Visuals", "Place anonymous Castle Bounties with Wanted Posters in Jared's Tavern, Ready Up or Sit Out in the Muster Hall, track lifetime stats in Hall of Fame, and enjoy upgraded ultimate and combat animations."],
