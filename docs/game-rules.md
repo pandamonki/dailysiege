@@ -80,7 +80,7 @@ Menus, registration, planning and deployment checked against the code on 19 Dec 
   even with orders carried over from an earlier day. If the server is resolving a battle, wait for the next planning day.
   Replays, highlights and the crowning keep the lines recorded for that battle.
 - In the **Muster Hall** or **Current war**, **Invite friends** shares a code or link. A host can replace the invitation,
-  invalidating both old forms while keeping existing members. **Players & seats** shows humans, bots, unfinished
+  invalidating both old forms while keeping existing members. In the **Muster Hall**, any seated player or host can tap **Remind unready** to send a push notification reminding unready players to choose their hero and mark Ready or opt out (30-minute group cooldown). **Players & seats** shows humans, bots, unfinished
   registrations and, during play, who has sealed. **History** includes standings, reports from the last ten days, previous results
   and up to 50 scored wars in the Hall of fame (listing all players even at 0 points, plus lifetime and average-per-match stats). A non-host who leaves permanently loses access to the group on that account.
 - At registration close, the server records the registered lords and bots (`lockRoster` in `functions/lib/resolve.js`,

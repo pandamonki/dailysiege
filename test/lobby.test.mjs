@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import vm from "node:vm";
 import { ROOT } from "../tools/load-sim.mjs";
+
+const require = createRequire(import.meta.url);
 
 function lobby({ started = false } = {}) {
   const ids = ["rowan", "willow", "hazel", "fern", "sage"];
@@ -272,6 +275,112 @@ test("post-war Hall of Fame omits crowns counts, shows war gains, and gates Read
   const guestSettings = g.lobbySettingsCardHTML(g.LIVE.config, false);
   assert.match(guestSettings, /Host only/, "Non-host sees locked lobby settings");
   assert.doesNotMatch(guestSettings, /data-v="schedule"/, "Non-host has no settings edit button");
+});
+
+test("Muster Hall shows Remind unready button with cooldown and hides it when everyone is ready", () => {
+  const g = lobby();
+  const el = { id: "lobby", innerHTML: "", contains: () => false, querySelector: () => null, scrollTo() {} };
+  g.document = { getElementById: id => (id === "lobby" ? el : null), activeElement: null };
+  g.MY_COLOR = "#c44";
+  g.MY_NAME = "Rowan";
+  g.CLASSES = { warrior: { name: "Warrior" } };
+  g.S = { cls: "warrior", heroWar: 3, banner: { pat: "solid", em: "none", c1: "#c44", c2: "#fff" } };
+  g.gameMode = "friends";
+  g.inLobby = () => true;
+  g.teamColours = () => ({ rowan: "#c44", willow: "#48c", hazel: "#4a4" });
+  g.campaignStandings = () => [];
+  g.campaignKing = () => null;
+  g.defaultBanner = () => ({ pat: "solid", em: "none", c1: "#c44", c2: "#fff" });
+  g.bannerURL = () => "";
+  g.spriteURL = () => "";
+  g.SEAT_COLORS = ["#c44", "#48c", "#4a4", "#ca4"];
+  g.LIVE.players.rowan.readyWar = 3;
+  g.LIVE.players.willow.readyWar = 0;
+  g.LIVE.players.hazel.readyWar = 0;
+
+  g.renderLobby();
+  assert.match(el.innerHTML, /data-act="lobbyremind"[^>]*>Remind unready \(2\)<\/button>/);
+
+  g.LIVE.config.lobbyRemindedAt = Date.now() - 5 * 60000;
+  g.renderLobby();
+  assert.match(el.innerHTML, /data-act="lobbyremind" disabled>Reminded \(25m\)<\/button>/);
+
+  g.LIVE.config.lobbyRemindedAt = 0;
+  g.LIVE.players.willow.readyWar = 3;
+  g.LIVE.players.hazel.sitOutWar = 3;
+  g.renderLobby();
+  assert.doesNotMatch(el.innerHTML, /data-act="lobbyremind"/);
+});
+
+test("remindLobbyUnready notifies only unready humans and enforces cooldown", async () => {
+  const { remindLobbyUnready } = require("../functions/lib/notify.js");
+  const gameData = { host: "rowan", name: "Boys War", war: 3, lobby: true, maxPlayers: 6 };
+  const players = {
+    rowan: { nick: "Rowan", readyWar: 3 },
+    willow: { nick: "Willow", readyWar: 0 },
+    hazel: { nick: "Hazel", readyWar: 3 },
+    fern: { nick: "Fern", sitOutWar: 3 },
+    sage: { nick: "Sage", left: true },
+    pip: { nick: "Pip", pending: true },
+    bot_1: { nick: "Bot", bot: true },
+  };
+  const members = {
+    rowan: { seat: "rowan" },
+    willow: { seat: "willow" },
+    hazel: { seat: "hazel" },
+    fern: { seat: "fern" },
+    pip: { seat: "pip" },
+  };
+  const tokens = {
+    rowan: ["tok-rowan"],
+    willow: ["tok-willow"],
+    hazel: ["tok-hazel"],
+    fern: ["tok-fern"],
+    pip: ["tok-pip"],
+  };
+  const mkDoc = (id, data) => ({ id, exists: data !== undefined, data: () => data, get: k => data && data[k] });
+  const gameRef = {
+    id: "boys-war",
+    collection: name => {
+      const map = name === "players" ? players : members;
+      return {
+        doc: id => ({ get: async () => mkDoc(id, map[id]) }),
+        get: async () => ({ docs: Object.entries(map).map(([id, d]) => mkDoc(id, d)) }),
+      };
+    },
+  };
+  const db = {
+    collection: name => name === "games"
+      ? { doc: () => gameRef }
+      : { doc: id => ({ get: async () => mkDoc(id, { fcmTokens: tokens[id] || [] }) }) },
+    runTransaction: async fn => fn({
+      get: async () => mkDoc("boys-war", gameData),
+      update: (_, patch) => Object.assign(gameData, patch),
+    }),
+  };
+
+  const sentMsgs = [];
+  const send = async (token, msg) => { sentMsgs.push({ token, msg }); };
+  const t0 = 1_700_000_000_000;
+  const res = await remindLobbyUnready(db, "boys-war", "rowan", send, { now: t0 });
+
+  assert.equal(res.notified, 2);
+  assert.equal(res.sent, 2);
+  assert.deepEqual(sentMsgs.map(s => s.token).sort(), ["tok-pip", "tok-willow"]);
+  assert.match(sentMsgs[0].msg.title, /Boys War \(War 3\) ready check/);
+  assert.match(sentMsgs[0].msg.body, /Choose your hero and tap Ready, or opt out/);
+  assert.equal(gameData.lobbyRemindedAt, t0);
+
+  await assert.rejects(
+    () => remindLobbyUnready(db, "boys-war", "rowan", send, { now: t0 + 10 * 60000 }),
+    /Try again in 20 min/,
+  );
+
+  gameData.lobby = false;
+  await assert.rejects(
+    () => remindLobbyUnready(db, "boys-war", "rowan", send, { now: t0 + 40 * 60000 }),
+    /Registration is already closed/,
+  );
 });
 
 
