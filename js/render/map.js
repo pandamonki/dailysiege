@@ -708,6 +708,181 @@ function drawGroundRapier(px, py, t) {
   ctx.restore();
   drawRapierBadge(px, py - ts * .12, t);
 }
+function drawStoneRapier(px, py, t, prog = 0, releasedAge = -1, ascend = false) {
+  const p = Math.max(0, Math.min(1, prog));
+  const pulse = .5 + .5 * Math.sin(t * (3.5 + p * 4));
+  const cleftY = py - ts * .05;
+  const released = releasedAge >= 0;
+  const relDur = ascend ? 2.0 : 1.1;
+  const relFade = released ? Math.max(0, 1 - releasedAge / relDur) : 1;
+  ctx.save();
+  // Ground aura and rising golden shaft as the 30s hill timer progresses (or heavenward beam on ascension)
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const glowR = ts * (released && ascend ? (.95 + releasedAge * .9) : (.52 + .32 * p + .12 * pulse));
+  const g = ctx.createRadialGradient(px, py + ts * .02, 0, px, py + ts * .02, glowR);
+  g.addColorStop(0, `rgba(255,236,145,${(released && ascend ? .92 : (.28 + .46 * p)) * relFade})`);
+  g.addColorStop(1, "rgba(255,200,60,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py + ts * .02, glowR, 0, 7); ctx.fill();
+  if (released && ascend) {
+    // Towering golden-white beam of light shooting into the heavens
+    const rise = Math.min(1, releasedAge / .16);
+    const fade = Math.max(0, 1 - Math.max(0, releasedAge - .25) / 1.75);
+    const beamH = ts * (2.5 + rise * 12.5);
+    const outerW = ts * (.48 * (.4 + .6 * fade));
+    const innerW = ts * (.18 * fade);
+    const og = ctx.createLinearGradient(px, cleftY, px, cleftY - beamH);
+    og.addColorStop(0, `rgba(255,230,110,${.85 * fade})`);
+    og.addColorStop(.55, `rgba(255,242,170,${.55 * fade})`);
+    og.addColorStop(1, "rgba(255,248,210,0)");
+    ctx.fillStyle = og;
+    ctx.beginPath();
+    ctx.moveTo(px - outerW, cleftY + ts * .04); ctx.lineTo(px + outerW, cleftY + ts * .04);
+    ctx.lineTo(px + outerW * .72, cleftY - beamH); ctx.lineTo(px - outerW * .72, cleftY - beamH);
+    ctx.closePath(); ctx.fill();
+    const ig = ctx.createLinearGradient(px, cleftY, px, cleftY - beamH);
+    ig.addColorStop(0, `rgba(255,255,245,${.98 * fade})`);
+    ig.addColorStop(.7, `rgba(255,252,220,${.68 * fade})`);
+    ig.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = ig;
+    ctx.beginPath();
+    ctx.moveTo(px - innerW, cleftY + ts * .02); ctx.lineTo(px + innerW, cleftY + ts * .02);
+    ctx.lineTo(px + innerW * .55, cleftY - beamH); ctx.lineTo(px - innerW * .55, cleftY - beamH);
+    ctx.closePath(); ctx.fill();
+    // Expanding shockwave ring at the stone base
+    if (releasedAge < .75) {
+      const k = releasedAge / .75;
+      ctx.strokeStyle = `rgba(255,238,150,${(1 - k) * .9})`;
+      ctx.lineWidth = ts * (.09 * (1 - k * .6));
+      ctx.beginPath(); ctx.ellipse(px, py + ts * .05, ts * (.35 + k * 1.45), ts * (.18 + k * .72), 0, 0, 7); ctx.stroke();
+    }
+    // Upward-shooting golden sparks
+    for (let m = 0; m < 8; m++) {
+      const f = Math.min(1, releasedAge * (.9 + (m % 3) * .25) + m * .04);
+      const sx = px + Math.sin(m * 2.4 + releasedAge * 5) * ts * (.28 * (1 - f * .4));
+      const sy = cleftY - f * ts * (5.5 + (m % 4) * 1.2);
+      ctx.fillStyle = `rgba(255,248,195,${Math.max(0, 1 - f) * fade})`;
+      ctx.beginPath(); ctx.arc(sx, sy, ts * .045, 0, 7); ctx.fill();
+    }
+  } else if ((!released && p > .12) || (released && releasedAge < .9)) {
+    const beamA = released ? Math.max(0, 1 - releasedAge / .9) * .72 : Math.min(.55, (p - .12) * .62) * (.82 + .18 * pulse);
+    const beamH = ts * (released ? 2.4 + releasedAge * 1.4 : 1.0 + p * 1.55);
+    const beamW = ts * (released ? .28 + releasedAge * .35 : .14 + p * .16);
+    const bg = ctx.createLinearGradient(px, cleftY, px, cleftY - beamH);
+    bg.addColorStop(0, `rgba(255,235,140,${beamA})`);
+    bg.addColorStop(1, "rgba(255,215,80,0)");
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.moveTo(px - beamW, cleftY); ctx.lineTo(px + beamW, cleftY);
+    ctx.lineTo(px + beamW * .45, cleftY - beamH); ctx.lineTo(px - beamW * .45, cleftY - beamH);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+  // Ground shadow under the stone pedestal
+  ctx.fillStyle = "rgba(18,12,8,.42)";
+  ctx.beginPath(); ctx.ellipse(px, py + ts * .17, ts * .42, ts * .16, 0, 0, 7); ctx.fill();
+  // Back upper rim of the boulder (behind the emerging blade)
+  ctx.fillStyle = "#5c5952";
+  ctx.beginPath();
+  ctx.moveTo(px - ts * .36, py + ts * .12);
+  ctx.lineTo(px - ts * .31, py - ts * .08);
+  ctx.lineTo(px - ts * .12, py - ts * .16);
+  ctx.lineTo(px + ts * .14, py - ts * .15);
+  ctx.lineTo(px + ts * .32, py - ts * .06);
+  ctx.lineTo(px + ts * .36, py + ts * .12);
+  ctx.closePath(); ctx.fill();
+  // The Divine Rapier rising vertically out of the stone cleft (or rocketing skyward on ascension)
+  const drawBlade = !released || (ascend && releasedAge < 1.15);
+  if (drawBlade) {
+    const hover = !released && p > .35 ? Math.sin(t * 5.2) * ts * .025 * p : 0;
+    const rocket = released && ascend ? (releasedAge * releasedAge) * ts * 9.5 + releasedAge * ts * 1.2 : 0;
+    const lift = (released ? 1 : p) * ts * .68 + hover + rocket;
+    const tipY = cleftY + ts * .56 - lift;
+    const guardY = tipY - ts * .72;
+    const pommelY = guardY - ts * .24;
+    ctx.save();
+    if (released && ascend) ctx.globalAlpha = Math.max(0, 1 - Math.max(0, releasedAge - .6) / .55);
+    ctx.beginPath();
+    ctx.rect(px - ts * .6, pommelY - ts * .35, ts * 1.2, (cleftY + ts * .03) - (pommelY - ts * .35));
+    ctx.clip();
+    // Blade: tapered golden-ivory steel with bright ridge
+    ctx.fillStyle = released && ascend ? "#fff3b0" : "#d9a226";
+    ctx.beginPath();
+    ctx.moveTo(px, tipY);
+    ctx.lineTo(px - ts * .075, tipY - ts * .14);
+    ctx.lineTo(px - ts * .085, guardY);
+    ctx.lineTo(px + ts * .085, guardY);
+    ctx.lineTo(px + ts * .075, tipY - ts * .14);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#fff9df";
+    ctx.beginPath();
+    ctx.moveTo(px, tipY - ts * .04);
+    ctx.lineTo(px - ts * .032, guardY + ts * .02);
+    ctx.lineTo(px + ts * .032, guardY + ts * .02);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "#6e4306"; ctx.lineWidth = Math.max(1, ts * .022); ctx.stroke();
+    // Ornate curved crossguard
+    ctx.fillStyle = "#ffd24a"; ctx.strokeStyle = "#6e4306"; ctx.lineWidth = Math.max(1.1, ts * .026);
+    ctx.beginPath();
+    ctx.moveTo(px - ts * .24, guardY - ts * .05);
+    ctx.quadraticCurveTo(px, guardY + ts * .09, px + ts * .24, guardY - ts * .05);
+    ctx.lineTo(px + ts * .19, guardY - ts * .11);
+    ctx.quadraticCurveTo(px, guardY + ts * .01, px - ts * .19, guardY - ts * .11);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Grip & glowing golden pommel
+    ctx.fillStyle = "#4d2a12";
+    ctx.fillRect(px - ts * .04, pommelY + ts * .03, ts * .08, guardY - pommelY - ts * .04);
+    ctx.fillStyle = "#ffd24a"; ctx.strokeStyle = "#6e4306";
+    ctx.beginPath(); ctx.arc(px, pommelY, ts * .07, 0, 7); ctx.fill(); ctx.stroke();
+    // Ruby/amber gem at crossguard centre
+    ctx.fillStyle = "#ff6d2e";
+    ctx.beginPath(); ctx.arc(px, guardY - ts * .02, ts * .042, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+  // Foreground face of the boulder overlapping the blade cleft
+  ctx.fillStyle = "#7c7870";
+  ctx.beginPath();
+  ctx.moveTo(px - ts * .38, py + ts * .14);
+  ctx.lineTo(px - ts * .32, py - ts * .03);
+  ctx.lineTo(px - ts * .11, cleftY - ts * .01);
+  ctx.lineTo(px, cleftY + ts * .04);
+  ctx.lineTo(px + ts * .12, cleftY - ts * .01);
+  ctx.lineTo(px + ts * .32, py - ts * .02);
+  ctx.lineTo(px + ts * .38, py + ts * .14);
+  ctx.quadraticCurveTo(px, py + ts * .22, px - ts * .38, py + ts * .14);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#322f2b"; ctx.lineWidth = Math.max(1.2, ts * .03); ctx.stroke();
+  // Chiseled highlight facet
+  ctx.fillStyle = "rgba(235,230,218,.24)";
+  ctx.beginPath();
+  ctx.moveTo(px - ts * .28, py + ts * .04);
+  ctx.lineTo(px - ts * .11, cleftY);
+  ctx.lineTo(px - ts * .05, py + ts * .11);
+  ctx.closePath(); ctx.fill();
+  // Glowing golden fissure in the stone cleft
+  const crackA = (released ? relFade : (.25 + .75 * p)) * (.75 + .25 * pulse);
+  ctx.strokeStyle = `rgba(255,224,102,${crackA})`;
+  ctx.lineWidth = Math.max(1.2, ts * (.028 + .022 * p));
+  ctx.beginPath();
+  ctx.moveTo(px - ts * .11, cleftY);
+  ctx.lineTo(px, cleftY + ts * .05);
+  ctx.lineTo(px + ts * .11, cleftY);
+  ctx.stroke();
+  // Rising golden motes while the timer progresses
+  if (!released && p > .05) {
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    const motes = 3 + Math.floor(p * 4);
+    for (let m = 0; m < motes; m++) {
+      const f = ((t * (.75 + p * .6) + m * .27) % 1);
+      const mx = px + Math.sin(t * 2.5 + m * 2.1) * ts * (.12 + .1 * p);
+      const my = cleftY - f * ts * (.65 + .7 * p);
+      ctx.fillStyle = `rgba(255,234,130,${(1 - f) * (.5 + .45 * p)})`;
+      ctx.beginPath(); ctx.arc(mx, my, ts * (.028 + .018 * p), 0, 7); ctx.fill();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
 function drawFigure(key, color, r, q, isChamp, frac, friendly, t, extra) {
   const cx = (q + .5) * ts, by = (r + .95) * ts;
   const hasRap = isChamp && extra && extra.items && extra.items.includes("rapier");

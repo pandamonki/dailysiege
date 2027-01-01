@@ -523,10 +523,10 @@ function wCenterRapiers(W, week, dayKey) {
     if (!b || b.week !== week || !Array.isArray(b.rapiers)) return;
     b.rapiers.forEach(r => {
       if (r.from === "center" && r.to && r.to !== "center") n = Math.max(0, n - 1);
-      if (r.to === "center" || (r.to == null && r.from !== "center" && r.from !== "neutral")) n++;
+      if (r.to === "center" || (r.to == null && r.from !== "center" && r.from !== "neutral")) n = Math.min(1, n + 1);
     });
   });
-  return n;
+  return Math.min(1, n);
 }
 const daySeed = dayKey => (+dayKey.replace(/-/g, "") % 1000003) * 7 + 13;
 
