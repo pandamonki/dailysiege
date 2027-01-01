@@ -23,37 +23,10 @@ const A = {
   waropen: page => openWarPanel(page),
   hallmode: v => { if (sheet && sheet.type === "hall") { sheet.statMode = v; render(); } },
   warselect: id => {
-    if (id === warGroupId()) { A.playgo(); return; }
+    if (id === warGroupId()) { if (lobbyOpen(LIVE.config) && LIVE.players[LIVE.uid]) A.playgo(); else openSheet("game"); return; }
     if (window.DS?.switchWar) DS.switchWar(id);
     else openWarPanel("switch", { target: id });
   },
-  warfrontset: id => {
-    if (id === warGroupId()) { openSheet("game"); return; }
-    if (window.DS?.switchWar) DS.switchWar(id, "game");
-    else openSheet("game");
-  },
-  wargroup: key => openSheet("battlefronts", { groupKey: key }),
-  wargroupset: leadId => {
-    if (!leadId || leadId === warGroupId()) { openWarPanel("groupsettings"); return; }
-    if (window.DS?.switchWar) DS.switchWar(leadId, "groupsettings");
-    else openWarPanel("groupsettings");
-  },
-  waraddfront: leadId => {
-    if (!leadId || leadId === warGroupId()) { openWarPanel("front"); return; }
-    if (window.DS?.switchWar) DS.switchWar(leadId, "front");
-    else openWarPanel("front");
-  },
-  wargroupact: (page, leadId) => {
-    if (!leadId || leadId === warGroupId()) {
-      if (page === "hall") openSheet("hall");
-      else openWarPanel(page);
-      return;
-    }
-    if (window.DS?.switchWar) DS.switchWar(leadId, page);
-    else if (page === "hall") openSheet("hall");
-    else openWarPanel(page);
-  },
-  groupsave: () => saveGroupSettings(),
   warreview: op => warReview(op),
   warconfirm: () => confirmWarAction(),
   warcancel: () => { if (!sheet.saving) { if (sheet.parentSheet) menuBack(); else close(); } },

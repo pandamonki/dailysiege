@@ -1299,15 +1299,3 @@ details.fg-host[open] > summary { margin-bottom: 8px; }
 .hof-nm { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .hof-nm b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hof-nm .bmini { width: 18px; height: 24px; flex: none; }
-.bf-group { border: 1.5px solid var(--line-strong); border-radius: 12px; background: var(--parchment-card); padding: 8px 10px; margin: 0 0 10px; }
-.bf-group-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-.bf-group-hd b { font-family: var(--f-display); font-size: 16px; color: var(--wax); }
-.bf-list { display: grid; gap: 8px; margin-bottom: 10px; }
-.bf-front { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1.5px solid var(--line-strong); border-radius: 12px; background: var(--parchment-card); }
-.bf-front.cur { border-color: #4c8a3b; background: rgba(76, 138, 59, .1); }
-.bf-front-info { min-width: 0; }
-.bf-front-info b { display: block; font: 700 16px/1.25 var(--f-display); overflow-wrap: anywhere; }
-.bf-front-info small { display: block; margin-top: 2px; font: 13px/1.35 var(--f-ui); color: var(--ink-soft); }
-.bf-front-acts { display: flex; align-items: center; gap: 6px; flex: none; }
-.bf-gear { min-width: 40px; min-height: 40px; padding: 0 8px; font-size: 16px; }
-.bf-add { width: 100%; margin-top: 2px; }
