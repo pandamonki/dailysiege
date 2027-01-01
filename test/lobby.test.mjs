@@ -312,6 +312,43 @@ test("Muster Hall shows Remind unready button with cooldown and hides it when ev
   assert.doesNotMatch(el.innerHTML, /data-act="lobbyremind"/);
 });
 
+test("Muster Hall shows a Bench below lobby seats for sitting-out players", () => {
+  const g = lobby();
+  const el = { id: "lobby", innerHTML: "", contains: () => false, querySelector: () => null, scrollTo() {} };
+  g.document = { getElementById: id => (id === "lobby" ? el : null), activeElement: null };
+  g.MY_COLOR = "#c44";
+  g.MY_NAME = "Rowan";
+  g.CLASSES = { warrior: { name: "Warrior" } };
+  g.S = { cls: "warrior", heroWar: 3, banner: { pat: "solid", em: "none", c1: "#c44", c2: "#fff" } };
+  g.gameMode = "friends";
+  g.inLobby = () => true;
+  g.teamColours = () => ({ rowan: "#c44", willow: "#48c", hazel: "#4a4" });
+  g.campaignStandings = () => [{ pid: "hazel", pts: 14 }];
+  g.campaignKing = () => "hazel";
+  g.defaultBanner = () => ({ pat: "solid", em: "none", c1: "#c44", c2: "#fff" });
+  g.bannerURL = () => "";
+  g.spriteURL = () => "";
+  g.SEAT_COLORS = ["#c44", "#48c", "#4a4", "#ca4"];
+
+  g.renderLobby();
+  assert.doesNotMatch(el.innerHTML, /class="[^"]*lbench\b/, "Bench is hidden when nobody is sitting out");
+
+  g.LIVE.players.hazel.sitOutWar = 3;
+  g.renderLobby();
+  assert.match(el.innerHTML, /class="[^"]*lbench\b/, "Bench appears when a player sits out");
+  assert.ok(el.innerHTML.indexOf("class=\"lcards\"") < el.innerHTML.indexOf("lbench"), "Bench renders below the lobby seats");
+  assert.match(el.innerHTML, /Bench · 1 sitting out/);
+  assert.match(el.innerHTML, /lbench-card[\s\S]*hazel[\s\S]*Sitting out/);
+  const seatsChunk = el.innerHTML.slice(el.innerHTML.indexOf('class="lcards"'), el.innerHTML.indexOf('lbench'));
+  assert.doesNotMatch(seatsChunk, /hazel/, "Sitting-out player is not in the seated list");
+
+  g.LIVE.players.rowan.sitOutWar = 3;
+  g.renderLobby();
+  assert.match(el.innerHTML, /Bench · 2 sitting out/);
+  assert.match(el.innerHTML, /class="lbench-card me"[\s\S]*Rejoin War 3/, "Current player sees Rejoin button on their own bench card");
+  assert.doesNotMatch(el.innerHTML, /Take a break/, "Take a break button hides while sitting out");
+});
+
 test("remindLobbyUnready notifies only unready humans and enforces cooldown", async () => {
   const { remindLobbyUnready } = require("../functions/lib/notify.js");
   const gameData = { host: "rowan", name: "Boys War", war: 3, lobby: true, maxPlayers: 6 };
