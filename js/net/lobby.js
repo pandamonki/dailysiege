@@ -97,6 +97,26 @@ function lordCards(withSeats, botCtl, withMyActions = false) { // banner and nam
     </div>${!myHeroSet ? `<small class="muted">Choose your hero first to unlock Ready.</small>` : ""}</div>` : "";
     return `<div class="lcard${isMe ? " me" : ""}">${ptsCol}<img class="lban" alt="" src="${bannerURL(st.banner || defaultBanner(), TC[uid] || SEAT_COLORS[i], 40, 54)}"><div class="lcard-info"><div class="lcard-nm"><b>${esc(isMe ? (MY_NAME === "You" ? "You" : MY_NAME) : nameOf(uid))}</b>${isMe ? `<span class="lme-tag">you</span>` : ""}${uid === king ? `<span class="lordtag king" title="Overall leader across wars">KING</span>` : ""}${rTag}${tTag}</div><small>${uid === h ? "Host \u00b7 " : ""}${pl.bot ? "Bot \u00b7 " : ""}${heroLbl}</small></div>${third}${myActs}</div>`; }).join("")}${withSeats ? Array.from({ length: open }, () => `<div class="lcard emptyseat${botCtl ? " hasbtn" : ""}"><div class="lcard-info"><b>Open seat</b><small>Waiting for a lord</small></div>${botCtl ? `<button class="btn small wood" data-act="dsbots" data-v="+1"${off}>+ Bot</button>` : ""}</div>`).join("") : ""}</div>`;
 }
+function benchCardsHTML(sittingOut) {
+  if (!sittingOut || !sittingOut.length) return "";
+  const TC = teamColours(), h = hostUid(), off = DS_BUSY() ? " disabled" : "";
+  const standings = campaignStandings(), camp = Object.fromEntries(standings.map(r => [r.pid, r.pts])), king = campaignKing();
+  const rankOf = Object.fromEntries(standings.filter(r => r.pts > 0).map((r, idx) => [r.pid, idx + 1]));
+  const benched = sittingOut.slice().sort((a, b) => (camp[b[0]] || 0) - (camp[a[0]] || 0) || ((a[1].joinedAt || 0) - (b[1].joinedAt || 0)) || (a[0] < b[0] ? -1 : 1));
+  const w = curWarNo();
+  const cards = benched.map(([uid, pl], i) => {
+    const isMe = uid === LIVE.uid, st = isMe && S ? S : pl.state || {};
+    const cpts = camp[uid] || 0, rk = rankOf[uid] || 0;
+    const crown = rk >= 1 && rk <= 3 && typeof rankCrownSVG === "function" ? rankCrownSVG(rk) : "";
+    const ptsCol = `<div class="lpts${rk >= 1 && rk <= 3 ? " rk" + rk : ""}">${crown}<b>${cpts}</b><small>pts</small></div>`;
+    const myActs = isMe ? `<div class="lcard-acts"><div class="lactions lpair"><button class="btn small green" data-act="lobbysitout"${off}>Rejoin War ${w}</button></div><small class="muted">You're on the bench for War ${w}. All your Hall of Fame stats are kept.</small></div>` : "";
+    return `<div class="lbench-card${isMe ? " me" : ""}">${ptsCol}<img class="lban lbench-ban" alt="" src="${bannerURL(st.banner || defaultBanner(), TC[uid] || SEAT_COLORS[i % SEAT_COLORS.length], 40, 54)}"><div class="lcard-info"><div class="lcard-nm"><b>${esc(isMe ? (MY_NAME === "You" ? "You" : MY_NAME) : nameOf(uid))}</b>${isMe ? `<span class="lme-tag">you</span>` : ""}${uid === king ? `<span class="lordtag king" title="Overall leader across wars">KING</span>` : ""}<span class="lbench-pill">Sitting out</span></div><small>${uid === h ? "Host \u00b7 " : ""}Taking a break for War ${w}</small></div>${myActs}</div>`;
+  }).join("");
+  return `<div class="lbox lbox-tight lbench" role="region" aria-label="Bench">
+    <div class="lhead-row"><h3>Bench · ${benched.length} sitting out</h3><span class="lbench-note">War ${w} · stats kept</span></div>
+    <div class="lbench-list">${cards}</div>
+  </div>`;
+}
 function heroSetForWar(st = typeof S !== "undefined" ? S : null) { return !!(st && Number(st.heroWar) === curWarNo() && st.cls && typeof CLASSES === "object" && CLASSES[st.cls]); }
 function hasPostWarHall() { return !!((typeof prevWar === "function" && prevWar()) || (LIVE.config && Array.isArray(LIVE.config.hall) && LIVE.config.hall.length)); }
 function lobbyPageNow() {
@@ -330,7 +350,6 @@ function renderLobby() {
     return;
   }
   const canBegin = seats.roster.length >= 2 && seats.allReady;
-  const sitNames = seats.sittingOut.map(([uid, p]) => esc(lordLabel(p) || nameOf(uid)));
   const unreadyNames = seats.unready.map(p => esc(lordLabel(p) || nameOf(p.uid)));
   const otherUnready = [
     ...seats.unready.filter(p => p.uid !== LIVE.uid),
@@ -346,10 +365,9 @@ function renderLobby() {
     <div class="lbox lbox-tight">
       <div class="lhead-row"><h3>${seats.roster.length} of ${seatCap()} seated${open ? ` · ${open} open` : ""}</h3>${host && window.DS && open ? `<button class="btn small wood" data-act="dsbots" data-v="fill"${off}>Fill bots</button>` : ""}</div>
       ${lordCards(true, host && !!window.DS, true)}
-      ${sitNames.length ? `<p class="muted">Taking a break for War ${curWarNo()} (stats kept): ${sitNames.join(", ")}</p>` : ""}
     </div>
+    ${benchCardsHTML(seats.sittingOut)}
     <div class="lbox lbox-tight">
-      ${mySit ? `<div class="lactions lpair"><button class="btn green" data-act="lobbysitout"${off}>${sitBtnLabel}</button></div><small class="muted">You're taking a break from War ${curWarNo()}. All your Hall of Fame stats are kept.</small>` : ""}
       ${host || remindBtn ? `<div class="lactions lpair">${host ? `<button class="btn green" data-act="waropen" data-v="start"${canBegin ? "" : " disabled"}>Begin War</button>` : ""}${remindBtn}</div>` : ""}
       ${!mySit ? `<small class="muted">${!canBegin ? (seats.roster.length < 2 ? "At least two lords are needed to begin." : `Waiting for Ready: ${unreadyNames.join(", ")}`) : "All seated players are ready."}</small>` : ""}
       <div class="lfoot-links">
