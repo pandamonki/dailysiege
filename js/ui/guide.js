@@ -52,7 +52,7 @@ const GUIDE = [
         ["Last 3 castles standing", "3, 2, and 1 pts on Days 1–6 (4th+ score 0). Day 7 Finale pays 5, 3, and 2."],
         ["King of the Hill", "+3 pts (+5 on Day 7) for 30s cumulative uncontested capture (fallback: highest ≥10s)."],
         ["Castles razed & Kingslayer", "+1 pt per enemy castle destroyed (max 2), plus +2 Kingslayer every day for destroying the 1st-place leader's castle."],
-        ["Contracts & Betrayals", "Contracts pay 0 / +1 / +2 pts (+80g / +120g / +160g; +1 pt on Day of Glory). Knocking out a betrayed ally pays +1 plus 1 per prior day allied (max 4)."],
+        ["Contracts & Betrayals", "Contracts pay +1 / +1 / +2 pts (+60g / +120g / +160g; +1 pt on Day of Glory). Knocking out a betrayed ally pays +1 plus 1 per prior day allied (max 4)."],
       ] },
     { t: "The live battle", p: "Watch live or from the beginning. Drag to pan, pinch to zoom or tap the house to follow your hero. Pause, rewind or speed up to catch up. Go live takes you to the current moment. You can finish watching even after results unlock." },
     { t: "The morning report", p: "If you miss a battle, watch before seeing the scores. Tap your ultimate in the report to see the cast. Open a rival’s build to see theirs.", shot: "report",

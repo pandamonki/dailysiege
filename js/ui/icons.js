@@ -17,7 +17,7 @@ const ART = {
   gear: { weapon: "items/whetstone.webp", armour: SK("warrior_b1_t1"), charm: "items/evasion.webp", traps: "icons/ui/trap_spike.webp", tower: SK("archer_b1_t2") },
   bless: { siege: "icons/rituals/siege.webp", fury: "icons/rituals/fury.webp", bastion: "icons/rituals/bastion.webp", arcane: "icons/rituals/arcane.webp", undying: "icons/rituals/undying.webp" },
   cx: { butcher: SK("warrior_b2_t2"), hill: "icons/ui/deployed.webp", stand: SK("warrior_b1_t3"), siegework: SK("rogue_b1_t2b"), headhunter: SK("archer_b3_t1"), raze: "icons/mage_meteor.webp", deathless: "icons/warrior_last_stand.webp",
-    podium: SK("archer_b3_t3b"), fortress: SK("warrior_b3_t2b"), hunt: SK("archer_b3_t2b"), sack: SK("rogue_b3_t2"), revenge: SK("shaman_b3_t1"), topple: "icons/ui/board.webp" },
+    brawler: SK("warrior_b3_t2b"), warmonger: SK("warrior_b2_t4"), hunt: SK("archer_b3_t2b"), sack: SK("rogue_b3_t2"), revenge: SK("shaman_b3_t1"), topple: "icons/ui/board.webp" },
   twist: { market: "icons/ui/shop.webp", bloodmoon: SK("shaman_b3_t1"), siege: SK("mage_b1_t3"), iron: "icons/ui/wall3.webp", hill: "icons/ui/deployed.webp", goldrush: "icons/ui/gold.webp", glory: SK("warrior_b2_t4"), calm: "icons/ui/day.webp" },
 };
 // a bought trap or tower's painted icon for the menus (the map draws them as pixel sprites)

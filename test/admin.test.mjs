@@ -444,7 +444,7 @@ test("balance portal covers castle/Santa/contract gold, item scale, and all T3b/
     "CONTRACT_PAY.1.gold", "CONTRACT_PAY.2.gold", "CONTRACT_PAY.3.gold",
     "CONTRACT_PAY.1.pts", "CONTRACT_PAY.2.pts", "CONTRACT_PAY.3.pts",
     "CONTRACT_VAL.butcher", "CONTRACT_VAL.stand", "CONTRACT_VAL.siegework",
-    "CONTRACT_VAL.hill", "CONTRACT_VAL.headhunter", "CONTRACT_VAL.raze", "CONTRACT_VAL.podium", "CONTRACT_VAL.fortress",
+    "CONTRACT_VAL.hill", "CONTRACT_VAL.headhunter", "CONTRACT_VAL.raze", "CONTRACT_VAL.deathless", "CONTRACT_VAL.brawler", "CONTRACT_VAL.warmonger", "CONTRACT_VAL.warmongerStep",
     "CONTRACT_VAL.hunt", "CONTRACT_VAL.sack", "CONTRACT_VAL.topple",
     "TWIST.MARKET", "TWIST.BLOODMOON", "TWIST.SIEGE", "TWIST.IRON", "TWIST.HILL", "TWIST.GOLDRUSH", "TWIST.GLORY",
     "BLESS.siege", "BLESS.siegeDr", "BLESS.furyMs", "BLESS.furyAs",
