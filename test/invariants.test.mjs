@@ -909,6 +909,37 @@ test("a soldier can start on a Spike Pit and leave it armed for an enemy", () =>
   assert.ok(result.firedAt > 1 && result.damage > 0, "the enemy should spring the trap after approaching");
 });
 
+test("Armoury Traps upgrade scales ground trap damage and Snare/Sand Pit hold durations across 3 tiers", () => {
+  const g = loadSim();
+  const r = JSON.parse(g.run(`JSON.stringify((() => {
+    const side = (pid, r, pieces, trapsLv = 0) => ({ pid, name: pid, cls: "warrior", level: 10, castle: [r, 10],
+      castleTier: 3, pacts: [], gear: {}, ranks: {}, tree: emptyTree(), pieces, rules: [], items: [],
+      prio: PRIORITIES.slice(), hostile: [], betray: {}, stance: "aggressive", defences: { traps: trapsLv, tower: 0 },
+      trapV2: true, ordV2: true, zoneV1: true, balV5: true, siegeV1: true, front: "siege", temper: "steady" });
+    const runSpike = lv => {
+      const b = runBattle([
+        side("a", 2, [{ kind: "unit", type: "ram", r: 6, c: 10 }]),
+        side("d", 18, [{ kind: "trap", type: "spike", r: 15, c: 10 }], lv),
+      ], 1926, { N: 21, dayNo: 4, heroV3: true, balV2: true, balV3: true, balV4: true, fast: true });
+      return b.tel.players.find(p => p.pid === "d").trapDmg;
+    };
+    return {
+      tiers: DEFENCES.traps.length,
+      needs: UPGRADE_NEEDS.traps,
+      spike: [0, 1, 2, 3].map(runSpike),
+      snare: [0, 1, 2, 3].map(lv => trapSnareSecs({ traps: lv })),
+      sand: [0, 1, 2, 3].map(lv => trapSandSecs({ traps: lv })),
+      dmgFn: [0, 1, 2, 3].map(lv => trapDamage("spike", { traps: lv })),
+    };
+  })())`));
+  assert.equal(r.tiers, 3);
+  assert.deepEqual(r.needs, [1, 2, 3]);
+  assert.deepEqual(r.dmgFn, [300, 390, 480, 570]);
+  assert.deepEqual(r.spike, [270, 351, 432, 513]); // Ram has 10% armour: 90% of [300, 390, 480, 570]
+  assert.deepEqual(r.snare, [3, 3.5, 4, 4.5]);
+  assert.deepEqual(r.sand, [8, 10, 12, 14]);
+});
+
 test("diagonally adjacent walls auto-seal their corner and force enemies to hack through", () => {
   const r = JSON.parse(sim.run(`(() => {
     const N = 13;

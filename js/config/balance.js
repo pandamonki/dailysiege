@@ -31,11 +31,11 @@ let CHARM_SPD = 1.1, CHARM_CD = .9, CHARM_RESPAWN = .65; // Armoury Charm tiers:
 // ---- castle tiers, walls, shop items, hero levelling, gold ----
 const CASTLE_TIERS = [
   { name: "Castle", cost: 0, hp: 1, note: "Where every lord begins. Earns base pay of 380 gold after day 1, growing 100 a day." },
-  { name: "Fortress", cost: 320, hp: 1.15, note: "+15% castle health, +80 gold a day, and unlocks Wave 2. Opens tier 2 gear, Arrow Slits, Bastions and stronger timber walls." },
-  { name: "Citadel", cost: 520, hp: 1.3, note: "+30% castle health, +160 gold a day, and unlocks Wave 3. Opens tier 3 gear, tier 3 units, the Ballista and stone walls." },
+  { name: "Fortress", cost: 320, hp: 1.15, note: "+15% castle health, +80 gold a day, and unlocks Wave 2. Opens tier 2 gear, tier 2 traps, Arrow Slits and stronger timber walls." },
+  { name: "Citadel", cost: 520, hp: 1.3, note: "+30% castle health, +160 gold a day, and unlocks Wave 3. Opens tier 3 gear, tier 3 traps, tier 3 units, the Ballista and stone walls." },
 ];
 const CASTLE_INCOME = [0, 80, 160]; // extra gold a day for each castle tier
-const UPGRADE_NEEDS = { weapon: [1, 2, 3], armour: [1, 2, 3], charm: [1, 2, 3], walls: [1, 2], tower: [2, 3] }; // castle tier each upgrade tier needs
+const UPGRADE_NEEDS = { weapon: [1, 2, 3], armour: [1, 2, 3], charm: [1, 2, 3], traps: [1, 2, 3], tower: [2, 3] }; // castle tier each upgrade tier needs
 const WALL_TIERS = [{ name: "Palisade", hp: 200 }, { name: "Timber Wall", hp: 350 }, { name: "Stone Wall", hp: 500 }];
 let WALL_COST = 50; const WALL_CAP = 5, WALL_CAP_V2 = 5, TRAP_CAP_V2 = 4, wallLimit = () => WALL_CAP_V2;
 const trapLimit = () => TRAP_CAP_V2;

@@ -16,7 +16,7 @@ sim.run(`function labPlans(seed, n) {
     const rot = Math.floor(rnd() * PRIORITIES.length), gt = () => Math.min(3, Math.floor(rnd() * (level / 2 + 1)));
     return { pid: "s" + i, me: i === 0, name: "Seat " + (i + 1), color: SEAT_COLORS[i % SEAT_COLORS.length], cls, level: lv, castle: pos, ...(globalThis.LAB_V3 ? { ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: autoTree(lv, Math.floor(rnd() * 1e4), cls) } : { ranks: autoRanks(level, Math.floor(rnd() * 1e4)) }), picks,
       triggers: { a1: pick(TRIGGERS.slice(0, 2)), a2: pick(TRIGGERS.slice(0, 3)), a3: pick(TRIGGERS.slice(0, 3)), ult: pick(TRIGGERS.slice(0, 2)) },
-      gear: { weapon: gt(), armour: gt(), charm: gt() }, defences: { walls: rnd() < .3 ? 1 : 0, tower: rnd() < .3 ? 1 : 0 }, stance: pick(["aggressive", "skirmish", "cautious"]),
+      gear: { weapon: gt(), armour: gt(), charm: gt() }, defences: { traps: rnd() < .3 ? 1 : 0, tower: rnd() < .3 ? 1 : 0 }, stance: pick(["aggressive", "skirmish", "cautious"]),
       prio: PRIORITIES.slice(rot).concat(PRIORITIES.slice(0, rot)), rules: [{ if: IFS[0], then: THENS[0] }], pieces: [{ kind: "champ", r: sp.champ[0], c: sp.champ[1] }, ...units], pacts: [], hostile: [], betray: {} };
   });
 }`);

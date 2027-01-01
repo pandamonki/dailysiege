@@ -38,8 +38,18 @@ function waveOffer(full) {
 const ISH_PAGE = 12;
 const TRAP_ICON = k => ({ spike: "trap_spike", snare: "trap_snare", bell: "trap_bell" }[k]);
 const trapImg = k => ART.trap[k] || (TRAP_ICON(k) ? `icons/ui/${TRAP_ICON(k)}.webp` : trapURL(k));
-// what each trap does in the battle (the numbers the battle uses)
-const TRAP_STATS = { spike: [["Damage", `${TRAP_DMG.spike}, ignores armour`], ["Hits", "The first enemy to step in"]], snare: [["Damage", "None"], ["Holds", `Enemy heroes within ${SNARE_R} tiles, for ${SNARE_SECS}s`]], bomb: [["Damage", `${TRAP_DMG.bomb} to each enemy, ignores armour`], ["Hits", `Everyone within ${BOMB_R} tiles`]], sand: [["Damage", "None"], ["Holds", `Siege engines only, for ${SAND_SECS} seconds`]], tower: [["Health", `${UNITS.tower.hp}, more as you upgrade`], ["Damage", `${UNITS.tower.atk} a shot, from ${UNIT_SIM.tower.range} tiles`], ["In battle", "Holds position"]], blade: [["Damage", `${TRAP_DMG.blade} to each enemy`], ["Hits", "Everyone in a lane 2 to 4 tiles long"]] };
+// what each trap does in the battle (the numbers the battle uses, including Armoury Traps upgrades)
+function trapStats(dk, def) {
+  const sn = trapSnareSecs(def), sd = trapSandSecs(def);
+  return ({
+    spike: [["Damage", `${trapDamage("spike", def)}, ignores armour`], ["Hits", "The first enemy to step in"]],
+    snare: [["Damage", "None"], ["Holds", `Enemy heroes within ${SNARE_R} tiles, for ${sn}s`]],
+    bomb: [["Damage", `${trapDamage("bomb", def)} to each enemy, ignores armour`], ["Hits", `Everyone within ${BOMB_R} tiles`]],
+    sand: [["Damage", "None"], ["Holds", `Siege engines only, for ${sd} seconds`]],
+    tower: [["Health", `${UNITS.tower.hp}, more as you upgrade`], ["Damage", `${UNITS.tower.atk} a shot, from ${UNIT_SIM.tower.range} tiles`], ["In battle", "Holds position"]],
+    blade: [["Damage", `${trapDamage("blade", def)} to each enemy`], ["Hits", "Everyone in a lane 2 to 4 tiles long"]],
+  })[dk] || [];
+}
 const canBanner = () => !isLive() || DAY === 1 || !!(LIVE.players && LIVE.players[LIVE.uid] && LIVE.players[LIVE.uid].startDay === liveClock().planDay);
 const ctNow = () => S.castle || 1;
 const rapierTaken = () => false;
@@ -80,29 +90,29 @@ function castleSheet() {
     body = `<div class="ugrid shopg trainl">${[...UNIT_UP_KEYS].sort((a, b) => (UNIT_TIER[a] || 1) - (UNIT_TIER[b] || 1) || UNITS[a].cost - UNITS[b].cost || UNITS[a].name.localeCompare(UNITS[b].name)).map(k => { const lv = unitUpTier(S.unitUp, k), nd = lv < 2 ? unitUpDef(k, lv + 1) : null; return tile("upk", k, uk === k, spriteURL(k), UNITS[k].name, { pips: [lv, 2], lk: lv === 0 && ct < UNIT_TIER[k], price: nd && ct >= nd.tier ? nd.cost : null, tag: ownedCounts[k] ? ["d", `×${ownedCounts[k]}`] : null }); }).join("")}</div><div class="trainfoot">${det}${abar(bar)}</div>`; }
   if (tab === "deployment") body = deploymentTab();
   if (tab === "armoury") {
-    const slots = [["weapon", "Weapon", "⚔"], ["armour", "Armour", "⛨"], ["charm", "Charm", "✦"], ["walls", "Bastion", "▦"], ["tower", "Tower", "➶"]];
-    const selG = sheet.gear || "weapon", isDef = selG === "walls" || selG === "tower";
-    const list = isDef ? DEFENCES[selG] : GEAR[selG], tier = isDef ? S.defences[selG] : S.gear[selG], cur = tier ? list[tier - 1] : null, nx = list[tier];
+    const slots = [["weapon", "Weapon", "⚔"], ["armour", "Armour", "⛨"], ["charm", "Charm", "✦"], ["traps", "Traps", "▲"], ["tower", "Tower", "➶"]];
+    const selG = slots.some(x => x[0] === sheet.gear) ? sheet.gear : "weapon", isDef = selG === "traps" || selG === "tower";
+    const list = isDef ? DEFENCES[selG] : GEAR[selG], tier = (isDef ? S.defences[selG] : S.gear[selG]) || 0, cur = tier ? list[tier - 1] : null, nx = list[tier];
     const need = nx ? UPGRADE_NEEDS[selG][tier] : 0, locked = nx && ct < need;
-    const effect = (k, tr) => { const g = { ...S.gear, [k]: tr };
-      if (!tr && k !== "weapon" && k !== "armour") return k === "walls" ? [["Castle HP", BAL.castleHp]] : k === "tower" ? [["Tower damage", BAL.castleAtk], ["Tower range", `${BAL.castleRange} tiles`]] : [["Effect", "None yet"]];
+    const effect = (k, tr) => {
+      if (!tr && k !== "weapon" && k !== "armour" && k !== "traps") return k === "tower" ? [["Tower damage", BAL.castleAtk], ["Tower range", `${BAL.castleRange} tiles`]] : [["Effect", "None yet"]];
       if (k === "weapon") return [["Soldier attack", `+${15 * tr}%`], ...(tr >= 3 ? [["Lifesteal", "10% of health removed"]] : [])];
       if (k === "armour") return [["Soldier health", `+${15 * tr}%`], ...(tr >= 2 ? [["Damage taken", `−${[0, 0, 10, 20][tr]}%`]] : [])];
       if (k === "charm") return [["Hero move speed", "+10%"], ...(tr >= 2 ? [["Ability cooldowns", "10% shorter"]] : []), ...(tr >= 3 ? [["Revive", "35% faster, full health"]] : [])];
-      if (k === "walls") return [["Castle HP", Math.round(BAL.castleHp * (1 + .25 * tr) * CASTLE_TIERS[ct - 1].hp)]];
+      if (k === "traps") return [["Trap damage", tr ? `+${Math.round((TRAP_UP_DMG[tr] - 1) * 100)}%` : "Base"], ["Snare root", `${trapSnareSecs({ traps: tr })}s`], ["Sand Pit hold", `${trapSandSecs({ traps: tr })}s`]];
       return [["Tower damage", Math.round(BAL.castleAtk * [1, 1.5, 2][tr])], ["Tower range", `${tr >= 2 ? BAL.castleRangeBallista : BAL.castleRange} tiles`]]; };
     const lines = L => L.map(([l, v]) => `<div><span>${l}</span><b>${v}</b></div>`).join("");
-    body = `<div class="abtiles five armoury-slots">${slots.map(([k, l, g]) => { const tt = (k === "walls" || k === "tower") ? S.defences[k] : S.gear[k], mx = (k === "walls" || k === "tower") ? 2 : 3;
+    body = `<div class="abtiles five armoury-slots">${slots.map(([k, l, g]) => { const tt = ((k === "traps" || k === "tower") ? S.defences[k] : S.gear[k]) || 0, mx = k === "tower" ? 2 : 3;
       return `<button class="abt${selG === k ? " on" : ""}${tt ? "" : " off"}" data-act="gsel" data-v="${k}" aria-label="${l}"><img class="aico" alt="" src="${ART.gear[k]}"><span class="pips">${Array.from({ length: mx }, (_, i) => `<i class="pip${i < tt ? " on" : ""}"></i>`).join("")}</span><small>${l}</small></button>`; }).join("")}</div>
     <div class="abd">
-      <div class="spread"><b class="abn">${esc(cur ? cur.name : slots.find(x => x[0] === selG)[1])}</b><span class="muted">${isDef ? "Castle" : selG === "charm" ? "Hero" : "Soldiers"} · tier ${tier}/${list.length}</span></div>
+      <div class="spread"><b class="abn">${esc(cur ? cur.name : slots.find(x => x[0] === selG)[1])}</b><span class="muted">${selG === "traps" ? "Traps" : selG === "tower" ? "Castle" : selG === "charm" ? "Hero" : "Soldiers"} · tier ${tier}/${list.length}</span></div>
       <div class="cmp"><div><span class="ilabel">Now</span>${lines(effect(selG, tier))}</div><div><span class="ilabel">${nx ? esc(nx.name) : "Next"}</span>${nx ? lines(effect(selG, tier + 1)) : `<p class="muted">Finest there is</p>`}</div></div>
     </div>
     ${nx ? abar(castleOffer(isDef ? "defend" : "gear", isDef ? "Build" : "Forge", `data-v="${selG}" ${dis(avail() < nx.cost || locked)}`,
       `${locked ? "Needs a " + tierName(need) : esc(nx.name)} · <b>${nx.cost}g</b>`) + (locked ? `<button class="btn" data-act="ctab" data-v="keep">Castle tab</button>` : "")) : ""}`;
   }
   if (tab === "keep") {
-    const cur = CASTLE_TIERS[ct - 1], nx = CASTLE_TIERS[ct], hp = t => Math.round(BAL.castleHp * (1 + .25 * S.defences.walls) * t.hp);
+    const cur = CASTLE_TIERS[ct - 1], nx = CASTLE_TIERS[ct], hp = t => Math.round(BAL.castleHp * t.hp);
     const det = udet(`${cur.name} · tier ${ct}/3`, null, `<div class="lvrow">${pipRow(ct, 3)}</div>${cmpBox([["Castle HP", hp(cur)], ["Income a day", baseIncome(curDayNo()) + CASTLE_INCOME[ct - 1] + "g"]], nx && [["Castle HP", hp(nx)], ["Income a day", baseIncome(curDayNo()) + CASTLE_INCOME[ct] + "g"]], nx ? nx.name : "")}${nx ? `<p class="muted">${esc(nx.note)}</p>` : ""}`);
     const bar = nx ? abar(castleOffer("castleup", "Upgrade", dis(avail() < nx.cost), `${nx.name} · <b>${nx.cost}g</b>`)) : "";
     body = `<div class="dp-keep"><img alt="" src="icons/ui/castle${ct}.webp">${det}</div>
@@ -164,7 +174,7 @@ function castleSheet() {
             `${lk ? "Needs a " + tierName(up.tier) : UNITS[to].name} · <b>${up.cost}g</b>`) : ""); }
       else { const t = TRAPS.tower; det = udet(`${nm}: ${t.name}`, null, `<p>${t.note}</p><div class="statrows">${rows(towerStats("tower"))}</div>`);
         bar = castleOffer("trap", "Buy", `data-v="tower" ${dis(locked || avail() < t.cost || !trapRoom("tower"))}`, `${nm} · <b>${t.cost}g</b>`); } }
-    else { const t = TRAPS[dk]; det = udet(t.name, null, `<p>${t.note}</p><div class="statrows">${rows(TRAP_STATS[dk] || [])}</div><p class="muted">Permanent · fires once per battle. You can place it under a unit or your hero.</p>`);
+    else { const t = TRAPS[dk]; det = udet(t.name, null, `<p>${t.note}</p><div class="statrows">${rows(trapStats(dk, S.defences))}</div><p class="muted">Permanent · fires once per battle. You can place it under a unit or your hero.</p>`);
       bar = castleOffer("trap", "Buy", `data-v="${dk}" ${dis(locked || avail() < t.cost || !trapRoom(dk))}`, `${t.name} · <b>${t.cost}g</b>`); }
     const twTile = n => { const tw = towers[n - 1]; return tile("dsel", "tw" + n, dk === "tw" + n, tw ? defenceArt(tw) : trapImg("tower"), `Tower ${["I", "II"][n - 1]}`, tw ? { own: 1 } : { price: TRAPS.tower.cost }); };
     // the three limits at a glance: traps, towers and walls owned out of the most allowed

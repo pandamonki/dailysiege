@@ -323,7 +323,7 @@ function runBattle(plans, seed, opts = {}) {
   const loneMul = pid => (pid && pid === loneId ? 1 + loneBonus(loneN) : 1);
   plans.forEach(pl => {
     const p = P[pl.pid], [cr, cc] = pl.castle, def = pl.defences || {};
-    p.castle = add({ pid: pl.pid, kind: "castle", x: cc + .5, y: cr + .5, maxhp: BAL.castleHp * (1 + .25 * (def.walls || 0)) * CASTLE_TIERS[Math.max(0, Math.min(2, (pl.castleTier || 1) - 1))].hp * (TW === "iron" ? TWIST_IRON : 1) * (pl.blessing === "bastion" ? BLESS_BASTION_HP : 1), atk: BAL.castleAtk * [1, 1.5, 2][def.tower || 0], range: (def.tower || 0) >= 2 ? BAL.castleRangeBallista : BAL.castleRange, as: 1.5, spd: 0, armor: .25, shot: "#e8e2d0" });
+    p.castle = add({ pid: pl.pid, kind: "castle", x: cc + .5, y: cr + .5, maxhp: BAL.castleHp * CASTLE_TIERS[Math.max(0, Math.min(2, (pl.castleTier || 1) - 1))].hp * (TW === "iron" ? TWIST_IRON : 1) * (pl.blessing === "bastion" ? BLESS_BASTION_HP : 1), atk: BAL.castleAtk * [1, 1.5, 2][def.tower || 0], range: (def.tower || 0) >= 2 ? BAL.castleRangeBallista : BAL.castleRange, as: 1.5, spd: 0, armor: .25, shot: "#e8e2d0" });
     p.castle.hp = p.castle.maxhp; p.castle.atype = "pierce"; p.castle.armour = "fortified";
     const lvl = pl.level || 1, g = pl.gear || {};
     pl.pieces.forEach(pc => {
@@ -1903,14 +1903,14 @@ function runBattle(plans, seed, opts = {}) {
       if (!o) return;
       tr.used = true; tr.usedT = t; P[tr.pid].trapT = t;
       if (tr.ranger) { kit.trapFire(tr, o); return; }
-      const TD = TRAP_DMG;
-      if (tr.type === "spike") { aoe(tr.x, tr.y, .7, "#c7ccd1", .6); deal(null, o, TD.spike, { aoe: 1, big: 1, trapPid: tr.pid, atype: "pure" }); }
+      const trDef = P[tr.pid].defences;
+      if (tr.type === "spike") { aoe(tr.x, tr.y, .7, "#c7ccd1", .6); deal(null, o, trapDamage("spike", trDef), { aoe: 1, big: 1, trapPid: tr.pid, atype: "pure" }); }
       else if (tr.type === "blade") { const dx = o.x - tr.x, dy = o.y - tr.y, L = hyp(dx, dy) || 1, ux = dx / L, uy = dy / L, px = -uy, py = ux;
         for (let k = -3; k <= 3; k++) ev({ ty: "shot", x1: tr.x + px * k * .35, y1: tr.y + py * k * .35, x2: tr.x + px * k * .45 + ux * 4, y2: tr.y + py * k * .45 + uy * 4, c: "#d7dde2", w: 2 });
-        aoe(tr.x, tr.y, .8, "#d7dde2", .5); enemiesNear({ pid: tr.pid }, tr.x + ux * 2, tr.y + uy * 2, 2.4).forEach(v => deal(null, v, TD.blade, { aoe: 1, big: 1, trapPid: tr.pid, atype: "pure" })); }
-      else if (tr.type === "bomb") { aoe(tr.x, tr.y, BOMB_R, "#ff8a3a", .7); enemiesNear({ pid: tr.pid }, o.x, o.y, BOMB_R).forEach(v => deal(null, v, TD.bomb ?? TRAP_DMG.bomb, { aoe: 1, big: 1, trapPid: tr.pid, atype: "pure" })); }
-      else if (tr.type === "sand") { aoe(tr.x, tr.y, .8, "#d9c48a", .6); setFx(o, "root", SAND_SECS); txt(o, "Stuck in sand", "#e8cf9a"); }
-      else { aoe(tr.x, tr.y, SNARE_R, "#c9a46a", .6); enemiesNear({ pid: tr.pid }, tr.x, tr.y, SNARE_R).filter(v => v.kind === "champ").forEach(v => { setFx(v, "root", SNARE_SECS); txt(v, "Snared", "#e8cf9a"); }); }
+        aoe(tr.x, tr.y, .8, "#d7dde2", .5); enemiesNear({ pid: tr.pid }, tr.x + ux * 2, tr.y + uy * 2, 2.4).forEach(v => deal(null, v, trapDamage("blade", trDef), { aoe: 1, big: 1, trapPid: tr.pid, atype: "pure" })); }
+      else if (tr.type === "bomb") { aoe(tr.x, tr.y, BOMB_R, "#ff8a3a", .7); enemiesNear({ pid: tr.pid }, o.x, o.y, BOMB_R).forEach(v => deal(null, v, trapDamage("bomb", trDef), { aoe: 1, big: 1, trapPid: tr.pid, atype: "pure" })); }
+      else if (tr.type === "sand") { aoe(tr.x, tr.y, .8, "#d9c48a", .6); setFx(o, "root", trapSandSecs(trDef)); txt(o, "Stuck in sand", "#e8cf9a"); }
+      else { aoe(tr.x, tr.y, SNARE_R, "#c9a46a", .6); enemiesNear({ pid: tr.pid }, tr.x, tr.y, SNARE_R).filter(v => v.kind === "champ").forEach(v => { setFx(v, "root", trapSnareSecs(trDef)); txt(v, "Snared", "#e8cf9a"); }); }
       if (tr.pid === mePid) log(`Your ${TRAPS[tr.type].name.toLowerCase()} caught ${o.kind === "champ" ? `${lposs(o.pid)} hero` : `one of ${lposs(o.pid)} soldiers`}.`, "you");
     });
     // surrounded: melee attackers slow a surrounded target (30% for 2, 50% for 3+, no root) with a visual crippled ring
