@@ -113,6 +113,8 @@ const A = {
   joingame: () => { joinGame(); },
   tipinstall: async () => { await PWA.install(); if (sheet && sheet.type === "apptip") { sheet = null; render(); } }, // the install card's one-tap Install (Android Chrome)
   tipalerts: async () => { if (!window.DS || !DS.enablePush) return; const k = sheet && (sheet.k || sheet.id); await DS.enablePush(); if (sheet && sheet.type === "apptip" && k !== "menu" && alertState() === "on") { sheet = null; render(); } },
+  npglobal: v => { if (!window.DS || !DS.setNotifyPref || !v) return; const cur = !(DS.notifyPrefs && DS.notifyPrefs[v] === false); DS.setNotifyPref("global", v, !cur); },
+  npwar: (v, k) => { if (!window.DS || !DS.setNotifyPref || !v || !k) return; const p = warNotifyState(v); DS.setNotifyPref(v, k, !p[k]); },
   pwainstall: () => { if (PWA.hasPrompt()) { PWA.install(); return; } open("install"); },
   savename: () => { saveName(); return false; },
   register: () => { registerMe(); },

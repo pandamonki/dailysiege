@@ -664,6 +664,12 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v2.0.1 · Per-War & Grouped Alerts", date: "2027-01-02", size: "small",
+    items: [
+      "Per-war notification controls: open Settings → Device alerts to mute individual wars (such as bot or test games) or toggle Lobby ready, Orders reminder, Battle ready, Alliances, and Game announcements separately.",
+      "Grouped multi-war alerts: when several wars finish a battle or need orders sealed at the same time, they now combine into one summary notification instead of pinging once per war.",
+      "Fixed repeat push alerts replacing an unread alert silently so new alerts chime and vibrate reliably.",
+    ] },
   { v: "v2.0 · Major Balance & War Rework", date: "2027-01-01", size: "large",
     sections: [["Scoring Overhaul", [
       "Why we changed it: Previously, passive play and hiding until late-week 1.5×/2× multipliers could outscore aggressive lords. The new system removes late-week multipliers and rewards fighting, taking castles, contesting the hill, and toppling the leader every single day.",

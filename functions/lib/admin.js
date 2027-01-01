@@ -240,10 +240,12 @@ async function getWarDetail(db, auth, gameId, contacts = false) {
 }
 
 async function broadcastPush(db, send, { title, body, tag = "announcement", link = "/" }) {
-  const snap = await db.collection("users").select("fcmTokens").get();
+  const { wantsNotification } = require("./notify");
+  const snap = await db.collection("users").select("fcmTokens", "notifyPrefs").get();
   const seen = new Set();
   const targets = [];
   for (const doc of snap.docs) {
+    if (!wantsNotification(doc.get("notifyPrefs"), null, "announcement")) continue;
     const tokens = doc.get("fcmTokens");
     if (!Array.isArray(tokens)) continue;
     for (const token of tokens) {
@@ -495,4 +497,4 @@ async function saveEventsConfig(db, payload, actor) {
   });
 }
 
-module.exports = { isAdminAuth, listAllWars, getWarDetail, checkWarAction, listAnnouncements, saveAnnouncement, deleteAnnouncement, sendAnnouncementPush, publishDueAnnouncements, getBalanceConfig, saveBalanceConfig, getEventsConfig, saveEventsConfig };
+module.exports = { isAdminAuth, listAllWars, getWarDetail, checkWarAction, broadcastPush, listAnnouncements, saveAnnouncement, deleteAnnouncement, sendAnnouncementPush, publishDueAnnouncements, getBalanceConfig, saveBalanceConfig, getEventsConfig, saveEventsConfig };

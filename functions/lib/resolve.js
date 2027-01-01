@@ -7,7 +7,7 @@ const { isDeepStrictEqual } = require("node:util");
 const { loadGame, SIM_FILES, WORLD_FILES } = require("./game");
 const { currentEngine } = require("./replay-engine");
 const { startDate, STREAM_GRACE_MS } = require("./clock");
-const { notifyBattle, remindUnsealed } = require("./notify");
+const { notifyBattle, deliverBattleBatch, remindUnsealed } = require("./notify");
 
 let game;
 const g = () => game || (game = loadGame([...SIM_FILES, ...WORLD_FILES]));
@@ -134,8 +134,8 @@ async function lockClosedLobbies(db, { now = Date.now() } = {}) {
 
 // A seal event can arrive late or twice. Only consider its own planning day, after
 // registration has actually closed (the lobby flag itself stays set during play).
-function checkEarlyAutoStart(db, gameId, { day, war, now, send } = {}) {
-  return resolveDue(db, gameId, { now, send, maxDays: 1, early: { day, war } });
+function checkEarlyAutoStart(db, gameId, { day, war, now, send, notifyBatch = null } = {}) {
+  return resolveDue(db, gameId, { now, send, maxDays: 1, early: { day, war }, notifyBatch });
 }
 
 function autoStartNextAt(cfg) {
@@ -176,7 +176,7 @@ function readyRoster(cfg, profiles) {
  * @returns {Promise<{ day: string, fought: boolean, lords: number }[]>} the days moved past
  */
 // force (testing mode only): fight the day being planned now, whatever the time, and move the game's clock a day ahead (testSkew)
-async function resolveDue(db, gameId, { now: fixedTime, maxDays = 8, send = null, force = false, early = null } = {}) {
+async function resolveDue(db, gameId, { now: fixedTime, maxDays = 8, send = null, force = false, early = null, notifyBatch = null } = {}) {
   const now = fixedTime ?? Date.now();
   const gameRef = db.collection("games").doc(gameId), done = [];
   const { addDays, lockInstant, wRoster, wWeekOf } = { addDays: g().get("addDays"), lockInstant: g().get("lockInstant"), wRoster: g().get("wRoster"), wWeekOf: g().get("wWeekOf") };
@@ -279,7 +279,10 @@ async function resolveDue(db, gameId, { now: fixedTime, maxDays = 8, send = null
     if (force) { done.push({ day, fought: !!doc, lords }); if (last) await endWar(db, gameRef, now).catch(e => console.error("Daily Siege: ending the war failed", gameId, e)); break; }
     done.push({ day, fought: !!doc, lords });
     // tell the lords (only the newest battle when catching up on several days); a failed notification never fails the battle
-    if (doc && send && now < lockInstant(next, cfg.tz, cfg.lockHour) - ((cfg.testSkew || 0) + (force ? 1 : 0)) * 864e5) await notifyBattle(db, gameRef, day, doc, send).catch(e => console.error("Daily Siege: notifications failed", gameId, e));
+    if (doc && send && now < lockInstant(next, cfg.tz, cfg.lockHour) - ((cfg.testSkew || 0) + (force ? 1 : 0)) * 864e5) {
+      if (Array.isArray(notifyBatch)) notifyBatch.push({ gameRef, gameId, warName: cfg.name || "", dayKey: day, doc });
+      else await notifyBattle(db, gameRef, day, doc, send, { warName: cfg.name || "" }).catch(e => console.error("Daily Siege: notifications failed", gameId, e));
+    }
     if (last) { await endWar(db, gameRef, now).catch(e => console.error("Daily Siege: ending the war failed", gameId, e)); break; } // day 7 was the last battle of the war
   }
   return done;
@@ -435,20 +438,24 @@ async function backfillWarSummaryHall(db, { now = Date.now() } = {}) {
 // Every game whose lock time has passed, plus auto-advance games whose cooldown has now elapsed.
 async function resolveAllDue(db, { now, send = null } = {}) {
   const at = now ?? Date.now();
+  const notifyBatch = send ? [] : null;
   const due = await db.collection("games").where("nextLockAt", "<=", Timestamp.fromMillis(at)).get(), out = {};
-  for (const d of due.docs) { try { out[d.id] = await resolveDue(db, d.id, { now: at, send }); } catch (e) { console.error("Daily Siege: battle failed for game", d.id, e); out[d.id] = { error: String((e && e.message) || e) }; } }
+  for (const d of due.docs) { try { out[d.id] = await resolveDue(db, d.id, { now: at, send, notifyBatch }); } catch (e) { console.error("Daily Siege: battle failed for game", d.id, e); out[d.id] = { error: String((e && e.message) || e) }; } }
   const auto = await db.collection("games").where("autoStart", "==", true).get();
   for (const d of auto.docs) {
     if (out[d.id]?.length) continue;
     const cfg = d.data();
     if (!canAutoStart(cfg, {}, at)) continue;
     try {
-      const res = await checkEarlyAutoStart(db, d.id, { day: cfg.planDay, war: cfg.war, now: at, send });
+      const res = await checkEarlyAutoStart(db, d.id, { day: cfg.planDay, war: cfg.war, now: at, send, notifyBatch });
       if (res.length) out[d.id] = res;
     } catch (e) {
       console.error("Daily Siege: delayed auto-start failed for game", d.id, e);
       out[d.id] = { error: String((e && e.message) || e) };
     }
+  }
+  if (send && notifyBatch && notifyBatch.length) {
+    await deliverBattleBatch(db, notifyBatch, send).catch(e => console.error("Daily Siege: grouped battle notifications failed", e));
   }
   return out;
 }
