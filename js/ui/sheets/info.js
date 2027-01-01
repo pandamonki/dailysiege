@@ -524,14 +524,14 @@ function lordSheet(d, pid, nm) {
   const units = (pl.pieces || []).filter(pc => pc.kind === "unit"), walls = (pl.pieces || []).filter(pc => pc.kind === "wall").length, traps = (pl.pieces || []).filter(pc => pc.kind === "trap").length;
   const grp = {}; units.forEach(u => { grp[u.type] = (grp[u.type] || 0) + 1; });
   const gearRows = [["weapon", "Weapon"], ["armour", "Armour"], ["charm", "Charm"]].map(([k, l]) => `<div class="irow"><span>${l}</span><b>${gear[k] ? esc(GEAR[k][gear[k] - 1].name) : "None"}</b>${pips(gear[k] || 0, 3)}</div>`).join("")
-    + [["walls", "Bastion"], ["tower", "Tower"]].map(([k, l]) => `<div class="irow"><span>${l}</span><b>${def[k] ? esc(DEFENCES[k][def[k] - 1].name) : "None"}</b>${pips(def[k] || 0, 2)}</div>`).join("");
+    + [["traps", "Traps", 3], ["tower", "Tower", 2]].map(([k, l, m]) => `<div class="irow"><span>${l}</span><b>${def[k] && DEFENCES[k][def[k] - 1] ? esc(DEFENCES[k][def[k] - 1].name) : "None"}</b>${pips(def[k] || 0, m)}</div>`).join("");
   return head(`icons/ui/hero_${pl.cls}.webp`, nm(pid), `${C.name} · level ${pl.level} · ${tierName(pl.castleTier || 1)}`) + `<div class="body insp">
     <button class="btn small" data-act="rinspx">← Scoreboard</button>
     ${reportUltimate(d, pid)}
     <div class="sec"><h3>This battle</h3>${worthStatsHTML(planWorth(pl), dmgSplit(d.results.find(r => r.pid === pid)))}</div>
     <div class="sec"><h3>Hero abilities</h3>${pl.tree ? heroKit(pl).filter(x => !x.item).map(x => `<div class="irow ab"><img alt="" src="${x.img}"><span><b>${esc(x.name)}</b><small class="muted">${esc(x.desc)}</small></span><small>${esc(x.sub)}</small></div>`).join("") || `<p class="muted">No skills learned.</p>` : abil.map(([k, n, ds, m]) => `<div class="irow ab">${art(k) ? `<img alt="" src="${art(k)}">` : ""}<span><b>${esc(n)}</b><small class="muted">${esc(ds)}</small></span>${pips(rk[k] || 0, m)}</div>`).join("")}${pl.tree ? "" : `<div class="irow ab"><span><b>Vigour</b><small class="muted">+2% health and damage per rank</small></span>${pips(rk.a4 || 0, 6)}</div>`}</div>
     <div class="sec"><h3>Items</h3>${(pl.items || []).length ? `<div class="islots tiny">${pl.items.map(k => ITEMS[k] ? `<div class="islot" title="${esc(ITEMS[k].name)}"><img alt="" src="${itemURL(k)}"><small>${esc(ITEMS[k].name)}</small></div>` : "").join("")}</div>` : `<p class="muted">No items.</p>`}${packedItemHTML(pl.rapierPack)}</div>
-    <div class="sec"><h3>Upgrades</h3>${pl.pieces && pl.pieces.some(pc => pc.kind === "trap") || !def.walls && !def.tower ? upgradesListHTML(pl) : gearRows}</div>
+    <div class="sec"><h3>Upgrades</h3>${pl.pieces && pl.pieces.some(pc => pc.kind === "trap") || !def.traps && !def.tower ? upgradesListHTML(pl) : gearRows}</div>
     <div class="sec"><h3>Army</h3>${Object.keys(grp).length ? Object.entries(grp).map(([t, n]) => `<div class="irow ab"><img alt="" src="${spriteURL(t)}"><span><b>${n > 1 ? n + " × " : ""}${UNITS[t] ? UNITS[t].name : t}</b></span>${pips(unitUpTier(pl.unitUp, t), 2)}</div>`).join("") : `<p class="muted">No soldiers.</p>`}<p class="muted">${walls} wall${walls === 1 ? "" : "s"} · ${traps} trap${traps === 1 ? "" : "s"} placed</p></div>
   </div>`;
 }
@@ -660,6 +660,11 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v1.56.2 · Armoury Traps Upgrade", date: "2027-01-01", size: "small",
+    items: [
+      "Replaced the Castle Walls / Bastion upgrade in Base → Armoury with a 3-tier Traps upgrade (Barbed Mechanisms 160g, Tempered Triggers 260g, Masterwork Traps 360g) unlocked at Castle, Fortress, and Citadel.",
+      "Each Traps tier scales ground trap damage (+30% / +60% / +90%), extends Snare root duration (+0.5s per tier), and extends Sand Pit hold duration (+2s per tier).",
+    ] },
   { v: "v1.56.1 · Item Economy, Alliances, Ritual HUD & Fixes", date: "2027-01-01", size: "small",
     items: [
       "Reduced Tier 2, Tier 3, and Tier 4 shop item prices by 10% (Daedalus down to 1,540g, Divine Rapier unchanged) and trimmed their stats and effects by 10% so late-game items fit alongside a full base and army.",

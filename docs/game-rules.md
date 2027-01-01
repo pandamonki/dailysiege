@@ -310,6 +310,7 @@ the hero can recover 12.4 health. Against a target with only 20 health left, the
   tap **Move** and choose a glowing tile. Walls and towers need their own tile.
   Tap the shared tile to select the unit, then tap **Trap** to manage the trap underneath it.
   Available traps are Spike Pit, Snare (hero-only trigger and 1.5-tile AoE root for 3s), Blade Trap, Bomb Trap and Sand Pit (siege engines only).
+  - **Armoury Traps upgrade (3 tiers, replaces Castle Bastion/Walls):** Barbed Mechanisms (T1, 160g, Castle: +30% trap damage, +0.5s Snare root, +2s Sand Pit hold), Tempered Triggers (T2, 260g, Fortress: +60% trap damage, +1s Snare root, +4s Sand Pit hold), and Masterwork Traps (T3, 360g, Citadel: +90% trap damage, +1.5s Snare root, +6s Sand Pit hold). Applies to all placed ground traps (not Ranger hero skill traps).
 - **Walls**, up to 5: tap Walls in Defences, then tap tile after tile on the map, paying 35 gold each. Orthogonally or
   diagonally adjacent walls auto-connect, seal their shared corners against movement, and draw as one continuous wall.
   Each wall occupies one tile. Diagonal palisades are rows of stakes. Timber and stone walls have wider spans.

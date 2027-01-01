@@ -71,6 +71,12 @@ const unitUpStars = n => (n === 2 ? " ★★" : n === 1 ? " ★" : "");
 // Traps are permanent: you buy one once, it stays where you put it and fires once in every battle. At most TRAP_CAP per lord.
 const TRAP_CAP = 4, TOWER_CAP = 2, TRAP_DMG = { spike: 300, blade: 220, bomb: 210 };
 let BOMB_R = 1.8, SAND_SECS = 8, SNARE_R = 1.5, SNARE_SECS = 3; // bomb splash radius; sand pit hold; snare hero-only trigger/AoE & hold
+const TRAP_UP_DMG = [1, 1.3, 1.6, 1.9]; // Armoury Traps upgrade damage multipliers (tiers 0..3)
+const TRAP_UP_SNARE = 0.5, TRAP_UP_SAND = 2; // extra seconds per Armoury Traps upgrade tier
+const trapUpgradeTier = def => Math.max(0, Math.min(TRAP_UP_DMG.length - 1, (def && def.traps) || 0));
+const trapDamage = (type, def) => Math.round((TRAP_DMG[type] || 0) * (TRAP_UP_DMG[trapUpgradeTier(def)] || 1));
+const trapSnareSecs = def => Math.round((SNARE_SECS + TRAP_UP_SNARE * trapUpgradeTier(def)) * 10) / 10;
+const trapSandSecs = def => SAND_SECS + TRAP_UP_SAND * trapUpgradeTier(def);
 const TRAPS = {
   spike: { name: "Spike Pit",  cost: 110, note: `Deals ${TRAP_DMG.spike} damage, ignoring armour, to the first enemy to step in. Fires once each battle.` },
   snare: { name: "Snare",      cost: 70, note: `Triggers on enemy heroes within ${SNARE_R} tiles, rooting enemy heroes in the area for ${SNARE_SECS} seconds. No damage. Sets itself again each battle.` },

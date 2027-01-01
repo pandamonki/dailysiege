@@ -12,7 +12,7 @@ function randomPlans(seed) {
     const rot = Math.floor(rnd() * PRIORITIES.length), gt = () => Math.min(3, Math.floor(rnd() * (level / 2 + 1)));
     return { pid: st.pid, me: st.pid === "you", name: st.name, color: st.color, cls, level, castle: st.pos, ranks: autoRanks(level, Math.floor(rnd() * 1e4)), picks,
       triggers: { a1: pick(TRIGGERS.slice(0, 2)), a2: pick(TRIGGERS.slice(0, 3)), a3: pick(TRIGGERS.slice(0, 3)), ult: pick(TRIGGERS.slice(0, 2)) },
-      gear: { weapon: gt(), armour: gt(), charm: gt() }, defences: { walls: rnd() < .3 ? 1 : 0, tower: rnd() < .3 ? 1 : 0 },
+      gear: { weapon: gt(), armour: gt(), charm: gt() }, defences: { traps: rnd() < .3 ? 1 : 0, tower: rnd() < .3 ? 1 : 0 },
       stance: pick(["aggressive", "skirmish", "cautious"]), prio: PRIORITIES.slice(rot).concat(PRIORITIES.slice(0, rot)),
       rules: [{ if: IFS[0], then: THENS[0] }], pieces: [{ kind: "champ", r: ch[0], c: ch[1] }, ...units], pacts: [], hostile: [], betray: {} };
   });

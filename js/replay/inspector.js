@@ -183,7 +183,7 @@ function dockHTML(src, opts = {}) {
     const skHTML = `${act.map(slot).join("") || `<span class="ud-none">No skills</span>`}${pas.length ? `${pas.slice(0, cap).map(mini).join("")}${pas.length > cap ? `<button class="ud-mini more" data-act="dtip" data-v="p:all">+${pas.length - cap}</button>` : ""}` : ""}`;
     bot = `<div class="ud-loadout">${skHTML}<span class="ud-sep"></span>${cells.join("")}${charmHTML}</div>`;
   } else if (m.kind === "castle") {
-    const d = m.defences || {}, list = [d.walls ? DEFENCES.walls[d.walls - 1].name : null, d.tower ? DEFENCES.tower[d.tower - 1].name : null].filter(Boolean);
+    const d = m.defences || {}, list = [d.traps && DEFENCES.traps[d.traps - 1] ? DEFENCES.traps[d.traps - 1].name : null, d.tower && DEFENCES.tower[d.tower - 1] ? DEFENCES.tower[d.tower - 1].name : null].filter(Boolean);
     bot = `<div class="ud-row ban"><img class="bico" alt="" src="${bannerURL(m.banner, color, 36, 48)}"><div class="ud-def">${list.length ? list.map(n => `<span>${esc(n)}</span>`).join("") : `<span class="off">No defences built</span>`}</div></div>`;
   } else if (m.kind === "totem") {
     const note = m.gt ? "Heals allies and reduces physical damage for 7s."
@@ -297,7 +297,7 @@ function tickReplay(ms) {
       else if (ev.ty === "spell") MUSIC.sfx("magic", .8);
       else if (ev.ty === "ultfx" || (ev.ty === "aoe" && ev.r >= 1.5)) MUSIC.sfx("boom", .8);
       else if (ev.ty === "sudden") MUSIC.sfx("horn", 1); } } catch (e) {}
-    if (!stream && replay.vtime >= totalDur) { replay.vtime = totalDur; replay.time = R.duration; replay.playing = false; if (!replay.done) { replay.done = true; const fin = () => { if (reportBack) leaveBattle(); else open("results"); }; const R0 = R, board = () => standingsAnim(R0, fin), payouts = () => (typeof tavernPayoutAnim === "function" ? tavernPayoutAnim(R0, board) : board()), brand = () => (typeof traitorBrandAnim === "function" ? traitorBrandAnim(R0, payouts) : payouts()); if (replay.reel) fin(); else if (!R0.awards) brand(); else victoryCeremony(R0, brand); } }
+    if (!stream && replay.vtime >= totalDur) { replay.vtime = totalDur; replay.time = R.duration; replay.playing = false; if (!replay.done) { replay.done = true; const fin = () => { if (reportBack) leaveBattle(); else open("results"); }; const R0 = R, board = () => standingsAnim(R0, fin), payouts = () => (typeof tavernPayoutAnim === "function" ? tavernPayoutAnim(R0, board) : board()), bounties = () => (typeof bountyClaimedAnim === "function" ? bountyClaimedAnim(R0, payouts) : payouts()), brand = () => (typeof traitorBrandAnim === "function" ? traitorBrandAnim(R0, bounties) : bounties()); if (replay.reel) fin(); else if (!R0.awards) brand(); else victoryCeremony(R0, brand); } }
   }
   { const sdn = R && R.sudden, inArena = !!(sdn && replay.time >= sdn.t0); // sudden death always swings the camera to the arena once, even if the viewer was steering it themselves
     if (inArena && !replay.sdCam) { replay.auto = true; replay.camLock = null; replay.camMode = null; } replay.sdCam = inArena; }

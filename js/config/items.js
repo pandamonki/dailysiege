@@ -7,7 +7,11 @@ const GEAR = {
 };
 const GEAR_SLOTS = [["weapon", "Weapon"], ["armour", "Armour"], ["charm", "Charm"]];
 const DEFENCES = {
-  walls: [{ name: "Stone Walls", cost: 150, desc: "+25% castle health" }, { name: "Bastions", cost: 300, desc: "+50% castle health" }],
+  traps: [
+    { name: "Barbed Mechanisms", cost: 160, desc: "All traps +30% damage, +0.5s Snare root, +2s Sand Pit hold" },
+    { name: "Tempered Triggers", cost: 260, desc: "All traps +60% damage, +1s Snare root, +4s Sand Pit hold" },
+    { name: "Masterwork Traps",  cost: 360, desc: "All traps +90% damage, +1.5s Snare root, +6s Sand Pit hold" },
+  ],
   tower: [{ name: "Arrow Slits", cost: 150, desc: "Castle shoots 50% harder" }, { name: "Ballista", cost: 300, desc: "Castle shoots twice as hard, and further" }],
 };
 

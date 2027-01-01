@@ -31,7 +31,7 @@ const HELP = {
     ["Towers (max 2)", "Upgrade Archer Tower Lv1 → Lv2 → one of five Lv3 towers. Compare stats before upgrading. Towers stay on their chosen tile during battle."],
     ["Defensive fire", "Your castle and towers only shoot enemies marching against you or targeting your troops, hero or defences. A later pick on their list doesn’t count. Shots and Bomb Tower splash spare passing units and anyone inside another base."],
   ]],
-  armoury: ["Armoury", "Forge permanent upgrades for the week: weapon and armour for regular soldiers (excluding siege engines, mercenaries and towers), a charm for your hero, plus castle bastion and tower. Higher tiers need a Fortress or Citadel."],
+  armoury: ["Armoury", "Forge permanent upgrades for the week: weapon and armour for regular soldiers (excluding siege engines, mercenaries and towers), a charm for your hero, plus traps (scaling trap damage and Snare/Sand Pit hold duration) and castle tower. Higher tiers need a Fortress or Citadel."],
   banner: ["Coat of arms", "Tap a mini shield to choose a pattern or emblem. The large shield shows them together. Your banner flies over your castle and appears in replays and standings. Choose it during registration or change it on your first day."],
   shop: ["Shop", [
     ["Equipment", "Carry up to 6 items. Purchases from this planning phase refund in full. Older items sell for half price."],
