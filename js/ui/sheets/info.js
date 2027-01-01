@@ -660,8 +660,9 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v1.56.1 · Alliances, Ritual HUD, Auto-Advance & UI Fixes", date: "2027-01-01", size: "small",
+  { v: "v1.56.1 · Item Economy, Alliances, Ritual HUD & Fixes", date: "2027-01-01", size: "small",
     items: [
+      "Reduced Tier 2, Tier 3, and Tier 4 shop item prices by 10% (Daedalus down to 1,540g, Divine Rapier unchanged) and trimmed their stats and effects by 10% so late-game items fit alongside a full base and army.",
       "Unified alliance names across team and FFA modes so alliances always show as Alliance of the lead player's name (removing animal house titles) across muster screens, hill overlays, leaderboards, battle recaps, share cards, and war results.",
       "Replaced the top-bar Ultimate chip with a Weekly Ritual blood-chalice icon that shows whether your once-per-war ritual is available, active tonight, or used, and opens Rituals on tap.",
       "Changed the mobile push notification badge icon to a flag on a hill.",
