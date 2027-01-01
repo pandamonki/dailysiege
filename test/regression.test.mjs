@@ -3878,3 +3878,38 @@ test("end-of-battle scoreboards order lords by points descending rather than las
   const hlSrc = fs.readFileSync(new URL("../js/replay/highlights.js", import.meta.url), "utf8");
   assert.match(hlSrc, /R\.results\.slice\(\)\.sort\(\(a, b\) => \(b\.points \|\| 0\) - \(a\.points \|\| 0\) \|\| a\.place - b\.place\)/, "highlight reel outro must order top scorers by points");
 });
+
+test("Muster Hall bot buttons work with no warpanel sheet open and respect sitting-out seats", () => {
+  const fbSrc = fs.readFileSync(path.join(ROOT, "js/net/backend-firebase.js"), "utf8");
+  const m = fbSrc.match(/dsbots:\s*v\s*=>\s*\{([^}]+)\}/);
+  assert.ok(m, "dsbots action handler must exist in backend-firebase.js");
+  const handler = new Function("LIVE", "lobbyOpen", "sheet", "warPanelValid", "DS", "v", m[1]);
+
+  const calls = [];
+  const DS = { setBots: v => calls.push(v) };
+  const liveOpen = { config: { lobby: true } };
+  const lobbyOpen = c => !!(c && c.lobby);
+  const warPanelValid = s => !!(s && s.type === "warpanel" && s.valid);
+
+  // Muster Hall screen (sheet === null): +1, fill, and remove must all reach DS.setBots
+  handler(liveOpen, lobbyOpen, null, warPanelValid, DS, "+1");
+  handler(liveOpen, lobbyOpen, null, warPanelValid, DS, "fill");
+  handler(liveOpen, lobbyOpen, null, warPanelValid, DS, "rm:bot1");
+  assert.deepEqual(calls, ["+1", "fill", "rm:bot1"], "Muster Hall bot actions must work when sheet is null");
+
+  // Stale warpanel sheet must be blocked; valid warpanel sheet must succeed
+  calls.length = 0;
+  handler(liveOpen, lobbyOpen, { type: "warpanel", valid: false }, warPanelValid, DS, "fill");
+  assert.deepEqual(calls, [], "stale warpanel sheet must not invoke DS.setBots");
+  handler(liveOpen, lobbyOpen, { type: "warpanel", valid: true }, warPanelValid, DS, "fill");
+  assert.deepEqual(calls, ["fill"], "valid warpanel sheet must invoke DS.setBots");
+
+  // Closed lobby must be blocked
+  calls.length = 0;
+  handler({ config: { lobby: false } }, lobbyOpen, null, warPanelValid, DS, "+1");
+  assert.deepEqual(calls, [], "closed lobby must not invoke DS.setBots");
+
+  // Server setBots must exclude players sitting out the current war from seated human count
+  const botsSrc = fs.readFileSync(path.join(ROOT, "functions/lib/bots.js"), "utf8");
+  assert.match(botsSrc, /sitOutWar/, "functions/lib/bots.js must account for sitting-out players when counting seats");
+});

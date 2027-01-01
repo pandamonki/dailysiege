@@ -593,7 +593,7 @@
     },
     warnew: () => openWarPanel("create"),
     warclean: () => { if (sheet?.type === "support" && sheet.cleanup) { sheet.cleanup = false; DS.cleanWars(); } },
-    dsbots: v => { if (lobbyOpen(LIVE.config) && warPanelValid(sheet)) DS.setBots(v); },
+    dsbots: v => { if (lobbyOpen(LIVE.config) && (sheet?.type !== "warpanel" || warPanelValid(sheet))) DS.setBots(v); },
     dsreassign: () => warReview("transfer"),
     dspush: () => { DS.enablePush(); },
     dspushoff: () => { DS.disablePush(); },
