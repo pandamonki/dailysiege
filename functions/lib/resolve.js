@@ -342,23 +342,12 @@ async function endWar(db, gameRef, now) {
   const summary = buildWarHallSummary(warBattles, fullNames, war, cfg.modeId || null);
   const top = ranked.slice(0, 3).map(pid => ({ pid, name: names[pid] || "A lord", pts: stats[pid].pts, ...hallVisualFromSummary(summary, pid) }));
   const bronson = rawBronson ? { ...rawBronson, ...hallVisualFromSummary(summary, rawBronson.pid) } : null;
-  const frontTag = cfg.groupKey ? { frontId: gameRef.id, ...(cfg.frontName ? { frontName: cfg.frontName } : {}) } : {};
-  const entry = top.length ? { war, at: now, top, ...frontTag, ...(bronson ? { bronson } : {}), ...(summary ? { summary } : {}) } : null;
+  const entry = top.length ? { war, at: now, top, ...(bronson ? { bronson } : {}), ...(summary ? { summary } : {}) } : null;
   const hall = (cfg.hall || []).concat(entry ? [entry] : []).slice(-50);
   const close = +cfg.nextClose > 0 ? +cfg.nextClose : 0, b = db.batch();
   b.update(gameRef, { war: war + 1, lobby: true, lobbyEnds: close ? now + close * 36e5 : FieldValue.delete(), createdAt: now, hall });
   pubs.forEach(d => { const p = d.data(); if (!p.left) b.update(d.ref, { fromWeek: "0000-00-00" }); });
   await b.commit();
-  if (entry && cfg.groupKey) {
-    try {
-      const sibs = await db.collection("games").where("groupKey", "==", cfg.groupKey).get();
-      await Promise.all(sibs.docs.filter(d => d.id !== gameRef.id).map(async d => {
-        const cur = Array.isArray(d.data().hall) ? d.data().hall : [];
-        if (cur.some(h => h.war === war && h.frontId === gameRef.id)) return;
-        await d.ref.update({ hall: cur.concat([entry]).slice(-50) });
-      }));
-    } catch (e) { console.error("Daily Siege: syncing group hall failed", gameRef.id, e); }
-  }
 }
 
 // One-off idempotent backfill: populates missing `bronson` entries on past wars in `hall` from saved battle results.

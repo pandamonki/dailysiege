@@ -21,7 +21,7 @@ const { clockFor, battleInProgress } = require("./lib/clock");
 const { getMessaging } = require("firebase-admin/messaging");
 const { resolveDue, resolveAllDue, checkEarlyAutoStart, explainNotDue, fightMissing, reassignSeat, remindAll, testMode, diagnose, lockRoster, lockClosedLobbies, backfillBronsonHall, backfillWarSummaryHall } = require("./lib/resolve");
 const { setBots, expandWar, claimBotSeat } = require("./lib/bots");
-const { endWarNow, deleteGame, leaveGame, cleanBrokenWars, addBattlefront } = require("./lib/wars");
+const { endWarNow, deleteGame, leaveGame, cleanBrokenWars } = require("./lib/wars");
 const { diplomacyAction } = require("./lib/diplomacy");
 const { allianceBoardAction } = require("./lib/allianceBoard");
 const { placeBounty } = require("./lib/bounties");
@@ -201,11 +201,6 @@ const warErr = (what, gameId) => e => { if (e && e.plain) throw new HttpsError("
 exports.endWarNow = onCall(async request => {
   const gameId = await hostOnly(request);
   return endWarNow(getFirestore(), gameId).catch(warErr("endWarNow", gameId));
-});
-
-exports.addBattlefront = onCall(async request => {
-  const gameId = await hostOnly(request);
-  return addBattlefront(getFirestore(), gameId, request.auth.uid, request.data || {}).catch(warErr("addBattlefront", gameId));
 });
 
 exports.deleteGame = onCall(async request => {

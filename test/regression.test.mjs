@@ -3625,30 +3625,21 @@ test("Two Sides team-seat alignment, lane banners (1/3rd mark), Tavern no-pulse,
   assert.equal(banners.emptyCount, 0, "negative: missing tg.lanes queues 0 banners safely");
 });
 
-test("group naming & parallel battlefronts: draft sanitization, server-only groupKey, and addBattlefront positive/negative", () => {
+test("war naming: draft sanitization and single-war config keys", () => {
   const fbSrc = fs.readFileSync(path.join(ROOT, "js/net/backend-firebase.js"), "utf8");
-  assert.equal(/const CONFIG_KEYS = \[[^\]]*"groupKey"/.test(fbSrc), false, "negative: client CONFIG_KEYS must never write server-only groupKey");
-  assert.match(fbSrc, /const CONFIG_KEYS = \[[^\]]*"name"/, "client CONFIG_KEYS must include group name");
-
-  const warsSrc = fs.readFileSync(path.join(ROOT, "functions/lib/wars.js"), "utf8");
-  assert.match(warsSrc, /async function addBattlefront/, "wars.js must export addBattlefront");
-  assert.match(warsSrc, /parent\.host !== hostUid/, "addBattlefront must enforce host-only check");
-  assert.match(warsSrc, /\.slice\(0, 32\)/, "addBattlefront must cap group name at 32 chars");
-  assert.match(warsSrc, /\.slice\(0, 28\)/, "addBattlefront must cap frontName at 28 chars");
-
-  const resolveSrc = fs.readFileSync(path.join(ROOT, "functions/lib/resolve.js"), "utf8");
-  assert.match(resolveSrc, /where\("groupKey", "==", cfg\.groupKey\)/, "endWar must sync completed wars across sibling battlefronts");
+  assert.equal(/const CONFIG_KEYS = \[[^\]]*"groupKey"/.test(fbSrc), false, "negative: client CONFIG_KEYS must never include groupKey");
+  assert.equal(/const CONFIG_KEYS = \[[^\]]*"frontName"/.test(fbSrc), false, "negative: client CONFIG_KEYS must not include frontName");
+  assert.match(fbSrc, /const CONFIG_KEYS = \[[^\]]*"name"/, "client CONFIG_KEYS must include war name");
 
   const lobbyH = loadClientHarness(["js/net/lobby.js"]);
   const out = lobbyH.run(`(() => {
-    const d1 = draftConfig({ page: "create", lobby: true, draft: { name: "   " + "A".repeat(40) + "  ", frontName: "B".repeat(35), hour: "20", tz: "UTC", next: "0", seats: "8", public: "0", autoStart: false, autoStartGap: "0", modeId: "twosides", mapId: "invalid", close: "0" } });
-    const d2 = draftConfig({ page: "schedule", lobby: false, draft: { name: "   ", frontName: "", hour: "20", tz: "UTC", next: "0", seats: "8", public: "0", autoStart: false, autoStartGap: "0", modeId: "classic", mapId: "classic", close: "" } });
+    const d1 = draftConfig({ page: "create", lobby: true, draft: { name: "   " + "A".repeat(40) + "  ", hour: "20", tz: "UTC", next: "0", seats: "8", public: "0", autoStart: false, autoStartGap: "0", modeId: "twosides", mapId: "invalid", close: "0" } });
+    const d2 = draftConfig({ page: "schedule", lobby: false, draft: { name: "   ", hour: "20", tz: "UTC", next: "0", seats: "8", public: "0", autoStart: false, autoStartGap: "0", modeId: "classic", mapId: "classic", close: "" } });
     return { d1, d2 };
   })()`);
-  assert.equal(out.d1.name.length, 32, "draftConfig caps group name at 32 chars");
-  assert.equal(out.d1.frontName.length, 28, "draftConfig caps battlefront name at 28 chars");
+  assert.equal(out.d1.name.length, 32, "draftConfig caps war name at 32 chars");
   assert.equal(out.d1.mapId, "twosides", "negative: invalid mapId for twosides falls back to twosides");
-  assert.equal(out.d2.name, null, "negative: blank group name clears to null");
+  assert.equal(out.d2.name, null, "negative: blank war name clears to null");
 });
 
 test("consistent Alliance of <Name>, single Watch Live button, and team target sorting", () => {

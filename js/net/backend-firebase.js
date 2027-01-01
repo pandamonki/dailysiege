@@ -26,7 +26,7 @@
   const DEMO = { apiKey: "demo-key", authDomain: "demo-dailysiege.firebaseapp.com", projectId: "demo-dailysiege", appId: "demo" };
   const SERVER_KEYS = ["planDay", "nextPlanDay", "nextLockAt", "lockAfter", "clockWar", "startDate", "resolvedAt", "remindedFor", "testSkew", "hall", "roster", "skipDays", "battleStream"]; // only the server writes these
   const HIDDEN_KEYS = ["nextLockAt", "lockAfter", "resolvedAt", "remindedFor"];                                       // timestamps the game has no use for
-  const CONFIG_KEYS = ["tz", "lockHour", "lobby", "lobbyEnds", "createdAt", "maxPlayers", "capFrom", "capPrev", "nextClose", "publicAlliances", "autoStart", "autoStartGap", "modeId", "mapId", "name", "frontName"]; // what the host's settings screen may change
+  const CONFIG_KEYS = ["tz", "lockHour", "lobby", "lobbyEnds", "createdAt", "maxPlayers", "capFrom", "capPrev", "nextClose", "publicAlliances", "autoStart", "autoStartGap", "modeId", "mapId", "name"]; // what the host's settings screen may change
   const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   // Firestore returns map keys sorted alphabetically; canonicalize keys before comparing so unchanged docs aren't rewritten as no-ops.
   const canon = v => (v && typeof v === "object" ? (typeof v.toJSON === "function" ? v.toJSON() : Array.isArray(v) ? v.map(x => (x === undefined ? null : canon(x))) : Object.fromEntries(Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => [k, canon(v[k])]))) : v);
@@ -513,16 +513,6 @@
   DS.inviteUrl = () => (G && G.game && G.game.inviteCode ? location.origin + "/join/" + G.game.inviteCode : location.origin + "/");
   DS.isHost = () => !!(G && G.game && DS.user && G.game.host === DS.user.uid);
   DS.createGroup = cfg => createGame(cfg, true);
-  DS.addBattlefront = async cfg => {
-    if (!DS.isHost() || !G || !G.id) throw new Error("Only the host can add a battlefront.");
-    const res = await callServer("addBattlefront", { gameId: G.id, ...cfg });
-    const newId = res && res.gameId;
-    if (newId) {
-      await listWars();
-      await DS.switchWar(newId);
-    }
-    return res;
-  };
   // Read the current server document in the same transaction as the update.
   // A changed hour, group, war or registration invalidates an earlier review.
   async function updateReviewedGame(s, patch, restart = false) {
@@ -827,7 +817,7 @@
         const gr = fs.collection("games").doc(gid), gs = await gr.get(); if (!gs.exists) return null; const g = gs.data(), m = await gr.collection("members").doc(uid).get(); if (!m.exists) return null;
         const hs = g.host ? await gr.collection("players").doc(g.host).get().catch(() => null) : null, host = g.host === uid ? "you" : (hs && hs.exists && (hs.get("nick") || hs.get("real"))) || "a friend";
         const start = g.startDate || null, day = start && g.planDay ? ((Math.round((Date.parse(g.planDay) - Date.parse(start)) / 864e5) % 7) + 7) % 7 + 1 : null;
-        return { id: gid, name: g.name || "", frontName: g.frontName || "", groupKey: g.groupKey || "", modeId: g.modeId || "classic", host, isHost: g.host === uid, war: g.war || 1, status: g.lobby && !start ? "Registration open" : day ? `Day ${day} of 7` : "Starting", current: gid === DS.gameId };
+        return { id: gid, name: g.name || "", modeId: g.modeId || "classic", host, isHost: g.host === uid, war: g.war || 1, status: g.lobby && !start ? "Registration open" : day ? `Day ${day} of 7` : "Starting", current: gid === DS.gameId };
       } catch (e) { return null; } }))).filter(Boolean);
       if (DS.user?.uid !== uid || listRequest !== request) return;
       DS.wars = wars;
@@ -857,7 +847,7 @@
       DS.afterSwitch = null;
       DS.busy = null;
       if (sheet?.type === "warpanel") sheet.saving = false;
-      say("Couldn't switch battlefronts. Check your connection.");
+      say("Couldn't switch wars. Check your connection.");
       redraw();
       return;
     }

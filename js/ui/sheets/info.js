@@ -541,7 +541,10 @@ function warEntry(title) {
   const me = LIVE.players?.[LIVE.uid], war = "War " + (LIVE.config.war || 1);
   if (lobbyOpen(LIVE.config)) return [!me ? "Register for war" : me.pending ? "Finish registering" : "Muster Hall", war + " · Registration open"];
   const ck = liveClock(), roster = rosterFor(ck.week);
-  if (roster.some(p => p.uid === LIVE.uid)) return [title || !isLive() ? "Continue war" : "Current war", title || !isLive() ? war + " · Day " + ck.dayNo + " of 7" : "Players, invites and war settings"];
+  if (roster.some(p => p.uid === LIVE.uid)) {
+    const nm = LIVE.config.name || (title || !isLive() ? "Continue war" : "Current war");
+    return [nm, title || !isLive() ? war + " · Day " + ck.dayNo + " of 7" : "Players, invites and war settings"];
+  }
   if (roster.some(p => LIVE.players[p.uid]?.bot)) return ["Take a bot seat", war + " · Review available castles"];
   return [me?.pending ? "Finish registering" : "Next war", me && !me.pending ? "Waiting for the next war" : "View seats and registration"];
 }
@@ -549,14 +552,11 @@ function menuLink(title, act, v = "") {
   return `<button class="btn way-link" data-act="${act}" data-v="${v}">${esc(title)}</button>`;
 }
 function menuRoutes(title) {
-  const [label, sub] = warEntry(title), admin = window.DS && DS.isAdmin?.(), hasWar = !!LIVE.config;
-  const topBtn = hasWar
-    ? `<button class="btn wax big" data-act="open" data-v="battlefronts">Battlefronts</button>`
-    : `<button class="btn wax big" data-act="${title || !isLive() ? "playgo" : "open"}" data-v="game">${esc(label)}</button>`;
+  const [label, sub] = warEntry(title), admin = window.DS && DS.isAdmin?.();
   return `<div class="pop-list">
     ${title ? `<div class="war-summary">${esc(sub)}</div>` : ""}
-    ${topBtn}
-    <button class="btn wax big" data-act="open" data-v="wars">War groups</button>
+    <button class="btn wax big" data-act="${title || !isLive() ? "playgo" : "open"}" data-v="game">${esc(label)}</button>
+    <button class="btn wax big" data-act="open" data-v="wars">Your wars</button>
     <button class="btn wax big" data-act="open" data-v="settings">Settings</button>
     <button class="btn wax big" data-act="open" data-v="patch">Patch notes</button>
     <button class="btn wax big" data-act="open" data-v="support">Help &amp; feedback</button>

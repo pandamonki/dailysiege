@@ -59,8 +59,8 @@ Menus, registration, planning and deployment checked against the code on 19 Dec 
 
 ### Joining and registration
 
-- Open **Battlefronts** to view every battlefront in your current war group, switch directly with **Play** or **Continue**, or tap the gear button to open individual war settings. Hosts can add parallel battlefronts right from the group hub and manage shared **Group settings** (group name, invite link, Hall of Fame, delete group) separately from per-war settings. Open **War groups** to pick between different friend groups, join by code or link, or create a separate group.
-  Other wars keep running on their own schedules. A new separate group has its own invitation.
+- Open **Your wars** to see each war's stage, name, and your role. Hosts can name a war (for example, *Boys War*) during creation or in **War setup**. Each war runs one game at a time with its own invitation and single Hall of Fame. Choose **Open** beside another war to switch on this device.
+  Other wars keep running on their own schedules. A new war has its own invitation.
 - Enter an invitation code or link and preview the host, war, schedule and seats before choosing **Join group**.
   Joining gives access to the group. **Register for war** secures a seat. Enter a nickname and actual name (both visible
   to other players) and choose a hero. Army colour, banner and taunts are optional. Use **Design** beside **Banner** to edit your coat of arms.
@@ -505,9 +505,9 @@ Deployment tiles split into two zones (`zoneOfTile` in `js/config/orders.js`).
 
 ### Menus and daily planning
 
-- **Tap to continue** on the title screen and **Menu** on the map share navigation. Once in a war group, the first
-  action is **Battlefronts** (showing all battlefronts and settings for your current group) and the second is
-  **War groups** (selecting between groups), followed by **Settings**, **Patch notes** and **Help & feedback**. Back returns to the parent page.
+- **Tap to continue** on the title screen and **Menu** on the map share navigation. The first action follows your
+  progress from signing in and joining to registration, the Muster Hall, continuing the day or viewing your current war (showing its custom name if set).
+  **Your wars**, **Settings**, **Patch notes** and **Help & feedback** are separate choices. Back returns to the parent page.
 - **Patch notes** lists releases and announcements by publication date, newest first. A pin highlights an announcement
   without changing its position. On the same day, releases appear in descending version order above that day's announcements.
 - **Settings** includes account access, music volume, effects and **Mute all** (shared with the title and map sound
