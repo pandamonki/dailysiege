@@ -58,6 +58,14 @@ const unitValue = u => UNITS[u.type].cost;
 const unitSellPrice = u => (isSameDayUnit(u) ? unitValue(u) : Math.floor(unitValue(u) * .5));
 const isSameDayWall = w => !!(w && ((w.boughtDay && w.boughtDay === planDayTag()) || (!w.boughtDay && curDayNo() === 1)));
 const wallSellPrice = w => (isSameDayWall(w) ? WALL_COST : Math.floor(WALL_COST / 2));
+const isSameDayTrap = t => !!(t && ((t.boughtDay && t.boughtDay === planDayTag()) || (!t.boughtDay && curDayNo() === 1)));
+const trapSellPrice = t => {
+  if (!t) return 0;
+  const total = t.type === "tower" ? towerSpent(towerKey(t)) : ((TRAPS[t.type] && TRAPS[t.type].cost) || 0);
+  if (isSameDayTrap(t)) return total;
+  const today = t.todayDay === planDayTag() ? Math.min(total, t.todaySpent || 0) : 0;
+  return today + Math.floor(Math.max(0, total - today) / 2);
+};
 // Only editable planning choices belong in a reset or a private copy of a seal.
 // Identity, progress, live diplomacy, history and save bookkeeping stay on S.
 const PLAN_FIELDS = [

@@ -392,9 +392,9 @@ test("regression #8 (v1.39): betrayal escort detonates bomb, awards treachery, a
   assert.ok(!r.pairsEnd.includes("a|b"), "Betrayed alliance must shatter");
 });
 
-test("regression #9 (v1.37 / direct item pricing): Rune of Homecoming has 30s reusable CD and itemCost uses direct ITEMS.cost", () => {
+test("regression #9 (v1.37 / direct item pricing): Rune of Homecoming has 33s reusable CD and itemCost uses direct ITEMS.cost", () => {
   const r = sim.run(`({ cd: ITEMS.scroll.cd, kind: ITEMS.scroll.kind, cost: itemCost("gauntlets"), raw: ITEMS.gauntlets.cost })`);
-  assert.equal(r.cd, 30);
+  assert.equal(r.cd, 33);
   assert.equal(r.kind, "use");
   assert.equal(r.cost, r.raw, "itemCost should equal ITEMS.cost directly");
 });
@@ -1170,10 +1170,10 @@ test("Kingslayer (Days 5-6) and Day 7 Finale banners show on Battle Report and D
     const rep4 = mkReport(4), rep5 = mkReport(5), rep7 = mkReport(7);
     return { nb4, nb5, nb7, rep4, rep5, rep7 };
   })()`);
-  assert.ok(!out.nb4.includes("Kingslayer") && !out.nb4.includes("Finale"), "Day 4 noticeboard must not show Kingslayer or Finale banner");
+  assert.ok(out.nb4.includes("Kingslayer active") && !out.nb4.includes("Finale"), "Day 4 noticeboard must show Kingslayer active banner");
   assert.ok(out.nb5.includes("Kingslayer active"), "Day 5 noticeboard must show Kingslayer banner");
   assert.ok(out.nb7.includes("Day 7 Finale"), "Day 7 noticeboard must show Day 7 Finale banner");
-  assert.ok(!out.rep4.includes("Kingslayer active") && !out.rep4.includes("Day 7 Finale:"), "Day 4 battle report must not show Kingslayer or Finale banner");
+  assert.ok(out.rep4.includes("Kingslayer active") && !out.rep4.includes("Day 7 Finale:"), "Day 4 battle report must show Kingslayer active banner");
   assert.ok(out.rep5.includes("Kingslayer active"), "Day 5 battle report must show Kingslayer banner");
   assert.ok(out.rep7.includes("Day 7 Finale:"), "Day 7 battle report must show Day 7 Finale banner");
 });
@@ -1321,13 +1321,13 @@ test("balance overrides: all item effect stats (including Talisman of Will) are 
     const reset = itemDesc("talisman");
     return { before, after, evBefore, evAfter, shAfter, frAfter, reset };
   })()`);
-  assert.match(r.before, /40% shorter/);
+  assert.match(r.before, /36% shorter/);
   assert.match(r.after, /50% shorter/);
-  assert.match(r.evBefore, /20% chance/);
+  assert.match(r.evBefore, /18% chance/);
   assert.match(r.evAfter, /35% chance/);
   assert.match(r.shAfter, /220 damage/);
   assert.match(r.frAfter, /45%/);
-  assert.match(r.reset, /40% shorter/);
+  assert.match(r.reset, /36% shorter/);
 });
 
 test("hero ultimates: cooldown-based multi-cast in one match and configurable via balance overrides", () => {
@@ -2292,7 +2292,7 @@ test("negative & edge regressions: Kingslayer day/rank guard, 2-castle cap, cont
   })()`);
   assert.ok(r.d4Castles >= 2, `Sweeper should raze multiple castles (got ${r.d4Castles})`);
   assert.equal(r.d4CastlePts, 2, "Castle points must cap at 2 even when razing 3 castles");
-  assert.equal(r.d4Kingslayer, 0, "Kingslayer must award 0 pts before Day 5");
+  assert.equal(r.d4Kingslayer, 2, "Kingslayer must award +2 pts on Day 4 when destroying the 1st-place leader");
   assert.equal(r.hillWinnersFlank, 0, "Battle with <10s hill hold must award 0 hill winners");
   assert.equal(r.nonLeadKingslayer, 0, "Destroying a non-leader on Day 5 must award 0 Kingslayer pts");
   assert.deepEqual([...r.allyWinPlaces], [1, 2], "Winning ally who razed the castle must rank 1st over passive ally");
@@ -3427,7 +3427,7 @@ test("ultimate after-effect animations: all ground zones, aerial overlays, and h
   for (const [k, n] of Object.entries(out.extras)) assert.ok(n > 10, `extra ultimate fx ${k} should emit draw calls (got ${n})`);
 });
 
-test("anti-heal items (Orb of Poison 40%, Necrotic Blade 80%) and stackability descriptions", () => {
+test("anti-heal items (Orb of Poison 36%, Necrotic Blade 72%) and stackability descriptions", () => {
   const h = loadClientHarness([]);
   const out = h.run(`(() => {
     const nb = ITEMS.stormedge;
@@ -3446,12 +3446,12 @@ test("anti-heal items (Orb of Poison 40%, Necrotic Blade 80%) and stackability d
     };
   })()`);
   assert.equal(out.nbName, "Necrotic Blade");
-  assert.equal(out.nbAtk, 9);
-  assert.equal(out.nbAs, 0.15);
-  assert.equal(out.necroHealCut, 0.8);
-  assert.equal(out.venomHealCut, 0.4);
-  assert.match(out.voDesc, /40%/);
-  assert.match(out.nbDesc, /80%/);
+  assert.equal(out.nbAtk, 8);
+  assert.equal(out.nbAs, 0.135);
+  assert.equal(out.necroHealCut, 0.72);
+  assert.equal(out.venomHealCut, 0.36);
+  assert.match(out.voDesc, /36%/);
+  assert.match(out.nbDesc, /72%/);
   assert.deepEqual([...out.missingStackNote], [], "every item live description should mention stackability");
 });
 
@@ -3713,4 +3713,60 @@ test("consistent Alliance of <Name>, single Watch Live button, and team target s
     return names;
   })()`);
   assert.deepEqual(Array.from(tgtOut), ["EnemyOne", "EnemyTwo", "You", "AllyOne", "AllyTwo"], "team target list must sort enemies first and allies/self at the bottom");
+});
+
+test("defence/item 50% later-day refunds, accumulating bounties, and end-of-battle bountyClaimedAnim", () => {
+  const game = loadSim({ extraFiles: ["js/core/state.js"] });
+  const r = game.run(`(() => {
+    DAY = 3;
+    globalThis.isLive = () => false;
+    globalThis.curDayNo = () => 3;
+    const sameDayTrap = { id: "t1", type: "spike", boughtDay: "3", todayDay: "3", todaySpent: TRAPS.spike.cost };
+    const oldTrap = { id: "t2", type: "spike", boughtDay: "1" };
+    const oldTower = { id: "t3", type: "tower", tk: "tower2", boughtDay: "1" };
+    const mixedTower = { id: "t4", type: "tower", tk: "tower2", boughtDay: "1", todayDay: "3", todaySpent: TOWER_UP.tower.cost };
+    const sameDayWall = { id: "w1", boughtDay: "3" };
+    const oldWall = { id: "w2", boughtDay: "1" };
+
+    // Multi-player & multi-day bounty accumulation
+    const day1 = settlePlayerBounties({ results: [{ pid: "jared", fellAt: null }], stats: {} }, {}, { jared: 100 + 150 });
+    const day2 = settlePlayerBounties({ results: [{ pid: "jared", fellAt: null }], stats: {} }, day1.nextActive, { jared: 200 });
+    const day3 = settlePlayerBounties({ results: [{ pid: "jared", fellAt: 42 }], stats: { jared: { fellTo: "killer" } }, bountiesClaimed: [{ target: "jared", by: "killer", gold: day2.nextActive.jared }] }, day2.nextActive, {});
+    return {
+      sameDayTrap: trapSellPrice(sameDayTrap),
+      spikeCost: TRAPS.spike.cost,
+      oldTrap: trapSellPrice(oldTrap),
+      oldTower: trapSellPrice(oldTower),
+      tower2Total: towerSpent("tower2"),
+      mixedTower: trapSellPrice(mixedTower),
+      mixedExpected: TOWER_UP.tower.cost + Math.floor(UNITS.tower.cost / 2),
+      sameDayWall: wallSellPrice(sameDayWall),
+      oldWall: wallSellPrice(oldWall),
+      wallCost: WALL_COST,
+      day1Active: day1.nextActive.jared,
+      day2Active: day2.nextActive.jared,
+      day3Claimed: day3.claimed[0],
+      day3Active: day3.nextActive.jared || 0,
+    };
+  })()`);
+  assert.equal(r.sameDayTrap, r.spikeCost, "same-day trap refunds 100%");
+  assert.equal(r.oldTrap, Math.floor(r.spikeCost / 2), "older trap refunds 50%");
+  assert.equal(r.oldTower, Math.floor(r.tower2Total / 2), "older upgraded tower refunds 50%");
+  assert.equal(r.mixedTower, r.mixedExpected, "older tower upgraded today refunds 50% prior + 100% today's upgrade");
+  assert.equal(r.sameDayWall, r.wallCost, "same-day wall refunds 100%");
+  assert.equal(r.oldWall, Math.floor(r.wallCost / 2), "older wall refunds 50%");
+  assert.equal(r.day1Active, 250, "two players' bounties on the same lord combine");
+  assert.equal(r.day2Active, 450, "unclaimed bounties carry over and accumulate across days");
+  assert.equal(r.day3Claimed.gold, 450, "killer claims the full accumulated bounty pot");
+  assert.equal(r.day3Claimed.by, "killer");
+  assert.equal(r.day3Active, 0, "claimed bounty clears from next planning phase");
+
+  // Verify bountyClaimedAnim is wired in inspector.js and renders red cross + killer payout in highlights.js
+  const hlSrc = fs.readFileSync(new URL("../js/replay/highlights.js", import.meta.url), "utf8");
+  const inspSrc = fs.readFileSync(new URL("../js/replay/inspector.js", import.meta.url), "utf8");
+  assert.match(hlSrc, /function bountyClaimedAnim\(R, done\)/);
+  assert.match(hlSrc, /bcx-cross/);
+  assert.match(hlSrc, /bcx-stamp">CLAIMED/);
+  assert.match(hlSrc, /bcx-gold/);
+  assert.match(inspSrc, /bountyClaimedAnim\(R0, payouts\)/);
 });

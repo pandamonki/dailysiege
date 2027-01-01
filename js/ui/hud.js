@@ -134,7 +134,7 @@ function noticeboardHTML(tw) {
   const mult = dayNo === 7
     ? `<p class="twistnote"><b>Day 7 Finale:</b> Top 3 placement pays 5 / 3 / 2, King of the Hill pays +${HILL_PTS_FINALE}, and destroying the 1st-place leader's castle pays +${KINGSLAYER_PTS} Kingslayer.</p>`
     : dayNo >= KINGSLAYER_FROM_DAY
-      ? `<p class="twistnote"><b>Kingslayer active:</b> Destroying the 1st-place leader's castle pays +${KINGSLAYER_PTS} bonus points on Days 5–7.</p>`
+      ? `<p class="twistnote"><b>Kingslayer active:</b> Destroying the 1st-place leader's castle pays +${KINGSLAYER_PTS} bonus points every day.</p>`
       : "";
   let mercSec = "";
   if (typeof mercOpen === "function" && mercOpen()) {

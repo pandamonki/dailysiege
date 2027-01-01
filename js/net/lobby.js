@@ -662,10 +662,17 @@ function warSetup(s) {
       <p class="muted">${proposed.lobbyEnds ? `Closes ${esc(warDate(proposed.lobbyEnds))} your time` : "Manual start"}</p>
       ${warSelect("lobbyseats", "Seats", Array.from({length:MAX_LORDS - 1}, (_, i) => [i + 2, `${i + 2} lords`]).filter(([n]) => n >= count || n === +d.seats), d.seats, "seats")}
       ${!create ? `<p class="muted">${count} players registered. Bots give way to players.</p>` : ""}
-      ${typeof MODE_IDS !== "undefined" ? `${warSelect("lobbymode", "War mode · locks at start", MODE_IDS.map(id => [id, MODE_DEFS[id].name]), d.modeId || "classic", "modeId")}
-        <p class="muted">${esc(modeDef(d.modeId).desc)}</p>
-        ${warSelect("lobbymap", "Battlefield map · locks at start", mapsForMode(d.modeId).map(id => [id, mapDef(id).name]), validMapForMode(d.mapId, d.modeId), "mapId")}
-        <p class="muted">${esc(mapDef(validMapForMode(d.mapId, d.modeId)).desc)}</p>` : ""}
+      ${typeof MODE_IDS !== "undefined" ? (() => {
+        const modes = typeof selectableModes === "function" ? selectableModes() : MODE_IDS;
+        const curMode = modes.includes(d.modeId) ? d.modeId : (modes[0] || "classic");
+        const maps = typeof selectableMapsForMode === "function" ? selectableMapsForMode(curMode) : mapsForMode(curMode);
+        const curMap = maps.includes(d.mapId) ? d.mapId : (maps[0] || validMapForMode(d.mapId, curMode));
+        const modeHtml = modes.length > 1 ? `${warSelect("lobbymode", "War mode · locks at start", modes.map(id => [id, MODE_DEFS[id].name]), curMode, "modeId")}
+        <p class="muted">${esc(modeDef(curMode).desc)}</p>` : "";
+        const mapHtml = maps.length > 1 ? `${warSelect("lobbymap", "Battlefield map · locks at start", maps.map(id => [id, mapDef(id).name]), curMap, "mapId")}
+        <p class="muted">${esc(mapDef(curMap).desc)}</p>` : "";
+        return modeHtml + mapHtml;
+      })() : ""}
       ${warSelect("lobbyallyvis", "Alliance visibility · locks at start", [[0,"Private until battle"],[1,"Public immediately"]], d.public, "public")}
       ${autoStartField(d.autoStart, d.autoStartGap)}` : c.autoStart ? `<p class="muted">${warBattleRule(c)}</p>` : ""}
     ${warSelect("lobbynext", "After day 7", [[0, "Wait for host"],[24,"Close registration after 24 hours"]], d.next, "next")}
@@ -1004,7 +1011,7 @@ function warPanelSheet() {
     if (!bots.some(b => b.uid === s.claimbot)) return warExpired();
     return warPage("Take a bot seat", `<p>Keep the bot’s location. Start with a fresh army and zero points, at the war’s average hero level and gold earned so far.</p>
       ${nameForm("Both names are shown to players and lock when you join.", false)}
-      ${warSelect("claimcls","Hero",(typeof enabledClasses === "function" ? enabledClasses() : Object.keys(CLASSES)).map(k=>[k,CLASSES[k].name]),s.claimcls || "warrior")}
+      ${warSelect("claimcls","Hero",(typeof selectableClasses === "function" ? selectableClasses() : (typeof enabledClasses === "function" ? enabledClasses() : Object.keys(CLASSES))).map(k=>[k,CLASSES[k].name]),s.claimcls || "warrior")}
       ${warSelect("claimbot","Replace bot",bots.map(p=>[p.uid,nameOf(p.uid)]),s.claimbot)}
       ${warDecision(`<button class="btn wax" data-act="claimbot"${DS_BUSY() ? " disabled" : ""}>Take over bot seat</button>`)}`);
   }

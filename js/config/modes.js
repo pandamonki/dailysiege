@@ -83,6 +83,20 @@ function validMapForMode(mapId, modeId) {
   const m = modeDef(modeId);
   return m.maps.includes(mapId) ? mapId : m.defaultMap;
 }
+function enabledModes(dayKey) {
+  const d = dayKey !== undefined ? dayKey : (typeof currentEventDay === "function" ? currentEventDay() : "");
+  const allModes = typeof anyEventFeatureActive === "function" && anyEventFeatureActive("allowWarModes", d);
+  if (!allModes) return ["classic"];
+  const allMaps = anyEventFeatureActive("allowCustomMaps", d);
+  return allMaps ? MODE_IDS.slice() : MODE_IDS.filter(id => id !== "twosides");
+}
+function enabledMapsForMode(modeId, dayKey) {
+  const d = dayKey !== undefined ? dayKey : (typeof currentEventDay === "function" ? currentEventDay() : "");
+  const allMaps = typeof anyEventFeatureActive === "function" && anyEventFeatureActive("allowCustomMaps", d);
+  const list = mapsForMode(modeId);
+  if (allMaps) return list;
+  return list.includes("classic") ? ["classic"] : [modeDef(modeId).defaultMap];
+}
 
 // Economy multipliers for a player's faction role (used in Rich vs Poor).
 const RICH_ECON = { startMul: 2.0, baseMul: 1.8, role: "rich", label: "Rich" };

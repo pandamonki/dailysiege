@@ -330,7 +330,7 @@ async function claimBotSeat(db, gameId, uid, { botId = null, nick, real, cls, ba
     locked: false,
     phase: "muster",
     gear: { weapon: 0, armour: 0, charm: 0 },
-    defences: { walls: 0, tower: 0 },
+    defences: { traps: 0, tower: 0 },
     unitUp: {},
     lvl: avgLvl,
     xp: 0,

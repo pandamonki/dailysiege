@@ -31,7 +31,7 @@ const HELP = {
     ["Towers (max 2)", "Upgrade Archer Tower Lv1 → Lv2 → one of five Lv3 towers. Compare stats before upgrading. Towers stay on their chosen tile during battle."],
     ["Defensive fire", "Your castle and towers only shoot enemies marching against you or targeting your troops, hero or defences. A later pick on their list doesn’t count. Shots and Bomb Tower splash spare passing units and anyone inside another base."],
   ]],
-  armoury: ["Armoury", "Forge permanent upgrades for the week: weapon and armour for regular soldiers (excluding siege engines, mercenaries and towers), a charm for your hero, plus castle bastion and tower. Higher tiers need a Fortress or Citadel."],
+  armoury: ["Armoury", "Forge permanent upgrades for the week: weapon and armour for regular soldiers (excluding siege engines, mercenaries and towers), a charm for your hero, plus traps (scaling trap damage and Snare/Sand Pit hold duration) and castle tower. Higher tiers need a Fortress or Citadel."],
   banner: ["Coat of arms", "Tap a mini shield to choose a pattern or emblem. The large shield shows them together. Your banner flies over your castle and appears in replays and standings. Choose it during registration or change it on your first day."],
   shop: ["Shop", [
     ["Equipment", "Carry up to 6 items. Purchases from this planning phase refund in full. Older items sell for half price."],
@@ -110,7 +110,7 @@ const HELP = {
   ]],
   board: ["Leaderboard", [
     ["Placement & Finale", "Top 3 only: 3, 2, and 1 points on Days 1–6 (4th+ score 0). On the Day 7 Finale, Top 3 pays 5, 3, and 2."],
-    ["Objectives & Bonuses", "King of the Hill pays +3 (+5 on Day 7) for 30s cumulative uncontested capture. Each enemy castle destroyed pays +1 (capped at 2). On Days 5–7, destroying the 1st-place leader's castle pays +2 Kingslayer. Contracts give 0, +1, or +2 (+1 on Day of Glory). Knocking out a betrayed ally scores +1 plus 1 per prior day allied (capped at 4). Hero and unit kills pay bonus gold."],
+    ["Objectives & Bonuses", "King of the Hill pays +3 (+5 on Day 7) for 30s cumulative uncontested capture. Each enemy castle destroyed pays +1 (capped at 2). Every day, destroying the 1st-place leader's castle pays +2 Kingslayer. Contracts give 0, +1, or +2 (+1 on Day of Glory). Knocking out a betrayed ally scores +1 plus 1 per prior day allied (capped at 4). Hero and unit kills pay bonus gold."],
   ]],
   report: ["Battle report", "See standings, kills, damage and end-of-day builds. Tap the time beside your ultimate to watch the cast. Open another lord’s build to see theirs. Daily highlights always include your cast. Watch and Highlights use the original orders. Rapier icons follow pickups and drops as you rewind. In friends wars, saved snapshots preserve the rules used to score each battle. If the game can’t verify a replay, it shows a message and skips playback. Your score stays the same."],
   results: ["Recap", "Tap a hero in the replay to see if their ultimate is unarmed, charging, waiting for combat or used. Tap the cast time on your recap to watch it. Battle gold includes contracts and bets. Tomorrow’s income also counts base pay, castle income, catch-up gold, dowries and successful hires."],

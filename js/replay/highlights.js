@@ -391,6 +391,68 @@ function traitorBrandAnim(R, done) {
   requestAnimationFrame(() => { el.classList.add("branded"); try { sting("betray"); } catch (e) {} });
 }
 
+// Post-match ceremony: slam a red X across each claimed Wanted Poster and award the bounty gold to the killer
+function bountyClaimedAnim(R, done) {
+  const claimed = (R && !R.rehearsal && Array.isArray(R.bountiesClaimed)) ? R.bountiesClaimed.filter(b => b && b.target && b.by && b.gold > 0) : [];
+  if (!claimed.length) { done(); return; }
+  const old = document.querySelector(".bcx"); if (old) old.remove();
+  const N = p => (R.names && R.names[p]) || ((R.results || []).find(r => r.pid === p) || {}).name || "A lord";
+  const col = p => (R.colors && R.colors[p]) || ((R.results || []).find(r => r.pid === p) || {}).color || "#b82518";
+  const resOf = p => (R.results || []).find(r => r.pid === p) || {};
+  const banOf = p => ((R.meta || []).find(m => m.kind === "castle" && m.pid === p) || {}).banner || null;
+  const el = document.createElement("div"); el.className = "bcx";
+  el.innerHTML = `<div class="bcx-box">
+    <div class="bcx-eye">JARED'S TAVERN · BOUNTY BOARD</div>
+    <div class="bcx-title">Bounty Claimed${claimed.length > 1 ? "!" : ""}</div>
+    <div class="bcx-list">${claimed.map((b, idx) => {
+      const tr = resOf(b.target), kr = resOf(b.by);
+      const tSpr = tr.cls ? `<img class="bcx-hero" alt="" src="${spriteURL("c-" + tr.cls, col(b.target))}">` : "";
+      const kSpr = kr.cls ? `<img class="bcx-kspr" alt="" src="${spriteURL("c-" + kr.cls, col(b.by))}">` : "";
+      const delay = (0.24 + idx * 0.36).toFixed(2);
+      return `<article class="bcx-card" style="--bd:${delay}s">
+        <div class="bcx-poster">
+          <span class="bcx-pin" aria-hidden="true"></span>
+          <div class="bcx-frame">
+            <div class="bcx-head">WANTED</div>
+            <div class="bcx-portrait">
+              <img class="bcx-ban" alt="" src="${bannerURL(banOf(b.target), col(b.target), 48, 62)}">
+              ${tSpr}
+              <svg class="bcx-cross" viewBox="0 0 100 100" aria-hidden="true">
+                <line class="bcx-x1" x1="14" y1="14" x2="86" y2="86"/>
+                <line class="bcx-x2" x1="86" y1="14" x2="14" y2="86"/>
+              </svg>
+            </div>
+            <b class="bcx-tname">${esc(b.target === R.me ? "You" : N(b.target))}</b>
+          </div>
+          <div class="bcx-stamp">CLAIMED</div>
+        </div>
+        <div class="bcx-payout">
+          <span class="bcx-arrow" aria-hidden="true">→</span>
+          <div class="bcx-killer">
+            ${crestMark(b.by, col(b.by), "bcrest", banOf(b.by))}${kSpr}
+            <div class="bcx-kmeta">
+              <small>Claimed by</small>
+              <b>${esc(b.by === R.me ? "You" : N(b.by))}</b>
+            </div>
+            <span class="bcx-gold"><i class="coin"></i>+${Math.round(b.gold)}g</span>
+          </div>
+        </div>
+      </article>`;
+    }).join("")}</div>
+    <button class="btn wax" id="bcxgo">Continue →</button>
+  </div>`;
+  document.body.appendChild(el);
+  const fast = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let alive = true;
+  const finish = () => { if (!alive) return; alive = false; el.remove(); done(); };
+  el.querySelector("#bcxgo").addEventListener("click", finish);
+  if (fast) { el.classList.add("claimed"); return; }
+  requestAnimationFrame(() => {
+    el.classList.add("claimed");
+    try { MUSIC.sfx("stamp", .65); } catch (e) {}
+  });
+}
+
 // Dedicated post-battle Tavern Payouts ceremony: shows outcomes, busts losing bets, grows gold coin stacks for winners, and reorders by net profit
 function tavernPayoutAnim(R, done) {
   const wagers = (R && R.wagers) || [];

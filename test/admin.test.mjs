@@ -396,3 +396,76 @@ test("Paladin and Necromancer are off by default, toggle via Admin Special Event
   assert.deepEqual([...r.palOnly], ["warrior", "mage", "archer", "shaman", "rogue", "paladin"]);
   assert.deepEqual([...r.bothOn], ["warrior", "mage", "archer", "shaman", "rogue", "paladin", "necromancer"]);
 });
+
+test("War Modes and Custom Maps are off by default, toggle via Admin Special Events, and stay open to owner accounts", async () => {
+  const { loadSim } = await import("../tools/load-sim.mjs");
+  const sim = loadSim({ strict: true });
+
+  const r = sim.run(`(() => {
+    applyEventConfig(null);
+    const defaultModes = enabledModes("2027-01-01");
+    const defaultMaps = enabledMapsForMode("classic", "2027-01-01");
+    applyEventConfig({ modes_and_maps: { enabled: true, features: { allowWarModes: true, allowCustomMaps: false } } });
+    const modesNoMaps = enabledModes("2027-01-01");
+    const mapsWhileOff = enabledMapsForMode("classic", "2027-01-01");
+    applyEventConfig({ modes_and_maps: { enabled: true, features: { allowWarModes: true, allowCustomMaps: true } } });
+    const allModes = enabledModes("2027-01-01");
+    const allMaps = enabledMapsForMode("classic", "2027-01-01");
+    applyEventConfig(null);
+    return { defaultModes, defaultMaps, modesNoMaps, mapsWhileOff, allModes, allMaps };
+  })()`);
+  assert.deepEqual([...r.defaultModes], ["classic"]);
+  assert.deepEqual([...r.defaultMaps], ["classic"]);
+  assert.ok(r.modesNoMaps.includes("ranked_climb") && !r.modesNoMaps.includes("twosides"), "Two Sides requires custom maps");
+  assert.deepEqual([...r.mapsWhileOff], ["classic"]);
+  assert.ok(r.allModes.includes("twosides") && r.allModes.includes("ranked_climb"));
+  assert.ok(r.allMaps.includes("timberwall") && r.allMaps.includes("organic3"));
+
+  // Verify UI owner-only helpers in js/replay/flow.js
+  const fs = await import("node:fs");
+  const vm = await import("node:vm");
+  const flowSrc = fs.readFileSync(new URL("../js/replay/flow.js", import.meta.url), "utf8");
+  const helperStart = flowSrc.indexOf("function isOwnerAccount()");
+  const helperEnd = flowSrc.indexOf("// ----- hero selection screen -----");
+  assert.ok(helperStart > 0 && helperEnd > helperStart, "owner helper block exists in flow.js");
+  const helperSrc = flowSrc.slice(helperStart, helperEnd);
+  const ctx = {
+    window: { DS: { isOwner: () => false } },
+    DS: { isOwner: () => false },
+    CLASSES: { warrior: {}, mage: {}, archer: {}, shaman: {}, rogue: {}, paladin: {}, necromancer: {} },
+    MODE_IDS: ["classic", "ranked_climb", "teams2", "teams3", "twosides", "richpoor"],
+    enabledClasses: () => ["warrior", "mage", "archer", "shaman", "rogue"],
+    enabledModes: () => ["classic"],
+    enabledMapsForMode: () => ["classic"],
+    mapsForMode: () => ["classic", "timberwall", "organic3"],
+  };
+  vm.createContext(ctx);
+  vm.runInContext(helperSrc, ctx);
+  assert.deepEqual(ctx.selectableClasses(), ["warrior", "mage", "archer", "shaman", "rogue"]);
+  assert.deepEqual(ctx.selectableModes(), ["classic"]);
+  assert.deepEqual(ctx.selectableMapsForMode("classic"), ["classic"]);
+  ctx.DS.isOwner = ctx.window.DS.isOwner = () => true;
+  assert.ok(ctx.selectableClasses().includes("paladin") && ctx.selectableClasses().includes("necromancer"));
+  assert.ok(ctx.selectableModes().includes("twosides") && ctx.selectableModes().includes("ranked_climb"));
+  assert.ok(ctx.selectableMapsForMode("classic").includes("timberwall"));
+});
+
+test("Consolidated v2.0 patch notes and What's New omit unreleased heroes, maps, and modes", async () => {
+  const fs = await import("node:fs");
+  const infoSrc = fs.readFileSync(new URL("../js/ui/sheets/info.js", import.meta.url), "utf8");
+  const newsSrc = fs.readFileSync(new URL("../js/ui/sheets/news.js", import.meta.url), "utf8");
+  const patchStart = infoSrc.indexOf("const PATCHES = [");
+  const v151Start = infoSrc.indexOf('v: "v1.51');
+  assert.ok(patchStart > 0 && v151Start > patchStart);
+  const v20Block = infoSrc.slice(patchStart, v151Start);
+  assert.match(v20Block, /v2\.0 · Major Balance & War Rework/);
+  assert.match(v20Block, /\["4-Tier Item Shop",/);
+  assert.doesNotMatch(v20Block, /Paladin|Necromancer|Timberwall|Three Trails|Linear Ladder|Figure-8|Ranked Climb|Two Sides|Rich vs Poor|Parallel Battlefronts/i);
+
+  const relStart = newsSrc.indexOf("const RELEASES = [");
+  const rel151 = newsSrc.indexOf('id: "1.51"');
+  assert.ok(relStart > 0 && rel151 > relStart);
+  const rel20Block = newsSrc.slice(relStart, rel151);
+  assert.match(rel20Block, /id: "2\.0"/);
+  assert.doesNotMatch(rel20Block, /Paladin|Necromancer|Timberwall|Two Sides|Ranked Climb|Parallel Battlefronts|Anti-Heal/i);
+});

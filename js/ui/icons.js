@@ -14,7 +14,7 @@ const ART = {
   trap: { spike: "icons/ui/trap_spike.webp", snare: "icons/ui/trap_snare.webp", blade: "icons/ui/trap_blade.webp", bomb: "icons/ui/trap_bomb.webp", sand: "icons/ui/trap_sand.webp", tower: "icons/ui/tower_guard.webp" },
   tower: { tower: "icons/ui/tower_guard.webp", tower2: "icons/ui/tower_arrow.webp", towerA: "icons/ui/tower_arrow3.webp", towerB: "icons/ui/tower_bomb.webp", towerM: "icons/ui/tower_magic.webp", towerF: "icons/ui/tower_fire.webp", towerS: "icons/ui/tower_sniper.webp" },
   wave: SK("warrior_b3_t1"),
-  gear: { weapon: "items/whetstone.webp", armour: SK("warrior_b1_t1"), charm: "items/evasion.webp", walls: "icons/ui/wall3.webp", tower: SK("archer_b1_t2") },
+  gear: { weapon: "items/whetstone.webp", armour: SK("warrior_b1_t1"), charm: "items/evasion.webp", traps: "icons/ui/trap_spike.webp", tower: SK("archer_b1_t2") },
   bless: { siege: "icons/rituals/siege.webp", fury: "icons/rituals/fury.webp", bastion: "icons/rituals/bastion.webp", arcane: "icons/rituals/arcane.webp", undying: "icons/rituals/undying.webp" },
   cx: { butcher: SK("warrior_b2_t2"), hill: "icons/ui/deployed.webp", stand: SK("warrior_b1_t3"), siegework: SK("rogue_b1_t2b"), headhunter: SK("archer_b3_t1"), raze: "icons/mage_meteor.webp", deathless: "icons/warrior_last_stand.webp",
     podium: SK("archer_b3_t3b"), fortress: SK("warrior_b3_t2b"), hunt: SK("archer_b3_t2b"), sack: SK("rogue_b3_t2"), revenge: SK("shaman_b3_t1"), topple: "icons/ui/board.webp" },

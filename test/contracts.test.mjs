@@ -61,7 +61,7 @@ test("a saved twist battle replays to its own fingerprint, and a contract that w
 });
 
 test("twists that change the fight do change it: Iron Walls gives castles 30% more health", () => {
-  const r = J(sim.run(`(() => { const x = goldenCase(2), a = runBattle(JSON.parse(JSON.stringify(x.plans)), x.seed, { ...x.opts, fast: true }), b = runBattle(JSON.parse(JSON.stringify(x.plans)), x.seed, { ...x.opts, fast: true, twist: "iron" });
+  const r = J(sim.run(`(() => { const x = goldenCase(2); x.plans.forEach(p => { p.pacts = []; }); const a = runBattle(JSON.parse(JSON.stringify(x.plans)), x.seed, { ...x.opts, fast: true }), b = runBattle(JSON.parse(JSON.stringify(x.plans)), x.seed, { ...x.opts, fast: true, twist: "iron" });
     const hp = res => res.meta.filter(m => m.kind === "castle").map(m => m.maxhp); return [hp(a), hp(b)]; })()`));
   r[1].forEach((v, i) => assert.ok(Math.abs(v / r[0][i] - 1.3) < 1e-9));
 });

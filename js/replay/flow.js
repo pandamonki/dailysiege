@@ -59,10 +59,29 @@ function introData(plans, persist, bets, names, final, santaRapier, centerRapier
   function pid(pl) { return pl.pid; }
 }
 
+// ----- owner-only testing gates (UI layer, keeping js/config/* pure) -----
+function isOwnerAccount() {
+  return !!(typeof window !== "undefined" && window.DS && typeof DS.isOwner === "function" && DS.isOwner());
+}
+function selectableClasses() {
+  if (isOwnerAccount()) return Object.keys(CLASSES);
+  return typeof enabledClasses === "function" ? enabledClasses() : Object.keys(CLASSES);
+}
+function selectableModes() {
+  if (typeof MODE_IDS === "undefined") return ["classic"];
+  if (isOwnerAccount()) return MODE_IDS.slice();
+  return typeof enabledModes === "function" ? enabledModes() : MODE_IDS.slice();
+}
+function selectableMapsForMode(modeId) {
+  if (typeof mapsForMode !== "function") return ["classic"];
+  if (isOwnerAccount()) return mapsForMode(modeId);
+  return typeof enabledMapsForMode === "function" ? enabledMapsForMode(modeId) : mapsForMode(modeId);
+}
+
 // ----- hero selection screen -----
 function showHeroPick(done) {
   const old = document.getElementById("heropick"); if (old) old.remove();
-  const avail = typeof enabledClasses === "function" ? enabledClasses() : Object.keys(CLASSES);
+  const avail = selectableClasses();
   let pick = avail.includes(S.cls) ? S.cls : (avail[0] || "warrior"), pBi = 3, pI = 0; const el = document.createElement("div"); el.id = "heropick";
   const paint = () => {
     const v = CLASSES[pick], c = champBase(pick, true), ty = heroTypes();

@@ -148,7 +148,7 @@ const A = {
   rexit: () => leaveBattle(),
   rejoinstream: () => { if (typeof syncBattleStream === "function") syncBattleStream(true); },
   gear: k => { const nx = GEAR[k][S.gear[k]]; if (nx && avail() >= nx.cost && ctNow() >= UPGRADE_NEEDS[k][S.gear[k]]) { S.gold -= nx.cost; S.gear[k]++; toast(`${nx.name} forged.`); } },
-  defend: k => { const nx = DEFENCES[k][S.defences[k]]; if (nx && avail() >= nx.cost && ctNow() >= UPGRADE_NEEDS[k][S.defences[k]]) { S.gold -= nx.cost; S.defences[k]++; toast(`${nx.name} built.`); } },
+  defend: k => { const lv = S.defences[k] || 0, nx = DEFENCES[k] && DEFENCES[k][lv]; if (nx && avail() >= nx.cost && ctNow() >= UPGRADE_NEEDS[k][lv]) { S.gold -= nx.cost; S.defences[k] = lv + 1; toast(`${nx.name} built.`); } },
   zin: () => { if (replay && replay.auto) { autoZoomBy(AUTO_ZOOM_STEP); return; } camTarget = null; const { top, bottom } = hudInsets(); zoomAt(vw / 2, top + Math.max(180, vh - top - bottom) / 2, cam.z * 1.35); },
   zout: () => { if (replay && replay.auto) { autoZoomBy(1 / AUTO_ZOOM_STEP); return; } camTarget = null; const { top, bottom } = hudInsets(); zoomAt(vw / 2, top + Math.max(180, vh - top - bottom) / 2, cam.z / 1.35); },
   zall: () => { if (replay) { replay.auto = false; replay.camLock = null; updateReplayUI(); } flyTo(W / 2, W / 2, 0); },
@@ -239,7 +239,7 @@ const A = {
     S.gold -= u.cost;
   },
   unitup: k => { if (armyLocked()) return; S.unitUp = S.unitUp || {}; const cur = unitUpTier(S.unitUp, k), def = cur < 2 ? unitUpDef(k, cur + 1) : null; if (!def || ctNow() < def.tier || avail() < def.cost) return; S.gold -= def.cost; S.unitUp[k] = cur + 1; toast(`${UNITS[k].name}: ${def.name} unlocked!`); },
-  trap: k => { const t = TRAPS[k]; if (avail() < t.cost) return; if (!trapRoom(k)) { toast(`You can own ${k === "tower" ? TOWER_CAP + " towers" : TRAP_CAP + " traps"}. Sell one first.`); return; } S.gold -= t.cost; const id = "t" + idc++; S.traps.push({ id, type: k }); sel = id; sheet = null; toast(`${t.name} bought. Tap a glowing tile.`); },
+  trap: k => { const t = TRAPS[k]; if (avail() < t.cost) return; if (!trapRoom(k)) { toast(`You can own ${k === "tower" ? TOWER_CAP + " towers" : TRAP_CAP + " traps"}. Sell one first.`); return; } S.gold -= t.cost; const id = "t" + idc++, tag = planDayTag(); S.traps.push({ id, type: k, boughtDay: tag, todayDay: tag, todaySpent: t.cost }); sel = id; sheet = null; toast(`${t.name} bought. Tap a glowing tile.`); },
   help: () => { sheet.help = !sheet.help; },
   shop: () => { open("castle"); sheet.tab = "shop"; },
   gdone: () => { if (S.ob === 1) { S.ob = 2; sheet = null; showHeroPick(() => { A.obnext(); render(); }); } else if (sheet?.parentSheet) menuBack(); else sheet = null; },
@@ -337,8 +337,8 @@ const A = {
   wturn: () => { if (WALL_BUILD) WALL_BUILD.dir = WALL_BUILD.dir === "h" ? "v" : "h"; },
   wdone: () => { WALL_BUILD = null; sheet = { type: "castle", tab: "traps", grp: "base" }; },
   wrot: id => { const w = findWall(id), k = placedAt(id), nd = w.dir === "h" ? "v" : "h"; if (k) { const [r, c] = k.split(",").map(Number); if (!wallFree(r, c, nd, id)) { toast("It doesn't fit that way round."); return; } } w.dir = nd; },
-  tsell: id => { const t = findTrap(id); if (armyLocked() || !t) return; setMapTile(id, null); S.traps = S.traps.filter(x => x.id !== id); S.gold += Math.floor((t.type === "tower" ? towerSpent(towerKey(t)) : TRAPS[t.type].cost) / 2); if (!sheet || sheet.type !== "castle") sheet = null; },
-  tup: (id, to) => { const t = findTrap(id); if (!t || t.type !== "tower" || S.locked) return; const up = TOWER_UP[towerKey(t)]; if (!up || !up.to.includes(to) || avail() < up.cost || ctNow() < up.tier) return; S.gold -= up.cost; t.tk = to; toast(`${UNITS[to].name} built.`); },
+  tsell: id => { const t = findTrap(id); if (armyLocked() || !t) return; const full = isSameDayTrap(t), price = trapSellPrice(t), name = t.type === "tower" ? UNITS[towerKey(t)].name : TRAPS[t.type].name; setMapTile(id, null); S.traps = S.traps.filter(x => x.id !== id); S.gold += price; if (!sheet || sheet.type !== "castle") sheet = null; toast(`${name} ${full ? "refunded" : "sold"} (+${price}g).`); },
+  tup: (id, to) => { const t = findTrap(id); if (!t || t.type !== "tower" || S.locked) return; const up = TOWER_UP[towerKey(t)]; if (!up || !up.to.includes(to) || avail() < up.cost || ctNow() < up.tier) return; S.gold -= up.cost; t.tk = to; const tag = planDayTag(); t.todaySpent = (t.todayDay === tag ? (t.todaySpent || 0) : 0) + up.cost; t.todayDay = tag; toast(`${UNITS[to].name} built.`); },
   wsell: id => { const w = findWall(id); if (!w || armyLocked() || sealPending()) return; const full = isSameDayWall(w), price = wallSellPrice(w); const k = placedAt(id); if (k) delete S.place[k]; S.walls = S.walls.filter(x => x.id !== id); S.gold += price; sheet = psel = PSELL = null; toast(full ? `Wall refunded (+${price}g).` : `Wall sold (+${price}g).`); },
   shellat: v => { if (!S.locked) S.shellAt = Math.max(1, Math.min(10, (S.shellAt || 2) + +v)); },
   ibuy: k => { if (S.locked) return; const it = ITEMS[k]; if (!it || ownsHeroItem(S, k) || S.items.length >= ITEM_SLOTS || avail() < buyCost(k)) return; const paid = buyCost(k); S.gold -= paid; S.items.push(k); S.itemBought = S.itemBought || {}; S.itemBought[k] = { day: planDayTag(), paid }; toast(`${it.name} bought.`); },
@@ -825,8 +825,11 @@ document.addEventListener("change", e => {
   if (act === "pracmode" && typeof normModeId === "function") {
     const target = gameMode === "practice" ? S : PRACTICE_S;
     if (target) {
-      target.pMode = normModeId(s.value);
-      target.pMap = validMapForMode(target.pMap, target.pMode);
+      const modes = typeof selectableModes === "function" ? selectableModes() : MODE_IDS;
+      const picked = normModeId(s.value);
+      target.pMode = modes.includes(picked) ? picked : (modes[0] || "classic");
+      const maps = typeof selectableMapsForMode === "function" ? selectableMapsForMode(target.pMode) : mapsForMode(target.pMode);
+      target.pMap = maps.includes(target.pMap) ? target.pMap : (maps[0] || validMapForMode(target.pMap, target.pMode));
       if (gameMode === "practice") { setupPractice(); sanitizePlace(); save(); home(); }
     }
     render(); return;
@@ -834,7 +837,9 @@ document.addEventListener("change", e => {
   if (act === "pracmap" && typeof validMapForMode === "function") {
     const target = gameMode === "practice" ? S : PRACTICE_S;
     if (target) {
-      target.pMap = validMapForMode(s.value, target.pMode);
+      const maps = typeof selectableMapsForMode === "function" ? selectableMapsForMode(target.pMode) : mapsForMode(target.pMode);
+      const picked = validMapForMode(s.value, target.pMode);
+      target.pMap = maps.includes(picked) ? picked : (maps[0] || "classic");
       if (gameMode === "practice") { setupPractice(); sanitizePlace(); save(); home(); }
     }
     render(); return;

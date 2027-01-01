@@ -7,7 +7,11 @@ const GEAR = {
 };
 const GEAR_SLOTS = [["weapon", "Weapon"], ["armour", "Armour"], ["charm", "Charm"]];
 const DEFENCES = {
-  walls: [{ name: "Stone Walls", cost: 150, desc: "+25% castle health" }, { name: "Bastions", cost: 300, desc: "+50% castle health" }],
+  traps: [
+    { name: "Barbed Mechanisms", cost: 160, desc: "All traps +30% damage, +0.5s Snare root, +2s Sand Pit hold" },
+    { name: "Tempered Triggers", cost: 260, desc: "All traps +60% damage, +1s Snare root, +4s Sand Pit hold" },
+    { name: "Masterwork Traps",  cost: 360, desc: "All traps +90% damage, +1.5s Snare root, +6s Sand Pit hold" },
+  ],
   tower: [{ name: "Arrow Slits", cost: 150, desc: "Castle shoots 50% harder" }, { name: "Ballista", cost: 300, desc: "Castle shoots twice as hard, and further" }],
 };
 
@@ -16,9 +20,9 @@ let RAPIER_SEEK_R = 3; const RAPIER_PICKUP_R = .8;
 // Recommended shop price ranges per item tier (4-tier economy curve).
 const itemTierPriceRange = tier => {
   if (tier === 1) return [120, 400];
-  if (tier === 2) return [450, 800];
-  if (tier === 3) return [850, 1350];
-  return [1400, 3000];
+  if (tier === 2) return [420, 700];
+  if (tier === 3) return [750, 1200];
+  return [1250, 2600];
 };
 const shopPrice = k => (ITEMS[k] ? ITEMS[k].cost : 0);
 const itemCost = k => shopPrice(k);
@@ -59,84 +63,84 @@ const ITEMS = {
   sparkstone:   { name: "Sparkstone",         g: "✧", col: "#70c8ff", cost: 360,  tier: 1, kind: "passive", desc: "Every 3rd basic attack has True Strike (cannot be dodged or missed) and zaps the target for 35 bonus magic damage." },
   ringprot:     { name: "Ring of Protection", g: "◎", col: "#8aa0b8", cost: 380,  tier: 1, kind: "passive", desc: "Blocks damage from normal hits." },
 
-  // ---- Tier 2: Mid-Game & Orbs (500g - 750g) ----
-  frostdagger:  { name: "Orb of Frost",       g: "❄", col: "#8fd3ff", cost: 500,  tier: 2, kind: "passive", orb: 1, desc: "A frost orb circles you. Your attacks chill the target, slowing it by 30% for 1.5s." },
-  venomorb:     { name: "Orb of Poison",      g: "☠", col: "#7ab83a", cost: 500,  tier: 2, kind: "passive", orb: 1, desc: "A green poison orb circles you. Your attacks poison for 8 damage per second and cut healing by 40% for 3s." },
-  fireorb:      { name: "Orb of Fire",        g: "♨", col: "#ff7a2a", cost: 500,  tier: 2, kind: "passive", orb: 1, desc: "A blazing orb circles you. Your attacks explode: 40% of the damage splashes onto foes within 1.5 tiles of the target." },
-  corruptorb:   { name: "Orb of Corruption",  g: "☯", col: "#b050e0", cost: 580,  tier: 2, kind: "passive", orb: 1, desc: "A dark orb circles you. Your attacks corrupt the target: it takes 20% more damage from everyone for 3s." },
-  broadsword:   { name: "Broadsword",         g: "†", col: "#d0d6dc", cost: 560,  tier: 2, kind: "passive", desc: "+17 attack damage." },
-  hauberk:      { name: "Chain Hauberk",      g: "⛨", col: "#9ab0c4", cost: 580,  tier: 2, kind: "passive", desc: "+115 health and +10% armour." },
-  zeal:         { name: "Zeal Bracers",       g: "»", col: "#f0c050", cost: 480,  tier: 2, kind: "passive", desc: "+18% passive attack speed." },
-  hpring:       { name: "Ring of Health",     g: "♡", col: "#e06a7a", cost: 520,  tier: 2, kind: "passive", desc: "+121 health, and you regenerate 5 health every second." },
-  scroll:       { name: "Rune of Homecoming", g: "ᚱ", col: "#b48cff", cost: 700,  tier: 2, kind: "use", cd: 30, desc: "When your castle is attacked or you drop below 30% health, away from home: a 1s channel, then you and every ally within 4 tiles are teleported back to base. 30s cooldown." },
-  crystalys:    { name: "Crystalys",          g: "◆", col: "#e0705a", cost: 720,  tier: 2, kind: "passive", desc: "Your attacks have a 25% chance to crit for 1.8x damage." },
-  fang:         { name: "Vampiric Fang",      g: "♥", col: "#b8322a", cost: 750,  tier: 2, kind: "passive", desc: "Heal for 13.8% of the damage you deal." },
-  talisman:     { name: "Talisman of Will",   g: "✦", col: "#b48cff", cost: 600,  tier: 2, kind: "passive", desc: "Stuns and snares on you last 40% shorter." },
+  // ---- Tier 2: Mid-Game & Orbs (430g - 675g) ----
+  frostdagger:  { name: "Orb of Frost",       g: "❄", col: "#8fd3ff", cost: 450,  tier: 2, kind: "passive", orb: 1, desc: "A frost orb circles you. Your attacks chill the target, slowing it by 27% for 1.5s." },
+  venomorb:     { name: "Orb of Poison",      g: "☠", col: "#7ab83a", cost: 450,  tier: 2, kind: "passive", orb: 1, desc: "A green poison orb circles you. Your attacks poison for 7.2 damage per second and cut healing by 36% for 3s." },
+  fireorb:      { name: "Orb of Fire",        g: "♨", col: "#ff7a2a", cost: 450,  tier: 2, kind: "passive", orb: 1, desc: "A blazing orb circles you. Your attacks explode: 45% of the damage splashes onto foes within 1.5 tiles of the target." },
+  corruptorb:   { name: "Orb of Corruption",  g: "☯", col: "#b050e0", cost: 520,  tier: 2, kind: "passive", orb: 1, desc: "A dark orb circles you. Your attacks corrupt the target: it takes 18% more damage from everyone for 3s." },
+  broadsword:   { name: "Broadsword",         g: "†", col: "#d0d6dc", cost: 505,  tier: 2, kind: "passive", desc: "+15 attack damage." },
+  hauberk:      { name: "Chain Hauberk",      g: "⛨", col: "#9ab0c4", cost: 520,  tier: 2, kind: "passive", desc: "+104 health and +9% armour." },
+  zeal:         { name: "Zeal Bracers",       g: "»", col: "#f0c050", cost: 430,  tier: 2, kind: "passive", desc: "+16.2% passive attack speed." },
+  hpring:       { name: "Ring of Health",     g: "♡", col: "#e06a7a", cost: 470,  tier: 2, kind: "passive", desc: "+109 health, and you regenerate 4.5 health every second." },
+  scroll:       { name: "Rune of Homecoming", g: "ᚱ", col: "#b48cff", cost: 630,  tier: 2, kind: "use", cd: 33, desc: "When your castle is attacked or you drop below 30% health, away from home: a 1s channel, then you and every ally within 3.6 tiles are teleported back to base. 33s cooldown." },
+  crystalys:    { name: "Crystalys",          g: "◆", col: "#e0705a", cost: 650,  tier: 2, kind: "passive", desc: "Your attacks have a 25% chance to crit for 1.72x damage." },
+  fang:         { name: "Vampiric Fang",      g: "♥", col: "#b8322a", cost: 675,  tier: 2, kind: "passive", desc: "Heal for 12.4% of the damage you deal." },
+  talisman:     { name: "Talisman of Will",   g: "✦", col: "#b48cff", cost: 540,  tier: 2, kind: "passive", desc: "Stuns and snares on you last 36% shorter." },
 
-  // ---- Tier 3: Core Late-Mid & Auras (850g - 1280g) ----
-  thornmail:    { name: "Spiked Mail",        g: "✶", col: "#9aa3ab", cost: 850,  tier: 3, kind: "passive", desc: "Reflects 23% of the damage you take from melee attackers." },
-  evasion:      { name: "Talisman of Evasion", g: "≋", col: "#d8e8a0", cost: 900, tier: 3, kind: "passive", desc: "20% chance to dodge a normal attack." },
-  warblade:     { name: "Warblade",           g: "⚔", col: "#e87848", cost: 850,  tier: 3, kind: "passive", desc: "+21 attack damage and +7% attack speed." },
-  vanguard:     { name: "Vanguard",           g: "⛊", col: "#6f8fa8", cost: 950,  tier: 3, kind: "passive", desc: "+207 health, and blocks damage from every normal hit you take (70% effectiveness for ranged heroes)." },
-  wardcloak:    { name: "Cloak of Warding",   g: "❖", col: "#8a78e8", cost: 980,  tier: 3, kind: "passive", desc: "+138 health and +22% magic resist." },
-  net:          { name: "Snare Net",          g: "#", col: "#c9a46a", cost: 850,  tier: 3, kind: "use", cd: 15, desc: "Roots the nearest enemy hero within 4 tiles for 2.5s." },
-  antimagic:    { name: "Anti-Magic Shell",   g: "◉", col: "#7ad6c4", cost: 1080, tier: 3, kind: "use", cd: 30, desc: "When you engage an enemy hero: 6.5s of magic immunity against hero abilities and ultimates.", descV2: "The moment you engage an enemy hero, if it is off cooldown: 6.5s of magic immunity against hero abilities and ultimates." },
-  maelstrom:    { name: "Maelstrom",          g: "⚡", col: "#64d8ff", cost: 1120, tier: 3, kind: "passive", desc: "25% chance on hit to unleash chain lightning to 3 nearby foes for 90 magic damage." },
-  mender:       { name: "Mender's Charm",     g: "❀", col: "#9cf09c", cost: 1140, tier: 3, kind: "aura", desc: "Aura: heals allies within 3 tiles for 9 health per second." },
-  banner:       { name: "Banner of Might",    g: "⚑", col: "#e2b33c", cost: 1280, tier: 3, kind: "aura", desc: "Aura: allies within 3 tiles deal 20% more damage." },
-  standard:     { name: "Iron Standard",      g: "⛨", col: "#7fb2ff", cost: 1280, tier: 3, kind: "aura", desc: "Aura: allies within 3 tiles take 18% less damage." },
-  pipe:         { name: "Pipe of Insight",    g: "⌘", col: "#6aa8ff", cost: 1280, tier: 3, kind: "aura", desc: "Aura: you and allies within 4 tiles take 30% less damage from enemy hero abilities and ultimates." },
+  // ---- Tier 3: Core Late-Mid & Auras (765g - 1150g) ----
+  thornmail:    { name: "Spiked Mail",        g: "✶", col: "#9aa3ab", cost: 765,  tier: 3, kind: "passive", desc: "Reflects 20.7% of the damage you take from melee attackers." },
+  evasion:      { name: "Talisman of Evasion", g: "≋", col: "#d8e8a0", cost: 810, tier: 3, kind: "passive", desc: "18% chance to dodge a normal attack." },
+  warblade:     { name: "Warblade",           g: "⚔", col: "#e87848", cost: 765,  tier: 3, kind: "passive", desc: "+18 attack damage and +6.3% attack speed." },
+  vanguard:     { name: "Vanguard",           g: "⛊", col: "#6f8fa8", cost: 855,  tier: 3, kind: "passive", desc: "+186 health, and blocks damage from every normal hit you take (70% effectiveness for ranged heroes)." },
+  wardcloak:    { name: "Cloak of Warding",   g: "❖", col: "#8a78e8", cost: 880,  tier: 3, kind: "passive", desc: "+124 health and +19.8% magic resist." },
+  net:          { name: "Snare Net",          g: "#", col: "#c9a46a", cost: 765,  tier: 3, kind: "use", cd: 15, desc: "Roots the nearest enemy hero within 4 tiles for 2.25s." },
+  antimagic:    { name: "Anti-Magic Shell",   g: "◉", col: "#7ad6c4", cost: 970,  tier: 3, kind: "use", cd: 30, desc: "When you engage an enemy hero: 5.85s of magic immunity against hero abilities and ultimates.", descV2: "The moment you engage an enemy hero, if it is off cooldown: 5.85s of magic immunity against hero abilities and ultimates." },
+  maelstrom:    { name: "Maelstrom",          g: "⚡", col: "#64d8ff", cost: 1010, tier: 3, kind: "passive", desc: "25% chance on hit to unleash chain lightning to 3 nearby foes for 81 magic damage." },
+  mender:       { name: "Mender's Charm",     g: "❀", col: "#9cf09c", cost: 1025, tier: 3, kind: "aura", desc: "Aura: heals allies within 3 tiles for 8.1 health per second." },
+  banner:       { name: "Banner of Might",    g: "⚑", col: "#e2b33c", cost: 1150, tier: 3, kind: "aura", desc: "Aura: allies within 3 tiles deal 18% more damage." },
+  standard:     { name: "Iron Standard",      g: "⛨", col: "#7fb2ff", cost: 1150, tier: 3, kind: "aura", desc: "Aura: allies within 3 tiles take 16.2% less damage." },
+  pipe:         { name: "Pipe of Insight",    g: "⌘", col: "#6aa8ff", cost: 1150, tier: 3, kind: "aura", desc: "Aura: you and allies within 4 tiles take 27% less damage from enemy hero abilities and ultimates." },
 
-  // ---- Tier 4: Apex Endgame (1400g - 2600g) ----
-  mkb:          { name: "Monkey King Bar",    g: "⚚", col: "#e8b848", cost: 1400, tier: 4, kind: "passive", desc: "+23 attack damage. True Strike: your normal attacks cannot be dodged or missed." },
-  stormedge:    { name: "Necrotic Blade",     g: "☠", col: "#6ed87a", cost: 1440, tier: 4, kind: "passive", desc: "+10 attack damage, +15% passive attack speed, and cuts target healing by 80% for 3s." },
-  basher:       { name: "Skullbasher",        g: "⚒", col: "#e8583a", cost: 1480, tier: 4, kind: "passive", desc: "+20 attack damage. 20% chance on normal attack to stun for 0.8s and deal 50 bonus damage." },
-  shiva:        { name: "Shiva's Guard",      g: "❅", col: "#9fe4ff", cost: 1500, tier: 4, kind: "use", cd: 25, desc: "Blocks damage from normal hits. When 2 or more foes are within 3 tiles: a freezing blast hits them for 250 damage and slows them 40% for 4s." },
-  heart:        { name: "Titan's Heart",      g: "♥", col: "#e83a4a", cost: 1550, tier: 4, kind: "passive", desc: "+362 health and regenerate 18 health every second." },
-  mirrorshield: { name: "Mirror Shield",      g: "◈", col: "#d098ff", cost: 1580, tier: 4, kind: "use", cd: 28, desc: "+155 health and blocks normal hits. Below 55% health: raises a 220-HP reflective barrier for 4s that reflects 28% of damage taken." },
-  daedalus:     { name: "Daedalus",           g: "✠", col: "#ff7a3a", cost: 2050, tier: 4, kind: "passive", desc: "+30 attack damage. Your attacks have a 25% chance to crit for 2.2x damage." },
-  cuirass:      { name: "Aegis Cuirass",      g: "⛨", col: "#ffd86a", cost: 1520, tier: 4, kind: "aura", desc: "+138 health, +14% armour, and Aura: allies within 3 tiles gain +15% attack speed." },
-  chronorelic:  { name: "Chrono Relic",       g: "⏳", col: "#58e8c0", cost: 1680, tier: 4, kind: "passive", desc: "+138 health and 18% shorter ability and item cooldowns." },
+  // ---- Tier 4: Apex Endgame (1260g - 2600g) ----
+  mkb:          { name: "Monkey King Bar",    g: "⚚", col: "#e8b848", cost: 1260, tier: 4, kind: "passive", desc: "+21 attack damage. True Strike: your normal attacks cannot be dodged or missed." },
+  stormedge:    { name: "Necrotic Blade",     g: "☠", col: "#6ed87a", cost: 1295, tier: 4, kind: "passive", desc: "+9 attack damage, +13.5% passive attack speed, and cuts target healing by 72% for 3s." },
+  basher:       { name: "Skullbasher",        g: "⚒", col: "#e8583a", cost: 1330, tier: 4, kind: "passive", desc: "+17 attack damage. 20% chance on normal attack to stun for 0.72s and deal 45 bonus damage." },
+  shiva:        { name: "Shiva's Guard",      g: "❅", col: "#9fe4ff", cost: 1350, tier: 4, kind: "use", cd: 25, desc: "Blocks damage from normal hits. When 2 or more foes are within 3 tiles: a freezing blast hits them for 225 damage and slows them 36% for 4s." },
+  heart:        { name: "Titan's Heart",      g: "♥", col: "#e83a4a", cost: 1395, tier: 4, kind: "passive", desc: "+327 health and regenerate 16.2 health every second." },
+  mirrorshield: { name: "Mirror Shield",      g: "◈", col: "#d098ff", cost: 1420, tier: 4, kind: "use", cd: 28, desc: "+140 health and blocks normal hits. Below 55% health: raises a 198-HP reflective barrier for 4s that reflects 25.2% of damage taken." },
+  daedalus:     { name: "Daedalus",           g: "✠", col: "#ff7a3a", cost: 1540, tier: 4, kind: "passive", desc: "+26 attack damage. Your attacks have a 25% chance to crit for 2.08x damage." },
+  cuirass:      { name: "Aegis Cuirass",      g: "⛨", col: "#ffd86a", cost: 1370, tier: 4, kind: "aura", desc: "+124 health, +12.6% armour, and Aura: allies within 3 tiles gain +13.5% attack speed." },
+  chronorelic:  { name: "Chrono Relic",       g: "⏳", col: "#58e8c0", cost: 1510, tier: 4, kind: "passive", desc: "+124 health and 16.2% shorter ability and item cooldowns." },
   rapier:       { name: "Divine Rapier",      g: "⚔", col: "#ffd34d", cost: 2600, fixed: true, tier: 4, kind: "passive", desc: `+100 weapon damage before crits. Drops on death. Heroes without one seek it within ${RAPIER_SEEK_R} tiles. If all six slots are full, the cheapest item goes into the backpack until a slot opens. Unclaimed swords go to the centre.` },
 };
 // The stat bonuses a hero's flat items add on top of its own (scaled by ITEM_X)
 const itemScale = () => ITEM_X;
-let FANG_LIFESTEAL = .12;
-const ITEM_ATK = { whetstone: 4, gauntlets: 8, broadsword: 15, warblade: 18, stormedge: 9, basher: 17, mkb: 20, daedalus: 26, rapier: 100 };
-const ITEM_HP = { jerkin: 70, hpring: 105, hauberk: 100, wardcloak: 120, chronorelic: 120, mirrorshield: 135, cuirass: 120, vanguard: 180, heart: 315 };
+let FANG_LIFESTEAL = .108;
+const ITEM_ATK = { whetstone: 4, gauntlets: 8, broadsword: 13, warblade: 16, stormedge: 8, basher: 15, mkb: 18, daedalus: 23, rapier: 100 };
+const ITEM_HP = { jerkin: 70, hpring: 95, hauberk: 90, wardcloak: 108, chronorelic: 108, mirrorshield: 122, cuirass: 108, vanguard: 162, heart: 284 };
 const ITEM_SPD = { sandals: .2, boots: .42 };
-const ITEM_AS = { gloves: .10, zeal: .18, warblade: .07, stormedge: .15 };
-const ITEM_ARMOR = { hauberk: .10, cuirass: .14 };
-const ITEM_MRES = { wardcloak: .22 };
+const ITEM_AS = { gloves: .10, zeal: .162, warblade: .063, stormedge: .135 };
+const ITEM_ARMOR = { hauberk: .09, cuirass: .126 };
+const ITEM_MRES = { wardcloak: .198 };
 const ITEM_FLAT = {
   whetstone: { atk: ITEM_ATK.whetstone }, gauntlets: { atk: ITEM_ATK.gauntlets }, broadsword: { atk: ITEM_ATK.broadsword },
   warblade: { atk: ITEM_ATK.warblade }, stormedge: { atk: ITEM_ATK.stormedge }, basher: { atk: ITEM_ATK.basher },
   daedalus: { atk: ITEM_ATK.daedalus }, mkb: { atk: ITEM_ATK.mkb },
-  jerkin: { hp: ITEM_HP.jerkin }, hpring: { hp: 100 }, hauberk: { hp: ITEM_HP.hauberk },
+  jerkin: { hp: ITEM_HP.jerkin }, hpring: { hp: 95 }, hauberk: { hp: ITEM_HP.hauberk },
   wardcloak: { hp: ITEM_HP.wardcloak }, chronorelic: { hp: ITEM_HP.chronorelic },
   heart: { hp: ITEM_HP.heart }, cuirass: { hp: ITEM_HP.cuirass },
-  mirrorshield: { hp: ITEM_HP.mirrorshield, block: 10 }, vanguard: { hp: ITEM_HP.vanguard, block: 8.4 },
+  mirrorshield: { hp: ITEM_HP.mirrorshield, block: 9 }, vanguard: { hp: ITEM_HP.vanguard, block: 7.56 },
   sandals: { spd: ITEM_SPD.sandals }, boots: { spd: .35 },
-  buckler: { block: 4 }, ringprot: { block: 6 }, shiva: { block: 12 },
+  buckler: { block: 4 }, ringprot: { block: 6 }, shiva: { block: 10.8 },
 };
-const ITEM_V6 = { salve: 220, hpringHp: ITEM_HP.hpring, hpringRegen: 8, bootsSpd: ITEM_SPD.boots, shellDur: 6.5, runeCd: 30, runeLow: .3, runeChannel: 1, will: .6, fireSplash: .5, fireR: 1.5, crys: [.25, 1.8], pipe: .6, pipeR: 4 };
-const ITEM_V7 = { herbs: 3, hpringRegen: 5, mender: 9, heart: 18 };
+const ITEM_V6 = { salve: 220, hpringHp: ITEM_HP.hpring, hpringRegen: 7.2, bootsSpd: ITEM_SPD.boots, shellDur: 5.85, runeCd: 33, runeLow: .3, runeChannel: 1, will: .64, fireSplash: .45, fireR: 1.5, crys: [.25, 1.72], pipe: .27, pipeR: 4 };
+const ITEM_V7 = { herbs: 3, hpringRegen: 4.5, mender: 8.1, heart: 16.2 };
 // Item effect numbers for the current rules. All editable in Admin, Balance & Stats.
-let STANDARD_V5 = .18, ELIXIR_V5 = .14; // Iron Standard damage taken cut; Elixir of Fury seconds off the attack interval
+let STANDARD_V5 = .162, ELIXIR_V5 = .14; // Iron Standard damage taken cut; Elixir of Fury seconds off the attack interval
 const AURA_V2 = { cap: .3 }; // no aura effect is stronger than this
 const ITEM_FX = {
-  thorns: .2, evade: .2, daedalusCrit: [.25, 2.2],
-  frostSlow: .3, frostDur: 1.5, venomDps: 8, venomDur: 3, venomHealCut: .4, corruptVuln: .2, corruptDur: 3,
-  necroHealCut: .8, necroDur: 3,
-  shivaDmg: 250, shivaR: 3, shivaSlow: .4, shivaSlowDur: 4, shivaMin: 2,
-  netR: 4, netRoot: 2.5, elixirDur: 8, salveAt: .5, runeR: 4,
-  banner: .20, bannerR: 3, standardR: 3, menderR: 3,
+  thorns: .18, evade: .18, daedalusCrit: [.25, 2.08],
+  frostSlow: .27, frostDur: 1.5, venomDps: 7.2, venomDur: 3, venomHealCut: .36, corruptVuln: .18, corruptDur: 3,
+  necroHealCut: .72, necroDur: 3,
+  shivaDmg: 225, shivaR: 3, shivaSlow: .36, shivaSlowDur: 4, shivaMin: 2,
+  netR: 4, netRoot: 2.25, elixirDur: 8, salveAt: .5, runeR: 3.6,
+  banner: .18, bannerR: 3, standardR: 3, menderR: 3,
   sparkDmg: 35, sparkEvery: 3,
-  maelChance: .25, maelDmg: 90, maelJumps: 3, maelR: 2.6,
-  bashChance: .2, bashDmg: 50, bashStun: .8, bashCd: 2.5,
-  mirrorAt: .55, mirrorDur: 4, mirrorShield: 220, mirrorReflect: .28,
-  cuirassAs: .15, cuirassR: 3,
-  chronoCdr: .18,
+  maelChance: .25, maelDmg: 81, maelJumps: 3, maelR: 2.6,
+  bashChance: .2, bashDmg: 45, bashStun: .72, bashCd: 2.5,
+  mirrorAt: .55, mirrorDur: 4, mirrorShield: 198, mirrorReflect: .252,
+  cuirassAs: .135, cuirassR: 3,
+  chronoCdr: .162,
 };
 // Each attack item grants a whole number before stacking, skill scaling or crits.
 const scaledItemAttack = (attack, scale) => Math.round(attack * scale);

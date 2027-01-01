@@ -223,7 +223,7 @@ function pointsGuideHTML() {
     <li><b>Last 3 castles standing:</b> 3 / 2 / 1 pts on Days 1–6 (4th+ score 0) · <b>5 / 3 / 2</b> on Day 7 Finale.</li>
     <li><b>King of the Hill:</b> +${HILL_PTS} pts (+${HILL_PTS_FINALE} on Day 7) for ${HILL_CAPTURE_SECS}s cumulative uncontested capture.</li>
     <li><b>Castles razed:</b> +${CASTLE_SCORE_PTS} pt per enemy castle destroyed (max ${CASTLE_SCORE_CAP}).</li>
-    <li><b>Kingslayer (Days 5–7):</b> +${KINGSLAYER_PTS} pts for destroying the 1st-place leader's castle.</li>
+    <li><b>Kingslayer:</b> +${KINGSLAYER_PTS} pts every day for destroying the 1st-place leader's castle.</li>
     <li><b>Daily contracts:</b> 0 / +1 / +2 pts (+80g / +120g / +160g; +1 pt on Day of Glory).</li>
     <li><b>Betrayal:</b> +1 pt + 1 per prior day allied per knocked-out ally (max ${TREACHERY_CAP}).</li>
   </ul></details>`;
@@ -524,14 +524,14 @@ function lordSheet(d, pid, nm) {
   const units = (pl.pieces || []).filter(pc => pc.kind === "unit"), walls = (pl.pieces || []).filter(pc => pc.kind === "wall").length, traps = (pl.pieces || []).filter(pc => pc.kind === "trap").length;
   const grp = {}; units.forEach(u => { grp[u.type] = (grp[u.type] || 0) + 1; });
   const gearRows = [["weapon", "Weapon"], ["armour", "Armour"], ["charm", "Charm"]].map(([k, l]) => `<div class="irow"><span>${l}</span><b>${gear[k] ? esc(GEAR[k][gear[k] - 1].name) : "None"}</b>${pips(gear[k] || 0, 3)}</div>`).join("")
-    + [["walls", "Bastion"], ["tower", "Tower"]].map(([k, l]) => `<div class="irow"><span>${l}</span><b>${def[k] ? esc(DEFENCES[k][def[k] - 1].name) : "None"}</b>${pips(def[k] || 0, 2)}</div>`).join("");
+    + [["traps", "Traps", 3], ["tower", "Tower", 2]].map(([k, l, m]) => `<div class="irow"><span>${l}</span><b>${def[k] && DEFENCES[k][def[k] - 1] ? esc(DEFENCES[k][def[k] - 1].name) : "None"}</b>${pips(def[k] || 0, m)}</div>`).join("");
   return head(`icons/ui/hero_${pl.cls}.webp`, nm(pid), `${C.name} · level ${pl.level} · ${tierName(pl.castleTier || 1)}`) + `<div class="body insp">
     <button class="btn small" data-act="rinspx">← Scoreboard</button>
     ${reportUltimate(d, pid)}
     <div class="sec"><h3>This battle</h3>${worthStatsHTML(planWorth(pl), dmgSplit(d.results.find(r => r.pid === pid)))}</div>
     <div class="sec"><h3>Hero abilities</h3>${pl.tree ? heroKit(pl).filter(x => !x.item).map(x => `<div class="irow ab"><img alt="" src="${x.img}"><span><b>${esc(x.name)}</b><small class="muted">${esc(x.desc)}</small></span><small>${esc(x.sub)}</small></div>`).join("") || `<p class="muted">No skills learned.</p>` : abil.map(([k, n, ds, m]) => `<div class="irow ab">${art(k) ? `<img alt="" src="${art(k)}">` : ""}<span><b>${esc(n)}</b><small class="muted">${esc(ds)}</small></span>${pips(rk[k] || 0, m)}</div>`).join("")}${pl.tree ? "" : `<div class="irow ab"><span><b>Vigour</b><small class="muted">+2% health and damage per rank</small></span>${pips(rk.a4 || 0, 6)}</div>`}</div>
     <div class="sec"><h3>Items</h3>${(pl.items || []).length ? `<div class="islots tiny">${pl.items.map(k => ITEMS[k] ? `<div class="islot" title="${esc(ITEMS[k].name)}"><img alt="" src="${itemURL(k)}"><small>${esc(ITEMS[k].name)}</small></div>` : "").join("")}</div>` : `<p class="muted">No items.</p>`}${packedItemHTML(pl.rapierPack)}</div>
-    <div class="sec"><h3>Upgrades</h3>${pl.pieces && pl.pieces.some(pc => pc.kind === "trap") || !def.walls && !def.tower ? upgradesListHTML(pl) : gearRows}</div>
+    <div class="sec"><h3>Upgrades</h3>${pl.pieces && pl.pieces.some(pc => pc.kind === "trap") || !def.traps && !def.tower ? upgradesListHTML(pl) : gearRows}</div>
     <div class="sec"><h3>Army</h3>${Object.keys(grp).length ? Object.entries(grp).map(([t, n]) => `<div class="irow ab"><img alt="" src="${spriteURL(t)}"><span><b>${n > 1 ? n + " × " : ""}${UNITS[t] ? UNITS[t].name : t}</b></span>${pips(unitUpTier(pl.unitUp, t), 2)}</div>`).join("") : `<p class="muted">No soldiers.</p>`}<p class="muted">${walls} wall${walls === 1 ? "" : "s"} · ${traps} trap${traps === 1 ? "" : "s"} placed</p></div>
   </div>`;
 }
@@ -582,19 +582,23 @@ function titleSheet() {
   if (sheet.tab === "test") {
     const pMode = typeof practiceModeId === "function" ? practiceModeId() : "classic";
     const pMap = typeof practiceMapId === "function" ? practiceMapId() : "classic";
-    const modeOpts = typeof MODE_IDS !== "undefined" ? MODE_IDS.map(id => `<option value="${esc(id)}"${id === pMode ? " selected" : ""}>${esc(MODE_DEFS[id].name)}</option>`).join("") : "";
-    const mapOpts = typeof mapsForMode === "function" ? mapsForMode(pMode).map(id => `<option value="${esc(id)}"${id === pMap ? " selected" : ""}>${esc(mapDef(id).name)}</option>`).join("") : "";
+    const availModes = typeof selectableModes === "function" ? selectableModes() : (typeof MODE_IDS !== "undefined" ? MODE_IDS : ["classic"]);
+    const curMode = availModes.includes(pMode) ? pMode : (availModes[0] || "classic");
+    const availMaps = typeof selectableMapsForMode === "function" ? selectableMapsForMode(curMode) : (typeof mapsForMode === "function" ? mapsForMode(curMode) : ["classic"]);
+    const curMap = availMaps.includes(pMap) ? pMap : (availMaps[0] || "classic");
+    const modeOpts = availModes.length > 1 ? availModes.map(id => `<option value="${esc(id)}"${id === curMode ? " selected" : ""}>${esc(MODE_DEFS[id].name)}</option>`).join("") : "";
+    const mapOpts = availMaps.length > 1 ? availMaps.map(id => `<option value="${esc(id)}"${id === curMap ? " selected" : ""}>${esc(mapDef(id).name)}</option>`).join("") : "";
     return head(null, "Practice", `Against bots · Day ${gameMode === "practice" ? DAY : practiceDay()} of 7`) + `<div class="body">
     <div class="menu3">
       <button class="btn wax big" data-act="testgo">Continue</button>
       <button class="btn wood big" data-act="pvstart">Preview first run</button>
       <button class="btn ${c ? "wax" : ""} small" data-act="newgame">${c ? "Tap again: restart practice" : "Restart practice from Day 1"}</button>
     </div>
-    ${modeOpts ? `<div class="sec"><h3>Mode &amp; Map</h3>
-      <label class="warfield"><span>War mode</span><select data-act="pracmode">${modeOpts}</select></label>
-      <p class="muted">${esc(modeDef(pMode).desc)}</p>
-      <label class="warfield"><span>Battlefield map</span><select data-act="pracmap">${mapOpts}</select></label>
-      <p class="muted">${esc(mapDef(pMap).desc)}</p>
+    ${modeOpts || mapOpts ? `<div class="sec"><h3>${modeOpts && mapOpts ? "Mode &amp; Map" : modeOpts ? "War Mode" : "Battlefield Map"}</h3>
+      ${modeOpts ? `<label class="warfield"><span>War mode</span><select data-act="pracmode">${modeOpts}</select></label>
+      <p class="muted">${esc(modeDef(curMode).desc)}</p>` : ""}
+      ${mapOpts ? `<label class="warfield"><span>Battlefield map</span><select data-act="pracmap">${mapOpts}</select></label>
+      <p class="muted">${esc(mapDef(curMap).desc)}</p>` : ""}
     </div>` : ""}
     <div class="sec"><h3>Testing tools</h3><div class="row"><button class="btn small" data-act="testnext">Skip to the next day</button><button class="btn small" data-act="lab">Balance lab</button><button class="btn small" data-act="reset">Reset setup</button></div></div>
     <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
@@ -630,7 +634,7 @@ function settingsSheet() {
     </div></div>`;
 }
 function spellsSheet() {
-  const keys = typeof enabledClasses === "function" ? enabledClasses() : Object.keys(CLASSES);
+  const keys = typeof selectableClasses === "function" ? selectableClasses() : (typeof enabledClasses === "function" ? enabledClasses() : Object.keys(CLASSES));
   return head(null, "Spell book", "Every ability and its recharge") + `<div class="body">${keys.map(ck => { const c = CLASSES[ck]; return `<div class="sec"><h3>${c.name}</h3><div class="spellrow">${[...c.abilities.map(a => [a.key, a.name, a.desc]), ["ult", c.ult.name, c.ult.desc]].map(([k, n, d]) => `<div class="spell"><img alt="" src="${spellURL(ck + "_" + k, 64)}"><b>${esc(n)}</b><small>${PASSIVE[ck] === k ? "Passive" : (COOLDOWN[ck][k] * BAL.cd).toFixed(0) + "s recharge"}</small><span>${esc(d)}</span></div>`).join("")}</div></div>`; }).join("")}</div>`;
 }
 
@@ -660,115 +664,73 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v1.56.1 · Alliances, Ritual HUD, Auto-Advance & UI Fixes", date: "2027-01-01", size: "small",
+  { v: "v2.0.1 · Armoury Traps Upgrade", date: "2027-01-01", size: "small",
     items: [
-      "Unified alliance names across team and FFA modes so alliances always show as Alliance of the lead player's name (removing animal house titles) across muster screens, hill overlays, leaderboards, battle recaps, share cards, and war results.",
-      "Replaced the top-bar Ultimate chip with a Weekly Ritual blood-chalice icon that shows whether your once-per-war ritual is available, active tonight, or used, and opens Rituals on tap.",
-      "Changed the mobile push notification badge icon to a flag on a hill.",
-      "Sorted fixed-team target lists so enemies appear at the top and allies sit at the bottom, and fixed the Alliances header to show teammates in team modes.",
-      "Fixed group switching (Open group loading/race fix), live-enabled Save changes when renaming a group or battlefront in War Setup, fixed the Current war and War settings close button, cleaned up duplicate Watch Live banners, moved Orders tab notification dots to tab corners so tabs never clip on phones, and fixed 4-player team crowning podium alignment.",
-      "Added a direct server fast-path for auto-advance battles so single-player and last-to-seal matches start within 1–2 seconds.",
+      "Replaced the Castle Walls / Bastion upgrade in Base → Armoury with a 3-tier Traps upgrade (Barbed Mechanisms 160g, Tempered Triggers 260g, Masterwork Traps 360g) unlocked at Castle, Fortress, and Citadel.",
+      "Each Traps tier scales ground trap damage (+30% / +60% / +90%), extends Snare root duration (+0.5s per tier), and extends Sand Pit hold duration (+2s per tier).",
     ] },
-  { v: "v1.56 · Parallel Battlefronts, Hall of Fame Stats & Balance", date: "2026-12-31", size: "large",
-    sections: [["Groups & Parallel Battlefronts", [
-      "Hosts can now name war groups during creation or in War Setup, and spin up multiple parallel battlefronts inside the same group (for example running a Classic FFA and a Two Sides war at the same time) with shared members and a unified Hall of Fame.",
-      "Hall of Fame now lists all players even at 0 points and includes a Lifetime Stats table with a Totals / Avg per match toggle (hero K/D, castles razed, total damage, wars/matches, and points).",
-    ]], ["Items & Hero Balance", [
-      "Rebranded Stormcaller's Edge to Necrotic Blade (+10 attack, +15% passive attack speed, and 80% healing reduction for 3s on hit).",
-      "Orb of Poison now also cuts target healing by 40% for its 3s duration (non-stackable with Necrotic Blade or Poisoned Blades; highest cut applies).",
-      "Updated all item descriptions to clearly state whether effects are stackable or non-stackable with similar items.",
-      "Restricted large AoE hero army buffs, shields, totems, and healing ultimates (Command Banner, Fortress Wall, Grounding/Ward/Titan Totems, Spirit Link, Arcane Siphon, Frost Armor, Time Warp, Aura of Devotion, Consecration, Eruption of Holy Fire, Divine Sanctuary) to the caster's own units so Two Sides and alliances stay balanced.",
-    ]], ["Team Scoreboards, Map & Fixes", [
-      "Fixed a critical bug where the server ignored players' chosen teams in Two Sides / fixed-team modes, placing castles on the wrong side and leaving units at old coordinates.",
-      "Team matches now show Team Victory and the whole winning team as victors in daily recaps, war results, and the crowning ceremony, with team-coloured outlines and a more compact layout.",
-      "Two Sides attack indicator arrows now follow the lane chosen by the player, and Two Sides territory banners sit on both sides of each lane path at the 1/3rd mark.",
-      "Removed the flashing pulse on the Tavern button and added mercenary sprites to the Daily Noticeboard mercenary notice.",
-    ]]] },
-  { v: "v1.55.2 · Ultimate After-Effect Animations", date: "2026-12-31", size: "small",
-    items: [
-      "Upgraded all lingering ultimate zone animations into layered under-unit ground effects and over-unit aerial effects: Blizzard (snowdrifts, frost crystals, wind ribbons, and driving diagonal snowstorm), Meteor Strike burning ground (charred molten crater, flames, embers, and smoke), Chrono-Storm (vortex shadow, hovering storm cloud, and lightning strikes), Deadly Cloud / Plague Cloud / Caltrop Bomb (bubbling toxic pools, billowing miasma, and glinting spikes), Time Warp (arcane clock face with backwards-sweeping hands), Fortress Wall & Divine Sanctuary (3D protective domes with curved ribs and shimmer), and Judgment Crater / Consecration (blazing golden fissures and holy embers).",
-      "Added lingering hero ultimate auras for Avatar of War, Eruption of Holy Fire, Abomination Form, Rallying Charge, and Blade Fury, plus upgraded animations for Dragon-Slayer Shot, Abomination's expiry plague blast, and Totem of the Titan's stun pulses.",
-    ] },
-  { v: "v1.55.1 · Bounty Board, Balance & Sorting", date: "2026-12-30", size: "small",
-    items: [
-      "Added the anonymous Castle Bounty Board in Jared's Tavern: pay gold upfront (non-refundable, 50g–500g) to place a bounty on a rival's castle for the next planning phase. Bounties cut First Knocked Out betting odds, pin Wanted Posters onto wanted lords during the pre-battle presentation whenever added or raised, pay the full pot to whoever razes the castle (broken out as wanted bounty in end-of-match gold breakdowns), and carry over and accumulate if the castle survives.",
-      "Rebalanced hero base skills: Ranger Piercing Shot cooldown 10s (was 8s) and 40/70/100 base damage; Warrior Ground Slam 30/60/90 base damage; Shaman Healing Wave 45/70/95 base heal (tooltip aligned to its 2-tile range); Rogue Flicker Strike adds 20/35/50 flat base damage; Mage Teleport shield increased to 15/22.5/30% max health, now works after your castle falls, and blasts nearby enemies for 35/65/95 + attack ×0.4 magic damage on departure.",
-      "Improved bot loadouts: bots now prefer class-matched items and unit compositions (70/30 smart mix), avoid redundant block/crit items, promote a field soldier to Captain, and equip a synergistic Captain item from Day 3 onward.",
-      "Toned down Frost Mage (Frost Nova 11s cooldown and 65/95/125/155 damage, Shatter +10/18%, Ice Barrier 12/20% self and 6/10% ally shield, Blizzard 7s and 52 + 0.4× attack DPS) and Rogue in 1v1s (removed legacy 12% innate lifesteal, Riposte attack-speed slow 20%, Blade Fury 3s, 6 strikes, 1.25× attack).",
-      "Buffed under-performing trees: Necromancer skeletons and Haunting Legion spirits now scale +6% HP/ATK per hero level and Plaguebearer DoTs were bumped; Tactician Command Banner recharges in 13s and buffs damage against all enemies inside it (Rallying Charge grants a 22% shield and +50% attack to the Warrior too); Shadow Rogue Smoke Bomb grants a 15% shield on a 13s cooldown, Vanish heals 10% max health on kill, and Ambush and Caltrop Bomb damage were increased.",
-      "Rebalanced Weekly Rituals: trimmed Warhorn of Fury (+15% move speed, +10% attack speed) and Arcane Surge (+15% hero health, 20% faster cooldowns); buffed Undying Resolve (+30% damage and 20% damage reduction below half health) and Siegebreaker (+50% structure damage and 20% less damage taken from castles and towers).",
-      "Tuned Armoury Charms: Hare's Foot +10% move speed (was +15%), Sage's Amulet 10% shorter cooldowns (was 20%), and Phoenix Feather 35% faster respawn (was 50%).",
-      "Sorted units by castle tier then price in Recruit and Upgrades, and sorted items by tier and price in the Captain shop and Balance Portal.",
-      "Added a Bronson Hall of Fame: finishing a war with the BRONSON title awards 1 Bronson point, tracked across wars in Hall of Fame and the Muster Hall.",
-    ] },
-  { v: "v1.55 · Custom Maps & War Modes", date: "2026-12-30", size: "large",
-    sections: [["Battlefield Maps", [
-      "Added host Map Selection in War Setup (locked when registration closes) and a Mode & Map picker in Practice.",
-      "Added five new maps scaling from 2 to 12 players: Timberwall (dense forest walls between neighbours), Three Trails (dense cluttered honeycomb forest with three grass pathways per base, 3-way glade forks, and no Hill), Linear Ladder (vertical canyon ladder with no Hill), Two Sides (locked to Two Sides mode: evenly aligned West and East castles with rectangular deployment zones and thick horizontal forest dividers forming Top, Mid, and Bottom lanes), and Figure-8 (Golden Hour Alpine Peak mountain plateau and lower pine valley joined by stone stairs, with strict cliff/stair bounds and two independently claimable Hills).",
-    ]], ["Ranked Climb Mode", [
-      "Added Ranked Climb mode with its own map pool (Linear Ladder, Figure-8, Classic Ring, Timberwall, and Three Trails).",
-      "Castles reorder daily by standings rank with automatic army, wall, and trap remapping.",
-      "Added escalating Climb bonus points (+2 for the 1st higher-ranked castle razed, +4 for the 2nd, +6 for the 3rd in the same battle), active exclusively in Ranked Climb.",
-    ]], ["Team & Asymmetric Modes", [
-      "Added locked-alliance modes (no betrayal, teams stay intact on Day 7): Teams of 2, Teams of 3, Two Sides (locked West vs East 3-lane mode with a standalone Combat Lane choice at the top of Strategy and lane-locked marching/fighting), and Rich vs Poor (~1/3 Rich lords with 2× starting gold and 1.8× daily income vs ~2/3 Poor lords with 0.65× starting gold and 0.7× daily income).",
-      "Fixed teams now fight as full alliances with shared alliance crests and banners, shared team Hill progress on the central flag, and team-grouped Leaderboards and Battle Scoreboards showing team totals and individual contributions.",
-      "Improved the central Hill flag to fly the leading player's banner (or alliance banner in team modes) by default whenever unclaimed, excluded Castle Guards from Sudden Death, compacted ability scaling tooltips to slash notation (e.g. 8/12/16), fixed the War Begins roster layout, tightened the Contracts menu for mobile, and centred the camera on your base at the start of each planning day.",
-    ]]] },
-  { v: "v1.54 · Paladin & Necromancer Heroes", date: "2026-12-29", size: "large",
-    sections: [["Paladin", [
-      "Added the Paladin frontline holy champion with three skill trees: Lightbringer (Aura of Fanaticism, Consecration, Sanctuary Aura, Redemption, Eruption of Holy Fire), Hammerdin (Blessed Hammer, Hammer Toss, Vigor, Spiral Barrage, Zeal, Judgment from Above), and Aegis (Holy Shield, Blessing of Protection, Retribution Aura, Divine Intervention, Martyr's Vow, Divine Sanctuary), plus Holy Light base skill.",
-    ]], ["Necromancer", [
-      "Added the Necromancer ranged dark summoner with three skill trees: Deathlord (Raise Dead, Corpse Explosion, Skeletal Mastery, Grave March, Bone Armor, Army of the Damned), Soulweaver (Soul Bolt, Wailing Banshee, Decrepify, Spirit Link, Soul Siphon, Haunting Legion), and Plaguebearer (Blighted Touch, Plague Cloud, Undying Flesh, Festering Wounds, Phylactery, Abomination Form), plus Soul Harvest base skill.",
-    ]], ["Art, Sprites & VFX", [
-      "Added Warcraft-style portraits and all 38 painted skill icons, pixel-art hero sprites (Paladin, Necromancer, Skeleton Warrior, Vengeful Spirit, and Abomination Plague Zombie), spinning Blessed Hammers, custom ultimate VFX, and timed Abomination Form transformation in replays.",
-    ]]] },
-  { v: "v1.53 · Dragons, Muster Hall & Visual Upgrades", date: "2026-12-29", size: "large",
-    sections: [["Units & Hero Trees", [
-      "Added the Dragon as a Tier 3 flying unit (1200g, 2 unit slots, Heavy armour, splashing Magic flame breath to counter Knights; flies over walls, trees, and ground traps; cannot be Captain) with Drake Scales (T1: +20% HP, +5% armour) and Elder Dragonfire (T2: +20% ATK, 55% splash) upgrades; Bowmen, Snipers, and Archer/Sniper Towers deal +25% anti-air damage to flying units, and secondary splash hits no longer trigger lifesteal.",
-      "Secondary side talents (T2b, T3b) now require at least 1 point in the adjacent main skill (T2, T3) before they can be learned.",
-      "Added an interactive read-only skill tree browser directly inside the Hero Selection screen so players can inspect every class before locking in.",
-      "Updated Sparkstone so every 3rd basic attack has True Strike (cannot be dodged or missed) alongside its 35 bonus magic damage zap, offering a cheap early answer to dodge.",
-    ]], ["Deployment, Economy & Diplomacy", [
-      "Reorganised Army → Deploy: Reserve (6 bench slots, no longer counted toward the 6-slot Field cap) at the top, Field next with Captain integrated as slot 1, followed by always-open unlocked Waves.",
-      "Increased older unit resale refunds from 25% to 50% (matching older items and walls; same-day purchases still refund 100%).",
-      "Removed all remaining alliance dowry remnants — alliance invitations are plain invites.",
-      "Added selectable betrayal timing marks (15s, 30s, 45s, 60s) with a timing warning: if the battle ends or the target falls before the mark, the target is still notified after battle and the plotter is branded a Traitor and expelled.",
-      "Fixed Orders and Alliances tab-bar alignment on mobile and desktop.",
-    ]], ["Muster Hall & Cross-War Continuity", [
-      "Restored the Muster Hall lobby layout showing all seats, players, open seats, and host bot controls inline alongside Host Settings and Start War buttons.",
-      "Added Ready and Sit Out toggles for each war: players can drop in or sit out between wars while keeping all cross-war standings and scores, and wars cannot start until every seated human player is Ready.",
-    ]], ["Banners, Hill & Combat FX", [
-      "Unified alliance banners to match the pre-battle colour groupings with white animal heads from the alliance crests, flown above castles, beside roads, and across all alliance headers.",
-      "Capturing or holding King of the Hill now plants the capturing/holding lord's personal crest flag in the centre, replacing the yellow flag.",
-      "Fixed Trapper's Barricade & Minefield ultimate so barricades and mines reliably deploy and display detonations, and upgraded Piercing Shot, Arrow Volley, and Rain of Arrows animations.",
-    ]]] },
-  { v: "v1.52 · 4-Tier Item Shop, Combat & Visual Polish", date: "2026-12-27", size: "large",
-    sections: [["4-Tier Item Shop", [
-      "Restructured the Shop into four dedicated tabs (Tier 1 starters 120–380g, Tier 2 mid-game & orbs 500–750g, Tier 3 core & auras 850–1280g, Tier 4 apex endgame 1450–3000g), sorted cleanly by price with distinct tier borders.",
-      "Added 15 new items with matching Warcraft-style icons: Quicksilver Gloves, Sparkstone, Broadsword, Chain Hauberk, Zeal Bracers, Warblade, Cloak of Warding, Maelstrom, Monkey King Bar (True Strike), Stormcaller's Edge, Skullbasher, Titan's Heart, Mirror Shield, Aegis Cuirass, and Chrono Relic.",
-      "All 4 tiers remain price-gated only, flat damage, health, and attack speed item bonuses are scaled back by 30% to keep army and base investment competitive, and every item stat is editable in the Admin Balance Portal.",
-    ]], ["Combat & Rules", [
-      "Capped combined item + skill dodge at 40% (excluding Blade Fury) and combined damage reduction at 75% (excluding Anti-Magic Shell).",
-      "Flat damage block items (Vanguard, Buckler, Ring of Protection, Mirror Shield, Shiva) now apply at 70% effectiveness for ranged heroes.",
-      "Scaled back Rogue Riposte damage and cooldown, fixed Talent Tree tier 3 unlock requirements, and made Army Tempers pure strategy with no damage percentage modifiers.",
-      "Balanced all 15 hero skill trees and top-tier items: fixed ranged skill cast ranges (Chain Lightning, Fireball, Arrow Volley, Headshot), protected Blade Fury's dodge from Monkey King Bar, made Frost Mage's Shatter expire with slows/roots, tuned Frost/Arcane Mage, Archer Marksman/Trapper, Shaman, and Tactician Warrior, and rebalanced Daedalus, Aegis Cuirass, Mirror Shield, and proc items.",
-      "Rebalanced ultimate timings, burst, and impact across all five classes: every ultimate now starts 80% charged (20% of its cooldown remaining) across two cooldown tiers (75–100s tactical/save/buff, 115–120s heavy AoE & 28s Spirit Wolves); capped Shadow Dance repeat-hit hero burst (50% repeat damage, 65% max HP cap) while lifting Rogue base HP/armour to 620/17%; tightened Dragon-Slayer Shot (40% HP cap, 6.5-tile range, 100s CD); buffed Blade Fury strike damage (25 + 1.4× ATK, retargeting inside its 4s dodge window), Rallying Charge (+15% shield and haste/CC immunity for the Tactician and soldiers), and Avatar of War (6s, +55% AS, 45% splash, 20% active lifesteal); and stopped Empowered Synergies from shrinking Time Warp's cooldown.",
-      "Army composition & aura balance pass: fixed weaker buffs overwriting stronger active buffs and separated item auras from skill buffs so Banner, Iron Standard, and Aegis Cuirass stack cleanly; excluded siege engines from Armoury upgrades, aura items, hero army buffs, and Cleric heals; tuned Cleric Twin Prayer and Sanctuary Chorus to 40% healing on secondary targets (50% on other Clerics), allowed all non-Rapier shop items (including auras and Rune of Homecoming) on Captains with all item stats, procs, actives, regen, buffs, and auras scaled to 50%, trimmed Totemic Shaman and Vanguard Fortress Wall, and buffed Raiders, Bowmen (Double Shot every 2nd attack), Battle Mages, and Tactician Inspiring Presence.",
-      "Systemic balance safeguards: capped total hero cooldown reduction at 45% (across Charm, Chrono Relic, and Arcane Surge) and capped Lone Wolf at +30% max health and damage.",
-      "Endgame max-army balance & stability pass: scaled Grounding Totem HP with Shaman max HP and Spirit Wolves with Shaman level, lifted Shaman base HP/range (600 / 1.9) and Rogue Shadow Dance / Deadly Cloud ultimates, trimmed Pyromancy Combustion / Meteor burn DPS, Arcane Empowered Synergies CDR, and Chrono Relic CDR (18%), and fixed a rare crash when a melee hero died to reflected damage mid-cast.",
-    ]], ["Economy, Waves & Traps", [
-      "Rebalanced daily gold flow and snowball variance: Day 1 starts at 450g, base pay is 380g (+100g/day), Fortress (320g, +80g/day) and Citadel (520g, +160g/day) offer sharper eco-vs-tempo trade-offs, unit kill spoils are 5% of cost, Tavern bets cap at 200g per market (Day Winner pays 1st place only up to 4.0×, First Knocked Out caps at 2.5×, betting closes on Day 7), tied mercenary bids now side with the lowest-ranked underdog, alliance dowries have been removed, and full-slot gift fallback pays 200g.",
-      "Tuned unit, tower, trap, and item outliers: buffed Catapults, Battle Mages, Dwarven Snipers, Bomb/Magic/Sniper Lv3 towers, and underperforming items (Ring of Health, Quicksilver Gloves, Zeal Bracers, Talisman of Will, Warblade, Snare Net, Aegis Cuirass) while trimming Battering Ram, Raider, permanent traps, Maelstrom, Orb of Corruption, Banner of Might, and Mender's Charm; fixed tower sell refund calculation.",
-      "Reinforcement waves now unlock free with Castle Tier (T1 = Wave 1, T2 = Wave 2, T3 = Wave 3).",
-      "Leaderboard rank bounties now scale up across the 7-day war, and castle kill gold scales with the defeated lord's hero level.",
-      "Snare traps now trigger only on enemy heroes within 1.5 tiles, rooting heroes in the area for 3 seconds.",
-      "Battles now auto-tiebreak immediately when no mobile units, hero respawns, or reinforcement waves remain.",
-      "Upgraded unit movement with full-map smart pathing around trees, castles, towers, and wall blockades: soldiers and Powder Carts route around open wall gaps, smash through sealed castles, and siege breakers push straight through enemy walls; bots now purchase across the full item shop.",
-    ]], ["Visuals & UX", [
-      "Returned to the regular map by default and cached live event settings to eliminate the winter map flash on open.",
-      "Added procedural non-sprite shots for Lv1 and Lv2 towers, a dedicated compact Fire Orb splash animation, and distinct target-hit effects for Frost, Poison, Corruption, and Fire orbs.",
-      "Reinstated Traitor Cam with a slow pan to the traitor on betrayal and a smooth return 2 seconds later.",
-      "Placing a trap, tower, or wall now returns you directly to the Base Defences tab.",
+  { v: "v2.0 · Major Balance & War Rework", date: "2027-01-01", size: "large",
+    sections: [["Scoring Overhaul", [
+      "Why we changed it: Previously, passive play and hiding until late-week 1.5×/2× multipliers could outscore aggressive lords. The new system removes late-week multipliers and rewards fighting, taking castles, contesting the hill, and toppling the leader every single day.",
+      "How points work now: (1) Last 3 castles standing score 3 / 2 / 1 pts on Days 1–6 and 5 / 3 / 2 pts on Day 7 (4th+ score 0; was 1 pt per place + 2 for 1st). (2) New — Castles razed: +1 pt per enemy castle you destroy, up to 2 pts per battle (previously 0 pts). (3) King of the Hill: +3 pts (+5 on Day 7) for 30s of cumulative uncontested capture, with fallback to whoever held longest if at least 10s (was +2 pts for longest hold). (4) New — Kingslayer (every day): +2 pts for destroying the 1st-place leader's castle. (5) Daily Contracts: 0 / +1 / +2 pts and +80g / +120g / +160g (was +1 / +2 / +3 pts and +80g / +130g / +200g). (6) Betrayal: +1 pt + 1 per prior day allied per knocked-out ally, capped at 4 pts (was 2 base + 1/day uncapped).",
+      "Example (Day 5): You finish 2nd (+2 pts), destroy 2 enemy castles (+2 pts) including the 1st-place leader (+2 Kingslayer pts), and complete a Tier 2 contract (+1 pt) for 7 pts total — even without finishing 1st.",
+      "Timed & failed betrayals: You can now time a betrayal at 15s, 30s, 45s, or 60s into the battle for maximum impact, and your victim's castle must actually be destroyed to earn betrayal points. If a betrayal fails to trigger (for example, you or your target are eliminated or the battle ends before your timing mark), you earn no points, your ally is notified of your plot the next day, you are expelled from the alliance, and you are branded a TRAITOR for the rest of the war.",
+    ]], ["Economy, Waves & Tavern", [
+      "Tighter economy & anti-snowball: Rebalanced gold flow so every player stays competitive through Day 7 and top-of-the-board leaders can't snowball out of reach. Day 1 starts at 450g (was 400g), base pay is 380g + 100g/day (was 280g + 40g/day), Fortress costs 320g for +80g/day (was 100g / +90g/day), and Citadel costs 520g for +160g/day (was 200g / +170g/day) — making early greed a real trade-off against army tempo.",
+      "Reinforcement Waves 1, 2, and 3 now unlock free with Castle Tiers 1, 2, and 3 (was 60g / 100g / 150g), and selling units, items, walls, towers, or traps refunds 100% on the same day or 50% in later planning phases (older units were 25%) so players can pivot builds without falling behind.",
+      "Removed alliance dowries, scaled rank bounties up across the week, scaled castle kill gold with the defeated hero's level, and added per-source gold breakdowns on post-match scoreboards.",
+      "Tavern Betting & Mercenaries: Bets now cap at 200g per market (was uncapped), Day Winner caps at 4.0× and First Knocked Out at 2.5× (was up to 6.0×), betting closes on Day 7, and tied mercenary bids now go to the lowest-ranked underdog (was highest-ranked).",
+      "New Castle Bounty Board in Jared's Tavern: place an anonymous 50g–500g non-refundable bounty on a rival's castle to pin a Wanted Poster on them before battle and lower their First Knocked Out odds. Multiple players' bounties on the same target combine into one pot, unclaimed bounties carry over and accumulate across days, and claiming a bounty triggers an end-of-battle Wanted Poster animation crossing out the target and awarding the gold to the killer.",
+    ]], ["4-Tier Item Shop", [
+      "Restructured all 46 items into four price-sorted tabs — Tier 1 (120–380g), Tier 2 (430–675g), Tier 3 (765–1,150g), Tier 4 (1,260–2,600g, including Divine Rapier at 2,600g) — adding 15 new items including Monkey King Bar, Maelstrom, Skullbasher, Titan's Heart, Mirror Shield, Aegis Cuirass, Chrono Relic, and Necrotic Blade.",
+      "Scaled item power and pricing across the four tiers so late-game gear fits cleanly alongside a full base and army, separated item auras from skill buffs so they stack cleanly, and labelled every item with whether its effects stack.",
+      "New item counters: Monkey King Bar (1,260g, +21 ATK, True Strike — attacks cannot be dodged or missed), Sparkstone (360g, early True Strike on every 3rd attack + 35 magic zap), Necrotic Blade (1,295g, +9 ATK, +13.5% AS, 72% healing reduction for 3s), and Orb of Poison (450g, now also cuts healing by 36% for 3s; strongest cut applies).",
+      "Captains can now equip any non-Rapier shop item (including auras and Rune of Homecoming), with all stats, procs, actives, regen, and auras scaled to 50% (was 100% on a smaller pool).",
+    ]], ["Combat Rules, Ultimates & Caps", [
+      "Cooldown-based ultimates: Ultimates are no longer once-per-battle — they now recharge on cooldown and start 80% charged across two tiers (75–100s tactical/buff, 115–120s heavy AoE).",
+      "New combat caps (previously uncapped): 40% combined dodge (excluding Blade Fury), 75% damage reduction (excluding Anti-Magic Shell), 45% cooldown reduction, +30% Lone Wolf bonus, and 70% flat block effectiveness on ranged heroes (was 100%).",
+      "Army Tempers (Reckless / Steady / Wary) are now pure behaviour with no damage % modifiers (was +15%/-10% dealt and +15%/-20% taken), and large AoE hero buffs, shields, totems, and healing ultimates now affect your own army only.",
+      "Secondary side talents now require 1 point in the adjacent main skill, and Hero Selection includes a read-only skill tree browser.",
+      "Rebalanced Rituals & Charms: trimmed Warhorn of Fury (+20%/+15% → +15%/+10% move/attack speed), Arcane Surge (+20% HP / 30% CDR → +15% HP / 20% CDR), Hare's Foot (+15% → +10% speed), Sage's Amulet (20% → 10% CDR), and Phoenix Feather (50% → 35% respawn); buffed Siegebreaker (+40% → +50% structure damage + 20% less tower/castle damage) and Undying Resolve (+25% → +30% damage and 20% less damage taken below half HP).",
+    ]], ["Hero Balance Summary", [
+      "Warrior: Brought Berserker and Tactician up to rival Vanguard while keeping tank shields from stalling fights endlessly.",
+      "Mage: Reined in oppressive Frost control and passive Pyromancy burn while giving squishy Mages stronger self-peel and sharper Arcane disruption.",
+      "Archer: Restored Archer's backline carry range while preventing cross-map Sniper one-shots and fixing Trapper's ultimate.",
+      "Rogue: Removed Rogue's hidden 1v1 sustain and burst spikes while lifting Shadow and Venom to match Duelist.",
+      "Shaman: Nerfed stacked Totemic alliance aura-botting while raising Shaman's weaker direct-combat durability and summon scaling so non-aura builds hold up late game.",
+    ]], ["Units, Dragons & Smart Pathing", [
+      "New Tier 3 unit — Dragon (1,200g at Citadel): flying heavy-armour unit (2 slots, 1,650 HP) with splashing magic flame breath to counter Knights that flies over walls, trees, and ground traps (cannot be Captain). Bowmen, Snipers, and Archer/Sniper Towers deal +25% anti-air damage.",
+      "Full-map smart pathing: troops now route around trees, towers, and open wall gaps or smash through sealed keeps. Snare traps now trigger only on enemy heroes within 1.5 tiles (3s root), and empty fights auto-tiebreak immediately.",
+      "Siege engines no longer receive Armoury upgrades, aura items, hero buffs, or Cleric heals; Cleric multi-heals trimmed (40% on secondary allies, 50% on Clerics); secondary splash no longer triggers lifesteal; tuned Bowmen, Battle Mages, Snipers, Raiders, Rams, Catapults, and Lv3 towers; bots now build class-matched gear and promote Captains.",
+    ]], ["Muster Hall, Hall of Fame & Quality of Life", [
+      "Redesigned the Muster Hall with Ready and Sit Out toggles (plus a host ready-check reminder for unready players) so you can skip a war while keeping cross-war scores, added custom war naming in War Setup and the top menu, and locked past war history.",
+      "Expanded the Hall of Fame to list all players with a Lifetime Stats table (Totals / Avg per match) and added the Bronson Hall of Fame.",
+      "Reorganised Army → Deploy into Reserve (6 bench slots), Field (Captain in slot 1), and always-open Waves with red (attack) and blue (defend) zones; replaced the top-bar Ultimate chip with a Weekly Ritual icon; unified alliance names (Alliance of <Lead>) and Hill crest flags; upgraded ultimate and archer animations; reinstated Traitor Cam; locked phone view to portrait; and sped up auto-advance battle starts to 1–2s.",
+    ]], ["Detailed Hero Changes · Warrior", [
+      "Ground Slam (Base): damage 30/48/66 → 30/60/90.",
+      "Vanguard — Shield Bash: damage 37.5/56.25 → 45/90, self-shield 7.5/12.5% → 4/6.5%. Spiked Bulwark: melee reflect 15% → 20%. Fortress Wall: triggers at 2+ allies (was 3+), own army only, 85s CD.",
+      "Berserker — Executioner's Whirlwind: damage 6.25/11.25/16.25/21.25 → 12/20/28/36. Avatar of War: duration 5s → 6s, attack speed +50% → +55%, splash 35% → 45%, gained 20% active lifesteal, 85s CD.",
+      "Tactician — Command Banner: cooldown 15s → 13s, bonus +20/32.5/45/57.5% → +12/22/32/42% (now buffs against all enemies inside, own army only). Sapper Coordination: +31.25/50% → +20/40%. Fear: stun radius 2 → 3 tiles. Rallying Charge: triggers with 1+ soldier (was 2+), grants +60% speed, CC immunity, and a new 22% shield to you and your soldiers, and buffs soldier damage +30% → +50% (+0.8s stun on first strike), 75s CD.",
+    ]], ["Detailed Hero Changes · Mage", [
+      "Teleport (Base): shield 6/10/14% → 15/22.5/30% max HP, now works even after your castle falls, and blasts nearby enemies on departure for 35/65/95 + 0.4× ATK magic damage.",
+      "Pyromancy — Ignite: 10/15/18.75% → 10/15/20/25%. Fireball: cast range fixed; max-rank damage 231 → 245. Combustion: 37.5/56.25% → 30/50%. Meteor Strike: burn ground trimmed to 20 DPS for 6s, 115s CD.",
+      "Frost — Frost Nova: cooldown 9s → 11s, damage 68.75/106.25/143.75/181.25 → 65/95/125/155. Shatter: +15/25% → +10/18% and now expires when slows/roots end. Ice Barrier: shield 15/25% self & 7.5/12.5% allies → 12/20% self & 6/10% own allies. Blizzard: duration 8s → 7s, 52 + 0.4× ATK DPS, 115s CD.",
+      "Arcane — Arcane Mastery: attack damage +12.5/18.75/25/31.25 → +8/14/20/26. Disrupt: cooldown 16s → 14s, damage 56.25/87.5/118.75/150 → 80/120/160/200. Mana Shield: cooldown 30s → 25s, shield 31.25/50% → 25/40%. Empowered Synergies: CDR 18.75/31.25% → 12/20% and no longer shrinks Time Warp's CD. Arcane Siphon: 75% → 95% ATK, freeze 1.5s → 1.25s, ally AS buff 3.5s → 4s (own army only). Time Warp: own army only, 90s CD.",
+    ]], ["Detailed Hero Changes · Archer", [
+      "Base stats & Piercing Shot: base attack range 2.0 → 3.0 tiles; Piercing Shot damage 20/34/48 → 40/70/100, cooldown 8s → 10s.",
+      "Marksman — Eagle Eye: range +0.25/0.44/0.63/0.81 → +0.25/0.5/0.75/1.0 tiles; Arrow Volley cast range fixed; Rain of Feathered Death 120s CD.",
+      "Trapper — Entangling Wire: root 1.25/1.75s → 1.25/1.88s, bonus vs rooted +31.25/50% → +18/30%. Barricade & Minefield: fixed so barricades and mines reliably deploy and detonate, 80s CD.",
+      "Sniper — Headshot: cast range fixed, damage 75/131.25/187.5/243.75 → 65/110/155/200. Dragon-Slayer Shot: range 8 → 6.5 tiles, max HP cap 50% → 40%, execute threshold 55%/50% → 45%/40% HP, 100s CD.",
+    ]], ["Detailed Hero Changes · Rogue", [
+      "Base & Flicker Strike: removed legacy 12% innate lifesteal (base stats stay 580 HP / 14% armour); Flicker Strike adds 20/35/50 flat base damage (cooldown 10s → 12s).",
+      "Shadow — Ambush: damage 62.5/106.25/150/193.75 → 45/85/125/165. Smoke Bomb: cooldown 16s → 13s, duration 3.75/5.63s → 2.25/4.5s, now grants a 15% max HP shield for 3s. Vanish: cooldown 10/6.25s → 8/5s, now heals 10% max HP on kill. Cheap Shot: silence 1.5s → 2s. Shadow Dance: 5 strikes at 80% → 6 strikes at 100% Ambush damage, capped at 50% on repeat hero hits and 65% max HP total, 85s CD.",
+      "Venom — Poisoned Blades: DPS 3.75/6.25/8.75/11.25 → 2.5/5/7.5/10, burst 18.75/31.25/43.75/56.25 → 11/22/33/44. Caltrop Bomb: DPS 7.5/11.25/15 → 10/16/22/28, slow 50/62.5/75% → 35/42/49/55%. Crippling Poison: 12.5/18.75% → 8/16%. Deadly Cloud: 65 + 0.3× ATK DPS, 95s CD.",
+      "Duelist — Reflexes: dodge 10/17.5/25% → 7/12/17/22%. Riposte: counter damage 0.94/1.56/2.19/2.81× → 0.65/0.95/1.25/1.55× ATK, attack-speed slow 30% → 20%. En Garde: dodge +6.25/12.5% → +4/8%. Flurry: 6.25/10% → 4/8%. Evasive Roll: vanish 1.5s → 2s. Blade Fury: duration 5s → 3s, 8 → 6 strikes (25 + 1.25× ATK), dodge protected from Monkey King Bar, 85s CD.",
+    ]], ["Detailed Hero Changes · Shaman", [
+      "Base stats & Healing Wave: base HP 540 → 600, ATK 25 → 28, attack interval 1.1s → 1.0s, range 1.6 → 1.9 tiles; Healing Wave cast/bounce range aligned to 2 tiles.",
+      "Totemic (nerfed) — Grounding Totem: physical DR 8.75/15/21.25/27.5% → 4/8/12/16%, heal 7.5/13.75/20/26.25 → 5/9/13/17/s (own army only; totem HP now scales with Shaman max HP). Healing Spring: +50% → +40% heal. Earthgrab, Ward, and Titan Totems + Spirit Link restricted to own army only. Totem of the Titan: soak 40% → 65%, triggers at 2+ allies (was 3+), 85s CD.",
+      "Storm — Static Surge: arc damage 37.5/56.25/75/93.75% → 30/45/60/75%. Chain Lightning: cast range fixed, jumps 3/4/4/5. Chrono-Storm: 105 + 0.45× ATK DPS, 120s CD.",
+      "Ancestral — Hex: cooldown 12s → 13s. Spirit Wolves: duration 30s → 28s, wolves now scale with Shaman level, 120s CD.",
     ]]] },
   { v: "v1.51 · Live battles", date: "2026-12-23", size: "large",
     sections: [["Watch together", [
@@ -1139,7 +1101,7 @@ function patchSheet() {
     const date = day ? ` <small class="muted">· ${shortDate.format(day)}</small>` : "";
     if (p) {
       const customSecs = p.sections && p.sections.length ? p.sections.map(([t, a]) => sec(esc(t), a)).join("") : "";
-      return `<h3>${esc(p.v)} ${badge(p.size)}${date}</h3>${p.img ? `<div class="santa-ev-banner" style="margin:6px 0 8px"><img alt="" src="${p.img}"></div>` : ""}${customSecs}${sec("Large changes", p.large)}${sec("Small changes & fixes", p.small)}${sec("Bug fixes", p.fixes)}${sec("Balance", p.balance)}${sec("Game changes", p.changes)}`;
+      return `<h3>${esc(p.v)} ${badge(p.size)}${date}</h3>${p.img ? `<div class="santa-ev-banner" style="margin:6px 0 8px"><img alt="" src="${p.img}"></div>` : ""}${customSecs}${sec("Large changes", p.large)}${sec("Small changes & fixes", p.small || p.items)}${sec("Bug fixes", p.fixes)}${sec("Balance", p.balance)}${sec("Game changes", p.changes)}`;
     }
     const catLbl = (typeof ANN_CAT_LABEL === "object" && ANN_CAT_LABEL[a.category]) || "Announcement";
     const catCls = (typeof ANN_CAT_CLS === "object" && ANN_CAT_CLS[a.category]) || "ok";

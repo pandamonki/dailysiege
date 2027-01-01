@@ -19,11 +19,11 @@ function defenceStats(kind, w) {
   const sp = (ic, v) => `<span>${ic} <b>${v}</b></span>`;
   if (kind === "wall") { const hp = WALL_TIERS[Math.max(1, Math.min(3, S.castle || 1)) - 1].hp; return { bar: hp, html: sp("🛡", "Blocks enemies") + sp("⛏", "Can be hacked down") }; }
   switch (w.type) {
-    case "spike": return { html: sp("⚔", TRAP_DMG.spike) + sp("◎", "First enemy") };
-    case "snare": return { html: sp("⏱", "Holds 3s") + sp("◎", "First enemy") };
-    case "blade": return { html: sp("⚔", `${TRAP_DMG.blade} each`) + sp("◎", "Across the lane") };
-    case "bomb": return { html: sp("⚔", `${TRAP_DMG.bomb} each`) + sp("◎", `${BOMB_R} tiles`) };
-    case "sand": return { html: sp("⏱", `Holds ${SAND_SECS}s`) + sp("◎", "Siege only") };
+    case "spike": return { html: sp("⚔", trapDamage("spike", S.defences)) + sp("◎", "First enemy") };
+    case "snare": return { html: sp("⏱", `Holds ${trapSnareSecs(S.defences)}s`) + sp("◎", "Enemy heroes") };
+    case "blade": return { html: sp("⚔", `${trapDamage("blade", S.defences)} each`) + sp("◎", "Across the lane") };
+    case "bomb": return { html: sp("⚔", `${trapDamage("bomb", S.defences)} each`) + sp("◎", `${BOMB_R} tiles`) };
+    case "sand": return { html: sp("⏱", `Holds ${trapSandSecs(S.defences)}s`) + sp("◎", "Siege only") };
   }
   return { html: "" };
 }
@@ -45,7 +45,7 @@ function planSrc(p) {
   }
   if (p.t === "castle") {
     const t = Math.max(1, Math.min(3, S.castle || 1)), d = S.defences || {};
-    return { m: { kind: "castle", ctier: t, maxhp: BAL.castleHp * (1 + .25 * (d.walls || 0)) * CASTLE_TIERS[t - 1].hp, hp: BAL.castleHp * (1 + .25 * (d.walls || 0)) * CASTLE_TIERS[t - 1].hp, atk: BAL.castleAtk * [1, 1.5, 2][d.tower || 0], atype: "pierce", armour: "fortified", armor: .25, as: 1.5, range: (d.tower || 0) >= 2 ? BAL.castleRangeBallista : BAL.castleRange, defences: d, banner: S.banner }, color: MY_COLOR, who: "You", title: CASTLE_TIERS[t - 1].name, role: "Your stronghold", ranks: {}, cd: none };
+    return { m: { kind: "castle", ctier: t, maxhp: BAL.castleHp * CASTLE_TIERS[t - 1].hp, hp: BAL.castleHp * CASTLE_TIERS[t - 1].hp, atk: BAL.castleAtk * [1, 1.5, 2][d.tower || 0], atype: "pierce", armour: "fortified", armor: .25, as: 1.5, range: (d.tower || 0) >= 2 ? BAL.castleRangeBallista : BAL.castleRange, defences: d, banner: S.banner }, color: MY_COLOR, who: "You", title: CASTLE_TIERS[t - 1].name, role: "Your stronghold", ranks: {}, cd: none };
   }
   if (p.t === "rival") {
     const r = RIVALS.find(x => x.id === p.id); if (!r) return null;
@@ -103,8 +103,8 @@ function planActions(p, src) {
     return [sellAs("wsell", wallSellPrice(w), isSameDayWall(w))];
   }
   const tr = findTrap(p.id);
-  if (tr && tr.type === "tower") { const up = TOWER_UP[towerKey(tr)]; return [A4("opencastle", "traps", p.id, "⬆", "Upgrade", false, up ? "Upgrade this tower" : "Fully upgraded: see its details"), sellAs("tsell", Math.floor(towerSpent(towerKey(tr)) / 2))]; }
-  return [A4("move", p.id, null, "✥", "Move", lk, "Move"), sellAs("tsell", Math.floor(((TRAPS[tr && tr.type] || {}).cost || 0) / 2))];
+  if (tr && tr.type === "tower") { const up = TOWER_UP[towerKey(tr)]; return [A4("opencastle", "traps", p.id, "⬆", "Upgrade", false, up ? "Upgrade this tower" : "Fully upgraded: see its details"), sellAs("tsell", trapSellPrice(tr), isSameDayTrap(tr))]; }
+  return [A4("move", p.id, null, "✥", "Move", lk, "Move"), sellAs("tsell", trapSellPrice(tr), isSameDayTrap(tr))];
 }
 const pdBtn = ([act, v, k, ic, lb, off, hint]) => `<button class="pd-b" data-act="${act}" ${v != null ? `data-v="${v}"` : ""} ${k != null ? `data-k="${k}"` : ""} ${off ? "disabled" : ""} title="${esc(hint)}" aria-label="${esc(hint)}"><span>${ic}</span><small>${lb}</small></button>`;
 function renderPlanDock() {

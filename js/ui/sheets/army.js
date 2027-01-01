@@ -30,5 +30,5 @@ function resetPlanSheet() {
 function trapSheet(id) {
   const t = findTrap(id), d = t.type === "tower" ? { ...UNITS[towerKey(t)], cost: towerSpent(towerKey(t)) } : TRAPS[t.type];
   return head(defenceArt(t), d.name, t.type === "tower" ? "Stationary defender" : "Permanent") + `<div class="body"><p>${esc(d.note)}</p>
-    <div class="row">${t.type === "tower" ? `<button class="btn wax" data-act="opencastle" data-v="traps" data-k="${id}">Upgrade</button>` : `<button class="btn" data-act="move" data-v="${id}" ${dis()}>Move</button>`}<span class="row"><button class="btn" data-act="tsell" data-v="${id}" ${dis()} aria-describedby="trap-return">Sell</button><b id="trap-return">+${Math.floor(d.cost / 2)}g</b></span></div></div>`;
+    <div class="row">${t.type === "tower" ? `<button class="btn wax" data-act="opencastle" data-v="traps" data-k="${id}">Upgrade</button>` : `<button class="btn" data-act="move" data-v="${id}" ${dis()}>Move</button>`}<span class="row"><button class="btn" data-act="tsell" data-v="${id}" ${dis()} aria-describedby="trap-return">${isSameDayTrap(t) ? "Refund" : "Sell"}</button><b id="trap-return">+${trapSellPrice(t)}g</b></span></div></div>`;
 }

@@ -19,7 +19,7 @@ sim.run(`globalThis.itemLabPlans = function (seed, n) {
     const rot = Math.floor(rnd() * PRIORITIES.length), gt = () => Math.min(3, Math.floor(rnd() * 3));
     return { pid: "s" + i, me: i === 0, name: "Seat " + (i + 1), color: SEAT_COLORS[i % SEAT_COLORS.length], cls, level, castle: pos, ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: autoTree(level, Math.floor(rnd() * 1e4), cls), picks,
       triggers: { a1: pick(TRIGGERS.slice(0, 2)), a2: pick(TRIGGERS.slice(0, 3)), a3: pick(TRIGGERS.slice(0, 3)), ult: pick(TRIGGERS.slice(0, 2)) }, items, castleTier: 1 + Math.floor(rnd() * 3),
-      gear: { weapon: gt(), armour: gt(), charm: gt() }, defences: { walls: rnd() < .3 ? 1 : 0, tower: rnd() < .3 ? 1 : 0 }, stance: pick(["aggressive", "skirmish", "cautious"]),
+      gear: { weapon: gt(), armour: gt(), charm: gt() }, defences: { traps: rnd() < .3 ? 1 : 0, tower: rnd() < .3 ? 1 : 0 }, stance: pick(["aggressive", "skirmish", "cautious"]),
       prio: PRIORITIES.slice(rot).concat(PRIORITIES.slice(0, rot)), rules: [{ if: IFS[0], then: THENS[0] }], armyPlan: "conquest", fallback: "none",
       pieces: [{ kind: "champ", r: sp.champ[0], c: sp.champ[1] }, ...units], pacts: [], hostile: [], betray: {},
       itemV5: true, survV1: true, siegeV1: true, trapV2: true, sdV2: true, wallV2: true, engV2: true, ordV2: true, skV2: true, shellV2: true, itemV6: ${!process.env.ITEMS_OLD}, tuneV1: ${!process.env.ITEMS_OLD} };

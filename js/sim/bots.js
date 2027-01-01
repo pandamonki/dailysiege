@@ -152,7 +152,7 @@ const botShape = uid => BOT_SHAPES[Math.floor(hash(botSeed(uid), 9, 57) * BOT_SH
 function botBudgetBuild({ seed, cls = "warrior", build, dayNo, sup, defV2, defenceSlots = Infinity, wallSlots = Infinity, econ = null }) {
   const startMul = (econ && econ.startMul) || 1, baseMul = (econ && econ.baseMul) || 1;
   let gold = startMul === 1 ? START_GOLD : Math.round(START_GOLD * startMul), tier = 1, wavesOpen = 1, wallsCount = 0, capItem = null;
-  const gear = { weapon: 0, armour: 0, charm: 0 }, defences = { walls: 0, tower: 0 }, unitUp = {};
+  const gear = { weapon: 0, armour: 0, charm: 0 }, defences = { traps: 0, tower: 0 }, unitUp = {};
   const items = [], fieldUnits = [], waveUnits = [], traps = [], towers = [];
   const prefItems = BOT_CLASS_ITEMS[cls] || BOT_CLASS_ITEMS.warrior;
   const prefUnits = BOT_CLASS_UNITS[cls] || BOT_CLASS_UNITS.warrior;
@@ -292,7 +292,7 @@ function botBudgetBuild({ seed, cls = "warrior", build, dayNo, sup, defV2, defen
             || (traps.length < Math.min(TRAP_CAP, d) && buyTrap(d))
             || (items.length < Math.min(3, Math.floor((d + 1) / 2)) && buyItem(d))
             || (towers.some(t => TOWER_UP[t] && tier >= TOWER_UP[t].tier) && buyTower())
-            || buyDef("walls") || buyDef("tower")
+            || (traps.length > 0 && buyDef("traps")) || buyDef("tower")
             || buyCaptainItem(d) || buyWaveUnit(d) || trainUnit()
             || buyGear("armour") || buyGear("weapon") || buyItem(d);
         } else if (build === "champion") {
@@ -301,7 +301,7 @@ function botBudgetBuild({ seed, cls = "warrior", build, dayNo, sup, defV2, defen
             || buyCaptainItem(d) || trainUnit()
             || buyWaveUnit(d)
             || (traps.length < 1 && d >= 4 && buyTrap(d))
-            || buyDef("walls") || buyItem(d);
+            || (traps.length > 0 && buyDef("traps")) || buyItem(d);
         } else if (build === "warband") {
           did = (items.length < Math.min(4, Math.ceil(d * .6)) && buyItem(d))
             || (waveUnits.length < Math.min(wavesOpen * WAVE_SLOTS, d + 1) && buyWaveUnit(d))
@@ -309,7 +309,7 @@ function botBudgetBuild({ seed, cls = "warrior", build, dayNo, sup, defV2, defen
             || (gear.weapon < tier && buyGear("weapon"))
             || (gear.armour < tier && buyGear("armour"))
             || trainUnit()
-            || buyWaveUnit(d) || buyDef("walls")
+            || buyWaveUnit(d) || (traps.length > 0 && buyDef("traps"))
             || (traps.length < 1 && d >= 3 && buyTrap(d));
         } else { // mixed
           did = (items.length < Math.min(5, Math.ceil(d * .75)) && buyItem(d))
@@ -318,14 +318,14 @@ function botBudgetBuild({ seed, cls = "warrior", build, dayNo, sup, defV2, defen
             || (traps.length < Math.min(2, Math.floor(d / 2)) && buyTrap(d))
             || buyCaptainItem(d) || buyWaveUnit(d) || trainUnit()
             || buyGear("weapon") || buyGear("armour") || buyGear("charm")
-            || buyDef("walls") || buyDef("tower");
+            || (traps.length > 0 && buyDef("traps")) || buyDef("tower");
         }
       }
       // Fallback: spend leftover gold cleanly on real upgrades
       if (!did) {
         did = buyFieldUnit(d) || buyCaptainItem(d) || trainUnit() || buyWaveUnlock() || buyWaveUnit(d)
           || buyItem(d) || buyGear("weapon") || buyGear("armour") || buyGear("charm")
-          || buyDef("walls") || buyDef("tower") || buyTower() || buyTrap(d) || buyWall();
+          || (traps.length > 0 && buyDef("traps")) || buyDef("tower") || buyTower() || buyTrap(d) || buyWall();
       }
       if (!did) break;
     }

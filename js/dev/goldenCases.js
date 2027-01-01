@@ -33,7 +33,7 @@ function goldenCase(i) {
     if (day >= MERC_DAY && mercOpenIds.length && chance(.5)) { const id = pick(mercOpenIds); bids[id] = { gold: mercMin(id) + 10 * int(0, 8), day }; }
     return { pid, me: s === 0, name: "Lord " + (s + 1), color: "#" + (0x334455 + (s % 8) * 0x1a2b3c + (s >> 3) * 0x050505).toString(16).slice(0, 6), cls, level, xp0: int(0, 60), castle, castleTier: int(1, Math.min(3, 1 + Math.floor(day / 3))), banner: null,
       ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: autoTree(level, 3000 + s * 31 + i, cls), picks, triggers: { a1: pick(TRIGGERS), a2: pick(TRIGGERS), a3: pick(TRIGGERS), ult: pick(TRIGGERS) }, ultArm: !chance(.1), blessing: chance(.15) ? pick(Object.keys(BLESSINGS)) : null,
-      gear: { weapon: gt(), armour: gt(), charm: gt() }, defences: { walls: int(0, 2), tower: int(0, 2) }, items,
+      gear: { weapon: gt(), armour: gt(), charm: gt() }, defences: { traps: int(0, 3), tower: int(0, 2) }, items,
       formation: !chance(.2), stance: pick(["aggressive", "skirmish", "cautious", "defensive", "opportunist"]), prio: PRIORITY_OPTS.slice(rot).concat(PRIORITY_OPTS.slice(0, rot)).slice(0, 5),
       rules: [...Array(int(0, 3))].map(() => ({ if: pick(IFS), then: pick(THENS) })), pieces,
       targets, tmode: pick(["list", "list", "highest", "lowest", "above", "below", "weakcastle", "toplevel", "weakhero", "closest"]), heading: pick(["near", "near", "hero", "castle", "centre"]),
