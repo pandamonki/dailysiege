@@ -312,6 +312,13 @@ test("balance portal covers castle/Santa/contract gold, item scale, and all T3b/
     "GOLD_KILL.militia", "GOLD_KILL.summon", "GOLD_KILL.guard",
     "CONTRACT_PAY.1.gold", "CONTRACT_PAY.2.gold", "CONTRACT_PAY.3.gold",
     "CONTRACT_PAY.1.pts", "CONTRACT_PAY.2.pts", "CONTRACT_PAY.3.pts",
+    "CONTRACT_VAL.butcher", "CONTRACT_VAL.stand", "CONTRACT_VAL.siegework",
+    "CONTRACT_VAL.hill", "CONTRACT_VAL.headhunter", "CONTRACT_VAL.raze", "CONTRACT_VAL.podium", "CONTRACT_VAL.fortress",
+    "CONTRACT_VAL.hunt", "CONTRACT_VAL.sack", "CONTRACT_VAL.topple",
+    "TWIST.MARKET", "TWIST.BLOODMOON", "TWIST.SIEGE", "TWIST.IRON", "TWIST.HILL", "TWIST.GOLDRUSH", "TWIST.GLORY",
+    "BLESS.siege", "BLESS.siegeDr", "BLESS.furyMs", "BLESS.furyAs",
+    "BLESS.bastionHp", "BLESS.bastionDmg", "BLESS.arcaneHp", "BLESS.arcaneCd",
+    "BLESS.undyingHp", "BLESS.undyingDmg", "BLESS.undyingDr",
     "HERO.XP_PER_LVL", "HERO.MIN_GAIN_V2", "HERO.XP_CAP_V2",
     "ECON.HERO_GUARD", "ECON.MAGIC_VS_FORT", "ECON.HOLD_END", "ECON.SD_AT",
     "ITEM.ITEM_X", "ITEM.RAPIER_SEEK_R", "MERC.MERC_ARRIVE",
@@ -340,16 +347,36 @@ test("balance portal covers castle/Santa/contract gold, item scale, and all T3b/
   assert.deepEqual([...uncovered], [], "uncovered T3b/ultimate nodes: " + uncovered.join(", "));
 
   // Applying and resetting overrides works cleanly
-  sim.run(`applyBalanceOverrides({ "ECON.CASTLE_KILL_GOLD": 200, "CONTRACT_PAY.3.gold": 250, "SKILL_FX.meteorDmg": 800, "ITEM.ITEM_X": 1.25 })`);
+  sim.run(`applyBalanceOverrides({ "ECON.CASTLE_KILL_GOLD": 200, "CONTRACT_PAY.3.gold": 250, "SKILL_FX.meteorDmg": 800, "ITEM.ITEM_X": 1.25, "BLESS.siege": 1.75, "BLESS.undyingHp": 0.4, "CONTRACT_VAL.butcher": 12, "CONTRACT_VAL.stand": 120, "TWIST.MARKET": 0.6, "TWIST.GLORY": 2 })`);
   assert.equal(sim.run(`CASTLE_KILL_GOLD`), 200);
   assert.equal(sim.run(`CONTRACT_PAY[3].gold`), 250);
   assert.equal(sim.run(`SKILL_FX.meteorDmg`), 800);
   assert.equal(sim.run(`ITEM_X`), 1.25);
+  assert.equal(sim.run(`BLESS_SIEGE`), 1.75);
+  assert.equal(sim.run(`BLESS_UNDYING_HP`), 0.4);
+  assert.match(sim.run(`BLESSINGS.siege[1]`), /\+75% damage/);
+  assert.match(sim.run(`BLESSINGS.undying[1]`), /below 40% health/);
+  assert.equal(sim.run(`CONTRACT_VAL.butcher`), 12);
+  assert.equal(sim.run(`CONTRACTS.butcher.text()`), "Cut down 12 enemy soldiers.");
+  assert.equal(sim.run(`CONTRACTS.butcher.check({ ukills: 10 })`), false);
+  assert.equal(sim.run(`CONTRACTS.butcher.check({ ukills: 12 })`), true);
+  assert.equal(sim.run(`CONTRACTS.stand.text()`), "Keep your castle standing until 2:00.");
+  assert.equal(sim.run(`TWISTS.market.note`), "Items in the shop cost 40% less.");
+  assert.equal(sim.run(`TWISTS.glory.note`), "Completed contracts pay +2 bonus points.");
   sim.run(`applyBalanceOverrides(null)`);
   assert.equal(sim.run(`CASTLE_KILL_GOLD`), 35);
   assert.equal(sim.run(`CONTRACT_PAY[3].gold`), 160);
   assert.equal(sim.run(`SKILL_FX.meteorDmg`), 600);
   assert.equal(sim.run(`ITEM_X`), 1.15);
+  assert.equal(sim.run(`BLESS_SIEGE`), 1.5);
+  assert.equal(sim.run(`BLESS_UNDYING_HP`), 0.5);
+  assert.match(sim.run(`BLESSINGS.siege[1]`), /\+50% damage/);
+  assert.match(sim.run(`BLESSINGS.undying[1]`), /below half health/);
+  assert.equal(sim.run(`CONTRACT_VAL.butcher`), 8);
+  assert.equal(sim.run(`CONTRACTS.butcher.text()`), "Cut down 8 enemy soldiers.");
+  assert.equal(sim.run(`CONTRACTS.stand.text()`), "Keep your castle standing until 2:30.");
+  assert.equal(sim.run(`TWISTS.market.note`), "Items in the shop cost 25% less.");
+  assert.equal(sim.run(`TWISTS.glory.note`), "Completed contracts pay +1 bonus point.");
 });
 
 test("battle goldBreak sums exactly to each lord's battle gold across kills, bounties, hill, and Santa", async () => {

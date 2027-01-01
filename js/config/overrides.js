@@ -423,12 +423,50 @@ let ACTIVE_BALANCE_OVERRIDES = {};
   add("ECON.HOLD_END", "economy", "econ_combat", "Global Combat & Militia", "Hold battleground time (s)", 30, 300, 10, () => HOLD_END, v => { HOLD_END = Math.round(v); });
   add("ECON.SD_AT", "economy", "econ_combat", "Global Combat & Militia", "Sudden Death start time (s)", 120, 600, 10, () => SD_AT, v => { SD_AT = Math.round(v); });
 
+  // ---- 6. Weekly Rituals ----
+  if (typeof BLESSINGS !== "undefined") {
+    add("BLESS.siege", "rituals", "ritual_siege", BLESSINGS.siege[0], "Damage mult vs castles, walls & towers", 1, 3, 0.05, () => BLESS_SIEGE, v => { BLESS_SIEGE = v; });
+    add("BLESS.siegeDr", "rituals", "ritual_siege", BLESSINGS.siege[0], "Damage taken mult from castles & towers", 0.2, 1, 0.05, () => BLESS_SIEGE_DR, v => { BLESS_SIEGE_DR = v; });
+    add("BLESS.furyMs", "rituals", "ritual_fury", BLESSINGS.fury[0], "Move speed bonus (0-1)", 0, 1, 0.01, () => BLESS_FURY_MS, v => { BLESS_FURY_MS = v; });
+    add("BLESS.furyAs", "rituals", "ritual_fury", BLESSINGS.fury[0], "Attack speed bonus (0-1)", 0, 1, 0.01, () => BLESS_FURY_AS, v => { BLESS_FURY_AS = v; });
+    add("BLESS.bastionHp", "rituals", "ritual_bastion", BLESSINGS.bastion[0], "Castle max HP mult", 1, 3, 0.05, () => BLESS_BASTION_HP, v => { BLESS_BASTION_HP = v; });
+    add("BLESS.bastionDmg", "rituals", "ritual_bastion", BLESSINGS.bastion[0], "Towers & Guard damage mult", 1, 3, 0.05, () => BLESS_BASTION_DMG, v => { BLESS_BASTION_DMG = v; });
+    add("BLESS.arcaneHp", "rituals", "ritual_arcane", BLESSINGS.arcane[0], "Hero max HP mult", 1, 3, 0.05, () => BLESS_ARCANE_HP, v => { BLESS_ARCANE_HP = v; });
+    add("BLESS.arcaneCd", "rituals", "ritual_arcane", BLESSINGS.arcane[0], "Cooldown mult (0.8 = 20% faster)", 0.3, 1, 0.05, () => BLESS_ARCANE_CD, v => { BLESS_ARCANE_CD = v; });
+    add("BLESS.undyingHp", "rituals", "ritual_undying", BLESSINGS.undying[0], "Active below HP ratio (0-1)", 0.1, 0.95, 0.05, () => BLESS_UNDYING_HP, v => { BLESS_UNDYING_HP = v; });
+    add("BLESS.undyingDmg", "rituals", "ritual_undying", BLESSINGS.undying[0], "Low-HP damage dealt mult", 1, 3, 0.05, () => BLESS_UNDYING_DMG, v => { BLESS_UNDYING_DMG = v; });
+    add("BLESS.undyingDr", "rituals", "ritual_undying", BLESSINGS.undying[0], "Low-HP damage taken mult", 0.2, 1, 0.05, () => BLESS_UNDYING_DR, v => { BLESS_UNDYING_DR = v; });
+  }
+
+  // ---- 7. Daily Contracts & Twists ----
   if (typeof CONTRACT_PAY !== "undefined") {
     [["1", "Easy (T1)"], ["2", "Hard (T2)"], ["3", "Rival (T3)"]].forEach(([tier, name]) => {
       if (!CONTRACT_PAY[tier]) return;
-      add(`CONTRACT_PAY.${tier}.gold`, "economy", "econ_contracts", "Daily Contracts", `${name} gold reward`, 0, 1000, 5, () => CONTRACT_PAY[tier].gold, v => { CONTRACT_PAY[tier].gold = Math.round(v); });
-      add(`CONTRACT_PAY.${tier}.pts`, "economy", "econ_contracts", "Daily Contracts", `${name} points reward`, 0, 10, 1, () => CONTRACT_PAY[tier].pts, v => { CONTRACT_PAY[tier].pts = Math.round(v); });
+      add(`CONTRACT_PAY.${tier}.gold`, "contracts", "contract_pay", "Contract Rewards", `${name} gold reward`, 0, 1000, 5, () => CONTRACT_PAY[tier].gold, v => { CONTRACT_PAY[tier].gold = Math.round(v); });
+      add(`CONTRACT_PAY.${tier}.pts`, "contracts", "contract_pay", "Contract Rewards", `${name} points reward`, 0, 10, 1, () => CONTRACT_PAY[tier].pts, v => { CONTRACT_PAY[tier].pts = Math.round(v); });
     });
+  }
+  if (typeof CONTRACT_VAL !== "undefined") {
+    add("CONTRACT_VAL.butcher", "contracts", "contract_t1", "Easy Contracts (T1)", "Butcher — enemy soldiers to slay", 1, 50, 1, () => CONTRACT_VAL.butcher, v => { CONTRACT_VAL.butcher = Math.round(v); });
+    add("CONTRACT_VAL.stand", "contracts", "contract_t1", "Easy Contracts (T1)", "Stand Firm — survive time (s)", 30, 300, 5, () => CONTRACT_VAL.stand, v => { CONTRACT_VAL.stand = Math.round(v); });
+    add("CONTRACT_VAL.siegework", "contracts", "contract_t1", "Easy Contracts (T1)", "Sapper — enemy castle damage", 50, 3000, 25, () => CONTRACT_VAL.siegework, v => { CONTRACT_VAL.siegework = Math.round(v); });
+    add("CONTRACT_VAL.hill", "contracts", "contract_t2", "Hard Contracts (T2)", "King of the Hill — battleground time (s)", 5, 120, 1, () => CONTRACT_VAL.hill, v => { CONTRACT_VAL.hill = Math.round(v); });
+    add("CONTRACT_VAL.headhunter", "contracts", "contract_t2", "Hard Contracts (T2)", "Headhunter — enemy heroes to slay", 1, 10, 1, () => CONTRACT_VAL.headhunter, v => { CONTRACT_VAL.headhunter = Math.round(v); });
+    add("CONTRACT_VAL.raze", "contracts", "contract_t2", "Hard Contracts (T2)", "Raze — enemy castles to take", 1, 5, 1, () => CONTRACT_VAL.raze, v => { CONTRACT_VAL.raze = Math.round(v); });
+    add("CONTRACT_VAL.podium", "contracts", "contract_t2", "Hard Contracts (T2)", "Podium — finish in top N", 1, 8, 1, () => CONTRACT_VAL.podium, v => { CONTRACT_VAL.podium = Math.round(v); });
+    add("CONTRACT_VAL.fortress", "contracts", "contract_t2", "Hard Contracts (T2)", "Unbroken — castle HP ratio at end", 0.05, 0.95, 0.05, ...prop(CONTRACT_VAL, "fortress"));
+    add("CONTRACT_VAL.hunt", "contracts", "contract_t3", "Rival Contracts (T3)", "Hunt — rival hero kills", 1, 5, 1, () => CONTRACT_VAL.hunt, v => { CONTRACT_VAL.hunt = Math.round(v); });
+    add("CONTRACT_VAL.sack", "contracts", "contract_t3", "Rival Contracts (T3)", "Sack — damage to rival castle", 50, 3000, 25, () => CONTRACT_VAL.sack, v => { CONTRACT_VAL.sack = Math.round(v); });
+    add("CONTRACT_VAL.topple", "contracts", "contract_t3", "Rival Contracts (T3)", "Topple the Leader — castle damage", 50, 3000, 25, () => CONTRACT_VAL.topple, v => { CONTRACT_VAL.topple = Math.round(v); });
+  }
+  if (typeof TWISTS !== "undefined") {
+    add("TWIST.MARKET", "contracts", "contract_twists", "Daily Twists", "Market Day — shop price mult (0.75 = 25% off)", 0.25, 1, 0.05, () => TWIST_MARKET, v => { TWIST_MARKET = v; });
+    add("TWIST.BLOODMOON", "contracts", "contract_twists", "Daily Twists", "Blood Moon — hero kill gold mult", 1, 5, 0.25, () => TWIST_BLOODMOON, v => { TWIST_BLOODMOON = v; });
+    add("TWIST.SIEGE", "contracts", "contract_twists", "Daily Twists", "Siege Weather — soldier vs castle mult", 1, 3, 0.05, () => TWIST_SIEGE, v => { TWIST_SIEGE = v; });
+    add("TWIST.IRON", "contracts", "contract_twists", "Daily Twists", "Iron Walls — castle HP mult", 1, 3, 0.05, () => TWIST_IRON, v => { TWIST_IRON = v; });
+    add("TWIST.HILL", "contracts", "contract_twists", "Daily Twists", "Golden Hill — battleground gold & XP mult", 1, 5, 0.1, () => TWIST_HILL, v => { TWIST_HILL = v; });
+    add("TWIST.GOLDRUSH", "contracts", "contract_twists", "Daily Twists", "Gold Rush — contract gold mult", 1, 5, 0.25, () => TWIST_GOLDRUSH, v => { TWIST_GOLDRUSH = v; });
+    add("TWIST.GLORY", "contracts", "contract_twists", "Daily Twists", "Day of Glory — bonus contract points", 0, 5, 1, () => TWIST_GLORY, v => { TWIST_GLORY = Math.round(v); });
   }
 
   add("BOUNTY.base", "economy", "econ_bounty", "Leaderboard Bounties", "Bounty base gold", 0, 1000, 5, ...prop(BOUNTY, "base"));
@@ -481,6 +519,24 @@ function syncDerivedBalance() {
   TRAPS.bomb.note = `Explodes when an enemy steps on it, dealing ${TRAP_DMG.bomb} damage, ignoring armour, to every enemy within ${BOMB_R} tiles. Best against clumps. Fires once each battle.`;
   TRAPS.snare.note = `Triggers on enemy heroes within ${SNARE_R} tiles, rooting enemy heroes in the area for ${SNARE_SECS} seconds. No damage. Sets itself again each battle.`;
   TRAPS.sand.note = `Only siege engines sink into it: a ram, catapult or powder cart is stuck for ${SAND_SECS} seconds. Soldiers walk over it. Sets itself again each battle.`;
+  // Keep weekly ritual descriptions reflecting live multipliers
+  if (typeof BLESSINGS !== "undefined") {
+    BLESSINGS.siege[1] = `Your army and siege engines deal +${Math.round((BLESS_SIEGE - 1) * 100)}% damage to castles, walls and towers, and take ${Math.round((1 - BLESS_SIEGE_DR) * 100)}% less damage from castles and towers for the battle.`;
+    BLESSINGS.fury[1] = `Your whole army moves ${Math.round(BLESS_FURY_MS * 100)}% faster and attacks ${Math.round(BLESS_FURY_AS * 100)}% faster for the entire battle.`;
+    BLESSINGS.bastion[1] = `Your castle has +${Math.round((BLESS_BASTION_HP - 1) * 100)}% max health, and your towers and Guard deal +${Math.round((BLESS_BASTION_DMG - 1) * 100)}% damage for the battle.`;
+    BLESSINGS.arcane[1] = `Your hero gains +${Math.round((BLESS_ARCANE_HP - 1) * 100)}% max health and its abilities recharge ${Math.round((1 - BLESS_ARCANE_CD) * 100)}% faster for the battle.`;
+    BLESSINGS.undying[1] = `While below ${BLESS_UNDYING_HP === .5 ? "half" : Math.round(BLESS_UNDYING_HP * 100) + "%"} health, your whole army deals +${Math.round((BLESS_UNDYING_DMG - 1) * 100)}% damage and takes ${Math.round((1 - BLESS_UNDYING_DR) * 100)}% less damage for the entire battle.`;
+  }
+  // Keep daily twist descriptions reflecting live values
+  if (typeof TWISTS !== "undefined") {
+    TWISTS.market.note = `Items in the shop cost ${Math.round((1 - TWIST_MARKET) * 100)}% less.`;
+    TWISTS.bloodmoon.note = `Slaying a hero pays ${TWIST_BLOODMOON === 2 ? "double" : TWIST_BLOODMOON + "x"} gold.`;
+    TWISTS.siege.note = `Soldiers deal ${Math.round((TWIST_SIEGE - 1) * 100)}% more damage to castles.`;
+    TWISTS.iron.note = `Every castle has ${Math.round((TWIST_IRON - 1) * 100)}% more health.`;
+    TWISTS.hill.note = `Holding the battleground pays ${TWIST_HILL} times the gold and experience.`;
+    TWISTS.goldrush.note = `Contracts pay ${TWIST_GOLDRUSH === 2 ? "double" : TWIST_GOLDRUSH + "x"} gold.`;
+    TWISTS.glory.note = `Completed contracts pay +${TWIST_GLORY} bonus point${TWIST_GLORY === 1 ? "" : "s"}.`;
+  }
 }
 
 function validateBalanceOverrides(raw) {

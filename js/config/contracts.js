@@ -8,7 +8,7 @@
 // orders. After the battle the server checks it against what happened and pays bonus points and gold on top of the day's result.
 // Contract points are not multiplied by the late-week day weight. Everything here is pure: the server and every phone get the same answer.
 
-const TWIST_SIEGE = 1.3, TWIST_IRON = 1.3, TWIST_BLOODMOON = 2, TWIST_HILL = 2.5, TWIST_MARKET = .75;
+let TWIST_SIEGE = 1.3, TWIST_IRON = 1.3, TWIST_BLOODMOON = 2, TWIST_HILL = 2.5, TWIST_MARKET = .75, TWIST_GOLDRUSH = 2, TWIST_GLORY = 1;
 const TWISTS = {
   market:    { name: "Market Day",     icon: "🛒", note: "Items in the shop cost 25% less." },
   bloodmoon: { name: "Blood Moon",     icon: "🌕", note: "Slaying a hero pays double gold." },
@@ -30,20 +30,22 @@ const twistInfo = id => (id && TWISTS[id]) || CALM_DAY;
 // ----- contracts -----
 // tier 1 easy, 2 hard, 3 rival. check(s, me, tgt) reads the outcome built by contractOutcome below.
 const CONTRACT_PAY = { 1: { pts: 0, gold: 80 }, 2: { pts: 1, gold: 120 }, 3: { pts: 2, gold: 160 } };
+const CONTRACT_VAL = { butcher: 8, hill: 20, stand: 150, siegework: 400, headhunter: 2, raze: 1, podium: 3, fortress: .5, hunt: 1, sack: 700, topple: 700 };
+const fmtContractTime = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 const CONTRACTS = {
-  butcher:    { tier: 1, name: "Butcher",        icon: "🪓", text: () => "Cut down 8 enemy soldiers.",                       check: o => o.ukills >= 8 },
-  hill:       { tier: 2, name: "King of the Hill", icon: "⛰", text: () => "Keep your hero on the battleground for 20 seconds in all. Marching on the battleground in Orders helps.", check: o => o.onHill >= 20 },
-  stand:      { tier: 1, name: "Stand Firm",     icon: "🛡", text: () => "Keep your castle standing until 2:30.",              check: o => o.fellAt == null || o.fellAt >= 150 },
-  siegework:  { tier: 1, name: "Sapper",         icon: "🔨", text: () => "Deal 400 damage to enemy castles.",                  check: o => o.toCastle >= 400 },
-  headhunter: { tier: 2, name: "Headhunter",     icon: "🎯", text: () => "Slay 2 enemy heroes.",                               check: o => o.kills >= 2 },
-  raze:       { tier: 2, name: "Raze",           icon: "🔥", text: () => "Take an enemy castle.",                              check: o => o.castles >= 1 },
+  butcher:    { tier: 1, name: "Butcher",        icon: "🪓", text: () => `Cut down ${CONTRACT_VAL.butcher} enemy soldier${CONTRACT_VAL.butcher === 1 ? "" : "s"}.`, check: o => o.ukills >= CONTRACT_VAL.butcher },
+  hill:       { tier: 2, name: "King of the Hill", icon: "⛰", text: () => `Keep your hero on the battleground for ${CONTRACT_VAL.hill} seconds in all. Marching on the battleground in Orders helps.`, check: o => o.onHill >= CONTRACT_VAL.hill },
+  stand:      { tier: 1, name: "Stand Firm",     icon: "🛡", text: () => `Keep your castle standing until ${fmtContractTime(CONTRACT_VAL.stand)}.`, check: o => o.fellAt == null || o.fellAt >= CONTRACT_VAL.stand },
+  siegework:  { tier: 1, name: "Sapper",         icon: "🔨", text: () => `Deal ${CONTRACT_VAL.siegework} damage to enemy castles.`, check: o => o.toCastle >= CONTRACT_VAL.siegework },
+  headhunter: { tier: 2, name: "Headhunter",     icon: "🎯", text: () => `Slay ${CONTRACT_VAL.headhunter} enemy hero${CONTRACT_VAL.headhunter === 1 ? "" : "es"}.`, check: o => o.kills >= CONTRACT_VAL.headhunter },
+  raze:       { tier: 2, name: "Raze",           icon: "🔥", text: () => CONTRACT_VAL.raze === 1 ? "Take an enemy castle." : `Take ${CONTRACT_VAL.raze} enemy castles.`, check: o => o.castles >= CONTRACT_VAL.raze },
   deathless:  { tier: 2, name: "Deathless",      icon: "💀", text: () => "Your hero never falls.",                             check: o => o.heroDeaths === 0 },
-  podium:     { tier: 2, name: "Podium",         icon: "🥉", text: () => "Finish in the top three.",                           check: o => o.place <= 3 },
-  fortress:   { tier: 2, name: "Unbroken",       icon: "🏰", text: () => "End the battle with your castle above half health.",  check: o => o.fellAt == null && o.castleEnd > .5 },
-  hunt:       { tier: 3, name: "Hunt",           icon: "🏹", text: n => `Slay ${n}'s hero.`,                                   check: (o, t) => (o.heroSlain[t] || 0) >= 1 },
-  sack:       { tier: 3, name: "Sack",           icon: "⚔", text: n => `Deal 700 damage to ${n}'s castle, or take it.`,        check: (o, t) => (o.castleHit[t] || 0) >= 700 || o.took.includes(t) },
+  podium:     { tier: 2, name: "Podium",         icon: "🥉", text: () => CONTRACT_VAL.podium === 3 ? "Finish in the top three." : CONTRACT_VAL.podium === 1 ? "Finish in 1st place." : `Finish in the top ${CONTRACT_VAL.podium}.`, check: o => o.place <= CONTRACT_VAL.podium },
+  fortress:   { tier: 2, name: "Unbroken",       icon: "🏰", text: () => CONTRACT_VAL.fortress === .5 ? "End the battle with your castle above half health." : `End the battle with your castle above ${Math.round(CONTRACT_VAL.fortress * 100)}% health.`, check: o => o.fellAt == null && o.castleEnd > CONTRACT_VAL.fortress },
+  hunt:       { tier: 3, name: "Hunt",           icon: "🏹", text: n => CONTRACT_VAL.hunt === 1 ? `Slay ${n}'s hero.` : `Slay ${n}'s hero ${CONTRACT_VAL.hunt} times.`, check: (o, t) => (o.heroSlain[t] || 0) >= CONTRACT_VAL.hunt },
+  sack:       { tier: 3, name: "Sack",           icon: "⚔", text: n => `Deal ${CONTRACT_VAL.sack} damage to ${n}'s castle, or take it.`, check: (o, t) => (o.castleHit[t] || 0) >= CONTRACT_VAL.sack || o.took.includes(t) },
   revenge:    { tier: 3, name: "Revenge",        icon: "🩸", text: n => `${n} hurt you last battle. Slay their hero or take their castle.`, check: (o, t) => (o.heroSlain[t] || 0) >= 1 || o.took.includes(t) },
-  topple:     { tier: 3, name: "Topple the Leader", icon: "👑", text: n => `${n} leads the board. Slay their hero or deal 700 damage to their castle.`, check: (o, t) => (o.heroSlain[t] || 0) >= 1 || (o.castleHit[t] || 0) >= 700 },
+  topple:     { tier: 3, name: "Topple the Leader", icon: "👑", text: n => `${n} leads the board. Slay their hero or deal ${CONTRACT_VAL.topple} damage to their castle.`, check: (o, t) => (o.heroSlain[t] || 0) >= 1 || (o.castleHit[t] || 0) >= CONTRACT_VAL.topple },
 };
 const contractKey = (id, tgt) => tgt ? id + "@" + tgt : id;
 const contractParse = key => { const [id, tgt] = String(key || "").split("@"); return CONTRACTS[id] ? { id, tgt: tgt || null, c: CONTRACTS[id] } : null; };
@@ -78,7 +80,7 @@ function settleContracts(res, picks, offers, twist) {
     const k = contractParse(key); if (!k || !res.results.some(r => r.pid === pid)) return;
     if (offers && !(offers[pid] || []).includes(key)) return;
     const ok = !!k.c.check(contractOutcome(res, pid), k.tgt), pay = CONTRACT_PAY[k.c.tier];
-    out[pid] = { key, ok, pts: ok ? pay.pts + (twist === "glory" ? 1 : 0) : 0, gold: ok ? pay.gold * (twist === "goldrush" ? 2 : 1) : 0 };
+    out[pid] = { key, ok, pts: ok ? pay.pts + (twist === "glory" ? TWIST_GLORY : 0) : 0, gold: ok ? Math.round(pay.gold * (twist === "goldrush" ? TWIST_GOLDRUSH : 1)) : 0 };
   });
   return out;
 }

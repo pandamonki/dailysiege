@@ -749,7 +749,7 @@ function runBattle(plans, seed, opts = {}) {
     if (src) {
       if ((src.kind === "champ" || src.kind === "boss") && src.rapier && plain) amt += ITEM_ATK.rapier;
       if (P[src.pid].frenzy && src.kind !== "castle") m *= 1.2; // Desperation Frenzy
-      if (P[src.pid].blessing === "undying" && src.kind !== "castle" && src.hp < src.maxhp * .5) m *= BLESS_UNDYING_DMG;
+      if (P[src.pid].blessing === "undying" && src.kind !== "castle" && src.hp < src.maxhp * BLESS_UNDYING_HP) m *= BLESS_UNDYING_DMG;
       if (P[src.pid].blessing === "bastion" && (src.kind === "castle" || (UNITS[src.key] && UNITS[src.key].tower) || src.order === "guard" || src.job === "guard")) m *= BLESS_BASTION_DMG;
       if (P[src.pid].blessing === "siege" && (tgt.kind === "castle" || (UNITS[tgt.key] && UNITS[tgt.key].tower))) m *= BLESS_SIEGE;
       m *= 1 + fxv(src, "atkbuf") + fxv(src, "aura_atk");
@@ -773,7 +773,7 @@ function runBattle(plans, seed, opts = {}) {
     if (wall) { const blocked = amt * m * wall; m *= 1 - wall; if (tgt.reflect && live(src) && !o.reflected) deal(tgt, src, blocked * .2, { aoe: 1, reflected: 1, ab: "Shield Wall" }); }
     m *= 1 + fxv(tgt, "vuln"); m *= (1 - fxv(tgt, "guard")) * (1 - fxv(tgt, "aura_dr"));
     if (P[tgt.pid] && P[tgt.pid].blessing === "siege" && src && (src.kind === "castle" || (UNITS[src.key] && UNITS[src.key].tower))) m *= BLESS_SIEGE_DR;
-    if (P[tgt.pid] && P[tgt.pid].blessing === "undying" && tgt.kind !== "castle" && tgt.hp < tgt.maxhp * .5) m *= BLESS_UNDYING_DR;
+    if (P[tgt.pid] && P[tgt.pid].blessing === "undying" && tgt.kind !== "castle" && tgt.hp < tgt.maxhp * BLESS_UNDYING_HP) m *= BLESS_UNDYING_DR;
     let shellImmune = false;
     if (!abil && src && tgt.shellFull && atype === "magic" && fxv(tgt, "shell")) { m = 0; shellImmune = true; } // Shell v6: magic attacks do nothing either
     if (abil && src) { const sh = fxv(tgt, "shell"); if (sh) { m *= 1 - sh; if (sh >= 1) shellImmune = true; } const sw = fxv(tgt, "spellward"); if (sw) m *= 1 - sw; }

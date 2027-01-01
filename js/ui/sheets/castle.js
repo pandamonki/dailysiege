@@ -126,7 +126,7 @@ function castleSheet() {
     const pg = Math.max(0, Math.min(pages - 1, sheet.ipg != null ? sheet.ipg : Math.floor(keys.indexOf(ik) / ISH_PAGE)));
     const own = ownsHeroItem(S, ik), lk = false, fullI = S.items.length >= ITEM_SLOTS;
     const tierLabels = [[1, "Tier 1"], [2, "Tier 2"], [3, "Tier 3"], [4, "Tier 4"]];
-    return `<header><h2>Shop</h2><span class="gchip"><i class="coin"></i>${S.gold}</span><button class="x" data-act="close" aria-label="Close">✕</button></header><div class="body nshop">${myTwist() === "market" ? `<p class="twistnote">${TWISTS.market.icon} <b>Market Day</b>: every item is 25% off today.</p>` : ""}
+    return `<header><h2>Shop</h2><span class="gchip"><i class="coin"></i>${S.gold}</span><button class="x" data-act="close" aria-label="Close">✕</button></header><div class="body nshop">${myTwist() === "market" ? `<p class="twistnote">${TWISTS.market.icon} <b>Market Day</b>: every item is ${Math.round((1 - TWIST_MARKET) * 100)}% off today.</p>` : ""}
       <div class="toprow"><div class="islots tiny">${Array.from({ length: ITEM_SLOTS }, (_, i) => S.items[i] || null).map(k => k ? `<button class="islot${k === ik ? " sel" : ""}" data-act="ish" data-v="${k}"><img alt="" src="${itemURL(k)}"></button>` : `<div class="islot empty"><span>·</span></div>`).join("")}</div>
 </div>
       <div class="shoptiers" role="tablist" aria-label="Item tiers">${tierLabels.map(([t, l]) => `<button class="tbtn t${t}${tier === t ? " on" : ""}" role="tab" aria-selected="${tier === t}" data-act="itier" data-v="${t}">${l}</button>`).join("")}</div>
