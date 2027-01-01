@@ -542,7 +542,7 @@ function warEntry(title) {
   if (lobbyOpen(LIVE.config)) return [!me ? "Register for war" : me.pending ? "Finish registering" : "Muster Hall", war + " · Registration open"];
   const ck = liveClock(), roster = rosterFor(ck.week);
   if (roster.some(p => p.uid === LIVE.uid)) {
-    const nm = LIVE.config.name || (title || !isLive() ? "Continue war" : "Current war");
+    const nm = LIVE.config.name ? `Current war - ${LIVE.config.name}` : (title || !isLive() ? "Continue war" : "Current war");
     return [nm, title || !isLive() ? war + " · Day " + ck.dayNo + " of 7" : "Players, invites and war settings"];
   }
   if (roster.some(p => LIVE.players[p.uid]?.bot)) return ["Take a bot seat", war + " · Review available castles"];
