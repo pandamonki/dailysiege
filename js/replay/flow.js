@@ -537,7 +537,7 @@ function playPractice(inputs, saved) {
     applySavedContracts(res, saved);
     return res;
   }
-  const offers = { you: pracOffers() }, contracts = settleContracts(res, S.contract ? { you: S.contract } : {}, offers, opts.twist);
+  const offers = { you: pracOffers() }, contracts = settleContracts(res, S.contract ? { you: S.contract } : {}, offers, opts.twist, DAY);
   applySavedContracts(res, { contracts, offers });
   const bs = settleBets(res, Object.fromEntries(plans.map(p => [p.pid, p.bets || {}])), opts.ranks, plans.map(p => p.pid), DAY, opts.playerBounties);
   res.wagers = bs.wagers;
@@ -566,7 +566,7 @@ function playPractice(inputs, saved) {
 }
 function startBattle(watch) {
   let res, plansUsed, persist, bets, finalDay = false, santaRap = undefined, centerRap = undefined, pb = undefined, pba = undefined;
-  if (isLive()) { const ck = liveClock(), { N: size, mapId, modeId, fixedTeams, climbBonus, plans, final, twist, offers, picks, pactAge, santaRapier, centerRapiers, teamBounties } = liveBattlePlans(ck.planDay, { test: true }); pb = typeof activeBounties === "function" ? activeBounties() : {}; pba = typeof addedBounties === "function" ? addedBounties() : {}; res = runBattle(plans, daySeed(ck.planDay) + 1, { N: size, ...(mapId && mapId !== "classic" ? { mapId } : {}), ...(modeId && modeId !== "classic" ? { modeId } : {}), ...(fixedTeams ? { fixedTeams: true } : {}), ...(climbBonus ? { climbBonus: true } : {}), finalDay: final, santa: santaFor(ck.planDay), santaRapier, centerRapiers, ...(Object.keys(pb).length ? { playerBounties: pb } : {}), ...(teamBounties ? { teamBounties } : {}), dayNo: ck.dayNo, twist, pactAge }); res.contracts = settleContracts(res, picks, offers, twist); res.offers = offers; res.rehearsal = true; plansUsed = plans; persist = carriedPairs(ck.planDay); finalDay = final; bets = liveYesterdayBets(ck.planDay); santaRap = santaRapier; centerRap = centerRapiers; DAY_FOR_INTRO = ck.dayNo; }
+  if (isLive()) { const ck = liveClock(), { N: size, mapId, modeId, fixedTeams, climbBonus, plans, final, twist, offers, picks, pactAge, santaRapier, centerRapiers, teamBounties } = liveBattlePlans(ck.planDay, { test: true }); pb = typeof activeBounties === "function" ? activeBounties() : {}; pba = typeof addedBounties === "function" ? addedBounties() : {}; res = runBattle(plans, daySeed(ck.planDay) + 1, { N: size, ...(mapId && mapId !== "classic" ? { mapId } : {}), ...(modeId && modeId !== "classic" ? { modeId } : {}), ...(fixedTeams ? { fixedTeams: true } : {}), ...(climbBonus ? { climbBonus: true } : {}), finalDay: final, santa: santaFor(ck.planDay), santaRapier, centerRapiers, ...(Object.keys(pb).length ? { playerBounties: pb } : {}), ...(teamBounties ? { teamBounties } : {}), dayNo: ck.dayNo, twist, pactAge }); res.contracts = settleContracts(res, picks, offers, twist, ck.dayNo); res.offers = offers; res.rehearsal = true; plansUsed = plans; persist = carriedPairs(ck.planDay); finalDay = final; bets = liveYesterdayBets(ck.planDay); santaRap = santaRapier; centerRap = centerRapiers; DAY_FOR_INTRO = ck.dayNo; }
   else {
     const saved = watch ? LASTP : null;
     if (watch && !saved) { toast("No practice battle to watch."); return; }

@@ -497,7 +497,7 @@ Deployment tiles split into two zones (`zoneOfTile` in `js/config/orders.js`).
 - **Castles Razed (`CASTLE_SCORE_PTS`):** **+1 point** per enemy castle destroyed, capped at **2 points** per battle.
 - **Kingslayer Bounty (`KINGSLAYER_PTS`):** On **every day** (once a 1st-place leader exists), destroying the current 1st-place leaderboard leader's castle awards **+2 bonus points** (separate from the 2-castle cap).
 - **Betrayal:** **+1 base point** plus **+1 point per consecutive prior day** the alliance held per betrayed ally **knocked out** (castle falls for Betray Base; hero slain or castle falls for Betray Hero), capped at **4 points total per battle** (`TREACHERY_PTS`, `BETRAY_DAY_BONUS`, `TREACHERY_CAP`, computed server-side via `wPactAge`), plus 25% of each victim's battle spoils.
-- **Contracts (`CONTRACT_PAY` in `js/config/contracts.js`):** **0 pts** Easy (+80g), **+1 pt** Hard (+120g), **+2 pts** Rival (+160g), with **+1 bonus point** on a Day of Glory (1 / 2 / 3 pts). Easy and Hard offers are shared across all lords each day; Rival contracts target a non-ally. Choose one under **Orders → Contracts** or follow the Daily Noticeboard shortcut.
+- **Contracts (`CONTRACT_PAY` in `js/config/contracts.js`):** **+1 pt** Easy (+60g), **+1 pt** Hard (+120g), **+2 pts** Rival (+160g), with **+1 bonus point** on a Day of Glory (2 / 2 / 3 pts). Easy and Hard offers are shared across all lords each day; Rival contracts target a non-ally. Choose one under **Orders → Contracts** or follow the Daily Noticeboard shortcut.
 - **Winning allies & tie-breakers:** Winning allies (Days 1–6) share the top places ranked by combat contribution (castles razed, total enemy damage dealt, then remaining castle health). Leaderboard and Hall of Fame ties break deterministically by day wins, castles razed, hero kills, total damage dealt, then a seeded draw.
 - Hero kills and unit kills do not award leaderboard points; instead they pay bonus gold (`15 + 2 × hero level` per hero slain, 5% of unit cost per bought soldier/tower/mercenary slain, `35 + 2 × victim level` per castle razed, plus top-3 leaderboard bounties: full bounty for razing their keep and 1/3rd for slaying their hero) to strengthen your army for later battles.
 - **Increasing Team Bounty (`TEAM_BOUNTY` in `js/config/balance.js`):** In fixed-team modes (`Two Sides`, `Teams of 2`, `Teams of 3`, `Rich vs Poor`), each consecutive day a team wins raises a shared streak bounty on all members of that team: **+60 / +100 / +140 / +180 / +220g** for razing their castles and **+25 / +40 / +55 / +70 / +85g** for slaying their heroes (plus bonus XP), resetting whenever another team wins or ties the day.
@@ -512,10 +512,12 @@ Deployment tiles split into two zones (`zoneOfTile` in `js/config/orders.js`).
 - **Patch notes** lists releases and announcements by publication date, newest first. A pin highlights an announcement
   without changing its position. On the same day, releases appear in descending version order above that day's announcements.
 - **Settings** includes account access, music volume, effects and **Mute all** (shared with the title and map sound
-  buttons). Device alerts cover unsealed orders an hour before lock, results, diplomacy and announcements. On iPhone,
-  open the game from the Home Screen. Installation and permission guidance depend on the device. Signing out attempts
-  to disconnect alerts. If removal fails, the game warns that alerts could continue and asks before signing out anyway.
-  Use **Retry removal** if removal is pending.
+  buttons). Device alerts cover lobby ready checks, unsealed orders an hour before lock, battle results, diplomacy and
+  announcements, with per-war mute and per-category toggles (`users/{uid}.notifyPrefs`). When multiple wars trigger
+  battle results or unsealed-order reminders in the same sweep, they are grouped into a single summary notification. On
+  iPhone, open the game from the Home Screen. Installation and permission guidance depend on the device. Signing out
+  attempts to disconnect alerts. If removal fails, the game warns that alerts could continue and asks before signing
+  out anyway. Use **Retry removal** if removal is pending.
 - **Help & feedback** includes How to play, Tutorial wizard, **Practice against bots**, feedback boards (Ideas, Feedback
   and Fixes) and **Diagnostics and repair**. Practice has its own saved progress, new-player preview, testing tools and
   restart from Day 1. Copied diagnostics contain private orders, army details, battle inputs, the war clock
@@ -546,8 +548,10 @@ Deployment tiles split into two zones (`zoneOfTile` in `js/config/orders.js`).
   devices. Publish now or schedule in the displayed time zone. Popup and push delivery can expire. The server checks
   schedules every five minutes.
 - Cancelling a schedule or saving it as a draft unschedules the notice and cancels its queued push. Live notices
-  can be hidden and restored as drafts. Eligible live notices with no sent or queued push can use **Review push**
-  once. Pushes cannot be recalled. Delivery status reports acceptance, partial success or failure.
+  can be edited in place (keeping their original publication time and prior push status, with an option to show
+  the popup again to previous readers), or hidden and restored as drafts. Eligible live notices with no sent or
+  queued push can use **Review push** once (or opt into a one-time push while editing). Pushes cannot be recalled.
+  Delivery status reports acceptance, partial success or failure.
 
 ### Tavern and battle screens
 

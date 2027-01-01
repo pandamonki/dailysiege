@@ -6,34 +6,74 @@
 
 const label = p => { const n = String((p && p.nick) || "").trim(), r = String((p && p.real) || "").trim(); return n || r || "A lord"; };
 const list = a => (a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
+const warNamesSummary = names => {
+  const clean = names.map(n => String(n || "").trim()).filter(Boolean);
+  if (!clean.length) return "";
+  if (clean.length <= 2) return list(clean);
+  const rest = clean.length - 2;
+  return `${clean[0]}, ${clean[1]} and ${rest} other war${rest === 1 ? "" : "s"}`;
+};
+
+// Does this user want a push notification for `gameId` and `category`?
+// Everything defaults to on so existing players keep all alerts without migration.
+// Categories: "lobby" | "reminder" | "battle" | "diplomacy" | "announcement".
+function wantsNotification(prefs, gameId, category) {
+  if (!prefs || typeof prefs !== "object") return true;
+  if (category === "announcement") return prefs.announcements !== false;
+  const w = prefs.wars && gameId ? prefs.wars[gameId] : null;
+  if (!w || typeof w !== "object") return true;
+  if (w.muted === true) return false;
+  if (category && w[category] === false) return false;
+  return true;
+}
 
 // What each lord is told once a day's battle has been fought. Spoiler-free: never announces the winner or placement.
 // Returns { seatId: { title, body, tag, link } }.
-function battleMessages(doc, pubs) {
+function battleMessages(doc, pubs, warName = "") {
   const out = {}, plans = (doc.inputs && doc.inputs.plans) || [], day = plans.length ? doc.day : null;
   const dayKey = doc.dayKey;
+  const name = String(warName || "").trim();
+  const title = name ? `Daily Siege: ${name} — day ${day} battle ready` : `Daily Siege: day ${day} battle ready`;
   for (const r of doc.results || []) {
     const invites = plans.filter(p => p.pid !== r.pid && p.offers && p.offers[r.pid] && (!dayKey || p.offers[r.pid].day === dayKey)).map(p => label(pubs[p.pid]));
     const body = "Tap to watch the battle." + (invites.length ? ` ${list(invites)} invited you to an alliance.` : "");
-    out[r.pid] = { title: `Daily Siege: day ${day} battle ready`, body, tag: "battle", link: "/" };
+    out[r.pid] = { title, body, tag: "battle", link: "/" };
   }
   return out;
 }
 
+async function sendToUser(db, uid, tokens, msg, send) {
+  let sent = 0;
+  const unique = [...new Set((tokens || []).filter(t => typeof t === "string" && t))];
+  await Promise.all(unique.map(async token => {
+    try { await send(token, msg); sent++; }
+    catch (e) {
+      const code = String((e && e.code) || "");
+      if (/registration-token-not-registered|invalid-registration-token|invalid-argument/.test(code)) {
+        const { FieldValue } = require("firebase-admin/firestore");
+        await db.collection("users").doc(uid).update({ fcmTokens: FieldValue.arrayRemove(token) }).catch(() => {});
+      }
+    }
+  }));
+  return sent;
+}
+
 // The accounts that play each seat, and their notification tokens: { seatId: [{ uid, token }] }
-async function tokensFor(db, gameRef, seats) {
+async function tokensFor(db, gameRef, seats, category = null) {
   const want = new Set(seats), members = await gameRef.collection("members").get(), out = {};
   await Promise.all(members.docs.map(async m => {
     const seat = m.get("seat") || m.id; if (!want.has(seat)) return;
     const u = await db.collection("users").doc(m.id).get();
-    for (const token of (u.exists && u.get("fcmTokens")) || []) (out[seat] = out[seat] || []).push({ uid: m.id, token });
+    if (!u.exists) return;
+    if (category && !wantsNotification(u.get("notifyPrefs"), gameRef.id, category)) return;
+    for (const token of u.get("fcmTokens") || []) (out[seat] = out[seat] || []).push({ uid: m.id, token });
   }));
   return out;
 }
 
 // Send one message per seat. `send(token, message)` resolves, or rejects with { code } for a dead token, which is then forgotten.
-async function deliver(db, gameRef, messages, send) {
-  const tokens = await tokensFor(db, gameRef, Object.keys(messages)); let sent = 0;
+async function deliver(db, gameRef, messages, send, { category = null } = {}) {
+  const tokens = await tokensFor(db, gameRef, Object.keys(messages), category); let sent = 0;
   await Promise.all(Object.entries(messages).flatMap(([seat, msg]) => (tokens[seat] || []).map(async ({ uid, token }) => {
     try { await send(token, Object.assign({}, msg, { link: "/?war=" + gameRef.id, war: gameRef.id })); sent++; } // the link opens this war, for lords in several
     catch (e) { const code = String((e && e.code) || ""); if (/registration-token-not-registered|invalid-registration-token|invalid-argument/.test(code)) { const { FieldValue } = require("firebase-admin/firestore"); await db.collection("users").doc(uid).update({ fcmTokens: FieldValue.arrayRemove(token) }).catch(() => {}); } }
@@ -41,27 +81,128 @@ async function deliver(db, gameRef, messages, send) {
   return sent;
 }
 
-async function notifyBattle(db, gameRef, dayKey, doc, send) {
+async function notifyBattle(db, gameRef, dayKey, doc, send, { warName = "" } = {}) {
   const pubs = Object.fromEntries((await gameRef.collection("players").get()).docs.map(d => [d.id, d.data()]));
-  return deliver(db, gameRef, battleMessages(Object.assign({ dayKey }, doc), pubs), send);
+  return deliver(db, gameRef, battleMessages(Object.assign({ dayKey }, doc), pubs, warName), send, { category: "battle" });
+}
+
+// Deliver battle-ready alerts for several games resolved in the same sweep.
+// A player whose battle finished in one war gets that war's alert; a player with 2+ wars gets one grouped alert.
+async function deliverBattleBatch(db, items, send) {
+  if (!send || !Array.isArray(items) || !items.length) return 0;
+  const perUser = new Map(); // uid -> [{ gameId, warName, msg, hasInvite }]
+  await Promise.all(items.map(async item => {
+    const { gameRef, dayKey, doc } = item;
+    const gameId = item.gameId || gameRef.id;
+    const warName = String(item.warName || "").trim();
+    const [playersSnap, membersSnap] = await Promise.all([
+      gameRef.collection("players").get(),
+      gameRef.collection("members").get(),
+    ]);
+    const pubs = Object.fromEntries(playersSnap.docs.map(d => [d.id, d.data()]));
+    const msgs = battleMessages(Object.assign({ dayKey }, doc), pubs, warName);
+    const plans = (doc.inputs && doc.inputs.plans) || [];
+    for (const m of membersSnap.docs) {
+      const seat = m.get("seat") || m.id;
+      const msg = msgs[seat];
+      if (!msg) continue;
+      const hasInvite = plans.some(p => p.pid !== seat && p.offers && p.offers[seat] && (!dayKey || p.offers[seat].day === dayKey));
+      let arr = perUser.get(m.id);
+      if (!arr) { arr = []; perUser.set(m.id, arr); }
+      arr.push({ gameId, warName, msg, hasInvite });
+    }
+  }));
+  let sent = 0;
+  await Promise.all([...perUser.entries()].map(async ([uid, entries]) => {
+    const u = await db.collection("users").doc(uid).get();
+    if (!u.exists) return;
+    const tokens = u.get("fcmTokens") || [];
+    if (!tokens.length) return;
+    const prefs = u.get("notifyPrefs");
+    const wanted = entries.filter(e => wantsNotification(prefs, e.gameId, "battle"));
+    if (!wanted.length) return;
+    if (wanted.length === 1) {
+      const only = wanted[0];
+      const n = await sendToUser(db, uid, tokens, Object.assign({}, only.msg, { link: "/?war=" + only.gameId, war: only.gameId }), send);
+      sent += n;
+      return;
+    }
+    const named = warNamesSummary(wanted.map(e => e.warName));
+    const hasInvite = wanted.some(e => e.hasInvite);
+    const body = (named ? `Battles finished in ${named}. Tap to watch.` : `${wanted.length} battle reports are ready. Tap to watch.`)
+      + (hasInvite ? " You also have an alliance invitation." : "");
+    const n = await sendToUser(db, uid, tokens, {
+      title: `Daily Siege: ${wanted.length} battle reports ready`,
+      body,
+      tag: "battle-multi",
+      link: "/",
+    }, send);
+    sent += n;
+  }));
+  return sent;
 }
 
 /**
  * "Orders lock in an hour", once per game per day, to the lords who have not sealed.
  * Looks at games whose lock is between now and `ahead` from now and that have not been reminded for that day.
+ * When a player has unsealed orders in 2+ wars due in the same sweep, they receive one grouped notification.
  */
-async function remindUnsealed(db, send, { now = Date.now(), ahead = 60 * 60000, wRoster } = {}) {
-  const { Timestamp } = require("firebase-admin/firestore");
-  const soon = await db.collection("games").where("nextLockAt", ">", Timestamp.fromMillis(now)).where("nextLockAt", "<=", Timestamp.fromMillis(now + ahead)).get(), out = {};
+async function remindUnsealed(db, send, { now = Date.now(), ahead = 60 * 60000, wRoster, Timestamp } = {}) {
+  const Ts = Timestamp || require("firebase-admin/firestore").Timestamp;
+  const soon = await db.collection("games").where("nextLockAt", ">", Ts.fromMillis(now)).where("nextLockAt", "<=", Ts.fromMillis(now + ahead)).get(), out = {};
+  const perUser = new Map(); // uid -> [{ gameId, warName, mins }]
   for (const g of soon.docs) {
     const cfg = g.data(); if (!cfg.planDay || cfg.remindedFor === cfg.planDay) continue;
     const pubs = Object.fromEntries((await g.ref.collection("players").get()).docs.map(d => [d.id, d.data()]));
     const fighting = wRoster ? wRoster(pubs, cfg) : Object.keys(pubs).filter(u => !pubs[u].left && !pubs[u].pending);
     const late = fighting.filter(u => !pubs[u].bot && pubs[u].sealedFor !== cfg.planDay), mins = Math.max(1, Math.round((cfg.nextLockAt.toMillis() - now) / 60000));
     await g.ref.update({ remindedFor: cfg.planDay }); // marked first: a reminder must never be sent twice
-    const msg = { title: "Daily Siege: orders lock soon", body: `Your orders are not sealed yet, and the battle is in ${mins >= 55 ? "an hour" : mins + " minutes"}.`, tag: "reminder", link: "/" };
-    out[g.id] = { reminded: late, sent: late.length && fighting.length >= 2 ? await deliver(db, g.ref, Object.fromEntries(late.map(u => [u, msg])), send) : 0 };
+    out[g.id] = { reminded: late, sent: 0 };
+    if (!late.length || fighting.length < 2) continue;
+    const lateSet = new Set(late);
+    const members = await g.ref.collection("members").get();
+    for (const m of members.docs) {
+      const seat = m.get("seat") || m.id;
+      if (!lateSet.has(seat)) continue;
+      let arr = perUser.get(m.id);
+      if (!arr) { arr = []; perUser.set(m.id, arr); }
+      arr.push({ gameId: g.id, warName: String(cfg.name || "").trim(), mins });
+    }
   }
+  await Promise.all([...perUser.entries()].map(async ([uid, entries]) => {
+    const u = await db.collection("users").doc(uid).get();
+    if (!u.exists) return;
+    const tokens = u.get("fcmTokens") || [];
+    if (!tokens.length) return;
+    const prefs = u.get("notifyPrefs");
+    const wanted = entries.filter(e => wantsNotification(prefs, e.gameId, "reminder"));
+    if (!wanted.length) return;
+    if (wanted.length === 1) {
+      const only = wanted[0];
+      const when = only.mins >= 55 ? "an hour" : `${only.mins} minutes`;
+      const msg = {
+        title: only.warName ? `Daily Siege: ${only.warName} — orders lock soon` : "Daily Siege: orders lock soon",
+        body: `Your orders are not sealed yet, and the battle is in ${when}.`,
+        tag: "reminder",
+        war: only.gameId,
+        link: "/?war=" + only.gameId,
+      };
+      const n = await sendToUser(db, uid, tokens, msg, send);
+      if (out[only.gameId]) out[only.gameId].sent += n;
+      return;
+    }
+    const minMins = Math.min(...wanted.map(e => e.mins));
+    const when = minMins >= 55 ? "an hour" : `${minMins} minutes`;
+    const named = warNamesSummary(wanted.map(e => e.warName));
+    const msg = {
+      title: `Daily Siege: orders lock soon (${wanted.length} wars)`,
+      body: named ? `Orders aren't sealed yet in ${named} (next lock in ${when}).` : `Orders aren't sealed yet in ${wanted.length} wars (next lock in ${when}).`,
+      tag: "reminder-multi",
+      link: "/",
+    };
+    const n = await sendToUser(db, uid, tokens, msg, send);
+    if (n > 0 && out[wanted[0].gameId]) out[wanted[0].gameId].sent += n;
+  }));
   return out;
 }
 
@@ -82,13 +223,13 @@ async function notifyProposal(db, gameRef, proposal, actorSeat, pubs, send, only
       link: "/",
     };
   }
-  return Object.keys(msgs).length ? deliver(db, gameRef, msgs, send) : 0;
+  return Object.keys(msgs).length ? deliver(db, gameRef, msgs, send, { category: "diplomacy" }) : 0;
 }
 
 // Keep the plot and all names off the lock screen.
 async function notifyBacking(db, gameRef, to, status, send) {
   const body = status === "open" ? "A private invitation is waiting in Allies." : "A private invitation was " + status + ". Open Allies for details.";
-  return deliver(db, gameRef, { [to]: { title: "Daily Siege", body, tag: "diplomacy", link: "/" } }, send);
+  return deliver(db, gameRef, { [to]: { title: "Daily Siege", body, tag: "diplomacy", link: "/" } }, send, { category: "diplomacy" });
 }
 
 async function notifyPactLeft(db, gameRef, leaverSeat, partnerSeats, pubs, send) {
@@ -102,7 +243,7 @@ async function notifyPactLeft(db, gameRef, leaverSeat, partnerSeats, pubs, send)
       link: "/",
     };
   }
-  return Object.keys(msgs).length ? deliver(db, gameRef, msgs, send) : 0;
+  return Object.keys(msgs).length ? deliver(db, gameRef, msgs, send, { category: "diplomacy" }) : 0;
 }
 
 async function notifyPactFormed(db, gameRef, pact, actorSeat, pubs, rosterIds, publicAlliances, send) {
@@ -130,7 +271,7 @@ async function notifyPactFormed(db, gameRef, pact, actorSeat, pubs, rosterIds, p
       };
     }
   }
-  return Object.keys(msgs).length ? deliver(db, gameRef, msgs, send) : 0;
+  return Object.keys(msgs).length ? deliver(db, gameRef, msgs, send, { category: "diplomacy" }) : 0;
 }
 
 async function notifyProposalDeclined(db, gameRef, proposal, actorSeat, pubs, send, reason) {
@@ -143,7 +284,7 @@ async function notifyProposalDeclined(db, gameRef, proposal, actorSeat, pubs, se
     : `${label(pubs[actorSeat])} declined your alliance proposal. You can invite another lord before dusk.`;
   const msgs = {};
   for (const u of targets) msgs[u] = { title, body, tag: "diplomacy", link: "/" };
-  return deliver(db, gameRef, msgs, send);
+  return deliver(db, gameRef, msgs, send, { category: "diplomacy" });
 }
 
 const LOBBY_REMIND_COOLDOWN_MS = 30 * 60000;
@@ -192,8 +333,8 @@ async function remindLobbyUnready(db, gameId, actorUid, send, { now = Date.now()
     tag: "lobby-remind",
     link: "/",
   };
-  const sent = await deliver(db, gameRef, Object.fromEntries(targets.map(u => [u, msg])), send);
+  const sent = await deliver(db, gameRef, Object.fromEntries(targets.map(u => [u, msg])), send, { category: "lobby" });
   return { notified: targets.length, sent, names: targets.map(u => label(pubs[u])), lobbyRemindedAt: now };
 }
 
-module.exports = { battleMessages, notifyBattle, remindUnsealed, remindLobbyUnready, tokensFor, notifyProposal, notifyPactFormed, notifyProposalDeclined, notifyPactLeft, notifyBacking };
+module.exports = { wantsNotification, battleMessages, notifyBattle, deliverBattleBatch, remindUnsealed, remindLobbyUnready, tokensFor, notifyProposal, notifyPactFormed, notifyProposalDeclined, notifyPactLeft, notifyBacking };

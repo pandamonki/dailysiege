@@ -55,7 +55,7 @@ function shareStory(id) {
     const r0 = rank(before), r1 = rank(after), first = keys[0] === id;
     out.table = ids.sort((a, c) => r1[a] - r1[c]).map(p => Object.assign(lord(p), statOf(p), { rank: r1[p], pts: after[p] || 0, move: first ? 0 : r0[p] - r1[p] }));
     out.week = true;
-  } else out.table = sorted.map(r => Object.assign(lord(r.pid), statOf(r.pid), { rank: r.place, pts: r.points, move: 0 }));
+  } else out.table = d.results.slice().sort((a, b) => (b.points || 0) - (a.points || 0) || a.place - b.place).map((r, i) => Object.assign(lord(r.pid), statOf(r.pid), { rank: i + 1, pts: r.points, move: 0 }));
   // fixed-team grouping (Two Sides, Teams of 2/3, Rich vs Poor) matching the in-game scoreboard
   const tGroups = typeof fixedTeamGroupsFor === "function"
     ? fixedTeamGroupsFor(live && d.week ? rosterFor(d.week).map(p => p.uid) : sorted.map(r => r.pid), modeId)

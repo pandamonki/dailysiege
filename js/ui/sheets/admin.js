@@ -153,19 +153,23 @@ const admNotice = id => sheet.data?.announcements?.find(a => a.id === id);
 function adminEdit(id, copy = false) {
   if (!adminAllowed() || sheet.tab !== "notifs" || sheet.loading) return;
   const a = id ? admNotice(id) : {};
-  if (!a || (id && !copy && !["draft", "scheduled"].includes(a.status))) return;
+  if (!a || (id && !copy && !["draft", "scheduled", "published"].includes(a.status))) return;
+  const live = !copy && a.status === "published";
+  const alreadyPushed = !copy && !!(a.delivery || a.pushSentAt);
   const draft = {
     id: copy || !id ? crypto.randomUUID() : id, version: copy ? 0 : a.version || 0,
     title: copy ? (a.title + " (Copy)").slice(0, 120) : a.title || "", sub: a.sub || "", body: a.body || "",
     image: a.image || "", category: a.category || "announcement", ctaTarget: a.ctaTarget || "", ctaLabel: a.ctaLabel || "",
     showPopup: a.showPopup !== false, inPatchNotes: a.inPatchNotes !== false, pinned: !!a.pinned,
-    timing: !copy && (a.timing === "schedule" || a.publishAt) ? "schedule" : "now",
-    publishAt: copy ? "" : toLocalInput(a.publishAt), expiresAt: copy ? "" : toLocalInput(a.expiresAt),
-    sendPush: !copy && !!(a.wantPush || a.pendingPush), pushBody: a.pushBody || "", reannounce: false,
+    timing: !copy && !live && (a.timing === "schedule" || a.publishAt) ? "schedule" : "now",
+    publishAt: copy || live ? "" : toLocalInput(a.publishAt), expiresAt: copy ? "" : toLocalInput(a.expiresAt),
+    sendPush: !copy && !alreadyPushed && !!(a.wantPush || a.pendingPush), pushBody: a.pushBody || "", reannounce: false,
   };
   adminOpen({ tab: "editor", draft, original: JSON.stringify(draft), step: 1, source: copy ? null : a });
 }
 function adminPayload(d, draft = false) {
+  const source = sheet?.source, live = source?.status === "published";
+  if (draft && live) throw new Error("Live notices cannot be saved as drafts.");
   if (!d.title.trim() || (!draft && !d.body.trim())) throw new Error(draft ? "Give the draft a title." : "Enter a title and message.");
   const time = v => {
     if (!v) return null;
@@ -174,30 +178,43 @@ function adminPayload(d, draft = false) {
     return n;
   };
   if (d.image && !/^https:\/\/[^\s"'<>]{4,1000}$/i.test(d.image) && !/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(d.image)) throw new Error("Use an HTTPS image URL or upload a photo.");
-  const scheduled = d.timing === "schedule", publishAt = time(d.publishAt), expiresAt = time(d.expiresAt);
+  const scheduled = !live && d.timing === "schedule", publishAt = live ? null : time(d.publishAt), expiresAt = time(d.expiresAt);
   if (!scheduled && publishAt) throw new Error("Clear the date or choose Schedule.");
   if (!draft && scheduled && (!publishAt || publishAt <= Date.now())) throw new Error("Choose a future date and time.");
-  if (!draft && expiresAt && expiresAt <= (publishAt || Date.now())) throw new Error("Expiry must be after publication.");
+  if (!draft && expiresAt) {
+    if (live) {
+      const prevExpiry = source.expiresAt ? new Date(toLocalInput(source.expiresAt)).getTime() : null;
+      if (expiresAt !== prevExpiry && expiresAt <= Date.now()) throw new Error("Expiry must be in the future.");
+      if (d.sendPush && expiresAt <= Date.now()) throw new Error("Clear or extend expiry before sending a push.");
+    } else if (expiresAt <= (publishAt || Date.now())) {
+      throw new Error("Expiry must be after publication.");
+    }
+  }
   if (!draft && !(d.showPopup || d.inPatchNotes || d.sendPush)) throw new Error("Choose at least one delivery channel.");
   return { ...d, title: d.title.trim(), sub: d.sub.trim(), body: d.body.trim(), pushBody: d.pushBody.trim(), ctaLabel: d.ctaLabel.trim(),
-    pinned: !!(d.inPatchNotes && d.pinned), mode: draft ? "draft" : scheduled ? "schedule" : "publish", publishAt, expiresAt };
+    pinned: !!(d.inPatchNotes && d.pinned), timing: live ? "now" : d.timing, mode: draft ? "draft" : scheduled ? "schedule" : "publish", publishAt, expiresAt };
 }
 function adminStep() {
   if (!adminAllowed() || !sheet.draft || sheet.saving || sheet.uploading) return;
   try {
     if (sheet.step === 1) {
       if (!sheet.draft.body.trim()) throw new Error("Enter a message.");
-      adminPayload(sheet.draft, true);
+      if (sheet.source?.status === "published") {
+        if (!sheet.draft.title.trim()) throw new Error("Enter a title and message.");
+        if (sheet.draft.image && !/^https:\/\/[^\s"'<>]{4,1000}$/i.test(sheet.draft.image) && !/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(sheet.draft.image)) throw new Error("Use an HTTPS image URL or upload a photo.");
+      } else adminPayload(sheet.draft, true);
     } else sheet.review = adminPayload(sheet.draft);
     sheet.step++; sheet.error = ""; adminScroll(0);
   } catch (e) { toast(e.message); }
 }
 function adminSubmit(saveDraft) {
   if (!adminAllowed() || !sheet.draft || sheet.saving || sheet.uploading) return;
+  const live = sheet.source?.status === "published";
+  if (saveDraft && live) return;
   try {
     const d = adminPayload(sheet.draft, saveDraft);
     if (!saveDraft && (sheet.step !== 3 || JSON.stringify(d) !== JSON.stringify(sheet.review))) throw new Error("Review your changes before sending.");
-    adminCommit("save", d, saveDraft ? "Draft saved." : d.mode === "schedule" ? "Announcement scheduled." : "Announcement published.");
+    adminCommit("save", d, saveDraft ? "Draft saved." : live ? "Announcement updated." : d.mode === "schedule" ? "Announcement scheduled." : "Announcement published.");
   } catch (e) { toast(e.message); }
 }
 function canPushNotice(a) {
@@ -337,7 +354,7 @@ function admQueue(data) {
     const edit = admBtn("Edit", "admeditann", a.id, "wood");
     const view = admBtn(a.status === "scheduled" ? "Review" : "View", "admview", a.id, "wood");
     const controls = a.status === "draft" ? edit : a.status === "scheduled" ? view + edit + action("Cancel schedule", "cancel")
-      : a.status === "published" ? view + action("Hide", "hide") + (canPushNotice(a) ? action("Review push", "push") : "") : action("Restore as draft", "restore");
+      : a.status === "published" ? view + edit + action("Hide", "hide") + (canPushNotice(a) ? action("Review push", "push") : "") : action("Restore as draft", "restore");
     const stamp = a.status === "scheduled" ? "Scheduled " + admDateTime(a.publishAt) : a.status === "published" ? "Published " + admDateTime(a.publishedAt || a.updatedAt) : "Updated " + admDateTime(a.updatedAt);
     return `<article class="adm-acard"><b>${esc(a.title)}</b><div class="adm-wsub">${stamp}${a.expiresAt && a.expiresAt <= Date.now() ? " · Expired" : ""}</div><small>${admAudience(a) || "No channels selected"}</small>
       <span class="adm-result">${adminDelivery(a)}</span>${admRow(controls)}
@@ -377,9 +394,10 @@ function admNoticeReview() {
 }
 function admEditor() {
   const { draft: d, step, source, review } = sheet;
+  const live = source?.status === "published";
   const field = (key, label, len, type = "text") => `<label class="adm-lbl">${label}<input type="${type}" data-adm-input="${key}" value="${esc(d[key])}"${len ? ` maxlength="${len}"` : ""}></label>`;
   const check = (key, label) => `<label class="adm-chk"><input type="checkbox" data-adm-check="${key}"${d[key] ? " checked" : ""}>${label}</label>`;
-  const scheduled = d.timing === "schedule";
+  const scheduled = !live && d.timing === "schedule";
   let body;
   if (step === 1) {
     body = `<div class="adm-form">${field("title", "Title", 120)}${field("sub", "Subtitle (optional)", 160)}
@@ -397,20 +415,24 @@ function admEditor() {
       ${d.showPopup && source?.id ? check("reannounce", "Show again to previous readers") : ""}
       ${source?.delivery || source?.pushSentAt ? "<p>This notice already requested a push.</p>" : check("sendPush", "Push to all registered devices")}
       ${d.sendPush ? field("pushBody", "Push text (defaults to message)", 240) : ""}
-      ${admSelect("Publish", "timing", { now: "Now", schedule: "Schedule" }, d.timing)}
-      ${scheduled ? field("publishAt", "Publish on", null, "datetime-local") : ""}
+      ${live ? `<div class="sec adm-meta">${admKV("Published", admDateTime(source.publishedAt || source.updatedAt))}</div>`
+        : admSelect("Publish", "timing", { now: "Now", schedule: "Schedule" }, d.timing) + (scheduled ? field("publishAt", "Publish on", null, "datetime-local") : "")}
       ${field("expiresAt", "Popup and push expiry (optional)", null, "datetime-local")}
       <small>${esc(admZone())}${scheduled ? " · The server checks every five minutes." : ""}</small></div>`;
   } else {
-    body = admReview(review) + `<p class="tip">${scheduled ? "Schedule for " + admDateTime(review.publishAt) + " " + esc(admZone()) + ". The server checks every five minutes." : "Publish immediately."}${d.sendPush ? " Send one push to all registered devices." : ""}</p>`;
+    const revView = live ? { ...review, publishedAt: source.publishedAt || source.updatedAt } : review;
+    const tip = live ? "Update live announcement immediately."
+      : scheduled ? "Schedule for " + admDateTime(review.publishAt) + " " + esc(admZone()) + ". The server checks every five minutes."
+      : "Publish immediately.";
+    body = admReview(revView) + `<p class="tip">${tip}${d.sendPush ? " Send one push to all registered devices." : ""}</p>`;
   }
-  const next = step < 3 ? (step === 1 ? "Delivery →" : "Review →") : scheduled ? "Schedule" : d.sendPush ? "Publish and push" : "Publish now";
+  const next = step < 3 ? (step === 1 ? "Delivery →" : "Review →") : live ? (d.sendPush ? "Update and push" : "Save changes") : scheduled ? "Schedule" : d.sendPush ? "Publish and push" : "Publish now";
   const save = source?.status === "scheduled" ? "Save draft and unschedule" : "Save draft";
-  const draftBtn = admBtn(save, "admsavedraft", "", "", "", sheet.uploading);
+  const draftBtn = live ? "" : admBtn(save, "admsavedraft", "", "", "", sheet.uploading);
   const nextBtn = admBtn(next, step === 3 ? "admsaveann" : "admstep", "", "wax", "", sheet.uploading);
   const top = step === 3 ? draftBtn : admBackBtn(step === 1 ? "Announcements" : "Back");
   const controls = step === 3 ? admDecision("Back", nextBtn) : admRow(draftBtn, nextBtn);
-  return admFrame(["", "Content", "Delivery", "Review"][step], `Announcement · Step ${step} of 3`, admRow(top) + body + controls);
+  return admFrame(["", "Content", "Delivery", "Review"][step], `${live ? "Live announcement" : "Announcement"} · Step ${step} of 3`, (top ? admRow(top) : "") + body + controls);
 }
 function adminSheet() {
   const home = admRow(admBtn("← Menu", "menuback"));

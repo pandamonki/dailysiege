@@ -240,10 +240,12 @@ async function getWarDetail(db, auth, gameId, contacts = false) {
 }
 
 async function broadcastPush(db, send, { title, body, tag = "announcement", link = "/" }) {
-  const snap = await db.collection("users").select("fcmTokens").get();
+  const { wantsNotification } = require("./notify");
+  const snap = await db.collection("users").select("fcmTokens", "notifyPrefs").get();
   const seen = new Set();
   const targets = [];
   for (const doc of snap.docs) {
+    if (!wantsNotification(doc.get("notifyPrefs"), null, "announcement")) continue;
     const tokens = doc.get("fcmTokens");
     if (!Array.isArray(tokens)) continue;
     for (const token of tokens) {
@@ -350,8 +352,12 @@ async function saveAnnouncement(db, send, payload) {
       tx.update(ref, patch);
       return patch;
     }
-    if (!["draft", "schedule", "publish"].includes(mode) || (snap.exists && !["draft", "scheduled"].includes(current.status))) {
-      throw fail("Only a draft or scheduled notice can be edited.");
+    const isLiveEdit = snap.exists && current.status === "published";
+    if (!["draft", "schedule", "publish"].includes(mode) || (snap.exists && !["draft", "scheduled", "published"].includes(current.status))) {
+      throw fail("Only a draft, scheduled, or live notice can be edited.");
+    }
+    if (isLiveEdit && mode !== "publish") {
+      throw fail("Live notices stay live when edited. Hide the notice first to unpublish it.");
     }
     const title = String(payload.title || "").trim().slice(0, 120), body = String(payload.body || "").trim().slice(0, 4000);
     const publishAt = optTime(payload.publishAt), expiresAt = optTime(payload.expiresAt);
@@ -361,10 +367,18 @@ async function saveAnnouncement(db, send, payload) {
       throw fail("Choose either Now or Schedule and review the time.");
     }
     if (!draft && schedule && (!publishAt || publishAt <= now)) throw fail("Choose a future time.");
-    if (!draft && expiresAt && expiresAt <= (publishAt || now)) throw fail("Expiry must be after publication.");
+    if (!draft && expiresAt) {
+      if (isLiveEdit) {
+        if (expiresAt !== (current.expiresAt ?? null) && expiresAt <= now) throw fail("Expiry must be in the future.");
+      } else if (expiresAt <= (publishAt || now)) {
+        throw fail("Expiry must be after publication.");
+      }
+    }
     const wantPush = payload.sendPush === true, showPopup = !!payload.showPopup, inPatchNotes = !!payload.inPatchNotes;
+    const alreadyPushed = !!(current.delivery || current.pushSentAt);
     if (!draft && !showPopup && !inPatchNotes && !wantPush) throw fail("Choose at least one delivery channel.");
-    if (wantPush && (current.delivery || current.pushSentAt)) throw fail("A push was already requested for this notice.");
+    if (wantPush && alreadyPushed) throw fail("A push was already requested for this notice.");
+    if (isLiveEdit && wantPush && expiresAt && expiresAt <= now) throw fail("Clear or extend expiry before sending a push.");
     const active = mode === "publish";
     const data = {
       ...common, title, body, sub: String(payload.sub || "").trim().slice(0, 160), image: cleanImage(payload.image),
@@ -373,7 +387,10 @@ async function saveAnnouncement(db, send, payload) {
       ctaLabel: String(payload.ctaLabel || "").trim().slice(0, 40),
       ctaTarget: ANN_CTAS.includes(payload.ctaTarget) ? payload.ctaTarget : "",
       status: draft ? "draft" : schedule ? "scheduled" : "published", active,
-      publishedAt: active ? now : null, timing, publishAt, expiresAt, wantPush, pendingPush: schedule && !draft && wantPush,
+      publishedAt: isLiveEdit ? (current.publishedAt || current.createdAt || now) : (active ? now : null),
+      timing, publishAt, expiresAt,
+      wantPush: isLiveEdit && alreadyPushed ? !!current.wantPush : wantPush,
+      pendingPush: schedule && !draft && wantPush,
       pushBody: String(payload.pushBody || "").trim().slice(0, 240),
       rev: (current.rev || 1) + (payload.reannounce && !draft ? 1 : 0),
       createdAt: current.createdAt || now,
@@ -495,4 +512,4 @@ async function saveEventsConfig(db, payload, actor) {
   });
 }
 
-module.exports = { isAdminAuth, listAllWars, getWarDetail, checkWarAction, listAnnouncements, saveAnnouncement, deleteAnnouncement, sendAnnouncementPush, publishDueAnnouncements, getBalanceConfig, saveBalanceConfig, getEventsConfig, saveEventsConfig };
+module.exports = { isAdminAuth, listAllWars, getWarDetail, checkWarAction, broadcastPush, listAnnouncements, saveAnnouncement, deleteAnnouncement, sendAnnouncementPush, publishDueAnnouncements, getBalanceConfig, saveBalanceConfig, getEventsConfig, saveEventsConfig };

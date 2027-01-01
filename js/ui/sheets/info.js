@@ -224,7 +224,7 @@ function pointsGuideHTML() {
     <li><b>King of the Hill:</b> +${HILL_PTS} pts (+${HILL_PTS_FINALE} on Day 7) for ${HILL_CAPTURE_SECS}s cumulative uncontested capture.</li>
     <li><b>Castles razed:</b> +${CASTLE_SCORE_PTS} pt per enemy castle destroyed (max ${CASTLE_SCORE_CAP}).</li>
     <li><b>Kingslayer:</b> +${KINGSLAYER_PTS} pts every day for destroying the 1st-place leader's castle.</li>
-    <li><b>Daily contracts:</b> 0 / +1 / +2 pts (+80g / +120g / +160g; +1 pt on Day of Glory).</li>
+    <li><b>Daily contracts:</b> +1 / +1 / +2 pts (+60g / +120g / +160g; +1 pt on Day of Glory).</li>
     <li><b>Betrayal:</b> +1 pt + 1 per prior day allied per knocked-out ally (max ${TREACHERY_CAP}).</li>
   </ul></details>`;
 }
@@ -362,7 +362,7 @@ function reportSheet(id) {
   const me = isLive() ? LIVE.uid : "you", mine = d.results.find(r => r.pid === me), ord = n => n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th");
   const nm = pid => pid === me ? (isLive() ? MY_NAME : "You") : (isLive() ? nameOf(pid) : ((d.names && d.names[pid]) || (RIVALS.find(r => r.id === pid) || {}).name || "Someone"));
   if (sheet.insp && d.plans) return lordSheet(d, sheet.insp, nm);
-  const sorted = d.results.slice().sort((a, b) => a.place - b.place || b.points - a.points), gain = d.gain[me] || 0;
+  const sorted = d.results.slice().sort((a, b) => (b.points || 0) - (a.points || 0) || a.place - b.place), gain = d.gain[me] || 0;
   const multNote = d.day === 7
     ? `<p class="twistnote"><b>Day 7 Finale:</b> Top 3 placement paid 5 / 3 / 2, King of the Hill paid +${HILL_PTS_FINALE}, and Kingslayer paid +${KINGSLAYER_PTS}.</p>`
     : d.day >= KINGSLAYER_FROM_DAY
@@ -434,7 +434,8 @@ function boardHTML(d, sorted, me, nm) {
   const ord = n => n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"), num = v => v >= 1000 ? (v / 1000).toFixed(1) + "k" : String(v), has = sorted.some(r => r.dmg != null);
   const col = pid => isLive() ? teamColour(pid) : pid === "you" ? MY_COLOR : ((RIVALS.find(x => x.id === pid) || {}).color || "#b8322a");
   const open = sheet.rkit || {}, all = sorted.every(r => open[r.pid]);
-  const card = r => { const medal = r.place <= 3 ? `<span class="rk-c r${r.place}">${ord(r.place)}${rankCrownSVG(r.place)}</span>` : ord(r.place), pl = d.plans && d.plans.find(p => p.pid === r.pid), kit = pl ? heroKit(pl) : [], ns = kit.filter(x => !x.item).length, ni = kit.length - ns;
+  const rankByPid = Object.fromEntries(sorted.map((r, i) => [r.pid, i + 1]));
+  const card = r => { const rk = rankByPid[r.pid] || r.place, medal = rk <= 3 ? `<span class="rk-c r${rk}">${ord(rk)}${rankCrownSVG(rk)}</span>` : ord(rk), pl = d.plans && d.plans.find(p => p.pid === r.pid), kit = pl ? heroKit(pl) : [], ns = kit.filter(x => !x.item).length, ni = kit.length - ns;
     const chips = [r.deaths != null ? `⚔ Hero ${r.kills || 0}/${r.deaths}/${r.assists || 0}` : `⚔ Hero ${r.kills || 0}`, `☠ Units ${r.ukills || 0}`, `♜ ${r.castles || 0}`].concat(r.dmg != null ? [`💥 ${num(r.dmg)}`] : [], d.gain[r.pid] ? [`+${d.gain[r.pid]} lvl`] : [], d.gold[r.pid] != null ? [`<i class="coin"></i>${signedGold(d.gold[r.pid])}g`] : [], pl?.items.includes("rapier") ? ["Rapier"] : [], d.santaKill && d.santaKill.pid === r.pid ? ["Santa"] : []);
     const tag = d.plans ? "button" : "div";
     return `<div class="rcard${open[r.pid] && kit.length ? " open" : ""}${r.pid === me ? " me" : ""}"><${tag}${d.plans ? ` data-act="rinsp" data-v="${r.pid}"` : ""} class="rrow hs${r.pid === me ? " me" : ""}${d.plans ? " tap" : ""}"><span class="rk">${medal}</span>${r.cls ? `<img class="rhero" alt="" src="${spriteURL("c-" + r.cls, col(r.pid))}">` : "<span></span>"}${crestMark(r.pid, col(r.pid), "bcrest", pl && pl.banner)}<span class="rn"><b>${esc(nm(r.pid))}${lordTagsHTML(r.pid)}</b></span><span class="pts">${r.points}<small>pts</small></span><span class="rc">${chips.map(c => `<em${c.includes('class="coin"') ? ' class="goldchip"' : ""}>${c}</em>`).join("")}</span>${ptsBreakHTML(r)}${goldBreakHTML(d.goldBreak && d.goldBreak[r.pid], d.gold && d.gold[r.pid])}</${tag}>
@@ -667,7 +668,7 @@ const PATCHES = [
   { v: "v2.0 · Major Balance & War Rework", date: "2027-01-01", size: "large",
     sections: [["Scoring Overhaul", [
       "Why we changed it: Previously, passive play and hiding until late-week 1.5×/2× multipliers could outscore aggressive lords. The new system removes late-week multipliers and rewards fighting, taking castles, contesting the hill, and toppling the leader every single day.",
-      "How points work now: (1) Last 3 castles standing score 3 / 2 / 1 pts on Days 1–6 and 5 / 3 / 2 pts on Day 7 (4th+ score 0; was 1 pt per place + 2 for 1st). (2) New — Castles razed: +1 pt per enemy castle you destroy, up to 2 pts per battle (previously 0 pts). (3) King of the Hill: +3 pts (+5 on Day 7) for 30s of cumulative uncontested capture, with fallback to whoever held longest if at least 10s (was +2 pts for longest hold). (4) New — Kingslayer (every day): +2 pts for destroying the 1st-place leader's castle. (5) Daily Contracts: 0 / +1 / +2 pts and +80g / +120g / +160g (was +1 / +2 / +3 pts and +80g / +130g / +200g). (6) Betrayal: +1 pt + 1 per prior day allied per knocked-out ally, capped at 4 pts (was 2 base + 1/day uncapped).",
+      "How points work now: (1) Last 3 castles standing score 3 / 2 / 1 pts on Days 1–6 and 5 / 3 / 2 pts on Day 7 (4th+ score 0; was 1 pt per place + 2 for 1st). (2) New — Castles razed: +1 pt per enemy castle you destroy, up to 2 pts per battle (previously 0 pts). (3) King of the Hill: +3 pts (+5 on Day 7) for 30s of cumulative uncontested capture, with fallback to whoever held longest if at least 10s (was +2 pts for longest hold). (4) New — Kingslayer (every day): +2 pts for destroying the 1st-place leader's castle. (5) Daily Contracts: +1 / +1 / +2 pts and +60g / +120g / +160g (was +1 / +2 / +3 pts and +80g / +130g / +200g). (6) Betrayal: +1 pt + 1 per prior day allied per knocked-out ally, capped at 4 pts (was 2 base + 1/day uncapped).",
       "Example (Day 5): You finish 2nd (+2 pts), destroy 2 enemy castles (+2 pts) including the 1st-place leader (+2 Kingslayer pts), and complete a Tier 2 contract (+1 pt) for 7 pts total — even without finishing 1st.",
       "Sword in the Stone (Abandoned Divine Rapier): Up to one Divine Rapier left unclaimed at battle end starts the next battle sealed in stone at the centre of the Hill (any additional abandoned Rapiers are lost). It slowly rises from the stone as the 30s Hill capture timer progresses and is granted immediately to whoever claims the full 30s King of the Hill first — or shoots into the heavens in a beam of light if the Hill winner already carries a Rapier (remaining in the stone for the next battle if nobody finishes the 30s).",
       "Timed & failed betrayals: You can now time a betrayal at 15s, 30s, 45s, or 60s into the battle for maximum impact, and your victim's castle must actually be destroyed to earn betrayal points. If a betrayal fails to trigger (for example, you or your target are eliminated or the battle ends before your timing mark), you earn no points, your ally is notified of your plot the next day, you are expelled from the alliance, and you are branded a TRAITOR for the rest of the war.",

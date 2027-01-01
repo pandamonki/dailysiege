@@ -2074,7 +2074,7 @@ test("betrayal scoring requires knockout and caps at TREACHERY_CAP (4 pts) per b
   assert.equal(r.aNoKoPts, 0, "betrayal without victim knockout must award 0 betrayal points");
 });
 
-test("contracts use 0/1/2 points, share Tier 1/2 offers, exclude active allies from Tier 3, normalize thresholds, and cap Day of Glory to +1", () => {
+test("contracts use 1/1/2 points, share Tier 1/2 offers, exclude active allies from Tier 3, include Brawler and day-scaled Warmonger, and cap Day of Glory to +1", () => {
   const r = worldSim.run(`(() => {
     // 1. Shared Tier 1 and Tier 2 across different lords on the same day
     const o1 = contractOffers({ uid: "u1", dayKey: "2026-12-20", rivals: ["u2", "u3", "u4"], leader: "u2", nemesis: null });
@@ -2090,22 +2090,34 @@ test("contracts use 0/1/2 points, share Tier 1/2 offers, exclude active allies f
     const wOff = wContractOffers(W, "2026-12-15", "a");
     const t3 = contractParse(wOff[2]);
 
-    // 3. Normal 0/1/2 points and Day of Glory +1 (1/2/3), plus updated thresholds
+    // 3. Normal 1/1/2 points (60g/120g/160g) and Day of Glory +1 (2/2/3), plus updated thresholds
     const fakeRes = {
-      results: [{ pid: "p1", place: 2, kills: 0, ukills: 0, castles: 0, fellAt: 100 }, { pid: "p2", place: 1, kills: 0, ukills: 0, castles: 0, fellAt: null }],
+      results: [
+        { pid: "p1", place: 2, kills: 2, assists: 2, dmg: 2900, ukills: 0, castles: 0, fellAt: 100 },
+        { pid: "p2", place: 1, kills: 3, assists: 2, dmg: 12600, ukills: 0, castles: 0, fellAt: null },
+      ],
       stats: {
-        p1: { onHill: 15, hold: 15, castleEnd: 0, heroSlain: {}, castleBy: {} },
-        p2: { onHill: 22, hold: 22, castleEnd: 0.8, heroSlain: {}, castleBy: { p1: 500 } },
+        p1: { onHill: 10, hold: 10, castleEnd: 0, heroSlain: {}, castleBy: {} },
+        p2: { onHill: 12, hold: 12, castleEnd: 0.8, heroSlain: {}, castleBy: { p1: 450 } },
       },
-      tel: { ents: [] },
+      tel: { ents: [{ pid: "p1", kind: "champ", deaths: 2 }, { pid: "p2", kind: "champ", deaths: 1 }] },
     };
     const resFail = settleContracts(fakeRes, { p1: "stand" }, { p1: ["stand"] }, "glory");
     const resHillFail = settleContracts(fakeRes, { p1: "hill" }, { p1: ["hill"] }, "glory");
     const resSackFail = settleContracts(fakeRes, { p1: "sack@p2" }, { p1: ["sack@p2"] }, "glory");
+    const resHhFail = settleContracts(fakeRes, { p1: "headhunter" }, { p1: ["headhunter"] }, null);
+    const resDeathFail = settleContracts(fakeRes, { p1: "deathless" }, { p1: ["deathless"] }, null);
+    const resBrawlFail = settleContracts(fakeRes, { p1: "brawler" }, { p1: ["brawler"] }, null);
+    const resWarmD1Fail = settleContracts(fakeRes, { p1: "warmonger" }, { p1: ["warmonger"] }, null, 1);
     const resT1Norm = settleContracts(fakeRes, { p2: "stand" }, { p2: ["stand"] }, null);
     const resStandOk = settleContracts(fakeRes, { p2: "stand" }, { p2: ["stand"] }, "glory");
     const resHillOk = settleContracts(fakeRes, { p2: "hill" }, { p2: ["hill"] }, "glory");
-    fakeRes.stats.p1.castleBy = { p2: 750 };
+    const resHhOk = settleContracts(fakeRes, { p2: "headhunter" }, { p2: ["headhunter"] }, null);
+    const resDeathOk = settleContracts(fakeRes, { p2: "deathless" }, { p2: ["deathless"] }, null);
+    const resBrawlOk = settleContracts(fakeRes, { p2: "brawler" }, { p2: ["brawler"] }, null);
+    const resWarmD7Ok = settleContracts(fakeRes, { p2: "warmonger" }, { p2: ["warmonger"] }, null, 7);
+    const resWarmD7Fail = settleContracts({ ...fakeRes, results: [fakeRes.results[0], { ...fakeRes.results[1], dmg: 12500 }] }, { p2: "warmonger" }, { p2: ["warmonger"] }, null, 7);
+    fakeRes.stats.p1.castleBy = { p2: 500 };
     const resSackOk = settleContracts(fakeRes, { p2: "sack@p1" }, { p2: ["sack@p1"] }, "glory");
     return {
       sameT1: o1[0] === o2[0],
@@ -2114,6 +2126,18 @@ test("contracts use 0/1/2 points, share Tier 1/2 offers, exclude active allies f
       standFail: resFail.p1.ok,
       hillFail: resHillFail.p1.ok,
       sackFail: resSackFail.p1.ok,
+      hhFail: resHhFail.p1.ok,
+      deathFail: resDeathFail.p1.ok,
+      brawlFail: resBrawlFail.p1.ok,
+      warmD1Fail: resWarmD1Fail.p1.ok,
+      hhOk: resHhOk.p2.ok,
+      deathOk: resDeathOk.p2.ok,
+      brawlOk: resBrawlOk.p2.ok,
+      warmD7Ok: resWarmD7Ok.p2.ok,
+      warmD7Fail: resWarmD7Fail.p2.ok,
+      warmD1Text: contractText("warmonger", null, 1),
+      warmD7Text: contractText("warmonger", null, 7),
+      hillName: CONTRACTS.hill.name,
       normT1Pts: resT1Norm.p2.pts,
       normT1Gold: resT1Norm.p2.gold,
       gloryT1Pts: resStandOk.p2.pts,
@@ -2125,11 +2149,23 @@ test("contracts use 0/1/2 points, share Tier 1/2 offers, exclude active allies f
   assert.equal(r.sameT2, true, "Tier 2 contract offer must be shared across all lords each day");
   assert.equal(r.t3Target, "d", "Tier 3 rival contract must exclude active allies b and c");
   assert.equal(r.standFail, false, "Stand Firm must fail if castle falls at 100s (< 150s)");
-  assert.equal(r.hillFail, false, "King of the Hill must fail at 15s (< 20s)");
-  assert.equal(r.sackFail, false, "Sack must fail at 500 castle damage (< 700)");
-  assert.equal(r.normT1Pts, 0, "Normal Tier 1 contract pays 0 pts (gold only)");
-  assert.equal(r.normT1Gold, 80, "Normal Tier 1 contract pays 80g");
-  assert.equal(r.gloryT1Pts, 1, "Day of Glory Tier 1 must pay 0 + 1 = 1 pt");
+  assert.equal(r.hillFail, false, "Battle for the Hill must fail at 10s (< 12s)");
+  assert.equal(r.sackFail, false, "Sack must fail at 450 castle damage (< 500)");
+  assert.equal(r.hhFail, false, "Headhunter must fail at 2 hero kills (< 3)");
+  assert.equal(r.hhOk, true, "Headhunter must pass at 3 hero kills");
+  assert.equal(r.deathFail, false, "Deathless must fail at 2 hero deaths (> 1)");
+  assert.equal(r.deathOk, true, "Deathless must pass at 1 hero death (<= 1)");
+  assert.equal(r.brawlFail, false, "Brawler must fail at 4 takedowns (< 5)");
+  assert.equal(r.brawlOk, true, "Brawler must pass at 5 takedowns (3 kills + 2 assists)");
+  assert.equal(r.warmD1Fail, false, "Warmonger Day 1 must fail at 2,900 dmg (< 3,000)");
+  assert.equal(r.warmD7Ok, true, "Warmonger Day 7 must pass at 12,600 dmg");
+  assert.equal(r.warmD7Fail, false, "Warmonger Day 7 must fail at 12,500 dmg (< 12,600)");
+  assert.match(r.warmD1Text, /3,000/, "Warmonger Day 1 text shows 3,000");
+  assert.match(r.warmD7Text, /12,600/, "Warmonger Day 7 text shows 12,600");
+  assert.equal(r.hillName, "Battle for the Hill", "T2 Hill contract renamed to Battle for the Hill");
+  assert.equal(r.normT1Pts, 1, "Normal Tier 1 contract pays 1 pt");
+  assert.equal(r.normT1Gold, 60, "Normal Tier 1 contract pays 60g");
+  assert.equal(r.gloryT1Pts, 2, "Day of Glory Tier 1 must pay 1 + 1 = 2 pts");
   assert.equal(r.gloryT2Pts, 2, "Day of Glory Tier 2 must pay 1 + 1 = 2 pts");
   assert.equal(r.gloryT3Pts, 3, "Day of Glory Tier 3 must pay 2 + 1 = 3 pts");
 });
@@ -3769,4 +3805,76 @@ test("defence/item 50% later-day refunds, accumulating bounties, and end-of-batt
   assert.match(hlSrc, /bcx-stamp">CLAIMED/);
   assert.match(hlSrc, /bcx-gold/);
   assert.match(inspSrc, /bountyClaimedAnim\(R0, payouts\)/);
+});
+
+test("end-of-battle scoreboards order lords by points descending rather than last castle standing", () => {
+  const game = loadSim({ extraFiles: ["js/ui/sheets/info.js", "js/ui/sheets/results.js", "js/ui/share.js"] });
+  const out = game.run(`(() => {
+    globalThis.isLive = () => false;
+    globalThis.esc = s => String(s ?? "");
+    globalThis.fmt = s => s + "s";
+    globalThis.signedGold = g => (g >= 0 ? "+" : "-") + Math.abs(g);
+    globalThis.crestMark = () => "";
+    globalThis.rankCrownSVG = () => "";
+    globalThis.lordTagsHTML = () => "";
+    globalThis.spriteURL = () => "";
+    globalThis.fixedTeamGroupsFor = () => null;
+    globalThis.head = () => "";
+    globalThis.buildReel = () => [];
+    globalThis.canRecord = () => false;
+    globalThis.ultimateReplayButton = () => "";
+    globalThis.personalReport = () => "";
+    globalThis.bountiesClaimedHTML = () => "";
+    globalThis.wagersHTML = () => "";
+    globalThis.diplomacySection = () => "";
+    globalThis.dayChips = () => "";
+    globalThis.reportUltimate = () => "";
+    globalThis.weekHTML = () => "";
+    globalThis.awardsHTML = () => "";
+    globalThis.pointsGuideHTML = () => "";
+    globalThis.lordBanner = () => null;
+    globalThis.DAY = 3;
+    globalThis.MY_COLOR = "#2f5fa8";
+    globalThis.MY_NAME = "You";
+    globalThis.RIVALS = [
+      { id: "r1", name: "HillLord", color: "#b8322a" },
+      { id: "r2", name: "Turtle", color: "#3f9d58" },
+      { id: "r3", name: "Slayer", color: "#8844aa" },
+    ];
+    globalThis.sheet = {};
+    globalThis.window = {};
+    const sampleResults = [
+      { pid: "r2", name: "Turtle", color: "#3f9d58", cls: "warrior", place: 1, points: 3, pts: { place: 3 }, kills: 0, ukills: 2, castles: 0, fellAt: null, gold: 50 },
+      { pid: "you", name: "You", color: "#2f5fa8", cls: "mage", place: 2, points: 4, pts: { place: 2, castles: 2 }, kills: 1, ukills: 5, castles: 2, fellAt: 180, gold: 90 },
+      { pid: "r3", name: "Slayer", color: "#8844aa", cls: "rogue", place: 3, points: 3, pts: { place: 1, kingslayer: 2 }, kills: 2, ukills: 4, castles: 1, fellAt: 150, gold: 80 },
+      { pid: "r1", name: "HillLord", color: "#b8322a", cls: "paladin", place: 4, points: 6, pts: { place: 0, hill: 3, castles: 1, contract: 2 }, kills: 1, ukills: 6, castles: 1, fellAt: 120, gold: 120 },
+    ];
+    globalThis.replay = {
+      res: {
+        me: "you", day: 3, duration: 200, order: ["r2", "you", "r3", "r1"],
+        names: { you: "You", r1: "HillLord", r2: "Turtle", r3: "Slayer" },
+        colors: { you: "#2f5fa8", r1: "#b8322a", r2: "#3f9d58", r3: "#8844aa" },
+        results: sampleResults, hl: [], meta: [], tel: { ents: [] },
+      },
+    };
+    const resHtml = resultsSheet();
+    const resSec = resHtml.slice(resHtml.indexOf("Final placings"));
+    const resNames = [...resSec.matchAll(/<b>([^<]+)<\\/b>/g)].map(m => m[1]).filter(n => ["HillLord", "You", "Turtle", "Slayer"].includes(n));
+
+    LASTP = { id: "practice", day: 3, results: sampleResults, gain: {}, gold: {}, names: { you: "You", r1: "HillLord", r2: "Turtle", r3: "Slayer" } };
+    const repHtml = reportSheet("practice");
+    const repNames = [...repHtml.matchAll(/<span class="rn"><b>([^<]+)<\\/b><\\/span>/g)].map(m => m[1]);
+
+    const story = shareStory("practice");
+    const shareNames = story.table.map(r => r.name);
+    const shareRanks = story.table.map(r => r.rank);
+    return { resNames, repNames, shareNames, shareRanks };
+  })()`);
+  assert.deepEqual(Array.from(out.resNames), ["HillLord", "You", "Turtle", "Slayer"], "resultsSheet must order by points desc then survival place");
+  assert.deepEqual(Array.from(out.repNames), ["HillLord", "You", "Turtle", "Slayer"], "reportSheet/boardHTML must order by points desc then survival place");
+  assert.deepEqual(Array.from(out.shareNames), ["HillLord", "Me", "Turtle", "Slayer"], "shareStory table must order by points desc then survival place");
+  assert.deepEqual(Array.from(out.shareRanks), [1, 2, 3, 4], "shareStory table ranks must reflect points-ordered position");
+
+  const hlSrc = fs.readFileSync(new URL("../js/replay/highlights.js", import.meta.url), "utf8");
+  assert.match(hlSrc, /R\.results\.slice\(\)\.sort\(\(a, b\) => \(b\.points \|\| 0\) - \(a\.points \|\| 0\) \|\| a\.place - b\.place\)/, "highlight reel outro must order top scorers by points");
 });

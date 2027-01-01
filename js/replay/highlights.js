@@ -180,13 +180,13 @@ function drawReel() {
       if (reelSpeed(c, replay.time) < 1) { ctx.textAlign = "right"; ctx.fillStyle = "#ffe082"; ctx.font = `700 ${Math.round(12 * s)}px ${serif}`; ctx.fillText("SLOW MOTION", W2 - 12, 22); }
     }
   } else if (r.phase === "outro") {
-    shade(Math.min(.82, r.pt / .4 * .82)); const top = R.results.slice().sort((a, b) => a.place - b.place).slice(0, 3), ord = n => n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th");
-    center("Final placings", H2 * .2, 28 * s, "#ffe9b0"); center("Places go by who holds out longest, so points can differ", H2 * .255, 13 * s, "#d9c79e", 500);
+    shade(Math.min(.82, r.pt / .4 * .82)); const top = R.results.slice().sort((a, b) => (b.points || 0) - (a.points || 0) || a.place - b.place).slice(0, 3), ord = n => n + (n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th");
+    center("Top scorers", H2 * .2, 28 * s, "#ffe9b0"); center("Ordered by points earned in this battle", H2 * .255, 13 * s, "#d9c79e", 500);
     const rh = 62 * s, x0 = 12, rw = W2 - 12 - 62; // leave room for the zoom buttons down the right edge
     top.forEach((res, i) => { const y = H2 * .31 + i * (rh + 8 * s), nm = (R.names && R.names[res.pid]) || res.name, me = res.pid === R.me, col = (R.colors && R.colors[res.pid]) || res.color || "#888";
       const a = Math.min(1, Math.max(0, (r.pt - .25 - i * .25) / .3)); ctx.globalAlpha = a;
       ctx.fillStyle = me ? "rgba(90,60,18,.85)" : "rgba(30,20,10,.82)"; ctx.fillRect(x0, y, rw, rh); ctx.fillStyle = col; ctx.fillRect(x0, y, 6, rh);
-      ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.fillStyle = i === 0 ? "#ffe082" : "#e8dcc0"; ctx.font = `800 ${Math.round(22 * s)}px ${serif}`; ctx.fillText(ord(res.place), x0 + 16, y + rh / 2);
+      ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.fillStyle = i === 0 ? "#ffe082" : "#e8dcc0"; ctx.font = `800 ${Math.round(22 * s)}px ${serif}`; ctx.fillText(ord(i + 1), x0 + 16, y + rh / 2);
       ctx.fillStyle = col; ctx.fillRect(x0 + 70 * s, y + rh / 2 - 8 * s, 16 * s, 16 * s); ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.lineWidth = 1; ctx.strokeRect(x0 + 70 * s, y + rh / 2 - 8 * s, 16 * s, 16 * s);
       ctx.fillStyle = "#fff4d6"; ctx.font = `700 ${Math.round(17 * s)}px ${serif}`; ctx.fillText(nm + (me ? " (you)" : ""), x0 + 94 * s, y + rh / 2 - 9 * s, rw - 200 * s);
       ctx.fillStyle = "#c9b48a"; ctx.font = `500 ${Math.round(13 * s)}px ${serif}`; ctx.fillText(`${CLASSES[res.cls] ? CLASSES[res.cls].name : ""} · ${res.fellAt != null ? "castle fell at " + fmt(res.fellAt) : "still standing"}`, x0 + 94 * s, y + rh / 2 + 12 * s, rw - 200 * s);

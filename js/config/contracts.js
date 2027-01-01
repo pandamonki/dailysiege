@@ -29,19 +29,21 @@ const twistInfo = id => (id && TWISTS[id]) || CALM_DAY;
 
 // ----- contracts -----
 // tier 1 easy, 2 hard, 3 rival. check(s, me, tgt) reads the outcome built by contractOutcome below.
-const CONTRACT_PAY = { 1: { pts: 0, gold: 80 }, 2: { pts: 1, gold: 120 }, 3: { pts: 2, gold: 160 } };
-const CONTRACT_VAL = { butcher: 8, hill: 20, stand: 150, siegework: 400, headhunter: 2, raze: 1, podium: 3, fortress: .5, hunt: 1, sack: 700, topple: 700 };
+const CONTRACT_PAY = { 1: { pts: 1, gold: 60 }, 2: { pts: 1, gold: 120 }, 3: { pts: 2, gold: 160 } };
+const CONTRACT_VAL = { butcher: 8, hill: 12, stand: 150, siegework: 400, headhunter: 3, raze: 1, deathless: 1, brawler: 5, warmonger: 3000, warmongerStep: 1600, hunt: 1, sack: 500, topple: 700 };
 const fmtContractTime = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+const fmtContractNum = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+const warmongerTarget = dayNo => CONTRACT_VAL.warmonger + Math.max(0, (dayNo || 1) - 1) * CONTRACT_VAL.warmongerStep;
 const CONTRACTS = {
   butcher:    { tier: 1, name: "Butcher",        icon: "🪓", text: () => `Cut down ${CONTRACT_VAL.butcher} enemy soldier${CONTRACT_VAL.butcher === 1 ? "" : "s"}.`, check: o => o.ukills >= CONTRACT_VAL.butcher },
-  hill:       { tier: 2, name: "King of the Hill", icon: "⛰", text: () => `Keep your hero on the battleground for ${CONTRACT_VAL.hill} seconds in all. Marching on the battleground in Orders helps.`, check: o => o.onHill >= CONTRACT_VAL.hill },
+  hill:       { tier: 2, name: "Battle for the Hill", icon: "⛰", text: () => `Keep your hero on the battleground for ${CONTRACT_VAL.hill} seconds in all. Marching on the battleground in Orders helps.`, check: o => o.onHill >= CONTRACT_VAL.hill },
   stand:      { tier: 1, name: "Stand Firm",     icon: "🛡", text: () => `Keep your castle standing until ${fmtContractTime(CONTRACT_VAL.stand)}.`, check: o => o.fellAt == null || o.fellAt >= CONTRACT_VAL.stand },
   siegework:  { tier: 1, name: "Sapper",         icon: "🔨", text: () => `Deal ${CONTRACT_VAL.siegework} damage to enemy castles.`, check: o => o.toCastle >= CONTRACT_VAL.siegework },
   headhunter: { tier: 2, name: "Headhunter",     icon: "🎯", text: () => `Slay ${CONTRACT_VAL.headhunter} enemy hero${CONTRACT_VAL.headhunter === 1 ? "" : "es"}.`, check: o => o.kills >= CONTRACT_VAL.headhunter },
   raze:       { tier: 2, name: "Raze",           icon: "🔥", text: () => CONTRACT_VAL.raze === 1 ? "Take an enemy castle." : `Take ${CONTRACT_VAL.raze} enemy castles.`, check: o => o.castles >= CONTRACT_VAL.raze },
-  deathless:  { tier: 2, name: "Deathless",      icon: "💀", text: () => "Your hero never falls.",                             check: o => o.heroDeaths === 0 },
-  podium:     { tier: 2, name: "Podium",         icon: "🥉", text: () => CONTRACT_VAL.podium === 3 ? "Finish in the top three." : CONTRACT_VAL.podium === 1 ? "Finish in 1st place." : `Finish in the top ${CONTRACT_VAL.podium}.`, check: o => o.place <= CONTRACT_VAL.podium },
-  fortress:   { tier: 2, name: "Unbroken",       icon: "🏰", text: () => CONTRACT_VAL.fortress === .5 ? "End the battle with your castle above half health." : `End the battle with your castle above ${Math.round(CONTRACT_VAL.fortress * 100)}% health.`, check: o => o.fellAt == null && o.castleEnd > CONTRACT_VAL.fortress },
+  deathless:  { tier: 2, name: "Deathless",      icon: "💀", text: () => CONTRACT_VAL.deathless === 0 ? "Your hero never falls." : CONTRACT_VAL.deathless === 1 ? "Your hero falls no more than once." : `Your hero falls no more than ${CONTRACT_VAL.deathless} times.`, check: o => o.heroDeaths <= CONTRACT_VAL.deathless },
+  brawler:    { tier: 2, name: "Brawler",        icon: "⚔", text: () => `Take part in ${CONTRACT_VAL.brawler} hero takedown${CONTRACT_VAL.brawler === 1 ? "" : "s"} (kills or assists).`, check: o => (o.takedowns || 0) >= CONTRACT_VAL.brawler },
+  warmonger:  { tier: 2, name: "Warmonger",      icon: "💥", text: (n, dayNo) => `Deal ${fmtContractNum(warmongerTarget(dayNo))} total battle damage.`, check: (o, t, dayNo) => (o.dmg || 0) >= warmongerTarget(dayNo) },
   hunt:       { tier: 3, name: "Hunt",           icon: "🏹", text: n => CONTRACT_VAL.hunt === 1 ? `Slay ${n}'s hero.` : `Slay ${n}'s hero ${CONTRACT_VAL.hunt} times.`, check: (o, t) => (o.heroSlain[t] || 0) >= CONTRACT_VAL.hunt },
   sack:       { tier: 3, name: "Sack",           icon: "⚔", text: n => `Deal ${CONTRACT_VAL.sack} damage to ${n}'s castle, or take it.`, check: (o, t) => (o.castleHit[t] || 0) >= CONTRACT_VAL.sack || o.took.includes(t) },
   revenge:    { tier: 3, name: "Revenge",        icon: "🩸", text: n => `${n} hurt you last battle. Slay their hero or take their castle.`, check: (o, t) => (o.heroSlain[t] || 0) >= 1 || o.took.includes(t) },
@@ -69,19 +71,21 @@ function contractOutcome(res, pid) {
   const r = res.results.find(x => x.pid === pid) || {}, s = (res.stats && res.stats[pid]) || {}, me = res.tel.ents.filter(e => e.pid === pid);
   const castleHit = {}; Object.entries(res.stats || {}).forEach(([vic, v]) => { if (v.castleBy && v.castleBy[pid]) castleHit[vic] = v.castleBy[pid]; });
   const took = Object.entries(res.stats || {}).filter(([, v]) => v.fellTo === pid).map(([vic]) => vic);
-  return { place: r.place || 99, kills: r.kills || 0, ukills: r.ukills || 0, castles: r.castles || 0, fellAt: r.fellAt ?? null, hold: s.hold || 0, onHill: s.onHill || 0, castleEnd: s.castleEnd ?? 1,
+  const tp = (res.tel && res.tel.players && res.tel.players.find(p => p.pid === pid)) || {};
+  const dmg = r.dmg != null ? r.dmg : (me.reduce((a, e) => a + (e.dealt || 0), 0) + Math.round(tp.trapDmg || 0));
+  return { place: r.place || 99, kills: r.kills || 0, takedowns: (r.kills || 0) + (r.assists || 0), dmg, ukills: r.ukills || 0, castles: r.castles || 0, fellAt: r.fellAt ?? null, hold: s.hold || 0, onHill: s.onHill || 0, castleEnd: s.castleEnd ?? 1,
     heroSlain: s.heroSlain || {}, castleHit, took, toCastle: me.reduce((a, e) => a + (e.toCastle || 0), 0), heroDeaths: me.filter(e => e.kind === "champ").reduce((a, e) => a + (e.deaths || 0), 0) };
 }
 // Check every lord's contract. picks: { pid: contractKey }, offers: { pid: [keys] } (a pick that was not offered is ignored).
 // Returns { pid: { key, ok, pts, gold } }.
-function settleContracts(res, picks, offers, twist) {
+function settleContracts(res, picks, offers, twist, dayNo) {
   const out = {};
   Object.entries(picks || {}).forEach(([pid, key]) => {
     const k = contractParse(key); if (!k || !res.results.some(r => r.pid === pid)) return;
     if (offers && !(offers[pid] || []).includes(key)) return;
-    const ok = !!k.c.check(contractOutcome(res, pid), k.tgt), pay = CONTRACT_PAY[k.c.tier];
+    const ok = !!k.c.check(contractOutcome(res, pid), k.tgt, dayNo), pay = CONTRACT_PAY[k.c.tier];
     out[pid] = { key, ok, pts: ok ? pay.pts + (twist === "glory" ? TWIST_GLORY : 0) : 0, gold: ok ? Math.round(pay.gold * (twist === "goldrush" ? TWIST_GOLDRUSH : 1)) : 0 };
   });
   return out;
 }
-const contractText = (key, nameOf) => { const k = contractParse(key); return k ? k.c.text(k.tgt ? nameOf(k.tgt) : "") : ""; };
+const contractText = (key, nameOf, dayNo) => { const k = contractParse(key); return k ? k.c.text(k.tgt ? nameOf(k.tgt) : "", dayNo) : ""; };

@@ -139,6 +139,82 @@ test("manual, immediate and scheduled push retries deliver at most once and repo
   }
 });
 
+test("live announcements can be edited in place without re-pushing or losing publication time", async () => {
+  const rows = devices(), db = database(rows), calls = [];
+  const send = async (token, msg) => { calls.push([token, msg.title, msg.body]); };
+  await saveAnnouncement(db, send, { ...draft, mode: "publish", timing: "now", sendPush: true, inPatchNotes: true });
+  const first = rows["announcements/notice1"];
+  const originalPublishedAt = first.publishedAt;
+  assert.equal(first.status, "published");
+  assert.equal(first.version, 1);
+  assert.equal(first.rev, 1);
+  assert.equal(calls.length, 2);
+
+  // Reject converting live notice to draft/schedule or re-sending push or using stale version
+  await assert.rejects(saveAnnouncement(db, send, { ...draft, mode: "draft", version: 1, sendPush: false }), /stay live/);
+  await assert.rejects(saveAnnouncement(db, send, { ...draft, mode: "schedule", timing: "schedule", publishAt: Date.now() + 60000, version: 1, sendPush: false }), /stay live/);
+  await assert.rejects(saveAnnouncement(db, send, { ...draft, mode: "publish", version: 1, sendPush: true }), /already requested/);
+  await assert.rejects(saveAnnouncement(db, send, { ...draft, mode: "publish", version: 0, sendPush: false }), /changed/);
+
+  // Edit live notice in place (without reannounce -> rev stays 1, no duplicate push)
+  const res1 = await saveAnnouncement(db, send, {
+    ...draft, mode: "publish", timing: "now", sendPush: false, inPatchNotes: true,
+    title: "Updated rules", body: "Fixed typo", version: 1, reannounce: false,
+  });
+  assert.equal(res1.status, "published");
+  assert.equal(res1.push, null);
+  const after1 = rows["announcements/notice1"];
+  assert.equal(after1.title, "Updated rules");
+  assert.equal(after1.body, "Fixed typo");
+  assert.equal(after1.publishedAt, originalPublishedAt);
+  assert.equal(after1.version, 2);
+  assert.equal(after1.rev, 1);
+  assert.equal(after1.delivery.status, "sent");
+  assert.equal(calls.length, 2);
+
+  // Edit live notice with reannounce: true -> rev increments so popup shows again
+  await saveAnnouncement(db, send, {
+    ...draft, mode: "publish", timing: "now", sendPush: false, inPatchNotes: true,
+    title: "Updated rules v2", body: "Important change", version: 2, reannounce: true,
+  });
+  const after2 = rows["announcements/notice1"];
+  assert.equal(after2.rev, 2);
+  assert.equal(after2.version, 3);
+  assert.equal(after2.publishedAt, originalPublishedAt);
+
+  // Editing an already-expired live notice succeeds if expiry is unchanged, rejects new past expiry
+  const pastExpiry = Date.now() - 60000;
+  rows["announcements/notice1"].expiresAt = pastExpiry;
+  await saveAnnouncement(db, send, {
+    ...draft, mode: "publish", timing: "now", sendPush: false, inPatchNotes: true,
+    title: "Still editable", body: "Patch note typo fix", expiresAt: pastExpiry, version: 3,
+  });
+  assert.equal(rows["announcements/notice1"].title, "Still editable");
+  await assert.rejects(saveAnnouncement(db, send, {
+    ...draft, mode: "publish", timing: "now", sendPush: false, inPatchNotes: true,
+    title: "Bad expiry", body: "Body", expiresAt: pastExpiry - 60000, version: 4,
+  }), /future/);
+
+  // Live notice that was NEVER pushed can send a one-time push during a live edit
+  const rows2 = devices(), db2 = database(rows2), calls2 = [];
+  const send2 = async (token, msg) => { calls2.push([token, msg.title, msg.body]); };
+  await saveAnnouncement(db2, send2, { ...draft, id: "notice2", mode: "publish", timing: "now", sendPush: false, inPatchNotes: true });
+  assert.equal(calls2.length, 0);
+  const resPush = await saveAnnouncement(db2, send2, {
+    ...draft, id: "notice2", mode: "publish", timing: "now", sendPush: true, inPatchNotes: true,
+    title: "Now with push", body: "Updated body", pushBody: "Live edit push", version: 1,
+  });
+  assert.equal(resPush.push.status, "sent");
+  assert.deepEqual(calls2, [["one", "Now with push", "Live edit push"], ["two", "Now with push", "Live edit push"]]);
+  await assert.rejects(saveAnnouncement(db2, send2, {
+    ...draft, id: "notice2", mode: "publish", timing: "now", sendPush: true, inPatchNotes: true, version: 2,
+  }), /already requested/);
+
+  // Archived notices still cannot be edited directly
+  await saveAnnouncement(db2, send2, { id: "notice2", mode: "hide", version: 2 });
+  await assert.rejects(saveAnnouncement(db2, send2, { ...draft, id: "notice2", mode: "publish", version: 3, sendPush: false }), /draft, scheduled, or live/);
+});
+
 function portal() {
   const waiting = {}, requests = [];
   const groups = ["gameAAA", "gameBBB"].map(id => ({ id, hostName: id, hostUid: "host" + id, war: 3, day: 2, status: "Day 2", planDay: "2027-01-06" }));
@@ -157,7 +233,7 @@ function portal() {
   };
   const ctx = vm.createContext({
     DS: ds, sheet: { type: "admin" }, document: { querySelector() {}, addEventListener() {} }, requestAnimationFrame() {},
-    crypto: { randomUUID }, head: (title, sub) => title + sub, menuLink: () => "", esc: String, formatAnnBody: String,
+    crypto: { randomUUID }, head: (_icon, title, sub) => title + " " + sub, menuLink: () => "", esc: String, formatAnnBody: String,
     toast() {}, render() {},
   });
   ctx.window = ctx;
@@ -217,6 +293,61 @@ test("admin editor review preserves the chosen time and only submits the reviewe
   assert.equal(requests[0].data.mode, "schedule");
   assert.equal(requests[0].data.publishAt, new Date(when).getTime());
   assert.equal(requests[0].data.pushBody, "Unreviewed");
+});
+
+test("admin UI allows editing live announcements in place without draft or duplicate push controls", async () => {
+  const { ctx, actions, requests, tick } = portal();
+  const liveNotice = {
+    id: "live1", status: "published", active: true, version: 2, rev: 1,
+    title: "Live Notice", sub: "Sub", body: "Original body", category: "announcement",
+    showPopup: true, inPatchNotes: true, pinned: false, wantPush: true,
+    publishedAt: Date.now() - 3600000, updatedAt: Date.now() - 3600000,
+    delivery: { status: "sent", sent: 3, failed: 0, total: 3 },
+  };
+  ctx.DS.adminCall = (op, data) => {
+    if (op === "notifs") return { filter: "published", counts: { published: 1 }, announcements: [liveNotice], fetchedAt: Date.now() };
+    requests.push({ op, data });
+    return new Promise(() => {});
+  };
+  actions.admtab("notifs"); await tick();
+  const queueHtml = ctx.adminSheet();
+  assert.match(queueHtml, /data-act="admeditann" data-v="live1"/);
+
+  actions.admeditann("live1");
+  assert.equal(ctx.sheet.tab, "editor");
+  assert.equal(ctx.sheet.draft.sendPush, false);
+  const step1Html = ctx.adminSheet();
+  assert.match(step1Html, /Live announcement · Step 1 of 3/);
+  assert.doesNotMatch(step1Html, /admsavedraft/);
+
+  ctx.sheet.draft.title = "Edited Live Notice";
+  ctx.sheet.draft.body = "Updated body";
+  actions.admstep();
+  const step2Html = ctx.adminSheet();
+  assert.match(step2Html, /This notice already requested a push/);
+  assert.match(step2Html, /Show again to previous readers/);
+  assert.doesNotMatch(step2Html, /data-adm-sel="timing"/);
+  assert.doesNotMatch(step2Html, /admsavedraft/);
+
+  ctx.sheet.draft.reannounce = true;
+  actions.admstep();
+  const step3Html = ctx.adminSheet();
+  assert.match(step3Html, />Save changes<\/button>/);
+  assert.match(step3Html, /Update live announcement immediately/);
+  assert.doesNotMatch(step3Html, /admsavedraft/);
+
+  actions.admsavedraft();
+  assert.equal(requests.length, 0);
+
+  actions.admsaveann();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].op, "save");
+  assert.equal(requests[0].data.id, "live1");
+  assert.equal(requests[0].data.version, 2);
+  assert.equal(requests[0].data.mode, "publish");
+  assert.equal(requests[0].data.title, "Edited Live Notice");
+  assert.equal(requests[0].data.sendPush, false);
+  assert.equal(requests[0].data.reannounce, true);
 });
 
 test("special events config toggles Christmas, schedules date windows, and supports custom events", async () => {
@@ -313,7 +444,7 @@ test("balance portal covers castle/Santa/contract gold, item scale, and all T3b/
     "CONTRACT_PAY.1.gold", "CONTRACT_PAY.2.gold", "CONTRACT_PAY.3.gold",
     "CONTRACT_PAY.1.pts", "CONTRACT_PAY.2.pts", "CONTRACT_PAY.3.pts",
     "CONTRACT_VAL.butcher", "CONTRACT_VAL.stand", "CONTRACT_VAL.siegework",
-    "CONTRACT_VAL.hill", "CONTRACT_VAL.headhunter", "CONTRACT_VAL.raze", "CONTRACT_VAL.podium", "CONTRACT_VAL.fortress",
+    "CONTRACT_VAL.hill", "CONTRACT_VAL.headhunter", "CONTRACT_VAL.raze", "CONTRACT_VAL.deathless", "CONTRACT_VAL.brawler", "CONTRACT_VAL.warmonger", "CONTRACT_VAL.warmongerStep",
     "CONTRACT_VAL.hunt", "CONTRACT_VAL.sack", "CONTRACT_VAL.topple",
     "TWIST.MARKET", "TWIST.BLOODMOON", "TWIST.SIEGE", "TWIST.IRON", "TWIST.HILL", "TWIST.GOLDRUSH", "TWIST.GLORY",
     "BLESS.siege", "BLESS.siegeDr", "BLESS.furyMs", "BLESS.furyAs",

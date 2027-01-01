@@ -600,7 +600,7 @@ function fightDay(W, dayKey, at, opts) {
   doc.feuds = Array.from(new Set((feuds || []).concat(res.feudsNew || []))); doc.mercs = mercs || {}; doc.trapsUsed = res.trapsUsed || []; doc.inputs = inputs; // the exact orders fought, so replaying never depends on orders that were edited or lost later
   doc.resultHash = battleHash(res); // a fingerprint of the outcome: every device that replays this battle must arrive at the same one
   { // contracts are paid on top of the battle's own result (after the fingerprint, which covers the fight alone)
-    const cs = settleContracts(res, picks, offers, twist); doc.contracts = cs; doc.offers = offers; doc.foes = battleFoes(res); if (twist) doc.twist = twist;
+    const cs = settleContracts(res, picks, offers, twist, dayNo); doc.contracts = cs; doc.offers = offers; doc.foes = battleFoes(res); if (twist) doc.twist = twist;
     Object.entries(cs).forEach(([pid, c]) => { const r = doc.results.find(x => x.pid === pid); if (r) { r.points += c.pts; if (c.pts) { r.contract = c.pts; if (r.pts) r.pts = { ...r.pts, contract: c.pts }; } } if (c.gold) { doc.gold[pid] = (doc.gold[pid] || 0) + c.gold; doc.goldBreak[pid] = { ...(doc.goldBreak[pid] || {}), contract: ((doc.goldBreak[pid] || {}).contract || 0) + c.gold }; } });
   }
   if (typeof settleBets === "function") { // tavern wagers settle on top of the battle result (after the fingerprint)
