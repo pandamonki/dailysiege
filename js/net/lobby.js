@@ -1123,14 +1123,15 @@ function installSheet() { // how to put the game on the home screen
 }
 function warGroupsData() {
   const wars = [...(window.DS?.wars || [])], current = warGroupId();
-  if (LIVE.config && current) {
-    const i = wars.findIndex(w => w.id === current);
+  if (LIVE.config) {
+    const cid = current || "";
+    const i = cid ? wars.findIndex(w => w.id === cid) : -1;
     if (i !== -1) wars.splice(i, 1);
     wars.unshift({
-      id: current,
+      id: cid,
       name: LIVE.config.name || "",
       frontName: LIVE.config.frontName || "",
-      groupKey: LIVE.config.groupKey || "",
+      groupKey: LIVE.config.groupKey || cid || "__cur__",
       modeId: LIVE.config.modeId || "classic",
       host: hostLabel(),
       isHost: warHost(),
