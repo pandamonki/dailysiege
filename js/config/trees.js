@@ -130,7 +130,7 @@ const TREES = {
       TN("Eagle Eye", "passive", "archer_a1", "+{0} tiles of range and +{1}% damage.", [[.25, .4375, .625], [6.25, 11.25, 15]]),
       TN("Arrow Volley", "trigger", "archer_a2", "Rains arrows (radius 1.5) for {0} + attack x.5 and slows 30% for 3s. Casts itself on 2+ enemies or an enemy hero within range + 0.5 tiles.", [[37.5, 52.5, 68.75]], ["#c8e07a", "volley", "rain", 1.6, "t"], 9),
       TN("Ricochet", "passive", "archer_a1", "Basic attacks have a {0}% chance to bounce to another enemy for 50% damage.", [[18.75, 31.25]]),
-      TN("Pinning Shot", "synergy", "archer_a1", "Targets hit by Arrow Volley take +{0}% damage from all pierce sources for 6s.", [[12.5, 18.75]]),
+      TN("Pinning Shot", "synergy", "archer_a1", "Targets hit by Arrow Volley take +{0}% damage from you, Snipers, and all pierce sources for 6s.", [[12.5, 18.75]]),
       TN("Barrage", "passive", "archer_a2", "Arrow Volley fires a second volley for half damage."),
       TN("Rain of Feathered Death", "ultimate", "archer_ult", "A huge arrow storm (radius 3.4, 14 waves) that also cuts enemies' attack speed by 40%. Drops on the densest fighting clump (and castles if in reach) within range + 1, or when low health or in sudden death.", [], ["#ffd36a", "rain", "rain", 2.5, "t"], 120),
     ] },
