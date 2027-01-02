@@ -170,7 +170,7 @@ function showIntro(it, done) {
   if (lone.length) sideHTML.push(side(wolf ? "Lone wolf" : "Lone lords", wolf ? `alone against ${inGroup.size} allied lords` : `${lone.length} lord${lone.length === 1 ? "" : "s"} · every one for themselves`, "#7a6338", lone));
   const sides = sideHTML.join(`<div class="ivs">VS</div>`), mine = groups.find(g => g.ids.includes(meId));
   const sumLine = mine ? `You are allied with ${mine.ids.filter(x => x !== meId).map(nm).join(" and ")}.` : groups.length ? "You have no allies today." : "No alliances stand today.";
-  el.innerHTML = `<div class="iwrap"><h2>The houses gather</h2><p class="isub">${it.fin2 ? "The final day. Alliances hold until only one is left standing, then it breaks: only one banner will win the war." : it.final ? "The final day. Every alliance is void and only one banner will stand." : "Day " + DAY_FOR_INTRO + " of the war. Here is who stands where."}</p>
+  el.innerHTML = `<div class="iwrap"><h2>The houses gather</h2><p class="isub">${isFixedTeamMode && (it.fin2 || it.final) ? "The final day. Fixed teams fight together to the end for the crown." : it.fin2 ? "The final day. Alliances hold until only one is left standing, then it breaks: only one banner will win the war." : it.final ? "The final day. Every alliance is void and only one banner will stand." : "Day " + DAY_FOR_INTRO + " of the war. Here is who stands where."}</p>
     <p class="isum">${sumLine}</p>
     ${moves}
     <div class="igrid" id="igrid"><svg class="ilines" id="ilines"></svg>${sides}</div>

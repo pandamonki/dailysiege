@@ -300,8 +300,13 @@ const A = {
     S.owned.forEach(u => { if (UNITS[u.type].cool) { if (placedAt(u.id)) { u.cool = UNITS[u.type].cool; delete S.place[placedAt(u.id)]; } else u.cool = Math.max(0, (u.cool || 0) - 1); } });
     LASTP = null;
     try { localStorage.setItem("lastbanner.pday", String(DAY)); } catch (e) {}
-    setupPractice(); ensureDaySnap(true); if (typeof home === "function") home();
-    toast(`Day ${DAY}. ${S.gain >= 0 ? "+" : ""}${S.gain} gold.`); sheet = null; },
+    const prevCastle = CASTLE && CASTLE.slice();
+    const hadDefs = (S.walls || []).some(w => !!placedAt(w.id)) || (S.traps || []).some(t => !!placedAt(t.id));
+    setupPractice(); sanitizePlace(); ensureDaySnap(true); if (typeof home === "function") home();
+    const climbMoved = !!(typeof modeDef === "function" && typeof practiceModeId === "function" && modeDef(practiceModeId()).rankedSeats && prevCastle && CASTLE && (prevCastle[0] !== CASTLE[0] || prevCastle[1] !== CASTLE[1]));
+    toast(climbMoved
+      ? `Day ${DAY}. ${S.gain >= 0 ? "+" : ""}${S.gain} gold. Castle moved by rank${hadDefs ? " — defences returned to reserve" : ""}.`
+      : `Day ${DAY}. ${S.gain >= 0 ? "+" : ""}${S.gain} gold.`); sheet = null; },
   castleup: () => { const nx = CASTLE_TIERS[ctNow()]; if (nx && avail() >= nx.cost) { S.gold -= nx.cost; S.castle = ctNow() + 1; ensureGarrison(); toast(`${nx.name} raised! Wave ${ctNow()} unlocked free. Daily income is now ${baseIncome(curDayNo()) + CASTLE_INCOME[ctNow() - 1]} gold.`); } },
   spinpick: k => {
     const sp = S.spin; if (!sp || !sp.offer.includes(k)) return;
@@ -833,10 +838,28 @@ document.addEventListener("change", e => {
     if (target) {
       const modes = typeof selectableModes === "function" ? selectableModes() : MODE_IDS;
       const picked = normModeId(s.value);
+      const prevMode = target.pMode || "classic";
       target.pMode = modes.includes(picked) ? picked : (modes[0] || "classic");
       const maps = typeof selectableMapsForMode === "function" ? selectableMapsForMode(target.pMode) : mapsForMode(target.pMode);
       target.pMap = maps.includes(target.pMap) ? target.pMap : (maps[0] || validMapForMode(target.pMap, target.pMode));
-      if (gameMode === "practice") { setupPractice(); sanitizePlace(); save(); home(); }
+      if (target.pMode !== prevMode && typeof modeEconomyFor === "function") {
+        const untouchedDay1 = (gameMode === "practice" ? DAY : practiceDay()) === 1
+          && !(target.owned && target.owned.length) && !(target.items && target.items.length)
+          && !(target.walls && target.walls.length) && !(target.traps && target.traps.length)
+          && (target.castle || 1) === 1;
+        if (untouchedDay1) {
+          const econ = modeEconomyFor("you", ["you", ...BOTS.map(b => b.id)], target.pMode);
+          target.gold = Math.round(START_GOLD * econ.startMul);
+        }
+      }
+      if (gameMode === "practice") {
+        setupPractice();
+        if (typeof allyPairsNow === "function" && target.lists && Array.isArray(target.lists.hostile)) {
+          const mates = new Set(allyGroup("you"));
+          target.lists.hostile = target.lists.hostile.filter(id => !mates.has(id));
+        }
+        sanitizePlace(); save(); home();
+      }
     }
     render(); return;
   }

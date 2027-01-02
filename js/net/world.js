@@ -331,7 +331,7 @@ function wTeamColours(pool, bannerOf) { // pool: [uid, player] in sign-up order
 }
 
 // ----- daily twist and contracts -----
-const wTwist = (W, dayKey) => dayTwist(wWeekOf(W, dayKey), wWeekdayOf(dayKey, W.config));
+const wTwist = (W, dayKey) => dayTwist(wWeekOf(W, dayKey), wWeekdayOf(dayKey, W.config), wMapId(W));
 // the three contracts offered to a lord for a day: one aimed at a rival, chosen from the board and from who hurt them last battle
 function wContractOffers(W, dayKey, uid) {
   const week = wWeekOf(W, dayKey), ids = wRoster(W, week).map(p => p.uid); if (!ids.includes(uid)) return [];
@@ -344,7 +344,7 @@ function wContractOffers(W, dayKey, uid) {
   const rivals = nonAllies.length ? nonAllies : ids.filter(id => id !== uid);
   const pts = wStandings(W, week, addDays(dayKey, -1)), lead = Object.entries(pts).filter(([p, v]) => v > 0 && ids.includes(p)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0];
   const prev = W.battles[addDays(dayKey, -1)], nemesis = prev && prev.week === week && prev.foes ? prev.foes[uid] || null : null;
-  return contractOffers({ uid, dayKey, rivals, leader: lead ? lead[0] : null, nemesis });
+  return contractOffers({ uid, dayKey, rivals, leader: lead ? lead[0] : null, nemesis, mapId: wMapId(W) });
 }
 // who hurt each lord most in a battle: whoever took their castle, else whoever slew their hero most often (tomorrow's Revenge contract)
 function battleFoes(res) {
@@ -423,7 +423,7 @@ function wModeTeams(W, week) {
 function wModeEconomy(W, week, uid) {
   const mId = wModeId(W);
   if (typeof modeEconomyFor !== "function") return { startMul: 1, baseMul: 1, role: null, label: "" };
-  return modeEconomyFor(uid, wRoster(W, week).map(p => p.uid), mId);
+  return modeEconomyFor(uid, wRoster(W, week).map(p => p.uid), mId, wTeamChoices(W));
 }
 function buildBattleInputs(W, dayKey, opts = {}) {
   const week = wWeekOf(W, dayKey), modeId = wModeId(W), mapId = wMapId(W), mDef = typeof modeDef === "function" ? modeDef(modeId) : {};

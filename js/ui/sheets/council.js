@@ -382,14 +382,24 @@ function combatLaneHTML() {
     <div class="olist grid3">${opts.map(([k, n, d]) => `<button class="opt${lane === k ? " on" : ""}" data-act="zlane" data-v="${k}" ${dis()}><b>${esc(n)}</b><span>${esc(d)}</span></button>`).join("")}</div>
     <p class="muted">Your army marches and fights along this lane before pushing into enemy keeps. Allies in other lanes will not abandon their lane.</p></div>`;
 }
+function mapHasHillNow() {
+  return typeof mapHasHill !== "function" || mapHasHill(typeof CURRENT_MAP_ID === "string" ? CURRENT_MAP_ID : "classic");
+}
 function pickTab() {
-  const hostile = S.lists.hostile, roles = Object.keys(PICK_ROLES).filter(k => !hostile.includes(k)), full = hostile.length >= pickMax();
+  const hasHill = mapHasHillNow();
+  const twoSidesLane = isTwoSidesNow() ? (["top", "mid", "bot"].includes(S.strategy?.lane) ? S.strategy.lane : defaultLaneForCastle(CASTLE, N)) : null;
+  const hillBlockedByLane = !!(twoSidesLane && twoSidesLane !== "mid");
+  const hostile = S.lists.hostile, roles = Object.keys(PICK_ROLES).filter(k => !hostile.includes(k) && (hasHill || k !== "@hill")), full = hostile.length >= pickMax();
   const dayNo = isLive() ? liveClock().dayNo : DAY, hillPts = dayNo === 7 ? HILL_PTS_FINALE : HILL_PTS;
-  const chip = k => `<button class="chip" data-act="lmove" data-v="hostile" data-k="${k}" ${full ? "disabled" : dis()}><i class="rico">${roleIco(k)}</i>${esc(PICK_ROLES[k])}${k === "@hill" ? ` (+${hillPts} pts)` : ""}</button>`;
+  const chip = k => {
+    const laneLock = k === "@hill" && hillBlockedByLane;
+    return `<button class="chip" data-act="lmove" data-v="hostile" data-k="${k}" ${full || laneLock ? "disabled" : dis()}${laneLock ? ` title="Switch to Mid lane to contest The Hill"` : ""}><i class="rico">${roleIco(k)}</i>${esc(PICK_ROLES[k])}${k === "@hill" ? (laneLock ? " (Mid lane only)" : ` (+${hillPts} pts)`) : ""}</button>`;
+  };
   // Start expanded when a choice is needed. Keep the player's choice through edits and live refreshes.
   if (sheet.targetsOpen == null) sheet.targetsOpen = !targetsReady();
   return `${combatLaneHTML()}<div class="sec tight"><h3>Today's targets <span class="cnt${hostile.length >= TARGETS_NEED() ? " ok" : ""}">${hostile.length}/${pickMax()}</span></h3>
       <p class="muted">${S.strategy?.front === "hunt" ? "Hunt in order. When a hero falls, move on to the next." : `In order · then ${fallbackLabel()}.`}</p>
+      ${hillBlockedByLane && hostile.includes("@hill") ? `<p class="zwarn">⚠ The Hill is in Mid lane — switch to Mid lane above or remove The Hill from your targets.</p>` : ""}
       ${S.tgtOk === false && hostile.length ? `<div class="tkeep"><span>Kept from yesterday. Keep them, or change them below.</span><button class="btn small wax" data-act="tgtkeep" ${dis()}>Keep these targets</button></div>` : ""}
       ${targetSlotsHTML()}
       <details class="tgtfold"${sheet.targetsOpen ? " open" : ""}><summary>${hostile.length ? "Change or add targets" : "Choose targets &amp; roles"}</summary>
@@ -416,7 +426,8 @@ function zoneOrdersHTML(st) {
   const fr = FRONT_PLANS.includes(st.front) ? st.front : "assault";
   const dayNo = isLive() ? liveClock().dayNo : DAY, hillPts = dayNo === 7 ? HILL_PTS_FINALE : HILL_PTS;
   const opt = (act, k, cur, [n, d], extra = "") => `<button class="opt${cur === k ? " on" : ""}" data-act="${act}" data-v="${k}"${extra} ${dis()}><b>${esc(n)}</b><span>${esc(d)}</span></button>`;
-  return `<div class="sec tight"><h3>Attack plan</h3><div class="olist grid3">${FRONT_PLANS.map(k => opt("zfront", k, fr, FRONT_INFO[k])).join("")}</div><p class="muted">Target <b>The Hill</b> in Targets above (+${hillPts} pts for ${HILL_CAPTURE_SECS}s uncontested capture).</p>${zoneJobsHTML()}</div>`;
+  const hillNote = mapHasHillNow() ? `<p class="muted">Target <b>The Hill</b> in Targets above (+${hillPts} pts for ${HILL_CAPTURE_SECS}s uncontested capture).</p>` : "";
+  return `<div class="sec tight"><h3>Attack plan</h3><div class="olist grid3">${FRONT_PLANS.map(k => opt("zfront", k, fr, FRONT_INFO[k])).join("")}</div>${hillNote}${zoneJobsHTML()}</div>`;
 }
 function temperCardHTML() {
   const st = S.strategy || {}, tp = TEMPERS.includes(st.temper) ? st.temper : "steady";
@@ -604,7 +615,7 @@ function fixedTeamsTab() {
     const mine = td.pids.includes(me);
     const roleNote = td.role === "rich" ? " · 2× start gold, 1.8× income" : td.role === "poor" ? " · 0.65× start gold, 0.7× income" : "";
     const sub = `${mine ? "Your alliance · " : ""}${lords.length} lord${lords.length === 1 ? "" : "s"}${roleNote}`;
-    const title = allianceTitle(lords[0] ? lords[0].name : "a lord");
+    const title = (mDef.twoSides || mDef.richPoor) && td.name ? td.name : allianceTitle(lords[0] ? lords[0].name : "a lord");
     return allianceCardHTML(title, sub, lords, animal, me, "", "", col);
   });
   return `<p class="twistnote"><b>${esc(mDef.name)}:</b> Teams fight as locked alliances all week with shared crests, banners, and team points.</p>

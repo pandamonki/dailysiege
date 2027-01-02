@@ -169,11 +169,11 @@ function modeTeams(uids, modeId, teamChoices = null) {
   return teams.filter(t => t.pids.length > 0);
 }
 
-// Look up a lord's economy modifiers in a war mode.
-function modeEconomyFor(uid, uids, modeId) {
+// Look up a lord's economy modifiers in a war mode (respecting optional lobby teamChoices).
+function modeEconomyFor(uid, uids, modeId, teamChoices = null) {
   const m = modeDef(modeId);
   if (!m.richPoor) return STD_ECON;
-  const teams = modeTeams(uids, modeId);
+  const teams = modeTeams(uids, modeId, teamChoices);
   if (!teams) return STD_ECON;
   if (teams[0].pids.includes(uid)) return RICH_ECON;
   if (teams[1].pids.includes(uid)) return POOR_ECON;

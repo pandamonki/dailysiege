@@ -74,7 +74,23 @@ const GUIDE = [
       keys: ["Betting: wager in 25g steps on Day Winner or First Knocked Out", "Public Tavern Book before battle and animated payouts at the end", "Mercenaries: ascending proxy auctions from Day 4 (set your max bid; hired bands march out 10 seconds in)"] },
   ] },
 ];
-const guidePages = mode => GUIDE.flatMap(c => c.pages.filter(p => !p.mode || p.mode === mode).map(p => Object.assign({ ch: c.id }, p)));
+const GUIDE_MODES_PAGE = {
+  t: "War modes & maps",
+  p: "Hosts can pick different war modes and battlefield maps during registration.",
+  hl: [
+    ["Ranked Climb", "Castles move daily by standings rank (defences return to reserve for free redeployment) and razing higher-ranked keeps pays escalating Climb bonuses (+2, +4, +6…)."],
+    ["Fixed-team modes", "Teams of 2, Teams of 3, Two Sides (3 lanes), and Rich vs Poor lock teams all week including Day 7 with no betrayal."],
+    ["Battlefield maps", "Timberwall, Three Trails (no Hill), Linear Ladder (no Hill), Two Sides (3 lanes + Hill), and Figure-8 (Dual Hills)."],
+  ],
+};
+const guidePages = mode => {
+  const showModes = typeof anyEventFeatureActive === "function" && (anyEventFeatureActive("allowWarModes") || anyEventFeatureActive("allowCustomMaps"));
+  return GUIDE.flatMap(c => {
+    const base = c.pages.filter(p => !p.mode || p.mode === mode).map(p => Object.assign({ ch: c.id }, p));
+    if (showModes && c.id === "battle") base.push(Object.assign({ ch: c.id }, GUIDE_MODES_PAGE));
+    return base;
+  });
+};
 const guideRead = () => { try { return JSON.parse(localStorage.getItem("ds.guide.read")) || []; } catch (e) { return []; } };
 function guideMarkRead(ch) { const r = guideRead(); if (r.includes(ch)) return; r.push(ch); try { localStorage.setItem("ds.guide.read", JSON.stringify(r)); } catch (e) {} }
 const guideFind = sel => guidePages("tour").findIndex(p => p.sel === sel);

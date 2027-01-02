@@ -232,13 +232,18 @@ function lordTagsHTML(pid, opts) {
     + (b.traitor ? `<span class="lordtag traitor" title="Branded a traitor for the rest of this war">TRAITOR</span>` : "");
 }
 function pointsGuideHTML() {
+  const hasHill = typeof mapHasHill !== "function" || mapHasHill(typeof CURRENT_MAP_ID === "string" ? CURRENT_MAP_ID : "classic");
+  const curMode = typeof currentWarModeId === "function" ? currentWarModeId() : "classic";
+  const showClimb = curMode === "ranked_climb" || (typeof anyEventFeatureActive === "function" && anyEventFeatureActive("allowWarModes"));
+  const isFixed = typeof modeDef === "function" && !!modeDef(curMode).fixedTeams;
   return `<details class="tgtfold"><summary>How points work</summary><ul class="pacts">
     <li><b>Last 3 castles standing:</b> 3 / 2 / 1 pts on Days 1–6 (4th+ score 0) · <b>5 / 3 / 2</b> on Day 7 Finale.</li>
-    <li><b>King of the Hill:</b> +${HILL_PTS} pts (+${HILL_PTS_FINALE} on Day 7) for ${HILL_CAPTURE_SECS}s cumulative uncontested capture.</li>
+    ${hasHill ? `<li><b>King of the Hill:</b> +${HILL_PTS} pts (+${HILL_PTS_FINALE} on Day 7) for ${HILL_CAPTURE_SECS}s cumulative uncontested capture.</li>` : ""}
     <li><b>Castles razed:</b> +${CASTLE_SCORE_PTS} pt per enemy castle destroyed (max ${CASTLE_SCORE_CAP}).</li>
+    ${showClimb ? `<li><b>Ranked Climb bonus:</b> +2, +4, +6… escalating bonus points in the same battle for razing higher-ranked castles.</li>` : ""}
     <li><b>Kingslayer:</b> +${KINGSLAYER_PTS} pts every day for destroying the 1st-place leader's castle.</li>
     <li><b>Daily contracts:</b> +1 / +1 / +2 pts (+60g / +120g / +160g; +1 pt on Day of Glory).</li>
-    <li><b>Betrayal:</b> +1 pt + 1 per prior day allied per knocked-out ally (max ${TREACHERY_CAP}).</li>
+    ${!isFixed ? `<li><b>Betrayal:</b> +1 pt + 1 per prior day allied per knocked-out ally (max ${TREACHERY_CAP}).</li>` : ""}
   </ul></details>`;
 }
 function fixedTeamGroupsFor(ids, modeId, nameFn) {
@@ -258,7 +263,9 @@ function fixedTeamGroupsFor(ids, modeId, nameFn) {
     const rv = typeof RIVALS !== "undefined" && Array.isArray(RIVALS) ? RIVALS.find(r => r.id === pid) : null;
     return (rv && rv.name) || pid;
   };
-  if (typeof allianceTitle === "function") groups.forEach(g => { g.name = allianceTitle(resolveName(g.pids[0])); });
+  if (!(mDef.twoSides || mDef.richPoor) && typeof allianceTitle === "function") {
+    groups.forEach(g => { g.name = allianceTitle(resolveName(g.pids[0])); });
+  }
   return groups;
 }
 function boardSheet() {
@@ -1143,18 +1150,30 @@ function patchSheet() {
     <div class="row"><button class="btn small" data-act="menuback">← Back</button></div></div>`;
 }
 
+function myModeEconomy() {
+  if (typeof modeEconomyFor !== "function") return { startMul: 1, baseMul: 1, role: null, label: "" };
+  if (isLive()) return typeof wModeEconomy === "function" ? wModeEconomy(LIVE, liveClock().week, LIVE.uid) : { startMul: 1, baseMul: 1, role: null, label: "" };
+  const mId = typeof practiceModeId === "function" ? practiceModeId() : "classic";
+  return modeEconomyFor("you", ["you", ...BOTS.map(b => b.id)], mId);
+}
 function goldSheet() {
   let under = 0; if (isLive()) { const ck = liveClock(), pts = standings(ck.week), ids = rosterFor(ck.week).map(p => p.uid); under = catchUpFor(LIVE.uid, pts, ids); }
-  const cb = CASTLE_INCOME[(S.castle || 1) - 1], ct = S.castle || 1, row = (img, l, v, c = "") => `<div class="trs${c}"><img alt="" src="${img}"><b>${v}</b><span>${l}</span></div>`, tot = baseIncome(curDayNo()) + cb + under;
+  const econ = myModeEconomy();
+  const rawBase = baseIncome(curDayNo());
+  const dayBase = econ.baseMul !== 1 ? Math.round(rawBase * econ.baseMul) : rawBase;
+  const baseLbl = econ.baseMul !== 1 ? `daily pay (${econ.label} ${econ.baseMul}×)` : "daily pay";
+  const cb = CASTLE_INCOME[(S.castle || 1) - 1], ct = S.castle || 1, row = (img, l, v, c = "") => `<div class="trs${c}"><img alt="" src="${img}"><b>${v}</b><span>${l}</span></div>`, tot = dayBase + cb + under;
   return head(null, "Treasury", "What you have and what tomorrow brings") + `<div class="body"><div class="trgrid">
     ${row("icons/ui/gold.webp", "gold to spend now", avail(), " big")}${reserved() ? row("icons/ui/allies.webp", "promised in offers and bids", reserved()) : ""}
-    ${row("icons/ui/day.webp", "daily pay", "+" + baseIncome(curDayNo()))}${cb ? row(`icons/ui/castle${ct}.webp`, `from your ${tierName(ct)}`, "+" + cb) : row("icons/ui/castle1.webp", `from your castle. A Fortress pays +${CASTLE_INCOME[1]} a day`, "+0")}${under ? row("icons/ui/coin.webp", "catch-up gold", "+" + under) : ""}
+    ${row("icons/ui/day.webp", baseLbl, "+" + dayBase)}${cb ? row(`icons/ui/castle${ct}.webp`, `from your ${tierName(ct)}`, "+" + cb) : row("icons/ui/castle1.webp", `from your castle. A Fortress pays +${CASTLE_INCOME[1]} a day`, "+0")}${under ? row("icons/ui/coin.webp", "catch-up gold", "+" + under) : ""}
     ${row("icons/skills/archer_b3_t3b.webp", "tomorrow before spoils", "+" + tot, " sum")}</div>
     <div class="row" style="margin-top:12px"><button class="btn small" data-act="open" data-v="bounties">Battle bounties &amp; spoils</button></div></div>`;
 }
 
 function bountiesSheet() {
-  return head("icons/ui/gold.webp", "Battle bounties", "Gold earned from last hits and the hill") + `<div class="body">
+  const hasHill = typeof mapHasHill !== "function" || mapHasHill(typeof CURRENT_MAP_ID === "string" ? CURRENT_MAP_ID : "classic");
+  const isFixed = typeof modeDef === "function" && typeof currentWarModeId === "function" && !!modeDef(currentWarModeId()).fixedTeams;
+  return head("icons/ui/gold.webp", "Battle bounties", hasHill ? "Gold earned from last hits and the hill" : "Gold earned from last hits and bounties") + `<div class="body">
     <div class="sec tight"><h3>Last-hit spoils</h3><ul class="notes">
       <li><b>Soldiers, towers &amp; mercenaries:</b> 5% of unit cost per last hit (+${GOLD_KILL.militia}g militia, +${GOLD_KILL.guard}g free guard, +${GOLD_KILL.summon}g summon).</li>
       <li><b>Enemy heroes:</b> ${HERO_KILL_BASE}g + ${HERO_KILL_PER_LVL}g per hero level (plus +8% per level if they outlevel your hero).</li>
@@ -1164,10 +1183,13 @@ function bountiesSheet() {
       <li>From Day 2 onward, top-3 lords carry a leaderboard bounty: <b>+${BOUNTY.base + BOUNTY.rank[0]}g</b> (1st), <b>+${BOUNTY.base + BOUNTY.rank[1]}g</b> (2nd), or <b>+${BOUNTY.base + BOUNTY.rank[2]}g</b> (3rd), plus <b>+${BOUNTY.perLvl}g</b> per hero level.</li>
       <li>Razing their <b>keep</b> pays the full bounty; slaying their <b>hero</b> pays <b>1/3rd</b> of the bounty.</li>
     </ul></div>
-    <div class="sec tight"><h3>Centre hill bonuses</h3><ul class="notes">
+    ${isFixed ? `<div class="sec tight"><h3>Team streak bounty</h3><ul class="notes">
+      <li>When one team wins consecutive days, every member carries a streak bounty scaling with the streak length for hero kills and razed keeps.</li>
+    </ul></div>` : ""}
+    ${hasHill ? `<div class="sec tight"><h3>Centre hill bonuses</h3><ul class="notes">
       <li><b>Holding the hill:</b> +2g every 2 seconds while your side controls the centre.</li>
       <li><b>Hill kills:</b> Last hits inside the hill pay <b>1.5×</b> gold, and while your hero stands on the hill your army earns <b>+25%</b> bonus gold.</li>
-    </ul></div>
+    </ul></div>` : ""}
     <div class="row"><button class="btn small" data-act="open" data-v="gold">← Back to Treasury</button></div></div>`;
 }
 

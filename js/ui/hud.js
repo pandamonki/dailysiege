@@ -130,9 +130,10 @@ function noticeboardHTML(tw) {
     }
   }
   const dayNo = isLive() ? liveClock().dayNo : DAY;
+  const nbHasHill = typeof mapHasHill !== "function" || mapHasHill(typeof CURRENT_MAP_ID === "string" ? CURRENT_MAP_ID : "classic");
   const day1 = dayNo <= 1, eff = day1 ? `<p class="nbwel"><b>Welcome to the first day of the war!</b> Set your castle, raise your army and seal your orders. The daily effects begin tomorrow.</p>` : tw ? twistStripHTML(false, true) : "";
   const mult = dayNo === 7
-    ? `<p class="twistnote"><b>Day 7 Finale:</b> Top 3 placement pays 5 / 3 / 2, King of the Hill pays +${HILL_PTS_FINALE}, and destroying the 1st-place leader's castle pays +${KINGSLAYER_PTS} Kingslayer.</p>`
+    ? `<p class="twistnote"><b>Day 7 Finale:</b> Top 3 placement pays 5 / 3 / 2${nbHasHill ? `, King of the Hill pays +${HILL_PTS_FINALE},` : ""} and destroying the 1st-place leader's castle pays +${KINGSLAYER_PTS} Kingslayer.</p>`
     : dayNo >= KINGSLAYER_FROM_DAY
       ? `<p class="twistnote"><b>Kingslayer active:</b> Destroying the 1st-place leader's castle pays +${KINGSLAYER_PTS} bonus points every day.</p>`
       : "";
@@ -148,12 +149,32 @@ function noticeboardHTML(tw) {
     }
   }
   let teamBtySec = "";
-  if (isLive() && typeof wModeTeams === "function" && typeof wTeamWinStreak === "function") {
+  if (typeof modeTeams === "function" && typeof teamBountyHero === "function") {
     try {
-      const ck = liveClock(), ft = wModeTeams(LIVE, ck.week);
-      const st = ft ? wTeamWinStreak(LIVE, ck.week, ck.planDay, ft) : null;
+      let st = null, tg = null;
+      if (isLive() && typeof wModeTeams === "function" && typeof wTeamWinStreak === "function") {
+        const ck = liveClock(), ft = wModeTeams(LIVE, ck.week);
+        st = ft ? wTeamWinStreak(LIVE, ck.week, ck.planDay, ft) : null;
+        tg = typeof fixedTeamGroupsFor === "function" ? fixedTeamGroupsFor(rosterFor(ck.week).map(p => p.uid), LIVE.config?.modeId) : null;
+      } else if (!isLive() && S && S.pHist && typeof practiceModeId === "function") {
+        const mId = practiceModeId(), uids = ["you", ...BOTS.map(b => b.id)];
+        const ft = modeTeams(uids, mId);
+        if (ft && ft.length) {
+          let streak = 0, teamId = null;
+          for (let d = DAY - 1; d >= 1; d--) {
+            const b = S.pHist["day" + d]; if (!b || !b.results) break;
+            const byPid = Object.fromEntries(b.results.map(r => [r.pid, r.points || 0]));
+            const ranked = ft.map(t => ({ id: t.id, pts: t.pids.reduce((s, u) => s + (byPid[u] || 0), 0) })).sort((a, b2) => b2.pts - a.pts);
+            if (!ranked[0] || ranked[0].pts <= 0 || (ranked[1] && ranked[1].pts === ranked[0].pts)) break;
+            if (!teamId) { teamId = ranked[0].id; streak = 1; }
+            else if (ranked[0].id === teamId) streak++;
+            else break;
+          }
+          if (streak > 0 && teamId) st = { teamId, streak };
+          tg = typeof fixedTeamGroupsFor === "function" ? fixedTeamGroupsFor(uids, mId) : null;
+        }
+      }
       if (st && st.streak > 0) {
-        const tg = typeof fixedTeamGroupsFor === "function" ? fixedTeamGroupsFor(rosterFor(ck.week).map(p => p.uid), LIVE.config?.modeId) : null;
         const tObj = tg && tg.find(g => g.id === st.teamId);
         const tName = (tObj && tObj.name) || "The leading team";
         teamBtySec = `<div class="nbsec"><small>Team Streak Bounty (×${st.streak})</small><p><b>${esc(tName)}</b> have won ${st.streak} day${st.streak === 1 ? "" : "s"} in a row. Slaying their heroes pays <b>+${teamBountyHero(st.streak)}g</b> and razing their castles pays <b>+${teamBountyCastle(st.streak)}g</b>.</p></div>`;

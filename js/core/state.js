@@ -40,8 +40,17 @@ let sel = null, sheet = null;
 function sanitizePlace() {
   dedupePlace(S.place);
   const moved = (castle, size) => castle && (castle[0] !== CASTLE[0] || castle[1] !== CASTLE[1] || (size && size !== N));
-  if (zoneSet?.size && (moved(S.placeCastle, S.placeN) || moved(S.daySnap?.placeCastle, S.daySnap?.placeN) || moved(S.sealedStart?.placeCastle, S.sealedStart?.placeN) || moved(S.sealedSnap?.castle, S.sealedSnap?.mapN))) {
+  const myMoved = moved(S.placeCastle, S.placeN);
+  const hadPlacedDefs = myMoved && ((S.walls || []).some(w => !!placedAt(w.id)) || (S.traps || []).some(t => !!placedAt(t.id)));
+  if (zoneSet?.size && (myMoved || moved(S.daySnap?.placeCastle, S.daySnap?.placeN) || moved(S.sealedStart?.placeCastle, S.sealedStart?.placeN) || moved(S.sealedSnap?.castle, S.sealedSnap?.mapN))) {
     remapPlanningState(S, S.placeCastle || CASTLE, S.placeN || N, CASTLE, N, zoneSet);
+    if (myMoved && typeof isLive === "function" && isLive() && typeof modeDef === "function" && typeof currentWarModeId === "function" && modeDef(currentWarModeId()).rankedSeats) {
+      const tag = typeof planDayTag === "function" ? planDayTag() : "";
+      if (tag && S._climbMovedTag !== tag) {
+        S._climbMovedTag = tag;
+        if (typeof toast === "function") toast(`Ranked Climb: your castle moved by rank${hadPlacedDefs ? " — walls, towers, and traps returned to reserve" : ""}.`);
+      }
+    }
   }
   Object.keys(S.place || {}).forEach(k => { if (!zoneSet.has(k) || isGroundTrap(findTrap(S.place[k]))) delete S.place[k]; });
   const trapped = new Set();

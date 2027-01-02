@@ -400,3 +400,62 @@ test("Two Sides has evenly aligned castles, rectangular deploy zones, 3-lane div
     });
   }
 });
+
+test("Rich vs Poor economy respects lobby teamChoices, No-Hill maps exclude Hill twists/contracts, and Figure-8 serializes dual-hill replay frames", () => {
+  const sim = loadSim({ strict: true });
+  const modeEconomyFor = sim.get("modeEconomyFor");
+  const dayTwist = sim.get("dayTwist");
+  const contractOffers = sim.get("contractOffers");
+  const seatLayout = sim.get("seatLayout");
+  const armySpots = sim.get("armySpots");
+  const SEAT_COLORS = sim.get("SEAT_COLORS");
+  const PRIORITIES = sim.get("PRIORITIES");
+  const emptyTree = sim.get("emptyTree");
+  const runBattle = sim.get("runBattle");
+
+  // 1. Rich vs Poor economy respects lobby teamChoices (seat 5 choosing "rich" gets Rich econ)
+  const uids = ["u1", "u2", "u3", "u4", "u5", "u6"];
+  const choices = { u5: "rich", u6: "rich" };
+  assert.equal(modeEconomyFor("u5", uids, "richpoor", choices).role, "rich", "u5 picking Rich receives Rich economy");
+  assert.equal(modeEconomyFor("u5", uids, "richpoor", choices).startMul, 2.0);
+  assert.equal(modeEconomyFor("u1", uids, "richpoor", choices).role, "poor", "u1 bumped to Rebels receives Poor economy");
+  assert.equal(modeEconomyFor("u1", uids, "richpoor", choices).baseMul, 0.7);
+
+  // 2. No-Hill maps (organic3, ladder) never roll Golden Hill twist or Battle for the Hill contract
+  for (const noHillMap of ["organic3", "ladder"]) {
+    for (let d = 2; d <= 7; d++) {
+      for (const wk of ["2027-01-04", "2027-01-11", "2027-01-18", "practice"]) {
+        assert.notEqual(dayTwist(wk, d, noHillMap), "hill", `${noHillMap} must never roll Golden Hill twist`);
+      }
+    }
+    for (let d = 1; d <= 30; d++) {
+      const offers = contractOffers({ uid: "u1", dayKey: `2027-01-${String(d).padStart(2, "0")}`, rivals: ["u2", "u3"], mapId: noHillMap });
+      assert.equal(offers.some(k => k.startsWith("hill")), false, `${noHillMap} must never offer Battle for the Hill contract`);
+    }
+  }
+
+  // 3. Figure-8 Dual Hills serializes independent hill progress in replay frames (fr.hs)
+  const L4 = seatLayout(4, true, "figure8");
+  const figPlans = ["p1", "p2", "p3", "p4"].map((uid, i) => {
+    const sp = armySpots(L4.castles[i], L4.N, "figure8");
+    return {
+      pid: uid, name: uid, color: SEAT_COLORS[i], cls: "warrior", castle: L4.castles[i],
+      level: 5, castleTier: 1, ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree: emptyTree(),
+      items: [], gear: {}, defences: {}, unitUp: {},
+      pieces: [{ kind: "champ", r: sp.champ[0], c: sp.champ[1] }],
+      targets: ["@hill"],
+      tmode: "list", heading: "near", stance: "aggressive", prio: PRIORITIES.slice(), rules: [],
+      pacts: [], offers: {}, replies: {}, terms: {}, bids: {}, bets: {},
+      itemV5: true, trapV2: true, sdV2: true, wallV2: true, engV2: true, ordV2: true, skV2: true,
+      shellV2: true, itemV6: true, auraV2: true, allyV2: true, placeV2: true, waveV2: true,
+      waveV3: true, waveV4: true, balV5: true, finV2: true, lvlV2: true, zoneV1: true, timeV1: true, tuneV1: true,
+    };
+  });
+  const figRes = runBattle(figPlans, 4242, {
+    N: L4.N, mapId: "figure8", treesV1: true, suddenV1: true, balV2: true, balV3: true,
+    fairV1: true, pickV1: true, balV4: true, heroV3: true, dayNo: 1, fast: false,
+  });
+  const hsFrames = figRes.frames.filter(f => Array.isArray(f.hs) && f.hs.length === 2);
+  assert.ok(hsFrames.length > 0, "Figure-8 replay frames serialize dual-hill progress in fr.hs");
+  assert.ok(hsFrames.some(f => f.hs.some(h => h && h[3] > 0)), "Figure-8 fr.hs records non-zero capture progress");
+});

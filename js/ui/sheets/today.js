@@ -2,16 +2,17 @@
 
 // ----- today's twist and contracts, on this device -----
 const contractsOn = () => true;
-const pracTwist = () => dayTwist("practice", DAY);
+const pracTwist = () => dayTwist("practice", DAY, typeof practiceMapId === "function" ? practiceMapId() : "classic");
 function myTwist() { if (!S) return null; return isLive() ? wTwist(LIVE, liveClock().planDay) : pracTwist(); }
-function tomorrowTwist() { if (isLive()) { const ck = liveClock(); return ck.dayNo >= 7 ? undefined : wTwist(LIVE, addDays(ck.planDay, 1)); } return DAY >= 7 ? undefined : dayTwist("practice", DAY + 1); }
+function tomorrowTwist() { if (isLive()) { const ck = liveClock(); return ck.dayNo >= 7 ? undefined : wTwist(LIVE, addDays(ck.planDay, 1)); } return DAY >= 7 ? undefined : dayTwist("practice", DAY + 1, typeof practiceMapId === "function" ? practiceMapId() : "classic"); }
 function pracOffers() {
   const allies = new Set();
-  (S && S.pairs || []).forEach(s => { const [a, b] = Array.isArray(s) ? s : String(s).split("|"); if (a === "you") allies.add(b); else if (b === "you") allies.add(a); });
+  const pairs = typeof allyPairsNow === "function" ? allyPairsNow() : (S && S.pairs || []);
+  pairs.forEach(s => { const [a, b] = Array.isArray(s) ? s : String(s).split("|"); if (a === "you") allies.add(b); else if (b === "you") allies.add(a); });
   const allRivals = RIVALS.map(r => r.id), nonAllies = allRivals.filter(id => !allies.has(id));
   const rivals = nonAllies.length ? nonAllies : allRivals;
   const lead = Object.entries(practiceBoard() || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])[0];
-  return contractOffers({ uid: "you", dayKey: "practice-" + DAY, rivals, leader: lead ? lead[0] : null, nemesis: null });
+  return contractOffers({ uid: "you", dayKey: "practice-" + DAY, rivals, leader: lead ? lead[0] : null, nemesis: null, mapId: typeof practiceMapId === "function" ? practiceMapId() : "classic" });
 }
 function myOffers() { if (!S || !contractsOn()) return []; return isLive() ? wContractOffers(LIVE, liveClock().planDay, LIVE.uid) : pracOffers(); }
 const cxName = id => isLive() ? nameOf(id) : ((RIVALS.find(r => r.id === id) || {}).name || "A rival");
@@ -57,13 +58,14 @@ function personalReport(R) {
   const facts = [];
   if (ab && (ab[1].dmg + ab[1].heal) > 0) facts.push(`Best skill: <b>${esc(ab[0])}</b>, ${Math.round(ab[1].dmg).toLocaleString()} damage${ab[1].heal > 50 ? ` and ${Math.round(ab[1].heal)} healing` : ""} from ${ab[1].casts || 0} cast${ab[1].casts === 1 ? "" : "s"}.`);
   facts.push(`You dealt <b>${Math.round(toCastle).toLocaleString()}</b> damage to enemy castles.`);
+  const repHasHill = typeof mapHasHill !== "function" || mapHasHill(R.mapId || (typeof CURRENT_MAP_ID === "string" ? CURRENT_MAP_ID : "classic"));
   if (st) {
     const atk = Object.entries(st.castleBy || {}).sort((a, b) => b[1] - a[1])[0];
     facts.push(res.fellAt != null ? `Your castle fell at <b>${fmt(res.fellAt)}</b>${st.fellTo ? ` to ${esc(N(st.fellTo))}` : ""}.` : `Your castle stood to the end with <b>${pct(st.castleEnd, 1)}%</b> health.`);
     if (atk) facts.push(`It took ${Math.round(st.castleTaken).toLocaleString()} damage, most from ${esc(N(atk[0]))} (${pct(atk[1], st.castleTaken)}%).`);
     if (st.wallHit > 0) facts.push(`Your fences soaked up ${Math.round(st.wallHit).toLocaleString()} damage.`);
     if (st.waves && st.waves.length) facts.push(`Reinforcements marched out at ${st.waves.map(fmt).join(", ")}.`);
-    facts.push(st.onHill ? `Your hero spent ${st.onHill} seconds on the battleground${st.hold ? `, and you held it alone for ${st.hold}` : ""}.` : `Your hero never reached the battleground.`);
+    if (repHasHill) facts.push(st.onHill ? `Your hero spent ${st.onHill} seconds on the battleground${st.hold ? `, and you held it alone for ${st.hold}` : ""}.` : `Your hero never reached the battleground.`);
   }
   // takeaways: what to change tomorrow, tied to a decision on the planning screen
   const tips = [];
@@ -71,7 +73,7 @@ function personalReport(R) {
   if (hero && (hero.deaths || 0) >= 2) tips.push(`Your hero fell ${hero.deaths} times. More armour, a retreat rule in Orders, or a wave that hunts heroes would keep it fighting.`);
   if (units.length >= 3 && total > 0 && pct(units.reduce((a, u) => a + (u.dealt || 0), 0), total) < 30) tips.push(`Your soldiers dealt under a third of your damage. Train them, or change who they hit first in Orders.`);
   if (toCastle < 250 && res.castles === 0) tips.push(`You barely touched enemy castles, and each castle razed pays 125g in spoils to strengthen your army. Try a weaker target, or bring siege.`);
-  if (st && !st.onHill && tips.length < 3) tips.push(`Holding the battleground pays gold and hero experience, and it is the Battle for the Hill contract.`);
+  if (repHasHill && st && !st.onHill && tips.length < 3) tips.push(`Holding the battleground pays gold and hero experience, and it is the Battle for the Hill contract.`);
   const c = R.contracts && R.contracts[me], ck = c && contractParse(c.key), cxDay = replay.day ? weekdayOf(replay.day) : DAY;
   const cline = c && ck ? `<div class="cxres ${c.ok ? "ok" : "no"}"><span>${ck.c.icon}</span><div><b>${c.ok ? "Contract complete" : "Contract missed"}: ${esc(ck.c.name)}</b><small>${esc(contractText(c.key, N, cxDay))}</small></div><em>${c.ok ? (R.rehearsal ? `would pay +${c.pts} pt${c.pts === 1 ? "" : "s"} · +${c.gold}g` : `+${c.pts} pt${c.pts === 1 ? "" : "s"} · +${c.gold}g`) : "no bonus"}</em></div>` : "";
   const tw = R.twist ? twistInfo(R.twist) : null;

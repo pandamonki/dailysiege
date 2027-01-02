@@ -1197,7 +1197,7 @@ function drawRuneportFx(e, time) {
   ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = `rgba(200,170,255,${.7 * (1 - k)})`; ctx.fillRect(x - ts * .12, y - ts * (1.4 - k * .4), ts * .24, ts * 1.4); ctx.beginPath(); ctx.ellipse(x, y, ts * (.3 + .5 * k), ts * (.14 + .2 * k), 0, 0, 7); ctx.fill(); ctx.restore();
 }
 
-// Compact Hill capture progress HUD pill (Leader + Your progress while unclaimed, plus brief claimed banner)
+// Compact Hill capture progress HUD pill (Leader + Your progress while unclaimed, plus brief claimed banner; supports Dual Hills on Figure-8)
 function drawHillOverlay() {
   const R = replay && replay.res; if (!R || !R.frames || !R.frames.length) return;
   const time = replay.time;
@@ -1206,12 +1206,50 @@ function drawHillOverlay() {
   let i = Math.min(fr.length - 1, Math.max(0, Math.floor(time / FRAME_DT)));
   while (i < fr.length - 1 && fr[i + 1].t <= time) i++;
   while (i > 0 && fr[i].t > time) i--;
+  const nm = p => (R.names && R.names[p]) || (R.results && (R.results.find(x => x.pid === p) || {}).name) || "A lord";
+  const hs = fr[i] && Array.isArray(fr[i].hs) ? fr[i].hs : null;
+  if (hs) {
+    const names = ["Summit", "Lower"];
+    const active = [];
+    hs.forEach((h, hi) => {
+      if (!h) return;
+      const [actIdx, actProg, leadIdx, leadProg, , hState] = h;
+      if (leadProg <= 0 && hState === 0) return;
+      const claimEv = (R.events || []).find(e => e.ty === "hillclaim" && (e.hi === hi || (e.hi == null && hi === 0)));
+      if (hState === 3 && (!claimEv || time - claimEv.t > 3.5)) return;
+      const leadPid = leadIdx >= 0 ? R.order[leadIdx] : null;
+      const actPid = actIdx >= 0 ? R.order[actIdx] : null;
+      const topPid = hState === 1 && actPid ? actPid : leadPid;
+      const topPct = hState === 1 && actPid ? actProg : leadProg;
+      const topCol = topPid ? R.colors[topPid] : "#e2b33c";
+      const who = topPid ? (topPid === R.me ? "You" : nm(topPid)) : "Contested";
+      active.push({ label: `⛰ ${names[hi] || "Hill"} · ${who}`, pct: topPct, col: topCol, hState });
+    });
+    if (!active.length) return;
+    const w = Math.min(236, vw - 24), pad = 8, barH = 7, rowH = 22, boxH = 8 + active.length * rowH;
+    const x = (vw - w) / 2, y = Math.max(54, vh * .085);
+    const anyClaim = active.some(a => a.hState === 3), anyCont = active.some(a => a.hState === 2);
+    ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = "rgba(18,12,8,.78)";
+    ctx.strokeStyle = anyCont ? "#ffae36" : anyClaim ? "#ffd34d" : "rgba(226,179,60,.6)";
+    ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(x, y, w, boxH, 8); ctx.fill(); ctx.stroke();
+    active.forEach((a, idx2) => {
+      const ry = y + 5 + idx2 * rowH;
+      ctx.font = "700 11px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillStyle = "#f6e4b8"; ctx.fillText(a.label, x + pad, ry, w - pad * 2 - 48);
+      ctx.textAlign = "right"; ctx.fillStyle = a.hState === 2 ? "#ffae36" : "#ffd34d";
+      ctx.fillText(a.hState === 3 ? "CLAIMED!" : a.hState === 2 ? "CONTESTED" : `${a.pct}%`, x + w - pad, ry);
+      ctx.fillStyle = "rgba(255,255,255,.16)"; ctx.fillRect(x + pad, ry + 13, w - pad * 2, barH);
+      ctx.fillStyle = a.col || "#e2b33c"; ctx.fillRect(x + pad, ry + 13, (w - pad * 2) * Math.min(1, a.pct / 100), barH);
+    });
+    ctx.restore();
+    return;
+  }
   const h = fr[i] && fr[i].h; if (!h) return;
   const [actIdx, actProg, leadIdx, leadProg, myProg, hState] = h;
   if (leadProg <= 0 && hState === 0) return;
   const claimEv = (R.events || []).find(e => e.ty === "hillclaim");
   if (hState === 3 && (!claimEv || time - claimEv.t > 3.5)) return;
-  const nm = p => (R.names && R.names[p]) || (R.results && (R.results.find(x => x.pid === p) || {}).name) || "A lord";
   const leadPid = leadIdx >= 0 ? R.order[leadIdx] : null;
   const actPid = actIdx >= 0 ? R.order[actIdx] : null;
   const showMine = hState !== 3 && myProg > 0 && leadPid !== R.me;
@@ -1234,7 +1272,9 @@ function drawHillOverlay() {
   const topSilk = R.fixedTeams && topPid && silks ? silks.get(topPid) : null;
   const topCol = topSilk ? topSilk.col : (topPid ? R.colors[topPid] : "#e2b33c");
   const topLead = (topSilk && topSilk.lead) || topPid;
-  const topName = topPid ? (R.fixedTeams && typeof allianceTitle === "function" ? allianceTitle(nm(topLead)) : (topPid === R.me ? "You" : nm(topPid))) : "The Hill";
+  const tGroups = R.fixedTeams && typeof fixedTeamGroupsFor === "function" ? fixedTeamGroupsFor(R.order, R.modeId, nm) : null;
+  const topGroup = tGroups && topPid ? tGroups.find(g => g.pids.includes(topPid)) : null;
+  const topName = topPid ? (topGroup ? topGroup.name : R.fixedTeams && typeof allianceTitle === "function" ? allianceTitle(nm(topLead)) : (topPid === R.me ? "You" : nm(topPid))) : "The Hill";
   const topLbl = `⛰ ${topName}`;
   drawRow(y + 5, topLbl, topPct, topCol);
   const mySilk = R.fixedTeams && silks ? silks.get(R.me) : null;

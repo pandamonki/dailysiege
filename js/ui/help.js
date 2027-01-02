@@ -76,7 +76,7 @@ const HELP = {
     ["Winning & lone wolf", "Winning allies share top places by castle health (on Day 7, the last alliance breaks so one lord wins). The last lord outside all alliances gains 10% damage and health per allied lord still standing, capped at 30%. Your castle and army keep the same health percentage when this bonus changes."],
   ]],
   contracts: ["Contracts", [
-    ["Daily contracts", "Pick one of three contracts: Easy (gold only), Hard (+1 pt), or non-ally Rival (+2 pts). Easy and Hard contracts are shared by all lords each day; Day of Glory adds +1 bonus point."],
+    ["Daily contracts", "Pick one of three contracts: Easy (+1 pt, +60g), Hard (+1 pt, +120g), or non-ally Rival (+2 pts, +160g). Easy and Hard contracts are shared by all lords each day; Day of Glory adds +1 bonus point."],
     ["Daily twist", "Each day's battlefield modifier is shown below. Tap the ! above the map for the Daily Noticeboard, alliance news and shortcuts."],
   ]],
   rituals: ["Rituals", [
@@ -117,6 +117,12 @@ const HELP = {
   deploy: ["Deploy here", "Choose a reserve soldier for this tile. Reserve holds up to 6 bench slots separately from your 6 field places."],
   spells: ["Spell book", "Every ability for every hero class with its recharge time. Useful for comparing classes or scouting rivals."],
 };
+function modesFeatureLive() {
+  return typeof anyEventFeatureActive === "function" && anyEventFeatureActive("allowWarModes");
+}
+function mapsFeatureLive() {
+  return typeof anyEventFeatureActive === "function" && anyEventFeatureActive("allowCustomMaps");
+}
 function helpFor(s) {
   if (!s) return null;
   const t = s.type;
@@ -131,7 +137,24 @@ function helpFor(s) {
     return [title, [...body, ["Totems in battle", "Look for the soft green glow of Grounding Totem. It protects allies within 2.5 tiles for up to 8.5 seconds. Sparks rise from allies it heals. The tall golden carving is Totem of the Titan. Tap either to see its effects."]]];
   }
   if (t === "castle") { const tab = s.lobby ? "banner" : (s.tab || "recruit"); return HELP[tab] || null; }
-  if (t === "orders") { const tab = ["strategy", "tactics", "alliances", "rituals", "contracts"].includes(s.tab) ? s.tab : (s.grp === "alli" ? "alliances" : "strategy"); return HELP[tab === "strategy" ? "strategyZones" : tab]; }
+  if (t === "orders") {
+    const tab = ["strategy", "tactics", "alliances", "rituals", "contracts"].includes(s.tab) ? s.tab : (s.grp === "alli" ? "alliances" : "strategy");
+    const base = HELP[tab === "strategy" ? "strategyZones" : tab];
+    if (tab === "strategy" && mapsFeatureLive()) {
+      return [base[0], [...base[1], ["Battlefield maps", "Some maps change objectives: Three Trails and Linear Ladder have no Hill, Figure-8 has two independent Hills (Summit and Lower), and Two Sides divides the field into Top, Mid (Hill), and Bottom lanes."]]];
+    }
+    if (tab === "alliances" && modesFeatureLive()) {
+      return [base[0], [...base[1], ["Fixed-team modes", "In Teams of 2, Teams of 3, Two Sides, and Rich vs Poor, alliances are locked for the entire war including Day 7, and betrayal is disabled."]]];
+    }
+    return base;
+  }
+  if (t === "board" && modesFeatureLive()) {
+    const [title, body] = HELP.board;
+    return [title, [...body, ["War modes", "In Ranked Climb, castles reposition daily by rank and razing higher-ranked castles awards escalating Climb bonuses (+2, +4, +6…). In fixed-team modes, team members combine their points and keep their teams intact on Day 7."]]];
+  }
+  if (t === "bounties" && modesFeatureLive()) {
+    return [HELP.bounties[0], HELP.bounties[1] + " In fixed-team modes, teams on a win streak also carry a Team Streak Bounty on their heroes and keeps."];
+  }
   if (t === "seal") {
     const locked = typeof S !== "undefined" && S && S.locked;
     if (!autoStartOn()) return HELP[locked ? "sealed" : "seal"];

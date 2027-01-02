@@ -127,6 +127,35 @@ function lordWeekHTML(p) {
   else body = upgradesListHTML(pl);
   return `<div class="wdet wl">${tabs}<div class="wtab-body insp">${pl && tab !== "stats" ? `<p class="muted wnote">After the final battle${pl.level ? `, hero level ${pl.level}` : ""}.</p>` : ""}${body}</div></div>`;
 }
+function warRosterOrder(pw, W) {
+  const rankIds = W.rank.map(p => p.pid);
+  const rankSet = new Set(rankIds);
+  let base = null;
+  if (pw && pw.practice && typeof BOTS !== "undefined" && Array.isArray(BOTS)) {
+    base = ["you", ...BOTS.map(b => b.id)];
+  } else if (pw && Array.isArray(pw.order) && pw.order.length) {
+    base = pw.order;
+  } else if (pw && pw.summary && Array.isArray(pw.summary.order) && pw.summary.order.length) {
+    base = pw.summary.order;
+  } else if (pw && pw.battles && W.days && W.days.length) {
+    const first = pw.battles[W.days[0]];
+    if (first && Array.isArray(first.order) && first.order.length) base = first.order;
+    else if (first && first.inputs && Array.isArray(first.inputs.plans) && first.inputs.plans.length) base = first.inputs.plans.map(p => p.pid);
+  }
+  if (!base && !pw?.practice && typeof LIVE === "object" && LIVE && typeof wRoster === "function" && pw?.week) {
+    base = wRoster(LIVE, pw.week).map(p => p.uid);
+  }
+  if (!base) return rankIds;
+  const seen = new Set();
+  const out = [];
+  for (const id of base) {
+    if (rankSet.has(id) && !seen.has(id)) { seen.add(id); out.push(id); }
+  }
+  for (const id of rankIds) {
+    if (!seen.has(id)) { seen.add(id); out.push(id); }
+  }
+  return out;
+}
 function warEndSheet() {
   const pw = prevWar(); if (!pw) return head(null, "The war", "") + `<div class="body"><p class="muted">No finished war to show yet.</p></div>`;
   if (!pw.practice) markWarEndSeen();
@@ -139,7 +168,8 @@ function warEndSheet() {
     ${open === p.pid ? lordWeekHTML(p) : ""}`;
   const modeId = (pw.summary && pw.summary.modeId) || (!pw.practice && LIVE?.config?.modeId) || (pw.practice && S?.pMode) || "classic";
   const byPid = Object.fromEntries(W.rank.map(p => [p.pid, p]));
-  const tGroups = typeof fixedTeamGroupsFor === "function" ? fixedTeamGroupsFor(W.rank.map(p => p.pid), modeId, pid => byPid[pid] && lordName(byPid[pid])) : null;
+  const rosterIds = warRosterOrder(pw, W);
+  const tGroups = typeof fixedTeamGroupsFor === "function" ? fixedTeamGroupsFor(rosterIds, modeId, pid => byPid[pid] && lordName(byPid[pid])) : null;
   const teamRank = tGroups ? tGroups.map(g => {
     const mems = g.pids.map(id => byPid[id]).filter(Boolean).sort((a, b) => (b.pts || 0) - (a.pts || 0));
     const pts = mems.reduce((s, p) => s + (p.pts || 0), 0);
@@ -184,7 +214,8 @@ function warCrowning(pw, done) {
   const step = (p, place) => p ? `<div class="cr-pod cr-p${place}" data-place="${place}"><div class="cr-who"><span class="cr-crown">${CROWNS[place - 1]}</span>${hero(p, "cr-hero")}</div><div class="cr-step" style="--c:${p.color || "#888"}"><b>${place}</b><small>${esc(lordName(p))}</small><em>${p.pts} pts</em></div></div>` : `<div class="cr-pod cr-p${place} empty"></div>`;
   const modeId = (pw.summary && pw.summary.modeId) || (!pw.practice && LIVE?.config?.modeId) || (pw.practice && S?.pMode) || "classic";
   const byPid = Object.fromEntries(W.rank.map(p => [p.pid, p]));
-  const tGroups = typeof fixedTeamGroupsFor === "function" ? fixedTeamGroupsFor(W.rank.map(p => p.pid), modeId, pid => byPid[pid] && lordName(byPid[pid])) : null;
+  const rosterIds = warRosterOrder(pw, W);
+  const tGroups = typeof fixedTeamGroupsFor === "function" ? fixedTeamGroupsFor(rosterIds, modeId, pid => byPid[pid] && lordName(byPid[pid])) : null;
   const teamRank = tGroups ? tGroups.map(g => {
     const mems = g.pids.map(id => byPid[id]).filter(Boolean).sort((a, b) => (b.pts || 0) - (a.pts || 0));
     const pts = mems.reduce((s, p) => s + (p.pts || 0), 0);

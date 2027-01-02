@@ -586,7 +586,7 @@ function runBattle(plans, seed, opts = {}) {
         if (h.prog[holder] >= HILL_CAPTURE_SECS) {
           h.claimed = holder;
           const pts = opts.dayNo === 7 ? HILL_PTS_FINALE : HILL_PTS;
-          ev({ ty: "hillclaim", pid: holder, x: h.x, y: h.y });
+          ev({ ty: "hillclaim", pid: holder, x: h.x, y: h.y, hi: h.idx });
           aoe(h.x, h.y, (h.r || CTR_R) + .6, P[holder].color || "#ffd700", 1.2);
           log(`${nm(holder)} claims the ${h.name || "Hill"}! (+${pts} pts)`, "big");
           H({ kind: "hill", pid: holder, x: h.x, y: h.y, score: 85 });
@@ -1868,7 +1868,22 @@ function runBattle(plans, seed, opts = {}) {
       dd[i * 4] = +e.x.toFixed(2); dd[i * 4 + 1] = +e.y.toFixed(2); dd[i * 4 + 2] = Math.max(0, Math.round(e.hp)); dd[i * 4 + 3] = fl;
     });
     const fr = { t: +t.toFixed(2), al, d: dd }; if (walls.length) fr.w = walls.map(w => (w.born != null && w.born > t ? 0 : Math.round(w.hp))); fr.c = ctrHolder != null ? idx[ctrHolder] : -1;
-    {
+    if (MULTI_HILL) {
+      const hs = hillStates.map(h => {
+        let leadPid = h.claimed;
+        if (!leadPid) {
+          let best = 0;
+          order.forEach(q => { const v = h.prog[q] || 0; if (v > best) { best = v; leadPid = q; } });
+        }
+        const hState = h.claimed ? 3 : h.contested ? 2 : h.holder ? 1 : 0;
+        const leadProg = leadPid ? Math.round(((h.prog[leadPid] || 0) / HILL_CAPTURE_SECS) * 100) : 0;
+        if (hState === 0 && leadProg === 0) return null;
+        const actProg = h.holder ? Math.round(((h.prog[h.holder] || 0) / HILL_CAPTURE_SECS) * 100) : leadProg;
+        const myProg = Math.round(((h.prog[mePid] || 0) / HILL_CAPTURE_SECS) * 100);
+        return [h.holder != null ? idx[h.holder] : -1, actProg, leadPid != null ? idx[leadPid] : -1, leadProg, myProg, hState];
+      });
+      if (hs.some(Boolean)) fr.hs = hs;
+    } else {
       let leadPid = hillClaimed;
       if (!leadPid) {
         let best = 0;

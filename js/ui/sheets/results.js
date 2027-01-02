@@ -137,7 +137,7 @@ function resultsSheet() {
     ${pactLines.length ? `<div class="sec"><h3>Pacts</h3><ul class="pacts">${pactLines.join("")}</ul></div>` : ""}
     ${board ? `<div class="sec"><h3>${isLive() ? "This week's leaderboard" : "Practice standings"}</h3>${board}</div>` : ""}
     <div class="sec"><h3>${tGroups ? "Team placings" : "Final placings"}</h3>${placingsHTML}
-    ${dayNo === 7 ? `<p class="muted"><b>Day 7 Finale:</b> Top 3 placement 5 / 3 / 2 · Hill +${HILL_PTS_FINALE} · Kingslayer +${KINGSLAYER_PTS}</p>` : dayNo >= KINGSLAYER_FROM_DAY ? `<p class="muted"><b>Kingslayer active:</b> +${KINGSLAYER_PTS} pts for destroying the leader's castle</p>` : ""}</div>
+    ${dayNo === 7 ? `<p class="muted"><b>Day 7 Finale:</b> Top 3 placement 5 / 3 / 2${typeof mapHasHill !== "function" || mapHasHill(R.mapId || (typeof CURRENT_MAP_ID === "string" ? CURRENT_MAP_ID : "classic")) ? ` · Hill +${HILL_PTS_FINALE}` : ""} · Kingslayer +${KINGSLAYER_PTS}</p>` : dayNo >= KINGSLAYER_FROM_DAY ? `<p class="muted"><b>Kingslayer active:</b> +${KINGSLAYER_PTS} pts for destroying the leader's castle</p>` : ""}</div>
     <div class="row"><button class="btn wood" data-act="rrestart">Watch full replay</button>${isLive() ? "" : `<button class="btn" data-act="lab">Battle stats</button>`}<button class="btn wax" data-act="rexit">Back to planning</button></div></div>`;
 }
 function deploySheet(key) {

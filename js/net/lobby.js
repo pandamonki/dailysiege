@@ -193,7 +193,7 @@ function lobbySettingsCardHTML(cfg, host) {
     </div>
     ${showInfo ? `<div class="lmode-rules" role="region" aria-label="${esc(mode.name)} rules"><b>${esc(mode.name)} mode</b><p>${esc(rulesText)}</p>${mp.desc ? `<small><b>${esc(mp.name)}:</b> ${esc(mp.desc)}</small>` : ""}</div>` : ""}
     <div class="lset-grid">
-      <div class="lset-item"><span>Alliances</span><b>${cfg.publicAlliances ? "Public" : "Private"}</b></div>
+      <div class="lset-item"><span>Alliances</span><b>${mode.fixedTeams ? "Locked teams" : cfg.publicAlliances ? "Public" : "Private"}</b></div>
       <div class="lset-item"><span>Seats</span><b>${seatCap()} lords</b></div>
       <div class="lset-item wide"><span>Schedule</span><b>${esc(sched)}</b></div>
     </div>

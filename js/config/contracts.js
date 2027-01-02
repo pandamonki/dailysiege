@@ -24,7 +24,12 @@ const CALM_DAY = { name: "Muster Day", icon: "🏳", note: "No twist on the firs
 function cxHash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 13; h = Math.imul(h, 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 function cxShuffle(list, seed) { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(cxHash(seed + ":" + i) * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 // the twist id for a day of a war week (null on day 1). weekKey: the date the week began (any string works for practice).
-function dayTwist(weekKey, dayNo) { if (!dayNo || dayNo < 2) return null; return cxShuffle(TWIST_IDS, "tw" + weekKey)[(dayNo - 2) % TWIST_IDS.length]; }
+function dayTwist(weekKey, dayNo, mapId) {
+  if (!dayNo || dayNo < 2) return null;
+  const noHill = !!(mapId && typeof mapHasHill === "function" && !mapHasHill(mapId));
+  const pool = noHill ? TWIST_IDS.filter(id => id !== "hill") : TWIST_IDS;
+  return cxShuffle(pool, "tw" + weekKey)[(dayNo - 2) % pool.length];
+}
 const twistInfo = id => (id && TWISTS[id]) || CALM_DAY;
 
 // ----- contracts -----
@@ -56,7 +61,9 @@ const contractParse = key => { const [id, tgt] = String(key || "").split("@"); r
 function contractOffers(ctx) {
   const daySeed = String(ctx.dayKey), seed = `${ctx.dayKey}|${ctx.uid}`;
   const pickFrom = (base, ids, s) => ids[Math.floor(cxHash(base + s) * ids.length)];
-  const t1 = Object.keys(CONTRACTS).filter(k => CONTRACTS[k].tier === 1), t2 = Object.keys(CONTRACTS).filter(k => CONTRACTS[k].tier === 2);
+  const noHill = !!(ctx && ctx.mapId && typeof mapHasHill === "function" && !mapHasHill(ctx.mapId));
+  const t1 = Object.keys(CONTRACTS).filter(k => CONTRACTS[k].tier === 1);
+  const t2 = Object.keys(CONTRACTS).filter(k => CONTRACTS[k].tier === 2 && (!noHill || k !== "hill"));
   const out = [contractKey(pickFrom(daySeed, t1, "e")), contractKey(pickFrom(daySeed, t2, "h"))];
   const rivals = (ctx.rivals || []).filter(r => r !== ctx.uid);
   if (rivals.length) {
