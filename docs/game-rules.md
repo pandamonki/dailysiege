@@ -299,7 +299,7 @@ the hero can recover 12.4 health. Against a target with only 20 health left, the
   Talisman of Will shortens stuns, roots, slows and silences by 36%.
 - **Rune of Homecoming** can trigger more than 4 tiles from home when the castle comes under attack or the hero drops below
   30% health. After a 1s channel the hero and nearby allies within 3.6 tiles return to their own castles. Cooldown is 33s.
-- Shop item tiers sit in four price brackets (`js/config/items.js`): Tier 1 (120–380g), Tier 2 (430–675g), Tier 3 (765–1150g), and Tier 4 (1260–1540g, plus Divine Rapier at 2600g).
+- Shop item tiers sit in four price brackets (`js/config/items.js`): Tier 1 (120–380g), Tier 2 (450–675g), Tier 3 (765–1150g), and Tier 4 (1260–1540g, plus Divine Rapier at 2600g).
 
 ## Defences
 

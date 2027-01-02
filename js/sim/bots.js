@@ -37,8 +37,8 @@ function autoTree(lvl, seed, cls, slot) { // slot: the bot's place in the roster
 }
 
 const BOT_ITEM_POOL = [
-  "sandals", "whetstone", "jerkin", "buckler", "herbs", "boots", "gauntlets", "gloves", "salve", "elixir", "sparkstone", "ringprot",
-  "frostdagger", "venomorb", "fireorb", "corruptorb", "broadsword", "hauberk", "zeal", "hpring", "scroll", "crystalys", "fang", "talisman",
+  "sandals", "whetstone", "jerkin", "buckler", "herbs", "boots", "gauntlets", "gloves", "salve", "elixir", "zeal", "ringprot",
+  "frostdagger", "venomorb", "fireorb", "corruptorb", "broadsword", "hauberk", "sparkstone", "hpring", "scroll", "crystalys", "fang", "talisman",
   "thornmail", "evasion", "warblade", "vanguard", "wardcloak", "net", "antimagic", "maelstrom", "mender", "banner", "standard", "pipe",
   "mkb", "stormedge", "basher", "shiva", "heart", "mirrorshield", "daedalus", "cuirass", "chronorelic",
 ];
