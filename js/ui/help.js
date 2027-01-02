@@ -36,9 +36,9 @@ const HELP = {
   shop: ["Shop", [
     ["Equipment", "Carry up to 6 items. Purchases from this planning phase refund in full. Older items sell for half price."],
     ["Gifts", "Take 200 gold instead if all six slots are full or you already own every item on offer."],
-    ["Damage", "Whetstone adds 5 attack, Gauntlets of Power adds 9, and Daedalus adds 30. The green number shows their combined bonus before crits. Daedalus replaces the Crystalys crit roll. A Focused Aim crit takes priority over either item."],
+    ["Damage", "Whetstone adds 5 attack, Gauntlets of Power adds 8, and Daedalus adds 24. The green number shows their combined bonus before crits. Daedalus replaces the Crystalys crit roll. A Focused Aim crit takes priority over either item."],
     ["Defence & auras", "Only the strongest flat block applies. Different auras work together, but copies of the same aura do not stack."],
-    ["Lifesteal", "Lifesteal uses the health your target loses after armour, block and shields (secondary splash hits do not trigger lifesteal). A Rogue with Vampiric Fang recovers up to 25.8 health for every 100 health taken."],
+    ["Lifesteal", "Lifesteal uses the health your target loses after armour, block and shields (secondary splash hits do not trigger lifesteal). A hero with Vampiric Fang recovers up to 11 health for every 100 health taken."],
   ]],
   champ: ["Hero", [
     ["Levelling & skills", "Your hero class is locked for the war once registration closes. Gains 3–4 levels per battle (up to 25), earning 1 skill point per level. Spend 1 point in your base skill (below the trees) to unlock all three trees. Secondary side talents require at least 1 point in the adjacent main skill. One ultimate per hero, unlocked at level 12 with 10 points in its tree."],

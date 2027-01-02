@@ -392,9 +392,9 @@ test("regression #8 (v1.39): betrayal escort detonates bomb, awards treachery, a
   assert.ok(!r.pairsEnd.includes("a|b"), "Betrayed alliance must shatter");
 });
 
-test("regression #9 (v1.37 / direct item pricing): Rune of Homecoming has 33s reusable CD and itemCost uses direct ITEMS.cost", () => {
+test("regression #9 (v1.37 / direct item pricing): Rune of Homecoming has 36s reusable CD and itemCost uses direct ITEMS.cost", () => {
   const r = sim.run(`({ cd: ITEMS.scroll.cd, kind: ITEMS.scroll.kind, cost: itemCost("gauntlets"), raw: ITEMS.gauntlets.cost })`);
-  assert.equal(r.cd, 33);
+  assert.equal(r.cd, 36);
   assert.equal(r.kind, "use");
   assert.equal(r.cost, r.raw, "itemCost should equal ITEMS.cost directly");
 });
@@ -1049,7 +1049,7 @@ test("regression #31 (v1.48): Captain slot grants +30% HP/ATK and equips one ite
   assert.equal(cap.captain, true, "promoted footman should be marked as captain");
   assert.equal(reg.captain, false, "normal footman should not be marked as captain");
   assert.equal(Math.round(cap.maxhp), Math.round(reg.maxhp * 1.3), "captain should have +30% max HP");
-  assert.ok(Math.abs(cap.atk - reg.atk * 1.3 - 5) < 1e-6, "Gauntlets add 50% flat attack (5) once after promotion");
+  assert.ok(Math.abs(cap.atk - reg.atk * 1.3 - 4) < 1e-6, "Gauntlets add 50% flat attack (4) once after promotion");
   assert.deepEqual([...cap.items], ["gauntlets"], "captain should carry its equipped item");
 
   const engRes = sim.run(`runBattle(${JSON.stringify([
@@ -1272,7 +1272,7 @@ test("regression #32: rollover item reconciliation and Rapier backpack positive 
 
 test("balance overrides: validation, deterministic battle parity, and clean reset to defaults", () => {
   const r = sim.run(`(() => {
-    const valOk = validateBalanceOverrides({ "UNITS.footman.hp": 900, "ITEMS.whetstone.cost": 140 });
+    const valOk = validateBalanceOverrides({ "UNITS.footman.hp": 900, "ITEMS.whetstone.cost": 130 });
     const valBad = validateBalanceOverrides({ "UNKNOWN.key": 1, "UNITS.footman.hp": -5, "BAL.castleHp": "abc" });
     const L = seatLayout(2, true);
     const mk = (pid, i) => ({
@@ -1321,13 +1321,13 @@ test("balance overrides: all item effect stats (including Talisman of Will) are 
     const reset = itemDesc("talisman");
     return { before, after, evBefore, evAfter, shAfter, frAfter, reset };
   })()`);
-  assert.match(r.before, /36% shorter/);
+  assert.match(r.before, /32% shorter/);
   assert.match(r.after, /50% shorter/);
-  assert.match(r.evBefore, /18% chance/);
+  assert.match(r.evBefore, /16% chance/);
   assert.match(r.evAfter, /35% chance/);
   assert.match(r.shAfter, /220 damage/);
   assert.match(r.frAfter, /45%/);
-  assert.match(r.reset, /36% shorter/);
+  assert.match(r.reset, /32% shorter/);
 });
 
 test("hero ultimates: cooldown-based multi-cast in one match and configurable via balance overrides", () => {
@@ -1422,7 +1422,7 @@ test("live balance sync: DS.init subscribes to config/balance via fs and applies
   })()`);
   assert.equal(result.ok, true, "DS.init() should succeed");
   assert.equal(result.subscribed, true, "DS.init() must subscribe to config/balance automatically");
-  assert.equal(result.before, 2600, "Rapier starts at default 2600g");
+  assert.equal(result.before, 2350, "Rapier starts at default 2350g");
   assert.equal(result.after, 2800, "Live config/balance snapshot must update itemCost immediately");
   assert.ok(result.renders >= 1, "Receiving live balance overrides must trigger render()");
 });
@@ -1601,12 +1601,12 @@ test("Sparkstone procs every 3rd basic attack with True Strike against dodge", (
   })()`);
   assert.equal(r.sparkEvery, 3, "Sparkstone must proc every 3rd basic attack");
   assert.equal(r.sparkTier, 2, "Sparkstone must be a Tier 2 item");
-  assert.equal(r.sparkCost, 520, "Sparkstone must cost 520g");
+  assert.equal(r.sparkCost, 470, "Sparkstone must cost 470g");
   assert.equal(r.zealRemoved, true, "Zeal Bracers should be replaced by Spellward Hood");
   assert.equal(r.hoodTier, 1, "Spellward Hood must be a Tier 1 item");
-  assert.equal(r.hoodCost, 300, "Spellward Hood must cost 300g");
-  assert.equal(r.hoodMres, 0.1, "Spellward Hood must grant 10% spell resistance");
-  assert.match(r.hoodDesc, /10% spell resistance/i, "Spellward Hood live description must state 10% spell resistance");
+  assert.equal(r.hoodCost, 270, "Spellward Hood must cost 270g");
+  assert.equal(r.hoodMres, 0.09, "Spellward Hood must grant 9% spell resistance");
+  assert.match(r.hoodDesc, /9% spell resistance/i, "Spellward Hood live description must state 9% spell resistance");
   assert.ok(r.day1Pool.includes("wardhood") && !r.day1Pool.includes("sparkstone"), "Bots should unlock Spellward Hood on Day 1 and wait until Day 2 for Sparkstone");
   assert.ok(r.day2Pool.includes("sparkstone"), "Bots should unlock Sparkstone from Day 2");
   assert.match(r.desc, /3rd.*True Strike/i, "Sparkstone live description must state 3rd attack and True Strike");
@@ -2592,7 +2592,7 @@ test("v1.53 updates: reserve head count, side-talent prereqs, Tier 3 flying 2-sl
   assert.equal(cli.t2bAfterT2, true, "t2b unlocks once t2 has 1 point");
   assert.equal(cli.t3bBeforeT3, false, "t3b locked until t3 has at least 1 point");
   assert.equal(cli.t3bAfterT3, true, "t3b unlocks once t3 has 1 point");
-  assert.equal(cli.dragonCost, 1200, "Dragon costs 1200g");
+  assert.equal(cli.dragonCost, 900, "Dragon costs 900g");
   assert.equal(cli.dragonSlots, 2, "Dragon takes 2 unit slots");
   assert.equal(cli.dragonFlying, true, "Dragon is a flying unit");
   assert.equal(cli.dragonTypes.join(","), "magic,heavy", "Dragon has magic attack and heavy armour");
@@ -3521,7 +3521,7 @@ test("ultimate after-effect animations: all ground zones, aerial overlays, and h
   for (const [k, n] of Object.entries(out.extras)) assert.ok(n > 10, `extra ultimate fx ${k} should emit draw calls (got ${n})`);
 });
 
-test("anti-heal items (Orb of Poison 36%, Necrotic Blade 72%) and stackability descriptions", () => {
+test("anti-heal items (Orb of Poison 32%, Necrotic Blade 65%) and stackability descriptions", () => {
   const h = loadClientHarness([]);
   const out = h.run(`(() => {
     const nb = ITEMS.stormedge;
@@ -3540,12 +3540,12 @@ test("anti-heal items (Orb of Poison 36%, Necrotic Blade 72%) and stackability d
     };
   })()`);
   assert.equal(out.nbName, "Necrotic Blade");
-  assert.equal(out.nbAtk, 8);
-  assert.equal(out.nbAs, 0.135);
-  assert.equal(out.necroHealCut, 0.72);
-  assert.equal(out.venomHealCut, 0.36);
-  assert.match(out.voDesc, /36%/);
-  assert.match(out.nbDesc, /72%/);
+  assert.equal(out.nbAtk, 7);
+  assert.equal(out.nbAs, 0.12);
+  assert.equal(out.necroHealCut, 0.65);
+  assert.equal(out.venomHealCut, 0.32);
+  assert.match(out.voDesc, /32%/);
+  assert.match(out.nbDesc, /65%/);
   assert.deepEqual([...out.missingStackNote], [], "every item live description should mention stackability");
 });
 
