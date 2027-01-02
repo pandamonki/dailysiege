@@ -1100,7 +1100,7 @@ function patchSheet() {
   entries.sort((a, b) => b.day - a.day ||
     Number(!!b.patch) - Number(!!a.patch) || b.time - a.time);
   const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
-  const focus = sheet && sheet.highlightPatch ? sheet.highlightPatch : "";
+  const focus = typeof sheet !== "undefined" && sheet && sheet.highlightPatch ? sheet.highlightPatch : "";
   const html = entries.map(({ patch: p, notice: a, day }) => {
     const date = day ? ` <small class="muted">· ${shortDate.format(day)}</small>` : "";
     if (p) {
