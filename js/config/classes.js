@@ -33,8 +33,8 @@ const CLASSES = {
     { key: "a3", name: "Blessing", desc: "Shields a wounded ally.", choice: [["Aegis", "Bigger shield"], ["Retribution", "Reflects damage"]] } ],
     ult: { name: "Judgment", desc: "Calls down holy fire, a giant golden hammer, or a protective sanctuary dome." } },
   necromancer: { name: "Necromancer", role: "Dark summoner", trait: "Ranged dark caster who raises fallen soldiers into skeletons, unleashes spirits, and can transform into a hulking zombie.", abilities: [
-    { key: "a1", name: "Soul Harvest", desc: "Necrotic bolt that raises a skeleton from weak foes.", choice: [["Legion", "Stronger skeletons"], ["Siphon", "Heals on cast"]] },
-    { key: "a2", name: "Wailing Banshee", desc: "Piercing spirit wave that silences enemies.", choice: [["Curse", "Foes take more damage"], ["Decrepify", "Slows enemies"]] },
+    { key: "a1", name: "Soul Harvest", desc: "Execute bolt that raises a skeleton from wounded foes.", choice: [["Legion", "Stronger skeletons"], ["Siphon", "Heals on cast"]] },
+    { key: "a2", name: "Wailing Banshee", desc: "Piercing spirit wave that curses and weakens enemies.", choice: [["Curse", "Foes take more damage"], ["Decrepify", "Slows enemies"]] },
     { key: "a3", name: "Plague Cloud", desc: "Toxic miasma that rots nearby enemies.", choice: [["Rot", "Spreads on death"], ["Bone", "Grants bone shield"]] } ],
     ult: { name: "Army of the Damned", desc: "Resurrects an undead army, summons spirits, or transforms into a Plague Zombie." } },
 };

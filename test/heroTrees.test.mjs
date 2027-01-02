@@ -235,3 +235,41 @@ test("Paladin and Necromancer skills, summons, VFX, and determinism work end-to-
   assert.equal(out.necKeyStable, true, "Abomination Form preserves c-necromancer key in replay meta");
 });
 
+test("Soulweaver rework, Soul Harvest 6s window, and Paladin Aura of Radiance behave as designed", () => {
+  const out = sim.run(`(() => {
+    const L = seatLayout(8), m = Math.floor(L.N / 2);
+    const baseFlags = { trapV2: true, sdV2: true, wallV2: true, engV2: true, ordV2: true, skV2: true, waveV2: true, waveV3: true, waveV4: true, balV5: true, itemV5: true, itemV6: true, shellV2: true, survV1: true, siegeV1: true, lvlV2: true, zoneV1: true, tuneV1: true, auraV2: true };
+    const mk = (pid, cls, cOff, tree, units = []) => ({
+      pid, me: pid === "a", name: pid, color: pid === "a" ? "#2f5fa8" : "#b8322a", cls, level: 10,
+      castle: L.castles[pid === "a" ? 0 : 4], ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree, picks: {},
+      triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] },
+      gear: { weapon: 1, armour: 1, charm: 0 }, defences: {}, stance: "aggressive", noRetreat: true,
+      prio: ["Enemy heroes", ...PRIORITIES.filter(p => p !== "Enemy heroes")], rules: [], items: [],
+      pieces: [{ kind: "champ", r: m, c: m + cOff }, ...units.map((u, idx) => ({ kind: "unit", type: u, lvl: 1, hp: 1, r: m + (idx % 2 ? 1 : -1), c: m + cOff }))],
+      pacts: [], hostile: [], betray: {}, ...baseFlags
+    });
+    const opts = { fast: false, N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 4 };
+    // Pre-ultimate Soulweaver (no Haunting Legion) vs Lightbringer Paladin (Aura of Radiance)
+    const palTree = { b1: [4, 2, 0, 1, 0, 0], b2: [0, 0, 0, 0, 0, 0], b3: [0, 0, 0, 0, 0, 0], base: 1 };
+    const necTree = { b1: [0, 0, 0, 0, 0, 0], b2: [4, 3, 1, 1, 0, 0], b3: [0, 0, 0, 0, 0, 0], base: 2 };
+    const res = runBattle([
+      mk("a", "paladin", -2, palTree, ["footman", "footman", "footman"]),
+      mk("b", "necromancer", 2, necTree, ["footman", "footman", "footman"]),
+    ], 707, opts);
+    const pal = res.tel.ents.find(e => e.pid === "a" && e.kind === "champ");
+    const nec = res.tel.ents.find(e => e.pid === "b" && e.kind === "champ");
+    return {
+      auraDmg: (pal && pal.ab && pal.ab["Aura of Radiance"] && pal.ab["Aura of Radiance"].dmg) || 0,
+      auraHeal: (pal && pal.ab && pal.ab["Aura of Radiance"] && pal.ab["Aura of Radiance"].heal) || 0,
+      preUltSpirit: res.meta.some(x => x.pid === "b" && x.key === "spirit"),
+      harvestSkel: res.meta.some(x => x.pid === "b" && x.key === "skel_hero"),
+      bansheeCasts: (nec && nec.ab && nec.ab["Wailing Banshee"] && nec.ab["Wailing Banshee"].casts) || 0,
+    };
+  })()`);
+  assert.ok(out.auraDmg > 0, "Aura of Radiance deals magic damage to nearby enemies");
+  assert.ok(out.auraHeal > 0, "Aura of Radiance heals nearby wounded allies");
+  assert.equal(out.preUltSpirit, true, "Soulweaver spawns Vengeful Spirits from cursed deaths even without Haunting Legion");
+  assert.equal(out.harvestSkel, true, "Soul Harvest raises a Skeleton Warrior without Deathlord");
+  assert.ok(out.bansheeCasts > 0, "Wailing Banshee fires its piercing spectral wave");
+});
+

@@ -106,14 +106,16 @@ function makeTreeKit(X) {
       if (art) { const at = res.x != null ? res : art.at === "t" && live(e.tgt) ? e.tgt : e; ev({ ty: "spell", sp, x: at.x, y: at.y - .2, r: art.r }); }
       X.atkEv(e, live(e.tgt) ? e.tgt : e, "c");
       e.cds[key] = now + cdOf(e, bi, i); X.cd(e, key, e.cds[key]); e.castLock = now + .4;
-      // Necromancer Soul Siphon: blast nearby enemy heroes when they cast an ability
+      // Necromancer Soul Siphon: blast nearby enemy heroes when they cast an ability, curse them, and summon a spirit
       order.forEach(pid => {
         if (!hostile(pid, e.pid)) return;
         const nec = heroOf(pid, "necromancer", 1, 4);
         if (nec && live(e) && d(nec, e) <= SKILL_FX.siphonR && !(nec.icd.siphon > now)) {
-          nec.icd.siphon = now + 1.5;
+          nec.icd.siphon = now + 3.5;
           shot(nec, e, "#7fe0b8", 3);
           deal(nec, e, SKILL_FX.necSiphonDmg + nec.atk * SKILL_FX.necSiphonAtk, { aoe: 1, big: 1, atype: "magic", ab: "Soul Siphon" });
+          if (live(e)) applyCurse(nec, e);
+          spawnSpirit(nec, nec.x + (e.x - nec.x) * .25, nec.y + (e.y - nec.y) * .25, 5, false, "Soul Siphon");
           X.abRec(nec, "Soul Siphon").casts++;
         }
       });
@@ -167,8 +169,14 @@ function makeTreeKit(X) {
       }
       if (rk(e, 0, 0) && X.tickN(10)) {
         const ar = (e.consecUntil > now && rk(e, 0, 3)) ? 4 : 3;
-        const asv = V(e, 0, 0, 0) / 100;
-        friendsNear(e.pid, e.x, e.y, ar).concat([e]).forEach(o => { if (live(o) && o.pid === e.pid && o.kind !== "castle" && !siege(o)) setFx(o, "asbuf", 1.2, asv); });
+        const nearFoes = fighters(e, e.x, e.y, ar);
+        if (nearFoes.length || fighters(e, e.x, e.y, ar + 1.5).length) {
+          const dmg = V(e, 0, 0, 0), hl = V(e, 0, 0, 1);
+          let pulsed = false;
+          nearFoes.forEach(o => { deal(e, o, dmg, { aoe: 1, dot: 1, atype: "magic", ab: "Aura of Radiance" }); pulsed = true; });
+          friendsNear(e.pid, e.x, e.y, ar).concat([e]).forEach(o => { if (live(o) && o.pid === e.pid && o.kind !== "castle" && !siege(o) && o.hp < o.maxhp) { if (heal(o, hl, true, e, "Aura of Radiance") > 0) pulsed = true; } });
+          if (pulsed) aoe(e.x, e.y, ar, "#ffe082", .3);
+        }
       }
     }
     if (c === "necromancer") {
@@ -262,7 +270,6 @@ function makeTreeKit(X) {
       if (src.cls === "rogue" && src.tr && rk(src, 2, 2) && tgt.tgt === src) m *= 1 + V(src, 2, 2, 0) / 100;
       if (src.cls === "archer" && src.tr && rk(src, 1, 3) && (fxv(tgt, "root") || fxv(tgt, "slow"))) m *= 1 + V(src, 1, 3, 2) / 100;
       if (src.cls === "paladin" && src.tr && rk(src, 1, 2) && fxv(tgt, "hammered")) m *= 1 + V(src, 1, 2, 1) / 100;
-      if (src.pid != null && src.kind !== "castle" && !siege(src)) { const pal = heroOf(src.pid, "paladin", 0, 0); if (pal && d(pal, src) <= ((pal.consecUntil > now && rk(pal, 0, 3)) ? 4 : 3)) m *= 1 + V(pal, 0, 0, 1) / 100; }
       if (src.zombieBonus) m *= 1 + SKILL_FX.abomDmg;
       if (fxv(tgt, "curse")) m *= 1 + fxv(tgt, "curse");
       if (fxv(tgt, "plaguevuln") && (o.ab === "Blighted Touch" || src.cls === "necromancer")) m *= 1 + fxv(tgt, "plaguevuln");
@@ -345,7 +352,12 @@ function makeTreeKit(X) {
         friendsNear(src.pid, src.owner.x, src.owner.y, 3.5).filter(o => o.pid === src.pid && o !== src.owner && o.kind !== "castle" && !siege(o)).forEach(o => heal(o, hpLost * linkPct * .5, true, src.owner, "Spirit Link"));
       }
     }
-    if (src.key === "spirit" && live(tgt) && tgt.kind !== "castle") setFx(tgt, "grievous", 2.5, SKILL_FX.legionHealCut);
+    if (src.key === "spirit" && live(tgt) && tgt.kind !== "castle") {
+      if (src.strongSpirit) {
+        setFx(tgt, "grievous", 2.5, SKILL_FX.legionHealCut);
+        if (live(src.owner)) applyCurse(src.owner, tgt);
+      }
+    }
     if (src.kind === "unit" && !siege(src) && !o.splash) { const sh = heroOf(src.pid, "shaman", 2, 4); if (sh && d(sh, src) <= SKILL_FX.bloodPactR) heal(src, hpLost * SKILL_FX.bloodPactLs, true, sh, "Blood Pact"); }
     if (src.kind !== "champ" || !src.tr) return;
     const isAb = !!(o.ab || X.getAb()) && !o.dot && !o.itemProc;
@@ -381,8 +393,13 @@ function makeTreeKit(X) {
     // Blighted Touch Rot spreads on death to up to 2 nearby enemies within 2 tiles
     const rd = v.dots.find(x => x.key === "rot" && x.until > now && x.src && x.src.tr && !x.src.dead && rk(x.src, 2, 0));
     if (rd) { const nec = rd.src, rdps = V(nec, 2, 0, 0); foes(nec, v.x, v.y, 2).filter(o => o !== v && o.kind !== "castle").slice(0, 2).forEach(o => X.addDot(o, nec, rdps, 4, "rot")); }
-    // Soul Harvest delayed raise (target dies within 3s of being hit by Soul Harvest)
+    // Soul Harvest delayed raise (target dies within 6s of being hit by Soul Harvest)
     if (v.soulHarvest && v.soulHarvest.until > now && live(v.soulHarvest.by)) raiseSkeleton(v.soulHarvest.by, v.x, v.y, 12, false);
+    // Soul Bolt: cursed enemies that die release a Vengeful Spirit
+    if (v.cursedBy && v.cursedBy.until > now && live(v.cursedBy.by) && rk(v.cursedBy.by, 1, 0) && v.key !== "spirit" && !(v.cursedBy.by.icd.curseSp > now)) {
+      v.cursedBy.by.icd.curseSp = now + 2;
+      spawnSpirit(v.cursedBy.by, v.x, v.y, 5, false, "Soul Bolt");
+    }
     // Paladin Redemption & Necromancer Raise Dead trigger on nearby deaths
     if (v.kind === "unit" || v.kind === "summon") {
       order.forEach(pid => {
@@ -449,7 +466,7 @@ function makeTreeKit(X) {
       if (rk(e, 1, 0)) { e.hcnt = (e.hcnt || 0) + 1; if (e.hcnt % 3 === 0) withAb("Blessed Hammer", () => spawnHammerWave(e, e.x, e.y, e.atk * V(e, 1, 0, 0) / 100)); }
     }
     if (c === "necromancer") {
-      if (rk(e, 1, 0)) { setFx(o, "curse", 4, V(e, 1, 0, 0) / 100); heal(e, V(e, 1, 0, 1), true, e, "Soul Bolt"); if (rk(e, 1, 2)) { const sl = V(e, 1, 2, 0) / 100; setFx(o, "slow", 4, sl); setFx(o, "asdown", 4, sl); } }
+      if (rk(e, 1, 0)) applyCurse(e, o);
       if (rk(e, 2, 0) && o.kind !== "castle") X.addDot(o, e, V(e, 2, 0, 0), 4, "rot");
       if (e.zombieUntil > T()) {
         aoe(o.x, o.y, 1.3, "#7ad84a", .3);
@@ -1023,12 +1040,39 @@ function makeTreeKit(X) {
     sk.hx = sk.x; sk.hy = sk.y;
     return sk;
   }
+  function applyCurse(nec, tgt) {
+    if (!live(tgt) || tgt.kind === "castle" || tgt.kind === "totem") return;
+    const cVal = rk(nec, 1, 0) ? V(nec, 1, 0, 0) / 100 : .06;
+    setFx(tgt, "curse", 4, cVal);
+    tgt.cursedBy = { by: nec, until: T() + 4 };
+    if (rk(nec, 1, 2)) {
+      const sl = V(nec, 1, 2, 0) / 100, gr = V(nec, 1, 2, 1) / 100;
+      setFx(tgt, "slow", 4, sl);
+      setFx(tgt, "asdown", 4, sl);
+      setFx(tgt, "grievous", 4, gr);
+    }
+  }
+  function spawnSpirit(e, x, y, life, strong, abName) {
+    if (!strong) {
+      const minorSp = ents.filter(o => !o.dead && o.pid === e.pid && o.key === "spirit" && !o.strongSpirit);
+      if (minorSp.length >= 2) return null;
+    }
+    const sScale = 1 + .06 * (Math.max(1, e.heroLvl || 1) - 1);
+    const linkDmg = rk(e, 1, 3) ? 1 + V(e, 1, 3, 1) / 100 : 1;
+    const spHp = Math.round((strong ? SKILL_FX.legionHp : 95) * sScale);
+    const spAtk = Math.round(((strong ? SKILL_FX.legionAtk : 14) * sScale + e.atk * (strong ? .35 : .2)) * linkDmg);
+    const sp = add({ pid: e.pid, kind: "summon", key: "spirit", strongSpirit: strong ? 1 : 0, born: T(), x, y, hp: spHp, maxhp: spHp, atk: spAtk, range: 1.4, as: strong ? .85 : .95, spd: strong ? 2.5 : 2.3, armor: .2, atype: "magic", armour: "light", owner: e, life: T() + (life || 5), healOwner: rk(e, 1, 3) ? V(e, 1, 3, 0) / 100 : .15, shot: "#68e882", summonAb: abName || (strong ? "Haunting Legion" : "Soul Bolt") });
+    sp.hx = sp.x; sp.hy = sp.y;
+    return sp;
+  }
   FN["necromancer.3.0"] = e => { // Soul Harvest
-    const fs = fighters(e, e.x, e.y, 3.5); if (!fs.length) return false;
+    const fs = fighters(e, e.x, e.y, 3.6); if (!fs.length) return false;
     const t = minBy(fs, o => o.hp / o.maxhp);
-    shot(e, t, "#68e882", 3); deal(e, t, V(e, 3, 0, 0) + e.atk * .5, { aoe: 1, big: 1, atype: "magic" });
-    if (t.dead || t.hp / t.maxhp <= .4) raiseSkeleton(e, t.x, t.y, 12, false);
-    else t.soulHarvest = { by: e, until: T() + 3 };
+    const low = t.hp / t.maxhp <= .5;
+    const dm = (V(e, 3, 0, 0) + e.atk * .5) * (low ? 1.3 : 1);
+    shot(e, t, "#68e882", 3); deal(e, t, dm, { aoe: 1, big: 1, atype: "magic" });
+    if (t.dead || t.hp / t.maxhp <= .5) raiseSkeleton(e, t.x, t.y, 12, false);
+    else t.soulHarvest = { by: e, until: T() + 6 };
     return { x: t.x, y: t.y };
   };
   FN["necromancer.0.1"] = e => { // Corpse Explosion
@@ -1053,25 +1097,28 @@ function makeTreeKit(X) {
     }
     return { x: e.x, y: e.y };
   };
-  FN["necromancer.1.1"] = e => { // Wailing Banshee
-    const fs = fighters(e, e.x, e.y, 4.0); if (!fs.length) return false;
-    const t = fs.find(o => o.kind === "champ") || minBy(fs, o => d(o, e));
-    const dm = V(e, 1, 1, 0) + e.atk * .5;
-    shot(e, t, "#7fe0b8", 4);
-    foes(e, t.x, t.y, 1.4).forEach(o => { deal(e, o, dm, { aoe: 1, big: 1, atype: "magic" }); if (live(o)) cc(o, "silence", 1.2); });
-    return { x: t.x, y: t.y };
+  FN["necromancer.1.1"] = e => { // Wailing Banshee: piercing spectral wave that curses and weakens
+    const rg = 4.2, fs = fighters(e, e.x, e.y, rg).filter(o => o.kind !== "castle");
+    if (!fs.length) return false;
+    const line = o => { const L = d(o, e) || 1, ux = (o.x - e.x) / L, uy = (o.y - e.y) / L; return { ux, uy, hit: fs.filter(q => { const px = q.x - e.x, py = q.y - e.y, pr = px * ux + py * uy; return pr > 0 && pr <= rg + .4 && Math.abs(px * uy - py * ux) <= .7; }) }; };
+    let best = null;
+    fs.forEach(o => { const l = line(o), sc = l.hit.length * 10 + l.hit.filter(q => q.kind === "champ").length * 8 - d(o, e) / 10; if (!best || sc > best.sc) best = { o, l, sc }; });
+    if (!best || !best.l.hit.length) return false;
+    const { ux, uy, hit } = best.l, dm = V(e, 1, 1, 0) + e.atk * .45;
+    ev({ ty: "shot", sk: "pierce", x1: e.x, y1: e.y - .35, x2: e.x + ux * rg, y2: e.y + uy * rg - .35, c: "#7fe0b8", w: 4 });
+    [1.4, 2.8, 4.0].forEach(k => aoe(e.x + ux * k, e.y + uy * k, .85, "#7fe0b8", .45));
+    hit.forEach(o => { deal(e, o, dm, { aoe: 1, big: 1, atype: "magic" }); if (live(o)) { applyCurse(e, o); setFx(o, "weaken", 3); } });
+    return { x: best.o.x, y: best.o.y };
   };
-  FN["necromancer.1.5"] = e => { // Ultimate: Haunting Legion (Summon 5 phasing Spirits)
+  FN["necromancer.1.5"] = e => { // Ultimate: Haunting Legion (Summon 5 empowered Spirits)
     const fs = fighters(e, e.x, e.y, 5.0);
     const ideal = fs.some(o => o.kind === "champ") || fs.length >= 3;
     if (!ideal && !ultFallback(e, 5.0)) return false;
     ev({ ty: "ultfx", k: "haunting", x: e.x, y: e.y, r: 3.0, dur: 1.8 });
-    const nSp = Math.max(1, Math.round(SKILL_FX.legionCount)), sScale = 1 + .06 * (Math.max(1, e.heroLvl || 1) - 1);
+    const nSp = Math.max(1, Math.round(SKILL_FX.legionCount));
     for (let k = 0; k < nSp; k++) {
       const a = k * 2 * Math.PI / nSp;
-      const spHp = Math.round(SKILL_FX.legionHp * sScale);
-      const sp = add({ pid: e.pid, kind: "summon", key: "spirit", born: T(), x: e.x + dcos(a) * .9, y: e.y + dsin(a) * .9, hp: spHp, maxhp: spHp, atk: Math.round(SKILL_FX.legionAtk * sScale + e.atk * .4), range: 1.4, as: .85, spd: 2.5, armor: .2, atype: "magic", armour: "light", owner: e, life: T() + SKILL_FX.legionDur, healOwner: rk(e, 1, 3) ? V(e, 1, 3, 0) / 100 : .15, shot: "#68e882", summonAb: "Haunting Legion" });
-      sp.hx = sp.x; sp.hy = sp.y;
+      spawnSpirit(e, e.x + dcos(a) * .9, e.y + dsin(a) * .9, SKILL_FX.legionDur, true, "Haunting Legion");
     }
     return { x: e.x, y: e.y };
   };

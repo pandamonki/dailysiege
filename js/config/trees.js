@@ -153,7 +153,7 @@ const TREES = {
   ],
   paladin: [
     { id: "lightbringer", name: "Lightbringer", role: "Holy auras", nodes: [
-      TN("Aura of Fanaticism", "passive", "warrior_a3", "Allies within 3 tiles gain +{0}% attack speed and +{1}% damage.", [[6, 10, 14, 18], [5, 8, 11, 14]]),
+      TN("Aura of Radiance", "passive", "warrior_a3", "Every second in combat, burns enemies within 3 tiles for {0} holy magic damage and heals you and nearby allies for {1} health.", [[4, 7, 10, 13], [3, 6, 9, 12]]),
       TN("Consecration", "trigger", "warrior_ult", "Ignites sacred ground (radius 2.2) for 4s, dealing {0} magic damage a second to enemies and healing allies for {1} a second.", [[18, 28, 38, 48], [10, 16, 22, 28]], ["#ffe082", "sunburst", "ring", 2.2], 12),
       TN("Sanctuary Aura", "passive", "warrior_a2", "Allies within 3 tiles gain +{0}% magic resist.", [[8, 14]]),
       TN("Radiant Devotion", "synergy", "shaman_a1", "While Consecration is active, your auras reach +1 tile and allies heal for {0}% of Consecration damage.", [[10, 16]]),
@@ -187,12 +187,12 @@ const TREES = {
       TN("Army of the Damned", "ultimate", "shaman_ult", "Resurrects 6 empowered Skeleton Warriors for 20s, stunning nearby foes 1s and empowering all undead with +30% speed and lifesteal.", [], ["#68e882", "skull", "nova", 2.8], 115),
     ] },
     { id: "soulweaver", name: "Soulweaver", role: "Spirits & curses", nodes: [
-      TN("Soul Bolt", "passive", "mage_a3", "Basic attacks apply Curse of Frailty (+{0}% damage taken for 4s) and heal {1} health.", [[6, 10, 14, 18], [5, 8, 11, 14]]),
-      TN("Wailing Banshee", "trigger", "mage_a3", "Sends a ghost wave (range 4) dealing {0} + attack x.5 magic damage and silencing for 1.2s.", [[75, 115, 155, 195]], ["#7fe0b8", "skull", "streak", 1.4, "t"], 12),
-      TN("Decrepify", "passive", "mage_a2", "Cursed enemies move and attack {0}% slower.", [[12, 22]]),
-      TN("Spirit Link", "synergy", "shaman_a3", "{0}% of damage from your spirits, Wailing Banshee, Soul Siphon, and hits on cursed foes heals you and nearby allies.", [[15, 25]]),
-      TN("Soul Siphon", "passive", "mage_a3", "When an enemy hero casts an ability within 4 tiles, blast them with a vengeful wisp."),
-      TN("Haunting Legion", "ultimate", "mage_ult", "Summons 5 phasing Vengeful Spirits for 8s that swarm enemy heroes and backliners, draining life and cutting healing by 50%.", [], ["#68e882", "skull", "swirl", 3.5], 100),
+      TN("Soul Bolt", "passive", "mage_a3", "Basic attacks apply Curse of Frailty (+{0}% damage taken for 4s). Cursed enemies that die release a Vengeful Spirit for 5s (max 2 from curses).", [[6, 9, 12, 15]]),
+      TN("Wailing Banshee", "trigger", "mage_a3", "Unleashes a piercing spectral wave (range 4.2) dealing {0} + attack x.45 magic damage, applying Curse of Frailty for 4s, and haunting foes (-20% damage dealt for 3s).", [[50, 80, 110, 140]], ["#7fe0b8", "skull", "streak", 1.6, "t"], 12),
+      TN("Decrepify", "passive", "mage_a2", "Cursed enemies move and attack {0}% slower and receive {1}% less healing.", [[10, 18], [15, 25]]),
+      TN("Spirit Link", "synergy", "shaman_a3", "{0}% of damage from your spirits, Wailing Banshee, Soul Siphon, and hits on cursed foes heals you and nearby allies, and your spirits deal +{1}% damage.", [[12, 20], [15, 25]]),
+      TN("Soul Siphon", "passive", "mage_a3", "When an enemy hero casts an ability within 4 tiles, blast them with a vengeful wisp, apply Curse of Frailty, and summon a Vengeful Spirit."),
+      TN("Haunting Legion", "ultimate", "mage_ult", "Summons 5 empowered Vengeful Spirits for 10s that swarm enemies, apply Curse of Frailty, drain life, and cut healing by 50%.", [], ["#68e882", "skull", "swirl", 3.5], 100),
     ] },
     { id: "plaguebearer", name: "Plaguebearer", role: "Plague zombie", nodes: [
       TN("Blighted Touch", "passive", "rogue_a3", "Attacks and spells infect foes with Rot ({0} magic DPS for 4s, spreads on death).", [[12, 20, 28, 36]]),
@@ -214,7 +214,7 @@ const BASE_NODE = {
   mage: TN("Teleport", "trigger", "", "Teleports 1.5 tiles toward your castle (or to safe space away from enemies if your castle has fallen or in sudden death), blasting nearby enemies for {1} + attack x.4 magic damage and shielding you for {0}% max health for 3s. Casts itself when you are overwhelmed: 3+ enemies within 2 tiles, 20% of your health lost in 2s, or below 40% health with an enemy close.", [[15, 22.5, 30], [35, 65, 95]], ["#b48cff", "blink", "burst", 1.2], 12),
   archer: TN("Piercing Shot", "trigger", "", "Fires an arrow through every enemy in a line for {0} + attack x.5 pierce damage. Casts itself when the arrow would hit 2+ enemies or an enemy hero.", [[40, 70, 100]], ["#e6e6c8", "arrow", "streak", 1, "t"], 10),
   paladin: TN("Holy Light", "trigger", "", "Heals the most wounded ally within 2.5 tiles (or self) for {0} + attack x.6; if none are below 75% HP, smites the nearest enemy for the same holy damage.", [[55, 85, 115]], ["#ffe082", "sunburst", "heal", 1.4, "t"], 10),
-  necromancer: TN("Soul Harvest", "trigger", "", "Fires a necrotic bolt (range 3.5) for {0} + attack x.5 magic damage. If the target is below 40% HP or dies within 3s, raises a Skeleton Warrior.", [[35, 55, 75]], ["#68e882", "skull", "bolt", 1.2, "t"], 10),
+  necromancer: TN("Soul Harvest", "trigger", "", "Fires a necrotic bolt (range 3.6) for {0} + attack x.5 magic damage (+30% below half health). Raises a Skeleton Warrior if the target is at or below half health or dies within 6s.", [[40, 65, 90]], ["#68e882", "skull", "bolt", 1.2, "t"], 8),
 };
 Object.keys(BASE_NODE).forEach(cls => { BASE_NODE[cls].ic = `${cls}_base`; });
 // a node of a tree; bi 3 is the class's base skill
@@ -323,8 +323,8 @@ const SKILL_FX = {
   // Necromancer
   boneArmorCd: 18, boneArmorPct: .18, boneArmorDur: 10,
   armyCount: 6, armyDur: 20, armyStun: 1, armyLs: .2,
-  siphonR: 4, necSiphonDmg: 55, necSiphonAtk: .6,
-  legionCount: 5, legionDur: 10, legionHp: 210, legionAtk: 30, legionHealCut: .5,
+  siphonR: 4, necSiphonDmg: 50, necSiphonAtk: .5,
+  legionCount: 5, legionDur: 10, legionHp: 185, legionAtk: 24, legionHealCut: .5,
   phylDur: 2, phylHeal: .25,
   abomDur: 7, abomHp: .4, abomDmg: .25, abomLs: .2, abomCleave: .45, abomAuraDps: 24, abomBlast: 90,
 };
@@ -399,8 +399,8 @@ function skillFxDesc(cls, bi, i) {
     "paladin.2.5": () => `A ${n(F.sanctDur)}s golden dome (radius ${n(F.sanctR)}): allies take ${pc(F.sanctRed)} less physical damage (and 60% less from ranged), heal ${pc(F.sanctHeal)} max health a second, and melee attackers are blinded (${pc(F.sanctBlind)} miss).`,
     "necromancer.0.4": () => `Every ${n(F.boneArmorCd)}s gain orbiting bone plates absorbing ${pc(F.boneArmorPct)} of your max health for ${n(F.boneArmorDur)}s.`,
     "necromancer.0.5": () => `Resurrects ${F.armyCount} empowered Skeleton Warriors for ${n(F.armyDur)}s, stunning nearby foes ${n(F.armyStun)}s and empowering them with +30% speed and ${pc(F.armyLs)} lifesteal.`,
-    "necromancer.1.4": () => `When an enemy hero casts an ability within ${n(F.siphonR)} tiles, blast them with a vengeful wisp for ${n(F.necSiphonDmg)} + attack x${n(F.necSiphonAtk)} magic damage.`,
-    "necromancer.1.5": () => `Summons ${F.legionCount} phasing Vengeful Spirits for ${n(F.legionDur)}s that swarm enemy heroes and backliners, draining life and cutting enemy healing by ${pc(F.legionHealCut)}.`,
+    "necromancer.1.4": () => `When an enemy hero casts an ability within ${n(F.siphonR)} tiles, blast them with a vengeful wisp for ${n(F.necSiphonDmg)} + attack x${n(F.necSiphonAtk)} magic damage, apply Curse of Frailty, and summon a Vengeful Spirit.`,
+    "necromancer.1.5": () => `Summons ${F.legionCount} empowered Vengeful Spirits for ${n(F.legionDur)}s that swarm enemies, apply Curse of Frailty, drain life, and cut enemy healing by ${pc(F.legionHealCut)}.`,
     "necromancer.2.4": () => `Once per battle upon lethal damage, linger invulnerable for ${n(F.phylDur)}s and revive at ${pc(F.phylHeal)} health.`,
     "necromancer.2.5": () => `Transform for ${n(F.abomDur)}s into a hulking Plague Zombie: +${pc(F.abomHp)} max health, +${pc(F.abomDmg)} damage, melee cleave (${pc(F.abomCleave)}), ${pc(F.abomLs)} lifesteal, Rot aura (${n(F.abomAuraDps)} DPS), and a ${n(F.abomBlast)} + attack plague blast on expiry.`,
   };
