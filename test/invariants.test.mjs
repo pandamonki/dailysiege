@@ -124,7 +124,7 @@ test("lifesteal and Spirit Leech heal only from HP lost, including during Avatar
     return battle.tel.ents;
   };
   const checkHeal = (hero, expected) => assert.ok(Math.abs(hero.healed - expected) < 1e-6, `${hero.cls} healed ${hero.healed}, expected ${expected}`);
-  const rogue = level => hero("attacker", "rogue", level, ["fang", "gauntlets"]);
+  const rogue = (level, items = ["fang", "gauntlets"]) => hero("attacker", "rogue", level, items);
   const rate = sim.get("FANG_LIFESTEAL") * sim.get("ITEM_X"), hp = sim.get("champBase")("warrior", true).hp;
   const [survivor, weak] = duel(rogue(1), 10);
   assert.ok(survivor.survived && survivor.taken > 0);
@@ -138,9 +138,11 @@ test("lifesteal and Spirit Leech heal only from HP lost, including during Avatar
   checkHeal(shaman, hp * .1625);
 
   // Avatar holds the Warrior at 1 HP through repeated lethal swings. That last HP can only be drained once (plus any HP Avatar lifesteals back).
-  const [avatar, finisher] = duel(rogue(8), 1, { b2: [0, 0, 0, 0, 0, 1] });
-  assert.ok(avatar.ab["Avatar of War"]?.casts && avatar.diedAt > fallen.diedAt);
-  checkHeal(finisher, (hp + avatar.healed) * rate);
+  const hpAv = hp * (1 + sim.get("HP_STEP_V4") * (7 - 1));
+  const [fallenSlow] = duel(rogue(12, ["fang", "whetstone"]), 7);
+  const [avatar, finisher] = duel(rogue(12, ["fang", "whetstone"]), 7, { b2: [0, 0, 0, 0, 0, 1] });
+  assert.ok(avatar.ab["Avatar of War"]?.casts && avatar.diedAt > fallenSlow.diedAt);
+  checkHeal(finisher, (hpAv + avatar.healed) * rate);
 });
 
 // ----- alliances v2 (battles from 20 Nov 2026) -----
@@ -761,7 +763,7 @@ test("smart ultimate triggers: Avatar waits for low HP and stands ground, Dragon
     const avCast = bRes.events.some(e => e.ty === "spell" && e.sp === "v3_warrior_b2_t4");
     // 2. Sniper with Dragon-Slayer Shot fires at long range (>3 tiles) once enemy hero drops below 55% HP
     const snipTree = { b1: [0,0,0,0,0,0], b2: [0,0,0,0,0,0], b3: [4,4,2,2,1,1], base: 1 };
-    const tgtB = Object.assign(mk("b", "warrior", m + 2, emptyTree()), { items: ["heart", "vanguard"] });
+    const tgtB = Object.assign(mk("b", "warrior", m + 2, emptyTree()), { items: ["heart", "vanguard", "hauberk", "cuirass"] });
     const sRes = runBattle([mk("a", "archer", m - 4, snipTree, [{ kind: "unit", type: "knight", hp: 1, r: m, c: m }, { kind: "unit", type: "knight", hp: 1, r: m + 1, c: m }]), tgtB], 37, opts);
     const dsCast = sRes.events.some(e => e.ty === "spell" && e.sp === "v3_archer_b3_t4");
     return JSON.stringify({ avCast, dsCast });
@@ -1212,10 +1214,12 @@ test("every hero class records its opening cooldown and actual ultimate cast in 
     a.level = b.level = 15;
     a.pieces = [champ(8, 7)]; b.pieces = [champ(8, 9)];
     a.noRetreat = b.noRetreat = true;
-    b.items = ["heart", "vanguard"];
     a.ultArm = true;
     return Object.entries({ warrior: 2, mage: 1, archer: 3, shaman: 3, rogue: 3 }).map(([cls, branch]) => {
       a.cls = cls;
+      a.items = (cls === "mage" || cls === "archer") ? ["heart", "vanguard"] : [];
+      b.items = cls === "mage" ? ["heart", "vanguard", "wardcloak", "pipe"] : cls === "archer" ? ["heart", "vanguard", "hauberk", "cuirass"] : ["heart", "vanguard"];
+      b.pieces = cls === "mage" ? [champ(8, 9), unit("knight", 7, 9), unit("knight", 9, 9)] : [champ(8, 9)];
       a.tree = { ...emptyTree(), base: 1, ["b" + branch]: [4, 4, 2, 2, 1, 1] };
       const full = fight([a, b], { duel: {} }), fast = fight([a, b], { duel: {}, fast: true });
       const id = full.meta.findIndex(m => m.champ && m.pid === "a");

@@ -2631,18 +2631,19 @@ test("v1.53 updates: reserve head count, side-talent prereqs, Tier 3 flying 2-sl
     // Trapper ultimate spawns barricades & mines
     const tTree = emptyTree(); tTree.base = 1; tTree.b2 = [4, 4, 0, 2, 0, 1];
     const tp1 = basePlan("a", "archer", [4, 4], {
-      tree: tTree, ultArm: true,
+      tree: tTree, ultArm: true, items: ["heart", "vanguard"], gear: { armour: 3 },
       pieces: [
         { kind: "champ", r: 5, c: 5 },
-        { kind: "unit", id: "a1", type: "footman", r: 5, c: 6 },
-        { kind: "unit", id: "a2", type: "footman", r: 6, c: 6 },
+        { kind: "unit", id: "a1", type: "knight", r: 5, c: 6 },
+        { kind: "unit", id: "a2", type: "knight", r: 6, c: 6 },
       ],
     });
     const tp2 = basePlan("b", "warrior", [4, 11], {
+      items: ["heart", "vanguard"], gear: { armour: 3 },
       pieces: [
         { kind: "champ", r: 5, c: 10 },
-        { kind: "unit", id: "u1", type: "footman", r: 5, c: 9 },
-        { kind: "unit", id: "u2", type: "footman", r: 6, c: 9 },
+        { kind: "unit", id: "u1", type: "knight", r: 5, c: 9 },
+        { kind: "unit", id: "u2", type: "knight", r: 6, c: 9 },
       ],
     });
     resolveAlliances([tp1, tp2], {});
