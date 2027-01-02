@@ -1903,25 +1903,25 @@ test("ultimate timing balance: Empowered Synergies skips Time Warp, Rallying Cha
     const dueTree = emptyTree(); dueTree.base = 1; dueTree.b3 = [4, 4, 0, 2, 0, 1];
     const resDue = runBattle([
       mk("a", "rogue", 3, dueTree, [{ kind: "champ", r: m, c: 10 }]),
-      mk("b", "mage", N - 4, arcTree, [
+      { ...mk("b", "mage", N - 4, arcTree, [
         { kind: "champ", r: m, c: 11 },
         { kind: "unit", type: "footman", hp: 1, r: m - 1, c: 11 },
         { kind: "unit", type: "footman", hp: 1, r: m + 1, c: 11 },
         { kind: "unit", type: "footman", hp: 1, r: m, c: 12 },
-      ]),
+      ]), gear: { armour: 3 } },
     ], 113, opts);
     const dueEnt = (resDue.tel.ents || []).find(e => e.pid === "a" && e.kind === "champ");
     const bfAb = (dueEnt && dueEnt.ab && dueEnt.ab["Blade Fury"]) || { casts: 0, dmg: 0 };
 
     const expectedWarpCd = +(90 * BAL.cd).toFixed(2);
     return {
-      warpCd, expectedWarpCd, warpReadyAt, expectedWarpReady: +(expectedWarpCd * .2).toFixed(2),
+      warpCd, expectedWarpCd, warpReadyAt, expectedWarpReady: +(expectedWarpCd * ULT_START_CD).toFixed(2),
       wolfCd: TREES.shaman[2].nodes[5].cd, wolfDur: SKILL_FX.wolfDur,
       rallyCasts, bfCasts: bfAb.casts, bfDmg: bfAb.dmg,
     };
   })()`);
   assert.equal(r.warpCd, r.expectedWarpCd, `Time Warp CD should be ${r.expectedWarpCd}s, not shrunk by Empowered Synergies (got ${r.warpCd})`);
-  assert.equal(r.warpReadyAt, r.expectedWarpReady, `Time Warp should start at 20% of its effective CD (${r.expectedWarpReady}s, got ${r.warpReadyAt})`);
+  assert.equal(r.warpReadyAt, r.expectedWarpReady, `Time Warp should start at 30% of its effective CD (${r.expectedWarpReady}s, got ${r.warpReadyAt})`);
   assert.equal(r.wolfCd, 120, "Spirit Wolves cooldown aligned to 120s heavy tier");
   assert.equal(r.wolfDur, 28, "Spirit Wolves duration aligned to 28s");
   assert.ok(r.rallyCasts >= 1, `Rallying Charge should fire with 1 soldier (got ${r.rallyCasts} casts)`);

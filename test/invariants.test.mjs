@@ -612,15 +612,15 @@ test("Rogue pace: 2 tiles a second (Archer 1.9), at most 10% faster while hidden
 });
 
 // free casting (27 Nov): skills fire whenever ready and something is in reach; ultimates wait for an enemy hero, 4+ enemies or sudden death
-const DUEL = (clsA, clsB, treeA, units, itemsB = []) => `(() => { const L = seatLayout(8), m = Math.floor(L.N / 2), F = { skV2: true, balV5: true, lvlV2: true, tuneV1: true };
+const DUEL = (clsA, clsB, treeA, units, itemsB = [], itemsA = []) => `(() => { const L = seatLayout(8), m = Math.floor(L.N / 2), F = { skV2: true, balV5: true, lvlV2: true, tuneV1: true };
   const side = (pid, cls, dir, tree, us, its = []) => ({ pid, name: pid, color: "#2f5fa8", cls, level: 15, castle: L.castles[pid === "a" ? 0 : 4], ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree, picks: {}, triggers: {},
     gear: {}, defences: {}, stance: "aggressive", noRetreat: true, prio: ["Enemy heroes", ...PRIORITIES.filter(p => p !== "Enemy heroes")], rules: [], items: its, pacts: [], hostile: [], betray: {}, ...F,
     pieces: [...(cls ? [{ kind: "champ", r: m, c: m + dir * 2 }] : []), ...us.map((t, k) => ({ kind: "unit", type: t, lvl: 1, hp: 1, r: m + k, c: m + dir * 2 }))] });
-  const d = {}, res = runBattle([side("a", "${clsA}", -1, ${treeA}, []), side("b", ${clsB ? `"${clsB}"` : "null"}, 1, emptyTree(), ${JSON.stringify(units)}, ${JSON.stringify(itemsB)})], 77, { fast: true, duel: d, N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 4 });
+  const d = {}, res = runBattle([side("a", "${clsA}", -1, ${treeA}, [], ${JSON.stringify(itemsA)}), side("b", ${clsB ? `"${clsB}"` : "null"}, 1, emptyTree(), ${JSON.stringify(units)}, ${JSON.stringify(itemsB)})], 77, { fast: true, duel: d, N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 4 });
   const h = res.tel.ents.find(e => e.kind === "champ" && e.pid === "a"); return JSON.stringify(Object.fromEntries(Object.entries(h.ab).map(([k, v]) => [k, v.casts]))); })()`;
 test("free casting: Fireball fires at a hero but not one soldier; an ultimate fires on an enemy hero but not on one soldier; Teleport waits until the Mage is overwhelmed", () => {
   const pyro = `{ b1: [4, 4, 2, 0, 0, 1], b2: [0, 0, 0, 0, 0, 0], b3: [0, 0, 0, 0, 0, 0], base: 1 }`; // Fireball and Meteor Strike
-  const vsHero = JSON.parse(sim.run(DUEL("mage", "warrior", pyro, [], ["heart", "wardcloak"])));
+  const vsHero = JSON.parse(sim.run(DUEL("mage", "warrior", pyro, ["knight", "knight"], ["heart", "wardcloak", "pipe"], ["heart", "chronorelic"])));
   assert.ok(vsHero.Fireball >= 1, `Fireball never fired at a lone hero: ${JSON.stringify(vsHero)}`);
   assert.equal(vsHero["Meteor Strike"], 1, `Meteor Strike should fire once with an enemy hero in reach: ${JSON.stringify(vsHero)}`);
   const vsOne = JSON.parse(sim.run(DUEL("mage", null, pyro, ["knight"])));
@@ -1227,9 +1227,9 @@ test("every hero class records its opening cooldown and actual ultimate cast in 
         recorded: full.ultCast, wolves: full.meta.filter(m => m.key === "wolf").map(m => m.born),
         otherMarked: full.meta.some((m, i) => i !== id && ("ultArm" in m || "ultReadyAt" in m)) };
     });`);
-  const TREES = sim.get("TREES"), BAL = sim.get("BAL");
+  const TREES = sim.get("TREES"), BAL = sim.get("BAL"), ULT_START_CD = sim.get("ULT_START_CD");
   for (const r of rows) {
-    const opening = +(TREES[r.cls][r.branch - 1].nodes[5].cd * BAL.cd * .2).toFixed(2); // 20% of effective cooldown remaining at battle start
+    const opening = +(TREES[r.cls][r.branch - 1].nodes[5].cd * BAL.cd * ULT_START_CD).toFixed(2); // 30% of effective cooldown remaining at battle start (70% charged)
     assert.equal(r.armed, true, r.cls);
     assert.equal(r.otherMarked, false, r.cls);
     assert.equal(r.opening, opening, r.cls);
@@ -1492,10 +1492,16 @@ test("Spell abilities ignore physical armour, use diminishing Spell Resistance, 
     const vsCloakPipe = hitWith("warrior", ["wardcloak", "pipe"]);
     const vsShell = hitWith("warrior", ["antimagic"]);
 
+    // 1b) Mobile units start with 10% base spell resistance (UNIT_BASE_MRES)
+    b.cls = "warrior"; b.items = []; b.pieces = [unit("footman", 8, 9), unit("bowman", 8, 10)];
+    const ux = fight([a, b], { duel: {} });
+    const uCast = ux.cdlog.find(v => v.id === 1);
+    const vsUnit = Number(ux.events.find(v => v.ty === "txt" && v.t === uCast.t).s);
+
     // 2) Meteor Strike deals SPELL_VS_FORT (35%) to castles (210 on 600 base) and ignores Siege Blessing
     const meteorVsCastle = blessing => {
-      const m = { ...a, cls: "mage", level: 12, blessing, items: ["heart"], tree: { ...emptyTree(), b1: [3, 4, 2, 1, 0, 1], base: 1 }, pieces: [champ(8, 2)] };
-      const def = { ...b, cls: "warrior", level: 12, castleTier: 2, castle: [8, 13], items: ["heart", "wardcloak"], pieces: [{ kind: "champ", r: 8, c: 12, order: "guard" }] };
+      const m = { ...a, cls: "mage", level: 12, blessing, items: ["heart", "vanguard", "chronorelic", "fang"], tree: { ...emptyTree(), b1: [3, 4, 2, 1, 0, 1], base: 1 }, pieces: [champ(8, 2)] };
+      const def = { ...b, cls: "warrior", level: 12, castleTier: 2, castle: [8, 13], gear: { armour: 3 }, pieces: [{ kind: "unit", type: "knight", r: 8, c: 12, order: "guard" }] };
       const x = fight([m, def], { duel: {} });
       const hit = x.events.find(v => v.ty === "ultfx" && v.k === "meteorhit");
       if (!hit) return null;
@@ -1504,8 +1510,11 @@ test("Spell abilities ignore physical armour, use diminishing Spell Resistance, 
       const ci = x.meta.findIndex(u => u.kind === "castle" && u.pid === "b");
       return { before: before.d[ci * 4 + 2], after: after.d[ci * 4 + 2], dmg: before.d[ci * 4 + 2] - after.d[ci * 4 + 2] };
     };
-    return { vsWarrior, vsMage, vsCloak, vsCloakPipe, vsShell, castleBase: meteorVsCastle(null), castleSiege: meteorVsCastle("siege") };`);
+    return { vsWarrior, vsMage, vsCloak, vsCloakPipe, vsShell, vsUnit, castleBase: meteorVsCastle(null), castleSiege: meteorVsCastle("siege") };`);
   assert.equal(r.vsWarrior, r.vsMage, "Spell damage ignores physical armour (Warrior 25% vs Mage 0% take equal spell damage)");
+  assert.ok(r.vsUnit > r.vsWarrior, "Units (10% base spell resist) take more spell damage than heroes (25% base spell resist)");
+  const expectedUnit = Math.round(r.vsWarrior / 0.75 * 0.90);
+  assert.ok(Math.abs(r.vsUnit - expectedUnit) <= 2, `Unit 10% base spell resist expected ~${expectedUnit}, got ${r.vsUnit}`);
   assert.ok(r.vsCloak < r.vsWarrior, "Cloak of Warding reduces spell damage");
   assert.ok(r.vsCloakPipe < r.vsCloak, "Pipe of Insight stacks multiplicatively with Cloak of Warding");
   assert.equal(r.vsShell, 1, "Anti-Magic Shell reduces spell damage to 1");

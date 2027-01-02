@@ -421,6 +421,8 @@ let ACTIVE_BALANCE_OVERRIDES = {};
   add("ECON.HERO_GUARD", "economy", "econ_combat", "Global Combat & Militia", "Soldier damage to heroes mult", 0.3, 1.5, 0.05, () => HERO_GUARD, v => { HERO_GUARD = v; });
   add("ECON.MAGIC_VS_FORT", "economy", "econ_combat", "Global Combat & Militia", "Magic vs fortifications mult", 0.1, 2, 0.05, () => MAGIC_VS_FORT, v => { MAGIC_VS_FORT = v; });
   add("ECON.SPELL_VS_FORT", "economy", "econ_combat", "Global Combat & Militia", "Spell vs fortifications mult", 0.1, 1, 0.05, () => SPELL_VS_FORT, v => { SPELL_VS_FORT = v; });
+  add("ECON.UNIT_BASE_MRES", "economy", "econ_combat", "Global Combat & Militia", "Base unit spell resist (0-0.5)", 0, 0.5, 0.02, () => UNIT_BASE_MRES, v => { UNIT_BASE_MRES = v; });
+  add("ECON.ULT_START_CD", "economy", "econ_combat", "Global Combat & Militia", "Ultimate opening cooldown fraction", 0, 1, 0.05, () => ULT_START_CD, v => { ULT_START_CD = v; });
   add("ECON.HOLD_END", "economy", "econ_combat", "Global Combat & Militia", "Hold battleground time (s)", 30, 300, 10, () => HOLD_END, v => { HOLD_END = Math.round(v); });
   add("ECON.SD_AT", "economy", "econ_combat", "Global Combat & Militia", "Sudden Death start time (s)", 120, 600, 10, () => SD_AT, v => { SD_AT = Math.round(v); });
 

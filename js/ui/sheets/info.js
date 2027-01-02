@@ -19,7 +19,7 @@ function typesHTML() {
   <div class="tbl"><table><thead><tr><th>Attack ↓ / Armour →</th>${Object.values(ARMOUR_TYPES).map(n => `<th>${n}</th>`).join("")}</tr></thead><tbody>
   ${Object.keys(TYPE_TABLE).map(k => `<tr><td>${ATK_TYPES[k].name}</td>${Object.keys(ARMOUR_TYPES).map(r => cell(typeMultiplier(k, r))).join("")}</tr>`).join("")}</tbody></table></div>
   <div class="sec"><h3>Spell &amp; Pure damage</h3>
-  <p><b>Spell damage:</b> Hero abilities, ultimates, ability damage-over-time and spell item procs ignore physical armour and armour classes. They deal 100% to all mobile units and <b>${Math.round(SPELL_VS_FORT * 100)}%</b> to Fortified castles and towers. Every hero starts with <b>25% base spell resistance</b>, which stacks multiplicatively (diminishing returns) with Cloak of Warding, Pipe of Insight and spell-resist auras up to 75%. Anti-Magic Shell blocks Spell damage only.</p>
+  <p><b>Spell damage:</b> Hero abilities, ultimates, ability damage-over-time and spell item procs ignore physical armour and armour classes. They deal 100% base damage to all mobile units and <b>${Math.round(SPELL_VS_FORT * 100)}%</b> to Fortified castles and towers. Heroes start with <b>25%</b> base spell resistance and soldiers/summons start with <b>${Math.round(UNIT_BASE_MRES * 100)}%</b>, stacking multiplicatively (diminishing returns) with Spellward Hood, Cloak of Warding, Pipe of Insight and spell-resist auras up to 75%. Anti-Magic Shell blocks Spell damage only.</p>
   <p><b>Pure damage:</b> Traps, Poisoned Blades, Deadly Cloud, Caltrop Bomb, Spike Trap and Judgment from Above's hammer deal 100% damage and bypass physical armour, spell resistance and Anti-Magic Shell.</p></div>
   <div class="sec"><h3>Who uses what</h3>${Object.keys(ATK_TYPES).map(k => `<p><b>${ATK_TYPES[k].name}:</b> ${uses(k) || "–"}. <span class="muted">${ATK_TYPES[k].note}</span></p>`).join("")}
   ${Object.keys(ARMOUR_TYPES).map(k => `<p><b>${ARMOUR_TYPES[k]} armour:</b> ${who(k)}.</p>`).join("")}</div>
@@ -680,9 +680,9 @@ function abilLines(k, r) {
 const PATCHES = [
   { v: "v2.0.2 · Spell Damage & Castle Resistance", date: "2027-01-02", size: "small",
     items: [
-      "Separated combat into Auto-Attacks (using armour types and physical armour), Spell Damage (hero abilities, ultimates, ability DoTs and spell item procs — 1:1 to units, ignoring physical armour), and Pure Damage (traps, Poisoned Blades, Deadly Cloud and Judgment from Above's hammer).",
-      "Every hero now starts with 25% base spell resistance, stacking multiplicatively (diminishing returns) with Spellward Hood, Cloak of Warding, Pipe of Insight and spell-resist auras up to 75%. Anti-Magic Shell now blocks Spell damage only, leaving Magic basic attacks and Pure damage intact.",
-      "Fortified castles and towers now take 35% damage from spells (65% building spell resistance) and Siege Blessing applies only to armies and siege engines, preventing ultimates like Meteor Strike and Chrono-Storm from one-shotting keeps.",
+      "Separated combat into Auto-Attacks (using armour types and physical armour), Spell Damage (hero abilities, ultimates, ability DoTs and spell item procs — 1:1 base damage to units, ignoring physical armour), and Pure Damage (traps, Poisoned Blades, Deadly Cloud and Judgment from Above's hammer).",
+      "Heroes now start with 25% base spell resistance and soldiers/summons start with 10% base spell resistance, stacking multiplicatively (diminishing returns) with Spellward Hood, Cloak of Warding, Pipe of Insight and spell-resist auras up to 75%. Anti-Magic Shell now blocks Spell damage only, leaving Magic basic attacks and Pure damage intact.",
+      "Ultimates now start 70% charged (30% of cooldown remaining, up from 20%) so armies have more time to clash before heavy AoE ultimates fire, and Fortified castles and towers now take 35% damage from spells (65% building spell resistance) while Siege Blessing applies only to armies and siege engines.",
     ] },
   { v: "v2.0.1 · Hill Bonuses, Castle Defence & Polish", date: "2027-01-02", size: "small",
     items: [
