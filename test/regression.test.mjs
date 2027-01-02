@@ -1581,6 +1581,13 @@ test("Sparkstone procs every 3rd basic attack with True Strike against dodge", (
     const aTel = duel.tel.ents.find(e => e.pid === "a" && e.kind === "champ");
     return {
       sparkEvery: ITEM_FX.sparkEvery,
+      sparkTier: ITEMS.sparkstone.tier,
+      sparkCost: ITEMS.sparkstone.cost,
+      zealTier: ITEMS.zeal.tier,
+      zealCost: ITEMS.zeal.cost,
+      zealAs: ITEM_AS.zeal,
+      day1Pool: botItemPool(1),
+      day2Pool: botItemPool(2),
       desc: itemLiveDesc("sparkstone"),
       totalAtks: aAtks.length,
       thirdDodged,
@@ -1591,6 +1598,13 @@ test("Sparkstone procs every 3rd basic attack with True Strike against dodge", (
     };
   })()`);
   assert.equal(r.sparkEvery, 3, "Sparkstone must proc every 3rd basic attack");
+  assert.equal(r.sparkTier, 2, "Sparkstone must be a Tier 2 item");
+  assert.equal(r.sparkCost, 520, "Sparkstone must cost 520g");
+  assert.equal(r.zealTier, 1, "Zeal Bracers must be a Tier 1 item");
+  assert.equal(r.zealCost, 360, "Zeal Bracers must cost 360g");
+  assert.equal(r.zealAs, 0.135, "Zeal Bracers attack speed must scale to 13.5% for Tier 1");
+  assert.ok(r.day1Pool.includes("zeal") && !r.day1Pool.includes("sparkstone"), "Bots should unlock Zeal Bracers on Day 1 and wait until Day 2 for Sparkstone");
+  assert.ok(r.day2Pool.includes("sparkstone"), "Bots should unlock Sparkstone from Day 2");
   assert.match(r.desc, /3rd.*True Strike/i, "Sparkstone live description must state 3rd attack and True Strike");
   assert.ok(r.totalAtks >= 6, `Expected at least 6 attacks to test Sparkstone cadence (got ${r.totalAtks})`);
   assert.equal(r.thirdDodged, 0, "Sparkstone 3rd basic attack must never be dodged");
