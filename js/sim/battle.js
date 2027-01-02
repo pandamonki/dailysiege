@@ -153,7 +153,7 @@ function runBattle(plans, seed, opts = {}) {
       }
       if (ITEM_AS[k]) e.itemAs += ITEM_AS[k] * capScale;
       if (ITEM_ARMOR[k]) e.armor = (e.armor || 0) + ITEM_ARMOR[k] * capScale;
-      if (ITEM_MRES[k]) e.mres = (e.mres || 0) + ITEM_MRES[k] * capScale;
+      if (ITEM_MRES[k]) e.mres = 1 - (1 - (e.mres || 0)) * (1 - ITEM_MRES[k] * capScale);
     });
     e.hp = e.maxhp;
     if (its.has("fang")) e.lifesteal = (e.lifesteal || 0) + FANG_LIFESTEAL * IX * capScale; if (its.has("thornmail")) e.thorns = ITEM_FX.thorns * IX * capScale; if (its.has("talisman")) e.will = true;
@@ -188,7 +188,7 @@ function runBattle(plans, seed, opts = {}) {
   function swapRapierGear(e) {
     const other = e.otherGear;
     if (!other) return;
-    for (const key of ["itemSet", "rapierPack", "atk", "atk0", "flatAtk", "maxhp", "flatHp", "spd", "block", "dmgRed",
+    for (const key of ["itemSet", "rapierPack", "atk", "atk0", "flatAtk", "maxhp", "flatHp", "spd", "block", "armor", "mres", "dmgRed",
       "lifesteal", "thorns", "will", "shellAt", "orbCols", "itemCrit", "cons", "evade"]) {
       [e[key], other[key]] = [other[key], e[key]];
     }
@@ -330,11 +330,11 @@ function runBattle(plans, seed, opts = {}) {
       if (pc.kind === "champ") {
         const b = champBase(pl.cls, true), hpMul = hpLvX(lvl), atkMul = atkLvX(lvl);
         const e = add({ order: "army", pid: pl.pid, kind: "champ", cls: pl.cls, key: "c-" + pl.cls, x: pc.c + .5, y: pc.r + .5, maxhp: b.hp * hpMul, atk: b.atk * atkMul, range: b.range, as: b.as,
-          spd: b.spd * ((g.charm || 0) >= 1 ? CHARM_SPD : 1), armor: b.armor,
+          spd: b.spd * ((g.charm || 0) >= 1 ? CHARM_SPD : 1), armor: b.armor, mres: b.mres || 0,
           cdMul: Math.max(CD_MUL_MIN, ((g.charm || 0) >= 2 ? CHARM_CD : 1) * (pl.blessing === "arcane" ? BLESS_ARCANE_CD : 1)), phoenix: (g.charm || 0) >= 3, respawns: opts.duel ? 0 : 2, shot: b.shot, ranks: { ...pl.ranks }, ranks0: { ...pl.ranks }, picks: pl.picks, triggers: pl.triggers, cds: {} });
         e.hp = e.maxhp;
         e.ultArm = true; e.heroLvl = lvl; e.lvl0 = lvl; e.xp = pl.xp0 || 0; e.xp0 = e.xp; e.gains = 0;
-        const base = { kind: "champ", atk: e.atk, maxhp: e.maxhp, spd: e.spd, evade: e.evade, armor: e.armor };
+        const base = { kind: "champ", atk: e.atk, maxhp: e.maxhp, spd: e.spd, evade: e.evade, armor: e.armor, mres: e.mres };
         applyItemSet(e, pl.items, pl, true);
         const hp = e.maxhp, spd = e.spd;
         [e.atype, e.armour] = heroTypes();
@@ -740,6 +740,7 @@ function runBattle(plans, seed, opts = {}) {
       }
     }
     const abil = !!(o.ab || curAb) && !o.reflected, plain = !abil && !o.dot && !o.reflected; // abil: a hero ability or ultimate; plain: an ordinary weapon hit
+    const isPure = atype === "pure", isSpell = !isPure && (abil || !!o.dot) && !o.reflected; // Dota-style split: auto-attacks vs Spell damage vs Pure damage
     let m = 1;
     if (src && src.key === "bowman" && tgt.kind === "champ") m *= 1.3; // bowmen are hero-hunters
     if (src && src.key === "bowman" && src.ut >= 1 && !o.pierce) o = { ...o, pierce: .5 }; // Bodkin Arrows
@@ -748,38 +749,50 @@ function runBattle(plans, seed, opts = {}) {
     if (src && src.key === "sniper" && src.ut >= 1 && tgt.kind === "champ") m *= 1.4; // High-Calibre Shot
     if (src && src.key === "sniper" && src.ut >= 2 && tgt.kind !== "castle" && tgt.hp / tgt.maxhp < .4) m *= 1.5; // Headhunter execute
     if (tgt.rangedRed && src && src.range >= 1.5) m *= 1 - tgt.rangedRed; // Footman Tower Shields / Ram Ironclad Roof
-    if (fxv(tgt, "mvuln") && atype === "magic") m *= 1 + fxv(tgt, "mvuln"); // Battle Mage Frostfire Bolts
+    if (fxv(tgt, "mvuln") && (isSpell || atype === "magic")) m *= 1 + fxv(tgt, "mvuln"); // Battle Mage Frostfire Bolts
     if (src) {
       if ((src.kind === "champ" || src.kind === "boss") && src.rapier && plain) amt += ITEM_ATK.rapier;
       if (P[src.pid].frenzy && src.kind !== "castle") m *= 1.2; // Desperation Frenzy
       if (P[src.pid].blessing === "undying" && src.kind !== "castle" && src.hp < src.maxhp * BLESS_UNDYING_HP) m *= BLESS_UNDYING_DMG;
       if (P[src.pid].blessing === "bastion" && (src.kind === "castle" || (UNITS[src.key] && UNITS[src.key].tower) || src.order === "guard" || src.job === "guard")) m *= BLESS_BASTION_DMG;
-      if (P[src.pid].blessing === "siege" && (tgt.kind === "castle" || (UNITS[tgt.key] && UNITS[tgt.key].tower))) m *= BLESS_SIEGE;
+      if (P[src.pid].blessing === "siege" && !isSpell && (tgt.kind === "castle" || (UNITS[tgt.key] && UNITS[tgt.key].tower))) m *= BLESS_SIEGE;
       m *= 1 + fxv(src, "atkbuf") + fxv(src, "aura_atk");
       if (fxv(src, "weaken")) m *= .8;
       if (loneId) m *= loneMul(src.pid); // the lone wolf hits harder
       if (leaderPid && tgt.pid === leaderPid && src.pid !== leaderPid) m *= 1.1;
     }
     if (t >= SUDDEN) m *= 1.25;
-    // attack type against armour type (the only matchup rule)
-    m *= typeMultiplier(atype, tgt.armour || "medium");
+    // Attack type vs armour type applies to auto-attacks; Spell damage is 1:1 on units and reduced vs Fortified structures; Pure is 1:1.
+    if (isSpell) {
+      if (tgt.armour === "fortified") m *= SPELL_VS_FORT;
+    } else if (!isPure) {
+      m *= typeMultiplier(atype, tgt.armour || "medium");
+    }
     if (src && src.vsEngine && (tgt.cart || tgt.ram || tgt.cat)) m *= src.vsEngine; // a Fire Tower's burning arrows against siege engines
     if (src && src.vsFlying && tgt.flying) m *= src.vsFlying; // anti-air bonus for Bowmen, Snipers, and Archer/Sniper Towers
     if (src && (src.kind === "unit" || src.kind === "summon") && tgt.kind === "champ") m *= HERO_GUARD;
     // The former Rogue finisher is disabled (FINISH_BONUS is 1).
     if (src && src.cls === "rogue" && tgt.kind !== "castle" && !o.noFinish && FINISH_BONUS > 1 && tgt.hp / tgt.maxhp < FINISH_AT) m *= FINISH_BONUS;
     const preDef = m;
-    m *= kit.mul(src, tgt, o, atype); if (o.critMul) m *= o.critMul;
-    const effArmor = Math.max(0, tgt.armor * (1 - fxv(tgt, "armordown")));
-    m *= 1 - Math.min(.75, effArmor * (1 - (o.pierce || 0)) + (tgt.dmgRed || 0) * (1 - (o.pierce || 0)));
+    m *= kit.mul(src, tgt, o, atype, isSpell, isPure); if (o.critMul) m *= o.critMul;
+    if (!isSpell && !isPure) {
+      const effArmor = Math.max(0, tgt.armor * (1 - fxv(tgt, "armordown")));
+      m *= 1 - Math.min(.75, effArmor * (1 - (o.pierce || 0)) + (tgt.dmgRed || 0) * (1 - (o.pierce || 0)));
+    } else if (isSpell) {
+      // Diminishing (multiplicative) spell resistance across hero base resist, Cloak of Warding, Pipe of Insight, and hero skill auras
+      const spellKeep = (1 - (tgt.mres || 0)) * (1 - fxv(tgt, "mresbuf")) * (1 - fxv(tgt, "spellward")) * kit.spellResKeep(tgt);
+      let spellRes = 1 - spellKeep;
+      const spPen = kit.spellPen(src, o);
+      if (spPen > 0) spellRes *= 1 - spPen;
+      m *= 1 - Math.min(.75, Math.max(0, spellRes));
+    }
     const wall = fxv(tgt, "wall");
     if (wall) { const blocked = amt * m * wall; m *= 1 - wall; if (tgt.reflect && live(src) && !o.reflected) deal(tgt, src, blocked * .2, { aoe: 1, reflected: 1, ab: "Shield Wall" }); }
     m *= 1 + fxv(tgt, "vuln"); m *= (1 - fxv(tgt, "guard")) * (1 - fxv(tgt, "aura_dr"));
     if (P[tgt.pid] && P[tgt.pid].blessing === "siege" && src && (src.kind === "castle" || (UNITS[src.key] && UNITS[src.key].tower))) m *= BLESS_SIEGE_DR;
     if (P[tgt.pid] && P[tgt.pid].blessing === "undying" && tgt.kind !== "castle" && tgt.hp < tgt.maxhp * BLESS_UNDYING_HP) m *= BLESS_UNDYING_DR;
     let shellImmune = false;
-    if (!abil && src && tgt.shellFull && atype === "magic" && fxv(tgt, "shell")) { m = 0; shellImmune = true; } // Shell v6: magic attacks do nothing either
-    if (abil && src) { const sh = fxv(tgt, "shell"); if (sh) { m *= 1 - sh; if (sh >= 1) shellImmune = true; } const sw = fxv(tgt, "spellward"); if (sw) m *= 1 - sw; }
+    if (isSpell && src) { const sh = fxv(tgt, "shell"); if (sh) { m *= 1 - sh; if (sh >= 1) shellImmune = true; } }
     // Unified damage reduction cap: combined defensive reductions cannot exceed 75% (except Anti-Magic Shell immunity)
     if (!shellImmune && preDef > 0) m = Math.max(preDef * .25, m);
     let critHit = false;

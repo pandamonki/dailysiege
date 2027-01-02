@@ -15,9 +15,12 @@ function typesHTML() {
   const cell = v => `<td class="tm ${v > 1.05 ? "up" : v < .95 ? "down" : ""}">${Math.round(v * 100)}%</td>`;
   const HT = () => heroTypes(), who = (k) => [...Object.keys(CLASS_TYPES).filter(c => HT()[1] === k).map(c => [c]).map(([c]) => CLASSES[c].name), ...Object.entries(UNIT_TYPES).filter(([, t]) => t[1] === k).map(([u]) => UNITS[u].name), ...(k === "fortified" ? ["Castles"] : [])].join(", ");
   const uses = (k) => [...Object.keys(CLASS_TYPES).filter(c => HT()[0] === k).map(c => [c]).map(([c]) => CLASSES[c].name), ...Object.entries(UNIT_TYPES).filter(([, t]) => t[0] === k).map(([u]) => UNITS[u].name), ...(k === "pierce" ? ["Castle towers"] : []), ...(k === "pure" ? ["Traps"] : [])].join(", ");
-  return `<p class="muted">Every attack has a type and every body has an armour class. The table shows how much damage each attack type deals to each armour class. Every hero wears Hero armour. Attacks use Hero damage unless a skill specifies another type. Apply the percentages below before individual armour and block.</p>
+  return `<p class="muted">Basic attacks use the attack-type and armour-class chart below before physical armour and flat block. Every hero wears Hero armour and uses Hero basic attacks (Magic auto-attacks like Battle Mages, Dragons and Magic Towers use the Magic row).</p>
   <div class="tbl"><table><thead><tr><th>Attack ↓ / Armour →</th>${Object.values(ARMOUR_TYPES).map(n => `<th>${n}</th>`).join("")}</tr></thead><tbody>
   ${Object.keys(TYPE_TABLE).map(k => `<tr><td>${ATK_TYPES[k].name}</td>${Object.keys(ARMOUR_TYPES).map(r => cell(typeMultiplier(k, r))).join("")}</tr>`).join("")}</tbody></table></div>
+  <div class="sec"><h3>Spell &amp; Pure damage</h3>
+  <p><b>Spell damage:</b> Hero abilities, ultimates, ability damage-over-time and spell item procs ignore physical armour and armour classes. They deal 100% to all mobile units and <b>${Math.round(SPELL_VS_FORT * 100)}%</b> to Fortified castles and towers. Every hero starts with <b>25% base spell resistance</b>, which stacks multiplicatively (diminishing returns) with Cloak of Warding, Pipe of Insight and spell-resist auras up to 75%. Anti-Magic Shell blocks Spell damage only.</p>
+  <p><b>Pure damage:</b> Traps, Poisoned Blades, Deadly Cloud, Caltrop Bomb, Spike Trap and Judgment from Above's hammer deal 100% damage and bypass physical armour, spell resistance and Anti-Magic Shell.</p></div>
   <div class="sec"><h3>Who uses what</h3>${Object.keys(ATK_TYPES).map(k => `<p><b>${ATK_TYPES[k].name}:</b> ${uses(k) || "–"}. <span class="muted">${ATK_TYPES[k].note}</span></p>`).join("")}
   ${Object.keys(ARMOUR_TYPES).map(k => `<p><b>${ARMOUR_TYPES[k]} armour:</b> ${who(k)}.</p>`).join("")}</div>
   <div class="sec"><h3>Extra rule</h3><p>Heroes take ${Math.round((1 - HERO_GUARD) * 100)}% less damage from soldiers, so a crowd of bowmen can't melt a hero.</p></div>`;
@@ -675,6 +678,12 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v2.0.2 · Spell Damage & Castle Resistance", date: "2027-01-02", size: "small",
+    items: [
+      "Separated combat into Auto-Attacks (using armour types and physical armour), Spell Damage (hero abilities, ultimates, ability DoTs and spell item procs — 1:1 to units, ignoring physical armour), and Pure Damage (traps, Poisoned Blades, Deadly Cloud and Judgment from Above's hammer).",
+      "Every hero now starts with 25% base spell resistance, stacking multiplicatively (diminishing returns) with Cloak of Warding, Pipe of Insight and spell-resist auras up to 75%. Anti-Magic Shell now blocks Spell damage only, leaving Magic basic attacks and Pure damage intact.",
+      "Fortified castles and towers now take 35% damage from spells (65% building spell resistance) and Siege Blessing applies only to armies and siege engines, preventing ultimates like Meteor Strike and Chrono-Storm from one-shotting keeps.",
+    ] },
   { v: "v2.0.1 · Simplified Hill Bonuses", date: "2027-01-02", size: "small",
     items: [
       "Simplified King of the Hill bonuses: while the Hill is unclaimed, all heroes battling on it earn passive XP (even while contested), kills inside the Hill radius pay +50% XP and +25% gold (extra gold no longer applies to kills outside the Hill), and uncontested holders earn +1g/sec.",

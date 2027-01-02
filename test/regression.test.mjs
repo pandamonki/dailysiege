@@ -1901,7 +1901,7 @@ test("ultimate impact pass: Shadow Dance 65% hero cap, Dragon-Slayer 40% cap, Ra
     const sdTree = emptyTree(); sdTree.base = 1; sdTree.b1 = [4, 4, 2, 2, 1, 1];
     const mgTree = emptyTree(); mgTree.base = 1; mgTree.b1 = [4, 4, 0, 2, 0, 0];
     const resSd = runBattle([
-      mk("a", "rogue", m - 1, sdTree, [{ kind: "champ", r: m, c: m - 1 }]),
+      mk("a", "rogue", m - 1, sdTree, [{ kind: "champ", r: m, c: m - 1 }], ["heart"]),
       mk("b", "mage", m + 1, mgTree, [{ kind: "champ", r: m, c: m + 1 }], ["heart", "vanguard", "wardcloak"]),
     ], 201, opts);
     const sdEnt = resSd.tel.ents.find(e => e.pid === "a" && e.kind === "champ");
@@ -1911,7 +1911,7 @@ test("ultimate impact pass: Shadow Dance 65% hero cap, Dragon-Slayer 40% cap, Ra
     // 2. Avatar of War heals via 20% active lifesteal during Avatar
     const avTree = emptyTree(); avTree.base = 1; avTree.b2 = [4, 4, 2, 2, 1, 1];
     const resAv = runBattle([
-      mk("a", "warrior", m - 1, avTree, [{ kind: "champ", r: m, c: m - 1 }]),
+      mk("a", "warrior", m - 1, avTree, [{ kind: "champ", r: m, c: m - 1 }], ["heart"]),
       mk("b", "warrior", m + 1, avTree, [{ kind: "champ", r: m, c: m + 1 }], ["gauntlets", "heart"]),
     ], 202, opts);
     const avEnt = resAv.tel.ents.find(e => e.pid === "a" && e.kind === "champ");

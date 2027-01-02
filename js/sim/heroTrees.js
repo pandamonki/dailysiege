@@ -57,7 +57,8 @@ function makeTreeKit(X) {
   // ----- setting a hero up -----
   function setup(e, pl) {
     const ct = cleanTree(pl.tree); e.tr = [...TREE_BKEY.map(b => ct[b]), [ct.base]]; e.tr0 = e.tr.map(a => a.slice()); e.cds = {}; e.icd = {};
-    e.mres = CHAMP_V3[e.cls].mres || 0; e.dodge = { all: 0, melee: 0 };
+    if (e.mres == null) e.mres = CHAMP_V3[e.cls].mres || 0;
+    e.dodge = { all: 0, melee: 0 };
     const c = e.cls;
     if (c === "warrior") { if (rk(e, 0, 0)) { const f = 1 + V(e, 0, 0, 0) / 100; e.maxhp *= f; e.physRed = V(e, 0, 0, 1) / 100; } if (rk(e, 1, 4)) e.ccShort = SKILL_FX.unstopCc; }
     if (c === "archer") { if (rk(e, 0, 0)) { e.range += V(e, 0, 0, 0); e.dmgV3 = 1 + V(e, 0, 0, 1) / 100; } if (rk(e, 1, 0)) { e.spd *= 1 + V(e, 1, 0, 0) / 100; e.dodge.melee = V(e, 1, 0, 1) / 100; } }
@@ -252,8 +253,28 @@ function makeTreeKit(X) {
       o.shatter = { val: Math.max(val, (o.shatter && o.shatter.until > T()) ? o.shatter.val : 0), until: Math.max(until, (o.shatter && o.shatter.until > T()) ? o.shatter.until : 0) };
     }
   }
-  function mul(src, tgt, o, atype) {
-    let m = 1; const now = T(), ph = atype !== "magic", isAb = !!(o.ab || X.getAb()) && !o.dot && !o.itemProc;
+  function spellResKeep(tgt) {
+    let keep = 1; const now = T();
+    if (tgt.pid != null && tgt.kind !== "castle" && !siege(tgt)) {
+      const am = heroOf(tgt.pid, "mage", 2, 0);
+      if (am && d(am, tgt) <= 3.5) keep *= 1 - V(am, 2, 0, 1) / 100;
+      const palS = heroOf(tgt.pid, "paladin", 0, 2);
+      if (palS && d(palS, tgt) <= ((palS.consecUntil > now && rk(palS, 0, 3)) ? 4 : 3)) keep *= 1 - V(palS, 0, 2, 0) / 100;
+    }
+    if (totems.length && tgt.kind !== "totem" && tgt.kind !== "castle" && !siege(tgt)) {
+      for (const tt of totems) if (!tt.dead && tt.gt && tt.pid === tgt.pid && d(tt, tgt) <= 2.5 && tt.owner && rk(tt.owner, 1, 3)) {
+        keep *= 1 - V(tt.owner, 1, 3, 1) / 100;
+        break;
+      }
+    }
+    return keep;
+  }
+  function spellPen(src, o) {
+    const isAb = !!(o.ab || X.getAb()) && !o.dot && !o.itemProc;
+    return (src && src.cls === "mage" && src.tr && rk(src, 2, 3) && isAb) ? V(src, 2, 3, 0) / 100 : 0;
+  }
+  function mul(src, tgt, o, atype, isSpell, isPure) {
+    let m = 1; const now = T(), ph = !isSpell && !isPure;
     if (src) {
       if (src.dmgV3) m *= src.dmgV3;
       if (src.cls === "warrior" && src.tr && rk(src, 1, 4) && src.hp / src.maxhp < SKILL_FX.unstopHp) m *= 1 + SKILL_FX.unstopDmg;
@@ -280,17 +301,9 @@ function makeTreeKit(X) {
     if (ph && totems.length && tgt.kind !== "totem" && !siege(tgt)) for (const tt of totems) if (!tt.dead && tt.gt && tt.pid === tgt.pid && d(tt, tgt) <= 2.5) { m *= 1 - tt.red; break; }
     if (tgt.pid != null && (tgt.kind === "unit" || tgt.kind === "summon") && !siege(tgt)) { const w = heroOf(tgt.pid, "warrior", 0, 3); if (w && tgt !== w && shieldAmt(w) > 0 && d(w, tgt) <= 2) m *= 1 - V(w, 0, 3, 0) / 100; }
     if (src && src.range >= 2 && !o.aoe && domes.length && !siege(tgt)) for (const dm of domes) if (dm.pid === tgt.pid && hyp(tgt.x - dm.x, tgt.y - dm.y) <= dm.r) { m *= 1 - SKILL_FX.fortressRangedCut; break; }
-    if (!ph) {
-      let mr = (tgt.mres || 0) + fxv(tgt, "mresbuf");
-      if (tgt.pid != null && tgt.kind !== "castle" && !siege(tgt)) { const am = heroOf(tgt.pid, "mage", 2, 0); if (am && d(am, tgt) <= 3.5) mr += V(am, 2, 0, 1) / 100; const palS = heroOf(tgt.pid, "paladin", 0, 2); if (palS && d(palS, tgt) <= ((palS.consecUntil > now && rk(palS, 0, 3)) ? 4 : 3)) mr += V(palS, 0, 2, 0) / 100; }
-      if (totems.length && tgt.kind !== "totem" && !siege(tgt)) for (const tt of totems) if (!tt.dead && tt.gt && tt.pid === tgt.pid && d(tt, tgt) <= 2.5 && tt.owner && rk(tt.owner, 1, 3)) { mr += V(tt.owner, 1, 3, 1) / 100; break; }
-      if (src && src.cls === "mage" && src.tr && rk(src, 2, 3) && isAb) mr *= 1 - V(src, 2, 3, 0) / 100;
-      m *= 1 - Math.min(.75, mr);
-    }
-    if (src && src.cls === "mage" && src.tr && rk(src, 2, 3) && isAb && tgt.dmgRed) { const v = V(src, 2, 3, 0) / 100, a0 = Math.min(.8, tgt.armor + tgt.dmgRed), b0 = Math.min(.8, tgt.armor + tgt.dmgRed * (1 - v)); m *= (1 - b0) / (1 - a0); } // spells ignore part of damage reduction
     // what the target is suffering
     if (ph && tgt.pz && tgt.pz.until > now && tgt.pz.by && rk(tgt.pz.by, 1, 3)) m *= 1 + V(tgt.pz.by, 1, 3, 0) / 100;
-    if (!ph && tgt.dots.length) { const bd = tgt.dots.find(x => x.key === "burn" && x.until > now && x.src && x.src.tr && rk(x.src, 0, 3)); if (bd) m *= 1 + V(bd.src, 0, 3, 0) / 100; }
+    if (isSpell && tgt.dots.length) { const bd = tgt.dots.find(x => x.key === "burn" && x.until > now && x.src && x.src.tr && rk(x.src, 0, 3)); if (bd) m *= 1 + V(bd.src, 0, 3, 0) / 100; }
     if ((fxv(tgt, "root") || fxv(tgt, "frozen") || fxv(tgt, "slow")) && tgt.shatter && tgt.shatter.until > now) m *= 1 + tgt.shatter.val;
     if (atype === "pierce" && fxv(tgt, "vulnpierce")) m *= 1 + fxv(tgt, "vulnpierce");
     if (src && fxv(tgt, "vulnrng") && (src.key === "bowman" || src.key === "sniper" || src.key === "centaur" || src.key === "mage" || src.cls === "mage" || src.cls === "archer")) m *= 1 + fxv(tgt, "vulnrng");
@@ -1104,5 +1117,5 @@ function makeTreeKit(X) {
     ev({ ty: "ultfx", k: "abom", x: e.x, y: e.y, r: 2.0, dur: 1.6 });
     return { x: e.x, y: e.y };
   };
-  return { setup, postSetup, onRespawn, cast, react, tick, world, basic, stealthTarget, mul, blocked, absorb, redirect, dodgeChance, onDodge, onShieldHit, onDamaged, onDealt, onKill, goldMul, wallMul, totemTick, trapFire, shieldAmt, standGround, zones, totems, banners, addShield };
+  return { setup, postSetup, onRespawn, cast, react, tick, world, basic, stealthTarget, mul, spellResKeep, spellPen, blocked, absorb, redirect, dodgeChance, onDodge, onShieldHit, onDamaged, onDealt, onKill, goldMul, wallMul, totemTick, trapFire, shieldAmt, standGround, zones, totems, banners, addShield };
 }

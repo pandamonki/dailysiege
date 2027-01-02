@@ -98,6 +98,7 @@ const TYPE_TABLE = {
 };
 // The damage chart and combat use the same matchup, including the magic buff against fortifications.
 let MAGIC_VS_FORT = .6;
+let SPELL_VS_FORT = .35; // hero abilities and spell procs deal 35% damage to fortified structures (castles and towers)
 const typeMultiplier = (attack, armour) =>
   attack === "magic" && armour === "fortified" ? MAGIC_VS_FORT : TYPE_TABLE[attack][armour];
 // Every hero attacks with the Hero type and wears Hero armour, whatever its class, so no
