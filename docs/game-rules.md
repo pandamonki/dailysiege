@@ -296,6 +296,7 @@ the hero can recover 12.4 health. Against a target with only 20 health left, the
   maximum health and restores 4.5 per second. Boots of Speed add 0.48 tiles per second.
 - **Anti-Magic Shell** activates on engagement with an enemy hero when ready. For 5.85s it sets the damage multiplier
   for hero abilities, ultimates and magic attacks to zero. The 1 damage minimum still applies before shields.
+  **Spellward Hood** (Tier 1, 300g) grants +10% passive magic resist, and **Cloak of Warding** (Tier 3, 880g) grants +124 health and +19.8% magic resist (stacking up to the 75% defence cap).
   Talisman of Will shortens stuns, roots, slows and silences by 36%.
 - **Rune of Homecoming** can trigger more than 4 tiles from home when the castle comes under attack or the hero drops below
   30% health. After a 1s channel the hero and nearby allies within 3.6 tiles return to their own castles. Cooldown is 33s.

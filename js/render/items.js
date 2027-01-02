@@ -7,7 +7,7 @@ const loadItemArt = () => [
   "boots", "gauntlets", "ringprot", "salve", "elixir", "net", "frostdagger", "venomorb", "fang", "thornmail", "talisman", "scroll",
   "banner", "standard", "mender", "fireorb", "corruptorb", "evasion", "hpring", "vanguard", "antimagic", "crystalys", "rapier",
   "pipe", "shiva", "daedalus", "whetstone", "jerkin", "sandals", "buckler", "herbs",
-  "gloves", "sparkstone", "broadsword", "hauberk", "zeal", "warblade", "wardcloak", "maelstrom", "mkb", "stormedge", "basher", "heart", "mirrorshield", "cuirass", "chronorelic",
+  "gloves", "sparkstone", "broadsword", "hauberk", "wardhood", "warblade", "wardcloak", "maelstrom", "mkb", "stormedge", "basher", "heart", "mirrorshield", "cuirass", "chronorelic",
 ].forEach(k => { const im = new Image(); im.onload = () => { Object.keys(ITEM_URL).forEach(x => delete ITEM_URL[x]); }; im.src = "items/" + k + ".webp"; ITEM_ART[k] = im; });
 addEventListener("load", () => setTimeout(loadItemArt, 500));
 const ITEM_TIER_COLS = ["#9a8a6a", "#c9962f", "#5aa8e8", "#d890ff"];
