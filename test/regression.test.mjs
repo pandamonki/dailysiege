@@ -4047,3 +4047,122 @@ test("simplified hill bonuses: contested heroes earn passive XP, extra kill gold
   assert.ok(r.aOutKills > 0, "Lord 'a' must kill rival hero outside the hill");
   assert.equal(r.heroGoldOutside, r.aOutKills * 17, `Each hero kill outside the hill must pay base 17g without map-wide hill bonus (got ${r.heroGoldOutside} for ${r.aOutKills} kills)`);
 });
+
+test("regression: Necromancer summons use skeleton/spirit art and inspector labels instead of Spirit Wolf placeholders", () => {
+  const h = loadClientHarness(["js/render/mercSprites.js", "js/replay/inspector.js"]);
+  const out = h.run(`(() => {
+    const res = {
+      names: { you: "You" }, colors: { you: "#4aa3ff" },
+      meta: [
+        { kind: "summon", pid: "you", key: "skel_hero", maxhp: 150, atk: 20, armor: .1, armour: "light", as: .95, range: 1.1, spd: 1.7 },
+        { kind: "summon", pid: "you", key: "spirit", maxhp: 180, atk: 25, armor: .2, armour: "light", as: .85, range: 1.4, spd: 2.5 },
+        { kind: "summon", pid: "you", key: "wolf", maxhp: 300, atk: 35, armor: .15, armour: "medium", as: .8, range: 1.1, spd: 2.5 },
+      ],
+    };
+    replay = { res, time: 0 };
+    const sk = dockModel(0), sp = dockModel(1), wf = dockModel(2);
+    return {
+      hasSkelArt: !!MERC_ART.skel_hero && MERC_ART.skel_hero === MERC_ART.skel,
+      skTitle: sk.title, spTitle: sp.title, wfTitle: wf.title,
+    };
+  })()`);
+  assert.equal(out.hasSkelArt, true, "skel_hero must use skeleton pixel art");
+  assert.equal(out.skTitle, "Skeleton", "skel_hero inspector title must be Skeleton");
+  assert.equal(out.spTitle, "Haunting Spirit", "spirit inspector title must be Haunting Spirit");
+  assert.equal(out.wfTitle, "Spirit Wolf", "wolf inspector title must remain Spirit Wolf");
+});
+
+test("regression: Figure-8 @hill marches armies to the hill in their own half rather than map centre", () => {
+  const sim = loadSim({ strict: true });
+  const r = sim.run(`(() => {
+    const L = seatLayout(6, true, "figure8");
+    const TG = treeGeom(6, L.N, L.castles, "figure8");
+    const topHill = TG.hills[0], botHill = TG.hills[1];
+    const mk = (pid, seatIdx, targets, front) => {
+      const c = L.castles[seatIdx];
+      const z = zoneFor(c, L.N, L.castles, true, "figure8");
+      const sp = zoneSpots(c, L.N, z, ["front"]);
+      return {
+        pid, name: pid, color: "#4aa3ff", cls: "warrior", castle: c, level: 5,
+        tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {},
+        gear: { weapon: 0, armour: 0, charm: 0 }, defences: {}, unitUp: {}, items: [],
+        stance: "aggressive", prio: PRIORITIES.slice(), rules: [], pacts: [], hostile: [], betray: {},
+        pieces: [{ kind: "champ", r: sp.units[0][0], c: sp.units[0][1] }],
+        targets, tmode: "list", heading: "near", front,
+        zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true,
+      };
+    };
+    const plans = [
+      mk("top", 0, ["@hill"], "assault"),
+      mk("topIdle", 1, [], "guard"),
+      mk("topIdle2", 2, [], "guard"),
+      mk("bot", 3, ["@hill"], "assault"),
+      mk("botIdle", 4, [], "guard"),
+      mk("botIdle2", 5, [], "guard"),
+    ];
+    // Keep non-hill lords guarding home
+    for (const pl of plans) {
+      if (pl.front === "guard") {
+        const z = zoneFor(pl.castle, L.N, L.castles, true, "figure8");
+        const sp = zoneSpots(pl.castle, L.N, z, ["guard"]);
+        pl.pieces = [{ kind: "champ", r: sp.units[0][0], c: sp.units[0][1] }];
+      }
+    }
+    const res = runBattle(plans, 901, { N: L.N, mapId: "figure8", fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 2 });
+    const topIdx = res.meta.findIndex(m => m.pid === "top" && m.kind === "champ");
+    const botIdx = res.meta.findIndex(m => m.pid === "bot" && m.kind === "champ");
+    let minTopDist = Infinity, minBotDist = Infinity;
+    for (const f of res.frames) {
+      if (f.t > 25) break;
+      const tx = f.d[topIdx * 4], ty = f.d[topIdx * 4 + 1];
+      const bx = f.d[botIdx * 4], by = f.d[botIdx * 4 + 1];
+      minTopDist = Math.min(minTopDist, Math.hypot(tx - topHill.x, ty - topHill.y));
+      minBotDist = Math.min(minBotDist, Math.hypot(bx - botHill.x, by - botHill.y));
+    }
+    const claims = res.events.filter(e => e.ty === "hillclaim");
+    return { minTopDist, minBotDist, topClaimed: claims.some(e => e.pid === "top"), botClaimed: claims.some(e => e.pid === "bot") };
+  })()`);
+  assert.ok(r.minTopDist <= 1.5, `Upper League army must reach Summit Hill (minDist=${r.minTopDist.toFixed(2)})`);
+  assert.ok(r.minBotDist <= 1.5, `Lower League army must reach Lower Hill (minDist=${r.minBotDist.toFixed(2)})`);
+  assert.equal(r.topClaimed, true, "Upper League army must claim Summit Hill");
+  assert.equal(r.botClaimed, true, "Lower League army must claim Lower Hill");
+});
+
+test("regression: units and hero prioritize enemies actively attacking their castle as #1", () => {
+  const sim = loadSim({ strict: true });
+  const r = sim.run(`(() => {
+    const N = 20, m = 10;
+    const mk = (pid, cls, castle, pieces, extra = {}) => ({
+      pid, name: pid, color: "#4aa3ff", cls, castle, level: 5,
+      tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {},
+      gear: { weapon: 0, armour: 0, charm: 0 }, defences: {}, unitUp: {}, items: [],
+      stance: "aggressive", prio: ["Nearest enemy"], rules: [], pacts: [], hostile: [], betray: {},
+      pieces, targets: [], tmode: "list", heading: "near",
+      zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true, ...extra,
+    });
+    // Castle at [m, 3]. Enemy Raider at [m, 4] hits castle directly.
+    // Lord A's Hero at [m - 1, 6] and Footman at [m - 2, 5] start right next to closer decoy bFoot at [m - 2, 6] (dist 1.0)
+    // and further from Raider (dist 2.24), yet both must rush the Raider attacking their castle.
+    const plans = [
+      mk("a", "warrior", [m, 3], [
+        { kind: "champ", r: m - 1, c: 6 },
+        { kind: "unit", type: "footman", hp: 1, r: m - 2, c: 5 },
+      ], { targets: ["b"], front: "guard" }),
+      mk("b", "mage", [m, N - 4], [
+        { kind: "champ", r: m, c: N - 5 },
+        { kind: "unit", type: "raider", hp: 1, r: m, c: 4 },
+        { kind: "unit", type: "footman", hp: 1, r: m - 2, c: 6 },
+      ], { targets: ["a"], front: "siege" }),
+    ];
+    const res = runBattle(plans, 902, { N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: false, dayNo: 2 });
+    const aHero = res.meta.findIndex(x => x.pid === "a" && x.kind === "champ");
+    const aFoot = res.meta.findIndex(x => x.pid === "a" && x.key === "footman");
+    const bRaider = res.meta.findIndex(x => x.pid === "b" && x.key === "raider");
+    const f3 = res.frames.find(f => f.t >= 3);
+    const heroDist = Math.hypot(f3.d[aHero * 4] - f3.d[bRaider * 4], f3.d[aHero * 4 + 1] - f3.d[bRaider * 4 + 1]);
+    const footDist = Math.hypot(f3.d[aFoot * 4] - f3.d[bRaider * 4], f3.d[aFoot * 4 + 1] - f3.d[bRaider * 4 + 1]);
+    return { heroDist, footDist };
+  })()`);
+  assert.ok(r.heroDist <= 1.6, `Hero must rush the enemy attacking its castle over a closer decoy (dist=${r.heroDist.toFixed(2)})`);
+  assert.ok(r.footDist <= 1.8, `Defending unit must rush the enemy attacking its castle over a closer decoy (dist=${r.footDist.toFixed(2)})`);
+});
