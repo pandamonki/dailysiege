@@ -84,8 +84,9 @@ function bountyMap() { // gold on the heads of the top three: base + board posit
     rows.forEach((r, i) => { if (i < 3 && anyPts) { m[r.id] = bountyGold(i + 1, r.lvl); rk[r.id] = i + 1; } });
     const bronson = n >= 2 && anyPts ? rows[n - 1].id : null;
     const king = live ? campaignKing() : null;
+    const gcock = live ? goldenCockPid() : null;
     const traitors = weekTraitors();
-    BOUNTY_CACHE = { k, m, rk, king, bronson, traitors };
+    BOUNTY_CACHE = { k, m, rk, king, gcock, bronson, traitors };
   }
   return BOUNTY_CACHE.m;
 }
@@ -183,6 +184,11 @@ function campaignKing(hall) {
   const rows = campaignStandings(hall);
   return rows.length && rows[0].pts > 0 ? rows[0].pid : null;
 }
+function goldenCockPid(hall, players) {
+  const H = Array.isArray(hall) ? hall : ((typeof LIVE === "object" && LIVE && LIVE.config && LIVE.config.hall) || []);
+  const plMap = players || (!Array.isArray(hall) && typeof LIVE === "object" && LIVE && LIVE.players) || null;
+  return typeof wGoldenCock === "function" ? wGoldenCock(H, plMap) : null;
+}
 function bronsonStandings(hall) {
   const H = Array.isArray(hall) ? hall : ((typeof LIVE === "object" && LIVE && LIVE.config && LIVE.config.hall) || []);
   const by = {};
@@ -208,13 +214,17 @@ function lordBadges(pid, opts) {
   if (canCache) bountyMap();
   const live = typeof isLive === "function" && isLive();
   const king = !o.noKing && live && pid != null && pid === (canCache ? BOUNTY_CACHE.king : campaignKing());
+  const gcock = !o.noGcock && pid != null && (live
+    ? pid === (canCache ? BOUNTY_CACHE.gcock : goldenCockPid())
+    : (typeof isGoldenCock === "function" && isGoldenCock(pid)));
   const bronson = !o.noBronson && pid != null && pid === (o.bronson !== undefined ? o.bronson : (canCache ? BOUNTY_CACHE.bronson : weekBronson()));
   const traitor = !o.noTraitor && pid != null && (o.traitors ? o.traitors.has(pid) : (canCache ? BOUNTY_CACHE.traitors.has(pid) : weekTraitors().has(pid)));
-  return { king, bronson, traitor };
+  return { king, gcock, bronson, traitor };
 }
 function lordTagsHTML(pid, opts) {
   const b = lordBadges(pid, opts);
   return (b.king ? `<span class="lordtag king" title="Overall leader across wars">KING</span>` : "")
+    + (b.gcock ? `<span class="lordtag gcock" title="Golden Cock — highest gold earner of the previous war">GOLDEN COCK</span>` : "")
     + (b.bronson ? `<span class="lordtag bronson" title="Bottom of this week's standings">BRONSON</span>` : "")
     + (b.traitor ? `<span class="lordtag traitor" title="Branded a traitor for the rest of this war">TRAITOR</span>` : "");
 }
@@ -273,7 +283,7 @@ function boardSheet() {
   }
   return head(null, "Leaderboard", `${isLive() ? "Week standings" : "Practice standings"} · day ${DAY} of 7`) + `<div class="body bdbody">
     <div class="bdhead"><span></span><span></span><span>Lord</span><span>Lv</span><span>Pts</span></div>
-    ${rows.map((r, i) => `<div class="bd2${r.me ? " me" : ""}"><span class="ord">${i + 1}</span><img class="bmini" alt="" src="${bannerURL(r.banner, r.color, 48, 64)}"><span class="bdn"><b>${esc(r.name)}${lordTagsHTML(r.id, { bronson: bron })}</b>${r.cls ? `<small>${CLASSES[r.cls].name}</small>` : ""}${bty[r.id] ? `<i class="tag bty" title="Keep bounty (1/3rd for their hero)">♛ ${bty[r.id]}g</i>` : ""}${anyPts && i >= n - low && n > 3 ? `<i class="tag cat" title="Earns catch-up gold">◈</i>` : ""}</span><span class="lv">${r.lvl}</span><span class="pts">${r.pts}${r.last != null ? `<small>+${r.last}</small>` : ""}</span></div>`).join("")}
+    ${rows.map((r, i) => `<div class="bd2${r.me ? " me" : ""}"><span class="ord">${i + 1}</span><img class="bmini" alt="" src="${bannerURL(typeof effectiveBanner === "function" ? effectiveBanner(r.id, r.banner) : r.banner, r.color, 48, 64)}"><span class="bdn"><b>${esc(r.name)}${lordTagsHTML(r.id, { bronson: bron })}</b>${r.cls ? `<small>${CLASSES[r.cls].name}</small>` : ""}${bty[r.id] ? `<i class="tag bty" title="Keep bounty (1/3rd for their hero)">♛ ${bty[r.id]}g</i>` : ""}${anyPts && i >= n - low && n > 3 ? `<i class="tag cat" title="Earns catch-up gold">◈</i>` : ""}</span><span class="lv">${r.lvl}</span><span class="pts">${r.pts}${r.last != null ? `<small>+${r.last}</small>` : ""}</span></div>`).join("")}
     <p class="muted bdfoot"><b class="bounty">♛</b> bounty · <b class="catch">◈</b> catch-up gold${catchUp ? ` (+${catchUp}g)` : ""}</p>
     ${pointsGuideHTML()}</div>`;
 }

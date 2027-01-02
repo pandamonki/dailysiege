@@ -203,6 +203,40 @@ function buildWarHallSummary(warBattles, names, war, modeId = null) {
   const lastDay = warBattles[days[days.length - 1]]?.day || days.length;
   return { day: lastDay, days, rank, prizes: buildWarPrizes(rank), ...(detectedMode ? { modeId: detectedMode } : {}) };
 }
+// Golden Cock title: starts with xanthopsia, then passes after each completed war to the highest gold earner.
+function wGoldenCock(hall, players) {
+  const H = Array.isArray(hall) ? hall : [];
+  let latest = null;
+  for (let i = 0; i < H.length; i++) {
+    const h = H[i];
+    if (h && h.goldenCock && h.goldenCock.pid) {
+      if (!latest || (h.war || 0) >= (latest.war || 0)) latest = h;
+    }
+  }
+  if (latest) return latest.goldenCock.pid;
+  if (players && typeof players === "object") {
+    for (const [uid, p] of Object.entries(players)) {
+      if (!p || p.left) continue;
+      const fields = [p.nick, p.real, p.name];
+      if (fields.some(v => typeof v === "string" && v.trim().toLowerCase().includes("xanthopsia"))) return uid;
+    }
+  }
+  return null;
+}
+function warGoldenCock(summary) {
+  const rank = summary && Array.isArray(summary.rank) ? summary.rank : [];
+  if (!rank.length) return null;
+  const best = rank.slice().sort((a, b) => (b.gold || 0) - (a.gold || 0) || rank.indexOf(a) - rank.indexOf(b))[0];
+  if (!best || !(best.gold > 0)) return null;
+  return {
+    pid: best.pid,
+    name: best.name || "A lord",
+    gold: best.gold,
+    ...(best.color ? { color: best.color } : {}),
+    ...(best.banner ? { banner: best.banner } : {}),
+    ...(best.cls ? { cls: best.cls } : {}),
+  };
+}
 // a champion's level and spare experience on a given day, rebuilt from the week's battles (every device and the server get the same answer)
 function wHeroState(W, uid, week, dayKey) {
   const p = W.players && W.players[uid];

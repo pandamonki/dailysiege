@@ -3,6 +3,35 @@
 // ================= spell art, banners, walls, item icons =================
 const BANNER_PATS = [["solid", "Plain"], ["halves", "Halves"], ["stripe", "Stripe"], ["cross", "Cross"], ["chevron", "Chevron"], ["quarters", "Quarters"]];
 const BANNER_EMS = [["none", "None"], ["crown", "Crown"], ["skull", "Skull"], ["star", "Star"], ["sun", "Sun"], ["moon", "Moon"], ["tower", "Tower"]];
+function isGoldenCock(pid) {
+  if (pid == null) return false;
+  if (typeof goldenCockPid === "function") {
+    const holder = goldenCockPid();
+    if (holder) return pid === holder;
+  }
+  if (pid === "you" && typeof MY_NAME === "string" && MY_NAME.trim().toLowerCase().includes("xanthopsia")) return true;
+  return false;
+}
+function canUseGoldenPenis() {
+  if (typeof LIVE !== "undefined" && LIVE && LIVE.uid && isGoldenCock(LIVE.uid)) return true;
+  const names = [];
+  if (typeof MY_NAME === "string") names.push(MY_NAME);
+  if (typeof NAME_DRAFT !== "undefined" && NAME_DRAFT) {
+    if (NAME_DRAFT.mynick) names.push(NAME_DRAFT.mynick);
+    if (NAME_DRAFT.myreal) names.push(NAME_DRAFT.myreal);
+  }
+  const hasRecordedHolder = typeof LIVE !== "undefined" && LIVE && LIVE.config && Array.isArray(LIVE.config.hall)
+    && LIVE.config.hall.some(h => h && h.goldenCock && h.goldenCock.pid);
+  if (hasRecordedHolder) return false;
+  return names.some(v => typeof v === "string" && v.trim().toLowerCase().includes("xanthopsia"));
+}
+function effectiveBanner(pid, b) {
+  if (isGoldenCock(pid)) return { ...(b || defaultBanner()), em: "gpenis" };
+  return b;
+}
+function bannerEmblemsForMe() {
+  return canUseGoldenPenis() ? [...BANNER_EMS, ["gpenis", "Golden Penis"]] : BANNER_EMS;
+}
 const BANNER_COLS = ["#b8322a", "#2f5fa8", "#3d7a35", "#7a3d8f", "#c9862f", "#d6559a", "#2d8a8a", "#d8d2c0", "#1e140c", "#e2b33c", "#ecdcb4"];
 const lumOf = h => { const n = parseInt(h.slice(1), 16); return (((n >> 16) & 255) * .3 + ((n >> 8) & 255) * .59 + (n & 255) * .11) / 255; };
 function emblemPath(c, em, x, y, s) {
@@ -13,6 +42,66 @@ function emblemPath(c, em, x, y, s) {
   else if (em === "moon") { c.arc(x, y, s, Math.PI * .5, Math.PI * 1.5, true); c.arc(x - s * .45, y, s * .8, Math.PI * 1.5, Math.PI * .5, false); c.closePath(); }
   else if (em === "tower") { c.rect(x - s * .55, y - s * .3, s * 1.1, s * 1.1); c.rect(x - s * .8, y - s * .9, s * .4, s * .6); c.rect(x - s * .2, y - s * .9, s * .4, s * .6); c.rect(x + s * .4, y - s * .9, s * .4, s * .6); }
   else if (em === "skull") { c.arc(x, y - s * .15, s * .8, 0, 7); c.rect(x - s * .45, y + s * .3, s * .9, s * .6); }
+}
+function drawGoldenPenis(c, x, y, s, lw) {
+  const g = c.createLinearGradient(x - s * .65, y - s * .9, x + s * .65, y + s * .85);
+  g.addColorStop(0, "#fff4b0");
+  g.addColorStop(.38, "#f5c542");
+  g.addColorStop(.78, "#d89a1c");
+  g.addColorStop(1, "#9e660c");
+  const sw = s * .26, topY = y - s * .40, baseY = y + s * .44, br = s * .34, bx = s * .33, by = y + s * .50;
+  const traceHead = () => {
+    c.beginPath();
+    c.moveTo(x - sw * 1.24, topY + s * .03);
+    c.quadraticCurveTo(x - sw * 1.32, topY - s * .20, x - sw * .85, topY - s * .42);
+    c.quadraticCurveTo(x, topY - s * .62, x + sw * .85, topY - s * .42);
+    c.quadraticCurveTo(x + sw * 1.32, topY - s * .20, x + sw * 1.24, topY + s * .03);
+    c.quadraticCurveTo(x, topY + s * .14, x - sw * 1.24, topY + s * .03);
+    c.closePath();
+  };
+  c.save();
+  c.lineJoin = "round";
+  c.lineCap = "round";
+  // Outer dark stroke pass for crisp silhouette on any banner colour
+  c.strokeStyle = "#1e140c";
+  c.lineWidth = lw * 1.9;
+  c.beginPath(); c.arc(x - bx, by, br, 0, Math.PI * 2); c.stroke();
+  c.beginPath(); c.arc(x + bx, by, br, 0, Math.PI * 2); c.stroke();
+  c.beginPath(); c.rect(x - sw, topY, sw * 2, baseY - topY + s * .10); c.stroke();
+  traceHead(); c.stroke();
+  // Golden fill pass
+  c.fillStyle = g;
+  c.beginPath(); c.arc(x - bx, by, br, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.arc(x + bx, by, br, 0, Math.PI * 2); c.fill();
+  c.fillRect(x - sw, topY, sw * 2, baseY - topY + s * .12);
+  traceHead(); c.fill();
+  // Ridge, tip detail, and metallic highlight
+  c.strokeStyle = "#6e4206";
+  c.lineWidth = Math.max(.8, lw * .65);
+  c.beginPath();
+  c.moveTo(x - sw * 1.15, topY + s * .03);
+  c.quadraticCurveTo(x, topY + s * .13, x + sw * 1.15, topY + s * .03);
+  c.stroke();
+  c.beginPath();
+  c.moveTo(x, topY - s * .51);
+  c.lineTo(x, topY - s * .34);
+  c.stroke();
+  c.strokeStyle = "rgba(255,250,210,.78)";
+  c.lineWidth = Math.max(.7, lw * .55);
+  c.beginPath();
+  c.moveTo(x - sw * .52, topY + s * .16);
+  c.lineTo(x - sw * .52, baseY - s * .06);
+  c.stroke();
+  c.beginPath();
+  c.arc(x - bx - br * .22, by - br * .22, br * .28, Math.PI * 1.05, Math.PI * 1.65);
+  c.stroke();
+  c.restore();
+}
+function drawBannerEmblem(c, em, x, y, s, dark, lineWidth) {
+  if (em === "gpenis") { drawGoldenPenis(c, x, y, s, lineWidth); return; }
+  c.fillStyle = dark ? "#1e140c" : "#f4ead0"; c.strokeStyle = dark ? "#f4ead0" : "#1e140c"; c.lineWidth = lineWidth;
+  emblemPath(c, em, x, y, s); c.stroke(); c.fill();
+  if (em === "skull") { c.fillStyle = dark ? "#f4ead0" : "#1e140c"; c.fillRect(x - s * .45, y - s * .35, s * .32, s * .32); c.fillRect(x + s * .13, y - s * .35, s * .32, s * .32); }
 }
 function paintBanner(c, b, fallback, x, y, w, h) {
   b = b || defaultBanner(); const c1 = fallback && SEAT_COLORS.includes(fallback) ? fallback : b.c1 || fallback, c2 = b.c2 || "#ecdcb4"; // a team colour always wins: it is the lord's main colour
@@ -25,9 +114,7 @@ function paintBanner(c, b, fallback, x, y, w, h) {
   else if (b.pat === "quarters") { c.fillRect(x, y, w / 2, h * .45); c.fillRect(x + w / 2, y + h * .45, w / 2, h * .55); }
   if (b.em && b.em !== "none") {
     const ex = x + w / 2, ey = y + h * .42, es = w * .26, dark = lumOf(c1) > .5;
-    c.fillStyle = dark ? "#1e140c" : "#f4ead0"; c.strokeStyle = dark ? "#f4ead0" : "#1e140c"; c.lineWidth = Math.max(1, w * .05);
-    emblemPath(c, b.em, ex, ey, es); c.stroke(); c.fill();
-    if (b.em === "skull") { c.fillStyle = dark ? "#f4ead0" : "#1e140c"; c.fillRect(ex - es * .45, ey - es * .35, es * .32, es * .32); c.fillRect(ex + es * .13, ey - es * .35, es * .32, es * .32); }
+    drawBannerEmblem(c, b.em, ex, ey, es, dark, Math.max(1, w * .05));
   }
   c.restore(); c.strokeStyle = "#1e140c"; c.lineWidth = Math.max(1, w * .06); c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y); c.lineTo(x + w, y + h * .84); c.lineTo(x + w / 2, y + h); c.lineTo(x, y + h * .84); c.closePath(); c.stroke();
 }
@@ -39,16 +126,16 @@ function bannerURL(b, color, w = 72, h = 96) {
 function lordBanner(pid) {
   if (typeof isLive === "function" && isLive()) {
     const b = typeof bannerOfUid === "function" ? bannerOfUid(pid) : null;
-    if (b) return b;
+    if (b) return effectiveBanner(pid, b);
     const rv = typeof RIVALS !== "undefined" && RIVALS.find(x => x.id === pid);
-    return (rv && rv.banner) || null;
+    return effectiveBanner(pid, (rv && rv.banner) || null);
   }
-  if (pid === "you") return (typeof S !== "undefined" && S && S.banner) || null;
+  if (pid === "you") return effectiveBanner(pid, (typeof S !== "undefined" && S && S.banner) || null);
   const rv = typeof RIVALS !== "undefined" && RIVALS.find(x => x.id === pid);
-  return (rv && rv.banner) || null;
+  return effectiveBanner(pid, (rv && rv.banner) || null);
 }
 function crestMark(pid, color, cls = "bcrest", b = null) {
-  const ban = b || lordBanner(pid);
+  const ban = effectiveBanner(pid, b || lordBanner(pid));
   const col = color || (typeof isLive === "function" && isLive() ? teamColour(pid) : pid === "you" ? MY_COLOR : (((typeof RIVALS !== "undefined" && RIVALS.find(x => x.id === pid)) || {}).color || "#888"));
   return `<img class="${cls}" alt="" src="${bannerURL(ban, col, 36, 48)}">`;
 }

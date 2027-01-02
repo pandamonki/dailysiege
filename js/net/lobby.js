@@ -71,7 +71,7 @@ function closesText(cfg) { const left = cfg.lobbyEnds ? Math.max(0, Math.ceil((c
   return left === null ? "Registration closes when the host locks in the war." : left > 0 ? `Registration closes in <b>${hrsLabel(left)}</b>` : "Registration is closing…"; }
 function lordCards(withSeats, botCtl, withMyActions = false) { // banner and name for every registered lord, ordered by cross-war score with leftmost points & 1st/2nd/3rd crowns
   const raw = lobbyLords(), TC = teamColours(), open = Math.max(0, seatCap() - raw.length), h = hostUid(), off = DS_BUSY() ? " disabled" : "";
-  const standings = campaignStandings(), camp = Object.fromEntries(standings.map(r => [r.pid, r.pts])), king = campaignKing();
+  const standings = campaignStandings(), camp = Object.fromEntries(standings.map(r => [r.pid, r.pts])), king = campaignKing(), gcock = typeof goldenCockPid === "function" ? goldenCockPid() : null;
   const rankOf = Object.fromEntries(standings.filter(r => r.pts > 0).map((r, idx) => [r.pid, idx + 1]));
   const reg = raw.slice().sort((a, b) => (camp[b[0]] || 0) - (camp[a[0]] || 0) || (!!a[1].bot - !!b[1].bot) || ((a[1].joinedAt || 0) - (b[1].joinedAt || 0)) || (a[0] < b[0] ? -1 : 1));
   const inLob = lobbyOpen(LIVE.config);
@@ -95,12 +95,12 @@ function lordCards(withSeats, botCtl, withMyActions = false) { // banner and nam
       <button class="btn small wax" data-act="lobbyedit"${off}>${myHeroSet ? "War profile" : "Choose hero"}</button>
       <button class="btn small green" data-act="lobbyready"${!myHeroSet || DS_BUSY() ? " disabled" : ""}>${myReady ? "✓ Ready (undo)" : `Ready for War ${curWarNo()}`}</button>
     </div>${!myHeroSet ? `<small class="muted">Choose your hero first to unlock Ready.</small>` : ""}</div>` : "";
-    return `<div class="lcard${isMe ? " me" : ""}">${ptsCol}<img class="lban" alt="" src="${bannerURL(st.banner || defaultBanner(), TC[uid] || SEAT_COLORS[i], 40, 54)}"><div class="lcard-info"><div class="lcard-nm"><b>${esc(isMe ? (MY_NAME === "You" ? "You" : MY_NAME) : nameOf(uid))}</b>${isMe ? `<span class="lme-tag">you</span>` : ""}${uid === king ? `<span class="lordtag king" title="Overall leader across wars">KING</span>` : ""}${rTag}${tTag}</div><small>${uid === h ? "Host \u00b7 " : ""}${pl.bot ? "Bot \u00b7 " : ""}${heroLbl}</small></div>${third}${myActs}</div>`; }).join("")}${withSeats ? Array.from({ length: open }, () => `<div class="lcard emptyseat${botCtl ? " hasbtn" : ""}"><div class="lcard-info"><b>Open seat</b><small>Waiting for a lord</small></div>${botCtl ? `<button class="btn small wood" data-act="dsbots" data-v="+1"${off}>+ Bot</button>` : ""}</div>`).join("") : ""}</div>`;
+    return `<div class="lcard${isMe ? " me" : ""}">${ptsCol}<img class="lban" alt="" src="${bannerURL(effectiveBanner(uid, st.banner || defaultBanner()), TC[uid] || SEAT_COLORS[i], 40, 54)}"><div class="lcard-info"><div class="lcard-nm"><b>${esc(isMe ? (MY_NAME === "You" ? "You" : MY_NAME) : nameOf(uid))}</b>${isMe ? `<span class="lme-tag">you</span>` : ""}${uid === king ? `<span class="lordtag king" title="Overall leader across wars">KING</span>` : ""}${uid === gcock ? `<span class="lordtag gcock" title="Golden Cock — highest gold earner of the previous war">GOLDEN COCK</span>` : ""}${rTag}${tTag}</div><small>${uid === h ? "Host \u00b7 " : ""}${pl.bot ? "Bot \u00b7 " : ""}${heroLbl}</small></div>${third}${myActs}</div>`; }).join("")}${withSeats ? Array.from({ length: open }, () => `<div class="lcard emptyseat${botCtl ? " hasbtn" : ""}"><div class="lcard-info"><b>Open seat</b><small>Waiting for a lord</small></div>${botCtl ? `<button class="btn small wood" data-act="dsbots" data-v="+1"${off}>+ Bot</button>` : ""}</div>`).join("") : ""}</div>`;
 }
 function benchCardsHTML(sittingOut) {
   if (!sittingOut || !sittingOut.length) return "";
   const TC = teamColours(), h = hostUid(), off = DS_BUSY() ? " disabled" : "";
-  const standings = campaignStandings(), camp = Object.fromEntries(standings.map(r => [r.pid, r.pts])), king = campaignKing();
+  const standings = campaignStandings(), camp = Object.fromEntries(standings.map(r => [r.pid, r.pts])), king = campaignKing(), gcock = typeof goldenCockPid === "function" ? goldenCockPid() : null;
   const rankOf = Object.fromEntries(standings.filter(r => r.pts > 0).map((r, idx) => [r.pid, idx + 1]));
   const benched = sittingOut.slice().sort((a, b) => (camp[b[0]] || 0) - (camp[a[0]] || 0) || ((a[1].joinedAt || 0) - (b[1].joinedAt || 0)) || (a[0] < b[0] ? -1 : 1));
   const w = curWarNo();
@@ -110,7 +110,7 @@ function benchCardsHTML(sittingOut) {
     const crown = rk >= 1 && rk <= 3 && typeof rankCrownSVG === "function" ? rankCrownSVG(rk) : "";
     const ptsCol = `<div class="lpts${rk >= 1 && rk <= 3 ? " rk" + rk : ""}">${crown}<b>${cpts}</b><small>pts</small></div>`;
     const myActs = isMe ? `<div class="lcard-acts"><div class="lactions lpair"><button class="btn small green" data-act="lobbysitout"${off}>Rejoin War ${w}</button></div><small class="muted">You're on the bench for War ${w}. All your Hall of Fame stats are kept.</small></div>` : "";
-    return `<div class="lbench-card${isMe ? " me" : ""}">${ptsCol}<img class="lban lbench-ban" alt="" src="${bannerURL(st.banner || defaultBanner(), TC[uid] || SEAT_COLORS[i % SEAT_COLORS.length], 40, 54)}"><div class="lcard-info"><div class="lcard-nm"><b>${esc(isMe ? (MY_NAME === "You" ? "You" : MY_NAME) : nameOf(uid))}</b>${isMe ? `<span class="lme-tag">you</span>` : ""}${uid === king ? `<span class="lordtag king" title="Overall leader across wars">KING</span>` : ""}<span class="lbench-pill">Sitting out</span></div><small>${uid === h ? "Host \u00b7 " : ""}Taking a break for War ${w}</small></div>${myActs}</div>`;
+    return `<div class="lbench-card${isMe ? " me" : ""}">${ptsCol}<img class="lban lbench-ban" alt="" src="${bannerURL(effectiveBanner(uid, st.banner || defaultBanner()), TC[uid] || SEAT_COLORS[i % SEAT_COLORS.length], 40, 54)}"><div class="lcard-info"><div class="lcard-nm"><b>${esc(isMe ? (MY_NAME === "You" ? "You" : MY_NAME) : nameOf(uid))}</b>${isMe ? `<span class="lme-tag">you</span>` : ""}${uid === king ? `<span class="lordtag king" title="Overall leader across wars">KING</span>` : ""}${uid === gcock ? `<span class="lordtag gcock" title="Golden Cock — highest gold earner of the previous war">GOLDEN COCK</span>` : ""}<span class="lbench-pill">Sitting out</span></div><small>${uid === h ? "Host \u00b7 " : ""}Taking a break for War ${w}</small></div>${myActs}</div>`;
   }).join("");
   return `<div class="lbox lbox-tight lbench" role="region" aria-label="Bench">
     <div class="lhead-row"><h3>Bench · ${benched.length} sitting out</h3><span class="lbench-note">War ${w} · stats kept</span></div>
@@ -317,7 +317,7 @@ function renderLobby() {
       <h3>Army colour <span class="hnote">(optional)</span></h3>
       ${armySwatches()}
       <div class="reg-banner">
-        <div class="coat"><img alt="Your coat of arms" src="${bannerURL({ ...(S.banner || defaultBanner()), c1: MY_COLOR }, MY_COLOR, 40, 54)}">
+        <div class="coat"><img alt="Your coat of arms" src="${bannerURL({ ...effectiveBanner(LIVE.uid, S.banner || defaultBanner()), c1: MY_COLOR }, MY_COLOR, 40, 54)}">
           <h3>Banner <span class="hnote">(optional)</span></h3></div>
         <button class="btn small" data-act="lobbyban" aria-label="Design banner">Design</button>
       </div>
@@ -926,7 +926,7 @@ function warProfile(s, mine, roster) {
   };
   return warPage("War profile", `
     <div class="wp-person">
-      <img alt="" src="${bannerURL(S.banner, MY_COLOR, 40, 54)}">
+      <img alt="" src="${bannerURL(effectiveBanner(LIVE.uid, S.banner), MY_COLOR, 40, 54)}">
       <span><b>${esc(lordLabel(mine))}</b><small>${esc(CLASSES[S.cls].name)} · ${esc(TEAM_COLOR_NAMES[MY_COLOR])} army</small></span>
       ${canBanner() ? `<button class="btn small wood" data-act="warbanner"${disabled}>Edit banner</button>` : ""}
     </div>
