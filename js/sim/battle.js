@@ -189,7 +189,7 @@ function runBattle(plans, seed, opts = {}) {
     const other = e.otherGear;
     if (!other) return;
     for (const key of ["itemSet", "rapierPack", "atk", "atk0", "flatAtk", "maxhp", "flatHp", "spd", "block", "dmgRed",
-      "lifesteal", "thorns", "will", "shellAt", "orbCols", "itemCrit", "cons", "evade"]) {
+      "armor", "mres", "itemAs", "trueStrike", "lifesteal", "thorns", "will", "shellAt", "orbCols", "itemCrit", "cons", "evade"]) {
       [e[key], other[key]] = [other[key], e[key]];
     }
     e.hp = Math.min(e.hp, e.maxhp);
@@ -343,7 +343,7 @@ function runBattle(plans, seed, opts = {}) {
           cdMul: Math.max(CD_MUL_MIN, ((g.charm || 0) >= 2 ? CHARM_CD : 1) * (pl.blessing === "arcane" ? BLESS_ARCANE_CD : 1)), phoenix: (g.charm || 0) >= 3, respawns: opts.duel ? 0 : 2, shot: b.shot, ranks: { ...pl.ranks }, ranks0: { ...pl.ranks }, picks: pl.picks, triggers: pl.triggers, cds: {} });
         e.hp = e.maxhp;
         e.ultArm = true; e.heroLvl = lvl; e.lvl0 = lvl; e.xp = pl.xp0 || 0; e.xp0 = e.xp; e.gains = 0;
-        const base = { kind: "champ", atk: e.atk, maxhp: e.maxhp, spd: e.spd, evade: e.evade, armor: e.armor };
+        const base = { kind: "champ", atk: e.atk, maxhp: e.maxhp, spd: e.spd, evade: e.evade, armor: e.armor, mres: (CHAMP_V3[pl.cls] && CHAMP_V3[pl.cls].mres) || 0 };
         applyItemSet(e, pl.items, pl, true);
         const hp = e.maxhp, spd = e.spd;
         [e.atype, e.armour] = heroTypes();

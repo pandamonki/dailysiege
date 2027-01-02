@@ -60,7 +60,7 @@ const ITEMS = {
   gloves:       { name: "Quicksilver Gloves", g: "⚡", col: "#8ad4e8", cost: 240,  tier: 1, kind: "passive", desc: "+10% passive attack speed." },
   salve:        { name: "Healing Salve",      g: "✚", col: "#58b85c", cost: 320,  tier: 1, kind: "use", cd: 45, desc: "Below half health: heals 220 health." },
   elixir:       { name: "Elixir of Fury",     g: "☄", col: "#d8503a", cost: 340,  tier: 1, kind: "use", cd: 30, desc: "When you engage a foe: faster attacks for 8s." },
-  zeal:         { name: "Zeal Bracers",       g: "»", col: "#f0c050", cost: 360,  tier: 1, kind: "passive", desc: "+13.5% passive attack speed." },
+  wardhood:     { name: "Spellward Hood",     g: "◈", col: "#8a98e8", cost: 300,  tier: 1, kind: "passive", desc: "+10% magic resist." },
   ringprot:     { name: "Ring of Protection", g: "◎", col: "#8aa0b8", cost: 380,  tier: 1, kind: "passive", desc: "Blocks damage from normal hits." },
 
   // ---- Tier 2: Mid-Game & Orbs (450g - 675g) ----
@@ -109,9 +109,9 @@ let FANG_LIFESTEAL = .108;
 const ITEM_ATK = { whetstone: 4, gauntlets: 8, broadsword: 13, warblade: 16, stormedge: 8, basher: 15, mkb: 18, daedalus: 23, rapier: 100 };
 const ITEM_HP = { jerkin: 70, hpring: 95, hauberk: 90, wardcloak: 108, chronorelic: 108, mirrorshield: 122, cuirass: 108, vanguard: 162, heart: 284 };
 const ITEM_SPD = { sandals: .2, boots: .42 };
-const ITEM_AS = { gloves: .10, zeal: .135, warblade: .063, stormedge: .135 };
+const ITEM_AS = { gloves: .10, warblade: .063, stormedge: .135 };
 const ITEM_ARMOR = { hauberk: .09, cuirass: .126 };
-const ITEM_MRES = { wardcloak: .198 };
+const ITEM_MRES = { wardhood: .10, wardcloak: .198 };
 const ITEM_FLAT = {
   whetstone: { atk: ITEM_ATK.whetstone }, gauntlets: { atk: ITEM_ATK.gauntlets }, broadsword: { atk: ITEM_ATK.broadsword },
   warblade: { atk: ITEM_ATK.warblade }, stormedge: { atk: ITEM_ATK.stormedge }, basher: { atk: ITEM_ATK.basher },
@@ -163,7 +163,7 @@ function itemLiveDesc(k) {
     daedalus: () => `${atkTxt("daedalus")} Basic attacks have a ${pc(F.daedalusCrit[0])} chance to crit for ${F.daedalusCrit[1]}× damage, including this bonus. Attack is stackable; overrides Crystalys (crit is non-stackable).`,
     mkb: () => `${atkTxt("mkb")} True Strike: your normal attacks cannot be dodged or missed. Attack is stackable with other attack items.`,
     gloves: () => `+${pc(ITEM_AS.gloves)} passive attack speed. Stackable with other attack-speed items.`,
-    zeal: () => `+${pc(ITEM_AS.zeal)} passive attack speed. Stackable with other attack-speed items.`,
+    wardhood: () => `+${pc(ITEM_MRES.wardhood)} magic resist. Stackable with other magic-resist items (up to the 75% defence cap).`,
     sparkstone: () => `Every ${ord(F.sparkEvery)} basic attack has True Strike (cannot be dodged or missed) and zaps the target for ${F.sparkDmg} bonus magic damage. Stackable with other on-hit items.`,
     hauberk: () => `+${Math.round(ITEM_HP.hauberk * ix)} health and +${pc(ITEM_ARMOR.hauberk)} armour. Stackable with other health and armour items (up to the 75% defence cap).`,
     wardcloak: () => `+${Math.round(ITEM_HP.wardcloak * ix)} health and +${pc(ITEM_MRES.wardcloak)} magic resist. Stackable with other health and magic-resist items (up to the 75% defence cap).`,

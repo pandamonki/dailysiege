@@ -681,6 +681,7 @@ const PATCHES = [
       "The Golden Hill twist now boosts all Hill gold and XP bonuses by 2.5×, and every Hill bonus ends immediately once the Hill is captured at 30 seconds so armies move cleanly to their next target.",
       "Heroes and units now always prioritize enemies actively attacking their own castle first.",
       "When your castle position or map size changes, walls, towers, and traps now move to reserve so you can redeploy them freely in optimal spots.",
+      "Replaced Zeal Bracers in Tier 1 with Spellward Hood (300g, +10% magic resist) to remove the overlap with Quicksilver Gloves and add an early magic-resistance starter; also fixed a bug where item magic resistance was cleared during hero setup.",
     ] },
   { v: "v2.0 · Major Balance & War Rework", date: "2027-01-01", size: "large",
     sections: [["Scoring Overhaul", [
