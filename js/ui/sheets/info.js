@@ -84,8 +84,9 @@ function bountyMap() { // gold on the heads of the top three: base + board posit
     rows.forEach((r, i) => { if (i < 3 && anyPts) { m[r.id] = bountyGold(i + 1, r.lvl); rk[r.id] = i + 1; } });
     const bronson = n >= 2 && anyPts ? rows[n - 1].id : null;
     const king = live ? campaignKing() : null;
+    const gcock = live ? goldenCockPid() : null;
     const traitors = weekTraitors();
-    BOUNTY_CACHE = { k, m, rk, king, bronson, traitors };
+    BOUNTY_CACHE = { k, m, rk, king, gcock, bronson, traitors };
   }
   return BOUNTY_CACHE.m;
 }
@@ -183,6 +184,11 @@ function campaignKing(hall) {
   const rows = campaignStandings(hall);
   return rows.length && rows[0].pts > 0 ? rows[0].pid : null;
 }
+function goldenCockPid(hall, players) {
+  const H = Array.isArray(hall) ? hall : ((typeof LIVE === "object" && LIVE && LIVE.config && LIVE.config.hall) || []);
+  const plMap = players || (!Array.isArray(hall) && typeof LIVE === "object" && LIVE && LIVE.players) || null;
+  return typeof wGoldenCock === "function" ? wGoldenCock(H, plMap) : null;
+}
 function bronsonStandings(hall) {
   const H = Array.isArray(hall) ? hall : ((typeof LIVE === "object" && LIVE && LIVE.config && LIVE.config.hall) || []);
   const by = {};
@@ -208,13 +214,17 @@ function lordBadges(pid, opts) {
   if (canCache) bountyMap();
   const live = typeof isLive === "function" && isLive();
   const king = !o.noKing && live && pid != null && pid === (canCache ? BOUNTY_CACHE.king : campaignKing());
+  const gcock = !o.noGcock && pid != null && (live
+    ? pid === (canCache ? BOUNTY_CACHE.gcock : goldenCockPid())
+    : (typeof isGoldenCock === "function" && isGoldenCock(pid)));
   const bronson = !o.noBronson && pid != null && pid === (o.bronson !== undefined ? o.bronson : (canCache ? BOUNTY_CACHE.bronson : weekBronson()));
   const traitor = !o.noTraitor && pid != null && (o.traitors ? o.traitors.has(pid) : (canCache ? BOUNTY_CACHE.traitors.has(pid) : weekTraitors().has(pid)));
-  return { king, bronson, traitor };
+  return { king, gcock, bronson, traitor };
 }
 function lordTagsHTML(pid, opts) {
   const b = lordBadges(pid, opts);
   return (b.king ? `<span class="lordtag king" title="Overall leader across wars">KING</span>` : "")
+    + (b.gcock ? `<span class="lordtag gcock" title="Golden Cock — highest gold earner of the previous war">GOLDEN COCK</span>` : "")
     + (b.bronson ? `<span class="lordtag bronson" title="Bottom of this week's standings">BRONSON</span>` : "")
     + (b.traitor ? `<span class="lordtag traitor" title="Branded a traitor for the rest of this war">TRAITOR</span>` : "");
 }
@@ -273,7 +283,7 @@ function boardSheet() {
   }
   return head(null, "Leaderboard", `${isLive() ? "Week standings" : "Practice standings"} · day ${DAY} of 7`) + `<div class="body bdbody">
     <div class="bdhead"><span></span><span></span><span>Lord</span><span>Lv</span><span>Pts</span></div>
-    ${rows.map((r, i) => `<div class="bd2${r.me ? " me" : ""}"><span class="ord">${i + 1}</span><img class="bmini" alt="" src="${bannerURL(r.banner, r.color, 48, 64)}"><span class="bdn"><b>${esc(r.name)}${lordTagsHTML(r.id, { bronson: bron })}</b>${r.cls ? `<small>${CLASSES[r.cls].name}</small>` : ""}${bty[r.id] ? `<i class="tag bty" title="Keep bounty (1/3rd for their hero)">♛ ${bty[r.id]}g</i>` : ""}${anyPts && i >= n - low && n > 3 ? `<i class="tag cat" title="Earns catch-up gold">◈</i>` : ""}</span><span class="lv">${r.lvl}</span><span class="pts">${r.pts}${r.last != null ? `<small>+${r.last}</small>` : ""}</span></div>`).join("")}
+    ${rows.map((r, i) => `<div class="bd2${r.me ? " me" : ""}"><span class="ord">${i + 1}</span><img class="bmini" alt="" src="${bannerURL(typeof effectiveBanner === "function" ? effectiveBanner(r.id, r.banner) : r.banner, r.color, 48, 64)}"><span class="bdn"><b>${esc(r.name)}${lordTagsHTML(r.id, { bronson: bron })}</b>${r.cls ? `<small>${CLASSES[r.cls].name}</small>` : ""}${bty[r.id] ? `<i class="tag bty" title="Keep bounty (1/3rd for their hero)">♛ ${bty[r.id]}g</i>` : ""}${anyPts && i >= n - low && n > 3 ? `<i class="tag cat" title="Earns catch-up gold">◈</i>` : ""}</span><span class="lv">${r.lvl}</span><span class="pts">${r.pts}${r.last != null ? `<small>+${r.last}</small>` : ""}</span></div>`).join("")}
     <p class="muted bdfoot"><b class="bounty">♛</b> bounty · <b class="catch">◈</b> catch-up gold${catchUp ? ` (+${catchUp}g)` : ""}</p>
     ${pointsGuideHTML()}</div>`;
 }
@@ -680,9 +690,9 @@ const PATCHES = [
       "Tavern Betting & Mercenaries: Bets now cap at 200g per market (was uncapped), Day Winner caps at 4.0× and First Knocked Out at 2.5× (was up to 6.0×), betting closes on Day 7, and tied mercenary bids now go to the lowest-ranked underdog (was highest-ranked).",
       "New Castle Bounty Board in Jared's Tavern: place an anonymous 50g–500g non-refundable bounty on a rival's castle to pin a Wanted Poster on them before battle and lower their First Knocked Out odds. Multiple players' bounties on the same target combine into one pot, unclaimed bounties carry over and accumulate across days, and claiming a bounty triggers an end-of-battle Wanted Poster animation crossing out the target and awarding the gold to the killer.",
     ]], ["4-Tier Item Shop", [
-      "Restructured all 46 items into four price-sorted tabs — Tier 1 (120–380g), Tier 2 (430–675g), Tier 3 (765–1,150g), Tier 4 (1,260–2,600g, including Divine Rapier at 2,600g) — adding 15 new items including Monkey King Bar, Maelstrom, Skullbasher, Titan's Heart, Mirror Shield, Aegis Cuirass, Chrono Relic, and Necrotic Blade.",
+      "Restructured all 46 items into four price-sorted tabs — Tier 1 (120–380g), Tier 2 (450–675g), Tier 3 (765–1,150g), Tier 4 (1,260–2,600g, including Divine Rapier at 2,600g) — adding 15 new items including Monkey King Bar, Maelstrom, Skullbasher, Titan's Heart, Mirror Shield, Aegis Cuirass, Chrono Relic, and Necrotic Blade.",
       "Scaled item power and pricing across the four tiers so late-game gear fits cleanly alongside a full base and army, separated item auras from skill buffs so they stack cleanly, and labelled every item with whether its effects stack.",
-      "New item counters: Monkey King Bar (1,260g, +21 ATK, True Strike — attacks cannot be dodged or missed), Sparkstone (360g, early True Strike on every 3rd attack + 35 magic zap), Necrotic Blade (1,295g, +9 ATK, +13.5% AS, 72% healing reduction for 3s), and Orb of Poison (450g, now also cuts healing by 36% for 3s; strongest cut applies).",
+      "New item counters: Monkey King Bar (1,260g, +21 ATK, True Strike — attacks cannot be dodged or missed), Sparkstone (520g, Tier 2 True Strike on every 3rd attack + 35 magic zap), Necrotic Blade (1,295g, +9 ATK, +13.5% AS, 72% healing reduction for 3s), and Orb of Poison (450g, now also cuts healing by 36% for 3s; strongest cut applies).",
       "Captains can now equip any non-Rapier shop item (including auras and Rune of Homecoming), with all stats, procs, actives, regen, and auras scaled to 50% (was 100% on a smaller pool).",
     ]], ["Combat Rules, Ultimates & Caps", [
       "Full-map smart pathing: troops now route around trees, towers, and open wall gaps or smash through sealed keeps, and empty fights auto-tiebreak immediately.",

@@ -60,17 +60,17 @@ const ITEMS = {
   gloves:       { name: "Quicksilver Gloves", g: "⚡", col: "#8ad4e8", cost: 240,  tier: 1, kind: "passive", desc: "+10% passive attack speed." },
   salve:        { name: "Healing Salve",      g: "✚", col: "#58b85c", cost: 320,  tier: 1, kind: "use", cd: 45, desc: "Below half health: heals 220 health." },
   elixir:       { name: "Elixir of Fury",     g: "☄", col: "#d8503a", cost: 340,  tier: 1, kind: "use", cd: 30, desc: "When you engage a foe: faster attacks for 8s." },
-  sparkstone:   { name: "Sparkstone",         g: "✧", col: "#70c8ff", cost: 360,  tier: 1, kind: "passive", desc: "Every 3rd basic attack has True Strike (cannot be dodged or missed) and zaps the target for 35 bonus magic damage." },
+  zeal:         { name: "Zeal Bracers",       g: "»", col: "#f0c050", cost: 360,  tier: 1, kind: "passive", desc: "+13.5% passive attack speed." },
   ringprot:     { name: "Ring of Protection", g: "◎", col: "#8aa0b8", cost: 380,  tier: 1, kind: "passive", desc: "Blocks damage from normal hits." },
 
-  // ---- Tier 2: Mid-Game & Orbs (430g - 675g) ----
+  // ---- Tier 2: Mid-Game & Orbs (450g - 675g) ----
   frostdagger:  { name: "Orb of Frost",       g: "❄", col: "#8fd3ff", cost: 450,  tier: 2, kind: "passive", orb: 1, desc: "A frost orb circles you. Your attacks chill the target, slowing it by 27% for 1.5s." },
   venomorb:     { name: "Orb of Poison",      g: "☠", col: "#7ab83a", cost: 450,  tier: 2, kind: "passive", orb: 1, desc: "A green poison orb circles you. Your attacks poison for 7.2 damage per second and cut healing by 36% for 3s." },
   fireorb:      { name: "Orb of Fire",        g: "♨", col: "#ff7a2a", cost: 450,  tier: 2, kind: "passive", orb: 1, desc: "A blazing orb circles you. Your attacks explode: 45% of the damage splashes onto foes within 1.5 tiles of the target." },
   corruptorb:   { name: "Orb of Corruption",  g: "☯", col: "#b050e0", cost: 520,  tier: 2, kind: "passive", orb: 1, desc: "A dark orb circles you. Your attacks corrupt the target: it takes 18% more damage from everyone for 3s." },
   broadsword:   { name: "Broadsword",         g: "†", col: "#d0d6dc", cost: 505,  tier: 2, kind: "passive", desc: "+15 attack damage." },
   hauberk:      { name: "Chain Hauberk",      g: "⛨", col: "#9ab0c4", cost: 520,  tier: 2, kind: "passive", desc: "+104 health and +9% armour." },
-  zeal:         { name: "Zeal Bracers",       g: "»", col: "#f0c050", cost: 430,  tier: 2, kind: "passive", desc: "+16.2% passive attack speed." },
+  sparkstone:   { name: "Sparkstone",         g: "✧", col: "#70c8ff", cost: 520,  tier: 2, kind: "passive", desc: "Every 3rd basic attack has True Strike (cannot be dodged or missed) and zaps the target for 35 bonus magic damage." },
   hpring:       { name: "Ring of Health",     g: "♡", col: "#e06a7a", cost: 470,  tier: 2, kind: "passive", desc: "+109 health, and you regenerate 4.5 health every second." },
   scroll:       { name: "Rune of Homecoming", g: "ᚱ", col: "#b48cff", cost: 630,  tier: 2, kind: "use", cd: 33, desc: "When your castle is attacked or you drop below 30% health, away from home: a 1s channel, then you and every ally within 3.6 tiles are teleported back to base. 33s cooldown." },
   crystalys:    { name: "Crystalys",          g: "◆", col: "#e0705a", cost: 650,  tier: 2, kind: "passive", desc: "Your attacks have a 25% chance to crit for 1.72x damage." },
@@ -109,7 +109,7 @@ let FANG_LIFESTEAL = .108;
 const ITEM_ATK = { whetstone: 4, gauntlets: 8, broadsword: 13, warblade: 16, stormedge: 8, basher: 15, mkb: 18, daedalus: 23, rapier: 100 };
 const ITEM_HP = { jerkin: 70, hpring: 95, hauberk: 90, wardcloak: 108, chronorelic: 108, mirrorshield: 122, cuirass: 108, vanguard: 162, heart: 284 };
 const ITEM_SPD = { sandals: .2, boots: .42 };
-const ITEM_AS = { gloves: .10, zeal: .162, warblade: .063, stormedge: .135 };
+const ITEM_AS = { gloves: .10, zeal: .135, warblade: .063, stormedge: .135 };
 const ITEM_ARMOR = { hauberk: .09, cuirass: .126 };
 const ITEM_MRES = { wardcloak: .198 };
 const ITEM_FLAT = {
