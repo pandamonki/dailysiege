@@ -19,7 +19,7 @@ function typesHTML() {
   <div class="tbl"><table><thead><tr><th>Attack ↓ / Armour →</th>${Object.values(ARMOUR_TYPES).map(n => `<th>${n}</th>`).join("")}</tr></thead><tbody>
   ${Object.keys(TYPE_TABLE).map(k => `<tr><td>${ATK_TYPES[k].name}</td>${Object.keys(ARMOUR_TYPES).map(r => cell(typeMultiplier(k, r))).join("")}</tr>`).join("")}</tbody></table></div>
   <div class="sec"><h3>Spell &amp; Pure damage</h3>
-  <p><b>Spell damage:</b> Hero abilities, ultimates, ability damage-over-time and spell item procs ignore physical armour and armour classes. They deal 100% to all mobile units and <b>${Math.round(SPELL_VS_FORT * 100)}%</b> to Fortified castles and towers. Every hero starts with <b>25% base spell resistance</b>, which stacks multiplicatively (diminishing returns) with Cloak of Warding, Pipe of Insight and spell-resist auras up to 75%. Anti-Magic Shell blocks Spell damage only.</p>
+  <p><b>Spell damage:</b> Hero abilities, ultimates, ability damage-over-time and spell item procs ignore physical armour and armour classes. They deal 100% base damage to all mobile units and <b>${Math.round(SPELL_VS_FORT * 100)}%</b> to Fortified castles and towers. Heroes start with <b>25%</b> base spell resistance and soldiers/summons start with <b>${Math.round(UNIT_BASE_MRES * 100)}%</b>, stacking multiplicatively (diminishing returns) with Spellward Hood, Cloak of Warding, Pipe of Insight and spell-resist auras up to 75%. Anti-Magic Shell blocks Spell damage only.</p>
   <p><b>Pure damage:</b> Traps, Poisoned Blades, Deadly Cloud, Caltrop Bomb, Spike Trap and Judgment from Above's hammer deal 100% damage and bypass physical armour, spell resistance and Anti-Magic Shell.</p></div>
   <div class="sec"><h3>Who uses what</h3>${Object.keys(ATK_TYPES).map(k => `<p><b>${ATK_TYPES[k].name}:</b> ${uses(k) || "–"}. <span class="muted">${ATK_TYPES[k].note}</span></p>`).join("")}
   ${Object.keys(ARMOUR_TYPES).map(k => `<p><b>${ARMOUR_TYPES[k]} armour:</b> ${who(k)}.</p>`).join("")}</div>
@@ -678,21 +678,19 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v2.0.2 · Economy, Spell Damage & Castle Resistance", date: "2027-01-02", size: "small",
-    items: [
-      "Economy pass: lowered soldier, siege engine, and tower costs by ~25% (Footman 90g, Bowman 110g, Knight 250g, Ram 290g, Archer Tower 120g/200g/300g, Dragon 900g), and trimmed hero item costs and effects by ~10% with cleaner rounded stats across all four tiers.",
-      "Separated combat into Auto-Attacks (using armour types and physical armour), Spell Damage (hero abilities, ultimates, ability DoTs and spell item procs — 1:1 to units, ignoring physical armour), and Pure Damage (traps, Poisoned Blades, Deadly Cloud and Judgment from Above's hammer).",
-      "Every hero now starts with 25% base spell resistance, stacking multiplicatively (diminishing returns) with Spellward Hood, Cloak of Warding, Pipe of Insight and spell-resist auras up to 75%. Anti-Magic Shell now blocks Spell damage only, leaving Magic basic attacks and Pure damage intact.",
+  { v: "v2.1 · Economy, Spell Damage & Castle Defence", date: "2027-01-02", size: "large",
+    sections: [["Spell Damage & Ultimates", [
+      "Separated combat into Auto-Attacks (using armour types and physical armour), Spell Damage (hero abilities, ultimates, ability DoTs, and spell item procs — 1:1 base damage to units, ignoring physical armour), and Pure Damage (traps, Poisoned Blades, and Deadly Cloud).",
+      "Heroes now start with 25% base spell resistance and soldiers/summons start with 10% base spell resistance, stacking multiplicatively (diminishing returns) with Spellward Hood, Cloak of Warding, Pipe of Insight, and spell-resist auras up to 75%. Anti-Magic Shell now blocks Spell damage only, leaving Magic basic attacks and Pure damage intact.",
+      "Ultimates now start 70% charged (30% of cooldown remaining, up from 20%) so armies have more time to clash before heavy AoE ultimates fire.",
       "Fortified castles and towers now take 35% damage from spells (65% building spell resistance) and Siege Blessing applies only to armies and siege engines, preventing ultimates like Meteor Strike and Chrono-Storm from one-shotting keeps.",
-    ] },
-  { v: "v2.0.1 · Hill Bonuses, Castle Defence & Polish", date: "2027-01-02", size: "small",
-    items: [
+    ]], ["Economy, Hill Bonuses & Castle Defence", [
+      "Economy pass: lowered soldier, siege engine, and tower costs by ~25% (Footman 90g, Bowman 110g, Knight 250g, Ram 290g, Archer Tower 120g/200g/300g, Dragon 900g), and trimmed hero item costs and effects by ~10% with cleaner rounded stats across all four tiers.",
       "Simplified King of the Hill bonuses: while the Hill is unclaimed, all heroes battling on it earn passive XP (even while contested), kills inside the Hill radius pay +50% XP and +25% gold (extra gold no longer applies to kills outside the Hill), and uncontested holders earn +1g/sec.",
       "The Golden Hill twist now boosts all Hill gold and XP bonuses by 2.5×, and every Hill bonus ends immediately once the Hill is captured at 30 seconds so armies move cleanly to their next target.",
-      "Heroes and units now always prioritize enemies actively attacking their own castle first.",
-      "When your castle position or map size changes, walls, towers, and traps now move to reserve so you can redeploy them freely in optimal spots.",
-      "Replaced Zeal Bracers in Tier 1 with Spellward Hood (270g, +9% spell resistance) to remove the overlap with Quicksilver Gloves and add an early spell-resistance starter; also fixed a bug where item magic resistance was cleared during hero setup.",
-    ] },
+      "Heroes and units now always prioritize enemies actively attacking their own castle first, and when your castle position or map size changes, walls, towers, and traps move to reserve so you can redeploy them freely.",
+      "Replaced Zeal Bracers in Tier 1 with Spellward Hood (270g, +9% spell resistance) to remove the overlap with Quicksilver Gloves and add an early spell-resistance starter; also fixed a bug where item spell resistance was cleared during hero setup, and fixed Marksman's Pinning Shot to amplify Archer and Dwarven Sniper hits.",
+    ]] ] },
   { v: "v2.0 · Major Balance & War Rework", date: "2027-01-01", size: "large",
     sections: [["Scoring Overhaul", [
       "Why we changed it: Previously, passive play and hiding until late-week 1.5×/2× multipliers could outscore aggressive lords. The new system removes late-week multipliers and rewards fighting, taking castles, contesting the hill, and toppling the leader every single day.",

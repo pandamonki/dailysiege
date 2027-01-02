@@ -78,7 +78,7 @@ function makeTreeKit(X) {
     e.kc.forEach(([bi, i], j) => {
       const r = X.fixT ? fixedFrac(e.slot * 7 + j + 1) : rng(); // fixed timing follows the hero's place
       const key = bi + "." + i;
-      e.cds[key] = i === 5 ? +(cdOf(e, bi, 5) * .2).toFixed(2) : 2 + r * 3;
+      e.cds[key] = i === 5 ? +(cdOf(e, bi, 5) * ULT_START_CD).toFixed(2) : 2 + r * 3;
       if (i === 5) e.ultReadyAt = e.cds[key]; // keep the opening cooldown for replay after casting
     });
     e.nextTotem = 6; e.v3as = 0; e.v3ms = 0;

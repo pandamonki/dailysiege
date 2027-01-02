@@ -129,7 +129,7 @@ function runBattle(plans, seed, opts = {}) {
   const vis = (o, v) => !fxv(o, "vanish") || !!(o.stealth && hyp(o.x - v.x, o.y - v.y) <= (o.revealR || 1));
 
   const slotN = {}; // fixed timing: how many fighters each lord has fielded so far, so a fighter's opening delay depends on its place in its own army, never on its seat
-  function add(o) { const slot = (slotN[o.pid] = (slotN[o.pid] || 0) + 1); Object.assign(o, { id: ents.length, slot, fx: {}, dots: [], atkT: fixedFrac(slot) * .8, tgt: null, rt: 0, dead: false, hitT: -9, moveT: -9, tel: { dealt: 0, toChamp: 0, toUnit: 0, toCastle: 0, taken: 0, healed: 0, kills: 0, hkills: 0, ukills: 0, deaths: 0, diedAt: null, ab: {} } }); ents.push(o); return o; }
+  function add(o) { const slot = (slotN[o.pid] = (slotN[o.pid] || 0) + 1); if (o.mres == null && (o.kind === "summon" || o.key === "militia")) o.mres = UNIT_BASE_MRES; Object.assign(o, { id: ents.length, slot, fx: {}, dots: [], atkT: fixedFrac(slot) * .8, tgt: null, rt: 0, dead: false, hitT: -9, moveT: -9, tel: { dealt: 0, toChamp: 0, toUnit: 0, toCastle: 0, taken: 0, healed: 0, kills: 0, hkills: 0, ukills: 0, deaths: 0, diedAt: null, ab: {} } }); ents.push(o); return o; }
   const abRec = (e, name) => e.tel.ab[name] || (e.tel.ab[name] = { casts: 0, dmg: 0, heal: 0 });
   const DOT_AB = { burn: "Fireball", bleed: "Cleave", fire: "Volley", poison: "Poison Blade", orb: "Orb of Venom", rot: "Blighted Touch" };
   // Skill-tree heroes: all their skills live in sim/heroTrees.js, which reaches the battle through these hooks.
@@ -210,7 +210,7 @@ function runBattle(plans, seed, opts = {}) {
     const rangedRed = (pc.type === "footman" && ut >= 1) ? .3 : (pc.type === "ram" && ut >= 1) ? .35 : 0;
     const gm = fixed ? 1 : 1 + .15 * (g.armour || 0), ga = fixed ? 1 : 1 + .15 * (g.weapon || 0);
     const ls = (s.lifesteal || 0) + (!fixed && (g.weapon || 0) >= 3 ? .1 : 0) + (pc.type === "raider" && ut >= 2 ? .2 : 0);
-    const e = add({ order: pc.order === "guard" ? "guard" : "army", pid: pl.pid, kind: "unit", key: pc.type, ut, captain: isCap, flying: !!s.flying, ref: pc.id || null, x, y, maxhp: base.hp * hpM * gm * tm, atk: base.atk * atkM * ga * tm, cart: isCart, ram: pc.type === "ram" || !!s.rammer, cat: pc.type === "catapult", merc: !!base.merc, regen: s.regen || 0, hunter: !!s.hunter, dmgRed: fixed ? 0 : [0, 0, .1, .2][g.armour || 0], rangedRed, lifesteal: ls, range: s.range + rangeAdd, as: s.as * asM, spd: s.spd * spdM, armor: s.armor + armorAdd, shot: s.shot, siege: s.siege, vsEngine: s.vsEngine, vsFlying: s.vsFlying, splash, splashR, healer: s.heal || 0 });
+    const e = add({ order: pc.order === "guard" ? "guard" : "army", pid: pl.pid, kind: "unit", key: pc.type, ut, captain: isCap, flying: !!s.flying, ref: pc.id || null, x, y, maxhp: base.hp * hpM * gm * tm, atk: base.atk * atkM * ga * tm, cart: isCart, ram: pc.type === "ram" || !!s.rammer, cat: pc.type === "catapult", merc: !!base.merc, regen: s.regen || 0, hunter: !!s.hunter, dmgRed: fixed ? 0 : [0, 0, .1, .2][g.armour || 0], rangedRed, lifesteal: ls, range: s.range + rangeAdd, as: s.as * asM, spd: s.spd * spdM, armor: s.armor + armorAdd, mres: isTower ? 0 : UNIT_BASE_MRES, shot: s.shot, siege: s.siege, vsEngine: s.vsEngine, vsFlying: s.vsFlying, splash, splashR, healer: s.heal || 0 });
     if (isTower) e.anchor = [x, y];
     if (isCap && pc.item && ITEMS[pc.item] && pc.item !== "rapier") applyItemSet(e, [pc.item], pl, false, .5);
     e.hp = e.maxhp * (pc.hp ?? 1); [e.atype, e.armour] = UNIT_TYPES[pc.type]; if (e.ram) e.breaker = true; // rams, catapults and the Ogre Breaker smash walls in their way
@@ -369,7 +369,7 @@ function runBattle(plans, seed, opts = {}) {
     // every castle keeps one free guard at home: it holds the gate and chases off raiders
     if (!opts.duel) {
       const gx = NN / 2 - p.castle.x, gy = NN / 2 - p.castle.y, GL = hyp(gx, gy) || 1, gm = 1 + .08 * (lvl - 1);
-      const gd = add({ order: "guard", pid: pl.pid, kind: "unit", key: "guard", free: true, lvl: 1, x: p.castle.x + gx / GL * .9, y: p.castle.y + gy / GL * .9, maxhp: 300 * gm, atk: 14 * gm, range: 1.1, as: 1.0, spd: 1.5, armor: .2 });
+      const gd = add({ order: "guard", pid: pl.pid, kind: "unit", key: "guard", free: true, lvl: 1, x: p.castle.x + gx / GL * .9, y: p.castle.y + gy / GL * .9, maxhp: 300 * gm, atk: 14 * gm, range: 1.1, as: 1.0, spd: 1.5, armor: .2, mres: UNIT_BASE_MRES });
       gd.hp = gd.maxhp; gd.atype = "blade"; gd.armour = "medium"; gd.retreats = 1;
     }
     if (!opts.duel) { const nWaves = Array.isArray(pl.waves) ? Math.min(WAVE_COUNT, pl.waves.length) : 0; p.waves = cleanWaves(pl.waves).slice(0, nWaves).map(w => ({ ...w, units: [{ type: "footman", lvl: 1, id: null, hp: 1, free: true }, ...w.units], done: false })); p.lastWave = -99; p.heroDied = false; p.enemyHeroDied = false; }
