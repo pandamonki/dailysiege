@@ -1669,10 +1669,10 @@ test("attack items add whole bonuses once per distinct item in both battle modes
       const base = hero([]), equipped = hero(["whetstone", "gauntlets", "daedalus", "daedalus"]);
       return [equipped.atk0 - base.atk0, equipped.fatk];
     });`);
-  assert.deepEqual(result, [[40, 40], [40, 40]]);
+  assert.deepEqual(result, [[37, 37], [37, 37]]);
 });
 
-test("the Divine Rapier adds 100 to weapon hits before armour and leaves Chain Lightning unchanged", () => {
+test("the Divine Rapier adds 90 to weapon hits before armour and leaves Chain Lightning unchanged", () => {
   const r = combatFixture(`
     a.pieces = [champ(8, 7)]; a.cls = "shaman"; a.level = 5; a.tree.b1 = [4, 1];
     b.pieces = [champ(8, 9)]; b.cls = "mage";
@@ -1685,7 +1685,7 @@ test("the Divine Rapier adds 100 to weapon hits before armour and leaves Chain L
       return [start - hit.d[hp], Number(x.events.find(e => e.ty === "txt" && e.t === cast.t).s)];
     });`);
   // Hero damage against Hero armour is 85%. The Mage has no further armour.
-  assert.deepEqual(r, [[38, 67], [123, 67]]);
+  assert.deepEqual(r, [[38, 67], [115, 67]]);
 });
 
 test("rehearsals give a bot its published inventory after a Rapier loss and Santa reward", () => {

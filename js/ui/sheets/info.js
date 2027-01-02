@@ -675,8 +675,9 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v2.0.1 · Hill Bonuses, Castle Defence & Polish", date: "2027-01-02", size: "small",
+  { v: "v2.0.1 · Economy, Hill Bonuses & Castle Defence", date: "2027-01-02", size: "small",
     items: [
+      "Economy pass: lowered soldier, siege engine, and tower costs by ~25% (Footman 90g, Bowman 110g, Knight 250g, Ram 290g, Archer Tower 120g/200g/300g, Dragon 900g), and trimmed hero item costs and effects by ~10% with cleaner rounded stats across all four tiers.",
       "Simplified King of the Hill bonuses: while the Hill is unclaimed, all heroes battling on it earn passive XP (even while contested), kills inside the Hill radius pay +50% XP and +25% gold (extra gold no longer applies to kills outside the Hill), and uncontested holders earn +1g/sec.",
       "The Golden Hill twist now boosts all Hill gold and XP bonuses by 2.5×, and every Hill bonus ends immediately once the Hill is captured at 30 seconds so armies move cleanly to their next target.",
       "Heroes and units now always prioritize enemies actively attacking their own castle first.",
