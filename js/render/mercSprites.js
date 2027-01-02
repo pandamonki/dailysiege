@@ -208,7 +208,7 @@ MERC_ART.centaur = { W: 24, H: 20, x0: 0, pal: { h: "#9a6a38", H: "#6e4724", m: 
 
 // the looks the game uses: Skull Warlord orcs and Swamp Trolls; the tougher v2 Ogre, Necromancer and Skeleton share their first version's look
 const MERC_LOOK = { orc: "c", trollw: "b" };
-MERC_ART.ogre2 = MERC_ART.ogre; MERC_ART.necro2 = MERC_ART.necro; MERC_ART.skel2 = MERC_ART.skel;
+MERC_ART.ogre2 = MERC_ART.ogre; MERC_ART.necro2 = MERC_ART.necro; MERC_ART.skel2 = MERC_ART.skel; MERC_ART.skel_hero = MERC_ART.skel;
 const MERC_PARTS = ["back", "legs", "body", "head", "arms", "weapon", "over"];
 function mercSprite(key, team, pose = "") {
   const base = MERC_ART[key], vid = MERC_LOOK[key], v = vid && base.vars[vid] || { pal: {}, parts: {} };

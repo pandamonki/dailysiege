@@ -418,7 +418,7 @@ test("repeated phone redraws move a local edit, the reset position and the last 
   assert.deepEqual(s.sealedSnap.castle, [1, 9]);
 });
 
-test("a map resize keeps traps under heroes and soldiers in drafts, reset plans and seals", () => {
+test("a map resize moves walls, towers and traps to reserve while remapping hero, units and carried-forward seals", () => {
   const g = loadSim({ strict: true }), layout = g.get("seatLayout")(6, true);
   const castle = layout.castles[3], zone = g.get("zoneFor")(castle, layout.N, layout.castles, true);
   const draft = {
@@ -438,9 +438,10 @@ test("a map resize keeps traps under heroes and soldiers in drafts, reset plans 
   state.daySnap.traps[3].tile = "8,13";
   g.get("remapPlanningState")(state, [8, 15], 17, castle, layout.N, zone);
   for (const st of [state, state.daySnap, state.sealedStart]) {
-    assert.deepEqual({ ...st.place }, { "3,9": "champ", "4,9": "A", "3,8": "T", "3,10": "W" });
-    assert.deepEqual(st.traps.map(t => t.tile), st === state.daySnap
-      ? [undefined, "2,9", "4,9", "3,9", undefined] : [undefined, "3,9", "4,9", "2,9", undefined]);
+    assert.deepEqual({ ...st.place }, { "3,9": "champ", "4,9": "A" });
+    assert.deepEqual(st.traps.map(t => t.tile), [undefined, undefined, undefined, undefined, undefined]);
+    assert.equal(st.walls.length, 1, "walls remain owned in reserve");
+    assert.equal(st.traps.length, 5, "towers and traps remain owned in reserve");
   }
   assert.deepEqual(Array.from(state.sealedSnap.pieces, p => [p.r, p.c].join(",")),
     ["4,9", "2,9", "3,9", "4,9", "3,10", "3,8", "3,9"]);
@@ -476,8 +477,10 @@ test("every 2–12 player expansion preserves jobs and legal placements for the 
     const moved = move(pieces, ...args);
     const placed = moveMap(map(pieces.slice().reverse()), [{ id: "W", dir: "h" }], ...args);
     assert.equal(moved.length, pieces.length);
-    assert.equal(Object.keys(placed).length, pieces.length);
-    assert.deepEqual({ ...placed }, map(moved));
+    const movedMobile = moved.filter(p => p.kind !== "wall");
+    const sameSeat = from[0] === to[0] && from[1] === to[1] && a.N === b.N;
+    assert.equal(Object.keys(placed).length, sameSeat ? pieces.length : movedMobile.length);
+    assert.deepEqual({ ...placed }, map(sameSeat ? moved : movedMobile));
     moved.forEach((p, index) => {
       const old = pieces[index];
       assert.ok(zone.has([p.r, p.c].join(",")));

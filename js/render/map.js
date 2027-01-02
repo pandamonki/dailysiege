@@ -975,6 +975,13 @@ function drawZoneRoutes(t) {
     const laneY = isTwoSides ? (myLane === "top" ? TG.lanes.topY : myLane === "bot" ? TG.lanes.botY : TG.lanes.midY) : mid;
     const myOnWest = CASTLE[1] + .5 < mid;
     const myLaneX = myOnWest ? 4.5 : N - 4.5, oppLaneX = myOnWest ? N - 4.5 : 4.5;
+    const hills = TG && Array.isArray(TG.hills) && TG.hills.length ? TG.hills : null;
+    const myHill = hills ? hills.reduce((best, h) => {
+      const dH = Math.hypot(h.x - (CASTLE[1] + .5), h.y - (CASTLE[0] + .5));
+      const dB = Math.hypot(best.x - (CASTLE[1] + .5), best.y - (CASTLE[0] + .5));
+      return dH < dB ? h : best;
+    }) : null;
+    const hillPt = myHill ? [myHill.x, myHill.y] : [mid, mid];
     const legTo = (prevId, prevPt, nextId, first) => {
       const alpha = first ? 1 : .45, lw = first ? 1 : .7;
       if (isTwoSides) {
@@ -996,8 +1003,8 @@ function drawZoneRoutes(t) {
         return c;
       }
       if (nextId === "@hill") {
-        routeLine(first ? [from, me, [mid, mid]] : [prevPt, gate(RIVALS.find(x => x.id === prevId)?.pos || CASTLE), [mid, mid]], ZONE_COL.front, t, true, alpha, lw);
-        return [mid, mid];
+        routeLine(first ? [from, me, hillPt] : [prevPt, gate(RIVALS.find(x => x.id === prevId)?.pos || CASTLE), hillPt], ZONE_COL.front, t, true, alpha, lw);
+        return hillPt;
       }
       const r = RIVALS.find(x => x.id === nextId); if (!r) return null;
       const c = cpt(r.pos), g = gate(r.pos);
@@ -1005,7 +1012,7 @@ function drawZoneRoutes(t) {
         const fl = !bs.includes(r) ? flankOf("me", r.id) : null;
         routeLine(bs.includes(r) || (fl && !fl.length) ? [from, c] : fl ? [from, ...fl, c] : Math.hypot(me[0] - g[0], me[1] - g[1]) < 1 ? [from, me, c] : [from, me, g, c], ZONE_COL.front, t, false, alpha, lw);
       } else if (prevId === "@hill") {
-        routeLine([[mid, mid], g, c], ZONE_COL.front, t, false, alpha, lw);
+        routeLine([hillPt, g, c], ZONE_COL.front, t, false, alpha, lw);
       } else {
         const prevR = RIVALS.find(x => x.id === prevId);
         const fl2 = prevR ? flankOf(prevR.id, r.id) : null;
