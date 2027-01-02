@@ -1583,9 +1583,11 @@ test("Sparkstone procs every 3rd basic attack with True Strike against dodge", (
       sparkEvery: ITEM_FX.sparkEvery,
       sparkTier: ITEMS.sparkstone.tier,
       sparkCost: ITEMS.sparkstone.cost,
-      zealTier: ITEMS.zeal.tier,
-      zealCost: ITEMS.zeal.cost,
-      zealAs: ITEM_AS.zeal,
+      zealRemoved: !ITEMS.zeal,
+      hoodTier: ITEMS.wardhood.tier,
+      hoodCost: ITEMS.wardhood.cost,
+      hoodMres: ITEM_MRES.wardhood,
+      hoodDesc: itemLiveDesc("wardhood"),
       day1Pool: botItemPool(1),
       day2Pool: botItemPool(2),
       desc: itemLiveDesc("sparkstone"),
@@ -1600,10 +1602,12 @@ test("Sparkstone procs every 3rd basic attack with True Strike against dodge", (
   assert.equal(r.sparkEvery, 3, "Sparkstone must proc every 3rd basic attack");
   assert.equal(r.sparkTier, 2, "Sparkstone must be a Tier 2 item");
   assert.equal(r.sparkCost, 470, "Sparkstone must cost 470g");
-  assert.equal(r.zealTier, 1, "Zeal Bracers must be a Tier 1 item");
-  assert.equal(r.zealCost, 320, "Zeal Bracers must cost 320g");
-  assert.equal(r.zealAs, 0.12, "Zeal Bracers attack speed must scale to 12% for Tier 1");
-  assert.ok(r.day1Pool.includes("zeal") && !r.day1Pool.includes("sparkstone"), "Bots should unlock Zeal Bracers on Day 1 and wait until Day 2 for Sparkstone");
+  assert.equal(r.zealRemoved, true, "Zeal Bracers should be replaced by Spellward Hood");
+  assert.equal(r.hoodTier, 1, "Spellward Hood must be a Tier 1 item");
+  assert.equal(r.hoodCost, 270, "Spellward Hood must cost 270g");
+  assert.equal(r.hoodMres, 0.09, "Spellward Hood must grant 9% spell resistance");
+  assert.match(r.hoodDesc, /9% spell resistance/i, "Spellward Hood live description must state 9% spell resistance");
+  assert.ok(r.day1Pool.includes("wardhood") && !r.day1Pool.includes("sparkstone"), "Bots should unlock Spellward Hood on Day 1 and wait until Day 2 for Sparkstone");
   assert.ok(r.day2Pool.includes("sparkstone"), "Bots should unlock Sparkstone from Day 2");
   assert.match(r.desc, /3rd.*True Strike/i, "Sparkstone live description must state 3rd attack and True Strike");
   assert.ok(r.totalAtks >= 6, `Expected at least 6 attacks to test Sparkstone cadence (got ${r.totalAtks})`);
@@ -1612,6 +1616,45 @@ test("Sparkstone procs every 3rd basic attack with True Strike against dodge", (
   assert.ok(r.sparkDmg > 0, "Sparkstone zap must deal damage");
   assert.ok(r.sparkFxCount >= 2, `Sparkstone must emit sparkfx animation events (got ${r.sparkFxCount})`);
   assert.equal(r.parity, true, "Sparkstone fast and full battles must produce identical hashes");
+});
+
+test("Spellward Hood reduces incoming magic damage and stacks with Cloak of Warding", () => {
+  const r = sim.run(`(() => {
+    const L = seatLayout(2, true), m = Math.floor(L.N / 2);
+    const mk = (pid, c, cls, items, tree) => ({
+      pid, name: pid, color: "#2f5fa8", cls, castle: pid === "a" ? [1, 1] : [L.N - 2, L.N - 2], level: 6,
+      tree, ranks: {}, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+      items, stance: "aggressive", noRetreat: true, prio: PRIORITIES.slice(), rules: [],
+      pieces: [{ kind: "champ", r: m, c }], pacts: [], hostile: [], betray: {},
+      targets: [pid === "a" ? "b" : "a"], tmode: "list", heading: "near",
+      zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true, itemV6: true, skV2: true, lvlV2: true,
+    });
+    const opts = { N: L.N, duel: {}, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true };
+    const mageTree = { ...emptyTree(), base: 2, b1: [3, 1, 0, 0, 0, 0] };
+    const warTree = { ...emptyTree(), base: 1 };
+    const run = items => {
+      const b = runBattle([
+        mk("a", m - 2, "mage", [], mageTree),
+        mk("b", m, "warrior", items, warTree),
+      ], 91, opts);
+      const aTel = b.tel.ents.find(e => e.pid === "a" && e.kind === "champ");
+      const bTel = b.tel.ents.find(e => e.pid === "b" && e.kind === "champ");
+      const abDmg = aTel && aTel.ab ? Object.values(aTel.ab).reduce((s, x) => s + (x.dmg || 0), 0) : 0;
+      return {
+        abDmg,
+        bTaken: bTel ? (bTel.taken || 0) : 0,
+        winner: b.results.find(x => x.place === 1)?.pid,
+      };
+    };
+    const base = run([]);
+    const hood = run(["wardhood"]);
+    const both = run(["wardhood", "wardcloak"]);
+    return { base, hood, both };
+  })()`);
+  assert.ok(r.hood.abDmg < r.base.abDmg || r.hood.bTaken < r.base.bTaken,
+    `Spellward Hood should reduce magic damage taken (base=${JSON.stringify(r.base)}, hood=${JSON.stringify(r.hood)})`);
+  assert.ok(r.both.abDmg < r.hood.abDmg || r.both.bTaken < r.hood.bTaken,
+    `Spellward Hood should stack with Cloak of Warding (hood=${JSON.stringify(r.hood)}, both=${JSON.stringify(r.both)})`);
 });
 
 test("negative & positive regressions: ranged block 70%, MKB control, snare range, wall pathing, free waves, admin 4-tier validation, fireorb/tower VFX", () => {
@@ -1901,7 +1944,7 @@ test("ultimate impact pass: Shadow Dance 65% hero cap, Dragon-Slayer 40% cap, Ra
     const sdTree = emptyTree(); sdTree.base = 1; sdTree.b1 = [4, 4, 2, 2, 1, 1];
     const mgTree = emptyTree(); mgTree.base = 1; mgTree.b1 = [4, 4, 0, 2, 0, 0];
     const resSd = runBattle([
-      mk("a", "rogue", m - 1, sdTree, [{ kind: "champ", r: m, c: m - 1 }]),
+      mk("a", "rogue", m - 1, sdTree, [{ kind: "champ", r: m, c: m - 1 }], ["heart"]),
       mk("b", "mage", m + 1, mgTree, [{ kind: "champ", r: m, c: m + 1 }], ["heart", "vanguard", "wardcloak"]),
     ], 201, opts);
     const sdEnt = resSd.tel.ents.find(e => e.pid === "a" && e.kind === "champ");
@@ -1911,7 +1954,7 @@ test("ultimate impact pass: Shadow Dance 65% hero cap, Dragon-Slayer 40% cap, Ra
     // 2. Avatar of War heals via 20% active lifesteal during Avatar
     const avTree = emptyTree(); avTree.base = 1; avTree.b2 = [4, 4, 2, 2, 1, 1];
     const resAv = runBattle([
-      mk("a", "warrior", m - 1, avTree, [{ kind: "champ", r: m, c: m - 1 }]),
+      mk("a", "warrior", m - 1, avTree, [{ kind: "champ", r: m, c: m - 1 }], ["heart"]),
       mk("b", "warrior", m + 1, avTree, [{ kind: "champ", r: m, c: m + 1 }], ["gauntlets", "heart"]),
     ], 202, opts);
     const avEnt = resAv.tel.ents.find(e => e.pid === "a" && e.kind === "champ");

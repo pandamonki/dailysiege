@@ -612,15 +612,15 @@ test("Rogue pace: 2 tiles a second (Archer 1.9), at most 10% faster while hidden
 });
 
 // free casting (27 Nov): skills fire whenever ready and something is in reach; ultimates wait for an enemy hero, 4+ enemies or sudden death
-const DUEL = (clsA, clsB, treeA, units) => `(() => { const L = seatLayout(8), m = Math.floor(L.N / 2), F = { skV2: true, balV5: true, lvlV2: true, tuneV1: true };
-  const side = (pid, cls, dir, tree, us) => ({ pid, name: pid, color: "#2f5fa8", cls, level: 15, castle: L.castles[pid === "a" ? 0 : 4], ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree, picks: {}, triggers: {},
-    gear: {}, defences: {}, stance: "aggressive", noRetreat: true, prio: ["Enemy heroes", ...PRIORITIES.filter(p => p !== "Enemy heroes")], rules: [], items: [], pacts: [], hostile: [], betray: {}, ...F,
+const DUEL = (clsA, clsB, treeA, units, itemsB = []) => `(() => { const L = seatLayout(8), m = Math.floor(L.N / 2), F = { skV2: true, balV5: true, lvlV2: true, tuneV1: true };
+  const side = (pid, cls, dir, tree, us, its = []) => ({ pid, name: pid, color: "#2f5fa8", cls, level: 15, castle: L.castles[pid === "a" ? 0 : 4], ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, tree, picks: {}, triggers: {},
+    gear: {}, defences: {}, stance: "aggressive", noRetreat: true, prio: ["Enemy heroes", ...PRIORITIES.filter(p => p !== "Enemy heroes")], rules: [], items: its, pacts: [], hostile: [], betray: {}, ...F,
     pieces: [...(cls ? [{ kind: "champ", r: m, c: m + dir * 2 }] : []), ...us.map((t, k) => ({ kind: "unit", type: t, lvl: 1, hp: 1, r: m + k, c: m + dir * 2 }))] });
-  const d = {}, res = runBattle([side("a", "${clsA}", -1, ${treeA}, []), side("b", ${clsB ? `"${clsB}"` : "null"}, 1, emptyTree(), ${JSON.stringify(units)})], 77, { fast: true, duel: d, N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 4 });
+  const d = {}, res = runBattle([side("a", "${clsA}", -1, ${treeA}, []), side("b", ${clsB ? `"${clsB}"` : "null"}, 1, emptyTree(), ${JSON.stringify(units)}, ${JSON.stringify(itemsB)})], 77, { fast: true, duel: d, N: L.N, ultV2: true, balV2: true, balV3: true, fairV1: true, pickV1: true, balV4: true, suddenV1: true, treesV1: true, heroV3: true, dayNo: 4 });
   const h = res.tel.ents.find(e => e.kind === "champ" && e.pid === "a"); return JSON.stringify(Object.fromEntries(Object.entries(h.ab).map(([k, v]) => [k, v.casts]))); })()`;
 test("free casting: Fireball fires at a hero but not one soldier; an ultimate fires on an enemy hero but not on one soldier; Teleport waits until the Mage is overwhelmed", () => {
   const pyro = `{ b1: [4, 4, 2, 0, 0, 1], b2: [0, 0, 0, 0, 0, 0], b3: [0, 0, 0, 0, 0, 0], base: 1 }`; // Fireball and Meteor Strike
-  const vsHero = JSON.parse(sim.run(DUEL("mage", "warrior", pyro, [])));
+  const vsHero = JSON.parse(sim.run(DUEL("mage", "warrior", pyro, [], ["heart", "wardcloak"])));
   assert.ok(vsHero.Fireball >= 1, `Fireball never fired at a lone hero: ${JSON.stringify(vsHero)}`);
   assert.equal(vsHero["Meteor Strike"], 1, `Meteor Strike should fire once with an enemy hero in reach: ${JSON.stringify(vsHero)}`);
   const vsOne = JSON.parse(sim.run(DUEL("mage", null, pyro, ["knight"])));
@@ -935,7 +935,7 @@ test("Armoury Traps upgrade scales ground trap damage and Snare/Sand Pit hold du
   assert.equal(r.tiers, 3);
   assert.deepEqual(r.needs, [1, 2, 3]);
   assert.deepEqual(r.dmgFn, [300, 390, 480, 570]);
-  assert.deepEqual(r.spike, [270, 351, 432, 513]); // Ram has 10% armour: 90% of [300, 390, 480, 570]
+  assert.deepEqual(r.spike, [300, 390, 480, 570]); // Pure trap damage ignores physical armour
   assert.deepEqual(r.snare, [3, 3.5, 4, 4.5]);
   assert.deepEqual(r.sand, [8, 10, 12, 14]);
 });
@@ -1441,7 +1441,7 @@ test("Taunting Shout interrupts attacks and Spiked Bulwark reflects shielded mel
   assert.ok(r.taunts.every(([kind]) => kind === "champ"), "a ram must ignore the taunt");
 });
 
-test("Anti-Magic Shell allows all five heroes' normal weapon hits and stops magic", () => {
+test("Anti-Magic Shell allows all five heroes' normal weapon hits and Magic auto-attacks, while stopping Spell abilities", () => {
   const r = combatFixture(`
     a.pieces = [champ(8, 7)]; b.pieces = [champ(8, 9)];
     const hp = shell => {
@@ -1450,9 +1450,14 @@ test("Anti-Magic Shell allows all five heroes' normal weapon hits and stops magi
       return x.frames.find(f => f.t === 4).d[(x.meta.findIndex(m => m.kind === "champ" && m.pid === "b")) * 4 + 2];
     };
     const weapons = ["mage", "shaman", "warrior", "rogue", "archer"].map(cls => { a.cls = cls; return [hp(true), hp(false)]; });
-    a.pieces.push(unit("mage", 9, 8)); return { weapons, magic: [hp(true), hp(false)] };`);
+    a.cls = "warrior"; a.pieces.push(unit("mage", 9, 8));
+    const magicAuto = [hp(true), hp(false)];
+    a.cls = "mage"; a.level = 5; a.tree = { ...emptyTree(), b3: [4, 1], base: 1 }; a.pieces = [champ(8, 7)];
+    const spellHit = [hp(true), hp(false)];
+    return { weapons, magicAuto, spellHit };`);
   for (const [shell, ordinary] of r.weapons) assert.ok(shell < 700 && shell === ordinary);
-  assert.ok(r.magic[0] > r.magic[1]);
+  assert.equal(r.magicAuto[0], r.magicAuto[1], "Magic auto-attacks (Battle Mage) are not blocked by Anti-Magic Shell");
+  assert.ok(r.spellHit[0] > r.spellHit[1], "Hero Spell abilities are blocked by Anti-Magic Shell");
 });
 
 test("Flicker Strike cannot switch the Rogue back to the protected ally on the taunt tick", () => {
@@ -1470,21 +1475,48 @@ test("Flicker Strike cannot switch the Rogue back to the protected ally on the t
   assert.equal(r.mageHp[0], r.mageHp[1]);
 });
 
-test("Disrupt and Chain Lightning respect magic resistance while Piercing Shot uses pierce", () => {
+test("Spell abilities ignore physical armour, use diminishing Spell Resistance, and deal 35% to castles", () => {
   const r = combatFixture(`
-    a.pieces = [champ(8, 7)]; a.level = 5;
-    b.pieces = [champ(8, 9)]; b.cls = "mage"; // Hero armour and 20% magic resistance
-    const first = (cls, tree) => {
-      a.cls = cls; a.tree = { ...emptyTree(), ...tree };
-      return [false, true].map(shell => {
-        b.items = shell ? ["antimagic"] : [];
-        const x = fight([a, b], { duel: {} });
-        const cast = x.cdlog.find(v => v.id === 1);
-        return Number(x.events.find(v => v.ty === "txt" && v.t === cast.t).s);
-      });
+    // 1) Base hero spell resistance (25%) is identical on Warrior (25% armour) and Mage (0% armour)
+    //    and stacks multiplicatively with Cloak of Warding (19.8%) and Pipe of Insight (27%).
+    a.cls = "shaman"; a.level = 5; a.tree = { ...emptyTree(), b1: [4, 1], base: 1 }; a.pieces = [champ(8, 7)];
+    const hitWith = (cls, items) => {
+      b.cls = cls; b.items = items; b.pieces = [champ(8, 9)];
+      const x = fight([a, b], { duel: {} });
+      const cast = x.cdlog.find(v => v.id === 1);
+      return Number(x.events.find(v => v.ty === "txt" && v.t === cast.t).s);
     };
-    return [first("mage", { b3: [4, 1] }), first("shaman", { b1: [4, 1] }), first("archer", { base: 1 })];`);
-  assert.deepEqual(r, [[69, 1], [67, 1], [51, 1]]);
+    const vsWarrior = hitWith("warrior", []);
+    const vsMage = hitWith("mage", []);
+    const vsCloak = hitWith("warrior", ["wardcloak"]);
+    const vsCloakPipe = hitWith("warrior", ["wardcloak", "pipe"]);
+    const vsShell = hitWith("warrior", ["antimagic"]);
+
+    // 2) Meteor Strike deals SPELL_VS_FORT (35%) to castles (210 on 600 base) and ignores Siege Blessing
+    const meteorVsCastle = blessing => {
+      const m = { ...a, cls: "mage", level: 12, blessing, items: ["heart"], tree: { ...emptyTree(), b1: [3, 4, 2, 1, 0, 1], base: 1 }, pieces: [champ(8, 2)] };
+      const def = { ...b, cls: "warrior", level: 12, castleTier: 2, castle: [8, 13], items: ["heart", "wardcloak"], pieces: [{ kind: "champ", r: 8, c: 12, order: "guard" }] };
+      const x = fight([m, def], { duel: {} });
+      const hit = x.events.find(v => v.ty === "ultfx" && v.k === "meteorhit");
+      if (!hit) return null;
+      const before = x.frames.filter(f => f.t < hit.t).at(-1);
+      const after = x.frames.find(f => f.t >= hit.t);
+      const ci = x.meta.findIndex(u => u.kind === "castle" && u.pid === "b");
+      return { before: before.d[ci * 4 + 2], after: after.d[ci * 4 + 2], dmg: before.d[ci * 4 + 2] - after.d[ci * 4 + 2] };
+    };
+    return { vsWarrior, vsMage, vsCloak, vsCloakPipe, vsShell, castleBase: meteorVsCastle(null), castleSiege: meteorVsCastle("siege") };`);
+  assert.equal(r.vsWarrior, r.vsMage, "Spell damage ignores physical armour (Warrior 25% vs Mage 0% take equal spell damage)");
+  assert.ok(r.vsCloak < r.vsWarrior, "Cloak of Warding reduces spell damage");
+  assert.ok(r.vsCloakPipe < r.vsCloak, "Pipe of Insight stacks multiplicatively with Cloak of Warding");
+  assert.equal(r.vsShell, 1, "Anti-Magic Shell reduces spell damage to 1");
+  // Diminishing returns check: Cloak reduces remaining damage by ~19.8%, Pipe reduces that by ~27%
+  const expectedCloak = Math.round(r.vsWarrior * (1 - 0.198));
+  const expectedBoth = Math.round(r.vsWarrior * (1 - 0.198) * (1 - 0.27));
+  assert.ok(Math.abs(r.vsCloak - expectedCloak) <= 2, `Cloak expected ~${expectedCloak}, got ${r.vsCloak}`);
+  assert.ok(Math.abs(r.vsCloakPipe - expectedBoth) <= 2, `Cloak+Pipe expected ~${expectedBoth}, got ${r.vsCloakPipe}`);
+  assert.ok(r.castleBase && r.castleBase.after > 0, "Tier 2 Fortress survives Meteor Strike easily");
+  assert.ok(r.castleBase.dmg >= 200 && r.castleBase.dmg <= 270, `Meteor castle damage should be ~210 (got ${r.castleBase.dmg})`);
+  assert.equal(r.castleBase.dmg, r.castleSiege.dmg, "Siege Blessing does not amplify hero spell damage to castles");
 });
 
 test("targeted taunts keep one clean line per rival and cannot exceed the number of other seats", () => {
@@ -1684,8 +1716,9 @@ test("the Divine Rapier adds 90 to weapon hits before armour and leaves Chain Li
       const cast = x.cdlog.find(e => e.id === 1);
       return [start - hit.d[hp], Number(x.events.find(e => e.ty === "txt" && e.t === cast.t).s)];
     });`);
-  // Hero damage against Hero armour is 85%. The Mage has no further armour.
-  assert.deepEqual(r, [[38, 67], [115, 67]]);
+  // Hero weapon damage against Hero armour is 85% (Mage has 0% armour).
+  // Chain Lightning is Spell damage (1:1 reduced by 25% base hero spell resistance -> 70), unchanged by Rapier.
+  assert.deepEqual(r, [[38, 70], [115, 70]]);
 });
 
 test("rehearsals give a bot its published inventory after a Rapier loss and Santa reward", () => {

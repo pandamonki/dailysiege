@@ -50,7 +50,7 @@ const TREES = {
   shaman: [
     { id: "storm", name: "Storm", role: "Swarm-breaker", nodes: [
       TN("Static Surge", "passive", "shaman_a2", "Basic attacks deal +{0}% damage and arc to 1 enemy within 2 tiles for {1}%.", [[5, 8.75, 12.5], [37.5, 50, 62.5]]),
-      TN("Chain Lightning", "trigger", "shaman_a2", "A bolt chains up to {0} targets for {1} + attack x.5 magic damage (x.85 per jump) and slows them 20% for 4s. Casts itself on an enemy hero, or where 2+ enemies stand together, within 4.5 tiles.", [[3, 4, 4], [100, 125, 150]], ["#9fd0ff", "bolt", "bolt", 1, "t"], 10),
+      TN("Chain Lightning", "trigger", "shaman_a2", "A bolt chains up to {0} targets for {1} + attack x.5 spell damage (x.85 per jump) and slows them 20% for 4s. Casts itself on an enemy hero, or where 2+ enemies stand together, within 4.5 tiles.", [[3, 4, 4], [100, 125, 150]], ["#9fd0ff", "bolt", "bolt", 1, "t"], 10),
       TN("Stormcharged", "passive", "shaman_a2", "Your attacks and spells deal +{0}% damage to slowed enemies.", [[18.75, 31.25]]),
       TN("Conductive Discharge", "synergy", "shaman_a2", "Targets hit by Chain Lightning take +{0}% damage from allied bowmen, mages, snipers and centaurs for 8s.", [[15, 25]]),
       TN("Overload", "passive", "shaman_a2", "Chain Lightning jumps to 2 more targets."),
@@ -60,7 +60,7 @@ const TREES = {
       TN("Grounding Totem", "passive", "shaman_a1", "Every 10s in combat, plants a totem for 8.5s. Allies within 2.5 tiles take {0}% less physical damage and heal {1} a second.", [[7.5, 11.25, 15], [6.25, 10, 13.75]], ["#7fe08a", "totem", "heal", 2.5]),
       TN("Earthgrab Totem", "trigger", "shaman_a1", "Roots up to {0} nearby enemies for {1}s (half on heroes and siege). Casts itself when an enemy comes within 3 tiles.", [[2, 3, 3], [2.5, 3.125, 3.75]], ["#8a5a2b", "totem", "ring", 3], 16),
       TN("Ward Totem", "passive", "shaman_a1", "Each Grounding Totem blocks the first {0} enemy hero attacks aimed at allies inside it.", [[1, 3]]),
-      TN("War Drum Pulse", "synergy", "shaman_a3", "While a Grounding Totem stands, every 4s your soldiers within 4 tiles gain +{0}% attack speed for 4s, and allies inside the totem gain +{1}% magic resist.", [[15, 25], [12.5, 22.5]]),
+      TN("War Drum Pulse", "synergy", "shaman_a3", "While a Grounding Totem stands, every 4s your soldiers within 4 tiles gain +{0}% attack speed for 4s, and allies inside the totem gain +{1}% spell resist.", [[15, 25], [12.5, 22.5]]),
       TN("Healing Spring", "passive", "shaman_a1", "Grounding Totem heals 50% more."),
       TN("Totem of the Titan", "ultimate", "shaman_a1", "A relic for 8s that soaks 80% of damage aimed at nearby allies and pulses stuns; you stand and fight beside it. Fires when 2+ nearby allies are in combat and taking damage (or when low health or in sudden death).", [], ["#7fe08a", "totem", "heal", 3], 85),
     ] },
@@ -103,8 +103,8 @@ const TREES = {
     { id: "pyromancy", name: "Pyromancy", role: "Glass-cannon artillery", nodes: [
       TN("Ignite", "passive", "mage_a1", "Spells and abilities add a burn worth {0}% of their damage over 4s.", [[10, 15, 18.75]]),
       TN("Fireball", "trigger", "mage_a1", "Blasts enemies for {0} + attack in radius 1.3. Soldiers are stunned .5s. Casts itself on 2+ enemies or an enemy hero within 3.2 tiles.", [[112.5, 156.25, 206.25]], ["#ff7a2a", "fire", "burst", 1.3, "t"], 8),
-      TN("Combustion", "passive", "mage_a1", "When a burning enemy dies it explodes for {0} magic damage within 1 tile.", [[37.5, 56.25]]),
-      TN("Searing Flames", "synergy", "mage_a1", "Burning enemies take +{0}% magic damage, and your basic attacks refresh Ignite.", [[15, 25]]),
+      TN("Combustion", "passive", "mage_a1", "When a burning enemy dies it explodes for {0} spell damage within 1 tile.", [[37.5, 56.25]]),
+      TN("Searing Flames", "synergy", "mage_a1", "Burning enemies take +{0}% spell damage, and your basic attacks refresh Ignite.", [[15, 25]]),
       TN("Pyroblast", "passive", "mage_a1", "Fireball deals 50% more to its centre target if that is a hero."),
       TN("Meteor Strike", "ultimate", "mage_ult", "A meteor (1.6s warning) that stuns, wrecks castles and walls, and leaves burning ground. Drops on the densest fighting clump (and castles if in reach) within 4.5 tiles, or on a target castle.", [], ["#ff5a2a", "meteor", "meteor", 3, "t"], 115),
     ] },
@@ -117,10 +117,10 @@ const TREES = {
       TN("Blizzard", "ultimate", "mage_ult", "An 8s blizzard of radius 4 that slows 50%, cuts attack speed 30% and freezes enemies with damage. Drops on the densest fighting clump (and castles if in reach) within 4.5 tiles, or when low health or in sudden death.", [], ["#8fd8ff", "snow", "nova", 4, "t"], 115),
     ] },
     { id: "arcane", name: "Arcane", role: "Anti-magic support", nodes: [
-      TN("Arcane Mastery", "passive", "mage_a3", "+{0} tiles of attack and spell reach. Your units within 3.5 tiles gain +{1}% magic resist.", [[.375, .625, .875], [10, 16.25, 22.5]]),
-      TN("Disrupt", "trigger", "mage_a3", "Fires a disrupting pulse at an enemy hero or clump within spell range, dealing {1} + attack x.4 magic damage and silencing enemies in radius 1.8 for {0}s.", [[1, 1.75, 2.5], [43.75, 68.75, 93.75]], ["#b48cff", "bolt", "nova", 1.8, "t"], 14),
+      TN("Arcane Mastery", "passive", "mage_a3", "+{0} tiles of attack and spell reach. Your units within 3.5 tiles gain +{1}% spell resist.", [[.375, .625, .875], [10, 16.25, 22.5]]),
+      TN("Disrupt", "trigger", "mage_a3", "Fires a disrupting pulse at an enemy hero or clump within spell range, dealing {1} + attack x.4 spell damage and silencing enemies in radius 1.8 for {0}s.", [[1, 1.75, 2.5], [43.75, 68.75, 93.75]], ["#b48cff", "bolt", "nova", 1.8, "t"], 14),
       TN("Mana Shield", "trigger", "mage_a3", "Gains a shield of {0}% max health for 6s. Casts itself when an enemy is within 3 tiles and you hold no shield.", [[18.75, 31.25]], ["#c9a0ff", "shield", "shield", 1], 25),
-      TN("Empowered Synergies", "synergy", "mage_a3", "Your spells ignore {0}% of the target's magic resist and damage reduction. Your other abilities recharge {1}% faster.", [[25, 37.5], [12.5, 18.75]]),
+      TN("Empowered Synergies", "synergy", "mage_a3", "Your spells ignore {0}% of the target's spell resistance. Your other abilities recharge {1}% faster.", [[25, 37.5], [12.5, 18.75]]),
       TN("Arcane Siphon", "passive", "mage_a3", "Every 3rd basic attack siphons an enemy hero for 75% attack damage, freezes its cooldowns for 1.5s, and speeds nearby allies' attacks by 25% for 3.5s."),
       TN("Time Warp", "ultimate", "mage_ult", "For 6s allies in radius 5 gain +50% speed and enemy heroes' cooldowns freeze. Fires when 2+ healthy allies are clashing with an enemy hero or 4+ enemies within 5 tiles (or when low health or in sudden death).", [], ["#c9a0ff", "blink", "nova", 5], 90),
     ] },
@@ -154,14 +154,14 @@ const TREES = {
   paladin: [
     { id: "lightbringer", name: "Lightbringer", role: "Holy auras", nodes: [
       TN("Aura of Fanaticism", "passive", "warrior_a3", "Allies within 3 tiles gain +{0}% attack speed and +{1}% damage.", [[6, 10, 14, 18], [5, 8, 11, 14]]),
-      TN("Consecration", "trigger", "warrior_ult", "Ignites sacred ground (radius 2.2) for 4s, dealing {0} magic damage a second to enemies and healing allies for {1} a second.", [[18, 28, 38, 48], [10, 16, 22, 28]], ["#ffe082", "sunburst", "ring", 2.2], 12),
-      TN("Sanctuary Aura", "passive", "warrior_a2", "Allies within 3 tiles gain +{0}% magic resist.", [[8, 14]]),
+      TN("Consecration", "trigger", "warrior_ult", "Ignites sacred ground (radius 2.2) for 4s, dealing {0} spell damage a second to enemies and healing allies for {1} a second.", [[18, 28, 38, 48], [10, 16, 22, 28]], ["#ffe082", "sunburst", "ring", 2.2], 12),
+      TN("Sanctuary Aura", "passive", "warrior_a2", "Allies within 3 tiles gain +{0}% spell resist.", [[8, 14]]),
       TN("Radiant Devotion", "synergy", "shaman_a1", "While Consecration is active, your auras reach +1 tile and allies heal for {0}% of Consecration damage.", [[10, 16]]),
       TN("Redemption", "passive", "shaman_a1", "Enemy deaths within 3 tiles heal you and the nearest wounded ally for 4% max health."),
       TN("Eruption of Holy Fire", "ultimate", "warrior_ult", "A 6s radiant eruption (radius 3.5) burning enemies every second while healing allies 5% max health a second and granting crowd-control immunity.", [], ["#ffd34d", "sunburst", "nova", 3.5], 95),
     ] },
     { id: "hammerdin", name: "Hammerdin", role: "Blessed hammers", nodes: [
-      TN("Blessed Hammer", "passive", "warrior_a1", "Every 3rd attack spins a golden hammer within 2.2 tiles for {0}% attack as holy magic damage.", [[40, 60, 80, 100]]),
+      TN("Blessed Hammer", "passive", "warrior_a1", "Every 3rd attack spins a golden hammer within 2.2 tiles for {0}% attack as holy spell damage.", [[40, 60, 80, 100]]),
       TN("Hammer Toss", "trigger", "warrior_a1", "Hurls a golden hammer (range 3.5) dealing {0} + attack x.7 damage and stunning for .8s.", [[60, 95, 130, 165]], ["#ffd34d", "sunburst", "burst", 1.3, "t"], 9),
       TN("Vigor", "passive", "warrior_a3", "+{0}% move speed and +{1}% damage to foes struck by your hammers for 3s.", [[8, 15], [10, 18]]),
       TN("Spiral Barrage", "synergy", "warrior_a1", "Hammer Toss bursts for {0} extra orbiting hammer wave(s) on impact.", [[1, 2]]),
@@ -180,22 +180,22 @@ const TREES = {
   necromancer: [
     { id: "deathlord", name: "Deathlord", role: "Undead legion", nodes: [
       TN("Raise Dead", "passive", "shaman_a3", "Soldier deaths within 4 tiles have a {0}% chance to raise a Skeleton Warrior (max 4).", [[25, 40, 55, 70]]),
-      TN("Corpse Explosion", "trigger", "mage_a1", "Detonates necrotic energy around a wounded foe (radius 1.8) for {0} + attack x.5 magic damage.", [[75, 115, 155, 195]], ["#68e882", "skull", "burst", 1.8, "t"], 11),
+      TN("Corpse Explosion", "trigger", "mage_a1", "Detonates necrotic energy around a wounded foe (radius 1.8) for {0} + attack x.5 spell damage.", [[75, 115, 155, 195]], ["#68e882", "skull", "burst", 1.8, "t"], 11),
       TN("Skeletal Mastery", "passive", "shaman_a3", "Your raised skeletons gain +{0}% max health and +{1}% attack damage.", [[25, 50], [20, 35]]),
-      TN("Grave March", "synergy", "shaman_a3", "Each active undead grants +{0}% damage reduction and explodes on death for {1} magic damage.", [[4, 7], [30, 50]]),
+      TN("Grave March", "synergy", "shaman_a3", "Each active undead grants +{0}% damage reduction and explodes on death for {1} spell damage.", [[4, 7], [30, 50]]),
       TN("Bone Armor", "passive", "mage_a3", "Every 18s gain orbiting bone plates absorbing 18% of your max health."),
       TN("Army of the Damned", "ultimate", "shaman_ult", "Resurrects 6 empowered Skeleton Warriors for 20s, stunning nearby foes 1s and empowering all undead with +30% speed and lifesteal.", [], ["#68e882", "skull", "nova", 2.8], 115),
     ] },
     { id: "soulweaver", name: "Soulweaver", role: "Spirits & curses", nodes: [
       TN("Soul Bolt", "passive", "mage_a3", "Basic attacks apply Curse of Frailty (+{0}% damage taken for 4s) and heal {1} health.", [[6, 10, 14, 18], [5, 8, 11, 14]]),
-      TN("Wailing Banshee", "trigger", "mage_a3", "Sends a ghost wave (range 4) dealing {0} + attack x.5 magic damage and silencing for 1.2s.", [[75, 115, 155, 195]], ["#7fe0b8", "skull", "streak", 1.4, "t"], 12),
+      TN("Wailing Banshee", "trigger", "mage_a3", "Sends a ghost wave (range 4) dealing {0} + attack x.5 spell damage and silencing for 1.2s.", [[75, 115, 155, 195]], ["#7fe0b8", "skull", "streak", 1.4, "t"], 12),
       TN("Decrepify", "passive", "mage_a2", "Cursed enemies move and attack {0}% slower.", [[12, 22]]),
       TN("Spirit Link", "synergy", "shaman_a3", "{0}% of damage from your spirits, Wailing Banshee, Soul Siphon, and hits on cursed foes heals you and nearby allies.", [[15, 25]]),
       TN("Soul Siphon", "passive", "mage_a3", "When an enemy hero casts an ability within 4 tiles, blast them with a vengeful wisp."),
       TN("Haunting Legion", "ultimate", "mage_ult", "Summons 5 phasing Vengeful Spirits for 8s that swarm enemy heroes and backliners, draining life and cutting healing by 50%.", [], ["#68e882", "skull", "swirl", 3.5], 100),
     ] },
     { id: "plaguebearer", name: "Plaguebearer", role: "Plague zombie", nodes: [
-      TN("Blighted Touch", "passive", "rogue_a3", "Attacks and spells infect foes with Rot ({0} magic DPS for 4s, spreads on death).", [[12, 20, 28, 36]]),
+      TN("Blighted Touch", "passive", "rogue_a3", "Attacks and spells infect foes with Rot ({0} spell DPS for 4s, spreads on death).", [[12, 20, 28, 36]]),
       TN("Plague Cloud", "trigger", "rogue_a3", "Releases a toxic cloud (radius 2.2, 4s) dealing {0} DPS and cutting enemy armour 20%.", [[35, 52, 70, 88]], ["#7ad84a", "drop", "smoke", 2.2, "t"], 11),
       TN("Undying Flesh", "passive", "warrior_a2", "+{0}% max health and +{1}% armour.", [[10, 18], [5, 10]]),
       TN("Festering Wounds", "synergy", "rogue_a3", "Enemies inside Plague Cloud take +{0}% more damage from Rot and your attacks.", [[15, 25]]),
@@ -211,10 +211,10 @@ const BASE_NODE = {
   warrior: TN("Ground Slam", "trigger", "", "Slams the ground and sends a shockwave 2.5 tiles toward the nearest enemy, hitting everything in the line for {0} + attack x.6 and slowing it 25% for 2s. Casts itself when the line would hit 2+ enemies or an enemy hero.", [[30, 60, 90]], ["#e2a33c", "slash", "arc", 1.6], 10),
   shaman: TN("Healing Wave", "trigger", "", "A chain of light heals the most wounded ally within 2 tiles for {0} + attack x.6, then bounces to up to {1} more wounded allies within 2 tiles, each healed 20% less than the last. The chain also heals you. Casts itself when you or an ally nearby is below 70% health.", [[45, 70, 95], [2, 2, 3]], ["#ffe96a", "bolt", "bolt", 1, "t"], 12),
   rogue: TN("Flicker Strike", "trigger", "", "Steps behind the nearest enemy hero (else backline unit, else any enemy) within 1.5 tiles and strikes it for {0} + attack x{1}. Stealth is kept.", [[20, 35, 50], [1, 1.375, 1.75]], ["#9a6bd6", "dagger", "arc", 1, "t"], 12),
-  mage: TN("Teleport", "trigger", "", "Teleports 1.5 tiles toward your castle (or to safe space away from enemies if your castle has fallen or in sudden death), blasting nearby enemies for {1} + attack x.4 magic damage and shielding you for {0}% max health for 3s. Casts itself when you are overwhelmed: 3+ enemies within 2 tiles, 20% of your health lost in 2s, or below 40% health with an enemy close.", [[15, 22.5, 30], [35, 65, 95]], ["#b48cff", "blink", "burst", 1.2], 12),
-  archer: TN("Piercing Shot", "trigger", "", "Fires an arrow through every enemy in a line for {0} + attack x.5 pierce damage. Casts itself when the arrow would hit 2+ enemies or an enemy hero.", [[40, 70, 100]], ["#e6e6c8", "arrow", "streak", 1, "t"], 10),
-  paladin: TN("Holy Light", "trigger", "", "Heals the most wounded ally within 2.5 tiles (or self) for {0} + attack x.6; if none are below 75% HP, smites the nearest enemy for the same holy damage.", [[55, 85, 115]], ["#ffe082", "sunburst", "heal", 1.4, "t"], 10),
-  necromancer: TN("Soul Harvest", "trigger", "", "Fires a necrotic bolt (range 3.5) for {0} + attack x.5 magic damage. If the target is below 40% HP or dies within 3s, raises a Skeleton Warrior.", [[35, 55, 75]], ["#68e882", "skull", "bolt", 1.2, "t"], 10),
+  mage: TN("Teleport", "trigger", "", "Teleports 1.5 tiles toward your castle (or to safe space away from enemies if your castle has fallen or in sudden death), blasting nearby enemies for {1} + attack x.4 spell damage and shielding you for {0}% max health for 3s. Casts itself when you are overwhelmed: 3+ enemies within 2 tiles, 20% of your health lost in 2s, or below 40% health with an enemy close.", [[15, 22.5, 30], [35, 65, 95]], ["#b48cff", "blink", "burst", 1.2], 12),
+  archer: TN("Piercing Shot", "trigger", "", "Fires an arrow through every enemy in a line for {0} + attack x.5 spell damage. Casts itself when the arrow would hit 2+ enemies or an enemy hero.", [[40, 70, 100]], ["#e6e6c8", "arrow", "streak", 1, "t"], 10),
+  paladin: TN("Holy Light", "trigger", "", "Heals the most wounded ally within 2.5 tiles (or self) for {0} + attack x.6; if none are below 75% HP, smites the nearest enemy for the same holy spell damage.", [[55, 85, 115]], ["#ffe082", "sunburst", "heal", 1.4, "t"], 10),
+  necromancer: TN("Soul Harvest", "trigger", "", "Fires a necrotic bolt (range 3.5) for {0} + attack x.5 spell damage. If the target is below 40% HP or dies within 3s, raises a Skeleton Warrior.", [[35, 55, 75]], ["#68e882", "skull", "bolt", 1.2, "t"], 10),
 };
 Object.keys(BASE_NODE).forEach(cls => { BASE_NODE[cls].ic = `${cls}_base`; });
 // a node of a tree; bi 3 is the class's base skill
@@ -260,15 +260,15 @@ const treeV2Now = () => 5;
 const TREE_ART_CLASSES = ["warrior", "shaman", "rogue", "mage", "archer", "paladin", "necromancer"];
 TREE_ART_CLASSES.forEach(cls => TREES[cls].forEach((tr, bi) => tr.nodes.forEach((n, i) => { n.ic = `${cls}_${TREE_BKEY[bi]}_${TREE_NODE[i]}`; })));
 
-// base heroes for skill-tree battles (hp, attack, armour, magic resist, range, attack speed, speed)
+// base heroes for skill-tree battles (hp, attack, armour, spell resist, range, attack speed, speed)
 const CHAMP_V3 = {
-  warrior:     { hp: 760, atk: 28, armor: .28, mres: 0,   range: 1.1, as: 1.0, spd: 1.7 },
-  shaman:      { hp: 600, atk: 28, armor: .18, mres: .10, range: 1.9, as: 1.0, spd: 1.6, shot: "#8fd3ff" },
-  archer:      { hp: 500, atk: 26, armor: .05, mres: 0,   range: 3.0, as: .9,  spd: 1.9, shot: "#f1e6c0" },
-  mage:        { hp: 420, atk: 29, armor: 0,   mres: .20, range: 1.8, as: 1.2, spd: 1.6, shot: "#ff8a2a" },
-  rogue:       { hp: 480, atk: 30, armor: .08, mres: .05, range: 1.1, as: .8,  spd: 2.0 }, // the quickest hero, a little ahead of the Archer (1.9)
-  paladin:     { hp: 640, atk: 26, armor: .22, mres: .12, range: 1.1, as: 1.05, spd: 1.65 },
-  necromancer: { hp: 510, atk: 28, armor: .08, mres: .18, range: 2.2, as: 1.15, spd: 1.55, shot: "#68e882" },
+  warrior:     { hp: 760, atk: 28, armor: .28, mres: .25, range: 1.1, as: 1.0, spd: 1.7 },
+  shaman:      { hp: 600, atk: 28, armor: .18, mres: .25, range: 1.9, as: 1.0, spd: 1.6, shot: "#8fd3ff" },
+  archer:      { hp: 500, atk: 26, armor: .05, mres: .25, range: 3.0, as: .9,  spd: 1.9, shot: "#f1e6c0" },
+  mage:        { hp: 420, atk: 29, armor: 0,   mres: .25, range: 1.8, as: 1.2, spd: 1.6, shot: "#ff8a2a" },
+  rogue:       { hp: 480, atk: 30, armor: .08, mres: .25, range: 1.1, as: .8,  spd: 2.0 }, // the quickest hero, a little ahead of the Archer (1.9)
+  paladin:     { hp: 640, atk: 26, armor: .22, mres: .25, range: 1.1, as: 1.05, spd: 1.65 },
+  necromancer: { hp: 510, atk: 28, armor: .08, mres: .25, range: 2.2, as: 1.15, spd: 1.55, shot: "#68e882" },
 };
 
 // balance v5 (plans stamped balV5): base stats changed from CHAMP_V3. The warrior was ahead of every other class, the mage and rogue behind.
@@ -399,7 +399,7 @@ function skillFxDesc(cls, bi, i) {
     "paladin.2.5": () => `A ${n(F.sanctDur)}s golden dome (radius ${n(F.sanctR)}): allies take ${pc(F.sanctRed)} less physical damage (and 60% less from ranged), heal ${pc(F.sanctHeal)} max health a second, and melee attackers are blinded (${pc(F.sanctBlind)} miss).`,
     "necromancer.0.4": () => `Every ${n(F.boneArmorCd)}s gain orbiting bone plates absorbing ${pc(F.boneArmorPct)} of your max health for ${n(F.boneArmorDur)}s.`,
     "necromancer.0.5": () => `Resurrects ${F.armyCount} empowered Skeleton Warriors for ${n(F.armyDur)}s, stunning nearby foes ${n(F.armyStun)}s and empowering them with +30% speed and ${pc(F.armyLs)} lifesteal.`,
-    "necromancer.1.4": () => `When an enemy hero casts an ability within ${n(F.siphonR)} tiles, blast them with a vengeful wisp for ${n(F.necSiphonDmg)} + attack x${n(F.necSiphonAtk)} magic damage.`,
+    "necromancer.1.4": () => `When an enemy hero casts an ability within ${n(F.siphonR)} tiles, blast them with a vengeful wisp for ${n(F.necSiphonDmg)} + attack x${n(F.necSiphonAtk)} spell damage.`,
     "necromancer.1.5": () => `Summons ${F.legionCount} phasing Vengeful Spirits for ${n(F.legionDur)}s that swarm enemy heroes and backliners, draining life and cutting enemy healing by ${pc(F.legionHealCut)}.`,
     "necromancer.2.4": () => `Once per battle upon lethal damage, linger invulnerable for ${n(F.phylDur)}s and revive at ${pc(F.phylHeal)} health.`,
     "necromancer.2.5": () => `Transform for ${n(F.abomDur)}s into a hulking Plague Zombie: +${pc(F.abomHp)} max health, +${pc(F.abomDmg)} damage, melee cleave (${pc(F.abomCleave)}), ${pc(F.abomLs)} lifesteal, Rot aura (${n(F.abomAuraDps)} DPS), and a ${n(F.abomBlast)} + attack plague blast on expiry.`,

@@ -37,19 +37,19 @@ function autoTree(lvl, seed, cls, slot) { // slot: the bot's place in the roster
 }
 
 const BOT_ITEM_POOL = [
-  "sandals", "whetstone", "jerkin", "buckler", "herbs", "boots", "gauntlets", "gloves", "salve", "elixir", "zeal", "ringprot",
+  "sandals", "whetstone", "jerkin", "buckler", "herbs", "boots", "gauntlets", "gloves", "salve", "elixir", "wardhood", "ringprot",
   "frostdagger", "venomorb", "fireorb", "corruptorb", "broadsword", "hauberk", "sparkstone", "hpring", "scroll", "crystalys", "fang", "talisman",
   "thornmail", "evasion", "warblade", "vanguard", "wardcloak", "net", "antimagic", "maelstrom", "mender", "banner", "standard", "pipe",
   "mkb", "stormedge", "basher", "shiva", "heart", "mirrorshield", "daedalus", "cuirass", "chronorelic",
 ];
 // Class-matched preferred items and units (70/30 smart-mix: bots mostly buy synergistic gear and troops while keeping variety).
 const BOT_CLASS_ITEMS = {
-  warrior:     ["buckler", "jerkin", "whetstone", "gauntlets", "herbs", "hauberk", "hpring", "fang", "broadsword", "talisman", "vanguard", "thornmail", "standard", "banner", "warblade", "antimagic", "heart", "cuirass", "shiva", "mirrorshield", "basher"],
-  shaman:      ["herbs", "jerkin", "boots", "gloves", "ringprot", "hpring", "hauberk", "frostdagger", "corruptorb", "fireorb", "mender", "pipe", "standard", "wardcloak", "antimagic", "maelstrom", "chronorelic", "cuirass", "shiva", "heart"],
-  rogue:       ["whetstone", "gauntlets", "gloves", "boots", "sparkstone", "elixir", "crystalys", "fang", "zeal", "broadsword", "venomorb", "corruptorb", "evasion", "warblade", "maelstrom", "antimagic", "daedalus", "stormedge", "mkb", "basher"],
-  mage:        ["boots", "sandals", "jerkin", "salve", "sparkstone", "gloves", "frostdagger", "fireorb", "corruptorb", "hpring", "talisman", "wardcloak", "pipe", "maelstrom", "net", "antimagic", "chronorelic", "shiva", "mirrorshield", "stormedge"],
-  archer:      ["whetstone", "gauntlets", "gloves", "boots", "sparkstone", "elixir", "crystalys", "zeal", "broadsword", "frostdagger", "corruptorb", "fireorb", "warblade", "maelstrom", "evasion", "net", "daedalus", "stormedge", "mkb", "basher"],
-  paladin:     ["buckler", "jerkin", "herbs", "gauntlets", "ringprot", "hauberk", "hpring", "talisman", "broadsword", "vanguard", "mender", "standard", "banner", "pipe", "thornmail", "wardcloak", "cuirass", "heart", "mirrorshield", "shiva"],
+  warrior:     ["buckler", "jerkin", "whetstone", "gauntlets", "herbs", "wardhood", "hauberk", "hpring", "fang", "broadsword", "talisman", "vanguard", "thornmail", "standard", "banner", "warblade", "antimagic", "heart", "cuirass", "shiva", "mirrorshield", "basher"],
+  shaman:      ["herbs", "jerkin", "boots", "gloves", "wardhood", "ringprot", "hpring", "hauberk", "frostdagger", "corruptorb", "fireorb", "mender", "pipe", "standard", "wardcloak", "antimagic", "maelstrom", "chronorelic", "cuirass", "shiva", "heart"],
+  rogue:       ["whetstone", "gauntlets", "gloves", "boots", "sparkstone", "elixir", "crystalys", "fang", "broadsword", "venomorb", "corruptorb", "evasion", "warblade", "maelstrom", "antimagic", "daedalus", "stormedge", "mkb", "basher"],
+  mage:        ["boots", "sandals", "jerkin", "salve", "wardhood", "sparkstone", "gloves", "frostdagger", "fireorb", "corruptorb", "hpring", "talisman", "wardcloak", "pipe", "maelstrom", "net", "antimagic", "chronorelic", "shiva", "mirrorshield", "stormedge"],
+  archer:      ["whetstone", "gauntlets", "gloves", "boots", "sparkstone", "elixir", "crystalys", "broadsword", "frostdagger", "corruptorb", "fireorb", "warblade", "maelstrom", "evasion", "net", "daedalus", "stormedge", "mkb", "basher"],
+  paladin:     ["buckler", "jerkin", "herbs", "gauntlets", "wardhood", "ringprot", "hauberk", "hpring", "talisman", "broadsword", "vanguard", "mender", "standard", "banner", "pipe", "thornmail", "wardcloak", "cuirass", "heart", "mirrorshield", "shiva"],
   necromancer: ["herbs", "jerkin", "boots", "salve", "sparkstone", "hpring", "venomorb", "corruptorb", "fireorb", "hauberk", "wardcloak", "pipe", "mender", "antimagic", "maelstrom", "chronorelic", "shiva", "heart", "mirrorshield"],
 };
 const BOT_CLASS_UNITS = {
@@ -61,7 +61,7 @@ const BOT_CLASS_UNITS = {
   paladin:     ["footman", "knight", "healer", "raider", "bowman"],
   necromancer: ["footman", "knight", "mage", "healer", "bowman"],
 };
-const BOT_CAPTAIN_ITEMS = ["banner", "standard", "mender", "pipe", "cuirass", "hauberk", "fang", "hpring", "fireorb", "corruptorb", "frostdagger", "zeal", "gauntlets", "buckler"];
+const BOT_CAPTAIN_ITEMS = ["banner", "standard", "mender", "pipe", "cuirass", "hauberk", "fang", "hpring", "fireorb", "corruptorb", "frostdagger", "wardhood", "gauntlets", "buckler"];
 const BOT_BLOCK_ITEMS = ["buckler", "ringprot", "vanguard"];
 // a bot's items follow the 4-tier week curve: T1 on day 1, T2 from day 2, T3 from day 4, T4 from day 6
 const botItemTier = dayNo => dayNo >= 6 ? 4 : dayNo >= 4 ? 3 : dayNo >= 2 ? 2 : 1;

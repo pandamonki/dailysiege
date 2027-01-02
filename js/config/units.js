@@ -35,7 +35,7 @@ const UNIT_UPGRADES = {
   },
   mage:     {
     t1: { name: "Arcane Blast", cost: 220, tier: 2, desc: "Splash radius grows to 1.6 tiles and splash rises to 75%." },
-    t2: { name: "Frostfire Bolts", cost: 320, tier: 3, desc: "Hits slow enemies 25% and deal +15% magic damage taken for 2s." },
+    t2: { name: "Frostfire Bolts", cost: 320, tier: 3, desc: "Hits slow enemies 25% and add +15% spell and magic damage taken for 2s." },
   },
   sniper:   {
     t1: { name: "High-Calibre Shot", cost: 240, tier: 3, desc: "+0.6 tile attack range and +40% bonus damage to heroes." },
