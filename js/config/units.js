@@ -1,18 +1,18 @@
 // Soldiers and traps: shop data, battle stats, body sizes
 
 const UNITS = {
-  footman: { name: "Footman", cost: 120, hp: 380, atk: 15, note: "Tough blocker. Slows whatever it fights, and is hard to push past." },
-  bowman:  { name: "Bowman",  cost: 150, hp: 300, atk: 22, note: "Ranged hero-hunter: +30% damage to heroes and +25% damage to flying units." },
-  knight:  { name: "Knight",  cost: 340, hp: 840, atk: 60, note: "Heavy armour. Slow." },
-  healer:  { name: "Cleric",  cost: 180, hp: 280, atk: 0,  note: "Heals nearby units." },
-  raider:  { name: "Raider",  cost: 240, hp: 560, atk: 35, note: "Fast. Hits castles hard." },
-  mage:    { name: "Battle Mage", cost: 220, hp: 470, atk: 30, note: "Casts from a distance. Each bolt also splashes half its damage on enemies next to the target." },
-  sniper:  { name: "Dwarven Sniper", cost: 280, hp: 460, atk: 54, note: "Slow, deadly shots from very far away. Great against light targets, heroes, and flying units (+25%), poor against heavy armour." },
-  ram:     { name: "Battering Ram", cost: 380, hp: 1350, atk: 125, note: "Pushes slowly at castles and ignores soldiers. Hits castles hard, taking about 5 seconds to bring down a tier 1 castle, then moves on to the next one. Very tough.", engine: true },
-  cart:    { name: "Powder Cart", cost: 340, hp: 1300, atk: 0, note: "Rolls very slowly at a castle and blows up, enough to flatten a tier 1 castle. The blast hurts every soldier nearby, friend or foe, and also goes off if the cart is destroyed.", engine: true },
-  tower:   { name: "Archer Tower Lv1", cost: 160, hp: 540, atk: 30, note: "Stationary defender (max 2). Upgrades to Lv2, then Lv3: Archer, Fire, Bomb, Magic, or Sniper.", tower: true, noUpgrade: true },
-  catapult: { name: "Catapult", cost: 360, hp: 900, atk: 145, note: "Very slow. Sets up two tiles from a castle, then hurls boulders at it. Hits castles hard from a distance, but cannot fight soldiers, so guard it.", engine: true },
-  dragon:   { name: "Dragon", cost: 1200, slots: 2, flying: true, noCaptain: true, hp: 1650, atk: 135, note: "Tier 3 flying terror. Heavy armour and splashing magic flame breath — counters Knights. Flies over walls and traps, takes +25% damage from Bowmen, Snipers, and Archer/Sniper Towers. Cannot be Captain. Takes 2 unit slots." },
+  footman: { name: "Footman", cost: 90, hp: 380, atk: 15, note: "Tough blocker. Slows whatever it fights, and is hard to push past." },
+  bowman:  { name: "Bowman",  cost: 110, hp: 300, atk: 22, note: "Ranged hero-hunter: +30% damage to heroes and +25% damage to flying units." },
+  knight:  { name: "Knight",  cost: 250, hp: 840, atk: 60, note: "Heavy armour. Slow." },
+  healer:  { name: "Cleric",  cost: 140, hp: 280, atk: 0,  note: "Heals nearby units." },
+  raider:  { name: "Raider",  cost: 180, hp: 560, atk: 35, note: "Fast. Hits castles hard." },
+  mage:    { name: "Battle Mage", cost: 160, hp: 470, atk: 30, note: "Casts from a distance. Each bolt also splashes half its damage on enemies next to the target." },
+  sniper:  { name: "Dwarven Sniper", cost: 210, hp: 460, atk: 54, note: "Slow, deadly shots from very far away. Great against light targets, heroes, and flying units (+25%), poor against heavy armour." },
+  ram:     { name: "Battering Ram", cost: 290, hp: 1350, atk: 125, note: "Pushes slowly at castles and ignores soldiers. Hits castles hard, taking about 5 seconds to bring down a tier 1 castle, then moves on to the next one. Very tough.", engine: true },
+  cart:    { name: "Powder Cart", cost: 250, hp: 1300, atk: 0, note: "Rolls very slowly at a castle and blows up, enough to flatten a tier 1 castle. The blast hurts every soldier nearby, friend or foe, and also goes off if the cart is destroyed.", engine: true },
+  tower:   { name: "Archer Tower Lv1", cost: 120, hp: 540, atk: 30, note: "Stationary defender (max 2). Upgrades to Lv2, then Lv3: Archer, Fire, Bomb, Magic, or Sniper.", tower: true, noUpgrade: true },
+  catapult: { name: "Catapult", cost: 270, hp: 900, atk: 145, note: "Very slow. Sets up two tiles from a castle, then hurls boulders at it. Hits castles hard from a distance, but cannot fight soldiers, so guard it.", engine: true },
+  dragon:   { name: "Dragon", cost: 900, slots: 2, flying: true, noCaptain: true, hp: 1650, atk: 135, note: "Tier 3 flying terror. Heavy armour and splashing magic flame breath — counters Knights. Flies over walls and traps, takes +25% damage from Bowmen, Snipers, and Archer/Sniper Towers. Cannot be Captain. Takes 2 unit slots." },
 };
 const UNIT_TIER = { tower: 1, footman: 1, bowman: 1, knight: 3, raider: 2, healer: 2, mage: 2, sniper: 3, ram: 3, cart: 3, catapult: 3, dragon: 3 }; // castle tier that unlocks each soldier
 // Unit-type upgrades: two tactical tiers per recruitable unit type, applying to every soldier of that type (field, waves, and free wave Footmen).
@@ -83,7 +83,7 @@ const TRAPS = {
   blade: { name: "Blade Trap",  cost: 145, note: `Fires a volley of blades across the lane at anyone who steps on it, dealing ${TRAP_DMG.blade} damage, ignoring armour, to each enemy in it. Fires once each battle.` },
   bomb:  { name: "Bomb Trap",  cost: 160, note: `Explodes when an enemy steps on it, dealing ${TRAP_DMG.bomb} damage, ignoring armour, to every enemy within ${BOMB_R} tiles. Best against clumps. Fires once each battle.` },
   sand:  { name: "Sand Pit",   cost: 80, note: `Only siege engines sink into it: a ram, catapult or powder cart is stuck for ${SAND_SECS} seconds. Soldiers walk over it. Sets itself again each battle.` },
-  tower: { name: "Archer Tower Lv1", cost: 160, note: "Stationary defender (max 2). Upgrades to Lv2, then specialize at Lv3 into Archer, Fire, Bomb, Magic, or Sniper." },
+  tower: { name: "Archer Tower Lv1", cost: 120, note: "Stationary defender (max 2). Upgrades to Lv2, then specialize at Lv3 into Archer, Fire, Bomb, Magic, or Sniper." },
 };
 
 const UNIT_SIM = {
@@ -110,12 +110,12 @@ const bodyOf = e => BODY[e.key] || [.3, 1.5];
 // Towers: each one you own is upgraded on its own. Archer Tower Lv1, then Lv2 (needs a Fortress), then one of five level 3 branches (needs a Citadel).
 // Each stage is a full unit entry so the battle, replays and sprites treat it like any other body; it just never moves.
 Object.assign(UNITS, {
-  tower2: { name: "Archer Tower Lv2", cost: 260, hp: 690, atk: 50, tower: true, noUpgrade: true, note: "Tougher, faster, and harder-hitting than Lv1. Upgrades at Lv3 into Archer, Fire, Bomb, Magic, or Sniper." },
-  towerA: { name: "Archer Tower Lv3", cost: 400, hp: 960, atk: 76, tower: true, noUpgrade: true, note: "The strongest plain arrow tower: tough, long reach and a quick, hard shot." },
-  towerB: { name: "Bomb Tower", cost: 400, hp: 840, atk: 76, tower: true, noUpgrade: true, note: "Lobs bombs that splash most of their damage on enemies next to the target. Ignores armour. Best against clumps." },
-  towerM: { name: "Magic Tower", cost: 400, hp: 780, atk: 84, tower: true, noUpgrade: true, note: "Fires magic bolts. Magic is good against light and heavy armour, but weak against castles and walls." },
-  towerF: { name: "Fire Tower", cost: 400, hp: 840, atk: 56, tower: true, noUpgrade: true, note: "Fires burning arrows. Weaker than an Archer Tower Lv3 against soldiers, but does four times the damage to siege engines: rams, catapults and powder carts. Build one to guard against siege." },
-  towerS: { name: "Sniper Tower", cost: 400, hp: 740, atk: 162, tower: true, noUpgrade: true, note: "Very long range, very high damage, slow shots. Great against light targets and heroes, poor against heavy armour." },
+  tower2: { name: "Archer Tower Lv2", cost: 200, hp: 690, atk: 50, tower: true, noUpgrade: true, note: "Tougher, faster, and harder-hitting than Lv1. Upgrades at Lv3 into Archer, Fire, Bomb, Magic, or Sniper." },
+  towerA: { name: "Archer Tower Lv3", cost: 300, hp: 960, atk: 76, tower: true, noUpgrade: true, note: "The strongest plain arrow tower: tough, long reach and a quick, hard shot." },
+  towerB: { name: "Bomb Tower", cost: 300, hp: 840, atk: 76, tower: true, noUpgrade: true, note: "Lobs bombs that splash most of their damage on enemies next to the target. Ignores armour. Best against clumps." },
+  towerM: { name: "Magic Tower", cost: 300, hp: 780, atk: 84, tower: true, noUpgrade: true, note: "Fires magic bolts. Magic is good against light and heavy armour, but weak against castles and walls." },
+  towerF: { name: "Fire Tower", cost: 300, hp: 840, atk: 56, tower: true, noUpgrade: true, note: "Fires burning arrows. Weaker than an Archer Tower Lv3 against soldiers, but does four times the damage to siege engines: rams, catapults and powder carts. Build one to guard against siege." },
+  towerS: { name: "Sniper Tower", cost: 300, hp: 740, atk: 162, tower: true, noUpgrade: true, note: "Very long range, very high damage, slow shots. Great against light targets and heroes, poor against heavy armour." },
 });
 Object.assign(UNIT_SIM, {
   tower2: { range: 3.5, as: 1.2, spd: 0, armor: .25, shot: "#c8d8ff", vsFlying: 1.25 },
@@ -129,7 +129,7 @@ Object.assign(UNIT_TYPES, { tower2: ["pierce", "heavy"], towerA: ["pierce", "hea
 Object.assign(UNIT_TIER, { tower2: 1, towerA: 1, towerB: 1, towerM: 1, towerS: 1, towerF: 1 });
 Object.assign(BODY, { tower2: [.4, 3.6], towerA: [.4, 3.8], towerB: [.4, 3.6], towerM: [.4, 3.6], towerS: [.38, 3.8], towerF: [.4, 3.6] });
 const TOWER_KEYS = ["tower", "tower2", "towerA", "towerB", "towerM", "towerS", "towerF"];
-const TOWER_UP = { tower: { to: ["tower2"], cost: 100, tier: 2 }, tower2: { to: ["towerA", "towerF", "towerB", "towerM", "towerS"], cost: 140, tier: 3 } }; // what each stage can become, the gold, and the castle tier it needs
+const TOWER_UP = { tower: { to: ["tower2"], cost: 80, tier: 2 }, tower2: { to: ["towerA", "towerF", "towerB", "towerM", "towerS"], cost: 100, tier: 3 } }; // what each stage can become, the gold, and the castle tier it needs
 // a tower's stats as the Defences screen lists them
 const towerStats = k => { const u = UNITS[k], m = UNIT_SIM[k], ty = UNIT_TYPES[k][0];
   return [["Health", `${u.hp} HP`], ["Damage", `${u.atk} a shot`], ["Shot every", `${m.as}s`], ["Damage a second", `${Math.round(u.atk / m.as)}`], ["Range", `${m.range} tiles`], ["Damage type", ATK_TYPES[ty] ? ATK_TYPES[ty].name : ty],

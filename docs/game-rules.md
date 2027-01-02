@@ -136,23 +136,23 @@ Menus, registration, planning and deployment checked against the code on 19 Dec 
 
 ## Soldiers
 
-- **Army → Recruit** buys permanent soldiers for the war. Field holds **6 slots** (`FIELD_MAX`) and Reserve holds **6 bench slots** (`RESERVE_MAX`) separately — reserve soldiers sit out and do **not** count toward the 6-slot field head count. Once field slots fill, recruits go to the first unlocked wave with room, or into Reserve. Multi-slot units like the Tier 3 flying **Dragon** (1200g, Heavy armour, splashing Magic flame breath, 2 unit slots) count for their slot weight across Field, Reserve, and Waves. Flying units ignore walls, trees, and ground traps, cannot be promoted to Captain, and take **+25% anti-air damage** from Bowmen, Dwarven Snipers, and Archer/Sniper Towers.
+- **Army → Recruit** buys permanent soldiers for the war. Field holds **6 slots** (`FIELD_MAX`) and Reserve holds **6 bench slots** (`RESERVE_MAX`) separately — reserve soldiers sit out and do **not** count toward the 6-slot field head count. Once field slots fill, recruits go to the first unlocked wave with room, or into Reserve. Multi-slot units like the Tier 3 flying **Dragon** (900g, Heavy armour, splashing Magic flame breath, 2 unit slots) count for their slot weight across Field, Reserve, and Waves. Flying units ignore walls, trees, and ground traps, cannot be promoted to Captain, and take **+25% anti-air damage** from Bowmen, Dwarven Snipers, and Archer/Sniper Towers.
 - **Reinforcement waves unlock free with Castle Tier:** Castle (T1) opens Wave 1, Fortress (T2) opens Wave 2, and Citadel (T3) opens Wave 3 — no separate gold purchase is required. **Army → Deploy** manages wave timing and soldier assignments.
   Even an empty unlocked wave sends its Footman. Locked waves never deploy.
 - Human and bot armies receive exactly one free Footman per unlocked wave. Bots put purchased defences on other legal tiles
   if their preferred tiles are taken.
 - **Unit-type upgrades (Tier 1 and Tier 2):** Instead of individual soldier levels, each of the 10 recruitable unit types has two army-wide tactical upgrades (bought in Army → Upgrades, gated by Castle Tier). Upgrades apply to every soldier of that type on the field and in reinforcement waves, including free wave Footmen (`UNIT_UPGRADES` in `js/config/units.js`).
-  - Footman (120g): T1 Tower Shields (140g, -30% ranged damage taken); T2 Phalanx Pin (260g, +35% HP, 50% slow aura).
-  - Bowman (150g): T1 Bodkin Arrows (160g, ignores 50% armour); T2 Double Shot (250g, every 2nd attack fires a bonus arrow for 75% damage).
-  - Cleric (180g): T1 Twin Prayer (220g, also heals a 2nd wounded ally for 40%); T2 Sanctuary Chorus (280g, also heals 2 extra wounded allies for 40% each and grants 15% damage reduction for 2s). Clerics heal other Clerics for 50% and cannot heal siege engines.
-  - Raider (240g): T1 Torch & Plunder (180g, +40% damage to castles, walls, and towers); T2 Pillager's Rush (280g, +25% attack speed and 20% lifesteal).
-  - Battle Mage (220g): T1 Arcane Blast (220g, 1.6-tile splash radius, 75% splash); T2 Frostfire Bolts (320g, hits slow 25% and add +15% spell and magic damage taken for 2s).
-  - Dwarven Sniper (280g): T1 High-Calibre Shot (240g, +0.6 range, +40% vs heroes); T2 Headhunter (300g, 25% 2x crit, +50% below 40% HP).
-  - Knight (340g): T1 Plate Barding (260g, +50% HP); T2 Heavy Lance (320g, +50% ATK, 35% melee cleave within 1.1 tiles).
-  - Battering Ram (380g): T1 Ironclad Roof (240g, -35% tower/ranged damage taken); T2 Siegebreaker Head (320g, +50% damage to castles and walls).
-  - Catapult (360g): T1 Flaming Boulders (240g, 50% splash to defenders within 1.5 tiles); T2 Counterweight Arm (300g, +0.6 range, 25% faster firing).
-  - Powder Cart (340g): T1 Reinforced Kegs (220g, +60% HP, +25% move speed); T2 Black Powder Payload (300g, +40% castle blast, no friendly fire). Blast radius is 1.5 tiles (covering the cart's tile and 1 tile around it).
-  - Dragon (1200g, 2 slots, flying): T1 Drake Scales (340g, +20% HP, +5% armour); T2 Elder Dragonfire (420g, +20% ATK, 55% splash in a 1.6-tile radius). Splash damage does not trigger lifesteal.
+  - Footman (90g): T1 Tower Shields (140g, -30% ranged damage taken); T2 Phalanx Pin (260g, +35% HP, 50% slow aura).
+  - Bowman (110g): T1 Bodkin Arrows (160g, ignores 50% armour); T2 Double Shot (250g, every 2nd attack fires a bonus arrow for 75% damage).
+  - Cleric (140g): T1 Twin Prayer (220g, also heals a 2nd wounded ally for 40%); T2 Sanctuary Chorus (280g, also heals 2 extra wounded allies for 40% each and grants 15% damage reduction for 2s). Clerics heal other Clerics for 50% and cannot heal siege engines.
+  - Raider (180g): T1 Torch & Plunder (180g, +40% damage to castles, walls, and towers); T2 Pillager's Rush (280g, +25% attack speed and 20% lifesteal).
+  - Battle Mage (160g): T1 Arcane Blast (220g, 1.6-tile splash radius, 75% splash); T2 Frostfire Bolts (320g, hits slow 25% and add +15% spell and magic damage taken for 2s).
+  - Dwarven Sniper (210g): T1 High-Calibre Shot (240g, +0.6 range, +40% vs heroes); T2 Headhunter (300g, 25% 2x crit, +50% below 40% HP).
+  - Knight (250g): T1 Plate Barding (260g, +50% HP); T2 Heavy Lance (320g, +50% ATK, 35% melee cleave within 1.1 tiles).
+  - Battering Ram (290g): T1 Ironclad Roof (240g, -35% tower/ranged damage taken); T2 Siegebreaker Head (320g, +50% damage to castles and walls).
+  - Catapult (270g): T1 Flaming Boulders (240g, 50% splash to defenders within 1.5 tiles); T2 Counterweight Arm (300g, +0.6 range, 25% faster firing).
+  - Powder Cart (250g): T1 Reinforced Kegs (220g, +60% HP, +25% move speed); T2 Black Powder Payload (300g, +40% castle blast, no friendly fire). Blast radius is 1.5 tiles (covering the cart's tile and 1 tile around it).
+  - Dragon (900g, 2 slots, flying): T1 Drake Scales (340g, +20% HP, +5% armour); T2 Elder Dragonfire (420g, +20% ATK, 55% splash in a 1.6-tile radius). Splash damage does not trigger lifesteal.
 - **Every soldier starts every battle at full health.** (Older text that says fallen soldiers come back at half health
   is out of date.)
 - In **Deploy**, open one wave at a time. Swipe to scroll, hold and drag, or select a soldier and then a destination
@@ -245,17 +245,17 @@ Menus, registration, planning and deployment checked against the code on 19 Dec 
 The simulator keeps fractional values throughout a hit (`deal` and `heal` in `js/sim/battle.js`, `basic` and `onDealt` in `js/sim/heroTrees.js`).
 
 1. **Calculate attack.** Use `base attack × (1 + 0.08 × (level − 1)) + flat item bonuses`. Whetstone adds 5,
-   Gauntlets of Power adds 9, and Daedalus adds 26 (after the 15% item scale). Round each scaled attack bonus to the nearest integer before adding it.
-   Each distinct item counts once, so all three add 40. Planning and replays show the combined item bonus in green
+   Gauntlets of Power adds 8, and Daedalus adds 24 (after the 15% item scale). Round each scaled attack bonus to the nearest integer before adding it.
+   Each distinct item counts once, so all three add 37. Planning and replays show the combined item bonus in green
    alongside the hero’s or Captain’s base attack.
    Skills that use attack include these bonuses at their own rate. For example, Shield Bash adds half the hero's attack
    and Ambush doubles the sum of its base damage and attack.
-2. **Calculate the hit.** Divine Rapier adds 100 to each weapon hit before crits and defences. It adds nothing to ability formulas,
-   damage over time or reflections. Crystalys gives basic attacks a 25% chance of a 1.72× critical hit. Daedalus replaces that
-   roll with a 25% chance of 2.08×. If the Ranger's Focused Aim scores a crit, its 1.75× takes priority over the item crit.
+2. **Calculate the hit.** Divine Rapier adds 90 to each weapon hit before crits and defences. It adds nothing to ability formulas,
+   damage over time or reflections. Crystalys gives basic attacks a 25% chance of a 1.65× critical hit. Daedalus replaces that
+   roll with a 25% chance of 2×. If the Ranger's Focused Aim scores a crit, its 1.75× takes priority over the item crit.
 3. **Multiply the applicable bonuses and reductions.** Combat uses three distinct damage channels:
    - **Auto-attacks (weapon hits)** use the attack-type vs armour-type chart (`typeMultiplier`), physical armour + soldier Armoury damage reduction (reduced by armour penetration, capped at 75%), physical damage reduction, dodge/blind, and flat block. Magic auto-attacks (Battle Mage, Dragon, Magic Tower, Spirit) use this lane and are not reduced by spell resistance or Anti-Magic Shell.
-   - **Spell damage** (hero abilities, ultimates, ability DoTs, and spell item procs) ignores physical armour and armour-type matchups, dealing 1:1 damage to all mobile units and **35%** (`SPELL_VS_FORT`) to Fortified structures (castles and towers). Spell resistance — from hero base resistance (25%), Cloak of Warding (19.8%), Pipe of Insight aura (27%), and hero skill auras (Arcane Mastery, Sanctuary Aura, War Drum Pulse) — stacks **multiplicatively** (diminishing returns: `1 − ∏(1 − rᵢ)`, capped at 75%). Siege Blessing boosts armies and siege engines only, not hero spells.
+   - **Spell damage** (hero abilities, ultimates, ability DoTs, and spell item procs) ignores physical armour and armour-type matchups, dealing 1:1 damage to all mobile units and **35%** (`SPELL_VS_FORT`) to Fortified structures (castles and towers). Spell resistance — from hero base resistance (25%), Spellward Hood (9%), Cloak of Warding (18%), Pipe of Insight aura (24%), and hero skill auras (Arcane Mastery, Sanctuary Aura, War Drum Pulse) — stacks **multiplicatively** (diminishing returns: `1 − ∏(1 − rᵢ)`, capped at 75%). Siege Blessing boosts armies and siege engines only, not hero spells.
    - **Pure damage** (traps, Poisoned Blades, Caltrop Bomb, Deadly Cloud, Spike Trap, Judgment from Above's hammer) deals 1:1 damage and bypasses physical armour, spell resistance, and Anti-Magic Shell.
    From 1:40, hits through `deal` gain another 25% damage (`SUDDEN`). Combined defensive reductions are capped at 75% (except Anti-Magic Shell immunity).
 4. **Subtract flat block** from normal hits. Only the strongest block applies. Hits that land have a minimum of 1 damage before any
@@ -269,7 +269,7 @@ and 85% to Hero or fortified armour (including castles and walls). Hero armour t
 80% from siege and 100% from pure damage. Soldiers and summons deal a further 10% less to heroes (`HERO_GUARD`).
 Magic deals 60% damage against fortified armour.
 
-**Vampiric Fang** gives 12.4% lifesteal on health lost by each target. Basic attacks, abilities, splash, damage over time and reflected damage can all trigger it. Castles count.
+**Vampiric Fang** gives 11% lifesteal on health lost by each target. Basic attacks, abilities, splash, damage over time and reflected damage can all trigger it. Castles count.
 Walls use a separate calculation (`hitWall`) and give no lifesteal.
 
 **Runed Blade** gives soldiers 10% lifesteal. Raiders with Pillager's Rush get another 20%, for 30% total.
@@ -278,30 +278,30 @@ The Shaman's **Spirit Leech** heals alongside Fang for 5%, 8.75%, 12.5% or 16.25
 Last Stand Offering multiplies only the Spirit Leech portion of the heal. Spirit Wolves and Blood Pact also use actual health lost.
 
 For example, a hero with Fang lands a hit worth 100 damage after defences. Against a target with 100 or more health,
-the hero can recover 12.4 health. Against a target with only 20 health left, the same hit can restore just 2.48.
+the hero can recover 11 health. Against a target with only 20 health left, the same hit can restore just 2.2.
 
 ### Other item effects
 
-- **Block** values after the 15% item bonus are 4.6 for Iron Buckler, 6.9 for Ring of Protection, 8.7 for Vanguard,
-  10.4 for Mirror Shield, and 12.4 for Shiva's Guard (ranged heroes receive 70% of flat damage block). These apply to weapon hits only. Monkey King Bar (`mkb`) grants flat attack and **True Strike** (normal attacks cannot be dodged or missed). **Sparkstone** (`sparkstone`) gives every 3rd basic attack **True Strike** and zaps the target for 35 bonus spell damage. Combined item + skill dodge is capped at 40% (excluding Blade Fury) and combined damage reduction is capped at 75% (excluding Anti-Magic Shell immunity).
+- **Block** values after the 15% item bonus are 4.0 for Iron Buckler, 6.0 for Ring of Protection, 7.8 for Vanguard,
+  9.2 for Mirror Shield, and 11.0 for Shiva's Guard (ranged heroes receive 70% of flat damage block). These apply to weapon hits only. Monkey King Bar (`mkb`) grants flat attack and **True Strike** (normal attacks cannot be dodged or missed). **Sparkstone** (`sparkstone`) gives every 3rd basic attack **True Strike** and zaps the target for 30 bonus spell damage. Combined item + skill dodge is capped at 40% (excluding Blade Fury) and combined damage reduction is capped at 75% (excluding Anti-Magic Shell immunity).
 - **Orbs** work together when a hit leaves the target alive. Further hits refresh Orb of Poison's 3-second duration.
-  Its base rate of 7.2 damage per second gives 0.72 per tick (at least 1 damage every 0.1s before shields) and it also cuts target healing by **36%** for 3s.
-  **Necrotic Blade** (Tier 4, 1295g, `+9` attack and `+13.5%` passive attack speed) cuts target healing by **72%** for 3s on hit. Healing reductions do not stack (highest applies).
-  Orb of Corruption makes the target take 18% more damage for 3s starting after the triggering hit.
-  On a normal hit, Orb of Fire starts each splash at 45% of the main hit's damage. Foes within 1.5 tiles
+  Its base rate of 6.5 damage per second gives 0.65 per tick (at least 1 damage every 0.1s before shields) and it also cuts target healing by **32%** for 3s.
+  **Necrotic Blade** (Tier 4, 1170g, `+8` attack and `+12%` passive attack speed) cuts target healing by **65%** for 3s on hit. Healing reductions do not stack (highest applies).
+  Orb of Corruption makes the target take 16% more damage for 3s starting after the triggering hit.
+  On a normal hit, Orb of Fire starts each splash at 40% of the main hit's damage. Foes within 1.5 tiles
   each take a separate hit with its own multipliers and defences. Every item description states whether its effects are stackable or non-stackable with similar items.
 - **Aura items** affect the holder, their troops and nearby allies, excluding castles. Within 3 tiles, Banner of Might adds
-  18% damage, Iron Standard cuts incoming damage by 16.2%, Aegis Cuirass adds 13.5% attack speed, and Mender's Charm restores 8.1 health per second. Pipe of Insight
-  grants 27% spell resistance within 4 tiles (stacking multiplicatively with other spell resistance sources). Different auras combine. Copies of an aura never stack (`auraV2`).
-- **Healing Salve** restores 220 health below half health. Mending Herbs restore 3 per second. Ring of Health adds 109
-  maximum health and restores 4.5 per second. Boots of Speed add 0.48 tiles per second.
-- **Anti-Magic Shell** activates on engagement with an enemy hero when ready. For 5.85s it sets the damage multiplier
+  16% damage, Iron Standard cuts incoming damage by 15%, Aegis Cuirass adds 12% attack speed, and Mender's Charm restores 7.5 health per second. Pipe of Insight
+  grants 24% spell resistance within 4 tiles (stacking multiplicatively with other spell resistance sources). Different auras combine. Copies of an aura never stack (`auraV2`).
+- **Healing Salve** restores 200 health below half health. Mending Herbs restore 2.5 per second. Ring of Health adds 100
+  maximum health and restores 4 per second. Boots of Speed add 0.44 tiles per second.
+- **Anti-Magic Shell** activates on engagement with an enemy hero when ready. For 5.2s it sets the damage multiplier
   for Spell damage (hero abilities, ultimates, and spell procs) to zero, while leaving Pure damage and basic attacks (including Magic auto-attacks) intact. The 1 damage minimum still applies before shields.
-  **Spellward Hood** (Tier 1, 300g) grants +10% passive spell resistance, and **Cloak of Warding** (Tier 3, 880g) grants +124 health and +19.8% spell resistance (stacking multiplicatively up to the 75% defence cap).
-  Talisman of Will shortens stuns, roots, slows and silences by 36%.
+  **Spellward Hood** (Tier 1, 270g) grants +9% passive spell resistance, and **Cloak of Warding** (Tier 3, 790g) grants +110 health and +18% spell resistance (stacking multiplicatively up to the 75% defence cap).
+  Talisman of Will shortens stuns, roots, slows and silences by 32%.
 - **Rune of Homecoming** can trigger more than 4 tiles from home when the castle comes under attack or the hero drops below
-  30% health. After a 1s channel the hero and nearby allies within 3.6 tiles return to their own castles. Cooldown is 33s.
-- Shop item tiers sit in four price brackets (`js/config/items.js`): Tier 1 (120–380g), Tier 2 (450–675g), Tier 3 (765–1150g), and Tier 4 (1260–1540g, plus Divine Rapier at 2600g).
+  30% health. After a 1s channel the hero and nearby allies within 3.5 tiles return to their own castles. Cooldown is 36s.
+- Shop item tiers sit in four price brackets (`js/config/items.js`): Tier 1 (110–340g), Tier 2 (400–610g), Tier 3 (690–1040g), and Tier 4 (1130–1390g, plus Divine Rapier at 2350g).
 
 ## Defences
 
@@ -333,8 +333,8 @@ the hero can recover 12.4 health. Against a target with only 20 health left, the
   Defences can fire inside their own base and onto open ground within range. They cannot shoot into another
   lord’s deployment tiles or castle tile. Both rules apply to each shot and each unit caught in Bomb Tower splash.
   Soldiers, heroes and siege engines can still attack into bases.
-- **Towers**, up to 2 (Tower I and Tower II slots): Archer Tower Lv1 (160 gold, 540 HP, 30 ATK, 3.5 range) → Archer Tower Lv2 (100 gold, Fortress, 690 HP, 50 ATK, 3.5 range) →
-  one Lv3 tower (140 gold, Citadel): Archer Tower Lv3 (960 HP, 76 ATK, 3.5 range), Fire (840 HP, 56 ATK, 3.5 range), Bomb (840 HP, 76 ATK, 3.3 range), Magic (780 HP, 84 ATK, 3.5 range) or Sniper (740 HP, 162 ATK, 4.5 range). Each slot shows the tower's stats beside
+- **Towers**, up to 2 (Tower I and Tower II slots): Archer Tower Lv1 (120 gold, 540 HP, 30 ATK, 3.5 range) → Archer Tower Lv2 (80 gold, Fortress, 690 HP, 50 ATK, 3.5 range) →
+  one Lv3 tower (100 gold, Citadel): Archer Tower Lv3 (960 HP, 76 ATK, 3.5 range), Fire (840 HP, 56 ATK, 3.5 range), Bomb (840 HP, 76 ATK, 3.3 range), Magic (780 HP, 84 ATK, 3.5 range) or Sniper (740 HP, 162 ATK, 4.5 range). Each slot shows the tower's stats beside
   the picked upgrade's. Upgrading a tower keeps it on its original tile. Placeable towers automatically prioritize their intended counter targets in range (Fire targets siege engines, Bomb targets the tightest clump, Magic/Sniper/Archer target the highest damage-type multiplier, with Sniper favouring heroes).
 - The top of the Defences tab counts what you own against each limit: traps out of 4, towers out of 2, walls out of 5.
 - From 19 Nov **walls block everyone**, including their owner's and allies' soldiers, who route round through the gaps.

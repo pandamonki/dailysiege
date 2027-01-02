@@ -790,8 +790,8 @@ test("balance pass: damage block reduced 30% & non-stacking, Healing Wave 12s, T
   })()`));
   assert.equal(r.healWaveCd, 12, "Shaman Healing Wave cooldown should be 12s");
   assert.equal(r.teleportCd, 12, "Mage Teleport cooldown should be 12s");
-  assert.equal(r.whetCost, 140, "Whetstone uses direct shop price 140g");
-  assert.equal(r.rapierCost, 2600, "Rapier uses direct shop price 2600g");
+  assert.equal(r.whetCost, 130, "Whetstone uses direct shop price 130g");
+  assert.equal(r.rapierCost, 2350, "Rapier uses direct shop price 2350g");
   // With non-stacking block, adding ringprot + buckler on top of vanguard gives no extra flat block (shiva only adds active blast, so test buckler + ringprot vs ringprot alone)
   const r2 = JSON.parse(sim.run(`(() => {
     const L = seatLayout(8), m = Math.floor(L.N / 2), F = { skV2: true, balV5: true, lvlV2: true, tuneV1: true, itemV5: true, itemV6: true };
@@ -1509,9 +1509,9 @@ test("Spell abilities ignore physical armour, use diminishing Spell Resistance, 
   assert.ok(r.vsCloak < r.vsWarrior, "Cloak of Warding reduces spell damage");
   assert.ok(r.vsCloakPipe < r.vsCloak, "Pipe of Insight stacks multiplicatively with Cloak of Warding");
   assert.equal(r.vsShell, 1, "Anti-Magic Shell reduces spell damage to 1");
-  // Diminishing returns check: Cloak reduces remaining damage by ~19.8%, Pipe reduces that by ~27%
-  const expectedCloak = Math.round(r.vsWarrior * (1 - 0.198));
-  const expectedBoth = Math.round(r.vsWarrior * (1 - 0.198) * (1 - 0.27));
+  // Diminishing returns check: Cloak reduces remaining damage by ~18%, Pipe reduces that by ~24%
+  const expectedCloak = Math.round(r.vsWarrior * (1 - 0.18));
+  const expectedBoth = Math.round(r.vsWarrior * (1 - 0.18) * (1 - 0.24));
   assert.ok(Math.abs(r.vsCloak - expectedCloak) <= 2, `Cloak expected ~${expectedCloak}, got ${r.vsCloak}`);
   assert.ok(Math.abs(r.vsCloakPipe - expectedBoth) <= 2, `Cloak+Pipe expected ~${expectedBoth}, got ${r.vsCloakPipe}`);
   assert.ok(r.castleBase && r.castleBase.after > 0, "Tier 2 Fortress survives Meteor Strike easily");
@@ -1701,10 +1701,10 @@ test("attack items add whole bonuses once per distinct item in both battle modes
       const base = hero([]), equipped = hero(["whetstone", "gauntlets", "daedalus", "daedalus"]);
       return [equipped.atk0 - base.atk0, equipped.fatk];
     });`);
-  assert.deepEqual(result, [[40, 40], [40, 40]]);
+  assert.deepEqual(result, [[37, 37], [37, 37]]);
 });
 
-test("the Divine Rapier adds 100 to weapon hits before armour and leaves Chain Lightning unchanged", () => {
+test("the Divine Rapier adds 90 to weapon hits before armour and leaves Chain Lightning unchanged", () => {
   const r = combatFixture(`
     a.pieces = [champ(8, 7)]; a.cls = "shaman"; a.level = 5; a.tree.b1 = [4, 1];
     b.pieces = [champ(8, 9)]; b.cls = "mage";
@@ -1718,7 +1718,7 @@ test("the Divine Rapier adds 100 to weapon hits before armour and leaves Chain L
     });`);
   // Hero weapon damage against Hero armour is 85% (Mage has 0% armour).
   // Chain Lightning is Spell damage (1:1 reduced by 25% base hero spell resistance -> 70), unchanged by Rapier.
-  assert.deepEqual(r, [[38, 70], [123, 70]]);
+  assert.deepEqual(r, [[38, 70], [115, 70]]);
 });
 
 test("rehearsals give a bot its published inventory after a Rapier loss and Santa reward", () => {
@@ -2044,7 +2044,7 @@ test("Bot budgets reserve three paid slots and place all purchased defences in e
       }
     }
     return [early.wavesOpen, early.waveUnits.length, fullWave, count];`);
-  assert.deepEqual(r, [2, 1, true, 77]);
+  assert.deepEqual(r, [2, 2, true, 77]);
 });
 
 test("a private ally can stay with a single betrayer without attacking or receiving credit", () => {

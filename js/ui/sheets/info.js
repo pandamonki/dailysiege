@@ -678,8 +678,9 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
-  { v: "v2.0.2 · Spell Damage & Castle Resistance", date: "2027-01-02", size: "small",
+  { v: "v2.0.2 · Economy, Spell Damage & Castle Resistance", date: "2027-01-02", size: "small",
     items: [
+      "Economy pass: lowered soldier, siege engine, and tower costs by ~25% (Footman 90g, Bowman 110g, Knight 250g, Ram 290g, Archer Tower 120g/200g/300g, Dragon 900g), and trimmed hero item costs and effects by ~10% with cleaner rounded stats across all four tiers.",
       "Separated combat into Auto-Attacks (using armour types and physical armour), Spell Damage (hero abilities, ultimates, ability DoTs and spell item procs — 1:1 to units, ignoring physical armour), and Pure Damage (traps, Poisoned Blades, Deadly Cloud and Judgment from Above's hammer).",
       "Every hero now starts with 25% base spell resistance, stacking multiplicatively (diminishing returns) with Spellward Hood, Cloak of Warding, Pipe of Insight and spell-resist auras up to 75%. Anti-Magic Shell now blocks Spell damage only, leaving Magic basic attacks and Pure damage intact.",
       "Fortified castles and towers now take 35% damage from spells (65% building spell resistance) and Siege Blessing applies only to armies and siege engines, preventing ultimates like Meteor Strike and Chrono-Storm from one-shotting keeps.",
@@ -690,7 +691,7 @@ const PATCHES = [
       "The Golden Hill twist now boosts all Hill gold and XP bonuses by 2.5×, and every Hill bonus ends immediately once the Hill is captured at 30 seconds so armies move cleanly to their next target.",
       "Heroes and units now always prioritize enemies actively attacking their own castle first.",
       "When your castle position or map size changes, walls, towers, and traps now move to reserve so you can redeploy them freely in optimal spots.",
-      "Replaced Zeal Bracers in Tier 1 with Spellward Hood (300g, +10% magic resist) to remove the overlap with Quicksilver Gloves and add an early magic-resistance starter; also fixed a bug where item magic resistance was cleared during hero setup.",
+      "Replaced Zeal Bracers in Tier 1 with Spellward Hood (270g, +9% spell resistance) to remove the overlap with Quicksilver Gloves and add an early spell-resistance starter; also fixed a bug where item magic resistance was cleared during hero setup.",
     ] },
   { v: "v2.0 · Major Balance & War Rework", date: "2027-01-01", size: "large",
     sections: [["Scoring Overhaul", [

@@ -22,16 +22,16 @@ test("flat items: Gauntlets and Ring of Health add scaled flat bonuses, whatever
   assert.ok(Math.abs(g.atk - wantAtk) < 1e-6, `gauntlets +${g.atk}`);
   assert.ok(Math.abs(h.hp - wantHp) < 1e-6, `ring +${h.hp}`);
 });
-test("the Iron Standard aura gives 16.2% with flat items", () => {
-  assert.equal(sim.get("STANDARD_V5"), .162);
+test("the Iron Standard aura gives 15% with flat items", () => {
+  assert.equal(sim.get("STANDARD_V5"), .15);
 });
 
 test("the shop and replay explain crit priority, lifesteal and duplicate auras", () => {
   const desc = sim.get("itemDesc");
   for (const day of [undefined, "2026-12-19"]) {
-    assert.match(desc("crystalys", day), /25%.*1\.72×.*Daedalus overrides Crystalys/i);
-    assert.match(desc("daedalus", day), /\+26 attack.*25%.*2\.08×.*overrides Crystalys/i);
-    assert.match(desc("fang", day), /12\.4%.*health.*spells and poison/i);
+    assert.match(desc("crystalys", day), /25%.*1\.65×.*Daedalus overrides Crystalys/i);
+    assert.match(desc("daedalus", day), /\+24 attack.*25%.*2×.*overrides Crystalys/i);
+    assert.match(desc("fang", day), /11\.0%.*health.*spells and poison/i);
     assert.doesNotMatch(desc("fang", day), /overkill|Rogue|Spirit Leech/i);
     for (const aura of ["banner", "standard", "pipe", "mender"]) assert.match(desc(aura, day), /do not stack/);
   }
@@ -51,8 +51,8 @@ test("the shop, planning and battle use the same whole attack bonuses", () => {
   const attack = items => itemDuel(items).meta.find(m => m.kind === "champ");
   const base = attack([]).atk0;
   for (const [items, bonus] of [
-    [["whetstone"], 5], [["gauntlets"], 9], [["daedalus"], 26],
-    [["whetstone", "gauntlets", "daedalus"], 40],
+    [["whetstone"], 5], [["gauntlets"], 8], [["daedalus"], 24],
+    [["whetstone", "gauntlets", "daedalus"], 37],
   ]) {
     const hero = attack(items);
     if (items.length === 1) assert.ok(sim.get("itemDesc")(items[0]).startsWith(`+${bonus} attack`), items[0]);
@@ -118,7 +118,7 @@ test("auraV2: the Banner, Iron Standard and Pipe are Tier 3 late-game items", ()
 test("auraV2: no aura item is stronger than 30%", () => {
   const cap = sim.get("AURA_V2").cap; assert.equal(cap, .3);
   assert.ok(sim.get("STANDARD_V5") <= cap, "Iron Standard"); assert.ok(sim.get("ITEM_FX").banner <= cap, "Banner of Might");
-  assert.match(sim.run(`itemDesc("pipe")`), /27% less damage/);
+  assert.match(sim.run(`itemDesc("pipe")`), /24% less damage/);
   assert.match(sim.run(`itemDesc("mender")`), /do not stack/);
 });
 test("auraV2: a battle where every hero carries all four aura items still runs", () => {
@@ -138,11 +138,11 @@ test("itemHp/itemAtk/itemSpd and itemDesc reflect ITEM_X (tuneV1) and meta recor
     const m = res.meta.find(x => x.pid === pl[0].pid && x.kind === "champ");
     return { hp, atk, spd, desc, maxhp0: m.maxhp0, fhp: m.fhp, atk0: m.atk0, maxhpEnd: m.maxhp };
   })()`);
-  assert.ok(Math.abs(r.hp - 186.3) < 1e-6, `vanguard hp ${r.hp}`);
-  assert.equal(r.atk, 9, `gauntlets atk ${r.atk}`);
-  assert.ok(Math.abs(r.spd - 0.483) < 1e-6, `boots spd ${r.spd}`);
-  assert.match(r.desc, /\+186 health/);
-  assert.ok(Math.abs(r.maxhp0 - 786.3) < 1e-6, `starting shaman+vanguard maxhp0 ${r.maxhp0}`);
-  assert.ok(Math.abs(r.fhp - 186.3) < 1e-6, `fhp ${r.fhp}`);
+  assert.ok(Math.abs(r.hp - 170.2) < 1e-6, `vanguard hp ${r.hp}`);
+  assert.equal(r.atk, 8, `gauntlets atk ${r.atk}`);
+  assert.ok(Math.abs(r.spd - 0.437) < 1e-6, `boots spd ${r.spd}`);
+  assert.match(r.desc, /\+170 health/);
+  assert.ok(Math.abs(r.maxhp0 - 770.2) < 1e-6, `starting shaman+vanguard maxhp0 ${r.maxhp0}`);
+  assert.ok(Math.abs(r.fhp - 170.2) < 1e-6, `fhp ${r.fhp}`);
   assert.ok(Math.abs(r.atk0 - 28) < 1e-6, `atk0 ${r.atk0}`);
 });
