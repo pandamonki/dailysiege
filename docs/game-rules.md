@@ -54,7 +54,7 @@ Menus, registration, planning and deployment checked against the code on 19 Dec 
 - Practice is a private sandbox against bots, with skill-tree heroes by default. Standings start at zero. Completed days set the next
   battle's ranks, targets, bounties and odds. Watch and Highlights use the original battle inputs, including after a reload.
   Fighting the same practice day again replaces that day's score. Only advancing to the next day pays the results.
-- When the host expands the map, each piece takes a nearby legal tile in the same job (Front or Guard) where possible.
+- When the host expands the map, each piece takes a nearby legal tile in the same job (Attack or Defend) where possible.
   Replays use the size and castle positions of the original battle. Closing a replay restores the current planning map.
 
 ### Joining and registration
@@ -162,7 +162,7 @@ Menus, registration, planning and deployment checked against the code on 19 Dec 
 - **Captain slot:** In **Deploy**, you can promote one non-engine, non-Dragon field soldier to **Captain**. The Captain receives
   **+30% max health and +30% attack damage** (`CAPTAIN_HP_MUL`, `CAPTAIN_ATK_MUL` in `js/config/balance.js`) and has
   **one item slot** that can hold any shop item except Divine Rapier (including aura items and Rune of Homecoming). All item stats, procs, actives, regen, buffs, auras, and teleport radius apply at **50% strength** on a Captain (and a weaker Captain aura never overwrites a full-strength hero aura); same-day purchases refund in full; older items
-  sell for 50%. Guard tiles still defend automatically, and **Move to Front** previews a free Front tile. Sealed
+  sell for 50%. Defend tiles still defend automatically, and **Move to Attack** previews a free Attack tile. Sealed
   deployments are read-only until you choose **Draft new orders**.
 - A Cleric has no attack: its stat shows how much it heals each pulse. Types: Footman, Bowman, Cleric, Raider, Knight, Battle Mage, Dwarven Sniper, and the siege engines Battering Ram,
   Powder Cart and Catapult (`js/config/units.js`). Mercenary groups can be hired via ascending proxy auctions from day 4 (rebalanced merc HP, min prices reduced to 25%).
@@ -361,9 +361,9 @@ the hero can recover 12.4 health. Against a target with only 20 health left, the
   Soldiers never retreat on their own. Mage and Archer heroes take a short step back when a melee fighter hits them.
 - **Combat groups:** what the hero, melee, ranged and healers go for first within their reach (Hero, Melee, and Ranged can also prioritise **Enemy castle**, locking onto the target castle within 5 tiles or weapon range + 1.5).
 - **Reach and order commitment:** melee fighters, heroes included, stop for an enemy within 2 tiles, ranged fighters within 3 (`ENGAGE_MELEE`, `ENGAGE_RANGED` in `js/sim/battle.js`). Anyone who is struck answers the attacker (up to 4 tiles) unless already swinging at an enemy in range (or swinging at a castle under a Siege plan or 1st-priority Enemy castle). Once a fighter is fighting its target army, it may pick any fighter of that army within 5 tiles (`ENGAGED_R`) by its combat group's priorities. Siege and Hero Hunt against soldiers only stop within 1.2 tiles (`SIEGE_REACH`).
-- **Passing armies.** While the Front has orders left, it can start a fight on the road if either side currently targets the other.
+- **Passing armies.** While the Attack force has orders left, it can start a fight on the road if either side currently targets the other.
   A later pick only counts once it becomes active. Role picks use the lord they resolve to now. After the list runs out, the
-  Front can fight anyone it meets while marching on its fallback target.
+  Attack force can fight anyone it meets while marching on its fallback target.
   - This applies to weapons and aimed hero skills. Splash damage can still hit bystanders and provoke a response.
   - Marching Fronts steer to the right around visible enemy fighters within 2.6 tiles when they would otherwise pass.
   - A hit between opposing heroes, soldiers or summons lets both armies fight each other at normal reach for 8 seconds.
@@ -377,7 +377,7 @@ the hero can recover 12.4 health. Against a target with only 20 health left, the
 - **Weekly rituals** (once per war week, lasting one battle; `BLESSINGS` in `js/config/orders.js`):
   - **Siegebreaker:** +50% damage to castles, walls and towers, and 20% less damage taken from castles and towers.
   - **Warhorn of Fury:** +15% movement speed and +10% attack speed for the whole army.
-  - **Bastion's Oath:** +35% castle max health, and +25% damage for towers and Guard.
+  - **Bastion's Oath:** +35% castle max health, and +25% damage for towers and Defend units.
   - **Arcane Surge:** +15% hero max health and 20% faster hero ability recharges (total hero cooldown reduction across Charm, Chrono Relic, and Arcane Surge is capped at 45%, `CD_MUL_MIN = 0.55`).
   - **Undying Resolve:** While below half health, the whole army deals +30% damage and takes 20% less damage.
 
@@ -385,37 +385,37 @@ the hero can recover 12.4 health. Against a target with only 20 health left, the
 
 Deployment tiles split into two zones (`zoneOfTile` in `js/config/orders.js`).
 
-- **Placement sets the job.** The deploy field splits into two zones (`zoneOfTile`): the **Guard** (tiles within 1.5 of the
-  castle) stays home and defends; the **Front** (the rest of the field) marches on the #1 target. There are no flanks, so every
-  lord's Front has the same size and shape. The hero takes the job of the zone it stands in. The map tints Guard blue and Front red, labels
-  each zone, and the Strategy tab counts what each zone holds and warns about an empty Front.
-- **Up to three targets, in order.** The Front advances when a target’s castle falls. Hero Hunt can advance earlier when
+- **Placement sets the job.** The deploy field splits into two zones (`zoneOfTile`): **Defend** (internal key `guard`, tiles within 1.5 of the
+  castle) stays home and defends; **Attack** (internal key `front`, the rest of the field) marches on the #1 target. There are no flanks, so every
+  lord's Attack zone has the same size and shape. The hero takes the job of the zone it stands in. The map tints Defend blue and Attack red, labels
+  each zone, and the Strategy tab counts what each zone holds and warns about an empty Attack zone.
+- **Up to three targets, in order.** Your Attack force advances when a target’s castle falls. Hero Hunt can advance earlier when
   the hero falls. After the list, the usual fallback is the lord just above you on the board. The targets carry over to the next day (`pickReset` keeps them), but each day they
   must be confirmed before sealing: the Strategy tab says they were kept from yesterday with a Keep these targets button, and any
   change to them counts as confirming. The map draws the route to the first target, then fainter lines on to the second and third.
   Each rival on the target list (and rival castle sheet) shows compact scouting hints from yesterday's public battle and map position (e.g., **Razed you** / **Hit you**, yesterday's build such as **Siege**, **Fortress**, **Hero carry**, **Swarm**, or **Hill**, and **Neighbour** for direct flank neighbours).
-- **The Front’s plan** sets where fighters march between engagements. Combat priorities still apply within reach.
+- **The Attack plan** sets where fighters march between engagements. Combat priorities still apply within reach.
   - **Assault** sends each fighter toward the current lord’s closest visible unit, hero or castle, measured in a straight
     line. To avoid turning back and forth, the fighter keeps a valid march destination until another is more than half a
     tile closer. Nearby combat and defence can still interrupt the march.
-  - **Hero Hunt** works through the list in order. Once a hero is dead or missing when their turn comes, the Front and later
+  - **Hero Hunt** works through the list in order. Once a hero is dead or missing when their turn comes, the Attack force and later
     waves move on, whoever got the kill. A respawn does not interrupt the next hunt. Stealth alone never completes a pick.
     Once the list runs out, hunters prefer the fallback lord’s visible hero, then the nearest visible enemy hero.
     Raiders and siege engines keep following the castle list. Forced betrayal targets still take precedence.
   - **Siege** heads straight for the target castle, slipping past armies.
-  - **The Hill (`@hill`)** is a selectable target in your Target List (slot 1, 2, or 3). While targeting The Hill, your Front fights with Assault behaviour and engages all hostile armies on or approaching the hill (pure siege engines skip `@hill` and march straight for the first enemy castle on your list, while Raiders stay and fight). The instant any lord claims the hill (or Sudden Death starts), `@hill` completes and your army advances to its next target.
+  - **The Hill (`@hill`)** is a selectable target in your Target List (slot 1, 2, or 3). While targeting The Hill, your Attack force fights with Assault behaviour and engages all hostile armies on or approaching the hill (pure siege engines skip `@hill` and march straight for the first enemy castle on your list, while Raiders stay and fight). The instant any lord claims the hill (or Sudden Death starts), `@hill` completes and your army advances to its next target.
   These plans grant no damage bonus against other plans.
 - **Surround slow (pinning):** when 2 hostile melee fighters engage the same target in melee range, the target is slowed by 30%; when 3 or more engage it, the slow increases to 50% (shown as a dashed orange ring and "Pinned!" callout; it never roots or stuns).
 - **Army temper** (whole army, hero included — pure strategy, no damage % modifiers): Reckless (all-out push, neither the army nor the hero retreats),
   Steady (falls back when 3 enemies reach the castle) or Wary (cautious engagement, falls back when 2 enemies reach the
   castle, cautious hero).
-- **Waves have no zone choice:** every wave joins the Front and follows the army's targets, Front plan and combat priorities once it
+- **Waves have no zone choice:** every wave joins the Attack force and follows the army's targets, Attack plan and combat priorities once it
   has cleared the castle area.
-- **On the march** ranged soldiers stay behind their zone's melee line until they are near the fight. Only the Front marches in formation.
-- **Clerics** follow the nearest available hero or non-Cleric soldier in their own Front or Guard. They can move up to help a wounded
+- **On the march** ranged soldiers stay behind their zone's melee line until they are near the fight. Only the Attack force marches in formation.
+- **Clerics** follow the nearest available hero or non-Cleric soldier in their own Attack or Defend group. They can move up to help a wounded
   member of that group within 5 tiles. They can heal other allies already in range without chasing them to another base.
 - **Routes follow the target:** a lord beside you (the nearest castle on your left or on your right, looking at the hill;
-  `sideNeighbours`) is attacked straight along the flank, castle to castle. Any other lord is attacked through the Front: out along
+  `sideNeighbours`) is attacked straight along the flank, castle to castle. Any other lord is attacked through the centre: out along
   your own road to your gate (where the road leaves your base, just inside the small tree clumps between bases), on to the target
   castle's gate, then in along that castle's road (cutting straight across from gate to castle ran into the tree clumps)
   (`gateRoute`; `GATE_*`, `RING_GAP` in `js/config/orders.js`). The same goes for any fighter the army is walking to: one from a lord
@@ -427,20 +427,20 @@ Deployment tiles split into two zones (`zoneOfTile` in `js/config/orders.js`).
   roadside banner per castle. Roofs, personal shields and army colours stay individual. Solo lords use their own
   flags. In battle the markings follow the starting alliances and disappear from a castle when it falls or its lord
   loses the last pact. Rewinding to before the split restores the markings.
-- **Route lines:** while planning orders the map draws the Front's projected attack route in red (matching the Front zone) to the #1 target: straight along the flank to a lord beside
-  you, otherwise through the gates (or to the hill when holding it, ending in a ring). Later targets are drawn the same way, fainter. An empty Front (no soldiers, hero or waves) draws nothing; the Guard never does.
+- **Route lines:** while planning orders the map draws the Attack force's projected attack route in red (matching the Attack zone) to the #1 target: straight along the flank to a lord beside
+  you, otherwise through the gates (or to the hill when holding it, ending in a ring). Later targets are drawn the same way, fainter. An empty Attack zone (no soldiers, hero or waves) draws nothing; the Defend zone never does.
 - **Getting unstuck:** a soldier that has tried to walk for 2 seconds without getting anywhere takes a step to one side (the other side
   the next time) and, next to one of its own side's walls, may step through its own side's walls for a moment.
-- **Default placement:** a new player's soldiers all start in the Front with the hero (`zoneSpots`); newly bought soldiers join it too.
+- **Default placement:** a new player's soldiers all start in the Attack zone with the hero (`zoneSpots`); newly bought soldiers join it too.
   Each player shapes their own army from there.
-- **Bot shapes:** each bot keeps one shape for the war, picked by its seed (`BOT_SHAPES` in `js/sim/bots.js`): spearhead (all Front),
-  anchored (one soldier in the Guard) or turtle (two soldiers in the Guard). The shape sets where its
-  soldiers stand; its build still sets the Front's plan. Bot heroes always lead the Front. Practice rivals stand
+- **Bot shapes:** each bot keeps one shape for the war, picked by its seed (`BOT_SHAPES` in `js/sim/bots.js`): spearhead (all Attack),
+  anchored (one soldier in Defend) or turtle (two soldiers in Defend). The shape sets where its
+  soldiers stand; its build still sets the Attack plan. Bot heroes always lead the Attack. Practice rivals stand
   their two soldiers by the same shapes.
-- **Hill capture:** Each lord builds cumulative uncontested capture progress on the central hill (pausing when enemies contest it, resuming when reclaimed; orphaned armies whose castles fell can still capture before Sudden Death). Allies never interrupt each other: whoever from the alliance is actively capturing keeps going when allies arrive, and if they leave or die control passes to the strongest remaining ally on the hill. The first lord to reach **30 seconds** of uncontested hold claims the Hill immediately for **+3 points** (**+5** on Day 7) and locks it for the battle; if nobody reaches 30 seconds before Sudden Death or battle end, the lord with the highest progress (**at least 10 seconds**) claims it.
+- **Hill capture & bonuses:** Each lord builds cumulative uncontested capture progress on the central hill (pausing when enemies contest it, resuming when reclaimed; orphaned armies whose castles fell can still capture before Sudden Death). Allies never interrupt each other: whoever from the alliance is actively capturing keeps going when allies arrive, and if they leave or die control passes to the strongest remaining ally on the hill. Until the hill is captured, all heroes battling on the hill earn passive per-second XP (even while contested), kills inside the hill radius pay **+50% XP** and **+25% gold** (`CTR_BONUS`, restricted to kills inside the hill radius), and uncontested holders earn **+1 gold/sec** (the **Golden Hill** twist multiplies all of these hill gold and XP bonuses by **2.5×**). The first lord to reach **30 seconds** of uncontested hold claims the Hill immediately for **+3 points** (**+5** on Day 7), locking it, ending all Hill gold and XP bonuses immediately, and completing The Hill target so armies advance to their next target; if nobody reaches 30 seconds before Sudden Death or battle end, the lord with the highest progress (**at least 10 seconds**) claims it.
 - **Sudden death time-out:** the winner is the side with the best health left plus damage dealt all battle (each as a share of
   the sides still standing), not health alone.
-- Bots: each build has a Front plan (the shape, above, sets where soldiers stand); their temper follows their old stance.
+- Bots: each build has an Attack plan (the shape, above, sets where soldiers stand); their temper follows their old stance.
 
 ## Hero and item tuning
 
@@ -463,8 +463,7 @@ Deployment tiles split into two zones (`zoneOfTile` in `js/config/orders.js`).
   cooldown (the ultimate 10 to 18). These are spread by each fighter's place in its own lord's line-up (`fixedFrac` of its slot),
   so the same orders against the same rivals give nearly the same battle, and no seat gets better timing than another.
   Real percentage chances (dodges, crits, misses, skill procs) stay random.
-- Castles ring the map. The centre hill grants gold and hero experience. The longest hold of at least 10 seconds
-  also earns 1 point before the day's weighting. Trees and walls block movement.
+- Castles ring the map. While unclaimed, the centre hill grants passive XP to all heroes battling on it, bonus kill gold (+25%) and XP (+50%) for kills inside the hill radius, and passive hold gold (+1/sec) to uncontested holders. All hill bonuses end the moment the hill is captured. Trees and walls block movement.
 - Open a wave under **Army → Deploy** and use **Send when** to choose an event, an earlier timer or **Fallback only**.
   Closing the picker without choosing keeps the current setting. **Reset timing** restores that wave's default without
   changing Rush. Wave 1 defaults to enemies reaching the castle or 1:30, wave 2 to your hero dying or 3:00 and
@@ -475,7 +474,7 @@ Deployment tiles split into two zones (`zoneOfTile` in `js/config/orders.js`).
 - **Rush** starts on for each unlocked wave. Below 75%, 50% and 25% castle health, the castle can rush the earliest
   eligible wave to bring departures to one, two or three respectively. Every earlier departure counts, whatever
   triggered it. Turning Rush off leaves normal timing in place. Waves defend within 8 tiles until the area has been
-  clear for 4 seconds or the castle falls, then join the Front.
+  clear for 4 seconds or the castle falls, then join the Attack.
   **When enemies reach my castle** triggers on the first hit or when an enemy soldier, hero, summon or siege engine
   comes within 3 tiles of the castle and is closer to it than to its own castle. Towers never count.
 - In the replay each castle shows one bar per unlocked wave: bright yellow when ready, dim amber while waiting out the gap since
@@ -678,7 +677,7 @@ Deployment tiles split into two zones (`zoneOfTile` in `js/config/orders.js`).
   alliance split ends friendships in both directions, including with fallen allies. Surviving attackers still earn castle
   gold, kill credit and progress towards contracts even though their lord can no longer win.
 - A pact can be disbanded cleanly or betrayed after a deterministic **10–15 second delay** from battle start (no activation conditions or time-slot dropdowns). Target orders are overridden until all betrayed allies are defeated.
-  - **Betray Base** (1 or both allies): After the 10–15s delay, your Front units escort your hero right up next to the allied keep without drawing third-party aggro. If an enemy intercepts an escort unit or hero, that escort unit peels off laterally as a decoy so the hero and remaining army continue unimpeded. Your hero plants the bomb (exact 50% castle max HP pure damage, bypassing castle armour) with the escort right beside the keep ready to finish it off. With two allies set to Betray Base, the hero plants silently at the first keep, travels to the second keep, and activates both bombs together (if the second keep falls or the traitor hero dies en route, the planted bomb triggers immediately with a dying-hand detonator showcase).
+  - **Betray Base** (1 or both allies): After the 10–15s delay, your Attack units escort your hero right up next to the allied keep without drawing third-party aggro. If an enemy intercepts an escort unit or hero, that escort unit peels off laterally as a decoy so the hero and remaining army continue unimpeded. Your hero plants the bomb (exact 50% castle max HP pure damage, bypassing castle armour) with the escort right beside the keep ready to finish it off. With two allies set to Betray Base, the hero plants silently at the first keep, travels to the second keep, and activates both bombs together (if the second keep falls or the traitor hero dies en route, the planted bomb triggers immediately with a dying-hand detonator showcase).
   - **Betray Hero** (1 ally only — locks out betraying a second ally): Uses the same stealth escort approach to slip behind the allied hero, deals **50% of their max HP as pure betrayal damage**, and overrides target priority to focus the betrayed hero first and then their castle.
   - **Private support in a trio:** When selecting a single returning ally for Betray Base or Betray Hero, the attacker can invite
     the third member to stay allied. Only those two see the invitation, even in public wars. A new third member can support
@@ -692,7 +691,7 @@ Deployment tiles split into two zones (`zoneOfTile` in `js/config/orders.js`).
     target, the first reveal keeps them together and ends both links to the target. Without acceptance, normal betrayal rules apply.
   - **Custom betrayal taunt.** You can set a taunt for each target. The default is "Omae wa mou shindeiru".
     It appears in the betrayal banner. When betrayals overlap, the banner prioritises names over taunts.
-  - **Post-betrayal focus:** Once a betrayal occurs, all non-Guard units prioritise the betrayed Castle (Base betrayal) or betrayed Hero then Castle (Hero betrayal), ignoring home fallback even if your own castle is attacked until your betrayal targets fall.
+  - **Post-betrayal focus:** Once a betrayal occurs, all non-Defend units prioritise the betrayed Castle (Base betrayal) or betrayed Hero then Castle (Hero betrayal), ignoring home fallback even if your own castle is attacked until your betrayal targets fall.
   - **Rewards, cast-out & Traitor badge:** Each executed betrayal awards `+1` base point plus `+1` per consecutive prior day allied together (computed server-side via `wPactAge`) when the betrayed ally is knocked out (castle falls for Betray Base; hero slain or castle falls for Betray Hero), capped at **4 betrayal points total per battle**, plus 25% of each victim's battle spoils. Without private support, the revealed traitor is cast out of the alliance while any remaining two allies stay allied (allowing a secondary betrayal); a cast-out traitor cannot be betrayed unless a bomb was already planted at their base. In post-match stats, betrayers are branded with a crimson **TRAITOR** badge for the rest of the war (like King and Bronson), and betrayers and victims can never share an alliance again in that war.
 - Bots in friends wars (`wBotDiplomacy` in `js/net/world.js`): each day a bot has a 30% chance to invite a
   lord with a small dowry; it accepts invitations that pay its price (anything if it is in the bottom half of the board);

@@ -9,7 +9,7 @@ const SPECS = {
   "c-shaman":  { a: "#7a4e2a", b: "#c9862f", hc: "#b8322a", head: "band", feathers: 1, weapon: "totem", robe: 1 },
   "c-rogue":      { a: "#3a3a44", b: "#6b2a2a", hc: "#25252d", head: "hood", weapon: "daggers" },
   "c-paladin":    { a: "#c6ccd4", b: "#e2b33c", sh: "#e2b33c", hc: "#d8dee6", head: "winged", weapon: "hammer" },
-  "c-necromancer":{ a: "#322440", b: "#68e882", hc: "#22182e", head: "skullhood", weapon: "staff", f: "#68e882", robe: 1 },
+  "c-necromancer":{ a: "#201c26", b: "#4dff7a", hc: "#16131c", head: "skullhood", weapon: "staff", f: "#4dff7a", robe: 1 },
   "c-zombie":     { a: "#587a52", b: "#68e882", hc: "#3c5438", head: "zombie", weapon: "axe" },
   skel_hero:      { a: "#dcd6c4", b: "#68e882", sh: "#6a5a40", hc: "#efe8d4", head: "skull", weapon: "swordshield" },
   spirit:         { spirit: 1, a: "#68e882", b: "#c8ffe0" },
@@ -119,7 +119,21 @@ function buildSprite(sp, pose = "") {
     case "cap": R(4, 1, 9, 2, "hc"); P(10, 2, "hc"); P(9, 0, "fe"); P(10, -1, "fe"); break;
     case "band": R(4, 2, 9, 2, "hc"); P(10, 3, "hc"); P(11, 4, "hc"); if (sp.feathers) { P(3, 1, "fe"); P(3, 0, "fe"); P(2, -1, "fe"); } break;
     case "winged": R(4, 1, 9, 4, "m"); R(6, 1, 7, 4, "g"); P(3, 1, "g"); P(2, 0, "x"); P(2, -1, "x"); P(10, 1, "g"); P(11, 0, "x"); P(11, -1, "x"); break;
-    case "skullhood": R(3, 1, 10, 3, "hc"); R(3, 4, 3, 7, "hc"); R(10, 4, 10, 7, "hc"); R(5, 3, 8, 6, "#dcd6c4"); P(5, 4, "#68e882"); P(8, 4, "#68e882"); break;
+    case "skullhood":
+      // Tattered dark cowl arching over a sculpted bone skull with glowing green eyes, dark pauldrons, and bone hands (matching hero_necromancer.webp)
+      R(5, 0, 8, 0, "hc"); R(4, 1, 9, 1, "hc"); R(3, 2, 10, 2, "hc"); // arched hood crown & brow
+      R(3, 3, 3, 7, "hc"); R(10, 3, 10, 7, "hc"); // draped hood sides
+      R(4, 3, 9, 6, "#15121a"); // deep hood interior shadow (fully covers human skin)
+      P(6, 2, "#cfc7b2"); P(7, 2, "#cfc7b2"); // ragged hood edge revealing skull forehead
+      R(5, 3, 8, 3, "#eae4d2"); // skull brow
+      R(5, 4, 8, 4, "#e2dcc8"); P(4, 4, "#15121a"); P(9, 4, "#15121a"); // dark hood/socket edges
+      P(5, 4, "#4dff7a"); P(8, 4, "#4dff7a"); // glowing emerald eyes
+      R(4, 5, 9, 5, "#d8d0bc"); P(4, 5, "#9c9380"); P(9, 5, "#9c9380"); P(6, 5, "#3a322a"); P(7, 5, "#3a322a"); // sculpted cheekbones & nose shadow
+      R(5, 6, 8, 6, "#cfc6b0"); P(6, 6, "#7a7060"); P(7, 6, "#7a7060"); // tapered jaw & teeth line
+      // Dark bronze/iron shoulder pauldrons & bone hands
+      R(3, 7, 4, 8, "#4a433b"); P(3, 7, "#756a5b"); R(9, 7, 10, 8, "#4a433b"); P(10, 7, "#756a5b");
+      P(3, 11, "#dcd5c0"); P(10, 11, "#dcd5c0");
+      break;
     case "skull": R(4, 2, 9, 6, "#efe8d4"); P(5, 4, "#1e140c"); P(8, 4, "#1e140c"); P(6, 6, "#1e140c"); P(7, 6, "#1e140c"); break;
     case "zombie": R(4, 1, 9, 6, "#6a9460"); P(5, 4, "#ff5a2a"); P(8, 4, "#ff5a2a"); R(5, 6, 8, 6, "#2a1a10"); break;
   }
@@ -246,11 +260,11 @@ function spr(key, color = YOU_COLOR, pose = "") {
     const sp = { ...SPECS[key] };
     if (key.startsWith("c-") && key !== "c-zombie") { // heroes wear two tones of the lord's colour: the bright colour for trim, sashes and shields, a dark shade for the outfit
       sp.isHero = true;
-      const dark = mixHex(color, "#000000", key === "c-rogue" ? .78 : .45), darker = mixHex(color, "#000000", key === "c-rogue" ? .86 : .58), bright = mixHex(color, "#ffffff", .12);
+      const dark = mixHex(color, "#000000", key === "c-rogue" || key === "c-necromancer" ? .78 : .45), darker = mixHex(color, "#000000", key === "c-rogue" || key === "c-necromancer" ? .86 : .58), bright = mixHex(color, "#ffffff", .12);
       sp.b = bright; sp.a = dark; if ("sh" in sp) sp.sh = bright; if (sp.hc) sp.hc = darker;
       if (key === "c-shaman") { sp.hc = bright; sp.sash = 1; }
       if (key === "c-mage") { sp.g = bright; sp.f = bright; sp.a = bright; sp.b = dark; }
-      if (key === "c-necromancer") { sp.f = "#68e882"; } } // keep necromancer's green staff glow
+      if (key === "c-necromancer") { sp.f = "#4dff7a"; } } // keep necromancer's dark cowl and glowing green staff orb
     else if (key === "c-zombie") { sp.b = mixHex(color, "#ffffff", .12); }
     else if (color !== YOU_COLOR) ["b", "sh"].forEach(k => { if (sp[k] === YOU_COLOR) sp[k] = color; });
     SPR[id] = buildSprite(sp, pose);

@@ -675,6 +675,11 @@ function abilLines(k, r) {
 }
 
 const PATCHES = [
+  { v: "v2.0.1 · Simplified Hill Bonuses", date: "2027-01-02", size: "small",
+    items: [
+      "Simplified King of the Hill bonuses: while the Hill is unclaimed, all heroes battling on it earn passive XP (even while contested), kills inside the Hill radius pay +50% XP and +25% gold (extra gold no longer applies to kills outside the Hill), and uncontested holders earn +1g/sec.",
+      "The Golden Hill twist now boosts all Hill gold and XP bonuses by 2.5×, and every Hill bonus ends immediately once the Hill is captured at 30 seconds so armies move cleanly to their next target.",
+    ] },
   { v: "v2.0 · Major Balance & War Rework", date: "2027-01-01", size: "large",
     sections: [["Scoring Overhaul", [
       "Why we changed it: Previously, passive play and hiding until late-week 1.5×/2× multipliers could outscore aggressive lords. The new system removes late-week multipliers and rewards fighting, taking castles, contesting the hill, and toppling the leader every single day.",

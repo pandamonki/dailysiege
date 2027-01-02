@@ -47,7 +47,7 @@ const XP_V2 = [130, 0], xpNeedV2 = L => XP_V2[0] + XP_V2[1] * (L - 1); // flat 1
 const xpCapNow = () => XP_CAP_V2;
 const XP_CAP = XP_CAP_V2, xpNeed = xpNeedV2, hpLv = L => 1 + .08 * (L - 1), atkLv = L => 1 + .06 * (L - 1);
 let HOLD_END = 180; // orders to hold the battleground last 3 minutes, then armies march on castles
-let CTR_BONUS = 1.25; // any hero standing on the battleground earns 25% more gold and XP, held or contested
+let CTR_BONUS = 1.25; // kills inside an unclaimed hill radius pay 25% more gold
 const CTR_R = 2.0; // the centre: bonus XP and gold for whoever holds it
 const GOLD_KILL = { unit: 3, militia: 2, summon: 1, guard: 3 };
 let UNIT_KILL_GOLD_PCT = .05; // unit kill gold: 5% of unit cost

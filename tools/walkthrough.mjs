@@ -434,7 +434,7 @@ for (const name of engines) {
       if (await js(() => captainId() !== "field0" || soldierZone("field0") !== "front")) throw new Error("Captain did not move to the Front");
       await tap('#sheet [data-drag="field0"]');
       await tap('#sheet [data-act="wuncap"]');
-      if (await js(() => captainId() || soldierRole("field0") !== "Front")) throw new Error("removing Captain changed the soldier's role");
+      if (await js(() => captainId() || soldierRole("field0") !== "Attack")) throw new Error("removing Captain changed the soldier's role");
       await js(() => { S.locked = true; render(); });
       if (await page.locator('#sheet [data-drag], #sheet [data-act="wtime"]:enabled, #sheet [data-act="wrush"]:enabled').count()) throw new Error("sealed formation is editable");
     } finally { await js(saved => { S = JSON.parse(saved); sheet = null; render(); }, before); }

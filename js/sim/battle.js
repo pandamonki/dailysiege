@@ -452,6 +452,11 @@ function runBattle(plans, seed, opts = {}) {
 
   // ----- hero levelling, gold, items, walls -----
   const ctrX = NN / 2, ctrY = NN / 2, inCentre = (x, y) => hyp(x - ctrX, y - ctrY) <= CTR_R;
+  const inActiveHill = (x, y) => {
+    if (!HAS_HILL) return false;
+    if (MULTI_HILL) return hillStates.some(h => !h.claimed && hyp(x - h.x, y - h.y) <= (h.r || CTR_R));
+    return !hillClaimed && inCentre(x, y);
+  };
   const inCombat = x => live(x.tgt) && x.tgt.kind !== "castle" && x.tgt.kind !== "totem" && hostile(x.pid, x.tgt.pid) && d(x, x.tgt) <= x.range + .7;
   const hasAggro = x => x.aggro && x.aggro.until > t && live(x.aggro.src);
   // WC3-style aggression: answer an attack unless already fighting someone, fleeing, or in stealth betrayal approach
@@ -469,7 +474,6 @@ function runBattle(plans, seed, opts = {}) {
   }
   function giveXp(h, amt) {
     if (!live(h) || h.kind !== "champ") return;
-    if (inCentre(h.x, h.y)) amt *= CTR_BONUS;
     h.xp += amt;
     while (h.xp >= xpNeedX(h.heroLvl)) { if (h.heroLvl >= maxLvl) { h.xp = 0; break; } if (h.gains >= XPC) { h.xp = xpNeedX(h.heroLvl) - 1; break; } h.xp -= xpNeedX(h.heroLvl); levelUp(h); }
     if (!fast) xplog.push({ id: h.id, t, x: Math.round(h.xp * 10) / 10, n: xpNeedX(h.heroLvl), a: Math.round(amt * 10) / 10, L: h.heroLvl }); // for the replay panel's experience bar (not part of the replay hash)
@@ -480,7 +484,7 @@ function runBattle(plans, seed, opts = {}) {
     if (v.kind === "castle" || v.kind === "totem") return;
     const vl = v.kind === "champ" ? v.heroLvl : (v.lvl || 1);
     let base = v.kind === "champ" ? 70 + 22 * vl : v.militia ? 16 : v.kind === "summon" ? 12 : 30 + 8 * (vl - 1);
-    if (inCentre(v.x, v.y)) base *= 1.5;
+    if (inActiveHill(v.x, v.y)) base *= 1 + .5 * (TW === "hill" ? TWIST_HILL : 1);
     const heroes = ents.filter(h => h.kind === "champ" && !h.dead && fighting(h.pid) && hostile(h.pid, v.pid) && d(h, v) <= 8);
     heroes.forEach(h => { const board = top3(h.pid) ? .85 : under(h.pid) ? 1.2 : 1; giveXp(h, base / Math.max(1, heroes.length * .75) * board * (1 + Math.min(1, .15 * Math.max(0, topLvl() - h.heroLvl))) / (1 + .12 * (h.heroLvl - 1))); });
   }
@@ -492,9 +496,8 @@ function runBattle(plans, seed, opts = {}) {
     const rk = RANKS[v.pid], bDay = opts.dayNo || 1, bG = ((v.kind === "champ" || v.kind === "castle") && rk && rk <= 3) ? (v.kind === "castle" ? bountyGold(rk, (champOf(v.pid) || {}).heroLvl, bDay) : bountyHeroGold(rk, v.heroLvl, bDay)) : 0; // dynamic leader bounty: scales by day & level (full for keep, 1/3rd for hero)
     let g = baseG + bG;
     g *= kit.goldMul(kc, v);
-    if (inCentre(v.x, v.y)) g *= 1.15;
+    if (inActiveHill(v.x, v.y)) g *= 1 + (CTR_BONUS - 1) * (TW === "hill" ? TWIST_HILL : 1);
     if (TW === "bloodmoon" && v.kind === "champ") g *= TWIST_BLOODMOON;
-    { const kh = champOf(kc.pid); if (kh && live(kh) && inCentre(kh.x, kh.y)) g *= CTR_BONUS; }
     g = Math.round(g);
     const pbG = (v.kind === "castle" && PB[v.pid] > 0) ? Math.round(PB[v.pid]) : 0;
     const tbStreak = TB[v.pid] || 0;
@@ -555,6 +558,7 @@ function runBattle(plans, seed, opts = {}) {
         const near = ents.filter(e => !e.dead && e.pid !== "neutral" && (e.kind === "champ" || e.kind === "unit") && fighting(e.pid) && hyp(e.x - h.x, e.y - h.y) <= (h.r || CTR_R));
         near.forEach(e => { if (e.kind === "champ") st(e.pid).onHill = (st(e.pid).onHill || 0) + 1; });
         if (h.claimed) { h.contested = false; h.holder = h.claimed; continue; }
+        near.forEach(e => { if (e.kind === "champ" && live(e)) giveXp(e, (top3(e.pid) ? 1.25 : 1.5) * hm); });
         const pids = [...new Set(near.map(e => e.pid))];
         const uncontested = pids.length > 0 && pids.every(a => pids.every(b => allied(a, b)));
         h.contested = pids.length > 0 && !uncontested;
@@ -567,7 +571,6 @@ function runBattle(plans, seed, opts = {}) {
         pids.forEach(pid => {
           const hg = 1 * hm; P[pid].gold += hg; if (P[pid].gbrk) P[pid].gbrk.hill += hg;
           ev({ ty: "gold", pid, g: hg, hill: 1 });
-          const ch = champOf(pid); if (ch && live(ch) && hyp(ch.x - h.x, ch.y - h.y) <= (h.r || CTR_R)) giveXp(ch, (top3(pid) ? 1.25 : 1.5) * hm);
         });
         st(holder).hold = (st(holder).hold || 0) + 1;
         h.prog[holder] = Math.min(HILL_CAPTURE_SECS, (h.prog[holder] || 0) + 1);
@@ -589,6 +592,8 @@ function runBattle(plans, seed, opts = {}) {
     const near = ents.filter(e => !e.dead && e.pid !== "neutral" && (e.kind === "champ" || e.kind === "unit") && fighting(e.pid) && inCentre(e.x, e.y));
     near.forEach(e => { if (e.kind === "champ") st(e.pid).onHill = (st(e.pid).onHill || 0) + 1; });
     if (hillClaimed) { hillContested = false; ctrHolder = hillClaimed; return; }
+    const hm = TW === "hill" ? TWIST_HILL : 1;
+    near.forEach(e => { if (e.kind === "champ" && live(e)) giveXp(e, (top3(e.pid) ? 1.25 : 1.5) * hm); });
     const pids = [...new Set(near.map(e => e.pid))];
     const uncontested = pids.length > 0 && pids.every(a => pids.every(b => allied(a, b)));
     hillContested = pids.length > 0 && !uncontested;
@@ -600,11 +605,9 @@ function runBattle(plans, seed, opts = {}) {
       : pids.slice().sort((a, b) => (power(b) - power(a)) || ((hillProg[hillKeyOf(b)] || 0) - (hillProg[hillKeyOf(a)] || 0)) || (fairTie(seed, a, 31) - fairTie(seed, b, 31)))[0];
     const hKey = hillKeyOf(holder);
     ctrHolder = hKey;
-    const hm = TW === "hill" ? TWIST_HILL : 1;
     pids.forEach(pid => {
       const hg = 1 * hm; P[pid].gold += hg; if (P[pid].gbrk) P[pid].gbrk.hill += hg;
       ev({ ty: "gold", pid, g: hg, hill: 1 });
-      const h = champOf(pid); if (h && live(h) && inCentre(h.x, h.y)) giveXp(h, (top3(pid) ? 1.25 : 1.5) * hm);
     });
     st(holder).hold = (st(holder).hold || 0) + 1;
     const nextProg = Math.min(HILL_CAPTURE_SECS, (hillProg[hKey] || 0) + 1);

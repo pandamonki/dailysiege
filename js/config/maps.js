@@ -63,7 +63,7 @@ function mapSizeForLayout(n, v2, mapId) {
   if (id === "organic3") return n <= 4 ? 23 : n <= 6 ? 27 : n <= 8 ? 29 : n <= 10 ? 31 : 33;
   if (id === "ladder") return n <= 3 ? 21 : n <= 5 ? 23 : n <= 7 ? 27 : n <= 9 ? 29 : n <= 10 ? 31 : 33;
   if (id === "twosides") return Math.max(23, mapSizeFor(n) + (v2 ? 10 : 8));
-  if (id === "figure8") return n <= 4 ? 25 : n <= 6 ? 27 : n <= 8 ? 27 : n <= 10 ? 31 : 33;
+  if (id === "figure8") return n <= 4 ? 25 : n <= 6 ? 27 : n <= 8 ? 29 : n <= 10 ? 33 : 37;
   return mapSizeFor(n) + (v2 ? 4 : 0);
 }
 
@@ -236,36 +236,46 @@ function mapCastlesFor(n, size, v2, mapId) {
     return [...placeCol(leftN, 4), ...placeCol(rightN, size - 5)];
   }
   if (id === "figure8") {
-    // Elliptical Upper Plateau (y=0.255*N) and Lower Valley (y=0.745*N) aligned strictly inside Option 1's cliffs & stairs
+    // Elliptical Upper Plateau (y=0.255*N) and Lower Valley (y=0.745*N) aligned strictly inside Option 1's cliffs & stairs.
+    // Equal arc-length spacing around each ellipse guarantees mirror symmetry, equal base distribution, and >= 6-tile minimum spacing for all 2..12 players.
     const nTop = Math.ceil(n / 2), nBot = n - nTop;
     const cyTop = size * 0.255 - 0.5, cyBot = size * 0.745 - 0.5;
-    const rxTop = size * 0.23, ryTop = size * 0.115;
-    const rxBot = size * 0.24, ryBot = size * 0.125;
-    const ringOrder = (count, cy, rx, ry, startAtTop) => {
+    const rxTop = size * 0.255, ryTop = size * 0.13;
+    const rxBot = size * 0.27, ryBot = size * 0.142;
+    const ringOrder = (count, cy, rx, ry) => {
       if (count <= 0) return [];
-      const angles = [];
-      if (count === 1) {
-        angles.push(startAtTop ? -Math.PI / 2 : Math.PI / 2);
-      } else {
-        const mid = count - 2;
-        angles.push(-Math.PI / 2);
-        const leftCount = Math.ceil(mid / 2), rightCount = Math.floor(mid / 2);
-        const leftAng = [], rightAng = [];
-        for (let k = 0; k < leftCount; k++) leftAng.push(-Math.PI / 2 - Math.PI * ((k + 1) / (leftCount + 1)));
-        for (let k = 0; k < rightCount; k++) rightAng.push(-Math.PI / 2 + Math.PI * ((k + 1) / (rightCount + 1)));
-        for (let k = 0; k < Math.max(leftAng.length, rightAng.length); k++) {
-          if (k < leftAng.length) angles.push(leftAng[k]);
-          if (k < rightAng.length) angles.push(rightAng[k]);
-        }
-        angles.push(Math.PI / 2);
+      const STEPS = 360;
+      const pts = [];
+      const cum = [0];
+      for (let i = 0; i <= STEPS; i++) {
+        const a = -Math.PI / 2 + (2 * Math.PI * i) / STEPS;
+        const x = c + rx * dcos(a), y = cy + ry * dsin(a);
+        pts.push([y, x]);
+        if (i > 0) cum.push(cum[i - 1] + hyp(x - pts[i - 1][1], y - pts[i - 1][0]));
       }
-      return angles.map(a => [
-        Math.max(3, Math.min(size - 4, Math.round(cy + ry * dsin(a)))),
-        Math.max(4, Math.min(size - 5, Math.round(c + rx * dcos(a)))),
-      ]);
+      const total = cum[STEPS];
+      const atArc = target => {
+        let lo = 0, hi = STEPS;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (cum[mid] < target) lo = mid + 1; else hi = mid;
+        }
+        const idx = Math.max(1, lo);
+        const seg = cum[idx] - cum[idx - 1];
+        const frac = seg > 1e-9 ? (target - cum[idx - 1]) / seg : 0;
+        return [
+          Math.max(3, Math.min(size - 4, Math.round(pts[idx - 1][0] + (pts[idx][0] - pts[idx - 1][0]) * frac))),
+          Math.max(4, Math.min(size - 5, Math.round(pts[idx - 1][1] + (pts[idx][1] - pts[idx - 1][1]) * frac))),
+        ];
+      };
+      // Order top-to-bottom alternating left/right so Rank 1 holds the peak and left/right flanks stay symmetric
+      const order = [0];
+      for (let m = 1; m < count / 2; m++) { order.push(count - m); order.push(m); }
+      if (count % 2 === 0) order.push(count / 2);
+      return order.map(k => atArc((k / count) * total));
     };
-    const topSeats = ringOrder(nTop, cyTop, rxTop, ryTop, true);
-    const botSeats = ringOrder(nBot, cyBot, rxBot, ryBot, true);
+    const topSeats = ringOrder(nTop, cyTop, rxTop, ryTop);
+    const botSeats = ringOrder(nBot, cyBot, rxBot, ryBot);
     return [...topSeats, ...botSeats];
   }
   return null;

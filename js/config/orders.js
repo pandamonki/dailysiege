@@ -70,7 +70,7 @@ const CASTLE_ALERT_N = 3, TERRITORY_R = 5, FALLBACK_LINGER = 8, SIEGE_REACH = 1.
 // Fixed timing: opening swings and skill cooldowns are spread by line-up position instead of dice.
 const fixedFrac = k => { const x = k * .6180339887498949; return x - Math.floor(x); }; // an even spread in [0, 1) by place, the same on every device
 let ITEM_X = 1.15, MERC_ARRIVE = 10; // MERC_ARRIVE: hired mercenaries march out of the castle this many seconds into the battle; ITEM_X: stat item multiplier
-const ZONES = ["guard", "front"], ZONE_INFO = { guard: ["Guard", "Stays at home and defends the castle"], front: ["Front", "Marches on your #1 target"] };
+const ZONES = ["guard", "front"], ZONE_INFO = { guard: ["Defend", "Stays at home and defends the castle"], front: ["Attack", "Marches on your #1 target"] };
 const ZONE_COL = { guard: "#3b82f6", front: "#e8453c" }; // blue (defend), red (attack): easy to tell apart and matches projected attack pathing
 const ZONE_INK = { guard: "#1d5bbf", front: "#b52820" }; // the same, dark enough for words on parchment
 const ZONE_GUARD_R = 1.5; // tiles from the castle that count as Guard; the rest of the field is the Front
@@ -91,7 +91,7 @@ const HILL_PTS = 3, HILL_PTS_FINALE = 5, HILL_CAPTURE_SECS = 30, HILL_MIN = 10; 
 const BLESSINGS = {
   siege:   ["Siegebreaker", "Your army and siege engines deal +50% damage to castles, walls and towers, and take 20% less damage from castles and towers for the battle."],
   fury:    ["Warhorn of Fury", "Your whole army moves 15% faster and attacks 10% faster for the entire battle."],
-  bastion: ["Bastion's Oath", "Your castle has +35% max health, and your towers and Guard deal +25% damage for the battle."],
+  bastion: ["Bastion's Oath", "Your castle has +35% max health, and your towers and Defend units deal +25% damage for the battle."],
   arcane:  ["Arcane Surge", "Your hero gains +15% max health and its abilities recharge 20% faster for the battle."],
   undying: ["Undying Resolve", "While below half health, your whole army deals +30% damage and takes 20% less damage for the entire battle."],
 };

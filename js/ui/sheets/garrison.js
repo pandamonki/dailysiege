@@ -9,7 +9,7 @@ function soldierRole(id) {
   if (where === "res") return "Reserve";
   if (where.startsWith("w:")) return "Wave " + (Number(where.split(":")[1]) + 1);
   if (captainId() === id) return "★ Captain";
-  return soldierZone(id) === "front" ? "Front" : "Guard";
+  return soldierZone(id) === "front" ? "Attack" : "Defend";
 }
 function clearDeployChoice() {
   sheet.tsel = sheet.swap = sheet.front = sheet.more = sheet.unlock = sheet.recruitReturn = sheet.capItem = sheet.capPick = sheet.capSel = null;
@@ -87,8 +87,8 @@ function frontPreview(u) {
       const key = r + "," + c;
       return key === dest ? cell(r, c, "end", "✓") : key === at ? cell(r, c, "start", "●") : cell(r, c, S.place[key] ? "used" : myZone(r, c), "");
     }).join("")}</div>
-    <div>${dest === at ? "Already on the Front." : `Move ${UNITS[u.type].name} from the dot to the tick?`}
-    <small>Front · row ${dr + 1}, column ${dc + 1}</small></div></div>`;
+    <div>${dest === at ? "Already in the Attack zone." : `Move ${UNITS[u.type].name} from the dot to the tick?`}
+    <small>Attack · row ${dr + 1}, column ${dc + 1}</small></div></div>`;
 }
 function captainItemPanel() {
   const cur = captainItemKey(), locked = armyLocked();
@@ -136,7 +136,7 @@ function deployOptions(id) {
     <div class="decision-footer"><button class="btn" data-act="wcancel">Cancel</button>
       <button class="btn wax" data-act="wswap">Swap soldiers</button></div>`;
   if (sheet.front) return `${frontPreview(u)}<div class="decision-footer"><button class="btn" data-act="wcancel">Cancel</button>
-      <button class="btn wax" data-act="wfrontgo">Move to Front</button></div>`;
+      <button class="btn wax" data-act="wfrontgo">Move to Attack</button></div>`;
   const heading = `<div class="dp-line"><b>${name} · ${soldierRole(id)}</b><button class="btn small" data-act="wcancel">Cancel</button></div>`;
   if (sheet.more) return `${heading}<div class="dp-line"><button class="btn small" data-act="trainunit" data-v="${id}">Upgrades</button>
     <span class="dp-line"><b id="dp-return">+${unitSellPrice(u)}g</b>
@@ -146,10 +146,10 @@ function deployOptions(id) {
   const capAction = where && capEligible(u) ? (isCap ? `<button class="btn small" data-act="wuncap">Remove captain</button>` : `<button class="btn small" data-act="wcap">${cap ? "Replace captain" : "Make captain"}</button>`) : "";
   return `${heading}<div class="dp-line">
     ${capAction}
-    ${atGuard ? '<button class="btn small" data-act="wfront">Move to Front</button>' : ""}
+    ${atGuard ? '<button class="btn small" data-act="wfront">Move to Attack</button>' : ""}
     <button class="btn small" data-act="wmore" aria-label="More options for ${name}, including upgrades and resale">More…</button></div>
     ${capacity ? "<small>Field and reserve full. Choose a soldier to swap.</small>" : ""}
-    ${isCap ? `<small>★ Captain: +30% HP &amp; damage${captainItemKey() ? ` · carrying ${esc(ITEMS[captainItemKey()].name)}` : " · equip an item above"}.</small>` : atGuard ? "<small>Soldiers on Guard tiles defend the castle.</small>" : ""}`;
+    ${isCap ? `<small>★ Captain: +30% HP &amp; damage${captainItemKey() ? ` · carrying ${esc(ITEMS[captainItemKey()].name)}` : " · equip an item above"}.</small>` : atGuard ? "<small>Soldiers on Defend tiles defend the castle.</small>" : ""}`;
 }
 function deploymentTab() {
   if (S.garrison?.length !== WAVE_COUNT) ensureGarrison();
@@ -176,7 +176,7 @@ function deploymentTab() {
       <div class="dp-slots field">${cap || showCapVac ? captainSlotTile(selected) : ""}${nonCapField.map(u => soldierTile(u.id, selected)).join("")}${fieldVacancies.join("")}</div>
     </div>
     ${S.garrison.map((w, i) => garrisonWaveHTML(w, i, selected)).join("")}
-    ${wavesOpen() ? `<p class="dp-help"><b>Rush</b> can send the next eligible wave early below 75%, 50% and 25% castle health. Earlier waves count. Turning it off keeps the normal trigger and fallback. Waves leave at least ${WAVE_GAP_V5}s apart, even at fallback. They defend home first, then join the Front.</p>` : ""}
+    ${wavesOpen() ? `<p class="dp-help"><b>Rush</b> can send the next eligible wave early below 75%, 50% and 25% castle health. Earlier waves count. Turning it off keeps the normal trigger and fallback. Waves leave at least ${WAVE_GAP_V5}s apart, even at fallback. They defend home first, then join the Attack.</p>` : ""}
   </div>`;
 }
 function chooseDestination(id, dest) {
@@ -342,7 +342,7 @@ Object.assign(A, {
     const id = sheet.tsel;
     if (armyLocked() || !id || !placedAt(id)) return;
     sheet.front = soldierZone(id) === "front" ? placedAt(id) : freeSoldierTile(true);
-    if (!sheet.front) return toast("No free Front tile. Swap with a Front soldier.");
+    if (!sheet.front) return toast("No free Attack tile. Swap with an Attack soldier.");
     deployFocus(".dp-choice");
   },
   wfrontgo: () => {
@@ -351,7 +351,7 @@ Object.assign(A, {
     const err = moveSoldier(id, "f:" + key);
     if (err) { sheet.front = null; return toast(err); }
     delete S.uorders[id];
-    clearDeployChoice(); toast("Now on the Front.");
+    clearDeployChoice(); toast("Moved to Attack zone.");
   },
 });
 

@@ -341,7 +341,7 @@ function scoutHintsFor(id, ctx) {
     else if (allU.length >= 6) out.push({ cls: "build", label: "Swarm", title: `Fielded ${allU.length} soldiers yesterday` });
     else if (towers >= 1 || walls >= 3) out.push({ cls: "build", label: "Fortified", title: "Built walls or towers yesterday" });
   }
-  if (c.nbrs.has(id)) out.push({ cls: "flank", label: "Neighbour", title: "Direct neighbour: your Front marches straight along the flank" });
+  if (c.nbrs.has(id)) out.push({ cls: "flank", label: "Neighbour", title: "Direct neighbour: your Attack force marches straight along the flank" });
   return out;
 }
 function scoutHintsHTML(id, ctx, max = 2) {
@@ -409,14 +409,14 @@ function strategyTab() { return pickTab(); }
 function zoneJobsHTML() {
   const j = myJobs();
   const cell = z => `<span class="zj"><i style="background:${ZONE_COL[z]}"></i>${ZONE_INFO[z][0]} <b>${j[z]}</b>${j.hero === z ? " + hero" : ""}</span>`;
-  const warn = j.front === 0 && j.hero !== "front" ? "Nobody is in your Front, so nothing marches on your target." : j.front === 0 ? "Your Front is just your hero. Place a soldier away from the castle." : "";
+  const warn = j.front === 0 && j.hero !== "front" ? "Nobody is in your Attack zone, so nothing marches on your target." : j.front === 0 ? "Only your hero is in your Attack zone. Place a soldier outside the Defend ring." : "";
   return `<div class="zjobs">${ZONES.map(cell).join("")}</div>${warn ? `<p class="zwarn">⚠ ${warn}</p>` : ""}`;
 }
 function zoneOrdersHTML(st) {
   const fr = FRONT_PLANS.includes(st.front) ? st.front : "assault";
   const dayNo = isLive() ? liveClock().dayNo : DAY, hillPts = dayNo === 7 ? HILL_PTS_FINALE : HILL_PTS;
   const opt = (act, k, cur, [n, d], extra = "") => `<button class="opt${cur === k ? " on" : ""}" data-act="${act}" data-v="${k}"${extra} ${dis()}><b>${esc(n)}</b><span>${esc(d)}</span></button>`;
-  return `<div class="sec tight"><h3>Front plan</h3><div class="olist grid3">${FRONT_PLANS.map(k => opt("zfront", k, fr, FRONT_INFO[k])).join("")}</div><p class="muted">Target <b>The Hill</b> in Targets above (+${hillPts} pts for ${HILL_CAPTURE_SECS}s uncontested capture).</p>${zoneJobsHTML()}</div>`;
+  return `<div class="sec tight"><h3>Attack plan</h3><div class="olist grid3">${FRONT_PLANS.map(k => opt("zfront", k, fr, FRONT_INFO[k])).join("")}</div><p class="muted">Target <b>The Hill</b> in Targets above (+${hillPts} pts for ${HILL_CAPTURE_SECS}s uncontested capture).</p>${zoneJobsHTML()}</div>`;
 }
 function temperCardHTML() {
   const st = S.strategy || {}, tp = TEMPERS.includes(st.temper) ? st.temper : "steady";
@@ -782,7 +782,7 @@ function sealChecks() {
   if (!S.owned.length) ck("info", "No soldiers recruited", "recruit");
   else ck(un ? "warn" : "ok", un ? `<b>${un} soldier${un > 1 ? "s" : ""} not placed</b>, so ${un > 1 ? "they" : "it"} won't fight` : `All ${S.owned.length} soldier${S.owned.length === 1 ? "" : "s"} placed or in waves`, "deploy");
   const jobs = myJobs(), front = FRONT_INFO[S.strategy?.front] || FRONT_INFO.assault;
-  ck("info", `${esc(front[0])} · ${jobs.front} Front · ${jobs.guard} Guard${placedAt("champ") ? " · Hero " + (jobs.hero === "front" ? "at Front" : "on Guard") : ""}`, "strategy");
+  ck("info", `${esc(front[0])} · ${jobs.front} Attack · ${jobs.guard} Defend${placedAt("champ") ? " · Hero " + (jobs.hero === "front" ? "Attacking" : "Defending") : ""}`, "strategy");
   ck("info", planBless() ? `Weekly ritual: ${esc(BLESSINGS[S.bless][0])}` : "No weekly ritual", "rituals");
   const wt = (S.walls || []).concat(S.traps).filter(x => !placedAt(x.id)).length;
   if ((S.walls || []).length || S.traps.length) ck(wt ? "warn" : "ok", wt ? `<b>${wt} wall${wt > 1 ? "s or traps" : " or trap"} not set</b> on the field` : "Walls and traps are set", "map");
