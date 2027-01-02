@@ -146,7 +146,7 @@ Menus, registration, planning and deployment checked against the code on 19 Dec 
   - Bowman (150g): T1 Bodkin Arrows (160g, ignores 50% armour); T2 Double Shot (250g, every 2nd attack fires a bonus arrow for 75% damage).
   - Cleric (180g): T1 Twin Prayer (220g, also heals a 2nd wounded ally for 40%); T2 Sanctuary Chorus (280g, also heals 2 extra wounded allies for 40% each and grants 15% damage reduction for 2s). Clerics heal other Clerics for 50% and cannot heal siege engines.
   - Raider (240g): T1 Torch & Plunder (180g, +40% damage to castles, walls, and towers); T2 Pillager's Rush (280g, +25% attack speed and 20% lifesteal).
-  - Battle Mage (220g): T1 Arcane Blast (220g, 1.6-tile splash radius, 75% splash); T2 Frostfire Bolts (320g, hits slow 25% and add +15% magic damage taken for 2s).
+  - Battle Mage (220g): T1 Arcane Blast (220g, 1.6-tile splash radius, 75% splash); T2 Frostfire Bolts (320g, hits slow 25% and add +15% spell and magic damage taken for 2s).
   - Dwarven Sniper (280g): T1 High-Calibre Shot (240g, +0.6 range, +40% vs heroes); T2 Headhunter (300g, 25% 2x crit, +50% below 40% HP).
   - Knight (340g): T1 Plate Barding (260g, +50% HP); T2 Heavy Lance (320g, +50% ATK, 35% melee cleave within 1.1 tiles).
   - Battering Ram (380g): T1 Ironclad Roof (240g, -35% tower/ranged damage taken); T2 Siegebreaker Head (320g, +50% damage to castles and walls).
@@ -203,7 +203,7 @@ Menus, registration, planning and deployment checked against the code on 19 Dec 
 - Since 22 Nov (`balV5`), all seven classes use Hero armour and default to Hero damage. Skills that specify a type keep it,
   including the Rogue's pure poison and the Paladin's pure Judgment from Above. The matchup applies separately from the hero's armour percentage (see below).
 - Base attack is 28 for Warrior, 28 for Shaman, 30 for Rogue, 29 for Mage, 26 for Ranger, 26 for Paladin and 28 for Necromancer.
-  The Warrior starts with 700 health and 25% armour, the Rogue with 580 health and 14% armour, the Shaman with 600 health and 1.9 range, the Paladin with 640 health and 22% armour (12% magic resist), and the Necromancer with 510 health and 8% armour (18% magic resist). See `CHAMP_V3` and its
+  All seven heroes start with **25% base spell resistance** (`mres: 0.25`). The Warrior starts with 700 health and 25% armour, the Rogue with 580 health and 14% armour, the Shaman with 600 health and 1.9 range, the Paladin with 640 health and 22% armour, and the Necromancer with 510 health and 8% armour. See `CHAMP_V3` and its
   `CHAMP_V5` overrides in `js/config/trees.js`. Skill values use `TREE_V5` where it overrides `TREE_V2`.
 - **Poison spreads (27 Nov):** the Rogue's Poisoned Blades also spread a stack to the nearest other enemy within 1.5 tiles on every 2nd hit,
   so the Venom Rogue can wear down a crowd and not only one target.
@@ -212,9 +212,9 @@ Menus, registration, planning and deployment checked against the code on 19 Dec 
   Tactician (Sapper Coordination stronger, Rallying Charge +30% damage, was 20%).
 - **Skill tree identities:** Each of the 15 skill trees fits a distinct strategic archetype with clear strengths, weaknesses, and counters (`js/config/trees.js`, `js/sim/heroTrees.js`):
   - Warrior: **Vanguard** (Protector — Shield Bash also grants a 4s self-shield to keep shield synergies active), **Berserker** (Reckless carry — Blood Rage increases damage taken by 3% per stack, and Avatar of War no longer heals on cast), **Tactician** (Siege commander — Command Banner recharges in 13s and boosts allies' damage against all enemies inside it, and Inspiring Presence boosts nearby soldiers' damage and grants 18% damage reduction and +12% attack speed while 2+ own soldiers stand within 3 tiles).
-  - Shaman: **Storm** (Swarm-breaker — Stormcharged replaces Thunderclap, dealing bonus damage to slowed enemies with no close-range peel), **Totemic** (Zone anchor — War Drum Pulse grants magic resist inside Grounding Totem instead of melee siege damage), **Ancestral** (Life-drain bruiser — Spirit Leech heals from basic attacks as well as abilities, Ancestral Grasp and Hex recharge faster, and Last Stand Offering triggers below 45% health).
+  - Shaman: **Storm** (Swarm-breaker — Stormcharged replaces Thunderclap, dealing bonus damage to slowed enemies with no close-range peel), **Totemic** (Zone anchor — War Drum Pulse grants spell resist inside Grounding Totem instead of melee siege damage), **Ancestral** (Life-drain bruiser — Spirit Leech heals from basic attacks as well as abilities, Ancestral Grasp and Hex recharge faster, and Last Stand Offering triggers below 45% health).
   - Rogue: **Shadow** (Glass-cannon assassin — Ambush hits for 2x, Vanish uses its shorter cooldown, and Cheap Shot adds +20% damage taken for 3s), **Venom** (Anti-sustain saboteur), **Duelist** (Skirmisher — En Garde replaces Backstab, granting bonus damage and dodge against enemies attacking the Rogue).
-  - Mage: **Pyromancy** (Glass-cannon artillery — Searing Flames amplifies magic damage on burning targets and refreshes Ignite on basic attacks; item procs do not trigger Ignite), **Frost** (Anti-dive warden — Frost Nova has 2.4-tile reach and an 11s cooldown, Shatter applies to rooted, frozen, or slowed targets for the duration of the frost effect, and Blizzard deals sustained AoE damage), **Arcane** (Anti-magic support — Arcane Mastery focuses on spell reach and team magic resist, Disrupt fires a damaging silence pulse at spell range, and Arcane Siphon freezes enemy hero cooldowns and speeds allied attacks every 3rd hit).
+  - Mage: **Pyromancy** (Glass-cannon artillery — Searing Flames amplifies spell damage on burning targets and refreshes Ignite on basic attacks; item procs do not trigger Ignite), **Frost** (Anti-dive warden — Frost Nova has 2.4-tile reach and an 11s cooldown, Shatter applies to rooted, frozen, or slowed targets for the duration of the frost effect, and Blizzard deals sustained AoE damage), **Arcane** (Anti-magic support — Arcane Mastery focuses on spell reach and team spell resist, Disrupt fires a damaging silence pulse at spell range, and Arcane Siphon freezes enemy hero cooldowns and speeds allied attacks every 3rd hit).
   - Ranger: **Marksman** (Backline carry), **Trapper** (Area-denial kiter — Spike Trap tosses a trap under a nearby enemy on an 8s cooldown, and Entangling Wire boosts damage to rooted or slowed enemies), **Sniper** (Giant-slayer).
 - **Shaman totems in replays** — Grounding Totem keeps its carved face and glowing green eyes for up to 8.5 seconds. Fireflies drift over a soft green glow that brightens once a second. Sparks rise only from allies who regain health. Tap the totem to see its 2.5-tile protection radius. Battle stats credit its casts and healing to Grounding Totem. Totem of the Titan is taller and gold. Destroyed totems shatter, while expired totems fade.
 - Resting at home (`HOME_HEAL` in `js/sim/battle.js`): a hero within 2.5 tiles of its own castle that has been stationary and neither attacking nor being attacked for 2 seconds slowly regenerates 6% of its health a second, until full or until movement or combat restarts the wait. Heroes cannot heal at base while in combat, in sudden death, or after their castle has fallen.
@@ -237,8 +237,7 @@ Menus, registration, planning and deployment checked against the code on 19 Dec 
   trigger while packed. It stays yours without a sale or refund, even across days. The Rapier occupies its slot.
   Dropping or losing the Rapier restores the item. Selling any equipped item also opens a slot and restores it.
   You can sell the stored item in the shop. Gift swaps replace an equipped item without opening a slot.
-- Anti-Magic Shell leaves ordinary Hero weapon hits intact, including those from Mages and Shamans. Attacks with an explicit
-  damage type use that type throughout the hit. Monkey King Bar's True Strike (and Sparkstone's every-3rd-attack True Strike) bypasses passive dodge, Evasion, and blinds,
+- Anti-Magic Shell blocks **Spell damage** (hero abilities, ultimates, and spell item procs), leaving all ordinary basic attacks (including Hero and Magic auto-attacks from Battle Mages, Dragons, and Magic Towers) and Pure damage intact. Monkey King Bar's True Strike (and Sparkstone's every-3rd-attack True Strike) bypasses passive dodge, Evasion, and blinds,
   but does not bypass Duelist Rogue's Blade Fury ultimate dodge.
 
 ### Damage and lifesteal
@@ -254,9 +253,11 @@ The simulator keeps fractional values throughout a hit (`deal` and `heal` in `js
 2. **Calculate the hit.** Divine Rapier adds 100 to each weapon hit before crits and defences. It adds nothing to ability formulas,
    damage over time or reflections. Crystalys gives basic attacks a 25% chance of a 1.72× critical hit. Daedalus replaces that
    roll with a 25% chance of 2.08×. If the Ranger's Focused Aim scores a crit, its 1.75× takes priority over the item crit.
-3. **Multiply the applicable bonuses and reductions.** These include crits, damage buffs, army temper, the type matchup and
-   the target's defences. From 1:40, hits through `deal` gain another 25% damage (`SUDDEN`). Armour and ordinary damage reduction
-   add together, reduced by armour penetration and capped at 80%. Other effects such as Iron Standard apply separately.
+3. **Multiply the applicable bonuses and reductions.** Combat uses three distinct damage channels:
+   - **Auto-attacks (weapon hits)** use the attack-type vs armour-type chart (`typeMultiplier`), physical armour + soldier Armoury damage reduction (reduced by armour penetration, capped at 75%), physical damage reduction, dodge/blind, and flat block. Magic auto-attacks (Battle Mage, Dragon, Magic Tower, Spirit) use this lane and are not reduced by spell resistance or Anti-Magic Shell.
+   - **Spell damage** (hero abilities, ultimates, ability DoTs, and spell item procs) ignores physical armour and armour-type matchups, dealing 1:1 damage to all mobile units and **35%** (`SPELL_VS_FORT`) to Fortified structures (castles and towers). Spell resistance — from hero base resistance (25%), Cloak of Warding (19.8%), Pipe of Insight aura (27%), and hero skill auras (Arcane Mastery, Sanctuary Aura, War Drum Pulse) — stacks **multiplicatively** (diminishing returns: `1 − ∏(1 − rᵢ)`, capped at 75%). Siege Blessing boosts armies and siege engines only, not hero spells.
+   - **Pure damage** (traps, Poisoned Blades, Caltrop Bomb, Deadly Cloud, Spike Trap, Judgment from Above's hammer) deals 1:1 damage and bypasses physical armour, spell resistance, and Anti-Magic Shell.
+   From 1:40, hits through `deal` gain another 25% damage (`SUDDEN`). Combined defensive reductions are capped at 75% (except Anti-Magic Shell immunity).
 4. **Subtract flat block** from normal hits. Only the strongest block applies. Hits that land have a minimum of 1 damage before any
    skill damage cap, damage redirection or shield absorption. A fully absorbed hit costs the target no health.
 5. **Calculate healing from health lost.** Lifesteal and other damage-based heals use the health the target actually lost.
@@ -282,7 +283,7 @@ the hero can recover 12.4 health. Against a target with only 20 health left, the
 ### Other item effects
 
 - **Block** values after the 15% item bonus are 4.6 for Iron Buckler, 6.9 for Ring of Protection, 8.7 for Vanguard,
-  10.4 for Mirror Shield, and 12.4 for Shiva's Guard (ranged heroes receive 70% of flat damage block). These apply to weapon hits only. Monkey King Bar (`mkb`) grants flat attack and **True Strike** (normal attacks cannot be dodged or missed). **Sparkstone** (`sparkstone`) gives every 3rd basic attack **True Strike** and zaps the target for 35 bonus magic damage. Combined item + skill dodge is capped at 40% (excluding Blade Fury) and combined damage reduction is capped at 75% (excluding Anti-Magic Shell immunity).
+  10.4 for Mirror Shield, and 12.4 for Shiva's Guard (ranged heroes receive 70% of flat damage block). These apply to weapon hits only. Monkey King Bar (`mkb`) grants flat attack and **True Strike** (normal attacks cannot be dodged or missed). **Sparkstone** (`sparkstone`) gives every 3rd basic attack **True Strike** and zaps the target for 35 bonus spell damage. Combined item + skill dodge is capped at 40% (excluding Blade Fury) and combined damage reduction is capped at 75% (excluding Anti-Magic Shell immunity).
 - **Orbs** work together when a hit leaves the target alive. Further hits refresh Orb of Poison's 3-second duration.
   Its base rate of 7.2 damage per second gives 0.72 per tick (at least 1 damage every 0.1s before shields) and it also cuts target healing by **36%** for 3s.
   **Necrotic Blade** (Tier 4, 1295g, `+9` attack and `+13.5%` passive attack speed) cuts target healing by **72%** for 3s on hit. Healing reductions do not stack (highest applies).
@@ -291,12 +292,12 @@ the hero can recover 12.4 health. Against a target with only 20 health left, the
   each take a separate hit with its own multipliers and defences. Every item description states whether its effects are stackable or non-stackable with similar items.
 - **Aura items** affect the holder, their troops and nearby allies, excluding castles. Within 3 tiles, Banner of Might adds
   18% damage, Iron Standard cuts incoming damage by 16.2%, Aegis Cuirass adds 13.5% attack speed, and Mender's Charm restores 8.1 health per second. Pipe of Insight
-  cuts hero ability damage by 27% within 4 tiles. Different auras combine. Copies of an aura never stack (`auraV2`).
+  grants 27% spell resistance within 4 tiles (stacking multiplicatively with other spell resistance sources). Different auras combine. Copies of an aura never stack (`auraV2`).
 - **Healing Salve** restores 220 health below half health. Mending Herbs restore 3 per second. Ring of Health adds 109
   maximum health and restores 4.5 per second. Boots of Speed add 0.48 tiles per second.
 - **Anti-Magic Shell** activates on engagement with an enemy hero when ready. For 5.85s it sets the damage multiplier
-  for hero abilities, ultimates and magic attacks to zero. The 1 damage minimum still applies before shields.
-  **Spellward Hood** (Tier 1, 300g) grants +10% passive magic resist, and **Cloak of Warding** (Tier 3, 880g) grants +124 health and +19.8% magic resist (stacking up to the 75% defence cap).
+  for Spell damage (hero abilities, ultimates, and spell procs) to zero, while leaving Pure damage and basic attacks (including Magic auto-attacks) intact. The 1 damage minimum still applies before shields.
+  **Spellward Hood** (Tier 1, 300g) grants +10% passive spell resistance, and **Cloak of Warding** (Tier 3, 880g) grants +124 health and +19.8% spell resistance (stacking multiplicatively up to the 75% defence cap).
   Talisman of Will shortens stuns, roots, slows and silences by 36%.
 - **Rune of Homecoming** can trigger more than 4 tiles from home when the castle comes under attack or the hero drops below
   30% health. After a 1s channel the hero and nearby allies within 3.6 tiles return to their own castles. Cooldown is 33s.

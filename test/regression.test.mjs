@@ -1605,8 +1605,8 @@ test("Sparkstone procs every 3rd basic attack with True Strike against dodge", (
   assert.equal(r.zealRemoved, true, "Zeal Bracers should be replaced by Spellward Hood");
   assert.equal(r.hoodTier, 1, "Spellward Hood must be a Tier 1 item");
   assert.equal(r.hoodCost, 300, "Spellward Hood must cost 300g");
-  assert.equal(r.hoodMres, 0.1, "Spellward Hood must grant 10% magic resist");
-  assert.match(r.hoodDesc, /10% magic resist/i, "Spellward Hood live description must state 10% magic resist");
+  assert.equal(r.hoodMres, 0.1, "Spellward Hood must grant 10% spell resistance");
+  assert.match(r.hoodDesc, /10% spell resistance/i, "Spellward Hood live description must state 10% spell resistance");
   assert.ok(r.day1Pool.includes("wardhood") && !r.day1Pool.includes("sparkstone"), "Bots should unlock Spellward Hood on Day 1 and wait until Day 2 for Sparkstone");
   assert.ok(r.day2Pool.includes("sparkstone"), "Bots should unlock Sparkstone from Day 2");
   assert.match(r.desc, /3rd.*True Strike/i, "Sparkstone live description must state 3rd attack and True Strike");
@@ -1944,7 +1944,7 @@ test("ultimate impact pass: Shadow Dance 65% hero cap, Dragon-Slayer 40% cap, Ra
     const sdTree = emptyTree(); sdTree.base = 1; sdTree.b1 = [4, 4, 2, 2, 1, 1];
     const mgTree = emptyTree(); mgTree.base = 1; mgTree.b1 = [4, 4, 0, 2, 0, 0];
     const resSd = runBattle([
-      mk("a", "rogue", m - 1, sdTree, [{ kind: "champ", r: m, c: m - 1 }]),
+      mk("a", "rogue", m - 1, sdTree, [{ kind: "champ", r: m, c: m - 1 }], ["heart"]),
       mk("b", "mage", m + 1, mgTree, [{ kind: "champ", r: m, c: m + 1 }], ["heart", "vanguard", "wardcloak"]),
     ], 201, opts);
     const sdEnt = resSd.tel.ents.find(e => e.pid === "a" && e.kind === "champ");
@@ -1954,7 +1954,7 @@ test("ultimate impact pass: Shadow Dance 65% hero cap, Dragon-Slayer 40% cap, Ra
     // 2. Avatar of War heals via 20% active lifesteal during Avatar
     const avTree = emptyTree(); avTree.base = 1; avTree.b2 = [4, 4, 2, 2, 1, 1];
     const resAv = runBattle([
-      mk("a", "warrior", m - 1, avTree, [{ kind: "champ", r: m, c: m - 1 }]),
+      mk("a", "warrior", m - 1, avTree, [{ kind: "champ", r: m, c: m - 1 }], ["heart"]),
       mk("b", "warrior", m + 1, avTree, [{ kind: "champ", r: m, c: m + 1 }], ["gauntlets", "heart"]),
     ], 202, opts);
     const avEnt = resAv.tel.ents.find(e => e.pid === "a" && e.kind === "champ");
