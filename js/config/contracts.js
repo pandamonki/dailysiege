@@ -14,7 +14,7 @@ const TWISTS = {
   bloodmoon: { name: "Blood Moon",     icon: "🌕", note: "Slaying a hero pays double gold." },
   siege:     { name: "Siege Weather",  icon: "🔥", note: "Soldiers deal 30% more damage to castles." },
   iron:      { name: "Iron Walls",     icon: "🧱", note: "Every castle has 30% more health." },
-  hill:      { name: "Golden Hill",    icon: "⛰", note: "Holding the battleground pays 2.5 times the gold and experience." },
+  hill:      { name: "Golden Hill",    icon: "⛰", note: "The Hill pays 2.5 times the bonus gold and experience until captured." },
   goldrush:  { name: "Gold Rush",      icon: "💰", note: "Contracts pay double gold." },
   glory:     { name: "Day of Glory",   icon: "🏆", note: "Completed contracts pay +1 bonus point." },
 };

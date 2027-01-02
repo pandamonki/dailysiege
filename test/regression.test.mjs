@@ -3953,3 +3953,83 @@ test("Golden Cock title starts with xanthopsia and passes weekly to highest gold
   assert.equal(out.afterWar2, "u3", "title should pass to war 2 highest gold earner");
   assert.equal(out.afterWar3, "u2", "title should continue passing to war 3 highest gold earner");
 });
+
+test("simplified hill bonuses: contested heroes earn passive XP, extra kill gold is hill-radius only, and all bonuses stop on capture", () => {
+  const r = sim.run(`(() => {
+    const N = 22, m = 11;
+    const mk = (pid, cls, castle, pieces, extra = {}) => ({
+      pid, name: pid, color: "#888", cls, castle, level: extra.level || 8,
+      tree: emptyTree(), ranks: { a1: 0, a2: 0, a3: 0, ult: 0 }, picks: {}, triggers: {}, gear: {}, defences: {}, unitUp: {},
+      items: extra.items || [], stance: "aggressive", front: extra.front || "assault", prio: PRIORITIES.slice(), rules: [],
+      pacts: [], hostile: [], betray: {},
+      pieces, targets: extra.targets || ["@hill"], tmode: "list", heading: "near",
+      zoneV1: true, ordV2: true, tuneV1: true, balV5: true, itemV5: true, placeV2: true, allyV2: true, sdV2: true,
+    });
+    const baseOpts = { N, fast: false, heroV3: true, balV2: true, balV3: true, balV4: true, pickV1: true, fairV1: true, suddenV1: true, treesV1: true, dayNo: 2, ranks: {} };
+
+    // 1. Two tanky hostile heroes contesting the hill: both must earn passive hill XP ticks while contested, and neither earns hill hold gold while contested
+    const contestPlans = [
+      mk("a", "warrior", [m, 3], [{ kind: "champ", r: m, c: m }], { level: 10, items: ["vanguard", "hpring"], targets: ["@hill", "b"] }),
+      mk("b", "warrior", [m, N - 4], [{ kind: "champ", r: m, c: m + 1 }], { level: 10, items: ["vanguard", "hpring"], targets: ["@hill", "a"] }),
+    ];
+    const resContest = runBattle(contestPlans, 701, baseOpts);
+    const contestedFrames = (resContest.frames || []).filter(f => Array.isArray(f.h) && f.h[5] === 2);
+    const contestedSecSet = new Set(contestedFrames.map(f => Math.floor(f.t)));
+    const aHeroId = (resContest.meta || []).findIndex(e => e.pid === "a" && e.kind === "champ");
+    const bHeroId = (resContest.meta || []).findIndex(e => e.pid === "b" && e.kind === "champ");
+    const aContestedXp = (resContest.xplog || []).filter(x => x.id === aHeroId && x.a === 1.5 && contestedSecSet.has(Math.floor(x.t))).length;
+    const bContestedXp = (resContest.xplog || []).filter(x => x.id === bHeroId && x.a === 1.5 && contestedSecSet.has(Math.floor(x.t))).length;
+    const contestedHillGold = (resContest.events || []).filter(e => e.ty === "gold" && e.hill && contestedSecSet.has(Math.floor(e.t))).length;
+
+    // 2. Capture stops all hill bonuses (no hill gold or passive 1.5 XP ticks after hillclaim) and @hill advances to next target
+    const capPlans = [
+      mk("a", "warrior", [m, 3], [{ kind: "champ", r: m, c: m }], { level: 15, items: ["daedalus", "vanguard"], targets: ["@hill", "b"] }),
+      mk("b", "mage", [m, N - 4], [{ kind: "champ", r: m, c: N - 5 }], { level: 1, targets: ["a"], front: "guard" }),
+    ];
+    const resCap = runBattle(capPlans, 702, baseOpts);
+    const claimEv = (resCap.events || []).find(e => e.ty === "hillclaim");
+    const claimT = claimEv ? claimEv.t : -1;
+    const goldAfterClaim = claimT >= 0 ? (resCap.events || []).filter(e => e.ty === "gold" && e.hill && e.t > claimT).length : -1;
+    const aCapHeroId = (resCap.meta || []).findIndex(e => e.pid === "a" && e.kind === "champ");
+    const xpAfterClaim = claimT >= 0 ? (resCap.xplog || []).filter(x => x.id === aCapHeroId && x.a === 1.5 && x.t > claimT).length : -1;
+    const aCapRes = resCap.results.find(x => x.pid === "a");
+
+    // 3. Extra kill gold only applies to kills inside the hill radius (not kills outside while hero stands on the hill)
+    const outsidePlans = [
+      mk("a", "warrior", [m, 3], [
+        { kind: "champ", r: m, c: m },
+        { kind: "unit", type: "knight", hp: 1, r: m, c: N - 6 },
+        { kind: "unit", type: "knight", hp: 1, r: m - 1, c: N - 6 },
+      ], { level: 10, targets: ["@hill", "b"] }),
+      mk("b", "mage", [m, N - 4], [
+        { kind: "champ", r: m, c: N - 5 },
+      ], { level: 1, targets: ["a"], front: "guard" }),
+    ];
+    const resOutside = runBattle(outsidePlans, 703, baseOpts);
+    const aOutRes = resOutside.results.find(x => x.pid === "a");
+    // Level 1 hero kill outside hill: base = round((15 + 2*1) * 1) = 17g (would be 21g with old 1.25x map-wide hero-on-hill bonus)
+    const heroGoldOutside = resOutside.goldBreak && resOutside.goldBreak.a ? resOutside.goldBreak.a.heroes : -1;
+
+    return {
+      contestedCount: contestedFrames.length,
+      aContestedXp,
+      bContestedXp,
+      contestedHillGold,
+      claimT,
+      goldAfterClaim,
+      xpAfterClaim,
+      aCapCastles: aCapRes ? aCapRes.castles : 0,
+      aOutKills: aOutRes ? aOutRes.kills : 0,
+      heroGoldOutside,
+    };
+  })()`);
+  assert.ok(r.contestedCount > 0, "Hostile heroes on the hill should contest it");
+  assert.ok(r.aContestedXp > 0 && r.bContestedXp > 0, `Both contesting heroes must earn passive hill XP (got a=${r.aContestedXp}, b=${r.bContestedXp})`);
+  assert.equal(r.contestedHillGold, 0, "No passive hill hold gold should be awarded while contested");
+  assert.ok(r.claimT > 0, "Uncontested lord targeting @hill must claim the hill");
+  assert.equal(r.goldAfterClaim, 0, "Passive hill gold must stop immediately once captured");
+  assert.equal(r.xpAfterClaim, 0, "Passive hill XP must stop immediately once captured");
+  assert.equal(r.aCapCastles, 1, "After @hill completes on capture, army must advance to raze next target");
+  assert.ok(r.aOutKills > 0, "Lord 'a' must kill rival hero outside the hill");
+  assert.equal(r.heroGoldOutside, r.aOutKills * 17, `Each hero kill outside the hill must pay base 17g without map-wide hill bonus (got ${r.heroGoldOutside} for ${r.aOutKills} kills)`);
+});

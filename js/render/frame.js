@@ -212,7 +212,7 @@ function drawZoneLabels() {
   const fs = Math.max(9, ts * .2); ctx.save(); ctx.font = `700 ${fs}px Alegreya, Georgia, serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   Object.entries(g).forEach(([z, tl]) => {
     const far = tl.reduce((a, b) => (hyp(b[0] - CASTLE[0], b[1] - CASTLE[1]) > hyp(a[0] - CASTLE[0], a[1] - CASTLE[1]) ? b : a)); // the zone's outermost tile
-    const text = z === "guard" ? "GUARD" : "FRONT", x = (far[1] + .5) * ts, y = (far[0] + .5) * ts, w = ctx.measureText(text).width + fs;
+    const text = z === "guard" ? "DEFEND" : "ATTACK", x = (far[1] + .5) * ts, y = (far[0] + .5) * ts, w = ctx.measureText(text).width + fs;
     ctx.fillStyle = "rgba(35,24,16,.82)"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, y - fs * .75, w, fs * 1.5, fs * .75) : ctx.rect(x - w / 2, y - fs * .75, w, fs * 1.5); ctx.fill();
     ctx.strokeStyle = ZONE_COL[z]; ctx.lineWidth = Math.max(1, fs * .12); ctx.stroke(); ctx.fillStyle = "#ecdcb4"; ctx.fillText(text, x, y + fs * .05); });
   ctx.restore();

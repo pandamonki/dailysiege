@@ -430,7 +430,7 @@ let ACTIVE_BALANCE_OVERRIDES = {};
     add("BLESS.furyMs", "rituals", "ritual_fury", BLESSINGS.fury[0], "Move speed bonus (0-1)", 0, 1, 0.01, () => BLESS_FURY_MS, v => { BLESS_FURY_MS = v; });
     add("BLESS.furyAs", "rituals", "ritual_fury", BLESSINGS.fury[0], "Attack speed bonus (0-1)", 0, 1, 0.01, () => BLESS_FURY_AS, v => { BLESS_FURY_AS = v; });
     add("BLESS.bastionHp", "rituals", "ritual_bastion", BLESSINGS.bastion[0], "Castle max HP mult", 1, 3, 0.05, () => BLESS_BASTION_HP, v => { BLESS_BASTION_HP = v; });
-    add("BLESS.bastionDmg", "rituals", "ritual_bastion", BLESSINGS.bastion[0], "Towers & Guard damage mult", 1, 3, 0.05, () => BLESS_BASTION_DMG, v => { BLESS_BASTION_DMG = v; });
+    add("BLESS.bastionDmg", "rituals", "ritual_bastion", BLESSINGS.bastion[0], "Towers & Defend damage mult", 1, 3, 0.05, () => BLESS_BASTION_DMG, v => { BLESS_BASTION_DMG = v; });
     add("BLESS.arcaneHp", "rituals", "ritual_arcane", BLESSINGS.arcane[0], "Hero max HP mult", 1, 3, 0.05, () => BLESS_ARCANE_HP, v => { BLESS_ARCANE_HP = v; });
     add("BLESS.arcaneCd", "rituals", "ritual_arcane", BLESSINGS.arcane[0], "Cooldown mult (0.8 = 20% faster)", 0.3, 1, 0.05, () => BLESS_ARCANE_CD, v => { BLESS_ARCANE_CD = v; });
     add("BLESS.undyingHp", "rituals", "ritual_undying", BLESSINGS.undying[0], "Active below HP ratio (0-1)", 0.1, 0.95, 0.05, () => BLESS_UNDYING_HP, v => { BLESS_UNDYING_HP = v; });
@@ -525,7 +525,7 @@ function syncDerivedBalance() {
   if (typeof BLESSINGS !== "undefined") {
     BLESSINGS.siege[1] = `Your army and siege engines deal +${Math.round((BLESS_SIEGE - 1) * 100)}% damage to castles, walls and towers, and take ${Math.round((1 - BLESS_SIEGE_DR) * 100)}% less damage from castles and towers for the battle.`;
     BLESSINGS.fury[1] = `Your whole army moves ${Math.round(BLESS_FURY_MS * 100)}% faster and attacks ${Math.round(BLESS_FURY_AS * 100)}% faster for the entire battle.`;
-    BLESSINGS.bastion[1] = `Your castle has +${Math.round((BLESS_BASTION_HP - 1) * 100)}% max health, and your towers and Guard deal +${Math.round((BLESS_BASTION_DMG - 1) * 100)}% damage for the battle.`;
+    BLESSINGS.bastion[1] = `Your castle has +${Math.round((BLESS_BASTION_HP - 1) * 100)}% max health, and your towers and Defend units deal +${Math.round((BLESS_BASTION_DMG - 1) * 100)}% damage for the battle.`;
     BLESSINGS.arcane[1] = `Your hero gains +${Math.round((BLESS_ARCANE_HP - 1) * 100)}% max health and its abilities recharge ${Math.round((1 - BLESS_ARCANE_CD) * 100)}% faster for the battle.`;
     BLESSINGS.undying[1] = `While below ${BLESS_UNDYING_HP === .5 ? "half" : Math.round(BLESS_UNDYING_HP * 100) + "%"} health, your whole army deals +${Math.round((BLESS_UNDYING_DMG - 1) * 100)}% damage and takes ${Math.round((1 - BLESS_UNDYING_DR) * 100)}% less damage for the entire battle.`;
   }
@@ -535,7 +535,7 @@ function syncDerivedBalance() {
     TWISTS.bloodmoon.note = `Slaying a hero pays ${TWIST_BLOODMOON === 2 ? "double" : TWIST_BLOODMOON + "x"} gold.`;
     TWISTS.siege.note = `Soldiers deal ${Math.round((TWIST_SIEGE - 1) * 100)}% more damage to castles.`;
     TWISTS.iron.note = `Every castle has ${Math.round((TWIST_IRON - 1) * 100)}% more health.`;
-    TWISTS.hill.note = `Holding the battleground pays ${TWIST_HILL} times the gold and experience.`;
+    TWISTS.hill.note = `The Hill pays ${TWIST_HILL} times the bonus gold and experience until captured.`;
     TWISTS.goldrush.note = `Contracts pay ${TWIST_GOLDRUSH === 2 ? "double" : TWIST_GOLDRUSH + "x"} gold.`;
     TWISTS.glory.note = `Completed contracts pay +${TWIST_GLORY} bonus point${TWIST_GLORY === 1 ? "" : "s"}.`;
   }

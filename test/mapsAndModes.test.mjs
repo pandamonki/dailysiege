@@ -188,6 +188,26 @@ test("Figure-8 enforces strict cliff-ledge and stair-side boundaries and keeps s
       assert.ok(r < f.stairY0 - 0.5 || r > f.stairY1 - 0.5, `deploy tile ${k} must not lie on the stairs`);
     }
   }
+  // Across all 2..12 players: enforce >= 6-tile minimum spacing, mirror symmetry, and equal deploy zone sizes
+  const hyp = sim.get("hyp");
+  for (let n = 2; n <= 12; n++) {
+    const Ln = seatLayout(n, true, "figure8");
+    const TGn = treeGeom(n, Ln.N, Ln.castles, "figure8");
+    const ctrCol = (Ln.N - 1) / 2;
+    for (let i = 0; i < n; i++) {
+      const [ri, ci] = Ln.castles[i];
+      assert.equal(mapTreeHit(TGn, ci + 0.5, ri + 0.5), null, `figure8 n=${n}: castle ${i} must be inside plateau/valley`);
+      // Mirror partner must exist at [ri, 2*ctrCol - ci]
+      const mirrorCol = Math.round(2 * ctrCol - ci);
+      assert.ok(Ln.castles.some(([r, c]) => r === ri && c === mirrorCol), `figure8 n=${n}: castle [${ri},${ci}] must have mirror partner at [${ri},${mirrorCol}]`);
+      for (let j = i + 1; j < n; j++) {
+        const d = hyp(ri - Ln.castles[j][0], ci - Ln.castles[j][1]);
+        assert.ok(d >= 6, `figure8 n=${n}: castles ${i} and ${j} too close (${d.toFixed(2)} < 6)`);
+      }
+    }
+    const sizes = new Set(Ln.castles.map(cs => zoneFor(cs, Ln.N, Ln.castles, true, "figure8").size));
+    assert.equal(sizes.size, 1, `figure8 n=${n}: all players must have equal deploy zone sizes (got ${[...sizes].join(",")})`);
+  }
 });
 
 test("Three Trails honeycomb has dense forest cover and 3 pathways per base for 4..12 lords", () => {
