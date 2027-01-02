@@ -3,6 +3,11 @@
 // separated into Large changes (which also get an entry at the TOP of RELEASES here with size: "large"
 // to show a popup on next login) and Small changes (which stay in PATCHES without triggering a popup).
 const RELEASES = [
+  { id: "2.1", size: "large", title: "v2.1 · Spell Damage, Hill Bonuses & Castle Defence", sub: "Dota-style spell damage and diminishing spell resistance, tougher keeps against ultimates, and cleaner Hill rules.", items: [
+    ["Spell Damage & Diminishing Resistance", "Hero abilities and spell procs now deal Spell damage (ignoring physical armour), with 25% base spell resistance on heroes and 10% on units, stacking multiplicatively with Spellward Hood, Cloak of Warding, and Pipe of Insight."],
+    ["Castle Spell Protection & Ultimate Timing", "Castles and towers now take 35% damage from spells so ultimates cannot one-shot keeps, and ultimates start 70% charged so armies have more time to clash first."],
+    ["Hill Bonuses & Castle Defence", "Contested Hill battles now grant passive XP, Hill kill bonuses stay strictly inside the Hill until capture, troops prioritize enemies attacking your keep first, and Spellward Hood replaces Zeal Bracers in Tier 1."],
+  ] },
   { id: "2.0", size: "large", title: "v2.0 · Major Balance & War Rework", sub: "Overhauled scoring and economy, a 4-tier item shop, flying Dragons, hero balance, and the Tavern Bounty Board.", items: [
     ["Scoring & Economy Overhaul", "Last 3 castles score 3/2/1 (5/3/2 on Day 7), 30s cumulative Hill capture (with abandoned Divine Rapiers rising from the stone for the 30s King of the Hill), Kingslayer bonuses, free waves per castle tier, 50% older unit refunds, and a rebalanced daily gold curve."],
     ["4-Tier Item Shop & Hero Balance", "All 46 items sorted into 4 tiers with 15 new items, Captains equip any non-Rapier item at 50% scale, cooldown-based ultimates, combat caps, and a full balance pass across all five heroes."],
