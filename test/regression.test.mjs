@@ -3913,3 +3913,43 @@ test("Muster Hall bot buttons work with no warpanel sheet open and respect sitti
   const botsSrc = fs.readFileSync(path.join(ROOT, "functions/lib/bots.js"), "utf8");
   assert.match(botsSrc, /sitOutWar/, "functions/lib/bots.js must account for sitting-out players when counting seats");
 });
+
+test("Golden Cock title starts with xanthopsia and passes weekly to highest gold earner", () => {
+  const game = loadSim({ extraFiles: WORLD_FILES });
+  const out = game.run(`(() => {
+    const players = {
+      u1: { nick: "xanthopsia", real: "Lachie" },
+      u2: { nick: "IronDuke", real: "Josh" },
+      u3: { nick: "Shadow", real: "Sam" },
+    };
+    const beforeAny = wGoldenCock([{ war: 1, top: [{ pid: "u2", pts: 10 }] }], players);
+    const gcWar2 = warGoldenCock({
+      rank: [
+        { pid: "u2", name: "IronDuke", pts: 15, gold: 420 },
+        { pid: "u3", name: "Shadow", pts: 10, gold: 680 },
+        { pid: "u1", name: "xanthopsia", pts: 12, gold: 510 },
+      ],
+    });
+    const afterWar2 = wGoldenCock([
+      { war: 1, top: [{ pid: "u2", pts: 10 }] },
+      { war: 2, top: [{ pid: "u2", pts: 15 }], goldenCock: gcWar2 },
+    ], players);
+    const gcWar3 = warGoldenCock({
+      rank: [
+        { pid: "u2", name: "IronDuke", pts: 14, gold: 900 },
+        { pid: "u3", name: "Shadow", pts: 11, gold: 600 },
+      ],
+    });
+    const afterWar3 = wGoldenCock([
+      { war: 1, top: [{ pid: "u2", pts: 10 }] },
+      { war: 2, top: [{ pid: "u2", pts: 15 }], goldenCock: gcWar2 },
+      { war: 3, top: [{ pid: "u2", pts: 14 }], goldenCock: gcWar3 },
+    ], players);
+    return { beforeAny, gcWar2, afterWar2, afterWar3 };
+  })()`);
+  assert.equal(out.beforeAny, "u1", "should default to xanthopsia before any war records goldenCock");
+  assert.equal(out.gcWar2.pid, "u3", "warGoldenCock should pick highest gold earner");
+  assert.equal(out.gcWar2.gold, 680);
+  assert.equal(out.afterWar2, "u3", "title should pass to war 2 highest gold earner");
+  assert.equal(out.afterWar3, "u2", "title should continue passing to war 3 highest gold earner");
+});

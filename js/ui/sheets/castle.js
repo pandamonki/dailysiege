@@ -138,7 +138,8 @@ function castleSheet() {
         `${lk ? "Held by a rival" : fullI ? "Slots full" : esc(it.name)} · <b>${buyCost(ik)}g</b><small class="shop-offer-desc">${esc(itemDesc(ik))}</small>`))}</div>`;
   }
   if (tab === "banner") {
-    const b = S.banner || defaultBanner(), ok = canBanner();
+    const meId = (isLive() || inLobby()) && typeof LIVE !== "undefined" && LIVE.uid ? LIVE.uid : "you";
+    const b = (typeof effectiveBanner === "function" ? effectiveBanner(meId, S.banner || defaultBanner()) : (S.banner || defaultBanner())), ok = canBanner();
     const options = (title, key, choices) => `<div class="sec"><h3>${title}</h3><div class="banner-options" role="group" aria-label="${title}">${choices.map(([value, name]) => {
       // Show each feature in isolation. Only the large shield combines both choices.
       const mini = key === "pat" ? { pat: value, c2: b.c2 } : { pat: "solid", em: value };
@@ -148,7 +149,7 @@ function castleSheet() {
     body = `${S.ob === 3 ? `<div class="obbox"><b>Step 2 of 2 · Design your banner</b><span>Choose a pattern, an emblem and a second colour.</span><button class="btn wax" data-act="obdone">${inLobby() ? "Finish" : "Finish: to the battlefield →"}</button></div>` : ""}${ok ? "" : `<p class="muted">Banners lock after Day 1.</p>`}
       <div class="bpreview"><img alt="Your coat of arms" src="${bannerURL(gameMode === "friends" ? { ...b, c1: MY_COLOR } : b, MY_COLOR, 120, 160)}"></div>
       ${options("Pattern", "pat", BANNER_PATS)}
-      ${options("Emblem", "em", BANNER_EMS)}
+      ${options("Emblem", "em", bannerEmblemsForMe())}
       <div class="sec"><h3>Second colour</h3>${sw("c2", b.c2)}</div>
       ${gameMode === "friends" ? "" : `<div class="sec"><h3>Your taunts</h3>${tauntFields(b)}
         <p class="muted">Spoken when you win the battle or knock out a rival hero or castle.</p></div>`}`;

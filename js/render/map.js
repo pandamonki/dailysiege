@@ -506,7 +506,7 @@ function drawFlag(c, x, y, w, h, color, t, em, ban) {
     c.strokeStyle = "rgba(0,0,0,.35)"; c.lineWidth = 1; c.stroke();
   }
   if (em && em !== "none") { const ex = x + w * .5, ey = y - h * .78 + Math.sin(t * 4 + 3) * h * .03, es = h * .15, dark = lumOf(color) > .5;
-    c.save(); c.fillStyle = dark ? "#1e140c" : "#f4ead0"; c.strokeStyle = dark ? "#f4ead0" : "#1e140c"; c.lineWidth = Math.max(1, ts * .018); c.beginPath(); emblemPath(c, em, ex, ey, es); c.stroke(); c.fill(); c.restore(); }
+    c.save(); drawBannerEmblem(c, em, ex, ey, es, dark, Math.max(1, ts * .018)); c.restore(); }
 }
 // Castles as pixel sprites, in the same design the shape art had: a stone curtain wall with crenels, two corner towers with roofs in the owner's colour and a taller keep
 // (the crest and the flag are painted on top). A Fortress adds side walls with turrets, a Citadel gold trim and finials. 20.8 sprite pixels to a tile.
@@ -587,9 +587,10 @@ function drawCastle(r, q, color, t, label, rel, st, ban, tier, crown, badges, si
     let tx = cx - tw / 2 + ts * .1;
     if (rel) { ctx.fillStyle = rel === "ally" ? "#47b04b" : "#d4402f"; ctx.beginPath(); ctx.arc(tx + ts * .1, ly + ts * .17, ts * .09, 0, 7); ctx.fill(); tx += ts * .25; }
     ctx.fillStyle = "#3a2614"; ctx.textBaseline = "middle"; ctx.textAlign = "start"; ctx.fillText(label, tx, ly + ts * .18);
-    if (badges && (badges.king || badges.bronson || badges.traitor)) {
+    if (badges && (badges.king || badges.gcock || badges.bronson || badges.traitor)) {
       const pills = [];
       if (badges.king) pills.push(["KING", "#f4c430", "#7a5208", "#3a2204"]);
+      if (badges.gcock) pills.push(["GOLDEN COCK", "#2b1c08", "#d49b1a", "#ffd859"]);
       if (badges.bronson) pills.push(["BRONSON", "#a96428", "#5e3310", "#ffffff"]);
       if (badges.traitor) pills.push(["TRAITOR", "#c81e1e", "#5a0808", "#fff5f5"]);
       const fs = Math.max(9, Math.round(ts * .21)), ph = ts * .27, pad = ts * .1, gap = ts * .06, py = ly + ts * .38;

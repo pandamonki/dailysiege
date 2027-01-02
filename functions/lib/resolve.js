@@ -89,6 +89,11 @@ async function loadWorld(gameRef, cfg, day, profiles = null) {
     const banner = { ...(st.banner || pub.banner), ...plain(profileTaunts(pub.banner)) };
     W.players[d.id] = { fromWeek: pub.fromWeek, joinedAt: pub.joinedAt, nick: pub.nick || "", real: pub.real || "", ...teamF, ...mid, state: Object.assign({}, st, { cls: pub.cls || st.cls, banner }), plans };
   }));
+  const gcock = typeof g().get("wGoldenCock") === "function" ? g().get("wGoldenCock")(config.hall, W.players) : null;
+  if (gcock && W.players[gcock] && W.players[gcock].state) {
+    const b0 = W.players[gcock].state.banner || g().get("defaultBanner")();
+    W.players[gcock].state.banner = { ...b0, em: "gpenis" };
+  }
   return W;
 }
 
@@ -345,11 +350,22 @@ async function endWar(db, gameRef, now) {
   const summary = buildWarHallSummary(warBattles, fullNames, war, cfg.modeId || null);
   const top = ranked.slice(0, 3).map(pid => ({ pid, name: names[pid] || "A lord", pts: stats[pid].pts, ...hallVisualFromSummary(summary, pid) }));
   const bronson = rawBronson ? { ...rawBronson, ...hallVisualFromSummary(summary, rawBronson.pid) } : null;
-  const entry = top.length ? { war, at: now, top, ...(bronson ? { bronson } : {}), ...(summary ? { summary } : {}) } : null;
+  const warGC = g().get("warGoldenCock");
+  const goldenCock = typeof warGC === "function" ? plain(warGC(summary)) : null;
+  const entry = top.length ? { war, at: now, top, ...(bronson ? { bronson } : {}), ...(goldenCock ? { goldenCock } : {}), ...(summary ? { summary } : {}) } : null;
   const hall = (cfg.hall || []).concat(entry ? [entry] : []).slice(-50);
   const close = +cfg.nextClose > 0 ? +cfg.nextClose : 0, b = db.batch();
   b.update(gameRef, { war: war + 1, lobby: true, lobbyEnds: close ? now + close * 36e5 : FieldValue.delete(), createdAt: now, hall });
-  pubs.forEach(d => { const p = d.data(); if (!p.left) b.update(d.ref, { fromWeek: "0000-00-00" }); });
+  pubs.forEach(d => {
+    const p = d.data();
+    if (p.left) return;
+    const patch = { fromWeek: "0000-00-00" };
+    if (goldenCock && goldenCock.pid) {
+      if (d.id === goldenCock.pid) patch["banner.em"] = "gpenis";
+      else if (p.banner && p.banner.em === "gpenis") patch["banner.em"] = "none";
+    }
+    b.update(d.ref, patch);
+  });
   await b.commit();
 }
 
