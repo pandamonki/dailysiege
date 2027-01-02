@@ -148,6 +148,26 @@ function adminConfirmWar(id) {
 const ADM_FILTERS = { draft: "Draft", scheduled: "Scheduled", published: "Live", archived: "Hidden" };
 const ADM_CATEGORIES = { announcement: "Announcement", patch: "Patch notes", event: "Event", maintenance: "Maintenance" };
 const ADM_LINKS = { "": "None", tavern: "Open Tavern", shop: "Open Shop", alli: "Open Allies", orders: "Open Orders", patch: "View patch notes" };
+function admPatchChoices(current = "") {
+  const out = { "": "Latest (top of patch notes)" };
+  const list = typeof PATCHES !== "undefined" && Array.isArray(PATCHES) ? PATCHES : [];
+  for (const p of list) {
+    const k = typeof patchVersionKey === "function" ? patchVersionKey(p) : String((p && p.v) || "").match(/^v\d+(?:\.\d+)*/)?.[0] || "";
+    if (k && !out[k]) out[k] = p.v;
+  }
+  if (current && !out[current]) out[current] = current;
+  return out;
+}
+function admLinkLabel(target) {
+  if (!target) return ADM_LINKS[""];
+  if (ADM_LINKS[target]) return ADM_LINKS[target];
+  if (String(target).startsWith("patch:")) {
+    const ver = String(target).slice(6);
+    const choices = admPatchChoices(ver);
+    return `${ADM_LINKS.patch} · ${choices[ver] || ver}`;
+  }
+  return String(target);
+}
 const admZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "Local time";
 const admNotice = id => sheet.data?.announcements?.find(a => a.id === id);
 function adminEdit(id, copy = false) {
@@ -156,10 +176,13 @@ function adminEdit(id, copy = false) {
   if (!a || (id && !copy && !["draft", "scheduled", "published"].includes(a.status))) return;
   const live = !copy && a.status === "published";
   const alreadyPushed = !copy && !!(a.delivery || a.pushSentAt);
+  const rawCta = a.ctaTarget || "";
+  const isPatchVer = rawCta.startsWith("patch:");
   const draft = {
     id: copy || !id ? crypto.randomUUID() : id, version: copy ? 0 : a.version || 0,
     title: copy ? (a.title + " (Copy)").slice(0, 120) : a.title || "", sub: a.sub || "", body: a.body || "",
-    image: a.image || "", category: a.category || "announcement", ctaTarget: a.ctaTarget || "", ctaLabel: a.ctaLabel || "",
+    image: a.image || "", category: a.category || "announcement",
+    ctaTarget: isPatchVer ? "patch" : rawCta, ctaPatch: isPatchVer ? rawCta.slice(6) : "", ctaLabel: a.ctaLabel || "",
     showPopup: a.showPopup !== false, inPatchNotes: a.inPatchNotes !== false, pinned: !!a.pinned,
     timing: !copy && !live && (a.timing === "schedule" || a.publishAt) ? "schedule" : "now",
     publishAt: copy || live ? "" : toLocalInput(a.publishAt), expiresAt: copy ? "" : toLocalInput(a.expiresAt),
@@ -191,7 +214,9 @@ function adminPayload(d, draft = false) {
     }
   }
   if (!draft && !(d.showPopup || d.inPatchNotes || d.sendPush)) throw new Error("Choose at least one delivery channel.");
-  return { ...d, title: d.title.trim(), sub: d.sub.trim(), body: d.body.trim(), pushBody: d.pushBody.trim(), ctaLabel: d.ctaLabel.trim(),
+  const { ctaPatch, ...rest } = d;
+  const ctaTarget = d.ctaTarget === "patch" && ctaPatch ? "patch:" + ctaPatch : d.ctaTarget;
+  return { ...rest, ctaTarget, title: d.title.trim(), sub: d.sub.trim(), body: d.body.trim(), pushBody: d.pushBody.trim(), ctaLabel: d.ctaLabel.trim(),
     pinned: !!(d.inPatchNotes && d.pinned), timing: live ? "now" : d.timing, mode: draft ? "draft" : scheduled ? "schedule" : "publish", publishAt, expiresAt };
 }
 function adminStep() {
@@ -249,6 +274,7 @@ document.addEventListener("change", async e => {
   if (admSel) {
     d[admSel] = el.value;
     if (admSel === "timing" && d.timing === "now") d.publishAt = "";
+    if (admSel === "ctaTarget" && d.ctaTarget !== "patch") d.ctaPatch = "";
   }
   if (el.id === "adm-img-file" && el.files?.[0]) {
     page.uploading = true; render();
@@ -274,7 +300,7 @@ function admBtn(label, act, v = "", cls = "", k = "", disabled = false) {
 const admRow = (...buttons) => `<div class="row adm-aacts">${buttons.join("")}</div>`;
 const admDecision = (secondary, primary) => `<div class="decision-footer">${admBtn(secondary, "admback")}${primary}</div>`;
 const admKV = (key, value) => `<div class="adm-kv"><span>${key}</span><b>${esc(String(value))}</b></div>`;
-const admSelect = (label, field, choices, value) => `<label class="adm-lbl">${label}<select data-adm-sel="${field}">${Object.entries(choices).map(([k, v]) => `<option value="${k}"${value === k ? " selected" : ""}>${v}</option>`).join("")}</select></label>`;
+const admSelect = (label, field, choices, value) => `<label class="adm-lbl">${label}<select data-adm-sel="${field}">${Object.entries(choices).map(([k, v]) => `<option value="${esc(k)}"${value === k ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>`;
 const admBackBtn = (label = "Back") => admBtn("← " + label, "admback");
 function admFrame(title, sub, content) {
   const status = sheet.saving ? '<p role="status">Saving…</p>' : sheet.error ? `<p role="alert" class="tip">${esc(sheet.error)}</p>` : "";
@@ -366,7 +392,7 @@ function admReview(a, pushOnly = false) {
   const preview = `<article class="adm-preview"><small>${esc(ADM_CATEGORIES[a.category] || "Announcement")}</small><h3>${esc(a.title)}</h3>
     ${a.sub ? `<p>${esc(a.sub)}</p>` : ""}${a.image ? `<img class="ann-banner" src="${esc(a.image)}" alt="">` : ""}
     <div class="ann-text">${formatAnnBody(a.body)}</div>
-    ${a.ctaTarget ? admKV("Button label", a.ctaLabel || "Check it out") + admKV("Action", ADM_LINKS[a.ctaTarget]) : ""}</article>`;
+    ${a.ctaTarget ? admKV("Button label", a.ctaLabel || "Check it out") + admKV("Action", admLinkLabel(a.ctaTarget)) : ""}</article>`;
   const push = pushOnly || a.sendPush || a.pendingPush || a.delivery;
   const text = a.pushBody || a.body.replace(/^[\s\-•*]+/gm, "").replace(/\s+/g, " ").trim().slice(0, 220);
   const time = a.publishedAt || a.publishAt;
@@ -404,6 +430,7 @@ function admEditor() {
       <label class="adm-lbl">Message<textarea data-adm-input="body" rows="5" maxlength="4000">${esc(d.body)}</textarea></label>
       ${admSelect("Category", "category", ADM_CATEGORIES, d.category)}
       ${admSelect("Action button", "ctaTarget", ADM_LINKS, d.ctaTarget)}
+      ${d.ctaTarget === "patch" ? admSelect("Patch version", "ctaPatch", admPatchChoices(d.ctaPatch), d.ctaPatch) : ""}
       ${d.ctaTarget ? field("ctaLabel", "Button label (optional)", 40) : ""}
       <div class="adm-imgrow"><label class="btn small wood adm-filebtn">Upload image<input id="adm-img-file" type="file" accept="image/*" hidden${sheet.uploading ? " disabled" : ""}></label>
       ${sheet.uploading ? '<small role="status">Preparing image…</small>' : ""}

@@ -1080,6 +1080,10 @@ const PATCHES = [
     "Online wars with friends, bot lords, hero skill trees and reinforcement waves.",
   ] },
 ];
+function patchVersionKey(p) {
+  const m = String((p && p.v) || "").match(/^v\d+(?:\.\d+)*/);
+  return m ? m[0] : "";
+}
 function patchSheet() {
   const sec = (t, a) => a && a.length ? `<div class="sec"><h3>${t}</h3><ul class="notes">${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
   const badge = s => s === "large" ? `<span class="adm-tag host">Major</span>` : s === "small" ? `<span class="adm-tag">Small</span>` : "";
@@ -1096,11 +1100,14 @@ function patchSheet() {
   entries.sort((a, b) => b.day - a.day ||
     Number(!!b.patch) - Number(!!a.patch) || b.time - a.time);
   const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+  const focus = typeof sheet !== "undefined" && sheet && sheet.highlightPatch ? sheet.highlightPatch : "";
   const html = entries.map(({ patch: p, notice: a, day }) => {
     const date = day ? ` <small class="muted">· ${shortDate.format(day)}</small>` : "";
     if (p) {
+      const ver = patchVersionKey(p);
       const customSecs = p.sections && p.sections.length ? p.sections.map(([t, a]) => sec(esc(t), a)).join("") : "";
-      return `<h3>${esc(p.v)} ${badge(p.size)}${date}</h3>${p.img ? `<div class="santa-ev-banner" style="margin:6px 0 8px"><img alt="" src="${p.img}"></div>` : ""}${customSecs}${sec("Large changes", p.large)}${sec("Small changes & fixes", p.small || p.items)}${sec("Bug fixes", p.fixes)}${sec("Balance", p.balance)}${sec("Game changes", p.changes)}`;
+      const inner = `<h3>${esc(p.v)} ${badge(p.size)}${date}</h3>${p.img ? `<div class="santa-ev-banner" style="margin:6px 0 8px"><img alt="" src="${p.img}"></div>` : ""}${customSecs}${sec("Large changes", p.large)}${sec("Small changes & fixes", p.small || p.items)}${sec("Bug fixes", p.fixes)}${sec("Balance", p.balance)}${sec("Game changes", p.changes)}`;
+      return `<div class="patch-entry${focus && focus === ver ? " patch-focus" : ""}" data-patch="${esc(ver)}">${inner}</div>`;
     }
     const catLbl = (typeof ANN_CAT_LABEL === "object" && ANN_CAT_LABEL[a.category]) || "Announcement";
     const catCls = (typeof ANN_CAT_CLS === "object" && ANN_CAT_CLS[a.category]) || "ok";
