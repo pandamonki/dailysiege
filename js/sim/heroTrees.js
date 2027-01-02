@@ -305,7 +305,7 @@ function makeTreeKit(X) {
     if (ph && tgt.pz && tgt.pz.until > now && tgt.pz.by && rk(tgt.pz.by, 1, 3)) m *= 1 + V(tgt.pz.by, 1, 3, 0) / 100;
     if (isSpell && tgt.dots.length) { const bd = tgt.dots.find(x => x.key === "burn" && x.until > now && x.src && x.src.tr && rk(x.src, 0, 3)); if (bd) m *= 1 + V(bd.src, 0, 3, 0) / 100; }
     if ((fxv(tgt, "root") || fxv(tgt, "frozen") || fxv(tgt, "slow")) && tgt.shatter && tgt.shatter.until > now) m *= 1 + tgt.shatter.val;
-    if (atype === "pierce" && fxv(tgt, "vulnpierce")) m *= 1 + fxv(tgt, "vulnpierce");
+    if (fxv(tgt, "vulnpierce") && (atype === "pierce" || (src && (src.cls === "archer" || src.key === "sniper")))) m *= 1 + fxv(tgt, "vulnpierce");
     if (src && fxv(tgt, "vulnrng") && (src.key === "bowman" || src.key === "sniper" || src.key === "centaur" || src.key === "mage" || src.cls === "mage" || src.cls === "archer")) m *= 1 + fxv(tgt, "vulnrng");
     return m;
   }
