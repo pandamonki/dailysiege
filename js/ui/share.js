@@ -261,10 +261,12 @@ async function shareCanvas(s) {
   u.text("⚔ K/D/A · ☠ Units · ♜ Castles", W - 76, y + 32, "italic @ " + u.BODY, 22, u.SOFT, "right", 400);
   y += 48;
   const kingPid = typeof campaignKing === "function" && isLive() ? campaignKing() : null;
+  const gcockPid = typeof goldenCockPid === "function" && isLive() ? goldenCockPid() : null;
   const bronPid = !s.teamGroups && s.table.length >= 2 && s.table.some(l => l.pts > 0) ? s.table[s.table.length - 1].pid : null;
   const badgesOf = l => {
     const pills = [];
     if (l.pid && l.pid === kingPid) pills.push(["KING", "#f4c430", "#7a5208", "#3a2204"]);
+    if (l.pid && l.pid === gcockPid) pills.push(["GOLDEN COCK", "#2b1c08", "#d49b1a", "#ffd859"]);
     if (l.pid && l.pid === bronPid) pills.push(["BRONSON", "#a96428", "#5e3310", "#ffffff"]);
     if (l.pid && typeof lordBadges === "function" && lordBadges(l.pid).traitor) pills.push(["TRAITOR", "#7e1d16", "#440d09", "#ffded7"]);
     return pills;
@@ -406,6 +408,7 @@ async function warShareCanvas(W, mePid) {
   const rowH = Math.min(84, Math.floor((H - 84 - y) / Math.max(1, rows.length)));
   const kingPid = typeof campaignKing === "function" && isLive() ? campaignKing() : (champ && champ.pid);
   const hallEntry = !W.practice && typeof LIVE === "object" && LIVE && LIVE.config && Array.isArray(LIVE.config.hall) ? LIVE.config.hall.find(h => h.war === W.war) : null;
+  const gcockPid = hallEntry && hallEntry.goldenCock ? hallEntry.goldenCock.pid : (typeof goldenCockPid === "function" && isLive() ? goldenCockPid() : null);
   const bronPid = hallEntry && hallEntry.bronson ? hallEntry.bronson.pid : (W.rank.length >= 2 && W.rank.some(p => p.pts > 0) ? W.rank[W.rank.length - 1].pid : null);
   rows.forEach(p => {
     const rk = W.rank.indexOf(p) + 1, isMe = p.pid === mePid, ch = rowH - 8;
@@ -419,6 +422,7 @@ async function warShareCanvas(W, mePid) {
     else u.drawCrest(174, cy, p.color, 14);
     const pills = [];
     if (p.pid && p.pid === kingPid) pills.push(["KING", "#f4c430", "#7a5208", "#3a2204"]);
+    if (p.pid && p.pid === gcockPid) pills.push(["GOLDEN COCK", "#2b1c08", "#d49b1a", "#ffd859"]);
     if (p.pid && p.pid === bronPid) pills.push(["BRONSON", "#a96428", "#5e3310", "#ffffff"]);
     const nameX = 214, maxW = pills.length ? 360 : 500;
     u.text(nm(p), nameX, y + 32, (isMe ? "700 " : "") + "@ " + u.BODY, 32, u.INK, "left", maxW);

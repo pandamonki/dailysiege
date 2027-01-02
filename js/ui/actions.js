@@ -357,6 +357,7 @@ const A = {
     toast(`${it.name} ${full ? "refunded" : "sold"} (+${refund}g).${returned ? " " + ITEMS[returned].name + " equipped." : ""}`);
   },
   bset: (v, k) => { if (!canBanner()) { toast("Banners are designed on Day 1."); return; }
+    if (v === "em" && k === "gpenis" && !canUseGoldenPenis()) return;
     if (v === "c1") {
       if (gameMode !== "friends") { if (takenColours()[k]) { toast("That colour belongs to " + takenColours()[k] + "."); return; } S.banner = { ...(S.banner || defaultBanner()), c1: k === YOU_COLOR ? null : k }; return; }
       if (!inLobby()) { toast("Team colours are fixed once the war begins."); return; }

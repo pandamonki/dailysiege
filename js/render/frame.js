@@ -89,7 +89,8 @@ function draw(t) {
     if (isTwoSides) {
       if (silk) { if (pos[1] + .5 < N / 2) westSilk = westSilk || silk; else eastSilk = eastSilk || silk; }
     } else queueRoadBanners(items, pos, silk);
-    items.push([pos[0] + .88, () => drawCastle(...pos, color, t, label, rel, null, banner, tier, bountyRank(id), bd(id), silk)]);
+    const ban = typeof effectiveBanner === "function" ? effectiveBanner(id, banner) : banner;
+    items.push([pos[0] + .88, () => drawCastle(...pos, color, t, label, rel, null, ban, tier, bountyRank(id), bd(id), silk)]);
   };
   for (const rv of RIVALS) {
     const rel = S.lists ? bucketOf(rv.id) : null;

@@ -528,6 +528,7 @@
 /* Post-war continuation: KING badge (overall cross-war leader), BRONSON tag (weekly bottom lord), and Overall Standings card */
 .lordtag { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: .06em; padding: 1px 6px; border-radius: 4px; margin-left: 5px; vertical-align: 1px; line-height: 1.3; text-transform: uppercase; white-space: nowrap; }
 .lordtag.king { background: linear-gradient(180deg, #f8d458, #d49b1a); color: #3a2204; border: 1px solid #8a5c08; }
+.lordtag.gcock { background: linear-gradient(180deg, #3b2609, #1f1304); color: #ffd859; border: 1px solid #d49b1a; box-shadow: 0 0 6px rgba(245,197,66,.45); }
 .lordtag.bronson { background: linear-gradient(180deg, #b87333, #8c4f1d); color: #ffffff; border: 1px solid #5e3310; }
 .lordtag.traitor { background: linear-gradient(180deg, #dc2626, #8b1010); color: #fff5f5; border: 1px solid #4c0505; box-shadow: 0 0 6px rgba(220,38,38,.45); }
 /* Post-match "Branded a Traitor" ceremony overlay */
