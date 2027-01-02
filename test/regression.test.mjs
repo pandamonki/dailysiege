@@ -4209,3 +4209,43 @@ test("regression: units and hero prioritize enemies actively attacking their cas
   assert.ok(r.heroDist <= 1.6, `Hero must rush the enemy attacking its castle over a closer decoy (dist=${r.heroDist.toFixed(2)})`);
   assert.ok(r.footDist <= 1.8, `Defending unit must rush the enemy attacking its castle over a closer decoy (dist=${r.footDist.toFixed(2)})`);
 });
+
+test("Marksman Pinning Shot boosts Archer's own hero-typed attacks and Sniper shots", () => {
+  const out = sim.run(`(() => {
+    const L = seatLayout(8), m = Math.floor(L.N / 2);
+    const runWithPin = (pinRank, withSniper) => {
+      const a = {
+        pid: "a", me: true, name: "A", color: "#2f5fa8", cls: "archer", level: 12,
+        castle: L.castles[0], ranks: { a1: 0, a2: 0, a3: 0, ult: 0 },
+        tree: { b1: [2, 4, 0, pinRank, 0, 0], b2: [0, 0, 0, 0, 0, 0], b3: [0, 0, 0, 0, 0, 0], base: 1 },
+        picks: {}, triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] },
+        gear: { weapon: 0, armour: 0, charm: 0 }, defences: {}, stance: "aggressive", noRetreat: true,
+        prio: ["Enemy heroes"], rules: [], items: [],
+        pieces: [{ kind: "champ", r: m, c: m - 3 }, ...(withSniper ? [{ kind: "unit", type: "sniper", lvl: 1, hp: 1, r: m + 1, c: m - 3 }] : [])],
+        pacts: [], hostile: [], betray: {}, balV5: true, lvlV2: true, zoneV1: true,
+      };
+      const b = {
+        pid: "b", me: false, name: "B", color: "#b8322a", cls: "warrior", level: 12,
+        castle: L.castles[4], ranks: { a1: 0, a2: 0, a3: 0, ult: 0 },
+        tree: { b1: [4, 0, 0, 0, 0, 0], b2: [0, 0, 0, 0, 0, 0], b3: [0, 0, 0, 0, 0, 0], base: 1 },
+        picks: {}, triggers: { a1: TRIGGERS[1], a2: TRIGGERS[2], a3: TRIGGERS[0], ult: TRIGGERS[1] },
+        gear: { weapon: 0, armour: 0, charm: 0 }, defences: {}, stance: "aggressive", noRetreat: true,
+        prio: ["Enemy heroes"], rules: [], items: [],
+        pieces: [{ kind: "champ", r: m, c: m + 2 }],
+        pacts: [], hostile: [], betray: {}, balV5: true, lvlV2: true, zoneV1: true,
+      };
+      const res = runBattle([a, b], 4242, { fast: true, duel: {}, N: L.N, ultV2: true, balV2: true, balV3: true, balV4: true, treesV1: true, heroV3: true, dayNo: 4 });
+      const archer = (res.tel.ents || []).find(e => e.kind === "champ" && e.pid === "a");
+      const sniper = (res.tel.ents || []).find(e => e.kind === "unit" && e.pid === "a");
+      return { archerDmg: archer ? archer.dealt : 0, sniperDmg: sniper ? sniper.dealt : 0 };
+    };
+    return {
+      solo0: runWithPin(0, false).archerDmg,
+      solo2: runWithPin(2, false).archerDmg,
+      snipe0: runWithPin(0, true).sniperDmg,
+      snipe2: runWithPin(2, true).sniperDmg,
+    };
+  })()`);
+  assert.ok(out.solo2 > out.solo0, `Pinning Shot rank 2 must raise Archer's own damage (got ${out.solo2} vs ${out.solo0})`);
+  assert.ok(out.snipe2 > out.snipe0, `Pinning Shot rank 2 must raise allied Dwarven Sniper damage (got ${out.snipe2} vs ${out.snipe0})`);
+});

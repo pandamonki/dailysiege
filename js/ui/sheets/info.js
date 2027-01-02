@@ -688,7 +688,7 @@ const PATCHES = [
       "Simplified King of the Hill bonuses: while the Hill is unclaimed, all heroes battling on it earn passive XP (even while contested), kills inside the Hill radius pay +50% XP and +25% gold (extra gold no longer applies to kills outside the Hill), and uncontested holders earn +1g/sec.",
       "The Golden Hill twist now boosts all Hill gold and XP bonuses by 2.5×, and every Hill bonus ends immediately once the Hill is captured at 30 seconds so armies move cleanly to their next target.",
       "Heroes and units now always prioritize enemies actively attacking their own castle first, and when your castle position or map size changes, walls, towers, and traps move to reserve so you can redeploy them freely.",
-      "Replaced Zeal Bracers in Tier 1 with Spellward Hood (300g, +10% spell resistance) to remove the overlap with Quicksilver Gloves and add an early spell-resistance starter; also fixed a bug where item spell resistance was cleared during hero setup.",
+      "Replaced Zeal Bracers in Tier 1 with Spellward Hood (300g, +10% spell resistance) to remove the overlap with Quicksilver Gloves and add an early spell-resistance starter; also fixed a bug where item spell resistance was cleared during hero setup, and fixed Marksman's Pinning Shot to amplify Archer and Dwarven Sniper hits.",
     ]] ] },
   { v: "v2.0 · Major Balance & War Rework", date: "2027-01-01", size: "large",
     sections: [["Scoring Overhaul", [
@@ -734,7 +734,7 @@ const PATCHES = [
       "Arcane — Arcane Mastery: attack damage +12.5/18.75/25/31.25 → +8/14/20/26. Disrupt: cooldown 16s → 14s, damage 56.25/87.5/118.75/150 → 80/120/160/200. Mana Shield: cooldown 30s → 25s, shield 31.25/50% → 25/40%. Empowered Synergies: CDR 18.75/31.25% → 12/20% and no longer shrinks Time Warp's CD. Arcane Siphon: 75% → 95% ATK, freeze 1.5s → 1.25s, ally AS buff 3.5s → 4s (own army only). Time Warp: own army only, 90s CD.",
     ]], ["Detailed Hero Changes · Archer", [
       "Base stats & Piercing Shot: base attack range 2.0 → 3.0 tiles (Arrow Volley, Headshot, Piercing Shot, and Net Shot now scale with attack range instead of being stuck at 2 tiles); Piercing Shot damage 25/42.5/60 → 40/70/100, cooldown 8s → 10s.",
-      "Marksman — Eagle Eye: range +0.25/0.44/0.63/0.81 → +0.25/0.5/0.75/1.0 tiles, damage +3.75/7.5/11.25/15% → +4/8/11/14%. Rain of Feathered Death: wave damage nerfed 106 → 82 (-23%, 14 waves), 120s CD.",
+      "Marksman — Eagle Eye: range +0.25/0.44/0.63/0.81 → +0.25/0.5/0.75/1.0 tiles, damage +3.75/7.5/11.25/15% → +4/8/11/14%. Pinning Shot: now also amplifies the Archer's own attacks and allied Dwarven Snipers (was pierce-only). Rain of Feathered Death: wave damage nerfed 106 → 82 (-23%, 14 waves), 120s CD.",
       "Trapper — Entangling Wire: bonus damage vs rooted/slowed +31.25/50% → +18/30% (root stays 1.25/1.88s). Barricade & Minefield: fixed so barricades and mines reliably deploy and detonate, 80s CD.",
       "Sniper — Headshot: damage 75/131.25/187.5/243.75 → 65/110/155/200. Dragon-Slayer Shot: range 8 → 6.5 tiles, max HP cap 50% → 40%, execute threshold 55%/50% → 45%/40% HP, 100s CD.",
     ]], ["Detailed Hero Changes · Rogue", [
