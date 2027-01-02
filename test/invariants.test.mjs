@@ -763,7 +763,7 @@ test("smart ultimate triggers: Avatar waits for low HP and stands ground, Dragon
     const avCast = bRes.events.some(e => e.ty === "spell" && e.sp === "v3_warrior_b2_t4");
     // 2. Sniper with Dragon-Slayer Shot fires at long range (>3 tiles) once enemy hero drops below 55% HP
     const snipTree = { b1: [0,0,0,0,0,0], b2: [0,0,0,0,0,0], b3: [4,4,2,2,1,1], base: 1 };
-    const tgtB = Object.assign(mk("b", "warrior", m + 2, emptyTree()), { items: ["heart", "vanguard", "hauberk", "cuirass"] });
+    const tgtB = Object.assign(mk("b", "warrior", m + 2, emptyTree()), { items: ["heart", "vanguard", "hauberk", "cuirass", "mirrorshield"] });
     const sRes = runBattle([mk("a", "archer", m - 4, snipTree, [{ kind: "unit", type: "knight", hp: 1, r: m, c: m }, { kind: "unit", type: "knight", hp: 1, r: m + 1, c: m }]), tgtB], 37, opts);
     const dsCast = sRes.events.some(e => e.ty === "spell" && e.sp === "v3_archer_b3_t4");
     return JSON.stringify({ avCast, dsCast });

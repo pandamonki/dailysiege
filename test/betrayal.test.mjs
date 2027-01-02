@@ -428,7 +428,7 @@ test("overlapping betrayals slow once, clip at the finish and round-trip between
 });
 
 test("daily highlights reserve one ultimate per viewer across all five classes without changing the war reel", () => {
-  const { plans, opts } = buildRealisticMatch(8, 5, 2);
+  const { plans, opts } = buildRealisticMatch(8, 6, 2);
   for (const p of plans.filter(p => p.cls === "shaman")) {
     p.tree = { ...sim.get("emptyTree")(), base: 1, b3: [4, 4, 1, 1, 1, 1] };
     p.ultArm = true;
