@@ -211,11 +211,23 @@ function remapPlaceMap(place, walls, oldCastle, oldN, newCastle, newN, newZone, 
   if (!place || !newCastle || !newZone || !newZone.size) return place || {};
   const wallById = Object.fromEntries((walls || []).map(w => [w.id, w]));
   const towers = new Set(traps.filter(t => t.type === "tower").map(t => t.id));
+  const same = oldCastle && oldCastle[0] === newCastle[0] && oldCastle[1] === newCastle[1] && (!oldN || oldN === newN);
   const arr = Object.entries(place).map(([k, ref]) => {
     const [r, c] = k.split(",").map(Number), w = wallById[ref];
     if (towers.has(ref)) return { kind: "trap", type: "tower", r, c, ref };
     return { kind: w ? "wall" : ref === "champ" ? "champ" : "unit", r, c, ref, ...(w ? { dir: w.dir } : {}) };
   }).filter(pc => Number.isFinite(pc.r) && Number.isFinite(pc.c));
+  if (!same) {
+    // When the player's map position or map size changes, move all defences
+    // (walls, towers, and ground traps) to reserve so they can be redeployed
+    // in optimal positions instead of rotated into poor spots.
+    for (const trap of traps) if (trap.tile) delete trap.tile;
+    const mobile = arr.filter(pc => pc.kind === "champ" || pc.kind === "unit");
+    const mapped = remapPiecesToCastle(mobile, oldCastle, oldN, newCastle, newN, newZone);
+    const next = {};
+    mapped.forEach(pc => { next[`${pc.r},${pc.c}`] = pc.ref; });
+    return next;
+  }
   for (const trap of traps) {
     if (trap.type === "tower" || !trap.tile) continue;
     const [r, c] = trap.tile.split(",").map(Number);

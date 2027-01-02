@@ -120,7 +120,7 @@ function dockModel(k) {
     const title = m.gt ? treeNodeOf("shaman", 1, 0).name : m.key === "relic" ? treeNodeOf("shaman", 1, 5).name : "Healing Totem";
     return { R, m, color, who, title, role: "Summon" };
   }
-  const title = m.kind === "champ" ? CLASSES[m.cls].name : m.kind === "castle" ? CASTLE_TIERS[(m.ctier || 1) - 1].name : m.kind === "summon" ? "Spirit Wolf" : m.key === "militia" ? "Militia" : m.key === "guard" ? "Castle Guard" : (m.captain ? "★ " : "") + UNITS[m.key].name;
+  const title = m.kind === "champ" ? CLASSES[m.cls].name : m.kind === "castle" ? CASTLE_TIERS[(m.ctier || 1) - 1].name : m.kind === "summon" ? (m.key === "skel_hero" ? "Skeleton" : m.key === "spirit" ? "Haunting Spirit" : "Spirit Wolf") : m.key === "militia" ? "Militia" : m.key === "guard" ? "Castle Guard" : (m.captain ? "★ " : "") + UNITS[m.key].name;
   const role = m.kind === "champ" ? CLASSES[m.cls].role : m.kind === "castle" ? "Stronghold" : m.captain ? "Captain" : m.kind === "unit" ? "Soldier" : "Summon";
   return { R, m, color, who, title, role };
 }
@@ -194,7 +194,7 @@ function dockHTML(src, opts = {}) {
     const cell = items[0] ? `<button class="ud-sl it" data-act="dtip" data-v="i:${items[0]}" data-it="${items[0]}"><img alt="" src="${itemURL(items[0], 64)}"><i class="ud-cd" hidden></i></button>` : `<span class="ud-sl it empty"></span>`;
     bot = `<div class="ud-loadout"><span class="ud-none">★ Captain · +30% HP &amp; DMG</span><span class="ud-sep"></span>${cell}</div>`;
   } else {
-    const note = m.kind === "unit" && UNITS[m.key] ? UNITS[m.key].note : m.kind === "wall" ? "Blocks enemy movement until hacked down." : m.kind === "summon" ? "Called by a Shaman. Fights for a short while." : "";
+    const note = m.kind === "unit" && UNITS[m.key] ? UNITS[m.key].note : m.kind === "wall" ? "Blocks enemy movement until hacked down." : m.kind === "summon" ? (m.key === "skel_hero" ? "Raised by a Necromancer. Fights for a short while." : m.key === "spirit" ? "Summoned by a Necromancer. Phases and drains life." : "Called by a Shaman. Fights for a short while.") : "";
     bot = `<div class="ud-note">${esc(note)}</div>`;
   }
   return `<div class="ud-top"><div class="ud-por" style="--c:${color}">${por}${m.lvl ? `<div class="ud-lv" id="udlv">${m.lvl}</div>` : ""}</div>

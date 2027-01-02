@@ -681,13 +681,16 @@ const PATCHES = [
   { v: "v2.0.2 · Spell Damage & Castle Resistance", date: "2027-01-02", size: "small",
     items: [
       "Separated combat into Auto-Attacks (using armour types and physical armour), Spell Damage (hero abilities, ultimates, ability DoTs and spell item procs — 1:1 to units, ignoring physical armour), and Pure Damage (traps, Poisoned Blades, Deadly Cloud and Judgment from Above's hammer).",
-      "Every hero now starts with 25% base spell resistance, stacking multiplicatively (diminishing returns) with Cloak of Warding, Pipe of Insight and spell-resist auras up to 75%. Anti-Magic Shell now blocks Spell damage only, leaving Magic basic attacks and Pure damage intact.",
+      "Every hero now starts with 25% base spell resistance, stacking multiplicatively (diminishing returns) with Spellward Hood, Cloak of Warding, Pipe of Insight and spell-resist auras up to 75%. Anti-Magic Shell now blocks Spell damage only, leaving Magic basic attacks and Pure damage intact.",
       "Fortified castles and towers now take 35% damage from spells (65% building spell resistance) and Siege Blessing applies only to armies and siege engines, preventing ultimates like Meteor Strike and Chrono-Storm from one-shotting keeps.",
     ] },
-  { v: "v2.0.1 · Simplified Hill Bonuses", date: "2027-01-02", size: "small",
+  { v: "v2.0.1 · Hill Bonuses, Castle Defence & Polish", date: "2027-01-02", size: "small",
     items: [
       "Simplified King of the Hill bonuses: while the Hill is unclaimed, all heroes battling on it earn passive XP (even while contested), kills inside the Hill radius pay +50% XP and +25% gold (extra gold no longer applies to kills outside the Hill), and uncontested holders earn +1g/sec.",
       "The Golden Hill twist now boosts all Hill gold and XP bonuses by 2.5×, and every Hill bonus ends immediately once the Hill is captured at 30 seconds so armies move cleanly to their next target.",
+      "Heroes and units now always prioritize enemies actively attacking their own castle first.",
+      "When your castle position or map size changes, walls, towers, and traps now move to reserve so you can redeploy them freely in optimal spots.",
+      "Replaced Zeal Bracers in Tier 1 with Spellward Hood (300g, +10% magic resist) to remove the overlap with Quicksilver Gloves and add an early magic-resistance starter; also fixed a bug where item magic resistance was cleared during hero setup.",
     ] },
   { v: "v2.0 · Major Balance & War Rework", date: "2027-01-01", size: "large",
     sections: [["Scoring Overhaul", [

@@ -188,8 +188,8 @@ function runBattle(plans, seed, opts = {}) {
   function swapRapierGear(e) {
     const other = e.otherGear;
     if (!other) return;
-    for (const key of ["itemSet", "rapierPack", "atk", "atk0", "flatAtk", "maxhp", "flatHp", "spd", "block", "armor", "mres", "dmgRed",
-      "lifesteal", "thorns", "will", "shellAt", "orbCols", "itemCrit", "cons", "evade"]) {
+    for (const key of ["itemSet", "rapierPack", "atk", "atk0", "flatAtk", "maxhp", "flatHp", "spd", "block", "dmgRed",
+      "armor", "mres", "itemAs", "trueStrike", "lifesteal", "thorns", "will", "shellAt", "orbCols", "itemCrit", "cons", "evade"]) {
       [e[key], other[key]] = [other[key], e[key]];
     }
     e.hp = Math.min(e.hp, e.maxhp);
@@ -283,10 +283,19 @@ function runBattle(plans, seed, opts = {}) {
     const avoidThirdParty = !!(p && e.job === "front" && !sdOn() && o && o.pid && o.pid !== e.pid && !p.beside.has(o.pid));
     moveToward(e, x, y, stop, o, avoidThirdParty);
   };
+  const hillFor = e => {
+    if (!HAS_HILL) return null;
+    if (!MULTI_HILL) return { x: ctrX, y: ctrY, r: CTR_R, claimed: !!hillClaimed };
+    const ref = (P[e.pid] && P[e.pid].castle) || e;
+    return minBy(hillStates, h => hyp(h.x - ref.x, h.y - ref.y));
+  };
+  const onHill = (h, x, y) => !!h && hyp(x - h.x, y - h.y) <= (h.r || CTR_R);
+  const nearHillOf = (h, x, y) => !!h && hyp(x - h.x, y - h.y) <= (h.r || CTR_R) + 2.2;
+  const onAnyHill = (x, y) => MULTI_HILL ? hillStates.some(h => onHill(h, x, y)) : (HAS_HILL && inCentre(x, y));
   const isHillEngine = e => !!(e.cart || e.ram || e.cat);
   const holdsHill = e => {
-    const p = P[e.pid];
-    if (!HAS_HILL || (MULTI_HILL ? hillStates.every(h => h.claimed) : hillClaimed) || sdOn() || e.order === "guard" || isHillEngine(e)) return false;
+    const p = P[e.pid], mh = hillFor(e);
+    if (!HAS_HILL || !mh || mh.claimed || sdOn() || e.order === "guard" || isHillEngine(e)) return false;
     if (TWO_SIDES_LANES && p.lane && p.lane !== "mid") return false;
     if (e.job !== "front") return false;
     if (p.front === "hill" && t < HOLD_END) return true;
@@ -850,7 +859,10 @@ function runBattle(plans, seed, opts = {}) {
     if (src) {
       src.dealT = t; // for home healing: any hit given counts as combat
       tgt.lastBy = src.pid;
-      if (tgt.kind === "castle") { tp.castleHitT = t; tp.castleHitBy = src.pid; }
+      if (tgt.kind === "castle") {
+        tp.castleHitT = t; tp.castleHitBy = src.pid; src.castleHitTarget = tgt.pid; src.castleHitAt = t;
+        ents.forEach(x => { if (!x.dead && x.pid === tgt.pid && (x.kind === "champ" || x.kind === "unit" || x.kind === "summon") && x.rt > 0 && d(x, src) <= 9) x.rt = 0; });
+      }
       const ls = (src.lifesteal || 0) + fxv(src, "lsbuf");
       if (ls && hpLost > 0 && !o.splash) heal(src, hpLost * ls, true, src, "Lifesteal");
     }
@@ -1059,7 +1071,7 @@ function runBattle(plans, seed, opts = {}) {
       else if (rule === "Enemy heroes") pool = c.filter(o => o.kind === "champ");
       else if (rule === "Nearest enemy") return minBy(c, o => d(o, e) + (o.kind === "castle" ? 1.5 : 0));
       else if (rule === "Enemy castles") pool = c.filter(o => o.kind === "castle");
-      else if (rule === "Enemies on the battleground") pool = t < HOLD_END ? c.filter(o => o.kind !== "castle" && inCentre(o.x, o.y)) : null;
+      else if (rule === "Enemies on the battleground") pool = t < HOLD_END ? c.filter(o => o.kind !== "castle" && onAnyHill(o.x, o.y)) : null;
       else if (rule === "Enemy siege weapons") pool = c.filter(o => o.kind === "unit" && (o.key === "ram" || o.key === "cart" || o.key === "catapult"));
       else if (PRIO_UNIT[rule]) pool = c.filter(o => o.kind === "unit" && o.key === PRIO_UNIT[rule]);
       else if (rule === "Whoever hit my castle" && p.castleHitBy && t - p.castleHitT < 15) pool = c.filter(o => o.pid === p.castleHitBy);
@@ -1101,7 +1113,8 @@ function runBattle(plans, seed, opts = {}) {
     for (let i = hunting ? p.huntIndex : 0; i < p.targets.length; i++) {
       const k = p.targets[i];
       if (k === "@hill") {
-        if (HAS_HILL && !(MULTI_HILL ? hillStates.every(h => h.claimed) : hillClaimed) && !sdOn() && !isHillEngine(e)) return ordersOnly ? "@hill" : null;
+        const mh = hillFor(e);
+        if (HAS_HILL && mh && !mh.claimed && !sdOn() && !isHillEngine(e)) return ordersOnly ? "@hill" : null;
         if (hunting && !preview) p.huntIndex = i + 1;
         continue;
       }
@@ -1158,8 +1171,8 @@ function runBattle(plans, seed, opts = {}) {
     if (e.order === "guard" || UNITS[e.key]?.tower || sdOn() || o.pid === "neutral") return true;
     if (TWO_SIDES_LANES && !inLaneFilter(e, o)) return false;
     if (p.fallbackUntil > t && live(p.castle) && d(o, p.castle) <= 6) return true;
-    const nearHill = o2 => hyp(o2.x - ctrX, o2.y - ctrY) <= CTR_R + 2.2;
-    if ((inCentre(o.x, o.y) || (holdsHill(e) && nearHill(o))) && (inCentre(e.x, e.y) || holdsHill(e))) return true;
+    const eh = hillFor(e);
+    if (eh && (onHill(eh, o.x, o.y) || (holdsHill(e) && nearHillOf(eh, o.x, o.y))) && (onHill(eh, e.x, e.y) || holdsHill(e))) return true;
     if (hasAggro(e) && e.aggro.src.pid === o.pid) return true;
     if (p.clashUntil.get(o.pid) > tick) return true;
     const current = goalPid(e, true, preview);
@@ -1171,8 +1184,9 @@ function runBattle(plans, seed, opts = {}) {
     const p = P[e.pid];
     if (e.order === "guard" || (p.fallbackUntil > t && live(p.castle) && d(o, p.castle) <= 6)) return true;
     const pl = planOf(e);
+    const eh = holdsHill(e) ? hillFor(e) : null;
     if (distance > SIEGE_REACH && (pl === "siege" || (pl === "hunt" && o.kind !== "champ") ||
-        (holdsHill(e) && hyp(o.x - ctrX, o.y - ctrY) > CTR_R + 2.2 && !inCentre(e.x, e.y)))) return false;
+        (eh && !nearHillOf(eh, o.x, o.y) && !onHill(eh, e.x, e.y)))) return false;
     return canEngage(e, o);
   }
   function groupPick(e) {
@@ -1229,9 +1243,15 @@ function runBattle(plans, seed, opts = {}) {
       return near.length ? minBy(near, o => d(o, e)) : null;
     }
     if (sdOn()) { const pool = ents.filter(o => !o.dead && o.pid !== "neutral" && o.kind !== "castle" && o.kind !== "totem" && hostile(e.pid, o.pid) && P[o.pid] && P[o.pid].alive && vis(o, e)); return pool.length ? minBy(pool, o => d(o, e)) : null; } // sudden death: whoever is nearest
+    const attackingCastle = (o, home) => (o.tgt === home && d(o, home) <= (o.range || 1.1) + 1.5) || (o.castleHitTarget === e.pid && t - (o.castleHitAt ?? -99) <= 3);
     if (e.waveDef) { // waves v2: a wave's first job is the castle area; it stays by the gate until that has been clear for WAVE_DEF_CLEAR seconds
       const home = P[e.pid].castle, foes = home && !home.dead ? ents.filter(o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e) && d(o, home) <= WAVE_DEF_R) : [];
-      if (foes.length) { e.waveSeen = t; return minBy(foes, o => d(o, e)); }
+      if (foes.length) {
+        e.waveSeen = t;
+        const hitC = foes.filter(o => attackingCastle(o, home));
+        if (hitC.length) return minBy(hitC, o => ((o.cart || o.ram || o.cat) ? 0 : o.kind === "champ" ? 1 : 2) * 100 + d(o, e));
+        return minBy(foes, o => d(o, e));
+      }
       if (home && !home.dead && t - e.waveSeen < WAVE_DEF_CLEAR) return null;
       e.waveDef = false;
     }
@@ -1252,6 +1272,16 @@ function runBattle(plans, seed, opts = {}) {
         }
         if (P[bt].castle && !P[bt].castle.dead) return P[bt].castle;
       }
+    }
+    if (!e.cart && !e.ram && !e.cat && !e.hunter && P[e.pid].castle && !P[e.pid].castle.dead) {
+      const home = P[e.pid].castle;
+      const castleFoes = ents.filter(o =>
+        !o.dead && (o.kind === "champ" || o.kind === "unit" || o.kind === "summon") &&
+        hostile(e.pid, o.pid) && vis(o, e) && attackingCastle(o, home) &&
+        (guard || p.fallbackUntil > t || d(o, e) <= 9) &&
+        (!guard || d(o, home) <= GUARD_LEASH)
+      );
+      if (castleFoes.length) return minBy(castleFoes, o => ((o.cart || o.ram || o.cat) ? 0 : o.kind === "champ" ? 1 : 2) * 100 + d(o, e));
     }
     if (!e.cart && !e.ram && ((UNIT_TYPES[e.key] || [])[0] !== "siege" || e.order === "guard")) { const carts = ents.filter(o => o.cart && !o.dead && hostile(e.pid, o.pid) && ents.some(c => c.kind === "castle" && !c.dead && !hostile(e.pid, c.pid) && d(c, o) <= 4) && d(o, e) <= 9); if (carts.length) return minBy(carts, o => d(o, e)); } // a powder cart within 4 tiles of a friendly castle: stop it
     if (!e.cart && !e.ram && !e.cat && P[e.pid].castle && !P[e.pid].castle.dead) { const home = P[e.pid].castle, eng = ents.filter(o => (o.cart || o.ram || o.cat) && !o.dead && hostile(e.pid, o.pid) && vis(o, e) && d(o, home) <= ENGINE_ALERT && d(o, e) <= 9); if (eng.length) return minBy(eng, o => d(o, home)); } // a ram, catapult or powder cart within 3 tiles of home: everyone near enough turns on it, the one closest to the walls first
@@ -1283,8 +1313,9 @@ function runBattle(plans, seed, opts = {}) {
     if (fpl !== "hunt" && fpl !== "slayer" && fpl !== "assault") { const cs = ents.filter(o => !o.dead && o.kind === "castle" && hostile(e.pid, o.pid) && (!goal || o.pid === goal) && d(o, e) <= PASSING_CASTLE); if (cs.length) return minBy(cs, o => Math.round(d(o, e) * 1e3) + fairTie(seed, e.pid, o.pid)); } // a rival castle on the way
     { const rv = [...p.revenge].filter(q => P[q] && fighting(q) && hostile(e.pid, q)).map(q => ents.find(o => !o.dead && o.kind === "champ" && o.pid === q && vis(o, e))).filter(Boolean); if (rv.length) return minBy(rv, o => d(o, e)); }
     if (holdsHill(e)) { // contest the battleground: engage any hostile army on or approaching the hill
-      const onHill = ents.filter(o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e) && hyp(o.x - ctrX, o.y - ctrY) <= CTR_R + 2.2);
-      return onHill.length ? minBy(onHill, o => d(o, e)) : null;
+      const eh = hillFor(e);
+      const onH = eh ? ents.filter(o => !o.dead && o.kind !== "castle" && o.kind !== "totem" && hostile(e.pid, o.pid) && fighting(o.pid) && vis(o, e) && nearHillOf(eh, o.x, o.y)) : [];
+      return onH.length ? minBy(onH, o => d(o, e)) : null;
     }
     { // the army plan says what comes next once the fight in front of it is over
       const g = goalPid(e), pl = planOf(e);
@@ -1755,7 +1786,7 @@ function runBattle(plans, seed, opts = {}) {
     const tower = UNITS[e.key]?.tower;
     if (tower && e.tgt && !defenceCanTarget(e, e.tgt)) e.tgt = towerPick(e);
     const o = e.tgt;
-    if (!live(o)) { if (e.order === "escort" && live(p.champ)) moveToward(e, p.champ.x, p.champ.y + .3, 1.1); else if (holdsHill(e) && e.order !== "guard" && !e.militia && (e.kind === "champ" || e.kind === "unit")) { const a = e.id * 2.399, rr = .4 + (e.id % 4) * .35; moveToward(e, ctrX + dcos(a) * rr, ctrY + dsin(a) * rr, .15); } else moveToward(e, e.hx, e.hy, .2); return; }
+    if (!live(o)) { if (e.order === "escort" && live(p.champ)) moveToward(e, p.champ.x, p.champ.y + .3, 1.1); else if (holdsHill(e) && e.order !== "guard" && !e.militia && (e.kind === "champ" || e.kind === "unit")) { const eh = hillFor(e), hx = eh ? eh.x : ctrX, hy = eh ? eh.y : ctrY, a = e.id * 2.399, rr = .4 + (e.id % 4) * .35; moveToward(e, hx + dcos(a) * rr, hy + dsin(a) * rr, .15); } else moveToward(e, e.hx, e.hy, .2); return; }
     const reach = e.range + (o.kind === "castle" ? .45 : 0);
     if (d(e, o) > reach) {
       if (e.range < 1.5 && o.kind !== "castle" && d(e, o) < 4) { // melee spread around the target to box it in

@@ -490,7 +490,7 @@ function drawReplay(t) {
       ctx.save(); if (fl & 8) ctx.globalAlpha = .35;
       const equipped = (m.champ || m.captain) && replayEquipment(m, !!(fl & 256)).items;
       let top;
-      if (m.kind === "summon") top = drawWolf(cx, by, color, pose, m, time);
+      if (m.kind === "summon" && m.key === "wolf") top = drawWolf(cx, by, color, pose, m, time);
       else if (m.kind === "totem") top = drawTotem(cx, by, color, m, time, pulses.get(k));
       else {
         if (fl & 256) { // Divine Rapier bearer: radiant golden beam of light from above
@@ -528,7 +528,7 @@ function drawReplay(t) {
           const ua = heroUltAuraOf(m, k, time);
           if (ua) drawHeroUltAura(ctx, ua.kind, cx, by - ts * .08, ts, time, ua.fade, ua.r);
         }
-        top = drawSprite(drawKey, color, cx, by - flyLift, (m.kind === "boss" ? 1.25 : isFly ? 1.22 : m.champ ? 1.15 : m.captain ? 1.05 : .95) * scMul, m.champ ? Object.assign({}, pose, { aura: auraCol }) : (m.merc || m.captain) ? Object.assign({}, pose, { aura: "#ffd24a" }) : pose);
+        top = drawSprite(drawKey, color, cx, by - flyLift, (m.kind === "boss" ? 1.25 : isFly ? 1.22 : m.champ ? 1.15 : m.captain ? 1.05 : m.kind === "summon" ? .9 : .95) * scMul, m.champ ? Object.assign({}, pose, { aura: auraCol }) : (m.merc || m.captain) ? Object.assign({}, pose, { aura: "#ffd24a" }) : pose);
       }
       if (equipped) drawHeroOrbs(ctx, cx, by, ts, t, equipped, k, false);
       if (fl & 16) { ctx.fillStyle = "rgba(140,200,255,.35)"; ctx.beginPath(); ctx.ellipse(cx, by - ts * .4, ts * .3, ts * .45, 0, 0, 7); ctx.fill(); }
@@ -605,9 +605,10 @@ function drawDeath(m, k, color, dv, age, t) {
   }
   if (m.kind === "summon" || m.kind === "totem") {
     const p = cl(age / L); ctx.globalAlpha = 1 - p; ctx.translate(cx, by); ctx.scale(1 - .25 * p, 1 - .5 * p); ctx.translate(-cx, -by);
-    if (m.kind === "summon") drawWolf(cx, by, color, null, m, dv.t); else drawTotem(cx, by, color, m, dv.t);
+    if (m.kind === "summon") { if (m.key === "wolf") drawWolf(cx, by, color, null, m, dv.t); else drawSprite(m.key, color, cx, by, .9, {}); } else drawTotem(cx, by, color, m, dv.t);
     ctx.restore(); ctx.save();
-    for (let i = 0; i < 6; i++) { const ph = cl((age - i * .05) / .7); if (ph <= 0 || ph >= 1) continue; ctx.fillStyle = hexA(m.kind === "summon" ? color : "#9cf09c", .8 * (1 - ph)); ctx.fillRect(cx + (rnd(i) - .5) * ts * .5 + Math.sin(ph * 6 + i) * ts * .05, by - ts * (.2 + ph * .8), ts * .06, ts * .06); }
+    const pCol = m.kind === "summon" ? (m.key === "wolf" ? color : "#68e882") : "#9cf09c";
+    for (let i = 0; i < 6; i++) { const ph = cl((age - i * .05) / .7); if (ph <= 0 || ph >= 1) continue; ctx.fillStyle = hexA(pCol, .8 * (1 - ph)); ctx.fillRect(cx + (rnd(i) - .5) * ts * .5 + Math.sin(ph * 6 + i) * ts * .05, by - ts * (.2 + ph * .8), ts * .06, ts * .06); }
     ctx.restore(); return;
   }
   if (m.key === "cart") { // the blast has already gone off: scorch, smoke and flung splinters
